@@ -2217,11 +2217,12 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
             if (MainActivity.this instanceof AppSessionActivity) return;
             StartGuard.setOn(MainActivity.this, on);
         }
-        /** Box-to-phone push (wizard-ux issue 1618, switch wizard/phone-push): the main page's copy of the switch. */
+        /** Box-to-phone push (wizard-ux issue 1618, on for everyone). The name and the on/off argument stay for pages from
+         *  before the switch wizard/phone-push went; the argument is ignored and the copy older versions kept is dropped. */
         @JavascriptInterface
         public void appPushSwitch(boolean on) {
             if (MainActivity.this instanceof AppSessionActivity) return;
-            ai.wizards.os.notify.AppPush.setOn(MainActivity.this, on);
+            ai.wizards.os.notify.AppPush.forgetSwitch(MainActivity.this);
         }
         /* ---- Location for the apps that ask for it (wizard-ux issue 1629, on for everyone). The name and the on/off
          * argument stay for pages from before the switch wizard/app-location went; the argument is ignored and the
