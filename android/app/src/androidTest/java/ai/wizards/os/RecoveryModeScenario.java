@@ -26,14 +26,14 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import static org.junit.Assert.*;
 
 /**
- * Recovery mode (wizard-ux issue 1775, switch wizard/phone-recovery-mode) in the real app on an emulator, against a
- * disposable localhost Wizard (files/qa_home.txt), never an owner's server:
- *  1. With the switch on and the last start never finished (pending in another process), MainActivity opens with the
- *     recovery card over the shell and the background work paused.
+ * Recovery mode (wizard-ux issue 1775, on for everyone) in the real app on an emulator, against a disposable localhost
+ * Wizard (files/qa_home.txt), never an owner's server:
+ *  1. With the last start never finished (pending in another process), MainActivity opens with the recovery card over
+ *     the shell and the background work paused. No switch: an old copy of the removed switch, even off, changes nothing.
  *  2. Send diagnostics posts the report (with the saved freezes) to the Wizard and says it was sent.
  *  3. Check for update reads the normal update feed and says this build is the newest.
  *  4. Start normally removes the card and ends the pause.
- *  5. With the switch off, the same unfinished start opens normally: no card, nothing paused.
+ *  5. After a start that settled, the next start opens normally: no card, nothing paused.
  * Run by {@link DeviceBridgeE2eTest}.
  */
 final class RecoveryModeScenario {
@@ -45,8 +45,8 @@ final class RecoveryModeScenario {
         File home = new File(c.getFilesDir(), "qa_home.txt");
         try (Box box = new Box()) {
             Files.write(home.toPath(), box.origin().getBytes(StandardCharsets.UTF_8));
-            // 1. switch on, a normal start left pending by another (dead) process
-            StartGuard.setOn(c, true);
+            // 1. a normal start left pending by another (dead) process; an old phone's copy of the removed switch said off
+            c.getSharedPreferences("recovery-mode", Context.MODE_PRIVATE).edit().putBoolean("on", false).commit();
             unfinishedStart(c);
             StartGuard.forgetProcessForQa();
             c.startActivity(new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
@@ -90,20 +90,21 @@ final class RecoveryModeScenario {
             find(device, By.text("Start normally"), 10000).click();
             assertTrue("the card left", device.wait(Until.gone(By.text("Recovery mode")), 10000));
             assertFalse("the pause ended", StartGuard.paused());
-            // 5. switch off: the same unfinished start opens normally
-            StartGuard.setOn(c, false);
-            unfinishedStart(c);
+            // 5. the page's call for older phones removes the old switch copy; a start after one that settled is normal
+            StartGuard.forgetSwitch(c);
+            assertFalse("the old switch copy is gone", c.getSharedPreferences("recovery-mode", Context.MODE_PRIVATE).contains("on"));
+            c.getSharedPreferences("start-guard", Context.MODE_PRIVATE).edit().clear().commit();
             StartGuard.forgetProcessForQa();
             c.startActivity(new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
             assertTrue("the shell loads again", box.waitFor("GET /wizard-os-home/", 20000));
-            assertNotNull("switch off: the shell is on screen", find(device, By.text("Shell"), 20000));
-            assertNull("switch off: no card", device.findObject(By.text("Recovery mode")));
-            assertFalse("switch off: nothing paused", StartGuard.paused());
+            assertNotNull("a settled start: the shell is on screen", find(device, By.text("Shell"), 20000));
+            assertNull("a settled start: no card", device.findObject(By.text("Recovery mode")));
+            assertFalse("a settled start: nothing paused", StartGuard.paused());
             Log.i(TAG, "recovery mode scenario passed");
         } finally {
             //noinspection ResultOfMethodCallIgnored
             home.delete();
-            StartGuard.setOn(c, false);
+            StartGuard.forgetSwitch(c);
             c.getSharedPreferences("start-guard", Context.MODE_PRIVATE).edit().clear().commit();
             StartGuard.forgetProcessForQa();
             device.pressHome();
@@ -136,7 +137,8 @@ final class RecoveryModeScenario {
     /** What a start that died leaves behind: pending, normal, in a process that isn't this one. */
     private static void unfinishedStart(Context c) {
         c.getSharedPreferences("start-guard", Context.MODE_PRIVATE).edit().clear()
-                .putLong("pendingAt", System.currentTimeMillis() - 60_000).putInt("pendingPid", 1).putBoolean("pendingNormal", true).commit();
+                .putLong("pendingAt", System.currentTimeMillis() - 60_000).putInt("pendingPid", 1).putBoolean("pendingNormal", true)
+                .putInt("pendingVersion", BuildConfig.VERSION_CODE).commit(); // a start of this build
     }
 
     /** A disposable Wizard: the shell page, the update feed (an older build) and the diagnostics endpoint. */

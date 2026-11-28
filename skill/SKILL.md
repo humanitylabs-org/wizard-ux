@@ -175,7 +175,6 @@ Settings › Appearance › Try new features lists unfinished features to try, A
 - **One reply card**: Long replies open with one card: Needs you, full summary, one Mark done, Show more.
 - **One-tap Snooze · bottom of Ready**: Snooze is one tap and the lowest priority: the thread waits at the bottom of Ready, below approvals, until you restore or reply.
 - **Phone media player for Music and Podcasts**: Android and iPhone: Music and Podcasts play through the phone's media player (lock screen, Control Center, headset buttons), and keep playing locked.
-- **Phone recovery mode**: Android: a frozen start reopens in recovery mode.
 - **Private first setup**: New installs start private: Welcome leads with Tinfoil; Claude and ChatGPT are optional extras.
 - **Repair the agent's Wizard connection**: If the agent's app tools fail (unauthorized), `wizard link` restores the box's token; `wizard doctor` checks it.
 - **Send and go**: On desktop, sending opens a fresh chat.
@@ -216,6 +215,7 @@ No longer switches (owners and old chats may still name them):
 - **One UI icon count**: on for everyone, nothing to turn on: in the Android app, the Messenger home-screen icon, its widget and the Unread notification show the exact unread count (up to 999, then 999+) in a One UI-style orange-red badge at the icon's top-right corner.
 - **Instant home-screen apps**: on for everyone: Android home-screen app icons open at once on their last screen, without Connecting.
 - **Instant phone notifications**: on for everyone: Android app notifications arrive within seconds, even locked.
+- **Phone recovery mode**: on for everyone: Android, after a frozen start.
 
 ## How do I…
 
