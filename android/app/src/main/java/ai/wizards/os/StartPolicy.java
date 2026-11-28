@@ -32,6 +32,8 @@ public final class StartPolicy {
         public int pendingPid;
         /** The pending start was a normal one (recovery starts never count as bad). */
         public boolean pendingNormal;
+        /** The build that ran the pending start (0: unknown, an older app's record). */
+        public int pendingVersion;
         /** Bad normal starts in a row, and the build they happened on. */
         public int bad, badVersion;
         /** "froze" or "closed": why the last bad start went wrong. */
@@ -40,13 +42,15 @@ public final class StartPolicy {
 
     /**
      * A start begins in process {@code pid} of build {@code version}. Returns true when it opens in recovery mode.
-     * A different build than the one with the bad starts starts normally: a fixed build always gets a normal try.
+     * A different build than the one with the bad starts starts normally: a fixed build always gets a normal try. A start
+     * that died counts against the build that ran it, so an update that replaced a pending (or frozen) start of the old
+     * build still gets its normal try.
      */
     public static boolean begin(State s, int pid, int version, long now) {
-        if (s.pendingAt > 0 && s.pendingPid != pid && s.pendingNormal) bad(s, version, "closed");
+        if (s.pendingAt > 0 && s.pendingPid != pid && s.pendingNormal) bad(s, s.pendingVersion, "closed");
         if (s.bad > 0 && s.badVersion != version) { s.bad = 0; s.why = ""; }
         boolean recover = s.bad >= BAD_STARTS;
-        s.pendingAt = now; s.pendingPid = pid; s.pendingNormal = !recover;
+        s.pendingAt = now; s.pendingPid = pid; s.pendingNormal = !recover; s.pendingVersion = version;
         return recover;
     }
 
@@ -57,7 +61,7 @@ public final class StartPolicy {
             if (froze) bad(s, version, "froze");
             else { s.bad = 0; s.why = ""; }
         }
-        s.pendingAt = 0; s.pendingPid = 0; s.pendingNormal = false;
+        s.pendingAt = 0; s.pendingPid = 0; s.pendingNormal = false; s.pendingVersion = 0;
     }
 
     /** The owner tapped Start normally in recovery mode: from now on this process runs a normal start that can go bad. */

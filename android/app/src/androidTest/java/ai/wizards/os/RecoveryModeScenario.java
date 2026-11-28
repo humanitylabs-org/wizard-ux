@@ -137,7 +137,8 @@ final class RecoveryModeScenario {
     /** What a start that died leaves behind: pending, normal, in a process that isn't this one. */
     private static void unfinishedStart(Context c) {
         c.getSharedPreferences("start-guard", Context.MODE_PRIVATE).edit().clear()
-                .putLong("pendingAt", System.currentTimeMillis() - 60_000).putInt("pendingPid", 1).putBoolean("pendingNormal", true).commit();
+                .putLong("pendingAt", System.currentTimeMillis() - 60_000).putInt("pendingPid", 1).putBoolean("pendingNormal", true)
+                .putInt("pendingVersion", BuildConfig.VERSION_CODE).commit(); // a start of this build
     }
 
     /** A disposable Wizard: the shell page, the update feed (an older build) and the diagnostics endpoint. */

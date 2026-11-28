@@ -96,7 +96,7 @@ public final class StartGuard {
         SharedPreferences p = c.getApplicationContext().getSharedPreferences(STATE, Context.MODE_PRIVATE);
         StartPolicy.State s = new StartPolicy.State();
         s.pendingAt = p.getLong("pendingAt", 0); s.pendingPid = p.getInt("pendingPid", 0);
-        s.pendingNormal = p.getBoolean("pendingNormal", false);
+        s.pendingNormal = p.getBoolean("pendingNormal", false); s.pendingVersion = p.getInt("pendingVersion", 0);
         s.bad = p.getInt("bad", 0); s.badVersion = p.getInt("badVersion", 0); s.why = p.getString("why", "");
         return s;
     }
@@ -105,6 +105,6 @@ public final class StartGuard {
     private static void write(Context c, StartPolicy.State s) {
         c.getApplicationContext().getSharedPreferences(STATE, Context.MODE_PRIVATE).edit()
                 .putLong("pendingAt", s.pendingAt).putInt("pendingPid", s.pendingPid).putBoolean("pendingNormal", s.pendingNormal)
-                .putInt("bad", s.bad).putInt("badVersion", s.badVersion).putString("why", s.why).commit();
+                .putInt("pendingVersion", s.pendingVersion).putInt("bad", s.bad).putInt("badVersion", s.badVersion).putString("why", s.why).commit();
     }
 }
