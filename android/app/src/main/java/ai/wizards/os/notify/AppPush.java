@@ -25,16 +25,17 @@ import ai.wizards.os.MainActivity;
 import ai.wizards.os.device.AppState;
 
 /**
- * Box-to-phone push for app notifications (wizard-ux issue 1618, switch wizard/phone-push, off by default).
+ * Box-to-phone push for app notifications (wizard-ux issue 1618, on for everyone).
  *
  * {@link AppNotify} reads the Notifications app every 30 s while this app's process lives and every 15 minutes after
- * that (a JobScheduler job Doze defers further), so a locked phone could see an item up to ~15 minutes late. With
- * this switch on, a small foreground service keeps one connection to the box's
+ * that (a JobScheduler job Doze defers further), so a locked phone could see an item up to ~15 minutes late. So,
+ * whenever this app may post notifications, a small foreground service keeps one connection to the box's
  * Notifications app open over the owner's Tailscale ({@link AppPushPolicy}: nothing goes through Google), and each
  * hello / new-item ping runs the same reader once. A foreground service keeps its network while the phone dozes;
  * Android requires it to show a notification, which goes on its own silent, minimised channel the owner can hide.
  *
- * Off (the default): no service, no connection, no notification; switching it off stops all of it at once.
+ * Without permission to post notifications there is no service and no connection. The switch wizard/phone-push is
+ * gone: older versions kept its copy in prefs ("on"), which {@link #forgetSwitch} drops once.
  */
 public final class AppPush {
     static final String TAG = "WizardAppPush";
@@ -46,20 +47,17 @@ public final class AppPush {
 
     static SharedPreferences prefs(Context c) { return c.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE); }
 
-    /** The shell's switch wizard/phone-push, as the main page last copied it. */
-    public static boolean switchOn(Context c) { return prefs(c).getBoolean("on", false); }
-
     /** Push runs on top of Phone notifications per app (AppNotify): it only makes that reader read sooner. */
-    public static boolean wanted(Context c) { return switchOn(c) && AppNotify.canNotify(c); }
+    public static boolean wanted(Context c) { return AppNotify.canNotify(c); }
 
     /** The line to the box is up (its hello came): each new item is read at once, so the 30 s reads can rest. */
     public static boolean listening() { return AppPushService.running && AppPushService.connected; }
 
-    /** From the main page (WizardOSNative.appPushSwitch). */
-    public static void setOn(Context c, boolean on) {
-        boolean was = switchOn(c);
-        prefs(c).edit().putBoolean("on", on).apply();
-        if (was != on) Log.i(TAG, "switch " + (on ? "on" : "off"));
+    /** From the main page (WizardOSNative.appPushSwitch, kept for pages from before the switch went): drops the copy
+     *  of the removed switch wizard/phone-push older versions kept, then starts the line when it is wanted. */
+    public static void forgetSwitch(Context c) {
+        SharedPreferences p = prefs(c);
+        if (p.contains("on")) p.edit().remove("on").apply();
         ensure(c);
     }
 
@@ -105,6 +103,7 @@ public final class AppPush {
         private Thread loop;
         private volatile boolean stopped;
         private volatile HttpURLConnection open;
+        private volatile String lineOrigin; // the Wizard the line is open to
         private ConnectivityManager.NetworkCallback net;
 
         @Override public IBinder onBind(Intent i) { return null; }
@@ -123,6 +122,7 @@ public final class AppPush {
             if (!wanted(this)) { stopSelf(); return START_NOT_STICKY; }
             running = true;
             if (loop == null || !loop.isAlive()) start();
+            else if (lineOrigin != null && !java.util.Objects.equals(lineOrigin, AppState.origin(this))) redial(); // Change Wizard
             return START_STICKY;
         }
 
@@ -142,6 +142,14 @@ public final class AppPush {
 
         private void wake() { synchronized (lock) { lock.notifyAll(); } }
 
+        /** The owner changed Wizards: drop the line to the old one; the loop opens one to the new one at once. */
+        private void redial() {
+            connected = false; // the 30 s reads cover the gap
+            HttpURLConnection h = open;
+            if (h != null) new Thread(h::disconnect, "wizard-app-push-redial").start();
+            wake();
+        }
+
         private void pause(long ms) {
             synchronized (lock) {
                 if (stopped) return;
@@ -158,13 +166,14 @@ public final class AppPush {
             };
             while (keep.on()) {
                 String origin = AppState.origin(c);
+                lineOrigin = origin;
                 long t0 = System.currentTimeMillis();
                 try {
                     AppPushPolicy.listen(AppPushPolicy.url(origin), keep, this::read, "Origin", origin);
                 } catch (AppPushPolicy.Ended e) {
                     if (!keep.on()) break;
                     long held = System.currentTimeMillis() - t0;
-                    if (held > 60_000L) attempt = 0; // it worked for a while: this is a fresh drop, retry soon
+                    if (held > 60_000L || !java.util.Objects.equals(origin, AppState.origin(c))) attempt = 0; // a fresh drop or a new Wizard: retry soon
                     long wait = e.status == 404 ? AppPushPolicy.MISSING_RETRY_MS : AppPushPolicy.backoffMs(attempt++);
                     // Anything published while the line was down is read on the next hello.
                     Log.i(TAG, "line down (" + e.getMessage() + "), again in " + wait / 1000 + " s");

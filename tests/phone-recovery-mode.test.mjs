@@ -1,6 +1,6 @@
 // Phone recovery mode (wizard-ux issue 1775, on for everyone; the switch wizard/phone-recovery-mode was removed).
 // The real android-relay.js runs in a vm with a stand-in Android bridge: the main page tells Android apps 0.10.71 to
-// 0.10.86 (which kept a copy of the old switch) that it is on, once; an app window never does, and an older Android
+// 0.10.87 (which kept a copy of the old switch) that it is on, once; an app window never does, and an older Android
 // app without the bridge is left alone. The start rules (when a start opens in recovery mode, what the card says) have
 // JVM tests in android/app/src/test/java/ai/wizards/os/StartPolicyTest.java; the card is drawn in HomeScreenIconTest.
 import test from 'node:test';

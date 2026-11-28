@@ -21,7 +21,7 @@ public final class StartGuard {
     private StartGuard() {}
 
     /**
-     * Phone 0.10.71 to 0.10.86 kept a copy of the old shell switch wizard/phone-recovery-mode in prefs "recovery-mode";
+     * Phone 0.10.71 to 0.10.87 kept a copy of the old shell switch wizard/phone-recovery-mode in prefs "recovery-mode";
      * it is no longer read, and the main page's call (WizardOSNative.recoveryModeSwitch) removes it once.
      */
     public static void forgetSwitch(Context c) {

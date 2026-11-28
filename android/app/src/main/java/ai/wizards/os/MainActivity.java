@@ -2212,17 +2212,18 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
             }
         }
         /** Recovery mode (wizard-ux issue 1775, on for everyone). The main page still calls recoveryModeSwitch(true) for
-         *  Phone 0.10.71 to 0.10.86, which kept a copy of the old switch; here it only removes that copy once. */
+         *  Phone 0.10.71 to 0.10.87, which kept a copy of the old switch; here it only removes that copy once. */
         @JavascriptInterface
         public void recoveryModeSwitch(boolean on) {
             if (MainActivity.this instanceof AppSessionActivity) return;
             StartGuard.forgetSwitch(MainActivity.this);
         }
-        /** Box-to-phone push (wizard-ux issue 1618, switch wizard/phone-push): the main page's copy of the switch. */
+        /** Box-to-phone push (wizard-ux issue 1618, on for everyone). The name and the on/off argument stay for pages from
+         *  before the switch wizard/phone-push went; the argument is ignored and the copy older versions kept is dropped. */
         @JavascriptInterface
         public void appPushSwitch(boolean on) {
             if (MainActivity.this instanceof AppSessionActivity) return;
-            ai.wizards.os.notify.AppPush.setOn(MainActivity.this, on);
+            ai.wizards.os.notify.AppPush.forgetSwitch(MainActivity.this);
         }
         /* ---- Location for the apps that ask for it (wizard-ux issue 1629, on for everyone). The name and the on/off
          * argument stay for pages from before the switch wizard/app-location went; the argument is ignored and the
