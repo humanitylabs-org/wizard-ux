@@ -401,10 +401,6 @@
       "help": "Android: a frozen start reopens in recovery mode.",
       "where": "Settings › Appearance › Try new features › Phone recovery mode"
     },
-    "wizard/phone-push": {
-      "help": "Android app, with Phone notifications per app on: app notifications reach the phone within seconds, even locked (one Tailscale connection, no Google).",
-      "where": "Settings › Appearance › Try new features › Instant phone notifications"
-    },
     "wizard/phone-chat-replies": {
       "help": "Android app: your agent's chat replies reach the phone as Notifications items under Chats; tap opens the chat.",
       "where": "Settings › Appearance › Try new features › Chat replies as Chats notifications"
@@ -644,6 +640,7 @@
     "Reply to Telegram and Slack chats": "on for everyone: reply in Chats to a chat started on Telegram or Slack; it goes through that app's own connection and shows there too.",
     "Models from your connectors": "removed: the model menu in Chats lists the models of every AI connection you connected.",
     "One UI icon count": "on for everyone, nothing to turn on: in the Android app, the Messenger home-screen icon, its widget and the Unread notification show the exact unread count (up to 999, then 999+) in a One UI-style orange-red badge at the icon's top-right corner.",
-    "Instant home-screen apps": "on for everyone: Android home-screen app icons open at once on their last screen, without Connecting."
+    "Instant home-screen apps": "on for everyone: Android home-screen app icons open at once on their last screen, without Connecting.",
+    "Instant phone notifications": "on for everyone: Android app notifications arrive within seconds, even locked."
   }
 }
