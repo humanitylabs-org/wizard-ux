@@ -5,7 +5,7 @@ import org.junit.Test;
 
 import static org.junit.Assert.*;
 
-/** Recovery mode's start rules (wizard-ux issue 1775, switch wizard/phone-recovery-mode). */
+/** Recovery mode's start rules (wizard-ux issue 1775, on for everyone). */
 public class StartPolicyTest {
     private static final int PID = 100, OTHER = 200, V = 135;
 

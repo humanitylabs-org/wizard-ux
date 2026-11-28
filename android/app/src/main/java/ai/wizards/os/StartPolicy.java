@@ -3,7 +3,7 @@ package ai.wizards.os;
 import org.json.JSONObject;
 
 /**
- * Pure rules for recovery mode (wizard-ux issue 1775, switch wizard/phone-recovery-mode, off by default): when a start
+ * Pure rules for recovery mode (wizard-ux issue 1775, on for everyone): when a start
  * of the phone app froze or never finished, the next start opens in recovery mode (the shell only, meeting recording
  * and uploads paused, a native card with Check for update, Send diagnostics and Start normally). Unit-tested off-device;
  * {@link StartGuard} keeps the state in one small prefs file and feeds it.

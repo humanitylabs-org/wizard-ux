@@ -6,12 +6,9 @@ import android.os.SystemClock;
 import android.util.Log;
 
 /**
- * Recovery mode on the phone (wizard-ux issue 1775, switch wizard/phone-recovery-mode, off by default). Keeps the start
- * record ({@link StartPolicy}) in prefs "start-guard" and this process's answer: does this start run in recovery mode
- * (the shell only, the meeting recorder and uploads paused) until the owner taps Start normally?
- *
- * The switch lives in the shell (look.json); the main page copies it here (WizardOSNative.recoveryModeSwitch), because
- * the decision is taken before any page loads. With the switch off nothing is recorded and nothing is paused.
+ * Recovery mode on the phone (wizard-ux issue 1775, on for everyone). Keeps the start record ({@link StartPolicy}) in
+ * prefs "start-guard" and this process's answer: does this start run in recovery mode (the shell only, the meeting
+ * recorder and uploads paused) until the owner taps Start normally?
  */
 public final class StartGuard {
     static final String TAG = "WizardRecovery";
@@ -23,20 +20,13 @@ public final class StartGuard {
 
     private StartGuard() {}
 
-    public static boolean on(Context c) {
-        return c.getApplicationContext().getSharedPreferences(SWITCH, Context.MODE_PRIVATE).getBoolean("on", false);
-    }
-
     /**
-     * Saves the switch. Off also forgets the start record, so the next start is a normal one. A recovery start already
-     * on screen keeps its card until Start normally (an early off copied while the page boots must never end it).
+     * Phone 0.10.71 to 0.10.86 kept a copy of the old shell switch wizard/phone-recovery-mode in prefs "recovery-mode";
+     * it is no longer read, and the main page's call (WizardOSNative.recoveryModeSwitch) removes it once.
      */
-    public static void setOn(Context c, boolean on) {
-        Context app = c.getApplicationContext();
-        if (on(app) == on) return;
-        app.getSharedPreferences(SWITCH, Context.MODE_PRIVATE).edit().putBoolean("on", on).apply();
-        Log.i(TAG, "recovery-mode switch " + (on ? "on" : "off"));
-        if (!on) app.getSharedPreferences(STATE, Context.MODE_PRIVATE).edit().clear().apply();
+    public static void forgetSwitch(Context c) {
+        SharedPreferences p = c.getApplicationContext().getSharedPreferences(SWITCH, Context.MODE_PRIVATE);
+        if (p.contains("on")) p.edit().remove("on").apply();
     }
 
     /**
@@ -55,7 +45,6 @@ public final class StartGuard {
     public static synchronized boolean begin(Context c) {
         if (began) return recovering;
         began = true;
-        if (!on(c)) return false;
         StartPolicy.State s = read(c);
         recovering = StartPolicy.begin(s, android.os.Process.myPid(), BuildConfig.VERSION_CODE, System.currentTimeMillis());
         why = s.why;
@@ -74,7 +63,7 @@ public final class StartGuard {
 
     /** The pending start ran {@link StartPolicy#SETTLE_MS} after its first onResume, or WizardOS left the screen. */
     public static synchronized void settle(Context c) {
-        if (!began || beganUptime == 0 || !on(c)) return;
+        if (!began || beganUptime == 0) return;
         StartPolicy.State s = read(c);
         if (s.pendingAt == 0 || s.pendingPid != android.os.Process.myPid()) return;
         boolean slow = resumedUptime != 0 && resumedUptime - beganUptime >= StartPolicy.SLOW_START_MS;
@@ -90,7 +79,6 @@ public final class StartGuard {
     public static synchronized void startNormally(Context c) {
         if (!recovering) return;
         recovering = false;
-        if (!on(c)) return;
         StartPolicy.State s = read(c);
         StartPolicy.normal(s, android.os.Process.myPid(), System.currentTimeMillis());
         write(c, s);

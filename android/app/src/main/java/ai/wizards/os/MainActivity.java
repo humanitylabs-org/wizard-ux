@@ -91,7 +91,7 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
     private WebChromeClient.FileChooserParams pendingChooser; // waiting on the CAMERA prompt
     /** The native "can't reach your Wizard" screen over the WebView (ReachScreen / ReachPolicy). */
     private ReachScreen reach;
-    /** Recovery mode's card (wizard-ux issue 1775, switch wizard/phone-recovery-mode); null on a normal start. */
+    /** Recovery mode's card (wizard-ux issue 1775); null on a normal start. */
     private RecoveryScreen recovery;
     private static String recoveryPausedMeeting; // the live meeting recovery mode paused (this process), resumed by Start normally
     private volatile boolean mainFailed; // this main-frame load failed: its error page must not count as "landed"
@@ -283,7 +283,7 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
         if (ai.wizards.os.device.AppState.origin(this).isEmpty()) {
             startActivity(new Intent(this, ConnectActivity.class)); finish(); return;
         }
-        // Recovery mode (wizard-ux issue 1775, switch wizard/phone-recovery-mode, off by default): the last start froze
+        // Recovery mode (wizard-ux issue 1775, on for everyone): the last start froze
         // or never finished, so this one is the shell only with the meeting recorder and uploads paused.
         final boolean recoveryStart = !(this instanceof AppSessionActivity) && StartGuard.begin(this);
         root = new FrameLayout(this);
@@ -1632,7 +1632,7 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
         ai.wizards.os.mizel.MeetingEventSync.kick(this); // meeting markers from the floating orb / side button still unsent
     }
 
-    /* ---------------- Recovery mode (wizard-ux issue 1775, switch wizard/phone-recovery-mode, off by default) ----------------
+    /* ---------------- Recovery mode (wizard-ux issue 1775, on for everyone) ----------------
      * The last start froze or never finished (StartGuard / StartPolicy). This start is the shell only: the meeting
      * recorder (a live meeting is paused), meeting/share/photo uploads and the outbox wait, and a native card offers
      * Check for update (the normal updater: check, download, verify, install), Send diagnostics (the report with the
@@ -2211,11 +2211,12 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
                 main.post(() -> requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_APP_NOTIFY));
             }
         }
-        /** Recovery mode (wizard-ux issue 1775, switch wizard/phone-recovery-mode): the main page's copy of the switch. */
+        /** Recovery mode (wizard-ux issue 1775, on for everyone). The main page still calls recoveryModeSwitch(true) for
+         *  Phone 0.10.71 to 0.10.86, which kept a copy of the old switch; here it only removes that copy once. */
         @JavascriptInterface
         public void recoveryModeSwitch(boolean on) {
             if (MainActivity.this instanceof AppSessionActivity) return;
-            StartGuard.setOn(MainActivity.this, on);
+            StartGuard.forgetSwitch(MainActivity.this);
         }
         /** Box-to-phone push (wizard-ux issue 1618, switch wizard/phone-push): the main page's copy of the switch. */
         @JavascriptInterface
