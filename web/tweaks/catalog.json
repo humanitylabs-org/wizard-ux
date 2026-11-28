@@ -23,7 +23,6 @@
     "wizard/private-first-setup",
     "wizard/reply-actions",
     "wizard/phone-chat-replies",
-    "wizard/lock-screen-player",
     "wizard/desktop-bottom-bar",
     "wizard/try-feature-counts",
     "wizard/phone-push",

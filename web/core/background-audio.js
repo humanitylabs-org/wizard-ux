@@ -25,10 +25,6 @@
   }
   const frameOk = (win, origin) => !!frameApp(win, origin);
   function port() { return window.wizardAudioPort?.postMessage ? window.wizardAudioPort : null; }
-  // An app that took the native player under its own id keeps that id until its session ends, so turning
-  // wizard/lock-screen-player off mid-play never strands it (wizard-ux issue 1661).
-  let ownNative = null;
-  const nativeId = appId => appId === ownNative ? appId : window.WizBackgroundAudioLegacy?.nativeAppId(appId) || appId;
   function listen(pt) {
     if (pt === boundPort) return;
     boundPort = pt;
@@ -49,10 +45,7 @@
       const id = 'audio-' + (++seq);
       const timer = setTimeout(() => { pending.delete(id); reject(new Error('Audio request timed out')); }, 20000);
       pending.set(id, {appId, timer, complete:m => m.ok ? resolve(m.result || {}) : reject(new Error(m.error || 'Audio request failed'))});
-      const nid = nativeId(appId);
-      if (method === 'load') ownNative = nid === appId && nid !== window.WizBackgroundAudioLegacy?.nativeAppId('') ? appId : null;
-      else if (method === 'stop' && appId === ownNative) ownNative = null;
-      try { pt.postMessage(JSON.stringify({...params,id,v:1,appId:nid,method})); }
+      try { pt.postMessage(JSON.stringify({...params,id,v:1,appId,method})); }
       catch (error) { pending.delete(id); clearTimeout(timer); reject(error); }
     });
   }
@@ -120,11 +113,5 @@
     });
     return duckChain.catch(() => false);
   }
-  // The switch went off while an app played under its own id: stop that session, so nothing plays on that nobody controls.
-  function releaseOwn() {
-    const id = ownNative;
-    if (!id || !port()) return Promise.resolve();
-    return send(id, 'state').then(s => s?.sessionId ? send(id, 'stop', {sessionId: s.sessionId}) : null).catch(() => null);
-  }
-  window.WizBackgroundAudio = {init:(fn, grant) => {registry=fn;admit=grant;}, frameOk, request, canAttach:win => !!port() && frameOk(win), closeApp, duck, releaseOwn, lastState:null};
+  window.WizBackgroundAudio = {init:(fn, grant) => {registry=fn;admit=grant;}, frameOk, request, canAttach:win => !!port() && frameOk(win), closeApp, duck, lastState:null};
 })();

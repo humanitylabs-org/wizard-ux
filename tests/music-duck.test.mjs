@@ -44,10 +44,10 @@ test('paused music, browser-only shells and stray releases issue no volume chang
 });
 test('ducking is shared by registry-granted providers, not tied to the pilot app', async () => {
   const f = fixture(), a = {};
-  f.c.WizBackgroundAudio.init(() => ({radio: {url: '/radio/', provides: ['background-audio']}}), () => true);
+  f.c.WizBackgroundAudio.init(() => ({'wizard-podcasts': {url: '/wizard-podcasts/', provides: ['background-audio']}}), () => true);
   assert.equal(await f.duck(a, true), true); assert.equal(f.state.volume, 0.25);
   assert.equal(f.sent.filter(m => m.method === 'volume').length, 1);
-  assert.ok(f.sent.every(m => m.appId === 'wizard-music' && m.v === 1)); // APK A compatibility token
+  assert.ok(f.sent.every(m => m.appId === 'wizard-podcasts' && m.v === 1)); // Podcasts under its own id (wizard-ux issue 1661)
   assert.equal(await f.duck(a, false), true); assert.equal(f.state.volume, 0.8);
   assert.ok(f.sent.every(m => m.method !== 'volume' || m.sessionId === 'session-one'));
 });
