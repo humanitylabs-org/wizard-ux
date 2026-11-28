@@ -132,27 +132,14 @@
     if (names === notifyWas) return;
     notifyWas = names; try { n.appNotifySwitch(true, names); } catch (_) {}
   }
-  /* Box-to-phone push (wizard-ux issue 1618, switch wizard/phone-push, off by default). On top of the reader above, the
-   * Android app keeps one line to this Wizard's Notifications app open (over Tailscale, no Google) and reads each new
-   * item at once, also while the phone is locked. The main page copies the switch there; off once settled. */
-  // Off is only sent once the page's switches have surely settled (5 s): the first wos:experience can come before this
-  // device's own switches are applied, and an early off would stop and restart the phone's line on every open.
-  const PUSH_SWITCH = 'wizard/phone-push';
-  let pushWas = null, pushSettled = false;
-  function pushSync() {
-    const n = window.WizardOSNative; if (!n || typeof n.appPushSwitch !== 'function' || window.WizHomeScreenPolicy?.mode) return;
-    let on = false; try { on = (document.documentElement.dataset.tweaks || '').split(' ').includes(PUSH_SWITCH); } catch (_) {}
-    if (!on && !pushSettled) return;
-    if (on === pushWas) return;
-    pushWas = on; try { n.appPushSwitch(on); } catch (_) {}
-  }
-  if (typeof MutationObserver === 'function' && document.documentElement) {
-    new MutationObserver(() => pushSync()).observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] });
-  }
-  window.addEventListener('wos:experience', () => { notifySync(); pushSync(); });
-  setTimeout(() => { switchesSettled = true; pushSettled = true; notifySync(); pushSync(); }, 5000);
+  window.addEventListener('wos:experience', () => { notifySync(); });
+  setTimeout(() => { switchesSettled = true; notifySync(); }, 5000);
   notifySync();
-  pushSync();
+  /* Box-to-phone push (wizard-ux issue 1618, on for everyone). On top of the reader above, the Android app keeps one
+   * line to this Wizard's Notifications app open (over Tailscale, no Google) and reads each new item at once, also while
+   * the phone is locked. Android apps 0.10.67 to 0.10.86 still keep a copy of the old switch wizard/phone-push, so the
+   * main page tells them it is on; newer ones have no switch and only drop that copy. */
+  try { const n = window.WizardOSNative; if (n && typeof n.appPushSwitch === 'function' && !window.WizHomeScreenPolicy?.mode) n.appPushSwitch(true); } catch (_) {}
   /* Location for the apps that ask for it (wizard-ux issue 1629, on for everyone). The shell decides which app frame
    * may ask (core/apps.js frameAllow); the Android app then shows Android's own location prompt and answers only for
    * this Wizard's address. Android apps 0.10.69 to 0.10.81 still keep a copy of the old switch wizard/app-location, so
@@ -168,25 +155,11 @@
    * Android apps 0.10.70 to 0.10.82 still wait to be told it is on (they kept a copy of the old switch
    * wizard/phone-badge-look), so the main page tells them; newer ones have no such call. */
   try { const n = window.WizardOSNative; if (n && typeof n.badgeLookSwitch === 'function' && !window.WizHomeScreenPolicy?.mode) n.badgeLookSwitch(true); } catch (_) {}
-  /* Recovery mode (wizard-ux issue 1775, switch wizard/phone-recovery-mode, off by default). When a start of the Android
-   * app froze or never finished, the next start opens with the shell only (meeting recording and uploads paused) and a
-   * native card: Check for update, Send diagnostics, Start normally. That is decided before any page loads, so the main
-   * page copies the switch to the Android app; off once settled. */
-  const RECOVERY_SWITCH = 'wizard/phone-recovery-mode';
-  let recoveryWas = null;
-  function recoverySync() {
-    const n = window.WizardOSNative; if (!n || typeof n.recoveryModeSwitch !== 'function' || window.WizHomeScreenPolicy?.mode) return;
-    let on = false; try { on = (document.documentElement.dataset.tweaks || '').split(' ').includes(RECOVERY_SWITCH); } catch (_) {}
-    if (!on && !switchesSettled) return;
-    if (on === recoveryWas) return;
-    recoveryWas = on; try { n.recoveryModeSwitch(on); } catch (_) {}
-  }
-  if (typeof MutationObserver === 'function' && document.documentElement) {
-    new MutationObserver(() => recoverySync()).observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] });
-  }
-  window.addEventListener('wos:experience', () => { recoverySync(); });
-  setTimeout(() => { switchesSettled = true; recoverySync(); }, 5000);
-  recoverySync();
+  /* Recovery mode (wizard-ux issue 1775, on for everyone). When a start of the Android app froze or never finished, the
+   * next start opens with the shell only (meeting recording and uploads paused) and a native card: Check for update,
+   * Send diagnostics, Start normally. Android apps 0.10.71 to 0.10.87 still keep a copy of the old switch
+   * wizard/phone-recovery-mode, so the main page tells them it is on; newer ones only drop that copy. */
+  try { const n = window.WizardOSNative; if (n && typeof n.recoveryModeSwitch === 'function' && !window.WizHomeScreenPolicy?.mode) n.recoveryModeSwitch(true); } catch (_) {}
   // The installed Wizard app a page of this Wizard belongs to (the longest app address it lies under), or the app a
   // shell link names (…/wizard-os-home/?open=<id>). Wizard's own pages and anything else: null.
   function appOfLink(u) {

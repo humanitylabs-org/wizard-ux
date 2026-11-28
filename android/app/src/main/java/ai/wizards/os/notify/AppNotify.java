@@ -38,8 +38,8 @@ import ai.wizards.os.device.Http;
  * and keep the others. A tap opens the item's link on this Wizard, or the app. Rules: {@link AppNotifyPolicy}.
  *
  * Delivery is a read every 30 s while the app process lives, plus a 15-minute JobScheduler backstop after a kill.
- * With the switch wizard/phone-push on as well, {@link AppPush} keeps a line to the box open and reads at once on
- * each new item, also while the phone is locked (issue 1618). While WizardOS is on screen nothing is posted
+ * On top of that, {@link AppPush} keeps a line to the box open and reads at once on each new item, also while the
+ * phone is locked (issue 1618, on for everyone). While WizardOS is on screen nothing is posted
  * (the shell shows it), but the watermark still moves, so nothing seen there is posted later.
  *
  * The main page hands over the installed apps' names for the channels (WizardOSNative.appNotifySwitch; the name stays
@@ -81,7 +81,7 @@ public final class AppNotify {
     /** Start (or keep) the in-process read and the backstop job. */
     public static void kick(Context c) {
         Context app = c.getApplicationContext();
-        AppPush.ensure(app); // box-to-phone push (issue 1618, its own switch)
+        AppPush.ensure(app); // box-to-phone push (issue 1618)
         synchronized (LOCK) {
             if (loop == null) {
                 HandlerThread t = new HandlerThread("wizard-app-notify");

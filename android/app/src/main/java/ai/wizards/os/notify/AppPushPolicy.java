@@ -8,7 +8,7 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 
 /**
- * Box-to-phone push for app notifications (wizard-ux issue 1618, switch wizard/phone-push, off by default): the plain
+ * Box-to-phone push for app notifications (wizard-ux issue 1618, on for everyone): the plain
  * Java half, so the JVM tests run the exact stream reader the phone runs ({@link AppPush} does the Android part).
  *
  * The box's Notifications app serves one wake-up line, {@code GET /notifications/api/phone/inbox} (Server-Sent

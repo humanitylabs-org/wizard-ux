@@ -14,7 +14,7 @@ const EXPECTED_CASES = 4, HOLD_MS = 3000, now = Date.now(), nap = ms => new Prom
 const report = { origin, web, cases: [] };
 // MAIN: an off-by-default tweak this shell can wear. OTHER: one it can't (shown disabled, labelled).
 const PLAN = { phone: { main: 'wizard/assist-agent-note', other: 'miguel/ai-apps', only: 'Desktop only' },
-  desktop: { main: 'wizard/phone-recovery-mode', other: 'wizard/assist-agent-note', only: 'Phone only' } };
+  desktop: { main: 'wizard/feature-counts-privacy', other: 'wizard/assist-agent-note', only: 'Phone only' } };
 const MARK = o => `[WIZARD_TWEAK_V1]${JSON.stringify(o)}[/WIZARD_TWEAK_V1]`;
 (async () => {
   const browser = await chromium.launch();
