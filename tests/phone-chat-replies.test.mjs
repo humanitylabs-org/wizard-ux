@@ -14,7 +14,7 @@ const device = read('web/device.js');
 const handover = device.slice(device.indexOf('  /* Chat replies as Chats notifications'), device.indexOf('  /* Reading a thread anywhere'));
 
 function phone({ reader = true, oldApp = false, box = 202, agent = '', title = 'Trip plan' } = {}) {
-  const watched = [], posted = [], logs = [];
+  const watched = [], posted = [], logs = [], timers = [], aborted = [];
   let sent = null;
   const dev = { version: () => '0.10.68', watchRun: (...a) => watched.push(a) };
   if (!oldApp) dev.appNotifyOn = () => reader;
@@ -23,12 +23,18 @@ function phone({ reader = true, oldApp = false, box = 202, agent = '', title = '
     document: { documentElement: { dataset: { tweaks: '' } } },
     DEV: () => dev, W$: () => ({ live: { session: id => ({ id, title }) } }), log: (...a) => logs.push(a.join(' ')),
     OUTBOX: { onSent: fn => { sent = fn; } },
-    fetch: async (url, init) => { posted.push([url, init.method, JSON.parse(init.body)]); if (box === 'down') throw new Error('offline'); return { status: box }; },
+    AbortController, setTimeout: fn => timers.push(fn), clearTimeout: () => {},
+    fetch: async (url, init) => {
+      posted.push([url, init.method, JSON.parse(init.body)]);
+      if (box === 'down') throw new Error('offline');
+      if (box === 'hang') return new Promise((_, no) => init.signal?.addEventListener('abort', () => { aborted.push(url); no(new Error('aborted')); }));
+      return { status: box };
+    },
   };
   vm.createContext(c);
   vm.runInContext(handover, c);
   return {
-    watched, posted, logs,
+    watched, posted, logs, aborted, fireTimers: () => timers.splice(0).forEach(fn => fn()),
     send: (item = {}) => sent({ sessionId: 'thread-1619', text: 'plan my trip', ...(agent ? { agent } : {}), ...item }, { runId: 'wizardq_1619' }),
   };
 }
@@ -60,6 +66,18 @@ test('anything the box refuses, or a phone that cannot read Notifications, keeps
     assert.deepEqual(p.posted, [], JSON.stringify(opts));
     assert.equal(p.watched.length, 1);
   }
+});
+
+test('a box that never answers is given up on and the native watcher takes the run', async () => {
+  const p = phone({ box: 'hang' });
+  const sent = p.send();
+  await new Promise(r => setImmediate(r));
+  assert.deepEqual(p.watched, [], 'still waiting on the box');
+  p.fireTimers();
+  await sent;
+  assert.equal(p.posted.length, 1);
+  assert.deepEqual(p.aborted, ['/wizard/v1/phone/reply-notes'], 'the hand-over is cancelled, so the box does not post it too');
+  assert.deepEqual(p.watched, [['thread-1619', 'wizardq_1619', 'Trip plan']]);
 });
 
 test('the bell never lists a chat reply the box posted for the phone; every other item stays', async () => {

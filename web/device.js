@@ -272,13 +272,22 @@
       return typeof d.appNotifyOn === 'function' && d.appNotifyOn() === true;
     } catch (e) { return false; }
   }
+  // A box that takes the connection but never answers must not cost the reply: without a 202 within a few seconds the
+  // hand-over is cancelled and the native watcher takes the run, as before.
+  const BOX_WATCH_MS = 5000;
   async function boxWatch(it, runId, title) {
-    try {
-      const r = await fetch('/wizard/v1/phone/reply-notes', { method: 'POST', credentials: 'same-origin', cache: 'no-store',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ session: it.sessionId, run: runId, title, ...(it.agent ? { agent: it.agent } : {}) }) });
-      return r.status === 202;
-    } catch (e) { return false; }
+    const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+    let timer = 0;
+    const late = new Promise(res => { timer = setTimeout(() => { try { ctl?.abort(); } catch (e) {} res(false); }, BOX_WATCH_MS); });
+    const ask = (async () => {
+      try {
+        const r = await fetch('/wizard/v1/phone/reply-notes', { method: 'POST', credentials: 'same-origin', cache: 'no-store',
+          headers: { 'Content-Type': 'application/json' }, ...(ctl ? { signal: ctl.signal } : {}),
+          body: JSON.stringify({ session: it.sessionId, run: runId, title, ...(it.agent ? { agent: it.agent } : {}) }) });
+        return r.status === 202;
+      } catch (e) { return false; }
+    })();
+    try { return await Promise.race([ask, late]); } finally { clearTimeout(timer); }
   }
   OUTBOX?.onSent(async (it, res) => {
     const d = DEV(); if (!d || typeof d.watchRun !== 'function' || !res?.runId) return;
