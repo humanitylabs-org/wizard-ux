@@ -405,10 +405,6 @@
       "help": "Android app, with Phone notifications per app on: app notifications reach the phone within seconds, even locked (one Tailscale connection, no Google).",
       "where": "Settings › Appearance › Try new features › Instant phone notifications"
     },
-    "wizard/phone-chat-replies": {
-      "help": "Android app: your agent's chat replies reach the phone as Notifications items under Chats; tap opens the chat.",
-      "where": "Settings › Appearance › Try new features › Chat replies as Chats notifications"
-    },
     "wizard/lock-screen-player": {
       "help": "Android and iPhone: Music and Podcasts play through the phone's media player (lock screen, Control Center, headset buttons), and keep playing locked.",
       "where": "Settings › Appearance › Try new features › Phone media player for Music and Podcasts"
@@ -623,6 +619,7 @@
     "Why would I want private AI?": "Claude and ChatGPT keep what you send on their servers; private AI runs in sealed hardware (Tinfoil) that nobody else, not even us, can see into. Settings › Privacy › Why it matters."
   },
   "retired": {
+    "Chat replies as Chats notifications": "on for everyone: Android chat replies come under Chats; tap opens the chat.",
     "New chat quick links": "on for everyone: a new chat shows Catch me up, What's waiting on me and Plan my day; one tap sends it.",
     "Phone Apps panel": "on for everyone: tap Apps for Favorites and Recent, hold it for nine bubbles.",
     "Pin to top": "on for everyone: pins stay first in Inbox.",

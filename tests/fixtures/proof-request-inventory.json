@@ -740,7 +740,7 @@
       "status": "not-exercised",
       "source": "web/device.js",
       "kind": "write-or-stream",
-      "note": "Chat replies as Chats notifications (wizard-ux issue 1619): POST only from the Android app (window.WizardOSDevice) after a send, while the off-by-default wizard/phone-chat-replies switch and the phone's per-app reader are on; the three browser flows have no native bridge. tests/phone-chat-replies.test.mjs covers it against a fake box. Refused and collected, never answered, if a flow reaches it."
+      "note": "Chat replies as Chats notifications (wizard-ux issue 1619): POST only from the Android app (window.WizardOSDevice) after a send, while the phone's per-app reader is on; the three browser flows have no native bridge. tests/phone-chat-replies.test.mjs covers it against a fake box. Refused and collected, never answered, if a flow reaches it."
     },
     "/wizard/v1/setup/phone": {
       "status": "not-exercised",
