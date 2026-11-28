@@ -103,6 +103,7 @@ public final class AppPush {
         private Thread loop;
         private volatile boolean stopped;
         private volatile HttpURLConnection open;
+        private volatile String lineOrigin; // the Wizard the line is open to
         private ConnectivityManager.NetworkCallback net;
 
         @Override public IBinder onBind(Intent i) { return null; }
@@ -121,6 +122,7 @@ public final class AppPush {
             if (!wanted(this)) { stopSelf(); return START_NOT_STICKY; }
             running = true;
             if (loop == null || !loop.isAlive()) start();
+            else if (lineOrigin != null && !java.util.Objects.equals(lineOrigin, AppState.origin(this))) redial(); // Change Wizard
             return START_STICKY;
         }
 
@@ -140,6 +142,14 @@ public final class AppPush {
 
         private void wake() { synchronized (lock) { lock.notifyAll(); } }
 
+        /** The owner changed Wizards: drop the line to the old one; the loop opens one to the new one at once. */
+        private void redial() {
+            connected = false; // the 30 s reads cover the gap
+            HttpURLConnection h = open;
+            if (h != null) new Thread(h::disconnect, "wizard-app-push-redial").start();
+            wake();
+        }
+
         private void pause(long ms) {
             synchronized (lock) {
                 if (stopped) return;
@@ -156,13 +166,14 @@ public final class AppPush {
             };
             while (keep.on()) {
                 String origin = AppState.origin(c);
+                lineOrigin = origin;
                 long t0 = System.currentTimeMillis();
                 try {
                     AppPushPolicy.listen(AppPushPolicy.url(origin), keep, this::read, "Origin", origin);
                 } catch (AppPushPolicy.Ended e) {
                     if (!keep.on()) break;
                     long held = System.currentTimeMillis() - t0;
-                    if (held > 60_000L) attempt = 0; // it worked for a while: this is a fresh drop, retry soon
+                    if (held > 60_000L || !java.util.Objects.equals(origin, AppState.origin(c))) attempt = 0; // a fresh drop or a new Wizard: retry soon
                     long wait = e.status == 404 ? AppPushPolicy.MISSING_RETRY_MS : AppPushPolicy.backoffMs(attempt++);
                     // Anything published while the line was down is read on the next hello.
                     Log.i(TAG, "line down (" + e.getMessage() + "), again in " + wait / 1000 + " s");
