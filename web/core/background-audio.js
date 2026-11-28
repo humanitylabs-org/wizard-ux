@@ -24,7 +24,7 @@
     return null;
   }
   const frameOk = (win, origin) => !!frameApp(win, origin);
-  function port() { return window.wizardAudioPort?.postMessage ? window.wizardAudioPort : null; }
+  function port() { return window.wizardAudioPort?.postMessage ? window.wizardAudioPort : window.WizBackgroundAudioLegacy?.port?.() || null; }
   function listen(pt) {
     if (pt === boundPort) return;
     boundPort = pt;

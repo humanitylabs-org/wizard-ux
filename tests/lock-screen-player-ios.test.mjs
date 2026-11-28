@@ -30,7 +30,7 @@ function doc(els, frames = []) {
   return { querySelectorAll: sel => sel === 'iframe' ? frames : els };
 }
 
-function phone() {
+function phone({ shim = shimSource() } = {}) {
   const posted = [], frames = [];
   const root = { dataset: { tweaks: 'wizard/thread-tracker' } };
   const c = { location: { origin, href: origin + '/wizard-os-home/' }, URL, console, JSON, Object, String,
@@ -38,7 +38,7 @@ function phone() {
     setTimeout: () => 1, clearTimeout: () => {}, addEventListener: () => {},
     webkit: { messageHandlers: { wizardAudio: { postMessage: raw => posted.push(raw) } } } };
   c.window = c; vm.createContext(c);
-  vm.runInContext(shimSource(), c);
+  vm.runInContext(shim, c);
   const boot = () => {
     vm.runInContext(read('web/core/background-audio-legacy.js'), c);
     vm.runInContext(read('web/core/background-audio.js'), c);
@@ -72,6 +72,29 @@ test('Podcasts reaches the iPhone player under its own id with its skip ask, and
   assert.deepEqual([sent.appId, sent.method, sent.v, { ...sent.skip }], ['wizard-podcasts', 'load', 1, { back: 15, forward: 30 }]);
   f.c.__wizardAudioReply({ id: sent.id, ok: true, result: { sessionId: 's', appId: 'wizard-podcasts', playing: true }, live: true });
   assert.equal((await reply).appId, 'wizard-podcasts');
+});
+
+test('an iPhone build from before the switch was removed still reaches the player, and data-tweaks is left as it was', async () => {
+  const f = phone({ shim: read('tests/fixtures/ios-audio-shim-before-1661.js') }); f.boot();
+  assert.equal(f.c.wizardAudioPort, undefined, 'the old shim hides its port without the marker');
+  const win = f.frame('wizard-podcasts');
+  assert.equal(f.c.WizBackgroundAudio.canAttach(win), true);
+  assert.equal(f.c.document.documentElement.dataset.tweaks, 'wizard/thread-tracker');
+  const reply = f.c.WizBackgroundAudio.request(win, 'load', { sessionId: 's', queue: [{ id: 'ep:1' }] });
+  const sent = JSON.parse(f.posted.at(-1));
+  assert.deepEqual([sent.appId, sent.method], ['wizard-podcasts', 'load']);
+  f.c.__wizardAudioReply({ id: sent.id, ok: true, result: { sessionId: 's', appId: 'wizard-podcasts' }, live: true });
+  assert.equal((await reply).appId, 'wizard-podcasts');
+});
+
+test('a browser or Android shell without the iPhone handler never touches data-tweaks', () => {
+  const root = { dataset: { tweaks: 'wizard/thread-tracker' } };
+  const c = { location: { origin, href: origin + '/wizard-os-home/' }, URL, console, document: { documentElement: root, querySelectorAll: () => [] },
+    setTimeout: () => 1, clearTimeout: () => {}, addEventListener: () => {} };
+  c.window = c; vm.createContext(c);
+  vm.runInContext(read('web/core/background-audio-legacy.js'), c);
+  assert.equal(c.WizBackgroundAudioLegacy.port(), null);
+  assert.deepEqual({ ...root.dataset }, { tweaks: 'wizard/thread-tracker' });
 });
 
 test('a live-only push (no id) is not delivered as an answer, and pages cannot replace the port', () => {
