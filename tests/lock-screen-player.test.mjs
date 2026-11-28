@@ -15,7 +15,7 @@ const APPS = {
 
 function shell() {
   const sent = [], frames = [], listeners = {};
-  const root = { dataset: { tweaks: 'wizard/phone-recovery-mode' } };
+  const root = { dataset: { tweaks: 'wizard/feature-counts-privacy' } };
   const c = { location: { origin, href: origin + '/wizard-os-home/' }, URL, console,
     document: { documentElement: root, querySelectorAll: () => frames },
     setTimeout: () => 1, clearTimeout: () => {}, addEventListener: (name, fn) => { listeners[name] = fn; },

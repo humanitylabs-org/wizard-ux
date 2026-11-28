@@ -122,8 +122,8 @@ public class DeviceBridgeE2eTest {
     }
 
     /**
-     * wizard-ux issue 1775 (switch wizard/phone-recovery-mode): after a start that never finished, the app opens in
-     * recovery mode; its card sends diagnostics, checks for an update and starts normally; with the switch off, nothing.
+     * wizard-ux issue 1775 (on for everyone): after a start that never finished, the app opens in recovery mode; its
+     * card sends diagnostics, checks for an update and starts normally; a settled start opens normally.
      */
     @Test public void recoveryModeOpensAfterAnUnfinishedStart() throws Exception {
         RecoveryModeScenario.run();
