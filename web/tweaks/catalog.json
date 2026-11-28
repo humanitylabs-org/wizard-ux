@@ -22,7 +22,6 @@
     "wizard/assist-agent-note",
     "wizard/private-first-setup",
     "wizard/reply-actions",
-    "wizard/lock-screen-player",
     "wizard/desktop-bottom-bar",
     "wizard/try-feature-counts",
     "wizard/install-agent-builds",

@@ -173,7 +173,6 @@ Settings › Appearance › Try new features lists unfinished features to try, A
 - **Now playing**: While an app plays audio or video, small moving bars sit on that app's icon in the AI apps view (the desktop apps column; the phone Home dock and grid); click or tap them to pause without opening the app. Option+P pauses or plays what played last on the desktop. Nothing shows while nothing plays.
 - **One reply card**: Long replies open with one card: Needs you, full summary, one Mark done, Show more.
 - **One-tap Snooze · bottom of Ready**: Snooze is one tap and the lowest priority: the thread waits at the bottom of Ready, below approvals, until you restore or reply.
-- **Phone media player for Music and Podcasts**: Android and iPhone: Music and Podcasts play through the phone's media player (lock screen, Control Center, headset buttons), and keep playing locked.
 - **Private first setup**: New installs start private: Welcome leads with Tinfoil; Claude and ChatGPT are optional extras.
 - **Repair the agent's Wizard connection**: If the agent's app tools fail (unauthorized), `wizard link` restores the box's token; `wizard doctor` checks it.
 - **Send and go**: On desktop, sending opens a fresh chat.
@@ -191,6 +190,7 @@ Switches that are ordinary settings or views, not tester switches:
 - **Different shell view - AI apps**: The AI apps view: chats in a left sidebar that folds to a slim rail, the chat in a centred column, your apps in a right column; an app opens beside the chat. Where: desktop: Settings › Appearance › Shell view › AI apps (the standard desktop view; Desks is the other choice). (desktop only).
 
 No longer switches (owners and old chats may still name them):
+- **Phone media player**: on for everyone: Music and Podcasts play through the phone's lock-screen player.
 - **Chat replies as Chats notifications**: on for everyone: Android chat replies come under Chats; tap opens the chat.
 - **New chat quick links**: on for everyone: a new chat shows Catch me up, What's waiting on me and Plan my day; one tap sends it.
 - **Phone Apps panel**: on for everyone: tap Apps for Favorites and Recent, hold it for nine bubbles.

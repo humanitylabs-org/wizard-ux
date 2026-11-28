@@ -1,5 +1,5 @@
-// iPhone media player for Music and Podcasts (wizard-ux issue 1664, switch wizard/lock-screen-player, off by default).
-// Here: the shim the iPhone app injects (it is what the switch gates) run against the real shell modules, and the
+// iPhone media player for Music and Podcasts (wizard-ux issue 1664; on for everyone since issue 1661 removed its switch).
+// Here: the shim the iPhone app injects run against the real shell modules, and the
 // Swift player rules compiled and run (ios/tests/audio). The player on a real iPhone needs a Mac to build.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -9,7 +9,6 @@ import { tmpdir } from 'node:os';
 import vm from 'node:vm';
 
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
-const SWITCH = 'wizard/lock-screen-player';
 const origin = 'https://wizard.example';
 const IOS = 'ios/native/App/App/';
 const player = read(IOS + 'WizardAudioPlayer.swift'); // only to run the JavaScript shim it injects
@@ -31,15 +30,15 @@ function doc(els, frames = []) {
   return { querySelectorAll: sel => sel === 'iframe' ? frames : els };
 }
 
-function phone({ on = false } = {}) {
+function phone({ shim = shimSource() } = {}) {
   const posted = [], frames = [];
-  const root = { dataset: { tweaks: on ? `wizard/thread-tracker ${SWITCH}` : 'wizard/thread-tracker' } };
+  const root = { dataset: { tweaks: 'wizard/thread-tracker' } };
   const c = { location: { origin, href: origin + '/wizard-os-home/' }, URL, console, JSON, Object, String,
     document: { documentElement: root, querySelectorAll: () => frames },
     setTimeout: () => 1, clearTimeout: () => {}, addEventListener: () => {},
     webkit: { messageHandlers: { wizardAudio: { postMessage: raw => posted.push(raw) } } } };
   c.window = c; vm.createContext(c);
-  vm.runInContext(shimSource(), c);
+  vm.runInContext(shim, c);
   const boot = () => {
     vm.runInContext(read('web/core/background-audio-legacy.js'), c);
     vm.runInContext(read('web/core/background-audio.js'), c);
@@ -56,15 +55,15 @@ function phone({ on = false } = {}) {
   return { c, posted, root, boot, frame };
 }
 
-test('switch off: the iPhone shell sees no player port, so Music and Podcasts keep playing in their own pages', () => {
+test('the iPhone shell always sees the player port, with no switch on', () => {
   const f = phone(); f.boot();
-  assert.equal(f.c.wizardAudioPort, undefined);
-  assert.equal(f.c.WizBackgroundAudio.canAttach(f.frame('wizard-podcasts')), false);
-  assert.equal(f.posted.length, 0);
+  assert.ok(f.c.wizardAudioPort);
+  assert.equal(f.c.WizBackgroundAudio.canAttach(f.frame('wizard-podcasts')), true);
+  assert.equal(f.posted.length, 0, 'nothing is sent until an app asks');
 });
 
-test('switch on: Podcasts reaches the iPhone player under its own id with its skip ask, and replies come back', async () => {
-  const f = phone({ on: true }); f.boot();
+test('Podcasts reaches the iPhone player under its own id with its skip ask, and replies come back', async () => {
+  const f = phone(); f.boot();
   const win = f.frame('wizard-podcasts');
   assert.equal(f.c.WizBackgroundAudio.canAttach(win), true);
   const reply = f.c.WizBackgroundAudio.request(win, 'load', { sessionId: 's', queue: [{ id: 'ep:1' }], skip: { back: 15, forward: 30 } });
@@ -75,29 +74,31 @@ test('switch on: Podcasts reaches the iPhone player under its own id with its sk
   assert.equal((await reply).appId, 'wizard-podcasts');
 });
 
-test('the switch is read at call time; a live session keeps the port after it goes off, so the shell can still stop it', () => {
-  const f = phone(); f.boot();
-  assert.equal(f.c.wizardAudioPort, undefined);
-  f.root.dataset.tweaks += ' ' + SWITCH;
-  assert.ok(f.c.wizardAudioPort, 'on without a reload');
-  f.c.__wizardAudioReply({ live: true });
-  f.root.dataset.tweaks = 'wizard/thread-tracker';
-  assert.ok(f.c.wizardAudioPort, 'still reachable while the player has a session');
-  f.c.__wizardAudioReply({ id: 'x', ok: true, result: {}, live: false });
-  assert.equal(f.c.wizardAudioPort, undefined, 'gone once the session ended');
+test('an iPhone build from before the switch was removed still reaches the player, and data-tweaks is left as it was', async () => {
+  const f = phone({ shim: read('tests/fixtures/ios-audio-shim-before-1661.js') }); f.boot();
+  assert.equal(f.c.wizardAudioPort, undefined, 'the old shim hides its port without the marker');
+  const win = f.frame('wizard-podcasts');
+  assert.equal(f.c.WizBackgroundAudio.canAttach(win), true);
+  assert.equal(f.c.document.documentElement.dataset.tweaks, 'wizard/thread-tracker');
+  const reply = f.c.WizBackgroundAudio.request(win, 'load', { sessionId: 's', queue: [{ id: 'ep:1' }] });
+  const sent = JSON.parse(f.posted.at(-1));
+  assert.deepEqual([sent.appId, sent.method], ['wizard-podcasts', 'load']);
+  f.c.__wizardAudioReply({ id: sent.id, ok: true, result: { sessionId: 's', appId: 'wizard-podcasts' }, live: true });
+  assert.equal((await reply).appId, 'wizard-podcasts');
 });
 
-test('a load still on its way keeps the port reachable after the switch goes off, until it is answered', () => {
-  const f = phone({ on: true });
-  f.c.wizardAudioPort.postMessage(JSON.stringify({ id: 'audio-1', v: 1, appId: 'wizard-podcasts', method: 'load' }));
-  f.root.dataset.tweaks = 'wizard/thread-tracker';
-  assert.ok(f.c.wizardAudioPort, 'the off-edge release can still reach the player');
-  f.c.__wizardAudioReply({ id: 'audio-1', ok: true, result: {}, live: false });
-  assert.equal(f.c.wizardAudioPort, undefined);
+test('a browser or Android shell without the iPhone handler never touches data-tweaks', () => {
+  const root = { dataset: { tweaks: 'wizard/thread-tracker' } };
+  const c = { location: { origin, href: origin + '/wizard-os-home/' }, URL, console, document: { documentElement: root, querySelectorAll: () => [] },
+    setTimeout: () => 1, clearTimeout: () => {}, addEventListener: () => {} };
+  c.window = c; vm.createContext(c);
+  vm.runInContext(read('web/core/background-audio-legacy.js'), c);
+  assert.equal(c.WizBackgroundAudioLegacy.port(), null);
+  assert.deepEqual({ ...root.dataset }, { tweaks: 'wizard/thread-tracker' });
 });
 
 test('a live-only push (no id) is not delivered as an answer, and pages cannot replace the port', () => {
-  const f = phone({ on: true });
+  const f = phone();
   let got = 0; f.c.wizardAudioPort.onmessage = () => { got++; };
   f.c.__wizardAudioReply({ live: true });
   assert.equal(got, 0);

@@ -6,12 +6,10 @@ import WebKit
 
 /// The iPhone's own media player for Music and Podcasts (wizard-ux issue 1664; Android: issue 1661).
 ///
-/// Switch `wizard/lock-screen-player` (off by default): the shim below gives the Wizard shell a `window.wizardAudioPort`
-/// only while the switch is on (or while this player still has something loaded), the same port the Android app
-/// exposes, so `web/core/background-audio.js` drives it unchanged. With the switch off the shell sees no port and Music
-/// and Podcasts play inside their own pages, as before.
+/// On for everyone (wizard-ux issue 1661): the shim below gives the Wizard shell a `window.wizardAudioPort`, the same
+/// port the Android app exposes, so `web/core/background-audio.js` drives it unchanged.
 ///
-/// With it on: playback keeps going with the screen locked (AVAudioSession `.playback`, `UIBackgroundModes: audio`), the
+/// Playback keeps going with the screen locked (AVAudioSession `.playback`, `UIBackgroundModes: audio`), the
 /// lock screen and Control Center show title, artist/show, artwork, a scrubbable progress bar and play/pause
 /// (MPNowPlayingInfoCenter / MPRemoteCommandCenter); Podcasts gets back 15 / forward 30, Music next/previous. Calls and
 /// other interruptions pause and resume by iOS's rules, unplugging headphones pauses, and Podcasts' place is saved by
@@ -19,36 +17,26 @@ import WebKit
 final class WizardAudioBridge: NSObject, WKScriptMessageHandler {
     static let handlerName = "wizardAudio"
 
-    /// Injected at document start in the main frame. Exposes the port only while the switch is on, or while the native
-    /// player still has a session loaded or a request unanswered (so turning the switch off mid-play can still stop it).
+    /// Injected at document start in the main frame. Exposes the port; pages cannot replace it.
     // shim:begin
     static let shim = """
     (function () {
       'use strict';
       var h = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.wizardAudio;
       if (!h || Object.prototype.hasOwnProperty.call(window, 'wizardAudioPort')) return;
-      var SWITCH = 'wizard/lock-screen-player', live = false, inflight = {}, waiting = 0;
-      // A request still on its way counts as live: turning the switch off before a load answers can still stop it.
-      var port = { onmessage: null, postMessage: function (raw) {
-        var id = ''; try { id = String(JSON.parse(raw).id || ''); } catch (_) {}
-        if (id && !inflight[id]) { inflight[id] = 1; waiting++; }
-        h.postMessage(String(raw));
-      } };
-      function on() { try { return (document.documentElement.dataset.tweaks || '').split(' ').indexOf(SWITCH) >= 0; } catch (_) { return false; } }
+      var port = { onmessage: null, postMessage: function (raw) { h.postMessage(String(raw)); } };
       Object.defineProperty(window, '__wizardAudioReply', { value: function (m) {
         if (!m || typeof m !== 'object') return;
-        if (typeof m.live === 'boolean') live = m.live;
-        if (m.id && inflight[m.id]) { delete inflight[m.id]; waiting--; }
         if (m.id && typeof port.onmessage === 'function') port.onmessage({ data: JSON.stringify(m) });
       } });
-      Object.defineProperty(window, 'wizardAudioPort', { configurable: false, get: function () { return on() || live || waiting > 0 ? port : undefined; } });
+      Object.defineProperty(window, 'wizardAudioPort', { configurable: false, get: function () { return port; } });
     })();
     """
     // shim:end
 
     /// Run in the shell when the app goes to the background while the native player is not playing. The app declares
-    /// `UIBackgroundModes: audio` for this player only, so audio playing inside a web page (any app's own player with
-    /// the switch off, or an app other than Music and Podcasts with it on) stops on lock as it always has.
+    /// `UIBackgroundModes: audio` for this player only, so audio playing inside a web page (an app other than Music and
+    /// Podcasts) stops on lock as it always has.
     // pause:begin
     static let pauseInPage = """
     (function () {
