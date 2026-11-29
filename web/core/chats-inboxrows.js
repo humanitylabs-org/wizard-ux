@@ -105,12 +105,81 @@ window.WizCore.chatsParts.inboxrows = function ({ actMark, actNeeds, actUnread, 
   // (Guarded: tests run slices of createChats in a bare vm without window.)
   try { window.WizCore.inboxRowsFacts = () => ({ ...ibFacts(), extra: rows => ibRecs({}, rows).length, recs: rows => ibRecs({}, rows) }); } catch (_) {}
   const ibSig = ag => `<span class="ch-ib-av ch-ib-ag" aria-hidden="true">${AGS()?.sigil?.(agentRec(ag)) || ''}</span>`;
-  // The avatar and sender line for a tag name, else the agent (Sent rows name their first tag the same way: issue 1814).
-  function ibTagFace(name, ag = AGS()?.defaultId?.() || 'hermes') {
-    const f = name ? chanFace(name) : null;
-    return { av: f && f.own ? `<span class="ch-ib-av" aria-hidden="true">${esc(f.emoji)}</span>` : ibSig(ag), from: f ? (f.label || name) : agentName(ag === (AGS()?.defaultId?.() || 'hermes') ? '' : ag) };
+  /* One agent, no name on every row (wizard-ux issue 2079, switch wizard/single-agent-names, off by default): when the
+   * owner has only one agent, a row's sender line would say that agent's name on every row, so it is left out and the
+   * title is the top line with the time beside it, like TG style. A tag name stays (it says something); with two or more
+   * agents every row names its agent as before. Until the agent list has loaded the names stay. */
+  const SOLO_NAMES = 'wizard/single-agent-names';
+  let soloWatch = false;
+  function ibSoloNames() {
+    try {
+      if (!soloWatch) {
+        soloWatch = true;
+        // Repaint the rows when the switch flips or the agent list changes (a second agent added or removed).
+        try { new MutationObserver(() => ibRepaintAll()).observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] }); } catch (_) {}
+        try { AGS()?.onChange?.(() => { if ((document.documentElement.dataset.tweaks || '').split(' ').includes(SOLO_NAMES)) ibRepaintAll(); }); } catch (_) {}
+      }
+      if (!(document.documentElement.dataset.tweaks || '').split(' ').includes(SOLO_NAMES)) return false;
+      const A = AGS();
+      return !!A?.ready && !(A.others?.() || []).length;
+    } catch (_) { return false; }
   }
-  function ibFace(s) { return ibTagFace(ibTags(s)[0]?.name, rowAgent(s)); }
+  // The sender line for an agent: its name, or '' (no line) for a one-agent owner with the switch on.
+  const ibAgentFrom = ag => ibSoloNames() ? '' : agentName(ag === (AGS()?.defaultId?.() || 'hermes') ? '' : ag);
+  /* Subject avatars (wizard-ux issue 2078, switch wizard/chat-avatars, off): like TG style, a chat with no tag emoji of
+   * its own shows a tinted disc with an emoji for what it is about instead of the agent's icon, so the list is no
+   * longer a wall of identical circles. Same mapping as the TG style app (telegram web/tg-view.js avatar and web/app.js
+   * topicEmoji), except that an emoji the owner picked for the chat comes first: the title's own leading emoji, else the
+   * first topic that matches the title (then the subject), else the shell's WosTopicEmoji guess, else a chat bubble. The disc's colour
+   * (one of TG style's seven, in the switch's tweak.css) comes from a hash of the chat's id, so a chat keeps its colour. Every agent kind gets the same avatar. */
+  const IB_AV_ID = 'wizard/chat-avatars';
+  const ibAvOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(IB_AV_ID); } catch (_) { return false; } };
+  const IB_AV_TINTS = 7;
+  const IB_TOPICS = [
+    [/telegram/, '📨'], [/messenger|whatsapp|\bline\b|chat/, '💬'], [/mail|inbox|email/, '✉️'],
+    [/notes?\b|obsidian|wisdom/, '📝'], [/calendar|schedul|meeting/, '📅'], [/vespa|scooter|motorbike|mechanic/, '🛵'],
+    [/car\b|car-rental|rental|drive/, '🚗'], [/apartment|condo|house|rent\b|viewing|home\b/, '🏢'],
+    [/visa|passport|immigration|embassy/, '🛂'], [/trip|travel|flight|tokyo|japan/, '✈️'],
+    [/money|bank|budget|finance|card|tax|invoice|pay|amex/, '💰'], [/health|whoop|oura|sleep|garmin|fitbit|workout|gym/, '❤️'],
+    [/music|spotify|playlist/, '🎵'], [/podcast/, '🎙️'], [/video|defleur|movie|film|youtube/, '🎬'],
+    [/news/, '📰'], [/backup|storage|disk/, '💾'], [/wingman|student|course|academy|teach/, '🎓'],
+    [/sniper|kakao|scan/, '🎯'], [/marketplace|second.?hand|sell|buy|shop|lazada|grab/, '🛍️'],
+    [/food|usuals|restaurant|meal/, '🍜'], [/smart home|home assistant|lights?\b/, '💡'],
+    [/contact|crm|carlos|client|customer/, '👥'], [/tracker|board|builder|pipeline|release/, '📋'],
+    [/phone|android|iphone|pixel/, '📱'], [/voice|transcri|dictation/, '🎤'], [/search|research/, '🔎'],
+    [/browser|web\b|website|cloudflare|domain/, '🌐'], [/security|secret|password|key\b/, '🔐'],
+    [/wizard|desktop|app\b|apps\b|skin|look/, '🧙'],
+  ];
+  const ibHash = v => { let h = 0; for (const c of String(v)) h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h); };
+  // `x`: { id, title, subject, preview } of a chat, a send or a background task.
+  // An emoji the owner picked for this chat (WosTopicEmoji's store): two different fallbacks agree only on a pick.
+  function ibPicked(id) {
+    try { const T = window.WosTopicEmoji, k = `thread:${id}`, a = T?.get?.(k, '', '💬'), b = T?.get?.(k, '', '😀'); return a && a === b ? a : ''; } catch (_) { return ''; }
+  }
+  function ibSubjectEmoji(x) {
+    const own = ibPicked(x.id); if (own) return own;
+    const lead = String(x.title || '').match(/^\s*(\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic})*)/u);
+    if (lead) return lead[1];
+    for (const src of [x.title, x.subject]) {
+      const t = String(src || '').toLowerCase(); if (!t) continue;
+      for (const [re, e] of IB_TOPICS) if (re.test(t)) return e;
+    }
+    try { return window.WosTopicEmoji?.get?.(`thread:${x.id}`, [x.subject, x.title, x.preview].filter(Boolean).join(' ')) || '💬'; } catch (_) { return '💬'; }
+  }
+  function ibSubjectAv(x) {
+    const tint = ibHash(x.id || x.title || '') % IB_AV_TINTS;
+    return `<span class="ch-ib-av ch-ib-subj" data-tint="${tint}" aria-hidden="true" data-chat-avatar>${esc(ibSubjectEmoji(x))}</span>`;
+  }
+  const ibSubjOf = s => s ? { id: s.id, title: s.title, subject: s.attention?.subject, preview: s.preview } : null;
+  // The list repaints when the switch flips (wos:experience fires once data-tweaks holds the new choice).
+  try { let was = ibAvOn(); window.addEventListener?.('wos:experience', () => { const on = ibAvOn(); if (on !== was) { was = on; ibRepaintAll(); } }); } catch (_) {}
+  // The avatar and sender line for a tag name, else the agent (Sent rows name their first tag the same way: issue 1814).
+  // `subj` (switch wizard/chat-avatars on): the chat's subject avatar replaces the agent's icon.
+  function ibTagFace(name, ag = AGS()?.defaultId?.() || 'hermes', subj = null) {
+    const f = name ? chanFace(name) : null;
+    return { av: f && f.own ? `<span class="ch-ib-av" aria-hidden="true">${esc(f.emoji)}</span>` : subj && ibAvOn() ? ibSubjectAv(subj) : ibSig(ag), from: f ? (f.label || name) : ibAgentFrom(ag) };
+  }
+  function ibFace(s) { return ibTagFace(ibTags(s)[0]?.name, rowAgent(s), ibSubjOf(s)); }
   function ibMark(m) {
     return m === 'working' ? '<span class="ch-ib-mk"><i class="ch-spin" role="img" aria-label="Working"></i></span>'
       : m === 'needs' ? '<span class="ch-ib-mk"><i class="ch-chan-dot" role="img" aria-label="Needs you"></i></span>'
@@ -133,10 +202,12 @@ window.WizCore.chatsParts.inboxrows = function ({ actMark, actNeeds, actUnread, 
    * attributes, `tip` its title, `av` the avatar, `from` the sender, `time`, `title`, `mark`, `line` the one line under
    * the title, `after` what follows the row button (Archive). */
   // `cur`: the thread open beside this list (the AI apps sidebar pane, wizard-ux issue 1966).
+  // An empty `from` (one agent, issue 2079) draws no sender line: the pin mark goes before the title, the time after it.
   function ibRow({ key, wrap = '', cls = '', open, tip, av, from, pin = 0, time, title, mark, line, after = '', cur = false }) {
-    return `<div class="ch-row-wrap ch-ib-wrap${wrap}${cur ? ' cur' : ''}" data-morph-key="${key}"><button type="button" data-part="thread-row" class="ch-row ch-ib-row${cls}" ${open}${cur ? ' aria-current="page"' : ''} title="${tip}">${av}`
-      + `<span class="ch-ib-bd"><span class="ch-ib-l1"><span class="ch-ib-from">${pin ? IB_PIN_MARK : ''}${from}</span><time>${time}</time></span>`
-      + `<span class="ch-ib-l2"><b class="ch-ib-t">${title}</b>${mark}</span><span class="ch-ib-pv">${line}</span></span></button>`
+    const solo = from === '';
+    return `<div class="ch-row-wrap ch-ib-wrap${wrap}${solo ? ' ch-ib-solo' : ''}${cur ? ' cur' : ''}" data-morph-key="${key}"><button type="button" data-part="thread-row" class="ch-row ch-ib-row${cls}" ${open}${cur ? ' aria-current="page"' : ''} title="${tip}">${av}`
+      + `<span class="ch-ib-bd">${solo ? '' : `<span class="ch-ib-l1"><span class="ch-ib-from">${pin ? IB_PIN_MARK : ''}${from}</span><time>${time}</time></span>`}`
+      + `<span class="ch-ib-l2">${solo && pin ? IB_PIN_MARK : ''}<b class="ch-ib-t">${title}</b>${mark}${solo ? `<time>${time}</time>` : ''}</span><span class="ch-ib-pv">${line}</span></span></button>`
       + `${after}</div>`;
   }
   // `sent`: the row as Sent draws it (wizard-ux issue 1880): the same row, with its Sent key
@@ -151,12 +222,12 @@ window.WizCore.chatsParts.inboxrows = function ({ actMark, actNeeds, actUnread, 
       // A saved, unsent draft says "✎ Draft" ahead of the line (wizard-ux issues 1445, 1604), as every Chats row does.
       // Archive like TG style (wizard-ux issue 2063, switch wizard/archive-hold): a chat the agent brought back from the
       // archive by writing in it says so until he opens it.
-      line: (LIVE.archiveBack?.(s) ? `<em class="ch-ib-back" data-archive-back>Back: ${esc(f.from || 'Wizard')} wrote</em> ` : '') + (typeof draftTag === 'function' ? draftTag(s) : '') + esc(clip(ibLine(s), 160)),
+      line: (LIVE.archiveBack?.(s) ? `<em class="ch-ib-back" data-archive-back>Back: ${esc(f.from || agentName(rowAgent(s) === (AGS()?.defaultId?.() || 'hermes') ? '' : rowAgent(s)) || 'Wizard')} wrote</em> ` : '') + (typeof draftTag === 'function' ? draftTag(s) : '') + esc(clip(ibLine(s), 160)),
       after: `<button type="button" class="ch-ib-arch" data-chibarch="${esc(s.id)}" aria-label="Archive: ${esc(s.title || 'New chat')}" title="Archive">${IB_ARCH_SVG}</button>`, cur: !!chatVars.rowCur && chatVars.rowCur === s.id });
   }
   function ibRecRow(r) {
-    return ibRow({ key: `ibrec:${esc(r.id)}`, cls: ' needs', open: `data-chrunopen="${esc(r.thread)}"`, tip: 'Open thread', av: ibSig(r.agent),
-      from: esc(agentName(r.agent === (AGS()?.defaultId?.() || 'hermes') ? '' : r.agent)), time: esc(r.updatedAt ? ago(new Date(r.updatedAt).toISOString()) : ''),
+    return ibRow({ key: `ibrec:${esc(r.id)}`, cls: ' needs', open: `data-chrunopen="${esc(r.thread)}"`, tip: 'Open thread', av: ibAvOn() ? ibSubjectAv({ id: r.thread, title: r.title, preview: r.ask }) : ibSig(r.agent),
+      from: esc(ibAgentFrom(r.agent)), time: esc(r.updatedAt ? ago(new Date(r.updatedAt).toISOString()) : ''),
       title: esc(r.title || 'Background task'), mark: ibMark('needs'), line: `${r.failed ? '<em class="att failed">Failed:</em> ' : ''}${esc(clip(r.ask || '', 160))}`,
       after: `<button type="button" class="ch-ib-arch" data-chibrec="${esc(r.id)}" aria-label="Archive: ${esc(r.title || 'Background task')}" title="Archive">${IB_ARCH_SVG}</button>` });
   }

@@ -1,0 +1,15 @@
+{
+  "id": "wizard/single-agent-names",
+  "name": "No agent name on chats when you have one agent",
+  "version": "1.0.0",
+  "author": "wizard",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "chats",
+  "issues": [
+    "humanitylabs-org/wizard-ux#2079"
+  ],
+  "description": "When you have only one agent, chats in Inbox and Sent no longer start with its name in colour on every row: the chat's title is the top line with the time beside it, like TG style. A tagged chat still shows its tag. With two or more agents every chat keeps its agent's name."
+}

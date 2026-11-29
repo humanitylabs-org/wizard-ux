@@ -31,8 +31,10 @@
     "wizard/reply-card",
     "wizard/reply-card-buttons",
     "wizard/archive-hold",
-    "wizard/top-tabs",
-    "wizard/feature-groups"
+    "wizard/feature-groups",
+    "wizard/chat-avatars",
+    "wizard/single-agent-names",
+    "wizard/top-tabs"
   ],
   "defaults": [],
   "promotedDefaults": [],
