@@ -73,7 +73,8 @@ window.WizCore.chatsParts.done = function ({ attOf, ch, CH, CHAN_PREFS_KEY, chan
   function needsRepaint(wid, sid, s) {
     for (const id of Object.keys(CH)) { const x = W[id]; if (x && x.thread === sid && (id === wid || rowOf(owner(id), sid) === s)) renderThreadNow(x); }
   }
-  // Opening a thread with an open Needs you lands on that message (once per open), its amber line at the top.
+  // Opening a thread with an open Needs you lands on that message (once per open), its amber line at the top, unless the
+  // open returns to a kept reading place (issue 2092).
   function needsLand(w, nav) {
     const c = ch(w.id); if (c.needsLandNav === nav) return;
     c.needsLandNav = nav;
@@ -90,7 +91,9 @@ window.WizCore.chatsParts.done = function ({ attOf, ch, CH, CHAN_PREFS_KEY, chan
       return off;
     };
     const settle = (line, n) => { if (n > 0 && line.isConnected && find() === line && Math.abs(place(line)) > 1) requestAnimationFrame(() => settle(line, n - 1)); };
-    const go = n => { const line = find();
+    // A return to a kept reading place (Archive or Back from a linked thread, a reopen) stays on the message he was
+    // reading (issue 2092); only an open with no kept place lands on the Needs you line.
+    const go = n => { if (typeof PW !== 'undefined' && PW?.keptPlace?.(w.id) === w.thread) return; const line = find();
       if (line) { place(line); requestAnimationFrame(() => settle(line, 6)); } else if (n > 0) requestAnimationFrame(() => go(n - 1)); };
     requestAnimationFrame(() => go(4));
   }

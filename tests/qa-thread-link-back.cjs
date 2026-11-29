@@ -35,22 +35,31 @@ const msgs = [];
 for (let i = 0; i < 4; i++) msgs.push({ role: 'user', content: 'Step ' + (i + 1) + '?', timestamp: now / 1000 - 9000 + i * 600 }, { role: 'assistant', content: para(4, 'Old'), timestamp: now / 1000 - 8990 + i * 600 });
 msgs.push({ role: 'user', content: 'Triage the ready list', timestamp: now / 1000 - 400 }, { role: 'assistant', content: reply, timestamp: now / 1000 - 390 });
 const shape = s => ({ id: s.id, title: s.title, runtime: 'direct', status: s.status || 'completed', updated_at: iso(s.at), updatedAt: iso(s.at), last_active: s.at / 1000,
-  message_count: s.count || 2, messageCount: s.count || 2, archived: false, preview: s.preview || 'Done.',
+  message_count: s.count || 2, messageCount: s.count || 2, archived: false, preview: s.preview || 'Done.', ...(s.attention ? { wizard_attention: s.attention } : {}),
   ...(s.status === 'running' ? { wizard_run_id: 'run-' + s.id, wizard_assigned_at: iso(s.at) } : {}) });
 const cases = (process.env.QA_CASES || 'phone,phone-doc,desktop').split(','), kinds = (process.env.QA_KINDS || 'read,unread,working').split(',');
 const backs = (process.env.QA_BACKS || 'button,system').split(','), expectBroken = process.env.QA_EXPECT === 'broken';
 const acts = (process.env.QA_ACTS || 'look,send,send-go').split(',');
+// Issue 2092: send a reply in the linked thread, then Archive (send-archive) or Snooze › Someday (send-snooze) it. Kinds
+// daily-needs, newreply-needs and routed-needs (a Claude agent) give the parent a newest reply that needs him.
+// nested-archive: A → B → C, a reply + Archive in C lands on B at its place, then a reply + Archive in B lands on A.
+const finishAct = act => act === 'send-archive' || act === 'send-snooze' || act === 'nested-archive';
 (async () => {
   const browser = await chromium.launch(), report = [];
   try {
-    for (const shell of cases) for (const skin of (process.env.QA_SKINS || 'nebula,grove').split(',')) for (const kind of kinds) for (const act of acts) for (const back of (act === 'send-go' || act === 'reopen' ? ['auto'] : shell === 'desktop' ? ['escape'] : backs)) {
+    for (const shell of cases) for (const skin of (process.env.QA_SKINS || 'nebula,grove').split(',')) for (const kind of kinds) for (const act of acts) for (const back of (act === 'send-go' || act === 'reopen' || finishAct(act) ? ['auto'] : shell === 'desktop' ? ['escape'] : backs)) {
       const phone = shell.startsWith('phone'); if (act === 'send-go' && !phone) continue; // desktop keeps its thread pane
       const stem = `${shell}-${skin}-${kind}-${act}-${back}`, entry = { stem, errors: [] }; report.push(entry);
-      const working = kind === 'working' || kind === 'working-newreply', daily = kind.startsWith('daily'), routed = kind === 'routed';
+      const working = kind === 'working' || kind === 'working-newreply', daily = kind.startsWith('daily'), routed = kind === 'routed' || kind === 'routed-needs';
+      // Issue 2092: the parent's newest reply asks him something (Needs you), as Daily's posts usually do (routed-needs: a
+      // Claude agent's threads).
+      const needs = kind.endsWith('-needs');
+      const extra = {}; // replies sent in a linked thread and the agent's answers (issue 2092)
+      const nested = act === 'nested-archive';
       const msgsA = routed ? msgs.map(m => m.content === reply ? { ...m, content: replyTo('claude') } : m) : msgs.slice();
       const DAY = d => new Date(now - d * 864e5).toISOString().slice(0, 10);
       const ROWS = [
-        { id: 'qa-a', title: 'Ready list triage', at: now - 6 * 6e4, preview: 'Here is the triage.', count: msgs.length, status: working ? 'running' : 'completed' },
+        { id: 'qa-a', title: 'Ready list triage', at: now - 6 * 6e4, preview: 'Here is the triage.', count: msgs.length, status: working ? 'running' : 'completed', ...(needs ? { attention: { state: 'needs_you', ask: 'Pick the threads to close' } } : {}) },
         { id: 'qa-b', title: 'Press notes', at: now - 60 * 6e4, preview: 'The draft is ready.' },
         { id: 'qa-c', title: 'Weekend plans', at: now - 2 * 36e5 },
         ...(daily ? [{ id: 'qa-y', title: 'Daily · ' + DAY(1), at: now - 864e5, preview: 'Yesterday.' }] : []),
@@ -79,6 +88,14 @@ const acts = (process.env.QA_ACTS || 'look,send,send-go').split(',');
           const q = r.request(), u = new URL(q.url()), p = u.pathname, method = q.method();
           if (u.origin !== origin) return r.abort();
           if (!['GET', 'HEAD'].includes(method)) {
+            // Issue 2092: a reply in the linked thread is accepted, its run finishes and the agent's answer lands in B
+            // (finishAct only; the older acts keep their unanswered send).
+            if (method === 'POST' && p === '/wizard/hermes/v1/runs' && finishAct(act)) {
+              const b = q.postDataJSON() || {}, s = [...ROWS, ...CLAUDE].find(x => x.id === b.session_id && x.id !== 'qa-a'); entry.runs = (entry.runs || 0) + 1;
+              if (s) { const t = Date.now(), e = extra[s.id] = extra[s.id] || []; e.push({ role: 'user', content: String(b.input || ''), timestamp: t / 1000 }, { role: 'assistant', content: 'Sent. ' + para(2, 'Reply'), timestamp: t / 1000 + 1 });
+                Object.assign(s, { status: 'completed', updated_at: iso(t), updatedAt: iso(t), last_active: t / 1000, message_count: 2 + e.length, messageCount: 2 + e.length, preview: 'Sent.' }); }
+              return r.fulfill({ status: 202, json: { run_id: 'run-qa-2092-' + entry.runs, status: 'queued' } });
+            }
             if (method === 'POST' && p === '/wizard/v1/channels/daily/today') return r.fulfill({ json: { channel: 'daily', agent: 'hermes', day: DAY(0), sessionId: 'qa-a', created: false } });
             if (method === 'PUT' && p === '/wizard/thread-seen') { const b = q.postDataJSON() || {}; if (b.threads) Object.assign(seen.threads, b.threads); return r.fulfill({ json: { ok: true, state: seen } }); }
             const m = /^\/wizard\/hermes\/api\/sessions\/([^/]+)$/.exec(p);
@@ -92,6 +109,8 @@ const acts = (process.env.QA_ACTS || 'look,send,send-go').split(',');
             return fs.existsSync(abs) && fs.statSync(abs).isFile() ? r.fulfill({ path: abs }) : r.fulfill({ status: 404, body: 'none' });
           }
           if (p === '/wizard/thread-seen') return r.fulfill({ json: { state: seen } });
+          if (/^\/wizard\/hermes\/v1\/runs\/run-qa-2092-\d+$/.test(p)) return r.fulfill({ json: { run_id: p.split('/').pop(), status: 'completed', output: 'Sent.' } });
+          if (/^\/wizard\/hermes\/v1\/runs\/run-qa-2092-\d+\/events$/.test(p)) return r.fulfill({ status: 200, contentType: 'text/event-stream', body: 'event: run.completed\ndata: {"status":"completed"}\n\n' });
           if (p === '/wizard/v1/pages/wizard-look/look.json') return r.fulfill({ status: 404, json: { error: 'not_here' } });
           if (p === '/wizard/v1/ui-preferences') return r.fulfill({ json: prefs });
           if (p === '/wizard/v1/agents') return r.fulfill({ json: { agents: routed ? AGENTS : [] } });
@@ -107,7 +126,7 @@ const acts = (process.env.QA_ACTS || 'look,send,send-go').split(',');
           if (p === '/wizard/hermes/api/sessions') return r.fulfill({ json: { data: u.searchParams.get('agent') === 'claude' ? CLAUDE : u.searchParams.get('agent') ? [] : ROWS, has_more: false } });
           const m = /^\/wizard\/hermes\/api\/sessions\/([^/]+)(\/messages)?$/.exec(p);
           if (m) { const s = [...ROWS, ...CLAUDE].find(x => x.id === decodeURIComponent(m[1]) && (x.id !== 'qa-a' && x.id !== 'qa-b' || !routed || u.searchParams.get('agent') === 'claude')); if (!s) return r.fulfill({ status: 404, json: {} });
-            return r.fulfill({ json: m[2] ? { messages: s.id === 'qa-a' ? msgsA : [{ role: 'user', content: 'Ask for ' + s.title, timestamp: now / 1000 - 3600 }, { role: 'assistant', content: s.preview + '\n\n' + para(3, 'Note'), timestamp: now / 1000 - 3590 }] } : { session: s } }); }
+            return r.fulfill({ json: m[2] ? { messages: s.id === 'qa-a' ? msgsA : [{ role: 'user', content: 'Ask for ' + s.title, timestamp: now / 1000 - 3600 }, { role: 'assistant', content: (s.id === 'qa-b' ? 'The draft is ready.' : s.preview) + '\n\n' + (nested && s.id === 'qa-b' ? `${para(8, 'Note')}\n\nAlso see [Weekend plans](${linkTo('qa-c')}).\n\n${para(10, 'More')}` : para(3, 'Note')), timestamp: now / 1000 - 3590 }, ...(extra[s.id] || [])] } : { session: s } }); }
           return r.fulfill({ json: ownerRead(p) });
         });
         const page = await context.newPage(); page.on('pageerror', e => entry.errors.push(e.message));
@@ -124,8 +143,12 @@ const acts = (process.env.QA_ACTS || 'look,send,send-go').split(',');
           await page.addStyleTag({ content: '#wosWelcome{display:none!important}' });
           if (!(await page.locator('.ch-chan-open[data-chchan="daily"]').filter({ visible: true }).count())) await vis('[data-chview="channels"]').click().catch(() => {});
           await page.screenshot({ path: path.join(out, `${stem}-0-channels.png`) });
-          await vis('.ch-chan-open[data-chchan="daily"]').click();
-          await page.waitForFunction(() => [...document.querySelectorAll('.ch-dday-h')].some(b => b.getClientRects().length), null, { timeout: 15000 });
+          // Issue 2092: the phone's Chats list (the four-section bar, issue 1929) opens Daily from its pinned 📌 Daily row.
+          entry.dailyFrom = (await page.locator('.ch-chan-open[data-chchan="daily"]').filter({ visible: true }).count()) ? 'channels' : 'pinned-row';
+          if (entry.dailyFrom === 'channels') {
+            await vis('.ch-chan-open[data-chchan="daily"]').click();
+            await page.waitForFunction(() => [...document.querySelectorAll('.ch-dday-h')].some(b => b.getClientRects().length), null, { timeout: 15000 });
+          } else await vis('[data-chopen="qa-a"]').click();
         } else await vis('[data-chopen="qa-a"]').click();
         await page.waitForFunction(() => [...document.querySelectorAll('.ch-msgs .bub a')].some(a => a.getClientRects().length && /Press notes/.test(a.textContent)), null, { timeout: 15000 });
         await nap(3500); // past the opening settle
@@ -151,14 +174,30 @@ const acts = (process.env.QA_ACTS || 'look,send,send-go').split(',');
           await vis('.ch-msgs .bub a:has-text("Press notes")').click();
           await page.waitForFunction(() => [...document.querySelectorAll('.ch-head .ti b')].some(b => b.getClientRects().length && /Press notes/.test(b.textContent)), null, { timeout: 15000 });
           await nap(1200);
-          // Do something there: scroll it and type a draft (look), or send a reply (send, send-go).
-          await page.mouse.move(phone ? 206 : 900, mid); await page.mouse.wheel(0, 300); await nap(300); await page.mouse.wheel(0, -200);
           const ta = vis('.ch-compose textarea');
+          if (nested) {
+            // Issue 2092 ask 3: read B down to its link to C, open C, reply there and Archive: B comes back at that place.
+            const cY = () => page.evaluate(() => { const a = [...document.querySelectorAll('.ch-msgs .bub a')].find(x => x.getClientRects().length && /Weekend plans/.test(x.textContent)); return a ? Math.round(a.getBoundingClientRect().top) : null; });
+            for (let i = 0; i < 40; i++) { const y = await cY(); if (y == null || Math.abs(y - mid) < 30) break; await page.mouse.move(phone ? 206 : 900, mid); await page.mouse.wheel(0, Math.max(-400, Math.min(400, y - mid))); await nap(120); }
+            await nap(800); entry.beforeB = await cY();
+            await vis('.ch-msgs .bub a:has-text("Weekend plans")').click();
+            await page.waitForFunction(() => [...document.querySelectorAll('.ch-head .ti b')].some(b => b.getClientRects().length && /Weekend plans/.test(b.textContent)), null, { timeout: 15000 });
+            await nap(1200);
+            await ta.click(); await ta.fill('Sounds good'); await vis('.ch-compose .ch-send').click(); await nap(3000);
+            await vis('[data-chact="done"]').click();
+            await page.waitForFunction(() => [...document.querySelectorAll('.ch-head .ti b')].some(b => b.getClientRects().length && /Press notes/.test(b.textContent)), null, { timeout: 15000 });
+            entry.samplesB = []; for (let i = 0; i < 6; i++) { entry.samplesB.push(await cY()); await nap(400); }
+            await page.screenshot({ path: path.join(out, `${stem}-1c-back-in-b.png`) });
+            entry.okB = entry.samplesB.at(-1) != null && Math.abs(entry.samplesB.at(-1) - entry.beforeB) <= 24;
+            if (!expectBroken) assert.ok(entry.okB, `${stem}: Archive in C did not restore B's place: before ${entry.beforeB}, after ${JSON.stringify(entry.samplesB)}`);
+          }
+          // Do something there: scroll it and type a draft (look), or send a reply (send, send-go).
+          else { await page.mouse.move(phone ? 206 : 900, mid); await page.mouse.wheel(0, 300); await nap(300); await page.mouse.wheel(0, -200); }
           if (act === 'look') { if (await ta.count()) { await ta.click(); await ta.fill('Looks good'); await ta.fill(''); await page.keyboard.press('Tab').catch(() => {}); } }
           else { await ta.click(); await ta.fill('Looks good, send it'); await vis('.ch-compose .ch-send').click(); }
         }
         // A new reply lands in the parent while he is away (issue 1653): the list and the thread both say so.
-        if (kind === 'newreply' || kind === 'working-newreply' || kind === 'daily' || routed) {
+        if (kind === 'newreply' || kind === 'working-newreply' || kind === 'daily' || kind === 'daily-needs' || kind === 'newreply-needs' || routed) {
           await nap(400);
           msgsA.push({ role: 'assistant', content: 'One more thing: ' + para(3, 'Later'), timestamp: Date.now() / 1000 });
           const a = [...ROWS, ...CLAUDE].find(x => x.id === 'qa-a'); Object.assign(a, { status: 'completed', updated_at: iso(Date.now()), updatedAt: iso(Date.now()), last_active: Date.now() / 1000, message_count: msgsA.length, messageCount: msgsA.length, preview: 'One more thing' });
@@ -167,18 +206,29 @@ const acts = (process.env.QA_ACTS || 'look,send,send-go').split(',');
         }
         await nap(1500);
         if (reopen) {
-          if (daily) { if (!(await page.locator('.ch-chan-open[data-chchan="daily"]').filter({ visible: true }).count())) await vis('[data-chview="channels"]').click().catch(() => {}); await vis('.ch-chan-open[data-chchan="daily"]').click(); }
+          if (daily && entry.dailyFrom === 'pinned-row') await vis('[data-chopen="qa-a"]').click(); // issue 2092: the pinned 📌 Daily row
+          else if (daily) { if (!(await page.locator('.ch-chan-open[data-chchan="daily"]').filter({ visible: true }).count())) await vis('[data-chview="channels"]').click().catch(() => {}); await vis('.ch-chan-open[data-chchan="daily"]').click(); }
           else await vis('[data-chopen="qa-a"]').click();
+        } else if (finishAct(act)) {
+          // Issue 2092: Archive / Snooze in the linked thread steps back to the thread with the link.
+          await nap(1500); await page.screenshot({ path: path.join(out, `${stem}-1b-linked.png`) });
+          await vis('[data-chact="' + (act === 'send-snooze' ? 'snooze' : 'done') + '"]').click();
+          if (act === 'send-snooze') { await page.waitForSelector('[data-boom-someday]', { timeout: 8000 }); await vis('[data-boom-someday]').click(); }
         } else if (back === 'auto') { /* Send and go already stepped back to the parent */ }
         else if (back === 'button') await vis('[data-chback]').click();
         else if (phone) await page.goBack(); else await page.keyboard.press('Escape');
-        if (daily) await page.waitForFunction(() => [...document.querySelectorAll('.ch-dday-h')].some(b => b.getClientRects().length), null, { timeout: 15000 }).catch(() => { entry.noDailyView = true; });
+        if (daily && entry.dailyFrom === 'channels') await page.waitForFunction(() => [...document.querySelectorAll('.ch-dday-h')].some(b => b.getClientRects().length), null, { timeout: 15000 }).catch(() => { entry.noDailyView = true; });
         else await page.waitForFunction(() => [...document.querySelectorAll('.ch-head .ti b')].some(b => b.getClientRects().length && /Ready list triage/.test(b.textContent)), null, { timeout: 15000 });
         entry.samples = [];
         for (let i = 0; i < 10; i++) { entry.samples.push(await spot()); await nap(400); }
         await page.screenshot({ path: path.join(out, `${stem}-2-back.png`) });
         const last = entry.samples[entry.samples.length - 1];
-        entry.ok = last != null && Math.abs(last - entry.before) <= 24 && !entry.noDailyView;
+        entry.ok = last != null && Math.abs(last - entry.before) <= 24 && !entry.noDailyView && entry.okB !== false;
+        // Issue 2092 ask 2: a new reply that landed in the parent while he was away shows ↓ Latest and never moves him.
+        if (kind === 'newreply' || kind === 'daily' || kind.endsWith('-needs')) {
+          entry.latest = await page.evaluate(() => [...document.querySelectorAll('[data-chlatest]')].some(b => !b.hidden && b.getClientRects().length));
+          if (!expectBroken && finishAct(act)) assert.ok(entry.latest, `${stem}: ↓ Latest is not shown for the reply that landed while he was away`);
+        }
         if (!expectBroken) assert.ok(entry.ok, `${stem}: Back did not restore the reading place: before ${entry.before}, after ${JSON.stringify(entry.samples)}`);
         assert.deepEqual(entry.errors, []);
       } finally { await context.close(); }
