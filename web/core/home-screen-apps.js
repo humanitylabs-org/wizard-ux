@@ -23,7 +23,7 @@
   function paint(status) {
     if (!overlay) return;
     const button = overlay.querySelector('button');
-    const text = { ready:'Add to home screen', pending:'Adding…', pinned:'Already on home screen', confirmed:'Added to home screen', unsupported:"Can't add on this device", error:"Couldn't add. Try again" };
+    const text = { ready:'Add to home screen', pending:'Adding…', pinned:'Already on home screen', confirmed:'Added to home screen', unsupported:"Can't add on this device", error:"Couldn't add. Try again", update:'Update the Wizard app to add Chats' };
     button.textContent = text[status] || text.error; button.disabled = !['ready','error'].includes(status);
   }
   async function iconPNG(a, header) {
@@ -52,7 +52,7 @@
   }
   async function show(a) {
     close(); bindPort(); active = a;
-    const name = window.WizHomeScreenPolicy.displayName(a);
+    const name = pinName(a);
     overlay = document.createElement('div'); overlay.className = 'home-pin-backdrop';
     const sheet = document.createElement('section'); sheet.className = 'home-pin-sheet'; sheet.setAttribute('role','dialog'); sheet.setAttribute('aria-label', name + ' home screen');
     const header = document.createElement('header'); header.innerHTML = window.WizSigil.box('span','',a);
@@ -102,7 +102,9 @@
     try { png = await iconPNG(a, header); } catch (_) { if (active === a) paint('error'); return; }
     if (active !== a) return;
     const response = await request('status', a);
-    if (active !== a) return; paint(response.status);
+    if (active !== a) return;
+    // An Android app from before wizard-os#1103 can't pin Chats (its pin check knows only app pages): say so, never fail.
+    paint(isChats(a) && response.status === 'ready' && response.chats !== true ? 'update' : response.status);
     button.onclick = e => {
       if (!e.isTrusted || !navigator.userActivation?.isActive || pending || !png) return;
       pending = true; paint('pending');
@@ -113,12 +115,21 @@
       });
     };
   }
-  const pinnable = a => !!a && a.kind === 'wizard' && !!a.url && window.WizHomeScreenPolicy.validId(a.id) && !window.WizHomeScreenPolicy.isShell(a.url) && window.WizHomeScreenPolicy.within(a.url,a.url);
+  /* Chats on its own home-screen icon (humanitylabs-org/wizard-os#1103, switch wizard/chats-home-icon, off by default):
+   * Chats (id wizard, kind chats: the shell's own view, no page of its own) is pinnable inside the Android app only;
+   * its icon opens core/single-app-session.js as Chats full screen. A plain browser has nothing to save, so no offer. */
+  const CHATS_SWITCH = 'wizard/chats-home-icon';
+  const chatsSwitch = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(CHATS_SWITCH); } catch (_) { return false; } };
+  const isChats = a => !!a && a.id === 'wizard' && a.kind === 'chats';
+  // The Chats tile carries the main agent's name when there are several agents; its icon is always just "Chats".
+  const pinName = a => isChats(a) ? 'Chats' : window.WizHomeScreenPolicy.displayName(a);
+  const pinnable = a => !!a && (isChats(a) ? chatsSwitch() && !!port() && !window.WizHomeScreenPolicy.mode
+    : a.kind === 'wizard' && !!a.url && window.WizHomeScreenPolicy.validId(a.id) && !window.WizHomeScreenPolicy.isShell(a.url) && window.WizHomeScreenPolicy.within(a.url,a.url));
   let refreshing = false, rerun = false, resumePending = false, lastSig = '';
   // Registry echoes must not redraw shortcuts. Resume is different: Android may have
   // changed its pinned set, and an old/silent APK must be allowed to retry.
   const signature = list => JSON.stringify(list.map(a => [a.id, a.url,
-    window.WizHomeScreenPolicy.displayName(a), window.WizSigil.of(a.sigil || a),
+    pinName(a), window.WizSigil.of(a.sigil || a),
     window.WizSigil.box('span','',a)]));
   async function refreshPinned(force = false) {
     // Browser/desktop and old APKs stay inert. One bounded query before rendering any icons.
@@ -152,7 +163,7 @@
           header.setAttribute('aria-hidden','true'); header.innerHTML = window.WizSigil.box('span','',a);
           document.body.append(header);
           const icon = await iconPNG(a,header);
-          await request('refresh',a,{ name:window.WizHomeScreenPolicy.displayName(a), icon });
+          await request('refresh',a,{ name:pinName(a), icon });
         } catch (_) { /* one broken app cannot block the remaining pinned shortcuts */ }
         finally { header?.remove(); }
       }
@@ -208,7 +219,7 @@
     try {
       header = document.createElement('header'); header.style.cssText = 'position:fixed;left:-10000px;visibility:hidden;pointer-events:none'; header.setAttribute('aria-hidden','true'); header.innerHTML = window.WizSigil.box('span','',a);
       document.body.append(header);
-      return await request('pin-widget', a, { name:window.WizHomeScreenPolicy.displayName(a), icon:await iconPNG(a, header) });
+      return await request('pin-widget', a, { name:pinName(a), icon:await iconPNG(a, header) });
     } catch (_) { return { status:'error' }; } finally { header?.remove(); }
   }
   window.WizHomeScreenApps = Object.freeze({ attach, offer, pinWidget, canOffer: a => pinnable(a), back() { if (!overlay) return false; close(); return true; }, get state() { return { open:!!overlay, appId:active?.id || '', pending }; } });
