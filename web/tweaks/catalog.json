@@ -34,7 +34,8 @@
     "wizard/chat-avatars",
     "wizard/single-agent-names",
     "wizard/top-tabs",
-    "wizard/header-actions"
+    "wizard/header-actions",
+    "wizard/header-model"
   ],
   "defaults": [],
   "promotedDefaults": [],

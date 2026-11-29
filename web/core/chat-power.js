@@ -316,7 +316,8 @@ window.WosChatPower = function chatPower(A) {
   }
   // The chip in the thread header: the model this thread (or this new chat) runs on. Tap to change it.
   // pick (a channel box, wizard-ux issue 1309): its own route, null = the default; never the window's New chat pick.
-  function modelChip(w, s, pick) {
+  // head (switch wizard/header-model): the pill in the thread header, TG style: family and version ("Opus 5.5").
+  function modelChip(w, s, pick, head) {
     if (!M) return '';
     const cur = pick !== undefined ? pick || newModel({}, w) : w.thread === '__new__' ? newModel(ch(w.id), w) : s ? threadModel(s) : null;
     // A new chat in the main Chats on a Private model belongs to that private agent (unified Chats).
@@ -325,10 +326,25 @@ window.WosChatPower = function chatPower(A) {
     const priv = !!ag && AG?.isPrivate(ag);
     const full = cur?.model ? (ag ? AG.modelName(ag, cur.model) : M.name(cur.model, cur.provider)) : 'default';
     // Agents get the same short family name as the main chat (Fable, Opus, GLM 5.3), never a raw id like claude-fable-5-1.
-    const label = cur?.model ? (M.short(cur.model, cur.provider || ag?.model?.provider) || full) : M.ready ? 'Default model' : 'Model';
+    const short = cur?.model ? (M.short(cur.model, cur.provider || ag?.model?.provider) || full) : M.ready ? 'Default model' : 'Model';
+    const ver = head && cur?.model && !/\d/.test(short) ? switchVersion(cur.model) : '';
+    const label = ver ? `${short} ${ver}` : short;
     const secure = !ag && !!cur?.provider && !!M.ours?.() && !!M.isPrivateRoute?.(cur.provider);
-    return `<button type="button" class="ch-model${ag ? ' agent' : ''}${priv || secure ? ' private' : ''}" data-chmodel aria-label="Model: ${esc(full)}${priv ? ', private' : ''}. Change model" title="${esc(cur?.model || '')}">${priv || secure ? (AG?.lock?.() || '') : ''}${esc(label)}<i aria-hidden="true">▾</i></button>`;
+    return `<button type="button" class="ch-model${head ? ' ch-hmodel' : ''}${ag ? ' agent' : ''}${priv || secure ? ' private' : ''}" data-chmodel aria-label="Model: ${esc(full)}${priv ? ', private' : ''}. Change model" title="${esc(cur?.model || '')}">${priv || secure ? (AG?.lock?.() || '') : ''}${head ? `<span>${esc(label)}</span>` : esc(label)}<i aria-hidden="true">▾</i></button>`;
   }
+  /* Model in the thread header (wizard-ux issue 2083, switch wizard/header-model, off by default): Miguel rarely changes
+   * models, so like TG style the model is a small pill at the top right of the open chat (core/chats-threadpaint.js
+   * draws headerChip in .ch-head) and the message box carries no label. Open chats repaint when the switch flips. */
+  const HEADER_MODEL = 'wizard/header-model';
+  const headerModel = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(HEADER_MODEL); } catch (_) { return false; } };
+  const headerChip = (w, s) => modelChip(w, s, undefined, true);
+  try {
+    let was = headerModel();
+    window.addEventListener?.('wos:experience', () => {
+      const on = headerModel(); if (on === was) return; was = on;
+      for (const id of Object.keys(A.CH)) { const w = H.win(id); if (w?.thread) (A.renderThreadNow || A.renderThreadLive)?.(w); }
+    });
+  } catch (_) {}
   /* The model label inside the message box, bottom-right (James 18 Oct: just the name, small, white; no bubble).
    * Tapping it opens the compact model menu over the right side, just above it. */
   function modelLabel(w, s, pick) {
@@ -952,6 +968,6 @@ window.WosChatPower = function chatPower(A) {
     await pickModel(m, { wid, sid, alive: sameTarget, mode: sid ? 'thread' : 'new' });
     return sameTarget() ? tweakModel(wid) : null;
   }
-  return { tweakModels, tweakModel, position, capture, resume, reflow, follow, restore, anchorOf, landAt, latestBtn, filesBtn, workHtml, modelChip, modelLabel, modelSwitch: (w, s) => M?.ours?.() ? modelSwitch(w, s) : '', ensureModels, failureHtml, signedOutFail, errorsFilter, errorRow, errorsExtra, micBtn, sendVoiceTo, paintMic,
+  return { tweakModels, tweakModel, position, capture, resume, reflow, follow, restore, anchorOf, landAt, latestBtn, filesBtn, workHtml, modelChip, headerModel, headerChip, modelLabel, modelSwitch: (w, s) => M?.ours?.() ? modelSwitch(w, s) : '', ensureModels, failureHtml, signedOutFail, errorsFilter, errorRow, errorsExtra, micBtn, sendVoiceTo, paintMic,
     paint, closeSheet, sheetOpen: () => !!sheet, click, bind, opened, holds, openFiles, openModels, retryThread, FOLDER_SVG, RP, newModel: c => c.newModel || null };
 };

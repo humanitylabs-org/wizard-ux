@@ -1,0 +1,5 @@
+/* Model in the chat header (wizard-ux issue 2083): TG style's quiet pill at the top right of the open chat
+ * (telegram web/styles.css .tg-model): pushed right after the title, never wider than 42% of the header. */
+html[data-tweaks~="wizard/header-model"] .ch-head .ch-model.ch-hmodel { margin-left: auto; max-width: 42%; height: 30px; padding: 0 10px 0 12px; border-radius: 15px; }
+html[data-tweaks~="wizard/header-model"] .ch-head .ch-model.ch-hmodel > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html[data-tweaks~="wizard/header-model"] .ch-head .ch-model.ch-hmodel + * { margin-left: 4px; }
