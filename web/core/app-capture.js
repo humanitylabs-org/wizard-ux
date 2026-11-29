@@ -219,17 +219,19 @@
     // [id] sorts before every [id, seq] and [id, []] after any non-array seq: the whole take, nothing else.
     const range = IDBKeyRange.bound([id], [id, []]);
     for (let more = true; more;) {
-      // Never compete with a live recorder's chunk writes; cleanup has no deadline.
-      while (active) await new Promise(r => setTimeout(r, 5000));
+      // A live recorder needs both the quota this frees and quick turns for its own chunk writes:
+      // keep freeing while it records, in smaller batches with a pause between them.
+      const batch = active ? PURGE_BATCH / 4 : PURGE_BATCH;
+      if (active) await new Promise(r => setTimeout(r, 500));
       more = false;
       await transaction(['sessions', 'chunks'], 'readwrite', tx => {
         tx.objectStore('sessions').get(id).onsuccess = e => {
           if (e.target.result !== undefined) return; // a session owns these rows again: keep its audio
           const store = tx.objectStore('chunks');
-          store.getAllKeys(range, PURGE_BATCH).onsuccess = k => {
+          store.getAllKeys(range, batch).onsuccess = k => {
             const keys = k.target.result;
             if (!keys.length) return;
-            more = keys.length === PURGE_BATCH;
+            more = keys.length === batch;
             store.delete(IDBKeyRange.bound([id], keys[keys.length - 1]));
           };
         };

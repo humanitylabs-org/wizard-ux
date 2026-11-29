@@ -109,3 +109,13 @@ test('cleanup never deletes the audio of a take that still has its session row',
   assert.equal(count(s.data, 'long'), 5);
 });
 
+
+test('an ack while the next take records still frees the earlier take, in small paced batches', { timeout: 30000 }, async () => {
+  const s = shell({ chunks: 120, perDeleteMs: 1 });
+  s.c.active = { row: { id: 'next' } }; // the owner already started another recording
+  await s.c.ack('mizel', 'long');
+  assert.equal(s.data.sessions.has('long'), false);
+  await vm.runInContext('purging', s.c);
+  assert.equal(count(s.data, 'long'), 0, 'its quota is freed for the take that is recording');
+  assert.ok(s.stats.transactions >= 1 + 120 / 25, `paced batches: ${s.stats.transactions} transactions`);
+});
