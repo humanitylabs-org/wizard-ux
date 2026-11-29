@@ -69,4 +69,41 @@ public class InsertPolicyTest {
         assertTrue("fallback is gated by the policy", body.indexOf("InsertPolicy.afterCommit(") > sleep
                 && body.indexOf("InsertPolicy.afterCommit(") < clip);
     }
+
+    // wizard-ux#2132: Messenger in the WizardOS app got the whole message twice. The cached field was another app's
+    // (it is only updated for other apps), so it never changed and the paste fallback typed the words again.
+    @Test public void onlyTheFieldWithTheCursorIsReadBack() {
+        assertTrue(InsertPolicy.verifyAfterCommit(false, true, true));
+        assertFalse("another app's or an old field: the commit is trusted", InsertPolicy.verifyAfterCommit(false, true, false));
+        assertFalse(InsertPolicy.verifyAfterCommit(true, true, true));
+        assertFalse(InsertPolicy.verifyAfterCommit(false, false, true));
+        // Not read back means not verifiable: typed, and the clipboard is never touched.
+        assertEquals(TYPED, InsertPolicy.afterCommit(true, true, false, false, false));
+        assertFalse(InsertPolicy.clipboardAllowed(true, true, false, false, false));
+    }
+
+    @Test public void oneTakeTypesOnce() {
+        assertEquals(InsertPolicy.Take.TYPE, InsertPolicy.forTake(false, false));
+        assertEquals("a second delivery of a typed take", InsertPolicy.Take.SKIP, InsertPolicy.forTake(true, false));
+        assertEquals(InsertPolicy.Take.SKIP, InsertPolicy.forTake(true, true));
+        assertEquals("a retry after the app died mid-typing", InsertPolicy.Take.COPY, InsertPolicy.forTake(false, true));
+    }
+
+    @Test public void insertTextReadsBackOnlyTheCursorFieldAndTakesAreTypedOnce() throws Exception {
+        String root = System.getProperty("user.dir") + "/src/main/java/ai/wizards/os/everywhere/";
+        String kb = new String(Files.readAllBytes(Paths.get(root + "WizardKeyboardService.java")), "UTF-8");
+        String body = kb.substring(kb.indexOf("public boolean insertText("), kb.indexOf("private volatile Runnable pendingRestore"));
+        int commit = body.indexOf("ic.commitText("), cursor = body.indexOf("node.equals(findEditable())");
+        int gate = body.indexOf("InsertPolicy.verifyAfterCommit("), sleep = body.indexOf("Thread.sleep(");
+        assertTrue("the cursor field is found after the commit", cursor > commit);
+        assertTrue("and gates the read-back", gate > cursor && sleep > gate);
+        String svc = new String(Files.readAllBytes(Paths.get(root + "EverywhereService.java")), "UTF-8");
+        String dict = svc.substring(svc.indexOf("public void onDictated("), svc.indexOf("private String lastInserted"));
+        assertTrue(dict.indexOf("InsertPolicy.forTake(") > 0 && dict.indexOf("InsertPolicy.forTake(") < dict.indexOf("k.insertText(text)"));
+        assertTrue(dict.contains("rememberTyped(it.id)"));
+        String ob = new String(Files.readAllBytes(Paths.get(root + "EverywhereOutbox.java")), "UTF-8");
+        int mark = ob.indexOf("it.typedBefore = it.typeStarted; it.typeStarted = true; save();");
+        assertTrue("saved before the listeners type", mark > 0 && mark < ob.indexOf("l.onDictated(it, words)"));
+        assertTrue(ob.contains(".put(\"typeStarted\", typeStarted)") && ob.contains("it.typeStarted = o.optBoolean(\"typeStarted\")"));
+    }
 }
