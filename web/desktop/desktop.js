@@ -261,7 +261,7 @@
   const { chatsUpDown, feedCarry, feedOpen, feedOpened, feedPane, feedPaneFor, listRows, listW, listWin, paneClicks, readyRows, setListW, sideMain, stepThread, syncChatsPane, viewKey, bindLate: listsLate } = window.WizCore.desktopParts.lists({ $$, APP, CHATS, desktopVars, feedSaved, findWin, focused, focusInside, focusWin, listWins, mainChats, newChat, openApp, openThread, panelWins, save, sidePanes, sideWin, stage, store, toast, twinHas, uid, winEl, winTitle });
   sideviewLate({ feedOpen, feedOpened, feedPane, feedPaneFor, listWin, sideMain, syncChatsPane, viewKey });
   resizeLate({ listW, syncChatsPane });
-<<<<<<< HEAD
+  twinLate({ focusInside, framePage, openApp, syncChatsPane }); windowsLate({ twinHide });
   /* Lazy app frames: an app window on a desktop out of view gets its page only when that desktop first comes into
    * view, so opening the shell with twenty restored desktops loads the one in view (plus the last two used here),
    * not twenty apps at once. Once loaded an app stays loaded. */
@@ -291,9 +291,6 @@
     b.removeAttribute('data-lazy-frame'); b.innerHTML = t.querySelector('.wbody').innerHTML;
     window.WizReach?.mountRecovery(el.querySelector('[data-recovery]'), w.url); watchFrame(el.querySelector('iframe'), el);
   }
-=======
-  twinLate({ focusInside, framePage, openApp, syncChatsPane }); windowsLate({ twinHide });
->>>>>>> origin/main
   function mountWin(w, host) {
     const el = document.createElement('section');
     el.className = 'win'; el.dataset.win = w.id; el.tabIndex = -1; el.setAttribute('aria-label', winTitle(w));
@@ -333,12 +330,8 @@
       else if (home) home.remove();
     }
     $$('.wsp', stage).forEach(el => { if (!ws.some(d => d.id === el.dataset.desk)) el.remove(); });
-<<<<<<< HEAD
-    hudMount(); if (globalThis.WosSkinHost?.panelMode) panelMount();
-    wakeShown();
-=======
     hudMount(); twinMount(); if (globalThis.WosSkinHost?.panelMode) panelMount();
->>>>>>> origin/main
+    wakeShown();
     const home = $('#desktopHome');
     home.hidden = !homeOpen;
     if (homeOpen) paintHome(home, homeHtml(null));
