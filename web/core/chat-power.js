@@ -191,6 +191,10 @@ window.WosChatPower = function chatPower(A) {
       const kept = RP.read(sid);
       const reading = !!kept?.anchor && !kept.atBottom;
       const saved = kept && (reading || (c.unreadOpen !== sid && !(kept.atBottom && kept.working) && kept.messageId === c.lid)) ? kept : null;
+      // That kept place also wins over the Needs you landing (needsLand asks keptPlace): Archive or Snooze in a linked
+      // thread, Back, or a reopen returns to the message he was reading, not the top of the newest reply that asks him
+      // something (James, 29 Nov 2026, issue 2092); the amber jump pill and ↓ Latest still lead to it.
+      c.keptFor = reading ? sid : '';
       const reply = lastReply(nb), last = o.turns[o.turns.length - 1];
       let place = saved;
       if (!place) {
@@ -932,6 +936,8 @@ window.WosChatPower = function chatPower(A) {
   // at the top was saved over his place).
   const opened = (wid, sid, back = false) => { wid = A.owner ? A.owner(wid) : wid; const c = ch(wid), s = sid && sid !== '__new__' ? LIVE.session(sid) : null; c.unreadOpen = s && LIVE.isNew(s) ? sid : ''; c.posFor = ''; c.backTo = back && sid !== '__new__' ? sid : ''; if (sid !== '__new__') c.newModel = null; if (sheet && A.owner(sheet.pane) === wid && sheet.type === 'model') closeSheet(); };
   const holds = id => !!sheet && sheet.pane === id;
+  // The thread this window reopened at a kept mid-thread reading place (position), so no landing may move him off it.
+  const keptPlace = wid => { const w = H.win(wid), c = w && ch(wid); return c && w.thread && c.keptFor === w.thread && c.posFor === w.thread ? w.thread : ''; };
   async function tweakModels(wid) {
     const w = H.win(wid); if (!w) return [];
     await M.load(); const s = w.thread && w.thread !== '__new__' ? LIVE.session(w.thread) : null;
@@ -953,5 +959,5 @@ window.WosChatPower = function chatPower(A) {
     return sameTarget() ? tweakModel(wid) : null;
   }
   return { tweakModels, tweakModel, position, capture, resume, reflow, follow, restore, anchorOf, landAt, latestBtn, filesBtn, workHtml, modelChip, modelLabel, modelSwitch: (w, s) => M?.ours?.() ? modelSwitch(w, s) : '', ensureModels, failureHtml, signedOutFail, errorsFilter, errorRow, errorsExtra, micBtn, sendVoiceTo, paintMic,
-    paint, closeSheet, sheetOpen: () => !!sheet, click, bind, opened, holds, openFiles, openModels, retryThread, FOLDER_SVG, RP, newModel: c => c.newModel || null };
+    paint, closeSheet, sheetOpen: () => !!sheet, click, bind, opened, holds, keptPlace, openFiles, openModels, retryThread, FOLDER_SVG, RP, newModel: c => c.newModel || null };
 };

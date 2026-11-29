@@ -50,7 +50,8 @@ for (const doc of [false, true]) {
     assert.equal(h.line.getBoundingClientRect().top, 108, 'after the settle, repaints keep it too');
     assert.equal(h.api.RP.read('thread').atBottom, false);
   });
-  test(`a saved mid-thread spot gives way to the Needs you landing as well (${mode})`, () => {
+  // Issue 2092: needsLand no longer lands over a kept mid-thread place (keptPlace below); landAt itself still wins.
+  test(`landAt over a saved mid-thread spot still holds once called (${mode})`, () => {
     const h = harness(doc);
     h.api.RP.save({ sessionId: 'thread', messageId: '1:3', anchor: { key: 'a3', nth: 0, off: 50 }, atBottom: false, working: false, scrollTop: 0, savedAt: 1 });
     open(h); assert.equal(h.top(), 2450);
@@ -95,4 +96,46 @@ test('needsLand hands the placed line to PW.landAt', () => {
   assert.deepEqual(scrolled, [392], 'the line lands 8px under the thread top');
   assert.deepEqual(landed[0], ['w1', true], 'and becomes the reading place, so the opening restore keeps it');
   ctx.needsLand(w, 'n1'); assert.equal(frames.length, 0, 'one landing per open');
+});
+
+// owner-correction: humanitylabs-org/wizard-ux#2092 · 2026-11-29 · "It goes back to the daily thread, which is correct, but it's jumping me to the top of the response. I want it to remember my scroll position."
+for (const doc of [false, true]) {
+  const mode = doc ? 'document (phone)' : 'box (desktop)';
+  test(`a return to a kept mid-thread reading place is kept: keptPlace names it, so needsLand stays off (${mode})`, () => {
+    const h = harness(doc);
+    h.api.RP.save({ sessionId: 'thread', messageId: '1:3', anchor: { key: 'a2', nth: 0, off: -60 }, atBottom: false, working: false, scrollTop: 0, savedAt: 1 });
+    open(h);
+    assert.equal(h.api.keptPlace('win'), 'thread');
+    assert.equal(h.top(), 1660, 'restored on the message he was reading');
+  });
+  test(`no kept place, or a place at the bottom: keptPlace is empty and the Needs you landing runs (${mode})`, () => {
+    const h = harness(doc);
+    open(h); assert.equal(h.api.keptPlace('win'), '', 'first open');
+    const b = harness(doc);
+    b.api.RP.save({ sessionId: 'thread', messageId: '1:3', atBottom: true, working: false, scrollTop: 0, savedAt: 1 });
+    open(b); assert.equal(b.api.keptPlace('win'), '', 'a bottom place');
+  });
+}
+
+test('needsLand leaves a kept reading place alone (issue 2092) and lands when there is none', () => {
+  const done = readFileSync(new URL('../web/core/chats-done.js', import.meta.url), 'utf8');
+  const run = kept => {
+    const frames = [], landed = [], scrolled = [];
+    let top = 0;
+    const sc = { get scrollTop() { return top; }, scrollTo: o => { scrolled.push(o.top); top = o.top; }, getBoundingClientRect: () => ({ top: 100 }) };
+    const line = { isConnected: true, closest: q => (q === '.ch-msgs' ? sc : null), getBoundingClientRect: () => ({ top: 500 - top }) };
+    const c = { readNav: 'n1', needsFor: 't1' }, w = { id: 'w1', thread: 't1' };
+    const ctx = { ch: () => c, elOf: () => ({ querySelector: q => (q === '.ch-msgs [data-needs-line]' ? line : null) }), scrollBox: nb => nb,
+      threadViewportTop: (nb, base) => base, requestAnimationFrame: f => frames.push(f),
+      PW: { landAt: (id, l) => landed.push([id, l === line]), keptPlace: () => kept } };
+    vm.createContext(ctx);
+    vm.runInContext(`${done.slice(done.indexOf('  function needsLand(w, nav) {'), done.indexOf('  /* Jump to Needs you'))}\nthis.needsLand = needsLand;`, ctx);
+    ctx.needsLand(w, 'n1');
+    while (frames.length) frames.shift()();
+    return { scrolled, landed };
+  };
+  assert.deepEqual(run('t1'), { scrolled: [], landed: [] }, 'kept place: no scroll, no landing saved over it');
+  const fresh = run('');
+  assert.deepEqual(fresh.scrolled, [392], 'no kept place: lands on the Needs you line as before');
+  assert.deepEqual(fresh.landed[0], ['w1', true], 'and makes it the reading place');
 });
