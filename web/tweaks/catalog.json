@@ -43,7 +43,8 @@
     "wizard/attention-votes",
     "wizard/thread-no-bar",
     "wizard/message-menu",
-    "wizard/inbox-once"
+    "wizard/inbox-once",
+    "wizard/search-pull"
   ],
   "defaults": [],
   "promotedDefaults": [],

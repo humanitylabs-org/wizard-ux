@@ -414,6 +414,10 @@
       "help": "With tabs on top, Inbox shows once.",
       "where": "Settings › Appearance › Try new features › Inbox once"
     },
+    "wizard/search-pull": {
+      "help": "Search hides; pull down to show it.",
+      "where": "Settings › Appearance › Try new features › Search on pull"
+    },
     "wizard/feature-groups": {
       "help": "Groups this list by area and app.",
       "where": "Settings › Appearance › Try new features › Try new features in groups"
