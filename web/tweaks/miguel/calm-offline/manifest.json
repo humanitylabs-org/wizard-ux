@@ -7,5 +7,6 @@
   "capabilities": [
     "layout"
   ],
+  "area": "phone",
   "description": "The can't-reach-your-Wizard card shows one dotted path (Internet \u00b7 Tailscale \u00b7 Wizard), one short next step and a small Check again with the automatic re-check time"
 }

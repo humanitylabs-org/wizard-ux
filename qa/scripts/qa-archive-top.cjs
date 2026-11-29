@@ -1,13 +1,13 @@
 const QA_ROOT = require('node:path').resolve(__dirname, '../..'); // repo root (this script lives in qa/scripts/)
 // Chats section order (James, 6 Nov 2026: Archive back at the bottom, desktop and phone). Stock: Archive is the last
-// section in By status and By day. Miguel's "Archive on top" tweak (miguel/archive-top) is the only way to put it first.
-// Renders the real core/chats.css (+ obsidian skin on phone, + the tweak's css) against a minimal list DOM; no network, no writes.
+// section in By status and By day. Miguel's "Archive on top" switch (miguel/archive-top) was removed (wizard-ux issue
+// 2072): its old id left on <html> moves nothing.
+// Renders the real core/chats.css (+ obsidian skin on phone) against a minimal list DOM; no network, no writes.
 const { chromium } = require('../../tools/qa-playwright.cjs');
 const fs = require('fs'), path = require('path');
 const WEB = process.env.QA_WEB_DIR ? path.join(process.env.QA_WEB_DIR, 'web') : path.join(QA_ROOT, 'web');
 const css = fs.readFileSync(path.join(WEB, 'core/chats.css'), 'utf8');
 const obsidian = fs.readFileSync(path.join(WEB, 'skins/obsidian/skin.css'), 'utf8');
-const tweak = fs.readFileSync(path.join(WEB, 'tweaks/miguel/archive-top/tweak.css'), 'utf8');
 let pass = 0, fail = 0;
 const ok = (c, n, x = '') => { c ? (pass++, console.log('PASS', n)) : (fail++, console.log('FAIL', n, x)); };
 // The DOM order core/chats.js renders (SECTIONS_STATUS / SECTIONS_DAY), Pinned first when present.
@@ -18,14 +18,13 @@ const page = ({ shell, skin, extra = '', tweaks = '', byStatus }) => `<!doctype 
   const b = await chromium.launch({ executablePath: process.env.QA_CHROME || undefined });
   const cases = [];
   for (const [label, vp, shell, skin, skinCss] of [['desktop', { width: 1200, height: 900 }, 'desktop', '', ''], ['phone', { width: 390, height: 844 }, 'phone', '', ''], ['phone, obsidian skin', { width: 390, height: 844 }, 'phone', 'obsidian', obsidian]])
-    for (const byStatus of [true, false]) for (const on of [false, true]) cases.push({ label: `${label}, ${byStatus ? 'By status' : 'By day'}, archive-top ${on ? 'on' : 'off'}`, vp, shell, skin, byStatus, on, extra: skinCss + (on ? tweak : ''), tweaks: on ? 'wizard/unified-inbox miguel/archive-top' : 'wizard/unified-inbox' });
+    for (const byStatus of [true, false]) for (const on of [false, true]) cases.push({ label: `${label}, ${byStatus ? 'By status' : 'By day'}, ${on ? 'old archive-top id left on' : 'stock'}`, vp, shell, skin, byStatus, on, extra: skinCss, tweaks: on ? 'wizard/unified-inbox miguel/archive-top' : 'wizard/unified-inbox' });
   for (const c of cases) {
     const ctx = await b.newContext({ viewport: c.vp }), p = await ctx.newPage();
     await p.setContent(page(c));
     const ys = await p.evaluate(() => Object.fromEntries([...document.querySelectorAll('.ch-sec')].map(e => [e.dataset.sec, e.getBoundingClientRect().top])));
     const order = Object.keys(ys).sort((a, z) => ys[a] - ys[z]);
-    if (c.on) ok(order[0] === 'archive', `${c.label}: Archive first`, order.join('>'));
-    else ok(order.at(-1) === 'archive', `${c.label}: Archive last`, order.join('>'));
+    ok(order.at(-1) === 'archive', `${c.label}: Archive last`, order.join('>'));
     if (c.byStatus) ok(order.indexOf('working') < order.indexOf('ready'), `${c.label}: Working above Ready (unchanged)`, order.join('>'));
     await ctx.close();
   }
