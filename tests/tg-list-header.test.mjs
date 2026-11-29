@@ -78,5 +78,5 @@ test('the switch is an off-by-default tweak linked to its issue', () => {
   const man = JSON.parse(read('../web/tweaks/wizard/tg-list-header/manifest.json'));
   assert.equal(man.id, 'wizard/tg-list-header'); assert.equal(man.area, 'chats');
   assert.deepEqual(man.issues, ['humanitylabs-org/wizard-ux#2082']);
-  for (const line of read('../web/tweaks/wizard/tg-list-header/tweak.css').split('\n').filter(l => l.includes('{') && !l.trim().startsWith('/*'))) assert.match(line, /^html\[data-tweaks~="wizard\/tg-list-header"\] /, line);
+  for (const line of read('../web/tweaks/wizard/tg-list-header/tweak.css').split('\n').filter(l => l.includes('{') && !l.trim().startsWith('/*'))) assert.match(line, /^html\[data-tweaks~="wizard\/tg-list-header"\](\[data-layout="ai-apps"\])? /, line);
 });
