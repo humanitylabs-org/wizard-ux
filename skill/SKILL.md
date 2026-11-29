@@ -184,7 +184,7 @@ Settings › Appearance › Try new features lists unfinished features to try, A
 - **Skins are look only**: Skins become a look only: only feature switches decide what runs. Your skin's own choices come back when you switch this off.
 - **Smart inbox: only what needs you**: Inbox: only what blocks you.
 - **Tell the team about failed updates**: When an app or WizardOS update fails on this box, the App Manager files a bug for the team (or adds to the open one) with the box, versions, failing step and error, using this box's GitHub login. Your notification then says the team was told.
-- **Try new features in groups**: Groups Try new features by where you notice each switch; app switches under their app.
+- **Try new features in groups**: Groups this list by area and app.
 - **Why a reply failed**: When a reply fails and Wizard knows why (subscription ended, usage limit, signed out, network), Chats > Errors and the thread say so plainly, with Choose another model first when Retry can't work.
 
 Switches that are ordinary settings or views, not tester switches:

@@ -378,7 +378,7 @@
       "where": "Settings › Appearance › Try new features › One reply card"
     },
     "wizard/feature-groups": {
-      "help": "Groups Try new features by where you notice each switch; app switches under their app.",
+      "help": "Groups this list by area and app.",
       "where": "Settings › Appearance › Try new features › Try new features in groups"
     },
     "wizard/reply-card-buttons": {
