@@ -248,7 +248,7 @@
       }
     },
     "updates": {
-      "help": "WizardOS (server): installed version, up to date or not. Updates: Automatic installs at night, not mid-chat; Ask me waits for Install. Channel: For everyone gets releases tested for 3 days; For testers gets every release at once and shows Try new features in Appearance. A ready update shows Install at the top of Settings. In Wizard for Mac a Mac group follows: the Mac app's own version, up to date or not, Check for updates, a download in progress, Update and restart (never while recording), or Download when a release needs a new download from the website.",
+      "help": "WizardOS (server): installed version, up to date or not. Updates: Automatic installs at night, not mid-chat; Ask me waits for Install. Channel: For everyone gets releases tested for 3 days; For testers gets every release at once and shows Try new features. A ready update shows Install at the top of Settings. Wizard for Mac adds a Mac group: its version, up to date or not, Check for updates, a download in progress, Update and restart (never while recording), or Download when a release must be downloaded from the website.",
       "controls": {
         "WizardOS (server) {version}": "the installed server version",
         "Updates": null,
@@ -455,6 +455,10 @@
     "wizard/tg-list-header": {
       "help": "Catch me up, Archived, search up top.",
       "where": "Settings › Appearance › Try new features › Chats header like TG style"
+    },
+    "wizard/lazy-desk-frames": {
+      "help": "Apps load once their desk shows.",
+      "where": "Settings › Appearance › Try new features › Load apps when their desk is shown"
     }
   },
   "screenOrder": [
@@ -489,7 +493,7 @@
       "name": "Home",
       "help": "The start screen: what's Working and Ready, the Resources bars (server and AI accounts), your apps.",
       "desktop": "AI apps view: close the open chat (✕, Esc or ⌥`) to get the empty Home with the message box, the orb and your pinned apps; Desks view: the house at the left of the top bar (⌥`)",
-      "phone": "Home in the bottom bar (Home, Chats, orb, Messenger, Apps); the gear at its top right opens Settings. Hold the Messenger tile to pin another app there; a sideways swipe on the Apps tile flips between your last two apps"
+      "phone": "Home in the bottom bar (Home, Chats, orb, Messenger, Apps). Hold the Messenger tile to pin another app there; a sideways swipe on the Apps tile flips between your last two apps"
     },
     "view:chats": {
       "name": "Chats",

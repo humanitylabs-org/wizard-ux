@@ -73,7 +73,7 @@
     ['s', 'app-opening.js'], ['s', 'app-orbswipe.js'], ['s', 'app-overview.js'], ['s', 'app-pinch.js'],
     ['s', 'app-reply.js'], ['s', 'app-routing.js'], ['s', 'app-scrub.js'], ['s', 'app-appspanel.js'], ['s', 'app-chatsswitch.js'], ['s', 'app-sections.js'], ['s', 'app-search.js'], ['s', 'app-seed.js'],
     ['s', 'app-sendgo.js'], ['s', 'app-transcribe.js'], ['s', 'app-unsent.js'], ['s', 'app-viewvoice.js'],
-    ['s', 'app-voicefiles.js'], ['s', 'app-voicesend.js'], ['s', 'app-windows.js'], ['s', 'app.js'],
+    ['s', 'app-voicefiles.js'], ['s', 'app-voicesend.js'], ['s', 'core/lazy-frames.js'], ['s', 'app-windows.js'], ['s', 'app.js'],
     ['x', 'core/web-update.js'], ['s', 'device.js'], ['s', 'motion/wizard-motion.js'],
   ];
   const off = () => { window.WizPinDoc = Object.freeze({ active: false, FILES, services: () => Promise.resolve(false), extras: () => Promise.resolve(false), arrived: () => Promise.resolve(false), takeBootstrap: () => null }); };

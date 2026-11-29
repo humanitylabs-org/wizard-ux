@@ -803,6 +803,14 @@
       "classification": "shared",
       "note": "Synced launcher policy; temporary defaults for old releases"
     },
+    "core/lazy-frames.js": {
+      "loadedBy": [
+        "phone",
+        "desktop"
+      ],
+      "classification": "shared",
+      "note": "Lazy app frames policy (switch wizard/lazy-desk-frames); shells keep only their mounting adapter"
+    },
     "core/links.js": {
       "loadedBy": [
         "phone",
@@ -1816,6 +1824,7 @@
     "core/incognito-chat.js",
     "core/launcher-defaults.js",
     "core/launcher.js",
+    "core/lazy-frames.js",
     "core/links.css",
     "core/links.js",
     "core/look-sync.js",

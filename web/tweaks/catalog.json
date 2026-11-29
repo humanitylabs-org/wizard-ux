@@ -39,7 +39,8 @@
     "wizard/tg-sizing",
     "wizard/tg-list-header",
     "wizard/twin-panels",
-    "wizard/matched-chats"
+    "wizard/matched-chats",
+    "wizard/lazy-desk-frames"
   ],
   "defaults": [],
   "promotedDefaults": [],

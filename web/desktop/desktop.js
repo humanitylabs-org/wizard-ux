@@ -262,10 +262,34 @@
   sideviewLate({ feedOpen, feedOpened, feedPane, feedPaneFor, listWin, sideMain, syncChatsPane, viewKey });
   resizeLate({ listW, syncChatsPane });
   twinLate({ focusInside, framePage, openApp, syncChatsPane }); windowsLate({ twinHide });
+  /* Lazy app frames (WosLazyFrames, core/lazy-frames.js; switch wizard/lazy-desk-frames, off by default): the desktop's
+   * adapter. A window is wanted when its desktop is in view, it shows in a panel or beside Home (routeShows), or its
+   * desktop was one of the last used here. */
+  const LAZY = window.WosLazyFrames, lazyRecent = LAZY?.recent(store);
+  function frameWanted(w) {
+    const i = wsOf(w.id);
+    return !LAZY?.waits(i < 0 || (!homeOpen && i === cur) || panelHas(w.id) || !!lazyRecent?.boot(ws[i].id) || !!window.WosSkinHost?.routeShows?.(i));
+  }
+  // Every window now in view (or wanted) that is still waiting gets its page; render() calls this.
+  function wakeShown() {
+    $$('.wbody[data-lazy-frame]', stage).forEach(b => { const el = b.closest('.win'), w = el && W[el.dataset.win]; if (w && frameWanted(w)) wakeFrame(el, w); });
+    lazyRecent?.note(!homeOpen && ws[cur]?.id);
+  }
+  LAZY?.whenOff(() => wakeShown()); // switched off: load what still waits
+  function wakeFrame(el, w) {
+    const b = el.querySelector('.wbody[data-lazy-frame]'); if (!b) return;
+    const t = document.createElement('section'); t.innerHTML = winHtml(w); // detached: its frame loads once placed
+    b.removeAttribute('data-lazy-frame'); b.innerHTML = t.querySelector('.wbody').innerHTML;
+    window.WizReach?.mountRecovery(el.querySelector('[data-recovery]'), w.url); watchFrame(el.querySelector('iframe'), el);
+  }
   function mountWin(w, host) {
     const el = document.createElement('section');
     el.className = 'win'; el.dataset.win = w.id; el.tabIndex = -1; el.setAttribute('aria-label', winTitle(w));
-    el.innerHTML = winHtml(w); host.appendChild(el);
+    el.innerHTML = winHtml(w);
+    // A frame not yet wanted leaves the window before it is placed, so it never starts loading.
+    const lazy = !['chats', 'pages', 'feature', 'settings'].includes(w.app) && w.appId !== 'troubleshooter' && !frameWanted(w) && el.querySelector('.wbody iframe');
+    if (lazy) { lazy.remove(); el.querySelector('.wbody').setAttribute('data-lazy-frame', ''); }
+    host.appendChild(el);
     if (w.app === 'chats') {
       const surface = CHATS.surface(w.id);
       surface.mount(el.querySelector('.pane-main'));
@@ -276,7 +300,7 @@
     } else if (w.app === 'pages') window.WosPages.mount(el.querySelector('.pg-host'),{slug:w.pageSlug || '',close:() => closeWin(w.id)});
     else if (w.app === 'feature') window.WosFeatures.mount(w.featureId,el.querySelector('.shared-feature'),w.featureOptions);
     else if (w.app === 'settings') afterRender?.();
-    else { window.WizReach?.mountRecovery(el.querySelector('[data-recovery]'), w.url); watchFrame(el.querySelector('iframe'), el); }
+    else if (!lazy) { window.WizReach?.mountRecovery(el.querySelector('[data-recovery]'), w.url); watchFrame(el.querySelector('iframe'), el); }
     return el;
   }
   /* Watching an app frame for refusal and its services; desktop/desktop-frames.js. */
@@ -298,6 +322,7 @@
     }
     $$('.wsp', stage).forEach(el => { if (!ws.some(d => d.id === el.dataset.desk)) el.remove(); });
     hudMount(); twinMount(); if (globalThis.WosSkinHost?.panelMode) panelMount();
+    wakeShown();
     const home = $('#desktopHome');
     home.hidden = !homeOpen;
     if (homeOpen) paintHome(home, homeHtml(null));
