@@ -177,7 +177,6 @@ Settings › Appearance › Try new features lists unfinished features to try, A
 - **Install apps your agent builds**: Apps I build install with one tap.
 - **Load apps when their desk is shown**: Apps load once their desk shows.
 - **Machines on Home**: Home shows a slim strip (Wizard, AI fuel, chats, backup, network); Settings › System holds your network, AI, security and storage.
-- **Model in the chat header**: Model pill at a chat's top right.
 - **No agent name on chats when you have one agent**: One agent: chats show no agent name.
 - **Now playing**: Bars on a playing app's icon; tap to pause. Option+P pauses or plays on desktop.
 - **One reply card**: Long replies open with one card: Needs you, full summary, one Mark done, Show more.

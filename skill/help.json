@@ -388,10 +388,6 @@
       "help": "Each chat shows an emoji for its subject.",
       "where": "Settings › Appearance › Try new features › Subject avatars in Chats"
     },
-    "wizard/header-model": {
-      "help": "Model pill at a chat's top right.",
-      "where": "Settings › Appearance › Try new features › Model in the chat header"
-    },
     "wizard/matched-chats": {
       "help": "Both chat apps share one look.",
       "where": "Settings › Appearance › Try new features › Chats and Messenger as a matched pair"
