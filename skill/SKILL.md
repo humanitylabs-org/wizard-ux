@@ -192,6 +192,7 @@ Settings › Appearance › Try new features lists unfinished features to try, A
 - **Short answer first**: A long agent reply shows only its one-line plain answer; tap it for the full reply. Choose whether replies start collapsed and how long the short answer is. Where: Settings › Appearance › Try new features › Short answer first; its options show under it when on.
 - **Skins are look only**: Skins are a look only; feature switches decide what runs. Off restores your skin's choices.
 - **Smart inbox: only what needs you**: Inbox: only what blocks you.
+- **Sort and Archived in the filter menu**: Only Catch me up up top; sort and Archived in Filter.
 - **Subject avatars in Chats**: Each chat shows an emoji for its subject.
 - **Tell the team about failed updates**: A failed update files a bug for the team (box, versions, step, error); your notification says so.
 - **Try new features in groups**: Groups this list by area and app.

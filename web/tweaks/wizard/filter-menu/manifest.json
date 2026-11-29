@@ -1,0 +1,15 @@
+{
+  "id": "wizard/filter-menu",
+  "name": "Sort and Archived in the filter menu",
+  "version": "1.0.0",
+  "author": "wizard",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "chats",
+  "issues": [
+    "humanitylabs-org/wizard-ux#2124"
+  ],
+  "description": "The Chats list keeps Catch me up as its only header button. The sort (Newest first, Oldest first, Needs you first) and Archived chats move into the filter button's menu next to the search bar, so Inbox's own row no longer carries a sort and the header has no Archived button. On the phone and on desktop."
+}
