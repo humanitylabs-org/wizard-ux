@@ -24,7 +24,8 @@ import java.util.List;
  *
  * This guard runs once per process (started by the app window). Whenever a communication device or Bluetooth SCO is
  * requested while no call window ({@link ai.wizards.os.call.CallAudio}) is open and the phone is not in a call, it
- * takes this app's request back at once, and again when the app's last recording ends. Clearing only ever drops this
+ * takes this app's request back: a quarter second after any of this app's recordings starts or ends (Android tells no
+ * one about a route set in normal mode, so the recording is the signal), and when the device or the mode changes. Clearing only ever drops this
  * app's own request (Android keeps one per app), so another app's call is never touched. A page's mic then records
  * from the phone's own mic, which is what WizardOS records from anyway ({@link MicRoute}).
  * The decision itself is {@link #decide}, pure for unit tests.
@@ -78,11 +79,13 @@ public final class CommRouteGuard {
         am = a;
         main = new Handler(Looper.getMainLooper());
         try {
-            if (Build.VERSION.SDK_INT >= 31) a.addOnCommunicationDeviceChangedListener(main::post, d -> later());
+            if (Build.VERSION.SDK_INT >= 31) {
+                a.addOnCommunicationDeviceChangedListener(main::post, d -> later());
+                a.addOnModeChangedListener(main::post, m -> later()); // a call that ended may leave the route behind
+            }
             a.registerAudioRecordingCallback(new AudioManager.AudioRecordingCallback() {
-                @Override public void onRecordingConfigChanged(List<AudioRecordingConfiguration> configs) {
-                    if (configs == null || configs.isEmpty()) later();
-                }
+                // A page mic starts (the WebView set its route just before) or the app's last recording ends.
+                @Override public void onRecordingConfigChanged(List<AudioRecordingConfiguration> configs) { later(); }
             }, main);
             if (Build.VERSION.SDK_INT < 31) {
                 c.getApplicationContext().registerReceiver(new BroadcastReceiver() {

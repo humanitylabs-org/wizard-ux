@@ -30,13 +30,14 @@ import static org.junit.Assert.*;
  * speaker drops to the call profile. With those three off the WebView never clears it again. On this emulator (no
  * Bluetooth) it picks the speaker, which shows the same leftover in `dumpsys audio` as a communication route client
  * with this app's pid.
+ *  0. Opening WizardOS (earlier tests in this process did) started the guard.
  *  1. Inside a call window (the guard leaves calls alone) a plain page mic is opened and stopped: the WebView's
  *     leftover route is logged (the cause, reproduced). Closing the call window takes it back.
  *  2. Outside a call: the same page mic, opened and stopped; afterwards no route of this app is left, the audio mode
  *     is normal and Bluetooth SCO is off.
- *  0. Opening WizardOS starts the guard.
- *  3. A communication device set straight from this process outside a call (as the WebView does) is taken back
- *     within a second; inside a call window it is kept until the window closes.
+ *  3. What the WebView does, straight from this process: a communication device set, then a recording: outside a
+ *     call it is taken back within a second of the recording starting; inside a call window it is kept until the
+ *     window closes.
  * Run by {@link DeviceBridgeE2eTest}. Logs go to tag WizardCommRoute.
  */
 final class CommRouteScenario {
@@ -47,10 +48,10 @@ final class CommRouteScenario {
 
     /** The orb's page mic before this fix: plain constraints, open 1.5 s, then every track stopped. */
     static final String PAGE = "<!doctype html><title>idle</title><body><script>"
-            + "function take(){document.title='opening';"
+            + "function take(n){document.title='opening '+n;"
             + "navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false,channelCount:{ideal:1}}})"
-            + ".then(function(s){document.title='open';setTimeout(function(){s.getTracks().forEach(function(t){t.stop()});document.title='stopped'},1500)},"
-            + "function(e){document.title='err '+e.name})}"
+            + ".then(function(s){document.title='open '+n;setTimeout(function(){s.getTracks().forEach(function(t){t.stop()});document.title='stopped '+n},1500)},"
+            + "function(e){document.title='err '+n+' '+e.name})}"
             + "</script>";
 
     static void run() throws Exception {
@@ -60,12 +61,8 @@ final class CommRouteScenario {
         inst.getUiAutomation().grantRuntimePermission(c.getPackageName(), Manifest.permission.RECORD_AUDIO);
         AudioManager am = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
         int pid = android.os.Process.myPid();
-        // The app window starts the guard (MainActivity.onCreate, before anything else it does).
-        c.startActivity(new android.content.Intent(c, MainActivity.class).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));
-        long until = System.currentTimeMillis() + 15000;
-        while (!CommRouteGuard.installed() && System.currentTimeMillis() < until) Thread.sleep(100);
-        assertTrue("opening WizardOS starts the route guard", CommRouteGuard.installed());
-        androidx.test.uiautomator.UiDevice.getInstance(inst).pressHome();
+        // The meeting test (always first in DeviceBridgeE2eTest) opened WizardOS in this process; its window started the guard.
+        assertTrue("opening WizardOS starts the route guard (MainActivity.onCreate)", CommRouteGuard.installed());
         Log.i(TAG, "before: mode=" + am.getMode() + " clients=" + clients(inst));
         assertFalse("no route of this app is left from earlier tests", waitOurs(inst, pid, false, 3000));
 
@@ -84,14 +81,14 @@ final class CommRouteScenario {
 
             // 1. The cause: inside a call window the guard waits, so the WebView's own leftover stays visible.
             CommRouteGuard.callWindow(true);
-            String r1 = take(inst, web.get());
+            String r1 = take(inst, web.get(), 1);
             boolean left = waitOurs(inst, pid, true, 3000);
             Log.i(TAG, "1 page mic in a call window: " + r1 + ", leftover route of this app=" + left + " mode=" + am.getMode() + " clients=" + clients(inst));
             CommRouteGuard.callWindow(false);
             assertFalse("closing the call window takes back the page mic's route", waitOurs(inst, pid, false, 5000));
 
             // 2. Outside a call: the page mic leaves nothing behind.
-            String r2 = take(inst, web.get());
+            String r2 = take(inst, web.get(), 2);
             boolean after = waitOurs(inst, pid, false, 5000);
             Log.i(TAG, "2 page mic outside a call: " + r2 + ", leftover=" + after + " mode=" + am.getMode() + " sco=" + am.isBluetoothScoOn() + " clients=" + clients(inst));
             assertFalse("a page mic leaves no communication route of this app behind", after);
@@ -109,12 +106,15 @@ final class CommRouteScenario {
         AtomicReference<Boolean> set = new AtomicReference<>(false);
         inst.runOnMainSync(() -> set.set(am.setCommunicationDevice(pick)));
         assertTrue("Android took the request", set.get());
-        assertFalse("outside a call the request is taken back", waitOurs(inst, pid, false, 3000));
+        assertTrue("the request shows in dumpsys", waitOurs(inst, pid, true, 2000));
+        String rec = record(1200);
+        assertFalse("outside a call the request is taken back once a recording starts (" + rec + ")", waitOurs(inst, pid, false, 3000));
         CommRouteGuard.callWindow(true);
         try {
             inst.runOnMainSync(() -> set.set(am.setCommunicationDevice(pick)));
             assertTrue(set.get());
-            Thread.sleep(1500);
+            record(1200);
+            Thread.sleep(800);
             assertTrue("inside a call window the call's route is kept", ours(inst, pid));
         } finally {
             CommRouteGuard.callWindow(false);
@@ -123,14 +123,30 @@ final class CommRouteScenario {
         Log.i(TAG, "3 direct request (" + pick.getType() + ") taken back outside calls, kept in a call window; guard checks=" + CommRouteGuard.clearedCount());
     }
 
-    /** Opens and stops the page mic; returns what the page said ("stopped", or "err <name>" on an emulator without audio). */
-    private static String take(Instrumentation inst, WebView w) throws InterruptedException {
-        inst.runOnMainSync(() -> w.evaluateJavascript("take()", null));
+    /** A short recording from this process (an AudioRecord on the default mic); returns how it went. */
+    @SuppressWarnings("MissingPermission")
+    private static String record(long ms) throws InterruptedException {
+        int min = android.media.AudioRecord.getMinBufferSize(16000, android.media.AudioFormat.CHANNEL_IN_MONO, android.media.AudioFormat.ENCODING_PCM_16BIT);
+        android.media.AudioRecord r = new android.media.AudioRecord(android.media.MediaRecorder.AudioSource.MIC, 16000,
+                android.media.AudioFormat.CHANNEL_IN_MONO, android.media.AudioFormat.ENCODING_PCM_16BIT, Math.max(min, 3200));
+        try {
+            if (r.getState() != android.media.AudioRecord.STATE_INITIALIZED) return "not initialized";
+            r.startRecording();
+            String st = "state " + r.getRecordingState();
+            Thread.sleep(ms);
+            r.stop();
+            return st;
+        } finally { r.release(); }
+    }
+
+    /** Opens and stops the page mic (take {@code n}); returns what the page said ("stopped n", or "err n <name>"). */
+    private static String take(Instrumentation inst, WebView w, int n) throws InterruptedException {
+        inst.runOnMainSync(() -> w.evaluateJavascript("take(" + n + ")", null));
         String t = "";
         long end = System.currentTimeMillis() + 15000;
         while (System.currentTimeMillis() < end) {
             t = title(inst, w);
-            if (t.equals("stopped") || t.startsWith("err ")) break;
+            if (t.equals("stopped " + n) || t.startsWith("err " + n + " ")) break;
             Thread.sleep(100);
         }
         return t;
