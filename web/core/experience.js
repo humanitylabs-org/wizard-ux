@@ -214,7 +214,6 @@
   const groupOn = id => { const own = recipe(); return oneOf([...manifests.keys()].filter(x => enabled(x, own)), own).some(x => groupOf(id).includes(x)); };
   const explicitOff = id => recipeChoice(recipe(), id) === false || offFor(owner).includes(id) || globalOff(id);
   async function setOne(id, on) {
-    noteChoice(id, on);
     if (globalIds().includes(id)) {
       const off = new Set(state.defaultsOff || []); on ? off.delete(id) : off.add(id);
       state.defaultsOff = [...off]; Store.write(state);
@@ -225,6 +224,7 @@
     }
     if (recipe() && id !== LOOK_ONLY) { await window.WosMySkin.update({ tweaks: { [id]: on } }); return; }
     if (!switchIds().includes(id)) return;
+    noteChoice(id, on); // a shared choice only: a worn skin's own off stays in its recipe (recipeChoice)
     const mix = { ...(state.mix || {}) }; if (on === presetOn(id)) delete mix[id]; else mix[id] = on;
     state.mix = mix; Store.write(state);
     // An owner's own switch (not a migration): core/look-sync.js shares it with his other devices.
