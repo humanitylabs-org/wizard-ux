@@ -229,6 +229,11 @@ html:root .msg.a .ch-tweak .ch-tweak-upd button { padding: 6px 14px; border: 1px
 .msg.a .ch-rcard-more .rsum-chev { width: 14px; height: 14px; margin: 0; }
 .msg.a.rsum-open .ch-rcard-more .rsum-chev { transform: rotate(180deg); }
 .msg.a .ch-rcard-more:focus-visible { outline: 2px solid var(--violet-2); outline-offset: 2px; }
+/* Reply buttons on the folded summary (wizard-os issue 1071, switch wizard/reply-card-buttons): only while folded. */
+html:root .msg.a .ch-rquick > .ch-rb { margin: 0; }
+.msg.a .ch-rquick { display: grid; gap: 8px; }
+.msg.a > .bub > .ch-rquick { margin: 0 0 8px; }
+.msg.a.rsum-open .ch-rquick { display: none; }
 .note-line { margin: 4px 0 4px 16px; padding-left: 10px; border-left: 1px solid var(--line-2); font-size: 13px; color: var(--ink-3); }
 .note-line p { margin: 0; }
 .dots { display: inline-flex; gap: 3px; } .dots b { width: 4px; height: 4px; border-radius: 50%; background: currentColor; animation: typing 1.2s infinite; }
