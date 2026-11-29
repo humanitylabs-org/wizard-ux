@@ -178,6 +178,7 @@ Settings › Appearance › Try new features lists unfinished features to try, A
 - **Hide the bottom bar in an open chat**: Chat fills the phone.
 - **Inbox once**: With tabs on top, Inbox shows once.
 - **Install apps your agent builds**: Apps I build install with one tap.
+- **Links wait for a tap**: Desktop: a reply's link waits on a card at the right.
 - **Load apps when their desk is shown**: Apps load once their desk shows.
 - **Machines on Home**: Home shows a slim strip (Wizard, AI fuel, chats, backup, network); Settings › System holds your network, AI, security and storage.
 - **Message menu on long-press**: Hold a message: Copy, Share, Reply.

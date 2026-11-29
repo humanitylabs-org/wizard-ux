@@ -47,6 +47,7 @@
     "wizard/message-menu",
     "wizard/inbox-once",
     "wizard/working-in-sent",
+    "wizard/link-peek",
     "wizard/search-pull"
   ],
   "defaults": [],
