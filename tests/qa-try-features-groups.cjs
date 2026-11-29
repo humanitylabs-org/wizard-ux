@@ -88,6 +88,11 @@ const AREA={chats:'Chats',phone:'Phone',desktop:'Desktop',settings:'Settings','b
     await pg.waitForFunction(()=>[...document.querySelectorAll('[data-try-features] [data-chat-tweak="wizard-calendar:drag-events"]')].some(b=>b.getClientRects().length&&b.getAttribute('aria-checked')==='true'),null,{timeout:5000});
     r.flip=writes.filter(w=>w.includes('_feature-switches'));
     assert.deepEqual(r.flip,['POST _feature-switches wizard-calendar:drag-events true'],`${label}: one flip through the App Manager`);
+    // Another device (or the Tracker) flips an app switch: the open page follows within one 15 s read.
+    appSw.find(x=>x.id==='messenger:line-photo-groups').on=true;
+    const t0=Date.now();
+    await pg.waitForFunction(()=>[...document.querySelectorAll('[data-try-features] [data-chat-tweak="messenger:line-photo-groups"]')].some(b=>b.getClientRects().length&&b.getAttribute('aria-checked')==='true'),null,{timeout:25000});
+    r.followedInMs=Date.now()-t0;
     seen=await read();
    }
    const want=catalog.tweaks.filter(id=>{const s=JSON.parse(fs.readFileSync(path.join(root,'tweaks',id,'manifest.json'),'utf8')).shells;return !Array.isArray(s)||s.includes(v.shell);});

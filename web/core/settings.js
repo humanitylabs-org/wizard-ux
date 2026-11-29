@@ -357,7 +357,7 @@
   }
   // The app switches this Wizard's App Manager lists (read at most every 15 s), as rows bound to its flip.
   function appFeatureItems() {
-    void appSwRead(false);
+    void appSwRead(false); appSwTick(); // kept fresh every 15 s while its rows show, like a chat card
     const L = appSw.list; if (!L) return [];
     return L.switches.map(x => { const app = APP_SWITCH.exec(String(x.id))?.[1]; if (!app) return null;
       const on = cardPending.has(x.id) ? cardPending.get(x.id) : x.on === true;
@@ -409,7 +409,9 @@
   }
   // Another device (or the Tracker) may flip it meanwhile: while an app row is on screen and the page shows, read again
   // every 15 s, so an idle card never keeps showing, or toggling from, an old state.
-  const appSwShown = () => [...(document.querySelectorAll?.('[data-chat-tweak-card]') || [])].some(n => !n.hidden && String(n.dataset?.chatTweakCard || '').split(' ').some(id => APP_SWITCH.test(id)));
+  // A chat card naming an app switch, or Try new features in groups showing app switch rows (wizard-ux issue 2073).
+  const appSwShown = () => [...(document.querySelectorAll?.('[data-chat-tweak-card]') || [])].some(n => !n.hidden && String(n.dataset?.chatTweakCard || '').split(' ').some(id => APP_SWITCH.test(id)))
+    || [...(document.querySelectorAll?.('[data-try-features] [data-chat-tweak]') || [])].some(n => n.getClientRects?.().length);
   function appSwTick() {
     const later = window.setTimeout || (typeof setTimeout === 'function' ? setTimeout : null);
     if (appSw.timer || !later) return;
