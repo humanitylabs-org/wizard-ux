@@ -167,11 +167,11 @@ Settings › Appearance › Try new features lists unfinished features to try, A
 - **Bottom app bar on desktop**: Apps bar at the bottom on any width.
 - **Buttons that tick things off in apps**: Reply buttons that tick something off in an app (a checklist step) with no agent reply; a failure shows Retry.
 - **Calm offline card**: The can't-reach-your-Wizard card shows one dotted path (Internet · Tailscale · Wizard), one short next step and a small Check again with the automatic re-check time.
-- **Catch me up clears Sent**: Catch me up clears finished Sent chats, any age.
 - **Chats header like TG style**: Catch me up, Archived, search up top.
 - **Chats tabs at the top**: Inbox, Sent and Tags tabs on top.
 - **Install apps your agent builds**: Apps I build install with one tap.
 - **Machines on Home**: Home shows a slim strip (Wizard, AI fuel, chats, backup, network); Settings › System holds your network, AI, security and storage.
+- **Model in the chat header**: Model pill at a chat's top right.
 - **No agent name on chats when you have one agent**: One agent: chats show no agent name.
 - **Now playing**: Bars on a playing app's icon; tap to pause. Option+P pauses or plays on desktop.
 - **One reply card**: Long replies open with one card: Needs you, full summary, one Mark done, Show more.
@@ -187,7 +187,7 @@ Settings › Appearance › Try new features lists unfinished features to try, A
 - **Skins are look only**: Skins become a look only: only feature switches decide what runs. Off brings your skin's own choices back.
 - **Smart inbox: only what needs you**: Inbox: only what blocks you.
 - **Subject avatars in Chats**: Each chat shows an emoji for its subject.
-- **Tell the team about failed updates**: When an app or WizardOS update fails on this box, the App Manager files a bug for the team (or adds to the open one) with the box, versions, failing step and error, using this box's GitHub login. Your notification then says the team was told.
+- **Tell the team about failed updates**: A failed app or WizardOS update files a bug for the team (box, versions, step, error) with this box's GitHub login; your notification says so.
 - **Try new features in groups**: Groups this list by area and app.
 - **Why a reply failed**: When a reply fails and Wizard knows why (subscription ended, usage limit, signed out, network), Chats > Errors and the thread say so plainly, with Choose another model first when Retry can't work.
 
@@ -196,6 +196,7 @@ Switches that are ordinary settings or views, not tester switches:
 - **Different shell view - AI apps**: The AI apps view: chats in a left sidebar that folds to a slim rail, the chat in a centred column, your apps in a right column; an app opens beside the chat. Where: desktop: Settings › Appearance › Shell view › AI apps (the standard desktop view; Desks is the other choice). (desktop only).
 
 No longer switches (owners and old chats may still name them):
+- **Catch me up clears Sent**: on for everyone, any age.
 - **Archive on top**: removed: Archive is always the last Chats section.
 - **Phone media player**: on for everyone: Music and Podcasts play through the phone's lock-screen player.
 - **Chat replies as Chats notifications**: on for everyone: Android chat replies come under Chats; tap opens the chat.

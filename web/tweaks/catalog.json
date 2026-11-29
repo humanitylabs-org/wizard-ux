@@ -26,7 +26,6 @@
     "wizard/install-agent-builds",
     "wizard/smart-inbox",
     "wizard/auto-tags",
-    "wizard/catch-up-sent",
     "wizard/feature-counts-privacy",
     "wizard/reply-card",
     "wizard/reply-card-buttons",
@@ -36,6 +35,7 @@
     "wizard/single-agent-names",
     "wizard/top-tabs",
     "wizard/header-actions",
+    "wizard/header-model",
     "wizard/tg-list-header"
   ],
   "defaults": [],
