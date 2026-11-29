@@ -258,7 +258,9 @@ window.WizCore.chatsParts.bind = function ({ activityClick, actSetOrder, AGS, al
     const rsb = e.target.closest('[data-reply-summary]');
     if (rsb) { const msg = rsb.closest('.msg.a.has-rsum'); if (!msg) return true; const open = !msg.classList.contains('rsum-open'), c = ch(id);
       (c.rsum = c.rsum || new Map()).set(rsb.dataset.replySummary, open); setSummaryOpen(msg, open);
-      if (e.detail === 0) msg.querySelector(open ? '.rless' : '.bub > .rsum')?.focus({ preventScroll: true }); return true; }
+      // Summary or full reply (telegram issue 80): Show less at the end brings the card back into view.
+      const swapCard = !open && msg.querySelector('.bub > .ch-rcard-swap'); if (swapCard) swapCard.scrollIntoView({ block: 'nearest' });
+      if (e.detail === 0) (msg.querySelector(open ? '.rless' : '.bub > .rsum') || (!open && msg.querySelector('.bub > .ch-rcard-swap .ch-rcard-more')))?.focus({ preventScroll: true }); return true; }
     if (e.target.closest('[data-chearlier]')) { const c = ch(id), el = elOf(id); c.show = (c.show || PAGE) + PAGE; renderThread(w, el, true); return true; }
     const mdl = e.target.closest('[data-mdl]'); if (mdl) { e.preventDefault(); const m = ch(id).media?.[+mdl.dataset.mdl]; if (m) KIT.download(m); return true; }
     const mi = e.target.closest('[data-mi]'); if (mi) { e.preventDefault(); openMedia(id, +mi.dataset.mi); return true; }

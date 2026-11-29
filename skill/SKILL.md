@@ -195,6 +195,7 @@ Settings › Appearance › Try new features lists unfinished features to try, A
 - **Skins are look only**: Skins are a look only; feature switches decide what runs. Off restores your skin's choices.
 - **Smart inbox: only what needs you**: Inbox: only what blocks you.
 - **Subject avatars in Chats**: Each chat shows an emoji for its subject.
+- **Summary or full reply**: A long reply shows its summary card or the full reply, never both.
 - **Tell the team about failed updates**: A failed update files a bug for the team (box, versions, step, error); your notification says so.
 - **Try new features in groups**: Groups this list by area and app.
 - **Why a reply failed**: When a reply fails and Wizard knows why (subscription ended, usage limit, signed out, network), Chats > Errors and the thread say so plainly, with Choose another model first when Retry can't work.

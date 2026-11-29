@@ -229,6 +229,10 @@ html:root .msg.a .ch-tweak .ch-tweak-upd button { padding: 6px 14px; border: 1px
 .msg.a .ch-rcard-more .rsum-chev { width: 14px; height: 14px; margin: 0; }
 .msg.a.rsum-open .ch-rcard-more .rsum-chev { transform: rotate(180deg); }
 .msg.a .ch-rcard-more:focus-visible { outline: 2px solid var(--violet-2); outline-offset: 2px; }
+/* Summary or full reply (telegram issue 80, switch wizard/reply-card-swap): opened, the card hides; the reply ends in one row. */
+.msg.a .ch-rcard[hidden] { display: none; }
+.msg.a .ch-rend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 10px 0 0; }
+.msg.a .ch-rend .rless { margin-left: auto; min-height: 30px; }
 /* Reply buttons on the folded summary (wizard-os issue 1071, switch wizard/reply-card-buttons): only while folded. */
 html:root .msg.a .ch-rquick > .ch-rb { margin: 0; }
 .msg.a .ch-rquick { display: grid; gap: 8px; }

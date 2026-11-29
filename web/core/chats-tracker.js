@@ -119,7 +119,7 @@ window.WizCore.chatsParts.tracker = function ({ agentName, agentRec, AGS, byStat
   // One reply card (wizard-ux issue 2064, switch wizard/reply-card, off): the summary, its Needs you state, one Mark done
   // and Show more / Show less in one card at the top of the reply (chats-attach.js turnHtml). The card is the summary, so
   // with it on a long reply gets one even without Short answer first.
-  const summaryOn = () => { try { return getComputedStyle(document.documentElement).getPropertyValue('--wos-reply-summary').trim() === 'on' || (document.documentElement.dataset?.tweaks || '').split(' ').includes('wizard/reply-card'); } catch (_) { return false; } };
+  const summaryOn = () => { try { return getComputedStyle(document.documentElement).getPropertyValue('--wos-reply-summary').trim() === 'on' || (document.documentElement.dataset?.tweaks || '').split(' ').some(t => t === 'wizard/reply-card' || t === 'wizard/reply-card-swap'); } catch (_) { return false; } };
   const SUMMARY_WORDS = 120;
   const summaryOf = a => a && a.ask && !a.failed && a.final !== false && summaryOn() && String(a.plainText ?? a.text ?? '').split(/\s+/).filter(Boolean).length > SUMMARY_WORDS ? a.ask : '';
   // The short answer is the toggle: tap it and the full reply takes its place; Show less folds it back. Collapsed unless the
@@ -133,6 +133,7 @@ window.WizCore.chatsParts.tracker = function ({ agentName, agentRec, AGS, byStat
     msg.classList.toggle('rsum-open', open);
     const lead = msg.querySelector('.bub > .rsum'), full = msg.querySelector('.bub > .rdet'), more = msg.querySelector('.bub > .ch-rcard [data-reply-summary]');
     if (lead) lead.hidden = open; if (full) full.hidden = !open;
+    const swap = msg.querySelector('.bub > .ch-rcard-swap'); if (swap) swap.hidden = open; // telegram issue 80: summary or full reply
     if (more) { more.setAttribute('aria-expanded', String(open)); const t = more.querySelector('.ch-rcard-ml'); if (t) t.textContent = open ? 'Show less' : 'Show more'; }
   };
   // A tweak asked the skin host for Snooze = lowest priority, bottom of Ready (api.nav.snoozeOrder('last'); docs/snooze-last.md).
