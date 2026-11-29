@@ -335,7 +335,7 @@
       "where": "Settings › Appearance › Try new features › Short answer first; its options show under it when on"
     },
     "miguel/now-playing": {
-      "help": "Moving bars on the icon of an app playing audio or video; tap them to pause. Option+P pauses or plays on desktop.",
+      "help": "Bars on a playing app's icon; tap to pause. Option+P pauses or plays on desktop.",
       "where": "Settings › Appearance › Try new features › Now playing"
     },
     "miguel/calm-offline": {
@@ -349,6 +349,7 @@
       "where": "Settings › Appearance › Try new features › Skins are look only"
     },
     "wizard/update-bug-reports": {
+      "help": "A failed app or WizardOS update files a bug for the team (box, versions, step, error) with this box's GitHub login; your notification says so.",
       "where": "Settings › Appearance › Try new features › Tell the team about failed updates"
     },
     "wizard/link-token-repair": {
@@ -371,6 +372,10 @@
       "help": "Back on your send or an agent post.",
       "where": "Settings › Appearance › Try new features › Archive stays archived"
     },
+    "wizard/header-actions": {
+      "help": "In an open chat's top right.",
+      "where": "Settings › Appearance › Try new features › Archive and Snooze at the top"
+    },
     "wizard/single-agent-names": {
       "help": "One agent: chats show no agent name.",
       "where": "Settings › Appearance › Try new features › No agent name on chats when you have one agent"
@@ -386,6 +391,10 @@
     "wizard/reply-card": {
       "help": "Long replies open with one card: Needs you, full summary, one Mark done, Show more.",
       "where": "Settings › Appearance › Try new features › One reply card"
+    },
+    "wizard/top-tabs": {
+      "help": "Inbox, Sent and Tags tabs on top.",
+      "where": "Settings › Appearance › Try new features › Chats tabs at the top"
     },
     "wizard/feature-groups": {
       "help": "Groups this list by area and app.",
@@ -416,7 +425,7 @@
       "where": "Settings › Appearance › Try new features › Buttons that tick things off in apps"
     },
     "wizard/skins-look-only": {
-      "help": "Skins become a look only: only feature switches decide what runs. Your skin's own choices come back when you switch this off.",
+      "help": "Skins become a look only: only feature switches decide what runs. Off brings your skin's own choices back.",
       "where": "Settings › Appearance › Try new features › Skins are look only"
     },
     "wizard/smart-inbox": {

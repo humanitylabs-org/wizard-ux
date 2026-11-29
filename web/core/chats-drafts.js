@@ -214,7 +214,12 @@ window.WizCore.chatsParts.drafts = function ({ ago, ch, CH, chatsBack, clip, elO
     if (a === 'app') return { label: `Open ${app}`, icon: NOTE_OPEN, hint: `Open it in ${app}` };
     return A;
   }
-  function noteTactsHtml(NV, quiet) {
+  function noteTactsHtml(NV, quiet, part) {
+    // Archive and Snooze in the header (wizard-ux issue 2080, switch wizard/header-actions): part 'head' draws Snooze /
+    // Archive / Restore as the header's icon buttons, part 'row' the rest under the alert ('' when nothing is left).
+    const HA = !!part && !!globalThis.WizCore?.headActsOn?.(), inHead = a => HA && globalThis.WizCore.HEAD_ACTS.includes(a);
+    if (part === 'head') return HA ? globalThis.WizCore.headActsHtml(NV.acts.filter(inHead).map(a => { const A = noteActBtn(NV, a); return { a, icon: A.icon, hint: A.label || A.hint }; }), esc) : '';
+    if (HA) { NV = { ...NV, acts: NV.acts.filter(a => !inHead(a)) }; if (!NV.acts.length) return ''; }
     // (quiet: a spacer between the doing buttons and Snooze / Archive, so those two wrap together, never Archive alone)
     return `<div class="ch-tacts" data-part="thread-actions">${NV.acts.map(a => { const A = quiet ? noteQuietBtn(NV, a) : noteActBtn(NV, a); return `${quiet && ['snooze', 'done', 'restore'].includes(a) && !['snooze', 'done', 'restore'].includes(NV.acts[NV.acts.indexOf(a) - 1]) ? '<i class="ch-tacts-gap" aria-hidden="true"></i>' : ''}<button type="button" data-chact="${a}" aria-label="${esc(A.hint)}" title="${esc(A.hint)}">${A.icon}<span>${esc(A.label)}</span></button>`; }).join('')}</div>`;
   }

@@ -15,7 +15,8 @@ export function keysPart({ aadVars, allOpenNow, anim, api, appKeyOf, applySizes,
   const snoozeOpen = () => !!doc.querySelector?.('.boom-sheet');
   // (the one on screen: a second Chats window, e.g. the chat ⌥X starts, can hold another hidden one)
   const routeBtn = () => chatParts('routeButton')[0] || null;
-  const chatBtn = act => chatAction(act);
+  // (Archive and Snooze at the top, issue 2080: the docked chat's Snooze / Archive sit in the column's top row, hActs)
+  const chatBtn = act => chatAction(act) || (typeof hActs !== 'undefined' && onScreen(hActs) ? hActs.querySelector(`[data-aadact="${act}"]`) : null);
   let leftOption = false;
   api.listen(globalThis, 'blur', () => { leftOption = false; });
   api.keys.on({ down: e => {
@@ -226,6 +227,22 @@ export function keysPart({ aadVars, allOpenNow, anim, api, appKeyOf, applySizes,
     else if (r.view === 'list' && onMainChats(r)) soon(() => { const n = api.route(); if (n.view === 'list' && onMainChats(n)) api.sessions.newChat(); });
     paintTop(r);
   }
+  /* Archive and Snooze at the top (wizard-ux issue 2080, switch wizard/header-actions): this view hides the chat's own
+   * header, so the docked chat's Snooze / Archive / Restore (its .ch-hacts) show in the column's top row, before ✕. A tap
+   * clicks the chat's own button (the same data-chact), so the toast, Undo and where the column lands stay Chats'. */
+  const hActs = el('span', 'aad-hacts'); hActs.hidden = true; cTop.insertBefore(hActs, cX);
+  const headActsSrc = () => { for (const w of chatWindows()) { const r = host?.chats(w.id)?.root, t = r && [...r.querySelectorAll('.ch-thread')].find(onScreen), h = t?.querySelector('.ch-head .ch-hacts'); if (h) return h; } return null; };
+  function paintHeadActs() {
+    const src = aadVars.docked ? headActsSrc() : null, list = src ? [...src.querySelectorAll('[data-chact]')] : [];
+    const sig = list.map(b => b.dataset.chact + ':' + b.getAttribute('aria-label')).join('|');
+    if (hActs.dataset.sig !== sig) {
+      hActs.replaceChildren(...list.map(b => { const n = el('button', 'ch-hact', { type: 'button', 'data-aadact': b.dataset.chact, 'aria-label': b.getAttribute('aria-label'), title: b.getAttribute('title') }); const svg = b.querySelector('svg'); if (svg) n.append(svg.cloneNode(true)); return n; }));
+      hActs.dataset.sig = sig;
+    }
+    if (hActs.hidden === !!list.length) hActs.hidden = !list.length;
+  }
+  api.listen(hActs, 'mousedown', e => e.preventDefault()); // (never takes the keyboard from the message box)
+  api.listen(hActs, 'click', e => { const a = e.target?.closest?.('[data-aadact]')?.dataset.aadact; if (a) headActsSrc()?.querySelector(`[data-chact="${a}"]`)?.click(); });
   let lastThread, frontApp = '';
   function paintTop(r = api.route()) {
     if (noteOn() || r.view !== 'thread' || (r.thread && r.thread !== '__new__')) aadVars.noteWant = false;
@@ -256,6 +273,7 @@ export function keysPart({ aadVars, allOpenNow, anim, api, appKeyOf, applySizes,
     root.dataset.aadNew = String(fresh && !r.home);
     const t = aadVars.chatThread === NOTE ? noteTitle() : aadVars.chatThread === DRAFT ? 'New chat' : aadVars.chatThread === FEED ? (typeof chanTitle === 'function' ? chanTitle(feedOn()) : `# ${feedOn()?.name || ''}`) : aadVars.chatThread ? feedTitle(aadVars.chatThread) || titleOf(aadVars.chatThread) : '';
     tt.textContent = aadVars.docked ? t : ''; tt.title = t; paintBack();
+    if (typeof paintHeadActs === 'function') paintHeadActs(); // (issue 2080; tests run paintTop on its own)
     cX.setAttribute('aria-label', aadVars.chatThread === NOTE ? 'Close the notification (Esc)' : aadVars.chatThread === FEED ? 'Close the channel (Esc)' : 'Close the chat (Esc)');
     paintWs(); paintVt();
     if (root.dataset.aadSide === 'rail') paintRail(); else paintList();
