@@ -1,0 +1,15 @@
+{
+  "id": "wizard/twin-panels",
+  "name": "Chats and Messenger side by side",
+  "version": "1.0.0",
+  "author": "wizard",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "desktop",
+  "issues": [
+    "humanitylabs-org/wizard-ux#2087"
+  ],
+  "description": "On the desktop (Desks and AI apps), Chats docks as a phone-width panel on the left and Messenger as one on the right, both at once, with the desktop between them. Each works like the phone: the list, a chat opened in the same panel, Back to the list. Full screen only with the panel's ⤢ button."
+}

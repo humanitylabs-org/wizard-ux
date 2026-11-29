@@ -9,7 +9,7 @@
 'use strict';
 window.WizCore = window.WizCore || {};
 window.WizCore.desktopParts = window.WizCore.desktopParts || {};
-window.WizCore.desktopParts.boot = function ({ $$, APP, appAt, appOf, APPS, ask, C, chanPost, CHATS, closeCurrent, closeDesktop, closePalette, closeSettings, closeWin, commandSnapshot, commandText, commandVoice, desktopBack, desktopHost, desktopVars, dictate, escapeBack, feedCarry, feedOpen, feedOpened, fields, findApp, findWin, focused, focusInside, focusWin, framePage, freshDesk, goHome, goWs, hudClose, hudDock, hudKey, hudOn, ico, keyHints, leaveHome, listW, listWin, LIVE, localCommand, log, mainChats, mainStd, MOD, moveDesk, moveWin, newChat, newDesktop, newWin, openAgentChats, openApp, openAppLink, openChatsList, openFiles, openPalette, openPicker, openSearch, openSettings, openThread, openUsage, orbTap, OUTBOX, pal, palToggle, paneClicks, panelAppW, panelBack, panelChat, panelClose, panelDock, panelKind, panelListW, panelMode, panelQuit, panelRunning, panelSlot, panelWin, panelWins, recordReply, render, save, setEl, setListW, sideMain, stage, stepThread, syncChatsPane, talk, talkNew, toast, toggleKeys, uid, usageEl, viewContext, VOICE, winEl, winTitle }) {
+window.WizCore.desktopParts.boot = function ({ $$, APP, appAt, appOf, APPS, ask, C, chanPost, CHATS, closeCurrent, closeDesktop, closePalette, closeSettings, closeWin, commandSnapshot, commandText, commandVoice, desktopBack, desktopHost, desktopVars, dictate, escapeBack, feedCarry, feedOpen, feedOpened, fields, findApp, findWin, focused, focusedDesk, focusInside, focusWin, framePage, freshDesk, goHome, goWs, hudClose, hudDock, hudKey, hudOn, ico, keyHints, leaveHome, listW, listWin, LIVE, localCommand, log, mainChats, mainStd, MOD, moveDesk, moveWin, newChat, newDesktop, newWin, openAgentChats, openApp, openAppLink, openChatsList, openFiles, openPalette, openPicker, openSearch, openSettings, openThread, openUsage, orbTap, OUTBOX, pal, palToggle, paneClicks, panelAppW, panelBack, panelChat, panelClose, panelDock, panelKind, panelListW, panelMode, panelQuit, panelRunning, panelSlot, panelWin, panelWins, recordReply, render, save, setEl, setListW, sideMain, stage, stepThread, syncChatsPane, talk, talkNew, toast, toggleKeys, twin, twinHide, twinOpen, uid, usageEl, viewContext, VOICE, winEl, winTitle }) {
 
   /* ---------------- native bridge (Wizard for Mac drives this by events) ---------------- */
   C.bridge.handle({
@@ -95,11 +95,12 @@ window.WizCore.desktopParts.boot = function ({ $$, APP, appAt, appOf, APPS, ask,
     pauseVoice: () => VOICE.state === 'paused' ? VOICE.resume() : VOICE.pause(),
     openSettings, closeSettings, stepThread, setListW, get listW() { return listW(); },
     get hud() { return desktopVars.hud ? { ...desktopVars.hud } : null; }, hudOn, hudDock, hudClose, hudKey,
+    get twin() { return JSON.parse(JSON.stringify(twin)); }, twinOpen, twinHide,
     get voice() { return VOICE.state; }, get log() { return window.__wuxLog || []; },
   };
   /* Skin packages (core/skin-host.js) on desktop: the same narrow adapter the phone shell hands over, so a skin
    * declared when: 'always' runs its script here too. James's skins declare no package and load nothing. */
-  const skinChatsWin = () => { const f = focused(); return f && f.app === 'chats' ? f : ((globalThis.WosSkinHost?.panelMode ? panelWins() : desktopVars.ws[desktopVars.cur].wins.map(id => desktopVars.W[id])).find(x => x && x.app === 'chats') || null); };
+  const skinChatsWin = () => { const f = focusedDesk(); return f && f.app === 'chats' ? f : ((globalThis.WosSkinHost?.panelMode ? panelWins() : desktopVars.ws[desktopVars.cur].wins.map(id => desktopVars.W[id])).find(x => x && x.app === 'chats') || null); };
   function skinShowChats() {
     const on = () => desktopVars.ws[desktopVars.cur].wins.map(id => desktopVars.W[id]).find(mainChats) || null;
     const at = desktopVars.ws.findIndex(d => d.wins.some(x => mainChats(desktopVars.W[x])));
@@ -109,7 +110,7 @@ window.WizCore.desktopParts.boot = function ({ $$, APP, appAt, appOf, APPS, ask,
     const w = on(); if (w) focusWin(w.id); return w;
   }
   window.WosSkinHost?.attach({
-    route() { const front=desktopVars.homeOpen&&!panelWin()?null:focused(),app=front&&front.app!=='chats'?(front.appId||appOf(front)?.id||front.app):null,w=app?null:(desktopVars.homeOpen&&!panelWin()?null:skinChatsWin());return { view:w?(w.thread?'thread':'list'):'desk',thread:w?.thread||null,desk:desktopVars.cur,app,home:desktopVars.homeOpen||!desktopVars.ws[desktopVars.cur].wins.length,panel:panelKind(panelChat()||panelAppW()),panelList:!!panelListW(),panelApp:panelAppW()?.appId||(panelAppW()?panelAppW().app:null) }; },
+    route() { const front=desktopVars.homeOpen&&!panelWin()?null:focusedDesk(),app=front&&front.app!=='chats'?(front.appId||appOf(front)?.id||front.app):null,w=app?null:(desktopVars.homeOpen&&!panelWin()?null:skinChatsWin());return { view:w?(w.thread?'thread':'list'):'desk',thread:w?.thread||null,desk:desktopVars.cur,app,home:desktopVars.homeOpen||!desktopVars.ws[desktopVars.cur].wins.length,panel:panelKind(panelChat()||panelAppW()),panelList:!!panelListW(),panelApp:panelAppW()?.appId||(panelAppW()?panelAppW().app:null) }; },
     // No desks (core/skin-host.js api.panel): everything opens in one panel on the right over Home.
     panelMode: on => panelMode(!!on),
     panelClose: () => panelClose(),

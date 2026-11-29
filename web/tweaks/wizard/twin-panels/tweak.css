@@ -1,0 +1,42 @@
+/* Chats and Messenger side by side (wizard-ux issue 2087): the two phone-width panels web/desktop/desktop-twin.js
+ * docks on the desktop's left and right edges, over every desk, Home and layout, and the tabs that slide them out. */
+html[data-tweaks~="wizard/twin-panels"][data-shell="desktop"] #stage { --twin-w: min(412px, calc(50% - 24px)); }
+html[data-tweaks~="wizard/twin-panels"][data-shell="desktop"] .twin-layer { position: absolute; inset: 0; z-index: 170; pointer-events: none; }
+html[data-tweaks~="wizard/twin-panels"][data-shell="desktop"] .twin-layer[hidden] { display: none; }
+html[data-tweaks~="wizard/twin-panels"][data-shell="desktop"] .twin-layer > * { pointer-events: auto; }
+html[data-tweaks~="wizard/twin-panels"][data-shell="desktop"] .twin-layer > .win.twin { position: absolute; top: 8px; bottom: 8px; width: var(--twin-w); height: auto; display: flex; flex-direction: column; background: var(--bg, #0e091e); border: 1px solid var(--line-2, rgba(185, 155, 255, .3)); border-radius: 14px; box-shadow: 0 18px 60px rgba(0, 0, 0, .45); overflow: hidden; }
+html[data-tweaks~="wizard/twin-panels"][data-shell="desktop"] .twin-layer > .win.twin[hidden] { display: none; }
+html[data-tweaks~="wizard/twin-panels"][data-shell="desktop"] .twin-layer > .win.twin[data-twin="left"] { left: 8px; }
+html[data-tweaks~="wizard/twin-panels"][data-shell="desktop"] .twin-layer > .win.twin[data-twin="right"] { right: 8px; }
+html[data-tweaks~="wizard/twin-panels"][data-shell="desktop"] .twin-layer > .win.twin.twin-full { left: 8px; right: 8px; width: auto; z-index: 2; }
+html[data-tweaks~="wizard/twin-panels"][data-shell="desktop"] .twin-layer > .win.twin > .wbar { cursor: default; }
+/* A panel is always live: its app takes the first click (a desk window's first click only focuses it). */
+html[data-tweaks~="wizard/twin-panels"][data-shell="desktop"] #twinLayer > .win.twin .wbody iframe { pointer-events: auto; }
+html[data-tweaks~="wizard/twin-panels"][data-shell="desktop"] .twin-layer > .win.twin > .wbody { position: relative; flex: 1; min-height: 0; }
+html[data-tweaks~="wizard/twin-panels"][data-shell="desktop"] .twin-layer > .win.twin:not(.twin-full) > .wbar { padding-right: 6px; }
+html[data-tweaks~="wizard/twin-panels"][data-shell="desktop"] .twin-tab { position: absolute; top: 50%; translate: 0 -50%; display: flex; flex-direction: column; align-items: center; gap: 6px; width: 30px; padding: 10px 0; box-sizing: border-box; border: 1px solid var(--line-2, rgba(185, 155, 255, .3)); background: var(--bg, #0e091e); color: var(--ink-2, #ccc); cursor: pointer; box-shadow: 0 8px 28px rgba(0, 0, 0, .35); }
+html[data-tweaks~="wizard/twin-panels"][data-shell="desktop"] .twin-tab[data-twintab="left"] { left: 0; border-left: 0; border-radius: 0 12px 12px 0; }
+html[data-tweaks~="wizard/twin-panels"][data-shell="desktop"] .twin-tab[data-twintab="right"] { right: 0; border-right: 0; border-radius: 12px 0 0 12px; }
+html[data-tweaks~="wizard/twin-panels"][data-shell="desktop"] .twin-tab:hover { color: var(--ink, #fff); background: color-mix(in srgb, var(--bg, #0e091e) 80%, var(--violet, #8f63ff)); }
+html[data-tweaks~="wizard/twin-panels"][data-shell="desktop"] .twin-tab .ic { width: 20px; height: 20px; font-size: 11px; }
+html[data-tweaks~="wizard/twin-panels"][data-shell="desktop"] .twin-tab-t { writing-mode: vertical-rl; font-size: 12px; font-weight: 700; letter-spacing: .02em; }
+/* Desks: the desk's windows tile in the space between the open panels. */
+html[data-tweaks~="wizard/twin-panels"][data-shell="desktop"]:not([data-layout]) #stage > .wsp,
+html[data-tweaks~="wizard/twin-panels"][data-shell="desktop"]:not([data-layout]) #stage > #desktopHome { left: var(--twin-l, 0px); right: var(--twin-r, 0px); }
+/* Inside a panel Chats is the narrow Chats in every layout (AI apps hides the list and the thread header in its own
+ * column): the list, a chat in the same panel with its header and Back; full screen puts the list beside the chat. */
+html[data-tweaks~="wizard/twin-panels"][data-shell="desktop"] #twinLayer > .win.twin:not(.twin-full) .dchats > .pane-split { display: none !important; }
+html[data-tweaks~="wizard/twin-panels"][data-shell="desktop"] #twinLayer > .win.twin:not(.twin-full) .dchats[data-thread=""] > .pane-list { display: block !important; flex: 1 !important; border-right: 0; }
+html[data-tweaks~="wizard/twin-panels"][data-shell="desktop"] #twinLayer > .win.twin:not(.twin-full) .dchats[data-thread=""] > .pane-main,
+html[data-tweaks~="wizard/twin-panels"][data-shell="desktop"] #twinLayer > .win.twin:not(.twin-full) .dchats:not([data-thread=""]) > .pane-list { display: none !important; }
+html[data-tweaks~="wizard/twin-panels"][data-shell="desktop"] #twinLayer > .win.twin:not(.twin-full) .dchats:not([data-thread=""]) > .pane-main { display: block !important; }
+html[data-tweaks~="wizard/twin-panels"][data-shell="desktop"] #twinLayer > .win.twin:not(.twin-full) .dchats .pane-main .ch-back { display: grid !important; }
+html[data-tweaks~="wizard/twin-panels"][data-shell="desktop"] #twinLayer > .win.twin.twin-full .dchats > :is(.pane-list, .pane-main) { display: block !important; }
+html[data-tweaks~="wizard/twin-panels"][data-shell="desktop"] #twinLayer > .win.twin.twin-full .dchats > .pane-split { display: block !important; }
+html[data-tweaks~="wizard/twin-panels"][data-shell="desktop"] #twinLayer > .win.twin .dchats .pane-main .ch-head { display: flex !important; }
+/* The panel's Full screen button beside its ✕ (a borderless skin frame shows only ✕ in a title bar otherwise). */
+html[data-tweaks~="wizard/twin-panels"][data-shell="desktop"] #twinLayer .wbar > [data-wact="twin-full"] svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+html[data-tweaks~="wizard/twin-panels"][data-shell="desktop"][data-skin-frame="borderless"] #twinLayer .wbar > [data-wact="twin-full"] { position: absolute; top: 0; right: calc(var(--sf-padding, 16px) + 38px); display: grid; place-items: center; min-width: 44px; width: 44px; height: 44px; border-radius: 50%; color: var(--ink-2); background: transparent; }
+html[data-tweaks~="wizard/twin-panels"][data-shell="desktop"][data-skin-frame="borderless"] #twinLayer .wbar > [data-wact="twin-full"]:hover { color: var(--ink); background: var(--glass-2); }
+html[data-tweaks~="wizard/twin-panels"][data-shell="desktop"][data-skin-frame="borderless"] #twinLayer .wbar > [data-wact="twin-full"]:focus-visible { outline: 2px solid var(--violet-2); outline-offset: -3px; }
+html[data-tweaks~="wizard/twin-panels"][data-shell="desktop"][data-skin-frame="borderless"] #twinLayer .wbar.twin-bar { padding-right: calc(96px + var(--sf-padding, 16px)); }

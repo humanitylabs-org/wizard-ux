@@ -18,7 +18,7 @@ function fn(name) {
 function rig({ cur = 1, lastWs = 2, count = 3, homeOpen = false, refuse = '' } = {}) {
   const W = {}, calls = [];
   const ws = Array.from({ length: count }, (_, i) => { const id = `w${i}`; W[id] = { id, app: i === 1 ? 'chats' : 'frame', name: `App ${i}` }; return { id: `d${i}`, wins: [id], focus: id, mono: false }; });
-  const ctx = vm.createContext({ ws, W, cur, lastWs, homeOpen, hud: null, calls, closedWins: [],
+  const ctx = vm.createContext({ ws, W, cur, lastWs, homeOpen, hud: null, twinHas: () => false, twinFocus: () => false, calls, closedWins: [],
     wsOf: id => ws.findIndex(d => d.wins.includes(id)),
     CHATS: { beforeLeave: id => id !== refuse, saveDraft: id => calls.push(['draft', id]), forget: id => calls.push(['forget', id]), markVisibleThreadsSeen: () => calls.push(['seen']) },
     threadShown: (id, el) => calls.push(['thread', id, el]), boundManager: { dismiss: w => calls.push(['dismiss', w.id]) },

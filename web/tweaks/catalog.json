@@ -35,7 +35,8 @@
     "wizard/single-agent-names",
     "wizard/top-tabs",
     "wizard/header-actions",
-    "wizard/header-model"
+    "wizard/header-model",
+    "wizard/twin-panels"
   ],
   "defaults": [],
   "promotedDefaults": [],
