@@ -22,6 +22,28 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
     const cur = sentTab(w), tab = (k, label) => `<button type="button" role="tab" data-chtab="${k}" aria-selected="${cur === k}"${cur === k ? ' class="on"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${TAB_SVG[k]}</svg><span>${label}</span></button>`;
     return `<nav class="ch-tabbar" role="tablist" aria-label="Chats" data-morph-key="tabbar">${tab('inbox', 'Inbox')}${tab('tags', 'Tags')}${tab('sent', 'Sent')}</nav>`;
   }
+  /* Tabs across the top (wizard-ux issue 2081, switch wizard/top-tabs, off by default; Miguel: "Chats should show Inbox /
+   * Sent / Tags the same way [as TG style's folders]: plain word plus count, no icon, same size and position"). The same
+   * three tabs (same data-chtab taps, same views) as one row of words under the title bar, each with its count when it
+   * has one: Inbox its count (the title's pill, the Chats badge's number), Sent what is still Working, Tags the tags with
+   * something new. The bottom bar goes; on the phone the Tags page is a tab again. Off: nothing here is drawn. */
+  const TOP_TABS = 'wizard/top-tabs';
+  function topTabsOn() { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(TOP_TABS); } catch (_) { return false; } }
+  function topCounts(w, inboxN) {
+    const cur = sentTab(w), n = { inbox: 0, sent: 0, tags: 0 };
+    try { n.inbox = cur === 'inbox' ? inboxN || 0 : window.WizCore?.activityReady?.(LIVE) || 0; } catch (_) {}
+    try { const st = LIVE.sentLog?.state?.(); if (st?.ok && !st.gone) n.sent = stGroups(st).filter(g => g.working).length; } catch (_) {}
+    try { n.tags = csViews(w).grid.filter(x => x.kind === 'tag' && x.unread).length; } catch (_) {}
+    return n;
+  }
+  // The row, or '' (switch off, or not the main agent's tabbed list).
+  function topTabs(w, inboxN = 0) {
+    if (!topTabsOn() || !sentTabsOn(w)) return '';
+    const cur = sentTab(w), n = topCounts(w, inboxN);
+    const tab = (k, label) => `<button type="button" role="tab" class="ch-ttab" data-chtab="${k}" aria-selected="${cur === k}"${n[k] ? ` aria-label="${label}, ${n[k]}"` : ''}><span>${label}</span>${n[k] ? `<i aria-hidden="true">${n[k]}</i>` : ''}</button>`;
+    return `<nav class="ch-toptabs" role="tablist" aria-label="Chats" data-morph-key="toptabs">${tab('inbox', 'Inbox')}${tab('sent', 'Sent')}${tab('tags', 'Tags')}</nav>`;
+  }
+  topTabs.on = topTabsOn;
   const SENT_BUSY = new Set(); // rows with a correction on its way
   /* How a send is described (wizard-ux issue 1814): where it went and what happened, in plain words, for the actions
    * sheet and a thread row whose thread isn't loaded yet. */
@@ -335,5 +357,5 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
     return !!openChannel(w, id);
   }
   const switcher = { on: csOn, view: csView, views: csViews, go: csGo, feedTitle: csFeedTitle };
-  return { sentBack, sentBar, sentBody, sentClick, sentOpen, sentSends, sentSheet, sentTabsOn, switcher, titleBar, titleBarTab };
+  return { sentBack, sentBar, sentBody, sentClick, sentOpen, sentSends, sentSheet, sentTabsOn, switcher, titleBar, titleBarTab, topTabs };
 };
