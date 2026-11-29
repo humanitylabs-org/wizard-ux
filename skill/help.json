@@ -381,6 +381,10 @@
       "help": "Groups Try new features by where you notice each switch; app switches under their app.",
       "where": "Settings › Appearance › Try new features › Try new features in groups"
     },
+    "wizard/reply-card-buttons": {
+      "help": "A folded long reply shows its quick reply buttons under its summary, no Show more needed.",
+      "where": "Settings › Appearance › Try new features › Reply buttons on the folded reply"
+    },
     "wizard/feature-counts-privacy": {
       "help": "Share feature counts moves to Settings › Privacy.",
       "where": "Settings › Appearance › Try new features › Share feature counts in Privacy"
