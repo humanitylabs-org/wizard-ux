@@ -11,12 +11,12 @@ const src = readFileSync(new URL('../web/core/app-capture.js', import.meta.url),
 const SWITCH = 'wizard/app-mic-loan';
 const block = (() => { const a = src.indexOf('  /* An app borrows the meeting'), b = src.indexOf('  // Host-only adapter seam.', a); assert.ok(a > 0 && b > a); return src.slice(a, b); })();
 
-function harness({ on = true, recording = true, abi = 1, recorderStops = true, startError = null } = {}) {
+function harness({ on = true, recording = true, abi = 1, recorderStops = true, startError = null, endRefusals = 0 } = {}) {
   const calls = { start: [], begin: [], end: [], journal: [], timers: [] };
   const N = { borrow: null, paused: false };
   const device = { recActive: () => 'null', recHandoffEvents: () => '{}',
     recHandoffBegin(id, mid) { calls.begin.push(id); if (N.borrow) return 'null'; N.paused = true; N.borrow = { id, meetingId: mid, open: true, atMediaMs: 4200, pausedAt: 1, pausedByHandoff: true }; return JSON.stringify({ ...N.borrow, status: 'paused' }); },
-    recHandoffEnd(id) { calls.end.push(id); if (N.borrow?.id !== id) return 'null'; const b = N.borrow; N.borrow = null; N.paused = false; return JSON.stringify({ ...b, open: false, status: 'recording' }); } };
+    recHandoffEnd(id) { calls.end.push(id); if (calls.end.length <= endRefusals || N.borrow?.id !== id) return 'null'; const b = N.borrow; N.borrow = null; N.paused = false; return JSON.stringify({ ...b, open: false, status: 'recording' }); } };
   if (abi) device.recHandoffVersion = () => abi;
   class MediaRecorder {
     constructor(stream, o) { this.state = 'inactive'; this.mimeType = o?.mimeType || 'audio/webm'; this.l = {}; MediaRecorder.last = this; }
@@ -39,7 +39,7 @@ function harness({ on = true, recording = true, abi = 1, recorderStops = true, s
     bounded: (p, ms) => ms === 4000 && !recorderStops ? new Promise(() => {}) : p,
     beginVoiceBorrow: async () => { throw new Error('not this page'); }, endVoiceBorrow: async () => { throw new Error('not this page'); },
     softStore: (s, fn) => fn(), put: async () => {},
-    setTimeout: (fn, ms) => { calls.timers.push(ms); return setTimeout(fn, Math.min(ms, 30)); }, clearTimeout, setInterval, clearInterval, Promise, JSON, Math, Date, String, Number, Object, Map, Set, Error };
+    setTimeout: (fn, ms) => { calls.timers.push(ms); return setTimeout(fn, Math.min(ms, 30)); }, clearTimeout, setInterval: (fn, ms) => setInterval(fn, Math.min(ms, 30)), clearInterval, Promise, JSON, Math, Date, String, Number, Object, Map, Set, Error };
   vm.createContext(ctx); vm.runInContext(block + '\nthis.api = { lendOrStart, loanTakes, loanSwitchOn };', ctx);
   return { ctx, api: ctx.api, calls, N, track };
 }
@@ -123,4 +123,29 @@ test('a meeting this page cannot reach (another browser tab) answers handoff_una
   await assert.rejects(h.api.lendOrStart('wizard-search', ASK), e => e.code === 'handoff_unavailable' && /Recorder is recording in another window/.test(e.message));
   const other = harness({ recording: false, startError: Object.assign(new Error('Microphone held by Wizard voice'), { code: 'busy', appId: 'wizard-voice' }) });
   await assert.rejects(other.api.lendOrStart('wizard-search', ASK), e => e.code === 'busy', 'a non-meeting holder keeps its own answer');
+});
+
+test('a return the meeting does not confirm keeps the loan (reload waits, pagehide retries) and is retried until it is', async () => {
+  const h = harness({ endRefusals: 25 });
+  const s = await h.api.lendOrStart('wizard-search', ASK);
+  const take = await s.stop();
+  assert.equal(take.blob.size, 900, 'the take itself is fine');
+  assert.equal(h.N.paused, true); assert.equal(h.ctx.appLoan?.returnPending, true, 'the loan is kept while the meeting is still paused');
+  for (let i = 0; i < 50 && h.ctx.appLoan; i++) await tick(20);
+  assert.equal(h.N.paused, false, 'a later retry handed the mic back'); assert.equal(h.ctx.appLoan, null);
+  assert.ok(h.calls.end.length > 25);
+});
+
+test('prepare() admits a take that will borrow a recording meeting\'s mic, and only that one', () => {
+  const a = src.indexOf('  function prepare(appId'), b = src.indexOf('  function discardPrepared(', a);
+  const run = (opts, on = true) => {
+    const ctx = { W: {}, active: null, MEETING_APP: 'mizel', preparations: new Map(), crypto: { randomUUID: () => 'p1' }, changed() {}, adapter: () => ({ name: 'wizard-device' }),
+      validate() {}, discardPrepared() {}, loanSwitchOn: () => on, state: () => ({ hold: true, appId: 'mizel', meetingId: 'meet-1' }),
+      fail: (code, message) => Object.assign(new Error(message), { code }), JSON, Object };
+    vm.createContext(ctx); vm.runInContext(src.slice(a, b) + '\nthis.prepare = prepare;', ctx);
+    try { return ctx.prepare('wizard-search', opts).id; } catch (e) { return e.code; }
+  };
+  assert.equal(run({ kind: 'audio', borrow: 'meeting' }), 'p1');
+  assert.equal(run({ kind: 'audio' }), 'busy', 'without the opt-in: busy as before');
+  assert.equal(run({ kind: 'audio', borrow: 'meeting' }, false), 'busy', 'switch off: busy as before');
 });

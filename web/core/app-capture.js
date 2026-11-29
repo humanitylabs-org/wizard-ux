@@ -499,7 +499,10 @@
     validate(appId, opts);
     let nativeActive;try{nativeActive=JSON.parse((W.WizardOSDevice || W.WosDeviceRecording?.device())?.recActive?.()||'null');}catch(_){throw fail('busy','Native recorder ownership is unknown.');}
     if(nativeActive?.id)throw fail('busy','An existing native recorder is held.',{appId:'native-recording'});
-    const st = state(); if (st.hold) throw fail('busy', 'Microphone held by ' + (st.appId || 'another app'), { appId: st.appId });
+    const st = state();
+    // A take that will borrow a recording meeting's mic (wizard-ux#2107) is prepared like any other; start() decides.
+    const borrowing = opts.borrow === 'meeting' && typeof loanSwitchOn === 'function' && loanSwitchOn() && (active?.row.kind === 'meeting' || !!st.meetingId || st.appId === MEETING_APP);
+    if (st.hold && !borrowing) throw fail('busy', 'Microphone held by ' + (st.appId || 'another app'), { appId: st.appId });
     const p = { id: crypto.randomUUID(), appId, ctx: null, display: null };
     if (!adapter(opts)) {
       const AC = W.AudioContext || W.webkitAudioContext;
@@ -1732,32 +1735,42 @@
     for (const cb of L.levels) safeCall(cb, 0);
   }
   // Give the microphone back (idempotent). The recorder is closed first, so the meeting reopens a free mic.
+  // One try at handing the microphone back. gone: the meeting was stopped meanwhile (Stop wins, nothing to return).
+  async function loanReturn(L, outcome) {
+    try {
+      if (L.s) {
+        if (active !== L.s || L.s.borrow?.id !== L.id) return { gone: true };
+        const receipt = await endVoiceBorrow(L.id, { status: outcome === 'captured' ? 'captured' : 'cancelled' });
+        const marker = L.s.row.meta.handoffs?.find(x => x.id === L.id);
+        if (marker) { marker.takeOutcome = outcome; void softStore(L.s, () => put(L.s.row)).catch(() => {}); }
+        return { receipt };
+      }
+      const r = JSON.parse(W.WizardOSDevice.recHandoffEnd(L.id) || 'null');
+      return r?.id === L.id && r.open === false ? { receipt: r } : {};
+    } catch (e) { return e?.code === 'stale_handoff' ? { gone: true } : {}; }
+  }
+  function loanSettled(L, returned) {
+    clearInterval(L.retry); L.returnPending = false;
+    if (appLoan === L) appLoan = null;
+    loanEmit(L, 'state', { recording: false, paused: false, micLoan: false, returned }); changed();
+  }
+  // Give the microphone back (idempotent). The recorder is closed first, so the meeting reopens a free mic. A return
+  // the meeting does not confirm keeps the loan (a reload waits, pagehide tries once more) and is retried until it is.
   function loanEnd(L, outcome) {
     return L.endPromise ||= (async () => {
-      L.ended = true; L.stopAt ||= Date.now(); loanQuiet(L);
-      let receipt = null;
-      if (L.lent) {
-        for (let i = 0; i < 20 && !receipt; i++) {
-          try {
-            if (L.s) {
-              if (active !== L.s || L.s.borrow?.id !== L.id) break; // the meeting was stopped meanwhile: Stop wins
-              receipt = await endVoiceBorrow(L.id, { status: outcome === 'captured' ? 'captured' : 'cancelled' });
-              const marker = L.s.row.meta.handoffs?.find(x => x.id === L.id);
-              if (marker) { marker.takeOutcome = outcome; void softStore(L.s, () => put(L.s.row)).catch(() => {}); }
-            } else {
-              const r = JSON.parse(W.WizardOSDevice.recHandoffEnd(L.id) || 'null');
-              if (r?.id === L.id && r.open === false) receipt = r;
-            }
-          } catch (e) { if (e?.code === 'stale_handoff') break; }
-          if (!receipt) await loanWait(150);
-        }
-        loanNote(L, { outcome });
-      }
-      clearTimeout(L.watchdog);
+      L.ended = true; L.stopAt ||= Date.now(); loanQuiet(L); clearTimeout(L.watchdog);
       L.phase = L.cancelled ? 'cancelled' : L.phase === 'stopping' ? 'stopping' : outcome === 'captured' ? 'stopped' : 'error';
-      if (appLoan === L) appLoan = null;
-      loanEmit(L, 'state', { recording: false, paused: false, micLoan: false, returned: !!receipt || !L.lent }); changed();
-      return receipt;
+      if (!L.lent) { loanSettled(L, true); return null; }
+      let back = {};
+      for (let i = 0; i < 20 && !back.receipt && !back.gone; i++) { back = await loanReturn(L, outcome); if (!back.receipt && !back.gone) await loanWait(150); }
+      loanNote(L, { outcome });
+      if (back.receipt || back.gone) { loanSettled(L, true); return back.receipt || null; }
+      L.returnPending = true; changed();
+      L.retry = setInterval(async () => {
+        if (L.retrying) return; L.retrying = true;
+        try { const b = await loanReturn(L, outcome); if (b.receipt || b.gone) loanSettled(L, true); } finally { L.retrying = false; }
+      }, 2000);
+      return null;
     })();
   }
   function loanStop(L) {
