@@ -41,7 +41,8 @@
     "wizard/lazy-desk-frames",
     "wizard/app-mic-loan",
     "wizard/attention-votes",
-    "wizard/thread-no-bar"
+    "wizard/thread-no-bar",
+    "wizard/working-in-sent"
   ],
   "defaults": [],
   "promotedDefaults": [],
