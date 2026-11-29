@@ -78,7 +78,9 @@ window.WizCore.chatsParts.done = function ({ attOf, ch, CH, CHAN_PREFS_KEY, chan
   function needsLand(w, nav) {
     const c = ch(w.id); if (c.needsLandNav === nav) return;
     c.needsLandNav = nav;
-    const find = () => c.readNav === nav && c.needsFor === w.thread ? elOf(w.id)?.querySelector('.ch-msgs [data-needs-line]') : null;
+    // Summary or full reply (telegram issue 80): while its reply is open the card is hidden, so it lands on the reply.
+    const cardOrMsg = n => n?.hidden && n.matches?.('.ch-rcard-swap') ? n.closest('.msg') || n : n;
+    const find = () => c.readNav === nav && c.needsFor === w.thread ? cardOrMsg(elOf(w.id)?.querySelector('.ch-msgs [data-needs-line]')) : null;
     // Lands just under the thread's header, not under it (AI review of 1331: on a phone the document scrolls and the
     // fixed header hid the line; on desktop it clipped the ask). A few frames re-check it while the layout settles.
     const place = line => {
@@ -138,7 +140,8 @@ window.WizCore.chatsParts.done = function ({ attOf, ch, CH, CHAN_PREFS_KEY, chan
     };
     // A feed counts posts, never messages: each marked post once (amber over green), on screen = not counted.
     if (jumpFeed(nb)) { nb.querySelectorAll('.ch-post[data-chmark]').forEach(n => add(n, n.dataset.chmark === 'needs' ? 'needs' : 'new')); return out; }
-    nb.querySelectorAll('[data-needs-line]').forEach(n => add(n, 'needs'));
+    // a hidden reply card (wizard/reply-card-swap, telegram issue 80) counts as its open reply
+    nb.querySelectorAll('[data-needs-line]').forEach(n => add(n.hidden && n.matches?.('.ch-rcard-swap') ? n.closest('.msg') || n : n, 'needs'));
     if (w && c.jumpFor === w.thread && !Number.isNaN(c.jumpSince ?? NaN)) {
       nb.querySelectorAll('.msg.a[data-morph-key^="a"]').forEach(n => {
         const key = n.dataset.morphKey, at = +key.slice(1);

@@ -414,9 +414,17 @@
       "help": "A working chat waits in Sent, not Inbox.",
       "where": "Settings › Appearance › Try new features › Working chats wait in Sent"
     },
+    "wizard/link-peek": {
+      "help": "Desktop: a reply's link waits on a card at the right.",
+      "where": "Settings › Appearance › Try new features › Links wait for a tap"
+    },
     "wizard/inbox-once": {
       "help": "With tabs on top, Inbox shows once.",
       "where": "Settings › Appearance › Try new features › Inbox once"
+    },
+    "wizard/search-pull": {
+      "help": "Search hides; pull down to show it.",
+      "where": "Settings › Appearance › Try new features › Search on pull"
     },
     "wizard/feature-groups": {
       "help": "Groups this list by area and app.",
@@ -425,6 +433,10 @@
     "wizard/reply-card-buttons": {
       "help": "A folded long reply shows its quick reply buttons under its summary.",
       "where": "Settings › Appearance › Try new features › Reply buttons on the folded reply"
+    },
+    "wizard/reply-card-swap": {
+      "help": "A long reply shows its summary card or the full reply, never both.",
+      "where": "Settings › Appearance › Try new features › Summary or full reply"
     },
     "wizard/feature-counts-privacy": {
       "help": "Share feature counts moves to Settings › Privacy.",

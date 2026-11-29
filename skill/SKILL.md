@@ -178,6 +178,7 @@ Settings › Appearance › Try new features lists unfinished features to try, A
 - **Hide the bottom bar in an open chat**: Chat fills the phone.
 - **Inbox once**: With tabs on top, Inbox shows once.
 - **Install apps your agent builds**: Apps I build install with one tap.
+- **Links wait for a tap**: Desktop: a reply's link waits on a card at the right.
 - **Load apps when their desk is shown**: Apps load once their desk shows.
 - **Machines on Home**: Home shows a slim strip (Wizard, AI fuel, chats, backup, network); Settings › System holds your network, AI, security and storage.
 - **Message menu on long-press**: Hold a message: Copy, Share, Reply.
@@ -188,6 +189,7 @@ Settings › Appearance › Try new features lists unfinished features to try, A
 - **Private first setup**: New installs start private: Welcome leads with Tinfoil; Claude and ChatGPT are optional extras.
 - **Repair the agent's Wizard connection**: Failing app tools: `wizard link` restores the token; `wizard doctor` checks it.
 - **Reply buttons on the folded reply**: A folded long reply shows its quick reply buttons under its summary.
+- **Search on pull**: Search hides; pull down to show it.
 - **Send and go**: On desktop, sending opens a fresh chat.
 - **Share feature counts**: Sends features you tried and your thumbs, plus a random box id.
 - **Share feature counts in Privacy**: Share feature counts moves to Settings › Privacy.
@@ -196,6 +198,7 @@ Settings › Appearance › Try new features lists unfinished features to try, A
 - **Smart inbox: only what needs you**: Inbox: only what blocks you.
 - **Sort and Archived in the filter menu**: Only Catch me up up top; sort and Archived in Filter.
 - **Subject avatars in Chats**: Each chat shows an emoji for its subject.
+- **Summary or full reply**: A long reply shows its summary card or the full reply, never both.
 - **Tell the team about failed updates**: A failed update files a bug for the team (box, versions, step, error); your notification says so.
 - **Try new features in groups**: Groups this list by area and app.
 - **Why a reply failed**: When a reply fails and Wizard knows why (subscription ended, usage limit, signed out, network), Chats > Errors and the thread say so plainly, with Choose another model first when Retry can't work.

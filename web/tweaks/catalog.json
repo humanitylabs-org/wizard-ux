@@ -28,6 +28,7 @@
     "wizard/feature-counts-privacy",
     "wizard/reply-card",
     "wizard/reply-card-buttons",
+    "wizard/reply-card-swap",
     "wizard/archive-hold",
     "wizard/feature-groups",
     "wizard/chat-avatars",
@@ -46,7 +47,9 @@
     "wizard/message-menu",
     "wizard/inbox-once",
     "wizard/filter-menu",
-    "wizard/working-in-sent"
+    "wizard/working-in-sent",
+    "wizard/link-peek",
+    "wizard/search-pull"
   ],
   "defaults": [],
   "promotedDefaults": [],
