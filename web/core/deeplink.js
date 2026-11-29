@@ -72,7 +72,7 @@
   }
   function strip() {
     const u = new URL(location.href); let had = false;
-    if (u.searchParams.get('view') === 'install') for(const k of ['repo','commit','from']) u.searchParams.delete(k);
+    if (u.searchParams.get('view') === 'install') for(const k of ['repo','commit','from','build','sha256']) u.searchParams.delete(k);
     for (const k of KEYS) if (u.searchParams.has(k)) { u.searchParams.delete(k); had = true; }
     if (had) history.replaceState(history.state, '', u.pathname + (u.searchParams.toString() ? '?' + u.searchParams : '') + u.hash);
   }

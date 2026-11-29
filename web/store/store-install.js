@@ -9,8 +9,14 @@ export function ownerRequest(path, { method = 'GET', body, base = new URL('../',
 // A Beta row (a private GitHub repository shared with the signed-in account) installs through the existing link
 // selection: the App Manager checks the exact repository and commit with this Wizard's GitHub sign-in.
 export const selectionSource = source => source === 'beta' ? 'link' : source;
+// An app the owner's agent built on this Wizard (wizard-app-manager issue 997): the App Manager finds the build itself;
+// its job names it as repository local/<id> with the first 40 characters of the build's sha256 as the commit.
+const buildSelection = a => ({ source: 'build', build: a.build, sha256: a.sha256, operation: a.operation || 'install' });
+export const jobSelection = s => s.source === 'build'
+  ? { source: 'build', repo: 'local/' + s.build, commit: String(s.sha256).slice(0, 40), operation: s.operation } : s;
 export async function installRelease(a, { base = new URL('../', import.meta.url) } = {}) {
-  const selection = { source: selectionSource(a.source), repo: a.repo, commit: a.commit, operation: a.operation || 'install' };
+  const selection = a.source === 'build' ? buildSelection(a)
+    : { source: selectionSource(a.source), repo: a.repo, commit: a.commit, operation: a.operation || 'install' };
   const endpoint = new URL('store-install/' + encodeURIComponent(a.id), base).href;
   const r = await fetch(endpoint, { method: 'POST', credentials: 'same-origin', cache: 'no-store',
     headers: { 'Content-Type': 'application/json', 'X-Wizard-Store': '1' }, body: JSON.stringify(selection) });
@@ -23,13 +29,16 @@ export async function installRelease(a, { base = new URL('../', import.meta.url)
 // Follows a running App Manager job to its end without posting again: a tap and a reload's resume share it (issue 1481).
 export async function followInstall(endpoint, job, selection) {
   let j = job;
+  // The same build again: the App Manager answers at once that it is the installed one.
+  if (selection.source === 'build' && j.state === 'installed' && j.note === 'already current') return j;
+  const want = jobSelection(selection);
   for (let i = 0; j.state === 'installing' && i < 360; i++) {
     await new Promise(res => setTimeout(res, 2500));
     const s = await fetch(endpoint, { credentials: 'same-origin', cache: 'no-store' });
     j = await s.json().catch(() => ({ state: 'installing' }));
   }
   if (j.state !== 'installed') throw new Error(j.error || 'The App Manager did not finish. Refresh to check its status.');
-  if (!j.selection || ['source','repo','commit','operation'].some(k => j.selection[k] !== selection[k])) throw new Error('The App Manager returned a different release. Refresh before retrying.');
+  if (!j.selection || ['source','repo','commit','operation'].some(k => j.selection[k] !== want[k])) throw new Error('The App Manager returned a different release. Refresh before retrying.');
   return j;
 }
 // The job the App Manager is running for an app, or null (404 = no job; any other answer reads as none) (issue 1481).
