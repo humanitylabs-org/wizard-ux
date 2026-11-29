@@ -24,7 +24,7 @@ window.WizCore.chatsParts.listpaint = function ({ actAllAgents, activityBody, ar
     const pane = typeof chanSide === 'function' && chanSide(w) && typeof chanElsewhere === 'function' && chanElsewhere(w);
     const side = typeof chanSide === 'function' && chanSide(w) && !pane;
     if (!side && !pane) {
-      if (H.ownsChatList?.(w)) { el?.replaceChildren(); return; }   // (a twin panel's Chats keeps its own list: wizard/twin-panels)
+      if (H.ownsChatList?.(w)) { el?.replaceChildren(); return; }   // (a docked Chats column keeps its own list: wizard/chats-messenger-view)
     }
     syncListTitle(w);
     closeStream(ch(w.id));

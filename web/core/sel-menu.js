@@ -249,6 +249,7 @@
   }
   function lpFire() {
     const g = lp; if (!g || g.on) return;
+    if (window.WosContextMenu?.isOpen) { lp = null; return; } // the hold opened a menu (a message's own, issue 2122)
     const now = selSnap(); if (now && now !== g.snap) { lp = null; return; } // Chrome started its own selection: leave it
     const w = wordAt(g.x, g.y); if (!w) { lp = null; return; }
     g.on = true; g.a = w; selectionPress = null; // our selection must survive the lift

@@ -186,11 +186,16 @@
           const { at: _at, ...bg } = doc.desktopBackdrop;
           if (!same(bg, skin.desktopBackdrop)) skin.adoptDesktopBackdrop(bg);
         }
+        // The owner's own offs (a revision, never a seed): a bundle switch leaves those members off (wizard-ux issue 2117).
+        const offered = (() => { try { return Array.isArray(exp.chosenOff) ? new Set((exp.state?.tweaks || []).map(t => t.id)) : null; } catch (_) { return null; } })();
+        const offs = offered ? Object.keys(doc.tweaks || {}).filter(id => offered.has(id) && doc.tweaks[id].on === false && doc.tweaks[id].at > 0).sort() : [];
         const want = wear(doc), views = shellViews(doc);
         // Every shared default goes along: exp.adopt takes the built-ins it knows, and sets them aside while an own skin
         // decides; a look-only switch arriving in this same set (wizard-ux#1190) then takes them now, not on the next pass.
         const defaults = Object.fromEntries(Object.entries(doc.defaults || {}).map(([id, t]) => [id, t.on]));
-        if (!same(want, mixOn(exp.mix).filter(live)) || (perShell() && !same(views, exp.views)) || !defaultsMatch(doc)) exp.adopt(Object.fromEntries(want.map(id => [id, true])), perShell() ? views : undefined, defaults);
+        const mineOff = offered ? exp.chosenOff : [];
+        const offsDiffer = !!offered && (offs.some(id => !mineOff.includes(id)) || mineOff.some(id => doc.tweaks?.[id]?.on === true && doc.tweaks[id].at > 0));
+        if (!same(want, mixOn(exp.mix).filter(live)) || (perShell() && !same(views, exp.views)) || !defaultsMatch(doc) || offsDiffer) exp.adopt({ ...Object.fromEntries(offs.map(id => [id, false])), ...Object.fromEntries(want.map(id => [id, true])) }, perShell() ? views : undefined, defaults);
       } finally { applying = false; }
     }
     // Drop only what this pass delivered; a change made meanwhile stays queued.

@@ -36,17 +36,19 @@
     "wizard/header-actions",
     "wizard/tg-sizing",
     "wizard/tg-list-header",
-    "wizard/twin-panels",
+    "wizard/chats-messenger-view",
     "wizard/matched-chats",
     "wizard/lazy-desk-frames",
     "wizard/app-mic-loan",
     "wizard/attention-votes",
-    "wizard/thread-no-bar"
+    "wizard/thread-no-bar",
+    "wizard/message-menu"
   ],
   "defaults": [],
   "promotedDefaults": [],
   "aliases": {
-    "wizard/machines-home": "miguel/machines-home"
+    "wizard/machines-home": "miguel/machines-home",
+    "wizard/twin-panels": "wizard/chats-messenger-view"
   },
   "lookOnlyOff": [],
   "bundles": {

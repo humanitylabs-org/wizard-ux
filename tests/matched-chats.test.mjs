@@ -15,8 +15,9 @@ const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const ID = 'wizard/matched-chats', KEY = 'wos.skin-tweaks.v1';
 const MEMBERS = ['wizard/tg-list-header', 'wizard/top-tabs', 'wizard/tg-sizing', 'wizard/header-actions', 'wizard/chat-avatars', 'wizard/single-agent-names'];
 
-async function device(mix, { drop = [] } = {}) {
+async function device(mix, { drop = [], skin = null } = {}) {
   const f = fixture(), requested = [];
+  if (skin) f.ctx.window.WosMySkin = skin;
   f.host.loadTweaks = async ids => { requested.splice(0, requested.length, ...ids); };
   f.lsMap.set(KEY, JSON.stringify({ version: 1, preset: 'none', off: {}, mix, machinesHomeMoved: true }));
   f.ctx.window.addEventListener = () => {};
@@ -66,4 +67,54 @@ test('flipping the switch live wears and drops the whole set', async () => {
   for (const id of [ID, ...MEMBERS]) assert.ok(requested.includes(id), 'on: ' + id);
   await E.toggle(ID);
   for (const id of [ID, ...MEMBERS]) assert.ok(!requested.includes(id), 'off: ' + id);
+});
+
+// wizard-ux issue 2117: Matched Chats wore the header model pill (dropped feature 2083) over its own off, so a phone showed
+// "Opus 5.5" in the chat header and the chat title got cut. The pill is no longer in the bundle, and any member the owner
+// switched off himself stays off while the bundle is on.
+test('issue 2117: the header model pill never comes with Matched Chats', async () => {
+  const cat = JSON.parse(read('web/tweaks/catalog.json'));
+  assert.ok(!cat.bundles[ID].includes('wizard/header-model'));
+  const { requested } = await device({ [ID]: true });
+  assert.ok(requested.includes(ID));
+  assert.ok(!requested.includes('wizard/header-model'), 'no pill in the chat header');
+});
+
+test('issue 2117: a member switched off here stays off with the bundle on, and comes back when switched on', async () => {
+  const { E, requested } = await device({ [ID]: true });
+  await E.toggle('wizard/top-tabs'); // shown off (only the bundle wears it): the first tap turns it on
+  assert.ok(requested.includes('wizard/top-tabs'));
+  await E.toggle('wizard/top-tabs'); // the owner's own off
+  assert.ok(!requested.includes('wizard/top-tabs'), 'his off wins over the bundle');
+  for (const id of MEMBERS.filter(x => x !== 'wizard/top-tabs')) assert.ok(requested.includes(id), id);
+  assert.ok(E.chosenOff.includes('wizard/top-tabs'), 'kept as his own off');
+  await E.toggle('wizard/top-tabs');
+  assert.ok(requested.includes('wizard/top-tabs'), 'switching it on again brings it back');
+});
+
+test('issue 2117: an off from look.json (another device, the Tracker) stays off with the bundle on', async () => {
+  const { E, requested } = await device({});
+  await E.adopt({ [ID]: true, 'wizard/tg-sizing': false });
+  assert.ok(requested.includes(ID));
+  assert.ok(!requested.includes('wizard/tg-sizing'), 'the shared off wins over the bundle');
+  for (const id of MEMBERS.filter(x => x !== 'wizard/tg-sizing')) assert.ok(requested.includes(id), id);
+  // A plain adopt that only lists what is on (older look sync) leaves the off as it was.
+  await E.adopt({ [ID]: true });
+  assert.ok(!requested.includes('wizard/tg-sizing'));
+  // Turned on again elsewhere: it loads again.
+  await E.adopt({ [ID]: true, 'wizard/tg-sizing': true });
+  assert.ok(requested.includes('wizard/tg-sizing'));
+});
+
+test('issue 2117: an off made while an own skin is worn stays in that skin; leaving it brings the whole pair back', async () => {
+  const skin = { active: { tweaks: { [ID]: true } }, async update(p) { Object.assign(this.active.tweaks, p.tweaks); } };
+  const { E, requested } = await device({}, { skin });
+  assert.ok(requested.includes('wizard/top-tabs'));
+  await E.toggle('wizard/top-tabs'); await E.toggle('wizard/top-tabs'); // on, then off: saved in the skin
+  await E.refresh();
+  assert.ok(!requested.includes('wizard/top-tabs'), 'the skin keeps its off');
+  assert.ok(!E.chosenOff.includes('wizard/top-tabs'), 'not a shared off');
+  skin.active = null; // back to a built-in color: the skin's choices no longer apply
+  await E.adopt({ [ID]: true });
+  assert.ok(requested.includes('wizard/top-tabs'), 'the whole pair is back');
 });
