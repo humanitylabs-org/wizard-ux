@@ -107,13 +107,13 @@ window.WizCore.chatsParts.inboxrows = function ({ actMark, actNeeds, actUnread, 
   const ibSig = ag => `<span class="ch-ib-av ch-ib-ag" aria-hidden="true">${AGS()?.sigil?.(agentRec(ag)) || ''}</span>`;
   /* Subject avatars (wizard-ux issue 2078, switch wizard/chat-avatars, off): like TG style, a chat with no tag emoji of
    * its own shows a tinted disc with an emoji for what it is about instead of the agent's icon, so the list is no
-   * longer a wall of identical circles. Same mapping as the TG style app (telegram web/tg-view.js avatar, web/app.js
-   * topics): the title's own leading emoji, else the first topic that matches the title (then the subject), else the
+   * longer a wall of identical circles. Same mapping as the TG style app (telegram web/tg-view.js avatar and web/app.js
+   * topicEmoji): the title's own leading emoji, else the first topic that matches the title (then the subject), else the
    * shell's WosTopicEmoji (an emoji the owner chose for the chat, else its guess), else a chat bubble. The disc's colour
-   * comes from a hash of the chat's id, so a chat keeps its colour. Every agent kind gets the same avatar. */
+   * (one of TG style's seven, in the switch's tweak.css) comes from a hash of the chat's id, so a chat keeps its colour. Every agent kind gets the same avatar. */
   const IB_AV_ID = 'wizard/chat-avatars';
   const ibAvOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(IB_AV_ID); } catch (_) { return false; } };
-  const IB_AV_TINTS = ['#ff885e', '#ffcd6a', '#82b1ff', '#a0de7e', '#53edd6', '#72d5fd', '#e0a2f3'];
+  const IB_AV_TINTS = 7;
   const IB_TOPICS = [
     [/telegram/, '📨'], [/messenger|whatsapp|\bline\b|chat/, '💬'], [/mail|inbox|email/, '✉️'],
     [/notes?\b|obsidian|wisdom/, '📝'], [/calendar|schedul|meeting/, '📅'], [/vespa|scooter|motorbike|mechanic/, '🛵'],
@@ -141,8 +141,8 @@ window.WizCore.chatsParts.inboxrows = function ({ actMark, actNeeds, actUnread, 
     try { return window.WosTopicEmoji?.get?.(`thread:${x.id}`, [x.subject, x.title, x.preview].filter(Boolean).join(' ')) || '💬'; } catch (_) { return '💬'; }
   }
   function ibSubjectAv(x) {
-    const tint = IB_AV_TINTS[ibHash(x.id || x.title || '') % IB_AV_TINTS.length];
-    return `<span class="ch-ib-av ch-ib-subj" style="--ch-ib-tint:${tint}" aria-hidden="true" data-chat-avatar>${esc(ibSubjectEmoji(x))}</span>`;
+    const tint = ibHash(x.id || x.title || '') % IB_AV_TINTS;
+    return `<span class="ch-ib-av ch-ib-subj" data-tint="${tint}" aria-hidden="true" data-chat-avatar>${esc(ibSubjectEmoji(x))}</span>`;
   }
   const ibSubjOf = s => s ? { id: s.id, title: s.title, subject: s.attention?.subject, preview: s.preview } : null;
   // The list repaints when the switch flips (wos:experience fires once data-tweaks holds the new choice).

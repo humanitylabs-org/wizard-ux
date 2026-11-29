@@ -1,2 +1,10 @@
-/* Subject avatars in Chats (wizard-ux issue 2078): TG style's soft tinted disc behind the chat's subject emoji. */
-html[data-tweaks~="wizard/chat-avatars"] .ch-ib-av.ch-ib-subj { background: color-mix(in srgb, var(--ch-ib-tint, #82b1ff) 26%, transparent); font-size: 1.5rem; line-height: 1; }
+/* Subject avatars in Chats (wizard-ux issue 2078): TG style's soft tinted disc behind the chat's subject emoji, in one of
+ * TG style's seven avatar colours (telegram web/tg-view.js AVATARS); the row picks one by a hash of the chat id. */
+html[data-tweaks~="wizard/chat-avatars"] .ch-ib-av.ch-ib-subj { --ch-ib-tint: #82b1ff; background: color-mix(in srgb, var(--ch-ib-tint) 26%, transparent); font-size: 1.5rem; line-height: 1; }
+html[data-tweaks~="wizard/chat-avatars"] .ch-ib-av.ch-ib-subj[data-tint="0"] { --ch-ib-tint: #ff885e; }
+html[data-tweaks~="wizard/chat-avatars"] .ch-ib-av.ch-ib-subj[data-tint="1"] { --ch-ib-tint: #ffcd6a; }
+html[data-tweaks~="wizard/chat-avatars"] .ch-ib-av.ch-ib-subj[data-tint="2"] { --ch-ib-tint: #82b1ff; }
+html[data-tweaks~="wizard/chat-avatars"] .ch-ib-av.ch-ib-subj[data-tint="3"] { --ch-ib-tint: #a0de7e; }
+html[data-tweaks~="wizard/chat-avatars"] .ch-ib-av.ch-ib-subj[data-tint="4"] { --ch-ib-tint: #53edd6; }
+html[data-tweaks~="wizard/chat-avatars"] .ch-ib-av.ch-ib-subj[data-tint="5"] { --ch-ib-tint: #72d5fd; }
+html[data-tweaks~="wizard/chat-avatars"] .ch-ib-av.ch-ib-subj[data-tint="6"] { --ch-ib-tint: #e0a2f3; }

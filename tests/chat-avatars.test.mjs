@@ -60,7 +60,7 @@ test('switch off (the catalog default): every untagged row keeps the agent icon,
   const { draw } = part('wizard/desktop-chats');
   const html = draw(), r = rowsOf(html);
   assert.equal(Object.keys(r).length, ROWS().length);
-  assert.doesNotMatch(html, /data-chat-avatar|ch-ib-subj|--ch-ib-tint/);
+  assert.doesNotMatch(html, /data-chat-avatar|ch-ib-subj|data-tint/);
   for (const id of ['whoop', 'amex', 'sniper', 'wos', 'plain', 'lead', 'picked']) assert.match(avOf(r[id]).inner, /<span class="ag-sig">hermes<\/span>/, id);
   assert.match(avOf(r.host).inner, /ag-sig">host-ops/);
   assert.equal(avOf(r.tagged).inner, '🏃', 'a tag emoji stays');
@@ -74,7 +74,7 @@ test('switch on: subject emoji per chat, same mapping as TG style, a chat bubble
   for (const [id, e] of Object.entries(want)) {
     assert.equal(emo[id].inner, e, id);
     assert.equal(emo[id].cls, 'ch-ib-subj', id + ': the subject disc, not the agent icon');
-    assert.match(emo[id].attrs, /style="--ch-ib-tint:#[0-9a-f]{6}"/, id + ': a tint');
+    assert.match(emo[id].attrs, /data-tint="[0-6]"/, id + ': one of the seven tints');
   }
   assert.equal(emo.tagged.inner, '🏃', 'a chat with its own tag emoji keeps it');
   assert.ok(new Set(Object.values(emo).filter(x => x.cls === 'ch-ib-subj').map(x => x.attrs)).size >= 4, 'not one colour for all');
