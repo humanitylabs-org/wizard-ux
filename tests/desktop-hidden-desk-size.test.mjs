@@ -133,3 +133,18 @@ test('skin-frame and Appearance presentation use the same desk-local fullscreen 
     assert.equal(context.present(frame), ownMono ? 'immersive' : 'window');
   }
 });
+// The Chats + Messenger view (wizard-ux issue 2119): the desk's own main Chats steps aside (it is the left column) and
+// the other windows share the desk; a full-screen desk whose front window was that Chats shows the next one.
+for (const mono of [false, true]) test(`Chats + Messenger view: the desk's main Chats steps aside, mono=${mono}`, () => {
+  const h = harness({ wins: [['chat', 'notes', 'music']], mono: [mono] });
+  for (const n of Object.values(h.nodes)) n.classList.add = k => n.classList.toggle(k, true);
+  Object.assign(h.ctx, { twinOn: () => true, mainChats: w => w?.app === 'chats' });
+  Object.assign(h.ctx.W, { chat: { app: 'chats' }, notes: { app: 'frame' }, music: { app: 'frame' } });
+  h.run();
+  assert.equal(h.nodes.chat.classList.contains('gone'), true, 'Chats steps aside');
+  assert.equal(h.ctx.ws[0].wins.join(), 'chat,notes,music', 'kept on the desk for Desks');
+  assert.equal(h.nodes.notes.classList.contains('gone'), false, 'the next window shows');
+  if (!mono) { assert.equal(h.nodes.music.classList.contains('gone'), false); assert.equal(h.nodes.notes.style.width, h.nodes.music.style.width, 'two windows split the desk'); }
+  h.ctx.twinOn = () => false; h.run();
+  assert.equal(h.nodes.chat.classList.contains('gone'), false, 'out of the view: Chats is back as it was');
+});

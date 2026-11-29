@@ -1,19 +1,22 @@
-/* Wizard UX desktop shell › twin panels (switch wizard/twin-panels, off by default; wizard-ux issue 2087, Miguel 29 Nov
- * 2026: "on phone the two main buttons are AI chats and human chats. On desktop those two should get the same equal
- * treatment").
+/* Wizard UX desktop shell › the Chats + Messenger view (switch wizard/chats-messenger-view, off by default; wizard-ux
+ * issue 2119, Miguel 29 Nov 2026: "revert back AI apps view and desktops exactly how it was and now introduce a third
+ * ... Chats and messenger view"). It replaced the floating twin panels of issue 2087 (switch wizard/twin-panels).
  *
- * With the switch on, Chats slides out as a panel on the LEFT and the phone's Messenger slot app (the app the owner
- * pinned there, else Messenger, else the first chat app: app-sections.js secSlotId) as a panel on the RIGHT, each at
- * phone width (412 px), both at once, over whichever desk, Home or layout (Desks, AI apps) is in front, the desktop
- * showing between them. Each panel is one real window living outside the desks, like the heads-up chat (never tiled,
- * never synced): the Chats window at that width is the narrow Chats (the list, a chat opened in the same panel, Back
- * to the list) and the app frame shows the app's own narrow layout. Opening a chat (any row, a link, New chat) lands in
- * the left panel and opening the slot app in the right one. A tab on each edge slides a hidden panel out; each panel's
- * title bar has Full screen (it fills the desktop; again, or Esc, puts it back) and Hide (the window stays alive, so a
- * draft or a playing app keeps going). In Desks the desk's windows tile in the space between the open panels.
+ * A third desktop view, picked next to AI apps and Desks (Settings › Shell view; core/experience.js marks it as
+ * html[data-desk-view="chats-messenger"]). It is Desks with two columns built into the layout: Chats fixed on the LEFT
+ * and the phone's Messenger slot app (the app the owner pinned there, else Messenger, else the first chat app:
+ * app-sections.js secSlotId) fixed on the RIGHT, both always open, each at phone width (412 px) to start. Each column is
+ * one real window living outside the desks, like the heads-up chat (never tiled, never synced): the Chats window at
+ * that width is the narrow Chats (the list, a chat opened in the same column, Back to the list) and the app frame shows
+ * the app's own narrow layout. The desk (Home, one app or the desk's tiling) sits in the room between them and is never
+ * covered; an app opened from anywhere (a link in a reply included) opens there. Opening a chat (any row, a link, New
+ * chat) lands in the left column and opening the slot app in the right one. Each column widens by dragging its inner
+ * edge (kept per device); its title bar's ⤢ makes it full width, and ⤢ again or Esc puts it back. No edge tabs, no
+ * Hide: there is nothing to find or toggle.
  *
- * Switch off: the layer is never shown, nothing is routed here, and turning it off closes both windows.
- * desktop.js calls this once with the names it reads; desktop.js declares the late-bound ones further down. */
+ * Outside that view (AI apps, Desks) or with the switch off: nothing is shown or routed here, and leaving the view
+ * closes both windows (drafts kept). desktop.js calls this once with the names it reads; desktop.js declares the
+ * late-bound ones further down. */
 'use strict';
 window.WizCore = window.WizCore || {};
 window.WizCore.desktopParts = window.WizCore.desktopParts || {};
@@ -59,12 +62,11 @@ window.WizCore.desktopParts.twin = function ({ $$, APP, APPS, appOf, CHATS, desk
     if (focus) setTimeout(() => focusInside(w.id), 30);
     return w;
   }
+  // A docked column is part of the layout: it is never hidden (⌘W / close on it only ends its full width).
   function twinHide(which) {
     const side = TWIN_SIDES.includes(which) ? which : twinSideOf(which);
-    if (!TWIN_SIDES.includes(side) || !twin.open[side]) return false;
-    twin.open[side] = false; if (twin.full === side) twin.full = '';
-    if (document.getElementById('twinLayer')?.contains(document.activeElement)) document.activeElement.blur?.();
-    save(); render(); return true;
+    if (!TWIN_SIDES.includes(side) || twin.full !== side) return false;
+    twinFull(side); return true;
   }
   function twinFull(side) {
     if (!twinOn() || !TWIN_SIDES.includes(side) || !desktopVars.W[twin[side]]) return false;
@@ -97,41 +99,60 @@ window.WizCore.desktopParts.twin = function ({ $$, APP, APPS, appOf, CHATS, desk
     if (!twin.open[side]) { twin.open[side] = true; save(); render(); }
     focusInside(id); return true;
   }
-  // Esc / Back with the keyboard in a panel: the open chat goes back to its list, then full screen ends.
+  // Esc / Back with the keyboard in a column: full width ends first (back to the columns, the chat still open), then
+  // the open chat goes back to its list.
   function twinBack() {
     if (!twinOn()) return '';
     const el = document.activeElement?.closest?.('#twinLayer > .win'), side = el ? twinSideOf(el.dataset.win) : '';
     if (!side) return '';
+    if (twin.full === side) { twinFull(side); return 'twin-full'; }
     const w = desktopVars.W[twin[side]];
     if (w?.app === 'chats' && w.thread) { const r = CHATS.threadBack(w); syncChatsPane(w.id); focusInside(w.id); return r || 'twin'; }
-    if (twin.full === side) { twinFull(side); return 'twin-full'; }
     return '';
   }
-  // The panel's title bar: its name, Full screen and Hide.
+  // The column's title bar: its name and Full width (no ✕: the column is part of the view).
   const TWIN_FULL_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
   const TWIN_SHRINK_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>';
   function twinBar(w, a) {
     const side = twinSideOf(w.id), full = twin.full === side;
     return `<div class="wbar twin-bar">${w.app === 'chats' ? window.WosAgents.titlebar(w.agent || '', 'ic', 't') : `${ico('span', 'ic', a)}<span class="t">${esc(winTitle(w))}</span>`}
-      <button data-wact="twin-full" title="${full ? 'Exit full screen' : 'Full screen'}" aria-label="${full ? 'Exit full screen' : 'Full screen'}" aria-pressed="${full}">${full ? TWIN_SHRINK_ICON : TWIN_FULL_ICON}</button>
-      <button data-wact="close" title="Hide (${side === 'left' ? 'Chats' : esc(a?.name || 'app')} stays open)" aria-label="Hide panel">✕</button></div>`;
+      <button data-wact="twin-full" title="${full ? 'Back to the column (Esc)' : 'Full width'}" aria-label="${full ? 'Back to the column' : 'Full width'}" aria-pressed="${full}">${full ? TWIN_SHRINK_ICON : TWIN_FULL_ICON}</button></div>`;
   }
-  function twinTabHtml(side) {
-    const a = side === 'left' ? APP.wizard : twinSlot(); if (!a) return '';
-    const name = side === 'left' ? 'Chats' : a.name;
-    return `<button type="button" class="twin-tab" data-twintab="${side}" title="${esc(name)}" aria-label="Show ${esc(name)}">${ico('span', 'ic', a)}<span class="twin-tab-t">${esc(name)}</span></button>`;
+  /* Column widths: phone width to start, each widened by dragging its inner edge, kept on this device. The desk between
+   * keeps at least TWIN_MID px; on a narrower desktop (a split screen, a small window) both columns shrink together, to
+   * no less than TWIN_FLOOR px each, before the desk gives up its room. */
+  const TWIN_W_KEY = 'wos.desktop.cm-widths.v1', TWIN_DEF = 412, TWIN_MIN = 320, TWIN_FLOOR = 240, TWIN_MID = 360, TWIN_GAP = 8;
+  const twinW = (() => { try { const v = JSON.parse(localStorage.getItem(TWIN_W_KEY)) || {}; return Object.fromEntries(TWIN_SIDES.map(s => [s, Number.isFinite(v[s]) ? v[s] : TWIN_DEF])); } catch (_) { return { left: TWIN_DEF, right: TWIN_DEF }; } })();
+  const twinSaveW = () => { try { localStorage.setItem(TWIN_W_KEY, JSON.stringify(twinW)); } catch (_) {} };
+  const twinShownNow = () => ({ left: !!desktopVars.W[twin.left] && !!twin.open.left, right: !!desktopVars.W[twin.right] && !!twin.open.right });
+  // The room both columns may share on this desktop, and the least one column gets.
+  function twinRoom(shown) {
+    const both = TWIN_SIDES.every(s => shown[s]), avail = Math.max(0, (stage.clientWidth || 0) - TWIN_MID - (both ? 4 : 2) * TWIN_GAP);
+    return { both, avail, lower: Math.max(TWIN_FLOOR, Math.min(TWIN_MIN, both ? avail / 2 : avail)) };
   }
-  let twinPainted = '';
-  // Called by render(): the layer, its two windows and the edge tabs, and the room the desks leave for them.
+  // The width a column gets now: its kept width; when the two kept widths do not fit, both shrink in proportion.
+  function twinWidth(side, shown) {
+    const { both, avail, lower } = twinRoom(shown), other = TWIN_SIDES.find(s => s !== side);
+    const a = Math.max(lower, twinW[side]), b = both ? Math.max(lower, twinW[other]) : 0;
+    return Math.round(a + b <= avail ? a : Math.max(lower, a * avail / (a + b)));
+  }
+  let twinAsked = '';   // the slot app the right column has already asked to open (its setup sheet once, not each paint)
+  // Called by render(): the layer, its two columns and their edges, and the room the desk leaves for them.
   function twinMount() {
     const on = twinOn(), layer = document.getElementById('twinLayer') || (on ? twinLayerEl() : null);
     document.documentElement.toggleAttribute('data-twin-panels', on);
     if (!on) {
       if (layer) layer.hidden = true;
-      stage.style.removeProperty('--twin-l'); stage.style.removeProperty('--twin-r');
+      for (const v of ['--twin-l', '--twin-r', '--twin-wl', '--twin-wr']) stage.style.removeProperty(v);
       return;
     }
-    if (layer.nextSibling) stage.appendChild(layer);   // above every desk, Home, the HUD and a layout's own chrome
+    // Both columns are always there: Chats on the left, the slot app on the right (through the app's setup sheet once,
+    // like any open; with no chat app installed the desk takes that room).
+    if (desktopVars.W[twin.left]?.app !== 'chats') twinWinFor('left');
+    const slot = twinSlot();
+    if (slot && desktopVars.W[twin.right]?.appId !== slot.id && twinAsked !== slot.id && openApp) { twinAsked = slot.id; setTimeout(() => openApp(slot), 0); }
+    twin.open = { left: true, right: !!desktopVars.W[twin.right] };
+    if (layer.nextSibling) stage.appendChild(layer);   // above every desk, Home and the HUD
     layer.hidden = false; layer.dataset.full = twin.full;
     const shown = {};
     for (const side of TWIN_SIDES) {
@@ -147,23 +168,66 @@ window.WizCore.desktopParts.twin = function ({ $$, APP, APPS, appOf, CHATS, desk
       const bar = el.querySelector(':scope > .wbar'), html = twinBar(w, appOf(w));
       if (bar?.dataset.twinKey !== html) { bar?.remove(); el.insertAdjacentHTML('afterbegin', html); el.querySelector(':scope > .wbar').dataset.twinKey = html; }
     }
-    const tabs = TWIN_SIDES.map(s => shown[s] ? '' : twinTabHtml(s)).join('');
-    if (tabs !== twinPainted) { for (const t of $$(':scope > .twin-tab', layer)) t.remove(); layer.insertAdjacentHTML('beforeend', tabs); twinPainted = tabs; }
-    // Desks: the desk tiles between the panels (a full-screen panel covers it all anyway).
-    const room = s => shown[s] && !twin.full ? `calc(var(--twin-w) + ${2 * 8}px)` : '0px';
-    stage.style.setProperty('--twin-l', room('left')); stage.style.setProperty('--twin-r', room('right'));
+    // The inner edge of each shown column: drag it (or ← → with it focused) to widen; a double click goes back to 412.
+    for (const side of TWIN_SIDES) {
+      let grip = layer.querySelector(`:scope > .twin-grip[data-twingrip="${side}"]`);
+      if (!grip) { grip = Object.assign(document.createElement('div'), { className: 'twin-grip', tabIndex: 0, title: 'Drag to resize' }); grip.dataset.twingrip = side; grip.setAttribute('role', 'separator'); grip.setAttribute('aria-orientation', 'vertical'); grip.setAttribute('aria-label', side === 'left' ? 'Resize Chats' : 'Resize Messenger'); layer.appendChild(grip); }
+      grip.hidden = !shown[side] || !!twin.full;
+    }
+    twinPlace(shown);
   }
-  // The switch went on or off (Settings, Try new features, another device): off closes both windows.
+  // Widths and the desk's room, from the kept widths (the drag calls this each frame, render() once at the end).
+  function twinPlace(shown = twinShownNow()) {
+    for (const side of TWIN_SIDES) {
+      const w = twinWidth(side, shown), key = side === 'left' ? 'l' : 'r';
+      stage.style.setProperty(`--twin-w${key}`, w + 'px');
+      // Desks: the desk tiles between the columns (a full-width column covers it all anyway).
+      stage.style.setProperty(`--twin-${key}`, shown[side] && !twin.full ? `${w + 2 * TWIN_GAP}px` : '0px');
+      const grip = document.querySelector(`#twinLayer > .twin-grip[data-twingrip="${side}"]`);
+      if (grip) { grip.setAttribute('aria-valuenow', String(w)); grip.setAttribute('aria-valuemin', String(TWIN_MIN)); }
+    }
+  }
+  let twinDrag = null, twinFrame = 0;
+  const twinRelayout = () => { if (twinFrame) return; twinFrame = requestAnimationFrame(() => { twinFrame = 0; twinPlace(); render(); }); };
+  // A drag widens one column up to what leaves the desk its room beside the other column as it is now.
+  function twinResize(side, width) {
+    const shown = twinShownNow(), { both, avail, lower } = twinRoom(shown), other = TWIN_SIDES.find(s => s !== side);
+    const most = Math.max(lower, avail - (both ? twinWidth(other, shown) : 0));
+    twinW[side] = Math.round(Math.max(lower, Math.min(width, most))); twinRelayout();
+  }
+  globalThis.addEventListener?.('resize', () => { if (twinOn()) twinRelayout(); });   // a narrower window shrinks both columns
+  stage.addEventListener('pointerdown', e => {
+    const grip = twinOn() && e.button === 0 && e.target.closest?.('#twinLayer > .twin-grip'); if (!grip) return;
+    e.preventDefault(); grip.setPointerCapture?.(e.pointerId);
+    twinDrag = { side: grip.dataset.twingrip, id: e.pointerId }; document.documentElement.toggleAttribute('data-twin-dragging', true);
+  });
+  stage.addEventListener('pointermove', e => {
+    if (!twinDrag || e.pointerId !== twinDrag.id) return;
+    const r = stage.getBoundingClientRect();
+    twinResize(twinDrag.side, twinDrag.side === 'left' ? e.clientX - r.left - TWIN_GAP : r.right - e.clientX - TWIN_GAP);
+  });
+  const twinDragEnd = e => { if (!twinDrag || e.pointerId !== twinDrag.id) return; twinDrag = null; document.documentElement.removeAttribute('data-twin-dragging'); twinSaveW(); twinRelayout(); };
+  stage.addEventListener('pointerup', twinDragEnd); stage.addEventListener('pointercancel', twinDragEnd);
+  stage.addEventListener('keydown', e => {
+    const grip = twinOn() && e.target.closest?.('#twinLayer > .twin-grip'); if (!grip || !['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+    e.preventDefault(); e.stopPropagation();
+    const side = grip.dataset.twingrip, wider = (e.key === 'ArrowRight') === (side === 'left');
+    twinResize(side, twinWidth(side, twinShownNow()) + (wider ? 24 : -24)); twinSaveW();
+  });
+  // The view was picked or left, or the switch went on or off (Settings, Try new features, another device): leaving
+  // closes both windows (drafts kept); coming in opens both.
   let twinWas = twinOn();
   new MutationObserver(() => {
     const on = twinOn(); if (on === twinWas) return; twinWas = on;
-    if (!on) { twinDrop('left'); twinDrop('right'); twin.open = { left: false, right: false }; twin.full = ''; twinPainted = ''; document.getElementById('twinLayer')?.replaceChildren(); }
+    if (!on) { twinDrop('left'); twinDrop('right'); twin.open = { left: false, right: false }; twin.full = ''; twinAsked = ''; document.getElementById('twinLayer')?.replaceChildren(); }
     save(); render();
-  }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] });
+  }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks', 'data-desk-view'] });
+  stage.addEventListener('dblclick', e => {
+    const grip = twinOn() && e.target.closest?.('#twinLayer > .twin-grip'); if (!grip) return;
+    twinW[grip.dataset.twingrip] = TWIN_DEF; twinSaveW(); twinRelayout();
+  });
   stage.addEventListener('click', e => {
     if (!twinOn()) return;
-    // the right tab opens the app the way every open does (its setup sheet first) until its window exists
-    const tab = e.target.closest?.('#twinLayer > [data-twintab]'); if (tab) { const s = tab.dataset.twintab, a = s === 'right' && !desktopVars.W[twin.right] && twinSlot(); if (a) openApp(a); else twinOpen(s); return; }
     const act = e.target.closest?.('#twinLayer > .win > .wbar [data-wact="twin-full"]');
     if (act) twinFull(twinSideOf(act.closest('.win').dataset.win));
   });
