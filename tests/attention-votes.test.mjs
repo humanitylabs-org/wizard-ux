@@ -128,12 +128,14 @@ test('the box\'s vote shows as ✓ Noted on open (reload, another device); a new
   assert.match(V.html({ s, turns: [agentTurn('m1'), agentTurn('m2', 3000)] }), /data-chvote-turn="m2"/);
 });
 
-test('the thread paint draws it after the thread\'s own actions, and the tap is the vote only', () => {
-  const paint = read('web/core/chats-threadpaint.js'), bind = read('web/core/chats-bind.js');
-  assert.match(paint, /\$\{msgs\}\$\{tacts\}\$\{fail\}\$\{avote\}<\/div>/, 'below the Snooze / Archive row and the failure panel, inside the messages');
-  assert.match(paint, /const avote = !isNew && !NV && !DL && s && turns && !held && .*attentionVotes\?\.html\(\{ s, turns, working, pending: pend\.length \}\)/);
-  const line = bind.split('\n').find(l => l.includes('[data-chvote-sid]'));
-  assert.match(line, /window\.WizCore\?\.attentionVotes\?\.tap\(avb\); return true; \}$/, 'the tap only votes');
+test('the thread paint\'s own statement: a footer only for an idle, settled thread with turns (not new, an alert, the Daily view or an approval wait)', async () => {
+  const paint = read('web/core/chats-threadpaint.js'), i = paint.indexOf('    const avote = ');
+  const stmt = paint.slice(i, paint.indexOf('\n', i));
+  const { V } = box();
+  const run = vars => { const ctx = vm.createContext({ globalThis: { WizCore: { attentionVotes: V } }, isNew: false, NV: null, DL: null, held: false, working: false, pend: [], s: { id: 's1', status: 'completed' }, turns: [agentTurn('m1')], ...vars }); vm.runInContext(`${stmt}\nthis.out = avote;`, ctx); return ctx.out; };
+  assert.equal(label(run({})), 'Didn’t need me');
+  for (const [why, vars] of [['new chat', { isNew: true }], ['an alert', { NV: {} }], ['the Daily view', { DL: {} }], ['a held send', { held: true }], ['running', { working: true }], ['a send pending', { pend: [{}] }],
+    ['an approval wait', { s: { id: 's1', status: 'waiting_for_approval' } }], ['not loaded', { turns: null }], ['no thread', { s: null }]]) assert.equal(run(vars), '', why);
   const cat = JSON.parse(read('web/tweaks/catalog.json'));
   assert.ok(cat.tweaks.includes(ID) && !cat.defaults.includes(ID), 'listed, off by default');
   const man = JSON.parse(read(`web/tweaks/${ID}/manifest.json`));
