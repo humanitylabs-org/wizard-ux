@@ -33,7 +33,7 @@ function fixture() {
  c.PW={sheetOpen:()=>state.open==='chat-sheet',closeSheet(){hits.push('chat-sheet');state.open='';}};
  vm.runInContext(chats.slice(chats.indexOf('  function registerBack('),chats.indexOf('  // Put words (and already-uploaded files)')),c);
  const stack=c.escapeBack=w.WizEscapeBack.create();w.WizEscapeBack.installOwners(stack,{chats:()=>({KIT:{viewer},registerBack:c.registerBack}),links:()=>links});
- c.VOICE={get state(){return state.voice?'listen':'idle';}};c.vMode='talk';c.talk=()=>{state.voice=false;hits.push('voice-cancel');};c.dictate=c.talk;c.escStep=()=>{hits.push('surface');return '';};
+ c.VOICE={get state(){return state.voice?'listen':'idle';}};c.vMode='talk';c.talk=()=>{state.voice=false;hits.push('voice-cancel');};c.dictate=c.talk;c.escStep=()=>{hits.push('surface');return '';};c.twinBack=()=>'';
  vm.runInContext(desktop.slice(desktop.indexOf('  function desktopBack('),desktop.indexOf('  // Navigation only.')),c);
  vm.runInContext(desktop.slice(desktop.indexOf('  function onKey('),desktop.indexOf("  addEventListener('keydown', e => onKey(e), true);")),c);
  return {state,hits,stack,c,w,press:()=>c.onKey({key:'Escape',preventDefault(){},stopPropagation(){},stopImmediatePropagation(){}})};
