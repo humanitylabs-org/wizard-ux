@@ -1,0 +1,15 @@
+{
+  "id": "wizard/tg-list-header",
+  "name": "Chats header like TG style",
+  "version": "1.0.0",
+  "author": "wizard",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "chats",
+  "issues": [
+    "humanitylabs-org/wizard-ux#2082"
+  ],
+  "description": "The top of the Chats list reads like TG style: the title on the left, Catch me up and an Archived chats button on the right, then a search bar that is always there, full width, with the filter button beside it. Catch me up starts a new chat that runs the catch-up; Archived opens your archived chats (Back returns to Inbox), so the Archived fold at the bottom of the list goes. On the phone and on desktop."
+}

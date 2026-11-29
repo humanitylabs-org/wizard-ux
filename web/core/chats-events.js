@@ -21,6 +21,11 @@ window.WizCore.chatsParts.events = function ({ attOf, ch, CH, deferredOf, H, hol
     let wasCard = cardOn();
     new MutationObserver(() => { const on = cardOn(); if (on === wasCard) return; wasCard = on; for (const id of Object.keys(CH)) if (W[id]?.thread && W[id].thread !== '__new__') renderThreadNow(W[id]); })
       .observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] });
+    // TG style list header (wizard-ux issue 2082, switch wizard/tg-list-header): the lists repaint when it turns on or off.
+    const tghOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/tg-list-header'); } catch (_) { return false; } };
+    let wasTgh = tghOn();
+    new MutationObserver(() => { const on = tghOn(); if (on === wasTgh) return; wasTgh = on; for (const id of Object.keys(CH)) if (W[id] && !W[id].thread) renderChats(W[id]); })
+      .observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] });
   }
   // A pin changed here, on another tab, or on another device (pulled through the shared preferences).
   // The device refused to store drafts (storage full): say so, the words stay in the box on screen (issue 1444).
