@@ -109,7 +109,7 @@ window.WizCore.desktopParts.boot = function ({ $$, APP, appAt, appOf, APPS, ask,
     const w = on(); if (w) focusWin(w.id); return w;
   }
   window.WosSkinHost?.attach({
-    route() { const w = desktopVars.homeOpen && !panelWin() ? null : skinChatsWin(); return { view: w ? (w.thread ? 'thread' : 'list') : 'desk', thread: w?.thread || null, desk: desktopVars.cur, home: desktopVars.homeOpen || !desktopVars.ws[desktopVars.cur].wins.length, panel: panelKind(panelChat() || panelAppW()), panelList: !!panelListW(), panelApp: panelAppW()?.appId || (panelAppW() ? panelAppW().app : null) }; },
+    route() { const front=desktopVars.homeOpen&&!panelWin()?null:focused(),app=front&&front.app!=='chats'?(front.appId||appOf(front)?.id||front.app):null,w=app?null:(desktopVars.homeOpen&&!panelWin()?null:skinChatsWin());return { view:w?(w.thread?'thread':'list'):'desk',thread:w?.thread||null,desk:desktopVars.cur,app,home:desktopVars.homeOpen||!desktopVars.ws[desktopVars.cur].wins.length,panel:panelKind(panelChat()||panelAppW()),panelList:!!panelListW(),panelApp:panelAppW()?.appId||(panelAppW()?panelAppW().app:null) }; },
     // No desks (core/skin-host.js api.panel): everything opens in one panel on the right over Home.
     panelMode: on => panelMode(!!on),
     panelClose: () => panelClose(),

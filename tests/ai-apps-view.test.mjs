@@ -2645,6 +2645,23 @@ test('desktop cold Store opens synchronously in the app pane and deferred Home c
   p.w.html.dataset.aadResizing = 'side'; assert.equal(p.style(fr)('pointer-events'), 'none', 'resizing still shields app frames'); assert.ok(p.important(fr, 'pointer-events'));
 });
 
+test('desktop route reports a focused app when Chats shares its workspace', () => {
+  const W = {
+    chat: { id: 'chat', app: 'chats', thread: 'sign-in-chat' },
+    claude: { id: 'claude', app: 'frame', appId: 'wizard-claude', url: '/wizard-claude/?reconnect=1' },
+  };
+  const desktopVars = { W, ws: [{ id: 'desk-1', wins: ['chat', 'claude'], focus: 'claude', mono: false }], cur: 0, homeOpen: false };
+  const { adapter } = desktopBoot({
+    desktopVars,
+    focused: () => W[desktopVars.ws[desktopVars.cur].focus],
+    mainChats: w => w?.app === 'chats', panelWin: () => null, panelWins: () => [], panelKind: () => null,
+  });
+  const route = adapter.route();
+  assert.equal(route.view, 'desk');
+  assert.equal(route.app, 'wizard-claude', 'the app in front wins over a Chats window behind it');
+  assert.equal(route.thread, null);
+});
+
 test('round 21 desktop: one left/right model: apps and their links on the right (one window, taken to the page), other links in the same panel, no view beside a thread, an app\'s Reply in the left column with the app kept', async () => {
   const { w } = deskWorld();
   const stage = new El('div'); stage.id = 'stage';

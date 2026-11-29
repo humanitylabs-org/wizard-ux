@@ -97,3 +97,20 @@ test('a Settings host keeps the readings polling (not only Home), and the detail
   assert.equal(b.R.state.panel, false);
   assert.equal(b.doc.querySelector('[data-k="hw:cpu"]'), b.doc.activeElement, 'focus is back on the bar that opened the sheet');
 });
+
+test('Settings hands a provider sign-in to its app after dismissing the modal', async () => {
+  const b = boot(), order = [];
+  const root = b.host.closest('.st-root');
+  const modal = b.doc.createElement('section'); modal.id = 'dsettings';
+  const close = b.doc.createElement('button'); close.className = 'st-close';
+  close.addEventListener('click', () => order.push('close'));
+  modal.append(close, root); b.doc.body.append(modal);
+  b.ctx.WizOpenApp = (id, path) => { order.push(['open', id, path]); return true; };
+  b.R.bars(b.host); await b.settle();
+  b.R.state.ai.providers[0].status = 'unavailable';
+  b.R.bars(b.host);
+  const signIn = b.host.querySelector('[data-res-signin="wizard-claude"]');
+  assert.ok(signIn, 'Claude is offered as a sign-in action');
+  signIn.click();
+  assert.deepEqual(order, ['close', ['open', 'wizard-claude', '/wizard-claude/?reconnect=1']]);
+});
