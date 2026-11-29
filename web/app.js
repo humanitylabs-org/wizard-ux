@@ -341,12 +341,20 @@
     if (bg) we.style.setProperty('--frame-bg', bg); else we.style.removeProperty('--frame-bg');
     if (top) we.style.setProperty('--frame-top', top); else we.style.removeProperty('--frame-top');
   }
+  /* Hide the bottom bar while a chat is open (wizard-ux issue 2120, switch wizard/thread-no-bar): #device gets
+   * thread-nobar while the visible desk shows one Chats window (any agent kind) with a thread open; the switch's
+   * tweak.css slides the dock away only while the switch is on. Back (chatsBack) clears w.thread, so the bar returns. */
+  function threadOpenSolo(d) {
+    const w = d && d.wins.length === 1 ? W[d.wins[0]] : null;
+    return !!w && w.app === 'chats' && !!w.thread && !CHATS.isHosted(w.id);
+  }
   function syncImmersive() {
     const d = desks[idx], w = d && d.full && d.focus ? W[d.focus] : null, on = !!w;
     FIELDS?.refresh();
     const corner = on && (w.app === 'chats' || !!FIELDS?.current || (FIELDS && V.kind === 'dictation' && V.state !== 'idle'));
     device.classList.toggle('immersive', on);
     device.classList.toggle('orb-corner', corner);
+    device.classList.toggle('thread-nobar', !on && threadOpenSolo(d));
     window.WosScenery?.update(); // scenery hook: full screen freezes the background
     trackCornerLift(corner);
     shareCutout();
