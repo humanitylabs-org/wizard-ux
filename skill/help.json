@@ -380,7 +380,7 @@
       "where": "Settings › Appearance › Try new features › Subject avatars in Chats"
     },
     "wizard/header-model": {
-      "help": "The model is a pill at the top right of a chat; tap it to change.",
+      "help": "Model pill at a chat's top right.",
       "where": "Settings › Appearance › Try new features › Model in the chat header"
     },
     "wizard/reply-card": {
