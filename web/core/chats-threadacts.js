@@ -29,8 +29,11 @@ window.WizCore.attentionVotes = (() => {
   const DESC = ', tells Wizard to learn from this';
   const TURN = /^[A-Za-z0-9._:-]{1,128}$/; // the Service's turn id rule (wizard-agent-service issue 746)
   const on = () => { try { return (document.documentElement.dataset.tweaks || '').split(/\s+/).includes(ID); } catch (_) { return false; } };
-  const T = new Map(); // thread -> { at, read, votes: Map(turn -> vote), busy: Set(turn), err: Map(turn -> until) }
-  const of = sid => { let t = T.get(sid); if (!t) { T.set(sid, t = { at: 0, read: null, votes: new Map(), busy: new Set(), err: new Map() }); if (T.size > 200) T.delete(T.keys().next().value); } return t; };
+  // thread -> { at, read, votes: Map(turn -> vote), busy: Set(turn), err: Map(turn -> until), mine: Map(turn -> { vote, seq }) }
+  // `mine` is this device's own taps by sequence number: a read that started before a tap can't undo it when it lands.
+  const T = new Map();
+  let SEQ = 0;
+  const of = sid => { let t = T.get(sid); if (!t) { T.set(sid, t = { at: 0, read: null, votes: new Map(), busy: new Set(), err: new Map(), mine: new Map() }); if (T.size > 200) T.delete(T.keys().next().value); } return t; };
   const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   // A routed agent's thread names its agent (?agent=), the way the Service scopes it; the main agent's names none.
   const agentOf = sid => { try { const a = String(window.WizLive?.agentOf?.(sid) || ''); return a === 'hermes' ? '' : a; } catch (_) { return ''; } };
@@ -38,7 +41,7 @@ window.WizCore.attentionVotes = (() => {
   // The last agent turn's id: the agent message's own id, else its time. '' when the thread doesn't end on an agent message.
   function turnOf(turns) {
     const tn = Array.isArray(turns) && turns.length ? turns[turns.length - 1] : null;
-    if (!tn || (tn.steers && tn.steers.length)) return '';
+    if (!tn) return ''; // a steer sent mid-run is drawn above the final answer, so it never ends the thread
     const a = tn.a;
     let id = '';
     if (a && !a.failed && a.final !== false) id = a.id != null && TURN.test(String(a.id)) ? String(a.id) : Number.isFinite(a.at) ? `at:${a.at}` : '';
@@ -61,14 +64,15 @@ window.WizCore.attentionVotes = (() => {
     const t = of(sid);
     if (!sid || t.read || typeof window.fetch !== 'function' || (!force && t.at && Date.now() - t.at < FRESH_MS)) return t.read;
     t.at = Date.now();
+    const seq = ++SEQ;
     t.read = window.fetch(url(sid), { credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' } })
       .then(r => (r.ok ? r.json() : r.status === 404 ? { votes: [] } : null)).then(d => {
         const list = Array.isArray(d) ? d : Array.isArray(d?.votes) ? d.votes : null;
         if (!list) return;
         const next = new Map();
         for (const v of list) { const turn = v?.turn ?? v?.turn_id, vote = v?.vote; if (turn != null && LABEL[vote]) next.set(String(turn), vote); }
-        // A tap on its way keeps this device's answer until the box has it.
-        for (const turn of t.busy) { if (t.votes.has(turn)) next.set(turn, t.votes.get(turn)); else next.delete(turn); }
+        // A tap made after this read started (on its way, or saved since) keeps this device's answer over the older read.
+        for (const [turn, m] of t.mine) { if (m.seq < seq && !t.busy.has(turn)) continue; if (m.vote) next.set(turn, m.vote); else next.delete(turn); }
         t.votes = next;
       }, () => {}).finally(() => { t.read = null; t.at = Date.now(); paint(sid); });
     return t.read;
@@ -106,6 +110,7 @@ window.WizCore.attentionVotes = (() => {
     const had = t.votes.has(turn) ? t.votes.get(turn) : null, vote = voteFor(place);
     t.busy.add(turn); t.err.delete(turn);
     if (had) t.votes.delete(turn); else t.votes.set(turn, vote);
+    t.mine.set(turn, { vote: had ? null : vote, seq: ++SEQ });
     paint(sid);
     let ok = false;
     try {
@@ -119,6 +124,7 @@ window.WizCore.attentionVotes = (() => {
     t.busy.delete(turn);
     if (!ok) {
       if (had) t.votes.set(turn, had); else t.votes.delete(turn);
+      t.mine.delete(turn); // the box still holds what it held: the next read is the truth again
       t.err.set(turn, Date.now() + ERR_MS);
       setTimeout(() => { if ((t.err.get(turn) || 0) <= Date.now()) { t.err.delete(turn); paint(sid); } }, ERR_MS + 20);
     }

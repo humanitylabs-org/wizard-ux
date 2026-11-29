@@ -13,15 +13,19 @@ const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const ID = 'wizard/attention-votes';
 const nap = ms => new Promise(r => setTimeout(r, ms));
 
-function box({ on = true, smart = false, inbox = [], fail = false, votes = {}, agents = {} } = {}) {
+function box({ on = true, smart = false, inbox = [], fail = false, votes = {}, agents = {}, shared = null, gate = null } = {}) {
   const calls = [], buttons = [], keys = [];
-  const store = new Map(Object.entries(votes).map(([sid, v]) => [sid, new Map(Object.entries(v))]));
+  // shared: one box for two devices; gate(method): a promise a request waits on (a slow read, a race).
+  const store = shared || new Map(Object.entries(votes).map(([sid, v]) => [sid, new Map(Object.entries(v))]));
   const fetch = async (url, o = {}) => {
     const method = o.method || 'GET'; calls.push({ method, url, body: o.body ? JSON.parse(o.body) : null }); keys.push(o.headers?.['Idempotency-Key'] || '');
     const u = new URL(url, 'https://box.test'), m = /^\/wizard\/v1\/attention-votes\/([^/]+)$/.exec(u.pathname);
     if (!m) return { ok: false, status: 451, json: async () => ({}) };
     if (fail && method !== 'GET') return { ok: false, status: 500, json: async () => ({}) };
     const sid = decodeURIComponent(m[1]), t = store.get(sid) || new Map(); store.set(sid, t);
+    const snapshot = [...t]; // a read answers with what the box held when the request arrived
+    if (gate) await gate(method);
+    if (method === 'GET') return { ok: true, status: 200, json: async () => ({ votes: snapshot.map(([turn, vote]) => ({ turn, vote })) }) };
     if (method === 'PUT') { const b = JSON.parse(o.body); t.set(b.turn, b.vote); return { ok: true, status: 200, json: async () => ({ vote: b }) }; }
     if (method === 'DELETE') { t.delete(u.searchParams.get('turn')); return { ok: true, status: 200, json: async () => ({}) }; }
     return { ok: true, status: 200, json: async () => ({ votes: [...t].map(([turn, vote]) => ({ turn, vote })) }) };
@@ -80,7 +84,8 @@ test('no footer while running, with a send on its way, or when the last message 
   assert.equal(V.html({ s, turns: [agentTurn('m1')], working: true }), '', 'running');
   assert.equal(V.html({ s, turns: [agentTurn('m1')], pending: 1 }), '', 'a send pending');
   assert.equal(V.html({ s, turns: [agentTurn('m1'), userOnly(2000)] }), '', 'his message last');
-  assert.equal(V.html({ s, turns: [{ ...agentTurn('m1'), steers: [{ text: 'also' }] }] }), '', 'his steer last');
+  // A steer sent mid-run sits above the final answer: the thread still ends on the agent, so the footer shows.
+  assert.equal(label(V.html({ s, turns: [{ ...agentTurn('m1'), steers: [{ text: 'also' }] }] })), 'Didn’t need me', 'a steered run that finished');
   assert.equal(V.html({ s, turns: [{ ...agentTurn('m1'), a: { id: 'm1', text: 'x', at: 1, final: false } }] }), '', 'an unfinished agent step');
   assert.equal(V.html({ s, turns: [] }), '');
 });
@@ -157,4 +162,46 @@ test('a turn id the Service would refuse falls back to the message time', () => 
   const { V } = box();
   assert.equal(V.turnOf([agentTurn('m 1/x', 1234.5)]), 'at:1234.5');
   assert.equal(V.turnOf([agentTurn(7)]), '7');
+});
+
+test('a read that started before a tap never undoes it when it lands late', async () => {
+  let release; const slow = new Promise(r => { release = r; });
+  let first = true;
+  const { V, mount, store } = box({ gate: async method => { if (method === 'GET' && first) { first = false; await slow; } } });
+  const s = { id: 's1' };
+  const b = mount(V.html({ s, turns: [agentTurn('m1')] })); // the open's read is now in flight, holding an empty box
+  await V.tap(b); // PUT saved while the read is still out
+  assert.equal(store.get('s1').get('m1'), 'not_needed');
+  release(); await nap(5);
+  assert.equal(b.textContent, '✓ Noted', 'the stale read did not revert the saved vote');
+  await V.tap(b); // so the next tap takes it back (DELETE), never a second PUT
+  assert.equal(store.get('s1').has('m1'), false);
+  assert.equal(b.textContent, 'Didn’t need me');
+});
+
+test('two devices, one box: a stale device catches up on its next read, and simultaneous taps settle per turn', async () => {
+  const shared = new Map();
+  const A = box({ shared }), B = box({ shared });
+  const s = { id: 's1' }, turns = [agentTurn('m1')];
+  const a = A.mount(A.V.html({ s, turns })), b = B.mount(B.V.html({ s, turns }));
+  await nap(5);
+  // Stale: A votes; B, opened before, still shows the old label until it reads again (a reopen after 30 s, a reload).
+  await A.V.tap(a);
+  assert.equal(b.textContent, 'Didn’t need me');
+  await B.V.read('s1', true); await nap(5);
+  assert.equal(b.textContent, '✓ Noted', 'the other device shows the vote once it reads');
+  // B takes it back; A's next read shows it gone. Nothing else on the box was touched.
+  await B.V.tap(b); await A.V.read('s1', true); await nap(5);
+  assert.equal(a.textContent, 'Didn’t need me');
+  // Simultaneous: both tap at once from the same state; each write is per (thread, turn), so the box holds one vote and
+  // both devices agree after their next read.
+  let go; const both = new Promise(r => { go = r; }); let n = 0;
+  const gate = async method => { if (method !== 'GET') { n++; if (n === 2) go(); await both; } };
+  const A2 = box({ shared, gate }), B2 = box({ shared, gate });
+  const a2 = A2.mount(A2.V.html({ s, turns })), b2 = B2.mount(B2.V.html({ s, turns }));
+  await nap(5);
+  await Promise.all([A2.V.tap(a2), B2.V.tap(b2)]);
+  assert.deepEqual([...shared.get('s1')], [['m1', 'not_needed']], 'one vote for the turn');
+  await A2.V.read('s1', true); await B2.V.read('s1', true); await nap(5);
+  assert.deepEqual([a2.textContent, b2.textContent], ['✓ Noted', '✓ Noted']);
 });
