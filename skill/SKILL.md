@@ -29,7 +29,7 @@ Every screen, Settings page and feature switch of the Wizard interface (the phon
 - **Chats › Drafts**: An older link name; it opens Chats (unsent words stay in each chat's own box).
 - **Apps**: Every installed app, with search; an app opens on a desk of its own (desktop AI apps view: as a panel beside the chat). Desktop: AI apps view: the Apps column on the right (pinned apps, then open ones; + Add an app lists the rest and Get more; Tidy closes apps unused for 24 h, with Undo); any view: search (⌥Space). Phone: swipe the orb up.
 - **App Store**: Get new apps for this Wizard: each app's page with Get / Open. Desktop: Apps column › + Add an app › Get more, or search 'App Store' (⌥Space). Phone: swipe the orb up › Get more.
-- **App Store install link**: A link that opens one app's page in the App Store to install it.
+- **App Store install link**: A link that opens one app's page in the App Store to install it; an app your agent built opens an Install sheet.
 - **Agents**: The Agents app: your agents (main and others), each with its own chats, look and what it may use.
 - **Files**: The Files app: your Wizard's files and folders (on a Mac, the shared Wizard folder).
 - **Settings**: See Settings below. Desktop: the cog at the bottom left under the chats list (AI apps view); the gear in the top bar (Desks view, ⌥,). Phone: the gear at the top right of Home.
@@ -177,7 +177,6 @@ Settings › Appearance › Try new features lists unfinished features to try, A
 - **Didn't need me tap**: A vote, not an action.
 - **Hide the bottom bar in an open chat**: Chat fills the phone.
 - **Inbox once**: With tabs on top, Inbox shows once.
-- **Install apps your agent builds**: Apps I build install with one tap.
 - **Links wait for a tap**: Desktop: a reply's link waits on a card at the right.
 - **Load apps when their desk is shown**: Apps load once their desk shows.
 - **Machines on Home**: Home shows a slim strip (Wizard, AI fuel, chats, backup, network); Settings › System holds your network, AI, security and storage.

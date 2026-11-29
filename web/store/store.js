@@ -11,6 +11,7 @@ await window.WosAppSetup.ready;
 const Setup = window.WosAppSetup;
 import {sourceLabel, installedOnlyApps} from './store-source.js';
 import {parseInstallLink, installShareLink} from './install-link.js';
+import {getBuild, buildState, buildSheet, failReason, askText, CHANGED} from './store-build.js';
 import {adoptAppearance} from './store-appearance.js';
 import {renderInstallResult, successMessage} from './store-install-result.js';
 import {nudgeDue, nudgeHtml, nudgeStatus, personalApp, providerWord, withStandard} from './store-private-nudge.js';
@@ -350,8 +351,10 @@ import {nudgeDue, nudgeHtml, nudgeStatus, personalApp, providerWord, withStandar
   // Link previews share the existing sheet layer, preserving the screen underneath it.
   async function openInstallLink(input) {
     const parsed=parseInstallLink(input), entry={loading:parsed.ok, error:parsed.ok?'':parsed.error, from:parsed.from || ''};
+    if (parsed.build) { entry.build={build:parsed.build, sha256:parsed.sha256}; entry.loading=true; }
     S.link=entry; push('sheet','@link'); showLinkSheet(); window.scrollTo(0,0);
     if (!parsed.ok) return;
+    if (parsed.build) return openBuild(entry);
     try {
       const q=new URLSearchParams({repo:parsed.repo,...(parsed.commit?{commit:parsed.commit}:{})});
       const r=await fetch(DATA+'wizard/v1/link?'+q,{credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(15000)}), j=await r.json();
@@ -364,9 +367,55 @@ import {nudgeDue, nudgeHtml, nudgeStatus, personalApp, providerWord, withStandar
     } catch(err) { entry.error=err.message || 'This app could not be previewed.'; }
     finally { entry.loading=false; if(S.link===entry && top()==='sheet' && S.stack.at(-1).arg==='@link') showLinkSheet(); }
   }
+  // An app the owner's agent built (wizard-app-manager issue 997): its own states in the same layer (store-build.js).
+  const linkOpen = entry => S.link===entry && top()==='sheet' && S.stack.at(-1).arg==='@link';
+  async function openBuild(entry) {
+    const {build, sha256} = entry.build;
+    // A reload or another device: an install of exactly this build already runs, follow it (no second Install).
+    const run = await runningInstall(build);
+    if (run?.job.selection?.source === 'build' && run.job.selection.commit === sha256.slice(0, 40)) {
+      Object.assign(entry, {loading:false, busy:true, operation:run.job.selection.operation});
+      const read = await getBuild(build); Object.assign(entry, read);
+      if (linkOpen(entry)) showLinkSheet();
+      return finishBuild(entry, followInstall(run.endpoint, run.job, {source:'build', build, sha256, operation:entry.operation}));
+    }
+    Object.assign(entry, await getBuild(build), {loading:false});
+    if (linkOpen(entry)) showLinkSheet();
+  }
+  function installBuild(entry) {
+    const {build, sha256} = entry.build, st = buildState(entry.build, entry);
+    if (!['new','update'].includes(st)) return;
+    entry.operation = st === 'new' ? 'install' : 'update'; entry.busy = true; showLinkSheet();
+    const name = entry.info?.name || build;
+    if (framed && entry.operation === 'install') try { parent.postMessage({ type: 'wizard:app-installing', id: build, job: build, name, view: true }, location.origin); } catch (_) {}
+    finishBuild(entry, installRelease({ id: build, source: 'build', build, sha256, operation: entry.operation }));
+  }
+  async function finishBuild(entry, job) {
+    const id = entry.build.build, name = entry.info?.name || id;
+    try {
+      const j = await job;
+      try { if (framed) parent.postMessage({ type: 'wizard:apps-changed', id }, location.origin); } catch (_) {}
+      await load(true);
+      entry.busy = false;
+      if (j.note === 'already current') { entry.info = {...(entry.info || {}), installed: {sha256: entry.build.sha256}}; if (linkOpen(entry)) showLinkSheet(); return; }
+      if (linkOpen(entry)) pop();
+      toast(`<b>${esc(name)} is in your Apps</b>`);
+      if (framed) openInShell(id);
+    } catch (err) {
+      entry.busy = false; const m = err.message || 'Install failed.';
+      if (CHANGED.test(m)) entry.stale = true; else entry.failed = m;
+      if (linkOpen(entry)) showLinkSheet();
+    }
+  }
+  function askAgent(entry) {
+    const id = entry.build.build, text = askText(entry.info?.name || id, id, failReason(entry));
+    let ok = false; try { ok = !!parent.WosSkinHost?.textDraft?.(text); } catch (_) {}
+    if (ok) pop(); else toast('<b>Open Wizard to ask your agent.</b>');
+  }
   function showLinkSheet() {
     const l=S.link || {}, a=l.app, s=a?sourceLabel(a):null;
     $('sheet').setAttribute('aria-label','Install shared app');
+    if (l.build) { $('sheet').innerHTML = buildSheet(l.build, l, esc); return; }
     $('sheet').innerHTML=`<div class="list-head"><button class="back" data-back aria-label="Back">‹</button><div><h2>${a?esc(a.name):'Install shared app'}</h2><p>Review before installing</p></div></div>
       ${l.loading?'<p class="mc-lede" role="status">Checking the GitHub app…</p>':''}
       ${l.error?`<div class="link-error" role="alert">${a?'Installation not confirmed:':"This install link isn't valid:"} ${esc(l.error)}</div>`:''}
@@ -653,6 +702,11 @@ import {nudgeDue, nudgeHtml, nudgeStatus, personalApp, providerWord, withStandar
     if (e.target.closest('[data-back]')) { pop(); return; }
     const sh = e.target.closest('[data-share]'); if(sh) { shareApp(find(sh.dataset.share)); return; }
     const li = e.target.closest('[data-link-install]'); if(li) { install(S.link?.app); return; }
+    if (S.link?.build) {
+      if (e.target.closest('[data-build-install]')) { installBuild(S.link); return; }
+      if (e.target.closest('[data-build-ask]')) { askAgent(S.link); return; }
+      if (e.target.closest('[data-build-open]')) { if (framed) openInShell(S.link.build.build); else toast('<b>Open it from your apps.</b>'); return; }
+    }
     const rm = e.target.closest('[data-remove]'); if (rm) { e.stopPropagation(); openRemove(rm.dataset.remove); return; }
     const rc = e.target.closest('[data-remove-confirm]'); if (rc) { e.stopPropagation(); if (!rc.disabled) confirmRemove(); return; }
     const g = e.target.closest('[data-get]');

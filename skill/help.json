@@ -470,10 +470,6 @@
       "help": "Sends features you tried and your thumbs, plus a random box id.",
       "where": "Settings › Appearance › Try new features › Share feature counts"
     },
-    "wizard/install-agent-builds": {
-      "help": "Apps I build install with one tap.",
-      "where": "Settings › Appearance › Try new features › Install apps your agent builds"
-    },
     "wizard/tg-list-header": {
       "help": "Catch me up, Archived, search up top.",
       "where": "Settings › Appearance › Try new features › Chats header like TG style"
@@ -585,7 +581,7 @@
     },
     "view:install": {
       "name": "App Store install link",
-      "help": "A link that opens one app's page in the App Store to install it."
+      "help": "A link that opens one app's page in the App Store to install it; an app your agent built opens an Install sheet."
     },
     "view:agents": {
       "name": "Agents",

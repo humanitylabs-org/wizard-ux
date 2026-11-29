@@ -22,7 +22,6 @@
     "wizard/reply-actions",
     "wizard/desktop-bottom-bar",
     "wizard/try-feature-counts",
-    "wizard/install-agent-builds",
     "wizard/smart-inbox",
     "wizard/auto-tags",
     "wizard/feature-counts-privacy",
