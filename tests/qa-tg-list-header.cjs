@@ -65,7 +65,7 @@ const report = { origin, web, cases: [] };
       const context = await browser.newContext({ viewport: phone ? { width: 412, height: 915 } : { width: 1440, height: 960 }, isMobile: phone, hasTouch: phone, serviceWorkers: 'block', ...(phone ? { userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' } : {}) });
       try {
         await context.routeWebSocket('**/*', w => w.close());
-        const mix = { 'wizard/desktop-chats': true, ...(SWITCH ? { 'wizard/tg-list-header': true } : {}) };
+        const mix = { 'wizard/desktop-chats': true, ...(SWITCH ? { 'wizard/tg-list-header': true } : {}), ...Object.fromEntries((process.env.QA_ALSO || '').split(',').filter(Boolean).map(k => [k, true])) }; // QA_ALSO: other switches on beside it (e.g. wizard/top-tabs)
         await context.addInitScript(({ shell, skin, mix }) => {
           if (window !== top) return;
           if (sessionStorage.getItem('qaBoot')) return; sessionStorage.setItem('qaBoot', '1');
@@ -176,7 +176,7 @@ const report = { origin, web, cases: [] };
           assert.ok(A.filter.l >= A.field.r - 1 && A.filter.l - A.field.r <= 12 && Math.abs(mid(A.filter) - mid(A.field)) <= 6, 'filter right next to the field ' + JSON.stringify([A.field, A.filter]));
           assert.ok(A.field.l - A.list.l <= 16 && A.list.r - A.filter.r <= 16, 'field + filter span the list ' + JSON.stringify([A.list, A.field, A.filter]));
           assert.ok(A.field.w >= A.list.w - 80, 'the field is (nearly) full width: ' + A.field.w + ' of ' + A.list.w);
-          assert.ok(A.first && A.first.t >= A.field.b && A.first.t - A.field.b <= 16, 'rows start under the field ' + JSON.stringify([A.field, A.first]));
+          assert.ok(A.first && A.first.t >= A.field.b && A.first.t - A.field.b <= (/top-tabs/.test(process.env.QA_ALSO || '') ? 60 : 16), 'rows start under the field (with wizard/top-tabs on, its tab row sits between) ' + JSON.stringify([A.field, A.first]));
           assert.ok(!A.fold, 'no Archived fold at the bottom (Archived lives in the bar)');
           assert.ok(!A.rows.includes('qa-arch'), 'the archived chat is not in Inbox');
           // Search narrows the list (typed straight into the field).
@@ -207,7 +207,7 @@ const report = { origin, web, cases: [] };
           entry.back = await look();
           assert.ok(entry.back.title === 'Inbox' && entry.back.rows.includes('qa-new') && entry.back.field && entry.back.catchup, 'Back returns to Inbox with the new header ' + JSON.stringify(entry.back));
           // Tags and Sent: Catch me up is Inbox's; Archived stays; Sent has no search (as today).
-          const tab = async k => { if (phone) { await vis('.ch-tbar [data-chswitch]').click(); await vis(`#chatsSwitch [data-csview="${k}"]`).click(); } else await vis(`.ch-tabbar [data-chtab="${k}"]`).click(); };
+          const tab = async k => { if (phone) { await vis('.ch-tbar [data-chswitch]').click(); await vis(`#chatsSwitch [data-csview="${k}"]`).click(); } else await vis(`.ch-list [data-chtab="${k}"]`).click(); };
           if (!phone) { await tab('tags'); await nap(800); entry.tags = await look(); assert.ok(entry.tags.title === 'Tags' && !entry.tags.catchup && entry.tags.archive && entry.tags.field, 'Tags: Archived + search, no Catch me up ' + JSON.stringify(entry.tags)); await shot('5-tags'); }
           await tab('sent'); await nap(900); entry.sent = await look();
           assert.ok(entry.sent.title === 'Sent' && !entry.sent.catchup && entry.sent.archive && !entry.sent.field, 'Sent: Archived, no Catch me up, no search ' + JSON.stringify(entry.sent));
