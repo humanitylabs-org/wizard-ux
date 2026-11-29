@@ -25,6 +25,7 @@ function phone({ count = 6, idx = 0, recent = [], on = true } = {}) {
   const window = { WizCore: {}, WosAgents: { titlebar: () => '' }, WosBoundView: { badge: () => '' } };
   const watched = [];
   const ctx = vm.createContext({ window, document: doc });
+  vm.runInContext(fs.readFileSync(new URL('../web/core/lazy-frames.js', import.meta.url), 'utf8'), ctx); // WosLazyFrames, the shared policy
   vm.runInContext(fs.readFileSync(new URL('../web/app-windows.js', import.meta.url), 'utf8'), ctx);
   const $ = (s, r = doc) => r.querySelector(s), $$ = (s, r = doc) => r.querySelectorAll(s);
   const APP = {}; for (let i = 1; i < count; i++) APP['app' + i] = { id: 'app' + i, name: 'App ' + i, url: `/app${i}/` };
@@ -79,7 +80,8 @@ function desktop({ count = 6, cur = 0, homeOpen = false, recent = [], on = true 
     winTitle: w => w.appId, threadShown() {}, CHATS: {}, panelDeskApp: () => false, markThreadSeen() {},
     watchFrame: (f, el) => watched.push(el.dataset.win),
     winHtml: w => `<header></header><div class="wbody"><iframe data-own-app="${w.appId}" src="${w.url}"></iframe><div class="frame-fallback"></div></div>` });
-  const code = between(src, "  const LAZY_ID = 'wizard/lazy-desk-frames';", '  function mountWin(w, host) {') + block(src, '  function mountWin(w, host) {')
+  vm.runInContext(fs.readFileSync(new URL('../web/core/lazy-frames.js', import.meta.url), 'utf8'), ctx); // WosLazyFrames, the shared policy
+  const code = between(src, '  const LAZY = window.WosLazyFrames, lazyRecent', '  function mountWin(w, host) {') + block(src, '  function mountWin(w, host) {')
   vm.runInContext(code + '\n;globalThis.api = { mountWin, wakeAll: wakeShown, setCur: (c, h) => { cur = c; homeOpen = !!h; } };', ctx);
   ws.forEach(d => d.wins.forEach(id => ctx.globalThis.api.mountWin(W[id], stage)));
   const frames = () => [...stage.querySelectorAll('iframe')].map(f => f.getAttribute('src'));

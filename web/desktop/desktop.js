@@ -262,29 +262,20 @@
   sideviewLate({ feedOpen, feedOpened, feedPane, feedPaneFor, listWin, sideMain, syncChatsPane, viewKey });
   resizeLate({ listW, syncChatsPane });
   twinLate({ focusInside, framePage, openApp, syncChatsPane }); windowsLate({ twinHide });
-  /* Lazy app frames: an app window on a desktop out of view gets its page only when that desktop first comes into
-   * view, so opening the shell with twenty restored desktops loads the one in view (plus the last two used here),
-   * not twenty apps at once. Once loaded an app stays loaded. */
-  // Behind the switch wizard/lazy-desk-frames (wizard-ux issue 2099), off by default: off, every frame loads at once as before.
-  const LAZY_ID = 'wizard/lazy-desk-frames';
-  const lazyOn = () => { try { return String(document.documentElement.dataset.tweaks || '').split(/\s+/).includes(LAZY_ID); } catch (_) { return false; } };
-  const RECENT_KEEP = 3; // the desktop in view and the two used before it
-  const recentDesks = () => { const r = store.get('recentDesks', []); return Array.isArray(r) ? r.filter(x => typeof x === 'string').slice(0, RECENT_KEEP) : []; };
-  const bootRecent = new Set(recentDesks()); // read once, before this session starts noting desktops
-  function noteRecent() {
-    const id = !homeOpen && ws[cur]?.id, r = recentDesks(); if (!id || r[0] === id) return;
-    store.set('recentDesks', [id, ...r.filter(x => x !== id)].slice(0, RECENT_KEEP));
-  }
+  /* Lazy app frames (WosLazyFrames, core/lazy-frames.js; switch wizard/lazy-desk-frames, off by default): the desktop's
+   * adapter. A window is wanted when its desktop is in view, it shows in a panel or beside Home (routeShows), or its
+   * desktop was one of the last used here. */
+  const LAZY = window.WosLazyFrames, lazyRecent = LAZY?.recent(store);
   function frameWanted(w) {
     const i = wsOf(w.id);
-    return !lazyOn() || i < 0 || (!homeOpen && i === cur) || panelHas(w.id) || bootRecent.has(ws[i].id) || !!window.WosSkinHost?.routeShows?.(i);
+    return !LAZY?.waits(i < 0 || (!homeOpen && i === cur) || panelHas(w.id) || !!lazyRecent?.boot(ws[i].id) || !!window.WosSkinHost?.routeShows?.(i));
   }
   // Every window now in view (or wanted) that is still waiting gets its page; render() calls this.
   function wakeShown() {
     $$('.wbody[data-lazy-frame]', stage).forEach(b => { const el = b.closest('.win'), w = el && W[el.dataset.win]; if (w && frameWanted(w)) wakeFrame(el, w); });
-    noteRecent();
+    lazyRecent?.note(!homeOpen && ws[cur]?.id);
   }
-  try { window.addEventListener('wos:experience', () => { if (!lazyOn()) wakeShown(); }); } catch (_) {} // switched off: load what still waits
+  LAZY?.whenOff(() => wakeShown()); // switched off: load what still waits
   function wakeFrame(el, w) {
     const b = el.querySelector('.wbody[data-lazy-frame]'); if (!b) return;
     const t = document.createElement('section'); t.innerHTML = winHtml(w); // detached: its frame loads once placed
