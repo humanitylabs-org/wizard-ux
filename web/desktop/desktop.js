@@ -224,7 +224,9 @@
     boundManager ||= window.WosBoundView.create({ windows:()=>Object.values(W),win:id=>W[id],findApp,appAt,APP,linkTitle:u=>u.pathname.split('/').filter(Boolean).pop()||'Page',title:winTitle,
       visible:id=>(globalThis.WosSkinHost?.panelMode&&panelHas(id))||(!homeOpen&&wsOf(id)===cur), close:id=>closeWin(id,true),   // the Orb's chat panel is in view too
       open:(obj,origin)=>{const focus=ws[cur].focus;newWin(obj,{ws:wsOf(origin)});if(W[focus])focusWin(focus,{scroll:false});},
-      reload:id=>{save();const f=winEl(id)?.querySelector('iframe');if(f)f.src=f.src;}
+      reload:id=>{save();const f=winEl(id)?.querySelector('iframe');if(f)f.src=f.src;},
+      // wizard-ux issue 2131 (switch wizard/link-peek): a link waits on a card at the right edge until it is tapped
+      peek:window.WosBoundView.peekCard?.({icon:id=>APP[id]?ico('span','lpk-sig',APP[id]):'',appName:id=>APP[id]?.name||''})
     }); boundManager.shown(wid,el);
   }
 

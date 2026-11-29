@@ -1,0 +1,83 @@
+// Links wait for a tap (wizard-ux issue 2131, switch wizard/link-peek): the view a reply links to waits on a card at the
+// right edge instead of opening beside the thread by itself. Runs the real web/core/bound-view.js in a vm.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import { readFileSync } from 'node:fs';
+
+const src = readFileSync(new URL('../web/core/bound-view.js', import.meta.url), 'utf8');
+function setup({ on = true, holder, peek = true, href = '/reports/weekly/index.html', words = 'Weekly report', appAt = () => null } = {}) {
+  const opened = [], cards = [], hidden = [], asked = [];
+  const ctx = { URL, location: { href: 'https://wizard.test/wizard-os-home/', origin: 'https://wizard.test' }, window: {},
+    document: { documentElement: { dataset: { tweaks: on ? 'wizard/unified-inbox wizard/link-peek' : 'wizard/unified-inbox' } } } };
+  ctx.window.WizCore = { deeplink: null };
+  ctx.window.WosSkinHost = holder && { routeOpen: (k, d, go) => { asked.push([k, { ...d }]); return holder(k, d, go); } };
+  vm.runInNewContext(src, ctx);
+  let link = { href, words };
+  const a = () => ({ getAttribute: () => link.href, hasAttribute: () => false, closest: () => null, textContent: link.words });
+  let n = 1;
+  const msg = () => ({ textContent: 'reply ' + n + ' ' + link.href, querySelectorAll: () => [a()] });
+  const el = { querySelectorAll: s => s === '.ch-msgs .msg.a' ? Array.from({ length: n }, msg) : [], querySelector: () => null };
+  const w = { id: 'c1', app: 'chats', thread: 's1' };
+  const H = { windows: () => [w], win: () => w, findApp: () => null, APP: {}, appAt, linkTitle: () => 'index.html', title: () => 'Chat',
+    visible: () => true, close() {}, reload() {}, open: obj => opened.push(obj.url),
+    ...(peek ? { peek: { show: (wid, p) => cards.push({ wid, ...p }), hide: wid => hidden.push(wid) } } : {}) };
+  const B = ctx.window.WosBoundView.create(H);
+  return { B, el, w, opened, cards, hidden, asked, next(h, words2) { n++; link = { href: h, words: words2 }; } };
+}
+
+test('switch off: the view opens beside the thread by itself, exactly as before (no card)', () => {
+  const t = setup({ on: false }); t.B.shown('c1', t.el);
+  assert.deepEqual(t.opened, ['/reports/weekly/index.html']); assert.equal(t.cards.length, 0);
+});
+
+test('phone (no peek hook from its shell): unchanged with the switch on', () => {
+  const t = setup({ peek: false }); t.B.shown('c1', t.el);
+  assert.deepEqual(t.opened, ['/reports/weekly/index.html']);
+});
+
+test('switch on: nothing opens by itself; a card names the link by its own words', () => {
+  const t = setup(); t.B.shown('c1', t.el); t.B.shown('c1', t.el);
+  assert.deepEqual(t.opened, [], 'no view beside the thread');
+  assert.equal(t.cards.length, 2); const c = t.cards[0];
+  assert.equal(c.wid, 'c1'); assert.equal(c.title, 'Weekly report'); assert.equal(c.url, '/reports/weekly/index.html'); assert.equal(c.key, t.cards[1].key, 'a repaint keeps the same card');
+});
+
+test('a bare URL as the link words: the card uses the page name instead', () => {
+  const t = setup({ words: 'https://wizard.test/reports/weekly/index.html' }); t.B.shown('c1', t.el);
+  assert.equal(t.cards[0].title, 'index.html');
+});
+
+test('Open (stock desktop, Classic): the same view beside the thread as before; the card goes and stays gone', () => {
+  const t = setup(); t.B.shown('c1', t.el); t.cards[0].open();
+  assert.deepEqual(t.opened, ['/reports/weekly/index.html']); assert.ok(t.hidden.includes('c1'));
+  t.cards.length = 0; t.opened.length = 0;
+  t.w.thread = 's1'; t.B.shown('c1', null); t.B.shown('c1', t.el);
+  assert.equal(t.cards.length, 0, 'opened once: no card again for that reply');
+});
+
+test('Open (AI apps: no view beside the thread): opens it the way a tap does, the right panel', () => {
+  const held = (k, d, go) => (k === 'beside' ? true : k === 'link' ? (held.links = (held.links || 0) + 1, true) : false);
+  const t = setup({ holder: held }); t.B.shown('c1', t.el);
+  assert.deepEqual(t.asked, [], 'showing the card asks nothing and opens nothing');
+  t.cards[0].open();
+  assert.deepEqual(t.asked.map(x => x[0]), ['beside', 'link']);
+  assert.deepEqual(t.asked[1][1], { url: '/reports/weekly/index.html', title: 'index.html', app: '' });
+  assert.deepEqual(t.opened, []);
+  // an app's own link names that app
+  const t2 = setup({ holder: held, appAt: rel => rel.startsWith('/reports/') ? { id: 'reports', name: 'Reports' } : null }); t2.B.shown('c1', t2.el); t2.cards[0].open();
+  assert.equal(t2.asked[1][1].app, 'reports');
+});
+
+test('×: hidden for that reply, also after the thread is left and opened again; a newer reply with another link shows a new card', () => {
+  const t = setup(); t.B.shown('c1', t.el); t.cards[0].dismiss();
+  assert.ok(t.hidden.includes('c1')); t.cards.length = 0;
+  t.B.shown('c1', null); t.B.shown('c1', t.el); assert.equal(t.cards.length, 0, '× holds');
+  t.next('/reports/budget/index.html', 'Budget'); t.B.shown('c1', t.el);
+  assert.equal(t.cards.length, 1); assert.equal(t.cards[0].title, 'Budget'); assert.deepEqual(t.opened, []);
+});
+
+test('the card hides when its thread has no link any more or is closed', () => {
+  const t = setup(); t.B.shown('c1', t.el); t.hidden.length = 0;
+  t.B.shown('c1', null); assert.deepEqual(t.hidden, ['c1']);
+});

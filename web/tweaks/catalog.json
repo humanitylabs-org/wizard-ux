@@ -44,7 +44,8 @@
     "wizard/thread-no-bar",
     "wizard/message-menu",
     "wizard/inbox-once",
-    "wizard/working-in-sent"
+    "wizard/working-in-sent",
+    "wizard/link-peek"
   ],
   "defaults": [],
   "promotedDefaults": [],

@@ -1,0 +1,28 @@
+/* Links wait for a tap (wizard-ux issue 2131): the card a reply's link waits on, fixed at the screen's right edge so the
+ * chat never reflows; hover shows a small still preview to its left. */
+html[data-tweaks~="wizard/link-peek"] .wos-link-peek {
+  position: fixed; right: 16px; top: 42%; z-index: 60; width: 248px; box-sizing: border-box; padding: 12px;
+  display: grid; gap: 10px; border-radius: 14px; color: var(--text, #eee);
+  background: color-mix(in srgb, var(--bg, #14121c) 92%, transparent); border: 1px solid var(--line, rgba(255, 255, 255, .14));
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .35); backdrop-filter: blur(10px); font-size: 13px;
+}
+html[data-tweaks~="wizard/link-peek"] .wos-link-peek .lpk-row { display: flex; align-items: center; gap: 10px; min-width: 0; }
+html[data-tweaks~="wizard/link-peek"] .wos-link-peek .lpk-ic { flex: none; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 9px; overflow: hidden; }
+html[data-tweaks~="wizard/link-peek"] .wos-link-peek .lpk-ic > * { width: 32px; height: 32px; }
+html[data-tweaks~="wizard/link-peek"] .wos-link-peek .lpk-glyph { display: grid; place-items: center; font-size: 16px; background: var(--chip, rgba(255, 255, 255, .08)); border-radius: 9px; }
+html[data-tweaks~="wizard/link-peek"] .wos-link-peek .lpk-t { flex: 1; min-width: 0; display: grid; gap: 2px; }
+html[data-tweaks~="wizard/link-peek"] .wos-link-peek .lpk-t b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+html[data-tweaks~="wizard/link-peek"] .wos-link-peek .lpk-t small { opacity: .65; font-size: 12px; }
+html[data-tweaks~="wizard/link-peek"] .wos-link-peek button { font: inherit; color: inherit; cursor: pointer; }
+html[data-tweaks~="wizard/link-peek"] .wos-link-peek .lpk-x { flex: none; width: 26px; height: 26px; border: 0; border-radius: 8px; background: transparent; opacity: .7; font-size: 16px; line-height: 1; }
+html[data-tweaks~="wizard/link-peek"] .wos-link-peek .lpk-x:hover { opacity: 1; background: var(--chip, rgba(255, 255, 255, .08)); }
+html[data-tweaks~="wizard/link-peek"] .wos-link-peek .lpk-open { padding: 7px 12px; border-radius: 10px; border: 1px solid var(--line, rgba(255, 255, 255, .18)); background: var(--chip, rgba(255, 255, 255, .08)); font-weight: 600; }
+html[data-tweaks~="wizard/link-peek"] .wos-link-peek .lpk-open:hover { background: var(--accent, #7c5cff); border-color: transparent; color: #fff; }
+html[data-tweaks~="wizard/link-peek"] .wos-link-peek .lpk-pv {
+  position: absolute; right: calc(100% + 12px); top: 50%; transform: translateY(-50%); width: 360px; height: 240px; overflow: hidden;
+  border-radius: 12px; border: 1px solid var(--line, rgba(255, 255, 255, .14)); background: #fff; box-shadow: 0 10px 30px rgba(0, 0, 0, .35);
+  opacity: 0; visibility: hidden; transition: opacity .15s; pointer-events: none;
+}
+html[data-tweaks~="wizard/link-peek"] .wos-link-peek .lpk-pv:empty { display: none; }
+html[data-tweaks~="wizard/link-peek"] .wos-link-peek:hover .lpk-pv, html[data-tweaks~="wizard/link-peek"] .wos-link-peek:focus-within .lpk-pv { opacity: 1; visibility: visible; }
+html[data-tweaks~="wizard/link-peek"] .wos-link-peek .lpk-pv iframe { width: 1080px; height: 720px; border: 0; transform: scale(.3333); transform-origin: 0 0; pointer-events: none; }
