@@ -17,7 +17,7 @@ window.WizCore.chatsParts.events = function ({ attOf, ch, CH, deferredOf, H, hol
     // One reply card (wizard-ux issue 2064): an open thread repaints when its switch turns on or off, also when the
     // switch is applied after the thread first painted. Reply buttons on the folded reply (wizard-os issue 1071, switch
     // wizard/reply-card-buttons) repaints the same way.
-    const cardOn = () => { try { const t = (document.documentElement.dataset.tweaks || '').split(' '); return `${t.includes('wizard/reply-card')}${t.includes('wizard/reply-card-buttons')}`; } catch (_) { return ''; } };
+    const cardOn = () => { try { const t = (document.documentElement.dataset.tweaks || '').split(' '); return `${t.includes('wizard/reply-card')}${t.includes('wizard/reply-card-buttons')}${t.includes('wizard/reply-card-swap')}`; } catch (_) { return ''; } };
     let wasCard = cardOn();
     new MutationObserver(() => { const on = cardOn(); if (on === wasCard) return; wasCard = on; for (const id of Object.keys(CH)) if (W[id]?.thread && W[id].thread !== '__new__') renderThreadNow(W[id]); })
       .observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] });
@@ -31,6 +31,11 @@ window.WizCore.chatsParts.events = function ({ attOf, ch, CH, deferredOf, H, hol
     const onceOn = () => { try { const t = (document.documentElement.dataset.tweaks || '').split(' '); return t.includes('wizard/inbox-once') && t.includes('wizard/top-tabs'); } catch (_) { return false; } };
     let wasOnce = onceOn();
     new MutationObserver(() => { const on = onceOn(); if (on === wasOnce) return; wasOnce = on; for (const id of Object.keys(CH)) if (W[id] && !W[id].thread) renderChats(W[id]); })
+      .observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] });
+    // Search on pull (wizard-ux issue 2125, switch wizard/search-pull): every list hides or shows its search row at once.
+    const spOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/search-pull'); } catch (_) { return false; } };
+    let wasSp = spOn();
+    new MutationObserver(() => { const on = spOn(); if (on === wasSp) return; wasSp = on; for (const id of Object.keys(CH)) if (W[id] && !W[id].thread) renderChats(W[id]); })
       .observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] });
     // Attention votes (wizard-ux issue 2112): an open thread shows or drops its vote line the moment the switch flips.
     const avOn = () => !!window.WizCore?.attentionVotes?.on?.();

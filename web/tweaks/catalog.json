@@ -28,6 +28,7 @@
     "wizard/feature-counts-privacy",
     "wizard/reply-card",
     "wizard/reply-card-buttons",
+    "wizard/reply-card-swap",
     "wizard/archive-hold",
     "wizard/feature-groups",
     "wizard/chat-avatars",
@@ -42,10 +43,12 @@
     "wizard/app-mic-loan",
     "wizard/attention-votes",
     "wizard/thread-no-bar",
+    "wizard/chats-home-icon",
     "wizard/message-menu",
     "wizard/inbox-once",
     "wizard/working-in-sent",
-    "wizard/link-peek"
+    "wizard/link-peek",
+    "wizard/search-pull"
   ],
   "defaults": [],
   "promotedDefaults": [],

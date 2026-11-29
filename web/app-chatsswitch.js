@@ -194,10 +194,12 @@ window.WizCore.appParts.chatsswitch = function ({ $, appVars, CHATS, CHATS_APP, 
 // The same sheet as a popover under the title that was clicked. `open(how, { w, sw, anchor })`: chats-sent.js hands
 // over the Chats window, its switcher (views, go) and the title button, so every desktop Chats list (Classic window,
 // full window, the AI apps sidebar pane's id::side window) switches itself.
-window.WizCore.appParts.chatsswitchDesk = function ({ doc = document, win = window } = {}) {
+// `on` (optional): when the popover applies; the desktop's by default. Chats on its own phone icon (wizard-os#1103,
+// core/single-app-session.js) has no four-section bar, so it uses this popover for its title ▾ too.
+window.WizCore.appParts.chatsswitchDesk = function ({ doc = document, win = window, on: isOn = null } = {}) {
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   let pop = null, st = { open: false, w: null, sw: null, anchor: null, closedAt: 0, closedFrom: null };
-  const on = () => doc.documentElement?.dataset?.shell === 'desktop';
+  const on = typeof isOn === 'function' ? () => !!isOn() : () => doc.documentElement?.dataset?.shell === 'desktop';
   const items = () => pop ? [...pop.querySelectorAll('[data-csview]')] : [];
   function paint() { if (st.open && st.sw) pop.innerHTML = csSheetHtml(st.sw, st.w, esc, win.WizCore.workspaceNav?.label?.('wizard') || '', true); }
   // Under the title, inside the screen; above it when there is no room below.
