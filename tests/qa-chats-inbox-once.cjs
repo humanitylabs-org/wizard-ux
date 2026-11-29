@@ -172,6 +172,11 @@ const report = { origin, web, switch: SWITCH, toptabs: TOPTABS, base: BASE, case
           await vis('.ch-toptabs [data-chtab="tags"]').click(); await nap(900);
           entry.tags = await top(); assert.equal(entry.tags.title, 'Chats', 'Tags: title stays Chats'); assert.ok(entry.tags.tabs[2].on, 'Tags selected');
           await shot('3-tags');
+          // Flipped while Tags is open (no Inbox rows on screen): the title follows at once, both ways (Codex P2).
+          await page.evaluate(() => window.WosExperience.toggle?.('wizard/inbox-once')); await nap(1200);
+          entry.tagsOff = await top(); assert.equal(entry.tagsOff.title, 'Tags', 'switch off on Tags: today\'s title at once ' + JSON.stringify(entry.tagsOff));
+          await page.evaluate(() => window.WosExperience.toggle?.('wizard/inbox-once')); await nap(1200);
+          entry.tagsOn = await top(); assert.equal(entry.tagsOn.title, 'Chats', 'switch on on Tags: Chats at once ' + JSON.stringify(entry.tagsOn));
           await vis('.ch-toptabs [data-chtab="inbox"]').click(); await nap(900);
           // Turning the switch off at runtime brings today's look back on the next paint.
           await page.evaluate(() => window.WosExperience.toggle?.('wizard/inbox-once')); await nap(1500);
