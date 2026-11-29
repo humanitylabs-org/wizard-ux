@@ -3,7 +3,9 @@
 // browser on a disposable synthetic box only. Desks (Classic) Chats window with its list pane and the AI apps sidebar
 // list, 1440x960, Nebula and a light skin:
 //   Opening a chat marks its row (aria-current) with Messenger's selected look: an accent-tinted fill (accent 16%),
-//   clearly stronger than hover, kept while the pointer is on it; opening another chat moves it.
+//   clearly stronger than hover, kept while the pointer is on it; opening another chat moves it. The same for a
+//   main-agent thread and a routed host-profile, container and restricted agent's thread in the same list (each read
+//   with its own agent; agent parity, wizard-agent-service qa/agent-parity feature chats-open-row).
 // QA_EXPECT=broken checks the same steps against a baseline web dir (QA_WEB) and expects the open row to be unmarked
 // or no stronger than hover there.
 const assert = require('node:assert/strict');
@@ -21,6 +23,11 @@ const CHANNELS = [
   { id: 'priority', agent: 'hermes', name: '🔥 Priority', order: 0, createdAt: iso(now - 8e8), archived: false, pinned: false },
   { id: 'trip', agent: 'hermes', name: '✈️ Trip', order: 1, createdAt: iso(now - 8e8), archived: false, pinned: false },
 ];
+// Main plus one routed agent of each runtime kind (host-profile, container, restricted: wizard-agent-service
+// qa/agent-parity). The shell draws every agent's rows with the same shared row, so each kind's open thread is marked alike.
+const ROUTED = [['host-ops', 'Host ops', 'host-profile'], ['box', 'Box', 'container'], ['locked', 'Locked', 'restricted']];
+const AGENTS = [{ id: 'hermes', label: 'Wizard', harness: 'hermes', privacy: 'standard', is_default: true, status: 'running', appearance: { glyph: 'wizard' }, model: {} },
+  ...ROUTED.map(([id, label], i) => ({ id, label, harness: 'hermes', privacy: 'standard', status: 'running', appearance: { glyph: id[0], hue: 40 + 90 * i }, model: {} }))];
 let THREADS, BOX;
 // (nothing Working: a Working section on top brings Inbox's own fold back, wizard-ux issue 1810; tests/qa-chats-shell-parity.cjs has one)
 const fresh = () => ({
@@ -32,12 +39,13 @@ const fresh = () => ({
   'qa-daily': { title: 'Daily · today', at: now - 4 * 3600e3, channel: 'daily', msgs: [['user', 'signal sweep', 0], ['assistant', 'Two things wait on you; the rest is done.', 30]] },
   'qa-prio': { title: 'Tax return', at: now - 2 * D, channel: 'priority', msgs: [['user', 'File the tax return', 0], ['assistant', 'Drafted; one number to confirm.', 60]] },
   'qa-urgent': { title: 'Call the plumber', at: now - 5 * D, msgs: [['user', 'Urgent: the kitchen tap is leaking', 0], ['assistant', 'The plumber can come at 15:00.', 60]] },
+  ...Object.fromEntries(ROUTED.map(([id, label, kind], i) => ['qa-' + kind, { agent: id, title: label + ' check', at: now - (6 + i) * D, msgs: [['user', 'Check the ' + kind + ' run', 0], ['assistant', 'All fine on ' + kind + '.', 60]] }])),
 });
 const boxFresh = () => ({ records: [{ id: REC, kind: 'needs_you', failed: true, state: 'new', agent: 'hermes', thread_id: 'qa-bg', title: 'Renew the parking permit', last_update: 'Stalled: the council site asked for a login.', created_at: now - 3 * 3600e3, updated_at: now - 30 * M }], patches: [] });
 const raw = (sid, s) => ({ id: sid, title: s.title, runtime: 'direct', status: s.status || 'completed', updated_at: iso(s.at), updatedAt: iso(s.at), last_active: s.at / 1000, message_count: s.msgs.length, messageCount: s.msgs.length,
   preview: s.msgs.at(-1)?.[1] || '', latest_message: { role: s.msgs.at(-1)?.[0], content: s.msgs.at(-1)?.[1], timestamp: s.at / 1000 },
   ...(s.msgs.some(m => m[0] === 'assistant') ? { last_assistant_at: iso(s.at) } : {}), ...(s.status === 'running' ? { wizard_run_id: 'run-' + sid, wizard_last_run_status: 'running' } : {}),
-  ...(s.attention ? { wizard_attention: s.attention } : {}), ...(s.quiet ? { wizard_quiet_reply: true } : {}), ...(s.channel ? { channel: s.channel } : {}), ...(s.archived ? { archived: true } : {}) });
+  ...(s.attention ? { wizard_attention: s.attention } : {}), ...(s.quiet ? { wizard_quiet_reply: true } : {}), ...(s.channel ? { channel: s.channel } : {}), ...(s.archived ? { archived: true } : {}), ...(s.agent ? { agent: s.agent } : {}) });
 // Seen: every thread but qa-new was read at its last reply (qa-new is the one new reply).
 const SEEN = () => ({ state: { initializedAt: 1, threads: Object.fromEntries(Object.entries(THREADS).filter(([k]) => k !== 'qa-new').map(([k, s]) => [`direct:${k}`, { updatedAt: iso(s.at), assistantActivityAt: iso(s.at), seenAt: s.at + 60e3 }])) } });
 const SENT = () => ({ rows: [{ id: 'sent_' + 'c'.repeat(24), at: now - 5 * D, source: 'orb', text: 'Urgent: the kitchen tap is leaking', route: 'agent', decided_by: 'model', state: 'done', thread_id: 'qa-urgent', urgent: true, tags: [] }], next: null, check: null });
@@ -96,12 +104,15 @@ const report = { origin, web, expect: BROKEN ? 'broken' : 'fixed', cases: [] };
             const id = u.searchParams.get('channel'), data = Object.entries(THREADS).filter(([, s]) => s.channel === id).map(([k, s]) => ({ ...raw(k, s), listVersion: 1, agent: '', createdAt: iso(s.at) }));
             return r.fulfill({ json: { object: 'list', data, offset: 0, limit: 100, has_more: false, snapshot: 'snap', window: 'channel', channel: id, order: 'oldest', channel_total: data.length, view: 'list', list_version: 1 } });
           }
-          if (p === '/wizard/hermes/api/sessions') return r.fulfill({ json: { data: Object.entries(THREADS).map(([k, s]) => raw(k, s)), has_more: false } });
+          if (p === '/wizard/v1/agents') return r.fulfill({ json: { agents: AGENTS } });
+          const ag = u.searchParams.get('agent') || '', mine = s => (s.agent || '') === (ag === 'hermes' ? '' : ag);
+          if (p === '/wizard/hermes/api/sessions') return r.fulfill({ json: { data: Object.entries(THREADS).filter(([, s]) => mine(s)).map(([k, s]) => raw(k, s)), has_more: false } });
           const m = /^\/wizard\/hermes\/api\/sessions\/([^/]+)(\/messages)?$/.exec(p);
           if (m) {
             const sid = decodeURIComponent(m[1]);
             if (sid === 'qa-bg') return r.fulfill({ json: m[2] ? { messages: [{ role: 'user', content: 'Renew the parking permit', timestamp: now / 1000 - 3 * 3600 }, { role: 'assistant', content: 'The council site asked for a login; I stopped there.', timestamp: now / 1000 - 1800 }] } : { session: { ...raw('qa-bg', { title: 'Renew the parking permit', at: now - 30 * M, msgs: [['user', 'x', 0], ['assistant', 'y', 1]] }), hidden: true } } });
-            const s = THREADS[sid]; if (!s) return r.fulfill({ status: 404, json: { error: 'missing' } });
+            const s = THREADS[sid]; if (!s || !mine(s)) return r.fulfill({ status: 404, json: { error: 'missing' } });
+            if (m[2]) (entry.reads ||= []).push(sid + '@' + (ag || 'hermes'));
             const t0 = s.at / 1000 - 600;
             return r.fulfill({ json: m[2] ? { messages: s.msgs.map(([role, content, dt]) => ({ role, content, timestamp: t0 + dt })) } : { session: raw(sid, s) } });
           }
@@ -164,6 +175,19 @@ const report = { origin, web, expect: BROKEN ? 'broken' : 'fixed', cases: [] };
           assert.deepEqual(entry.moved.filter(r => r.cur).map(r => r.id), ['qa-urgent'], 'the mark follows the open chat');
           assert.ok(rowOf(entry.moved, 'qa-urgent').stand >= 18 && rowOf(entry.moved, 'qa-read').stand <= 2, 'the old row is plain again');
           await shot('2-moved');
+          // Every agent kind's thread is marked the same way when it is the open one, and opens with its own agent.
+          for (const [id, , kind] of ROUTED) {
+            const sid = 'qa-' + kind;
+            await vis(`.ch-list [data-chopen="${sid}"]`).click();
+            await page.waitForFunction(sid => !!document.querySelector(`.ch-list [data-chopen="${sid}"][aria-current="page"]`), sid, { timeout: 8000 });
+            await page.mouse.move(900, 500); await nap(500);
+            const rows = await look(), r = rowOf(rows, sid);
+            (entry.routed ||= {})[kind] = r;
+            assert.deepEqual(rows.filter(x => x.cur).map(x => x.id), [sid], kind + ': exactly its open thread is marked');
+            assert.ok(r.stand >= 18 && r.stand >= 2 * entry.hover.stand && r.offMessenger <= 3, kind + ': the same clear accent fill ' + JSON.stringify(r));
+            assert.ok(entry.reads.includes(sid + '@' + id), kind + ': opened with its own agent ' + JSON.stringify(entry.reads));
+          }
+          await shot('3-routed');
           entry.pass = true;
         }
         assert.equal(entry.errors.length, 0, 'browser errors: ' + entry.errors.join('; '));
