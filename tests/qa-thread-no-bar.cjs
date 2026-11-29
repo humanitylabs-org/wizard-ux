@@ -2,7 +2,8 @@
 // Hide the bottom bar in an open chat (wizard-ux issue 2120, switch wizard/thread-no-bar) in a real browser, disposable
 // synthetic box only (fixture from tests/qa-tg-list-header.cjs). Phone 412x915: the chat list keeps the bottom bar; opening
 // a chat slides it away and the message box reaches the bottom edge (QA_SWITCH=on, the default); the chat's back arrow and
-// system Back return to the list with the bar back. QA_SWITCH=off: the bar stays in the open chat, as today.
+// system Back return to the list with the bar back. phone-doc: the Android app's document-scrolled thread
+// (`WizardOS-DocScroll` user agent), where the composer is placed from the measured bar. QA_SWITCH=off: the bar stays in the open chat, as today.
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
 const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
@@ -10,7 +11,7 @@ const fs = require('node:fs'), path = require('node:path');
 const repo = path.resolve(__dirname, '..'), origin = process.env.QA_ORIGIN || 'https://hide-bar-2120.test', prefix = '/wizard-os-home/';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'thread-no-bar-evidence');
 const SWITCH = process.env.QA_SWITCH !== 'off';
-const SHELLS = (process.env.QA_SHELLS || 'phone').split(','), SKINS = (process.env.QA_SKINS || 'nebula,obsidian-light').split(','), ROWS = true; // Inbox rows are on for everyone (wizard-ux issue 1779)
+const SHELLS = (process.env.QA_SHELLS || 'phone,phone-doc').split(','), SKINS = (process.env.QA_SKINS || 'nebula,obsidian-light').split(','), ROWS = true; // Inbox rows are on for everyone (wizard-ux issue 1779)
 fs.mkdirSync(out, { recursive: true });
 const now = Date.now(), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms)), M = 60e3, D = 864e5;
 const REC = 'inbox_' + 'b'.repeat(24), TODAY = new Date(now).toISOString().slice(0, 10);
@@ -45,10 +46,10 @@ const report = { origin, web, cases: [] };
   const browser = await chromium.launch();
   try {
     for (const shell of SHELLS) for (const skin of SKINS) {
-      const phone = shell === 'phone', stem = `${SWITCH ? 'on' : 'off'}-${shell}-${skin}`;
+      const phone = shell.startsWith('phone'), doc = shell === 'phone-doc', stem = `${SWITCH ? 'on' : 'off'}-${shell}-${skin}`;
       const entry = { stem, errors: [], refused: [], writes: [] }; report.cases.push(entry);
       THREADS = fresh(); BOX = boxFresh();
-      const context = await browser.newContext({ viewport: phone ? { width: 412, height: 915 } : { width: 1440, height: 960 }, isMobile: phone, hasTouch: phone, serviceWorkers: 'block', ...(phone ? { userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' } : {}) });
+      const context = await browser.newContext({ viewport: phone ? { width: 412, height: 915 } : { width: 1440, height: 960 }, isMobile: phone, hasTouch: phone, serviceWorkers: 'block', ...(phone ? { userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' + (doc ? ' WizardOS-DocScroll' : '') } : {}) });
       try {
         await context.routeWebSocket('**/*', w => w.close());
         const mix = { 'wizard/desktop-chats': true, ...(SWITCH ? { 'wizard/thread-no-bar': true } : {}), ...Object.fromEntries((process.env.QA_ALSO || '').split(',').filter(Boolean).map(k => [k, true])) }; // QA_ALSO: other switches on beside it (e.g. wizard/top-tabs)
@@ -57,7 +58,7 @@ const report = { origin, web, cases: [] };
           if (sessionStorage.getItem('qaBoot')) return; sessionStorage.setItem('qaBoot', '1');
           for (const [k, v] of Object.entries({ 'wos.shell': shell === 'phone' ? 'phone' : 'desktop', 'wux.shell': shell === 'phone' ? 'phone' : 'desktop', 'wos.desktop-view.v1': shell === 'aiapps' ? 'ai-apps' : 'classic', 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.welcome.v1': 'done', 'wos.skin': skin,
             'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix }) })) localStorage.setItem(k, v);
-        }, { shell, skin, mix });
+        }, { shell: phone ? 'phone' : shell, skin, mix });
         await context.route('**/*', async r => {
           const q = r.request(), u = new URL(q.url()), method = q.method(), p = u.pathname;
           if (u.origin !== origin) { entry.refused.push({ method, url: q.url(), reason: 'external' }); return r.abort(); }
