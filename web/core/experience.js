@@ -202,8 +202,12 @@
   const oneOf = (ids, own = recipe()) => { const out = [...ids]; for (const g of catalog?.oneOf || []) { const off = g.some(id => recipeChoice(own, id) === false || offFor(owner).includes(id) || globalOff(id)), on = g.filter(x => out.includes(x)); for (const id of off ? on : on.slice(1)) out.splice(out.indexOf(id), 1); } return out; };
   /* Bundles (wizard-ux issue 2088, switch wizard/matched-chats): a switch that wears other installed switches with it
    * (catalog `bundles`: id -> member ids). Each member loads as if it were on, with its own package, so its own code and
-   * its own switch stay as they are; only members this release still ships are added. */
-  const withBundles = ids => { const out = [...ids]; for (const id of ids) for (const m of catalog?.bundles?.[id] || []) if (manifests.has(m) && !out.includes(m)) out.push(m); return out; };
+   * its own switch stay as they are; only members this release still ships are added. A member the owner switched off
+   * himself (Settings, the Tracker, look.json `on: false`; the worn skin's own off; a release-wide off) stays off while the
+   * bundle is on (wizard-ux issue 2117: Matched Chats wore the header model pill over its own off). */
+  const turnedOff = id => (state.chosenOff || []).includes(id);
+  const noteChoice = (id, on) => { const off = new Set(state.chosenOff || []); on ? off.delete(id) : off.add(id); state.chosenOff = [...off]; };
+  const withBundles = (ids, own = recipe()) => { const out = [...ids]; for (const id of ids) for (const m of catalog?.bundles?.[id] || []) if (manifests.has(m) && !out.includes(m) && !turnedOff(m) && recipeChoice(own, m) !== false && !globalOff(m)) out.push(m); return out; };
   const groupOf = id => (catalog?.oneOf || []).find(g => g.includes(id)) || null;
   // One switch per group in Settings: the member this skin's profile lists, else the first one installed.
   const shownInGroup = id => { const g = groupOf(id); if (!g) return true; const present = g.filter(x => manifests.has(x)); return id === (present.find(x => set?.tweaks.includes(x)) || present[0]); };
@@ -220,6 +224,7 @@
     }
     if (recipe() && id !== LOOK_ONLY) { await window.WosMySkin.update({ tweaks: { [id]: on } }); return; }
     if (!switchIds().includes(id)) return;
+    noteChoice(id, on); // a shared choice only: a worn skin's own off stays in its recipe (recipeChoice)
     const mix = { ...(state.mix || {}) }; if (on === presetOn(id)) delete mix[id]; else mix[id] = on;
     state.mix = mix; Store.write(state);
     // An owner's own switch (not a migration): core/look-sync.js shares it with his other devices.
@@ -323,7 +328,7 @@
       if (desktop && chosenView('desktop') !== undefined && desktopView !== effectiveDesktopView()) rememberDesktopView(effectiveDesktopView());
       if (desktop) window.WosSkinHost.setStandardLayout?.(effectiveDesktopView());
       const allowed = id => !(locked() && !globalIds().includes(id) && !viewOf(id));   // views are not feature switches
-      await window.WosSkinHost.loadTweaks(withBundles(oneOf(all.filter(id => desktop && layoutForView(id) ? false : viewOf(id) ? id === worn : enabled(id, own)), own)).filter(allowed), slots, { teamAuthors: catalog.teamAuthors });
+      await window.WosSkinHost.loadTweaks(withBundles(oneOf(all.filter(id => desktop && layoutForView(id) ? false : viewOf(id) ? id === worn : enabled(id, own)), own), own).filter(allowed), slots, { teamAuthors: catalog.teamAuthors });
       if (desktop) { window.WosSkinHost.setStandardLayout?.(effectiveDesktopView()); markDeskView(); }
     } catch (e) { if (seq === generation) { error = e.message; if (!retried) { retried = true; setTimeout(() => { if (seq === generation) apply(); }, 5000); } } } finally { if (seq === generation) { busy = false; changed(); } }
   }
@@ -411,6 +416,8 @@
     get installedReady() { return !!installedP?.settled; },
     // Look sync (core/look-sync.js): the tweaks switched on here, and wearing the owner's shared set instead.
     get mix() { return copy(state.mix || {}); },
+    // Switches the owner turned off himself (issue 2117), so look sync can tell when the shared set has new ones.
+    get chosenOff() { return [...(state.chosenOff || [])].sort(); },
     get defaultChoices() { return recipe() ? {} : Object.fromEntries(globalIds().map(id => [id, !globalOff(id)])); },
     // Switches that became release-wide defaults after owners could already choose them (catalog `promotedDefaults`,
     // first used by wizard-ux issue 1236): look sync carries an owner's earlier explicit on/off for them into `defaults` once.
@@ -426,6 +433,8 @@
       const grouped = new Set((catalog.oneOf || []).flat()), next = {};
       for (const id of switchIds()) if (!globalIds().includes(id) && !grouped.has(id)) next[id] = false;
       for (const [id, on] of Object.entries(mix || {})) if (on === true && ID.test(id)) next[canonical(id)] = true;
+      // The owner's own offs in the shared set (look sync passes them as false): a bundle never wears them (issue 2117).
+      for (const [id, on] of Object.entries(mix || {})) if (typeof on === 'boolean' && ID.test(id)) noteChoice(canonical(id), on);
       // Old files omit defaults: retain local offs until the upgrade seeds them.
       const off = new Set(state.defaultsOff || []);
       // Decided on the state being adopted: a shared look-only switch arriving with these defaults sets the skin aside now.

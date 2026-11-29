@@ -111,6 +111,10 @@ public final class EverywhereOutbox {
         /** Side button only: the phone was locked when this was spoken. */
         public boolean locked;
         public int attempts;
+        /** Dictation: typing its words into the field has started (saved first, so a retry after the app died knows). */
+        boolean typeStarted;
+        /** Dictation, this delivery only: an earlier run had started typing it, so its words may be in the field. */
+        public transient boolean typedBefore;
         boolean sessionReady;
         JSONObject audioFile;
         /** Screenshot paths (kept until Wizard accepts the message) and their Wizard Files records, in order. */
@@ -126,7 +130,7 @@ public final class EverywhereOutbox {
                     .put("createdAt", createdAt).put("nextAt", nextAt).put("sentAt", sentAt).put("attempts", attempts)
                     .put("sessionReady", sessionReady).put("audioFile", audioFile == null ? JSONObject.NULL : audioFile)
                     .put("source", source).put("shots", shots).put("shotFiles", shotFiles).put("locked", locked)
-                    .put("meetingEvent", meetingEvent).put("files", files).put("fileRecs", fileRecs);
+                    .put("meetingEvent", meetingEvent).put("files", files).put("fileRecs", fileRecs).put("typeStarted", typeStarted);
         }
 
         static Item from(JSONObject o) {
@@ -139,6 +143,7 @@ public final class EverywhereOutbox {
             it.source = o.optString("source", SRC_EVERYWHERE);
             it.locked = o.optBoolean("locked");
             it.meetingEvent = o.optString("meetingEvent");
+            it.typeStarted = o.optBoolean("typeStarted");
             JSONArray a = o.optJSONArray("shots"); if (a != null) it.shots = a;
             JSONArray f = o.optJSONArray("shotFiles"); if (f != null) it.shotFiles = f;
             JSONArray pf = o.optJSONArray("files"); if (pf != null) it.files = pf;
@@ -485,6 +490,8 @@ public final class EverywhereOutbox {
             // Keep the item pending through main-thread insertion/clipboard recovery. Removing it on the
             // I/O thread allowed a queued tap to start a second take before the first words were inserted.
             main.post(() -> {
+                // Saved before any typing: a retry after the app died here must not type the same take again (ux#2132).
+                synchronized (EverywhereOutbox.this) { it.typedBefore = it.typeStarted; it.typeStarted = true; save(); }
                 try {
                     for (Listener l : snapshot()) l.onDictated(it, words);
                 } finally {

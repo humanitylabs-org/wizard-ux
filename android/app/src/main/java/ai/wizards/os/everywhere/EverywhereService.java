@@ -1374,11 +1374,21 @@ public class EverywhereService extends Service implements EverywhereOutbox.Liste
         }
         String text = DictationCleanup.cleanTranscriptForInsertion(words);
         long now = System.currentTimeMillis();
+        // One take types once (wizard-ux#2132): never a second time for the same take id, and a take that was being
+        // typed when the app died goes to the clipboard on its retry, since its words may already be in the field.
+        InsertPolicy.Take once = InsertPolicy.forTake(typedTakes.contains(it.id), it.typedBefore);
+        if (once == InsertPolicy.Take.SKIP) { Log.i(TAG, "dictation take already typed " + it.id); return; }
+        if (once == InsertPolicy.Take.COPY) {
+            WizardKeyboardService.copyAsLatest(this, text.trim());
+            toast("Copied · check the field before pasting, it may already hold these words");
+            Log.i(TAG, "dictation retry copied, not retyped " + it.id);
+            return;
+        }
         if (text.equals(lastInserted) && now - lastInsertAt < 2500L) { Log.i(TAG, "dictation duplicate skipped"); return; }
         boolean fresh = now - it.createdAt < 3 * 60_000L;
         WizardKeyboardService k = WizardKeyboardService.get();
         boolean typed = fresh && k != null && k.insertText(text);
-        if (typed) { lastInserted = text; lastInsertAt = now; }
+        if (typed) { lastInserted = text; lastInsertAt = now; rememberTyped(it.id); }
         else {
             WizardKeyboardService.copyAsLatest(this, text.trim());
             toast(k == null ? "Copied · turn on Accessibility → WizardOS to type it for you" : "Copied · paste it where you want it");
@@ -1392,6 +1402,14 @@ public class EverywhereService extends Service implements EverywhereOutbox.Liste
 
     private String lastInserted = "";
     private long lastInsertAt;
+    /** Ids of the takes typed in this run, newest 32. */
+    private final java.util.LinkedHashSet<String> typedTakes = new java.util.LinkedHashSet<>();
+
+    private void rememberTyped(String id) {
+        if (id == null) return;
+        typedTakes.add(id);
+        while (typedTakes.size() > 32) { String first = typedTakes.iterator().next(); typedTakes.remove(first); }
+    }
 
     /* ------------------------------------------------------------------ util */
 

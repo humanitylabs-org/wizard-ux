@@ -13,7 +13,7 @@
     "- Names in Wizard: the agent is 'Wizard' (or the name the owner gave it); 'WizardOS' is the server software; the interface on phone and desktop is just 'Wizard'."
   ],
   "settingsIntro": [
-    "Open Settings: desktop, the cog at the bottom left under the chats list (older Desks view: the top-bar gear, ⌥,); phone, the gear at the top right of Home or an empty desk, or hold the orb and say 'settings'. Settings is a list of pages under System and Preferences (wide screen: list left, page right); empty pages are hidden. Pages are the same on phone and desktop, except rows only one of them has (named below).",
+    "Open Settings: desktop, the cog at the bottom left under the chats list (older Desks view: the top-bar gear, ⌥,); phone, the gear at the top right of Home or an empty desk, or hold the orb and say 'settings'. Settings is a list of pages under System and Preferences (wide screen: list left, page right); empty pages are hidden. Pages are the same on phone and desktop, except rows only one has (named below).",
     "Search settings: the box at the top of the Settings list. Typing keeps only the pages that mention the words and marks them on the open page, scrolled to the first; Esc clears it, Enter opens the first page."
   ],
   "switchesIntro": [
@@ -248,7 +248,7 @@
       }
     },
     "updates": {
-      "help": "WizardOS (server): installed version, up to date or not. Updates: Automatic installs at night, not mid-chat; Ask me waits for Install. Channel: For everyone gets releases tested for 3 days; For testers gets every release at once and shows Try new features. A ready update shows Install at the top of Settings. Wizard for Mac adds a Mac group: version, Check for updates, download progress, Update and restart (never while recording), or Download from the website.",
+      "help": "WizardOS (server): installed version, up to date or not. Updates: Automatic installs at night, not mid-chat; Ask me waits for Install. Channel: For everyone gets releases tested for 3 days; For testers gets every release at once and shows Try new features. A ready update shows Install atop Settings. Wizard for Mac adds a Mac group: its version and status, Check for updates, download progress, Update and restart (never while recording), or Download from the website.",
       "controls": {
         "WizardOS (server) {version}": "the installed server version",
         "Updates": null,
@@ -326,6 +326,7 @@
       "where": "Settings › Appearance › Try new features › Send and go"
     },
     "miguel/snooze-someday": {
+      "help": "One-tap Snooze parks a thread at the bottom of Ready.",
       "where": "Settings › Appearance › Try new features › One-tap Snooze · bottom of Ready"
     },
     "miguel/machines-home": {
@@ -339,6 +340,7 @@
       "where": "Settings › Appearance › Try new features › Now playing"
     },
     "miguel/calm-offline": {
+      "help": "The offline card: one dotted path, one next step, Check again.",
       "where": "Settings › Appearance › Try new features › Calm offline card"
     },
     "wizard/failure-reason": {
@@ -376,6 +378,10 @@
       "help": "A vote, not an action.",
       "where": "Settings › Appearance › Try new features › Didn't need me tap"
     },
+    "wizard/message-menu": {
+      "help": "Hold a message: Copy, Share, Reply.",
+      "where": "Settings › Appearance › Try new features › Message menu on long-press"
+    },
     "wizard/single-agent-names": {
       "help": "One agent: chats show no agent name.",
       "where": "Settings › Appearance › Try new features › No agent name on chats when you have one agent"
@@ -403,6 +409,14 @@
     "wizard/top-tabs": {
       "help": "Inbox, Sent and Tags tabs on top.",
       "where": "Settings › Appearance › Try new features › Chats tabs at the top"
+    },
+    "wizard/working-in-sent": {
+      "help": "A working chat waits in Sent, not Inbox.",
+      "where": "Settings › Appearance › Try new features › Working chats wait in Sent"
+    },
+    "wizard/inbox-once": {
+      "help": "With tabs on top, Inbox shows once.",
+      "where": "Settings › Appearance › Try new features › Inbox once"
     },
     "wizard/feature-groups": {
       "help": "Groups this list by area and app.",
@@ -505,7 +519,7 @@
     },
     "view:chats": {
       "name": "Chats",
-      "help": "Your agent chats, in sections: Errors, Working, Saved, Ready, Yesterday, Past week, Snoozed, Archive (By day; By status is in the Filter sheet). The title bar names the bottom tab (Inbox with its count, Tags or Sent), with Search and Filter as icons; the sort (Newest first, Oldest first, Needs you first) is in the Filter sheet. + New chat. Hold or right-click a chat for Pin, Rename, Mark unread, Snooze, Archive / Restore.",
+      "help": "Your agent chats, in sections: Working, Inbox, Snoozed, Archived. The title names the view (Inbox with its count, Tags, Sent; tap it to switch); Search and Filter are icons, the sort is in the Filter sheet. + New chat. Hold or right-click a chat for Pin, Rename, Mark unread, Snooze, Archive / Restore.",
       "desktop": "AI apps view: the chats sidebar on the left (search ⌥K, + New chat ⌥N); Desks view: the Inbox count in the top bar (⌥I)",
       "phone": "Chats in the bottom bar, or hold the orb and say 'chats'"
     },
@@ -675,7 +689,7 @@
     "Result reader": "on for everyone, nothing to turn on: a private model reads how each finished background task ended and files it in the inbox (waiting on you, a result, or a quiet note); the agent's status line is only a hint.",
     "Install sheet recommends private AI": "on for everyone, nothing to turn on: installing an app that holds personal data on a Wizard with no private agent shows a Private AI recommended card with Set up private AI, Use Claude (your standard AI) for now and Why it matters.",
     "Agent access under the browser boundary": "on for everyone, nothing to turn on: with the browser boundary on, Connected accounts' Agent access screen shows which agents may use each account app, and a tap there changes it.",
-    "Channels in Chats": "on for everyone now, nothing to turn on: open Chats and use the tabs at the bottom: Inbox (what needs you), Tags (your channels) and Sent. Tags lists your Spaces one per line, plus General; open one to see its chats as posts with a reply line.",
+    "Channels in Chats": "on for everyone: Chats has Inbox (what needs you), Tags (your channels) and Sent. Open a tag to see its chats as posts with a reply line.",
     "Thread tracker": "retired: Needs you now shows in the thread itself, on the reply that needs the owner (with Mark done), and in Inbox; Reply works on any message.",
     "Stop write loops": "on for everyone, nothing to turn on: an identical save within 10 s is not resent, and over 20 saves a minute to one place pauses.",
     "Apps in Updates": "on for everyone: Settings › About & updates › Apps.",
@@ -683,7 +697,7 @@
     "Wizard for Mac in About & updates": "on for everyone: in Wizard for Mac, About & updates has a Wizard for Mac group.",
     "Reply to Telegram and Slack chats": "on for everyone: reply in Chats to a chat started on Telegram or Slack; it goes through that app's own connection and shows there too.",
     "Models from your connectors": "removed: the model menu in Chats lists the models of every AI connection you connected.",
-    "One UI icon count": "on for everyone, nothing to turn on: in the Android app, the Messenger home-screen icon, its widget and the Unread notification show the exact unread count (up to 999, then 999+) in a One UI-style orange-red badge at the icon's top-right corner.",
+    "One UI icon count": "on for everyone: the Android Messenger icon, widget and Unread notification show the exact unread count (999+ max) in a One UI-style badge.",
     "Instant home-screen apps": "on for everyone: Android home-screen app icons open at once on their last screen, without Connecting.",
     "Instant phone notifications": "on for everyone: Android app notifications arrive within seconds, even locked.",
     "Phone recovery mode": "on for everyone: Android, after a frozen start."
