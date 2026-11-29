@@ -71,7 +71,9 @@ test('Remove is offered only for an exact App Manager install that is not part o
 test('the confirmation names the app, the data it deletes and what else it affects',()=>{
  const html=confirmView(plan,{name:'Ledger',installed:{repo:'example/ledger',commit:A}},{esc});
  assert.match(html,/Remove Ledger\?/);
- assert.match(html,/Ledger and its app data on this Wizard will be deleted/);
+ assert.match(html,/Ledger will be removed\. Its data on this Wizard is kept, so installing it again brings it back\./);
+ assert.doesNotMatch(html,/data on this Wizard will be deleted/);
+ assert.match(html,/What it saved in this browser is cleared/);
  assert.doesNotMatch(html,/data it keeps/);
  assert.match(html,/Budget/); assert.match(html,/Bank connection/);
  assert.match(html,/2 earlier backups are kept/);
