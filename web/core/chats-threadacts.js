@@ -7,6 +7,14 @@
  * body below keeps chats.js's indentation so `git log -L` and patches port over. */
 window.WizCore = window.WizCore || {};
 window.WizCore.chatsParts = window.WizCore.chatsParts || {};
+/* Archive and Snooze in the open chat's header (wizard-ux issue 2080, switch wizard/header-actions, off by default):
+ * Snooze, Archive and Restore leave the row under the last reply (and the list rows lose their Archive icon, tweak.css)
+ * for icon buttons at the right end of the chat's header, one fixed spot like TG style. The same data-chact buttons, so
+ * every tap, key and skin API keeps working. The AI apps desktop shows them in its own top row (desktop-keys.js). */
+window.WizCore.HEAD_ACTS = ['snooze', 'done', 'restore'];
+window.WizCore.headActsOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(/\s+/).includes('wizard/header-actions'); } catch (_) { return false; } };
+// list: [{ a, icon, hint }] in the order drawn; '' when there is nothing to draw
+window.WizCore.headActsHtml = (list, esc = String) => list.length ? `<span class="ch-hacts">${list.map(({ a, icon, hint }) => `<button type="button" class="ch-hact" data-chact="${esc(a)}" aria-label="${esc(hint)}" title="${esc(hint)}">${icon}</button>`).join('')}</span>` : '';
 window.WizCore.chatsParts.threadacts = function ({ isWorking, LIVE, WORKING_ST }) {
   /* Thread actions: Snooze / Archive on a settled thread with an answer (Close & file retired with Helm).
    * A durable follow-up adds an explicit Stop action; Archive becomes "Archive for now" and never cancels it. */
