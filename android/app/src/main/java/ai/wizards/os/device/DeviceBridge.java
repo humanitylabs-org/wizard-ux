@@ -43,6 +43,7 @@ public final class DeviceBridge implements RecorderService.Listener {
     private static final int REQ_NOTIFY = 61;
     private static final int CHUNK = 384 * 1024; // raw bytes per read (≈512 KB base64)
 
+    private static final int REQ_ORB_MIC = 2106;
     private final Activity activity;
     private final WebView web;
     private final ai.wizards.os.identity.WizardId wizardId;
@@ -199,10 +200,31 @@ public final class DeviceBridge implements RecorderService.Listener {
 
     @JavascriptInterface
     public String recStart(String kind) {
-        askNotifications();
+        boolean mic = RecorderService.micAllowed(activity);
+        if (mic) askNotifications(); // without the mic, askMic asks for both in one prompt
         String id = RecorderService.start(activity, kind);
-        Log.i(TAG, "recStart " + kind + " -> " + id);
+        Log.i(TAG, "recStart " + kind + " -> " + id + (id == null || id.isEmpty() ? " (" + RecorderService.refusal() + ")" : ""));
+        if ((id == null || id.isEmpty()) && !mic) askMic();
         return id;
+    }
+
+    /**
+     * Why the last recStart gave no take, in plain words ("" after a start). The orb shows it and records nothing:
+     * in this app it never falls back to the page's own microphone, which would put a Bluetooth speaker in call mode
+     * (wizard-ux issue 2106).
+     */
+    @JavascriptInterface
+    public String recStartWhy() { return RecorderService.refusal(); }
+
+    /** The orb's first take: Android's own microphone prompt (the page's mic used to ask for it). */
+    private void askMic() {
+        // Android shows one permission request at a time: the first take's notification question rides along.
+        String[] ask = notifyDue() ? new String[]{Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS}
+                : new String[]{Manifest.permission.RECORD_AUDIO};
+        main.post(() -> {
+            try { activity.requestPermissions(ask, REQ_ORB_MIC); }
+            catch (RuntimeException e) { Log.w(TAG, "mic prompt: " + e); }
+        });
     }
 
     @JavascriptInterface
@@ -400,12 +422,18 @@ public final class DeviceBridge implements RecorderService.Listener {
     /* ------------------------------------------------------------------ helpers */
 
     private void askNotifications() {
-        if (Build.VERSION.SDK_INT < 33) return;
-        if (activity.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return;
-        android.content.SharedPreferences p = activity.getSharedPreferences("device", Activity.MODE_PRIVATE);
-        if (p.getBoolean("askedNotify", false)) return;
-        p.edit().putBoolean("askedNotify", true).apply();
+        if (!notifyDue()) return;
         main.post(() -> activity.requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIFY));
+    }
+
+    /** Whether the one-time notification question is still to be asked; true marks it asked. */
+    private boolean notifyDue() {
+        if (Build.VERSION.SDK_INT < 33) return false;
+        if (activity.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return false;
+        android.content.SharedPreferences p = activity.getSharedPreferences("device", Activity.MODE_PRIVATE);
+        if (p.getBoolean("askedNotify", false)) return false;
+        p.edit().putBoolean("askedNotify", true).apply();
+        return true;
     }
 
     /** {"b64": chunk, "next": offset or -1, "size": total}. */

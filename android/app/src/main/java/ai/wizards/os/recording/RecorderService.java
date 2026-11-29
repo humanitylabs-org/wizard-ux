@@ -94,19 +94,27 @@ public class RecorderService extends Service {
         return c.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
     }
 
+    /** Why the last {@link #start} gave no take, in words for the orb's message (wizard-ux issue 2106); "" after a start. */
+    public static final String NO_PERMISSION = "Allow the microphone for WizardOS, then tap the orb again",
+            MEETING = "A meeting is recording. Pause or stop it first.",
+            NO_START = "The phone's recorder didn't start. Tap the orb to try again.";
+    private static volatile String refusal = "";
+    public static String refusal() { return refusal; }
+
     /** Starts a take and returns its id; "" when the mic is not allowed. A running take is returned as-is. */
     public static synchronized String start(Context c, String kind) {
         return start(c, kind, null);
     }
 
     public static synchronized String start(Context c, String kind, String eventId) {
-        if (!micAllowed(c)) return "";
+        refusal = NO_START;
+        if (!micAllowed(c)) { refusal = NO_PERMISSION; return ""; }
         boolean borrowed = eventId != null && ai.wizards.os.mizel.MeetingRecorderService.permitsBorrow(eventId);
-        if (eventId != null && !borrowed) return "";
-        if (!borrowed && ai.wizards.os.mizel.MeetingRecorderService.live() != null) return "";
-        if (activeId != null) return activeId;
+        if (eventId != null && !borrowed) { refusal = MEETING; return ""; }
+        if (!borrowed && ai.wizards.os.mizel.MeetingRecorderService.live() != null) { refusal = MEETING; return ""; }
+        if (activeId != null) { refusal = ""; return activeId; }
         try { reservation = NoteRecorder.reserve(ai.wizards.os.MicOwner.ORB); }
-        catch (IOException e) { return ""; }
+        catch (IOException e) { refusal = e.getMessage() == null ? NO_START : e.getMessage(); return ""; }
         try {
             String id = RecordingStore.get(c).create(kind);
             if (borrowed && !ai.wizards.os.mizel.MeetingRecorderService.bindBorrow(eventId, id)) {
@@ -132,6 +140,7 @@ public class RecorderService extends Service {
                 closeReservation();
                 if (borrowed) new Handler(Looper.getMainLooper()).post(() -> ai.wizards.os.mizel.MeetingRecorderService.endBorrow(eventId, "start_failed"));
                 RecordingStore.get(c).delete(id); return ""; }
+            refusal = "";
             return id;
         } catch (RuntimeException e) {
             closeReservation();

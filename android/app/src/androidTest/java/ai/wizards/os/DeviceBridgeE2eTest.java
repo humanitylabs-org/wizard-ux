@@ -54,6 +54,11 @@ public class DeviceBridgeE2eTest {
         CallWindowScenario.run();
     }
 
+    /** wizard-ux#2106: a page's mic never leaves the phone in call mode (communication device, SCO) after the take. */
+    @Test public void commRouteOfAPageMicIsTakenBack() throws Exception {
+        CommRouteScenario.run();
+    }
+
     @Test public void genericPackagesAndLegacyCompatibility() throws Exception {
         Context c = InstrumentationRegistry.getInstrumentation().getTargetContext();
         UiDevice device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation());

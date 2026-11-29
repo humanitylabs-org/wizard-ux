@@ -802,14 +802,11 @@
         if (opts.systemAudio) throw fail('system_audio_unavailable', 'This native recorder does not capture computer audio.');
         let a = parse(d.recActive());
         if (a?.id && a.id !== previous?.nativeId) throw fail('busy', 'Microphone held by Wizard voice', { appId: 'wizard-voice' });
-        let id = previous?.nativeId || d.recStart(opts.kind || 'app');
-        if (!id) {
-          hooks.stage?.('microphone permission');
-          const probe = await navigator.mediaDevices.getUserMedia({ audio: micAudio(true) }); probe.getTracks().forEach(t => t.stop());
-          hooks.stage?.('native recorder');
-          id = d.recStart(opts.kind || 'app');
-        }
-        if (!id) throw fail('native_start_failed', 'Native recording could not start.');
+        const id = previous?.nativeId || d.recStart(opts.kind || 'app');
+        // No page-mic permission probe on the phone (ux#2106): any page mic puts a Bluetooth speaker in call mode and
+        // the WebView leaves it there. The phone asks for the permission itself and says why a start was refused.
+        let why = ''; if (!id) try { why = String(d.recStartWhy?.() || ''); } catch (_) {}
+        if (!id) throw fail('native_start_failed', why || 'Native recording could not start.');
         const timer = setInterval(() => hooks.level(Math.max(0, Math.min(1, Number(d.recLevel()) / 100))), 100);
         return { nativeId: id, mime: 'audio/aac', stop: async () => {
           clearInterval(timer); const current = parse(d.recActive());
