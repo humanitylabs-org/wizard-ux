@@ -1,0 +1,15 @@
+{
+  "id": "wizard/message-menu",
+  "name": "Message menu on long-press",
+  "version": "1.0.0",
+  "author": "wizard",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "chats",
+  "issues": [
+    "humanitylabs-org/wizard-ux#2122"
+  ],
+  "description": "Only the time shows under a message in an open chat. Copy, Share and Reply move into the message's own menu: long-press it on a phone, right-click it on a computer. The agent's reply buttons stay as they are."
+}
