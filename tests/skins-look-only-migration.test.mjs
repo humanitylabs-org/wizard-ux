@@ -77,10 +77,10 @@ const sharedOn = doc => Object.keys(doc?.tweaks || {}).filter(id => doc.tweaks[i
 const mixOn = mix => Object.keys(mix).filter(id => mix[id] === true).sort();
 
 // The tester's old state: shared switches with Send and go plus two drop-list tweaks on; the own skin worn here turns
-// Archive first and Reply summary on, Send and go and the built-in default off, and picks a drop item. (Its phone shell
+// Calm offline card and Reply summary on, Send and go and the built-in default off, and picks a drop item. (Its phone shell
 // view, the Orb view, went in wizard-ux issue 1338; no phone view is left to pick.)
 const OLD_MIX = { 'miguel/send-and-go': true, 'wizard/failure-reason': true, 'wizard/link-token-repair': true };
-const OLD_RECIPE = { 'miguel/archive-top': true, 'miguel/reply-summary': true, 'miguel/send-and-go': false, [builtin]: false, 'miguel/now-playing': true };
+const OLD_RECIPE = { 'miguel/calm-offline': true, 'miguel/reply-summary': true, 'miguel/send-and-go': false, [builtin]: false, 'miguel/now-playing': true };
 
 test('the drop list (catalog lookOnlyOff) is empty now its tweaks are removed; any entry must be a real catalog tweak', async () => {
   assert.deepEqual(catalog.lookOnlyOff, []);
@@ -101,7 +101,7 @@ test('the drop list (catalog lookOnlyOff) is empty now its tweaks are removed; a
 test('switch off (today): nothing changes, the skin still decides and drop-list tweaks still run', async () => {
   const d = device(null, { mix: OLD_MIX, recipe: OLD_RECIPE }); await d.E.refresh();
   // The skin decides what it saved a choice for (Send and go off); the owner's other switches still run (#1529).
-  assert.deepEqual(d.running(), ['miguel/archive-top', 'miguel/now-playing', 'miguel/reply-summary', 'wizard/failure-reason', 'wizard/link-token-repair']);
+  assert.deepEqual(d.running(), ['miguel/calm-offline', 'miguel/now-playing', 'miguel/reply-summary', 'wizard/failure-reason', 'wizard/link-token-repair']);
   assert.ok(d.E.state.tweaks.some(t => t.id === 'wizard/failure-reason'), 'drop items still offered');
   assert.equal(d.saved().recipeCarried, undefined);
 });
@@ -112,11 +112,11 @@ test('turning it on: an old tester device comes up matching the shared switches,
   const mix = d.saved().mix;
   // What runs is exactly the shared switches (minus the drop list), nothing more from the skin.
   assert.deepEqual(d.running(), mixOn(mix).filter(id => !DROP.includes(id)));
-  assert.deepEqual(d.running(), ['miguel/archive-top', 'miguel/reply-summary', ID].sort());
+  assert.deepEqual(d.running(), ['miguel/calm-offline', 'miguel/reply-summary', ID].sort());
   assert.equal(d.builtinOn(), false, 'the skin\'s built-in off is now the shared built-in off');
   assert.ok(d.saved().defaultsOff.includes(builtin));
   // Every carried choice went out as an owner switch (look sync shares them), and nothing was written into the skin.
-  assert.deepEqual(d.events.map(e => e.id).sort(), [ID, builtin, 'miguel/archive-top', 'miguel/reply-summary', 'miguel/send-and-go'].sort());
+  assert.deepEqual(d.events.map(e => e.id).sort(), [ID, builtin, 'miguel/calm-offline', 'miguel/reply-summary', 'miguel/send-and-go'].sort());
   assert.deepEqual(d.events.find(e => e.id === builtin), { id: builtin, on: false, scope: 'default' });
   assert.equal(d.updates.length, 0); assert.deepEqual({ ...d.own.tweaks }, OLD_RECIPE);
   // Views and drop-list items are not carried; drop-list tweaks are off and not offered, their saved choice kept.
@@ -132,10 +132,10 @@ test('turning it on: an old tester device comes up matching the shared switches,
 test('once per device: off and on again never re-applies the old recipe over a newer shared choice', async () => {
   const d = device(null, { mix: OLD_MIX, recipe: OLD_RECIPE }); await d.E.refresh();
   await d.E.toggle(ID);
-  await d.E.toggle('miguel/archive-top'); // a newer shared choice (Settings or the Tracker)
+  await d.E.toggle('miguel/calm-offline'); // a newer shared choice (Settings or the Tracker)
   await d.E.toggle(ID); await d.E.toggle(ID);
-  assert.ok(!d.running().includes('miguel/archive-top'));
-  assert.equal(d.saved().mix['miguel/archive-top'], undefined);
+  assert.ok(!d.running().includes('miguel/calm-offline'));
+  assert.equal(d.saved().mix['miguel/calm-offline'], undefined);
 });
 
 test('a device without an own skin, and For everyone, carry nothing', async () => {
@@ -173,7 +173,7 @@ test('two devices: the device that turns it on carries its skin; a stale second 
   await phone.E.toggle(ID); await mac.E.toggle('miguel/snooze-someday');
   box.race(2); await Promise.all([phone.flush(), mac.flush()]);
   const shared = sharedOn(box.doc());
-  assert.deepEqual(shared, [ID, 'miguel/archive-top', 'miguel/reply-summary', 'wizard/failure-reason', 'wizard/link-token-repair', 'miguel/snooze-someday'].sort(), 'both edits kept');
+  assert.deepEqual(shared, [ID, 'miguel/calm-offline', 'miguel/reply-summary', 'wizard/failure-reason', 'wizard/link-token-repair', 'miguel/snooze-someday'].sort(), 'both edits kept');
   assert.equal(box.doc().defaults?.[builtin]?.on, false);
   // Every device catches up, the stale one too: same switches; its own skin (which chose Calm offline) is set aside, nothing carried.
   for (const d of [stale, mac, phone]) { await d.sync.sync(); await tick(); await d.E.whenReady(); }

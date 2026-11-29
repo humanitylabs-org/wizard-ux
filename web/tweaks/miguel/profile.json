@@ -7,14 +7,12 @@
     "miguel/send-and-go",
     "miguel/snooze-someday",
     "miguel/machines-home",
-    "miguel/archive-top",
     "miguel/reply-summary",
     "miguel/now-playing",
     "miguel/calm-offline"
   ],
   "flags": {},
   "off": [
-    "miguel/archive-top",
     "miguel/now-playing",
     "miguel/calm-offline"
   ]
