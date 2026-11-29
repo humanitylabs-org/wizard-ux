@@ -206,7 +206,8 @@ const finishAct = act => act === 'send-archive' || act === 'send-snooze' || act 
         }
         await nap(1500);
         if (reopen) {
-          if (daily) { if (!(await page.locator('.ch-chan-open[data-chchan="daily"]').filter({ visible: true }).count())) await vis('[data-chview="channels"]').click().catch(() => {}); await vis('.ch-chan-open[data-chchan="daily"]').click(); }
+          if (daily && entry.dailyFrom === 'pinned-row') await vis('[data-chopen="qa-a"]').click(); // issue 2092: the pinned 📌 Daily row
+          else if (daily) { if (!(await page.locator('.ch-chan-open[data-chchan="daily"]').filter({ visible: true }).count())) await vis('[data-chview="channels"]').click().catch(() => {}); await vis('.ch-chan-open[data-chchan="daily"]').click(); }
           else await vis('[data-chopen="qa-a"]').click();
         } else if (finishAct(act)) {
           // Issue 2092: Archive / Snooze in the linked thread steps back to the thread with the link.
