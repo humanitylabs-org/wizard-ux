@@ -46,6 +46,7 @@
     "wizard/chats-home-icon",
     "wizard/message-menu",
     "wizard/inbox-once",
+    "wizard/filter-menu",
     "wizard/working-in-sent",
     "wizard/link-peek",
     "wizard/search-pull"

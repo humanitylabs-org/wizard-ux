@@ -299,7 +299,10 @@ window.WizCore.chatsParts.inboxrows = function ({ actMark, actNeeds, actUnread, 
     // Inbox once (wizard-ux issue 2121): the top tab names Inbox and its count, so no section row even under Working.
     const ibOnce = ibTitled && !!c.tbOnce;
     const sec = (k, label, n, inner, open, main = k === 'ready') => ibTitled && main && (!work.length || ibOnce) ? `<section class="ch-sec ch-act ch-ib ch-tb-main open" data-sec="${k}"><div class="ch-sec-b">${inner()}</div></section>` : `<section class="ch-sec ch-act${main ? ' ch-ib' : ''}${open ? ' open' : ''}" data-sec="${k}">${main ? `<div class="ch-sec-hl"><button class="ch-sec-h" data-sectoggle="${k}" aria-expanded="${open}"><span>${label}</span>${n ? `<small>${n}</small>` : ''}<i aria-hidden="true"></i></button>${sortSel}</div>` : `<button class="ch-sec-h" data-sectoggle="${k}" aria-expanded="${open}"><span>${label}</span>${n ? `<small>${n}</small>` : ''}<i aria-hidden="true"></i></button>`}${open ? `<div class="ch-sec-b">${inner()}</div>` : ''}</section>`;
-    const sortSel = `<label class="ch-act-sort"><select data-chactorder aria-label="Sort Inbox">${L.ACTIVITY_SORTS.map(([v, l]) => `<option value="${v}"${order === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>`;
+    // Sort and Archived in the filter menu (wizard-ux issue 2124, switch wizard/filter-menu): under the title bar the sort is
+    // only in the filter menu (its Sort), never on Inbox's own row (which still shows under Working).
+    let fmOn = false; try { fmOn = ibTitled && (document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/filter-menu'); } catch (_) {}
+    const sortSel = fmOn ? '' : `<label class="ch-act-sort"><select data-chactorder aria-label="Sort Inbox">${L.ACTIVITY_SORTS.map(([v, l]) => `<option value="${v}"${order === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>`;
     // A box with no chats at all (wizard-ux issue 1731): one deliberate empty state with a way to start a chat.
     const fresh = !(rows || []).length && !(nt?.awake || []).length && !(nt?.later || []).length;
     const empty = fresh ? '<div class="ch-empty ch-act-empty"><b>No chats yet</b><span>Tap + to start one, or tap the orb and talk.</span><button type="button" class="ch-fclear" data-chnew data-chemptynew>New chat</button></div>'
