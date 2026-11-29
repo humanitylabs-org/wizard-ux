@@ -184,6 +184,11 @@ const visible = (page, sel) => page.evaluate(s => [...document.querySelectorAll(
           const box = await page.evaluate(() => { const r = document.querySelector('[data-chats]').getBoundingClientRect(); return { w: r.width, h: r.height }; });
           report[`${tag}.box`] = box;
           assert.ok(box.w >= 410 && box.h >= 860, `full screen (${JSON.stringify(box)})`);
+          // Below Android's visible status bar / camera cutout (the app tells the page its height, AppSessionActivity).
+          const inset = await page.evaluate(() => { window.__wosCutout(32); return new Promise(r => requestAnimationFrame(() => { const c = document.querySelector('[data-chats]').getBoundingClientRect(), t = document.querySelector('[data-chats] [data-chswitch]')?.getBoundingClientRect(); r({ top: c.top, h: c.height, title: t ? t.top : -1 }); })); });
+          report[`${tag}.inset`] = inset;
+          assert.ok(inset.top === 32 && inset.title >= 32 && Math.round(inset.top + inset.h) === 915, `Chats starts below a 32 px status bar (${JSON.stringify(inset)})`);
+          await page.evaluate(() => window.__wosCutout(0));
           const row = await page.evaluate(() => { const r = document.querySelector('[data-chats] [data-chopen="qa-chat-1"]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
           await page.touchscreen.tap(row.x, row.y); await nap(1800);
           const s1 = await state(); report[`${tag}.thread`] = s1;
