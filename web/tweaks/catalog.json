@@ -42,7 +42,8 @@
     "wizard/app-mic-loan",
     "wizard/attention-votes",
     "wizard/thread-no-bar",
-    "wizard/message-menu"
+    "wizard/message-menu",
+    "wizard/inbox-once"
   ],
   "defaults": [],
   "promotedDefaults": [],
