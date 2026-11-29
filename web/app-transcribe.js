@@ -25,7 +25,7 @@ window.WizCore.appParts.transcribe = function ({ FIELDS, OUTBOX, recDone, setVoi
     } catch (_) { return false; }
   }
   window.__wosDictationLanded = id => landed(id);
-  const inserting = new Set(); // takes whose insert is still answering (a sandboxed app field answers later)
+  const inserting = new Map(); // take id -> its insert still answering (a sandboxed app field answers later)
   async function transcribeDictation(blobs, nid, captureId = null) {
     const epoch = V.captureEpoch, target = V.field, ms = V.acc, take = nid || captureId || '';
     const op = V.dictationOp = { blobs, ms, nid, epoch, abort: new AbortController() };
@@ -56,10 +56,15 @@ window.WizCore.appParts.transcribe = function ({ FIELDS, OUTBOX, recDone, setVoi
       const text = words.filter(Boolean).join(' ');
       if (!text) { recDone(nid); target?.release(); V.field = null; setVoice('idle'); txHide(); toast('◌', 'No speech detected · nothing inserted'); return; }
       // A take already being inserted (a second stop or retry of the same id) never inserts again.
-      if (landed(take) || inserting.has(take)) { recDone(nid); target?.release(); V.field = null; if (live()) { setVoice('idle'); txHide(); } return; }
-      if (take) inserting.add(take);
+      // A sandboxed field answers later: wait for that first insert, and finish only once it really landed. If it
+      // did not, this take goes on below like any other (its own field or its copy card), so nothing is lost.
+      const prior = take && inserting.get(take);
+      if (prior && await prior.catch(() => false)) landed(take, true);
+      if (landed(take)) { recDone(nid); target?.release(); V.field = null; if (live()) { setVoice('idle'); txHide(); } return; }
+      const pending = Promise.resolve(FIELDS.insert(target, text));
+      if (take) inserting.set(take, pending);
       let inserted;
-      try { inserted = await FIELDS.insert(target, text); } finally { inserting.delete(take); }
+      try { inserted = await pending; } finally { if (inserting.get(take) === pending) inserting.delete(take); }
       if (inserted) landed(take, true);
       target?.release(); V.field = null;
       if (!inserted) {

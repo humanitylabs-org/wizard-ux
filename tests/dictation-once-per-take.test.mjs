@@ -29,14 +29,14 @@ function fields() {
 }
 function seal(f) { return { el: f.el, doc: f.doc, value: f.el.value, start: f.el.value.length, end: f.el.value.length, changed: false, released: false, release() { this.released = true; } }; }
 // One page load of the phone shell's dictation part. `storage` survives a reload, like localStorage.
-function page(storage, { slow = 0 } = {}) {
+function page(storage, { slow = 0, FIELDS = fields() } = {}) {
   const log = [];
   const localStorage = { getItem: k => (k in storage ? storage[k] : null), setItem: (k, v) => { storage[k] = String(v); } };
   const window = { WizCore: {}, localStorage, WosCancelled: { retainWeb: async () => (log.push('retained'), true) },
     WizConfig: { transcribe: () => new Promise(r => setTimeout(() => r({ text: WORDS }), slow)), voicePrompt: () => '' } };
   vm.runInNewContext(read('web/app-transcribe.js'), { window, setTimeout, clearTimeout, AbortController, Blob, Promise, String, JSON, Object, Date });
   const V = { captureEpoch: 1, acc: 2400, field: null };
-  const T = window.WizCore.appParts.transcribe({ V, FIELDS: fields(), OUTBOX: { TRANSCRIBE_TIMEOUT_MS: 2000, remove: async () => {} },
+  const T = window.WizCore.appParts.transcribe({ V, FIELDS, OUTBOX: { TRANSCRIBE_TIMEOUT_MS: 2000, remove: async () => {} },
     recDone: id => log.push('done:' + id), setVoice: v => log.push('voice:' + v), showDictationCopy: () => log.push('copy'), toast() {}, txHide() {} });
   return { V, log, take: (f, id) => { V.field = f ? seal(f) : null; return T.transcribeDictation([new Blob(['x'.repeat(4000)])], id); } };
 }
@@ -88,4 +88,22 @@ test('a take whose words did not land is not marked, so its copy card still come
   await p.take(null, 'take-e'); // no field: copy card
   assert.ok(p.log.includes('copy'));
   assert.ok(!JSON.parse(storage['wos.dictation-landed.v1'] || '{}')['take-e']);
+});
+
+test('a sandboxed field that answers later: a second stop waits for it and finishes only once the words landed', async () => {
+  const later = v => new Promise(r => setTimeout(() => r(v), 30));
+  for (const first of [true, false]) {
+    const calls = [];
+    const FIELDS = { insert: () => { calls.push('insert'); return calls.length === 1 ? later(first) : true; } };
+    const p = page({}, { FIELDS });
+    const one = p.take(textarea(), 'take-s');
+    await new Promise(r => setTimeout(r, 5)); // the first insert is still answering
+    const two = p.take(textarea(), 'take-s');
+    await new Promise(r => setTimeout(r, 10));
+    assert.ok(!p.log.includes('done:take-s'), 'the take is not released while its first insert is unanswered');
+    await Promise.all([one, two]);
+    // Landed: no second insert. Refused: the second stop inserts it itself, so the words are not lost.
+    assert.deepEqual(calls, first ? ['insert'] : ['insert', 'insert'], `first insert answered ${first}`);
+    assert.ok(p.log.includes('done:take-s'));
+  }
 });
