@@ -90,24 +90,9 @@
    * tells them; newer ones have no such call. */
   try { const n = window.WizardOSNative; if (n && typeof n.assistAttachSwitch === 'function') n.assistAttachSwitch(true); } catch (_) {}
 
-  /* Side button opens the Agent chat (wizard-ux issue 1528, switch wizard/assist-agent-note, off by default). The
-   * corner orb decides at the button press, before any shell page runs, so the shell copies this switch to the Android
-   * app too (assist/AssistNote). An off is applied only once the switches have settled, as above. */
-  const NOTE_SWITCH = 'wizard/assist-agent-note';
-  let noteWas = null;
-  function noteSync() {
-    const n = window.WizardOSNative; if (!n || typeof n.assistNoteSwitch !== 'function') return;
-    let on = false; try { on = (document.documentElement.dataset.tweaks || '').split(' ').includes(NOTE_SWITCH); } catch (_) {}
-    if (!on && !switchesSettled) return;
-    if (on === noteWas) return;
-    noteWas = on; try { n.assistNoteSwitch(on); } catch (_) {}
-  }
-  if (typeof MutationObserver === 'function' && document.documentElement) {
-    new MutationObserver(() => noteSync()).observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] });
-  }
-  window.addEventListener('wos:experience', () => { noteSync(); });
-  setTimeout(() => { switchesSettled = true; noteSync(); }, 5000);
-  noteSync();
+  /* The switch wizard/assist-agent-note (wizard-ux issue 1528) was dropped. Android apps 0.10.64 to 0.10.88 kept a
+   * copy of it, so the main page tells them it is off; newer ones have no such call. */
+  try { const n = window.WizardOSNative; if (n && typeof n.assistNoteSwitch === 'function') n.assistNoteSwitch(false); } catch (_) {}
 
   /* App windows (wizard-os issue 650, on for everyone). In the Android app, a link to a Wizard app (a chat link, a link
    * inside another app, a notification's Open) opens that app's own Android window: the one its home-screen icon
