@@ -110,8 +110,9 @@ window.WizCore.chatsParts.listpaint = function ({ actAllAgents, activityBody, ar
     const hitCount = () => hit.length;
     const coachLine = () => c.coach ? '<span class="ch-coach">Filtered. Tap ✕ to see all chats.</span>' : '';
     const ownerId = owner(w.id), curThread = W[ownerId]?.thread;
-    // The pane sits beside the open thread: its row is marked current (as the sidebar's rows were).
-    chatVars.rowCur = pane && curThread ? String(curThread) : '';
+    // The pane sits beside the open thread: its row is marked current (as the sidebar's rows were). The Desks window's
+    // list pane (id::list) sits beside its thread too, so it marks it the same way (wizard-ux issue 2126).
+    chatVars.rowCur = (pane || /::list$/.test(String(w.id || ''))) && curThread ? String(curThread) : '';
     const drafts = focus ? [] : newDrafts().filter(d => !n || norm(d.text).includes(n));
     c.more = c.more || {};
     const chip = (k, label) => `<span class="ch-chip ${k}" data-chchip="${k}"><i class="ch-fdot ${k === 'status' ? c.filter : 'subject'}"></i>${esc(label)}<button type="button" data-chchipx="${k}" aria-label="Remove filter ${esc(label)}">✕</button></span>`;

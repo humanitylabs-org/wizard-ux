@@ -1260,8 +1260,10 @@ html:root .ch-sheet .ch-sr-why { margin: 0 12px 6px; font-size: .8125rem; line-h
 html:root .ch-sheet-b button[data-rssentfix][aria-pressed="true"] { color: var(--wz-accent); }
 html:root .ch-sheet-b button[data-rssentfix][aria-pressed="true"] svg { stroke: var(--wz-accent); }
 html:root .ch-sheet-b button[data-rssentfix]:disabled { opacity: .55; cursor: progress; }
-/* The thread open beside the list (the AI apps sidebar pane, wizard-ux issue 1966). */
-html:root .ch-list .ch-ib-wrap.cur > .ch-row.ch-ib-row { background: color-mix(in srgb, var(--wz-text) 9%, transparent); }
+/* The thread open beside the list (the AI apps sidebar pane, wizard-ux issue 1966; the Desks window's list pane).
+ * Messenger's selected chat look (wizard-ux issue 2126): an accent-tinted fill, clearly stronger than hover, kept while
+ * hovered or pressed, in the skin's own accent so every skin, light and dark, follows. */
+html:root .ch-list .ch-ib-wrap.cur > .ch-row.ch-ib-row, html:root .ch-list .ch-ib-wrap.cur > .ch-row.ch-ib-row:is(:hover, :active) { background: color-mix(in srgb, var(--wz-accent, var(--violet-2)) 16%, transparent); }
 /* New chat quick links (wizard-ux issue 1965, on for everyone; switch wizard/new-chat-chips removed): a short row of chips right above the message box of a new, empty chat.
  * They wrap rather than hide one off screen when a narrow phone or a wide font can't fit them on one line. */
 html:root .ch-quick { flex: 0 0 auto; display: flex; flex-wrap: wrap; gap: 6px; padding: 6px 10px 8px; box-sizing: border-box; }
