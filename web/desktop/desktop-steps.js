@@ -294,7 +294,7 @@ window.WizCore.desktopParts.steps = function ({ $, $$, ago, APP, appOf, APPS, C,
       const cid = e.target.closest('[data-chats]')?.dataset.chats; if (cid && CHATS.click(e, cid)) { syncChatsPane(id); return; }
     }
   });
-  stage.addEventListener('dblclick', e => { if (e.target.closest('.wbar') && !e.target.closest('[data-wact]') && !e.target.closest('.win.hud')) toggleMono(); });
+  stage.addEventListener('dblclick', e => { if (e.target.closest('.wbar') && !e.target.closest('[data-wact]') && !e.target.closest('.win.hud, .win.twin')) toggleMono(); });
   CHATS.bind(stage);
   // List pane search lives on the ::list window; keep thread selection painted after it re-renders.
   stage.addEventListener('input', e => { if (e.target.matches('[data-chsearch]')) { const id = e.target.closest('.win')?.dataset.win; if (id) syncChatsPane(id); } });

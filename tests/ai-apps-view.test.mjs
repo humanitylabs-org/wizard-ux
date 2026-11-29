@@ -2653,7 +2653,7 @@ test('desktop route reports a focused app when Chats shares its workspace', () =
   const desktopVars = { W, ws: [{ id: 'desk-1', wins: ['chat', 'claude'], focus: 'claude', mono: false }], cur: 0, homeOpen: false };
   const { adapter } = desktopBoot({
     desktopVars,
-    focused: () => W[desktopVars.ws[desktopVars.cur].focus],
+    focused: () => W[desktopVars.ws[desktopVars.cur].focus], focusedDesk: () => W[desktopVars.ws[desktopVars.cur].focus],
     mainChats: w => w?.app === 'chats', panelWin: () => null, panelWins: () => [], panelKind: () => null,
   });
   const route = adapter.route();

@@ -1590,6 +1590,11 @@
       "classification": "adapter",
       "reason": "Desktop shell part moved out of desktop/desktop.js (issue 1665, shared values through accessors): tiling windows, full screen and the floating panel."
     },
+    "desktop/desktop-twin.js": {
+      "shell": "desktop",
+      "classification": "adapter",
+      "reason": "Desktop shell part (wizard-ux issue 2087, switch wizard/twin-panels): Chats and the phone's Messenger slot app as phone-width panels on the desktop's left and right edges. The phone already has both as its two main sections (app-sections.js)."
+    },
     "desktop/desktop-voicekeys.js": {
       "shell": "desktop",
       "classification": "adapter",

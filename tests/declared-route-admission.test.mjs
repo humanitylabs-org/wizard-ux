@@ -174,7 +174,7 @@ test('desktop: a spoken route opens through openApp with the setup sheet; held t
   const ctx = {
     window: { WosAppSetup: { gate: (a, r) => { gated.push(a.id); resume = r; return true; } } },
     newWin: (obj, opts) => { made.push({ obj, opts }); return { id: 'n1' }; },
-    findWin: fn => existing && fn(existing) ? existing : null, focusWin: id => focused.push(id), framePage: (w, rel) => paged.push([w.id, rel]),
+    findWin: fn => existing && fn(existing) ? existing : null, twinOpenApp: () => false, focusWin: id => focused.push(id), framePage: (w, rel) => paged.push([w.id, rel]),
     hostedOpenable: id => id === 'wizard-music' ? { id, kind: 'wizard', url: '/wizard-music/' } : null,
     appAt: rel => rel.startsWith('/wizard-music/') ? { id: 'wizard-music' } : null, CHATS: {}, ws: [],
   };
