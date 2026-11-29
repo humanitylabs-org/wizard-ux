@@ -102,3 +102,38 @@ test('the switch is a catalogued, linked, off-by-default no-op package', () => {
   assert.equal(m.id, 'wizard/reply-card-buttons'); assert.deepEqual(m.issues, ['humanitylabs-org/wizard-os#1071']);
   assert.ok(cat.tweaks.includes('wizard/reply-card-buttons')); assert.ok(!cat.defaults.includes('wizard/reply-card-buttons'));
 });
+
+test('action buttons (wizard/reply-actions): a repaint keeps the folded copy\'s own key and puts focus back on the row that had it (Codex P2)', async () => {
+  const docEl = { dataset: { tweaks: 'wizard/reply-actions wizard/reply-card-buttons' } }, focused = [];
+  const ctx = { URL, Intl, Date, JSON, Promise, Map, Set, navigator: {}, setTimeout, clearTimeout, CSS: { escape: s => String(s) },
+    location: { origin: 'https://box.example', href: 'https://box.example/' }, addEventListener() {}, WizLive: { agentOf: () => '' },
+    document: { documentElement: docEl, activeElement: null, addEventListener() {} },
+    fetch: (url, init = {}) => init.method === 'POST' ? new Promise(() => {}) : Promise.resolve({ ok: true, json: async () => ({ actions: [] }) }) };
+  ctx.window = ctx; modelContext(ctx); vm.createContext(ctx);
+  vm.runInContext(read('web/core/chat-kit.js'), ctx); vm.runInContext(read('web/core/action-cards.js'), ctx);
+  const A = ctx.WosActionCards;
+  const content = long + '\n\n' + `[WIZARD_BUTTONS_V1]${JSON.stringify({ group: 'Likes', buttons: [{ id: 'send', label: 'Send likes to YouTube', action: { app: 'youtube-music', tool: 'likes_send', args: {} } }, { id: 'keep', label: 'Keep likes private' }] })}[/WIZARD_BUTTONS_V1]`;
+  const [tn] = ctx.WosChat.parseRows([{ id: 7, role: 'assistant', timestamp: 2, content }]);
+  const picks = A.replyPicks([tn], 'qa-sid');
+  const full = A.replyHtml('', tn.a.buttons, () => '', picks), quick = full.replace(/data-morph-key="rb:/g, 'data-morph-key="rbq:');
+  // Two rows of the same group on the page, the folded copy first (as in the thread), each in its own parent.
+  const node = (html, parent, name) => {
+    const n = { name, parentNode: parent, dataset: { rbSid: 'qa-sid', rbMsg: '7', rbGroup: 'Likes', morphKey: /data-morph-key="([^"]+)"/.exec(html)[1] },
+      get outerHTML() { return html; }, set outerHTML(v) { parent.children[parent.children.indexOf(n)] = node(v, parent, name + "'"); },
+      contains: el => el?.row === n, querySelector: q => { const id = /data-rb="([^"]+)"/.exec(q)?.[1]; return id ? { row: n, dataset: { rb: id }, focus() { focused.push(n.name); } } : null; } };
+    return n;
+  };
+  const pa = { children: [] }, pb = { children: [] };
+  pa.children.push(node(quick, pa, 'quick')); pb.children.push(node(full, pb, 'full'));
+  ctx.document.querySelectorAll = () => [pa.children[0], pb.children[0]];
+  ctx.document.querySelector = q => pa.children[0].querySelector(q); // what a page-wide lookup finds first: the folded copy
+  const btn = pb.children[0].querySelector('[data-rb="send"]'); ctx.document.activeElement = btn;
+  const box = { dataset: { rbMsg: '7', rbGroup: 'Likes' }, classList: { contains: c => c === 'ch-rb-acts' } };
+  const tapped = { dataset: { rb: 'send' }, textContent: 'Send likes to YouTube', disabled: false, hasAttribute: a => a === 'data-rb-act', getAttribute: () => 'false', closest: q => (q === '.ch-rb' ? box : null) };
+  assert.equal(A.replyTap(tapped, { sid: 'qa-sid', send: async () => ({}), repaint() {} }), true);
+  await new Promise(r => setTimeout(r, 0));
+  assert.match(pa.children[0].outerHTML, /data-morph-key="rbq:7:Likes"/, 'the folded copy keeps its own key');
+  assert.match(pb.children[0].outerHTML, /data-morph-key="rb:7:Likes"/, 'the full reply keeps its key');
+  assert.match(pa.children[0].outerHTML, /aria-busy="true"/, 'both copies show the running action');
+  assert.deepEqual(focused, ["full'"], 'focus comes back to the visible row that had it, never the folded copy');
+});
