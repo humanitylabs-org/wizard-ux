@@ -1,6 +1,7 @@
 'use strict';
 // Working chats wait in Sent (wizard-ux issue 2123, switch wizard/working-in-sent), in a real browser. Disposable
-// synthetic transport only. Phone 412x915 and the Classic desktop Chats list (1440x960). Threads:
+// synthetic transport only. Phone 412x915, the Classic desktop Chats list and the AI apps desktop's Chats sidebar (the
+// same shared list, 1440x960). Threads:
 //   qa-run    he sent into it and it is working now (a Sent row, state running)
 //   qa-watch  a run the agent started itself (no Sent row), working now
 //   qa-mac    he asked, it answered (done)        qa-alert  a scheduled report he didn't start (done)
@@ -14,7 +15,7 @@ const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const repo = path.resolve(__dirname, '..'), origin = process.env.QA_ORIGIN || 'https://chats-working-in-sent-2123.test', prefix = '/wizard-os-home/';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'chats-working-in-sent-evidence');
-const SHELLS = (process.env.QA_SHELLS || 'phone,classic').split(','), SW = (process.env.QA_SWITCH || 'on') === 'on';
+const SHELLS = (process.env.QA_SHELLS || 'phone,classic,aiapps').split(','), SW = (process.env.QA_SWITCH || 'on') === 'on';
 fs.mkdirSync(out, { recursive: true });
 const now = Date.now(), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms)), M = 60e3;
 const fyi = ask => ({ state: 'fyi', ask });
@@ -49,7 +50,7 @@ const report = { origin, web, cases: [] };
         await context.addInitScript(({ shell, mix }) => {
           if (window !== top) return;
           if (sessionStorage.getItem('qaBoot')) return; sessionStorage.setItem('qaBoot', '1');
-          for (const [k, v] of Object.entries({ 'wos.shell': shell === 'phone' ? 'phone' : 'desktop', 'wux.shell': shell === 'phone' ? 'phone' : 'desktop', 'wos.desktop-view.v1': 'classic', 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.welcome.v1': 'done', 'wos.skin': 'nebula',
+          for (const [k, v] of Object.entries({ 'wos.shell': shell === 'phone' ? 'phone' : 'desktop', 'wux.shell': shell === 'phone' ? 'phone' : 'desktop', 'wos.desktop-view.v1': shell === 'aiapps' ? 'ai-apps' : 'classic', 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.welcome.v1': 'done', 'wos.skin': 'nebula',
             'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix }) })) localStorage.setItem(k, v);
         }, { shell, mix });
         await context.route('**/*', async r => {
@@ -90,7 +91,8 @@ const report = { origin, web, cases: [] };
         await page.goto(origin + prefix + (phone ? 'index.html?phone' : 'desktop.html'));
         await page.waitForFunction(() => (window.__wux || window.__wos) && !window.WosWelcome?.active && window.WosExperience?.state.tweaks.length && !window.WosExperience.state.busy);
         await page.addStyleTag({ content: '#wosWelcome{display:none!important}' });
-        if (phone) await page.evaluate(() => __wos.openSheet('inbox')); else await page.evaluate(() => __wux.openChatsList());
+        if (shell === 'aiapps') { await page.waitForFunction(() => document.documentElement.dataset.layout === 'ai-apps', null, { timeout: 15000 }); await nap(3000); await page.screenshot({ path: path.join(out, `${stem}-0-aiapps.png`) }); }
+        else if (phone) await page.evaluate(() => __wos.openSheet('inbox')); else await page.evaluate(() => __wux.openChatsList());
         entry.tweakOn = await page.evaluate(() => (document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/working-in-sent'));
         assert.equal(entry.tweakOn, SW, 'switch worn as asked');
         const vis = sel => page.locator(sel).filter({ visible: true }).first();
