@@ -479,7 +479,7 @@
       "where": "Settings › Appearance › Try new features › Chats header like TG style"
     },
     "wizard/filter-menu": {
-      "help": "Only Catch me up up top; sort and Archived in Filter.",
+      "help": "Sort and Archived move to Filter.",
       "where": "Settings › Appearance › Try new features › Sort and Archived in the filter menu"
     },
     "wizard/thread-no-bar": {
