@@ -1,0 +1,9 @@
+/* Copy, Share and Reply on long-press (wizard-ux issue 2122): only the time shows under a message. The buttons stay in
+ * the page for the message menu (core/chats-bind.js msgMenu) and for a keyboard: Tab still reaches them, and the
+ * focused one shows. Regenerate (its own switch) and Retry on a message that was not sent stay as they are. */
+html[data-tweaks~="wizard/message-menu"] .ch-msgs .msg > .mmeta > :is([data-mcopy], [data-mshare], [data-mquote]):not(:focus-visible) {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;
+}
+html[data-tweaks~="wizard/message-menu"] .ch-msgs .msg.ch-mmenu-on > .bub {
+  outline: 2px solid color-mix(in srgb, var(--wz-accent, #8b7cff) 55%, transparent); outline-offset: 4px; border-radius: 12px;
+}
