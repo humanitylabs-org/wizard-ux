@@ -338,6 +338,7 @@
       "where": "Settings › Appearance › Try new features › Short answer first; its options show under it when on"
     },
     "miguel/now-playing": {
+      "help": "Moving bars on a playing app's icon in the AI apps view; tap them to pause. Option+P pauses or plays the last one.",
       "where": "Settings › Appearance › Try new features › Now playing"
     },
     "miguel/calm-offline": {
@@ -374,7 +375,7 @@
       "where": "Settings › Appearance › Try new features › Archive stays archived"
     },
     "wizard/header-actions": {
-      "help": "Archive and Snooze at the open chat's top right; no Archive icon on list rows.",
+      "help": "Archive and Snooze at an open chat's top right, not on each row.",
       "where": "Settings › Appearance › Try new features › Archive and Snooze at the top"
     },
     "wizard/reply-card": {
