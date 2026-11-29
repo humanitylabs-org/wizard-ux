@@ -349,7 +349,7 @@
       "where": "Settings › Appearance › Try new features › Skins are look only"
     },
     "wizard/update-bug-reports": {
-      "help": "A failed app or WizardOS update files a bug for the team (box, versions, step, error); your notification says so.",
+      "help": "A failed update files a bug for the team (box, versions, step, error); your notification says so.",
       "where": "Settings › Appearance › Try new features › Tell the team about failed updates"
     },
     "wizard/link-token-repair": {
@@ -360,7 +360,7 @@
       "where": "Settings › Chats & app screens › Notifications › Notifications in Chats (on for everyone)"
     },
     "miguel/ai-apps": {
-      "help": "The AI apps view: chats in a left sidebar (folds to a rail), the chat in a centred column, apps on the right.",
+      "help": "AI apps view: chats in a left sidebar (folds to a rail), the chat centred, apps on the right.",
       "where": "desktop: Settings › Appearance › Shell view › AI apps (the standard desktop view; Desks is the other choice)",
       "when": "desktop only"
     },
@@ -373,7 +373,7 @@
       "where": "Settings › Appearance › Try new features › Archive and Snooze at the top"
     },
     "wizard/attention-votes": {
-      "help": "Vote at a chat's end; nothing moves.",
+      "help": "A vote, not an action.",
       "where": "Settings › Appearance › Try new features › Didn't need me tap"
     },
     "wizard/single-agent-names": {
@@ -413,7 +413,7 @@
       "where": "Settings › Appearance › Try new features › Try new features in groups"
     },
     "wizard/reply-card-buttons": {
-      "help": "A folded long reply shows its quick reply buttons under its summary, no Show more needed.",
+      "help": "A folded long reply shows its quick reply buttons under its summary.",
       "where": "Settings › Appearance › Try new features › Reply buttons on the folded reply"
     },
     "wizard/feature-counts-privacy": {
@@ -433,7 +433,7 @@
       "where": "Settings › Appearance › Try new features › Buttons that tick things off in apps"
     },
     "wizard/skins-look-only": {
-      "help": "Skins become a look only: only feature switches decide what runs. Off brings your skin's own choices back.",
+      "help": "Skins are a look only; feature switches decide what runs. Off restores your skin's choices.",
       "where": "Settings › Appearance › Try new features › Skins are look only"
     },
     "wizard/smart-inbox": {
@@ -459,6 +459,10 @@
     "wizard/lazy-desk-frames": {
       "help": "Apps load once their desk shows.",
       "where": "Settings › Appearance › Try new features › Load apps when their desk is shown"
+    },
+    "wizard/app-mic-loan": {
+      "help": "Apps use the mic while a meeting records.",
+      "where": "Settings › Appearance › Try new features › Apps can borrow the meeting mic"
     }
   },
   "screenOrder": [
