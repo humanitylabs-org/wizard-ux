@@ -373,6 +373,10 @@
       "help": "Back on your send or an agent post.",
       "where": "Settings › Appearance › Try new features › Archive stays archived"
     },
+    "wizard/header-actions": {
+      "help": "Archive and Snooze at the open chat's top right; no Archive icon on list rows.",
+      "where": "Settings › Appearance › Try new features › Archive and Snooze at the top"
+    },
     "wizard/reply-card": {
       "help": "Long replies open with one card: Needs you, full summary, one Mark done, Show more.",
       "where": "Settings › Appearance › Try new features › One reply card"
