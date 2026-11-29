@@ -335,6 +335,7 @@
       "where": "Settings › Appearance › Try new features › Short answer first; its options show under it when on"
     },
     "miguel/now-playing": {
+      "help": "Moving bars on the icon of an app playing audio or video; tap them to pause. Option+P pauses or plays on desktop.",
       "where": "Settings › Appearance › Try new features › Now playing"
     },
     "miguel/calm-offline": {
@@ -369,6 +370,10 @@
     "wizard/archive-hold": {
       "help": "Back on your send or an agent post.",
       "where": "Settings › Appearance › Try new features › Archive stays archived"
+    },
+    "wizard/chat-avatars": {
+      "help": "Each chat shows an emoji for its subject.",
+      "where": "Settings › Appearance › Try new features › Subject avatars in Chats"
     },
     "wizard/reply-card": {
       "help": "Long replies open with one card: Needs you, full summary, one Mark done, Show more.",
