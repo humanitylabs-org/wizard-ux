@@ -112,11 +112,12 @@
   let hud = store.get('hud', null);
   if (!hud || typeof hud !== 'object' || typeof hud.id !== 'string' || W[hud.id]?.app !== 'chats' || ws.some(d => Array.isArray(d?.wins) && d.wins.includes(hud.id))) hud = null;
   else hud = { ...HUD_DEF, ...hud, open: true };
-  /* Twin panels (switch wizard/twin-panels, wizard-ux issue 2087): Chats docked on the left and the Messenger slot app
-   * on the right, each at phone width over every desk, Home and layout, the desktop showing between them. Like the
-   * HUD, their two windows live outside the desks (never tiled, never synced); desktop/desktop-twin.js shows them. */
-  const TWIN = 'wizard/twin-panels';
-  const twinOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(TWIN); } catch (_) { return false; } };
+  /* The Chats + Messenger view (switch wizard/chats-messenger-view, wizard-ux issue 2119; it replaced the twin panels of
+   * issue 2087): Desks with Chats docked as a column on the left and the Messenger slot app on the right, the desk in
+   * between. Only in that view (html[data-desk-view], core/experience.js), never over AI apps or Desks. Like the HUD,
+   * the two windows live outside the desks (never tiled, never synced); desktop/desktop-twin.js shows them. */
+  const TWIN = 'wizard/chats-messenger-view';
+  const twinOn = () => { try { const r = document.documentElement; return r.dataset.deskView === 'chats-messenger' && (r.dataset.tweaks || '').split(' ').includes(TWIN); } catch (_) { return false; } };
   const twin = (() => {
     const s = store.get('twin', null) || {}, free = (id, app) => typeof id === 'string' && id !== hud?.id && W[id]?.app === app && !ws.some(d => Array.isArray(d?.wins) && d.wins.includes(id));
     return { left: free(s.left, 'chats') ? s.left : null, right: free(s.right, 'frame') ? s.right : null, open: { left: !!s.open?.left, right: !!s.open?.right }, full: s.full === 'left' || s.full === 'right' ? s.full : '' };
@@ -191,7 +192,7 @@
   let homeOpen = store.get('homeOpen', false) === true;
   // The keyboard in the heads-up chat makes it the window in front for keys, voice and chat actions.
   function hudHasFocus() { return !!hud?.open && !!W[hud.id] && !!document.getElementById('hudLayer')?.contains(document.activeElement); }
-  // The keyboard in a twin panel (wizard/twin-panels) makes its window the one in front; focusedDesk ignores them.
+  // The keyboard in a twin panel (wizard/chats-messenger-view) makes its window the one in front; focusedDesk ignores them.
   const twinFocusW = () => { const ae = document.activeElement, el = ae?.closest?.('#twinLayer > .win'); return el && twinShown(el.dataset.win) ? W[el.dataset.win] || null : null; };
   const focusedDesk = () => hudHasFocus() ? W[hud.id] : (globalThis.WosSkinHost?.panelMode && panelWin()) || (homeOpen ? null : W[ws[cur].focus] || null);
   const focused = () => twinFocusW() || focusedDesk();
@@ -248,7 +249,7 @@
   /* Window titles, private agent names and opening a new window; desktop/desktop-windows.js. */
   const { canLeave, closedWins, closeWin, newWin, rememberClosed, removeWin, reopenClosed, viewContext, winTitle, bindLate: windowsLate } = window.WizCore.desktopParts.windows({ agentApp, agentWin, appOf, C, CHATS, desktopVars, freshDesk, LIVE, OUTBOX, panelDeskApp, panelHas, render, save, store, threadShown, toast, twinHas, uid, wsOf });
   sideviewLate({ closeWin, newWin, viewContext, winTitle });
-  /* Twin panels (wizard/twin-panels, wizard-ux issue 2087): Chats left, Messenger right; desktop/desktop-twin.js. */
+  /* The Chats + Messenger view (wizard/chats-messenger-view, wizard-ux issue 2119): Chats left, Messenger right; desktop/desktop-twin.js. */
   const { twinBack, twinBar, twinFocus, twinHide, twinMount, twinNew, twinOpen, twinOpenApp, twinThread, bindLate: twinLate } = window.WizCore.desktopParts.twin({ $$, APP, APPS, appOf, CHATS, desktopVars, esc, ico, mountWin, render, save, stage, toast, twin, twinOn, uid, winTitle });
   /* ⌥Z: back to where you were just before (window, desk or Home); again flips back. Like Omarchy's last workspace. */
   let spotNow = null, spotPrev = null, spotQ = false;
@@ -337,7 +338,7 @@
   }
   let afterRender = null; // Settings' window hosts the one Settings panel (set below, once it exists)
   /* Tiling windows, full screen and the floating panel; desktop/desktop-tiling.js. */
-  const { clampN, hudBack, hudBar, hudClose, hudDock, hudFocus, hudKey, hudMount, hudOn, hudPaint, layout, paintFocus, PANEL_BACK, panelBack, panelBar, panelClose, panelDeskClose, panelDock, panelEsc, panelForward, panelKind, panelLayerEl, panelMode, panelMount, panelOpen, panelQuit, panelRunning, panelSnap, panelThreadLeft, bindLate: tilingLate } = window.WizCore.desktopParts.tiling({ $, $$, barHtml, C, canLeave, CHATS, desktopVars, esc, findWin, focused, focusInside, freshDesk, HUD_DEF, HUD_GAP, HUD_MIN, hudHasFocus, hudLayerEl, ico, listWin, mainChats, MOD, mountWin, newWin, noteSpot, panelAppW, panelChat, panelDeskApp, panelDeskRep, panelHas, panelListW, panelParkedW, panelReps, panelSlot, panelWin, panelWins, rememberClosed, removeWin, render, save, splitOf, stage, store, syncChatsPane, threadShown, toast, toggleMono, uid, winEl, winTitle, wsEl, wsOf });
+  const { clampN, hudBack, hudBar, hudClose, hudDock, hudFocus, hudKey, hudMount, hudOn, hudPaint, layout, paintFocus, PANEL_BACK, panelBack, panelBar, panelClose, panelDeskClose, panelDock, panelEsc, panelForward, panelKind, panelLayerEl, panelMode, panelMount, panelOpen, panelQuit, panelRunning, panelSnap, panelThreadLeft, bindLate: tilingLate } = window.WizCore.desktopParts.tiling({ $, $$, barHtml, C, canLeave, CHATS, desktopVars, esc, findWin, focused, focusInside, freshDesk, HUD_DEF, HUD_GAP, HUD_MIN, hudHasFocus, hudLayerEl, ico, listWin, mainChats, MOD, mountWin, newWin, noteSpot, panelAppW, panelChat, panelDeskApp, panelDeskRep, panelHas, panelListW, panelParkedW, panelReps, panelSlot, panelWin, panelWins, rememberClosed, removeWin, render, save, splitOf, stage, store, syncChatsPane, threadShown, toast, toggleMono, twinOn, uid, winEl, winTitle, wsEl, wsOf });
   windowsLate({ hudClose, panelClose, panelDeskClose, panelOpen });
   resizeLate({ clampN, hudBar, hudFocus, layout, paintFocus, PANEL_BACK, panelBar, panelSnap });
   listsLate({ panelForward, panelThreadLeft });

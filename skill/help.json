@@ -248,7 +248,7 @@
       }
     },
     "updates": {
-      "help": "WizardOS (server): installed version, up to date or not. Updates: Automatic installs at night, not mid-chat; Ask me waits for Install. Channel: For everyone gets releases tested for 3 days; For testers gets every release at once and shows Try new features. A ready update shows Install at the top of Settings. Wizard for Mac adds a Mac group: its version, up to date or not, Check for updates, a download in progress, Update and restart (never while recording), or Download when a release must be downloaded from the website.",
+      "help": "WizardOS (server): installed version, up to date or not. Updates: Automatic installs at night, not mid-chat; Ask me waits for Install. Channel: For everyone gets releases tested for 3 days; For testers gets every release at once and shows Try new features. A ready update shows Install at the top of Settings. Wizard for Mac adds a Mac group: its version, Check for updates, a download in progress, Update and restart (never while recording), or Download when a release must come from the website.",
       "controls": {
         "WizardOS (server) {version}": "the installed server version",
         "Updates": null,
@@ -392,9 +392,9 @@
       "help": "Both chat apps share one look.",
       "where": "Settings › Appearance › Try new features › Chats and Messenger as a matched pair"
     },
-    "wizard/twin-panels": {
-      "help": "Desktop: Chats left, Messenger right.",
-      "where": "Settings › Appearance › Try new features › Chats and Messenger side by side"
+    "wizard/chats-messenger-view": {
+      "help": "Desktop: a third view, Chats left, Messenger right.",
+      "where": "Settings › Appearance › Shell view › Chats + Messenger"
     },
     "wizard/reply-card": {
       "help": "Long replies open with one card: Needs you, full summary, one Mark done, Show more.",
@@ -456,6 +456,10 @@
       "help": "Catch me up, Archived, search up top.",
       "where": "Settings › Appearance › Try new features › Chats header like TG style"
     },
+    "wizard/thread-no-bar": {
+      "help": "Chat fills the phone.",
+      "where": "Settings › Appearance › Try new features › Hide the bottom bar in an open chat"
+    },
     "wizard/lazy-desk-frames": {
       "help": "Apps load once their desk shows.",
       "where": "Settings › Appearance › Try new features › Load apps when their desk is shown"
@@ -501,7 +505,7 @@
     },
     "view:chats": {
       "name": "Chats",
-      "help": "Your agent chats, in sections: Errors, Working, Saved, Ready, Yesterday, Past week, Snoozed, Archive (By day), or Working, Ready, Snoozed, Archive (By status, in the Filter sheet). The title bar names the bottom tab (Inbox with its count, Tags or Sent), with Search and Filter as icons; the sort (Newest first, Oldest first, Needs you first) is in the Filter sheet. + New chat. Hold or right-click a chat for Pin, Rename, Mark unread, Snooze, Archive / Restore.",
+      "help": "Your agent chats, in sections: Working, Inbox, Snoozed, Archived. The title names the view (Inbox with its count, Tags, Sent; tap it to switch); Search and Filter are icons, the sort is in the Filter sheet. + New chat. Hold or right-click a chat for Pin, Rename, Mark unread, Snooze, Archive / Restore.",
       "desktop": "AI apps view: the chats sidebar on the left (search ⌥K, + New chat ⌥N); Desks view: the Inbox count in the top bar (⌥I)",
       "phone": "Chats in the bottom bar, or hold the orb and say 'chats'"
     },
