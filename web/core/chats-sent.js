@@ -237,8 +237,9 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
   function sentClick(e, id, w) {
     if (!w || w.thread) return false;
     const t = e.target.closest('[data-chtab]'); if (t) { sentGo(w, t.dataset.chtab); return true; }
-    // The title's ▾ (wizard-ux#1957): the shell's switcher sheet.
-    if (e.target.closest('[data-chswitch]')) { window.WizCore?.chatsSwitcher?.open?.('title'); return true; }
+    // The title's ▾ (wizard-ux#1957): the shell's switcher sheet (on the desktop a popover under this title, for this
+    // window: wizard-ux#2097).
+    const pk = e.target.closest('[data-chswitch]'); if (pk) { window.WizCore?.chatsSwitcher?.open?.('title', { w, sw: switcher, anchor: pk }); return true; }
     // TG style list header (wizard-ux issue 2082): the Archived chats button opens the Archived view (Back: Inbox).
     if (e.target.closest('[data-chtgarch]')) { csGo(w, 'archived'); return true; }
     if (e.target.closest('[data-chsentmore]')) { LIVE.sentLog?.more?.().then(sentRepaint, () => toast('!', 'Couldn’t read older ones', 2400)); return true; }
@@ -289,7 +290,8 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
    * loaded and on) the main agent's list draws no bottom tabs: its title names the view it shows (Inbox, Sent, Archived,
    * a tag's emoji and name, another agent) with a ▾, and a tap on it opens the shell's switcher sheet. The sheet lists
    * csViews and switches with csGo. The Tags page is no destination there: its tags and agents are in the sheet, a tag
-   * opens its own list (today's Tags › tag feed), and Back from it goes to Inbox. Desktop and tablet keep the tabs. */
+   * opens its own list (today's Tags › tag feed), and Back from it goes to Inbox. The desktop has it too (wizard-ux#2097,
+   * James: "the same UX as mobile"): app-chatsswitch.js's desktop part opens the same sheet as a popover. */
   function csOn(w) {
     try { if (!window.WizCore?.chatsSwitcher?.on?.()) return false; } catch (_) { return false; }
     // The main agent's own list (an agent's list opened from the sheet focuses that agent, but is still this window).

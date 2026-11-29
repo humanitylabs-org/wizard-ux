@@ -167,6 +167,7 @@ Settings › Appearance › Try new features lists unfinished features to try, A
 - **Bottom app bar on desktop**: Apps bar at the bottom on any width.
 - **Buttons that tick things off in apps**: Reply buttons that tick something off in an app (a checklist step) with no agent reply; a failure shows Retry.
 - **Calm offline card**: The can't-reach-your-Wizard card shows one dotted path (Internet · Tailscale · Wizard), one short next step and a small Check again with the automatic re-check time.
+- **Chats and Messenger side by side**: Desktop: Chats left, Messenger right.
 - **Chats header like TG style**: Catch me up, Archived, search up top.
 - **Chats sized like TG style**: TG sizes and bubbles.
 - **Chats tabs at the top**: Inbox, Sent and Tags tabs on top.
@@ -189,13 +190,13 @@ Settings › Appearance › Try new features lists unfinished features to try, A
 - **Skins are look only**: Skins become a look only: only feature switches decide what runs. Off brings your skin's own choices back.
 - **Smart inbox: only what needs you**: Inbox: only what blocks you.
 - **Subject avatars in Chats**: Each chat shows an emoji for its subject.
-- **Tell the team about failed updates**: A failed app or WizardOS update files a bug for the team (box, versions, step, error) with this box's GitHub login; your notification says so.
+- **Tell the team about failed updates**: A failed app or WizardOS update files a bug for the team (box, versions, step, error); your notification says so.
 - **Try new features in groups**: Groups this list by area and app.
 - **Why a reply failed**: When a reply fails and Wizard knows why (subscription ended, usage limit, signed out, network), Chats > Errors and the thread say so plainly, with Choose another model first when Retry can't work.
 
 Switches that are ordinary settings or views, not tester switches:
 - **Notifications in Chats**: Chats is the inbox: Notifications’ alerts and every app with an inbox feed are yellow threads in Chats, labelled with their app; several from one app fold into one row. They open in the chat window with Open, Done, Snooze and Resolve this (the rest from that app listed under, with Done all); done ones under Archive. Where: Settings › Chats & app screens › Notifications › Notifications in Chats (on for everyone).
-- **Different shell view - AI apps**: The AI apps view: chats in a left sidebar that folds to a slim rail, the chat in a centred column, your apps in a right column; an app opens beside the chat. Where: desktop: Settings › Appearance › Shell view › AI apps (the standard desktop view; Desks is the other choice). (desktop only).
+- **Different shell view - AI apps**: The AI apps view: chats in a left sidebar (folds to a rail), the chat in a centred column, apps on the right. Where: desktop: Settings › Appearance › Shell view › AI apps (the standard desktop view; Desks is the other choice). (desktop only).
 
 No longer switches (owners and old chats may still name them):
 - **Catch me up clears Sent**: on for everyone, any age.

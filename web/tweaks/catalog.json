@@ -38,6 +38,7 @@
     "wizard/header-model",
     "wizard/tg-sizing",
     "wizard/tg-list-header",
+    "wizard/twin-panels",
     "wizard/lazy-desk-frames"
   ],
   "defaults": [],

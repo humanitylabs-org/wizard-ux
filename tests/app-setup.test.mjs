@@ -105,7 +105,7 @@ function launcher(file) {
     window: { WosAppSetup: { init: o => inits.push(o), gate: (a, open, o) => { gates.push({ a, open, o }); log.push('gate:' + a.id); return 'gated'; } } },
     openingEnd: id => log.push('openingEnd:' + id), closeSheets() {}, framePage() {}, renderDesk() {}, go: () => true,
     placeApp: (match, w) => { log.push('window:' + w.appId); }, newWin: w => log.push('window:' + w.appId), findWin: () => null, focusWin() {},
-    focusedWin: () => ({ appId: 'notes' }), focused: () => ({ appId: 'notes' }), CHATS: { views: { defaultId: () => 'c', providerFor: () => 'c' } } });
+    focusedWin: () => ({ appId: 'notes' }), focused: () => ({ appId: 'notes' }), twinOpenApp: () => false, CHATS: { views: { defaultId: () => 'c', providerFor: () => 'c' } } });
   const init = phone ? "  window.WosAppSetup?.init({ getApp: id => APP[id], isFront: id => focusedWin()?.appId === id });" : "  window.WosAppSetup?.init({ getApp: id => APP[id], isFront: id => focused()?.appId === id });";
   assert.ok(src.includes(init), file);
   vm.runInContext(init + '\n' + sliceFn(src, phone ? '  function openApp(a, extra = {}, opts = {}) {' : '  function openApp(a, opts = {}) {') + '\nthis.openApp = openApp;', ctx);

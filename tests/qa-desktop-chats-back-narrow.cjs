@@ -4,10 +4,11 @@
 // chats. It either takes them back to the channels or the chats list, wherever is one level above where they were
 // last."). Real browser, AI apps desktop, Channels on, two skins, widths 1440 / 760 / 600, the disposable synthetic
 // transport of tests/qa-desktop-channel-back-view.cjs (no box is read or written). Per width:
-//   - a chat from the list: "‹ Activity" in its header only where the list is not beside it (600; full screen at 1440);
+//   - a chat from the list: "‹ Inbox" (the list's name since wizard-ux#2097) in its header only where the list is not beside it (600; full screen at 1440);
 //     Back (button, then Esc) closes it and shows the list over the page; Esc again closes the list; the root stays.
-//   - a channel: its feed "‹ Channels" where the list is not beside; a post in it "‹ # Launch" at every width; Back
-//     there is the feed; Back on the feed is the channel list. The page never navigates.
+//   - a channel: its feed "‹ Inbox" where the list is not beside; a post in it "‹ # Launch" at every width; Back
+//     there is the feed; Back on the feed is the Inbox list (the tag is picked from the title ▾ since wizard-ux#2097).
+//     The page never navigates.
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
 const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
@@ -102,13 +103,13 @@ const report = { origin, web, cases: [] };
         // ('none') after it; Back shows the list again in place (no list over the page), and at the list it stays
         const oneW = width < 1100, over = oneW ? 'full' : 'over';
         const showList = async () => { const v = await side(); if (v !== 'open' && v !== 'full') { await vis(oneW ? '.aad-cback, .aad-oneback' : '.aad-rtog').click(); await nap(500); } };
-        // 1. A chat from the list (Activity).
+        // 1. A chat from the list (Inbox).
         await showList();
         await vis(`.aad-side [data-chopen="qa-g1"]`).click();
         await page.waitForFunction(() => [...document.querySelectorAll('.ch-thread')].some(t => t.getClientRects().length && /Synthetic ask for Weekend plans/.test(t.innerText)), null, { timeout: 8000 });
         await nap(700);
         let s = await step('list-thread');
-        assert.equal(s.back, listBeside ? '' : '‹ Activity', `${stem}: a list chat ${listBeside ? 'beside the list: no Back' : 'shows ‹ Activity'}`);
+        assert.equal(s.back, listBeside ? '' : '‹ Inbox', `${stem}: a list chat ${listBeside ? 'beside the list: no Back' : 'shows ‹ Inbox'}`);
         if (!listBeside) {
           assert.equal(s.side, oneW ? 'none' : 'rail', 'the list is not beside it');
           await vis('.aad-cback, .aad-oneback').click(); await nap(700);
@@ -118,7 +119,7 @@ const report = { origin, web, cases: [] };
           await page.keyboard.press('Escape'); await nap(500); assert.equal(await side(), oneW ? 'full' : 'rail', oneW ? 'at the list Esc stays' : 'Esc closes the list');
           // Esc instead of the button: the same one level
           await showList(); await vis(`.aad-side [data-chopen="qa-g1"]`).click(); await nap(900);
-          assert.equal(await back(), '‹ Activity');
+          assert.equal(await back(), '‹ Inbox');
           await page.keyboard.press('Escape'); await nap(700);
           s = await step('list-thread-esc'); assert.equal(s.side, over, 'Esc: the list'); assert.equal(s.back, '');
           await page.keyboard.press('Escape'); await nap(400);
@@ -126,7 +127,7 @@ const report = { origin, web, cases: [] };
           // full screen hides the list: the chat's Back shows it over the page, still full screen
           // (one window open: no arrangement buttons since wizard-ux issue 1813; its ⌥⇧F key stays)
           await page.keyboard.press('Alt+Shift+KeyF'); await nap(900);
-          s = await step('list-thread-full'); assert.equal(s.back, '‹ Activity', 'full screen: Back to the list');
+          s = await step('list-thread-full'); assert.equal(s.back, '‹ Inbox', 'full screen: Back to the list');
           await page.keyboard.press('Escape'); await nap(700);
           s = await step('list-thread-full-esc', { mode: await page.evaluate(() => document.documentElement.dataset.aadMode || '') });
           assert.equal(s.side, 'over', 'the list over the page'); assert.equal(s.mode, 'full', 'still full screen');
@@ -141,36 +142,37 @@ const report = { origin, web, cases: [] };
         assert.equal(page.url(), startUrl, 'root Back stays in Wizard'); assert.ok(await page.evaluate(() => !!window.__wux));
         // 2. A channel: its feed, a post, Back to the feed, Back to the channel list.
         await showList();
-        await vis('.aad-chan [data-chtab="tags"]').click(); await nap(300);
-        await vis('.aad-chan .ch-chan-open[data-chchan="launch"]').click();
+        // (the sidebar's title ▾ is the way to a tag since wizard-ux#2097: no bottom Tags tab on the desktop)
+        const pickTag = async id => { await vis('.aad-chan [data-chswitch]').click(); await vis(`#chatsSwitch [data-csview="#${id}"]`).click(); };
+        const inboxList = () => page.evaluate(() => [...document.querySelectorAll('.aad-chan .ch-tbar [data-chswitch]')].some(b => b.getClientRects().length && /^Inbox/.test(b.innerText.trim())));
+        await pickTag('launch');
         await vis('.aad-feed .ch-post-b[data-chopen="qa-p02"]').waitFor({ timeout: 8000 }); await nap(800);
         s = await step('feed'); assert.notEqual(s.side, 'over', 'the feed in front');
-        assert.equal(s.back, listBeside ? '' : '‹ Channels', `${stem}: the feed ${listBeside ? 'beside the channel list' : 'shows ‹ Channels'}`);
+        assert.equal(s.back, listBeside ? '' : '‹ Inbox', `${stem}: the feed ${listBeside ? 'beside the channel list' : 'shows ‹ Inbox'}`);
         await vis('.aad-feed .ch-post-b[data-chopen="qa-p02"]').click();
         await page.waitForFunction(() => [...document.querySelectorAll('.ch-thread')].some(t => t.getClientRects().length && /Synthetic ask for Launch post 2/.test(t.innerText)), null, { timeout: 8000 }); await nap(700);
         s = await step('post'); assert.equal(s.back, '‹ 💬 Launch', 'a post: back to its channel at every width');
         await vis('.aad-cback, .aad-oneback').click();
         await vis('.aad-feed .ch-chan-feed').waitFor({ timeout: 5000 }); await nap(800);
-        s = await step('post-back'); assert.equal(s.back, listBeside ? '' : '‹ Channels', 'Back from the post: the feed');
+        s = await step('post-back'); assert.equal(s.back, listBeside ? '' : '‹ Inbox', 'Back from the post: the feed');
         // Esc on the post too
         await vis('.aad-feed .ch-post-b[data-chopen="qa-p02"]').click(); await nap(900); assert.equal(await back(), '‹ 💬 Launch');
         await page.keyboard.press('Escape'); await vis('.aad-feed .ch-chan-feed').waitFor({ timeout: 5000 }); await nap(600);
-        // Back from the feed: the channel list
+        // Back from the feed: the Inbox list (as on the phone, wizard-ux#2097)
         if (!listBeside) await vis('.aad-cback, .aad-oneback').click(); else await page.keyboard.press('Escape');
         await nap(800);
         s = await step('feed-back');
-        assert.ok(await vis('.aad-chan .ch-chan-open[data-chchan="launch"]').isVisible(), 'the channel list');
+        assert.ok(await inboxList(), 'the Inbox list');
         assert.equal(await page.locator('.aad-feed .ch-chan-feed').filter({ visible: true }).count(), 0, 'the feed closed');
-        if (!listBeside) assert.equal(s.side, over, 'the channel list');
+        if (!listBeside) assert.equal(s.side, over, 'the list');
         // 3. (wizard-ux issue 1452) a channel left open on a wide window, then the window narrows: the list fills it, and
         // a channel picked there opens (it used to stay on the list: the feed behind it was already "seen")
         if (oneW) {
           const feedShows = (name, timeout = 8000) => page.waitForFunction(n => [...document.querySelectorAll('.aad-feed')].some(f => f.getClientRects().length && f.getBoundingClientRect().width > 200 && f.innerText.includes('Synthetic ask for ' + n)), name, { timeout });
           // (one more click if a list repaint swallowed the first, 1 run in ~20 here; the broken build never opens at all)
           const pick = async (id, name) => {
-            await vis('.aad-chan [data-chtab="tags"]').click(); await nap(300);
-            await vis(`.aad-chan .ch-chan-open[data-chchan="${id}"]`).click();
-            if (!(await feedShows(name, 3000).then(() => true, () => false))) { await vis(`.aad-chan .ch-chan-open[data-chchan="${id}"]`).click(); await feedShows(name); }
+            await pickTag(id);
+            if (!(await feedShows(name, 3000).then(() => true, () => false))) { await pickTag(id); await feedShows(name); }
           };
           await page.setViewportSize({ width: 1440, height: 820 }); await nap(900);
           await pick('launch', 'Launch post 2'); await nap(600);
@@ -180,13 +182,13 @@ const report = { origin, web, cases: [] };
           await pick('voice', 'Voice keys'); await nap(700);
           s = await step('narrowed-feed');
           assert.equal(s.side, listBeside ? 'open' : 'none', `${stem}: the channel picked after narrowing opens (the list does not stay over it)`);
-          assert.equal(s.back, listBeside ? '' : '‹ Channels', `${stem}: its Back names the channel list`);
+          assert.equal(s.back, listBeside ? '' : '‹ Inbox', `${stem}: its Back names the Inbox list`);
           if (!listBeside) {
             await vis('.aad-cback, .aad-oneback').click(); await nap(700);
-            s = await step('narrowed-feed-back'); assert.equal(s.side, 'full', 'Back: the channel list');
-            assert.ok(await vis('.aad-chan .ch-chan-open[data-chchan="launch"]').isVisible(), 'the channel list it came from');
+            s = await step('narrowed-feed-back'); assert.equal(s.side, 'full', 'Back: the list');
+            assert.ok(await inboxList(), 'the Inbox list');
             await pick('launch', 'Launch post 2'); await nap(700);
-            s = await step('narrowed-feed-again'); assert.equal(s.side, 'none', 'another channel opens too'); assert.equal(s.back, '‹ Channels');
+            s = await step('narrowed-feed-again'); assert.equal(s.side, 'none', 'another channel opens too'); assert.equal(s.back, '‹ Inbox');
             await vis('.aad-cback, .aad-oneback').click(); await nap(700);
           }
         }
