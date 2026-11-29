@@ -326,6 +326,7 @@
       "where": "Settings › Appearance › Try new features › Send and go"
     },
     "miguel/snooze-someday": {
+      "help": "One-tap Snooze parks a thread at the bottom of Ready.",
       "where": "Settings › Appearance › Try new features › One-tap Snooze · bottom of Ready"
     },
     "miguel/machines-home": {
@@ -339,6 +340,7 @@
       "where": "Settings › Appearance › Try new features › Now playing"
     },
     "miguel/calm-offline": {
+      "help": "The offline card: one dotted path, one next step, Check again.",
       "where": "Settings › Appearance › Try new features › Calm offline card"
     },
     "wizard/failure-reason": {
@@ -396,9 +398,9 @@
       "help": "Both chat apps share one look.",
       "where": "Settings › Appearance › Try new features › Chats and Messenger as a matched pair"
     },
-    "wizard/twin-panels": {
-      "help": "Desktop: Chats left, Messenger right.",
-      "where": "Settings › Appearance › Try new features › Chats and Messenger side by side"
+    "wizard/chats-messenger-view": {
+      "help": "Desktop: a third view, Chats left, Messenger right.",
+      "where": "Settings › Appearance › Shell view › Chats + Messenger"
     },
     "wizard/reply-card": {
       "help": "Long replies open with one card: Needs you, full summary, one Mark done, Show more.",
@@ -455,6 +457,10 @@
     "wizard/tg-list-header": {
       "help": "Catch me up, Archived, search up top.",
       "where": "Settings › Appearance › Try new features › Chats header like TG style"
+    },
+    "wizard/thread-no-bar": {
+      "help": "Chat fills the phone.",
+      "where": "Settings › Appearance › Try new features › Hide the bottom bar in an open chat"
     },
     "wizard/lazy-desk-frames": {
       "help": "Apps load once their desk shows.",

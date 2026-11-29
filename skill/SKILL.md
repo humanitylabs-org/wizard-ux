@@ -167,13 +167,14 @@ Settings › Appearance › Try new features lists unfinished features to try, A
 - **Automatic chat tags**: Chats are tagged from what they are about; a channel's What goes here… edits its list.
 - **Bottom app bar on desktop**: Apps bar at the bottom on any width.
 - **Buttons that tick things off in apps**: Reply buttons tick off app steps; a failure shows Retry.
-- **Calm offline card**: The can't-reach-your-Wizard card shows one dotted path (Internet · Tailscale · Wizard), one short next step and a small Check again with the automatic re-check time.
+- **Calm offline card**: The offline card: one dotted path, one next step, Check again.
+- **Chats + Messenger view**: Desktop: a third view, Chats left, Messenger right. Where: Settings › Appearance › Shell view › Chats + Messenger.
 - **Chats and Messenger as a matched pair**: Both chat apps share one look.
-- **Chats and Messenger side by side**: Desktop: Chats left, Messenger right.
 - **Chats header like TG style**: Catch me up, Archived, search up top.
 - **Chats sized like TG style**: TG sizes and bubbles.
 - **Chats tabs at the top**: Inbox, Sent and Tags tabs on top.
 - **Didn't need me tap**: A vote, not an action.
+- **Hide the bottom bar in an open chat**: Chat fills the phone.
 - **Install apps your agent builds**: Apps I build install with one tap.
 - **Load apps when their desk is shown**: Apps load once their desk shows.
 - **Machines on Home**: Home shows a slim strip (Wizard, AI fuel, chats, backup, network); Settings › System holds your network, AI, security and storage.
@@ -181,7 +182,7 @@ Settings › Appearance › Try new features lists unfinished features to try, A
 - **No agent name on chats when you have one agent**: One agent: chats show no agent name.
 - **Now playing**: Bars on a playing app's icon; tap to pause. Option+P pauses or plays on desktop.
 - **One reply card**: Long replies open with one card: Needs you, full summary, one Mark done, Show more.
-- **One-tap Snooze · bottom of Ready**: Snooze is one tap and the lowest priority: the thread waits at the bottom of Ready, below approvals, until you restore or reply.
+- **One-tap Snooze · bottom of Ready**: One-tap Snooze parks a thread at the bottom of Ready.
 - **Private first setup**: New installs start private: Welcome leads with Tinfoil; Claude and ChatGPT are optional extras.
 - **Repair the agent's Wizard connection**: Failing app tools: `wizard link` restores the token; `wizard doctor` checks it.
 - **Reply buttons on the folded reply**: A folded long reply shows its quick reply buttons under its summary.

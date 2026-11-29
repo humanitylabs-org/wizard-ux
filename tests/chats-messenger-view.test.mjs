@@ -1,23 +1,25 @@
-// Chats and Messenger side by side (wizard-ux issue 2087, switch wizard/twin-panels, off by default): the desktop part
-// web/desktop/desktop-twin.js run in a vm with the shell's names faked. Switch off: nothing is routed to the panels and
-// no window is made. Switch on: the main Chats opens in the left panel and a chat with it; the right panel holds the
+// The Chats + Messenger desktop view (wizard-ux issue 2119, switch wizard/chats-messenger-view, off by default; it
+// replaced the twin panels of issue 2087): the desktop part web/desktop/desktop-twin.js run in a vm with the shell's
+// names faked. Switch off, or on but another view (AI apps, Desks) in front: nothing is routed to the columns and no
+// window is made. In the view: the main Chats opens in the left column and a chat with it; the right column holds the
 // phone's Messenger slot (the pinned app, else Messenger, else the first chat app, never an agent); other apps are not
-// ours; Hide keeps the window; Full screen toggles; turning the switch off closes both windows.
-// Browser proof (Desks and AI apps, 1440 and 1280 wide): tests/qa-twin-panels.cjs.
-// Run: node --test tests/twin-panels.test.mjs
+// ours (they open on the desk between); a column is never hidden; Full width toggles and Esc ends it first; leaving the
+// view closes both windows.
+// Browser proof (from AI apps and Desks, 1440 and 1280 wide): tests/qa-chats-messenger-view.cjs.
+// Run: node --test tests/chats-messenger-view.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
 
-const ID = 'wizard/twin-panels';
+const ID = 'wizard/chats-messenger-view';
 const code = readFileSync(new URL('../web/desktop/desktop-twin.js', import.meta.url), 'utf8');
 
-function world({ on = false, apps = null, pinned = '', setup = null } = {}) {
+function world({ on = false, view = true, apps = null, pinned = '', setup = null } = {}) {
   const calls = [], observers = [], store = {};
-  const html = { dataset: { tweaks: on ? 'wizard/top-tabs ' + ID : 'wizard/top-tabs' }, toggleAttribute() {} };
+  const html = { dataset: { tweaks: on ? 'wizard/top-tabs ' + ID : 'wizard/top-tabs', ...(view ? { deskView: 'chats-messenger' } : {}) }, toggleAttribute() {} };
   const stage = { style: { setProperty() {}, removeProperty() {} }, querySelector: () => null, appendChild: n => n, addEventListener() {} };
-  const document = { documentElement: html, activeElement: null, getElementById: () => null, createElement: () => ({}) };
+  const document = { documentElement: html, activeElement: null, getElementById: () => null, createElement: () => ({}), querySelector: () => null };
   const APPS = apps || [
     { id: 'wizard', kind: 'chats', name: 'Chats', url: '' },
     { id: 'messenger', kind: 'wizard', name: 'Messenger', url: '/messenger/' },
@@ -40,15 +42,17 @@ function world({ on = false, apps = null, pinned = '', setup = null } = {}) {
   const part = ctx.window.WizCore.desktopParts.twin({
     $$: () => [], APP, APPS, appOf: w => APP[w.appId] || APP.wizard, CHATS, desktopVars, esc: s => String(s), ico: () => '<i></i>',
     mountWin: () => ({}), render: () => calls.push(['render']), save: () => calls.push(['save']), stage, toast: (...a) => calls.push(['toast', ...a]),
-    twin, twinOn: () => html.dataset.tweaks.split(' ').includes(ID), uid: () => 'w' + (++n), winTitle: w => w.appId || 'Chats',
+    twin, twinOn: () => html.dataset.deskView === 'chats-messenger' && html.dataset.tweaks.split(' ').includes(ID), uid: () => 'w' + (++n), winTitle: w => w.appId || 'Chats',
   });
   part.bindLate({ focusInside: id => calls.push(['focus', id]), framePage: (w, path) => calls.push(['page', w.appId, path]), openApp: a => calls.push(['openApp', a.id]), syncChatsPane: () => {} });
   const flip = v => { html.dataset.tweaks = v ? 'wizard/top-tabs ' + ID : 'wizard/top-tabs'; observers.forEach(fn => fn()); };
-  return { part, twin, desktopVars, calls, APP, flip };
+  const leave = () => { delete html.dataset.deskView; observers.forEach(fn => fn()); };
+  const focusIn = side => { document.activeElement = { closest: () => ({ dataset: { win: twin[side] } }) }; };
+  return { part, twin, desktopVars, calls, APP, flip, leave, focusIn };
 }
 
-test('switch off: no open is routed to the panels and no window is made', () => {
-  const { part, twin, desktopVars, APP } = world();
+for (const [name, opts] of [['switch off', {}], ['switch on, AI apps or Desks in front', { on: true, view: false }]]) test(name + ': no open is routed to the columns and no window is made', () => {
+  const { part, twin, desktopVars, APP } = world(opts);
   assert.equal(part.twinOpenApp(APP.wizard), false);
   assert.equal(part.twinOpenApp(APP.messenger), false);
   assert.equal(part.twinThread('s1'), null);
@@ -84,24 +88,28 @@ test('the right panel is the phone\'s Messenger slot: pinned app, else Messenger
   assert.ok(none.calls.some(c => c[0] === 'toast'), 'says Messenger is missing');
 });
 
-test('Hide keeps the window, Full screen toggles, Back walks the chat to its list', () => {
-  const { part, twin, desktopVars } = world({ on: true });
+test('a column is never hidden; Full width toggles; Esc ends full width first, then walks the chat to its list', () => {
+  const { part, twin, desktopVars, focusIn } = world({ on: true });
   part.twinThread('s1');
   const id = twin.left;
+  assert.equal(part.twinHide(id), false, 'no Hide: the column stays');
+  assert.equal(twin.open.left, true);
   assert.equal(part.twinFull('left'), true); assert.equal(twin.full, 'left');
-  assert.equal(part.twinFull('left'), true); assert.equal(twin.full, '');
+  assert.equal(part.twinFull('left'), true); assert.equal(twin.full, '', 'the same button puts it back');
+  part.twinFull('left'); focusIn('left');
+  assert.equal(part.twinBack(), 'twin-full'); assert.equal(twin.full, '', 'Esc: back to the column');
+  assert.equal(desktopVars.W[id].thread, 's1', 'the chat still open');
+  assert.equal(part.twinBack(), 'thread'); assert.equal(desktopVars.W[id].thread, null, 'Esc again: the list');
   part.twinFull('left');
-  assert.equal(part.twinHide(id), true);
-  assert.deepEqual({ open: { ...twin.open }, full: twin.full }, { open: { left: false, right: false }, full: '' }, 'hidden, and out of full screen');
-  assert.equal(desktopVars.W[id].thread, 's1', 'the window and its chat stay');
-  assert.equal(part.twinFocus(id), true); assert.equal(twin.open.left, true, 'focusing it slides it out again');
+  assert.equal(part.twinHide(id), true, 'closing a full-width column only ends full width'); assert.equal(twin.full, '');
+  assert.equal(desktopVars.W[id] !== undefined, true);
 });
 
-test('turning the switch off closes both windows and keeps the chat\'s draft', () => {
-  const { part, twin, desktopVars, calls, APP, flip } = world({ on: true });
+for (const how of ['switch off', 'another view picked']) test(how + ': both windows close and the chat\'s draft is kept', () => {
+  const { part, twin, desktopVars, calls, APP, flip, leave } = world({ on: true });
   part.twinThread('s1'); part.twinOpenApp(APP.messenger);
   const left = twin.left, right = twin.right;
-  flip(false);
+  if (how === 'switch off') flip(false); else leave();
   assert.equal(desktopVars.W[left], undefined); assert.equal(desktopVars.W[right], undefined);
   assert.deepEqual(JSON.parse(JSON.stringify(twin)), { left: null, right: null, open: { left: false, right: false }, full: '' });
   assert.ok(calls.some(c => c[0] === 'saveDraft' && c[1] === left));

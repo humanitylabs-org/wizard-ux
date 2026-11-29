@@ -1,0 +1,156 @@
+'use strict';
+// Hide the bottom bar in an open chat (wizard-ux issue 2120, switch wizard/thread-no-bar) in a real browser, disposable
+// synthetic box only (fixture from tests/qa-tg-list-header.cjs). Phone 412x915: the chat list keeps the bottom bar; opening
+// a chat slides it away and the message box reaches the bottom edge (QA_SWITCH=on, the default); the chat's back arrow and
+// system Back return to the list with the bar back. phone-doc: the Android app's document-scrolled thread
+// (`WizardOS-DocScroll` user agent), where the composer is placed from the measured bar. QA_SWITCH=off: the bar stays in the open chat, as today.
+const assert = require('node:assert/strict');
+const { chromium } = require('../tools/qa-playwright.cjs');
+const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
+const fs = require('node:fs'), path = require('node:path');
+const repo = path.resolve(__dirname, '..'), origin = process.env.QA_ORIGIN || 'https://hide-bar-2120.test', prefix = '/wizard-os-home/';
+const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'thread-no-bar-evidence');
+const SWITCH = process.env.QA_SWITCH !== 'off';
+const SHELLS = (process.env.QA_SHELLS || 'phone,phone-doc').split(','), SKINS = (process.env.QA_SKINS || 'nebula,obsidian-light').split(','), ROWS = true; // Inbox rows are on for everyone (wizard-ux issue 1779)
+fs.mkdirSync(out, { recursive: true });
+const now = Date.now(), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms)), M = 60e3, D = 864e5;
+const REC = 'inbox_' + 'b'.repeat(24), TODAY = new Date(now).toISOString().slice(0, 10);
+const CHANNELS = [
+  { id: 'daily', agent: 'hermes', name: 'Daily', order: -2, createdAt: iso(now - 9e8), archived: false, pinned: true, pinOrder: 0, kind: 'daily' },
+  { id: 'priority', agent: 'hermes', name: '🔥 Priority', order: 0, createdAt: iso(now - 8e8), archived: false, pinned: false },
+  { id: 'trip', agent: 'hermes', name: '✈️ Trip', order: 1, createdAt: iso(now - 8e8), archived: false, pinned: false },
+];
+let THREADS, BOX;
+// (nothing Working: a Working section on top brings Inbox's own fold back, wizard-ux issue 1810; tests/qa-chats-shell-parity.cjs has one)
+const fresh = () => ({
+  'qa-new': { title: 'Weather tomorrow', at: now - 20 * M, channel: 'trip', msgs: [['user', 'Tell me the weather in Lisbon tomorrow', 0], ['assistant', 'Sunny, 18 °C, light wind from the north.', 30]] },
+  'qa-read': { title: 'Garden plan', at: now - 3 * D, msgs: [['user', 'Plan the garden beds', 0], ['assistant', 'Tomatoes by the wall, herbs near the door.', 60]] },
+  'qa-needs': { title: 'Dentist slot', at: now - 50 * M, attention: { state: 'needs_you', ask: 'Tuesday 10:00 or Thursday 16:00?' }, msgs: [['user', 'Find a dentist slot this week', 0], ['assistant', 'Two slots are free. Tuesday 10:00 or Thursday 16:00?', 60]] },
+  'qa-failed': { title: 'Book the train', at: now - 70 * M, status: 'failed', msgs: [['user', 'Book the 9:10 train to Porto', 0]] },
+  'qa-quiet': { title: 'Sent to Miguel', at: now - 10 * M, quiet: true, attention: { state: 'done', ask: 'Sent.' }, msgs: [['user', 'Sent to Miguel, done', 0], ['assistant', 'Noted.', 20]] },
+  'qa-daily': { title: 'Daily · today', at: now - 4 * 3600e3, channel: 'daily', msgs: [['user', 'signal sweep', 0], ['assistant', 'Two things wait on you; the rest is done.', 30]] },
+  'qa-prio': { title: 'Tax return', at: now - 2 * D, channel: 'priority', msgs: [['user', 'File the tax return', 0], ['assistant', 'Drafted; one number to confirm.', 60]] },
+  'qa-arch': { title: 'Old invoice', at: now - 6 * D, archived: true, msgs: [['user', 'Find the old invoice', 0], ['assistant', 'Found it in Mail.', 60]] },
+  'qa-urgent': { title: 'Call the plumber', at: now - 5 * D, msgs: [['user', 'Urgent: the kitchen tap is leaking', 0], ['assistant', 'The plumber can come at 15:00.', 60]] },
+});
+const boxFresh = () => ({ records: [{ id: REC, kind: 'needs_you', failed: true, state: 'new', agent: 'hermes', thread_id: 'qa-bg', title: 'Renew the parking permit', last_update: 'Stalled: the council site asked for a login.', created_at: now - 3 * 3600e3, updated_at: now - 30 * M }], patches: [] });
+const raw = (sid, s) => ({ id: sid, title: s.title, runtime: 'direct', status: s.status || 'completed', updated_at: iso(s.at), updatedAt: iso(s.at), last_active: s.at / 1000, message_count: s.msgs.length, messageCount: s.msgs.length,
+  preview: s.msgs.at(-1)?.[1] || '', latest_message: { role: s.msgs.at(-1)?.[0], content: s.msgs.at(-1)?.[1], timestamp: s.at / 1000 },
+  ...(s.msgs.some(m => m[0] === 'assistant') ? { last_assistant_at: iso(s.at) } : {}), ...(s.status === 'running' ? { wizard_run_id: 'run-' + sid, wizard_last_run_status: 'running' } : {}),
+  ...(s.attention ? { wizard_attention: s.attention } : {}), ...(s.quiet ? { wizard_quiet_reply: true } : {}), ...(s.channel ? { channel: s.channel } : {}), ...(s.archived ? { archived: true } : {}) });
+// Seen: every thread but qa-new was read at its last reply (qa-new is the one new reply).
+const SEEN = () => ({ state: { initializedAt: 1, threads: Object.fromEntries(Object.entries(THREADS).filter(([k]) => k !== 'qa-new').map(([k, s]) => [`direct:${k}`, { updatedAt: iso(s.at), assistantActivityAt: iso(s.at), seenAt: s.at + 60e3 }])) } });
+const SENT = () => ({ rows: [{ id: 'sent_' + 'c'.repeat(24), at: now - 5 * D, source: 'orb', text: 'Urgent: the kitchen tap is leaking', route: 'agent', decided_by: 'model', state: 'done', thread_id: 'qa-urgent', urgent: true, tags: [] }], next: null, check: null });
+const report = { origin, web, cases: [] };
+(async () => {
+  const browser = await chromium.launch();
+  try {
+    for (const shell of SHELLS) for (const skin of SKINS) {
+      const phone = shell.startsWith('phone'), doc = shell === 'phone-doc', stem = `${SWITCH ? 'on' : 'off'}-${shell}-${skin}`;
+      const entry = { stem, errors: [], refused: [], writes: [] }; report.cases.push(entry);
+      THREADS = fresh(); BOX = boxFresh();
+      const context = await browser.newContext({ viewport: phone ? { width: 412, height: 915 } : { width: 1440, height: 960 }, isMobile: phone, hasTouch: phone, serviceWorkers: 'block', ...(phone ? { userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' + (doc ? ' WizardOS-DocScroll' : '') } : {}) });
+      try {
+        await context.routeWebSocket('**/*', w => w.close());
+        const mix = { 'wizard/desktop-chats': true, ...(SWITCH ? { 'wizard/thread-no-bar': true } : {}), ...Object.fromEntries((process.env.QA_ALSO || '').split(',').filter(Boolean).map(k => [k, true])) }; // QA_ALSO: other switches on beside it (e.g. wizard/top-tabs)
+        await context.addInitScript(({ shell, skin, mix }) => {
+          if (window !== top) return;
+          if (sessionStorage.getItem('qaBoot')) return; sessionStorage.setItem('qaBoot', '1');
+          for (const [k, v] of Object.entries({ 'wos.shell': shell === 'phone' ? 'phone' : 'desktop', 'wux.shell': shell === 'phone' ? 'phone' : 'desktop', 'wos.desktop-view.v1': shell === 'aiapps' ? 'ai-apps' : 'classic', 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.welcome.v1': 'done', 'wos.skin': skin,
+            'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix }) })) localStorage.setItem(k, v);
+        }, { shell: phone ? 'phone' : shell, skin, mix });
+        await context.route('**/*', async r => {
+          const q = r.request(), u = new URL(q.url()), method = q.method(), p = u.pathname;
+          if (u.origin !== origin) { entry.refused.push({ method, url: q.url(), reason: 'external' }); return r.abort(); }
+          if (!['GET', 'HEAD'].includes(method)) {
+            entry.writes.push({ method, path: p, body: (q.postData() || '').slice(0, 2000) });
+            if (method === 'PUT' && p === '/wizard/thread-seen') return r.fulfill({ json: { ok: true, state: q.postDataJSON() } });
+            if (method === 'PUT' && p === '/wizard/v1/channels/read') return r.fulfill({ json: { at: {} } });
+            if (method === 'PATCH' && p === '/wizard/v1/ui-preferences') return r.fulfill({ json: {} });
+            if (method === 'PUT' && p === '/wizard/v1/ui-preferences') return r.fulfill({ json: { ...(q.postDataJSON() || {}) } });
+            const am = /^\/wizard\/v1\/agent-inbox\/(inbox_[a-f0-9]{24})$/.exec(p);
+            if (method === 'PATCH' && am) { const b = q.postDataJSON() || {}; BOX.patches.push({ id: am[1], ...b }); const rec = BOX.records.find(x => x.id === am[1]); if (!rec) return r.fulfill({ status: 404, json: { error: 'not_found' } }); if (b.action === 'archive') rec.state = 'archived'; return r.fulfill({ json: { record: rec } }); }
+            const pm = /^\/wizard\/hermes\/api\/sessions\/([^/]+)$/.exec(p);
+            if (method === 'PATCH' && pm && THREADS[decodeURIComponent(pm[1])]) { const s = THREADS[decodeURIComponent(pm[1])], b = q.postDataJSON() || {}; if ('archived' in b) s.archived = !!b.archived; return r.fulfill({ json: { session: raw(decodeURIComponent(pm[1]), s) } }); }
+            if (method === 'POST' && p === '/wizard/hermes/api/sessions') { const b = q.postDataJSON() || {}; entry.created = b; return r.fulfill({ json: { session: { id: b.id } } }); }
+            if (method === 'POST' && p === '/wizard/hermes/v1/runs') { entry.runs = (entry.runs || []).concat(q.postData() || ''); return r.fulfill({ json: { run_id: 'run-qa-' + entry.runs.length } }); }
+            // A new chat's send (Catch me up) is refused like every other write the fixture doesn't model: it is checked by its body.
+            if (method === 'POST' && /catch me up/.test(q.postData() || '')) { entry.refused.push({ method, path: p, reason: 'catchup-send' }); return r.fulfill({ status: 503, json: { error: 'Synthetic fixture refuses this write' } }); }
+            entry.refused.push({ method, path: p, reason: 'unexpected-write' }); return r.fulfill({ status: 405, json: { error: 'Synthetic fixture refuses this write' } });
+          }
+          if (p === prefix + 'installed-apps.json') return r.fulfill({ json: { apps: [] } });
+          if (p.startsWith(prefix)) {
+            const f = decodeURIComponent(p.slice(prefix.length) || 'index.html'), abs = path.resolve(web, f);
+            if (!abs.startsWith(path.resolve(web) + path.sep)) return r.abort();
+            if (fs.existsSync(abs) && fs.statSync(abs).isFile()) return r.fulfill({ path: abs });
+            return r.fulfill({ status: 404, body: 'No synthetic static asset' });
+          }
+          if (p === '/wizard/v1/sent') return r.fulfill({ json: SENT() });
+          if (p === '/wizard/v1/agent-inbox') {
+            if (u.searchParams.get('kind') === 'needs_you') { entry.needsReads = (entry.needsReads || 0) + 1; return r.fulfill({ json: { records: BOX.records.filter(x => x.state === 'new'), check: null, stay: ['qa-daily'] } }); }
+            return r.fulfill({ json: { records: [], check: null, stay: ['qa-daily'] } });
+          }
+          if (p === '/wizard/thread-seen') return r.fulfill({ json: SEEN() });
+          if (p === '/wizard/v1/pages/wizard-look/look.json') return r.fulfill({ status: 404, json: { error: 'not_here' } });
+          if (p === '/wizard/v1/ui-preferences') return r.fulfill({ json: { migrations: { 'launcher-seed-v1': true } } });
+          if (p === '/wizard/v1/channels') return r.fulfill({ json: { schema: 'wizard.channels/1', sort: 'az', migratedAt: iso(now - D), channels: CHANNELS, tags: true } });
+          if (p === '/wizard/v1/channels/read') return r.fulfill({ json: { at: {} } });
+          if (p === '/wizard/v1/channels/daily/days') return r.fulfill({ json: { today: 'qa-daily', days: [{ day: TODAY, sessionId: 'qa-daily', title: 'Daily · today', opener: 'signal sweep', count: 2, lastAt: iso(now - 4 * 3600e3) }], next: null } });
+          if (p === '/wizard/hermes/api/sessions' && u.searchParams.has('channel')) {
+            const id = u.searchParams.get('channel'), data = Object.entries(THREADS).filter(([, s]) => s.channel === id).map(([k, s]) => ({ ...raw(k, s), listVersion: 1, agent: '', createdAt: iso(s.at) }));
+            return r.fulfill({ json: { object: 'list', data, offset: 0, limit: 100, has_more: false, snapshot: 'snap', window: 'channel', channel: id, order: 'oldest', channel_total: data.length, view: 'list', list_version: 1 } });
+          }
+          if (p === '/wizard/hermes/api/sessions') return r.fulfill({ json: { data: Object.entries(THREADS).map(([k, s]) => raw(k, s)), has_more: false } });
+          const m = /^\/wizard\/hermes\/api\/sessions\/([^/]+)(\/messages)?$/.exec(p);
+          if (m) {
+            const sid = decodeURIComponent(m[1]);
+            if (sid === 'qa-bg') return r.fulfill({ json: m[2] ? { messages: [{ role: 'user', content: 'Renew the parking permit', timestamp: now / 1000 - 3 * 3600 }, { role: 'assistant', content: 'The council site asked for a login; I stopped there.', timestamp: now / 1000 - 1800 }] } : { session: { ...raw('qa-bg', { title: 'Renew the parking permit', at: now - 30 * M, msgs: [['user', 'x', 0], ['assistant', 'y', 1]] }), hidden: true } } });
+            const s = THREADS[sid]; if (!s) return r.fulfill({ status: 404, json: { error: 'missing' } });
+            const t0 = s.at / 1000 - 600;
+            return r.fulfill({ json: m[2] ? { messages: s.msgs.map(([role, content, dt]) => ({ role, content, timestamp: t0 + dt })) } : { session: raw(sid, s) } });
+          }
+          return r.fulfill({ json: ownerRead(p) });
+        });
+        const page = await context.newPage(); page.on('pageerror', e => entry.errors.push(e.message));
+        await page.goto(origin + prefix + (phone ? 'index.html?phone' : 'desktop.html'));
+        await page.waitForFunction(() => (window.__wux || window.__wos) && !window.WosWelcome?.active && window.WosExperience?.state.tweaks.length && !window.WosExperience.state.busy);
+        await page.addStyleTag({ content: '#wosWelcome{display:none!important}' });
+        if (phone) await page.evaluate(() => __wos.openSheet('inbox')); else if (shell !== 'aiapps') await page.evaluate(() => __wux.openChatsList());
+        const vis = sel => page.locator(sel).filter({ visible: true }).first();
+        const shot = async name => { await page.evaluate(() => document.fonts.ready); await nap(300); await page.screenshot({ path: path.join(out, `${stem}-${name}.png`) }); };
+        await vis('.ch-list [data-chopen="qa-new"]').waitFor({ timeout: 15000 });
+        await nap(900);
+        const bar = () => page.evaluate(() => { const d = document.getElementById('dock'); const r = d.getBoundingClientRect(); const cs = getComputedStyle(d);
+          return { dock: { t: Math.round(r.top), b: Math.round(r.bottom), h: Math.round(r.height), vis: cs.visibility, disp: cs.display, op: cs.opacity, tr: cs.transform, pe: cs.pointerEvents }, cls: document.getElementById('device').className, inner: innerHeight,
+            composer: (() => { const c=[...document.querySelectorAll('.ch-compose,.ch-reply,textarea')].filter(n=>n.getClientRects().length).map(n=>{const b=n.getBoundingClientRect();return [n.className||n.tagName, Math.round(b.top), Math.round(b.bottom)]}); return c; })() }; });
+        entry.list = await bar(); await shot('1-list');
+        const shown = b => b.dock.op === '1' && b.dock.tr === 'none' && b.dock.t < b.inner;
+        assert.ok(shown(entry.list), 'the chat list keeps the bottom bar ' + JSON.stringify(entry.list));
+        // 1. Open a chat: with the switch on the bar slides away and the message box sits at the bottom edge.
+        await vis('.ch-list [data-chopen="qa-new"]').click();
+        await vis('.ch-thread .ch-compose').waitFor({ timeout: 8000 }); await nap(900);
+        entry.thread = await bar(); await shot('2-thread');
+        const box = entry.thread.composer.find(c => c[0] === 'ch-compose');
+        if (SWITCH) {
+          assert.ok(entry.thread.dock.op === '0' && entry.thread.dock.pe === 'none', 'switch on: no bottom bar in the open chat ' + JSON.stringify(entry.thread));
+          assert.ok(box && entry.thread.inner - box[2] <= 16, 'switch on: the message box reaches the bottom (gap ' + (box && entry.thread.inner - box[2]) + ' px)');
+          entry.gained = box[2] - entry.list.dock.t;
+        } else {
+          assert.ok(shown(entry.thread), 'switch off: the bar stays in the open chat ' + JSON.stringify(entry.thread));
+          assert.ok(box && box[2] <= entry.thread.dock.t + 1, 'switch off: the message box sits above the bar');
+        }
+        // 2. Back (the chat's own back arrow) returns to the list and the bar comes back.
+        await vis('.ch-thread [data-chback], .ch-thread .ch-back, .ch-thread button[aria-label="Back"]').click(); await nap(1000);
+        entry.back = await bar(); await shot('3-back');
+        assert.ok(await vis('.ch-list [data-chopen="qa-new"]').isVisible(), 'Back shows the chat list');
+        assert.ok(shown(entry.back), 'back on the list: the bar is back ' + JSON.stringify(entry.back));
+        // Android/browser Back does the same.
+        await vis('.ch-list [data-chopen="qa-new"]').click(); await vis('.ch-thread .ch-compose').waitFor({ timeout: 8000 }); await nap(700);
+        await page.evaluate(() => history.back()); await nap(1200);
+        entry.hwBack = await bar();
+        assert.ok(shown(entry.hwBack) && await vis('.ch-list [data-chopen="qa-new"]').isVisible(), 'system Back: list and bar again ' + JSON.stringify(entry.hwBack));
+        entry.pass = true;
+      } catch (e) { entry.fail = String(e.stack || e); console.error(stem, e); process.exitCode = 1; } finally { await context.close(); }
+    }
+  } finally { await browser.close(); fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 1)); console.log(JSON.stringify(report.cases.map(c => ({ stem: c.stem, pass: !!c.pass, errors: c.errors, gained: c.gained, thread: c.thread?.dock })), null, 1)); }
+})().catch(e => { console.error(e); process.exit(1); });

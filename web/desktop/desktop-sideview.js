@@ -42,7 +42,7 @@ window.WizCore.desktopParts.sideview = function ({ APP, appAt, appByName, deskto
     // (plus the windows of any other desk a layout shows on screen beside the current one, e.g. the AI apps view's chat
     // docked beside an app panel: on screen = Chats places, saves and restores its reading spot there too)
     visible: () => [...(desktopVars.homeOpen ? [] : desktopVars.ws[desktopVars.cur].wins), ...(desktopVars.hud?.open ? [desktopVars.hud.id] : []), ...[twin.left, twin.right].filter(twinShown), ...(globalThis.WosSkinHost?.panelMode ? panelWins().map(w => w.id) : []), ...(desktopVars.homeOpen ? [] : shownBeside())],
-    // (a twin panel with the keyboard in it is the one in front: wizard/twin-panels)
+    // (a docked column with the keyboard in it is the one in front: wizard/chats-messenger-view)
     front: () => { const t = focused(); if (t && twinHas(t.id)) return t.id; return desktopVars.homeOpen ? (globalThis.WosSkinHost?.panelMode && panelWin()?.id) || null : desktopVars.ws[desktopVars.cur].focus; },
     // Desktop readers stay on their thread through sends and state/actions; Back remains explicit.
     keepThreadOpen: true,
