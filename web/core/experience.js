@@ -198,6 +198,10 @@
   // Packages that fill the same place (two Home maps): the first one listed in a catalog `oneOf` group wins.
   // An explicit off for any member (My skin recipe, a saved off, a release-wide off) turns the whole group off.
   const oneOf = (ids, own = recipe()) => { const out = [...ids]; for (const g of catalog?.oneOf || []) { const off = g.some(id => recipeChoice(own, id) === false || offFor(owner).includes(id) || globalOff(id)), on = g.filter(x => out.includes(x)); for (const id of off ? on : on.slice(1)) out.splice(out.indexOf(id), 1); } return out; };
+  /* Bundles (wizard-ux issue 2088, switch wizard/matched-chats): a switch that wears other installed switches with it
+   * (catalog `bundles`: id -> member ids). Each member loads as if it were on, with its own package, so its own code and
+   * its own switch stay as they are; only members this release still ships are added. */
+  const withBundles = ids => { const out = [...ids]; for (const id of ids) for (const m of catalog?.bundles?.[id] || []) if (manifests.has(m) && !out.includes(m)) out.push(m); return out; };
   const groupOf = id => (catalog?.oneOf || []).find(g => g.includes(id)) || null;
   // One switch per group in Settings: the member this skin's profile lists, else the first one installed.
   const shownInGroup = id => { const g = groupOf(id); if (!g) return true; const present = g.filter(x => manifests.has(x)); return id === (present.find(x => set?.tweaks.includes(x)) || present[0]); };
@@ -317,7 +321,7 @@
       if (desktop && chosenView('desktop') !== undefined && desktopView !== effectiveDesktopView()) rememberDesktopView(effectiveDesktopView());
       if (desktop) window.WosSkinHost.setStandardLayout?.(effectiveDesktopView());
       const allowed = id => !(locked() && !globalIds().includes(id) && !viewOf(id));   // views are not feature switches
-      await window.WosSkinHost.loadTweaks(oneOf(all.filter(id => desktop && layoutForView(id) ? false : viewOf(id) ? id === worn : enabled(id, own)), own).filter(allowed), slots, { teamAuthors: catalog.teamAuthors });
+      await window.WosSkinHost.loadTweaks(withBundles(oneOf(all.filter(id => desktop && layoutForView(id) ? false : viewOf(id) ? id === worn : enabled(id, own)), own)).filter(allowed), slots, { teamAuthors: catalog.teamAuthors });
       if (desktop) window.WosSkinHost.setStandardLayout?.(effectiveDesktopView());
     } catch (e) { if (seq === generation) { error = e.message; if (!retried) { retried = true; setTimeout(() => { if (seq === generation) apply(); }, 5000); } } } finally { if (seq === generation) { busy = false; changed(); } }
   }

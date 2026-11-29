@@ -1,0 +1,69 @@
+// Chats and Messenger as a matched pair (wizard-ux issue 2088, switch wizard/matched-chats, off by default), the Chats
+// half: the real experience.js asks the tweak loader for the TG style Chats switches (catalog `bundles`) together with
+// this one, so the Chats list and thread wear the whole TG set; with it off none of them load, a member the release no
+// longer ships is skipped, and switching it off live drops the set again.
+// Browser run (what a person sees on the phone and the desktop, live flip): tests/qa-matched-chats.cjs. The Messenger
+// half reads the same id on the Wizard page: humanitylabs-org/wizard-messenger tests/matched_chats_browser.cjs.
+// Run: node --test tests/matched-chats.test.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import { readFileSync } from 'node:fs';
+import { fixture } from './fixtures/tweaks.mjs';
+
+const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
+const ID = 'wizard/matched-chats', KEY = 'wos.skin-tweaks.v1';
+const MEMBERS = ['wizard/tg-list-header', 'wizard/top-tabs', 'wizard/tg-sizing', 'wizard/header-actions', 'wizard/header-model', 'wizard/chat-avatars', 'wizard/single-agent-names'];
+
+async function device(mix, { drop = [] } = {}) {
+  const f = fixture(), requested = [];
+  f.host.loadTweaks = async ids => { requested.splice(0, requested.length, ...ids); };
+  f.lsMap.set(KEY, JSON.stringify({ version: 1, preset: 'none', off: {}, mix, machinesHomeMoved: true }));
+  f.ctx.window.addEventListener = () => {};
+  f.ctx.AbortSignal = AbortSignal;
+  f.ctx.fetch = async url => {
+    const rel = new URL(url).pathname.replace('/wizard-os-home/', '');
+    // A release that no longer ships a member (its switch was removed from the catalog) but still names it in the bundle.
+    if (rel === 'tweaks/catalog.json' && drop.length) { const c = JSON.parse(read('web/' + rel)); c.tweaks = c.tweaks.filter(id => !drop.includes(id)); return { ok: true, json: async () => c }; }
+    return { ok: true, json: async () => JSON.parse(read('web/' + rel)) };
+  };
+  vm.runInNewContext(read('web/core/experience.js'), f.ctx);
+  const E = f.ctx.window.WosExperience;
+  await E.refresh();
+  assert.equal(E.state.error, '');
+  return { E, requested };
+}
+
+test('switch on: every TG style Chats switch loads with it, all of them shipped and linked to the issue', async () => {
+  const { E, requested } = await device({ [ID]: true });
+  assert.ok(requested.includes(ID));
+  const offered = E.state.tweaks.find(t => t.id === ID);
+  assert.ok(offered, 'offered in Try new features');
+  assert.equal(offered.area, 'chats', 'listed with the Chats features');
+  assert.equal(offered.on, true, 'shown as on');
+  for (const id of MEMBERS) assert.ok(requested.includes(id), id + ' loads with the pair');
+});
+
+test('switch off: none of them load (nothing changes)', async () => {
+  const { requested } = await device({});
+  for (const id of [ID, ...MEMBERS]) assert.ok(!requested.includes(id), id + ' stays off');
+  // A member switched on by itself still loads alone, as before.
+  const alone = await device({ 'wizard/tg-sizing': true });
+  assert.ok(alone.requested.includes('wizard/tg-sizing'));
+  assert.ok(!alone.requested.includes('wizard/top-tabs') && !alone.requested.includes(ID));
+});
+
+test('a member the release no longer ships is skipped, the rest still load', async () => {
+  const { E, requested } = await device({ [ID]: true }, { drop: ['wizard/header-model'] });
+  assert.equal(E.state.error, '');
+  assert.ok(!requested.includes('wizard/header-model'));
+  for (const id of MEMBERS.filter(x => x !== 'wizard/header-model')) assert.ok(requested.includes(id), id);
+});
+
+test('flipping the switch live wears and drops the whole set', async () => {
+  const { E, requested } = await device({});
+  await E.toggle(ID);
+  for (const id of [ID, ...MEMBERS]) assert.ok(requested.includes(id), 'on: ' + id);
+  await E.toggle(ID);
+  for (const id of [ID, ...MEMBERS]) assert.ok(!requested.includes(id), 'off: ' + id);
+});
