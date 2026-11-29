@@ -34,6 +34,7 @@
     "wizard/feature-groups",
     "wizard/chat-avatars",
     "wizard/single-agent-names",
+    "wizard/top-tabs",
     "wizard/tg-sizing"
   ],
   "defaults": [],
