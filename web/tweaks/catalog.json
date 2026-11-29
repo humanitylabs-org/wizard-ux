@@ -32,6 +32,8 @@
     "wizard/reply-card-buttons",
     "wizard/archive-hold",
     "wizard/feature-groups",
+    "wizard/chat-avatars",
+    "wizard/single-agent-names",
     "wizard/tg-list-header"
   ],
   "defaults": [],

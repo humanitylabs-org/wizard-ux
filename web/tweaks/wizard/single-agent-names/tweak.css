@@ -1,0 +1,4 @@
+/* Issue 2079: a row with no sender line (one agent) has the time beside the title, styled as on the sender line. */
+html[data-tweaks~="wizard/single-agent-names"] .ch-list .ch-ib-solo .ch-ib-l2 time { flex: none; font: 400 0.75rem / 1.3 var(--wz-font-ui, inherit); color: var(--wz-text-muted); }
+html[data-tweaks~="wizard/single-agent-names"] .ch-list .ch-ib-solo .ch-ib-row.unread .ch-ib-l2 time { color: var(--wz-accent); }
+html[data-tweaks~="wizard/single-agent-names"] .ch-list .ch-ib-solo .ch-ib-l2 .ch-ib-pin { flex: none; margin-right: 0; }
