@@ -165,8 +165,9 @@ Settings › Appearance › Try new features lists unfinished features to try, A
 - **Archive stays archived**: Back on your send or an agent post.
 - **Automatic chat tags**: Chats are tagged from what they are about; a channel's What goes here… edits its list.
 - **Bottom app bar on desktop**: Apps bar at the bottom on any width.
-- **Buttons that tick things off in apps**: Reply buttons that tick something off in an app (a checklist step) with no agent reply; a failure shows Retry.
+- **Buttons that tick things off in apps**: Reply buttons tick off app steps; a failure shows Retry.
 - **Calm offline card**: The can't-reach-your-Wizard card shows one dotted path (Internet · Tailscale · Wizard), one short next step and a small Check again with the automatic re-check time.
+- **Chats and Messenger as a matched pair**: Both chat apps share one look.
 - **Chats header like TG style**: Catch me up, Archived, search up top.
 - **Chats sized like TG style**: TG sizes and bubbles.
 - **Chats tabs at the top**: Inbox, Sent and Tags tabs on top.
@@ -178,7 +179,7 @@ Settings › Appearance › Try new features lists unfinished features to try, A
 - **One reply card**: Long replies open with one card: Needs you, full summary, one Mark done, Show more.
 - **One-tap Snooze · bottom of Ready**: Snooze is one tap and the lowest priority: the thread waits at the bottom of Ready, below approvals, until you restore or reply.
 - **Private first setup**: New installs start private: Welcome leads with Tinfoil; Claude and ChatGPT are optional extras.
-- **Repair the agent's Wizard connection**: If the agent's app tools fail (unauthorized), `wizard link` restores the box's token; `wizard doctor` checks it.
+- **Repair the agent's Wizard connection**: Failing app tools: `wizard link` restores the token; `wizard doctor` checks it.
 - **Reply buttons on the folded reply**: A folded long reply shows its quick reply buttons under its summary, no Show more needed.
 - **Send and go**: On desktop, sending opens a fresh chat.
 - **Share feature counts**: Sends features you tried and your thumbs, plus a random box id.

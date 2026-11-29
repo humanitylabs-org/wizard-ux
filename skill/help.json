@@ -353,7 +353,7 @@
       "where": "Settings › Appearance › Try new features › Tell the team about failed updates"
     },
     "wizard/link-token-repair": {
-      "help": "If the agent's app tools fail (unauthorized), `wizard link` restores the box's token; `wizard doctor` checks it.",
+      "help": "Failing app tools: `wizard link` restores the token; `wizard doctor` checks it.",
       "where": "Settings › Appearance › Try new features › Repair the agent's Wizard connection"
     },
     "wizard/unified-inbox": {
@@ -392,6 +392,10 @@
       "help": "Model pill at a chat's top right.",
       "where": "Settings › Appearance › Try new features › Model in the chat header"
     },
+    "wizard/matched-chats": {
+      "help": "Both chat apps share one look.",
+      "where": "Settings › Appearance › Try new features › Chats and Messenger as a matched pair"
+    },
     "wizard/reply-card": {
       "help": "Long replies open with one card: Needs you, full summary, one Mark done, Show more.",
       "where": "Settings › Appearance › Try new features › One reply card"
@@ -421,7 +425,7 @@
       "where": "Settings › Appearance › Try new features › Private first setup"
     },
     "wizard/reply-actions": {
-      "help": "Reply buttons that tick something off in an app (a checklist step) with no agent reply; a failure shows Retry.",
+      "help": "Reply buttons tick off app steps; a failure shows Retry.",
       "where": "Settings › Appearance › Try new features › Buttons that tick things off in apps"
     },
     "wizard/skins-look-only": {
