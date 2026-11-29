@@ -371,6 +371,10 @@
       "help": "Back on your send or an agent post.",
       "where": "Settings › Appearance › Try new features › Archive stays archived"
     },
+    "wizard/single-agent-names": {
+      "help": "One agent: chats show no agent name.",
+      "where": "Settings › Appearance › Try new features › No agent name on chats when you have one agent"
+    },
     "wizard/chat-avatars": {
       "help": "Each chat shows an emoji for its subject.",
       "where": "Settings › Appearance › Try new features › Subject avatars in Chats"

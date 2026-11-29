@@ -33,6 +33,7 @@
     "wizard/archive-hold",
     "wizard/feature-groups",
     "wizard/chat-avatars",
+    "wizard/single-agent-names",
     "wizard/header-model"
   ],
   "defaults": [],

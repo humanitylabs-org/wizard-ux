@@ -170,6 +170,7 @@ Settings › Appearance › Try new features lists unfinished features to try, A
 - **Install apps your agent builds**: Apps I build install with one tap.
 - **Machines on Home**: Home shows a slim strip (Wizard, AI fuel, chats, backup, network); Settings › System holds your network, AI, security and storage.
 - **Model in the chat header**: The model is a pill at the top right of a chat; tap it to change.
+- **No agent name on chats when you have one agent**: One agent: chats show no agent name.
 - **Now playing**: Moving bars on the icon of an app playing audio or video; tap them to pause. Option+P pauses or plays on desktop.
 - **One reply card**: Long replies open with one card: Needs you, full summary, one Mark done, Show more.
 - **One-tap Snooze · bottom of Ready**: Snooze is one tap and the lowest priority: the thread waits at the bottom of Ready, below approvals, until you restore or reply.
