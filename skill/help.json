@@ -372,8 +372,12 @@
       "where": "Settings › Appearance › Try new features › Archive stays archived"
     },
     "wizard/header-actions": {
-      "help": "Archive and Snooze at an open chat's top right, not on each row.",
+      "help": "Archive and Snooze at a chat's top right.",
       "where": "Settings › Appearance › Try new features › Archive and Snooze at the top"
+    },
+    "wizard/single-agent-names": {
+      "help": "One agent: chats show no agent name.",
+      "where": "Settings › Appearance › Try new features › No agent name on chats when you have one agent"
     },
     "wizard/chat-avatars": {
       "help": "Each chat shows an emoji for its subject.",

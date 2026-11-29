@@ -161,7 +161,7 @@ Phone: things only the Android app can do: Wizard Everywhere (floating orb), sid
 
 Settings › Appearance › Try new features lists unfinished features to try, A to Z, each 'by <author>'. It only shows on the For testers channel; on For everyone these switches stay hidden and off. The same switches are also in the WizardOS Tracker app (Try it). Choices follow the owner to every device.
 
-- **Archive and Snooze at the top**: Archive and Snooze at an open chat's top right, not on each row.
+- **Archive and Snooze at the top**: Archive and Snooze at a chat's top right.
 - **Archive stays archived**: Back on your send or an agent post.
 - **Automatic chat tags**: Chats are tagged from what they are about; a channel's What goes here… edits its list.
 - **Bottom app bar on desktop**: Apps bar at the bottom on any width.
@@ -170,6 +170,7 @@ Settings › Appearance › Try new features lists unfinished features to try, A
 - **Catch me up clears Sent**: Catch me up clears finished Sent chats, any age.
 - **Install apps your agent builds**: Apps I build install with one tap.
 - **Machines on Home**: Home shows a slim strip (Wizard, AI fuel, chats, backup, network); Settings › System holds your network, AI, security and storage.
+- **No agent name on chats when you have one agent**: One agent: chats show no agent name.
 - **Now playing**: Moving bars on the icon of an app playing audio or video; tap them to pause. Option+P pauses or plays on desktop.
 - **One reply card**: Long replies open with one card: Needs you, full summary, one Mark done, Show more.
 - **One-tap Snooze · bottom of Ready**: Snooze is one tap and the lowest priority: the thread waits at the bottom of Ready, below approvals, until you restore or reply.
