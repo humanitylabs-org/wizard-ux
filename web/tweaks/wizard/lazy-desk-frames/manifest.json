@@ -1,0 +1,15 @@
+{
+  "id": "wizard/lazy-desk-frames",
+  "name": "Load apps when their desk is shown",
+  "version": "1.0.0",
+  "author": "wizard",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "behind-the-scenes",
+  "issues": [
+    "humanitylabs-org/wizard-ux#2099"
+  ],
+  "description": "Opening Wizard no longer loads every restored desk's app at once: an app on a desk out of view loads its page the first time that desk is shown (the desk in view and the last two used on this device load on open), and stays loaded after. Until then it does not run, so its titlebar dots and its own polling start when you first look at it. Server-side counts and notifications are unaffected."
+}

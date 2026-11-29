@@ -46,6 +46,9 @@ window.WizCore.appParts.windows = function ({ $, $$, agentApp, agentWin, APP, ap
    * so opening the shell with twenty restored desks loads the desk in view (plus the last two desks used here),
    * not twenty apps at once. Until then the window holds the same loading veil an app shows while its page loads.
    * Once loaded an app stays loaded (off-screen it is parked, as before). */
+  // Behind the switch wizard/lazy-desk-frames (wizard-ux issue 2099), off by default: off, every frame loads at once as before.
+  const LAZY_ID = 'wizard/lazy-desk-frames';
+  const lazyOn = () => { try { return String(document.documentElement.dataset.tweaks || '').split(/\s+/).includes(LAZY_ID); } catch (_) { return false; } };
   const RECENT_KEEP = 3; // the desk in view and the two used before it
   const recentDesks = () => { const r = store.get('recentDesks', []); return Array.isArray(r) ? r.filter(x => typeof x === 'string').slice(0, RECENT_KEEP) : []; };
   const bootRecent = new Set(recentDesks()); // read once, before this session starts noting desks
@@ -55,17 +58,19 @@ window.WizCore.appParts.windows = function ({ $, $$, agentApp, agentWin, APP, ap
   }
   function frameWanted(w) {
     const i = deskOf(w.id);
-    return i < 0 || i === appVars.idx || bootRecent.has(appVars.desks[i].id);
+    return !lazyOn() || i < 0 || i === appVars.idx || bootRecent.has(appVars.desks[i].id);
   }
   // The desk in view gets its windows' pages now (app.js parkDesks calls this whenever desks move or change).
+  // With the switch off (turned off now) every window still waiting gets its page.
   function wakeDesk() {
-    const sec = secOf(appVars.idx); if (!sec) return;
+    const sec = lazyOn() ? secOf(appVars.idx) : track; if (!sec) return;
     for (const b of $$('.wbody[data-lazy-frame]', sec)) {
       const el = b.closest('.win'), w = el && appVars.W[el.dataset.win]; if (!w) continue;
       b.removeAttribute('data-lazy-frame'); b.innerHTML = winBody(w); watchFrames(el);
     }
     noteRecent();
   }
+  try { window.addEventListener('wos:experience', () => { if (!lazyOn()) wakeDesk(); }); } catch (_) {} // fires once data-tweaks is applied
   function makeWin(w) {
     // Legacy inline-app descriptors retain their id, desk and pin; the registry now owns their view.
     if (APP[w.app]?.kind === 'wizard' && APP[w.app]?.url) { w.appId = w.app; w.app = 'frame'; }

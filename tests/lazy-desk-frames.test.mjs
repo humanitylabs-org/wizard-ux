@@ -2,6 +2,7 @@
 // must not load every app at once. Only the desk in view, plus the last desks used on this device, get their app's
 // page on open; any other desk's app loads the first time that desk comes into view, and stays loaded after.
 // Runs the real phone part (web/app-windows.js) and the real desktop mountWin/wake code on the small DOM.
+// Behind the switch wizard/lazy-desk-frames (wizard-ux issue 2099), off by default: off, every app loads on open as before.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -11,8 +12,10 @@ import { between, block } from './fixtures/source-slice.mjs';
 
 const memStore = (seed = {}) => { const m = { ...seed }; return { m, get: (k, d) => (k in m ? m[k] : d), set: (k, v) => { m[k] = v; } }; };
 
-function phone({ count = 6, idx = 0, recent = [] } = {}) {
+const SWITCH = 'wizard/lazy-desk-frames';
+function phone({ count = 6, idx = 0, recent = [], on = true } = {}) {
   const doc = createDocument();
+  if (on) doc.documentElement.dataset.tweaks = 'wizard/unified-inbox ' + SWITCH;
   doc.body.innerHTML = '<div class="nebula"></div><div id="track"></div>';
   const track = doc.querySelector('#track');
   const W = {}, desks = [{ id: 'home', home: true, wins: [], focus: null }];
@@ -35,7 +38,7 @@ function phone({ count = 6, idx = 0, recent = [] } = {}) {
   parts.buildDesks();
   const frames = () => [...track.querySelectorAll('iframe')].map(f => f.getAttribute('src'));
   const go = n => { appVars.idx = n; parts.placeTrack(0, true); parts.syncDesks(); }; // goDesk: placeTrack, then scheduleParking → parkDesks
-  return { parts, appVars, store, track, frames, go, watched };
+  return { parts, appVars, store, track, frames, go, watched, doc };
 }
 
 test('phone: only the desk in view mounts its app frame on open', () => {
@@ -63,9 +66,10 @@ test('phone: the desk in view plus the recently used desks load on open, nothing
   assert.deepEqual(s.frames().sort(), ['/app2/', '/app5/', '/app7/'], 'in view + the two used before it (the list keeps three)');
 });
 
-function desktop({ count = 6, cur = 0, homeOpen = false, recent = [] } = {}) {
+function desktop({ count = 6, cur = 0, homeOpen = false, recent = [], on = true } = {}) {
   const src = fs.readFileSync(new URL('../web/desktop/desktop.js', import.meta.url), 'utf8');
   const doc = createDocument(); doc.body.innerHTML = '<div id="stage"></div>';
+  if (on) doc.documentElement.dataset.tweaks = SWITCH;
   const stage = doc.querySelector('#stage');
   const W = {}, ws = [];
   for (let i = 0; i < count; i++) { W['w' + i] = { id: 'w' + i, app: 'frame', appId: 'app' + i, url: `/app${i}/` }; ws.push({ id: 'd' + i, wins: ['w' + i], focus: 'w' + i }); }
@@ -75,11 +79,11 @@ function desktop({ count = 6, cur = 0, homeOpen = false, recent = [] } = {}) {
     winTitle: w => w.appId, threadShown() {}, CHATS: {}, panelDeskApp: () => false, markThreadSeen() {},
     watchFrame: (f, el) => watched.push(el.dataset.win),
     winHtml: w => `<header></header><div class="wbody"><iframe data-own-app="${w.appId}" src="${w.url}"></iframe><div class="frame-fallback"></div></div>` });
-  const code = between(src, '  const RECENT_KEEP = 3;', '  function mountWin(w, host) {') + block(src, '  function mountWin(w, host) {')
+  const code = between(src, "  const LAZY_ID = 'wizard/lazy-desk-frames';", '  function mountWin(w, host) {') + block(src, '  function mountWin(w, host) {')
   vm.runInContext(code + '\n;globalThis.api = { mountWin, wakeAll: wakeShown, setCur: (c, h) => { cur = c; homeOpen = !!h; } };', ctx);
   ws.forEach(d => d.wins.forEach(id => ctx.globalThis.api.mountWin(W[id], stage)));
   const frames = () => [...stage.querySelectorAll('iframe')].map(f => f.getAttribute('src'));
-  return { api: ctx.globalThis.api, frames, store, stage, watched };
+  return { api: ctx.globalThis.api, frames, store, stage, watched, doc };
 }
 
 test('desktop: restored desktops out of view mount no frame until shown', () => {
@@ -99,4 +103,27 @@ test('desktop: Home open on boot loads only the recently used desktops', () => {
   const t = desktop({ count: 10, cur: 3, homeOpen: true });
   t.api.wakeAll();
   assert.deepEqual(t.frames(), [], 'fresh device on Home: nothing loads behind it');
+});
+
+test('switch off: every restored app loads on open, on the phone and on desktop, as before', () => {
+  const p = phone({ count: 21, idx: 0, on: false });
+  assert.equal(p.frames().length, 20, 'phone: all 20 restored apps load on open');
+  assert.equal(p.track.querySelectorAll('.wbody[data-lazy-frame]').length, 0, 'phone: no window waits');
+  const d = desktop({ count: 20, cur: 4, homeOpen: true, on: false });
+  d.api.wakeAll();
+  assert.equal(d.frames().length, 20, 'desktop: all 20 restored apps load on open');
+  assert.equal(d.watched.length, 20, 'desktop: every frame is watched at mount, as before');
+});
+
+test('switching it off mid-session loads every app still waiting', () => {
+  const p = phone({ count: 8, idx: 0 });
+  assert.deepEqual(p.frames(), []);
+  p.doc.documentElement.dataset.tweaks = 'wizard/unified-inbox';
+  p.parts.wakeDesk();
+  assert.equal(p.frames().length, 7, 'phone: every waiting window got its page');
+  const d = desktop({ count: 6, cur: 0, homeOpen: true });
+  d.api.wakeAll(); assert.deepEqual(d.frames(), []);
+  d.doc.documentElement.dataset.tweaks = '';
+  d.api.wakeAll();
+  assert.equal(d.frames().length, 6, 'desktop: every waiting window got its page');
 });

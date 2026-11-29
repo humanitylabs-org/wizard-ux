@@ -248,6 +248,9 @@
   /* Lazy app frames: an app window on a desktop out of view gets its page only when that desktop first comes into
    * view, so opening the shell with twenty restored desktops loads the one in view (plus the last two used here),
    * not twenty apps at once. Once loaded an app stays loaded. */
+  // Behind the switch wizard/lazy-desk-frames (wizard-ux issue 2099), off by default: off, every frame loads at once as before.
+  const LAZY_ID = 'wizard/lazy-desk-frames';
+  const lazyOn = () => { try { return String(document.documentElement.dataset.tweaks || '').split(/\s+/).includes(LAZY_ID); } catch (_) { return false; } };
   const RECENT_KEEP = 3; // the desktop in view and the two used before it
   const recentDesks = () => { const r = store.get('recentDesks', []); return Array.isArray(r) ? r.filter(x => typeof x === 'string').slice(0, RECENT_KEEP) : []; };
   const bootRecent = new Set(recentDesks()); // read once, before this session starts noting desktops
@@ -257,13 +260,14 @@
   }
   function frameWanted(w) {
     const i = wsOf(w.id);
-    return i < 0 || (!homeOpen && i === cur) || panelHas(w.id) || bootRecent.has(ws[i].id) || !!window.WosSkinHost?.routeShows?.(i);
+    return !lazyOn() || i < 0 || (!homeOpen && i === cur) || panelHas(w.id) || bootRecent.has(ws[i].id) || !!window.WosSkinHost?.routeShows?.(i);
   }
   // Every window now in view (or wanted) that is still waiting gets its page; render() calls this.
   function wakeShown() {
     $$('.wbody[data-lazy-frame]', stage).forEach(b => { const el = b.closest('.win'), w = el && W[el.dataset.win]; if (w && frameWanted(w)) wakeFrame(el, w); });
     noteRecent();
   }
+  try { window.addEventListener('wos:experience', () => { if (!lazyOn()) wakeShown(); }); } catch (_) {} // switched off: load what still waits
   function wakeFrame(el, w) {
     const b = el.querySelector('.wbody[data-lazy-frame]'); if (!b) return;
     const t = document.createElement('section'); t.innerHTML = winHtml(w); // detached: its frame loads once placed
