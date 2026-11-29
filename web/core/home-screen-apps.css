@@ -7,6 +7,9 @@ html[data-app-session] #singleApp { position:absolute; inset:0; display:block; p
 html[data-app-session] #singleApp iframe { position:absolute; inset:var(--single-cut, 0px) 0 0; width:100%; height:calc(100% - var(--single-cut, 0px)); border:0; background:var(--bg,#05030c); }
 /* The shared Chats overlay replaces the child visually, not the pinned task or its reader state. */
 html[data-app-session] #singleApp .hosted-thread { inset:var(--single-cut, 0px) 0 0 !important; }
+/* Chats on its own home-screen icon (humanitylabs-org/wizard-os#1103, switch wizard/chats-home-icon): only drawn while
+ * the switch is on. Full screen below Android's visible status bar and camera cutout, like an app's frame. */
+html[data-app-session="wizard"] #singleApp > .chats { position:absolute; inset:var(--single-cut, 0px) 0 0; display:flex; flex-direction:column; min-height:0; }
 html[data-app-session] .linksheet .ls-keep { display:none; }
 /* No dock under a pinned app: Send to Wizard sits on the screen's bottom edge and stays below the status bar. */
 html[data-app-session] #device.dv-share-open .wz-share .dv-sheet { bottom:0; max-height:calc(100% - var(--single-cut, 0px) - 12px); }
