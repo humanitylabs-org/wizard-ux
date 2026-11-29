@@ -1601,7 +1601,7 @@
     "desktop/desktop-twin.js": {
       "shell": "desktop",
       "classification": "adapter",
-      "reason": "Desktop shell part (wizard-ux issue 2087, switch wizard/twin-panels): Chats and the phone's Messenger slot app as phone-width panels on the desktop's left and right edges. The phone already has both as its two main sections (app-sections.js)."
+      "reason": "Desktop shell part (wizard-ux issue 2119, switch wizard/chats-messenger-view; it replaced issue 2087's twin panels): the Chats + Messenger desktop view, Chats and the phone's Messenger slot app as docked columns on the desktop's left and right, the desk between them. The phone already has both as its two main sections (app-sections.js)."
     },
     "desktop/desktop-voicekeys.js": {
       "shell": "desktop",

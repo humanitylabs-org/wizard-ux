@@ -145,3 +145,55 @@ test('core keeps only the exclusivity: no Shell view row on the phone, no choose
   assert.notEqual(bar(''), 'none');
   assert.doesNotMatch(read('web/layouts/apps/chrome.css').replace(/\/\*[\s\S]*?\*\//g, ''), /#settingsBtn[^{]*\{[^}]*display:\s*none|\.gear[^{]*\{[^}]*display:\s*none/, 'Settings stays reachable');
 });
+
+/* wizard-ux issue 2119 (switch wizard/chats-messenger-view, off by default): a third desktop view, Chats + Messenger,
+ * offered next to Desks and AI apps only while the switch is on. It wears Desks underneath (html[data-desk-view] tells
+ * the desktop shell to dock the two columns) and is kept on this device only: the shared per-shell view stays as it was,
+ * so another device keeps its view. Switch off: only Desks and AI apps, and the stored view, whatever was picked. */
+function cmBox(storage, mix) {
+  storage.set(KEY, JSON.stringify({ version: 1, preset: 'none', off: {}, mix }));
+  const b = box({ storage });
+  const html = b.s.document.documentElement, load = b.s.WosSkinHost.loadTweaks;
+  b.s.WosSkinHost.loadTweaks = async (ids, ...rest) => { html.dataset.tweaks = ids.join(' '); return load(ids, ...rest); };
+  return { ...b, html };
+}
+test('desktop: the Chats + Messenger view is a third Shell view only while its switch is on, kept per device', async () => {
+  const storage = new Map();
+  const off = cmBox(storage, {}); await off.E.refresh();
+  let picker = (await look(off)).match(/<div role="radiogroup" aria-label="Shell view">([^]*?)<\/div>/)?.[1];
+  assert.deepEqual([...picker.matchAll(/data-desktop-view="([^"]+)"/g)].map(m => m[1]), ['classic', 'ai-apps'], 'switch off: two views');
+  await off.E.chooseDesktopView('chats-messenger'); assert.equal(off.E.desktopView, 'ai-apps', 'switch off: it cannot be picked');
+  assert.equal(off.html.dataset.deskView, undefined);
+
+  const on = cmBox(storage, { 'wizard/chats-messenger-view': true }); await on.E.refresh();
+  picker = (await look(on)).match(/<div role="radiogroup" aria-label="Shell view">([^]*?)<\/div>/)?.[1];
+  assert.deepEqual([...picker.matchAll(/data-desktop-view="([^"]+)"/g)].map(m => m[1]), ['classic', 'ai-apps', 'chats-messenger'], 'switch on: the third view');
+  assert.match(picker, /<b>Chats \+ Messenger<\/b>/);
+  assert.equal(on.E.desktopView, 'ai-apps', 'switch on alone changes nothing: still AI apps');
+  assert.equal(on.html.dataset.deskView, undefined, 'and no columns');
+  const shared = JSON.parse(storage.get(KEY)).views;
+  await on.E.chooseDesktopView('chats-messenger');
+  assert.equal(on.E.desktopView, 'chats-messenger');
+  assert.equal(on.s.WosSkinHost.layout, 'classic', 'it wears Desks underneath');
+  assert.equal(on.html.dataset.deskView, 'chats-messenger', 'the desktop docks the columns');
+  assert.deepEqual(JSON.parse(storage.get(KEY)).views, shared, 'the shared view is untouched (another device keeps its own)');
+  assert.equal(storage.get('wos.desktop-view.v1'), 'classic', 'a reload paints Desks under it, never AI apps first');
+  const again = cmBox(storage, { 'wizard/chats-messenger-view': true }); await again.E.refresh();
+  assert.equal(again.E.desktopView, 'chats-messenger', 'kept after a reload'); assert.equal(again.html.dataset.deskView, 'chats-messenger');
+  await again.E.chooseDesktopView('ai-apps');
+  assert.equal(again.E.desktopView, 'ai-apps'); assert.equal(again.s.WosSkinHost.layout, 'ai-apps'); assert.equal(again.html.dataset.deskView, undefined, 'AI apps: no columns');
+  await again.E.chooseDesktopView('chats-messenger');
+  // the switch goes off (Settings, the Tracker): the third view is gone and the stored view is back
+  await again.E.toggle('wizard/chats-messenger-view');
+  assert.equal(again.E.desktopView, 'ai-apps'); assert.equal(again.s.WosSkinHost.layout, 'ai-apps'); assert.equal(again.html.dataset.deskView, undefined);
+  assert.deepEqual([...again.E.desktopViews.map(v => v.id)], ['classic', 'ai-apps']);
+});
+
+test('the retired wizard/twin-panels switch carries its on/off to wizard/chats-messenger-view', async () => {
+  const storage = new Map();
+  const b = cmBox(storage, { 'wizard/twin-panels': true }); await b.E.refresh();
+  assert.equal(JSON.parse(storage.get(KEY)).mix['wizard/chats-messenger-view'], true);
+  assert.equal(JSON.parse(storage.get(KEY)).mix['wizard/twin-panels'], undefined);
+  assert.equal(b.E.desktopView, 'ai-apps', 'AI apps stays exactly as it was: no panels over it');
+  assert.equal(b.html.dataset.deskView, undefined);
+});

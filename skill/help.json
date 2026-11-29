@@ -392,9 +392,9 @@
       "help": "Both chat apps share one look.",
       "where": "Settings › Appearance › Try new features › Chats and Messenger as a matched pair"
     },
-    "wizard/twin-panels": {
-      "help": "Desktop: Chats left, Messenger right.",
-      "where": "Settings › Appearance › Try new features › Chats and Messenger side by side"
+    "wizard/chats-messenger-view": {
+      "help": "Desktop: a third view, Chats left, Messenger right.",
+      "where": "Settings › Appearance › Shell view › Chats + Messenger"
     },
     "wizard/reply-card": {
       "help": "Long replies open with one card: Needs you, full summary, one Mark done, Show more.",
