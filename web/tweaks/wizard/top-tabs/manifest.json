@@ -1,0 +1,15 @@
+{
+  "id": "wizard/top-tabs",
+  "name": "Chats tabs at the top",
+  "version": "1.0.0",
+  "author": "wizard",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "chats",
+  "issues": [
+    "humanitylabs-org/wizard-ux#2081"
+  ],
+  "description": "Inbox, Sent and Tags move from the bottom of Chats to one row of tabs at the top, under the title, like TG style's folders: the word and its count (Inbox its count, Sent what is still working, Tags the tags with something new), no icons. On the phone Tags is a tab again. The views behave as before."
+}
