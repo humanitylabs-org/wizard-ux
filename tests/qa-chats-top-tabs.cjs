@@ -5,7 +5,7 @@
 //   On: one row of tabs under the title bar, Inbox · Sent · Tags, words with a count pill (Inbox = the title's count,
 //   Sent = what is still Working, Tags = tags with something new), no icons, TG style's size (13.5 px words, 18 px pill,
 //   3 px underline); no bottom tab bar; no Notifications tab; each tab opens today's view (on the phone Tags too).
-//   QA_SWITCH=off: no row, today's bottom tabs / switcher; writes list-<stem>.html for a byte compare with
+//   QA_SWITCH=off: no row, the title ▾ switcher (phone and desktop, wizard-ux#2097); writes list-<stem>.html for a byte compare with
 //   QA_WEB=<git archive origin/main>/web.
 // Older notes from the title bar harness:
 // Phone 412x915, Classic desktop 1440x960 and the AI apps sidebar pane (its <agent>::side window, wizard-ux issues 1966
@@ -146,7 +146,7 @@ const report = { origin, web, switch: SWITCH, cases: [] };
         const T = entry.first;
         if (!SWITCH) {
           assert.equal(T.tabs.length, 0, 'switch off: no top row');
-          if (phone) assert.ok(T.csw && !T.bottom, 'switch off, phone: the title switcher, no tabs'); else assert.ok(T.bottom, 'switch off: the bottom tabs');
+          assert.ok(T.csw && !T.bottom, 'switch off: the title switcher, no bottom tabs (the desktop too since wizard-ux#2097)');
           fs.writeFileSync(path.join(out, `list-${stem}.html`), await page.evaluate(() => [...document.querySelectorAll('.ch-list')].filter(l => l.getClientRects().length).map(l => l.outerHTML).join('\n')));
         } else {
           assert.deepEqual(T.tabs.map(t => t.word), ['Inbox', 'Sent', 'Tags'], 'three tabs, words only ' + JSON.stringify(T.tabs));
