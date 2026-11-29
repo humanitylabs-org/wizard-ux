@@ -40,7 +40,8 @@ const shape = s => ({ id: s.id, title: s.title, runtime: 'direct', status: s.sta
 const cases = (process.env.QA_CASES || 'phone,phone-doc,desktop').split(','), kinds = (process.env.QA_KINDS || 'read,unread,working').split(',');
 const backs = (process.env.QA_BACKS || 'button,system').split(','), expectBroken = process.env.QA_EXPECT === 'broken';
 const acts = (process.env.QA_ACTS || 'look,send,send-go').split(',');
-// Issue 2092: send a reply in the linked thread, then Archive (send-archive) or Snooze › Someday (send-snooze) it.
+// Issue 2092: send a reply in the linked thread, then Archive (send-archive) or Snooze › Someday (send-snooze) it. Kinds
+// daily-needs, newreply-needs and routed-needs (a Claude agent) give the parent a newest reply that needs him.
 // nested-archive: A → B → C, a reply + Archive in C lands on B at its place, then a reply + Archive in B lands on A.
 const finishAct = act => act === 'send-archive' || act === 'send-snooze' || act === 'nested-archive';
 (async () => {
@@ -49,8 +50,9 @@ const finishAct = act => act === 'send-archive' || act === 'send-snooze' || act 
     for (const shell of cases) for (const skin of (process.env.QA_SKINS || 'nebula,grove').split(',')) for (const kind of kinds) for (const act of acts) for (const back of (act === 'send-go' || act === 'reopen' || finishAct(act) ? ['auto'] : shell === 'desktop' ? ['escape'] : backs)) {
       const phone = shell.startsWith('phone'); if (act === 'send-go' && !phone) continue; // desktop keeps its thread pane
       const stem = `${shell}-${skin}-${kind}-${act}-${back}`, entry = { stem, errors: [] }; report.push(entry);
-      const working = kind === 'working' || kind === 'working-newreply', daily = kind.startsWith('daily'), routed = kind === 'routed';
-      // Issue 2092: the parent's newest reply asks him something (Needs you), as Daily's posts usually do.
+      const working = kind === 'working' || kind === 'working-newreply', daily = kind.startsWith('daily'), routed = kind === 'routed' || kind === 'routed-needs';
+      // Issue 2092: the parent's newest reply asks him something (Needs you), as Daily's posts usually do (routed-needs: a
+      // Claude agent's threads).
       const needs = kind.endsWith('-needs');
       const extra = {}; // replies sent in a linked thread and the agent's answers (issue 2092)
       const nested = act === 'nested-archive';
@@ -89,7 +91,7 @@ const finishAct = act => act === 'send-archive' || act === 'send-snooze' || act 
             // Issue 2092: a reply in the linked thread is accepted, its run finishes and the agent's answer lands in B
             // (finishAct only; the older acts keep their unanswered send).
             if (method === 'POST' && p === '/wizard/hermes/v1/runs' && finishAct(act)) {
-              const b = q.postDataJSON() || {}, s = ROWS.find(x => x.id === b.session_id && x.id !== 'qa-a'); entry.runs = (entry.runs || 0) + 1;
+              const b = q.postDataJSON() || {}, s = [...ROWS, ...CLAUDE].find(x => x.id === b.session_id && x.id !== 'qa-a'); entry.runs = (entry.runs || 0) + 1;
               if (s) { const t = Date.now(), e = extra[s.id] = extra[s.id] || []; e.push({ role: 'user', content: String(b.input || ''), timestamp: t / 1000 }, { role: 'assistant', content: 'Sent. ' + para(2, 'Reply'), timestamp: t / 1000 + 1 });
                 Object.assign(s, { status: 'completed', updated_at: iso(t), updatedAt: iso(t), last_active: t / 1000, message_count: 2 + e.length, messageCount: 2 + e.length, preview: 'Sent.' }); }
               return r.fulfill({ status: 202, json: { run_id: 'run-qa-2092-' + entry.runs, status: 'queued' } });
