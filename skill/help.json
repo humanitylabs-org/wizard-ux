@@ -13,7 +13,7 @@
     "- Names in Wizard: the agent is 'Wizard' (or the name the owner gave it); 'WizardOS' is the server software; the interface on phone and desktop is just 'Wizard'."
   ],
   "settingsIntro": [
-    "Open Settings: desktop, the cog at the bottom left under the chats list (older Desks view: the top-bar gear, ⌥,); phone, the gear at the top right of Home or an empty desk, or hold the orb and say 'settings'. Settings is a list of pages under System and Preferences (wide screen: list left, page right); empty pages are hidden. Pages are the same on phone and desktop, except rows only one of them has (named below).",
+    "Open Settings: desktop, the cog at the bottom left under the chats list (older Desks view: the top-bar gear, ⌥,); phone, the gear at the top right of Home or an empty desk, or hold the orb and say 'settings'. Settings is a list of pages under System and Preferences (wide screen: list left, page right); empty pages are hidden. Pages are the same on phone and desktop, except rows only one has (named below).",
     "Search settings: the box at the top of the Settings list. Typing keeps only the pages that mention the words and marks them on the open page, scrolled to the first; Esc clears it, Enter opens the first page."
   ],
   "switchesIntro": [
@@ -248,7 +248,7 @@
       }
     },
     "updates": {
-      "help": "WizardOS (server): installed version, up to date or not. Updates: Automatic installs at night, not mid-chat; Ask me waits for Install. Channel: For everyone gets releases tested for 3 days; For testers gets every release at once and shows Try new features. A ready update shows Install at the top of Settings. Wizard for Mac adds a Mac group: its version, up to date or not, Check for updates, a download in progress, Update and restart (never while recording), or Download when a release must be downloaded from the website.",
+      "help": "WizardOS (server): installed version, up to date or not. Updates: Automatic installs at night, not mid-chat; Ask me waits for Install. Channel: For everyone gets releases tested for 3 days; For testers gets every release at once and shows Try new features. A ready update shows Install atop Settings. Wizard for Mac adds a Mac group: its version and status, Check for updates, download progress, Update and restart (never while recording), or Download from the website.",
       "controls": {
         "WizardOS (server) {version}": "the installed server version",
         "Updates": null,
@@ -501,7 +501,7 @@
     },
     "view:chats": {
       "name": "Chats",
-      "help": "Your agent chats, in sections: Errors, Working, Saved, Ready, Yesterday, Past week, Snoozed, Archive (By day), or Working, Ready, Snoozed, Archive (By status, in the Filter sheet). The title bar names the bottom tab (Inbox with its count, Tags or Sent), with Search and Filter as icons; the sort (Newest first, Oldest first, Needs you first) is in the Filter sheet. + New chat. Hold or right-click a chat for Pin, Rename, Mark unread, Snooze, Archive / Restore.",
+      "help": "Agent chats, in sections: Errors, Working, Saved, Ready, Yesterday, Past week, Snoozed, Archive (By day), or Working, Ready, Snoozed, Archive (By status, in the Filter sheet). The title bar names the bottom tab (Inbox with its count, Tags or Sent), with Search and Filter as icons; the sort (Newest first, Oldest first, Needs you first) is in the Filter sheet. + New chat. Hold or right-click a chat for Pin, Rename, Mark unread, Snooze, Archive / Restore.",
       "desktop": "AI apps view: the chats sidebar on the left (search ⌥K, + New chat ⌥N); Desks view: the Inbox count in the top bar (⌥I)",
       "phone": "Chats in the bottom bar, or hold the orb and say 'chats'"
     },
