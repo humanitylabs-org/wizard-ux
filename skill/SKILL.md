@@ -168,8 +168,8 @@ Settings › Appearance › Try new features lists unfinished features to try, A
 - **Bottom app bar on desktop**: Apps bar at the bottom on any width.
 - **Buttons that tick things off in apps**: Reply buttons tick off app steps; a failure shows Retry.
 - **Calm offline card**: The can't-reach-your-Wizard card shows one dotted path (Internet · Tailscale · Wizard), one short next step and a small Check again with the automatic re-check time.
+- **Chats + Messenger view**: Desktop: a third view, Chats left, Messenger right. Where: Settings › Appearance › Shell view › Chats + Messenger.
 - **Chats and Messenger as a matched pair**: Both chat apps share one look.
-- **Chats and Messenger side by side**: Desktop: Chats left, Messenger right.
 - **Chats header like TG style**: Catch me up, Archived, search up top.
 - **Chats sized like TG style**: TG sizes and bubbles.
 - **Chats tabs at the top**: Inbox, Sent and Tags tabs on top.

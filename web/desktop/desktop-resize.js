@@ -48,7 +48,7 @@ window.WizCore.desktopParts.resize = function ({ APP, appAt, appOf, C, CHATS, cl
   }
   function focusWin(id, { scroll = true } = {}) {
     if (desktopVars.hud?.id === id) { hudFocus(); return; }
-    if (twinFocus(id)) return;   // a twin panel's window (wizard/twin-panels)
+    if (twinFocus(id)) return;   // a twin panel's window (wizard/chats-messenger-view)
     if (globalThis.WosSkinHost?.panelMode) { if (panelHas(id)) { desktopVars.panelFrontId = id; if (scroll) focusInside(id); CHATS.markVisibleThreadsSeen(); } return; } // no desks: only the panels' windows
     const t = wsOf(id); if (t < 0) return;
     const fromHome = desktopVars.homeOpen, switched = t !== desktopVars.cur;
@@ -191,7 +191,7 @@ window.WizCore.desktopParts.resize = function ({ APP, appAt, appOf, C, CHATS, cl
     // document, so a plain app frame can't read it and wrongly shows "can't show in a window".
     const pageSlug = a.url && window.WosPages?.match(a.url);
     if (pageSlug) { const ex = !opts.fresh && findWin(w => w.app === 'pages' && w.pageSlug === pageSlug); if (ex) focusWin(ex.id); else newWin({app:'pages',appId:'pages',pageSlug}, opts); return true; }
-    if (twinOpenApp(a, opts, o => openApp(a, o))) return true;   // wizard/twin-panels: Chats docks left, the Messenger slot app right
+    if (twinOpenApp(a, opts, o => openApp(a, o))) return true;   // wizard/chats-messenger-view: Chats docks left, the Messenger slot app right
     // a layout placing the shell's opens (apps.routeOpens) puts an app where it shows apps (a desk given is stock's)
     if (a.url && a.kind !== 'chats' && opts.ws == null && !opts.fresh && window.WosSkinHost?.routeOpen?.('app', { id: a.id, path: opts.path || '' }, desk => openApp(a, { ...opts, ...(Number.isInteger(desk) && desktopVars.ws[desk] ? { ws: desk } : {}) }))) return true;
     if (a.id !== 'troubleshooter' && a.url && !opts.setupChecked && window.WosAppSetup)
@@ -220,7 +220,7 @@ window.WizCore.desktopParts.resize = function ({ APP, appAt, appOf, C, CHATS, cl
   }
   function openThread(sid, opts = {}) {
     if (!sid) return;
-    if (!opts.fresh && twinThread(sid)) return;   // wizard/twin-panels: every chat opens in the left panel
+    if (!opts.fresh && twinThread(sid)) return;   // wizard/chats-messenger-view: every chat opens in the left panel
     // Any agent's thread opens in the main Chats window, without changing its list Focus.
     const mine = mainChats;
     let w = !opts.fresh && ((globalThis.WosSkinHost?.panelMode ? panelWins() : desktopVars.ws[desktopVars.cur].wins.map(id => desktopVars.W[id])).find(mine) || findWin(mine));
@@ -240,7 +240,7 @@ window.WizCore.desktopParts.resize = function ({ APP, appAt, appOf, C, CHATS, cl
   function newChat(opts = {}) {
     // ⌘Enter in an agent's Chats starts a chat with that agent; anywhere else, with the main agent.
     const f0 = focused();
-    if (!opts.fresh && !(f0?.app === 'chats' && f0.agent)) { const tw = twinNew(); if (tw) return tw; }   // wizard/twin-panels: in the left panel
+    if (!opts.fresh && !(f0?.app === 'chats' && f0.agent)) { const tw = twinNew(); if (tw) return tw; }   // wizard/chats-messenger-view: in the left panel
     let w = !opts.fresh && (f0?.app === 'chats' ? f0 : (globalThis.WosSkinHost?.panelMode ? panelWins() : desktopVars.ws[desktopVars.cur].wins.map(id => desktopVars.W[id])).find(mainChats));
     if (!w) w = newWin({ app: 'chats', thread: null, ...(f0?.app === 'chats' && f0.focus ? { focus: { ...f0.focus } } : {}) }, opts);
     focusWin(w.id); CHATS.openNewDraft(w.id, '');

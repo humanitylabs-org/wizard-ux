@@ -329,7 +329,7 @@
       if (desktop) window.WosSkinHost.setStandardLayout?.(effectiveDesktopView());
       const allowed = id => !(locked() && !globalIds().includes(id) && !viewOf(id));   // views are not feature switches
       await window.WosSkinHost.loadTweaks(withBundles(oneOf(all.filter(id => desktop && layoutForView(id) ? false : viewOf(id) ? id === worn : enabled(id, own)), own), own).filter(allowed), slots, { teamAuthors: catalog.teamAuthors });
-      if (desktop) window.WosSkinHost.setStandardLayout?.(effectiveDesktopView());
+      if (desktop) { window.WosSkinHost.setStandardLayout?.(effectiveDesktopView()); markDeskView(); }
     } catch (e) { if (seq === generation) { error = e.message; if (!retried) { retried = true; setTimeout(() => { if (seq === generation) apply(); }, 5000); } } } finally { if (seq === generation) { busy = false; changed(); } }
   }
   /* Shell views: a tweak whose manifest names a `view` wears a whole shell (e.g. AI apps). One view per shell
@@ -355,7 +355,18 @@
   }
   // Canonical shared per-shell intent wins, including explicit Desks ('').
   // A supported old shared single-view choice still wins over the local default.
-  function effectiveDesktopView() {
+  /* Chats + Messenger (wizard-ux issue 2119, switch wizard/chats-messenger-view, off by default): a third desktop view
+   * next to AI apps and Desks. It is Desks with Chats docked as a column on the left and Messenger on the right
+   * (desktop/desktop-twin.js), so it wears the Classic layout. Chosen on this device only (never written to the shared
+   * views), so another device and AI apps / Desks stay exactly as they are; with the switch off it is never offered or
+   * worn, whatever this device chose before. html[data-desk-view] tells the desktop shell. */
+  const CM_VIEW = 'chats-messenger', CM_SWITCH = 'wizard/chats-messenger-view', CM_KEY = 'wos.desktop-view.cm.v1';
+  const cmSwitch = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(CM_SWITCH); } catch (_) { return false; } };
+  const cmChosen = () => { try { return localStorage.getItem(CM_KEY) === '1'; } catch (_) { return false; } };
+  const cmActive = () => desktop && cmSwitch() && cmChosen();
+  const markDeskView = () => { try { const r = document.documentElement; if (cmActive()) r.dataset.deskView = CM_VIEW; else delete r.dataset.deskView; } catch (_) {} };
+  function effectiveDesktopView() { return cmActive() ? 'classic' : sharedDesktopView(); }
+  function sharedDesktopView() {
     const chosen = chosenView('desktop');
     if (chosen !== undefined) return viewIds('desktop').includes(chosen) ? layoutForView(chosen) || 'classic' : 'classic';
     const legacy = viewIds('desktop').find(id => enabled(id, recipe()));
@@ -379,10 +390,19 @@
     get lookOnly() { return lookOnly(); },
     // Initial shell routes must see the selected view, including overlapping refreshes.
     async whenReady() { let p; do { p = applying; await p; } while (p !== applying); },
-    get desktopView() { return desktop ? effectiveDesktopView() : null; },
-    get desktopViews() { return desktop ? desktopViews.map(id => { const l = window.WosSkinHost.layouts?.find(l => l.id === id); return { id, name: id === 'classic' ? 'Desks' : l?.name || id }; }) : []; },
+    get desktopView() { return desktop ? cmActive() ? CM_VIEW : effectiveDesktopView() : null; },
+    get desktopViews() { return desktop ? [...desktopViews.map(id => { const l = window.WosSkinHost.layouts?.find(l => l.id === id); return { id, name: id === 'classic' ? 'Desks' : l?.name || id }; }), ...(cmSwitch() ? [{ id: CM_VIEW, name: 'Chats + Messenger' }] : [])] : []; },
     chooseDesktopView(id) {
+      if (desktop && id === CM_VIEW) {
+        if (!cmSwitch()) return Promise.resolve();
+        try { localStorage.setItem(CM_KEY, '1'); localStorage.setItem(DESKTOP_VIEW, 'classic'); } catch (_) {}   // boot paints Desks under it
+        window.WosSkinHost.setStandardLayout?.('classic'); markDeskView(); changed();
+        try { window.dispatchEvent(new CustomEvent('wos:view-choice', { detail: { shell: 'desktop', id: CM_VIEW } })); } catch (_) {}
+        return apply();
+      }
       if (!desktop || !desktopViews.includes(id)) return Promise.resolve();
+      try { if (localStorage.removeItem) localStorage.removeItem(CM_KEY); else localStorage.setItem(CM_KEY, ''); } catch (_) {}
+      markDeskView();
       const pick = id === 'classic' ? '' : viewIds('desktop').find(v => layoutForView(v) === id);
       if (pick === undefined) return Promise.resolve();
       state.views = { ...cleanViews(state.views), desktop: pick }; Store.write(state);
