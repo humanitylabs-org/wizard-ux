@@ -167,6 +167,7 @@ Settings › Appearance › Try new features lists unfinished features to try, A
 - **Buttons that tick things off in apps**: Reply buttons that tick something off in an app (a checklist step) with no agent reply; a failure shows Retry.
 - **Calm offline card**: The can't-reach-your-Wizard card shows one dotted path (Internet · Tailscale · Wizard), one short next step and a small Check again with the automatic re-check time.
 - **Catch me up clears Sent**: Catch me up clears finished Sent chats, any age.
+- **Chats tabs at the top**: Inbox, Sent and Tags tabs on top.
 - **Install apps your agent builds**: Apps I build install with one tap.
 - **Machines on Home**: Home shows a slim strip (Wizard, AI fuel, chats, backup, network); Settings › System holds your network, AI, security and storage.
 - **Now playing**: While an app plays audio or video, small moving bars sit on that app's icon in the AI apps view (the desktop apps column; the phone Home dock and grid); click or tap them to pause without opening the app. Option+P pauses or plays what played last on the desktop. Nothing shows while nothing plays.
@@ -180,7 +181,7 @@ Settings › Appearance › Try new features lists unfinished features to try, A
 - **Share feature counts in Privacy**: Share feature counts moves to Settings › Privacy.
 - **Short answer first**: A long agent reply shows only its one-line plain answer; tap it for the full reply. Choose whether replies start collapsed and how long the short answer is. Where: Settings › Appearance › Try new features › Short answer first; its options show under it when on.
 - **Side button opens the Agent chat**: Android app: the side button opens Messenger's Agent chat for a note instead of a new Wizard chat.
-- **Skins are look only**: Skins become a look only: only feature switches decide what runs. Your skin's own choices come back when you switch this off.
+- **Skins are look only**: Skins become a look only: only feature switches decide what runs. Off brings your skin's own choices back.
 - **Smart inbox: only what needs you**: Inbox: only what blocks you.
 - **Tell the team about failed updates**: When an app or WizardOS update fails on this box, the App Manager files a bug for the team (or adds to the open one) with the box, versions, failing step and error, using this box's GitHub login. Your notification then says the team was told.
 - **Try new features in groups**: Groups this list by area and app.

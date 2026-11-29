@@ -31,6 +31,7 @@
     "wizard/reply-card",
     "wizard/reply-card-buttons",
     "wizard/archive-hold",
+    "wizard/top-tabs",
     "wizard/feature-groups"
   ],
   "defaults": [],
