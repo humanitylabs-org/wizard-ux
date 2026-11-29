@@ -352,6 +352,8 @@ export default function desktop(api) {
     // The pane's Chats list (wizard-ux issue 1966) searches in its own title bar, as on the phone: ⌥K opens that field.
     const sl = on ? sharedList(root.querySelector?.('.aad-chan')) : null, tb = sl?.querySelector('.ch-tbar [data-chtbsearch]');
     if (tb) { if (tb.getAttribute('aria-pressed') !== 'true') tb.click(); else sl.querySelector('[data-chsearch]')?.focus?.({ preventScroll: true }); return; }
+    // TG style list header (wizard-ux issue 2082): the field is always there under the bar, so ⌥K only focuses it.
+    const tf = sl?.querySelector('.ch-tgh-find [data-chsearch]'); if (tf) { tf.focus?.({ preventScroll: true }); return; }
     searchBox.hidden = cancelBtn.hidden = !on; wsBtn.hidden = findBtn.hidden = on;
     if (!on) { q = ''; field.value = ''; offSearch?.(); offSearch = null; } else if (!offSearch) offSearch = api.back.push(() => { offSearch = null; setSearch(false); });
     paintList(true);
