@@ -177,6 +177,14 @@ async function caseView(page, W, H, report, start) {
   await page.reload(); await page.waitForFunction(() => window.__wux && document.getElementById('twinLayer')?.querySelectorAll('.win.twin:not([hidden])').length === 2, null, { timeout: 20000 }); await nap(1200);
   r.reload = { left: Math.round((await box(page, L)).width), right: Math.round((await box(page, R)).width), view: await page.evaluate(() => window.WosExperience.desktopView) };
   assert.ok(near(r.reload.left, lw, 2) && near(r.reload.right, 412) && r.reload.view === 'chats-messenger', 'kept after a reload: ' + JSON.stringify(r.reload));
+  // A narrow desktop (a split screen): both columns shrink together, never under 240 px, and the desk keeps room.
+  await page.setViewportSize({ width: 960, height: H }); await nap(900);
+  const nl = await box(page, L), nr = await box(page, R), ns = await box(page, '#stage');
+  r.narrow = { left: Math.round(nl.width), right: Math.round(nr.width), middle: Math.round(nr.x - (nl.x + nl.width)) };
+  assert.ok(nl.width >= 239 && nr.width >= 239 && nl.width < lw && nr.width < 412, 'narrow: both columns shrink: ' + JSON.stringify(r.narrow));
+  assert.ok(r.narrow.middle >= 300 && nr.x + nr.width <= ns.x + ns.width + 1, 'narrow: the desk keeps its room: ' + JSON.stringify(r.narrow));
+  await page.setViewportSize({ width: W, height: H }); await nap(900);
+  assert.ok(near((await box(page, L)).width, lw, 2), 'wide again: the kept width');
   // 7. Picking the start view again: exactly as before, no columns.
   await pickView(page, start);
   assert.equal(await layerShown(page), false, 'back in ' + start + ': no columns');

@@ -119,16 +119,22 @@ window.WizCore.desktopParts.twin = function ({ $$, APP, APPS, appOf, CHATS, desk
       <button data-wact="twin-full" title="${full ? 'Back to the column (Esc)' : 'Full width'}" aria-label="${full ? 'Back to the column' : 'Full width'}" aria-pressed="${full}">${full ? TWIN_SHRINK_ICON : TWIN_FULL_ICON}</button></div>`;
   }
   /* Column widths: phone width to start, each widened by dragging its inner edge, kept on this device. The desk between
-   * keeps at least TWIN_MID px. */
-  const TWIN_W_KEY = 'wos.desktop.cm-widths.v1', TWIN_DEF = 412, TWIN_MIN = 320, TWIN_MID = 360, TWIN_GAP = 8;
+   * keeps at least TWIN_MID px; on a narrower desktop (a split screen, a small window) both columns shrink together, to
+   * no less than TWIN_FLOOR px each, before the desk gives up its room. */
+  const TWIN_W_KEY = 'wos.desktop.cm-widths.v1', TWIN_DEF = 412, TWIN_MIN = 320, TWIN_FLOOR = 240, TWIN_MID = 360, TWIN_GAP = 8;
   const twinW = (() => { try { const v = JSON.parse(localStorage.getItem(TWIN_W_KEY)) || {}; return Object.fromEntries(TWIN_SIDES.map(s => [s, Number.isFinite(v[s]) ? v[s] : TWIN_DEF])); } catch (_) { return { left: TWIN_DEF, right: TWIN_DEF }; } })();
   const twinSaveW = () => { try { localStorage.setItem(TWIN_W_KEY, JSON.stringify(twinW)); } catch (_) {} };
-  // The width a column gets now: its kept width, held between the minimum and what leaves the desk its room.
+  const twinShownNow = () => ({ left: !!desktopVars.W[twin.left] && !!twin.open.left, right: !!desktopVars.W[twin.right] && !!twin.open.right });
+  // The room both columns may share on this desktop, and the least one column gets.
+  function twinRoom(shown) {
+    const both = TWIN_SIDES.every(s => shown[s]), avail = Math.max(0, (stage.clientWidth || 0) - TWIN_MID - (both ? 4 : 2) * TWIN_GAP);
+    return { both, avail, lower: Math.max(TWIN_FLOOR, Math.min(TWIN_MIN, both ? avail / 2 : avail)) };
+  }
+  // The width a column gets now: its kept width; when the two kept widths do not fit, both shrink in proportion.
   function twinWidth(side, shown) {
-    const total = stage.clientWidth || 0, other = TWIN_SIDES.find(s => s !== side);
-    const otherW = shown[other] ? Math.max(TWIN_MIN, Math.min(twinW[other], total)) + 2 * TWIN_GAP : 0;
-    const max = Math.max(TWIN_MIN, total - otherW - 2 * TWIN_GAP - TWIN_MID);
-    return Math.round(Math.max(TWIN_MIN, Math.min(twinW[side], max)));
+    const { both, avail, lower } = twinRoom(shown), other = TWIN_SIDES.find(s => s !== side);
+    const a = Math.max(lower, twinW[side]), b = both ? Math.max(lower, twinW[other]) : 0;
+    return Math.round(a + b <= avail ? a : Math.max(lower, a * avail / (a + b)));
   }
   let twinAsked = '';   // the slot app the right column has already asked to open (its setup sheet once, not each paint)
   // Called by render(): the layer, its two columns and their edges, and the room the desk leaves for them.
@@ -171,7 +177,7 @@ window.WizCore.desktopParts.twin = function ({ $$, APP, APPS, appOf, CHATS, desk
     twinPlace(shown);
   }
   // Widths and the desk's room, from the kept widths (the drag calls this each frame, render() once at the end).
-  function twinPlace(shown = { left: !!desktopVars.W[twin.left] && twin.open.left, right: !!desktopVars.W[twin.right] && twin.open.right }) {
+  function twinPlace(shown = twinShownNow()) {
     for (const side of TWIN_SIDES) {
       const w = twinWidth(side, shown), key = side === 'left' ? 'l' : 'r';
       stage.style.setProperty(`--twin-w${key}`, w + 'px');
@@ -183,7 +189,13 @@ window.WizCore.desktopParts.twin = function ({ $$, APP, APPS, appOf, CHATS, desk
   }
   let twinDrag = null, twinFrame = 0;
   const twinRelayout = () => { if (twinFrame) return; twinFrame = requestAnimationFrame(() => { twinFrame = 0; twinPlace(); render(); }); };
-  function twinResize(side, width) { twinW[side] = Math.max(TWIN_MIN, Math.round(width)); twinW[side] = twinWidth(side, { left: !!twin.open.left, right: !!twin.open.right }); twinRelayout(); }
+  // A drag widens one column up to what leaves the desk its room beside the other column as it is now.
+  function twinResize(side, width) {
+    const shown = twinShownNow(), { both, avail, lower } = twinRoom(shown), other = TWIN_SIDES.find(s => s !== side);
+    const most = Math.max(lower, avail - (both ? twinWidth(other, shown) : 0));
+    twinW[side] = Math.round(Math.max(lower, Math.min(width, most))); twinRelayout();
+  }
+  globalThis.addEventListener?.('resize', () => { if (twinOn()) twinRelayout(); });   // a narrower window shrinks both columns
   stage.addEventListener('pointerdown', e => {
     const grip = twinOn() && e.button === 0 && e.target.closest?.('#twinLayer > .twin-grip'); if (!grip) return;
     e.preventDefault(); grip.setPointerCapture?.(e.pointerId);
@@ -200,7 +212,7 @@ window.WizCore.desktopParts.twin = function ({ $$, APP, APPS, appOf, CHATS, desk
     const grip = twinOn() && e.target.closest?.('#twinLayer > .twin-grip'); if (!grip || !['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
     e.preventDefault(); e.stopPropagation();
     const side = grip.dataset.twingrip, wider = (e.key === 'ArrowRight') === (side === 'left');
-    twinResize(side, twinWidth(side, { left: !!twin.open.left, right: !!twin.open.right }) + (wider ? 24 : -24)); twinSaveW();
+    twinResize(side, twinWidth(side, twinShownNow()) + (wider ? 24 : -24)); twinSaveW();
   });
   // The view was picked or left, or the switch went on or off (Settings, Try new features, another device): leaving
   // closes both windows (drafts kept); coming in opens both.

@@ -40,7 +40,9 @@ window.WizCore.desktopParts.tiling = function ({ $, $$, barHtml, C, canLeave, CH
     // Chats window steps aside (kept on the desk, back as it was in Desks) and the apps share the room between.
     const aside = typeof twinOn === 'function' && twinOn() ? desk.wins.filter(id => mainChats(desktopVars.W[id])) : [];
     for (const id of aside) winEl(id)?.classList.add('gone');
-    const d = aside.length ? { ...desk, wins: desk.wins.filter(id => !aside.includes(id)) } : desk;
+    const rest = desk.wins.filter(id => !aside.includes(id));
+    // (a full-screen desk whose front window was that Chats shows the next one)
+    const d = aside.length ? { ...desk, wins: rest, focus: rest.includes(desk.focus) ? desk.focus : rest[0] ?? null } : desk;
     const g = full ? 0 : 8, n = d.wins.length;
     const rects = {};
     // Columns on request: a window that sets `share` (Video Editor's video + Feedback pair) lays the desktop out as
