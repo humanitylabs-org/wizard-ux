@@ -52,7 +52,7 @@ function desk({ shell = 'desktop' } = {}) {
   const anchor = { isConnected: true, focus() { doc.activeElement = this; }, setAttribute: (k, v) => { anchorAttrs[k] = v; }, getBoundingClientRect: () => ({ top: 100, bottom: 144, left: 130 }), closest: s => s.includes('[data-chswitch]') ? anchor : null };
   const key = k => { let stopped = false, prevented = false; for (const l of listeners.win.keydown || []) l.f({ key: k, preventDefault() { prevented = true; }, stopImmediatePropagation() { stopped = true; } }); return { stopped, prevented }; };
   const press = target => { for (const l of listeners.doc.pointerdown || []) l.f({ target }); };
-  return { S: win.WizCore.chatsSwitcher, sw, w, anchor, anchorAttrs, calls, doc, key, press, pop: () => pop, setCur: k => { cur = k; } };
+  return { win, S: win.WizCore.chatsSwitcher, sw, w, anchor, anchorAttrs, calls, doc, key, press, pop: () => pop, setCur: k => { cur = k; } };
 }
 
 test('desktop.html: the file makes the desktop switcher itself, so Chats draws the title ▾ and no bottom bar', () => {
@@ -115,4 +115,50 @@ test('a press outside closes it without a switch; a press on the title closes it
   assert.equal(h.S.open('title', { w: h.w, sw: h.sw, anchor: h.anchor }), false, 'the same click: stays closed');
   assert.equal(h.S.open('title', { w: h.w, sw: h.sw, anchor: h.anchor }), true, 'the next click opens it');
   h.press({ inPop: true }); assert.equal(h.S.isOpen(), true, 'a press inside keeps it');
+});
+
+// Main versus routed (AGENTS.md Agent chat parity): the real Chats part (core/chats-sent.js) beside the desktop part, in
+// one desktop page. The main agent's list gets the title ▾ (and no bottom bar); a routed agent's list (host-profile,
+// container, restricted) keeps today's look: no switcher, no tabs, its threads unchanged.
+function page() {
+  const h = desk(), W = {}, CH = {}, calls = { open: [] };
+  const ctx = vm.createContext({ window: h.win, document: h.doc, localStorage: { getItem: () => null, setItem() {} }, addEventListener() {}, Date, Math, JSON, Object, Array, String, Set, Map, console });
+  vm.runInContext(read('core/chats-sent.js'), ctx);
+  const ch = id => (CH[id] ||= {}), chatVars = { chanView: 'activity' };
+  const rows = [{ id: 'a', channel: 'trip', at: 3 }];
+  const sp = h.win.WizCore.chatsParts.sent({
+    agentName: id => id, agentRec: id => ({ id }), ago: () => '', AGS: () => ({ defaultId: () => 'hermes', sigil: () => '' }), ch, CH, CHAN_AGENT: '@agent:', CHAN_VIEW_KEY: 'k',
+    chanAgentsList: () => [{ id: 'hermes', is_default: true }], chanAt: s => s.at, chanElsewhere: () => false, chanFace: c => ({ emoji: '✈️', label: c.name }),
+    chanGenAgent: () => '', chanNeeds: () => false, chanNewCount: () => 0, channelsFor: () => [{ id: 'trip', name: 'Trip' }],
+    chanOpen: w => (W[w.id]?.chan ? { id: W[w.id].chan.id, name: 'x' } : null), chanSide: () => false, chanUnreadN: () => 0,
+    chatsBack: w => { w.thread = null; }, chatVars, clip: s => s, closeRowSheet() {}, elOf: () => null, esc: s => String(s), H: { win: id => W[id] }, ibMark() {}, ibRow() {}, ibTagFace() {}, ibThreadRow() {},
+    inChannel: (c, s) => s.channel === c.id, LIVE: { sentLog: { fresh() {}, read: () => null }, sessionsFor: () => rows, onChange() {} }, openChannel: (w, id) => { calls.open.push([w.id, id]); W[w.id].chan = { id, prev: null }; return true; },
+    openChat() {}, owner: id => id, renderChatList() {}, rerenderList() {}, rowAgent: s => s.agent || 'hermes', setFocus: (w, f) => { W[w.id].focus = f; }, toast() {}, W, winAgent: w => w?.agent || '',
+  });
+  return { h, sp, W, calls };
+}
+const ROUTES = [['host-ops', 'host'], ['box', 'container'], ['locked', 'restricted']];
+
+test('main agent versus routed lists: only the main list gets the ▾ and loses the bottom bar', () => {
+  const { h, sp, W } = page();
+  const main = W.main = { id: 'main', app: 'chats' };
+  assert.equal(h.win.WizCore.chatsSwitcher.on(), true);
+  assert.equal(sp.switcher.on(main), true, 'main: the title switcher (core/chats-listpaint.js then draws no .ch-tabbar)');
+  assert.match(sp.titleBar('inbox', { n: 4, pick: sp.switcher.on(main) }), /data-chswitch[^>]*><span>Inbox<\/span><small class="ch-tbar-n"[^>]*>4<\/small><svg class="ch-tbar-chev"/);
+  for (const [agent, kind] of ROUTES) {
+    const w = W[agent] = { id: agent, app: 'chats', agent, kind };
+    assert.equal(sp.switcher.on(w), false, `${kind}: no switcher on a routed agent's list`);
+    assert.equal(sp.sentTabsOn(w), false, `${kind}: no tabs either, today's look`);
+  }
+});
+
+test('the ▾ on the main list opens the desktop popover for that window, and a tag picked switches it (Back: Inbox)', () => {
+  const { h, sp, W, calls } = page();
+  const main = W.main = { id: 'main', app: 'chats' };
+  assert.equal(sp.sentClick({ target: { closest: s => s === '[data-chswitch]' ? h.anchor : null } }, 'main', main), true);
+  assert.equal(h.win.WizCore.chatsSwitcher.isOpen(), true);
+  assert.deepEqual(h.pop().items().map(x => x.dataset.csview), ['inbox', 'sent', 'archived', '#trip']);
+  for (const f of h.pop().listeners.click) f({ target: { closest: () => ({ dataset: { csview: '#trip' } }) } });
+  assert.deepEqual(calls.open, [['main', 'trip']]); assert.equal(sp.switcher.view(main), '#trip');
+  assert.equal(h.win.WizCore.chatsSwitcher.isOpen(), false);
 });
