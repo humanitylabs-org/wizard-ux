@@ -7,5 +7,6 @@
   "capabilities": [
     "layout"
   ],
+  "area": "chats",
   "description": "Archive is the first section of the Chats list in both By day and By status, so switching layouts never moves it"
 }

@@ -7,5 +7,6 @@
   "capabilities": [
     "layout"
   ],
+  "area": "chats",
   "description": "When a reply fails and Wizard knows why (subscription ended, usage limit, signed out, network), Chats > Errors and the thread say so plainly, with Choose another model first when Retry can't work."
 }

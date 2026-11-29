@@ -31,7 +31,8 @@
     "wizard/feature-counts-privacy",
     "wizard/reply-card",
     "wizard/reply-card-buttons",
-    "wizard/archive-hold"
+    "wizard/archive-hold",
+    "wizard/feature-groups"
   ],
   "defaults": [],
   "promotedDefaults": [],
