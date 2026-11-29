@@ -696,6 +696,12 @@
       "kind": "read",
       "note": "Only read, and only posted to by the Apps buttons (Update now, Retry, Hold, Unhold, Automatic / Ask me), in Settings > About & updates > Apps (on for everyone since wizard-ux#1191); the QA harnesses don't open that page. Refused and collected, never answered, if a flow reaches it."
     },
+    "/wizard-os-home/store-install/_builds": {
+      "status": "not-exercised",
+      "source": "web/store/store-build.js",
+      "kind": "read",
+      "note": "Only read by the App Store's Install sheet when an install link names an app the owner's agent built (?view=install&build=<id>&sha256=<hash>, wizard-app-manager issue 997); the QA harnesses open no such link (tests/qa-store-build-link.cjs answers it with its own fixture). Refused and collected, never answered, if a flow reaches it."
+    },
     "/wizard-os-home/store-install/_feature-switches": {
       "status": "not-exercised",
       "source": "web/core/settings.js",
