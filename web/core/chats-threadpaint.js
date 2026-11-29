@@ -130,10 +130,9 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
     PW?.ensureModels();
     // The model lives in the message box, bottom-right (James 18 Oct 2026); the header keeps the whole width for the title.
     // Miguel's skins (Dark, Light, Landscapes): a slide switch row above the composer replaces the in-box label.
-    // Switch wizard/header-model (wizard-ux issue 2083): the model is a pill at the top right of the header instead.
-    const msw = PW?.modelSwitch && s !== undefined && !PW.headerModel?.() ? PW.modelSwitch(w, s) : '';
-    const mlabel = PW?.modelLabel && !msw && !PW.headerModel?.() ? PW.modelLabel(w, s) : '';
-    const chip = PW && PW.headerModel?.() ? PW.headerChip(w, s) : PW && !PW.modelLabel ? PW.modelChip(w, s) : '';
+    const msw = PW?.modelSwitch && s !== undefined ? PW.modelSwitch(w, s) : '';
+    const mlabel = PW?.modelLabel && !msw ? PW.modelLabel(w, s) : '';
+    const chip = PW && !PW.modelLabel ? PW.modelChip(w, s) : '';
     const fail = PW && !isNew && turns ? PW.failureHtml(w, s) : '';
     // Attention votes (wizard-ux issue 2112, switch wizard/attention-votes): one quiet Didn't need me / Should've notified
     // me under an idle thread's last agent message, below everything under it (WizCore.attentionVotes).

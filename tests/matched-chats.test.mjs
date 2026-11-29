@@ -54,10 +54,10 @@ test('switch off: none of them load (nothing changes)', async () => {
 });
 
 test('a member the release no longer ships is skipped, the rest still load', async () => {
-  const { E, requested } = await device({ [ID]: true }, { drop: ['wizard/chat-avatars'] });
+  const { E, requested } = await device({ [ID]: true }, { drop: ['wizard/tg-sizing'] });
   assert.equal(E.state.error, '');
-  assert.ok(!requested.includes('wizard/chat-avatars'));
-  for (const id of MEMBERS.filter(x => x !== 'wizard/chat-avatars')) assert.ok(requested.includes(id), id);
+  assert.ok(!requested.includes('wizard/tg-sizing'));
+  for (const id of MEMBERS.filter(x => x !== 'wizard/tg-sizing')) assert.ok(requested.includes(id), id);
 });
 
 test('flipping the switch live wears and drops the whole set', async () => {
@@ -77,9 +77,6 @@ test('issue 2117: the header model pill never comes with Matched Chats', async (
   const { requested } = await device({ [ID]: true });
   assert.ok(requested.includes(ID));
   assert.ok(!requested.includes('wizard/header-model'), 'no pill in the chat header');
-  // Its own switch still works on its own.
-  const alone = await device({ [ID]: true, 'wizard/header-model': true });
-  assert.ok(alone.requested.includes('wizard/header-model'));
 });
 
 test('issue 2117: a member switched off here stays off with the bundle on, and comes back when switched on', async () => {
