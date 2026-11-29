@@ -171,6 +171,7 @@ Settings › Appearance › Try new features lists unfinished features to try, A
 - **Chats + Messenger view**: Desktop: a third view, Chats left, Messenger right. Where: Settings › Appearance › Shell view › Chats + Messenger.
 - **Chats and Messenger as a matched pair**: Both chat apps share one look.
 - **Chats header like TG style**: Catch me up, Archived, search up top.
+- **Chats on its own home-screen icon**: Chats gets its own phone icon.
 - **Chats sized like TG style**: TG sizes and bubbles.
 - **Chats tabs at the top**: Inbox, Sent and Tags tabs on top.
 - **Didn't need me tap**: A vote, not an action.
@@ -226,7 +227,7 @@ No longer switches (owners and old chats may still name them):
 - **Stop write loops**: on for everyone, nothing to turn on: an identical save within 10 s is not resent, and over 20 saves a minute to one place pauses.
 - **Apps in Updates**: on for everyone: Settings › About & updates › Apps.
 - **Shorter app updates**: on for everyone, nothing to turn on: an app update stops the app once, for seconds.
-- **Wizard for Mac in About & updates**: on for everyone, nothing to turn on: inside Wizard for Mac, Settings › About & updates shows a Wizard for Mac group under WizardOS.
+- **Wizard for Mac in About & updates**: on for everyone: in Wizard for Mac, About & updates has a Wizard for Mac group.
 - **Reply to Telegram and Slack chats**: on for everyone: reply in Chats to a chat started on Telegram or Slack; it goes through that app's own connection and shows there too.
 - **Models from your connectors**: removed: the model menu in Chats lists the models of every AI connection you connected.
 - **One UI icon count**: on for everyone: the Android Messenger icon, widget and Unread notification show the exact unread count (999+ max) in a One UI-style badge.

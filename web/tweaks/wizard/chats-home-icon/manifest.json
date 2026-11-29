@@ -1,0 +1,15 @@
+{
+  "id": "wizard/chats-home-icon",
+  "name": "Chats on its own home-screen icon",
+  "version": "1.0.0",
+  "author": "wizard",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "phone",
+  "issues": [
+    "humanitylabs-org/wizard-os#1103"
+  ],
+  "description": "In the Android app, hold Chats in Apps and choose Add to Home Screen: Chats gets its own icon next to Wizard's, like Messenger or Calendar. The icon opens straight into your chats, full screen, with no bottom bar or orb. Back goes from a chat to the list and stays there. The main Wizard app is unchanged."
+}
