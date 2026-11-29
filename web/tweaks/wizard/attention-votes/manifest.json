@@ -1,0 +1,16 @@
+{
+  "id": "wizard/attention-votes",
+  "name": "Didn't need me tap",
+  "version": "1.0.0",
+  "author": "wizard",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "chats",
+  "issues": [
+    "humanitylabs-org/wizard-ux#2112",
+    "humanitylabs-org/wizard-agent-service#746"
+  ],
+  "description": "One quiet tap at the end of a chat teaches the Inbox what needs you: Didn't need me under a chat in Inbox, Should've notified me under one in Sent. It is a vote, not an action: the chat stays where it is, keeps its state and its Archive button. Tap again to take it back. Your votes are saved on your Wizard and used as examples for the Inbox triage."
+}

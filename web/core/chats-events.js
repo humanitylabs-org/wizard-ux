@@ -26,6 +26,11 @@ window.WizCore.chatsParts.events = function ({ attOf, ch, CH, deferredOf, H, hol
     let wasTgh = tghOn();
     new MutationObserver(() => { const on = tghOn(); if (on === wasTgh) return; wasTgh = on; for (const id of Object.keys(CH)) if (W[id] && !W[id].thread) renderChats(W[id]); })
       .observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] });
+    // Attention votes (wizard-ux issue 2112): an open thread shows or drops its vote line the moment the switch flips.
+    const avOn = () => !!window.WizCore?.attentionVotes?.on?.();
+    let wasAv = avOn();
+    new MutationObserver(() => { const on = avOn(); if (on === wasAv) return; wasAv = on; for (const id of Object.keys(CH)) if (W[id]?.thread && W[id].thread !== '__new__') renderThreadNow(W[id]); })
+      .observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] });
     // Archive and Snooze in the header (wizard-ux issue 2080): an open chat or alert moves its buttons the moment the
     // switch turns on or off.
     let wasHead = !!window.WizCore?.headActsOn?.();

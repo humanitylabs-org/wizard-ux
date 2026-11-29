@@ -40,7 +40,8 @@
     "wizard/twin-panels",
     "wizard/matched-chats",
     "wizard/lazy-desk-frames",
-    "wizard/app-mic-loan"
+    "wizard/app-mic-loan",
+    "wizard/attention-votes"
   ],
   "defaults": [],
   "promotedDefaults": [],
