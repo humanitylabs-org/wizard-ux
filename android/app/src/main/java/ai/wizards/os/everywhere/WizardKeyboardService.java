@@ -213,7 +213,12 @@ public class WizardKeyboardService extends AccessibilityService {
                     commitIssued = true;
                     // After the words are in: web editors (Notes) and unknown nodes are trusted at once, no wait.
                     webEditor = node == null || InsertPolicy.isWebEditor(node);
-                    if (!webEditor && beforeText != null) {
+                    // The cached node is only updated for other apps' fields, so it can be a field from another app
+                    // (or an old one) while the words went into the field that has the cursor, e.g. Messenger in the
+                    // WizardOS app: that node never changes, and the paste below typed the message twice
+                    // (wizard-ux#2132). Check only the field that has the cursor now; any other is trusted.
+                    boolean cursorField = !webEditor && beforeText != null && node.equals(findEditable());
+                    if (InsertPolicy.verifyAfterCommit(webEditor, beforeText != null, cursorField)) {
                         // Reliable native editor: poll in short steps, leave the moment the text moves.
                         verifiable = true;
                         for (int waited = 0; waited < InsertPolicy.VERIFY_CAP_MS && !textChanged && verifiable; waited += InsertPolicy.VERIFY_STEP_MS) {

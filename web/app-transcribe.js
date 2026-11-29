@@ -9,12 +9,34 @@
 window.WizCore = window.WizCore || {};
 window.WizCore.appParts = window.WizCore.appParts || {};
 window.WizCore.appParts.transcribe = function ({ FIELDS, OUTBOX, recDone, setVoice, showDictationCopy, toast, txHide, V }) {
+  /* One take lands its words once (wizard-ux#2132): the ids of takes whose words went into a field are kept across
+   * reloads, so a take that reaches the insert again (recovered after a reload before its cleanup, a second stop, a
+   * retry) is only cleaned up: no second insert, no copy card for words already in the box. Newest 50 ids. */
+  const LANDED_KEY = 'wos.dictation-landed.v1';
+  function landed(id, mark) {
+    if (!id) return false;
+    try {
+      const store = window.localStorage, rows = JSON.parse(store.getItem(LANDED_KEY) || '{}');
+      if (mark) {
+        rows[id] = Date.now();
+        store.setItem(LANDED_KEY, JSON.stringify(Object.fromEntries(Object.entries(rows).sort((a, b) => b[1] - a[1]).slice(0, 50))));
+      }
+      return !!rows[id];
+    } catch (_) { return false; }
+  }
+  window.__wosDictationLanded = id => landed(id);
+  const inserting = new Set(); // takes whose insert is still answering (a sandboxed app field answers later)
   async function transcribeDictation(blobs, nid, captureId = null) {
-    const epoch = V.captureEpoch, target = V.field, ms = V.acc;
+    const epoch = V.captureEpoch, target = V.field, ms = V.acc, take = nid || captureId || '';
     const op = V.dictationOp = { blobs, ms, nid, epoch, abort: new AbortController() };
     const live = () => V.captureEpoch === epoch && !V.cancelled && V.dictationOp === op;
     let timer;
     try {
+      if (landed(take)) {
+        recDone(nid); target?.release(); V.field = null;
+        if (live()) { setVoice('idle'); txHide(); }
+        return;
+      }
       if (ms < 450 || blobs.reduce((n, b) => n + b.size, 0) < 1200) {
         if (live()) { target?.release(); V.field = null; setVoice('idle'); txHide(); toast('◌', 'No speech detected · nothing inserted'); }
         recDone(nid); return;
@@ -33,7 +55,12 @@ window.WizCore.appParts.transcribe = function ({ FIELDS, OUTBOX, recDone, setVoi
       }
       const text = words.filter(Boolean).join(' ');
       if (!text) { recDone(nid); target?.release(); V.field = null; setVoice('idle'); txHide(); toast('◌', 'No speech detected · nothing inserted'); return; }
-      const inserted = await FIELDS.insert(target, text);
+      // A take already being inserted (a second stop or retry of the same id) never inserts again.
+      if (landed(take) || inserting.has(take)) { recDone(nid); target?.release(); V.field = null; if (live()) { setVoice('idle'); txHide(); } return; }
+      if (take) inserting.add(take);
+      let inserted;
+      try { inserted = await FIELDS.insert(target, text); } finally { inserting.delete(take); }
+      if (inserted) landed(take, true);
       target?.release(); V.field = null;
       if (!inserted) {
         // Never re-resolve a lost field or use the agent outbox as an audio recovery mechanism.
