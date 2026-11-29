@@ -16,11 +16,22 @@ function sentPart() {
   vm.createContext(ctx);
   vm.runInContext(read('web/core/chats-sent.js'), ctx);
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const W = { main: { id: 'main', thread: null } }, state = { ok: true, rows: [], next: null };
+  const W = { main: { id: 'main', thread: null }, 'host-ops': { id: 'host-ops', thread: null }, box: { id: 'box', thread: null }, locked: { id: 'locked', thread: null } };
+  const agentOf = { 'host-ops': 'host-profile', box: 'container', locked: 'restricted' }, state = { ok: true, rows: [], next: null };
   const LIVE = { sentLog: { state: () => state, fresh() {}, read: async () => state, more: async () => state, correct: async () => ({ changed: false }) }, onChange() {} };
-  return ctx.window.WizCore.chatsParts.sent({ ago: () => '3m', ch: () => ({}), CH: { main: {} }, CHAN_VIEW_KEY: 'k', chanElsewhere: () => false, chanSide: () => false, chatVars: { chanView: 'activity' }, clip: (s, n) => String(s).slice(0, n), elOf: () => ({}), esc, H: { win: id => W[id] },
-    LIVE, openChat() {}, renderChatList() {}, rerenderList() {}, toast() {}, W, winAgent: () => '' });
+  return ctx.window.WizCore.chatsParts.sent({ ago: () => '3m', ch: () => ({}), CH: { main: {}, 'host-ops': {}, box: {}, locked: {} }, CHAN_VIEW_KEY: 'k', chanElsewhere: () => false, chanSide: () => false, chatVars: { chanView: 'activity' }, clip: (s, n) => String(s).slice(0, n), elOf: () => ({}), esc, H: { win: id => W[id] },
+    LIVE, openChat() {}, renderChatList() {}, rerenderList() {}, toast() {}, W, winAgent: w => agentOf[w.id] || '' });
 }
+
+// Agent parity: the waiting search row and its header icon exist only on the list that draws the title bar (the main
+// agent's tabbed list; core/chats-listpaint.js spHide needs tbTab). A routed agent's Chats list (host-profile,
+// container, restricted) draws no title bar, so it is never marked data-pullfind and keeps today's search field and
+// today's pull to refresh (the pull part below does nothing special on an unmarked list).
+test('agent parity: only the main agent\'s list gets the title bar the switch acts on; routed kinds keep today\'s list', () => {
+  const p = sentPart();
+  assert.equal(p.titleBarTab({ id: 'main', thread: null }), 'inbox', 'main agent: title bar');
+  for (const id of ['host-ops', 'box', 'locked']) assert.equal(p.titleBarTab({ id, thread: null }), '', id + ': no title bar, so no waiting search row');
+});
 
 test('TG style header: the search icon comes back only with find (switch off: today\'s header, byte for byte)', () => {
   const p = sentPart();
