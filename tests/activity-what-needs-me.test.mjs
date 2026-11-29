@@ -58,8 +58,8 @@ function sidebar({ order = 'newest', agents = 3, rows = null } = {}) {
     sessions: { order: () => order, list: o => { asked.push(o); return o?.activity ? M.activityList(groups(rows || [...ROWS(), row('h1', 1, { owner: 'host', fresh: true })]), facts, { order: M.activitySortOf(order), now: NOW, older: o.older }) : { working: [], snoozed: [], ready: [row('legacy', 1)], archive: [] }; } },
     agents: { focus: () => ({ id: '', agents: Array.from({ length: agents }, (_, i) => ({ id: 'a' + i, label: 'A' + i })) }) } };
   Object.assign(c, { api, root: { dataset: { aadSide: 'open' } }, scroll: new Node(), q: '', secOpen: { ready: true, working: false, snoozed: false, archive: false },
-    sessions: null, drawn: '', KINDS: ['working', 'snoozed', 'ready', 'archive'], EMPTY: {}, sectionsFor: () => [['working', 'Working'], ['snoozed', 'Snoozed'], ['ready', 'Ready'], ['archive', 'Archive']],
-    archiveTop: () => false, workingOrder: () => 'alphabetical', readyOrder: () => 'newest', badgeText: () => '', CHATS: 'wizard', here: () => ({ thread: null }),
+    sessions: null, drawn: '', KINDS: ['working', 'snoozed', 'ready', 'archive'], EMPTY: {}, SECTIONS: [['working', 'Working'], ['snoozed', 'Snoozed'], ['ready', 'Ready'], ['archive', 'Archive']],
+    workingOrder: () => 'alphabetical', readyOrder: () => 'newest', badgeText: () => '', CHATS: 'wizard', here: () => ({ thread: null }),
     el: (...a) => new Node(...a), icon: () => new Node('i'), label: t => new Node('h3', 'aad-lab', { text: t }), markCurrent() {}, closeMenu() {}, openSortMenu() {},
     chatRow: r => new Node('div', 'aad-rw', { text: r.id + (r.mark ? ':' + r.mark : '') + (r.agentName ? '·' + r.agentName : '') }), agentsRow: Object.assign(new Node(), { hidden: true }), agentsDrawn: '', pickAgent() {},
     groupBy: () => 'none', GROUP_ORDERS: [['newest', 'Newest first'], ['oldest', 'Oldest first']], GROUP_MODES: M.GROUP_MODES, readyGroups: M.readyGroups, projectGroups: M.projectGroups, readyFlat: M.readyFlat });

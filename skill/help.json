@@ -331,9 +331,6 @@
     "miguel/machines-home": {
       "where": "Settings › Appearance › Try new features › Machines on Home"
     },
-    "miguel/archive-top": {
-      "where": "Settings › Appearance › Try new features › Archive on top"
-    },
     "miguel/reply-summary": {
       "where": "Settings › Appearance › Try new features › Short answer first; its options show under it when on"
     },
@@ -488,7 +485,7 @@
     },
     "chats:archive": {
       "name": "Chats › Archive",
-      "help": "Chats you archived (or done notifications); Restore brings one back. Archive on top moves it first."
+      "help": "Chats you archived (or done notifications); Restore brings one back. Archive is always the last section."
     },
     "chats:drafts": {
       "name": "Chats › Drafts",
@@ -607,6 +604,7 @@
     "Why would I want private AI?": "Claude and ChatGPT keep what you send on their servers; private AI runs in sealed hardware (Tinfoil) that nobody else, not even us, can see into. Settings › Privacy › Why it matters."
   },
   "retired": {
+    "Archive on top": "removed: Archive is always the last Chats section.",
     "Phone media player": "on for everyone: Music and Podcasts play through the phone's lock-screen player.",
     "Chat replies as Chats notifications": "on for everyone: Android chat replies come under Chats; tap opens the chat.",
     "New chat quick links": "on for everyone: a new chat shows Catch me up, What's waiting on me and Plan my day; one tap sends it.",

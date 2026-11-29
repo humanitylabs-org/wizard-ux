@@ -6,7 +6,7 @@
  * in front and the pins) stay in desktop.js; this code reads and writes them as aadVars.<name>, its get/set accessors
  * on the same variables, so every read and write is live. desktop.js's own imports are imported here again from the
  * same modules. The body below keeps desktop.js's indentation so `git log -L` and patches port over. */
-import { archiveTop, EMPTY, GROUP_MODES, GROUP_ORDERS, KINDS, projectGroups, RAIL_WORDS, railActive, railNext, railRows, readyFlat, readyGroups, sectionsFor, stateGroups } from './parts.js';
+import { EMPTY, GROUP_MODES, GROUP_ORDERS, KINDS, projectGroups, RAIL_WORDS, railActive, railNext, railRows, readyFlat, readyGroups, SECTIONS, stateGroups } from './parts.js';
 import { CHATS, matches } from '../apps/chrome.js';
 export function sidepaintPart({ aadVars, ACT_SECTIONS, actOn, actOrder, api, badgeText, chatRow, closeFly, closeMenu, el, flyLeave, flyWant, groupBy, icon, LKINDS, paintChan, paintFly, paintView, panes, readSessions, readyOrder, rList, root, scene, scroll, secOpen, setActOrder, setGroup, setOrder, setSearch, setWorkingOrder, workingOrder }) {
   let here, NOTE; // late-bound: desktop.js declares these after the call, see bindLate
@@ -103,7 +103,7 @@ export function sidepaintPart({ aadVars, ACT_SECTIONS, actOn, actOrder, api, bad
     if (shared && !aadVars.q) { drawn = ''; if (scroll.childElementCount) scroll.replaceChildren(); closeMenu(); return; }
     const s = aadVars.sessions || readSessions(), h = here();
     // A tab switch or picked chat moves the current mark in place, never rebuilding the list.
-    const sig = JSON.stringify([aadVars.q, archiveTop(root),
+    const sig = JSON.stringify([aadVars.q,
       secOpen, workingOrder(), readyOrder(), groupBy(), badgeText(CHATS), !!globalThis.WosThreadTracker?.on?.(), KINDS.map(k => (s[k] || []).map(r => [r.id, r.title, r.unread, r.pinned, r.state || '', r.at || '', r.workingAsk?.state || '', r.workingAsk?.ask || '', r.background || '', r.channel || '', (r.actions || []).join(), globalThis.WosThreadTracker?.on?.() ? globalThis.WosThreadTracker.dots(r.id, globalThis.WizLive?.agentOf?.(r.id) || '') : '']))]
       .concat([(s.saved || []).map(r => [r.id, r.title, r.mark || ''])], (typeof actOn === 'function' && actOn()) ? [actOrder(), (typeof LKINDS !== 'undefined' ? LKINDS : KINDS).map(k => (s[k] || []).map(r => [r.id, r.title, r.mark, r.agentName || '', r.channel || '', r.at || '', r.pinned, (r.actions || []).join(), !!r.draft]))] : []));
     if (!force && sig === drawn && scroll.childElementCount) { markCurrent(h.thread); return; }
@@ -118,8 +118,8 @@ export function sidepaintPart({ aadVars, ACT_SECTIONS, actOn, actOrder, api, bad
       out.push(el('p', 'aad-empty', { text: 'Loading your chats…' }));
     } else {
       // The sidebar and its search are Chats only; app search belongs to the global launcher.
-      // Wizard's own sections in place of Recents (round 5): Working, Ready, Archive last (archive-top: first), each folding under its header
-      for (const [k, word0] of sectionsFor(root)) {
+      // Wizard's own sections in place of Recents (round 5): Working, Ready, Archive last, each folding under its header
+      for (const [k, word0] of SECTIONS) {
         const rows = k === 'working' ? globalThis.WizChatsListModel.workingSort(s[k], workingOrder()) : s[k] || [], on = !!secOpen[k];
         // round 18 item 4 (Miguel: the open sidebar built on the folded rail): Snoozed only when it holds chats, as on the rail
         if (k === 'snoozed' && !rows.length) continue;
