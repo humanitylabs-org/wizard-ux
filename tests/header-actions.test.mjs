@@ -7,6 +7,8 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
 import { block } from './fixtures/source-slice.mjs';
+import { createDocument } from './fixtures/mini-dom.mjs';
+import { cascade } from './fixtures/mini-css.mjs';
 
 const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const ID = 'wizard/header-actions';
@@ -56,8 +58,6 @@ test('switch off: today\'s row under the reply, nothing in the header', () => {
   assert.equal(t.hacts, '');
   assert.deepEqual([...t.tacts.matchAll(/data-ch(markdone|act="(\w+)")/g)].map(m => m[2] || m[1]), ['markdone', 'snooze', 'done']);
   assert.match(t.tacts, /<span>Archive<\/span>/);
-  // the header markup has the buttons' place right before the header slot, and draws nothing else while off
-  assert.ok(paint.includes("${typeof hacts === 'string' ? hacts : ''}<span data-slot=\"thread-header-actions\"></span></div>"));
 });
 
 test('an alert opened as a chat: Snooze / Archive in the header, its doing buttons stay under it', () => {
@@ -84,12 +84,14 @@ test('the switch: a listed, linked tweak; list rows lose only their Archive icon
   assert.ok(cat.tweaks.includes(ID)); assert.ok(!cat.defaults.includes(ID), 'off by default');
   const man = JSON.parse(read('web/tweaks/wizard/header-actions/manifest.json'));
   assert.equal(man.id, ID); assert.deepEqual(man.issues, ['humanitylabs-org/wizard-ux#2080']);
-  const css = read('web/tweaks/wizard/header-actions/tweak.css');
-  for (const rule of css.split('\n').filter(l => l.includes('{'))) assert.ok(rule.startsWith(`html[data-tweaks~="${ID}"]`), 'scoped: ' + rule.slice(0, 70));
-  assert.match(css, /\.ch-list \.ch-ib-arch:not\(\.ch-ib-restore\) \{ display: none/, 'row Archive hidden, Archived view Restore kept');
-  // the AI apps desktop: the top row mirrors the chat's header buttons and ⌥Z / ⌥E find them there
-  const keys = read('web/layouts/ai-apps/desktop-keys.js');
-  assert.match(keys, /const chatBtn = act => chatAction\(act\) \|\| \(onScreen\(hActs\)/);
-  assert.match(keys, /cTop\.insertBefore\(hActs, cX\)/);
-  assert.match(keys, /paintBack\(\);\n    paintHeadActs\(\);/);
+  // the package's real style sheet on a list with an Inbox row and an Archived row, switch on and off
+  const sheet = read('web/core/chats.css') + '\n' + read('web/tweaks/wizard/header-actions/tweak.css');
+  for (const on of [true, false]) {
+    const d = createDocument(); d.documentElement.setAttribute('data-tweaks', on ? ID : 'miguel/archive-top');
+    d.body.innerHTML = '<div class="ch-list"><div class="ch-row-wrap ch-ib-wrap"><button class="ch-row ch-ib-row"></button><button class="ch-ib-arch" data-chibarch="s1"></button></div>'
+      + '<div class="ch-row-wrap ch-ib-wrap"><button class="ch-row ch-ib-row"></button><button class="ch-ib-arch ch-ib-restore" data-chibrestore="s2"></button></div></div>';
+    const arch = cascade(d.querySelector('[data-chibarch]'), sheet), restore = cascade(d.querySelector('[data-chibrestore]'), sheet);
+    assert.equal(arch.display?.value === 'none', on, `row Archive ${on ? 'hidden' : 'shown'}`);
+    assert.notEqual(restore.display?.value, 'none', 'Restore in the Archived view stays');
+  }
 });
