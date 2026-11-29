@@ -44,6 +44,7 @@
     "wizard/thread-no-bar",
     "wizard/message-menu",
     "wizard/inbox-once",
+    "wizard/working-in-sent",
     "wizard/search-pull"
   ],
   "defaults": [],
