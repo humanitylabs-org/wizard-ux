@@ -681,7 +681,12 @@
       if (id && kind === 'dictation' && !dictationTake(id)) { try { dev.recCancel(id); } catch (_) {} cancelVoice(true); toast('!', 'Dictation could not be safely retained'); return; }
       if (id) { V.native = id;if (V.replyTo) replyTake(id, V.replyTo);try{window.WosOrbHandoff?.bind(meetingLoan,id,V.snap);}catch(e){await cancelVoice(true);toast('!','Could not save microphone link · original retained');return;} if (V.snap?.general) { try { voiceRecovery(id, { kind:'general', general:true, conversation:null }); saveVoiceRoute(id,V.snap.route); } catch (_) { V.stopAsked=true;pauseCommandCapture();toast('!','General destination could not be saved · recording kept');return; } } voiceTake(id, kind === 'general' ? 'auto' : kind); reportVoice(V.state); if(V.admitSend){V.admitSend=false;finishVoice();}else if (V.stopAsked) { pauseCommandCapture(); if (V.sendAsked) finishVoice(); } return; }
       if(meetingLoan?.native){await cancelVoice(true);toast('!', 'Native handoff refused · meeting restored');return;}
-    } // A refused native loan NEVER falls through to browser capture.
+      // The phone app records only natively (ux#2106): its page mic would put a Bluetooth speaker in call mode and
+      // leave it there. A refused start says why and records nothing; the phone's audio stays as it was.
+      let why = ''; try { why = String(dev.recStartWhy?.() || ''); } catch (_) {}
+      await cancelVoice(true); toast('🎙', esc(why || 'The phone’s recorder didn’t start. Tap the orb to try again.'), 5000); tourEv('voicefail', { text: why || 'The phone’s recorder didn’t start.' });
+      return;
+    } // A refused native start (or loan) NEVER falls through to browser capture.
     // The browser may never answer the microphone request (a permission prompt that never resolves): after a few
     // seconds the take ends with a message instead of a recording UI that cannot record.
     const micWatch = setTimeout(() => { if (captureEpoch === V.captureEpoch && !V.cancelled && !V.rec && !V.native && !V.sim && V.state !== 'idle' && V.state !== 'think') micNeverOpened('timeout'); }, MIC_OPEN_TIMEOUT_MS);

@@ -272,6 +272,8 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         ScrollCaptureCrashGuard.install();
+        // A page's mic never leaves the phone's Bluetooth in call mode (wizard-ux issue 2106).
+        ai.wizards.os.audio.CommRouteGuard.install(this);
         // The removed switch wizard/pin-reach-answer (wizard-ux issue 1607) kept its copy here; it is always on now.
         if (!(this instanceof AppSessionActivity)) deleteSharedPreferences("reach-answer");
         // The same for the removed switch wizard/app-windows (wizard-os issue 650).

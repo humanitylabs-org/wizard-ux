@@ -43,6 +43,7 @@ public final class DeviceBridge implements RecorderService.Listener {
     private static final int REQ_NOTIFY = 61;
     private static final int CHUNK = 384 * 1024; // raw bytes per read (≈512 KB base64)
 
+    private static final int REQ_ORB_MIC = 2106;
     private final Activity activity;
     private final WebView web;
     private final ai.wizards.os.identity.WizardId wizardId;
@@ -201,8 +202,25 @@ public final class DeviceBridge implements RecorderService.Listener {
     public String recStart(String kind) {
         askNotifications();
         String id = RecorderService.start(activity, kind);
-        Log.i(TAG, "recStart " + kind + " -> " + id);
+        Log.i(TAG, "recStart " + kind + " -> " + id + (id == null || id.isEmpty() ? " (" + RecorderService.refusal() + ")" : ""));
+        if ((id == null || id.isEmpty()) && !RecorderService.micAllowed(activity)) askMic();
         return id;
+    }
+
+    /**
+     * Why the last recStart gave no take, in plain words ("" after a start). The orb shows it and records nothing:
+     * in this app it never falls back to the page's own microphone, which would put a Bluetooth speaker in call mode
+     * (wizard-ux issue 2106).
+     */
+    @JavascriptInterface
+    public String recStartWhy() { return RecorderService.refusal(); }
+
+    /** The orb's first take: Android's own microphone prompt (the page's mic used to ask for it). */
+    private void askMic() {
+        activity.runOnUiThread(() -> {
+            try { activity.requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, REQ_ORB_MIC); }
+            catch (RuntimeException e) { Log.w(TAG, "mic prompt: " + e); }
+        });
     }
 
     @JavascriptInterface

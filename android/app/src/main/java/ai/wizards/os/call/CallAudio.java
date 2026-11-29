@@ -117,6 +117,7 @@ public final class CallAudio {
     public void start() {
         if (am == null || started) return;
         started = true;
+        ai.wizards.os.audio.CommRouteGuard.callWindow(true); // the call's own route is left alone (ux#2106)
         savedMode = am.getMode();
         am.setMode(AudioManager.MODE_IN_COMMUNICATION);
         am.registerAudioDeviceCallback(callback, main);
@@ -202,5 +203,6 @@ public final class CallAudio {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) am.clearCommunicationDevice();
         else { am.setBluetoothScoOn(false); am.stopBluetoothSco(); am.setSpeakerphoneOn(false); }
         am.setMode(savedMode == AudioManager.MODE_IN_COMMUNICATION ? AudioManager.MODE_NORMAL : savedMode);
+        ai.wizards.os.audio.CommRouteGuard.callWindow(false);
     }
 }

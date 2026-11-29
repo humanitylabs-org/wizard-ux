@@ -1,0 +1,232 @@
+package ai.wizards.os;
+
+import android.Manifest;
+import android.app.Instrumentation;
+import android.content.Context;
+import android.media.AudioDeviceInfo;
+import android.media.AudioManager;
+import android.os.Build;
+import android.os.ParcelFileDescriptor;
+import android.util.Log;
+import android.webkit.PermissionRequest;
+import android.webkit.WebChromeClient;
+import android.webkit.WebView;
+import androidx.test.platform.app.InstrumentationRegistry;
+import ai.wizards.os.audio.CommRouteGuard;
+import java.io.*;
+import java.net.*;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.regex.Pattern;
+import static org.junit.Assert.*;
+
+/**
+ * wizard-ux issue 2106: a page's microphone in this app's WebView never leaves the phone's audio in call mode.
+ *
+ * The orb's page mic (getUserMedia with echo cancellation, noise suppression and auto gain off, as ux#1705 asks on
+ * phones) makes the WebView set a "communication device" for this app: a Bluetooth headset first, so a Bluetooth
+ * speaker drops to the call profile. With those three off the WebView never clears it again. On this emulator (no
+ * Bluetooth) it picks the speaker, which shows the same leftover in `dumpsys audio` as a communication route client
+ * with this app's pid.
+ *  1. Inside a call window (the guard leaves calls alone) a plain page mic is opened and stopped: the WebView's
+ *     leftover route is logged (the cause, reproduced). Closing the call window takes it back.
+ *  2. Outside a call: the same page mic, opened and stopped; afterwards no route of this app is left, the audio mode
+ *     is normal and Bluetooth SCO is off.
+ *  0. Opening WizardOS starts the guard.
+ *  3. A communication device set straight from this process outside a call (as the WebView does) is taken back
+ *     within a second; inside a call window it is kept until the window closes.
+ * Run by {@link DeviceBridgeE2eTest}. Logs go to tag WizardCommRoute.
+ */
+final class CommRouteScenario {
+    private static final String TAG = "WizardCommRoute";
+    private static final Pattern CLIENT = Pattern.compile("(?i)pid[:=]?\\s*(\\d+)");
+
+    private CommRouteScenario() { }
+
+    /** The orb's page mic before this fix: plain constraints, open 1.5 s, then every track stopped. */
+    static final String PAGE = "<!doctype html><title>idle</title><body><script>"
+            + "function take(){document.title='opening';"
+            + "navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false,channelCount:{ideal:1}}})"
+            + ".then(function(s){document.title='open';setTimeout(function(){s.getTracks().forEach(function(t){t.stop()});document.title='stopped'},1500)},"
+            + "function(e){document.title='err '+e.name})}"
+            + "</script>";
+
+    static void run() throws Exception {
+        Instrumentation inst = InstrumentationRegistry.getInstrumentation();
+        Context c = inst.getTargetContext();
+        if (Build.VERSION.SDK_INT < 31) { Log.i(TAG, "communication devices need Android 12; this is " + Build.VERSION.SDK_INT); return; }
+        inst.getUiAutomation().grantRuntimePermission(c.getPackageName(), Manifest.permission.RECORD_AUDIO);
+        AudioManager am = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
+        int pid = android.os.Process.myPid();
+        // The app window starts the guard (MainActivity.onCreate, before anything else it does).
+        c.startActivity(new android.content.Intent(c, MainActivity.class).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));
+        long until = System.currentTimeMillis() + 15000;
+        while (!CommRouteGuard.installed() && System.currentTimeMillis() < until) Thread.sleep(100);
+        assertTrue("opening WizardOS starts the route guard", CommRouteGuard.installed());
+        androidx.test.uiautomator.UiDevice.getInstance(inst).pressHome();
+        Log.i(TAG, "before: mode=" + am.getMode() + " clients=" + clients(inst));
+        assertFalse("no route of this app is left from earlier tests", waitOurs(inst, pid, false, 3000));
+
+        try (Page page = new Page()) {
+            AtomicReference<WebView> web = new AtomicReference<>();
+            inst.runOnMainSync(() -> {
+                WebView w = new WebView(c);
+                w.getSettings().setJavaScriptEnabled(true);
+                w.setWebChromeClient(new WebChromeClient() {
+                    @Override public void onPermissionRequest(PermissionRequest r) { r.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE}); }
+                });
+                w.loadUrl(page.origin() + "/");
+                web.set(w);
+            });
+            awaitTitle(inst, web.get(), "idle", 20000);
+
+            // 1. The cause: inside a call window the guard waits, so the WebView's own leftover stays visible.
+            CommRouteGuard.callWindow(true);
+            String r1 = take(inst, web.get());
+            boolean left = waitOurs(inst, pid, true, 3000);
+            Log.i(TAG, "1 page mic in a call window: " + r1 + ", leftover route of this app=" + left + " mode=" + am.getMode() + " clients=" + clients(inst));
+            CommRouteGuard.callWindow(false);
+            assertFalse("closing the call window takes back the page mic's route", waitOurs(inst, pid, false, 5000));
+
+            // 2. Outside a call: the page mic leaves nothing behind.
+            String r2 = take(inst, web.get());
+            boolean after = waitOurs(inst, pid, false, 5000);
+            Log.i(TAG, "2 page mic outside a call: " + r2 + ", leftover=" + after + " mode=" + am.getMode() + " sco=" + am.isBluetoothScoOn() + " clients=" + clients(inst));
+            assertFalse("a page mic leaves no communication route of this app behind", after);
+            assertEquals("the audio mode is normal after the take", AudioManager.MODE_NORMAL, am.getMode());
+            assertFalse("Bluetooth SCO is off after the take", am.isBluetoothScoOn());
+            inst.runOnMainSync(() -> web.get().destroy());
+        }
+
+        // 3. Straight from this process, as the WebView does.
+        AudioDeviceInfo dev = null;
+        for (AudioDeviceInfo d : am.getAvailableCommunicationDevices()) if (d.getType() != AudioDeviceInfo.TYPE_BUILTIN_EARPIECE) { dev = d; break; }
+        if (dev == null && !am.getAvailableCommunicationDevices().isEmpty()) dev = am.getAvailableCommunicationDevices().get(0);
+        assertNotNull("the emulator lists a communication device", dev);
+        final AudioDeviceInfo pick = dev;
+        AtomicReference<Boolean> set = new AtomicReference<>(false);
+        inst.runOnMainSync(() -> set.set(am.setCommunicationDevice(pick)));
+        assertTrue("Android took the request", set.get());
+        assertFalse("outside a call the request is taken back", waitOurs(inst, pid, false, 3000));
+        CommRouteGuard.callWindow(true);
+        try {
+            inst.runOnMainSync(() -> set.set(am.setCommunicationDevice(pick)));
+            assertTrue(set.get());
+            Thread.sleep(1500);
+            assertTrue("inside a call window the call's route is kept", ours(inst, pid));
+        } finally {
+            CommRouteGuard.callWindow(false);
+        }
+        assertFalse("closing the call window takes it back", waitOurs(inst, pid, false, 3000));
+        Log.i(TAG, "3 direct request (" + pick.getType() + ") taken back outside calls, kept in a call window; guard checks=" + CommRouteGuard.clearedCount());
+    }
+
+    /** Opens and stops the page mic; returns what the page said ("stopped", or "err <name>" on an emulator without audio). */
+    private static String take(Instrumentation inst, WebView w) throws InterruptedException {
+        inst.runOnMainSync(() -> w.evaluateJavascript("take()", null));
+        String t = "";
+        long end = System.currentTimeMillis() + 15000;
+        while (System.currentTimeMillis() < end) {
+            t = title(inst, w);
+            if (t.equals("stopped") || t.startsWith("err ")) break;
+            Thread.sleep(100);
+        }
+        return t;
+    }
+
+    private static void awaitTitle(Instrumentation inst, WebView w, String want, long ms) throws InterruptedException {
+        long end = System.currentTimeMillis() + ms;
+        while (System.currentTimeMillis() < end && !want.equals(title(inst, w))) Thread.sleep(100);
+        assertEquals("the test page loaded", want, title(inst, w));
+    }
+
+    private static String title(Instrumentation inst, WebView w) {
+        AtomicReference<String> t = new AtomicReference<>("");
+        inst.runOnMainSync(() -> t.set(String.valueOf(w.getTitle())));
+        return t.get();
+    }
+
+    /** Waits until this app's route is present ({@code want} true) or gone (false); returns whether it is present. */
+    private static boolean waitOurs(Instrumentation inst, int pid, boolean want, long ms) throws Exception {
+        long end = System.currentTimeMillis() + ms;
+        boolean now = ours(inst, pid);
+        while (now != want && System.currentTimeMillis() < end) { Thread.sleep(200); now = ours(inst, pid); }
+        return now;
+    }
+
+    private static boolean ours(Instrumentation inst, int pid) throws IOException {
+        List<String> cl = clients(inst);
+        for (String line : cl) {
+            java.util.regex.Matcher m = CLIENT.matcher(line);
+            while (m.find()) if (m.group(1).equals(String.valueOf(pid))) return true;
+        }
+        return false;
+    }
+
+    /** The "Communication route clients" lines of `dumpsys audio`. */
+    static List<String> clients(Instrumentation inst) throws IOException {
+        String dump = shell(inst, "dumpsys audio");
+        int at = dump.indexOf("Communication route clients:");
+        if (at < 0) {
+            for (int i = 0; i < Math.min(dump.length(), 12000); i += 3000) Log.i(TAG, "dumpsys: " + dump.substring(i, Math.min(dump.length(), i + 3000)));
+            fail("dumpsys audio has no communication route clients section");
+        }
+        List<String> out = new ArrayList<>();
+        String[] lines = dump.substring(at).split("\n");
+        for (int i = 1; i < lines.length; i++) {
+            String l = lines[i];
+            if (l.trim().isEmpty() || !Character.isWhitespace(l.charAt(0))) break;
+            out.add(l.trim());
+        }
+        return out;
+    }
+
+    private static String shell(Instrumentation inst, String cmd) throws IOException {
+        ParcelFileDescriptor pfd = inst.getUiAutomation().executeShellCommand(cmd);
+        try (InputStream in = new ParcelFileDescriptor.AutoCloseInputStream(pfd)) {
+            ByteArrayOutputStream b = new ByteArrayOutputStream();
+            byte[] buf = new byte[8192];
+            for (int n; (n = in.read(buf)) > 0; ) b.write(buf, 0, n);
+            return b.toString("UTF-8");
+        }
+    }
+
+    /** The test page on localhost (a secure context, so the page may ask for the mic). */
+    private static final class Page implements AutoCloseable {
+        final ServerSocket socket = new ServerSocket(0, 10, InetAddress.getByName("127.0.0.1"));
+        Page() throws IOException {
+            Thread t = new Thread(this::serve, "comm-route-page");
+            t.setDaemon(true);
+            t.start();
+        }
+        String origin() { return "http://localhost:" + socket.getLocalPort(); }
+        private void serve() {
+            while (!socket.isClosed()) {
+                try {
+                    Socket s = socket.accept();
+                    Thread t = new Thread(() -> answer(s), "comm-route-client");
+                    t.setDaemon(true);
+                    t.start();
+                } catch (IOException ignored) { }
+            }
+        }
+        private void answer(Socket client) {
+            try (Socket s = client) {
+                s.setSoTimeout(5000);
+                BufferedReader in = new BufferedReader(new InputStreamReader(s.getInputStream(), StandardCharsets.UTF_8));
+                String line = in.readLine();
+                if (line == null || line.isEmpty()) return;
+                while ((line = in.readLine()) != null && !line.isEmpty()) { }
+                byte[] body = PAGE.getBytes(StandardCharsets.UTF_8);
+                OutputStream out = s.getOutputStream();
+                out.write(("HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nCache-Control: no-store\r\nContent-Length: "
+                        + body.length + "\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
+                out.write(body);
+                out.flush();
+            } catch (IOException ignored) { }
+        }
+        @Override public void close() throws IOException { socket.close(); }
+    }
+}
