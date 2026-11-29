@@ -36,6 +36,7 @@
     "wizard/top-tabs",
     "wizard/header-actions",
     "wizard/header-model",
+    "wizard/tg-sizing",
     "wizard/tg-list-header"
   ],
   "defaults": [],

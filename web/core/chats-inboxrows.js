@@ -203,11 +203,18 @@ window.WizCore.chatsParts.inboxrows = function ({ actMark, actNeeds, actUnread, 
    * the title, `after` what follows the row button (Archive). */
   // `cur`: the thread open beside this list (the AI apps sidebar pane, wizard-ux issue 1966).
   // An empty `from` (one agent, issue 2079) draws no sender line: the pin mark goes before the title, the time after it.
+  /* TG style sizing (wizard-ux issue 2084, switch wizard/tg-sizing, off by default): every row is two lines like TG
+   * style, the title with the time on its right and one preview line; a sender name (several agents, a tag) starts the
+   * preview line, as a Telegram group names who wrote. The sizes are in the switch's tweak.css. */
+  const IB_TG_ID = 'wizard/tg-sizing';
+  const ibTgOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(IB_TG_ID); } catch (_) { return false; } };
+  try { let was = ibTgOn(); window.addEventListener?.('wos:experience', () => { const on = ibTgOn(); if (on !== was) { was = on; ibRepaintAll(); } }); } catch (_) {}
   function ibRow({ key, wrap = '', cls = '', open, tip, av, from, pin = 0, time, title, mark, line, after = '', cur = false }) {
-    const solo = from === '';
-    return `<div class="ch-row-wrap ch-ib-wrap${wrap}${solo ? ' ch-ib-solo' : ''}${cur ? ' cur' : ''}" data-morph-key="${key}"><button type="button" data-part="thread-row" class="ch-row ch-ib-row${cls}" ${open}${cur ? ' aria-current="page"' : ''} title="${tip}">${av}`
+    const tg = ibTgOn(), solo = from === '' || tg;
+    const pvFrom = tg && from !== '' ? `<span class="ch-ib-from">${from}</span><span class="ch-ib-sep" aria-hidden="true"> · </span>` : '';
+    return `<div class="ch-row-wrap ch-ib-wrap${wrap}${from === '' ? ' ch-ib-solo' : ''}${tg ? ' ch-ib-tg' : ''}${cur ? ' cur' : ''}" data-morph-key="${key}"><button type="button" data-part="thread-row" class="ch-row ch-ib-row${cls}" ${open}${cur ? ' aria-current="page"' : ''} title="${tip}">${av}`
       + `<span class="ch-ib-bd">${solo ? '' : `<span class="ch-ib-l1"><span class="ch-ib-from">${pin ? IB_PIN_MARK : ''}${from}</span><time>${time}</time></span>`}`
-      + `<span class="ch-ib-l2">${solo && pin ? IB_PIN_MARK : ''}<b class="ch-ib-t">${title}</b>${mark}${solo ? `<time>${time}</time>` : ''}</span><span class="ch-ib-pv">${line}</span></span></button>`
+      + `<span class="ch-ib-l2">${solo && pin ? IB_PIN_MARK : ''}<b class="ch-ib-t">${title}</b>${mark}${solo ? `<time>${time}</time>` : ''}</span><span class="ch-ib-pv">${pvFrom}${line}</span></span></button>`
       + `${after}</div>`;
   }
   // `sent`: the row as Sent draws it (wizard-ux issue 1880): the same row, with its Sent key
