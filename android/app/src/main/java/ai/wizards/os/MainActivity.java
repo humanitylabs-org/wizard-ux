@@ -278,7 +278,7 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
         if (!(this instanceof AppSessionActivity)) AppWindows.forgetOldSwitch(this);
         // The same for the removed switch wizard/phone-badge-look (wizard-ux issue 1669); badges drawn before redraw once.
         if (!(this instanceof AppSessionActivity)) ai.wizards.os.badge.BadgeLook.upgrade(this);
-        // And for the removed switch wizard/assist-attach (wizard-os issue 655).
+        // And for the removed switches wizard/assist-attach (wizard-os issue 655) and wizard/assist-agent-note (wizard-ux issue 1528).
         if (!(this instanceof AppSessionActivity)) ai.wizards.os.assist.AssistAttach.forgetOldSwitch(this);
         if (ai.wizards.os.device.AppState.origin(this).isEmpty()) {
             startActivity(new Intent(this, ConnectActivity.class)); finish(); return;
@@ -694,7 +694,6 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
         String json = ACTION_SIDE_BUTTON.equals(act) ? "{\"action\":\"side-button\"}"
                 : ACTION_SETTINGS.equals(act) ? Handoff.settings(intent.getStringExtra(EXTRA_SETTINGS_FOCUS))
                 : ACTION_UNSENT.equals(act) ? "{\"action\":\"unsent\"}"
-                : ai.wizards.os.assist.AssistNote.ACTION.equals(act) ? "{\"action\":\"agent-note\"}" // wizard-ux issue 1528
                 : (ACTION_FOOD.equals(act) || ACTION_USUALS.equals(act)) ? "{\"action\":\"food\"}"
                 : ACTION_THREAD.equals(act) && intent.getStringExtra(EXTRA_THREAD) != null
                     ? "{\"action\":\"thread\",\"id\":" + Handoff.quote(intent.getStringExtra(EXTRA_THREAD)) + "}"
@@ -2191,13 +2190,6 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
             v.vibrate(VibrationEffect.createOneShot(d, VibrationEffect.DEFAULT_AMPLITUDE));
         }
 
-        /* ---- Side button opens the Agent chat (wizard-ux issue 1528, switch wizard/assist-agent-note, off by default): the
-         * button is answered natively before any page runs, so the shell copies the switch here (assist/AssistNote). ---- */
-        @JavascriptInterface
-        public void assistNoteSwitch(boolean on) {
-            if (MainActivity.this instanceof AppSessionActivity) return;
-            ai.wizards.os.assist.AssistNote.setOn(MainActivity.this, on);
-        }
         /** Phone notifications per app (wizard-ux issue 1567, on for everyone): the main page hands over the installed
          *  apps' names for their Android channels. The name and the on/off argument stay for pages from before the
          *  switch wizard/phone-app-notifications went; the argument is ignored. */

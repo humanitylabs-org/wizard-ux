@@ -188,7 +188,6 @@ Settings › Appearance › Try new features lists unfinished features to try, A
 - **Share feature counts**: Sends features you tried and your thumbs, plus a random box id.
 - **Share feature counts in Privacy**: Share feature counts moves to Settings › Privacy.
 - **Short answer first**: A long agent reply shows only its one-line plain answer; tap it for the full reply. Choose whether replies start collapsed and how long the short answer is. Where: Settings › Appearance › Try new features › Short answer first; its options show under it when on.
-- **Side button opens the Agent chat**: Android: the side button opens Messenger's Agent chat for a note, not a new Wizard chat.
 - **Skins are look only**: Skins are a look only; feature switches decide what runs. Off restores your skin's choices.
 - **Smart inbox: only what needs you**: Inbox: only what blocks you.
 - **Subject avatars in Chats**: Each chat shows an emoji for its subject.
@@ -203,6 +202,7 @@ Switches that are ordinary settings or views, not tester switches:
 No longer switches (owners and old chats may still name them):
 - **Catch me up clears Sent**: on for everyone, any age.
 - **Archive on top**: removed: Archive is always the last Chats section.
+- **Side button opens the Agent chat**: removed: the side button starts a new Wizard chat.
 - **Phone media player**: on for everyone: Music and Podcasts play through the phone's lock-screen player.
 - **Chat replies as Chats notifications**: on for everyone: Android chat replies come under Chats; tap opens the chat.
 - **New chat quick links**: on for everyone: a new chat shows Catch me up, What's waiting on me and Plan my day; one tap sends it.
