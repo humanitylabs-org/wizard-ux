@@ -200,13 +200,55 @@
     });
     return values.filter(c => (c.source || 'me') === source).sort((a, b) => a.seq - b.seq).map(c => c.blob);
   }
+  // The session row is the custody record: once it is gone the take is no longer pending. Its audio rows
+  // (one per chunk; a 90-min phone take is ~1,100 rows, ~170 MB) are freed afterwards, in short batches, so
+  // no single transaction outgrows the 5 s storage budget on a slow phone WebView (wizard-ux#2111: one
+  // cursor walk over every row timed out, rolled back and made Recorder's Retry save fail forever).
   async function remove(id) {
-    await transaction(['sessions', 'chunks'], 'readwrite', tx => {
-      tx.objectStore('sessions').delete(id);
-      const req = tx.objectStore('chunks').index('id').openCursor(IDBKeyRange.only(id));
-      req.onsuccess = () => { const c = req.result; if (c) { c.delete(); c.continue(); } };
-    });
+    await transaction(['sessions'], 'readwrite', tx => tx.objectStore('sessions').delete(id));
     ownedRows.delete(id); recoveryLive.delete(id); changed(); channel?.postMessage('changed');
+    purgeLater(id);
+  }
+  const PURGE_BATCH = 100;
+  let purging = Promise.resolve();
+  function purgeLater(id) {
+    const run = purging.then(() => purgeChunks(id)).catch(() => {}); // a later load's sweep finishes a cut-short purge
+    purging = run; return run;
+  }
+  async function purgeChunks(id) {
+    // [id] sorts before every [id, seq] and [id, []] after any non-array seq: the whole take, nothing else.
+    const range = IDBKeyRange.bound([id], [id, []]);
+    for (let more = true; more;) {
+      // Never compete with a live recorder's chunk writes; cleanup has no deadline.
+      while (active) await new Promise(r => setTimeout(r, 5000));
+      more = false;
+      await transaction(['sessions', 'chunks'], 'readwrite', tx => {
+        tx.objectStore('sessions').get(id).onsuccess = e => {
+          if (e.target.result !== undefined) return; // a session owns these rows again: keep its audio
+          const store = tx.objectStore('chunks');
+          store.getAllKeys(range, PURGE_BATCH).onsuccess = k => {
+            const keys = k.target.result;
+            if (!keys.length) return;
+            more = keys.length === PURGE_BATCH;
+            store.delete(IDBKeyRange.bound([id], keys[keys.length - 1]));
+          };
+        };
+      });
+    }
+  }
+  // Audio rows with no session row are already acknowledged or discarded takes whose cleanup was cut short
+  // (timeout, app killed). Free them in the background; one snapshot reads both stores together.
+  async function sweepOrphans() {
+    const orphans = [];
+    await transaction(['sessions', 'chunks'], 'readonly', tx => {
+      tx.objectStore('sessions').getAllKeys().onsuccess = e => {
+        const live = new Set(e.target.result);
+        const req = tx.objectStore('chunks').index('id').openKeyCursor(null, 'nextunique');
+        req.onsuccess = () => { const c = req.result; if (!c) return; if (!live.has(c.key)) orphans.push(c.key); c.continue(); };
+      };
+    });
+    for (const id of orphans) await purgeLater(id);
+    return orphans.length;
   }
   function validate(appId, opts) {
     if (typeof appId !== 'string' || !/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/.test(appId)) throw fail('invalid_app', 'Invalid capture owner.');
@@ -1367,6 +1409,8 @@
   const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel(DB_NAME + ':ownership') : null;
   if (channel) channel.onmessage = () => { rows().then(all => { ownedRows.clear(); for (const r of all) ownedRows.set(r.id,r); ownershipLoaded = true; changed(); }).catch(() => {}); };
   const ready = openDB().then(() => recover()).catch(e => { recoveryError = e; changed(); });
+  // Off the start path: free audio left behind by an acknowledged take whose cleanup was cut short (wizard-ux#2111).
+  ready.then(() => setTimeout(() => { sweepOrphans().catch(() => {}); }, 2000));
   /* Closing an app closes it (James, 19 Oct 2026). The shell calls this when the last window of an app is
    * closed: the app's microphone stops at once and its take is saved (status pending, never discarded), so
    * the app offers it for recovery the next time it opens. Frame reloads, hidden desks and Back never call
