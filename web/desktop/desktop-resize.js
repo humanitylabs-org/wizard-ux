@@ -128,7 +128,7 @@ window.WizCore.desktopParts.resize = function ({ APP, appAt, appOf, C, CHATS, cl
     let u; try { u = new URL(path, location.href); } catch (_) { return false; }
     const rel = u.pathname + u.search + u.hash;
     if (u.origin !== location.origin || appAt(rel)?.id !== id) return false;
-    const go = () => !!newWin({ app: 'frame', appId: id, url: rel, workflow: true, returnWid: desktopVars.ws[desktopVars.cur].focus });
+    const go = desk => { const win={ app: 'frame', appId: id, url: rel, workflow: true, returnWid: desktopVars.ws[desktopVars.cur].focus };return Number.isInteger(desk)&&desktopVars.ws[desk]?!!newWin(win,{ ws: desk }):!!newWin(win); };
     // a layout placing the shell's opens (apps.routeOpens): the app where it shows apps, at that page
     const r = window.WosSkinHost?.routeOpen?.('app', { id, path: rel }, go); if (r) return true;
     return go();
