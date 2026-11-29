@@ -59,7 +59,9 @@ final class CommRouteScenario {
         Context c = inst.getTargetContext();
         if (Build.VERSION.SDK_INT < 31) { Log.i(TAG, "communication devices need Android 12; this is " + Build.VERSION.SDK_INT); return; }
         inst.getUiAutomation().grantRuntimePermission(c.getPackageName(), Manifest.permission.RECORD_AUDIO);
-        AudioManager am = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
+        // Android keeps one route request per AudioManager instance; the WebView and the guard both use the app's own
+        // (application context), so this test does too.
+        AudioManager am = (AudioManager) c.getApplicationContext().getSystemService(Context.AUDIO_SERVICE);
         int pid = android.os.Process.myPid();
         // The meeting test (always first in DeviceBridgeE2eTest) opened WizardOS in this process; its window started the guard.
         assertTrue("opening WizardOS starts the route guard (MainActivity.onCreate)", CommRouteGuard.installed());
@@ -108,7 +110,7 @@ final class CommRouteScenario {
         assertTrue("Android took the request", set.get());
         assertTrue("the request shows in dumpsys", waitOurs(inst, pid, true, 2000));
         String rec = record(1200);
-        assertFalse("outside a call the request is taken back once a recording starts (" + rec + ")", waitOurs(inst, pid, false, 3000));
+        assertFalse("outside a call the request is taken back once a recording starts (" + rec + ") " + clients(inst), waitOurs(inst, pid, false, 3000));
         CommRouteGuard.callWindow(true);
         try {
             inst.runOnMainSync(() -> set.set(am.setCommunicationDevice(pick)));
