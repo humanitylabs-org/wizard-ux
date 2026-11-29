@@ -45,7 +45,8 @@
     "wizard/chats-home-icon",
     "wizard/message-menu",
     "wizard/inbox-once",
-    "wizard/working-in-sent"
+    "wizard/working-in-sent",
+    "wizard/search-pull"
   ],
   "defaults": [],
   "promotedDefaults": [],

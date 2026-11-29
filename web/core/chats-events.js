@@ -32,6 +32,11 @@ window.WizCore.chatsParts.events = function ({ attOf, ch, CH, deferredOf, H, hol
     let wasOnce = onceOn();
     new MutationObserver(() => { const on = onceOn(); if (on === wasOnce) return; wasOnce = on; for (const id of Object.keys(CH)) if (W[id] && !W[id].thread) renderChats(W[id]); })
       .observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] });
+    // Search on pull (wizard-ux issue 2125, switch wizard/search-pull): every list hides or shows its search row at once.
+    const spOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/search-pull'); } catch (_) { return false; } };
+    let wasSp = spOn();
+    new MutationObserver(() => { const on = spOn(); if (on === wasSp) return; wasSp = on; for (const id of Object.keys(CH)) if (W[id] && !W[id].thread) renderChats(W[id]); })
+      .observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] });
     // Attention votes (wizard-ux issue 2112): an open thread shows or drops its vote line the moment the switch flips.
     const avOn = () => !!window.WizCore?.attentionVotes?.on?.();
     let wasAv = avOn();
