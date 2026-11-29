@@ -108,8 +108,8 @@ window.WizCore.chatsParts.inboxrows = function ({ actMark, actNeeds, actUnread, 
   /* Subject avatars (wizard-ux issue 2078, switch wizard/chat-avatars, off): like TG style, a chat with no tag emoji of
    * its own shows a tinted disc with an emoji for what it is about instead of the agent's icon, so the list is no
    * longer a wall of identical circles. Same mapping as the TG style app (telegram web/tg-view.js avatar and web/app.js
-   * topicEmoji): the title's own leading emoji, else the first topic that matches the title (then the subject), else the
-   * shell's WosTopicEmoji (an emoji the owner chose for the chat, else its guess), else a chat bubble. The disc's colour
+   * topicEmoji), except that an emoji the owner picked for the chat comes first: the title's own leading emoji, else the
+   * first topic that matches the title (then the subject), else the shell's WosTopicEmoji guess, else a chat bubble. The disc's colour
    * (one of TG style's seven, in the switch's tweak.css) comes from a hash of the chat's id, so a chat keeps its colour. Every agent kind gets the same avatar. */
   const IB_AV_ID = 'wizard/chat-avatars';
   const ibAvOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(IB_AV_ID); } catch (_) { return false; } };
@@ -131,7 +131,12 @@ window.WizCore.chatsParts.inboxrows = function ({ actMark, actNeeds, actUnread, 
   ];
   const ibHash = v => { let h = 0; for (const c of String(v)) h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h); };
   // `x`: { id, title, subject, preview } of a chat, a send or a background task.
+  // An emoji the owner picked for this chat (WosTopicEmoji's store): two different fallbacks agree only on a pick.
+  function ibPicked(id) {
+    try { const T = window.WosTopicEmoji, k = `thread:${id}`, a = T?.get?.(k, '', '💬'), b = T?.get?.(k, '', '😀'); return a && a === b ? a : ''; } catch (_) { return ''; }
+  }
   function ibSubjectEmoji(x) {
+    const own = ibPicked(x.id); if (own) return own;
     const lead = String(x.title || '').match(/^\s*(\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic})*)/u);
     if (lead) return lead[1];
     for (const src of [x.title, x.subject]) {

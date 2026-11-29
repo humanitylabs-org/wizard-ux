@@ -18,7 +18,7 @@ const ROWS = () => [
   row('whoop', 'WHOOP recovery check'), row('amex', 'Amex statement November'), row('sniper', 'Sniper Kakao scan'),
   row('wos', 'WizardOS desktop skins'), row('plain', 'Random question about lunch'), row('lead', '🦄 Unicorn ideas'),
   row('subj', 'Follow up', { attention: { state: 'done', subject: 'Garmin sync', ask: 'ok' } }),
-  row('picked', 'Something else entirely'), row('tagged', 'Health tagged', {}),
+  row('picked', 'WHOOP recovery, picked'), row('tagged', 'Health tagged', {}),
   // Every agent kind gets the same avatar (main, host-profile, container, restricted).
   row('host', 'Tokyo trip', { agent: 'host-ops' }), row('box', 'Spotify playlist', { agent: 'box' }), row('locked', 'Unknown words', { agent: 'locked' }),
 ];
@@ -31,6 +31,7 @@ function part(tweaks, { records = [] } = {}) {
   ctx.WizChatsListModel = M; ctx.WizCore = { chatsParts: {} };
   // The shell's own topic emoji store: the owner picked 🐙 for one chat; otherwise its guess, else 💬.
   ctx.WosTopicEmoji = { get: (key, text, fallback = '💬') => key === 'thread:picked' ? '🐙' : fallback };
+  // (the picked chat's title matches WHOOP, so the owner's pick must beat the topic list)
   const listeners = {};
   ctx.addEventListener = (t, fn) => { (listeners[t] ||= []).push(fn); };
   vm.runInContext(read('web/core/chats-inboxrows.js'), ctx);

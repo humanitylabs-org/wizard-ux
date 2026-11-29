@@ -18,7 +18,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const results = [], failures = [];
 const check = (ok, name, detail) => { results.push({ ok: !!ok, name, detail }); console.log(ok ? 'PASS' : 'FAIL', name, ok || detail === undefined ? '' : JSON.stringify(detail)); if (!ok) failures.push(name); };
 const CHATS = [['qa-av-whoop', 'WHOOP recovery check', '❤️'], ['qa-av-amex', 'Amex statement November', '💰'], ['qa-av-sniper', 'Sniper Kakao scan', '🎯'],
-  ['qa-av-wos', 'WizardOS desktop skins', '🧙'], ['qa-av-plain', 'Random question about lunch', '💬'], ['qa-av-tokyo', 'Tokyo trip planning', '✈️']];
+  ['qa-av-wos', 'WizardOS desktop skins', '🧙'], ['qa-av-plain', 'Random question about lunch', '💬'], ['qa-av-tokyo', 'Tokyo trip planning', '✈️'],
+  // The owner picked 🐙 for this one (Chats' Choose emoji, wos.chats.topicEmoji.v1): his pick beats the topic list.
+  ['qa-av-picked', 'Amex card, picked by hand', '🐙']];
 
 function rows() {
   const t = Date.now() / 1000;
@@ -57,7 +59,7 @@ async function open(browser, desktop) {
     if (window !== top) return;
     if (sessionStorage.getItem('qaBoot')) return; sessionStorage.setItem('qaBoot', '1');
     for (const [k, v] of Object.entries({ 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.tour.done': '1', 'wos.welcome.v1': 'done', 'wos.voiceTipSeen': 'true', 'wos.skin': 'nebula', 'wos.shell': desktop ? 'desktop' : 'phone',
-      'wos.channel.v1': 'latest', 'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix }) })) localStorage.setItem(k, v);
+      'wos.channel.v1': 'latest', 'wos.chats.topicEmoji.v1': JSON.stringify({ 'thread:qa-av-picked': '🐙' }), 'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix }) })) localStorage.setItem(k, v);
     if (desktop) localStorage.setItem('wos.desktop-view.v1', 'ai-apps');
   }, { desktop, mix });
   const page = await ctx.newPage(); page.setDefaultTimeout(15000);
