@@ -13,7 +13,7 @@ import { fixture } from './fixtures/tweaks.mjs';
 
 const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const ID = 'wizard/matched-chats', KEY = 'wos.skin-tweaks.v1';
-const MEMBERS = ['wizard/tg-list-header', 'wizard/top-tabs', 'wizard/tg-sizing', 'wizard/header-actions', 'wizard/header-model', 'wizard/chat-avatars', 'wizard/single-agent-names'];
+const MEMBERS = ['wizard/tg-list-header', 'wizard/top-tabs', 'wizard/tg-sizing', 'wizard/header-actions', 'wizard/chat-avatars', 'wizard/single-agent-names'];
 
 async function device(mix, { drop = [] } = {}) {
   const f = fixture(), requested = [];
@@ -54,10 +54,10 @@ test('switch off: none of them load (nothing changes)', async () => {
 });
 
 test('a member the release no longer ships is skipped, the rest still load', async () => {
-  const { E, requested } = await device({ [ID]: true }, { drop: ['wizard/header-model'] });
+  const { E, requested } = await device({ [ID]: true }, { drop: ['wizard/chat-avatars'] });
   assert.equal(E.state.error, '');
-  assert.ok(!requested.includes('wizard/header-model'));
-  for (const id of MEMBERS.filter(x => x !== 'wizard/header-model')) assert.ok(requested.includes(id), id);
+  assert.ok(!requested.includes('wizard/chat-avatars'));
+  for (const id of MEMBERS.filter(x => x !== 'wizard/chat-avatars')) assert.ok(requested.includes(id), id);
 });
 
 test('flipping the switch live wears and drops the whole set', async () => {
@@ -66,4 +66,44 @@ test('flipping the switch live wears and drops the whole set', async () => {
   for (const id of [ID, ...MEMBERS]) assert.ok(requested.includes(id), 'on: ' + id);
   await E.toggle(ID);
   for (const id of [ID, ...MEMBERS]) assert.ok(!requested.includes(id), 'off: ' + id);
+});
+
+// wizard-ux issue 2117: Matched Chats wore the header model pill (dropped feature 2083) over its own off, so a phone showed
+// "Opus 5.5" in the chat header and the chat title got cut. The pill is no longer in the bundle, and any member the owner
+// switched off himself stays off while the bundle is on.
+test('issue 2117: the header model pill never comes with Matched Chats', async () => {
+  const cat = JSON.parse(read('web/tweaks/catalog.json'));
+  assert.ok(!cat.bundles[ID].includes('wizard/header-model'));
+  const { requested } = await device({ [ID]: true });
+  assert.ok(requested.includes(ID));
+  assert.ok(!requested.includes('wizard/header-model'), 'no pill in the chat header');
+  // Its own switch still works on its own.
+  const alone = await device({ [ID]: true, 'wizard/header-model': true });
+  assert.ok(alone.requested.includes('wizard/header-model'));
+});
+
+test('issue 2117: a member switched off here stays off with the bundle on, and comes back when switched on', async () => {
+  const { E, requested } = await device({ [ID]: true });
+  await E.toggle('wizard/top-tabs'); // shown off (only the bundle wears it): the first tap turns it on
+  assert.ok(requested.includes('wizard/top-tabs'));
+  await E.toggle('wizard/top-tabs'); // the owner's own off
+  assert.ok(!requested.includes('wizard/top-tabs'), 'his off wins over the bundle');
+  for (const id of MEMBERS.filter(x => x !== 'wizard/top-tabs')) assert.ok(requested.includes(id), id);
+  assert.ok(E.chosenOff.includes('wizard/top-tabs'), 'kept as his own off');
+  await E.toggle('wizard/top-tabs');
+  assert.ok(requested.includes('wizard/top-tabs'), 'switching it on again brings it back');
+});
+
+test('issue 2117: an off from look.json (another device, the Tracker) stays off with the bundle on', async () => {
+  const { E, requested } = await device({});
+  await E.adopt({ [ID]: true, 'wizard/tg-sizing': false });
+  assert.ok(requested.includes(ID));
+  assert.ok(!requested.includes('wizard/tg-sizing'), 'the shared off wins over the bundle');
+  for (const id of MEMBERS.filter(x => x !== 'wizard/tg-sizing')) assert.ok(requested.includes(id), id);
+  // A plain adopt that only lists what is on (older look sync) leaves the off as it was.
+  await E.adopt({ [ID]: true });
+  assert.ok(!requested.includes('wizard/tg-sizing'));
+  // Turned on again elsewhere: it loads again.
+  await E.adopt({ [ID]: true, 'wizard/tg-sizing': true });
+  assert.ok(requested.includes('wizard/tg-sizing'));
 });
