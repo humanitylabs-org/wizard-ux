@@ -376,7 +376,7 @@
       "where": "Settings › Appearance › Try new features › No agent name on chats when you have one agent"
     },
     "wizard/tg-sizing": {
-      "help": "Chats in TG style's sizes and bubbles.",
+      "help": "TG style's sizes and bubbles.",
       "where": "Settings › Appearance › Try new features › Chats sized like TG style"
     },
     "wizard/chat-avatars": {
@@ -476,7 +476,7 @@
     },
     "view:chats": {
       "name": "Chats",
-      "help": "All your conversations with the agent, in sections: Errors, Working, Saved, Ready, Yesterday, Past week, Snoozed, Archive (By day), or Working, Ready, Snoozed, Archive (By status; chosen in the Filter sheet). The title bar names the bottom tab (Inbox with its count, Tags or Sent), with Search and Filter as icons; the sort (Newest first, Oldest first, Needs you first) is in the Filter sheet. + New chat. Long-press or right-click a chat for Pin, Rename, Mark unread, Snooze, Archive / Restore.",
+      "help": "Your agent chats, in sections: Errors, Working, Saved, Ready, Yesterday, Past week, Snoozed, Archive (By day), or Working, Ready, Snoozed, Archive (By status; chosen in the Filter sheet). The title bar names the bottom tab (Inbox with its count, Tags or Sent), with Search and Filter as icons; the sort (Newest first, Oldest first, Needs you first) is in the Filter sheet. + New chat. Hold or right-click a chat for Pin, Rename, Mark unread, Snooze, Archive / Restore.",
       "desktop": "AI apps view: the chats sidebar on the left (search ⌥K, + New chat ⌥N); Desks view: the Inbox count in the top bar (⌥I)",
       "phone": "Chats in the bottom bar, or hold the orb and say 'chats'"
     },
