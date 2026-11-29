@@ -338,6 +338,7 @@
       "where": "Settings › Appearance › Try new features › Short answer first; its options show under it when on"
     },
     "miguel/now-playing": {
+      "help": "Moving bars on the icon of an app playing audio or video; tap them to pause. Option+P pauses or plays on desktop.",
       "where": "Settings › Appearance › Try new features › Now playing"
     },
     "miguel/calm-offline": {
