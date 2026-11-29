@@ -163,7 +163,7 @@ const report = { origin, web, cases: [] };
         });
         const A = entry.first = await top();
         await shot('1-inbox');
-        assert.equal(A.title, 'Inbox', 'the title names the tab ' + JSON.stringify(A));
+        assert.ok(A.title === 'Inbox' || (A.title === 'Chats' && /inbox-once/.test(process.env.QA_ALSO || '')), 'the title names the tab (Chats with wizard/inbox-once beside it) ' + JSON.stringify(A));
         assert.ok(A.rows.includes('qa-working'), 'the Working chat is listed ' + JSON.stringify(A.rows));
         if (!SWITCH) {
           // Today: Catch me up and Archived in the header, the Newest first sort on Inbox's own row.
@@ -208,11 +208,12 @@ const report = { origin, web, cases: [] };
           if (phone) await page.evaluate(() => __wos.onBack()); else if (shell === 'aiapps') await vis('.aad-cx').click(); else { await vis('.ch-list [data-chswitch]').click(); await vis('#chatsSwitch [data-csview="inbox"]').click(); }
           await nap(900);
           entry.back = await top();
-          assert.ok(entry.back.title === 'Inbox' && entry.back.rows.includes('qa-new') && entry.back.head.length === 1, 'Back returns to Inbox ' + JSON.stringify(entry.back));
+          assert.ok(entry.back.title === A.title && entry.back.rows.includes('qa-new') && entry.back.head.length === 1, 'Back returns to Inbox ' + JSON.stringify(entry.back));
           // Flip it off live: today's header comes back.
           await page.evaluate(() => window.WosExperience.toggle('wizard/filter-menu')); await nap(1200);
           entry.flipped = await top();
-          assert.ok(entry.flipped.head.includes('Archived chats') && entry.flipped.sorts.length === 1, 'switch flipped off: Archived and the sort are back ' + JSON.stringify(entry.flipped));
+          assert.ok(entry.flipped.head.includes('Archived chats') && entry.flipped.sorts.length === (/inbox-once/.test(process.env.QA_ALSO || '') ? 0 : 1), // (wizard/inbox-once drops Inbox's row and its sort on its own)
+             'switch flipped off: Archived and the sort are back ' + JSON.stringify(entry.flipped));
           entry.pass = true;
         }
         assert.equal(entry.errors.length, 0, 'browser errors: ' + entry.errors.join('; '));
