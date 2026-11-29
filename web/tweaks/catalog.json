@@ -39,6 +39,7 @@
     "wizard/tg-sizing",
     "wizard/tg-list-header",
     "wizard/twin-panels",
+    "wizard/matched-chats",
     "wizard/lazy-desk-frames"
   ],
   "defaults": [],
@@ -46,5 +47,16 @@
   "aliases": {
     "wizard/machines-home": "miguel/machines-home"
   },
-  "lookOnlyOff": []
+  "lookOnlyOff": [],
+  "bundles": {
+    "wizard/matched-chats": [
+      "wizard/tg-list-header",
+      "wizard/top-tabs",
+      "wizard/tg-sizing",
+      "wizard/header-actions",
+      "wizard/header-model",
+      "wizard/chat-avatars",
+      "wizard/single-agent-names"
+    ]
+  }
 }
