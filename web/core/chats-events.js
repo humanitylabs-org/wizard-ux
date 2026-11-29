@@ -21,6 +21,11 @@ window.WizCore.chatsParts.events = function ({ attOf, ch, CH, deferredOf, H, hol
     let wasCard = cardOn();
     new MutationObserver(() => { const on = cardOn(); if (on === wasCard) return; wasCard = on; for (const id of Object.keys(CH)) if (W[id]?.thread && W[id].thread !== '__new__') renderThreadNow(W[id]); })
       .observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] });
+    // TG style list header (wizard-ux issue 2082, switch wizard/tg-list-header): the lists repaint when it turns on or off.
+    const tghOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/tg-list-header'); } catch (_) { return false; } };
+    let wasTgh = tghOn();
+    new MutationObserver(() => { const on = tghOn(); if (on === wasTgh) return; wasTgh = on; for (const id of Object.keys(CH)) if (W[id] && !W[id].thread) renderChats(W[id]); })
+      .observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] });
     // Archive and Snooze in the header (wizard-ux issue 2080): an open chat or alert moves its buttons the moment the
     // switch turns on or off.
     let wasHead = !!window.WizCore?.headActsOn?.();

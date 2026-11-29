@@ -248,7 +248,7 @@
       }
     },
     "updates": {
-      "help": "WizardOS (server): installed version, up to date or not. Updates: Automatic installs at night, not mid-chat; Ask me waits for Install. Channel: For everyone gets releases testers used for 3 days; For testers gets every release at once and shows Try new features in Appearance. A ready update shows Install at the top of Settings. Inside Wizard for Mac a Wizard for Mac group follows: the Mac app's own version, up to date or not, Check for updates, a new version downloading, Update and restart once it is ready (never while recording), or Download when a release needs a new download from the website.",
+      "help": "WizardOS (server): installed version, up to date or not. Updates: Automatic installs at night, not mid-chat; Ask me waits for Install. Channel: For everyone gets releases tested for 3 days; For testers gets every release at once and shows Try new features in Appearance. A ready update shows Install at the top of Settings. In Wizard for Mac a Mac group follows: the Mac app's own version, up to date or not, Check for updates, a download in progress, Update and restart (never while recording), or Download when a release needs a new download from the website.",
       "controls": {
         "WizardOS (server) {version}": "the installed server version",
         "Updates": null,
@@ -360,7 +360,7 @@
       "where": "Settings › Chats & app screens › Notifications › Notifications in Chats (on for everyone)"
     },
     "miguel/ai-apps": {
-      "help": "The AI apps view: chats in a left sidebar that folds to a slim rail, the chat in a centred column, your apps in a right column; an app opens beside the chat.",
+      "help": "The AI apps view: chats in a left sidebar (folds to a rail), the chat in a centred column, apps on the right.",
       "where": "desktop: Settings › Appearance › Shell view › AI apps (the standard desktop view; Desks is the other choice)",
       "when": "desktop only"
     },
@@ -379,6 +379,10 @@
     "wizard/single-agent-names": {
       "help": "One agent: chats show no agent name.",
       "where": "Settings › Appearance › Try new features › No agent name on chats when you have one agent"
+    },
+    "wizard/tg-sizing": {
+      "help": "TG sizes and bubbles.",
+      "where": "Settings › Appearance › Try new features › Chats sized like TG style"
     },
     "wizard/chat-avatars": {
       "help": "Each chat shows an emoji for its subject.",
@@ -443,6 +447,10 @@
     "wizard/install-agent-builds": {
       "help": "Apps I build install with one tap.",
       "where": "Settings › Appearance › Try new features › Install apps your agent builds"
+    },
+    "wizard/tg-list-header": {
+      "help": "Catch me up, Archived, search up top.",
+      "where": "Settings › Appearance › Try new features › Chats header like TG style"
     }
   },
   "screenOrder": [
@@ -481,7 +489,7 @@
     },
     "view:chats": {
       "name": "Chats",
-      "help": "All your conversations with the agent, in sections: Errors, Working, Saved, Ready, Yesterday, Past week, Snoozed, Archive (By day), or Working, Ready, Snoozed, Archive (By status; chosen in the Filter sheet). The title bar names the bottom tab (Inbox with its count, Tags or Sent), with Search and Filter as icons; the sort (Newest first, Oldest first, Needs you first) is in the Filter sheet. + New chat. Long-press or right-click a chat for Pin, Rename, Mark unread, Snooze, Archive / Restore.",
+      "help": "Your agent chats, in sections: Errors, Working, Saved, Ready, Yesterday, Past week, Snoozed, Archive (By day), or Working, Ready, Snoozed, Archive (By status, in the Filter sheet). The title bar names the bottom tab (Inbox with its count, Tags or Sent), with Search and Filter as icons; the sort (Newest first, Oldest first, Needs you first) is in the Filter sheet. + New chat. Hold or right-click a chat for Pin, Rename, Mark unread, Snooze, Archive / Restore.",
       "desktop": "AI apps view: the chats sidebar on the left (search ⌥K, + New chat ⌥N); Desks view: the Inbox count in the top bar (⌥I)",
       "phone": "Chats in the bottom bar, or hold the orb and say 'chats'"
     },
