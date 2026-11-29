@@ -284,10 +284,12 @@ window.WizCore.chatsParts.attach = function ({ ch, CHEV_SVG, clip, COG_SVG, draf
       const body = sweep || (typeof rbBody === 'string' && rbBody) || (tn.a ? md(tn.a.text, (url, marker) => mediaHook(url, marker)) : '');
       const lead = summaryOf(tn.a), rk = esc(String(bAt));
       const open = !!lead && (c.rsum?.get(String(bAt)) ?? summaryStartsOpen());
-      const card = !!lead && replyCardOn() ? replyCardHtml(c, tn.a, lead, rk, open, needs) : '';
+      // Reply buttons on the folded summary (wizard-os issue 1071, switch wizard/reply-card-buttons, off): quickHtml.
+      const quick = lead && quickOn() ? quickHtml(c, tn.a, RB, replyCardOn() && last && !working) : '';
+      const card = !!lead && replyCardOn() ? replyCardHtml(c, tn.a, lead, rk, open, needs, quick) : '';
       if (card && needs) { needs = ''; c.cardDone = !!c.needsCard?.done; } // the card is this reply's Needs you line
       // With the card, the full reply and everything under it (tweak, media, action, picks) fold in one .rdet, closed after picks.
-      const shown = card ? `${card}<div class="rdet" data-reply-details="${rk}"${open ? '' : ' hidden'}>${body}` : lead ? `<button type="button" class="rsum" data-reply-summary="${rk}" aria-expanded="false"${open ? ' hidden' : ''}><span class="rsum-t">${esc(leadText(lead))}</span>${CHEV_SVG}</button>`
+      const shown = card ? `${card}<div class="rdet" data-reply-details="${rk}"${open ? '' : ' hidden'}>${body}` : lead ? `<button type="button" class="rsum" data-reply-summary="${rk}" aria-expanded="false"${open ? ' hidden' : ''}><span class="rsum-t">${esc(leadText(lead))}</span>${CHEV_SVG}</button>${quick}`
         + `<div class="rdet" data-reply-details="${rk}"${open ? '' : ' hidden'}><div class="rtools"><button type="button" class="rcog" data-reply-length aria-label="Short answer length" title="Short answer length">${COG_SVG}</button><button type="button" class="rless" data-reply-summary="${rk}" aria-expanded="true">Show less${CHEV_SVG}</button></div>${body}</div>` : body;
       // A tweak the reply carries (WIZARD_TWEAK_V1): Settings' own switch row, live state (core/settings.js tweakCard).
       const tweak = tn.a?.tweaks?.length ? window.WosSettings?.tweakCard?.(tn.a.tweaks) || '' : '';
@@ -308,14 +310,27 @@ window.WizCore.chatsParts.attach = function ({ ch, CHEV_SVG, clip, COG_SVG, draf
   // its second Mark done (c.cardDone).
   // Declared after turnHtml (hoisted) so tests that slice turnHtml up to the next const keep them.
   function replyCardOn() { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/reply-card'); } catch (_) { return false; } }
-  function replyCardHtml(c, a, lead, rk, open, needs) {
+  function replyCardHtml(c, a, lead, rk, open, needs, quick = '') {
     const CARD_STATES = { needs_you: ['needs', 'Needs you'], check: ['needs', 'Your call'], done: ['done', 'Done'], fyi: ['fyi', 'FYI'] };
     const nc = needs ? c.needsCard : null, st = CARD_STATES[nc ? nc.state : a.state === 'done' || a.state === 'fyi' ? a.state : ''];
     return `<div class="ch-rcard${st ? ` ${st[0]}` : ''}"${nc ? ' data-needs-line role="status"' : ''}>`
       + (st ? `<span class="ch-post-st ch-rcard-st ${st[0]}"><i class="ch-chan-dot" aria-hidden="true"></i>${st[1]}</span>` : '')
-      + `<p class="ch-rcard-sum">${esc(leadText(lead))}</p><div class="ch-rcard-acts">${nc?.done || ''}`
+      + `<p class="ch-rcard-sum">${esc(leadText(lead))}</p>${quick}<div class="ch-rcard-acts">${nc?.done || ''}`
       + `<button type="button" class="ch-rcard-more" data-reply-summary="${rk}" aria-expanded="${open}"><span class="ch-rcard-ml">${open ? 'Show less' : 'Show more'}</span>${CHEV_SVG}</button>`
       + `<button type="button" class="rcog" data-reply-length aria-label="Short answer length" title="Short answer length">${COG_SVG}</button></div></div>`;
+  }
+  // Reply buttons on the folded summary (wizard-os issue 1071, switch wizard/reply-card-buttons, off): while a reply is
+  // folded to its summary (the One reply card, or the plain short answer), its reply-button groups sit right under the
+  // summary, so it can be answered without Show more; on the card the newest answer's tap-to-pick replies come too (off
+  // the card they already show). Same buttons and picks as the full reply (core/action-cards.js replyHtml, the thread's
+  // c.rbPicks), so a tap goes the same way and shows picked in both. Opened (.rsum-open), this copy hides (chats.css) and
+  // the buttons stay in place in the full reply. Own morph keys, so a repaint never mixes the two copies up.
+  function quickOn() { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/reply-card-buttons'); } catch (_) { return false; } }
+  function quickHtml(c, a, RB, withPicks) {
+    const rb = RB && !a?.sweep && a?.buttons?.length ? RB.replyHtml('', a.buttons, () => '', c.rbPicks) : '';
+    const pk = withPicks && a?.choices?.length ? `<div class="ch-choices" role="group" aria-label="Pick a reply">${a.choices.map(t => `<button type="button" data-chchoice="${esc(t)}">${esc(t)}</button>`).join('')}</div>` : '';
+    const h = (typeof rb === 'string' ? rb.replace(/data-morph-key="rb:/g, 'data-morph-key="rbq:') : '') + pk;
+    return h ? `<div class="ch-rquick" data-reply-quick>${h}</div>` : '';
   }
   const turnAt = tn => [tn.u?.at, tn.a?.at, tn.mediaAt].find(v => isFinite(v));
   return { addFiles, attachTray, CHECK_SVG, CLIP_SVG, fileUrl, hasContent, mediaOfFile, MIC_SVG, PEND, pendRef, PREVIEW, refreshCompose, refreshReply, syncSend, timeTag, toggleVoice, turnAt, turnHtml, UPLOAD_ABORT, uploadFile, userMedia, bindLate: v => { if ('PW' in v) PW = v.PW; } };

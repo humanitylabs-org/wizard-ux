@@ -7,6 +7,7 @@
   "capabilities": [
     "layout"
   ],
+  "area": "chats",
   "issues": [
     "humanitylabs-org/wizard-agent-service#710"
   ],

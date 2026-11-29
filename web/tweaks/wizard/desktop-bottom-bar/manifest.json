@@ -7,6 +7,7 @@
   "capabilities": [
     "layout"
   ],
+  "area": "desktop",
   "issues": [
     "humanitylabs-org/wizard-ux#1692"
   ],
