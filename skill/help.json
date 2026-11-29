@@ -377,6 +377,10 @@
       "help": "Long replies open with one card: Needs you, full summary, one Mark done, Show more.",
       "where": "Settings › Appearance › Try new features › One reply card"
     },
+    "wizard/feature-groups": {
+      "help": "Groups Try new features by where you notice each switch; app switches under their app.",
+      "where": "Settings › Appearance › Try new features › Try new features in groups"
+    },
     "wizard/feature-counts-privacy": {
       "help": "Share feature counts moves to Settings › Privacy.",
       "where": "Settings › Appearance › Try new features › Share feature counts in Privacy"

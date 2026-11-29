@@ -326,7 +326,9 @@
     const cells = list.map(t => tweakSwitches([t], 'data-tweak-toggle', s.busy, name) + (t.on && tweakOpts.has(t.id) ? `<div class="tw-opts" data-tweak-opts="${esc(t.id)}"></div>` : ''));
     const viewRows = cells.filter((_, i) => list[i].view).join('');
     const testers = s.channel === 'latest';
-    const features = testers ? cells.filter((_, i) => !list[i].view).join('') : '';
+    // Grouped by where the owner notices each switch (wizard-ux issue 2073, switch wizard/feature-groups); off: A to Z.
+    const grouped = testers && featureGroupsOn();
+    const features = !testers ? '' : grouped ? groupedHtml(list.map((t, i) => ({ ...t, html: cells[i] })).filter(t => !t.view)) : cells.filter((_, i) => !list[i].view).join('');
     // For everyone, or the channel not read yet: a switch that is on keeps its options, without the switch itself.
     const opts = testers ? '' : list.filter(t => !t.view && t.on && tweakOpts.has(t.id)).map(t => `<div class="st-row static tw-row"><span class="st-tx"><b>${esc(t.name)}</b></span></div><div class="tw-opts" data-tweak-opts="${esc(t.id)}"></div>`).join('');
     const tryNew = testers && features ? `<div class="tw-group" data-try-features><h4>Try new features</h4><p class="st-hint">Unfinished features you can switch on to try. The team can see which ones you use only if you allow it${moved ? ' in Settings › Privacy' : ''}.</p>${err}<div class="tw-list">${features}</div></div>` : '';
@@ -335,6 +337,34 @@
     if (part === 'look') return `${viewPicker}${viewRows ? `<div class="tw-group"><h4>Views</h4>${err}<div class="tw-list">${viewRows}</div></div>` : ''}`;
     return `${viewPicker}${viewRows ? `<div class="tw-group"><h4>Views</h4>${tryNew ? '' : err}<div class="tw-list">${viewRows}</div></div>` : ''}${tryNew}${optsHtml}${!viewRows && !tryNew ? err : ''}`;
   }
+  /* Try new features in groups (wizard-ux issue 2073, switch wizard/feature-groups, off by default; Miguel, 29 Nov 2026:
+   * A to Z splits related switches apart). Deterministic: each shell switch names its `area` in its manifest (a test
+   * fails when one has none); an app switch (`<app id>:<switch id>`, the App Manager's catalog) goes under its app's
+   * display name. Order: Chats, Phone, Desktop, Settings, the apps A to Z, then Behind the scenes, where a missing or
+   * unknown area lands too. A to Z inside each group. Off: today's one A-to-Z list, and app switches stay off this page. */
+  const AREAS = [['chats', 'Chats'], ['phone', 'Phone'], ['desktop', 'Desktop'], ['settings', 'Settings']], BEHIND = ['behind-the-scenes', 'Behind the scenes'];
+  function featureGroupsOn() { try { return String(document.documentElement?.dataset?.tweaks || '').split(' ').includes('wizard/feature-groups'); } catch (e) { return false; } }
+  const byName = (a, b) => String(a.name || a.id).localeCompare(String(b.name || b.id)) || String(a.id).localeCompare(String(b.id));
+  // shell: [{id, name, area}]; app: [{id, name, app, appName}]. Returns [{key, title, items}] without empty groups.
+  function featureGroups(shell, app = []) {
+    const known = new Map(AREAS), out = AREAS.map(([key, title]) => ({ key, title, items: [] })), behind = { key: BEHIND[0], title: BEHIND[1], items: [] };
+    for (const t of shell) (known.has(t.area) ? out.find(g => g.key === t.area) : behind).items.push(t);
+    const apps = new Map();
+    for (const t of app) { const k = 'app:' + t.app; if (!apps.has(k)) apps.set(k, { key: k, title: String(t.appName || t.app), items: [] }); apps.get(k).items.push(t); }
+    const all = [...out, ...[...apps.values()].sort((a, b) => a.title.localeCompare(b.title) || a.key.localeCompare(b.key)), behind];
+    for (const g of all) g.items.sort(byName);
+    return all.filter(g => g.items.length);
+  }
+  // The app switches this Wizard's App Manager lists (read at most every 15 s), as rows bound to its flip.
+  function appFeatureItems() {
+    void appSwRead(false);
+    const L = appSw.list; if (!L) return [];
+    return L.switches.map(x => { const app = APP_SWITCH.exec(String(x.id))?.[1]; if (!app) return null;
+      const on = cardPending.has(x.id) ? cardPending.get(x.id) : x.on === true;
+      return { id: x.id, name: x.name || x.id, app, appName: x.app_name || L.apps.find(a => a.id === app)?.name || app,
+        html: tweakSwitches([{ id: x.id, name: x.name || x.id, description: x.description || '', on }], 'data-chat-tweak', cardPending.has(x.id)) }; }).filter(Boolean);
+  }
+  const groupedHtml = shell => featureGroups(shell, appFeatureItems()).map(g => `<div class="tw-area" data-try-area="${esc(g.key)}" role="group" aria-label="${esc(g.title)}"><h5>${esc(g.title)}</h5>${g.items.map(t => t.html).join('')}</div>`).join('');
   let authorList = null;
   const tweakOpts = new Map(); // tweak id -> its options node (skin-host api.settings.section(.., 'look', node))
   function tweakOptions(id, node) {
@@ -354,7 +384,8 @@
    * installed app without that switch yet is greyed with "Update <app> first" + Update (opens it in the App Store); an app
    * that isn't installed or declares no switches stays hidden. */
   const APP_SWITCH = /^([a-z0-9][a-z0-9-]{0,62}):[a-z0-9][a-z0-9-]{0,63}$/;
-  const appSw = { list: null, at: 0, read: null, err: false, gen: 0, timer: 0 };
+  const appSw = { list: null, at: 0, read: null, err: false, gen: 0, timer: 0, painted: '' };
+  const appSwKey = () => JSON.stringify([appSw.list?.switches?.map(x => [x.id, x.on === true, x.name, x.app_name]), [...cardPending]]);
   const homePath = p => { try { return new URL(p, document.baseURI || location.href).pathname; } catch (e) { return '/wizard-os-home/' + p; } };
   function appSwTake(d) {
     if (!d || !Array.isArray(d.switches)) return;
@@ -432,6 +463,7 @@
     return `<div class="ch-tweak" data-chat-tweak-card="${esc(list.join(' '))}" role="group" aria-label="${list.length > 1 ? 'Tweaks' : 'Tweak'}"${rows ? '' : ' hidden'}>${rows}</div>`;
   }
   function paintTweakCards() {
+    if (typeof featureGroupsOn === 'function' && featureGroupsOn() && appSw.painted !== appSwKey()) { appSw.painted = appSwKey(); for (const m of mounts) m.render(); }
     for (const n of document.querySelectorAll?.('[data-chat-tweak-card]') || []) {
       const rows = tweakCardRows(cardIds(n.dataset.chatTweakCard)); if (n.__wosRows === rows) continue;
       const focused = n.contains(document.activeElement) ? document.activeElement.dataset?.chatTweak : '';
@@ -650,6 +682,8 @@
     if (own) { skinAction(() => M.active?.id === own.dataset.ownskin ? M.leave() : M.wear(own.dataset.ownskin), () => ctx.render(), e => ctx.toast?.('!', e.message, 3000)); return true; }
     const view = el.closest('[data-desktop-view]');
     if (view) { void window.WosExperience.chooseDesktopView(view.dataset.desktopView).catch(e => ctx.toast?.('!', e.message, 2400)); return true; }
+    const appRow = el.closest('[data-chat-tweak]');
+    if (appRow) return tweakCardTap(appRow, ctx.toast);
     const tweak = el.closest('[data-tweak-toggle]');
     if (tweak && typeof askIntercept === 'function' && askIntercept(tweak.dataset.tweakToggle)) return true;
     if (tweak) { void window.WosExperience.toggle(tweak.dataset.tweakToggle).catch(e => ctx.toast?.('!', e.message, 2400)); return true; }
@@ -693,7 +727,7 @@
   } });
   /* Features on for everyone (catalog `defaults`) are plain settings where they act: one switch each, no author. */
   const settingRow = id => { const t = window.WosExperience?.state.tweaks.find(x => x.id === id && x.builtin); return t ? tweakSwitches([t], 'data-tweak-toggle', window.WosExperience.state.busy) : ''; };
-  const settingAct = (ctx, el) => { const b = el.closest('[data-tweak-toggle]'); if (!b) return false; if (typeof askIntercept === 'function' && askIntercept(b.dataset.tweakToggle)) return true; void window.WosExperience.toggle(b.dataset.tweakToggle).catch(e => ctx.toast?.('!', e.message, 2400)); return true; };
+  const settingAct = (ctx, el) => { const a = el.closest('[data-chat-tweak]'); if (a) return tweakCardTap(a, ctx.toast); const b = el.closest('[data-tweak-toggle]'); if (!b) return false; if (typeof askIntercept === 'function' && askIntercept(b.dataset.tweakToggle)) return true; void window.WosExperience.toggle(b.dataset.tweakToggle).catch(e => ctx.toast?.('!', e.message, 2400)); return true; };
   register({ id: 'home-network', page: 'appearance', html: () => { const r = settingRow('wizard/machines-home'); return r ? `<div class="st-group"><h4>Home</h4>${r}</div>` : ''; }, act: settingAct });
   register({ id: 'skin-frame', available: () => !!window.WosSkin, html() {
     return '<div class="st-group sf-section"><details class="st-advanced"><summary>Advanced</summary><button class="sf-import" data-skinimport>Import skin JSON</button><input type="file" data-skinfile accept="application/json,.json" hidden><p data-skinimport-status role="status"></p></details></div>';

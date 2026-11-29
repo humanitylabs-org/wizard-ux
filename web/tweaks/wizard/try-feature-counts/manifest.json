@@ -7,6 +7,7 @@
   "capabilities": [
     "layout"
   ],
+  "area": "behind-the-scenes",
   "issues": [
     "humanitylabs-org/wizard-app-manager#701"
   ],
