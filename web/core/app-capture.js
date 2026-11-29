@@ -21,7 +21,7 @@
   const WORKLET_URL = W.document?.currentScript?.src || Array.from(W.document?.scripts || []).find(s => /\/app-capture\.js(?:[?#]|$)/.test(s.src))?.src;
   const DB_NAME = 'wizard-app-capture-v1', LOCK = DB_NAME + ':microphone';
   const MAX_CHUNK = 1024 * 1024, DEFAULT_LIMIT = 512 * 1024 * 1024;
-  let dbPromise, active = null, configuredNative = null, attachedMeetingBridge = null, recoveryError = null, unknownMeetingActive = false;
+  let dbPromise, active = null, appLoan = null, configuredNative = null, attachedMeetingBridge = null, recoveryError = null, unknownMeetingActive = false;
   const fail = (code, message, extra) => Object.assign(new Error(message), { code }, extra);
   const safeCall = (fn, ...args) => { try { fn?.(...args); } catch (_) { /* observer cannot break capture */ } };
   let ownershipLoaded = false;
@@ -51,6 +51,7 @@
       nativeOwnershipReady: ownershipLoaded && !unknownNative && !deviceRows.some(r => !r.nativeId) &&
         !(active?.row.native === 'wizard-device' && !active.row.nativeId), nativeDeviceTakeIds,
       voiceBorrow: active?.borrow ? { ...active.borrow } : null,
+      appLoan: typeof appLoan !== 'undefined' && appLoan ? { id: appLoan.id, appId: appLoan.appId, meetingId: appLoan.meetingId } : null,
       meetingId: active?.row.kind === 'meeting' ? active.row.meta.meetingId : live?.kind === 'meeting' ? live.meta.meetingId : null,
       error: active?.error?.code || recoveryError?.code || null };
   }
@@ -489,7 +490,9 @@
     const browserPCM = !!(navigator.mediaDevices?.getUserMedia && AC && 'audioWorklet' in AC.prototype && W.AudioWorkletNode && WORKLET_URL);
     return { native: a?.name || null, pcm: a ? a.name === 'wizard-meetings' : browserPCM, pause: true,
       systemAudioStart: a ? !!b && (b.systemAudio === true || typeof b.onState !== 'function') : !!navigator.mediaDevices?.getDisplayMedia,
-      systemAudio: a ? !!b?.setSystemAudio : !!navigator.mediaDevices?.getDisplayMedia };
+      systemAudio: a ? !!b?.setSystemAudio : !!navigator.mediaDevices?.getDisplayMedia,
+      // `borrow: 'meeting'` is honoured (wizard-ux#2107): an app may offer voice while a meeting records.
+      ...(typeof loanSwitchOn === 'function' && loanSwitchOn() ? { meetingLoan: true } : {}) };
   }
   // Sync activation before app domain requests. Tokens are owner-bound and never time-expire.
   function prepare(appId, opts = {}) {
@@ -1343,6 +1346,7 @@
   }
   async function ack(appId, id) {
     validate(appId, {});
+    if (typeof loanTakes !== 'undefined' && loanTakes.get(id) === appId) { loanTakes.delete(id); return; } // a borrowed take lives in memory only
     const memory = memoryTakes.get(id);
     if (memory) {
       const s = memory.session;
@@ -1376,6 +1380,7 @@
    * this; only an explicit close does. Host-only: apps cannot close another app's capture. */
   function closeApp(appId) {
     validate(appId, {});
+    if (typeof appLoan !== 'undefined' && appLoan?.appId === appId) void loanCancel(appLoan).catch(() => {}); // its app closed: the meeting gets its mic back
     for (const p of [...preparations.values()]) if (p.appId === appId) discardPrepared(appId, p.id);
     const s = active;
     if (!s || s.row.appId !== appId || s.discard || s.cancelPromise) return Promise.resolve(null);
@@ -1396,7 +1401,7 @@
   // Synchronous page-memory proof, independent of slow/unavailable durable recovery.
   // Stored rows survive navigation; in-page engines and unacknowledged takes do not.
   function pageAudioFree() {
-    if (active || preparations.size || memoryTakes.size || attachedMeetingBridge ||
+    if (active || (typeof appLoan !== 'undefined' && appLoan) || preparations.size || memoryTakes.size || attachedMeetingBridge ||
         W.wizardNative?.meetings || configuredNative) return false;
     try { return !JSON.parse((W.WizardOSDevice || W.WosDeviceRecording?.device())?.recActive?.() || 'null')?.id; }
     catch (_) { return false; }
@@ -1441,6 +1446,8 @@
     const pageHoldsNoAudio = !active && preparations.size === 0 && !recoveryLease &&
       !attachedMeetingBridge && !W.wizardNative?.meetings && !configuredNative;
     if (preparations.size) return no('capture_starting');
+    // An app's short take on a meeting's microphone (wizard-ux#2107): a reload now would leave the meeting paused.
+    if (typeof appLoan !== 'undefined' && appLoan) return { safe: false, reason: 'microphone_loan', keeps: null, appId: appLoan.appId, startedAt: appLoan.startedAt, recheck: true };
     if (memoryTakes.size) return no('capture'); // this page still owns audio until the app acknowledges handoff
     let uncertain = !ownershipLoaded || recoveryError ? 'capture_custody_uncertain' : null;
     if (!uncertain && (unknownMeetingActive || [...ownedRows.values()].some(r => r.native && !r.nativeId && ['starting', 'recording', 'recoverable'].includes(r.status)))) uncertain = 'native_owner_uncertain';
@@ -1599,9 +1606,196 @@
     const s = active; if (!s) return;
     await Promise.race([Promise.resolve(s.writes).catch(() => {}), new Promise(r => setTimeout(r, 1200))]);
   }
+  /* An app borrows the meeting's microphone for one short take (wizard-ux#2107, switch wizard/app-mic-loan, off by
+   * default). The app opts in per call: WizardApp.capture.start({ kind: 'audio', borrow: 'meeting', maxMs }). While a
+   * meeting records, the take does not get a "busy": the meeting pauses (the orb's loan: beginVoiceBorrow for a meeting
+   * in this page, the Android meeting service's handoff for one running in another Wizard window), the app records,
+   * and the mic goes back before stop() returns. Cancel, a failed recorder, the app closing or its frame going away
+   * and a watchdog at maxMs + 5 s give it back too. The take is kept in memory only (a search query, a short note).
+   * The meeting keeps a handoff note (source = the app, kind = app-take) and the shell's meeting journal posts it, so
+   * the transcript shows the gap. No meeting recording: the take starts exactly as without the opt-in. */
+  const LOAN_SWITCH = 'wizard/app-mic-loan', LOAN_DEFAULT_MS = 60000, LOAN_MAX_MS = 5 * 60000, LOAN_GRACE_MS = 5000;
+  const loanTakes = new Map(); // id -> appId: stopped borrowed takes until the app acknowledges them
+  function loanSwitchOn() {
+    try {
+      const root = W.document?.documentElement;
+      if (root?.dataset && Object.hasOwn(root.dataset, 'tweaks')) return root.dataset.tweaks.split(' ').includes(LOAN_SWITCH);
+      // A standalone app page (no shell around it) reads the switch the shell saved on this device.
+      return JSON.parse(W.localStorage?.getItem('wos.skin-tweaks.v1') || 'null')?.mix?.[LOAN_SWITCH] === true;
+    } catch (_) { return false; }
+  }
+  const loanName = appId => { const n = String(appId || '').replace(/^wizard-/, '').replace(/[-_.]+/g, ' ').trim() || 'An app'; return n[0].toUpperCase() + n.slice(1); };
+  const loanWait = ms => new Promise(resolve => setTimeout(resolve, ms));
+  async function lendOrStart(appId, opts = {}) {
+    if (opts?.borrow !== 'meeting' || opts.resumeId || !loanSwitchOn()) return start(appId, opts);
+    const meta = validate(appId, opts);
+    const take = await loanTake(appId, opts, meta);
+    if (take) return take;
+    try { return await start(appId, opts); }
+    catch (e) {
+      // A meeting this page cannot reach (another browser tab or window) still holds the mic: say so plainly.
+      if (e?.code === 'busy' && (e.appId === MEETING_APP || /meeting/i.test(e.message || '')))
+        throw fail('handoff_unavailable', 'Recorder is recording in another window, so its microphone can\u2019t be lent here. Use the mic in that window, or stop the recording first.', { appId: MEETING_APP });
+      throw e;
+    }
+  }
+  // Which meeting can lend: this page's own meeting, or the Android meeting service recording for another window.
+  async function loanMeeting(appId) {
+    const s = active;
+    if (s) return s.row.kind === 'meeting' && s.row.appId !== appId ? { s, meetingId: s.row.meta.meetingId, captureId: s.row.id } : null;
+    const b = meetingBridge(), d = W.WizardOSDevice;
+    if (!b?.status || !d) return null;
+    let st = null; try { st = await bounded(Promise.resolve().then(() => b.status()), 3000, 'native_status'); } catch (_) { return null; }
+    if (st?.recording !== true || typeof st.meetingId !== 'string' || !st.meetingId) return null;
+    return { meetingId: st.meetingId, captureId: 'native-' + st.meetingId, native: true };
+  }
+  async function loanTake(appId, opts, meta) {
+    const m = await loanMeeting(appId); if (!m) return null;
+    if (appLoan) throw fail('mic_borrowed', loanName(appLoan.appId) + ' is using the meeting\u2019s microphone. Try again in a moment.', { appId: appLoan.appId });
+    if (m.s && (m.s.borrow || m.s.borrowWork)) throw fail('mic_borrowed', 'The orb is using the meeting\u2019s microphone. Try again in a moment.', { appId: 'wizard-voice' });
+    if ((opts.kind && opts.kind !== 'audio') || opts.pcm === true || opts.systemAudio || opts.mime === 'audio/wav')
+      throw fail('handoff_unavailable', 'Only a short voice take can borrow the meeting\u2019s microphone.');
+    if (globalThis.__wizardUpdateFrozen) throw fail('update_busy', 'Wizard is preparing an update; recording is paused');
+    const d = W.WizardOSDevice, nativeMeeting = m.native || m.s?.row.native === 'wizard-meetings';
+    if (nativeMeeting && (typeof d?.recHandoffVersion !== 'function' || !(d.recHandoffVersion() >= 1) || typeof d.recHandoffBegin !== 'function' || typeof d.recHandoffEnd !== 'function'))
+      throw fail('handoff_unavailable', 'Update the Wizard app on this phone to use the microphone while Recorder records.');
+    if (!m.s?.row.pcm && !nativeMeeting) return null; // a meeting recorder that cannot hand off keeps today's answer
+    if (!navigator.mediaDevices?.getUserMedia || !W.MediaRecorder) throw fail('handoff_unavailable', 'This browser cannot record a borrowed take.');
+    if (opts.preparedId) discardPrepared(appId, opts.preparedId);
+    const maxMs = Math.min(opts.maxMs || LOAN_DEFAULT_MS, LOAN_MAX_MS);
+    const L = appLoan = { id: 'app-' + crypto.randomUUID(), appId, meetingId: m.meetingId, captureId: m.captureId, s: m.s || null, native: !!m.native,
+      startedAt: Date.now(), phase: 'starting', meta, listeners: {}, levels: new Set(), chunks: [], maxMs };
+    changed();
+    // Never longer than asked: whatever happens, the meeting has its microphone back at maxMs + 5 s.
+    L.watchdog = setTimeout(() => { L.error ||= fail('loan_timeout', 'The take ran past its limit; the microphone went back to the meeting.'); void loanEnd(L, 'timeout'); }, maxMs + LOAN_GRACE_MS);
+    try {
+      if (m.s) {
+        L.receipt = await beginVoiceBorrow(L.id);
+        const marker = m.s.row.meta.handoffs?.find(x => x.id === L.id);
+        if (marker) { marker.source = appId; marker.kind = 'app-take'; void softStore(m.s, () => put(m.s.row)).catch(() => {}); }
+      } else {
+        const receipt = JSON.parse(d.recHandoffBegin(L.id, m.meetingId) || 'null');
+        if (receipt?.status !== 'paused' || receipt.open !== true || receipt.id !== L.id || receipt.meetingId !== m.meetingId)
+          throw fail('handoff_unavailable', 'Recorder did not hand over the microphone. Try again in a moment.');
+        L.receipt = receipt;
+      }
+      L.lent = true; loanNote(L, { status: 'paused' });
+      if (L.ended) throw L.error || fail('cancelled', 'Capture was cancelled.');
+      L.stream = await navigator.mediaDevices.getUserMedia({ audio: micAudio(opts.audio) });
+      if (L.ended) throw L.error || fail('cancelled', 'Capture was cancelled.');
+      if (await externalMic()) throw fail('external_mic', EXTERNAL_MIC);
+      if (L.ended) throw L.error || fail('cancelled', 'Capture was cancelled.');
+      const mime = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'].find(t => W.MediaRecorder.isTypeSupported?.(t)) || '';
+      const rec = L.rec = new W.MediaRecorder(L.stream, mime ? { mimeType: mime } : undefined);
+      L.mime = rec.mimeType || mime || 'audio/webm';
+      rec.ondataavailable = e => { if (e.data?.size && !L.cancelled) { L.chunks.push(e.data); loanEmit(L, 'chunk', { size: e.data.size }); } };
+      rec.onerror = () => { L.error ||= fail('recorder_failed', 'The microphone stopped. The meeting has its microphone back.'); void loanEnd(L, 'failed'); };
+      L.stream.getAudioTracks().forEach(t => t.addEventListener('ended', () => { if (!L.stopPromise && !L.ended) { L.error ||= fail('recorder_failed', 'The microphone stopped. The meeting has its microphone back.'); void loanEnd(L, 'failed'); } }));
+      try {
+        const AC = W.AudioContext || W.webkitAudioContext; L.ctx = new AC(); void L.ctx.resume?.().catch(() => {});
+        const an = L.ctx.createAnalyser(); an.fftSize = 512; L.ctx.createMediaStreamSource(L.stream).connect(an);
+        const buf = new Uint8Array(an.fftSize);
+        L.meter = setInterval(() => { an.getByteTimeDomainData(buf); let peak = 0; for (const v of buf) peak = Math.max(peak, Math.abs(v - 128)); for (const cb of L.levels) safeCall(cb, Math.min(1, peak / 100)); }, 100);
+      } catch (_) { /* levels are optional */ }
+      rec.start(1000);
+      L.recStartedAt = Date.now(); L.phase = 'recording';
+      L.maxTimer = setTimeout(() => { void loanStop(L).catch(() => {}); }, maxMs);
+      loanEmit(L, 'state', { recording: true, paused: false, micLoan: true }); changed();
+      return loanSession(L);
+    } catch (e) {
+      L.error ||= e; await loanEnd(L, L.cancelled ? 'cancelled' : 'failed');
+      if (e?.name === 'NotAllowedError') throw fail('permission_denied', 'Microphone access was denied.', { cause: e });
+      throw L.error === e ? e : L.error;
+    }
+  }
+  function loanEmit(L, key, value) { for (const cb of [...(L.listeners[key] || [])]) safeCall(cb, value); }
+  function loanObserve(L, key, fn) {
+    if (typeof fn !== 'function') throw fail('invalid_callback', 'A capture listener is required.');
+    (L.listeners[key] ||= new Set()).add(fn); return () => L.listeners[key].delete(fn);
+  }
+  // The meeting's own journal row (WosOrbHandoff, synced to the meeting): the transcript shows the gap as an
+  // on-device note ("Mic lent to Search · 7 s"), never as a question to the agent.
+  function loanNote(L, patch) {
+    const J = W.WosOrbHandoff; if (!J?.update || !L.receipt) return;
+    const r = L.receipt, secs = L.recStartedAt ? Math.max(1, Math.round(((L.stopAt || Date.now()) - L.recStartedAt) / 1000)) : 0;
+    try {
+      J.update(L.id, { meetingId: L.meetingId, captureId: L.captureId, atMediaMs: Number(r.atMediaMs) || 0, pausedAt: Number(r.pausedAt) || L.startedAt,
+        pausedByHandoff: r.pausedByHandoff !== false, source: L.appId, kind: 'app-take',
+        question: 'Mic lent to ' + loanName(L.appId) + (secs ? ' \u00b7 ' + secs + ' s' : '') + (patch.outcome && patch.outcome !== 'captured' ? ' \u00b7 ' + patch.outcome : ''),
+        ...(patch.status === 'paused' ? { status: 'paused' } : { status: 'local', endedAt: Date.now() }) });
+    } catch (_) { /* the note is metadata: the meeting audio is safe either way */ }
+  }
+  function loanQuiet(L) {
+    clearTimeout(L.maxTimer); clearInterval(L.meter);
+    try { if (L.rec && L.rec.state !== 'inactive') L.rec.stop(); } catch (_) {}
+    L.stream?.getTracks().forEach(t => t.stop()); void L.ctx?.close?.().catch(() => {});
+    for (const cb of L.levels) safeCall(cb, 0);
+  }
+  // Give the microphone back (idempotent). The recorder is closed first, so the meeting reopens a free mic.
+  function loanEnd(L, outcome) {
+    return L.endPromise ||= (async () => {
+      L.ended = true; L.stopAt ||= Date.now(); loanQuiet(L);
+      let receipt = null;
+      if (L.lent) {
+        for (let i = 0; i < 20 && !receipt; i++) {
+          try {
+            if (L.s) {
+              if (active !== L.s || L.s.borrow?.id !== L.id) break; // the meeting was stopped meanwhile: Stop wins
+              receipt = await endVoiceBorrow(L.id, { status: outcome === 'captured' ? 'captured' : 'cancelled' });
+              const marker = L.s.row.meta.handoffs?.find(x => x.id === L.id);
+              if (marker) { marker.takeOutcome = outcome; void softStore(L.s, () => put(L.s.row)).catch(() => {}); }
+            } else {
+              const r = JSON.parse(W.WizardOSDevice.recHandoffEnd(L.id) || 'null');
+              if (r?.id === L.id && r.open === false) receipt = r;
+            }
+          } catch (e) { if (e?.code === 'stale_handoff') break; }
+          if (!receipt) await loanWait(150);
+        }
+        loanNote(L, { outcome });
+      }
+      clearTimeout(L.watchdog);
+      L.phase = L.cancelled ? 'cancelled' : L.phase === 'stopping' ? 'stopping' : outcome === 'captured' ? 'stopped' : 'error';
+      if (appLoan === L) appLoan = null;
+      loanEmit(L, 'state', { recording: false, paused: false, micLoan: false, returned: !!receipt || !L.lent }); changed();
+      return receipt;
+    })();
+  }
+  function loanStop(L) {
+    if (L.cancelled) return Promise.reject(fail('cancelled', 'Capture was cancelled.'));
+    return L.stopPromise ||= (async () => {
+      if (L.phase !== 'recording') throw L.error || fail('capture_inactive', 'This capture has stopped.');
+      L.phase = 'stopping'; L.stopAt = Date.now(); changed();
+      const rec = L.rec;
+      if (rec && rec.state !== 'inactive') await bounded(new Promise(resolve => { rec.addEventListener('stop', resolve, { once: true }); try { rec.stop(); } catch (_) { resolve(); } }), 4000, 'stop_timeout').catch(() => {});
+      const blob = new Blob(L.chunks, { type: L.mime }), outcome = blob.size ? 'captured' : 'failed';
+      await loanEnd(L, outcome); // the meeting has its mic back before the app hears the take
+      L.phase = blob.size ? 'stopped' : 'error'; changed();
+      if (!blob.size) throw L.error || fail('empty_take', 'Nothing was recorded.');
+      loanTakes.set(L.id, L.appId);
+      setTimeout(() => loanTakes.delete(L.id), 10 * 60000); // an app that never acknowledges does not pin memory
+      return { id: L.id, blob, mime: L.mime, startedAt: L.recStartedAt, durationMs: L.stopAt - L.recStartedAt,
+        meta: { ...L.meta, micLoan: { meetingId: L.meetingId, id: L.id } }, streamChunks: [], durable: false };
+    })();
+  }
+  function loanCancel(L) {
+    L.cancelled = true; L.chunks = []; loanTakes.delete(L.id);
+    return loanEnd(L, 'cancelled').then(() => undefined);
+  }
+  function loanSession(L) {
+    const info = () => ({ phase: L.phase, inputStopped: !!L.ended || L.phase === 'stopping', error: L.error?.code || null, warning: null, native: null,
+      backendStopOwned: false, livePcm: false, hasSystemAudio: false, paused: false, durationMs: (L.stopAt || Date.now()) - (L.recStartedAt || L.startedAt),
+      state: null, meta: JSON.parse(JSON.stringify(L.meta)), capabilities: { pause: false },
+      micLoan: { meetingId: L.meetingId, from: L.s?.row.appId || MEETING_APP, returned: !!L.ended, maxMs: L.maxMs } });
+    return Object.freeze({ id: L.id, meetingLoan: true, reattached: () => false, getInfo: info,
+      onPcm: fn => loanObserve(L, 'pcm', fn), onChunk: fn => loanObserve(L, 'chunk', fn), onState: fn => loanObserve(L, 'state', fn), onWarn: fn => loanObserve(L, 'warn', fn),
+      chunks: async () => [], setSystemAudio: () => { throw fail('system_audio_unavailable', 'A borrowed take records the microphone only.'); },
+      onLevel(fn) { if (typeof fn !== 'function') throw fail('invalid_callback', 'A level listener is required.'); L.levels.add(fn); return () => L.levels.delete(fn); },
+      stop: () => loanStop(L), cancel: () => loanCancel(L),
+      pause: async () => { throw fail('pause_unavailable', 'A borrowed take cannot pause; stop it instead.'); }, resume: async () => {} });
+  }
   // Host-only adapter seam. Apps get only the frozen facade via app-services;
   // never expose configureNative through RPC or allow arbitrary bridge eval.
-  W.WizAppCapture = Object.freeze({ version: 1, start, attach, settle, pending, ack, prepare, discardPrepared, capabilities, getState: state,
+  W.WizAppCapture = Object.freeze({ version: 1, start: lendOrStart, attach, settle, pending, ack, prepare, discardPrepared, capabilities, getState: state,
     beginVoiceBorrow, endVoiceBorrow, reloadCheck, reconcileReload, pageAudioFree, cancelReloadRecovery, prepareReload, closeApp, staleTakes, rescueTake,
     current(appId) { validate(appId,{}); const r=active?.row.appId===appId ? active.row : [...recoveryLive].map(id=>ownedRows.get(id)).find(r=>r?.appId===appId);
       const live = active?.row.id === r?.id;
@@ -1627,5 +1821,7 @@
   // (closeApp, driven by the shell's window model) stops it. Before
   // shell unload request a last compressed chunk; durable prior chunks survive a
   // process kill. Web capture cannot physically continue through shell destruction.
-  W.addEventListener('pagehide', () => { try { if (active?.rec?.state === 'recording') active.rec.requestData(); } catch (_) {} });
+  W.addEventListener('pagehide', () => { try { if (active?.rec?.state === 'recording') active.rec.requestData(); } catch (_) {}
+    // A page going away mid-loan hands another window's native meeting its microphone back at once (wizard-ux#2107).
+    try { if (appLoan?.lent && !appLoan.s) W.WizardOSDevice?.recHandoffEnd?.(appLoan.id); } catch (_) {} });
 })(typeof window === 'undefined' ? globalThis : window);

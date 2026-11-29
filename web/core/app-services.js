@@ -590,13 +590,15 @@
       const h = hold('Recording');
       const resource = window.WizAppCapture;
       const release = () => { h.release(); removeEventListener('wizard-app-capture-state', onCaptureState); };
-      const onCaptureState = () => { if (resource.getState?.().active === false) release(); }; // actual recorder state, never elapsed time
+      const onCaptureState = () => { const now = resource.getState?.(); if (now?.active === false && !now.appLoan) release(); }; // actual recorder state, never elapsed time (a borrowed meeting mic counts)
       addEventListener('wizard-app-capture-state', onCaptureState);
       let session;
       try {
-        const safe = {}; for (const key of ['kind','mime','audio','pcm','chunkMs','maxMs','maxBytes','systemAudio','meta','seqBase','offsetMs','preparedId','resumeId']) if(opts?.[key] !== undefined) safe[key]=opts[key];
+        const safe = {}; for (const key of ['kind','mime','audio','pcm','chunkMs','maxMs','maxBytes','systemAudio','meta','seqBase','offsetMs','preparedId','resumeId','borrow']) if(opts?.[key] !== undefined) safe[key]=opts[key];
         session = await (attaching ? resource.attach(st.appId) : safe.resumeId && resource.resume ? resource.resume(st.appId, safe.resumeId, safe) : resource.start(st.appId, safe));
         if (!session) { release(); check(); return null; }
+        // A take on a meeting's borrowed mic (wizard-ux#2107) ends with its frame: the meeting gets the mic back.
+        if (session.meetingLoan) { st.captureOffs ||= new Set(); st.captureOffs.add(() => { void session.cancel().catch(() => {}); }); }
         const finished = {};
         const finish = method => {
           check();

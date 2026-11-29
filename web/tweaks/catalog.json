@@ -40,7 +40,8 @@
     "wizard/tg-list-header",
     "wizard/twin-panels",
     "wizard/matched-chats",
-    "wizard/lazy-desk-frames"
+    "wizard/lazy-desk-frames",
+    "wizard/app-mic-loan"
   ],
   "defaults": [],
   "promotedDefaults": [],
