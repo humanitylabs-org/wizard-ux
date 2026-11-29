@@ -18,7 +18,7 @@
 window.WizCore = window.WizCore || {};
 window.WizCore.desktopParts = window.WizCore.desktopParts || {};
 window.WizCore.desktopParts.twin = function ({ $$, APP, APPS, appOf, CHATS, desktopVars, esc, ico, mountWin, render, save, stage, toast, twin, twinOn, uid, winTitle }) {
-  let focusInside, syncChatsPane; // late-bound: desktop.js declares these after the call, see bindLate
+  let focusInside, framePage, openApp, syncChatsPane; // late-bound: desktop.js declares these after the call, see bindLate
   const TWIN_SIDES = ['left', 'right'];
   /* The right panel's app: the phone's Messenger slot (pinned there, else Messenger, else the first chat app). */
   const TWIN_SLOT_KEY = 'wos.phone.slot.v1', TWIN_CHATTY = /messeng|messag|chat|signal|telegram|whatsapp|imessage|sms/i;
@@ -47,6 +47,7 @@ window.WizCore.desktopParts.twin = function ({ $$, APP, APPS, appOf, CHATS, desk
     }
     const a = twinSlot(); if (!a) return null;
     if (desktopVars.W[twin.right]?.appId !== a.id) { twinDrop('right'); const id = uid(); desktopVars.W[id] = { id, app: 'frame', appId: a.id, ...(path ? { url: path } : {}) }; twin.right = id; }
+    else if (path) framePage(desktopVars.W[twin.right], path);   // already open: to that page, as a desk window would
     return desktopVars.W[twin.right];
   }
   function twinOpen(side, { focus = true, path = '' } = {}) {
@@ -81,13 +82,15 @@ window.WizCore.desktopParts.twin = function ({ $$, APP, APPS, appOf, CHATS, desk
     CHATS.openNewDraft(w.id, ''); syncChatsPane(w.id); setTimeout(() => focusInside(w.id), 30);
     return w;
   }
-  // openApp: the main Chats goes left, the slot app goes right; anything else is not ours (false).
-  function twinOpenApp(a, opts = {}) {
+  // openApp: the main Chats goes left, the slot app goes right (through the app's setup sheet first, like any open:
+  // `again` is openApp itself, called back once admitted); anything else is not ours (false).
+  function twinOpenApp(a, opts = {}, again = null) {
     if (!twinOn() || !a || opts.fresh || opts.ws != null) return false;
     if (a.kind === 'chats' && !a.agent && !a.chatsProvider) return !!twinOpen('left');
     const slot = twinSlot();
-    if (slot && a.id === slot.id) { const w = twinOpen('right', { path: opts.path || '' }); return !!w; }
-    return false;
+    if (!slot || a.id !== slot.id) return false;
+    if (!opts.setupChecked && again && window.WosAppSetup) { window.WosAppSetup.gate(a, () => again({ ...opts, setupChecked: true })); return true; }
+    twinOpen('right', { path: opts.path || '' }); return true;
   }
   function twinFocus(id) {
     const side = twinSideOf(id); if (!side) return false;
@@ -159,7 +162,8 @@ window.WizCore.desktopParts.twin = function ({ $$, APP, APPS, appOf, CHATS, desk
   }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] });
   stage.addEventListener('click', e => {
     if (!twinOn()) return;
-    const tab = e.target.closest?.('#twinLayer > [data-twintab]'); if (tab) { twinOpen(tab.dataset.twintab); return; }
+    // the right tab opens the app the way every open does (its setup sheet first) until its window exists
+    const tab = e.target.closest?.('#twinLayer > [data-twintab]'); if (tab) { const s = tab.dataset.twintab, a = s === 'right' && !desktopVars.W[twin.right] && twinSlot(); if (a) openApp(a); else twinOpen(s); return; }
     const act = e.target.closest?.('#twinLayer > .win > .wbar [data-wact="twin-full"]');
     if (act) twinFull(twinSideOf(act.closest('.win').dataset.win));
   });
@@ -167,5 +171,5 @@ window.WizCore.desktopParts.twin = function ({ $$, APP, APPS, appOf, CHATS, desk
     const bar = twinOn() && !e.target.closest?.('[data-wact]') && e.target.closest?.('#twinLayer > .win > .wbar');
     if (bar) twinFull(twinSideOf(bar.closest('.win').dataset.win));
   });
-  return { twinBack, twinBar, twinFocus, twinFull, twinHide, twinMount, twinNew, twinOpen, twinOpenApp, twinSlot, twinThread, bindLate: v => { if ('focusInside' in v) focusInside = v.focusInside; if ('syncChatsPane' in v) syncChatsPane = v.syncChatsPane; } };
+  return { twinBack, twinBar, twinFocus, twinFull, twinHide, twinMount, twinNew, twinOpen, twinOpenApp, twinSlot, twinThread, bindLate: v => { if ('focusInside' in v) focusInside = v.focusInside; if ('framePage' in v) framePage = v.framePage; if ('openApp' in v) openApp = v.openApp; if ('syncChatsPane' in v) syncChatsPane = v.syncChatsPane; } };
 };

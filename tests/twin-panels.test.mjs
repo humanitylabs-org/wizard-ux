@@ -13,7 +13,7 @@ import { readFileSync } from 'node:fs';
 const ID = 'wizard/twin-panels';
 const code = readFileSync(new URL('../web/desktop/desktop-twin.js', import.meta.url), 'utf8');
 
-function world({ on = false, apps = null, pinned = '' } = {}) {
+function world({ on = false, apps = null, pinned = '', setup = null } = {}) {
   const calls = [], observers = [], store = {};
   const html = { dataset: { tweaks: on ? 'wizard/top-tabs ' + ID : 'wizard/top-tabs' }, toggleAttribute() {} };
   const stage = { style: { setProperty() {}, removeProperty() {} }, querySelector: () => null, appendChild: n => n, addEventListener() {} };
@@ -25,7 +25,7 @@ function world({ on = false, apps = null, pinned = '' } = {}) {
   ];
   const APP = Object.fromEntries(APPS.map(a => [a.id, a]));
   const ctx = {
-    window: { WizCore: {} }, document, MutationObserver: class { constructor(fn) { observers.push(fn); } observe() {} },
+    window: { WizCore: {}, ...(setup ? { WosAppSetup: setup } : {}) }, document, MutationObserver: class { constructor(fn) { observers.push(fn); } observe() {} },
     localStorage: { getItem: k => k === 'wos.phone.slot.v1' ? pinned : null }, setTimeout: () => 0, queueMicrotask: () => {},
   };
   vm.createContext(ctx); vm.runInContext(code, ctx);
@@ -42,7 +42,7 @@ function world({ on = false, apps = null, pinned = '' } = {}) {
     mountWin: () => ({}), render: () => calls.push(['render']), save: () => calls.push(['save']), stage, toast: (...a) => calls.push(['toast', ...a]),
     twin, twinOn: () => html.dataset.tweaks.split(' ').includes(ID), uid: () => 'w' + (++n), winTitle: w => w.appId || 'Chats',
   });
-  part.bindLate({ focusInside: id => calls.push(['focus', id]), syncChatsPane: () => {} });
+  part.bindLate({ focusInside: id => calls.push(['focus', id]), framePage: (w, path) => calls.push(['page', w.appId, path]), openApp: a => calls.push(['openApp', a.id]), syncChatsPane: () => {} });
   const flip = v => { html.dataset.tweaks = v ? 'wizard/top-tabs ' + ID : 'wizard/top-tabs'; observers.forEach(fn => fn()); };
   return { part, twin, desktopVars, calls, APP, flip };
 }
@@ -106,4 +106,17 @@ test('turning the switch off closes both windows and keeps the chat\'s draft', (
   assert.deepEqual(JSON.parse(JSON.stringify(twin)), { left: null, right: null, open: { left: false, right: false }, full: '' });
   assert.ok(calls.some(c => c[0] === 'saveDraft' && c[1] === left));
   assert.equal(part.twinOpenApp(APP.wizard), false);
+});
+
+test('the right panel opens through the app\'s setup sheet, and an open panel goes to a page asked for', () => {
+  const gated = [];
+  const { part, twin, desktopVars, calls, APP } = world({ on: true, setup: { gate: (a, go) => { gated.push(a.id); go(); return 'gated'; } } });
+  const again = o => part.twinOpenApp(APP.messenger, o, again);
+  assert.equal(part.twinOpenApp(APP.messenger, {}, again), true);
+  assert.deepEqual(gated, ['messenger'], 'the setup sheet first');
+  assert.equal(desktopVars.W[twin.right].appId, 'messenger', 'then the panel');
+  const id = twin.right;
+  part.twinOpenApp(APP.messenger, { setupChecked: true, path: '/messenger/t/2' }, again);
+  assert.equal(twin.right, id, 'the same window');
+  assert.deepEqual(calls.filter(c => c[0] === 'page'), [['page', 'messenger', '/messenger/t/2']]);
 });
