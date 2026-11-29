@@ -1,0 +1,12 @@
+/* Archive and Snooze at the top (wizard-ux issue 2080): the open chat's Snooze / Archive / Restore as icon buttons at
+ * the right end of its header (markup only exists while this switch is on), and no Archive icon on the list rows
+ * (Restore in the Archived view stays). Swipe and the row's hold menu still archive. */
+html[data-tweaks~="wizard/header-actions"] .ch-list .ch-ib-arch:not(.ch-ib-restore) { display: none !important; }
+html[data-tweaks~="wizard/header-actions"] .ch-list .ch-ib-wrap:not(:has(> .ch-ib-restore)) > .ch-row.ch-ib-row { padding-right: 12px; }
+html[data-tweaks~="wizard/header-actions"] .ch-head .ch-hacts { flex: 0 0 auto; display: flex; align-items: center; gap: 2px; margin-left: auto; }
+html[data-tweaks~="wizard/header-actions"] :is(.ch-head, .aad-hacts) .ch-hact { flex: 0 0 auto; width: 36px; height: 36px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 11px; background: none; color: var(--ink-2, currentColor); cursor: pointer; }
+html[data-tweaks~="wizard/header-actions"] :is(.ch-head, .aad-hacts) .ch-hact svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+html[data-tweaks~="wizard/header-actions"] :is(.ch-head, .aad-hacts) .ch-hact:hover { background: rgba(205, 190, 255, .08); color: var(--ink, currentColor); }
+html[data-tweaks~="wizard/header-actions"] :is(.ch-head, .aad-hacts) .ch-hact:active { background: rgba(205, 190, 255, .14); }
+html[data-tweaks~="wizard/header-actions"] .aad-hacts { flex: 0 0 auto; display: flex; align-items: center; gap: 2px; }
+html[data-tweaks~="wizard/header-actions"] .aad-hacts[hidden] { display: none; }

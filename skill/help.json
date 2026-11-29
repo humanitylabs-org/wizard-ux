@@ -335,7 +335,7 @@
       "where": "Settings › Appearance › Try new features › Short answer first; its options show under it when on"
     },
     "miguel/now-playing": {
-      "help": "Moving bars on the icon of an app playing audio or video; tap them to pause. Option+P pauses or plays on desktop.",
+      "help": "Bars on a playing app's icon; tap to pause. Option+P pauses or plays on desktop.",
       "where": "Settings › Appearance › Try new features › Now playing"
     },
     "miguel/calm-offline": {
@@ -370,6 +370,10 @@
     "wizard/archive-hold": {
       "help": "Back on your send or an agent post.",
       "where": "Settings › Appearance › Try new features › Archive stays archived"
+    },
+    "wizard/header-actions": {
+      "help": "In an open chat's top right.",
+      "where": "Settings › Appearance › Try new features › Archive and Snooze at the top"
     },
     "wizard/single-agent-names": {
       "help": "One agent: chats show no agent name.",
