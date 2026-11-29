@@ -1,0 +1,6 @@
+/* Hide the bottom bar in an open chat (wizard-ux issue 2120): while #device has thread-nobar (web/app.js syncImmersive:
+ * one Chats window on the visible desk, a thread open) the dock slides down like it does in full screen, and the chat
+ * window reaches the bottom edge (the safe area stays clear). Back to the list removes the class and the bar returns. */
+html[data-tweaks~="wizard/thread-no-bar"][data-shell="phone"] #device.thread-nobar:not(.immersive) > .dock { transform: translateY(110%); opacity: 0; pointer-events: none; }
+html[data-tweaks~="wizard/thread-no-bar"][data-shell="phone"] #device.thread-nobar:not(.immersive) .tiles:not(.has-full) { bottom: calc(var(--safe-b) + 8px); }
+html[data-tweaks~="wizard/thread-no-bar"][data-shell="phone"] #device.thread-nobar:not(.immersive) > .desk-label { opacity: 0 !important; }
