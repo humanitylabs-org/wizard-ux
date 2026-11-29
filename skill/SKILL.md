@@ -174,6 +174,7 @@ Settings › Appearance › Try new features lists unfinished features to try, A
 - **Chats sized like TG style**: TG sizes and bubbles.
 - **Chats tabs at the top**: Inbox, Sent and Tags tabs on top.
 - **Didn't need me tap**: A vote, not an action.
+- **Hide the bottom bar in an open chat**: Chat fills the phone.
 - **Install apps your agent builds**: Apps I build install with one tap.
 - **Load apps when their desk is shown**: Apps load once their desk shows.
 - **Machines on Home**: Home shows a slim strip (Wizard, AI fuel, chats, backup, network); Settings › System holds your network, AI, security and storage.

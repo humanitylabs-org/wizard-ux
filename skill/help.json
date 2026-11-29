@@ -452,6 +452,10 @@
       "help": "Catch me up, Archived, search up top.",
       "where": "Settings › Appearance › Try new features › Chats header like TG style"
     },
+    "wizard/thread-no-bar": {
+      "help": "Chat fills the phone.",
+      "where": "Settings › Appearance › Try new features › Hide the bottom bar in an open chat"
+    },
     "wizard/lazy-desk-frames": {
       "help": "Apps load once their desk shows.",
       "where": "Settings › Appearance › Try new features › Load apps when their desk is shown"

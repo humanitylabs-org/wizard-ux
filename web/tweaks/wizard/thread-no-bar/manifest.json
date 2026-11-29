@@ -1,0 +1,15 @@
+{
+  "id": "wizard/thread-no-bar",
+  "name": "Hide the bottom bar in an open chat",
+  "version": "1.0.0",
+  "author": "wizard",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "phone",
+  "issues": [
+    "humanitylabs-org/wizard-ux#2120"
+  ],
+  "description": "On the phone, the bottom bar (Home, Chats, the orb, your pinned apps) slides away while a chat is open, like Telegram or WhatsApp, so the chat and its message box reach the bottom of the screen. Back returns to the chat list and the bar comes back. Split desks and full screen stay as they are."
+}
