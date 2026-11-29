@@ -170,6 +170,7 @@ Settings › Appearance › Try new features lists unfinished features to try, A
 - **Catch me up clears Sent**: Catch me up clears finished Sent chats, any age.
 - **Install apps your agent builds**: Apps I build install with one tap.
 - **Machines on Home**: Home shows a slim strip (Wizard, AI fuel, chats, backup, network); Settings › System holds your network, AI, security and storage.
+- **No agent name on chats when you have one agent**: One agent: chats show no agent name.
 - **Now playing**: While an app plays audio or video, small moving bars sit on that app's icon in the AI apps view (the desktop apps column; the phone Home dock and grid); click or tap them to pause without opening the app. Option+P pauses or plays what played last on the desktop. Nothing shows while nothing plays.
 - **One reply card**: Long replies open with one card: Needs you, full summary, one Mark done, Show more.
 - **One-tap Snooze · bottom of Ready**: Snooze is one tap and the lowest priority: the thread waits at the bottom of Ready, below approvals, until you restore or reply.

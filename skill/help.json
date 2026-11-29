@@ -373,6 +373,10 @@
       "help": "Back on your send or an agent post.",
       "where": "Settings › Appearance › Try new features › Archive stays archived"
     },
+    "wizard/single-agent-names": {
+      "help": "One agent: chats show no agent name.",
+      "where": "Settings › Appearance › Try new features › No agent name on chats when you have one agent"
+    },
     "wizard/reply-card": {
       "help": "Long replies open with one card: Needs you, full summary, one Mark done, Show more.",
       "where": "Settings › Appearance › Try new features › One reply card"
