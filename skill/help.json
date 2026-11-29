@@ -349,6 +349,7 @@
       "where": "Settings › Appearance › Try new features › Skins are look only"
     },
     "wizard/update-bug-reports": {
+      "help": "A failed app or WizardOS update files a bug for the team (box, versions, step, error) with this box's GitHub login; your notification says so.",
       "where": "Settings › Appearance › Try new features › Tell the team about failed updates"
     },
     "wizard/link-token-repair": {
@@ -386,6 +387,10 @@
     "wizard/chat-avatars": {
       "help": "Each chat shows an emoji for its subject.",
       "where": "Settings › Appearance › Try new features › Subject avatars in Chats"
+    },
+    "wizard/header-model": {
+      "help": "Model pill at a chat's top right.",
+      "where": "Settings › Appearance › Try new features › Model in the chat header"
     },
     "wizard/reply-card": {
       "help": "Long replies open with one card: Needs you, full summary, one Mark done, Show more.",

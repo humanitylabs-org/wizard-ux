@@ -35,6 +35,7 @@
     "wizard/single-agent-names",
     "wizard/top-tabs",
     "wizard/header-actions",
+    "wizard/header-model",
     "wizard/tg-sizing"
   ],
   "defaults": [],
