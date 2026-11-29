@@ -7,5 +7,6 @@
   "capabilities": [
     "nav"
   ],
+  "area": "chats",
   "description": "Snooze is one tap and the lowest priority: the thread waits at the bottom of Ready, below approvals, until you restore or reply"
 }

@@ -270,8 +270,10 @@
     let nodes = []; try { nodes = [...(document.querySelectorAll?.('.ch-rb.ch-rb-acts[data-rb-sid]') || [])]; } catch (_) {}
     for (const n of nodes) {
       const sid = n.dataset.rbSid, g = raDefs.get(`${sid}\n${n.dataset.rbMsg}\n${n.dataset.rbGroup}`); if (!g) continue;
-      const next = raGroupHtml(g, raPicksOf.get(sid) || null, sid);
-      if (n.outerHTML !== next) { const f = document.activeElement && n.contains(document.activeElement) ? document.activeElement.dataset?.rb : ''; n.outerHTML = next; if (f) try { document.querySelector(`.ch-rb.ch-rb-acts[data-rb-sid="${CSS.escape(sid)}"][data-rb-msg="${CSS.escape(n.dataset.rbMsg)}"] [data-rb="${CSS.escape(f)}"]`)?.focus({ preventScroll: true }); } catch (_) {} }
+      // A copy under a folded reply's summary (wizard-os issue 1071) keeps its own morph key; focus comes back to the
+      // repainted row itself, never to the other copy of the same group.
+      const html = raGroupHtml(g, raPicksOf.get(sid) || null, sid), next = String(n.dataset.morphKey || '').startsWith('rbq:') ? html.replace('data-morph-key="rb:', 'data-morph-key="rbq:') : html;
+      if (n.outerHTML !== next) { const f = document.activeElement && n.contains(document.activeElement) ? document.activeElement.dataset?.rb : ''; const par = n.parentNode, at = par ? [...par.children].indexOf(n) : -1; n.outerHTML = next; if (f && at >= 0) try { par.children[at]?.querySelector(`[data-rb="${CSS.escape(f)}"]`)?.focus({ preventScroll: true }); } catch (_) {} }
     }
   }
   const raPicksOf = new Map(); // thread -> its latest history picks (rbPicks), for raPaint

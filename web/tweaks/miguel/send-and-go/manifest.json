@@ -7,5 +7,6 @@
   "capabilities": [
     "nav"
   ],
+  "area": "desktop",
   "description": "On desktop, sending opens a fresh chat"
 }

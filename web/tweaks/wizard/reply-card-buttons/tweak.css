@@ -1,0 +1,2 @@
+/* Reply buttons on the folded reply (wizard-os issue 1071): the look is in web/core/chats.css (.ch-rquick); its markup
+ * only exists while this switch is on, so nothing else changes here. */

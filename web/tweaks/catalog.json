@@ -30,7 +30,9 @@
     "wizard/catch-up-sent",
     "wizard/feature-counts-privacy",
     "wizard/reply-card",
+    "wizard/reply-card-buttons",
     "wizard/archive-hold",
+    "wizard/feature-groups",
     "wizard/chat-avatars"
   ],
   "defaults": [],
