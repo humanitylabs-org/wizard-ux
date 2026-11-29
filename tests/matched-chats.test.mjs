@@ -13,7 +13,7 @@ import { fixture } from './fixtures/tweaks.mjs';
 
 const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const ID = 'wizard/matched-chats', KEY = 'wos.skin-tweaks.v1';
-const MEMBERS = ['wizard/tg-list-header', 'wizard/top-tabs', 'wizard/tg-sizing', 'wizard/header-actions', 'wizard/header-model', 'wizard/chat-avatars', 'wizard/single-agent-names'];
+const MEMBERS = ['wizard/tg-list-header', 'wizard/top-tabs', 'wizard/tg-sizing', 'wizard/header-actions', 'wizard/chat-avatars', 'wizard/single-agent-names'];
 
 async function device(mix, { drop = [] } = {}) {
   const f = fixture(), requested = [];
@@ -54,10 +54,10 @@ test('switch off: none of them load (nothing changes)', async () => {
 });
 
 test('a member the release no longer ships is skipped, the rest still load', async () => {
-  const { E, requested } = await device({ [ID]: true }, { drop: ['wizard/header-model'] });
+  const { E, requested } = await device({ [ID]: true }, { drop: ['wizard/tg-sizing'] });
   assert.equal(E.state.error, '');
-  assert.ok(!requested.includes('wizard/header-model'));
-  for (const id of MEMBERS.filter(x => x !== 'wizard/header-model')) assert.ok(requested.includes(id), id);
+  assert.ok(!requested.includes('wizard/tg-sizing'));
+  for (const id of MEMBERS.filter(x => x !== 'wizard/tg-sizing')) assert.ok(requested.includes(id), id);
 });
 
 test('flipping the switch live wears and drops the whole set', async () => {
