@@ -296,7 +296,8 @@ export function keysPart({ aadVars, allOpenNow, anim, api, appKeyOf, applySizes,
     const back = on && !aadVars.pane && !oneSplit() && !aadVars.oneList && !feedBack() && !listBack();
     if (oneBack.hidden === back) oneBack.hidden = !back;
     if (back) { // named for the list it goes to (a channel's feed: Channels; else the list it was opened from)
-      const v = aadVars.chatThread === FEED ? 'channels' : api.sessions.channelView?.() || '', name = v === 'channels' ? 'Channels' : v === 'activity' ? 'Activity' : 'Chats';
+      const csw = !!globalThis.WizCore?.chatsSwitcher?.on?.(); // (wizard-ux#2097: the list is Inbox, a tag's Back goes there)
+      const v = aadVars.chatThread === FEED ? (csw ? 'activity' : 'channels') : api.sessions.channelView?.() || '', name = v === 'channels' ? 'Channels' : v === 'activity' ? (csw ? 'Inbox' : 'Activity') : 'Chats';
       if (oneBack.textContent !== `‹ ${name}`) { oneBack.textContent = `‹ ${name}`; oneBack.title = 'Back (Esc)'; oneBack.setAttribute('aria-label', `Back to ${name} (Esc)`); }
     }
     const bh = aadVars.docked ? cTop : top; if (back && oneBack.parentNode !== bh) bh.insertBefore(oneBack, bh.firstChild || null);

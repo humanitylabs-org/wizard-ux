@@ -55,3 +55,14 @@ html:root :is(.cs-tile, .cs-big).cur { border-color: var(--cs-accent); }
 html:root :is(.cs-tile, .cs-big):is(.hot, :active) { background: color-mix(in srgb, var(--cs-accent) 22%, transparent); }
 html:root :is(.cs-tile, .cs-big):focus-visible { outline: 2px solid var(--cs-accent); outline-offset: 0; }
 html:root .cs-tile.hot .cs-nm { color: var(--cs-ink); }
+
+/* Desktop (wizard-ux#2097): the same sheet as a popover under the title (app-chatsswitch.js chatsswitchDesk), placed
+ * by its inline left/top/width; Inbox · Sent · Archived on top, then the tags and agents. */
+html:root .cs-sheet.cs-pop {
+  position: fixed; z-index: 2147483000; right: auto; bottom: auto; max-height: calc(100vh - 16px); overflow: auto;
+  border-radius: 16px; transform-origin: 20% 0; transform: translateY(-6px) scale(.98);
+}
+html:root .cs-sheet.cs-pop.open { transform: none; }
+html:root .cs-pop .cs-grid { padding: 6px 0 0; border-bottom: 0; border-top: 1px solid color-mix(in srgb, var(--cs-line) 70%, transparent); }
+html:root .cs-pop :is(.cs-tile, .cs-big):hover { background: var(--cs-hover); cursor: pointer; }
+html:root .cs-pop .cs-big { height: 56px; }

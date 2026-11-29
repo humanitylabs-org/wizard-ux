@@ -14,10 +14,36 @@
  *                                                  (Inbox, Sent, Archived, then the tags and agents), stopping at
  *                                                  the ends (app-scrub.js asks `stepper`).
  * Tapping Chats from another section still goes to Chats in the view it was left in. The sheet's views and the switch
- * itself are Chats' own (CHATS.switcher: views, view, go), so the list and the sheet can't disagree. */
+ * itself are Chats' own (CHATS.switcher: views, view, go), so the list and the sheet can't disagree.
+ *
+ * Desktop (wizard-ux#2097; James, 29 Nov 2026: "I asked to have the same UX as mobile"): desktop.html loads this file
+ * too, and the desktop part at the end (chatsswitchDesk) is its WizCore.chatsSwitcher. Every desktop Chats list (the
+ * Classic Chats window, a full Chats window, the AI apps sidebar pane) then has the phone's title ▾ and no bottom
+ * Inbox · Tags · Sent bar. Desktop has no four-section bar, so the title is the way in: the same sheet (csSheetHtml)
+ * opens as a popover under it, Inbox · Sent · Archived on top, then the tags and agents; a click outside or Esc closes
+ * it, the arrow keys move along the views and Enter picks one. The tile gestures stay phone-only. */
 'use strict';
 window.WizCore = window.WizCore || {};
 window.WizCore.appParts = window.WizCore.appParts || {};
+const CS_SVG = {
+  inbox: '<path d="M4 13h4l2 3h4l2-3h4M5 13l2-8h10l2 8v6H5z"/>',
+  sent: '<path d="M4 12 20 4l-6 16-3-7z"/><path d="m11 13 9-9"/>',
+  archived: '<path d="M4 5h16v4H4zM6 9v10h12V9M10 13h4"/>',
+};
+/* The sheet's markup, one for both shells: `S` Chats' switcher (views), `w` the Chats window, `n` the Inbox count's
+ * words, `top` Inbox · Sent · Archived first (the desktop popover drops from the title; the phone sheet rises from
+ * the bar, so there they sit at the bottom). */
+function csSheetHtml(S, w, esc, n, top = false) {
+  const v = S.views(w);
+  const cur = k => k === v.cur ? ' cur' : '';
+  const tile = t => `<button type="button" class="cs-tile${cur(t.key)}" role="menuitem" data-csview="${esc(t.key)}"${t.key === v.cur ? ' aria-current="true"' : ''} aria-label="${esc(t.label)}${t.unread ? ', unread' : ''}">`
+    + `<span class="cs-ic" aria-hidden="true">${t.kind === 'agent' ? t.sigil : esc(t.emoji || '#')}</span><span class="cs-nm">${esc(t.label)}</span>${t.unread ? '<i class="cs-dot" aria-hidden="true"></i>' : ''}</button>`;
+  const big = b => `<button type="button" class="cs-big${cur(b.key)}" role="menuitem" data-csview="${b.key}"${b.key === v.cur ? ' aria-current="true"' : ''} aria-label="${b.label}${b.key === 'inbox' && n ? `, ${esc(n)} waiting` : ''}">`
+    + `<svg viewBox="0 0 24 24" aria-hidden="true">${CS_SVG[b.key]}</svg><span>${b.label}</span>${b.key === 'inbox' && n ? `<b class="cs-n">${esc(n)}</b>` : ''}</button>`;
+  const grid = v.grid.length ? `<div class="cs-grid" role="group" aria-label="Tags and agents">${v.grid.map(tile).join('')}</div>` : '';
+  const base = `<div class="cs-base" role="group" aria-label="Inbox, Sent and Archived">${v.base.map(big).join('')}</div>`;
+  return top ? base + grid : grid + base;
+}
 window.WizCore.appParts.chatsswitch = function ({ $, appVars, CHATS, CHATS_APP, device, esc, mainChats, phoneBack, vib }) {
   const CS_KEY = 'wos.chats.switcher.v1';
   // var, not let: the shell's tests may put this body back into app.js, where its hoisted functions can run first.
@@ -46,22 +72,8 @@ window.WizCore.appParts.chatsswitch = function ({ $, appVars, CHATS, CHATS_APP, 
   csScrim.className = 'cs-scrim'; csScrim.id = 'csScrim'; csScrim.hidden = true;
   csEl.className = 'cs-sheet'; csEl.id = 'chatsSwitch'; csEl.setAttribute('role', 'dialog'); csEl.setAttribute('aria-label', 'Chats views'); csEl.hidden = true;
   device.append(csScrim, csEl);
-  const CS_SVG = {
-    inbox: '<path d="M4 13h4l2 3h4l2-3h4M5 13l2-8h10l2 8v6H5z"/>',
-    sent: '<path d="M4 12 20 4l-6 16-3-7z"/><path d="m11 13 9-9"/>',
-    archived: '<path d="M4 5h16v4H4zM6 9v10h12V9M10 13h4"/>',
-  };
   var csState = { open: false, hold: null, hot: '', closedAt: 0 };
-  function csHtml() {
-    const w = csWin(), v = S().views(w), n = window.WizCore.workspaceNav?.label?.(CHATS_APP.id) || '';
-    const cur = k => k === v.cur ? ' cur' : '';
-    const tile = t => `<button type="button" class="cs-tile${cur(t.key)}" role="menuitem" data-csview="${esc(t.key)}"${t.key === v.cur ? ' aria-current="true"' : ''} aria-label="${esc(t.label)}${t.unread ? ', unread' : ''}">`
-      + `<span class="cs-ic" aria-hidden="true">${t.kind === 'agent' ? t.sigil : esc(t.emoji || '#')}</span><span class="cs-nm">${esc(t.label)}</span>${t.unread ? '<i class="cs-dot" aria-hidden="true"></i>' : ''}</button>`;
-    const big = b => `<button type="button" class="cs-big${cur(b.key)}" role="menuitem" data-csview="${b.key}"${b.key === v.cur ? ' aria-current="true"' : ''} aria-label="${b.label}${b.key === 'inbox' && n ? `, ${esc(n)} waiting` : ''}">`
-      + `<svg viewBox="0 0 24 24" aria-hidden="true">${CS_SVG[b.key]}</svg><span>${b.label}</span>${b.key === 'inbox' && n ? `<b class="cs-n">${esc(n)}</b>` : ''}</button>`;
-    return (v.grid.length ? `<div class="cs-grid" role="group" aria-label="Tags and agents">${v.grid.map(tile).join('')}</div>` : '')
-      + `<div class="cs-base" role="group" aria-label="Inbox, Sent and Archived">${v.base.map(big).join('')}</div>`;
-  }
+  function csHtml() { return csSheetHtml(S(), csWin(), esc, window.WizCore.workspaceNav?.label?.(CHATS_APP.id) || ''); }
   // The sheet sits right above the bar (and clears the orb's top), wherever the skin and the phone put them.
   function csPlace() {
     const bar = $('#dock'), dv = device.getBoundingClientRect(), r = bar?.getBoundingClientRect(); if (!r || !r.height) return;
@@ -177,3 +189,77 @@ window.WizCore.appParts.chatsswitch = function ({ $, appVars, CHATS, CHATS_APP, 
   window.WizCore.chatsSwitcher = Object.freeze({ on: csOn, open: how => csOpen(how), close: csClose, isOpen: () => csState.open, recent: csRecent, view: csNow, order: csOrder, flip: csFlip, step: csStep, stepper: csStepper, pick: csPick });
   return { chatsStepper: csStepper };
 };
+
+/* ---- the desktop (wizard-ux#2097) ---- */
+// The same sheet as a popover under the title that was clicked. `open(how, { w, sw, anchor })`: chats-sent.js hands
+// over the Chats window, its switcher (views, go) and the title button, so every desktop Chats list (Classic window,
+// full window, the AI apps sidebar pane's id::side window) switches itself.
+window.WizCore.appParts.chatsswitchDesk = function ({ doc = document, win = window } = {}) {
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  let pop = null, st = { open: false, w: null, sw: null, anchor: null, closedAt: 0, closedFrom: null };
+  const on = () => doc.documentElement?.dataset?.shell === 'desktop';
+  const items = () => pop ? [...pop.querySelectorAll('[data-csview]')] : [];
+  function paint() { if (st.open && st.sw) pop.innerHTML = csSheetHtml(st.sw, st.w, esc, win.WizCore.workspaceNav?.label?.('wizard') || '', true); }
+  // Under the title, inside the screen; above it when there is no room below.
+  function place() {
+    const r = st.anchor?.getBoundingClientRect?.(); if (!r) return;
+    const vw = doc.documentElement.clientWidth || win.innerWidth, vh = doc.documentElement.clientHeight || win.innerHeight;
+    const wd = Math.min(360, vw - 16), h = pop.offsetHeight || 0;
+    let top = r.bottom + 4; if (top + h > vh - 8 && r.top - h - 4 >= 8) top = r.top - h - 4;
+    pop.style.width = wd + 'px'; pop.style.left = Math.round(Math.max(8, Math.min(r.left, vw - wd - 8))) + 'px'; pop.style.top = Math.round(Math.max(8, top)) + 'px';
+  }
+  function open(how = 'title', ctx = {}) {
+    if (!on() || !ctx.sw || !ctx.w) return false;
+    // A click on the title that just closed it (its pointerdown) leaves it closed: the title toggles.
+    if (ctx.anchor && ctx.anchor === st.closedFrom && Date.now() - st.closedAt < 500) { st.closedFrom = null; return false; }
+    if (st.open) close();
+    if (!pop) {
+      pop = doc.createElement('section'); pop.className = 'cs-sheet cs-pop'; pop.id = 'chatsSwitch'; pop.hidden = true;
+      pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', 'Chats views');
+      pop.addEventListener('click', e => { const b = e.target.closest?.('[data-csview]'); if (b) pick(b.dataset.csview); });
+      doc.body.append(pop);
+    }
+    st = { ...st, open: true, w: ctx.w, sw: ctx.sw, anchor: ctx.anchor || null, closedFrom: null };
+    paint(); pop.dataset.how = how; pop.hidden = false; place();
+    st.anchor?.setAttribute?.('aria-expanded', 'true');
+    win.requestAnimationFrame(() => pop?.classList.add('open'));
+    (pop.querySelector('[aria-current="true"]') || items()[0])?.focus?.({ preventScroll: true });
+    return true;
+  }
+  function close(refocus = false) {
+    if (!st.open) return false;
+    st.open = false; st.closedAt = Date.now();
+    pop.classList.remove('open'); pop.hidden = true;
+    const a = st.anchor; a?.setAttribute?.('aria-expanded', 'false');
+    if (refocus && a?.isConnected) a.focus?.({ preventScroll: true });
+    return true;
+  }
+  function pick(key) {
+    const { w, sw } = st; close();
+    if (!key || !sw || !w) return false;
+    if (key === sw.view(w) && !w.thread) return true;
+    return !!sw.go(w, key);
+  }
+  // A press outside closes it (and still does what it does there); on the title it only closes.
+  doc.addEventListener('pointerdown', e => {
+    if (!st.open || pop.contains(e.target)) return;
+    const t = e.target.closest?.('[data-chswitch]'); close(); st.closedFrom = t || null;
+  }, true);
+  // Esc, the arrows and Enter while it is open, before the desktop's own keys (this file loads before them).
+  win.addEventListener('keydown', e => {
+    if (!st.open) return;
+    const list = items(), at = list.indexOf(doc.activeElement);
+    const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
+    if (e.key === 'Escape') close(true);
+    else if (step) list[at < 0 ? 0 : (at + step + list.length) % list.length]?.focus?.({ preventScroll: true });
+    else if (e.key === 'Home' || e.key === 'End') list[e.key === 'Home' ? 0 : list.length - 1]?.focus?.({ preventScroll: true });
+    else if (e.key === 'Enter' || e.key === ' ') { if (at >= 0) pick(list[at].dataset.csview); }
+    else if (e.key === 'Tab') { close(); return; }
+    else return;
+    e.preventDefault(); e.stopImmediatePropagation();
+  }, true);
+  win.addEventListener('resize', () => close());
+  addEventListener('wizard:app-counts', () => { if (st.open) { paint(); place(); } });
+  return Object.freeze({ on, open, close: () => close(), isOpen: () => st.open, view: () => (st.w && st.sw ? st.sw.view(st.w) : ''), pick });
+};
+if (document.documentElement?.dataset?.shell === 'desktop' && !document.getElementById?.('dock')) window.WizCore.chatsSwitcher = window.WizCore.appParts.chatsswitchDesk();
