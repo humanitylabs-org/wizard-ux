@@ -204,14 +204,16 @@ test('renderer: no switch: the same rows with any or no data-tweaks, and a saved
 });
 
 // wizard-ux issue 1966: in the AI apps sidebar pane the list sits beside the open thread, so that thread's row is marked
-// current (the shared row, as the sidebar's own rows were); listpaint sets chatVars.rowCur only for that pane.
+// current (the shared row, as the sidebar's own rows were); listpaint sets chatVars.rowCur only for a list beside its
+// thread: that pane and the Desks window's list pane (wizard-ux issue 2126).
 test('renderer: the thread open beside the list is the current row (aria-current), only that one; none when nothing is open', () => {
   const { api, rows } = part({ cur: 'read1' });
   const r = rowsOf(api.inboxRowsBody({ id: 'w' }, rows, { awake: [], later: [] }));
   assert.deepEqual(r.filter(x => /aria-current="page"/.test(x.body)).map(x => x.id), ['read1']);
   const none = part();
   assert.doesNotMatch(none.api.inboxRowsBody({ id: 'w' }, none.rows, { awake: [], later: [] }), /aria-current|ch-ib-wrap cur/);
-  // (which list sets it, the pane beside the thread, is proven in a real browser: tests/qa-chats-shell-parity.cjs)
+  // (which list sets it, the pane beside the thread, is proven in a real browser: tests/qa-chats-shell-parity.cjs, and
+  // its look, Messenger's accent fill, in both desktops: tests/qa-chats-open-row.cjs)
 });
 
 /* wizard-ux issue 1998: the phone Chats switcher has Archived as its own view. Switcher on: the Inbox draws no Archived
