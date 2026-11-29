@@ -403,10 +403,6 @@
       "help": "Share feature counts moves to Settings › Privacy.",
       "where": "Settings › Appearance › Try new features › Share feature counts in Privacy"
     },
-    "wizard/catch-up-sent": {
-      "help": "Catch me up clears finished Sent chats, any age.",
-      "where": "Settings › Appearance › Try new features › Catch me up clears Sent"
-    },
     "wizard/auto-tags": {
       "help": "Chats are tagged from what they are about; a channel's What goes here… edits its list.",
       "where": "Settings › Appearance › Try new features › Automatic chat tags"
@@ -629,6 +625,7 @@
     "Why would I want private AI?": "Claude and ChatGPT keep what you send on their servers; private AI runs in sealed hardware (Tinfoil) that nobody else, not even us, can see into. Settings › Privacy › Why it matters."
   },
   "retired": {
+    "Catch me up clears Sent": "on for everyone, any age.",
     "Archive on top": "removed: Archive is always the last Chats section.",
     "Phone media player": "on for everyone: Music and Podcasts play through the phone's lock-screen player.",
     "Chat replies as Chats notifications": "on for everyone: Android chat replies come under Chats; tap opens the chat.",
