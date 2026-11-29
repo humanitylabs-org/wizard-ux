@@ -51,6 +51,20 @@ test(`Back from a linked thread restores the reading place, not the top of the l
   assert.equal(h.api.RP.read('thread-a').messageId, '4:1004');
   assert.equal(h.top(), 1700, 'Back lands where he was reading');
 });
+// Issue 2092: Archive or Snooze in the linked thread steps back with the same open as Back; the kept place is named by
+// keptPlace so the Needs you landing (chats-done.js needsLand) leaves it alone, for main and routed runtimes alike.
+for (const kind of ['main', 'host-profile', 'container', 'restricted'])
+test(`a step back to a kept mid-thread place is named by keptPlace, a first open is not (${kind}, issue 2092)`, () => {
+  const h = harness(kind), A = h.turnsOf(5, 1000), B = h.turnsOf(1, 9000);
+  h.api.opened('win', 'thread-a'); paint(h, A);
+  assert.equal(h.api.keptPlace('win'), '', 'a first open has no kept place: Needs you may land');
+  h.scrollBy(1700); h.api.capture(h.nb);
+  h.w.thread = 'thread-b'; h.api.opened('win', 'thread-b'); h.setTop(0); paint(h, B);
+  h.w.thread = 'thread-a'; h.api.opened('win', 'thread-a', true);            // Archive / Snooze / Back (threadBack)
+  h.setTop(0); paint(h, h.turnsOf(6, 1000));                                  // a new reply landed while he was away
+  assert.equal(h.api.keptPlace('win'), 'thread-a', 'the kept place wins over the Needs you landing');
+  assert.equal(h.top(), 1700, 'and he is on the message he was reading');
+});
 test('a resume only re-places the thread its options belong to', () => {
   const h = harness(), A = h.turnsOf(5, 1000);
   h.api.opened('win', 'thread-a'); paint(h, A); h.scrollBy(1700); h.api.capture(h.nb);

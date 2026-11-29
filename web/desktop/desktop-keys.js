@@ -9,7 +9,7 @@
 'use strict';
 window.WizCore = window.WizCore || {};
 window.WizCore.desktopParts = window.WizCore.desktopParts || {};
-window.WizCore.desktopParts.keys = function ({ $, $$, C, CHATS, closedWins, closeWin, closeWorkflow, cogLate, desktopVars, dictate, esc, escapeBack, focused, focusWin, hudBack, IS_MAC, listWin, mainChats, MOD, nativeDesktop, nextStop, panelEsc, panelWin, readyRows, replayTour, resizable, spotLive, syncChatsPane, talk, toggleMono, VOICE, winEl, wsOf }) {
+window.WizCore.desktopParts.keys = function ({ $, $$, C, CHATS, closedWins, closeWin, closeWorkflow, cogLate, desktopVars, dictate, esc, escapeBack, focused, focusWin, hudBack, IS_MAC, listWin, mainChats, MOD, nativeDesktop, nextStop, panelEsc, panelWin, readyRows, replayTour, resizable, spotLive, syncChatsPane, talk, toggleMono, twinBack, VOICE, winEl, wsOf }) {
   function dirFocus(dx, dy) {
     const d = desktopVars.ws[desktopVars.cur]; if (d.wins.length < 2) return;
     const me = winEl(d.focus)?.getBoundingClientRect(); if (!me) return;
@@ -28,7 +28,8 @@ window.WizCore.desktopParts.keys = function ({ $, $$, C, CHATS, closedWins, clos
     window.WosSettings?.cancelWait?.();
     return escapeBack.run({ event,
       recording: () => { if (VOICE.state === 'idle') return false; desktopVars.vMode === 'dictate' ? dictate('cancel') : talk('cancel'); return true; },
-      surface: () => window.WosSkinHost?.escapeSurface?.(), fallback: () => escStep(),
+      // A twin panel with the keyboard in it walks back first (wizard/twin-panels): a layout's own Esc is for what is behind it.
+      surface: () => !!twinBack() || window.WosSkinHost?.escapeSurface?.(), fallback: () => escStep(),
     });
   }
   // Navigation only. ALL transient owners live in the shared phone Back registry.

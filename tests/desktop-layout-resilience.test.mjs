@@ -71,7 +71,7 @@ test('iframe focus refusal retries the browser only, not host focus (61 attempts
 test('panel-mode focus updates only the panel front, never Classic desk/save/route', () => {
   const src = read('web/desktop/desktop.js');
   const code = src.slice(src.indexOf('  function focusWin('), src.indexOf('  function focusInside('));
-  const calls = [], ctx = { hud: null, WosSkinHost: { panelMode: true }, panelHas: id => id === 'panel',
+  const calls = [], ctx = { hud: null, twinFocus: () => false, WosSkinHost: { panelMode: true }, panelHas: id => id === 'panel',
     panelFrontId: null, cur: 7, focusInside: id => calls.push(['inside', id]), CHATS: { markVisibleThreadsSeen: () => calls.push(['seen']) },
     wsOf: () => { throw new Error('Classic desk lookup'); }, save: () => { throw new Error('Classic save'); },
     goWs: () => { throw new Error('Classic route'); } };

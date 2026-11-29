@@ -237,8 +237,11 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
   function sentClick(e, id, w) {
     if (!w || w.thread) return false;
     const t = e.target.closest('[data-chtab]'); if (t) { sentGo(w, t.dataset.chtab); return true; }
-    // The title's ▾ (wizard-ux#1957): the shell's switcher sheet.
-    if (e.target.closest('[data-chswitch]')) { window.WizCore?.chatsSwitcher?.open?.('title'); return true; }
+    // The title's ▾ (wizard-ux#1957): the shell's switcher sheet (on the desktop a popover under this title, for this
+    // window: wizard-ux#2097).
+    const pk = e.target.closest('[data-chswitch]'); if (pk) { window.WizCore?.chatsSwitcher?.open?.('title', { w, sw: switcher, anchor: pk }); return true; }
+    // TG style list header (wizard-ux issue 2082): the Archived chats button opens the Archived view (Back: Inbox).
+    if (e.target.closest('[data-chtgarch]')) { csGo(w, 'archived'); return true; }
     if (e.target.closest('[data-chsentmore]')) { LIVE.sentLog?.more?.().then(sentRepaint, () => toast('!', 'Couldn’t read older ones', 2400)); return true; }
     // A Sent row whose thread isn't loaded yet opens its chat; its actions sheet's Open and corrections.
     const so = e.target.closest('[data-chsent]'); if (so) { sentOpenRow(id, so.dataset.chsent); return true; }
@@ -262,9 +265,21 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
   // `n` the Inbox count (its pill), `tools` false on Sent (its log has no search), `searching` the field is open,
   // `filtered` a filter is set, `sheet` the filter sheet is open.
   // `pick`: the title is the Chats switcher's button (wizard-ux#1957, csTitle below).
-  function titleBar(tab, { n = 0, tools = true, searching = false, filtered = false, sheet = false, pick = false } = {}) {
+  /* TG style list header (wizard-ux issue 2082, switch wizard/tg-list-header, off by default): `tg` puts Catch me up
+   * (`catchup`, Inbox only) and the Archived chats button (`archive`, when the Archived view exists) on the right of the
+   * title, like TG style; the search and filter icons leave the bar, because the list draws its search field always,
+   * full width under it, with the filter button beside it (core/chats-listpaint.js). Clicks: core/chats-bind.js
+   * [data-chtgcatchup] and sentClick [data-chtgarch]. */
+  const TB_SPARK_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>';
+  const TB_ARCH_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v3H4z"/><path d="M5 10v9h14v-9"/><path d="M10 14h4"/></svg>';
+  function titleBar(tab, { n = 0, tools = true, searching = false, filtered = false, sheet = false, pick = false, tg = false, catchup = false, archive = false } = {}) {
     const t = TB_TITLE[tab] || 'Inbox', count = tab === 'inbox' && n ? `<small class="ch-tbar-n" aria-label="${n} in ${t}">${n}</small>` : '';
-    return `<div class="ch-top ch-tbar" data-morph-key="tbar"><h2 class="ch-tbar-t">${pick ? csTitle(`<span>${t}</span>`, t, count) : `<span>${t}</span>${count}`}</h2>`
+    const head = `<div class="ch-top ch-tbar${tg ? ' ch-tgh' : ''}" data-morph-key="tbar"><h2 class="ch-tbar-t">${pick ? csTitle(`<span>${t}</span>`, t, count) : `<span>${t}</span>${count}`}</h2>`;
+    if (tg) return head
+      + (catchup ? `<button type="button" class="ch-tgh-cu" data-chtgcatchup title="Everything waiting on you across your apps, fresh each time">${TB_SPARK_SVG}<span>Catch me up</span></button>` : '')
+      + (archive ? `<button type="button" class="ch-tbar-b ch-tgh-arch" data-chtgarch aria-label="Archived chats" title="Archived chats">${TB_ARCH_SVG}</button>` : '')
+      + '</div>';
+    return head
       + (tools ? `<button type="button" class="ch-tbar-b${searching ? ' on' : ''}" data-chtbsearch aria-label="Search chats" aria-pressed="${searching}">${TB_FIND_SVG}</button>`
         + `<button type="button" class="ch-tbar-b ch-fbtn${filtered ? ' on' : ''}" data-chfbtn aria-label="Filter and sort" aria-expanded="${sheet ? 'true' : 'false'}">${TB_FILT_SVG}</button>` : '')
       + '</div>';
@@ -275,7 +290,8 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
    * loaded and on) the main agent's list draws no bottom tabs: its title names the view it shows (Inbox, Sent, Archived,
    * a tag's emoji and name, another agent) with a ▾, and a tap on it opens the shell's switcher sheet. The sheet lists
    * csViews and switches with csGo. The Tags page is no destination there: its tags and agents are in the sheet, a tag
-   * opens its own list (today's Tags › tag feed), and Back from it goes to Inbox. Desktop and tablet keep the tabs. */
+   * opens its own list (today's Tags › tag feed), and Back from it goes to Inbox. The desktop has it too (wizard-ux#2097,
+   * James: "the same UX as mobile"): app-chatsswitch.js's desktop part opens the same sheet as a popover. */
   function csOn(w) {
     try { if (!window.WizCore?.chatsSwitcher?.on?.()) return false; } catch (_) { return false; }
     // The main agent's own list (an agent's list opened from the sheet focuses that agent, but is still this window).

@@ -9,7 +9,7 @@
 'use strict';
 window.WizCore = window.WizCore || {};
 window.WizCore.desktopParts = window.WizCore.desktopParts || {};
-window.WizCore.desktopParts.resize = function ({ APP, appAt, appOf, C, CHATS, closeWin, desktopVars, esc, focused, hudHasFocus, ico, IS_MAC, LIVE, mainChats, MOD, newWin, OUTBOX, panelHas, panelWins, render, save, shownBeside, stage, store, toast, winTitle, wsOf }) {
+window.WizCore.desktopParts.resize = function ({ APP, appAt, appOf, C, CHATS, closeWin, desktopVars, esc, focused, hudHasFocus, ico, IS_MAC, LIVE, mainChats, MOD, newWin, OUTBOX, panelHas, panelWins, render, save, shownBeside, stage, store, toast, twinBar, twinFocus, twinHas, twinNew, twinOpenApp, twinShown, twinThread, winTitle, wsOf }) {
   let clampN, closePalette, closeSettings, closeUsage, goHome, goWs, hostSettings, hudBar, hudFocus, layout, leaveHome, listW, log, paintBar, paintFocus, PANEL_BACK, panelBar, panelSnap, reloadable, setEl, syncChatsPane, toggleKeys; // late-bound: desktop.js declares these after the call, see bindLate
   function noteSpot() {
     if (desktopVars.spotQ) return; desktopVars.spotQ = true;
@@ -48,6 +48,7 @@ window.WizCore.desktopParts.resize = function ({ APP, appAt, appOf, C, CHATS, cl
   }
   function focusWin(id, { scroll = true } = {}) {
     if (desktopVars.hud?.id === id) { hudFocus(); return; }
+    if (twinFocus(id)) return;   // a twin panel's window (wizard/twin-panels)
     if (globalThis.WosSkinHost?.panelMode) { if (panelHas(id)) { desktopVars.panelFrontId = id; if (scroll) focusInside(id); CHATS.markVisibleThreadsSeen(); } return; } // no desks: only the panels' windows
     const t = wsOf(id); if (t < 0) return;
     const fromHome = desktopVars.homeOpen, switched = t !== desktopVars.cur;
@@ -190,6 +191,7 @@ window.WizCore.desktopParts.resize = function ({ APP, appAt, appOf, C, CHATS, cl
     // document, so a plain app frame can't read it and wrongly shows "can't show in a window".
     const pageSlug = a.url && window.WosPages?.match(a.url);
     if (pageSlug) { const ex = !opts.fresh && findWin(w => w.app === 'pages' && w.pageSlug === pageSlug); if (ex) focusWin(ex.id); else newWin({app:'pages',appId:'pages',pageSlug}, opts); return true; }
+    if (twinOpenApp(a, opts, o => openApp(a, o))) return true;   // wizard/twin-panels: Chats docks left, the Messenger slot app right
     // a layout placing the shell's opens (apps.routeOpens) puts an app where it shows apps (a desk given is stock's)
     if (a.url && a.kind !== 'chats' && opts.ws == null && !opts.fresh && window.WosSkinHost?.routeOpen?.('app', { id: a.id, path: opts.path || '' }, desk => openApp(a, { ...opts, ...(Number.isInteger(desk) && desktopVars.ws[desk] ? { ws: desk } : {}) }))) return true;
     if (a.id !== 'troubleshooter' && a.url && !opts.setupChecked && window.WosAppSetup)
@@ -214,10 +216,11 @@ window.WizCore.desktopParts.resize = function ({ APP, appAt, appOf, C, CHATS, cl
   function findWin(fn) {
     if (globalThis.WosSkinHost?.panelMode) return panelWins().find(fn) || null;
     const here = desktopVars.ws[desktopVars.cur].wins.map(id => desktopVars.W[id]).find(fn); if (here) return here;
-    return Object.values(desktopVars.W).find(w => w.id !== desktopVars.hud?.id && fn(w)) || null; // the heads-up chat is never reused as a desk window
+    return Object.values(desktopVars.W).find(w => w.id !== desktopVars.hud?.id && !twinHas(w.id) && fn(w)) || null; // the heads-up chat is never reused as a desk window
   }
   function openThread(sid, opts = {}) {
     if (!sid) return;
+    if (!opts.fresh && twinThread(sid)) return;   // wizard/twin-panels: every chat opens in the left panel
     // Any agent's thread opens in the main Chats window, without changing its list Focus.
     const mine = mainChats;
     let w = !opts.fresh && ((globalThis.WosSkinHost?.panelMode ? panelWins() : desktopVars.ws[desktopVars.cur].wins.map(id => desktopVars.W[id])).find(mine) || findWin(mine));
@@ -237,6 +240,7 @@ window.WizCore.desktopParts.resize = function ({ APP, appAt, appOf, C, CHATS, cl
   function newChat(opts = {}) {
     // ⌘Enter in an agent's Chats starts a chat with that agent; anywhere else, with the main agent.
     const f0 = focused();
+    if (!opts.fresh && !(f0?.app === 'chats' && f0.agent)) { const tw = twinNew(); if (tw) return tw; }   // wizard/twin-panels: in the left panel
     let w = !opts.fresh && (f0?.app === 'chats' ? f0 : (globalThis.WosSkinHost?.panelMode ? panelWins() : desktopVars.ws[desktopVars.cur].wins.map(id => desktopVars.W[id])).find(mainChats));
     if (!w) w = newWin({ app: 'chats', thread: null, ...(f0?.app === 'chats' && f0.focus ? { focus: { ...f0.focus } } : {}) }, opts);
     focusWin(w.id); CHATS.openNewDraft(w.id, '');
@@ -267,7 +271,7 @@ window.WizCore.desktopParts.resize = function ({ APP, appAt, appOf, C, CHATS, cl
         return { id: w.id, kind: w.app, appId: w.appId || '', desk: at, deskId: d?.id || null,
           title: winTitle(w), thread: w.thread || null, focused: front === w.id,
           tiled: !!d && (!d.mono || d.focus === w.id) && desktopVars.hud?.id !== w.id && !(globalThis.WosSkinHost?.panelMode && panelHas(w.id)),
-          visible: !!(desktopVars.hud?.open && desktopVars.hud.id === w.id) || !!(globalThis.WosSkinHost?.panelMode && panelHas(w.id))
+          visible: !!(desktopVars.hud?.open && desktopVars.hud.id === w.id) || twinShown(w.id) || !!(globalThis.WosSkinHost?.panelMode && panelHas(w.id))
             || !desktopVars.homeOpen && (at === desktopVars.cur || beside.has(w.id)) && (!d?.mono || d.focus === w.id),
         };
       });
@@ -319,6 +323,7 @@ window.WizCore.desktopParts.resize = function ({ APP, appAt, appOf, C, CHATS, cl
   function barHtml(w) {
     const a = appOf(w);
     if (globalThis.WosSkinHost?.panelMode && panelHas(w.id)) return panelBar(w, a);
+    if (twinHas(w.id)) return twinBar(w, a);
     if (desktopVars.hud?.id === w.id) return `<div class="wbar" data-drag title="Drag to move">${window.WosAgents.titlebar(w.agent || '', 'ic', 't')}
       <button data-wact="hud-home" title="Back to desktop 1 (${MOD}P)" aria-label="Back to desktop 1" aria-keyshortcuts="Alt+P">${DESK1_ICON}</button>
       <button data-wact="close" title="Close" aria-label="Close window">✕</button></div>`;

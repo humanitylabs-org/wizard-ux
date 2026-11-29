@@ -9,7 +9,7 @@
 'use strict';
 window.WizCore = window.WizCore || {};
 window.WizCore.desktopParts = window.WizCore.desktopParts || {};
-window.WizCore.desktopParts.pickany = function ({ $, C, chanPost, CHATS, chatsUpDown, closeCurrent, closePalette, closeSettings, closeUsage, closeVoiceMenu, commandVoice, desktopBack, desktopHost, desktopVars, dictate, dirFocus, escapeBack, fields, flipLight, focused, focusInside, focusWin, freshDesk, goHome, goWs, homeHtml, hudKey, hudPaint, IS_MAC, jumpBack, keyField, keyHints, leaveHome, listRows, listWin, LIVE, mainChats, MOD, moveDesk, moveWin, newChat, newDesktop, openChatsList, OUTBOX, paintBar, paintHome, pal, palToggle, panelHas, panelWins, reloadCurrent, reopenClosed, resizeFocused, restFocus, returnToSettings, settingsFocused, settingsView, speakScreen, stage, stepThread, stepWin, swapWin, syncChatsPane, talkNew, tapkeysLate, textField, toast, toggleKeys, toggleMono, toggleSettings, typing, usageEl, VOICE, voiceMenu, winEl, wsEl }) {
+window.WizCore.desktopParts.pickany = function ({ $, C, chanPost, CHATS, chatsUpDown, closeCurrent, closePalette, closeSettings, closeUsage, closeVoiceMenu, commandVoice, desktopBack, desktopHost, desktopVars, dictate, dirFocus, escapeBack, fields, flipLight, focused, focusInside, focusWin, freshDesk, goHome, goWs, homeHtml, hudKey, hudPaint, IS_MAC, jumpBack, keyField, keyHints, leaveHome, listRows, listWin, LIVE, mainChats, MOD, moveDesk, moveWin, newChat, newDesktop, openChatsList, OUTBOX, paintBar, paintHome, pal, palToggle, panelHas, panelWins, reloadCurrent, reopenClosed, resizeFocused, restFocus, returnToSettings, settingsFocused, settingsView, speakScreen, stage, stepThread, stepWin, swapWin, syncChatsPane, talkNew, tapkeysLate, textField, toast, toggleKeys, toggleMono, toggleSettings, twin, twinShown, typing, usageEl, VOICE, voiceMenu, winEl, wsEl }) {
   let LINKS; // late-bound: desktop.js declares these after the call, see bindLate
   /* ⌥G Pick anything (Miguel, 27 Oct 2026: "never touch the trackpad"): every visible button, link, field, app tile
    * and chat row on screen, the bar and same-origin app windows included, gets a letter chip. Type the letters
@@ -261,7 +261,7 @@ window.WizCore.desktopParts.pickany = function ({ $, C, chanPost, CHATS, chatsUp
     if (desktopVars.homeOpen) paintHome($('#desktopHome'), homeHtml(null));
     hudPaint();
   });
-  OUTBOX?.onChange(() => { if (desktopVars.homeOpen) paintHome($('#desktopHome'), homeHtml(null)); else if (!desktopVars.ws[desktopVars.cur].wins.length) { const h = wsEl(desktopVars.cur).querySelector('.home'); if (h) paintHome(h, homeHtml(desktopVars.cur)); } for (const id of [...desktopVars.ws[desktopVars.cur].wins, ...(desktopVars.hud?.open ? [desktopVars.hud.id] : [])]) { const w = desktopVars.W[id]; if ((w?.app === 'chats' || CHATS.isHosted(id)) && w.thread) { const el = stage.querySelector(`[data-chats="${id}"]`); if (el) CHATS.renderThread(w, el); } } });
+  OUTBOX?.onChange(() => { if (desktopVars.homeOpen) paintHome($('#desktopHome'), homeHtml(null)); else if (!desktopVars.ws[desktopVars.cur].wins.length) { const h = wsEl(desktopVars.cur).querySelector('.home'); if (h) paintHome(h, homeHtml(desktopVars.cur)); } for (const id of [...desktopVars.ws[desktopVars.cur].wins, ...(desktopVars.hud?.open ? [desktopVars.hud.id] : []), ...[twin.left].filter(twinShown)]) { const w = desktopVars.W[id]; if ((w?.app === 'chats' || CHATS.isHosted(id)) && w.thread) { const el = stage.querySelector(`[data-chats="${id}"]`); if (el) CHATS.renderThread(w, el); } } });
   /* Orb dump (wizard-ux issue 1588, on for everyone since wizard-ux issue 1778): an orb take to the main agent with no
    * thread, window or reply in front is offered to the router as a possible background task (the outbox asks with
    * accept_dump); on this shell that is the orb's idle take (talkNew, a new voice chat). If the box takes it: "Got it"
@@ -285,7 +285,7 @@ window.WizCore.desktopParts.pickany = function ({ $, C, chanPost, CHATS, chatsUp
     for (const id of Object.keys(desktopVars.W)) if ((desktopVars.W[id].app === 'chats' || CHATS.isHosted(id)) && desktopVars.W[id].thread === it.sessionId) setTimeout(() => desktopVars.W[id] && CHATS.loadThread(desktopVars.W[id], true), 1500);
   });
   // Open threads poll a little faster while Archimedes works.
-  setInterval(() => { if (document.hidden) return; for (const id of [...desktopVars.ws[desktopVars.cur].wins, ...(desktopVars.hud?.open ? [desktopVars.hud.id] : [])]) { const w = desktopVars.W[id]; if ((w?.app === 'chats' || CHATS.isHosted(id)) && w.thread && w.thread !== '__new__') CHATS.loadThread(w); } }, 4000);
+  setInterval(() => { if (document.hidden) return; for (const id of [...desktopVars.ws[desktopVars.cur].wins, ...(desktopVars.hud?.open ? [desktopVars.hud.id] : []), ...[twin.left].filter(twinShown)]) { const w = desktopVars.W[id]; if ((w?.app === 'chats' || CHATS.isHosted(id)) && w.thread && w.thread !== '__new__') CHATS.loadThread(w); } }, 4000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { LIVE?.refresh(); CHATS.markVisibleThreadsSeen(); } });
   return { dumpTake, log, onKey, bindLate: v => { if ('LINKS' in v) LINKS = v.LINKS; } };
 };
