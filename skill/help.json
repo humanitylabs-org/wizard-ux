@@ -443,6 +443,10 @@
     "wizard/install-agent-builds": {
       "help": "Apps I build install with one tap.",
       "where": "Settings › Appearance › Try new features › Install apps your agent builds"
+    },
+    "wizard/tg-list-header": {
+      "help": "Catch me up, Archived, search up top.",
+      "where": "Settings › Appearance › Try new features › Chats header like TG style"
     }
   },
   "screenOrder": [

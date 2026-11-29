@@ -171,6 +171,10 @@ window.WizCore.chatsParts.bind = function ({ activityClick, actSetOrder, AGS, al
     if (e.target.closest('[data-chreplyx]')) { saveDraft(id); KIT.drafts.setReply(draftKey(w), null); refreshReply(id); elOf(id)?.querySelector('.ch-compose textarea')?.focus({ preventScroll: true }); return true; }
     if (e.target.closest('[data-chnew]')) { const c = ch(id), text = (c.q || '').trim(); c.q = ''; c.focus = false; window.WizCore.chatSearch?.cancel(id); const o = owner(id); openNewDraft(o, '');
       if (text) { setDraft(o, text, []); setTimeout(() => { const ta = elOf(o)?.querySelector('.ch-compose textarea'); if (ta) { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); } }, 60); } return true; }
+    // TG style list header (wizard-ux issue 2082, switch wizard/tg-list-header): Catch me up starts a new chat that runs
+    // the built catch-up, the same one the new chat's Catch me up chip sends. A second tap within a few seconds is ignored.
+    if (e.target.closest('[data-chtgcatchup]')) { const o = owner(id); if (Date.now() < (chatVars.tgCatchUntil || 0)) return true; chatVars.tgCatchUntil = Date.now() + 5000;
+      openNewDraft(o, ''); if (W[o]?.thread === '__new__') void sendChat(o, 'catch me up', 'tapping Catch me up in the Chats header'); return true; }
     const dx = e.target.closest('[data-chdraftx]'); if (dx) { discardDraft(dx.dataset.chdraftx); renderChatList(w, elOf(id)); return true; }
     const dr = e.target.closest('[data-chdraft]'); if (dr) { openNewDraft(owner(id), dr.dataset.chdraft); return true; }
     if (e.target.closest('[data-chbsmore]')) { window.WizCore.chatSearch?.more(id); renderChatList(w, elOf(id)); return true; }
