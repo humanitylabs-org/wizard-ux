@@ -33,7 +33,8 @@
     "wizard/archive-hold",
     "wizard/feature-groups",
     "wizard/chat-avatars",
-    "wizard/single-agent-names"
+    "wizard/single-agent-names",
+    "wizard/tg-sizing"
   ],
   "defaults": [],
   "promotedDefaults": [],

@@ -375,6 +375,10 @@
       "help": "One agent: chats show no agent name.",
       "where": "Settings › Appearance › Try new features › No agent name on chats when you have one agent"
     },
+    "wizard/tg-sizing": {
+      "help": "Chats in TG style's sizes and bubbles.",
+      "where": "Settings › Appearance › Try new features › Chats sized like TG style"
+    },
     "wizard/chat-avatars": {
       "help": "Each chat shows an emoji for its subject.",
       "where": "Settings › Appearance › Try new features › Subject avatars in Chats"
