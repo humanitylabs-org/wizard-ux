@@ -373,7 +373,8 @@ window.WizCore.chatsParts.bind = function ({ activityClick, actSetOrder, AGS, al
       const m = t.closest('.ch-msgs .msg.u, .ch-msgs .msg.a');
       if (!m || !m.querySelector(':scope > .bub')?.contains(t) || !actsOf(m).length) return null;
       // Words already selected in this message: that selection's own menu (or the browser's) applies.
-      try { const s = window.getSelection(); if (s && !s.isCollapsed && s.rangeCount && m.contains(s.getRangeAt(0).commonAncestorContainer)) return null; } catch (_) {}
+      // A selection that only starts or ends here (it spans several messages) counts too.
+      try { const s = window.getSelection(); if (s && !s.isCollapsed && s.rangeCount && s.getRangeAt(0).intersectsNode(m)) return null; } catch (_) {}
       return m;
     };
     let hold = null, openedAt = 0;

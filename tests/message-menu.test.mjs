@@ -56,7 +56,7 @@ function harness({ tweaks = ID, selection = '' } = {}) {
       return n.kids.find(k => has(k, 'mmeta'))?.kids.find(b => b.attrs.sel === m[1]) || null;
     };
   }
-  const sel = { isCollapsed: !selection, rangeCount: selection ? 1 : 0, getRangeAt: () => ({ commonAncestorContainer: bubA }), removeAllRanges() { this.isCollapsed = true; } };
+  const sel = { isCollapsed: !selection, rangeCount: selection ? 1 : 0, getRangeAt: () => ({ intersectsNode: n => selection === 'across' ? n === msgA || n === msgU : n === msgA }), removeAllRanges() { this.isCollapsed = true; } };
   const ctx = {
     document: { documentElement: { dataset: { tweaks } }, elementFromPoint: () => bubA, createRange: () => ({ selectNodeContents() {} }) },
     window: { getSelection: () => sel, WosSelMenu: { hide() {} }, WosContextMenu: { isOpen: false, open: o => { opened.push(o); ctx.window.WosContextMenu.isOpen = true; } }, matchMedia: () => ({ matches: false }) },
@@ -86,8 +86,8 @@ test('a touch hold on your own message offers Reply and Select text', () => {
   assert.deepEqual(h.opened.map(o => [...o.items].map(i => i.label)), [['Reply', 'Select text']]);
 });
 
-test('switch off, a link, a reply button or words already selected: nothing opens', () => {
-  for (const [why, h, target] of [['off', harness({ tweaks: 'wizard/desktop-chats' }), 'bubA'], ['link', harness(), 'link'], ['reply button', harness(), 'rb'], ['selection', harness({ selection: 'venue' }), 'bubA']]) {
+test('switch off, a link, a reply button or words already selected (also across messages): nothing opens', () => {
+  for (const [why, h, target] of [['off', harness({ tweaks: 'wizard/desktop-chats' }), 'bubA'], ['link', harness(), 'link'], ['reply button', harness(), 'rb'], ['selection', harness({ selection: 'venue' }), 'bubA'], ['selection across two messages', harness({ selection: 'across' }), 'bubU']]) {
     const e = h.fire('contextmenu', { target: h.n[target], clientX: 1, clientY: 1, button: 2, pointerType: 'mouse' });
     assert.equal(h.opened.length, 0, why); assert.notEqual(e.prevented, true, `${why}: the page's own menu stays`);
   }
