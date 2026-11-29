@@ -33,7 +33,10 @@ const MSGS = sid => [
   { id: 3, session_id: sid, role: 'user', content: 'Yes please', timestamp: Date.now() / 1000 - 120 },
   { id: 4, session_id: sid, role: 'assistant', content: 'Last week you averaged 6 h 50 min, so last night was 22 minutes better.', timestamp: Date.now() / 1000 - 100 }];
 
-async function open(browser, desktop) {
+// Issue 2117: the owner's shared set (look.json) has the pair on and two members switched off himself (the header model
+// pill, dropped feature 2083, and the TG sizing), as on Miguel's phone. Those stay off while the pair is on.
+const LOOK = { version: 1, tweaks: { [ID]: { on: true, at: 5 }, 'wizard/header-model': { on: false, at: 9 }, 'wizard/tg-sizing': { on: false, at: 9 } } };
+async function open(browser, desktop, { look = null } = {}) {
   const ctx = await browser.newContext(desktop ? { viewport: { width: 1440, height: 900 }, serviceWorkers: 'block' } : { viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
   const errors = [], list = rows();
   await ctx.routeWebSocket('**/*', w => w.close());
@@ -46,6 +49,7 @@ async function open(browser, desktop) {
       if (!abs.startsWith(path.join(TREE, 'web') + path.sep) || !fs.existsSync(abs) || !fs.statSync(abs).isFile()) return r.fulfill({ status: 404, body: 'missing' });
       return r.fulfill({ body: fs.readFileSync(abs), contentType: mime(rel) });
     }
+    if (look && u.pathname === '/wizard/v1/pages/wizard-look/look.json') return m === 'PUT' ? r.fulfill({ json: { ok: true, version: 'v2' } }) : r.fulfill({ json: { text: JSON.stringify(look), version: 'v1' } });
     if (m !== 'GET' && m !== 'HEAD') return r.fulfill({ json: { ok: true } });
     if (u.pathname === '/wizard/hermes/api/sessions') return r.fulfill({ json: { object: 'list', data: list, has_more: false, limit: 100, offset: 0 } });
     const msgs = u.pathname.match(/^\/wizard\/hermes\/api\/sessions\/([^/]+)\/messages$/);
@@ -56,7 +60,7 @@ async function open(browser, desktop) {
     if (u.pathname === '/wizard/v1/setup') return r.fulfill({ json: { first_run: false, seen: true } });
     return r.fulfill({ json: {} });
   });
-  const mix = SWITCH ? { [ID]: true } : {};
+  const mix = SWITCH && !look ? { [ID]: true } : {};
   await ctx.addInitScript(({ desktop, mix }) => {
     if (window !== top) return;
     if (sessionStorage.getItem('qaBoot')) return; sessionStorage.setItem('qaBoot', '1');
@@ -132,9 +136,31 @@ async function scenario(browser, desktop) {
   finally { await ctx.close(); }
 }
 
+async function ownerOffs(browser) {
+  const label = 'phone/owner-offs';
+  const { ctx, page, errors } = await open(browser, false, { look: LOOK });
+  try {
+    const on = (id, want) => page.waitForFunction(([id, want]) => (document.documentElement.dataset.tweaks || '').split(' ').includes(id) === want, [id, want], { timeout: 20000 });
+    await on(ID, true);
+    await sleep(800);
+    const tw = await page.evaluate(() => (document.documentElement.dataset.tweaks || '').split(' '));
+    check(!tw.includes('wizard/header-model'), `${label}: the header model pill's own off wins (not worn)`, tw);
+    check(!tw.includes('wizard/tg-sizing'), `${label}: a member he switched off stays off while the pair is on`, tw);
+    check(BUNDLE.filter(id => id !== 'wizard/tg-sizing').every(id => tw.includes(id)), `${label}: the rest of the pair is worn`, { BUNDLE, tw });
+    await page.locator(`[data-chopen="${CHATS[6][0]}"]`).filter({ visible: true }).first().click();
+    await page.waitForFunction(() => [...document.querySelectorAll('.ch-msgs .msg.a .bub')].filter(n => n.getBoundingClientRect().height > 0).length >= 2, null, { timeout: 20000 });
+    await sleep(1000);
+    await page.screenshot({ path: path.join(OUT, 'phone-owner-offs-thread.png') });
+    const pill = await page.evaluate(() => [...document.querySelectorAll('.ch-head .ch-hmodel')].filter(n => n.getBoundingClientRect().width > 0).length);
+    check(pill === 0, `${label}: no model pill in the chat header`, pill);
+    check(errors.length === 0, `${label}: no page errors`, errors);
+  } catch (e) { check(false, `${label}: harness`, String(e.stack || e).split('\n').slice(0, 4).join(' | ')); try { await page.screenshot({ path: path.join(OUT, 'phone-owner-offs-error.png') }); } catch {} }
+  finally { await ctx.close(); }
+}
+
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.QA_CHROME || undefined, args: ['--no-sandbox'] });
-  try { await Promise.all([scenario(browser, false), scenario(browser, true)]); } finally { await browser.close(); }
+  try { await Promise.all([scenario(browser, false), scenario(browser, true), ...(SWITCH ? [ownerOffs(browser)] : [])]); } finally { await browser.close(); }
   fs.writeFileSync(path.join(OUT, `results-${SWITCH ? 'on' : 'off'}.json`), JSON.stringify({ tree: TREE, results }, null, 2));
   console.log(`${results.filter(r => r.ok).length} passed, ${failures.length} failed`);
   process.exitCode = failures.length ? 1 : 0;

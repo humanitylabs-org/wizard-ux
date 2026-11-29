@@ -26,6 +26,12 @@ window.WizCore.chatsParts.events = function ({ attOf, ch, CH, deferredOf, H, hol
     let wasTgh = tghOn();
     new MutationObserver(() => { const on = tghOn(); if (on === wasTgh) return; wasTgh = on; for (const id of Object.keys(CH)) if (W[id] && !W[id].thread) renderChats(W[id]); })
       .observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] });
+    // Inbox once (wizard-ux issue 2121, switch wizard/inbox-once with wizard/top-tabs): every list (any tab, also an
+    // empty one) repaints its title and Inbox section row when it takes effect or stops.
+    const onceOn = () => { try { const t = (document.documentElement.dataset.tweaks || '').split(' '); return t.includes('wizard/inbox-once') && t.includes('wizard/top-tabs'); } catch (_) { return false; } };
+    let wasOnce = onceOn();
+    new MutationObserver(() => { const on = onceOn(); if (on === wasOnce) return; wasOnce = on; for (const id of Object.keys(CH)) if (W[id] && !W[id].thread) renderChats(W[id]); })
+      .observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] });
     // Attention votes (wizard-ux issue 2112): an open thread shows or drops its vote line the moment the switch flips.
     const avOn = () => !!window.WizCore?.attentionVotes?.on?.();
     let wasAv = avOn();

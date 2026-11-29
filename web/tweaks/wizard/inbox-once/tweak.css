@@ -1,0 +1,7 @@
+/* Inbox once (wizard-ux issue 2121): with the top tabs on, the title bar is a smaller "Chats" (the tab row under it names
+ * the view and carries Inbox's count). .ch-tbar-once is drawn only while both switches are on. The ▾ switcher keeps its
+ * 44 px target: it reaches 4 px past the 36 px bar on each side instead of making the bar taller. */
+html[data-tweaks~="wizard/inbox-once"][data-tweaks~="wizard/top-tabs"] .ch-list > .ch-top.ch-tbar.ch-tbar-once:not(#_) { min-height: 36px; padding-top: 0; padding-bottom: 0; }
+html[data-tweaks~="wizard/inbox-once"][data-tweaks~="wizard/top-tabs"] .ch-list > .ch-tbar-once .ch-tbar-t { font-size: 1rem; }
+html[data-tweaks~="wizard/inbox-once"][data-tweaks~="wizard/top-tabs"] .ch-list > .ch-tbar-once .ch-tbar-t .ch-tbar-pick { margin-top: -4px; margin-bottom: -4px; }
+html[data-tweaks~="wizard/inbox-once"][data-tweaks~="wizard/top-tabs"] .ch-list > .ch-tbar-once .ch-tbar-b:not(#_) { width: 36px; height: 36px; }
