@@ -376,6 +376,10 @@
       "help": "A vote, not an action.",
       "where": "Settings › Appearance › Try new features › Didn't need me tap"
     },
+    "wizard/message-menu": {
+      "help": "Hold a message: Copy, Share, Reply.",
+      "where": "Settings › Appearance › Try new features › Message menu on long-press"
+    },
     "wizard/single-agent-names": {
       "help": "One agent: chats show no agent name.",
       "where": "Settings › Appearance › Try new features › No agent name on chats when you have one agent"

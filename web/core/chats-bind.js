@@ -352,6 +352,66 @@ window.WizCore.chatsParts.bind = function ({ activityClick, actSetOrder, AGS, al
     });
     bindGestures(root); bindPull(root);
     PW?.bind(root);
+    msgMenu(root);
+  }
+  /* Copy, Share and Reply in a message's own menu (wizard-ux issue 2122, switch wizard/message-menu, off). While the
+   * switch is on, the row under a message shows only its time (the buttons stay in the page, hidden until a keyboard
+   * focuses them: tweak.css) and a long-press (touch) or right-click (mouse) on the message opens WosContextMenu with
+   * exactly the buttons that message has, in their order. A choice clicks that same button, so what it does, for which
+   * agent and in which thread is unchanged (Reply's own rules still decide where Reply shows). Touch adds Select text:
+   * the long-press this takes over is how words get selected in a message today. Links, buttons (the agent's reply
+   * buttons too), media, fields and a selection already made keep their own press. */
+  const MSG_MENU = 'wizard/message-menu';
+  const MSG_ACTS = [['[data-mcopy]', 'Copy'], ['[data-mshare]', 'Share'], ['[data-mquote]', 'Reply']];
+  const MSG_SKIP = 'a[href], button, input, textarea, select, [contenteditable="true"], img, video, audio, canvas, svg, summary, [role="button"], .vnote, .ch-rb, .ch-choices, .ch-rcard';
+  function msgMenu(root) {
+    const on = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(MSG_MENU); } catch (_) { return false; } };
+    const actsOf = m => MSG_ACTS.map(([sel, label]) => [m.querySelector(`:scope > .mmeta > ${sel}`), label]).filter(([b]) => b);
+    // The message under a press: an owner or agent message in an open thread that has buttons to offer.
+    const msgAt = t => {
+      if (!on() || !t?.closest || t.closest(MSG_SKIP)) return null;
+      const m = t.closest('.ch-msgs .msg.u, .ch-msgs .msg.a');
+      if (!m || !m.querySelector(':scope > .bub')?.contains(t) || !actsOf(m).length) return null;
+      // Words already selected in this message: that selection's own menu (or the browser's) applies.
+      try { const s = window.getSelection(); if (s && !s.isCollapsed && s.rangeCount && m.contains(s.getRangeAt(0).commonAncestorContainer)) return null; } catch (_) {}
+      return m;
+    };
+    let hold = null, openedAt = 0;
+    const open = (m, x, y, touch) => {
+      const M = window.WosContextMenu; if (!M) return false;
+      try { window.getSelection()?.removeAllRanges(); } catch (_) {}
+      window.WosSelMenu?.hide?.(true);
+      const items = actsOf(m).map(([b, label]) => ({ label, action: () => { m.classList.remove('ch-mmenu-on'); b.click(); } }));
+      if (touch) items.push({ label: 'Select text', action: () => {
+        m.classList.remove('ch-mmenu-on');
+        const b = m.querySelector(':scope > .bub'); if (!b) return;
+        try { const r = document.createRange(); r.selectNodeContents(b); const s = window.getSelection(); s.removeAllRanges(); s.addRange(r); } catch (_) {}
+      } });
+      openedAt = Date.now(); vib(12);
+      m.classList.add('ch-mmenu-on');
+      M.open({ anchor: m, x, y: y + 8, label: m.classList.contains('u') ? 'Your message' : 'Message', items, onClose: () => m.classList.remove('ch-mmenu-on') });
+      return true;
+    };
+    const stop = () => { if (hold) { clearTimeout(hold.t); hold = null; } };
+    root.addEventListener('pointerdown', e => {
+      stop();
+      if (e.pointerType === 'mouse' || !e.isPrimary) return;
+      const m = msgAt(e.target); if (!m) return;
+      const x = e.clientX, y = e.clientY;
+      hold = { x, y, t: setTimeout(() => { hold = null; if (m.isConnected && msgAt(document.elementFromPoint(x, y)) === m) open(m, x, y, true); }, 500) };
+    }, true);
+    root.addEventListener('pointermove', e => { if (hold && Math.hypot(e.clientX - hold.x, e.clientY - hold.y) > 10) stop(); }, true);
+    for (const t of ['pointerup', 'pointercancel']) root.addEventListener(t, stop, true);
+    root.addEventListener('scroll', stop, true);
+    // Right-click, and the long-press Chrome on Android turns into a contextmenu event (its own text selection).
+    root.addEventListener('contextmenu', e => {
+      if (e.defaultPrevented) return; // a link's own menu (core/links.js) took it
+      const touch = !!window.WosContextMenu?.isOpen && Date.now() - openedAt < 1500;
+      if (touch && e.target.closest?.('.ch-mmenu-on')) { e.preventDefault(); try { window.getSelection()?.removeAllRanges(); } catch (_) {} return; } // the hold already opened it
+      const m = msgAt(e.target); if (!m) return;
+      e.preventDefault(); stop();
+      open(m, e.clientX, e.clientY, e.pointerType === 'touch' || (window.matchMedia?.('(pointer: coarse)').matches && !e.button));
+    });
   }
   /* Words from outside (dictation, a native shell) go in at the composer's cursor. */
   function insertText(id, text) {
