@@ -373,6 +373,10 @@
       "help": "Back on your send or an agent post.",
       "where": "Settings › Appearance › Try new features › Archive stays archived"
     },
+    "wizard/chat-avatars": {
+      "help": "Each chat shows an emoji for its subject.",
+      "where": "Settings › Appearance › Try new features › Subject avatars in Chats"
+    },
     "wizard/reply-card": {
       "help": "Long replies open with one card: Needs you, full summary, one Mark done, Show more.",
       "where": "Settings › Appearance › Try new features › One reply card"

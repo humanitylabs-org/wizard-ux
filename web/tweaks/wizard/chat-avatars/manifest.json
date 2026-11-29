@@ -1,0 +1,14 @@
+{
+  "id": "wizard/chat-avatars",
+  "name": "Subject avatars in Chats",
+  "version": "1.0.0",
+  "author": "wizard",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "issues": [
+    "humanitylabs-org/wizard-ux#2078"
+  ],
+  "description": "Every chat in the Chats list gets a coloured circle with an emoji for what it is about, like TG style (a heart for WHOOP or health, a money bag for Amex, a target for Sniper, a wizard for WizardOS), instead of the same agent logo on every row. A chat with its own tag emoji keeps it, an emoji you picked for a chat wins, and anything else gets a chat bubble."
+}

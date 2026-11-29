@@ -105,12 +105,55 @@ window.WizCore.chatsParts.inboxrows = function ({ actMark, actNeeds, actUnread, 
   // (Guarded: tests run slices of createChats in a bare vm without window.)
   try { window.WizCore.inboxRowsFacts = () => ({ ...ibFacts(), extra: rows => ibRecs({}, rows).length, recs: rows => ibRecs({}, rows) }); } catch (_) {}
   const ibSig = ag => `<span class="ch-ib-av ch-ib-ag" aria-hidden="true">${AGS()?.sigil?.(agentRec(ag)) || ''}</span>`;
-  // The avatar and sender line for a tag name, else the agent (Sent rows name their first tag the same way: issue 1814).
-  function ibTagFace(name, ag = AGS()?.defaultId?.() || 'hermes') {
-    const f = name ? chanFace(name) : null;
-    return { av: f && f.own ? `<span class="ch-ib-av" aria-hidden="true">${esc(f.emoji)}</span>` : ibSig(ag), from: f ? (f.label || name) : agentName(ag === (AGS()?.defaultId?.() || 'hermes') ? '' : ag) };
+  /* Subject avatars (wizard-ux issue 2078, switch wizard/chat-avatars, off): like TG style, a chat with no tag emoji of
+   * its own shows a tinted disc with an emoji for what it is about instead of the agent's icon, so the list is no
+   * longer a wall of identical circles. Same mapping as the TG style app (telegram web/tg-view.js avatar, web/app.js
+   * topics): the title's own leading emoji, else the first topic that matches the title (then the subject), else the
+   * shell's WosTopicEmoji (an emoji the owner chose for the chat, else its guess), else a chat bubble. The disc's colour
+   * comes from a hash of the chat's id, so a chat keeps its colour. Every agent kind gets the same avatar. */
+  const IB_AV_ID = 'wizard/chat-avatars';
+  const ibAvOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(IB_AV_ID); } catch (_) { return false; } };
+  const IB_AV_TINTS = ['#ff885e', '#ffcd6a', '#82b1ff', '#a0de7e', '#53edd6', '#72d5fd', '#e0a2f3'];
+  const IB_TOPICS = [
+    [/telegram/, '📨'], [/messenger|whatsapp|\bline\b|chat/, '💬'], [/mail|inbox|email/, '✉️'],
+    [/notes?\b|obsidian|wisdom/, '📝'], [/calendar|schedul|meeting/, '📅'], [/vespa|scooter|motorbike|mechanic/, '🛵'],
+    [/car\b|car-rental|rental|drive/, '🚗'], [/apartment|condo|house|rent\b|viewing|home\b/, '🏢'],
+    [/visa|passport|immigration|embassy/, '🛂'], [/trip|travel|flight|tokyo|japan/, '✈️'],
+    [/money|bank|budget|finance|card|tax|invoice|pay|amex/, '💰'], [/health|whoop|oura|sleep|garmin|fitbit|workout|gym/, '❤️'],
+    [/music|spotify|playlist/, '🎵'], [/podcast/, '🎙️'], [/video|defleur|movie|film|youtube/, '🎬'],
+    [/news/, '📰'], [/backup|storage|disk/, '💾'], [/wingman|student|course|academy|teach/, '🎓'],
+    [/sniper|kakao|scan/, '🎯'], [/marketplace|second.?hand|sell|buy|shop|lazada|grab/, '🛍️'],
+    [/food|usuals|restaurant|meal/, '🍜'], [/smart home|home assistant|lights?\b/, '💡'],
+    [/contact|crm|carlos|client|customer/, '👥'], [/tracker|board|builder|pipeline|release/, '📋'],
+    [/phone|android|iphone|pixel/, '📱'], [/voice|transcri|dictation/, '🎤'], [/search|research/, '🔎'],
+    [/browser|web\b|website|cloudflare|domain/, '🌐'], [/security|secret|password|key\b/, '🔐'],
+    [/wizard|desktop|app\b|apps\b|skin|look/, '🧙'],
+  ];
+  const ibHash = v => { let h = 0; for (const c of String(v)) h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h); };
+  // `x`: { id, title, subject, preview } of a chat, a send or a background task.
+  function ibSubjectEmoji(x) {
+    const lead = String(x.title || '').match(/^\s*(\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic})*)/u);
+    if (lead) return lead[1];
+    for (const src of [x.title, x.subject]) {
+      const t = String(src || '').toLowerCase(); if (!t) continue;
+      for (const [re, e] of IB_TOPICS) if (re.test(t)) return e;
+    }
+    try { return window.WosTopicEmoji?.get?.(`thread:${x.id}`, [x.subject, x.title, x.preview].filter(Boolean).join(' ')) || '💬'; } catch (_) { return '💬'; }
   }
-  function ibFace(s) { return ibTagFace(ibTags(s)[0]?.name, rowAgent(s)); }
+  function ibSubjectAv(x) {
+    const tint = IB_AV_TINTS[ibHash(x.id || x.title || '') % IB_AV_TINTS.length];
+    return `<span class="ch-ib-av ch-ib-subj" style="--ch-ib-tint:${tint}" aria-hidden="true" data-chat-avatar>${esc(ibSubjectEmoji(x))}</span>`;
+  }
+  const ibSubjOf = s => s ? { id: s.id, title: s.title, subject: s.attention?.subject, preview: s.preview } : null;
+  // The list repaints when the switch flips (wos:experience fires once data-tweaks holds the new choice).
+  try { let was = ibAvOn(); window.addEventListener?.('wos:experience', () => { const on = ibAvOn(); if (on !== was) { was = on; ibRepaintAll(); } }); } catch (_) {}
+  // The avatar and sender line for a tag name, else the agent (Sent rows name their first tag the same way: issue 1814).
+  // `subj` (switch wizard/chat-avatars on): the chat's subject avatar replaces the agent's icon.
+  function ibTagFace(name, ag = AGS()?.defaultId?.() || 'hermes', subj = null) {
+    const f = name ? chanFace(name) : null;
+    return { av: f && f.own ? `<span class="ch-ib-av" aria-hidden="true">${esc(f.emoji)}</span>` : subj && ibAvOn() ? ibSubjectAv(subj) : ibSig(ag), from: f ? (f.label || name) : agentName(ag === (AGS()?.defaultId?.() || 'hermes') ? '' : ag) };
+  }
+  function ibFace(s) { return ibTagFace(ibTags(s)[0]?.name, rowAgent(s), ibSubjOf(s)); }
   function ibMark(m) {
     return m === 'working' ? '<span class="ch-ib-mk"><i class="ch-spin" role="img" aria-label="Working"></i></span>'
       : m === 'needs' ? '<span class="ch-ib-mk"><i class="ch-chan-dot" role="img" aria-label="Needs you"></i></span>'
@@ -155,7 +198,7 @@ window.WizCore.chatsParts.inboxrows = function ({ actMark, actNeeds, actUnread, 
       after: `<button type="button" class="ch-ib-arch" data-chibarch="${esc(s.id)}" aria-label="Archive: ${esc(s.title || 'New chat')}" title="Archive">${IB_ARCH_SVG}</button>`, cur: !!chatVars.rowCur && chatVars.rowCur === s.id });
   }
   function ibRecRow(r) {
-    return ibRow({ key: `ibrec:${esc(r.id)}`, cls: ' needs', open: `data-chrunopen="${esc(r.thread)}"`, tip: 'Open thread', av: ibSig(r.agent),
+    return ibRow({ key: `ibrec:${esc(r.id)}`, cls: ' needs', open: `data-chrunopen="${esc(r.thread)}"`, tip: 'Open thread', av: ibAvOn() ? ibSubjectAv({ id: r.thread, title: r.title, preview: r.ask }) : ibSig(r.agent),
       from: esc(agentName(r.agent === (AGS()?.defaultId?.() || 'hermes') ? '' : r.agent)), time: esc(r.updatedAt ? ago(new Date(r.updatedAt).toISOString()) : ''),
       title: esc(r.title || 'Background task'), mark: ibMark('needs'), line: `${r.failed ? '<em class="att failed">Failed:</em> ' : ''}${esc(clip(r.ask || '', 160))}`,
       after: `<button type="button" class="ch-ib-arch" data-chibrec="${esc(r.id)}" aria-label="Archive: ${esc(r.title || 'Background task')}" title="Archive">${IB_ARCH_SVG}</button>` });

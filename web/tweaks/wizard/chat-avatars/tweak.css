@@ -1,0 +1,2 @@
+/* Subject avatars in Chats (wizard-ux issue 2078): TG style's soft tinted disc behind the chat's subject emoji. */
+html[data-tweaks~="wizard/chat-avatars"] .ch-ib-av.ch-ib-subj { background: color-mix(in srgb, var(--ch-ib-tint, #82b1ff) 26%, transparent); font-size: 1.5rem; line-height: 1; }
