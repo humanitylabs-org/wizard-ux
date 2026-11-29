@@ -13,7 +13,7 @@ import { cascade } from './fixtures/mini-css.mjs';
 const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const ID = 'wizard/header-actions';
 function core(on) {
-  const ctx = vm.createContext({ document: { documentElement: { dataset: { tweaks: on ? `miguel/archive-top ${ID}` : 'miguel/archive-top' } } } });
+  const ctx = vm.createContext({ document: { documentElement: { dataset: { tweaks: on ? `wizard/archive-hold ${ID}` : 'wizard/archive-hold' } } } });
   ctx.window = ctx;
   vm.runInContext(read('web/core/chats-threadacts.js'), ctx);
   return ctx;
@@ -87,7 +87,7 @@ test('the switch: a listed, linked tweak; list rows lose only their Archive icon
   // the package's real style sheet on a list with an Inbox row and an Archived row, switch on and off
   const sheet = read('web/core/chats.css') + '\n' + read('web/tweaks/wizard/header-actions/tweak.css');
   for (const on of [true, false]) {
-    const d = createDocument(); d.documentElement.setAttribute('data-tweaks', on ? ID : 'miguel/archive-top');
+    const d = createDocument(); d.documentElement.setAttribute('data-tweaks', on ? ID : 'wizard/archive-hold');
     d.body.innerHTML = '<div class="ch-list"><div class="ch-row-wrap ch-ib-wrap"><button class="ch-row ch-ib-row"></button><button class="ch-ib-arch" data-chibarch="s1"></button></div>'
       + '<div class="ch-row-wrap ch-ib-wrap"><button class="ch-row ch-ib-row"></button><button class="ch-ib-arch ch-ib-restore" data-chibrestore="s2"></button></div></div>';
     const arch = cascade(d.querySelector('[data-chibarch]'), sheet), restore = cascade(d.querySelector('[data-chibrestore]'), sheet);

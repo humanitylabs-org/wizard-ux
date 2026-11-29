@@ -1,8 +1,10 @@
-// Archive is the last Chats section again on desktop and phone (James, 6 Nov 2026); Miguel's "Archive on top" tweak
-// (miguel/archive-top) is the only way to put it first. The JS renders the real list; qa-archive-top.cjs renders it in a browser.
+// Archive is the last Chats section on desktop and phone (James, 6 Nov 2026). Miguel's "Archive on top" switch
+// (miguel/archive-top) that put it first was dropped and removed (wizard-ux issue 2072): nothing moves Archive up now,
+// and a saved choice for it is cleared. The JS renders the real list; qa-archive-top.cjs renders it in a browser.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
+import vm from 'node:vm';
 import { listFixture, sectionKeys } from './fixtures/chats-list-render.mjs';
 import { withWebParts } from './fixtures/web-parts.mjs';
 import { createDocument } from './fixtures/mini-dom.mjs';
@@ -44,28 +46,36 @@ test('stock Chats CSS: By status orders Archive last, and no skin moves it up', 
   for (const d of skins) assert.ok(lastIsArchive(sectionOrders({ sheets: [`web/skins/${d}/skin.css`], skin: d }).orders), `${d} leaves Archive's position alone`);
 });
 
-test('archive-top tweak: still puts Archive first, and stays opt-in', async () => {
-  const sheets = ['web/tweaks/miguel/archive-top/tweak.css'];
-  for (const status of [true, false]) {
-    const on = sectionOrders({ status, sheets, tweaks: 'wizard/unified-inbox miguel/archive-top' });
-    assert.ok(Object.entries(on.orders).every(([k, v]) => k === 'archive' || on.orders.archive < v), `${status ? 'By status' : 'By day'}: Archive first`);
-    assert.equal(on.scroll.display, 'flex', 'a flex column, so order applies'); assert.equal(on.scroll['flex-direction'], 'column');
-    const off = sectionOrders({ status, sheets, tweaks: 'wizard/unified-inbox miguel/archive-topper' });
-    assert.ok(status ? lastIsArchive(off.orders) : off.orders.archive === 0, 'only with the switch on');
-  }
+test('Archive on top is gone: no switch, no package, no help entry, and its old id moves nothing', async () => {
+  const ID = 'miguel/archive-top', cat = JSON.parse(read('web/tweaks/catalog.json'));
+  assert.ok(!cat.tweaks.includes(ID) && !(cat.defaults || []).includes(ID), 'not in the catalog');
+  assert.equal(existsSync(new URL('web/tweaks/miguel/archive-top', root)), false, 'no package');
+  const miguel = JSON.parse(read('web/tweaks/miguel/profile.json'));
+  assert.ok(!miguel.tweaks.includes(ID) && !miguel.off.includes(ID), "not in Miguel's profile");
+  const help = JSON.parse(read('skill/help.json'));
+  assert.ok(!Object.values(help).some(g => g && typeof g === 'object' && Object.hasOwn(g, ID)), 'no help entry');
   const { E } = experienceRuntime(); await E.refresh();
-  assert.equal((await E.defaults())['miguel/archive-top'], false, 'not a default');
+  assert.equal(E.state.tweaks.find(t => t.id === ID), undefined, 'not offered under Try new features');
+  // an <html data-tweaks> still naming the old id (a stale page) leaves Archive last in By status and By day
+  for (const status of [true, false]) {
+    const old = sectionOrders({ status, tweaks: 'wizard/unified-inbox miguel/archive-top' });
+    assert.ok(status ? lastIsArchive(old.orders) : old.orders.archive === 0, `${status ? 'By status' : 'By day'}: Archive not moved up`);
+  }
 });
 
-test('AI apps layout: Archive last in the desktop sidebar and phone drawer; first only with archive-top', async () => {
-  const { SECTIONS, sectionsFor, archiveTop } = await import(new URL('web/layouts/ai-apps/parts.js', root).href);
+test('a saved Archive on top choice is cleared from the device, other switches kept', () => {
+  const store = new Map([['wos.skin-tweaks.v1', JSON.stringify({ version: 1, off: {}, preset: 'none', mix: { 'miguel/archive-top': true, 'miguel/send-and-go': true } })]]);
+  const w = { WosSkinHost: { personalState: { ready: false }, tweakState: [], loadTweaks: async () => {} }, WosSkin: { current: 'nebula', familyOf: () => 'wizard' }, addEventListener() {}, dispatchEvent() {} };
+  vm.runInNewContext(read('web/core/experience.js'), { window: w, Event, URL, AbortSignal, setTimeout() {},
+    document: { baseURI: 'https://wizard.test/wizard-os-home/', addEventListener() {} },
+    localStorage: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) }, fetch: async () => ({ ok: false }) });
+  assert.deepEqual(JSON.parse(store.get('wos.skin-tweaks.v1')).mix, { 'miguel/send-and-go': true });
+});
+
+test('AI apps layout: Archive is always the last section', async () => {
+  const { SECTIONS } = await import(new URL('web/layouts/ai-apps/parts.js', root).href);
   assert.deepEqual(SECTIONS.map(x => x[0]), ['working', 'snoozed', 'ready', 'archive']);
-  const html = t => ({ dataset: { tweaks: t } });
-  assert.deepEqual(sectionsFor(html('wizard/unified-inbox')).map(x => x[0]), ['working', 'snoozed', 'ready', 'archive']);
-  assert.deepEqual(sectionsFor(html('wizard/unified-inbox miguel/archive-top')).map(x => x[0]), ['archive', 'working', 'snoozed', 'ready']);
-  assert.equal(archiveTop(html('miguel/archive-topper')), false, 'exact tweak id only');
-  assert.equal(archiveTop(null), false);
-  // the phone drawer draws sectionsFor(root): ai-apps-view.test.mjs ('archive-top: Archive first') runs it; the desktop
+  // the phone drawer draws SECTIONS (ai-apps-view.test.mjs runs it, with the old id on <html> too); the desktop
   // sidebar's sections are the pane's shared Chats list since wizard-ux issue 1966 (below)
   assert.deepEqual(await deskSections('wizard/unified-inbox'), [], 'desktop: no sections of the sidebar\'s own');
 });
@@ -79,9 +89,9 @@ async function deskSections(tweaks) {
 }
 
 // The desktop sidebar's Working, Inbox, Snoozed and Archived are the pane's shared Chats list since wizard-ux issue 1966
-// (one design with the phone): archive-top orders them there exactly as on the phone's Chats list; the sidebar draws no
-// sections of its own, with or without it.
-test('AI apps desktop sidebar: no sections of its own with or without archive-top (the shared list orders them, issue 1966)', async () => {
+// (one design with the phone): Archive last there exactly as on the phone's Chats list; the sidebar draws no sections
+// of its own, also with the removed archive-top id left on <html>.
+test('AI apps desktop sidebar: no sections of its own (the shared list orders them, issue 1966)', async () => {
   assert.deepEqual(await deskSections('wizard/unified-inbox'), []);
   assert.deepEqual(await deskSections('wizard/unified-inbox miguel/archive-top'), []);
 });

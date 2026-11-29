@@ -331,14 +331,11 @@
     "miguel/machines-home": {
       "where": "Settings › Appearance › Try new features › Machines on Home"
     },
-    "miguel/archive-top": {
-      "where": "Settings › Appearance › Try new features › Archive on top"
-    },
     "miguel/reply-summary": {
       "where": "Settings › Appearance › Try new features › Short answer first; its options show under it when on"
     },
     "miguel/now-playing": {
-      "help": "Moving bars on a playing app's icon in the AI apps view; tap them to pause. Option+P pauses or plays the last one.",
+      "help": "Moving bars on the icon of an app playing audio or video; tap them to pause. Option+P pauses or plays on desktop.",
       "where": "Settings › Appearance › Try new features › Now playing"
     },
     "miguel/calm-offline": {
@@ -377,6 +374,10 @@
     "wizard/header-actions": {
       "help": "Archive and Snooze at an open chat's top right, not on each row.",
       "where": "Settings › Appearance › Try new features › Archive and Snooze at the top"
+    },
+    "wizard/chat-avatars": {
+      "help": "Each chat shows an emoji for its subject.",
+      "where": "Settings › Appearance › Try new features › Subject avatars in Chats"
     },
     "wizard/reply-card": {
       "help": "Long replies open with one card: Needs you, full summary, one Mark done, Show more.",
@@ -501,7 +502,7 @@
     },
     "chats:archive": {
       "name": "Chats › Archive",
-      "help": "Chats you archived (or done notifications); Restore brings one back. Archive on top moves it first."
+      "help": "Chats you archived (or done notifications); Restore brings one back. Archive is always the last section."
     },
     "chats:drafts": {
       "name": "Chats › Drafts",
@@ -620,6 +621,7 @@
     "Why would I want private AI?": "Claude and ChatGPT keep what you send on their servers; private AI runs in sealed hardware (Tinfoil) that nobody else, not even us, can see into. Settings › Privacy › Why it matters."
   },
   "retired": {
+    "Archive on top": "removed: Archive is always the last Chats section.",
     "Phone media player": "on for everyone: Music and Podcasts play through the phone's lock-screen player.",
     "Chat replies as Chats notifications": "on for everyone: Android chat replies come under Chats; tap opens the chat.",
     "New chat quick links": "on for everyone: a new chat shows Catch me up, What's waiting on me and Plan my day; one tap sends it.",

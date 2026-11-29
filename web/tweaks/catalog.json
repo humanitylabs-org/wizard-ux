@@ -11,7 +11,6 @@
     "miguel/send-and-go",
     "miguel/snooze-someday",
     "miguel/machines-home",
-    "miguel/archive-top",
     "miguel/reply-summary",
     "miguel/now-playing",
     "miguel/calm-offline",
@@ -33,6 +32,7 @@
     "wizard/reply-card-buttons",
     "wizard/archive-hold",
     "wizard/feature-groups",
+    "wizard/chat-avatars",
     "wizard/header-actions"
   ],
   "defaults": [],

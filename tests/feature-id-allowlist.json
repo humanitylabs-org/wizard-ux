@@ -136,6 +136,8 @@
   "web/core/chat-power.js:photos": 1,
   "web/core/chat-topic-emojis-data.js:shopping": 14,
   "web/core/chat-topic-emojis.js:wisdom": 1,
+  "web/core/chats-inboxrows.js:usuals": 1,
+  "web/core/chats-inboxrows.js:wisdom": 1,
   "web/core/chats-attach.js:Photos": 1,
   "web/core/chats-attach.js:photos": 2,
   "web/core/chats-pull.js:Photos": 1,
