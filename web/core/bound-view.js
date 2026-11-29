@@ -107,13 +107,18 @@
      const preview = () => {
        const box = card?.querySelector('.lpk-pv'), url = mine.p.url || mine.p.appUrl || '';
        if (!box || !url || box.firstChild) return;
-       const f = doc.createElement('iframe'); f.src = url; f.tabIndex = -1; f.title = 'Preview'; f.setAttribute('sandbox', 'allow-same-origin allow-scripts'); f.setAttribute('allow', "geolocation 'none'; camera 'none'; microphone 'none'"); f.setAttribute('loading', 'lazy');
+       const f = doc.createElement('iframe'); f.src = url; f.tabIndex = -1; f.title = 'Preview'; // under the browser boundary an app's page never gets the shell's origin here either (no allow-same-origin)
+       const B = window.WizBrowserBoundary, own = !B?.enabled || B.frameAttributes(url, app || undefined) === '';
+       f.setAttribute('sandbox', own ? 'allow-same-origin allow-scripts' : 'allow-scripts'); f.setAttribute('allow', "geolocation 'none'; camera 'none'; microphone 'none'"); f.setAttribute('loading', 'lazy');
        box.appendChild(f);
      };
      card.onpointerenter = preview; card.onfocusin = preview;
      doc.body.appendChild(card);
    }
-   doc?.defaultView?.addEventListener?.('wos:tweak-choice', () => { if (!peekOn()) hide(); });
+   // the switch turned off: the card goes once the root's tweaks list no longer names it (wos:tweak-choice fires before)
+   const offCheck = () => { if (card && !peekOn()) hide(); };
+   try { new MutationObserver(offCheck).observe(doc.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] }); }
+   catch (_) { doc?.defaultView?.addEventListener?.('wos:tweak-choice', () => setTimeout(offCheck, 0)); }
    return { show, hide, get current() { return cur ? { wid: cur.wid, key: cur.key } : null; } };
  }
  window.WosBoundView = { target, create, feedback, peekCard, peekOn, badge: w => w.from?.sid ? `<span class="rv-tag" title="Feedback goes to ${window.WizCore.esc(w.from.title || w.from.sid)}">Review</span>` : '' };

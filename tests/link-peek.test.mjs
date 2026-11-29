@@ -81,3 +81,35 @@ test('the card hides when its thread has no link any more or is closed', () => {
   const t = setup(); t.B.shown('c1', t.el); t.hidden.length = 0;
   t.B.shown('c1', null); assert.deepEqual(t.hidden, ['c1']);
 });
+
+// The card itself (peekCard) on a tiny fake document: the hover preview keeps the browser boundary, and turning the
+// switch off removes the card once the root's tweaks list changes (Codex review on PR 2139).
+function cardDoc({ boundary, tweaks = 'wizard/link-peek' }) {
+  const made = [], observers = [];
+  const node = tag => { const n = { tag, attrs: {}, children: [], firstChild: null, setAttribute(k, v) { this.attrs[k] = String(v); }, getAttribute(k) { return this.attrs[k]; },
+    appendChild(c) { this.children.push(c); this.firstChild = this.children[0]; c.parent = this; }, remove() { this.removed = true; } };
+    if (tag === 'aside') { n.box = node('div'); n.querySelector = sel => sel === '.lpk-pv' ? n.box : null; }
+    made.push(n); return n; };
+  const root = { dataset: { tweaks } };
+  const doc = { documentElement: root, body: node('body'), createElement: node, defaultView: {} };
+  const ctx = { URL, location: { href: 'https://wizard.test/wizard-os-home/', origin: 'https://wizard.test' }, setTimeout,
+    MutationObserver: class { constructor(fn) { this.fn = fn; observers.push(this); } observe() {} }, document: doc,
+    window: { WizCore: { deeplink: null, esc: v => String(v) }, ...(boundary ? { WizBrowserBoundary: { enabled: true, frameAttributes: (u) => u.startsWith('/wizard-os-home/') ? '' : 'sandbox="allow-scripts"' } } : {}) } };
+  vm.runInNewContext(src, ctx);
+  const P = ctx.window.WosBoundView.peekCard({ doc });
+  return { P, doc, root, made, flip: () => observers.forEach(o => o.fn()) };
+}
+test('hover preview: same-origin without the boundary; an app page under the boundary never gets the shell origin', () => {
+  for (const [boundary, url, want] of [[false, '/reports/x/', 'allow-same-origin allow-scripts'], [true, '/reports/x/', 'allow-scripts'], [true, '/wizard-os-home/views/a.html', 'allow-same-origin allow-scripts']]) {
+    const d = cardDoc({ boundary }); d.P.show('c1', { key: 'k', url, app: 'reports', title: 'R', open() {}, dismiss() {} });
+    const card = d.doc.body.children[0]; card.onpointerenter();
+    const f = card.box.children[0];
+    assert.equal(f.tag, 'iframe'); assert.equal(f.src, url); assert.equal(f.getAttribute('sandbox'), want, `${boundary} ${url}`);
+    assert.match(f.getAttribute('allow'), /geolocation 'none'/);
+  }
+});
+test('switch turned off: the card goes once the root no longer names it', () => {
+  const d = cardDoc({}); d.P.show('c1', { key: 'k', url: '/r/', app: '', title: 'R', open() {}, dismiss() {} });
+  const card = d.doc.body.children[0]; d.flip(); assert.ok(!card.removed, 'still on: stays');
+  d.root.dataset.tweaks = 'wizard/unified-inbox'; d.flip(); assert.ok(card.removed, 'off: gone'); assert.equal(d.P.current, null);
+});
