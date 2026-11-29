@@ -126,7 +126,7 @@ const SKINS=[{id:'nebula',css:''},{id:'obsidian-light',css:'/wizard-os-home/skin
    // Escape and Cancel leave everything untouched and return to the app page.
    st.mode='success'; await openReview(); await f.locator('#sheet [data-remove-confirm]').waitFor();
    const review=await f.locator('#sheet').innerText();
-   assert.match(review,/Remove Ledger\?/); assert.match(review,/Ledger and its app data on this Wizard will be deleted/);
+   assert.match(review,/Remove Ledger\?/); assert.match(review,/Ledger will be removed\. Its data on this Wizard is kept/);
    assert.match(review,/Reports uses Ledger and may stop working/); assert.match(review,/1 earlier backup is kept/);
    assert.equal(await f.evaluate(()=>document.activeElement?.className),'rm-cancel','focus starts on Cancel');
    await shot('remove-review'); await noOverflow('review');
