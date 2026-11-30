@@ -60,6 +60,7 @@
     "wizard/human-handoff",
     "wizard/settings-home",
     "wizard/attention-triage",
+    "wizard/hermes-promotion-updates",
     "wizard/tags-when-added"
   ],
   "defaults": [],

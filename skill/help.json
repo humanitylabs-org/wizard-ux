@@ -89,7 +89,7 @@
       }
     },
     "look": {
-      "help": "Skin: pick a skin (a whole look) and a color; + New skin makes your own (name, base skin, color, tweaks), which the agent can change ('change my <name> skin so…'); yours show here with Edit with your Wizard and Remove skin. Some skins add Mode (Dark/Light) and Background (plain, pictures or your image).",
+      "help": "Skin: pick a skin (a whole look) and one of its colors; + New skin makes your own (name, base skin, color, tweaks), which the agent can change ('change my <name> skin so…'); yours show here with Edit with your Wizard and Remove skin. Some skins add Mode (Dark/Light) and Background (plain, pictures or your image).",
       "controls": {
         "Skin": null,
         "Colors": "the colors of the chosen skin",
@@ -212,7 +212,7 @@
       }
     },
     "phones": {
-      "help": "Device access: connect a phone or another device (scan the QR code with the Wizard app; Tailscale, private and free). Your devices: those on your Tailscale account, online or not; remove them on Tailscale's site. Turn off device access disconnects this Wizard from Tailscale (asks first; chats stay).",
+      "help": "Device access: connect a phone or another device (scan the QR code with the Wizard app; Tailscale, private and free). Your devices: those on your Tailscale account, online or not; remove them on Tailscale's website. Turn off device access disconnects from Tailscale (asks first; chats stay).",
       "controls": {
         "Device access": null,
         "Your devices": null,
@@ -254,7 +254,7 @@
       }
     },
     "updates": {
-      "help": "WizardOS (server): version and status. Updates: Automatic installs at night, not mid-chat; Ask me waits for Install. Channel: For everyone (tested 3 days) or For testers (every release, plus Try new features). A ready update shows Install atop Settings. Wizard for Mac: its version, Check for updates, Update and restart or Download.",
+      "help": "WizardOS (server): version and status. Updates: Automatic installs at night, not mid-chat; Ask me waits for Install. Channel: For everyone (tested 3 days) or For testers (every release + Try new features). A ready update shows Install atop Settings. Wizard for Mac: its version, Check for updates, Update and restart, Download.",
       "controls": {
         "WizardOS (server) {version}": "the installed server version",
         "Updates": null,
@@ -303,7 +303,7 @@
       }
     },
     "assistant": {
-      "help": "Assistant: Wizard Everywhere puts a floating Wizard button over your other apps (tap to talk, drag to move; Android asks to allow display over apps); Voice typing & screenshots lets the orb type into any app; Side button: hold the phone's side button to talk, even when locked.",
+      "help": "Assistant: Wizard Everywhere puts a floating Wizard button over your other apps (tap to talk, drag to move; Android asks to let it display over apps); Voice typing & screenshots lets the orb type into any app; Side button: hold it to talk, even when locked.",
       "when": "Android app",
       "controls": {
         "Assistant": null,
@@ -517,6 +517,10 @@
       "where": "Settings › Appearance › Try new features › Agent does Google setup",
       "help": "You sign in on your phone."
     },
+    "wizard/hermes-promotion-updates": {
+      "help": "Agent engine follows.",
+      "where": "Settings › Appearance › Try new features › Approved Hermes on update"
+    },
     "wizard/attention-triage": {
       "help": "Hourly ping, urgent only between.",
       "where": "Settings › Appearance › Try new features › Inbox: the 3 things that matter now"
@@ -676,7 +680,7 @@
     },
     "layout:ai-apps": {
       "name": "AI apps view (desktop)",
-      "help": "Standard desktop. Left: the chats sidebar (Wizard switcher, search ⌥K, ◫ folds it ⌥L, Settings cog, + New chat below). Middle: open chat, message box, model, orb. Right: the Apps column (pinned apps, open apps, + Add an app, Tidy). ⌥1–⌥0 pick an app, ⌥W closes, ⌥R folds the column, ⌥H hides both sides."
+      "help": "Standard desktop. Left: chats sidebar (Wizard switcher, search ⌥K, ◫ folds it ⌥L, Settings cog, + New chat). Middle: open chat, message box, model, orb. Right: Apps column (pinned, open, + Add an app, Tidy). ⌥1–⌥0 pick an app, ⌥W closes, ⌥R folds the column, ⌥H hides both sides."
     },
     "layout:apps": {
       "name": "Apps view",

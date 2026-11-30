@@ -1,0 +1,16 @@
+{
+  "id": "wizard/hermes-promotion-updates",
+  "name": "Approved Hermes on update",
+  "version": "1.0.0",
+  "author": "wizard",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "issues": [
+    "humanitylabs-org/wizard-app-manager#1185"
+  ],
+  "filed_by": "Jan",
+  "description": "An ordinary WizardOS update (Update now or Automatic) also moves this box's agent engine (the hermes-agent app) to the Hermes the release pins, once that Hermes is an approved promotion in the shared Hermes lock (seven-day age, canary, rollback, James's approval). A frozen lock leaves it as it is, and the update waits for running agent work first. The App Manager (wam/hermes_promotion.py) reads it. Nothing on screen changes.",
+  "area": "behind-the-scenes"
+}
