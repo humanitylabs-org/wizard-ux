@@ -9,7 +9,7 @@
 'use strict';
 window.WizCore = window.WizCore || {};
 window.WizCore.appParts = window.WizCore.appParts || {};
-window.WizCore.appParts.back = function ({ $, $$, agentWin, appVars, CHATS, closeMenu, closeOverview, closeReviewCoach, closeSheets, closeWin, deskOf, frameNav, goDesk, HOME, openSettings, pauseCommandCapture, save, selfPop, setFull, setZen, toast, txHide, V, winEl }) {
+window.WizCore.appParts.back = function ({ $, $$, agentWin, appVars, CHATS, closeMenu, closeOverview, closeReviewCoach, closeSheets, closeWin, deskOf, frameNav, goDesk, HOME, openChat, openSettings, pauseCommandCapture, save, selfPop, setFull, setZen, toast, txHide, V, winEl }) {
   const watchers = new Set();
   const phoneBack = window.WizEscapeBack.create();
   window.WizEscapeBack.installOwners(phoneBack, { chats: () => CHATS, links: () => appVars.LINKS,
@@ -47,7 +47,13 @@ window.WizCore.appParts.back = function ({ $, $$, agentWin, appVars, CHATS, clos
       if (f.linkBack) {
         const lb = f.linkBack, t = appVars.W[lb.win] && deskOf(lb.win) >= 0 ? deskOf(lb.win) : appVars.desks.findIndex(x => x.id === lb.desk);
         delete f.linkBack; save();
-        if (t >= 0 && t !== appVars.idx) { goDesk(t); return 'link-back'; }
+        if (t >= 0 && t !== appVars.idx) {
+          goDesk(t);
+          // Chats showed another thread since (a notification reuses its window): the thread the link was in, at its place.
+          const src = appVars.W[lb.win];
+          if (lb.sid && src?.app === 'chats' && src.thread !== lb.sid && typeof openChat === 'function') openChat(lb.win, lb.sid, { back: true });
+          return 'link-back';
+        }
       }
       if (f.app === 'pages') { if (window.WosPages.back(winEl(f.id)?.querySelector('.pg-host'))) return 'pages'; closeWin(f.id); return 'pages-close'; }
       if (f.app === 'chats' && f.thread) return CHATS.threadBack(f);

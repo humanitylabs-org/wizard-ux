@@ -20,6 +20,7 @@ const APPS = [['messenger', 'Messenger'], ['notes', 'Notes'], ['wizard-music', '
   .map(([id, name]) => ({ id, name, url: `/${id}/`, source: 'apps.json', kind: 'wizard' }));
 const now = Math.floor(Date.now() / 1000);
 const THREAD = { id: 'qa-link-apps-1', title: 'Link apps thread', source: 'wizard-mobile', status: 'completed', archived: false, hidden: false, message_count: 2, started_at: now - 600, last_active: now - 300, wizard_last_user_at: now - 400, wizard_last_assistant_at: now - 300, preview: 'Links' };
+const THREAD2 = { ...THREAD, id: 'qa-link-apps-2', title: 'Another thread', last_active: now - 900, preview: 'Other' };
 const filler = Array.from({ length: 14 }, (_, i) => `Line ${i + 1} of the reply, so the thread scrolls and has a reading place.`).join('\n\n');
 const REPLY = `${filler}\n\nThe [Notes page](/notes/page/2), the [Clips preview](/morning-previews/clips-ux-overhaul/), [Calendar](/wizard-os-home/?open=wizard-calendar) and [Messenger](/messenger/).\n\n${filler}`;
 fs.mkdirSync(out, { recursive: true });
@@ -53,9 +54,9 @@ async function boot(browser, skin) {
     if (p === '/wizard/v1/pages/wizard-look/look.json') return r.fulfill({ status: 404, json: { error: 'not_here' } });
     if (p === '/wizard/v1/ui-preferences') return r.fulfill({ json: prefs });
     if (p === '/wizard/v1/setup') return r.fulfill({ json: { first_run: false, seen: true } });
-    if (p === '/wizard/hermes/api/sessions') return r.fulfill({ json: { object: 'list', data: [THREAD], has_more: false, limit: 100, offset: 0, snapshot: 'qa-link-apps' } });
+    if (p === '/wizard/hermes/api/sessions') return r.fulfill({ json: { object: 'list', data: [THREAD, THREAD2], has_more: false, limit: 100, offset: 0, snapshot: 'qa-link-apps' } });
     if (/^\/wizard\/hermes\/api\/sessions\/[^/]+\/messages$/.test(p)) return r.fulfill({ json: { object: 'list', has_more: false, data: [{ id: 1, session_id: THREAD.id, role: 'user', content: 'Show me the links', timestamp: now - 400 }, { id: 2, session_id: THREAD.id, role: 'assistant', content: REPLY, timestamp: now - 300 }] } });
-    if (/^\/wizard\/hermes\/api\/sessions\/[^/]+$/.test(p)) return r.fulfill({ json: { session: THREAD } });
+    if (/^\/wizard\/hermes\/api\/sessions\/[^/]+$/.test(p)) return r.fulfill({ json: { session: p.endsWith(THREAD2.id) ? THREAD2 : THREAD } });
     if (p === '/wizard/thread-seen') return r.fulfill({ json: { state: { initializedAt: 1, threads: {} } } });
     if (p === '/wizard/v1/boomerangs') return r.fulfill({ json: { reminders: [] } });
     return r.fulfill({ json: ownerRead(p) });
@@ -158,7 +159,11 @@ const appsTile = s => s.tiles.find(t => t.sec === 'apps') || {};
         // 3. the same app again: its window is reused, at the linked page
         await tapLink('Notes page'); const s8 = await state(page);
         ok(s8.front === 'notes' && s8.frames.filter(x => x.startsWith('notes')).length === 1, `${tag}: 3 the same link reuses Notes' window`, s8);
-        await back();
+        // Chats shows another thread meanwhile (a notification reuses its window): Back still lands on the link's thread
+        await page.evaluate(id => __wos.openWizardThread(id), THREAD2.id); await nap(1200);
+        await tap('apps'); await back(); const s8b = await state(page);
+        ok(s8b.front === 'chats:' + THREAD.id, `${tag}: 3 Back lands on the thread the link was in, after Chats showed another`, s8b);
+        await page.waitForFunction(id => { const w = Object.values(__wos.wins).find(x => x.app === 'chats' && x.thread === id); return w && document.querySelector(`[data-chats="${w.id}"] .ch-msgs .msg.a a`); }, THREAD.id, { timeout: 20000 }).catch(() => {}); await nap(600);
         // 4. ?open= an app (deep link) opens it in Apps too
         await tapLink('Calendar'); const s9 = await state(page); await shot('5-calendar-link');
         ok(s9.cur === 'apps' && s9.front === 'wizard-calendar' && !s9.review && appsTile(s9).label === 'Calendar', `${tag}: 4 ?open= Calendar opens in Apps`, s9);

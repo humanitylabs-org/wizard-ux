@@ -1103,7 +1103,7 @@
    *   2. a history guard entry pushed during a user gesture; popstate → one step. */
   let guardOn = history.state?.wos === 'guard', ignorePop = 0;
   /* The phone Back step and its watchers; app-back.js. */
-  const { armBack, armFrameBack, backStep, ensureGuard, onBack, ownedSwipe, phoneBack, rearmFrames, watchers } = window.WizCore.appParts.back({ $, $$, agentWin, appVars, CHATS, closeMenu, closeOverview, closeReviewCoach, closeSheets, closeWin, deskOf, frameNav, goDesk, HOME, openSettings, pauseCommandCapture, save, selfPop, setFull, setZen, toast, txHide, V, winEl });
+  const { armBack, armFrameBack, backStep, ensureGuard, onBack, ownedSwipe, phoneBack, rearmFrames, watchers } = window.WizCore.appParts.back({ $, $$, agentWin, appVars, CHATS, closeMenu, closeOverview, closeReviewCoach, closeSheets, closeWin, deskOf, frameNav, goDesk, HOME, openChat, openSettings, pauseCommandCapture, save, selfPop, setFull, setZen, toast, txHide, V, winEl });
   modelLate({ armBack });
   overviewLate({ armBack });
   linkdeskLate({ armBack });
