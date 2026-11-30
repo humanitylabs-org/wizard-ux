@@ -11,5 +11,6 @@
   "issues": [
     "humanitylabs-org/wizard-ux#2121"
   ],
+  "filed_by": "Miguel",
   "description": "With Chats tabs at the top on, Inbox and its count show once, on the tab. The title above the tabs says Chats, smaller, with no count (tap it to switch views, as before), and the Inbox row above the chats goes, also when something is Working. Sort stays in the filter sheet. More of the list fits on the phone."
 }
