@@ -371,8 +371,9 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
   const csNeeds = list => typeof chanNeeds === 'function' && list.some(s => { try { return !!chanNeeds(s); } catch (_) { return false; } });
   // Every row of the main list, archived ones too (a tag's unread dot and how recently it was active).
   const csRows = () => { try { return (LIVE.sessionsFor ? LIVE.sessionsFor('') : LIVE.sessions || []).filter(s => s && !s.hidden); } catch (_) { return []; } };
-  /* The sheet's lists: `base` Inbox · Sent · Archived (bottom row), `grid` the tags and the other agents, most recently
-   * active first, each { key, kind, emoji | sigil, label, unread }, `cur` the view showing. */
+  /* The sheet's lists: `base` Inbox · Sent · Archived (bottom row), `grid` the other agents and then the tags, each most
+   * recently active first, each { key, kind, emoji | sigil, label, unread }, `cur` the view showing. The agents lead
+   * (wizard-ux#2170: sorted in with busy tags they fell to a third row nobody saw), so each is in the first rows. */
   function csViews(w) {
     const o = w ? (W[owner(w.id)] || w) : null, rows = csRows(), grid = [];
     // The tags of the list as it was before a tag or an agent took its Focus.
@@ -388,7 +389,7 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
       const mine = rows.filter(s => !s.archived && rowAgent(s) === a.id);
       grid.push({ key: '#' + CHAN_AGENT + a.id, kind: 'agent', sigil: AGS?.()?.sigil?.(agentRec(a.id)) || '', label: typeof agentName === 'function' ? agentName(a.id) : a.label || a.id, unread: (chanUnreadN?.(mine) || 0) > 0 || csNeeds(mine), at: latest(mine) });
     }
-    grid.sort((a, b) => b.at - a.at || a.label.localeCompare(b.label, undefined, { sensitivity: 'base' }));
+    grid.sort((a, b) => Number(b.kind === 'agent') - Number(a.kind === 'agent') || b.at - a.at || a.label.localeCompare(b.label, undefined, { sensitivity: 'base' }));
     return { cur: csView(w), base: [{ key: 'inbox', label: 'Inbox' }, { key: 'sent', label: 'Sent' }, { key: 'archived', label: 'Archived' }], grid };
   }
   // Show a view in the main list; false when it is gone (a tag deleted on another device).
