@@ -321,11 +321,13 @@ window.WizCore.desktopParts.boot = function ({ $$, APP, appAt, appOf, APPS, ask,
     // Inbox tweak: answer a notification in this Chats window (the Notifications Reply path); words send it at once.
     // Resolve this on the notification this window already shows sends in place: re-opening it hopped the window through
     // its list, and the AI apps layout then laid the chat out full width under the app panel (James, 6 Nov 2026).
-    contextDraft: (key, item, words, draft) => { let w = desktopVars.homeOpen ? null : skinChatsWin(); if (!w) { openChatsList(); w = skinChatsWin(); } if (!w) return false; focusWin(w.id); const inPlace = !!words && !draft && String(key).startsWith('notifications:') && CHATS.notifOpen?.(w.id) === String(key).slice(14); if (!inPlace) { CHATS.openContextDraft(w.id, key, item, draft); CHATS.renderChats(w); syncChatsPane(w.id); } if (words) CHATS.sendChat(w.id, words, 'tapping Resolve this on a notification in Chats'); else setTimeout(() => focusInside(w.id), 30); return true; },
+    // contextDraft / textDraft: with the AI chats pinned on the left (dials pinned = ai / both, Chats + Messenger view) they open
+    // in that panel's Chats, Home showing or not; it is no desk window, so skinChatsWin never finds it (wizard-ux issue 2185).
+    contextDraft: (key, item, words, draft) => { let w = twinOpen('left', { focus: false }) || (desktopVars.homeOpen ? null : skinChatsWin()); if (!w) { openChatsList(); w = skinChatsWin(); } if (!w) return false; focusWin(w.id); const inPlace = !!words && !draft && String(key).startsWith('notifications:') && CHATS.notifOpen?.(w.id) === String(key).slice(14); if (!inPlace) { CHATS.openContextDraft(w.id, key, item, draft); CHATS.renderChats(w); syncChatsPane(w.id); } if (words) CHATS.sendChat(w.id, words, 'tapping Resolve this on a notification in Chats'); else setTimeout(() => focusInside(w.id), 30); return true; },
     models: () => { const w = skinChatsWin(); return w ? CHATS.tweakModels(w.id) : []; },
     model: (choice, alive) => { const w = skinChatsWin(); return w ? CHATS.tweakModel(w.id, choice, alive) : null; },
     // Settings › Privacy's Ask my Wizard (wizard-ux#1801): a new chat whose composer holds these words, unsent.
-    textDraft: text => { let w = desktopVars.homeOpen ? null : skinChatsWin(); if (!w) { openChatsList(); w = skinChatsWin(); } if (!w) return false; closeSettings(); focusWin(w.id); CHATS.openTextDraft(w.id, text); CHATS.renderChats(w); syncChatsPane(w.id); setTimeout(() => focusInside(w.id), 30); return true; },
+    textDraft: text => { let w = twinOpen('left', { focus: false }) || (desktopVars.homeOpen ? null : skinChatsWin()); if (!w) { openChatsList(); w = skinChatsWin(); } if (!w) return false; closeSettings(); focusWin(w.id); CHATS.openTextDraft(w.id, text); CHATS.renderChats(w); syncChatsPane(w.id); setTimeout(() => focusInside(w.id), 30); return true; },
     deskCount: () => desktopVars.ws.length,
     root() { const w = skinChatsWin(); return w ? document.querySelector(`[data-chats="${w.id}"]`) : null; },
     dock: () => null,
