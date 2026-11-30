@@ -22,7 +22,7 @@ const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_O
 const SHELLS = (process.env.QA_SHELLS || 'phone,classic,aiapps').split(','), SKINS = (process.env.QA_SKINS || 'nebula,obsidian-light,signal').split(','), SW = process.env.QA_SWITCH !== 'off', ID = 'wizard/attention-votes', VOTES = new Map(); // thread -> Map(turn -> vote), shared by every device of a case
 fs.mkdirSync(out, { recursive: true });
 const now = Date.now(), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms)), M = 60e3, D = 864e5;
-const REC = 'inbox_' + 'b'.repeat(24), TODAY = new Date(now).toISOString().slice(0, 10);
+const REC = 'inbox_' + 'b'.repeat(24), REC2 = 'inbox_' + 'd'.repeat(24), TODAY = new Date(now).toISOString().slice(0, 10);
 const CHANNELS = [
   { id: 'daily', agent: 'hermes', name: 'Daily', order: -2, createdAt: iso(now - 9e8), archived: false, pinned: true, pinOrder: 0, kind: 'daily' },
   { id: 'priority', agent: 'hermes', name: '🔥 Priority', order: 0, createdAt: iso(now - 8e8), archived: false, pinned: false },
@@ -41,7 +41,15 @@ const fresh = () => ({
   'qa-long': { title: 'Long read', at: now - 4 * D, msgs: Array.from({ length: 12 }, (_, i) => [i % 2 ? 'assistant' : 'user', (i % 2 ? 'Here is part ' + i + ' of the long answer. ' : 'Go on with part ' + i + '. ').repeat(i % 2 ? 9 : 1), i * 30]) },
   'qa-urgent': { title: 'Call the plumber', at: now - 5 * D, msgs: [['user', 'Urgent: the kitchen tap is leaking', 0], ['assistant', 'The plumber can come at 15:00.', 60]] },
 });
-const boxFresh = () => ({ records: [{ id: REC, kind: 'needs_you', failed: true, state: 'new', agent: 'hermes', thread_id: 'qa-bg', title: 'Renew the parking permit', last_update: 'Stalled: the council site asked for a login.', created_at: now - 3 * 3600e3, updated_at: now - 30 * M }], patches: [] });
+const boxFresh = () => ({ records: [{ id: REC, kind: 'needs_you', failed: true, state: 'new', agent: 'hermes', thread_id: 'qa-bg', title: 'Renew the parking permit', last_update: 'Stalled: the council site asked for a login.', created_at: now - 3 * 3600e3, updated_at: now - 30 * M },
+  // Issue 2200: a waiting record (a confirm ask) whose hidden worker thread the owner votes on (James's "Wisdom update hold").
+  { id: REC2, kind: 'needs_you', confirm: true, state: 'new', agent: 'hermes', thread_id: 'qa-hold', title: 'Wisdom update hold', last_update: 'Hold the Wisdom update until Monday?', created_at: now - 2 * 3600e3, updated_at: now - 40 * M }], patches: [] });
+// The hidden worker threads of the records (a background task's thread is never a list row).
+let HIDDEN;
+const hiddenFresh = () => ({
+  'qa-bg': { title: 'Renew the parking permit', at: now - 30 * M, msgs: [['user', 'Renew the parking permit', -9000], ['assistant', 'The council site asked for a login; I stopped there.', 0]] },
+  'qa-hold': { title: 'Wisdom update hold', at: now - 40 * M, msgs: [['user', 'Update Wisdom when it is safe', -3600], ['assistant', 'Wisdom 0.9 is ready. Hold the update until Monday?', 0]] },
+});
 const raw = (sid, s) => ({ id: sid, title: s.title, runtime: 'direct', status: s.status || 'completed', updated_at: iso(s.at), updatedAt: iso(s.at), last_active: s.at / 1000, message_count: s.msgs.length, messageCount: s.msgs.length,
   preview: s.msgs.at(-1)?.[1] || '', latest_message: { role: s.msgs.at(-1)?.[0], content: s.msgs.at(-1)?.[1], timestamp: s.at / 1000 },
   ...(s.msgs.some(m => m[0] === 'assistant') ? { last_assistant_at: iso(s.at) } : {}), ...(s.status === 'running' ? { wizard_run_id: 'run-' + sid, wizard_last_run_status: 'running' } : {}),
@@ -56,7 +64,7 @@ const report = { origin, web, switch: SW ? 'on' : 'off', cases: [] };
     for (const shell of SHELLS) for (const skin of SKINS) {
       const phone = shell === 'phone', stem = `${shell}-${skin}`;
       const entry = { stem, errors: [], refused: [], writes: [], votes: [] }; report.cases.push(entry);
-      THREADS = fresh(); BOX = boxFresh(); VOTES.clear();
+      THREADS = fresh(); BOX = boxFresh(); HIDDEN = hiddenFresh(); VOTES.clear();
       const context = await browser.newContext({ viewport: phone ? { width: 412, height: 915 } : { width: 1440, height: 960 }, isMobile: phone, hasTouch: phone, serviceWorkers: 'block', ...(phone ? { userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' } : {}) });
       try {
         await context.routeWebSocket('**/*', w => w.close());
@@ -74,7 +82,7 @@ const report = { origin, web, switch: SW ? 'on' : 'off', cases: [] };
             entry.writes.push({ method, path: p });
             const vm = /^\/wizard\/v1\/attention-votes\/([^/]+)$/.exec(p);
             if (vm) {
-              const sid = decodeURIComponent(vm[1]); if (!THREADS[sid]) return r.fulfill({ status: 404, json: { error: 'unknown_thread' } });
+              const sid = decodeURIComponent(vm[1]); if (!THREADS[sid] && !HIDDEN[sid]) return r.fulfill({ status: 404, json: { error: 'unknown_thread' } });
               const t = VOTES.get(sid) || new Map(); VOTES.set(sid, t);
               if (method === 'PUT') { const b = q.postDataJSON() || {}; entry.votes.push({ method, sid, ...b }); if (!['needed', 'not_needed'].includes(b.vote)) return r.fulfill({ status: 400, json: { error: 'bad_vote' } }); const v = { ...b, at: Date.now() }; t.set(b.turn, v); return r.fulfill({ json: { vote: { thread_id: sid, ...v } } }); }
               if (method === 'DELETE') { const turn = u.searchParams.get('turn'); entry.votes.push({ method, sid, turn }); t.delete(turn); return r.fulfill({ json: { ok: true } }); }
@@ -119,7 +127,8 @@ const report = { origin, web, switch: SW ? 'on' : 'off', cases: [] };
           const m = /^\/wizard\/hermes\/api\/sessions\/([^/]+)(\/messages)?$/.exec(p);
           if (m) {
             const sid = decodeURIComponent(m[1]);
-            if (sid === 'qa-bg') return r.fulfill({ json: m[2] ? { messages: [{ role: 'user', content: 'Renew the parking permit', timestamp: now / 1000 - 3 * 3600 }, { role: 'assistant', content: 'The council site asked for a login; I stopped there.', timestamp: now / 1000 - 1800 }] } : { session: { ...raw('qa-bg', { title: 'Renew the parking permit', at: now - 30 * M, msgs: [['user', 'x', 0], ['assistant', 'y', 1]] }), hidden: true } } });
+            const hs = HIDDEN[sid];
+            if (hs) return r.fulfill({ json: m[2] ? { messages: hs.msgs.map(([role, content, dt]) => ({ role, content, timestamp: hs.at / 1000 + dt })) } : { session: { ...raw(sid, hs), hidden: true } } });
             const s = THREADS[sid]; if (!s) return r.fulfill({ status: 404, json: { error: 'missing' } });
             const t0 = s.at / 1000 - 600;
             return r.fulfill({ json: m[2] ? { messages: s.msgs.map(([role, content, dt]) => ({ role, content, timestamp: t0 + dt })) } : { session: raw(sid, s) } });
@@ -179,6 +188,76 @@ const report = { origin, web, switch: SW ? 'on' : 'off', cases: [] };
         } else {
           // Inbox thread: Didn't need me. Sent thread: Should've notified me. Running: nothing.
           assert.ok(entry.place.inbox.includes('qa-urgent') && !entry.place.inbox.includes('qa-read'), 'fixture places ' + JSON.stringify(entry.place));
+          // Issue 2200: a thread with a waiting Inbox record (a background task's hidden worker thread, the normal case for
+          // agent results). Didn't need me takes the record row out of Inbox (row, ids, count, badge) within a second and
+          // lists the thread in Sent; the record itself stays `new` on the box (no write); a second tap brings it back;
+          // another device shows it after its read; a new agent reply places it by the normal rule again.
+          if (process.env.QA_RECORDS !== 'skip') {
+            const recRow = (pg = page) => pg.locator(`[data-morph-key="ibrec:${REC2}"]`).filter({ visible: true }).count();
+            const sentHas = (pg = page) => pg.evaluate(() => { const L = window.WizLive, rows = (L.sessionsFor ? L.sessionsFor('') : L.sessions).filter(s => !s.hidden); return (window.WizCore.inboxRowsFacts?.()?.sentRecs?.(rows) || []).some(r => r.thread === 'qa-hold'); }); // what Sent lists (core/chats-sent.js stGroups)
+            const r0 = await snap('qa-hold'); entry.rec0 = { inbox: r0.inbox.includes(REC2) || r0.inbox.includes('qa-hold'), ready: r0.ready, row: await recRow(), sent: await sentHas() };
+            assert.deepEqual([entry.rec0.inbox, entry.rec0.row, entry.rec0.sent], [true, 1, false], 'fixture: the record row is in Inbox ' + JSON.stringify(entry.rec0));
+            await shot('2200-0-inbox-with-record');
+            if (phone && await page.locator('.ch-thread').filter({ visible: true }).count()) { await back(page); await nap(700); }
+            await page.locator(`[data-morph-key="ibrec:${REC2}"] [data-chrunopen]`).filter({ visible: true }).first().click();
+            await page.locator('.ch-thread').filter({ visible: true }).first().getByText('Hold the update until Monday').first().waitFor({ timeout: 10000 }); await nap(1000);
+            const h0 = await foot(); entry.recFoot0 = h0?.text;
+            assert.equal(h0?.text, 'Didn’t need me', 'the record thread offers Didn’t need me ' + JSON.stringify(h0));
+            const w0 = nonVoteWrites().length, t0 = Date.now();
+            await page.locator('.ch-thread .ch-avote-b').filter({ visible: true }).first().click();
+            await page.waitForFunction(([rec, sid]) => { const ids = window.WizCore.inboxIds(); return !ids.has(rec) && !ids.has(sid); }, [REC2, 'qa-hold'], { timeout: 5000 }).catch(() => {});
+            entry.recMoveMs = Date.now() - t0; await nap(500);
+            const r1 = await snap('qa-hold'); entry.rec1 = { foot: (await foot())?.text, inbox: r1.inbox.includes(REC2) || r1.inbox.includes('qa-hold'), ready: r1.ready, sent: await sentHas(), ms: entry.recMoveMs };
+            await shot('2200-1-thread-moved');
+            if (phone) { await back(page); await nap(900); }
+            entry.rec1.row = await recRow(); entry.rec1.badges = (await snap('qa-hold')).badges;
+            await shot('2200-2-inbox-after-vote');
+            assert.equal(entry.rec1.foot, 'Moved to Sent', 'the words ' + JSON.stringify(entry.rec1));
+            assert.equal(entry.rec1.inbox, false, 'out of the Inbox ids ' + JSON.stringify(entry.rec1));
+            assert.ok(entry.rec1.ms < 1500, 'within a second of the save ' + JSON.stringify(entry.rec1));
+            assert.equal(entry.rec1.ready, entry.rec0.ready - 1, 'the Inbox count and badge drop by one ' + JSON.stringify([entry.rec0, entry.rec1]));
+            assert.equal(entry.rec1.row, 0, 'its record row left the Inbox');
+            assert.equal(entry.rec1.sent, true, 'listed in Sent');
+            if (phone) {
+              const tabTo = async k => { await page.getByRole('button', { name: /^(Inbox|Sent)\b/ }).filter({ visible: true }).first().click(); await nap(700); await page.getByText(k === 'sent' ? 'Sent' : 'Inbox', { exact: true }).filter({ visible: true }).last().click(); };
+              await tabTo('sent'); await nap(1200); await shot('2200-3-sent-tab');
+              entry.rec1.sentRow = await page.locator('.ch-list').filter({ visible: true }).getByText('Wisdom update hold').count();
+              await tabTo('inbox'); await nap(800);
+              assert.ok(entry.rec1.sentRow >= 1, 'a Wisdom update hold row in the Sent tab');
+            }
+            assert.equal(BOX.records.find(x => x.id === REC2).state, 'new', 'the record is untouched on the box');
+            assert.equal(nonVoteWrites().length, w0, 'no write but the vote: ' + JSON.stringify(nonVoteWrites().slice(w0)));
+            // Another device after its read.
+            const other = await context.newPage(); other.on('pageerror', e => entry.errors.push(e.message)); await boot(other); await nap(2500);
+            entry.recOther = { inbox: (await snap('qa-hold', other)).inbox.includes(REC2), row: await recRow(other) };
+            await other.close();
+            assert.deepEqual(entry.recOther, { inbox: false, row: 0 }, 'another device leaves it out of Inbox after its read');
+            // Second tap: back in Inbox with its record row.
+            await page.locator(`[data-chopen="qa-hold"], [data-chrunopen="qa-hold"]`).count();
+            await page.evaluate(([phone, sid]) => phone ? __wos.openWizardThread(sid) : __wux.openThread(sid), [phone, 'qa-hold']);
+            await page.locator('.ch-thread').filter({ visible: true }).first().getByText('Hold the update until Monday').first().waitFor({ timeout: 10000 }); await nap(1000);
+            await page.locator('.ch-thread .ch-avote-b').filter({ visible: true }).first().click(); await nap(1200);
+            const r2 = await snap('qa-hold'); entry.rec2 = { foot: (await foot())?.text, inbox: r2.inbox.includes(REC2), ready: r2.ready, sent: await sentHas() };
+            if (phone) { await back(page); await nap(900); }
+            entry.rec2.row = await recRow();
+            assert.deepEqual(entry.rec2, { foot: 'Didn’t need me', inbox: true, ready: entry.rec0.ready, sent: false, row: 1 }, 'the second tap brings it back with its record row');
+            // Vote again, then a new agent reply in that thread: the normal rule places it (the waiting record: Inbox).
+            await page.evaluate(([phone, sid]) => phone ? __wos.openWizardThread(sid) : __wux.openThread(sid), [phone, 'qa-hold']);
+            await page.locator('.ch-thread').filter({ visible: true }).first().getByText('Hold the update until Monday').first().waitFor({ timeout: 10000 }); await nap(1000);
+            await page.locator('.ch-thread .ch-avote-b').filter({ visible: true }).first().click(); await nap(1200);
+            assert.equal((await snap('qa-hold')).inbox.includes(REC2), false, 'voted out again');
+            HIDDEN['qa-hold'].msgs.push(['user', 'What changed?', 60], ['assistant', 'Monday is a holiday: hold until Tuesday?', 120]); HIDDEN['qa-hold'].at = Date.now();
+            await page.evaluate(() => sessionStorage.removeItem('qaBoot'));
+            await page.reload(); await boot(page); await nap(2500);
+            entry.rec3 = { inbox: (await snap('qa-hold')).inbox.includes(REC2), row: await recRow() };
+            assert.deepEqual(entry.rec3, { inbox: true, row: 1 }, 'a new agent reply places it by the normal rule again');
+            await shot('2200-4-new-reply-back-in-inbox');
+            // Leave the box as the rest of this case expects: no vote, the first reply.
+            VOTES.delete('qa-hold'); HIDDEN = hiddenFresh();
+            await page.evaluate(() => sessionStorage.removeItem('qaBoot'));
+            await page.reload(); await boot(page);
+            entry.place = await page.evaluate(() => ({ inbox: [...(window.WizCore.inboxIds?.() || [])].sort() }));
+          }
           await open('qa-read', 'Tomatoes by the wall'); entry.sent = await foot(); await shot('1-sent-before');
           assert.equal(entry.sent?.text, 'Should’ve notified me', 'a Sent thread ' + JSON.stringify(entry.sent));
           await open('qa-working', 'Summarise the quarterly report'); entry.running = await foot();
