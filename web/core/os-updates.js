@@ -20,7 +20,11 @@
  *                              installed, latest, update_available, unpinned, checked, installing,
  *                              interrupted (the last update was cut short, e.g. by a reboot; it is retried),
  *                              quick (the release only swaps the interface image in place: about 2 minutes, not
- *                              the 10–20 minute installer; App Managers without it never send it)}
+ *                              the 10–20 minute installer; App Managers without it never send it),
+ *                              draining (the update's Hermes restart waits for the agent to finish its running work),
+ *                              drain_started_at / drain_deadline_at (epoch seconds; the deadline is when the restart
+ *                              goes ahead anyway, from the wait Hermes announced; null when the App Manager can't tell;
+ *                              App Managers from before this never send them)}
  *   POST {"mode":"auto"|"ask"} the owner's choice (kept across installer reruns)
  *   POST {"channel":"stable"|"latest"} release channel (DECISIONS #75): stable = "For everyone" (default),
  *                              latest = "For testers". GET then also returns {channel, stable};
@@ -34,6 +38,8 @@
  *                                Ask me:    "Takes 10–20 minutes" · Install
  *   building  "Updating WizardOS…" · "Takes 10–20 minutes · Wizard reconnects by itself" · Install (disabled)
  *             (quick: "Takes about 2 minutes" in both; the new interface then offers its own Reload)
+ *             (draining: "Waiting for your agent to finish what it is doing · installs by 14:32 at the latest", the
+ *             time in the owner's clock and left out when unknown; back to the line above once the wait ends)
  *   failed    "WizardOS update didn’t finish" · "Tries again tonight" (Ask me: "Takes 10–20 minutes") · Try again
  *   reload    the interface changed under this page (core/web-update.js) → "Interface updated" · Reload
  *
@@ -476,6 +482,17 @@
     return `<button type="button" class="st-wide wz-button secondary" data-osu="check"${checking ? ' disabled aria-busy="true"' : ''}>${checking ? 'Checking…' : 'Check for updates'}</button>`;
   }
 
+  // "installs by 14:32 at the latest": the restart's deadline in the owner's clock (core/config.js WizConfig.hm, else
+  // the device's), rounded up to the minute so it is never earlier than the real one. Left out when unknown or past.
+  function drainLine() {
+    const wait = 'Waiting for your agent to finish what it is doing';
+    const end = Number(st?.drain_deadline_at);
+    if (!Number.isFinite(end) || end <= 0 || end * 1000 <= Date.now()) return wait;
+    const t = Math.ceil(end * 1000 / 60e3) * 60e3;
+    let hm = '';
+    try { hm = window.WizConfig?.hm?.(t) || new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); } catch (_) {}
+    return hm ? `${wait} · installs by ${hm} at the latest` : wait;
+  }
   // The one card. Same shape for every state; null when there is nothing to do.
   function card() {
     // The interface: already on the box, a Reload away. Never called WizardOS.
@@ -488,6 +505,9 @@
     if (mac()) return window.WosUpdateFlow?.card?.() ?? null;
     const auto = isAuto();
     const takes = st.quick === true ? 'Takes about 2 minutes' : 'Takes 10–20 minutes';
+    // The update's Hermes restart is waiting for the agent's running work (App Manager `draining`): say so, and the
+    // latest time it goes ahead, so a long wait doesn't look like nothing is happening. Old App Managers: as before.
+    if (st.draining === true) return { state: 'building', title: `Updating ${OS()}…`, line: drainLine(), action: 'apply', label: auto ? 'Install now' : 'Install', disabled: true };
     if (st.installing) return { state: 'building', title: `Updating ${OS()}…`, line: st.quick === true ? takes : `${takes} · Wizard reconnects by itself`, action: 'apply', label: auto ? 'Install now' : 'Install', disabled: true };
     if (st.unpinned || !st.update_available) return null;
     // "Update when it finishes" is waiting for Wizard's work (core/os-update-flow.js): Options asks again.
@@ -667,8 +687,9 @@
   // otherwise every 10 minutes (the App Manager caches stable ~10 min), and whenever the page comes back into view.
   const IDLE = 10 * FRESH;
   // A Mac's Wizard looks every minute (the heads-up is 5 minutes; core/os-update-flow.js polls faster while updating).
-  // An update waiting for Wizard's work looks every minute too, so the card and the 6-hour ask follow it.
-  const tick = () => { if (!st || document.hidden) return; if (st.installing || mac() || st.when_idle || Date.now() - at >= IDLE) load(true); };
+  // An update waiting for Wizard's work looks every minute too, so the card and the 6-hour ask follow it, and so does
+  // a restart waiting for the agent (draining), so the card goes back to "Updating…" when that wait ends.
+  const tick = () => { if (!st || document.hidden) return; if (st.installing || st.draining === true || mac() || st.when_idle || Date.now() - at >= IDLE) load(true); };
   const timer = typeof setInterval === 'function' ? setInterval(tick, FRESH) : 0;
   timer?.unref?.();
   document.addEventListener?.('visibilitychange', () => { if (!document.hidden && st && Date.now() - at >= FRESH) load(true); });
