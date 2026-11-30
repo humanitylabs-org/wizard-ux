@@ -124,7 +124,7 @@ const H = {
     await nap(900);
   },
   // Select `words` inside the visible reply the way a finished long-press leaves it, and wait for the menu to settle.
-  async select(page, words, where = '.ch-msgs .msg.a .bub') {
+  async select(page, words, where = '.ch-msgs .msg.a .bub', again = true) {
     const ok = await page.evaluate(({ words, where }) => {
       const host = [...document.querySelectorAll(where)].filter(n => n.getClientRects().length).pop(); if (!host) return false;
       const walk = document.createTreeWalker(host, NodeFilter.SHOW_TEXT);
@@ -132,8 +132,12 @@ const H = {
       return false;
     }, { words, where });
     assert.ok(ok, `the words "${words}" are on screen`);
+    // As a person would: wait until the menu sits still (the reply box may still be growing from the last insert).
     await page.waitForFunction(() => window.WosSelMenu?.state.open, null, { timeout: 4000 }).catch(() => {});
-    await nap(350);
+    await nap(700);
+    const still = await page.waitForFunction(() => { const m = document.querySelector('.selmenu'); return !!m && !m.hidden && !m.classList.contains('off') && getComputedStyle(m).opacity === '1'; }, null, { timeout: 4000 }).then(() => true, () => false);
+    // A slow machine can still be settling the last insert's scroll: select once more, as a person would.
+    if (!still && again) { await page.evaluate(() => window.getSelection().removeAllRanges()); await nap(400); return H.select(page, words, where, false); }
   },
   menu: page => page.evaluate(() => {
     const m = document.querySelector('.selmenu'), open = !!m && !m.hidden && m.getClientRects().length > 0;
@@ -261,7 +265,10 @@ const H = {
           await H.tapIn(page, phone, '.selmenu [data-sm="save"]');
           const saved = box.saved.pop(); entry.got.saved = saved?.body;
           assert.equal(saved?.body.text, 'the caterer confirmed sixty guests', `${stem}: Save sends the exact words`);
-          assert.match(saved.body.source.url, /\?session=qa-m1$/, `${stem}: with the link back to the thread`);
+          assert.match(saved.body.source.url, /\?session=qa-m1(&agent=hermes)?$/, `${stem}: with the link back to the thread`);
+          // The link opens that thread in Wizard (the shell's own deep link).
+          const link = await page.evaluate(u => { const d = window.WizCore.deeplink.parse(u); return { own: window.WizCore.deeplink.isOwn(new URL(u)), session: d?.session || '' }; }, saved.body.source.url);
+          assert.deepEqual(link, { own: true, session: 'qa-m1' }, `${stem}: the saved link is Wizard's own link to that thread`);
           assert.equal(saved.body.source.agent, 'Archimedes', `${stem}: and the agent's name`);
           assert.equal(saved.headers['x-wizard-save'], '1');
           assert.ok((await H.toast(page))?.text.includes('Saved to Notes'), `${stem}: the toast says Saved to Notes`);
@@ -288,7 +295,7 @@ const H = {
             const sm = await H.menu(page); assert.ok(sm.tools.includes('save'), `${stem} ${sid}: Save on the next selection (${JSON.stringify(sm)})`);
             await H.tapIn(page, phone, '.selmenu [data-sm="save"]');
             const s2 = box.saved.pop(); assert.equal(s2?.body.source.agent, AGENT_OF[sid], `${stem} ${sid}: Save names ${AGENT_OF[sid]}`);
-            assert.match(s2.body.source.url, new RegExp(`\\?session=${sid}$`));
+            assert.match(s2.body.source.url, new RegExp(`[?]session=${sid}&agent=${{ 'qa-h1': 'host', 'qa-k1': 'container', 'qa-x1': 'restricted' }[sid]}$`), `${stem} ${sid}: the link names the thread and its agent`);
           }
           assert.deepEqual(box.sends, [], `${stem}: nothing was ever sent`);
           // 4. Edit on one device, reload on another: the same list (and Reset to defaults from there).

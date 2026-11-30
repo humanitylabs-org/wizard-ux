@@ -304,7 +304,7 @@
   async function run(id) {
     const c = cur || current(); if (!c) return hide(true);
     const KIT = window.WosChat || host()?.chat;
-    const rich = id === 'copy' || id === 'share' || id === 'quote' ? richOf(c.range, KIT) : null, words = rich?.text || c.text;
+    const rich = id === 'copy' || id === 'share' || id === 'quote' || id === 'save' ? richOf(c.range, KIT) : null, words = rich?.text || c.text;
     if (id === 'copy') { const ok = await (rich && KIT.copyParts ? KIT.copyParts(rich) : KIT.copyText(c.text)); clear(); toast(ok ? '⧉' : '!', ok ? 'Copied' : 'Couldn’t copy', 1400); return; }
     if (id === 'share') {
       const r = await (c.mine ? KIT.shareText(words) : KIT.shareAssistantText(words)); clear();
@@ -396,7 +396,8 @@
     const C = host()?.chats, L = window.WizLive, sid = sc.session || '';
     let agent = ''; try { agent = C?.agentRec?.(sc.agent)?.label || ''; } catch (e) {}
     let title = ''; try { title = String(L?.session?.(sid)?.title || '').slice(0, 200); } catch (e) {}
-    let url = ''; try { if (sid) { const u = new URL(location.pathname, location.origin); u.searchParams.set('session', sid); url = u.href; } } catch (e) {}
+    // The shell's own thread link (as a notification's Open); a routed agent's thread also names its agent.
+    let url = ''; try { if (sid) { const u = new URL(location.pathname, location.origin); u.searchParams.set('session', sid); if (sc.agent) u.searchParams.set('agent', sc.agent); url = u.href; } } catch (e) {}
     const body = { text: w, source: { app: 'chats', ...(url ? { url } : {}), ...(sid ? { thread: sid } : {}), ...(title ? { title } : {}), ...(agent ? { agent } : {}), ...(sc.agent ? { agentId: sc.agent } : {}) } };
     clear();
     let ok = false;
@@ -635,6 +636,6 @@
   // Settings › Text selection menu is the add form's place; the list of apps that take saved words is asked a few seconds
   // after start too, so Save can show before Settings was ever opened on this device.
   if (typeof setTimeout === 'function') setTimeout(() => { if (rsOn()) void findSavers(); }, 5000);
-  window.addEventListener?.('wos:tweak-choice', () => { if (rsOn()) void findSavers(); });
+  window.addEventListener?.('wos:experience', () => { if (rsOn()) void findSavers(); }); // after a switch is applied
   window.WosSelMenu = { back, html, act, ITEMS, enabled, setEnabled, show, hide, chips, undo, findSavers, saveTarget, DEFAULT_CHIPS, get state() { return { open: !!el && !el.hidden, items: el && !el.hidden ? [...el.querySelectorAll('[data-sm]')].map(b => b.dataset.sm) : [], text: cur?.text || '', own: own(), moved: pos ? { ...pos } : null, chips: el && !el.hidden ? [...el.querySelectorAll('.sm-chips .sm-pill')].map(b => b.dataset.smchip || (b.hasAttribute('data-smadd') ? '+' : b.dataset.sm)) : [] }; } };
 })();
