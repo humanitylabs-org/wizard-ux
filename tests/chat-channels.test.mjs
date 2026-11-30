@@ -12,7 +12,7 @@ import { createDocument } from './fixtures/mini-dom.mjs';
 import { valueOf } from './fixtures/r7A-css.mjs';
 import { skinPage } from './fixtures/r8A-skin-paint.mjs';
 import { listFixture } from './fixtures/chats-list-render.mjs';
-import { block as fnBlock, expression, runRecording } from './fixtures/source-slice.mjs';
+import { between, block as fnBlock, expression, runRecording } from './fixtures/source-slice.mjs';
 import { stmt, tap, plain } from './fixtures/pB-slice.mjs'; // live.js parts moved out verbatim (issue 1665)
 const src = withParts(readFileSync(new URL('../web/core/chats.js', import.meta.url), 'utf8'));
 // The real list renderer (tests/fixtures/chats-list-render.mjs) with the Channels block loaded: names the Channels
@@ -2694,4 +2694,42 @@ test('issue 2177: Archived opens in the list it was picked from (the AI apps sid
   feed.focus = { kind: 'agent', key: 'hermes' };
   f.openChannel(side, 'voice');
   assert.equal(feed.chan?.id, 'voice', 'a tag opens in the main column'); assert.equal(f.w.chan, null, 'the sidebar list stays');
+});
+
+test('issue 2177 main vs routed: Archived in the AI apps sidebar holds the focused agent\'s archived chats only, for host-profile, container and restricted too', () => {
+  for (const ag of ['hermes', 'host', 'container', 'restricted']) {
+    const side = { id: 'w::side', thread: null }, feed = { id: 'feed', thread: null, focus: null };
+    const f = fixture({ moreWins: { feed }, envMore: { owner: id => String(id).replace(/::side$/, '') } });
+    f.env.H.channelWin = w => (w.id === 'w::side' ? feed : null);
+    f.env.LIVE.chanStore = { state: () => ({ tags: true, sort: 'az', channels: [] }) };
+    f.w.focus = { kind: 'agent', key: ag };
+    assert.equal(f.openChannel(side, '__archived__'), true, ag);
+    assert.equal(feed.chan, undefined, ag + ': nothing in the main column');
+    const open = f.chanOpen(side); assert.equal(open?.archivedFeed, true, ag); assert.equal(open.agent, ag, ag + ': the focused agent\'s Archived');
+    const rows = ['hermes', 'host', 'container', 'restricted'].flatMap(a => [row(a + '-arch', 3, { archived: true, owner: a }), row(a + '-live', 1, { owner: a })]);
+    assert.deepEqual(rows.filter(r => f.inChannel(open, r)).map(r => r.id), [ag + '-arch'], ag + ': only its own archived chats');
+    assert.equal(f.channelBack(side), true); assert.equal(f.w.chan, null, ag + ': Back is its Inbox');
+    assert.deepEqual(JSON.parse(JSON.stringify(f.w.focus)), { kind: 'agent', key: ag }, ag + ': the Focus is kept');
+  }
+});
+
+// core/chats-focus.js setFocus: the real function on fake windows.
+const focusSrc = readFileSync(new URL('../web/core/chats-focus.js', import.meta.url), 'utf8');
+function setFocusRun() {
+  const wins = { w: { id: 'w', thread: 't1', focus: { kind: 'agent', key: 'host' } } }, backs = [];
+  const ctx = { W: new Proxy({}, { get: (_, id) => wins[id] }), owner: id => String(id).replace(/::(side|list)$/, ''), closeSpacePicker() {}, chatsBack: o => { backs.push(o.id); o.thread = null; },
+    focusedAgent: f => f?.key || '', ch: () => ({}), rerenderList() {}, save() {}, H: { layout() {} }, window: { WizCore: {} } };
+  vm.createContext(ctx); vm.runInContext(between(focusSrc, '  function setFocus(w, f) {', '  function rememberedFocus(') + ';this.setFocus=setFocus;', ctx);
+  return { ...ctx, wins, backs };
+}
+test('issue 2177: a list pane beside the thread switching its own view keeps the open chat; a Focus change still closes it', () => {
+  for (const ag of ['hermes', 'host', 'container', 'restricted']) {
+    const r = setFocusRun(); r.wins.w.focus = { kind: 'agent', key: ag };
+    r.setFocus({ id: 'w::side' }, { kind: 'agent', key: ag });
+    assert.equal(r.wins.w.thread, 't1', ag + ': same Focus from the sidebar pane: the chat stays'); assert.deepEqual(r.backs, []);
+    r.setFocus({ id: 'w::side' }, { kind: 'agent', key: ag === 'host' ? 'container' : 'host' });
+    assert.equal(r.wins.w.thread, null, ag + ': another agent: the chat closes (its route changes)');
+  }
+  const r = setFocusRun(); r.setFocus(r.wins.w, { kind: 'agent', key: 'host' });
+  assert.deepEqual(r.backs, ['w'], 'the window itself (no pane beside it) still leaves its thread, as before');
 });
