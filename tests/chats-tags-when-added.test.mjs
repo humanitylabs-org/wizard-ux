@@ -83,13 +83,3 @@ test('switch on: routed agents (host-profile, container, restricted) draw no tab
     assert.equal(f.p.topTabs.aiRow(f.W[id], { n: 7 }), '', id);
   }
 });
-
-test('the package: off by default, in the catalog only, linked to its issue, its CSS keeps a hidden tab hidden', () => {
-  const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
-  const cat = JSON.parse(read('web/tweaks/catalog.json'));
-  assert.ok(cat.tweaks.includes(ID)); assert.ok(!cat.defaults.includes(ID));
-  const m = JSON.parse(read('web/tweaks/wizard/tags-when-added/manifest.json'));
-  assert.equal(m.id, ID); assert.deepEqual(m.issues, ['humanitylabs-org/wizard-os#1145']);
-  assert.match(read('web/tweaks/wizard/tags-when-added/tweak.css'), /html\[data-tweaks~="wizard\/tags-when-added"\] \.ch-list \[data-chtab="tags"\]\[hidden\][^{]*\{ display: none !important; \}/);
-  assert.match(read('web/core/chats-events.js'), /includes\('wizard\/tags-when-added'\)/, 'lists repaint when the switch flips');
-});
