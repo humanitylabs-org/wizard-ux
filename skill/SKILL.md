@@ -161,7 +161,8 @@ Phone: things only the Android app can do: Wizard Everywhere (floating orb), sid
 
 Settings › Appearance › Try new features lists unfinished features to try, A to Z, each 'by <author>'. It only shows on the For testers channel; on For everyone these switches stay hidden and off. The same switches are also in the WizardOS Tracker app (Try it). Choices follow the owner to every device.
 
-- **AI chats**: AI chats: a one-row Chats header.
+- **AI and Humans bar**: Phone: no titles.
+- **AI chats**: A one-row Chats header.
 - **Apps can borrow the meeting mic**: Apps use the mic while a meeting records.
 - **Archive and Snooze at the top**: In an open chat's top right.
 - **Archive stays archived**: Back on your send or an agent post.

@@ -52,7 +52,8 @@
     "wizard/os-check-updates",
     "wizard/search-icon",
     "wizard/ai-chats",
-    "wizard/desktop-dials"
+    "wizard/desktop-dials",
+    "wizard/phone-chat-bar"
   ],
   "defaults": [],
   "promotedDefaults": [],

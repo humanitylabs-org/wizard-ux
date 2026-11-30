@@ -163,6 +163,25 @@ window.WizCore.appParts.sections = function ({ $, APP, APPS, appVars, appsPanelH
     const Sg = window.WizSigil; if (!Sg || !a) return '';
     const s = Sg.of(a.sigil || a); return `<span class="dsg" style="--c:${a.sgc || s.color}">${a.sgh || Sg.html(a.sigil || a)}</span>`;
   }
+  /* AI and Humans (wizard-ux issue 2163, switch wizard/phone-chat-bar, off by default; Miguel: "a mobile menu at the
+   * bottom, where it's somehow clear which one is selected... AI and then on the right it would say humans"). The bar
+   * names the list you are on, so Chats reads AI and the Messenger slot (unless the owner pinned another app there)
+   * Humans, with "AI chats" / "Human chats" where the bar is wide (core/phone-sections.css); the tile in front gets
+   * a filled accent pill behind its icon and a bold label (the switch's tweak.css). Those two lists draw no window title
+   * bar and no X (secMarkWins): the bar already says where you are. Off: nothing here changes. */
+  const SEC_BAR = 'wizard/phone-chat-bar';
+  var secMarked = false;
+  function secBarOn() { try { return secOn() && (document.documentElement.dataset.tweaks || '').split(' ').includes(SEC_BAR); } catch (_) { return false; } }
+  // The section windows that lose their title bar: the main Chats window, and the Humans slot's app (a pinned app keeps
+  // its bar). Windows opened from a thread or bound to one (secReal) keep theirs.
+  function secMarkWins(s = secAll()) {
+    const on = secBarOn(), mark = new Set();
+    if (on && s.chats) s.chats.wins.forEach(id => { if (mainChats(secW()[id]) && secReal(secW()[id])) mark.add(id); });
+    if (on && s.slot && !secPinned()) s.slot.wins.forEach(id => { const w = secW()[id]; if (secReal(w) && w.app === 'frame' && w.appId === secSlotId()) mark.add(id); });
+    if (!on && !secMarked) return; // (off and nothing marked: nothing to do, nothing read)
+    secMarked = on;
+    document.querySelectorAll('.win[data-win]').forEach(el => { const m = mark.has(el.dataset.win); if (m !== el.hasAttribute('data-sec-win')) el.toggleAttribute('data-sec-win', m); });
+  }
   function secTiles() {
     const s = secAll(), N = window.WizCore.workspaceNav, sid = secSlotId(), slotApp = sid ? APP[sid] : null;
     const appsWin = s.apps ? secW()[s.apps.focus] || secW()[s.apps.wins[0]] : null, appsApp = appsWin ? winApp(appsWin) : null;
@@ -173,6 +192,7 @@ window.WizCore.appParts.sections = function ({ $, APP, APPS, appVars, appsPanelH
       // A pinned app other than the default shows its own icon and name and no Messenger badge.
       slot: { label: slotApp ? slotApp.name : 'Messenger', icon: slotApp ? secSigil(slotApp) : `<span class="dsg sec-empty">${SEC_PLUS}</span>`, badge: slotApp && !secPinned() ? N?.label(slotApp.id) || '' : '' },
       apps: { label: appsApp ? appsApp.name : 'Apps', icon: appsApp ? secSigil(appsApp) : `<span class="dsg sec-grid">${SEC_GRID}</span>`, badge: '' },
+      ...(secBarOn() ? { bar: { chats: ['AI', 'AI chats'], ...(secPinned() ? {} : { slot: ['Humans', 'Human chats'] }) } } : {}),
     };
   }
   var secPainted = '';
@@ -184,8 +204,11 @@ window.WizCore.appParts.sections = function ({ $, APP, APPS, appVars, appsPanelH
     if (!L) { L = document.createElement('div'); L.id = 'secL'; L.className = 'sec-side left'; orb.before(L); }
     if (!R) { R = document.createElement('div'); R.id = 'secR'; R.className = 'sec-side right'; orb.after(R); }
     dock.dataset.sections = '';
-    const t = secTiles(), here = secCurrent();
-    const tile = n => `<button class="sec-tile${n === here ? ' on' : ''}" type="button" data-sec="${n}" aria-label="${esc(t[n].label)}${t[n].badge ? `, ${esc(t[n].badge)} waiting` : ''}"${n === here ? ' aria-current="page"' : ''}>${t[n].icon}<span class="sec-nm">${esc(t[n].label)}</span>${t[n].badge ? `<b class="sec-bg">${esc(t[n].badge)}</b>` : ''}</button>`;
+    const t = secTiles(), here = secCurrent(), named = t.bar || {};
+    secMarkWins();
+    // (switch on: AI / Humans, the long words shown instead where the bar is wide; aria names the long one)
+    const nm = n => named[n] ? `<span class="sec-nm sec-two"><span class="sec-short">${esc(named[n][0])}</span><span class="sec-long">${esc(named[n][1])}</span></span>` : `<span class="sec-nm">${esc(t[n].label)}</span>`;
+    const tile = n => `<button class="sec-tile${n === here ? ' on' : ''}" type="button" data-sec="${n}" aria-label="${esc(named[n] ? named[n][1] : t[n].label)}${t[n].badge ? `, ${esc(t[n].badge)} waiting` : ''}"${n === here ? ' aria-current="page"' : ''}>${t[n].icon}${nm(n)}${t[n].badge ? `<b class="sec-bg">${esc(t[n].badge)}</b>` : ''}</button>`;
     const l = tile('home') + tile('chats'), r = tile('slot') + tile('apps');
     if (l + r === secPainted) return;
     secPainted = l + r; L.innerHTML = l; R.innerHTML = r;
@@ -270,7 +293,7 @@ window.WizCore.appParts.sections = function ({ $, APP, APPS, appVars, appsPanelH
     const now = secOn(); secPainted = '';
     if (now && !secWas) { sectionsArrange(secD()[appVars.idx]); }
     secWas = now; renderDots(); sectionsPaint();
-  }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-shell'] });
+  }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-shell', 'data-tweaks'] }); // (data-tweaks: AI / Humans, wizard-ux issue 2163)
   secReady = true;
   if (secOn()) sectionsArrange(secD()[appVars.idx]);
   sectionsPaint();

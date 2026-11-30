@@ -291,6 +291,7 @@ window.WizCore.chatsParts.listpaint = function ({ actAllAgents, activityBody, ar
       else if (c.listPending !== place) holdListPlace(w, el, place, fresh ? 8000 : 3000);
     }
     PW?.paint(w.id, el);
+    if (typeof topTabs === 'function') topTabs.fit?.(el); // the phone bar switch: the AI chats row fits one line (wizard-ux issue 2163)
     if (chanOn && typeof chanHold === 'function') chanHold(w.id); // a channel's feed holds its place (issue 1263)
     bindFocusStrip(el);
     window.WosSkinHost?.rendered('list', el);

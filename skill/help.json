@@ -431,8 +431,12 @@
       "where": "Settings › Appearance › Try new features › Search on pull"
     },
     "wizard/ai-chats": {
-      "help": "AI chats: a one-row Chats header.",
+      "help": "A one-row Chats header.",
       "where": "Settings › Appearance › Try new features › AI chats"
+    },
+    "wizard/phone-chat-bar": {
+      "help": "Phone: no titles.",
+      "where": "Settings › Appearance › Try new features › AI and Humans bar"
     },
     "wizard/os-check-updates": {
       "help": "Looks for a WizardOS update now.",
