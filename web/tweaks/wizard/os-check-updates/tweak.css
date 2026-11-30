@@ -1,0 +1,3 @@
+/* Check for updates (humanitylabs-org/wizard-os#1111): web/core/os-updates.js draws the button with the shared
+ * Settings styles while html[data-tweaks~="wizard/os-check-updates"]; nothing extra to style. */
+html[data-tweaks~="wizard/os-check-updates"] [data-osu-group] [data-osu="check"] { margin-top: 2px; }

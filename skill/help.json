@@ -248,7 +248,7 @@
       }
     },
     "updates": {
-      "help": "WizardOS (server): installed version, up to date or not. Updates: Automatic installs at night, not mid-chat; Ask me waits for Install. Channel: For everyone gets releases tested for 3 days; For testers gets every release at once and shows Try new features. A ready update shows Install atop Settings. Wizard for Mac adds a Mac group: its version and status, Check for updates, download progress, Update and restart (never while recording), or Download from the website.",
+      "help": "WizardOS (server): installed version and status. Updates: Automatic installs at night, not mid-chat; Ask me waits for Install. Channel: For everyone gets releases tested for 3 days; For testers gets every release at once and shows Try new features. A ready update shows Install atop Settings. Wizard for Mac adds a Mac group: its version and status, Check for updates, download progress, Update and restart (never while recording), or a website Download.",
       "controls": {
         "WizardOS (server) {version}": "the installed server version",
         "Updates": null,
@@ -430,6 +430,10 @@
       "help": "Chats is AI chats, its header one row.",
       "where": "Settings › Appearance › Try new features › AI chats"
     },
+    "wizard/os-check-updates": {
+      "help": "Looks for a WizardOS update now.",
+      "where": "Settings › Appearance › Try new features › Check for updates"
+    },
     "wizard/feature-groups": {
       "help": "Groups this list by area and app.",
       "where": "Settings › Appearance › Try new features › Try new features in groups"
@@ -451,7 +455,7 @@
       "where": "Settings › Appearance › Try new features › Automatic chat tags"
     },
     "wizard/private-first-setup": {
-      "help": "New installs start private: Welcome leads with Tinfoil; Claude and ChatGPT are optional extras.",
+      "help": "New installs start private: Welcome leads with Tinfoil; Claude and ChatGPT optional.",
       "where": "Settings › Appearance › Try new features › Private first setup"
     },
     "wizard/reply-actions": {
@@ -459,7 +463,7 @@
       "where": "Settings › Appearance › Try new features › Buttons that tick things off in apps"
     },
     "wizard/skins-look-only": {
-      "help": "Skins are a look only; feature switches decide what runs. Off restores your skin's choices.",
+      "help": "Skins are a look only; switches decide what runs.",
       "where": "Settings › Appearance › Try new features › Skins are look only"
     },
     "wizard/smart-inbox": {
