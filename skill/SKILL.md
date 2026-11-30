@@ -37,7 +37,7 @@ Every screen, Settings page and feature switch of the Wizard interface (the phon
 - **Settings › Resources**: A link straight to the Resources (AI usage) page.
 - **Gestures & help**: Phone: How Wizard works: tap the orb to talk, hold it for a command, swipe it up for apps, down to hide the bars, sideways between desks; Back is always one step back; Practice again. Desktop: the keys guide (hold ⌥ to see the keys). Desktop: Settings › About & updates › Gestures & help, or ⌥/. Phone: Settings › About & updates › Gestures & help, or say 'help'.
 - **Practice tour**: The first-run practice of the orb gestures; start it again from Gestures & help › Practice again.
-- **AI apps view (desktop)**: The standard desktop. Left: the chats sidebar (Wizard switcher, search ⌥K, ◫ folds it ⌥L, Settings cog, + New chat below). Middle: the open chat, message box, model and orb. Right: the Apps column (pinned apps, open apps, + Add an app, Tidy). ⌥1–⌥0 pick an app, ⌥W closes, ⌥R folds the column, ⌥H hides both sides.
+- **AI apps view (desktop)**: The standard desktop. Left: chats sidebar (Wizard switcher, search ⌥K, ◫ folds it ⌥L, Settings cog, + New chat). Middle: open chat, message box, model, orb. Right: Apps column (pinned, open, + Add an app, Tidy). ⌥1–⌥0 pick an app, ⌥W closes, ⌥R folds the column, ⌥H hides both sides.
 - **Apps view**: A view where every open app has its own full-screen window, with a + sheet listing Open, Installed and Get more apps.
 - **Orb view**: A view where your apps float as satellites around the orb (phone Home and a desktop scene).
 - **Desktop top bar (Desks view)**: Left: Home and your desks (+ New desktop). Right: search (⌥Space, also ⌘K), Talk about this (⌥S), Tell the computer (⌥C, local commands), Dictate (⌥D), New voice chat (⌥V), the Inbox count (⌥I, opens Chats), Settings (⌥,), Keys guide (⌥/). The AI apps view has no top bar.
@@ -108,7 +108,7 @@ Voice & typing: speech-to-text, which microphone the phone uses, the text select
 
 ### Phones & devices
 Phones & devices: connect your phone to this Wizard (over Tailscale, with a QR code), see the devices that can reach it, and turn device access off. (owner only).
-- Device access: connect a phone or another device (scan the QR code with the Wizard app; Tailscale, private and free). Your devices: those on your Tailscale account, online or not; remove them on the Tailscale website. Turn off device access disconnects this Wizard from Tailscale (asks first; chats stay).
+- Device access: connect a phone or another device (scan the QR code with the Wizard app; Tailscale, private and free). Your devices: those on your Tailscale account, online or not; remove them on Tailscale's website. Turn off device access disconnects from Tailscale (asks first; chats stay).
   - Remove a device: opens Tailscale's device list in the browser
   - Turn off device access: asks to confirm, then every device loses access until you connect one again
 
@@ -134,7 +134,7 @@ Schedules: jobs the agent runs on a timer (e.g. a daily summary), with their nex
 
 ### About & updates
 About & updates: update WizardOS (Automatic or Ask me), the release channel (For everyone or For testers), versions, connection status, and Gestures & help.
-- WizardOS (server): installed version and status. Updates: Automatic installs at night, not mid-chat; Ask me waits for Install. Channel: For everyone (tested 3 days) or For testers (every release, plus Try new features). A ready update shows Install atop Settings. Wizard for Mac adds its version, Check for updates, Update and restart or Download.
+- WizardOS (server): version and status. Updates: Automatic installs at night, not mid-chat; Ask me waits for Install. Channel: For everyone (tested 3 days) or For testers (every release + Try new features). A ready update shows Install atop Settings. Wizard for Mac: its version, Check for updates, Update and restart, Download.
   - Apps: every installed app with its version and the newest, Update now, Retry, Hold, and Automatic / Ask me for app updates (Automatic checks and updates apps every hour)
   - WizardOS (server) {version}: the installed server version
   - Automatic: updates install overnight, never during a chat
@@ -158,7 +158,7 @@ About & updates: update WizardOS (Automatic or Ask me), the release channel (For
 ### Phone
 Phone: things only the Android app can do: Wizard Everywhere (floating orb), side button, voice typing, Wizard ID, Downloads, the orb switcher. (Android app only).
 - Identity › Wizard ID: your Wizard ID, a signing key that stays on this phone, with its backup state; tap to set it up. (Android app).
-- Assistant: Wizard Everywhere puts a floating Wizard button over your other apps (tap to talk, drag to move; Android asks to let Wizard display over other apps); Voice typing & screenshots lets the orb type into any app; Side button: hold the phone's side button to talk, even when locked. (Android app).
+- Assistant: Wizard Everywhere puts a floating Wizard button over your other apps (tap to talk, drag to move; Android asks to let it display over apps); Voice typing & screenshots lets the orb type into any app; Side button: hold the phone's side button to talk, even when locked. (Android app).
   - Voice typing & screenshots: shown when Wizard Everywhere is on
 - Orb switcher: choose what holding or swiping the orb offers on the phone. (phone).
 - Downloads: files you downloaded in Wizard apps, with their progress; reopens the Downloads sheet. (Android app).
@@ -170,6 +170,7 @@ Settings › Appearance › Try new features lists unfinished features to try, A
 - **Agent does Google setup**: You sign in on your phone.
 - **AI and Humans bar**: Phone: no titles.
 - **AI chats**: A one-row Chats header.
+- **Approved Hermes on update**: Agent engine follows.
 - **Apps can borrow the meeting mic**: Apps use the mic while a meeting records.
 - **Archive and Snooze at the top**: In an open chat's top right.
 - **Archive stays archived**: Back on your send or an agent post.
@@ -189,6 +190,7 @@ Settings › Appearance › Try new features lists unfinished features to try, A
 - **Dock position and pinned chats**: Desktop: dock edge and pinned chats. Where: Settings › Appearance › Dock position, Pinned chats.
 - **Hide the bottom bar in an open chat**: Chat fills the phone.
 - **Inbox once**: With tabs on top, Inbox shows once.
+- **Inbox: the 3 things that matter now**: Hourly ping, urgent only between.
 - **Links wait for a tap**: Desktop: a reply's link waits on a card at the right.
 - **Load apps when their desk is shown**: Apps load once their desk shows.
 - **Machines on Home**: Home shows a slim strip (Wizard, AI fuel, chats, backup, network); Settings › System holds your network, AI, security and storage.
@@ -216,7 +218,6 @@ Settings › Appearance › Try new features lists unfinished features to try, A
 - **Tell the team about failed updates**: A failed update files a bug for the team; your notification says so.
 - **Try new features in groups**: Groups this list by area and app.
 - **Twin chats**: Twin chat headers, no X.
-- **Updates bring approved Hermes**: The agent engine moves too.
 - **Why a reply failed**: When a reply fails and Wizard knows why (subscription ended, usage limit, signed out, network), Chats > Errors and the thread say so plainly, with Choose another model first when Retry can't work.
 - **Working chats wait in Sent**: A working chat waits in Sent, not Inbox.
 
