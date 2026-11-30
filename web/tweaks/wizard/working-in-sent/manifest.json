@@ -1,0 +1,16 @@
+{
+  "id": "wizard/working-in-sent",
+  "name": "Working chats wait in Sent",
+  "version": "1.0.0",
+  "author": "wizard",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "chats",
+  "issues": [
+    "humanitylabs-org/wizard-ux#2123"
+  ],
+  "filed_by": "Miguel",
+  "description": "While the agent works on a chat, it waits in Chats \u203a Sent \u203a Working with its spinner, also one the agent started itself, and Inbox shows no Working section above its rows. When the reply is done the chat is back in Inbox as usual (Smart inbox, when on, still decides as before). A routed agent's list, which has no Sent, keeps its Working section."
+}

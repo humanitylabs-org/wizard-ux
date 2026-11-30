@@ -182,13 +182,19 @@ window.WosChatPower = function chatPower(A) {
     if (c.posFor !== sid) {
       c.posFor = sid; c.posLid = c.lid; c.readerMoved = false;
       c.posCached = !(c.loadedFor === sid && c.loadedNav === c.readNav);
-      // Back into a thread (the link trail, or Send and go stepping back to it) restores the place he was reading
-      // mid-thread even when a new reply landed there while he was away (issue 1653): it is anchored on the message he
-      // was reading, so the new reply below cannot move it (↓ Latest shows it). Any other open keeps the rules below.
-      const back = c.backTo === sid;
-      const kept = c.unreadOpen === sid && !back ? null : RP.read(sid);
-      const reading = back && !!kept?.anchor && !kept.atBottom;
-      const saved = kept && (reading || (!(kept.atBottom && kept.working) && kept.messageId === c.lid)) ? kept : null;
+      // Every return to a thread (Back from a linked thread, Back to the list and open it again, switching threads and
+      // coming back) restores the place he was reading mid-thread, also when a new reply landed there while he was away
+      // or the thread turned unread (issue 1653 for Back; James, 26 Nov 2026, issue 1882: "It should remember my scroll
+      // position in every thread"). It is anchored on the message he was reading, so the new reply below cannot move it
+      // (↓ Latest shows it). A place at the bottom keeps the rules below: an unread thread or a newer reply opens at its
+      // newest reply, as does a thread with no place from the last hour.
+      const kept = RP.read(sid);
+      const reading = !!kept?.anchor && !kept.atBottom;
+      const saved = kept && (reading || (c.unreadOpen !== sid && !(kept.atBottom && kept.working) && kept.messageId === c.lid)) ? kept : null;
+      // That kept place also wins over the Needs you landing (needsLand asks keptPlace): Archive or Snooze in a linked
+      // thread, Back, or a reopen returns to the message he was reading, not the top of the newest reply that asks him
+      // something (James, 29 Nov 2026, issue 2092); the amber jump pill and ↓ Latest still lead to it.
+      c.keptFor = reading ? sid : '';
       const reply = lastReply(nb), last = o.turns[o.turns.length - 1];
       let place = saved;
       if (!place) {
@@ -323,7 +329,8 @@ window.WosChatPower = function chatPower(A) {
     const priv = !!ag && AG?.isPrivate(ag);
     const full = cur?.model ? (ag ? AG.modelName(ag, cur.model) : M.name(cur.model, cur.provider)) : 'default';
     // Agents get the same short family name as the main chat (Fable, Opus, GLM 5.3), never a raw id like claude-fable-5-1.
-    const label = cur?.model ? (M.short(cur.model, cur.provider || ag?.model?.provider) || full) : M.ready ? 'Default model' : 'Model';
+    const short = cur?.model ? (M.short(cur.model, cur.provider || ag?.model?.provider) || full) : M.ready ? 'Default model' : 'Model';
+    const label = short;
     const secure = !ag && !!cur?.provider && !!M.ours?.() && !!M.isPrivateRoute?.(cur.provider);
     return `<button type="button" class="ch-model${ag ? ' agent' : ''}${priv || secure ? ' private' : ''}" data-chmodel aria-label="Model: ${esc(full)}${priv ? ', private' : ''}. Change model" title="${esc(cur?.model || '')}">${priv || secure ? (AG?.lock?.() || '') : ''}${esc(label)}<i aria-hidden="true">▾</i></button>`;
   }
@@ -857,6 +864,7 @@ window.WosChatPower = function chatPower(A) {
     if (sheet && sheet.pane === id) {
       if (t.closest('[data-ficlose]') || (t.closest('.ch-psheet') && !t.closest('.ch-sheet-b'))) { closeSheet(); return true; }
       if (sheet.type === 'model') {
+        if (t.closest('[data-mprivsetup]')) { closeSheet(); window.WosPrivacy?.open?.('setup'); return true; }
         if (t.closest('[data-mall]')) { sheet.all = true; paint(id, A.elOf(id)); if (sheet.pop) { const l = A.elOf(id)?.querySelector('.ch-mpop .msheet-list'); if (l) l.scrollTop = 0; } return true; }
         const p = t.closest('[data-mpick]'); if (p) { const o = sheet.list?.[+p.dataset.mpick]; if (o) pickModel(o); return true; }
       }
@@ -924,8 +932,13 @@ window.WosChatPower = function chatPower(A) {
     });
   }
   // back: the open steps back into a thread he left (threadBack), so its reading place wins (issue 1653).
-  const opened = (wid, sid, back = false) => { const c = ch(wid), s = sid && sid !== '__new__' ? LIVE.session(sid) : null; c.unreadOpen = s && LIVE.isNew(s) ? sid : ''; c.posFor = ''; c.backTo = back && sid !== '__new__' ? sid : ''; if (sid !== '__new__') c.newModel = null; if (sheet && A.owner(sheet.pane) === wid && sheet.type === 'model') closeSheet(); };
+  // A Chats list pane (the desktop's id::list, the AI apps id::side) opens its thread in the window it belongs to, so the
+  // open resets that window's placement (issue 1882: a reopen from the list pane kept the old placement, and the fresh box
+  // at the top was saved over his place).
+  const opened = (wid, sid, back = false) => { wid = A.owner ? A.owner(wid) : wid; const c = ch(wid), s = sid && sid !== '__new__' ? LIVE.session(sid) : null; c.unreadOpen = s && LIVE.isNew(s) ? sid : ''; c.posFor = ''; c.backTo = back && sid !== '__new__' ? sid : ''; if (sid !== '__new__') c.newModel = null; if (sheet && A.owner(sheet.pane) === wid && sheet.type === 'model') closeSheet(); };
   const holds = id => !!sheet && sheet.pane === id;
+  // The thread this window reopened at a kept mid-thread reading place (position), so no landing may move him off it.
+  const keptPlace = wid => { const w = H.win(wid), c = w && ch(wid); return c && w.thread && c.keptFor === w.thread && c.posFor === w.thread ? w.thread : ''; };
   async function tweakModels(wid) {
     const w = H.win(wid); if (!w) return [];
     await M.load(); const s = w.thread && w.thread !== '__new__' ? LIVE.session(w.thread) : null;
@@ -947,5 +960,5 @@ window.WosChatPower = function chatPower(A) {
     return sameTarget() ? tweakModel(wid) : null;
   }
   return { tweakModels, tweakModel, position, capture, resume, reflow, follow, restore, anchorOf, landAt, latestBtn, filesBtn, workHtml, modelChip, modelLabel, modelSwitch: (w, s) => M?.ours?.() ? modelSwitch(w, s) : '', ensureModels, failureHtml, signedOutFail, errorsFilter, errorRow, errorsExtra, micBtn, sendVoiceTo, paintMic,
-    paint, closeSheet, sheetOpen: () => !!sheet, click, bind, opened, holds, openFiles, openModels, retryThread, FOLDER_SVG, RP, newModel: c => c.newModel || null };
+    paint, closeSheet, sheetOpen: () => !!sheet, click, bind, opened, holds, keptPlace, openFiles, openModels, retryThread, FOLDER_SVG, RP, newModel: c => c.newModel || null };
 };

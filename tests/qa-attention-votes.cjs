@@ -1,0 +1,235 @@
+'use strict';
+// Attention votes (wizard-ux issue 2112, switch wizard/attention-votes) in a real browser, disposable synthetic box
+// only (the fake Service speaks wizard-agent-service issue 746's API). Phone 412x915, Classic and AI apps desktop
+// 1440x960, Nebula, Obsidian light and Signal; Smart inbox on so Inbox and Sent both have threads:
+//   switch on: an idle Inbox thread shows Didn't need me under its last agent message, below the message's actions and
+//   the Snooze / Archive row, an idle Sent thread Should've notified me, a running one nothing; one tap is ✓ Noted
+//   (PUT), a second takes it back (DELETE), Enter and Space toggle it; before and after each tap the Inbox ids and
+//   order, the thread's archived / attention / deferred / read state, Ready count and badges are identical and the only
+//   writes are the vote's; a reload and a second device show ✓ Noted; a new agent turn gets a fresh footer.
+//   QA_SWITCH=off: no footer and no vote request.
+const assert = require('node:assert/strict');
+const { chromium } = require('../tools/qa-playwright.cjs');
+const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
+const fs = require('node:fs'), path = require('node:path');
+const repo = path.resolve(__dirname, '..'), origin = process.env.QA_ORIGIN || 'https://attention-votes-2112.test', prefix = '/wizard-os-home/';
+const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'attention-votes-evidence');
+const SHELLS = (process.env.QA_SHELLS || 'phone,classic,aiapps').split(','), SKINS = (process.env.QA_SKINS || 'nebula,obsidian-light,signal').split(','), SW = process.env.QA_SWITCH !== 'off', ID = 'wizard/attention-votes', VOTES = new Map(); // thread -> Map(turn -> vote), shared by every device of a case
+fs.mkdirSync(out, { recursive: true });
+const now = Date.now(), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms)), M = 60e3, D = 864e5;
+const REC = 'inbox_' + 'b'.repeat(24), TODAY = new Date(now).toISOString().slice(0, 10);
+const CHANNELS = [
+  { id: 'daily', agent: 'hermes', name: 'Daily', order: -2, createdAt: iso(now - 9e8), archived: false, pinned: true, pinOrder: 0, kind: 'daily' },
+  { id: 'priority', agent: 'hermes', name: '🔥 Priority', order: 0, createdAt: iso(now - 8e8), archived: false, pinned: false },
+  { id: 'trip', agent: 'hermes', name: '✈️ Trip', order: 1, createdAt: iso(now - 8e8), archived: false, pinned: false },
+];
+let THREADS, BOX;
+const fresh = () => ({
+  'qa-new': { title: 'Weather tomorrow', at: now - 20 * M, channel: 'trip', msgs: [['user', 'Tell me the weather in Lisbon tomorrow', 0], ['assistant', 'Sunny, 18 °C, light wind from the north.', 30]] },
+  'qa-read': { title: 'Garden plan', at: now - 3 * D, msgs: [['user', 'Plan the garden beds', 0], ['assistant', 'Tomatoes by the wall, herbs near the door.', 60]] },
+  'qa-needs': { title: 'Dentist slot', at: now - 50 * M, attention: { state: 'needs_you', ask: 'Tuesday 10:00 or Thursday 16:00?' }, msgs: [['user', 'Find a dentist slot this week', 0], ['assistant', 'Two slots are free. Tuesday 10:00 or Thursday 16:00?', 60]] },
+  'qa-failed': { title: 'Book the train', at: now - 70 * M, status: 'failed', msgs: [['user', 'Book the 9:10 train to Porto', 0]] },
+  'qa-quiet': { title: 'Sent to Miguel', at: now - 10 * M, quiet: true, attention: { state: 'done', ask: 'Sent.' }, msgs: [['user', 'Sent to Miguel, done', 0], ['assistant', 'Noted.', 20]] },
+  'qa-working': { title: 'Summarise the report', at: now - 2 * M, status: 'running', msgs: [['user', 'Summarise the quarterly report', 0]] },
+  'qa-daily': { title: 'Daily · today', at: now - 4 * 3600e3, channel: 'daily', msgs: [['user', 'signal sweep', 0], ['assistant', 'Two things wait on you; the rest is done.', 30]] },
+  'qa-prio': { title: 'Tax return', at: now - 2 * D, channel: 'priority', msgs: [['user', 'File the tax return', 0], ['assistant', 'Drafted; one number to confirm.', 60]] },
+  'qa-long': { title: 'Long read', at: now - 4 * D, msgs: Array.from({ length: 12 }, (_, i) => [i % 2 ? 'assistant' : 'user', (i % 2 ? 'Here is part ' + i + ' of the long answer. ' : 'Go on with part ' + i + '. ').repeat(i % 2 ? 9 : 1), i * 30]) },
+  'qa-urgent': { title: 'Call the plumber', at: now - 5 * D, msgs: [['user', 'Urgent: the kitchen tap is leaking', 0], ['assistant', 'The plumber can come at 15:00.', 60]] },
+});
+const boxFresh = () => ({ records: [{ id: REC, kind: 'needs_you', failed: true, state: 'new', agent: 'hermes', thread_id: 'qa-bg', title: 'Renew the parking permit', last_update: 'Stalled: the council site asked for a login.', created_at: now - 3 * 3600e3, updated_at: now - 30 * M }], patches: [] });
+const raw = (sid, s) => ({ id: sid, title: s.title, runtime: 'direct', status: s.status || 'completed', updated_at: iso(s.at), updatedAt: iso(s.at), last_active: s.at / 1000, message_count: s.msgs.length, messageCount: s.msgs.length,
+  preview: s.msgs.at(-1)?.[1] || '', latest_message: { role: s.msgs.at(-1)?.[0], content: s.msgs.at(-1)?.[1], timestamp: s.at / 1000 },
+  ...(s.msgs.some(m => m[0] === 'assistant') ? { last_assistant_at: iso(s.at) } : {}), ...(s.status === 'running' ? { wizard_run_id: 'run-' + sid, wizard_last_run_status: 'running' } : {}),
+  ...(s.attention ? { wizard_attention: s.attention } : {}), ...(s.quiet ? { wizard_quiet_reply: true } : {}), ...(s.channel ? { channel: s.channel } : {}), ...(s.archived ? { archived: true } : {}) });
+// Seen: every thread but qa-new was read at its last reply (qa-new is the one new reply).
+const SEEN = () => ({ state: { initializedAt: 1, threads: Object.fromEntries(Object.entries(THREADS).filter(([k]) => k !== 'qa-new').map(([k, s]) => [`direct:${k}`, { updatedAt: iso(s.at), assistantActivityAt: iso(s.at), seenAt: s.at + 60e3 }])) } });
+const SENT = () => ({ rows: [{ id: 'sent_' + 'c'.repeat(24), at: now - 5 * D, source: 'orb', text: 'Urgent: the kitchen tap is leaking', route: 'agent', decided_by: 'model', state: 'done', thread_id: 'qa-urgent', urgent: true, tags: [] }], next: null, check: null });
+const report = { origin, web, switch: SW ? 'on' : 'off', cases: [] };
+(async () => {
+  const browser = await chromium.launch();
+  try {
+    for (const shell of SHELLS) for (const skin of SKINS) {
+      const phone = shell === 'phone', stem = `${shell}-${skin}`;
+      const entry = { stem, errors: [], refused: [], writes: [], votes: [] }; report.cases.push(entry);
+      THREADS = fresh(); BOX = boxFresh(); VOTES.clear();
+      const context = await browser.newContext({ viewport: phone ? { width: 412, height: 915 } : { width: 1440, height: 960 }, isMobile: phone, hasTouch: phone, serviceWorkers: 'block', ...(phone ? { userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' } : {}) });
+      try {
+        await context.routeWebSocket('**/*', w => w.close());
+        const mix = SW ? { [ID]: true, 'wizard/smart-inbox': true } : { 'wizard/smart-inbox': true };
+        await context.addInitScript(({ shell, skin, mix }) => {
+          if (window !== top) return;
+          if (sessionStorage.getItem('qaBoot')) return; sessionStorage.setItem('qaBoot', '1');
+          for (const [k, v] of Object.entries({ 'wos.shell': shell === 'phone' ? 'phone' : 'desktop', 'wux.shell': shell === 'phone' ? 'phone' : 'desktop', 'wos.desktop-view.v1': shell === 'aiapps' ? 'ai-apps' : 'classic', 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.welcome.v1': 'done', 'wos.skin': skin,
+            'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix }) })) localStorage.setItem(k, v);
+        }, { shell, skin, mix });
+        await context.route('**/*', async r => {
+          const q = r.request(), u = new URL(q.url()), method = q.method(), p = u.pathname;
+          if (u.origin !== origin) { entry.refused.push({ method, url: q.url(), reason: 'external' }); return r.abort(); }
+          if (!['GET', 'HEAD'].includes(method)) {
+            entry.writes.push({ method, path: p });
+            const vm = /^\/wizard\/v1\/attention-votes\/([^/]+)$/.exec(p);
+            if (vm) {
+              const sid = decodeURIComponent(vm[1]); if (!THREADS[sid]) return r.fulfill({ status: 404, json: { error: 'unknown_thread' } });
+              const t = VOTES.get(sid) || new Map(); VOTES.set(sid, t);
+              if (method === 'PUT') { const b = q.postDataJSON() || {}; entry.votes.push({ method, sid, ...b }); if (!['needed', 'not_needed'].includes(b.vote)) return r.fulfill({ status: 400, json: { error: 'bad_vote' } }); t.set(b.turn, b); return r.fulfill({ json: { vote: { thread_id: sid, ...b } } }); }
+              if (method === 'DELETE') { const turn = u.searchParams.get('turn'); entry.votes.push({ method, sid, turn }); t.delete(turn); return r.fulfill({ json: { ok: true } }); }
+            }
+            if (method === 'PUT' && p === '/wizard/thread-seen') return r.fulfill({ json: { ok: true, state: q.postDataJSON() } });
+            if (method === 'PUT' && p === '/wizard/v1/channels/read') return r.fulfill({ json: { at: {} } });
+            if (method === 'PATCH' && p === '/wizard/v1/ui-preferences') return r.fulfill({ json: {} });
+            const am = /^\/wizard\/v1\/agent-inbox\/(inbox_[a-f0-9]{24})$/.exec(p);
+            if (method === 'PATCH' && am) { const b = q.postDataJSON() || {}; BOX.patches.push({ id: am[1], ...b }); const rec = BOX.records.find(x => x.id === am[1]); if (!rec) return r.fulfill({ status: 404, json: { error: 'not_found' } }); if (b.action === 'archive') rec.state = 'archived'; return r.fulfill({ json: { record: rec } }); }
+            const pm = /^\/wizard\/hermes\/api\/sessions\/([^/]+)$/.exec(p);
+            if (method === 'PATCH' && pm && THREADS[decodeURIComponent(pm[1])]) { const s = THREADS[decodeURIComponent(pm[1])], b = q.postDataJSON() || {}; if ('archived' in b) s.archived = !!b.archived; return r.fulfill({ json: { session: raw(decodeURIComponent(pm[1]), s) } }); }
+            entry.refused.push({ method, path: p, reason: 'unexpected-write' }); return r.fulfill({ status: 405, json: { error: 'Synthetic fixture refuses this write' } });
+          }
+          if (p === prefix + 'installed-apps.json') return r.fulfill({ json: { apps: [] } });
+          if (p.startsWith(prefix)) {
+            const f = decodeURIComponent(p.slice(prefix.length) || 'index.html'), abs = path.resolve(web, f);
+            if (!abs.startsWith(path.resolve(web) + path.sep)) return r.abort();
+            if (fs.existsSync(abs) && fs.statSync(abs).isFile()) return r.fulfill({ path: abs });
+            return r.fulfill({ status: 404, body: 'No synthetic static asset' });
+          }
+          const vg = /^\/wizard\/v1\/attention-votes\/([^/]+)$/.exec(p);
+          if (vg) { entry.voteReads = (entry.voteReads || 0) + 1; const sid = decodeURIComponent(vg[1]); return r.fulfill({ json: { votes: [...(VOTES.get(sid) || new Map()).values()] } }); }
+          if (p === '/wizard/v1/boomerangs') return r.fulfill({ json: { reminders: [] } });
+          if (p === '/wizard/v1/sent') return r.fulfill({ json: SENT() });
+          if (p === '/wizard/v1/agent-inbox') {
+            if (u.searchParams.get('kind') === 'needs_you') { entry.needsReads = (entry.needsReads || 0) + 1; return r.fulfill({ json: { records: BOX.records.filter(x => x.state === 'new'), check: null, stay: ['qa-daily'] } }); }
+            return r.fulfill({ json: { records: [], check: null, stay: ['qa-daily'] } });
+          }
+          if (p === '/wizard/thread-seen') return r.fulfill({ json: SEEN() });
+          if (p === '/wizard/v1/pages/wizard-look/look.json') return r.fulfill({ status: 404, json: { error: 'not_here' } });
+          if (p === '/wizard/v1/ui-preferences') return r.fulfill({ json: { migrations: { 'launcher-seed-v1': true } } });
+          if (p === '/wizard/v1/channels') return r.fulfill({ json: { schema: 'wizard.channels/1', sort: 'az', migratedAt: iso(now - D), channels: CHANNELS } });
+          if (p === '/wizard/v1/channels/read') return r.fulfill({ json: { at: {} } });
+          if (p === '/wizard/v1/channels/daily/days') return r.fulfill({ json: { today: 'qa-daily', days: [{ day: TODAY, sessionId: 'qa-daily', title: 'Daily · today', opener: 'signal sweep', count: 2, lastAt: iso(now - 4 * 3600e3) }], next: null } });
+          if (p === '/wizard/hermes/api/sessions' && u.searchParams.has('channel')) {
+            const id = u.searchParams.get('channel'), data = Object.entries(THREADS).filter(([, s]) => s.channel === id).map(([k, s]) => ({ ...raw(k, s), listVersion: 1, agent: '', createdAt: iso(s.at) }));
+            return r.fulfill({ json: { object: 'list', data, offset: 0, limit: 100, has_more: false, snapshot: 'snap', window: 'channel', channel: id, order: 'oldest', channel_total: data.length, view: 'list', list_version: 1 } });
+          }
+          if (p === '/wizard/hermes/api/sessions') return r.fulfill({ json: { data: Object.entries(THREADS).map(([k, s]) => raw(k, s)), has_more: false } });
+          const m = /^\/wizard\/hermes\/api\/sessions\/([^/]+)(\/messages)?$/.exec(p);
+          if (m) {
+            const sid = decodeURIComponent(m[1]);
+            if (sid === 'qa-bg') return r.fulfill({ json: m[2] ? { messages: [{ role: 'user', content: 'Renew the parking permit', timestamp: now / 1000 - 3 * 3600 }, { role: 'assistant', content: 'The council site asked for a login; I stopped there.', timestamp: now / 1000 - 1800 }] } : { session: { ...raw('qa-bg', { title: 'Renew the parking permit', at: now - 30 * M, msgs: [['user', 'x', 0], ['assistant', 'y', 1]] }), hidden: true } } });
+            const s = THREADS[sid]; if (!s) return r.fulfill({ status: 404, json: { error: 'missing' } });
+            const t0 = s.at / 1000 - 600;
+            return r.fulfill({ json: m[2] ? { messages: s.msgs.map(([role, content, dt]) => ({ role, content, timestamp: t0 + dt })) } : { session: raw(sid, s) } });
+          }
+          return r.fulfill({ json: ownerRead(p) });
+        });
+        const page = await context.newPage(); page.on('pageerror', e => entry.errors.push(e.message));
+        const boot = async pg => {
+          await pg.goto(origin + prefix + (phone ? 'index.html?phone' : 'desktop.html'));
+          await pg.waitForFunction(() => (window.__wux || window.__wos) && !window.WosWelcome?.active && window.WosExperience?.state.tweaks.length && !window.WosExperience.state.busy);
+          await pg.addStyleTag({ content: '#wosWelcome{display:none!important}' });
+          if (phone) await pg.evaluate(() => __wos.openSheet('inbox')); else await pg.evaluate(() => __wux.openChatsList());
+          await pg.locator('.ch-list [data-chopen="qa-urgent"]').filter({ visible: true }).first().waitFor({ timeout: 20000 });
+          await nap(900);
+        };
+        await boot(page);
+        const back = pg => pg.evaluate(() => window.__wos ? __wos.onBack() : __wux.escStep());
+        const shot = async (name, pg = page) => { await pg.evaluate(() => document.fonts.ready); await nap(300); await pg.screenshot({ path: path.join(out, `${stem}-${name}.png`) }); };
+        const open = async (sid, words, pg = page) => {
+          if (phone && await pg.locator('.ch-thread').filter({ visible: true }).count()) { await back(pg); await nap(700); }
+          // An Inbox thread from its row, as a person taps it; a Sent one (behind the Inbox menu) through the shell's own open.
+          const row = pg.locator(`.ch-list [data-chopen="${sid}"]`).filter({ visible: true }).first();
+          if (await row.count()) await row.click();
+          else await pg.evaluate(([phone, sid]) => phone ? __wos.openWizardThread(sid) : __wux.openThread(sid), [phone, sid]);
+          await pg.locator('.ch-thread').filter({ visible: true }).first().getByText(words).first().waitFor({ timeout: 10000 }); await nap(1000);
+        };
+        // The vote line as a person sees it: words, pressed, where it sits against the last message and its actions.
+        const foot = (pg = page) => pg.evaluate(() => {
+          const th = [...document.querySelectorAll('.ch-thread')].find(n => n.getClientRects().length && n.getBoundingClientRect().width);
+          const b = th && [...th.querySelectorAll('.ch-avote-b')].find(n => n.getClientRects().length);
+          if (!b) return null;
+          const r = b.getBoundingClientRect(), cs = getComputedStyle(b), last = [...th.querySelectorAll('.msg.a')].pop(), lr = last?.getBoundingClientRect();
+          const above = [...th.querySelectorAll('.ch-msgs .msg, .ch-msgs .ch-tacts, .ch-msgs .ch-rb, .ch-msgs .appr')].filter(n => n.getClientRects().length).map(n => n.getBoundingClientRect().bottom);
+          const comp = th.querySelector('.ch-compose')?.getBoundingClientRect();
+          const probe = document.createElement('i'); probe.style.color = 'var(--ink-3)'; document.body.append(probe); const ink3 = getComputedStyle(probe).color; probe.style.color = 'var(--wz-accent, var(--accent))'; const accent = getComputedStyle(probe).color; probe.remove();
+          return { text: b.textContent, pressed: b.getAttribute('aria-pressed'), desc: document.getElementById(b.getAttribute('aria-describedby'))?.textContent || '', w: Math.round(r.width), h: Math.round(r.height), x: Math.round(r.x), y: Math.round(r.y),
+            color: cs.color, ink3, accent, font: cs.fontFamily, size: cs.fontSize, belowAll: above.every(y => y <= r.top + 1), lastLeft: lr ? Math.round(lr.left) : null, overComposer: !!comp && r.bottom > comp.top, inMsgs: !!b.closest('.ch-msgs') };
+        });
+        // Everything a vote must leave alone: the Inbox (ids and order), the thread's own state, Ready and the badges.
+        const snap = (sid, pg = page) => pg.evaluate(sid => {
+          const L = window.WizLive, s = (L?.sessions || []).find(x => x.id === sid) || {};
+          const rows = [...document.querySelectorAll('.ch-list [data-chopen]')].map(n => n.dataset.chopen);
+          return { inbox: [...(window.WizCore.inboxIds?.() || [])].sort(), ready: window.WizCore.activityReady?.(), rows,
+            sess: { archived: !!s.archived, deferred: s.deferred || null, attention: s.attention || null, status: s.status, hidden: !!s.hidden, unread: !!L?.isUnread?.(s), pinned: !!s.pinned },
+            badges: [...document.querySelectorAll('.badge, .nav-badge, [data-badge], .ch-sec-h small')].map(n => n.textContent.trim()).join('|') };
+        }, sid);
+        const nonVoteWrites = () => entry.writes.filter(x => !x.path.startsWith('/wizard/v1/attention-votes/') && !['/wizard/thread-seen', '/wizard/v1/channels/read', '/wizard/v1/ui-preferences'].includes(x.path));
+        entry.switchOn = await page.evaluate(id => (document.documentElement.dataset.tweaks || '').split(/\s+/).includes(id), ID);
+        assert.equal(entry.switchOn, SW, 'the switch is ' + (SW ? 'on' : 'off'));
+        entry.place = await page.evaluate(() => ({ inbox: [...(window.WizCore.inboxIds?.() || [])].sort() }));
+        if (!SW) {
+          for (const [sid, words] of [['qa-urgent', 'plumber can come'], ['qa-read', 'Tomatoes by the wall']]) { await open(sid, words); assert.equal(await foot(), null, 'switch off: no vote line on ' + sid); }
+          await shot('off-sent-thread');
+          assert.equal(entry.voteReads || 0, 0, 'switch off: the votes are never read');
+          assert.equal(entry.votes.length, 0, 'switch off: nothing voted');
+        } else {
+          // Inbox thread: Didn't need me. Sent thread: Should've notified me. Running: nothing.
+          assert.ok(entry.place.inbox.includes('qa-urgent') && !entry.place.inbox.includes('qa-read'), 'fixture places ' + JSON.stringify(entry.place));
+          await open('qa-read', 'Tomatoes by the wall'); entry.sent = await foot(); await shot('1-sent-before');
+          assert.equal(entry.sent?.text, 'Should’ve notified me', 'a Sent thread ' + JSON.stringify(entry.sent));
+          await open('qa-working', 'Summarise the quarterly report'); entry.running = await foot();
+          assert.equal(entry.running, null, 'a running thread has no vote line');
+          await open('qa-urgent', 'plumber can come'); const f0 = await foot(); entry.inbox = f0; await shot('2-inbox-before');
+          assert.equal(f0?.text, 'Didn’t need me', 'an Inbox thread ' + JSON.stringify(f0));
+          assert.equal(f0.pressed, 'false'); assert.equal(f0.desc, ', tells Wizard to learn from this');
+          assert.ok(f0.w >= 44 && f0.h >= 32, 'hit area at least 44x32 ' + JSON.stringify(f0));
+          assert.ok(f0.belowAll && f0.inMsgs && !f0.overComposer, 'under the last message and all its actions, never over the composer ' + JSON.stringify(f0));
+          assert.equal(f0.color, f0.ink3, 'muted (--ink-3)'); assert.equal(f0.size, '13px');
+          if (skin === 'signal') assert.match(f0.font, /mono/i, 'Signal: monospace');
+          // No interference: before, after a vote, after taking it back.
+          const w0 = nonVoteWrites().length, s0 = await snap('qa-urgent');
+          const btn = page.locator('.ch-thread .ch-avote-b').filter({ visible: true }).first();
+          await btn.click(); await nap(900);
+          const f1 = await foot(); entry.noted = f1; await shot('3-inbox-noted');
+          assert.equal(f1.text, '✓ Noted'); assert.equal(f1.pressed, 'true'); assert.equal(f1.color, f1.accent, 'accent colour when noted');
+          assert.equal(f1.y, f0.y, 'no jump: the line stays where it was');
+          const s1 = await snap('qa-urgent');
+          assert.deepEqual(s1, s0, 'a vote changes nothing about the thread or the lists');
+          assert.deepEqual(entry.votes.at(-1), { method: 'PUT', sid: 'qa-urgent', turn: entry.votes.at(-1).turn, vote: 'not_needed', shown_in: 'inbox' });
+          await btn.click(); await nap(900);
+          assert.equal((await foot()).text, 'Didn’t need me', 'the second tap takes it back'); assert.equal(entry.votes.at(-1).method, 'DELETE');
+          assert.deepEqual(await snap('qa-urgent'), s0, 'taking it back changes nothing either');
+          // Keyboard: Enter votes, Space takes it back.
+          const v0 = entry.votes.length;
+          await btn.focus(); await page.keyboard.press('Enter'); await nap(700); entry.kbdOn = (await foot()).text;
+          await page.keyboard.press('Space'); await nap(700); entry.kbdOff = (await foot()).text;
+          entry.kbdVotes = entry.votes.slice(v0).map(v => v.method);
+          assert.deepEqual([entry.kbdOn, entry.kbdOff], ['✓ Noted', 'Didn’t need me'], 'Enter and Space toggle');
+          assert.deepEqual(entry.kbdVotes, ['PUT', 'DELETE'], 'each key press saves on the box');
+          assert.equal(nonVoteWrites().length, w0, 'no other write: ' + JSON.stringify(nonVoteWrites().slice(w0)));
+          // Vote on the Sent thread too, then reload: ✓ Noted from the box; and on a second device.
+          await open('qa-read', 'Tomatoes by the wall'); await page.locator('.ch-thread .ch-avote-b').filter({ visible: true }).first().click(); await nap(900);
+          assert.deepEqual([entry.votes.at(-1).vote, entry.votes.at(-1).shown_in], ['needed', 'sent']);
+          await page.evaluate(() => sessionStorage.removeItem('qaBoot'));
+          await page.reload(); await boot(page); await open('qa-read', 'Tomatoes by the wall');
+          entry.afterReload = (await foot())?.text; assert.equal(entry.afterReload, '✓ Noted', 'kept after a reload');
+          const other = await context.newPage(); other.on('pageerror', e => entry.errors.push(e.message)); await boot(other); await open('qa-read', 'Tomatoes by the wall', other);
+          entry.secondDevice = (await foot(other))?.text; assert.equal(entry.secondDevice, '✓ Noted', 'shown on a second device'); await other.close();
+          // A new agent turn: a fresh footer for it, the old vote kept on the box.
+          THREADS['qa-read'].msgs.push(['user', 'And the shed?', 120], ['assistant', 'Paint the shed green.', 150]); THREADS['qa-read'].at = Date.now();
+          await page.evaluate(() => sessionStorage.removeItem('qaBoot'));
+          await page.reload(); await boot(page); await open('qa-read', 'Paint the shed green');
+          entry.newTurn = (await foot())?.text; assert.ok(['Should’ve notified me', 'Didn’t need me'].includes(entry.newTurn), 'a fresh footer for the new turn: ' + entry.newTurn);
+          assert.equal([...(VOTES.get('qa-read') || new Map()).values()].length, 1, 'the old turn\'s vote stays on the box');
+          // Flipping the switch with the thread open: the line goes and comes back.
+          await page.evaluate(id => window.WosExperience.toggle(id), ID); await nap(1200); entry.flipOff = await foot();
+          await page.evaluate(id => window.WosExperience.toggle(id), ID); await nap(1200); entry.flipOn = (await foot())?.text;
+          assert.equal(entry.flipOff, null, 'switch flipped off: gone'); assert.ok(entry.flipOn, 'switch back on: shown');
+        }
+        assert.equal(entry.errors.length, 0, 'browser errors: ' + entry.errors.join('; '));
+        assert.equal(entry.refused.filter(x => x.reason === 'unexpected-write').length, 0, 'unexpected writes: ' + JSON.stringify(entry.refused));
+        entry.pass = true;
+      } catch (e) { entry.failure = e.stack; const pages = context.pages(); if (pages[0]) { entry.body = (await pages[0].locator('body').innerText().catch(() => '')).slice(0, 1500); await pages[0].screenshot({ path: path.join(out, stem + '-failure.png') }).catch(() => {}); } }
+      finally { fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 2)); await context.close(); }
+    }
+  } finally { await browser.close(); }
+  const failed = report.cases.filter(c => !c.pass);
+  console.log(JSON.stringify({ switch: SW ? 'on' : 'off', cases: report.cases.length, passed: report.cases.length - failed.length, failed: failed.map(c => c.stem + ': ' + String(c.failure).split('\n')[0]), screenshots: fs.readdirSync(out).filter(f => f.endsWith('.png')).length }));
+  if (failed.length || !report.cases.length) process.exitCode = 1;
+})().catch(e => { console.error(e); process.exitCode = 1; });

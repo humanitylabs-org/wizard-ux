@@ -26,6 +26,27 @@ final class InsertPolicy {
         return Outcome.TRY_CLIPBOARD;
     }
 
+    /**
+     * Whether to read a field back after the commit (and so whether the paste fallback can run at all): only a native
+     * editor whose text was readable before, and only when it is the field that has the cursor now. The cached field
+     * can belong to another app or be an old one; the words went where the cursor is, so reading that other field
+     * would always look unchanged and paste the words a second time (wizard-ux#2132).
+     */
+    static boolean verifyAfterCommit(boolean webEditor, boolean textReadableBefore, boolean isCursorField) {
+        return !webEditor && textReadableBefore && isCursorField;
+    }
+
+    /**
+     * One dictated take types its words at most once (wizard-ux#2132). A take already typed in this run is skipped; a
+     * take whose typing had started when the app died is put on the clipboard on its retry instead of typed again.
+     */
+    enum Take { TYPE, COPY, SKIP }
+
+    static Take forTake(boolean typedThisRun, boolean typingStartedBefore) {
+        if (typedThisRun) return Take.SKIP;
+        return typingStartedBefore ? Take.COPY : Take.TYPE;
+    }
+
     /** The clipboard paste is only for words that were not typed. */
     static boolean clipboardAllowed(boolean icAvailable, boolean commitIssued, boolean webEditor,
                                     boolean verifiable, boolean textChanged) {

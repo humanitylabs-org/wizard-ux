@@ -29,11 +29,19 @@ window.WizCore.chatsParts.bind = function ({ activityClick, actSetOrder, AGS, al
   document.addEventListener('visibilitychange', () => { if (!document.hidden) lastPresence = Date.now(); }, true);
   function markVisibleThreadsSeen() {
     if (!LIVE?.ok || !attended()) return;
+    const MARKED = markVisibleThreadsSeen.marked ||= new Map(); // window id -> the thread change it last marked read
     for (const id of desks[idx].wins) {
       const w = W[id]; if ((w?.app !== 'chats' && !isHosted(id)) || !w.thread || w.thread === '__new__') continue;
       const hold = ch(id).unreadHold; if (hold?.sid === w.thread && hold.nav === ch(id).readNav) continue;
-      const r = typeof chanSeenRow === 'function' ? chanSeenRow(id, w.thread) : w.thread, s = typeof r === 'object' ? r : LIVE.session(w.thread); if (s && LIVE.isNew(s)) LIVE.markSeen(r);
+      const r = typeof chanSeenRow === 'function' ? chanSeenRow(id, w.thread) : w.thread, s = typeof r === 'object' ? r : LIVE.session(w.thread); if (!s || !LIVE.isNew(s)) continue;
+      // Once per change of the thread (wizard-os issue 1020): this runs on every Live repaint, so a read that did not
+      // stick wrote PUT /wizard/thread-seen each time (21 a minute on a desktop) until the write guard paused it. A new
+      // reply, another device's unread mark or a newer list row changes the stamp and marks it read again.
+      const rec = LIVE.seenRecord?.(s), stamp = JSON.stringify([s.id, s.agent || '', s.updatedAt, s.lastAssistantAt, s.previewAt, s.messageCount, s.status, s.preview, rec?.unreadAt]);
+      if (MARKED.get(id) === stamp) continue;
+      MARKED.set(id, stamp); LIVE.markSeen(r);
     }
+    for (const k of [...MARKED.keys()]) if (!W[k]) MARKED.delete(k);
   }
 
   const elOf = id => H.root().querySelector(`[data-chats="${id}"]`);
@@ -51,6 +59,17 @@ window.WizCore.chatsParts.bind = function ({ activityClick, actSetOrder, AGS, al
     const twk = e.target.closest('[data-chat-tweak]'); if (twk) { window.WosSettings?.tweakCardTap?.(twk, (i, t) => toast(i, t, 2400)); return true; }
     // An app's action card (wizard-ux issue 1463, core/action-cards.js): Approve, Edit, Open in app, Reject.
     const act = e.target.closest('[data-action-card] [data-act]'); if (act) { window.WosActionCards?.tap?.(act, (i, t) => toast(i, t, 3200)); return true; }
+    // A button inside a reply (wizard-ux issue 1889, core/action-cards.js replyTap): picked on this frame, sent as one
+    // owner message a few seconds after the last tap, through this thread's own send path (never the composer).
+    const rbt = e.target.closest('.ch-rb [data-rb]');
+    if (rbt && w.thread && w.thread !== '__new__') {
+      // The thread's own agent, the way rowOf scopes it: the window's agent when it lists this id, else the id's owner.
+      const wa = winAgent(W[owner(id)] || w), sid = w.thread, how = 'tapping a button in a reply';
+      const agent = (wa && LIVE.sessionFor && LIVE.sessionFor(sid, wa) ? wa : '') || (LIVE.agentOf && LIVE.agentOf(sid)) || '';
+      const repaint = () => { const ww = H.win(id); if (ww && ww.thread === sid) renderThreadNow(ww); };
+      if (window.WosActionCards?.replyTap?.(rbt, { sid, toast: (i, t) => toast(i, t, 3200), repaint,
+        send: text => sendChat(id, text, how, null, { sid, away: true, ...(agent ? { agent } : {}) }) })) return true;
+    }
     // Thread tracker: the strip's own taps, Reply on a message, and the quote header's jump (all inert with the tweak off).
     if (globalThis.WosThreadTracker?.onFor?.(LIVE.agentOf && w.thread ? LIVE.agentOf(w.thread) : '')) {
       const resume = text => resumeTracked(id, w, text);
@@ -59,6 +78,8 @@ window.WizCore.chatsParts.bind = function ({ activityClick, actSetOrder, AGS, al
     }
     // Issue 1331: Reply on any message in the main agent's threads, and the thread's own Mark done.
     if (typeof replyStd === 'function' && replyStd(LIVE.agentOf && w.thread ? LIVE.agentOf(w.thread) : '')) { const mq = e.target.closest('[data-mquote]'); if (mq) { quoteMessage(w, mq.closest('.msg')); return true; } }
+    // Attention votes (wizard-ux issue 2112): the vote only, saved on the box; nothing else about the thread changes.
+    const avb = e.target.closest('[data-chvote-sid]'); if (avb && w.thread) { window.WizCore?.attentionVotes?.tap(avb); return true; }
     if (e.target.closest('[data-chmarkdone]') && w.thread) { markDone(id, w.thread, true); return true; }
     const jp = e.target.closest('[data-chjump]'); if (jp && w.thread && typeof jumpGo === 'function') { jumpGo(id, jp.dataset.chjump); return true; } // issue 1359
     const qj = e.target.closest('[data-ttjump]'); if (qj) { jumpToMessage(id, { message_id: qj.dataset.ttjump || null, at: +qj.dataset.ttjumpAt || 0 }); return true; }
@@ -109,17 +130,19 @@ window.WizCore.chatsParts.bind = function ({ activityClick, actSetOrder, AGS, al
     const rb = e.target.closest('[data-obretry]'); if (rb) { H.toast('↻', OUTBOX.retryFeedback(OUTBOX.retry(rb.dataset.obretry)), 2400); return true; }
     if (e.target.closest('[data-chunsent]')) { H.openUnsent?.(); return true; }
     if (e.target.closest('[data-chsent]') && justPressed()) return true; // a long-press/swipe just opened a Sent row's sheet (issue 1814)
+    // The ghost click of that same press must not land on a button of the sheet it opened (issue 1880: the sheet's sends move them under the finger).
+    if (e.target.closest('[data-rssentfix], [data-rssentopen]') && justPressed()) return true;
     if (/::side$/.test(String(id)) && ch(id).running && e.target.closest('[data-chtab]')) ch(id).running = false; // a tab leaves the sidebar's Running view (wizard-ux issue 1599)
     if (typeof sentClick === 'function' && sentClick(e, id, w)) return true; // the Sent tab and the bottom tabs (wizard-ux issue 1778)
     if (e.target.closest('[data-chrunning]')) { runningGo(w, true); return true; }
     if (e.target.closest('[data-chrunback]')) { runningBack(w); return true; }
     const ro = e.target.closest('[data-chrunopen]'); if (ro) { openChat(id, ro.dataset.chrunopen); return true; }
-    const io = e.target.closest('[data-chinboxopen]'); if (io) { inboxMove('open', io.dataset.chinboxopen, { title: io.dataset.title || '' }); return true; }
+    const io = e.target.closest('[data-chinboxopen]'); if (io) { inboxMove('open', io.dataset.chinboxopen, { title: io.dataset.title || '', ...(io.dataset.agent ? { agent: io.dataset.agent } : {}) }); return true; }
     const swb = e.target.closest('[data-chsweep]'); if (swb) { if (!swb.disabled) sweepAnswer(swb.dataset.card, swb.dataset.chsweep, swb.dataset.opt); return true; }
     // Running on the sweep card: the desktop's list pane (id::list) shows the Running view next to the thread; with one
     // pane (phone) the thread steps back to the list first.
     if (e.target.closest('[data-chsweeprunning]')) {
-      if (typeof runningSideGo === 'function' && runningSideGo()) return true; // the AI apps sidebar (wizard-ux issue 1599, switch on)
+      if (typeof runningSideGo === 'function' && runningSideGo()) return true; // the AI apps sidebar (wizard-ux issue 1599)
       const o = W[owner(w.id)] || w, lw = W[o.id + '::list'];
       if (lw && runningOn(lw)) runningGo(lw, true); else if (runningOn(o)) { chatsBack(o); runningGo(o, true); } else H.toast('·', 'The Running view is in the Chats window', 2000);
       return true;
@@ -150,6 +173,10 @@ window.WizCore.chatsParts.bind = function ({ activityClick, actSetOrder, AGS, al
     if (e.target.closest('[data-chreplyx]')) { saveDraft(id); KIT.drafts.setReply(draftKey(w), null); refreshReply(id); elOf(id)?.querySelector('.ch-compose textarea')?.focus({ preventScroll: true }); return true; }
     if (e.target.closest('[data-chnew]')) { const c = ch(id), text = (c.q || '').trim(); c.q = ''; c.focus = false; window.WizCore.chatSearch?.cancel(id); const o = owner(id); openNewDraft(o, '');
       if (text) { setDraft(o, text, []); setTimeout(() => { const ta = elOf(o)?.querySelector('.ch-compose textarea'); if (ta) { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); } }, 60); } return true; }
+    // TG style list header (wizard-ux issue 2082, switch wizard/tg-list-header): Catch me up starts a new chat that runs
+    // the built catch-up, the same one the new chat's Catch me up chip sends. A second tap within a few seconds is ignored.
+    if (e.target.closest('[data-chtgcatchup]')) { const o = owner(id); if (Date.now() < (chatVars.tgCatchUntil || 0)) return true; chatVars.tgCatchUntil = Date.now() + 5000;
+      openNewDraft(o, ''); if (W[o]?.thread === '__new__') void sendChat(o, 'catch me up', 'tapping Catch me up in the Chats header'); return true; }
     const dx = e.target.closest('[data-chdraftx]'); if (dx) { discardDraft(dx.dataset.chdraftx); renderChatList(w, elOf(id)); return true; }
     const dr = e.target.closest('[data-chdraft]'); if (dr) { openNewDraft(owner(id), dr.dataset.chdraft); return true; }
     if (e.target.closest('[data-chbsmore]')) { window.WizCore.chatSearch?.more(id); renderChatList(w, elOf(id)); return true; }
@@ -163,7 +190,7 @@ window.WizCore.chatsParts.bind = function ({ activityClick, actSetOrder, AGS, al
       else setFocus(w, kind === 'agent' ? rememberedFocus(w, key) : { kind, key });
       return true;
     }
-    // The title bar's search icon and the filter sheet's sort (wizard-ux issue 1836, switch wizard/chats-title-bar).
+    // The title bar's search icon and the filter sheet's sort (wizard-ux issue 1836).
     if (e.target.closest('[data-chtbsearch]')) { const c = ch(id), open = !(c.tsearch || c.q || c.focus); c.tsearch = open; c.sheet = false;
       if (!open) { c.q = ''; c.focus = false; window.WizCore.chatSearch?.cancel(id); } renderChatList(w, elOf(id)); if (open) elOf(id)?.querySelector('[data-chsearch]')?.focus(); return true; }
     const fso = e.target.closest('[data-chfsort]'); if (fso) { ch(id).sheet = false; if (typeof actSetOrder === 'function') actSetOrder(fso.dataset.chfsort); rerenderList(w); return true; }
@@ -219,6 +246,10 @@ window.WizCore.chatsParts.bind = function ({ activityClick, actSetOrder, AGS, al
     const nrt = e.target.closest('.ch-notif-route [data-notify-route]'); if (nrt && w.thread) { if (!nrt.disabled) notifRoute(id, nrt.dataset.notifyRoute, nrt.dataset.notifyTo); return true; }
     const ca = e.target.closest('[data-chact]'); if (ca && w.thread) { threadAct(id, w.thread, ca.dataset.chact); return true; }
     if (e.target.closest('[data-chstop]')) { const s = LIVE.session(w.thread), sb = e.target.closest('[data-chstop]'); stopTapped(sb); if (s && LIVE.cancelSend) { stopPendingSend(w, w.thread, s.runId || ''); } else if (s?.runId) { toast('■', 'Stopping…', 1400); LIVE.stop(s.runId).catch(() => { toast('!', 'Couldn’t stop · try again', 2600); renderThreadNow(w); }); } return true; }
+    // A tap-to-pick reply (wizard-agent-service issue 650): sends its words as the owner's answer in this thread, once.
+    const chPick = e.target.closest('[data-chchoice]'); if (chPick && w.thread) { if (!chPick.disabled) { chPick.closest('.ch-choices')?.querySelectorAll('button').forEach(b => { b.disabled = true; }); void sendChat(id, chPick.dataset.chchoice, 'tapping a reply button'); } return true; }
+    // A new chat's quick link (wizard-ux issue 1965): sends its prompt at once, only while the message box is empty.
+    const qk = e.target.closest('[data-chquick]'); if (qk && w.thread === '__new__') { const f = qk.closest('.ch-thread')?.querySelector('.ch-compose textarea'); if (!qk.disabled && !(f && f.value.trim()) && !(ch(id).files || []).length) { qk.closest('.ch-quick')?.querySelectorAll('button').forEach(b => { b.disabled = true; }); qk.setAttribute('aria-busy', 'true'); /* the one sent stays marked (issue 2150) */ void sendChat(id, qk.dataset.chquick, 'tapping a new chat quick link'); } return true; }
     const apb = e.target.closest('[data-approve]'); if (apb) { chooseApproval(id, apb.dataset.approve, apb.dataset.controlKey, apb.closest('.appr')?.querySelector('[data-clarify-answer]')?.value); return true; }
     // Short answer ⇄ full reply. Only its own two buttons toggle, so links and text selection in the reply never do.
     // The choice is kept per reply (ch(id).rsum), so live repaints keep it.
@@ -227,7 +258,9 @@ window.WizCore.chatsParts.bind = function ({ activityClick, actSetOrder, AGS, al
     const rsb = e.target.closest('[data-reply-summary]');
     if (rsb) { const msg = rsb.closest('.msg.a.has-rsum'); if (!msg) return true; const open = !msg.classList.contains('rsum-open'), c = ch(id);
       (c.rsum = c.rsum || new Map()).set(rsb.dataset.replySummary, open); setSummaryOpen(msg, open);
-      if (e.detail === 0) msg.querySelector(open ? '.rless' : '.bub > .rsum')?.focus({ preventScroll: true }); return true; }
+      // Summary or full reply (telegram issue 80): Show less at the end brings the card back into view.
+      const swapCard = !open && msg.querySelector('.bub > .ch-rcard-swap'); if (swapCard) swapCard.scrollIntoView({ block: 'nearest' });
+      if (e.detail === 0) (msg.querySelector(open ? '.rless' : '.bub > .rsum') || (!open && msg.querySelector('.bub > .ch-rcard-swap .ch-rcard-more')))?.focus({ preventScroll: true }); return true; }
     if (e.target.closest('[data-chearlier]')) { const c = ch(id), el = elOf(id); c.show = (c.show || PAGE) + PAGE; renderThread(w, el, true); return true; }
     const mdl = e.target.closest('[data-mdl]'); if (mdl) { e.preventDefault(); const m = ch(id).media?.[+mdl.dataset.mdl]; if (m) KIT.download(m); return true; }
     const mi = e.target.closest('[data-mi]'); if (mi) { e.preventDefault(); openMedia(id, +mi.dataset.mi); return true; }
@@ -288,11 +321,19 @@ window.WizCore.chatsParts.bind = function ({ activityClick, actSetOrder, AGS, al
       const id = idOf(e.target), c = ch(id); if (c.focus) return; c.focus = true; c.sheet = false; const el = elOf(id);
       if (el?.querySelector('.ch-scroll')) { renderChatList(H.win(id), el); const inp = el.querySelector('[data-chsearch]'); inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
     });
+    // Search icon (wizard-os issue 1113): the field and its filter button share the header; focus moving between them
+    // (Tab, a tap on the filter) keeps it open, and focus leaving both puts an empty field back to the icon.
+    const inField = el => { const grp = el?.querySelector('.ch-tbar-field')?.parentElement, a = document.activeElement; return !!grp && !!a && a !== document.body && grp.contains(a); };
     root.addEventListener('focusout', e => {
+      if (e.target.matches('[data-chfbtn]') && e.target.parentElement?.querySelector(':scope > .ch-tbar-field')) {
+        const id = idOf(e.target), c = ch(id);
+        setTimeout(() => { const el = elOf(id); if (inField(el) || c.focus || c.q || c.sheet || !c.tsearch) return; c.tsearch = false; if (el?.querySelector('.ch-tbar-field')) renderChatList(H.win(id), el); }, 260);
+        return;
+      }
       if (!e.target.matches('[data-chsearch]')) return;
       const id = idOf(e.target), c = ch(id);
       // A tap on a suggestion blurs the field first: let the tap land, then hide the empty-field suggestions.
-      setTimeout(() => { const el = elOf(id), inp = el?.querySelector('[data-chsearch]'); if (!c.focus || (inp && document.activeElement === inp)) return; c.focus = false; if (!c.q && c.tsearch) c.tsearch = false; if (!c.q && el?.querySelector('.ch-sug, .ch-tbar-find')) renderChatList(H.win(id), el); }, 260);
+      setTimeout(() => { const el = elOf(id), inp = el?.querySelector('[data-chsearch]'); if (!c.focus || (inp && document.activeElement === inp)) return; c.focus = false; if (inField(el)) return; if (!c.q && c.tsearch) c.tsearch = false; if (!c.q && el?.querySelector('.ch-sug, .ch-tbar-find, .ch-tbar-field')) renderChatList(H.win(id), el); }, 260);
     });
     root.addEventListener('input', e => {
       if (e.target.matches('[data-incog-field]')) { INC?.input(idOf(e.target), e.target); return; }
@@ -321,6 +362,67 @@ window.WizCore.chatsParts.bind = function ({ activityClick, actSetOrder, AGS, al
     });
     bindGestures(root); bindPull(root);
     PW?.bind(root);
+    msgMenu(root);
+  }
+  /* Copy, Share and Reply in a message's own menu (wizard-ux issue 2122, switch wizard/message-menu, off). While the
+   * switch is on, the row under a message shows only its time (the buttons stay in the page, hidden until a keyboard
+   * focuses them: tweak.css) and a long-press (touch) or right-click (mouse) on the message opens WosContextMenu with
+   * exactly the buttons that message has, in their order. A choice clicks that same button, so what it does, for which
+   * agent and in which thread is unchanged (Reply's own rules still decide where Reply shows). Touch adds Select text:
+   * the long-press this takes over is how words get selected in a message today. Links, buttons (the agent's reply
+   * buttons too), media, fields and a selection already made keep their own press. */
+  const MSG_MENU = 'wizard/message-menu';
+  const MSG_ACTS = [['[data-mcopy]', 'Copy'], ['[data-mshare]', 'Share'], ['[data-mquote]', 'Reply']];
+  const MSG_SKIP = 'a[href], button, input, textarea, select, [contenteditable="true"], img, video, audio, canvas, svg, summary, [role="button"], .vnote, .ch-rb, .ch-choices, .ch-rcard';
+  function msgMenu(root) {
+    const on = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(MSG_MENU); } catch (_) { return false; } };
+    const actsOf = m => MSG_ACTS.map(([sel, label]) => [m.querySelector(`:scope > .mmeta > ${sel}`), label]).filter(([b]) => b);
+    // The message under a press: an owner or agent message in an open thread that has buttons to offer.
+    const msgAt = t => {
+      if (!on() || !t?.closest || t.closest(MSG_SKIP)) return null;
+      const m = t.closest('.ch-msgs .msg.u, .ch-msgs .msg.a');
+      if (!m || !m.querySelector(':scope > .bub')?.contains(t) || !actsOf(m).length) return null;
+      // Words already selected in this message: that selection's own menu (or the browser's) applies.
+      // A selection that only starts or ends here (it spans several messages) counts too.
+      try { const s = window.getSelection(); if (s && !s.isCollapsed && s.rangeCount && s.getRangeAt(0).intersectsNode(m)) return null; } catch (_) {}
+      return m;
+    };
+    let hold = null, openedAt = 0;
+    const open = (m, x, y, touch) => {
+      const M = window.WosContextMenu; if (!M) return false;
+      try { window.getSelection()?.removeAllRanges(); } catch (_) {}
+      window.WosSelMenu?.hide?.(true);
+      const items = actsOf(m).map(([b, label]) => ({ label, action: () => { m.classList.remove('ch-mmenu-on'); b.click(); } }));
+      if (touch) items.push({ label: 'Select text', action: () => {
+        m.classList.remove('ch-mmenu-on');
+        const b = m.querySelector(':scope > .bub'); if (!b) return;
+        try { const r = document.createRange(); r.selectNodeContents(b); const s = window.getSelection(); s.removeAllRanges(); s.addRange(r); } catch (_) {}
+      } });
+      openedAt = Date.now(); vib(12);
+      m.classList.add('ch-mmenu-on');
+      M.open({ anchor: m, x, y: y + 8, label: m.classList.contains('u') ? 'Your message' : 'Message', items, onClose: () => m.classList.remove('ch-mmenu-on') });
+      return true;
+    };
+    const stop = () => { if (hold) { clearTimeout(hold.t); hold = null; } };
+    root.addEventListener('pointerdown', e => {
+      stop();
+      if (e.pointerType === 'mouse' || !e.isPrimary) return;
+      const m = msgAt(e.target); if (!m) return;
+      const x = e.clientX, y = e.clientY;
+      hold = { x, y, t: setTimeout(() => { hold = null; if (m.isConnected && msgAt(document.elementFromPoint(x, y)) === m) open(m, x, y, true); }, 500) };
+    }, true);
+    root.addEventListener('pointermove', e => { if (hold && Math.hypot(e.clientX - hold.x, e.clientY - hold.y) > 10) stop(); }, true);
+    for (const t of ['pointerup', 'pointercancel']) root.addEventListener(t, stop, true);
+    root.addEventListener('scroll', stop, true);
+    // Right-click, and the long-press Chrome on Android turns into a contextmenu event (its own text selection).
+    root.addEventListener('contextmenu', e => {
+      if (e.defaultPrevented) return; // a link's own menu (core/links.js) took it
+      const touch = !!window.WosContextMenu?.isOpen && Date.now() - openedAt < 1500;
+      if (touch && e.target.closest?.('.ch-mmenu-on')) { e.preventDefault(); try { window.getSelection()?.removeAllRanges(); } catch (_) {} return; } // the hold already opened it
+      const m = msgAt(e.target); if (!m) return;
+      e.preventDefault(); stop();
+      open(m, e.clientX, e.clientY, e.pointerType === 'touch' || (window.matchMedia?.('(pointer: coarse)').matches && !e.button));
+    });
   }
   /* Words from outside (dictation, a native shell) go in at the composer's cursor. */
   function insertText(id, text) {

@@ -3,7 +3,7 @@
 (() => {
   'use strict';
   const TYPE = 'wizard:background-audio:v1', pending = new Map(), states = new Map();
-  const METHODS = new Set(['capabilities','attach','state','load','play','pause','seek','next','previous','jump','enqueueNext','removeCurrent','removeUpcoming','volume','detach','stop']);
+  const METHODS = new Set(['capabilities','attach','state','load','play','pause','seek','next','previous','jump','enqueueNext','removeCurrent','removeUpcoming','volume','rate','detach','stop']);
   let registry = () => ({}), admit = () => false, seq = 0, boundPort, owner = null;
   const granted = (id, app) => !!app && (app.provides?.includes('background-audio') || window.WizBackgroundAudioLegacy?.granted(id, app))
     && window.WizBackgroundAudioLegacy?.admitted?.(id) !== false;
@@ -24,11 +24,7 @@
     return null;
   }
   const frameOk = (win, origin) => !!frameApp(win, origin);
-  function port() { return window.wizardAudioPort?.postMessage ? window.wizardAudioPort : null; }
-  // An app that took the native player under its own id keeps that id until its session ends, so turning
-  // wizard/lock-screen-player off mid-play never strands it (wizard-ux issue 1661).
-  let ownNative = null;
-  const nativeId = appId => appId === ownNative ? appId : window.WizBackgroundAudioLegacy?.nativeAppId(appId) || appId;
+  function port() { return window.wizardAudioPort?.postMessage ? window.wizardAudioPort : window.WizBackgroundAudioLegacy?.port?.() || null; }
   function listen(pt) {
     if (pt === boundPort) return;
     boundPort = pt;
@@ -49,10 +45,7 @@
       const id = 'audio-' + (++seq);
       const timer = setTimeout(() => { pending.delete(id); reject(new Error('Audio request timed out')); }, 20000);
       pending.set(id, {appId, timer, complete:m => m.ok ? resolve(m.result || {}) : reject(new Error(m.error || 'Audio request failed'))});
-      const nid = nativeId(appId);
-      if (method === 'load') ownNative = nid === appId && nid !== window.WizBackgroundAudioLegacy?.nativeAppId('') ? appId : null;
-      else if (method === 'stop' && appId === ownNative) ownNative = null;
-      try { pt.postMessage(JSON.stringify({...params,id,v:1,appId:nid,method})); }
+      try { pt.postMessage(JSON.stringify({...params,id,v:1,appId,method})); }
       catch (error) { pending.delete(id); clearTimeout(timer); reject(error); }
     });
   }
@@ -67,11 +60,21 @@
     });
   }
   // Existing installed apps can use their old envelope until they adopt WizardApp.device.
+  // Every request gets an answer, a refusal included, so an app never waits on silence (silence froze a player for 20 s).
+  const REFUSED = {ok:false,error:'Audio request refused'};
   window.addEventListener('message', e => {
     const d = e.data;
-    if (d?.type !== TYPE || !frameOk(e.source,e.origin)) return;
-    const win=e.source, doc=win.document, id=String(d.id || '').slice(0,80);
-    const reply = data => { if (frameOk(win) && win.document === doc) win.postMessage({type:TYPE,id,...data},location.origin); };
+    if (d?.type !== TYPE) return;
+    const win=e.source, id=String(d.id || '').slice(0,80);
+    if (!frameOk(win,e.origin)) {
+      if (e.origin === location.origin && win && win !== window && d.method !== 'detach') try { win.postMessage({type:TYPE,id,...REFUSED},location.origin); } catch (_) {}
+      return;
+    }
+    const doc=win.document;
+    const reply = data => {
+      try { if (win.document !== doc) return; } catch (_) { return; } // a new page in the frame never asked
+      win.postMessage({type:TYPE,id,...(frameOk(win) ? data : REFUSED)},location.origin);
+    };
     request(win,d.method,d.params).then(result=>reply({ok:true,result}),error=>reply({ok:false,error:error.message}));
   });
   // Explicit window/desk close, not reload/detach: keep queue and position, clear play intention.
@@ -110,11 +113,5 @@
     });
     return duckChain.catch(() => false);
   }
-  // The switch went off while an app played under its own id: stop that session, so nothing plays on that nobody controls.
-  function releaseOwn() {
-    const id = ownNative;
-    if (!id || !port()) return Promise.resolve();
-    return send(id, 'state').then(s => s?.sessionId ? send(id, 'stop', {sessionId: s.sessionId}) : null).catch(() => null);
-  }
-  window.WizBackgroundAudio = {init:(fn, grant) => {registry=fn;admit=grant;}, frameOk, request, canAttach:win => !!port() && frameOk(win), closeApp, duck, releaseOwn, lastState:null};
+  window.WizBackgroundAudio = {init:(fn, grant) => {registry=fn;admit=grant;}, frameOk, request, canAttach:win => !!port() && frameOk(win), closeApp, duck, lastState:null};
 })();

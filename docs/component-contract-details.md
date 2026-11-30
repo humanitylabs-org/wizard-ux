@@ -4,7 +4,7 @@
 
 One owner per capability: [gate](app-reuse-gate.md).
 
-| Text/media | `WosChat.viewer` zoom/keys/seek; Chats `mediaBlock`; reply action cards `WosActionCards` (`action-cards.js`, `wizard/action-cards`, wizard-os spec/APP_ACTIONS.md) | per-app approve UI in chat |
+| Text/media | `WosChat.viewer` zoom/keys/seek; Chats `mediaBlock`; reply action cards `WosActionCards` (`action-cards.js` + `action-cards.css`, wizard-os spec/APP_ACTIONS.md) | per-app approve UI in chat |
 
 | Search | `WizCore.chatSearch` (`web/core/chat-search.js`); coverage, relevance × recency; flat paged hits | duplicate ranking |
 
@@ -125,6 +125,6 @@ Devices: `WizPhoneConnect`, #677 + #648, shared kit. Setup/Mac reuse; +16px tint
 
 ServerSwitchGuard (Android Wizard switch): names the unfinished work; finished kept meetings never block.
 
-Plumbing file notes (moved from COMPONENTS.md): `WosMedia` lives in `media-watch.js`; `WizWorkspaces` (`workspaces.js`) is the saved Wizards switcher. `WizBrowserBoundary` (`browser-boundary.js`, shell) and `WizBoundaryClient` (`browser-boundary-client.js`, app side) are the browser owner boundary's sandboxed-frame channel (wizard-os#133, [doc](browser-boundary.md)).
+Plumbing file notes (moved from COMPONENTS.md): `WosShareSheet` (`share-sheet.js`), `WosBell` (`notif-bell.js`), `WosLazyFrames` (`lazy-frames.js`: the switch wizard/lazy-desk-frames, shared by app-windows.js and desktop/desktop.js). `WosMedia` lives in `media-watch.js`; `WizWorkspaces` (`workspaces.js`) is the saved Wizards switcher. `WizBrowserBoundary` (`browser-boundary.js`, shell) and `WizBoundaryClient` (`browser-boundary-client.js`, app side) are the browser owner boundary's sandboxed-frame channel (wizard-os#133, [doc](browser-boundary.md)).
 
 Thread tracker order (moved from COMPONENTS.md): oldest first (running, then acked fold, last).

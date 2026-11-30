@@ -9,7 +9,7 @@
 'use strict';
 window.WizCore = window.WizCore || {};
 window.WizCore.desktopParts = window.WizCore.desktopParts || {};
-window.WizCore.desktopParts.boot = function ({ $$, APP, appAt, appOf, APPS, ask, C, chanPost, CHATS, closeCurrent, closeDesktop, closePalette, closeSettings, closeWin, commandSnapshot, commandText, commandVoice, desktopBack, desktopHost, desktopVars, dictate, escapeBack, feedCarry, feedOpen, feedOpened, fields, findApp, findWin, focused, focusInside, focusWin, framePage, freshDesk, goHome, goWs, hudClose, hudDock, hudKey, hudOn, ico, keyHints, leaveHome, listW, listWin, LIVE, localCommand, log, mainChats, mainStd, MOD, moveDesk, moveWin, newChat, newDesktop, newWin, openAgentChats, openApp, openAppLink, openChatsList, openFiles, openPalette, openPicker, openSearch, openSettings, openThread, openUsage, orbTap, OUTBOX, pal, palToggle, paneClicks, panelAppW, panelBack, panelChat, panelClose, panelDock, panelKind, panelListW, panelMode, panelQuit, panelRunning, panelSlot, panelWin, panelWins, recordReply, render, save, setEl, setListW, sideMain, sideViewOn, stage, stepThread, syncChatsPane, talk, talkNew, toast, toggleKeys, uid, usageEl, viewContext, VOICE, winEl, winTitle }) {
+window.WizCore.desktopParts.boot = function ({ $$, APP, appAt, appOf, APPS, ask, C, chanPost, CHATS, closeCurrent, closeDesktop, closePalette, closeSettings, closeWin, commandSnapshot, commandText, commandVoice, desktopBack, desktopHost, desktopVars, dictate, escapeBack, feedCarry, feedOpen, feedOpened, fields, findApp, findWin, focused, focusedDesk, focusInside, focusWin, framePage, freshDesk, goHome, goWs, hudClose, hudDock, hudKey, hudOn, ico, keyHints, leaveHome, listW, listWin, LIVE, localCommand, log, mainChats, mainStd, MOD, moveDesk, moveWin, newChat, newDesktop, newWin, openAgentChats, openApp, openAppLink, openChatsList, openFiles, openPalette, openPicker, openSearch, openSettings, openThread, openUsage, orbTap, OUTBOX, pal, palToggle, paneClicks, panelAppW, panelBack, panelChat, panelClose, panelDock, panelKind, panelListW, panelMode, panelQuit, panelRunning, panelSlot, panelWin, panelWins, recordReply, render, save, setEl, setListW, sideMain, stage, stepThread, syncChatsPane, talk, talkNew, toast, toggleKeys, twin, twinHide, twinOpen, uid, usageEl, viewContext, VOICE, winEl, winTitle }) {
 
   /* ---------------- native bridge (Wizard for Mac drives this by events) ---------------- */
   C.bridge.handle({
@@ -95,11 +95,12 @@ window.WizCore.desktopParts.boot = function ({ $$, APP, appAt, appOf, APPS, ask,
     pauseVoice: () => VOICE.state === 'paused' ? VOICE.resume() : VOICE.pause(),
     openSettings, closeSettings, stepThread, setListW, get listW() { return listW(); },
     get hud() { return desktopVars.hud ? { ...desktopVars.hud } : null; }, hudOn, hudDock, hudClose, hudKey,
+    get twin() { return JSON.parse(JSON.stringify(twin)); }, twinOpen, twinHide,
     get voice() { return VOICE.state; }, get log() { return window.__wuxLog || []; },
   };
   /* Skin packages (core/skin-host.js) on desktop: the same narrow adapter the phone shell hands over, so a skin
    * declared when: 'always' runs its script here too. James's skins declare no package and load nothing. */
-  const skinChatsWin = () => { const f = focused(); return f && f.app === 'chats' ? f : ((globalThis.WosSkinHost?.panelMode ? panelWins() : desktopVars.ws[desktopVars.cur].wins.map(id => desktopVars.W[id])).find(x => x && x.app === 'chats') || null); };
+  const skinChatsWin = () => { const f = focusedDesk(); return f && f.app === 'chats' ? f : ((globalThis.WosSkinHost?.panelMode ? panelWins() : desktopVars.ws[desktopVars.cur].wins.map(id => desktopVars.W[id])).find(x => x && x.app === 'chats') || null); };
   function skinShowChats() {
     const on = () => desktopVars.ws[desktopVars.cur].wins.map(id => desktopVars.W[id]).find(mainChats) || null;
     const at = desktopVars.ws.findIndex(d => d.wins.some(x => mainChats(desktopVars.W[x])));
@@ -109,7 +110,7 @@ window.WizCore.desktopParts.boot = function ({ $$, APP, appAt, appOf, APPS, ask,
     const w = on(); if (w) focusWin(w.id); return w;
   }
   window.WosSkinHost?.attach({
-    route() { const w = desktopVars.homeOpen && !panelWin() ? null : skinChatsWin(); return { view: w ? (w.thread ? 'thread' : 'list') : 'desk', thread: w?.thread || null, desk: desktopVars.cur, home: desktopVars.homeOpen || !desktopVars.ws[desktopVars.cur].wins.length, panel: panelKind(panelChat() || panelAppW()), panelList: !!panelListW(), panelApp: panelAppW()?.appId || (panelAppW() ? panelAppW().app : null) }; },
+    route() { const front=desktopVars.homeOpen&&!panelWin()?null:focusedDesk(),app=front&&front.app!=='chats'?(front.appId||appOf(front)?.id||front.app):null,w=app?null:(desktopVars.homeOpen&&!panelWin()?null:skinChatsWin());return { view:w?(w.thread?'thread':'list'):'desk',thread:w?.thread||null,desk:desktopVars.cur,app,home:desktopVars.homeOpen||!desktopVars.ws[desktopVars.cur].wins.length,panel:panelKind(panelChat()||panelAppW()),panelList:!!panelListW(),panelApp:panelAppW()?.appId||(panelAppW()?panelAppW().app:null) }; },
     // No desks (core/skin-host.js api.panel): everything opens in one panel on the right over Home.
     panelMode: on => panelMode(!!on),
     panelClose: () => panelClose(),
@@ -148,7 +149,7 @@ window.WizCore.desktopParts.boot = function ({ $$, APP, appAt, appOf, APPS, ask,
     askAgent: text => { void ask(text, 'an orb command with no local match, sent on as a message', null, null, true); return true; },
     agentHere: () => ({ id: '', label: window.WizConfig.agent(), main: true }),
     // Activity with Channels on (wizard-ux issue 1336): every agent's chats as Working, Ready, Recent, Snoozed, Archived.
-    activityList: (o = {}) => window.WizChatsListModel.activityList(LIVE?.ok ? LIVE.workGroups() : null, { live: LIVE, chats: CHATS, pins: window.WosChatPins }, { order: o.order, older: !!o.older, now: Date.now() }),
+    activityList: (o = {}) => window.WizChatsListModel.activityList(LIVE?.ok ? LIVE.workGroups() : null, { live: LIVE, chats: CHATS, pins: window.WosChatPins }, { order: o.order }),
     /* Working / Ready rows (the rest too, for the AI apps view's search), each with the actions Chats' own row offers
      * (Pin, Rename, Mark unread, Snooze, Done, Restore), acted on through Chats' own paths; the Orb view reads the same. */
     sessionList: () => window.WizChatsListModel.sessionList(LIVE?.ok ? LIVE.workGroups() : null, { live: LIVE, chats: CHATS, pins: window.WosChatPins }),
@@ -201,13 +202,13 @@ window.WizCore.desktopParts.boot = function ({ $$, APP, appAt, appOf, APPS, ask,
       return { id: open.id, name: open.name };
     },
     chatFeedOpen: () => { const o = feedOpen(); return o ? { id: o.id, name: o.name } : null; },
-    /* The AI apps sidebar's list by the owner's Default Chats (wizard-ux issue 1443, switch wizard/sidebar-chats-view):
-     * that installed provider mounted into the layout's node as a list region. False (node emptied) with the switch off,
+    /* The AI apps sidebar's list by the owner's Default Chats (wizard-ux issue 1443, on for everyone):
+     * that installed provider mounted into the layout's node as a list region. False (node emptied) with
      * built-in Chats picked, or the provider failed: the layout then draws its own rows. */
     chatsView: host => {
       const look = mainStd();
       if (look !== desktopVars.viewLook) { desktopVars.viewLook = look; for (const w of Object.values(desktopVars.W)) if (w.app === 'chats' && !w.agent) CHATS.renderChats(w); } // the main column: standard again, or its look back
-      const id = sideViewOn() ? CHATS.views.defaultId() : 'wizard-chats';
+      const id = CHATS.views.defaultId();
       if (!host || host.nodeType !== 1 || !stage.contains(host) || id === 'wizard-chats' || !CHATS.views.usable?.(id)) {
         if (desktopVars.viewBase) { CHATS.forget(desktopVars.viewBase.id + '::side'); desktopVars.viewBase = null; }
         if (host?.dataset?.chats) { delete host.dataset.chats; host.replaceChildren?.(); }
@@ -313,6 +314,8 @@ window.WizCore.desktopParts.boot = function ({ $$, APP, appAt, appOf, APPS, ask,
     contextDraft: (key, item, words, draft) => { let w = desktopVars.homeOpen ? null : skinChatsWin(); if (!w) { openChatsList(); w = skinChatsWin(); } if (!w) return false; focusWin(w.id); const inPlace = !!words && !draft && String(key).startsWith('notifications:') && CHATS.notifOpen?.(w.id) === String(key).slice(14); if (!inPlace) { CHATS.openContextDraft(w.id, key, item, draft); CHATS.renderChats(w); syncChatsPane(w.id); } if (words) CHATS.sendChat(w.id, words, 'tapping Resolve this on a notification in Chats'); else setTimeout(() => focusInside(w.id), 30); return true; },
     models: () => { const w = skinChatsWin(); return w ? CHATS.tweakModels(w.id) : []; },
     model: (choice, alive) => { const w = skinChatsWin(); return w ? CHATS.tweakModel(w.id, choice, alive) : null; },
+    // Settings › Privacy's Ask my Wizard (wizard-ux#1801): a new chat whose composer holds these words, unsent.
+    textDraft: text => { let w = desktopVars.homeOpen ? null : skinChatsWin(); if (!w) { openChatsList(); w = skinChatsWin(); } if (!w) return false; closeSettings(); focusWin(w.id); CHATS.openTextDraft(w.id, text); CHATS.renderChats(w); syncChatsPane(w.id); setTimeout(() => focusInside(w.id), 30); return true; },
     deskCount: () => desktopVars.ws.length,
     root() { const w = skinChatsWin(); return w ? document.querySelector(`[data-chats="${w.id}"]`) : null; },
     dock: () => null,

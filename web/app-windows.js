@@ -9,10 +9,26 @@
 'use strict';
 window.WizCore = window.WizCore || {};
 window.WizCore.appParts = window.WizCore.appParts || {};
-window.WizCore.appParts.windows = function ({ $, $$, agentApp, agentWin, APP, appVars, CHATS, esc, HOME, ico, LIVE, MAXW, OUTBOX, parkDesks, refreshModes, RELOAD_BTN, renderChats, syncImmersive, track, winApp }) {
+window.WizCore.appParts.windows = function ({ $, $$, agentApp, agentWin, APP, appVars, CHATS, esc, HOME, ico, LIVE, MAXW, OUTBOX, parkDesks, refreshModes, RELOAD_BTN, renderChats, store, syncImmersive, track, winApp }) {
   let closeWin, paintHome, renderApp, renderDots, renderEmpty, renderFrame, renderHome, renderMoons, rideSettings, syncReviewChip, watchFrames; // late-bound: app.js declares these after the call, see bindLate
+  /* Twin chats (wizard-ux issue 2160, switch wizard/twin-chats, off by default): Messenger's window is named Human chats,
+   * the twin of AI chats, and its bar is the list's one title (Messenger draws no second one under it). Both windows are
+   * marked data-twin so the switch's stylesheet gives the two bars one look and no X (tweaks/wizard/twin-chats). */
+  const twinOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/twin-chats'); } catch (_) { return false; } };
+  const twinApp = w => w?.app === 'frame' && /^(wizard-)?messenger$/.test(w.appId || '');
+  function twinMark() {
+    for (const el of $$('.win[data-win]', track)) {
+      const w = appVars.W[el.dataset.win]; if (!w) continue;
+      const kind = twinApp(w) ? 'human' : w.app === 'chats' && !w.agent ? 'ai' : '';
+      if (kind) el.dataset.twin = kind; else delete el.dataset.twin;
+      const t = kind === 'human' ? el.querySelector(':scope > .wbar .wt') : null, want = t && winTitle(w);
+      if (t && t.textContent !== want) t.textContent = want;
+    }
+  }
+  try { new MutationObserver(twinMark).observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] }); } catch (_) {}
   function winTitle(w) {
     if (!w) return '';
+    if (twinApp(w) && twinOn()) return 'Human chats';
     if (w.app === 'chats' && !w.thread) { const title = CHATS.listTitle?.(w); if (title) return title; }
     if (agentWin(w) && !w.thread) return `${agentApp(w).name} · Chats`;
     if (w.app === 'chats') return w.thread === '__new__' ? 'New chat' : w.thread ? (LIVE?.session(w.thread)?.title || OUTBOX?.forThread(w.thread)[0]?.title || 'Thread') : 'Chats';
@@ -42,6 +58,26 @@ window.WizCore.appParts.windows = function ({ $, $$, agentApp, agentWin, APP, ap
       default: return renderApp(w);
     }
   }
+  /* Lazy app frames (WosLazyFrames, core/lazy-frames.js; switch wizard/lazy-desk-frames, off by default): the phone's
+   * adapter. A window on a desk out of view holds the same loading veil an app shows while its page loads, until its desk
+   * is first shown; then it is an app frame like any other (parked off-screen, as before). */
+  const LAZY = window.WosLazyFrames, lazyRecent = LAZY?.recent(store);
+  const lazyOn = () => !!LAZY?.on();
+  function frameWanted(w) {
+    const i = deskOf(w.id);
+    return !LAZY?.waits(i < 0 || i === appVars.idx || !!lazyRecent?.boot(appVars.desks[i].id));
+  }
+  // The desk in view gets its windows' pages now (app.js parkDesks calls this whenever desks move or change); with the
+  // switch off (switched off now) every window still waiting does.
+  function wakeDesk() {
+    const sec = lazyOn() ? secOf(appVars.idx) : track; if (!sec) return;
+    for (const b of $$('.wbody[data-lazy-frame]', sec)) {
+      const el = b.closest('.win'), w = el && appVars.W[el.dataset.win]; if (!w) continue;
+      b.removeAttribute('data-lazy-frame'); b.innerHTML = winBody(w); watchFrames(el);
+    }
+    lazyRecent?.note(appVars.desks[appVars.idx]?.id);
+  }
+  LAZY?.whenOff(() => wakeDesk());
   function makeWin(w) {
     // Legacy inline-app descriptors retain their id, desk and pin; the registry now owns their view.
     if (APP[w.app]?.kind === 'wizard' && APP[w.app]?.url) { w.appId = w.app; w.app = 'frame'; }
@@ -54,6 +90,10 @@ window.WizCore.appParts.windows = function ({ $, $$, agentApp, agentWin, APP, ap
       ${w.app === 'frame' ? window.WosOwnViews?.marker(a) || '' : ''}${w.app === 'frame' && window.WosAppRoute ? window.WosAppRoute.slot(w.appId) : ''}${refreshModes.length ? RELOAD_BTN : ''}<button class="wb" data-wact="full" aria-label="Full screen"><svg viewBox="0 0 24 24"><path class="i-grow" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><path class="i-shrink" d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg></button>
       <button class="wb" data-wact="close" aria-label="Close window"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7 7 17"/></svg></button></header>
       <div class="wbody">${winBody(w)}</div><div class="shield" aria-hidden="true"></div>`;
+    // A frame not yet wanted leaves the window before the window is placed, so it never starts loading.
+    const f = w.app === 'frame' && w.appId !== 'troubleshooter' && !frameWanted(w) && el.querySelector('.wbody iframe.appframe');
+    if (f) { f.remove(); $('.wbody', el).setAttribute('data-lazy-frame', ''); }
+    if (twinApp(w)) el.dataset.twin = 'human'; else if (w.app === 'chats' && !w.agent) el.dataset.twin = 'ai';
     return el;
   }
   function mountWin(w, el) {
@@ -130,5 +170,5 @@ window.WizCore.appParts.windows = function ({ $, $$, agentApp, agentWin, APP, ap
     $('.nebula').style.transform = `translate3d(${(-appVars.idx + 2) * -3 + dx * .01}%,0,0)`;
     window.WosScenery?.still('stars'); // scenery hook: star parallax follows the desk (one still frame; core/scenery.js)
   }
-  return { applyLayout, buildDesks, deskName, deskOf, focusedWin, isReviewDesk, makeWin, mountWin, placeTrack, renderDesk, secOf, syncDesks, winEl, winTitle, bindLate: v => { if ('closeWin' in v) closeWin = v.closeWin; if ('paintHome' in v) paintHome = v.paintHome; if ('renderApp' in v) renderApp = v.renderApp; if ('renderDots' in v) renderDots = v.renderDots; if ('renderEmpty' in v) renderEmpty = v.renderEmpty; if ('renderFrame' in v) renderFrame = v.renderFrame; if ('renderHome' in v) renderHome = v.renderHome; if ('renderMoons' in v) renderMoons = v.renderMoons; if ('rideSettings' in v) rideSettings = v.rideSettings; if ('syncReviewChip' in v) syncReviewChip = v.syncReviewChip; if ('watchFrames' in v) watchFrames = v.watchFrames; } };
+  return { applyLayout, buildDesks, deskName, deskOf, focusedWin, isReviewDesk, makeWin, mountWin, placeTrack, renderDesk, secOf, syncDesks, wakeDesk, winEl, winTitle, bindLate: v => { if ('closeWin' in v) closeWin = v.closeWin; if ('paintHome' in v) paintHome = v.paintHome; if ('renderApp' in v) renderApp = v.renderApp; if ('renderDots' in v) renderDots = v.renderDots; if ('renderEmpty' in v) renderEmpty = v.renderEmpty; if ('renderFrame' in v) renderFrame = v.renderFrame; if ('renderHome' in v) renderHome = v.renderHome; if ('renderMoons' in v) renderMoons = v.renderMoons; if ('rideSettings' in v) rideSettings = v.rideSettings; if ('syncReviewChip' in v) syncReviewChip = v.syncReviewChip; if ('watchFrames' in v) watchFrames = v.watchFrames; } };
 };

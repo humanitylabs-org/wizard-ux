@@ -43,4 +43,8 @@
     } catch (_) { return false; } finally { clearTimeout(timer); }
   })();
   globalThis.WizOfflineSession = Object.freeze({ publish, ready, idsOf });
+  /* Instant home-screen apps (wizard-ux issue 1830, on for everyone): core/offline-sw.js answers release-stamped shell
+   * files from a saved copy instead of the network. The flag the old switch wizard/pin-instant-open saved beside the
+   * offline registry is no longer read; it is removed once from this device. */
+  try { if (globalThis.caches && !globalThis.WizHomeScreenPolicy?.mode) caches.open(CACHE).then(c => c.delete('/wizard-os-home/pin-instant-open.json')).catch(() => {}); } catch (_) {}
 })();

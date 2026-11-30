@@ -1,6 +1,6 @@
-// Box-to-phone push for app notifications (wizard-ux issue 1618, switch wizard/phone-push, off by default).
-// The real android-relay.js runs in a vm with a stand-in Android bridge: the main page copies this switch to the
-// Android app (off only once the switches settle, on at once); an app window never does, and an older Android app
+// Box-to-phone push for app notifications (wizard-ux issue 1618, on for everyone; switch wizard/phone-push removed).
+// The real android-relay.js runs in a vm with a stand-in Android bridge: the main page tells the Android app it is on
+// (older Android apps kept a copy of the switch), never off; an app window never does, and an older Android app
 // without the bridge is left alone. The native half (the line to the box, AppPushPolicy) has JVM tests, and the box
 // half is humanitylabs-org/notifications api/phone/inbox.
 import test from 'node:test';
@@ -11,7 +11,6 @@ import { experienceRuntime } from './fixtures/skin-palettes-harness.mjs';
 
 const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const SWITCH = 'wizard/phone-push';
-const NOTIFY = 'wizard/phone-app-notifications';
 const ORIGIN = 'https://wizard.example';
 
 function fixture({ on = [], native = true, session = '' } = {}) {
@@ -36,50 +35,33 @@ function fixture({ on = [], native = true, session = '' } = {}) {
   return { push, notify, set, settle, experience };
 }
 
-test('the main page copies the push switch to the Android app: off only once the switches settle, on at once', () => {
-  const off = fixture();
-  assert.deepEqual(off.push, [], 'nothing before the switches are known: a box still loading never turns it off');
-  off.settle();
-  assert.deepEqual(off.push, [false]);
-  off.experience(); assert.deepEqual(off.push, [false], 'unchanged: not sent again');
-  const on = fixture({ on: [NOTIFY, SWITCH] });
-  assert.deepEqual(on.push, [true]);
-  assert.deepEqual(on.notify, [true], 'the per-app switch it builds on goes along as before');
-  on.set([NOTIFY]); assert.deepEqual(on.push, [true], 'an off before the switches settle waits');
-  on.experience(); assert.deepEqual(on.push, [true], 'the first experience event can come before this device\'s switches: still waits');
-  on.settle(); assert.deepEqual(on.push, [true, false]);
-  on.set([NOTIFY, SWITCH]); assert.deepEqual(on.push, [true, false, true]);
-  on.set([NOTIFY]); assert.deepEqual(on.push, [true, false, true, false], 'after settling, off goes at once');
+test('the main page tells the Android app the push is on, once, and never sends off', () => {
+  const f = fixture();
+  assert.deepEqual(f.push, [true], 'on at once, with no switch on this device');
+  assert.deepEqual(f.notify, [true], 'the per-app reader it builds on is on for everyone (wizard-ux issue 1567)');
+  f.experience(); f.settle(); f.set([]); f.experience();
+  assert.deepEqual(f.push, [true], 'switches settling or changing never send off');
 });
 
-test('a page whose own switches arrive late never sends an early off (no stop and restart of the line on each open)', () => {
-  const f = fixture();               // the switches are not applied yet
-  f.experience();                    // the first experience event, before this device's switches
-  f.set([NOTIFY, SWITCH]);           // now they are
-  f.settle(); f.experience();
+test('changing other switches never turns the push off', () => {
+  const f = fixture({ on: [] });
+  f.set(['wizard/swap-sides']); f.settle();
+  assert.ok(!f.push.includes(false));
   assert.deepEqual(f.push, [true]);
 });
 
-test('it is its own switch: per-app notifications alone never start the push line', () => {
-  const f = fixture({ on: [NOTIFY] });
-  f.settle();
-  assert.deepEqual(f.push, [false]);
-  assert.deepEqual(f.notify, [true]);
-});
-
-test('a home-screen app window never sets it, and an older Android app without the bridge is left alone', () => {
-  const f = fixture({ session: 'wizard-health', on: [NOTIFY, SWITCH] });
+test('a home-screen app window never calls it, and an older Android app without the bridge is left alone', () => {
+  const f = fixture({ session: 'wizard-health' });
   f.settle(); f.experience();
   assert.deepEqual(f.push, []);
-  assert.doesNotThrow(() => { const g = fixture({ native: false, on: [SWITCH] }); g.settle(); g.experience(); });
+  assert.doesNotThrow(() => { const g = fixture({ native: false }); g.settle(); g.experience(); });
 });
 
-test('the switch is in the catalog, off by default, and names its issue', async () => {
+test('the switch is gone: not in the catalog, no default, and a saved choice for it is cleared', async () => {
+  const catalog = JSON.parse(read('web/tweaks/catalog.json'));
+  const ids = JSON.stringify(catalog);
+  assert.ok(!ids.includes(SWITCH), 'not in the catalog');
   const { E, active } = experienceRuntime(); await E.refresh();
-  const row = E.state.tweaks.find(t => t.id === SWITCH);
-  assert.ok(row, 'listed'); assert.equal(row.on, false, 'off by default');
-  assert.equal((await E.defaults())[SWITCH], false); assert.ok(!active().includes(SWITCH), 'not loaded');
-  const m = JSON.parse(read('web/tweaks/wizard/phone-push/manifest.json'));
-  assert.equal(row.name, m.name); assert.equal(m.id, SWITCH);
-  assert.deepEqual(m.issues, ['humanitylabs-org/wizard-ux#1618']);
+  assert.ok(!E.state.tweaks.some(t => t.id === SWITCH), 'not listed in Try new features');
+  assert.equal((await E.defaults())[SWITCH], undefined); assert.ok(!active().includes(SWITCH), 'not loaded');
 });

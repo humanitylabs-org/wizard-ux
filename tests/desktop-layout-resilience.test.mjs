@@ -47,7 +47,7 @@ test('tweak disposal never writes the layout diagnostic', async () => {
   const f = fixture(); await f.host.whenLayoutReady();
   assert.equal(f.lsMap.has(key), false, 'Classic has no layout module; it is not a load failure');
   f.host._test.setImporter(async () => ({ default: () => () => {} }));
-  await f.mount('wizard/sidebar-chats-view'); assert.ok(f.host.tweakState.includes('wizard/sidebar-chats-view'), JSON.stringify(f.toasts)); await f.clear();
+  await f.mount('wizard/feature-counts-privacy'); assert.ok(f.host.tweakState.includes('wizard/feature-counts-privacy'), JSON.stringify(f.toasts)); await f.clear();
   assert.equal(f.lsMap.has(key), false);
 });
 
@@ -71,7 +71,7 @@ test('iframe focus refusal retries the browser only, not host focus (61 attempts
 test('panel-mode focus updates only the panel front, never Classic desk/save/route', () => {
   const src = read('web/desktop/desktop.js');
   const code = src.slice(src.indexOf('  function focusWin('), src.indexOf('  function focusInside('));
-  const calls = [], ctx = { hud: null, WosSkinHost: { panelMode: true }, panelHas: id => id === 'panel',
+  const calls = [], ctx = { hud: null, twinFocus: () => false, WosSkinHost: { panelMode: true }, panelHas: id => id === 'panel',
     panelFrontId: null, cur: 7, focusInside: id => calls.push(['inside', id]), CHATS: { markVisibleThreadsSeen: () => calls.push(['seen']) },
     wsOf: () => { throw new Error('Classic desk lookup'); }, save: () => { throw new Error('Classic save'); },
     goWs: () => { throw new Error('Classic route'); } };

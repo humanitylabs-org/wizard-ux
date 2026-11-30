@@ -1,0 +1,16 @@
+{
+  "id": "wizard/matched-chats",
+  "name": "Chats and Messenger as a matched pair",
+  "version": "1.0.0",
+  "author": "wizard",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "chats",
+  "issues": [
+    "humanitylabs-org/wizard-ux#2088"
+  ],
+  "filed_by": "Miguel",
+  "description": "Chats and Messenger look like one pair, on the phone and side by side on the desktop: the same list header (title, actions on the right, a full-width search bar under it), the same tabs across the top, the same row height and avatar size, the same thread header with its actions at the top right, and the same message bubbles, all in your skin's colours. Chats wears the TG style Chats switches together; Messenger moves its toolbar and folders from the bottom to the top to match."
+}

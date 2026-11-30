@@ -1,0 +1,16 @@
+{
+  "id": "wizard/search-icon",
+  "name": "Search icon",
+  "version": "1.0.0",
+  "author": "wizard",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "chats",
+  "issues": [
+    "humanitylabs-org/wizard-os#1113"
+  ],
+  "filed_by": "Miguel",
+  "description": "The Chats list header shows a small magnifying glass instead of a full-width search bar. Tap it and the search field opens right there in the header, ready to type; tap outside an empty field and it shrinks back to the icon. Pulling the list down only refreshes it, never opens search."
+}

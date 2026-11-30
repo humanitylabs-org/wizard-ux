@@ -64,10 +64,24 @@
       (r.mode === 'navigate' ? (nav ? sessionId(u) !== null : u.pathname.startsWith(base.pathname)) : shell.has(clean.href) ||
         (c.data || []).some(p => u.pathname === new URL(p, base).pathname) || match(c.assets,u) || match(c.onlineOnly,u));
   };
+  // Optional (c.stamped, wizard-ux issue 1830): a release-stamped shell file (?<param>=<token>) never changes under its
+  // URL, so its saved copy (exact URL, in the named c.stamped.copies caches) or the browser's own cache answers it,
+  // never a no-store read. No stamp, or no copy anywhere: exactly the network-first read below.
+  const st = c.stamped, stampRe = st ? new RegExp(st.pattern) : null;
+  async function stamped(request) {
+    for (const name of st.copies || []) {
+      const saved = await (await caches.open(name)).match(request).catch(() => null);
+      if (saved && saved.ok) return saved;
+    }
+    try { const response = await fetch(request); if (response.ok && !response.redirected) return response; } catch (_) {}
+    return networkFirst(request, 'shell');
+  }
+  const isStamped = u => !!stampRe && u.searchParams.getAll(st.param).length === 1 && stampRe.test(u.searchParams.get(st.param));
   self.WizOfflineWorker = Object.freeze({handles});
   self.addEventListener('fetch', e => {
     const r=e.request, u=new URL(r.url);
     if (!handles(r)) return;
+    if (r.mode !== 'navigate' && isStamped(u)) { const clean = new URL(u); clean.search = ''; if (shell.has(clean.href)) { e.respondWith(stamped(r)); return; } }
     if (nav && r.mode==='navigate') {
       // Claimed: an undeclared id is passed straight to the network, exactly as if this worker were absent.
       e.respondWith((async()=>(await declaredOffline(sessionId(u))) ? networkFirst(r,'shell') : fetch(r))());

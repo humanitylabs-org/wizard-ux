@@ -94,6 +94,9 @@ a.st-row { color: inherit; text-decoration: none; }
 /* A quiet value on the right (the skin name, a count) instead of a second line. */
 .st-val { flex: none; max-width: 45%; font-size:var(--wz-font-size); color: var(--wz-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
 .st-val:empty { display: none; }
+/* Wizard for Mac in About & updates (wizard-ux issue 1624): only the version row's value may wrap, so
+ * "Up to date · checked 5 min ago" stays whole in the Mac window's narrow Settings column. */
+html:root [data-settings-version="mac"] .st-val { white-space: normal; text-align: end; }
 .st-category[aria-current="page"] .st-tx b { font-weight: 700; }
 .st-desktop .st-category[aria-current="page"] { color: var(--wz-accent); }
 .st-index .st-title { margin-bottom: 8px; }
@@ -115,6 +118,15 @@ a.st-row { color: inherit; text-decoration: none; }
 .st-confirm { width: min(420px, 100%); padding: 20px; border-radius: 20px; border: 1px solid var(--wz-border); background: linear-gradient(var(--wz-overlay), var(--wz-overlay)), var(--wz-base); }
 .st-confirm h3 { font-size:var(--wz-text-heading); margin: 0 0 12px; }
 .st-confirm p { color: var(--wz-text-secondary); font-size:var(--wz-text-md); }
+/* Share feature counts? (wizard-ux issue 1817): above app windows and sheets. */
+.fc-ask-scrim { z-index: 9100; }
+.fc-ask { max-height: calc(100dvh - 40px); overflow-y: auto; }
+.fc-ask ul { margin: 0 0 12px; padding-left: 20px; color: var(--wz-text-secondary); font-size: var(--wz-text-md); }
+.fc-ask li { margin: 4px 0; }
+.fc-ask code { font-size: var(--wz-text-sm); overflow-wrap: anywhere; }
+.fc-ask .st-actions { justify-content: flex-end; margin-top: 16px; }
+.fc-ask .st-actions button { min-height: 44px; min-width: 96px; }
+.fc-ask .st-actions .fc-ask-yes { background: var(--wz-accent); border-color: var(--wz-accent); color: var(--wz-on-accent); }
 .dsettings .st-root { overflow: hidden; padding-bottom: 16px; }
 .st-desktop { display: grid; grid-template-columns: 280px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); height: 100%; gap: 24px; }
 .st-desktop .st-index { overflow-y: auto; padding-right: 16px; border-right: 1px solid var(--wz-border); }
@@ -139,6 +151,9 @@ a.st-row { color: inherit; text-decoration: none; }
 /* Tweaks, separate from skin: one flat list, a switch per tweak, each with a small "by <author>" line. */
 .tw-group { margin-top: 20px; }
 .tw-row .tw-by { font-weight: 600; }
+/* Try new features in groups (wizard-ux issue 2073, wizard/feature-groups): one small heading per area or app. */
+.tw-area + .tw-area { margin-top: 18px; }
+.tw-area h5 { margin: 0 4px 6px; font-size: var(--wz-text-sm); font-weight: 650; letter-spacing: .02em; color: var(--wz-text-muted); }
 .skp-own { margin-top: 20px; }
 /* About & updates: flat on the page. One update card when there is something to do, then two segmented choices.
  * Nothing boxed inside a box; type large enough to read at arm's length; every target ≥ 48px. */

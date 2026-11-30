@@ -32,7 +32,9 @@ window.WizCore.chatsParts.done = function ({ attOf, ch, CH, CHAN_PREFS_KEY, chan
    * amber marker, the channel line and the feed post all read it. A status line of needs_you or check ("Your call":
    * the owner's judgment is the missing piece) waits on him until Mark done, Reply to it, or a newer status line;
    * opening the thread never clears it (only green, unread, clears on open). */
-  const chanNeeds = s => !isWorking(s) && !s.archived && (['waiting_for_approval', 'unknown'].includes(s.status) || ['needs_you', 'check'].includes(attOf(s)?.state));
+  // Smart inbox (wizard-ux issues 1883, 1928): a check waits for catch me up, so it is not Needs you (no amber dot, not
+  // Inbox); only a blocker (needs_you, an approval, unknown) is. Switch off: check counts as before.
+  const chanNeeds = s => !isWorking(s) && !s.archived && (['waiting_for_approval', 'unknown'].includes(s.status) || attOf(s)?.state === 'needs_you' || (attOf(s)?.state === 'check' && !(() => { try { return !!window.WizChatsListModel?.smartInboxOn?.(document.documentElement.dataset.tweaks); } catch (_) { return false; } })()));
   /* Needs you in the thread (wizard-ux issue 1331, part of the Channels switch since issue 1358). The agent's
    * reply whose status line said needs_you gets the feed's amber Needs you line right above its bubble, with the ask
    * and Mark done beside it. One marker state for every surface: attOf (the row's status line; Mark done's handled
@@ -54,6 +56,8 @@ window.WizCore.chatsParts.done = function ({ attOf, ch, CH, CHAN_PREFS_KEY, chan
     const c = ch(wid), html = sid && sid !== '__new__' ? needsLineHtml(s) : '';
     const k = html ? turns.map(tn => !!tn.a && isFinite(tn.a.at)).lastIndexOf(true) : -1;
     if (k >= 0) { c.needsFor = sid; c.needsAt = turns[k].a.at; } else if (c.needsFor === sid) { c.needsFor = ''; c.needsAt = NaN; }
+    // The one reply card (wizard-ux issue 2064) draws this line's state and Mark done itself (chats-attach.js turnHtml).
+    c.needsCard = k >= 0 ? { state: needsAsk(s).state, done: LIVE.markHandled ? `<button type="button" class="ch-needs-done" data-chmarkdone>${MARK_DONE_SVG}Mark done</button>` : '' } : null;
     return { k, html: k >= 0 ? html : '' };
   }
   // Reply on the needs-you message (3a): handled through the reply it shows, once the owner's message is saved.
@@ -69,11 +73,14 @@ window.WizCore.chatsParts.done = function ({ attOf, ch, CH, CHAN_PREFS_KEY, chan
   function needsRepaint(wid, sid, s) {
     for (const id of Object.keys(CH)) { const x = W[id]; if (x && x.thread === sid && (id === wid || rowOf(owner(id), sid) === s)) renderThreadNow(x); }
   }
-  // Opening a thread with an open Needs you lands on that message (once per open), its amber line at the top.
+  // Opening a thread with an open Needs you lands on that message (once per open), its amber line at the top, unless the
+  // open returns to a kept reading place (issue 2092).
   function needsLand(w, nav) {
     const c = ch(w.id); if (c.needsLandNav === nav) return;
     c.needsLandNav = nav;
-    const find = () => c.readNav === nav && c.needsFor === w.thread ? elOf(w.id)?.querySelector('.ch-msgs [data-needs-line]') : null;
+    // Summary or full reply (telegram issue 80): while its reply is open the card is hidden, so it lands on the reply.
+    const cardOrMsg = n => n?.hidden && n.matches?.('.ch-rcard-swap') ? n.closest('.msg') || n : n;
+    const find = () => c.readNav === nav && c.needsFor === w.thread ? cardOrMsg(elOf(w.id)?.querySelector('.ch-msgs [data-needs-line]')) : null;
     // Lands just under the thread's header, not under it (AI review of 1331: on a phone the document scrolls and the
     // fixed header hid the line; on desktop it clipped the ask). A few frames re-check it while the layout settles.
     const place = line => {
@@ -86,7 +93,9 @@ window.WizCore.chatsParts.done = function ({ attOf, ch, CH, CHAN_PREFS_KEY, chan
       return off;
     };
     const settle = (line, n) => { if (n > 0 && line.isConnected && find() === line && Math.abs(place(line)) > 1) requestAnimationFrame(() => settle(line, n - 1)); };
-    const go = n => { const line = find();
+    // A return to a kept reading place (Archive or Back from a linked thread, a reopen) stays on the message he was
+    // reading (issue 2092); only an open with no kept place lands on the Needs you line.
+    const go = n => { if (typeof PW !== 'undefined' && PW?.keptPlace?.(w.id) === w.thread) return; const line = find();
       if (line) { place(line); requestAnimationFrame(() => settle(line, 6)); } else if (n > 0) requestAnimationFrame(() => go(n - 1)); };
     requestAnimationFrame(() => go(4));
   }
@@ -131,12 +140,13 @@ window.WizCore.chatsParts.done = function ({ attOf, ch, CH, CHAN_PREFS_KEY, chan
     };
     // A feed counts posts, never messages: each marked post once (amber over green), on screen = not counted.
     if (jumpFeed(nb)) { nb.querySelectorAll('.ch-post[data-chmark]').forEach(n => add(n, n.dataset.chmark === 'needs' ? 'needs' : 'new')); return out; }
-    nb.querySelectorAll('[data-needs-line]').forEach(n => add(n, 'needs'));
+    // a hidden reply card (wizard/reply-card-swap, telegram issue 80) counts as its open reply
+    nb.querySelectorAll('[data-needs-line]').forEach(n => add(n.hidden && n.matches?.('.ch-rcard-swap') ? n.closest('.msg') || n : n, 'needs'));
     if (w && c.jumpFor === w.thread && !Number.isNaN(c.jumpSince ?? NaN)) {
       nb.querySelectorAll('.msg.a[data-morph-key^="a"]').forEach(n => {
         const key = n.dataset.morphKey, at = +key.slice(1);
         // the message under an amber line counts once, as amber
-        if (at > c.jumpSince && !c.jumpSeen.has(key) && !n.previousElementSibling?.matches?.('[data-needs-line]')) add(n, 'new', key);
+        if (at > c.jumpSince && !c.jumpSeen.has(key) && !n.previousElementSibling?.matches?.('[data-needs-line]') && !n.querySelector('.ch-rcard[data-needs-line]')) add(n, 'new', key);
       });
     }
     return out;

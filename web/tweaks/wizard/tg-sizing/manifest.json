@@ -1,0 +1,16 @@
+{
+  "id": "wizard/tg-sizing",
+  "name": "Chats sized like TG style",
+  "version": "1.0.0",
+  "author": "wizard",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "chats",
+  "issues": [
+    "humanitylabs-org/wizard-ux#2084"
+  ],
+  "filed_by": "Miguel",
+  "description": "Chats takes TG style's sizes: larger avatars, the chat's title with the time on its right and one preview line under it, tighter rows, and Telegram-like bubbles in the open chat (the agent's replies get their own bubble). With several agents the agent's name starts the preview line. Reply buttons, the reply card and every other chat control stay."
+}

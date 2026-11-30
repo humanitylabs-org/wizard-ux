@@ -23,9 +23,66 @@
   /* Switches removed once they were on for everyone (wizard-ux issue 1236: wizard/desktop-chats, the phone Chats list is
    * now core/desktop-chats.*) or dropped with their code (wizard-os#639: wizard/app-panel-left), or on for everyone in core (wizard-agent-service
    * issue 469: wizard/needs-you-reason, now core/chat-power.*; issue 514: wizard/follow-main, the box follows main
-   * wherever its timer runs): a saved on/off for one is
+   * wherever its timer runs; wizard-ux issue 1332: wizard/app-tap-home, the narrow desktop's tap takes the app home;
+   * wizard-agent-service issue 518: wizard/plain-chat-titles, the Agent Service serves undated titles; wizard-ux issue
+   * 1362: wizard/graceful-restart, the calm restart note is core/reach.js + core/graceful-restart.css;
+   * wizard-ux issue 1437: wizard/interface-manual, every agent gets the interface manual;
+   * wizard-ux issue 1439: wizard/write-guard, core/write-guard.js guards every shell write;
+   * wizard-ux issue 1443: wizard/sidebar-chats-view, the AI apps sidebar follows Default Chats;
+   * wizard-ux issue 1463: wizard/action-cards, an app's proposed action is always a card, core/action-cards.*;
+   * wizard-ux issue 1526: wizard/swap-sides, the AI apps desktop's Swap sides button and ⌥⇧L;
+   * wizard-ux issue 1567: wizard/phone-app-notifications, the Android app shows every app's notifications;
+   * wizard-ux issue 1560: wizard/chat-app-switches, a reply's switch card always shows app switches;
+   * wizard-ux issue 1818: wizard/clear-chat-notifications, dropped (issue 1276), no Android chat notification clearing;
+   * wizard-ux issue 1929: wizard/phone-sections, the phone bar is Home, Chats, orb, Messenger, Apps;
+   * wizard-ux issue 1779: wizard/inbox-rows, Chats › Inbox is Signal-style rows of only what needs you;
+   * wizard-agent-service issue 608: wizard/chat-tags, a chat carries several tags wherever the box says tags: true;
+   * wizard-ux issue 1836: wizard/chats-title-bar, Chats' title bar names the tab, sort in the filter sheet;
+   * wizard-ux issue 1533: wizard/phone-nav, the phone bar's bigger orb is core/phone-nav.css;
+   * wizard-agent-service issue 668: wizard/catch-me-up, "catch me up" always runs the built catch-up;
+   * wizard-ux issue 1814: wizard/sent-rows, Chats › Sent uses the Inbox rows under Working and Processed;
+   * wizard-ux issue 1810: wizard/inbox-until-archived, Chats › Inbox keeps every thread until it is archived);
+   * wizard-ux issue 1880: wizard/sent-threads, Chats › Sent lists threads, the same rows as Inbox;
+   * wizard-ux issue 1957: wizard/chats-switcher, phone Chats has one bar and the Chats tile's view switcher;
+   * wizard-app-manager issue 799: wizard/phone-tester-builds, every For testers box offers its phones the tester build;
+   * wizard-ux issue 1941: wizard/plain-alert-rows, Chats alerts are plain thread rows marked by a small bell;
+   * wizard-agent-service issue 597: wizard/agent-approvals, container agents run code without an approval nobody
+   * sees; wizard-ux issue 1580: wizard/channel-auto-emoji, a new channel gets a fitting emoji from its name;
+   * wizard-agent-service issue 626: wizard/private-mode, Settings › Privacy and private mode for everyone;
+   * wizard-ux issue 1599: wizard/ai-apps-running, the AI apps sidebar shows the Running view;
+   * wizard-ux issue 1605: wizard/channel-model-emoji, a new channel with no emoji gets one from the fast model;
+   * wizard-ux issue 1624: wizard/mac-app-updates, Wizard for Mac shows its own updates in About & updates;
+   * wizard-ux issue 1627: wizard/share-people-box, Share's People row reads Messenger's people from the box;
+   * wizard-ux issue 1639: wizard/attach-menu-icons, the Android attach menu shows a round icon on each choice;
+   * wizard-agent-service issue 629: wizard/private-routing, the orb sends each take straight to the agent it is for;
+   * wizard-app-manager issue 1074: wizard/shorter-app-updates, an app update stops the app once;
+   * wizard-ux issue 1668: wizard/boundary-agent-access, Connected accounts' Agent access works under the browser boundary;
+   * wizard-ux issue 1629: wizard/app-location, only apps that declare location (Maps) may ask for it;
+   * wizard-ux issue 1669: wizard/phone-badge-look, the Android Messenger icon count is exact in a One UI badge;
+   * wizard-ux issue 1802: wizard/private-ai-nudge, the install sheet recommends private AI for a personal-data app;
+   * wizard-agent-service issue 630: wizard/result-reader, a private model files each finished background task;
+   * wizard-os issue 721: wizard/app-picker-store-search, Add an app's search also finds App Store apps;
+   * wizard-ux issue 1817: wizard/feature-counts-ask, Share feature counts turns on only after Share on a plain prompt;
+   * wizard-ux issue 1830: wizard/pin-instant-open, home-screen apps open on their last screen without Connecting;
+   * wizard-ux issue 1743: wizard/backup-health, Home › Resources › Health shows the box's own backup;
+   * wizard-agent-service issue 650: wizard/first-chat-goals, the five-choice first chat and tap-to-pick replies;
+   * wizard-ux issue 1889: wizard/reply-buttons, tap-to-answer buttons inside agent replies;
+   * wizard-ux issue 1837: wizard/get-set-up, Setup's optional Get set up list and a Welcome without the import;
+   * wizard-ux issue 1887: wizard/inbox-pin-top, Pin to top keeps a thread first in Inbox, above Daily;
+   * wizard-ux issue 1955: wizard/apps-panel, the phone Apps tile's Favorites panel and hold-for-nine bubbles;
+   * wizard-ux issue 1965: wizard/new-chat-chips, a new chat's Catch me up, What's waiting on me and Plan my day chips;
+   * wizard-ux issue 1618: wizard/phone-push, app notifications reach a locked Android phone within seconds;
+   * wizard-ux issue 1775: wizard/phone-recovery-mode, the Android app reopens in recovery mode after a frozen start;
+   * wizard-ux issue 1619: wizard/phone-chat-replies, chat replies reach the Android phone under Chats;
+   * wizard-ux issue 1661: wizard/lock-screen-player, Music and Podcasts in the phone's own media player;
+   * wizard-ux issue 2072: miguel/archive-top, Archive first in Chats, dropped;
+   * wizard-agent-service issue 710: wizard/catch-up-sent, catch me up clears finished Sent chats, any age;
+   * wizard-ux issue 1528: wizard/assist-agent-note, side button opens Messenger's Agent chat, dropped;
+   * wizard-ux issue 2083: wizard/header-model, model pill in the chat header, dropped;
+   * wizard-app-manager issue 997: wizard/install-agent-builds, an app the agent built installs with one owner tap;
+   * wizard-ux issue 2125: wizard/search-pull, Chats search bar hidden until you pull down, dropped): a saved on/off for one is
    * cleared from this device, once, so no stale choice is kept. */
-  const GONE = ['wizard/desktop-chats', 'wizard/app-panel-left', 'wizard/needs-you-reason', 'wizard/follow-main'];
+  const GONE = ['wizard/desktop-chats', 'wizard/app-panel-left', 'wizard/needs-you-reason', 'wizard/follow-main', 'wizard/app-tap-home', 'wizard/plain-chat-titles', 'wizard/graceful-restart', 'wizard/interface-manual', 'wizard/write-guard', 'wizard/sidebar-chats-view', 'wizard/action-cards', 'wizard/swap-sides', 'wizard/phone-app-notifications', 'wizard/chat-app-switches', 'wizard/clear-chat-notifications', 'wizard/phone-sections', 'wizard/inbox-rows', 'wizard/chat-tags', 'wizard/chats-title-bar', 'wizard/phone-nav', 'wizard/catch-me-up', 'wizard/sent-rows', 'wizard/inbox-until-archived', 'wizard/sent-threads', 'wizard/chats-switcher', 'wizard/phone-tester-builds', 'wizard/plain-alert-rows', 'wizard/agent-approvals', 'wizard/channel-auto-emoji', 'wizard/private-mode', 'wizard/ai-apps-running', 'wizard/channel-model-emoji', 'wizard/mac-app-updates', 'wizard/share-people-box', 'wizard/attach-menu-icons', 'wizard/private-routing', 'wizard/shorter-app-updates', 'wizard/boundary-agent-access', 'wizard/app-location', 'wizard/phone-badge-look', 'wizard/private-ai-nudge', 'wizard/result-reader', 'wizard/app-picker-store-search', 'wizard/feature-counts-ask', 'wizard/pin-instant-open', 'wizard/backup-health', 'wizard/first-chat-goals', 'wizard/reply-buttons', 'wizard/get-set-up', 'wizard/inbox-pin-top', 'wizard/apps-panel', 'wizard/new-chat-chips', 'wizard/phone-push', 'wizard/phone-recovery-mode', 'wizard/phone-chat-replies', 'wizard/lock-screen-player', 'miguel/archive-top', 'wizard/catch-up-sent', 'wizard/assist-agent-note', 'wizard/header-model', 'wizard/install-agent-builds', 'wizard/search-pull'];
   if (Store.read()) {
     let dirty = false;
     for (const k of ['defaultsOff', 'promotedMigrated']) if (Array.isArray(state[k]) && state[k].some(id => GONE.includes(id))) { state[k] = state[k].filter(id => !GONE.includes(id)); dirty = true; }
@@ -145,6 +202,14 @@
   // Packages that fill the same place (two Home maps): the first one listed in a catalog `oneOf` group wins.
   // An explicit off for any member (My skin recipe, a saved off, a release-wide off) turns the whole group off.
   const oneOf = (ids, own = recipe()) => { const out = [...ids]; for (const g of catalog?.oneOf || []) { const off = g.some(id => recipeChoice(own, id) === false || offFor(owner).includes(id) || globalOff(id)), on = g.filter(x => out.includes(x)); for (const id of off ? on : on.slice(1)) out.splice(out.indexOf(id), 1); } return out; };
+  /* Bundles (wizard-ux issue 2088, switch wizard/matched-chats): a switch that wears other installed switches with it
+   * (catalog `bundles`: id -> member ids). Each member loads as if it were on, with its own package, so its own code and
+   * its own switch stay as they are; only members this release still ships are added. A member the owner switched off
+   * himself (Settings, the Tracker, look.json `on: false`; the worn skin's own off; a release-wide off) stays off while the
+   * bundle is on (wizard-ux issue 2117: Matched Chats wore the header model pill over its own off). */
+  const turnedOff = id => (state.chosenOff || []).includes(id);
+  const noteChoice = (id, on) => { const off = new Set(state.chosenOff || []); on ? off.delete(id) : off.add(id); state.chosenOff = [...off]; };
+  const withBundles = (ids, own = recipe()) => { const out = [...ids]; for (const id of ids) for (const m of catalog?.bundles?.[id] || []) if (manifests.has(m) && !out.includes(m) && !turnedOff(m) && recipeChoice(own, m) !== false && !globalOff(m)) out.push(m); return out; };
   const groupOf = id => (catalog?.oneOf || []).find(g => g.includes(id)) || null;
   // One switch per group in Settings: the member this skin's profile lists, else the first one installed.
   const shownInGroup = id => { const g = groupOf(id); if (!g) return true; const present = g.filter(x => manifests.has(x)); return id === (present.find(x => set?.tweaks.includes(x)) || present[0]); };
@@ -161,6 +226,7 @@
     }
     if (recipe() && id !== LOOK_ONLY) { await window.WosMySkin.update({ tweaks: { [id]: on } }); return; }
     if (!switchIds().includes(id)) return;
+    noteChoice(id, on); // a shared choice only: a worn skin's own off stays in its recipe (recipeChoice)
     const mix = { ...(state.mix || {}) }; if (on === presetOn(id)) delete mix[id]; else mix[id] = on;
     state.mix = mix; Store.write(state);
     // An owner's own switch (not a migration): core/look-sync.js shares it with his other devices.
@@ -204,6 +270,9 @@
     // What actually runs now, including the worn own skin's choices.
     return Object.fromEntries(list.map(m => [m.id, enabled(m.id, recipe())]));
   }
+  // Who filed the switch's issue (manifest `filed_by`, wizard-ux issue 2141): a builder-shipped switch lives under
+  // tweaks/wizard/ whoever asked for it, so the "by" on its row names them, not the wizard/ profile.
+  const filedBy = m => typeof m?.filed_by === 'string' ? m.filed_by.trim().slice(0, 60) : '';
   // Authors with tweaks here, for the quick buttons: display name from their profile, else the id.
   async function authors() {
     catalog ||= await read('tweaks/catalog.json'); await readCore();
@@ -264,8 +333,8 @@
       if (desktop && chosenView('desktop') !== undefined && desktopView !== effectiveDesktopView()) rememberDesktopView(effectiveDesktopView());
       if (desktop) window.WosSkinHost.setStandardLayout?.(effectiveDesktopView());
       const allowed = id => !(locked() && !globalIds().includes(id) && !viewOf(id));   // views are not feature switches
-      await window.WosSkinHost.loadTweaks(oneOf(all.filter(id => desktop && layoutForView(id) ? false : viewOf(id) ? id === worn : enabled(id, own)), own).filter(allowed), slots, { teamAuthors: catalog.teamAuthors });
-      if (desktop) window.WosSkinHost.setStandardLayout?.(effectiveDesktopView());
+      await window.WosSkinHost.loadTweaks(withBundles(oneOf(all.filter(id => desktop && layoutForView(id) ? false : viewOf(id) ? id === worn : enabled(id, own)), own), own).filter(allowed), slots, { teamAuthors: catalog.teamAuthors });
+      if (desktop) { window.WosSkinHost.setStandardLayout?.(effectiveDesktopView()); markDeskView(); }
     } catch (e) { if (seq === generation) { error = e.message; if (!retried) { retried = true; setTimeout(() => { if (seq === generation) apply(); }, 5000); } } } finally { if (seq === generation) { busy = false; changed(); } }
   }
   /* Shell views: a tweak whose manifest names a `view` wears a whole shell (e.g. AI apps). One view per shell
@@ -291,7 +360,50 @@
   }
   // Canonical shared per-shell intent wins, including explicit Desks ('').
   // A supported old shared single-view choice still wins over the local default.
-  function effectiveDesktopView() {
+  /* Chats + Messenger (wizard-ux issue 2119, switch wizard/chats-messenger-view, off by default): a third desktop view
+   * next to AI apps and Desks. It is Desks with Chats docked as a column on the left and Messenger on the right
+   * (desktop/desktop-twin.js), so it wears the Classic layout. Chosen on this device only (never written to the shared
+   * views), so another device and AI apps / Desks stay exactly as they are; with the switch off it is never offered or
+   * worn, whatever this device chose before. html[data-desk-view] tells the desktop shell. */
+  const CM_VIEW = 'chats-messenger', CM_SWITCH = 'wizard/chats-messenger-view', CM_KEY = 'wos.desktop-view.cm.v1';
+  const cmSwitch = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(CM_SWITCH); } catch (_) { return false; } };
+  const cmChosen = () => { try { return localStorage.getItem(CM_KEY) === '1'; } catch (_) { return false; } };
+  const cmActive = () => desktop && cmSwitch() && cmChosen();
+  /* Two dials instead of three views (wizard-ux issue 2147, switch wizard/desktop-dials, off by default): while it is
+   * on, the desktop always runs Desks and two choices kept on this device drive it: where the dock sits (top, bottom,
+   * left, right: html[data-dock]) and which chats are pinned as columns (none, AI chats left, Messenger right, both:
+   * html[data-pinned], drawn by desktop/desktop-twin.js). The first read starts from the view this desktop wears, so
+   * turning the switch on changes nothing until a dial moves; off, every view is exactly as before. */
+  const DIALS_SWITCH = 'wizard/desktop-dials', DIALS_KEY = 'wos.desktop-dials.v1';
+  const DOCKS = ['top', 'bottom', 'left', 'right'], PINS = ['none', 'ai', 'messenger', 'both'];
+  const DIAL_PRESETS = [{ id: 'ai-apps', name: 'AI apps', dock: 'right', pinned: 'ai' }, { id: 'classic', name: 'Desks', dock: 'top', pinned: 'none' }, { id: 'chats-messenger', name: 'Chats + Messenger', dock: 'top', pinned: 'both' }];
+  const dialsSwitch = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(DIALS_SWITCH); } catch (_) { return false; } };
+  const dialsActive = () => desktop && dialsSwitch();
+  function dialsRead() {
+    let v = null; try { v = JSON.parse(localStorage.getItem(DIALS_KEY) || 'null'); } catch (_) {}
+    if (v && DOCKS.includes(v.dock) && PINS.includes(v.pinned)) return { dock: v.dock, pinned: v.pinned };
+    // No dial moved yet: the view this desktop wears now, as its preset.
+    const from = cmSwitch() && cmChosen() ? 'chats-messenger' : sharedDesktopView() === 'ai-apps' ? 'ai-apps' : 'classic';
+    const p = DIAL_PRESETS.find(x => x.id === from);
+    return { dock: p.dock, pinned: p.pinned };
+  }
+  // on: the boot (core/skin-host-host.js) paints Desks and the dock at once, before the switches are read.
+  function dialsWrite(v) { try { localStorage.setItem(DIALS_KEY, JSON.stringify({ dock: v.dock, pinned: v.pinned, on: dialsActive() })); } catch (_) {} }
+  const markDeskView = () => {
+    try {
+      const r = document.documentElement;
+      if (dialsActive()) {
+        const d = dialsRead(); dialsWrite(d);
+        r.dataset.dock = d.dock; r.dataset.pinned = d.pinned;
+        if (d.pinned !== 'none') r.dataset.deskView = CM_VIEW; else delete r.dataset.deskView;
+        return;
+      }
+      if (r.dataset.dock || r.dataset.pinned) { delete r.dataset.dock; delete r.dataset.pinned; try { const v = JSON.parse(localStorage.getItem(DIALS_KEY) || 'null'); if (v?.on) dialsWrite(v); } catch (_) {} }
+      if (cmActive()) r.dataset.deskView = CM_VIEW; else delete r.dataset.deskView;
+    } catch (_) {}
+  };
+  function effectiveDesktopView() { return dialsActive() || cmActive() ? 'classic' : sharedDesktopView(); }
+  function sharedDesktopView() {
     const chosen = chosenView('desktop');
     if (chosen !== undefined) return viewIds('desktop').includes(chosen) ? layoutForView(chosen) || 'classic' : 'classic';
     const legacy = viewIds('desktop').find(id => enabled(id, recipe()));
@@ -308,17 +420,36 @@
     get state() {
       return copy({ owner, busy, error, active: window.WosSkinHost?.tweakState || [],
         shell: shellHere(),
-        tweaks: [...manifests].filter(([id]) => shownInGroup(id)).filter(([id]) => !retiring(id)).map(([id, m]) => ({ id, name: m.name, description: m.description || '', author: id.split('/')[0], builtin: globalIds().includes(id), layout: layoutForView(id), view: viewOf(id), on: groupOf(id) ? groupOn(id) : enabled(id) })).map(t => t.view ? { ...t, shells: shellsOf(t.id), on: t.id === wornView(recipe()) } : Array.isArray(manifests.get(t.id)?.shells) ? { ...t, shells: shellsOf(t.id) } : t).map(t => locked() && !t.builtin && !t.view ? { ...t, on: false, locked: true } : t), locked: locked(), channel });
+        tweaks: [...manifests].filter(([id]) => shownInGroup(id)).filter(([id]) => !retiring(id)).map(([id, m]) => ({ id, name: m.name, description: m.description || '', area: typeof m.area === 'string' ? m.area : '', author: id.split('/')[0], filedBy: filedBy(m), builtin: globalIds().includes(id), layout: layoutForView(id), view: viewOf(id), on: groupOf(id) ? groupOn(id) : enabled(id) })).map(t => t.view ? { ...t, shells: shellsOf(t.id), on: t.id === wornView(recipe()) } : Array.isArray(manifests.get(t.id)?.shells) ? { ...t, shells: shellsOf(t.id) } : t).map(t => locked() && !t.builtin && !t.view ? { ...t, on: false, locked: true } : t), locked: locked(), channel });
     },
     installed, defaults, authors,
     // wizard/skins-look-only is on here: Settings' New skin then saves no feature choices into a skin.
     get lookOnly() { return lookOnly(); },
     // Initial shell routes must see the selected view, including overlapping refreshes.
     async whenReady() { let p; do { p = applying; await p; } while (p !== applying); },
-    get desktopView() { return desktop ? effectiveDesktopView() : null; },
-    get desktopViews() { return desktop ? desktopViews.map(id => { const l = window.WosSkinHost.layouts?.find(l => l.id === id); return { id, name: id === 'classic' ? 'Desks' : l?.name || id }; }) : []; },
+    get desktopView() { return desktop ? cmActive() && !dialsActive() ? CM_VIEW : effectiveDesktopView() : null; },
+    // The two dials (switch wizard/desktop-dials): null while it is off or on a phone.
+    get dials() { return dialsActive() ? { ...dialsRead(), docks: [...DOCKS], pins: [...PINS], presets: DIAL_PRESETS.map(p => ({ ...p })) } : null; },
+    setDials(next = {}) {
+      if (!dialsActive()) return Promise.resolve();
+      const p = DIAL_PRESETS.find(x => x.id === next.preset), cur = dialsRead();
+      const v = { dock: DOCKS.includes(p?.dock || next.dock) ? p?.dock || next.dock : cur.dock, pinned: PINS.includes(p?.pinned || next.pinned) ? p?.pinned || next.pinned : cur.pinned };
+      dialsWrite(v); markDeskView(); changed();
+      try { window.dispatchEvent(new CustomEvent('wos:dials', { detail: { dock: v.dock, pinned: v.pinned } })); } catch (_) {}
+      return Promise.resolve();
+    },
+    get desktopViews() { return desktop ? [...desktopViews.map(id => { const l = window.WosSkinHost.layouts?.find(l => l.id === id); return { id, name: id === 'classic' ? 'Desks' : l?.name || id }; }), ...(cmSwitch() ? [{ id: CM_VIEW, name: 'Chats + Messenger' }] : [])] : []; },
     chooseDesktopView(id) {
+      if (desktop && id === CM_VIEW) {
+        if (!cmSwitch()) return Promise.resolve();
+        try { localStorage.setItem(CM_KEY, '1'); localStorage.setItem(DESKTOP_VIEW, 'classic'); } catch (_) {}   // boot paints Desks under it
+        window.WosSkinHost.setStandardLayout?.('classic'); markDeskView(); changed();
+        try { window.dispatchEvent(new CustomEvent('wos:view-choice', { detail: { shell: 'desktop', id: CM_VIEW } })); } catch (_) {}
+        return apply();
+      }
       if (!desktop || !desktopViews.includes(id)) return Promise.resolve();
+      try { if (localStorage.removeItem) localStorage.removeItem(CM_KEY); else localStorage.setItem(CM_KEY, ''); } catch (_) {}
+      markDeskView();
       const pick = id === 'classic' ? '' : viewIds('desktop').find(v => layoutForView(v) === id);
       if (pick === undefined) return Promise.resolve();
       state.views = { ...cleanViews(state.views), desktop: pick }; Store.write(state);
@@ -332,6 +463,8 @@
     get installedReady() { return !!installedP?.settled; },
     // Look sync (core/look-sync.js): the tweaks switched on here, and wearing the owner's shared set instead.
     get mix() { return copy(state.mix || {}); },
+    // Switches the owner turned off himself (issue 2117), so look sync can tell when the shared set has new ones.
+    get chosenOff() { return [...(state.chosenOff || [])].sort(); },
     get defaultChoices() { return recipe() ? {} : Object.fromEntries(globalIds().map(id => [id, !globalOff(id)])); },
     // Switches that became release-wide defaults after owners could already choose them (catalog `promotedDefaults`,
     // first used by wizard-ux issue 1236): look sync carries an owner's earlier explicit on/off for them into `defaults` once.
@@ -347,6 +480,8 @@
       const grouped = new Set((catalog.oneOf || []).flat()), next = {};
       for (const id of switchIds()) if (!globalIds().includes(id) && !grouped.has(id)) next[id] = false;
       for (const [id, on] of Object.entries(mix || {})) if (on === true && ID.test(id)) next[canonical(id)] = true;
+      // The owner's own offs in the shared set (look sync passes them as false): a bundle never wears them (issue 2117).
+      for (const [id, on] of Object.entries(mix || {})) if (typeof on === 'boolean' && ID.test(id)) noteChoice(canonical(id), on);
       // Old files omit defaults: retain local offs until the upgrade seeds them.
       const off = new Set(state.defaultsOff || []);
       // Decided on the state being adopted: a shared look-only switch arriving with these defaults sets the skin aside now.

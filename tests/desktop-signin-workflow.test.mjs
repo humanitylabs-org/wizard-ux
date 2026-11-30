@@ -8,17 +8,17 @@ import { desktopPart } from './fixtures/q1-desktop-boot.mjs';
 const source = withShellParts(fs.readFileSync(new URL('../web/desktop/desktop.js', import.meta.url), 'utf8'));
 function setup() {
  const W = { chat: { id: 'chat', app: 'chats', thread: 'original' }, other: { id: 'other' } };
- const ws = [{ focus: 'chat' }]; let opened = null, focused = null;
+ const ws = [{ focus: 'chat' }, { focus: null }]; let opened = null, openedOpts = null, focused = null;
  const ctx = vm.createContext({ window: {}, URL, location: { origin: 'https://wizard.example', href: 'https://wizard.example/wizard-os-home/' },
   APP: { troubleshooter: { id: 'troubleshooter', kind: 'wizard', url: '/troubleshoot/' } }, W, ws, cur: 0,
   appAt: rel => rel.startsWith('/troubleshoot/') ? { id: 'troubleshooter' } : null,
   openApp: app => { opened = { root: app.id }; return true; },
-  newWin: data => { opened = W.repair = { id: 'repair', ...data }; return opened; },
+  newWin: (data, opts = {}) => { openedOpts = opts; opened = W.repair = { id: 'repair', ...data }; return opened; },
   closeWin: id => { delete W[id]; }, focusWin: id => { focused = id; } });
  const start = source.indexOf('  const hostedOpenable =');
  const end = source.indexOf('  // Only trusted system windows', start);
  vm.runInContext(source.slice(start, end), ctx);
- return { ctx, W, open: (...args) => ctx.window.WizOpenApp(...args), opened: () => opened, focused: () => focused };
+ return { ctx, W, open: (...args) => ctx.window.WizOpenApp(...args), opened: () => opened, openedOpts: () => openedOpts, focused: () => focused };
 }
 test('desktop sole Sign in action preserves provider and run deep link', () => {
  const t = setup(); const url = '/troubleshoot/?provider=claude&run=held-run';
@@ -52,6 +52,17 @@ test('desktop repair deep link rejects another origin or app path', () => {
  for (const url of ['https://attacker.example/troubleshoot/?run=held-run', '/other/?run=held-run']) assert.equal(t.open('troubleshooter', url), false);
  assert.equal(t.opened(), null);
  assert.equal(t.open('troubleshooter'), true); assert.equal(t.opened().root, 'troubleshooter');
+});
+test('a layout can place a sign-in workflow on the app desk it opened', () => {
+ const t = setup();
+ t.ctx.window.WosSkinHost = { routeOpen: (kind, detail, go) => {
+   assert.equal(kind, 'app'); assert.equal(detail.id, 'troubleshooter');
+   go(1); return true;
+ } };
+ assert.equal(t.open('troubleshooter', '/troubleshoot/?provider=claude'), true);
+ assert.equal(t.openedOpts().ws, 1);
+ assert.deepEqual(Object.keys(t.openedOpts()), ['ws']);
+ assert.equal(t.opened().returnWid, 'chat', 'Back still returns to the window that began sign-in');
 });
 test('Back cannot close an ordinary window or a stale workflow', () => {
  const t = setup(); assert.equal(t.ctx.closeWorkflow(t.W.chat), false);

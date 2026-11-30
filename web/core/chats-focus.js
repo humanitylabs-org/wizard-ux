@@ -94,7 +94,8 @@ window.WizCore.chatsParts.focus = function ({ agentRec, AGS, androidDocument, ch
     // finishes its corner animation (it measured as 0 mid-fade) and while the app is away, so measure again when the
     // animation ends and on resume (James, 8 Nov 2026: the composer kept a stale gap after the Android app resumed).
     for (const ev of ['visibilitychange', 'pageshow', 'focus']) (ev === 'visibilitychange' ? document : window).addEventListener(ev, queueDocumentThread);
-    document.addEventListener('animationend', e => { if (e.target?.id === 'dock') queueDocumentThread(); }, true);
+    // A transition too: switch wizard/thread-no-bar (wizard-ux issue 2120) slides the bar away once a thread opens.
+    for (const ev of ['animationend', 'transitionend']) document.addEventListener(ev, e => { if (e.target?.id === 'dock') queueDocumentThread(); }, true);
     // Desk changes / Back / closing a hosted thread must relinquish document scrolling too.
     new MutationObserver(queueDocumentThread).observe(document.body, { childList: true, subtree: true });
     const device = document.getElementById('device');

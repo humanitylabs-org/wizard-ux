@@ -66,13 +66,8 @@ export const initial = n => (String(n || '').trim()[0] || 'W').toUpperCase();
 /* The chats in Wizard's own sections (round 5, Miguel: in place of Recents and View all), in the stock Chats order
  * (Working, then Ready, Archive last: James, 6 Nov 2026), each header like their Recents label. Round 13
  * (Miguel): Snoozed between Working and Ready (the stock snooze state, whether or not a tweak files it under Ready).
- * Miguel's "Archive on top" tweak (miguel/archive-top) is the only way to put Archive first: sectionsFor(root). */
+ * Archive is always last: Miguel's "Archive on top" switch (miguel/archive-top) was removed (wizard-ux issue 2072). */
 export const SECTIONS = [['working', 'Working'], ['snoozed', 'Snoozed'], ['ready', 'Ready'], ['archive', 'Archive']];
-const ARCHIVE_TOP = [SECTIONS[3], ...SECTIONS.slice(0, 3)];
-/** True when the owner wears Miguel's "Archive on top" tweak (the host lists worn tweaks in <html data-tweaks>). */
-export const archiveTop = root => String(root?.dataset?.tweaks || root?.getAttribute?.('data-tweaks') || '').split(/\s+/).includes('miguel/archive-top');
-/** The section order to draw: stock (Archive last), or Archive first under the archive-top tweak. */
-export const sectionsFor = root => archiveTop(root) ? ARCHIVE_TOP : SECTIONS;
 /** Every list the sidebar / drawer shows, for searches and signatures. */
 export const KINDS = ['working', 'snoozed', 'ready', 'archive'];
 /** What an open section with no rows says. */
@@ -333,6 +328,15 @@ export function appLayers(desks, pins, { main = null, lit = () => false, manual 
 }
 /** Layer 3's exclusions: what the picker never repeats (pinned or open). */
 export const shownIds = (layers, chats = 'wizard') => new Set([chats, ...layers.pinned.map(p => p.id), ...layers.open.map(d => d.id)]);
+
+/** The Chats list in the sidebar pane (wizard-ux issue 1966: the phone's title bar, rows and tabs, one design): the
+ * shared `.ch-list` Chats drew into the pane's `.aad-chan` box (not a `.ch-side` strip), or null. */
+export function sharedList(box) {
+  const l = box && !box.hidden ? box.children?.[0] : null;
+  return l && l.classList?.contains('ch-list') && !l.classList.contains('ch-side') ? l : null;
+}
+/** Its rows in one section (a thread's id, an alert's notif: id), in the order they are drawn. */
+export const sharedIds = node => [...(node?.querySelectorAll?.('[data-chopen], [data-chnotif]') || [])].map(b => b.dataset.chopen || 'notif:' + b.dataset.chnotif);
 
 /** Round 20 item 9: the flat Ready's tiny muted tag, only on the rows that wait on him (FYI, Done, plain: none). */
 export const STATE_TAG = Object.freeze({ approval: 'Approve', needs: 'Needs you', check: 'Your call', failed: 'Error' });

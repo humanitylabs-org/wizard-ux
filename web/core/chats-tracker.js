@@ -44,9 +44,10 @@ window.WizCore.chatsParts.tracker = function ({ agentName, agentRec, AGS, byStat
     c.showFor = w.thread;
     if ((c.show || PAGE) < turns.length - idx) { c.show = turns.length - idx; const el0 = elOf(wid); if (el0) renderThread(w, el0, true); }
     const t = turns[idx], m = (exact(t) ? [t.u, t.a].find(x => x && ((a.message_id && x.id != null && String(x.id) === String(a.message_id)) || (!a.message_id && a.at && Math.abs((x.at || 0) - a.at) < 1500))) : t.a) || t.u || t.a;
-    const q = m?.id != null && a.message_id ? `.msg[data-mid="${CSS.escape(String(m.id))}"]` : `.msg[data-mat="${m?.at}"]`;
+    // A message sent again shows as a "Sent again" line (chats-attach.js), not a .msg bubble.
+    const q = m?.id != null && a.message_id ? `:is(.msg, .ch-again)[data-mid="${CSS.escape(String(m.id))}"]` : `:is(.msg, .ch-again)[data-mat="${m?.at}"]`;
     const go = tries => {
-      const node = elOf(wid)?.querySelector(q) || (m?.at != null && elOf(wid)?.querySelector(`.msg[data-mat="${m.at}"]`));
+      const node = elOf(wid)?.querySelector(q) || (m?.at != null && elOf(wid)?.querySelector(`:is(.msg, .ch-again)[data-mat="${m.at}"]`));
       if (!node) { if (tries > 0) requestAnimationFrame(() => go(tries - 1)); return; }
       // Far away: land there at once (a long smooth scroll hides the highlight); near: glide. Highlight once it has settled.
       const far = Math.abs(node.getBoundingClientRect().top - innerHeight / 2) > innerHeight * 1.5;
@@ -115,7 +116,10 @@ window.WizCore.chatsParts.tracker = function ({ agentName, agentRec, AGS, byStat
   // name and time in the header, the note as the agent's first message, a muted 'From X · shows in Chats ▾' line with
   // the routing choices in a small menu (instead of the segmented control), 'Resolve' in place of 'Resolve this'.
   const noteQuiet = () => { try { return getComputedStyle(document.documentElement).getPropertyValue('--wos-note-quiet').trim() === 'on'; } catch (_) { return false; } };
-  const summaryOn = () => { try { return getComputedStyle(document.documentElement).getPropertyValue('--wos-reply-summary').trim() === 'on'; } catch (_) { return false; } };
+  // One reply card (wizard-ux issue 2064, switch wizard/reply-card, off): the summary, its Needs you state, one Mark done
+  // and Show more / Show less in one card at the top of the reply (chats-attach.js turnHtml). The card is the summary, so
+  // with it on a long reply gets one even without Short answer first.
+  const summaryOn = () => { try { return getComputedStyle(document.documentElement).getPropertyValue('--wos-reply-summary').trim() === 'on' || (document.documentElement.dataset?.tweaks || '').split(' ').some(t => t === 'wizard/reply-card' || t === 'wizard/reply-card-swap'); } catch (_) { return false; } };
   const SUMMARY_WORDS = 120;
   const summaryOf = a => a && a.ask && !a.failed && a.final !== false && summaryOn() && String(a.plainText ?? a.text ?? '').split(/\s+/).filter(Boolean).length > SUMMARY_WORDS ? a.ask : '';
   // The short answer is the toggle: tap it and the full reply takes its place; Show less folds it back. Collapsed unless the
@@ -127,8 +131,10 @@ window.WizCore.chatsParts.tracker = function ({ agentName, agentRec, AGS, byStat
   const CHEV_SVG = '<svg class="rsum-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
   const setSummaryOpen = (msg, open) => {
     msg.classList.toggle('rsum-open', open);
-    const lead = msg.querySelector('.bub > .rsum'), full = msg.querySelector('.bub > .rdet');
+    const lead = msg.querySelector('.bub > .rsum'), full = msg.querySelector('.bub > .rdet'), more = msg.querySelector('.bub > .ch-rcard [data-reply-summary]');
     if (lead) lead.hidden = open; if (full) full.hidden = !open;
+    const swap = msg.querySelector('.bub > .ch-rcard-swap'); if (swap) swap.hidden = open; // telegram issue 80: summary or full reply
+    if (more) { more.setAttribute('aria-expanded', String(open)); const t = more.querySelector('.ch-rcard-ml'); if (t) t.textContent = open ? 'Show less' : 'Show more'; }
   };
   // A tweak asked the skin host for Snooze = lowest priority, bottom of Ready (api.nav.snoozeOrder('last'); docs/snooze-last.md).
   const snoozeLast = () => window.WosSkinHost?.snoozeOrder === 'last';
@@ -146,7 +152,10 @@ window.WizCore.chatsParts.tracker = function ({ agentName, agentRec, AGS, byStat
   function listTitle(w) { return focusAgents().length === 1 && focusOf(w)?.kind === 'space' && !(typeof chanOpen === 'function' && chanOpen(w)) ? focusLabel(w) : ''; }
   function syncListTitle(w) {
     const o = W[owner(w.id)] || w;
-    AGS()?.setTitlebarLabel(track.querySelector(`[data-win="${o.id}"] [data-agent-titlebar]`), !o.thread ? listTitle(o) : '');
+    // Twin chats (wizard-ux issue 2160, switch wizard/twin-chats): the main agent's window keeps the name AI chats in a
+    // chat too, as Messenger's window keeps Human chats.
+    let twin = false; try { twin = !o.agent && (document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/twin-chats'); } catch (_) {}
+    AGS()?.setTitlebarLabel(track.querySelector(`[data-win="${o.id}"] [data-agent-titlebar]`), !o.thread ? listTitle(o) : twin ? 'AI chats' : '');
   }
   // One stable option order for strip and Filter; the strip shows the level with a choice.
   function focusOptions() {

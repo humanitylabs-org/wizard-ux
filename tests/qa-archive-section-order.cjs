@@ -1,6 +1,6 @@
 'use strict';
 // Archive is the last section of the Chats list again, on phone and desktop (James, 6 Nov 2026); Miguel's opt-in
-// "Archive on top" tweak (miguel/archive-top) is the only way to put it first. Real shell in Chromium against a
+// "Archive on top" switch that put it first was removed (wizard-ux issue 2072). Real shell in Chromium against a
 // disposable synthetic transport: no owner API reads or writes, every unexpected write refused.
 // Profiles: phone Classic By status (James's phone) and By day, desktop Classic By status and By day, desktop AI apps
 // sidebar (James's desktop). The phone AI apps drawer is retired on live (AI apps is desktop-only), so it is covered by
@@ -29,14 +29,15 @@ const sessions = () => [
   const browser = await chromium.launch();
   try {
     for (const [shell, layout, group] of profiles) for (const skin of SKINS) for (const top of [false, true]) {
-      const phone = shell === 'phone', stem = `${shell}-${layout}-${group}-${skin}-archive-top-${top ? 'on' : 'off'}`;
+      const phone = shell === 'phone', stem = `${shell}-${layout}-${group}-${skin}-${top ? 'old-archive-top-saved' : 'stock'}`;
       const entry = { stem, errors: [], refused: [], writes: [] }; report.cases.push(entry);
       const context = await browser.newContext({ viewport: phone ? { width: 390, height: 844 } : { width: 1440, height: 960 }, isMobile: phone, hasTouch: phone, serviceWorkers: 'block', ...(phone ? { userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' } : {}) });
       const rows = sessions();
       try {
         await context.routeWebSocket('**/*', w => w.close());
-        // James's own tweak set on this device (synthetic copy of the choices, never his data), with or without archive-top.
-        const mix = { 'wizard/desktop-chats': true, 'miguel/reply-summary': true, 'wizard/sidebar-chats-view': true, ...(top ? { 'miguel/archive-top': true } : {}) };
+        // James's own tweak set on this device (synthetic copy of the choices, never his data), with or without an old saved
+        // archive-top choice (the switch is removed: the choice is cleared and moves nothing).
+        const mix = { 'wizard/desktop-chats': true, 'miguel/reply-summary': true, ...(top ? { 'miguel/archive-top': true } : {}) };
         await context.addInitScript(({ shell, layout, skin, group, mix }) => {
           if (window !== top) return;
           for (const [k, v] of Object.entries({ 'wos.shell': shell, 'wos.desktop-view.v1': layout, 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.welcome.v1': 'done', 'wos.skin': skin, 'wos.chats.layout.v1': group,
@@ -66,7 +67,8 @@ const sessions = () => [
         await page.goto(origin + prefix + (phone ? 'index.html?phone' : 'desktop.html'));
         await page.waitForFunction(() => (window.__wux || window.__wos) && !window.WosWelcome?.active && !window.WosExperience?.state.busy);
         assert.equal(await page.evaluate(() => document.documentElement.dataset.shell), shell);
-        await page.waitForFunction(on => String(document.documentElement.dataset.tweaks || '').split(/\s+/).includes('miguel/archive-top') === on, top, { timeout: 8000 });
+        assert.equal(await page.evaluate(() => String(document.documentElement.dataset.tweaks || '').split(/\s+/).includes('miguel/archive-top')), false, stem + ': the removed switch never runs');
+        assert.equal(await page.evaluate(() => Object.hasOwn(JSON.parse(localStorage.getItem('wos.skin-tweaks.v1') || '{}').mix || {}, 'miguel/archive-top')), false, stem + ': a saved choice for it is cleared');
         const ai = layout === 'ai-apps';
         if (ai) await page.waitForFunction(() => document.documentElement.dataset.aiApps === 'desktop');
         else await page.evaluate(phone => phone ? __wos.openSheet('inbox') : __wux.openChatsList(), phone);
@@ -78,8 +80,7 @@ const sessions = () => [
         await page.waitForFunction(sel => [...document.querySelectorAll(sel)].some(n => n.dataset.sec === 'working' && n.getClientRects().length), sel, { timeout: 8000 });
         entry.order = await order();
         assert.ok(entry.order.length >= 3, stem + ': sections drawn ' + entry.order.join('>'));
-        if (top) assert.equal(entry.order[0], 'archive', stem + ': archive-top puts Archive first (' + entry.order.join('>') + ')');
-        else assert.equal(entry.order.at(-1), 'archive', stem + ': Archive is the last section (' + entry.order.join('>') + ')');
+        assert.equal(entry.order.at(-1), 'archive', stem + ': Archive is the last section (' + entry.order.join('>') + ')');
         const rest = entry.order.filter(k => k !== 'archive');
         assert.ok(rest.indexOf('working') < rest.indexOf('ready'), stem + ': Working above Ready, as before');
         // Opening Archive keeps it in place and shows its row.

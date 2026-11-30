@@ -77,7 +77,7 @@ window.WizCore.servicesParts.boundary = function ({ apps, boundaryLive, changed,
   //    a finger lifting after a long press activates the frame without focusing it). The client then asks
   //    `capture.confirm`, or the app's own Stop comes right then. Unconfirmed within PRESS_MS, stopped without a tap, or
   //    its document gone: the take is discarded, so a page alone never gets audio.
-  const CAPTURE_OPTS = ['kind', 'mime', 'audio', 'pcm', 'chunkMs', 'maxMs', 'maxBytes', 'systemAudio', 'meta', 'seqBase', 'offsetMs', 'preparedId', 'resumeId'];
+  const CAPTURE_OPTS = ['kind', 'mime', 'audio', 'pcm', 'chunkMs', 'maxMs', 'maxBytes', 'systemAudio', 'meta', 'seqBase', 'offsetMs', 'preparedId', 'resumeId', 'borrow'];
   const CAPTURE_CALLS = ['stop', 'cancel', 'pause', 'resume', 'setSystemAudio', 'chunks', 'info'];
   const PREPARED_MS = 60000, PRESS_MS = 120000, PRESS_QUEUE = 4000;
   function captureOpts(opts) {
@@ -112,7 +112,11 @@ window.WizCore.servicesParts.boundary = function ({ apps, boundaryLive, changed,
   // itself keeps going.
   function captureForget(st, gen) {
     const c = st.bcap; if (!c) return;
-    for (const [id, e] of c.sessions) if (e.gen !== gen) { if (e.held) captureDrop(st, e); for (const off of e.offs) { try { off(); } catch (_) {} } c.sessions.delete(id); }
+    for (const [id, e] of c.sessions) if (e.gen !== gen) {
+      if (e.held) captureDrop(st, e);
+      if (e.session.meetingLoan) void e.session.cancel().catch(() => {}); // a borrowed meeting mic goes back with its page (wizard-ux#2107)
+      for (const off of e.offs) { try { off(); } catch (_) {} } c.sessions.delete(id);
+    }
     for (const [id, p] of c.prepared) if (p.gen !== gen) { c.prepared.delete(id); try { p.release(); } catch (_) {} }
     c.said = undefined;
   }
@@ -220,7 +224,7 @@ window.WizCore.servicesParts.boundary = function ({ apps, boundaryLive, changed,
     const hold = holdFor(st, 'Recording'); (st.sheetHolds ||= new Set()).add(hold);
     let released = false;
     const release = () => { if (released) return; released = true; removeEventListener('wizard-app-capture-state', onState); st.sheetHolds.delete(hold); if (st.holds.delete(hold)) changed(); };
-    const onState = () => { if (R.getState?.().active === false) release(); };
+    const onState = () => { const now = R.getState?.(); if (now?.active === false && !now.appLoan) release(); }; // a borrowed meeting mic counts (wizard-ux#2107)
     addEventListener('wizard-app-capture-state', onState);
     let session; const t0 = Date.now();
     try {

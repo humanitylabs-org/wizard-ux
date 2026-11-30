@@ -1,0 +1,16 @@
+{
+  "id": "wizard/chats-messenger-view",
+  "name": "Chats + Messenger view",
+  "version": "1.0.0",
+  "author": "wizard",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "desktop",
+  "issues": [
+    "humanitylabs-org/wizard-ux#2119"
+  ],
+  "filed_by": "Miguel",
+  "description": "Adds a third desktop view, Chats + Messenger, next to AI apps and Desks in Settings › Shell view. Chats is a fixed column on the left and Messenger one on the right, both always open at phone width, with your apps in the middle. Drag a column's inner edge to widen it; its ⤢ button (or Esc) makes it full width and back. AI apps and Desks stay as they are."
+}

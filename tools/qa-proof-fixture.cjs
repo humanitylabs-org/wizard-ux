@@ -20,6 +20,8 @@ const bodies={
  '/api/system/load':{cpuLoad:7,percentUsedMemory:12,percentUsed:10},
  '/api/system/devices':{devices:[]},
  '/api/system/health':{available:false,checks:[]},
+ // Graceful restart watch (wizard-ux issue 1362, on for everyone): a healthy box with no restart waiting.
+ '/wizard/health':{overall:'ok',checks:[]},
  // Disposable, unconfigured backup status; no credentials, repository URLs or owner state.
  '/backup/api/overview':{backup:{configured:false,status:'not_configured',last_snapshot:null},standby:null,connector:null,active:null},
  '/wizard/files':{files:[]},
@@ -34,6 +36,8 @@ const bodies={
  '/wizard-os-home/store-data/wizard/v1/app-logos':{logos:{}},
  '/wizard-os-home/store-data/wizard/v1/installed-apps':{apps:[]},
  '/wizard-os-home/store-install/_updates':{updates:[]},
+ // Backup health in Resources (wizard-ux issue 1743, on for everyone): a box whose backup isn't set up has no rows.
+ '/wizard-os-home/store-install/_backup-health':{available:false,checks:[]},
 
  '/wizard/hermes/api/model/options':{provider:'fixture',model:'fixture',providers:[{slug:'fixture',authenticated:true,models:[{id:'fixture',name:'Fixture'}]}]},
  '/wizard/v1/apps':{apps:[app('morning'),app('wisdom')]},
@@ -60,6 +64,8 @@ for(const id of ['qa_s_live','qa_s_old','qa_r_live','qa_r_old']){
 const fixture={base:ORIGIN,responses:Object.fromEntries(Object.entries(bodies).flatMap(([p,body])=>['GET','HEAD','OPTIONS'].map(method=>[method+' '+p,{status:200,body:JSON.stringify(body)}])))};
 // These proofs have no owner Look file: explicitly absent, never a pretend sync success.
 for(const method of ['GET','HEAD','OPTIONS'])fixture.responses[method+' /wizard/v1/pages/wizard-look/look.json']={status:403,body:JSON.stringify({error:'fixture_look_unavailable'})};
+// Nor a share-people file (wizard-ux issue 1627): explicitly absent, so the share sheet keeps to this browser's own list and never writes.
+for(const method of ['GET','HEAD','OPTIONS'])fixture.responses[method+' /wizard/v1/pages/wizard-share/people.json']={status:403,body:JSON.stringify({error:'fixture_share_people_unavailable'})};
 fixture.responses['PUT /wizard/thread-seen']={status:200,body:JSON.stringify(bodies['/wizard/thread-seen'])};
 fixture.responses['PUT /wizard/thread-dispositions']={status:200,body:JSON.stringify(bodies['/wizard/thread-dispositions'])};
 // Writes: synthetic in-memory answers only. Nothing is forwarded and nothing persists past the response.

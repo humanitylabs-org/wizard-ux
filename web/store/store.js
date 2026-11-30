@@ -11,8 +11,10 @@ await window.WosAppSetup.ready;
 const Setup = window.WosAppSetup;
 import {sourceLabel, installedOnlyApps} from './store-source.js';
 import {parseInstallLink, installShareLink} from './install-link.js';
+import {getBuild, buildState, buildSheet, failReason, askText, CHANGED} from './store-build.js';
 import {adoptAppearance} from './store-appearance.js';
 import {renderInstallResult, successMessage} from './store-install-result.js';
+import {nudgeDue, nudgeHtml, nudgeStatus, personalApp, providerWord, withStandard} from './store-private-nudge.js';
 (() => {
   'use strict';
   const $ = id => document.getElementById(id);
@@ -38,7 +40,7 @@ import {renderInstallResult, successMessage} from './store-install-result.js';
   const hue = id => { let h = 0; for (const c of String(id)) h = (h * 31 + c.codePointAt(0)) >>> 0; return PALETTE[h % PALETTE.length]; };
   const cap = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : '';
 
-  const S = { apps: [], installed: new Map(), complete:false, architecture:'', busy: new Set(), busyAt: new Map(), stack: [], q: '', loaded: false, error: '', sources: [], selections: new Map(), router: new Map(), mcBusy: new Set(), access: new Map(), removing: new Set(), remove: null, starting: new Map(), late: new Set(), startT: 0, startN: 0,
+  const S = { apps: [], installed: new Map(), complete:false, architecture:'', busy: new Set(), busyAt: new Map(), stack: [], q: '', loaded: false, error: '', sources: [], selections: new Map(), router: new Map(), mcBusy: new Set(), access: new Map(), removing: new Set(), remove: null, starting: new Map(), late: new Set(), startT: 0, startN: 0, nudge: new Map(), nudgeT: 0,
     gh: { status: { state: 'unknown' }, loading: false, busy: '', error: '', copied: false, unreachable: false, seq: 0, sawPending: false, pollT: 0 } };
   const key = a => `${a.id}|${a.repo || ''}`;
   const find = id => S.apps.find(a => key(a) === id) || S.apps.find(a => a.id === id) || (S.link?.app && (key(S.link.app) === id || S.link.app.id === id) ? S.link.app : null);
@@ -281,22 +283,78 @@ import {renderInstallResult, successMessage} from './store-install-result.js';
     $('sheet').setAttribute('aria-label','Models and connections');
     const base = find(k); if (!base) return; const a = selected(base), id = routerId(a), c = S.router.get(id);
     const left = pending(c?.data);
-    // An app tagged `privacy: private` on a Wizard with no private agent: nobody can use it yet, so ask
-    // (James, 23 Oct 2026: "this is meant to be privacy first…").
+    // An app that declares personal data on a Wizard with no private agent (issue 1802): the card recommends private AI,
+    // with a one-tap way to keep the standard agent; after a choice the sheet says which agent has the app.
+    // An app with only the personal-data label (wizard-os#929) is already on the standard agent: once the owner chose to
+    // keep it there, the card gives way to the status line.
     const access = S.access.get(id), models = hasNeeds(c?.data);
-    const privacy = access?.needs_private_agent ? `<div class="pv-card" data-pv-app="${esc(id)}"><h3>Privacy first</h3>
-      <p class="mc-lede">${esc(a.name)} is meant to be private, and this Wizard has no private agent yet, so no agent can use it. Set up a private agent, or choose a non-private agent yourself.</p>
-      <div class="pv-acts"><button type="button" class="get big" data-pv-new>Set up private agent</button><button type="button" class="get" data-pv-choose>Choose an agent</button></div></div>` : '';
+    const nudge = personalApp(access), nst = S.nudge.get(id);
+    const privacy = nudge && nudgeDue(access) && nst?.state !== 'standard' ? nudgeHtml({ id, name: a.name, reads: access?.personal_data_reads, provider: stdProvider(), why: privacyPage(), busy: nst?.busy, waiting: nst?.state === 'waiting' }) : '';
+    const chosen = nudge && !privacy && nst?.state ? nudgeStatus({ id, name: a.name, provider: stdProvider() }, access) : '';
+    // Only a tagged app (no agent can use it yet) hides its connections behind the card; a labelled app keeps them.
+    const hides = privacy && access?.privacy === 'private';
     $('sheet').innerHTML = `<div class="list-head"><button class="back" data-back aria-label="Back">‹</button><div><h2>${esc(a.name)} is installed</h2>
-      <p>${models || !privacy ? (left ? `${left} connection${left === 1 ? '' : 's'} need${left === 1 ? 's' : ''} setup` : 'Every connection is ready') : 'Private app'}</p></div></div>
+      <p>${models || !hides ? (left ? `${left} connection${left === 1 ? '' : 's'} need${left === 1 ? 's' : ''} setup` : 'Every connection is ready') : 'Private app'}</p></div></div>
       <p class="sheet-source">${chip(a)} ${esc(provenance(a).detail)}</p>
-      ${privacy}${models || !privacy ? `<div class="mc-list" data-mc-app="${esc(id)}">${c?.data ? Setup.html(id, c.data, rctx()) + Setup.controls(id, c.data, { ...rctx(), name: a.name, store: true }) : '<p class="empty">Checking connections…</p>'}</div>` : ''}`;
+      ${privacy}${chosen}${models || !hides ? `<div class="mc-list" data-mc-app="${esc(id)}">${c?.data ? Setup.html(id, c.data, rctx()) + Setup.controls(id, c.data, { ...rctx(), name: a.name, store: true }) : '<p class="empty">Checking connections…</p>'}</div>` : ''}`;
+  }
+  /* ---------------- Private AI card on the install sheet (issue 1802) ---------------- */
+  // The owner's standard AI by its product name, from the shell's model list ('' when unknown: "your standard agent").
+  function stdProvider() {
+    try {
+      const M = framed ? parent.WosModels : window.WosModels;
+      if (M && !M.ready && !S.modelsAsked) { S.modelsAsked = true; Promise.resolve(M.load?.()).then(() => refresh(), () => {}); }
+      return providerWord(M?.defaultOption?.()?.provider);
+    } catch (_) { return ''; }
+  }
+  // Settings › Privacy's sheets (wizard-ux issue 1801): Why it matters and the switch-over, while they exist here.
+  const privacyPage = () => { try { return framed && parent.WosPrivacy?.on?.() === true; } catch (_) { return false; } };
+  const sheetApp = () => { const t = S.stack.at(-1), b = t?.t === 'sheet' ? find(t.arg) : null; return b ? routerId(selected(b)) : ''; };
+  // Use <provider> for now: the standard agent gets the app, the same write as the app's settings sheet (#58).
+  async function nudgeStandard(id) {
+    const access = S.access.get(id), want = withStandard(access);
+    if (!want || S.nudge.get(id)?.busy) return;
+    S.nudge.set(id, { busy: 'standard' }); refresh();
+    try {
+      const r = await fetch('/wizard/v1/apps/' + encodeURIComponent(id) + '/agents', { method: 'PUT', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ agents: want }) });
+      const j = await r.json().catch(() => null);
+      if (!r.ok || !Array.isArray(j?.agents)) throw new Error(j?.error || String(r.status));
+      S.access.set(id, { ...access, ...j }); S.nudge.set(id, { state: 'standard' });
+      try { if (framed) parent.WosAgents?.load?.(true); } catch (_) {}
+    } catch (_) { S.nudge.delete(id); toast('<b>Couldn’t save that.</b><span>Try again.</span>'); }
+    refresh();
+  }
+  // Set up private AI: the switch-over sheet when Settings › Privacy has it, else the New private agent flow. The sheet
+  // then reads the app's agents again until a private agent has it (or nobody is missing one any more).
+  function nudgeSetup(id) {
+    S.nudge.set(id, { state: 'waiting', at: Date.now() }); refresh();
+    let opened = false;
+    try { if (privacyPage()) { parent.WosPrivacy.open('setup'); opened = true; } } catch (_) {}
+    if (!opened) { if (framed) parent.postMessage({ type: 'wizard:app-route', id, action: 'new-private-agent' }, location.origin); else toast('<b>Open Wizard to set up private AI.</b>'); }
+    clearTimeout(S.nudgeT);
+    const tick = async () => {
+      S.nudgeT = 0;
+      const st = S.nudge.get(id);
+      if (st?.state !== 'waiting' || Date.now() - st.at > 15 * 60e3 || sheetApp() !== id) return;
+      if (!document.hidden) {
+        const v = await appAccess(id);
+        if (v && S.nudge.get(id)?.state === 'waiting') {
+          const was = JSON.stringify(S.access.get(id)); S.access.set(id, v);
+          if (!nudgeDue(v)) { S.nudge.set(id, { state: 'private' }); if (sheetApp() === id) refresh(); return; }
+          if (JSON.stringify(v) !== was && sheetApp() === id) refresh();
+        }
+      }
+      S.nudgeT = setTimeout(tick, 2500);
+    };
+    S.nudgeT = setTimeout(tick, 2500);
   }
   // Link previews share the existing sheet layer, preserving the screen underneath it.
   async function openInstallLink(input) {
     const parsed=parseInstallLink(input), entry={loading:parsed.ok, error:parsed.ok?'':parsed.error, from:parsed.from || ''};
+    if (parsed.build) { entry.build={build:parsed.build, sha256:parsed.sha256}; entry.loading=true; }
     S.link=entry; push('sheet','@link'); showLinkSheet(); window.scrollTo(0,0);
     if (!parsed.ok) return;
+    if (parsed.build) return openBuild(entry);
     try {
       const q=new URLSearchParams({repo:parsed.repo,...(parsed.commit?{commit:parsed.commit}:{})});
       const r=await fetch(DATA+'wizard/v1/link?'+q,{credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(15000)}), j=await r.json();
@@ -309,9 +367,55 @@ import {renderInstallResult, successMessage} from './store-install-result.js';
     } catch(err) { entry.error=err.message || 'This app could not be previewed.'; }
     finally { entry.loading=false; if(S.link===entry && top()==='sheet' && S.stack.at(-1).arg==='@link') showLinkSheet(); }
   }
+  // An app the owner's agent built (wizard-app-manager issue 997): its own states in the same layer (store-build.js).
+  const linkOpen = entry => S.link===entry && top()==='sheet' && S.stack.at(-1).arg==='@link';
+  async function openBuild(entry) {
+    const {build, sha256} = entry.build;
+    // A reload or another device: an install of exactly this build already runs, follow it (no second Install).
+    const run = await runningInstall(build);
+    if (run?.job.selection?.source === 'build' && run.job.selection.commit === sha256.slice(0, 40)) {
+      Object.assign(entry, {loading:false, busy:true, operation:run.job.selection.operation});
+      const read = await getBuild(build); Object.assign(entry, read);
+      if (linkOpen(entry)) showLinkSheet();
+      return finishBuild(entry, followInstall(run.endpoint, run.job, {source:'build', build, sha256, operation:entry.operation}));
+    }
+    Object.assign(entry, await getBuild(build), {loading:false});
+    if (linkOpen(entry)) showLinkSheet();
+  }
+  function installBuild(entry) {
+    const {build, sha256} = entry.build, st = buildState(entry.build, entry);
+    if (!['new','update'].includes(st)) return;
+    entry.operation = st === 'new' ? 'install' : 'update'; entry.busy = true; showLinkSheet();
+    const name = entry.info?.name || build;
+    if (framed && entry.operation === 'install') try { parent.postMessage({ type: 'wizard:app-installing', id: build, job: build, name, view: true }, location.origin); } catch (_) {}
+    finishBuild(entry, installRelease({ id: build, source: 'build', build, sha256, operation: entry.operation }));
+  }
+  async function finishBuild(entry, job) {
+    const id = entry.build.build, name = entry.info?.name || id;
+    try {
+      const j = await job;
+      try { if (framed) parent.postMessage({ type: 'wizard:apps-changed', id }, location.origin); } catch (_) {}
+      await load(true);
+      entry.busy = false;
+      if (j.note === 'already current') { entry.info = {...(entry.info || {}), installed: {sha256: entry.build.sha256}}; if (linkOpen(entry)) showLinkSheet(); return; }
+      if (linkOpen(entry)) pop();
+      toast(`<b>${esc(name)} is in your Apps</b>`);
+      if (framed) openInShell(id);
+    } catch (err) {
+      entry.busy = false; const m = err.message || 'Install failed.';
+      if (CHANGED.test(m)) entry.stale = true; else entry.failed = m;
+      if (linkOpen(entry)) showLinkSheet();
+    }
+  }
+  function askAgent(entry) {
+    const id = entry.build.build, text = askText(entry.info?.name || id, id, failReason(entry));
+    let ok = false; try { ok = !!parent.WosSkinHost?.textDraft?.(text); } catch (_) {}
+    if (ok) pop(); else toast('<b>Open Wizard to ask your agent.</b>');
+  }
   function showLinkSheet() {
     const l=S.link || {}, a=l.app, s=a?sourceLabel(a):null;
     $('sheet').setAttribute('aria-label','Install shared app');
+    if (l.build) { $('sheet').innerHTML = buildSheet(l.build, l, esc); return; }
     $('sheet').innerHTML=`<div class="list-head"><button class="back" data-back aria-label="Back">‹</button><div><h2>${a?esc(a.name):'Install shared app'}</h2><p>Review before installing</p></div></div>
       ${l.loading?'<p class="mc-lede" role="status">Checking the GitHub app…</p>':''}
       ${l.error?`<div class="link-error" role="alert">${a?'Installation not confirmed:':"This install link isn't valid:"} ${esc(l.error)}</div>`:''}
@@ -523,7 +627,9 @@ import {renderInstallResult, successMessage} from './store-install-result.js';
       // The Router reads the app's declaration once it is registered; any needs open the install sheet.
       const id = routerId(a), [need, access] = await Promise.all([routerNeeds(id), appAccess(id)]); S.router.set(id, { ...need, at: Date.now() });
       if (access) S.access.set(id, access);
-      if (hasNeeds(need.data) || access?.needs_private_agent) { if (top() !== 'sheet') push('sheet', key(a)); else S.stack.at(-1).arg=key(a); showSheet(key(a)); window.scrollTo(0, 0); }
+      // An app that declares personal data with its label only (wizard-os#929) also opens the sheet, so the card can
+      // recommend private AI.
+      if (hasNeeds(need.data) || access?.needs_private_agent || nudgeDue(access)) { if (top() !== 'sheet') push('sheet', key(a)); else S.stack.at(-1).arg=key(a); showSheet(key(a)); window.scrollTo(0, 0); }
       else {
         say(successMessage(access), true);
         // Asked from the Orb / Apps views' "Get more" (?open=1): open it at once, in place of this Store window.
@@ -596,6 +702,11 @@ import {renderInstallResult, successMessage} from './store-install-result.js';
     if (e.target.closest('[data-back]')) { pop(); return; }
     const sh = e.target.closest('[data-share]'); if(sh) { shareApp(find(sh.dataset.share)); return; }
     const li = e.target.closest('[data-link-install]'); if(li) { install(S.link?.app); return; }
+    if (S.link?.build) {
+      if (e.target.closest('[data-build-install]')) { installBuild(S.link); return; }
+      if (e.target.closest('[data-build-ask]')) { askAgent(S.link); return; }
+      if (e.target.closest('[data-build-open]')) { if (framed) openInShell(S.link.build.build); else toast('<b>Open it from your apps.</b>'); return; }
+    }
     const rm = e.target.closest('[data-remove]'); if (rm) { e.stopPropagation(); openRemove(rm.dataset.remove); return; }
     const rc = e.target.closest('[data-remove-confirm]'); if (rc) { e.stopPropagation(); if (!rc.disabled) confirmRemove(); return; }
     const g = e.target.closest('[data-get]');
@@ -603,9 +714,14 @@ import {renderInstallResult, successMessage} from './store-install-result.js';
       if(!['get','switch','update'].includes(state)) return;
       install(a); return; }
 
-    const pv = e.target.closest('[data-pv-new],[data-pv-choose]');
+    const pn = e.target.closest('[data-pn-setup],[data-pn-standard],[data-pn-why]');
+    if (pn) { e.stopPropagation(); const id = pn.closest('[data-pv-app]')?.dataset.pvApp; if (!id || pn.disabled) return;
+      if (pn.matches('[data-pn-standard]')) nudgeStandard(id); else if (pn.matches('[data-pn-setup]')) nudgeSetup(id);
+      else try { if (privacyPage()) parent.WosPrivacy.open('why'); } catch (_) {}
+      return; }
+    const pv = e.target.closest('[data-pv-choose]');
     if (pv) { e.stopPropagation(); const id = pv.closest('[data-pv-app]')?.dataset.pvApp; if (!id) return;
-      if (framed) parent.postMessage({ type: 'wizard:app-route', id, ...(pv.matches('[data-pv-new]') ? { action: 'new-private-agent' } : {}) }, location.origin);
+      if (framed) parent.postMessage({ type: 'wizard:app-route', id }, location.origin);
       else toast('<b>Open Wizard to choose.</b>'); return; }
     const setup = e.target.closest('[data-mc-approve],[data-mc-connect],[data-mc-another],[data-was-store],[data-was-back]');
     if (setup) { e.stopPropagation(); setupAction(setup); return; }

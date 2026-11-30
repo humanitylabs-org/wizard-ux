@@ -228,3 +228,48 @@ test('a crawling link opens from the saved copy after 3 s, and the fresh copy st
   h.setOnline(false);
   assert.match((await h.get('/wizard-os-home/', { mode: 'navigate' })).body, /bbb/, 'the slow read still refreshed the copy');
 });
+
+// Instant home-screen apps (wizard-ux issue 1830, on for everyone). The pinned-app worker owns the shell files on its
+// list (base.css, styles.css, skins.js...) and used to read every one with no-store on every open, so a stamped,
+// year-immutable file was downloaded again each time (twice on a slim pin page). A stamped file on that list now comes
+// from the saved copy; an unstamped one is read from the box as before.
+const STAMP = 'aaaaaaaaaaaa', BASE_CSS = '/wizard-os-home/core/base.css?v=' + STAMP;
+async function warmed() {
+  const h = harness();
+  h.files.set(ORIGIN + '/wizard-os-home/', h.page(STAMP));
+  h.files.set(ORIGIN + '/wizard-os-home/core/base.css', { body: 'base A', headers: {} });
+  // The full shell page's after-load hand-over kept the stamped copy.
+  await h.visit('/wizard-os-home/', [BASE_CSS]);
+  return h;
+}
+
+test('a stamped shell file on the pinned-app list comes from the saved copy, with no box read', async () => {
+  const h = await warmed();
+  const before = h.fetched().length;
+  // A slim pin page asks for each head file twice (before and after window.stop()): both answered on the phone.
+  assert.equal((await h.get(BASE_CSS)).body, 'base A');
+  assert.equal((await h.get(BASE_CSS)).body, 'base A');
+  assert.deepEqual(h.fetched().slice(before), [], 'zero shell file reads to the box');
+  // Unstamped or another release's token: the network read as before.
+  await h.get('/wizard-os-home/core/base.css');
+  assert.deepEqual(h.fetched().slice(before), [ORIGIN + '/wizard-os-home/core/base.css']);
+  h.setOnline(false);
+  assert.equal((await h.get(BASE_CSS)).body, 'base A', 'offline too');
+});
+
+test('the old switch\'s flag is removed once from the shell page, and nothing else is written', async () => {
+  const src = readFileSync(new URL('../web/core/offline-session.js', import.meta.url), 'utf8');
+  async function page({ pinned = false } = {}) {
+    const store = new Map([['/wizard-os-home/pin-instant-open.json', { on: true }]]);
+    const ctx = { Response: class { constructor(b) { this.b = b; } }, setTimeout() {}, clearTimeout() {},
+      document: { documentElement: { dataset: { tweaks: 'wizard/pin-instant-open' } } }, addEventListener() {},
+      MutationObserver: class { observe() {} }, WizHomeScreenPolicy: { mode: pinned },
+      caches: { open: async () => ({ put: async (k, v) => store.set(k, v), delete: async k => store.delete(k), match: async k => store.get(k) }) } };
+    ctx.globalThis = ctx;
+    vm.runInNewContext(src, ctx);
+    await new Promise(r => setImmediate(r));
+    return store;
+  }
+  assert.equal((await page()).size, 0, 'the shell page clears it');
+  assert.equal((await page({ pinned: true })).size, 1, 'a pinned page leaves it to the shell page');
+});

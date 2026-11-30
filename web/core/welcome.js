@@ -89,12 +89,9 @@
    * done and closes, back to where the owner was: no name, no Pick a skin, no Say hello. Only boot opens it this way. */
   let reconnect = false;
   const RECONNECT_WORDS = () => `Your AI isn\u2019t connected. Reconnect it so ${agent()} can answer.`;
-  // Bring your AI (wizard-ux issue 898, Miguel 4 Nov 2026): an optional step before Say hello, only on a Wizard that has the
-  // Importer app. It embeds that app's own screen, like the provider sign-in step, so there is one Importer, two ways in.
-  const IMPORTER = 'importer';
-  let bringOpen = false;
-  const bringOn = () => { try { return isInstalled(IMPORTER); } catch (e) { return false; } };
-  const order = () => solo ? ['private'] : (asked ? ['name'] : []).concat(['ai'], offered ? ['private'] : [], ['look'], bringOn() ? ['bring'] : [], ['hello']);
+  // Get set up (wizard-ux issue 1837, on for everyone): bringing what your old AI knows (the Importer) is not a first-run
+  // step; it lives on Setup's optional Get set up list, so only AI sign-in stays a required step.
+  const order = () => solo ? ['private'] : (asked ? ['name'] : []).concat(['ai'], offered ? ['private'] : [], ['look'], ['hello']);
   const signing = () => step === 'ai' || step === 'private'; // a provider's sign-in page can show in either step
   const nextStep = () => { const all = order(), i = all.indexOf(step); return all[Math.min(all.length - 1, i + 1)] || 'hello'; };
   const prevStep = () => { const all = order(), i = all.indexOf(step); return i > 0 ? all[i - 1] : step; };
@@ -184,8 +181,6 @@
     if (!isInstalled(id)) throw Error('Installed. It is still starting; try again in a moment.');
   }
   const signinUrl = u => { try { const x = new URL(u, location.href); x.searchParams.set('connect', '1'); return x.href; } catch (e) { return u; } };
-  // The Importer drops its own title inside the Welcome card, which already says "Bring your AI".
-  const embedUrl = u => { try { const x = new URL(u, location.href); x.searchParams.set('embedded', '1'); return x.href; } catch (e) { return u; } };
   const agent = () => { try { return window.WizConfig?.agent?.() || 'Wizard'; } catch (e) { return 'Wizard'; } };
   // Browser owner boundary (wizard-os#133, box switch): the provider sign-in and the Importer are app pages, so they run
   // sandboxed (opaque origin) like any app window; the attribute must be in the markup so the first load is sandboxed.
@@ -239,7 +234,7 @@
   function paintSignin() {
     const p = PROVIDERS.find(x => x.app === provider), a = H.app(provider);
     return `${brand()}${dots()}<header class="wl-head wl-row"><button type="button" class="wl-back" data-wl="back" aria-label="Back">‹</button><h2 tabindex="-1">Sign in to ${esc(p.name)}</h2></header>
-      <div class="wl-frame"><iframe src="${esc(signinUrl(a.url))}"${sbx(signinUrl(a.url), provider)} title="${esc(p.name)} sign-in"></iframe></div>
+      <div class="wl-frame"><iframe src="${esc(signinUrl(a.url))}"${sbx(signinUrl(a.url), provider)} allow="geolocation 'none'" title="${esc(p.name)} sign-in"></iframe></div>
       <p class="wl-status${connected ? ' ok' : ''}" role="status">${connected ? `${esc(p.name)} is connected.` : `${privateFirst() && reconnect && p.app !== PRIVATE ? esc(extraNote(p)) + ' ' : ''}This continues by itself once you are signed in.`}</p>`;
   }
 
@@ -253,7 +248,8 @@
   }
 
   // Standard first's Private AI step (offered once). With nothing connected it leads with private AI as the way to get
-  // a model. "Why does this matter?" waits for its page (wizard-ux issue 1801), so it is not drawn yet.
+  // a model. "Why does this matter?" opens Settings › Privacy's Why it matters page (wizard-ux issue 1801, core/privacy.js),
+  // so it shows wherever that page is loaded (on for everyone since wizard-agent-service issue 626).
   function paintOffer() {
     if (provider) return paintSignin();
     const none = skipped && !linked.size, busy = !!offerBusy;
@@ -261,7 +257,7 @@
     return `${brand()}${dots()}<header class="wl-head"><h2 tabindex="-1">Want a fully private AI?</h2>${none ? `<p class="wl-lead">You haven\u2019t connected an AI yet. Private AI can be how ${esc(agent())} thinks: set it up now and ${esc(agent())} can answer you.</p>` : ''}<p>Private AI runs in sealed hardware. No one except you, not us or any AI company, can see your messages, its answers or your data. Use it alongside your Claude or ChatGPT, or on its own.</p></header>
       ${offerError || installError ? `<p class="wl-status err" role="alert">${esc(offerError || installError)}</p>` : ''}
       ${btn('setup', 'Set up private AI', 'wl-primary')}
-      <div class="wl-offer-more">${btn('later', 'Later', 'wl-skip')}${btn('declined', 'No thanks', 'wl-skip')}</div>`;
+      <div class="wl-offer-more">${btn('later', 'Later', 'wl-skip')}${btn('declined', 'No thanks', 'wl-skip')}</div>${window.WosPrivacy?.on?.() ? '<button type="button" class="wl-skip wl-why" data-wl="why">Why does this matter?</button>' : ''}`;
   }
   // The answer: Set up private AI opts the box in, then signs in to Tinfoil here; Later and No thanks go on.
   async function answer(choice) {
@@ -307,18 +303,6 @@
     return `${brand()}${dots()}<header class="wl-head"><h2 tabindex="-1">Pick a skin</h2><p>You can change it any time in Settings.</p></header>
       <div class="st-root wl-skp"><div class="skp" role="group" aria-label="Skins">${list.map(k => card(k, cur)).join('')}</div></div>
       <button type="button" class="wl-primary" data-wl="next">Continue</button>`;
-  }
-
-  function paintBring() {
-    if (bringOpen) {
-      const a = H.app(IMPORTER);
-      return `${brand()}${dots()}<header class="wl-head wl-row"><button type="button" class="wl-back" data-wl="back" aria-label="Back">‹</button><h2 tabindex="-1">Bring your AI</h2></header>
-        <div class="wl-frame wl-embed"><iframe src="${esc(embedUrl(a?.url || ''))}"${sbx(embedUrl(a?.url || ''), IMPORTER)} title="Importer"></iframe></div>
-        <button type="button" class="wl-primary" data-wl="next">Continue</button>`;
-    }
-    return `${brand()}${dots()}<header class="wl-head"><h2 tabindex="-1">Bring your AI</h2><p>Optional. Used ChatGPT, Claude or another agent? Bring your memories, chats and skills so ${esc(agent())} knows you from day one.</p></header>
-      <button type="button" class="wl-primary" data-wl="bring">Bring my AI</button>
-      <button type="button" class="wl-skip" data-wl="next">Not now</button>`;
   }
 
   function paintHello() {
@@ -404,9 +388,9 @@
   function paint(focus = true) {
     if (!el) return;
     const card = el.querySelector('.wl-card');
-    card.classList.toggle('wide', (signing() && !!provider) || (step === 'bring' && bringOpen));
+    card.classList.toggle('wide', signing() && !!provider);
     el.classList.toggle('wl-peek', step === 'look');
-    card.innerHTML = step === 'name' ? paintName() : step === 'ai' ? paintAI() : step === 'private' ? paintOffer() : step === 'look' ? paintLook() : step === 'bring' && bringOn() ? paintBring() : paintHello();
+    card.innerHTML = step === 'name' ? paintName() : step === 'ai' ? paintAI() : step === 'private' ? paintOffer() : step === 'look' ? paintLook() : paintHello();
     // Escape inside the provider's own page (same origin) still steps back; a cross-origin page keeps the Back button.
     const fr = card.querySelector('.wl-frame iframe');
     frameOff(); frameOff = () => {};
@@ -416,7 +400,7 @@
       // The page is an installed app's own page, so it is attached as that app's window (core/app-services.js): its
       // calls to its own backend, saved settings and IndexedDB go through the shell as in any app window. Without that
       // an opaque sign-in page's fetch goes out with Origin null and no cookie, and signing in never finishes.
-      const id = signing() ? provider : IMPORTER, url = H?.app?.(id)?.url, here = () => !!el && fr.isConnected && card.contains(fr);
+      const id = provider, url = H?.app?.(id)?.url, here = () => !!el && fr.isConnected && card.contains(fr);
       const offApp = url && window.WizAppServices?.attach?.(fr, { appId: id, path: url, isFront: here, isVisible: here, back: () => { if (!here()) return false; back(); return true; } });
       const detach = B.attach(fr), stop = B.onInput((f, ev) => { if (f === fr && fr.isConnected && ev.kind === 'key' && ev.type === 'keydown' && ev.key === 'Escape') back(); });
       frameOff = () => { stop(); if (typeof offApp === 'function') offApp(); detach(); };
@@ -471,7 +455,7 @@
     offered = solo || offerDue(); skipped = false; offerBusy = ''; offerError = ''; linked.clear();
     if (at === 'look' && offered) at = 'private';
     asked = !reconnect && !solo && unnamed(); after = at; saving = false; nameError = ''; prefill = agent();
-    step = asked ? 'name' : at; provider = null; connected = false; sending = false; installing = ''; installError = ''; sendError = ''; bringOpen = false;
+    step = asked ? 'name' : at; provider = null; connected = false; sending = false; installing = ''; installError = ''; sendError = '';
     el = document.createElement('div');
     el.className = 'wl-overlay'; el.id = 'wosWelcome';
     el.innerHTML = `<div class="wl-card" role="dialog" aria-modal="true" aria-label="${reconnect ? 'Reconnect your AI' : solo ? 'Private AI' : 'Welcome'}"></div>`;
@@ -524,12 +508,11 @@
     if (act === 'provider') { pfSeen = 0; choose(t.dataset.app); }
     else if (act === 'skip-ai' && step === 'ai') { skipped = !linked.size; log('ai:skipped'); step = nextStep(); provider = null; paint(); }
     else if (act === 'offer' && step === 'private') answer(t.dataset.offer);
-    else if (act === 'back' && step === 'bring') { bringOpen = false; paint(); }
+    else if (act === 'why') window.WosPrivacy?.open?.('why');
     else if (act === 'back') { clearTimeout(pollT); provider = null; paint(); }
     else if (act === 'store') { close(); H.openStore?.(); }
     else if (act === 'palette') { window.WosSkin?.set(t.dataset.id); paint(false); }
-    else if (act === 'next') { step = nextStep(); bringOpen = false; log('step:' + step); paint(); }
-    else if (act === 'bring' && step === 'bring') { bringOpen = true; log('bring:open'); paint(); }
+    else if (act === 'next') { step = nextStep(); log('step:' + step); paint(); }
     else if (act === 'skip-name' && step === 'name' && !saving) { log('name:skipped'); fromName(); }
     else if (act === 'mic') micTap();
   }
@@ -556,8 +539,7 @@
     if (saving) return 'welcome'; // the name is being saved; it settles in a moment
     if (signing() && provider) { clearTimeout(pollT); provider = null; paint(); return 'welcome'; }
     if (step === 'private' && !solo) { step = prevStep(); paint(); return 'welcome'; }
-    if (step === 'bring' && bringOpen) { bringOpen = false; paint(); return 'welcome'; }
-    if (step === 'hello' || step === 'bring') { if (step === 'hello') { micDrop(); voiceMsg = { text: '', err: false }; } step = prevStep(); bringOpen = false; paint(); return 'welcome'; }
+    if (step === 'hello') { micDrop(); voiceMsg = { text: '', err: false }; step = prevStep(); paint(); return 'welcome'; }
     if (asked && step === after && !saving) { clearTimeout(pollT); step = 'name'; paint(); return 'welcome'; } // back to the name
     close(); log('back:close'); return 'welcome';
   }
@@ -632,7 +614,8 @@
   let pfAt = 0, pfAsking = false;
   const finishDue = () => {
     if (!pfAsking && Date.now() - pfAt > (pf ? 60000 : 15000)) { pfAsking = true; pfRead().then(() => { pfAt = Date.now(); pfAsking = false; try { window.WosSettings?.refresh?.(); } catch (e) {} }); }
-    return pf?.offer === 'later' && !pf?.private_agent;
+    // Where private mode's Settings › Privacy is loaded (wizard-ux issue 1801), its Private mode row says Finish setting up.
+    return pf?.offer === 'later' && !pf?.private_agent && !window.WosPrivacy?.on?.();
   };
   try {
     window.WosSettings?.register?.({ id: 'private-ai-finish', page: 'privacy', aliases: ['privacy', 'private-ai'], available: finishDue,
@@ -643,5 +626,7 @@
         return true; } });
   } catch (e) { console.error(e); }
 
+  // The Setup tile opens the Setup page (Get set up, wizard-ux issue 1837), not this Welcome; the Welcome still opens by
+  // itself while no AI is signed in.
   window.WosWelcome = { whenThreadExists, aiConnected, boot, back, open: (at) => open(at || 'ai'), close, get active() { return !!el; }, get log() { return window.__welcomeLog || []; } };
 })();

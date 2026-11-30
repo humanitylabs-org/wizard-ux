@@ -15,9 +15,13 @@ name: Phone release
 # WOS_PHONE_CI_RELEASE=on and puts WOS_KEYSTORE_BASE64, WOS_STORE_PASSWORD, WOS_KEY_ALIAS and WOS_KEY_PASSWORD
 # in the phone-release environment (docs/phone-canonical-release.md, "Release from CI").
 # Run workflow by hand on any branch to build the unsigned APK only (sign and publish need main and the switch).
+#
+# Release lanes (wizard-os#720, on for everyone): publish makes android-v<version> a tester build (a GitHub prerelease,
+# never "latest"), so boxes keep mirroring the public release. The release train (phone-promote.yml, every 6h, no
+# person) promotes the newest tester build that soaked 72h, with the same bytes.
 on:
   pull_request:
-    paths: ['tools/phone_release.py', 'tools/apk_build_config.py', 'tools/test_canonical_phone_release.py', '.github/workflows/phone-release.yml']
+    paths: ['tools/phone_release.py', 'tools/apk_build_config.py', 'tools/test_canonical_phone_release.py', '.github/workflows/phone-release.yml', '.github/workflows/phone-promote.yml']
   push:
     branches: [main]
     paths: ['android/**', 'tools/phone_release.py', 'tools/apk_build_config.py', '.github/workflows/phone-release.yml']
@@ -179,9 +183,10 @@ jobs:
             gh release download "$prev" --repo "$GITHUB_REPOSITORY" --pattern phone.json --dir "$RUNNER_TEMP/previous"
             extra=(--previous-phone "$RUNNER_TEMP/previous/phone.json")
           fi
+          # A tester build (prerelease, wizard-os#720) that phone-promote.yml makes public once it soaked 72h.
           python3 tools/phone_release.py ci --publish \
             --apk "$RUNNER_TEMP/signed/app-release.apk" \
             --commit "$GITHUB_SHA" --output "$RUNNER_TEMP/phone" \
             --notes "${NOTES:-Shared WizardOS phone release $V, built and signed from main; no owner address is built in.}" \
             "${extra[@]}"
-          echo "Published android-v$V (signer 3bf74d0b…d1fd)." >> "$GITHUB_STEP_SUMMARY"
+          echo "Published android-v$V as a tester build (prerelease; phone-promote.yml makes it public after a 72h soak; signer 3bf74d0b…d1fd)." >> "$GITHUB_STEP_SUMMARY"
