@@ -135,6 +135,11 @@ window.WizCore.skinHostParts.shellapi = function ({ appLogo, chatArchiveOrders, 
          * painted into node (one of this layout's mounted nodes): the Activity / Channels tabs, the channel list, a
          * channel's feed and its message box. Call it again to repaint; true while it shows anything (switch on). */
         channels: node => live() && node?.nodeType === 1 && [...a.mounts].some(m => m.contains(node)) ? !!skinHostVars.shell.chatChannels?.(node) : false,
+        /* The link trail (wizard-ux#2172): the thread the main chat was opened from by a link in another thread,
+         * { thread, id, title, ids } (thread: the chat it belongs to; ids: the whole trail, oldest first), or null; trailBack() steps one thread up it (true), never
+         * a history step. */
+        trail: () => { if (!live()) return null; const t = skinHostVars.shell.chatTrail?.(); return t ? { thread: String(t.thread || ''), id: String(t.id || ''), title: String(t.title || ''), ids: (Array.isArray(t.ids) ? t.ids : []).map(String) } : null; },
+        trailBack: () => live() ? !!skinHostVars.shell.chatTrailBack?.() : false,
         // Back from a channel's feed to the Channels list (thread → channel → list); false when no feed is open.
         channelBack: () => live() ? !!skinHostVars.shell.chatChannelBack?.() : false,
         /* A channel's feed in the layout's main chat column (wizard-ux issue 1256, James 11 Nov 2026: the channel list stays

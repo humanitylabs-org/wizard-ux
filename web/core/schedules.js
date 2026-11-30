@@ -191,7 +191,7 @@
     try { await request('?kind=return'); reachable = true; } catch (e) { if (e.status === 404) unavailable = true; else error = e.message; }
     finally { changed(); }
   }
-  window.WosSchedules = { load, whenText, get available() { return !unavailable && (!!jobs || !!error || reachable); } };
+  window.WosSchedules = { load, whenText, get count() { return Array.isArray(jobs) ? jobs.length : null; }, get available() { return !unavailable && (!!jobs || !!error || reachable); } };
   window.WosSettings?.register({ id: 'schedules', page: 'schedules', aliases: ['schedules'], available: () => window.WosSchedules.available,
     html, act, input, back: close, enter: load, deferRefresh: ctx => !!state(ctx).sheet, leave(ctx) { state(ctx).sheet = null; state(ctx).error = ''; } });
   void probe();

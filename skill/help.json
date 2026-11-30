@@ -13,7 +13,7 @@
     "- Names in Wizard: the agent is 'Wizard' (or the name the owner gave it); 'WizardOS' is the server software; the interface on phone and desktop is just 'Wizard'."
   ],
   "settingsIntro": [
-    "Open Settings: desktop, the cog at the bottom left under the chats list (older Desks view: the top-bar gear, ⌥,); phone, the gear at the top right of Home or an empty desk, or hold the orb and say 'settings'. Settings is a list of pages under System and Preferences (wide screen: list left, page right); empty pages are hidden. Pages are the same on phone and desktop, except rows only one has (named below).",
+    "Open Settings: desktop, the cog at the bottom left under the chats list (Desks view: the top-bar gear, ⌥,); phone, the gear at the top right of Home, or hold the orb and say 'settings'. Settings is a list of pages (wide screen: list left, page right); empty pages hide. Phone and desktop show the same pages, except rows only one has.",
     "Search settings: the box at the top of the Settings list. Typing keeps only the pages that mention the words and marks them on the open page, scrolled to the first; Esc clears it, Enter opens the first page."
   ],
   "switchesIntro": [
@@ -75,6 +75,12 @@
     }
   },
   "sections": {
+    "device-access-off": { "help": "Turn off device access." },
+    "ai-left": { "help": "AI accounts left; models." },
+    "compute": { "help": "Disk, CPU and memory bars." },
+    "network-load": { "help": "Network load and devices." },
+    "backup-status": { "help": "Backup status." },
+    "home-cards": { "help": "Which cards are on Home." },
     "disk-encryption": {
       "help": "Disk: one line saying whether this Wizard's disk is encrypted (e.g. unlocks with the box's security chip, or protected by FileVault on a Mac).",
       "controls": {
@@ -83,7 +89,7 @@
       }
     },
     "look": {
-      "help": "Skin: pick a skin (a whole look) and one of its colors; + New skin makes your own skin (name, base skin, color, tweaks), which the agent can change ('change my <name> skin so…'). Your own skins show here with Edit with your Wizard and Remove skin. Some skins add Mode (Dark/Light) and Background (plain, pictures or your image).",
+      "help": "Skin: pick a skin (a whole look) and one of its colors; + New skin makes your own (name, base skin, color, tweaks), which the agent can change ('change my <name> skin so…'); yours show here with Edit with your Wizard and Remove skin. Some skins add Mode (Dark/Light) and Background (plain, pictures or your image).",
       "controls": {
         "Skin": null,
         "Colors": "the colors of the chosen skin",
@@ -206,7 +212,7 @@
       }
     },
     "phones": {
-      "help": "Device access: connect a phone or another device (scan the QR code with the Wizard app; uses Tailscale, private and free). Your devices: the devices on your Tailscale account and whether they are online. Remove devices on the Tailscale website. Turn off device access disconnects this Wizard from Tailscale (asks first; chats stay).",
+      "help": "Device access: connect a phone or another device (scan the QR code with the Wizard app; Tailscale, private and free). Your devices: those on your Tailscale account, online or not; remove them on the Tailscale website. Turn off device access disconnects this Wizard from Tailscale (asks first; chats stay).",
       "controls": {
         "Device access": null,
         "Your devices": null,
@@ -248,7 +254,7 @@
       }
     },
     "updates": {
-      "help": "WizardOS (server): installed version and status. Updates: Automatic installs at night, not mid-chat; Ask me waits for Install. Channel: For everyone gets releases tested for 3 days; For testers gets every release at once and shows Try new features. A ready update shows Install atop Settings. Wizard for Mac adds its version and status, Check for updates, Update and restart (never while recording) or Download.",
+      "help": "WizardOS (server): installed version and status. Updates: Automatic installs at night, not mid-chat; Ask me waits for Install. Channel: For everyone (tested 3 days) or For testers (every release, plus Try new features). A ready update shows Install atop Settings. Wizard for Mac adds its version, Check for updates, Update and restart or Download.",
       "controls": {
         "WizardOS (server) {version}": "the installed server version",
         "Updates": null,
@@ -261,7 +267,7 @@
       }
     },
     "wizard": {
-      "help": "Wizard: whether this device is connected (Connected, Connecting…, Sign-in needed) and its address; interface and server update separately. Technical details shows the interface revision. Gestures & help: How Wizard works (phone) or the keys guide (desktop). On Android also Recording, Reply notifications and the app's version (tap it to update).",
+      "help": "Wizard: whether this device is connected and its address; interface and server update separately. Technical details: the interface revision. Gestures & help: How Wizard works (phone) or the keys guide (desktop). On Android also Recording, Reply notifications and the app's version.",
       "controls": {
         "Wizard": null,
         "Connected": "this device's connection to your Wizard",
@@ -322,6 +328,10 @@
     }
   },
   "switches": {
+    "wizard/settings-home": {
+      "help": "Plain Settings pages; Home shows the cards you pin.",
+      "where": "Settings › Appearance › Try new features › Settings pages and Home cards"
+    },
     "miguel/send-and-go": {
       "where": "Settings › Appearance › Try new features › Send and go"
     },
@@ -333,7 +343,8 @@
       "where": "Settings › Appearance › Try new features › Machines on Home"
     },
     "miguel/reply-summary": {
-      "where": "Settings › Appearance › Try new features › Short answer first; its options show under it when on"
+      "help": "A long reply shows its one-line answer first; tap for all. Its options (start collapsed, length) show under it when on.",
+      "where": "Settings › Appearance › Try new features › Short answer first"
     },
     "miguel/now-playing": {
       "help": "Bars on a playing app's icon; tap to pause. Option+P pauses or plays on desktop.",
@@ -434,6 +445,10 @@
       "help": "Twin chat headers, no X.",
       "where": "Settings › Appearance › Try new features › Twin chats"
     },
+    "wizard/desktop-link-back": {
+      "help": "Desktop: ‹ back to the linked-from thread.",
+      "where": "Settings › Appearance › Try new features › Back to the thread you came from"
+    },
     "wizard/phone-chat-bar": {
       "help": "Phone: no titles.",
       "where": "Settings › Appearance › Try new features › AI and Humans bar"
@@ -490,6 +505,10 @@
       "help": "Sends features you tried and your thumbs, plus a random box id.",
       "where": "Settings › Appearance › Try new features › Share feature counts"
     },
+    "wizard/human-handoff": {
+      "where": "Settings › Appearance › Try new features › Agent does Google setup",
+      "help": "You sign in on your phone."
+    },
     "wizard/tg-list-header": {
       "help": "Catch me up, Archived, search up top.",
       "where": "Settings › Appearance › Try new features › Chats header like TG style"
@@ -497,6 +516,10 @@
     "wizard/filter-menu": {
       "help": "Sort and Archived move to Filter.",
       "where": "Settings › Appearance › Try new features › Sort and Archived in the filter menu"
+    },
+    "wizard/mark-done-archives": {
+      "help": "Archives when nothing else waits; tells the agent.",
+      "where": "Settings › Appearance › Try new features › Mark done finishes it"
     },
     "wizard/thread-no-bar": {
       "help": "Chat fills the phone.",
@@ -641,7 +664,7 @@
     },
     "layout:ai-apps": {
       "name": "AI apps view (desktop)",
-      "help": "The standard desktop. Left: the chats sidebar (Wizard switcher, search ⌥K, ◫ folds it ⌥L, Settings cog, + New chat below). Middle: the open chat, message box, model and orb. Right: the Apps column (pinned apps, open apps, + Add an app, Tidy). ⌥1–⌥0 pick an app, ⌥W closes, ⌥R folds the column, ⌥H hides both sides. Sidebar sort: Settings › Chats & app screens."
+      "help": "The standard desktop. Left: the chats sidebar (Wizard switcher, search ⌥K, ◫ folds it ⌥L, Settings cog, + New chat below). Middle: the open chat, message box, model and orb. Right: the Apps column (pinned apps, open apps, + Add an app, Tidy). ⌥1–⌥0 pick an app, ⌥W closes, ⌥R folds the column, ⌥H hides both sides."
     },
     "layout:apps": {
       "name": "Apps view",
@@ -717,15 +740,15 @@
     "Five-choice first chat": "on for everyone: a first chat opens with five choices to tap.",
     "Backup health in Resources": "on for everyone: Home › Resources › Health.",
     "Ask before sharing feature counts": "on for everyone: Share feature counts stays off until you tap Share on a prompt naming what is sent; it opens on your first thumb.",
-    "Add an app: search the App Store too": "on for everyone, nothing to turn on: on the AI apps desktop, typing in Add an app (the Apps column's +, or ⌥A) also lists App Store apps you don't have yet under In the App Store, each with Get; picking one opens its App Store page.",
-    "Result reader": "on for everyone, nothing to turn on: a private model reads how each finished background task ended and files it in the inbox (waiting on you, a result, or a quiet note); the agent's status line is only a hint.",
-    "Install sheet recommends private AI": "on for everyone, nothing to turn on: installing an app that holds personal data on a Wizard with no private agent shows a Private AI recommended card with Set up private AI, Use Claude (your standard AI) for now and Why it matters.",
-    "Agent access under the browser boundary": "on for everyone, nothing to turn on: with the browser boundary on, Connected accounts' Agent access screen shows which agents may use each account app, and a tap there changes it.",
+    "Add an app: search the App Store too": "on for everyone: on the AI apps desktop, typing in Add an app (the Apps column's +, or ⌥A) also lists App Store apps you don't have yet under In the App Store, each with Get; picking one opens its App Store page.",
+    "Result reader": "on for everyone: a private model reads how each finished background task ended and files it in the inbox (waiting on you, a result, or a quiet note); the agent's status line is only a hint.",
+    "Install sheet recommends private AI": "on for everyone: installing an app that holds personal data on a Wizard with no private agent shows a Private AI recommended card with Set up private AI, Use Claude (your standard AI) for now and Why it matters.",
+    "Agent access under the browser boundary": "on for everyone: with the browser boundary on, Connected accounts' Agent access screen shows which agents may use each account app, and a tap there changes it.",
     "Channels in Chats": "on for everyone: Chats has Inbox (what needs you), Tags (your channels) and Sent. Open a tag to see its chats as posts with a reply line.",
     "Thread tracker": "retired: Needs you now shows in the thread itself, on the reply that needs the owner (with Mark done), and in Inbox; Reply works on any message.",
-    "Stop write loops": "on for everyone, nothing to turn on: an identical save within 10 s is not resent, and over 20 saves a minute to one place pauses.",
+    "Stop write loops": "on for everyone: an identical save within 10 s is not resent, and over 20 saves a minute to one place pauses.",
     "Apps in Updates": "on for everyone: Settings › About & updates › Apps.",
-    "Shorter app updates": "on for everyone, nothing to turn on: an app update stops the app once, for seconds.",
+    "Shorter app updates": "on for everyone: an app update stops the app once, for seconds.",
     "Wizard for Mac in About & updates": "on for everyone: in Wizard for Mac, About & updates has a Wizard for Mac group.",
     "Reply to Telegram and Slack chats": "on for everyone: reply in Chats to a chat started on Telegram or Slack; it goes through that app's own connection and shows there too.",
     "Models from your connectors": "removed: the model menu in Chats lists the models of every AI connection you connected.",

@@ -1260,6 +1260,12 @@
       ],
       "note": "These three synthetic flows deliberately expose no owner Look file (GET/HEAD answer explicit 403 fixture_look_unavailable). Sync stops absent, preserving device-local choices. PUT is not exercised, always refused and collected; it is never forwarded or answered as a successful save."
     },
+    "/wizard/v1/pages/wizard-home/cards.json": {
+      "status": "not-exercised",
+      "source": "web/core/home-cards.js",
+      "kind": "read",
+      "note": "Home cards' pins (wizard-ux issue 2174, switch wizard/settings-home, off by default): read and PUT (by item operation, 409 = merge and save again) only while the switch is on, which none of the three flows turn on. tests/home-cards.test.mjs (two devices, one fake Pages box) and tests/qa-settings-home-cards.cjs cover it. Refused and collected if a flow reaches it."
+    },
     "/notifications/api/marks": {
       "status": "not-exercised",
       "source": "web/core/notif-bell.js",
@@ -1277,6 +1283,12 @@
         }
       ],
       "note": "Only GET is admitted by the proof fixture. Route writes remain refused."
+    },
+    "/wizard/v1/thread-done": {
+      "status": "not-exercised",
+      "source": "web/live.js",
+      "kind": "write",
+      "note": "Mark done finishes it (wizard-ux issue 2166) is an off-by-default switch (wizard/mark-done-archives); none of the proof flows turns it on or taps Mark done, so nothing reaches it. Refused and collected, never answered, if a flow reaches it."
     },
     "/wizard/v1/thread-items": {
       "status": "not-exercised",
