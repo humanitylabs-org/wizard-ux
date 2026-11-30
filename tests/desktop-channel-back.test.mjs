@@ -446,18 +446,30 @@ test('a link trail: Back and Esc step one thread up through core threadBack, in 
 
 test('the desktop shell hands the layout the main chat\'s link trail and steps it with Chats\' own threadBack', () => {
   const src = withDesktopParts(readFileSync(new URL('../web/desktop/desktop.js', import.meta.url), 'utf8'));
-  const run = (w, trail, sessions = { a1: { title: 'Weekend plans' }, a0: { title: 'First' } }, back = 'trail') => {
-    const c = { calls: [], skinChatsWin: () => w, LIVE: { session: id => sessions[id] || null },
+  const run = (w, trail, sessions = { a1: { title: 'Weekend plans' }, a0: { title: 'First' } }, back = 'trail', front = w) => {
+    // findWin(mainChats): the layout's main Chats window (its chat column), also with an app on another desk in front
+    const c = { calls: [], skinChatsWin: () => front, mainChats: x => !!x && x.app === 'chats' && !x.agent, findWin: f => [w].find(x => x && f(x)) || null, LIVE: { session: id => sessions[id] || null },
       CHATS: { ch: () => ({ trail }), threadBack: x => { c.calls.push(['threadBack', x.id]); return back; } } };
     vm.createContext(c);
     vm.runInContext(`this.trail = ${block(src, '    chatTrail: () => {').replace(/^\s*chatTrail: /, '')};\nthis.back = ${between(src, '    chatTrailBack: ', ',\n').replace(/^\s*chatTrailBack: /, '')};`, c);
     return c;
   };
-  const w = { id: 'c1', thread: 'b1' };
+  const w = { id: 'c1', app: 'chats', thread: 'b1' };
   assert.deepEqual(JSON.parse(JSON.stringify(run(w, ['a0', 'a1']).trail())), { thread: 'b1', id: 'a1', title: 'Weekend plans', ids: ['a0', 'a1'] });
+  assert.equal(run(w, ['a1'], undefined, 'trail', null).trail()?.id, 'a1', 'an app in front (the current desk has no Chats): the main chat\'s trail still');
+  { const c = run(w, ['a1'], undefined, 'trail', null); assert.equal(c.back(), true); assert.deepEqual(c.calls, [['threadBack', 'c1']]); }
+  // a thread of a routed agent (host profile, container, restricted) opens in the same main chat by its id, so its link
+  // trail is the same: the parent's own title, and Back through the same threadBack, whatever kind either side is
+  for (const [agent, kind] of [['hermes', 'main'], ['host-ops', 'host-profile'], ['box', 'container'], ['locked', 'restricted']]) {
+    const routed = { [`${agent}:p1`]: { title: `Plan on ${kind}`, agent }, [`${agent}:c1`]: { title: 'Child', agent } };
+    const c = run({ id: 'c1', app: 'chats', thread: `${agent}:c1` }, [`${agent}:p1`], routed);
+    assert.deepEqual(JSON.parse(JSON.stringify(c.trail())), { thread: `${agent}:c1`, id: `${agent}:p1`, title: `Plan on ${kind}`, ids: [`${agent}:p1`] }, kind);
+    assert.equal(c.back(), true, kind); assert.deepEqual(c.calls, [['threadBack', 'c1']], kind);
+    const x = run({ id: 'c1', app: 'chats', thread: 'b1' }, [`${agent}:p1`], { ...routed }); assert.equal(x.trail().title, `Plan on ${kind}`, `main from ${kind}`);
+  }
   assert.equal(run(w, []).trail(), null, 'opened from the list: a fresh trail, no Back');
   assert.equal(run(w, ['zz']).trail(), null, 'a parent that is gone: no Back');
-  assert.equal(run({ id: 'c1', thread: '__new__' }, ['a1']).trail(), null, 'a new chat');
+  assert.equal(run({ id: 'c1', app: 'chats', thread: '__new__' }, ['a1']).trail(), null, 'a new chat');
   assert.equal(run(null, ['a1']).trail(), null, 'no Chats window');
   { const c = run(w, ['a1']); assert.equal(c.back(), true); assert.deepEqual(c.calls, [['threadBack', 'c1']]); }
   { const c = run(w, []); assert.equal(c.back(), false); assert.deepEqual(c.calls, [], 'nothing to step: never the list'); }
