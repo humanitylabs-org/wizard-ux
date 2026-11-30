@@ -224,7 +224,9 @@ const reopen = async (page, phone, sid) => { await openThread(page, phone, sid);
         // (the Tapped line as pending, the thread under Working) and nothing looks idle.
         entry.waiting = await page.evaluate(() => ({ line: [...document.querySelectorAll('.ch-thread .ch-taps-pending')].filter(n => n.getClientRects().length).map(n => n.innerText).join(' / '),
           busy: [...document.querySelectorAll('.ch-thread .ch-rb-btn[aria-busy="true"]')].filter(n => n.getClientRects().length).map(n => n.textContent.trim()),
-          status: window.WizLive?.session?.('qa-rb')?.status || '' }));
+          status: window.WizLive?.session?.('qa-rb')?.status || '',
+          oldTimer: [...document.querySelectorAll('.ch-thread details.steps.live')].filter(n => n.getClientRects().length).map(n => n.innerText.trim()) }));
+        assert.deepEqual(entry.waiting.oldTimer, [], 'no live Working line timed from the older turn while the tap waits: ' + JSON.stringify(entry.waiting));
         assert.match(entry.waiting.status, /^(submitting|queued|running|working)$/, 'the thread is under Working from the tap (live.js holdSend): ' + JSON.stringify(entry.waiting));
         await page.screenshot({ path: path.join(out, stem + '-waiting.png') });
         assert.match(entry.waiting.line, /Tapped Go for it · Ship desks/, 'the tap shows as on its way on its frame: ' + JSON.stringify(entry.waiting));
