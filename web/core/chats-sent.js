@@ -327,7 +327,7 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
     if (tg) return head
       + (catchup ? `<button type="button" class="ch-tgh-cu" data-chtgcatchup title="Everything waiting on you across your apps, fresh each time">${TB_SPARK_SVG}<span>Catch me up</span></button>` : '')
       + (archive ? `<button type="button" class="ch-tbar-b ch-tgh-arch" data-chtgarch aria-label="Archived chats" title="Archived chats">${TB_ARCH_SVG}</button>` : '')
-      // Search on pull (wizard-ux issue 2125, `find`): the search row waits under the header, so its icon comes back.
+      // Search behind a small icon (wizard-os issue 1113, `find`): the header's search icon opens the field in place.
       + (find ? `<button type="button" class="ch-tbar-b ch-tgh-find-b${searching ? ' on' : ''}" data-chtbsearch aria-label="Search chats" aria-pressed="${searching}">${TB_FIND_SVG}</button>` : '')
       + '</div>';
     return head

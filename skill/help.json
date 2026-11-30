@@ -426,10 +426,6 @@
       "help": "With tabs on top, Inbox shows once.",
       "where": "Settings › Appearance › Try new features › Inbox once"
     },
-    "wizard/search-pull": {
-      "help": "Search hides; pull down to show it.",
-      "where": "Settings › Appearance › Try new features › Search on pull"
-    },
     "wizard/ai-chats": {
       "help": "A one-row Chats header.",
       "where": "Settings › Appearance › Try new features › AI chats"
