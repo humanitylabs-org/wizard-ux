@@ -40,9 +40,6 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
     // painted the cached transcript (your message, then the reply) and the outbox copy still "Sending…" under both
     // until the server read retired it (James, 23 Oct 2026).
     const pend = pendingFor(w).filter(p => !(turns && (localSent(turns, p) || echoed(turns, p) || retryShown(turns, p))));
-    // Reply-button taps on their way (core/action-cards.js, issue 2149): their pending Tapped line is the thread's sign of
-    // work while the tap holds it under Working, so the last reply gets no live Working line timed from an older turn.
-    const tapWait = isNew ? '' : globalThis.WosActionCards?.replyWaitHtml?.(w.thread, pend) || '';
     const carry = isNew && c.carry && TAG ? `<div class="ch-carry" role="note"><b>${AGS()?.lock?.() || ''}Continues “${esc(clip(c.carry.title, 60))}” privately</b><span>Your first message takes the last ${c.carry.n === 1 ? 'message' : `${c.carry.n} messages`} with it as quoted context. That thread stays as it is.</span><button type="button" data-chcarryx>Don’t include</button></div>` : '';
     const NV = isNew && !pend.length ? notifOf(w) : null;
     const noteBox = NV && el.dataset.notificationId === NV.id ? el.querySelector('.ch-msgs') : null;
@@ -71,6 +68,9 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
       // A named failure reason (wizard/failure-reason tweak) is a notice in the failed panel, not a Wizard reply:
       // it hides Hermes' generic failed_turn bubble and the duplicate "Reply not sent" line.
       const runErr = !working && !!window.WosModels?.runError?.(s);
+      // Reply-button taps on their way (core/action-cards.js, issue 2149): their pending Tapped line is the thread's sign of
+      // work while the tap holds it under Working, so the last reply gets no live Working line timed from an older turn.
+      const tapWait = globalThis.WosActionCards?.replyWaitHtml?.(isNew ? '' : w.thread, pend) || '';
       // Issue 1500: a send that failed on a signed-out/expired subscription shows the Reconnect card only, never Hermes'
       // generic "not processed… send it again" line above it.
       const signedOut = !working && !!PW?.signedOutFail?.(s);

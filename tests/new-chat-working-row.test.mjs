@@ -22,7 +22,8 @@ function thread({ pend, s = null, working = false, held = false, isNew = false, 
     pendingHtml: p => `<div class="msg u pending ${p.state}"><div class="bub">${p.text}</div></div>` });
   if (withWork) { vm.runInContext(work, ctx); const WK = ctx.window.WosWork;
     ctx.PW = { workHtml: (c, tn, live, helperStatus) => WK.html(tn, { live, helperStatus, md: String, esc: String, clip: t => t, key: 'k', now: tn.u.at + 1200 }) }; }
-  Object.assign(ctx, { c: { media: [] }, pend, s, working, held, isNew, shown }); if (!withWork) ctx.PW = undefined; // late-bound, not bound yet
+  // tapWait: no reply-button taps waiting here (their pending line, issue 2149).
+  Object.assign(ctx, { c: { media: [] }, pend, s, working, held, isNew, shown, tapWait: '' }); if (!withWork) ctx.PW = undefined; // late-bound, not bound yet
   vm.runInContext(fn, ctx);
   return vm.runInContext(`${flag}; '' ${tail}`, ctx);
 }
