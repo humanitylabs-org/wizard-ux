@@ -101,7 +101,7 @@ Notifications: per app, Badge (a count on its icon) or Chats (its alerts arrive 
 Voice & typing: speech-to-text, which microphone the phone uses, the text selection menu, and the desktop's voice buttons.
 - Voice transcription: which speech-to-text service this Wizard uses and whether it is ready.
   - Your speech-to-text service: its name and status
-- Text selection menu: what the menu offers when you select words in a chat (Copy, Share, Quote, Look up, Search, Select all), each on or off. (Android app 0.9.7 or later).
+- Text selection menu: what it offers on selected words in a chat (Copy, Share, Quote, Look up, Search, Select all), each on or off.
   - Quote: quote the words in your reply
 - Top bar › Show every voice button: show New voice chat, Dictate and Tell the computer next to the mic in the desktop top bar. Off, they are in the mic's menu (right-click or hold) and on ⌥V, ⌥D and ⌥C. (desktop).
 - Microphone: which mic the phone records with: Phone mic only, Any connected mic, or a specific Bluetooth/USB/headset mic when it is connected. (Android app).
@@ -199,17 +199,18 @@ Settings › Appearance › Try new features lists unfinished features to try, A
 - **No agent name on chats when you have one agent**: One agent: chats show no agent name.
 - **Now playing**: Bars on a playing app's icon; tap to pause. Option+P pauses or plays on desktop.
 - **One reply card**: Long replies open with one card: Needs you, full summary, one Mark done, Show more.
-- **One-tap Snooze · bottom of Ready**: One-tap Snooze parks a thread at the bottom of Ready.
+- **One-tap Snooze · bottom of Ready**: Snooze parks a thread at the bottom of Ready.
 - **Private first setup**: New installs start private: Welcome leads with Tinfoil; Claude and ChatGPT optional.
 - **Repair the agent's Wizard connection**: Failing app tools: `wizard link` restores the token; `wizard doctor` checks it.
-- **Reply buttons on the folded reply**: A folded reply shows its quick reply buttons under its summary.
+- **Reply buttons on the folded reply**: Quick reply buttons show under a folded reply's summary.
+- **Reply shortcuts**: Quick asks under selected words.
 - **Search icon**: Search is an icon.
 - **Selected tab capsule**: Phone: tab capsule.
 - **Send and go**: On desktop, sending opens a fresh chat.
 - **Settings pages and Home cards**: Plain Settings pages; Home shows the cards you pin.
 - **Share feature counts**: Sends features you tried and your thumbs, plus a random box id.
 - **Share feature counts in Privacy**: Share feature counts moves to Settings › Privacy.
-- **Short answer first**: A long reply shows its one-line answer first; tap for all. Its options (start collapsed, length) show under it when on.
+- **Short answer first**: A long reply shows its one-line answer first; tap for all. Options (start collapsed, length) show under it.
 - **Skins are look only**: Skins are a look only; switches decide what runs.
 - **Smart inbox: only what needs you**: Inbox: only what blocks you.
 - **Sort and Archived in the filter menu**: Sort and Archived move to Filter.
