@@ -148,3 +148,4 @@ test('⌥L / ⌥R fold a pinned side and open it again; never an unpinned side, 
   const cm = twinWorld(''); cm.part.twinOpen('left');
   assert.equal(cm.part.twinFold('left'), false, 'the Chats + Messenger view alone never folds');
 });
+
