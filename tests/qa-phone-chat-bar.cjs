@@ -13,7 +13,7 @@
 // control's tap, and Back closes the menu without leaving the list. Then the switch flipped off live: today's bar,
 // window bars and Human chats title come back.
 // QA_SWITCH=off: today's Chats · Messenger bar, both window bars with their X, Messenger's "Human chats" title.
-// Usage: QA_PLAYWRIGHT=<module> QA_MESSENGER=<wizard-messenger checkout> [QA_SWITCH=on|off] [QA_WEB=<web dir>]
+// Usage: QA_PLAYWRIGHT=<module> QA_MESSENGER=<wizard-messenger checkout> [QA_SWITCH=on|off] [QA_ALSO=a,b] [QA_WEB=<web dir>]
 //        [QA_OUT=dir] node tests/qa-phone-chat-bar.cjs
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
@@ -50,7 +50,7 @@ const report = { origin, web, messenger: msgRoot, switch: SWITCH, steps: {} };
   let page;
   try {
     await context.routeWebSocket('**/*', w => w.close());
-    const mix = { ...(SWITCH ? { 'wizard/phone-chat-bar': true } : {}) };
+    const mix = { ...(SWITCH ? { 'wizard/phone-chat-bar': true } : {}), ...Object.fromEntries((process.env.QA_ALSO || '').split(',').filter(Boolean).map(k => [k, true])) }; // QA_ALSO: other switches on beside it (e.g. wizard/twin-chats)
     await context.addInitScript(({ mix }) => {
       if (window !== top) return;
       if (sessionStorage.getItem('qaBoot')) return; sessionStorage.setItem('qaBoot', '1');
@@ -264,10 +264,13 @@ const report = { origin, web, messenger: msgRoot, switch: SWITCH, steps: {} };
       // Off, live: everything back as today.
       await page.evaluate(() => window.WosExperience.toggle('wizard/phone-chat-bar')); await nap(1500);
       const AO = report.steps.offAi = await front(); await shot('7-flipped-off'); // (still on AI: the list repaints by itself)
-      assert.ok(!AO.row, 'flipped off live: AI chats drops the fitted row without a tap ' + JSON.stringify(AO.row));
+      const ALSO = (process.env.QA_ALSO || '').split(',').filter(Boolean); // (another header switch on beside it keeps its own row and bar)
+      if (!ALSO.length) assert.ok(!AO.row, 'flipped off live: AI chats drops the fitted row without a tap ' + JSON.stringify(AO.row));
+      else assert.ok(AO.wbar, 'flipped off live with ' + ALSO + ': the window bar is back ' + JSON.stringify(AO.wbar));
       await tap('slot'); const HO = report.steps.offHumans = await front(), BO = await bar();
       assert.deepEqual(BO.tiles.map(t => t.label), ['Home', 'Chats', 'Messenger', 'Apps'], 'flipped off: today\'s bar');
-      assert.ok(AO.wbar && AO.x && HO.wbar && HO.x && !HO.attrs.phoneBar, 'flipped off: window bars and X back, Messenger as today ' + JSON.stringify({ AO: AO.wbar, HO: HO.wbar, attrs: HO.attrs }));
+      if (!ALSO.length) assert.ok(AO.wbar && AO.x && HO.wbar && HO.x && !HO.attrs.phoneBar, 'flipped off: window bars and X back, Messenger as today ' + JSON.stringify({ AO: AO.wbar, HO: HO.wbar, attrs: HO.attrs }));
+      else assert.ok(AO.wbar && HO.wbar && !HO.attrs.phoneBar, 'flipped off with ' + ALSO + ': window bars back, Messenger leaves the phone bar mode ' + JSON.stringify({ AO: AO.wbar, HO: HO.wbar, attrs: HO.attrs }));
     }
     assert.equal(entry.errors.length, 0, 'browser errors: ' + entry.errors.join('; '));
     assert.equal(entry.refused.filter(x => x.reason === 'unexpected-write').length, 0, 'unexpected writes: ' + JSON.stringify(entry.refused));
