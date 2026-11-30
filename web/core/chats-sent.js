@@ -50,6 +50,32 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
    * tabs off: nothing changes. */
   const INBOX_ONCE = 'wizard/inbox-once';
   topTabs.once = () => { try { return topTabsOn() && (document.documentElement.dataset.tweaks || '').split(' ').includes(INBOX_ONCE); } catch (_) { return false; } };
+  /* AI chats (wizard-ux issue 2146, switch wizard/ai-chats, off by default; Miguel: "one line of buttons… then just the
+   * sessions right away"). The main agent's list is named "AI chats" (the window title, core/chats-listpaint.js) and its
+   * whole header is ONE row: Inbox · Sent · Tags (the same data-chtab taps and counts as the top tabs), Catch me up
+   * (Inbox), then the search icon (the field opens under the row only while searching) and the filter button, whose menu
+   * also holds the sort and Archived chats. No title bar, no Inbox ▾ switcher, no Inbox section row. Off: nothing here
+   * is drawn. */
+  const AI_CHATS = 'wizard/ai-chats';
+  topTabs.ai = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(AI_CHATS); } catch (_) { return false; } };
+  topTabs.aiTitle = 'AI chats';
+  // On for this list: the switch, and the main agent's own list (never a routed agent's: they keep today's list).
+  topTabs.aiMain = w => topTabs.ai() && sentTabsOn(w);
+  // The row: `n` Inbox's count, `searching` the field is open, `filtered` a filter is set, `sheet` the filter menu is open,
+  // `catchup` Catch me up shows (Inbox, not searching).
+  topTabs.aiRow = function (w, { n = 0, searching = false, filtered = false, sheet = false, catchup = false } = {}) {
+    if (!sentTabsOn(w)) return ''; // only the main agent's own list (never a routed agent's)
+    const cur = sentTab(w), cnt = topCounts(w, n), tools = cur !== 'sent';
+    const tab = (k, label) => `<button type="button" role="tab" class="ch-ttab" data-chtab="${k}" aria-selected="${cur === k}"${cnt[k] ? ` aria-label="${label}, ${cnt[k]}"` : ''}><span>${label}</span>${cnt[k] ? `<i aria-hidden="true">${cnt[k]}</i>` : ''}</button>`;
+    // Every control is always drawn (a hidden one waits with `hidden`) and keyed, so a repaint that morphs Inbox into Sent
+    // or Tags keeps their order and never patches a control another part put in the row (the Wizard switcher).
+    const hid = on => on ? '' : ' hidden';
+    return `<div class="ch-top ch-aic" data-morph-key="tbar"><nav class="ch-aic-tabs" data-morph-key="aic-tabs" role="tablist" aria-label="AI chats">${tab('inbox', 'Inbox')}${tab('sent', 'Sent')}${tab('tags', 'Tags')}</nav>`
+      + `<button type="button" class="ch-aic-cu" data-morph-key="aic-cu" data-chtgcatchup aria-label="Catch me up" title="Everything waiting on you across your apps, fresh each time"${hid(catchup)}>${TB_SPARK_SVG}<span>Catch me up</span></button>`
+      + `<button type="button" class="ch-tbar-b ch-aic-b${searching ? ' on' : ''}" data-morph-key="aic-find" data-chtbsearch aria-label="Search chats" aria-pressed="${searching}"${hid(tools)}>${TB_FIND_SVG}</button>`
+      + `<button type="button" class="ch-tbar-b ch-aic-b ch-fbtn${filtered ? ' on' : ''}" data-morph-key="aic-filt" data-chfbtn aria-label="Filter and sort" aria-expanded="${sheet ? 'true' : 'false'}"${hid(tools)}>${TB_FILT_SVG}</button>`
+      + '</div>';
+  };
   const SENT_BUSY = new Set(); // rows with a correction on its way
   /* How a send is described (wizard-ux issue 1814): where it went and what happened, in plain words, for the actions
    * sheet and a thread row whose thread isn't loaded yet. */
@@ -283,9 +309,14 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
   const TB_SPARK_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>';
   const TB_ARCH_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v3H4z"/><path d="M5 10v9h14v-9"/><path d="M10 14h4"/></svg>';
   // `once`: Inbox once (wizard-ux issue 2121): the title is "Chats" with no count, the tab row under it names the view.
-  function titleBar(tab, { n = 0, tools = true, searching = false, filtered = false, sheet = false, pick = false, tg = false, catchup = false, archive = false, once = false, find = false } = {}) {
+  function titleBar(tab, { n = 0, tools = true, searching = false, filtered = false, sheet = false, pick = false, tg = false, catchup = false, archive = false, once = false, find = false, field = '' } = {}) {
     const t = once ? 'Chats' : TB_TITLE[tab] || 'Inbox', count = !once && tab === 'inbox' && n ? `<small class="ch-tbar-n" aria-label="${n} in ${t}">${n}</small>` : '';
     const head = `<div class="ch-top ch-tbar${tg ? ' ch-tgh' : ''}${once ? ' ch-tbar-once' : ''}" data-morph-key="tbar"><h2 class="ch-tbar-t">${pick ? csTitle(`<span>${t}</span>`, t, count) : `<span>${t}</span>${count}`}</h2>`;
+    // Search behind a small icon (wizard-os issue 1113, `field`): the open search field takes the header's right side,
+    // in place of its buttons, with the filter button beside it.
+    if (field) return head + field
+      + `<button type="button" class="ch-tbar-b ch-fbtn${filtered ? ' on' : ''}" data-chfbtn aria-label="Filter and sort" aria-expanded="${sheet ? 'true' : 'false'}">${TB_FILT_SVG}</button>`
+      + '</div>';
     if (tg) return head
       + (catchup ? `<button type="button" class="ch-tgh-cu" data-chtgcatchup title="Everything waiting on you across your apps, fresh each time">${TB_SPARK_SVG}<span>Catch me up</span></button>` : '')
       + (archive ? `<button type="button" class="ch-tbar-b ch-tgh-arch" data-chtgarch aria-label="Archived chats" title="Archived chats">${TB_ARCH_SVG}</button>` : '')
