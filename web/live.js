@@ -234,6 +234,7 @@
     }
     const o = OVER.get(s.id); if (o) Object.assign(s, o.patch);
     if (typeof holdApply === 'function') holdApply(s); // wizard-ux issue 2063 (tests slice applyLocal without it)
+    if (typeof doneApply === 'function') doneApply(s); // wizard-ux issue 2166 (tests slice applyLocal without it)
     applyPend(s);
     // A Stop James asked for shows as “Stopping…” until Wizard reports the run settled (max 2 min).
     const st = s.runId && STOPPING.get(s.runId);
@@ -296,6 +297,21 @@
       return;
     }
     holdEnd(k, true); // the agent started something new here itself
+  }
+  /* Mark done finishes it (wizard-ux issue 2166, switch wizard/mark-done-archives): the owner's done event goes to the
+   * Agent Service (POST /wizard/v1/thread-done), which tells the agent on the thread's next turn and takes that ask off
+   * the row on every device. Until this device's list shows that, it holds the ask cleared here (DONE_HOLD, per row and
+   * reply): a row still listing the marked ask on that same reply shows the next open ask, or none. Unlike the synced
+   * handled mark this can be undone (doneRelease). Nothing is held while the switch is off: nothing calls doneHold. */
+  const DONE_HOLD = new Map(); // titleScope -> { ask, rev, next, prev, at }
+  const sameAskText = (a, b) => { const n = v => String(v ?? '').replace(/\s+/g, ' ').trim().toLowerCase(), x = n(a), y = n(b); if (!x || !y) return false; if (x === y) return true;
+    const cut = v => v.endsWith('…') ? v.slice(0, -1).trimEnd() : ''; if ((!!cut(x) && y.startsWith(cut(x))) || (!!cut(y) && x.startsWith(cut(y)))) return true;
+    const [lo, hi] = x.length <= y.length ? [x, y] : [y, x]; return lo.length >= 120 && hi.startsWith(lo); };
+  function doneApply(s) {
+    const h = s && DONE_HOLD.get(titleScope(s)); if (!h) return;
+    // A newer reply (or ten minutes) ends the hold: the box has the event by then, and a new ask is the agent's own.
+    if (handledRev(s) !== h.rev || Date.now() - h.at > 600000) { DONE_HOLD.delete(titleScope(s)); return; }
+    if (s.attention && sameAskText(s.attention.ask, h.ask)) s.attention = h.next ? { ...h.next } : null;
   }
   const STOPPING = new Map(); // runId -> when Stop was asked (applyLocal)
   const STOP_SEND_MS = 15000, STOP_FOLLOW_MS = [800, 800, 900, 1500, 2000, 3000, 4000, 7000]; // gaps between re-reads, ~20 s in all
@@ -879,6 +895,29 @@
       return putSeen(state).then(r => { this.seen = merge(this.seen, r); writeLocal(this.seen); this.emit(); return true; }).catch(() => false);
     },
     handled(s) { return !!s && handledOf(s, this.seen); },
+    /* Mark done finishes it (issue 2166): hold the row's ask cleared here (next: the ask that still waits, or null) and
+     * post the owner's done event. Resolves { ok, missing } (missing: an older Agent Service without the route). */
+    async markDoneEvent(s, ev, next = null) {
+      if (!s || !ev?.ask) return { ok: false, missing: false };
+      DONE_HOLD.set(titleScope(s), { ask: ev.ask, rev: handledRev(s), next, prev: s.attention ? { ...s.attention } : null, at: Date.now() });
+      doneApply(s); this.emit();
+      const owner = this.ownerOf?.(s) || '';
+      try {
+        const r = await fetch('/wizard/v1/thread-done', { method: 'POST', cache: 'no-store', credentials: 'same-origin', headers: J, body: JSON.stringify({ ...ev, thread: s.id, ...(owner ? { agent: owner } : {}) }) });
+        return { ok: r.ok, missing: r.status === 404 || r.status === 405 };
+      } catch (_) { return { ok: false, missing: false }; }
+    },
+    // Undo of that Mark done: the held ask comes back here at once, and the box withdraws the event.
+    async doneRelease(s, id) {
+      if (!s) return false;
+      const h = DONE_HOLD.get(titleScope(s)); DONE_HOLD.delete(titleScope(s));
+      if (h?.prev) s.attention = { ...h.prev };
+      this.emit();
+      if (!id) return true;
+      const owner = this.ownerOf?.(s) || '';
+      try { return (await fetch('/wizard/v1/thread-done', { method: 'POST', cache: 'no-store', credentials: 'same-origin', headers: J, body: JSON.stringify({ thread: s.id, undo: id, ...(owner ? { agent: owner } : {}) }) })).ok; }
+      catch (_) { return false; }
+    },
     async markUnread(ids) {
       const list = (Array.isArray(ids) ? ids : [ids]).map(id => this.session(id)).filter(Boolean);
       if (!list.length) return false;
