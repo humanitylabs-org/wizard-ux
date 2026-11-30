@@ -444,7 +444,8 @@ window.WizCore.chatsParts.bind = function ({ activityClick, actSetOrder, AGS, al
   };
   // Back / Esc: the media viewer, then the actions sheet. Returns what it closed, or ''.
   function closeFilterSheet() { for (const id of Object.keys(CH)) { const c = CH[id]; if (c.sheet) { c.sheet = false; const w = H.win(id); if (w) rerenderList(w); return true; } } return false; }
-  const closeOverlay = () => (closeSwipe() ? 'row-swipe' : null) || (closeSpacePicker() ? 'space-picker' : null) || (closeFilterSheet() ? 'filter-sheet' : null) || (window.WizCore.status?.back() || (KIT.viewer.close() ? 'viewer' : closeRowSheet() ? 'thread-actions' : PW?.closeSheet() ? 'chat-sheet' : ''));
+  // The "Archive anyway?" ask (issue 2179) is drawn over everything: pinned single-app sessions' Back closes it first.
+  const closeOverlay = () => (window.WizCore.archiveAsk?.sheet?.() ? (window.WizCore.archiveAsk.close(), 'archive-ask') : null) || (closeSwipe() ? 'row-swipe' : null) || (closeSpacePicker() ? 'space-picker' : null) || (closeFilterSheet() ? 'filter-sheet' : null) || (window.WizCore.status?.back() || (KIT.viewer.close() ? 'viewer' : closeRowSheet() ? 'thread-actions' : PW?.closeSheet() ? 'chat-sheet' : ''));
   function registerBack(stack, after) {
     // Each activity has its own recency, not one fixed-priority closeOverlay bucket.
     const owners = [

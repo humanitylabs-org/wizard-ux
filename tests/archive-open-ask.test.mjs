@@ -189,3 +189,14 @@ test('Sent says archived chats are under Archived, with the way there, also when
   assert.equal(part.sentClick({ target: btn }, 'w1', W.w1), true);
   assert.deepEqual(went, ['__archived__'], 'its button opens the Archived list');
 });
+
+test('Back in a pinned single-app session closes the ask first (Chats closeOverlay)', () => {
+  // The real closeOverlay line of core/chats-bind.js, with the ask open, then closed.
+  const bind = read('web/core/chats-bind.js'), line = between(bind, '  const closeOverlay = ', '\n');
+  let open = true; const closed = [];
+  const ctx = { window: { WizCore: { archiveAsk: { sheet: () => (open ? {} : null), close: () => { open = false; closed.push('ask'); } } } },
+    closeSwipe: () => false, closeSpacePicker: () => false, closeFilterSheet: () => false, KIT: { viewer: { close: () => false } }, closeRowSheet: () => false, PW: null };
+  vm.createContext(ctx); vm.runInContext(line + '\nthis.closeOverlay = closeOverlay;', ctx);
+  assert.equal(ctx.closeOverlay(), 'archive-ask'); assert.deepEqual(closed, ['ask']);
+  assert.equal(ctx.closeOverlay(), '', 'then nothing is left to close');
+});
