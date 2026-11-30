@@ -35,7 +35,6 @@ html:root .cs-grid {
   box-sizing: border-box; max-height: calc(74px * 2 + 4px * 2 + 30px + 6px + 1px);
   overscroll-behavior: contain; scrollbar-width: none; touch-action: pan-y; padding-bottom: 6px; border-bottom: 1px solid color-mix(in srgb, var(--cs-line) 70%, transparent);
 }
-html:root .cs-grid::-webkit-scrollbar { display: none; }
 /* More below (app-chatsswitch.js csCue): the peeking row fades out; the line under the grid stays. */
 html:root .cs-sheet:not(.cs-pop) .cs-grid.cs-more {
   -webkit-mask-image: linear-gradient(to bottom, black calc(100% - 34px), transparent calc(100% - 1px), black calc(100% - 1px));

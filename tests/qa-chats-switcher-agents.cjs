@@ -2,7 +2,8 @@
 // Chats switcher: other agents are never hidden (wizard-ux issue 2170) in a real browser, disposable synthetic box only.
 // Phone 360x740 (Android), Nebula and a light skin. Three boxes:
 //   agents: 8 tags busier than every agent, agents Philosopher, Hermes Lite and Router besides the main one. Each agent
-//     has a tile inside the sheet's visible part with no scrolling, and tapping Philosopher opens Philosopher's chats.
+//     has a tile inside the sheet's visible part with no scrolling, and tapping each (a host-profile, a container and a
+//     restricted agent) opens that agent's own chats.
 //   many:   12 tags and the three agents. The grid shows it continues (a partly shown next row that fades out), and
 //     scrolled to its end the fade goes.
 //   main:   7 tags (and General) and only the main agent: no agent tiles, two whole rows and no empty row.
@@ -21,10 +22,12 @@ fs.mkdirSync(out, { recursive: true });
 const now = Date.now(), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms)), M = 60e3, D = 864e5;
 const TAGS = ['📝 Content', '📊 Reports', '📅 Daily', '🚀 WizardOS Launch', '💬 WizardOS Chats', '🔔 Alerts', '🐚 WizardOS Shell', '🗂 General', '💰 Money', '🏡 Home', '📚 Reading', '🎵 Music'];
 const MAIN = { id: 'hermes', label: 'Wizard', harness: 'hermes', privacy: 'standard', is_default: true, status: 'running', appearance: { glyph: 'a', hue: 260 } };
+// One routed agent of each runtime kind (wizard-agent-service qa/agent-parity: host-profile, container, restricted);
+// the shell lists them alike, each with its own thread read from its own list (agent=<id>).
 const OTHERS = [
-  { id: 'philosopher', label: 'Philosopher', harness: 'hermes', privacy: 'standard', status: 'running', appearance: { glyph: 'p', hue: 40 } },
-  { id: 'hermes-lite', label: 'Hermes Lite', harness: 'hermes', privacy: 'standard', status: 'running', appearance: { glyph: 'h', hue: 120 } },
-  { id: 'router', label: 'Router', harness: 'hermes', privacy: 'standard', status: 'running', appearance: { glyph: 'r', hue: 200 } },
+  { id: 'philosopher', label: 'Philosopher', route: 'host-profile', harness: 'hermes', privacy: 'standard', status: 'running', appearance: { glyph: 'p', hue: 40 } },
+  { id: 'hermes-lite', label: 'Hermes Lite', route: 'container', harness: 'hermes', privacy: 'standard', status: 'running', appearance: { glyph: 'h', hue: 120 } },
+  { id: 'router', label: 'Router', route: 'restricted', harness: 'hermes', privacy: 'standard', status: 'running', appearance: { glyph: 'r', hue: 200 } },
 ];
 const BOX = { agents: { tags: 8, agents: true }, many: { tags: 12, agents: true }, main: { tags: 7, agents: false } };
 const raw = (sid, s) => ({ id: sid, title: s.title, runtime: 'direct', status: 'completed', updated_at: iso(s.at), updatedAt: iso(s.at), last_active: s.at / 1000, message_count: s.msgs.length, messageCount: s.msgs.length,
@@ -154,12 +157,21 @@ const report = { origin, web, expect: EXPECT_BROKEN ? 'broken' : 'fixed', cases:
             assert.ok(S.scrolled.tiles.at(-1).whole, 'the last tile shows whole at the end');
             await page.evaluate(() => { const g = document.querySelector('#chatsSwitch .cs-grid'); g.scrollTop = 0; g.dispatchEvent(new Event('scroll')); }); await nap(200);
           }
-          // Tapping Philosopher opens Philosopher's chats.
-          await tapAt('#chatsSwitch [data-csview="#@agent:philosopher"]'); await nap(900);
-          S.phil = await page.evaluate(() => { const list = [...document.querySelectorAll('.ch-list')].find(n => n.getClientRects().length); return { view: WizCore.chatsSwitcher.view(), title: list?.querySelector('.ch-tbar-t')?.innerText.replace(/\s+/g, ' ').trim() || '', text: list?.innerText.slice(0, 600) || '' }; });
-          await shot('3-philosopher');
-          assert.equal(S.phil.view, '#@agent:philosopher'); assert.match(S.phil.title, /Philosopher/);
-          assert.match(S.phil.text, /Philosopher chat|free will/, 'Philosopher\'s chat list ' + S.phil.text);
+          // Main versus routed (AGENTS.md, Agent chat parity): each other agent's tile (host-profile, container and
+          // restricted alike) opens that agent's own list with its own thread, from the main agent's sheet.
+          const listNow = () => page.evaluate(() => { const list = [...document.querySelectorAll('.ch-list')].find(n => n.getClientRects().length); return { view: WizCore.chatsSwitcher.view(), title: list?.querySelector('.ch-tbar-t')?.innerText.replace(/\s+/g, ' ').trim() || '', text: list?.innerText.slice(0, 600) || '' }; });
+          for (const a of OTHERS) {
+            if (a.id !== 'philosopher') { await tapAt('.sec-tile[data-sec="chats"]'); await nap(300); if (!(await look()).open) { await tapAt('.sec-tile[data-sec="chats"]'); } }
+            await tapAt(`#chatsSwitch [data-csview="#@agent:${a.id}"]`);
+            const mark = a.id === 'philosopher' ? 'free will' : 'Hello ' + a.label;
+            await page.waitForFunction(m => [...document.querySelectorAll('.ch-list')].some(n => n.getClientRects().length && n.innerText.includes(m)), mark, { timeout: 10000 }).catch(() => {});
+            const seen = S['open-' + a.id] = await listNow();
+            if (a.id === 'philosopher') { S.phil = seen; await shot('3-philosopher'); }
+            assert.equal(seen.view, '#@agent:' + a.id, a.route + ' agent ' + a.label + ' opens from its tile');
+            assert.match(seen.title, new RegExp(a.label), a.label + ' names its list');
+            assert.ok(seen.text.includes(mark), a.route + ' agent ' + a.label + '\'s own thread is listed ' + seen.text);
+            for (const b of OTHERS) if (b !== a) assert.ok(!seen.text.includes(b.id === 'philosopher' ? 'free will' : 'Hello ' + b.label), 'no other agent\'s thread in ' + a.label + '\'s list');
+          }
         }
         assert.ok(!/none/.test(v.bg.split(' ')[0]) || !/rgba\([^)]*, 0\)/.test(v.bg), 'opaque panel ' + v.bg);
         assert.equal(entry.errors.length, 0, 'browser errors: ' + entry.errors.join('; '));
