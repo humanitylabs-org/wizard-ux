@@ -1219,3 +1219,7 @@ html[data-shell="desktop"][data-layout="ai-apps"] .aad-panel:has(> .aad-chan:not
 html[data-shell="desktop"][data-layout="ai-apps"] .aad-panel > .aad-chan .ch-list.ch-side.ch-side-run > .ch-scroll { display: block; flex: 1; min-height: 0; overflow-y: auto; }
 /* New chat quick links (wizard-ux issue 1965): the AI apps desktop centres the message box; the chips line up with it. */
 html[data-shell="desktop"][data-layout="ai-apps"] .win .dchats .pane-main .ch-quick { width: min(768px, calc(100% - 48px)); margin: 0 auto; padding: 0 0 10px; }
+
+/* An app the agent built, not saved yet (switch wizard/agent-build-previews): it runs beside its chat as a preview. */
+html[data-shell="desktop"][data-layout="ai-apps"] .aad-vtpv { flex: none; margin-inline-start: auto; padding: 1px 7px; border: 1px dashed var(--line-2); border-radius: 99px; font-size: var(--wz-text-sm); color: var(--ink-3); }
+html[data-shell="desktop"][data-layout="ai-apps"][data-aad-tabs="rail"] .aad-vtpv { display: none; }

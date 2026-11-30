@@ -702,6 +702,12 @@
       "kind": "read",
       "note": "Only read by the App Store's Install sheet when an install link names an app the owner's agent built (?view=install&build=<id>&sha256=<hash>, wizard-app-manager issue 997); the QA harnesses open no such link (tests/qa-store-build-link.cjs answers it with its own fixture). Refused and collected, never answered, if a flow reaches it."
     },
+    "/wizard-os-home/store-install/_previews": {
+      "status": "not-exercised",
+      "source": "web/core/apps.js",
+      "kind": "read",
+      "note": "Only read while the switch wizard/agent-build-previews is on (apps the owner's agent built, running beside their chat until saved; off by default and in the QA harnesses, which send no data-tweaks for it). Its save (store-install/_previews/<id>/save, core/chats-threadpaint.js) is only posted from a preview row. Refused and collected, never answered, if a flow reaches it."
+    },
     "/wizard-os-home/store-install/_feature-switches": {
       "status": "not-exercised",
       "source": "web/core/settings.js",

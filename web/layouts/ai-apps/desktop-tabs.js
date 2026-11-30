@@ -21,6 +21,9 @@ export function tabsPart({ aadVars, api, applySizes, appName, appTile, badgeText
     let t0; if (d.id === CHATS) { t0 = el('span', 'aad-tile is-vt', { 'aria-hidden': 'true' }); t0.style.setProperty('--c', 'var(--wz-accent)'); t0.append(el('i', 'sgi sg-chats', { 'aria-hidden': 'true' })); } else t0 = appTile(d.id, 'aad-tile is-vt');
     ic.append(t0);
     b.append(ic, el('span', 'aad-vtn', { text: name }));
+    // An app the agent built that isn't saved yet (core/apps.js appPreviews, switch wizard/agent-build-previews): it runs
+    // beside its chat as a preview.
+    if (Object.prototype.hasOwnProperty.call(globalThis.WizCore?.appPreviews?.() || {}, d.id)) { b.classList.add('is-preview'); b.append(el('span', 'aad-vtpv', { text: 'Preview' })); }
     if (n) b.append(el('b', 'aad-vtb', { 'aria-hidden': 'true', text: n }));
     if (!pinned) {
       const x = el('button', 'aad-vtx', { type: 'button', tabindex: '-1', 'aria-label': `Close ${name}`, title: 'Close (⌥W)' }); x.append(icon('x', 'aad-ico aad-vtx-i'));
@@ -157,7 +160,7 @@ export function tabsPart({ aadVars, api, applySizes, appName, appTile, badgeText
     vtTog.setAttribute('aria-label', aadVars.vtFolded ? 'Show the apps\' names' : 'Fold the apps to icons'); vtTog.title = aadVars.vtFolded ? `Expand (${vtKey})` : `Fold to icons (${vtKey})`;
     const { pinned, others } = vtTabs();
     const inst = bar ? [] : installsShown(pinned, others);
-    const sig = JSON.stringify([mode, frontDesk() ?? '', pinned.map(d => d.desk + d.id + d.name + badgeText(d.id)), others.map(d => d.desk + d.id + d.name + badgeText(d.id)), inst.map(r => r.id + r.state + r.name)]);
+    const sig = JSON.stringify([mode, Object.keys(globalThis.WizCore?.appPreviews?.() || {}).join(), frontDesk() ?? '', pinned.map(d => d.desk + d.id + d.name + badgeText(d.id)), others.map(d => d.desk + d.id + d.name + badgeText(d.id)), inst.map(r => r.id + r.state + r.name)]);
     if (!force && sig === aadVars.vtDrawn && vtList.childElementCount) return; aadVars.vtDrawn = sig;
     const out = pinned.map(d => vtTab(d, true));
     if (pinned.length && others.length) out.push(el('hr', 'aad-vtsep', { 'aria-hidden': 'true' }));
