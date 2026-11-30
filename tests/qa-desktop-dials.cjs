@@ -224,6 +224,15 @@ async function caseMac(page, r) {
   await page.mouse.move(W * 0.2, H - 2); await nap(600); r.macShown = !(await hidden());
   assert.equal(r.macShown, true, 'shown at the bottom edge');
   assert.equal(await barEdge(page), 'bottom', 'shown as a centred dock at the bottom');
+  await nap(900); assert.equal(await hidden(), false, 'stays shown while the pointer rests on the bottom edge');
+  // The reveal strip is the bottom edge only: just above it, at the side of the dock, the apps get the pointer.
+  r.aboveEdge = await page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest('.bar-l'), [W * 0.2, H - 20]);
+  assert.equal(r.aboveEdge, false, 'no full-width dock target over the apps');
+  await page.mouse.move(W * 0.2, H - 120); await nap(800); assert.equal(await hidden(), true, 'hides again when the pointer leaves');
+  // With several Wizards the workspace switcher sits in the dock; it fits in the pill.
+  r.switcherFits = await page.evaluate(() => { const l = document.querySelector('#bar .bar-l'), b = document.createElement('button'); b.className = 'wz-workspaces-control'; l.querySelector('.bar-start').append(b);
+    const a = l.getBoundingClientRect(), c = b.getBoundingClientRect(); b.remove(); return c.height <= a.height - 8 && c.top >= a.top; });
+  assert.equal(r.switcherFits, true, 'the workspace switcher fits the dock');
 }
 if (require.main === module) (async () => {
   const browser = await chromium.launch(), report = [];

@@ -8,7 +8,7 @@ html[data-tweaks~="wizard/desktop-dials"][data-shell="desktop"] { --dock-w: 56px
  * vertical one on the left or right. The app area keeps clear of the dock. */
 html[data-tweaks~="wizard/desktop-dials"][data-shell="desktop"]:is([data-dock="bottom"], [data-dock="left"], [data-dock="right"]) .bar-l { position: fixed; z-index: 31; display: flex; align-items: center; gap: 4px; min-width: 0; min-height: 0; box-sizing: border-box; padding: 5px;
   border-radius: 14px; border: 1px solid rgba(205, 190, 255, .12); background: linear-gradient(rgba(8, 5, 18, .86), rgba(8, 5, 18, .86)), var(--wz-panel, var(--wz-base, var(--bg, #05030c))); box-shadow: 0 10px 30px rgba(0, 0, 0, .35); -webkit-app-region: no-drag; }
-html[data-tweaks~="wizard/desktop-dials"][data-shell="desktop"]:is([data-dock="bottom"], [data-dock="left"], [data-dock="right"]) .bar-l :is(.logo, .ws) { width: 36px; min-width: 36px; height: 34px; }
+html[data-tweaks~="wizard/desktop-dials"][data-shell="desktop"]:is([data-dock="bottom"], [data-dock="left"], [data-dock="right"]) .bar-l :is(.logo, .ws, .wz-workspaces-control) { width: 36px; min-width: 36px; height: 34px; }
 html[data-tweaks~="wizard/desktop-dials"][data-shell="desktop"]:is([data-dock="bottom"], [data-dock="left"], [data-dock="right"]) .ws-list { min-width: 0; min-height: 0; scrollbar-width: none; }
 html[data-tweaks~="wizard/desktop-dials"][data-shell="desktop"][data-dock="bottom"] .bar-l { left: 50%; bottom: 5px; height: var(--dock-pill); max-width: calc(100vw - 24px); transform: translateX(-50%); }
 html[data-tweaks~="wizard/desktop-dials"][data-shell="desktop"][data-dock="bottom"] .ws-list { overflow-x: auto; }
@@ -30,10 +30,13 @@ html[data-tweaks~="wizard/desktop-dials"][data-shell="desktop"] body.desktop-ful
 html[data-tweaks~="wizard/desktop-dials"][data-shell="desktop"]:is([data-dock="bottom"], [data-dock="left"], [data-dock="right"]) body.desktop-fullscreen .bar-l { display: none; }
 
 /* Wizard for Mac: the top bar keeps its room for the window buttons; the real macOS dock is at the bottom, so the
- * bottom dock hides until the pointer reaches the bottom edge (anywhere along it: its ::after is a full-width strip). */
+ * bottom dock hides until the pointer reaches the bottom edge, anywhere along it. Its ::after is that reveal strip: the
+ * bottom 6 px of the window only (left showing above the hidden dock, under the shown one), never over the apps. The
+ * dock rises at once and fades in, so the strip is under the pointer the whole time (no flicker along the edge). */
 html[data-tweaks~="wizard/desktop-dials"][data-shell="desktop"][data-native-chrome="mac"][data-dock="bottom"] .bar-l { transform: translate(-50%, calc(100% + 5px - 6px)); opacity: .01; transition: transform 180ms ease 300ms, opacity 180ms ease 300ms; }
-html[data-tweaks~="wizard/desktop-dials"][data-shell="desktop"][data-native-chrome="mac"][data-dock="bottom"] .bar-l:is(:hover, :focus-within) { transform: translateX(-50%); opacity: 1; transition-delay: 0ms; }
-html[data-tweaks~="wizard/desktop-dials"][data-shell="desktop"][data-native-chrome="mac"][data-dock="bottom"] .bar-l::after { content: ''; position: absolute; z-index: -1; top: 0; left: calc(50% - 50vw); width: 100vw; height: calc(100% + 16px); }
+html[data-tweaks~="wizard/desktop-dials"][data-shell="desktop"][data-native-chrome="mac"][data-dock="bottom"] .bar-l:is(:hover, :focus-within) { transform: translateX(-50%); opacity: 1; transition: opacity 140ms ease; }
+html[data-tweaks~="wizard/desktop-dials"][data-shell="desktop"][data-native-chrome="mac"][data-dock="bottom"] .bar-l::after { content: ''; position: absolute; z-index: -1; top: 100%; left: calc(50% - 50vw); width: 100vw; height: 6px; }
+html[data-tweaks~="wizard/desktop-dials"][data-shell="desktop"][data-native-chrome="mac"][data-dock="bottom"] .bar-l:not(:hover, :focus-within)::after { top: 0; }
 html[data-tweaks~="wizard/desktop-dials"][data-shell="desktop"][data-native-chrome="mac"][data-dock="bottom"] .stage { bottom: 6px; }
 
 /* Dragging the dock: the edge it will go to lights up. */
