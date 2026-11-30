@@ -184,7 +184,7 @@
     schedules() { const n = window.WosSchedules?.count; return n == null ? { sub: 'Schedules' } : { val: String(n), sub: `${n} ${n === 1 ? 'schedule' : 'schedules'}` }; },
     updates() {
       let c = null; try { c = window.WosUpdates?.card?.(); } catch (_) {}
-      return c ? { val: c.label || 'Install', sub: [c.title, c.line].filter(Boolean).join(' · '), tone: ' is-low' } : { val: '✓', sub: 'Up to date' };
+      return c ? { val: c.label || 'Install', sub: [c.title, c.line].filter(Boolean).join(' · '), tone: ' is-low' } : { val: 'Up to date', sub: 'Up to date' };
     },
     phone() { const s = subOf('phone'); return { val: s ? 'On' : '', sub: s || 'Android app' }; },
   };
