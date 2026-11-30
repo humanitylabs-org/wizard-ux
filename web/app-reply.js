@@ -56,14 +56,13 @@ window.WizCore.appParts.reply = function ({ $, appVars, CHATS, DEV, finishVoice,
       seal:{text:d.typed||'',files:d.sealFiles||[],reply:d.sealReply||null,done:()=>{},putBack:()=>{}},target:null};
     return restoreReply();
   }
-  const REPLY_SEND_GRACE_MS = 600;
   function recordReply(wid, sid) {
     if (V.state === 'think') return 'busy';
     if (V.state === 'listen' || V.state === 'paused') {
       // Tapping a composer mic while a voice reply records sends it, always to the thread it was started in.
       // A ghost or double tap right after the start is not a Send (wizard-ux issue 2175): the mic that started the take
-      // turns into the send arrow under the same thumb, so taps in the first REPLY_SEND_GRACE_MS are ignored.
-      if (V.replyTo && Date.now() - (V.replyAt || 0) < REPLY_SEND_GRACE_MS) return 'recording';
+      // turns into the send arrow under the same thumb, so taps in its first 600 ms are ignored.
+      if (V.replyTo && Date.now() - (V.replyAt || 0) < 600) return 'recording';
       if (V.replyTo) { shock(); finishVoice(); return 'sent'; }
       return 'busy';
     }
