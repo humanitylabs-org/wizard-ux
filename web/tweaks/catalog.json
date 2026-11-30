@@ -53,7 +53,8 @@
     "wizard/ai-chats",
     "wizard/twin-chats",
     "wizard/desktop-dials",
-    "wizard/phone-chat-bar"
+    "wizard/phone-chat-bar",
+    "wizard/mark-done-archives"
   ],
   "defaults": [],
   "promotedDefaults": [],

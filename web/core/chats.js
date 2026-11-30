@@ -759,7 +759,7 @@ window.WizCore.chats = function createChats(H) {
   bindLate({ PW });
   chanboxLate({ PW });
   sendLate({ PW });
-  doneLate({ PW });
+  doneLate({ PW, threadAct, sendChat });
   attachLate({ PW });
   trackerLate({ PW });
   restoreSealed();
