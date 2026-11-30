@@ -1,0 +1,8 @@
+/* Reply shortcuts (wizard-ux issue 2186): the two-row menu is web/core/sel-menu.css (.selmenu.two), drawn by
+ * sel-menu.js while this switch is on. The issue asks for a fully opaque menu: skins that draw the menu as glass
+ * (Obsidian, Landscapes) get their own colour without the see-through part, only for the two-row menu. */
+html[data-tweaks~="wizard/reply-shortcuts"] .selmenu.two { background: #181030; -webkit-backdrop-filter: none; backdrop-filter: none; }
+html[data-tweaks~="wizard/reply-shortcuts"][data-skin^="obsidian"] .selmenu.two { background: var(--bg, #0b0b0d); }
+html[data-tweaks~="wizard/reply-shortcuts"][data-skin^="landscapes"] .selmenu.two { background: rgb(16, 18, 22); }
+html[data-tweaks~="wizard/reply-shortcuts"][data-skin="landscapes-light"] .selmenu.two { background: rgb(250, 250, 252); }
+html[data-tweaks~="wizard/reply-shortcuts"][data-skin="landscapes-light"] .selmenu.two .sm-chips .sm-pill { color: #111216; }

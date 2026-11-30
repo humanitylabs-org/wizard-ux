@@ -182,8 +182,7 @@
       }
     },
     "selection": {
-      "help": "Text selection menu: what the menu offers when you select words in a chat (Copy, Share, Quote, Look up, Search, Select all), each on or off.",
-      "when": "Android app 0.9.7 or later",
+      "help": "Text selection menu: what it offers on selected words in a chat (Copy, Share, Quote, Look up, Search, Select all), each on or off.",
       "controls": {
         "Text selection menu": null,
         "Copy": null,
@@ -336,14 +335,14 @@
       "where": "Settings › Appearance › Try new features › Send and go"
     },
     "miguel/snooze-someday": {
-      "help": "One-tap Snooze parks a thread at the bottom of Ready.",
+      "help": "Snooze parks a thread at the bottom of Ready.",
       "where": "Settings › Appearance › Try new features › One-tap Snooze · bottom of Ready"
     },
     "miguel/machines-home": {
       "where": "Settings › Appearance › Try new features › Machines on Home"
     },
     "miguel/reply-summary": {
-      "help": "A long reply shows its one-line answer first; tap for all. Its options (start collapsed, length) show under it when on.",
+      "help": "A long reply shows its one-line answer first; tap for all. Options (start collapsed, length) show under it.",
       "where": "Settings › Appearance › Try new features › Short answer first"
     },
     "miguel/now-playing": {
@@ -392,6 +391,10 @@
     "wizard/message-menu": {
       "help": "Hold a message: Copy, Share, Reply.",
       "where": "Settings › Appearance › Try new features › Message menu on long-press"
+    },
+    "wizard/reply-shortcuts": {
+      "help": "Quick asks under selected words.",
+      "where": "Settings › Appearance › Try new features › Reply shortcuts"
     },
     "wizard/single-agent-names": {
       "help": "One agent: chats show no agent name.",
@@ -470,7 +473,7 @@
       "where": "Settings › Appearance › Try new features › Try new features in groups"
     },
     "wizard/reply-card-buttons": {
-      "help": "A folded reply shows its quick reply buttons under its summary.",
+      "help": "Quick reply buttons show under a folded reply's summary.",
       "where": "Settings › Appearance › Try new features › Reply buttons on the folded reply"
     },
     "wizard/reply-card-swap": {

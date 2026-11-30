@@ -17,6 +17,15 @@
  * want to read. It stays where it was dropped, clamped on screen, through scrolls and handle drags, until that
  * selection ends; the next selection places it above the words again. A press that moves under 6 px is still a tap.
  *
+ * Reply shortcuts (issue 2186, switch wizard/reply-shortcuts, off by default): the menu becomes two rows in one opaque
+ * panel. The top row keeps the tools that act at once (plus Save); under a thin divider a sideways-scrolling row of
+ * pills writes into this thread's reply box: Quote, then the owner's shortcuts, then +. A shortcut quotes the words
+ * (> …) with its own line under them and never sends, so several can be stacked and sent once; the toast's Undo takes
+ * back exactly that insert. The list is the owner's, kept on the box (ui-preferences replyShortcuts, edited by item
+ * operation through WizLive.prefOps) so every device shows the same one. Save sends the exact words, a link back to the
+ * thread and the agent's name to the installed app the owner picked (ui-preferences saveTo) among those that answer
+ * the saved-text contract (GET/POST <app>/api/saved-text, wizard.saved-text/1, docs/saved-text.md); none, no Save.
+ *
  * Any word starts a selection (issue 1708): Chrome only selects on a long-press that lands on a glyph, so a short word
  * ("a", "it") or the space beside it selected nothing. A still touch hold on readable text that Chrome left alone
  * selects the word under the finger (or the nearest word on that line) here, and dragging before lifting extends it
@@ -33,7 +42,9 @@
     { id: 'search', label: 'Search', icon: '<circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/>', note: 'Wizard Search, with an AI overview' },
     { id: 'all', label: 'Select all', icon: '<path d="M4 7V4h3M17 4h3v3M20 17v3h-3M7 20H4v-3M8 9h8M8 12h8M8 15h5"/>', note: 'The whole message' },
   ];
-  const DEFAULT = ['copy', 'share', 'quote', 'lookup', 'search', 'all'];
+  // Reply shortcuts' Save (issue 2186): a tool only while its switch is on, right after Share.
+  const SAVE_ITEM = { id: 'save', label: 'Save', icon: '<path d="M7 4h10v16l-5-3.5L7 20z"/>', note: 'The exact words and a link back, into the app chosen below' };
+  const DEFAULT = ['copy', 'share', 'save', 'quote', 'lookup', 'search', 'all'];
   const KNOWN0 = ['copy', 'share', 'quote', 'search', 'all']; // the items a list saved before Look up existed was choosing from
   const N = () => window.WizardOSNative || null;
   const own = () => { const n = N(); return typeof window.getSelection === 'function'; };
@@ -48,17 +59,114 @@
 
   // A saved choice only decides the items it was choosing from: an item added later (Look up) starts on.
   function enabled() {
+    const shown = items().map(i => i.id);
     try {
       const v = JSON.parse(localStorage.getItem(KEY) || 'null');
-      if (Array.isArray(v)) { let known = KNOWN0; try { const k = JSON.parse(localStorage.getItem(KEY + '.known') || 'null'); if (Array.isArray(k)) known = k; } catch (e) {} return ITEMS.map(i => i.id).filter(id => v.includes(id) || !known.includes(id)); }
+      if (Array.isArray(v)) { let known = KNOWN0; try { const k = JSON.parse(localStorage.getItem(KEY + '.known') || 'null'); if (Array.isArray(k)) known = k; } catch (e) {} return shown.filter(id => v.includes(id) || !known.includes(id)); }
     } catch (e) {}
-    return DEFAULT.slice();
+    return DEFAULT.filter(id => shown.includes(id));
   }
-  function setEnabled(list) { try { localStorage.setItem(KEY, JSON.stringify(list)); localStorage.setItem(KEY + '.known', JSON.stringify(ITEMS.map(i => i.id))); } catch (e) {} }
+  // Known = the items this device's Settings offered, so Save (switch off: not offered) still starts on later.
+  function setEnabled(list) { try { localStorage.setItem(KEY, JSON.stringify(list)); localStorage.setItem(KEY + '.known', JSON.stringify(items().map(i => i.id))); } catch (e) {} }
+
+  /* ---- Reply shortcuts (issue 2186) ---- */
+  const RS = 'wizard/reply-shortcuts';
+  function rsOn() { try { return String(document.documentElement?.dataset?.tweaks || '').split(' ').includes(RS); } catch (e) { return false; } }
+  // The tools, in their order (Save sits after Share once the switch is on, Quote is a pill then).
+  function items() { return rsOn() ? [...ITEMS.slice(0, 2), SAVE_ITEM, ...ITEMS.slice(2)] : ITEMS; }
+  const order = ids => { const at = id => DEFAULT.indexOf(id); return ids.slice().sort((a, b) => at(a) - at(b)); };
+  const CHIPS_KEY = 'wos.selmenu.chips.v1', SAVE_KEY = 'wos.selmenu.saveTo.v1', SAVERS_KEY = 'wos.selmenu.savers.v1';
+  const DEFAULT_CHIPS = Object.freeze([
+    { id: 'expand', label: 'Expand', text: 'Expand on this.' },
+    { id: 'clarify', label: 'Clarify', text: 'What do you mean here? Plain words, no internal references.' },
+    { id: 'simplify', label: 'Simplify', text: 'Say this more simply.' },
+    { id: 'evidence', label: 'Evidence', text: 'How solid is this? Strongest evidence, real numbers, and whether it has serious pedigree.' },
+    { id: 'source', label: 'Source', text: 'Whose idea is this: a named thinker’s words, an existing framework, or your synthesis?' },
+    { id: 'example', label: 'Example', text: 'Give me a concrete example.' },
+    { id: 'counter', label: 'Counter', text: 'What’s the strongest counterpoint?' },
+  ].map(c => Object.freeze(c)));
+  const CHIP_ID = /^[a-z0-9][a-z0-9-]{0,39}$/, CTRL = /[\u0000-\u001f\u007f]/;
+  const okText = (v, n) => typeof v === 'string' && v.trim().length > 0 && v.length <= n && !CTRL.test(v);
+  const okChip = c => !!c && typeof c === 'object' && typeof c.id === 'string' && CHIP_ID.test(c.id) && okText(c.label, 24) && okText(c.text, 500);
+  // The owner's list as this device last saw it on the box (live.js keeps the cache); never stored: the defaults.
+  function chips() {
+    try { const v = JSON.parse(localStorage.getItem(CHIPS_KEY) || 'null'); if (Array.isArray(v)) return v.filter(okChip).map(c => ({ id: c.id, label: c.label, text: c.text })); } catch (e) {}
+    return DEFAULT_CHIPS.map(c => ({ ...c }));
+  }
+  const plainChips = () => DEFAULT_CHIPS.map(c => ({ ...c }));
+  // One item operation per edit (AGENTS.md: synced lists), each after a seed that stores the defaults only if the box
+  // holds no list yet, so a device that never pulled cannot erase another device's edits.
+  function chipOps(ops) {
+    const all = [{ op: 'seed', key: 'replyShortcuts', items: plainChips() }, ...ops];
+    const L = window.WizLive;
+    if (typeof L?.prefOps === 'function') { void Promise.resolve(L.prefOps(all)).catch(() => {}); return; }
+    // No box (a single app page): this device only.
+    let list = chips();
+    for (const o of ops) {
+      if (o.op === 'reset') list = o.items.slice();
+      else if (o.op === 'add' && !list.some(c => c.id === o.item.id)) list = list.concat(o.item);
+      else if (o.op === 'remove') list = list.filter(c => c.id !== o.item);
+      else if (o.op === 'set') { const id = o.key.split('/')[1]; list = list.map(c => c.id === id ? { id, ...o.item } : c); }
+      else if (o.op === 'move') { const m = list.find(c => c.id === o.item); if (m) { const rest = list.filter(c => c !== m), f = (o.items || []).find(x => rest.some(c => c.id === x)), p = (o.after || []).find(x => rest.some(c => c.id === x)); const at = f ? rest.findIndex(c => c.id === f) : p ? rest.findIndex(c => c.id === p) + 1 : rest.length; list = [...rest.slice(0, at), m, ...rest.slice(at)]; } }
+    }
+    try { localStorage.setItem(CHIPS_KEY, JSON.stringify(list)); } catch (e) {}
+  }
+  const chipKey = id => ['replyShortcuts', id].join('/'); // one chip's own key (ui-preferences replyShortcuts/<id>)
+  const newChipId = () => 'c-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+
+  // Save: installed apps that answer GET <app>/api/saved-text with wizard.saved-text/1 (docs/saved-text.md). Asked when
+  // Settings › Text selection menu shows and a few seconds after start (at most every 6 hours); this device's copy.
+  const SAVE_SCHEMA = 'wizard.saved-text/1', APP_ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
+  function boxApps() {
+    try { const r = window.WizCore?.apps?.('mobile'); return (r?.APPS || []).filter(a => a.source === 'apps.json' && APP_ID.test(a.id) && appBase(a)); } catch (e) { return []; }
+  }
+  // The app's own address on this origin (its original URL, not a shell view), ending in '/'.
+  function appBase(a) {
+    const u = String(a?.originalUrl || a?.url || '');
+    if (!/^\/(?!\/)/.test(u) || u.startsWith('/wizard')) return '';
+    try { const p = new URL(u, location.origin).pathname; return p.endsWith('/') ? p : p.replace(/[^/]*$/, ''); } catch (e) { return ''; }
+  }
+  function savers() { try { const v = JSON.parse(localStorage.getItem(SAVERS_KEY) || 'null'); return Array.isArray(v?.apps) ? v.apps.filter(x => x && APP_ID.test(x.id)) : []; } catch (e) { return []; } }
+  const savedAt = () => { try { return JSON.parse(localStorage.getItem(SAVERS_KEY) || 'null')?.at || 0; } catch (e) { return 0; } };
+  let probing = null;
+  function findSavers(force = false) {
+    if (probing) return probing;
+    if (!force && Date.now() - savedAt() < 6 * 3600e3) return Promise.resolve(savers());
+    if (typeof window.fetch !== 'function') return Promise.resolve(savers());
+    const list = boxApps().slice(0, 60);
+    probing = Promise.all(list.map(async a => {
+      const ac = typeof AbortController === 'function' ? new AbortController() : null, t = setTimeout(() => ac?.abort(), 6000);
+      try {
+        const r = await window.fetch(appBase(a) + 'api/saved-text', { credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json', 'X-Wizard-Save': '1' }, ...(ac ? { signal: ac.signal } : {}) });
+        const j = r.ok && /json/.test(r.headers.get('content-type') || '') ? await r.json().catch(() => null) : null;
+        return j?.schema === SAVE_SCHEMA ? { id: a.id, name: String(a.name || a.id).slice(0, 60) } : null;
+      } catch (e) { return null; } finally { clearTimeout(t); }
+    })).then(found => {
+      const apps = found.filter(Boolean);
+      // An answer from nobody while the app list itself is empty (not loaded yet) keeps what this device knew.
+      if (list.length || !savers().length) try { localStorage.setItem(SAVERS_KEY, JSON.stringify({ at: Date.now(), apps })); } catch (e) {}
+      return apps;
+    }).finally(() => { probing = null; });
+    return probing;
+  }
+  function saveChoice() { try { const v = localStorage.getItem(SAVE_KEY); return v != null && (v === '' || APP_ID.test(v)) ? v : null; } catch (e) { return null; } }
+  // Where Save goes now: the owner's pick when it is installed and takes saved words, else the first app that does.
+  function saveTarget() {
+    const ok = savers(), installed = new Map(boxApps().map(a => [a.id, a])), pick = saveChoice();
+    const ready = ok.filter(x => installed.has(x.id));
+    // The owner's pick (from any device) counts while it is installed, even before this device has asked it.
+    const t = pick ? ready.find(x => x.id === pick) || (installed.has(pick) && !ok.length && !savedAt() ? { id: pick, name: '' } : null) : pick === '' ? null : ready[0];
+    return t ? { id: t.id, name: installed.get(t.id).name || t.name, base: appBase(installed.get(t.id)) } : null;
+  }
+  function setSaveTo(id) {
+    try { localStorage.setItem(SAVE_KEY, id); } catch (e) {}
+    const L = window.WizLive; if (typeof L?.putPrefs === 'function') void Promise.resolve(L.putPrefs({ saveTo: id })).catch(() => {});
+  }
 
   let el = null, cur = null, settleT = 0, down = false, scrolling = 0, selectionPress = null;
   let pos = null, drag = null, dragged = false; // pos: where the user dropped the menu for this selection
-  const DRAG_PX = 6;
+  const DRAG_PX = 6, TAP = '.selmenu :is([data-sm], [data-smchip], [data-smadd])';
+  const tap = b => b.dataset.smchip ? runChip(b.dataset.smchip) : b.hasAttribute('data-smadd') ? addFromMenu() : b.classList.contains('sm-pill') ? runChip('', true) : run(b.dataset.sm);
   function mount() {
     if (el) return el;
     el = document.createElement('div'); el.className = 'selmenu'; el.setAttribute('role', 'menu'); el.hidden = true;
@@ -69,12 +177,14 @@
       if (e.button > 0) return;
       dragged = false; // a fresh press: its click is a real tap unless it turns into a drag
       const r = el.getBoundingClientRect();
-      drag = { id: e.pointerId, x: e.clientX, y: e.clientY, l: r.left, t: r.top, on: false };
+      drag = { id: e.pointerId, x: e.clientX, y: e.clientY, l: r.left, t: r.top, on: false, inRow: !!e.target.closest?.('.sm-chips'), row: false };
     });
     el.addEventListener('pointermove', e => {
       if (!drag || e.pointerId !== drag.id) return;
       const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
       if (!drag.on && Math.hypot(dx, dy) < DRAG_PX) return;
+      // The shortcuts row scrolls sideways under the finger (touch scrolls it natively; a mouse drags it here).
+      if (drag.inRow) { if (!drag.row) { drag.row = true; drag.sl = el.querySelector('.sm-chips')?.scrollLeft || 0; } if (e.pointerType === 'mouse') { const row = el.querySelector('.sm-chips'); if (row) row.scrollLeft = drag.sl - dx; } return; }
       if (!drag.on) { drag.on = true; el.classList.add('drag'); clearTimeout(settleT); try { el.setPointerCapture(e.pointerId); } catch (err) {} } // capture only once it is a drag: a tap keeps its button
       e.preventDefault();
       pos = clampPos(drag.l + dx, drag.t + dy); paint(pos);
@@ -86,8 +196,9 @@
       const was = drag; drag = null;
       if (e.wosShareHeld) return; // the shared Share gesture already ran this action
       if (was.on) { dragged = true; el.classList.remove('drag'); return; } // the drop is not a tap
-      const b = up && document.elementFromPoint(e.clientX, e.clientY)?.closest?.('.selmenu [data-sm]');
-      if (b) { swallowClick(); run(b.dataset.sm); }
+      if (was.row) return; // the shortcuts row scrolled or swiped: no tap
+      const b = up && document.elementFromPoint(e.clientX, e.clientY)?.closest?.(TAP);
+      if (b) { swallowClick(); tap(b); }
     };
     // The tap already ran on release, and the menu hides at once. The click that follows the same touch would land on
     // whatever the action just opened (Search's sheet scrim closed it at once: "it just refreshes"), so eat it anywhere.
@@ -98,9 +209,11 @@
       const t = setTimeout(off, 700);
     }
     el.addEventListener('pointerup', e => end(e, true)); el.addEventListener('pointercancel', e => end(e, false));
+    // A mouse wheel over the shortcuts row moves it sideways.
+    el.addEventListener('wheel', e => { const row = e.target.closest?.('.sm-chips'); if (!row || row.scrollWidth <= row.clientWidth) return; e.preventDefault(); row.scrollLeft += Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY; }, { passive: false });
     el.addEventListener('click', e => {
       if (dragged) { dragged = false; e.preventDefault(); e.stopPropagation(); return; } // already handled on release
-      const b = e.target.closest('[data-sm]'); if (b) { e.preventDefault(); e.stopPropagation(); run(b.dataset.sm); } // keyboard / a11y
+      const b = e.target.closest(TAP); if (b) { e.preventDefault(); e.stopPropagation(); tap(b); } // keyboard / a11y
     });
     document.body.appendChild(el);
     return el;
@@ -130,13 +243,30 @@
     const c = current(); if (!c) return hide(true);
     tell(3); cur = c;
     if (window.WosLookup?.isOpen && !c.lk) return hide(); // the Look up popover owns the words; its Back brings this menu back
-    const ids = enabled().filter(id => id !== 'quote' || c.wid).filter(id => id !== 'search' || (host()?.openSearch && host()?.canSearch?.())).filter(id => id !== 'lookup' || lookupOk(c));
-    if (!ids.length) return hide();
-    const m = mount();
-    m.innerHTML = `<span class="sm-grip" data-smgrip aria-label="Drag to move" title="Drag to move">${svg('<circle cx="9" cy="6" r="1.4"/><circle cx="15" cy="6" r="1.4"/><circle cx="9" cy="12" r="1.4"/><circle cx="15" cy="12" r="1.4"/><circle cx="9" cy="18" r="1.4"/><circle cx="15" cy="18" r="1.4"/>')}</span>`
-      + ids.map(id => { const it = ITEMS.find(i => i.id === id); return `<button type="button" role="menuitem" data-sm="${id}">${svg(it.icon)}<span>${esc(it.label)}</span></button>`; }).join('');
-    m.hidden = false; m.classList.remove('on'); m.classList.toggle('tight', ids.length > 5); // six or seven items need the narrower buttons on a phone
+    const ids = enabled().filter(id => id !== 'quote' || c.wid).filter(id => id !== 'search' || (host()?.openSearch && host()?.canSearch?.())).filter(id => id !== 'lookup' || lookupOk(c)).filter(id => id !== 'save' || saveOk(c));
+    const two = rsOn(), tools = two ? order(ids.filter(id => id !== 'quote')) : ids;
+    // The second row: only where Quote works (a thread with a reply box), Quote first when it is on, then the owner's list.
+    const pills = two && c.wid ? [...(ids.includes('quote') ? [{ id: 'quote', label: 'Quote', quote: true }] : []), ...chips()] : [];
+    if (!tools.length && !pills.length) return hide();
+    const m = mount(), grip = `<span class="sm-grip" data-smgrip aria-label="Drag to move" title="Drag to move">${svg('<circle cx="9" cy="6" r="1.4"/><circle cx="15" cy="6" r="1.4"/><circle cx="9" cy="12" r="1.4"/><circle cx="15" cy="12" r="1.4"/><circle cx="9" cy="18" r="1.4"/><circle cx="15" cy="18" r="1.4"/>')}</span>`;
+    const toolsHtml = ids => ''
+      + ids.map(id => { const it = ITEMS.find(i => i.id === id) || SAVE_ITEM; return `<button type="button" role="menuitem" data-sm="${id}">${svg(it.icon)}<span>${esc(it.label)}</span></button>`; }).join('');
+    m.innerHTML = !two ? grip + toolsHtml(tools)
+      : `<div class="sm-top">${grip}${toolsHtml(tools)}</div>`
+        + (pills.length ? `<div class="sm-div" aria-hidden="true"></div><div class="sm-chips" role="group" aria-label="Reply shortcuts: write into your reply">${pills.map(p => p.quote
+          ? `<button type="button" role="menuitem" class="sm-pill" data-sm="quote">Quote</button>`
+          : `<button type="button" role="menuitem" class="sm-pill" data-smchip="${esc(p.id)}" title="${esc(p.text)}">${esc(p.label)}</button>`).join('')}<button type="button" role="menuitem" class="sm-pill sm-add" data-smadd aria-label="Add a reply shortcut" title="Add a reply shortcut">+</button></div>` : '');
+    m.hidden = false; m.classList.remove('on'); m.classList.toggle('two', two);
+    m.classList.toggle('tight', tools.length > 5); // six or seven items need the narrower buttons on a phone
+    const row = m.querySelector('.sm-chips'); if (row) row.scrollLeft = 0;
     place(); requestAnimationFrame(() => m.classList.add('on'));
+  }
+  // Save: words in a chat message of a thread that is not private or Incognito (privacy as Share: never out of a private
+  // agent's chat), and an app to take them.
+  function saveOk(c) {
+    if (!rsOn() || !c.wid || !c.block?.closest?.('.msg')) return false;
+    try { const s = host()?.chats?.lookupScope?.(c.wid); if (!s || s.private) return false; } catch (e) { return false; }
+    return !!saveTarget();
   }
   // Look up: words in a chat message (not in the popover itself), never in a private or Incognito thread.
   function lookupOk(c) {
@@ -194,10 +324,88 @@
       return;
     }
     if (id === 'search') { const q = c.text.replace(/\s+/g, ' ').slice(0, 200); clear(); host().openSearch(q, 'all'); return; }
+    if (id === 'save') { await saveWords(c, words); return; }
     if (id === 'all') {
       const b = c.block.closest('.bub') || c.block; const r = document.createRange(); r.selectNodeContents(b);
       const s = window.getSelection(); s.removeAllRanges(); s.addRange(r); settle(0); return;
     }
+  }
+
+  /* ---- Reply shortcuts: write into the reply box, never send (issue 2186) ---- */
+  const quoteOf = w => w.split('\n').map(l => (l.trim() ? '> ' + l : '>')).join('\n');
+  const taOf = wid => { try { return document.querySelector(`[data-chats="${CSS.escape(String(wid))}"] .ch-compose textarea`); } catch (e) { return null; } };
+  // After whatever is already in the box (a blank line between blocks), the caret left at the end, ready to type more.
+  function addToReply(wid, block) {
+    const C = host()?.chats, ta = taOf(wid);
+    if (!C?.insertText || !ta) { toast('!', 'Open the thread to quote', 1600); return false; }
+    const v = ta.value, sep = !v.trim() ? '' : v.endsWith('\n\n') ? '' : v.endsWith('\n') ? '\n' : '\n\n', text = sep + block;
+    try { ta.setSelectionRange(v.length, v.length); } catch (e) {}
+    const at = ta.value.length;
+    if (!C.insertText(wid, text)) { toast('!', 'Open the thread to quote', 1600); return false; }
+    try { const n = ta.value.length; ta.setSelectionRange(n, n); } catch (e) {}
+    undoToast({ wid, at, text });
+    return true;
+  }
+  let lastAdd = null;
+  // "Added to your reply · Undo": the shell's own toast with one button (the notif-bell movedToast pattern).
+  function undoToast(u) {
+    lastAdd = u;
+    toast('✓', 'Added to your reply', 5000);
+    const t = document.getElementById('toast'); if (!t) return;
+    t.querySelector('.wos-undo[data-smundo]')?.remove();
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'wos-undo'; b.dataset.smundo = ''; b.textContent = 'Undo';
+    b.addEventListener('pointerdown', e => e.preventDefault()); // keep the reply box's focus and caret
+    b.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); undo(u); t.classList.remove('show', 'on'); });
+    t.append(b);
+  }
+  // Takes out exactly that insert: where it went, or (the owner typed above it since) its last copy; nothing else.
+  function undo(u = lastAdd) {
+    const ta = u && taOf(u.wid); if (!ta) return false;
+    const v = ta.value, i = v.slice(u.at, u.at + u.text.length) === u.text ? u.at : v.lastIndexOf(u.text);
+    if (i < 0) return false;
+    ta.setRangeText('', i, i + u.text.length, 'end');
+    ta.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'deleteContentBackward' })); // draft, size and Send follow
+    if (lastAdd === u) lastAdd = null;
+    return true;
+  }
+  function chipBlock(c, chip) {
+    const rich = richOf(c.range, window.WosChat || host()?.chat), w = rich?.text || c.text;
+    return quoteOf(w) + '\n\n' + chip.text;
+  }
+  // A pill: the Quote pill is the plain quote (a blank line under it to type into), placed like every other pill.
+  function runChip(id, quote = false) {
+    const c = cur || current(); if (!c?.wid) return hide(true);
+    const chip = quote ? null : chips().find(x => x.id === id); if (!quote && !chip) return hide();
+    const block = quote ? quoteOf(richOf(c.range, window.WosChat || host()?.chat)?.text || c.text) + '\n\n' : chipBlock(c, chip);
+    clear(); addToReply(c.wid, block);
+  }
+  // +: Settings opens on the add form; the words stay remembered, so the new shortcut is used on them once saved.
+  let pending = null;
+  function addFromMenu() {
+    const c = cur || current();
+    pending = c?.wid ? { wid: c.wid, words: richOf(c.range, window.WosChat || host()?.chat)?.text || c.text, at: Date.now() } : null;
+    form = { id: '', label: '', text: '' };
+    clear();
+    const h = host(); if (typeof h?.openSettings === 'function') h.openSettings('selection');
+  }
+  // Save: the exact words (never reworded), the thread's link and the agent's name, to the chosen app.
+  async function saveWords(c, w) {
+    const t = saveTarget(); if (!t) return hide(true);
+    let sc = null; try { sc = host()?.chats?.lookupScope?.(c.wid); } catch (e) {}
+    if (!sc || sc.private) return hide(true); // re-checked at the tap
+    const C = host()?.chats, L = window.WizLive, sid = sc.session || '';
+    let agent = ''; try { agent = C?.agentRec?.(sc.agent)?.label || ''; } catch (e) {}
+    let title = ''; try { title = String(L?.session?.(sid)?.title || '').slice(0, 200); } catch (e) {}
+    let url = ''; try { if (sid) { const u = new URL(location.pathname, location.origin); u.searchParams.set('session', sid); url = u.href; } } catch (e) {}
+    const body = { text: w, source: { app: 'chats', ...(url ? { url } : {}), ...(sid ? { thread: sid } : {}), ...(title ? { title } : {}), ...(agent ? { agent } : {}), ...(sc.agent ? { agentId: sc.agent } : {}) } };
+    clear();
+    let ok = false;
+    try {
+      const r = await window.fetch(t.base + 'api/saved-text', { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-Wizard-Save': '1' }, body: JSON.stringify(body) });
+      ok = r.ok && (await r.json().catch(() => null))?.ok === true;
+    } catch (e) { ok = false; }
+    const nm = String(t.name).replace(/[<>&"']/g, ''); // the phone toast paints its text as markup
+    toast(ok ? '✓' : '!', ok ? `Saved to ${nm}` : `Couldn’t save to ${nm}`, 2200);
   }
 
   function settle(ms) { clearTimeout(settleT); settleT = setTimeout(() => { if (!down && !scrolling && !lp?.on) show(); }, ms); }
@@ -333,7 +541,7 @@
       if (el && !el.hidden && !down) hide();
       settle(down ? 400 : 160);
     });
-    document.addEventListener('scroll', () => { if (!el || el.hidden && !cur) return; if (pos && !el.hidden) return; /* moved by hand: it stays put */ hide(); clearTimeout(scrolling); scrolling = setTimeout(() => { scrolling = 0; if (cur) show(); }, 220); }, true);
+    document.addEventListener('scroll', e => { if (!el || el.hidden && !cur) return; if (e.target?.closest?.('.selmenu')) return; /* the shortcuts row */ if (pos && !el.hidden) return; /* moved by hand: it stays put */ hide(); clearTimeout(scrolling); scrolling = setTimeout(() => { scrolling = 0; if (cur) show(); }, 220); }, true);
     // Cmd/Ctrl+C on words in a message: the same list-keeping pair as the menu's Copy (wizard-ux#2180). Any other
     // selection, and a copy someone already handled (the rich copy's own event), stays with the browser.
     document.addEventListener('copy', e => {
@@ -349,24 +557,84 @@
   }
 
   /* ---- Settings ---- */
+  let form = null; // the shortcut being added ({id:''}) or edited, while its form is open
   function html() {
     const on = enabled(), n = N();
     const sub = own() ? 'Select words in a chat · choose what the menu offers' : n ? `Update the ${OS()} app (0.9.7) to use it` : `Works in the ${OS()} Android app`;
-    return `<div class="st-group" data-selmenu><h4>Text selection menu</h4><p class="st-note">${esc(sub)}</p>
-      ${ITEMS.map(it => `<button class="st-row" data-smset="${it.id}"><span class="st-tx"><b>${esc(it.label)}</b><small>${esc(it.note)}</small></span><span class="sw ${on.includes(it.id) ? 'on' : ''}"><i></i></span></button>`).join('')}</div>`;
+    const tools = `<div class="st-group" data-selmenu><h4>Text selection menu</h4><p class="st-note">${esc(sub)}</p>
+      ${items().map(it => `<button class="st-row" data-smset="${it.id}"><span class="st-tx"><b>${esc(it.label)}</b><small>${esc(it.note)}</small></span><span class="sw ${on.includes(it.id) ? 'on' : ''}"><i></i></span></button>`).join('')}</div>`;
+    if (!rsOn()) { form = null; return tools; }
+    void findSavers(Date.now() - savedAt() > 60e3).then(found => { const g = document.querySelector('[data-selsave]'); if (g && g.dataset.n !== String(found.length)) g.outerHTML = saveHtml(); });
+    return `<div data-selmenu-all>${tools}${chipsHtml()}${saveHtml()}</div>`;
   }
+  function chipsHtml() {
+    const list = chips(), f = form;
+    const formHtml = id => `<div class="sm-chipform" data-chipform="${esc(id)}"><label><span>Name on the button</span><input data-chiplabel maxlength="24" value="${esc(f.label)}" placeholder="Expand"></label>
+      <label><span>Words it adds under the quote</span><textarea data-chiptext maxlength="500" rows="2" placeholder="Expand on this.">${esc(f.text)}</textarea></label>
+      <span class="st-actions sm-chipacts"><button type="button" data-chipsave>${id ? 'Save' : 'Add'}</button><button type="button" class="ghost" data-chipcancel>Cancel</button></span></div>`;
+    const row = (c, i) => f && f.id === c.id ? formHtml(c.id) : `<div class="st-row sm-chiprow" data-chiprow="${esc(c.id)}"><span class="st-tx"><b>${esc(c.label)}</b><small>${esc(c.text)}</small></span>
+      <span class="sm-chipbtns"><button type="button" data-chipup="${esc(c.id)}" aria-label="Move ${esc(c.label)} up"${i ? '' : ' disabled'}>↑</button><button type="button" data-chipdown="${esc(c.id)}" aria-label="Move ${esc(c.label)} down"${i < list.length - 1 ? '' : ' disabled'}>↓</button><button type="button" data-chipedit="${esc(c.id)}" aria-label="Edit ${esc(c.label)}">Edit</button><button type="button" data-chipdel="${esc(c.id)}" aria-label="Remove ${esc(c.label)}">✕</button></span></div>`;
+    return `<div class="st-group" data-selchips><h4>Reply shortcuts</h4><p class="st-note">The second row of the menu in a chat. A tap quotes the selected words in your reply box with this line under them; nothing is sent, so you can add several and send once.</p>
+      ${list.map(row).join('')}${f && !f.id ? formHtml('') : `<button class="st-row" data-chipadd${list.length >= 30 ? ' disabled' : ''}><span class="st-tx"><b>Add a shortcut</b></span></button>`}
+      <button class="st-row" data-chipreset><span class="st-tx"><b>Reset to defaults</b><small>${esc(DEFAULT_CHIPS.map(c => c.label).join(', '))}</small></span></button></div>`;
+  }
+  function saveHtml() {
+    const ok = savers().filter(x => boxApps().some(a => a.id === x.id)), t = saveTarget(), pick = saveChoice();
+    const opt = (id, name, note) => `<button class="st-row" role="radio" aria-checked="${(t?.id || '') === id}" data-savepick="${esc(id)}"><span class="st-tx"><b>${esc(name)}</b>${note ? `<small>${esc(note)}</small>` : ''}</span><span class="sw ${(t?.id || '') === id ? 'on' : ''}"><i></i></span></button>`;
+    return `<div class="st-group" data-selsave data-n="${ok.length}"><h4>Save selected words to</h4>${ok.length
+      ? `<p class="st-note">Save in the menu sends the exact words, with a link back to the chat and the agent's name.</p><div role="radiogroup" aria-label="Save selected words to">${ok.map(x => opt(x.id, boxApps().find(a => a.id === x.id)?.name || x.name, '')).join('')}${opt('', 'Nowhere', 'Save stays out of the menu')}</div>`
+      : `<p class="st-note">${pick ? 'The app you chose isn’t installed or no longer takes saved words.' : 'None of your apps takes saved words yet.'} Save stays out of the menu until one does.</p>`}</div>`;
+  }
+  const repaint = target => { const g = target.closest?.('[data-selmenu-all]') || document.querySelector('[data-selmenu-all]'); if (g) g.outerHTML = html(); else { const t = target.closest?.('[data-selmenu]'); if (t) t.outerHTML = html(); } };
   function act(target) {
-    const b = target.closest?.('[data-smset]'); if (!b) return false;
-    const id = b.dataset.smset, on = enabled();
-    const next = on.includes(id) ? on.filter(x => x !== id) : on.concat(id);
-    if (!next.length) { toast('!', 'Keep at least one item', 1400); return true; }
-    setEnabled(next);
-    const g = b.closest('[data-selmenu]'); if (g) g.outerHTML = html();
-    return true;
+    const b = target.closest?.('[data-smset]');
+    if (b) {
+      const id = b.dataset.smset, on = enabled();
+      const next = on.includes(id) ? on.filter(x => x !== id) : on.concat(id);
+      if (!next.length) { toast('!', 'Keep at least one item', 1400); return true; }
+      setEnabled(next); repaint(b);
+      return true;
+    }
+    if (!rsOn()) return false;
+    const list = chips(), q = n => target.closest?.(`[${n}]`), at = id => list.findIndex(c => c.id === id);
+    let x;
+    if ((x = q('data-savepick'))) { setSaveTo(x.dataset.savepick); repaint(x); return true; }
+    if ((x = q('data-chipadd'))) { if (x.disabled) return true; form = { id: '', label: '', text: '' }; repaint(x); focusForm(); return true; }
+    if ((x = q('data-chipedit'))) { const c = list.find(c => c.id === x.dataset.chipedit); if (c) { form = { ...c }; repaint(x); focusForm(); } return true; }
+    if ((x = q('data-chipcancel'))) { form = null; pending = null; repaint(x); return true; }
+    if ((x = q('data-chipdel'))) { chipOps([{ op: 'remove', key: 'replyShortcuts', item: x.dataset.chipdel }]); if (form?.id === x.dataset.chipdel) form = null; repaint(x); return true; }
+    if ((x = q('data-chipup')) || (x = q('data-chipdown'))) {
+      const up = x.hasAttribute('data-chipup'), id = up ? x.dataset.chipup : x.dataset.chipdown, i = at(id);
+      if (i < 0 || (up ? i === 0 : i === list.length - 1)) return true;
+      // Before the one above it (or after the one below), naming both neighbours so a resent edit lands the same.
+      chipOps([up ? { op: 'move', key: 'replyShortcuts', item: id, items: [list[i - 1].id], after: list.slice(0, i - 1).reverse().map(c => c.id) }
+        : { op: 'move', key: 'replyShortcuts', item: id, items: list.slice(i + 2).map(c => c.id), after: [list[i + 1].id] }]);
+      repaint(x); document.querySelector(`[${up ? 'data-chipup' : 'data-chipdown'}="${CSS.escape(id)}"]:not([disabled])`)?.focus();
+      return true;
+    }
+    if ((x = q('data-chipreset'))) { form = null; chipOps([{ op: 'reset', key: 'replyShortcuts', items: plainChips() }]); repaint(x); toast('✓', 'Reply shortcuts reset', 1600); return true; }
+    if ((x = q('data-chipsave'))) {
+      const box = x.closest('[data-chipform]'), label = String(box?.querySelector('[data-chiplabel]')?.value || '').replace(/\s+/g, ' ').trim(), text = String(box?.querySelector('[data-chiptext]')?.value || '').replace(/\s+/g, ' ').trim();
+      if (!okText(label, 24) || !okText(text, 500)) { toast('!', 'Give it a name and the words it adds', 1800); (label ? box?.querySelector('[data-chiptext]') : box?.querySelector('[data-chiplabel]'))?.focus(); return true; }
+      const id = form?.id || '';
+      if (id) chipOps([{ op: 'set', key: chipKey(id), item: { label, text } }]);
+      else { const chip = { id: newChipId(), label, text }; chipOps([{ op: 'add', key: 'replyShortcuts', item: chip }]);
+        // Opened from + over selected words: use it on them now.
+        const p = pending; pending = null;
+        if (p && Date.now() - p.at < 30 * 60e3) addToReply(p.wid, quoteOf(p.words) + '\n\n' + text); }
+      form = null; repaint(x);
+      return true;
+    }
+    return false;
   }
+  const focusForm = () => setTimeout(() => { const i = document.querySelector('[data-chipform] [data-chiplabel]'); try { i?.focus({ preventScroll: false }); i?.scrollIntoView?.({ block: 'nearest' }); } catch (e) {} }, 0);
 
   function back() { if (cur && el && !el.hidden || cur && !window.getSelection().isCollapsed) { clear(); return 'selection'; } return ''; }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bind); else bind();
-  window.WosSelMenu = { back, html, act, ITEMS, enabled, setEnabled, show, hide, get state() { return { open: !!el && !el.hidden, items: el && !el.hidden ? [...el.querySelectorAll('[data-sm]')].map(b => b.dataset.sm) : [], text: cur?.text || '', own: own(), moved: pos ? { ...pos } : null }; } };
+  // Settings › Text selection menu is the add form's place; the list of apps that take saved words is asked a few seconds
+  // after start too, so Save can show before Settings was ever opened on this device.
+  if (typeof setTimeout === 'function') setTimeout(() => { if (rsOn()) void findSavers(); }, 5000);
+  window.addEventListener?.('wos:tweak-choice', () => { if (rsOn()) void findSavers(); });
+  window.WosSelMenu = { back, html, act, ITEMS, enabled, setEnabled, show, hide, chips, undo, findSavers, saveTarget, DEFAULT_CHIPS, get state() { return { open: !!el && !el.hidden, items: el && !el.hidden ? [...el.querySelectorAll('[data-sm]')].map(b => b.dataset.sm) : [], text: cur?.text || '', own: own(), moved: pos ? { ...pos } : null, chips: el && !el.hidden ? [...el.querySelectorAll('.sm-chips .sm-pill')].map(b => b.dataset.smchip || (b.hasAttribute('data-smadd') ? '+' : b.dataset.sm)) : [] }; } };
 })();

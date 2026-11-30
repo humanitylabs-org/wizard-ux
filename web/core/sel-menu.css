@@ -24,3 +24,29 @@
 .selmenu svg { width: 19px; height: 19px; fill: none; stroke: var(--violet-2, #b99bff); stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
 .selmenu.tight { max-width: calc(100vw - 16px); }
 .selmenu.tight button { min-width: 44px; padding: 6px 5px; }
+/* Reply shortcuts (wizard-ux issue 2186, switch wizard/reply-shortcuts): two rows in one fully opaque panel. The top row
+ * is the tools that act at once; under a thin divider, pills that write into the reply box scroll sideways. The pills
+ * are outlined text, not icon tools, so it is clear which ones act and which ones write. The menu takes its width from
+ * the top row (the pills row adds none: contain), never wider than the screen. */
+.selmenu.two { flex-direction: column; align-items: stretch; gap: 0; padding: 4px 4px 6px; min-width: min(300px, calc(100vw - 16px)); max-width: calc(100vw - 16px);
+  background: #181030; }
+.selmenu.two .sm-top { display: flex; align-items: stretch; gap: 2px; min-width: 0; }
+.selmenu.two .sm-div { height: 1px; margin: 4px 8px 6px; background: rgba(185, 155, 255, .24); }
+.selmenu.two .sm-chips { display: flex; gap: 6px; padding: 0 4px; overflow-x: auto; overflow-y: hidden; contain: inline-size; touch-action: pan-x;
+  overscroll-behavior-x: contain; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.selmenu.two .sm-chips::-webkit-scrollbar { display: none; }
+.selmenu.two .sm-chips .sm-pill { flex: none; flex-direction: row; min-width: 0; min-height: 34px; padding: 0 13px; gap: 0; border: 1px solid rgba(185, 155, 255, .42);
+  border-radius: 999px; background: rgba(143, 99, 255, .12); color: var(--ink, #efeaff); font: 600 13px/1 system-ui, sans-serif; letter-spacing: 0; }
+.selmenu.two .sm-chips .sm-pill:active { background: rgba(143, 99, 255, .34); }
+.selmenu.two .sm-chips .sm-add { min-width: 34px; padding: 0; font: 500 19px/1 system-ui, sans-serif; color: var(--violet-2, #b99bff); border-style: dashed; }
+.selmenu.two.tight .sm-top button { min-width: 0; flex: 1 1 auto; padding: 6px 4px; }
+/* Settings › Reply shortcuts */
+[data-selchips] .sm-chiprow { cursor: default; }
+[data-selchips] .sm-chipbtns { display: flex; flex: none; gap: 2px; }
+[data-selchips] .sm-chipbtns button { min-width: 34px; min-height: 34px; padding: 0 6px; border: 0; border-radius: 10px; background: none; color: var(--wz-accent, var(--violet-2, #b99bff)); font: 600 13px/1 system-ui, sans-serif; cursor: pointer; }
+[data-selchips] .sm-chipbtns button:disabled { opacity: .3; cursor: default; }
+[data-selchips] .sm-chipform { display: grid; gap: 8px; padding: 10px 12px; }
+[data-selchips] .sm-chipform label { display: grid; gap: 4px; font-size: 12px; opacity: .85; }
+[data-selchips] .sm-chipform :is(input, textarea) { width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid var(--wz-border, rgba(185, 155, 255, .3)); border-radius: 10px;
+  background: var(--wz-input, rgba(0, 0, 0, .2)); color: inherit; font: 14px/1.35 system-ui, sans-serif; resize: vertical; }
+[data-selchips] .sm-chipacts { margin-top: 0; }
