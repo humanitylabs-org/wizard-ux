@@ -167,17 +167,22 @@
   }
   const clear = () => { try { window.getSelection().removeAllRanges(); } catch (e) {} hide(true); };
 
+  // The selected words as the person sees them: list numbers and bullets kept (wizard-ux#2180; String(selection) drops them).
+  function richOf(range, KIT) {
+    try { const p = KIT?.selectionParts?.(range); return p && p.text ? p : null; } catch (e) { return null; }
+  }
   async function run(id) {
     const c = cur || current(); if (!c) return hide(true);
     const KIT = window.WosChat || host()?.chat;
-    if (id === 'copy') { const ok = await KIT.copyText(c.text); clear(); toast(ok ? '⧉' : '!', ok ? 'Copied' : 'Couldn’t copy', 1400); return; }
+    const rich = id === 'copy' || id === 'share' || id === 'quote' ? richOf(c.range, KIT) : null, words = rich?.text || c.text;
+    if (id === 'copy') { const ok = await (rich && KIT.copyParts ? KIT.copyParts(rich) : KIT.copyText(c.text)); clear(); toast(ok ? '⧉' : '!', ok ? 'Copied' : 'Couldn’t copy', 1400); return; }
     if (id === 'share') {
-      const r = await (c.mine ? KIT.shareText(c.text) : KIT.shareAssistantText(c.text)); clear();
+      const r = await (c.mine ? KIT.shareText(words) : KIT.shareAssistantText(words)); clear();
       if (r === 'copied') toast('⧉', 'Copied · sharing isn’t available here', 1800); else if (r === 'failed') toast('!', 'Couldn’t share', 1800);
       return;
     }
     if (id === 'quote') {
-      const q = c.text.split('\n').map(l => '> ' + l).join('\n') + '\n\n';
+      const q = words.split('\n').map(l => '> ' + l).join('\n') + '\n\n';
       clear(); if (!host()?.chats?.insertText(c.wid, q)) toast('!', 'Open the thread to quote', 1600);
       return;
     }
@@ -329,6 +334,16 @@
       settle(down ? 400 : 160);
     });
     document.addEventListener('scroll', () => { if (!el || el.hidden && !cur) return; if (pos && !el.hidden) return; /* moved by hand: it stays put */ hide(); clearTimeout(scrolling); scrolling = setTimeout(() => { scrolling = 0; if (cur) show(); }, 220); }, true);
+    // Cmd/Ctrl+C on words in a message: the same list-keeping pair as the menu's Copy (wizard-ux#2180). Any other
+    // selection, and a copy someone already handled (the rich copy's own event), stays with the browser.
+    document.addEventListener('copy', e => {
+      if (e.defaultPrevented || !e.clipboardData) return;
+      const s = window.getSelection?.(); if (!s || s.isCollapsed || !s.rangeCount) return;
+      const a = elOfNode(s.anchorNode), f = elOfNode(s.focusNode), MSG = '.msg .bub, .msg .an-body, .msg .rc-body';
+      if (!a || !f || !a.closest(MSG) || !f.closest(MSG) || a.closest(EDIT) || f.closest(EDIT)) return;
+      const rich = richOf(s.getRangeAt(0), window.WosChat || host()?.chat); if (!rich) return;
+      try { e.clipboardData.setData('text/html', rich.html); e.clipboardData.setData('text/plain', rich.text); e.preventDefault(); } catch (err) {}
+    });
     window.addEventListener('resize', () => place());
     window.addEventListener('blur', () => { if (cur) tell(0); }); // focus went into a hosted app: its own menu applies
   }
