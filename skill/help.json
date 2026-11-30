@@ -351,7 +351,7 @@
       "where": "Settings › Appearance › Try new features › Skins are look only"
     },
     "wizard/update-bug-reports": {
-      "help": "A failed update files a bug for the team (box, versions, step, error); your notification says so.",
+      "help": "A failed update files a bug for the team (box, versions, step, error) and tells you.",
       "where": "Settings › Appearance › Try new features › Tell the team about failed updates"
     },
     "wizard/link-token-repair": {
@@ -425,6 +425,10 @@
     "wizard/search-pull": {
       "help": "Search hides; pull down to show it.",
       "where": "Settings › Appearance › Try new features › Search on pull"
+    },
+    "wizard/ai-chats": {
+      "help": "Chats is AI chats, its header one row.",
+      "where": "Settings › Appearance › Try new features › AI chats"
     },
     "wizard/feature-groups": {
       "help": "Groups this list by area and app.",

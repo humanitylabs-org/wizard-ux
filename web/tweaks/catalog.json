@@ -48,7 +48,8 @@
     "wizard/filter-menu",
     "wizard/working-in-sent",
     "wizard/link-peek",
-    "wizard/search-pull"
+    "wizard/search-pull",
+    "wizard/ai-chats"
   ],
   "defaults": [],
   "promotedDefaults": [],
