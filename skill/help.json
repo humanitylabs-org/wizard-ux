@@ -302,7 +302,7 @@
       }
     },
     "assistant": {
-      "help": "Assistant: Wizard Everywhere puts a floating Wizard button over your other apps (tap to talk, drag to move; Android asks to let it display over apps); Voice typing & screenshots lets the orb type into any app; Side button: hold the phone's side button to talk, even when locked.",
+      "help": "Assistant: Wizard Everywhere puts a floating Wizard button over your other apps (tap to talk, drag to move; Android asks to let it display over apps); Voice typing & screenshots lets the orb type into any app; Side button: hold it to talk, even when locked.",
       "when": "Android app",
       "controls": {
         "Assistant": null,
@@ -439,6 +439,10 @@
     "wizard/inbox-once": {
       "help": "With tabs on top, Inbox shows once.",
       "where": "Settings › Appearance › Try new features › Inbox once"
+    },
+    "wizard/tags-when-added": {
+      "help": "Tags tab once you add a tag.",
+      "where": "Settings › Appearance › Try new features › Tags only once you add one"
     },
     "wizard/ai-chats": {
       "help": "A one-row Chats header.",
@@ -589,7 +593,7 @@
     },
     "view:chats": {
       "name": "Chats",
-      "help": "Your agent chats, in sections: Working, Inbox, Snoozed, Archived. The title names the view (Inbox with its count, Tags, Sent; tap it to switch); Search and Filter are icons, the sort is in the Filter sheet. + New chat. Hold or right-click a chat for Pin, Rename, Mark unread, Snooze, Archive / Restore.",
+      "help": "Agent chats: Working, Inbox, Snoozed, Archived. The title names the view (Inbox and its count, Tags, Sent; tap to switch); Search and Filter icons, sort in Filter. + New chat. Hold or right-click a chat for Pin, Rename, Mark unread, Snooze, Archive / Restore.",
       "desktop": "AI apps view: the chats sidebar on the left (search ⌥K, + New chat ⌥N); Desks view: the Inbox count in the top bar (⌥I)",
       "phone": "Chats in the bottom bar, or hold the orb and say 'chats'"
     },
@@ -679,7 +683,7 @@
     },
     "layout:ai-apps": {
       "name": "AI apps view (desktop)",
-      "help": "The standard desktop. Left: chats sidebar (Wizard switcher, search ⌥K, ◫ folds it ⌥L, Settings cog, + New chat). Middle: open chat, message box, model, orb. Right: Apps column (pinned, open, + Add an app, Tidy). ⌥1–⌥0 pick an app, ⌥W closes, ⌥R folds the column, ⌥H hides both sides."
+      "help": "Standard desktop. Left: chats sidebar (Wizard switcher, search ⌥K, ◫ folds it ⌥L, Settings cog, + New chat). Middle: open chat, message box, model, orb. Right: Apps column (pinned, open, + Add an app, Tidy). ⌥1–⌥0 pick an app, ⌥W closes, ⌥R folds the column, ⌥H hides both sides."
     },
     "layout:apps": {
       "name": "Apps view",
