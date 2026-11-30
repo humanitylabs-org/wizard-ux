@@ -59,6 +59,9 @@ test('only the switch reads the class: off changes nothing', () => {
   const rules = css.replace(/\/\*[\s\S]*?\*\//g, '').split('}').map(r => r.trim()).filter(Boolean);
   assert.ok(rules.length >= 2);
   for (const r of rules) assert.match(r, /^html\[data-tweaks~="wizard\/thread-no-bar"\]\[data-shell="phone"\] #device\.thread-nobar:not\(\.immersive\)/);
+  // While a voice take records or is paused the bar stays: its buttons landed on the message box (wizard-os issue 1114;
+  // tests/qa-thread-record-composer.cjs measures it in a browser).
+  for (const r of rules) assert.ok(r.includes(':not([data-voice="listen"], [data-voice="paused"])'), 'the bar stays while recording: ' + r.split('{')[0]);
   for (const f of ['../web/styles.css', '../web/core/base.css']) assert.doesNotMatch(fs.readFileSync(new URL(f, import.meta.url), 'utf8'), /thread-nobar/, f);
   const cat = JSON.parse(fs.readFileSync(new URL('../web/tweaks/catalog.json', import.meta.url), 'utf8'));
   assert.ok(cat.tweaks.includes('wizard/thread-no-bar'));

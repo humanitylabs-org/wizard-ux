@@ -1,6 +1,8 @@
 /* Hide the bottom bar in an open chat (wizard-ux issue 2120): while #device has thread-nobar (web/app.js syncImmersive:
  * one Chats window on the visible desk, a thread open) the dock slides down like it does in full screen, and the chat
- * window reaches the bottom edge (the safe area stays clear). Back to the list removes the class and the bar returns. */
-html[data-tweaks~="wizard/thread-no-bar"][data-shell="phone"] #device.thread-nobar:not(.immersive) > .dock { transform: translateY(110%); opacity: 0; pointer-events: none; }
-html[data-tweaks~="wizard/thread-no-bar"][data-shell="phone"] #device.thread-nobar:not(.immersive) .tiles:not(.has-full) { bottom: calc(var(--safe-b) + 8px); }
-html[data-tweaks~="wizard/thread-no-bar"][data-shell="phone"] #device.thread-nobar:not(.immersive) > .desk-label { opacity: 0 !important; }
+ * window reaches the bottom edge (the safe area stays clear). Back to the list removes the class and the bar returns.
+ * While a voice take records or is paused the bar stays up: the orb (tap to send) and the Cancel, Pause, Screenshot and
+ * Attach buttons live in it, and with the bar gone they landed on the message box (wizard-os issue 1114). */
+html[data-tweaks~="wizard/thread-no-bar"][data-shell="phone"] #device.thread-nobar:not(.immersive):not([data-voice="listen"], [data-voice="paused"]) > .dock { transform: translateY(110%); opacity: 0; pointer-events: none; }
+html[data-tweaks~="wizard/thread-no-bar"][data-shell="phone"] #device.thread-nobar:not(.immersive):not([data-voice="listen"], [data-voice="paused"]) .tiles:not(.has-full) { bottom: calc(var(--safe-b) + 8px); }
+html[data-tweaks~="wizard/thread-no-bar"][data-shell="phone"] #device.thread-nobar:not(.immersive):not([data-voice="listen"], [data-voice="paused"]) > .desk-label { opacity: 0 !important; }
