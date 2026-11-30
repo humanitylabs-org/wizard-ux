@@ -70,7 +70,8 @@ window.WizCore.chatsParts.channels = function ({ chanTags, agentName, AGS, CHAN_
     if (!feed && typeof dailyChan === 'function' && dailyChan(id)) return openDaily(w, id);
     // Archived is a folder like Inbox and Sent, not a channel (wizard-ux#2177, James, 30 Nov 2026): the AI apps sidebar's
     // own list turns into the archived chats; only real tags and agents open in the main column (issue 1256).
-    if (id !== CHAN_ARCHIVED) w = chanTarget(w);
+    // A tag picked there while it shows Archived leaves Archived (one view at a time, as on the phone: Back from the tag is Inbox).
+    if (id !== CHAN_ARCHIVED) { const t = chanTarget(w), src = t !== w && (W[owner(w.id)] || w); if (src?.chan?.id === CHAN_ARCHIVED) src.chan = null; w = t; }
     const o = W[owner(w.id)] || w; if (!o) return false;
     // Back returns to the list this channel was opened from: a feed still open keeps its own way back; a stale one
     // (the Focus moved since) gives way to the Focus showing now.

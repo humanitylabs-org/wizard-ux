@@ -2690,8 +2690,9 @@ test('issue 2177: Archived opens in the list it was picked from (the AI apps sid
   assert.equal(f.chanOpen(side)?.archivedFeed, true);
   // Back from it: Inbox again
   assert.equal(f.channelBack(side), true); assert.equal(f.w.chan, null);
-  // a real tag still opens in the main column's feed window (issue 1256)
+  // a real tag still opens in the main column's feed window (issue 1256); picked while Archived shows, it leaves Archived
   feed.focus = { kind: 'agent', key: 'hermes' };
+  assert.equal(f.openChannel(side, '__archived__'), true); assert.equal(f.w.chan?.id, '__archived__');
   f.openChannel(side, 'voice');
   assert.equal(feed.chan?.id, 'voice', 'a tag opens in the main column'); assert.equal(f.w.chan, null, 'the sidebar list stays');
 });
