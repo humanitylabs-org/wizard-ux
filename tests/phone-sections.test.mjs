@@ -9,7 +9,7 @@ import vm from 'node:vm';
 
 const src = readFileSync(new URL('../web/app-sections.js', import.meta.url), 'utf8');
 
-function harness({ shell = 'phone', tweaks = '', desks, W, idx = 0, apps = [], pin = '', installed = ['messenger', 'notes', 'music', 'calendar'] } = {}) {
+function harness({ shell = 'phone', tweaks = '', desks, W, idx = 0, apps = [], pin = '', installed = ['messenger', 'notes', 'music', 'calendar'], wins = [] } = {}) {
   const store = new Map(), local = new Map(pin ? [['wos.phone.slot.v1', pin]] : []), calls = { goDesk: [], closeWin: [], sheet: [], toast: [], synced: 0, saved: 0, prefs: [] };
   if (apps.length) store.set('sections.v1', { apps });
   const listeners = {};
@@ -17,13 +17,13 @@ function harness({ shell = 'phone', tweaks = '', desks, W, idx = 0, apps = [], p
   const dock = el(), launcher = el(), touched = [], placed = [], made = [];
   // The orb as the shell has it: every read or write of it is recorded, so a test can see the bar left it alone.
   const orbWrap = new Proxy({}, { get(_, k) { if (k === 'before' || k === 'after') return n => { touched.push(k); placed.push(n); }; touched.push('get:' + String(k)); return undefined; }, set(_, k) { touched.push('set:' + String(k)); return true; } });
-  const root = { attrs: { 'data-tweaks': tweaks }, dataset: { shell }, getAttribute(k) { return this.attrs[k] ?? null; } };
+  const root = { attrs: { 'data-tweaks': tweaks }, dataset: { shell, tweaks }, getAttribute(k) { return this.attrs[k] ?? null; } };
   const APP = Object.fromEntries(installed.map(id => [id, { id, name: id[0].toUpperCase() + id.slice(1), url: `/${id}/`, kind: 'wizard' }]));
   APP.wizard = { id: 'wizard', name: 'Chats', kind: 'chats' };
   const appVars = { desks, W, idx, sheet: null, dockSwiped: 0 };
   const ctx = {
     window: { WizCore: { appParts: {}, workspaceNav: { label: id => ({ wizard: '12', messenger: '3' })[id] || '' } } },
-    document: { documentElement: root, getElementById: () => null, createElement: () => { const e = el(); made.push(e); return e; } },
+    document: { documentElement: root, getElementById: () => null, createElement: () => { const e = el(); made.push(e); return e; }, querySelectorAll: sel => sel === '.win[data-win]' ? wins : [] },
     localStorage: { getItem: k => local.has(k) ? local.get(k) : null, setItem: (k, v) => local.set(k, String(v)) },
     MutationObserver: class { observe() {} }, addEventListener: (t, f) => { (listeners[t] ||= []).push(f); }, Date, Math, JSON, Object, Set, console,
   };
@@ -131,4 +131,34 @@ test('drawing the bar never touches the orb: the tiles go beside it, the orb ele
   h.api.sectionsPaint();
   assert.deepEqual(h.orbTouched(), ['before', 'after'], 'only a sibling on each side of the orb');
   assert.equal(h.placed().length, 2, 'two tile groups, one each side');
+});
+
+// wizard-ux issue 2163 (switch wizard/phone-chat-bar, off by default): the bar names the list you are on, AI and Humans,
+// and those two lists (the main Chats window, the Messenger slot's window) are marked to draw no window bar or X.
+// A window opened from a thread keeps its bar; an app the owner pinned in the slot keeps its own name and bar.
+const winEl = id => ({ dataset: { win: id }, attrs: new Set(), hasAttribute(k) { return this.attrs.has(k); }, toggleAttribute(k, on) { if (on) this.attrs.add(k); else this.attrs.delete(k); } });
+const tiles = h => h.placed().map(n => n.innerHTML).join('');
+const names = html => [...html.matchAll(/data-sec="(\w+)" aria-label="([^",]+)/g)].map(m => [m[1], m[2]]);
+const shown = html => [...html.matchAll(/<span class="sec-nm(?: sec-two)?">(?:<span class="sec-short">([^<]+)<\/span><span class="sec-long">[^<]+<\/span>|([^<]+))<\/span>/g)].map(m => m[1] || m[2]);
+test('phone-chat-bar on: the bar reads Home · AI · Humans · Apps, screen readers hear AI chats and Human chats, and only Chats and Messenger lose their window bar', () => {
+  const { W, desks } = strip(); W.l = { id: 'l', app: 'frame', appId: 'notes', from: { desk: 'dc', sid: 's1' } }; desks.push({ id: 'dl', wins: ['l'], focus: 'l' });
+  const wins = ['c', 'n', 'm', 'g', 'l'].map(winEl);
+  const h = harness({ tweaks: 'wizard/phone-chat-bar', W, desks, idx: 2, wins });
+  const html = tiles(h);
+  assert.deepEqual(shown(html), ['Home', 'AI', 'Humans', 'Apps']);
+  assert.deepEqual(names(html).map(([, n]) => n), ['Home', 'AI chats', 'Human chats', 'Apps']);
+  assert.match(html, /<span class="sec-long">AI chats<\/span>/); assert.match(html, /<span class="sec-long">Human chats<\/span>/);
+  assert.deepEqual(wins.filter(w => w.hasAttribute('data-sec-win')).map(w => w.dataset.win), ['c', 'g'], 'Chats and Messenger only; Notes and the link from a thread keep their bar');
+});
+test('phone-chat-bar off: today\'s Chats and Messenger, no window touched; an app pinned in the slot keeps its name and bar with the switch on', () => {
+  const { W, desks } = strip(), wins = ['c', 'n', 'm', 'g'].map(winEl);
+  const off = harness({ W, desks, idx: 2, wins });
+  assert.deepEqual(shown(tiles(off)), ['Home', 'Chats', 'Messenger', 'Apps']);
+  assert.ok(!tiles(off).includes('sec-two'));
+  assert.equal(wins.filter(w => w.hasAttribute('data-sec-win')).length, 0);
+  const s2 = strip(); s2.W.k.appId = 'calendar'; s2.desks.push({ id: 'dk', wins: ['k'], focus: 'k' });
+  const wins2 = ['c', 'n', 'm', 'g', 'k'].map(winEl);
+  const pinned = harness({ tweaks: 'wizard/phone-chat-bar', W: s2.W, desks: s2.desks, idx: 2, pin: 'calendar', wins: wins2 });
+  assert.deepEqual(shown(tiles(pinned)), ['Home', 'AI', 'Calendar', 'Apps']);
+  assert.deepEqual(wins2.filter(w => w.hasAttribute('data-sec-win')).map(w => w.dataset.win), ['c']);
 });
