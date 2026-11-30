@@ -315,7 +315,7 @@ window.WizCore.skinHostParts.tweaks = function ({ fault, guard, inboxThreads, in
         if (a.dead) return false;
         const it = window.WosBell?.item?.(id); if (!(it?.app || it?.from) || typeof window.WizOpenApp !== 'function') return false;
         // Android: inside an app's own window, Open shows the app in its own window (wizard-os issue 650); in Wizard's
-        // main window the relay declines and the app opens inside Wizard (wizard-signal#10).
+        // main window the relay declines and the app opens inside Wizard (James, 30 Nov 2026).
         const openApp = (app, path) => window.WizAndroidRelay?.openAppWindow?.(app, path || '') === true || (path ? window.WizOpenApp(app, path) : window.WizOpenApp(app));
         if (!it.app) return !!openApp(it.from);   // a Notifications item about an app: open that app
         if (!it.open) return !!openApp(it.app);

@@ -97,8 +97,9 @@
   /* App windows (wizard-os issue 650, on for everyone). In the Android app, a notification's Open and a link inside
    * another app's own window open that app's own Android window: the one its home-screen icon opens, pinned or not.
    * Back at the app's start returns to where the link was. A link tapped in Wizard's main window (a chat link, Wizard's
-   * own app view) opens the app inside Wizard (humanitylabs-org/wizard-signal#10). Android apps 0.10.50 to 0.10.64 still wait to be told it is on (they
-   * kept a copy of the old switch wizard/app-windows), so the main page tells them; newer ones have no such call. */
+   * own app view) opens the app inside Wizard (James, 30 Nov 2026). Android apps 0.10.50 to 0.10.64 still wait to be
+   * told it is on (they kept a copy of the old switch wizard/app-windows), so the main page tells them; newer ones have
+   * no such call. */
   try { const n = window.WizardOSNative; if (n && typeof n.appWindowsSwitch === 'function' && !window.WizHomeScreenPolicy?.mode) n.appWindowsSwitch(true); } catch (_) {}
 
   /* Phone notifications per app (wizard-ux issue 1567, on for everyone). The Android app reads the Notifications app
@@ -157,7 +158,7 @@
     return best ? { app: best, path: u.pathname + u.search + u.hash } : null;
   }
   // Open an app's own window (path: a page inside it, '' = where it was). True when the Android app opened it.
-  // Wizard's main window keeps what was opened inside it (humanitylabs-org/wizard-signal#10, James 30 Nov: a chat link
+  // Wizard's main window keeps what was opened inside it (James, 30 Nov 2026: a chat link
   // or Wizard's own app view opens the app inside Wizard, with the bar and Back to the chat). Only a link that came from
   // outside Wizard (an Android notification's Open: Wizard opened with ?open=<app>, how.outside) or a link inside an
   // app's own window opens an app window; a home-screen pin opens it natively.
@@ -177,7 +178,7 @@
     try { return n.openAppWindow(a.id, rel, P.displayName(a) || '') === true; } catch (_) { return false; }
   }
   // A tapped link (core/links.js): true when it opened an app's own window. Only inside an app's own window: a link
-  // tapped in Wizard's main window opens inside Wizard (wizard-signal#10).
+  // tapped in Wizard's main window opens inside Wizard (James, 30 Nov 2026).
   function appLink(href) {
     if (typeof window.WizardOSNative?.openAppWindow !== 'function' || !window.WizHomeScreenPolicy?.mode) return false;
     let u; try { u = new URL(href, location.href); } catch (_) { return false; }

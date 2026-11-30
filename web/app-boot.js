@@ -236,7 +236,7 @@ window.WizCore.appParts.boot = function ({ $, APP, APPS, appVars, armBack, backS
     },
     app(id, srcEl, outside = false) {
       // Android: the link Wizard was opened with (a notification's Open) opens the app's own window (wizard-os issue
-      // 650); a link tapped inside Wizard opens the app inside Wizard (humanitylabs-org/wizard-signal#10).
+      // 650); a link tapped inside Wizard opens the app inside Wizard (James, 30 Nov 2026).
       if (window.WizAndroidRelay?.openAppWindow?.(id, '', { outside })) return;
       // A tapped link inside a window (a Chats thread) remembers where it came from.
       const srcId = srcEl && srcEl.closest ? srcEl.closest('.win')?.dataset.win : '';
