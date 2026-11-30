@@ -26,7 +26,9 @@ export function escPart({ aadVars, api, chatBack, chatsEl, closeMenu, closeTidy,
   // and the shared recency stack must finish first. A root press is consumed
   // without sending the hidden Classic Chats window through threadBack(__new__).
   let lastSurface = 'chat';
-  const typing = () => { const a = doc.activeElement; return !!a && /^(TEXTAREA|INPUT)$/.test(a.tagName || '') && !!a.value; };
+  // A text field has the keyboard, empty or not (wizard-ux issue 2179: ⌥E in an empty message box archived the chat).
+  // Its ⌥ keys are the field's (é ü î on a Mac, word moves); never a checkbox, button or picker.
+  const typing = () => { const a = doc.activeElement; return !!a && (!!a.isContentEditable || a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && !/^(checkbox|radio|button|submit|reset|file|range|color|image|hidden)$/i.test(a.type || ''))); };
   const rememberSurface = e => {
     let slot;
     if (aadVars.secondEl?.contains(e.target)) slot = 'app2';

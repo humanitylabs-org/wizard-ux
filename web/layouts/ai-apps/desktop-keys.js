@@ -72,8 +72,10 @@ export function keysPart({ aadVars, allOpenNow, anim, api, appKeyOf, applySizes,
     if (code === 'KeyW' && !sh && aadVars.docked) { if (!e.repeat) closeChat(); return true; }
     // The open item's own buttons change its state, never the selected thread.
     // Keep the existing letters: ⌥E Archive, ⌥Z Snooze. A and S already open All apps and Settings.
+    // Never from a text field, empty or not (typing(), issue 2179). The press names itself to Chats (WizCore.actSource)
+    // for the click it makes, so the archive is logged as owner-key.
     const act = !sh && aadVars.docked && !typing() && { KeyZ: 'snooze', KeyE: 'done', KeyX: 'resolve' }[code];
-    if (act) { if (!e.repeat) chatBtn(act)?.click?.(); return true; }
+    if (act) { if (!e.repeat) { const C = globalThis.WizCore; if (C) C.actSource = 'owner-key'; try { chatBtn(act)?.click?.(); } finally { if (C) C.actSource = ''; } } return true; }
     if (code === 'KeyB' && !sh) { if (!e.repeat && aadVars.docked && frontNote()) routeBtn()?.click?.(); return true; }
     if (typing() && sh && /^Arrow/.test(code)) return false;   // ⌥⇧← / → select words
     return KEY_LIKE.test(code);

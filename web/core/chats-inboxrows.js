@@ -332,14 +332,14 @@ window.WizCore.chatsParts.inboxrows = function ({ actMark, actNeeds, actUnread, 
   function inboxRowsClick(e, w) {
     if (!w || w.thread) return false;
     const a = e.target.closest('[data-chibarch]');
-    if (a) { threadAct(w.id, a.dataset.chibarch, 'done'); return true; }
+    if (a) { threadAct(w.id, a.dataset.chibarch, 'done', { source: 'row' }); return true; }
     // An Archived row's Restore (issue 1998): back to Inbox, as the thread's own Restore action.
     const rs = e.target.closest('[data-chibrestore]');
     if (rs) {
       // A chat older than the list's archive window is only in the title index: make it readable by id first.
       const id = rs.dataset.chibrestore;
       if (!LIVE.session?.(id)) { const r = LIVE.searchRows?.(winAgent(W[w.id] || w) || '')?.find(s => s.id === id); if (r) LIVE.rememberSearch?.(r); }
-      threadAct(w.id, id, 'restore'); return true;
+      threadAct(w.id, id, 'restore', { source: 'row' }); return true;
     }
     // An alert row's Archive (issue 1941): the alert, or every alert in its folded row, as the Alert actions' Archive.
     const nb = e.target.closest('[data-chibnote]');

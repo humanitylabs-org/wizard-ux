@@ -368,7 +368,7 @@ test('chats.js shows a notification draft as its thread only while notification 
   for (const open of [true, false]) {
     const acted = []; const k = desktopKeys({ focused: () => ({ id: 'f', app: 'chats', thread: '__new__' }), CHATS: { notifOpen: () => open, threadAct: (...a) => acted.push(a) }, winEl: () => ({ querySelector: () => ({}) }), homeOpen: false });
     k.key('KeyX');
-    if (open) assert.deepEqual(acted, [['f', '__new__', 'resolve']]);
+    if (open) assert.deepEqual(JSON.parse(JSON.stringify(acted)), [['f', '__new__', 'resolve', { source: 'owner-key' }]]);
     else { assert.deepEqual(acted, []); assert.ok(k.calls.some(c => c[0] === 'toast' && /Open a chat first/.test(c[2])), 'an empty new chat is refused'); }
   }
 });

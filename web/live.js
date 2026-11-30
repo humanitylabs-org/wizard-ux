@@ -293,7 +293,7 @@
       // The reply of the run that was going when he archived: it stays archived, on the box too.
       s.archived = true; h.at = now; h.run = ''; holdWrite(HOLD_KEY, HOLD);
       const id = s.id; if (now - (REARCHIVED.get(k) || 0) > 10000) { REARCHIVED.set(k, now);
-        setTimeout(() => { req(`/wizard/hermes/api/sessions/${encodeURIComponent(id)}${aq(id)}`, { method: 'PATCH', headers: J, body: JSON.stringify({ archived: true }) }).catch(() => {}); }, 0); }
+        setTimeout(() => { req(`/wizard/hermes/api/sessions/${encodeURIComponent(id)}${aq(id)}`, { method: 'PATCH', headers: { ...J, 'X-Wizard-Archive-Source': 'archive-hold' }, body: JSON.stringify({ archived: true }) }).catch(() => {}); }, 0); }
       return;
     }
     holdEnd(k, true); // the agent started something new here itself
@@ -1233,7 +1233,12 @@
     },
     // Done: archive the thread (PATCH archived). Close & file: the Helm filing route, idempotent by command id.
     // Only the owner's Archive/Done action calls this; tracker Dismiss/Seen never archives (James, 8 Nov 2026).
+    // { source } (wizard-ux issue 2179): where the archive came from (owner-key, owner-tap, row, swipe, mark-done), sent
+    // as the X-Wizard-Archive-Source header so the Agent Service logs who archived it (wizard-agent-service issue 764); a
+    // header, never a body field: an older Service hands the body to Hermes, which refuses unknown fields. Read from
+    // arguments: tests slice this head.
     archive(id, { file = false } = {}) {
+      const source = typeof arguments[1]?.source === 'string' ? arguments[1].source : '';
       // Done marks the thread read too, so it stays read on every client and if it is ever restored.
       if (this.session(id) && hasNew(this.session(id), this.seenOf(this.session(id)))) this.markSeen(id);
       // Archive also clears a saved-result Needs you the Service added (issue 469), so restoring it brings no stale ask:
@@ -1245,7 +1250,7 @@
       if (hold) holdStart(saved);
       const act = () => this._act(id, { archived: true, deferred: false }, async s => {
         const all = readRestored(); if (all[id]) { delete all[id]; writeRestored(all); }
-        if (!file) { await req(`/wizard/hermes/api/sessions/${encodeURIComponent(id)}${aq(id)}`, { method: 'PATCH', headers: J, body: JSON.stringify({ archived: true }) }); return; }
+        if (!file) { await req(`/wizard/hermes/api/sessions/${encodeURIComponent(id)}${aq(id)}`, { method: 'PATCH', headers: source ? { ...J, 'X-Wizard-Archive-Source': source } : J, body: JSON.stringify({ archived: true }) }); return; }
         const ag = this.agentOf(id);
         let r = await fetch('/wizard/filings' + aq(id), { method: 'POST', cache: 'no-store', credentials: 'same-origin', headers: J, body: JSON.stringify({ session_id: id, client_command_id: commandId(), runtime: s.runtime || 'direct', ...(ag ? { agent: ag } : {}) }) });
         const until = Date.now() + 10 * 60000; let wait = 500;
@@ -1328,7 +1333,7 @@
       }
     },
     // Restore: a deferred thread comes back to Work; an archived (or aged-out) one is un-archived and lands in Ready.
-    restore(id) {
+    restore(id, { source = '' } = {}) {
       this._archivedNew?.(id, false);
       const s = this.session(id); if (!s) return Promise.resolve(false);
       // Issue 2063: his Restore ends the hold; it is set aside during the write and put back if the write fails.
@@ -1337,7 +1342,7 @@
       const at = new Date().toISOString();
       if (s.deferred && !s.archived) return this._act(id, { deferred: false, restoredAt: at }, () => this._defer(id, false)).then(unheld);
       return this._act(id, { archived: false, deferred: false, restoredAt: at }, async () => {
-        await req(`/wizard/hermes/api/sessions/${encodeURIComponent(id)}${aq(id)}`, { method: 'PATCH', headers: J, body: JSON.stringify({ archived: false }) });
+        await req(`/wizard/hermes/api/sessions/${encodeURIComponent(id)}${aq(id)}`, { method: 'PATCH', headers: source ? { ...J, 'X-Wizard-Archive-Source': source } : J, body: JSON.stringify({ archived: false }) });
         writeRestored({ ...readRestored(), [id]: at });
       }).then(ok => {
         // Undo / Restore brings back the waiting record its archive took (wizard-ux issue 1928).

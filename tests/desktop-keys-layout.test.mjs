@@ -105,7 +105,7 @@ test('plain ⌥←/⌥→ never act on a chat; standard ⌥Z stays Back and no h
   // ⌥X Resolve goes to the open chat's own action
   const c = { id: 'c1', app: 'chats', thread: 't1' };
   const x = desktopKeys({ focused: () => c, winEl: () => ({ querySelector: q => (q === '[data-chact="resolve"]' ? {} : null) }) }); x.key('KeyX');
-  assert.deepEqual(x.calls.filter(k => k[0] === 'CHATS.threadAct'), [['CHATS.threadAct', 'c1', 't1', 'resolve']]);
+  assert.deepEqual(JSON.parse(JSON.stringify(x.calls.filter(k => k[0] === 'CHATS.threadAct'))), [['CHATS.threadAct', 'c1', 't1', 'resolve', { source: 'owner-key' }]]);
   assert.doesNotMatch(js, /\['\[data-chact="(?:done|snooze)"\]', '[←→]'/);
 });
 

@@ -279,16 +279,20 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
       : `Typed tasks open a chat until Wizard guesses ${Math.round(t.need * 100)}% of ${t.min} right: ${t.matched} of ${t.judged} so far${pct}.`;
     return `<p class="ch-st-typed" data-part="typed-routing" data-on="${t.on ? '1' : '0'}">${esc(line)}</p>`;
   }
+  /* Sent leaves archived chats out (a thread is in one list), so it says where they are, with the way there (wizard-ux
+   * issue 2179; James, 30 Nov 2026: "now I can't find that thread in my inbox or sent box"). sentClick's
+   * [data-chtgarch] opens the Archived list. */
+  const ST_ARCH = '<p class="ch-st-arch" data-part="sent-archived">Archived chats aren’t listed here. <button type="button" class="ch-st-arch-b" data-chtgarch>Open Archived</button></p>';
   function stBody(st) {
     const groups = stGroups(st), typed = stTyped(st);
-    if (!groups.length) return typed + (st.rows.length ? '<div class="ch-empty">Nothing here now. What you sent that needs you is in Inbox.</div>' : '<div class="ch-empty">Nothing sent yet. What you say to the orb, start in a new chat or reply in a thread shows here.</div>');
+    if (!groups.length) return typed + (st.rows.length ? '<div class="ch-empty">Nothing here now. What you sent that needs you is in Inbox.</div>' : '<div class="ch-empty">Nothing sent yet. What you say to the orb, start in a new chat or reply in a thread shows here.</div>') + ST_ARCH;
     const sec = (k, label, list) => {
       if (!list.length) return '';
       const open = chatVars.secOpen?.[k] !== false;
       return `<section class="ch-sec ch-act ch-ib ch-sr ch-st${open ? ' open' : ''}" data-sec="${k}"><button class="ch-sec-h" data-sectoggle="${k}" aria-expanded="${open}"><span>${label}</span><small>${list.length}</small><i aria-hidden="true"></i></button>${open ? `<div class="ch-sec-b">${list.map(stRow).join('')}</div>` : ''}</section>`;
     };
     return typed + sec('sentWorking', 'Working', groups.filter(g => g.working)) + sec('sentProcessed', 'Processed', groups.filter(g => !g.working))
-      + (st.next ? '<button type="button" class="ch-more" data-chsentmore>Show older</button>' : '');
+      + (st.next ? '<button type="button" class="ch-more" data-chsentmore>Show older</button>' : '') + ST_ARCH;
   }
   // "Sent from you": the thread's sends, newest first, and the corrections for the newest one that went somewhere.
   function stSendsHtml(key, fixes = true) {
