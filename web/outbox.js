@@ -389,7 +389,7 @@
   }
   async function uploadAudio(it) {
     const ext = /wav/.test(it.audioType) ? 'wav' : /mp4|m4a/.test(it.audioType) ? 'm4a' : /ogg/.test(it.audioType) ? 'ogg' : /aac/.test(it.audioType) ? 'aac' : 'webm';
-    const name = `wizard-voice-${new Date(it.createdAt).toISOString().replace(/[:.]/g, '-')}.${ext}`;
+    const name = `wizard-voice-${new Date(it.createdAt).toISOString().replace(/[:.]/g, '-')}${it.nativeVia ? `-${it.nativeVia}-${it.nativeMs || 0}ms` : ''}.${ext}`;
     const body = await (await readAudio(it)).arrayBuffer(); // finite in-memory bytes, never a device-backed Blob stream
     const r = await call('/wizard/files/upload', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream', 'X-Wizard-Filename': name, 'X-Wizard-Mime': it.audioType || 'audio/webm' }, body });
     const f = (await r.json()).file || {};
@@ -783,7 +783,9 @@
       text: String(o.text || '').trim(), typed: o.audio && !String(o.text || '').trim() ? String(o.typed || '').trim() : '', instructions: o.instructions || '', files: (o.files || []).map(f => ({ ...f })),
       retryRunId: typeof o.retryRunId === 'string' ? o.retryRunId : '',
       audio: o.audio || null, audioType: o.audio?.type || '', model: o.model || '', provider: o.provider || '',
-      pendingBlobs: keepPending(o.files), sealKey: o.sealKey || '', nativeId: o.nativeId || '', agent: o.agent || '', wid: o.wid || '', how: o.how || '', intent: o.intent || 'message', deliveryRequested: false, source: o.source || 'chat', title: String(o.text || o.typed || '').slice(0, 60), durable: false,
+      pendingBlobs: keepPending(o.files), sealKey: o.sealKey || '', nativeId: o.nativeId || '',
+      // Why Android's recorder ended the take and how long it ran (wizard-ux issue 2175): carried in the voice file's name.
+      ...(o.nativeId && /^[a-z][a-z-]{0,23}$/.test(o.nativeVia || '') ? { nativeVia: o.nativeVia, nativeMs: Math.max(0, Math.round(Number(o.nativeMs) || 0)) } : {}), agent: o.agent || '', wid: o.wid || '', how: o.how || '', intent: o.intent || 'message', deliveryRequested: false, source: o.source || 'chat', title: String(o.text || o.typed || '').slice(0, 60), durable: false,
       ...(o.dump === true ? { dump: true } : {}),
       // The route's answer the phone already has for this take (private routing, wizard-ux issue 1804): never asked twice.
       ...(o.dump === true && o.routed?.cmd ? { routed: { cmd: o.routed.cmd, sent_id: o.routed.sent_id || '' } } : {}),
