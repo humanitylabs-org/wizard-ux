@@ -202,6 +202,7 @@ Settings › Appearance › Try new features lists unfinished features to try, A
 - **Repair the agent's Wizard connection**: Failing app tools: `wizard link` restores the token; `wizard doctor` checks it.
 - **Reply buttons on the folded reply**: A folded reply shows its quick reply buttons under its summary.
 - **Search icon**: Search is an icon.
+- **Selected tab capsule**: Phone: tab capsule.
 - **Send and go**: On desktop, sending opens a fresh chat.
 - **Settings pages and Home cards**: Plain Settings pages; Home shows the cards you pin.
 - **Share feature counts**: Sends features you tried and your thumbs, plus a random box id.

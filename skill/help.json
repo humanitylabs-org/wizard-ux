@@ -449,6 +449,10 @@
       "help": "Desktop: ‹ back to the linked-from thread.",
       "where": "Settings › Appearance › Try new features › Back to the thread you came from"
     },
+    "wizard/phone-bar-capsule": {
+      "help": "Phone: tab capsule.",
+      "where": "Settings › Appearance › Try new features › Selected tab capsule"
+    },
     "wizard/phone-chat-bar": {
       "help": "Phone: no titles.",
       "where": "Settings › Appearance › Try new features › AI and Humans bar"
