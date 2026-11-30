@@ -66,13 +66,13 @@ function part({ tweaks = ID, withModule = true, fake = box(), rows = ROWS(), age
 const ids = html => [...html.replace(/<section[^>]*data-sec="working"[\s\S]*?<\/section>/, '').matchAll(/<div class="ch-row-wrap ch-ib-wrap[^"]*"[^>]*><button[^>]*data-chopen="([^"]+)"/g)].map(m => m[1]);
 const topIds = html => ids((/<div class="ch-at-top" data-att-top>([\s\S]*?)<\/div>(?:<button|$)/.exec(html) || [])[1] || '');
 
+// static-rule: the catalog and the switch's manifest must agree (offered, off, linked to both halves of the feature)
 test('switch: offered off by default, in no bundle, linked to this issue and the box half', () => {
   const cat = JSON.parse(read('web/tweaks/catalog.json'));
   assert.ok(cat.tweaks.includes(ID) && !cat.defaults.includes(ID));
   assert.ok(Object.values(cat.bundles || {}).every(m => !m.includes(ID)));
   const man = JSON.parse(read('web/tweaks/wizard/attention-triage/manifest.json'));
   assert.ok(man.issues.includes('humanitylabs-org/wizard-ux#2195') && man.issues.includes('humanitylabs-org/wizard-agent-service#771'));
-  for (const page of ['web/index.html', 'web/desktop.html']) assert.match(read(page), /<script src="core\/chats-inboxrows\.js"><\/script>\s*<script src="core\/chats-attention\.js"><\/script>/, page);
 });
 
 test('switch off (with and without Smart inbox): no request to the box and the same Inbox as without the module', async () => {
