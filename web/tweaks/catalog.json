@@ -58,6 +58,7 @@
     "wizard/phone-chat-bar",
     "wizard/mark-done-archives",
     "wizard/human-handoff",
+    "wizard/hermes-promotion-updates",
     "wizard/settings-home"
   ],
   "defaults": [],

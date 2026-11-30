@@ -513,6 +513,10 @@
       "where": "Settings › Appearance › Try new features › Agent does Google setup",
       "help": "You sign in on your phone."
     },
+    "wizard/hermes-promotion-updates": {
+      "help": "The agent engine moves too.",
+      "where": "Settings › Appearance › Try new features › Updates bring approved Hermes"
+    },
     "wizard/tg-list-header": {
       "help": "Catch me up, Archived, search up top.",
       "where": "Settings › Appearance › Try new features › Chats header like TG style"
