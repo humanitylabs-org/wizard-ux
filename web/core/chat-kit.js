@@ -721,10 +721,14 @@
    * paste it formatted, and readable text/plain (bullets, no # or **) for apps that only take plain text.
    * The HTML is rebuilt from the Markdown with every class, style and control stripped, so dark-mode
    * colours and Copy/Share buttons never reach the pasted email. */
-  const RICH_KEEP = { A: ['href'], OL: ['start'], TD: ['colspan', 'rowspan'], TH: ['colspan', 'rowspan'] };
+  const RICH_KEEP = { A: ['href'], OL: ['start'], LI: ['value'], TD: ['colspan', 'rowspan'], TH: ['colspan', 'rowspan'] };
   function richParts(src) {
     const box = document.createElement('div');
     box.innerHTML = md(String(src ?? ''));
+    return richBox(box, String(src ?? ''));
+  }
+  // The clipboard pair for rendered message markup in `box` (detached; it is rewritten in place).
+  function richBox(box, fallback) {
     box.querySelectorAll('button, .code-h, .quote-actions, script, style, img, video, audio, svg, iframe').forEach(e => e.remove());
     box.querySelectorAll('div.tbl, div.code').forEach(d => d.replaceWith(...d.childNodes));
     for (const el of box.querySelectorAll('*')) {
@@ -742,7 +746,9 @@
     // markers, so the HTML carries "1. " / "• " as text inside plain blocks, never <ol>/<ul>.
     const marker = li => {
       const list = li.parentElement, ordered = list?.tagName === 'OL';
-      const n = ordered ? (+list.getAttribute('start') || 1) + [...list.children].indexOf(li) : 0;
+      // A selected item carries its number from the message (value), so a selection from item 2 copies "2. ".
+      const v = li.getAttribute('value');
+      const n = ordered ? (v !== null && v !== '' && isFinite(+v) ? +v : (+list.getAttribute('start') || 1) + [...list.children].indexOf(li)) : 0;
       return ordered ? `${n}. ` : '• ';
     };
     // Loose list items wrap their text in <p>: the marker goes inside it so it stays on the same line.
@@ -769,7 +775,47 @@
     let text = '';
     try { text = plainBox.innerText; } finally { plainBox.remove(); }
     text = text.replace(/\n{3,}/g, '\n\n').trim();
-    return { html, text: text || String(src ?? '') };
+    return { html, text: text || fallback };
+  }
+  /* Rich copy of a SELECTED part of a message (wizard-ux#2180: a selected numbered list pasted without its 1. 2. 3.).
+   * Chrome's Selection.toString() leaves out CSS list markers, so the selection menu's Copy / Share / Quote and Ctrl+C
+   * lost them. This copies only the selected, visible part of the rendered message, gives every selected list item its
+   * own number from the message (its place in its list + start) or a bullet, then cleans it like the message Copy. */
+  function selectionParts(range) {
+    if (!range || range.collapsed) return null;
+    const fallback = String(range).replace(/\u00a0/g, ' ').trim();
+    const root = range.commonAncestorContainer, top = root.nodeType === 1 ? root : root.parentElement;
+    if (!top) return null;
+    const shown = el => {
+      try { if (typeof el.checkVisibility === 'function') return el.checkVisibility({ visibilityProperty: true }); } catch (_) {}
+      const cs = getComputedStyle(el); return cs.display !== 'none' && cs.visibility !== 'hidden';
+    };
+    const number = li => {
+      const list = li.parentElement; if (list?.tagName !== 'OL') return null;
+      if (li.hasAttribute('value') && isFinite(+li.getAttribute('value'))) return +li.getAttribute('value');
+      return (+list.getAttribute('start') || 1) + [...list.children].filter(e => e.tagName === 'LI').indexOf(li);
+    };
+    const copyInto = (node, out) => {
+      for (const ch of node.childNodes) {
+        if (!range.intersectsNode(ch)) continue;
+        if (ch.nodeType === 3) {
+          const a = ch === range.startContainer ? range.startOffset : 0, b = ch === range.endContainer ? range.endOffset : ch.data.length;
+          if (b > a) out.appendChild(document.createTextNode(ch.data.slice(a, b)));
+        } else if (ch.nodeType === 1 && shown(ch)) {
+          const c = ch.cloneNode(false);
+          if (ch.tagName === 'LI') { c.removeAttribute('value'); const n = number(ch); if (n !== null) c.setAttribute('value', String(n)); }
+          out.appendChild(c); copyInto(ch, c);
+        }
+      }
+    };
+    const box = document.createElement('div');
+    // The selection lies inside one list: keep that list (its kind and start) around the selected items.
+    const holder = top.tagName === 'OL' || top.tagName === 'UL' ? box.appendChild(top.cloneNode(false)) : box;
+    copyInto(top, holder);
+    // An item the selection only touches at its edge (a drag that starts at the end of the line above) adds no marker.
+    for (const li of [...box.querySelectorAll('li')].reverse()) if (!li.textContent.trim()) li.remove();
+    const parts = richBox(box, fallback);
+    return { html: parts.html, text: parts.text.replace(/\u00a0/g, ' ') || fallback };
   }
   // One synchronous copy event carries both flavours; works in Android WebView and desktop browsers
   // (the Async Clipboard API's text/html support varies). Falls back to async write, then plain text.
@@ -795,6 +841,9 @@
   async function copyRich(src) {
     let parts;
     try { parts = richParts(src); } catch (_) { return copyText(src); }
+    return copyParts(parts);
+  }
+  async function copyParts(parts) {
     if (copyFormats(parts.html, parts.text)) return true;
     try {
       if (navigator.clipboard?.write && window.ClipboardItem) {
@@ -1449,5 +1498,5 @@
     return action && (choices.length || it.kind === 'clarify') ? { kind: it.kind || 'approval', requestId: str(it.prompt_id, it.request_id, it.id) || undefined, generation: canonical ? it.execution_generation : undefined, action, choices, ...closes } : null;
   }
 
-  window.WosChat = { K, reply, esc, homePath, isHomeUrl, parseRows, helm, imagesOf, chipFiles, tweakIds, actionIds, choiceList, buttonGroups, buttonsText, tapsOf, tapLine, RB_TOKEN, md, inline, time, drafts, copyText, copyRich, richParts, bindSharePress, sharePayload, shareText, shareAssistantText, shareFile, saveFile, download: save, viewer, normalizeApproval, friendlyChoice, choiceReceipt };
+  window.WosChat = { K, reply, esc, homePath, isHomeUrl, parseRows, helm, imagesOf, chipFiles, tweakIds, actionIds, choiceList, buttonGroups, buttonsText, tapsOf, tapLine, RB_TOKEN, md, inline, time, drafts, copyText, copyRich, copyParts, richParts, selectionParts, bindSharePress, sharePayload, shareText, shareAssistantText, shareFile, saveFile, download: save, viewer, normalizeApproval, friendlyChoice, choiceReceipt };
 })();
