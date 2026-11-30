@@ -1364,6 +1364,8 @@
     CANCELLING.add(sid); resync(); L.emit();
     try {
       const at = Date.now(), p = PEND.get(sid), tapped = TAPS.has(sid);
+      // Reply-button taps still waiting for the reply's other groups (core/action-cards.js, issue 2149) never go.
+      let dropped = false; try { dropped = !!window.WosActionCards?.replyCancel?.(sid); } catch (_) {}
       // A run already known is stopped at once, never after the withdrawals (a steer still in flight answers late).
       const known = [...new Set([runId, p?.runId].filter(Boolean))];
       const stops = known.map(id => L.stop(id, sid).then(() => null, e => e)); // settled here, thrown below
@@ -1373,7 +1375,7 @@
       const failed = (await Promise.all([...stops, ...later.map(id => L.stop(id, sid).then(() => null, e => e))])).find(Boolean);
       if (failed) throw failed;
       const runIds = [...known, ...later];
-      return { outcome: runIds.length ? 'stopped' : w.items.length || tapped ? 'cancelled' : 'none', runIds, items: w.items };
+      return { outcome: runIds.length ? 'stopped' : w.items.length || tapped || dropped ? 'cancelled' : 'none', runIds, items: w.items };
     } finally { CANCELLING.delete(sid); resync(); L.emit(); }
   };
   const resync = () => { const OB = window.WosOutbox; if (OB && syncPending(OB)) L.emit(); };

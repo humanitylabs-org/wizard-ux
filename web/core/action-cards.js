@@ -393,9 +393,18 @@
     ctx.repaint?.();
     return true;
   }
+  // Stop on the thread (live.js cancelSend) while taps wait in the batch: they never go, and the buttons show what the
+  // agent really has. Taps already handed to the outbox are withdrawn there. Returns true when taps were dropped.
+  function rbCancel(sid) {
+    sid = String(sid || ''); const b = rbBatch.get(sid); if (!b) return false;
+    clearTimeout(b.t); rbBatch.delete(sid);
+    for (const t of b.taps) { const k = rbKey(sid, t.message, t.group); if (rbLocal.get(k)?.at === t.at) rbLocal.delete(k); }
+    try { b.repaint?.(); } catch (_) {}
+    return b.taps.length > 0;
+  }
   // Leaving the page sends what is waiting at once (the outbox keeps it if the network is gone).
   try { window.addEventListener('pagehide', () => { for (const sid of [...rbBatch.keys()]) void rbFlush(sid); }); } catch (_) {}
   window.WosActionCards = Object.freeze({ SCHEMA, html, paint, tap, keys: keysOf, normalize: norm, _cards: cards,
-    replyHtml: rbHtml, replyPicks: rbPicks, replyTap: rbTap, replyFlush: rbFlush, replyMessage: rbMessage, tapLinesHtml: rbLinesHtml, replyWaitHtml: rbWaitHtml,
+    replyHtml: rbHtml, replyPicks: rbPicks, replyTap: rbTap, replyFlush: rbFlush, replyMessage: rbMessage, tapLinesHtml: rbLinesHtml, replyWaitHtml: rbWaitHtml, replyCancel: rbCancel,
     ACTIONS_SWITCH: RA_SWITCH, actionsOn: raOn, actionsRead: raRead, _actions: raThreads });
 })();

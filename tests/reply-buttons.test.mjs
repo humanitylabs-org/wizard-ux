@@ -149,6 +149,23 @@ test('taps: changing a group inside the window keeps only the last pick; the bat
   assert.deepEqual(clone(KIT.tapsOf(sent[0]).taps).map(t => t.button), ['drop-this']);
 });
 
+test('taps: Stop on the thread (live.js cancelSend) drops taps still waiting; they never go and the pick comes back off', async () => {
+  const { KIT, AC } = world(), sent = [], painted = [];
+  const ctx = { sid: 's10', send: async text => { sent.push(text); return { id: 'ob' }; }, repaint: () => painted.push(1) };
+  AC.replyTap(onScreen('41', ['Ship desks', 'Workout'])('Ship desks', 'go-for-it', 'Go for it'), ctx);
+  assert.equal(AC.replyCancel('s10'), true, 'a waiting tap was dropped');
+  assert.equal(painted.length, 2, 'repainted on the Stop');
+  assert.equal(AC.replyWaitHtml('s10', []), '');
+  const [tn] = KIT.parseRows(rows(REPLY));
+  assert.doesNotMatch(AC.replyHtml(tn.a.btext, tn.a.buttons, md, AC.replyPicks([tn], 's10')), /aria-pressed="true"/);
+  await new Promise(r => setTimeout(r, 1200));
+  assert.equal(sent.length, 0, 'never sent');
+  assert.equal(AC.replyCancel('s10'), false, 'nothing waiting');
+  const live = read('web/live.js'), stop = live.slice(live.indexOf('L.cancelSend = async'), live.indexOf('const resync ='));
+  assert.match(stop, /WosActionCards\?\.replyCancel\?\.\(sid\)/, 'live.js cancelSend drops the waiting taps');
+  assert.match(stop, /tapped \|\| dropped \? 'cancelled'/, 'and reports them as cancelled');
+});
+
 test('history: the picked state comes back on reload and on a second device; locked once the agent answered', () => {
   const tapMsg = AC0 => AC0.replyMessage([{ thread: 's3', message: '41', group: 'Workout', button: 'done', label: 'Done' }]);
   const a = world(), b = world(); // two devices, one history

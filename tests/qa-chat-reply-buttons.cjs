@@ -166,6 +166,14 @@ const reopen = async (page, phone, sid) => { await openThread(page, phone, sid);
         await page.screenshot({ path: path.join(out, stem + '-asks.png') });
         if (EXPECT !== 'broken' && SWITCH === 'on') {
           assert.deepEqual(entry.asks.map(a => [a.group, a.caption, a.above]), [['Smart inbox switch', 'Smart inbox switch', true], ['Typed messages go quiet', 'Typed messages go quiet', true]], 'each row names its ask above its buttons: ' + JSON.stringify(entry.asks));
+          // Issue 2149: Stop on the thread while a tap waits for the reply's other group: the tap never goes.
+          await groupBtn(page, 'Smart inbox switch', 'Approve').click();
+          assert.equal((await picks(page))['Smart inbox switch'], '✓ Approve*|Decline', 'picked on its frame');
+          entry.stopped = await page.evaluate(() => window.WizLive.cancelSend('qa-rb-asks').then(r => r.outcome));
+          assert.equal(entry.stopped, 'cancelled', 'Stop takes the waiting tap back');
+          await nap(1500);
+          assert.equal(box.runs.length, 0, 'a stopped tap is never sent');
+          assert.equal((await picks(page))['Smart inbox switch'], 'Approve|Decline', 'the buttons show what the agent has');
           await groupBtn(page, 'Typed messages go quiet', 'Decline').click();
           assert.equal(await page.locator('.ch-thread .ch-rb.picked .ch-rb-ask').filter({ visible: true }).innerText(), 'Typed messages go quiet', 'picked keeps its caption');
           assert.equal((await picks(page))['Typed messages go quiet'], 'Approve|✓ Decline*');
