@@ -8,6 +8,11 @@
 //   order, the thread's archived / attention / deferred / read state, Ready count and badges are identical and the only
 //   writes are the vote's; a reload and a second device show ✓ Noted; a new agent turn gets a fresh footer.
 //   QA_SWITCH=off: no footer and no vote request.
+// Issue 2182 (same switch): the vote moves the thread. Didn't need me takes an Inbox thread to Sent at once (out of the
+//   Inbox ids, rows and count; the open thread stays open, the words read ✓ Moved to Sent), Should've notified me brings
+//   a Sent thread to Inbox (✓ Moved to Inbox); a second tap puts it back; a second device shows the move after its list
+//   read (GET /wizard/v1/attention-votes); the thread's archived / attention / snooze / read state never changes, and
+//   Archive on a moved thread archives it.
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
 const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
@@ -71,7 +76,7 @@ const report = { origin, web, switch: SW ? 'on' : 'off', cases: [] };
             if (vm) {
               const sid = decodeURIComponent(vm[1]); if (!THREADS[sid]) return r.fulfill({ status: 404, json: { error: 'unknown_thread' } });
               const t = VOTES.get(sid) || new Map(); VOTES.set(sid, t);
-              if (method === 'PUT') { const b = q.postDataJSON() || {}; entry.votes.push({ method, sid, ...b }); if (!['needed', 'not_needed'].includes(b.vote)) return r.fulfill({ status: 400, json: { error: 'bad_vote' } }); t.set(b.turn, b); return r.fulfill({ json: { vote: { thread_id: sid, ...b } } }); }
+              if (method === 'PUT') { const b = q.postDataJSON() || {}; entry.votes.push({ method, sid, ...b }); if (!['needed', 'not_needed'].includes(b.vote)) return r.fulfill({ status: 400, json: { error: 'bad_vote' } }); const v = { ...b, at: Date.now() }; t.set(b.turn, v); return r.fulfill({ json: { vote: { thread_id: sid, ...v } } }); }
               if (method === 'DELETE') { const turn = u.searchParams.get('turn'); entry.votes.push({ method, sid, turn }); t.delete(turn); return r.fulfill({ json: { ok: true } }); }
             }
             if (method === 'PUT' && p === '/wizard/thread-seen') return r.fulfill({ json: { ok: true, state: q.postDataJSON() } });
@@ -90,6 +95,8 @@ const report = { origin, web, switch: SW ? 'on' : 'off', cases: [] };
             if (fs.existsSync(abs) && fs.statSync(abs).isFile()) return r.fulfill({ path: abs });
             return r.fulfill({ status: 404, body: 'No synthetic static asset' });
           }
+          // Every thread's newest vote (issue 2182; wizard-agent-service's list route).
+          if (p === '/wizard/v1/attention-votes') { entry.listReads = (entry.listReads || 0) + 1; const snapshot = { votes: [...VOTES].map(([sid, t]) => [...t.values()].sort((a, b) => b.at - a.at)[0] && { thread_id: sid, ...[...t.values()].sort((a, b) => b.at - a.at)[0] }).filter(Boolean) }; await nap(400); return r.fulfill({ json: snapshot }); } // a box answers after the box state it read (a slow read lands after a tap's save)
           const vg = /^\/wizard\/v1\/attention-votes\/([^/]+)$/.exec(p);
           if (vg) { entry.voteReads = (entry.voteReads || 0) + 1; const sid = decodeURIComponent(vg[1]); return r.fulfill({ json: { votes: [...(VOTES.get(sid) || new Map()).values()] } }); }
           if (p === '/wizard/v1/boomerangs') return r.fulfill({ json: { reminders: [] } });
@@ -166,6 +173,7 @@ const report = { origin, web, switch: SW ? 'on' : 'off', cases: [] };
         if (!SW) {
           for (const [sid, words] of [['qa-urgent', 'plumber can come'], ['qa-read', 'Tomatoes by the wall']]) { await open(sid, words); assert.equal(await foot(), null, 'switch off: no vote line on ' + sid); }
           await shot('off-sent-thread');
+          if (phone) { await back(page); await nap(800); await shot('off-inbox-list'); }
           assert.equal(entry.voteReads || 0, 0, 'switch off: the votes are never read');
           assert.equal(entry.votes.length, 0, 'switch off: nothing voted');
         } else {
@@ -185,32 +193,64 @@ const report = { origin, web, switch: SW ? 'on' : 'off', cases: [] };
           // No interference: before, after a vote, after taking it back.
           const w0 = nonVoteWrites().length, s0 = await snap('qa-urgent');
           const btn = page.locator('.ch-thread .ch-avote-b').filter({ visible: true }).first();
+          // Read it the way people do first (issue 2182 tester: past the 15 s vote-list read, the tap's own list read raced
+          // the save), then tap: the move must be there within a second.
+          await nap(Number(process.env.QA_READ_MS ?? 16000));
           await btn.click(); await nap(900);
           const f1 = await foot(); entry.noted = f1; await shot('3-inbox-noted');
-          assert.equal(f1.text, '✓ Noted'); assert.equal(f1.pressed, 'true'); assert.equal(f1.color, f1.accent, 'accent colour when noted');
+          assert.equal(f1.text, '✓ Moved to Sent'); assert.equal(f1.pressed, 'true'); assert.equal(f1.color, f1.accent, 'accent colour when noted');
           assert.equal(f1.y, f0.y, 'no jump: the line stays where it was');
+          // Issue 2182: it left Inbox (ids, rows, count) for Sent; the thread itself and its state are untouched.
           const s1 = await snap('qa-urgent');
-          assert.deepEqual(s1, s0, 'a vote changes nothing about the thread or the lists');
+          entry.moved = { inboxBefore: s0.inbox.includes('qa-urgent'), inboxAfter: s1.inbox.includes('qa-urgent'), readyBefore: s0.ready, readyAfter: s1.ready, rowAfter: s1.rows.includes('qa-urgent') };
+          assert.ok(s0.inbox.includes('qa-urgent') && !s1.inbox.includes('qa-urgent'), 'moved out of Inbox ' + JSON.stringify(entry.moved));
+          assert.equal(s1.ready, s0.ready - 1, 'the Inbox count drops by one');
+          assert.ok(!s1.rows.includes('qa-urgent'), 'its Inbox row is gone');
+          assert.deepEqual(s1.sess, s0.sess, 'archived, snooze, attention (needs you stays), status, read state: unchanged');
+          assert.deepEqual(s1.inbox, s0.inbox.filter(x => x !== 'qa-urgent'), 'no other thread moves');
+          assert.ok(await page.locator('.ch-thread').filter({ visible: true }).first().getByText('plumber can come').first().isVisible(), 'the open thread stays open');
+          entry.inSent = await page.evaluate(() => { const L = window.WizLive, M = window.WizChatsListModel, ids = window.WizCore.inboxIds(); return M.sentRest(L.sessions, ids, new Set(), {}).some(g => g.thread === 'qa-urgent'); });
+          assert.ok(entry.inSent, 'listed in Sent');
+          if (phone) {
+            // The lists behind it, as a person goes back: no plumber row in Inbox, and it is in the Sent tab.
+            await back(page); await nap(800); await shot('3a-inbox-list-after-move');
+            entry.inboxRowAfter = await page.locator('.ch-list [data-chopen="qa-urgent"]').filter({ visible: true }).count();
+            // Sent sits behind the Inbox title's menu on the phone: the same data-chtab tap the menu makes.
+            const tabTo = async k => { await page.getByRole('button', { name: /^(Inbox|Sent)\b/ }).filter({ visible: true }).first().click(); await nap(700); await page.getByText(k === 'sent' ? 'Sent' : 'Inbox', { exact: true }).filter({ visible: true }).last().click(); return true; };
+            assert.ok(await tabTo('sent'), 'a Sent tab'); await nap(1200); await shot('3b-sent-tab-after-move');
+            entry.sentRowAfter = await page.locator('[data-chopen="qa-urgent"], [data-chsent="qa-urgent"]').filter({ visible: true }).count();
+            await tabTo('inbox'); await nap(800);
+            assert.equal(entry.inboxRowAfter, 0, 'no Inbox row after the move');
+            await open('qa-urgent', 'plumber can come');
+          }
           assert.deepEqual(entry.votes.at(-1), { method: 'PUT', sid: 'qa-urgent', turn: entry.votes.at(-1).turn, vote: 'not_needed', shown_in: 'inbox' });
           await btn.click(); await nap(900);
           assert.equal((await foot()).text, 'Didn’t need me', 'the second tap takes it back'); assert.equal(entry.votes.at(-1).method, 'DELETE');
-          assert.deepEqual(await snap('qa-urgent'), s0, 'taking it back changes nothing either');
+          assert.deepEqual(await snap('qa-urgent'), s0, 'taking it back puts it back where the rule had it');
           // Keyboard: Enter votes, Space takes it back.
           const v0 = entry.votes.length;
           await btn.focus(); await page.keyboard.press('Enter'); await nap(700); entry.kbdOn = (await foot()).text;
           await page.keyboard.press('Space'); await nap(700); entry.kbdOff = (await foot()).text;
           entry.kbdVotes = entry.votes.slice(v0).map(v => v.method);
-          assert.deepEqual([entry.kbdOn, entry.kbdOff], ['✓ Noted', 'Didn’t need me'], 'Enter and Space toggle');
+          assert.deepEqual([entry.kbdOn, entry.kbdOff], ['✓ Moved to Sent', 'Didn’t need me'], 'Enter and Space toggle');
           assert.deepEqual(entry.kbdVotes, ['PUT', 'DELETE'], 'each key press saves on the box');
           assert.equal(nonVoteWrites().length, w0, 'no other write: ' + JSON.stringify(nonVoteWrites().slice(w0)));
           // Vote on the Sent thread too, then reload: ✓ Noted from the box; and on a second device.
-          await open('qa-read', 'Tomatoes by the wall'); await page.locator('.ch-thread .ch-avote-b').filter({ visible: true }).first().click(); await nap(900);
+          await open('qa-read', 'Tomatoes by the wall'); const r0 = await snap('qa-read'); await page.locator('.ch-thread .ch-avote-b').filter({ visible: true }).first().click(); await nap(900);
           assert.deepEqual([entry.votes.at(-1).vote, entry.votes.at(-1).shown_in], ['needed', 'sent']);
+          const r1 = await snap('qa-read'); entry.toInbox = { before: r0.inbox.includes('qa-read'), after: r1.inbox.includes('qa-read'), text: (await foot())?.text, ready: [r0.ready, r1.ready] };
+          assert.deepEqual([entry.toInbox.before, entry.toInbox.after, entry.toInbox.text], [false, true, '✓ Moved to Inbox'], 'Should’ve notified me brings it to Inbox ' + JSON.stringify(entry.toInbox));
+          assert.deepEqual(r1.sess, r0.sess, 'its own state unchanged'); await shot('4-sent-moved-to-inbox');
           await page.evaluate(() => sessionStorage.removeItem('qaBoot'));
           await page.reload(); await boot(page); await open('qa-read', 'Tomatoes by the wall');
-          entry.afterReload = (await foot())?.text; assert.equal(entry.afterReload, '✓ Noted', 'kept after a reload');
-          const other = await context.newPage(); other.on('pageerror', e => entry.errors.push(e.message)); await boot(other); await open('qa-read', 'Tomatoes by the wall', other);
-          entry.secondDevice = (await foot(other))?.text; assert.equal(entry.secondDevice, '✓ Noted', 'shown on a second device'); await other.close();
+          entry.afterReload = (await foot())?.text; assert.equal(entry.afterReload, '✓ Moved to Inbox', 'kept after a reload');
+          assert.ok((await snap('qa-read')).inbox.includes('qa-read'), 'still in Inbox after a reload');
+          const other = await context.newPage(); other.on('pageerror', e => entry.errors.push(e.message)); await boot(other);
+          // The second device places it from the list read, before ever opening it.
+          entry.secondDeviceInbox = (await snap('qa-read', other)).inbox.includes('qa-read');
+          assert.ok(entry.secondDeviceInbox, 'a second device lists it in Inbox after its list read');
+          await open('qa-read', 'Tomatoes by the wall', other);
+          entry.secondDevice = (await foot(other))?.text; assert.equal(entry.secondDevice, '✓ Moved to Inbox', 'shown on a second device'); await other.close();
           // A new agent turn: a fresh footer for it, the old vote kept on the box.
           THREADS['qa-read'].msgs.push(['user', 'And the shed?', 120], ['assistant', 'Paint the shed green.', 150]); THREADS['qa-read'].at = Date.now();
           await page.evaluate(() => sessionStorage.removeItem('qaBoot'));
@@ -221,6 +261,23 @@ const report = { origin, web, switch: SW ? 'on' : 'off', cases: [] };
           await page.evaluate(id => window.WosExperience.toggle(id), ID); await nap(1200); entry.flipOff = await foot();
           await page.evaluate(id => window.WosExperience.toggle(id), ID); await nap(1200); entry.flipOn = (await foot())?.text;
           assert.equal(entry.flipOff, null, 'switch flipped off: gone'); assert.ok(entry.flipOn, 'switch back on: shown');
+          entry.newTurnInbox = (await snap('qa-read')).inbox.includes('qa-read');
+          assert.equal(entry.newTurnInbox, false, 'the new reply is placed by the normal rule again (Sent)');
+          // A needs_you thread: Didn't need me moves it to Sent; the stored attention state stays needs_you.
+          await open('qa-needs', 'Tuesday 10:00 or Thursday 16:00'); const n0 = await snap('qa-needs');
+          await page.locator('.ch-thread .ch-avote-b').filter({ visible: true }).first().click(); await nap(900);
+          const n1 = await snap('qa-needs'); entry.needsMoved = { before: n0.inbox.includes('qa-needs'), after: n1.inbox.includes('qa-needs'), attention: n1.sess.attention?.state, text: (await foot())?.text };
+          assert.deepEqual(entry.needsMoved, { before: true, after: false, attention: 'needs_you', text: '✓ Moved to Sent' }, 'needs you moves to Sent and stays needs_you');
+          await shot('5-needs-you-moved-to-sent');
+          // Archive on a moved thread archives it, and the vote never brings it back into a tab.
+          await open('qa-urgent', 'plumber can come'); await page.locator('.ch-thread .ch-avote-b').filter({ visible: true }).first().click(); await nap(900);
+          assert.equal((await snap('qa-urgent')).inbox.includes('qa-urgent'), false, 'moved to Sent');
+          await page.locator('.ch-thread [data-chact="done"]').filter({ visible: true }).first().click(); await nap(1500);
+          entry.archivedMoved = await snap('qa-urgent');
+          assert.equal(entry.archivedMoved.sess.archived, true, 'Archive archives the moved thread');
+          assert.equal(entry.archivedMoved.inbox.includes('qa-urgent'), false, 'not in Inbox');
+          entry.archivedInSent = await page.evaluate(() => { const L = window.WizLive, M = window.WizChatsListModel; return M.sentRest(L.sessions, window.WizCore.inboxIds(), new Set(), {}).some(g => g.thread === 'qa-urgent'); });
+          assert.equal(entry.archivedInSent, false, 'nor in Sent');
         }
         assert.equal(entry.errors.length, 0, 'browser errors: ' + entry.errors.join('; '));
         assert.equal(entry.refused.filter(x => x.reason === 'unexpected-write').length, 0, 'unexpected writes: ' + JSON.stringify(entry.refused));

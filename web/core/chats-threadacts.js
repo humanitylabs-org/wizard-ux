@@ -22,18 +22,45 @@ window.WizCore.headActsHtml = (list, esc = String) => list.length ? `<span class
  * while they put it in Sent (WizChatsListModel.placeOf through WizCore.inboxPlace; Smart inbox off = Inbox). One tap is
  * ✓ Noted, a second takes it back. It only ever calls /wizard/v1/attention-votes/<thread>: never LIVE, a session PATCH or
  * the outbox, so archived, attention, Ready, the Inbox/Sent place, read state, counts and runs cannot move. The vote is
- * the Service's (GET on open), so every device shows ✓ Noted for the same agent turn; a new turn starts fresh. */
+ * the Service's (GET on open), so every device shows ✓ Noted for the same agent turn; a new turn starts fresh.
+ * The vote moves the thread (wizard-ux issue 2182, same switch; James, 30 Nov 2026: "When I mark a thread didn't need
+ * me, it should automatically move it. Likewise, when I mark a thread needed me ... it should move it to the inbox"):
+ * with Smart inbox on, placeVote(s) gives the lists (WizChatsListModel.placeOf's `vote` fact, from inboxPlace) Sent for
+ * a Didn't need me and Inbox for a Should've notified me while the voted turn is still the thread's last agent reply
+ * (no agent reply newer than the vote: the archive hold's own test). Every thread's newest vote comes from the box's
+ * GET /wizard/v1/attention-votes (wizard-agent-service, read every 15 s while the lists ask, like the Sent log), this
+ * device's own tap at once; a box without that route still moves what this device voted or opened. The words after the
+ * tap say where it went (✓ Moved to Sent / Inbox) from the vote itself, never from the tab it is in now. Nothing else is
+ * written: the stored attention state, archive, snooze, read state and Ready stay as they were. */
 window.WizCore.attentionVotes = (() => {
-  const ID = 'wizard/attention-votes', PATH = '/wizard/v1/attention-votes/', FRESH_MS = 30e3, ERR_MS = 3000;
+  const ID = 'wizard/attention-votes', PATH = '/wizard/v1/attention-votes/', FRESH_MS = 30e3, ERR_MS = 3000, LIST_MS = 15e3;
   const LABEL = { not_needed: 'Didn’t need me', needed: 'Should’ve notified me' };
+  const MOVED = { not_needed: '✓ Moved to Sent', needed: '✓ Moved to Inbox' }; // issue 2182
+  const smartOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(/\s+/).includes('wizard/smart-inbox'); } catch (_) { return false; } };
+  const tell = () => { try { window.WizLive?.emit?.(); } catch (_) {} }; // the lists re-place every thread
   const DESC = ', tells Wizard to learn from this';
   const TURN = /^[A-Za-z0-9._:-]{1,128}$/; // the Service's turn id rule (wizard-agent-service issue 746)
   const on = () => { try { return (document.documentElement.dataset.tweaks || '').split(/\s+/).includes(ID); } catch (_) { return false; } };
-  // thread -> { at, read, votes: Map(turn -> vote), busy: Set(turn), err: Map(turn -> until), mine: Map(turn -> { vote, seq }) }
+  // thread -> { at, read, votes: Map(turn -> vote), when: Map(turn -> the box's vote time, ms), busy: Set(turn),
+  //   err: Map(turn -> until), mine: Map(turn -> { vote, seq }) }
   // `mine` is this device's own taps by sequence number: a read that started before a tap can't undo it when it lands.
   const T = new Map();
   let SEQ = 0;
-  const of = sid => { let t = T.get(sid); if (!t) { T.set(sid, t = { at: 0, read: null, votes: new Map(), busy: new Set(), err: new Map(), mine: new Map() }); if (T.size > 200) T.delete(T.keys().next().value); } return t; };
+  const of = sid => { let t = T.get(sid); if (!t) { T.set(sid, t = { at: 0, read: null, votes: new Map(), when: new Map(), busy: new Set(), err: new Map(), mine: new Map() }); if (T.size > 500) T.delete(T.keys().next().value); } return t; };
+  const atOf = v => { const n = Number(v); return Number.isFinite(n) && n > 0 ? n : 0; };
+  // The vote's time from the box; a vote saved without one (a box older than wizard-agent-service issue 746's `at`) is
+  // dated by its turn when the turn is a time (at:<ms>), so it still holds until the agent writes after that turn.
+  const voteAt = (v, turn) => atOf(v?.at) || atOf(/^at:([0-9.]+)$/.exec(String(turn))?.[1]);
+  // One read's answer for a thread (turn -> { vote, at }), with this device's taps made after the read started on top.
+  function settle(t, got, seq) {
+    const votes = new Map(), when = new Map();
+    for (const [turn, v] of got) { votes.set(turn, v.vote); when.set(turn, v.at); }
+    // A tap made after this read started (on its way, or saved since) keeps this device's answer over the older read.
+    for (const [turn, m] of t.mine) { if (m.seq < seq && !t.busy.has(turn)) continue; if (m.vote) { votes.set(turn, m.vote); when.set(turn, t.when.get(turn) ?? Infinity); } else { votes.delete(turn); when.delete(turn); } }
+    const same = votes.size === t.votes.size && [...votes].every(([k, v]) => t.votes.get(k) === v);
+    t.votes = votes; t.when = when;
+    return !same;
+  }
   const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   // A routed agent's thread names its agent (?agent=), the way the Service scopes it; the main agent's names none.
   const agentOf = sid => { try { const a = String(window.WizLive?.agentOf?.(sid) || ''); return a === 'hermes' ? '' : a; } catch (_) { return ''; } };
@@ -55,7 +82,7 @@ window.WizCore.attentionVotes = (() => {
       if (!p?.smart) return 'inbox';
       if (W.inboxIds?.()?.has(s.id)) return 'inbox';
       // Archived or snoozed threads are in no tab: the rule itself says where it would be.
-      if ((s.archived || s.deferred) && M?.placeOf) return M.placeOf(s, p.sent?.get?.(s.id), { needs: x => x?.attention?.state === 'needs_you', smart: true, pinned: p.pinned }) === 'inbox' ? 'inbox' : 'sent';
+      if ((s.archived || s.deferred) && M?.placeOf) return M.placeOf(s, p.sent?.get?.(s.id), { needs: x => x?.attention?.state === 'needs_you', smart: true, pinned: p.pinned, vote: p.vote }) === 'inbox' ? 'inbox' : 'sent';
       return 'sent';
     } catch (_) { return 'inbox'; }
   }
@@ -69,18 +96,60 @@ window.WizCore.attentionVotes = (() => {
       .then(r => (r.ok ? r.json() : r.status === 404 ? { votes: [] } : null)).then(d => {
         const list = Array.isArray(d) ? d : Array.isArray(d?.votes) ? d.votes : null;
         if (!list) return;
-        const next = new Map();
-        for (const v of list) { const turn = v?.turn ?? v?.turn_id, vote = v?.vote; if (turn != null && LABEL[vote]) next.set(String(turn), vote); }
-        // A tap made after this read started (on its way, or saved since) keeps this device's answer over the older read.
-        for (const [turn, m] of t.mine) { if (m.seq < seq && !t.busy.has(turn)) continue; if (m.vote) next.set(turn, m.vote); else next.delete(turn); }
-        t.votes = next;
+        const got = new Map();
+        for (const v of list) { const turn = v?.turn ?? v?.turn_id, vote = v?.vote; if (turn != null && LABEL[vote]) got.set(String(turn), { vote, at: voteAt(v, turn) }); }
+        if (settle(t, got, seq) && smartOn()) tell();
       }, () => {}).finally(() => { t.read = null; t.at = Date.now(); paint(sid); });
     return t.read;
+  }
+  /* Every thread's newest vote (issue 2182): GET /wizard/v1/attention-votes, every LIST_MS while the lists ask. A box
+   * without the route (404/405) is `gone`: votes this device made or read on open still move their threads. */
+  const LS = { at: 0, busy: null, gone: false };
+  function readList(force) {
+    if (LS.busy || typeof window.fetch !== 'function' || (!force && (LS.gone || Date.now() - LS.at < LIST_MS))) return LS.busy;
+    LS.at = Date.now();
+    const seq = ++SEQ;
+    LS.busy = window.fetch(PATH.slice(0, -1), { credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' } })
+      .then(r => { if (r.status === 404 || r.status === 405) { LS.gone = true; return null; } return r.ok ? r.json() : null; }).then(d => {
+        const list = Array.isArray(d?.votes) ? d.votes : null;
+        if (!list) return;
+        LS.gone = false;
+        const by = new Map();
+        for (const v of list) {
+          const sid = typeof v?.thread_id === 'string' ? v.thread_id : '', turn = v?.turn ?? v?.turn_id;
+          if (!sid || turn == null || !LABEL[v?.vote] || by.has(sid)) continue;
+          if (String(v.agent || '') !== agentOf(sid)) continue; // another agent's thread of the same id
+          by.set(sid, new Map([[String(turn), { vote: v.vote, at: voteAt(v, turn) }]]));
+        }
+        let moved = false;
+        // A thread the box lists gets its newest vote; one it no longer lists (taken back anywhere) gets none.
+        for (const sid of new Set([...T.keys(), ...by.keys()])) {
+          const t = of(sid); if (t.read) continue; // its own read is on its way and answers in full
+          if (settle(t, by.get(sid) || new Map(), seq)) { moved = true; paint(sid); }
+        }
+        if (moved) tell();
+      }, () => {}).finally(() => { LS.busy = null; });
+    return LS.busy;
+  }
+  // When the thread's agent last wrote, in ms (the list row's last reply; else its preview when that is the agent's).
+  const ms = v => { if (typeof v === 'number') return v > 1e12 ? v : v * 1000; const n = Date.parse(v ?? ''); return Number.isFinite(n) ? n : 0; };
+  const agentAt = s => ms(s?.lastAssistantAt) || (s?.previewRole === 'assistant' ? ms(s?.previewAt) : 0);
+  /* Where the thread's vote puts it (issue 2182): 'sent' (Didn't need me), 'inbox' (Should've notified me), or '' when
+   * there is none, the switch or Smart inbox is off, or the agent replied after the vote (a new turn: the rule decides). */
+  function placeVote(s) {
+    if (!s?.id || !on() || !smartOn()) return '';
+    void readList(false);
+    const t = T.get(s.id); if (!t?.votes.size) return '';
+    let best = null, at = -1;
+    for (const [turn, vote] of t.votes) { const w = t.when.get(turn) ?? Infinity; if (w > at) { at = w; best = vote; } }
+    if (!best || agentAt(s) > at) return '';
+    return best === 'not_needed' ? 'sent' : 'inbox';
   }
   function inner(sid, turn, place) {
     const t = of(sid), noted = t.votes.has(turn), err = (t.err.get(turn) || 0) > Date.now();
     const vote = noted ? t.votes.get(turn) : voteFor(place);
-    const label = err ? 'Couldn’t save' : noted ? '✓ Noted' : LABEL[vote];
+    // Issue 2182: with Smart inbox on the tap moved it, and the words say where (from the vote, not the tab it is in now).
+    const label = err ? 'Couldn’t save' : noted ? (smartOn() ? MOVED[vote] : '✓ Noted') : LABEL[vote];
     return { noted, err, vote, label };
   }
   const did = (sid, turn) => 'avd-' + [...`${sid}\n${turn}`].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7).toString(36);
@@ -95,8 +164,12 @@ window.WizCore.attentionVotes = (() => {
   // Every copy on screen of one thread's footer repaints in place (no thread repaint, no scroll jump).
   function paint(sid) {
     let nodes = []; try { nodes = [...(document.querySelectorAll?.('[data-chvote-sid]') || [])]; } catch (_) {}
+    // Issue 2182: the vote moves the thread, so an unvoted label follows where the lists put it now (a take-back after
+    // a move reads Didn't need me again in Inbox, never the Sent words it was drawn with while moved).
+    let place = ''; try { const s = window.WizLive?.session?.(sid); if (s) place = placeOf(s); } catch (_) {}
     for (const b of nodes) {
       if (b.dataset.chvoteSid !== sid) continue;
+      if (place) b.dataset.chvoteIn = place;
       const st = inner(sid, b.dataset.chvoteTurn, b.dataset.chvoteIn);
       if (b.textContent !== st.label) b.textContent = st.label;
       b.setAttribute('aria-pressed', String(st.noted)); b.dataset.chvote = st.vote;
@@ -109,9 +182,10 @@ window.WizCore.attentionVotes = (() => {
     const t = of(sid); if (t.busy.has(turn)) return true;
     const had = t.votes.has(turn) ? t.votes.get(turn) : null, vote = voteFor(place);
     t.busy.add(turn); t.err.delete(turn);
-    if (had) t.votes.delete(turn); else t.votes.set(turn, vote);
+    const hadAt = t.when.get(turn);
+    if (had) { t.votes.delete(turn); t.when.delete(turn); } else { t.votes.set(turn, vote); t.when.set(turn, Infinity); } // the box's time once saved
     t.mine.set(turn, { vote: had ? null : vote, seq: ++SEQ });
-    paint(sid);
+    paint(sid); if (smartOn()) tell(); // issue 2182: the lists move it on the tap
     let ok = false;
     try {
       // One key per tap: vote, take back, vote again within 10 s is three writes, never the write guard's copy of the first.
@@ -120,10 +194,15 @@ window.WizCore.attentionVotes = (() => {
         ? await window.fetch(url(sid, turn), { method: 'DELETE', credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json', 'Idempotency-Key': key } })
         : await window.fetch(url(sid), { method: 'PUT', credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'Idempotency-Key': key }, body: JSON.stringify({ turn, vote, shown_in: place }) });
       ok = !!r?.ok || (had && r?.status === 404); // a vote already gone is taken back
+      if (ok && !had) { let saved = 0; try { saved = atOf((await r.json())?.vote?.at); } catch (_) {} if (saved && t.votes.get(turn) === vote) t.when.set(turn, saved); }
     } catch (_) {}
     t.busy.delete(turn);
+    // Issue 2182 (tester, desktop): a read that went out while this write was on its way answers with the box as it was
+    // before the write, so only a read started after the write landed may overrule this tap: its sequence moves to now.
+    { const m = t.mine.get(turn); if (m) m.seq = ++SEQ; }
     if (!ok) {
-      if (had) t.votes.set(turn, had); else t.votes.delete(turn);
+      if (had) { t.votes.set(turn, had); t.when.set(turn, hadAt ?? Infinity); } else { t.votes.delete(turn); t.when.delete(turn); }
+      if (smartOn()) tell();
       t.mine.delete(turn); // the box still holds what it held: the next read is the truth again
       t.err.set(turn, Date.now() + ERR_MS);
       setTimeout(() => { if ((t.err.get(turn) || 0) <= Date.now()) { t.err.delete(turn); paint(sid); } }, ERR_MS + 20);
@@ -131,7 +210,7 @@ window.WizCore.attentionVotes = (() => {
     paint(sid);
     return true;
   }
-  return { ID, on, html, tap, read, paint, turnOf, placeOf, LABEL, _state: T };
+  return { ID, on, html, tap, read, readList, placeVote, paint, turnOf, placeOf, LABEL, MOVED, _state: T, _list: LS };
 })();
 window.WizCore.chatsParts.threadacts = function ({ isWorking, LIVE, WORKING_ST }) {
   /* Thread actions: Snooze / Archive on a settled thread with an answer (Close & file retired with Helm).

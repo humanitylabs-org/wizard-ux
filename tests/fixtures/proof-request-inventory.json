@@ -427,7 +427,7 @@
       "status": "not-exercised",
       "source": "web/core/chats-threadacts.js",
       "kind": "write",
-      "note": "Attention votes (wizard-ux issue 2112, switch wizard/attention-votes, off; Service half wizard-agent-service issue 746): GET a thread's votes when an idle thread is open, PUT / DELETE ?turn= on an owner tap of Didn't need me / Should've notified me, only while the switch is on; none of the proof flows turns it on. Refused and collected, never answered, if a flow reaches it. tests/attention-votes.test.mjs and tests/qa-attention-votes.cjs cover it against a fake box."
+      "note": "Attention votes (wizard-ux issue 2112, switch wizard/attention-votes, off; Service half wizard-agent-service issue 746): GET a thread's votes when an idle thread is open, GET every thread's newest vote every 15 s while the lists draw with Smart inbox on (wizard-ux issue 2182: the vote moves the thread), PUT / DELETE ?turn= on an owner tap of Didn't need me / Should've notified me, only while the switch is on; none of the proof flows turns it on. Refused and collected, never answered, if a flow reaches it. tests/attention-votes.test.mjs and tests/qa-attention-votes.cjs cover it against a fake box."
     },
     "/wizard/v1/reply-actions": {
       "status": "not-exercised",

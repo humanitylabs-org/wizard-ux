@@ -334,9 +334,13 @@ function sentNoAnswer(r) {
   return !t || TAPS.test(t) || ackOnly(t);
 }
 const reminderSet = r => r?.route === 'reminder' || r?.wouldRoute === 'reminder' || REMIND.test(String(r?.text || ''));
-function smartPlace(s, rows, { needs, working, pinned = () => false }) {
+/* Attention votes move the thread (wizard-ux issue 2182, switch wizard/attention-votes): vote(s) is where the owner's
+ * vote on the thread's last agent reply puts it ('inbox' / 'sent', '' for none). It wins over the rest of the rule
+ * (needs you, check, answers to his words); a failed run, an approval or a run going are news after the vote. */
+function smartPlace(s, rows, { needs, working, pinned = () => false, vote = () => '' }) {
   if (inboxFailed(s) || ['waiting_for_approval', 'unknown'].includes(s?.status)) return 'inbox';
   if (working(s)) return 'sent';
+  const voted = vote(s); if (voted === 'inbox' || voted === 'sent') return voted;
   if (needs(s)) return 'inbox';
   // Issue 1977: a check ask waits on his judgment: Inbox (green, not amber; still in catch me up).
   if (s?.attention?.state === 'check' && !silentReply(s)) return 'inbox';
@@ -352,8 +356,8 @@ function smartPlace(s, rows, { needs, working, pinned = () => false }) {
   if (sentNoAnswer(last) || reminderSet(last) || ['dump', 'command'].includes(last.route)) return 'sent';
   return 'inbox';
 }
-function placeOf(s, rows, { needs = () => false, working = () => false, smart = false, pinned = () => false } = {}) {
-  if (smart) return smartPlace(s, rows, { needs, working, pinned });
+function placeOf(s, rows, { needs = () => false, working = () => false, smart = false, pinned = () => false, vote = () => '' } = {}) {
+  if (smart) return smartPlace(s, rows, { needs, working, pinned, vote });
   return 'inbox'; // issue 1962: no triage with Smart inbox off
 }
 /** Sent rows by the thread they ran in: Map thread id → rows. Pure. */
@@ -410,7 +414,7 @@ function activityGroups(groups, { needs, unread, at }, { order = 'newest', inbox
   // Inbox or Sent (issue 1829): a thread placeOf puts in Sent is not in Inbox (a run he started is in Sent › Working).
   // place = { sent: sentIndex(Sent rows), quiet(s), held(s) }, from the shell; without it no thread has a Sent row.
   const workIds = new Set((groups.working || []).map(s => s?.id));
-  const placeFacts = { needs, quiet: s => !!(place?.quiet || inbox?.quiet)?.(s), working: s => workIds.has(s?.id), smart: !!place?.smart, pinned: s => !!place?.pinned?.(s) }; // smart: issue 1883; pinned: 1927
+  const placeFacts = { needs, quiet: s => !!(place?.quiet || inbox?.quiet)?.(s), working: s => workIds.has(s?.id), smart: !!place?.smart, pinned: s => !!place?.pinned?.(s), vote: s => place?.vote?.(s) || '' }; // smart: issue 1883; pinned: 1927; vote: 2182
   const inInbox = s => placeOf(s, place?.sent?.get?.(s.id), placeFacts) === 'inbox';
   const held = s => !!place?.held?.(s);
   // Working on top, then Inbox (issue 1810): a running thread placeOf keeps out of Sent (no Sent row names it: one the
