@@ -12,7 +12,7 @@ import vm from 'node:vm';
 const paint = fs.readFileSync(new URL('../web/core/chats-threadpaint.js', import.meta.url), 'utf8');
 const work = fs.readFileSync(new URL('../web/core/chat-work.js', import.meta.url), 'utf8');
 const cut = (from, to, src = paint) => { const a = src.indexOf(from), b = src.indexOf(to, a); assert.ok(a > -1 && b > a, `${from} … ${to}`); return src.slice(a, b); };
-const fn = cut('  function pendWorkHtml(', '  function renderThread(');
+const fn = cut('  const PEND_ON =', '  function renderThread(');
 const flag = cut('      const pendWork =', '\n');
 const endSending = "'Sending'}</summary></details>` : '')";
 const tail = cut('        + approvalHtml(c, s)', endSending) + endSending;
@@ -30,7 +30,7 @@ const row = html => [...html.matchAll(/<details class="steps[^"]*live[^"]*"[^>]*
 const sending = { id: 'a', state: 'sending', text: 'catch me up', createdAt: 1e12 };
 
 test('a new chat still on its way to the box shows Working under the bubble, not Sending, not nothing', () => {
-  for (const state of ['preparing', 'queued', 'sending']) {
+  for (const state of ['preparing', 'queued', 'sending', 'sent']) {
     const html = thread({ pend: [{ ...sending, state }], isNew: true });
     assert.match(html, /catch me up/); assert.deepEqual(row(html), ['Working · 1s'], state);
   }
@@ -51,4 +51,14 @@ test('no Working where nothing is working: offline wait, a failed send, a restar
 });
 test('a reply into an existing thread that is not Working keeps the old Sending line', () => {
   assert.deepEqual(row(thread({ pend: [sending], s: { status: 'completed' } })), ['Sending']);
+});
+test('the timer starts at the active send, not at an older failed one in the same empty thread', () => {
+  const html = thread({ pend: [{ ...sending, id: 'old', state: 'failed', createdAt: 1e12 - 3600e3 }, sending], s: { status: 'running' }, working: true });
+  assert.deepEqual(row(html), ['Working · 1s']);
+});
+test('main and routed threads (host-profile, container, restricted) paint the same row: shell paint, no agent branch', () => {
+  for (const agent of ['', 'host-profile', 'container', 'restricted']) {
+    assert.deepEqual(row(thread({ pend: [{ ...sending, state: 'sent', agent }], s: { status: 'running', agent }, working: true })), ['Working · 1s'], agent || 'main');
+    assert.deepEqual(row(thread({ pend: [{ ...sending, agent }], isNew: true })), ['Working · 1s'], agent || 'main');
+  }
 });

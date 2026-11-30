@@ -13,8 +13,10 @@ window.WizCore.chatsParts = window.WizCore.chatsParts || {};
 window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName, agentRec, AGS, approvalHtml, attachTray, BOOM, canMarkDone, ch, chanTitle, clearReading, clip, CLIP_SVG, dailyHtml, dailyName, dailyWatch, draftKey, esc, growTa, H, hasContent, inboxHeadHtml, INC, jumpPillsHtml, keepLoadedImages, keptSheet, KIT, LIVE, loadDraft, MARK_DONE_SVG, md, needsAsk, needsMark, newChatHtml, noteIcon, noteMoreHtml, noteQuiet, noteRouteHtml, noteStackHtml, noteTactsHtml, notifOf, OUTBOX, PAGE, quickLinksHtml, rebuildAround, replyBubble, replyStd, restoreSheet, rowOf, scrollBox, showBoomMessage, skelThread, STI, stiBadge, stiKind, syncDocumentThread, syncStream, threadActions, threadState, timeTag, turnAt, turnHtml, watchTracker, winAgent, winTitle }) {
   let echoed, localSent, pendingFor, pendingHtml, PW, reconcileSent, retryShown, threadAlive, threadErrHtml, turnsCurrent; // late-bound: chats.js declares these after the call, see bindLate
   // The live work row for sends the transcript doesn't show yet: WosWork's own row (dots, Working, the timer from the send).
+  // A send counts from the tap until the box lists its run (sent, no row yet); never a failed or held one.
+  const PEND_ON = ['preparing', 'queued', 'sending', 'sent'];
   function pendWorkHtml(c, pend, s) {
-    const at = Math.min(...pend.map(p => Number(p.createdAt) || Date.now()));
+    const live = pend.filter(p => PEND_ON.includes(p.state)), at = Math.min(...(live.length ? live : pend).map(p => Number(p.createdAt) || Date.now()));
     const wk = PW?.workHtml?.(c, { u: { at }, notes: [], steps: 0, work: [], media: [] }, true, s?.helperStatus);
     return wk != null && wk !== '' ? wk : `<details class="steps live"><summary><i class="dots"><b></b><b></b><b></b></i> ${c.stopping ? 'Stopping…' : 'Working'}</summary></details>`;
   }
@@ -86,7 +88,7 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
       c.restartHeld = held; // turnHtml: a held send's last turn is not live (wizard-ux issue 1362)
       c.stopping = s?.status === 'stopping'; // turnHtml: the live work line says Stopping… from the tap (issue 1576)
       // Issue 2150: only its own sends so far and Working (or still on its way): the live work row goes under the bubble.
-      const pendWork = !held && !shown.length && (working ? pend.some(p => !['failed', 'empty', 'held'].includes(p.state)) : (isNew || !s) && pend.some(p => ['preparing', 'queued', 'sending'].includes(p.state)));
+      const pendWork = !held && !shown.length && (working ? pend.some(p => PEND_ON.includes(p.state)) : (isNew || !s) && pend.some(p => PEND_ON.includes(p.state)));
       msgs = (from > 0 ? `<button type="button" class="ch-earlier" data-chearlier>Load earlier messages · ${from} more</button>` : '')
         + shown.map((tn, k, arr) => {
           const at = turnAt(tn), dk = KIT.time.dayKey(at);
