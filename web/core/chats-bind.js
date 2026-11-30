@@ -321,11 +321,19 @@ window.WizCore.chatsParts.bind = function ({ activityClick, actSetOrder, AGS, al
       const id = idOf(e.target), c = ch(id); if (c.focus) return; c.focus = true; c.sheet = false; const el = elOf(id);
       if (el?.querySelector('.ch-scroll')) { renderChatList(H.win(id), el); const inp = el.querySelector('[data-chsearch]'); inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
     });
+    // Search icon (wizard-os issue 1113): the field and its filter button share the header; focus moving between them
+    // (Tab, a tap on the filter) keeps it open, and focus leaving both puts an empty field back to the icon.
+    const inField = el => { const grp = el?.querySelector('.ch-tbar-field')?.parentElement, a = document.activeElement; return !!grp && !!a && a !== document.body && grp.contains(a); };
     root.addEventListener('focusout', e => {
+      if (e.target.matches('[data-chfbtn]') && e.target.parentElement?.querySelector(':scope > .ch-tbar-field')) {
+        const id = idOf(e.target), c = ch(id);
+        setTimeout(() => { const el = elOf(id); if (inField(el) || c.focus || c.q || c.sheet || !c.tsearch) return; c.tsearch = false; if (el?.querySelector('.ch-tbar-field')) renderChatList(H.win(id), el); }, 260);
+        return;
+      }
       if (!e.target.matches('[data-chsearch]')) return;
       const id = idOf(e.target), c = ch(id);
       // A tap on a suggestion blurs the field first: let the tap land, then hide the empty-field suggestions.
-      setTimeout(() => { const el = elOf(id), inp = el?.querySelector('[data-chsearch]'); if (!c.focus || (inp && document.activeElement === inp)) return; c.focus = false; if (!c.q && c.tsearch) c.tsearch = false; if (!c.q && el?.querySelector('.ch-sug, .ch-tbar-find, .ch-tbar-field')) renderChatList(H.win(id), el); }, 260);
+      setTimeout(() => { const el = elOf(id), inp = el?.querySelector('[data-chsearch]'); if (!c.focus || (inp && document.activeElement === inp)) return; c.focus = false; if (inField(el)) return; if (!c.q && c.tsearch) c.tsearch = false; if (!c.q && el?.querySelector('.ch-sug, .ch-tbar-find, .ch-tbar-field')) renderChatList(H.win(id), el); }, 260);
     });
     root.addEventListener('input', e => {
       if (e.target.matches('[data-incog-field]')) { INC?.input(idOf(e.target), e.target); return; }

@@ -5,7 +5,8 @@
 //   On: no search row under the header, only a small magnifier in it; a pull at the top never opens search (a long pull
 //   still refreshes), also with wizard/search-pull on; tapping the magnifier opens the field in the header itself,
 //   focused; a search works; leaving a typed search keeps it; clearing it and tapping outside puts it back to the icon;
-//   opening it and tapping outside puts it back too; switching off at runtime brings today's row back.
+//   opening it and tapping outside puts it back too; Tab from the empty field reaches the filter button with the field
+//   still open, Tab on out puts it back; switching off at runtime brings today's row back.
 //   QA_SWITCH=off: today's look; writes list-<stem>.html for a byte compare with QA_WEB=<git archive origin/main>/web.
 //   QA_TGH=off with the switch on (top tabs only, plain title bar): its magnifier opens the field in the bar too.
 const assert = require('node:assert/strict');
@@ -197,6 +198,13 @@ const report = { origin, web, switch: SWITCH, tgh: TGH, pull: PULL, base: BASE, 
           assert.ok((await top()).focused, 'opens focused again');
           await outside(); entry.emptyOut = await top();
           assert.ok(!entry.emptyOut.search && entry.emptyOut.icon, 'empty and left: back to the icon ' + JSON.stringify(entry.emptyOut));
+          // 6b. Keyboard: Tab from the empty field reaches the filter button and the field stays; Tab on out puts it back.
+          await vis('.ch-list .ch-tbar [data-chtbsearch]').click(); await nap(700);
+          await page.keyboard.press('Tab'); await nap(900);
+          entry.tabbed = { ...(await top()), onFilter: await page.evaluate(() => !!document.activeElement?.matches?.('.ch-tbar [data-chfbtn]')) };
+          assert.ok(entry.tabbed.onFilter && entry.tabbed.inHeader, 'Tab reaches the filter button, the field stays ' + JSON.stringify(entry.tabbed));
+          await page.keyboard.press('Tab'); await nap(900);
+          entry.tabOut = await top(); assert.ok(!entry.tabOut.search && entry.tabOut.icon, 'Tab on out: back to the icon ' + JSON.stringify(entry.tabOut));
           // 7. Switching off at runtime: today's header back.
           await page.evaluate(t => window.WosExperience.toggle?.(t), TWEAK); await nap(1500);
           entry.offAgain = await top(); await shot('5-off-again');
