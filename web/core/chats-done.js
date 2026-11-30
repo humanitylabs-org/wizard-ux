@@ -79,7 +79,7 @@ window.WizCore.chatsParts.done = function ({ attOf, ch, CH, CHAN_PREFS_KEY, chan
       void sendChat(wid, text, 'marking an approval done', null, { sid, away: true, ...(agent ? { agent } : {}) });
     }
     if (next || typeof threadAct !== 'function') { toast('✓', next ? 'Cleared · one more waits' : 'Cleared', 1400); return true; }
-    void threadAct(wid, sid, 'done', { undo: () => LIVE.doneRelease?.(s, id) });
+    void threadAct(wid, sid, 'done', { undo: () => LIVE.doneRelease?.(s, id), source: 'mark-done' });
     return true;
   }
   /* The one "waiting on the owner" rule with Channels on (wizard-ux issue 1360): Ready membership, the Activity row's

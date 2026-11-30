@@ -117,7 +117,7 @@ test('the desktop adapter routes Snooze / Done through Chats\' own threadAct and
   const A = runRecording(`this.sessionAct = ${block(src, '    sessionAct: (sid, act) => {').replace(/^\s*sessionAct: /, '')};`,
     { findWin: () => ({ id: 'c1', app: 'chats' }), mainChats: () => true, window: {} });
   for (const act of ['snooze', 'done', 'restore']) assert.equal(A.sessionAct('r1', act), true, act);
-  assert.deepEqual(A.calls.filter(c => c[0] === 'CHATS.threadAct').map(c => c.slice(1)), [['c1', 'r1', 'snooze'], ['c1', 'r1', 'done'], ['c1', 'r1', 'restore']]);
+  assert.deepEqual(JSON.parse(JSON.stringify(A.calls.filter(c => c[0] === 'CHATS.threadAct').map(c => c.slice(1)))), [['c1', 'r1', 'snooze', { source: 'row' }], ['c1', 'r1', 'done', { source: 'row' }], ['c1', 'r1', 'restore', { source: 'row' }]]);
   // the rows' Snooze / Done / Restore are exactly the ones Chats' threadActions offers
   const M = modelContext({}).WizChatsListModel;
   const rows = M.sessionList({ ready: [{ id: 'r1', status: 'completed' }] }, { live: {}, chats: { threadActions: () => ['delete', 'snooze', 'done', 'restore', 'archive'] } });
