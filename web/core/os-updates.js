@@ -81,7 +81,7 @@
   // checks every few seconds while it updates (core/os-update-flow.js).
   let lastSig = '';
   function changedIfNew() {
-    const sig = JSON.stringify([st, issue, off]);
+    const sig = JSON.stringify([st, issue, off, drainUntil() !== '']);   // a restart wait whose deadline passed repaints
     if (sig === lastSig) { try { popup(); } catch (_) {} return; }
     lastSig = sig; changed();
   }

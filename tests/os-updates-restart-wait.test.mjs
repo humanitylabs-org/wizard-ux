@@ -72,3 +72,21 @@ test('the card keeps checking every minute while the restart waits, so it change
   assert.equal(gets, before + 1, 'looked again within the minute, not after the 10-minute idle wait');
   assert.equal(U.card(), null, 'the wait line is gone once the box says the wait is over');
 });
+
+test('a deadline that passes while the box still says draining repaints Settings back to the normal line', async () => {
+  const end = Math.ceil(Date.now() / 1000) + 1;
+  const st = { ...STATUS, draining: true, drain_started_at: end - 1885, drain_deadline_at: end };
+  let refreshes = 0;
+  const window = { WosSettings: { register() {}, refresh: () => refreshes++ } };
+  const document = { currentScript: { src: 'https://box.ts.net/wizard-os-home/core/os-updates.js' } };
+  const fetch = async () => ({ ok: true, status: 200, json: async () => st });
+  new Function('window', 'document', 'fetch', 'location', src)(window, document, fetch, { href: 'https://box.ts.net/wizard-os-home/' });
+  await tick(); await tick();
+  const U = window.WosUpdates;
+  assert.match(U.card().line, /^Waiting for your agent/);
+  await new Promise(r => setTimeout(r, end * 1000 - Date.now() + 50));
+  const before = refreshes;
+  await U.load(true);
+  assert.equal(U.card().line, 'Takes 10–20 minutes · Wizard reconnects by itself');
+  assert.equal(refreshes, before + 1, 'same answer from the box, but the card changed: Settings redraws');
+});
