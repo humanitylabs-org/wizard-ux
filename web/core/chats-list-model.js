@@ -374,10 +374,10 @@ const sentShown = (rows, inboxIds) => (rows || []).filter(r => !(r?.thread && in
  * record, else the send alone), newest first. A group whose thread (or record) Inbox shows is left out, and so is an
  * archived or snoozed thread, so a thread is never in both lists (also one the list never loaded, by the Sent row's
  * threadArchived / threadHidden, issue 2187). `session(id)` the shell's row for a thread (or null),
- * `working(s)` whether that thread runs, `at(s)` its list time in ms. Each group: { key, thread, record, sends (newest
+ * `working(s)` whether that thread runs, `at(s)` its list time in ms, `main(s)` whether a row is the main agent's. Each group: { key, thread, record, sends (newest
  * first), session, at, working }. Pure. */
 const SENT_RUNNING = new Set(['running', 'routing']);
-function sentThreads(rows, inboxIds, { session = () => null, working = () => false, at = () => 0 } = {}) {
+function sentThreads(rows, inboxIds, { session = () => null, working = () => false, at = () => 0, main = () => true } = {}) {
   const by = new Map();
   for (const r of rows || []) {
     if (!r || typeof r.id !== 'string') continue;
@@ -393,9 +393,11 @@ function sentThreads(rows, inboxIds, { session = () => null, working = () => fal
     g.sends.sort((a, b) => (Number(b.at) || 0) - (Number(a.at) || 0));
     // Issue 2187: a thread the shell has no row for (archived past the newest 50 the list loads, or a helper's hidden
     // worker) is left out when the box marks it archived, or hidden once its send no longer runs (a running
-    // background task stays under Working). The shell's own row wins: it knows a restore or archive first.
-    if (!s && g.sends.some(r => r.threadArchived)) continue;
-    if ((s ? s.hidden : g.sends.some(r => r.threadHidden)) && !SENT_RUNNING.has(g.sends[0].state)) continue;
+    // background task stays under Working). The shell's own main-agent row wins: it knows a restore or archive first.
+    // The box marks only main-agent threads, so a routed agent's row with the same id never overrides a mark.
+    const own = !!s && main(s);
+    if (!own && g.sends.some(r => r.threadArchived)) continue;
+    if ((own ? s.hidden : g.sends.some(r => r.threadHidden)) && !SENT_RUNNING.has(g.sends[0].state)) continue;
     g.session = s;
     g.at = Math.max(Number(g.sends[0].at) || 0, s ? Number(at(s)) || 0 : 0);
     g.working = SENT_RUNNING.has(g.sends[0].state) || (!!s && !!working(s));

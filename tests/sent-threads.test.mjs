@@ -206,6 +206,10 @@ test('issue 2187: a thread the box marks archived or hidden is not in Sent, also
   // The shell's own row wins: a hidden thread it loaded leaves once done, an archived one it loaded leaves too.
   const own = M.sentThreads([sentRow({ id: 'x', at: 1, state: 'done', thread: 'x' }), sentRow({ id: 'y', at: 2, state: 'done', thread: 'y' })], new Set(), { session: id => ({ x: { id: 'x', hidden: true }, y: { id: 'y', archived: true } })[id] });
   assert.deepEqual(J(own.map(x => x.key)), []);
+  // A routed agent's row with the same id never overrides the box's mark (the box marks only main-agent threads).
+  const twin = M.sentThreads([sentRow({ id: 'z', at: 1, state: 'done', thread: 'z', threadArchived: true }), sentRow({ id: 'w', at: 2, state: 'done', thread: 'w', threadHidden: true })], new Set(),
+    { session: id => ({ id, agent: 'private-synthetic', archived: false, hidden: false }), main: s => !s.agent });
+  assert.deepEqual(J(twin.map(x => x.key)), []);
   // An older box sends no marks: every group as before.
   assert.deepEqual(J(M.sentThreads(rows.map(r => ({ ...r, threadArchived: false, threadHidden: false })), new Set(), {}).map(x => x.key)), ['bg', 'open', 'old-archived', 'helper', 'restored']);
 });
