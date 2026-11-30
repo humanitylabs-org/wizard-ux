@@ -33,6 +33,8 @@
  *   behind    "WizardOS update" · Automatic: "Installs tonight when it’s quiet" · Install now
  *                                Ask me:    "Takes 10–20 minutes" · Install
  *   building  "Updating WizardOS…" · "Takes 10–20 minutes · Wizard reconnects by itself" · Install (disabled)
+ *             (while the restart waits for the agent, App Manager `draining` + `drain_deadline_at`: "Waiting for
+ *             your agent to finish what it is doing · installs by 14:32 at the latest", local time; ux#2156)
  *             (quick: "Takes about 2 minutes" in both; the new interface then offers its own Reload)
  *   failed    "WizardOS update didn’t finish" · "Tries again tonight" (Ask me: "Takes 10–20 minutes") · Try again
  *   reload    the interface changed under this page (core/web-update.js) → "Interface updated" · Reload
@@ -476,6 +478,14 @@
     return `<button type="button" class="st-wide wz-button secondary" data-osu="check"${checking ? ' disabled aria-busy="true"' : ''}>${checking ? 'Checking…' : 'Check for updates'}</button>`;
   }
 
+  // App Manager `draining` + `drain_deadline_at` (epoch s): the restart's latest end, in the owner's local time.
+  // Older App Managers send neither, a past deadline means the wait is over: '' and the card keeps its usual line.
+  function drainUntil() {
+    const end = Number(st?.drain_deadline_at) * 1000;
+    if (st?.draining !== true || !Number.isFinite(end) || end <= Date.now()) return '';
+    try { return new Date(end).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); } catch (_) { return ''; }
+  }
+
   // The one card. Same shape for every state; null when there is nothing to do.
   function card() {
     // The interface: already on the box, a Reload away. Never called WizardOS.
@@ -488,6 +498,9 @@
     if (mac()) return window.WosUpdateFlow?.card?.() ?? null;
     const auto = isAuto();
     const takes = st.quick === true ? 'Takes about 2 minutes' : 'Takes 10–20 minutes';
+    // The update's Hermes restart waits for the agent's running turns (ux#2156): say so, and by when at the latest.
+    const until = drainUntil();
+    if (until) return { state: 'building', title: `Updating ${OS()}…`, line: `Waiting for your agent to finish what it is doing · installs by ${until} at the latest`, action: 'apply', label: auto ? 'Install now' : 'Install', disabled: true };
     if (st.installing) return { state: 'building', title: `Updating ${OS()}…`, line: st.quick === true ? takes : `${takes} · Wizard reconnects by itself`, action: 'apply', label: auto ? 'Install now' : 'Install', disabled: true };
     if (st.unpinned || !st.update_available) return null;
     // "Update when it finishes" is waiting for Wizard's work (core/os-update-flow.js): Options asks again.
@@ -668,7 +681,7 @@
   const IDLE = 10 * FRESH;
   // A Mac's Wizard looks every minute (the heads-up is 5 minutes; core/os-update-flow.js polls faster while updating).
   // An update waiting for Wizard's work looks every minute too, so the card and the 6-hour ask follow it.
-  const tick = () => { if (!st || document.hidden) return; if (st.installing || mac() || st.when_idle || Date.now() - at >= IDLE) load(true); };
+  const tick = () => { if (!st || document.hidden) return; if (st.installing || st.draining === true || mac() || st.when_idle || Date.now() - at >= IDLE) load(true); };
   const timer = typeof setInterval === 'function' ? setInterval(tick, FRESH) : 0;
   timer?.unref?.();
   document.addEventListener?.('visibilitychange', () => { if (!document.hidden && st && Date.now() - at >= FRESH) load(true); });
