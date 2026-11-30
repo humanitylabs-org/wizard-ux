@@ -26,7 +26,7 @@ function thread({ pend, s = null, working = false, held = false, isNew = false, 
   vm.runInContext(fn, ctx);
   return vm.runInContext(`${flag}; '' ${tail}`, ctx);
 }
-const row = html => [...html.matchAll(/<details class="steps[^"]*live[^"]*"[^>]*><summary>(.*?)<\/summary>/g)].map(m => m[1].replace(/<[^>]+>/g, '').trim());
+const row = html => [...html.matchAll(/<details class="steps[^"]*live[^"]*"[^>]*><summary>(.*?)<\/summary>/g)].map(m => m[1].split(/<[^>]*>/).join('').trim());
 const sending = { id: 'a', state: 'sending', text: 'catch me up', createdAt: 1e12 };
 
 test('a new chat still on its way to the box shows Working under the bubble, not Sending, not nothing', () => {

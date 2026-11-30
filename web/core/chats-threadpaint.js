@@ -62,7 +62,6 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
         c.show = Number.isInteger(shown) ? Math.max(PAGE, Math.min(all.length, shown)) : PAGE; c.showFor = w.thread;
       }
       const from = Math.max(0, all.length - c.show), shown = all.slice(from);
-      const pendWork = !held && !shown.length && (working ? pend.some(p => !['failed', 'empty', 'held'].includes(p.state)) : (isNew || !s) && pend.some(p => ['preparing', 'queued', 'sending'].includes(p.state)));
       let day = '';
       // A named failure reason (wizard/failure-reason tweak) is a notice in the failed panel, not a Wizard reply:
       // it hides Hermes' generic failed_turn bubble and the duplicate "Reply not sent" line.
@@ -86,6 +85,8 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
       c.cardDone = false; // turnHtml: a reply card drew the one Mark done (wizard-ux issue 2064)
       c.restartHeld = held; // turnHtml: a held send's last turn is not live (wizard-ux issue 1362)
       c.stopping = s?.status === 'stopping'; // turnHtml: the live work line says Stopping… from the tap (issue 1576)
+      // Issue 2150: only its own sends so far and Working (or still on its way): the live work row goes under the bubble.
+      const pendWork = !held && !shown.length && (working ? pend.some(p => !['failed', 'empty', 'held'].includes(p.state)) : (isNew || !s) && pend.some(p => ['preparing', 'queued', 'sending'].includes(p.state)));
       msgs = (from > 0 ? `<button type="button" class="ch-earlier" data-chearlier>Load earlier messages · ${from} more</button>` : '')
         + shown.map((tn, k, arr) => {
           const at = turnAt(tn), dk = KIT.time.dayKey(at);
