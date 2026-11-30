@@ -35,50 +35,18 @@ window.WizCore.chatsParts.pull = function ({ ch, chanUser, chatVars, draftKey, H
    * on a clearly downward drag that starts with the list already at the top. The finger on the list holds list
    * re-renders (readGuard), so the indicator can be painted directly while dragging. */
   const PTR_GO = 48, PTR_MAX = 84;
-  /* Search on pull (wizard-ux issue 2125, switch wizard/search-pull; core/chats-listpaint.js marks the list
-   * data-pullfind): while the search row waits, a short pull at the top says "Release to search" and opens it; a long
-   * pull still refreshes and opens it too. A wheel up at the top opens it on a desktop window. Once it is only pulled out
-   * ('peek': no words, no filter, not focused), scrolling the list down past it puts it away again, the rows staying
-   * where they are. */
-  const FIND_GO = 20;
-  const findOf = sc => sc?.parentElement?.dataset?.pullfind || '';
-  function revealFind(wid) { const c = ch(wid); if (!wid || c.tsearch) return; c.tsearch = true; repaintList(wid); }
   let ptr = null;
   function paintPull(p, d) {
     const el = p.sc.parentElement?.querySelector(':scope > .ch-ptr'); if (!el) return;
     el.classList.remove('out'); el.style.height = d + 'px';
-    const go = p.refresh && d >= PTR_GO, find = p.find && !go && d >= FIND_GO; el.classList.toggle('go', go || find);
-    const tx = el.querySelector('span'); if (tx) tx.textContent = go ? 'Release to refresh' : find ? 'Release to search' : p.refresh ? 'Pull to refresh' : 'Pull to search';
+    const go = d >= PTR_GO; el.classList.toggle('go', go);
+    const tx = el.querySelector('span'); if (tx) tx.textContent = go ? 'Release to refresh' : 'Pull to refresh';
   }
   function endPull() {
     const p = ptr; ptr = null; if (!p?.on) return;
     const el = p.sc.parentElement?.querySelector(':scope > .ch-ptr');
     if (el) { el.classList.add('out'); el.style.height = '0px'; el.classList.remove('go'); }
-    if (p.find && p.d >= FIND_GO) revealFind(p.wid);
-    if (p.refresh && p.d >= PTR_GO) pullRefresh(p.wid);
-  }
-  let wheelUp = 0, wheelT = 0, peekT = 0;
-  function wheelFind(e) {
-    const sc = e.target.closest?.('.ch-list > .ch-scroll'); if (!sc || findOf(sc) !== 'hid') return;
-    if (e.deltaY >= 0 || sc.scrollTop > 0) { wheelUp = 0; return; }
-    if (Date.now() - wheelT > 400) wheelUp = 0; wheelT = Date.now(); wheelUp += -e.deltaY;
-    if (wheelUp >= 40) { wheelUp = 0; revealFind(idOf(sc)); }
-  }
-  function scrollFind(e) {
-    const sc = e.target; if (!sc?.matches?.('.ch-list > .ch-scroll') || findOf(sc) !== 'peek') return;
-    clearTimeout(peekT);
-    // After the scroll settles (a scrolled list holds its repaints for SCROLL_IDLE, 350 ms); still held: try again.
-    const tryHide = n => {
-      if (!sc.isConnected || findOf(sc) !== 'peek') return;
-      const list = sc.parentElement, row = list.querySelector(':scope > .ch-top.ch-tbar-find'), h = row ? row.offsetHeight : 0, wid = idOf(sc);
-      if (!wid || !h || sc.scrollTop <= h || list.contains(document.activeElement)) return;
-      const c = ch(wid), top = sc.scrollTop; c.tsearch = false; repaintList(wid);
-      const sc2 = elOf(wid)?.querySelector('.ch-list > .ch-scroll');
-      if (!sc2 || findOf(sc2) !== 'hid') { c.tsearch = true; if (n < 8) peekT = setTimeout(() => tryHide(n + 1), 250); return; }
-      // The row above the scroller went: move the scroller up by its height, so the chats stay where they were.
-      sc2.scrollTop = Math.max(0, top - h);
-    };
-    peekT = setTimeout(() => tryHide(0), 400);
+    if (p.d >= PTR_GO) pullRefresh(p.wid);
   }
   function repaintList(wid) { const w = H.win(wid), el = elOf(wid); if (w && !w.thread && el && el.querySelector('.ch-list') && !holdList(wid)) renderChatList(w, el); }
   function pullRefresh(wid) {
@@ -95,18 +63,15 @@ window.WizCore.chatsParts.pull = function ({ ch, chanUser, chatVars, draftKey, H
     // James's own touch or wheel on the list owns its scroll from here: drop any return bookmark still being held.
     const own = e => { const sc = e.target.closest?.('.ch-list > .ch-scroll'); const id = sc && idOf(sc); if (id) { ch(id).listPending = null; if (typeof chanUser === 'function') chanUser(id); } };
     root.addEventListener('wheel', own, { capture: true, passive: true });
-    root.addEventListener('wheel', wheelFind, { capture: true, passive: true });
-    root.addEventListener('scroll', scrollFind, { capture: true, passive: true });
     for (const t of ['touchmove', 'pointerdown', 'keydown']) root.addEventListener(t, own, { capture: true, passive: true });
     root.addEventListener('touchstart', e => {
       own(e);
       ptr = null;
-      const sc0 = e.target.closest?.('.ch-list > .ch-scroll'), find = findOf(sc0) === 'hid';
-      const refresh = H.pullRefresh?.() !== false; if (!refresh && !find) return; // a package moved refresh to the ↻ in the window bar
+      if (H.pullRefresh?.() === false) return; // a package moved refresh to the ↻ in the window bar
       if (e.touches.length !== 1) return;
-      const sc = sc0; if (!sc || sc.scrollTop > 0) return;
+      const sc = e.target.closest?.('.ch-list > .ch-scroll'); if (!sc || sc.scrollTop > 0) return;
       if (e.target.closest('input, textarea, select, [contenteditable="true"]')) return;
-      const t = e.touches[0]; ptr = { sc, wid: idOf(sc), x: t.clientX, y: t.clientY, y0: 0, on: false, d: 0, refresh, find };
+      const t = e.touches[0]; ptr = { sc, wid: idOf(sc), x: t.clientX, y: t.clientY, y0: 0, on: false, d: 0 };
     }, { capture: true, passive: true });
     root.addEventListener('touchmove', e => {
       if (!ptr) return; const t = [...e.touches][0]; if (!t || e.touches.length !== 1) { endPull(); return; }
