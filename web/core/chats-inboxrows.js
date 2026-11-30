@@ -77,6 +77,8 @@ window.WizCore.chatsParts.inboxrows = function ({ actMark, actNeeds, actUnread, 
       const d = LIVE.dispositionOf?.(s), v = d ? { ...s, deferred: !!d.deferred, deferredAt: d.deferred ? d.updatedAt : s.deferredAt } : s;
       if (s.archived || window.WizChatsListModel?.deferred?.(v)) return '';
     }
+    // Only the main agent's list has a Sent tab (sentTabsOn): a routed agent's task stays in its Inbox, never lost.
+    if ((r.agent || 'hermes') !== 'hermes') return 'inbox';
     let voted = ''; try { voted = window.WizCore?.attentionVotes?.placeVote?.(s || { id: r.thread }) || ''; } catch (_) {}
     return voted === 'sent' ? 'sent' : 'inbox';
   }

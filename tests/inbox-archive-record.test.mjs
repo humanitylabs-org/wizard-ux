@@ -161,6 +161,13 @@ test('a record whose thread is voted Didn\'t need me leaves Inbox for Sent until
   const back = drawn(p.api, p.ctx);
   assert.deepEqual([back.ids.sort(), back.extra], [[RID('a'), RID('b')], 2], 'back in the rows and the count');
   assert.deepEqual(J(p.ctx.WizCore.inboxRowsFacts().sentRecs([])), [], 'nothing in Sent');
+  // A routed agent's task (host-profile, container, restricted helper): its list has no Sent, so it stays put.
+  for (const [agent, profile] of [['host-ops', 'host'], ['box', 'container'], ['locked', 'restricted']]) {
+    const routed = [rec('c', 'v3', { agent, profile })], q = part({ tweaks: 'wizard/smart-inbox wizard/attention-votes', records: routed, threads: { v3: { id: 'v3', hidden: true } } });
+    q.ctx.WizCore.attentionVotes = { placeVote: () => 'sent' };
+    assert.deepEqual(drawn(q.api, q.ctx), { ids: [RID('c')], extra: 1 }, `${profile} agent's task stays in its Inbox`);
+    assert.deepEqual(J(q.ctx.WizCore.inboxRowsFacts().sentRecs([])), [], `${profile}: not moved`);
+  }
   // Without the vote part (switch off) nothing changes.
   const off = part({ tweaks: 'wizard/smart-inbox', records, threads });
   assert.deepEqual(drawn(off.api, off.ctx).ids.sort(), [RID('a'), RID('b')]);
