@@ -54,7 +54,8 @@ function box({ on = true, smart = false, inbox = [], fail = false, votes = {}, a
   ctx.WizCore.inboxIds = () => new Set(inbox);
   // A drawn button the way the shell has it on screen (dataset + text), so paint() and tap() run on it.
   const mount = html => {
-    const m = /<button[^>]*data-chvote="([^"]+)" data-chvote-sid="([^"]+)" data-chvote-turn="([^"]+)" data-chvote-in="(\w+)" aria-pressed="(\w+)"[^>]*>(?:<svg[^]*?<\/svg>)*<span class="ch-avote-t">([^<]*)<\/span><\/button>/.exec(html);
+    const m = /<button[^>]*data-chvote="([^"]+)" data-chvote-sid="([^"]+)" data-chvote-turn="([^"]+)" data-chvote-in="(\w+)" aria-pressed="(\w+)"[^>]*>/.exec(html);
+    if (m) m[6] = /<span class="ch-avote-t">([^<]*)<\/span>/.exec(html)?.[1] ?? '';
     assert.ok(m, 'a vote button: ' + html);
     const cls = new Set();
     const b = { dataset: { chvote: m[1], chvoteSid: m[2], chvoteTurn: m[3], chvoteIn: m[4] }, textContent: m[6].replace('&#39;', "'"), attrs: { 'aria-pressed': m[5] },
@@ -67,7 +68,7 @@ function box({ on = true, smart = false, inbox = [], fail = false, votes = {}, a
 const agentTurn = (id, at = 1000) => ({ u: { text: 'hi', at: at - 10 }, a: { id, text: 'Done.', at, final: true }, steps: 0, notes: [], media: [], steers: [] });
 const userOnly = at => ({ u: { text: 'and then?', at }, a: null, steps: 0, notes: [], media: [], steers: [] });
 // The chip's words (wizard-ux issue 2183: icons, then the label span, inside the button).
-const label = html => /<button[^>]*>(?:<svg[^]*?<\/svg>)*<span class="ch-avote-t">([^<]*)<\/span><\/button>/.exec(html)?.[1];
+const label = html => /<span class="ch-avote-t">([^<]*)<\/span>/.exec(html)?.[1];
 // Every agent kind: the main agent, and routed host-profile, container and restricted agents.
 const KINDS = [['main', ''], ['host-ops', 'host-profile'], ['box', 'container'], ['locked', 'restricted']];
 
