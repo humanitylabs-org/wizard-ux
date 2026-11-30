@@ -61,7 +61,10 @@ test('only the switch reads the class: off changes nothing', () => {
   for (const r of rules) assert.match(r, /^html\[data-tweaks~="wizard\/thread-no-bar"\]\[data-shell="phone"\] #device\.thread-nobar:not\(\.immersive\)/);
   // While a voice take records, is paused or a command is held the bar stays: its buttons landed on the message box (wizard-os issue 1114;
   // tests/qa-thread-record-composer.cjs measures it in a browser).
-  for (const r of rules) assert.ok(r.includes(':not([data-voice="listen"], [data-voice="paused"], [data-voice="command"])'), 'the bar stays while recording: ' + r.split('{')[0]);
+  // Since wizard-ux issue 2175 the chat keeps its full height while a take records and the bar rises above the message box
+  // (.nobar-lift, set by web/app.js syncNobarLift), so the message box and its send arrow never jump under the thumb.
+  for (const r of rules) assert.ok(r.includes(':not([data-voice="listen"], [data-voice="paused"], [data-voice="command"])') || r.includes('.nobar-lift'), 'the bar stays while recording: ' + r.split('{')[0]);
+  assert.ok(rules.some(r => r.includes('.nobar-lift') && r.includes(':is(.dock, #voice)') && /translateY\(calc\(-1 \* var\(--wos-nobar-lift/.test(r)), 'while recording the bar and its voice buttons rise above the message box');
   for (const f of ['../web/styles.css', '../web/core/base.css']) assert.doesNotMatch(fs.readFileSync(new URL(f, import.meta.url), 'utf8'), /thread-nobar/, f);
   const cat = JSON.parse(fs.readFileSync(new URL('../web/tweaks/catalog.json', import.meta.url), 'utf8'));
   assert.ok(cat.tweaks.includes('wizard/thread-no-bar'));

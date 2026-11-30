@@ -124,7 +124,7 @@
       if (owner === 'voice') { if (w.nativeResume(a)) log('rec:resume', a.id, why); }
       else { log('rec:owner', a.id, owner); if (owner === 'unknown') offerRecorderControls(a); } // retain unknown/app takes; never adopt them into Chats
     }
-    if (w.V.native && (!a || a.id !== w.V.native)) {
+    if (w.V.native && w.V.nativeStopped !== w.V.native && (!a || a.id !== w.V.native)) {
       // The take ended outside the page (notification Stop/Send, or the recorder failed) while we were away.
       const id = w.V.native; w.V.native = null; w.setVoice('idle'); w.txHide();
       const p = J(d.recPending()) || []; const t = p.find(x => x.id === id);
@@ -189,7 +189,7 @@
     const snap = window.WosOrbHandoff?.takeSnap(t.id), target = snap?.view;
     const route = snap?.route || window.WosModels.voiceRoute(t.id);
     const sid = target?.thread || pin?.sid || '';
-    const it = await OUTBOX.enqueue({ nativeId: t.id, ...(how === 'recovered' ? { space: false } : {}), ...(route || {}), meetingEventId:snap?.meetingEventId||'', agent:target?.agent||'', kind: sid && sid!=='__new__' ? 'reply' : 'new', sessionId: sid==='__new__'?'':sid, steerRunId: snap?.meetingEventId ? '' : pin?.steerRunId || '', text: '', audio: blob, source: pin ? 'chat' : 'orb', how,
+    const it = await OUTBOX.enqueue({ nativeId: t.id, nativeVia: t.via || '', nativeMs: t.ms, ...(how === 'recovered' ? { space: false } : {}), ...(route || {}), meetingEventId:snap?.meetingEventId||'', agent:target?.agent||'', kind: sid && sid!=='__new__' ? 'reply' : 'new', sessionId: sid==='__new__'?'':sid, steerRunId: snap?.meetingEventId ? '' : pin?.steerRunId || '', text: '', audio: blob, source: pin ? 'chat' : 'orb', how,
       instructions: (window.WizConfig.owner() ? window.WizConfig.owner() + ' recorded' : 'The owner recorded') + ' this with the WizardOS orb on their Android phone' + (pin ? ' as a voice reply in this thread' : '') + (how === 'recovered' ? '; the recording was interrupted and recovered' : '') + '. The original recording is attached as a voice note.' });
     releaseNativeCustody();
     log('rec:sent', t.id, it.id, how);
@@ -214,11 +214,30 @@
     }
   }
   OUTBOX?.onChange(releaseNativeCustody);
+  /* The live take's recorder stopped without a Send, Pause or Cancel from the owner. Its file is closed and waits in
+   * the phone's recordings (recPending), so the take stays on the orb, paused: tap the orb (or the chat's send arrow) to
+   * send it, Cancel to drop it. Resume can't reopen a closed file, so it says so instead of pretending to record. */
+  function keepInterrupted(w, id) {
+    const V = w.V;
+    if (V.native !== id || V.cancelled || V.kind === 'command' || (V.state !== 'listen' && V.state !== 'paused')) return false;
+    if (V.state === 'listen') V.acc += performance.now() - V.t0;
+    V.nativeStopped = id;
+    w.setVoice('paused'); V.resumeBlocked = true;
+    let via = ''; try { via = (J(DEV()?.recPending()) || []).find(x => x.id === id)?.via || ''; } catch (_) {}
+    const why = via === 'notification-stop' ? 'Stopped from the notification' : 'Mic interrupted', t = document.getElementById('txRouteText');
+    if (t) t.textContent = why + (V.kind === 'dictation' ? ' · kept · tap the orb to transcribe' : ' · kept · tap the orb to send');
+    toast('⏸', why + ' · your recording is kept', 3200);
+    log('rec:kept', id, via);
+    return true;
+  }
   function onRec(ev) {
     const w = W$(); if (!w) return;
     log('rec:' + ev.type, ev.id);
     if (ev.type === 'send' && w.V.native === ev.id) { w.setVoice('think'); return w.nativeFinish(ev.id, true); }
     if (ev.type === 'send') return syncRecorder('send-event');
+    // Android ended the live take on its own (mic taken away, the notification's Stop): keep it paused and kept, like the
+    // browser recorder's "Mic interrupted", never a silent jump to idle (wizard-ux issue 2175).
+    if (ev.type === 'stopped' && w.V.native === ev.id && keepInterrupted(w, ev.id)) return;
     if ((ev.type === 'stopped' || ev.type === 'error') && w.V.native === ev.id) {
       w.V.native = null; w.setVoice('idle'); w.txHide();
       if (ev.type === 'error') toast('!', 'The microphone stopped · recording saved if anything was captured', 2600);
