@@ -182,6 +182,7 @@ const report = { origin, web, cases: [] };
             let s = await step(full ? 'link-b-full' : 'link-b');
             assert.equal(s.back, LINK_ON ? '‹ ' + A : aBack, `${stem}: B opened from A's link ${LINK_ON ? 'shows ‹ A' : 'switch off: as before'}`);
             if (!LINK_ON) { for (let i = 0; i < 3; i++) { await page.keyboard.press('Escape'); await nap(250); } return; }
+            assert.equal(await page.evaluate(() => [...document.querySelectorAll('.aad-cback, .aad-oneback')].filter(b => !b.hidden && b.getClientRects().length).length), 1, `${stem}: one Back control in the header`);
             const btn = await page.evaluate(() => { const b = [...document.querySelectorAll('.aad-cback')].find(b => !b.hidden && b.getClientRects().length); return b && { label: b.getAttribute('aria-label'), left: Math.round(b.getBoundingClientRect().left), title: Math.round(document.querySelector('.aad-ctop .aad-tt')?.getBoundingClientRect().left || 0), w: Math.round(b.getBoundingClientRect().width) }; });
             assert.equal(btn.label, `Back to ${A} (Esc)`, 'the tooltip names A'); assert.ok(btn.left < btn.title, 'Back sits left of the title: ' + JSON.stringify(btn));
             // C from B: "‹ B"; Esc on C is B (with "‹ A"); the button on B is A at the place it was left

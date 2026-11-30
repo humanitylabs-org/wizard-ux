@@ -441,8 +441,7 @@ test('a link trail: Back and Esc step one thread up through core threadBack, in 
     runRecording(surf + ');', c); c.fn(); return c.calls; };
   assert.deepEqual(esc({ linkBack: () => ({ id: 'a1' }) }), ['chatBack'], 'full screen with a trail: Esc is its Back');
   assert.deepEqual(esc({ linkBack: () => null }), ['windowMode'], 'no trail: Esc leaves full screen, as today');
-  // the one-app "‹ Chats" never shows beside a trail's Back: one Back control in the header
-  assert.match(js, /!feedBack\(\) && !listBack\(\) && !\(typeof linkBack === 'function' && linkBack\(\)\)/);
+  // (one Back control in the header, never the one-app "‹ Chats" beside it: tests/qa-desktop-chats-back-narrow.cjs counts them)
 });
 
 test('the desktop shell hands the layout the main chat\'s link trail and steps it with Chats\' own threadBack', () => {
