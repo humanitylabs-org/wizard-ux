@@ -144,6 +144,12 @@ window.WizCore.desktopParts.pickany = function ({ $, C, chanPost, CHATS, chatsUp
     if (alt && shift && code === 'KeyW') return hit(() => { if (!e.repeat) reopenClosed(); });
     if (alt && !shift && code === 'KeyZ') return hit(() => { if (!e.repeat) jumpBack(); });
     // ⌥L Dark ⇄ Light (Miguel: L for light; ⌥H J K L window moves retired, ⌥[ ] step windows): the same skin's light or dark twin (Dark ⇄ Light, Landscapes Dark ⇄ Landscapes Light).
+    // Two dials (wizard-ux issue 2147, switch wizard/desktop-dials): with a side pinned, ⌥L / ⌥R fold that side to its rail
+    // and back; Dark ⇄ Light and refresh then move to ⌥⇧L / ⌥⇧R (unpinned, both keep their meaning).
+    const pinned = alt && (code === 'KeyL' || code === 'KeyR') ? document.documentElement?.dataset?.pinned || '' : '';
+    const pinKey = !!pinned && (pinned === 'both' || pinned === (code === 'KeyL' ? 'ai' : 'messenger'));
+    if (pinKey && !shift) return hit(() => { if (!e.repeat) desktopVars.twinFold?.(code === 'KeyL' ? 'left' : 'right'); });
+    if (pinKey && shift) return hit(() => { if (!e.repeat) code === 'KeyL' ? flipLight() : reloadCurrent(); });
     if (alt && !shift && code === 'KeyL') return hit(() => { if (!e.repeat) flipLight(); });
     if (alt && (code === 'Minus' || code === 'Equal')) return hit(() => resizeFocused(code === 'Equal' ? 1 : -1));
     if ((menu || alt) && !shift && code === 'KeyT') return hit(() => { if (!e.repeat) { closePalette(); toggleKeys(false); closeSettings(); closeUsage(); newDesktop(); } });
