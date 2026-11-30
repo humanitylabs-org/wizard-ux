@@ -30,7 +30,7 @@ body{margin:0;font:15px system-ui;background:#101018;color:#eee}#list,#thread{po
 body.open #list{display:none}body.open #thread{display:block}@media (min-width:700px){body.open #list{display:block}}
 </style></head><body><div id="list"><h3>Messenger</h3><div class="row" data-t="Anna">Anna</div><div class="row" data-t="Ben">Ben</div></div>
 <div id="thread"><button id="back">Back</button><h3 id="who">Pick a chat</h3></div>
-<script>for(const r of document.querySelectorAll('.row'))r.onclick=()=>{document.body.classList.add('open');who.textContent=r.dataset.t};back.onclick=()=>document.body.classList.remove('open');</script></body></html>`;
+<script>window.qaBoot=Math.random().toString(36).slice(2);for(const r of document.querySelectorAll('.row'))r.onclick=()=>{document.body.classList.add('open');who.textContent=r.dataset.t};back.onclick=()=>document.body.classList.remove('open');</script></body></html>`;
 const NOTES = '<!doctype html><html><head><title>Notes</title></head><body style="margin:0;font:15px system-ui;background:#fdf6e3"><h3 id="page">Notes</h3><script>page.textContent = "Notes " + location.pathname</script></body></html>';
 async function boot(browser, { view, on, cm = false, width = 1440, height = 900 }) {
   const context = await browser.newContext({ viewport: { width, height }, serviceWorkers: 'block' });
@@ -153,6 +153,17 @@ async function caseView(page, W, H, report, start) {
   await page.evaluate(() => window.__wux.openApp(window.WizCore.apps('desktop').APP.notes)); await nap(700);
   nb = await notes.boundingBox(); assert.ok(nb.x >= lb.x + lb.width - 1 && nb.x + nb.width <= rb.x + 1, 'an opened app stays in the middle');
   // 5. Drag the left column's inner edge 100 px right: it widens, the desk shrinks; kept after a reload.
+  // Resizing a column never reloads or moves the other column's app (wizard-ux issue 2148): Messenger keeps its open
+  // chat, no iframe load, the same page (boot id), and the layer is never re-inserted.
+  await fr.locator('.row[data-t="Ben"]').click(); await nap(200);
+  const bootId = () => fr.locator('html').evaluate(() => window.qaBoot);
+  const boot0 = await bootId();
+  await page.evaluate(() => {
+    window.qaLoads = 0; window.qaMoves = 0;
+    document.addEventListener('load', e => { if (e.target.tagName === 'IFRAME' && e.target.closest('#twinLayer')) window.qaLoads++; }, true);
+    window.qaObs = new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n.id === 'twinLayer') window.qaMoves++; });
+    window.qaObs.observe(document.getElementById('stage'), { childList: true });
+  });
   const g = await box(page, '#twinLayer > .twin-grip[data-twingrip="left"]');
   await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2); await page.mouse.down();
   for (let i = 1; i <= 10; i++) { await page.mouse.move(g.x + g.width / 2 + i * 10, g.y + g.height / 2); await nap(20); }
@@ -161,6 +172,17 @@ async function caseView(page, W, H, report, start) {
   const most = stage.width - (412 + 16) - 16 - 360;   // the desk keeps at least 360 px
   assert.ok(near(lw, Math.min(512, most), 5), 'dragged to about ' + Math.min(512, most) + ' px: ' + lw);
   nb = await notes.boundingBox(); assert.ok(nb.x >= stage.x + lw + 8 - 1, 'the desk moved over for the wider column');
+  // and the right column's edge: Messenger itself widens and narrows, but is never reloaded
+  const gr = await box(page, '#twinLayer > .twin-grip[data-twingrip="right"]');
+  await page.mouse.move(gr.x + gr.width / 2, gr.y + gr.height / 2); await page.mouse.down();
+  for (let i = 1; i <= 5; i++) { await page.mouse.move(gr.x + gr.width / 2 - i * 10, gr.y + gr.height / 2); await nap(20); }
+  await page.mouse.up(); await nap(400);
+  r.draggedRight = Math.round((await box(page, R)).width);
+  assert.ok(r.draggedRight >= 411 && r.draggedRight <= 412 + 60, 'the right edge widens Messenger as far as the desk allows: ' + r.draggedRight);
+  await page.locator('#twinLayer > .twin-grip[data-twingrip="right"]').dblclick(); await nap(500);   // back to 412
+  r.resizeKeeps = { loads: await page.evaluate(() => window.qaLoads), moves: await page.evaluate(() => window.qaMoves), sameBoot: (await bootId()) === boot0, chat: await fr.locator('#who').innerText() };
+  assert.deepEqual(r.resizeKeeps, { loads: 0, moves: 0, sameBoot: true, chat: 'Ben' }, 'resizing never reloads Messenger: ' + JSON.stringify(r.resizeKeeps));
+  assert.ok(near((await box(page, R)).width, 412), 'double click: Messenger back to 412');
   // 6. Full width with ⤢; Esc and ⤢ put it back.
   await page.locator(`${L} > .wbar [data-wact="twin-full"]`).click(); await nap(500);
   r.full = Math.round((await box(page, L)).width);
