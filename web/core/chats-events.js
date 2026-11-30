@@ -14,6 +14,58 @@ window.WizCore.chatsParts.events = function ({ attOf, ch, CH, deferredOf, H, hol
     let wasTopic = topicOn();
     new MutationObserver(() => { const on = topicOn(); if (on === wasTopic) return; wasTopic = on; for (const id of Object.keys(CH)) if (W[id] && !W[id].thread) renderChats(W[id]); })
       .observe(document.documentElement, { attributes: true, attributeFilter: ['data-skin'] });
+    // One reply card (wizard-ux issue 2064): an open thread repaints when its switch turns on or off, also when the
+    // switch is applied after the thread first painted. Reply buttons on the folded reply (wizard-os issue 1071, switch
+    // wizard/reply-card-buttons) repaints the same way.
+    const cardOn = () => { try { const t = (document.documentElement.dataset.tweaks || '').split(' '); return `${t.includes('wizard/reply-card')}${t.includes('wizard/reply-card-buttons')}${t.includes('wizard/reply-card-swap')}`; } catch (_) { return ''; } };
+    let wasCard = cardOn();
+    new MutationObserver(() => { const on = cardOn(); if (on === wasCard) return; wasCard = on; for (const id of Object.keys(CH)) if (W[id]?.thread && W[id].thread !== '__new__') renderThreadNow(W[id]); })
+      .observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] });
+    // TG style list header (wizard-ux issue 2082, switch wizard/tg-list-header): the lists repaint when it turns on or off.
+    const tghOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/tg-list-header'); } catch (_) { return false; } };
+    let wasTgh = tghOn();
+    new MutationObserver(() => { const on = tghOn(); if (on === wasTgh) return; wasTgh = on; for (const id of Object.keys(CH)) if (W[id] && !W[id].thread) renderChats(W[id]); })
+      .observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] });
+    // Inbox once (wizard-ux issue 2121, switch wizard/inbox-once with wizard/top-tabs): every list (any tab, also an
+    // empty one) repaints its title and Inbox section row when it takes effect or stops.
+    const onceOn = () => { try { const t = (document.documentElement.dataset.tweaks || '').split(' '); return t.includes('wizard/inbox-once') && t.includes('wizard/top-tabs'); } catch (_) { return false; } };
+    let wasOnce = onceOn();
+    new MutationObserver(() => { const on = onceOn(); if (on === wasOnce) return; wasOnce = on; for (const id of Object.keys(CH)) if (W[id] && !W[id].thread) renderChats(W[id]); })
+      .observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] });
+    // Tags only once you add one (wizard-os issue 1145, switch wizard/tags-when-added): every list hides or shows its Tags
+    // tab the moment the switch flips.
+    const taOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/tags-when-added'); } catch (_) { return false; } };
+    let wasTa = taOn();
+    new MutationObserver(() => { const on = taOn(); if (on === wasTa) return; wasTa = on; for (const id of Object.keys(CH)) if (W[id] && !W[id].thread) renderChats(W[id]); })
+      .observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] });
+    // Search behind a small icon (wizard-os issue 1113, switch wizard/search-icon): every list hides or shows its search
+    // row at once.
+    const spOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/search-icon'); } catch (_) { return false; } };
+    let wasSp = spOn();
+    new MutationObserver(() => { const on = spOn(); if (on === wasSp) return; wasSp = on; for (const id of Object.keys(CH)) if (W[id] && !W[id].thread) renderChats(W[id]); })
+      .observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] });
+    // AI and Humans in the phone bar (wizard-ux issue 2163, switch wizard/phone-chat-bar): every list takes or drops the
+    // one fitted row the moment the switch flips (or the shell changes).
+    const pbOn = () => !!window.WizCore?.rowFit?.on?.();
+    let wasPb = pbOn();
+    new MutationObserver(() => { const on = pbOn(); if (on === wasPb) return; wasPb = on; window.WizCore?.rowFit?.close?.(); for (const id of Object.keys(CH)) if (W[id] && !W[id].thread) renderChats(W[id]); })
+      .observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks', 'data-shell'] });
+    // Twin chats (wizard-ux issue 2160, switch wizard/twin-chats): a list repaints its one-row header and the window's
+    // AI chats name the moment the switch flips, and an open chat its window's name (AI chats, or the agent's).
+    const twinOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/twin-chats'); } catch (_) { return false; } };
+    let wasTwin = twinOn();
+    new MutationObserver(() => { const on = twinOn(); if (on === wasTwin) return; wasTwin = on; for (const id of Object.keys(CH)) if (W[id] && W[id].thread !== '__new__') renderChats(W[id]); })
+      .observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] });
+    // Attention votes (wizard-ux issue 2112): an open thread shows or drops its vote line the moment the switch flips.
+    const avOn = () => !!window.WizCore?.attentionVotes?.on?.();
+    let wasAv = avOn();
+    new MutationObserver(() => { const on = avOn(); if (on === wasAv) return; wasAv = on; for (const id of Object.keys(CH)) if (W[id]?.thread && W[id].thread !== '__new__') renderThreadNow(W[id]); })
+      .observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] });
+    // Archive and Snooze in the header (wizard-ux issue 2080): an open chat or alert moves its buttons the moment the
+    // switch turns on or off.
+    let wasHead = !!window.WizCore?.headActsOn?.();
+    new MutationObserver(() => { const on = !!window.WizCore?.headActsOn?.(); if (on === wasHead) return; wasHead = on; for (const id of Object.keys(CH)) if (W[id]?.thread) renderThreadNow(W[id]); })
+      .observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] });
   }
   // A pin changed here, on another tab, or on another device (pulled through the shared preferences).
   // The device refused to store drafts (storage full): say so, the words stay in the box on screen (issue 1444).

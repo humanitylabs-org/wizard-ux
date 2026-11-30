@@ -36,6 +36,9 @@
     get feedHost() { return feedHost; }, set feedHost(v) { feedHost = v; },
     get homeOpen() { return homeOpen; }, set homeOpen(v) { homeOpen = v; },
     get hud() { return hud; }, set hud(v) { hud = v; },
+    get twinAside() { return twinAside; },
+    get twinFocusFor() { return twinFocusFor; },
+    get twinFold() { return twinFold; },
     get lastWs() { return lastWs; }, set lastWs(v) { lastWs = v; },
     get ownsChatList() { return ownsChatList; }, set ownsChatList(v) { ownsChatList = v; },
     get palDesk() { return palDesk; }, set palDesk(v) { palDesk = v; },
@@ -112,6 +115,21 @@
   let hud = store.get('hud', null);
   if (!hud || typeof hud !== 'object' || typeof hud.id !== 'string' || W[hud.id]?.app !== 'chats' || ws.some(d => Array.isArray(d?.wins) && d.wins.includes(hud.id))) hud = null;
   else hud = { ...HUD_DEF, ...hud, open: true };
+  /* The Chats + Messenger view (switch wizard/chats-messenger-view, wizard-ux issue 2119; it replaced the twin panels of
+   * issue 2087): Desks with Chats docked as a column on the left and the Messenger slot app on the right, the desk in
+   * between. Only in that view (html[data-desk-view], core/experience.js), never over AI apps or Desks. Like the HUD,
+   * the two windows live outside the desks (never tiled, never synced); desktop/desktop-twin.js shows them. */
+  const TWIN = 'wizard/chats-messenger-view';
+  const twinOn = () => { try { const r = document.documentElement; return r.dataset.deskView === 'chats-messenger' && (r.dataset.tweaks || '').split(' ').includes(TWIN); } catch (_) { return false; } };
+  const twin = (() => {
+    const s = store.get('twin', null) || {}, free = (id, app) => typeof id === 'string' && id !== hud?.id && W[id]?.app === app && !ws.some(d => Array.isArray(d?.wins) && d.wins.includes(id));
+    return { left: free(s.left, 'chats') ? s.left : null, right: free(s.right, 'frame') ? s.right : null, open: { left: !!s.open?.left, right: !!s.open?.right }, full: s.full === 'left' || s.full === 'right' ? s.full : '', fold: { left: s.fold?.left === true, right: s.fold?.right === true } };
+  })();
+  // The pinned-chats dial (wizard-ux issue 2147, switch wizard/desktop-dials) pins one side or both (html[data-pinned]);
+  // the Chats + Messenger view alone pins both.
+  const twinSides = () => { const p = document.documentElement.dataset.pinned; return p === 'ai' ? ['left'] : p === 'messenger' ? ['right'] : p === 'none' ? [] : ['left', 'right']; };
+  const twinHas = id => !!id && (twin.left === id || twin.right === id);
+  const twinShown = id => twinOn() && !!id && (twin.left === id && twin.open.left || twin.right === id && twin.open.right);
   const oldActive = ws[cur];
   ws = C.migrateChatsFocus(W, ws); cur = Math.max(0, ws.indexOf(oldActive));
   const placed = new Set(), deskIds = new Set();
@@ -130,7 +148,7 @@
     const active = ws[cur]; ws = ws.filter(d => d.wins.length || d === active); cur = ws.indexOf(active);
   }
   store.set('layoutVersion', 2);
-  Object.keys(W).forEach(id => { if (id !== hud?.id && !ws.some(d => d.wins.includes(id))) delete W[id]; });
+  Object.keys(W).forEach(id => { if (id !== hud?.id && !twinHas(id) && !ws.some(d => d.wins.includes(id))) delete W[id]; });
   if (!(cur >= 0 && cur < ws.length)) cur = 0;
   // Window ids: 'w' + 7 base-36 characters, from crypto rather than Math.random (CodeQL js/insecure-randomness).
   function uid() { return 'w' + Array.from(crypto.getRandomValues(new Uint8Array(7)), n => (n % 36).toString(36)).join(''); }
@@ -138,7 +156,7 @@
   // The AI apps main column's open channel feed is saved too (wizard-ux issue 1339: a reload, an update's included,
   // brought the column back empty). feedBase is a var: this first runs before its line below (undefined = not yet read).
   const feedSaved = store.get('feed', null);
-  const save = () => { store.set('wins', W); store.set('ws', ws); store.set('cur', cur); store.set('hud', hud); if (feedBase !== undefined) store.set('feed', feedBase?.chan ? { id: feedBase.id, chan: feedBase.chan, focus: feedBase.focus || null } : null); window.WosWorkspaceSync?.current?.changed(); desktop?.changed(); };
+  const save = () => { store.set('wins', W); store.set('ws', ws); store.set('cur', cur); store.set('hud', hud); store.set('twin', twin); if (feedBase !== undefined) store.set('feed', feedBase?.chan ? { id: feedBase.id, chan: feedBase.chan, focus: feedBase.focus || null } : null); window.WosWorkspaceSync?.current?.changed(); desktop?.changed(); };
   const wsOf = id => ws.findIndex(d => d.wins.includes(id));
   /* No desks (a layout holds the panel, e.g. the Orb desktop): whatever opens shows in ONE panel on the right over
    * Home instead of on a desk. A chat panel's window lives outside the desks (never tiled, never synced); an app is a
@@ -180,7 +198,10 @@
   let homeOpen = store.get('homeOpen', false) === true;
   // The keyboard in the heads-up chat makes it the window in front for keys, voice and chat actions.
   function hudHasFocus() { return !!hud?.open && !!W[hud.id] && !!document.getElementById('hudLayer')?.contains(document.activeElement); }
-  const focused = () => hudHasFocus() ? W[hud.id] : (globalThis.WosSkinHost?.panelMode && panelWin()) || (homeOpen ? null : W[ws[cur].focus] || null);
+  // The keyboard in a twin panel (wizard/chats-messenger-view) makes its window the one in front; focusedDesk ignores them.
+  const twinFocusW = () => { const ae = document.activeElement, el = ae?.closest?.('#twinLayer > .win'); return el && twinShown(el.dataset.win) ? W[el.dataset.win] || null : null; };
+  const focusedDesk = () => hudHasFocus() ? W[hud.id] : (globalThis.WosSkinHost?.panelMode && panelWin()) || (homeOpen ? null : W[ws[cur].focus] || null);
+  const focused = () => twinFocusW() || focusedDesk();
   save(); // Persist normalization before the layout-version marker can affect another boot.
 
   /* ---------------- chats (shared core) ---------------- */
@@ -202,14 +223,16 @@
    * provider, so the main Chats window and its thread stay as they are. Its list window is viewBase.id + '::side'. */
   var viewBase = null, viewLook = false;
   /* The Default Chats look beside a layout that owns the chat list, and finding Chats windows; desktop/desktop-sideview.js. */
-  const { CHATS, chatsWin, commandSaid, commandSnapshot, commandText, executeCommand, LOCAL_COMMANDS, localCommand, mainStd, openSearch, sideMainWin, sideWin, bindLate: sideviewLate } = window.WizCore.desktopParts.sideview({ APP, appAt, appByName, desktopVars, findApp, focused, MOD, panelWin, panelWins, quickSearch, recordReply, save, searchUrl, shownBeside, stage, talk, threadShown, toast });
+  const { CHATS, chatsWin, commandSaid, commandSnapshot, commandText, executeCommand, LOCAL_COMMANDS, localCommand, mainStd, openSearch, sideMainWin, sideWin, bindLate: sideviewLate } = window.WizCore.desktopParts.sideview({ APP, appAt, appByName, desktopVars, findApp, focused, MOD, panelWin, panelWins, quickSearch, recordReply, save, searchUrl, shownBeside, stage, talk, threadShown, toast, twin, twinHas, twinShown });
   let boundManager;
   function threadShown(wid,el) {
     if (wid.endsWith('::list') || wid.endsWith('::side')) return;
     boundManager ||= window.WosBoundView.create({ windows:()=>Object.values(W),win:id=>W[id],findApp,appAt,APP,linkTitle:u=>u.pathname.split('/').filter(Boolean).pop()||'Page',title:winTitle,
       visible:id=>(globalThis.WosSkinHost?.panelMode&&panelHas(id))||(!homeOpen&&wsOf(id)===cur), close:id=>closeWin(id,true),   // the Orb's chat panel is in view too
       open:(obj,origin)=>{const focus=ws[cur].focus;newWin(obj,{ws:wsOf(origin)});if(W[focus])focusWin(focus,{scroll:false});},
-      reload:id=>{save();const f=winEl(id)?.querySelector('iframe');if(f)f.src=f.src;}
+      reload:id=>{save();const f=winEl(id)?.querySelector('iframe');if(f)f.src=f.src;},
+      // wizard-ux issue 2131 (switch wizard/link-peek): a link waits on a card at the right edge until it is tapped
+      peek:window.WosBoundView.peekCard?.({icon:id=>APP[id]?ico('span','lpk-sig',APP[id]):'',appName:id=>APP[id]?.name||''})
     }); boundManager.shown(wid,el);
   }
 
@@ -232,23 +255,62 @@
     return APP[w.appId] || { name: w.title || w.url || 'App', icon: '◇', g: ['#444a60', '#22263a'], url: w.url };
   }
   /* Window titles, private agent names and opening a new window; desktop/desktop-windows.js. */
-  const { canLeave, closedWins, closeWin, newWin, rememberClosed, removeWin, reopenClosed, viewContext, winTitle, bindLate: windowsLate } = window.WizCore.desktopParts.windows({ agentApp, agentWin, appOf, C, CHATS, desktopVars, freshDesk, LIVE, OUTBOX, panelDeskApp, panelHas, render, save, store, threadShown, toast, uid, wsOf });
+  const { canLeave, closedWins, closeWin, newWin, rememberClosed, removeWin, reopenClosed, viewContext, winTitle, bindLate: windowsLate } = window.WizCore.desktopParts.windows({ agentApp, agentWin, appOf, C, CHATS, desktopVars, freshDesk, LIVE, OUTBOX, panelDeskApp, panelHas, render, save, store, threadShown, toast, twinHas, uid, wsOf });
   sideviewLate({ closeWin, newWin, viewContext, winTitle });
+  /* The Chats + Messenger view (wizard/chats-messenger-view, wizard-ux issue 2119): Chats left, Messenger right; desktop/desktop-twin.js. */
+  const { twinBack, twinBar, twinFocus, twinFold, twinHide, twinMount, twinNew, twinOpen, twinOpenApp, twinSlot, twinThread, bindLate: twinLate } = window.WizCore.desktopParts.twin({ $$, APP, APPS, appOf, CHATS, desktopVars, esc, ico, mountWin, render, save, stage, toast, twin, twinOn, twinSides, uid, winTitle });
+  /* Pinned, never docked (wizard-ux issue 2147): a desk window that is a pinned thing (the main Chats while AI chats is
+   * pinned, the Messenger slot app while Messenger is) steps aside in the centre; its desk leaves the dock. */
+  const dialsOn = () => !!document.documentElement.dataset.pinned;   // the two dials drive this desktop (core/experience.js)
+  // A desk's shortcut whose windows are all pinned: focus that side's column instead (true when it did).
+  const twinFocusFor = ids => { const side = ids.some(id => mainChats(W[id])) ? 'left' : 'right'; return dialsOn() && twinSides().includes(side) && !!twinOpen(side); };
+  function twinAside(id) {
+    const w = W[id]; if (!w || twinHas(id) || !twinOn()) return false;
+    if (twinSides().includes('left') && mainChats(w)) return true;
+    const slot = twinSides().includes('right') && w.app === 'frame' ? twinSlot() : null;
+    return !!slot && w.appId === slot.id;
+  }
   /* ⌥Z: back to where you were just before (window, desk or Home); again flips back. Like Omarchy's last workspace. */
   let spotNow = null, spotPrev = null, spotQ = false;
   /* Resizing and splitting windows, spots on a desk and the light/dark flip; desktop/desktop-resize.js. */
-  const { barHtml, closePreview, closeWorkflow, desktopHost, editUnsent, findWin, flipLight, focusInside, focusWin, framePage, hostedOpenable, jumpBack, listWins, moveWin, newChat, noteSpot, openAgentChats, openApp, openAppLink, openChatsList, openThread, resizable, resizeFocused, sidePanes, splitOf, spotLive, swapWin, threadFromApp, toggleMono, winEl, winHtml, wsEl, bindLate: resizeLate } = window.WizCore.desktopParts.resize({ APP, appAt, appOf, C, CHATS, closeWin, desktopVars, esc, focused, hudHasFocus, ico, IS_MAC, LIVE, mainChats, MOD, newWin, OUTBOX, panelHas, panelWins, render, save, shownBeside, stage, store, toast, winTitle, wsOf });
+  const { barHtml, closePreview, closeWorkflow, desktopHost, editUnsent, findWin, flipLight, focusInside, focusWin, framePage, hostedOpenable, jumpBack, listWins, moveWin, newChat, noteSpot, openAgentChats, openApp, openAppLink, openChatsList, openThread, resizable, resizeFocused, sidePanes, splitOf, spotLive, swapWin, threadFromApp, toggleMono, winEl, winHtml, wsEl, bindLate: resizeLate } = window.WizCore.desktopParts.resize({ APP, appAt, appOf, C, CHATS, closeWin, desktopVars, esc, focused, hudHasFocus, ico, IS_MAC, LIVE, mainChats, MOD, newWin, OUTBOX, panelHas, panelWins, render, save, shownBeside, stage, store, toast, twinBar, twinFocus, twinHas, twinNew, twinOpenApp, twinShown, twinThread, winTitle, wsOf });
   sideviewLate({ editUnsent, hostedOpenable, moveWin, openApp, openAppLink, openChatsList, openThread, toggleMono });
   windowsLate({ focusWin, winEl });
   let sideHost = null, feedHost = null; // the layout's Channels pane (chatChannels) and channel feed (chatFeed), repainted with the lists on live changes
   /* The Chats list window, its side pane and the channel feed pane; desktop/desktop-lists.js. */
-  const { chatsUpDown, feedCarry, feedOpen, feedOpened, feedPane, feedPaneFor, listRows, listW, listWin, paneClicks, readyRows, setListW, sideMain, stepThread, syncChatsPane, viewKey, bindLate: listsLate } = window.WizCore.desktopParts.lists({ $$, APP, CHATS, desktopVars, feedSaved, findWin, focused, focusInside, focusWin, listWins, mainChats, newChat, openApp, openThread, panelWins, save, sidePanes, sideWin, stage, store, toast, uid, winEl, winTitle });
+  const { chatsUpDown, feedCarry, feedOpen, feedOpened, feedPane, feedPaneFor, listRows, listW, listWin, paneClicks, readyRows, setListW, sideMain, stepThread, syncChatsPane, viewKey, bindLate: listsLate } = window.WizCore.desktopParts.lists({ $$, APP, CHATS, desktopVars, feedSaved, findWin, focused, focusInside, focusWin, listWins, mainChats, newChat, openApp, openThread, panelWins, save, sidePanes, sideWin, stage, store, toast, twinHas, uid, winEl, winTitle });
   sideviewLate({ feedOpen, feedOpened, feedPane, feedPaneFor, listWin, sideMain, syncChatsPane, viewKey });
   resizeLate({ listW, syncChatsPane });
+  twinLate({ focusInside, framePage, openApp, syncChatsPane }); windowsLate({ twinHide });
+  /* Lazy app frames (WosLazyFrames, core/lazy-frames.js; switch wizard/lazy-desk-frames, off by default): the desktop's
+   * adapter. A window is wanted when its desktop is in view, it shows in a panel or beside Home (routeShows), or its
+   * desktop was one of the last used here. */
+  const LAZY = window.WosLazyFrames, lazyRecent = LAZY?.recent(store);
+  function frameWanted(w) {
+    const i = wsOf(w.id);
+    return !LAZY?.waits(i < 0 || (!homeOpen && i === cur) || panelHas(w.id) || !!lazyRecent?.boot(ws[i].id) || !!window.WosSkinHost?.routeShows?.(i));
+  }
+  // Every window now in view (or wanted) that is still waiting gets its page; render() calls this.
+  function wakeShown() {
+    $$('.wbody[data-lazy-frame]', stage).forEach(b => { const el = b.closest('.win'), w = el && W[el.dataset.win]; if (w && frameWanted(w)) wakeFrame(el, w); });
+    lazyRecent?.note(!homeOpen && ws[cur]?.id);
+  }
+  LAZY?.whenOff(() => wakeShown()); // switched off: load what still waits
+  function wakeFrame(el, w) {
+    const b = el.querySelector('.wbody[data-lazy-frame]'); if (!b) return;
+    const t = document.createElement('section'); t.innerHTML = winHtml(w); // detached: its frame loads once placed
+    b.removeAttribute('data-lazy-frame'); b.innerHTML = t.querySelector('.wbody').innerHTML;
+    window.WizReach?.mountRecovery(el.querySelector('[data-recovery]'), w.url); watchFrame(el.querySelector('iframe'), el);
+  }
   function mountWin(w, host) {
     const el = document.createElement('section');
     el.className = 'win'; el.dataset.win = w.id; el.tabIndex = -1; el.setAttribute('aria-label', winTitle(w));
-    el.innerHTML = winHtml(w); host.appendChild(el);
+    if (w.app === 'frame' && /^(wizard-)?messenger$/.test(w.appId || '')) el.dataset.twin = 'human'; else if (w.app === 'chats' && !w.agent) el.dataset.twin = 'ai'; // twin chats (wizard-ux issue 2160)
+    el.innerHTML = winHtml(w);
+    // A frame not yet wanted leaves the window before it is placed, so it never starts loading.
+    const lazy = !['chats', 'pages', 'feature', 'settings'].includes(w.app) && w.appId !== 'troubleshooter' && !frameWanted(w) && el.querySelector('.wbody iframe');
+    if (lazy) { lazy.remove(); el.querySelector('.wbody').setAttribute('data-lazy-frame', ''); }
+    host.appendChild(el);
     if (w.app === 'chats') {
       const surface = CHATS.surface(w.id);
       surface.mount(el.querySelector('.pane-main'));
@@ -259,7 +321,7 @@
     } else if (w.app === 'pages') window.WosPages.mount(el.querySelector('.pg-host'),{slug:w.pageSlug || '',close:() => closeWin(w.id)});
     else if (w.app === 'feature') window.WosFeatures.mount(w.featureId,el.querySelector('.shared-feature'),w.featureOptions);
     else if (w.app === 'settings') afterRender?.();
-    else { window.WizReach?.mountRecovery(el.querySelector('[data-recovery]'), w.url); watchFrame(el.querySelector('iframe'), el); }
+    else if (!lazy) { window.WizReach?.mountRecovery(el.querySelector('[data-recovery]'), w.url); watchFrame(el.querySelector('iframe'), el); }
     return el;
   }
   /* Watching an app frame for refusal and its services; desktop/desktop-frames.js. */
@@ -276,11 +338,12 @@
       for (const id of d.wins) { const to = rep?.id === id ? lay : host, ex = stage.querySelector(`.win[data-win="${id}"]`); if (!ex) mountWin(W[id], to); else if (ex.parentNode !== to) to.appendChild(ex); }
       host.hidden = homeOpen || i !== cur;
       let home = host.querySelector('.home');
-      if (!d.wins.length) { if (!home) { home = document.createElement('div'); home.className = 'home'; home.tabIndex = -1; home.setAttribute('role', 'region'); host.appendChild(home); } home.setAttribute('aria-label', `Empty desktop ${C.workspaceNav.slot(i)}`); paintHome(home, homeHtml(i)); }
+      if (dialsOn() ? !d.wins.some(id => !twinAside(id)) : !d.wins.length) { if (!home) { home = document.createElement('div'); home.className = 'home'; home.tabIndex = -1; home.setAttribute('role', 'region'); host.appendChild(home); } home.setAttribute('aria-label', `Empty desktop ${C.workspaceNav.slot(i)}`); paintHome(home, homeHtml(i)); }
       else if (home) home.remove();
     }
     $$('.wsp', stage).forEach(el => { if (!ws.some(d => d.id === el.dataset.desk)) el.remove(); });
-    hudMount(); if (globalThis.WosSkinHost?.panelMode) panelMount();
+    hudMount(); twinMount(); if (globalThis.WosSkinHost?.panelMode) panelMount();
+    wakeShown();
     const home = $('#desktopHome');
     home.hidden = !homeOpen;
     if (homeOpen) paintHome(home, homeHtml(null));
@@ -295,7 +358,7 @@
   }
   let afterRender = null; // Settings' window hosts the one Settings panel (set below, once it exists)
   /* Tiling windows, full screen and the floating panel; desktop/desktop-tiling.js. */
-  const { clampN, hudBack, hudBar, hudClose, hudDock, hudFocus, hudKey, hudMount, hudOn, hudPaint, layout, paintFocus, PANEL_BACK, panelBack, panelBar, panelClose, panelDeskClose, panelDock, panelEsc, panelForward, panelKind, panelLayerEl, panelMode, panelMount, panelOpen, panelQuit, panelRunning, panelSnap, panelThreadLeft, bindLate: tilingLate } = window.WizCore.desktopParts.tiling({ $, $$, barHtml, C, canLeave, CHATS, desktopVars, esc, findWin, focused, focusInside, freshDesk, HUD_DEF, HUD_GAP, HUD_MIN, hudHasFocus, hudLayerEl, ico, listWin, mainChats, MOD, mountWin, newWin, noteSpot, panelAppW, panelChat, panelDeskApp, panelDeskRep, panelHas, panelListW, panelParkedW, panelReps, panelSlot, panelWin, panelWins, rememberClosed, removeWin, render, save, splitOf, stage, store, syncChatsPane, threadShown, toast, toggleMono, uid, winEl, winTitle, wsEl, wsOf });
+  const { clampN, hudBack, hudBar, hudClose, hudDock, hudFocus, hudKey, hudMount, hudOn, hudPaint, layout, paintFocus, PANEL_BACK, panelBack, panelBar, panelClose, panelDeskClose, panelDock, panelEsc, panelForward, panelKind, panelLayerEl, panelMode, panelMount, panelOpen, panelQuit, panelRunning, panelSnap, panelThreadLeft, bindLate: tilingLate } = window.WizCore.desktopParts.tiling({ $, $$, barHtml, C, canLeave, CHATS, desktopVars, esc, findWin, focused, focusInside, freshDesk, HUD_DEF, HUD_GAP, HUD_MIN, hudHasFocus, hudLayerEl, ico, listWin, mainChats, MOD, mountWin, newWin, noteSpot, panelAppW, panelChat, panelDeskApp, panelDeskRep, panelHas, panelListW, panelParkedW, panelReps, panelSlot, panelWin, panelWins, rememberClosed, removeWin, render, save, splitOf, stage, store, syncChatsPane, threadShown, toast, toggleMono, twinOn, uid, winEl, winTitle, wsEl, wsOf });
   windowsLate({ hudClose, panelClose, panelDeskClose, panelOpen });
   resizeLate({ clampN, hudBar, hudFocus, layout, paintFocus, PANEL_BACK, panelBar, panelSnap });
   listsLate({ panelForward, panelThreadLeft });
@@ -593,10 +656,10 @@
   const { keyField, textField, typing, bindLate: tapkeysLate } = window.WizCore.desktopParts.tapkeys({ dictate, orbTap });
   let lastWs = cur;
   /* Back, Esc, moving between windows and the keys guide; desktop/desktop-keys.js. */
-  const { desktopBack, dirFocus, keyHints } = window.WizCore.desktopParts.keys({ $, $$, C, CHATS, closedWins, closeWin, closeWorkflow, cogLate, desktopVars, dictate, esc, escapeBack, focused, focusWin, hudBack, IS_MAC, listWin, mainChats, MOD, nativeDesktop, nextStop, panelEsc, panelWin, readyRows, replayTour, resizable, spotLive, syncChatsPane, talk, toggleMono, VOICE, winEl, wsOf });
+  const { desktopBack, dirFocus, keyHints } = window.WizCore.desktopParts.keys({ $, $$, C, CHATS, closedWins, closeWin, closeWorkflow, cogLate, desktopVars, dictate, esc, escapeBack, focused, focusWin, hudBack, IS_MAC, listWin, mainChats, MOD, nativeDesktop, nextStop, panelEsc, panelWin, readyRows, replayTour, resizable, spotLive, syncChatsPane, talk, toggleMono, twinBack, VOICE, winEl, wsOf });
   framesLate({ keyHints });
   /* Pick anything, live data and the orb dump; desktop/desktop-pickany.js. */
-  const { dumpTake, log, onKey, bindLate: pickanyLate } = window.WizCore.desktopParts.pickany({ $, C, chanPost, CHATS, chatsUpDown, closeCurrent, closePalette, closeSettings, closeUsage, closeVoiceMenu, commandVoice, desktopBack, desktopHost, desktopVars, dictate, dirFocus, escapeBack, fields, flipLight, focused, focusInside, focusWin, freshDesk, goHome, goWs, homeHtml, hudKey, hudPaint, IS_MAC, jumpBack, keyField, keyHints, leaveHome, listRows, listWin, LIVE, mainChats, MOD, moveDesk, moveWin, newChat, newDesktop, openChatsList, OUTBOX, paintBar, paintHome, pal, palToggle, panelHas, panelWins, reloadCurrent, reopenClosed, resizeFocused, restFocus, returnToSettings, settingsFocused, settingsView, speakScreen, stage, stepThread, stepWin, swapWin, syncChatsPane, talkNew, tapkeysLate, textField, toast, toggleKeys, toggleMono, toggleSettings, typing, usageEl, VOICE, voiceMenu, winEl, wsEl });
+  const { dumpTake, log, onKey, bindLate: pickanyLate } = window.WizCore.desktopParts.pickany({ $, C, chanPost, CHATS, chatsUpDown, closeCurrent, closePalette, closeSettings, closeUsage, closeVoiceMenu, commandVoice, desktopBack, desktopHost, desktopVars, dictate, dirFocus, escapeBack, fields, flipLight, focused, focusInside, focusWin, freshDesk, goHome, goWs, homeHtml, hudKey, hudPaint, IS_MAC, jumpBack, keyField, keyHints, leaveHome, listRows, listWin, LIVE, mainChats, MOD, moveDesk, moveWin, newChat, newDesktop, openChatsList, OUTBOX, paintBar, paintHome, pal, palToggle, panelHas, panelWins, reloadCurrent, reopenClosed, resizeFocused, restFocus, returnToSettings, settingsFocused, settingsView, speakScreen, stage, stepThread, stepWin, swapWin, syncChatsPane, talkNew, tapkeysLate, textField, toast, toggleKeys, toggleMono, toggleSettings, twin, twinShown, typing, usageEl, VOICE, voiceMenu, winEl, wsEl });
   windowsLate({ log });
   resizeLate({ log });
   listsLate({ log });
@@ -608,7 +671,7 @@
   let toastT = 0;
   function toast(icon, text, ms = 2000) { const t = $('#toast'); t.classList.remove('got-it'); t.innerHTML = `<span>${window.WizBrand.icon(esc(icon))}</span><span>${esc(text)}</span>`; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), ms); }
   /* The native bridge for Wizard for Mac, deep links, boot and workspace sync; desktop/desktop-boot.js. */
-  const { LINKS } = window.WizCore.desktopParts.boot({ $$, APP, appAt, appOf, APPS, ask, C, chanPost, CHATS, closeCurrent, closeDesktop, closePalette, closeSettings, closeWin, commandSnapshot, commandText, commandVoice, desktopBack, desktopHost, desktopVars, dictate, escapeBack, feedCarry, feedOpen, feedOpened, fields, findApp, findWin, focused, focusInside, focusWin, framePage, freshDesk, goHome, goWs, hudClose, hudDock, hudKey, hudOn, ico, keyHints, leaveHome, listW, listWin, LIVE, localCommand, log, mainChats, mainStd, MOD, moveDesk, moveWin, newChat, newDesktop, newWin, openAgentChats, openApp, openAppLink, openChatsList, openFiles, openPalette, openPicker, openSearch, openSettings, openThread, openUsage, orbTap, OUTBOX, pal, palToggle, paneClicks, panelAppW, panelBack, panelChat, panelClose, panelDock, panelKind, panelListW, panelMode, panelQuit, panelRunning, panelSlot, panelWin, panelWins, recordReply, render, save, setEl, setListW, sideMain, stage, stepThread, syncChatsPane, talk, talkNew, toast, toggleKeys, uid, usageEl, viewContext, VOICE, winEl, winTitle });
+  const { LINKS } = window.WizCore.desktopParts.boot({ $$, APP, appAt, appOf, APPS, ask, C, chanPost, CHATS, closeCurrent, closeDesktop, closePalette, closeSettings, closeWin, commandSnapshot, commandText, commandVoice, desktopBack, desktopHost, desktopVars, dictate, escapeBack, feedCarry, feedOpen, feedOpened, fields, findApp, findWin, focused, focusedDesk, focusInside, focusWin, framePage, freshDesk, goHome, goWs, hudClose, hudDock, hudKey, hudOn, ico, keyHints, leaveHome, listW, listWin, LIVE, localCommand, log, mainChats, mainStd, MOD, moveDesk, moveWin, newChat, newDesktop, newWin, openAgentChats, openApp, openAppLink, openChatsList, openFiles, openPalette, openPicker, openSearch, openSettings, openThread, openUsage, orbTap, OUTBOX, pal, palToggle, paneClicks, panelAppW, panelBack, panelChat, panelClose, panelDock, panelKind, panelListW, panelMode, panelQuit, panelRunning, panelSlot, panelWin, panelWins, recordReply, render, save, setEl, setListW, sideMain, stage, stepThread, syncChatsPane, talk, talkNew, toast, toggleKeys, twin, twinHide, twinOpen, uid, usageEl, viewContext, VOICE, winEl, winTitle });
   framesLate({ LINKS });
   stepsLate({ LINKS });
   pickanyLate({ LINKS });

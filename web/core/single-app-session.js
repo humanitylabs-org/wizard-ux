@@ -4,6 +4,13 @@
   const policy = window.WizHomeScreenPolicy;
   if (!policy?.mode) return;
   const id = policy.id, key = policy.key(location.origin, id), registry = window.WizCore.apps('mobile');
+  /* Chats on its own home-screen icon (humanitylabs-org/wizard-os#1103, switch wizard/chats-home-icon, off by default):
+   * the Android app's Chats icon opens this page as app-session=wizard (Chats' id, core/apps.js). With the switch on,
+   * this window is the real Chats (WizChatsHost: list, threads, composer, voice reply) full screen, with no bottom bar
+   * and no orb; it keeps no desks, so the main Wizard's windows are never touched. With it off: App unavailable. */
+  const CHATS_ID = 'wizard', CHATS_SWITCH = 'wizard/chats-home-icon';
+  const chatsMode = id === CHATS_ID;
+  const chatsSwitch = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(CHATS_SWITCH); } catch (_) { return false; } };
   const device = document.getElementById('device');
   device.classList.add('immersive');
   const win = document.createElement('article');
@@ -23,11 +30,17 @@
     return true;
   } });
   // EXTEND the single-app host, REUSE the real Chats host. No nested shell, workspace or second composer.
-  const threadWindow = { id:wid, appId:id, app:'frame', thread:null };
+  const threadWindow = chatsMode ? { id:wid, app:'chats', thread:null } : { id:wid, appId:id, app:'frame', thread:null };
   // Send to Wizard (core/share-wizard.js, wizard-ux issue 1745): the app's Forward to Wizard sends through this real
   // Chats host and its durable outbox, from a window of its own that is never drawn (so the app's frame stays put).
   const shareWid = 'single-share', shareWindow = { id:shareWid, app:'chats', thread:null };
   let replyVoice = null, chats = null;
+  // The phone's own Chats titles (app-windows.js winTitle): the list's view name, else the open thread's title.
+  function chatsTitle(w) {
+    if (!w?.thread) return chats?.listTitle?.(w) || 'Chats';
+    if (w.thread === '__new__') return 'New chat';
+    return window.WizLive?.session?.(w.thread)?.title || window.WosOutbox?.forThread?.(w.thread)?.[0]?.title || 'Thread';
+  }
   function hostChats() {
     if (chats || !window.WizChatsHost) return;
     replyVoice = window.WizChatsHost?.replyRecorder?.({appId:id, chats:() => chats,
@@ -40,9 +53,9 @@
       recordingFor:() => replyVoice?.recordingFor(),
       win: value => value === wid ? threadWindow : value === shareWid ? shareWindow : null,
       root: () => win, save: () => checkpoint(), layout() {}, toast,
-      title: () => policy.displayName(app || {id, name:'Thread'}),
-      viewContext: () => ({kind:'thread', appId:threadWindow.appId}),
-      visible: () => frame?.isConnected ? [wid] : [], front: () => wid,
+      title: w => chatsMode ? chatsTitle(w) : policy.displayName(app || {id, name:'Thread'}),
+      viewContext: (_, how = 'text') => chatsMode ? `[WizardOS context] ${window.WizConfig?.owner?.() || 'The user'} sent this by ${how} on their phone, in Wizard Chats opened from its own home-screen icon.` : ({kind:'thread', appId:threadWindow.appId}),
+      visible: () => frame?.isConnected || (chatsMode && chatsShown()) ? [wid] : [], front: () => wid,
       openLink: url => links?.open(url),
       captureBusy: () => !!window.WizAppCapture?.getState?.()?.active,
     }) || null;
@@ -64,7 +77,7 @@
     return true;
   }
   win.addEventListener('click', e => {
-    if (!chats?.isHosted(wid)) return;
+    if (!chats?.isHosted(wid) && !(chatsMode && chatsShown())) return;
     if (e.target.closest('[data-chback]') && replyVoice?.back()) return;
     chats.click(e, wid);
   });
@@ -126,6 +139,7 @@
     if (links?.back()) return 'link';
     if (replyVoice?.back()) return 'recording';
     if (chats?.isHosted(wid)) { if (chats.closeOverlay()) return 'chat-overlay'; if (chats.beforeLeave(wid)) chats.threadBack(threadWindow); return 'thread'; }
+    if (chatsMode) return chatsBack();
     if (!frame || !loaded) return 'root';
     const step = window.WizAppServices?.back(frame);
     if (['handled','pending','stay'].includes(step)) { checkpoint(); return 'app'; }
@@ -143,7 +157,7 @@
     return 'root'; // Android always consumes, including repeated root Back.
   };
   window.WizAppServices?.guardBack(() => { window.__wosNativeBack(); return true; }, toast);
-  window.WizCore.bridge?.handle({ back:window.__wosNativeBack, dictation: text => { if (chats?.isHosted(wid)) chats.insertText(wid, text); } });
+  window.WizCore.bridge?.handle({ back:window.__wosNativeBack, dictation: text => { if (chats?.isHosted(wid) || (chatsMode && chatsShown())) chats.insertText(wid, text); } });
   /* App windows (wizard-os issue 650): the Android app opens this window for a link to a page
    * of this app with ?app-path= (a new window) or __wosSessionGo (an open one). Only a page inside the app is followed. */
   let linkPath = ''; try { linkPath = /[?&]app-path=/.test(location.search) ? new URLSearchParams(location.search).get('app-path') || '' : ''; } catch (_) {}
@@ -161,13 +175,103 @@
     return true;
   };
   let mountGeneration = 0;
-  /* Instant home-screen apps (wizard-ux issue 1830, switch wizard/pin-instant-open): the Android app holds the switch
-   * (the main page copies it there) and does the work. This page only tells it which shell release it runs (so the
-   * shell files the app loads are kept per release) and when the app's page has loaded (so the saved picture of the
-   * app's last screen can give way to it). Off, or an older Android app: the calls are not there or do nothing. */
+  /* Instant home-screen apps (wizard-ux issue 1830, on for everyone): the Android app does the work. This page only
+   * tells it which shell release it runs (so the shell files the app loads are kept per release) and when the app's
+   * page has loaded (so the saved picture of the app's last screen can give way to it). An older Android app without
+   * the calls: they are not there and nothing happens. */
   const pinNative = (name, ...args) => { try { const n = window.WizardOSNative; if (n && typeof n[name] === 'function') n[name](...args); } catch (_) {} };
   try { const release = document.querySelector('meta[name="wos-release"]')?.content || ''; if (/^[0-9a-f]{12}$/.test(release)) pinNative('pinRelease', release); } catch (_) {}
   function pinShown() { (window.requestAnimationFrame || (f => setTimeout(f, 16)))(() => setTimeout(() => pinNative('pinShown'), 120)); }
+  /* ---- Chats on its own icon (wizard-os#1103) ---- */
+  function chatsEl() { return win.querySelector(`[data-chats="${wid}"]`); }
+  function chatsShown() { return chatsMode && !!chats && !!chatsEl(); }
+  function chatsBack() {
+    // The phone's Chats Back, one step at a time (app-back.js): an overlay, the open thread, a search or filter, a
+    // channel feed, a sort; at the list itself Back stays here (Back never exits).
+    if (!chatsShown()) return 'root';
+    const w = threadWindow;
+    if (window.WizCore.chatsSwitcher?.isOpen?.()) { window.WizCore.chatsSwitcher.close(); return 'switcher'; }
+    if (chats.closeOverlay?.()) return 'chat-overlay';
+    if (w.thread) { if (chats.beforeLeave(wid)) chats.threadBack(w); return 'thread'; }
+    if (chats.hasFilter?.(w) || chats.ch(wid).q) { const did = chats.clearFilter(w); if (did) return did === 'search' ? 'search' : 'filter'; }
+    if (chats.channelBack?.(w)) return 'channel';
+    if (chats.readyBack?.()) return 'ready-order';
+    return 'root';
+  }
+  let chatsLive = false;
+  function chatsMount() {
+    if (!chatsSwitch() && !chatsEl()) { unavailable(); return; }
+    if (!chats) return;
+    if (!chatsEl()) {
+      win.replaceChildren();
+      const el = document.createElement('div'); el.className = 'chats'; el.dataset.chats = wid; win.append(el);
+      document.title = 'Chats';
+    }
+    chats.renderChats(threadWindow);
+    pinShown();
+    if (chatsLive) return;
+    chatsLive = true;
+    // One place reacts to live changes, as the phone shell does (app-deskbar.js): the list repaints unless a finger or
+    // the keyboard is on it; an open thread re-reads.
+    window.WizLive?.onChange?.(() => {
+      const el = chatsEl(); if (!el || !chats) return;
+      chats.markVisibleThreadsSeen?.();
+      if (!threadWindow.thread) { if (!el.contains(document.activeElement) && !chats.holdList?.(wid)) chats.renderChatList(threadWindow, el); }
+      else chats.loadThread(threadWindow);
+    });
+    setInterval(() => { if (!document.hidden && chatsEl() && threadWindow.thread && threadWindow.thread !== '__new__') chats.loadThread(threadWindow); }, 4000);
+    // The list itself: read now and whenever the window comes back to the front (the phone shell's boot does the same).
+    void Promise.resolve(window.WizLive?.refresh?.()).catch(() => {});
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && chatsEl()) { void Promise.resolve(window.WizLive?.refresh?.()).catch(() => {}); chats?.markVisibleThreadsSeen?.(); } });
+  }
+  if (chatsMode) {
+    win.innerHTML = `<div class="single-unavailable" role="status">${chatsSwitch() ? 'Loading Chats…' : 'Loading app…'}</div>`;
+    // The list's title ▾ opens its views (Inbox, Sent, Archived, tags, agents) the way the phone's Chats does, as the
+    // popover the desktop uses (app-chatsswitch.js; the phone's own sheet rises from the bar this window doesn't have).
+    const switcher = new Promise(done => {
+      if (window.WizCore.appParts?.chatsswitchDesk) return done();
+      const s = document.createElement('script'), release = document.querySelector('meta[name="wos-release"]')?.content || '';
+      const u = new URL('app-chatsswitch.js', document.baseURI); if (release) u.searchParams.set('v', release);
+      s.src = u.href; s.onload = s.onerror = () => done(); document.head.appendChild(s);
+    }).then(() => {
+      const make = window.WizCore.appParts?.chatsswitchDesk;
+      if (make && !window.WizCore.chatsSwitcher) window.WizCore.chatsSwitcher = make({ on: () => chatsShown() });
+    });
+    // The slim pin page brings the Chats host with its later scripts: Chats needs it at once.
+    const go = () => { hostChats(); chatsMount(); };
+    Promise.all([slim && !chats ? window.WizPinDoc.extras() : null, switcher]).then(go, go).then(() => {
+      if (!chatsEl() || !chats) return;
+      // Chats wears what the main Chats wears: the owner's switches and the parts built on them (Notifications in Chats,
+      // the TG-style looks...) run on the skin host, which needs a shell. This window is that shell for one Chats
+      // window: its list, its thread, a new chat and drafts; it has no desks, apps, orb or dock (WosSkinHost guards
+      // what a shell leaves out). Attaching makes the experience apply the real switch list (not the 20 s boot guess).
+      const w = threadWindow;
+      window.WosSkinHost?.attach?.({
+        route: () => ({ view: w.thread ? 'thread' : 'list', thread: w.thread || null, desk: 0, app: null, agent: null, beside: 0, home: false }),
+        back: () => chatsBack() !== 'root',
+        openList: () => { if (w.thread) chats.chatsBack(w); return true; },
+        openThread: sid => { chats.openChat(wid, sid); return true; },
+        newThread: () => chats.openChat(wid, '__new__'),
+        openSessions: () => { if (w.thread) chats.chatsBack(w); return true; },
+        sessions: () => null,
+        contextDraft: (k, item, words, draft) => { chats.openContextDraft(wid, k, item, draft); chats.renderChats(w); if (words) chats.sendChat(wid, words, 'tapping Resolve this on a notification in Chats'); return true; },
+        textDraft: text => { chats.openTextDraft(wid, text); chats.renderChats(w); return true; },
+        models: () => chats.tweakModels(wid), model: (choice, alive) => chats.tweakModel(wid, choice, alive),
+        root: () => chatsEl(), dock: () => null, locked: () => false, deskCount: () => 1,
+        toast: text => toast('◇', String(text ?? '')),
+        voiceState: () => ({ state: 'idle', kind: '', agent: '' }),
+      });
+    });
+    // The switch as this device last wore it (core/pin-doc.js paints it first) decides at open; a list arriving later
+    // can still turn it on. It never closes an open Chats window: this page's switch list is only a boot guess that the
+    // skin host drops after 20 s (core/skin-host-host.js BOOT_GUESS_MS), not the owner turning it off. Off takes effect
+    // at the next open.
+    if (!chatsSwitch()) {
+      const mo = new MutationObserver(() => { if (chatsSwitch()) { mo.disconnect(); go(); } });
+      mo.observe(document.documentElement, { attributes:true, attributeFilter:['data-tweaks'] });
+    }
+    return;
+  }
   async function mount() {
     const generation = ++mountGeneration;
     const declared = policy.configure?.(registry.APP[id]?.homeScreen);

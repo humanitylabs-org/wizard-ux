@@ -70,7 +70,7 @@ test('remaining action labels say Archive; removed arrow hints stay absent and A
   d.desktopVars.homeOpen = false; d.chatAct('done', 'E');
   assert.equal(toasts[1], 'Archive appears once the reply is in');
   d.winEl = () => ({ querySelector: () => ({}) }); d.chatAct('done', 'E');
-  assert.deepEqual(acted, [['w1', 's1', 'done']]);
+  assert.deepEqual(JSON.parse(JSON.stringify(acted)), [['w1', 's1', 'done', { source: 'owner-key' }]]); // the archive names its key (issue 2179)
   // AI apps (layouts/ai-apps/desktop-keys.js): ⌥E presses the open chat's Archive button and its keycap says E.
   const clicked = [], caps = [];
   const k = vm.createContext({ aadVars: { docked: true }, typing: () => false, sh: false, e: { repeat: false }, chatBtn: a => ({ click: () => clicked.push(a), a }),

@@ -5,7 +5,7 @@ import org.junit.Test;
 
 import static org.junit.Assert.*;
 
-/** Recovery mode's start rules (wizard-ux issue 1775, switch wizard/phone-recovery-mode). */
+/** Recovery mode's start rules (wizard-ux issue 1775, on for everyone). */
 public class StartPolicyTest {
     private static final int PID = 100, OTHER = 200, V = 135;
 
@@ -32,6 +32,22 @@ public class StartPolicyTest {
         StartPolicy.settled(s, true, V);
         assertTrue(StartPolicy.begin(s, OTHER, V, 2000));
         assertEquals("froze", s.why);
+    }
+
+    @Test public void anUpdateThatReplacedAPendingStartOfTheOldBuildStartsNormally() {
+        StartPolicy.State s = new StartPolicy.State();
+        StartPolicy.begin(s, PID, V, 1000); // the old build's start is still pending when the update kills it
+        assertFalse("the new build gets its normal try", StartPolicy.begin(s, OTHER, V + 1, 2000));
+        assertEquals(0, s.bad);
+        assertTrue(s.pendingNormal);
+        assertEquals(V + 1, s.pendingVersion);
+        // a record left by an older app, which never saved its build: also not the new build's fault
+        StartPolicy.State old = new StartPolicy.State();
+        old.pendingAt = 1000; old.pendingPid = PID; old.pendingNormal = true;
+        assertFalse(StartPolicy.begin(old, OTHER, V, 2000));
+        // the new build's own start that dies still counts
+        assertTrue(StartPolicy.begin(old, 300, V, 3000));
+        assertEquals("closed", old.why);
     }
 
     @Test public void theSameProcessStartingAgainIsNotADeath() {

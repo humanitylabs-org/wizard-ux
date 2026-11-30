@@ -49,7 +49,7 @@
       // The slim title index is re-read only when the list's build moved (wizard-ux issue 1693): the window
       // hashes the same selection for both shapes, so an unchanged build means an unchanged index. Checked on the
       // first page, so a head-only poll of a long list also refreshes search when something changed.
-      if (!build && typeof p.build === 'string') { build = p.build; if (TITLE_INDEX.get(agent)?.build !== build) setTimeout(()=>{void fetchTitleIndex(agent)},0); }
+      if (!build && typeof p.build === 'string') { build = p.build; if (TITLE_INDEX.get(agent)?.build !== build && !titleFailing(agent)) setTimeout(()=>{void fetchTitleIndex(agent)},0); }
       if (p.window === 'archive-50') meta = { archiveTotal:p.archive_total, archiveReturned:p.archive_returned, cursor:p.archive_cursor };
       const rows = p.data || p.sessions || p.items || [];
       out.push(...rows.map(normalize).filter(Boolean));
@@ -64,6 +64,10 @@
   }
   // A compact, scope-separated title/preview index. Never persist private-agent rows.
   const TITLE_PREFIX='wos.chats.titles.v1:', TITLE_INDEX=new Map(), TITLE_LOADING=new Map();
+  // A title index read the box keeps refusing (wizard-ux issue 2055: a 502 on every try) is asked again at most every
+  // 5 minutes, not on every list read: each failed try held the box for about a second while a thread was opening.
+  const TITLE_FAILED=new Map(), TITLE_RETRY=5*60000;
+  const titleFailing=scope=>Date.now()-(TITLE_FAILED.get(scope)||-Infinity)<TITLE_RETRY;
   let titleAccount='', titleEpoch=0;
   function clearTitleIndex() {
     TITLE_INDEX.clear(); TITLE_LOADING.clear(); titleAccount=''; titleEpoch++;
@@ -101,7 +105,7 @@
           // Validate the account and the current server build before using any persisted rows.
           if(!scope && titleAccount) try {
             const cached=JSON.parse(localStorage.getItem(key)||'null');
-            if(cached?.build===build && Array.isArray(cached.rows) && cached.rows.length<=10000) { TITLE_INDEX.set(scope,cached); store.emit(); return; }
+            if(cached?.build===build && Array.isArray(cached.rows) && cached.rows.length<=10000) { TITLE_INDEX.set(scope,cached); L.emit(); return; }
           } catch {}
         }
         rows.push(...(value.data||[]).map(raw=>indexRow(raw,scope)).filter(Boolean));
@@ -111,9 +115,9 @@
         rows.forEach(s=>applyTitle(s,read));
         const entry={build,rows}; TITLE_INDEX.set(scope,entry);
         if(!scope && titleAccount) try { const data=JSON.stringify(entry); if(data.length<2000000) localStorage.setItem(key,data); } catch {}
-        store.emit(); return;
+        L.emit(); return; // `store` here was never defined: the throw skipped the repaint after every index read
       }
-    })().catch(e=>{if(e.status===403) clearTitleIndex();}).finally(()=>{ if(TITLE_LOADING.get(scope)===task) TITLE_LOADING.delete(scope); });
+    })().then(()=>{TITLE_FAILED.delete(scope);},e=>{if(e.status===403) clearTitleIndex(); else TITLE_FAILED.set(scope,Date.now());}).finally(()=>{ if(TITLE_LOADING.get(scope)===task) TITLE_LOADING.delete(scope); });
     TITLE_LOADING.set(scope,task); return task;
   }
   /* Saved background results (Agent Service GET /wizard/background-results, wizard-agent-service #14).
@@ -229,6 +233,8 @@
       else if (!s.restoredAt || Date.parse(r) > Date.parse(s.restoredAt)) s.restoredAt = r;
     }
     const o = OVER.get(s.id); if (o) Object.assign(s, o.patch);
+    if (typeof holdApply === 'function') holdApply(s); // wizard-ux issue 2063 (tests slice applyLocal without it)
+    if (typeof doneApply === 'function') doneApply(s); // wizard-ux issue 2166 (tests slice applyLocal without it)
     applyPend(s);
     // A Stop James asked for shows as “Stopping…” until Wizard reports the run settled (max 2 min).
     const st = s.runId && STOPPING.get(s.runId);
@@ -249,6 +255,64 @@
   // is held; addSynthetic reads it (a stand-in is only built while the send is held), and a Restore or the next mark
   // ends it.
   const ARCHIVED_NEW = new Set();
+  /* ---- Archive like TG style (wizard-ux issue 2063, switch wizard/archive-hold, off by default) ----
+   * Archive holds the chat archived on this device for 60 s whatever the box's list says (it answers with the old state
+   * for ~15 s), and remembers the run that was still going. After that, when the box shows the chat un-archived: his own
+   * send (or an approval wait) lets it back quietly; the reply of the run that was going keeps it archived and writes
+   * archived again, so his other devices follow; new agent words from another run let it back with a "Back: <agent>
+   * wrote" tag (archiveBack) until he opens it; nothing new at all (a Restore on another device) lets it back quietly.
+   * Restore here ends it. With the switch off none of this runs. */
+  const ARCHIVE_HOLD = 'wizard/archive-hold', HOLD_KEY = 'wos.archive-hold.v1', BACK_KEY = 'wos.archive-back.v1', HOLD_MS = 60000, HOLD_DAYS = 14;
+  const holdOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(ARCHIVE_HOLD); } catch (_) { return false; } };
+  const holdRead = k => { try { const v = JSON.parse(localStorage.getItem(k) || '{}'); return v && typeof v === 'object' ? v : {}; } catch (_) { return {}; } };
+  const holdWrite = (k, v) => { try { const keys = Object.keys(v); for (const x of keys.slice(0, Math.max(0, keys.length - 300))) delete v[x]; localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} };
+  const HOLD = holdRead(HOLD_KEY), BACK = holdRead(BACK_KEY), REARCHIVED = new Map();
+  const holdMs = v => { const t = typeof v === 'number' ? v : Date.parse(v ?? ''); return isFinite(t) ? t : 0; };
+  function holdStart(s) {
+    if (!s || !holdOn()) return;
+    const k = titleScope(s); delete BACK[k];
+    HOLD[k] = { at: Date.now(), run: WORKING.has(s.status) || inWorking(s) ? s.runId || '*' : '' };
+    holdWrite(HOLD_KEY, HOLD); holdWrite(BACK_KEY, BACK);
+  }
+  function holdEnd(k, back = false) {
+    delete HOLD[k]; holdWrite(HOLD_KEY, HOLD);
+    if (back) { BACK[k] = Date.now(); holdWrite(BACK_KEY, BACK); }
+  }
+  function holdApply(s) {
+    if (!s || !holdOn()) return;
+    const k = titleScope(s), h = HOLD[k]; if (!h) return;
+    const now = Date.now(), pend = PEND.get(s.id);
+    if (now - h.at > HOLD_DAYS * DAY) { holdEnd(k); return; }
+    // His own send (from any device), or the run now waits for his approval: back with no tag.
+    if (Math.max(holdMs(s.lastUserAt), holdMs(pend?.at)) > h.at || needsApproval(s)) { holdEnd(k); return; }
+    if (now - h.at < HOLD_MS) { s.archived = true; return; }
+    if (s.archived) return;
+    const agentAt = Math.max(holdMs(s.lastAssistantAt), s.previewRole === 'assistant' ? holdMs(s.previewAt) : 0);
+    if (agentAt <= h.at) { holdEnd(k); return; } // nothing new: restored on another device
+    if (h.run && (h.run === '*' || !s.runId || s.runId === h.run)) {
+      // The reply of the run that was going when he archived: it stays archived, on the box too.
+      s.archived = true; h.at = now; h.run = ''; holdWrite(HOLD_KEY, HOLD);
+      const id = s.id; if (now - (REARCHIVED.get(k) || 0) > 10000) { REARCHIVED.set(k, now);
+        setTimeout(() => { req(`/wizard/hermes/api/sessions/${encodeURIComponent(id)}${aq(id)}`, { method: 'PATCH', headers: { ...J, 'X-Wizard-Archive-Source': 'archive-hold' }, body: JSON.stringify({ archived: true }) }).catch(() => {}); }, 0); }
+      return;
+    }
+    holdEnd(k, true); // the agent started something new here itself
+  }
+  /* Mark done finishes it (wizard-ux issue 2166, switch wizard/mark-done-archives): the owner's done event goes to the
+   * Agent Service (POST /wizard/v1/thread-done), which tells the agent on the thread's next turn and takes that ask off
+   * the row on every device. Until this device's list shows that, it holds the ask cleared here (DONE_HOLD, per row and
+   * reply): a row still listing the marked ask on that same reply shows the next open ask, or none. Unlike the synced
+   * handled mark this can be undone (doneRelease). Nothing is held while the switch is off: nothing calls doneHold. */
+  const DONE_HOLD = new Map(); // titleScope -> { ask, rev, next, prev, at }
+  const sameAskText = (a, b) => { const n = v => String(v ?? '').replace(/\s+/g, ' ').trim().toLowerCase(), x = n(a), y = n(b); if (!x || !y) return false; if (x === y) return true;
+    const cut = v => v.endsWith('…') ? v.slice(0, -1).trimEnd() : ''; if ((!!cut(x) && y.startsWith(cut(x))) || (!!cut(y) && x.startsWith(cut(y)))) return true;
+    const [lo, hi] = x.length <= y.length ? [x, y] : [y, x]; return lo.length >= 120 && hi.startsWith(lo); };
+  function doneApply(s) {
+    const h = s && DONE_HOLD.get(titleScope(s)); if (!h) return;
+    // A newer reply (or ten minutes) ends the hold: the box has the event by then, and a new ask is the agent's own.
+    if (handledRev(s) !== h.rev || Date.now() - h.at > 600000) { DONE_HOLD.delete(titleScope(s)); return; }
+    if (s.attention && sameAskText(s.attention.ask, h.ask)) s.attention = h.next ? { ...h.next } : null;
+  }
   const STOPPING = new Map(); // runId -> when Stop was asked (applyLocal)
   const STOP_SEND_MS = 15000, STOP_FOLLOW_MS = [800, 800, 900, 1500, 2000, 3000, 4000, 7000]; // gaps between re-reads, ~20 s in all
   // Every row of a run: the lists, rows read on their own (search, direct lookup, Spaces) and the thread Stop was tapped on.
@@ -803,6 +867,8 @@
       const list = all;
       if (!list.length) return;
       const records = list.map(s => [seenKeyOf(s), s]);
+      // Issue 2063: opening a chat that came back takes its "Back: <agent> wrote" tag away.
+      if (typeof BACK !== 'undefined') for (const s of list) if (BACK[titleScope(s)]) { delete BACK[titleScope(s)]; holdWrite(BACK_KEY, BACK); }
       let state = merge(readLocal(), this.seen) || { initializedAt: ts, threads: {} };
       const threads = { ...state.threads };
       for (const [k, s] of records) threads[k] = seenRecord(threads[k], s, ts);
@@ -829,6 +895,29 @@
       return putSeen(state).then(r => { this.seen = merge(this.seen, r); writeLocal(this.seen); this.emit(); return true; }).catch(() => false);
     },
     handled(s) { return !!s && handledOf(s, this.seen); },
+    /* Mark done finishes it (issue 2166): hold the row's ask cleared here (next: the ask that still waits, or null) and
+     * post the owner's done event. Resolves { ok, missing } (missing: an older Agent Service without the route). */
+    async markDoneEvent(s, ev, next = null) {
+      if (!s || !ev?.ask) return { ok: false, missing: false };
+      DONE_HOLD.set(titleScope(s), { ask: ev.ask, rev: handledRev(s), next, prev: s.attention ? { ...s.attention } : null, at: Date.now() });
+      doneApply(s); this.emit();
+      const owner = this.ownerOf?.(s) || '';
+      try {
+        const r = await fetch('/wizard/v1/thread-done', { method: 'POST', cache: 'no-store', credentials: 'same-origin', headers: J, body: JSON.stringify({ ...ev, thread: s.id, ...(owner ? { agent: owner } : {}) }) });
+        return { ok: r.ok, missing: r.status === 404 || r.status === 405 };
+      } catch (_) { return { ok: false, missing: false }; }
+    },
+    // Undo of that Mark done: the held ask comes back here at once, and the box withdraws the event.
+    async doneRelease(s, id) {
+      if (!s) return false;
+      const h = DONE_HOLD.get(titleScope(s)); DONE_HOLD.delete(titleScope(s));
+      if (h?.prev) s.attention = { ...h.prev };
+      this.emit();
+      if (!id) return true;
+      const owner = this.ownerOf?.(s) || '';
+      try { return (await fetch('/wizard/v1/thread-done', { method: 'POST', cache: 'no-store', credentials: 'same-origin', headers: J, body: JSON.stringify({ thread: s.id, undo: id, ...(owner ? { agent: owner } : {}) }) })).ok; }
+      catch (_) { return false; }
+    },
     async markUnread(ids) {
       const list = (Array.isArray(ids) ? ids : [ids]).map(id => this.session(id)).filter(Boolean);
       if (!list.length) return false;
@@ -1121,6 +1210,10 @@
     _archivedNew(id, on) { if (!on) { ARCHIVED_NEW.delete(id); return; } for (const k of ARCHIVED_NEW) if (PEND.get(k)?.kind !== 'new') ARCHIVED_NEW.delete(k); ARCHIVED_NEW.add(id); if (ARCHIVED_NEW.size > 50) ARCHIVED_NEW.delete(ARCHIVED_NEW.values().next().value); },
     /* ---- thread actions ---- */
     busy(id) { const o = OVER.get(id); return !!o && !o.settled; },
+    // Archive like TG style (wizard-ux issue 2063, switch wizard/archive-hold): whether Archive holds (the toast no
+    // longer promises it comes back when done), and whether this chat came back because the agent wrote in it.
+    archiveHolds: () => typeof holdOn === 'function' && holdOn(),
+    archiveBack(s) { return !!s && !s.archived && typeof holdOn === 'function' && holdOn() && !!BACK[titleScope(s)]; },
     async _act(id, patch, write, capMs = 60000) {
       const s = this.session(id); if (!s || this.busy(id)) return false;
       // A hidden worker thread is never in the list, so the next list read would drop the row this action patches and
@@ -1140,16 +1233,24 @@
     },
     // Done: archive the thread (PATCH archived). Close & file: the Helm filing route, idempotent by command id.
     // Only the owner's Archive/Done action calls this; tracker Dismiss/Seen never archives (James, 8 Nov 2026).
+    // { source } (wizard-ux issue 2179): where the archive came from (owner-key, owner-tap, row, swipe, mark-done), sent
+    // as the X-Wizard-Archive-Source header so the Agent Service logs who archived it (wizard-agent-service issue 764); a
+    // header, never a body field: an older Service hands the body to Hermes, which refuses unknown fields. Read from
+    // arguments: tests slice this head.
     archive(id, { file = false } = {}) {
+      const source = typeof arguments[1]?.source === 'string' ? arguments[1].source : '';
       // Done marks the thread read too, so it stays read on every client and if it is ever restored.
       if (this.session(id) && hasNew(this.session(id), this.seenOf(this.session(id)))) this.markSeen(id);
       // Archive also clears a saved-result Needs you the Service added (issue 469), so restoring it brings no stale ask:
       // only once the archive itself succeeded (a failed archive keeps the result Continue-able).
       const saved = this.session(id);
       if (!file && (saved?.synthetic || this._pendingNew?.(id))) this._archivedNew?.(id, true);
-      return this._act(id, { archived: true, deferred: false }, async s => {
+      // Issue 2063 (switch wizard/archive-hold): hold it archived here, and retry a refused write once after 1.2 s.
+      const hold = !file && typeof holdOn === 'function' && holdOn() && !!saved, was = saved?.archived; // (tests slice archive without it)
+      if (hold) holdStart(saved);
+      const act = () => this._act(id, { archived: true, deferred: false }, async s => {
         const all = readRestored(); if (all[id]) { delete all[id]; writeRestored(all); }
-        if (!file) { await req(`/wizard/hermes/api/sessions/${encodeURIComponent(id)}${aq(id)}`, { method: 'PATCH', headers: J, body: JSON.stringify({ archived: true }) }); return; }
+        if (!file) { await req(`/wizard/hermes/api/sessions/${encodeURIComponent(id)}${aq(id)}`, { method: 'PATCH', headers: source ? { ...J, 'X-Wizard-Archive-Source': source } : J, body: JSON.stringify({ archived: true }) }); return; }
         const ag = this.agentOf(id);
         let r = await fetch('/wizard/filings' + aq(id), { method: 'POST', cache: 'no-store', credentials: 'same-origin', headers: J, body: JSON.stringify({ session_id: id, client_command_id: commandId(), runtime: s.runtime || 'direct', ...(ag ? { agent: ag } : {}) }) });
         const until = Date.now() + 10 * 60000; let wait = 500;
@@ -1158,7 +1259,18 @@
           r = await fetch(`/wizard/filings/${encodeURIComponent(id)}/status${aq(id)}`, { method: 'POST', cache: 'no-store', credentials: 'same-origin', headers: J, body: JSON.stringify({ runtime: s.runtime || 'direct' }) });
         }
         if (!r.ok || r.status === 202) { const e = new Error('HTTP ' + r.status); e.status = r.status; throw e; }
-      }, file ? 11 * 60000 : 60000).then(ok => {
+      }, file ? 11 * 60000 : 60000);
+      const again = ok => {
+        if (ok || !hold) return ok;
+        const c = this.session(id); if (c) { c.archived = true; this.emit(); }
+        return new Promise(res => setTimeout(res, 1200)).then(act).then(ok2 => {
+          if (ok2) return true;
+          holdEnd(titleScope(saved));
+          const c2 = this.session(id); if (c2) { c2.archived = !!was; this.emit(); }
+          return false;
+        });
+      };
+      return act().then(again).then(ok => {
         if (!ok) this._archivedNew?.(id, false);
         if (ok) this.dismissSaved?.(saved);
         // A background task's waiting record goes with its thread (wizard-ux issue 1928): its Inbox row too.
@@ -1221,18 +1333,21 @@
       }
     },
     // Restore: a deferred thread comes back to Work; an archived (or aged-out) one is un-archived and lands in Ready.
-    restore(id) {
+    restore(id, { source = '' } = {}) {
       this._archivedNew?.(id, false);
       const s = this.session(id); if (!s) return Promise.resolve(false);
+      // Issue 2063: his Restore ends the hold; it is set aside during the write and put back if the write fails.
+      const hk = titleScope(s), held = typeof HOLD !== 'undefined' ? HOLD[hk] : null; if (held) holdEnd(hk);
+      const unheld = ok => { if (!ok && held && !HOLD[hk]) { HOLD[hk] = held; holdWrite(HOLD_KEY, HOLD); } return ok; };
       const at = new Date().toISOString();
-      if (s.deferred && !s.archived) return this._act(id, { deferred: false, restoredAt: at }, () => this._defer(id, false));
+      if (s.deferred && !s.archived) return this._act(id, { deferred: false, restoredAt: at }, () => this._defer(id, false)).then(unheld);
       return this._act(id, { archived: false, deferred: false, restoredAt: at }, async () => {
-        await req(`/wizard/hermes/api/sessions/${encodeURIComponent(id)}${aq(id)}`, { method: 'PATCH', headers: J, body: JSON.stringify({ archived: false }) });
+        await req(`/wizard/hermes/api/sessions/${encodeURIComponent(id)}${aq(id)}`, { method: 'PATCH', headers: source ? { ...J, 'X-Wizard-Archive-Source': source } : J, body: JSON.stringify({ archived: false }) });
         writeRestored({ ...readRestored(), [id]: at });
       }).then(ok => {
         // Undo / Restore brings back the waiting record its archive took (wizard-ux issue 1928).
         if (ok) try { void this.agentInbox?.restoreThread?.(id); } catch (_) {}
-        return ok;
+        return unheld(ok);
       });
     },
     /* One thread's own state by id, stored nowhere (wizard-ux issue 1928): the Inbox reads a hidden worker thread's
@@ -1293,6 +1408,8 @@
     CANCELLING.add(sid); resync(); L.emit();
     try {
       const at = Date.now(), p = PEND.get(sid), tapped = TAPS.has(sid);
+      // Reply-button taps still waiting for the reply's other groups (core/action-cards.js, issue 2149) never go.
+      let dropped = false; try { dropped = !!window.WosActionCards?.replyCancel?.(sid); } catch (_) {}
       // A run already known is stopped at once, never after the withdrawals (a steer still in flight answers late).
       const known = [...new Set([runId, p?.runId].filter(Boolean))];
       const stops = known.map(id => L.stop(id, sid).then(() => null, e => e)); // settled here, thrown below
@@ -1302,7 +1419,7 @@
       const failed = (await Promise.all([...stops, ...later.map(id => L.stop(id, sid).then(() => null, e => e))])).find(Boolean);
       if (failed) throw failed;
       const runIds = [...known, ...later];
-      return { outcome: runIds.length ? 'stopped' : w.items.length || tapped ? 'cancelled' : 'none', runIds, items: w.items };
+      return { outcome: runIds.length ? 'stopped' : w.items.length || tapped || dropped ? 'cancelled' : 'none', runIds, items: w.items };
     } finally { CANCELLING.delete(sid); resync(); L.emit(); }
   };
   const resync = () => { const OB = window.WosOutbox; if (OB && syncPending(OB)) L.emit(); };
@@ -1377,6 +1494,29 @@
   L.cachedMessages = id => {
     const c = keepable(id) && TC.get(id), s = L.session(id); if (!c || !s || !L.listTrusted()) return null;
     return String(c.rev || '').split('|').slice(0, 3).join('|') === ckOf(s) ? c.rows : null;
+  };
+  // Right after the phone comes back to the front the list can't vouch yet, and its read waits on everything else the
+  // resume fetches (3-5 s on James's phone, wizard-ux issue 2055). This one thread's detail read (~0.1 s) names the
+  // same message count and newest owner/reply times as its list row (Agent Service), so it can vouch for the stored
+  // copy of that thread alone: the copy when every part matches, else null (the skeleton stays; never an older reply).
+  const VERIFY = new Map();
+  L.verifiedCopy = id => {
+    if (!keepable(id)) return Promise.resolve(null);
+    if (VERIFY.has(id)) return VERIFY.get(id);
+    const p = (async () => {
+      await tcReady;
+      const c = TC.get(id); if (!c || !Array.isArray(c.rows) || !c.rows.length) return null;
+      const want = String(c.rev || '').split('|').slice(0, 3).join('|');
+      const raw = await (await req(`/wizard/hermes/api/sessions/${encodeURIComponent(id)}?view=detail`)).json();
+      const s = normalize(raw?.session || raw);
+      // An older service names no reply times on this read: it can't vouch, so nothing paints early.
+      if (!s || s.id !== id || !Number.isSafeInteger(s.messageCount) || !(s.lastAssistantAt || s.lastUserAt)) return null;
+      // A list read that landed meanwhile is newer than this answer's question: when it names other messages, it wins.
+      const now = L.session(id);
+      if (L.listTrusted() && now && ckOf(now) !== want) return null;
+      return ckOf(s) === want && TC.get(id) === c ? c.rows : null;
+    })().catch(() => null).finally(() => { if (VERIFY.get(id) === p) VERIFY.delete(id); });
+    VERIFY.set(id, p); return p;
   };
   // No answer from Wizard at all (offline, plane wifi): the last copy this device kept, whatever its age. chats.js
   // shows it only after a read has failed, labelled as a saved copy, and the next good read replaces it.

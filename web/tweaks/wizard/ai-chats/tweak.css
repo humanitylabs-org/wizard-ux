@@ -1,0 +1,28 @@
+/* AI chats (wizard-ux issue 2146): the main agent's whole Chats header is one row (.ch-aic, drawn only while this switch
+ * is on): the tabs as TG style's folders (the top tabs' look), Catch me up as a small pill, then the search and filter
+ * icons at the right. The + takes Messenger's button: 56 px, 18 px corners, the accent fill, a 24 px plus. */
+html[data-tweaks~="wizard/ai-chats"] .ch-list > .ch-top.ch-aic:not(#_) { flex: none; display: flex; align-items: center; gap: 0; min-height: 48px; margin: 0; padding: 2px 4px 0; container-type: inline-size; border-bottom: 1px solid var(--wz-border, rgba(127,127,127,.25)); }
+html[data-tweaks~="wizard/ai-chats"] .ch-aic > [hidden]:not(#_) { display: none; }
+html[data-tweaks~="wizard/ai-chats"] .ch-aic .ch-aic-tabs { flex: none; min-width: 0; max-width: 100%; display: flex; align-self: stretch; overflow-x: auto; scrollbar-width: none; }
+html[data-tweaks~="wizard/ai-chats"] .ch-aic .ch-aic-tabs::-webkit-scrollbar { display: none; }
+html[data-tweaks~="wizard/ai-chats"] .ch-aic .ch-ttab:not(#_) { position: relative; flex: 0 0 auto; min-width: 0; min-height: 44px; margin: 0; padding: 0 6px; border: 0; border-radius: 0; background: none; color: var(--wz-text-secondary, var(--ink-2)); font: 500 14px var(--wz-font-ui, inherit); letter-spacing: 0; cursor: pointer; display: flex; align-items: center; gap: 4px; white-space: nowrap; -webkit-tap-highlight-color: transparent; }
+html[data-tweaks~="wizard/ai-chats"] .ch-aic .ch-ttab[aria-selected="true"] { color: var(--wz-accent, var(--violet-2)); }
+html[data-tweaks~="wizard/ai-chats"] .ch-aic .ch-ttab[aria-selected="true"]::after { content: ""; position: absolute; left: 6px; right: 6px; bottom: -1px; height: 3px; border-radius: 3px 3px 0 0; background: var(--wz-accent, var(--violet-2)); }
+html[data-tweaks~="wizard/ai-chats"] .ch-aic .ch-ttab span { overflow: visible; }
+html[data-tweaks~="wizard/ai-chats"] .ch-aic .ch-ttab i { font-style: normal; min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; border-radius: 10px; background: color-mix(in srgb, var(--wz-text-secondary, #888) 55%, transparent); color: #fff; font-size: 12px; font-weight: 600; line-height: 1; display: grid; place-items: center; font-variant-numeric: tabular-nums; }
+html[data-tweaks~="wizard/ai-chats"] .ch-aic .ch-ttab[aria-selected="true"] i { background: var(--wz-accent, var(--violet-2)); }
+html[data-tweaks~="wizard/ai-chats"] .ch-aic .ch-ttab:focus-visible { outline: 2px solid var(--wz-accent, var(--violet-2)); outline-offset: -2px; }
+html[data-tweaks~="wizard/ai-chats"] .ch-aic .ch-aic-cu { flex: none; display: inline-flex; align-items: center; gap: 4px; height: 32px; min-height: 0; margin: 0 2px 0 auto; padding: 0 9px; border: 0; border-radius: 16px; background: var(--wz-accent-soft, color-mix(in srgb, var(--wz-accent, var(--violet-2)) 16%, transparent)); color: var(--wz-accent, var(--violet-2)); font: 600 13px var(--wz-font-ui, inherit); white-space: nowrap; cursor: pointer; }
+html[data-tweaks~="wizard/ai-chats"] .ch-aic .ch-aic-cu svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
+html[data-tweaks~="wizard/ai-chats"] .ch-aic .ch-aic-b:not(#_) { flex: none; width: 38px; height: 44px; margin: 0; }
+html[data-tweaks~="wizard/ai-chats"] .ch-aic .ch-aic-tabs + .ch-aic-b { margin-left: auto; }
+/* Two Wizards: the Wizard switcher leads the row (core/workspaces.js puts it in the list's first header), so Catch me up
+ * keeps only its sparkle to make room. */
+html[data-tweaks~="wizard/ai-chats"] .ch-aic:has(> .wz-workspaces-control:not([hidden])) .ch-aic-cu span { display: none; }
+html[data-tweaks~="wizard/ai-chats"] .ch-aic:has(> .wz-workspaces-control:not([hidden])) .ch-aic-cu { width: 34px; padding: 0; justify-content: center; }
+/* A narrow list (the desktop's Chats panel, the AI apps sidebar): Catch me up keeps only its sparkle, then the tabs and
+ * icons tighten, so the words are never cut. */
+@container (max-width: 396px) { html[data-tweaks~="wizard/ai-chats"] .ch-aic .ch-aic-cu span { display: none; } html[data-tweaks~="wizard/ai-chats"] .ch-aic .ch-aic-cu { width: 34px; padding: 0; justify-content: center; } }
+@container (max-width: 300px) { html[data-tweaks~="wizard/ai-chats"] .ch-aic .ch-ttab:not(#_) { padding: 0 4px; font-size: 13px; } html[data-tweaks~="wizard/ai-chats"] .ch-aic .ch-aic-cu:not(#_) { width: 32px; margin: 0; } html[data-tweaks~="wizard/ai-chats"] .ch-aic .ch-aic-b:not(#_) { width: 32px; } }
+html[data-tweaks~="wizard/ai-chats"] .ch-list .ch-fab:not(#_) { width: 56px; height: 56px; border-radius: 18px; background: var(--wz-accent, var(--violet-2)); color: var(--wz-on-accent, #fff); box-shadow: 0 8px 24px color-mix(in srgb, var(--wz-accent, var(--violet-2)) 35%, transparent); }
+html[data-tweaks~="wizard/ai-chats"] .ch-list .ch-fab svg { width: 24px; height: 24px; stroke-width: 1.8; stroke-linejoin: round; }

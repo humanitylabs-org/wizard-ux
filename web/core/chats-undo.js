@@ -26,7 +26,7 @@ window.WizCore.chatsParts.undo = function ({ esc, LIVE, paintListsNow, toast, vi
   // Undo of a thread's archive: after that archive's write settled (pending: its promise), the restore, then every list.
   async function actRestore(sid, pending) {
     await Promise.resolve(pending).catch(() => {});
-    const ok = await LIVE.restore(sid);
+    const ok = await LIVE.restore(sid, { source: 'undo' });
     if (!ok) toast('!', 'Couldn’t undo · still archived', 3200);
     paintListsNow();
     return ok;

@@ -12,9 +12,15 @@ const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_O
 fs.mkdirSync(out, { recursive: true });
 const EXPECTED_CASES = 4, HOLD_MS = 3000, now = Date.now(), nap = ms => new Promise(r => setTimeout(r, ms));
 const report = { origin, web, cases: [] };
-// MAIN: an off-by-default tweak this shell can wear. OTHER: one it can't (shown disabled, labelled).
-const PLAN = { phone: { main: 'wizard/pin-instant-open', other: 'miguel/ai-apps', only: 'Desktop only' },
-  desktop: { main: 'wizard/phone-recovery-mode', other: 'wizard/pin-instant-open', only: 'Phone only' } };
+// MAIN: an off-by-default tweak this shell can wear. OTHER: one it can't (shown disabled, labelled). No real tweak is
+// phone only now, so the fixture adds one (PHONE_ONLY: catalog entry + manifest with shells ["phone"], no-op code).
+const PHONE_ONLY = 'wizard/qa-phone-only';
+const PLAN = { phone: { main: 'wizard/feature-counts-privacy', other: 'miguel/ai-apps', only: 'Desktop only' },
+  desktop: { main: 'wizard/feature-counts-privacy', other: PHONE_ONLY, only: 'Phone only' } };
+const phoneOnly = f => f === 'tweaks/catalog.json' ? { json: (c => ({ ...c, tweaks: [...c.tweaks, PHONE_ONLY] }))(JSON.parse(fs.readFileSync(path.join(web, f), 'utf8'))) }
+  : f === `tweaks/${PHONE_ONLY}/manifest.json` ? { json: { id: PHONE_ONLY, name: 'QA phone-only switch', version: '1.0.0', author: 'wizard', apiVersion: 1, capabilities: ['layout'], area: 'phone', description: 'Synthetic phone-only switch for this QA.', shells: ['phone'] } }
+  : f === `tweaks/${PHONE_ONLY}/tweak.js` ? { contentType: 'text/javascript', body: 'export default function setup() { return () => {}; }' }
+  : f === `tweaks/${PHONE_ONLY}/tweak.css` ? { contentType: 'text/css', body: '' } : null;
 const MARK = o => `[WIZARD_TWEAK_V1]${JSON.stringify(o)}[/WIZARD_TWEAK_V1]`;
 (async () => {
   const browser = await chromium.launch();
@@ -30,7 +36,7 @@ const MARK = o => `[WIZARD_TWEAK_V1]${JSON.stringify(o)}[/WIZARD_TWEAK_V1]`;
         await context.routeWebSocket('**/*', w => w.close());
         await context.addInitScript(({ shell, skin }) => {
           if (window !== top) return;
-          for (const [k, v] of Object.entries({ 'wos.shell': shell, 'wos.desktop-view.v1': 'classic', 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.welcome.v1': 'done', 'wos.skin': skin })) localStorage.setItem(k, v);
+          for (const [k, v] of Object.entries({ 'wos.shell': shell, 'wos.desktop-view.v1': 'classic', 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.welcome.v1': 'done', 'wos.skin': skin, 'wos.channel.v1': 'latest' })) localStorage.setItem(k, v);
         }, { shell, skin });
         let hold = false;
         await context.route('**/*', async r => {
@@ -47,6 +53,7 @@ const MARK = o => `[WIZARD_TWEAK_V1]${JSON.stringify(o)}[/WIZARD_TWEAK_V1]`;
             if (!abs.startsWith(path.resolve(web) + path.sep)) return r.abort();
             // The tweak's own code arrives late: the switch must already show the tap.
             if (hold && f.startsWith(`tweaks/${main}/tweak.`)) { entry.held.push(f); await new Promise(res => setTimeout(res, HOLD_MS)); }
+            const synthetic = phoneOnly(f); if (synthetic) return r.fulfill(synthetic);
             if (fs.existsSync(abs) && fs.statSync(abs).isFile()) return r.fulfill({ path: abs });
             return r.fulfill({ status: 404, body: 'No synthetic static asset' });
           }
@@ -110,7 +117,8 @@ const MARK = o => `[WIZARD_TWEAK_V1]${JSON.stringify(o)}[/WIZARD_TWEAK_V1]`;
         await page.screenshot({ path: path.join(out, stem + '.png') });  // one shot per shell x skin: both cards on, the other-shell and not-installed rows below
         // Settings › Look shows the same switch, on. Its tap turns it off; the cards follow.
         if (phone) await page.evaluate(() => __wos.openSheet('settings')); else await page.evaluate(() => __wux.openSettings('look'));
-        await nap(400); const lookPage = page.locator('[data-st-page="appearance"]').filter({ visible: true }).first(); if (await lookPage.isVisible().catch(() => false)) await lookPage.click();
+        // Its switches are on Settings › Try new features (Skins look only) or Settings › Appearance.
+        await nap(400); for (const at of ['try-features', 'appearance']) { const lookPage = page.locator(`[data-st-page="${at}"]`).filter({ visible: true }).first(); if (await lookPage.isVisible().catch(() => false)) { await lookPage.click(); break; } }
         const lookRow = page.locator(`[data-tweak-toggle="${main}"]`).filter({ visible: true }).first();
         await lookRow.waitFor(); await lookRow.scrollIntoViewIfNeeded();
         assert.equal(await lookRow.getAttribute('aria-checked'), 'true', 'Settings › Look shows the same state');

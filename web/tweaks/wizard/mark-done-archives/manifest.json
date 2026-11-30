@@ -1,0 +1,17 @@
+{
+  "id": "wizard/mark-done-archives",
+  "name": "Mark done finishes it",
+  "version": "1.0.0",
+  "author": "wizard",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "chats",
+  "issues": [
+    "humanitylabs-org/wizard-ux#2166",
+    "humanitylabs-org/wizard-ux#2183"
+  ],
+  "filed_by": "James",
+  "description": "Mark done archives the chat when nothing else in it waits on you (Undo brings both back), tells the agent quietly that you marked it done, and when the ask was an approval (\"Reply ship to send it\") starts the agent's turn so the approved work begins. If another ask still waits, only that ask clears and the chat stays."
+}

@@ -91,7 +91,7 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
     private WebChromeClient.FileChooserParams pendingChooser; // waiting on the CAMERA prompt
     /** The native "can't reach your Wizard" screen over the WebView (ReachScreen / ReachPolicy). */
     private ReachScreen reach;
-    /** Recovery mode's card (wizard-ux issue 1775, switch wizard/phone-recovery-mode); null on a normal start. */
+    /** Recovery mode's card (wizard-ux issue 1775); null on a normal start. */
     private RecoveryScreen recovery;
     private static String recoveryPausedMeeting; // the live meeting recovery mode paused (this process), resumed by Start normally
     private volatile boolean mainFailed; // this main-frame load failed: its error page must not count as "landed"
@@ -272,18 +272,20 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         ScrollCaptureCrashGuard.install();
+        // A page's mic never leaves the phone's Bluetooth in call mode (wizard-ux issue 2106).
+        ai.wizards.os.audio.CommRouteGuard.install(this);
         // The removed switch wizard/pin-reach-answer (wizard-ux issue 1607) kept its copy here; it is always on now.
         if (!(this instanceof AppSessionActivity)) deleteSharedPreferences("reach-answer");
         // The same for the removed switch wizard/app-windows (wizard-os issue 650).
         if (!(this instanceof AppSessionActivity)) AppWindows.forgetOldSwitch(this);
         // The same for the removed switch wizard/phone-badge-look (wizard-ux issue 1669); badges drawn before redraw once.
         if (!(this instanceof AppSessionActivity)) ai.wizards.os.badge.BadgeLook.upgrade(this);
-        // And for the removed switch wizard/assist-attach (wizard-os issue 655).
+        // And for the removed switches wizard/assist-attach (wizard-os issue 655) and wizard/assist-agent-note (wizard-ux issue 1528).
         if (!(this instanceof AppSessionActivity)) ai.wizards.os.assist.AssistAttach.forgetOldSwitch(this);
         if (ai.wizards.os.device.AppState.origin(this).isEmpty()) {
             startActivity(new Intent(this, ConnectActivity.class)); finish(); return;
         }
-        // Recovery mode (wizard-ux issue 1775, switch wizard/phone-recovery-mode, off by default): the last start froze
+        // Recovery mode (wizard-ux issue 1775, on for everyone): the last start froze
         // or never finished, so this one is the shell only with the meeting recorder and uploads paused.
         final boolean recoveryStart = !(this instanceof AppSessionActivity) && StartGuard.begin(this);
         root = new FrameLayout(this);
@@ -466,9 +468,9 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
                     final String u = req.getUrl().toString();
                     if (!u.equals(wantUrl)) { wantUrl = u; mainFailed = false; main.post(MainActivity.this::armReach); }
                 }
-                // Instant home-screen apps (wizard-ux issue 1830, switch wizard/pin-instant-open): a pinned window's app
-                // files come from the phone (PinCache); null for anything it does not keep, which passes through as before.
-                else if (pinCache != null && PinInstant.on(MainActivity.this)) {
+                // Instant home-screen apps (wizard-ux issue 1830): a pinned window's app files come from the phone
+                // (PinCache); null for anything it does not keep, which passes through as before.
+                else if (pinCache != null) {
                     PinCache.Reply kept = pinCache.answer(req.getUrl().toString(), req.getMethod(), false, req.getRequestHeaders());
                     if (kept != null) return PinInstant.response(kept);
                 }
@@ -694,7 +696,6 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
         String json = ACTION_SIDE_BUTTON.equals(act) ? "{\"action\":\"side-button\"}"
                 : ACTION_SETTINGS.equals(act) ? Handoff.settings(intent.getStringExtra(EXTRA_SETTINGS_FOCUS))
                 : ACTION_UNSENT.equals(act) ? "{\"action\":\"unsent\"}"
-                : ai.wizards.os.assist.AssistNote.ACTION.equals(act) ? "{\"action\":\"agent-note\"}" // wizard-ux issue 1528
                 : (ACTION_FOOD.equals(act) || ACTION_USUALS.equals(act)) ? "{\"action\":\"food\"}"
                 : ACTION_THREAD.equals(act) && intent.getStringExtra(EXTRA_THREAD) != null
                     ? "{\"action\":\"thread\",\"id\":" + Handoff.quote(intent.getStringExtra(EXTRA_THREAD)) + "}"
@@ -904,7 +905,7 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
         // Instant home-screen apps (wizard-ux issue 1830, field report 1): a pinned window shows Can't reach only when the
         // box truly doesn't answer. At the mark the phone asks the box's own health check; a box that answers is only
         // slow (a cold load right after a deploy), so the window keeps waiting and asks again at the next mark.
-        if (this instanceof AppSessionActivity && PinInstant.on(this) && !mainFailed) { giveUpUnlessAnswering(); return; }
+        if (this instanceof AppSessionActivity && !mainFailed) { giveUpUnlessAnswering(); return; }
         showOffline(null);
     };
 
@@ -950,6 +951,7 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
         if (now != null && url.contains("#") && noFragment(url).equals(noFragment(now))) return; // same page, a #hop
         mainFailed = false;
         wantUrl = url;
+        pagePainted = false;
         pinPageShown = false;
         pinLanded = false;
         pinPageAt = 0;
@@ -973,6 +975,12 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
         PinInstant.reached(this);
         reachWatch++;
         pinLanded = true;
+        pagePainted = true;
+        // Wizard-ux issue 2054: a page that paints with Tailscale off (the shell from its cache) still gets the guide:
+        // one already up stays up (no flash every retry) until the box answers or Tailscale is back.
+        boolean keepGuide = reach != null && ReachPolicy.keepOnPaint(reach.isOffline(), reach.shown(), ReachScreen.why(this));
+        main.removeCallbacks(tailnetCheck);
+        main.postDelayed(tailnetCheck, keepGuide ? 0 : ReachPolicy.NET_SETTLE_MS);
         // wizard-ux issue 1959: the box answered and the pinned page has painted, so the cover (placeholder or last
         // screen) leaves at most COVER_AFTER_PAGE_MS from now, whether or not the app ever says it has loaded.
         if (pinPageAt == 0) {
@@ -984,6 +992,12 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
         main.removeCallbacks(reachRetry);
         main.removeCallbacks(quietRetry);
         quietPending = false;
+        if (keepGuide) {
+            // The guide's own retries go on (a route that answers later still opens the Wizard).
+            android.util.Log.i("WizardOSReach", "painted " + pageUrl + " with Tailscale off: guide stays");
+            if (resumed) main.postDelayed(reachRetry, ReachPolicy.RETRY_MS);
+            return;
+        }
         if (reach != null && reach.isShowing()) android.util.Log.i("WizardOSReach", "reached " + pageUrl);
         if (reach != null) reach.hide();
     }
@@ -999,7 +1013,7 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
         if (reach != null && ReachPolicy.answerHides(reach.isShowing(), reach.isOffline())) reach.hide();
     }
 
-    /* ---- Instant home-screen apps (wizard-ux issue 1830, switch wizard/pin-instant-open, off by default) ----
+    /* ---- Instant home-screen apps (wizard-ux issue 1830, on for everyone) ----
      * A pinned window's file cache (PinCache, asked from shouldInterceptRequest) and the app's last screen: saved when
      * the window leaves the screen, shown at the next cold open over the WebView (under the connection screen) until the
      * pinned page says the app has loaded (WizardOSNative.pinShown), a connection screen shows, or SHOT_MAX_MS. */
@@ -1031,7 +1045,6 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
 
     void pinShotStart() {
         pinCreateAt = android.os.SystemClock.uptimeMillis();
-        if (!PinInstant.on(this)) return;
         final String origin = ai.wizards.os.device.AppState.origin(this), app = HomeScreenShortcuts.appId(this, getIntent());
         final android.content.Context ctx = getApplicationContext();
         pinShotLoad = new java.util.concurrent.FutureTask<>(() -> PinInstant.shot(ctx, origin, app));
@@ -1174,7 +1187,7 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
 
     /** Leaving the screen: keep a picture of the app as it is now, for the next cold open (only a loaded app page). */
     private void pinShotSave() {
-        if (web == null || root == null || !pinPageShown || pinShot != null || (reach != null && reach.isShowing()) || !PinInstant.on(this)) return;
+        if (web == null || root == null || !pinPageShown || pinShot != null || (reach != null && reach.isShowing())) return;
         final String app = HomeScreenShortcuts.appId(this, getIntent());
         final int w = web.getWidth(), h = web.getHeight();
         if (app == null || w <= 0 || h <= 0) return;
@@ -1296,16 +1309,55 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
     };
 
     void netChanged() {
+        tailnetAsk++; // wizard-ux issue 2054: a health answer from before this change no longer speaks for the screen
         // Wizard-ux issue 2008: a quiet try is waiting and the network changed (the Tailscale tunnel came up): try now.
         if (reach != null && !reach.isOffline() && mainFailed && quietPending) {
             main.removeCallbacks(quietRetry); // still pending: it runs once the burst settles
             main.postDelayed(quietRetry, ReachPolicy.NET_SETTLE_MS);
             return;
         }
+        if (reach != null && !reach.isShowing()) {
+            // Wizard-ux issue 2054: Tailscale went off under a page that already painted: check once the burst settles.
+            main.removeCallbacks(tailnetCheck);
+            main.postDelayed(tailnetCheck, ReachPolicy.NET_SETTLE_MS);
+            return;
+        }
         if (reach == null || !reach.isOffline()) return;
         main.removeCallbacks(netSettled);
         main.postDelayed(netSettled, ReachPolicy.NET_SETTLE_MS);
     }
+
+    /** A page has painted since the last main-frame load began (wizard-ux issue 2054). */
+    private boolean pagePainted;
+    /** Bumped by every check below, so a late health answer only acts for the latest one. */
+    private int tailnetAsk;
+
+    /** Wizard-ux issue 2054: with the shell already painted, Tailscale off left only the page's own "Can't reach Wizard"
+     *  pill and a Troubleshooter that can't work without Tailscale; this screen, the only part that sees Tailscale is
+     *  off, never ran because no page load failed. Now: a network, a Tailscale address and no VPN under a painted page
+     *  asks the box's health check once; no answer and Tailscale still off shows the Tailscale guide at once. */
+    private final Runnable tailnetCheck = () -> {
+        if (reach == null || web == null || !resumed || isFinishing() || isDestroyed()) return;
+        String origin = ai.wizards.os.device.AppState.origin(this);
+        boolean[] n = ReachScreen.net(this);
+        final boolean guideUp = ReachPolicy.keepOnPaint(reach.isOffline(), reach.shown(), ReachScreen.why(this));
+        if (!ReachPolicy.checkUnderPage(pagePainted, reach.isShowing() && !guideUp, n[0], n[1], ServerOrigin.needsTailscale(origin))) return;
+        final int ask = ++tailnetAsk;
+        final android.content.Context app = getApplicationContext();
+        new Thread(() -> {
+            int status = PinInstant.health(app);
+            main.post(() -> {
+                if (ask != tailnetAsk || reach == null || !pagePainted || isFinishing() || isDestroyed()) return;
+                ReachPolicy.Why now = ReachScreen.why(this);
+                android.util.Log.i("WizardOSReach", "under page: " + now + " health " + status);
+                boolean off = ReachPolicy.tailscaleOffUnderPage(status, now);
+                if (off && !reach.isShowing() && resumed) showOffline(null);
+                // The guide kept over a painted page leaves once the box answers after all (Funnel, another route).
+                else if (guideUp && PinInstantPolicy.boxAnswers(status) && reach.isOffline() && reach.shown() == ReachPolicy.Why.TAILSCALE_OFF
+                        && now != ReachPolicy.Why.NO_NETWORK) reach.hide();
+            });
+        }, "reach-tailnet-check").start();
+    };
 
     /* ---------------- Microphone for the orb ---------------- */
 
@@ -1513,6 +1565,7 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
         ai.wizards.os.downloads.Downloads.addListener(downloadsListener);
         queueDownloadPush(ai.wizards.os.downloads.DownloadsPolicy.eventJson("sync", null)); // a download may have finished while away
         if (reach != null && reach.isOffline()) main.postDelayed(this::retryReach, 300); // back from Tailscale: try now
+        else if (reach != null) { main.removeCallbacks(tailnetCheck); main.postDelayed(tailnetCheck, 300); } // wizard-ux issue 2054: Tailscale turned off while away
         if (mizel != null) mizel.setPcmForeground(true);
         if (everywhereSetup) {
             everywhereSetup = false;
@@ -1580,7 +1633,7 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
         ai.wizards.os.mizel.MeetingEventSync.kick(this); // meeting markers from the floating orb / side button still unsent
     }
 
-    /* ---------------- Recovery mode (wizard-ux issue 1775, switch wizard/phone-recovery-mode, off by default) ----------------
+    /* ---------------- Recovery mode (wizard-ux issue 1775, on for everyone) ----------------
      * The last start froze or never finished (StartGuard / StartPolicy). This start is the shell only: the meeting
      * recorder (a live meeting is paused), meeting/share/photo uploads and the outbox wait, and a native card offers
      * Check for update (the normal updater: check, download, verify, install), Send diagnostics (the report with the
@@ -2139,13 +2192,6 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
             v.vibrate(VibrationEffect.createOneShot(d, VibrationEffect.DEFAULT_AMPLITUDE));
         }
 
-        /* ---- Side button opens the Agent chat (wizard-ux issue 1528, switch wizard/assist-agent-note, off by default): the
-         * button is answered natively before any page runs, so the shell copies the switch here (assist/AssistNote). ---- */
-        @JavascriptInterface
-        public void assistNoteSwitch(boolean on) {
-            if (MainActivity.this instanceof AppSessionActivity) return;
-            ai.wizards.os.assist.AssistNote.setOn(MainActivity.this, on);
-        }
         /** Phone notifications per app (wizard-ux issue 1567, on for everyone): the main page hands over the installed
          *  apps' names for their Android channels. The name and the on/off argument stay for pages from before the
          *  switch wizard/phone-app-notifications went; the argument is ignored. */
@@ -2159,17 +2205,19 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
                 main.post(() -> requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_APP_NOTIFY));
             }
         }
-        /** Recovery mode (wizard-ux issue 1775, switch wizard/phone-recovery-mode): the main page's copy of the switch. */
+        /** Recovery mode (wizard-ux issue 1775, on for everyone). The main page still calls recoveryModeSwitch(true) for
+         *  Phone 0.10.71 to 0.10.87, which kept a copy of the old switch; here it only removes that copy once. */
         @JavascriptInterface
         public void recoveryModeSwitch(boolean on) {
             if (MainActivity.this instanceof AppSessionActivity) return;
-            StartGuard.setOn(MainActivity.this, on);
+            StartGuard.forgetSwitch(MainActivity.this);
         }
-        /** Box-to-phone push (wizard-ux issue 1618, switch wizard/phone-push): the main page's copy of the switch. */
+        /** Box-to-phone push (wizard-ux issue 1618, on for everyone). The name and the on/off argument stay for pages from
+         *  before the switch wizard/phone-push went; the argument is ignored and the copy older versions kept is dropped. */
         @JavascriptInterface
         public void appPushSwitch(boolean on) {
             if (MainActivity.this instanceof AppSessionActivity) return;
-            ai.wizards.os.notify.AppPush.setOn(MainActivity.this, on);
+            ai.wizards.os.notify.AppPush.forgetSwitch(MainActivity.this);
         }
         /* ---- Location for the apps that ask for it (wizard-ux issue 1629, on for everyone). The name and the on/off
          * argument stay for pages from before the switch wizard/app-location went; the argument is ignored and the
@@ -2179,12 +2227,13 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
             if (MainActivity.this instanceof AppSessionActivity) return;
             AppLocation.forgetSwitch(MainActivity.this);
         }
-        /* ---- Instant home-screen apps (wizard-ux issue 1830, switch wizard/pin-instant-open, off by default): the main
-         * page copies the switch here (PinInstant); a pinned page says its shell release and when its app has loaded. ---- */
+        /* ---- Instant home-screen apps (wizard-ux issue 1830, on for everyone): a pinned page says its shell release and
+         * when its app has loaded. The main page still calls pinInstantSwitch(true) for Phone 0.10.72 to 0.10.83, which
+         * kept a copy of the old switch; here it only removes that copy once. ---- */
         @JavascriptInterface
         public void pinInstantSwitch(boolean on) {
             if (MainActivity.this instanceof AppSessionActivity) return;
-            PinInstant.setOn(MainActivity.this, on);
+            PinInstant.forgetSwitch(MainActivity.this);
         }
         @JavascriptInterface
         public void pinRelease(String token) {

@@ -4,10 +4,16 @@
 // chats. It either takes them back to the channels or the chats list, wherever is one level above where they were
 // last."). Real browser, AI apps desktop, Channels on, two skins, widths 1440 / 760 / 600, the disposable synthetic
 // transport of tests/qa-desktop-channel-back-view.cjs (no box is read or written). Per width:
-//   - a chat from the list: "‹ Activity" in its header only where the list is not beside it (600; full screen at 1440);
+//   - a chat from the list: "‹ Inbox" (the list's name since wizard-ux#2097) in its header only where the list is not beside it (600; full screen at 1440);
 //     Back (button, then Esc) closes it and shows the list over the page; Esc again closes the list; the root stays.
-//   - a channel: its feed "‹ Channels" where the list is not beside; a post in it "‹ # Launch" at every width; Back
-//     there is the feed; Back on the feed is the channel list. The page never navigates.
+//   - a channel: its feed "‹ Inbox" where the list is not beside; a post in it "‹ # Launch" at every width; Back
+//     there is the feed; Back on the feed is the Inbox list (the tag is picked from the title ▾ since wizard-ux#2097).
+//     The page never navigates.
+//   - a link trail (wizard-ux#2172, switch wizard/desktop-link-back): in thread A a link to B shows "‹ A" beside B's
+//     title at every width (sidebar open, folded, one app at a time, full screen); Back (button or Esc) is A again at
+//     its reading place; A → B → C walks back one thread at a time, then the list's own Back as before; a post opened
+//     from a feed, then a link in it: "‹ <post>" first, then "‹ # channel". QA_LINK_BACK=off checks the switch off
+//     changes nothing (no trail Back).
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
 const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
@@ -35,6 +41,16 @@ const ROWS = [
   { id: 'qa-g1', title: 'Weekend plans with a long title that has to fit the sidebar row', status: 'completed', at: now - 60 * 6e4, preview: 'Here is a plan.' },
 ].map(s => ({ id: s.id, title: s.title, runtime: 'direct', status: s.status, updated_at: iso(s.at), updatedAt: iso(s.at), last_active: s.at / 1000, message_count: 4, messageCount: 4, archived: !!s.archived, preview: s.preview,
   ...(s.attention ? { wizard_attention: s.attention } : {}), ...(s.status === 'running' ? { wizard_run_id: 'run-' + s.id, wizard_assigned_at: iso(s.at) } : {}) }));
+// the link trail's threads (wizard-ux#2172): A (qa-g1) is long and links to B (qa-v1) half way down, B links to C
+// (qa-l1), and a channel post (qa-p02) links to B; the links are Hermes session references (chat-kit sessionHtml)
+const LINK_ON = process.env.QA_LINK_BACK !== 'off';
+const TALK = {
+  'qa-g1': [...Array.from({ length: 9 }, (_, i) => [`Plan step ${i + 1}?`, `Step ${i + 1}: ` + 'a longer answer so the thread scrolls. '.repeat(6)]),
+    ['And the voice part?', 'The keys are in @session:default/qa-v1 for the details.'],
+    ...Array.from({ length: 6 }, (_, i) => [`Later step ${i + 1}?`, `Later ${i + 1}: ` + 'more words to read further down. '.repeat(6)])],
+  'qa-v1': [['Which keys?', 'They ship with the launch, see @session:default/qa-l1 for the list.']],
+  'qa-p02': [['Synthetic ask for Launch post 2', 'Done 2. The voice keys: @session:default/qa-v1']],
+};
 const report = { origin, web, cases: [] };
 (async () => {
   const browser = await chromium.launch();
@@ -44,7 +60,7 @@ const report = { origin, web, cases: [] };
       const context = await browser.newContext({ viewport: { width, height: 820 }, serviceWorkers: 'block' });
       try {
         await context.routeWebSocket('**/*', w => w.close());
-        const mix = { 'wizard/desktop-chats': true };
+        const mix = { 'wizard/desktop-chats': true, ...(LINK_ON ? { 'wizard/desktop-link-back': true } : {}) };
         await context.addInitScript(({ skin, mix, spaces }) => {
           if (window !== top) return;
           if (sessionStorage.getItem('qaBoot')) return; sessionStorage.setItem('qaBoot', '1');
@@ -81,7 +97,9 @@ const report = { origin, web, cases: [] };
           const m = /^\/wizard\/hermes\/api\/sessions\/([^/]+)(\/messages)?$/.exec(p);
           if (m) { const s = ROWS.find(x => x.id === decodeURIComponent(m[1])); if (!s) return r.fulfill({ status: 404, json: { error: 'missing' } });
             const ask = s.id === 'qa-l1' ? FIRST : 'Synthetic ask for ' + s.title;
-            return r.fulfill({ json: m[2] ? { messages: [{ role: 'user', content: ask, timestamp: now / 1000 - 600 }, { role: 'assistant', content: s.preview, timestamp: now / 1000 - 590 }] } : { session: s } }); }
+            const talk = TALK[s.id] ? [['Synthetic ask for ' + s.title, s.preview], ...TALK[s.id]] : [[ask, s.preview]];
+            const msgs = talk.flatMap(([u, a], i) => [{ role: 'user', content: u, timestamp: now / 1000 - 6000 + i * 20 }, { role: 'assistant', content: a, timestamp: now / 1000 - 5990 + i * 20 }]);
+            return r.fulfill({ json: m[2] ? { messages: msgs } : { session: s } }); }
           return r.fulfill({ json: ownerRead(p) });
         });
         const page = await context.newPage(); page.on('pageerror', e => entry.errors.push(e.message));
@@ -102,13 +120,13 @@ const report = { origin, web, cases: [] };
         // ('none') after it; Back shows the list again in place (no list over the page), and at the list it stays
         const oneW = width < 1100, over = oneW ? 'full' : 'over';
         const showList = async () => { const v = await side(); if (v !== 'open' && v !== 'full') { await vis(oneW ? '.aad-cback, .aad-oneback' : '.aad-rtog').click(); await nap(500); } };
-        // 1. A chat from the list (Activity).
+        // 1. A chat from the list (Inbox).
         await showList();
         await vis(`.aad-side [data-chopen="qa-g1"]`).click();
         await page.waitForFunction(() => [...document.querySelectorAll('.ch-thread')].some(t => t.getClientRects().length && /Synthetic ask for Weekend plans/.test(t.innerText)), null, { timeout: 8000 });
         await nap(700);
         let s = await step('list-thread');
-        assert.equal(s.back, listBeside ? '' : '‹ Activity', `${stem}: a list chat ${listBeside ? 'beside the list: no Back' : 'shows ‹ Activity'}`);
+        assert.equal(s.back, listBeside ? '' : '‹ Inbox', `${stem}: a list chat ${listBeside ? 'beside the list: no Back' : 'shows ‹ Inbox'}`);
         if (!listBeside) {
           assert.equal(s.side, oneW ? 'none' : 'rail', 'the list is not beside it');
           await vis('.aad-cback, .aad-oneback').click(); await nap(700);
@@ -118,7 +136,7 @@ const report = { origin, web, cases: [] };
           await page.keyboard.press('Escape'); await nap(500); assert.equal(await side(), oneW ? 'full' : 'rail', oneW ? 'at the list Esc stays' : 'Esc closes the list');
           // Esc instead of the button: the same one level
           await showList(); await vis(`.aad-side [data-chopen="qa-g1"]`).click(); await nap(900);
-          assert.equal(await back(), '‹ Activity');
+          assert.equal(await back(), '‹ Inbox');
           await page.keyboard.press('Escape'); await nap(700);
           s = await step('list-thread-esc'); assert.equal(s.side, over, 'Esc: the list'); assert.equal(s.back, '');
           await page.keyboard.press('Escape'); await nap(400);
@@ -126,7 +144,7 @@ const report = { origin, web, cases: [] };
           // full screen hides the list: the chat's Back shows it over the page, still full screen
           // (one window open: no arrangement buttons since wizard-ux issue 1813; its ⌥⇧F key stays)
           await page.keyboard.press('Alt+Shift+KeyF'); await nap(900);
-          s = await step('list-thread-full'); assert.equal(s.back, '‹ Activity', 'full screen: Back to the list');
+          s = await step('list-thread-full'); assert.equal(s.back, '‹ Inbox', 'full screen: Back to the list');
           await page.keyboard.press('Escape'); await nap(700);
           s = await step('list-thread-full-esc', { mode: await page.evaluate(() => document.documentElement.dataset.aadMode || '') });
           assert.equal(s.side, 'over', 'the list over the page'); assert.equal(s.mode, 'full', 'still full screen');
@@ -139,38 +157,95 @@ const report = { origin, web, cases: [] };
         // root: more Esc presses never leave Wizard
         for (let i = 0; i < 3; i++) { await page.keyboard.press('Escape'); await nap(200); }
         assert.equal(page.url(), startUrl, 'root Back stays in Wizard'); assert.ok(await page.evaluate(() => !!window.__wux));
+        // 4. A link trail (wizard-ux#2172): A → B → C, each Back one thread up, then the list's own Back as before.
+        {
+          const A = 'Weekend plans with a long title that has to fit the sidebar row', listName = listBeside ? '' : '‹ Inbox';
+          const shows = (re, timeout = 8000) => page.waitForFunction(src => [...document.querySelectorAll('.ch-thread')].some(t => t.getClientRects().length && new RegExp(src).test(t.innerText)), re.source, { timeout });
+          // (scrolled to the link with the mouse wheel, as a person reads: a scroll by code while the thread settles is not his place)
+          const link = async sid => {
+            const a = page.locator(`.ch-thread a[data-session="${sid}"]`).filter({ visible: true }).last();
+            const m = await page.locator('.ch-thread .ch-msgs').filter({ visible: true }).first().boundingBox(), b = await a.boundingBox();
+            if (m && b && (b.y < m.y + 40 || b.y > m.y + m.height - 40)) { await page.mouse.move(m.x + m.width / 2, m.y + m.height / 2); await page.mouse.wheel(0, Math.round(b.y - (m.y + m.height / 2))); await nap(600); }
+            await a.scrollIntoViewIfNeeded(); await nap(300); return a;
+          };
+          // the scroller of the thread on screen and its place (the reading position Back must keep)
+          const place = () => page.evaluate(() => { const t = [...document.querySelectorAll('.ch-thread')].find(t => t.getClientRects().length), m = t?.querySelector('.ch-msgs'); return m ? Math.round(m.scrollTop) : -1; });
+          const trailCase = async full => {
+            await showList();
+            await vis(`.aad-side [data-chopen="qa-g1"]`).click(); await shows(/Plan step 3/); await nap(900);
+            if (full) { await page.keyboard.press('Alt+Shift+KeyF'); await nap(900); }
+            const aBack = full ? '‹ Inbox' : listName;
+            assert.equal(await back(), aBack, `${stem}: A from the list: its usual Back only`);
+            const aLink = await link('qa-v1'), at = await place(); assert.ok(at > 0, `${stem}: A scrolled to the link (${at})`);
+            await aLink.click();
+            await shows(/They ship with the launch/); await nap(800);
+            let s = await step(full ? 'link-b-full' : 'link-b');
+            assert.equal(s.back, LINK_ON ? '‹ ' + A : aBack, `${stem}: B opened from A's link ${LINK_ON ? 'shows ‹ A' : 'switch off: as before'}`);
+            if (!LINK_ON) { for (let i = 0; i < 3; i++) { await page.keyboard.press('Escape'); await nap(250); } return; }
+            assert.equal(await page.evaluate(() => [...document.querySelectorAll('.aad-cback, .aad-oneback')].filter(b => !b.hidden && b.getClientRects().length).length), 1, `${stem}: one Back control in the header`);
+            const btn = await page.evaluate(() => { const b = [...document.querySelectorAll('.aad-cback')].find(b => !b.hidden && b.getClientRects().length); return b && { label: b.getAttribute('aria-label'), left: Math.round(b.getBoundingClientRect().left), title: Math.round(document.querySelector('.aad-ctop .aad-tt')?.getBoundingClientRect().left || 0), w: Math.round(b.getBoundingClientRect().width) }; });
+            assert.equal(btn.label, `Back to ${A} (Esc)`, 'the tooltip names A'); assert.ok(btn.left < btn.title, 'Back sits left of the title: ' + JSON.stringify(btn));
+            // C from B: "‹ B"; Esc on C is B (with "‹ A"); the button on B is A at the place it was left
+            await (await link('qa-l1')).click(); await shows(/press notes, the store listing/); await nap(800);
+            s = await step(full ? 'link-c-full' : 'link-c'); assert.equal(s.back, '‹ Voice keys', `${stem}: C shows ‹ B`);
+            await page.keyboard.press('Escape'); await shows(/They ship with the launch/); await nap(800);
+            s = await step(full ? 'link-c-esc-full' : 'link-c-esc'); assert.equal(s.back, '‹ ' + A, `${stem}: Esc on C is B, ‹ A`);
+            await vis('.aad-cback').click(); await shows(/Plan step 3/); await nap(1200);
+            s = await step(full ? 'link-a-full' : 'link-a', { place: await place() });
+            assert.equal(s.back, aBack, `${stem}: back on A: the trail is spent, its usual Back`);
+            assert.ok(Math.abs(s.place - at) <= 40, `${stem}: A at the place it was left (${at} → ${s.place})`);
+            if (full) assert.equal(await page.evaluate(() => document.documentElement.dataset.aadMode || ''), 'full', 'still full screen');
+            for (let i = 0; i < 3; i++) { await page.keyboard.press('Escape'); await nap(250); }
+            if ((await page.evaluate(() => document.documentElement.dataset.aadMode || '')) === 'full') { await page.keyboard.press('Escape'); await nap(500); }
+          };
+          await trailCase(false);
+          if (width >= 1200) await trailCase(true);
+          assert.equal(page.url(), startUrl, 'trail Back never leaves Wizard');
+        }
         // 2. A channel: its feed, a post, Back to the feed, Back to the channel list.
         await showList();
-        await vis('.aad-chan [data-chtab="tags"]').click(); await nap(300);
-        await vis('.aad-chan .ch-chan-open[data-chchan="launch"]').click();
+        // (the sidebar's title ▾ is the way to a tag since wizard-ux#2097: no bottom Tags tab on the desktop)
+        const pickTag = async id => { await vis('.aad-chan [data-chswitch]').click(); await vis(`#chatsSwitch [data-csview="#${id}"]`).click(); };
+        const inboxList = () => page.evaluate(() => [...document.querySelectorAll('.aad-chan .ch-tbar [data-chswitch]')].some(b => b.getClientRects().length && /^Inbox/.test(b.innerText.trim())));
+        await pickTag('launch');
         await vis('.aad-feed .ch-post-b[data-chopen="qa-p02"]').waitFor({ timeout: 8000 }); await nap(800);
         s = await step('feed'); assert.notEqual(s.side, 'over', 'the feed in front');
-        assert.equal(s.back, listBeside ? '' : '‹ Channels', `${stem}: the feed ${listBeside ? 'beside the channel list' : 'shows ‹ Channels'}`);
+        assert.equal(s.back, listBeside ? '' : '‹ Inbox', `${stem}: the feed ${listBeside ? 'beside the channel list' : 'shows ‹ Inbox'}`);
         await vis('.aad-feed .ch-post-b[data-chopen="qa-p02"]').click();
         await page.waitForFunction(() => [...document.querySelectorAll('.ch-thread')].some(t => t.getClientRects().length && /Synthetic ask for Launch post 2/.test(t.innerText)), null, { timeout: 8000 }); await nap(700);
         s = await step('post'); assert.equal(s.back, '‹ 💬 Launch', 'a post: back to its channel at every width');
         await vis('.aad-cback, .aad-oneback').click();
         await vis('.aad-feed .ch-chan-feed').waitFor({ timeout: 5000 }); await nap(800);
-        s = await step('post-back'); assert.equal(s.back, listBeside ? '' : '‹ Channels', 'Back from the post: the feed');
+        s = await step('post-back'); assert.equal(s.back, listBeside ? '' : '‹ Inbox', 'Back from the post: the feed');
         // Esc on the post too
         await vis('.aad-feed .ch-post-b[data-chopen="qa-p02"]').click(); await nap(900); assert.equal(await back(), '‹ 💬 Launch');
         await page.keyboard.press('Escape'); await vis('.aad-feed .ch-chan-feed').waitFor({ timeout: 5000 }); await nap(600);
-        // Back from the feed: the channel list
+        // 4b. (wizard-ux#2172) a post opened from the feed, then a link inside it: "‹ <post>" first, then "‹ # channel"
+        if (LINK_ON) {
+          await vis('.aad-feed .ch-post-b[data-chopen="qa-p02"]').click(); await nap(900); assert.equal(await back(), '‹ 💬 Launch');
+          const a = page.locator('.ch-thread a[data-session="qa-v1"]').filter({ visible: true }).last(); await a.scrollIntoViewIfNeeded(); await a.click();
+          await page.waitForFunction(() => [...document.querySelectorAll('.ch-thread')].some(t => t.getClientRects().length && /They ship with the launch/.test(t.innerText)), null, { timeout: 8000 }); await nap(800);
+          s = await step('post-link'); assert.equal(s.back, '‹ Launch post 2', `${stem}: a link in a post: ‹ <post> first`);
+          await vis('.aad-cback').click();
+          await page.waitForFunction(() => [...document.querySelectorAll('.ch-thread')].some(t => t.getClientRects().length && /Synthetic ask for Launch post 2/.test(t.innerText)), null, { timeout: 8000 }); await nap(800);
+          s = await step('post-link-back'); assert.equal(s.back, '‹ 💬 Launch', `${stem}: then ‹ # channel`);
+          await page.keyboard.press('Escape'); await vis('.aad-feed .ch-chan-feed').waitFor({ timeout: 5000 }); await nap(600);
+        }
+        // Back from the feed: the Inbox list (as on the phone, wizard-ux#2097)
         if (!listBeside) await vis('.aad-cback, .aad-oneback').click(); else await page.keyboard.press('Escape');
         await nap(800);
         s = await step('feed-back');
-        assert.ok(await vis('.aad-chan .ch-chan-open[data-chchan="launch"]').isVisible(), 'the channel list');
+        assert.ok(await inboxList(), 'the Inbox list');
         assert.equal(await page.locator('.aad-feed .ch-chan-feed').filter({ visible: true }).count(), 0, 'the feed closed');
-        if (!listBeside) assert.equal(s.side, over, 'the channel list');
+        if (!listBeside) assert.equal(s.side, over, 'the list');
         // 3. (wizard-ux issue 1452) a channel left open on a wide window, then the window narrows: the list fills it, and
         // a channel picked there opens (it used to stay on the list: the feed behind it was already "seen")
         if (oneW) {
           const feedShows = (name, timeout = 8000) => page.waitForFunction(n => [...document.querySelectorAll('.aad-feed')].some(f => f.getClientRects().length && f.getBoundingClientRect().width > 200 && f.innerText.includes('Synthetic ask for ' + n)), name, { timeout });
           // (one more click if a list repaint swallowed the first, 1 run in ~20 here; the broken build never opens at all)
           const pick = async (id, name) => {
-            await vis('.aad-chan [data-chtab="tags"]').click(); await nap(300);
-            await vis(`.aad-chan .ch-chan-open[data-chchan="${id}"]`).click();
-            if (!(await feedShows(name, 3000).then(() => true, () => false))) { await vis(`.aad-chan .ch-chan-open[data-chchan="${id}"]`).click(); await feedShows(name); }
+            await pickTag(id);
+            if (!(await feedShows(name, 3000).then(() => true, () => false))) { await pickTag(id); await feedShows(name); }
           };
           await page.setViewportSize({ width: 1440, height: 820 }); await nap(900);
           await pick('launch', 'Launch post 2'); await nap(600);
@@ -180,13 +255,13 @@ const report = { origin, web, cases: [] };
           await pick('voice', 'Voice keys'); await nap(700);
           s = await step('narrowed-feed');
           assert.equal(s.side, listBeside ? 'open' : 'none', `${stem}: the channel picked after narrowing opens (the list does not stay over it)`);
-          assert.equal(s.back, listBeside ? '' : '‹ Channels', `${stem}: its Back names the channel list`);
+          assert.equal(s.back, listBeside ? '' : '‹ Inbox', `${stem}: its Back names the Inbox list`);
           if (!listBeside) {
             await vis('.aad-cback, .aad-oneback').click(); await nap(700);
-            s = await step('narrowed-feed-back'); assert.equal(s.side, 'full', 'Back: the channel list');
-            assert.ok(await vis('.aad-chan .ch-chan-open[data-chchan="launch"]').isVisible(), 'the channel list it came from');
+            s = await step('narrowed-feed-back'); assert.equal(s.side, 'full', 'Back: the list');
+            assert.ok(await inboxList(), 'the Inbox list');
             await pick('launch', 'Launch post 2'); await nap(700);
-            s = await step('narrowed-feed-again'); assert.equal(s.side, 'none', 'another channel opens too'); assert.equal(s.back, '‹ Channels');
+            s = await step('narrowed-feed-again'); assert.equal(s.side, 'none', 'another channel opens too'); assert.equal(s.back, '‹ Inbox');
             await vis('.aad-cback, .aad-oneback').click(); await nap(700);
           }
         }

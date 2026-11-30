@@ -122,47 +122,14 @@ window.WizCore.appParts.boot = function ({ $, APP, APPS, appVars, armBack, backS
   // Assistant handoff (side-key app → WizardOS). 'listen' opens the orb listening; 'say' shows the words as a
   // draft that James sends with one tap — another app can never make Archimedes act on its own.
   let threadHandoffGeneration = 0;
-  // Messenger at its pinned Agent chat (Messenger's own link `#chat=agent:notes`). Messenger opens the way its icon
-  // opens it (a review window opened at a link closes on any stray Back-like pop while it loads), and only once its page
-  // is up is the link handed to that page in place: no new history entry, and the one pop it makes is the app's own
-  // step. On a cold start the app list may still be loading, so wait for it once. Without Messenger the button keeps
-  // today's listening orb: never a dead press.
-  const AGENT_NOTE_APPS = ['messenger', 'wizard-messenger'], AGENT_NOTE_LINK = 'chat=agent:notes';
-  function agentNote() {
-    const log = s => { window.__backLog = (window.__backLog || []).concat('handoff:agent-note:' + s).slice(-30); };
-    const toChat = (id, base, tries = 0) => {
-      const f = [...document.querySelectorAll('iframe.appframe')].find(x => x.isConnected && x.dataset.ownApp === id);
-      let w = null; try { w = f?.contentWindow; if (!(w.document.readyState === 'complete' && w.location.pathname.startsWith(base.pathname))) w = null; } catch (_) { w = null; }
-      if (!w) { if (tries < 100) setTimeout(() => toChat(id, base, tries + 1), 150); else log('no-page:' + id); return; }
-      try {
-        if (w.__wosAgentNoteLink) { log('pending:' + id); return; } // a second press while the first link lands
-        const doc = w.document, clear = () => { w.__wosAgentNoteLink = false; if (w.__wosSelfPop?.doc === doc && !w.__wosSelfPop.key) w.__wosSelfPop = null; };
-        w.__wosAgentNoteLink = true; w.__wosSelfPop = { doc, key: null }; // app-frame.js takeSelfPop: this pop is Messenger's own step
-        w.addEventListener('hashchange', () => setTimeout(clear, 0), { once: true }); setTimeout(clear, 2000);
-        w.location.replace(w.location.pathname + w.location.search + '#' + AGENT_NOTE_LINK); log('chat:' + id); // same page: only the fragment changes
-      } catch (_) { log('refused-link:' + id); }
-    };
-    const open = () => {
-      const id = AGENT_NOTE_APPS.find(x => window.WizCanOpen?.(x)); if (!id) return false;
-      let base; try { base = new URL(APP[id].url, location.href); } catch (_) { return false; }
-      const ok = !!window.WizOpenApp?.(id); log(ok ? 'open:' + id : 'refused:' + id);
-      if (ok) toChat(id, base);
-      return ok;
-    };
-    if (open()) return;
-    Promise.resolve(window.WizCore?.appsLoaded?.()).catch(() => {}).then(() => {
-      if (open()) return;
-      log('no-messenger');
-      toast('◉', 'The Agent chat is in Messenger · get it from the App Store', 3200);
-      if (V.state === 'idle') startVoice('auto');
-    });
-  }
   window.__wosHandoff = h => {
     // A side-button handoff means James already knows the gestures: clear the first-run coach so the draft is visible.
     if (window.WosTour?.active) window.WosTour.finish('handoff');
     if (!h || typeof h !== 'object') return false;
     closeSheets(); if (appVars.idx !== HOME && h.action !== 'thread') goDesk(HOME);
-    if (h.action === 'listen') { if (V.state === 'idle') startVoice('auto'); return true; }
+    // 'agent-note' came from the removed switch wizard/assist-agent-note (wizard-ux issue 1528, dropped): an older
+    // Android app that still had it on gets today's listening orb for that press.
+    if (h.action === 'listen' || h.action === 'agent-note') { if (V.state === 'idle') startVoice('auto'); return true; }
     if (h.action === 'thread' && h.id) {
       const id = String(h.id), generation = ++threadHandoffGeneration;
       // Android 0.9.15's share notification carries only thread_id. On a cold start or just-shared
@@ -177,9 +144,6 @@ window.WizCore.appParts.boot = function ({ $, APP, APPS, appVars, armBack, backS
       }).catch(() => { if (generation === threadHandoffGeneration) toast('◉', 'Could not locate that chat · reconnect and tap again'); });
       return true;
     }
-    // Side button opens the Agent chat (wizard-ux issue 1528, switch wizard/assist-agent-note): the Android app sends
-    // this instead of starting a Wizard take. Messenger's pinned Agent chat takes the typed or voice note and ticks it.
-    if (h.action === 'agent-note') { agentNote(); return true; }
     if (APP[h.action]?.kind === 'wizard') return openApp(APP[h.action]);
     // Photos is its own app: older WizardOS builds still ask for Settings › photos-backup (notification, native screen).
     if (h.action === 'settings' && (h.focus === 'photos-backup' || h.focus === 'photos')) { if (!window.WizOpenApp?.('photos')) toast('▣', 'Photos backup lives in the Photos app · install it from the App Store', 3200); return true; }
@@ -270,14 +234,15 @@ window.WizCore.appParts.boot = function ({ $, APP, APPS, appVars, armBack, backS
       const cw = appVars.W[appVars.desks[appVars.idx].focus]; if (mainChats(cw) && cw.thread) chatsBack(cw);
       showSection(section);
     },
-    app(id, srcEl) {
-      // Android (wizard-os issue 650): a link to an app (also one this app was opened with) opens its own window.
-      if (window.WizAndroidRelay?.openAppWindow?.(id)) return;
+    app(id, srcEl, outside = false) {
+      // Android: the link Wizard was opened with (a notification's Open) opens the app's own window (wizard-os issue
+      // 650); a link tapped inside Wizard opens the app inside Wizard (James, 30 Nov 2026).
+      if (window.WizAndroidRelay?.openAppWindow?.(id, '', { outside })) return;
       // A tapped link inside a window (a Chats thread) remembers where it came from.
       const srcId = srcEl && srcEl.closest ? srcEl.closest('.win')?.dataset.win : '';
       const opts = srcId && appVars.W[srcId] ? { from: fromOf(srcId) } : {};
       const a = APP[id] || (!id.startsWith('agent:') && findApp(id, true)); if (a) return openApp(a, {}, opts);
-      Promise.resolve(window.WizCore.appsLoaded?.()).then(() => { if (window.WizAndroidRelay?.openAppWindow?.(id)) return; const b = APP[id] || (!id.startsWith('agent:') && findApp(id, true)); if (b) openApp(b, {}, opts); });
+      Promise.resolve(window.WizCore.appsLoaded?.()).then(() => { if (window.WizAndroidRelay?.openAppWindow?.(id, '', { outside })) return; const b = APP[id] || (!id.startsWith('agent:') && findApp(id, true)); if (b) openApp(b, {}, opts); });
     },
     video: item => { closeSheets(true); return CHATS.KIT.viewer.open([item]); },
     agent: id => openAgentChats(id),

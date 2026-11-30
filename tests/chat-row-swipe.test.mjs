@@ -104,7 +104,7 @@ test('every swipe only reveals explicit accessible actions', () => {
   const tap = swipeWorld(); tap.swipe(-120);
   const done = tap.tray().querySelector('[data-chswipe="done"]');
   assert.equal(bindOf(tap).click({ target: done }, 'w1'), true);
-  assert.deepEqual(tap.calls.filter(c => c[0] === 'threadAct'), [['threadAct', 'w1', 's1', 'done']]);
+  assert.deepEqual(JSON.parse(JSON.stringify(tap.calls.filter(c => c[0] === 'threadAct'))), [['threadAct', 'w1', 's1', 'done', { source: 'swipe' }]]);
   assert.doesNotMatch(noirCss + sepiaCss, /\.ch-row-wrap\.commit/);
 });
 
@@ -140,7 +140,7 @@ test('open swipe holds list repaints while stock and desktop gestures remain', (
   assert.equal(b.holdList('w1'), false);
   // Stock skin: the left drag on a quiet row still files it Done; on a busy row it opens the row sheet.
   const stock = swipeWorld({ skin: 'nebula' }); stock.swipe(-80);
-  assert.deepEqual(stock.calls.filter(c => c[0] === 'threadAct'), [['threadAct', 'w1', 's1', 'done']]);
+  assert.deepEqual(JSON.parse(JSON.stringify(stock.calls.filter(c => c[0] === 'threadAct'))), [['threadAct', 'w1', 's1', 'done', { source: 'swipe' }]]);
   const busy = swipeWorld({ skin: 'nebula', quiet: '0' }); busy.swipe(-80);
   assert.deepEqual(busy.calls.filter(c => c[0] === 'openRowSheet').map(c => c.slice(1, 3)), [['w1', 's1']]);
   // A mouse drag on Novairecito keeps the stock gesture (desktop pointer).
@@ -148,5 +148,5 @@ test('open swipe holds list repaints while stock and desktop gestures remain', (
   const mev = (type, x) => mouse.row.dispatchEvent({ type, bubbles: true, button: 0, pointerType: 'mouse', pointerId: 2, clientX: x, clientY: 10 });
   mev('pointerdown', 300); mev('pointermove', 220); mev('pointerup', 220);
   assert.equal(mouse.tray(), null);
-  assert.deepEqual(mouse.calls.filter(c => c[0] === 'threadAct'), [['threadAct', 'w1', 's1', 'done']]);
+  assert.deepEqual(JSON.parse(JSON.stringify(mouse.calls.filter(c => c[0] === 'threadAct'))), [['threadAct', 'w1', 's1', 'done', { source: 'swipe' }]]);
 });

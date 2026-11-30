@@ -20,7 +20,11 @@
  *                              installed, latest, update_available, unpinned, checked, installing,
  *                              interrupted (the last update was cut short, e.g. by a reboot; it is retried),
  *                              quick (the release only swaps the interface image in place: about 2 minutes, not
- *                              the 10–20 minute installer; App Managers without it never send it)}
+ *                              the 10–20 minute installer; App Managers without it never send it),
+ *                              draining (the update's Hermes restart waits for the agent to finish its running work),
+ *                              drain_started_at / drain_deadline_at (epoch seconds; the deadline is when the restart
+ *                              goes ahead anyway, from the wait Hermes announced; null when the App Manager can't tell;
+ *                              App Managers from before this never send them)}
  *   POST {"mode":"auto"|"ask"} the owner's choice (kept across installer reruns)
  *   POST {"channel":"stable"|"latest"} release channel (DECISIONS #75): stable = "For everyone" (default),
  *                              latest = "For testers". GET then also returns {channel, stable};
@@ -34,6 +38,8 @@
  *                                Ask me:    "Takes 10–20 minutes" · Install
  *   building  "Updating WizardOS…" · "Takes 10–20 minutes · Wizard reconnects by itself" · Install (disabled)
  *             (quick: "Takes about 2 minutes" in both; the new interface then offers its own Reload)
+ *             (draining: "Waiting for your agent to finish what it is doing · installs by 14:32 at the latest", the
+ *             time in the owner's clock and left out when unknown; back to the line above once the wait ends)
  *   failed    "WizardOS update didn’t finish" · "Tries again tonight" (Ask me: "Takes 10–20 minutes") · Try again
  *   reload    the interface changed under this page (core/web-update.js) → "Interface updated" · Reload
  *
@@ -65,6 +71,7 @@
   const API = new URL('../store-install/_updates', document.currentScript?.src || location.href).href;
   const FRESH = 60e3;
   let st = null, at = 0, inflight = null, busy = '', off = false, issue = '';
+  let freshAt = 0;   // when Check for updates last brought a fresh answer: a read asked before it is older, never shown
 
   // Product name: WizardOS, always one word (James, 8 Nov 2026; wizard-os#436).
   const OS = () => 'WizardOS';
@@ -393,11 +400,21 @@
     });
   } catch (_) {}
 
+  // A valid App Manager answer becomes the status (load, and Check for updates).
+  function accept(d) {
+    st = d; off = false; issue = '';
+    // core/experience.js: For everyone keeps feature switches off; tell it the channel this box is on.
+    // Persist first: experience.js is deferred and reads wos.channel.v1 when it starts, so the channel holds even
+    // if this answer lands before its wos:channel listener exists.
+    if (['stable', 'latest'].includes(d.channel)) try { localStorage.setItem('wos.channel.v1', d.channel); } catch (_) {}
+    if (['stable', 'latest'].includes(d.channel)) try { window.dispatchEvent(new CustomEvent('wos:channel', { detail: { channel: d.channel } })); } catch (_) {}
+  }
   function load(force) {
     if (off && !force) return Promise.resolve(st);
     if (!force && st && Date.now() - at < FRESH) return Promise.resolve(st);
     if (inflight) return inflight;
     inflight = (async () => {
+      const asked = Date.now();
       try {
         // A time limit: a request on a dead connection must fail, or `inflight` never settles and the update status
         // (and the Mac's Updating panel) freezes on the last answer.
@@ -406,16 +423,10 @@
         const r = await fetch(API, { credentials: 'same-origin', cache: 'no-store', ...(ctl ? { signal: ctl.signal } : {}) })
           .finally(() => { if (limit) clearTimeout(limit); });
         const d = r.ok ? await r.json().catch(() => null) : null;
-        if (valid(d)) {
-          st = d; off = false; issue = '';
-          // core/experience.js: For everyone keeps feature switches off; tell it the channel this box is on.
-          // Persist first: experience.js is deferred and reads wos.channel.v1 when it starts, so the channel holds even
-          // if this answer lands before its wos:channel listener exists.
-          if (['stable', 'latest'].includes(d.channel)) try { localStorage.setItem('wos.channel.v1', d.channel); } catch (_) {}
-          if (['stable', 'latest'].includes(d.channel)) try { window.dispatchEvent(new CustomEvent('wos:channel', { detail: { channel: d.channel } })); } catch (_) {}
-        }
+        if (asked < freshAt) { /* asked before a Check for updates answered: older than what is shown */ }
+        else if (valid(d)) accept(d);
         else { off = true; issue = r.status === 404 ? 'Update controls are not available on this Wizard.' : r.status === 401 || r.status === 403 ? 'Sign in as this Wizard’s owner to manage server updates.' : 'Could not check server updates.'; }
-      } catch (_) { off = true; issue = 'Could not reach server updates.'; }
+      } catch (_) { if (asked >= freshAt) { off = true; issue = 'Could not reach server updates.'; } }
       at = Date.now(); inflight = null; changedIfNew(); return st;
     })();
     return inflight;
@@ -428,6 +439,60 @@
     return d;
   }
 
+  /* ---- Check for updates (wizard-os#1111, off by default behind the wizard/os-check-updates switch) ----
+   * A button under the WizardOS (server) row. A tap sends POST {"action":"check"}: the App Manager reads the box's
+   * channel again now instead of its ~10 minute cache and answers the usual status (plus checked_at). A newer release
+   * then shows as "Update available: <version>" with Update now (the same install path as always); nothing newer says
+   * "Up to date · checked just now". An App Manager without the action (400) gets a fresh GET instead. A failed check
+   * says so and keeps the last status. Switch off: no button, no check, every word as before. */
+  const CHECK_SW = 'wizard/os-check-updates';
+  const checkOn = () => { try { return String(document.documentElement?.dataset?.tweaks || '').split(' ').includes(CHECK_SW); } catch (_) { return false; } };
+  let checking = false, checkedAt = 0;
+  async function checkNow(ctx) {
+    if (checking || busy || !checkOn()) return;
+    checking = true; changed(); ctx?.haptic?.(8);
+    let ok = false, old = false;
+    // Bounded like load(): a connection that never answers must not leave the button on Checking… (Codex P2).
+    const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+    const limit = ctl ? setTimeout(() => ctl.abort(), 20e3) : 0;
+    try {
+      const r = await fetch(API, { method: 'POST', credentials: 'same-origin', cache: 'no-store', ...(ctl ? { signal: ctl.signal } : {}),
+        headers: { 'Content-Type': 'application/json', 'X-Wizard-Store': '1' }, body: JSON.stringify({ action: 'check' }) });
+      const d = await r.json().catch(() => null);
+      if (r.ok && valid(d)) { accept(d); at = freshAt = Date.now(); ok = true; }
+      // An older App Manager has no check action: read it again, but its answer may be up to 10 minutes old, so it
+      // can show a newer release, never a fresh "Up to date" (Codex P2).
+      else if (r.status === 400) { old = true; await (inflight || Promise.resolve()); await load(true); }
+    } catch (_) {}
+    if (limit) clearTimeout(limit);
+    checking = false;
+    const found = st?.checked && st.update_available && !st.unpinned && st.latest;
+    if (ok && st?.checked) {
+      checkedAt = Date.now();
+      if (found) ctx?.toast?.('↻', `Update available: ${st.latest}`, 2600);
+      else if (!st.installing) ctx?.toast?.('✓', st.unpinned ? 'Updated by hand · not on a release' : `Up to date · ${st.installed} is the newest`, 2600);
+    } else if (old && !issue && found) ctx?.toast?.('↻', `Update available: ${st.latest}`, 2600);
+    else if (old && !issue) ctx?.toast?.('!', 'This Wizard can’t check right now · it looks again within 10 minutes', 3200);
+    else ctx?.toast?.('!', 'Couldn’t check for updates', 2600);
+    changed();
+  }
+  function checkHtml() {
+    if (!checkOn() || !st || issue) return '';
+    const c = card(); if (c && c.state !== 'reload') return '';   // the card already has what to do
+    return `<button type="button" class="st-wide wz-button secondary" data-osu="check"${checking ? ' disabled aria-busy="true"' : ''}>${checking ? 'Checking…' : 'Check for updates'}</button>`;
+  }
+
+  // "installs by 14:32 at the latest": the restart's deadline in the owner's clock (core/config.js WizConfig.hm, else
+  // the device's), rounded up to the minute so it is never earlier than the real one. Left out when unknown or past.
+  function drainLine() {
+    const wait = 'Waiting for your agent to finish what it is doing';
+    const end = Number(st?.drain_deadline_at);
+    if (!Number.isFinite(end) || end <= 0 || end * 1000 <= Date.now()) return wait;
+    const t = Math.ceil(end * 1000 / 60e3) * 60e3;
+    let hm = '';
+    try { hm = window.WizConfig?.hm?.(t) || new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); } catch (_) {}
+    return hm ? `${wait} · installs by ${hm} at the latest` : wait;
+  }
   // The one card. Same shape for every state; null when there is nothing to do.
   function card() {
     // The interface: already on the box, a Reload away. Never called WizardOS.
@@ -440,6 +505,9 @@
     if (mac()) return window.WosUpdateFlow?.card?.() ?? null;
     const auto = isAuto();
     const takes = st.quick === true ? 'Takes about 2 minutes' : 'Takes 10–20 minutes';
+    // The update's Hermes restart is waiting for the agent's running work (App Manager `draining`): say so, and the
+    // latest time it goes ahead, so a long wait doesn't look like nothing is happening. Old App Managers: as before.
+    if (st.draining === true) return { state: 'building', title: `Updating ${OS()}…`, line: drainLine(), action: 'apply', label: auto ? 'Install now' : 'Install', disabled: true };
     if (st.installing) return { state: 'building', title: `Updating ${OS()}…`, line: st.quick === true ? takes : `${takes} · Wizard reconnects by itself`, action: 'apply', label: auto ? 'Install now' : 'Install', disabled: true };
     if (st.unpinned || !st.update_available) return null;
     // "Update when it finishes" is waiting for Wizard's work (core/os-update-flow.js): Options asks again.
@@ -447,6 +515,7 @@
     // WizardOS: the box itself. Automatic waits for a quiet night; the button is the "now" escape, like macOS.
     const start = busy === 'apply' ? 'Starting…' : '';
     if (st.interrupted) return { state: 'failed', title: `${OS()} update didn’t finish`, line: auto ? 'Tries again tonight' : takes, action: 'apply', label: start || 'Try again', disabled: !!busy };
+    if (checkOn() && st.latest) return { state: 'behind', title: `Update available: ${st.latest}`, line: auto ? 'Installs tonight when it’s quiet' : takes, action: 'apply', label: start || 'Update now', disabled: !!busy };
     return { state: 'behind', title: `${OS()} update`, line: auto ? 'Installs tonight when it’s quiet' : takes, action: 'apply', label: start || (auto ? 'Install now' : 'Install'), disabled: !!busy };
   }
   function cardHtml() {
@@ -459,7 +528,9 @@
     if (!st) return '';
     const have = st.installed ? `${OS()} (server) ${st.installed}` : `${OS()} (server) · version unavailable`;
     const sub = issue ? 'Last checked · previously verified' : st.unpinned ? 'Updated by hand · not on a release' : card() ? 'Installed on your Wizard' : !st.checked ? 'Couldn’t check for updates' : 'Up to date';
-    return `<div class="st-row static osu-head" data-settings-version="server"><span class="st-tx"><b data-osu-title>${esc(have)}</b></span><span class="st-val">${esc(sub)}</span></div>`;
+    // Check for updates (switch on): when the last tap asked, under the version.
+    const when = checkOn() && checkedAt && !issue && st.checked ? `<small data-osu-checked>Checked ${esc(mauAgo(checkedAt))}</small>` : '';
+    return `<div class="st-row static osu-head" data-settings-version="server"><span class="st-tx"><b data-osu-title>${esc(have)}</b>${when}</span><span class="st-val">${esc(sub)}</span></div>`;
   }
   function html() {
     // The Apps list reads its own source, so it shows even when the server update controls can't be reached.
@@ -474,8 +545,8 @@
     // Automatic / Ask me (wizard-app-manager#483). The 0.3.107 App Manager (always_auto) would not keep Ask me: no choice there.
     const choice = st.always_auto === true ? '' : seg('Updates', [['auto', 'Automatic', auto], ['ask', 'Ask me', !auto]]);
     // Mac + Automatic: For testers installs at any hour once Wizard is free (try-wizard OSUpdates.swift), For everyone at night.
-    const install = `<div class="osu-sec" data-osu-auto><span class="osu-lbl">Updates</span>${choice}<p class="st-hint">${mac() ? (auto ? `Install by themselves ${st.channel === 'latest' ? 'as soon as Wizard is free' : 'at night (1–5 am)'}, after a 5-minute heads-up you can stop. Never during a chat.` : 'Nothing installs until you tap Update now. You’ll see when an update is ready.') : auto ? 'Install by themselves overnight, never during a chat.' : 'Nothing installs until you tap Install.'}</p></div>`;
-    return `<div class="st-group" data-osu-group>${cardHtml()}${quietHead()}${install}${channel}${appsHtml()}</div>`;
+    const install = `<div class="osu-sec" data-osu-auto><span class="osu-lbl">Updates</span>${choice}<p class="st-hint">${mac() ? (auto ? `Install by themselves ${st.channel === 'latest' ? 'as soon as Wizard is free' : 'at night (1–5 am)'}, after a 5-minute heads-up you can stop. Never during a chat.` : 'Nothing installs until you tap Update now. You’ll see when an update is ready.') : auto ? 'Install by themselves overnight, never during a chat.' : `Nothing installs until you tap ${checkOn() ? 'Update now' : 'Install'}.`}</p></div>`;
+    return `<div class="st-group" data-osu-group>${cardHtml()}${quietHead()}${checkHtml()}${install}${channel}${appsHtml()}</div>`;
   }
   function pick(chan, ctx) {
     if (!['stable', 'latest'].includes(chan) || chan === st.channel) return true;
@@ -498,10 +569,11 @@
   function act(el, ctx) {
     const b = el.closest('[data-osu]'); if (!b) return false;
     const what = b.dataset.osu;
-    if (what === 'rescue-save' || what === 'rescue-discard') { void window.WizWebUpdate?.rescue?.(what.slice(7)); return true; }
+    if (what === 'rescue-save' || what === 'rescue-discard' || what === 'rescue-open') { void window.WizWebUpdate?.rescue?.(what.slice(7)); return true; }
     if (what === 'reload') { ctx?.haptic?.(8); reload(); return true; }
     if (what === 'retry') { if (!inflight) { off = false; void load(true); ctx?.render?.(); } return true; }
     if (what.startsWith('app-')) return appTap(what, ctx);   // the Apps list works even without the server controls
+    if (what === 'check') { void checkNow(ctx); return true; }
     if (busy || !st || issue) return true;
     if (what.startsWith('ch-')) return pick(what.slice(3), ctx);
     if (what === 'ask' && st.always_auto === true) return true;   // that App Manager would answer Automatic anyway
@@ -615,8 +687,9 @@
   // otherwise every 10 minutes (the App Manager caches stable ~10 min), and whenever the page comes back into view.
   const IDLE = 10 * FRESH;
   // A Mac's Wizard looks every minute (the heads-up is 5 minutes; core/os-update-flow.js polls faster while updating).
-  // An update waiting for Wizard's work looks every minute too, so the card and the 6-hour ask follow it.
-  const tick = () => { if (!st || document.hidden) return; if (st.installing || mac() || st.when_idle || Date.now() - at >= IDLE) load(true); };
+  // An update waiting for Wizard's work looks every minute too, so the card and the 6-hour ask follow it, and so does
+  // a restart waiting for the agent (draining), so the card goes back to "Updating…" when that wait ends.
+  const tick = () => { if (!st || document.hidden) return; if (st.installing || st.draining === true || mac() || st.when_idle || Date.now() - at >= IDLE) load(true); };
   const timer = typeof setInterval === 'function' ? setInterval(tick, FRESH) : 0;
   timer?.unref?.();
   document.addEventListener?.('visibilitychange', () => { if (!document.hidden && st && Date.now() - at >= FRESH) load(true); });

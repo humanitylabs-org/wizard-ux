@@ -3,6 +3,80 @@
  * (core/chats.js) calls this once with the closure names it reads. Loaded before chats.js by both shells. */
 window.WizCore = window.WizCore || {};
 window.WizCore.chatsParts = window.WizCore.chatsParts || {};
+/* One top row that fits one line (wizard-ux issue 2163, switch wizard/phone-chat-bar, off by default; the phone only).
+ * Miguel's overflow rule, in this order, at any width, never a second row and never a sideways scroll:
+ *   a. words shrink to icons: the row gets .fit-icons (controls marked data-fit-label show only their icon);
+ *   b. then the controls marked data-fit="<n>" move into ⋯ ([data-fit-more], shown only while it holds something), one
+ *      at a time, lowest n first; unmarked controls (search, filter, ⋯) never move;
+ *   c. a moved control with a count (an <i> or <b> in it) puts a dot on ⋯ (.fit-dot), so nothing that needs you hides.
+ * fit(row) runs after each paint (a repaint resets the marks) and again whenever the row changes size. ⋯ opens a small
+ * menu of the moved controls in row order; a tap there is the control's own tap. */
+window.WizCore.rowFit = window.WizCore.rowFit || (() => {
+  const SWITCH = 'wizard/phone-chat-bar';
+  const on = () => { try { const r = document.documentElement; return r.dataset.shell !== 'desktop' && (r.dataset.tweaks || '').split(' ').includes(SWITCH); } catch (_) { return false; } };
+  const watched = new WeakSet(), rowOf = new WeakMap();
+  let ro = null, menu = null;
+  const over = row => row.scrollWidth > row.clientWidth + 1;
+  const counted = n => [...n.querySelectorAll('i, b')].some(x => (x.textContent || '').trim());
+  function fit(row) {
+    if (!row || !row.isConnected) return null;
+    const more = row.querySelector('[data-fit-more]');
+    row.classList.remove('fit-icons');
+    row.querySelectorAll('[data-fit-out]').forEach(n => n.removeAttribute('data-fit-out'));
+    if (more) { more.hidden = true; more.classList.remove('fit-dot'); }
+    const out = [];
+    if (row.clientWidth && over(row)) {
+      row.classList.add('fit-icons');
+      if (over(row) && more) {
+        more.hidden = false;
+        const movable = [...row.querySelectorAll('[data-fit]')].filter(n => !n.hidden).sort((a, b) => (+a.dataset.fit || 0) - (+b.dataset.fit || 0));
+        for (const n of movable) { if (!over(row)) break; n.setAttribute('data-fit-out', ''); out.push(n); }
+        more.classList.toggle('fit-dot', out.some(counted));
+      }
+    }
+    if (!watched.has(row)) {
+      watched.add(row);
+      // Again when the row or its tabs change size (a count arrives, the font loads); fitting leaves sizes as they were.
+      if (typeof ResizeObserver === 'function') { ro = ro || new ResizeObserver(es => { new Set(es.map(e => rowOf.get(e.target)).filter(Boolean)).forEach(r => { if (r.isConnected) fit(r); }); }); for (const n of [row, row.querySelector('nav')]) if (n) { rowOf.set(n, row); ro.observe(n); } }
+      document.fonts?.ready?.then(() => fit(row));
+      row.addEventListener('click', e => { const m = e.target.closest?.('[data-fit-more]'); if (!m || !row.contains(m)) return; e.preventDefault(); e.stopPropagation(); if (menu) close(); else open(row, m); }, true);
+    }
+    return { icons: row.classList.contains('fit-icons'), out: out.length };
+  }
+  const label = n => { const s = n.querySelector('span'); return ((s ? s.textContent : '') || n.getAttribute('aria-label') || n.textContent || '').trim(); };
+  function open(row, btn) {
+    close();
+    const moved = [...row.querySelectorAll('[data-fit-out]')]; if (!moved.length) return false;
+    menu = document.createElement('div'); menu.className = 'wz-fit-menu'; menu.setAttribute('role', 'menu'); menu.setAttribute('aria-label', 'More');
+    moved.forEach((n, k) => {
+      const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'menuitem'); b.dataset.fitPick = String(k);
+      const ic = n.querySelector('svg'); if (ic) b.append(ic.cloneNode(true));
+      b.append(document.createTextNode(label(n)));
+      const c = [...n.querySelectorAll('i, b')].map(x => (x.textContent || '').trim()).find(Boolean); if (c) { const x = document.createElement('b'); x.textContent = c; b.append(x); }
+      if (n.getAttribute('aria-selected') === 'true') b.setAttribute('aria-current', 'true');
+      b.addEventListener('click', e => { e.stopPropagation(); close(); n.click(); });
+      menu.append(b);
+    });
+    document.body.append(menu);
+    const r = btn.getBoundingClientRect(), w = menu.offsetWidth;
+    menu.style.top = Math.round(r.bottom + 4) + 'px'; menu.style.left = Math.round(Math.max(8, Math.min(innerWidth - w - 8, r.right - w))) + 'px';
+    btn.setAttribute('aria-expanded', 'true');
+    setTimeout(() => { if (menu) document.addEventListener('pointerdown', outside, true); }, 0);
+    document.addEventListener('keydown', esc, true);
+    menu.querySelector('button')?.focus({ preventScroll: true });
+    return true;
+  }
+  function outside(e) { if (menu && !menu.contains(e.target) && !e.target.closest?.('[data-fit-more]')) close(); }
+  function esc(e) { if (e.key === 'Escape' && menu) { e.preventDefault(); e.stopPropagation(); close(); } }
+  function close() {
+    if (!menu) return false;
+    menu.remove(); menu = null;
+    document.removeEventListener('pointerdown', outside, true); document.removeEventListener('keydown', esc, true);
+    document.querySelectorAll('[data-fit-more][aria-expanded="true"]').forEach(b => b.setAttribute('aria-expanded', 'false'));
+    return true;
+  }
+  return Object.freeze({ on, fit, open, close, isOpen: () => !!menu });
+})();
 window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, CH, CHAN_AGENT, CHAN_VIEW_KEY, chanAgentsList, chanAt, chanElsewhere, chanFace, chanGenAgent, chanNeeds, chanNewCount, channelsFor, chanOpen, chanSide, chanUnreadN, chatsBack, chatVars, clip, closeRowSheet, elOf, esc, H, ibMark, ibRow, ibTagFace, ibThreadRow, inChannel, LIVE, openChannel, openChat, owner, renderChatList, rerenderList, rowAgent, setFocus, toast, W, winAgent }) {
   /* The main agent's Chats list gets three tabs at the bottom: Inbox, Tags (the Channels view) and Sent. Sent lists the
    * threads the owner sent into, one row per thread (Sent as threads below), from the box's Sent log (LIVE.sentLog:
@@ -18,10 +92,102 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
     tags: '<path d="M9 4 7 20M17 4l-2 16M4 9h16M3 15h16"/>',
     sent: '<path d="M4 12 20 4l-6 16-3-7z"/><path d="m11 13 9-9"/>',
   };
+  /* Tags only once you add one (wizard-os issue 1145, switch wizard/tags-when-added, off by default; Miguel: "every chat
+   * list shows Tags with a badge of 1 even when the only tag is the default General one"). On, the Tags tab of the bottom
+   * tabs, the top tabs and the AI chats row is drawn `hidden` (the phone bar's fit skips it) until the main list has a
+   * tag besides General; the box's own Daily and Alerts channels are not tags the owner added. While the Tags view is
+   * the one showing, its tab stays. Tags stay one tap away in a chat's menu (Add tag), and the tab comes with the first
+   * one (the tag list's change repaints the list). Off: today's tabs, the same HTML. */
+  const TAGS_ADDED = 'wizard/tags-when-added', BOX_TAG_KINDS = new Set(['daily', 'alerts']);
+  function tagsHidden(w) {
+    try { if (!(document.documentElement.dataset.tweaks || '').split(' ').includes(TAGS_ADDED)) return false; } catch (_) { return false; }
+    if (!w || sentTab(w) === 'tags' || typeof channelsFor !== 'function') return false;
+    try {
+      const o = W[owner(w.id)] || w, base = { id: '__tags-when-added__', focus: o.chan ? o.chan.prev || null : o.focus || null };
+      const st = LIVE.chanStore?.state?.(), kind = id => (st?.channels || []).find(c => c && c.id === id)?.kind || '';
+      return !channelsFor(base).some(c => c && !c.general && !BOX_TAG_KINDS.has(kind(c.id)));
+    } catch (_) { return false; }
+  }
+  // A tab's button with `hidden` added while tagsHidden says so (only ever the Tags tab).
+  const tagsHide = (k, html, hide) => k === 'tags' && hide ? html.replace('<button ', '<button hidden ') : html;
   function sentBar(w) {
-    const cur = sentTab(w), tab = (k, label) => `<button type="button" role="tab" data-chtab="${k}" aria-selected="${cur === k}"${cur === k ? ' class="on"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${TAB_SVG[k]}</svg><span>${label}</span></button>`;
+    const cur = sentTab(w), noTags = tagsHidden(w), tab = (k, label) => tagsHide(k, `<button type="button" role="tab" data-chtab="${k}" aria-selected="${cur === k}"${cur === k ? ' class="on"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${TAB_SVG[k]}</svg><span>${label}</span></button>`, noTags);
     return `<nav class="ch-tabbar" role="tablist" aria-label="Chats" data-morph-key="tabbar">${tab('inbox', 'Inbox')}${tab('tags', 'Tags')}${tab('sent', 'Sent')}</nav>`;
   }
+  /* Tabs across the top (wizard-ux issue 2081, switch wizard/top-tabs, off by default; Miguel: "Chats should show Inbox /
+   * Sent / Tags the same way [as TG style's folders]: plain word plus count, no icon, same size and position"). The same
+   * three tabs (same data-chtab taps, same views) as one row of words under the title bar, each with its count when it
+   * has one: Inbox its count (the title's pill, the Chats badge's number), Sent what is still Working, Tags the tags with
+   * something new. The bottom bar goes; on the phone the Tags page is a tab again. Off: nothing here is drawn. */
+  const TOP_TABS = 'wizard/top-tabs';
+  function topTabsOn() { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(TOP_TABS); } catch (_) { return false; } }
+  function topCounts(w, inboxN) {
+    const cur = sentTab(w), n = { inbox: 0, sent: 0, tags: 0 };
+    try { n.inbox = cur === 'inbox' ? inboxN || 0 : window.WizCore?.activityReady?.(LIVE) || 0; } catch (_) {}
+    try { const st = LIVE.sentLog?.state?.(); if (st?.ok && !st.gone) n.sent = stGroups(st).filter(g => g.working).length; } catch (_) {}
+    try { n.tags = csViews(w).grid.filter(x => x.kind === 'tag' && x.unread).length; } catch (_) {}
+    return n;
+  }
+  // The row, or '' (switch off, or not the main agent's tabbed list).
+  function topTabs(w, inboxN = 0) {
+    if (!topTabsOn() || !sentTabsOn(w)) return '';
+    const cur = sentTab(w), n = topCounts(w, inboxN), noTags = tagsHidden(w);
+    const tab = (k, label) => tagsHide(k, `<button type="button" role="tab" class="ch-ttab" data-chtab="${k}" aria-selected="${cur === k}"${n[k] ? ` aria-label="${label}, ${n[k]}"` : ''}><span>${label}</span>${n[k] ? `<i aria-hidden="true">${n[k]}</i>` : ''}</button>`, noTags);
+    return `<nav class="ch-toptabs" role="tablist" aria-label="Chats" data-morph-key="toptabs">${tab('inbox', 'Inbox')}${tab('sent', 'Sent')}${tab('tags', 'Tags')}</nav>`;
+  }
+  topTabs.on = topTabsOn;
+  /* Inbox once (wizard-ux issue 2121, switch wizard/inbox-once, off by default, in no bundle): with the top tabs on, the
+   * tab is where Inbox and its count show. The title bar says "Chats", smaller and without a count (its ▾ still opens
+   * the view switcher), and Inbox's section row is not drawn (core/chats-inboxrows.js reads c.tbOnce). Off, or the top
+   * tabs off: nothing changes. */
+  const INBOX_ONCE = 'wizard/inbox-once';
+  topTabs.once = () => { try { return topTabsOn() && (document.documentElement.dataset.tweaks || '').split(' ').includes(INBOX_ONCE); } catch (_) { return false; } };
+  /* AI chats (wizard-ux issue 2146, switch wizard/ai-chats, off by default; Miguel: "one line of buttons… then just the
+   * sessions right away"). The main agent's list is named "AI chats" (the window title, core/chats-listpaint.js) and its
+   * whole header is ONE row: Inbox · Sent · Tags (the same data-chtab taps and counts as the top tabs), Catch me up
+   * (Inbox), then the search icon (the field opens under the row only while searching) and the filter button, whose menu
+   * also holds the sort and Archived chats. No title bar, no Inbox ▾ switcher, no Inbox section row. Off: nothing here
+   * is drawn. */
+  const AI_CHATS = 'wizard/ai-chats';
+  // Twin chats (wizard-ux issue 2160, switch wizard/twin-chats, off by default) builds on this header, so it draws it too.
+  // AI and Humans in the phone bar (wizard-ux issue 2163, switch wizard/phone-chat-bar, off): on the phone the list has
+  // no title bar (app-sections.js), so its header is this one row too, made to fit one line (topTabs.fit).
+  topTabs.phone = () => window.WizCore.rowFit.on();
+  topTabs.ai = () => { try { const t = (document.documentElement.dataset.tweaks || '').split(' '); return t.includes(AI_CHATS) || t.includes(TWIN_CHATS) || topTabs.phone(); } catch (_) { return false; } };
+  /* Twin chats (wizard-ux issue 2160; Miguel: "get rid of the X ... there should not be a thing that says messenger and
+   * then under that human chats ... It should look like twins"). On, AI chats and Messenger's list read as twins: each
+   * window's bar is its one title (AI chats, Human chats) in the same place and style, the phone's bar has no X, and one
+   * row of controls sits under it (this header; Messenger draws its own twin row when it sees this switch on the shell
+   * page, wizard-messenger static/unified.js). The window side is core/twin-chats.js. Off: nothing changes. */
+  const TWIN_CHATS = 'wizard/twin-chats';
+  topTabs.aiTitle = 'AI chats';
+  // On for this list: the switch, and the main agent's own list (never a routed agent's: they keep today's list).
+  topTabs.aiMain = w => topTabs.ai() && sentTabsOn(w);
+  // The row: `n` Inbox's count, `searching` the field is open, `filtered` a filter is set, `sheet` the filter menu is open,
+  // `catchup` Catch me up shows (Inbox, not searching).
+  topTabs.aiRow = function (w, { n = 0, searching = false, filtered = false, sheet = false, catchup = false } = {}) {
+    if (!sentTabsOn(w)) return ''; // only the main agent's own list (never a routed agent's)
+    const cur = sentTab(w), cnt = topCounts(w, n), tools = cur !== 'sent', noTags = tagsHidden(w);
+    const tab = (k, label) => tagsHide(k, `<button type="button" role="tab" class="ch-ttab" data-chtab="${k}" aria-selected="${cur === k}"${cnt[k] ? ` aria-label="${label}, ${cnt[k]}"` : ''}><span>${label}</span>${cnt[k] ? `<i aria-hidden="true">${cnt[k]}</i>` : ''}</button>`, noTags);
+    // Every control is always drawn (a hidden one waits with `hidden`) and keyed, so a repaint that morphs Inbox into Sent
+    // or Tags keeps their order and never patches a control another part put in the row (the Wizard switcher).
+    const hid = on => on ? '' : ' hidden';
+    // The phone bar switch (wizard-ux issue 2163): each control says how it fits (topTabs.fit). data-fit-label: its words
+    // shrink to its icon first; data-fit="<n>": then it moves into ⋯, lowest n first (Catch me up, then Tags, Sent and
+    // Inbox last, from the right); search, filter and ⋯ never move. ⋯ shows only while something is in it.
+    const ph = topTabs.phone(), fit = (n, label = true) => ph ? ` data-fit="${n}"${label ? ' data-fit-label' : ''}` : '';
+    const tabP = ph ? tab : null;
+    const tabFit = (k, label, n) => tab(k, label).replace('<button ', `<button${fit(n)} `).replace('<span>', `<svg viewBox="0 0 24 24" aria-hidden="true">${TAB_SVG[k]}</svg><span>`);
+    const tabs = tabP ? tabFit('inbox', 'Inbox', 4) + tabFit('sent', 'Sent', 3) + tabFit('tags', 'Tags', 2) : tab('inbox', 'Inbox') + tab('sent', 'Sent') + tab('tags', 'Tags');
+    return `<div class="ch-top ch-aic" data-morph-key="tbar"><nav class="ch-aic-tabs" data-morph-key="aic-tabs" role="tablist" aria-label="AI chats">${tabs}</nav>`
+      + `<button type="button" class="ch-aic-cu" data-morph-key="aic-cu" data-chtgcatchup aria-label="Catch me up" title="Everything waiting on you across your apps, fresh each time"${fit(1)}${hid(catchup)}>${TB_SPARK_SVG}<span>Catch me up</span></button>`
+      + `<button type="button" class="ch-tbar-b ch-aic-b${searching ? ' on' : ''}" data-morph-key="aic-find" data-chtbsearch aria-label="Search chats" aria-pressed="${searching}"${hid(tools)}>${TB_FIND_SVG}</button>`
+      + `<button type="button" class="ch-tbar-b ch-aic-b ch-fbtn${filtered ? ' on' : ''}" data-morph-key="aic-filt" data-chfbtn aria-label="Filter and sort" aria-expanded="${sheet ? 'true' : 'false'}"${hid(tools)}>${TB_FILT_SVG}</button>`
+      + (ph ? `<button type="button" class="ch-tbar-b ch-aic-b ch-aic-more" data-morph-key="aic-more" data-fit-more aria-label="More" aria-haspopup="menu" hidden>${TB_MORE_SVG}</button>` : '')
+      + '</div>';
+  };
+  // After each paint of a list (core/chats-listpaint.js) and on every resize: its AI chats row fits one line.
+  topTabs.fit = el => { if (topTabs.phone()) window.WizCore.rowFit.fit(el?.querySelector?.('.ch-list > .ch-aic')); };
   const SENT_BUSY = new Set(); // rows with a correction on its way
   /* How a send is described (wizard-ux issue 1814): where it went and what happened, in plain words, for the actions
    * sheet and a thread row whose thread isn't loaded yet. */
@@ -80,7 +246,8 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
   /* Smart inbox (wizard-ux issue 1883, switch wizard/smart-inbox, off by default): Inbox holds only what blocks him, so
    * every other thread is here, also one with no Sent row (a watch, a schedule, a helper result, a thread older than
    * the log): WizChatsListModel.sentRest adds those, under Working while they run and Processed when done. */
-  const SMART_SWITCH = 'wizard/smart-inbox';
+  const SMART_SWITCH = 'wizard/smart-inbox', WORK_IN_SENT = 'wizard/working-in-sent';
+  function workInSentOn() { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(WORK_IN_SENT); } catch (_) { return false; } }
   function smartOn() { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(SMART_SWITCH); } catch (_) { return false; } }
   // The send's state in plain words, without "in Inbox": a row here is not in Inbox.
   const ST_STATE = { routing: 'Working', running: 'Working', done: 'Done', needs_you: 'Needs you', failed: 'Failed' };
@@ -94,12 +261,15 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
     // Smart inbox off (wizard-ux issue 1962): nothing is routed out of Inbox, so Sent keeps every thread he sent into,
     // also one Inbox shows (a thread can be in both). On: a thread Inbox shows is not here.
     const ids = smartOn() ? window.WizCore?.inboxIds?.(LIVE) || null : null;
-    const facts = { session: id => LIVE.session?.(id) || null, working: s => !!M.isListWorking?.(s), at: s => Date.parse(LIVE.cardAt?.(s) || '') || 0 };
+    const facts = { session: id => LIVE.session?.(id) || null, working: s => !!M.isListWorking?.(s), at: s => Date.parse(LIVE.cardAt?.(s) || '') || 0, main: s => !LIVE.ownerOf?.(s) };
     const groups = M.sentThreads(st.rows, ids, facts);
-    if (!smartOn() || !M.sentRest || !ids) return groups;
-    const rows = (LIVE.sessionsFor ? LIVE.sessionsFor('') : LIVE.unified?.() || []).filter(x => x && !x.hidden);
-    const rest = M.sentRest(rows, ids, new Set(groups.map(g => g.thread).filter(Boolean)), { ...facts, held: x => !!globalThis.WizReach?.restartHeld?.(x) });
-    return [...groups, ...rest].sort((a, b) => b.at - a.at || (a.key < b.key ? -1 : 1));
+    // Working chats wait in Sent (wizard-ux issue 2123, switch wizard/working-in-sent): Inbox draws no Working section
+    // (core/chats-inboxrows.js workInSent), so a running chat he didn't send into (no Sent row: one the agent started)
+    // is under Sent › Working too, until its run ends and it is back in Inbox.
+    const restOf = ids => { const rows = (LIVE.sessionsFor ? LIVE.sessionsFor('') : LIVE.unified?.() || []).filter(x => x && !x.hidden); return M.sentRest(rows, ids, new Set(groups.map(g => g.thread).filter(Boolean)), { ...facts, held: x => !!globalThis.WizReach?.restartHeld?.(x) }); };
+    const sort = list => list.sort((a, b) => b.at - a.at || (a.key < b.key ? -1 : 1));
+    if (!smartOn() || !M.sentRest || !ids) return workInSentOn() && M.sentRest ? sort([...groups, ...restOf(ids).filter(g => g.working)]) : groups;
+    return sort([...groups, ...restOf(ids)]);
   }
   // A thread's title when its row isn't loaded: its hidden worker's, else its task record's, else his words.
   function stTitle(g) {
@@ -111,8 +281,8 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
     if (s && !s.hidden && typeof ibThreadRow === 'function') return ibThreadRow(s, 0, { key: g.key, working: g.working });
     // A thread with no Sent row (Smart inbox, issue 1883) opens itself.
     if (!g.sends.length) return s ? ibRow({ key: `sent:${esc(g.key)}`, wrap: ' ch-st-wrap', cls: ' ch-st-row', open: `data-chopen="${esc(s.id)}" data-chsentthread="${esc(g.key)}" aria-haspopup="dialog" aria-keyshortcuts="Shift+F10"`,
-      tip: 'Open thread · hold or open the context menu for actions', av: ibTagFace('').av, from: esc(ibTagFace('').from), time: esc(g.at ? ago(g.at) : ''), title: esc(clip(s.title || 'New chat', 120)), mark: ibMark(g.working ? 'working' : ''), line: esc(clip(s.preview || '', 160)) }) : '';
-    const r = g.sends[0], m = g.working ? 'working' : SR_MARK[r.state] || '', f = ibTagFace(r.tags[0] || '');
+      tip: 'Open thread · hold or open the context menu for actions', av: ibTagFace('', undefined, { id: s.id, title: s.title, subject: s.attention?.subject, preview: s.preview }).av, from: esc(ibTagFace('').from), time: esc(g.at ? ago(g.at) : ''), title: esc(clip(s.title || 'New chat', 120)), mark: ibMark(g.working ? 'working' : ''), line: esc(clip(s.preview || '', 160)) }) : '';
+    const r = g.sends[0], m = g.working ? 'working' : SR_MARK[r.state] || '', f = ibTagFace(r.tags[0] || '', undefined, { id: g.thread || g.key, title: stTitle(g), subject: s?.attention?.subject, preview: s?.preview || stLine(r) });
     return ibRow({ key: `sent:${esc(g.key)}`, wrap: ' ch-st-wrap', cls: ` ch-st-row st-${esc(r.state)}${m === 'needs' ? ' needs' : ''}`, open: `data-chsent="${esc(r.id)}" data-chsentthread="${esc(g.key)}" aria-haspopup="dialog" aria-keyshortcuts="Shift+F10"`,
       tip: 'Open thread · hold or open the context menu for actions', av: f.av, from: esc(f.from), time: esc(g.at ? ago(g.at) : ''), title: esc(clip(stTitle(g), 120)), mark: ibMark(m), line: esc(clip(s?.preview || stLine(r), 160)) });
   }
@@ -127,16 +297,20 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
       : `Typed tasks open a chat until Wizard guesses ${Math.round(t.need * 100)}% of ${t.min} right: ${t.matched} of ${t.judged} so far${pct}.`;
     return `<p class="ch-st-typed" data-part="typed-routing" data-on="${t.on ? '1' : '0'}">${esc(line)}</p>`;
   }
+  /* Sent leaves archived chats out (a thread is in one list), so it says where they are, with the way there (wizard-ux
+   * issue 2179; James, 30 Nov 2026: "now I can't find that thread in my inbox or sent box"). sentClick's
+   * [data-chtgarch] opens the Archived list. */
+  const ST_ARCH = '<p class="ch-st-arch" data-part="sent-archived">Archived chats aren’t listed here. <button type="button" class="ch-st-arch-b" data-chtgarch>Open Archived</button></p>';
   function stBody(st) {
     const groups = stGroups(st), typed = stTyped(st);
-    if (!groups.length) return typed + (st.rows.length ? '<div class="ch-empty">Nothing here now. What you sent that needs you is in Inbox.</div>' : '<div class="ch-empty">Nothing sent yet. What you say to the orb, start in a new chat or reply in a thread shows here.</div>');
+    if (!groups.length) return typed + (st.rows.length ? '<div class="ch-empty">Nothing here now. What you sent that needs you is in Inbox.</div>' : '<div class="ch-empty">Nothing sent yet. What you say to the orb, start in a new chat or reply in a thread shows here.</div>') + ST_ARCH;
     const sec = (k, label, list) => {
       if (!list.length) return '';
       const open = chatVars.secOpen?.[k] !== false;
       return `<section class="ch-sec ch-act ch-ib ch-sr ch-st${open ? ' open' : ''}" data-sec="${k}"><button class="ch-sec-h" data-sectoggle="${k}" aria-expanded="${open}"><span>${label}</span><small>${list.length}</small><i aria-hidden="true"></i></button>${open ? `<div class="ch-sec-b">${list.map(stRow).join('')}</div>` : ''}</section>`;
     };
     return typed + sec('sentWorking', 'Working', groups.filter(g => g.working)) + sec('sentProcessed', 'Processed', groups.filter(g => !g.working))
-      + (st.next ? '<button type="button" class="ch-more" data-chsentmore>Show older</button>' : '');
+      + (st.next ? '<button type="button" class="ch-more" data-chsentmore>Show older</button>' : '') + ST_ARCH;
   }
   // "Sent from you": the thread's sends, newest first, and the corrections for the newest one that went somewhere.
   function stSendsHtml(key, fixes = true) {
@@ -215,8 +389,11 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
   function sentClick(e, id, w) {
     if (!w || w.thread) return false;
     const t = e.target.closest('[data-chtab]'); if (t) { sentGo(w, t.dataset.chtab); return true; }
-    // The title's ▾ (wizard-ux#1957): the shell's switcher sheet.
-    if (e.target.closest('[data-chswitch]')) { window.WizCore?.chatsSwitcher?.open?.('title'); return true; }
+    // The title's ▾ (wizard-ux#1957): the shell's switcher sheet (on the desktop a popover under this title, for this
+    // window: wizard-ux#2097).
+    const pk = e.target.closest('[data-chswitch]'); if (pk) { window.WizCore?.chatsSwitcher?.open?.('title', { w, sw: switcher, anchor: pk }); return true; }
+    // TG style list header (wizard-ux issue 2082): the Archived chats button opens the Archived view (Back: Inbox).
+    if (e.target.closest('[data-chtgarch]')) { csGo(w, 'archived'); return true; }
     if (e.target.closest('[data-chsentmore]')) { LIVE.sentLog?.more?.().then(sentRepaint, () => toast('!', 'Couldn’t read older ones', 2400)); return true; }
     // A Sent row whose thread isn't loaded yet opens its chat; its actions sheet's Open and corrections.
     const so = e.target.closest('[data-chsent]'); if (so) { sentOpenRow(id, so.dataset.chsent); return true; }
@@ -237,12 +414,33 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
   }
   const TB_FIND_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>';
   const TB_FILT_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg>';
+  const TB_MORE_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>';
   // `n` the Inbox count (its pill), `tools` false on Sent (its log has no search), `searching` the field is open,
   // `filtered` a filter is set, `sheet` the filter sheet is open.
   // `pick`: the title is the Chats switcher's button (wizard-ux#1957, csTitle below).
-  function titleBar(tab, { n = 0, tools = true, searching = false, filtered = false, sheet = false, pick = false } = {}) {
-    const t = TB_TITLE[tab] || 'Inbox', count = tab === 'inbox' && n ? `<small class="ch-tbar-n" aria-label="${n} in ${t}">${n}</small>` : '';
-    return `<div class="ch-top ch-tbar" data-morph-key="tbar"><h2 class="ch-tbar-t">${pick ? csTitle(`<span>${t}</span>`, t, count) : `<span>${t}</span>${count}`}</h2>`
+  /* TG style list header (wizard-ux issue 2082, switch wizard/tg-list-header, off by default): `tg` puts Catch me up
+   * (`catchup`, Inbox only) and the Archived chats button (`archive`, when the Archived view exists) on the right of the
+   * title, like TG style; the search and filter icons leave the bar, because the list draws its search field always,
+   * full width under it, with the filter button beside it (core/chats-listpaint.js). Clicks: core/chats-bind.js
+   * [data-chtgcatchup] and sentClick [data-chtgarch]. */
+  const TB_SPARK_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>';
+  const TB_ARCH_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v3H4z"/><path d="M5 10v9h14v-9"/><path d="M10 14h4"/></svg>';
+  // `once`: Inbox once (wizard-ux issue 2121): the title is "Chats" with no count, the tab row under it names the view.
+  function titleBar(tab, { n = 0, tools = true, searching = false, filtered = false, sheet = false, pick = false, tg = false, catchup = false, archive = false, once = false, find = false, field = '' } = {}) {
+    const t = once ? 'Chats' : TB_TITLE[tab] || 'Inbox', count = !once && tab === 'inbox' && n ? `<small class="ch-tbar-n" aria-label="${n} in ${t}">${n}</small>` : '';
+    const head = `<div class="ch-top ch-tbar${tg ? ' ch-tgh' : ''}${once ? ' ch-tbar-once' : ''}" data-morph-key="tbar"><h2 class="ch-tbar-t">${pick ? csTitle(`<span>${t}</span>`, t, count) : `<span>${t}</span>${count}`}</h2>`;
+    // Search behind a small icon (wizard-os issue 1113, `field`): the open search field takes the header's right side,
+    // in place of its buttons, with the filter button beside it.
+    if (field) return head + field
+      + `<button type="button" class="ch-tbar-b ch-fbtn${filtered ? ' on' : ''}" data-chfbtn aria-label="Filter and sort" aria-expanded="${sheet ? 'true' : 'false'}">${TB_FILT_SVG}</button>`
+      + '</div>';
+    if (tg) return head
+      + (catchup ? `<button type="button" class="ch-tgh-cu" data-chtgcatchup title="Everything waiting on you across your apps, fresh each time">${TB_SPARK_SVG}<span>Catch me up</span></button>` : '')
+      + (archive ? `<button type="button" class="ch-tbar-b ch-tgh-arch" data-chtgarch aria-label="Archived chats" title="Archived chats">${TB_ARCH_SVG}</button>` : '')
+      // Search behind a small icon (wizard-os issue 1113, `find`): the header's search icon opens the field in place.
+      + (find ? `<button type="button" class="ch-tbar-b ch-tgh-find-b${searching ? ' on' : ''}" data-chtbsearch aria-label="Search chats" aria-pressed="${searching}">${TB_FIND_SVG}</button>` : '')
+      + '</div>';
+    return head
       + (tools ? `<button type="button" class="ch-tbar-b${searching ? ' on' : ''}" data-chtbsearch aria-label="Search chats" aria-pressed="${searching}">${TB_FIND_SVG}</button>`
         + `<button type="button" class="ch-tbar-b ch-fbtn${filtered ? ' on' : ''}" data-chfbtn aria-label="Filter and sort" aria-expanded="${sheet ? 'true' : 'false'}">${TB_FILT_SVG}</button>` : '')
       + '</div>';
@@ -253,7 +451,8 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
    * loaded and on) the main agent's list draws no bottom tabs: its title names the view it shows (Inbox, Sent, Archived,
    * a tag's emoji and name, another agent) with a ▾, and a tap on it opens the shell's switcher sheet. The sheet lists
    * csViews and switches with csGo. The Tags page is no destination there: its tags and agents are in the sheet, a tag
-   * opens its own list (today's Tags › tag feed), and Back from it goes to Inbox. Desktop and tablet keep the tabs. */
+   * opens its own list (today's Tags › tag feed), and Back from it goes to Inbox. The desktop has it too (wizard-ux#2097,
+   * James: "the same UX as mobile"): app-chatsswitch.js's desktop part opens the same sheet as a popover. */
   function csOn(w) {
     try { if (!window.WizCore?.chatsSwitcher?.on?.()) return false; } catch (_) { return false; }
     // The main agent's own list (an agent's list opened from the sheet focuses that agent, but is still this window).
@@ -282,8 +481,9 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
   const csNeeds = list => typeof chanNeeds === 'function' && list.some(s => { try { return !!chanNeeds(s); } catch (_) { return false; } });
   // Every row of the main list, archived ones too (a tag's unread dot and how recently it was active).
   const csRows = () => { try { return (LIVE.sessionsFor ? LIVE.sessionsFor('') : LIVE.sessions || []).filter(s => s && !s.hidden); } catch (_) { return []; } };
-  /* The sheet's lists: `base` Inbox · Sent · Archived (bottom row), `grid` the tags and the other agents, most recently
-   * active first, each { key, kind, emoji | sigil, label, unread }, `cur` the view showing. */
+  /* The sheet's lists: `base` Inbox · Sent · Archived (bottom row), `grid` the other agents and then the tags, each most
+   * recently active first, each { key, kind, emoji | sigil, label, unread }, `cur` the view showing. The agents lead
+   * (wizard-ux#2170: sorted in with busy tags they fell to a third row nobody saw), so each is in the first rows. */
   function csViews(w) {
     const o = w ? (W[owner(w.id)] || w) : null, rows = csRows(), grid = [];
     // The tags of the list as it was before a tag or an agent took its Focus.
@@ -299,7 +499,7 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
       const mine = rows.filter(s => !s.archived && rowAgent(s) === a.id);
       grid.push({ key: '#' + CHAN_AGENT + a.id, kind: 'agent', sigil: AGS?.()?.sigil?.(agentRec(a.id)) || '', label: typeof agentName === 'function' ? agentName(a.id) : a.label || a.id, unread: (chanUnreadN?.(mine) || 0) > 0 || csNeeds(mine), at: latest(mine) });
     }
-    grid.sort((a, b) => b.at - a.at || a.label.localeCompare(b.label, undefined, { sensitivity: 'base' }));
+    grid.sort((a, b) => Number(b.kind === 'agent') - Number(a.kind === 'agent') || b.at - a.at || a.label.localeCompare(b.label, undefined, { sensitivity: 'base' }));
     return { cur: csView(w), base: [{ key: 'inbox', label: 'Inbox' }, { key: 'sent', label: 'Sent' }, { key: 'archived', label: 'Archived' }], grid };
   }
   // Show a view in the main list; false when it is gone (a tag deleted on another device).
@@ -321,5 +521,5 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
     return !!openChannel(w, id);
   }
   const switcher = { on: csOn, view: csView, views: csViews, go: csGo, feedTitle: csFeedTitle };
-  return { sentBack, sentBar, sentBody, sentClick, sentOpen, sentSends, sentSheet, sentTabsOn, switcher, titleBar, titleBarTab };
+  return { sentBack, sentBar, sentBody, sentClick, sentOpen, sentSends, sentSheet, sentTabsOn, switcher, titleBar, titleBarTab, topTabs };
 };

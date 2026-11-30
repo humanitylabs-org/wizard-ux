@@ -1,0 +1,16 @@
+{
+  "id": "wizard/link-peek",
+  "name": "Links wait for a tap",
+  "version": "1.0.0",
+  "author": "wizard",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "desktop",
+  "issues": [
+    "humanitylabs-org/wizard-ux#2131"
+  ],
+  "filed_by": "Miguel",
+  "description": "Desktop: when a reply links to a page or an app, it no longer opens beside the chat by itself. A small card at the right edge of the screen names it, with Open and \u00d7; hover it for a small preview. The chat never moves until you tap Open. A newer reply with another link replaces the card. The phone is unchanged."
+}

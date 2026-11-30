@@ -15,7 +15,7 @@ import android.widget.TextView;
 import org.json.JSONObject;
 
 /**
- * The recovery-mode card (wizard-ux issue 1775, switch wizard/phone-recovery-mode): a plain Android view over the
+ * The recovery-mode card (wizard-ux issue 1775, on for everyone): a plain Android view over the
  * shell, so its buttons answer even when the page does not. Three one-tap actions: check for an update (and install
  * it, through the normal updater), send the diagnostics (with the freeze stack) to the Wizard, and start normally.
  * Words come from {@link StartPolicy}; the caller does the work.

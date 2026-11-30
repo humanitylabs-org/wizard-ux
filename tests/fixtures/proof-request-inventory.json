@@ -423,6 +423,18 @@
       "kind": "write",
       "note": "Agent inbox Open / Send to inbox (wizard-ux issue 1570): POST open|send only on an owner tap (on for everyone since wizard-ux issue 1778), which none of the three flows tap; tests/agent-inbox-open-send.test.mjs covers it against a fake box. Refused and collected, never answered, if a flow reaches it."
     },
+    "/wizard/v1/attention": {
+      "status": "not-exercised",
+      "source": "web/core/chats-attention.js",
+      "kind": "write",
+      "note": "Attention triage (wizard-ux issue 2195, switch wizard/attention-triage, off; Service half wizard-agent-service issue 771): GET the ranked list (?seen=1 while Inbox is drawn) and GET /feed when Chats changes, comes to the front or every minute, and POST /presence with the chat open in front and typing / talking moments, only while the switch is on; none of the proof flows turns it on. Refused and collected, never answered, if a flow reaches it. tests/attention-triage.test.mjs covers it against a fake box."
+    },
+    "/wizard/v1/attention-votes": {
+      "status": "not-exercised",
+      "source": "web/core/chats-threadacts.js",
+      "kind": "write",
+      "note": "Attention votes (wizard-ux issue 2112, switch wizard/attention-votes, off; Service half wizard-agent-service issue 746): GET a thread's votes when an idle thread is open, GET every thread's newest vote every 15 s while the lists draw with Smart inbox on (wizard-ux issue 2182: the vote moves the thread), PUT / DELETE ?turn= on an owner tap of Didn't need me / Should've notified me, only while the switch is on; none of the proof flows turns it on. Refused and collected, never answered, if a flow reaches it. tests/attention-votes.test.mjs and tests/qa-attention-votes.cjs cover it against a fake box."
+    },
     "/wizard/v1/reply-actions": {
       "status": "not-exercised",
       "source": "web/core/action-cards.js",
@@ -674,16 +686,27 @@
       "note": "Read by Settings > About & updates > Apps (on for everyone since wizard-ux#1191); the QA harnesses don't open that page. Refused and collected, never answered, if a flow reaches it."
     },
     "/wizard-os-home/store-install/_backup-health": {
-      "status": "not-exercised",
+      "status": "catalogued",
       "source": "web/core/resources.js",
       "kind": "read",
-      "note": "Read by Home > Resources > Health only while the wizard/backup-health switch is on (wizard-ux#1743), and posted to only by its Include it button; the QA harnesses run with the switch off. Refused and collected, never answered, if a flow reaches it."
+      "examples": [
+        {
+          "method": "GET",
+          "path": "/wizard-os-home/store-install/_backup-health"
+        }
+      ]
     },
     "/wizard-os-home/store-install/_app-updates": {
       "status": "not-exercised",
       "source": "web/core/os-updates.js",
       "kind": "read",
       "note": "Only read, and only posted to by the Apps buttons (Update now, Retry, Hold, Unhold, Automatic / Ask me), in Settings > About & updates > Apps (on for everyone since wizard-ux#1191); the QA harnesses don't open that page. Refused and collected, never answered, if a flow reaches it."
+    },
+    "/wizard-os-home/store-install/_builds": {
+      "status": "not-exercised",
+      "source": "web/store/store-build.js",
+      "kind": "read",
+      "note": "Only read by the App Store's Install sheet when an install link names an app the owner's agent built (?view=install&build=<id>&sha256=<hash>, wizard-app-manager issue 997); the QA harnesses open no such link (tests/qa-store-build-link.cjs answers it with its own fixture). Refused and collected, never answered, if a flow reaches it."
     },
     "/wizard-os-home/store-install/_feature-switches": {
       "status": "not-exercised",
@@ -735,7 +758,7 @@
       "status": "not-exercised",
       "source": "web/device.js",
       "kind": "write-or-stream",
-      "note": "Chat replies as Chats notifications (wizard-ux issue 1619): POST only from the Android app (window.WizardOSDevice) after a send, while the off-by-default wizard/phone-chat-replies switch and the phone's per-app reader are on; the three browser flows have no native bridge. tests/phone-chat-replies.test.mjs covers it against a fake box. Refused and collected, never answered, if a flow reaches it."
+      "note": "Chat replies as Chats notifications (wizard-ux issue 1619): POST only from the Android app (window.WizardOSDevice) after a send, while the phone's per-app reader is on; the three browser flows have no native bridge. tests/phone-chat-replies.test.mjs covers it against a fake box. Refused and collected, never answered, if a flow reaches it."
     },
     "/wizard/v1/setup/phone": {
       "status": "not-exercised",
@@ -1151,7 +1174,7 @@
       "status": "not-exercised",
       "source": "web/core/offline-session.js",
       "kind": "read",
-      "note": "Instant home-screen apps (wizard-ux issue 1830, switch wizard/pin-instant-open, off): a Cache Storage key the shell page writes and the shell worker reads, never a network request."
+      "note": "Instant home-screen apps (wizard-ux issue 1830, on for everyone): the old switch's Cache Storage key, removed once by the shell page, never a network request."
     },
     "/wizard-os-home/store-install/_slots/chats": {
       "status": "not-exercised",
@@ -1243,6 +1266,12 @@
       ],
       "note": "These three synthetic flows deliberately expose no owner Look file (GET/HEAD answer explicit 403 fixture_look_unavailable). Sync stops absent, preserving device-local choices. PUT is not exercised, always refused and collected; it is never forwarded or answered as a successful save."
     },
+    "/wizard/v1/pages/wizard-home/cards.json": {
+      "status": "not-exercised",
+      "source": "web/core/home-cards.js",
+      "kind": "read",
+      "note": "Home cards' pins (wizard-ux issue 2174, switch wizard/settings-home, off by default): read and PUT (by item operation, 409 = merge and save again) only while the switch is on, which none of the three flows turn on. tests/home-cards.test.mjs (two devices, one fake Pages box) and tests/qa-settings-home-cards.cjs cover it. Refused and collected if a flow reaches it."
+    },
     "/notifications/api/marks": {
       "status": "not-exercised",
       "source": "web/core/notif-bell.js",
@@ -1260,6 +1289,12 @@
         }
       ],
       "note": "Only GET is admitted by the proof fixture. Route writes remain refused."
+    },
+    "/wizard/v1/thread-done": {
+      "status": "not-exercised",
+      "source": "web/live.js",
+      "kind": "write",
+      "note": "Mark done finishes it (wizard-ux issue 2166) is an off-by-default switch (wizard/mark-done-archives); none of the proof flows turns it on or taps Mark done, so nothing reaches it. Refused and collected, never answered, if a flow reaches it."
     },
     "/wizard/v1/thread-items": {
       "status": "not-exercised",

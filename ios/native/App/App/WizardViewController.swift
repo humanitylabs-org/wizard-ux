@@ -77,7 +77,7 @@ final class WizardViewController: CAPBridgeViewController {
     private var unreachableTimer: Timer?
     private var loadingCover: WKWebView?
     private var foregroundObserver: NSObjectProtocol?
-    /// The phone's own media player for Music and Podcasts (switch wizard/lock-screen-player, wizard-ux issue 1664).
+    /// The phone's own media player for Music and Podcasts (wizard-ux issues 1661 and 1664).
     private var audioBridge: WizardAudioBridge?
 
     override func instanceDescriptor() -> InstanceDescriptor {

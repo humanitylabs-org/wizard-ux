@@ -58,7 +58,7 @@ test('desktop voice BASE is plain on phones', async () => {
   }
 });
 
-test('app capture: default, caller constraints and both permission probes are plain on phones', async () => {
+test('app capture: default, caller constraints and the meetings permission probe are plain on phones', async () => {
   const c = src('core/app-capture.js');
   // the real capture paths: the browser engine, the Android recorder's permission probe and the meetings probe
   const paths = async (userAgent, maxTouchPoints, audio) => {
@@ -78,10 +78,12 @@ this.run = { browserEngine, deviceAdapter, meetingAdapter };`, { W: { navigator:
   };
   const caller = { echoCancellation: true, noiseSuppression: true, autoGainControl: true, sampleRate: 48000 };
   for (const [label, userAgent, maxTouchPoints] of phones) {
-    assert.deepEqual(await paths(userAgent, maxTouchPoints, caller), [{ audio: { ...PLAIN, sampleRate: 48000 } }, { audio: PLAIN }, { audio: PLAIN }], label + ': caller constraints and both permission probes');
+    // ux#2106: the Android recorder has no page-mic permission probe any more (any page mic leaves a Bluetooth
+    // speaker in call mode); the meetings probe stays plain.
+    assert.deepEqual(await paths(userAgent, maxTouchPoints, caller), [{ audio: { ...PLAIN, sampleRate: 48000 } }, { audio: PLAIN }], label + ': caller constraints and the meetings permission probe');
     assert.deepEqual((await paths(userAgent, maxTouchPoints, undefined))[0], { audio: PLAIN }, label + ': default');
   }
-  assert.deepEqual(await paths(MAC, 0, undefined), [{ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }, { audio: true }, { audio: true }], 'desktop: as asked');
+  assert.deepEqual(await paths(MAC, 0, undefined), [{ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }, { audio: true }], 'desktop: as asked');
   const make = navigator => new Function('W', `${fn(c, 'phoneMic')}; ${c.match(/  const PLAIN_MIC = [^\n]+/)[0]}; ${fn(c, 'micAudio')}; return micAudio;`)({ navigator });
   for (const [label, userAgent, maxTouchPoints] of phones) {
     const m = make({ userAgent, maxTouchPoints });

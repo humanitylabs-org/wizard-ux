@@ -9,7 +9,7 @@
 'use strict';
 window.WizCore = window.WizCore || {};
 window.WizCore.appParts = window.WizCore.appParts || {};
-window.WizCore.appParts.search = function ({ APP, appAt, appVars, blank, CHATS, clip, closeSheets, closeWin, deskOf, device, esc, focusedWin, focusWin, fromOf, goDesk, HOME, insertPos, LIVE, mainChats, mountLinks, openWin, renderDesk, save, searchUrl, setFull, sharedDeskOrder, sideButtonTap, store, syncDesks, vib, winApp, winEl }) {
+window.WizCore.appParts.search = function ({ APP, appAt, appVars, blank, CHATS, clip, closeSheets, closeWin, deskOf, device, esc, focusedWin, focusWin, fromOf, goDesk, HOME, insertPos, linkAppsOn, LIVE, mainChats, mountLinks, openInApps, openWin, renderDesk, save, searchUrl, setFull, sharedDeskOrder, sideButtonTap, store, syncDesks, vib, winApp, winEl }) {
   let toast; // late-bound: app.js declares these after the call, see bindLate
   function closeReviewCoach() { if (!appVars.rvCoach) return false; const el = appVars.rvCoach; appVars.rvCoach = null; el.classList.remove('open'); setTimeout(() => el.remove(), 240); return true; }
   function showReviewCoach(f) {
@@ -122,7 +122,6 @@ window.WizCore.appParts.search = function ({ APP, appAt, appVars, blank, CHATS, 
   window.WosAppSetup?.init({ getApp: id => APP[id], isFront: id => focusedWin()?.appId === id });
   function openApp(a, extra = {}, opts = {}) {
     if (!a) return false;
-    if (a.id === 'setup' && window.WosWelcome && window.WosWelcome.takesSetup !== false) { openingEnd(a.id); closeSheets(true); window.WosWelcome.open(); return true; } // Setup is the Welcome modal now
     if (a.id === 'pages') { closeSheets(true); placeApp(w => w.app === 'pages' && !w.from, {app:'pages', appId:'pages'}, opts); return true; }
     // A launcher link to one of the agent's Pages opens in the Pages window (pages are sandboxed, opaque-origin documents).
     const pageSlug = a.url && window.WosPages?.match(a.url);
@@ -139,6 +138,8 @@ window.WizCore.appParts.search = function ({ APP, appAt, appVars, blank, CHATS, 
       placeApp(w => w.app === 'chats' && !w.agent && CHATS.views.providerFor(w) === chatsProvider, { app: 'chats', thread: null, chatsProvider }, opts);
       return true;
     }
+    // Links open in Apps (wizard-ux issue 2197, switch wizard/link-apps): the app itself in the Apps section, Back to the thread.
+    if (a.kind === 'wizard' && a.url && opts.from && typeof linkAppsOn === 'function' && linkAppsOn()) return openInApps(a, extra.path || '', opts.from);
     if (a.kind === 'wizard' && a.url && opts.from) {
       // Opened from a link in a thread (James, 12 Oct 2026): Back closes it and lands on that thread again,
       // exactly like any other link. A copy already opened from a link is reused; a normal desk of the app is left alone.

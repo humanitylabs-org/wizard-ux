@@ -1,5 +1,6 @@
 // A share link is a selection, never an arbitrary fetch URL or executable ref.
 const REPO = /^[A-Za-z0-9][\w.-]*\/[A-Za-z0-9][\w.-]*$/;
+const BUILD = /^[a-z0-9][a-z0-9-]{0,63}$/;
 const bad = error => ({ok:false, error});
 export function githubRepo(value) {
   if (typeof value !== 'string' || value.length > 201) return '';
@@ -21,8 +22,15 @@ export function parseInstallLink(input) {
         q = u.searchParams;
       }
     } else return bad('Use a Wizard install link.');
-    for (const k of q.keys()) if (!['repo','commit','from','view'].includes(k) || q.getAll(k).length !== 1) return bad('The link has an unknown or repeated field.');
+    // An app the owner's agent built on this Wizard (`wam build-link`): build + sha256 only, never with a repository.
+    const fields = q.has('build') ? ['build','sha256','view'] : ['repo','commit','from','view'];
+    for (const k of q.keys()) if (!fields.includes(k) || q.getAll(k).length !== 1) return bad('The link has an unknown or repeated field.');
     if (q.has('view') && q.get('view') !== 'install') return bad('Use a Wizard install link.');
+    if (q.has('build')) {
+      if (!BUILD.test(q.get('build'))) return bad('The app name in the link isn’t valid. Ask your agent for a new link.');
+      if (!/^[a-f0-9]{64}$/.test(q.get('sha256') ?? '')) return bad('The link has an unknown or repeated field: sha256 must be the 64-character code your agent gave.');
+      return {ok:true, build:q.get('build'), sha256:q.get('sha256')};
+    }
     const repo = githubRepo(q.get('repo'));
     if (!repo) return bad('The repository must be a GitHub owner/repository.');
     const commit = q.get('commit') ?? '';

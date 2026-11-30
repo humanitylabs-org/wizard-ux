@@ -30,12 +30,12 @@ test('Music admitted through legacy seed; current APK receives exactly the legac
   const result=f.service.device.backgroundAudio.request('play',{sessionId:'s',appId:'spoof',id:'spoof',method:'load'});
   assert.equal(f.sent[0].appId,'wizard-music');assert.equal(f.sent[0].method,'play');assert.notEqual(f.sent[0].id,'spoof');f.answer();await result;
 });
-test('any registry-granted provider can use the shared capability; compatibility token is unchanged',async()=>{
-  const f=fixture({id:'radio',provides:['background-audio']});
-  const playing=f.service.device.backgroundAudio.request('play',{sessionId:'s'});f.answer({sessionId:'s',wantPlaying:true});await playing;
-  const closed=f.c.WizBackgroundAudio.closeApp('radio');assert.equal(f.sent.at(-1).method,'pause');assert.equal(f.sent.at(-1).appId,'wizard-music');f.frame.isConnected=false;f.answer();await closed;assert.equal(f.c.WizBackgroundAudio.lastState.wantPlaying,false);
+test('Podcasts (registry-granted) uses the shared capability under its own id (wizard-ux issue 1661)',async()=>{
+  const f=fixture({id:'wizard-podcasts',provides:['background-audio']});
+  const playing=f.service.device.backgroundAudio.request('play',{sessionId:'s'});assert.equal(f.sent.at(-1).appId,'wizard-podcasts');f.answer({sessionId:'s',wantPlaying:true});await playing;
+  const closed=f.c.WizBackgroundAudio.closeApp('wizard-podcasts');assert.equal(f.sent.at(-1).method,'pause');assert.equal(f.sent.at(-1).appId,'wizard-podcasts');f.frame.isConnected=false;f.answer();await closed;assert.equal(f.c.WizBackgroundAudio.lastState.wantPlaying,false);
 });
-for(const options of [{id:'foreign'},{id:'radio',provides:['background-audio'],admitted:false},{id:'wizard-music',legacy:false}])test('no live grant/host admission denies '+JSON.stringify(options),async()=>{
+for(const options of [{id:'foreign'},{id:'radio',provides:['background-audio']},{id:'radio',provides:['background-audio'],admitted:false},{id:'wizard-music',legacy:false}])test('no live grant/host admission denies '+JSON.stringify(options),async()=>{
   const f=fixture(options);assert.equal(f.c.WizBackgroundAudio.frameOk(f.win),false);await assert.rejects(f.service.device.backgroundAudio.request('play'),/refused/);assert.equal(f.sent.length,0);
 });
 for(const alter of [f=>f.frame.isConnected=false,f=>f.win.location=new URL('https://foreign.example/wizard-music/'),f=>f.win.location=new URL('https://wizard.example/adjacent/'),f=>f.frame.src='https://wizard.example/adjacent/',f=>f.win.document={}])test('foreign, navigated or closed document cannot invoke native audio '+alter.toString(),async()=>{

@@ -325,6 +325,13 @@
       ],
       "note": "Chats app thread opened over its window, closing it, per-window state and the document-scrolling check moved out of chats.js (issue 1665); called by createChats"
     },
+    "core/chats-attention.js": {
+      "loadedBy": [
+        "phone",
+        "desktop"
+      ],
+      "note": "Attention triage, the shell half (issue 2195, switch wizard/attention-triage): reads the box's ranked list and quiet feed for the Inbox and sends presence"
+    },
     "core/chats-inboxrows.js": {
       "loadedBy": [
         "phone",
@@ -403,6 +410,14 @@
       ],
       "classification": "shared",
       "note": "Private routing: the orb opens the chosen agent's thread, a where-it-went chip and one-tap move (issue 1804; on for everyone, switch wizard/private-routing removed)"
+    },
+    "core/home-cards.js": {
+      "loadedBy": [
+        "phone",
+        "desktop"
+      ],
+      "classification": "shared",
+      "note": "Home cards pinned from Settings: one summary card per Settings page, Pin to Home, the pinned cards on the phone and desktop Home (issue 2174; switch wizard/settings-home, off by default)"
     },
     "core/privacy.js": {
       "loadedBy": [
@@ -802,6 +817,14 @@
       ],
       "classification": "shared",
       "note": "Synced launcher policy; temporary defaults for old releases"
+    },
+    "core/lazy-frames.js": {
+      "loadedBy": [
+        "phone",
+        "desktop"
+      ],
+      "classification": "shared",
+      "note": "Lazy app frames policy (switch wizard/lazy-desk-frames); shells keep only their mounting adapter"
     },
     "core/links.js": {
       "loadedBy": [
@@ -1313,7 +1336,7 @@
     "app-appspanel.js": {
       "shell": "phone",
       "classification": "adapter",
-      "reason": "Phone shell part (wizard-ux#1955, switch wizard/apps-panel): the four-section bar's Apps tile opens a slim Favorites panel, holding it shows nine recent apps, and a bar swipe steps through Recent; the desktop has its own app sidebar."
+      "reason": "Phone shell part (wizard-ux#1955, on for everyone): the four-section bar's Apps tile opens a slim Favorites panel, holding it shows nine recent apps, and a bar swipe steps through Recent; the desktop has its own app sidebar."
     },
     "app-arc.js": {
       "shell": "phone",
@@ -1339,11 +1362,6 @@
       "shell": "phone",
       "classification": "adapter",
       "reason": "Phone shell part moved out of app.js (issue 1665, shared values through accessors): Settings as a sheet, unsent items, Home repaints and the New desk app cards."
-    },
-    "app-chatsswitch.js": {
-      "shell": "phone",
-      "classification": "adapter",
-      "reason": "Phone shell part (wizard-ux#1957, on for everyone): the four-section bar's Chats tile opens the Chats view switcher sheet (tap again, hold and slide, a sideways swipe flips the last two views, a bar swipe steps one view); the views themselves are Chats' own (core/chats-sent.js), and the desktop keeps its Inbox · Tags · Sent tabs."
     },
     "app-choice.js": {
       "shell": "phone",
@@ -1595,6 +1613,11 @@
       "classification": "adapter",
       "reason": "Desktop shell part moved out of desktop/desktop.js (issue 1665, shared values through accessors): tiling windows, full screen and the floating panel."
     },
+    "desktop/desktop-twin.js": {
+      "shell": "desktop",
+      "classification": "adapter",
+      "reason": "Desktop shell part (wizard-ux issue 2119, switch wizard/chats-messenger-view; it replaced issue 2087's twin panels): the Chats + Messenger desktop view, Chats and the phone's Messenger slot app as docked columns on the desktop's left and right, the desk between them. The phone already has both as its two main sections (app-sections.js)."
+    },
     "desktop/desktop-voicekeys.js": {
       "shell": "desktop",
       "classification": "adapter",
@@ -1694,6 +1717,7 @@
   "purpose": "Every entrypoint-exclusive asset must be explicit; new common features must be shared by default, not added to these exceptions.",
   "sharedAssets": [
     "/wizard-os-home/apple-touch-icon.png",
+    "app-chatsswitch.js",
     "core/action-cards.css",
     "core/action-cards.js",
     "core/agents.js",
@@ -1739,6 +1763,7 @@
     "core/chats-agentrows.js",
     "core/chats-approvals.js",
     "core/chats-attach.js",
+    "core/chats-attention.js",
     "core/chats-bind.js",
     "core/chats-chanbox.js",
     "core/chats-chanemoji.js",
@@ -1809,12 +1834,14 @@
     "core/files.js",
     "core/focused-field.js",
     "core/graceful-restart.css",
+    "core/home-cards.js",
     "core/home-screen-apps.css",
     "core/home-screen-apps.js",
     "core/home-screen-policy.js",
     "core/incognito-chat.js",
     "core/launcher-defaults.js",
     "core/launcher.js",
+    "core/lazy-frames.js",
     "core/links.css",
     "core/links.js",
     "core/look-sync.js",

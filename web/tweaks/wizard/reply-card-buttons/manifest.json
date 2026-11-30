@@ -1,0 +1,16 @@
+{
+  "id": "wizard/reply-card-buttons",
+  "name": "Reply buttons on the folded reply",
+  "version": "1.0.0",
+  "author": "wizard",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "chats",
+  "issues": [
+    "humanitylabs-org/wizard-os#1071"
+  ],
+  "filed_by": "Miguel",
+  "description": "A long reply folded to its summary (the One reply card, or the short answer) shows its quick reply buttons right under the summary, so you can answer it without tapping Show more. Opened, the buttons stay in their places in the full reply."
+}

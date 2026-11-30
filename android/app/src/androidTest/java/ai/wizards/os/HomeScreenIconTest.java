@@ -108,7 +108,7 @@ public class HomeScreenIconTest {
     }
 
     /**
-     * Recovery mode's card (wizard-ux issue 1775, switch wizard/phone-recovery-mode), drawn by the real RecoveryScreen
+     * Recovery mode's card (wizard-ux issue 1775, on for everyone), drawn by the real RecoveryScreen
      * on this emulator at a 412 dp wide phone (2x): three one-tap actions that answer, the update line follows the
      * updater. Logs the picture (tag RecoveryShot, base64 PNG in chunks) for the pull request.
      */

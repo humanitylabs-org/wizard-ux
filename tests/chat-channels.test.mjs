@@ -12,7 +12,7 @@ import { createDocument } from './fixtures/mini-dom.mjs';
 import { valueOf } from './fixtures/r7A-css.mjs';
 import { skinPage } from './fixtures/r8A-skin-paint.mjs';
 import { listFixture } from './fixtures/chats-list-render.mjs';
-import { block as fnBlock, expression, runRecording } from './fixtures/source-slice.mjs';
+import { between, block as fnBlock, expression, runRecording } from './fixtures/source-slice.mjs';
 import { stmt, tap, plain } from './fixtures/pB-slice.mjs'; // live.js parts moved out verbatim (issue 1665)
 const src = withParts(readFileSync(new URL('../web/core/chats.js', import.meta.url), 'utf8'));
 // The real list renderer (tests/fixtures/chats-list-render.mjs) with the Channels block loaded: names the Channels
@@ -28,7 +28,7 @@ const cut = (a, b) => { const i = src.indexOf(a); assert.ok(i >= 0, a); return s
 const block = withParts(cut('  /* Channels view (wizard-ux issue 1254)', '  function clearAll(w)'));
 
 const H = 3600e3, NOW = Date.UTC(2026, 10, 10, 12);
-function fixture({ rows = [], spacesList, agents = {}, history = {}, full = {}, sessions = {}, owner = 'James de Fleur', marksAt = null, on = null } = {}) {
+function fixture({ rows = [], spacesList, agents = {}, history = {}, full = {}, sessions = {}, owner = 'James de Fleur', marksAt = null, on = null, moreWins = {}, envMore = {} } = {}) {
   const spacesData = spacesList || [
     { id: 'launch', name: 'Launch', threads: ['a', 'b', 'c'] },
     { id: 'voice', name: 'Voice', threads: ['d'] },
@@ -36,7 +36,7 @@ function fixture({ rows = [], spacesList, agents = {}, history = {}, full = {}, 
     { id: 'box', name: 'Box', agent: 'container', threads: ['k1'] },
     { id: 'locked', name: 'Locked', agent: 'restricted', threads: ['r1'] },
   ];
-  const wins = { w: { id: 'w', thread: null, focus: null } };
+  const wins = { w: { id: 'w', thread: null, focus: null }, ...moreWins };
   const store = new Map(), renders = [], focusCalls = [], sheets = [], toasts = [], ops = [], reads = [], viewer = [], drafts = [], marks = [];
   const sheetEl = { insertAdjacentHTML: (_, html) => sheets.push(html), querySelector: () => null };
   const agentOf = id => agents[id] || '';
@@ -83,7 +83,7 @@ function fixture({ rows = [], spacesList, agents = {}, history = {}, full = {}, 
     sendChat: (...a) => { env._sends.push(a); return env._sendResult; }, _sends: [], _sendResult: null,
     orderBar: (label, attr, orders, cur, word) => `<div class="ch-rdy-bar" aria-label="${label}">${orders.map(o => `<button ${attr}="${o}" aria-pressed="${cur === o}">${word(o)}</button>`).join('')}</div>`,
   };
-  vm.createContext(env); modelContext(env);
+  Object.assign(env, envMore); vm.createContext(env); modelContext(env);
   vm.runInContext(block + ';this.api={chanEmojiPick,chanEmojiTap,chanSetEmoji,openChannelEmoji,chanFace,setChanModel,chanModel,chanOpen,channelsFor,inChannel,chanName,openChannel,channelBack,channelsBody,channelFeed,chanHead,channelClick,chanPruned,openChannelSheet,submitChannelRename,firstPost,chanComposer,chanDraftKey,chanSpaceOf,channelSend,chanSeenPaint,chanSeenRow,chanHold,chanScrolled,chanUser,chanToEnd,chanOwnPost,chanReplies,chanEditUnsent,chanReadAt,chanReadKey,chanReadFeed,chanNewCount,chanReadTo,chanDropSending,REPLIES,CHAN_SENDING,FIRST,CHAN_ARCHIVE_PRUNE_DAYS,get view(){return chanView}};', env);
   return { ...env.api, get view() { return env.api.view; }, w: wins.w, rows, renders, focusCalls, store, env, sheets, toasts, ops, reads, viewer, drafts, marks, spacesData };
 }
@@ -2674,4 +2674,63 @@ test('issue 1523: Mark channel read says the channel by its emoji; the voice pin
   const hint = channel => runRecording(`${hintLine}\nthis.out = want;`, { q: '', agent: 'Wizard', V: { snap: { view: { channel } } }, window: { WizCore: C } }).out;
   assert.equal(hint('🚀 Launch'), 'To 🚀 Launch · tap to send'); assert.equal(hint('Voice'), 'To 💬 Voice · tap to send');
   assert.equal(hint('General'), 'To #️⃣ General · tap to send');
+});
+
+// owner-correction: humanitylabs-org/wizard-ux#2177 · 2026-11-30 · "Archived should be the same as inbox sent archived, just like an email. It shows me the list of threads in that category."
+test('issue 2177: Archived opens in the list it was picked from (the AI apps sidebar pane too); a tag still opens in the main column', () => {
+  // the AI apps sidebar pane (w::side, owned by the main window w) whose channels open in the main column's feed window
+  const side = { id: 'w::side', thread: null }, feed = { id: 'feed', thread: null, focus: null };
+  const f = fixture({ moreWins: { feed }, envMore: { owner: id => String(id).replace(/::side$/, '') } });
+  f.env.H.channelWin = w => (w.id === 'w::side' ? feed : null);
+  f.env.LIVE.chanStore = { state: () => ({ tags: true, sort: 'az', channels: [] }) }; // Tags on: the Archived view exists
+  f.w.focus = { kind: 'agent', key: 'hermes' };
+  assert.equal(f.openChannel(side, '__archived__'), true);
+  assert.equal(f.w.chan?.id, '__archived__', 'the sidebar list itself is Archived');
+  assert.equal(feed.chan, undefined, 'nothing opens in the main column');
+  assert.equal(f.chanOpen(side)?.archivedFeed, true);
+  // Back from it: Inbox again
+  assert.equal(f.channelBack(side), true); assert.equal(f.w.chan, null);
+  // a real tag still opens in the main column's feed window (issue 1256); picked while Archived shows, it leaves Archived
+  feed.focus = { kind: 'agent', key: 'hermes' };
+  assert.equal(f.openChannel(side, '__archived__'), true); assert.equal(f.w.chan?.id, '__archived__');
+  f.openChannel(side, 'voice');
+  assert.equal(feed.chan?.id, 'voice', 'a tag opens in the main column'); assert.equal(f.w.chan, null, 'the sidebar list stays');
+});
+
+test('issue 2177 main vs routed: Archived in the AI apps sidebar holds the focused agent\'s archived chats only, for host-profile, container and restricted too', () => {
+  for (const ag of ['hermes', 'host', 'container', 'restricted']) {
+    const side = { id: 'w::side', thread: null }, feed = { id: 'feed', thread: null, focus: null };
+    const f = fixture({ moreWins: { feed }, envMore: { owner: id => String(id).replace(/::side$/, '') } });
+    f.env.H.channelWin = w => (w.id === 'w::side' ? feed : null);
+    f.env.LIVE.chanStore = { state: () => ({ tags: true, sort: 'az', channels: [] }) };
+    f.w.focus = { kind: 'agent', key: ag };
+    assert.equal(f.openChannel(side, '__archived__'), true, ag);
+    assert.equal(feed.chan, undefined, ag + ': nothing in the main column');
+    const open = f.chanOpen(side); assert.equal(open?.archivedFeed, true, ag); assert.equal(open.agent, ag, ag + ': the focused agent\'s Archived');
+    const rows = ['hermes', 'host', 'container', 'restricted'].flatMap(a => [row(a + '-arch', 3, { archived: true, owner: a }), row(a + '-live', 1, { owner: a })]);
+    assert.deepEqual(rows.filter(r => f.inChannel(open, r)).map(r => r.id), [ag + '-arch'], ag + ': only its own archived chats');
+    assert.equal(f.channelBack(side), true); assert.equal(f.w.chan, null, ag + ': Back is its Inbox');
+    assert.deepEqual(JSON.parse(JSON.stringify(f.w.focus)), { kind: 'agent', key: ag }, ag + ': the Focus is kept');
+  }
+});
+
+// core/chats-focus.js setFocus: the real function on fake windows.
+const focusSrc = readFileSync(new URL('../web/core/chats-focus.js', import.meta.url), 'utf8');
+function setFocusRun() {
+  const wins = { w: { id: 'w', thread: 't1', focus: { kind: 'agent', key: 'host' } } }, backs = [];
+  const ctx = { W: new Proxy({}, { get: (_, id) => wins[id] }), owner: id => String(id).replace(/::(side|list)$/, ''), closeSpacePicker() {}, chatsBack: o => { backs.push(o.id); o.thread = null; },
+    focusedAgent: f => f?.key || '', ch: () => ({}), rerenderList() {}, save() {}, H: { layout() {} }, window: { WizCore: {} } };
+  vm.createContext(ctx); vm.runInContext(between(focusSrc, '  function setFocus(w, f) {', '  function rememberedFocus(') + ';this.setFocus=setFocus;', ctx);
+  return { ...ctx, wins, backs };
+}
+test('issue 2177: a list pane beside the thread switching its own view keeps the open chat; a Focus change still closes it', () => {
+  for (const ag of ['hermes', 'host', 'container', 'restricted']) {
+    const r = setFocusRun(); r.wins.w.focus = { kind: 'agent', key: ag };
+    r.setFocus({ id: 'w::side' }, { kind: 'agent', key: ag });
+    assert.equal(r.wins.w.thread, 't1', ag + ': same Focus from the sidebar pane: the chat stays'); assert.deepEqual(r.backs, []);
+    r.setFocus({ id: 'w::side' }, { kind: 'agent', key: ag === 'host' ? 'container' : 'host' });
+    assert.equal(r.wins.w.thread, null, ag + ': another agent: the chat closes (its route changes)');
+  }
+  const r = setFocusRun(); r.setFocus(r.wins.w, { kind: 'agent', key: 'host' });
+  assert.deepEqual(r.backs, ['w'], 'the window itself (no pane beside it) still leaves its thread, as before');
 });

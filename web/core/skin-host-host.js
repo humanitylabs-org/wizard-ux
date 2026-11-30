@@ -164,7 +164,14 @@ window.WizCore.skinHostParts.host = function ({ backClaims, BOOT_GUESS_MS, bootG
         const saved = localStorage.getItem('wos.desktop-view.v1');
         // A saved per-shell choice beats a stale legacy hint. Resolve before paintLayout, so even a saved Classic
         // choice never requests/claims the old AI apps layout. An explicit supported preview URL still wins.
-        if (!explicit && (saved === 'classic' || layoutOf(saved))) chosen = saved;
+        // The two dials (wizard-ux issue 2147, switch wizard/desktop-dials) were on here last time: Desks, with the dock
+        // where it was, from the first paint (core/experience.js keeps this mark and clears it when the switch goes off).
+        let dials = null; try { dials = JSON.parse(localStorage.getItem('wos.desktop-dials.v1') || 'null'); } catch (_) {}
+        if (dials?.on === true && !explicit) {
+          chosen = 'classic';
+          if (['top', 'bottom', 'left', 'right'].includes(dials.dock)) document.documentElement.dataset.dock = dials.dock;
+        }
+        else if (!explicit && (saved === 'classic' || layoutOf(saved))) chosen = saved;
         else if (!explicit && chosen === 'classic') chosen = 'ai-apps';
         skinHostVars.standardLayout = chosen;
       }

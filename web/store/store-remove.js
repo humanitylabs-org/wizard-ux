@@ -48,7 +48,8 @@ export async function removeInstalledApp(plan, { base = new URL('../', import.me
 /* After a confirmed removal: this device's copy of the app's own data that the shell kept for it while its window was
  * sandboxed (wizard-os#133; core/browser-boundary.js appStorage and appIdb): its saved settings
  * (`wos.app-storage.v1.<id>`) and its databases (shell IndexedDB `wos-app-idb-v1`, keys starting with the app id).
- * The confirm sheet says the app data is deleted, so these go too; a later reinstall starts empty. Never creates the
+ * The box keeps the app's own data folder for a reinstall (wizard-app-manager#1137); the confirm sheet says this
+ * browser's copy is cleared, so these go. Never creates the
  * shell database when it is not there. Resolves true when nothing of the app is left (or there was nothing). */
 export async function forgetAppData(id, { storage = globalThis.localStorage, idb = globalThis.indexedDB, keyRange = globalThis.IDBKeyRange } = {}) {
   if (!ID.test(id || '')) return false;
@@ -212,7 +213,7 @@ export function confirmView(plan, app = {}, { esc, loading = false, error = '', 
   if (!plan.installed || !plan.removable) return head(ident.repo || '') + alert(plan.reason || 'This app can’t be removed here.') + close;
   const deps = plan.dependents || [], empties = plan.empties || [], n = plan.backups;
   return head(ident.repo) + `<section class="rm-body">
-    <p class="d-sum">${name} and its app data on this Wizard will be deleted.</p>
+    <p class="d-sum">${name} will be removed. Its data on this Wizard is kept, so installing it again brings it back. What it saved in this browser is cleared.</p>
     ${deps.length ? `<p class="d-note">${esc(names(deps))} ${deps.length === 1 ? 'uses' : 'use'} ${name} and may stop working.</p>` : ''}
     ${empties.length ? `<p class="d-note">Nothing else on this Wizard provides ${esc(names(empties))}.</p>` : ''}
     ${Number.isSafeInteger(n) && n > 0 ? `<p class="d-note">${n} earlier backup${n === 1 ? ' is' : 's are'} kept.</p>` : ''}

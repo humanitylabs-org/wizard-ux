@@ -1744,7 +1744,7 @@
   const boundaryCapture = (() => {
     const caps = { value: null }, sessions = new Map(), prepared = new Map();
     let current = null, synced = null, serialPrep = 0;
-    const KEYS = ['kind', 'mime', 'audio', 'pcm', 'chunkMs', 'maxMs', 'maxBytes', 'systemAudio', 'meta', 'seqBase', 'offsetMs', 'preparedId', 'resumeId'];
+    const KEYS = ['kind', 'mime', 'audio', 'pcm', 'chunkMs', 'maxMs', 'maxBytes', 'systemAudio', 'meta', 'seqBase', 'offsetMs', 'preparedId', 'resumeId', 'borrow'];
     const value = v => v?.capture;
     const ask = (method, args, timeout = 60000) => request(method, args, timeout).then(value);
     function opts(o) {

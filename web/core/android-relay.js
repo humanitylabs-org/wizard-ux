@@ -90,30 +90,16 @@
    * tells them; newer ones have no such call. */
   try { const n = window.WizardOSNative; if (n && typeof n.assistAttachSwitch === 'function') n.assistAttachSwitch(true); } catch (_) {}
 
-  /* Side button opens the Agent chat (wizard-ux issue 1528, switch wizard/assist-agent-note, off by default). The
-   * corner orb decides at the button press, before any shell page runs, so the shell copies this switch to the Android
-   * app too (assist/AssistNote). An off is applied only once the switches have settled, as above. */
-  const NOTE_SWITCH = 'wizard/assist-agent-note';
-  let noteWas = null;
-  function noteSync() {
-    const n = window.WizardOSNative; if (!n || typeof n.assistNoteSwitch !== 'function') return;
-    let on = false; try { on = (document.documentElement.dataset.tweaks || '').split(' ').includes(NOTE_SWITCH); } catch (_) {}
-    if (!on && !switchesSettled) return;
-    if (on === noteWas) return;
-    noteWas = on; try { n.assistNoteSwitch(on); } catch (_) {}
-  }
-  if (typeof MutationObserver === 'function' && document.documentElement) {
-    new MutationObserver(() => noteSync()).observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] });
-  }
-  window.addEventListener('wos:experience', () => { noteSync(); });
-  setTimeout(() => { switchesSettled = true; noteSync(); }, 5000);
-  noteSync();
+  /* The switch wizard/assist-agent-note (wizard-ux issue 1528) was dropped. Android apps 0.10.64 to 0.10.88 kept a
+   * copy of it, so the main page tells them it is off; newer ones have no such call. */
+  try { const n = window.WizardOSNative; if (n && typeof n.assistNoteSwitch === 'function') n.assistNoteSwitch(false); } catch (_) {}
 
-  /* App windows (wizard-os issue 650, on for everyone). In the Android app, a link to a Wizard app (a chat link, a link
-   * inside another app, a notification's Open) opens that app's own Android window: the one its home-screen icon
-   * opens, pinned or not. Back at the app's start returns to where the link was. Links to Wizard's own pages (home,
-   * chats, threads) stay in the main window. Android apps 0.10.50 to 0.10.64 still wait to be told it is on (they
-   * kept a copy of the old switch wizard/app-windows), so the main page tells them; newer ones have no such call. */
+  /* App windows (wizard-os issue 650, on for everyone). In the Android app, a notification's Open and a link inside
+   * another app's own window open that app's own Android window: the one its home-screen icon opens, pinned or not.
+   * Back at the app's start returns to where the link was. A link tapped in Wizard's main window (a chat link, Wizard's
+   * own app view) opens the app inside Wizard (James, 30 Nov 2026). Android apps 0.10.50 to 0.10.64 still wait to be
+   * told it is on (they kept a copy of the old switch wizard/app-windows), so the main page tells them; newer ones have
+   * no such call. */
   try { const n = window.WizardOSNative; if (n && typeof n.appWindowsSwitch === 'function' && !window.WizHomeScreenPolicy?.mode) n.appWindowsSwitch(true); } catch (_) {}
 
   /* Phone notifications per app (wizard-ux issue 1567, on for everyone). The Android app reads the Notifications app
@@ -132,75 +118,34 @@
     if (names === notifyWas) return;
     notifyWas = names; try { n.appNotifySwitch(true, names); } catch (_) {}
   }
-  /* Box-to-phone push (wizard-ux issue 1618, switch wizard/phone-push, off by default). On top of the reader above, the
-   * Android app keeps one line to this Wizard's Notifications app open (over Tailscale, no Google) and reads each new
-   * item at once, also while the phone is locked. The main page copies the switch there; off once settled. */
-  // Off is only sent once the page's switches have surely settled (5 s): the first wos:experience can come before this
-  // device's own switches are applied, and an early off would stop and restart the phone's line on every open.
-  const PUSH_SWITCH = 'wizard/phone-push';
-  let pushWas = null, pushSettled = false;
-  function pushSync() {
-    const n = window.WizardOSNative; if (!n || typeof n.appPushSwitch !== 'function' || window.WizHomeScreenPolicy?.mode) return;
-    let on = false; try { on = (document.documentElement.dataset.tweaks || '').split(' ').includes(PUSH_SWITCH); } catch (_) {}
-    if (!on && !pushSettled) return;
-    if (on === pushWas) return;
-    pushWas = on; try { n.appPushSwitch(on); } catch (_) {}
-  }
-  if (typeof MutationObserver === 'function' && document.documentElement) {
-    new MutationObserver(() => pushSync()).observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] });
-  }
-  window.addEventListener('wos:experience', () => { notifySync(); pushSync(); });
-  setTimeout(() => { switchesSettled = true; pushSettled = true; notifySync(); pushSync(); }, 5000);
+  window.addEventListener('wos:experience', () => { notifySync(); });
+  setTimeout(() => { switchesSettled = true; notifySync(); }, 5000);
   notifySync();
-  pushSync();
+  /* Box-to-phone push (wizard-ux issue 1618, on for everyone). On top of the reader above, the Android app keeps one
+   * line to this Wizard's Notifications app open (over Tailscale, no Google) and reads each new item at once, also while
+   * the phone is locked. Android apps 0.10.67 to 0.10.86 still keep a copy of the old switch wizard/phone-push, so the
+   * main page tells them it is on; newer ones have no switch and only drop that copy. */
+  try { const n = window.WizardOSNative; if (n && typeof n.appPushSwitch === 'function' && !window.WizHomeScreenPolicy?.mode) n.appPushSwitch(true); } catch (_) {}
   /* Location for the apps that ask for it (wizard-ux issue 1629, on for everyone). The shell decides which app frame
    * may ask (core/apps.js frameAllow); the Android app then shows Android's own location prompt and answers only for
    * this Wizard's address. Android apps 0.10.69 to 0.10.81 still keep a copy of the old switch wizard/app-location, so
    * the main page tells them it is on; newer ones have no switch and ignore the call. */
   try { const n = window.WizardOSNative; if (n && typeof n.appLocationSwitch === 'function' && !window.WizHomeScreenPolicy?.mode) n.appLocationSwitch(true); } catch (_) {}
-  /* Instant home-screen apps (wizard-ux issue 1830, switch wizard/pin-instant-open, off by default). A home-screen app
-   * window is a new Android window with its own page, so the Android app does the work (PinInstant): skip Connecting
-   * when Wizard was just reached, show the app's last screen at once, keep app files on the phone. The main page copies
-   * the switch there; off once settled. */
-  const PIN_SWITCH = 'wizard/pin-instant-open';
-  let pinWas = null;
-  function pinSync() {
-    const n = window.WizardOSNative; if (!n || typeof n.pinInstantSwitch !== 'function' || window.WizHomeScreenPolicy?.mode) return;
-    let on = false; try { on = (document.documentElement.dataset.tweaks || '').split(' ').includes(PIN_SWITCH); } catch (_) {}
-    if (!on && !switchesSettled) return;
-    if (on === pinWas) return;
-    pinWas = on; try { n.pinInstantSwitch(on); } catch (_) {}
-  }
-  if (typeof MutationObserver === 'function' && document.documentElement) {
-    new MutationObserver(() => pinSync()).observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] });
-  }
-  window.addEventListener('wos:experience', () => { pinSync(); });
-  setTimeout(() => { switchesSettled = true; pinSync(); }, 5000);
-  pinSync();
+  /* Instant home-screen apps (wizard-ux issue 1830, on for everyone). A home-screen app window is a new Android window
+   * with its own page, so the Android app does the work (PinInstant): skip Connecting when Wizard was just reached, show
+   * the app's last screen at once, keep app files on the phone. Android apps 0.10.72 to 0.10.83 still keep a copy of the
+   * old switch wizard/pin-instant-open, so the main page tells them it is on; newer ones have no switch and ignore the call. */
+  try { const n = window.WizardOSNative; if (n && typeof n.pinInstantSwitch === 'function' && !window.WizHomeScreenPolicy?.mode) n.pinInstantSwitch(true); } catch (_) {}
   /* One UI-style icon count (wizard-ux issue 1669, on for everyone). The Messenger home-screen icon's count is drawn
    * by the Android app (badge/BadgeLook): exact digits up to 999 in a ringless orange-red badge at the tile's corner.
    * Android apps 0.10.70 to 0.10.82 still wait to be told it is on (they kept a copy of the old switch
    * wizard/phone-badge-look), so the main page tells them; newer ones have no such call. */
   try { const n = window.WizardOSNative; if (n && typeof n.badgeLookSwitch === 'function' && !window.WizHomeScreenPolicy?.mode) n.badgeLookSwitch(true); } catch (_) {}
-  /* Recovery mode (wizard-ux issue 1775, switch wizard/phone-recovery-mode, off by default). When a start of the Android
-   * app froze or never finished, the next start opens with the shell only (meeting recording and uploads paused) and a
-   * native card: Check for update, Send diagnostics, Start normally. That is decided before any page loads, so the main
-   * page copies the switch to the Android app; off once settled. */
-  const RECOVERY_SWITCH = 'wizard/phone-recovery-mode';
-  let recoveryWas = null;
-  function recoverySync() {
-    const n = window.WizardOSNative; if (!n || typeof n.recoveryModeSwitch !== 'function' || window.WizHomeScreenPolicy?.mode) return;
-    let on = false; try { on = (document.documentElement.dataset.tweaks || '').split(' ').includes(RECOVERY_SWITCH); } catch (_) {}
-    if (!on && !switchesSettled) return;
-    if (on === recoveryWas) return;
-    recoveryWas = on; try { n.recoveryModeSwitch(on); } catch (_) {}
-  }
-  if (typeof MutationObserver === 'function' && document.documentElement) {
-    new MutationObserver(() => recoverySync()).observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] });
-  }
-  window.addEventListener('wos:experience', () => { recoverySync(); });
-  setTimeout(() => { switchesSettled = true; recoverySync(); }, 5000);
-  recoverySync();
+  /* Recovery mode (wizard-ux issue 1775, on for everyone). When a start of the Android app froze or never finished, the
+   * next start opens with the shell only (meeting recording and uploads paused) and a native card: Check for update,
+   * Send diagnostics, Start normally. Android apps 0.10.71 to 0.10.87 still keep a copy of the old switch
+   * wizard/phone-recovery-mode, so the main page tells them it is on; newer ones only drop that copy. */
+  try { const n = window.WizardOSNative; if (n && typeof n.recoveryModeSwitch === 'function' && !window.WizHomeScreenPolicy?.mode) n.recoveryModeSwitch(true); } catch (_) {}
   // The installed Wizard app a page of this Wizard belongs to (the longest app address it lies under), or the app a
   // shell link names (…/wizard-os-home/?open=<id>). Wizard's own pages and anything else: null.
   function appOfLink(u) {
@@ -213,9 +158,14 @@
     return best ? { app: best, path: u.pathname + u.search + u.hash } : null;
   }
   // Open an app's own window (path: a page inside it, '' = where it was). True when the Android app opened it.
-  function openAppWindow(id, path = '') {
+  // Wizard's main window keeps what was opened inside it (James, 30 Nov 2026: a chat link
+  // or Wizard's own app view opens the app inside Wizard, with the bar and Back to the chat). Only a link that came from
+  // outside Wizard (an Android notification's Open: Wizard opened with ?open=<app>, how.outside) or a link inside an
+  // app's own window opens an app window; a home-screen pin opens it natively.
+  function openAppWindow(id, path = '', how = {}) {
     const n = window.WizardOSNative, P = window.WizHomeScreenPolicy;
     if (!n || typeof n.openAppWindow !== 'function' || !P) return false;
+    if (!P.mode && how?.outside !== true) return false;
     const a = window.WizCore?.apps?.('mobile')?.APP?.[id];
     if (!a || a.kind !== 'wizard' || !a.url || P.isShell(a.url)) return false;
     let rel = '';
@@ -227,9 +177,10 @@
     if (P.mode && P.id === a.id) return false; // already this app's window: the link stays in it
     try { return n.openAppWindow(a.id, rel, P.displayName(a) || '') === true; } catch (_) { return false; }
   }
-  // A tapped link (core/links.js): true when it opened an app's own window.
+  // A tapped link (core/links.js): true when it opened an app's own window. Only inside an app's own window: a link
+  // tapped in Wizard's main window opens inside Wizard (James, 30 Nov 2026).
   function appLink(href) {
-    if (typeof window.WizardOSNative?.openAppWindow !== 'function') return false;
+    if (typeof window.WizardOSNative?.openAppWindow !== 'function' || !window.WizHomeScreenPolicy?.mode) return false;
     let u; try { u = new URL(href, location.href); } catch (_) { return false; }
     const hit = appOfLink(u); return !!hit && openAppWindow(hit.app.id, hit.path);
   }

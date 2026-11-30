@@ -763,10 +763,10 @@ test('round 5: the drawer IS the chat list: Archive, Working, Ready sections tha
   (await layout()).default(w2.api); w2.q('.aa-menu').dispatchEvent(new FakePointerEvent('click'));
   assert.deepEqual(w2.qa('.aa-sec').map(h => h.getAttribute('aria-expanded')), ['true', 'false', 'false', 'true']);
   assert.deepEqual(w2.qa('.aa-chat').map(b => b.dataset.sid), ['w1', 'a1']);
-  // Miguel's "Archive on top" tweak is the only way to put Archive first in the phone drawer
+  // Archive stays last in the phone drawer, also with the removed "Archive on top" id (wizard-ux issue 2072) on <html>
   const w3 = world(); w3.html.dataset.tweaks = 'wizard/unified-inbox miguel/archive-top';
   (await layout()).default(w3.api); w3.q('.aa-menu').dispatchEvent(new FakePointerEvent('click'));
-  assert.deepEqual(w3.qa('.aa-sec').map(h => h.textContent), ['Archive', 'Working', 'Snoozed', 'Ready'], 'archive-top: Archive first');
+  assert.deepEqual(w3.qa('.aa-sec').map(h => h.textContent), ['Working', 'Snoozed', 'Ready', 'Archive'], 'the old archive-top id moves nothing');
   const { SECTIONS, sectionsOpen } = await import(new URL('web/layouts/ai-apps/parts.js', root).href);
   assert.deepEqual(SECTIONS.map(x => x[0]), ['working', 'snoozed', 'ready', 'archive']);
   assert.deepEqual(sectionsOpen(null), { archive: false, working: false, snoozed: false, ready: true }, 'Snoozed folded at first');
@@ -2511,7 +2511,7 @@ test('notification stack (Miguel, 4 Nov 2026): one stable newest-first list, the
   // Snooze / Archive on the far side of the open card's buttons, wrapping together
   for (const [f, attrs] of [['desktop.css', 'data-shell="desktop" data-layout="ai-apps"'], ['layout.css', 'data-shell="phone" data-layout="ai-apps"']]) {
     const d = createDocument(); for (const [k, v] of attrs.split(' ').map(x => x.split('='))) d.documentElement.setAttribute(k, v.replace(/"/g, ''));
-    const tacts = runRecording(`${block(c, '  function noteTactsHtml(NV, quiet) {')}\nthis.html = noteTactsHtml;`, scope({ noteQuietBtn: (NV, a) => ({ label: a, icon: '', hint: a }), noteActBtn: (NV, a) => ({ label: a, icon: '', hint: a }) })).html;
+    const tacts = runRecording(`${block(c, '  function noteTactsHtml(NV, quiet, part) {')}\nthis.html = noteTactsHtml;`, scope({ noteQuietBtn: (NV, a) => ({ label: a, icon: '', hint: a }), noteActBtn: (NV, a) => ({ label: a, icon: '', hint: a }) })).html;
     d.body.innerHTML = `<div class="ch-thread ch-notif-thread">${tacts({ acts: ['app', 'resolve', 'snooze', 'done'] }, true)}</div>`;
     assert.deepEqual(d.querySelector('.ch-tacts').children.map(n => n.dataset.chact || n.className), ['app', 'resolve', 'ch-tacts-gap', 'snooze', 'done'], 'one spacer before Snooze / Archive');
     const gap = cascade(d.querySelector('.ch-tacts-gap'), read('web/layouts/ai-apps/' + f));
@@ -2643,6 +2643,23 @@ test('desktop cold Store opens synchronously in the app pane and deferred Home c
   const p = await panelDesk(), fr = p.appWins[0].querySelector('iframe');
   assert.equal(p.style(fr)('pointer-events'), 'auto', 'an app frame takes the pointer');
   p.w.html.dataset.aadResizing = 'side'; assert.equal(p.style(fr)('pointer-events'), 'none', 'resizing still shields app frames'); assert.ok(p.important(fr, 'pointer-events'));
+});
+
+test('desktop route reports a focused app when Chats shares its workspace', () => {
+  const W = {
+    chat: { id: 'chat', app: 'chats', thread: 'sign-in-chat' },
+    claude: { id: 'claude', app: 'frame', appId: 'wizard-claude', url: '/wizard-claude/?reconnect=1' },
+  };
+  const desktopVars = { W, ws: [{ id: 'desk-1', wins: ['chat', 'claude'], focus: 'claude', mono: false }], cur: 0, homeOpen: false };
+  const { adapter } = desktopBoot({
+    desktopVars,
+    focused: () => W[desktopVars.ws[desktopVars.cur].focus], focusedDesk: () => W[desktopVars.ws[desktopVars.cur].focus],
+    mainChats: w => w?.app === 'chats', panelWin: () => null, panelWins: () => [], panelKind: () => null,
+  });
+  const route = adapter.route();
+  assert.equal(route.view, 'desk');
+  assert.equal(route.app, 'wizard-claude', 'the app in front wins over a Chats window behind it');
+  assert.equal(route.thread, null);
 });
 
 test('round 21 desktop: one left/right model: apps and their links on the right (one window, taken to the page), other links in the same panel, no view beside a thread, an app\'s Reply in the left column with the app kept', async () => {

@@ -8,14 +8,15 @@
  * same modules. The body below keeps desktop.js's indentation so `git log -L` and patches port over. */
 import { railActive, readyStep, sharedIds, sharedList } from './parts.js';
 import { CHATS } from '../apps/chrome.js';
-export function keysPart({ aadVars, allOpenNow, anim, api, appKeyOf, applySizes, appName, behindThread, chanTitle, chatAction, chatParts, chatWindows, closeAll, closeChat, closeDesk, closeTidy, closeWs, cTop, curChat, cX, deskOfNode, desks, doc, DRAFT, el, FEED, feedBack, feedGone, feedOn, feedTitle, findBtn, focusIn, focusLeave, focusOut, FRAME_KEYS, goApp, grip, hBack, hidePanel, hMid, homeComposer, host, isAppKey, KEY_LIKE, khMarks, listBack, macHoles, mainChats, MODE_KEYS, MODE_LABELS, modeBars, narrow, newBtn, NOTE, noteOn, noteTitle, one, oneBack, oneSplit, openAll, openTidy, openWs, orbBtn, paintAgents, paintBack, paintHome, paintList, paintOneChats, paintOrbIdentity, paintRail, paintSplit, paintVt, paintWs, paneFrame, panes, pIcon, plus, pX, railMode, readSessions, readyIds, readyOrder, retileSoon, rFind, rList, rNew, root, rSet, rTog, setBtn, setSearch, setSize, settings, side, sizes, stepReady, swapped, swapSides, syncOrb, syncSide, talkFromOrb, tidyBtn, titleOf, togBtn, toggleSide, toggleTabs, top, tt, typing, unpeek, vtAll, vtList, vtTog, windowMode, wsBtn, wsName }) {
+export function keysPart({ aadVars, allOpenNow, anim, api, appKeyOf, applySizes, appName, behindThread, chanTitle, chatAction, chatParts, chatWindows, closeAll, closeChat, closeDesk, closeTidy, closeWs, cTop, curChat, cX, deskOfNode, desks, doc, DRAFT, el, FEED, feedBack, feedGone, feedOn, feedTitle, findBtn, focusIn, focusLeave, focusOut, FRAME_KEYS, goApp, grip, hBack, hidePanel, hMid, homeComposer, host, isAppKey, KEY_LIKE, khMarks, linkBack, listBack, macHoles, mainChats, MODE_KEYS, MODE_LABELS, modeBars, narrow, newBtn, NOTE, noteOn, noteTitle, one, oneBack, oneSplit, openAll, openTidy, openWs, orbBtn, paintAgents, paintBack, paintHome, paintList, paintOneChats, paintOrbIdentity, paintRail, paintSplit, paintVt, paintWs, paneFrame, panes, pIcon, plus, pX, railMode, readSessions, readyIds, readyOrder, retileSoon, rFind, rList, rNew, root, rSet, rTog, setBtn, setSearch, setSize, settings, side, sizes, stepReady, swapped, swapSides, syncOrb, syncSide, talkFromOrb, tidyBtn, titleOf, togBtn, toggleSide, toggleTabs, top, tt, typing, unpeek, vtAll, vtList, vtTog, windowMode, wsBtn, wsName }) {
   const closeSettings = () => host?.settings.close();
   // (inside the Chats desk, which can carry [hidden] while the view shows it: on screen = it has a box)
   const onScreen = n => !!n && typeof n.getClientRects === 'function' && n.getClientRects().length > 0 && n.getBoundingClientRect().width > 0;
   const snoozeOpen = () => !!doc.querySelector?.('.boom-sheet');
   // (the one on screen: a second Chats window, e.g. the chat ⌥X starts, can hold another hidden one)
   const routeBtn = () => chatParts('routeButton')[0] || null;
-  const chatBtn = act => chatAction(act);
+  // (Archive and Snooze at the top, issue 2080: the docked chat's Snooze / Archive sit in the column's top row, hActs)
+  const chatBtn = act => chatAction(act) || (typeof hActs !== 'undefined' && onScreen(hActs) ? hActs.querySelector(`[data-aadact="${act}"]`) : null);
   let leftOption = false;
   api.listen(globalThis, 'blur', () => { leftOption = false; });
   api.keys.on({ down: e => {
@@ -71,8 +72,10 @@ export function keysPart({ aadVars, allOpenNow, anim, api, appKeyOf, applySizes,
     if (code === 'KeyW' && !sh && aadVars.docked) { if (!e.repeat) closeChat(); return true; }
     // The open item's own buttons change its state, never the selected thread.
     // Keep the existing letters: ⌥E Archive, ⌥Z Snooze. A and S already open All apps and Settings.
+    // Never from a text field, empty or not (typing(), issue 2179). The press names itself to Chats (WizCore.actSource)
+    // for the click it makes, so the archive is logged as owner-key.
     const act = !sh && aadVars.docked && !typing() && { KeyZ: 'snooze', KeyE: 'done', KeyX: 'resolve' }[code];
-    if (act) { if (!e.repeat) chatBtn(act)?.click?.(); return true; }
+    if (act) { if (!e.repeat) { const C = globalThis.WizCore; if (C) C.actSource = 'owner-key'; try { chatBtn(act)?.click?.(); } finally { if (C) C.actSource = ''; } } return true; }
     if (code === 'KeyB' && !sh) { if (!e.repeat && aadVars.docked && frontNote()) routeBtn()?.click?.(); return true; }
     if (typing() && sh && /^Arrow/.test(code)) return false;   // ⌥⇧← / → select words
     return KEY_LIKE.test(code);
@@ -226,6 +229,22 @@ export function keysPart({ aadVars, allOpenNow, anim, api, appKeyOf, applySizes,
     else if (r.view === 'list' && onMainChats(r)) soon(() => { const n = api.route(); if (n.view === 'list' && onMainChats(n)) api.sessions.newChat(); });
     paintTop(r);
   }
+  /* Archive and Snooze at the top (wizard-ux issue 2080, switch wizard/header-actions): this view hides the chat's own
+   * header, so the docked chat's Snooze / Archive / Restore (its .ch-hacts) show in the column's top row, before ✕. A tap
+   * clicks the chat's own button (the same data-chact), so the toast, Undo and where the column lands stay Chats'. */
+  const hActs = el('span', 'aad-hacts'); hActs.hidden = true; cTop.insertBefore(hActs, cX);
+  const headActsSrc = () => { for (const w of chatWindows()) { const r = host?.chats(w.id)?.root, t = r && [...r.querySelectorAll('.ch-thread')].find(onScreen), h = t?.querySelector('.ch-head .ch-hacts'); if (h) return h; } return null; };
+  function paintHeadActs() {
+    const src = aadVars.docked ? headActsSrc() : null, list = src ? [...src.querySelectorAll('[data-chact]')] : [];
+    const sig = list.map(b => b.dataset.chact + ':' + b.getAttribute('aria-label')).join('|');
+    if (hActs.dataset.sig !== sig) {
+      hActs.replaceChildren(...list.map(b => { const n = el('button', 'ch-hact', { type: 'button', 'data-aadact': b.dataset.chact, 'aria-label': b.getAttribute('aria-label'), title: b.getAttribute('title') }); const svg = b.querySelector('svg'); if (svg) n.append(svg.cloneNode(true)); return n; }));
+      hActs.dataset.sig = sig;
+    }
+    if (hActs.hidden === !!list.length) hActs.hidden = !list.length;
+  }
+  api.listen(hActs, 'mousedown', e => e.preventDefault()); // (never takes the keyboard from the message box)
+  api.listen(hActs, 'click', e => { const a = e.target?.closest?.('[data-aadact]')?.dataset.aadact; if (a) headActsSrc()?.querySelector(`[data-chact="${a}"]`)?.click(); });
   let lastThread, frontApp = '';
   function paintTop(r = api.route()) {
     if (noteOn() || r.view !== 'thread' || (r.thread && r.thread !== '__new__')) aadVars.noteWant = false;
@@ -256,6 +275,7 @@ export function keysPart({ aadVars, allOpenNow, anim, api, appKeyOf, applySizes,
     root.dataset.aadNew = String(fresh && !r.home);
     const t = aadVars.chatThread === NOTE ? noteTitle() : aadVars.chatThread === DRAFT ? 'New chat' : aadVars.chatThread === FEED ? (typeof chanTitle === 'function' ? chanTitle(feedOn()) : `# ${feedOn()?.name || ''}`) : aadVars.chatThread ? feedTitle(aadVars.chatThread) || titleOf(aadVars.chatThread) : '';
     tt.textContent = aadVars.docked ? t : ''; tt.title = t; paintBack();
+    if (typeof paintHeadActs === 'function') paintHeadActs(); // (issue 2080; tests run paintTop on its own)
     cX.setAttribute('aria-label', aadVars.chatThread === NOTE ? 'Close the notification (Esc)' : aadVars.chatThread === FEED ? 'Close the channel (Esc)' : 'Close the chat (Esc)');
     paintWs(); paintVt();
     if (root.dataset.aadSide === 'rail') paintRail(); else paintList();
@@ -275,10 +295,11 @@ export function keysPart({ aadVars, allOpenNow, anim, api, appKeyOf, applySizes,
     if ((root.dataset.aadOne || '') !== v) { if (v) root.dataset.aadOne = v; else delete root.dataset.aadOne; }
     syncSide();
     // (a post opened from a channel's feed has its own "‹ # channel" Back there, cBack: one Back at a time)
-    const back = on && !aadVars.pane && !oneSplit() && !aadVars.oneList && !feedBack() && !listBack();
+    const back = on && !aadVars.pane && !oneSplit() && !aadVars.oneList && !feedBack() && !listBack() && !(typeof linkBack === 'function' && linkBack()); // (a link trail's "‹ <thread>" is the Back, wizard-ux#2172)
     if (oneBack.hidden === back) oneBack.hidden = !back;
     if (back) { // named for the list it goes to (a channel's feed: Channels; else the list it was opened from)
-      const v = aadVars.chatThread === FEED ? 'channels' : api.sessions.channelView?.() || '', name = v === 'channels' ? 'Channels' : v === 'activity' ? 'Activity' : 'Chats';
+      const csw = !!globalThis.WizCore?.chatsSwitcher?.on?.(); // (wizard-ux#2097: the list is Inbox, a tag's Back goes there)
+      const v = aadVars.chatThread === FEED ? (csw ? 'activity' : 'channels') : api.sessions.channelView?.() || '', name = v === 'channels' ? 'Channels' : v === 'activity' ? (csw ? 'Inbox' : 'Activity') : 'Chats';
       if (oneBack.textContent !== `‹ ${name}`) { oneBack.textContent = `‹ ${name}`; oneBack.title = 'Back (Esc)'; oneBack.setAttribute('aria-label', `Back to ${name} (Esc)`); }
     }
     const bh = aadVars.docked ? cTop : top; if (back && oneBack.parentNode !== bh) bh.insertBefore(oneBack, bh.firstChild || null);

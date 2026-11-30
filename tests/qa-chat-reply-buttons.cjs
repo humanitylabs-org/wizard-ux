@@ -1,16 +1,16 @@
 'use strict';
-// Tap-to-answer buttons inside agent replies (wizard-ux issue 1889, switch wizard/reply-buttons) in a real browser. A
+// Tap-to-answer buttons inside agent replies (wizard-ux issue 1889, on for everyone; switch wizard/reply-buttons removed) in a real browser. A
 // disposable synthetic box (nothing real is read or written) keeps the threads' messages in memory and answers the
 // outbox's POST /wizard/hermes/v1/runs like Hermes: the owner's message lands in the history, the agent answers on cue.
 // Phone 412x915 and desktop 1440x900 (Classic), Nebula.
-//   QA_SWITCH=on (default): a reply with two button groups shows them where their lines sit, between the text; a tap
-//     marks the pick on its frame; one tap in each group goes as ONE run naming both (nothing before the batch window
-//     ends); the thread shows the taps as machine lines, never as an owner bubble or marker text; a change before the
+//   A reply with two button groups shows them where their lines sit, between the text; a tap
+//     marks the pick on its frame and shows pressed; one tap in each group goes as ONE run naming both, sent at once
+//     when the last open group is answered (issue 2149: a single-group reply sends within 300 ms of the tap; while
+//     another group is open the tap shows as a pending Tapped line); the thread shows the taps as machine lines, never as an owner bubble or marker text; a change before the
 //     agent answers sends the new pick; once the agent answered the picks are locked; a reload and a second device show
 //     the same picks; routed threads (host profile, container, restricted) send the same way to their own agent.
-//   QA_SWITCH=off: no buttons, the labels as text, nothing sent. QA_EXPECT=broken (QA_WEB=<main worktree>/web) records
-//     main (the marker shows as raw text there).
-// Every case writes plain-<shell>-<switch>.html: the thread of a reply WITHOUT buttons, to compare on, off and main.
+//   QA_EXPECT=broken (QA_WEB=<an older worktree>/web) records a build before the buttons (the marker as raw text).
+// Every case writes plain-<shell>-<switch>.html: the thread of a reply WITHOUT buttons, to compare with an older build.
 // Screens in QA_OUT: <shell>-<switch>.png (+ -tapped, -locked, -device2).
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
@@ -18,7 +18,7 @@ const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const repo = path.resolve(__dirname, '..'), origin = process.env.QA_ORIGIN || 'https://chat-reply-buttons.test', prefix = '/wizard-os-home/';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'chat-reply-buttons-evidence');
-const SWITCH = process.env.QA_SWITCH || 'on', EXPECT = process.env.QA_EXPECT || 'fixed', SHELLS = (process.env.QA_SHELLS || 'phone,desktop').split(',');
+const SWITCH = 'on', EXPECT = process.env.QA_EXPECT || 'fixed', SHELLS = (process.env.QA_SHELLS || 'phone,desktop').split(',');
 const SKIN = process.env.QA_SKIN || 'nebula';
 fs.mkdirSync(out, { recursive: true });
 const now = Date.now(), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms));
@@ -46,9 +46,9 @@ function makeBox() {
     return { id: sid, title: t.title, runtime: 'direct', status: 'completed', updated_at: iso(at), updatedAt: iso(at), last_active: last.timestamp, message_count: t.msgs.length, messageCount: t.msgs.length, archived: false, preview: String(last.content).slice(0, 80), ...(t.agent ? { agent: t.agent } : {}) }; };
   return { threads, runs, row,
     list: agent => Object.keys(threads).filter(sid => threads[sid].agent === (agent || '')).map(row),
-    run(body, url) { const sid = body.session_id, t = threads[sid]; if (!t) return null; runs.push({ url, body });
+    run(body, url) { const sid = body.session_id, t = threads[sid]; if (!t) return null; runs.push({ url, body, at: Date.now() });
       t.msgs.push({ id: ++nextId, role: 'user', content: body.input, timestamp: Date.now() / 1000 }); (t.runs ||= []).push('run_' + nextId); return 'run_' + nextId; },
-    steer(sid, body, url) { const t = threads[sid]; runs.push({ url, body: { session_id: sid, ...body }, steer: true });
+    steer(sid, body, url) { const t = threads[sid]; runs.push({ url, body: { session_id: sid, ...body }, steer: true, at: Date.now() });
       t.msgs.push({ id: ++nextId, role: 'user', display_kind: 'steer', content: body.input ?? body.text ?? '', timestamp: Date.now() / 1000 }); },
     answer(sid, text) { threads[sid].msgs.push({ id: ++nextId, role: 'assistant', content: text, timestamp: Date.now() / 1000 }); } };
 }
@@ -60,7 +60,13 @@ async function boot(browser, box, shell, entry) {
   await context.addInitScript(({ shell, on, skin }) => {
     if (window !== top) return;
     for (const [k, v] of Object.entries({ 'wos.shell': shell, 'wux.shell': shell, 'wos.desktop-view.v1': 'classic', 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.welcome.v1': 'done', 'wos.skin': skin,
-      'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix: on ? { 'wizard/reply-buttons': true } : {} }) })) if (localStorage.getItem(k) === null || k === 'wos.skin-tweaks.v1') localStorage.setItem(k, v);
+      'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix: {} }) })) if (localStorage.getItem(k) === null || k === 'wos.skin-tweaks.v1') localStorage.setItem(k, v);
+    // When the tap happened and when its run left, in the page's own clock (issue 2149: tap-to-send time).
+    window.__rbT = { taps: [], runs: [] };
+    addEventListener('click', e => { if (e.target?.closest?.('.ch-rb [data-rb]')) __rbT.taps.push(performance.now()); }, true);
+    window.__rbT.saves = [];
+    let ob; Object.defineProperty(window, 'WosOutbox', { configurable: true, get: () => ob, set(v) { ob = v; const e0 = v?.enqueue; if (typeof e0 === 'function') v.enqueue = function (o) { if (/\[WIZARD_TAPS_V1\]/.test(String(o?.text || ''))) __rbT.saves.push(performance.now()); return e0.apply(this, arguments); }; } });
+    const f0 = window.fetch; window.fetch = function (u, o) { if (/\/v1\/runs(\?|\/[^/]+\/steer|$)/.test(String(u?.url || u)) && String(o?.method || '').toUpperCase() === 'POST') __rbT.runs.push(performance.now()); return f0.apply(this, arguments); };
   }, { shell, on: SWITCH === 'on', skin: SKIN });
   await context.route('**/*', async r => {
     const q = r.request(), u = new URL(q.url()), method = q.method(), p = u.pathname;
@@ -119,6 +125,18 @@ const thread = page => page.locator('.ch-thread').filter({ visible: true }).firs
 const groupBtn = (page, group, label) => page.locator(`.ch-thread .ch-rb[data-rb-group="${group}"] [data-rb]`).filter({ visible: true }).filter({ hasText: label }).first();
 const picks = page => page.evaluate(() => Object.fromEntries([...document.querySelectorAll('.ch-thread .ch-rb')].filter(n => n.getClientRects().length).map(n => [n.dataset.rbGroup,
   [...n.querySelectorAll('[data-rb]')].map(b => `${b.textContent.trim()}${b.getAttribute('aria-pressed') === 'true' ? '*' : ''}${b.disabled ? '#' : ''}`).join('|')])));
+// Tap to send in the page's own clock: from the last button tap to the run request leaving the page (issue 2149).
+// `hand`: tap to the outbox taking it (the tap's own part); `run`: tap to the run leaving (plus the device's storage).
+const tapToRun = page => page.evaluate(() => { const t = __rbT.taps[__rbT.taps.length - 1], r = __rbT.runs.filter(x => x >= t)[0], h = __rbT.saves.filter(x => x >= t)[0];
+  return { hand: h == null ? null : Math.round(h - t), run: r == null ? null : Math.round(r - t) }; });
+// Issue 2149: no fixed wait. The tap reaches the outbox in the tap's own task, and the run leaves about 300 ms after the
+// tap (90-320 ms measured on an idle host). The limits leave room for a busy shared 2-CPU host and still fail any batch
+// wait (1 s, before 3 s); QA_HAND_MS / QA_RUN_MS tighten them. The rest is the outbox's own save, like a typed message.
+const HAND_MS = Number(process.env.QA_HAND_MS) || 150, RUN_MS = Number(process.env.QA_RUN_MS) || 800;
+// A routed thread's first send also resolves that agent's route in the outbox (a box round trip, the same for a typed
+// message), so there only the hand-over is timed.
+const sentAtOnce = (ms, what, routed) => { assert.ok(ms.hand != null && ms.hand <= HAND_MS, what + `: the tap is handed to the outbox at once (<= ${HAND_MS} ms): ` + JSON.stringify(ms));
+  if (!routed) assert.ok(ms.run != null && ms.run <= RUN_MS, what + `: the run leaves within ${RUN_MS} ms of the tap: ` + JSON.stringify(ms)); };
 const until = async (fn, ms, what) => { const end = Date.now() + ms; for (;;) { const v = await fn(); if (v) return v; if (Date.now() > end) throw new Error('timed out: ' + what); await nap(150); } };
 // Keep a thread fresh while the shell polls: close it and open it again (what a person sees on coming back to it).
 const reopen = async (page, phone, sid) => { await openThread(page, phone, sid); };
@@ -134,8 +152,6 @@ const reopen = async (page, phone, sid) => { await openThread(page, phone, sid);
       try {
         ctx = await boot(browser, box, shell, entry);
         const { page } = ctx;
-        entry.switchOn = await page.evaluate(() => (document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/reply-buttons'));
-        if (EXPECT !== 'broken') assert.equal(entry.switchOn, SWITCH === 'on', 'switch state as asked');
         // A reply WITHOUT buttons: its thread markup, to compare on / off / main (renders exactly as today).
         await openThread(page, phone, 'qa-plain');
         fs.writeFileSync(path.join(out, `plain-${stem}.html`), (await thread(page).locator('.ch-msgs').first().innerHTML()).replace(/ data-(at|mat|boom-at)="[^"]*"/g, '').replace(/1\d{12}(\.\d+)?/g, 'T').replace(/<time[^>]*>[^<]*<\/time>/g, '<time></time>'));
@@ -150,6 +166,14 @@ const reopen = async (page, phone, sid) => { await openThread(page, phone, sid);
         await page.screenshot({ path: path.join(out, stem + '-asks.png') });
         if (EXPECT !== 'broken' && SWITCH === 'on') {
           assert.deepEqual(entry.asks.map(a => [a.group, a.caption, a.above]), [['Smart inbox switch', 'Smart inbox switch', true], ['Typed messages go quiet', 'Typed messages go quiet', true]], 'each row names its ask above its buttons: ' + JSON.stringify(entry.asks));
+          // Issue 2149: Stop on the thread while a tap waits for the reply's other group: the tap never goes.
+          await groupBtn(page, 'Smart inbox switch', 'Approve').click();
+          assert.equal((await picks(page))['Smart inbox switch'], '✓ Approve*|Decline', 'picked on its frame');
+          entry.stopped = await page.evaluate(() => window.WizLive.cancelSend('qa-rb-asks').then(r => r.outcome));
+          assert.equal(entry.stopped, 'cancelled', 'Stop takes the waiting tap back');
+          await nap(1500);
+          assert.equal(box.runs.length, 0, 'a stopped tap is never sent');
+          assert.equal((await picks(page))['Smart inbox switch'], 'Approve|Decline', 'the buttons show what the agent has');
           await groupBtn(page, 'Typed messages go quiet', 'Decline').click();
           assert.equal(await page.locator('.ch-thread .ch-rb.picked .ch-rb-ask').filter({ visible: true }).innerText(), 'Typed messages go quiet', 'picked keeps its caption');
           assert.equal((await picks(page))['Typed messages go quiet'], 'Approve|✓ Decline*');
@@ -188,17 +212,37 @@ const reopen = async (page, phone, sid) => { await openThread(page, phone, sid);
         await groupBtn(page, 'Ship desks', 'Go for it').scrollIntoViewIfNeeded(); await page.evaluate(() => document.fonts.ready);
         await page.screenshot({ path: path.join(out, stem + '.png') });
         // 2. A tap marks the pick on its frame; one in each group = one run naming both, after the batch window.
-        await groupBtn(page, 'Ship desks', 'Go for it').click();
+        // Issue 2149: the press itself shows (a pressed state while the finger is down).
+        const goBox = await groupBtn(page, 'Ship desks', 'Go for it').boundingBox();
+        const restLook = await groupBtn(page, 'Ship desks', 'Go for it').evaluate(b => getComputedStyle(b).transform + '|' + getComputedStyle(b).borderTopColor);
+        await page.mouse.move(goBox.x + goBox.width / 2, goBox.y + goBox.height / 2); await page.mouse.down(); await nap(150);
+        entry.pressed = await groupBtn(page, 'Ship desks', 'Go for it').evaluate(b => ({ active: b.matches(':active'), look: getComputedStyle(b).transform + '|' + getComputedStyle(b).borderTopColor }));
+        await page.mouse.up();
+        assert.ok(entry.pressed.active && entry.pressed.look !== restLook, 'a visible pressed state: ' + JSON.stringify({ restLook, ...entry.pressed }));
         const frame1 = await picks(page);
+        // Another group in this reply is still open: the tap waits a moment for it, but shows on its way at once
+        // (the Tapped line as pending, the thread under Working) and nothing looks idle.
+        entry.waiting = await page.evaluate(() => ({ line: [...document.querySelectorAll('.ch-thread .ch-taps-pending')].filter(n => n.getClientRects().length).map(n => n.innerText).join(' / '),
+          busy: [...document.querySelectorAll('.ch-thread .ch-rb-btn[aria-busy="true"]')].filter(n => n.getClientRects().length).map(n => n.textContent.trim()),
+          status: window.WizLive?.session?.('qa-rb')?.status || '',
+          oldTimer: [...document.querySelectorAll('.ch-thread details.steps.live')].filter(n => n.getClientRects().length).map(n => n.innerText.trim()) }));
+        assert.deepEqual(entry.waiting.oldTimer, [], 'no live Working line timed from the older turn while the tap waits: ' + JSON.stringify(entry.waiting));
+        assert.match(entry.waiting.status, /^(submitting|queued|running|working)$/, 'the thread is under Working from the tap (live.js holdSend): ' + JSON.stringify(entry.waiting));
+        await page.screenshot({ path: path.join(out, stem + '-waiting.png') });
+        assert.match(entry.waiting.line, /Tapped Go for it · Ship desks/, 'the tap shows as on its way on its frame: ' + JSON.stringify(entry.waiting));
+        assert.deepEqual(entry.waiting.busy, ['✓ Go for it'], 'the picked button is busy while it waits');
+        assert.equal(box.runs.length, 0, 'still waiting for the other open group');
+        const t2 = Date.now();
         await groupBtn(page, 'Workout', 'Done').click();
         entry.afterTaps = await picks(page);
         assert.equal(frame1['Ship desks'], '✓ Go for it*|Drop this', 'picked at once');
         assert.deepEqual(entry.afterTaps, { 'Ship desks': '✓ Go for it*|Drop this', Workout: '✓ Done*' });
         await nap(250); // past the dim transition
         assert.equal(await groupBtn(page, 'Ship desks', 'Drop this').evaluate(b => b.classList.contains('dim') && Number(getComputedStyle(b).opacity) < 1), true, 'the other button dims');
-        await nap(1000); assert.equal(box.runs.length, 0, 'nothing sent inside the batch window');
-        await until(() => box.runs.length >= 1, 8000, 'the batched run');
-        await nap(800); assert.equal(box.runs.length, 1, 'two taps, one run');
+        // Issue 2149: the last open group answered, so the batch goes at once (no fixed wait), as ONE run.
+        await until(() => box.runs.length >= 1, 8000, 'the batched run'); entry.batchMs = await tapToRun(page); entry.batchBoxMs = box.runs[0].at - t2;
+        sentAtOnce(entry.batchMs, 'the last open group');
+        await nap(1500); assert.equal(box.runs.length, 1, 'two taps, one run');
         entry.run1 = box.runs[0];
         assert.match(entry.run1.body.input, /^Tapped Go for it · Ship desks\nTapped Done · Workout\n\[WIZARD_TAPS_V1\]/);
         const taps1 = JSON.parse(/\[WIZARD_TAPS_V1\](.*)\[\/WIZARD_TAPS_V1\]/.exec(entry.run1.body.input)[1]).taps;
@@ -216,9 +260,11 @@ const reopen = async (page, phone, sid) => { await openThread(page, phone, sid);
         await page.locator('.ch-thread .ch-taps').filter({ visible: true }).last().scrollIntoViewIfNeeded();
         await page.screenshot({ path: path.join(out, stem + '-tapped.png') });
         // 4. Change before the agent acted: the new pick goes.
+        const t4 = Date.now();
         await groupBtn(page, 'Ship desks', 'Drop this').click();
         assert.equal((await picks(page))['Ship desks'], 'Go for it|✓ Drop this*');
-        await until(() => box.runs.length >= 2, 8000, 'the change');
+        await until(() => box.runs.length >= 2, 8000, 'the change'); entry.changeMs = await tapToRun(page); entry.changeBoxMs = box.runs[1].at - t4;
+        sentAtOnce(entry.changeMs, 'a change with no group left open');
         assert.deepEqual(JSON.parse(/\[WIZARD_TAPS_V1\](.*)\[\/WIZARD_TAPS_V1\]/.exec(box.runs[1].body.input)[1]).taps.map(t => t.label), ['Drop this']);
         // 5. The agent answers: the picks lock.
         box.answer('qa-rb', 'Noted: desks dropped, workout logged.');
@@ -250,8 +296,10 @@ const reopen = async (page, phone, sid) => { await openThread(page, phone, sid);
         for (const [id] of KINDS) {
           const sid = 'qa-rb-' + id, before = box.runs.length;
           await openThread(page, phone, sid);
+          const t8 = Date.now();
           await groupBtn(page, 'Approve ' + id, 'Yes').click();
-          await until(() => box.runs.length > before, 8000, id + ' run');
+          await until(() => box.runs.length > before, 8000, id + ' run'); const ms = await tapToRun(page); (entry.routedMs ||= {})[id] = [ms, box.runs[box.runs.length - 1].at - t8];
+          sentAtOnce(ms, id + ': a single-group reply', true);
           const run = box.runs[box.runs.length - 1];
           entry.routed[id] = { url: run.url, agent: run.body.agent, input: run.body.input.split('\n')[0] };
           assert.equal(run.body.session_id, sid, id);

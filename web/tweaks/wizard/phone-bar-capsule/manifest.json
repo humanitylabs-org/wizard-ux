@@ -1,0 +1,16 @@
+{
+  "id": "wizard/phone-bar-capsule",
+  "name": "Selected tab capsule",
+  "version": "1.0.0",
+  "author": "wizard",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "phone",
+  "issues": [
+    "humanitylabs-org/wizard-ux#2184"
+  ],
+  "filed_by": "Miguel",
+  "description": "On the phone, the tab you are on in the bottom bar sits in one soft capsule behind both its icon and its word, in the orb's look: a faint accent glass fill, a glow rising from below and a thin accent ring. The capsule is the same size and centred on every tab, so the bar stays mirrored around the orb. Its icon and word take the accent colour, the word bold; the other tabs stay muted."
+}

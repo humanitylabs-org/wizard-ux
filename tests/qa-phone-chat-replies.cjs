@@ -1,8 +1,8 @@
 const QA_ROOT = require('node:path').resolve(__dirname, '..'); // repo root (this script lives in qa/scripts/)
-// QA (wizard-ux issue 1619, switch wizard/phone-chat-replies): an orb take sent from the phone shell, with a faked
-// Android bridge. Switch off: the accepted run goes to the native reply watcher (watchRun), as today. Switch on and the
-// phone's per-app reader on (appNotifyOn): it goes to the box (POST /wizard/v1/phone/reply-notes) and watchRun is not
-// called; a box that refuses (404, an older Service) keeps watchRun. Derived from qa/scripts/qa-device.cjs.
+// QA (wizard-ux issue 1619, on for everyone; switch wizard/phone-chat-replies removed): an orb take sent from the phone
+// shell, with a faked Android bridge. With the phone's per-app reader on (appNotifyOn) the accepted run goes to the box
+// (POST /wizard/v1/phone/reply-notes) and watchRun is not called; a box that refuses (404, an older Service) or never
+// answers, or a phone with the per-app reader off, keeps the native reply watcher (watchRun). Derived from qa-device.cjs.
 // Usage: QA_PLAYWRIGHT=<playwright> node tests/qa-phone-chat-replies.cjs   (QA_SHOTS=<dir> for screenshots)
 //   #14 orb records through the native foreground-service recorder (WizardOSDevice.recStart/recStop), a take that
 //       outlives the page is picked back up, a notification Send / an interrupted take reaches the durable outbox once.
@@ -22,8 +22,8 @@ const ok = (c, name, extra = '') => { if (c) { pass++; console.log('PASS', name)
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 // The fake Wizard: records every write; nothing reaches the real one.
-const W = { notes: [], notesStatus: 202, uploads: [], sessions: new Set(), runs: [], keys: new Map(), transcribes: 0, assetVer: 1, foreign: [] };
-async function boot(b, { native = true, on = false, reader = true } = {}) {
+const W = { notes: [], notesStatus: 202, notesHang: false, uploads: [], sessions: new Set(), runs: [], keys: new Map(), transcribes: 0, assetVer: 1, foreign: [] };
+async function boot(b, { native = true, reader = true } = {}) {
   const ctx = await b.newContext({ viewport: { width: 412, height: 892 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, ignoreHTTPSErrors: true, permissions: ['microphone'] });
   await ctx.route('**/*', async r => {
     const q = r.request(), u = new URL(q.url());
@@ -43,7 +43,7 @@ async function boot(b, { native = true, on = false, reader = true } = {}) {
     }
     const json = (o, s = 200) => r.fulfill({ status: s, contentType: 'application/json', body: JSON.stringify(o) });
     if (u.pathname === '/wizard/hermes/api/model/options') return json({model:'fixture-model',provider:'fixture',providers:[{slug:'fixture',name:'Synthetic fixture route',authenticated:true,is_current:true,models:['fixture-model']}]});
-    if (u.pathname === '/wizard/v1/phone/reply-notes') { W.notes.push({ method: q.method(), body: JSON.parse(q.postData() || '{}') }); return json(W.notesStatus === 202 ? { ok: true, watching: 1 } : { error: 'not_found' }, W.notesStatus); }
+    if (u.pathname === '/wizard/v1/phone/reply-notes') { W.notes.push({ method: q.method(), body: JSON.parse(q.postData() || '{}') }); if (W.notesHang) return new Promise(() => {}); return json(W.notesStatus === 202 ? { ok: true, watching: 1 } : { error: 'not_found' }, W.notesStatus); }
     if (u.pathname.endsWith('/api/transcribe')) { W.transcribes++; return json({ text: 'Native recorder QA take', ms: 4 }); }
     if (u.pathname.endsWith('/api/route')) return json({ cmd: { route: 'agent' }, ms: 2 });
     if (u.pathname === '/wizard/hermes/api/sessions' && q.method() === 'GET') return json({ data: [{ id: 'qa_old_thread', title: 'Existing QA thread', status: 'completed', updated_at: new Date().toISOString() }], has_more: false });
@@ -68,9 +68,8 @@ async function boot(b, { native = true, on = false, reader = true } = {}) {
   const p = await ctx.newPage();
   const errs = [];
   p.on('pageerror', e => errs.push(String(e)));
-  await p.addInitScript(({ native, on, reader }) => {
+  await p.addInitScript(({ native, reader }) => {
     try { localStorage.setItem('wos.coached', 'true'); } catch (e) {}
-    try { localStorage.setItem('wos.skin-tweaks.v1', JSON.stringify({ version: 1, preset: 'none', off: {}, mix: on ? { 'wizard/phone-chat-replies': true } : {} })); } catch (e) {}
     if (!native || location.protocol === 'about:') return;
     // A faithful stand-in for the Android WizardOSDevice bridge (same method names and JSON shapes).
     const S = window.__dev = JSON.parse(sessionStorage.getItem('qa.dev') || 'null') || { calls: [], takes: {}, active: null, shares: {}, watch: [], upd: { state: 'idle', installed: '0.5.1' }, notif: { allowed: true, watching: 0 } };
@@ -103,7 +102,7 @@ async function boot(b, { native = true, on = false, reader = true } = {}) {
       updateCheck() { call('updateCheck'); }, updateInstall() { call('updateInstall'); },
       updateState() { return JSON.stringify(S.upd); },
     };
-  }, { native, on, reader }).catch(() => {});
+  }, { native, reader }).catch(() => {});
   return { ctx, p, errs };
 }
 // addInitScript can't take a function argument inside the arg object; seeds are injected as source instead.
@@ -127,11 +126,9 @@ async function tapOrb(p) { const o = await p.locator('#orbWrap').boundingBox(); 
   async function sendTake(opts, name) {
     const { ctx, p, errs } = await boot(b, opts);
     await open(p);
-    await p.waitForFunction(() => (document.documentElement.dataset.tweaks || '') !== undefined, null, { timeout: 5000 });
-    if (opts.on) await p.waitForFunction(() => (document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/phone-chat-replies'), null, { timeout: 15000 });
     await p.evaluate(() => window.__wos.goDesk(window.__wos.HOME, true)); await sleep(300);
     const runs0 = W.runs.length, notes0 = W.notes.length;
-    await tapOrb(p); await sleep(1600); await tapOrb(p); await sleep(3000);
+    await tapOrb(p); await sleep(1600); await tapOrb(p); await sleep(opts.wait || 3000);
     const d = await dev(p), run = W.runs[W.runs.length - 1];
     ok(W.runs.length === runs0 + 1, name + ': exactly one run created', W.runs.length - runs0);
     await shot(p, name);
@@ -139,27 +136,28 @@ async function tapOrb(p) { const o = await p.locator('#orbWrap').boundingBox(); 
     return { d, run, notes: W.notes.slice(notes0), errs };
   }
   {
-    const r = await sendTake({ on: false }, 'switch-off');
-    ok(r.d.watch.some(w => w.r === r.run?.id), 'switch off: the run is handed to the native reply watcher', JSON.stringify(r.d.watch));
-    ok(r.notes.length === 0, 'switch off: nothing is sent to the box', JSON.stringify(r.notes));
-    ok(r.errs.length === 0, 'switch off: no page errors', r.errs.join(' | '));
-  }
-  {
     W.notesStatus = 202;
-    const r = await sendTake({ on: true }, 'switch-on');
-    ok(r.notes.length === 1 && r.notes[0].method === 'POST' && r.notes[0].body.run === r.run?.id && !!r.notes[0].body.session, 'switch on: the run is handed to the box', JSON.stringify(r.notes));
-    ok(!r.d.watch.some(w => w.r === r.run?.id), 'switch on: the native reply watcher is not asked to poll it', JSON.stringify(r.d.watch));
-    ok(r.errs.length === 0, 'switch on: no page errors', r.errs.join(' | '));
+    const r = await sendTake({}, 'reader-on');
+    ok(r.notes.length === 1 && r.notes[0].method === 'POST' && r.notes[0].body.run === r.run?.id && !!r.notes[0].body.session, 'no switch: the run is handed to the box', JSON.stringify(r.notes));
+    ok(!r.d.watch.some(w => w.r === r.run?.id), 'no switch: the native reply watcher is not asked to poll it', JSON.stringify(r.d.watch));
+    ok(r.errs.length === 0, 'no switch: no page errors', r.errs.join(' | '));
   }
   {
     W.notesStatus = 404;
-    const r = await sendTake({ on: true }, 'switch-on-old-service');
+    const r = await sendTake({}, 'old-service');
     ok(r.notes.length === 1, 'older Service: the box is asked once', JSON.stringify(r.notes));
     ok(r.d.watch.some(w => w.r === r.run?.id), 'older Service (404): the native reply watcher keeps the run', JSON.stringify(r.d.watch));
   }
   {
+    W.notesStatus = 202; W.notesHang = true;
+    const r = await sendTake({ wait: 8000 }, 'box-never-answers');
+    W.notesHang = false;
+    ok(r.notes.length === 1, 'box never answers: the box is asked once', JSON.stringify(r.notes));
+    ok(r.d.watch.some(w => w.r === r.run?.id), 'box never answers: after a few seconds the native reply watcher takes the run', JSON.stringify(r.d.watch));
+  }
+  {
     W.notesStatus = 202;
-    const r = await sendTake({ on: true, reader: false }, 'switch-on-no-reader');
+    const r = await sendTake({ reader: false }, 'no-reader');
     ok(r.notes.length === 0 && r.d.watch.some(w => w.r === r.run?.id), 'per-app reader off on the phone: today\'s watcher, nothing to the box', JSON.stringify(r.notes));
   }
   await b.close();

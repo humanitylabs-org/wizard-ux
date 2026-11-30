@@ -13,11 +13,11 @@
     "- Names in Wizard: the agent is 'Wizard' (or the name the owner gave it); 'WizardOS' is the server software; the interface on phone and desktop is just 'Wizard'."
   ],
   "settingsIntro": [
-    "Open Settings: desktop, the cog at the bottom left under the chats list (older Desks view: the top-bar gear, ⌥,); phone, the gear at the top right of Home or an empty desk, or hold the orb and say 'settings'. Settings is a list of pages under System and Preferences (wide screen: list left, page right); empty pages are hidden. Pages are the same on phone and desktop, except rows only one of them has (named below).",
+    "Open Settings: desktop, the cog at the bottom left under the chats list (Desks view: the top-bar gear, ⌥,); phone, the gear at the top right of Home, or hold the orb and say 'settings'. Settings is a list of pages (wide screen: list left, page right); empty pages hide. Phone and desktop show the same pages, except rows only one has.",
     "Search settings: the box at the top of the Settings list. Typing keeps only the pages that mention the words and marks them on the open page, scrolled to the first; Esc clears it, Enter opens the first page."
   ],
   "switchesIntro": [
-    "Settings › Try new features lists unfinished features anyone can switch on to try, A to Z, each 'by <author>'. The group only shows when this Wizard is on the For testers channel (Settings › About & updates › Channel › For testers); on For everyone it is hidden and these switches stay off. The same switches are also in the WizardOS Tracker app (Try it). A choice follows the owner on every device."
+    "Settings › Try new features lists unfinished features to try, A to Z, each 'by <author>'. It only shows on the For testers channel; on For everyone these switches stay hidden and off. The same switches are also in the WizardOS Tracker app (Try it). Choices follow the owner to every device."
   ],
   "pages": {
     "overview": {
@@ -38,6 +38,10 @@
     },
     "appearance": {
       "help": "Appearance: the skin (look), colors, mode, background, desktop view, window opacity, and Try new features."
+    },
+    "try-features": {
+      "help": "Try new features: the feature switches (see below).",
+      "when": "only on the For testers channel, when there are switches"
     },
     "chats": {
       "help": "Chats & app screens: how Chats behaves and looks, which Chats app is the default, and app screens."
@@ -72,13 +76,15 @@
     },
     "about": {
       "help": "About & updates: update WizardOS (Automatic or Ask me), the release channel (For everyone or For testers), versions, connection status, and Gestures & help."
-    },
-    "try-features": {
-      "help": "Try new features: the feature switches, its own page in Settings (For testers channel only). See Feature switches below.",
-      "when": "only on the For testers channel, when there are switches"
     }
   },
   "sections": {
+    "device-access-off": { "help": "Turn off device access." },
+    "ai-left": { "help": "AI accounts left; models." },
+    "compute": { "help": "Disk, CPU and memory bars." },
+    "network-load": { "help": "Network load and devices." },
+    "backup-status": { "help": "Backup status." },
+    "home-cards": { "help": "Which cards are on Home." },
     "disk-encryption": {
       "help": "Disk: one line saying whether this Wizard's disk is encrypted (e.g. unlocks with the box's security chip, or protected by FileVault on a Mac).",
       "controls": {
@@ -87,9 +93,9 @@
       }
     },
     "look": {
-      "help": "Skins: one list of skins, every color plus your own skins; + New skin makes your own skin (a name, a base skin and a color), which you can then ask the agent to change ('change my <name> skin so…'). A skin is a look only: it never turns features on or off. Your own skins show here with Edit with your Wizard and Remove skin. Some skins also offer Mode (Dark or Light) and Background (plain, pictures, or your own image).",
+      "help": "Skins: every color plus your own skins; + New skin makes your own (name, base skin, color), which the agent can change ('change my <name> skin so…'). A skin is a look only, never features. Some add Mode (Dark/Light) and Background.",
       "controls": {
-        "Skins": "every color and your own skins in one row; + New skin adds one",
+        "Skins": "every color and your own skins; + New skin adds one",
         "Shell view": "desktop only: how this desktop is laid out, chosen per device",
         "Desks": "the classic desktop: a top bar, desks of windows",
         "AI apps": "chats in a sidebar on the left, the chat in the middle, apps on the right (like the ChatGPT and Claude apps); the standard desktop view",
@@ -178,8 +184,7 @@
       }
     },
     "selection": {
-      "help": "Text selection menu: what the menu offers when you select words in a chat (Copy, Share, Quote, Look up, Search, Select all), each on or off.",
-      "when": "Android app 0.9.7 or later",
+      "help": "Text selection menu: what it offers on selected words in a chat (Copy, Share, Quote, Look up, Search, Select all), each on or off.",
       "controls": {
         "Text selection menu": null,
         "Copy": null,
@@ -208,7 +213,7 @@
       }
     },
     "phones": {
-      "help": "Device access: connect a phone or another device (scan the QR code with the Wizard app; uses Tailscale, private and free). Your devices: the devices on your Tailscale account and whether they are online. Remove a device happens on the Tailscale website. Turn off device access disconnects this Wizard from Tailscale (asks first; chats stay).",
+      "help": "Device access: connect a phone or another device (scan the QR code with the Wizard app; Tailscale, private and free). Your devices: those on your Tailscale account, online or not; remove them on Tailscale's website. Turn off device access disconnects from Tailscale (asks first; chats stay).",
       "controls": {
         "Device access": null,
         "Your devices": null,
@@ -250,7 +255,7 @@
       }
     },
     "updates": {
-      "help": "WizardOS (server): installed version, up to date or not. Updates: Automatic installs at night, not mid-chat; Ask me waits for Install. Channel: For everyone gets releases testers used for 3 days; For testers gets every release at once and shows Try new features in Appearance. A ready update shows Install at the top of Settings. Inside Wizard for Mac a Wizard for Mac group follows: the Mac app's own version, up to date or not, Check for updates, a new version downloading, Update and restart once it is ready (never while recording), or Download when a release needs a new download from the website.",
+      "help": "WizardOS (server): version and status. Updates: Automatic installs at night, not mid-chat; Ask me waits for Install. Channel: For everyone (tested 3 days) or For testers (every release + Try new features). A ready update shows Install atop Settings. Wizard for Mac: its version, Check for updates, Update and restart, Download.",
       "controls": {
         "WizardOS (server) {version}": "the installed server version",
         "Updates": null,
@@ -263,7 +268,7 @@
       }
     },
     "wizard": {
-      "help": "Wizard: whether this device is connected (Connected, Connecting…, Sign-in needed) and its address; interface and server update separately. Technical details shows the interface revision. Gestures & help: How Wizard works (phone) or the keys guide (desktop). On Android also Recording, Reply notifications and the app's version (tap it to update).",
+      "help": "Wizard: whether this device is connected and its address; interface and server update separately. Technical details: the interface revision. Gestures & help: How Wizard works (phone) or the keys guide (desktop). On Android also Recording, Reply notifications and the app's version.",
       "controls": {
         "Wizard": null,
         "Connected": "this device's connection to your Wizard",
@@ -299,7 +304,7 @@
       }
     },
     "assistant": {
-      "help": "Assistant: Wizard Everywhere puts a floating Wizard button over your other apps (tap to talk, drag to move; Android asks to let Wizard display over other apps); Voice typing & screenshots lets the orb type into any app; Side button: hold the phone's side button to talk, even when locked.",
+      "help": "Assistant: Wizard Everywhere puts a floating Wizard button over your other apps (tap to talk, drag to move; Android asks to let it display over apps); Voice typing & screenshots lets the orb type into any app; Side button: hold it to talk, even when locked.",
       "when": "Android app",
       "controls": {
         "Assistant": null,
@@ -320,128 +325,189 @@
       "when": "Android app"
     },
     "try-features": {
-      "help": "Try new features: unfinished features you can switch on to try, A to Z, each labelled with who made it.",
+      "help": "Try new features: unfinished features to try, A to Z.",
       "controls": {
         "Try new features": "the feature switches, see Feature switches below"
       }
     }
   },
   "switches": {
+    "wizard/settings-home": {
+      "help": "Plain Settings pages; Home shows the cards you pin.",
+      "where": "Settings › Try new features › Settings pages and Home cards"
+    },
     "miguel/send-and-go": {
       "where": "Settings › Try new features › Send and go"
     },
     "miguel/snooze-someday": {
+      "help": "Snooze parks a thread at the bottom of Ready.",
       "where": "Settings › Try new features › One-tap Snooze · bottom of Ready"
     },
     "miguel/machines-home": {
       "where": "Settings › Try new features › Machines on Home"
     },
-    "miguel/archive-top": {
-      "where": "Settings › Try new features › Archive on top"
-    },
     "miguel/reply-summary": {
-      "where": "Settings › Try new features › Short answer first; its options show under it when on"
+      "help": "A long reply shows its one-line answer first; tap for all. Options (start collapsed, length) show under it.",
+      "where": "Settings › Try new features › Short answer first"
     },
     "miguel/now-playing": {
+      "help": "Bars on a playing app's icon; tap to pause. Option+P pauses or plays on desktop.",
       "where": "Settings › Try new features › Now playing"
     },
     "miguel/calm-offline": {
+      "help": "The offline card: one dotted path, one next step, Check again.",
       "where": "Settings › Try new features › Calm offline card"
     },
     "wizard/failure-reason": {
       "where": "Settings › Try new features › Why a reply failed"
     },
     "wizard/update-bug-reports": {
+      "help": "A failed update files a bug for the team; your notification says so.",
       "where": "Settings › Try new features › Tell the team about failed updates"
     },
     "wizard/link-token-repair": {
-      "help": "If the agent's app tools fail (unauthorized), `wizard link` restores the box's token; `wizard doctor` checks it.",
+      "help": "Failing app tools: `wizard link` restores the token; `wizard doctor` checks it.",
       "where": "Settings › Try new features › Repair the agent's Wizard connection"
     },
     "wizard/unified-inbox": {
       "where": "Settings › Chats & app screens › Notifications › Notifications in Chats (on for everyone)"
     },
     "miguel/ai-apps": {
-      "help": "The AI apps view: chats in a left sidebar that folds to a slim rail, the chat in a centred column, your apps in a right column; an app opens beside the chat.",
+      "help": "AI apps view: chats in a left sidebar (folds to a rail), the chat centred, apps on the right.",
       "where": "desktop: Settings › Appearance › Shell view › AI apps (the standard desktop view; Desks is the other choice)",
       "when": "desktop only"
     },
-    "wizard/assist-agent-note": {
-      "help": "Android app: the side button opens Messenger's Agent chat for a note instead of a new Wizard chat.",
-      "where": "Settings › Try new features › Side button opens the Agent chat"
+    "wizard/archive-hold": {
+      "help": "Back on your send or an agent post.",
+      "where": "Settings › Try new features › Archive stays archived"
     },
-    "wizard/get-set-up": {
-      "help": "Setup lists optional accounts to connect.",
-      "where": "Settings › Try new features › Get set up list in Setup"
+    "wizard/header-actions": {
+      "help": "In an open chat's top right.",
+      "where": "Settings › Try new features › Archive and Snooze at the top"
     },
-    "wizard/catch-up-sent": {
-      "help": "Catch me up clears finished Sent chats, any age.",
-      "where": "Settings › Try new features › Catch me up clears Sent"
+    "wizard/attention-votes": {
+      "help": "A vote, not an action.",
+      "where": "Settings › Try new features › Didn't need me tap"
     },
-    "wizard/result-reader": {
-      "help": "A private model files each finished background task.",
-      "where": "Settings › Try new features › Result reader"
+    "wizard/message-menu": {
+      "help": "Hold a message: Copy, Share, Reply.",
+      "where": "Settings › Try new features › Message menu on long-press"
     },
-    "wizard/new-chat-chips": {
-      "help": "A new chat shows Catch me up, What's waiting on me and Plan my day above the message box; one tap sends it.",
-      "where": "Settings › Try new features › New chat quick links"
+    "wizard/reply-shortcuts": {
+      "help": "Quick asks under selected words.",
+      "where": "Settings › Try new features › Reply shortcuts"
+    },
+    "wizard/single-agent-names": {
+      "help": "One agent: chats show no agent name.",
+      "where": "Settings › Try new features › No agent name on chats when you have one agent"
+    },
+    "wizard/tg-sizing": {
+      "help": "TG sizes and bubbles.",
+      "where": "Settings › Try new features › Chats sized like TG style"
+    },
+    "wizard/chat-avatars": {
+      "help": "Each chat shows an emoji for its subject.",
+      "where": "Settings › Try new features › Subject avatars in Chats"
+    },
+    "wizard/matched-chats": {
+      "help": "Both chat apps share one look.",
+      "where": "Settings › Try new features › Chats and Messenger as a matched pair"
+    },
+    "wizard/desktop-dials": {
+      "help": "Desktop: dock edge, pinned chats.",
+      "where": "Settings › Appearance › Dock position"
+    },
+    "wizard/chats-messenger-view": {
+      "help": "Desktop: a third view, Chats left, Messenger right.",
+      "where": "Settings › Appearance › Shell view › Chats + Messenger"
+    },
+    "wizard/reply-card": {
+      "help": "Long replies open with one card: Needs you, full summary, one Mark done, Show more.",
+      "where": "Settings › Try new features › One reply card"
+    },
+    "wizard/top-tabs": {
+      "help": "Inbox, Sent and Tags tabs on top.",
+      "where": "Settings › Try new features › Chats tabs at the top"
+    },
+    "wizard/working-in-sent": {
+      "help": "A working chat waits in Sent, not Inbox.",
+      "where": "Settings › Try new features › Working chats wait in Sent"
+    },
+    "wizard/link-peek": {
+      "help": "Desktop: a reply's link waits on a card at the right.",
+      "where": "Settings › Try new features › Links wait for a tap"
+    },
+    "wizard/inbox-once": {
+      "help": "With tabs on top, Inbox shows once.",
+      "where": "Settings › Try new features › Inbox once"
+    },
+    "wizard/tags-when-added": {
+      "help": "Tags tab once you add a tag.",
+      "where": "Settings › Try new features › Tags only once you add one"
+    },
+    "wizard/ai-chats": {
+      "help": "A one-row Chats header.",
+      "where": "Settings › Try new features › AI chats"
+    },
+    "wizard/twin-chats": {
+      "help": "Twin chat headers, no X.",
+      "where": "Settings › Try new features › Twin chats"
+    },
+    "wizard/desktop-link-back": {
+      "help": "Desktop: ‹ back to the linked-from thread.",
+      "where": "Settings › Try new features › Back to the thread you came from"
+    },
+    "wizard/phone-bar-capsule": {
+      "help": "Phone: tab capsule.",
+      "where": "Settings › Try new features › Selected tab capsule"
+    },
+    "wizard/link-apps": {
+      "help": "Phone only.",
+      "where": "Settings › Try new features › Links in Apps"
+    },
+    "wizard/phone-chat-bar": {
+      "help": "Phone: no titles.",
+      "where": "Settings › Try new features › AI and Humans bar"
+    },
+    "wizard/os-check-updates": {
+      "help": "Looks for a WizardOS update now.",
+      "where": "Settings › Try new features › Check for updates"
+    },
+    "wizard/search-icon": {
+      "help": "Search is an icon.",
+      "where": "Settings › Try new features › Search icon"
+    },
+    "wizard/feature-groups": {
+      "help": "Groups this list by area and app.",
+      "where": "Settings › Try new features › Try new features in groups"
+    },
+    "wizard/reply-card-buttons": {
+      "help": "Quick reply buttons show under a folded reply's summary.",
+      "where": "Settings › Try new features › Reply buttons on the folded reply"
+    },
+    "wizard/reply-card-swap": {
+      "help": "A long reply shows its summary card or full reply, never both.",
+      "where": "Settings › Try new features › Summary or full reply"
+    },
+    "wizard/feature-counts-privacy": {
+      "help": "Share feature counts moves to Settings › Privacy.",
+      "where": "Settings › Try new features › Share feature counts in Privacy"
     },
     "wizard/auto-tags": {
       "help": "Chats are tagged from what they are about; a channel's What goes here… edits its list.",
       "where": "Settings › Try new features › Automatic chat tags"
     },
-    "wizard/first-chat-goals": {
-      "help": "Five picks, then a first win.",
-      "where": "Settings › Try new features › Five-choice first chat"
-    },
     "wizard/private-first-setup": {
-      "help": "New installs start private: Welcome leads with Tinfoil; Claude and ChatGPT are optional extras.",
+      "help": "New installs start private with Tinfoil; Claude and ChatGPT optional.",
       "where": "Settings › Try new features › Private first setup"
     },
-    "wizard/reply-buttons": {
-      "help": "Tap-to-answer buttons in agent replies.",
-      "where": "Settings › Try new features › Tap to answer in replies"
-    },
     "wizard/reply-actions": {
-      "help": "Reply buttons that tick something off in an app (a checklist step) with no agent reply; a failure shows Retry.",
+      "help": "Reply buttons tick off app steps; a failure shows Retry.",
       "where": "Settings › Try new features › Buttons that tick things off in apps"
-    },
-    "wizard/pin-instant-open": {
-      "help": "Android: pinned app icons open at once on their last screen.",
-      "where": "Settings › Try new features › Instant home-screen apps"
-    },
-    "wizard/phone-recovery-mode": {
-      "help": "Android: a frozen start reopens in recovery mode.",
-      "where": "Settings › Try new features › Phone recovery mode"
-    },
-    "wizard/phone-push": {
-      "help": "Android app, with Phone notifications per app on: app notifications reach the phone within seconds, even locked (one Tailscale connection, no Google).",
-      "where": "Settings › Try new features › Instant phone notifications"
-    },
-    "wizard/phone-chat-replies": {
-      "help": "Android app: your agent's chat replies reach the phone as Notifications items under Chats; tap opens the chat.",
-      "where": "Settings › Try new features › Chat replies as Chats notifications"
-    },
-    "wizard/lock-screen-player": {
-      "help": "Android and iPhone: Music and Podcasts play through the phone's media player (lock screen, Control Center, headset buttons), and keep playing locked.",
-      "where": "Settings › Try new features › Phone media player for Music and Podcasts"
-    },
-    "wizard/inbox-pin-top": {
-      "help": "Pin threads on top.",
-      "where": "Settings › Try new features › Inbox: pin threads to the top"
     },
     "wizard/smart-inbox": {
       "help": "Inbox: only what blocks you.",
       "where": "Settings › Try new features › Smart inbox: only what needs you"
-    },
-    "wizard/apps-panel": {
-      "help": "On the phone, tapping Apps opens a slim Favorites panel (search, Favorites, Recent with an x to take an app off) and holding Apps shows nine big bubbles of your recent apps: slide onto one and let go. With an app in front, swipe the bar sideways to step through Recent.",
-      "where": "Settings › Try new features › Phone Apps tile: Favorites panel and quick switcher",
-      "when": "phone only"
-    },
-    "wizard/app-picker-store-search": {
-      "help": "Add an app's search also finds App Store apps.",
-      "where": "Settings › Try new features › Add an app: search the App Store too"
     },
     "wizard/desktop-bottom-bar": {
       "help": "Apps bar at the bottom on any width.",
@@ -451,17 +517,49 @@
       "help": "Sends features you tried and your thumbs, plus a random box id.",
       "where": "Settings › Try new features › Share feature counts"
     },
-    "wizard/feature-counts-ask": {
-      "help": "Shared only after you say Share.",
-      "where": "Settings › Try new features › Ask before sharing feature counts"
+    "wizard/human-handoff": {
+      "where": "Settings › Try new features › Agent does Google setup",
+      "help": "You sign in on your phone."
     },
-    "wizard/install-agent-builds": {
-      "help": "Apps I build install with one tap.",
-      "where": "Settings › Try new features › Install apps your agent builds"
+    "wizard/hermes-promotion-updates": {
+      "help": "Agent engine follows.",
+      "where": "Settings › Try new features › Approved Hermes on update"
     },
-    "wizard/backup-health": {
-      "help": "Resources shows your backup's health.",
-      "where": "Settings › Try new features › Backup health in Resources"
+    "wizard/update-hold-open": {
+      "help": "Update banner opens it.",
+      "where": "Settings › Try new features › Open the holding app"
+    },
+    "wizard/attention-triage": {
+      "help": "Hourly ping, urgent only between.",
+      "where": "Settings › Try new features › Inbox: the 3 things that matter now"
+    },
+    "wizard/tg-list-header": {
+      "help": "Catch me up, Archived, search up top.",
+      "where": "Settings › Try new features › Chats header like TG style"
+    },
+    "wizard/filter-menu": {
+      "help": "Sort and Archived move to Filter.",
+      "where": "Settings › Try new features › Sort and Archived in the filter menu"
+    },
+    "wizard/mark-done-archives": {
+      "help": "Archives when nothing else waits; tells the agent.",
+      "where": "Settings › Try new features › Mark done finishes it"
+    },
+    "wizard/thread-no-bar": {
+      "help": "Chat fills the phone.",
+      "where": "Settings › Try new features › Hide the bottom bar in an open chat"
+    },
+    "wizard/chats-home-icon": {
+      "help": "Chats gets its own phone icon.",
+      "where": "Settings › Try new features › Chats on its own home-screen icon"
+    },
+    "wizard/lazy-desk-frames": {
+      "help": "Apps load once their desk shows.",
+      "where": "Settings › Try new features › Load apps when their desk is shown"
+    },
+    "wizard/app-mic-loan": {
+      "help": "Apps use the mic while a meeting records.",
+      "where": "Settings › Try new features › Apps can borrow the meeting mic"
     }
   },
   "screenOrder": [
@@ -496,11 +594,11 @@
       "name": "Home",
       "help": "The start screen: what's Working and Ready, the Resources bars (server and AI accounts), your apps.",
       "desktop": "AI apps view: close the open chat (✕, Esc or ⌥`) to get the empty Home with the message box, the orb and your pinned apps; Desks view: the house at the left of the top bar (⌥`)",
-      "phone": "Home in the bottom bar (Home, Chats, orb, Messenger, Apps); the gear at its top right opens Settings. Hold the Messenger tile to pin another app there; a sideways swipe on the Apps tile flips between your last two apps"
+      "phone": "Home in the bottom bar (Home, Chats, orb, Messenger, Apps). Hold the Messenger tile to pin another app there; a sideways swipe on the Apps tile flips between your last two apps"
     },
     "view:chats": {
       "name": "Chats",
-      "help": "All your conversations with the agent, in sections: Errors, Working, Saved, Ready, Yesterday, Past week, Snoozed, Archive (By day), or Working, Ready, Snoozed, Archive (By status; chosen in the Filter sheet). The title bar names the bottom tab (Inbox with its count, Tags or Sent), with Search and Filter as icons; the sort (Newest first, Oldest first, Needs you first) is in the Filter sheet. + New chat. Long-press or right-click a chat for Pin, Rename, Mark unread, Snooze, Archive / Restore.",
+      "help": "Agent chats: Working, Inbox, Snoozed, Archived. The title names the view (Inbox and its count, Tags, Sent; tap to switch); Search and Filter icons, sort in Filter. + New chat. Hold or right-click a chat for Pin, Rename, Mark unread, Snooze, Archive / Restore.",
       "desktop": "AI apps view: the chats sidebar on the left (search ⌥K, + New chat ⌥N); Desks view: the Inbox count in the top bar (⌥I)",
       "phone": "Chats in the bottom bar, or hold the orb and say 'chats'"
     },
@@ -534,7 +632,7 @@
     },
     "chats:archive": {
       "name": "Chats › Archive",
-      "help": "Chats you archived (or done notifications); Restore brings one back. Archive on top moves it first."
+      "help": "Chats you archived (or done notifications); Restore brings one back. Archive is always the last section."
     },
     "chats:drafts": {
       "name": "Chats › Drafts",
@@ -554,7 +652,7 @@
     },
     "view:install": {
       "name": "App Store install link",
-      "help": "A link that opens one app's page in the App Store to install it."
+      "help": "A link that opens one app's page in the App Store to install it; an app your agent built opens an Install sheet."
     },
     "view:agents": {
       "name": "Agents",
@@ -590,7 +688,7 @@
     },
     "layout:ai-apps": {
       "name": "AI apps view (desktop)",
-      "help": "The standard desktop. Left: the chats sidebar (Wizard switcher, search ⌥K, ◫ folds it ⌥L, Settings cog, + New chat below). Middle: the open chat, message box, model and orb. Right: the Apps column (pinned apps, open apps, + Add an app, Tidy). ⌥1–⌥0 pick an app, ⌥W closes, ⌥R folds the column, ⌥H hides both sides. Sidebar sort: Settings › Chats & app screens."
+      "help": "Standard desktop. Left: chats sidebar (Wizard switcher, search ⌥K, ◫ folds it ⌥L, Settings cog, + New chat). Middle: open chat, message box, model, orb. Right: Apps column (pinned, open, + Add an app, Tidy). ⌥1–⌥0 pick an app, ⌥W closes, ⌥R folds the column, ⌥H hides both sides."
     },
     "layout:apps": {
       "name": "Apps view",
@@ -632,17 +730,17 @@
     },
     {
       "name": "My skin",
-      "help": "Your own skin, made with + New skin in Settings › Appearance › Skin; ask the agent to change it ('make my chat text a little bigger')."
+      "help": "Your own skin, made with + New skin in Settings › Appearance › Skins; ask the agent to change it ('make my chat text a little bigger')."
     }
   ],
   "howTo": {
     "Turn on a new feature (or get them first)?": "Settings › About & updates › Channel › For testers (if not already), then Settings › Try new features › the feature's switch.",
-    "Turn on Channels?": "Nothing to turn on any more: open Chats and tap Tags in the tabs at the bottom (Inbox · Tags · Sent); your channels and General are listed there. (A box whose Agent Service has no Sent log shows Channels / Activity tabs at the top instead.)",
+    "Turn on Channels?": "Nothing to turn on: in Chats tap Tags (Inbox · Tags · Sent); your channels and General are there. (Older boxes: Channels / Activity tabs at the top.)",
     "Make Wizard update automatically?": "Settings › About & updates › Updates › Automatic (installs overnight, never during a chat). For apps: Settings › About & updates › Apps › Automatic (checks and updates apps every hour).",
-    "Is my Mac app (Wizard for Mac) up to date?": "Inside Wizard for Mac: Settings › About & updates › Wizard for Mac shows its version and Up to date, or the new version downloading; Check for updates looks now, Update and restart installs a ready one, Download gets a release that needs a new download. Not shown in a browser or on the phone.",
+    "Is my Mac app (Wizard for Mac) up to date?": "Inside Wizard for Mac: Settings › About & updates › Wizard for Mac shows its version and Up to date, or the new version downloading; Check for updates looks now, Update and restart installs a ready one, Download fetches a full new release. Not shown in a browser or on the phone.",
     "Update now?": "When an update is ready, the card at the top of Settings shows Install (or Install now); tap it. 'Interface updated · Reload' just reloads the screen.",
     "Use Wizard on my phone?": "Settings › Phones & devices: scan the QR code with the Wizard phone app (needs Tailscale; the page walks you through it).",
-    "Change the look?": "Settings › Appearance › Skin and Colors; + New skin to make your own.",
+    "Change the look?": "Settings › Appearance › Skins; + New skin to make your own.",
     "Switch the desktop layout?": "Settings › Appearance › Shell view: AI apps (standard) or Desks.",
     "Get alerts in Chats or as badges?": "Settings › Notifications, per app; Notifications in Chats (Settings › Chats & app screens) must be on for Chats.",
     "Find a message that didn't send?": "Settings › Unsent & recovered.",
@@ -653,16 +751,34 @@
     "Why would I want private AI?": "Claude and ChatGPT keep what you send on their servers; private AI runs in sealed hardware (Tinfoil) that nobody else, not even us, can see into. Settings › Privacy › Why it matters."
   },
   "retired": {
-    "Install sheet recommends private AI": "on for everyone, nothing to turn on: installing an app that holds personal data on a Wizard with no private agent shows a Private AI recommended card with Set up private AI, Use Claude (your standard AI) for now and Why it matters.",
-    "Agent access under the browser boundary": "on for everyone, nothing to turn on: with the browser boundary on, Connected accounts' Agent access screen shows which agents may use each account app, and a tap there changes it.",
-    "Channels in Chats": "on for everyone now, nothing to turn on: open Chats and use the tabs at the bottom: Inbox (what needs you), Tags (your channels) and Sent. Tags lists your Spaces one per line, plus General; open one to see its chats as posts with a reply line.",
+    "Catch me up clears Sent": "on for everyone, any age.",
+    "Archive on top": "removed: Archive is always the last Chats section.",
+    "Side button opens the Agent chat": "removed: the side button starts a new Wizard chat.",
+    "Phone media player": "on for everyone: Music and Podcasts play through the phone's lock-screen player.",
+    "Chat replies as Chats notifications": "on for everyone: Android chat replies come under Chats; tap opens the chat.",
+    "New chat quick links": "on for everyone: a new chat shows Catch me up, What's waiting on me and Plan my day; one tap sends it.",
+    "Phone Apps panel": "on for everyone: tap Apps for Favorites and Recent, hold it for nine bubbles.",
+    "Pin to top": "on for everyone: pins stay first in Inbox.",
+    "Get set up list in Setup": "on for everyone: Setup lists optional accounts to connect.",
+    "Reply buttons": "on for everyone: a tap answers.",
+    "Five-choice first chat": "on for everyone: a first chat opens with five choices to tap.",
+    "Backup health in Resources": "on for everyone: Home › Resources › Health.",
+    "Ask before sharing feature counts": "on for everyone: Share feature counts stays off until you tap Share on a prompt naming what is sent; it opens on your first thumb.",
+    "Add an app: search the App Store too": "on for everyone: on the AI apps desktop, typing in Add an app (the Apps column's +, or ⌥A) also lists App Store apps you lack, each with Get.",
+    "Result reader": "on for everyone: a private model reads how each finished background task ended and files it in the inbox (waiting on you, a result, or a quiet note); the agent's status line is only a hint.",
+    "Install sheet recommends private AI": "on for everyone: installing an app that holds personal data on a Wizard with no private agent shows a Private AI recommended card with Set up private AI, Use Claude (your standard AI) for now and Why it matters.",
+    "Agent access under the browser boundary": "on for everyone: with the browser boundary on, Connected accounts' Agent access screen shows which agents may use each account app, and a tap there changes it.",
+    "Channels in Chats": "on for everyone: Chats has Inbox (what needs you), Tags (your channels) and Sent. Open a tag to see its chats as posts with a reply line.",
     "Thread tracker": "retired: Needs you now shows in the thread itself, on the reply that needs the owner (with Mark done), and in Inbox; Reply works on any message.",
-    "Stop write loops": "on for everyone, nothing to turn on: an identical save within 10 s is not resent, and over 20 saves a minute to one place pauses.",
+    "Stop write loops": "on for everyone: an identical save within 10 s is not resent, and over 20 saves a minute to one place pauses.",
     "Apps in Updates": "on for everyone: Settings › About & updates › Apps.",
-    "Shorter app updates": "on for everyone, nothing to turn on: an app update stops the app once, for seconds.",
-    "Wizard for Mac in About & updates": "on for everyone, nothing to turn on: inside Wizard for Mac, Settings › About & updates shows a Wizard for Mac group under WizardOS.",
+    "Shorter app updates": "on for everyone: an app update stops the app once, for seconds.",
+    "Wizard for Mac in About & updates": "on for everyone: in Wizard for Mac, About & updates has a Wizard for Mac group.",
     "Reply to Telegram and Slack chats": "on for everyone: reply in Chats to a chat started on Telegram or Slack; it goes through that app's own connection and shows there too.",
     "Models from your connectors": "removed: the model menu in Chats lists the models of every AI connection you connected.",
-    "One UI icon count": "on for everyone, nothing to turn on: in the Android app, the Messenger home-screen icon, its widget and the Unread notification show the exact unread count (up to 999, then 999+) in a One UI-style orange-red badge at the icon's top-right corner."
+    "One UI icon count": "on for everyone: the Android Messenger icon, widget and Unread notification show the exact unread count (999+ max) in a One UI-style badge.",
+    "Instant home-screen apps": "on for everyone: Android home-screen app icons open at once on their last screen, without Connecting.",
+    "Instant phone notifications": "on for everyone: Android app notifications arrive within seconds, even locked.",
+    "Phone recovery mode": "on for everyone: Android, after a frozen start."
   }
 }

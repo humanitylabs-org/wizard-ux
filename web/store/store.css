@@ -224,3 +224,6 @@ html[data-color-scheme="light"] .src-list dd b { color: var(--ink); }
 @keyframes gh-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .gh-spin { animation: none; } }
 @media (min-width: 720px) { .gh-panel { max-width: 560px; } }
+/* Install sheet for an app the owner's agent built (store-build.js, wizard-app-manager issue 997). */
+.build-acts { display:flex; flex-wrap:wrap; align-items:center; gap:12px; margin-top:20px; }
+.build-acts .mc-btn.alt { min-height:44px; padding:10px 18px; border:1px solid var(--wz-border,currentColor); border-radius:999px; background:transparent; color:var(--wz-text,inherit); font:inherit; cursor:pointer; }

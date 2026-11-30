@@ -334,9 +334,13 @@ function sentNoAnswer(r) {
   return !t || TAPS.test(t) || ackOnly(t);
 }
 const reminderSet = r => r?.route === 'reminder' || r?.wouldRoute === 'reminder' || REMIND.test(String(r?.text || ''));
-function smartPlace(s, rows, { needs, working, pinned = () => false }) {
+/* Attention votes move the thread (wizard-ux issue 2182, switch wizard/attention-votes): vote(s) is where the owner's
+ * vote on the thread's last agent reply puts it ('inbox' / 'sent', '' for none). It wins over the rest of the rule
+ * (needs you, check, answers to his words); a failed run, an approval or a run going are news after the vote. */
+function smartPlace(s, rows, { needs, working, pinned = () => false, vote = () => '' }) {
   if (inboxFailed(s) || ['waiting_for_approval', 'unknown'].includes(s?.status)) return 'inbox';
   if (working(s)) return 'sent';
+  const voted = vote(s); if (voted === 'inbox' || voted === 'sent') return voted;
   if (needs(s)) return 'inbox';
   // Issue 1977: a check ask waits on his judgment: Inbox (green, not amber; still in catch me up).
   if (s?.attention?.state === 'check' && !silentReply(s)) return 'inbox';
@@ -352,8 +356,8 @@ function smartPlace(s, rows, { needs, working, pinned = () => false }) {
   if (sentNoAnswer(last) || reminderSet(last) || ['dump', 'command'].includes(last.route)) return 'sent';
   return 'inbox';
 }
-function placeOf(s, rows, { needs = () => false, working = () => false, smart = false, pinned = () => false } = {}) {
-  if (smart) return smartPlace(s, rows, { needs, working, pinned });
+function placeOf(s, rows, { needs = () => false, working = () => false, smart = false, pinned = () => false, vote = () => '' } = {}) {
+  if (smart) return smartPlace(s, rows, { needs, working, pinned, vote });
   return 'inbox'; // issue 1962: no triage with Smart inbox off
 }
 /** Sent rows by the thread they ran in: Map thread id → rows. Pure. */
@@ -368,11 +372,12 @@ const sentShown = (rows, inboxIds) => (rows || []).filter(r => !(r?.thread && in
  * same threads as the inbox ... The same thread moves to the sent box or the inbox, depending on whether it needs my
  * attention."). The Sent log's sends, one group per thread they ran in (a background send with no thread yet: its task
  * record, else the send alone), newest first. A group whose thread (or record) Inbox shows is left out, and so is an
- * archived or snoozed thread, so a thread is never in both lists. `session(id)` the shell's row for a thread (or null),
- * `working(s)` whether that thread runs, `at(s)` its list time in ms. Each group: { key, thread, record, sends (newest
+ * archived or snoozed thread, so a thread is never in both lists (also one the list never loaded, by the Sent row's
+ * threadArchived / threadHidden, issue 2187). `session(id)` the shell's row for a thread (or null),
+ * `working(s)` whether that thread runs, `at(s)` its list time in ms, `main(s)` whether a row is the main agent's. Each group: { key, thread, record, sends (newest
  * first), session, at, working }. Pure. */
 const SENT_RUNNING = new Set(['running', 'routing']);
-function sentThreads(rows, inboxIds, { session = () => null, working = () => false, at = () => 0 } = {}) {
+function sentThreads(rows, inboxIds, { session = () => null, working = () => false, at = () => 0, main = () => true } = {}) {
   const by = new Map();
   for (const r of rows || []) {
     if (!r || typeof r.id !== 'string') continue;
@@ -386,6 +391,13 @@ function sentThreads(rows, inboxIds, { session = () => null, working = () => fal
     const s = g.thread ? session(g.thread) || null : null;
     if (s && (s.archived || deferred(s))) continue;
     g.sends.sort((a, b) => (Number(b.at) || 0) - (Number(a.at) || 0));
+    // Issue 2187: a thread the shell has no row for (archived past the newest 50 the list loads, or a helper's hidden
+    // worker) is left out when the box marks it archived, or hidden once its send no longer runs (a running
+    // background task stays under Working). The shell's own main-agent row wins: it knows a restore or archive first.
+    // The box marks only main-agent threads, so a routed agent's row with the same id never overrides a mark.
+    const own = !!s && main(s);
+    if (!own && g.sends.some(r => r.threadArchived)) continue;
+    if ((own ? s.hidden : g.sends.some(r => r.threadHidden)) && !SENT_RUNNING.has(g.sends[0].state)) continue;
     g.session = s;
     g.at = Math.max(Number(g.sends[0].at) || 0, s ? Number(at(s)) || 0 : 0);
     g.working = SENT_RUNNING.has(g.sends[0].state) || (!!s && !!working(s));
@@ -410,7 +422,7 @@ function activityGroups(groups, { needs, unread, at }, { order = 'newest', inbox
   // Inbox or Sent (issue 1829): a thread placeOf puts in Sent is not in Inbox (a run he started is in Sent › Working).
   // place = { sent: sentIndex(Sent rows), quiet(s), held(s) }, from the shell; without it no thread has a Sent row.
   const workIds = new Set((groups.working || []).map(s => s?.id));
-  const placeFacts = { needs, quiet: s => !!(place?.quiet || inbox?.quiet)?.(s), working: s => workIds.has(s?.id), smart: !!place?.smart, pinned: s => !!place?.pinned?.(s) }; // smart: issue 1883; pinned: 1927
+  const placeFacts = { needs, quiet: s => !!(place?.quiet || inbox?.quiet)?.(s), working: s => workIds.has(s?.id), smart: !!place?.smart, pinned: s => !!place?.pinned?.(s), vote: s => place?.vote?.(s) || '' }; // smart: issue 1883; pinned: 1927; vote: 2182
   const inInbox = s => placeOf(s, place?.sent?.get?.(s.id), placeFacts) === 'inbox';
   const held = s => !!place?.held?.(s);
   // Working on top, then Inbox (issue 1810): a running thread placeOf keeps out of Sent (no Sent row names it: one the
@@ -425,7 +437,7 @@ function activityGroups(groups, { needs, unread, at }, { order = 'newest', inbox
   // Inbox rows (issue 1779): inbox = { quiet(s), pin(s) → 0 or its pin rank }. Ready is the Inbox: what inboxWants keeps
   // and placeOf puts in Inbox, pinned rows first. No Recent.
   if (inbox) {
-    // Pin to top (issue 1887, switch wizard/inbox-pin-top): inbox.top(s) is true for a thread in the owner's pin list.
+    // Pin to top (issue 1887, on for everyone): inbox.top(s) is true for a thread in the owner's pin list.
     // It is always in Inbox (never in Sent) and ranks above Daily; `counted` leaves out a read one that is only here
     // because of the pin, so pinning never adds to the count or the badge.
     const top = s => !!inbox.top?.(s), pin = s => Number(inbox.pin?.(s)) || 0;
@@ -434,7 +446,10 @@ function activityGroups(groups, { needs, unread, at }, { order = 'newest', inbox
     // he asked for or set up is in Inbox even when the box marked the run quiet), so here it is not read twice. With it
     // off the shell's quiet(s) is always false (live.js quietReply, issue 1962), so nothing is kept out for being quiet.
     const ibQuiet = place?.smart ? () => false : inbox.quiet;
-    const own = s => inInbox(s) && (base(s) > 0 || inboxWants(s, { needs, unread, quiet: ibQuiet }));
+    // `own` asks whether it would be in Inbox without his pin: Smart inbox's delivered-pin rule (issue 1927) is left out
+    // for a pinned-to-top thread, so a read one stays uncounted with Smart inbox on too.
+    const ownFacts = { ...placeFacts, pinned: s => !top(s) && placeFacts.pinned(s) };
+    const own = s => placeOf(s, place?.sent?.get?.(s.id), ownFacts) === 'inbox' && (base(s) > 0 || inboxWants(s, { needs, unread, quiet: ibQuiet }));
     const want = s => top(s) || inInbox(s) && (pin(s) > 0 || inboxWants(s, { needs, unread, quiet: ibQuiet }));
     const ready = [], seen = new Set(work.map(s => s.id));
     for (const s of [...rest, ...live]) {

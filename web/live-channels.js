@@ -537,6 +537,9 @@ window.WizCore.liveParts.channels = function () {
       // A reply inside a thread (wizard-ux issue 1808): did his words ask for an answer, the agent's one-line answer,
       // and quiet (it needed nothing from him, so it stayed out of Inbox).
       wantsReply: r.wants_reply !== false, answer: str(r.answer, 200), quiet: r.quiet === true,
+      // What the thread is now (wizard-ux issue 2187): the box says so, because the list holds only the newest 50
+      // archived threads and no hidden one. Sent leaves those out (WizChatsListModel.sentThreads).
+      ...(r.thread_archived === true ? { threadArchived: true } : {}), ...(r.thread_hidden === true ? { threadHidden: true } : {}),
     } : null;
     // Typed messages (wizard-agent-service issue 669, Smart inbox): how often the box's guess for a typed task matched
     // what he did, and whether typed tasks now run in the background (`on`). A box without it: null.

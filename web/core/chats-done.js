@@ -8,7 +8,7 @@
 window.WizCore = window.WizCore || {};
 window.WizCore.chatsParts = window.WizCore.chatsParts || {};
 window.WizCore.chatsParts.done = function ({ attOf, ch, CH, CHAN_PREFS_KEY, chanSeenPaint, chanStore, chanStorePrefs, elOf, esc, isWorking, LIVE, owner, paintListsNow, renderThreadNow, rowOf, scrollBox, threadOnScreen, threadViewportTop, toast, vib, W }) {
-  let chanUser, PW; // late-bound: chats.js declares these after the call, see bindLate
+  let chanUser, PW, threadAct, sendChat; // late-bound: chats.js declares these after the call, see bindLate
   /* Mark done (wizard-ux issue 1317, part of the Channels switch since issue 1358): the post and row menu clears a thread's
    * amber Needs you and green New reply in the feed, Activity and the Channels list, through the synced seen record
    * (LIVE.markHandled). It never archives or moves the thread; a later reply brings the markers back. An approval
@@ -18,14 +18,72 @@ window.WizCore.chatsParts.done = function ({ attOf, ch, CH, CHAN_PREFS_KEY, chan
   // Offered while there is a marker to clear: not handled through its newest reply yet, or marked unread again since.
   const canMarkDone = s => !!s && !!LIVE.markHandled && !isWorking(s) && !s.archived && (!handledNow(s) || !!LIVE.isNew?.(s));
   // inThread: the thread's own Mark done beside its Needs you line, also while the agent works on a plain owner message.
-  function markDone(wid, sid, inThread = false) {
+  // archive (wizard-ux issue 2183): the actions row's Mark done that stands in for Archive; it always ends archived,
+  // through Archive's own path, also when another ask still waits or the box has no done route.
+  function markDone(wid, sid, inThread = false, archive = false) {
     const s = (wid && W[owner(wid)] ? rowOf(owner(wid), sid) : null) || LIVE.session(sid);
     if (!(inThread ? !!needsAsk(s) && !!LIVE.markHandled : canMarkDone(s))) return false;
+    const fin = archive && finishOn() && typeof threadAct === 'function';
+    if (finishOn() && needsAsk(s) && typeof LIVE.markDoneEvent === 'function') return finishDone(wid, sid, s, fin);
     vib(8);
     // The row the window shows (a routed post can share its id with a main thread), as openChat's markSeen does.
     void LIVE.markHandled(s);
     paintListsNow(); chanSeenPaint(); needsRepaint(wid, sid, s);
+    if (fin) { void threadAct(wid, sid, 'done', { source: 'mark-done', sure: true }); return true; } // he just said done: no "Archive anyway?"
     toast('✓', 'Cleared', 1400);
+    return true;
+  }
+  /* Mark done finishes it (wizard-ux issue 2166, switch wizard/mark-done-archives; James, 30 Nov 2026: "mark done should
+   * probably archive the thread"). One tap: the ask's done event goes to the Agent Service (LIVE.markDoneEvent), which
+   * tells the agent on the thread's next turn (no turn starts) and sets its tracker item done. When nothing else in the
+   * thread waits on the owner (the row's status line lists no other open needs_you item) the thread is archived through
+   * Archive's own path, and its Undo also withdraws the event, so the Needs you comes back; when another ask waits, it
+   * takes this one's place and the thread stays. An approval ("Reply ship to send it") also starts the agent's turn: one
+   * owner message through the thread's own send path, as a reply-button tap ("Tapped Mark done · <ask>"). On an older
+   * Agent Service (no route) the synced handled mark keeps the ask cleared, as with the switch off. */
+  const FINISH_ID = 'wizard/mark-done-archives';
+  const finishOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(FINISH_ID); } catch (_) { return false; } };
+  // An approval is a needs-you ask whose reply word approves work: "Reply ship to send it", "Reply go and I'll start it".
+  const APPROVAL_WORD = /\b(?:reply|say|type|send|tap)\s+["'“‘]?[\p{L}\p{N}][\p{L}\p{N}-]{0,23}["'”’]?\s+(?:to|and)\s/iu;
+  const APPROVAL_ASK = /\b(?:approve|approval|go[- ]ahead|green[- ]?light|sign[- ]off)\b/iu;
+  // Never one that stops, cancels or drops work ("Reply cancel to abort the deployment"): Mark done on it only clears it.
+  const NOT_APPROVAL = /\b(?:cancel\w*|abort\w*|stop\w*|halt|drop\w*|skip\w*|decline\w*|reject\w*|undo|revert\w*|roll ?back|delete\w*|remove\w*|no|don['’]?t|never|pause\w*|hold off)\b/iu;
+  const isApproval = a => !!a && a.state === 'needs_you' && !NOT_APPROVAL.test(a.ask) && (APPROVAL_WORD.test(`${a.ask} `) || APPROVAL_ASK.test(a.ask));
+  const askNorm = v => String(v ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
+  const sameAsk = (a, b) => { const x = askNorm(a), y = askNorm(b); if (!x || !y) return false; if (x === y) return true;
+    const cut = v => v.endsWith('…') ? v.slice(0, -1).trimEnd() : ''; if ((!!cut(x) && y.startsWith(cut(x))) || (!!cut(y) && x.startsWith(cut(y)))) return true;
+    // the 140-character list clip of a long ask (no …) is the start of the item's full ask
+    const [lo, hi] = x.length <= y.length ? [x, y] : [y, x]; return lo.length >= 120 && hi.startsWith(lo); };
+  // The ask's own item and the ones that still wait after it, from the row's status line (Agent Service attention.items).
+  function askParts(a) {
+    const items = Array.isArray(a?.items) ? a.items.filter(i => i && typeof i.id === 'string' && (i.ask || i.title)) : [];
+    const mine = items.find(i => sameAsk(i.ask || i.title, a.ask)) || (items.length === 1 ? items[0] : null);
+    const rest = items.filter(i => i !== mine);
+    const next = rest.length ? { state: 'needs_you', ask: String(rest[0].ask || rest[0].title).slice(0, 140), items: rest, ...(a.subject ? { subject: a.subject } : {}) } : null;
+    return { mine, next };
+  }
+  function finishDone(wid, sid, s, archive = false) {
+    const a = needsAsk(s), { mine, next } = askParts(a), approval = isApproval(a), c = ch(wid);
+    const message = c.needsFor === sid && isFinite(c.needsAt) ? String(c.needsAt) : String(Date.parse(s.lastAssistantAt ?? '') || 'reply');
+    const id = `done-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+    vib(8);
+    const posted = LIVE.markDoneEvent(s, { id, ask: a.ask, message, ...(mine ? { item: mine.id } : {}), ...(approval ? { approval: true } : {}) }, next);
+    // An older box has no route, or the write failed: today's synced handled mark keeps the ask cleared (Undo then
+    // restores the thread only) and a failure says the agent was not told.
+    void Promise.resolve(posted).then(r => {
+      if (r?.ok) return;
+      if (!next) void LIVE.markHandled(s);
+      if (!r?.missing) toast('!', 'Couldn’t tell the agent · Mark done kept here', 3200);
+    }).catch(() => {});
+    paintListsNow(); chanSeenPaint(); needsRepaint(wid, sid, s);
+    if (approval && typeof sendChat === 'function') {
+      const agent = LIVE.ownerOf?.(s) || '', group = String(a.ask).replace(/\s+/g, ' ').trim().slice(0, 60);
+      const tap = { thread: sid, message, group, button: 'mark-done', label: 'Mark done' };
+      const text = `Tapped Mark done · ${group}\n[WIZARD_TAPS_V1]${JSON.stringify({ taps: [tap] })}[/WIZARD_TAPS_V1]`;
+      void sendChat(wid, text, 'marking an approval done', null, { sid, away: true, ...(agent ? { agent } : {}) });
+    }
+    if ((next && !archive) || typeof threadAct !== 'function') { toast('✓', next ? 'Cleared · one more waits' : 'Cleared', 1400); return true; }
+    void threadAct(wid, sid, 'done', { undo: () => LIVE.doneRelease?.(s, id), source: 'mark-done' });
     return true;
   }
   /* The one "waiting on the owner" rule with Channels on (wizard-ux issue 1360): Ready membership, the Activity row's
@@ -56,6 +114,8 @@ window.WizCore.chatsParts.done = function ({ attOf, ch, CH, CHAN_PREFS_KEY, chan
     const c = ch(wid), html = sid && sid !== '__new__' ? needsLineHtml(s) : '';
     const k = html ? turns.map(tn => !!tn.a && isFinite(tn.a.at)).lastIndexOf(true) : -1;
     if (k >= 0) { c.needsFor = sid; c.needsAt = turns[k].a.at; } else if (c.needsFor === sid) { c.needsFor = ''; c.needsAt = NaN; }
+    // The one reply card (wizard-ux issue 2064) draws this line's state and Mark done itself (chats-attach.js turnHtml).
+    c.needsCard = k >= 0 ? { state: needsAsk(s).state, done: LIVE.markHandled ? `<button type="button" class="ch-needs-done" data-chmarkdone>${MARK_DONE_SVG}Mark done</button>` : '' } : null;
     return { k, html: k >= 0 ? html : '' };
   }
   // Reply on the needs-you message (3a): handled through the reply it shows, once the owner's message is saved.
@@ -71,11 +131,14 @@ window.WizCore.chatsParts.done = function ({ attOf, ch, CH, CHAN_PREFS_KEY, chan
   function needsRepaint(wid, sid, s) {
     for (const id of Object.keys(CH)) { const x = W[id]; if (x && x.thread === sid && (id === wid || rowOf(owner(id), sid) === s)) renderThreadNow(x); }
   }
-  // Opening a thread with an open Needs you lands on that message (once per open), its amber line at the top.
+  // Opening a thread with an open Needs you lands on that message (once per open), its amber line at the top, unless the
+  // open returns to a kept reading place (issue 2092).
   function needsLand(w, nav) {
     const c = ch(w.id); if (c.needsLandNav === nav) return;
     c.needsLandNav = nav;
-    const find = () => c.readNav === nav && c.needsFor === w.thread ? elOf(w.id)?.querySelector('.ch-msgs [data-needs-line]') : null;
+    // Summary or full reply (telegram issue 80): while its reply is open the card is hidden, so it lands on the reply.
+    const cardOrMsg = n => n?.hidden && n.matches?.('.ch-rcard-swap') ? n.closest('.msg') || n : n;
+    const find = () => c.readNav === nav && c.needsFor === w.thread ? cardOrMsg(elOf(w.id)?.querySelector('.ch-msgs [data-needs-line]')) : null;
     // Lands just under the thread's header, not under it (AI review of 1331: on a phone the document scrolls and the
     // fixed header hid the line; on desktop it clipped the ask). A few frames re-check it while the layout settles.
     const place = line => {
@@ -88,7 +151,9 @@ window.WizCore.chatsParts.done = function ({ attOf, ch, CH, CHAN_PREFS_KEY, chan
       return off;
     };
     const settle = (line, n) => { if (n > 0 && line.isConnected && find() === line && Math.abs(place(line)) > 1) requestAnimationFrame(() => settle(line, n - 1)); };
-    const go = n => { const line = find();
+    // A return to a kept reading place (Archive or Back from a linked thread, a reopen) stays on the message he was
+    // reading (issue 2092); only an open with no kept place lands on the Needs you line.
+    const go = n => { if (typeof PW !== 'undefined' && PW?.keptPlace?.(w.id) === w.thread) return; const line = find();
       if (line) { place(line); requestAnimationFrame(() => settle(line, 6)); } else if (n > 0) requestAnimationFrame(() => go(n - 1)); };
     requestAnimationFrame(() => go(4));
   }
@@ -133,12 +198,13 @@ window.WizCore.chatsParts.done = function ({ attOf, ch, CH, CHAN_PREFS_KEY, chan
     };
     // A feed counts posts, never messages: each marked post once (amber over green), on screen = not counted.
     if (jumpFeed(nb)) { nb.querySelectorAll('.ch-post[data-chmark]').forEach(n => add(n, n.dataset.chmark === 'needs' ? 'needs' : 'new')); return out; }
-    nb.querySelectorAll('[data-needs-line]').forEach(n => add(n, 'needs'));
+    // a hidden reply card (wizard/reply-card-swap, telegram issue 80) counts as its open reply
+    nb.querySelectorAll('[data-needs-line]').forEach(n => add(n.hidden && n.matches?.('.ch-rcard-swap') ? n.closest('.msg') || n : n, 'needs'));
     if (w && c.jumpFor === w.thread && !Number.isNaN(c.jumpSince ?? NaN)) {
       nb.querySelectorAll('.msg.a[data-morph-key^="a"]').forEach(n => {
         const key = n.dataset.morphKey, at = +key.slice(1);
         // the message under an amber line counts once, as amber
-        if (at > c.jumpSince && !c.jumpSeen.has(key) && !n.previousElementSibling?.matches?.('[data-needs-line]')) add(n, 'new', key);
+        if (at > c.jumpSince && !c.jumpSeen.has(key) && !n.previousElementSibling?.matches?.('[data-needs-line]') && !n.querySelector('.ch-rcard[data-needs-line]')) add(n, 'new', key);
       });
     }
     return out;
@@ -239,5 +305,5 @@ window.WizCore.chatsParts.done = function ({ attOf, ch, CH, CHAN_PREFS_KEY, chan
   }
   const chanArchived = id => !!chanPrefs().archived[id];
   function setChanPrefs(p) { try { localStorage.setItem(CHAN_PREFS_KEY, JSON.stringify(p)); } catch (_) {} }
-  return { canMarkDone, chanArchived, chanNeeds, chanPrefs, handledNow, jumpGo, jumpOpened, jumpPillsHtml, MARK_DONE_SVG, markDone, needsAsk, needsLand, needsMark, needsReplied, paintFeedJump, paintJump, replyStd, setChanPrefs, bindLate: v => { if ('chanUser' in v) chanUser = v.chanUser; if ('PW' in v) PW = v.PW; } };
+  return { canMarkDone, chanArchived, chanNeeds, chanPrefs, handledNow, jumpGo, jumpOpened, jumpPillsHtml, MARK_DONE_SVG, markDone, needsAsk, needsLand, needsMark, needsReplied, paintFeedJump, paintJump, replyStd, setChanPrefs, bindLate: v => { if ('chanUser' in v) chanUser = v.chanUser; if ('PW' in v) PW = v.PW; if ('threadAct' in v) threadAct = v.threadAct; if ('sendChat' in v) sendChat = v.sendChat; } };
 };

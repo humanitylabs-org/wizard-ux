@@ -9,7 +9,7 @@
 'use strict';
 window.WizCore = window.WizCore || {};
 window.WizCore.desktopParts = window.WizCore.desktopParts || {};
-window.WizCore.desktopParts.sideview = function ({ APP, appAt, appByName, desktopVars, findApp, focused, MOD, panelWin, panelWins, quickSearch, recordReply, save, searchUrl, shownBeside, stage, talk, threadShown, toast }) {
+window.WizCore.desktopParts.sideview = function ({ APP, appAt, appByName, desktopVars, findApp, focused, MOD, panelWin, panelWins, quickSearch, recordReply, save, searchUrl, shownBeside, stage, talk, threadShown, toast, twin, twinHas, twinShown }) {
   let closeDesktop, closeWin, editUnsent, feedOpen, feedOpened, feedPane, feedPaneFor, goHome, goWs, hostedOpenable, listWin, moveWin, newWin, openApp, openAppLink, openChatsList, openPalette, openSettings, openThread, sideMain, stepDesk, syncChatsPane, toggleMono, viewContext, viewKey, VOICE, winTitle; // late-bound: desktop.js declares these after the call, see bindLate
   /* Where a layout owns the chat list (AI apps) and another look is picked as Default Chats, the main Chats window is
    * the one the layout docks in its chat column: the first desk whose front window is a Chats window (deskApps'
@@ -26,7 +26,7 @@ window.WizCore.desktopParts.sideview = function ({ APP, appAt, appByName, deskto
   // Any Chats window by id: a desk window, the sidebar's stand-in or the feed, or one of their list panes (id::list/side).
   const chatsWin = id => desktopVars.W[id] || sideWin(id) || (/::(list|side)$/.test(id) && (desktopVars.W[id.slice(0, -6)] || sideWin(id.slice(0, -6))) ? listWin(id.slice(0, -6), id.slice(-4)) : undefined);
   const CHATS = window.WizChatsHost.create({
-    ownsChatList: () => desktopVars.ownsChatList,
+    ownsChatList: w => desktopVars.ownsChatList && !twinHas(String(w?.id || '').replace(/::list$/, '')),
     // The sidebar look's taps (wizard-ux issue 1443): a thread opens in the main chat, as from a stock sidebar row.
     viewOpen: (key, sid) => { if (!viewKey(key)) return false; openThread(sid); return true; },
     viewTarget: key => (viewKey(key) ? sideMain().id : ''),
@@ -41,8 +41,9 @@ window.WizCore.desktopParts.sideview = function ({ APP, appAt, appByName, deskto
     viewContext: (id, how) => viewContext(id, how),
     // (plus the windows of any other desk a layout shows on screen beside the current one, e.g. the AI apps view's chat
     // docked beside an app panel: on screen = Chats places, saves and restores its reading spot there too)
-    visible: () => [...(desktopVars.homeOpen ? [] : desktopVars.ws[desktopVars.cur].wins), ...(desktopVars.hud?.open ? [desktopVars.hud.id] : []), ...(globalThis.WosSkinHost?.panelMode ? panelWins().map(w => w.id) : []), ...(desktopVars.homeOpen ? [] : shownBeside())],
-    front: () => desktopVars.homeOpen ? (globalThis.WosSkinHost?.panelMode && panelWin()?.id) || null : desktopVars.ws[desktopVars.cur].focus,
+    visible: () => [...(desktopVars.homeOpen ? [] : desktopVars.ws[desktopVars.cur].wins), ...(desktopVars.hud?.open ? [desktopVars.hud.id] : []), ...[twin.left, twin.right].filter(twinShown), ...(globalThis.WosSkinHost?.panelMode ? panelWins().map(w => w.id) : []), ...(desktopVars.homeOpen ? [] : shownBeside())],
+    // (a docked column with the keyboard in it is the one in front: wizard/chats-messenger-view)
+    front: () => { const t = focused(); if (t && twinHas(t.id)) return t.id; return desktopVars.homeOpen ? (globalThis.WosSkinHost?.panelMode && panelWin()?.id) || null : desktopVars.ws[desktopVars.cur].focus; },
     // Desktop readers stay on their thread through sends and state/actions; Back remains explicit.
     keepThreadOpen: true,
     // A new chat sent from the Chats window a layout docks beside an app (AI apps: Resolve this on a notification) stays

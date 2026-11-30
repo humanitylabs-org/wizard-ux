@@ -26,14 +26,14 @@ function fixture() {
  w.WosResources={get state(){return {panel:state.open==='resources'};},back(){hits.push('resources');state.open='';}};
  w.WosUpdateFlow={get panelOpen(){return state.open==='os-update';},back(){hits.push('os-update');state.open='';return 'os-update';},
   get sheetOpen(){return state.open==='os-update-sheet';},closeSheet(){hits.push('os-update-sheet');state.open='';return 'os-update-sheet';}};
- w.WizCore={status:{get state(){return {fatal:state.open==='status'};},back(){hits.push('status');state.open='';}}};
+ w.WizCore={status:{get state(){return {fatal:state.open==='status'};},back(){hits.push('status');state.open='';}},rowFit:{isOpen:()=>state.open==='row-more',close(){hits.push('row-more');state.open='';return true;}},archiveAsk:{sheet:()=>state.open==='archive-ask'?{}:null,close(){hits.push('archive-ask');state.open='';}}}; // (archive-ask: "Archive anyway?", wizard-ux issue 2179) // (row-more: the phone top row's ⋯, wizard-ux issue 2163)
  c.CH={get x(){return {sheet:state.open==='filter-sheet'};}};
  for(const [variable,name] of [['swipeOpen','row-swipe'],['spacePicker','space-picker'],['rowSheet','thread-actions']]) Object.defineProperty(c,variable,{get:()=>state.open===name});
  for(const [fn,name] of [['closeSwipe','row-swipe'],['closeSpacePicker','space-picker'],['closeFilterSheet','filter-sheet'],['closeRowSheet','thread-actions']])c[fn]=()=>{hits.push(name);state.open='';};
  c.PW={sheetOpen:()=>state.open==='chat-sheet',closeSheet(){hits.push('chat-sheet');state.open='';}};
  vm.runInContext(chats.slice(chats.indexOf('  function registerBack('),chats.indexOf('  // Put words (and already-uploaded files)')),c);
  const stack=c.escapeBack=w.WizEscapeBack.create();w.WizEscapeBack.installOwners(stack,{chats:()=>({KIT:{viewer},registerBack:c.registerBack}),links:()=>links});
- c.VOICE={get state(){return state.voice?'listen':'idle';}};c.vMode='talk';c.talk=()=>{state.voice=false;hits.push('voice-cancel');};c.dictate=c.talk;c.escStep=()=>{hits.push('surface');return '';};
+ c.VOICE={get state(){return state.voice?'listen':'idle';}};c.vMode='talk';c.talk=()=>{state.voice=false;hits.push('voice-cancel');};c.dictate=c.talk;c.escStep=()=>{hits.push('surface');return '';};c.twinBack=()=>'';
  vm.runInContext(desktop.slice(desktop.indexOf('  function desktopBack('),desktop.indexOf('  // Navigation only.')),c);
  vm.runInContext(desktop.slice(desktop.indexOf('  function onKey('),desktop.indexOf("  addEventListener('keydown', e => onKey(e), true);")),c);
  return {state,hits,stack,c,w,press:()=>c.onKey({key:'Escape',preventDefault(){},stopPropagation(){},stopImmediatePropagation(){}})};
@@ -72,7 +72,7 @@ test('phone history/native Back and desktop Escape install the identical shared 
 // The layouts' escapeOverlay hook (phoneBack.push / escapeBack.push) runs in layout-host tests (layout-host-*.test.mjs).
 
 test('enumerate EVERY registered shared Back handler: actual desktop Escape reaches each exactly once',()=>{
- const f=fixture(),expected=['welcome','orb-picker','share-wizard','pin-sheet','tour','share','lookup','selection','context','route','privacy','feature-counts-ask','setup','reminder','viewer','viewer-menu','link-menu','links','downloads','row-swipe','space-picker','filter-sheet','thread-actions','chat-sheet','status','device','update-list','resources','os-update','os-update-sheet'];
+ const f=fixture(),expected=['welcome','orb-picker','share-wizard','pin-sheet','tour','share','lookup','selection','context','route','privacy','feature-counts-ask','setup','reminder','viewer','viewer-menu','link-menu','links','downloads','row-swipe','space-picker','filter-sheet','thread-actions','chat-sheet','row-more','archive-ask','status','device','update-list','resources','os-update','os-update-sheet'];
  assert.deepEqual(Array.from(f.stack.names()).sort(),expected.sort());
  for(const name of expected) {f.state.open=name;const n=f.hits.length;f.press();assert.deepEqual(f.hits.slice(n),[name],name);}
 });

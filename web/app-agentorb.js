@@ -111,7 +111,7 @@ window.WizCore.appParts.agentorb = function ({ $, agentInfo, APP, appAt, APPS, a
       if (act === 'markdone') return !!CHATS.markDone?.(Object.keys(appVars.W).find(id => mainChats(appVars.W[id])) || '', sid); // in place (issue 1317)
       const w = showChats(); if (!w) return false;
       if (act === 'rename') { CHATS.openRenameSheet(w.id, sid); return true; }
-      CHATS.threadAct(w.id, sid, act); return true;
+      CHATS.threadAct(w.id, sid, act, { source: 'row' }); return true;
     },
     showChats: () => !!showChats(),
     newChat: () => { const w = showChats(); if (!w) return false; CHATS.openChat(w.id, '__new__'); return true; },

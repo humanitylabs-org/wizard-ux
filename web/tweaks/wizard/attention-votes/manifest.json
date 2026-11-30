@@ -1,0 +1,19 @@
+{
+  "id": "wizard/attention-votes",
+  "name": "Didn't need me tap",
+  "version": "1.0.0",
+  "author": "wizard",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "chats",
+  "issues": [
+    "humanitylabs-org/wizard-ux#2112",
+    "humanitylabs-org/wizard-agent-service#746",
+    "humanitylabs-org/wizard-ux#2182",
+    "humanitylabs-org/wizard-ux#2183"
+  ],
+  "filed_by": "James",
+  "description": "One quiet tap at the end of a chat teaches the Inbox what needs you and puts the chat where it belongs: Didn't need me under a chat in Inbox moves it to Sent, Should've notified me under one in Sent moves it to Inbox (with Smart inbox on). Nothing else changes: it is not archived, snoozed or marked read. Tap again to take it back. The move lasts until the agent replies again; your votes are saved on your Wizard and used as examples for the Inbox triage."
+}

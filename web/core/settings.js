@@ -14,7 +14,34 @@
   // Rows are plain lines split by hairlines: no boxes, no icon tiles; a second line only when it says something.
   const row = (id, title, sub) => `<button class="st-row wz-row" data-st="${esc(id)}"><span class="st-tx"><b>${esc(title)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span><span class="st-go">›</span></button>`;
   // System pages are filled by packages (WosSettings.register with page = one of these); a page with nothing on it hides.
-  const filled = id => () => [...features.values()].some(f => f.page === id && (!f.available || f.available()));
+  const filled = id => () => [...features.values()].some(f => (homeOn() ? pageOf(f) : f.page) === id && (!f.available || f.available()));
+  /* Settings pages and Home cards (wizard-ux issue 2174, switch wizard/settings-home, off by default). On: one plainly
+   * named page per thing, in Miguel's order; every setting keeps its own code and moves to its page (pageOf below);
+   * Resources and Unsent & recovered stop being pages. Off: PAGES is the list below, exactly as before. The list is
+   * swapped in place (syncPages), so the Settings view (core/settings-view.js) always reads the current one. */
+  const HOME_SWITCH = 'wizard/settings-home';
+  const homeOn = () => { try { return (document.documentElement?.dataset?.tweaks || '').split(' ').includes(HOME_SWITCH); } catch (_) { return false; } };
+  const HOME_PAGES = [
+    { id: 'appearance', title: 'Appearance' },
+    { id: 'chats', title: 'Chats' },
+    { id: 'notifications', title: 'Notifications', available: filled('notifications') },
+    { id: 'voice', title: 'Voice' },
+    { id: 'ai', title: 'AI', group: 'System', available: filled('ai') },
+    { id: 'agents', title: 'Agents', available: filled('agents'), pending: () => conn.ok === null },
+    { id: 'devices', title: 'Devices', available: filled('devices') },
+    { id: 'network', title: 'Network', group: 'System', available: filled('network') },
+    { id: 'storage', title: 'Storage', group: 'System', available: filled('storage') },
+    { id: 'backups', title: 'Backups', group: 'System', available: filled('backups') },
+    { id: 'security', title: 'Security', available: filled('security') },
+    { id: 'schedules', title: 'Schedules', available: () => !!window.WosSchedules?.available },
+    { id: 'updates', title: 'Updates' },
+    { id: 'phone', title: 'Phone', available: () => (shell() ? !!shellOrb() : android()) && filled('phone')() },
+  ];
+  // Where each of today's pages goes (a setting without its own line below follows its page), and the settings that
+  // move on their own: disk encryption to Security, Notifications in Chats to Notifications, Add a Wizard and Wizard ID
+  // to Devices. Resources' AI bars and compute bars are drawn on AI and Storage by their own features (ai-left, compute).
+  const HOME_OF_PAGE = { overview: 'network', ai: 'ai', network: 'network', storage: 'backups', appearance: 'appearance', 'try-features': 'updates', chats: 'chats', notifications: 'notifications', voice: 'voice', phones: 'devices', phone: 'phone', privacy: 'security', connections: 'agents', recovery: 'chats', usage: 'ai', schedules: 'schedules', about: 'updates' };
+  const HOME_OF_FEATURE = { 'disk-encryption': 'security', 'notifications-in-chats': 'notifications', 'saved-wizards': 'devices', 'wizard-id': 'devices', server: 'devices' };
   const PAGES = [
     { id: 'overview', title: 'Your network', group: 'System', available: filled('overview') },
     { id: 'ai', title: 'AI', group: 'System', available: filled('ai') },
@@ -45,7 +72,18 @@
     { id: 'about', title: 'About & updates' },
   ];
   const featurePages = { look: 'appearance', 'window-glass': 'appearance', 'skin-frame': 'appearance', 'chats-default': 'chats', 'own-views': 'chats', voice: 'voice', microphone: 'voice', selection: 'voice', assistant: 'phone', unsent: 'recovery', cancelled: 'recovery', usage: 'usage' };
-  const pageOf = f => f?.page != null ? PAGES.some(p => p.id === f.page) ? f.page : 'about' : featurePages[f?.id] || 'about';
+  const OLD_PAGES = PAGES.slice();
+  const oldPageOf = f => f?.page != null ? OLD_PAGES.some(p => p.id === f.page) ? f.page : 'about' : featurePages[f?.id] || 'about';
+  // A feature made for the new pages names its page in `homePage` (it is only available while the switch is on).
+  const pageOf = f => !homeOn() ? oldPageOf(f) : f?.homePage || HOME_OF_FEATURE[f?.id] || HOME_OF_PAGE[oldPageOf(f)] || 'updates';
+  let pagesOn = false;
+  function syncPages() {
+    const on = homeOn(); if (on === pagesOn) return false;
+    pagesOn = on; PAGES.splice(0, PAGES.length, ...(on ? HOME_PAGES : OLD_PAGES)); return true;
+  }
+  syncPages();
+  // The switch is painted on <html data-tweaks> by the tweak loader (also after boot): follow it, then repaint.
+  try { if (typeof MutationObserver === 'function') new MutationObserver(() => { if (syncPages()) for (const m of mounts) m.render(true); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] }); } catch (_) {}
   /* Connections is served by the App Manager behind its owner channel, on this origin; the page hosts it as is, so
    * its owner-only actions (Disconnect, Reconnect, agent access, Restore defaults) stay the App Manager's own. The tab
    * shows only once that listener answers this device (a non-owner, or a box without it, never sees an empty tab). */
@@ -79,14 +117,15 @@
   }
   // A quiet value on the right of a row, only where it tells you something at a glance; '' otherwise.
   function subtitle(id, ctx) {
+    if (homeOn()) { if (id === 'devices') id = 'phones'; else if (id === 'chats') id = 'recovery'; }
     if (id === 'phones') { const pc = phones(), v = pc?.view; if (!v) return ''; if (pc.lost) return 'Can’t check'; const n = v.phones.length; return pc.on ? (n ? `${n} ${n === 1 ? 'device' : 'devices'}` : 'On') : pc.settingUp ? 'Setting up' : v.step === 'off' ? 'Off' : ''; }
     if (id === 'appearance') return window.WosSkin ? (mySkinWorn() ? window.WosMySkin.active.name + ' · ' : '') + lookName(window.WosSkin, window.WosSkin.current) : '';
     if (id === 'phone') { if (shell()) return shellOrb()?.state.on ? 'Everywhere on' : ''; try { return JSON.parse(native()?.everywhere?.() || '{}').enabled ? 'Everywhere on' : ''; } catch (_) { return ''; } }
     if (id === 'recovery') { const n = new Set([...unsentAll(ctx), ...recovered()].map(x => x.id)).size; return n ? String(n) : ''; }
     // Resources: quiet unless something is running low (under a quarter left), then the lowest one.
-    const own = [...features.values()].find(f => f.page === id && typeof f.subtitle === 'function');
+    const own = [...features.values()].find(f => (homeOn() ? pageOf(f) : f.page) === id && typeof f.subtitle === 'function' && (!homeOn() || !f.available || f.available()));
     if (own) { try { return String(own.subtitle() || '').slice(0, 40); } catch (_) { return ''; } }
-    if (id === 'usage') { const low = window.WosResources?.lowest?.(); return low && low.left < 25 ? `${low.label} ${low.value || (100 - low.left) + '% used'}` : ''; }
+    if (id === 'usage' || (id === 'ai' && homeOn())) { const low = window.WosResources?.lowest?.(); return low && low.left < 25 ? `${low.label} ${low.value || (100 - low.left) + '% used'}` : ''; }
     return '';
   }
   // The update card (os-updates.js) sits above the list, same look in every state; nothing to do = nothing shown.
@@ -168,7 +207,8 @@
       ctx.editUnsent(it);
     }
   }
-  register({ id: 'unsent', aliases: ['unsent'], html(ctx) {
+  // With Settings pages and Home cards on (wizard-ux issue 2174) this sits inside Chats, only while something waits.
+  register({ id: 'unsent', aliases: ['unsent'], available: ctx => !homeOn() || unsentAll(ctx || {}).length > 0, html(ctx) {
     const all = unsentAll(ctx);
     return `<div class="st-group"><h4>Unsent & retained <span>${all.length || ''}</span></h4>${all.length ? all.map(it => unsentRow(it, ctx)).join('') + (all.length > 1 ? '<button class="st-wide wz-button secondary" data-ub-all="retry">Retry all</button>' : '') : '<div class="st-empty">No messages awaiting delivery on this device.</div>'}<details class="st-info"><summary aria-label="About retained messages">?</summary><p class="st-note">Held recordings are not queued. Retry all sends eligible failed/waiting messages only; held commands and unconfirmed delivery stay kept.</p></details></div>`;
   }, act(ctx, el) {
@@ -285,10 +325,21 @@
   const skinCard = (k, cur) => `<button type="button" class="skp-card" data-skinpick="${esc(k.id)}" aria-pressed="${k.id === cur}" aria-label="${esc(k.name)}">${mini(k)}<span class="skp-nm" style="${esc(faceCss(k.face))}">${esc(k.name)}</span></button>`;
   /* Tweaks are separate from color: a row of published sets to start from (Standard, Miguel's, …), then one
    * disclosure with every installed tweak as a switch. Picking a set clears the per-tweak choices. */
-  const tweakSwitches = (items, attr, busy = false, by = null) => items.map(t => `<button type="button" class="st-row tw-row" ${attr}="${esc(t.id)}" role="switch" aria-checked="${!!t.on}"${busy ? ' disabled' : ''}><span class="st-tx"><b>${esc(t.name)}</b>${by ? `<small class="tw-by">${t.where ? esc(t.where) + ' · ' : ''}by ${esc(by(t.author))}</small>` : ''}${t.description ? `<small>${esc(t.description)}</small>` : ''}</span><span class="sw ${t.on ? 'on' : ''}" aria-hidden="true"><i></i></span></button>`).join('');
+  const tweakSwitches = (items, attr, busy = false, by = null) => items.map(t => `<button type="button" class="st-row tw-row" ${attr}="${esc(t.id)}" role="switch" aria-checked="${!!t.on}"${busy ? ' disabled' : ''}><span class="st-tx"><b>${esc(t.name)}</b>${by ? `<small class="tw-by">${t.where ? esc(t.where) + ' · ' : ''}by ${esc(t.filedBy || by(t.author))}</small>` : ''}${t.description ? `<small>${esc(t.description)}</small>` : ''}</span><span class="sw ${t.on ? 'on' : ''}" aria-hidden="true"><i></i></span></button>`).join('');
   // One support predicate for both Look and New skin. Filter rows only: the
   // draft map must retain hidden other-shell defaults when it is saved.
   const shellTweaks = (items, shell) => items.filter(t => !t.view || !Array.isArray(t.shells) || t.shells.includes(shell));
+  /* Two dials instead of the Shell views (wizard-ux issue 2147, switch wizard/desktop-dials): Dock position and Pinned
+   * chats, each one tap, and the old views as one-tap starting points. Desktop only (WosExperience.dials is null elsewhere). */
+  const DOCK_NAMES = { top: 'Top', bottom: 'Bottom', left: 'Left', right: 'Right' };
+  const PIN_NAMES = { none: 'None', ai: 'AI chats on the left', messenger: 'Messenger on the right', both: 'Both' };
+  function dialsHtml(d) {
+    const radio = (attr, val, on, label) => `<button type="button" class="st-row wz-row" ${attr}="${esc(val)}" role="radio" aria-checked="${on}"><span class="st-tx"><b>${esc(label)}</b></span><span aria-hidden="true">${on ? '●' : '○'}</span></button>`;
+    const preset = d.presets.find(p => p.dock === d.dock && p.pinned === d.pinned);
+    return `<div data-desktop-dials><div class="tw-group"><h4>Dock position</h4><p class="st-hint">On this desktop. Or right-click the dock › Move to…, or drag it to an edge.</p><div role="radiogroup" aria-label="Dock position">${d.docks.map(v => radio('data-dial-dock', v, d.dock === v, DOCK_NAMES[v] || v)).join('')}</div></div>
+      <div class="tw-group"><h4>Pinned chats</h4><p class="st-hint">A pinned chat is a column beside your apps, never in the dock. ⌥L / ⌥R fold a side.</p><div role="radiogroup" aria-label="Pinned chats">${d.pins.map(v => radio('data-dial-pinned', v, d.pinned === v, PIN_NAMES[v] || v)).join('')}</div></div>
+      <div class="tw-group"><h4>Start from</h4><div class="tw-list">${d.presets.map(p => `<button type="button" class="st-row wz-row" data-dial-preset="${esc(p.id)}" aria-pressed="${preset?.id === p.id}"><span class="st-tx"><b>${esc(p.name)}</b><small>${esc(`Dock ${DOCK_NAMES[p.dock].toLowerCase()} · ${p.pinned === 'none' ? 'nothing pinned' : p.pinned === 'both' ? 'both pinned' : PIN_NAMES[p.pinned]}`)}</small></span><span aria-hidden="true">${preset?.id === p.id ? '✓' : ''}</span></button>`).join('')}</div></div></div>`;
+  }
   // part: 'look' (views only, on Look) or 'try' (the Try new features page).
   function tweakRows(S, part) {
     const E = window.WosExperience; if (!E) return '';
@@ -297,9 +348,11 @@
     if (!authorList) E.authors?.().then(list => { authorList = list; for (const m of mounts) m.render(); }, () => {});
     const name = who => (authorList || []).find(a => a.id === who)?.name || who;
     // Release-wide features are ordinary settings on their own pages (settingRow below), never tweaks.
-    const exp = s.tweaks.filter(t => !t.builtin && !(E.desktopViews?.length && t.layout));
+    // Share feature counts lives in Settings › Privacy while wizard/feature-counts-privacy is on (wizard-ux issue 2053).
+    const moved = typeof countsInPrivacy === 'function' && countsInPrivacy();
+    const exp = s.tweaks.filter(t => !t.builtin && !(E.desktopViews?.length && t.layout) && !(moved && t.id === 'wizard/try-feature-counts'));
     const views = E.desktopViews || [];
-    const viewPicker = views.length ? `<div class="tw-group"><h4>Shell view</h4><p class="st-hint">On this desktop</p><div role="radiogroup" aria-label="Shell view">${views.map(v => `<button type="button" class="st-row wz-row" data-desktop-view="${esc(v.id)}" role="radio" aria-checked="${E.desktopView === v.id}"><span class="st-tx"><b>${esc(v.name)}</b></span><span aria-hidden="true">${E.desktopView === v.id ? '●' : '○'}</span></button>`).join('')}</div></div>` : '';
+    const viewPicker = E.dials ? dialsHtml(E.dials) : views.length ? `<div class="tw-group"><h4>Shell view</h4><p class="st-hint">On this desktop</p><div role="radiogroup" aria-label="Shell view">${views.map(v => `<button type="button" class="st-row wz-row" data-desktop-view="${esc(v.id)}" role="radio" aria-checked="${E.desktopView === v.id}"><span class="st-tx"><b>${esc(v.name)}</b></span><span aria-hidden="true">${E.desktopView === v.id ? '●' : '○'}</span></button>`).join('')}</div></div>` : '';
     // Views are chosen per type of device (desktop / phone): only the ones this one can wear, marked as such.
     const whereView = s.shell === 'desktop' ? 'Desktop view' : 'Phone view';
     const shown = shellTweaks(exp, s.shell).map(t => t.view && s.shell ? { ...t, where: whereView } : t);
@@ -314,14 +367,44 @@
     const cells = list.map(t => tweakSwitches([t], 'data-tweak-toggle', s.busy, name) + (t.on && tweakOpts.has(t.id) ? `<div class="tw-opts" data-tweak-opts="${esc(t.id)}"></div>` : ''));
     const viewRows = cells.filter((_, i) => list[i].view).join('');
     const testers = s.channel === 'latest';
-    const features = testers ? cells.filter((_, i) => !list[i].view).join('') : '';
+    // Grouped by where the owner notices each switch (wizard-ux issue 2073, switch wizard/feature-groups); off: A to Z.
+    const grouped = testers && featureGroupsOn();
+    const features = !testers ? '' : grouped ? groupedHtml(list.map((t, i) => ({ ...t, html: cells[i] })).filter(t => !t.view)) : cells.filter((_, i) => !list[i].view).join('');
     // For everyone, or the channel not read yet: a switch that is on keeps its options, without the switch itself.
     const opts = testers ? '' : list.filter(t => !t.view && t.on && tweakOpts.has(t.id)).map(t => `<div class="st-row static tw-row"><span class="st-tx"><b>${esc(t.name)}</b></span></div><div class="tw-opts" data-tweak-opts="${esc(t.id)}"></div>`).join('');
-    const tryNew = testers && features ? `<div class="tw-group" data-try-features><h4>Try new features</h4><p class="st-hint">Unfinished features you can switch on to try. The team can see which ones you use only if you allow it.</p>${err}<div class="tw-list">${features}</div></div>` : '';
+    const tryNew = testers && features ? `<div class="tw-group" data-try-features><h4>Try new features</h4><p class="st-hint">Unfinished features you can switch on to try. The team can see which ones you use only if you allow it${moved ? ' in Settings › Privacy' : ''}.</p>${err}<div class="tw-list">${features}</div></div>` : '';
     const optsHtml = opts ? `<div class="tw-group"><div class="tw-list">${opts}</div></div>` : '';
     if (part === 'try') return tryNew || optsHtml ? `${tryNew}${optsHtml}` : '';
     return `${viewPicker}${viewRows ? `<div class="tw-group"><h4>Views</h4>${err}<div class="tw-list">${viewRows}</div></div>` : ''}`;
   }
+  /* Try new features in groups (wizard-ux issue 2073, switch wizard/feature-groups, off by default; Miguel, 29 Nov 2026:
+   * A to Z splits related switches apart). Deterministic: each shell switch names its `area` in its manifest (a test
+   * fails when one has none); an app switch (`<app id>:<switch id>`, the App Manager's catalog) goes under its app's
+   * display name. Order: Chats, Phone, Desktop, Settings, the apps A to Z, then Behind the scenes, where a missing or
+   * unknown area lands too. A to Z inside each group. Off: today's one A-to-Z list, and app switches stay off this page. */
+  const AREAS = [['chats', 'Chats'], ['phone', 'Phone'], ['desktop', 'Desktop'], ['settings', 'Settings']], BEHIND = ['behind-the-scenes', 'Behind the scenes'];
+  function featureGroupsOn() { try { return String(document.documentElement?.dataset?.tweaks || '').split(' ').includes('wizard/feature-groups'); } catch (e) { return false; } }
+  const byName = (a, b) => String(a.name || a.id).localeCompare(String(b.name || b.id)) || String(a.id).localeCompare(String(b.id));
+  // shell: [{id, name, area}]; app: [{id, name, app, appName}]. Returns [{key, title, items}] without empty groups.
+  function featureGroups(shell, app = []) {
+    const known = new Map(AREAS), out = AREAS.map(([key, title]) => ({ key, title, items: [] })), behind = { key: BEHIND[0], title: BEHIND[1], items: [] };
+    for (const t of shell) (known.has(t.area) ? out.find(g => g.key === t.area) : behind).items.push(t);
+    const apps = new Map();
+    for (const t of app) { const k = 'app:' + t.app; if (!apps.has(k)) apps.set(k, { key: k, title: String(t.appName || t.app), items: [] }); apps.get(k).items.push(t); }
+    const all = [...out, ...[...apps.values()].sort((a, b) => a.title.localeCompare(b.title) || a.key.localeCompare(b.key)), behind];
+    for (const g of all) g.items.sort(byName);
+    return all.filter(g => g.items.length);
+  }
+  // The app switches this Wizard's App Manager lists (read at most every 15 s), as rows bound to its flip.
+  function appFeatureItems() {
+    void appSwRead(false); appSwTick(); // kept fresh every 15 s while its rows show, like a chat card
+    const L = appSw.list; if (!L) return [];
+    return L.switches.map(x => { const app = APP_SWITCH.exec(String(x.id))?.[1]; if (!app) return null;
+      const on = cardPending.has(x.id) ? cardPending.get(x.id) : x.on === true;
+      return { id: x.id, name: x.name || x.id, app, appName: x.app_name || L.apps.find(a => a.id === app)?.name || app,
+        html: tweakSwitches([{ id: x.id, name: x.name || x.id, description: x.description || '', on }], 'data-chat-tweak', cardPending.has(x.id)) }; }).filter(Boolean);
+  }
+  const groupedHtml = shell => featureGroups(shell, appFeatureItems()).map(g => `<div class="tw-area" data-try-area="${esc(g.key)}" role="group" aria-label="${esc(g.title)}"><h5>${esc(g.title)}</h5>${g.items.map(t => t.html).join('')}</div>`).join('');
   let authorList = null;
   const tweakOpts = new Map(); // tweak id -> its options node (skin-host api.settings.section(.., 'look', node))
   function tweakOptions(id, node) {
@@ -341,7 +424,8 @@
    * installed app without that switch yet is greyed with "Update <app> first" + Update (opens it in the App Store); an app
    * that isn't installed or declares no switches stays hidden. */
   const APP_SWITCH = /^([a-z0-9][a-z0-9-]{0,62}):[a-z0-9][a-z0-9-]{0,63}$/;
-  const appSw = { list: null, at: 0, read: null, err: false, gen: 0, timer: 0 };
+  const appSw = { list: null, at: 0, read: null, err: false, gen: 0, timer: 0, painted: '' };
+  const appSwKey = () => JSON.stringify([appSw.list?.switches?.map(x => [x.id, x.on === true, x.name, x.app_name]), [...cardPending]]);
   const homePath = p => { try { return new URL(p, document.baseURI || location.href).pathname; } catch (e) { return '/wizard-os-home/' + p; } };
   function appSwTake(d) {
     if (!d || !Array.isArray(d.switches)) return;
@@ -365,7 +449,9 @@
   }
   // Another device (or the Tracker) may flip it meanwhile: while an app row is on screen and the page shows, read again
   // every 15 s, so an idle card never keeps showing, or toggling from, an old state.
-  const appSwShown = () => [...(document.querySelectorAll?.('[data-chat-tweak-card]') || [])].some(n => !n.hidden && String(n.dataset?.chatTweakCard || '').split(' ').some(id => APP_SWITCH.test(id)));
+  // A chat card naming an app switch, or Try new features in groups showing app switch rows (wizard-ux issue 2073).
+  const appSwShown = () => [...(document.querySelectorAll?.('[data-chat-tweak-card]') || [])].some(n => !n.hidden && String(n.dataset?.chatTweakCard || '').split(' ').some(id => APP_SWITCH.test(id)))
+    || [...(document.querySelectorAll?.('[data-try-features] [data-chat-tweak]') || [])].some(n => n.getClientRects?.().length);
   function appSwTick() {
     const later = window.setTimeout || (typeof setTimeout === 'function' ? setTimeout : null);
     if (appSw.timer || !later) return;
@@ -419,6 +505,7 @@
     return `<div class="ch-tweak" data-chat-tweak-card="${esc(list.join(' '))}" role="group" aria-label="${list.length > 1 ? 'Tweaks' : 'Tweak'}"${rows ? '' : ' hidden'}>${rows}</div>`;
   }
   function paintTweakCards() {
+    if (typeof featureGroupsOn === 'function' && featureGroupsOn() && appSw.painted !== appSwKey()) { appSw.painted = appSwKey(); for (const m of mounts) m.render(); }
     for (const n of document.querySelectorAll?.('[data-chat-tweak-card]') || []) {
       const rows = tweakCardRows(cardIds(n.dataset.chatTweakCard)); if (n.__wosRows === rows) continue;
       const focused = n.contains(document.activeElement) ? document.activeElement.dataset?.chatTweak : '';
@@ -587,8 +674,12 @@
     const own = el.closest('[data-ownskin]');
     // Tapping the skin you wear takes it off (back to plain color + tweaks); any other one puts it on.
     if (own) { skinAction(() => M.active?.id === own.dataset.ownskin ? M.leave() : M.wear(own.dataset.ownskin), () => ctx.render(), e => ctx.toast?.('!', e.message, 3000)); return true; }
+    const dial = el.closest('[data-dial-dock], [data-dial-pinned], [data-dial-preset]');
+    if (dial) { void window.WosExperience.setDials({ dock: dial.dataset.dialDock, pinned: dial.dataset.dialPinned, preset: dial.dataset.dialPreset }).then(() => { for (const m of mounts) m.render(); }); return true; }
     const view = el.closest('[data-desktop-view]');
     if (view) { void window.WosExperience.chooseDesktopView(view.dataset.desktopView).catch(e => ctx.toast?.('!', e.message, 2400)); return true; }
+    const appRow = el.closest('[data-chat-tweak]');
+    if (appRow) return tweakCardTap(appRow, ctx.toast);
     const tweak = el.closest('[data-tweak-toggle]');
     if (tweak && typeof askIntercept === 'function' && askIntercept(tweak.dataset.tweakToggle)) return true;
     if (tweak) { void window.WosExperience.toggle(tweak.dataset.tweakToggle).catch(e => ctx.toast?.('!', e.message, 2400)); return true; }
@@ -629,7 +720,7 @@
   } });
   /* Features on for everyone (catalog `defaults`) are plain settings where they act: one switch each, no author. */
   const settingRow = id => { const t = window.WosExperience?.state.tweaks.find(x => x.id === id && x.builtin); return t ? tweakSwitches([t], 'data-tweak-toggle', window.WosExperience.state.busy) : ''; };
-  const settingAct = (ctx, el) => { const b = el.closest('[data-tweak-toggle]'); if (!b) return false; if (typeof askIntercept === 'function' && askIntercept(b.dataset.tweakToggle)) return true; void window.WosExperience.toggle(b.dataset.tweakToggle).catch(e => ctx.toast?.('!', e.message, 2400)); return true; };
+  const settingAct = (ctx, el) => { const a = el.closest('[data-chat-tweak]'); if (a) return tweakCardTap(a, ctx.toast); const b = el.closest('[data-tweak-toggle]'); if (!b) return false; if (typeof askIntercept === 'function' && askIntercept(b.dataset.tweakToggle)) return true; void window.WosExperience.toggle(b.dataset.tweakToggle).catch(e => ctx.toast?.('!', e.message, 2400)); return true; };
   register({ id: 'home-network', page: 'appearance', html: () => { const r = settingRow('wizard/machines-home'); return r ? `<div class="st-group"><h4>Home</h4>${r}</div>` : ''; }, act: settingAct });
   register({ id: 'skin-frame', available: () => !!window.WosSkin, html() {
     return '<div class="st-group sf-section"><details class="st-advanced"><summary>Advanced</summary><button class="sf-import" data-skinimport>Import skin JSON</button><input type="file" data-skinfile accept="application/json,.json" hidden><p data-skinimport-status role="status"></p></details></div>';
@@ -698,8 +789,8 @@
       h += '<a class="st-row" data-st="phones-manage" href="https://login.tailscale.com/admin/machines" target="_blank" rel="noopener noreferrer"><span class="st-tx"><b>Remove a device</b><small>Devices are listed on your Tailscale account. Remove one there and it can’t reach Wizard any more.</small></span><span class="st-go">↗</span></a>';
       h += '</div>';
     }
-    if (!pc.connecting && (pc.on || pc.settingUp)) h += '<div class="st-group"><h4>Turn off</h4>' + row('phones-off', 'Turn off device access', 'Disconnects this Wizard from Tailscale. Your chats stay here.') + '</div>';
-    if (PH.confirm) h += `<div class="st-confirm-scrim"><section class="st-confirm" role="alertdialog" aria-modal="true" aria-labelledby="phones-off-title" aria-describedby="phones-off-text"><h3 id="phones-off-title">Turn off device access?</h3><p id="phones-off-text">Every device loses access to this Wizard until you connect one again. Your chats stay here.</p>${PH.error ? `<p class="sc-error" role="alert">${esc(PH.error)}</p>` : ''}<div class="st-actions"><button data-st="phones-off-cancel" ${busy ? 'disabled' : ''}>Cancel</button><button data-st="phones-off-confirm" ${busy ? 'disabled' : ''}>${busy ? 'Turning off…' : 'Turn off'}</button></div></section></div>`;
+    if (homeOn()) return h; // Turn off device access sits on Security (device-access-off below, wizard-ux issue 2174)
+    h += phonesOffHtml(pc);
     return h;
   }, painted(ctx, section) {
     const host = section?.querySelector('[data-phone-connect]'); if (host) phones()?.attach(host);
@@ -707,7 +798,18 @@
   enter() { PH.wanted = true; },
   leave() { PH.wanted = false; if (!PH.pc?.busy) { PH.confirm = false; PH.error = ''; } },
   back(ctx) { if (PH.pc?.back()) return true; if (!PH.confirm) return false; if (!PH.pc?.busy) closePhonesSheet(ctx); return true; },
-  act(ctx, el) {
+  act: phonesAct });
+  // Settings pages and Home cards: device access's Turn off, on Security (the same rows, sheet and reset as above).
+  register({ id: 'device-access-off', homePage: 'security', aliases: ['device-access-off'], available: () => homeOn() && phonesAvailable() && !!PH.pc && !PH.pc.connecting && !!(PH.pc.on || PH.pc.settingUp),
+    html: () => PH.pc ? phonesOffHtml(PH.pc) : '', deferRefresh: () => PH.confirm, back: ctx => features.get('phones').back(ctx), act: phonesAct,
+    leave() { if (!PH.pc?.busy) { PH.confirm = false; PH.error = ''; } } });
+  function phonesOffHtml(pc) {
+    let h = ''; const busy = pc.busy;
+    if (!pc.connecting && (pc.on || pc.settingUp)) h += '<div class="st-group"><h4>Turn off</h4>' + row('phones-off', 'Turn off device access', 'Disconnects this Wizard from Tailscale. Your chats stay here.') + '</div>';
+    if (PH.confirm) h += `<div class="st-confirm-scrim"><section class="st-confirm" role="alertdialog" aria-modal="true" aria-labelledby="phones-off-title" aria-describedby="phones-off-text"><h3 id="phones-off-title">Turn off device access?</h3><p id="phones-off-text">Every device loses access to this Wizard until you connect one again. Your chats stay here.</p>${PH.error ? `<p class="sc-error" role="alert">${esc(PH.error)}</p>` : ''}<div class="st-actions"><button data-st="phones-off-cancel" ${busy ? 'disabled' : ''}>Cancel</button><button data-st="phones-off-confirm" ${busy ? 'disabled' : ''}>${busy ? 'Turning off…' : 'Turn off'}</button></div></section></div>`;
+    return h;
+  }
+  function phonesAct(ctx, el) {
     const st = el.closest('[data-st]')?.dataset.st;
     if (st === 'phones-manage') return false; // the link leaves on its own
     if (st === 'phones-off') { PH.confirm = true; PH.error = ''; ctx.render(); ctx.root.querySelector('[data-st="phones-off-cancel"]')?.focus(); return true; }
@@ -723,7 +825,7 @@
       return true;
     }
     return false;
-  } });
+  }
   register({ id: 'server', available: () => typeof native()?.changeServer === 'function', html() {
     return `<div class="st-group"><h4>Connection</h4>${row('change-server', 'Change Wizard', 'Scan another box QR or enter its address')}</div>`;
   }, act(ctx, el) {
@@ -732,7 +834,7 @@
   } });
   register({ id: 'voice', html: () => window.WizCore.voiceStatus?.card() || '' });
   register({ id: 'microphone', aliases: ['mic'], available: () => !!window.WosMic?.available(), html: () => window.WosMic?.html() || '', act: (ctx, el) => window.WosMic?.act(el, ctx) });
-  register({ id: 'cancelled', html: () => window.WosCancelled?.html() || '', act: (ctx, el) => window.WosCancelled?.act(el) });
+  register({ id: 'cancelled', available: () => !homeOn() || recovered().length > 0, html: () => window.WosCancelled?.html() || '', act: (ctx, el) => window.WosCancelled?.act(el) });
   register({ id: 'selection', html: () => window.WosSelMenu?.html() || '', act: (ctx, el) => window.WosSelMenu?.act(el) });
   // Desktop bar: one mic by default; the other three voice buttons live in its menu and on their keys, and this puts
   // them back in the bar (James, 31 Oct 2026: fewer icons on the right, nothing new in their place).
@@ -753,16 +855,75 @@
   }
   register({ id: 'wizard', html(ctx) {
     const status = ctx.live?.ok ? 'Connected' : ctx.live?.error === 'access' ? 'Sign-in needed' : 'Connecting…';
-    // No separate "Check for updates": the shell checks every minute and the update card offers Reload.
+    // The interface checks itself every minute and the update card offers Reload. WizardOS's own Check for updates
+    // (wizard-os#1111, switch wizard/os-check-updates) is in the updates group (core/os-updates.js).
     const observed = window.WizWebUpdate?.firstObservedVersion || '';
     const device = deviceAboutHtml();
     return `<div class="st-group"><h4>Wizard</h4><div class="st-row static"><span class="st-tx"><b>${esc(status)}</b><small>${esc(native()?.platform?.() || 'Web')} · ${esc(location.host)}</small></span></div><p class="st-hint">The interface and your Wizard’s server update separately.${device ? ' The Android phone app updates separately too. Their version numbers are not comparable.' : ''}</p>${device}<details data-settings-technical><summary>Technical details</summary><div class="st-row static" data-settings-version="interface"><span class="st-tx"><b>Interface revision at first check</b><small title="${esc(observed)}">${esc(observed ? observed.slice(0, 8) : 'Not available yet')}</small></span></div><p class="st-hint" data-settings-observed-full style="overflow-wrap:anywhere">${esc(observed || 'Not available yet')}</p><p class="st-hint">The first successful version-file check, not a stamp of the code loaded in this page.</p></details>${row('help', 'Gestures & help', ctx.helpSub)}</div>`;
   }, act(ctx, el) { const st = el.closest('[data-st]')?.dataset.st; if (!['files', 'help'].includes(st)) return false; ctx.openSub(st); return true; } });
   // Settings › Resources shows the Home bars themselves (core/resources.js draws them into this host and keeps them
   // live); tapping a bar opens the same detail sheet as on Home (devices, health, AI accounts with reset times).
-  register({ id: 'usage', aliases: ['usage', 'resources'], html: () => window.WosResources?.bars ? '<div class="st-group st-res" data-st-resources></div>' : window.WosUsage?.html() || '',
+  register({ id: 'usage', aliases: ['usage', 'resources'], available: () => !homeOn(), html: () => window.WosResources?.bars ? '<div class="st-group st-res" data-st-resources></div>' : window.WosUsage?.html() || '',
     painted(ctx, section) { const host = section?.querySelector?.('[data-st-resources]'); if (host) window.WosResources.bars(host); },
     act(ctx, el) { if (!el.closest('[data-usage-refresh]')) return false; window.WosUsage?.load(true).then(ctx.paintUsage); ctx.paintUsage(); return true; } });
+  /* Settings pages and Home cards (wizard-ux issue 2174): what Resources showed, on the page it belongs to, plus the
+   * models, the network load and the backups. Each is only there while the switch is on (homePage = its page). */
+  const res = () => window.WosResources;
+  // The AI bars and the compute bars are Resources' own (data-rs-groups picks the group), kept live while shown.
+  register({ id: 'ai-left', homePage: 'ai', aliases: ['ai-left'], available: () => homeOn(),
+    html: () => (res()?.bars ? '<div class="st-group st-res" data-st-resources data-rs-groups="ai"></div>' : '') + (window.WosUsage?.html() || '') + modelsHtml(),
+    painted(ctx, section) { const host = section?.querySelector?.('[data-st-resources]'); if (host) res().bars(host); },
+    act(ctx, el) { if (!el.closest('[data-usage-refresh]')) return false; window.WosUsage?.load(true).then(ctx.paintUsage); ctx.paintUsage(); return true; } });
+  const PROVIDER_NAMES = { claude: 'Claude', anthropic: 'Claude', codex: 'ChatGPT', 'openai-codex': 'ChatGPT', openai: 'ChatGPT', chatgpt: 'ChatGPT', tinfoil: 'Tinfoil' };
+  function modelsHtml() {
+    const M = window.WosModels; if (!M) return '';
+    if (M.stale?.() && !M.loading) { try { Promise.resolve(M.load?.()).then(() => { for (const m of mounts) m.render(); }, () => {}); } catch (_) {} }
+    const by = new Map();
+    for (const o of M.options || []) { const k = String(o?.provider || '').split(':')[0]; if (!k) continue; const n = PROVIDER_NAMES[k] || k.charAt(0).toUpperCase() + k.slice(1); by.set(n, (by.get(n) || 0) + 1); }
+    if (!by.size) return '';
+    return `<div class="st-group" data-st-models><h4>Models</h4>${[...by].map(([n, c]) => `<div class="st-row static"><span class="st-tx"><b>${esc(n)}</b><small>${c} ${c === 1 ? 'model' : 'models'} · pick one with the model button in any chat</small></span></div>`).join('')}</div>`;
+  }
+  register({ id: 'compute', homePage: 'storage', aliases: ['compute', 'disk-space'], available: () => homeOn() && !!res()?.bars,
+    html: () => '<div class="st-group st-res" data-st-resources data-rs-groups="hw"></div>',
+    painted(ctx, section) { const host = section?.querySelector?.('[data-st-resources]'); if (host) res().bars(host); } });
+  // Bytes per second, in plain units.
+  const rate = n => n == null ? '' : n < 1024 ? `${Math.round(n)} B/s` : n < 1048576 ? `${(n / 1024).toFixed(n < 10240 ? 1 : 0)} KB/s` : `${(n / 1048576).toFixed(n < 10485760 ? 1 : 0)} MB/s`;
+  const netLoad = () => { const s = res()?.state?.server; return s && s.netRx != null && s.netTx != null ? { down: s.netRx, up: s.netTx } : null; };
+  // Your network: the server's network load, then the machines and the devices on your network (Resources' Devices
+  // list; Machines on Home's map takes its place when that package is on).
+  register({ id: 'network-load', homePage: 'network', aliases: ['network-load', 'your-network'], available: () => homeOn() && !!res(),
+    html() {
+      const n = netLoad(), map = [...features.values()].some(f => f.page === 'overview' && (!f.available || f.available()));
+      const load = `<div class="st-group" data-st-netload><h4>Network load</h4><div class="st-row static"><span class="st-tx"><b>${n ? `↓ ${esc(rate(n.down))} · ↑ ${esc(rate(n.up))}` : 'Not read yet'}</b><small>${n ? 'What this server receives and sends right now' : 'This server’s App Manager doesn’t report its network load yet'}</small></span></div></div>`;
+      return load + (map || !res().devicesHtml ? '' : `<div class="st-group" data-st-devices><h4>Your network</h4>${res().devicesHtml()}</div>`);
+    },
+    painted(ctx, section) { if (section) res()?.watch?.(section); } });
+  // Backups: the App Manager's backup rows (status, last run, how many are kept), and the Backup app for its history.
+  register({ id: 'backup-status', homePage: 'backups', aliases: ['backups', 'backup-status'], available: () => homeOn() && (!!res()?.backupRows?.().length || !!window.WizCanOpen?.('backup')),
+    html() {
+      const rows = res()?.backupRows?.() || [], tone = { ok: 'OK', warn: 'Warning', error: 'Needs attention' };
+      const list = rows.map(c => `<div class="st-row static" data-st-backup="${esc(c.key)}" data-level="${esc(c.status)}"><span class="st-tx"><b>${esc(c.label)}${c.status && c.status !== 'ok' ? ` · ${esc(tone[c.status] || c.status)}` : ''}</b><small>${esc([c.value, c.detail].filter(Boolean).join(' · '))}</small></span></div>`).join('');
+      const app = window.WizCanOpen?.('backup') ? row('backup-app', 'Backup history', 'Every backup, in the Backup app') : '';
+      return `<div class="st-group"><h4>Backups</h4>${list || '<div class="st-empty">No backup rows from this server yet.</div>'}${app}</div>`;
+    },
+    painted(ctx, section) { if (section) res()?.watch?.(section); },
+    act(ctx, el) { if (el.closest('[data-st]')?.dataset.st !== 'backup-app') return false; window.WizOpenApp?.('backup'); return true; } });
+  // Appearance › Home: which cards are on Home, in their order; each one can be taken off or put back here too.
+  register({ id: 'home-cards', homePage: 'appearance', aliases: ['home-cards'], available: () => homeOn() && !!window.WosHomeCards,
+    html() {
+      const H = window.WosHomeCards, pins = H.pins(), shown = PAGES.filter(p => !p.available || p.available());
+      const name = id => shown.find(p => p.id === id)?.title || PAGES.find(p => p.id === id)?.title || id;
+      const on = pins.filter(id => shown.some(p => p.id === id)), off = shown.filter(p => !pins.includes(p.id));
+      const r = (id, pinned) => `<div class="st-row st-hc-row"><span class="st-tx"><b>${esc(name(id))}</b></span><button type="button" class="st-pin" data-st-pin="${esc(id)}" aria-pressed="${pinned}">${pinned ? 'Unpin' : 'Pin to Home'}</button></div>`;
+      return `<div class="st-group" data-st-homecards><h4>Cards on Home</h4>${on.length ? on.map(id => r(id, true)).join('') : '<div class="st-empty">No cards: Home is blank.</div>'}<p class="st-hint">Hold a card on Home and drag it to change the order.</p>${off.map(p => r(p.id, false)).join('')}</div>`;
+    } });
+  // The Pin to Home / Unpin button at the top of every page (core/settings-view.js puts it in the page head).
+  function pinHtml(id) {
+    const H = window.WosHomeCards; if (!homeOn() || !H || !PAGES.some(p => p.id === id)) return '';
+    const on = H.pins().includes(id);
+    return `<button type="button" class="st-pin" data-st-pin="${esc(id)}" aria-pressed="${on}">${on ? 'Unpin' : 'Pin to Home'}</button>`;
+  }
+  function pinAct(id) { const H = window.WosHomeCards; if (!H) return false; H.toggle(id); for (const m of mounts) m.render(true); return true; }
   // A shell chooses the composer; common code owns preservation before consuming an unsent record.
   // key: put the words into that draft (a channel's own box, wizard-ux issue 1294) instead of the window's composer.
   function moveDraft({ chats, wid, item, outbox, toast, key = '' }) {
@@ -843,7 +1004,7 @@
     return `<div class="st-group"><h4>Default Chats</h4><div class="st-chats-options" role="radiogroup" aria-label="Default Chats">${apps.map(a => `<button class="st-row wz-row" role="radio" aria-checked="${a.id === current}" data-chats-choice="${esc(a.id)}" ${ctx.chatsBusy ? 'disabled' : ''}><span aria-hidden="true">${a.id === current ? '◉' : '○'}</span><span class="st-tx"><b>${esc(a.id === 'wizard-chats' ? 'Wizard Chats (built in)' : a.name)}</b></span></button>`).join('')}</div>${apps.length === 1 ? '<div class="st-store-hint">Install another Chats from the <button data-chats-store>Store</button> to switch</div>' : ''}</div>`;
   } });
   /* The Settings view (mount), deep links (route) and the focus trap live in core/settings-view.js (wizard-ux issue 1665). */
-  const { cancelWait, mount, route, trap } = window.WizCore.settingsParts.view({ attention, cardHtml, chatsHost, chatsName, esc, featurePages, features, filled, mounts, pageOf, PAGES, subtitle });
+  const { cancelWait, mount, route, trap } = window.WizCore.settingsParts.view({ attention, cardHtml, chatsHost, chatsName, esc, featurePages, features, filled, mounts, pageOf, PAGES, pinAct, pinHtml, subtitle });
   window.WosMySkin?.on(() => { for (const m of mounts) m.render(); });
   /* Share feature counts (wizard-app-manager issue 701, box switch wizard/try-feature-counts, off by default): while it
    * is on, read the Try new features state (tried, thumbs) of every app the App Manager can't call itself (no owner
@@ -852,6 +1013,19 @@
    * anonymous counts. A few seconds after start, then at most every 10 minutes while the shell is visible. */
   const COUNTS_TWEAK = 'wizard/try-feature-counts', COUNTS_EVERY = 10 * 60 * 1000, COUNT_APP = /^[a-z0-9][a-z0-9-]{0,62}$/;
   const counts = { at: 0, busy: false, timer: 0 };
+  /* Share feature counts in Settings › Privacy (wizard-ux issue 2053, switch wizard/feature-counts-privacy, off by
+   * default): a lasting privacy choice, not an experiment, so while the switch is on Try new features leaves it out
+   * (tweakRows above) and Privacy shows it as "Share feature counts with the team". Same switch, same stored choice
+   * (look.json tweaks), so every device keeps what it had and what is sent does not change; on still goes through the
+   * Share prompt (settingAct, askIntercept), off is one tap. On For everyone the counts switch stays locked off, so the
+   * row hides there. Registered by core/privacy.js, after Private AI. */
+  function countsInPrivacy() { try { return String(document.documentElement?.dataset?.tweaks || '').split(' ').includes('wizard/feature-counts-privacy'); } catch (e) { return false; } }
+  const countsItem = () => countsInPrivacy() ? window.WosExperience?.state?.tweaks?.find(t => t.id === COUNTS_TWEAK && !t.locked) || null : null;
+  // No `available`: that gate is for real capabilities; with the move off or the switch locked, html() is just empty.
+  const countsPrivacy = {
+    html() { const t = countsItem(); return t ? `<div class="st-group" data-fc-privacy><h4>Feature counts</h4>${tweakSwitches([{ ...t, name: 'Share feature counts with the team' }], 'data-tweak-toggle', window.WosExperience.state.busy)}</div>` : ''; },
+    act: (ctx, el) => { const b = el.closest('[data-tweak-toggle]'); return b?.dataset.tweakToggle === COUNTS_TWEAK ? settingAct(ctx, el) : false; },
+  };
   const countsOn = () => { try { return String(document.documentElement?.dataset?.tweaks || '').split(' ').includes(COUNTS_TWEAK); } catch (e) { return false; } };
   async function countsListing(app) {
     for (const p of ['api/switches', 'api/view/switches']) {
@@ -890,24 +1064,23 @@
   }
   window.addEventListener?.('wos:experience', countsArm);
   window.addEventListener?.('visibilitychange', () => { void countsRun(); countsArm(); });
-  /* Ask before feature counts leave the box (wizard-ux issue 1817, switch wizard/feature-counts-ask, off by default).
+  /* Ask before feature counts leave the box (wizard-ux issue 1817; on for everyone, its switch wizard/feature-counts-ask removed).
    * James, 25 Nov 2026: counts are never sent without the owner's explicit opt-in. Share feature counts stays off until
    * the owner says Share to one plain prompt that names exactly what is sent. The prompt opens the first time the owner
    * taps a thumb in an app's Try new features section (an app frame in this shell, or a thumb already saved that this
    * device finds on its next look), and whenever Share feature counts is turned on from the shell. Share turns it on;
    * Don't share keeps it off and this device never asks again on a thumb. Waiting on the prompt reads or sends nothing.
    * Turning it off stays one tap. */
-  const ASK_TWEAK = 'wizard/feature-counts-ask', ASK_KEY = 'wos.feature-counts.answer.v1', ASK_EVERY = 10 * 60 * 1000;
+  const ASK_KEY = 'wos.feature-counts.answer.v1', ASK_EVERY = 10 * 60 * 1000;
   const ask = { el: null, dismissed: false, at: 0, busy: false, docs: typeof WeakSet === 'function' ? new WeakSet() : null };
-  const askOn = () => { try { return String(document.documentElement?.dataset?.tweaks || '').split(' ').includes(ASK_TWEAK); } catch (e) { return false; } };
   const askAnswer = () => { try { return localStorage.getItem(ASK_KEY) || ''; } catch (e) { return ''; } };
-  const askDue = () => askOn() && !countsOn() && !askAnswer() && !ask.dismissed && !ask.el;
+  const askDue = () => !countsOn() && !askAnswer() && !ask.dismissed && !ask.el;
   const askHtml = example => `<div class="st-confirm-scrim fc-ask-scrim" data-fc-ask><section class="st-confirm fc-ask" role="dialog" aria-modal="true" aria-labelledby="fc-ask-title">`
     + `<h3 id="fc-ask-title">Share feature counts?</h3>`
     + `<p>Your thumbs up and down stay on this Wizard. You can also share them with the WizardOS team, so they see which test features people try and like.</p>`
     + `<p>If you choose Share, this Wizard sends only this, for each test feature you tried or gave a thumb:</p>`
     + `<ul><li>the feature’s switch id${example ? ` (this one is <code>${esc(example)}</code>)` : ''}</li><li>whether you tried it</li><li>your thumbs up or down</li><li>a random box id, so your Wizard is counted once</li></ul>`
-    + `<p>No names, messages or other content, and nothing that says who you are. Nothing is sent unless you choose Share. You can turn it off again in Settings, under Try new features (Share feature counts).</p>`
+    + `<p>No names, messages or other content, and nothing that says who you are. Nothing is sent unless you choose Share. You can turn it off again in Settings, ${countsInPrivacy() ? 'under Privacy (Share feature counts with the team)' : 'under Try new features (Share feature counts)'}.</p>`
     + `<div class="st-actions"><button type="button" class="ghost" data-fc-ask-no>Don’t share</button><button type="button" class="fc-ask-yes" data-fc-ask-yes>Share</button></div></section></div>`;
   function askOpen(example) {
     if (ask.el || !document.body) return false;
@@ -935,7 +1108,7 @@
   }
   // Turning Share feature counts ON from the shell (Settings row, chat switch card) goes through the prompt; OFF is one tap.
   function askIntercept(id) {
-    if (id !== COUNTS_TWEAK || !askOn() || countsOn() || ask.el) return false;
+    if (id !== COUNTS_TWEAK || countsOn() || ask.el) return false;
     return askOpen('');
   }
   // A thumb tapped in an app frame: the kit's buttons carry data-try-vote inside a row with data-try-id. The vote itself
@@ -952,7 +1125,7 @@
       askOpen(COUNT_APP.test(app) && sw ? `${app}:${sw}` : '');
     }, true);
   }
-  function askScan() { if (askOn()) for (const f of document.querySelectorAll?.('iframe') || []) askHook(f); }
+  function askScan() { for (const f of document.querySelectorAll?.('iframe') || []) askHook(f); }
   // A thumb given before (or in an app opened outside the shell): the box's switch catalog, then the apps the App
   // Manager can't read itself, the same reads the counts use, kept on this device. At most every 10 minutes.
   async function askLook() {
@@ -969,9 +1142,9 @@
       if (hit && askDue()) askOpen(hit);
     } catch (e) { /* no App Manager here: nothing to look at */ } finally { ask.busy = false; }
   }
-  function askArm() { if (!askOn()) return; askScan(); void askLook(); }
-  document.addEventListener?.('load', e => { if (e.target?.tagName === 'IFRAME' && askOn()) askHook(e.target); }, true);
+  function askArm() { askScan(); void askLook(); }
+  document.addEventListener?.('load', e => { if (e.target?.tagName === 'IFRAME') askHook(e.target); }, true);
   window.addEventListener?.('wos:experience', askArm);
   window.addEventListener?.('visibilitychange', () => { if (document.visibilityState !== 'hidden') askArm(); });
-  window.WosSettings = { refresh: () => { for (const m of mounts) m.render(); }, countsCollect, countsAsk: { get isOpen() { return !!ask.el; }, back: () => { void askDone(''); return 'feature-counts-ask'; }, open: askOpen, intercept: askIntercept }, register, mount, route, cancelWait, tweakCard, tweakCardTap, hasSystem: () => PAGES.some(p => p.group === 'System' && p.available()), systemPages: Object.freeze(PAGES.filter(p => p.group === 'System').map(p => p.id)), trap, pageOf, attention, moveDraft, unsentAll, unsentRow, unsentAction, retryAll, focusUnsent, tweakOptions, get features() { return [...features.values()].map(f => ({ id: f.id, aliases: f.aliases || [], page: pageOf(f) })); } };
+  window.WosSettings = { refresh: () => { for (const m of mounts) m.render(); }, homePages: () => homeOn() ? PAGES.filter(p => !p.available || p.available()).map(p => ({ id: p.id, title: p.title })) : [], phonesOnline: () => { const v = PH.pc?.view; return v && Array.isArray(v.phones) ? { on: !!PH.pc.on, n: v.phones.length, online: v.phones.filter(p => p.online).length } : null; }, featureCard: id => { for (const f of features.values()) if (pageOf(f) === id && typeof f.card === 'function' && (!f.available || f.available())) { try { const c = f.card(); if (c) return c; } catch (_) {} } return null; }, pageSubtitle: id => { try { return subtitle(id, {}); } catch (_) { return ''; } }, countsCollect, countsPrivacy, countsAsk: { get isOpen() { return !!ask.el; }, back: () => { void askDone(''); return 'feature-counts-ask'; }, open: askOpen, intercept: askIntercept }, register, mount, route, cancelWait, tweakCard, tweakCardTap, hasSystem: () => PAGES.some(p => p.group === 'System' && p.available()), systemPages: Object.freeze(PAGES.filter(p => p.group === 'System').map(p => p.id)), trap, pageOf, attention, moveDraft, unsentAll, unsentRow, unsentAction, retryAll, focusUnsent, tweakOptions, get features() { return [...features.values()].map(f => ({ id: f.id, aliases: f.aliases || [], page: pageOf(f) })); } };
 })();

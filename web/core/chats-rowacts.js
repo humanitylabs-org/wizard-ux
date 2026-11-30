@@ -7,11 +7,16 @@
  * body below keeps chats.js's indentation so `git log -L` and patches port over. */
 window.WizCore = window.WizCore || {};
 window.WizCore.chatsParts = window.WizCore.chatsParts || {};
-window.WizCore.chatsParts.rowacts = function ({ ACT, actRestore, actUndo, BOOM, ch, CH, closeRowSheet, followUpActive, H, keepThreadOpen, leaveFinishedThread, LIVE, markDone, notifAct, openChannelSheet, openRowSheet, owner, paintListsNow, rowOf, sentSends, sentSheet, threadBack, toast, vib, W, workingNow }) {
+window.WizCore.chatsParts.rowacts = function ({ ACT, actRestore, actUndo, attOf, BOOM, ch, CH, closeRowSheet, followUpActive, H, keepThreadOpen, leaveFinishedThread, LIVE, markDone, notifAct, openChannelSheet, openRowSheet, owner, paintListsNow, rowOf, sentSends, sentSheet, threadBack, toast, vib, W, workingNow }) {
   let renderChats; // late-bound: chats.js declares these after the call, see bindLate
+  // Esc and Back close it like Cancel: one owner in the shared Back registry (chats-bind registerBack 'archive-ask').
+  (window.WizCore = window.WizCore || {}).archiveAsk = { sheet: () => (askSheet?.open ? askSheet : null), close: () => { try { askSheet?.close(); } catch (_) {} } };
   async function threadAct(wid, sid, a) {
     wid = owner(wid);
     const s = rowOf(wid, sid); if (sid === '__new__') { notifAct(wid, a); return; } if (a === 'markdone') { markDone(wid, sid); return; } if (!s || !ACT[a]) return;
+    // A 4th argument (read from arguments: tests pin this function's three-parameter head): { source, undo, sure }.
+    const opt = arguments[3] && typeof arguments[3] === 'object' ? arguments[3] : {};
+    if ((a === 'done' || a === 'file') && !opt.sure && typeof opt.undo !== 'function' && openAsk(s) && askArchive(s, () => threadAct(wid, sid, a, { ...opt, sure: true }))) return;
     const w = W[wid];
     vib(8);
     if (a === 'unread') {
@@ -41,23 +46,52 @@ window.WizCore.chatsParts.rowacts = function ({ ACT, actRestore, actUndo, BOOM, 
     // (James, 7 Nov 2026); Snooze lands the same way through the same helper.
     // Archive on a thread still working (wizard-ux issue 1997) never stops its run; the reply brings it back to Inbox.
     // The toast promises that only when this box's Agent Service says it does (bootstrap capability), else plain Archived.
-    const archivingWork = a === 'done' && typeof workingNow === 'function' && !!workingNow(s) && !!window.WizConfig?.has?.('archive_returns_with_reply');
+    const archivingWork = a === 'done' && typeof workingNow === 'function' && !!workingNow(s) && !!window.WizConfig?.has?.('archive_returns_with_reply') && !LIVE.archiveHolds?.(); // issue 2063: held archived
     if (a === 'done' && w?.thread === sid) leaveFinishedThread(w, sid);
     else if (!keepThreadOpen() && a !== 'restore' && w && w.thread === sid) threadBack(w);
     const msg = { done: ['✓', archivingWork ? 'Archived · comes back when it’s done' : followUpActive(s) ? 'Archived · still watching' : 'Archived'], file: ['▤', 'Filing…'], restore: ['↺', 'Restored to Work'] }[a];
     // With Channels on, an archive offers Undo for about five seconds (issue 1336), in place of the plain toast. Undo
     // waits for the archive's own write to settle (a restore while it is in flight is refused as busy), then restores.
     let archiving = null;
-    if (!(a === 'done' && typeof actUndo === 'function' && actUndo(msg[1], () => actRestore(sid, archiving))))
+    // Mark done's archive (issue 2166): its Undo also takes the done mark back (a 4th argument { undo }), so Needs you
+    // returns. Read from arguments: tests pin this function's three-parameter head.
+    const doneUndo = typeof opt.undo === 'function' ? opt.undo : null;
+    if (!(a === 'done' && typeof actUndo === 'function' && actUndo(msg[1], () => { try { doneUndo?.(); } catch (_) {} return actRestore(sid, archiving); })))
       toast(msg[0], msg[1], 1600);
     // Same frame as the tap (James, 7 Nov 2026, reported again): LIVE patches its list synchronously and only then awaits
     // the write, so start it, paint every list now (open sheet / swipe / long-press holds must not defer it), reconcile after.
-    const write = a === 'done' ? LIVE.archive(sid) : a === 'file' ? LIVE.archive(sid, { file: true }) : LIVE.restore(sid); archiving = write;
+    const source = typeof opt.source === 'string' ? opt.source : '';
+    const write = a === 'done' ? LIVE.archive(sid, source ? { source } : undefined) : a === 'file' ? LIVE.archive(sid, { file: true }) : LIVE.restore(sid, source ? { source } : undefined); archiving = write;
     paintListsNow();
     const ok = await write;
     if (ok && a === 'file') toast('▤', 'Filed in Archive', 1800);
     if (!ok) toast('!', { done: 'Couldn’t archive · thread restored', file: 'Couldn’t close & file · thread restored', restore: 'Couldn’t restore · thread kept where it was' }[a], 3200);
     for (const id of Object.keys(CH)) { const x = W[id]; if (x) renderChats(x); } H.changed?.();
+  }
+  /* Archive asks first when the chat waits on the owner (wizard-ux issue 2179; James, 30 Nov 2026: "I feel like threads
+   * are being silently archived or hidden from me"). An open ask: a pending approval, or a status line of needs_you or
+   * check the owner hasn't marked done (attOf, the row's own rule). Archive or Close & file of such a chat, from any
+   * surface (header, ⌥E, the Inbox row's icon, the row menu, a swipe, the layouts' rows), opens one small sheet
+   * "This is waiting on you. Archive anyway?" with Cancel focused, so a stray Enter archives nothing. A finished chat
+   * archives at once, as before; Mark done's own archive (it clears the ask first) never asks. A shell sheet, not
+   * window.confirm, so the Mac app and Android show it the same (the os-update sheets' look, update-banner.css). */
+  const openAsk = s => !!s && !s.archived && (['waiting_for_approval', 'unknown'].includes(s.status) || ['needs_you', 'check'].includes((typeof attOf === 'function' ? attOf(s) : s.attention)?.state));
+  let askSheet = null;
+  function askArchive(s, yes) {
+    if (typeof document === 'undefined' || !document.createElement) return false;
+    if (askSheet) { try { askSheet.close(); } catch (_) {} }
+    const d = document.createElement('dialog');
+    d.className = 'wz-sheet osu-sheet ch-archask';
+    d.setAttribute('aria-label', 'Archive this chat?');
+    d.innerHTML = '<h2>This is waiting on you. Archive anyway?</h2><p class="osu-sheet-p"></p><div class="osu-sheet-act"><button type="button" class="wz-button secondary" data-archask="no">Cancel</button><button type="button" class="wz-button" data-archask="yes">Archive anyway</button></div>';
+    d.querySelector('.osu-sheet-p').textContent = String(s.title || 'This chat');
+    let chose = '';
+    d.addEventListener('click', e => { const b = e.target.closest?.('[data-archask]'); if (!b) return; chose = b.dataset.archask; d.close(); });
+    d.addEventListener('close', () => { if (askSheet === d) askSheet = null; d.remove(); if (chose === 'yes') yes(); });
+    document.body.appendChild(d); askSheet = d;
+    if (window.WzSheet?.open) window.WzSheet.open(d); else d.showModal?.();
+    d.querySelector('[data-archask="no"]')?.focus?.();
+    return true;
   }
   /* Threads and alerts share one actions sheet, dismissal and gesture ownership. */
   // A Sent row whose thread isn't loaded yet (wizard-ux issues 1814, 1880) is a row too: its sheet holds the corrections.

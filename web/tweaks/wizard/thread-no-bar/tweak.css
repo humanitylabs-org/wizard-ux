@@ -1,0 +1,14 @@
+/* Hide the bottom bar in an open chat (wizard-ux issue 2120): while #device has thread-nobar (web/app.js syncImmersive:
+ * one Chats window on the visible desk, a thread open) the dock slides down like it does in full screen, and the chat
+ * window reaches the bottom edge (the safe area stays clear). Back to the list removes the class and the bar returns.
+ * While a voice take records or is paused the bar stays up: the orb (tap to send) and the Cancel, Pause, Screenshot and
+ * Attach buttons live in it, and with the bar gone they landed on the message box (wizard-os issue 1114). The chat itself
+ * keeps its height while a take records (.nobar-lift below), so the message box never jumps under the thumb. */
+html[data-tweaks~="wizard/thread-no-bar"][data-shell="phone"] #device.thread-nobar:not(.immersive):not([data-voice="listen"], [data-voice="paused"], [data-voice="command"]) > .dock { transform: translateY(110%); opacity: 0; pointer-events: none; }
+html[data-tweaks~="wizard/thread-no-bar"][data-shell="phone"] #device.thread-nobar:not(.immersive):is(:not([data-voice="listen"], [data-voice="paused"], [data-voice="command"]), .nobar-lift) .tiles:not(.has-full) { bottom: calc(var(--safe-b) + 8px); }
+/* A take started in the open chat (wizard-ux issue 2175): the chat keeps its full height, so the message box and its mic,
+ * now the send arrow, stay under the thumb; the bar and the voice buttons rise to sit just above the message box instead
+ * (web/app.js syncNobarLift measures --wos-nobar-lift and sets .nobar-lift). */
+html[data-tweaks~="wizard/thread-no-bar"][data-shell="phone"] #device.thread-nobar:not(.immersive).nobar-lift > :is(.dock, #voice) { transform: translateY(calc(-1 * var(--wos-nobar-lift, 0px))); }
+html[data-tweaks~="wizard/thread-no-bar"][data-shell="phone"] #device.thread-nobar:not(.immersive).nobar-lift > :is(#voiceDestination, #generalVoice) { transform: translate(-50%, calc(-1 * var(--wos-nobar-lift, 0px))); }
+html[data-tweaks~="wizard/thread-no-bar"][data-shell="phone"] #device.thread-nobar:not(.immersive):not([data-voice="listen"], [data-voice="paused"], [data-voice="command"]) > .desk-label { opacity: 0 !important; }

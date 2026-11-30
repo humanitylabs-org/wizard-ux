@@ -9,7 +9,7 @@
 'use strict';
 window.WizCore = window.WizCore || {};
 window.WizCore.desktopParts = window.WizCore.desktopParts || {};
-window.WizCore.desktopParts.lists = function ({ $$, APP, CHATS, desktopVars, feedSaved, findWin, focused, focusInside, focusWin, listWins, mainChats, newChat, openApp, openThread, panelWins, save, sidePanes, sideWin, stage, store, toast, uid, winEl, winTitle }) {
+window.WizCore.desktopParts.lists = function ({ $$, APP, CHATS, desktopVars, feedSaved, findWin, focused, focusInside, focusWin, listWins, mainChats, newChat, openApp, openThread, panelWins, save, sidePanes, sideWin, stage, store, toast, twinHas, uid, winEl, winTitle }) {
   let log, panelForward, panelThreadLeft; // late-bound: desktop.js declares these after the call, see bindLate
   // A reload (an update's too) opens the channel feed the main column showed (wizard-ux issue 1339); Chats still decides
   // whether it holds (the switch on, the channel still there).
@@ -65,7 +65,8 @@ window.WizCore.desktopParts.lists = function ({ $$, APP, CHATS, desktopVars, fee
   }
   // A feed left open in the sidebar by the earlier design (saved on the main Chats window): it moves to the main column.
   function feedCarry(w) {
-    const pane = listWin(w.id, 'side'), open = w.chan && CHATS.chanOpen(pane); if (!open) return;
+    // (Archived stays in the sidebar: it is the sidebar list's own folder, wizard-ux#2177)
+    const pane = listWin(w.id, 'side'), open = w.chan && CHATS.chanOpen(pane); if (!open || open.archivedFeed) return;
     const to = feedPaneFor(pane); if (!to) return;
     desktopVars.feedBase.focus = w.focus ? { ...w.focus } : null; desktopVars.feedBase.chan = { ...w.chan, prev: desktopVars.feedBase.focus };
     CHATS.channelBack(pane); feedOpened(to.id);
@@ -74,7 +75,7 @@ window.WizCore.desktopParts.lists = function ({ $$, APP, CHATS, desktopVars, fee
     const base = String(id).replace(/::list$/, ''); const w = desktopVars.W[base]; if (!w || w.app !== 'chats') return;
     if (globalThis.WosSkinHost?.panelMode && desktopVars.panelDocked) { const sid = w.thread; if (sid && desktopVars.panelList?.id === base) queueMicrotask(() => panelForward(base, sid)); else if (sid && desktopVars.panel?.id === base) desktopVars.panel.held = true; else if (!sid && desktopVars.panel?.id === base && desktopVars.panel.held) queueMicrotask(() => panelThreadLeft(base)); }
     const el = winEl(base); if (!el) return;
-    for (const n of el.querySelectorAll('.pane-list, .pane-split, .pane-empty')) { n.hidden = desktopVars.ownsChatList; n.style.display = desktopVars.ownsChatList ? 'none' : ''; }
+    for (const n of el.querySelectorAll('.pane-list, .pane-split, .pane-empty')) { n.hidden = desktopVars.ownsChatList && !twinHas(base); n.style.display = desktopVars.ownsChatList && !twinHas(base) ? 'none' : ''; }
     const box = el.querySelector('.dchats'); if (box) box.dataset.thread = w.thread || '';
     $$('.ch-row', el).forEach(r => r.classList.toggle('cur', r.dataset.chopen === w.thread));
     window.WosAgents.refreshTitlebars();

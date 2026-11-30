@@ -27,7 +27,7 @@
     }
     return out;
   }
-  // [WIZARD_TWEAK_V1]{"id":"wizard/phone-recovery-mode"}[/WIZARD_TWEAK_V1] (or {"ids":[…]}), on its own line: the reply carries
+  // [WIZARD_TWEAK_V1]{"id":"wizard/feature-counts-privacy"}[/WIZARD_TWEAK_V1] (or {"ids":[…]}), on its own line: the reply carries
   // a tweak's live switch (WosSettings.tweakCard, the same row as Settings › Look). Ids only; a malformed marker is hidden.
   // An app feature switch `<app id>:<switch id>` (wizard.app-switches/1) parses too and draws the app's own switch row
   // (wizard-ux issue 1560).
@@ -57,10 +57,10 @@
     }
     return out;
   }
-  // Tap-to-answer buttons inside a reply (wizard-ux issue 1889, switch wizard/reply-buttons, core/action-cards.js):
+  // Tap-to-answer buttons inside a reply (wizard-ux issue 1889, on for everyone, core/action-cards.js):
   //   [WIZARD_BUTTONS_V1]{"group":"Workout","buttons":[{"id":"done","label":"Done"}]}[/WIZARD_BUTTONS_V1]
   // on its own line, drawn where it sits. A group is one ask (1-60 chars, also its name in the tap line), 1-6 buttons.
-  // Shells that can't draw it (the switch off, Copy) show the ask and its labels as text: `Workout: [Done]`.
+  // Shells that can't draw it (Copy, an older client) show the ask and its labels as text: `Workout: [Done]`.
   const BUTTONS_RE = /\[WIZARD_BUTTONS_V1\]\s*([\s\S]*?)\s*\[\/WIZARD_BUTTONS_V1\]/g, RB_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
   const RB_TOKEN = /^\u2063WB(\d+)\u2063$/; // a placed group in the drawn copy of the text (buttonsText)
   const one = (v, n) => typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, n) : '';
@@ -108,9 +108,9 @@
   }
   const tapLine = t => `Tapped ${t.label} · ${t.group}`;
   // [WIZARD_CHOICES_V1]{"choices":["Get on top of my inbox","Find a job",…]}[/WIZARD_CHOICES_V1], on its own line: tap-to-pick
-  // replies under the answer (wizard-agent-service issue 650, switch wizard/first-chat-goals; the agent writes it on a first
+  // replies under the answer (wizard-agent-service issue 650, on for everyone; the agent writes it on a first
   // chat, wizard-guide "First chat: five choices"). Plain one-line texts, 1-80 characters, at most 5, first marker only.
-  // Always hidden from the text; drawn only while the switch is on (core/chats-attach.js turnHtml).
+  // Always hidden from the text; drawn as buttons by core/chats-attach.js turnHtml.
   const CHOICES_RE = /\[WIZARD_CHOICES_V1\]\s*([\s\S]*?)\s*\[\/WIZARD_CHOICES_V1\]/;
   function choiceList(s) {
     const out = [], m = String(s || '').match(CHOICES_RE);
@@ -326,6 +326,8 @@
         cur.a = { ...(identity.id != null ? { id: identity.id } : {}), text: t, plainText: h.plainText, inlineMedia: h.inlineMedia, at, final: !(Array.isArray(m.tool_calls) && m.tool_calls.length), ...(carried.length ? { tweaks: carried } : {}), ...(acts.length ? { actions: acts } : {}), ...(choices.length ? { choices } : {}), ...(rbs.length ? { buttons: rbs, btext } : {}) };
         // The reply's own plain-words ask (its hidden status line, served as wizard_ask): a long reply can lead with it.
         if (typeof m.wizard_ask === 'string' && m.wizard_ask.trim()) cur.a.ask = m.wizard_ask.trim();
+        // Its status (needs_you, check, done, fyi): the one reply card names it (wizard-ux issue 2064).
+        if (['needs_you', 'check', 'done', 'fyi'].includes(m.wizard_state)) cur.a.state = m.wizard_state;
         // Hermes' own "Your request was not processed" boundary row (display_kind failed_turn), not the model's words.
         // Older Hermes stores it as plain assistant text: the same exact sentences the Agent Service treats as one.
         if (kind === 'failed_turn' || FAILED_TURN_TEXT.has(String(t).trim())) cur.a.failed = true;
@@ -365,7 +367,7 @@
       media[k2] = url;
     }
     t.a = { ...a, text: `${text}\n\n${a.text}`, plainText: `${long.plainText ?? long.text}\n\n${a.plainText ?? a.text}`,
-      inlineMedia: media, ...(!a.ask && long.ask ? { ask: long.ask } : {}) };
+      inlineMedia: media, ...(!a.ask && long.ask ? { ask: long.ask, ...(long.state ? { state: long.state } : {}) } : {}) };
   }
   // What the work between a request and its answer was made of (the work receipt reads this, chat-work.js):
   // named tool calls (display_label from the Agent Service), their results, the plan and clarify questions.
@@ -719,10 +721,14 @@
    * paste it formatted, and readable text/plain (bullets, no # or **) for apps that only take plain text.
    * The HTML is rebuilt from the Markdown with every class, style and control stripped, so dark-mode
    * colours and Copy/Share buttons never reach the pasted email. */
-  const RICH_KEEP = { A: ['href'], OL: ['start'], TD: ['colspan', 'rowspan'], TH: ['colspan', 'rowspan'] };
+  const RICH_KEEP = { A: ['href'], OL: ['start'], LI: ['value'], TD: ['colspan', 'rowspan'], TH: ['colspan', 'rowspan'] };
   function richParts(src) {
     const box = document.createElement('div');
     box.innerHTML = md(String(src ?? ''));
+    return richBox(box, String(src ?? ''));
+  }
+  // The clipboard pair for rendered message markup in `box` (detached; it is rewritten in place).
+  function richBox(box, fallback) {
     box.querySelectorAll('button, .code-h, .quote-actions, script, style, img, video, audio, svg, iframe').forEach(e => e.remove());
     box.querySelectorAll('div.tbl, div.code').forEach(d => d.replaceWith(...d.childNodes));
     for (const el of box.querySelectorAll('*')) {
@@ -740,7 +746,9 @@
     // markers, so the HTML carries "1. " / "• " as text inside plain blocks, never <ol>/<ul>.
     const marker = li => {
       const list = li.parentElement, ordered = list?.tagName === 'OL';
-      const n = ordered ? (+list.getAttribute('start') || 1) + [...list.children].indexOf(li) : 0;
+      // A selected item carries its number from the message (value), so a selection from item 2 copies "2. ".
+      const v = li.getAttribute('value');
+      const n = ordered ? (v !== null && v !== '' && isFinite(+v) ? +v : (+list.getAttribute('start') || 1) + [...list.children].indexOf(li)) : 0;
       return ordered ? `${n}. ` : '• ';
     };
     // Loose list items wrap their text in <p>: the marker goes inside it so it stays on the same line.
@@ -767,7 +775,56 @@
     let text = '';
     try { text = plainBox.innerText; } finally { plainBox.remove(); }
     text = text.replace(/\n{3,}/g, '\n\n').trim();
-    return { html, text: text || String(src ?? '') };
+    return { html, text: text || fallback };
+  }
+  /* Rich copy of a SELECTED part of a message (wizard-ux#2180: a selected numbered list pasted without its 1. 2. 3.).
+   * Chrome's Selection.toString() leaves out CSS list markers, so the selection menu's Copy / Share / Quote and Ctrl+C
+   * lost them. This copies only the selected, visible part of the rendered message, gives every selected list item its
+   * own number from the message (its place in its list + start) or a bullet, then cleans it like the message Copy. */
+  const INLINE_KEEP = /^(STRONG|B|EM|I|CODE|A|DEL|S|U|MARK|SUB|SUP)$/;
+  function selectionParts(range) {
+    if (!range || range.collapsed) return null;
+    const fallback = String(range).replace(/\u00a0/g, ' ').trim();
+    const root = range.commonAncestorContainer, top = root.nodeType === 1 ? root : root.parentElement;
+    if (!top) return null;
+    const shown = el => {
+      try { if (typeof el.checkVisibility === 'function') return el.checkVisibility({ visibilityProperty: true }); } catch (_) {}
+      const cs = getComputedStyle(el); return cs.display !== 'none' && cs.visibility !== 'hidden';
+    };
+    const number = li => {
+      const list = li.parentElement; if (list?.tagName !== 'OL') return null;
+      if (li.hasAttribute('value') && isFinite(+li.getAttribute('value'))) return +li.getAttribute('value');
+      return (+list.getAttribute('start') || 1) + [...list.children].filter(e => e.tagName === 'LI').indexOf(li);
+    };
+    // Text the page keeps unselectable (timestamps, status, controls between two messages) stays out, as in a browser copy.
+    const selectable = el => { try { const cs = getComputedStyle(el); return (cs.userSelect || cs.webkitUserSelect) !== 'none'; } catch (_) { return true; } };
+    const copyInto = (node, out) => {
+      for (const ch of node.childNodes) {
+        if (!range.intersectsNode(ch)) continue;
+        if (ch.nodeType === 3) {
+          if (!selectable(ch.parentElement)) continue;
+          const a = ch === range.startContainer ? range.startOffset : 0, b = ch === range.endContainer ? range.endOffset : ch.data.length;
+          if (b > a) out.appendChild(document.createTextNode(ch.data.slice(a, b)));
+        } else if (ch.nodeType === 1 && shown(ch)) {
+          const c = ch.cloneNode(false);
+          if (ch.tagName === 'LI') { c.removeAttribute('value'); const n = number(ch); if (n !== null) c.setAttribute('value', String(n)); }
+          out.appendChild(c); copyInto(ch, c);
+        }
+      }
+    };
+    const box = document.createElement('div');
+    // The selection lies inside one list: keep that list (its kind and start) around the selected items. Inside bold,
+    // code or a link, keep that formatting around the words.
+    let holder = box;
+    const wraps = [];
+    if (top.tagName === 'OL' || top.tagName === 'UL') wraps.push(top);
+    else for (let e = top; e && INLINE_KEEP.test(e.tagName); e = e.parentElement) wraps.unshift(e);
+    for (const e of wraps) holder = holder.appendChild(e.cloneNode(false));
+    copyInto(top, holder);
+    // An item the selection only touches at its edge (a drag that starts at the end of the line above) adds no marker.
+    for (const li of [...box.querySelectorAll('li')].reverse()) if (!li.textContent.trim()) li.remove();
+    const parts = richBox(box, fallback);
+    return { html: parts.html, text: parts.text.replace(/\u00a0/g, ' ') || fallback };
   }
   // One synchronous copy event carries both flavours; works in Android WebView and desktop browsers
   // (the Async Clipboard API's text/html support varies). Falls back to async write, then plain text.
@@ -793,6 +850,9 @@
   async function copyRich(src) {
     let parts;
     try { parts = richParts(src); } catch (_) { return copyText(src); }
+    return copyParts(parts);
+  }
+  async function copyParts(parts) {
     if (copyFormats(parts.html, parts.text)) return true;
     try {
       if (navigator.clipboard?.write && window.ClipboardItem) {
@@ -1447,5 +1507,5 @@
     return action && (choices.length || it.kind === 'clarify') ? { kind: it.kind || 'approval', requestId: str(it.prompt_id, it.request_id, it.id) || undefined, generation: canonical ? it.execution_generation : undefined, action, choices, ...closes } : null;
   }
 
-  window.WosChat = { K, reply, esc, homePath, isHomeUrl, parseRows, helm, imagesOf, chipFiles, tweakIds, actionIds, choiceList, buttonGroups, buttonsText, tapsOf, tapLine, RB_TOKEN, md, inline, time, drafts, copyText, copyRich, richParts, bindSharePress, sharePayload, shareText, shareAssistantText, shareFile, saveFile, download: save, viewer, normalizeApproval, friendlyChoice, choiceReceipt };
+  window.WosChat = { K, reply, esc, homePath, isHomeUrl, parseRows, helm, imagesOf, chipFiles, tweakIds, actionIds, choiceList, buttonGroups, buttonsText, tapsOf, tapLine, RB_TOKEN, md, inline, time, drafts, copyText, copyRich, copyParts, richParts, selectionParts, bindSharePress, sharePayload, shareText, shareAssistantText, shareFile, saveFile, download: save, viewer, normalizeApproval, friendlyChoice, choiceReceipt };
 })();

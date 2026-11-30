@@ -115,7 +115,7 @@
     return APP[w.appId || w.app] || { name: w.title || 'Page', icon: '◇', g: ['#444a60', '#22263a'], url: w.url };
   }
   /* Window and desk titles, desk sections and making a window; app-windows.js. */
-  const { applyLayout, buildDesks, deskName, deskOf, focusedWin, isReviewDesk, makeWin, mountWin, placeTrack, renderDesk, secOf, syncDesks, winEl, winTitle, bindLate: windowsLate } = window.WizCore.appParts.windows({ $, $$, agentApp, agentWin, APP, appVars, CHATS, esc, HOME, ico, LIVE, MAXW, OUTBOX, parkDesks, refreshModes, RELOAD_BTN, renderChats, syncImmersive, track, winApp });
+  const { applyLayout, buildDesks, deskName, deskOf, focusedWin, isReviewDesk, makeWin, mountWin, placeTrack, renderDesk, secOf, syncDesks, wakeDesk, winEl, winTitle, bindLate: windowsLate } = window.WizCore.appParts.windows({ $, $$, agentApp, agentWin, APP, appVars, CHATS, esc, HOME, ico, LIVE, MAXW, OUTBOX, parkDesks, refreshModes, RELOAD_BTN, renderChats, store, syncImmersive, track, winApp });
   seedLate({ renderDesk, syncDesks, winEl });
   modelLate({ applyLayout, deskOf, winTitle });
   let labelT = 0;
@@ -146,6 +146,7 @@
       sec.classList.toggle('parked', Math.abs(i - idx) > 1);
       if (i !== idx || wakeCurrent) $$('iframe.appframe', sec).forEach(f => frameSetHidden(f, i !== idx));
     });
+    wakeDesk(); // an app on a desk never shown yet gets its page the first time its desk is in view (app-windows.js)
   }
   function scheduleParking() {
     parkDesks(false); clearTimeout(parkT);
@@ -340,12 +341,43 @@
     if (bg) we.style.setProperty('--frame-bg', bg); else we.style.removeProperty('--frame-bg');
     if (top) we.style.setProperty('--frame-top', top); else we.style.removeProperty('--frame-top');
   }
+  /* Hide the bottom bar while a chat is open (wizard-ux issue 2120, switch wizard/thread-no-bar): #device gets
+   * thread-nobar while the visible desk shows one Chats window (any agent kind) with a thread open; the switch's
+   * tweak.css slides the dock away only while the switch is on. Back (chatsBack) clears w.thread, so the bar returns. */
+  function threadOpenSolo(d) {
+    const w = d && d.wins.length === 1 ? W[d.wins[0]] : null;
+    return !!w && w.app === 'chats' && !!w.thread && !CHATS.isHosted(w.id);
+  }
+  /* Switch wizard/thread-no-bar, a take recording in the open chat (wizard-ux issue 2175): the chat keeps its full height
+   * and the bar rises above the message box, by the distance from the message box's top to the bottom edge. Measured
+   * whenever the take's state or the bar's mode changes, before the frame paints, so the message box never moves. */
+  function syncNobarLift() {
+    const on = device.classList.contains('thread-nobar') && !device.classList.contains('immersive') && ['listen', 'paused', 'command'].includes(device.dataset.voice)
+      && document.documentElement.matches('[data-tweaks~="wizard/thread-no-bar"][data-shell="phone"]');
+    let lift = 0;
+    if (on) {
+      device.classList.add('nobar-lift'); // measure the message box where the full-height chat puts it
+      const box = [...device.querySelectorAll('.ch-thread .ch-compose')].find(n => n.getClientRects().length);
+      const edge = document.documentElement.classList.contains('wos-doc-scroll') ? innerHeight : device.getBoundingClientRect().bottom;
+      if (box) lift = Math.max(0, Math.round(edge - box.getBoundingClientRect().top));
+      if (box && box !== nobarBox) { nobarBox = box; nobarSize?.disconnect(); nobarSize?.observe(box); } // typing grows the box
+    }
+    if (lift) device.style.setProperty('--wos-nobar-lift', lift + 'px');
+    device.classList.toggle('nobar-lift', lift > 0);
+    nobarWatch?.takeRecords(); // its own class changes are not a new state
+  }
+  const nobarWatch = typeof MutationObserver === 'function' ? new MutationObserver(syncNobarLift) : null;
+  nobarWatch?.observe(device, { attributes: true, attributeFilter: ['class', 'data-voice'] });
+  let nobarBox = null;
+  const nobarSize = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { if (device.classList.contains('nobar-lift')) syncNobarLift(); }) : null;
+  globalThis.visualViewport?.addEventListener('resize', () => { if (device.classList.contains('nobar-lift')) syncNobarLift(); }); // the keyboard moves it
   function syncImmersive() {
     const d = desks[idx], w = d && d.full && d.focus ? W[d.focus] : null, on = !!w;
     FIELDS?.refresh();
     const corner = on && (w.app === 'chats' || !!FIELDS?.current || (FIELDS && V.kind === 'dictation' && V.state !== 'idle'));
     device.classList.toggle('immersive', on);
     device.classList.toggle('orb-corner', corner);
+    device.classList.toggle('thread-nobar', !on && threadOpenSolo(d));
     window.WosScenery?.update(); // scenery hook: full screen freezes the background
     trackCornerLift(corner);
     shareCutout();
@@ -386,7 +418,7 @@
    * swipe-down Inbox shade (the Inbox stays reachable by voice and its other entry points). */
   var zen = false, zenTipT = 0; // var: boot restores it before later lets run
   /* Full screen, clearing a desk, and links that open on a desk of their own; app-linkdesk.js. */
-  const { clearDesk, fromOf, linkTitle, mountLinks, openLinkDesk, setZen, bindLate: linkdeskLate } = window.WizCore.appParts.linkdesk({ APP, appAt, APPS, appVars, closeDesk, closeSheets, deskOf, device, goDesk, LIVE, openWin, store, tourEv, vib, winEl, winTitle });
+  const { clearDesk, fromOf, linkAppsOn, linkTitle, mountLinks, openInApps, openLinkDesk, setZen, bindLate: linkdeskLate } = window.WizCore.appParts.linkdesk({ APP, appAt, APPS, appVars, closeDesk, closeSheets, deskOf, device, goDesk, LIVE, openWin, save, store, tourEv, vib, winEl, winTitle });
   modelLate({ fromOf, openLinkDesk });
   /* ---------------- bound views ----------------
    * James, 12 Oct 2026: "as soon as I open the thread, I'm reading your response, but there's a view bound to it."
@@ -405,14 +437,14 @@
   // Called by Chats whenever a window paints a loaded thread (el) or its list (null).
   let boundManager;
   /* Views bound to a thread and the peek; app-bound.js. */
-  const { detachBound, pinWin, syncBound, threadShown, bindLate: boundLate } = window.WizCore.appParts.bound({ $$, APP, applyLayout, appVars, boundOf, CHATS, clip, closeWin, deskOf, device, esc, findApp, focusWin, fromOf, goDesk, linkTitle, openWin, renderDots, save, secOf, store, track, winEl, winTitle });
+  const { detachBound, pinWin, syncBound, threadShown, bindLate: boundLate } = window.WizCore.appParts.bound({ $$, APP, applyLayout, appVars, boundOf, CHATS, clip, closeWin, deskOf, device, esc, findApp, focusWin, fromOf, goDesk, linkAppsOn, linkTitle, openWin, renderDots, save, secOf, store, track, winEl, winTitle });
   modelLate({ threadShown });
   desksLate({ syncBound });
   /* Review mode: the amber orb ring is the only lasting marker (James, 10 Oct 2026: no persistent chip).
    * The first time a review desk opens, a one-off card explains it; tap anywhere or Back dismisses it. */
   let rvCoach = null;
   /* The Review coach, quick search and placing an app in a window; app-search.js. */
-  const { bringBeside, closeReviewCoach, framePage, hostedOpenable, NATIVE, openAgentChats, openApp, openChatsFiltered, openChatsList, openSearch, placeApp, showChats, syncReviewChip, tapOpen, bindLate: searchLate } = window.WizCore.appParts.search({ APP, appAt, appVars, blank, CHATS, clip, closeSheets, closeWin, deskOf, device, esc, focusedWin, focusWin, fromOf, goDesk, HOME, insertPos, LIVE, mainChats, mountLinks, openWin, renderDesk, save, searchUrl, setFull, sharedDeskOrder, sideButtonTap, store, syncDesks, vib, winApp, winEl });
+  const { bringBeside, closeReviewCoach, framePage, hostedOpenable, NATIVE, openAgentChats, openApp, openChatsFiltered, openChatsList, openSearch, placeApp, showChats, syncReviewChip, tapOpen, bindLate: searchLate } = window.WizCore.appParts.search({ APP, appAt, appVars, blank, CHATS, clip, closeSheets, closeWin, deskOf, device, esc, focusedWin, focusWin, fromOf, goDesk, HOME, insertPos, linkAppsOn, LIVE, mainChats, mountLinks, openInApps, openWin, renderDesk, save, searchUrl, setFull, sharedDeskOrder, sideButtonTap, store, syncDesks, vib, winApp, winEl });
   modelLate({ hostedOpenable, openApp });
   windowsLate({ syncReviewChip });
   desksLate({ syncReviewChip });
@@ -680,7 +712,12 @@
       if (id && kind === 'dictation' && !dictationTake(id)) { try { dev.recCancel(id); } catch (_) {} cancelVoice(true); toast('!', 'Dictation could not be safely retained'); return; }
       if (id) { V.native = id;if (V.replyTo) replyTake(id, V.replyTo);try{window.WosOrbHandoff?.bind(meetingLoan,id,V.snap);}catch(e){await cancelVoice(true);toast('!','Could not save microphone link · original retained');return;} if (V.snap?.general) { try { voiceRecovery(id, { kind:'general', general:true, conversation:null }); saveVoiceRoute(id,V.snap.route); } catch (_) { V.stopAsked=true;pauseCommandCapture();toast('!','General destination could not be saved · recording kept');return; } } voiceTake(id, kind === 'general' ? 'auto' : kind); reportVoice(V.state); if(V.admitSend){V.admitSend=false;finishVoice();}else if (V.stopAsked) { pauseCommandCapture(); if (V.sendAsked) finishVoice(); } return; }
       if(meetingLoan?.native){await cancelVoice(true);toast('!', 'Native handoff refused · meeting restored');return;}
-    } // A refused native loan NEVER falls through to browser capture.
+      // The phone app records only natively (ux#2106): its page mic would put a Bluetooth speaker in call mode and
+      // leave it there. A refused start says why and records nothing; the phone's audio stays as it was.
+      let why = ''; try { why = String(dev.recStartWhy?.() || ''); } catch (_) {}
+      await cancelVoice(true); toast('🎙', esc(why || 'The phone’s recorder didn’t start. Tap the orb to try again.'), 5000); tourEv('voicefail', { text: why || 'The phone’s recorder didn’t start.' });
+      return;
+    } // A refused native start (or loan) NEVER falls through to browser capture.
     // The browser may never answer the microphone request (a permission prompt that never resolves): after a few
     // seconds the take ends with a message instead of a recording UI that cannot record.
     const micWatch = setTimeout(() => { if (captureEpoch === V.captureEpoch && !V.cancelled && !V.rec && !V.native && !V.sim && V.state !== 'idle' && V.state !== 'think') micNeverOpened('timeout'); }, MIC_OPEN_TIMEOUT_MS);
@@ -750,7 +787,7 @@
     if (V.native) {
       if (V.state !== 'paused') V.acc += performance.now() - V.t0;
       setVoice('think'); txPill(V.kind === 'command' ? '⚡' : '✦', 'Sending…', V.kind === 'command' ? 'command' : 'agent', 'Transcribing · Wizard Voice Core');
-      return nativeFinish(V.native, false);
+      return nativeFinish(V.native, V.nativeStopped === V.native); // Android already closed an interrupted take (device.js keepInterrupted)
     }
     if (!V.rec && V.parts.length) { setVoice('think'); txPill(V.kind === 'command' ? '⚡' : '✦', 'Sending…', V.kind === 'command' ? 'command' : 'agent', 'Transcribing · Wizard Voice Core'); onRecStop(); return; }
     if (!V.rec) { V.stopAsked = true; return; }
@@ -804,6 +841,10 @@
     // Native takes are kept by the app's recorder on recCancel (0.9.5+); the page keeps the ones it recorded itself.
     const heldMs = voiceElapsed();
     const long = !V.sim && heldMs >= (window.WosCancelled?.KEEP_FROM_MS || 20000);
+    // A take Android already closed (keepInterrupted) can't be recCancelled: a short one is let go, a long one stays in
+    // the phone's recordings, where recording recovery offers it again.
+    const closedNative = !!V.native && V.nativeStopped === V.native;
+    if (closedNative) { if (!long) recDone(V.native); V.native = null; }
     const nativeKeeps = !!V.native && typeof DEV()?.cancelledList === 'function';
     if (V.native) { try { if (!nativeTakeAppOwned(V.native)) DEV().recCancel(V.native); } catch (e) {} V.native = null; }
     const rec = V.rec, mime = V.mime || rec?.mimeType || 'audio/webm';
@@ -825,8 +866,8 @@
     }
     stopStream(); V.rec = null; V.sim = false; cancelAnimationFrame(V.raf); orbLevel(0);
     setVoice('idle'); txHide(quiet ? 0 : 0);
-    const kept = long && (nativeKeeps || !!rec || !!V.parts.length);
-    if (!quiet || kept) { toast('✕', kept ? (nativeKeeps ? 'Cancelled · kept in Settings → Cancelled recordings' : 'Cancelled · keeping recording…') : 'Discarded', kept ? 3200 : 2200); vib(12); }
+    const kept = long && (nativeKeeps || closedNative || !!rec || !!V.parts.length);
+    if (!quiet || kept) { toast('✕', kept ? (nativeKeeps ? 'Cancelled · kept in Settings → Cancelled recordings' : closedNative ? 'Cancelled · recording kept on this phone' : 'Cancelled · keeping recording…') : 'Discarded', kept ? 3200 : 2200); vib(12); }
     restoreReply();
   }
   async function joinVoiceAudio(parts) {
@@ -877,7 +918,7 @@
     const it = await OUTBOX.stage({ ...(snap.route || {}), kind: sid && sid !== '__new__' ? 'reply' : 'new',
       sessionId: sid && sid !== '__new__' ? sid : '',
       steerRunId: snap.meetingEventId ? '' : rt?.steerRunId ?? (CHATS.isWorking(LIVE.session(sid)) ? LIVE.session(sid)?.runId || '' : ''), audio, typed: snap.seal?.text || '', ...(snap.seal?.reply ? { reply: snap.seal.reply } : {}),
-      meetingEventId:snap.meetingEventId,sealKey: snap.seal?.key, captureId: V.custodyCapture, nativeId: nid, intent: kind, agent: sv?.agent || snap.route?.agent || '',
+      meetingEventId:snap.meetingEventId,sealKey: snap.seal?.key, captureId: V.custodyCapture, nativeId: nid, ...(nid && V.nativeMeta?.id === nid ? { nativeVia: V.nativeMeta.via, nativeMs: V.nativeMeta.ms } : {}), intent: kind, agent: sv?.agent || snap.route?.agent || '',
       ...(typeof dumpTake === 'function' && dumpTake(snap, rt, aimAt, kind) ? { dump: true } : {}),
       files: [...takeFiles(), ...(snap.seal?.files || [])].filter(f => f?.id),
       instructions: viewContext(sv?.id, 'voice', snap), source: 'orb', wid: rt?.wid || sv?.id || '' });
@@ -1062,13 +1103,13 @@
    *   2. a history guard entry pushed during a user gesture; popstate → one step. */
   let guardOn = history.state?.wos === 'guard', ignorePop = 0;
   /* The phone Back step and its watchers; app-back.js. */
-  const { armBack, armFrameBack, backStep, ensureGuard, onBack, ownedSwipe, phoneBack, rearmFrames, watchers } = window.WizCore.appParts.back({ $, $$, agentWin, appVars, CHATS, closeMenu, closeOverview, closeReviewCoach, closeSheets, closeWin, deskOf, frameNav, goDesk, HOME, openSettings, pauseCommandCapture, save, selfPop, setFull, setZen, toast, txHide, V, winEl });
+  const { armBack, armFrameBack, backStep, ensureGuard, onBack, ownedSwipe, phoneBack, rearmFrames, watchers } = window.WizCore.appParts.back({ $, $$, agentWin, appVars, CHATS, closeMenu, closeOverview, closeReviewCoach, closeSheets, closeWin, deskOf, frameNav, goDesk, HOME, openChat, openSettings, pauseCommandCapture, save, selfPop, setFull, setZen, toast, txHide, V, winEl });
   modelLate({ armBack });
   overviewLate({ armBack });
   linkdeskLate({ armBack });
   cardsLate({ armBack, armFrameBack, backStep, ensureGuard, onBack });
   orbswipeLate({ armBack });
-  /* The Apps tile's Favorites panel and hold-for-nine switcher (switch wizard/apps-panel, off by default); app-appspanel.js. */
+  /* The Apps tile's Favorites panel and hold-for-nine switcher (wizard-ux#1955, on for everyone); app-appspanel.js. */
   const { appsPanelHold, appsPanelHoldEnd, appsPanelHoldMove, appsPanelOn, appsPanelOpen, appsPanelToggled, appsStep, appsStepping } = window.WizCore.appParts.appspanel({ $, APP, APPS, appVars, CHATS_APP, device, esc, ico, LIVE, norm, openApp, openStoreKind, phoneBack, store, tapOpen, toast, vib });
   /* The four sections around the orb (wizard-ux#1929, on for everyone); app-sections.js. */
   const { sectionsArrange, sectionsPaint, sectionsPinHtml, sectionsStops, sectionsSwipe } = window.WizCore.appParts.sections({ $, APP, APPS, appVars, appsPanelHold, appsPanelHoldEnd, appsPanelHoldMove, appsPanelOn, appsPanelOpen, appsPanelToggled, appsStep, appsStepping, CHATS_APP, closeSheets, closeWin, esc, goDesk, HOME, launcher, LIVE, mainChats, openApp, openSheet, renderDots, renderLauncher, save, store, syncDesks, toast, vib, winApp });

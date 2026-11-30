@@ -229,8 +229,6 @@ window.WizCore.chatsParts.attach = function ({ ch, CHEV_SVG, clip, COG_SVG, draf
   // Issue 1331: Needs you in the thread makes Reply standard (turnHtml's tt: main agent) and retires the tracker itself.
   const msgIds = (m, at, tt = true) => (tt && m ? `${m.id != null ? ` data-mid="${esc(String(m.id))}"` : ''}${isFinite(at ?? m.at) ? ` data-mat="${at ?? m.at}"` : ''}` : '');
   const quoteBtn = (tt = true) => (tt ? '<button type="button" data-mquote aria-label="Reply to this message" title="Reply"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 6 6v3"/></svg>Reply</button>' : '');
-  // wizard-agent-service issue 650: reply buttons are drawn only while the owner's switch is on (read live, like other switches).
-  const replyChoicesOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/first-chat-goals'); } catch (e) { return false; } };
   // needs: the amber Needs you line (issue 1331) drawn right above this turn's reply bubble.
   function turnHtml(c, tn, last, working, helperStatus, reconnect, tt = true, needs = '') {
     let h = '';
@@ -248,7 +246,7 @@ window.WizCore.chatsParts.attach = function ({ ch, CHEV_SVG, clip, COG_SVG, draf
     // The same words sent again after an unfinished turn (see parseRows) are a quiet line, not a second bubble. It keeps
     // the message ids so going to that message (a quote's header, a tracker row) still lands on it.
     // The owner's reply-button taps (wizard-ux issue 1889, core/action-cards.js): a quiet machine line, never his words.
-    const RB = globalThis.WosActionCards?.replyOn?.() ? globalThis.WosActionCards : null;
+    const RB = globalThis.WosActionCards?.replyHtml ? globalThis.WosActionCards : null;
     const tapsIn = u => (RB && u ? u.taps || KIT.tapsOf?.(u.text)?.taps || [] : []); // a local copy still carries the raw text
     const taps = unsent ? [] : tapsIn(tn.u);
     if (taps.length) h += `<div class="ch-renamed ch-taps" data-rb-taps${isFinite(tn.u.at) ? ` data-morph-key="u${tn.u.at}"` : ''}${msgIds(tn.u, undefined, tt)}>${RB.tapLinesHtml(taps)}${isFinite(tn.u.at) ? `<span class="ch-rb-at">${esc(KIT.time.stamp(tn.u.at))}</span>` : ''}</div>`;
@@ -280,25 +278,75 @@ window.WizCore.chatsParts.attach = function ({ ch, CHEV_SVG, clip, COG_SVG, draf
         placed.add(image.id);
         return mediaBlock(c, [image]); // same thumbnail, gallery and viewer as bottom attachments
       };
-      // Reply buttons (wizard-ux issue 1889): each group drawn where its line sits; off, the text keeps their labels.
+      // Reply buttons (wizard-ux issue 1889, on for everyone): each group drawn where its line sits.
       const rbBody = RB && !tn.a?.sweep && tn.a?.buttons?.length ? RB.replyHtml(tn.a.btext || tn.a.text, tn.a.buttons, t => md(t, mediaHook), c.rbPicks) : '';
       const sweep = tn.a?.sweep && typeof sweepHtml === 'function' ? sweepHtml(tn.a.sweep) : '';
       const body = sweep || (typeof rbBody === 'string' && rbBody) || (tn.a ? md(tn.a.text, (url, marker) => mediaHook(url, marker)) : '');
       const lead = summaryOf(tn.a), rk = esc(String(bAt));
       const open = !!lead && (c.rsum?.get(String(bAt)) ?? summaryStartsOpen());
-      const shown = lead ? `<button type="button" class="rsum" data-reply-summary="${rk}" aria-expanded="false"${open ? ' hidden' : ''}><span class="rsum-t">${esc(leadText(lead))}</span>${CHEV_SVG}</button>`
+      // Reply buttons on the folded summary (wizard-os issue 1071, switch wizard/reply-card-buttons, off): quickHtml.
+      const quick = lead && quickOn() ? quickHtml(c, tn.a, RB, replyCardOn() && last && !working) : '';
+      // Summary or full reply (telegram issue 80, switch wizard/reply-card-swap): opened, the card hides and the full reply ends in Show less.
+      const swap = !!lead && replyCardOn() && cardSwapOn();
+      const card = !!lead && replyCardOn() ? replyCardHtml(c, tn.a, lead, rk, open, needs, quick, swap) : '';
+      const cardEnd = swap ? replyCardEndHtml(c, tn.a, rk, needs) : '';
+      if (card && needs) { needs = ''; c.cardDone = !!c.needsCard?.done; } // the card is this reply's Needs you line
+      // With the card, the full reply and everything under it (tweak, media, action, picks) fold in one .rdet, closed after picks.
+      const shown = card ? `${card}<div class="rdet" data-reply-details="${rk}"${open ? '' : ' hidden'}>${body}` : lead ? `<button type="button" class="rsum" data-reply-summary="${rk}" aria-expanded="false"${open ? ' hidden' : ''}><span class="rsum-t">${esc(leadText(lead))}</span>${CHEV_SVG}</button>${quick}`
         + `<div class="rdet" data-reply-details="${rk}"${open ? '' : ' hidden'}><div class="rtools"><button type="button" class="rcog" data-reply-length aria-label="Short answer length" title="Short answer length">${COG_SVG}</button><button type="button" class="rless" data-reply-summary="${rk}" aria-expanded="true">Show less${CHEV_SVG}</button></div>${body}</div>` : body;
       // A tweak the reply carries (WIZARD_TWEAK_V1): Settings' own switch row, live state (core/settings.js tweakCard).
       const tweak = tn.a?.tweaks?.length ? window.WosSettings?.tweakCard?.(tn.a.tweaks) || '' : '';
       // An app's proposed action the reply carries (WIZARD_ACTION_V1, wizard-ux issue 1463): core/action-cards.js.
       const action = tn.a?.actions?.length ? window.WosActionCards?.html?.(tn.a.actions) || '' : '';
-      // Tap-to-pick replies (WIZARD_CHOICES_V1, wizard-agent-service issue 650, switch wizard/first-chat-goals): only under
-      // the newest finished answer, so they go once the owner answers; a tap sends that text (core/chats-bind.js).
-      const picks = last && !working && tn.a?.choices?.length && replyChoicesOn() ? `<div class="ch-choices" role="group" aria-label="Pick a reply">${tn.a.choices.map(t => `<button type="button" data-chchoice="${esc(t)}">${esc(t)}</button>`).join('')}</div>` : '';
-      h += (needs || '') + `<div class="msg a${lead ? ` has-rsum${open ? ' rsum-open' : ''}` : ''}"${isFinite(bAt) ? ` data-boom-at="${bAt}" data-morph-key="a${bAt}"` : ''}${msgIds(tn.a, bAt, tt)}><div class="bub">${shown}${tweak}${mediaBlock(c, tn.media.filter(m => !placed.has(m.id)))}${action}${picks}</div>`
+      // Tap-to-pick replies (WIZARD_CHOICES_V1, wizard-agent-service issue 650, on for everyone): only under the newest
+      // finished answer, so they go once the owner answers; a tap sends that text (core/chats-bind.js).
+      const picks = last && !working && tn.a?.choices?.length ? `<div class="ch-choices" role="group" aria-label="Pick a reply">${tn.a.choices.map(t => `<button type="button" data-chchoice="${esc(t)}">${esc(t)}</button>`).join('')}</div>` : '';
+      h += (needs || '') + `<div class="msg a${lead ? ` has-rsum${open ? ' rsum-open' : ''}` : ''}"${isFinite(bAt) ? ` data-boom-at="${bAt}" data-morph-key="a${bAt}"` : ''}${msgIds(tn.a, bAt, tt)}><div class="bub">${shown}${tweak}${mediaBlock(c, tn.media.filter(m => !placed.has(m.id)))}${action}${picks}${card ? `${cardEnd}</div>` : ''}</div>`
         + `<div class="mmeta">${timeTag(tn.a?.at ?? tn.mediaAt)}${k >= 0 ? `<button type="button" data-mcopy="${k}" aria-label="Copy response">${COPY_SVG}Copy</button><button type="button" data-mshare="${k}" aria-label="Share response">${SHARE_SVG}Share</button>` : ''}${quoteBtn(tt)}${k >= 0 && last && !working && regenOn() ? '<button type="button" data-mregen aria-label="Regenerate response">↻ Regenerate</button>' : ''}</div></div>`;
     }
     return h;
+  }
+  // One reply card (wizard-ux issue 2064, switch wizard/reply-card, off): a reply with a summary opens with one card,
+  // its state (the Needs you dot when this reply needs you, else Done / FYI), the full summary (the reply's own ask, never
+  // the chat list's 140-character clip), the one Mark done, and Show more / Show less for the full reply below it.
+  // Reply buttons, attachments, app actions and picks fold with the full reply; the thread's bottom row stays and drops
+  // its second Mark done (c.cardDone).
+  // Declared after turnHtml (hoisted) so tests that slice turnHtml up to the next const keep them.
+  // Summary or full reply (telegram issue 80, switch wizard/reply-card-swap, off) turns the card on in its swap form.
+  function replyCardOn() { try { const t = (document.documentElement.dataset.tweaks || '').split(' '); return t.includes('wizard/reply-card') || t.includes('wizard/reply-card-swap'); } catch (_) { return false; } }
+  function cardSwapOn() { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/reply-card-swap'); } catch (_) { return false; } }
+  function replyCardState(c, a, needs) {
+    const CARD_STATES = { needs_you: ['needs', 'Needs you'], check: ['needs', 'Your call'], done: ['done', 'Done'], fyi: ['fyi', 'FYI'] };
+    const nc = needs ? c.needsCard : null;
+    return { nc, st: CARD_STATES[nc ? nc.state : a.state === 'done' || a.state === 'fyi' ? a.state : ''] };
+  }
+  function replyCardHtml(c, a, lead, rk, open, needs, quick = '', swap = false) {
+    const { nc, st } = replyCardState(c, a, needs);
+    return `<div class="ch-rcard${st ? ` ${st[0]}` : ''}${swap ? ' ch-rcard-swap' : ''}"${nc ? ' data-needs-line role="status"' : ''}${swap && open ? ' hidden' : ''}>`
+      + (st ? `<span class="ch-post-st ch-rcard-st ${st[0]}"><i class="ch-chan-dot" aria-hidden="true"></i>${st[1]}</span>` : '')
+      + `<p class="ch-rcard-sum">${esc(leadText(lead))}</p>${quick}<div class="ch-rcard-acts">${nc?.done || ''}`
+      + `<button type="button" class="ch-rcard-more" data-reply-summary="${rk}" aria-expanded="${open}"><span class="ch-rcard-ml">${open ? 'Show less' : 'Show more'}</span>${CHEV_SVG}</button>`
+      + `<button type="button" class="rcog" data-reply-length aria-label="Short answer length" title="Short answer length">${COG_SVG}</button></div></div>`;
+  }
+  // The swap form's last row, at the end of the full reply (only seen while the card is hidden): the reply's state, the
+  // same one Mark done the card holds (only one of the two is ever on screen), and Show less back to the card.
+  function replyCardEndHtml(c, a, rk, needs) {
+    const { nc, st } = replyCardState(c, a, needs);
+    return `<div class="ch-rend">${st ? `<span class="ch-post-st ch-rcard-st ${st[0]}"><i class="ch-chan-dot" aria-hidden="true"></i>${st[1]}</span>` : ''}${nc?.done || ''}`
+      + `<button type="button" class="rless" data-reply-summary="${rk}" aria-expanded="true">Show less${CHEV_SVG}</button></div>`;
+  }
+  // Reply buttons on the folded summary (wizard-os issue 1071, switch wizard/reply-card-buttons, off): while a reply is
+  // folded to its summary (the One reply card, or the plain short answer), its reply-button groups sit right under the
+  // summary, so it can be answered without Show more; on the card the newest answer's tap-to-pick replies come too (off
+  // the card they already show). Same buttons and picks as the full reply (core/action-cards.js replyHtml, the thread's
+  // c.rbPicks), so a tap goes the same way and shows picked in both. Opened (.rsum-open), this copy hides (chats.css) and
+  // the buttons stay in place in the full reply. Own morph keys, so a repaint never mixes the two copies up.
+  function quickOn() { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/reply-card-buttons'); } catch (_) { return false; } }
+  function quickHtml(c, a, RB, withPicks) {
+    const rb = RB && !a?.sweep && a?.buttons?.length ? RB.replyHtml('', a.buttons, () => '', c.rbPicks) : '';
+    const pk = withPicks && a?.choices?.length ? `<div class="ch-choices" role="group" aria-label="Pick a reply">${a.choices.map(t => `<button type="button" data-chchoice="${esc(t)}">${esc(t)}</button>`).join('')}</div>` : '';
+    const h = (typeof rb === 'string' ? rb.replace(/data-morph-key="rb:/g, 'data-morph-key="rbq:') : '') + pk;
+    return h ? `<div class="ch-rquick" data-reply-quick>${h}</div>` : '';
   }
   const turnAt = tn => [tn.u?.at, tn.a?.at, tn.mediaAt].find(v => isFinite(v));
   return { addFiles, attachTray, CHECK_SVG, CLIP_SVG, fileUrl, hasContent, mediaOfFile, MIC_SVG, PEND, pendRef, PREVIEW, refreshCompose, refreshReply, syncSend, timeTag, toggleVoice, turnAt, turnHtml, UPLOAD_ABORT, uploadFile, userMedia, bindLate: v => { if ('PW' in v) PW = v.PW; } };

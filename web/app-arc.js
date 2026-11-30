@@ -26,6 +26,7 @@ window.WizCore.appParts.arc = function ({ $, appVars, cancelVoice, DEV, openRec,
     if(appVars.parking)return;
     if(V.state==='paused' && window.WizAppCapture?.getState?.().recording && !V.meetingLoan){toast('🎙','Microphone held by another recording · reply remains paused');return;}
     if (V.state === 'listen' || V.state === 'command') { V.stopAsked = true; V.sendAsked = false; V.acc += performance.now() - V.t0; try { window.WosCaptureTools.setPaused(V.rec,true); } catch (e) {} if (V.native) pauseNativeTake(true); setVoice('paused'); vib(6); }
+    else if (V.state === 'paused' && V.native && V.nativeStopped === V.native) { toast('⏸', 'The microphone stopped · tap the orb to send what you have'); return; }
     else if (V.state === 'paused' && !V.native && !V.rec && V.parts.length) {
       if(V.resumeNative && DEV()){
         const id=DEV().recStart(V.kind)||'';

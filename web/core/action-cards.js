@@ -175,19 +175,21 @@
     document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') return; for (const n of document.querySelectorAll('[data-action-card]')) void read(n.dataset.actionCard, true);
       for (const sid of new Set([...document.querySelectorAll('.ch-rb.ch-rb-acts[data-rb-sid]')].map(n => n.dataset.rbSid))) void raRead(sid, true); }); // action rows: another device's taps
   } catch (_) {}
-  /* ---- Tap-to-answer buttons inside a reply (wizard-ux issue 1889, off-by-default switch wizard/reply-buttons) ----
+  /* ---- Tap-to-answer buttons inside a reply (wizard-ux issue 1889, on for everyone) ----
    * The agent writes [WIZARD_BUTTONS_V1]{"group","buttons":[{"id","label"}]} lines (core/chat-kit.js buttonGroups);
    * the reply draws each group's buttons where its line sits. A tap marks the button picked on the tap frame (the
-   * group's others dim) and joins this thread's batch; RB_BATCH_MS after the last tap the batch goes as ONE ordinary
+   * group's others dim) and joins this thread's batch. When no other group of that reply is still open the batch goes
+   * on the tap frame (issue 2149: no fixed wait); while one is, RB_BATCH_MS after the last tap. The batch goes as ONE ordinary
    * owner message through the thread's own send path (the outbox: retries, routed agents, steering a running reply),
    * readable "Tapped Done · Workout" lines plus [WIZARD_TAPS_V1]{"taps":[{thread,message,group,button,label}]}. The
    * thread draws that message as a machine line (core/chats-attach.js). What is picked is read back from the thread's
    * own history (so a reload and every other device see it) plus this device's taps not landed yet; a group can be
-   * changed until the agent has replied after its tap. */
-  const RB_SWITCH = 'wizard/reply-buttons', RB_BATCH_MS = 3000, RB_MAX_WAIT_MS = 10000, RB_LOCAL_MS = 10 * 60e3;
-  const rbOn = () => { try { return String(document.documentElement.dataset.tweaks || '').split(/\s+/).includes(RB_SWITCH); } catch (_) { return false; } };
+   * changed until the agent has replied after its tap. A waiting tap already shows as on its way: the pending Tapped
+   * line (replyWaitHtml, drawn by core/chats-threadpaint.js), its button busy, the thread held under Working. */
+  const RB_BATCH_MS = 1000, RB_MAX_WAIT_MS = 10000, RB_LOCAL_MS = 10 * 60e3;
   const rbLocal = new Map(); // `${thread}\n${message}\n${group}` -> { button, label, at } (tapped here, not in the history yet)
-  const rbBatch = new Map(); // thread -> { taps: [], t, first, send }
+  const rbBatch = new Map(); // thread -> { taps: [], t, first, send, hold }
+  const rbSending = new Map(); // thread -> taps handed to the outbox, until it has saved them
   const rbKey = (sid, msg, group) => `${sid}\n${msg}\n${group}`;
   const KIT = () => window.WosChat || null;
   const tapsOfText = s => KIT()?.tapsOf ? KIT().tapsOf(s).taps : [];
@@ -216,15 +218,15 @@
     for (const msg of [g.msg, ...(Array.isArray(g.also) ? g.also : [])]) { const q = picks?.get(`${msg}\n${g.group}`); if (q && (!p || Number(q.at) > Number(p.at))) p = q; }
     return p;
   }
-  /* ---- Action buttons (wizard-ux issue 1973, off-by-default switch wizard/reply-actions, on top of wizard/reply-buttons) ----
+  /* ---- Action buttons (wizard-ux issue 1973, off-by-default switch wizard/reply-actions, on top of the reply buttons) ----
    * A button that declares "action":{"app","tool","args"} acts on that app directly with no agent turn: the tap posts only
    * which button it was (thread, message, group, button) to the Agent Service (POST /wizard/v1/reply-actions), which reads
    * the action from that message in the thread's own history and calls the app on the thread's agent's grant. Its answer
    * (the pick and one machine line, or the failure with Retry) is saved on the box per thread and read back here
    * (GET ?thread=), so a reload and every other device show it. No outbox, no model: a missing model list can't fail it.
-   * Buttons without an action, and everything with the switch off, keep the reply-buttons behaviour above. */
+   * Buttons without an action, and everything with the switch off, keep the reply buttons behaviour above. */
   const RA_SWITCH = 'wizard/reply-actions', RA_FRESH_MS = 30e3, RA_PATH = '/wizard/v1/reply-actions';
-  const raOn = () => { try { return rbOn() && String(document.documentElement.dataset.tweaks || '').split(/\s+/).includes(RA_SWITCH); } catch (_) { return false; } };
+  const raOn = () => { try { return String(document.documentElement.dataset.tweaks || '').split(/\s+/).includes(RA_SWITCH); } catch (_) { return false; } };
   const raThreads = new Map(); // thread -> { at, read, recs: Map(`${message}\n${group}` -> record) }
   const raBusy = new Map(); // `${thread}\n${message}\n${group}` -> button id being run
   const raDefs = new Map(); // `${thread}\n${message}\n${group}` -> the drawn group, for an in-place repaint
@@ -271,8 +273,10 @@
     let nodes = []; try { nodes = [...(document.querySelectorAll?.('.ch-rb.ch-rb-acts[data-rb-sid]') || [])]; } catch (_) {}
     for (const n of nodes) {
       const sid = n.dataset.rbSid, g = raDefs.get(`${sid}\n${n.dataset.rbMsg}\n${n.dataset.rbGroup}`); if (!g) continue;
-      const next = raGroupHtml(g, raPicksOf.get(sid) || null, sid);
-      if (n.outerHTML !== next) { const f = document.activeElement && n.contains(document.activeElement) ? document.activeElement.dataset?.rb : ''; n.outerHTML = next; if (f) try { document.querySelector(`.ch-rb.ch-rb-acts[data-rb-sid="${CSS.escape(sid)}"][data-rb-msg="${CSS.escape(n.dataset.rbMsg)}"] [data-rb="${CSS.escape(f)}"]`)?.focus({ preventScroll: true }); } catch (_) {} }
+      // A copy under a folded reply's summary (wizard-os issue 1071) keeps its own morph key; focus comes back to the
+      // repainted row itself, never to the other copy of the same group.
+      const html = raGroupHtml(g, raPicksOf.get(sid) || null, sid), next = String(n.dataset.morphKey || '').startsWith('rbq:') ? html.replace('data-morph-key="rb:', 'data-morph-key="rbq:') : html;
+      if (n.outerHTML !== next) { const f = document.activeElement && n.contains(document.activeElement) ? document.activeElement.dataset?.rb : ''; const par = n.parentNode, at = par ? [...par.children].indexOf(n) : -1; n.outerHTML = next; if (f && at >= 0) try { par.children[at]?.querySelector(`[data-rb="${CSS.escape(f)}"]`)?.focus({ preventScroll: true }); } catch (_) {} }
     }
   }
   const raPicksOf = new Map(); // thread -> its latest history picks (rbPicks), for raPaint
@@ -297,13 +301,34 @@
     ctx.repaint?.(); raPaint();
     return true;
   }
+  // This thread's taps not yet saved by the outbox: waiting in the batch, or handed over and being saved (issue 2149).
+  const rbWaiting = sid => [...(rbBatch.get(String(sid || ''))?.taps || []), ...(rbSending.get(String(sid || '')) || [])];
+  const rbOnWay = (sid, g, button) => rbWaiting(sid).some(t => t.button === button && t.group === g.group && [g.msg, ...(Array.isArray(g.also) ? g.also : [])].includes(t.message));
+  // Groups of the tapped reply still open: on screen in the same message, not picked, not waiting, not an action row.
+  function rbOthersOpen(box, sid) {
+    const scope = box.closest?.('.msg') || box.parentNode, b = rbBatch.get(sid);
+    let rows = []; try { rows = scope ? [...scope.querySelectorAll('.ch-rb[data-rb-group]')] : []; } catch (_) {}
+    return rows.some(n => {
+      const group = n.dataset.rbGroup, msg = n.dataset.rbMsg;
+      if (group === box.dataset.rbGroup || n.classList.contains('picked') || n.classList.contains('ch-rb-acts')) return false;
+      return !rbLocal.has(rbKey(sid, msg, group)) && !b?.taps.some(t => t.group === group && t.message === msg);
+    });
+  }
+  // The thread's waiting taps as the outbox's own pending copy (core/chats-outbox.js pendingHtml), so the Tapped line is
+  // there on the tap frame; taps the outbox already shows (`pend`, this thread's outbox items) are left to it.
+  function rbWaitHtml(sid, pend) {
+    const taps = rbWaiting(sid); if (!taps.length) return '';
+    const shown = new Set((Array.isArray(pend) ? pend : []).flatMap(p => p?.text ? tapsOfText(p.text) : []).map(t => `${t.message}\n${t.group}\n${t.button}`));
+    const left = taps.filter(t => !shown.has(`${t.message}\n${t.group}\n${t.button}`));
+    return left.length ? `<div class="msg u pending queued ch-taps-pending" data-rb-wait><div class="ch-renamed ch-taps" data-rb-taps>${rbLinesHtml(left)}</div><div class="pmeta"><span class="pst">Sending…</span></div></div>` : '';
+  }
   function rbGroupHtml(g, picks) {
     const sid = picks?.sid || '';
     if (sid && g.buttons.some(b => b.act) && raOn()) return raGroupHtml(g, picks, sid);
-    const p = rbPick(g, picks), locked = !!p?.locked;
+    const p = rbPick(g, picks), locked = !!p?.locked, busy = p && !locked && rbOnWay(sid, g, p.button);
     return `<div class="ch-rb${p ? ' picked' : ''}${locked ? ' locked' : ''}" role="group" aria-label="${esc(g.group)}" data-rb-group="${esc(g.group)}" data-rb-msg="${esc(g.msg)}" data-morph-key="rb:${esc(g.msg)}:${esc(g.group)}">`
       + `<span class="ch-rb-ask" aria-hidden="true">${esc(g.group)}</span>` // the ask this row answers, on screen (issue 1963)
-      + g.buttons.map(b => { const on = p?.button === b.id; return `<button type="button" class="ch-rb-btn${on ? ' on' : p ? ' dim' : ''}" data-rb="${esc(b.id)}" aria-pressed="${on}"${locked ? ' disabled' : ''}>${on ? '✓ ' : ''}${esc(b.label)}</button>`; }).join('')
+      + g.buttons.map(b => { const on = p?.button === b.id; return `<button type="button" class="ch-rb-btn${on ? ' on' : p ? ' dim' : ''}" data-rb="${esc(b.id)}" aria-pressed="${on}"${locked ? ' disabled' : ''}${on && busy ? ' aria-busy="true"' : ''}>${on ? '✓ ' : ''}${esc(b.label)}</button>`; }).join('')
       + '</div>';
   }
   // A reply's body with its buttons in place: `btext` (chat-kit buttonsText) is cut at each group's token line, every
@@ -328,9 +353,13 @@
   }
   async function rbFlush(sid) {
     const b = rbBatch.get(sid); if (!b) return; clearTimeout(b.t); rbBatch.delete(sid);
-    if (!b.taps.length) return;
+    if (!b.taps.length) { window.WizLive?.releaseSend?.(b.hold); return; }
     let ok = false;
+    rbSending.set(sid, [...(rbSending.get(sid) || []), ...b.taps]);
     try { ok = !!(await b.send(rbMessage(b.taps))); } catch (_) { ok = false; }
+    const still = (rbSending.get(sid) || []).filter(t => !b.taps.includes(t));
+    if (still.length) rbSending.set(sid, still); else rbSending.delete(sid);
+    try { window.WizLive?.releaseSend?.(b.hold); } catch (_) {} // the send's own hold (or its outbox item) has taken over
     if (!ok) { // nothing was saved: the buttons show what the agent really has
       for (const t of b.taps) { const k = rbKey(sid, t.message, t.group); if (rbLocal.get(k)?.at === t.at) rbLocal.delete(k); }
       b.toast?.('!', 'Couldn’t send that tap · try again');
@@ -342,7 +371,7 @@
   function rbTap(btn, ctx = {}) {
     const box = btn?.closest?.('.ch-rb'), id = btn?.dataset?.rb, sid = String(ctx.sid || '');
     if (!box || !id || !sid || sid === '__new__') return false;
-    if (btn.disabled || !rbOn() || typeof ctx.send !== 'function') { ctx.repaint?.(); return true; }
+    if (btn.disabled || typeof ctx.send !== 'function') { ctx.repaint?.(); return true; }
     // An action button: straight to the app through the box, no owner message and no agent turn (issue 1973).
     if (btn.hasAttribute?.('data-rb-act') && box.classList?.contains('ch-rb-acts') && raOn()) { void raTap(btn, ctx, sid); return true; }
     const msg = box.dataset.rbMsg, group = box.dataset.rbGroup, label = String(btn.textContent || '').replace(/^✓\s*/, '').trim();
@@ -356,13 +385,26 @@
     b.taps = [...b.taps.filter(t => !(t.message === msg && t.group === group)), tap];
     b.send = ctx.send; b.repaint = ctx.repaint; b.toast = ctx.toast;
     clearTimeout(b.t);
+    // Nothing else in this reply is waiting for an answer: send on this frame (issue 2149). The pick paints first.
+    if (!rbOthersOpen(box, sid)) { const sent = rbFlush(sid); ctx.repaint?.(); void sent; return true; }
+    // Another group is still open: wait a moment for it, the thread already under Working (live.js holdSend).
+    if (!b.hold) try { b.hold = window.WizLive?.holdSend?.(sid) || null; } catch (_) {}
     b.t = setTimeout(() => void rbFlush(sid), Math.max(0, Math.min(RB_BATCH_MS, b.first + RB_MAX_WAIT_MS - at)));
     ctx.repaint?.();
     return true;
   }
+  // Stop on the thread (live.js cancelSend) while taps wait in the batch: they never go, and the buttons show what the
+  // agent really has. Taps already handed to the outbox are withdrawn there. Returns true when taps were dropped.
+  function rbCancel(sid) {
+    sid = String(sid || ''); const b = rbBatch.get(sid); if (!b) return false;
+    clearTimeout(b.t); rbBatch.delete(sid);
+    for (const t of b.taps) { const k = rbKey(sid, t.message, t.group); if (rbLocal.get(k)?.at === t.at) rbLocal.delete(k); }
+    try { b.repaint?.(); } catch (_) {}
+    return b.taps.length > 0;
+  }
   // Leaving the page sends what is waiting at once (the outbox keeps it if the network is gone).
   try { window.addEventListener('pagehide', () => { for (const sid of [...rbBatch.keys()]) void rbFlush(sid); }); } catch (_) {}
   window.WosActionCards = Object.freeze({ SCHEMA, html, paint, tap, keys: keysOf, normalize: norm, _cards: cards,
-    REPLY_SWITCH: RB_SWITCH, replyOn: rbOn, replyHtml: rbHtml, replyPicks: rbPicks, replyTap: rbTap, replyFlush: rbFlush, replyMessage: rbMessage, tapLinesHtml: rbLinesHtml,
+    replyHtml: rbHtml, replyPicks: rbPicks, replyTap: rbTap, replyFlush: rbFlush, replyMessage: rbMessage, tapLinesHtml: rbLinesHtml, replyWaitHtml: rbWaitHtml, replyCancel: rbCancel,
     ACTIONS_SWITCH: RA_SWITCH, actionsOn: raOn, actionsRead: raRead, _actions: raThreads });
 })();

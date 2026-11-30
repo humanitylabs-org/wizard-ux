@@ -13,7 +13,9 @@ html:root .ch-tbar-pick .ch-chan-sig { flex: none; display: inline-grid; width: 
 html:root .ch-tbar-pick .ch-chan-sig > * { width: 100%; height: 100%; }
 html:root .ch-list > .ch-top.ch-tbar-feed:not(#_) { display: flex; }
 
-/* The sheet: tags and agents in a grid of four (it scrolls past two rows), Inbox · Sent · Archived fixed at the bottom. */
+/* The sheet: the other agents, then the tags, in a grid of four, Inbox · Sent · Archived fixed at the bottom. Past two
+ * rows the grid scrolls, and the top of the next row shows and fades out at its lower edge until it is scrolled to the
+ * end (wizard-ux#2170: a hidden scrollbar and rows ending flush with the edge hid the agents). */
 html:root .cs-scrim { position: absolute; inset: 0; z-index: 48; background: color-mix(in srgb, black 34%, transparent); opacity: 0; transition: opacity 180ms; }
 html:root .cs-scrim.open { opacity: 1; }
 html:root :is(.cs-scrim, .cs-sheet)[hidden] { display: none !important; }
@@ -28,8 +30,15 @@ html:root .cs-sheet {
 }
 html:root .cs-sheet.open { transform: none; opacity: 1; }
 html:root .cs-grid {
-  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: 74px; gap: 4px; max-height: calc(74px * 2 + 4px); overflow-y: auto; overflow-x: hidden;
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: 74px; gap: 4px; overflow-y: auto; overflow-x: hidden;
+  /* two whole rows, the gap and 30 px of the third (the padding and the line included, whatever the box sizing) */
+  box-sizing: border-box; max-height: calc(74px * 2 + 4px * 2 + 30px + 6px + 1px);
   overscroll-behavior: contain; scrollbar-width: none; touch-action: pan-y; padding-bottom: 6px; border-bottom: 1px solid color-mix(in srgb, var(--cs-line) 70%, transparent);
+}
+/* More below (app-chatsswitch.js csCue): the peeking row fades out; the line under the grid stays. */
+html:root .cs-sheet:not(.cs-pop) .cs-grid.cs-more {
+  -webkit-mask-image: linear-gradient(to bottom, black calc(100% - 34px), transparent calc(100% - 1px), black calc(100% - 1px));
+  mask-image: linear-gradient(to bottom, black calc(100% - 34px), transparent calc(100% - 1px), black calc(100% - 1px));
 }
 html:root .cs-tile {
   position: relative; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; padding: 6px 4px; margin: 0;
@@ -55,3 +64,14 @@ html:root :is(.cs-tile, .cs-big).cur { border-color: var(--cs-accent); }
 html:root :is(.cs-tile, .cs-big):is(.hot, :active) { background: color-mix(in srgb, var(--cs-accent) 22%, transparent); }
 html:root :is(.cs-tile, .cs-big):focus-visible { outline: 2px solid var(--cs-accent); outline-offset: 0; }
 html:root .cs-tile.hot .cs-nm { color: var(--cs-ink); }
+
+/* Desktop (wizard-ux#2097): the same sheet as a popover under the title (app-chatsswitch.js chatsswitchDesk), placed
+ * by its inline left/top/width; Inbox · Sent · Archived on top, then the tags and agents. */
+html:root .cs-sheet.cs-pop {
+  position: fixed; z-index: 2147483000; right: auto; bottom: auto; max-height: calc(100vh - 16px); overflow: auto;
+  border-radius: 16px; transform-origin: 20% 0; transform: translateY(-6px) scale(.98);
+}
+html:root .cs-sheet.cs-pop.open { transform: none; }
+html:root .cs-pop .cs-grid { padding: 6px 0 0; border-bottom: 0; border-top: 1px solid color-mix(in srgb, var(--cs-line) 70%, transparent); max-height: calc(74px * 2 + 4px); }
+html:root .cs-pop :is(.cs-tile, .cs-big):hover { background: var(--cs-hover); cursor: pointer; }
+html:root .cs-pop .cs-big { height: 56px; }

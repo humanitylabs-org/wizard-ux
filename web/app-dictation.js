@@ -90,6 +90,7 @@ window.WizCore.appParts.dictation = function ({ $, cancelVoice, CHATS, FIELDS, f
       if (!meta) { setVoice('idle'); txHide(); toast('!', 'Dictation retained · could not read recording'); return; }
       V.acc = Math.max(V.acc, Number(meta.ms) || 0);
       try { dictationRecovery(id, meta); } catch (_) { /* the exact-ID marker above remains durable */ }
+      V.nativeMeta = { id, via: meta.via, ms: meta.ms };
       try { return onRecStop(nativeBlob(id, Number(meta.bytes)), id); }
       catch (_) { V.field?.release(); V.field = null; setVoice('idle'); txHide(); toast('!', 'Dictation retained · could not read audio · reopen recording recovery'); return; }
     }
@@ -138,6 +139,7 @@ window.WizCore.appParts.dictation = function ({ $, cancelVoice, CHATS, FIELDS, f
     // Preserve command routing even when its older take had no page-side provenance at recovery.
     if (!snap.general && ['auto', 'command', 'dictation'].includes(meta.kind)) V.kind = meta.kind;
     V.acc = Math.max(V.acc, (V.nativeSegmentBase||0)+(Number(meta.ms) || 0));
+    V.nativeMeta = { id, via: meta.via, ms: meta.ms }; // how Android's recorder ended the take, for its upload's name (wizard-ux issue 2175)
     try { return onRecStop(nativeBlob(id, Number(meta.bytes)), id); }
     catch (e) { dropHold(); unseal(); setVoice('idle'); txHide(); toast('!', String(e.message || 'Recording retained · could not read audio'), 4000); }
   }

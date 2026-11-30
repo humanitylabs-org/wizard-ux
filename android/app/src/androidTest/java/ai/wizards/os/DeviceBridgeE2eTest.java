@@ -54,6 +54,11 @@ public class DeviceBridgeE2eTest {
         CallWindowScenario.run();
     }
 
+    /** wizard-ux#2106: a page's mic never leaves the phone in call mode (communication device, SCO) after the take. */
+    @Test public void commRouteOfAPageMicIsTakenBack() throws Exception {
+        CommRouteScenario.run();
+    }
+
     @Test public void genericPackagesAndLegacyCompatibility() throws Exception {
         Context c = InstrumentationRegistry.getInstrumentation().getTargetContext();
         UiDevice device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation());
@@ -122,17 +127,17 @@ public class DeviceBridgeE2eTest {
     }
 
     /**
-     * wizard-ux issue 1775 (switch wizard/phone-recovery-mode): after a start that never finished, the app opens in
-     * recovery mode; its card sends diagnostics, checks for an update and starts normally; with the switch off, nothing.
+     * wizard-ux issue 1775 (on for everyone): after a start that never finished, the app opens in recovery mode; its
+     * card sends diagnostics, checks for an update and starts normally; a settled start opens normally.
      */
     @Test public void recoveryModeOpensAfterAnUnfinishedStart() throws Exception {
         RecoveryModeScenario.run();
     }
 
     /**
-     * wizard-ux issue 1830 (switch wizard/pin-instant-open): a home-screen app window opens on the app's last screen at
-     * once with no Connecting, asks the box only whether the app's page changed, shows an updated app on the next open,
-     * and with the switch off opens as today. Named to run last: it brings Wi-Fi up for its network check.
+     * wizard-ux issue 1830 (on for everyone): a home-screen app window opens on the app's last screen at once with no
+     * Connecting, asks the box only whether the app's page changed, and shows an updated app on the next open. Named
+     * to run last: it brings Wi-Fi up for its network check.
      */
     @Test public void thePinnedAppOpensOnItsLastScreen() throws Exception {
         PinInstantScenario.run();

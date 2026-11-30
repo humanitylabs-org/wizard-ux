@@ -60,6 +60,9 @@ window.WizCore.appParts.reply = function ({ $, appVars, CHATS, DEV, finishVoice,
     if (V.state === 'think') return 'busy';
     if (V.state === 'listen' || V.state === 'paused') {
       // Tapping a composer mic while a voice reply records sends it, always to the thread it was started in.
+      // A ghost or double tap right after the start is not a Send (wizard-ux issue 2175): the mic that started the take
+      // turns into the send arrow under the same thumb, so taps in its first 600 ms are ignored.
+      if (V.replyTo && Date.now() - (V.replyAt || 0) < 600) return 'recording';
       if (V.replyTo) { shock(); finishVoice(); return 'sent'; }
       return 'busy';
     }
@@ -69,6 +72,7 @@ window.WizCore.appParts.reply = function ({ $, appVars, CHATS, DEV, finishVoice,
     // One recorder pathway (James, 18 Oct 2026: "the orb works … shouldn't the microphone button be triggering the same
     // pathway"): startVoice owns admission, so a Mizel meeting lends its microphone to the composer mic exactly as it
     // does to the orb, and the reply pin is set before the take opens (it survives the asynchronous loan).
+    V.replyAt = Date.now();
     startVoice('auto', { replyTo: { wid, sid, steerRunId: CHATS.isWorking(LIVE.session(sid)) ? LIVE.session(sid)?.runId || '' : '', ...(sid === '__new__' ? { box: CHATS.chanBox?.(wid) || '', ...(typeof CHATS.chanSpaceOf?.(appVars.W[wid]) === 'string' ? { space: CHATS.chanSpaceOf(appVars.W[wid]) } : {}) } : {}) } });
     // No pill (James, 10 Oct 2026: "a giant pillbox pops up and covers my orb … I know I'm replying. The orb
     // animates."): the lit mic, the orb and its timer already say a reply is recording.

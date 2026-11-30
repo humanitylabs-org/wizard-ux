@@ -1,0 +1,16 @@
+{
+  "id": "wizard/twin-chats",
+  "name": "Twin chats",
+  "version": "1.0.0",
+  "author": "wizard",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "chats",
+  "issues": [
+    "humanitylabs-org/wizard-ux#2160"
+  ],
+  "filed_by": "Miguel",
+  "description": "AI chats and Messenger look like twins and give the list the most room: one title each (AI chats, Human chats) in the same place and style, no X in the corner on a phone, no Messenger bar over Human chats, and one row of controls under the title, then the chats."
+}
