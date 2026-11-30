@@ -781,6 +781,7 @@
    * Chrome's Selection.toString() leaves out CSS list markers, so the selection menu's Copy / Share / Quote and Ctrl+C
    * lost them. This copies only the selected, visible part of the rendered message, gives every selected list item its
    * own number from the message (its place in its list + start) or a bullet, then cleans it like the message Copy. */
+  const INLINE_KEEP = /^(STRONG|B|EM|I|CODE|A|DEL|S|U|MARK|SUB|SUP)$/;
   function selectionParts(range) {
     if (!range || range.collapsed) return null;
     const fallback = String(range).replace(/\u00a0/g, ' ').trim();
@@ -795,10 +796,13 @@
       if (li.hasAttribute('value') && isFinite(+li.getAttribute('value'))) return +li.getAttribute('value');
       return (+list.getAttribute('start') || 1) + [...list.children].filter(e => e.tagName === 'LI').indexOf(li);
     };
+    // Text the page keeps unselectable (timestamps, status, controls between two messages) stays out, as in a browser copy.
+    const selectable = el => { try { const cs = getComputedStyle(el); return (cs.userSelect || cs.webkitUserSelect) !== 'none'; } catch (_) { return true; } };
     const copyInto = (node, out) => {
       for (const ch of node.childNodes) {
         if (!range.intersectsNode(ch)) continue;
         if (ch.nodeType === 3) {
+          if (!selectable(ch.parentElement)) continue;
           const a = ch === range.startContainer ? range.startOffset : 0, b = ch === range.endContainer ? range.endOffset : ch.data.length;
           if (b > a) out.appendChild(document.createTextNode(ch.data.slice(a, b)));
         } else if (ch.nodeType === 1 && shown(ch)) {
@@ -809,8 +813,13 @@
       }
     };
     const box = document.createElement('div');
-    // The selection lies inside one list: keep that list (its kind and start) around the selected items.
-    const holder = top.tagName === 'OL' || top.tagName === 'UL' ? box.appendChild(top.cloneNode(false)) : box;
+    // The selection lies inside one list: keep that list (its kind and start) around the selected items. Inside bold,
+    // code or a link, keep that formatting around the words.
+    let holder = box;
+    const wraps = [];
+    if (top.tagName === 'OL' || top.tagName === 'UL') wraps.push(top);
+    else for (let e = top; e && INLINE_KEEP.test(e.tagName); e = e.parentElement) wraps.unshift(e);
+    for (const e of wraps) holder = holder.appendChild(e.cloneNode(false));
     copyInto(top, holder);
     // An item the selection only touches at its edge (a drag that starts at the end of the line above) adds no marker.
     for (const li of [...box.querySelectorAll('li')].reverse()) if (!li.textContent.trim()) li.remove();
