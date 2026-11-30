@@ -186,7 +186,7 @@ Settings › Appearance › Try new features lists unfinished features to try, A
 - **Chats tabs at the top**: Inbox, Sent and Tags tabs on top.
 - **Check for updates**: Looks for a WizardOS update now.
 - **Didn't need me tap**: A vote, not an action.
-- **Dock position and pinned chats**: Desktop: dock edge and pinned chats. Where: Settings › Appearance › Dock position, Pinned chats.
+- **Dock position and pinned chats**: Desktop: dock edge, pinned chats. Where: Settings › Appearance › Dock position.
 - **Hide the bottom bar in an open chat**: Chat fills the phone.
 - **Inbox once**: With tabs on top, Inbox shows once.
 - **Inbox: the 3 things that matter now**: Hourly ping, urgent only between.

@@ -410,8 +410,8 @@
       "where": "Settings › Appearance › Try new features › Chats and Messenger as a matched pair"
     },
     "wizard/desktop-dials": {
-      "help": "Desktop: dock edge and pinned chats.",
-      "where": "Settings › Appearance › Dock position, Pinned chats"
+      "help": "Desktop: dock edge, pinned chats.",
+      "where": "Settings › Appearance › Dock position"
     },
     "wizard/chats-messenger-view": {
       "help": "Desktop: a third view, Chats left, Messenger right.",
