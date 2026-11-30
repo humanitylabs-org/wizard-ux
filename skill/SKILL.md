@@ -193,7 +193,6 @@ Settings › Appearance › Try new features lists unfinished features to try, A
 - **Repair the agent's Wizard connection**: Failing app tools: `wizard link` restores the token; `wizard doctor` checks it.
 - **Reply buttons on the folded reply**: A folded reply shows its quick reply buttons under its summary.
 - **Search icon**: Search is an icon.
-- **Search on pull**: Search hides; pull down to show it.
 - **Send and go**: On desktop, sending opens a fresh chat.
 - **Share feature counts**: Sends features you tried and your thumbs, plus a random box id.
 - **Share feature counts in Privacy**: Share feature counts moves to Settings › Privacy.
