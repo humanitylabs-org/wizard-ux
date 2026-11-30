@@ -29,7 +29,7 @@ window.WizCore.chatsParts.done = function ({ attOf, ch, CH, CHAN_PREFS_KEY, chan
     // The row the window shows (a routed post can share its id with a main thread), as openChat's markSeen does.
     void LIVE.markHandled(s);
     paintListsNow(); chanSeenPaint(); needsRepaint(wid, sid, s);
-    if (fin) { void threadAct(wid, sid, 'done', { source: 'mark-done' }); return true; }
+    if (fin) { void threadAct(wid, sid, 'done', { source: 'mark-done', sure: true }); return true; } // he just said done: no "Archive anyway?"
     toast('✓', 'Cleared', 1400);
     return true;
   }

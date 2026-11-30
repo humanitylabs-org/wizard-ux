@@ -418,7 +418,7 @@ test('issue 2182 (tester): a list read that goes out with the tap and lands afte
     const listing = V.readList(true); // what the lists' placeVote starts on the tap's repaint
     await tap; await listing; await nap(10);
     assert.equal(V.placeVote(s), takeBack ? '' : 'sent', takeBack ? 'the take-back holds' : 'the move holds');
-    assert.equal(b.textContent, takeBack ? 'Didn’t need me' : '✓ Moved to Sent');
+    assert.equal(b.textContent, takeBack ? 'Didn’t need me' : 'Moved to Sent');
     // A read that starts after the save is the truth again.
     await V.readList(true);
     assert.equal(V.placeVote(s), takeBack ? '' : 'sent');
