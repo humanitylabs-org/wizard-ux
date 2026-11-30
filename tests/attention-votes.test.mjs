@@ -38,7 +38,7 @@ function box({ on = true, smart = false, inbox = [], fail = false, votes = {}, a
     const sid = decodeURIComponent(m[1]), t = store.get(sid) || new Map(); store.set(sid, t);
     const snapshot = [...t]; // a read answers with what the box held when the request arrived
     if (gate) await gate(method);
-    if (method === 'GET') return { ok: true, status: 200, json: async () => ({ votes: snapshot.map(([turn, vote]) => ({ turn, vote, at: ats.get(sid + '\n' + turn) || 1 })) }) };
+    if (method === 'GET') return { ok: true, status: 200, json: async () => ({ votes: snapshot.map(([turn, vote]) => ({ turn, vote, ...(ats.has(sid + '\n' + turn) ? { at: ats.get(sid + '\n' + turn) } : {}) })) }) };
     if (method === 'PUT') { const b = JSON.parse(o.body), at = boxNow(); t.set(b.turn, b.vote); ats.set(sid + '\n' + b.turn, at); return { ok: true, status: 200, json: async () => ({ vote: { ...b, at } }) }; }
     if (method === 'DELETE') { t.delete(u.searchParams.get('turn')); ats.delete(sid + '\n' + u.searchParams.get('turn')); return { ok: true, status: 200, json: async () => ({}) }; }
     return { ok: true, status: 200, json: async () => ({ votes: [...t].map(([turn, vote]) => ({ turn, vote })) }) };
@@ -372,4 +372,13 @@ test('issue 2182: a take-back after the thread was redrawn in its new tab reads 
   assert.equal(V.placeVote(s), '');
   assert.equal(moved.textContent, 'Didn’t need me', 'back in Inbox: its Inbox words');
   assert.equal(moved.dataset.chvoteIn, 'inbox');
+});
+
+test('issue 2182: a vote the box saved without a time is dated by its turn when the turn is a time', async () => {
+  const { V, ats } = box({ smart: true, votes: { s1: { 'at:5000': 'not_needed' }, s2: { m9: 'not_needed' } } });
+  V.html({ s: { id: 's1' }, turns: [agentTurn('x', 5000)] }); V.html({ s: { id: 's2' }, turns: [agentTurn('m9')] });
+  for (const k of [...ats.keys()]) ats.delete(k); await nap(5);
+  await V.read('s1', true); await V.read('s2', true); await nap(5);
+  assert.equal(V.placeVote({ id: 's1', lastAssistantAt: iso(5000) }), 'sent', 'the voted turn is still the last');
+  assert.equal(V.placeVote({ id: 's1', lastAssistantAt: iso(9000) }), '', 'a newer reply');
 });

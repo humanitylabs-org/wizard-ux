@@ -48,6 +48,9 @@ window.WizCore.attentionVotes = (() => {
   let SEQ = 0;
   const of = sid => { let t = T.get(sid); if (!t) { T.set(sid, t = { at: 0, read: null, votes: new Map(), when: new Map(), busy: new Set(), err: new Map(), mine: new Map() }); if (T.size > 500) T.delete(T.keys().next().value); } return t; };
   const atOf = v => { const n = Number(v); return Number.isFinite(n) && n > 0 ? n : 0; };
+  // The vote's time from the box; a vote saved without one (a box older than wizard-agent-service issue 746's `at`) is
+  // dated by its turn when the turn is a time (at:<ms>), so it still holds until the agent writes after that turn.
+  const voteAt = (v, turn) => atOf(v?.at) || atOf(/^at:([0-9.]+)$/.exec(String(turn))?.[1]);
   // One read's answer for a thread (turn -> { vote, at }), with this device's taps made after the read started on top.
   function settle(t, got, seq) {
     const votes = new Map(), when = new Map();
@@ -94,7 +97,7 @@ window.WizCore.attentionVotes = (() => {
         const list = Array.isArray(d) ? d : Array.isArray(d?.votes) ? d.votes : null;
         if (!list) return;
         const got = new Map();
-        for (const v of list) { const turn = v?.turn ?? v?.turn_id, vote = v?.vote; if (turn != null && LABEL[vote]) got.set(String(turn), { vote, at: atOf(v.at) }); }
+        for (const v of list) { const turn = v?.turn ?? v?.turn_id, vote = v?.vote; if (turn != null && LABEL[vote]) got.set(String(turn), { vote, at: voteAt(v, turn) }); }
         if (settle(t, got, seq) && smartOn()) tell();
       }, () => {}).finally(() => { t.read = null; t.at = Date.now(); paint(sid); });
     return t.read;
@@ -116,7 +119,7 @@ window.WizCore.attentionVotes = (() => {
           const sid = typeof v?.thread_id === 'string' ? v.thread_id : '', turn = v?.turn ?? v?.turn_id;
           if (!sid || turn == null || !LABEL[v?.vote] || by.has(sid)) continue;
           if (String(v.agent || '') !== agentOf(sid)) continue; // another agent's thread of the same id
-          by.set(sid, new Map([[String(turn), { vote: v.vote, at: atOf(v.at) }]]));
+          by.set(sid, new Map([[String(turn), { vote: v.vote, at: voteAt(v, turn) }]]));
         }
         let moved = false;
         // A thread the box lists gets its newest vote; one it no longer lists (taken back anywhere) gets none.
