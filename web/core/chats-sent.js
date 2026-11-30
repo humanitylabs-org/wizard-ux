@@ -92,8 +92,26 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
     tags: '<path d="M9 4 7 20M17 4l-2 16M4 9h16M3 15h16"/>',
     sent: '<path d="M4 12 20 4l-6 16-3-7z"/><path d="m11 13 9-9"/>',
   };
+  /* Tags only once you add one (wizard-os issue 1145, switch wizard/tags-when-added, off by default; Miguel: "every chat
+   * list shows Tags with a badge of 1 even when the only tag is the default General one"). On, the Tags tab of the bottom
+   * tabs, the top tabs and the AI chats row is drawn `hidden` (the phone bar's fit skips it) until the main list has a
+   * tag besides General; the box's own Daily and Alerts channels are not tags the owner added. While the Tags view is
+   * the one showing, its tab stays. Tags stay one tap away in a chat's menu (Add tag), and the tab comes with the first
+   * one (the tag list's change repaints the list). Off: today's tabs, the same HTML. */
+  const TAGS_ADDED = 'wizard/tags-when-added', BOX_TAG_KINDS = new Set(['daily', 'alerts']);
+  function tagsHidden(w) {
+    try { if (!(document.documentElement.dataset.tweaks || '').split(' ').includes(TAGS_ADDED)) return false; } catch (_) { return false; }
+    if (!w || sentTab(w) === 'tags' || typeof channelsFor !== 'function') return false;
+    try {
+      const o = W[owner(w.id)] || w, base = { id: '__tags-when-added__', focus: o.chan ? o.chan.prev || null : o.focus || null };
+      const st = LIVE.chanStore?.state?.(), kind = id => (st?.channels || []).find(c => c && c.id === id)?.kind || '';
+      return !channelsFor(base).some(c => c && !c.general && !BOX_TAG_KINDS.has(kind(c.id)));
+    } catch (_) { return false; }
+  }
+  // A tab's button with `hidden` added while tagsHidden says so (only ever the Tags tab).
+  const tagsHide = (k, html, hide) => k === 'tags' && hide ? html.replace('<button ', '<button hidden ') : html;
   function sentBar(w) {
-    const cur = sentTab(w), tab = (k, label) => `<button type="button" role="tab" data-chtab="${k}" aria-selected="${cur === k}"${cur === k ? ' class="on"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${TAB_SVG[k]}</svg><span>${label}</span></button>`;
+    const cur = sentTab(w), noTags = tagsHidden(w), tab = (k, label) => tagsHide(k, `<button type="button" role="tab" data-chtab="${k}" aria-selected="${cur === k}"${cur === k ? ' class="on"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${TAB_SVG[k]}</svg><span>${label}</span></button>`, noTags);
     return `<nav class="ch-tabbar" role="tablist" aria-label="Chats" data-morph-key="tabbar">${tab('inbox', 'Inbox')}${tab('tags', 'Tags')}${tab('sent', 'Sent')}</nav>`;
   }
   /* Tabs across the top (wizard-ux issue 2081, switch wizard/top-tabs, off by default; Miguel: "Chats should show Inbox /
@@ -113,8 +131,8 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
   // The row, or '' (switch off, or not the main agent's tabbed list).
   function topTabs(w, inboxN = 0) {
     if (!topTabsOn() || !sentTabsOn(w)) return '';
-    const cur = sentTab(w), n = topCounts(w, inboxN);
-    const tab = (k, label) => `<button type="button" role="tab" class="ch-ttab" data-chtab="${k}" aria-selected="${cur === k}"${n[k] ? ` aria-label="${label}, ${n[k]}"` : ''}><span>${label}</span>${n[k] ? `<i aria-hidden="true">${n[k]}</i>` : ''}</button>`;
+    const cur = sentTab(w), n = topCounts(w, inboxN), noTags = tagsHidden(w);
+    const tab = (k, label) => tagsHide(k, `<button type="button" role="tab" class="ch-ttab" data-chtab="${k}" aria-selected="${cur === k}"${n[k] ? ` aria-label="${label}, ${n[k]}"` : ''}><span>${label}</span>${n[k] ? `<i aria-hidden="true">${n[k]}</i>` : ''}</button>`, noTags);
     return `<nav class="ch-toptabs" role="tablist" aria-label="Chats" data-morph-key="toptabs">${tab('inbox', 'Inbox')}${tab('sent', 'Sent')}${tab('tags', 'Tags')}</nav>`;
   }
   topTabs.on = topTabsOn;
@@ -149,8 +167,8 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
   // `catchup` Catch me up shows (Inbox, not searching).
   topTabs.aiRow = function (w, { n = 0, searching = false, filtered = false, sheet = false, catchup = false } = {}) {
     if (!sentTabsOn(w)) return ''; // only the main agent's own list (never a routed agent's)
-    const cur = sentTab(w), cnt = topCounts(w, n), tools = cur !== 'sent';
-    const tab = (k, label) => `<button type="button" role="tab" class="ch-ttab" data-chtab="${k}" aria-selected="${cur === k}"${cnt[k] ? ` aria-label="${label}, ${cnt[k]}"` : ''}><span>${label}</span>${cnt[k] ? `<i aria-hidden="true">${cnt[k]}</i>` : ''}</button>`;
+    const cur = sentTab(w), cnt = topCounts(w, n), tools = cur !== 'sent', noTags = tagsHidden(w);
+    const tab = (k, label) => tagsHide(k, `<button type="button" role="tab" class="ch-ttab" data-chtab="${k}" aria-selected="${cur === k}"${cnt[k] ? ` aria-label="${label}, ${cnt[k]}"` : ''}><span>${label}</span>${cnt[k] ? `<i aria-hidden="true">${cnt[k]}</i>` : ''}</button>`, noTags);
     // Every control is always drawn (a hidden one waits with `hidden`) and keyed, so a repaint that morphs Inbox into Sent
     // or Tags keeps their order and never patches a control another part put in the row (the Wizard switcher).
     const hid = on => on ? '' : ' hidden';

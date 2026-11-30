@@ -59,7 +59,8 @@
     "wizard/mark-done-archives",
     "wizard/human-handoff",
     "wizard/settings-home",
-    "wizard/attention-triage"
+    "wizard/attention-triage",
+    "wizard/tags-when-added"
   ],
   "defaults": [],
   "promotedDefaults": [],
