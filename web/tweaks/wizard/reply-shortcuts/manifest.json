@@ -1,0 +1,16 @@
+{
+  "id": "wizard/reply-shortcuts",
+  "name": "Reply shortcuts",
+  "version": "1.0.0",
+  "author": "wizard",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "chats",
+  "issues": [
+    "humanitylabs-org/wizard-ux#2186"
+  ],
+  "filed_by": "James",
+  "description": "Selecting words in a chat shows a second row under the menu's tools: Quote, Expand, Clarify, Evidence and your own shortcuts. A tap quotes the words in your reply box with that question under them, without sending, so you can stack several and send once. Save sends the exact words, with a link back, to the app you pick in Settings."
+}
