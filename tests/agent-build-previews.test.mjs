@@ -9,6 +9,7 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { modelContext } from './fixtures/chats-list-model.mjs';
 import { partBody, withParts } from './fixtures/chats-parts.mjs';
+import { jobSelection } from '../web/store/store-install.js';
 
 const read = p => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 const SWITCH = 'wizard/agent-build-previews';
@@ -24,7 +25,7 @@ function paint({ on = true, previews = {}, installed = [] } = {}) {
     esc: s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'), setTimeout, URL, Map, Date, console };
   vm.createContext(ctx);
   const body = partBody('threadpaint');
-  return vm.runInContext(`(() => { ${body}\n return { chatBuilds, previewFor, pvBar, PV }; })()`, ctx);
+  return vm.runInContext(`(() => { ${body}\n return { chatBuilds, previewFor, pvBar, pvSel, PV }; })()`, ctx);
 }
 const turns = [
   { a: { at: 10, text: `Here is Iron Throne.\n\n${link('iron-throne', SHA1)}\nTap Install to add it to your Apps.` } },
@@ -50,6 +51,23 @@ test('switch on: a running preview of this chat gets Open · Save to my apps; a 
   assert.match(bar, /<b>Tally Counter<\/b> · preview<\/span><button type="button" data-pv-open="t1\ntally-counter">Open<\/button><button type="button" class="pv-save" data-pv-save="t1\ntally-counter">Save to my apps<\/button>/);
   assert.equal(P.PV.get('t1\ntally-counter').sha, SHA3, 'the newest link wins');
   assert.equal(P.pvBar('t2'), '', 'another chat shows no rows');
+});
+
+test('a preview start posts the build and follows the job the App Manager reports for that same build', () => {
+  const sel = paint().pvSel({ id: 'tally-counter', sha: SHA3 });
+  assert.deepEqual({ ...sel }, { source: 'build', build: 'tally-counter', sha256: SHA3, operation: 'preview' });
+  // followInstall (store-install.js) accepts the finished job only when its selection equals jobSelection(sel)
+  assert.deepEqual(jobSelection(sel), { source: 'build', repo: 'local/tally-counter', commit: SHA3.slice(0, 40), operation: 'preview' });
+});
+
+for (const agent of ['', 'host-profile', 'container', 'restricted']) test(`main and routed threads get the same rows (${agent || 'main'})`, () => {
+  const thread = agent ? `${agent}-sid` : 'sid';
+  const P = paint({ previews: { 'tally-counter': { session: thread, sha256: SHA3 } }, installed: ['iron-throne'] });
+  P.previewFor({ thread, agent }, turns);
+  const main = paint({ previews: { 'tally-counter': { session: 'sid', sha256: SHA3 } }, installed: ['iron-throne'] });
+  main.previewFor({ thread: 'sid' }, turns);
+  assert.equal(P.pvBar(thread).split(thread).join('T'), main.pvBar('sid').split('sid').join('T'));
+  assert.match(P.pvBar(thread), /Save to my apps/);
 });
 
 test("another chat's preview of the same app stays with that chat", () => {

@@ -73,16 +73,18 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
   }
   const STORE = () => import('/wizard-os-home/store/store-install.js');
   const BASE = () => new URL('/wizard-os-home/', location.href);
+  // The App Manager selection for a preview; followInstall checks the finished job against the same build (jobSelection).
+  const pvSel = b => ({ source: 'build', build: b.id, sha256: b.sha, operation: 'preview' });
   async function pvStart(thread, b, open) {
     pvSet({ thread, id: b.id, sha: b.sha, state: 'preparing' });
     try {
       const m = await STORE(), base = BASE();
       const endpoint = new URL('store-install/' + encodeURIComponent(b.id), base).href;
-      const r = await m.ownerRequest('store-install/' + encodeURIComponent(b.id), { method: 'POST', base, body: { source: 'build', build: b.id, sha256: b.sha, operation: 'preview', session: thread } });
+      const r = await m.ownerRequest('store-install/' + encodeURIComponent(b.id), { method: 'POST', base, body: { ...pvSel(b), session: thread } });
       const j = await r.json().catch(() => ({}));
       if (/already in your Apps/.test(j.error || '')) { pvSet({ thread, id: b.id, sha: b.sha, state: 'saved' }); return; }
       if (!r.ok && r.status !== 202) throw new Error(j.error || `HTTP ${r.status}`);
-      if (r.status === 202) await m.followInstall(endpoint, j, { source: 'build', repo: 'local/' + b.id, commit: b.sha.slice(0, 40), operation: 'preview' });
+      if (r.status === 202) await m.followInstall(endpoint, j, pvSel(b));
       await Promise.all([window.WizCore?.refreshPreviews?.(), window.WizCore?.refreshApps?.()]);
       await pvReady(b.id);
       pvSet({ thread, id: b.id, sha: b.sha, state: 'ready' });
