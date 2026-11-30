@@ -197,6 +197,9 @@ window.WizCore.attentionVotes = (() => {
       if (ok && !had) { let saved = 0; try { saved = atOf((await r.json())?.vote?.at); } catch (_) {} if (saved && t.votes.get(turn) === vote) t.when.set(turn, saved); }
     } catch (_) {}
     t.busy.delete(turn);
+    // Issue 2182 (tester, desktop): a read that went out while this write was on its way answers with the box as it was
+    // before the write, so only a read started after the write landed may overrule this tap: its sequence moves to now.
+    { const m = t.mine.get(turn); if (m) m.seq = ++SEQ; }
     if (!ok) {
       if (had) { t.votes.set(turn, had); t.when.set(turn, hadAt ?? Infinity); } else { t.votes.delete(turn); t.when.delete(turn); }
       if (smartOn()) tell();

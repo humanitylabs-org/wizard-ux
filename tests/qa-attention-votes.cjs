@@ -96,7 +96,7 @@ const report = { origin, web, switch: SW ? 'on' : 'off', cases: [] };
             return r.fulfill({ status: 404, body: 'No synthetic static asset' });
           }
           // Every thread's newest vote (issue 2182; wizard-agent-service's list route).
-          if (p === '/wizard/v1/attention-votes') { entry.listReads = (entry.listReads || 0) + 1; return r.fulfill({ json: { votes: [...VOTES].map(([sid, t]) => [...t.values()].sort((a, b) => b.at - a.at)[0] && { thread_id: sid, ...[...t.values()].sort((a, b) => b.at - a.at)[0] }).filter(Boolean) } }); }
+          if (p === '/wizard/v1/attention-votes') { entry.listReads = (entry.listReads || 0) + 1; const snapshot = { votes: [...VOTES].map(([sid, t]) => [...t.values()].sort((a, b) => b.at - a.at)[0] && { thread_id: sid, ...[...t.values()].sort((a, b) => b.at - a.at)[0] }).filter(Boolean) }; await nap(400); return r.fulfill({ json: snapshot }); } // a box answers after the box state it read (a slow read lands after a tap's save)
           const vg = /^\/wizard\/v1\/attention-votes\/([^/]+)$/.exec(p);
           if (vg) { entry.voteReads = (entry.voteReads || 0) + 1; const sid = decodeURIComponent(vg[1]); return r.fulfill({ json: { votes: [...(VOTES.get(sid) || new Map()).values()] } }); }
           if (p === '/wizard/v1/boomerangs') return r.fulfill({ json: { reminders: [] } });
@@ -193,6 +193,9 @@ const report = { origin, web, switch: SW ? 'on' : 'off', cases: [] };
           // No interference: before, after a vote, after taking it back.
           const w0 = nonVoteWrites().length, s0 = await snap('qa-urgent');
           const btn = page.locator('.ch-thread .ch-avote-b').filter({ visible: true }).first();
+          // Read it the way people do first (issue 2182 tester: past the 15 s vote-list read, the tap's own list read raced
+          // the save), then tap: the move must be there within a second.
+          await nap(Number(process.env.QA_READ_MS ?? 16000));
           await btn.click(); await nap(900);
           const f1 = await foot(); entry.noted = f1; await shot('3-inbox-noted');
           assert.equal(f1.text, '✓ Moved to Sent'); assert.equal(f1.pressed, 'true'); assert.equal(f1.color, f1.accent, 'accent colour when noted');

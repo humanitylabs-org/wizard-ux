@@ -382,3 +382,26 @@ test('issue 2182: a vote the box saved without a time is dated by its turn when 
   assert.equal(V.placeVote({ id: 's1', lastAssistantAt: iso(5000) }), 'sent', 'the voted turn is still the last');
   assert.equal(V.placeVote({ id: 's1', lastAssistantAt: iso(9000) }), '', 'a newer reply');
 });
+
+test('issue 2182 (tester): a list read that goes out with the tap and lands after the save never undoes the move', async () => {
+  // The tap tells the lists, they start a list read at once, the PUT lands, then the read answers with the old box.
+  for (const takeBack of [false, true]) {
+    let putDone, readOut;
+    const saved = new Promise(r => { putDone = r; });
+    const { V, mount } = box({ smart: true, inbox: ['s1'], votes: takeBack ? { s1: { m1: 'not_needed' } } : {}, gate: async m => {
+      if (m === 'LIST' && readOut) { readOut = false; await saved; await nap(5); }
+      if (m === 'PUT' || m === 'DELETE') setTimeout(putDone, 0);
+    } });
+    const s = { id: 's1', lastAssistantAt: iso(Date.now() - 60e3) }, b = mount(V.html({ s, turns: [agentTurn('m1')] }));
+    await nap(5); V._list.at = 0;
+    readOut = true;
+    const tap = V.tap(b);
+    const listing = V.readList(true); // what the lists' placeVote starts on the tap's repaint
+    await tap; await listing; await nap(10);
+    assert.equal(V.placeVote(s), takeBack ? '' : 'sent', takeBack ? 'the take-back holds' : 'the move holds');
+    assert.equal(b.textContent, takeBack ? 'Didn’t need me' : '✓ Moved to Sent');
+    // A read that starts after the save is the truth again.
+    await V.readList(true);
+    assert.equal(V.placeVote(s), takeBack ? '' : 'sent');
+  }
+});
