@@ -170,6 +170,16 @@ async function caseOn(page, r) {
   r.drop = await page.evaluate(() => document.documentElement.dataset.dockDrop || '');
   await page.mouse.up(); await nap(900);
   assert.equal(r.drop, 'right'); assert.equal(await barEdge(page), 'right', 'dragged to the right edge');
+  // A window under 700 px keeps a side dock a rail; desktop full screen (⌥F) gives the app the whole window.
+  await page.setViewportSize({ width: 640, height: 800 }); await nap(800);
+  assert.equal(await barEdge(page), 'right', 'under 700 px the side dock stays a rail');
+  r.narrowBar = await page.evaluate(() => getComputedStyle(document.getElementById('bar')).display);
+  await page.setViewportSize({ width: 1440, height: 900 }); await nap(800);
+  await page.evaluate(() => window.__wux.openApp(window.WizCore.apps('desktop').APP.notes)); await nap(900);
+  await page.keyboard.press('Alt+KeyF'); await nap(700);
+  const full = await box(page, '#stage'); r.fullStage = full;
+  assert.ok(full.x === 0 && near(full.width, 1440) && full.y === 0, 'full screen: no dock strip: ' + JSON.stringify(full));
+  await page.keyboard.press('Alt+KeyF'); await nap(700);
   // Messenger pinned alone: Messenger right, Chats is an app again (in the dock, opens in the centre).
   await settingsDial(page, 'data-dial-pinned', 'messenger');
   c = await cols(page); r.msg = c; assert.ok(c.right && !c.left, 'only Messenger pinned: ' + JSON.stringify(c));
