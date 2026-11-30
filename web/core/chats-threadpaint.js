@@ -12,6 +12,14 @@ window.WizCore = window.WizCore || {};
 window.WizCore.chatsParts = window.WizCore.chatsParts || {};
 window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName, agentRec, AGS, approvalHtml, attachTray, BOOM, canMarkDone, ch, chanTitle, clearReading, clip, CLIP_SVG, dailyHtml, dailyName, dailyWatch, draftKey, esc, growTa, H, hasContent, inboxHeadHtml, INC, jumpPillsHtml, keepLoadedImages, keptSheet, KIT, LIVE, loadDraft, MARK_DONE_SVG, md, needsAsk, needsMark, newChatHtml, noteIcon, noteMoreHtml, noteQuiet, noteRouteHtml, noteStackHtml, noteTactsHtml, notifOf, OUTBOX, PAGE, quickLinksHtml, rebuildAround, replyBubble, replyStd, restoreSheet, rowOf, scrollBox, showBoomMessage, skelThread, STI, stiBadge, stiKind, syncDocumentThread, syncStream, threadActions, threadState, timeTag, turnAt, turnHtml, watchTracker, winAgent, winTitle }) {
   let echoed, localSent, pendingFor, pendingHtml, PW, reconcileSent, retryShown, threadAlive, threadErrHtml, turnsCurrent; // late-bound: chats.js declares these after the call, see bindLate
+  // The live work row for sends the transcript doesn't show yet: WosWork's own row (dots, Working, the timer from the send).
+  // A send counts from the tap until the box lists its run (sent, no row yet); never a failed or held one.
+  const PEND_ON = ['preparing', 'queued', 'sending', 'sent'];
+  function pendWorkHtml(c, pend, s) {
+    const live = pend.filter(p => PEND_ON.includes(p.state)), at = Math.min(...(live.length ? live : pend).map(p => Number(p.createdAt) || Date.now()));
+    const wk = PW?.workHtml?.(c, { u: { at }, notes: [], steps: 0, work: [], media: [] }, true, s?.helperStatus);
+    return wk != null && wk !== '' ? wk : `<details class="steps live"><summary><i class="dots"><b></b><b></b><b></b></i> ${c.stopping ? 'Stopping…' : 'Working'}</summary></details>`;
+  }
   function renderThread(w, el, keep) {
     if (INC?.render(w.id, el)) return;
     if (H.renderView?.(w, el, () => renderThread(w, el, keep), 'thread')) return;
@@ -79,6 +87,8 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
       c.cardDone = false; // turnHtml: a reply card drew the one Mark done (wizard-ux issue 2064)
       c.restartHeld = held; // turnHtml: a held send's last turn is not live (wizard-ux issue 1362)
       c.stopping = s?.status === 'stopping'; // turnHtml: the live work line says Stopping… from the tap (issue 1576)
+      // Issue 2150: only its own sends so far and Working (or still on its way): the live work row goes under the bubble.
+      const pendWork = !held && !shown.length && (working ? pend.some(p => PEND_ON.includes(p.state)) : (isNew || !s) && pend.some(p => PEND_ON.includes(p.state)));
       msgs = (from > 0 ? `<button type="button" class="ch-earlier" data-chearlier>Load earlier messages · ${from} more</button>` : '')
         + shown.map((tn, k, arr) => {
           const at = turnAt(tn), dk = KIT.time.dayKey(at);
@@ -93,7 +103,11 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
         + pend.map(p => pendingHtml(p, c, s)).join('')
         // A send a graceful restart holds: one quiet saved line, never a Working timer (wizard-ux issue 1362).
         + (held ? `<div class="ch-held-line" role="status" data-restart-held>${STI.held}<span>Saved · sends after Wizard restarts</span></div>` : '')
-        + (pend.some(p => ['queued', 'sending', 'waiting'].includes(p.state)) && !working ? `<details class="steps live"><summary><i class="dots"><b></b><b></b><b></b></i> ${pend.some(p => p.state === 'waiting') ? 'Waiting for Wizard · will retry' : 'Sending'}</summary></details>` : '');
+        // A thread with only its own sends so far (a new chat before the box has its transcript) that is already Working
+        // shows the live work row under the bubble from the tap, as a reply's turn does (wizard-ux issue 2150).
+        // A new chat's first frame (still on its way to the box, no row yet) counts as Working already.
+        + (pendWork ? pendWorkHtml(c, pend, s) : '')
+        + (pend.some(p => ['queued', 'sending', 'waiting'].includes(p.state)) && !working && !pendWork ? `<details class="steps live"><summary><i class="dots"><b></b><b></b><b></b></i> ${pend.some(p => p.state === 'waiting') ? 'Waiting for Wizard · will retry' : 'Sending'}</summary></details>` : '');
     }
     // The Daily view (issue 1469): earlier days folded above the open day, an empty Today under it before today's first post.
     const DL = !NV && typeof dailyHtml === 'function' ? dailyHtml(w, c) : null;

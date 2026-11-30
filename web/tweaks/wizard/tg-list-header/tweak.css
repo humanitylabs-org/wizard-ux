@@ -12,6 +12,7 @@ html[data-tweaks~="wizard/tg-list-header"] .ch-list .ch-tgh-cu {
 html[data-tweaks~="wizard/tg-list-header"] .ch-list .ch-tgh-cu span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 html[data-tweaks~="wizard/tg-list-header"] .ch-list .ch-tgh-cu svg { flex: 0 0 auto;  width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 html[data-tweaks~="wizard/tg-list-header"] .ch-list .ch-tgh-cu:hover { background: color-mix(in srgb, var(--wz-text, var(--ink)) 12%, transparent); }
+html[data-tweaks~="wizard/tg-list-header"] .ch-list .ch-tgh-cu:active { background: color-mix(in srgb, var(--wz-accent, var(--violet-2)) 24%, transparent); transform: scale(.96); } /* pressed (issue 2150) */
 html[data-tweaks~="wizard/tg-list-header"] .ch-list .ch-tgh-cu:focus-visible { outline: 2px solid var(--wz-accent, var(--violet-2)); outline-offset: 1px; }
 html[data-tweaks~="wizard/tg-list-header"] .ch-list > .ch-top.ch-tgh-find:not(#_) { display: flex; align-items: center; gap: 6px; padding: 0 10px 6px 12px; }
 html[data-tweaks~="wizard/tg-list-header"] .ch-list > .ch-top.ch-tgh-find .ch-search { flex: 1 1 auto; min-width: 0; }

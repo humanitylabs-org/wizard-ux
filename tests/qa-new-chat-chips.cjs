@@ -4,6 +4,7 @@
 // prompt as the owner's message at once (no draft, no confirm), and the chips are gone once the chat has a message. A chat
 // that already has messages never shows them, and a device that saved the old switch as off shows them too. Checked on the phone (412 px) and
 // the AI apps desktop, in two skins. Synthetic transport only (no box is reached; writes are answered in memory).
+// Issue 2150: each tap looks pressed while held, marks the tapped chip as the one sent, and shows Working within 300 ms.
 // QA_EXPECT=broken (with QA_WEB=<main>/web) asserts the baseline instead: no chips in a new chat.
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
@@ -13,6 +14,7 @@ const repo = path.resolve(__dirname, '..'), origin = 'https://new-chat-chips.tes
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'new-chat-chips-evidence');
 const broken = process.env.QA_EXPECT === 'broken', SKINS = (process.env.QA_SKINS || 'nebula,grove').split(',');
 const SHELLS = (process.env.QA_SHELLS || 'phone,desktop').split(',');
+const WORKING_MS = +(process.env.QA_WORKING_MS || 300); // the issue's target; raise only on a host already under heavy load
 const OLD_SWITCH = 'wizard/new-chat-chips'; // removed; a saved choice for it must change nothing
 const CHIPS = [['Catch me up', 'catch me up'], ['What’s waiting on me', "What's waiting on me?"], ['Plan my day', 'Plan my day']];
 fs.mkdirSync(out, { recursive: true });
@@ -83,6 +85,33 @@ const chips = page => page.evaluate(() => {
   return { n: row.querySelectorAll('button').length, labels: [...row.querySelectorAll('button')].map(x => x.textContent.trim()), prompts: [...row.querySelectorAll('button')].map(x => x.dataset.chquick),
     aboveBox: !!b && r.bottom <= b.top + 1 && b.top - r.bottom < 40, minH: Math.min(...[...row.querySelectorAll('button')].map(x => x.getBoundingClientRect().height)) };
 });
+// A tap with a held press (wizard-ux issue 2150): its pressed look against a resting chip, whether the tapped chip is marked
+// as the one sent right after the shell's click handler, and from the click how many ms until the owner's bubble and the
+// thread's live Working row first paint (sampled every frame).
+async function tapTimed(page, sel) {
+  const btn = vis(page, sel), box = await btn.boundingBox();
+  const look = b => { const c = getComputedStyle(b); return [c.backgroundColor, c.borderColor, c.transform].join('|'); };
+  await page.evaluate(() => {
+    const shown = el => !!el && el.getClientRects().length > 0, T = window.__qaTap = { click: 0, bubble: -1, working: -1, picked: false };
+    addEventListener('click', e => { const b = e.target.closest?.('[data-chquick]'); if (b) { T.click = performance.now(); T.picked = b.getAttribute('aria-busy') === 'true'; } }, { once: true });
+    const tick = () => {
+      if (T.click) {
+        const ms = Math.round(performance.now() - T.click), th = [...document.querySelectorAll('.ch-thread')].find(shown);
+        if (T.bubble < 0 && [...document.querySelectorAll('.msg.u .bub')].some(shown)) T.bubble = ms;
+        if (T.working < 0 && th && [...th.querySelectorAll('.ch-msgs .steps.live')].some(d => shown(d) && /Working/.test(d.textContent))) T.working = ms;
+        if (ms > 1500 || (T.bubble >= 0 && T.working >= 0)) return;
+      }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await nap(80);
+  const rest = await btn.evaluate(look); // hovered, not pressed
+  await page.mouse.down(); await nap(80);
+  const held = await btn.evaluate(look);
+  await page.mouse.up(); await nap(400);
+  return { ...(await page.evaluate(() => window.__qaTap)), pressed: held !== rest };
+}
 const sends = posts => posts.filter(x => x.body && typeof x.body === 'object' && JSON.stringify(x.body).match(/catch me up|waiting on me|Plan my day/i));
 
 (async () => {
@@ -111,12 +140,18 @@ const sends = posts => posts.filter(x => x.body && typeof x.body === 'object' &&
         for (const [i, [label, prompt]] of CHIPS.entries()) {
           if (i) await openNew(page, phone);
           const before = sends(posts).length;
-          await vis(page, `.ch-quick button:nth-child(${i + 1})`).click();
+          const timing = await tapTimed(page, `.ch-quick button:nth-child(${i + 1})`);
           await nap(900);
           const sent = sends(posts).slice(before), left = await vis(page, '.ch-compose textarea').inputValue().catch(() => '');
           const bubble = await page.evaluate(p => [...document.querySelectorAll('.msg.u .bub')].some(b => b.getClientRects().length && b.textContent.trim() === p), prompt);
           const after = await chips(page);
-          entry.taps.push({ label, sent: sent.map(x => x.p), bubble, left, chipsAfter: after.n });
+          entry.taps.push({ label, sent: sent.map(x => x.p), bubble, left, chipsAfter: after.n, timing });
+          // Issue 2150: the press shows on the press itself, the tapped chip stays marked as the one sent, and the new
+          // thread shows the agent Working under the bubble within 300 ms of the tap.
+          assert.ok(timing.pressed, `${stem}: ${label} looks pressed while held (${JSON.stringify(timing)})`);
+          assert.ok(timing.picked, `${stem}: ${label} is marked as the one sent (${JSON.stringify(timing)})`);
+          assert.ok(timing.bubble >= 0 && timing.working >= 0 && timing.working <= WORKING_MS, `${stem}: ${label} Working within ${WORKING_MS} ms of the tap (${JSON.stringify(timing)})`);
+          assert.ok(timing.working - timing.bubble <= 50, `${stem}: ${label} Working shows with the bubble, not after it (${JSON.stringify(timing)})`);
           if (i === 0) await page.screenshot({ path: path.join(out, stem + '-2-after-tap.png') });
           assert.ok(sent.length >= 1 && sent.some(x => JSON.stringify(x.body).includes(JSON.stringify(prompt).slice(1, -1))), `${stem}: ${label} sent "${prompt}" (${JSON.stringify(sent)})`);
           assert.equal(left, '', `${stem}: ${label} left nothing in the box`);
