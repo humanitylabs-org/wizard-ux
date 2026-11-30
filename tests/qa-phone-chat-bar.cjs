@@ -263,7 +263,9 @@ const report = { origin, web, messenger: msgRoot, switch: SWITCH, steps: {} };
       assert.ok(TB.kind === 'ai' && TB.row && !TB.wbar, 'Back from the chat returns to the list with its one row ' + JSON.stringify(TB.row));
       // Off, live: everything back as today.
       await page.evaluate(() => window.WosExperience.toggle('wizard/phone-chat-bar')); await nap(1500);
-      await tap('slot'); const HO = report.steps.offHumans = await front(), BO = await bar(); await tap('chats'); const AO = report.steps.offAi = await front(); await shot('7-flipped-off');
+      const AO = report.steps.offAi = await front(); await shot('7-flipped-off'); // (still on AI: the list repaints by itself)
+      assert.ok(!AO.row, 'flipped off live: AI chats drops the fitted row without a tap ' + JSON.stringify(AO.row));
+      await tap('slot'); const HO = report.steps.offHumans = await front(), BO = await bar();
       assert.deepEqual(BO.tiles.map(t => t.label), ['Home', 'Chats', 'Messenger', 'Apps'], 'flipped off: today\'s bar');
       assert.ok(AO.wbar && AO.x && HO.wbar && HO.x && !HO.attrs.phoneBar, 'flipped off: window bars and X back, Messenger as today ' + JSON.stringify({ AO: AO.wbar, HO: HO.wbar, attrs: HO.attrs }));
     }

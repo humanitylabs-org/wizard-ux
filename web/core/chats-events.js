@@ -38,6 +38,12 @@ window.WizCore.chatsParts.events = function ({ attOf, ch, CH, deferredOf, H, hol
     let wasSp = spOn();
     new MutationObserver(() => { const on = spOn(); if (on === wasSp) return; wasSp = on; for (const id of Object.keys(CH)) if (W[id] && !W[id].thread) renderChats(W[id]); })
       .observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] });
+    // AI and Humans in the phone bar (wizard-ux issue 2163, switch wizard/phone-chat-bar): every list takes or drops the
+    // one fitted row the moment the switch flips (or the shell changes).
+    const pbOn = () => !!window.WizCore?.rowFit?.on?.();
+    let wasPb = pbOn();
+    new MutationObserver(() => { const on = pbOn(); if (on === wasPb) return; wasPb = on; window.WizCore?.rowFit?.close?.(); for (const id of Object.keys(CH)) if (W[id] && !W[id].thread) renderChats(W[id]); })
+      .observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks', 'data-shell'] });
     // Attention votes (wizard-ux issue 2112): an open thread shows or drops its vote line the moment the switch flips.
     const avOn = () => !!window.WizCore?.attentionVotes?.on?.();
     let wasAv = avOn();

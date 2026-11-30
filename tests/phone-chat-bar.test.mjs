@@ -111,3 +111,42 @@ test('⋯ lists what moved in row order; an item is the control\'s own tap and c
   assert.deepEqual(r.kids[2].clicks, ['Tags']);
   assert.equal(F.isOpen(), false); assert.equal(body.length, 0);
 });
+
+// Main versus routed agents (host-profile, container, restricted), the real Chats part (harness from
+// tests/chats-ai-chats.test.mjs) with only wizard/phone-chat-bar on in the phone shell: the main agent's list gets the
+// fitted one row (each control with its fit order, ⋯ waiting hidden); a routed agent's list gets nothing (today's list).
+function part({ tweaks = 'wizard/phone-chat-bar', shell = 'phone' } = {}) {
+  const CH = { main: {}, 'host-ops': {}, box: {}, locked: {} }, chatVars = { chanView: 'activity' };
+  const W = { main: { id: 'main', thread: null }, 'host-ops': { id: 'host-ops', thread: null }, box: { id: 'box', thread: null }, locked: { id: 'locked', thread: null } };
+  const agentOf = { 'host-ops': 'host-profile', box: 'container', locked: 'restricted' };
+  const state = { ok: true, gone: false, rows: [], next: null };
+  const LIVE = { sentLog: { state: () => state, fresh() {}, read: async () => state }, onChange() {}, session: () => null, sessionsFor: () => [], cardAt: () => '' };
+  const ctx = { document: { documentElement: { dataset: { tweaks, shell } } }, window: { WizCore: { activityReady: () => 4 }, addEventListener() {} }, localStorage: { setItem() {} }, console };
+  ctx.window.window = ctx.window; vm.createContext(ctx);
+  vm.runInContext(readFileSync(new URL('../web/core/chats-list-model.js', import.meta.url), 'utf8'), ctx);
+  ctx.window.WizChatsListModel = ctx.window.WizChatsListModel || ctx.WizChatsListModel;
+  vm.runInContext(src, ctx);
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const p = ctx.window.WizCore.chatsParts.sent({ ago: () => '3m', ch: id => CH[id], CH, CHAN_VIEW_KEY: 'k', chanElsewhere: () => false, chanSide: () => false, chatVars, clip: (s, n) => String(s).slice(0, n), esc, H: { win: id => W[id] },
+    channelsFor: () => [], chanFace: c => ({ emoji: '#', label: c.name }), inChannel: () => false, chanNewCount: () => 0, chanGenAgent: () => '', chanAt: () => 0,
+    chanAgentsList: () => [], owner: id => id, LIVE, renderChatList() {}, rerenderList() {}, W, winAgent: w => agentOf[w.id] || '' });
+  return { p, W };
+}
+test('main versus routed agents: only the main agent\'s list gets the fitted row; host-profile, container and restricted keep today\'s list', () => {
+  const f = part();
+  assert.equal(f.p.topTabs.ai(), true, 'the phone bar brings the one row with it (wizard/ai-chats itself off)');
+  const html = f.p.topTabs.aiRow(f.W.main, { n: 4, catchup: true });
+  assert.deepEqual([...html.matchAll(/data-fit="(\d)"/g)].map(m => +m[1]), [4, 3, 2, 1], 'Inbox 4, Sent 3, Tags 2, Catch me up 1');
+  assert.match(html, /data-chtab="inbox"[^>]*><svg viewBox="0 0 24 24" aria-hidden="true">/, 'a tab carries its icon for step a');
+  assert.match(html, /data-fit-more aria-label="More" aria-haspopup="menu" hidden>/, '⋯ waits hidden');
+  assert.doesNotMatch(html.match(/data-chtbsearch[^>]*>/)[0] + html.match(/data-chfbtn[^>]*>/)[0], /data-fit=/, 'search and filter never move');
+  for (const id of ['host-ops', 'box', 'locked']) {
+    assert.equal(f.p.topTabs.aiRow(f.W[id], { n: 1 }), '', id + ': no row');
+    assert.equal(f.p.topTabs.aiMain(f.W[id]), false, id + ': keeps today\'s list');
+  }
+  const desk = part({ shell: 'desktop' });
+  assert.equal(desk.p.topTabs.ai(), false, 'the desktop shell: nothing changes');
+  const off = part({ tweaks: '' });
+  assert.equal(off.p.topTabs.ai(), false);
+  assert.doesNotMatch(part({ tweaks: 'wizard/ai-chats' }).p.topTabs.aiRow(off.W.main, { n: 4, catchup: true }), /data-fit|data-fit-more/, 'wizard/ai-chats alone: its row as before');
+});
