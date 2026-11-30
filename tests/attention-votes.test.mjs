@@ -195,6 +195,23 @@ test('a read that started before a tap never undoes it when it lands late', asyn
   assert.equal(b.textContent, 'Didn’t need me');
 });
 
+test('issue 2183: a read sent while the take-back is on its way, answered with the old vote after it, never brings it back', async () => {
+  const hold = () => { let go; const p = new Promise(r => { go = r; }); return { p, go }; };
+  const del = hold(), get = hold(); let on = false;
+  const { V, mount, store } = box({ gate: async method => { if (!on) return; if (method === 'DELETE') await del.p; if (method === 'GET') await get.p; } });
+  const s = { id: 's1' };
+  const b = mount(V.html({ s, turns: [agentTurn('m1')] })); await nap(5);
+  await V.tap(b); assert.equal(b.textContent, 'Noted');
+  on = true;
+  const back = V.tap(b); // the take-back: DELETE on its way, not applied yet
+  const r = V.read('s1', true); await nap(1); // a read sent now: the box still holds the vote
+  del.go(); await back; // the box takes it back and answers
+  assert.equal(store.get('s1').has('m1'), false);
+  get.go(); await r; // the read's older answer lands last
+  assert.equal(b.textContent, 'Didn’t need me', 'the older answer does not bring the vote back');
+  on = false; await V.read('s1', true); assert.equal(b.textContent, 'Didn’t need me', 'a read after the box answered is the truth');
+});
+
 test('two devices, one box: a stale device catches up on its next read, and simultaneous taps settle per turn', async () => {
   const shared = new Map();
   const A = box({ shared }), B = box({ shared });

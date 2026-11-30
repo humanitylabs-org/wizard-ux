@@ -161,7 +161,7 @@ const report = { origin, web, mix: MIX, cases: [] }, EVENTS = [];
           const lines = new Set(kids.map(k => Math.round(k.y + k.h / 2))).size;
           return { kids, order: kids.map(k => k.k), lines, overflow: r ? r.scrollWidth - r.clientWidth : 0, rowW: rb ? Math.round(rb.width) : 0, rowX: rb ? Math.round(rb.x) : 0, tok,
             strayLine: [...th.querySelectorAll('.ch-avote, .ch-avote-b')].some(n => !n.closest('.ch-tacts')), chips: th.querySelectorAll('.ch-avote-b').length,
-            header: [...th.querySelectorAll('.ch-head [data-chact]')].filter(vis).map(n => n.dataset.chact) };
+            header: [...th.querySelectorAll('.ch-head [data-chact]'), ...document.querySelectorAll('[data-aadact]')].filter(vis).map(n => n.dataset.chact || n.dataset.aadact) }; // AI apps: its own top row (desktop-keys.js)
         });
         const gap = kids => kids.slice(1).map((k, i) => k.x - (kids[i].x + kids[i].w));
         entry.switchOn = await page.evaluate(id => (document.documentElement.dataset.tweaks || '').split(/\s+/).includes(id), ID);
@@ -169,7 +169,9 @@ const report = { origin, web, mix: MIX, cases: [] }, EVENTS = [];
         const chip = r => r.kids.find(k => k.k === 'chip');
         const tapChip = () => page.locator('.ch-thread .ch-tacts .ch-avote-b').filter({ visible: true }).first().click();
         // The chip's words after a tap, as soon as they read `want` (a slow machine repaints later), else what it reads at 6 s.
-        const chipReads = async want => { let r; for (let i = 0; i < 30; i++) { r = await row(); if (chip(r)?.text === want) break; await nap(200); } await nap(300); return row(); };
+        const chipReads = async want => { let r; for (let i = 0; i < 30; i++) { r = await row(); if (chip(r)?.text === want) break; await nap(200); }
+          // and until the box answered: a tap while the last one is still saving is ignored by design (issue 2112)
+          await page.waitForFunction(() => [...(window.WizCore.attentionVotes?._state?.values() || [])].every(t => !t.busy.size), null, { timeout: 6000 }).catch(() => {}); await nap(300); return row(); };
         // Inbox thread, nothing asked.
         await open('qa-urgent', 'plumber can come'); const a = entry.inbox = await row(); await shot('1-inbox');
         // A needs-you thread in Inbox.
