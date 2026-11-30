@@ -9,7 +9,7 @@
 'use strict';
 window.WizCore = window.WizCore || {};
 window.WizCore.appParts = window.WizCore.appParts || {};
-window.WizCore.appParts.linkdesk = function ({ APP, appAt, APPS, appVars, closeDesk, closeSheets, deskOf, device, goDesk, LIVE, openWin, store, tourEv, vib, winEl, winTitle }) {
+window.WizCore.appParts.linkdesk = function ({ APP, appAt, APPS, appVars, closeDesk, closeSheets, deskOf, device, goDesk, LIVE, openWin, save, store, tourEv, vib, winEl, winTitle }) {
   let armBack, openApp, toast; // late-bound: app.js declares these after the call, see bindLate
   function setZen(on, quiet) {
     on = !!on; if (on === appVars.zen) return; appVars.zen = on;
@@ -60,6 +60,7 @@ window.WizCore.appParts.linkdesk = function ({ APP, appAt, APPS, appVars, closeD
     const srcId = (fromEl && fromEl.closest ? fromEl.closest('.win')?.dataset.win : '') || appVars.desks[appVars.idx].focus;
     const src = appVars.W[srcId], rel = u.pathname + u.search + u.hash;
     const pageSlug = window.WosPages?.match(href);
+    if (pageSlug && typeof linkAppsOn === 'function' && linkAppsOn()) return linkInApps(u, rel, srcId, pageSlug);
     if (pageSlug) return !!openWin({app:'pages', appId:'pages', pageSlug, from:fromOf(srcId)});
     // Without the Pages API preserve the ordinary link sheet, not a privileged frame.
     if (/^\/pages\//.test(u.pathname)) return false;
@@ -71,6 +72,7 @@ window.WizCore.appParts.linkdesk = function ({ APP, appAt, APPS, appVars, closeD
     return routed ? routed.value !== false : linkDesk(u, rel, srcId);
   }
   function linkDesk(u, rel, srcId) {
+    if (typeof linkAppsOn === 'function' && linkAppsOn()) return linkInApps(u, rel, srcId);
     const src = appVars.W[srcId];
     if (src && src.from && src.app === 'frame') { const f = winEl(srcId)?.querySelector('iframe'); if (f) { try { window.WizAppServices?.expectLoad?.(f); f.contentWindow.location.href = u.href; } catch (e) { f.src = u.href; } return true; } }
     const open = Object.values(appVars.W).find(w => w.from && w.url === rel); if (open) { goDesk(deskOf(open.id)); return true; }
@@ -79,5 +81,36 @@ window.WizCore.appParts.linkdesk = function ({ APP, appAt, APPS, appVars, closeD
     const owner = appAt(rel); // a page inside an installed app opens as that app, with its services
     return !!openWin({ app: 'frame', appId: owner ? owner.id : 'link', url: rel, title: owner ? owner.name : linkTitle(u), from });
   }
-  return { clearDesk, fromOf, linkTitle, mountLinks, openLinkDesk, setZen, bindLate: v => { if ('armBack' in v) armBack = v.armBack; if ('openApp' in v) openApp = v.openApp; if ('toast' in v) toast = v.toast; } };
+  /* Links open in Apps (wizard-ux issue 2197, switch wizard/link-apps, off by default; James, 1 Dec 2026: "when it links
+   * to something that opens it, it should open it in the app tab and highlight that and make that the focused additional
+   * app. Not this weird popover style."). While on, a same-origin link tapped in a thread (or in an app's frame) opens
+   * its target as an ordinary window, no review trail: an installed app (or its page) through openApp, reusing its open
+   * window, so the sections (app-sections.js) make it the Apps app exactly like a pick from the App selector (the slot
+   * app and Chats go to their own sections); any other page as a plain page window. The place it came from is kept as
+   * `linkBack`: the first Back from it lands there again (app-back.js). Off: links open on a review desk as before. */
+  const LINK_APPS = 'wizard/link-apps';
+  function linkAppsOn() { try { const h = document.documentElement; return h.dataset.shell !== 'desktop' && (h.dataset.tweaks || '').split(' ').includes(LINK_APPS); } catch (_) { return false; } }
+  const linkLive = w => !!w && !w.from && !w.bound && deskOf(w.id) >= 0;
+  function linkBackTo(w, back) {
+    if (!w || !back || !back.desk || back.win === w.id) return;
+    w.linkBack = { desk: back.desk, win: back.win || '', sid: back.sid || '' }; save();
+  }
+  // a: an installed app; path: the page of it the link names ('' for the app as it is); back: fromOf(the source window)
+  function openInApps(a, path, back) {
+    if (!a) return false;
+    if (a.kind !== 'wizard' || !a.url) return openApp(a);
+    openApp(a, path ? { path } : {}, { setupChecked: true });
+    linkBackTo(Object.values(appVars.W).find(w => w.app === 'frame' && w.appId === a.id && linkLive(w)), back);
+    return true;
+  }
+  function linkInApps(u, rel, srcId, pageSlug) {
+    const back = fromOf(srcId), mine = pageSlug ? w => w.app === 'pages' && w.pageSlug === pageSlug : w => w.app === 'frame' && w.appId === 'link' && w.url === rel;
+    if (!pageSlug) { const owner = appAt(rel); if (owner) return openInApps(owner, rel, back); }
+    window.__ovLog = (window.__ovLog || []).concat('link-apps:' + rel).slice(-30);
+    const here = Object.values(appVars.W).find(w => linkLive(w) && mine(w));
+    if (here) { closeSheets(true); goDesk(deskOf(here.id), true); linkBackTo(here, back); return true; }
+    const w = openWin(pageSlug ? { app: 'pages', appId: 'pages', pageSlug } : { app: 'frame', appId: 'link', url: rel, title: linkTitle(u) });
+    linkBackTo(w, back); return !!w;
+  }
+  return { clearDesk, fromOf, linkAppsOn, linkTitle, mountLinks, openInApps, openLinkDesk, setZen, bindLate: v => { if ('armBack' in v) armBack = v.armBack; if ('openApp' in v) openApp = v.openApp; if ('toast' in v) toast = v.toast; } };
 };
