@@ -127,11 +127,14 @@ test('a thread not loaded yet (background task, hidden worker) is still a row: i
   assert.match(task, /Ran quietly · Done/, 'where it went and what happened as the small line');
   const routing = rows.find(r => r.includes(`data-chsentthread="send:${sid('7')}"`));
   assert.match(routing, /Remind me about the dentist/);
-  // A hidden worker the shell has read by id: its own title and last message.
+  // A hidden worker the shell has read by id, still running: its own title and last message.
   s.threads.push({ id: 'worker-b', hidden: true, title: 'Plants', status: 'completed', at: NOW, preview: 'Watered reminder set for 6pm.' });
-  s.st.rows.push(sentRow({ id: sid('b'), at: NOW - 0.01 * H, route: 'dump', state: 'done', thread: 'worker-b', text: 'Remind me to water the plants' }));
+  s.st.rows.push(sentRow({ id: sid('b'), at: NOW - 0.01 * H, route: 'dump', state: 'running', thread: 'worker-b', text: 'Remind me to water the plants' }));
   const w = rowsOf(s.body()).find(r => r.includes('data-chsentthread="worker-b"'));
   assert.match(w, /<b class="ch-ib-t">Plants<\/b>[\s\S]*Watered reminder set for 6pm\./);
+  // Issue 2187: once its task is done, a hidden thread is not in Sent.
+  s.st.rows.at(-1).state = 'done';
+  assert.equal(rowsOf(s.body()).find(r => r.includes('data-chsentthread="worker-b"')), undefined);
 });
 
 test('his sends stay reachable in the row\'s actions sheet: "Sent from you" lists the thread\'s sends with the corrections', async () => {
@@ -184,4 +187,37 @@ test('Smart inbox off (wizard-ux issue 1962): nothing leaves Inbox, Sent still l
   assert.equal(s.p.sentSends('main', 'trip'), true);
   assert.match(s.sheet.html, /Sent from you · 3/);
   assert.doesNotMatch(s.sheet.html, /Should have replied|Didn’t need a reply/, 'no routing corrections with Smart inbox off');
+});
+
+// owner-correction: humanitylabs-org/wizard-ux#2187 · 2026-11-30 · "when I go to the sent box, there's still 39 threads in processed. So part of this cleanup is supposed to clean up the sent box, right? So why is that not getting done?"
+test('issue 2187: a thread the box marks archived or hidden is not in Sent, also when the list never loaded it; a running background task stays under Working', () => {
+  const M = modelContext({}).WizChatsListModel;
+  const rows = [
+    sentRow({ id: 'open', at: 50, state: 'done', thread: 'open' }),
+    sentRow({ id: 'arch1', at: 40, state: 'done', thread: 'old-archived', threadArchived: true }),
+    sentRow({ id: 'arch2', at: 30, state: 'done', thread: 'old-archived', threadArchived: true }),
+    sentRow({ id: 'helper', at: 20, route: 'dump', state: 'done', thread: 'helper', record: rid('h'), threadHidden: true }),
+    sentRow({ id: 'bg', at: 60, route: 'dump', state: 'running', thread: 'bg', record: rid('b'), threadHidden: true }),
+    sentRow({ id: 'restored', at: 10, state: 'done', thread: 'restored', threadArchived: true }),
+  ];
+  const listed = { open: { id: 'open' }, restored: { id: 'restored', archived: false } };
+  const g = M.sentThreads(rows, new Set(), { session: id => listed[id] || null });
+  assert.deepEqual(J(g.map(x => [x.key, x.working])), [['bg', true], ['open', false], ['restored', false]], 'Processed holds only the open threads; the running background task is in Working');
+  // The shell's own row wins: a hidden thread it loaded leaves once done, an archived one it loaded leaves too.
+  const own = M.sentThreads([sentRow({ id: 'x', at: 1, state: 'done', thread: 'x' }), sentRow({ id: 'y', at: 2, state: 'done', thread: 'y' })], new Set(), { session: id => ({ x: { id: 'x', hidden: true }, y: { id: 'y', archived: true } })[id] });
+  assert.deepEqual(J(own.map(x => x.key)), []);
+  // An older box sends no marks: every group as before.
+  assert.deepEqual(J(M.sentThreads(rows.map(r => ({ ...r, threadArchived: false, threadHidden: false })), new Set(), {}).map(x => x.key)), ['bg', 'open', 'old-archived', 'helper', 'restored']);
+});
+
+test('issue 2187: the Sent log reader keeps the box\'s thread_archived / thread_hidden marks (absent: false)', async () => {
+  const { withLiveParts } = await import('./fixtures/live-parts.mjs');
+  const { between } = await import('./fixtures/source-slice.mjs');
+  const live = withLiveParts(read('web/live.js'));
+  const ctx = {}; vm.createContext(ctx);
+  vm.runInContext(between(live, '  /* ---- sent log (wizard-ux issue 1778)', '/* ---- end sent log ---- */') + '\nthis.sentLog = sentLog;', ctx);
+  const base = { at: 5, source: 'orb', text: 'Synthetic', route: 'agent', decided_by: 'model', rules_matched: [], state: 'done' };
+  const json = { rows: [{ ...base, id: sid('a'), thread_id: 'wizard_a', thread_archived: true }, { ...base, id: sid('b'), thread_id: 'wizard_b', thread_hidden: true }, { ...base, id: sid('c'), thread_id: 'wizard_c', thread_archived: 'yes' }] };
+  const s = await ctx.sentLog({ req: async () => ({ json: async () => json }), emit() {} }).read();
+  assert.deepEqual(J(s.rows.map(r => [r.thread, r.threadArchived === true, r.threadHidden === true, 'threadArchived' in r || 'threadHidden' in r])), [['wizard_a', true, false, true], ['wizard_b', false, true, true], ['wizard_c', false, false, false]], 'only a true mark is kept; an unmarked row is exactly as before');
 });

@@ -372,7 +372,8 @@ const sentShown = (rows, inboxIds) => (rows || []).filter(r => !(r?.thread && in
  * same threads as the inbox ... The same thread moves to the sent box or the inbox, depending on whether it needs my
  * attention."). The Sent log's sends, one group per thread they ran in (a background send with no thread yet: its task
  * record, else the send alone), newest first. A group whose thread (or record) Inbox shows is left out, and so is an
- * archived or snoozed thread, so a thread is never in both lists. `session(id)` the shell's row for a thread (or null),
+ * archived or snoozed thread, so a thread is never in both lists (also one the list never loaded, by the Sent row's
+ * threadArchived / threadHidden, issue 2187). `session(id)` the shell's row for a thread (or null),
  * `working(s)` whether that thread runs, `at(s)` its list time in ms. Each group: { key, thread, record, sends (newest
  * first), session, at, working }. Pure. */
 const SENT_RUNNING = new Set(['running', 'routing']);
@@ -390,6 +391,11 @@ function sentThreads(rows, inboxIds, { session = () => null, working = () => fal
     const s = g.thread ? session(g.thread) || null : null;
     if (s && (s.archived || deferred(s))) continue;
     g.sends.sort((a, b) => (Number(b.at) || 0) - (Number(a.at) || 0));
+    // Issue 2187: a thread the shell has no row for (archived past the newest 50 the list loads, or a helper's hidden
+    // worker) is left out when the box marks it archived, or hidden once its send no longer runs (a running
+    // background task stays under Working). The shell's own row wins: it knows a restore or archive first.
+    if (!s && g.sends.some(r => r.threadArchived)) continue;
+    if ((s ? s.hidden : g.sends.some(r => r.threadHidden)) && !SENT_RUNNING.has(g.sends[0].state)) continue;
     g.session = s;
     g.at = Math.max(Number(g.sends[0].at) || 0, s ? Number(at(s)) || 0 : 0);
     g.working = SENT_RUNNING.has(g.sends[0].state) || (!!s && !!working(s));
