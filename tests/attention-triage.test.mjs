@@ -35,11 +35,13 @@ function box({ status = 200, list = LIST, feed = FEED } = {}) {
   return { calls, fetch };
 }
 /* The real modules in one vm: core/chats-attention.js (optional) and the chats-inboxrows.js part. */
-function part({ tweaks = ID, withModule = true, fake = box(), rows = ROWS(), agent = '' } = {}) {
+function part({ tweaks = ID, withModule = true, fake = box(), rows = ROWS(), agent = '', inboxOnScreen = true } = {}) {
   const store = new Map(), listeners = [];
   const ctx = vm.createContext({ console, Date, Promise, String, Number, Set, Map, Array, Object, JSON, Math, setTimeout, clearTimeout, setInterval: () => 0 });
   ctx.window = ctx; ctx.globalThis = ctx;
-  ctx.document = { documentElement: { dataset: { tweaks } }, visibilityState: 'visible', addEventListener() {} };
+  // A drawn, visible Inbox list (core/chats-attention.js inboxShown) while `inboxOnScreen`.
+  const shownList = { getClientRects: () => [1], getBoundingClientRect: () => ({ width: 400 }) };
+  ctx.document = { documentElement: { dataset: { tweaks } }, visibilityState: 'visible', addEventListener() {}, querySelectorAll: q => q === '.ch-list .ch-ib' && inboxOnScreen ? [shownList] : [] };
   ctx.addEventListener = () => {};
   ctx.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) };
   ctx.fetch = fake.fetch;
@@ -109,6 +111,17 @@ test('on: Inbox is the top 3 in the box\'s rank with its why, then "9 more waiti
   assert.match(open, /data-sec="working"/);
 });
 
+test('?seen=1 (which opens the box\'s last batch ping) only while Inbox is on screen and no chat is open over it', async () => {
+  const away = part({ inboxOnScreen: false });
+  await away.T.read(true);
+  assert.deepEqual(away.fake.calls, ['GET /wizard/v1/attention', 'GET /wizard/v1/attention/feed'], 'reading a chat, Settings or another app: no seen');
+  const reading = part();
+  reading.T.shown('t03', { isConnected: true, querySelector: () => ({ getClientRects: () => [1], getBoundingClientRect: () => ({ width: 300 }) }) });
+  await reading.T.read(true);
+  assert.ok(reading.fake.calls.includes('GET /wizard/v1/attention'), 'a chat open in front: no seen');
+  assert.ok(!reading.fake.calls.some(c => c.includes('seen=1')));
+});
+
 test('on: the quiet feed holds the finished results the box didn\'t list, one line each, and each result is in one place', async () => {
   const f = part();
   await f.T.read(false);
@@ -160,6 +173,18 @@ test('main versus routed agents (host-profile, container, restricted): only the 
   }
   const main = part({ agent: 'hermes' }); await main.T.read(false);
   assert.deepEqual(topIds(main.draw()), ['t07', 't03', 't11']);
+  // A routed agent's thread of each kind in the main list: never pulled into the ranked list (even when a list names
+  // it), and it keeps its row after the ranked ones, as in today's Inbox.
+  for (const kind of ['host-profile', 'container', 'restricted']) {
+    const rows = ROWS(); rows.push(row('r-' + kind, 0.05, { agent: kind }));
+    const listed = { ...LIST, top: [{ thread: 'r-' + kind, rank: 1, tier: 1, why: 'Why routed' }, ...LIST.top.slice(0, 2)], waiting: [LIST.top[2], ...LIST.waiting] };
+    const f = part({ rows, fake: box({ list: listed }) });
+    await f.T.read(false); f.c.attMore = true;
+    const html = f.draw();
+    assert.deepEqual(topIds(html), ['t07', 't03', 't11'], kind + ': not ranked');
+    assert.equal(ids(html).at(-1), 'r-' + kind, kind + ': still in Inbox, after the ranked rows');
+    assert.doesNotMatch(html, /Why routed/);
+  }
 });
 
 test('presence: the chat drawn in front, then none when it leaves; typing adds typed_at; only with the switch on', async () => {

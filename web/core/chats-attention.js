@@ -35,6 +35,17 @@ window.WizCore.attentionTriage = (() => {
       .map(f => ({ thread: f.thread, line: str(f.line) || str(f.title), title: str(f.title), at: str(f.at) }));
     return { ranked: items, feed: lines };
   }
+  /* The Inbox is on screen now: the app is in front, a drawn Inbox list is visible and no chat is open over it. Only
+   * then does a read say ?seen=1 (the owner has looked, which opens the box's last batch ping); a refresh while he
+   * reads a chat, Settings or another app never does. */
+  function inboxShown() {
+    if (!visible()) return false;
+    try {
+      if (frontNow()) return false;
+      for (const el of document.querySelectorAll?.('.ch-list .ch-ib') || []) if (el.getClientRects().length && el.getBoundingClientRect().width > 0) return true;
+    } catch (_) {}
+    return false;
+  }
   const tell = () => { try { window.WizLive?.emit?.(); } catch (_) {} };
   /* One read of the list and the feed. `seen`: the Inbox is on screen now, which opens the box's last batch ping (it
    * never stacks a second one on an unopened ping). A read already out answers for this one; one more runs after it. */
@@ -43,7 +54,7 @@ window.WizCore.attentionTriage = (() => {
     if (S.busy) { S.again = true; return S.busy; }
     if (S.goneAt && Date.now() - S.goneAt < GONE_MS) return null;
     S.lastRead = Date.now();
-    S.busy = Promise.all([get(PATH + (seen && visible() ? '?seen=1' : '')), get(PATH + '/feed')]).then(async ([l, f]) => {
+    S.busy = Promise.all([get(PATH + (seen && inboxShown() ? '?seen=1' : '')), get(PATH + '/feed')]).then(async ([l, f]) => {
       if (l.status === 404 || f.status === 404) { S.goneAt = Date.now(); return null; } // switch not on at the box yet, or an older box
       if (!l.ok || !f.ok) return S.data ? undefined : null; // keep the last good list through a blip
       S.goneAt = 0;
