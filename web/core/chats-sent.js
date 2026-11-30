@@ -243,7 +243,7 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
     // Smart inbox off (wizard-ux issue 1962): nothing is routed out of Inbox, so Sent keeps every thread he sent into,
     // also one Inbox shows (a thread can be in both). On: a thread Inbox shows is not here.
     const ids = smartOn() ? window.WizCore?.inboxIds?.(LIVE) || null : null;
-    const facts = { session: id => LIVE.session?.(id) || null, working: s => !!M.isListWorking?.(s), at: s => Date.parse(LIVE.cardAt?.(s) || '') || 0 };
+    const facts = { session: id => LIVE.session?.(id) || null, working: s => !!M.isListWorking?.(s), at: s => Date.parse(LIVE.cardAt?.(s) || '') || 0, main: s => !LIVE.ownerOf?.(s) };
     const groups = M.sentThreads(st.rows, ids, facts);
     // Working chats wait in Sent (wizard-ux issue 2123, switch wizard/working-in-sent): Inbox draws no Working section
     // (core/chats-inboxrows.js workInSent), so a running chat he didn't send into (no Sent row: one the agent started)
