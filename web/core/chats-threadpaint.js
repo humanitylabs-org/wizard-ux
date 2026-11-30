@@ -47,7 +47,7 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
     if (st.state === 'saved') return `<div class="ch-pvrow" data-pv-row="${k}"><span><b>${name}</b> · in your apps</span><button type="button" data-pv-open="${k}">Open</button></div>`;
     return `<div class="ch-pvrow" data-pv-row="${k}"><span><b>${name}</b> · preview${err}</span><button type="button" data-pv-open="${k}">Open</button><button type="button" class="pv-save" data-pv-save="${k}"${st.saving ? ' disabled' : ''}>${st.saving ? 'Saving…' : 'Save to my apps'}</button></div>`;
   }
-  const pvOn = () => !!window.WizCore?.previewsOn?.();
+  const pvOn = () => typeof window !== 'undefined' && !!window.WizCore?.previewsOn?.();
   function pvBar(thread) {
     if (!pvOn()) return '';
     const rows = [...PV.values()].filter(st => st.thread === thread);
@@ -110,7 +110,7 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
       pvStart(w.thread, b, b === newest);
     }
   }
-  if (!window.__wzPreviewClicks) {
+  if (typeof window !== 'undefined' && typeof document !== 'undefined' && document.addEventListener && !window.__wzPreviewClicks) {
     window.__wzPreviewClicks = true;
     document.addEventListener('click', async e => {
       const o = e.target.closest?.('[data-pv-open]'), sv = e.target.closest?.('[data-pv-save]'), rt = e.target.closest?.('[data-pv-retry]');

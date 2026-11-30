@@ -285,7 +285,7 @@ window.WizCore.chatsParts.attach = function ({ ch, CHEV_SVG, clip, COG_SVG, draf
       // Wizard, which shows the app's preview row at the end of the chat instead (chats-threadpaint.js). Copy and
       // Share keep the full text; off, the reply shows as before.
       let shownText = tn.a ? tn.a.text : '';
-      if (tn.a && /(^|\s)wizard\/agent-build-previews(\s|$)/.test(String(document.documentElement?.dataset?.tweaks || '')))
+      if (tn.a && typeof document !== 'undefined' && /(^|\s)wizard\/agent-build-previews(\s|$)/.test(String(document.documentElement?.dataset?.tweaks || '')))
         shownText = String(tn.a.text).replace(/^[ \t]*\S*\/wizard-os-home\/\?view=install&build=[a-z0-9-]{1,64}&sha256=[a-f0-9]{64}\S*[ \t]*$/gm, '')
           .replace(/^[ \t]*(?:It opens next to this chat as a preview; save it to your apps when you like it\.|Tap Install to add it to your Apps\.)[ \t]*$/gm, '').replace(/\n{3,}/g, '\n\n').trim();
       const body = sweep || (typeof rbBody === 'string' && rbBody) || (tn.a ? md(shownText, (url, marker) => mediaHook(url, marker)) : '');
