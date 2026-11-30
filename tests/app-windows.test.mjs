@@ -1,4 +1,6 @@
-// Links open the app's own window (wizard-os issue 650, on for everyone: the switch wizard/app-windows is removed).
+// Links open the app's own window (wizard-os issue 650, on for everyone: the switch wizard/app-windows is removed), but
+// only from inside an app's own window or from outside Wizard (a notification's Open): a link tapped in Wizard's main
+// window opens the app inside Wizard (humanitylabs-org/wizard-signal#10).
 // The real home-screen-policy.js, deeplink.js and android-relay.js run in a vm with a stand-in Android bridge: which
 // links open an app's own window, with which page, and that older Android apps are told it is on. The
 // native rules are JVM tests (android/app/src/test/.../AppWindowsPolicyTest.java); the wiring is checked from source.
@@ -50,7 +52,7 @@ test('an older Android app (it kept a copy of the removed switch) is told once t
   const current = fixture({ oldApk: false });
   current.settle(); current.experience();
   assert.deepEqual(current.switches, []);
-  assert.equal(current.R.appLink('/wizard-health/'), true, 'a current Android app opens app windows with no switch at all');
+  assert.equal(current.R.openAppWindow('wizard-health', '', { outside: true }), true, 'a current Android app opens app windows with no switch at all');
 });
 
 test('an app window never tells the Android app anything (only the main page does)', () => {
@@ -68,22 +70,22 @@ test('no switch is left: not in the catalog, the help or the shell code', () => 
   assert.equal(/dataset\.tweaks[^\n]*WINDOWS|WINDOWS_SWITCH/.test(relay), false, 'the relay no longer reads a switch');
 });
 
-test('a link to a page of an installed Wizard app asks for that app\'s window at that page', () => {
-  const f = fixture();
+test('in an app\'s own window, a link to a page of another installed Wizard app asks for that app\'s window at that page', () => {
+  const f = fixture({ session: 'wizard-music' });
   assert.equal(f.R.appLink(ORIGIN + '/wizard-health/day?d=1#sleep'), true);
   assert.equal(f.R.appLink('/messenger/'), true);
   assert.equal(f.R.appLink('/messenger/labs/x'), true, 'the longest app address wins');
   assert.deepEqual(f.opens, [['wizard-health', '/wizard-health/day?d=1#sleep', 'Health'], ['messenger', '/messenger/', 'Messenger'], ['messenger-labs', '/messenger/labs/x', 'Labs']]);
 });
 
-test('a shell link naming an app (…/wizard-os-home/?open=<id>) opens that app at its own start', () => {
-  const f = fixture();
+test('in an app\'s own window, a shell link naming an app (…/wizard-os-home/?open=<id>) opens that app at its own start', () => {
+  const f = fixture({ session: 'wizard-music' });
   assert.equal(f.R.appLink('/wizard-os-home/?open=wizard-health'), true);
   assert.deepEqual(f.opens, [['wizard-health', '', 'Health']]);
 });
 
 test('Wizard\'s own pages, other sites, system apps and unknown pages are left to the old way', () => {
-  const f = fixture();
+  const f = fixture({ session: 'wizard-music' });
   for (const href of ['/wizard-os-home/', '/wizard-os-home/?session=abc', '/wizard-os-home/?view=chats', '/wizard-os-home/chats/x',
     '/wizard-os-home/?open=files', '/wizard-os-home/?open=nope', 'https://elsewhere.example/wizard-health/', '/files/x', '/not-an-app/',
     '/wizard-health%2f../x', 'javascript:alert(1)']) assert.equal(f.R.appLink(href), false, href);
@@ -91,12 +93,12 @@ test('Wizard\'s own pages, other sites, system apps and unknown pages are left t
 });
 
 test('the Android app declines (answers false) or no bridge: the link keeps its old way', () => {
-  const off = fixture({ answer: false });
+  const off = fixture({ answer: false, session: 'wizard-music' });
   assert.equal(off.R.appLink('/wizard-health/'), false);
   assert.equal(off.opens.length, 1);
   const browser = fixture({ native: false });
   assert.equal(browser.R.appLink('/wizard-health/'), false);
-  assert.equal(browser.R.openAppWindow('wizard-health'), false);
+  assert.equal(browser.R.openAppWindow('wizard-health', '', { outside: true }), false);
 });
 
 test('inside an app\'s own window, its own links stay in it; other apps open their windows', () => {
@@ -107,14 +109,36 @@ test('inside an app\'s own window, its own links stay in it; other apps open the
 });
 
 test('openAppWindow (a notification\'s Open) checks the app and that the page lies inside it', () => {
-  const f = fixture();
-  assert.equal(f.R.openAppWindow('wizard-health'), true);
-  assert.equal(f.R.openAppWindow('wizard-health', '/wizard-health/day'), true);
-  assert.equal(f.R.openAppWindow('wizard-health', '/messenger/'), false, 'a page of another app');
-  assert.equal(f.R.openAppWindow('wizard-health', 'https://elsewhere.example/wizard-health/'), false);
-  assert.equal(f.R.openAppWindow('files'), false, 'not a Wizard app');
-  assert.equal(f.R.openAppWindow('nope'), false);
+  const f = fixture(), out = { outside: true };
+  assert.equal(f.R.openAppWindow('wizard-health', '', out), true);
+  assert.equal(f.R.openAppWindow('wizard-health', '/wizard-health/day', out), true);
+  assert.equal(f.R.openAppWindow('wizard-health', '/messenger/', out), false, 'a page of another app');
+  assert.equal(f.R.openAppWindow('wizard-health', 'https://elsewhere.example/wizard-health/', out), false);
+  assert.equal(f.R.openAppWindow('files', '', out), false, 'not a Wizard app');
+  assert.equal(f.R.openAppWindow('nope', '', out), false);
   assert.deepEqual(f.opens, [['wizard-health', '', 'Health'], ['wizard-health', '/wizard-health/day', 'Health']]);
+});
+
+// owner-correction: humanitylabs-org/wizard-signal#10 · 2026-11-30 · "I would think this would open as a WizardOS app, which would open in the fourth tab inside the WizardOS app, as opposed to opening up a new separate app."
+test('in Wizard\'s main window a tapped app link opens inside Wizard: the Android app is never asked for a window', () => {
+  const f = fixture();
+  for (const href of [ORIGIN + '/wizard-health/day#sleep', '/messenger/', '/wizard-os-home/?open=wizard-health']) assert.equal(f.R.appLink(href), false, href);
+  assert.equal(f.R.openAppWindow('wizard-health'), false, 'a tap inside Wizard (chat ?open= link, Wizard\'s own app view)');
+  assert.equal(f.R.openAppWindow('wizard-health', '/wizard-health/day'), false, 'the in-Wizard notifications list');
+  assert.deepEqual(f.opens, [], 'no app window was asked for');
+  // Only what came from outside Wizard (the page's own ?open= link: an Android notification's Open) opens it.
+  assert.equal(f.R.openAppWindow('wizard-health', '', { outside: true }), true);
+  assert.deepEqual(f.opens, [['wizard-health', '', 'Health']]);
+});
+
+test('the deep link Wizard was opened with is from outside; a link tapped inside Wizard is not', () => {
+  const asked = [];
+  const c = { URL, URLSearchParams, location: new URL(ORIGIN + '/wizard-os-home/?open=wizard-health'), history: { state: null, replaceState() {} }, console };
+  c.window = c; vm.createContext(c); vm.runInContext(read('web/core/deeplink.js'), c);
+  c.WizCore.deeplink.handle({ app: (id, src, outside) => asked.push([id, src, outside]) });
+  c.WizCore.deeplink.consume();
+  const tapped = {}; assert.equal(c.WizCore.deeplink.route('/wizard-os-home/?open=messenger', tapped), true);
+  assert.deepEqual(asked, [['wizard-health', null, true], ['messenger', tapped, false]]);
 });
 
 // The real link code (core/links.js) in a vm, with a stand-in Android relay that takes links to Health.
@@ -163,14 +187,15 @@ test('every link path asks first: chat links, links in app frames, sandboxed app
   assert.deepEqual(relay, [['notes', '/notes/page/2']]); assert.deepEqual(opened, [], 'its own window took it');
   assert.equal(ctx.api.open('plain'), true);
   assert.deepEqual(relay.at(-1), ['notes', '']); assert.deepEqual(opened, [['notes']], 'declined: the shell opens the app');
-  // ?open= intents (web/app.js deeplink handlers' app()): the app's own window first.
-  const app = read('web/app.js'), ai = app.indexOf('    app(id, srcEl) {'), ae = app.indexOf('\n    },\n', ai);
+  // ?open= intents (web/app.js deeplink handlers' app()): the relay is asked first and told whether the link came from
+  // outside Wizard (the relay declines a tap inside Wizard's main window, wizard-signal#10).
+  const app = read('web/app.js'), ai = app.indexOf('    app(id, srcEl, outside = false) {'), ae = app.indexOf('\n    },\n', ai);
   const shown = [], asked = [];
   const actx = vm.createContext({ APP: { notes: { id: 'notes' } }, W: {}, appVars: { W: {} }, findApp: () => null, fromOf: () => null, openApp: a => shown.push(a.id), Promise,
-    window: { WizAndroidRelay: { openAppWindow: id => (asked.push(id), id === 'health') }, WizCore: { appsLoaded: () => null } } });
+    window: { WizAndroidRelay: { openAppWindow: (id, path, how) => (asked.push([id, path, how.outside]), id === 'health') }, WizCore: { appsLoaded: () => null } } });
   vm.runInContext(`this.h = {\n${app.slice(ai, ae + 7)}\n};`, actx);
-  actx.h.app('health'); actx.h.app('notes');
-  assert.deepEqual(asked, ['health', 'notes']); assert.deepEqual(shown, ['notes']);
+  actx.h.app('health', null, true); actx.h.app('notes');
+  assert.deepEqual(asked, [['health', '', true], ['notes', '', false]]); assert.deepEqual(shown, ['notes']);
 });
 
 // The real single-app-session.js (an app's own window) in a vm, as tests/browser-boundary-other-frames.test.mjs runs it.

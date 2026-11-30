@@ -234,14 +234,15 @@ window.WizCore.appParts.boot = function ({ $, APP, APPS, appVars, armBack, backS
       const cw = appVars.W[appVars.desks[appVars.idx].focus]; if (mainChats(cw) && cw.thread) chatsBack(cw);
       showSection(section);
     },
-    app(id, srcEl) {
-      // Android (wizard-os issue 650): a link to an app (also one this app was opened with) opens its own window.
-      if (window.WizAndroidRelay?.openAppWindow?.(id)) return;
+    app(id, srcEl, outside = false) {
+      // Android: the link Wizard was opened with (a notification's Open) opens the app's own window (wizard-os issue
+      // 650); a link tapped inside Wizard opens the app inside Wizard (humanitylabs-org/wizard-signal#10).
+      if (window.WizAndroidRelay?.openAppWindow?.(id, '', { outside })) return;
       // A tapped link inside a window (a Chats thread) remembers where it came from.
       const srcId = srcEl && srcEl.closest ? srcEl.closest('.win')?.dataset.win : '';
       const opts = srcId && appVars.W[srcId] ? { from: fromOf(srcId) } : {};
       const a = APP[id] || (!id.startsWith('agent:') && findApp(id, true)); if (a) return openApp(a, {}, opts);
-      Promise.resolve(window.WizCore.appsLoaded?.()).then(() => { if (window.WizAndroidRelay?.openAppWindow?.(id)) return; const b = APP[id] || (!id.startsWith('agent:') && findApp(id, true)); if (b) openApp(b, {}, opts); });
+      Promise.resolve(window.WizCore.appsLoaded?.()).then(() => { if (window.WizAndroidRelay?.openAppWindow?.(id, '', { outside })) return; const b = APP[id] || (!id.startsWith('agent:') && findApp(id, true)); if (b) openApp(b, {}, opts); });
     },
     video: item => { closeSheets(true); return CHATS.KIT.viewer.open([item]); },
     agent: id => openAgentChats(id),
