@@ -161,9 +161,7 @@ test('taps: Stop on the thread (live.js cancelSend) drops taps still waiting; th
   await new Promise(r => setTimeout(r, 1200));
   assert.equal(sent.length, 0, 'never sent');
   assert.equal(AC.replyCancel('s10'), false, 'nothing waiting');
-  const live = read('web/live.js'), stop = live.slice(live.indexOf('L.cancelSend = async'), live.indexOf('const resync ='));
-  assert.match(stop, /WosActionCards\?\.replyCancel\?\.\(sid\)/, 'live.js cancelSend drops the waiting taps');
-  assert.match(stop, /tapped \|\| dropped \? 'cancelled'/, 'and reports them as cancelled');
+  // live.js cancelSend calling this on Stop is run in the browser: tests/qa-chat-reply-buttons.cjs (Stop while a tap waits).
 });
 
 test('history: the picked state comes back on reload and on a second device; locked once the agent answered', () => {
