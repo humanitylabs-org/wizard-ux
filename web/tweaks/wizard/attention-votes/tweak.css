@@ -30,6 +30,9 @@ html[data-tweaks~="wizard/attention-votes"][data-skin="signal"] .ch-msgs .ch-tac
   html[data-tweaks~="wizard/attention-votes"] .ch-msgs .ch-tacts.has-avote > button[data-chact="snooze"] { width: 38px; min-width: 38px; padding: 0; justify-content: center; }
   html[data-tweaks~="wizard/attention-votes"] .ch-msgs .ch-tacts.has-avote > button[data-chact="snooze"] > span { display: none; }
   html[data-tweaks~="wizard/attention-votes"] .ch-msgs .ch-tacts.has-avote > button:is([data-chact="done"], .ch-tact-md) { padding: 0 12px; }
+  /* three buttons beside the chip (Mark done · Snooze · Archive with mark-done-archives off, Restore rows): no room for
+   * its icon, so it goes before the words would clip */
+  html[data-tweaks~="wizard/attention-votes"] .ch-msgs .ch-tacts.has-avote:has(> button:nth-of-type(4)) > button.ch-avote-b svg { display: none !important; }
 }
 /* A row still too narrow for the chip's words: its icon goes first; only then would the words clip. */
 @container (max-width: 345px) {

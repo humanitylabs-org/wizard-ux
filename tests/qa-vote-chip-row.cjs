@@ -205,6 +205,9 @@ const report = { origin, web, mix: MIX, cases: [] }, EVENTS = [];
             if (phone && !HEAD) assert.ok(gap(r.kids.slice(1)).every(g => g >= 6), 'at least 6 px between the right-hand buttons ' + JSON.stringify(gap(r.kids)));
           }
           if (phone) entry.longest = { chip: chip(c3).w, row: c3.rowW, icon: chip(c3).icon, gaps: gap(c3.kids) };
+          // Three buttons beside the chip on a phone (mark-done-archives off): the chip's icon goes before its words clip.
+          if (phone && !MDA && !HEAD) { entry.fourButtons = { icon: chip(c3).icon, text: chip(c3).text, w: chip(c3).w }; assert.equal(chip(c3).icon, '', 'the chip drops its icon first ' + JSON.stringify(entry.fourButtons)); }
+          else assert.match(chip(c3).icon, /ic-on/, 'room for the icon');
           // The tap: accent Moved to Sent, a second tap back; Snooze / Archive unchanged by it.
           await open('qa-urgent', 'plumber can come'); await tapChip();
           const a1 = entry.inboxVoted = await chipReads('Moved to Sent'); await shot('4-inbox-voted');
