@@ -1,0 +1,16 @@
+{
+  "id": "wizard/update-hold-open",
+  "name": "Open the holding app",
+  "version": "1.0.0",
+  "author": "wizard",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "behind-the-scenes",
+  "issues": [
+    "humanitylabs-org/wizard-ux#2192"
+  ],
+  "filed_by": "James",
+  "description": "When an app's unsaved work holds the Interface update, the banner gets an Open button for that app, which brings its window to the front so you can send or discard what it holds. The line also says what the app is holding when it wrote that in plain words. Reload still waits until the app lets go."
+}

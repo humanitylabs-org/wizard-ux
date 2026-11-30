@@ -569,7 +569,7 @@
   function act(el, ctx) {
     const b = el.closest('[data-osu]'); if (!b) return false;
     const what = b.dataset.osu;
-    if (what === 'rescue-save' || what === 'rescue-discard') { void window.WizWebUpdate?.rescue?.(what.slice(7)); return true; }
+    if (what === 'rescue-save' || what === 'rescue-discard' || what === 'rescue-open') { void window.WizWebUpdate?.rescue?.(what.slice(7)); return true; }
     if (what === 'reload') { ctx?.haptic?.(8); reload(); return true; }
     if (what === 'retry') { if (!inflight) { off = false; void load(true); ctx?.render?.(); } return true; }
     if (what.startsWith('app-')) return appTap(what, ctx);   // the Apps list works even without the server controls

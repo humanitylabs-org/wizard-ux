@@ -133,6 +133,29 @@
     }
     return appCatalog?.find(a => a.id === id)?.name || (id ? 'An app' : 'Recorder');
   }
+  /* Open <app> on an app's unsaved-work hold (wizard-ux#2192, switch wizard/update-hold-open, off by default): the banner
+   * names the app that holds Reload AND offers a way to it, and says the hold's own reason when the app wrote plain words.
+   * Nothing about the hold changes: only the app releases it; Open just brings its window to the front. */
+  const HOLD_OPEN = 'wizard/update-hold-open';
+  const holdOpenOn = () => { try { return (document.documentElement?.dataset?.tweaks || '').split(' ').includes(HOLD_OPEN); } catch (_) { return false; } };
+  const GENERIC_HOLD = /^(unsaved( work| changes)?|draft|work|pending|busy|saving|lifecycle)$/i;
+  // "Wisdom discussion draft or reply" → "discussion draft or reply"; '' for generic or technical text (ids, code, URLs).
+  function holdWords(reason, name) {
+    let s = String(reason || '').replace(/\s+/g, ' ').trim();
+    if (name && s.toLowerCase().startsWith(name.toLowerCase() + ' ')) s = s.slice(name.length + 1);
+    s = s.replace(/^[\s:·–-]+/, '').replace(/[\s.!]+$/, '');
+    if (!s || s.length > 60 || GENERIC_HOLD.test(s) || !/^[\p{L}\p{N} ,'’&()/-]+$/u.test(s) || !/\p{L}{3}/u.test(s) ||
+      /\p{Ll}\p{Lu}|\d{3}/u.test(s)) return '';
+    return s;
+  }
+  const holdOpenable = id => { try { return !!id && typeof window.WizOpenApp === 'function' && window.WizCanOpen?.(id) === true; } catch (_) { return false; } };
+  function openHolder() {
+    const id = reloadStatus().openApp; if (!id) return false;
+    log('web:hold-open', id);
+    let opened = false; try { opened = window.WizOpenApp(id) !== false; } catch (_) {}
+    if (!opened) H?.toast?.('◌', 'Couldn’t open ' + appName(id) + '.', 2000);
+    repaint(); return opened;
+  }
   function reloadStatus() {
     const p = plan(), takes = window.WizAppCapture?.staleTakes?.() || [];
     const take = !p.ok ? takes.find(t => p.blocking?.some(b => b.kind === 'capture' && (!b.appId || b.appId === t.appId))) : null;
@@ -153,14 +176,19 @@
       reason = p.capture?.waitForEnd ? appName(b?.appId || p.capture?.appId) + ' is recording.' :
         /sending/i.test(b?.reason || '') ? appName(b.appId) + ' is sending.' :
         /saving|task save/i.test(b?.reason || '') ? appName(b.appId) + ' is saving.' :
-        b?.kind === 'work' && !/voice|audio/i.test(b.reason || '') ? appName(b.appId) + ' has unsaved work.' :
+        b?.kind === 'work' && !/voice|audio/i.test(b.reason || '') ? appName(b.appId) + ' has unsaved work' + (holdOpenOn() && holdWords(b.reason, appName(b.appId)) ? ': ' + holdWords(b.reason, appName(b.appId)) : '') + '.' :
         appName(b?.appId || p.capture?.appId) + ' has a voice note that isn’t sent yet.';
     }
-    return { reason, take, hostWaiting: p.host && !take && !notice, rescuing, discardId, checking, going, armed: !!armed };
+    // The first app-window work hold (never a recording or a save in flight) gets its Open <app> way out.
+    // Only when that hold is the one the line names: a recording or the host's own work first is not this app's to clear.
+    const first = p.blocking?.[0];
+    const holder = !p.ok && !p.host && !take && !p.capture?.waitForEnd && holdOpenOn() && first?.source === 'frame' && first.kind === 'work' &&
+      !/voice|audio|sending|saving|task save/i.test(first.reason || '') && holdOpenable(first.appId) ? first : null;
+    return { reason, take, hostWaiting: p.host && !take && !notice, rescuing, discardId, checking, going, armed: !!armed, openApp: holder?.appId || '' };
   }
   // Host uploads, finishing voice work and hand-off flags do not all emit events.
   // Watch only a displayed reason, repaint only changes, and stop as soon as it clears.
-  const reasonKey = s => JSON.stringify([s.reason, s.take?.id, s.hostWaiting, s.rescuing, s.discardId, s.checking, s.going, s.armed]);
+  const reasonKey = s => JSON.stringify([s.reason, s.take?.id, s.hostWaiting, s.rescuing, s.discardId, s.checking, s.going, s.armed, s.openApp]);
   function watchReason(s) {
     reasonSnapshot = reasonKey(s);
     if (!pending || !s.reason || going) {
@@ -173,10 +201,12 @@
   }
   function refreshReason() { if (pending) repaint(); }
   function rescueHtml(namespace = 'web') {
-    const s = reloadStatus(); if (!s.take) return '';
+    const s = reloadStatus();
     const attr = namespace === 'osu' ? 'data-osu' : 'data-web-rescue';
     const prefix = namespace === 'osu' ? 'rescue-' : '';
-    return `<div class="wos-reload-rescue"><button type="button" ${attr}="${prefix}save" ${s.rescuing ? 'disabled' : ''}>Save to Files and clear</button><button type="button" ${attr}="${prefix}discard" ${s.rescuing ? 'disabled' : ''}>${s.discardId === s.take.id ? 'Confirm discard' : 'Discard'}</button></div>`;
+    const open = s.openApp ? `<div class="wos-reload-rescue wos-reload-open"><button type="button" ${attr}="${prefix}open" aria-label="Open ${esc(appName(s.openApp))} to see what it holds">Open ${esc(appName(s.openApp))}</button></div>` : '';
+    if (!s.take) return open;
+    return open + `<div class="wos-reload-rescue"><button type="button" ${attr}="${prefix}save" ${s.rescuing ? 'disabled' : ''}>Save to Files and clear</button><button type="button" ${attr}="${prefix}discard" ${s.rescuing ? 'disabled' : ''}>${s.discardId === s.take.id ? 'Confirm discard' : 'Discard'}</button></div>`;
   }
   function repaint() { render(); try { window.WosUpdates?.popup?.(); window.WosSettings?.refresh?.(); } catch (_) {} }
   function blocked(message) {
@@ -185,6 +215,7 @@
     repaint();
   }
   async function rescue(action) {
+    if (action === 'open') return openHolder();
     if (rescuing || going || checking) return;
     const take = reloadStatus().take; if (!take) return;
     if (action === 'discard' && discardId !== take.id) {

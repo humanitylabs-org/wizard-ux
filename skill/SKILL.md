@@ -200,7 +200,8 @@ Settings › Appearance › Try new features lists unfinished features to try, A
 - **Now playing**: Bars on a playing app's icon; tap to pause. Option+P pauses or plays on desktop.
 - **One reply card**: Long replies open with one card: Needs you, full summary, one Mark done, Show more.
 - **One-tap Snooze · bottom of Ready**: Snooze parks a thread at the bottom of Ready.
-- **Private first setup**: New installs start private: Welcome leads with Tinfoil; Claude and ChatGPT optional.
+- **Open the holding app**: Update banner opens it.
+- **Private first setup**: New installs start private with Tinfoil; Claude and ChatGPT optional.
 - **Repair the agent's Wizard connection**: Failing app tools: `wizard link` restores the token; `wizard doctor` checks it.
 - **Reply buttons on the folded reply**: Quick reply buttons show under a folded reply's summary.
 - **Reply shortcuts**: Quick asks under selected words.

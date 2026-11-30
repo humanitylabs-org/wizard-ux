@@ -1,0 +1,4 @@
+/* Open the app that holds an update (wizard-ux#2192): the Open <app> button under the banner's reason is the way out,
+ * so it is the filled accent pill (the rescue row's last button is otherwise drawn as the quiet outline one). */
+html[data-tweaks~="wizard/update-hold-open"] .wos-reload-open button,
+html[data-tweaks~="wizard/update-hold-open"] .wos-reload-open button:last-child { background: var(--wz-accent, var(--violet)); color: var(--wz-on-accent, var(--bg)); border: 0; }
