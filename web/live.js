@@ -305,7 +305,8 @@
    * handled mark this can be undone (doneRelease). Nothing is held while the switch is off: nothing calls doneHold. */
   const DONE_HOLD = new Map(); // titleScope -> { ask, rev, next, prev, at }
   const sameAskText = (a, b) => { const n = v => String(v ?? '').replace(/\s+/g, ' ').trim().toLowerCase(), x = n(a), y = n(b); if (!x || !y) return false; if (x === y) return true;
-    const cut = v => v.endsWith('…') ? v.slice(0, -1).trimEnd() : ''; return (!!cut(x) && y.startsWith(cut(x))) || (!!cut(y) && x.startsWith(cut(y))); };
+    const cut = v => v.endsWith('…') ? v.slice(0, -1).trimEnd() : ''; if ((!!cut(x) && y.startsWith(cut(x))) || (!!cut(y) && x.startsWith(cut(y)))) return true;
+    const [lo, hi] = x.length <= y.length ? [x, y] : [y, x]; return lo.length >= 120 && hi.startsWith(lo); };
   function doneApply(s) {
     const h = s && DONE_HOLD.get(titleScope(s)); if (!h) return;
     // A newer reply (or ten minutes) ends the hold: the box has the event by then, and a new ask is the agent's own.

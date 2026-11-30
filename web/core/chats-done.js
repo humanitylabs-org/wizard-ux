@@ -42,10 +42,14 @@ window.WizCore.chatsParts.done = function ({ attOf, ch, CH, CHAN_PREFS_KEY, chan
   // An approval is a needs-you ask whose reply word approves work: "Reply ship to send it", "Reply go and I'll start it".
   const APPROVAL_WORD = /\b(?:reply|say|type|send|tap)\s+["'“‘]?[\p{L}\p{N}][\p{L}\p{N}-]{0,23}["'”’]?\s+(?:to|and)\s/iu;
   const APPROVAL_ASK = /\b(?:approve|approval|go[- ]ahead|green[- ]?light|sign[- ]off)\b/iu;
-  const isApproval = a => !!a && a.state === 'needs_you' && (APPROVAL_WORD.test(`${a.ask} `) || APPROVAL_ASK.test(a.ask));
+  // Never one that stops, cancels or drops work ("Reply cancel to abort the deployment"): Mark done on it only clears it.
+  const NOT_APPROVAL = /\b(?:cancel\w*|abort\w*|stop\w*|halt|drop\w*|skip\w*|decline\w*|reject\w*|undo|revert\w*|roll ?back|delete\w*|remove\w*|no|don['’]?t|never|pause\w*|hold off)\b/iu;
+  const isApproval = a => !!a && a.state === 'needs_you' && !NOT_APPROVAL.test(a.ask) && (APPROVAL_WORD.test(`${a.ask} `) || APPROVAL_ASK.test(a.ask));
   const askNorm = v => String(v ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
   const sameAsk = (a, b) => { const x = askNorm(a), y = askNorm(b); if (!x || !y) return false; if (x === y) return true;
-    const cut = v => v.endsWith('…') ? v.slice(0, -1).trimEnd() : ''; return (!!cut(x) && y.startsWith(cut(x))) || (!!cut(y) && x.startsWith(cut(y))); };
+    const cut = v => v.endsWith('…') ? v.slice(0, -1).trimEnd() : ''; if ((!!cut(x) && y.startsWith(cut(x))) || (!!cut(y) && x.startsWith(cut(y)))) return true;
+    // the 140-character list clip of a long ask (no …) is the start of the item's full ask
+    const [lo, hi] = x.length <= y.length ? [x, y] : [y, x]; return lo.length >= 120 && hi.startsWith(lo); };
   // The ask's own item and the ones that still wait after it, from the row's status line (Agent Service attention.items).
   function askParts(a) {
     const items = Array.isArray(a?.items) ? a.items.filter(i => i && typeof i.id === 'string' && (i.ask || i.title)) : [];
@@ -60,8 +64,13 @@ window.WizCore.chatsParts.done = function ({ attOf, ch, CH, CHAN_PREFS_KEY, chan
     const id = `done-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
     vib(8);
     const posted = LIVE.markDoneEvent(s, { id, ask: a.ask, message, ...(mine ? { item: mine.id } : {}), ...(approval ? { approval: true } : {}) }, next);
-    // An older box has no route: today's synced handled mark keeps the ask cleared (Undo then restores the thread only).
-    void Promise.resolve(posted).then(r => { if (r?.missing && !next) void LIVE.markHandled(s); }).catch(() => {});
+    // An older box has no route, or the write failed: today's synced handled mark keeps the ask cleared (Undo then
+    // restores the thread only) and a failure says the agent was not told.
+    void Promise.resolve(posted).then(r => {
+      if (r?.ok) return;
+      if (!next) void LIVE.markHandled(s);
+      if (!r?.missing) toast('!', 'Couldn’t tell the agent · Mark done kept here', 3200);
+    }).catch(() => {});
     paintListsNow(); chanSeenPaint(); needsRepaint(wid, sid, s);
     if (approval && typeof sendChat === 'function') {
       const agent = LIVE.ownerOf?.(s) || '', group = String(a.ask).replace(/\s+/g, ' ').trim().slice(0, 60);

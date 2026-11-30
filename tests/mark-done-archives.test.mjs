@@ -12,13 +12,13 @@ import vm from 'node:vm';
 const source = readFileSync(new URL('../web/core/chats-done.js', import.meta.url), 'utf8');
 const LAMP = 'Pick a colour for the desk lamp', SOFA = 'Choose the sofa fabric', SHIP = 'Phone update for everyone is ready. Reply ship to send it';
 
-function harness({ on = true, agent = '', attention, missing = false }) {
+function harness({ on = true, agent = '', attention, missing = false, fails = false }) {
   const log = { events: [], handled: [], sends: [], acts: [], toasts: [], released: [] };
   const s = { id: 'qa-thread', status: 'completed', archived: false, attention, lastAssistantAt: '2026-11-30T09:00:00.000Z' };
   const LIVE = {
     session: () => s, handled: () => false, isNew: () => false,
     markHandled: row => { log.handled.push(row.id); return Promise.resolve(true); },
-    markDoneEvent: (row, ev, next) => { log.events.push({ ev, next, agent: LIVE.ownerOf(row) }); return Promise.resolve({ ok: !missing, missing }); },
+    markDoneEvent: (row, ev, next) => { log.events.push({ ev, next, agent: LIVE.ownerOf(row) }); return Promise.resolve({ ok: !missing && !fails, missing }); },
     doneRelease: (row, id) => { log.released.push(id); return Promise.resolve(true); },
     ownerOf: () => agent,
   };
@@ -76,7 +76,7 @@ test('which asks are approvals', () => {
   const approval = ask => { const h = harness({ attention: { state: 'needs_you', ask } }); h.parts.markDone('win', 'qa-thread', true); return !!h.log.events[0]?.ev.approval; };
   for (const ask of [SHIP, 'Fix plan is ready. Reply build to implement it', 'Reply go and I\'ll start it', 'Reply file to file the bug', 'Approve the invoice so I can pay it'])
     assert.equal(approval(ask), true, ask);
-  for (const ask of [LAMP, 'Two desk layouts to choose from. Pick A or B', 'Scan the QR code on your phone', 'Reply A or B'])
+  for (const ask of [LAMP, 'Two desk layouts to choose from. Pick A or B', 'Scan the QR code on your phone', 'Reply A or B', 'Reply cancel to abort the deployment', 'Reply stop to halt the sync', 'Reply drop to drop the draft'])
     assert.equal(approval(ask), false, ask);
 });
 
@@ -93,4 +93,21 @@ test('an older Agent Service without the route: the handled mark keeps it cleare
   await new Promise(r => setTimeout(r, 0));
   assert.deepEqual(log.handled, ['qa-thread']);
   assert.deepEqual(log.acts.map(a => a.a), ['done'], 'still archived');
+});
+
+test('the write fails (5xx, offline): the handled mark keeps it cleared and the owner is told', async () => {
+  const { parts, log } = harness({ fails: true, attention: { state: 'needs_you', ask: LAMP } });
+  assert.equal(parts.markDone('win', 'qa-thread', true), true);
+  await new Promise(r => setTimeout(r, 0));
+  assert.deepEqual(log.handled, ['qa-thread']);
+  assert.ok(log.toasts.some(t => /Couldn’t tell the agent/.test(t)), log.toasts.join(' | '));
+});
+
+test('a long ask (the list keeps 140 characters) still finds its own item', () => {
+  const full = 'The launch plan is ready and the venue holds the 14th for us until Friday noon, so please pick the date that works best for everyone on the list';
+  const items = [{ id: 'venue', title: 'Venue date', ask: full }, { id: 'sofa-fabric', title: 'Sofa fabric', ask: SOFA }];
+  const { parts, log } = harness({ attention: { state: 'needs_you', ask: full.slice(0, 140), items } });
+  parts.markDone('win', 'qa-thread', true);
+  assert.equal(log.events[0].ev.item, 'venue');
+  assert.equal(log.events[0].next.ask, SOFA);
 });
