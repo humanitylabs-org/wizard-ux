@@ -53,6 +53,22 @@ test('an older App Manager without the drain fields keeps today’s text', async
   assert.equal(bad.card().line, 'Takes 10–20 minutes · Wizard reconnects by itself', 'no deadline the box gave: no time is made up');
 });
 
-test('the card keeps checking while the restart waits, so it changes back by itself', () => {
-  assert.match(src, /const tick = \(\) => \{[^\n]*st\.draining === true[^\n]*load\(true\)/);
+test('the card keeps checking every minute while the restart waits, so it changes back by itself', async () => {
+  const end = Math.floor(Date.now() / 1000) + 600;
+  let st = { ...STATUS, installing: false, installed: '0.3.16', update_available: false, draining: true, drain_started_at: end - 1885, drain_deadline_at: end };
+  let gets = 0;
+  const timers = [];
+  const window = { WosSettings: { register() {}, refresh() {} } };
+  const document = { hidden: false, currentScript: { src: 'https://box.ts.net/wizard-os-home/core/os-updates.js' } };
+  const fetch = async (url, opts = {}) => { if ((opts.method || 'GET') === 'GET' && /_updates$/.test(url)) gets++; return { ok: true, status: 200, json: async () => st }; };
+  new Function('window', 'document', 'fetch', 'location', 'setInterval', src)(window, document, fetch, { href: 'https://box.ts.net/wizard-os-home/' }, (f, ms) => { timers.push([f, ms]); return 0; });
+  await tick(); await tick();
+  const U = window.WosUpdates;
+  assert.match(U.card().line, /^Waiting for your agent/);
+  const minute = timers.find(([, ms]) => ms === 60e3)[0];
+  st = { ...st, draining: false, drain_started_at: null, drain_deadline_at: null };   // the restart is over
+  const before = gets;
+  minute(); await tick(); await tick();
+  assert.equal(gets, before + 1, 'looked again within the minute, not after the 10-minute idle wait');
+  assert.equal(U.card(), null, 'the wait line is gone once the box says the wait is over');
 });
