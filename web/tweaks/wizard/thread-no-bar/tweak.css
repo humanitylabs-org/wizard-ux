@@ -3,6 +3,6 @@
  * window reaches the bottom edge (the safe area stays clear). Back to the list removes the class and the bar returns.
  * While a voice take records or is paused the bar stays up: the orb (tap to send) and the Cancel, Pause, Screenshot and
  * Attach buttons live in it, and with the bar gone they landed on the message box (wizard-os issue 1114). */
-html[data-tweaks~="wizard/thread-no-bar"][data-shell="phone"] #device.thread-nobar:not(.immersive):not([data-voice="listen"], [data-voice="paused"]) > .dock { transform: translateY(110%); opacity: 0; pointer-events: none; }
-html[data-tweaks~="wizard/thread-no-bar"][data-shell="phone"] #device.thread-nobar:not(.immersive):not([data-voice="listen"], [data-voice="paused"]) .tiles:not(.has-full) { bottom: calc(var(--safe-b) + 8px); }
-html[data-tweaks~="wizard/thread-no-bar"][data-shell="phone"] #device.thread-nobar:not(.immersive):not([data-voice="listen"], [data-voice="paused"]) > .desk-label { opacity: 0 !important; }
+html[data-tweaks~="wizard/thread-no-bar"][data-shell="phone"] #device.thread-nobar:not(.immersive):not([data-voice="listen"], [data-voice="paused"], [data-voice="command"]) > .dock { transform: translateY(110%); opacity: 0; pointer-events: none; }
+html[data-tweaks~="wizard/thread-no-bar"][data-shell="phone"] #device.thread-nobar:not(.immersive):not([data-voice="listen"], [data-voice="paused"], [data-voice="command"]) .tiles:not(.has-full) { bottom: calc(var(--safe-b) + 8px); }
+html[data-tweaks~="wizard/thread-no-bar"][data-shell="phone"] #device.thread-nobar:not(.immersive):not([data-voice="listen"], [data-voice="paused"], [data-voice="command"]) > .desk-label { opacity: 0 !important; }

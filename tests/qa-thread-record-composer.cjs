@@ -4,7 +4,8 @@
 // synthetic box (fixture from tests/qa-thread-no-bar.cjs), a fake microphone. With the bottom bar hidden in the open chat
 // (switch wizard/thread-no-bar, QA_SWITCH=on, the default) and with the bar (QA_SWITCH=off); phone = browser shell,
 // phone-doc = the Android app's document-scrolled thread (`WizardOS-DocScroll`). While recording no voice button may
-// overlap the message box or its buttons; Cancel ends the take and the composer is whole again.
+// overlap the message box or its buttons, also paused and with a held command on the paused reply; Cancel ends the take
+// and the composer is whole again.
 // QA_EXPECT=broken (with QA_WEB=<main>/web) checks the baseline still shows the overlap.
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
@@ -146,8 +147,23 @@ const report = { origin, web, cases: [] };
           assert.deepEqual(entry.recording.over, [], 'recording: no voice button sits on the message box or its buttons ' + JSON.stringify(entry.recording));
           for (const a of entry.recording.arcs) assert.ok(a.t >= 0 && a.b <= 915 && a.l >= 0 && a.r <= 412, 'recording: ' + a.n + ' stays on screen ' + JSON.stringify(a));
         }
+        // Paused, then a held orb starts a command on top of the paused reply (app-orbswipe.js): still nothing on the box.
+        if (!BROKEN) {
+          await page.locator('#arcPause').click(); await page.waitForFunction(() => document.getElementById('device').dataset.voice === 'paused', null, { timeout: 5000 }); await nap(700);
+          entry.paused = await measure(); await shot('2b-paused');
+          assert.deepEqual(entry.paused.over, [], 'paused: no voice button on the message box ' + JSON.stringify(entry.paused));
+          const o = await page.locator('#orb').boundingBox(); await page.mouse.move(o.x + o.width / 2, o.y + o.height / 2); await page.mouse.down();
+          try {
+            await page.waitForFunction(() => document.getElementById('device').dataset.voice === 'command', null, { timeout: 4000 }); await nap(700);
+            entry.command = await measure(); await shot('2c-command');
+          } finally { await page.mouse.up(); }
+          assert.deepEqual(entry.command.over, [], 'held command on a paused reply: no voice button on the message box ' + JSON.stringify(entry.command));
+          assert.ok(entry.command.compose && entry.command.compose.b <= entry.paused.compose.b + 1, 'held command: the message box stays above the bar ' + JSON.stringify([entry.paused.compose, entry.command.compose]));
+          await page.waitForFunction(() => document.getElementById('device').dataset.voice !== 'command', null, { timeout: 8000 }).catch(() => {}); await nap(900);
+          if (!(await page.locator('#arcCancel').isVisible())) { entry.afterCommand = await measure(); }
+        }
         // Cancel ends the take; the normal message box is back and no voice button remains.
-        await page.locator('#arcCancel').click(); await nap(1200);
+        if (await page.locator('#arcCancel').isVisible()) await page.locator('#arcCancel').click(); await nap(1200);
         entry.after = await measure(); await shot('3-cancelled');
         assert.ok(!entry.after.on && entry.after.arcs.length === 0, 'after Cancel no voice button remains ' + JSON.stringify(entry.after));
         assert.ok(entry.after.compose && Math.abs(entry.after.compose.b - entry.before.compose.b) <= 2, 'after Cancel the message box is where it was ' + JSON.stringify([entry.before.compose, entry.after.compose]));
