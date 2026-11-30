@@ -11,5 +11,6 @@
   "issues": [
     "humanitylabs-org/wizard-ux#2124"
   ],
+  "filed_by": "Miguel",
   "description": "The Chats sort (Newest first, Oldest first, Needs you first) and Archived chats move into the filter button's menu, so Inbox's own row no longer carries a sort. With the TG style Chats header on (Chats header like TG style, or Chats and Messenger as a matched pair), its Archived button goes too and Catch me up is the header's only button. On the phone and on desktop."
 }

@@ -12,5 +12,6 @@
     "humanitylabs-org/wizard-ux#2112",
     "humanitylabs-org/wizard-agent-service#746"
   ],
+  "filed_by": "James",
   "description": "One quiet tap at the end of a chat teaches the Inbox what needs you: Didn't need me under a chat in Inbox, Should've notified me under one in Sent. It is a vote, not an action: the chat stays where it is, keeps its state and its Archive button. Tap again to take it back. Your votes are saved on your Wizard and used as examples for the Inbox triage."
 }

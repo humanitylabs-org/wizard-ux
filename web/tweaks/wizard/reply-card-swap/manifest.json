@@ -11,5 +11,6 @@
   "issues": [
     "humanitylabs-org/telegram#80"
   ],
+  "filed_by": "Miguel",
   "description": "A long reply shows either its summary card or the full reply, never both: Show more in the card swaps the card for the full reply, and Show less at the end of the full reply swaps back. Turns on the One reply card too."
 }
