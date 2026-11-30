@@ -3,8 +3,8 @@
 // on a disposable synthetic box (every write is refused or answered by the fixture) with the real Messenger app framed
 // in the shell (its static/ from a wizard-messenger checkout, QA_MESSENGER=<checkout>; its API is synthetic).
 // Phone 412x915, then 360, 320 and 280 px wide.
-// QA_SWITCH=on: 1. the bar reads Home · AI · (orb) · Humans · Apps; the tile in front has a filled accent pill behind its
-// icon, the accent colour and a bold label, the others are muted; tapping AI / Humans switches lists in place (the frame
+// QA_SWITCH=on: 1. the bar reads Home · AI · (orb) · Humans · Apps; the tile in front has one accent capsule behind its icon and label (the same size on every tile),
+// the accent colour and a bold label, the others are muted; tapping AI / Humans switches lists in place (the frame
 // is not reloaded). 2./3. neither list has a window title bar, a title ("AI chats", "Human chats", "Messenger", the
 // agent's name) or an X. 4. one row at the top with only the controls, the list right under it. 5. both rows are twins:
 // the same top, height, side padding and control order (tabs, the app's own action, search, filter, ⋯). 6. at every
@@ -119,9 +119,13 @@ const report = { origin, web, messenger: msgRoot, switch: SWITCH, steps: {} };
     // The bar: each tile's words and how the one in front looks against the others.
     const bar = () => page.evaluate(() => {
       const tiles = [...document.querySelectorAll('#dock .sec-tile')].map(b => {
-        const nm = b.querySelector('.sec-nm'), ic = b.querySelector('.dsg'), cs = getComputedStyle(nm), ics = getComputedStyle(ic);
+        const nm = b.querySelector('.sec-nm'), ic = b.querySelector('.dsg'), cs = getComputedStyle(nm), ics = getComputedStyle(ic), cap = getComputedStyle(b, '::before');
+        // The capsule (Miguel, 30 Nov 2026): one shape behind the icon AND the label, centred on the tile, shown only in front.
+        const r = b.getBoundingClientRect(), px = v => parseFloat(v) || 0, box = { l: r.left + px(cap.left), r: r.right - px(cap.right), t: r.top + px(cap.top), b: r.bottom - px(cap.bottom) };
+        const inside = el => { const q = el.getBoundingClientRect(); return q.left >= box.l - .5 && q.right <= box.r + .5 && q.top >= box.t - .5 && q.bottom <= box.b + .5; };
+        const pill = +cap.opacity > .5 && cap.backgroundImage !== 'none' && inside(ic) && inside(nm) && Math.abs(px(cap.left) - px(cap.right)) < 1 ? 'capsule' : 'rgba(0, 0, 0, 0)';
         const shown = [...nm.querySelectorAll('span')].filter(x => x.getClientRects().length).map(x => x.textContent).join('') || nm.textContent;
-        return { sec: b.dataset.sec, label: shown.trim(), on: b.classList.contains('on'), weight: +cs.fontWeight, color: cs.color, opacity: +getComputedStyle(nm).opacity, pill: ics.backgroundColor, aria: b.getAttribute('aria-label') };
+        return { sec: b.dataset.sec, label: shown.trim(), on: b.classList.contains('on'), weight: +cs.fontWeight, color: cs.color, opacity: +getComputedStyle(nm).opacity, pill, capW: Math.round(box.r - box.l), aria: b.getAttribute('aria-label') };
       });
       const p = document.createElement('i'); p.style.color = 'var(--wz-accent, var(--violet-2))'; document.body.append(p); const accent = getComputedStyle(p).color; p.remove();
       return { tiles, accent, current: window.WizCore.phoneSections.current() };
