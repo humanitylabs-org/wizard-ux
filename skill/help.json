@@ -509,6 +509,10 @@
       "where": "Settings › Appearance › Try new features › Agent does Google setup",
       "help": "You sign in on your phone."
     },
+    "wizard/attention-triage": {
+      "help": "Hourly ping, urgent only between.",
+      "where": "Settings › Appearance › Try new features › Inbox: the 3 things that matter now"
+    },
     "wizard/tg-list-header": {
       "help": "Catch me up, Archived, search up top.",
       "where": "Settings › Appearance › Try new features › Chats header like TG style"
