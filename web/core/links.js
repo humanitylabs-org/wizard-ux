@@ -415,7 +415,8 @@
       e.preventDefault(); e.stopPropagation();
       if (inApp(u) && isImage(u) && viewImage(u, a.ownerDocument)) return;
       if (isFile(u)) { download(u, a.ownerDocument); return; }
-      // A link to a Wizard app opens that app's own Android window (wizard-os issue 650; android-relay.js).
+      // Inside an app's own window, a link to another Wizard app opens that app's Android window (wizard-os issue 650;
+      // android-relay.js); in Wizard's main window the relay declines and the app opens inside Wizard (James, 30 Nov 2026).
       if (inApp(u) && !a.hasAttribute?.('data-wizard-browse') && window.WizAndroidRelay?.appLink?.(u.href)) return;
       // A link to this app itself (…/wizard-os-home/?session=…, ?view=…) opens in place, not in a sheet.
       const DL = window.WizCore && window.WizCore.deeplink;
