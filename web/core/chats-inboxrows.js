@@ -220,16 +220,18 @@ window.WizCore.chatsParts.inboxrows = function ({ actMark, actNeeds, actUnread, 
   // `sent`: the row as Sent draws it (wizard-ux issue 1880): the same row, with its Sent key
   // for the actions sheet's sends and the spinner while it runs.
   // `run`: the row in Inbox › Working (wizard-ux issue 1810), with its spinner.
-  function ibThreadRow(s, pin, sent = null, run = false) {
+  // `att` (Attention triage, wizard-ux issue 2195): { rank, why } of a row in the ranked Inbox: its place before the
+  // title and the box's one-line why as its line.
+  function ibThreadRow(s, pin, sent = null, run = false, att = null) {
     // An Inbox row has no working mark (wizard-ux issue 1829): a run he started is in Sent › Working, one the agent
     // started is in Inbox › Working (`run`).
     const m0 = actMark(s), m = sent?.working || run ? 'working' : m0 === 'working' ? (actNeeds(s) ? 'needs' : actUnread(s) ? 'new' : '') : m0, f = ibFace(s), unread = m === 'new';
-    return ibRow({ key: `row:${esc(s.id)}`, wrap: `${pin ? ' pinned' : ''}${sent ? ' ch-st-wrap' : ''}`, cls: `${unread ? ' unread' : ''}${m === 'needs' ? ' needs' : ''}${sent ? ' ch-st-row' : ''}`, open: `data-chopen="${esc(s.id)}"${sent ? ` data-chsentthread="${esc(sent.key)}"` : ''} aria-haspopup="dialog" aria-keyshortcuts="Shift+F10"`, tip: 'Open thread · hold or open the context menu for actions',
-      av: f.av, from: esc(f.from), pin, time: esc(ago(LIVE.cardAt(s))), title: esc(s.title || 'New chat'), mark: ibMark(m),
+    return ibRow({ key: `row:${esc(s.id)}`, wrap: `${pin ? ' pinned' : ''}${sent ? ' ch-st-wrap' : ''}${att ? ' ch-at-wrap' : ''}`, cls: `${unread ? ' unread' : ''}${m === 'needs' ? ' needs' : ''}${sent ? ' ch-st-row' : ''}`, open: `data-chopen="${esc(s.id)}"${sent ? ` data-chsentthread="${esc(sent.key)}"` : ''} aria-haspopup="dialog" aria-keyshortcuts="Shift+F10"`, tip: 'Open thread · hold or open the context menu for actions',
+      av: f.av, from: esc(f.from), pin, time: esc(ago(LIVE.cardAt(s))), title: (att ? `<span class="ch-at-rk" aria-label="Number ${att.rank}:">${att.rank}</span>` : '') + esc(s.title || 'New chat'), mark: ibMark(m),
       // A saved, unsent draft says "✎ Draft" ahead of the line (wizard-ux issues 1445, 1604), as every Chats row does.
       // Archive like TG style (wizard-ux issue 2063, switch wizard/archive-hold): a chat the agent brought back from the
       // archive by writing in it says so until he opens it.
-      line: (LIVE.archiveBack?.(s) ? `<em class="ch-ib-back" data-archive-back>Back: ${esc(f.from || agentName(rowAgent(s) === (AGS()?.defaultId?.() || 'hermes') ? '' : rowAgent(s)) || 'Wizard')} wrote</em> ` : '') + (typeof draftTag === 'function' ? draftTag(s) : '') + esc(clip(ibLine(s), 160)),
+      line: (LIVE.archiveBack?.(s) ? `<em class="ch-ib-back" data-archive-back>Back: ${esc(f.from || agentName(rowAgent(s) === (AGS()?.defaultId?.() || 'hermes') ? '' : rowAgent(s)) || 'Wizard')} wrote</em> ` : '') + (typeof draftTag === 'function' ? draftTag(s) : '') + esc(clip((att?.why) || ibLine(s), 160)),
       after: `<button type="button" class="ch-ib-arch" data-chibarch="${esc(s.id)}" aria-label="Archive: ${esc(s.title || 'New chat')}" title="Archive">${IB_ARCH_SVG}</button>`, cur: !!chatVars.rowCur && chatVars.rowCur === s.id });
   }
   function ibRecRow(r) {
@@ -272,6 +274,38 @@ window.WizCore.chatsParts.inboxrows = function ({ actMark, actNeeds, actUnread, 
     if (!workInSentOn() || typeof sentTabsOn !== 'function') return false;
     try { const st = LIVE.sentLog?.state?.(); return !!(st?.ok && !st.gone && sentTabsOn(w)); } catch (_) { return false; }
   }
+  /* Attention triage (wizard-ux issue 2195, switch wizard/attention-triage, off by default, independent of Smart inbox;
+   * James, 30 Nov 2026: "Just opening my phone and having the 3 most important things that need me, continuously
+   * triaged"). The box ranks what waits on him (core/chats-attention.js reads it); Inbox shows the top 3 of that one
+   * ranked list, with its place and the box's why, then one "N more waiting" row that opens the rest in rank order,
+   * then the quiet feed (finished results that need nothing: one line each, newest first, tap opens the chat, no dot or
+   * badge). Nothing drops: a row the box doesn't rank (a routed agent's chat, a waiting task, an alert) follows the
+   * ranked ones in today's order. An archive or snooze leaves the drawn list at once, so #4 moves up before the box's
+   * next read. Only the main agent's list: the box ranks the main agent's threads. Off, or no list from the box: null. */
+  function ibAlive(id) {
+    const s = LIVE.session?.(id);
+    if (!s || s.hidden || s.archived || isWorking(s) || (rowAgent(s) && rowAgent(s) !== 'hermes')) return null;
+    const d = LIVE.dispositionOf?.(s), v = d ? { ...s, deferred: !!d.deferred, deferredAt: d.deferred ? d.updatedAt : s.deferredAt } : s;
+    if (d?.archived || window.WizChatsListModel?.deferred?.(v)) return null;
+    return s;
+  }
+  function ibAttPlan(w, inbox) {
+    try {
+      const T = window.WizCore?.attentionTriage;
+      if (!T?.on?.()) return null;
+      return T.plan(inbox, { agent: winAgent(w) || '', alive: ibAlive }) || null;
+    } catch (_) { return null; }
+  }
+  function attBody(c, att, row) {
+    const T = window.WizCore.attentionTriage, top = T.TOP || 3, list = att.list, rest = list.slice(top);
+    const drawn = (x, i) => x.s && !x.r && !x.n ? ibThreadRow(x.s, x.pin, null, false, { rank: i + 1, why: x.att?.why || '' }) : row(x);
+    const more = !!c.attMore, fopen = !!c.attFeed;
+    return `<div class="ch-at-top" data-att-top>${list.slice(0, top).map(drawn).join('')}</div>`
+      + (rest.length ? `<button type="button" class="ch-at-more" data-chattmore aria-expanded="${more}"><span>${rest.length} more waiting</span><i aria-hidden="true"></i></button>`
+        + (more ? `<div class="ch-at-rest" data-att-rest>${rest.map((x, i) => drawn(x, i + top)).join('')}</div>` : '') : '')
+      + (att.feed.length ? `<button type="button" class="ch-at-feed-h" data-chattfeed aria-expanded="${fopen}"><span>Quiet feed</span><small>${att.feed.length}</small><i aria-hidden="true"></i></button>`
+        + (fopen ? `<div class="ch-at-feed" data-att-feed>${att.feed.map(f => `<button type="button" class="ch-at-fl" data-chopen="${esc(f.thread)}" data-morph-key="attfeed:${esc(f.thread)}" title="Open the chat"><span class="ch-at-fl-t">${esc(clip(f.line || f.title || 'Result', 160))}</span><time>${esc(f.at ? ago(f.at) : '')}</time></button>`).join('')}</div>` : '') : '');
+  }
   /* The Inbox tab's list body: Working on top (wizard-ux issue 1810: a running thread no Sent row names, one the agent
    * started), then Inbox (pinned first, then threads, waiting tasks and Chats alerts in the one sort), then Snoozed and
    * Archived folded at the bottom as before. A run he started is in Sent › Working (issue 1829). */
@@ -285,6 +319,9 @@ window.WizCore.chatsParts.inboxrows = function ({ actMark, actNeeds, actUnread, 
       .concat((nt?.awake || []).map(v => ({ id: 'notif:' + v.id, n: v, at: noteAt(v), needs: L.notificationRow(v).rank === 1, pin: 0 })));
     const sorted = L.activitySort(items.filter(x => !x.pin), order, { at: x => x.at, needs: x => x.needs });
     const inbox = items.filter(x => x.pin).sort((a, b) => a.pin - b.pin).concat(sorted);
+    // Attention triage (wizard-ux issue 2195, switch wizard/attention-triage, off): the same rows as one list in the
+    // box's rank order, drawn as the top 3, "N more waiting" and the quiet feed (attBody). Null: drawn as today.
+    const att = ibAttPlan(w, inbox);
     const snoozed = L.activitySort(g.snoozed.map(v => ({ id: v.id, v, at: chanAt(v) })).concat((nt?.later || []).map(v => ({ id: 'notif:' + v.id, n: v, at: noteAt(v) }))), 'newest', { at: x => x.at });
     // Sends a graceful restart holds are not live work (wizard-ux issue 1362): not under Working.
     // Working chats wait in Sent (wizard-ux issue 2123, switch wizard/working-in-sent): no Working section here.
@@ -294,7 +331,7 @@ window.WizCore.chatsParts.inboxrows = function ({ actMark, actNeeds, actUnread, 
     // The title bar (wizard-ux issue 1836) names Inbox and carries its count, sort and search: no section row, no fold.
     const ibTitled = c.tbar === 'inbox';
     // Pin to top: a read thread that is here only because it is pinned is not counted (issue 1887).
-    const ibSkip = g.counted ? new Set(g.ready.filter(s => !g.counted.includes(s)).map(s => s.id)) : null, inboxN = ibSkip ? inbox.filter(x => !ibSkip.has(x.id)).length : inbox.length;
+    const ibSkip = g.counted ? new Set(g.ready.filter(s => !g.counted.includes(s)).map(s => s.id)) : null, inboxN = att ? att.list.length : ibSkip ? inbox.filter(x => !ibSkip.has(x.id)).length : inbox.length;
     if (ibTitled) c.inboxN = inboxN;
     // Inbox once (wizard-ux issue 2121): the top tab names Inbox and its count, so no section row even under Working.
     const ibOnce = ibTitled && !!c.tbOnce;
@@ -308,6 +345,10 @@ window.WizCore.chatsParts.inboxrows = function ({ actMark, actNeeds, actUnread, 
     const empty = fresh ? '<div class="ch-empty ch-act-empty"><b>No chats yet</b><span>Tap + to start one, or tap the orb and talk.</span><button type="button" class="ch-fclear" data-chnew data-chemptynew>New chat</button></div>'
       : '<div class="ch-empty ch-ib-empty"><b>Nothing needs you</b><span>Replies and asks land here. What you sent is in Sent.</span></div>';
     const archived = noArchive ? [] : g.archive;
+    if (att) return (work.length ? sec('working', 'Working', work.length, () => work.map(s => ibThreadRow(s, 0, null, true)).join(''), chatVars.secOpen.working !== false, false) : '')
+      + (att.list.length || att.feed.length ? sec('ready', 'Inbox', inboxN, () => (att.list.length ? '' : empty) + attBody(c, att, row), chatVars.secOpen.ready !== false) : drafts ? '' : empty)
+      + (snoozed.length ? sec('snoozed', 'Snoozed', snoozed.length, () => page('snoozed', snoozed), !!chatVars.secOpen.snoozed) : '')
+      + (archived.length ? sec('archived', 'Archived', archived.length, () => archived.slice(0, 200).map(s => ibThreadRowPlain(s)).join(''), !!chatVars.secOpen.archived) : '');
     if (!work.length && !inbox.length && !snoozed.length && !archived.length) return drafts ? '' : empty;
     return (work.length ? sec('working', 'Working', work.length, () => work.map(s => ibThreadRow(s, 0, null, true)).join(''), chatVars.secOpen.working !== false, false) : '')
       + (inbox.length ? sec('ready', 'Inbox', inboxN, () => page('ready', inbox), chatVars.secOpen.ready !== false) : drafts ? '' : empty)
@@ -331,6 +372,9 @@ window.WizCore.chatsParts.inboxrows = function ({ actMark, actNeeds, actUnread, 
   // The row's Archive: a thread archives as from its actions (Undo while it shows); a waiting task archives its record.
   function inboxRowsClick(e, w) {
     if (!w || w.thread) return false;
+    // Attention triage (issue 2195): "N more waiting" opens / closes the rest of the ranked list, the feed row the feed.
+    const am = e.target.closest('[data-chattmore], [data-chattfeed]');
+    if (am) { const c = ch(w.id), k = am.hasAttribute('data-chattmore') ? 'attMore' : 'attFeed'; c[k] = !c[k]; renderChatList(w, elOf(w.id)); return true; }
     const a = e.target.closest('[data-chibarch]');
     if (a) { threadAct(w.id, a.dataset.chibarch, 'done', { source: 'row' }); return true; }
     // An Archived row's Restore (issue 1998): back to Inbox, as the thread's own Restore action.

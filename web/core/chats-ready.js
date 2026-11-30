@@ -64,6 +64,14 @@ window.WizCore.chatsParts.ready = function ({ actNeeds, actUnread, CH, chanAt, e
     // The same waiting records the Inbox draws (issue 1928: not one whose thread is archived, snoozed or a check).
     const ib = window.WizCore.inboxRowsFacts?.();
     if (ib) for (const r of (ib.recs ? ib.recs(((L?.sessionsFor ? L.sessionsFor('') : L?.unified?.()) || []).filter(s => !s.hidden)) : L?.agentInbox?.needs?.('hermes')) || []) { if (r?.id) out.add(r.id); if (r?.thread) out.add(r.thread); }
+    // Attention triage (wizard-ux issue 2195, switch wizard/attention-triage): the box's ranked threads are Inbox, so
+    // Sent leaves them out; a thread the box put in the quiet feed is not Inbox.
+    const T = window.WizCore.attentionTriage;
+    if (T?.active?.()) {
+      const ranked = new Set(T.listedIds());
+      for (const id of T.feedIds()) if (!ranked.has(id)) out.delete(id);
+      for (const id of ranked) { const s = L?.session?.(id); if (s && !s.archived && !s.hidden) out.add(id); }
+    }
     return out;
   }
   // The waiting background tasks the Inbox shows as rows of their own (issue 1779): they count as well.

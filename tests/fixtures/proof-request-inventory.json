@@ -423,6 +423,12 @@
       "kind": "write",
       "note": "Agent inbox Open / Send to inbox (wizard-ux issue 1570): POST open|send only on an owner tap (on for everyone since wizard-ux issue 1778), which none of the three flows tap; tests/agent-inbox-open-send.test.mjs covers it against a fake box. Refused and collected, never answered, if a flow reaches it."
     },
+    "/wizard/v1/attention": {
+      "status": "not-exercised",
+      "source": "web/core/chats-attention.js",
+      "kind": "write",
+      "note": "Attention triage (wizard-ux issue 2195, switch wizard/attention-triage, off; Service half wizard-agent-service issue 771): GET the ranked list (?seen=1 while Inbox is drawn) and GET /feed when Chats changes, comes to the front or every minute, and POST /presence with the chat open in front and typing / talking moments, only while the switch is on; none of the proof flows turns it on. Refused and collected, never answered, if a flow reaches it. tests/attention-triage.test.mjs covers it against a fake box."
+    },
     "/wizard/v1/attention-votes": {
       "status": "not-exercised",
       "source": "web/core/chats-threadacts.js",

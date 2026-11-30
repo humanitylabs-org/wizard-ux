@@ -201,6 +201,7 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
     const nb = el.querySelector('.ch-msgs');
     PW?.position(w, el, nb, { turns, working, notification: NV?.id, notificationScroll });
     globalThis.WizCore?.attentionVotes?.fit?.(el); // the vote chip drops its icon before its words would clip (issue 2183)
+    globalThis.WizCore?.attentionTriage?.shown?.(w.thread, el); // the chat open in front, for the ranked Inbox (issue 2195)
     watchTracker(w, nb);
     if (hadFocus) { const ta = el.querySelector('textarea'); ta.focus({ preventScroll: true }); ta.setSelectionRange(...(keepRange || [ta.value.length, ta.value.length])); }
     growTa(el.querySelector('textarea'));

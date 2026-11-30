@@ -50,7 +50,12 @@ window.WizCore.attentionVotes = (() => {
   const tell = () => { try { window.WizLive?.emit?.(); } catch (_) {} }; // the lists re-place every thread
   const DESC = ', tells Wizard to learn from this';
   const TURN = /^[A-Za-z0-9._:-]{1,128}$/; // the Service's turn id rule (wizard-agent-service issue 746)
-  const on = () => { try { return (document.documentElement.dataset.tweaks || '').split(/\s+/).includes(ID); } catch (_) { return false; } };
+  /* Attention triage (wizard-ux issue 2195, switch wizard/attention-triage): the votes are its learning, so the chip
+   * shows with that switch on too. There Didn't need me moves the chat to the quiet feed and Should've notified me into
+   * the top 3 (the box re-ranks on the vote; the list is read again once it is saved). */
+  const triageOn = () => { try { return !!window.WizCore?.attentionTriage?.on?.(); } catch (_) { return false; } };
+  const on = () => { try { return (document.documentElement.dataset.tweaks || '').split(/\s+/).includes(ID) || triageOn(); } catch (_) { return false; } };
+  const MOVED_TRIAGE = { not_needed: 'Moved to the feed', needed: 'Moved to your top 3' };
   // thread -> { at, read, votes: Map(turn -> vote), when: Map(turn -> the box's vote time, ms), busy: Set(turn),
   //   err: Map(turn -> until), mine: Map(turn -> { vote, seq }) }
   // `mine` is this device's own taps by sequence number: a read that started before a tap can't undo it when it lands.
@@ -89,6 +94,8 @@ window.WizCore.attentionVotes = (() => {
   function placeOf(s) {
     try {
       const W = window.WizCore, M = window.WizChatsListModel, p = W.inboxPlace?.();
+      // Attention triage: in the ranked list (Inbox) or not (the feed).
+      if (W.attentionTriage?.active?.() && !s.archived && !s.deferred) return W.inboxIds?.()?.has(s.id) ? 'inbox' : 'sent';
       if (!p?.smart) return 'inbox';
       if (W.inboxIds?.()?.has(s.id)) return 'inbox';
       // Archived or snoozed threads are in no tab: the rule itself says where it would be.
@@ -159,7 +166,7 @@ window.WizCore.attentionVotes = (() => {
     const t = of(sid), noted = t.votes.has(turn), err = (t.err.get(turn) || 0) > Date.now();
     const vote = noted ? t.votes.get(turn) : voteFor(place);
     // Issue 2182: with Smart inbox on the tap moved it, and the words say where (from the vote, not the tab it is in now).
-    const label = err ? 'Couldn’t save' : noted ? (smartOn() ? MOVED[vote] : 'Noted') : LABEL[vote];
+    const label = err ? 'Couldn’t save' : noted ? (triageOn() ? MOVED_TRIAGE[vote] : smartOn() ? MOVED[vote] : 'Noted') : LABEL[vote];
     return { noted, err, vote, label };
   }
   const did = (sid, turn) => 'avd-' + [...`${sid}\n${turn}`].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7).toString(36);
@@ -244,6 +251,8 @@ window.WizCore.attentionVotes = (() => {
       t.err.set(turn, Date.now() + ERR_MS);
       setTimeout(() => { if ((t.err.get(turn) || 0) <= Date.now()) { t.err.delete(turn); paint(sid); } }, ERR_MS + 20);
     }
+    // Attention triage (issue 2195): the box re-ranked on the saved vote; read its list now so the chat moves.
+    if (ok && triageOn()) { try { void Promise.resolve(window.WizCore.attentionTriage.read(false)).then(() => paint(sid)); } catch (_) {} }
     paint(sid);
     return true;
   }
