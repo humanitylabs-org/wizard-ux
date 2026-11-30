@@ -161,7 +161,7 @@ Phone: things only the Android app can do: Wizard Everywhere (floating orb), sid
 
 Settings › Appearance › Try new features lists unfinished features to try, A to Z, each 'by <author>'. It only shows on the For testers channel; on For everyone these switches stay hidden and off. The same switches are also in the WizardOS Tracker app (Try it). Choices follow the owner to every device.
 
-- **AI chats**: Chats is AI chats, its header one row.
+- **AI chats**: AI chats: a one-row Chats header.
 - **Apps can borrow the meeting mic**: Apps use the mic while a meeting records.
 - **Archive and Snooze at the top**: In an open chat's top right.
 - **Archive stays archived**: Back on your send or an agent post.
@@ -189,7 +189,8 @@ Settings › Appearance › Try new features lists unfinished features to try, A
 - **One-tap Snooze · bottom of Ready**: One-tap Snooze parks a thread at the bottom of Ready.
 - **Private first setup**: New installs start private: Welcome leads with Tinfoil; Claude and ChatGPT optional.
 - **Repair the agent's Wizard connection**: Failing app tools: `wizard link` restores the token; `wizard doctor` checks it.
-- **Reply buttons on the folded reply**: A folded long reply shows its quick reply buttons under its summary.
+- **Reply buttons on the folded reply**: A folded reply shows its quick reply buttons under its summary.
+- **Search icon**: Search is an icon.
 - **Search on pull**: Search hides; pull down to show it.
 - **Send and go**: On desktop, sending opens a fresh chat.
 - **Share feature counts**: Sends features you tried and your thumbs, plus a random box id.
@@ -199,8 +200,8 @@ Settings › Appearance › Try new features lists unfinished features to try, A
 - **Smart inbox: only what needs you**: Inbox: only what blocks you.
 - **Sort and Archived in the filter menu**: Sort and Archived move to Filter.
 - **Subject avatars in Chats**: Each chat shows an emoji for its subject.
-- **Summary or full reply**: A long reply shows its summary card or the full reply, never both.
-- **Tell the team about failed updates**: A failed update files a bug for the team (box, versions, step, error) and tells you.
+- **Summary or full reply**: A long reply shows its summary card or full reply, never both.
+- **Tell the team about failed updates**: A failed update files a bug for the team; your notification says so.
 - **Try new features in groups**: Groups this list by area and app.
 - **Why a reply failed**: When a reply fails and Wizard knows why (subscription ended, usage limit, signed out, network), Chats > Errors and the thread say so plainly, with Choose another model first when Retry can't work.
 - **Working chats wait in Sent**: A working chat waits in Sent, not Inbox.

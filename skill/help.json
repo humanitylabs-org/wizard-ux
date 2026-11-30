@@ -351,7 +351,7 @@
       "where": "Settings › Appearance › Try new features › Skins are look only"
     },
     "wizard/update-bug-reports": {
-      "help": "A failed update files a bug for the team (box, versions, step, error) and tells you.",
+      "help": "A failed update files a bug for the team; your notification says so.",
       "where": "Settings › Appearance › Try new features › Tell the team about failed updates"
     },
     "wizard/link-token-repair": {
@@ -427,23 +427,27 @@
       "where": "Settings › Appearance › Try new features › Search on pull"
     },
     "wizard/ai-chats": {
-      "help": "Chats is AI chats, its header one row.",
+      "help": "AI chats: a one-row Chats header.",
       "where": "Settings › Appearance › Try new features › AI chats"
     },
     "wizard/os-check-updates": {
       "help": "Looks for a WizardOS update now.",
       "where": "Settings › Appearance › Try new features › Check for updates"
     },
+    "wizard/search-icon": {
+      "help": "Search is an icon.",
+      "where": "Settings › Appearance › Try new features › Search icon"
+    },
     "wizard/feature-groups": {
       "help": "Groups this list by area and app.",
       "where": "Settings › Appearance › Try new features › Try new features in groups"
     },
     "wizard/reply-card-buttons": {
-      "help": "A folded long reply shows its quick reply buttons under its summary.",
+      "help": "A folded reply shows its quick reply buttons under its summary.",
       "where": "Settings › Appearance › Try new features › Reply buttons on the folded reply"
     },
     "wizard/reply-card-swap": {
-      "help": "A long reply shows its summary card or the full reply, never both.",
+      "help": "A long reply shows its summary card or full reply, never both.",
       "where": "Settings › Appearance › Try new features › Summary or full reply"
     },
     "wizard/feature-counts-privacy": {
