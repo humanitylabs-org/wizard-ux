@@ -51,6 +51,8 @@ function desk({ layout = null } = {}) {
     panelMode: on => calls.push(['panelMode', on]), panelClose: (...w) => { calls.push(['panelClose', ...w]); return true; }, panelBack: () => { calls.push(['panelBack']); return true; },
     panelDock: on => { calls.push(['panelDock', on]); return true; },
     panelState: () => ({ kind: 'thread', title: 'Ready one', width: 484, back: 0 }),
+    // the link trail (wizard-ux#2172): the chat in front came from r1 by a link
+    chatTrail: () => ({ thread: 'w1', id: 'r1', title: 'Ready one', ids: ['r0', 'r1'] }), chatTrailBack: () => { calls.push(['trailBack']); return true; },
   };
   return { host, ctx, mounted, links, calls, adapter, ls, get api() { return api; } };
 }
@@ -60,7 +62,7 @@ test('the layout gets the shell\'s own threads, actions, apps and Home; nothing 
   D.host.attach(D.adapter); D.host.setLayout('ai-apps'); await settle();
   const api = D.api; assert.ok(api, 'layout set up');
   assert.ok(Object.isFrozen(api) && Object.isFrozen(api.sessions) && Object.isFrozen(api.apps) && Object.isFrozen(api.desk) && Object.isFrozen(api.voice));
-  assert.deepEqual(Object.keys(api.sessions).sort(), ['act', 'archiveOrder', 'channelBack', 'channelFeed', 'channelFeedOpen', 'channelNew', 'channelPost', 'channelView', 'channels', 'chats', 'chatsView', 'list', 'newChat', 'open', 'openList', 'order', 'ownList', 'setOrder', 'setWorkingOrder', 'workingOrder']);
+  assert.deepEqual(Object.keys(api.sessions).sort(), ['act', 'archiveOrder', 'channelBack', 'channelFeed', 'channelFeedOpen', 'channelNew', 'channelPost', 'channelView', 'channels', 'chats', 'chatsView', 'list', 'newChat', 'open', 'openList', 'order', 'ownList', 'setOrder', 'setWorkingOrder', 'trail', 'trailBack', 'workingOrder']);
   assert.deepEqual(Object.keys(api.apps).sort(), ['all', 'back', 'badgeText', 'badges', 'close', 'get', 'homeScreen', 'inset', 'kinds', 'list', 'logo', 'open', 'openAny', 'openDesk', 'openLink', 'path', 'routeOpens', 'search', 'store']);
   assert.deepEqual(Object.keys(api.desk).sort(), ['attention', 'classic', 'emptyHome', 'home', 'look', 'setting', 'settings']);
   assert.deepEqual(Object.keys(api.voice).sort(), ['ask', 'cancel', 'command', 'dictate', 'onCommand', 'onTap', 'reply', 'state', 'talk', 'tap']);
@@ -78,6 +80,8 @@ test('the layout gets the shell\'s own threads, actions, apps and Home; nothing 
   assert.equal(api.sessions.act('r1', 'snooze'), true); assert.equal(api.sessions.act('r1', 'done'), true);
   assert.equal(api.sessions.act('r1', 'move'), true, 'Move to channel… reaches the shell');
   assert.equal(api.sessions.act('r1', 'delete'), false, 'only the row sheet\'s own actions (Snooze, Done, Mark unread, Restore, Pin, Rename)'); assert.equal(api.sessions.act('', 'done'), false);
+  { const t = api.sessions.trail(); assert.deepEqual(JSON.parse(JSON.stringify(t)), { thread: 'w1', id: 'r1', title: 'Ready one', ids: ['r0', 'r1'] }, 'the link trail\'s step up (wizard-ux#2172)');
+    assert.equal(api.sessions.trailBack(), true); assert.deepEqual(D.calls.splice(-1), [['trailBack']]); }
   api.sessions.open('r1'); api.sessions.openList('ready'); api.sessions.openList('archive');
   assert.deepEqual({ ...api.apps.badges() }, {}, 'no counts without the shell nav'); assert.ok(Object.isFrozen(api.apps.badges()));
   assert.equal(api.apps.list()[0].id, 'files'); api.apps.open('files'); api.apps.all(); api.desk.home(); api.desk.look();
@@ -91,7 +95,7 @@ test('the layout gets the shell\'s own threads, actions, apps and Home; nothing 
   assert.equal(D.host.panelMode, false);
   assert.equal(D.host.emptyHome, false, 'desks behave as before once it is off');
   const n = D.calls.length;
-  assert.equal(api.sessions.list(), null); assert.equal(api.sessions.act('r1', 'done'), false); api.apps.open('files'); api.desk.home(); api.voice.command();
+  assert.equal(api.sessions.list(), null); assert.equal(api.sessions.act('r1', 'done'), false); assert.equal(api.sessions.trail(), null); assert.equal(api.sessions.trailBack(), false); api.apps.open('files'); api.desk.home(); api.voice.command();
   assert.equal(api.desk.attention(() => {}), null, 'the cog count is gone too');
   assert.equal(api.apps.list().length, 0); assert.equal(D.calls.length, n, 'stale handles are inert');
   assert.equal(D.ls._['wos.layout'], undefined, 'nothing left stored');

@@ -24,12 +24,25 @@ export function feedPart({ aadVars, api, cBack, chanTitle, FEED, feedBox, feedGo
   // the title of the post opened from the feed: an older post is in no list, and the lists match by id alone (a routed
   // agent's post may share its id with a main chat), so the post the owner clicked names it first
   function feedTitle(sid) { return aadVars.fromFeed && aadVars.fromFeed.sid === sid ? aadVars.fromFeed.title || '' : ''; }
-  function paintBack() {
-    // another chat (or none) in the column: that post's Back is spent; the feed itself keeps it for a reopen
-    if (aadVars.fromFeed && aadVars.chatThread !== aadVars.fromFeed.sid && aadVars.chatThread !== FEED) aadVars.fromFeed = null;
-    const b = feedBack(), up = b ? '' : listBack(); cBack.hidden = !b && !up; if (!b && !up) return;
-    const name = b ? (typeof chanTitle === 'function' ? chanTitle(b) : `# ${b.name || ''}`) : up; cBack.textContent = `‹ ${name}`; cBack.title = 'Back (Esc)'; cBack.setAttribute('aria-label', `Back to ${name} (Esc)`);
+  /* Back to the thread a link was clicked in (wizard-ux#2172, James 30 Nov 2026: "when I am in a thread and I click
+   * through to another thread, we need a back button to appear at the top left next to the thread title"), behind the
+   * switch wizard/desktop-link-back (off: always null, nothing changes). Core keeps the trail (openChat via 'link'); the
+   * chat in the column with a trail gets { id, title } of the thread one step up, which wins over the feed and list Backs. */
+  const linkOn = () => { try { return (globalThis.document?.documentElement?.dataset?.tweaks || '').split(' ').includes('wizard/desktop-link-back'); } catch (_) { return false; } };
+  function linkBack() {
+    if (!linkOn() || !aadVars.docked || !aadVars.chatThread || aadVars.chatThread === FEED) return null;
+    const t = api.sessions.trail?.(); if (!t || !t.id || t.thread !== aadVars.chatThread) return null;
+    return { id: t.id, title: feedTitle(t.id) || t.title || 'Chat', ids: Array.isArray(t.ids) ? t.ids : [t.id] };
   }
+  function paintBack() {
+    const lb = linkBack();
+    // another chat (or none) in the column: that post's Back is spent; the feed itself keeps it for a reopen (and while
+    // the post is still on the link trail, wizard-ux#2172: Back walks to it, then "‹ # channel")
+    if (aadVars.fromFeed && aadVars.chatThread !== aadVars.fromFeed.sid && aadVars.chatThread !== FEED && !lb?.ids.includes(aadVars.fromFeed.sid)) aadVars.fromFeed = null;
+    const b = lb ? null : feedBack(), up = lb || b ? '' : listBack(); cBack.hidden = !lb && !b && !up; if (!lb && !b && !up) return;
+    const name = lb ? lb.title : b ? (typeof chanTitle === 'function' ? chanTitle(b) : `# ${b.name || ''}`) : up; cBack.textContent = `‹ ${name}`; cBack.title = 'Back (Esc)'; cBack.setAttribute('aria-label', `Back to ${name} (Esc)`);
+  }
+  api.listen(globalThis, 'wos:tweak-choice', () => api.frame(() => paintTop?.()));
   api.listen(cBack, 'click', () => chatBack());
   // A channel opened in the sidebar: its feed comes into the column in place of the chat there (the app panel stays).
   function feedOpened(open) {
@@ -50,5 +63,5 @@ export function feedPart({ aadVars, api, cBack, chanTitle, FEED, feedBox, feedGo
     if (f !== 'chats') { aadVars.feedFocus = f; panes.set({ focus: 'chats' }); }
     paintTop();
   }
-  return { feedBack, feedOpened, feedTitle, paintBack, bindLate: v => { if ('chatBack' in v) chatBack = v.chatBack; if ('here' in v) here = v.here; if ('listBack' in v) listBack = v.listBack; if ('paintTop' in v) paintTop = v.paintTop; } };
+  return { feedBack, feedOpened, feedTitle, linkBack, paintBack, bindLate: v => { if ('chatBack' in v) chatBack = v.chatBack; if ('here' in v) here = v.here; if ('listBack' in v) listBack = v.listBack; if ('paintTop' in v) paintTop = v.paintTop; } };
 }
