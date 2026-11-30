@@ -1,0 +1,16 @@
+{
+  "id": "wizard/tags-when-added",
+  "name": "Tags only once you add one",
+  "version": "1.0.0",
+  "author": "wizard",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "chats",
+  "issues": [
+    "humanitylabs-org/wizard-os#1145"
+  ],
+  "filed_by": "Miguel",
+  "description": "Chats shows the Tags tab and its count only once you have added a tag of your own. Until then the built-in General tag is no reason for a Tags tab with a 1 on it. Add one from a chat's menu (hold or right-click, Add tag) and the tab appears at once."
+}
