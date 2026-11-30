@@ -52,7 +52,9 @@ window.WizCore.chatsParts.listpaint = function ({ actAllAgents, activityBody, ar
     const topOn = typeof topTabs === 'function' && !!topTabs.on?.();
     // AI chats (wizard-ux issue 2146, switch wizard/ai-chats, off): the main agent's list header is one row (tabs, Catch
     // me up, search icon, filter), drawn in the title bar's place (core/chats-sent.js topTabs.aiRow); never in a side pane.
-    const aiAny = typeof topTabs === 'function' && !!topTabs.ai?.(), aiOn = !side && aiAny; // (aiAny: also the AI apps main column, which shows Archived)
+    // aiOn only for the main agent's own list (topTabs.aiMain): a routed agent's list (host-profile, container, restricted)
+    // keeps today's list, its Archive fold too. aiAny: also the AI apps main column, which shows Archived.
+    const aiAny = typeof topTabs === 'function' && !!topTabs.ai?.(), aiOn = !side && aiAny && !!topTabs.aiMain?.(w);
     const TOP_AT = '<!--wz-toptabs-->';
     if (csw && !topOn && !aiOn && !feed && chatVars.chanView === 'channels') chatVars.chanView = 'activity';
     // Its Archived view is a list of archived chats (wizard-ux issue 1998), not the Archived tag's message feed.

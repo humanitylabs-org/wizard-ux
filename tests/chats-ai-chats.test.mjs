@@ -77,8 +77,11 @@ test('Sent and Tags keep the same row (Sent without search or filter, as today);
 test('main versus routed agents (host-profile, container, restricted): only the main agent\'s list gets the row', () => {
   const f = part({ tweaks: ID });
   assert.notEqual(f.p.topTabs.aiRow(f.W.main, { n: 1 }), '');
+  assert.equal(f.p.topTabs.aiMain(f.W.main), true, 'the main list wears it (the list paint reads aiMain for every AI chats change)');
+  assert.equal(part().p.topTabs.aiMain(part().W.main), false, 'switch off: not even the main list');
   for (const id of ['host-ops', 'box', 'locked']) {
     assert.equal(f.p.topTabs.aiRow(f.W[id], { n: 1 }), '', id + ': keeps today\'s list');
     assert.equal(f.p.titleBarTab(f.W[id]), '', id + ': no title bar, so the list paint never asks for the row');
+    assert.equal(f.p.topTabs.aiMain(f.W[id]), false, id + ': aiMain is false, so its list keeps its Archive fold, title and filter sheet');
   }
 });

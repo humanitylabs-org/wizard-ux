@@ -59,6 +59,8 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
   const AI_CHATS = 'wizard/ai-chats';
   topTabs.ai = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(AI_CHATS); } catch (_) { return false; } };
   topTabs.aiTitle = 'AI chats';
+  // On for this list: the switch, and the main agent's own list (never a routed agent's: they keep today's list).
+  topTabs.aiMain = w => topTabs.ai() && sentTabsOn(w);
   // The row: `n` Inbox's count, `searching` the field is open, `filtered` a filter is set, `sheet` the filter menu is open,
   // `catchup` Catch me up shows (Inbox, not searching).
   topTabs.aiRow = function (w, { n = 0, searching = false, filtered = false, sheet = false, catchup = false } = {}) {
