@@ -80,14 +80,17 @@ window.WizCore.appParts.chatsswitch = function ({ $, appVars, CHATS, CHATS_APP, 
     const o = $('#orbWrap')?.getBoundingClientRect(), top = o && o.height ? Math.min(r.top, o.top) : r.top;
     device.style.setProperty('--cs-above', Math.round(dv.bottom - top + 6) + 'px');
   }
-  function csPaint() { if (csState.open) { csEl.innerHTML = csHtml(); csMark(csState.hot); } }
+  // The grid's cue (wizard-ux#2170): `cs-more` while more tiles are below what shows (the CSS fades the peeking row).
+  function csCue() { const g = csEl.querySelector('.cs-grid'); if (g) g.classList.toggle('cs-more', g.scrollHeight - g.clientHeight - g.scrollTop > 2); }
+  csEl.addEventListener('scroll', e => { if (e.target?.classList?.contains('cs-grid')) csCue(); }, true);
+  function csPaint() { if (csState.open) { const t = csEl.querySelector('.cs-grid')?.scrollTop || 0; csEl.innerHTML = csHtml(); csMark(csState.hot); const g = csEl.querySelector('.cs-grid'); if (g) g.scrollTop = t; csCue(); } }
   function csOpen(how = 'tap') {
     if (!csReady || !csOn()) return false;
     csNote(csNow());
     csPlace(); csState = { ...csState, open: true, hot: '' };
     csEl.innerHTML = csHtml(); csEl.hidden = false; csScrim.hidden = false; csEl.dataset.how = how;
     device.classList.add('cs-up');
-    const g = csEl.querySelector('.cs-grid'), c = g?.querySelector('.cur'); if (g) g.scrollTop = c ? Math.max(0, c.offsetTop - 8) : 0;
+    const g = csEl.querySelector('.cs-grid'), c = g?.querySelector('.cur'); if (g) g.scrollTop = c ? Math.max(0, c.offsetTop - 8) : 0; csCue();
     requestAnimationFrame(() => { csEl.classList.add('open'); csScrim.classList.add('open'); });
     vib(how === 'hold' ? 14 : 6); return true;
   }
