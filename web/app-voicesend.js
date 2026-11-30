@@ -51,7 +51,7 @@ window.WizCore.appParts.voicesend = function ({ CHATS, LIVE, nativeFinish, nativ
     if (!V.native && !V.rec && !V.parts.length) { V.stopAsked = true; return; }
     if (V.state !== 'paused') V.acc += performance.now() - V.t0;
     setVoice('think'); txHide();
-    if (V.native) return nativeFinish(V.native, false);
+    if (V.native) return nativeFinish(V.native, V.nativeStopped === V.native);
     if (!V.rec) return onRecStop();
     try { if (V.rec.state !== 'inactive') V.rec.stop(); else onRecStop(); } catch (_) { onRecStop(); }
   }

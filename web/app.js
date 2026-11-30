@@ -348,6 +348,29 @@
     const w = d && d.wins.length === 1 ? W[d.wins[0]] : null;
     return !!w && w.app === 'chats' && !!w.thread && !CHATS.isHosted(w.id);
   }
+  /* Switch wizard/thread-no-bar, a take recording in the open chat (wizard-ux issue 2175): the chat keeps its full height
+   * and the bar rises above the message box, by the distance from the message box's top to the bottom edge. Measured
+   * whenever the take's state or the bar's mode changes, before the frame paints, so the message box never moves. */
+  function syncNobarLift() {
+    const on = device.classList.contains('thread-nobar') && !device.classList.contains('immersive') && ['listen', 'paused', 'command'].includes(device.dataset.voice)
+      && document.documentElement.matches('[data-tweaks~="wizard/thread-no-bar"][data-shell="phone"]');
+    let lift = 0;
+    if (on) {
+      device.classList.add('nobar-lift'); // measure the message box where the full-height chat puts it
+      const box = [...device.querySelectorAll('.ch-thread .ch-compose')].find(n => n.getClientRects().length);
+      const edge = document.documentElement.classList.contains('wos-doc-scroll') ? innerHeight : device.getBoundingClientRect().bottom;
+      if (box) lift = Math.max(0, Math.round(edge - box.getBoundingClientRect().top));
+      if (box && box !== nobarBox) { nobarBox = box; nobarSize?.disconnect(); nobarSize?.observe(box); } // typing grows the box
+    }
+    if (lift) device.style.setProperty('--wos-nobar-lift', lift + 'px');
+    device.classList.toggle('nobar-lift', lift > 0);
+    nobarWatch?.takeRecords(); // its own class changes are not a new state
+  }
+  const nobarWatch = typeof MutationObserver === 'function' ? new MutationObserver(syncNobarLift) : null;
+  nobarWatch?.observe(device, { attributes: true, attributeFilter: ['class', 'data-voice'] });
+  let nobarBox = null;
+  const nobarSize = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { if (device.classList.contains('nobar-lift')) syncNobarLift(); }) : null;
+  globalThis.visualViewport?.addEventListener('resize', () => { if (device.classList.contains('nobar-lift')) syncNobarLift(); }); // the keyboard moves it
   function syncImmersive() {
     const d = desks[idx], w = d && d.full && d.focus ? W[d.focus] : null, on = !!w;
     FIELDS?.refresh();
@@ -764,7 +787,7 @@
     if (V.native) {
       if (V.state !== 'paused') V.acc += performance.now() - V.t0;
       setVoice('think'); txPill(V.kind === 'command' ? '⚡' : '✦', 'Sending…', V.kind === 'command' ? 'command' : 'agent', 'Transcribing · Wizard Voice Core');
-      return nativeFinish(V.native, false);
+      return nativeFinish(V.native, V.nativeStopped === V.native); // Android already closed an interrupted take (device.js keepInterrupted)
     }
     if (!V.rec && V.parts.length) { setVoice('think'); txPill(V.kind === 'command' ? '⚡' : '✦', 'Sending…', V.kind === 'command' ? 'command' : 'agent', 'Transcribing · Wizard Voice Core'); onRecStop(); return; }
     if (!V.rec) { V.stopAsked = true; return; }
@@ -818,6 +841,10 @@
     // Native takes are kept by the app's recorder on recCancel (0.9.5+); the page keeps the ones it recorded itself.
     const heldMs = voiceElapsed();
     const long = !V.sim && heldMs >= (window.WosCancelled?.KEEP_FROM_MS || 20000);
+    // A take Android already closed (keepInterrupted) can't be recCancelled: a short one is let go, a long one stays in
+    // the phone's recordings, where recording recovery offers it again.
+    const closedNative = !!V.native && V.nativeStopped === V.native;
+    if (closedNative) { if (!long) recDone(V.native); V.native = null; }
     const nativeKeeps = !!V.native && typeof DEV()?.cancelledList === 'function';
     if (V.native) { try { if (!nativeTakeAppOwned(V.native)) DEV().recCancel(V.native); } catch (e) {} V.native = null; }
     const rec = V.rec, mime = V.mime || rec?.mimeType || 'audio/webm';
@@ -839,8 +866,8 @@
     }
     stopStream(); V.rec = null; V.sim = false; cancelAnimationFrame(V.raf); orbLevel(0);
     setVoice('idle'); txHide(quiet ? 0 : 0);
-    const kept = long && (nativeKeeps || !!rec || !!V.parts.length);
-    if (!quiet || kept) { toast('✕', kept ? (nativeKeeps ? 'Cancelled · kept in Settings → Cancelled recordings' : 'Cancelled · keeping recording…') : 'Discarded', kept ? 3200 : 2200); vib(12); }
+    const kept = long && (nativeKeeps || closedNative || !!rec || !!V.parts.length);
+    if (!quiet || kept) { toast('✕', kept ? (nativeKeeps ? 'Cancelled · kept in Settings → Cancelled recordings' : closedNative ? 'Cancelled · recording kept on this phone' : 'Cancelled · keeping recording…') : 'Discarded', kept ? 3200 : 2200); vib(12); }
     restoreReply();
   }
   async function joinVoiceAudio(parts) {
@@ -891,7 +918,7 @@
     const it = await OUTBOX.stage({ ...(snap.route || {}), kind: sid && sid !== '__new__' ? 'reply' : 'new',
       sessionId: sid && sid !== '__new__' ? sid : '',
       steerRunId: snap.meetingEventId ? '' : rt?.steerRunId ?? (CHATS.isWorking(LIVE.session(sid)) ? LIVE.session(sid)?.runId || '' : ''), audio, typed: snap.seal?.text || '', ...(snap.seal?.reply ? { reply: snap.seal.reply } : {}),
-      meetingEventId:snap.meetingEventId,sealKey: snap.seal?.key, captureId: V.custodyCapture, nativeId: nid, intent: kind, agent: sv?.agent || snap.route?.agent || '',
+      meetingEventId:snap.meetingEventId,sealKey: snap.seal?.key, captureId: V.custodyCapture, nativeId: nid, ...(nid && V.nativeMeta?.id === nid ? { nativeVia: V.nativeMeta.via, nativeMs: V.nativeMeta.ms } : {}), intent: kind, agent: sv?.agent || snap.route?.agent || '',
       ...(typeof dumpTake === 'function' && dumpTake(snap, rt, aimAt, kind) ? { dump: true } : {}),
       files: [...takeFiles(), ...(snap.seal?.files || [])].filter(f => f?.id),
       instructions: viewContext(sv?.id, 'voice', snap), source: 'orb', wid: rt?.wid || sv?.id || '' });

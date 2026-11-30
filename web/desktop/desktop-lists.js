@@ -65,7 +65,8 @@ window.WizCore.desktopParts.lists = function ({ $$, APP, CHATS, desktopVars, fee
   }
   // A feed left open in the sidebar by the earlier design (saved on the main Chats window): it moves to the main column.
   function feedCarry(w) {
-    const pane = listWin(w.id, 'side'), open = w.chan && CHATS.chanOpen(pane); if (!open) return;
+    // (Archived stays in the sidebar: it is the sidebar list's own folder, wizard-ux#2177)
+    const pane = listWin(w.id, 'side'), open = w.chan && CHATS.chanOpen(pane); if (!open || open.archivedFeed) return;
     const to = feedPaneFor(pane); if (!to) return;
     desktopVars.feedBase.focus = w.focus ? { ...w.focus } : null; desktopVars.feedBase.chan = { ...w.chan, prev: desktopVars.feedBase.focus };
     CHATS.channelBack(pane); feedOpened(to.id);

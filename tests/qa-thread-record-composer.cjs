@@ -6,6 +6,12 @@
 // phone-doc = the Android app's document-scrolled thread (`WizardOS-DocScroll`). While recording no voice button may
 // overlap the message box or its buttons, also paused and with a held command on the paused reply; Cancel ends the take
 // and the composer is whole again.
+// wizard-ux issue 2175 (the chat's mic stops early on the Android app): the chat's mic, which turns into the send
+// arrow, moves no more than 4 px over the first 600 ms after the tap (with the bar hidden the whole message box jumped up
+// by the bar's height); a second tap right after the start doesn't send; then, through a stand-in for the Android
+// recorder bridge (WizardOSDevice, same method names and JSON shapes), a native `stopped` event for the live take
+// (Android took the mic away) leaves it paused and kept with a message, the send arrow sends it, and its voice file
+// name carries how the take ended (via) and how long it ran.
 // QA_EXPECT=broken (with QA_WEB=<main>/web) checks the baseline still shows the overlap.
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
@@ -76,6 +82,7 @@ const report = { origin, web, cases: [] };
             const pm = /^\/wizard\/hermes\/api\/sessions\/([^/]+)$/.exec(p);
             if (method === 'PATCH' && pm && THREADS[decodeURIComponent(pm[1])]) { const s = THREADS[decodeURIComponent(pm[1])], b = q.postDataJSON() || {}; if ('archived' in b) s.archived = !!b.archived; return r.fulfill({ json: { session: raw(decodeURIComponent(pm[1]), s) } }); }
             if (method === 'POST' && p === '/wizard/hermes/api/sessions') { const b = q.postDataJSON() || {}; entry.created = b; return r.fulfill({ json: { session: { id: b.id } } }); }
+            if (method === 'POST' && p === '/wizard/files/upload') { const name = q.headers()['x-wizard-filename'] || ''; entry.uploads = (entry.uploads || []).concat(name); return r.fulfill({ json: { file: { id: 'file-qa-' + entry.uploads.length, filename: name, mime: q.headers()['x-wizard-mime'] || '', bytes: (q.postDataBuffer() || []).length } } }); }
             if (method === 'POST' && p === '/wizard/hermes/v1/runs') { entry.runs = (entry.runs || []).concat(q.postData() || ''); return r.fulfill({ json: { run_id: 'run-qa-' + entry.runs.length } }); }
             // A new chat's send (Catch me up) is refused like every other write the fixture doesn't model: it is checked by its body.
             if (method === 'POST' && /catch me up/.test(q.postData() || '')) { entry.refused.push({ method, path: p, reason: 'catchup-send' }); return r.fulfill({ status: 503, json: { error: 'Synthetic fixture refuses this write' } }); }
@@ -137,9 +144,22 @@ const report = { origin, web, cases: [] };
           return { voice: document.getElementById('device').dataset.voice || '', on: document.getElementById('voice').classList.contains('on'), compose: parts[0] || null, arcs, over, cls: document.getElementById('device').className };
         });
         entry.before = await measure(); await shot('1-thread');
-        await vis('.ch-thread .ch-compose [data-chmic]').click();
+        // Where the chat's mic / send arrow is on every frame from just before the tap to 900 ms after (issue 2175).
+        const watchMic = () => page.evaluate(() => { window.__qaMic = []; const t0 = performance.now(); const f = () => { const n = [...document.querySelectorAll('.ch-thread .ch-compose [data-chmic]')].find(x => x.getClientRects().length), b = n?.getBoundingClientRect(); if (b) window.__qaMic.push({ t: Math.round(performance.now() - t0), x: Math.round(b.left), y: Math.round(b.top), v: document.getElementById('device').dataset.voice }); if (performance.now() - t0 < 900) requestAnimationFrame(f); }; f(); });
+        const micMoved = async () => { const s = await page.evaluate(() => window.__qaMic); return { frames: s.length, last: s.at(-1)?.t || 0, recordingFrames: s.filter(p => p.v === 'listen').length, moved: Math.max(...s.map(p => Math.max(Math.abs(p.x - s[0].x), Math.abs(p.y - s[0].y)))) }; };
+        const mb = await vis('.ch-thread .ch-compose [data-chmic]').boundingBox(), mx = mb.x + mb.width / 2, my = mb.y + mb.height / 2;
+        await watchMic();
+        await page.mouse.click(mx, my);
+        if (!BROKEN) { await nap(150); await page.mouse.click(mx, my); } // a ghost second tap on the same spot right after the start
         await page.waitForFunction(() => document.getElementById('voice').classList.contains('on'), null, { timeout: 8000 }); await nap(900);
+        entry.micMove = await micMoved();
         entry.recording = await measure(); await shot('2-recording');
+        if (!BROKEN) {
+          // Every painted frame counts (a loaded test machine may paint only a few): some must show the take recording.
+          assert.ok(entry.micMove.recordingFrames >= 1 && entry.micMove.last >= 600, 'the send arrow was watched for 600 ms while recording ' + JSON.stringify(entry.micMove));
+          assert.ok(entry.micMove.moved <= 4, 'the chat mic / send arrow stays under the thumb (moved ' + entry.micMove.moved + ' px over 900 ms) ' + JSON.stringify(entry.micMove));
+          assert.equal(entry.recording.voice, 'listen', 'a second tap right after the start does not send the take ' + JSON.stringify(entry.recording.voice));
+        }
         if (BROKEN) {
           assert.ok(entry.recording.over.length, 'baseline: the voice buttons overlap the message box ' + JSON.stringify(entry.recording));
         } else {
@@ -167,8 +187,52 @@ const report = { origin, web, cases: [] };
         entry.after = await measure(); await shot('3-cancelled');
         assert.ok(!entry.after.on && entry.after.arcs.length === 0, 'after Cancel no voice button remains ' + JSON.stringify(entry.after));
         assert.ok(entry.after.compose && Math.abs(entry.after.compose.b - entry.before.compose.b) <= 2, 'after Cancel the message box is where it was ' + JSON.stringify([entry.before.compose, entry.after.compose]));
+        // The Android app records in its own recorder: a stand-in bridge, then Android ends the live take (mic lost).
+        if (!BROKEN && phone) {
+          await page.evaluate(() => {
+            const S = window.__qaDev = { takes: {}, active: null, calls: [] }, bytes = n => Array.from({ length: n }, (_, i) => (i * 7) & 255);
+            const b64 = a => btoa(String.fromCharCode(...a)), chunk = (arr, off) => { if (!arr) return 'null'; const end = Math.min(off + 3000, arr.length); return JSON.stringify({ b64: b64(arr.slice(off, end)), next: end >= arr.length ? -1 : end, size: arr.length }); };
+            const meta = t => ({ id: t.id, kind: t.kind, state: t.state, ms: t.ms, via: t.via, bytes: t.data.length, mime: 'audio/aac' });
+            window.WizardOSDevice = {
+              version: () => 1, recLevel: () => 35, recPause(on) { S.calls.push('recPause:' + on); },
+              recStart(kind) { S.calls.push('recStart'); const id = 'rec-qa-' + Date.now(); S.takes[id] = { id, kind, state: 'recording', startedAt: Date.now(), data: bytes(9000) }; S.active = id; return id; },
+              recActive() { return S.active ? JSON.stringify({ id: S.active, kind: S.takes[S.active].kind, ms: Date.now() - S.takes[S.active].startedAt, paused: false, source: 'qa' }) : 'null'; },
+              recStop(id) { S.calls.push('recStop'); const t = S.takes[id]; if (!t) return 'null'; if (S.active === id) { Object.assign(t, { state: 'stopped', via: 'app', ms: Date.now() - t.startedAt }); S.active = null; } t.claimed = true; return JSON.stringify(meta(t)); },
+              recCancel(id) { S.calls.push('recCancel'); if (S.active === id) { delete S.takes[id]; S.active = null; } },
+              recClaim(id) { const t = S.takes[id]; if (!t) return 'null'; t.claimed = true; return JSON.stringify(meta(t)); },
+              recRead(id, off) { return chunk(S.takes[id]?.data, off); },
+              recDone(id) { S.calls.push('recDone'); delete S.takes[id]; },
+              recPending() { return JSON.stringify(Object.values(S.takes).filter(t => t.id !== S.active && !t.claimed).map(meta)); },
+              // Android's RecorderService: the MediaRecorder failed (mic taken away) → finishTake("stopped", "mic-lost").
+              qaMicLost() { const id = S.active, t = S.takes[id]; Object.assign(t, { state: 'stopped', via: 'mic-lost', ms: Date.now() - t.startedAt }); S.active = null; window.WosDevice.event('rec', { type: 'stopped', id }); return id; },
+            };
+          });
+          await vis('.ch-thread .ch-compose [data-chmic]').click();
+          await page.waitForFunction(() => document.getElementById('device').dataset.voice === 'listen' && window.__wos.V.native, null, { timeout: 8000 }); await nap(2500);
+          entry.nativeTake = await page.evaluate(() => window.WizardOSDevice.qaMicLost()); await nap(700);
+          entry.lost = { ...(await measure()), text: await page.locator('#txRouteText').textContent(), toast: await page.locator('#toast').textContent() };
+          await shot('4-mic-lost');
+          assert.equal(entry.lost.voice, 'paused', 'Android took the mic: the take stays paused, not idle ' + JSON.stringify(entry.lost));
+          assert.ok(entry.lost.on && entry.lost.arcs.length >= 2, 'Android took the mic: the voice buttons stay ' + JSON.stringify(entry.lost));
+          assert.match(entry.lost.text + ' ' + entry.lost.toast, /Mic interrupted · .*kept/, 'Android took the mic: a visible message says it was kept ' + JSON.stringify(entry.lost));
+          // Resume can't reopen Android's closed file: it says so and stays paused.
+          await page.locator('#arcPause').click(); await nap(500);
+          assert.equal(await page.evaluate(() => document.getElementById('device').dataset.voice), 'paused', 'Resume on a take Android closed stays paused');
+          // The chat's send arrow sends it to this thread; the voice file's name says how the take ended.
+          await vis('.ch-thread .ch-compose [data-chmic]').click();
+          await page.waitForFunction(() => document.getElementById('device').dataset.voice !== 'paused', null, { timeout: 8000 });
+          await page.waitForFunction(id => [...(window.WosOutbox?._items?.values() || [])].some(it => it.nativeId === id || it.nativeIds?.includes(id)), entry.nativeTake, { timeout: 8000 });
+          entry.sentItem = await page.evaluate(id => { const it = [...window.WosOutbox._items.values()].find(x => x.nativeId === id || x.nativeIds?.includes(id)); return { kind: it.kind, sessionId: it.sessionId, nativeVia: it.nativeVia, nativeMs: it.nativeMs, state: it.state }; }, entry.nativeTake);
+          for (let i = 0; i < 80 && !(entry.uploads || []).some(n => /\.aac$/.test(n)); i++) await nap(250);
+          entry.calls = await page.evaluate(() => window.__qaDev.calls);
+          assert.equal(entry.sentItem.kind, 'reply', 'the kept take is sent as a reply ' + JSON.stringify(entry.sentItem));
+          assert.equal(entry.sentItem.sessionId, 'qa-new', 'the kept take goes to the thread it was recorded in ' + JSON.stringify(entry.sentItem));
+          assert.equal(entry.sentItem.nativeVia, 'mic-lost', 'the outbox keeps how the take ended ' + JSON.stringify(entry.sentItem));
+          assert.ok(entry.sentItem.nativeMs >= 2000, 'the outbox keeps how long it ran ' + JSON.stringify(entry.sentItem));
+          assert.ok((entry.uploads || []).some(n => /^wizard-voice-.*Z-mic-lost-\d+ms\.aac$/.test(n)), 'the voice upload carries via and ms in its name ' + JSON.stringify(entry.uploads));
+        }
         entry.pass = true;
       } catch (e) { entry.fail = String(e.stack || e); console.error(stem, e); process.exitCode = 1; } finally { await context.close(); }
     }
-  } finally { await browser.close(); fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 1)); console.log(JSON.stringify(report.cases.map(c => ({ stem: c.stem, pass: !!c.pass, errors: c.errors, over: c.recording?.over, compose: c.recording?.compose, arcs: c.recording?.arcs, fail: c.fail && c.fail.split('\n')[0].slice(0, 300) })), null, 1)); }
+  } finally { await browser.close(); fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 1)); console.log(JSON.stringify(report.cases.map(c => ({ stem: c.stem, pass: !!c.pass, errors: c.errors, micMove: c.micMove, lost: c.lost && { voice: c.lost.voice, text: c.lost.text }, sent: c.sentItem, uploads: c.uploads, over: c.recording?.over, compose: c.recording?.compose, arcs: c.recording?.arcs, fail: c.fail && c.fail.split('\n')[0].slice(0, 300) })), null, 1)); }
 })().catch(e => { console.error(e); process.exit(1); });
