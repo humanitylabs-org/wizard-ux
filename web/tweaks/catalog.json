@@ -48,7 +48,8 @@
     "wizard/filter-menu",
     "wizard/working-in-sent",
     "wizard/link-peek",
-    "wizard/search-pull"
+    "wizard/search-pull",
+    "wizard/desktop-dials"
   ],
   "defaults": [],
   "promotedDefaults": [],
@@ -58,6 +59,9 @@
   },
   "lookOnlyOff": [],
   "bundles": {
+    "wizard/desktop-dials": [
+      "wizard/chats-messenger-view"
+    ],
     "wizard/matched-chats": [
       "wizard/tg-list-header",
       "wizard/top-tabs",
