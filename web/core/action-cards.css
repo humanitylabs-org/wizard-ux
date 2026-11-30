@@ -39,8 +39,7 @@ html:root .msg.a .ch-rb .ch-rb-btn { min-height: 40px; max-width: 100%; padding:
 html:root .msg.a .ch-rb .ch-rb-btn.on { background: var(--wz-accent); border-color: var(--wz-accent); color: var(--wz-on-accent, var(--wz-text)); font-weight: 600; }
 html:root .msg.a .ch-rb .ch-rb-btn.dim { opacity: .5; }
 html:root .msg.a .ch-rb .ch-rb-btn:disabled { cursor: default; }
-/* Issue 2149: the press shows while the finger is down, and a tap on its way stays busy until the outbox has it. */
-html:root .msg.a .ch-rb .ch-rb-btn:not(:disabled):active { transform: scale(.96); border-color: var(--wz-accent); }
+/* Issue 2149: a tap on its way stays busy until the outbox has it (the press itself: issue 2150 rule below). */
 html:root .msg.a .ch-rb .ch-rb-btn[aria-busy="true"] { cursor: progress; animation: ch-rb-busy 900ms ease-in-out infinite alternate; }
 @keyframes ch-rb-busy { from { opacity: 1; } to { opacity: .72; } }
 @media (prefers-reduced-motion: reduce) { html:root .msg.a .ch-rb .ch-rb-btn { transition: none; } html:root .msg.a .ch-rb .ch-rb-btn[aria-busy="true"] { animation: none; opacity: .8; } }
@@ -48,3 +47,5 @@ html:root .msg.a .ch-rb .ch-rb-btn:focus-visible { outline: 2px solid var(--wz-a
 html:root .ch-taps { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 html:root .ch-taps .ch-rb-at { padding: 0; border: 0; font-weight: 500; color: var(--wz-text-muted, var(--ink-3)); }
 html:root .msg.u.ch-taps-pending { align-self: center; display: flex; flex-direction: column; align-items: center; background: none; }
+/* Pressed on the press itself (wizard-ux issue 2150): every button here sends to the agent. */
+html:root .msg.a :is(.ch-act .ch-act-btn, .ch-choices button, .ch-rb .ch-rb-btn):not(:disabled):active { transform: scale(.96); border-color: var(--wz-accent); }

@@ -51,7 +51,8 @@
     "wizard/search-pull",
     "wizard/os-check-updates",
     "wizard/search-icon",
-    "wizard/ai-chats"
+    "wizard/ai-chats",
+    "wizard/desktop-dials"
   ],
   "defaults": [],
   "promotedDefaults": [],
@@ -61,6 +62,9 @@
   },
   "lookOnlyOff": [],
   "bundles": {
+    "wizard/desktop-dials": [
+      "wizard/chats-messenger-view"
+    ],
     "wizard/matched-chats": [
       "wizard/tg-list-header",
       "wizard/top-tabs",

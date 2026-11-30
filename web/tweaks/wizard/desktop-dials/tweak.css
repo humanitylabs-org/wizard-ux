@@ -1,0 +1,70 @@
+/* Dock position and pinned chats (wizard-ux issue 2147): core/experience.js marks html[data-dock] (top, bottom, left,
+ * right) and html[data-pinned]; desktop/desktop-twin.js draws the pinned columns (the Chats + Messenger engine, worn
+ * through this switch's bundle). Top is the Desks bar as it is. */
+html[data-tweaks~="wizard/desktop-dials"][data-shell="desktop"] { --dock-w: 52px; }
+
+/* Bottom: a dock along the bottom edge, like macOS. */
+html[data-tweaks~="wizard/desktop-dials"][data-shell="desktop"][data-dock="bottom"] .bar { inset: auto 0 0 0; border-bottom: 0; border-top: 1px solid rgba(205, 190, 255, .08); }
+html[data-tweaks~="wizard/desktop-dials"][data-shell="desktop"][data-dock="bottom"] .stage { inset: 0 0 var(--bar-h) 0; }
+
+/* Left / right: a rail down the side; desks, then the clock, then the buttons, one above the other. */
+html[data-tweaks~="wizard/desktop-dials"][data-shell="desktop"]:is([data-dock="left"], [data-dock="right"]) .bar { inset: 0 auto 0 0; width: var(--dock-w); height: auto; grid-template-columns: none; grid-template-rows: 1fr auto 1fr; justify-items: center; align-items: stretch; padding: 8px 0; border-bottom: 0; border-right: 1px solid rgba(205, 190, 255, .08); }
+html[data-tweaks~="wizard/desktop-dials"][data-shell="desktop"][data-dock="right"] .bar { inset: 0 0 0 auto; border-right: 0; border-left: 1px solid rgba(205, 190, 255, .08); }
+html[data-tweaks~="wizard/desktop-dials"][data-shell="desktop"]:is([data-dock="left"], [data-dock="right"]) :is(.bar-l, .bar-r, .ws-list, .bar-c, .status) { flex-direction: column; }
+html[data-tweaks~="wizard/desktop-dials"][data-shell="desktop"]:is([data-dock="left"], [data-dock="right"]) .bar-l { justify-content: flex-start; align-self: start; min-height: 0; overflow-y: auto; scrollbar-width: none; }
+html[data-tweaks~="wizard/desktop-dials"][data-shell="desktop"]:is([data-dock="left"], [data-dock="right"]) .bar-r { justify-content: flex-end; align-self: end; }
+html[data-tweaks~="wizard/desktop-dials"][data-shell="desktop"]:is([data-dock="left"], [data-dock="right"]) .status { height: auto; padding: 6px 0; gap: 6px; }
+html[data-tweaks~="wizard/desktop-dials"][data-shell="desktop"]:is([data-dock="left"], [data-dock="right"]) .clock { width: calc(var(--dock-w) - 6px); padding: 6px 0; white-space: normal; text-align: center; font-size: 11px; line-height: 1.25; }
+html[data-tweaks~="wizard/desktop-dials"][data-shell="desktop"][data-dock="left"] .stage { inset: 0 0 0 var(--dock-w); }
+html[data-tweaks~="wizard/desktop-dials"][data-shell="desktop"][data-dock="right"] .stage { inset: 0 var(--dock-w) 0 0; }
+
+/* A narrow window (desktop.css makes #bar a scrolling row under 700 px): a side dock stays a rail. */
+@media (max-width: 700px) {
+  html[data-tweaks~="wizard/desktop-dials"][data-shell="desktop"]:is([data-dock="left"], [data-dock="right"]) #bar { display: grid; overflow: visible; gap: 0; }
+  html[data-tweaks~="wizard/desktop-dials"][data-shell="desktop"]:is([data-dock="left"], [data-dock="right"]) #bar .bar-r { margin-left: 0; }
+}
+/* Desktop full screen hides the dock wherever it is: the app takes the whole window. */
+html[data-tweaks~="wizard/desktop-dials"][data-shell="desktop"] body.desktop-fullscreen #stage { inset: 0; }
+
+/* Wizard for Mac: its window buttons sit top-left, and the real macOS dock is at the bottom. Away from the top, a thin
+ * strip keeps the window draggable and clear of the buttons; the bottom dock hides until the pointer reaches it. */
+html[data-tweaks~="wizard/desktop-dials"][data-shell="desktop"][data-native-chrome="mac"]:is([data-dock="bottom"], [data-dock="left"], [data-dock="right"]) .bar { padding-left: 0; }
+html[data-tweaks~="wizard/desktop-dials"][data-shell="desktop"][data-native-chrome="mac"]:is([data-dock="bottom"], [data-dock="left"], [data-dock="right"]) .stage { top: 28px; }
+html[data-tweaks~="wizard/desktop-dials"][data-shell="desktop"][data-native-chrome="mac"]:is([data-dock="bottom"], [data-dock="left"], [data-dock="right"]) body::before { content: ''; position: fixed; inset: 0 0 auto 0; height: 28px; z-index: 29; -webkit-app-region: drag; }
+html[data-tweaks~="wizard/desktop-dials"][data-shell="desktop"][data-native-chrome="mac"][data-dock="left"] .bar { padding-top: 36px; }
+html[data-tweaks~="wizard/desktop-dials"][data-shell="desktop"][data-native-chrome="mac"][data-dock="bottom"] .bar { transform: translateY(calc(100% - 6px)); transition: transform 180ms ease 300ms, opacity 180ms ease 300ms; opacity: .01; }
+html[data-tweaks~="wizard/desktop-dials"][data-shell="desktop"][data-native-chrome="mac"][data-dock="bottom"] .bar:is(:hover, :focus-within) { transform: none; opacity: 1; transition-delay: 0ms; }
+html[data-tweaks~="wizard/desktop-dials"][data-shell="desktop"][data-native-chrome="mac"][data-dock="bottom"] .stage { bottom: 6px; }
+
+/* Dragging the dock: the edge it will go to lights up. */
+html[data-tweaks~="wizard/desktop-dials"][data-shell="desktop"][data-dock-dragging] { cursor: grabbing; user-select: none; }
+html[data-tweaks~="wizard/desktop-dials"][data-shell="desktop"][data-dock-dragging] iframe { pointer-events: none !important; }
+html[data-tweaks~="wizard/desktop-dials"][data-shell="desktop"][data-dock-dragging] body::after { content: ''; position: fixed; z-index: 2147483000; pointer-events: none; border-radius: 10px; background: color-mix(in srgb, var(--violet-2, #a78bfa) 28%, transparent); outline: 2px solid var(--violet-2, #a78bfa); }
+html[data-tweaks~="wizard/desktop-dials"][data-shell="desktop"][data-dock-dragging][data-dock-drop="top"] body::after { inset: 4px 4px auto 4px; height: 40px; }
+html[data-tweaks~="wizard/desktop-dials"][data-shell="desktop"][data-dock-dragging][data-dock-drop="bottom"] body::after { inset: auto 4px 4px 4px; height: 40px; }
+html[data-tweaks~="wizard/desktop-dials"][data-shell="desktop"][data-dock-dragging][data-dock-drop="left"] body::after { inset: 4px auto 4px 4px; width: 56px; }
+html[data-tweaks~="wizard/desktop-dials"][data-shell="desktop"][data-dock-dragging][data-dock-drop="right"] body::after { inset: 4px 4px 4px auto; width: 56px; }
+
+/* Pinned, never docked: a desk holding only pinned things leaves the dock. */
+html[data-tweaks~="wizard/desktop-dials"][data-shell="desktop"] #wsList .ws[data-pinned-desk] { display: none; }
+
+/* A pinned AI chats column wide enough shows its list beside the open chat (the AI apps shape). */
+html[data-tweaks~="wizard/desktop-dials"][data-tweaks~="wizard/chats-messenger-view"][data-twin-panels][data-shell="desktop"] #twinLayer > .win.twin.twin-wide:not(.twin-full) .dchats > :is(.pane-list, .pane-main, .pane-split) { display: block !important; }
+html[data-tweaks~="wizard/desktop-dials"][data-tweaks~="wizard/chats-messenger-view"][data-twin-panels][data-shell="desktop"] #twinLayer > .win.twin.twin-wide:not(.twin-full) .dchats > .pane-list { flex: 0 0 min(42%, 340px) !important; border-right: 1px solid var(--line, rgba(205, 190, 255, .1)); }
+html[data-tweaks~="wizard/desktop-dials"][data-tweaks~="wizard/chats-messenger-view"][data-twin-panels][data-shell="desktop"] #twinLayer > .win.twin.twin-wide:not(.twin-full) .dchats .pane-main .ch-back { display: none !important; }
+
+/* A folded side: a thin rail with its icon and name; a click (or ⌥L / ⌥R) opens it again at its kept width. */
+html[data-tweaks~="wizard/desktop-dials"][data-tweaks~="wizard/chats-messenger-view"][data-twin-panels][data-shell="desktop"] #twinLayer > .win.twin.twin-fold { cursor: pointer; }
+html[data-tweaks~="wizard/desktop-dials"][data-tweaks~="wizard/chats-messenger-view"][data-twin-panels][data-shell="desktop"] #twinLayer > .win.twin.twin-fold > .wbody { display: none; }
+html[data-tweaks~="wizard/desktop-dials"][data-tweaks~="wizard/chats-messenger-view"][data-twin-panels][data-shell="desktop"] #twinLayer > .win.twin.twin-fold > .wbar { flex: 1; height: auto; min-height: 0; flex-direction: column; justify-content: flex-start; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 0; cursor: pointer; }
+html[data-tweaks~="wizard/desktop-dials"][data-tweaks~="wizard/chats-messenger-view"][data-twin-panels][data-shell="desktop"] #twinLayer > .win.twin.twin-fold > .wbar .t { flex: 0 1 auto; writing-mode: vertical-rl; transform: rotate(180deg); }
+html[data-tweaks~="wizard/desktop-dials"][data-tweaks~="wizard/chats-messenger-view"][data-twin-panels][data-shell="desktop"] #twinLayer > .win.twin.twin-fold > .wbar [data-wact="twin-full"] { display: none; }
+html[data-tweaks~="wizard/desktop-dials"][data-tweaks~="wizard/chats-messenger-view"][data-twin-panels][data-shell="desktop"] #twinLayer .wbar > [data-wact="twin-fold"] svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+html[data-tweaks~="wizard/desktop-dials"][data-tweaks~="wizard/chats-messenger-view"][data-twin-panels][data-shell="desktop"] #twinLayer > .win.twin { transition: width 160ms ease; }
+/* A borderless skin frame shows no title-bar buttons of its own: Fold sits left of Full width, like it. */
+html[data-tweaks~="wizard/desktop-dials"][data-tweaks~="wizard/chats-messenger-view"][data-twin-panels][data-shell="desktop"][data-skin-frame="borderless"] #twinLayer .wbar > [data-wact="twin-fold"] { position: absolute; top: 0; right: calc(var(--sf-padding, 16px) + 44px); display: grid; place-items: center; min-width: 44px; width: 44px; height: 44px; border-radius: 50%; color: var(--ink-2); background: transparent; }
+html[data-tweaks~="wizard/desktop-dials"][data-tweaks~="wizard/chats-messenger-view"][data-twin-panels][data-shell="desktop"][data-skin-frame="borderless"] #twinLayer .wbar > [data-wact="twin-fold"]:hover { color: var(--ink); background: var(--glass-2); }
+html[data-tweaks~="wizard/desktop-dials"][data-tweaks~="wizard/chats-messenger-view"][data-twin-panels][data-shell="desktop"][data-skin-frame="borderless"] #twinLayer .wbar > [data-wact="twin-fold"]:focus-visible { outline: 2px solid var(--violet-2); outline-offset: -3px; }
+html[data-tweaks~="wizard/desktop-dials"][data-tweaks~="wizard/chats-messenger-view"][data-twin-panels][data-shell="desktop"][data-skin-frame="borderless"] #twinLayer .wbar.twin-bar { padding-right: calc(96px + var(--sf-padding, 16px)); }
+html[data-tweaks~="wizard/desktop-dials"][data-tweaks~="wizard/chats-messenger-view"][data-twin-panels][data-shell="desktop"][data-skin-frame="borderless"] #twinLayer > .win.twin.twin-fold > .wbar.twin-bar { padding: 12px 0; }
+html[data-tweaks~="wizard/desktop-dials"][data-tweaks~="wizard/chats-messenger-view"][data-twin-panels][data-shell="desktop"][data-skin-frame="borderless"] #twinLayer > .win.twin.twin-fold > .wbar > [data-wact="twin-fold"] { position: static; }
