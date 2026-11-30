@@ -66,20 +66,26 @@ window.WizCore.chatsParts.inboxrows = function ({ actMark, actNeeds, actUnread, 
     return e.s;
   }
   // Does this record still wait on him: its thread is not archived or snoozed (a check waits on him too, issue 1977).
-  // Hidden while its thread's first read is out.
-  function ibRecWaits(r) {
+  // Hidden while its thread's first read is out. 'sent': the owner's Didn't need me on the thread's last agent reply
+  // (wizard-ux issue 2200, switch wizard/attention-votes with Smart inbox: placeVote, the rule the thread rows use) takes
+  // it out of Inbox into Sent, until he takes the vote back or the agent replies again. The record itself is untouched.
+  function ibRecPlace(r) {
     const s = ibThreadOf(r.thread);
-    if (s === undefined) return false;
-    if (!s) return true;
-    // Snoozed: the box's snooze record (this device or another) is newer than what this copy of the thread knows.
-    const d = LIVE.dispositionOf?.(s), v = d ? { ...s, deferred: !!d.deferred, deferredAt: d.deferred ? d.updatedAt : s.deferredAt } : s;
-    if (s.archived || window.WizChatsListModel?.deferred?.(v)) return false;
-    return true;
+    if (s === undefined) return '';
+    if (s) {
+      // Snoozed: the box's snooze record (this device or another) is newer than what this copy of the thread knows.
+      const d = LIVE.dispositionOf?.(s), v = d ? { ...s, deferred: !!d.deferred, deferredAt: d.deferred ? d.updatedAt : s.deferredAt } : s;
+      if (s.archived || window.WizChatsListModel?.deferred?.(v)) return '';
+    }
+    let voted = ''; try { voted = window.WizCore?.attentionVotes?.placeVote?.(s || { id: r.thread }) || ''; } catch (_) {}
+    return voted === 'sent' ? 'sent' : 'inbox';
   }
-  // The box's waiting background tasks for this list's agent whose thread is not a row already.
-  function ibRecs(w, rows) {
+  const ibRecWaits = r => ibRecPlace(r) === 'inbox';
+  // The box's waiting background tasks for this list's agent whose thread is not a row already (`place` 'sent': the
+  // ones a vote moved to Sent instead).
+  function ibRecs(w, rows, place = 'inbox') {
     const listed = new Set((rows || []).filter(s => !s.hidden).map(s => s.id));
-    return (LIVE.agentInbox?.needs?.(winAgent(w) || 'hermes') || []).filter(r => !listed.has(r.thread) && ibRecWaits(r));
+    return (LIVE.agentInbox?.needs?.(winAgent(w) || 'hermes') || []).filter(r => !listed.has(r.thread) && ibRecPlace(r) === place);
   }
   /* A task row whose thread was just archived or snoozed (from inside it, another device, the agent) leaves every drawn
    * Inbox at once, as the row's own Archive does. The row tapped to open the thread may still hold focus in a list that
@@ -103,7 +109,7 @@ window.WizCore.chatsParts.inboxrows = function ({ actMark, actNeeds, actUnread, 
   } catch (_) {}
   // The shell's count and badges (core/chats-ready.js) read the same rule.
   // (Guarded: tests run slices of createChats in a bare vm without window.)
-  try { window.WizCore.inboxRowsFacts = () => ({ ...ibFacts(), extra: rows => ibRecs({}, rows).length, recs: rows => ibRecs({}, rows) }); } catch (_) {}
+  try { window.WizCore.inboxRowsFacts = () => ({ ...ibFacts(), extra: rows => ibRecs({}, rows).length, recs: rows => ibRecs({}, rows), sentRecs: rows => ibRecs({}, rows, 'sent') }); } catch (_) {}
   const ibSig = ag => `<span class="ch-ib-av ch-ib-ag" aria-hidden="true">${AGS()?.sigil?.(agentRec(ag)) || ''}</span>`;
   /* One agent, no name on every row (wizard-ux issue 2079, switch wizard/single-agent-names, off by default): when the
    * owner has only one agent, a row's sender line would say that agent's name on every row, so it is left out and the
@@ -234,10 +240,11 @@ window.WizCore.chatsParts.inboxrows = function ({ actMark, actNeeds, actUnread, 
       line: (LIVE.archiveBack?.(s) ? `<em class="ch-ib-back" data-archive-back>Back: ${esc(f.from || agentName(rowAgent(s) === (AGS()?.defaultId?.() || 'hermes') ? '' : rowAgent(s)) || 'Wizard')} wrote</em> ` : '') + (typeof draftTag === 'function' ? draftTag(s) : '') + esc(clip((att?.why) || ibLine(s), 160)),
       after: `<button type="button" class="ch-ib-arch" data-chibarch="${esc(s.id)}" aria-label="Archive: ${esc(s.title || 'New chat')}" title="Archive">${IB_ARCH_SVG}</button>`, cur: !!chatVars.rowCur && chatVars.rowCur === s.id });
   }
-  function ibRecRow(r) {
-    return ibRow({ key: `ibrec:${esc(r.id)}`, cls: ' needs', open: `data-chrunopen="${esc(r.thread)}"`, tip: 'Open thread', av: ibAvOn() ? ibSubjectAv({ id: r.thread, title: r.title, preview: r.ask }) : ibSig(r.agent),
+  // `sent`: the row as Sent draws it (wizard-ux issue 2200: a vote moved its thread there), not marked as waiting.
+  function ibRecRow(r, sent = false) {
+    return ibRow({ key: sent ? `sent:${esc(r.thread)}` : `ibrec:${esc(r.id)}`, wrap: sent ? ' ch-st-wrap' : '', cls: sent ? ' ch-st-row' : ' needs', open: `data-chrunopen="${esc(r.thread)}"`, tip: 'Open thread', av: ibAvOn() ? ibSubjectAv({ id: r.thread, title: r.title, preview: r.ask }) : ibSig(r.agent),
       from: esc(ibAgentFrom(r.agent)), time: esc(r.updatedAt ? ago(new Date(r.updatedAt).toISOString()) : ''),
-      title: esc(r.title || 'Background task'), mark: ibMark('needs'), line: `${r.failed ? '<em class="att failed">Failed:</em> ' : ''}${esc(clip(r.ask || '', 160))}`,
+      title: esc(r.title || 'Background task'), mark: sent ? '' : ibMark('needs'), line: `${r.failed ? '<em class="att failed">Failed:</em> ' : ''}${esc(clip(r.ask || '', 160))}`,
       after: `<button type="button" class="ch-ib-arch" data-chibrec="${esc(r.id)}" aria-label="Archive: ${esc(r.title || 'Background task')}" title="Archive">${IB_ARCH_SVG}</button>` });
   }
   /* Plain alert rows (wizard-ux issue 1941, on for everyone since James's yes, 27 Nov 2026: "they
@@ -401,5 +408,5 @@ window.WizCore.chatsParts.inboxrows = function ({ actMark, actNeeds, actUnread, 
   function inboxRowsFacts() { return ibFacts(); }
   // The row menu's word for a thread's pin (core/chats.js openRowSheet): Pin to top while the switch is on.
   function ibPinWord(pinned) { return pinned ? 'Unpin' : 'Pin to top'; }
-  return { archivedRowsBody, ibMark, ibPinWord, ibRow, ibTagFace, ibThreadRow, inboxRowsBody, inboxRowsClick, inboxRowsFacts };
+  return { archivedRowsBody, ibMark, ibPinWord, ibRecRow, ibRow, ibTagFace, ibThreadRow, inboxRowsBody, inboxRowsClick, inboxRowsFacts };
 };

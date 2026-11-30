@@ -77,7 +77,7 @@ window.WizCore.rowFit = window.WizCore.rowFit || (() => {
   }
   return Object.freeze({ on, fit, open, close, isOpen: () => !!menu });
 })();
-window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, CH, CHAN_AGENT, CHAN_VIEW_KEY, chanAgentsList, chanAt, chanElsewhere, chanFace, chanGenAgent, chanNeeds, chanNewCount, channelsFor, chanOpen, chanSide, chanUnreadN, chatsBack, chatVars, clip, closeRowSheet, elOf, esc, H, ibMark, ibRow, ibTagFace, ibThreadRow, inChannel, LIVE, openChannel, openChat, owner, renderChatList, rerenderList, rowAgent, setFocus, toast, W, winAgent }) {
+window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, CH, CHAN_AGENT, CHAN_VIEW_KEY, chanAgentsList, chanAt, chanElsewhere, chanFace, chanGenAgent, chanNeeds, chanNewCount, channelsFor, chanOpen, chanSide, chanUnreadN, chatsBack, chatVars, clip, closeRowSheet, elOf, esc, H, ibMark, ibRecRow, ibRow, ibTagFace, ibThreadRow, inChannel, LIVE, openChannel, openChat, owner, renderChatList, rerenderList, rowAgent, setFocus, toast, W, winAgent }) {
   /* The main agent's Chats list gets three tabs at the bottom: Inbox, Tags (the Channels view) and Sent. Sent lists the
    * threads the owner sent into, one row per thread (Sent as threads below), from the box's Sent log (LIVE.sentLog:
    * GET /wizard/v1/sent). A tap opens the thread; the row's actions sheet holds his sends and the two routing
@@ -269,7 +269,14 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
     const restOf = ids => { const rows = (LIVE.sessionsFor ? LIVE.sessionsFor('') : LIVE.unified?.() || []).filter(x => x && !x.hidden); return M.sentRest(rows, ids, new Set(groups.map(g => g.thread).filter(Boolean)), { ...facts, held: x => !!globalThis.WizReach?.restartHeld?.(x) }); };
     const sort = list => list.sort((a, b) => b.at - a.at || (a.key < b.key ? -1 : 1));
     if (!smartOn() || !M.sentRest || !ids) return workInSentOn() && M.sentRest ? sort([...groups, ...restOf(ids).filter(g => g.working)]) : groups;
-    return sort([...groups, ...restOf(ids)]);
+    // Wizard-ux issue 2200: a waiting task whose thread (a hidden worker, no row of its own) the owner voted Didn't need
+    // me is here instead of Inbox, drawn as its task row, until the vote is taken back or the agent replies again.
+    const taken = new Set(groups.map(g => g.thread).filter(Boolean)), voted = [];
+    try {
+      const rows = (LIVE.sessionsFor ? LIVE.sessionsFor('') : LIVE.unified?.() || []).filter(x => x && !x.hidden);
+      for (const r of window.WizCore.inboxRowsFacts?.()?.sentRecs?.(rows) || []) if (!taken.has(r.thread)) { taken.add(r.thread); voted.push({ key: r.thread, thread: r.thread, record: r.id, rec: r, sends: [], session: null, at: Number(r.updatedAt) || 0, working: false }); }
+    } catch (_) {}
+    return sort([...groups, ...restOf(ids), ...voted]);
   }
   // A thread's title when its row isn't loaded: its hidden worker's, else its task record's, else his words.
   function stTitle(g) {
@@ -277,6 +284,7 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
     return g.session?.title || rec?.title || srFirst(g.sends[0]) || 'New chat';
   }
   function stRow(g) {
+    if (g.rec && typeof ibRecRow === 'function') return ibRecRow(g.rec, true);
     const s = g.session;
     if (s && !s.hidden && typeof ibThreadRow === 'function') return ibThreadRow(s, 0, { key: g.key, working: g.working });
     // A thread with no Sent row (Smart inbox, issue 1883) opens itself.
