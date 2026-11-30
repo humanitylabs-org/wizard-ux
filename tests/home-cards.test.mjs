@@ -106,6 +106,26 @@ test('no Pages on the box (403): the pins stay on this device and nothing loops'
   assert.deepEqual(box.log, ['GET'], 'one read, then this device only');
 });
 
+test('a save that cannot reach the box (5xx, offline) is kept, tried again later and survives a reload', async () => {
+  const box = pagesBox(), mem = new Map(), waits = [];
+  const storage = { getItem: k => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)) };
+  let down = true;
+  const req = (url, init = {}) => down && init.method === 'PUT' ? Promise.resolve({ ok: false, status: 503, json: async () => ({ error: 'unavailable' }) }) : box.req(url, init);
+  const a = cardsModule().store({ req, storage, wait: (fn, ms) => { waits.push(ms); return 0; } });
+  a.pin('backups'); waits.length = 0; await a.save();
+  assert.equal(box.text, null, 'nothing reached the box');
+  assert.equal(waits.length, 1, 'another try is scheduled'); assert.ok(waits[0] >= 5000);
+  assert.deepEqual([...a.pins()], ['ai', 'storage', 'backups'], 'the change stays on this device');
+  // The page reloads before the box is back: the change is still there and goes out on its own.
+  const waits2 = [];
+  const b = cardsModule().store({ req: box.req, storage, wait: (fn, ms) => { waits2.push([fn, ms]); return 0; } });
+  assert.deepEqual([...b.pins()], ['ai', 'storage', 'backups']);
+  assert.equal(waits2.length, 1, 'a reload sends what was left'); await waits2[0][0]();
+  assert.deepEqual(box.pins(), ['ai', 'storage', 'backups']);
+  assert.equal(JSON.parse(mem.get('wos.home-cards.v1')).ops, undefined, 'nothing left to send');
+  down = false;
+});
+
 /* ---------- Settings with the switch on and off (the real settings.js) ---------- */
 function settings({ on = true, android = false, shell = 'phone' } = {}) {
   const pins = ['ai', 'storage'];

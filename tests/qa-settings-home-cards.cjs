@@ -116,6 +116,12 @@ const shot=(pg,name)=>out?pg.screenshot({path:path.join(out,name+'.png')}):null;
    r.settings_open_after_drag=await pg.evaluate(()=>!!document.querySelector('.st-root .st-page:not([hidden])')?.getClientRects().length&&!!window.__wos?.sheet);
    assert.deepEqual(JSON.parse(box.text).pins,['backups','ai','storage'],`${label}: order saved on the box`);
    await shot(pg,`${label.replace(' ','-')}-on-reordered`);
+   // Dropping the second card on the right half of the first leaves it second (never sent to the end).
+   {const a=await box_('ai'),b=await box_('backups');
+    await pg.mouse.move(a.x+a.width/2,a.y+a.height/2);await pg.mouse.down();await pg.waitForTimeout(650);
+    for(let i=1;i<=8;i++){await pg.mouse.move(a.x+a.width/2+(b.x+b.width*0.8-a.x-a.width/2)*i/8,a.y+a.height/2+(b.y+b.height/2-a.y-a.height/2)*i/8);await pg.waitForTimeout(30);}
+    await pg.mouse.up();await pg.waitForTimeout(1200);
+    r.rightHalf=await cards(pg);assert.deepEqual(r.rightHalf,['backups','ai','storage'],`${label}: a drop just after itself keeps the order`);}
    // A tap opens its page
    await pg.locator('[data-hc-host] [data-hc-card="storage"] [data-hc-open]').filter({visible:true}).click();await pg.waitForTimeout(800);
    r.opened=await pg.evaluate(()=>[...document.querySelectorAll('.st-page-head h3')].filter(h=>h.getClientRects().length).map(h=>h.textContent));

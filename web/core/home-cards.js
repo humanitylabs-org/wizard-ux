@@ -43,11 +43,16 @@
     return out;
   }
   function store({ req = (...a) => window.fetch(...a), storage = (() => { try { return window.localStorage; } catch (_) { return null; } })(), changed = () => {}, wait = (fn, ms) => setTimeout(fn, ms) } = {}) {
-    const P = { box: null, known: false, gone: false, version: null, ops: [], busy: false, reading: null, at: 0, timer: null };
-    const cached = () => { try { const v = JSON.parse(storage?.getItem(LOCAL) || 'null'); return Array.isArray(v?.pins) ? clean(v.pins) : null; } catch (_) { return null; } };
+    const P = { box: null, known: false, gone: false, version: null, ops: [], busy: false, reading: null, at: 0, timer: null, retry: 0 };
+    const saved = () => { try { return JSON.parse(storage?.getItem(LOCAL) || 'null') || null; } catch (_) { return null; } };
+    const cached = () => { const v = saved(); return Array.isArray(v?.pins) ? clean(v.pins) : null; };
     const base = () => P.known ? (P.box || DEFAULT.slice()) : (cached() || DEFAULT.slice());
     const pins = () => P.ops.reduce(apply, base());
-    const keep = () => { try { storage?.setItem(LOCAL, JSON.stringify({ pins: pins() })); } catch (_) {} };
+    // The device's copy and the changes not on the box yet: a reload (or going offline) keeps them, and sends them later.
+    const keep = () => { try { storage?.setItem(LOCAL, JSON.stringify({ pins: pins(), ...(P.ops.length && !P.gone ? { ops: P.ops } : {}) })); } catch (_) {} };
+    { const v = saved(); if (Array.isArray(v?.ops)) P.ops = v.ops.filter(o => o && ['pin', 'unpin', 'move'].includes(o.op) && ID.test(o.id)).map(o => ({ op: o.op, id: o.id, ...(o.op === 'move' ? { before: ID.test(o.before || '') ? o.before : '' } : {}) })).slice(0, 64); }
+    // A save that could not reach the box (offline, a 5xx) tries again, waiting longer each time (up to 5 minutes).
+    const again = () => { if (!P.ops.length || P.gone) return; clearTimeout(P.timer); P.timer = wait(save, Math.min(300000, 5000 * 2 ** Math.min(P.retry++, 6))); };
     async function read(force = false) {
       if (P.gone) return;
       if (P.reading) return P.reading;
@@ -73,18 +78,19 @@
       try {
         for (let i = 0; i < 5 && P.ops.length; i++) {
           if (i === 0 || !P.known) await read(true);
-          if (P.gone || !P.known) return;   // no Pages: kept on this device; offline: kept, sent with the next change
+          if (P.gone) { keep(); return; }   // no Pages: kept on this device
+          if (!P.known) { again(); return; }   // offline: kept, sent again shortly
           const sent = P.ops.slice(), next = sent.reduce(apply, P.box || DEFAULT.slice());
           const text = JSON.stringify({ version: 1, pins: next, updated: new Date().toISOString() }, null, 1) + '\n';
           const r = await req(PATH, { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, version: P.version }) });
           const j = await r.json().catch(() => null);
-          if (r.ok && typeof j?.version === 'string') { P.box = next; P.version = j.version; P.ops = P.ops.slice(sent.length); P.at = Date.now(); keep(); continue; }
+          if (r.ok && typeof j?.version === 'string') { P.box = next; P.version = j.version; P.ops = P.ops.slice(sent.length); P.at = Date.now(); P.retry = 0; keep(); continue; }
           // Stale: the newer copy comes back with the 409; the same operations go again on top of it.
           if (r.status === 409 && j?.current && typeof j.current === 'object') { P.box = j.current.exists ? parse(j.current.text) : null; P.version = typeof j.current.version === 'string' ? j.current.version : null; continue; }
-          if (r.status === 404 || r.status === 403) { P.gone = true; keep(); }
-          return;
+          if (r.status === 404 || r.status === 403) { P.gone = true; keep(); return; }
+          again(); return;   // a 5xx or anything else: kept, sent again shortly
         }
-      } catch (_) { /* offline: kept, sent with the next change */ } finally { P.busy = false; }
+      } catch (_) { again(); /* offline: kept, sent again shortly */ } finally { P.busy = false; }
     }
     function change(op) {
       const before = JSON.stringify(pins());
@@ -93,6 +99,7 @@
       clearTimeout(P.timer); P.timer = wait(save, 300);
       return pins();
     }
+    if (P.ops.length) P.timer = wait(save, 1000);   // changes a reload left behind
     return {
       pins, read, save, state: P,
       toggle: id => change({ op: pins().includes(id) ? 'unpin' : 'pin', id }),
@@ -266,7 +273,12 @@
     card.style.transform = `translate(${dx}px, ${dy}px)`;
     const over = [...(grid?.querySelectorAll('[data-hc-card]') || [])].filter(c => c !== card).find(c => { const r = c.getBoundingClientRect(); return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; });
     grid?.querySelectorAll('.is-target').forEach(c => c.classList.remove('is-target'));
-    if (over) { over.classList.add('is-target'); const r = over.getBoundingClientRect(), after = e.clientX > r.left + r.width / 2; d.target = after ? over.nextElementSibling?.dataset?.hcCard || '' : over.dataset.hcCard; d.over = over.dataset.hcCard; }
+    if (over) {
+      over.classList.add('is-target');
+      const r = over.getBoundingClientRect(), after = e.clientX > r.left + r.width / 2;
+      let next = over.nextElementSibling; if (next === card) next = next.nextElementSibling;   // never "before itself"
+      d.target = after ? next?.dataset?.hcCard || '' : over.dataset.hcCard; d.over = over.dataset.hcCard;
+    }
   }, { capture: true, passive: false });
   // While a card is held, the page must not scroll or swipe under it (touch moves are not passive here for that).
   window.addEventListener('touchmove', e => { if (drag?.picked) e.preventDefault(); }, { capture: true, passive: false });
