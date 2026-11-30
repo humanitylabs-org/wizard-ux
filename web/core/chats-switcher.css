@@ -38,8 +38,8 @@ html:root .cs-grid {
 html:root .cs-grid::-webkit-scrollbar { display: none; }
 /* More below (app-chatsswitch.js csCue): the peeking row fades out; the line under the grid stays. */
 html:root .cs-sheet:not(.cs-pop) .cs-grid.cs-more {
-  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 34px), transparent calc(100% - 1px), #000 calc(100% - 1px));
-  mask-image: linear-gradient(to bottom, #000 calc(100% - 34px), transparent calc(100% - 1px), #000 calc(100% - 1px));
+  -webkit-mask-image: linear-gradient(to bottom, black calc(100% - 34px), transparent calc(100% - 1px), black calc(100% - 1px));
+  mask-image: linear-gradient(to bottom, black calc(100% - 34px), transparent calc(100% - 1px), black calc(100% - 1px));
 }
 html:root .cs-tile {
   position: relative; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; padding: 6px 4px; margin: 0;
