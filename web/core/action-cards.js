@@ -178,15 +178,18 @@
   /* ---- Tap-to-answer buttons inside a reply (wizard-ux issue 1889, on for everyone) ----
    * The agent writes [WIZARD_BUTTONS_V1]{"group","buttons":[{"id","label"}]} lines (core/chat-kit.js buttonGroups);
    * the reply draws each group's buttons where its line sits. A tap marks the button picked on the tap frame (the
-   * group's others dim) and joins this thread's batch; RB_BATCH_MS after the last tap the batch goes as ONE ordinary
+   * group's others dim) and joins this thread's batch. When no other group of that reply is still open the batch goes
+   * on the tap frame (issue 2149: no fixed wait); while one is, RB_BATCH_MS after the last tap. The batch goes as ONE ordinary
    * owner message through the thread's own send path (the outbox: retries, routed agents, steering a running reply),
    * readable "Tapped Done · Workout" lines plus [WIZARD_TAPS_V1]{"taps":[{thread,message,group,button,label}]}. The
    * thread draws that message as a machine line (core/chats-attach.js). What is picked is read back from the thread's
    * own history (so a reload and every other device see it) plus this device's taps not landed yet; a group can be
-   * changed until the agent has replied after its tap. */
-  const RB_BATCH_MS = 3000, RB_MAX_WAIT_MS = 10000, RB_LOCAL_MS = 10 * 60e3;
+   * changed until the agent has replied after its tap. A waiting tap already shows as on its way: the pending Tapped
+   * line (replyWaitHtml, drawn by core/chats-threadpaint.js), its button busy, the thread held under Working. */
+  const RB_BATCH_MS = 1000, RB_MAX_WAIT_MS = 10000, RB_LOCAL_MS = 10 * 60e3;
   const rbLocal = new Map(); // `${thread}\n${message}\n${group}` -> { button, label, at } (tapped here, not in the history yet)
-  const rbBatch = new Map(); // thread -> { taps: [], t, first, send }
+  const rbBatch = new Map(); // thread -> { taps: [], t, first, send, hold }
+  const rbSending = new Map(); // thread -> taps handed to the outbox, until it has saved them
   const rbKey = (sid, msg, group) => `${sid}\n${msg}\n${group}`;
   const KIT = () => window.WosChat || null;
   const tapsOfText = s => KIT()?.tapsOf ? KIT().tapsOf(s).taps : [];
@@ -298,13 +301,34 @@
     ctx.repaint?.(); raPaint();
     return true;
   }
+  // This thread's taps not yet saved by the outbox: waiting in the batch, or handed over and being saved (issue 2149).
+  const rbWaiting = sid => [...(rbBatch.get(String(sid || ''))?.taps || []), ...(rbSending.get(String(sid || '')) || [])];
+  const rbOnWay = (sid, g, button) => rbWaiting(sid).some(t => t.button === button && t.group === g.group && [g.msg, ...(Array.isArray(g.also) ? g.also : [])].includes(t.message));
+  // Groups of the tapped reply still open: on screen in the same message, not picked, not waiting, not an action row.
+  function rbOthersOpen(box, sid) {
+    const scope = box.closest?.('.msg') || box.parentNode, b = rbBatch.get(sid);
+    let rows = []; try { rows = scope ? [...scope.querySelectorAll('.ch-rb[data-rb-group]')] : []; } catch (_) {}
+    return rows.some(n => {
+      const group = n.dataset.rbGroup, msg = n.dataset.rbMsg;
+      if (group === box.dataset.rbGroup || n.classList.contains('picked') || n.classList.contains('ch-rb-acts')) return false;
+      return !rbLocal.has(rbKey(sid, msg, group)) && !b?.taps.some(t => t.group === group && t.message === msg);
+    });
+  }
+  // The thread's waiting taps as the outbox's own pending copy (core/chats-outbox.js pendingHtml), so the Tapped line is
+  // there on the tap frame; taps the outbox already shows (`pend`, this thread's outbox items) are left to it.
+  function rbWaitHtml(sid, pend) {
+    const taps = rbWaiting(sid); if (!taps.length) return '';
+    const shown = new Set((Array.isArray(pend) ? pend : []).flatMap(p => p?.text ? tapsOfText(p.text) : []).map(t => `${t.message}\n${t.group}\n${t.button}`));
+    const left = taps.filter(t => !shown.has(`${t.message}\n${t.group}\n${t.button}`));
+    return left.length ? `<div class="msg u pending queued ch-taps-pending" data-rb-wait><div class="ch-renamed ch-taps" data-rb-taps>${rbLinesHtml(left)}</div><div class="pmeta"><span class="pst">Sending…</span></div></div>` : '';
+  }
   function rbGroupHtml(g, picks) {
     const sid = picks?.sid || '';
     if (sid && g.buttons.some(b => b.act) && raOn()) return raGroupHtml(g, picks, sid);
-    const p = rbPick(g, picks), locked = !!p?.locked;
+    const p = rbPick(g, picks), locked = !!p?.locked, busy = p && !locked && rbOnWay(sid, g, p.button);
     return `<div class="ch-rb${p ? ' picked' : ''}${locked ? ' locked' : ''}" role="group" aria-label="${esc(g.group)}" data-rb-group="${esc(g.group)}" data-rb-msg="${esc(g.msg)}" data-morph-key="rb:${esc(g.msg)}:${esc(g.group)}">`
       + `<span class="ch-rb-ask" aria-hidden="true">${esc(g.group)}</span>` // the ask this row answers, on screen (issue 1963)
-      + g.buttons.map(b => { const on = p?.button === b.id; return `<button type="button" class="ch-rb-btn${on ? ' on' : p ? ' dim' : ''}" data-rb="${esc(b.id)}" aria-pressed="${on}"${locked ? ' disabled' : ''}>${on ? '✓ ' : ''}${esc(b.label)}</button>`; }).join('')
+      + g.buttons.map(b => { const on = p?.button === b.id; return `<button type="button" class="ch-rb-btn${on ? ' on' : p ? ' dim' : ''}" data-rb="${esc(b.id)}" aria-pressed="${on}"${locked ? ' disabled' : ''}${on && busy ? ' aria-busy="true"' : ''}>${on ? '✓ ' : ''}${esc(b.label)}</button>`; }).join('')
       + '</div>';
   }
   // A reply's body with its buttons in place: `btext` (chat-kit buttonsText) is cut at each group's token line, every
@@ -329,9 +353,13 @@
   }
   async function rbFlush(sid) {
     const b = rbBatch.get(sid); if (!b) return; clearTimeout(b.t); rbBatch.delete(sid);
-    if (!b.taps.length) return;
+    if (!b.taps.length) { window.WizLive?.releaseSend?.(b.hold); return; }
     let ok = false;
+    rbSending.set(sid, [...(rbSending.get(sid) || []), ...b.taps]);
     try { ok = !!(await b.send(rbMessage(b.taps))); } catch (_) { ok = false; }
+    const still = (rbSending.get(sid) || []).filter(t => !b.taps.includes(t));
+    if (still.length) rbSending.set(sid, still); else rbSending.delete(sid);
+    try { window.WizLive?.releaseSend?.(b.hold); } catch (_) {} // the send's own hold (or its outbox item) has taken over
     if (!ok) { // nothing was saved: the buttons show what the agent really has
       for (const t of b.taps) { const k = rbKey(sid, t.message, t.group); if (rbLocal.get(k)?.at === t.at) rbLocal.delete(k); }
       b.toast?.('!', 'Couldn’t send that tap · try again');
@@ -357,13 +385,26 @@
     b.taps = [...b.taps.filter(t => !(t.message === msg && t.group === group)), tap];
     b.send = ctx.send; b.repaint = ctx.repaint; b.toast = ctx.toast;
     clearTimeout(b.t);
+    // Nothing else in this reply is waiting for an answer: send on this frame (issue 2149). The pick paints first.
+    if (!rbOthersOpen(box, sid)) { const sent = rbFlush(sid); ctx.repaint?.(); void sent; return true; }
+    // Another group is still open: wait a moment for it, the thread already under Working (live.js holdSend).
+    if (!b.hold) try { b.hold = window.WizLive?.holdSend?.(sid) || null; } catch (_) {}
     b.t = setTimeout(() => void rbFlush(sid), Math.max(0, Math.min(RB_BATCH_MS, b.first + RB_MAX_WAIT_MS - at)));
     ctx.repaint?.();
     return true;
   }
+  // Stop on the thread (live.js cancelSend) while taps wait in the batch: they never go, and the buttons show what the
+  // agent really has. Taps already handed to the outbox are withdrawn there. Returns true when taps were dropped.
+  function rbCancel(sid) {
+    sid = String(sid || ''); const b = rbBatch.get(sid); if (!b) return false;
+    clearTimeout(b.t); rbBatch.delete(sid);
+    for (const t of b.taps) { const k = rbKey(sid, t.message, t.group); if (rbLocal.get(k)?.at === t.at) rbLocal.delete(k); }
+    try { b.repaint?.(); } catch (_) {}
+    return b.taps.length > 0;
+  }
   // Leaving the page sends what is waiting at once (the outbox keeps it if the network is gone).
   try { window.addEventListener('pagehide', () => { for (const sid of [...rbBatch.keys()]) void rbFlush(sid); }); } catch (_) {}
   window.WosActionCards = Object.freeze({ SCHEMA, html, paint, tap, keys: keysOf, normalize: norm, _cards: cards,
-    replyHtml: rbHtml, replyPicks: rbPicks, replyTap: rbTap, replyFlush: rbFlush, replyMessage: rbMessage, tapLinesHtml: rbLinesHtml,
+    replyHtml: rbHtml, replyPicks: rbPicks, replyTap: rbTap, replyFlush: rbFlush, replyMessage: rbMessage, tapLinesHtml: rbLinesHtml, replyWaitHtml: rbWaitHtml, replyCancel: rbCancel,
     ACTIONS_SWITCH: RA_SWITCH, actionsOn: raOn, actionsRead: raRead, _actions: raThreads });
 })();

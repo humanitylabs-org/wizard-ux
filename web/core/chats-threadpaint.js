@@ -68,6 +68,9 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
       // A named failure reason (wizard/failure-reason tweak) is a notice in the failed panel, not a Wizard reply:
       // it hides Hermes' generic failed_turn bubble and the duplicate "Reply not sent" line.
       const runErr = !working && !!window.WosModels?.runError?.(s);
+      // Reply-button taps on their way (core/action-cards.js, issue 2149): their pending Tapped line is the thread's sign of
+      // work while the tap holds it under Working, so the last reply gets no live Working line timed from an older turn.
+      const tapWait = globalThis.WosActionCards?.replyWaitHtml?.(isNew ? '' : w.thread, pend) || '';
       // Issue 1500: a send that failed on a signed-out/expired subscription shows the Reconnect card only, never Hermes'
       // generic "not processed… send it again" line above it.
       const signedOut = !working && !!PW?.signedOutFail?.(s);
@@ -94,7 +97,7 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
           const at = turnAt(tn), dk = KIT.time.dayKey(at);
           const div = dk && dk !== day ? `<div class="ch-day"><span>${esc(KIT.time.day(at))}</span></div>` : '';
           if (dk) day = dk;
-          return rnBefore(at) + div + turnHtml(c, tn, k === arr.length - 1, working, s?.helperStatus, s?.reconnect || !!runErr || signedOut, !!globalThis.WosThreadTracker?.onFor?.(TAG) || (typeof replyStd === 'function' && replyStd(TAG)), k === need.k ? need.html : '');
+          return rnBefore(at) + div + turnHtml(c, tn, k === arr.length - 1, working && !(tapWait && s?.status === 'submitting'), s?.helperStatus, s?.reconnect || !!runErr || signedOut, !!globalThis.WosThreadTracker?.onFor?.(TAG) || (typeof replyStd === 'function' && replyStd(TAG)), k === need.k ? need.html : '');
         }).join('')
         + rns.splice(0).map(rnHtml).join('')
         + (refused ? `<div class="appr" role="status" data-chrefused><b>Reply not sent</b><p>${esc(window.WosModels.refusal(s))}</p>${['failed', 'interrupted'].includes(s?.status) ? '<div class="appr-b"><button type="button" class="no" data-chdismiss>Dismiss</button></div>' : ''}</div>`
@@ -103,6 +106,7 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
         + pend.map(p => pendingHtml(p, c, s)).join('')
         // A send a graceful restart holds: one quiet saved line, never a Working timer (wizard-ux issue 1362).
         + (held ? `<div class="ch-held-line" role="status" data-restart-held>${STI.held}<span>Saved · sends after Wizard restarts</span></div>` : '')
+        + tapWait
         // A thread with only its own sends so far (a new chat before the box has its transcript) that is already Working
         // shows the live work row under the bubble from the tap, as a reply's turn does (wizard-ux issue 2150).
         // A new chat's first frame (still on its way to the box, no row yet) counts as Working already.
