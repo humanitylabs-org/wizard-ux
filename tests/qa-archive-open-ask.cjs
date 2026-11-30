@@ -62,7 +62,7 @@ async function run(browser, { phone, skin }) {
         return r.fulfill({ status: 404, body: 'No synthetic static asset' });
       }
       if (p === '/wizard/v1/ui-preferences') return r.fulfill({ json: { migrations: { 'launcher-seed-v1': true }, chatAfterAction: 'stay' } });
-      if (p === '/wizard/hermes/api/sessions') return r.fulfill({ json: { data: rows.filter(s => !s.archived), has_more: false } });
+      if (p === '/wizard/hermes/api/sessions') return r.fulfill({ json: { data: rows, has_more: false } }); // archived rows too, as the box's archive window lists them
       if (p === '/wizard/v1/channels') return r.fulfill({ json: { sort: 'az', channels: [], tags: true } }); // Tags on for everyone (agent-service 608)
       if (p === '/wizard/v1/sent') return r.fulfill({ json: { rows: [{ id: 'sent-1', at: now - 5 * 60000, source: 'orb', text: 'Catch me up', route: 'thread', decided_by: 'owner_words', rules_matched: [], tags: [], urgent: false, thread_id: 'qa-done', record_id: null, state: 'done', wants_reply: true }], next: null, check: null } });
       const m = /^\/wizard\/hermes\/api\/sessions\/(qa-[a-z]+)(\/messages)?$/.exec(p);
@@ -166,6 +166,17 @@ async function run(browser, { phone, skin }) {
         assert.equal(await dialog().count(), 0, 'a finished chat archives without asking');
         assert.equal(archivedOf('qa-done').length, 1, 'a finished chat archives in one press');
         assert.equal(archivedOf('qa-done')[0].source, 'owner-key', '⌥E says owner-key');
+        // Sent on the desktop: the same line, and its button opens Archived in the list (Inbox ▾ → Sent)
+        await page.locator('[data-chswitch]').filter({ visible: true }).first().click(); await nap(500);
+        await page.locator('[data-csview="sent"]').filter({ visible: true }).first().click(); await nap(1200);
+        const line = page.locator('.ch-st-arch').filter({ visible: true }).first();
+        entry.seen.sentLine = await line.innerText();
+        await page.evaluate(() => document.fonts.ready); await page.screenshot({ path: path.join(out, stem + '-sent.png') });
+        await line.locator('[data-chtgarch]').click(); await nap(1200);
+        entry.seen.afterOpen = await page.evaluate(() => [...document.querySelectorAll('[data-chswitch]')].filter(n => n.getClientRects().length).map(n => n.textContent.trim()).join('|'));
+        await page.screenshot({ path: path.join(out, stem + '-sent-open-archived.png') });
+        assert.match(entry.seen.afterOpen, /Archived/, 'desktop: the button opens Archived: ' + entry.seen.afterOpen);
+        await page.getByText('Catch-up 30 Nov').filter({ visible: true }).first().waitFor({ timeout: 5000 }); // the chat he lost is there
       }
     }
     entry.unexpected = entry.refused.filter(x => x.reason === 'unexpected-write');
