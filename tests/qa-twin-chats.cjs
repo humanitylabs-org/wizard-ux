@@ -66,7 +66,7 @@ function header(kind) {
     const list = [...win.querySelectorAll('.ch-list')].find(seen);
     for (const h of list.querySelectorAll('.ch-twin-t, .ch-tbar-t')) if (seen(h)) titles.push({ where: 'list', text: h.textContent.trim(), ...box(h), ...font(h) });
     const r = [...list.querySelectorAll(':scope > .ch-aic, :scope > .ch-tbar, :scope > .ch-toptabs')].find(seen);
-    if (r) { row = box(r); rowCtl = [...r.querySelectorAll('button')].filter(seen).map(b => ({ name: (b.getAttribute('aria-label') || b.textContent).trim(), ...box(b), size: getComputedStyle(b).fontSize })); }
+    if (r) { row = { ...box(r), aic: r.classList.contains('ch-aic') }; rowCtl = [...r.querySelectorAll('button')].filter(seen).map(b => ({ name: (b.getAttribute('aria-label') || b.textContent).trim(), ...box(b), size: getComputedStyle(b).fontSize })); }
     const p = [...list.querySelectorAll('.ch-scroll [data-chopen], .ch-scroll .ch-sec-h')].find(seen); if (p) first = box(p);
     const tab = [...list.querySelectorAll('.ch-aic .ch-ttab')].find(seen);
     inner = { tab: tab ? { h: Math.round(tab.getBoundingClientRect().height), size: getComputedStyle(tab).fontSize, weight: getComputedStyle(tab).fontWeight, radius: getComputedStyle(tab).borderTopLeftRadius, bg: getComputedStyle(tab).backgroundColor } : null };
@@ -187,6 +187,17 @@ async function run(browser, shell) {
       const F = entry.flipped = await page.evaluate(header, 'messenger'); await shot('3-human-chats-off');
       if (phone) assert.ok(F.btns.includes('Close window'), 'flipped off: the X is back ' + JSON.stringify(F.btns));
       assert.equal(F.inner.twin, false, 'flipped off: Messenger is back to its own header');
+      if (phone) { await page.evaluate(() => __wos.openSheet('inbox')); await nap(1500); }
+      const FA = entry.flippedAi = await page.evaluate(header, 'ai'); await shot('4-ai-chats-off');
+      if (phone) assert.ok(FA.btns.includes('Close window'), 'flipped off: AI chats has its X back ' + JSON.stringify(FA.btns));
+      if (BASE === 'plain') assert.ok(!FA.row?.aic && !FA.titles.some(t => t.text === 'AI chats'), 'flipped off (nothing else on): today\'s Chats header and name are back ' + JSON.stringify(FA));
+      // And on again, live: both twins come back without a reload.
+      await page.evaluate(id => window.WosExperience.toggle(id), ID); await nap(2000);
+      const NA = entry.againAi = await page.evaluate(header, 'ai');
+      assert.ok(NA.row?.aic && titles(NA).join() === 'AI chats' && (!phone || !NA.btns.includes('Close window')), 'on again: AI chats\' twin header is back at once ' + JSON.stringify(NA));
+      if (phone) { await page.locator('text=Messenger').filter({ visible: true }).last().click(); await nap(1500); }
+      const NH = entry.againHuman = await page.evaluate(header, 'messenger');
+      assert.ok(NH.inner.twin && titles(NH).join() === 'Human chats', 'on again: Human chats\' twin header is back at once ' + JSON.stringify(NH));
     }
     entry.pass = true;
     assert.deepEqual(entry.errors, [], 'page errors');
