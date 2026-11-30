@@ -31,6 +31,7 @@ async function load({ on = true, reply }) {
 const btn = osu => ({ closest: sel => (sel === '[data-osu]' ? { dataset: { osu } } : null) });
 const ctx = () => { const t = []; return { t, toast: (...a) => t.push(a), render() {}, haptic() {} }; };
 const settle = async () => { for (let i = 0; i < 8; i++) await tick(); };
+const flush = async () => { for (let i = 0; i < 8; i++) await new Promise(r => setImmediate(r)); };   // with mocked timers
 
 test('switch off: no button, the same words as before, and a stray check tap asks nothing', async () => {
   const { U, calls } = await load({ on: false, reply: () => [200, NEWER] });
@@ -99,3 +100,52 @@ test('switch on: an older App Manager without the check action gets a fresh read
   assert.match(U.html(), /Update available: 0\.3\.499/);
 });
 
+
+test('switch on: an older App Manager that has nothing newer is never reported as a fresh Up to date', async () => {
+  const { U } = await load({ reply: (m) => (m === 'POST' ? [400, { error: 'send {"mode": ...}' }] : [200, CACHED]) });
+  const c = ctx();
+  U.act(btn('check'), c); await settle();
+  assert.deepEqual(c.t, [['!', 'This Wizard can’t check right now · it looks again within 10 minutes', 3200]]);
+  assert.doesNotMatch(U.html(), /Checked just now/);
+});
+
+test('switch on: a status read asked before the check cannot put the stale answer back', async () => {
+  const slow = [];
+  const window = { WosSettings: { register() {}, refresh() {} }, dispatchEvent() {} };
+  const document = { currentScript: { src: 'https://box.ts.net/wizard-os-home/core/os-updates.js' }, documentElement: { dataset: { tweaks: SW } } };
+  let first = true;
+  const fetch = async (url, opts = {}) => {
+    if ((opts.method || 'GET') === 'POST') return { ok: true, status: 200, json: async () => ({ ...NEWER, checked_at: 1 }) };
+    if (first) { first = false; return { ok: true, status: 200, json: async () => CACHED }; }
+    return new Promise(ok => slow.push(() => ok({ ok: true, status: 200, json: async () => CACHED })));   // the cache's answer, late
+  };
+  new Function('window', 'document', 'fetch', 'location', 'localStorage', 'CustomEvent', src)(window, document, fetch, { href: 'https://box.ts.net/wizard-os-home/' }, { setItem() {}, getItem() { return null; } }, class {});
+  await settle();
+  const U = window.WosUpdates;
+  const pending = U.load(true);            // a read on its way when the owner taps
+  await settle();
+  U.act(btn('check'), ctx()); await settle();
+  assert.match(U.html(), /Update available: 0\.3\.499/);
+  slow.forEach(f => f()); await pending; await settle();
+  assert.match(U.html(), /Update available: 0\.3\.499/, 'the older read does not undo the check');
+});
+
+test('switch on: a check that never answers gives up and frees the button', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const pending = [];
+  const window = { WosSettings: { register() {}, refresh() {} }, dispatchEvent() {} };
+  const document = { currentScript: { src: 'https://box.ts.net/wizard-os-home/core/os-updates.js' }, documentElement: { dataset: { tweaks: SW } } };
+  const fetch = async (url, opts = {}) => {
+    if ((opts.method || 'GET') === 'GET') return { ok: true, status: 200, json: async () => CACHED };
+    return new Promise((ok, no) => { pending.push(opts.signal); opts.signal?.addEventListener('abort', () => no(new Error('aborted'))); });
+  };
+  new Function('window', 'document', 'fetch', 'location', 'localStorage', 'CustomEvent', src)(window, document, fetch, { href: 'https://box.ts.net/wizard-os-home/' }, { setItem() {}, getItem() { return null; } }, class {});
+  await flush();
+  const U = window.WosUpdates, c = ctx();
+  U.act(btn('check'), c); await flush();
+  assert.match(U.html(), /Checking…/);
+  t.mock.timers.tick(20e3); await flush();
+  assert.equal(pending.length, 1);
+  assert.deepEqual(c.t, [['!', 'Couldn’t check for updates', 2600]]);
+  assert.match(U.html(), /data-osu="check">Check for updates<\/button>/);
+});

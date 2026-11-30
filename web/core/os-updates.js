@@ -65,6 +65,7 @@
   const API = new URL('../store-install/_updates', document.currentScript?.src || location.href).href;
   const FRESH = 60e3;
   let st = null, at = 0, inflight = null, busy = '', off = false, issue = '';
+  let freshAt = 0;   // when Check for updates last brought a fresh answer: a read asked before it is older, never shown
 
   // Product name: WizardOS, always one word (James, 8 Nov 2026; wizard-os#436).
   const OS = () => 'WizardOS';
@@ -407,6 +408,7 @@
     if (!force && st && Date.now() - at < FRESH) return Promise.resolve(st);
     if (inflight) return inflight;
     inflight = (async () => {
+      const asked = Date.now();
       try {
         // A time limit: a request on a dead connection must fail, or `inflight` never settles and the update status
         // (and the Mac's Updating panel) freezes on the last answer.
@@ -415,9 +417,10 @@
         const r = await fetch(API, { credentials: 'same-origin', cache: 'no-store', ...(ctl ? { signal: ctl.signal } : {}) })
           .finally(() => { if (limit) clearTimeout(limit); });
         const d = r.ok ? await r.json().catch(() => null) : null;
-        if (valid(d)) accept(d);
+        if (asked < freshAt) { /* asked before a Check for updates answered: older than what is shown */ }
+        else if (valid(d)) accept(d);
         else { off = true; issue = r.status === 404 ? 'Update controls are not available on this Wizard.' : r.status === 401 || r.status === 403 ? 'Sign in as this Wizard’s owner to manage server updates.' : 'Could not check server updates.'; }
-      } catch (_) { off = true; issue = 'Could not reach server updates.'; }
+      } catch (_) { if (asked >= freshAt) { off = true; issue = 'Could not reach server updates.'; } }
       at = Date.now(); inflight = null; changedIfNew(); return st;
     })();
     return inflight;
@@ -442,20 +445,29 @@
   async function checkNow(ctx) {
     if (checking || busy || !checkOn()) return;
     checking = true; changed(); ctx?.haptic?.(8);
-    let ok = false;
+    let ok = false, old = false;
+    // Bounded like load(): a connection that never answers must not leave the button on Checking… (Codex P2).
+    const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+    const limit = ctl ? setTimeout(() => ctl.abort(), 20e3) : 0;
     try {
-      const r = await fetch(API, { method: 'POST', credentials: 'same-origin', cache: 'no-store',
+      const r = await fetch(API, { method: 'POST', credentials: 'same-origin', cache: 'no-store', ...(ctl ? { signal: ctl.signal } : {}),
         headers: { 'Content-Type': 'application/json', 'X-Wizard-Store': '1' }, body: JSON.stringify({ action: 'check' }) });
       const d = await r.json().catch(() => null);
-      if (r.ok && valid(d)) { accept(d); at = Date.now(); ok = true; }
-      else if (r.status === 400) { await (inflight || Promise.resolve()); await load(true); ok = !issue; }   // an older App Manager
+      if (r.ok && valid(d)) { accept(d); at = freshAt = Date.now(); ok = true; }
+      // An older App Manager has no check action: read it again, but its answer may be up to 10 minutes old, so it
+      // can show a newer release, never a fresh "Up to date" (Codex P2).
+      else if (r.status === 400) { old = true; await (inflight || Promise.resolve()); await load(true); }
     } catch (_) {}
+    if (limit) clearTimeout(limit);
     checking = false;
+    const found = st?.checked && st.update_available && !st.unpinned && st.latest;
     if (ok && st?.checked) {
       checkedAt = Date.now();
-      if (st.update_available && !st.unpinned && st.latest) ctx?.toast?.('↻', `Update available: ${st.latest}`, 2600);
+      if (found) ctx?.toast?.('↻', `Update available: ${st.latest}`, 2600);
       else if (!st.installing) ctx?.toast?.('✓', st.unpinned ? 'Updated by hand · not on a release' : `Up to date · ${st.installed} is the newest`, 2600);
-    } else ctx?.toast?.('!', 'Couldn’t check for updates', 2600);
+    } else if (old && !issue && found) ctx?.toast?.('↻', `Update available: ${st.latest}`, 2600);
+    else if (old && !issue) ctx?.toast?.('!', 'This Wizard can’t check right now · it looks again within 10 minutes', 3200);
+    else ctx?.toast?.('!', 'Couldn’t check for updates', 2600);
     changed();
   }
   function checkHtml() {
