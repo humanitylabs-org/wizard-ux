@@ -80,7 +80,8 @@ window.WizCore.chatsParts.bind = function ({ activityClick, actSetOrder, AGS, al
     if (typeof replyStd === 'function' && replyStd(LIVE.agentOf && w.thread ? LIVE.agentOf(w.thread) : '')) { const mq = e.target.closest('[data-mquote]'); if (mq) { quoteMessage(w, mq.closest('.msg')); return true; } }
     // Attention votes (wizard-ux issue 2112): the vote only, saved on the box; nothing else about the thread changes.
     const avb = e.target.closest('[data-chvote-sid]'); if (avb && w.thread) { window.WizCore?.attentionVotes?.tap(avb); return true; }
-    if (e.target.closest('[data-chmarkdone]') && w.thread) { markDone(id, w.thread, true); return true; }
+    // The actions row's Mark done that stands in for Archive (issue 2183) always archives the thread.
+    const mdn = e.target.closest('[data-chmarkdone]'); if (mdn && w.thread) { markDone(id, w.thread, true, ...((mdn.dataset || {}).chmarkdone === 'archive' ? [true] : [])); return true; }
     const jp = e.target.closest('[data-chjump]'); if (jp && w.thread && typeof jumpGo === 'function') { jumpGo(id, jp.dataset.chjump); return true; } // issue 1359
     const qj = e.target.closest('[data-ttjump]'); if (qj) { jumpToMessage(id, { message_id: qj.dataset.ttjump || null, at: +qj.dataset.ttjumpAt || 0 }); return true; }
     const hc = e.target.closest('[data-helper-continue]');

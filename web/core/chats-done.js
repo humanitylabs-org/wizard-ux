@@ -18,14 +18,18 @@ window.WizCore.chatsParts.done = function ({ attOf, ch, CH, CHAN_PREFS_KEY, chan
   // Offered while there is a marker to clear: not handled through its newest reply yet, or marked unread again since.
   const canMarkDone = s => !!s && !!LIVE.markHandled && !isWorking(s) && !s.archived && (!handledNow(s) || !!LIVE.isNew?.(s));
   // inThread: the thread's own Mark done beside its Needs you line, also while the agent works on a plain owner message.
-  function markDone(wid, sid, inThread = false) {
+  // archive (wizard-ux issue 2183): the actions row's Mark done that stands in for Archive; it always ends archived,
+  // through Archive's own path, also when another ask still waits or the box has no done route.
+  function markDone(wid, sid, inThread = false, archive = false) {
     const s = (wid && W[owner(wid)] ? rowOf(owner(wid), sid) : null) || LIVE.session(sid);
     if (!(inThread ? !!needsAsk(s) && !!LIVE.markHandled : canMarkDone(s))) return false;
-    if (finishOn() && needsAsk(s) && typeof LIVE.markDoneEvent === 'function') return finishDone(wid, sid, s);
+    const fin = archive && finishOn() && typeof threadAct === 'function';
+    if (finishOn() && needsAsk(s) && typeof LIVE.markDoneEvent === 'function') return finishDone(wid, sid, s, fin);
     vib(8);
     // The row the window shows (a routed post can share its id with a main thread), as openChat's markSeen does.
     void LIVE.markHandled(s);
     paintListsNow(); chanSeenPaint(); needsRepaint(wid, sid, s);
+    if (fin) { void threadAct(wid, sid, 'done', { source: 'mark-done', sure: true }); return true; } // he just said done: no "Archive anyway?"
     toast('✓', 'Cleared', 1400);
     return true;
   }
@@ -58,7 +62,7 @@ window.WizCore.chatsParts.done = function ({ attOf, ch, CH, CHAN_PREFS_KEY, chan
     const next = rest.length ? { state: 'needs_you', ask: String(rest[0].ask || rest[0].title).slice(0, 140), items: rest, ...(a.subject ? { subject: a.subject } : {}) } : null;
     return { mine, next };
   }
-  function finishDone(wid, sid, s) {
+  function finishDone(wid, sid, s, archive = false) {
     const a = needsAsk(s), { mine, next } = askParts(a), approval = isApproval(a), c = ch(wid);
     const message = c.needsFor === sid && isFinite(c.needsAt) ? String(c.needsAt) : String(Date.parse(s.lastAssistantAt ?? '') || 'reply');
     const id = `done-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
@@ -78,7 +82,7 @@ window.WizCore.chatsParts.done = function ({ attOf, ch, CH, CHAN_PREFS_KEY, chan
       const text = `Tapped Mark done · ${group}\n[WIZARD_TAPS_V1]${JSON.stringify({ taps: [tap] })}[/WIZARD_TAPS_V1]`;
       void sendChat(wid, text, 'marking an approval done', null, { sid, away: true, ...(agent ? { agent } : {}) });
     }
-    if (next || typeof threadAct !== 'function') { toast('✓', next ? 'Cleared · one more waits' : 'Cleared', 1400); return true; }
+    if ((next && !archive) || typeof threadAct !== 'function') { toast('✓', next ? 'Cleared · one more waits' : 'Cleared', 1400); return true; }
     void threadAct(wid, sid, 'done', { undo: () => LIVE.doneRelease?.(s, id), source: 'mark-done' });
     return true;
   }

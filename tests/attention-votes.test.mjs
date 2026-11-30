@@ -54,7 +54,8 @@ function box({ on = true, smart = false, inbox = [], fail = false, votes = {}, a
   ctx.WizCore.inboxIds = () => new Set(inbox);
   // A drawn button the way the shell has it on screen (dataset + text), so paint() and tap() run on it.
   const mount = html => {
-    const m = /<button[^>]*data-chvote="([^"]+)" data-chvote-sid="([^"]+)" data-chvote-turn="([^"]+)" data-chvote-in="(\w+)" aria-pressed="(\w+)"[^>]*>([^<]*)<\/button>/.exec(html);
+    const m = /<button[^>]*data-chvote="([^"]+)" data-chvote-sid="([^"]+)" data-chvote-turn="([^"]+)" data-chvote-in="(\w+)" aria-pressed="(\w+)"[^>]*>/.exec(html);
+    if (m) m[6] = /<span class="ch-avote-t">([^<]*)<\/span>/.exec(html)?.[1] ?? '';
     assert.ok(m, 'a vote button: ' + html);
     const cls = new Set();
     const b = { dataset: { chvote: m[1], chvoteSid: m[2], chvoteTurn: m[3], chvoteIn: m[4] }, textContent: m[6].replace('&#39;', "'"), attrs: { 'aria-pressed': m[5] },
@@ -66,7 +67,8 @@ function box({ on = true, smart = false, inbox = [], fail = false, votes = {}, a
 }
 const agentTurn = (id, at = 1000) => ({ u: { text: 'hi', at: at - 10 }, a: { id, text: 'Done.', at, final: true }, steps: 0, notes: [], media: [], steers: [] });
 const userOnly = at => ({ u: { text: 'and then?', at }, a: null, steps: 0, notes: [], media: [], steers: [] });
-const label = html => /<button[^>]*>([^<]*)<\/button>/.exec(html)?.[1];
+// The chip's words (wizard-ux issue 2183: icons, then the label span, inside the button).
+const label = html => /<span class="ch-avote-t">([^<]*)<\/span>/.exec(html)?.[1];
 // Every agent kind: the main agent, and routed host-profile, container and restricted agents.
 const KINDS = [['main', ''], ['host-ops', 'host-profile'], ['box', 'container'], ['locked', 'restricted']];
 
@@ -111,11 +113,11 @@ test('one tap is ✓ Noted (PUT turn, vote, shown_in); a second tap takes it bac
   const b = mount(V.html({ s, turns: [agentTurn('m7')] }));
   await nap(5); calls.length = 0;
   const tap = V.tap(b);
-  assert.equal(b.textContent, '✓ Moved to Inbox', 'optimistic, on the tap (issue 2182: Smart inbox on, it moved)'); assert.equal(b.attrs['aria-pressed'], 'true'); assert.ok(b.classList.has('noted'));
+  assert.equal(b.textContent, 'Moved to Inbox', 'optimistic, on the tap (issue 2182: Smart inbox on, it moved)'); assert.equal(b.attrs['aria-pressed'], 'true'); assert.ok(b.classList.has('noted'));
   await tap;
   assert.deepEqual(calls, [{ method: 'PUT', url: '/wizard/v1/attention-votes/thread%201', body: { turn: 'm7', vote: 'needed', shown_in: 'sent' } }]);
   assert.equal(store.get('thread 1').get('m7'), 'needed');
-  assert.equal(label(V.html({ s, turns: [agentTurn('m7')] })), '✓ Moved to Inbox', 'a repaint keeps it');
+  assert.equal(label(V.html({ s, turns: [agentTurn('m7')] })), 'Moved to Inbox', 'a repaint keeps it');
   await V.tap(b);
   assert.equal(b.textContent, 'Should’ve notified me'); assert.equal(b.attrs['aria-pressed'], 'false');
   assert.deepEqual(calls[1], { method: 'DELETE', url: '/wizard/v1/attention-votes/thread%201?turn=m7', body: null });
@@ -142,8 +144,8 @@ test('the box\'s vote shows as ✓ Noted on open (reload, another device); a new
   const s = { id: 's1' };
   const b = mount(V.html({ s, turns: [agentTurn('m1')] }));
   await nap(5);
-  assert.equal(b.textContent, '✓ Noted', 'read from the box'); assert.equal(b.attrs['aria-pressed'], 'true');
-  assert.equal(label(V.html({ s, turns: [agentTurn('m1')] })), '✓ Noted');
+  assert.equal(b.textContent, 'Noted', 'read from the box'); assert.equal(b.attrs['aria-pressed'], 'true');
+  assert.equal(label(V.html({ s, turns: [agentTurn('m1')] })), 'Noted');
   assert.equal(label(V.html({ s, turns: [agentTurn('m1'), agentTurn('m2', 3000)] })), 'Didn’t need me', 'the new turn has its own footer');
   assert.match(V.html({ s, turns: [agentTurn('m1'), agentTurn('m2', 3000)] }), /data-chvote-turn="m2"/);
 });
@@ -159,7 +161,7 @@ test('the thread paint\'s own statement: a footer only for an idle, settled thre
   const cat = JSON.parse(read('web/tweaks/catalog.json'));
   assert.ok(cat.tweaks.includes(ID) && !cat.defaults.includes(ID), 'listed, off by default');
   const man = JSON.parse(read(`web/tweaks/${ID}/manifest.json`));
-  assert.deepEqual(man.issues, ['humanitylabs-org/wizard-ux#2112', 'humanitylabs-org/wizard-agent-service#746', 'humanitylabs-org/wizard-ux#2182']);
+  assert.deepEqual(man.issues, ['humanitylabs-org/wizard-ux#2112', 'humanitylabs-org/wizard-agent-service#746', 'humanitylabs-org/wizard-ux#2182', 'humanitylabs-org/wizard-ux#2183']);
 });
 
 test('a routed agent\'s thread votes under its agent (?agent=), PUT and DELETE alike', async () => {
@@ -188,10 +190,27 @@ test('a read that started before a tap never undoes it when it lands late', asyn
   await V.tap(b); // PUT saved while the read is still out
   assert.equal(store.get('s1').get('m1'), 'not_needed');
   release(); await nap(5);
-  assert.equal(b.textContent, '✓ Noted', 'the stale read did not revert the saved vote');
+  assert.equal(b.textContent, 'Noted', 'the stale read did not revert the saved vote');
   await V.tap(b); // so the next tap takes it back (DELETE), never a second PUT
   assert.equal(store.get('s1').has('m1'), false);
   assert.equal(b.textContent, 'Didn’t need me');
+});
+
+test('issue 2183: a read sent while the take-back is on its way, answered with the old vote after it, never brings it back', async () => {
+  const hold = () => { let go; const p = new Promise(r => { go = r; }); return { p, go }; };
+  const del = hold(), get = hold(); let on = false;
+  const { V, mount, store } = box({ gate: async method => { if (!on) return; if (method === 'DELETE') await del.p; if (method === 'GET') await get.p; } });
+  const s = { id: 's1' };
+  const b = mount(V.html({ s, turns: [agentTurn('m1')] })); await nap(5);
+  await V.tap(b); assert.equal(b.textContent, 'Noted');
+  on = true;
+  const back = V.tap(b); // the take-back: DELETE on its way, not applied yet
+  const r = V.read('s1', true); await nap(1); // a read sent now: the box still holds the vote
+  del.go(); await back; // the box takes it back and answers
+  assert.equal(store.get('s1').has('m1'), false);
+  get.go(); await r; // the read's older answer lands last
+  assert.equal(b.textContent, 'Didn’t need me', 'the older answer does not bring the vote back');
+  on = false; await V.read('s1', true); assert.equal(b.textContent, 'Didn’t need me', 'a read after the box answered is the truth');
 });
 
 test('two devices, one box: a stale device catches up on its next read, and simultaneous taps settle per turn', async () => {
@@ -204,7 +223,7 @@ test('two devices, one box: a stale device catches up on its next read, and simu
   await A.V.tap(a);
   assert.equal(b.textContent, 'Didn’t need me');
   await B.V.read('s1', true); await nap(5);
-  assert.equal(b.textContent, '✓ Noted', 'the other device shows the vote once it reads');
+  assert.equal(b.textContent, 'Noted', 'the other device shows the vote once it reads');
   // B takes it back; A's next read shows it gone. Nothing else on the box was touched.
   await B.V.tap(b); await A.V.read('s1', true); await nap(5);
   assert.equal(a.textContent, 'Didn’t need me');
@@ -218,7 +237,7 @@ test('two devices, one box: a stale device catches up on its next read, and simu
   await Promise.all([A2.V.tap(a2), B2.V.tap(b2)]);
   assert.deepEqual([...shared.get('s1')], [['m1', 'not_needed']], 'one vote for the turn');
   await A2.V.read('s1', true); await B2.V.read('s1', true); await nap(5);
-  assert.deepEqual([a2.textContent, b2.textContent], ['✓ Noted', '✓ Noted']);
+  assert.deepEqual([a2.textContent, b2.textContent], ['Noted', 'Noted']);
 });
 
 /* ---- Attention votes move the thread (wizard-ux issue 2182, same switch; James, 30 Nov 2026: "When I mark a thread
@@ -235,14 +254,14 @@ test('issue 2182: Didn\'t need me moves an Inbox thread to Sent on the tap, Shou
   const e0 = emits.length, tapping = V.tap(a);
   assert.equal(V.placeVote(s), 'sent', 'moved on the tap, before the box answers');
   assert.ok(emits.length > e0, 'the lists are told at once');
-  assert.equal(a.textContent, '✓ Moved to Sent');
+  assert.equal(a.textContent, 'Moved to Sent');
   await tapping;
   assert.equal(V.placeVote(s), 'sent', 'still moved once saved');
   // The thread now sits in Sent: a repaint keeps the voted words, never the Sent tab's "Should've notified me".
   const moved = V.html({ s, turns: [agentTurn('m1')] });
-  assert.equal(label(moved), '✓ Moved to Sent'); assert.match(moved, /aria-pressed="true"/);
+  assert.equal(label(moved), 'Moved to Sent'); assert.match(moved, /aria-pressed="true"/);
   await V.tap(b);
-  assert.equal(V.placeVote(o), 'inbox'); assert.equal(b.textContent, '✓ Moved to Inbox');
+  assert.equal(V.placeVote(o), 'inbox'); assert.equal(b.textContent, 'Moved to Inbox');
   // The second tap takes it back: the rule places it again.
   await V.tap(a);
   assert.equal(V.placeVote(s), ''); assert.equal(a.textContent, 'Didn’t need me');
@@ -267,7 +286,7 @@ test('issue 2182: Smart inbox off: the vote is stored, nothing moves, ✓ Noted;
   const s = { id: 's1', lastAssistantAt: iso(Date.now() - 60e3) }, b = mount(V.html({ s, turns: [agentTurn('m1')] }));
   await V.tap(b);
   assert.equal(store.get('s1').get('m1'), 'not_needed', 'stored as today');
-  assert.equal(b.textContent, '✓ Noted'); assert.equal(V.placeVote(s), '');
+  assert.equal(b.textContent, 'Noted'); assert.equal(V.placeVote(s), '');
   await nap(5);
   assert.ok(!calls.some(c => c.url === '/wizard/v1/attention-votes'), 'no list read without Smart inbox');
   const off = box({ on: false, smart: true, votes: { s1: { m1: 'not_needed' } } });
@@ -367,7 +386,7 @@ test('issue 2182: a take-back after the thread was redrawn in its new tab reads 
   ctx.WizLive.session = id => (id === 'in1' ? s : null);
   await V.tap(mount(V.html({ s, turns: [agentTurn('m1')] })));
   const moved = mount(V.html({ s, turns: [agentTurn('m1')] })); // redrawn while it sits in Sent
-  assert.equal(moved.dataset.chvoteIn, 'sent'); assert.equal(moved.textContent, '✓ Moved to Sent');
+  assert.equal(moved.dataset.chvoteIn, 'sent'); assert.equal(moved.textContent, 'Moved to Sent');
   await V.tap(moved);
   assert.equal(V.placeVote(s), '');
   assert.equal(moved.textContent, 'Didn’t need me', 'back in Inbox: its Inbox words');
@@ -399,7 +418,7 @@ test('issue 2182 (tester): a list read that goes out with the tap and lands afte
     const listing = V.readList(true); // what the lists' placeVote starts on the tap's repaint
     await tap; await listing; await nap(10);
     assert.equal(V.placeVote(s), takeBack ? '' : 'sent', takeBack ? 'the take-back holds' : 'the move holds');
-    assert.equal(b.textContent, takeBack ? 'Didn’t need me' : '✓ Moved to Sent');
+    assert.equal(b.textContent, takeBack ? 'Didn’t need me' : 'Moved to Sent');
     // A read that starts after the save is the truth again.
     await V.readList(true);
     assert.equal(V.placeVote(s), takeBack ? '' : 'sent');

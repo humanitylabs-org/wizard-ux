@@ -13,6 +13,9 @@ window.WizCore.chatsParts = window.WizCore.chatsParts || {};
  * every tap, key and skin API keeps working. The AI apps desktop shows them in its own top row (desktop-keys.js). */
 window.WizCore.HEAD_ACTS = ['snooze', 'done', 'restore'];
 window.WizCore.headActsOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(/\s+/).includes('wizard/header-actions'); } catch (_) { return false; } };
+/* Mark done stands in for Archive on the thread's actions row (wizard-ux issue 2183, switch wizard/mark-done-archives,
+ * the same switch that makes Mark done archive, issue 2166; core/chats-done.js finishOn reads the same id). */
+window.WizCore.markDoneArchivesOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(/\s+/).includes('wizard/mark-done-archives'); } catch (_) { return false; } };
 // list: [{ a, icon, hint }] in the order drawn; '' when there is nothing to draw
 window.WizCore.headActsHtml = (list, esc = String) => list.length ? `<span class="ch-hacts">${list.map(({ a, icon, hint }) => `<button type="button" class="ch-hact" data-chact="${esc(a)}" aria-label="${esc(hint)}" title="${esc(hint)}">${icon}</button>`).join('')}</span>` : '';
 /* Attention votes (wizard-ux issue 2112, switch wizard/attention-votes, off by default; the Service half is
@@ -35,7 +38,14 @@ window.WizCore.headActsHtml = (list, esc = String) => list.length ? `<span class
 window.WizCore.attentionVotes = (() => {
   const ID = 'wizard/attention-votes', PATH = '/wizard/v1/attention-votes/', FRESH_MS = 30e3, ERR_MS = 3000, LIST_MS = 15e3;
   const LABEL = { not_needed: 'Didn’t need me', needed: 'Should’ve notified me' };
-  const MOVED = { not_needed: '✓ Moved to Sent', needed: '✓ Moved to Inbox' }; // issue 2182
+  // Issue 2182's words after the tap; the chip's check icon stands in for the ✓ (wizard-ux issue 2183).
+  const MOVED = { not_needed: 'Moved to Sent', needed: 'Moved to Inbox' };
+  /* The chip's icons (wizard-ux issue 2183): crossed-out bell for Didn't need me, ringing bell for Should've notified me,
+   * a check once voted. All three are drawn; tweak.css shows the one that fits the button's data-chvote / .noted, so the
+   * in-place repaint (paint) only flips attributes and the label's text. */
+  const ICON = '<svg class="ch-avote-ic ic-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 5.2A6 6 0 0 1 18 11v4"/><path d="M6 11v5l-1.5 2H16"/><path d="M10 20.5a2 2 0 0 0 4 0"/><path d="M3 3l18 18"/></svg>'
+    + '<svg class="ch-avote-ic ic-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15Z"/><path d="M10 20.5a2 2 0 0 0 4 0"/><path d="M3 8.5a8 8 0 0 1 2.2-4M21 8.5a8 8 0 0 0-2.2-4"/></svg>'
+    + '<svg class="ch-avote-ic ic-ok" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5 10 17 19 7"/></svg>';
   const smartOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(/\s+/).includes('wizard/smart-inbox'); } catch (_) { return false; } };
   const tell = () => { try { window.WizLive?.emit?.(); } catch (_) {} }; // the lists re-place every thread
   const DESC = ', tells Wizard to learn from this';
@@ -149,18 +159,43 @@ window.WizCore.attentionVotes = (() => {
     const t = of(sid), noted = t.votes.has(turn), err = (t.err.get(turn) || 0) > Date.now();
     const vote = noted ? t.votes.get(turn) : voteFor(place);
     // Issue 2182: with Smart inbox on the tap moved it, and the words say where (from the vote, not the tab it is in now).
-    const label = err ? 'Couldn’t save' : noted ? (smartOn() ? MOVED[vote] : '✓ Noted') : LABEL[vote];
+    const label = err ? 'Couldn’t save' : noted ? (smartOn() ? MOVED[vote] : 'Noted') : LABEL[vote];
     return { noted, err, vote, label };
   }
   const did = (sid, turn) => 'avd-' + [...`${sid}\n${turn}`].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7).toString(36);
-  // The footer for an idle thread whose last message is the agent's; '' otherwise (or with the switch off).
+  /* The vote for an idle thread whose last message is the agent's; '' otherwise (or with the switch off). Since wizard-ux
+   * issue 2183 it is a chip at the left end of the thread's actions row (core/chats-threadpaint.js puts it there), never a
+   * line of its own: the button and its hidden description, both direct children of the row. */
   function html({ s, turns, working, pending } = {}) {
     if (!on() || !s?.id || working || pending) return '';
     const turn = turnOf(turns); if (!turn) return '';
     void read(s.id, false);
     const place = placeOf(s), st = inner(s.id, turn, place), d = did(s.id, turn);
-    return `<div class="ch-avote" data-part="attention-vote" data-morph-key="avote:${esc(turn)}"><button type="button" class="ch-avote-b${st.noted ? ' noted' : ''}${st.err ? ' err' : ''}" data-chvote="${esc(st.vote)}" data-chvote-sid="${esc(s.id)}" data-chvote-turn="${esc(turn)}" data-chvote-in="${place}" aria-pressed="${st.noted}" aria-describedby="${d}">${esc(st.label)}</button><span class="ch-avote-d" id="${d}" hidden>${esc(DESC)}</span></div>`;
+    return `<button type="button" class="ch-avote-b${st.noted ? ' noted' : ''}${st.err ? ' err' : ''}" data-part="attention-vote" data-morph-key="avote:${esc(turn)}" data-chvote="${esc(st.vote)}" data-chvote-sid="${esc(s.id)}" data-chvote-turn="${esc(turn)}" data-chvote-in="${place}" aria-pressed="${st.noted}" aria-describedby="${d}">${ICON}<span class="ch-avote-t">${esc(st.label)}</span></button><span class="ch-avote-d" id="${d}" hidden>${esc(DESC)}</span>`;
   }
+  /* The row never wraps or scrolls sideways (wizard-ux issue 2183): when the chip's words would be cut, or the row
+   * would overflow, the chip drops its icon first (.no-ic); only then may its words clip. Measured on the drawn row,
+   * again when the row changes width (a phone turned, a window resized) and once the fonts are in. */
+  const RO = typeof ResizeObserver === 'function' ? new ResizeObserver(es => { for (const e of es) fitRow(e.target); }) : null;
+  const WATCHED = typeof WeakSet === 'function' ? new WeakSet() : null;
+  // The words' laid-out width against their box, to the sub-pixel (an ellipsis shows for a fraction of a pixel too).
+  function cut(t) {
+    if (!t) return false;
+    try { const r = document.createRange(); r.selectNodeContents(t); return r.getBoundingClientRect().width > t.getBoundingClientRect().width + 0.25; }
+    catch (_) { return t.scrollWidth > t.clientWidth; }
+  }
+  function fitRow(row) {
+    const b = row?.querySelector?.(':scope > .ch-avote-b'); if (!b) return;
+    const t = b.querySelector('.ch-avote-t');
+    b.classList.remove('no-ic');
+    if (row.scrollWidth > row.clientWidth + 1 || cut(t)) b.classList.add('no-ic');
+  }
+  function fit(root) {
+    if (!on()) return;
+    let rows = []; try { rows = [...(root || document).querySelectorAll('.ch-tacts.has-avote')]; } catch (_) { return; }
+    for (const row of rows) { fitRow(row); if (RO && WATCHED && !WATCHED.has(row)) { WATCHED.add(row); RO.observe(row); } }
+  }
+  try { document.fonts?.ready?.then(() => fit(document)); document.fonts?.addEventListener?.('loadingdone', () => fit(document)); } catch (_) {} // a skin's font (Signal's mono) arrives late
   // Every copy on screen of one thread's footer repaints in place (no thread repaint, no scroll jump).
   function paint(sid) {
     let nodes = []; try { nodes = [...(document.querySelectorAll?.('[data-chvote-sid]') || [])]; } catch (_) {}
@@ -171,9 +206,11 @@ window.WizCore.attentionVotes = (() => {
       if (b.dataset.chvoteSid !== sid) continue;
       if (place) b.dataset.chvoteIn = place;
       const st = inner(sid, b.dataset.chvoteTurn, b.dataset.chvoteIn);
-      if (b.textContent !== st.label) b.textContent = st.label;
+      const t = b.querySelector?.('.ch-avote-t') || b; // the label only: the icons stay
+      if (t.textContent !== st.label) t.textContent = st.label;
       b.setAttribute('aria-pressed', String(st.noted)); b.dataset.chvote = st.vote;
       b.classList.toggle('noted', st.noted); b.classList.toggle('err', st.err);
+      fitRow(b.parentElement); // new words: the icon may fit again, or have to go
     }
   }
   async function tap(btn) {
@@ -210,7 +247,7 @@ window.WizCore.attentionVotes = (() => {
     paint(sid);
     return true;
   }
-  return { ID, on, html, tap, read, readList, placeVote, paint, turnOf, placeOf, LABEL, MOVED, _state: T, _list: LS };
+  return { ID, on, html, tap, read, readList, placeVote, paint, fit, turnOf, placeOf, LABEL, MOVED, _state: T, _list: LS };
 })();
 window.WizCore.chatsParts.threadacts = function ({ isWorking, LIVE, WORKING_ST }) {
   /* Thread actions: Snooze / Archive on a settled thread with an answer (Close & file retired with Helm).

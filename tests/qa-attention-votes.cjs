@@ -2,8 +2,8 @@
 // Attention votes (wizard-ux issue 2112, switch wizard/attention-votes) in a real browser, disposable synthetic box
 // only (the fake Service speaks wizard-agent-service issue 746's API). Phone 412x915, Classic and AI apps desktop
 // 1440x960, Nebula, Obsidian light and Signal; Smart inbox on so Inbox and Sent both have threads:
-//   switch on: an idle Inbox thread shows Didn't need me under its last agent message, below the message's actions and
-//   the Snooze / Archive row, an idle Sent thread Should've notified me, a running one nothing; one tap is ✓ Noted
+//   switch on: an idle Inbox thread shows Didn't need me under its last agent message, a chip at the left end of
+//   the Snooze / Archive row (issue 2183), an idle Sent thread Should've notified me, a running one nothing; one tap is ✓ Noted
 //   (PUT), a second takes it back (DELETE), Enter and Space toggle it; before and after each tap the Inbox ids and
 //   order, the thread's archived / attention / deferred / read state, Ready count and badges are identical and the only
 //   writes are the vote's; a reload and a second device show ✓ Noted; a new agent turn gets a fresh footer.
@@ -152,10 +152,10 @@ const report = { origin, web, switch: SW ? 'on' : 'off', cases: [] };
           const b = th && [...th.querySelectorAll('.ch-avote-b')].find(n => n.getClientRects().length);
           if (!b) return null;
           const r = b.getBoundingClientRect(), cs = getComputedStyle(b), last = [...th.querySelectorAll('.msg.a')].pop(), lr = last?.getBoundingClientRect();
-          const above = [...th.querySelectorAll('.ch-msgs .msg, .ch-msgs .ch-tacts, .ch-msgs .ch-rb, .ch-msgs .appr')].filter(n => n.getClientRects().length).map(n => n.getBoundingClientRect().bottom);
+          const above = [...th.querySelectorAll('.ch-msgs .msg, .ch-msgs .ch-tacts, .ch-msgs .ch-rb, .ch-msgs .appr')].filter(n => n.getClientRects().length && !n.contains(b)).map(n => n.getBoundingClientRect().bottom);
           const comp = th.querySelector('.ch-compose')?.getBoundingClientRect();
           const probe = document.createElement('i'); probe.style.color = 'var(--ink-3)'; document.body.append(probe); const ink3 = getComputedStyle(probe).color; probe.style.color = 'var(--wz-accent, var(--accent))'; const accent = getComputedStyle(probe).color; probe.remove();
-          return { text: b.textContent, pressed: b.getAttribute('aria-pressed'), desc: document.getElementById(b.getAttribute('aria-describedby'))?.textContent || '', w: Math.round(r.width), h: Math.round(r.height), x: Math.round(r.x), y: Math.round(r.y),
+          return { text: b.textContent, inRow: !!b.closest('.ch-tacts'), pressed: b.getAttribute('aria-pressed'), desc: document.getElementById(b.getAttribute('aria-describedby'))?.textContent || '', w: Math.round(r.width), h: Math.round(r.height), x: Math.round(r.x), y: Math.round(r.y),
             color: cs.color, ink3, accent, font: cs.fontFamily, size: cs.fontSize, belowAll: above.every(y => y <= r.top + 1), lastLeft: lr ? Math.round(lr.left) : null, overComposer: !!comp && r.bottom > comp.top, inMsgs: !!b.closest('.ch-msgs') };
         });
         // Everything a vote must leave alone: the Inbox (ids and order), the thread's own state, Ready and the badges.
@@ -187,8 +187,8 @@ const report = { origin, web, switch: SW ? 'on' : 'off', cases: [] };
           assert.equal(f0?.text, 'Didn’t need me', 'an Inbox thread ' + JSON.stringify(f0));
           assert.equal(f0.pressed, 'false'); assert.equal(f0.desc, ', tells Wizard to learn from this');
           assert.ok(f0.w >= 44 && f0.h >= 32, 'hit area at least 44x32 ' + JSON.stringify(f0));
-          assert.ok(f0.belowAll && f0.inMsgs && !f0.overComposer, 'under the last message and all its actions, never over the composer ' + JSON.stringify(f0));
-          assert.equal(f0.color, f0.ink3, 'muted (--ink-3)'); assert.equal(f0.size, '13px');
+          assert.ok(f0.belowAll && f0.inMsgs && !f0.overComposer, 'under the last message (on its actions row since issue 2183), never over the composer ' + JSON.stringify(f0));
+          assert.equal(f0.color, f0.ink3, 'muted (--ink-3)'); assert.equal(f0.size, '12.5px'); assert.ok(f0.inRow, 'issue 2183: a chip on the actions row');
           if (skin === 'signal') assert.match(f0.font, /mono/i, 'Signal: monospace');
           // No interference: before, after a vote, after taking it back.
           const w0 = nonVoteWrites().length, s0 = await snap('qa-urgent');
@@ -198,7 +198,7 @@ const report = { origin, web, switch: SW ? 'on' : 'off', cases: [] };
           await nap(Number(process.env.QA_READ_MS ?? 16000));
           await btn.click(); await nap(900);
           const f1 = await foot(); entry.noted = f1; await shot('3-inbox-noted');
-          assert.equal(f1.text, '✓ Moved to Sent'); assert.equal(f1.pressed, 'true'); assert.equal(f1.color, f1.accent, 'accent colour when noted');
+          assert.equal(f1.text, 'Moved to Sent'); assert.equal(f1.pressed, 'true'); assert.equal(f1.color, f1.accent, 'accent colour when noted');
           assert.equal(f1.y, f0.y, 'no jump: the line stays where it was');
           // Issue 2182: it left Inbox (ids, rows, count) for Sent; the thread itself and its state are untouched.
           const s1 = await snap('qa-urgent');
@@ -232,25 +232,25 @@ const report = { origin, web, switch: SW ? 'on' : 'off', cases: [] };
           await btn.focus(); await page.keyboard.press('Enter'); await nap(700); entry.kbdOn = (await foot()).text;
           await page.keyboard.press('Space'); await nap(700); entry.kbdOff = (await foot()).text;
           entry.kbdVotes = entry.votes.slice(v0).map(v => v.method);
-          assert.deepEqual([entry.kbdOn, entry.kbdOff], ['✓ Moved to Sent', 'Didn’t need me'], 'Enter and Space toggle');
+          assert.deepEqual([entry.kbdOn, entry.kbdOff], ['Moved to Sent', 'Didn’t need me'], 'Enter and Space toggle');
           assert.deepEqual(entry.kbdVotes, ['PUT', 'DELETE'], 'each key press saves on the box');
           assert.equal(nonVoteWrites().length, w0, 'no other write: ' + JSON.stringify(nonVoteWrites().slice(w0)));
           // Vote on the Sent thread too, then reload: ✓ Noted from the box; and on a second device.
           await open('qa-read', 'Tomatoes by the wall'); const r0 = await snap('qa-read'); await page.locator('.ch-thread .ch-avote-b').filter({ visible: true }).first().click(); await nap(900);
           assert.deepEqual([entry.votes.at(-1).vote, entry.votes.at(-1).shown_in], ['needed', 'sent']);
           const r1 = await snap('qa-read'); entry.toInbox = { before: r0.inbox.includes('qa-read'), after: r1.inbox.includes('qa-read'), text: (await foot())?.text, ready: [r0.ready, r1.ready] };
-          assert.deepEqual([entry.toInbox.before, entry.toInbox.after, entry.toInbox.text], [false, true, '✓ Moved to Inbox'], 'Should’ve notified me brings it to Inbox ' + JSON.stringify(entry.toInbox));
+          assert.deepEqual([entry.toInbox.before, entry.toInbox.after, entry.toInbox.text], [false, true, 'Moved to Inbox'], 'Should’ve notified me brings it to Inbox ' + JSON.stringify(entry.toInbox));
           assert.deepEqual(r1.sess, r0.sess, 'its own state unchanged'); await shot('4-sent-moved-to-inbox');
           await page.evaluate(() => sessionStorage.removeItem('qaBoot'));
           await page.reload(); await boot(page); await open('qa-read', 'Tomatoes by the wall');
-          entry.afterReload = (await foot())?.text; assert.equal(entry.afterReload, '✓ Moved to Inbox', 'kept after a reload');
+          entry.afterReload = (await foot())?.text; assert.equal(entry.afterReload, 'Moved to Inbox', 'kept after a reload');
           assert.ok((await snap('qa-read')).inbox.includes('qa-read'), 'still in Inbox after a reload');
           const other = await context.newPage(); other.on('pageerror', e => entry.errors.push(e.message)); await boot(other);
           // The second device places it from the list read, before ever opening it.
           entry.secondDeviceInbox = (await snap('qa-read', other)).inbox.includes('qa-read');
           assert.ok(entry.secondDeviceInbox, 'a second device lists it in Inbox after its list read');
           await open('qa-read', 'Tomatoes by the wall', other);
-          entry.secondDevice = (await foot(other))?.text; assert.equal(entry.secondDevice, '✓ Moved to Inbox', 'shown on a second device'); await other.close();
+          entry.secondDevice = (await foot(other))?.text; assert.equal(entry.secondDevice, 'Moved to Inbox', 'shown on a second device'); await other.close();
           // A new agent turn: a fresh footer for it, the old vote kept on the box.
           THREADS['qa-read'].msgs.push(['user', 'And the shed?', 120], ['assistant', 'Paint the shed green.', 150]); THREADS['qa-read'].at = Date.now();
           await page.evaluate(() => sessionStorage.removeItem('qaBoot'));
@@ -267,7 +267,7 @@ const report = { origin, web, switch: SW ? 'on' : 'off', cases: [] };
           await open('qa-needs', 'Tuesday 10:00 or Thursday 16:00'); const n0 = await snap('qa-needs');
           await page.locator('.ch-thread .ch-avote-b').filter({ visible: true }).first().click(); await nap(900);
           const n1 = await snap('qa-needs'); entry.needsMoved = { before: n0.inbox.includes('qa-needs'), after: n1.inbox.includes('qa-needs'), attention: n1.sess.attention?.state, text: (await foot())?.text };
-          assert.deepEqual(entry.needsMoved, { before: true, after: false, attention: 'needs_you', text: '✓ Moved to Sent' }, 'needs you moves to Sent and stays needs_you');
+          assert.deepEqual(entry.needsMoved, { before: true, after: false, attention: 'needs_you', text: 'Moved to Sent' }, 'needs you moves to Sent and stays needs_you');
           await shot('5-needs-you-moved-to-sent');
           // Archive on a moved thread archives it, and the vote never brings it back into a tab.
           await open('qa-urgent', 'plumber can come'); await page.locator('.ch-thread .ch-avote-b').filter({ visible: true }).first().click(); await nap(900);
