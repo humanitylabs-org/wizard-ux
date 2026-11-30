@@ -1,10 +1,10 @@
 // Search behind a small icon (wizard-os issue 1113, switch wizard/search-icon, off by default, in no bundle). The Chats
 // title bar keeps only a small magnifier; tapping it opens the search field in the header itself (core/chats-sent.js
 // titleBar `field`), never as the full-width row under it (core/chats-listpaint.js siTb); an empty field left is put
-// back (core/chats-bind.js focusout); the list is never marked for pull to search (also with wizard/search-pull on).
+// back (core/chats-bind.js focusout); a pull at the top never opens search.
 // Runs the real chats-sent.js titleBar on stand-ins. The list paint, the focusout and the pull run in the browser proof
-// (phone touch and the Classic desktop window, two skins, TG header and plain title bar, with and without
-// wizard/search-pull, switch-off list HTML byte-identical to main): tests/qa-chats-search-icon.cjs.
+// (phone touch and the Classic desktop window, two skins, TG header and plain title bar, switch-off list HTML
+// byte-identical to main): tests/qa-chats-search-icon.cjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

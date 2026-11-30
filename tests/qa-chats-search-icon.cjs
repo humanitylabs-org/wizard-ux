@@ -1,9 +1,9 @@
 'use strict';
 // Search behind a small icon (wizard-os issue 1113, switch wizard/search-icon, off by default, in no bundle) in a real
-// browser, disposable synthetic box only. Harness and fixture from tests/qa-chats-search-pull.cjs. Base: the Matched Chats
+// browser, disposable synthetic box only. Base: the Matched Chats
 // bundle (Miguel's set: TG style header + top tabs). Phone 412x915 (touch) and the Classic desktop Chats window 1440x960.
 //   On: no search row under the header, only a small magnifier in it; a pull at the top never opens search (a long pull
-//   still refreshes), also with wizard/search-pull on; tapping the magnifier opens the field in the header itself,
+//   still refreshes); tapping the magnifier opens the field in the header itself,
 //   focused; a search works; leaving a typed search keeps it; clearing it and tapping outside puts it back to the icon;
 //   opening it and tapping outside puts it back too; Tab from the empty field reaches the filter button with the field
 //   still open, Tab on out puts it back; switching off at runtime brings today's row back.
@@ -48,8 +48,8 @@ const SEEN = () => ({ state: { initializedAt: 1, threads: Object.fromEntries(Obj
 const SENT = () => ({ rows: [{ id: 'sent_' + 'c'.repeat(24), at: now - 5 * D, source: 'orb', text: 'Urgent: the kitchen tap is leaking', route: 'agent', decided_by: 'model', state: 'done', thread_id: 'qa-urgent', urgent: true, tags: [] },
   { id: 'sent_' + 'd'.repeat(24), at: now - 2 * M, source: 'orb', text: 'Compare flights to Porto on Friday', route: 'agent', decided_by: 'model', state: 'running', thread_id: 'qa-run', tags: [] }], next: null, check: null });
 const SWITCH = process.env.QA_SWITCH !== 'off', TGH = process.env.QA_TGH !== 'off';
-const BASE = TGH ? 'wizard/matched-chats' : 'wizard/top-tabs', MIN_GAIN = Number(process.env.QA_MIN_GAIN || 40), TWEAK = 'wizard/search-icon', PULL = process.env.QA_PULL === 'on';
-const report = { origin, web, switch: SWITCH, tgh: TGH, pull: PULL, base: BASE, cases: [] };
+const BASE = TGH ? 'wizard/matched-chats' : 'wizard/top-tabs', MIN_GAIN = Number(process.env.QA_MIN_GAIN || 40), TWEAK = 'wizard/search-icon';
+const report = { origin, web, switch: SWITCH, tgh: TGH, base: BASE, cases: [] };
 (async () => {
   const browser = await chromium.launch();
   try {
@@ -60,7 +60,7 @@ const report = { origin, web, switch: SWITCH, tgh: TGH, pull: PULL, base: BASE, 
       const context = await browser.newContext({ viewport: phone ? { width: 412, height: 915 } : { width: 1440, height: 960 }, isMobile: phone, hasTouch: phone, serviceWorkers: 'block', ...(phone ? { userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' } : {}) });
       try {
         await context.routeWebSocket('**/*', w => w.close());
-        const mix = { 'wizard/desktop-chats': true, [BASE]: true, ...(SWITCH ? { [TWEAK]: true } : {}), ...(PULL ? { 'wizard/search-pull': true } : {}) };
+        const mix = { 'wizard/desktop-chats': true, [BASE]: true, ...(SWITCH ? { [TWEAK]: true } : {}) };
         await context.addInitScript(({ shell, skin, mix }) => {
           if (window !== top) return;
           if (sessionStorage.getItem('qaBoot')) return; sessionStorage.setItem('qaBoot', '1');
@@ -130,7 +130,7 @@ const report = { origin, web, switch: SWITCH, tgh: TGH, pull: PULL, base: BASE, 
           const sync = list?.querySelector('.ch-sync');
           const fld = list?.querySelector(':scope > .ch-tbar > .ch-tbar-field'), bar = list?.querySelector(':scope > .ch-tbar');
           return { inHeader: seen(fld) && !!inp && fld.contains(inp), fieldW: seen(fld) ? Math.round(fld.getBoundingClientRect().width) : 0, row: seen(list?.querySelector(':scope > .ch-top.ch-tbar-find')),
-            barH: seen(bar) ? Math.round(bar.getBoundingClientRect().height) : 0, pullfind: list?.dataset.pullfind || '', search: seen(inp), searchH: seen(inp) ? Math.round(inp.closest('.ch-top').getBoundingClientRect().height) : 0, focused: !!inp && document.activeElement === inp,
+            barH: seen(bar) ? Math.round(bar.getBoundingClientRect().height) : 0, search: seen(inp), searchH: seen(inp) ? Math.round(inp.closest('.ch-top').getBoundingClientRect().height) : 0, focused: !!inp && document.activeElement === inp,
             icon: seen(list?.querySelector('.ch-tbar [data-chtbsearch]')), filter: seen(list?.querySelector('[data-chfbtn]')), tabs: seen(list?.querySelector('.ch-toptabs')),
             scrollTop: sc ? Math.round(sc.scrollTop) : 0, rowY: seen(row) ? Math.round(row.getBoundingClientRect().top) : null, firstRowY: seen(first) ? Math.round(first.getBoundingClientRect().top) : null,
             sync: seen(sync) ? sync.textContent.trim() : '', ptr: list?.querySelector('.ch-ptr span')?.textContent || '' };
@@ -146,7 +146,7 @@ const report = { origin, web, switch: SWITCH, tgh: TGH, pull: PULL, base: BASE, 
           else assert.ok(!T.search && T.icon, 'today, plain title bar: search waits behind the icon ' + JSON.stringify(T));
         } else {
           // 1. Only a small magnifier: no search row, no field, no pull mark.
-          assert.ok(!T.search && !T.row && T.icon && T.pullfind === '', 'only the header magnifier ' + JSON.stringify(T));
+          assert.ok(!T.search && !T.row && T.icon, 'only the header magnifier ' + JSON.stringify(T));
           if (TGH) assert.ok(T.tabs, 'the top tabs stay ' + JSON.stringify(T));
           const iconW = await page.evaluate(() => { const b = [...document.querySelectorAll('.ch-list .ch-tbar [data-chtbsearch]')].find(x => x.getClientRects().length); return Math.round(b.getBoundingClientRect().width); });
           entry.iconW = iconW; assert.ok(iconW <= 44, 'the magnifier is small ' + iconW);
@@ -208,7 +208,7 @@ const report = { origin, web, switch: SWITCH, tgh: TGH, pull: PULL, base: BASE, 
           // 7. Switching off at runtime: today's header back.
           await page.evaluate(t => window.WosExperience.toggle?.(t), TWEAK); await nap(1500);
           entry.offAgain = await top(); await shot('5-off-again');
-          if (TGH && !PULL) assert.ok(entry.offAgain.search && entry.offAgain.row && !entry.offAgain.icon, 'switch off at runtime: the row is back ' + JSON.stringify(entry.offAgain));
+          if (TGH) assert.ok(entry.offAgain.search && entry.offAgain.row && !entry.offAgain.icon, 'switch off at runtime: the row is back ' + JSON.stringify(entry.offAgain));
           else assert.ok(!entry.offAgain.inHeader, 'switch off at runtime: no field in the header ' + JSON.stringify(entry.offAgain));
         }
         assert.equal(entry.errors.length, 0, 'browser errors: ' + entry.errors.join('; '));
@@ -219,6 +219,6 @@ const report = { origin, web, switch: SWITCH, tgh: TGH, pull: PULL, base: BASE, 
     }
   } finally { await browser.close(); }
   const failed = report.cases.filter(c => !c.pass);
-  console.log(JSON.stringify({ switch: SWITCH, tgh: TGH, pull: PULL, cases: report.cases.length, passed: report.cases.length - failed.length, failed: failed.map(c => c.stem + ': ' + String(c.failure).split('\n')[0]), screenshots: fs.readdirSync(out).filter(f => f.endsWith('.png')).length }));
+  console.log(JSON.stringify({ switch: SWITCH, tgh: TGH, cases: report.cases.length, passed: report.cases.length - failed.length, failed: failed.map(c => c.stem + ': ' + String(c.failure).split('\n')[0]), screenshots: fs.readdirSync(out).filter(f => f.endsWith('.png')).length }));
   if (failed.length || !report.cases.length) process.exitCode = 1;
 })().catch(e => { console.error(e); process.exitCode = 1; });

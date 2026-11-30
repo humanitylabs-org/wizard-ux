@@ -32,9 +32,9 @@ window.WizCore.chatsParts.events = function ({ attOf, ch, CH, deferredOf, H, hol
     let wasOnce = onceOn();
     new MutationObserver(() => { const on = onceOn(); if (on === wasOnce) return; wasOnce = on; for (const id of Object.keys(CH)) if (W[id] && !W[id].thread) renderChats(W[id]); })
       .observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] });
-    // Search on pull (wizard-ux issue 2125, switch wizard/search-pull) and Search behind a small icon (wizard-os issue 1113,
-    // switch wizard/search-icon): every list hides or shows its search row at once.
-    const spOn = () => { try { const t = (document.documentElement.dataset.tweaks || '').split(' '); return t.includes('wizard/search-pull') + ':' + t.includes('wizard/search-icon'); } catch (_) { return false; } };
+    // Search behind a small icon (wizard-os issue 1113, switch wizard/search-icon): every list hides or shows its search
+    // row at once.
+    const spOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/search-icon'); } catch (_) { return false; } };
     let wasSp = spOn();
     new MutationObserver(() => { const on = spOn(); if (on === wasSp) return; wasSp = on; for (const id of Object.keys(CH)) if (W[id] && !W[id].thread) renderChats(W[id]); })
       .observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] });
