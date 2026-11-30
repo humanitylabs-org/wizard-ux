@@ -6,7 +6,7 @@
  * in front and the pins) stay in desktop.js; this code reads and writes them as aadVars.<name>, its get/set accessors
  * on the same variables, so every read and write is live. desktop.js's own imports are imported here again from the
  * same modules. The body below keeps desktop.js's indentation so `git log -L` and patches port over. */
-export function closingPart({ aadVars, anim, api, cX, doneLoading, DRAFT, FEED, feedBack, feedGone, flip, focusFrame, mainChats, one, oneSplit, paintSide, paintSplit, panes, peekable, pTop, pX, reduced, retileSoon, root, wantAppFocus }) {
+export function closingPart({ aadVars, anim, api, cX, doneLoading, DRAFT, FEED, feedBack, feedGone, flip, focusFrame, linkBack, mainChats, one, oneSplit, paintSide, paintSplit, panes, peekable, pTop, pX, reduced, retileSoon, root, wantAppFocus }) {
   let here, paintTop; // late-bound: desktop.js declares these after the call, see bindLate
   function hidePanel({ home: goBack = true } = {}) {
     if (!aadVars.pane || aadVars.closing) return !!aadVars.pane;
@@ -59,6 +59,8 @@ export function closingPart({ aadVars, anim, api, cX, doneLoading, DRAFT, FEED, 
   // a chat that came from the list shows that list again, over the page, at its place (its own Back / a tap outside
   // closes it). In page only: never a history step, so Back at the root never leaves Wizard.
   function chatBack() {
+    // a thread opened from a link in another thread: that thread again, one step up the trail (wizard-ux#2172)
+    if (typeof linkBack === 'function' && linkBack() && api.sessions.trailBack?.()) { paintTop(); return true; }
     const up = listBack();
     // one app at a time: the list fills the window again; the chat stays open behind it (Chats as it was)
     // (a channel's feed closes, as wide: one level up from it is the channel list; a chat stays open behind its list)

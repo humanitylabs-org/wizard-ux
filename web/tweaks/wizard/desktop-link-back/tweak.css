@@ -1,0 +1,3 @@
+/* Back to the thread you came from (wizard-ux issue 2172): the AI apps view's own header Back (.aad-cback, already
+ * truncated with an ellipsis in web/layouts/ai-apps/desktop.css) names the thread one step up the link trail. No style
+ * of its own: one Back control in the header, as before. */

@@ -7,7 +7,7 @@
  * on the same variables, so every read and write is live. desktop.js's own imports are imported here again from the
  * same modules. The body below keeps desktop.js's indentation so `git log -L` and patches port over. */
 import { tidySentence } from './parts.js';
-export function escPart({ aadVars, api, chatBack, chatsEl, closeMenu, closeTidy, cTop, doc, el, feedBack, goApp, listBack, one, oneApp, oneSplit, paintList, paintTidy, panes, pTop, side, tidyBtn, tidyKey, vtAll, vtFoot, windowMode }) {
+export function escPart({ aadVars, api, chatBack, chatsEl, closeMenu, closeTidy, cTop, doc, el, feedBack, goApp, linkBack, listBack, one, oneApp, oneSplit, paintList, paintTidy, panes, pTop, side, tidyBtn, tidyKey, vtAll, vtFoot, windowMode }) {
   let paintTop; // late-bound: desktop.js declares these after the call, see bindLate
   function openTidy() {
     if (aadVars.tidyPop) { closeTidy(); return; } closeMenu();
@@ -44,7 +44,8 @@ export function escPart({ aadVars, api, chatBack, chatsEl, closeMenu, closeTidy,
       // (wizard-ux issue 1325: going back never changes the owner's view). Full screen shows only the focused slot, so
       // the panes' focus decides, never a stale focus left in the hidden app's frame (Codex, PR 1390).
       // The same for a chat from the list, which full screen hides: Back shows the list over it, still full screen.
-      if (panes.get().focus === 'chats' && (feedBack() || listBack())) { chatBack(); return true; }
+      // (a thread opened from a link in another thread: that thread first, wizard-ux#2172)
+      if (panes.get().focus === 'chats' && ((typeof linkBack === 'function' && linkBack()) || feedBack() || listBack())) { chatBack(); return true; }
       // Overlay-first: a sheet or nested view inside the focused app closes before Esc leaves full screen.
       const act = doc.activeElement, frame = aadVars.pane && (aadVars.pane.el.contains(act) || (lastSurface === 'app' && !chatsEl()?.contains(act))) ? aadVars.pane.el.querySelector?.('iframe') : null;
       // 'pending': a sandboxed app (browser boundary) answers later; at its root full screen ends then.

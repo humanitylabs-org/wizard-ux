@@ -13,6 +13,7 @@ import { deskWorld, layout } from './fixtures/ai-apps-world.mjs';
 import { cascade, parseCss } from './fixtures/mini-css.mjs';
 import { runRecording, block } from './fixtures/source-slice.mjs';
 import { createDocument } from './fixtures/mini-dom.mjs';
+import { withDesktopParts } from './fixtures/desktop-parts.mjs';
 
 const read = f => withWebParts(readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'));
 const js = read('web/layouts/ai-apps/desktop.js'), css = read('web/layouts/ai-apps/desktop.css');
@@ -28,7 +29,7 @@ function world() {
   c.up = ''; c.listBack = () => c.up; c.chatBack = () => c.closeChat();
   vm.createContext(c);
   vm.runInContext(between(js, '  let fromFeed = null;', '  // A channel opened in the sidebar: its feed comes') + `
-    this.t = { feedPost, feedBack, feedTitle, paintBack, get fromFeed() { return fromFeed; }, set chat(v) { chatThread = v; } };`, c);
+    this.t = { feedPost, feedBack, feedTitle, linkBack, paintBack, get fromFeed() { return fromFeed; }, set chat(v) { chatThread = v; } };`, c);
   // chatThread / docked live in the excerpt's own scope as globals of the context
   const clickOn = (attrsOf, extra = {}) => ({ target: { closest: sel => {
     if (sel === '[data-chopen], [data-chreply]') return attrsOf ? { dataset: attrsOf, closest: s => (s === '.ch-post' && extra.title !== undefined ? { dataset: { chtitle: extra.title } } : null) } : null;
@@ -380,4 +381,85 @@ test('narrow window: a channel picked in the list shows its feed, also over a fe
   }
   // with the list beside the chat (from 680) or a wide window the list never covers the feed: nothing changes
   for (const width of [960, 1440]) assert.equal(run({ width }).after.oneList, true, `${width}: unchanged`);
+});
+
+// Back to the thread a link was clicked in (wizard-ux#2172; James, 30 Nov 2026: "On desktop, when I am in a thread and I
+// click through to another thread, we need a back button to appear at the top left next to the thread title, so I have a
+// way of going back to wherever I clicked from"), behind wizard/desktop-link-back. Core keeps the trail (openChat via
+// 'link'); the layout reads its step up through api.sessions.trail and walks it with trailBack (core threadBack).
+test('a link trail: "‹ <thread>" first, over the feed and list Backs; switch off: nothing changes', () => {
+  const setup = (on = true) => { const x = world(); x.c.trail = null;
+    x.c.document = { documentElement: { dataset: { tweaks: on ? 'wizard/look wizard/desktop-link-back' : 'wizard/look' } } };
+    x.c.api.sessions = { trail: () => x.c.trail }; return x; };
+  const t = (thread, id, title, ids = [id]) => ({ thread, id, title, ids });
+  const x = setup();
+  x.c.trail = t('b1', 'a1', 'Weekend plans'); x.paint('b1');
+  assert.equal(x.cBack.hidden, false); assert.equal(x.cBack.textContent, '‹ Weekend plans');
+  assert.equal(x.attrs['aria-label'], 'Back to Weekend plans (Esc)', 'the tooltip names the thread it goes to');
+  assert.equal(x.c.t.linkBack().id, 'a1');
+  // the trail wins over the list's Back; once spent, the list's Back is back unchanged
+  x.c.up = 'Inbox'; x.paint('b1'); assert.equal(x.cBack.textContent, '‹ Weekend plans', 'trail first');
+  x.c.trail = null; x.paint('a1'); assert.equal(x.cBack.textContent, '‹ Inbox', 'spent: the list\'s Back');
+  x.c.up = ''; x.paint('a1'); assert.equal(x.cBack.hidden, true, 'list beside, no trail: no Back (as today)');
+  // the trail of another chat (or the column on a feed, a new chat, nothing docked) never shows
+  x.c.trail = t('zz', 'a1', 'Weekend plans'); x.paint('b1'); assert.equal(x.cBack.hidden, true, 'another chat\'s trail');
+  x.c.trail = t('__feed__', 'a1', 'Weekend plans'); x.paint('__feed__'); assert.equal(x.cBack.hidden, true, 'the feed');
+  x.c.trail = t('b1', 'a1', 'Weekend plans'); x.c.docked = false; x.paint('b1'); assert.equal(x.cBack.hidden, true, 'nothing docked'); x.c.docked = true;
+  // a post from the feed, then a link in it: "‹ <post>" first, then "‹ # channel" (the feed origin kept while on the trail)
+  const f = setup(); f.post('p1', { title: 'Launch post' }); f.paint('p1'); assert.equal(f.cBack.textContent, '‹ # WizardOS Apps');
+  f.c.trail = t('t1', 'p1', 'Launch post'); f.paint('t1'); assert.equal(f.cBack.textContent, '‹ Launch post');
+  f.c.trail = t('t2', 't1', 'Voice keys', ['p1', 't1']); f.paint('t2'); assert.equal(f.cBack.textContent, '‹ Voice keys', 'two hops on');
+  f.c.trail = t('t1', 'p1', 'Launch post'); f.paint('t1'); f.c.trail = null; f.paint('p1');
+  assert.equal(f.cBack.textContent, '‹ # WizardOS Apps', 'back on the post: its channel again');
+  // switch off: the same clicks show today's Backs only (the post's origin spent once another chat is in the column)
+  const o = setup(false); o.c.trail = t('b1', 'a1', 'Weekend plans'); o.paint('b1'); assert.equal(o.cBack.hidden, true, 'off: no trail Back');
+  assert.equal(o.c.t.linkBack(), null);
+  o.c.up = 'Inbox'; o.paint('b1'); assert.equal(o.cBack.textContent, '‹ Inbox', 'off: the list\'s Back as before');
+  const of = setup(false); of.post('p1'); of.paint('p1'); of.c.trail = t('t1', 'p1', 'Launch post'); of.paint('t1');
+  assert.equal(of.cBack.hidden, true); assert.equal(of.c.t.fromFeed, null, 'off: the feed origin spent, as before');
+});
+
+test('a link trail: Back and Esc step one thread up through core threadBack, in every mode, before the list or feed', () => {
+  const src = between(js, '  function listBack() {', '  function setWide(on) {');
+  const run = ({ link = true, stepped = true, one = false, side = 'open' } = {}) => {
+    const c = { FEED: '__feed__', DRAFT: '__draft__', chatThread: 'b1', docked: true, peek: false, calls: [], root: { dataset: { aadSide: side } },
+      panes: { get: () => ({ mode: 'tiled' }) }, one: () => one, oneSplit: () => false, oneList: false, pane: null, paintTop: () => c.calls.push('top'),
+      feedBack: () => null, paintSide: () => {}, peekable: () => false, linkBack: () => (link ? { id: 'a1', title: 'A' } : null),
+      closeChat: () => { c.calls.push('closeChat'); return true; },
+      api: { sessions: { channelView: () => 'activity', trailBack: () => { c.calls.push('trailBack'); return stepped; } } } };
+    vm.createContext(c); vm.runInContext(`${src}\nthis.go = chatBack;`, c); return c;
+  };
+  { const c = run(); assert.equal(c.go(), true); assert.deepEqual(c.calls, ['trailBack', 'top'], 'one step up the trail, painted on the click'); }
+  { const c = run({ one: true, side: 'none' }); c.go(); assert.deepEqual(c.calls, ['trailBack', 'top'], 'one app at a time: the trail too, the chat stays (no list)'); assert.equal(c.oneList, false); }
+  { const c = run({ link: false }); c.go(); assert.deepEqual(c.calls, ['closeChat'], 'no trail (or switch off): Back as today'); }
+  { const c = run({ stepped: false }); c.go(); assert.deepEqual(c.calls, ['trailBack', 'closeChat'], 'a parent gone: Back as today'); }
+  // Esc: full screen takes the trail first (it hides the list), as the feed and list Backs
+  const surf = block(js, '  api.back.surface?.(() => {');
+  const esc = env => { const c = { calls: [], doc: { activeElement: null }, pane: null, one: () => false, docked: true, panes: { get: () => ({ mode: 'full', focus: 'chats' }) },
+    feedBack: () => null, listBack: () => '', windowMode: m => c.calls.push('windowMode'), chatBack: () => { c.calls.push('chatBack'); return true; }, lastSurface: 'chat', ...env };
+    c.api = { back: { surface: fn => { c.fn = fn; } }, sessions: {} };
+    runRecording(surf + ');', c); c.fn(); return c.calls; };
+  assert.deepEqual(esc({ linkBack: () => ({ id: 'a1' }) }), ['chatBack'], 'full screen with a trail: Esc is its Back');
+  assert.deepEqual(esc({ linkBack: () => null }), ['windowMode'], 'no trail: Esc leaves full screen, as today');
+  // the one-app "‹ Chats" never shows beside a trail's Back: one Back control in the header
+  assert.match(js, /!feedBack\(\) && !listBack\(\) && !\(typeof linkBack === 'function' && linkBack\(\)\)/);
+});
+
+test('the desktop shell hands the layout the main chat\'s link trail and steps it with Chats\' own threadBack', () => {
+  const src = withDesktopParts(readFileSync(new URL('../web/desktop/desktop.js', import.meta.url), 'utf8'));
+  const run = (w, trail, sessions = { a1: { title: 'Weekend plans' }, a0: { title: 'First' } }, back = 'trail') => {
+    const c = { calls: [], skinChatsWin: () => w, LIVE: { session: id => sessions[id] || null },
+      CHATS: { ch: () => ({ trail }), threadBack: x => { c.calls.push(['threadBack', x.id]); return back; } } };
+    vm.createContext(c);
+    vm.runInContext(`this.trail = ${block(src, '    chatTrail: () => {').replace(/^\s*chatTrail: /, '')};\nthis.back = ${between(src, '    chatTrailBack: ', ',\n').replace(/^\s*chatTrailBack: /, '')};`, c);
+    return c;
+  };
+  const w = { id: 'c1', thread: 'b1' };
+  assert.deepEqual(JSON.parse(JSON.stringify(run(w, ['a0', 'a1']).trail())), { thread: 'b1', id: 'a1', title: 'Weekend plans', ids: ['a0', 'a1'] });
+  assert.equal(run(w, []).trail(), null, 'opened from the list: a fresh trail, no Back');
+  assert.equal(run(w, ['zz']).trail(), null, 'a parent that is gone: no Back');
+  assert.equal(run({ id: 'c1', thread: '__new__' }, ['a1']).trail(), null, 'a new chat');
+  assert.equal(run(null, ['a1']).trail(), null, 'no Chats window');
+  { const c = run(w, ['a1']); assert.equal(c.back(), true); assert.deepEqual(c.calls, [['threadBack', 'c1']]); }
+  { const c = run(w, []); assert.equal(c.back(), false); assert.deepEqual(c.calls, [], 'nothing to step: never the list'); }
 });

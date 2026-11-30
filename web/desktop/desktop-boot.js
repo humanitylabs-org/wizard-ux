@@ -223,6 +223,15 @@ window.WizCore.desktopParts.boot = function ({ $$, APP, appAt, appOf, APPS, ask,
       return CHATS.views.usable(id);
     },
     // Back: the main column's feed closes first; then (a feed the earlier design left in the sidebar) the sidebar's own.
+    /* The link trail (wizard-ux#2172): the thread the chat in front was opened from by a link in another thread (core
+     * openChat via 'link' keeps it in ch(wid).trail), as { thread, id, title }, or null; and one step up it through
+     * Chats' own threadBack (its reading place, draft and Daily view kept). Never a history step. */
+    chatTrail: () => {
+      const w = skinChatsWin(), t = w?.thread && w.thread !== '__new__' ? CHATS.ch(w.id)?.trail : null, up = t?.length ? t[t.length - 1] : '';
+      const s = up && up !== w.thread ? LIVE?.session?.(up) : null;
+      return s ? { thread: w.thread, id: up, title: String(s.title || s.preview || 'Chat').slice(0, 200), ids: t.slice() } : null;
+    },
+    chatTrailBack: () => { const w = skinChatsWin(); if (!w?.thread || !(CHATS.ch(w.id)?.trail || []).length) return false; return CHATS.threadBack(w) === 'trail'; },
     chatChannelPost: () => chanPost(),
     chatChannelView: () => CHATS.chanView?.() || '',
     chatChannelBack: () => {

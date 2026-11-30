@@ -333,7 +333,8 @@
       "where": "Settings › Appearance › Try new features › Machines on Home"
     },
     "miguel/reply-summary": {
-      "where": "Settings › Appearance › Try new features › Short answer first; its options show under it when on"
+      "help": "A long reply shows its one-line answer first; tap for all. Its options (start collapsed, length) show under it when on.",
+      "where": "Settings › Appearance › Try new features › Short answer first"
     },
     "miguel/now-playing": {
       "help": "Bars on a playing app's icon; tap to pause. Option+P pauses or plays on desktop.",
@@ -433,6 +434,10 @@
     "wizard/twin-chats": {
       "help": "Twin chat headers, no X.",
       "where": "Settings › Appearance › Try new features › Twin chats"
+    },
+    "wizard/desktop-link-back": {
+      "help": "Desktop: ‹ back to the linked-from thread.",
+      "where": "Settings › Appearance › Try new features › Back to the thread you came from"
     },
     "wizard/phone-chat-bar": {
       "help": "Phone: no titles.",
