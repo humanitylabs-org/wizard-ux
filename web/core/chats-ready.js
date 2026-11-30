@@ -33,7 +33,19 @@ window.WizCore.chatsParts.ready = function ({ actNeeds, actUnread, CH, chanAt, e
    * disagree with the list. Notifications set to Chats are added by the badge itself (WosBell.unreadCount). Null with
    * Channels off: the badges keep their unread tally there. */
   // Pin to top (issue 1887): a read thread that is in Inbox only because it is pinned is not counted (`counted`).
-  function activityReady(live) { const g = activityReadyGroups(live); return g ? (g.counted || g.ready).length + inboxExtra(live) : null; }
+  function activityReady(live) {
+    const g = activityReadyGroups(live); if (!g) return null;
+    // Attention triage (wizard-ux issue 2195): the badges count what the ranked Inbox holds (its threads plus the box's
+    // ranked ones, less the quiet feed), so they agree with Inbox's own count.
+    const T = window.WizCore.attentionTriage, L = live || LIVE;
+    if (T?.active?.()) {
+      const ids = new Set((g.counted || g.ready).map(s => s.id)), ranked = new Set(T.listedIds());
+      for (const id of T.feedIds()) if (!ranked.has(id)) ids.delete(id);
+      for (const id of ranked) { const s = L?.session?.(id); if (s && !s.archived && !s.hidden && !s.deferred && !window.WizChatsListModel?.isListWorking?.(s) && !['submitting', 'queued', 'accepted', 'launching', 'running', 'stopping'].includes(s.status)) ids.add(id); }
+      return ids.size + inboxExtra(live);
+    }
+    return (g.counted || g.ready).length + inboxExtra(live);
+  }
   function activityReadyRows(live) { return activityReadyGroups(live)?.ready || null; }
   function activityReadyGroups(live) {
     const L = live || LIVE, M = window.WizChatsListModel;
@@ -64,6 +76,14 @@ window.WizCore.chatsParts.ready = function ({ actNeeds, actUnread, CH, chanAt, e
     // The same waiting records the Inbox draws (issue 1928: not one whose thread is archived, snoozed or a check).
     const ib = window.WizCore.inboxRowsFacts?.();
     if (ib) for (const r of (ib.recs ? ib.recs(((L?.sessionsFor ? L.sessionsFor('') : L?.unified?.()) || []).filter(s => !s.hidden)) : L?.agentInbox?.needs?.('hermes')) || []) { if (r?.id) out.add(r.id); if (r?.thread) out.add(r.thread); }
+    // Attention triage (wizard-ux issue 2195, switch wizard/attention-triage): the box's ranked threads are Inbox, so
+    // Sent leaves them out; a thread the box put in the quiet feed is not Inbox.
+    const T = window.WizCore.attentionTriage;
+    if (T?.active?.()) {
+      const ranked = new Set(T.listedIds());
+      for (const id of T.feedIds()) if (!ranked.has(id)) out.delete(id);
+      for (const id of ranked) { const s = L?.session?.(id); if (s && !s.archived && !s.hidden) out.add(id); }
+    }
     return out;
   }
   // The waiting background tasks the Inbox shows as rows of their own (issue 1779): they count as well.

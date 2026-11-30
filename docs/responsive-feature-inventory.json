@@ -325,6 +325,13 @@
       ],
       "note": "Chats app thread opened over its window, closing it, per-window state and the document-scrolling check moved out of chats.js (issue 1665); called by createChats"
     },
+    "core/chats-attention.js": {
+      "loadedBy": [
+        "phone",
+        "desktop"
+      ],
+      "note": "Attention triage, the shell half (issue 2195, switch wizard/attention-triage): reads the box's ranked list and quiet feed for the Inbox and sends presence"
+    },
     "core/chats-inboxrows.js": {
       "loadedBy": [
         "phone",
@@ -1756,6 +1763,7 @@
     "core/chats-agentrows.js",
     "core/chats-approvals.js",
     "core/chats-attach.js",
+    "core/chats-attention.js",
     "core/chats-bind.js",
     "core/chats-chanbox.js",
     "core/chats-chanemoji.js",
