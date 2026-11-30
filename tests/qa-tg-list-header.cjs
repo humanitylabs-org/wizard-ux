@@ -201,8 +201,8 @@ const report = { origin, web, cases: [] };
           assert.ok(entry.archived.arcView && entry.archived.rows.includes('qa-arch') && !entry.archived.rows.includes('qa-new'), 'Archived lists the archived chats only ' + JSON.stringify(entry.archived));
           assert.ok(await page.locator('.ch-list [data-chibrestore="qa-arch"]').filter({ visible: true }).count(), 'each with Restore');
           await shot('4-archived');
-          // (the AI apps sidebar shows Archived in its main column, closed with its ✕, as a tag opened from Tags)
-          if (phone) await page.evaluate(() => __wos.onBack()); else if (shell === 'aiapps') await vis('.aad-cx').click(); else await vis('.ch-list [data-chchanback]').click();
+          // (the AI apps sidebar shows Archived in the list itself since wizard-ux#2177, as Classic does)
+          if (phone) await page.evaluate(() => __wos.onBack()); else await vis('.ch-list [data-chchanback]').click();
           await nap(900);
           entry.back = await look();
           assert.ok(entry.back.title === 'Inbox' && entry.back.rows.includes('qa-new') && entry.back.field && entry.back.catchup, 'Back returns to Inbox with the new header ' + JSON.stringify(entry.back));

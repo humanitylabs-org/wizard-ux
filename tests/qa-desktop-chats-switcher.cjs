@@ -9,13 +9,17 @@
 //   Back from the tag is Inbox; a click outside and Esc close it; ArrowDown + Enter pick a view; a second click on the
 //   title closes it. QA_SWITCH=on: wizard/top-tabs (#2081) on, its top row shows and there is still no bottom bar.
 //   QA_EXPECT=broken (QA_WEB=<git archive origin/main>/web): the desktop still draws the bottom bar and no ▾.
+// wizard-ux#2177 (James, 30 Nov 2026: "Archived should be the same as inbox sent archived, just like an email"):
+//   Archived turns the list itself into the archived chats, the AI apps sidebar's too (at 1440 and 1100 px), never a
+//   feed in the main column; a tap on an archived row opens it in the main column, Inbox from the ▾ swaps the list
+//   back with that chat still open, Esc returns to Inbox. A tag still opens in the main column (#1256).
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
 const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const repo = path.resolve(__dirname, '..'), origin = process.env.QA_ORIGIN || 'https://chats-top-tabs-2081.test', prefix = '/wizard-os-home/';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'desktop-chats-switcher-evidence');
-const SHELLS = (process.env.QA_SHELLS || 'classic,classic-narrow,aiapps,phone').split(','), SKINS = (process.env.QA_SKINS || 'nebula,obsidian-light').split(','), ROWS = true; // Inbox rows are on for everyone (wizard-ux issue 1779)
+const SHELLS = (process.env.QA_SHELLS || 'classic,classic-narrow,aiapps,aiapps-mid,phone').split(','), SKINS = (process.env.QA_SKINS || 'nebula,obsidian-light').split(','), ROWS = true; // Inbox rows are on for everyone (wizard-ux issue 1779)
 fs.mkdirSync(out, { recursive: true });
 const now = Date.now(), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms)), M = 60e3, D = 864e5;
 const REC = 'inbox_' + 'b'.repeat(24), TODAY = new Date(now).toISOString().slice(0, 10);
@@ -54,14 +58,16 @@ const report = { origin, web, switch: SWITCH, cases: [] };
   const browser = await chromium.launch();
   try {
     for (const shell of SHELLS) for (const skin of SKINS) {
-      const phone = shell === 'phone', narrow = shell === 'classic-narrow', stem = `${shell}-${skin}`;
+      // aiapps-mid: the AI apps layout at a laptop's 1100 px (the sidebar beside the chat; wizard-ux#2177 asks two widths)
+      const phone = shell === 'phone', narrow = shell === 'classic-narrow', mid = shell === 'aiapps-mid', ai = shell.startsWith('aiapps'), stem = `${shell}-${skin}`;
+      const VW = narrow ? 420 : mid ? 1100 : 1440, VH = narrow ? 900 : 960;
       const entry = { stem, errors: [], refused: [], writes: [] }; report.cases.push(entry);
       THREADS = fresh(); BOX = boxFresh();
-      const context = await browser.newContext({ viewport: phone ? { width: 412, height: 915 } : narrow ? { width: 420, height: 900 } : { width: 1440, height: 960 }, isMobile: phone, hasTouch: phone, serviceWorkers: 'block', ...(phone ? { userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' } : {}) });
+      const context = await browser.newContext({ viewport: phone ? { width: 412, height: 915 } : { width: VW, height: VH }, isMobile: phone, hasTouch: phone, serviceWorkers: 'block', ...(phone ? { userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' } : {}) });
       try {
         await context.routeWebSocket('**/*', w => w.close());
         const mix = { 'wizard/desktop-chats': true, ...(SWITCH ? { 'wizard/top-tabs': true } : {}) };
-        const shellOf = shell === 'classic-narrow' ? 'classic' : shell;
+        const shellOf = shell === 'classic-narrow' ? 'classic' : ai ? 'aiapps' : shell;
         await context.addInitScript(({ shell, skin, mix }) => {
           if (window !== top) return;
           if (sessionStorage.getItem('qaBoot')) return; sessionStorage.setItem('qaBoot', '1');
@@ -120,7 +126,7 @@ const report = { origin, web, switch: SWITCH, cases: [] };
         await page.goto(origin + prefix + (phone ? 'index.html?phone' : 'desktop.html'));
         await page.waitForFunction(() => (window.__wux || window.__wos) && !window.WosWelcome?.active && window.WosExperience?.state.tweaks.length && !window.WosExperience.state.busy);
         await page.addStyleTag({ content: '#wosWelcome{display:none!important}' });
-        if (phone) await page.evaluate(() => __wos.openSheet('inbox')); else if (shell !== 'aiapps') await page.evaluate(() => __wux.openChatsList());
+        if (phone) await page.evaluate(() => __wos.openSheet('inbox')); else if (!ai) await page.evaluate(() => __wux.openChatsList());
         const vis = sel => page.locator(sel).filter({ visible: true }).first();
         const shot = async name => { await page.evaluate(() => document.fonts.ready); await nap(300); await page.screenshot({ path: path.join(out, `${stem}-${name}.png`) }); };
         const state = () => page.evaluate(() => {
@@ -135,6 +141,9 @@ const report = { origin, web, switch: SWITCH, cases: [] };
             views: seen(pop) ? [...pop.querySelectorAll('[data-csview]')].map(b => b.dataset.csview) : [], cur: pop?.querySelector('[aria-current="true"]')?.dataset.csview || '',
             focus: document.activeElement?.dataset?.csview || (document.activeElement?.matches?.('[data-chswitch]') ? 'title' : document.activeElement?.tagName || ''),
             rows: list ? [...list.querySelectorAll('[data-chopen]')].filter(seen).length : 0,
+            arch: list ? list.querySelectorAll('[data-chibrestore]').length : 0,
+            archRows: list ? list.innerText.replace(/\s+/g, ' ') : '',
+            thread: (() => { const t = [...document.querySelectorAll('.ch-thread, .ch-msgs, .aad-chat')].find(seen); return (t?.innerText || '').replace(/\s+/g, ' ').slice(0, 400); })(),
             feed: [...document.querySelectorAll('.aad-feed .ch-list, .ch-chan-feed')].some(n => seen(n) && n.getBoundingClientRect().width > 100),
             feedTitle: (() => { const t = [...document.querySelectorAll('.aad-ctop, .aad-feed .ch-chan-back, .aad-feed .ch-chan-t')].find(seen); return (t?.innerText || '').replace(/\s+/g, ' ').trim(); })() };
         });
@@ -160,7 +169,7 @@ const report = { origin, web, switch: SWITCH, cases: [] };
         assert.equal(s.cur, 'inbox', 'Inbox is marked');
         if (!phone) {
           assert.ok(s.pop.top >= s.anchor.bottom - 1 && s.pop.top <= s.anchor.bottom + 12, 'a popover right under the title ' + JSON.stringify([s.pop, s.anchor]));
-          assert.ok(s.pop.left >= 0 && s.pop.right <= (narrow ? 420 : 1440) && s.pop.bottom <= (narrow ? 900 : 960), 'inside the screen ' + JSON.stringify(s.pop));
+          assert.ok(s.pop.left >= 0 && s.pop.right <= VW && s.pop.bottom <= VH, 'inside the screen ' + JSON.stringify(s.pop));
           assert.equal(s.focus, 'inbox', 'the current view has the focus');
         }
         await shot('2-switcher');
@@ -172,17 +181,36 @@ const report = { origin, web, switch: SWITCH, cases: [] };
           // 3. Esc closes it (focus back on the title), a click outside closes it, the title again closes it
           s = await open(); await page.keyboard.press('Escape'); s = await closed(); assert.match(s.title, /^Sent/, 'Esc changes nothing');
           assert.equal(s.focus, 'title', 'Esc: the focus back on the title');
-          s = await open(); await page.mouse.click(narrow ? 400 : 900, narrow ? 880 : 500); s = await closed(); assert.match(s.title, /^Sent/, 'a click outside changes nothing');
+          s = await open(); await page.mouse.click(narrow ? 400 : VW - 500, narrow ? 880 : 500); s = await closed(); assert.match(s.title, /^Sent/, 'a click outside changes nothing');
           s = await open(); await title().click(); s = await closed(); assert.match(s.title, /^Sent/, 'the title again closes it');
           // 4. the keyboard: from Sent, ArrowDown is Archived, Enter picks it
           s = await open(); assert.equal(s.focus, 'sent', 'Sent has the focus');
           await page.keyboard.press('ArrowDown'); s = await state(); assert.equal(s.focus, 'archived', 'ArrowDown: Archived');
           await page.keyboard.press('ArrowUp'); await page.keyboard.press('ArrowDown');
           await page.keyboard.press('Enter'); s = await closed(); entry.archived = s;
-          // (the AI apps sidebar opens a tag, and Archived, in the main column, as its Tags page did: wizard-ux#1256)
-          if (shell === 'aiapps') { assert.ok(/Archived/.test(s.feedTitle) && s.feed, 'Enter: Archived in the main column ' + JSON.stringify(s)); await page.keyboard.press('Escape'); await nap(900); s = await state(); assert.ok(!s.feed, 'Esc closes it'); }
-          else assert.match(s.title, /^Archived/, 'Enter: Archived ' + s.title);
+          // Archived is a folder like Inbox and Sent (wizard-ux#2177, James 30 Nov 2026): the list itself, the AI apps
+          // sidebar's too, turns into the archived chats; the main column opens nothing (a tag still opens there, #1256).
+          assert.match(s.title, /^Archived/, 'Enter: the list itself is Archived ' + JSON.stringify(s));
+          assert.ok(!s.feed, 'Archived opens nothing in the main column ' + JSON.stringify(s));
+          assert.ok(s.arch >= 1 && s.archRows.includes('Old archived'), 'the archived chats are listed on the left ' + JSON.stringify(s));
           await shot('4-archived');
+          if (ai) {
+            // a tap on an archived row opens it in the main column; the list stays Archived
+            await vis('.ch-list [data-chopen="qa-old"]').click(); await nap(1200); s = await state(); entry.archOpen = s;
+            assert.match(s.title, /^Archived/, 'the sidebar stays Archived ' + JSON.stringify(s));
+            assert.ok(s.thread.includes('Old answer'), 'the archived chat opens in the main column ' + JSON.stringify(s));
+            await shot('4b-archived-open');
+            // Inbox from the ▾ swaps it back, the open chat stays
+            s = await open(); await vis('#chatsSwitch [data-csview="inbox"]').click(); s = await closed(); entry.archInbox = s;
+            assert.match(s.title, /^Inbox/, 'Inbox swaps the list back ' + JSON.stringify(s));
+            assert.ok(s.thread.includes('Old answer'), 'the main column keeps the chat ' + JSON.stringify(s));
+            // Archived again, then Esc (focus in the list, nothing else open): Inbox
+            s = await open(); await vis('#chatsSwitch [data-csview="archived"]').click(); s = await closed();
+            assert.match(s.title, /^Archived/, 'Archived again ' + JSON.stringify(s));
+            await vis('.ch-list .ch-tbar [data-chswitch]').focus(); await page.keyboard.press('Escape'); await nap(900); s = await state();
+            if (!s.title.startsWith('Inbox')) { await page.keyboard.press('Escape'); await nap(900); s = await state(); }
+            entry.archEsc = s; assert.match(s.title, /^Inbox/, 'Esc from Archived: Inbox ' + JSON.stringify(s));
+          }
         } else {
           await page.evaluate(() => window.WizCore.chatsSwitcher.close());
           s = await open(); await vis('#chatsSwitch [data-csview="archived"]').click(); s = await closed(); assert.match(s.title, /^Archived/);
@@ -190,13 +218,13 @@ const report = { origin, web, switch: SWITCH, cases: [] };
         // 5. a tag, then Back: Inbox
         s = await open(); await vis('#chatsSwitch [data-csview="#trip"]').click(); await nap(900); s = await state(); entry.tag = s;
         await shot('5-tag');
-        assert.ok(shell === 'aiapps' ? /Trip/.test(s.feedTitle) && s.feed : /Trip/.test(s.title), 'the tag opens its list ' + JSON.stringify(s));
+        assert.ok(ai ? /Trip/.test(s.feedTitle) && s.feed : /Trip/.test(s.title), 'the tag opens its list ' + JSON.stringify(s));
         if (phone) await page.evaluate(() => history.back()); else await page.keyboard.press('Escape');
         await nap(900); s = await state(); entry.tagBack = s;
         if (!s.title.startsWith('Inbox') && !phone) { await page.keyboard.press('Escape'); await nap(900); s = await state(); entry.tagBack2 = s; }
         assert.match(s.title, /^Inbox/, 'Back from the tag: Inbox ' + JSON.stringify(s));
         assert.ok(!s.bottom, 'no bottom bar after Back');
-        if (shell === 'aiapps') assert.ok(!s.feed, 'Back closed the tag in the main column');
+        if (ai) assert.ok(!s.feed, 'Back closed the tag in the main column');
         assert.equal(entry.errors.length, 0, 'browser errors: ' + entry.errors.join('; '));
         assert.equal(entry.refused.filter(x => x.reason === 'unexpected-write').length, 0, 'unexpected writes: ' + JSON.stringify(entry.refused));
         entry.pass = true;

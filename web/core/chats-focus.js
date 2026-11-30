@@ -170,8 +170,12 @@ window.WizCore.chatsParts.focus = function ({ agentRec, AGS, androidDocument, ch
   function setFocus(w, f) {
     const o = W[owner(w.id)] || w; if (!o) return false;
     closeSpacePicker();
-    if (o.thread) chatsBack(o); // saves the old agent's draft before changing its route
-    o.focus = f && ['agent', 'space'].includes(f.kind) && f.key ? { kind: f.kind, key: String(f.key) } : null;
+    const nf = f && ['agent', 'space'].includes(f.kind) && f.key ? { kind: f.kind, key: String(f.key) } : null;
+    // A list pane beside the thread (the AI apps sidebar, a Desks list) switching its own view (Archived ⇄ Inbox,
+    // wizard-ux#2177) with the same Focus leaves the open thread where it is: its route does not change.
+    const same = (o.focus?.kind || '') === (nf?.kind || '') && (o.focus?.key || '') === (nf?.key || '');
+    if (o.thread && !(same && w !== o)) chatsBack(o); // saves the old agent's draft before changing its route
+    o.focus = nf;
     // Each agent tab remembers its last choice (James, 25 Oct 2026): All → Archimedes returns to the Space he left, not All Archimedes.
     if (o.focus) o.agentFocus = { ...(o.agentFocus || {}), [focusedAgent(o.focus)]: o.focus };
     const ids = new Set([o.id, o.id + '::list', w.id]);

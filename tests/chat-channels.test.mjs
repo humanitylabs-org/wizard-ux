@@ -28,7 +28,7 @@ const cut = (a, b) => { const i = src.indexOf(a); assert.ok(i >= 0, a); return s
 const block = withParts(cut('  /* Channels view (wizard-ux issue 1254)', '  function clearAll(w)'));
 
 const H = 3600e3, NOW = Date.UTC(2026, 10, 10, 12);
-function fixture({ rows = [], spacesList, agents = {}, history = {}, full = {}, sessions = {}, owner = 'James de Fleur', marksAt = null, on = null } = {}) {
+function fixture({ rows = [], spacesList, agents = {}, history = {}, full = {}, sessions = {}, owner = 'James de Fleur', marksAt = null, on = null, moreWins = {}, envMore = {} } = {}) {
   const spacesData = spacesList || [
     { id: 'launch', name: 'Launch', threads: ['a', 'b', 'c'] },
     { id: 'voice', name: 'Voice', threads: ['d'] },
@@ -36,7 +36,7 @@ function fixture({ rows = [], spacesList, agents = {}, history = {}, full = {}, 
     { id: 'box', name: 'Box', agent: 'container', threads: ['k1'] },
     { id: 'locked', name: 'Locked', agent: 'restricted', threads: ['r1'] },
   ];
-  const wins = { w: { id: 'w', thread: null, focus: null } };
+  const wins = { w: { id: 'w', thread: null, focus: null }, ...moreWins };
   const store = new Map(), renders = [], focusCalls = [], sheets = [], toasts = [], ops = [], reads = [], viewer = [], drafts = [], marks = [];
   const sheetEl = { insertAdjacentHTML: (_, html) => sheets.push(html), querySelector: () => null };
   const agentOf = id => agents[id] || '';
@@ -83,7 +83,7 @@ function fixture({ rows = [], spacesList, agents = {}, history = {}, full = {}, 
     sendChat: (...a) => { env._sends.push(a); return env._sendResult; }, _sends: [], _sendResult: null,
     orderBar: (label, attr, orders, cur, word) => `<div class="ch-rdy-bar" aria-label="${label}">${orders.map(o => `<button ${attr}="${o}" aria-pressed="${cur === o}">${word(o)}</button>`).join('')}</div>`,
   };
-  vm.createContext(env); modelContext(env);
+  Object.assign(env, envMore); vm.createContext(env); modelContext(env);
   vm.runInContext(block + ';this.api={chanEmojiPick,chanEmojiTap,chanSetEmoji,openChannelEmoji,chanFace,setChanModel,chanModel,chanOpen,channelsFor,inChannel,chanName,openChannel,channelBack,channelsBody,channelFeed,chanHead,channelClick,chanPruned,openChannelSheet,submitChannelRename,firstPost,chanComposer,chanDraftKey,chanSpaceOf,channelSend,chanSeenPaint,chanSeenRow,chanHold,chanScrolled,chanUser,chanToEnd,chanOwnPost,chanReplies,chanEditUnsent,chanReadAt,chanReadKey,chanReadFeed,chanNewCount,chanReadTo,chanDropSending,REPLIES,CHAN_SENDING,FIRST,CHAN_ARCHIVE_PRUNE_DAYS,get view(){return chanView}};', env);
   return { ...env.api, get view() { return env.api.view; }, w: wins.w, rows, renders, focusCalls, store, env, sheets, toasts, ops, reads, viewer, drafts, marks, spacesData };
 }
@@ -2674,4 +2674,24 @@ test('issue 1523: Mark channel read says the channel by its emoji; the voice pin
   const hint = channel => runRecording(`${hintLine}\nthis.out = want;`, { q: '', agent: 'Wizard', V: { snap: { view: { channel } } }, window: { WizCore: C } }).out;
   assert.equal(hint('🚀 Launch'), 'To 🚀 Launch · tap to send'); assert.equal(hint('Voice'), 'To 💬 Voice · tap to send');
   assert.equal(hint('General'), 'To #️⃣ General · tap to send');
+});
+
+// owner-correction: humanitylabs-org/wizard-ux#2177 · 2026-11-30 · "Archived should be the same as inbox sent archived, just like an email. It shows me the list of threads in that category."
+test('issue 2177: Archived opens in the list it was picked from (the AI apps sidebar pane too); a tag still opens in the main column', () => {
+  // the AI apps sidebar pane (w::side, owned by the main window w) whose channels open in the main column's feed window
+  const side = { id: 'w::side', thread: null }, feed = { id: 'feed', thread: null, focus: null };
+  const f = fixture({ moreWins: { feed }, envMore: { owner: id => String(id).replace(/::side$/, '') } });
+  f.env.H.channelWin = w => (w.id === 'w::side' ? feed : null);
+  f.env.LIVE.chanStore = { state: () => ({ tags: true, sort: 'az', channels: [] }) }; // Tags on: the Archived view exists
+  f.w.focus = { kind: 'agent', key: 'hermes' };
+  assert.equal(f.openChannel(side, '__archived__'), true);
+  assert.equal(f.w.chan?.id, '__archived__', 'the sidebar list itself is Archived');
+  assert.equal(feed.chan, undefined, 'nothing opens in the main column');
+  assert.equal(f.chanOpen(side)?.archivedFeed, true);
+  // Back from it: Inbox again
+  assert.equal(f.channelBack(side), true); assert.equal(f.w.chan, null);
+  // a real tag still opens in the main column's feed window (issue 1256)
+  feed.focus = { kind: 'agent', key: 'hermes' };
+  f.openChannel(side, 'voice');
+  assert.equal(feed.chan?.id, 'voice', 'a tag opens in the main column'); assert.equal(f.w.chan, null, 'the sidebar list stays');
 });
