@@ -431,8 +431,12 @@
       "where": "Settings › Appearance › Try new features › Search on pull"
     },
     "wizard/ai-chats": {
-      "help": "AI chats: a one-row Chats header.",
+      "help": "A one-row Chats header.",
       "where": "Settings › Appearance › Try new features › AI chats"
+    },
+    "wizard/twin-chats": {
+      "help": "Twin chat headers, no X.",
+      "where": "Settings › Appearance › Try new features › Twin chats"
     },
     "wizard/os-check-updates": {
       "help": "Looks for a WizardOS update now.",
