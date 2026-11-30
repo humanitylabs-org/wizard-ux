@@ -61,7 +61,8 @@
     "wizard/human-handoff",
     "wizard/settings-home",
     "wizard/attention-triage",
-    "wizard/hermes-promotion-updates"
+    "wizard/hermes-promotion-updates",
+    "wizard/link-apps"
   ],
   "defaults": [],
   "promotedDefaults": [],

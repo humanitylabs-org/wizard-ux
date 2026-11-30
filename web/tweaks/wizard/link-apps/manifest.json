@@ -1,0 +1,16 @@
+{
+  "id": "wizard/link-apps",
+  "name": "Links in Apps",
+  "version": "1.0.0",
+  "author": "wizard",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "phone",
+  "issues": [
+    "humanitylabs-org/wizard-ux#2197"
+  ],
+  "filed_by": "James",
+  "description": "On the phone, a link in a chat that opens something inside Wizard opens it in the Apps section, full screen, like an app picked from the App selector: the Apps tile lights up with its icon and name, and the app that was there is one flip away. No Review view beside the thread any more (no REVIEW tag, amber edge or Open app), and nothing opens beside a thread by itself. One Back returns to the thread where you tapped the link."
+}

@@ -418,7 +418,7 @@
    * swipe-down Inbox shade (the Inbox stays reachable by voice and its other entry points). */
   var zen = false, zenTipT = 0; // var: boot restores it before later lets run
   /* Full screen, clearing a desk, and links that open on a desk of their own; app-linkdesk.js. */
-  const { clearDesk, fromOf, linkTitle, mountLinks, openLinkDesk, setZen, bindLate: linkdeskLate } = window.WizCore.appParts.linkdesk({ APP, appAt, APPS, appVars, closeDesk, closeSheets, deskOf, device, goDesk, LIVE, openWin, store, tourEv, vib, winEl, winTitle });
+  const { clearDesk, fromOf, linkAppsOn, linkTitle, mountLinks, openInApps, openLinkDesk, setZen, bindLate: linkdeskLate } = window.WizCore.appParts.linkdesk({ APP, appAt, APPS, appVars, closeDesk, closeSheets, deskOf, device, goDesk, LIVE, openWin, save, store, tourEv, vib, winEl, winTitle });
   modelLate({ fromOf, openLinkDesk });
   /* ---------------- bound views ----------------
    * James, 12 Oct 2026: "as soon as I open the thread, I'm reading your response, but there's a view bound to it."
@@ -437,14 +437,14 @@
   // Called by Chats whenever a window paints a loaded thread (el) or its list (null).
   let boundManager;
   /* Views bound to a thread and the peek; app-bound.js. */
-  const { detachBound, pinWin, syncBound, threadShown, bindLate: boundLate } = window.WizCore.appParts.bound({ $$, APP, applyLayout, appVars, boundOf, CHATS, clip, closeWin, deskOf, device, esc, findApp, focusWin, fromOf, goDesk, linkTitle, openWin, renderDots, save, secOf, store, track, winEl, winTitle });
+  const { detachBound, pinWin, syncBound, threadShown, bindLate: boundLate } = window.WizCore.appParts.bound({ $$, APP, applyLayout, appVars, boundOf, CHATS, clip, closeWin, deskOf, device, esc, findApp, focusWin, fromOf, goDesk, linkAppsOn, linkTitle, openWin, renderDots, save, secOf, store, track, winEl, winTitle });
   modelLate({ threadShown });
   desksLate({ syncBound });
   /* Review mode: the amber orb ring is the only lasting marker (James, 10 Oct 2026: no persistent chip).
    * The first time a review desk opens, a one-off card explains it; tap anywhere or Back dismisses it. */
   let rvCoach = null;
   /* The Review coach, quick search and placing an app in a window; app-search.js. */
-  const { bringBeside, closeReviewCoach, framePage, hostedOpenable, NATIVE, openAgentChats, openApp, openChatsFiltered, openChatsList, openSearch, placeApp, showChats, syncReviewChip, tapOpen, bindLate: searchLate } = window.WizCore.appParts.search({ APP, appAt, appVars, blank, CHATS, clip, closeSheets, closeWin, deskOf, device, esc, focusedWin, focusWin, fromOf, goDesk, HOME, insertPos, LIVE, mainChats, mountLinks, openWin, renderDesk, save, searchUrl, setFull, sharedDeskOrder, sideButtonTap, store, syncDesks, vib, winApp, winEl });
+  const { bringBeside, closeReviewCoach, framePage, hostedOpenable, NATIVE, openAgentChats, openApp, openChatsFiltered, openChatsList, openSearch, placeApp, showChats, syncReviewChip, tapOpen, bindLate: searchLate } = window.WizCore.appParts.search({ APP, appAt, appVars, blank, CHATS, clip, closeSheets, closeWin, deskOf, device, esc, focusedWin, focusWin, fromOf, goDesk, HOME, insertPos, linkAppsOn, LIVE, mainChats, mountLinks, openInApps, openWin, renderDesk, save, searchUrl, setFull, sharedDeskOrder, sideButtonTap, store, syncDesks, vib, winApp, winEl });
   modelLate({ hostedOpenable, openApp });
   windowsLate({ syncReviewChip });
   desksLate({ syncReviewChip });

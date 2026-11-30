@@ -456,6 +456,10 @@
       "help": "Phone: tab capsule.",
       "where": "Settings › Appearance › Try new features › Selected tab capsule"
     },
+    "wizard/link-apps": {
+      "help": "Phone only.",
+      "where": "Settings › Appearance › Try new features › Links in Apps"
+    },
     "wizard/phone-chat-bar": {
       "help": "Phone: no titles.",
       "where": "Settings › Appearance › Try new features › AI and Humans bar"
