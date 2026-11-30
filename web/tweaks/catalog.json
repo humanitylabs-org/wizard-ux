@@ -49,7 +49,8 @@
     "wizard/working-in-sent",
     "wizard/link-peek",
     "wizard/search-pull",
-    "wizard/os-check-updates"
+    "wizard/os-check-updates",
+    "wizard/search-icon"
   ],
   "defaults": [],
   "promotedDefaults": [],
