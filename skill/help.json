@@ -336,7 +336,7 @@
       "where": "Settings › Appearance › Try new features › Send and go"
     },
     "miguel/snooze-someday": {
-      "help": "One-tap Snooze parks a thread at the bottom of Ready.",
+      "help": "Parks a thread at the bottom of Ready.",
       "where": "Settings › Appearance › Try new features › One-tap Snooze · bottom of Ready"
     },
     "miguel/machines-home": {
@@ -486,7 +486,7 @@
       "where": "Settings › Appearance › Try new features › Automatic chat tags"
     },
     "wizard/private-first-setup": {
-      "help": "New installs start private: Welcome leads with Tinfoil; Claude and ChatGPT optional.",
+      "help": "New installs start private with Tinfoil; Claude and ChatGPT optional.",
       "where": "Settings › Appearance › Try new features › Private first setup"
     },
     "wizard/reply-actions": {
@@ -516,6 +516,10 @@
     "wizard/hermes-promotion-updates": {
       "help": "Agent engine follows.",
       "where": "Settings › Appearance › Try new features › Approved Hermes on update"
+    },
+    "wizard/update-hold-open": {
+      "help": "Update banner opens it.",
+      "where": "Settings › Appearance › Try new features › Open the holding app"
     },
     "wizard/attention-triage": {
       "help": "Hourly ping, urgent only between.",

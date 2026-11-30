@@ -60,7 +60,8 @@
     "wizard/human-handoff",
     "wizard/settings-home",
     "wizard/attention-triage",
-    "wizard/hermes-promotion-updates"
+    "wizard/hermes-promotion-updates",
+    "wizard/update-hold-open"
   ],
   "defaults": [],
   "promotedDefaults": [],
