@@ -8,14 +8,14 @@
 // Archived chats); 5. the first chat starts right under that row (no Inbox section row); 6. the + is Messenger's button
 // (56 px, 18 px corners, the accent fill, a plus). Then the switch is flipped off live and today's header comes back.
 // Fixture copied from tests/qa-chats-filter-menu.cjs.
-// Usage: QA_PLAYWRIGHT=<module> [QA_SWITCH=on|off] [QA_BASE=matched|plain] [QA_SHELLS=phone,classic,aiapps] [QA_WEB=<web dir>] [QA_OUT=dir] node tests/qa-ai-chats.cjs
+// Usage: QA_PLAYWRIGHT=<module> [QA_SWITCH=on|off] [QA_BASE=matched|plain] [QA_WIZARDS=2] [QA_SHELLS=phone,classic,aiapps] [QA_WEB=<web dir>] [QA_OUT=dir] node tests/qa-ai-chats.cjs
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
 const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const repo = path.resolve(__dirname, '..'), origin = process.env.QA_ORIGIN || 'https://ai-chats-2146.test', prefix = '/wizard-os-home/';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'ai-chats-evidence');
-const SWITCH = process.env.QA_SWITCH !== 'off', BASE = process.env.QA_BASE || 'matched';
+const SWITCH = process.env.QA_SWITCH !== 'off', BASE = process.env.QA_BASE || 'matched', WIZARDS = process.env.QA_WIZARDS === '2';
 const SHELLS = (process.env.QA_SHELLS || 'phone,classic,aiapps').split(','), SKINS = (process.env.QA_SKINS || 'nebula').split(','), ROWS = true; // Inbox rows are on for everyone (wizard-ux issue 1779)
 fs.mkdirSync(out, { recursive: true });
 const now = Date.now(), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms)), M = 60e3, D = 864e5;
@@ -52,7 +52,7 @@ const report = { origin, web, cases: [] };
   const browser = await chromium.launch();
   try {
     for (const shell of SHELLS) for (const skin of SKINS) {
-      const phone = shell === 'phone', stem = `${SWITCH ? 'on' : 'off'}-${BASE}-${shell}-${skin}`;
+      const phone = shell === 'phone', stem = `${SWITCH ? 'on' : 'off'}-${BASE}${WIZARDS ? '-2wiz' : ''}-${shell}-${skin}`;
       const entry = { stem, errors: [], refused: [], writes: [] }; report.cases.push(entry);
       THREADS = fresh(); BOX = boxFresh();
       const context = await browser.newContext({ viewport: phone ? { width: 412, height: 915 } : { width: 1440, height: 960 }, isMobile: phone, hasTouch: phone, serviceWorkers: 'block', ...(phone ? { userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' } : {}) });
@@ -98,7 +98,7 @@ const report = { origin, web, cases: [] };
           }
           if (p === '/wizard/thread-seen') return r.fulfill({ json: SEEN() });
           if (p === '/wizard/v1/pages/wizard-look/look.json') return r.fulfill({ status: 404, json: { error: 'not_here' } });
-          if (p === '/wizard/v1/ui-preferences') return r.fulfill({ json: { migrations: { 'launcher-seed-v1': true } } });
+          if (p === '/wizard/v1/ui-preferences') return r.fulfill({ json: { migrations: { 'launcher-seed-v1': true }, ...(WIZARDS ? { savedWizards: [{ id: 'remote-f', name: 'Forum', url: 'https://forum-old.test/' }] } : {}) } }); // QA_WIZARDS=2: a second Wizard, so the Wizard switcher joins the row
           if (p === '/wizard/v1/channels') return r.fulfill({ json: { schema: 'wizard.channels/1', sort: 'az', migratedAt: iso(now - D), channels: CHANNELS, tags: true } });
           if (p === '/wizard/v1/channels/read') return r.fulfill({ json: { at: {} } });
           if (p === '/wizard/v1/channels/daily/days') return r.fulfill({ json: { today: 'qa-daily', days: [{ day: TODAY, sessionId: 'qa-daily', title: 'Daily · today', opener: 'signal sweep', count: 2, lastAt: iso(now - 4 * 3600e3) }], next: null } });
@@ -165,7 +165,8 @@ const report = { origin, web, cases: [] };
           // 2. No Inbox title bar, no dropdown.
           assert.ok(A.tbar === null && !A.dropdown && !A.topTabs, '2. no Inbox title bar or dropdown, no second tab row ' + JSON.stringify(A));
           // 3./4. One row: the three tabs, Catch me up, search, filter, all inside the row's box.
-          const names = A.rowCtl.map(c => c.name);
+          const names = A.rowCtl.map(c => c.name).filter(n => !/Switch Wizard/.test(n)); // (two Wizards: the Wizard switcher leads the row, as it leads the title bar today)
+          if (WIZARDS && phone) assert.ok(/Switch Wizard/.test(A.rowCtl[0]?.name || ''), 'two Wizards: the switcher sits in the row ' + JSON.stringify(A.rowCtl));
           assert.deepEqual(names.map(n => n.replace(/, \d+$/, '')), ['Inbox', 'Sent', 'Tags', 'Catch me up', 'Search chats', 'Filter and sort'], '3./4. one row of controls ' + JSON.stringify(names));
           assert.ok(A.row.h <= 56 && A.rowCtl.every(c => c.t >= A.row.t - 1 && c.b <= A.row.b + 1), '3./4. every control sits on the one row ' + JSON.stringify(A));
           for (let i = 1; i < A.rowCtl.length; i++) assert.ok(A.rowCtl[i].l >= A.rowCtl[i - 1].r - 1, 'controls do not overlap ' + JSON.stringify(A.rowCtl));
@@ -180,7 +181,7 @@ const report = { origin, web, cases: [] };
           // Search: the icon opens the field under the row, typing filters, the icon closes it.
           await vis('.ch-aic [data-chtbsearch]').click(); await nap(500);
           const S = entry.search = await top();
-          assert.ok(S.field && S.field.t >= S.row.b - 1 && S.row && S.rowCtl.length === 6, 'the search field opens under the row ' + JSON.stringify(S));
+          assert.ok(S.field && S.field.t >= S.row.b - 1 && S.row && S.rowCtl.filter(c => !/Switch Wizard/.test(c.name)).length === 6, 'the search field opens under the row ' + JSON.stringify(S));
           await page.keyboard.type('weather'); await nap(1200);
           const S2 = entry.searched = await top(); await shot('2-search');
           assert.ok(S2.rows.includes('qa-new') && !S2.rows.includes('qa-read'), 'typing searches the chats ' + JSON.stringify(S2.rows));
@@ -205,16 +206,16 @@ const report = { origin, web, cases: [] };
           await vis('.ch-aic [data-chtab="sent"]').click(); await nap(900);
           const T1 = entry.sent = await top(); await shot('5-sent');
           assert.ok(T1.row && T1.tabs.find(t => t.k === 'sent')?.on && T1.tbar === null, 'Sent opens under the same row ' + JSON.stringify(T1));
-          assert.deepEqual(T1.rowCtl.map(c => c.name.replace(/, \d+$/, '')), ['Inbox', 'Sent', 'Tags'], 'Sent: the tabs, in order, no search (Sent has none, as today) ' + JSON.stringify(T1.rowCtl));
+          assert.deepEqual(T1.rowCtl.filter(c => !/Switch Wizard/.test(c.name)).map(c => c.name.replace(/, \d+$/, '')), ['Inbox', 'Sent', 'Tags'], 'Sent: the tabs, in order, no search (Sent has none, as today) ' + JSON.stringify(T1.rowCtl));
           for (let i = 1; i < T1.rowCtl.length; i++) assert.ok(T1.rowCtl[i].l >= T1.rowCtl[i - 1].r - 1, 'Sent: left to right ' + JSON.stringify(T1.rowCtl));
           await vis('.ch-aic [data-chtab="tags"]').click(); await nap(900);
           const T2 = entry.tags = await top(); await shot('6-tags');
           assert.ok(T2.row && T2.tabs.find(t => t.k === 'tags')?.on, 'Tags opens under the same row ' + JSON.stringify(T2));
-          assert.deepEqual(T2.rowCtl.map(c => c.name.replace(/, \d+$/, '')), ['Inbox', 'Sent', 'Tags', 'Search chats', 'Filter and sort'], 'Tags: the tabs, search and filter in order ' + JSON.stringify(T2.rowCtl));
+          assert.deepEqual(T2.rowCtl.filter(c => !/Switch Wizard/.test(c.name)).map(c => c.name.replace(/, \d+$/, '')), ['Inbox', 'Sent', 'Tags', 'Search chats', 'Filter and sort'], 'Tags: the tabs, search and filter in order ' + JSON.stringify(T2.rowCtl));
           for (let i = 1; i < T2.rowCtl.length; i++) assert.ok(T2.rowCtl[i].l >= T2.rowCtl[i - 1].r - 1, 'Tags: left to right ' + JSON.stringify(T2.rowCtl));
           await vis('.ch-aic [data-chtab="inbox"]').click(); await nap(900);
           const T3 = await top();
-          assert.deepEqual(T3.rowCtl.map(c => c.name.replace(/, \d+$/, '')), ['Inbox', 'Sent', 'Tags', 'Catch me up', 'Search chats', 'Filter and sort'], 'back on Inbox: the same row in order ' + JSON.stringify(T3.rowCtl));
+          assert.deepEqual(T3.rowCtl.filter(c => !/Switch Wizard/.test(c.name)).map(c => c.name.replace(/, \d+$/, '')), ['Inbox', 'Sent', 'Tags', 'Catch me up', 'Search chats', 'Filter and sort'], 'back on Inbox: the same row in order ' + JSON.stringify(T3.rowCtl));
           for (let i = 1; i < T3.rowCtl.length; i++) assert.ok(T3.rowCtl[i].l >= T3.rowCtl[i - 1].r - 1, 'Inbox again: left to right ' + JSON.stringify(T3.rowCtl));
           await vis('.ch-aic [data-chtab="inbox"]').click(); await nap(900);
           // Flip it off live: today's header comes back.

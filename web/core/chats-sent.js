@@ -65,13 +65,13 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
     if (!sentTabsOn(w)) return ''; // only the main agent's own list (never a routed agent's)
     const cur = sentTab(w), cnt = topCounts(w, n), tools = cur !== 'sent';
     const tab = (k, label) => `<button type="button" role="tab" class="ch-ttab" data-chtab="${k}" aria-selected="${cur === k}"${cnt[k] ? ` aria-label="${label}, ${cnt[k]}"` : ''}><span>${label}</span>${cnt[k] ? `<i aria-hidden="true">${cnt[k]}</i>` : ''}</button>`;
-    // Every control is always drawn (a hidden one waits with `hidden`), so a repaint that morphs Inbox into Sent or Tags
-    // keeps their order.
+    // Every control is always drawn (a hidden one waits with `hidden`) and keyed, so a repaint that morphs Inbox into Sent
+    // or Tags keeps their order and never patches a control another part put in the row (the Wizard switcher).
     const hid = on => on ? '' : ' hidden';
-    return `<div class="ch-top ch-aic" data-morph-key="tbar"><nav class="ch-aic-tabs" role="tablist" aria-label="AI chats">${tab('inbox', 'Inbox')}${tab('sent', 'Sent')}${tab('tags', 'Tags')}</nav>`
-      + `<button type="button" class="ch-aic-cu" data-chtgcatchup aria-label="Catch me up" title="Everything waiting on you across your apps, fresh each time"${hid(catchup)}>${TB_SPARK_SVG}<span>Catch me up</span></button>`
-      + `<button type="button" class="ch-tbar-b ch-aic-b${searching ? ' on' : ''}" data-chtbsearch aria-label="Search chats" aria-pressed="${searching}"${hid(tools)}>${TB_FIND_SVG}</button>`
-      + `<button type="button" class="ch-tbar-b ch-aic-b ch-fbtn${filtered ? ' on' : ''}" data-chfbtn aria-label="Filter and sort" aria-expanded="${sheet ? 'true' : 'false'}"${hid(tools)}>${TB_FILT_SVG}</button>`
+    return `<div class="ch-top ch-aic" data-morph-key="tbar"><nav class="ch-aic-tabs" data-morph-key="aic-tabs" role="tablist" aria-label="AI chats">${tab('inbox', 'Inbox')}${tab('sent', 'Sent')}${tab('tags', 'Tags')}</nav>`
+      + `<button type="button" class="ch-aic-cu" data-morph-key="aic-cu" data-chtgcatchup aria-label="Catch me up" title="Everything waiting on you across your apps, fresh each time"${hid(catchup)}>${TB_SPARK_SVG}<span>Catch me up</span></button>`
+      + `<button type="button" class="ch-tbar-b ch-aic-b${searching ? ' on' : ''}" data-morph-key="aic-find" data-chtbsearch aria-label="Search chats" aria-pressed="${searching}"${hid(tools)}>${TB_FIND_SVG}</button>`
+      + `<button type="button" class="ch-tbar-b ch-aic-b ch-fbtn${filtered ? ' on' : ''}" data-morph-key="aic-filt" data-chfbtn aria-label="Filter and sort" aria-expanded="${sheet ? 'true' : 'false'}"${hid(tools)}>${TB_FILT_SVG}</button>`
       + '</div>';
   };
   const SENT_BUSY = new Set(); // rows with a correction on its way

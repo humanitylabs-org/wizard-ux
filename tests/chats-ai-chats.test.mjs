@@ -56,8 +56,8 @@ test('one row on Inbox: the three tabs with counts, Catch me up, search, filter;
   assert.match(html, /data-chtbsearch aria-label="Search chats" aria-pressed="false"/);
   const on = f.p.topTabs.aiRow(f.W.main, { n: 9, searching: true, filtered: true, sheet: true, catchup: false });
   assert.deepEqual(controls(on), ['tab:inbox', 'tab:sent', 'tab:tags', 'data-chtbsearch', 'data-chfbtn'], 'Catch me up waits while searching');
-  assert.match(on, /ch-aic-b on" data-chtbsearch aria-label="Search chats" aria-pressed="true"/);
-  assert.match(on, /ch-fbtn on" data-chfbtn aria-label="Filter and sort" aria-expanded="true"/);
+  assert.match(on, /ch-aic-b on" data-morph-key="aic-find" data-chtbsearch aria-label="Search chats" aria-pressed="true"/);
+  assert.match(on, /ch-fbtn on" data-morph-key="aic-filt" data-chfbtn aria-label="Filter and sort" aria-expanded="true"/);
 });
 
 test('Sent and Tags keep the same row (Sent without search or filter, as today); the tabs switch views', () => {
