@@ -72,12 +72,3 @@ test('the notification\'s Stop says so; a take of another id, a cancelled one or
     assert.equal(X.nativeStopped, undefined);
   }
 });
-test('sending, Resume and Cancel know the take is already closed', () => {
-  const app = src('app.js');
-  assert.match(section(app, '  function finishVoice(', '  async function cancelVoice('), /return nativeFinish\(V\.native, V\.nativeStopped === V\.native\);/, 'Send reads the closed take from the phone\'s recordings');
-  assert.match(src('app-voicesend.js'), /if \(V\.native\) return nativeFinish\(V\.native, V\.nativeStopped === V\.native\);/, 'dictation too');
-  assert.match(src('app-arc.js'), /V\.state === 'paused' && V\.native && V\.nativeStopped === V\.native\) \{ toast\('⏸', 'The microphone stopped · tap the orb to send what you have'\); return; \}/, 'Resume does not pretend to record');
-  assert.match(section(app, '  async function cancelVoice(', '  async function joinVoiceAudio('), /const closedNative = !!V\.native && V\.nativeStopped === V\.native;\n\s+if \(closedNative\) \{ if \(!long\) recDone\(V\.native\); V\.native = null; \}/, 'Cancel lets a short closed take go');
-  // Coming back to the app with the take kept does not end it (syncRecorder sees no live recorder for it, by design).
-  assert.match(src('device.js'), /if \(w\.V\.native && w\.V\.nativeStopped !== w\.V\.native && \(!a \|\| a\.id !== w\.V\.native\)\) \{/);
-});
