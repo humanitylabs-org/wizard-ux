@@ -148,3 +148,20 @@ test('⌥L / ⌥R fold a pinned side and open it again; never an unpinned side, 
   const cm = twinWorld(''); cm.part.twinOpen('left');
   assert.equal(cm.part.twinFold('left'), false, 'the Chats + Messenger view alone never folds');
 });
+
+// try-wizard issue 211: away from the top only the app icons (#bar .bar-l) move into a dock; the top bar (clock, status,
+// buttons) stays at the top. Browser proof of every edge, the Mac auto-hide and right-click/drag: tests/qa-desktop-dials.cjs.
+test('try-wizard issue 211: a bottom or side dock moves only the app icons, never the top bar', () => {
+  const css = readFileSync(new URL('../web/tweaks/wizard/desktop-dials/tweak.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(m => ({ sel: m[1].trim(), body: m[2] }));
+  const moved = rules.filter(r => /data-dock="(bottom|left|right)"/.test(r.sel) && /(^|[\s,)])(\.bar|#bar)\s*($|,|:)/m.test(r.sel.split(',').map(s => s.trim().split(/\s+/).pop()).join('\n')) && /\b(inset|transform|top|bottom|left|right|width|height|grid-template)\s*:/.test(r.body));
+  assert.deepEqual(moved.map(r => r.sel), [], 'no rule moves or reshapes the top bar itself');
+  const dock = rules.find(r => /:is\(\[data-dock="bottom"\], \[data-dock="left"\], \[data-dock="right"\]\) \.bar-l$/.test(r.sel) && /position:\s*fixed/.test(r.body));
+  assert.ok(dock, 'the app icons (.bar-l) leave the bar for a fixed dock');
+  for (const [edge, want] of [['bottom', /left:\s*50%[^;]*;[^}]*bottom:/], ['left', /left:\s*5px/], ['right', /right:\s*5px/]]) {
+    assert.ok(rules.some(r => r.sel.endsWith(`[data-dock="${edge}"] .bar-l`) && want.test(r.body)), `${edge}: the dock sits on that edge`);
+  }
+  assert.ok(rules.some(r => /data-dock="bottom"\] \.bar-l$/.test(r.sel) && /translateX\(-50%\)/.test(r.body)), 'bottom: centred, like the macOS dock');
+  assert.ok(rules.some(r => /\[data-dock="left"\], \[data-dock="right"\]\) \.bar-l$/.test(r.sel) && /flex-direction:\s*column/.test(r.body)), 'left/right: a vertical dock');
+  assert.ok(rules.some(r => /data-native-chrome="mac"\]\[data-dock="bottom"\] \.bar-l$/.test(r.sel) && /opacity:\s*\.01/.test(r.body)), 'Wizard for Mac: the bottom dock still hides');
+});

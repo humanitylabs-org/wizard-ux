@@ -194,7 +194,8 @@ window.WizCore.desktopParts.steps = function ({ $, $$, ago, APP, appOf, APPS, C,
   {
     const NAMES = { top: 'Top', bottom: 'Bottom', left: 'Left', right: 'Right' }, bar = $('#bar'), root = document.documentElement;
     const dials = () => window.WosExperience?.dials || null;
-    const free = t => !t.closest?.('button, a, input, textarea, select, #voicePill, [data-slot] > *');
+    // Away from the top only the app icons (.bar-l) are the dock; the top bar stays put (try-wizard issue 211).
+    const free = t => !t.closest?.('button, a, input, textarea, select, #voicePill, [data-slot] > *') && (dials()?.dock === 'top' || !!t.closest?.('.bar-l'));
     const moveDock = dock => { void window.WosExperience.setDials({ dock }); };
     bar.addEventListener('contextmenu', e => {
       const d = dials(); if (!d || !free(e.target)) return;

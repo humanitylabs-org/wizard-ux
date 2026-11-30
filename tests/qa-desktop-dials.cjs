@@ -82,11 +82,22 @@ async function settingsDial(page, attr, val) {
   const row = page.locator(`[${attr}="${val}"]`).first(); await row.waitFor({ timeout: 8000 }); await row.scrollIntoViewIfNeeded(); await row.click(); await nap(1200);
   await page.evaluate(() => window.__wux.closeSettings()); await nap(500);
 }
+// Where the dock (the app icons: #bar .bar-l) is. Away from the top the top bar itself stays at the top with the clock
+// and buttons (try-wizard issue 211): only the app icons move.
 async function barEdge(page) {
-  const b = await box(page, '#bar'), W = page.viewportSize().width, H = page.viewportSize().height;
-  if (b.width < 80 && b.x < 2) return 'left'; if (b.width < 80 && near(b.x + b.width, W)) return 'right';
-  if (b.y < 2 && b.height < 80) return 'top'; if (near(b.y + b.height, H) && b.height < 80) return 'bottom'; return JSON.stringify(b);
+  const t = await box(page, '#bar'), b = await box(page, '#bar .bar-l'), W = page.viewportSize().width, H = page.viewportSize().height;
+  const pos = await page.evaluate(() => getComputedStyle(document.querySelector('#bar .bar-l')).position);
+  if (pos !== 'fixed') return t.y < 2 && t.height < 80 && b.y < t.height ? 'top' : JSON.stringify({ t, b });
+  if (!(t.y < 2 && t.height < 80 && near(t.width, W))) return 'top bar moved: ' + JSON.stringify(t);
+  const c = await box(page, '#status'); if (!(c.y < t.height)) return 'the status left the top bar: ' + JSON.stringify(c);
+  const mid = (a, s, len) => near(a + s / 2, len / 2, 4);
+  if (b.width < 80 && b.x < 12 && mid(b.y, b.height, H + t.height)) return 'left';
+  if (b.width < 80 && W - (b.x + b.width) < 12 && mid(b.y, b.height, H + t.height)) return 'right';
+  if (b.height < 80 && H - (b.y + b.height) < 12 && mid(b.x, b.width, W)) return 'bottom';
+  return JSON.stringify(b);
 }
+// An empty part of the dock (its padding), for right-click and drag.
+const dockSpot = async page => { const b = await box(page, '#bar .bar-l'); return b.width > b.height ? { x: b.x + b.width / 2, y: b.y + 2 } : { x: b.x + 2, y: b.y + b.height / 2 }; };
 // Switch off: the three Shell views exactly as before, no dials anywhere.
 async function caseOff(page, r, start) {
   r.marks = await marks(page);
@@ -124,7 +135,7 @@ async function caseOn(page, r) {
   assert.equal(r.alt1, 'left', '⌥1 focuses the pinned column');
   // An app opens in the centre, between the column and the dock.
   await page.evaluate(() => window.__wux.openApp(window.WizCore.apps('desktop').APP.notes)); await nap(1200);
-  const n = await box(page, '#stage > .wsp:not([hidden]) > .win.focus'), lb = await box(page, L), bar = await box(page, '#bar');
+  const n = await box(page, '#stage > .wsp:not([hidden]) > .win.focus'), lb = await box(page, L), bar = await box(page, '#bar .bar-l');
   r.notes = { x: Math.round(n.x), r: Math.round(n.x + n.width) };
   assert.ok(n.x >= lb.x + lb.width - 1 && n.x + n.width <= bar.x + 1, 'Notes sits in the centre: ' + JSON.stringify(r.notes));
   if (SHOTS) await page.screenshot({ path: path.join(out, 'on-ai-apps-notes.png') });
@@ -158,14 +169,14 @@ async function caseOn(page, r) {
   await page.setViewportSize({ width: 1440, height: 900 }); await nap(900);
   c = await cols(page); assert.ok(!c.right.fold, 'wide again: open');
   // 2. Right-click the dock › Move to left; drag it to the right edge.
-  const bb = await box(page, '#bar');
-  await page.mouse.click(bb.x + bb.width * 0.62, bb.y + bb.height / 2, { button: 'right' }); await nap(400);
+  const bb = await dockSpot(page);
+  await page.mouse.click(bb.x, bb.y, { button: 'right' }); await nap(400);
   const item = page.locator('.wos-context-menu [role="menuitem"]').filter({ hasText: 'Move to left' }).first();
   await item.waitFor({ timeout: 4000 }); await item.click(); await nap(900);
   assert.equal(await barEdge(page), 'left', 'right-click › Move to left');
   if (SHOTS) await page.screenshot({ path: path.join(out, 'on-left-both.png') });
-  const lb2 = await box(page, '#bar');
-  await page.mouse.move(lb2.x + lb2.width / 2, lb2.y + lb2.height * 0.3); await page.mouse.down();
+  const lb2 = await dockSpot(page);
+  await page.mouse.move(lb2.x, lb2.y); await page.mouse.down();
   await page.mouse.move(700, 450, { steps: 6 }); await page.mouse.move(1430, 450, { steps: 6 }); await nap(150);
   r.drop = await page.evaluate(() => document.documentElement.dataset.dockDrop || '');
   await page.mouse.up(); await nap(900);
@@ -174,6 +185,7 @@ async function caseOn(page, r) {
   await page.setViewportSize({ width: 640, height: 800 }); await nap(800);
   assert.equal(await barEdge(page), 'right', 'under 700 px the side dock stays a rail');
   r.narrowBar = await page.evaluate(() => getComputedStyle(document.getElementById('bar')).display);
+  r.narrowDock = await box(page, '#bar .bar-l');
   await page.setViewportSize({ width: 1440, height: 900 }); await nap(800);
   await page.evaluate(() => window.__wux.openApp(window.WizCore.apps('desktop').APP.notes)); await nap(900);
   await page.keyboard.press('Alt+KeyF'); await nap(700);
@@ -204,12 +216,14 @@ async function caseOn(page, r) {
 }
 // Wizard for Mac: the bottom dock hides until the pointer reaches it.
 async function caseMac(page, r) {
-  const hidden = () => page.evaluate(() => getComputedStyle(document.getElementById('bar')).transform !== 'none');
+  const hidden = () => page.evaluate(() => getComputedStyle(document.querySelector('#bar .bar-l')).opacity < 0.5);
+  r.topBar = await box(page, '#bar'); assert.ok(r.topBar.y === 0 && r.topBar.height < 60, 'the top bar stays at the top: ' + JSON.stringify(r.topBar));
   await page.evaluate(() => { document.documentElement.dataset.nativeChrome = 'mac'; }); await page.mouse.move(700, 300); await nap(800); r.macHidden = await hidden();
   assert.equal(r.macHidden, true, 'Mac bottom dock hidden');
   const W = page.viewportSize().width, H = page.viewportSize().height;
-  await page.mouse.move(W / 2, H - 2); await nap(500); r.macShown = !(await hidden());
+  await page.mouse.move(W * 0.2, H - 2); await nap(600); r.macShown = !(await hidden());
   assert.equal(r.macShown, true, 'shown at the bottom edge');
+  assert.equal(await barEdge(page), 'bottom', 'shown as a centred dock at the bottom');
 }
 if (require.main === module) (async () => {
   const browser = await chromium.launch(), report = [];
