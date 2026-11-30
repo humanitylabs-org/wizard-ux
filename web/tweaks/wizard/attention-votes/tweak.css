@@ -1,7 +1,7 @@
 /* Didn't need me / Should've notified me (wizard-ux issues 2112, 2183): an outlined chip at the left end of the thread's
  * Snooze / Archive row, never a line of its own. Dashed --wz-border outline, no fill, muted text, a 16 px bell; after the
  * tap a check, a solid accent outline and an accent tint. Only --wz-* tokens, so a live skin change repaints it. */
-html[data-tweaks~="wizard/attention-votes"] .ch-msgs .ch-tacts.has-avote { justify-content: flex-end; flex-wrap: nowrap; min-width: 0; container-type: inline-size; }
+html[data-tweaks~="wizard/attention-votes"] .ch-msgs .ch-tacts.has-avote { justify-content: flex-end; flex-wrap: nowrap; min-width: 0; }
 html[data-tweaks~="wizard/attention-votes"] .ch-msgs .ch-tacts.has-avote > * { flex: none; }
 html[data-tweaks~="wizard/attention-votes"] .ch-msgs .ch-tacts > button.ch-avote-b {
   flex: 0 1 auto; min-width: 0; margin-right: auto; display: inline-flex; align-items: center; gap: 5px; height: 34px; padding: 0 10px; box-sizing: border-box;
@@ -30,11 +30,7 @@ html[data-tweaks~="wizard/attention-votes"][data-skin="signal"] .ch-msgs .ch-tac
   html[data-tweaks~="wizard/attention-votes"] .ch-msgs .ch-tacts.has-avote > button[data-chact="snooze"] { width: 38px; min-width: 38px; padding: 0; justify-content: center; }
   html[data-tweaks~="wizard/attention-votes"] .ch-msgs .ch-tacts.has-avote > button[data-chact="snooze"] > span { display: none; }
   html[data-tweaks~="wizard/attention-votes"] .ch-msgs .ch-tacts.has-avote > button:is([data-chact="done"], .ch-tact-md) { padding: 0 12px; }
-  /* three buttons beside the chip (Mark done · Snooze · Archive with mark-done-archives off, Restore rows): no room for
-   * its icon, so it goes before the words would clip */
-  html[data-tweaks~="wizard/attention-votes"] .ch-msgs .ch-tacts.has-avote:has(> button:nth-of-type(4)) > button.ch-avote-b svg { display: none !important; }
 }
-/* A row still too narrow for the chip's words: its icon goes first; only then would the words clip. */
-@container (max-width: 345px) {
-  html[data-tweaks~="wizard/attention-votes"] .ch-msgs .ch-tacts > button.ch-avote-b svg { display: none !important; }
-}
+/* A row too narrow for the chip's words (WizCore.attentionVotes.fit measures it): its icon goes first; only then would
+ * the words clip. */
+html[data-tweaks~="wizard/attention-votes"] .ch-msgs .ch-tacts > button.ch-avote-b.no-ic svg { display: none !important; }

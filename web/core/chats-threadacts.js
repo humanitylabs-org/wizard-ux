@@ -173,6 +173,29 @@ window.WizCore.attentionVotes = (() => {
     const place = placeOf(s), st = inner(s.id, turn, place), d = did(s.id, turn);
     return `<button type="button" class="ch-avote-b${st.noted ? ' noted' : ''}${st.err ? ' err' : ''}" data-part="attention-vote" data-morph-key="avote:${esc(turn)}" data-chvote="${esc(st.vote)}" data-chvote-sid="${esc(s.id)}" data-chvote-turn="${esc(turn)}" data-chvote-in="${place}" aria-pressed="${st.noted}" aria-describedby="${d}">${ICON}<span class="ch-avote-t">${esc(st.label)}</span></button><span class="ch-avote-d" id="${d}" hidden>${esc(DESC)}</span>`;
   }
+  /* The row never wraps or scrolls sideways (wizard-ux issue 2183): when the chip's words would be cut, or the row
+   * would overflow, the chip drops its icon first (.no-ic); only then may its words clip. Measured on the drawn row,
+   * again when the row changes width (a phone turned, a window resized) and once the fonts are in. */
+  const RO = typeof ResizeObserver === 'function' ? new ResizeObserver(es => { for (const e of es) fitRow(e.target); }) : null;
+  const WATCHED = typeof WeakSet === 'function' ? new WeakSet() : null;
+  // The words' laid-out width against their box, to the sub-pixel (an ellipsis shows for a fraction of a pixel too).
+  function cut(t) {
+    if (!t) return false;
+    try { const r = document.createRange(); r.selectNodeContents(t); return r.getBoundingClientRect().width > t.getBoundingClientRect().width + 0.25; }
+    catch (_) { return t.scrollWidth > t.clientWidth; }
+  }
+  function fitRow(row) {
+    const b = row?.querySelector?.(':scope > .ch-avote-b'); if (!b) return;
+    const t = b.querySelector('.ch-avote-t');
+    b.classList.remove('no-ic');
+    if (row.scrollWidth > row.clientWidth + 1 || cut(t)) b.classList.add('no-ic');
+  }
+  function fit(root) {
+    if (!on()) return;
+    let rows = []; try { rows = [...(root || document).querySelectorAll('.ch-tacts.has-avote')]; } catch (_) { return; }
+    for (const row of rows) { fitRow(row); if (RO && WATCHED && !WATCHED.has(row)) { WATCHED.add(row); RO.observe(row); } }
+  }
+  try { document.fonts?.ready?.then(() => fit(document)); document.fonts?.addEventListener?.('loadingdone', () => fit(document)); } catch (_) {} // a skin's font (Signal's mono) arrives late
   // Every copy on screen of one thread's footer repaints in place (no thread repaint, no scroll jump).
   function paint(sid) {
     let nodes = []; try { nodes = [...(document.querySelectorAll?.('[data-chvote-sid]') || [])]; } catch (_) {}
@@ -187,6 +210,7 @@ window.WizCore.attentionVotes = (() => {
       if (t.textContent !== st.label) t.textContent = st.label;
       b.setAttribute('aria-pressed', String(st.noted)); b.dataset.chvote = st.vote;
       b.classList.toggle('noted', st.noted); b.classList.toggle('err', st.err);
+      fitRow(b.parentElement); // new words: the icon may fit again, or have to go
     }
   }
   async function tap(btn) {
@@ -223,7 +247,7 @@ window.WizCore.attentionVotes = (() => {
     paint(sid);
     return true;
   }
-  return { ID, on, html, tap, read, readList, placeVote, paint, turnOf, placeOf, LABEL, MOVED, _state: T, _list: LS };
+  return { ID, on, html, tap, read, readList, placeVote, paint, fit, turnOf, placeOf, LABEL, MOVED, _state: T, _list: LS };
 })();
 window.WizCore.chatsParts.threadacts = function ({ isWorking, LIVE, WORKING_ST }) {
   /* Thread actions: Snooze / Archive on a settled thread with an answer (Close & file retired with Helm).

@@ -49,15 +49,16 @@ const raw = (sid, s) => ({ id: sid, title: s.title, runtime: 'direct', status: s
 // Seen: every thread but qa-new was read at its last reply (qa-new is the one new reply).
 const SEEN = () => ({ state: { initializedAt: 1, threads: Object.fromEntries(Object.entries(THREADS).filter(([k]) => k !== 'qa-new').map(([k, s]) => [`direct:${k}`, { updatedAt: iso(s.at), assistantActivityAt: iso(s.at), seenAt: s.at + 60e3 }])) } });
 const SENT = () => ({ rows: [{ id: 'sent_' + 'c'.repeat(24), at: now - 5 * D, source: 'orb', text: 'Urgent: the kitchen tap is leaking', route: 'agent', decided_by: 'model', state: 'done', thread_id: 'qa-urgent', urgent: true, tags: [] }], next: null, check: null });
-const report = { origin, web, mix: MIX, cases: [] }, EVENTS = [];
+const PHONE_W = Number(process.env.QA_PHONE_W || 412); // 390 / 360: the chip drops its icon before its words clip
+const report = { origin, web, mix: MIX, phoneWidth: PHONE_W, cases: [] }, EVENTS = [];
 (async () => {
   const browser = await chromium.launch();
   try {
     for (const shell of SHELLS) for (const skin of SKINS) {
-      const phone = shell === 'phone', stem = `${MIX}-${shell}-${skin}`;
+      const phone = shell === 'phone', stem = `${MIX}-${shell}${phone && PHONE_W !== 412 ? PHONE_W : ''}-${skin}`;
       const entry = { stem, errors: [], refused: [], writes: [], votes: [] }; report.cases.push(entry);
       THREADS = fresh(); BOX = boxFresh(); VOTES.clear();
-      const context = await browser.newContext({ viewport: phone ? { width: 412, height: 915 } : { width: 1280, height: 900 }, isMobile: phone, hasTouch: phone, serviceWorkers: 'block', ...(phone ? { userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' } : {}) });
+      const context = await browser.newContext({ viewport: phone ? { width: PHONE_W, height: 915 } : { width: 1280, height: 900 }, isMobile: phone, hasTouch: phone, serviceWorkers: 'block', ...(phone ? { userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' } : {}) });
       try {
         await context.routeWebSocket('**/*', w => w.close());
         const mix = { 'wizard/smart-inbox': true, ...(SW ? { [ID]: true } : {}), ...(MDA ? { 'wizard/mark-done-archives': true } : {}), ...(HEAD ? { 'wizard/header-actions': true } : {}) };
@@ -155,7 +156,7 @@ const report = { origin, web, mix: MIX, cases: [] }, EVENTS = [];
           const vis = n => !!n.getClientRects().length && getComputedStyle(n).display !== 'none';
           const kids = r ? [...r.children].filter(vis).map(n => { const b = n.getBoundingClientRect(), cs = getComputedStyle(n); const ic = [...n.querySelectorAll('svg')].filter(vis);
             return { k: n.classList.contains('ch-avote-b') ? 'chip' : n.classList.contains('ch-tact-md') ? 'markdone' : n.dataset.chact || n.tagName, text: (n.querySelector('.ch-avote-t') || n).innerText.trim(), label: n.getAttribute('aria-label') || '',
-              icon: ic.length ? ic[0].getAttribute('class') || 'svg' : '', x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width), h: Math.round(b.height), border: cs.borderTopStyle, color: cs.color, bg: cs.backgroundColor, font: cs.fontFamily, size: cs.fontSize, radius: cs.borderTopLeftRadius }; }) : [];
+              icon: ic.length ? ic[0].getAttribute('class') || 'svg' : '', cut: (() => { const t = n.querySelector('.ch-avote-t'); if (!t) return false; const r = document.createRange(); r.selectNodeContents(t); return r.getBoundingClientRect().width > t.getBoundingClientRect().width + 0.25; })(), x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width), h: Math.round(b.height), border: cs.borderTopStyle, color: cs.color, bg: cs.backgroundColor, font: cs.fontFamily, size: cs.fontSize, radius: cs.borderTopLeftRadius }; }) : [];
           const rb = r?.getBoundingClientRect();
           const probe = document.createElement('i'); r?.append(probe); const tok = {}; for (const [k, v] of Object.entries({ muted: 'var(--wz-text-muted)', accent: 'var(--wz-accent)' })) { probe.style.color = v; tok[k] = getComputedStyle(probe).color; } probe.remove();
           const lines = new Set(kids.map(k => Math.round(k.y + k.h / 2))).size;
@@ -167,6 +168,8 @@ const report = { origin, web, mix: MIX, cases: [] }, EVENTS = [];
         entry.switchOn = await page.evaluate(id => (document.documentElement.dataset.tweaks || '').split(/\s+/).includes(id), ID);
         assert.equal(entry.switchOn, SW, 'attention-votes is ' + (SW ? 'on' : 'off'));
         const chip = r => r.kids.find(k => k.k === 'chip');
+        // The bell, unless a narrow phone row needed its room (then it is gone first).
+        const iconOk = (k, re) => (k.icon ? re.test(k.icon) : phone && PHONE_W < 412); // below 390 px even the bare words may clip (the issue allows it, icon first)
         const tapChip = () => page.locator('.ch-thread .ch-tacts .ch-avote-b').filter({ visible: true }).first().click();
         // The chip's words after a tap, as soon as they read `want` (a slow machine repaints later), else what it reads at 6 s.
         const chipReads = async want => { let r; for (let i = 0; i < 30; i++) { r = await row(); if (chip(r)?.text === want) break; await nap(200); }
@@ -188,13 +191,14 @@ const report = { origin, web, mix: MIX, cases: [] }, EVENTS = [];
         }
         if (SW) {
           assert.deepEqual(a.order, HEAD ? ['chip'] : ['chip', 'snooze', 'done'], 'Inbox row ' + JSON.stringify(a.order));
-          assert.equal(chip(a).text, 'Didn’t need me'); assert.match(chip(a).icon, /ic-off/, 'crossed-out bell');
-          assert.equal(chip(d).text, 'Should’ve notified me'); assert.match(chip(d).icon, /ic-on/, 'ringing bell');
+          assert.equal(chip(a).text, 'Didn’t need me'); assert.ok(iconOk(chip(a), /ic-off/), 'crossed-out bell ' + chip(a).icon);
+          assert.equal(chip(d).text, 'Should’ve notified me'); assert.ok(iconOk(chip(d), /ic-on/), 'ringing bell ' + chip(d).icon);
           assert.equal(chip(c3).text, 'Should’ve notified me');
           assert.deepEqual(b.order, HEAD ? ['chip', 'markdone'] : MDA ? ['chip', 'snooze', 'markdone'] : ['chip', 'markdone', 'snooze', 'done'], 'needs-you row ' + JSON.stringify(b.order));
           assert.deepEqual(c3.order, HEAD ? ['chip', 'markdone'] : MDA ? ['chip', 'snooze', 'markdone'] : ['chip', 'markdone', 'snooze', 'done'], 'Sent Your call row ' + JSON.stringify(c3.order));
           for (const r of [a, b, c3, d]) {
             const k = chip(r); assert.equal(r.kids[0].k, 'chip', 'the chip is at the left end');
+            assert.ok(!(k.cut && k.icon), 'the chip never cuts its words while its icon shows ' + JSON.stringify(k));
             assert.ok(Math.abs(k.x - r.rowX) <= 1, 'flush left ' + k.x + ' ' + r.rowX);
             assert.equal(k.h, 34, 'chip 34 px tall'); assert.equal(k.border, skin === 'signal' ? 'dashed' : 'dashed'); assert.equal(k.color, r.tok.muted, 'muted text'); assert.equal(k.size, '12.5px');
             assert.equal(k.bg, 'rgba(0, 0, 0, 0)', 'no fill');
@@ -207,11 +211,12 @@ const report = { origin, web, mix: MIX, cases: [] }, EVENTS = [];
           if (phone) entry.longest = { chip: chip(c3).w, row: c3.rowW, icon: chip(c3).icon, gaps: gap(c3.kids) };
           // Three buttons beside the chip on a phone (mark-done-archives off): the chip's icon goes before its words clip.
           if (phone && !MDA && !HEAD) { entry.fourButtons = { icon: chip(c3).icon, text: chip(c3).text, w: chip(c3).w }; assert.equal(chip(c3).icon, '', 'the chip drops its icon first ' + JSON.stringify(entry.fourButtons)); }
-          else assert.match(chip(c3).icon, /ic-on/, 'room for the icon');
+          else if (!phone || PHONE_W >= 412) assert.match(chip(c3).icon, /ic-on/, 'room for the icon');
+          if (phone) entry.chipFit = Object.fromEntries(Object.entries({ inbox: a, needs: b, sentCheck: c3, sent: d }).map(([n, r]) => [n, { w: chip(r).w, icon: !!chip(r).icon, cut: chip(r).cut }]));
           // The tap: accent Moved to Sent, a second tap back; Snooze / Archive unchanged by it.
           await open('qa-urgent', 'plumber can come'); await tapChip();
           const a1 = entry.inboxVoted = await chipReads('Moved to Sent'); await shot('4-inbox-voted');
-          assert.equal(chip(a1).text, 'Moved to Sent'); assert.match(chip(a1).icon, /ic-ok/, 'a check');
+          assert.equal(chip(a1).text, 'Moved to Sent'); if (!chip(a1).cut) assert.ok(/ic-ok/.test(chip(a1).icon) || (phone && PHONE_W < 412), 'a check ' + chip(a1).icon); assert.ok(!(chip(a1).cut && chip(a1).icon), 'icon goes before the words clip');
           assert.equal(chip(a1).border, 'solid'); assert.equal(chip(a1).color, a1.tok.accent, 'accent text'); assert.notEqual(chip(a1).bg, 'rgba(0, 0, 0, 0)', 'accent tint');
           assert.deepEqual(a1.order, a.order, 'the vote changes no button'); assert.equal(a1.lines, 1); assert.ok(a1.overflow <= 0);
           await tapChip(); const a2 = await chipReads('Didn’t need me');
