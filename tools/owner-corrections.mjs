@@ -3,7 +3,9 @@
 //   // owner-correction: humanitylabs-org/wizard-ux#1472 · 2026-11-15 · "It should pop up."
 // A PR fails this check when it deletes such a test, removes or edits its marker or quote, drops one of the assertions
 // that follow the marker, or marks the test skip/todo, unless it carries the label `owner-approved-change` and its
-// body links the owner's approving comment (…/issues/<n>#issuecomment-<id>, written by an approver login).
+// body links the owner's approving comment (…/issues/<n>#issuecomment-<id>, written by an approver login) on the
+// correction's own thread, on the PR, or on an issue the PR links (a Fixes/Closes/Resolves/Refs line, or the
+// builder/<n>-… Tracker card branch; wizard-ux#2167).
 // Moving or renaming the file with the marker and its assertions intact passes.
 // CI (.github/workflows/owner-corrections.yml, pull_request_target: it reads the PR's files as data and never runs them):
 //   BASE=<base sha> HEAD=<head sha> PR_BODY=<body> PR_LABELS='["a","b"]' GITHUB_TOKEN=… node tools/owner-corrections.mjs
@@ -22,6 +24,8 @@ const SKIP = /\b(?:test|it|describe|suite)\.(?:skip|todo)\s*\(|[{,]\s*(?:skip|to
 // as skipped (conservatively); fine when it already was on base.
 const OPTIONS_VAR = /\b(?:test|it|describe|suite)\s*\(\s*(?:'[^']*'|"[^"]*"|`[^`]*`|[\w$.]+)\s*,\s*(?!async\b|function\b)[A-Za-z_$][\w$.]*\s*,/;
 const TEST_FILE = /(^|\/)(tests?|__tests__|androidTest)\/|\.(test|spec)\.[cm]?[jt]s$|(^|\/)test_[^/]+\.py$/;
+// A Fixes / Closes / Resolves / Refs keyword and the issue refs right after it (`Refs a/b#1, #2 and c/d#3`).
+const LINKS = /\b(?:fix(?:e[sd])?|close[sd]?|resolve[sd]?|refs?)\b:?\s+((?:[\w.-]+\/[\w.-]+)?#\d+(?:\s*(?:,|and)\s*(?:[\w.-]+\/[\w.-]+)?#\d+)*)/gi;
 const COMMENT = /https:\/\/github\.com\/([\w.-]+)\/([\w.-]+)\/(?:issues|pull)\/(\d+)#issuecomment-(\d+)/g;
 
 const norm = s => s.trim().replace(/\s+/g, ' ');
@@ -75,10 +79,25 @@ export function compare(baseMarkers, headMarkers) {
   return problems;
 }
 
+/** Issues this PR links (wizard-ux#2167): every `owner/repo#n` or `#n` on a Fixes / Closes / Resolves / Refs line of the
+ *  body (`#n` is in the PR's own repo), plus the Tracker card issue named by a `builder/<n>-…` head branch. James's
+ *  approvals land there, through the Tracker app, which can comment on issues but not on PRs. */
+export function linkedIssues({ body = '', pr = '', head = '' }) {
+  const home = String(pr).replace(/#\d+$/, '');
+  const out = new Set();
+  const full = r => (r.startsWith('#') ? (home ? home + r : '') : r);
+  const card = String(head).match(/^builder\/(\d+)-/);
+  if (card && home) out.add(`${home}#${card[1]}`);
+  for (const m of String(body).matchAll(LINKS)) for (const r of m[1].match(/(?:[\w.-]+\/[\w.-]+)?#\d+/g) || []) if (full(r)) out.add(full(r));
+  if (pr) out.delete(pr);
+  return [...out];
+}
+
 /** Approval: the label, plus for every weakened correction a linked comment that an approver wrote on that
- *  correction's own issue or on this PR, on or after the correction's date. Where the comment sits and who wrote it come
- *  from the API, not from the link text. fetchComment(owner, repo, id) -> { login, issue: 'owner/repo#n', created } | null. */
-export async function approval({ labels = [], body = '', approvers = APPROVERS, fetchComment, problems = [], pr = '' }) {
+ *  correction's own issue, on this PR, or on an issue this PR links (linkedIssues), on or after the correction's date.
+ *  Where the comment sits and who wrote it come from the API, not from the link text.
+ *  fetchComment(owner, repo, id) -> { login, issue: 'owner/repo#n', created } | null. */
+export async function approval({ labels = [], body = '', approvers = APPROVERS, fetchComment, problems = [], pr = '', head = '' }) {
   if (!labels.includes(LABEL)) return { ok: false, why: `no \`${LABEL}\` label` };
   const links = [...String(body).matchAll(COMMENT)];
   if (!links.length) return { ok: false, why: `label \`${LABEL}\` is set, but the PR body links no owner comment (https://github.com/<owner>/<repo>/issues/<n>#issuecomment-<id>)` };
@@ -92,10 +111,14 @@ export async function approval({ labels = [], body = '', approvers = APPROVERS, 
   if (!comments.length) return { ok: false, why: `none of the linked comments was written by ${approvers.map(a => '@' + a).join(' or ')}` };
   const refs = new Map();
   for (const p of problems) if (!refs.has(p.ref) || refs.get(p.ref) > p.date) refs.set(p.ref, p.date);
-  const used = [];
+  const used = [], linked = linkedIssues({ body, pr, head });
   for (const [ref, date] of refs) {
-    const c = comments.find(c => (c.issue === ref || (pr && c.issue === pr)) && String(c.created || '').slice(0, 10) >= date);
-    if (!c) return { ok: false, why: `no linked comment by ${approvers.map(a => '@' + a).join(' or ')} on ${ref}${pr ? ` or on this PR (${pr})` : ''}, written on or after ${date}, approves changing that correction's test` };
+    // Which comment the log cites: the closest thread first (the correction's own, this PR, then the linked issues in
+    // order, Tracker card first), and on one thread the newest (the owner's latest word).
+    const order = [ref, pr, ...linked].filter(Boolean);
+    const c = comments.filter(c => order.includes(c.issue) && String(c.created || '').slice(0, 10) >= date)
+      .sort((a, b) => order.indexOf(a.issue) - order.indexOf(b.issue) || String(b.created || '').localeCompare(String(a.created || '')))[0];
+    if (!c) return { ok: false, why: `no linked comment by ${approvers.map(a => '@' + a).join(' or ')} on ${ref}${pr ? `, on this PR (${pr})` : ''}, or on an issue this PR links${linked.length ? ` (${linked.join(', ')})` : ''}, written on or after ${date}, approves changing that correction's test` };
     used.push(c);
   }
   return { ok: true, url: [...new Set(used.map(c => c.url))].join(' '), login: used[0]?.login || comments[0].login };
@@ -119,7 +142,7 @@ export function markersAt(cwd, rev) {
   return out;
 }
 
-export async function guard({ cwd = process.cwd(), base, head, labels = [], body = '', approvers = APPROVERS, fetchComment, pr = '' }) {
+export async function guard({ cwd = process.cwd(), base, head, labels = [], body = '', approvers = APPROVERS, fetchComment, pr = '', headRef = '' }) {
   const b = markersAt(cwd, base), h = markersAt(cwd, head);
   const baseMalformed = new Set(b.malformed.map(m => m.text));
   const problems = compare(b.found, h.found);
@@ -128,7 +151,7 @@ export async function guard({ cwd = process.cwd(), base, head, labels = [], body
     .map(m => `${m.path}:${m.line}: owner-correction marker is malformed. Use: // owner-correction: <owner>/<repo>#<n> · YYYY-MM-DD · "<the owner's words>"`);
   const newOnes = h.found.filter(x => !b.found.some(y => y.text === x.text)).map(x => `${x.path}:${x.line} ${x.ref} ${x.date} ${x.quote}`);
   if (!problems.length) return { ok: !format.length, problems: format, approved: null, base: b.found.length, head: h.found.length, newOnes };
-  const ok = await approval({ labels, body, approvers, fetchComment, problems, pr });
+  const ok = await approval({ labels, body, approvers, fetchComment, problems, pr, head: headRef });
   return { ok: ok.ok && !format.length, problems: [...problems.map(p => p.text), ...format], approved: ok, base: b.found.length, head: h.found.length, newOnes };
 }
 
@@ -154,7 +177,9 @@ async function main(argv) {
   const approvers = (process.env.OWNER_CORRECTION_APPROVERS || '').split(/[\s,]+/).filter(Boolean);
   const r = await guard({ base, head, labels, body: process.env.PR_BODY || '', approvers: approvers.length ? approvers : APPROVERS,
     fetchComment: githubComment(process.env.GITHUB_TOKEN),
-    pr: process.env.GITHUB_REPOSITORY && process.env.PR_NUMBER ? `${process.env.GITHUB_REPOSITORY}#${process.env.PR_NUMBER}` : '' });
+    pr: process.env.GITHUB_REPOSITORY && process.env.PR_NUMBER ? `${process.env.GITHUB_REPOSITORY}#${process.env.PR_NUMBER}` : '',
+    // GITHUB_HEAD_REF: set by Actions on pull_request_target (the PR's head branch name), for the Tracker card issue.
+    headRef: arg('--head-ref') || process.env.PR_HEAD_REF || process.env.GITHUB_HEAD_REF || '' });
   console.log(`owner-correction tests: ${r.base} on base, ${r.head} on head`);
   for (const n of r.newOnes) console.log(`  new: ${n}`);
   for (const p of r.problems) console.log(`${r.ok ? 'approved' : '::error::'} ${p}`);

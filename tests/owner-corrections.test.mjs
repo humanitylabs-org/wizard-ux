@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync, mkdirSync, rmSync, renameSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
-import { guard, scan, LABEL } from '../tools/owner-corrections.mjs';
+import { guard, scan, approval, linkedIssues, LABEL } from '../tools/owner-corrections.mjs';
 
 const MARK = '// owner-correction: humanitylabs-org/wizard-ux#1472 · 2026-11-15 · "It should pop up."';
 const TEST = `import test from 'node:test';
@@ -187,4 +187,50 @@ test('this repo’s own owner-correction markers are well-formed and each guards
     assert.equal(malformed.length, 0, `${f}: ${JSON.stringify(malformed)}`);
     for (const m of found) assert.ok(m.asserts.length > 0, `${f}:${m.line} guards no assertion`);
   }
+});
+
+// wizard-ux#2167: the correction came from a PR (#803), which James's Tracker app can't comment on; his approval sits on
+// the issue the PR links (its Tracker card, #1190). Pure approval() with a fake fetchComment.
+test('an approver comment on an issue the PR links approves a correction whose source is a PR', async () => {
+  const REPO = 'humanitylabs-org/wizard-ux', PR1850 = `${REPO}#1850`;
+  const c = {
+    1: { login: 'jdefleur', issue: `${REPO}#1190`, created: '2026-11-27T11:54:35Z' },
+    2: { login: 'someone-else', issue: `${REPO}#1190`, created: '2026-11-27T11:54:35Z' },
+    3: { login: 'jdefleur', issue: `${REPO}#1190`, created: '2026-10-30T11:54:35Z' },
+    4: { login: 'jdefleur', issue: `${REPO}#1555`, created: '2026-11-27T11:54:35Z' },
+    5: { login: 'jdefleur', issue: `${REPO}#803`, created: '2026-11-27T11:54:35Z' },
+    6: { login: 'jdefleur', issue: PR1850, created: '2026-11-27T11:54:35Z' },
+  };
+  const fetch = async (o, r, id) => c[id] || null;
+  const url = id => `https://github.com/${REPO}/issues/${id === 4 ? 1555 : 1190}#issuecomment-${id}`;
+  const problems = [{ ref: `${REPO}#803`, date: '2026-11-01', text: 'deleted' }];
+  const ask = (id, extra = {}) => approval({ labels: [LABEL], body: `Refs ${REPO}#1190\nApproval: ${url(id)}`, fetchComment: fetch, problems, pr: PR1850, ...extra });
+
+  const ok = await ask(1);
+  assert.equal(ok.ok, true, ok.why); assert.equal(ok.login, 'jdefleur'); assert.equal(ok.url, url(1));
+  assert.equal((await ask(2)).ok, false, 'author is not an approver');
+  assert.equal((await ask(3)).ok, false, 'dated before the correction');
+  const unlinked = await ask(4);
+  assert.equal(unlinked.ok, false, 'an issue the PR does not link');
+  assert.match(unlinked.why, /on humanitylabs-org\/wizard-ux#803, on this PR \(humanitylabs-org\/wizard-ux#1850\), or on an issue this PR links/);
+  // Mentioning #1555 in prose (not on a Fixes/Closes/Resolves/Refs line) does not link it.
+  assert.equal((await ask(4, { body: `Refs ${REPO}#1190, see also #1555\n${url(4)}` })).ok, false);
+  // Short form, other keywords, lists, and the Tracker card branch all link.
+  for (const body of [`Fixes #1190\n${url(1)}`, `closes: ${REPO}#7, #1190\n${url(1)}`, `Resolves ${REPO}#7 and #1190 ${url(1)}`])
+    assert.equal((await ask(1, { body })).ok, true, body);
+  assert.equal((await ask(1, { body: `Approval: ${url(1)}` })).ok, false, 'no link and no card branch');
+  assert.equal((await ask(1, { body: `Approval: ${url(1)}`, head: 'builder/1190-skins-look-only-default' })).ok, true, 'Tracker card branch');
+  assert.equal((await ask(1, { body: `Approval: ${url(1)}`, head: 'builder/1191-other' })).ok, false, 'another card');
+  // The label is still required; the correction's own thread and the PR keep working.
+  assert.equal((await ask(1, { labels: [] })).ok, false);
+  assert.equal((await ask(5, { body: `https://github.com/${REPO}/pull/803#issuecomment-5` })).ok, true);
+  assert.equal((await ask(6, { body: `https://github.com/${REPO}/pull/1850#issuecomment-6` })).ok, true);
+  // Several qualifying approvals (#1850 links James's 25 Nov yes and 27 Nov approval on #1190, and a #1816 one): the
+  // Tracker card / first linked issue wins over a later link, and on one thread the newest is cited.
+  c[7] = { login: 'jdefleur', issue: `${REPO}#1190`, created: '2026-11-25T10:17:34Z' };
+  c[8] = { login: 'jdefleur', issue: `${REPO}#1816`, created: '2026-11-27T12:00:00Z' };
+  const many = `Refs ${REPO}#1190\nRefs ${REPO}#1816\n${url(7)}\n${url(1)}\nhttps://github.com/${REPO}/issues/1816#issuecomment-8`;
+  const both = await ask(7, { body: many, head: 'builder/1190-x' });
+  assert.equal(both.ok, true); assert.equal(both.url, url(1));
+  assert.deepEqual(linkedIssues({ body: `Refs ${REPO}#1190\nRefs ${REPO}#1816 (same switch)`, pr: PR1850, head: 'builder/1190-x' }), [`${REPO}#1190`, `${REPO}#1816`]);
 });
