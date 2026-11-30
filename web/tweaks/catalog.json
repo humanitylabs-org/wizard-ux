@@ -50,7 +50,8 @@
     "wizard/link-peek",
     "wizard/search-pull",
     "wizard/os-check-updates",
-    "wizard/search-icon"
+    "wizard/search-icon",
+    "wizard/ai-chats"
   ],
   "defaults": [],
   "promotedDefaults": [],

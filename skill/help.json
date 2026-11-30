@@ -426,6 +426,10 @@
       "help": "Search hides; pull down to show it.",
       "where": "Settings › Appearance › Try new features › Search on pull"
     },
+    "wizard/ai-chats": {
+      "help": "AI chats: a one-row Chats header.",
+      "where": "Settings › Appearance › Try new features › AI chats"
+    },
     "wizard/os-check-updates": {
       "help": "Looks for a WizardOS update now.",
       "where": "Settings › Appearance › Try new features › Check for updates"
@@ -455,7 +459,7 @@
       "where": "Settings › Appearance › Try new features › Automatic chat tags"
     },
     "wizard/private-first-setup": {
-      "help": "New installs start private: Welcome leads with Tinfoil; Claude and ChatGPT are optional extras.",
+      "help": "New installs start private: Welcome leads with Tinfoil; Claude and ChatGPT optional.",
       "where": "Settings › Appearance › Try new features › Private first setup"
     },
     "wizard/reply-actions": {
@@ -463,7 +467,7 @@
       "where": "Settings › Appearance › Try new features › Buttons that tick things off in apps"
     },
     "wizard/skins-look-only": {
-      "help": "Skins are a look only; feature switches decide what runs. Off restores your skin's choices.",
+      "help": "Skins are a look only; switches decide what runs.",
       "where": "Settings › Appearance › Try new features › Skins are look only"
     },
     "wizard/smart-inbox": {
