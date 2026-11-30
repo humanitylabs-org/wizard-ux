@@ -1,0 +1,15 @@
+{
+  "id": "wizard/os-check-updates",
+  "name": "Check for updates",
+  "version": "1.0.0",
+  "author": "wizard",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "settings",
+  "issues": [
+    "humanitylabs-org/wizard-os#1111"
+  ],
+  "description": "Settings > About & updates gets a Check for updates button for WizardOS itself. A tap asks the App Manager to look at your channel again right now (not its 10-minute old answer) and shows Update available: <version> with Update now, or Up to date."
+}
