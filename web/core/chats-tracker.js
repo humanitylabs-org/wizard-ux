@@ -152,7 +152,10 @@ window.WizCore.chatsParts.tracker = function ({ agentName, agentRec, AGS, byStat
   function listTitle(w) { return focusAgents().length === 1 && focusOf(w)?.kind === 'space' && !(typeof chanOpen === 'function' && chanOpen(w)) ? focusLabel(w) : ''; }
   function syncListTitle(w) {
     const o = W[owner(w.id)] || w;
-    AGS()?.setTitlebarLabel(track.querySelector(`[data-win="${o.id}"] [data-agent-titlebar]`), !o.thread ? listTitle(o) : '');
+    // Twin chats (wizard-ux issue 2160, switch wizard/twin-chats): the main agent's window keeps the name AI chats in a
+    // chat too, as Messenger's window keeps Human chats.
+    let twin = false; try { twin = !o.agent && (document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/twin-chats'); } catch (_) {}
+    AGS()?.setTitlebarLabel(track.querySelector(`[data-win="${o.id}"] [data-agent-titlebar]`), !o.thread ? listTitle(o) : twin ? 'AI chats' : '');
   }
   // One stable option order for strip and Filter; the strip shows the level with a choice.
   function focusOptions() {
