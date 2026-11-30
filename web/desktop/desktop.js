@@ -305,6 +305,7 @@
   function mountWin(w, host) {
     const el = document.createElement('section');
     el.className = 'win'; el.dataset.win = w.id; el.tabIndex = -1; el.setAttribute('aria-label', winTitle(w));
+    if (w.app === 'frame' && /^(wizard-)?messenger$/.test(w.appId || '')) el.dataset.twin = 'human'; else if (w.app === 'chats' && !w.agent) el.dataset.twin = 'ai'; // twin chats (wizard-ux issue 2160)
     el.innerHTML = winHtml(w);
     // A frame not yet wanted leaves the window before it is placed, so it never starts loading.
     const lazy = !['chats', 'pages', 'feature', 'settings'].includes(w.app) && w.appId !== 'troubleshooter' && !frameWanted(w) && el.querySelector('.wbody iframe');

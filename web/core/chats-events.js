@@ -44,6 +44,12 @@ window.WizCore.chatsParts.events = function ({ attOf, ch, CH, deferredOf, H, hol
     let wasPb = pbOn();
     new MutationObserver(() => { const on = pbOn(); if (on === wasPb) return; wasPb = on; window.WizCore?.rowFit?.close?.(); for (const id of Object.keys(CH)) if (W[id] && !W[id].thread) renderChats(W[id]); })
       .observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks', 'data-shell'] });
+    // Twin chats (wizard-ux issue 2160, switch wizard/twin-chats): a list repaints its one-row header and the window's
+    // AI chats name the moment the switch flips, and an open chat its window's name (AI chats, or the agent's).
+    const twinOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/twin-chats'); } catch (_) { return false; } };
+    let wasTwin = twinOn();
+    new MutationObserver(() => { const on = twinOn(); if (on === wasTwin) return; wasTwin = on; for (const id of Object.keys(CH)) if (W[id] && W[id].thread !== '__new__') renderChats(W[id]); })
+      .observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] });
     // Attention votes (wizard-ux issue 2112): an open thread shows or drops its vote line the moment the switch flips.
     const avOn = () => !!window.WizCore?.attentionVotes?.on?.();
     let wasAv = avOn();

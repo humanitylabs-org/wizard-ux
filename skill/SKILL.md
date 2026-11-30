@@ -204,6 +204,7 @@ Settings › Appearance › Try new features lists unfinished features to try, A
 - **Summary or full reply**: A long reply shows its summary card or full reply, never both.
 - **Tell the team about failed updates**: A failed update files a bug for the team; your notification says so.
 - **Try new features in groups**: Groups this list by area and app.
+- **Twin chats**: Twin chat headers, no X.
 - **Why a reply failed**: When a reply fails and Wizard knows why (subscription ended, usage limit, signed out, network), Chats > Errors and the thread say so plainly, with Choose another model first when Retry can't work.
 - **Working chats wait in Sent**: A working chat waits in Sent, not Inbox.
 

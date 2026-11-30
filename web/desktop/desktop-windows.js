@@ -11,8 +11,22 @@ window.WizCore = window.WizCore || {};
 window.WizCore.desktopParts = window.WizCore.desktopParts || {};
 window.WizCore.desktopParts.windows = function ({ agentApp, agentWin, appOf, C, CHATS, desktopVars, freshDesk, LIVE, OUTBOX, panelDeskApp, panelHas, render, save, store, threadShown, toast, twinHas, uid, wsOf }) {
   let closePalette, closeSettings, closeUsage, focusWin, goHome, goWs, hudClose, leaveHome, log, panelClose, panelDeskClose, panelOpen, removeDesktop, toggleKeys, twinHide, winEl; // late-bound: desktop.js declares these after the call, see bindLate
+  /* Twin chats (wizard-ux issue 2160, switch wizard/twin-chats, off by default): Messenger's window is named Human chats,
+   * the twin of AI chats, and its bar is the list's one title (Messenger then draws none under it). Live on a flip. */
+  const twinOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/twin-chats'); } catch (_) { return false; } };
+  const twinApp = w => w?.app === 'frame' && /^(wizard-)?messenger$/.test(w.appId || '');
+  try {
+    new MutationObserver(() => {
+      for (const el of document.querySelectorAll('[data-win]')) {
+        const w = desktopVars.W[el.dataset.win]; if (!twinApp(w)) continue;
+        const t = el.querySelector(':scope > .wbar .t'), want = winTitle(w);
+        if (t && t.textContent !== want) t.textContent = want;
+      }
+    }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] });
+  } catch (_) {}
   function winTitle(w) {
     if (!w) return '';
+    if (twinApp(w) && twinOn()) return 'Human chats';
     if (w.app === 'chats' && !w.thread) { const title = CHATS.listTitle?.(w); if (title) return title; }
     if (w.app === 'chats') {
       if (w.thread === '__new__') return 'New chat';

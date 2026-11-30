@@ -430,6 +430,10 @@
       "help": "A one-row Chats header.",
       "where": "Settings › Appearance › Try new features › AI chats"
     },
+    "wizard/twin-chats": {
+      "help": "Twin chat headers, no X.",
+      "where": "Settings › Appearance › Try new features › Twin chats"
+    },
     "wizard/phone-chat-bar": {
       "help": "Phone: no titles.",
       "where": "Settings › Appearance › Try new features › AI and Humans bar"
