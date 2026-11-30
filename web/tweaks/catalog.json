@@ -58,7 +58,8 @@
     "wizard/phone-chat-bar",
     "wizard/mark-done-archives",
     "wizard/human-handoff",
-    "wizard/settings-home"
+    "wizard/settings-home",
+    "wizard/attention-triage"
   ],
   "defaults": [],
   "promotedDefaults": [],
