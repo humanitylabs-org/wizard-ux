@@ -42,7 +42,7 @@ const report = { origin, web, expect: EXPECT_BROKEN ? 'broken' : 'fixed', cases:
       const threads = Object.fromEntries(channels.map((c, i) => ['qa-' + c.id, { title: 'About ' + c.name.slice(3), at: now - (i + 1) * 5 * M, channel: c.id, msgs: [['user', 'Note for ' + c.name.slice(3), 0], ['assistant', 'Noted.', 30]] }]));
       const agentThreads = Object.fromEntries(OTHERS.map((a, i) => [a.id, { title: a.label + ' chat', at: now - (i + 3) * D, agent: a.id, msgs: [['user', a.id === 'philosopher' ? 'Can an agent have free will?' : 'Hello ' + a.label, 0], ['assistant', 'In a sense.', 60]] }]));
       const AGENTS = cfg.agents ? [MAIN, ...OTHERS] : [MAIN];
-      const context = await browser.newContext({ viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true, serviceWorkers: 'block', userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' });
+      const context = await browser.newContext({ viewport: { width: +(process.env.QA_W || 360), height: +(process.env.QA_H || 740) }, isMobile: true, hasTouch: true, serviceWorkers: 'block', userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' });
       try {
         await context.routeWebSocket('**/*', w => w.close());
         await context.addInitScript(({ skin }) => {
