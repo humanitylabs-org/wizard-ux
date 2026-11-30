@@ -89,6 +89,12 @@ const fresh = () => ({
   // Issue 1977: still Sent: a reply-button tap and a plain thanks.
   's-tap': T('Workout', 49, { attention: att('done', 'Logged.'), mine: { text: 'Tapped Done · Workout\n[WIZARD_TAPS_V1]{"taps":[]}[/WIZARD_TAPS_V1]', route: 'thread', rules_matched: ['statement'], wants_reply: false, quiet: true } }),
   's-thanks': T('Thanks', 51, { attention: att('done', 'Anytime.'), mine: { text: 'thanks 👍', route: 'thread', rules_matched: ['statement'], wants_reply: false, quiet: true } }),
+  // Issue 2203: today's Daily (pinned), answered with a thanks 60 minutes ago and read; a helper receipt 12 minutes ago
+  // ended [SILENT]: the box keeps it out of the preview (latest_message is still the readable answer from 59 minutes
+  // ago) but last_assistant_at moved. Nothing new for him: Sent.
+  'p-daily': T('Daily · Mon 30 Nov', 12, { attention: att('done', 'Moved all three to Thursday.'), pinned: true, readableAt: now - 59 * M,
+    msgs: [['assistant', 'Three meetings clash on Tuesday. Move them?', 0], ['user', 'Perfect, thanks 👍', 60], ['assistant', 'Moved all three to Thursday.', 90]],
+    mine: { text: 'Perfect, thanks 👍', route: 'thread', rules_matched: ['statement'], wants_reply: false, at: now - 60 * M } }),
 });
 // Issue 1977: plus every check ask and every answer to his words (no keyword test).
 const INBOX_WANT = ['a-pay', 'c-cron', 'c-forum', 'c-signal', 'c-topbar', 'c-video', 'd-build', 'd-clip', 'd-groceries', 'd-notes', 'f-launch', 'f-weather', 'n-lease', 'n-sched', 'n-seat', 'n-watch', 'new-chat', 'q-factcheck', 'q-file', 'q-find', 'q-know', 'q-mac', 'q-remind', 'q-review', 'q-rightclick', 'q-tell', 'q-transcript', 't-brief', 't-remind', 't-topics', 't-topics-hermes', 't-topics-list', 'x-export', 'x-sync'];
@@ -96,7 +102,9 @@ const sid = n => 'sent_' + n.toString(16).padStart(24, '0');
 const freshSent = () => Object.entries(THREADS).filter(([, s]) => s.mine).map(([id, s], i) => ({ id: sid(i + 1), at: s.at - 60e3, source: 'orb', text: s.mine.text, route: 'agent', decided_by: 'owner_words', rules_matched: [], tags: [], urgent: false, thread_id: id, record_id: null, state: 'done', wants_reply: true, ...s.mine }));
 const raw = (id, s) => s.list ? listRaw(id, s) : ({ id, title: s.title, runtime: 'direct', status: s.status || 'completed', updated_at: iso(s.at), updatedAt: iso(s.at), last_active: s.at / 1000,
   message_count: s.msgs.length, messageCount: s.msgs.length, preview: s.msgs.at(-1)?.[1] || '', preview_role: s.msgs.at(-1)?.[0], last_assistant_at: iso(s.at),
-  ...(s.source ? { source: s.source } : {}), ...(s.quiet ? { wizard_quiet_reply: true } : {}), ...(s.hermesPin ? { pinned: true } : {}), ...(s.attention ? { wizard_attention: s.attention } : {}) });
+  ...(s.source ? { source: s.source } : {}), ...(s.quiet ? { wizard_quiet_reply: true } : {}), ...(s.hermesPin ? { pinned: true } : {}), ...(s.attention ? { wizard_attention: s.attention } : {}),
+  // Issue 2203: the Agent Service's newest visible message (never a [SILENT] reply), when it is older than the last reply.
+  ...(s.readableAt ? { latest_message: { role: 'assistant', content: s.msgs.at(-1)[1], timestamp: s.readableAt / 1000 } } : {}) });
 // The Agent Service's compact list row (server/session-list-view.mjs listRow) for the same thread.
 const listRaw = (id, s) => ({ id, session_id: id, runtime: 'direct', agent_id: 'hermes', agent: '', listVersion: 1, title: s.title, status: s.status || 'completed', updatedAt: iso(s.at),
   lastAssistantAt: iso(s.at), activityAt: iso(s.at), startedAt: iso(s.at - 600e3), messageCount: s.msgs.length, preview: s.msgs.at(-1)?.[1] || '', previewRole: s.msgs.at(-1)?.[0],
