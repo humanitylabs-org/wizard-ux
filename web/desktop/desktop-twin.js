@@ -153,7 +153,7 @@ window.WizCore.desktopParts.twin = function ({ $$, APP, APPS, appOf, CHATS, desk
     if (slot && desktopVars.W[twin.right]?.appId !== slot.id && twinAsked !== slot.id && openApp) { twinAsked = slot.id; setTimeout(() => openApp(slot), 0); }
     twin.open = { left: true, right: !!desktopVars.W[twin.right] };
     // Above every desk, Home and the HUD by its z-index, never by moving it: moving the layer reloads the Messenger
-    // frame inside it, and the HUD layer moves itself last on each render, so the two used to swap every frame (#2148).
+    // frame inside it, and the HUD layer moves itself last on each render, so the two used to swap every frame (wizard-ux issue 2148).
     if (layer.parentNode !== stage) stage.appendChild(layer);
     layer.hidden = false; layer.dataset.full = twin.full;
     const shown = {};
