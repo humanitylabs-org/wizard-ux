@@ -11,5 +11,6 @@
   "issues": [
     "humanitylabs-org/wizard-ux#2122"
   ],
+  "filed_by": "Miguel",
   "description": "Only the time shows under a message in an open chat. Copy, Share and Reply move into the message's own menu: long-press it on a phone, right-click it on a computer. The agent's reply buttons stay as they are."
 }

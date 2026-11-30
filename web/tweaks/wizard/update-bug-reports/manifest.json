@@ -8,5 +8,6 @@
     "layout"
   ],
   "area": "behind-the-scenes",
+  "filed_by": "Wizard team",
   "description": "When an app or WizardOS update fails on this box, the App Manager files a bug for the team (or adds to the open one) with the box, versions, failing step and error, using this box's GitHub login. Your notification then says the team was told."
 }

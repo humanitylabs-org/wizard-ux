@@ -11,5 +11,6 @@
   "issues": [
     "humanitylabs-org/wizard-ux#2073"
   ],
+  "filed_by": "Miguel",
   "description": "Try new features shows its switches grouped by where you notice them: Chats, Phone, Desktop, Settings, then one group per app (its own switches, under its name), and last Behind the scenes for switches that change nothing on screen. A to Z inside each group."
 }

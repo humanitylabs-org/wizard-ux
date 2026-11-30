@@ -11,5 +11,6 @@
   "issues": [
     "humanitylabs-org/wizard-ux#2080"
   ],
+  "filed_by": "Miguel",
   "description": "Archive and Snooze sit in one fixed spot at the top right of the open chat, like TG style, instead of under the last reply where they moved with the length of the answer. The Archive icon on every row of the chats list goes; swipe a row on the phone, or hold it for its actions, to archive from the list."
 }

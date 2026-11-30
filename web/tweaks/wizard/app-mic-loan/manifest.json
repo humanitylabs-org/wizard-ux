@@ -11,5 +11,6 @@
   "issues": [
     "humanitylabs-org/wizard-ux#2107"
   ],
+  "filed_by": "James",
   "description": "While Recorder records a meeting, an app that asks for a short voice take (Search's mic first) no longer gets told the microphone is busy: the meeting pauses, the app records, and the mic goes straight back to the meeting, which keeps a note of the gap (\"Mic lent to Search · 7 s\"). Cancel, a failed recording, closing the app and a hard limit a few seconds after the take's own limit all give the mic back too. With no meeting recording, nothing changes."
 }
