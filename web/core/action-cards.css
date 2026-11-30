@@ -43,3 +43,5 @@ html:root .msg.a .ch-rb .ch-rb-btn:focus-visible { outline: 2px solid var(--wz-a
 html:root .ch-taps { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 html:root .ch-taps .ch-rb-at { padding: 0; border: 0; font-weight: 500; color: var(--wz-text-muted, var(--ink-3)); }
 html:root .msg.u.ch-taps-pending { align-self: center; display: flex; flex-direction: column; align-items: center; background: none; }
+/* Pressed on the press itself (wizard-ux issue 2150): every button here sends to the agent. */
+html:root .msg.a :is(.ch-act .ch-act-btn, .ch-choices button, .ch-rb .ch-rb-btn):not(:disabled):active { transform: scale(.96); border-color: var(--wz-accent); }
