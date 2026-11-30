@@ -48,7 +48,10 @@ window.WizCore.chatsParts.rowacts = function ({ ACT, actRestore, actUndo, BOOM, 
     // With Channels on, an archive offers Undo for about five seconds (issue 1336), in place of the plain toast. Undo
     // waits for the archive's own write to settle (a restore while it is in flight is refused as busy), then restores.
     let archiving = null;
-    if (!(a === 'done' && typeof actUndo === 'function' && actUndo(msg[1], () => actRestore(sid, archiving))))
+    // Mark done's archive (issue 2166): its Undo also takes the done mark back (a 4th argument { undo }), so Needs you
+    // returns. Read from arguments: tests pin this function's three-parameter head.
+    const doneUndo = typeof arguments[3]?.undo === 'function' ? arguments[3].undo : null;
+    if (!(a === 'done' && typeof actUndo === 'function' && actUndo(msg[1], () => { try { doneUndo?.(); } catch (_) {} return actRestore(sid, archiving); })))
       toast(msg[0], msg[1], 1600);
     // Same frame as the tap (James, 7 Nov 2026, reported again): LIVE patches its list synchronously and only then awaits
     // the write, so start it, paint every list now (open sheet / swipe / long-press holds must not defer it), reconcile after.
