@@ -434,6 +434,10 @@
       "help": "Twin chat headers, no X.",
       "where": "Settings › Appearance › Try new features › Twin chats"
     },
+    "wizard/phone-chat-bar": {
+      "help": "Phone: no titles.",
+      "where": "Settings › Appearance › Try new features › AI and Humans bar"
+    },
     "wizard/os-check-updates": {
       "help": "Looks for a WizardOS update now.",
       "where": "Settings › Appearance › Try new features › Check for updates"
