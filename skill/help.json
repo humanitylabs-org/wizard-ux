@@ -490,6 +490,10 @@
       "help": "Sort and Archived move to Filter.",
       "where": "Settings › Appearance › Try new features › Sort and Archived in the filter menu"
     },
+    "wizard/mark-done-archives": {
+      "help": "Mark done archives and tells the agent.",
+      "where": "Settings › Appearance › Try new features › Mark done finishes it"
+    },
     "wizard/thread-no-bar": {
       "help": "Chat fills the phone.",
       "where": "Settings › Appearance › Try new features › Hide the bottom bar in an open chat"

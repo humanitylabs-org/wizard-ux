@@ -51,7 +51,8 @@
     "wizard/os-check-updates",
     "wizard/search-icon",
     "wizard/ai-chats",
-    "wizard/desktop-dials"
+    "wizard/desktop-dials",
+    "wizard/mark-done-archives"
   ],
   "defaults": [],
   "promotedDefaults": [],
