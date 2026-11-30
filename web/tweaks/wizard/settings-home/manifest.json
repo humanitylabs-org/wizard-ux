@@ -1,0 +1,16 @@
+{
+  "id": "wizard/settings-home",
+  "name": "Settings pages and Home cards",
+  "version": "1.0.0",
+  "author": "wizard",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "settings",
+  "issues": [
+    "humanitylabs-org/wizard-ux#2174"
+  ],
+  "filed_by": "Miguel",
+  "description": "Settings gets one plainly named page per thing (Appearance, Chats, Notifications, Voice, AI, Agents, Devices, Network, Storage, Backups, Security, Schedules, Updates, Phone); Resources and Unsent & recovered stop being pages. Every page has a small summary card and a Pin to Home button: Home shows only the cards you pinned (AI and Storage at first), in your order (hold and drag to reorder), the same on every device. A tap on a card opens its page."
+}

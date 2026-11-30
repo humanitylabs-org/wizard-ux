@@ -25,6 +25,8 @@
   const ASK = 'Why would I want private AI?';
   const VIDEO = ''; // aiwizards.com video: drawn once the content exists
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  // The page that holds updates: Updates with Settings pages and Home cards on (wizard-ux issue 2174), else About & updates.
+  const updatesPage = () => window.WosSettings?.homePages?.().length ? 'Updates' : 'About & updates';
   const tsig = ms => { try { if (AbortSignal.timeout) return AbortSignal.timeout(ms); } catch (e) {} return undefined; };
   const P = { st: null, chk: null, pf: null, tin: null, at: 0, reading: null };
   // No switch: available unless this box's Agent Service has said it has no private mode (an older one answers on: false),
@@ -75,7 +77,7 @@
   /* ---- Settings › Privacy ---- */
   function rowHtml() {
     if (!P.st) return `<div class="st-row wz-row static" data-pm-row="loading"><span class="st-tx"><b>Private mode</b><small>Checking this Wizard…</small></span></div>`;
-    if (!ready()) return `<div class="st-row wz-row static" data-pm-row="unavailable"><span class="st-tx"><b>Private mode</b><small>Not available on this Wizard yet. Update it in About & updates.</small></span></div>`;
+    if (!ready()) return `<div class="st-row wz-row static" data-pm-row="unavailable"><span class="st-tx"><b>Private mode</b><small>Not available on this Wizard yet. Update it in ${updatesPage()}.</small></span></div>`;
     if (mode() === 'on') {
       const priv = agentOf(P.st.private_agent);
       return `<button type="button" class="st-row wz-row" data-pm-row="on"><span class="st-tx"><b>Private mode</b><small>${esc(P.st.default_agent === P.st.private_agent ? `New chats start on ${priv?.label || 'your private agent'}. Tap to turn it off.` : 'Your private agent has its apps. Tap to turn it off.')}</small></span><span class="st-val">On</span><span class="st-go">›</span></button>`;
@@ -129,7 +131,7 @@
     const std = stdAgent(), stdName = product(std?.company);
     switch (S.screen) {
       case 'loading': return head('Private AI', 'Checking this Wizard…');
-      case 'unavailable': return head('Private AI', 'Private mode isn’t available on this Wizard yet. Update it in Settings › About & updates.') + acts('', '', '<button type="button" class="ar-btn" data-pm-close>Close</button>');
+      case 'unavailable': return head('Private AI', `Private mode isn’t available on this Wizard yet. Update it in Settings › ${updatesPage()}.`) + acts('', '', '<button type="button" class="ar-btn" data-pm-close>Close</button>');
       case 'signin': {
         const url = TINFOIL_URL + '?connect=1';
         const body = S.tin === 'missing' ? `<p class="ar-note">Private AI runs on Tinfoil. Get the Tinfoil app from the App Store, then come back here.</p><div class="ar-acts"><button type="button" class="ar-btn" data-pm-store>Get Tinfoil</button></div>`

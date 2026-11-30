@@ -267,6 +267,8 @@ window.WizCore.desktopParts.pickany = function ({ $, C, chanPost, CHATS, chatsUp
     if (desktopVars.homeOpen) paintHome($('#desktopHome'), homeHtml(null));
     hudPaint();
   });
+  // Settings pages and Home cards switched (wizard-ux issue 2174): a Home on screen repaints with or without its cards.
+  window.addEventListener('wos:home-cards', () => { if (desktopVars.homeOpen) paintHome($('#desktopHome'), homeHtml(null)); else if (!desktopVars.ws[desktopVars.cur].wins.length) { const h = wsEl(desktopVars.cur).querySelector('.home'); if (h) paintHome(h, homeHtml(desktopVars.cur)); } });
   OUTBOX?.onChange(() => { if (desktopVars.homeOpen) paintHome($('#desktopHome'), homeHtml(null)); else if (!desktopVars.ws[desktopVars.cur].wins.length) { const h = wsEl(desktopVars.cur).querySelector('.home'); if (h) paintHome(h, homeHtml(desktopVars.cur)); } for (const id of [...desktopVars.ws[desktopVars.cur].wins, ...(desktopVars.hud?.open ? [desktopVars.hud.id] : []), ...[twin.left].filter(twinShown)]) { const w = desktopVars.W[id]; if ((w?.app === 'chats' || CHATS.isHosted(id)) && w.thread) { const el = stage.querySelector(`[data-chats="${id}"]`); if (el) CHATS.renderThread(w, el); } } });
   /* Orb dump (wizard-ux issue 1588, on for everyone since wizard-ux issue 1778): an orb take to the main agent with no
    * thread, window or reply in front is offered to the router as a possible background task (the outbox asks with

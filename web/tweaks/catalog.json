@@ -56,7 +56,8 @@
     "wizard/desktop-link-back",
     "wizard/phone-chat-bar",
     "wizard/mark-done-archives",
-    "wizard/human-handoff"
+    "wizard/human-handoff",
+    "wizard/settings-home"
   ],
   "defaults": [],
   "promotedDefaults": [],
