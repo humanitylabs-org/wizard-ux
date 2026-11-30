@@ -139,7 +139,7 @@ window.WizCore.appParts.search = function ({ APP, appAt, appVars, blank, CHATS, 
       return true;
     }
     // Links open in Apps (wizard-ux issue 2197, switch wizard/link-apps): the app itself in the Apps section, Back to the thread.
-    if (a.kind === 'wizard' && a.url && opts.from && linkAppsOn()) return openInApps(a, extra.path || '', opts.from);
+    if (a.kind === 'wizard' && a.url && opts.from && typeof linkAppsOn === 'function' && linkAppsOn()) return openInApps(a, extra.path || '', opts.from);
     if (a.kind === 'wizard' && a.url && opts.from) {
       // Opened from a link in a thread (James, 12 Oct 2026): Back closes it and lands on that thread again,
       // exactly like any other link. A copy already opened from a link is reused; a normal desk of the app is left alone.

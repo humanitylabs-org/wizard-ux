@@ -15,7 +15,7 @@ window.WizCore.appParts.bound = function ({ $$, APP, applyLayout, appVars, bound
     if (appVars.boundBusy) return;
     // Links open in Apps (wizard-ux issue 2197, switch wizard/link-apps): no view opens beside the thread by itself; a
     // tapped link opens in the Apps section. One left from before the switch went on closes.
-    if (linkAppsOn()) { const b = Object.values(appVars.W).find(w => w.bound === wid && deskOf(w.id) >= 0); if (b) { appVars.boundBusy = true; try { closeWin(b.id, true, true); } finally { appVars.boundBusy = false; } syncPeek(); } return; }
+    if (typeof linkAppsOn === 'function' && linkAppsOn()) { const b = Object.values(appVars.W).find(w => w.bound === wid && deskOf(w.id) >= 0); if (b) { appVars.boundBusy = true; try { closeWin(b.id, true, true); } finally { appVars.boundBusy = false; } syncPeek(); } return; }
     appVars.boundManager ||= window.WosBoundView.create({ windows: () => Object.values(appVars.W), win: id => appVars.W[id], findApp, APP, linkTitle,
       visible: id => deskOf(id) === appVars.idx, from: fromOf, title: winTitle, close: id => closeWin(id, true, true),
       open: (obj, origin) => { openWin(obj, { stay:true }); boundTip(origin); },

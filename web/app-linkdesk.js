@@ -54,6 +54,33 @@ window.WizCore.appParts.linkdesk = function ({ APP, appAt, APPS, appVars, closeD
     const src = appVars.W[srcId], sid = src?.app === 'chats' && src.thread && src.thread !== '__new__' ? src.thread : '';
     return { desk: appVars.desks[deskOf(srcId)]?.id || appVars.desks[appVars.idx].id, win: srcId || '', sid, title: sid ? (LIVE?.session(sid)?.title || winTitle(src)) : (src ? winTitle(src) : '') };
   }
+  function openLinkDesk(href, fromEl, setupChecked = false) {
+    let u; try { u = new URL(href, location.href); } catch (e) { return false; }
+    if (u.origin !== location.origin) return false;
+    const srcId = (fromEl && fromEl.closest ? fromEl.closest('.win')?.dataset.win : '') || appVars.desks[appVars.idx].focus;
+    const src = appVars.W[srcId], rel = u.pathname + u.search + u.hash;
+    const pageSlug = window.WosPages?.match(href);
+    if (pageSlug && typeof linkAppsOn === 'function' && linkAppsOn()) return linkInApps(u, rel, srcId, pageSlug);
+    if (pageSlug) return !!openWin({app:'pages', appId:'pages', pageSlug, from:fromOf(srcId)});
+    // Without the Pages API preserve the ordinary link sheet, not a privileged frame.
+    if (/^\/pages\//.test(u.pathname)) return false;
+    const targetApp = appAt(rel);
+    if (targetApp && !setupChecked && window.WosAppSetup)
+      return window.WosAppSetup.gate(targetApp, () => openLinkDesk(href, fromEl, true));
+    // a layout placing the shell's opens (apps.routeOpens): an app's page where it shows that app
+    const routed = window.WosSkinHost?.routeOpen?.('link', { url: rel, title: '', app: targetApp ? targetApp.id : '' }, () => linkDesk(u, rel, srcId));
+    return routed ? routed.value !== false : linkDesk(u, rel, srcId);
+  }
+  function linkDesk(u, rel, srcId) {
+    if (typeof linkAppsOn === 'function' && linkAppsOn()) return linkInApps(u, rel, srcId);
+    const src = appVars.W[srcId];
+    if (src && src.from && src.app === 'frame') { const f = winEl(srcId)?.querySelector('iframe'); if (f) { try { window.WizAppServices?.expectLoad?.(f); f.contentWindow.location.href = u.href; } catch (e) { f.src = u.href; } return true; } }
+    const open = Object.values(appVars.W).find(w => w.from && w.url === rel); if (open) { goDesk(deskOf(open.id)); return true; }
+    const from = fromOf(srcId);
+    window.__ovLog = (window.__ovLog || []).concat('link:' + rel).slice(-30);
+    const owner = appAt(rel); // a page inside an installed app opens as that app, with its services
+    return !!openWin({ app: 'frame', appId: owner ? owner.id : 'link', url: rel, title: owner ? owner.name : linkTitle(u), from });
+  }
   /* Links open in Apps (wizard-ux issue 2197, switch wizard/link-apps, off by default; James, 1 Dec 2026: "when it links
    * to something that opens it, it should open it in the app tab and highlight that and make that the focused additional
    * app. Not this weird popover style."). While on, a same-origin link tapped in a thread (or in an app's frame) opens
@@ -84,33 +111,6 @@ window.WizCore.appParts.linkdesk = function ({ APP, appAt, APPS, appVars, closeD
     if (here) { closeSheets(true); goDesk(deskOf(here.id), true); linkBackTo(here, back); return true; }
     const w = openWin(pageSlug ? { app: 'pages', appId: 'pages', pageSlug } : { app: 'frame', appId: 'link', url: rel, title: linkTitle(u) });
     linkBackTo(w, back); return !!w;
-  }
-  function openLinkDesk(href, fromEl, setupChecked = false) {
-    let u; try { u = new URL(href, location.href); } catch (e) { return false; }
-    if (u.origin !== location.origin) return false;
-    const srcId = (fromEl && fromEl.closest ? fromEl.closest('.win')?.dataset.win : '') || appVars.desks[appVars.idx].focus;
-    const src = appVars.W[srcId], rel = u.pathname + u.search + u.hash;
-    const pageSlug = window.WosPages?.match(href);
-    if (pageSlug && linkAppsOn()) return linkInApps(u, rel, srcId, pageSlug);
-    if (pageSlug) return !!openWin({app:'pages', appId:'pages', pageSlug, from:fromOf(srcId)});
-    // Without the Pages API preserve the ordinary link sheet, not a privileged frame.
-    if (/^\/pages\//.test(u.pathname)) return false;
-    const targetApp = appAt(rel);
-    if (targetApp && !setupChecked && window.WosAppSetup)
-      return window.WosAppSetup.gate(targetApp, () => openLinkDesk(href, fromEl, true));
-    // a layout placing the shell's opens (apps.routeOpens): an app's page where it shows that app
-    const routed = window.WosSkinHost?.routeOpen?.('link', { url: rel, title: '', app: targetApp ? targetApp.id : '' }, () => linkDesk(u, rel, srcId));
-    return routed ? routed.value !== false : linkDesk(u, rel, srcId);
-  }
-  function linkDesk(u, rel, srcId) {
-    if (linkAppsOn()) return linkInApps(u, rel, srcId);
-    const src = appVars.W[srcId];
-    if (src && src.from && src.app === 'frame') { const f = winEl(srcId)?.querySelector('iframe'); if (f) { try { window.WizAppServices?.expectLoad?.(f); f.contentWindow.location.href = u.href; } catch (e) { f.src = u.href; } return true; } }
-    const open = Object.values(appVars.W).find(w => w.from && w.url === rel); if (open) { goDesk(deskOf(open.id)); return true; }
-    const from = fromOf(srcId);
-    window.__ovLog = (window.__ovLog || []).concat('link:' + rel).slice(-30);
-    const owner = appAt(rel); // a page inside an installed app opens as that app, with its services
-    return !!openWin({ app: 'frame', appId: owner ? owner.id : 'link', url: rel, title: owner ? owner.name : linkTitle(u), from });
   }
   return { clearDesk, fromOf, linkAppsOn, linkTitle, mountLinks, openInApps, openLinkDesk, setZen, bindLate: v => { if ('armBack' in v) armBack = v.armBack; if ('openApp' in v) openApp = v.openApp; if ('toast' in v) toast = v.toast; } };
 };
