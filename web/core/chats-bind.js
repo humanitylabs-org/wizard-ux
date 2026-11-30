@@ -453,6 +453,7 @@ window.WizCore.chatsParts.bind = function ({ activityClick, actSetOrder, AGS, al
       ['filter-sheet', () => Object.values(CH).find(c => c.sheet), closeFilterSheet],
       ['thread-actions', () => chatVars.rowSheet, closeRowSheet],
       ['chat-sheet', () => PW?.sheetOpen(), () => PW.closeSheet()],
+      ['row-more', () => window.WizCore.rowFit?.isOpen(), () => window.WizCore.rowFit.close()], // the top row's ⋯ (wizard-ux issue 2163)
     ];
     return owners.map(([name, active, back]) => stack.watch(active, () => { back(); after?.(); }, name));
   }

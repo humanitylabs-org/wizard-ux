@@ -3,6 +3,80 @@
  * (core/chats.js) calls this once with the closure names it reads. Loaded before chats.js by both shells. */
 window.WizCore = window.WizCore || {};
 window.WizCore.chatsParts = window.WizCore.chatsParts || {};
+/* One top row that fits one line (wizard-ux issue 2163, switch wizard/phone-chat-bar, off by default; the phone only).
+ * Miguel's overflow rule, in this order, at any width, never a second row and never a sideways scroll:
+ *   a. words shrink to icons: the row gets .fit-icons (controls marked data-fit-label show only their icon);
+ *   b. then the controls marked data-fit="<n>" move into ⋯ ([data-fit-more], shown only while it holds something), one
+ *      at a time, lowest n first; unmarked controls (search, filter, ⋯) never move;
+ *   c. a moved control with a count (an <i> or <b> in it) puts a dot on ⋯ (.fit-dot), so nothing that needs you hides.
+ * fit(row) runs after each paint (a repaint resets the marks) and again whenever the row changes size. ⋯ opens a small
+ * menu of the moved controls in row order; a tap there is the control's own tap. */
+window.WizCore.rowFit = window.WizCore.rowFit || (() => {
+  const SWITCH = 'wizard/phone-chat-bar';
+  const on = () => { try { const r = document.documentElement; return r.dataset.shell !== 'desktop' && (r.dataset.tweaks || '').split(' ').includes(SWITCH); } catch (_) { return false; } };
+  const watched = new WeakSet(), rowOf = new WeakMap();
+  let ro = null, menu = null;
+  const over = row => row.scrollWidth > row.clientWidth + 1;
+  const counted = n => [...n.querySelectorAll('i, b')].some(x => (x.textContent || '').trim());
+  function fit(row) {
+    if (!row || !row.isConnected) return null;
+    const more = row.querySelector('[data-fit-more]');
+    row.classList.remove('fit-icons');
+    row.querySelectorAll('[data-fit-out]').forEach(n => n.removeAttribute('data-fit-out'));
+    if (more) { more.hidden = true; more.classList.remove('fit-dot'); }
+    const out = [];
+    if (row.clientWidth && over(row)) {
+      row.classList.add('fit-icons');
+      if (over(row) && more) {
+        more.hidden = false;
+        const movable = [...row.querySelectorAll('[data-fit]')].filter(n => !n.hidden).sort((a, b) => (+a.dataset.fit || 0) - (+b.dataset.fit || 0));
+        for (const n of movable) { if (!over(row)) break; n.setAttribute('data-fit-out', ''); out.push(n); }
+        more.classList.toggle('fit-dot', out.some(counted));
+      }
+    }
+    if (!watched.has(row)) {
+      watched.add(row);
+      // Again when the row or its tabs change size (a count arrives, the font loads); fitting leaves sizes as they were.
+      if (typeof ResizeObserver === 'function') { ro = ro || new ResizeObserver(es => { new Set(es.map(e => rowOf.get(e.target)).filter(Boolean)).forEach(r => { if (r.isConnected) fit(r); }); }); for (const n of [row, row.querySelector('nav')]) if (n) { rowOf.set(n, row); ro.observe(n); } }
+      document.fonts?.ready?.then(() => fit(row));
+      row.addEventListener('click', e => { const m = e.target.closest?.('[data-fit-more]'); if (!m || !row.contains(m)) return; e.preventDefault(); e.stopPropagation(); if (menu) close(); else open(row, m); }, true);
+    }
+    return { icons: row.classList.contains('fit-icons'), out: out.length };
+  }
+  const label = n => { const s = n.querySelector('span'); return ((s ? s.textContent : '') || n.getAttribute('aria-label') || n.textContent || '').trim(); };
+  function open(row, btn) {
+    close();
+    const moved = [...row.querySelectorAll('[data-fit-out]')]; if (!moved.length) return false;
+    menu = document.createElement('div'); menu.className = 'wz-fit-menu'; menu.setAttribute('role', 'menu'); menu.setAttribute('aria-label', 'More');
+    moved.forEach((n, k) => {
+      const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'menuitem'); b.dataset.fitPick = String(k);
+      const ic = n.querySelector('svg'); if (ic) b.append(ic.cloneNode(true));
+      b.append(document.createTextNode(label(n)));
+      const c = [...n.querySelectorAll('i, b')].map(x => (x.textContent || '').trim()).find(Boolean); if (c) { const x = document.createElement('b'); x.textContent = c; b.append(x); }
+      if (n.getAttribute('aria-selected') === 'true') b.setAttribute('aria-current', 'true');
+      b.addEventListener('click', e => { e.stopPropagation(); close(); n.click(); });
+      menu.append(b);
+    });
+    document.body.append(menu);
+    const r = btn.getBoundingClientRect(), w = menu.offsetWidth;
+    menu.style.top = Math.round(r.bottom + 4) + 'px'; menu.style.left = Math.round(Math.max(8, Math.min(innerWidth - w - 8, r.right - w))) + 'px';
+    btn.setAttribute('aria-expanded', 'true');
+    setTimeout(() => { if (menu) document.addEventListener('pointerdown', outside, true); }, 0);
+    document.addEventListener('keydown', esc, true);
+    menu.querySelector('button')?.focus({ preventScroll: true });
+    return true;
+  }
+  function outside(e) { if (menu && !menu.contains(e.target) && !e.target.closest?.('[data-fit-more]')) close(); }
+  function esc(e) { if (e.key === 'Escape' && menu) { e.preventDefault(); e.stopPropagation(); close(); } }
+  function close() {
+    if (!menu) return false;
+    menu.remove(); menu = null;
+    document.removeEventListener('pointerdown', outside, true); document.removeEventListener('keydown', esc, true);
+    document.querySelectorAll('[data-fit-more][aria-expanded="true"]').forEach(b => b.setAttribute('aria-expanded', 'false'));
+    return true;
+  }
+  return Object.freeze({ on, fit, open, close, isOpen: () => !!menu });
+})();
 window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, CH, CHAN_AGENT, CHAN_VIEW_KEY, chanAgentsList, chanAt, chanElsewhere, chanFace, chanGenAgent, chanNeeds, chanNewCount, channelsFor, chanOpen, chanSide, chanUnreadN, chatsBack, chatVars, clip, closeRowSheet, elOf, esc, H, ibMark, ibRow, ibTagFace, ibThreadRow, inChannel, LIVE, openChannel, openChat, owner, renderChatList, rerenderList, rowAgent, setFocus, toast, W, winAgent }) {
   /* The main agent's Chats list gets three tabs at the bottom: Inbox, Tags (the Channels view) and Sent. Sent lists the
    * threads the owner sent into, one row per thread (Sent as threads below), from the box's Sent log (LIVE.sentLog:
@@ -58,7 +132,10 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
    * is drawn. */
   const AI_CHATS = 'wizard/ai-chats';
   // Twin chats (wizard-ux issue 2160, switch wizard/twin-chats, off by default) builds on this header, so it draws it too.
-  topTabs.ai = () => { try { const t = (document.documentElement.dataset.tweaks || '').split(' '); return t.includes(AI_CHATS) || t.includes(TWIN_CHATS); } catch (_) { return false; } };
+  // AI and Humans in the phone bar (wizard-ux issue 2163, switch wizard/phone-chat-bar, off): on the phone the list has
+  // no title bar (app-sections.js), so its header is this one row too, made to fit one line (topTabs.fit).
+  topTabs.phone = () => window.WizCore.rowFit.on();
+  topTabs.ai = () => { try { const t = (document.documentElement.dataset.tweaks || '').split(' '); return t.includes(AI_CHATS) || t.includes(TWIN_CHATS) || topTabs.phone(); } catch (_) { return false; } };
   /* Twin chats (wizard-ux issue 2160; Miguel: "get rid of the X ... there should not be a thing that says messenger and
    * then under that human chats ... It should look like twins"). On, AI chats and Messenger's list read as twins: each
    * window's bar is its one title (AI chats, Human chats) in the same place and style, the phone's bar has no X, and one
@@ -77,12 +154,22 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
     // Every control is always drawn (a hidden one waits with `hidden`) and keyed, so a repaint that morphs Inbox into Sent
     // or Tags keeps their order and never patches a control another part put in the row (the Wizard switcher).
     const hid = on => on ? '' : ' hidden';
-    return `<div class="ch-top ch-aic" data-morph-key="tbar"><nav class="ch-aic-tabs" data-morph-key="aic-tabs" role="tablist" aria-label="AI chats">${tab('inbox', 'Inbox')}${tab('sent', 'Sent')}${tab('tags', 'Tags')}</nav>`
-      + `<button type="button" class="ch-aic-cu" data-morph-key="aic-cu" data-chtgcatchup aria-label="Catch me up" title="Everything waiting on you across your apps, fresh each time"${hid(catchup)}>${TB_SPARK_SVG}<span>Catch me up</span></button>`
+    // The phone bar switch (wizard-ux issue 2163): each control says how it fits (topTabs.fit). data-fit-label: its words
+    // shrink to its icon first; data-fit="<n>": then it moves into ⋯, lowest n first (Catch me up, then Tags, Sent and
+    // Inbox last, from the right); search, filter and ⋯ never move. ⋯ shows only while something is in it.
+    const ph = topTabs.phone(), fit = (n, label = true) => ph ? ` data-fit="${n}"${label ? ' data-fit-label' : ''}` : '';
+    const tabP = ph ? tab : null;
+    const tabFit = (k, label, n) => tab(k, label).replace('<button ', `<button${fit(n)} `).replace('<span>', `<svg viewBox="0 0 24 24" aria-hidden="true">${TAB_SVG[k]}</svg><span>`);
+    const tabs = tabP ? tabFit('inbox', 'Inbox', 4) + tabFit('sent', 'Sent', 3) + tabFit('tags', 'Tags', 2) : tab('inbox', 'Inbox') + tab('sent', 'Sent') + tab('tags', 'Tags');
+    return `<div class="ch-top ch-aic" data-morph-key="tbar"><nav class="ch-aic-tabs" data-morph-key="aic-tabs" role="tablist" aria-label="AI chats">${tabs}</nav>`
+      + `<button type="button" class="ch-aic-cu" data-morph-key="aic-cu" data-chtgcatchup aria-label="Catch me up" title="Everything waiting on you across your apps, fresh each time"${fit(1)}${hid(catchup)}>${TB_SPARK_SVG}<span>Catch me up</span></button>`
       + `<button type="button" class="ch-tbar-b ch-aic-b${searching ? ' on' : ''}" data-morph-key="aic-find" data-chtbsearch aria-label="Search chats" aria-pressed="${searching}"${hid(tools)}>${TB_FIND_SVG}</button>`
       + `<button type="button" class="ch-tbar-b ch-aic-b ch-fbtn${filtered ? ' on' : ''}" data-morph-key="aic-filt" data-chfbtn aria-label="Filter and sort" aria-expanded="${sheet ? 'true' : 'false'}"${hid(tools)}>${TB_FILT_SVG}</button>`
+      + (ph ? `<button type="button" class="ch-tbar-b ch-aic-b ch-aic-more" data-morph-key="aic-more" data-fit-more aria-label="More" aria-haspopup="menu" hidden>${TB_MORE_SVG}</button>` : '')
       + '</div>';
   };
+  // After each paint of a list (core/chats-listpaint.js) and on every resize: its AI chats row fits one line.
+  topTabs.fit = el => { if (topTabs.phone()) window.WizCore.rowFit.fit(el?.querySelector?.('.ch-list > .ch-aic')); };
   const SENT_BUSY = new Set(); // rows with a correction on its way
   /* How a send is described (wizard-ux issue 1814): where it went and what happened, in plain words, for the actions
    * sheet and a thread row whose thread isn't loaded yet. */
@@ -305,6 +392,7 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
   }
   const TB_FIND_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>';
   const TB_FILT_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg>';
+  const TB_MORE_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>';
   // `n` the Inbox count (its pill), `tools` false on Sent (its log has no search), `searching` the field is open,
   // `filtered` a filter is set, `sheet` the filter sheet is open.
   // `pick`: the title is the Chats switcher's button (wizard-ux#1957, csTitle below).
