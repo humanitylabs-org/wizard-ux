@@ -62,7 +62,7 @@ function box({ on = true, smart = false, inbox = [], fail = false, votes = {}, a
     buttons.push(b); return b;
   };
   const setTweaks = t => { document.documentElement.dataset.tweaks = t; };
-  return { V: ctx.WizCore.attentionVotes, calls, mount, store, keys, emits, ats, setTweaks };
+  return { V: ctx.WizCore.attentionVotes, calls, mount, store, keys, emits, ats, setTweaks, ctx };
 }
 const agentTurn = (id, at = 1000) => ({ u: { text: 'hi', at: at - 10 }, a: { id, text: 'Done.', at, final: true }, steps: 0, notes: [], media: [], steers: [] });
 const userOnly = at => ({ u: { text: 'and then?', at }, a: null, steps: 0, notes: [], media: [], steers: [] });
@@ -357,4 +357,19 @@ test('issue 2182: the list rule: a vote wins over needs you, check and answers t
   assert.deepEqual(ids(g1.ready), ['b'], 'a left for Sent, b came in; archived c and snoozed d did not');
   assert.deepEqual([ids(g1.archive), ids(g1.snoozed)], [['c'], ['d']], 'archived and snoozed stay where they are');
   assert.equal(rows[0].attention.state, 'needs_you', 'the stored attention state is not rewritten');
+});
+
+test('issue 2182: a take-back after the thread was redrawn in its new tab reads the words of where it is now', async () => {
+  const { V, mount, ctx } = box({ smart: true });
+  const s = { id: 'in1', lastAssistantAt: iso(Date.now() - 60e3) };
+  // The lists as the shell has them: Inbox unless the vote moved it out.
+  ctx.WizCore.inboxIds = () => new Set(V.placeVote(s) === 'sent' ? [] : ['in1']);
+  ctx.WizLive.session = id => (id === 'in1' ? s : null);
+  await V.tap(mount(V.html({ s, turns: [agentTurn('m1')] })));
+  const moved = mount(V.html({ s, turns: [agentTurn('m1')] })); // redrawn while it sits in Sent
+  assert.equal(moved.dataset.chvoteIn, 'sent'); assert.equal(moved.textContent, '✓ Moved to Sent');
+  await V.tap(moved);
+  assert.equal(V.placeVote(s), '');
+  assert.equal(moved.textContent, 'Didn’t need me', 'back in Inbox: its Inbox words');
+  assert.equal(moved.dataset.chvoteIn, 'inbox');
 });

@@ -173,6 +173,7 @@ const report = { origin, web, switch: SW ? 'on' : 'off', cases: [] };
         if (!SW) {
           for (const [sid, words] of [['qa-urgent', 'plumber can come'], ['qa-read', 'Tomatoes by the wall']]) { await open(sid, words); assert.equal(await foot(), null, 'switch off: no vote line on ' + sid); }
           await shot('off-sent-thread');
+          if (phone) { await back(page); await nap(800); await shot('off-inbox-list'); }
           assert.equal(entry.voteReads || 0, 0, 'switch off: the votes are never read');
           assert.equal(entry.votes.length, 0, 'switch off: nothing voted');
         } else {
@@ -207,6 +208,18 @@ const report = { origin, web, switch: SW ? 'on' : 'off', cases: [] };
           assert.ok(await page.locator('.ch-thread').filter({ visible: true }).first().getByText('plumber can come').first().isVisible(), 'the open thread stays open');
           entry.inSent = await page.evaluate(() => { const L = window.WizLive, M = window.WizChatsListModel, ids = window.WizCore.inboxIds(); return M.sentRest(L.sessions, ids, new Set(), {}).some(g => g.thread === 'qa-urgent'); });
           assert.ok(entry.inSent, 'listed in Sent');
+          if (phone) {
+            // The lists behind it, as a person goes back: no plumber row in Inbox, and it is in the Sent tab.
+            await back(page); await nap(800); await shot('3a-inbox-list-after-move');
+            entry.inboxRowAfter = await page.locator('.ch-list [data-chopen="qa-urgent"]').filter({ visible: true }).count();
+            // Sent sits behind the Inbox title's menu on the phone: the same data-chtab tap the menu makes.
+            const tabTo = async k => { await page.getByRole('button', { name: /^(Inbox|Sent)\b/ }).filter({ visible: true }).first().click(); await nap(700); await page.getByText(k === 'sent' ? 'Sent' : 'Inbox', { exact: true }).filter({ visible: true }).last().click(); return true; };
+            assert.ok(await tabTo('sent'), 'a Sent tab'); await nap(1200); await shot('3b-sent-tab-after-move');
+            entry.sentRowAfter = await page.locator('[data-chopen="qa-urgent"], [data-chsent="qa-urgent"]').filter({ visible: true }).count();
+            await tabTo('inbox'); await nap(800);
+            assert.equal(entry.inboxRowAfter, 0, 'no Inbox row after the move');
+            await open('qa-urgent', 'plumber can come');
+          }
           assert.deepEqual(entry.votes.at(-1), { method: 'PUT', sid: 'qa-urgent', turn: entry.votes.at(-1).turn, vote: 'not_needed', shown_in: 'inbox' });
           await btn.click(); await nap(900);
           assert.equal((await foot()).text, 'Didn’t need me', 'the second tap takes it back'); assert.equal(entry.votes.at(-1).method, 'DELETE');

@@ -161,8 +161,12 @@ window.WizCore.attentionVotes = (() => {
   // Every copy on screen of one thread's footer repaints in place (no thread repaint, no scroll jump).
   function paint(sid) {
     let nodes = []; try { nodes = [...(document.querySelectorAll?.('[data-chvote-sid]') || [])]; } catch (_) {}
+    // Issue 2182: the vote moves the thread, so an unvoted label follows where the lists put it now (a take-back after
+    // a move reads Didn't need me again in Inbox, never the Sent words it was drawn with while moved).
+    let place = ''; try { const s = window.WizLive?.session?.(sid); if (s) place = placeOf(s); } catch (_) {}
     for (const b of nodes) {
       if (b.dataset.chvoteSid !== sid) continue;
+      if (place) b.dataset.chvoteIn = place;
       const st = inner(sid, b.dataset.chvoteTurn, b.dataset.chvoteIn);
       if (b.textContent !== st.label) b.textContent = st.label;
       b.setAttribute('aria-pressed', String(st.noted)); b.dataset.chvote = st.vote;
