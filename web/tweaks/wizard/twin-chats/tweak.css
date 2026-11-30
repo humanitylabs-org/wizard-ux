@@ -1,13 +1,20 @@
 /* Twin chats (wizard-ux issue 2160): AI chats and Human chats (Messenger) as twins. Each window's bar is the list's one
- * title (Messenger draws none under it), with no icon and the same size and place on both, in both shells. On a phone the
- * bar has no X and no Full screen (Back and Home already leave); a desktop window keeps its window buttons. The row of
+ * title (Messenger draws none under it), with no icon and the same size and place on both, in both shells, and no X:
+ * on a phone no button at all (Back and Home leave), on the desktop only Full screen (⌥W and Esc still close). On the AI
+ * apps desktop the sidebar is headed AI chats and Messenger's pane Human chats, in the same place and size, the pane
+ * without its Hide button (Esc hides it), and both lists start at the same height. The row of
  * controls under it is AI chats' (wizard/ai-chats, issue 2146), drawn by this switch on its own too, so its rules are
  * repeated here under this switch. Messenger draws its row the same way (wizard-messenger static/unified.css). */
 html[data-tweaks~="wizard/twin-chats"] .win[data-twin] > .wbar:not(#_) { height: 44px; min-height: 44px; gap: 4px; padding-left: 16px; }
-html[data-tweaks~="wizard/twin-chats"]:not([data-shell="desktop"]) .win[data-twin] > .wbar :is([data-wact="close"], [data-wact="full"]):not(#_) { display: none; }
+html[data-tweaks~="wizard/twin-chats"] .win[data-twin] > .wbar :is([data-wact="close"], [data-wact="full"], [data-wact="hud"], [data-wact="pop"], [data-wact="reload"]):not(#_) { display: none; }
 html[data-tweaks~="wizard/twin-chats"] .win[data-twin] > .wbar :is(.wic, .ic):not(#_) { display: none; }
 html[data-tweaks~="wizard/twin-chats"] .win[data-twin] > .wbar :is(.wt, .t):not(#_) { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin: 0; padding: 0; color: var(--wz-text, var(--ink)); font: 700 20px/28px var(--wz-font-ui, inherit); letter-spacing: 0; text-transform: none; }
 html[data-tweaks~="wizard/twin-chats"] .win[data-twin] > .wbar [data-agent-titlebar]:not(#_) { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 0; }
+html[data-tweaks~="wizard/twin-chats"][data-layout="ai-apps"] .aad-sh:not(#_) { height: 48px; padding-bottom: 4px; }
+html[data-tweaks~="wizard/twin-chats"][data-layout="ai-apps"] .aad-sh .aad-wsn:not(#_) { font: 700 20px/28px var(--wz-font-ui, inherit); letter-spacing: 0; }
+html[data-tweaks~="wizard/twin-chats"][data-layout="ai-apps"] .aad-ptop[data-twin]:not(#_) { padding-left: 16px; }
+html[data-tweaks~="wizard/twin-chats"][data-layout="ai-apps"] .aad-ptop[data-twin] :is(.aad-pti, .aad-px):not(#_) { display: none; }
+html[data-tweaks~="wizard/twin-chats"][data-layout="ai-apps"] .aad-ptop[data-twin] .aad-ptn:not(#_) { font: 700 20px/28px var(--wz-font-ui, inherit); letter-spacing: 0; }
 html[data-tweaks~="wizard/twin-chats"] .ch-list > .ch-top.ch-aic:not(#_) { flex: none; display: flex; align-items: center; gap: 0; min-height: 48px; margin: 0; padding: 2px 4px 0; container-type: inline-size; border-bottom: 1px solid var(--wz-border, rgba(127,127,127,.25)); }
 html[data-tweaks~="wizard/twin-chats"] .ch-aic > [hidden]:not(#_) { display: none; }
 html[data-tweaks~="wizard/twin-chats"] .ch-aic .ch-aic-tabs { flex: none; min-width: 0; max-width: 100%; display: flex; align-self: stretch; overflow-x: auto; scrollbar-width: none; }

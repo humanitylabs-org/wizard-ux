@@ -1,15 +1,15 @@
 'use strict';
 // AI chats and Human chats as twins (wizard-ux issue 2160, switch wizard/twin-chats, off by default), end to end: the REAL
-// phone shell from this tree (and the Classic desktop with QA_SHELLS=classic) with the REAL Messenger page
+// phone shell from this tree (and the Classic and AI apps desktops: QA_SHELLS=classic,aiapps) with the REAL Messenger page
 // (QA_MESSENGER=<wizard-messenger checkout>/static) at /messenger/ on a synthetic API; nothing leaves this browser.
 // Miguel's set: AI chats (wizard/ai-chats), Matched Chats and Messenger's own Human chats header (human-chats-header) on.
 // QA_SWITCH=off: today (a window bar with an X over both, and "Messenger" over Messenger's own "Human chats").
-// QA_SWITCH=on: 1. no X on either; 2. one title per screen (AI chats / Human chats), same place, size and style; 3. all
+// QA_SWITCH=on: 1. no X on either (nor AI apps' Hide); 2. one title per screen (AI chats / Human chats), same place, size and style; 3. all
 // the controls on one row under it, the list right after; 4. both headers the same shape (title row and control row
 // heights, the tab look). Then the switch is flipped off live and today's headers come back.
 // QA_BASE=plain: nothing else on (no AI chats, Matched Chats or Human chats header): the switch alone gives the twins.
 // Usage: QA_PLAYWRIGHT=<module> QA_MESSENGER=<messenger>/static [QA_SWITCH=on|off] [QA_BASE=matched|plain]
-//   [QA_SHELLS=phone,classic] [QA_W=412] [QA_OUT=dir] node tests/qa-twin-chats.cjs
+//   [QA_SHELLS=phone,classic,aiapps] [QA_W=412] [QA_OUT=dir] node tests/qa-twin-chats.cjs
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
 const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
@@ -43,12 +43,15 @@ function header(kind) {
   const font = n => { const c = getComputedStyle(n); return { size: c.fontSize, weight: c.fontWeight }; };
   const wins = [...document.querySelectorAll('.win, .dwin, [data-win]')].filter(seen);
   const frameWin = wins.find(w => w.querySelector('iframe[src*="/messenger/"]'));
-  const win = kind === 'messenger' ? frameWin : wins.find(w => [...w.querySelectorAll('.ch-list')].some(seen) && !w.querySelector('iframe[src*="/messenger/"]'));
+  // (the AI apps desktop: AI chats is the sidebar under its header, Messenger's pane is headed by the layout's own bar)
+  const aside = document.querySelector('.aad-side'), sideList = seen(aside) && [...aside.querySelectorAll('.ch-list')].some(seen);
+  const win = kind === 'messenger' ? frameWin : sideList ? aside : wins.find(w => [...w.querySelectorAll('.ch-list')].some(seen) && !w.querySelector('iframe[src*="/messenger/"]'));
   if (!win) return { error: 'no window for ' + kind };
-  const bar = [...win.querySelectorAll(':scope > .wbar, :scope > header.wbar, .wbar')].find(n => n.closest('.win, .dwin, [data-win]') === win);
+  let bar = [...win.querySelectorAll(':scope > .wbar, :scope > header.wbar, .wbar')].find(n => n.closest('.win, .dwin, [data-win]') === win);
+  if (!seen(bar)) bar = win === aside ? aside.querySelector('.aad-sh') : win.parentElement?.querySelector(':scope > .aad-ptop');
   const barSeen = seen(bar);
   const btns = barSeen ? [...bar.querySelectorAll('button')].filter(seen).map(b => b.getAttribute('aria-label') || b.textContent.trim()) : [];
-  const tEl = barSeen ? [...bar.querySelectorAll('.wt, .t')].find(seen) || [...bar.querySelectorAll('[data-agent-titlebar]')].find(seen) : null;
+  const tEl = barSeen ? [...bar.querySelectorAll('.wt, .t, .aad-wsn, .aad-ptn')].find(seen) || [...bar.querySelectorAll('[data-agent-titlebar]')].find(seen) : null;
   const titles = [];
   if (tEl) titles.push({ where: 'bar', text: tEl.textContent.trim(), ...box(tEl), ...font(tEl) });
   let row = null, rowCtl = [], first = null, inner = null;
@@ -83,13 +86,13 @@ async function run(browser, shell) {
   try {
     await context.routeWebSocket('**/*', w => w.close());
     const mix = { 'wizard/desktop-chats': true, ...(BASE === 'plain' ? {} : { 'wizard/matched-chats': true, 'wizard/ai-chats': true }), ...(SWITCH ? { [ID]: true } : {}) };
-    await context.addInitScript(({ phone, mix, apps }) => {
+    await context.addInitScript(({ phone, aiapps, mix, apps }) => {
       if (window !== top) return;
       if (sessionStorage.getItem('qaBoot')) return; sessionStorage.setItem('qaBoot', '1');
       localStorage.setItem('wux.apps.v1', JSON.stringify(apps));
-      for (const [k, v] of Object.entries({ 'wos.shell': phone ? 'phone' : 'desktop', 'wux.shell': phone ? 'phone' : 'desktop', 'wos.desktop-view.v1': 'classic', 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.welcome.v1': 'done', 'wos.skin': 'nebula', 'wos.channel.v1': 'latest',
+      for (const [k, v] of Object.entries({ 'wos.shell': phone ? 'phone' : 'desktop', 'wux.shell': phone ? 'phone' : 'desktop', 'wos.desktop-view.v1': aiapps ? 'ai-apps' : 'classic', 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.welcome.v1': 'done', 'wos.skin': 'nebula', 'wos.channel.v1': 'latest',
         'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix }) })) localStorage.setItem(k, v);
-    }, { phone, mix, apps: [MESSENGER] });
+    }, { phone, aiapps: shell === 'aiapps', mix, apps: [MESSENGER] });
     await context.route('**/*', async r => {
       const q = r.request(), u = new URL(q.url()), method = q.method(), p = u.pathname;
       if (u.origin !== origin) { entry.refused.push({ method, url: q.url(), reason: 'external' }); return r.abort(); }
@@ -146,7 +149,7 @@ async function run(browser, shell) {
     const shot = async name => { await nap(300); await page.screenshot({ path: path.join(out, `${stem}-${name}.png`) }); };
     const frame = () => page.frames().find(f => f.url().startsWith(origin + '/messenger/'));
     // AI chats.
-    if (phone) await page.evaluate(() => __wos.openSheet('inbox')); else await page.evaluate(() => __wux.openChatsList());
+    if (phone) await page.evaluate(() => __wos.openSheet('inbox')); else if (shell !== 'aiapps') await page.evaluate(() => __wux.openChatsList());
     await page.locator('.ch-list [data-chopen="qa-new"]').filter({ visible: true }).first().waitFor({ timeout: 20000 }); await nap(1200);
     const A = entry.ai = await page.evaluate(header, 'ai'); await shot('1-ai-chats');
     if (process.env.QA_THREADS) { await page.locator('.ch-list [data-chopen="qa-new"]').filter({ visible: true }).first().click(); await nap(1500); entry.aiThreadBar = await page.evaluate(() => [...document.querySelectorAll('.win .wbar')].filter(b => b.getClientRects().length && b.getBoundingClientRect().height > 0).map(b => b.textContent.trim().slice(0, 40) + ' | ' + [...b.querySelectorAll('button')].filter(x => x.getClientRects().length && getComputedStyle(x).display !== 'none').map(x => x.getAttribute('aria-label')).join(','))); await shot('1b-ai-thread'); await page.evaluate(() => __wos.onBack()); await nap(1200); }
@@ -164,13 +167,14 @@ async function run(browser, shell) {
     } else {
       const titles = x => x.titles.map(t => t.text);
       // 1. No X on either (the phone; the desktop's windows keep their window buttons).
-      if (phone) assert.ok(!A.btns.includes('Close window') && !H.btns.includes('Close window'), '1. no X ' + JSON.stringify({ A: A.btns, H: H.btns }));
+      const xish = b => /^(Close|Hide)\b/.test(b) && !/sidebar/.test(b); // (AI apps' ◫ "Close sidebar" folds the sidebar: not an X)
+      assert.ok(!A.btns.some(xish) && !H.btns.some(xish), '1. no X (nor Hide) ' + JSON.stringify({ A: A.btns, H: H.btns }));
       // 2. One title per screen, the same place, size and weight.
       assert.deepEqual(titles(A), ['AI chats'], '2. AI chats: one title ' + JSON.stringify(A.titles));
       assert.deepEqual(titles(H), ['Human chats'], '2. Human chats: one title, no "Messenger" over it ' + JSON.stringify(H.titles));
       const [ta, th] = [A.titles[0], H.titles[0]];
-      // (where in its window: the desktop places the two windows side by side)
-      assert.ok(Math.abs((ta.t - A.win.t) - (th.t - H.win.t)) <= 1 && Math.abs((ta.l - A.win.l) - (th.l - H.win.l)) <= 1 && ta.size === th.size && String(ta.weight) === String(th.weight), '2. both titles in the same place and style ' + JSON.stringify({ ta, th }));
+      // (where under its own bar: the desktop places the two windows side by side)
+      assert.ok(Math.abs((ta.t - A.bar.t) - (th.t - H.bar.t)) <= 1 && Math.abs((ta.l - A.bar.l) - (th.l - H.bar.l)) <= 1 && ta.size === th.size && String(ta.weight) === String(th.weight), '2. both titles in the same place and style ' + JSON.stringify({ ta, th }));
       // 3. All the controls on one row under the title, the list right after it.
       for (const [n, x] of [['AI chats', A], ['Human chats', H]]) {
         assert.ok(x.row && x.rowCtl.length >= 4, `3. ${n}: a row of controls ` + JSON.stringify(x));
@@ -179,22 +183,24 @@ async function run(browser, shell) {
         assert.ok(x.first && x.first.t - x.row.b <= 16, `3. ${n}: the list starts right under the row ` + JSON.stringify({ row: x.row, first: x.first }));
       }
       // 4. Twins: the same row top and height, the same tab look.
-      assert.ok(Math.abs((A.row.t - A.win.t) - (H.row.t - H.win.t)) <= 1 && Math.abs(A.row.h - H.row.h) <= 1, '4. the rows sit at the same height ' + JSON.stringify({ A: A.row, H: H.row }));
-      assert.ok(A.inner.tab && H.inner.tab && A.inner.tab.h === H.inner.tab.h && A.inner.tab.size === H.inner.tab.size && A.inner.tab.weight === H.inner.tab.weight, '4. the same tabs ' + JSON.stringify({ A: A.inner.tab, H: H.inner.tab }));
-      assert.ok(Math.abs((A.first.t - A.win.t) - (H.first.t - H.win.t)) <= 2, '4. both lists start at the same height ' + JSON.stringify({ A: A.first, H: H.first }));
+      assert.ok(Math.abs((A.row.t - A.bar.t) - (H.row.t - H.bar.t)) <= 1 && Math.abs(A.row.h - H.row.h) <= 1, '4. the rows sit at the same height ' + JSON.stringify({ A: A.row, H: H.row }));
+      // (a list 300 px or narrower, like the AI apps sidebar, tightens its tabs to 13 px so every word stays whole)
+      const tight = x => x.row.r - x.row.l <= 300;
+      assert.ok(A.inner.tab && H.inner.tab && A.inner.tab.h === H.inner.tab.h && (A.inner.tab.size === H.inner.tab.size || tight(A) !== tight(H)) && A.inner.tab.weight === H.inner.tab.weight, '4. the same tabs ' + JSON.stringify({ A: A.inner.tab, H: H.inner.tab }));
+      assert.ok(Math.abs((A.first.t - A.bar.t) - (H.first.t - H.bar.t)) <= 2, '4. both lists start at the same height ' + JSON.stringify({ A: A.first, H: H.first }));
       // Off live: today's window bar and title come back.
       await page.evaluate(id => window.WosExperience.toggle(id), ID); await nap(2000);
       const F = entry.flipped = await page.evaluate(header, 'messenger'); await shot('3-human-chats-off');
-      if (phone) assert.ok(F.btns.includes('Close window'), 'flipped off: the X is back ' + JSON.stringify(F.btns));
+      assert.ok(F.btns.some(b => /^(Close|Hide)\b/.test(b) && !/sidebar/.test(b)), 'flipped off: the X (Hide on AI apps) is back ' + JSON.stringify(F.btns));
       assert.equal(F.inner.twin, false, 'flipped off: Messenger is back to its own header');
       if (phone) { await page.evaluate(() => __wos.openSheet('inbox')); await nap(1500); }
       const FA = entry.flippedAi = await page.evaluate(header, 'ai'); await shot('4-ai-chats-off');
-      if (phone) assert.ok(FA.btns.includes('Close window'), 'flipped off: AI chats has its X back ' + JSON.stringify(FA.btns));
+      if (shell !== 'aiapps') assert.ok(FA.btns.some(b => /^Close\b/.test(b)), 'flipped off: AI chats has its X back ' + JSON.stringify(FA.btns));
       if (BASE === 'plain') assert.ok(!FA.row?.aic && !FA.titles.some(t => t.text === 'AI chats'), 'flipped off (nothing else on): today\'s Chats header and name are back ' + JSON.stringify(FA));
       // And on again, live: both twins come back without a reload.
       await page.evaluate(id => window.WosExperience.toggle(id), ID); await nap(2000);
       const NA = entry.againAi = await page.evaluate(header, 'ai');
-      assert.ok(NA.row?.aic && titles(NA).join() === 'AI chats' && (!phone || !NA.btns.includes('Close window')), 'on again: AI chats\' twin header is back at once ' + JSON.stringify(NA));
+      assert.ok(NA.row?.aic && titles(NA).join() === 'AI chats' && !NA.btns.some(b => /^(Close|Hide)\b/.test(b) && !/sidebar/.test(b)), 'on again: AI chats\' twin header is back at once ' + JSON.stringify(NA));
       if (phone) { await page.locator('text=Messenger').filter({ visible: true }).last().click(); await nap(1500); }
       const NH = entry.againHuman = await page.evaluate(header, 'messenger');
       assert.ok(NH.inner.twin && titles(NH).join() === 'Human chats', 'on again: Human chats\' twin header is back at once ' + JSON.stringify(NH));
