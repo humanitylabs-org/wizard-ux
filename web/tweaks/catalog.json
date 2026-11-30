@@ -51,6 +51,7 @@
     "wizard/os-check-updates",
     "wizard/search-icon",
     "wizard/ai-chats",
+    "wizard/twin-chats",
     "wizard/desktop-dials"
   ],
   "defaults": [],

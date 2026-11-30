@@ -460,7 +460,9 @@ export default function desktop(api) {
   let wsPop = null, offWsBack = null;
   function paintWs() {
     const list = api.workspaces?.list() || [], own = list[0] || { name: agentName() };
-    wsName.textContent = own.name;
+    // Twin chats (wizard-ux issue 2160, switch wizard/twin-chats): the sidebar is headed AI chats, Human chats' twin; the
+    // button still opens the workspace switcher and says so.
+    wsName.textContent = (root.dataset?.tweaks || '').split(' ').includes('wizard/twin-chats') ? 'AI chats' : own.name;
     wsBtn.setAttribute('aria-label', `Workspace: ${own.name}. Switch workspace`); wsBtn.title = `Workspace: ${own.name}`;
     if (wsPop) paintWsPop(list);
   }
@@ -689,7 +691,9 @@ export default function desktop(api) {
   const barCheck = () => { if (barOn() === barWas) return; barWas = barOn(); paintTop(); paintSwap(); };
   api.listen(globalThis, 'wos:experience', barCheck);
   api.listen(globalThis, 'wos:experience', swapCheck);
-  const swapMo = globalThis.MutationObserver ? new MutationObserver(() => { barCheck(); swapCheck(); }) : null; swapMo?.observe(root, { attributes: true, attributeFilter: ['data-tweaks'] });
+  let twinWas = (root.dataset?.tweaks || '').split(' ').includes('wizard/twin-chats');
+  const twinCheck = () => { const on = (root.dataset?.tweaks || '').split(' ').includes('wizard/twin-chats'); if (on === twinWas) return; twinWas = on; paintWs(); paintTop(); }; // twin chats (wizard-ux issue 2160)
+  const swapMo = globalThis.MutationObserver ? new MutationObserver(() => { barCheck(); swapCheck(); twinCheck(); }) : null; swapMo?.observe(root, { attributes: true, attributeFilter: ['data-tweaks'] });
   api.listen(globalThis, 'resize', () => paintSwap());
   paintSwap();
   globalThis.dispatchEvent?.(new Event('resize'));
