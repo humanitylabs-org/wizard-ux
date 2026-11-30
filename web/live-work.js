@@ -82,7 +82,7 @@ window.WizCore.liveParts.work = function ({ J, req }) {
     appRecentHidden: ['wos.apps.recentHidden.v1', v => Array.isArray(v) && v.every(x => typeof x === 'string' && /^[A-Za-z0-9._-]{1,80}$/.test(x)), JSON.stringify],
     // Reply shortcuts under the text selection menu (core/sel-menu.js, wizard-ux#2186) and the app its Save goes to.
     replyShortcuts: ['wos.selmenu.chips.v1', v => Array.isArray(v) && v.length <= 30 && v.every(c => c && typeof c.id === 'string' && typeof c.label === 'string' && typeof c.text === 'string'), JSON.stringify],
-    saveTo: ['wos.selmenu.saveTo.v1', v => typeof v === 'string' && /^(?:[a-z0-9][a-z0-9-]{0,63})?$/.test(v), String],
+    saveTo: ['wos.selmenu.saveTo.v1', v => typeof v === 'string' && /^(?:[a-z0-9][a-z0-9._-]{0,63})?$/.test(v), String],
   };
   let prefsOff = false;
   const putPrefs = (patch, { requireShared = false } = {}) => {

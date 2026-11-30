@@ -116,7 +116,7 @@
 
   // Save: installed apps that answer GET <app>/api/saved-text with wizard.saved-text/1 (docs/saved-text.md). Asked when
   // Settings › Text selection menu shows and a few seconds after start (at most every 6 hours); this device's copy.
-  const SAVE_SCHEMA = 'wizard.saved-text/1', APP_ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
+  const SAVE_SCHEMA = 'wizard.saved-text/1', APP_ID = /^[a-z0-9][a-z0-9._-]{0,63}$/;
   function boxApps() {
     try { const r = window.WizCore?.apps?.('mobile'); return (r?.APPS || []).filter(a => a.source === 'apps.json' && APP_ID.test(a.id) && appBase(a)); } catch (e) { return []; }
   }
