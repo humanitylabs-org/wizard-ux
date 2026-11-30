@@ -40,7 +40,9 @@ window.WizCore.chatsParts.listpaint = function ({ actAllAgents, activityBody, ar
     // (the AI apps sidebar's pane opens its channels in the main column: it never draws a feed, wizard-ux issue 1256)
     // Channels are on for everyone (wizard-ux issue 1258); chanOn is false only where tests slice this renderer without
     // the Channels block.
-    const chanOn = typeof chanHead === 'function', feed = chanOn && !(typeof chanElsewhere === 'function' && chanElsewhere(w)) ? chanOpen(w) : null;
+    // (Archived is the one view it draws itself: a folder like Inbox and Sent, its list on the left, wizard-ux#2177)
+    const chanOn = typeof chanHead === 'function', elsewhere = typeof chanElsewhere === 'function' && chanElsewhere(w), open0 = chanOn ? chanOpen(w) : null;
+    const feed = open0 && (!elsewhere || open0.archivedFeed) ? open0 : null;
     // The main column's feed window draws a feed or nothing (never the tabs or the channel list: those stay in the sidebar).
     if (side && !feed && typeof chanElsewhere === 'function' && typeof H.channelsElsewhere === 'function' && !chanElsewhere(w)) { el.replaceChildren(); return; }
     chatVars.rowChan = chanOn && !feed;

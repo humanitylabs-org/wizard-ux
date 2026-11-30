@@ -204,8 +204,9 @@ const report = { origin, web, cases: [] };
           entry.archived = await top(); await shot('3-archived');
           assert.ok(entry.archived.archView && entry.archived.rows.includes('qa-arch') && !entry.archived.rows.includes('qa-new'), 'Archived lists the archived chats ' + JSON.stringify(entry.archived));
           assert.ok(!(await page.locator('.ch-fsheet').filter({ visible: true }).count()), 'the menu closed');
-          // Back to Inbox: the phone's Back; the AI apps main column's ✕; Classic's title switcher (Inbox), as from the old button.
-          if (phone) await page.evaluate(() => __wos.onBack()); else if (shell === 'aiapps') await vis('.aad-cx').click(); else { await vis('.ch-list [data-chswitch]').click(); await vis('#chatsSwitch [data-csview="inbox"]').click(); }
+          // Back to Inbox: the phone's Back; on the desktop (Classic and the AI apps sidebar, where Archived is the list itself
+          // since wizard-ux#2177) the title switcher's Inbox, as from the old button.
+          if (phone) await page.evaluate(() => __wos.onBack()); else { await vis('.ch-list [data-chswitch]').click(); await vis('#chatsSwitch [data-csview="inbox"]').click(); }
           await nap(900);
           entry.back = await top();
           assert.ok(entry.back.title === A.title && entry.back.rows.includes('qa-new') && entry.back.head.length === 1, 'Back returns to Inbox ' + JSON.stringify(entry.back));

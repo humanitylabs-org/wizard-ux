@@ -197,7 +197,8 @@ const report = { origin, web, cases: [] };
           entry.archived = await top(); await shot('4-archived');
           assert.ok(entry.archived.archView && entry.archived.rows.includes('qa-arch'), 'Archived chats opens the archived chats ' + JSON.stringify(entry.archived));
           if (shell !== 'aiapps') assert.equal(entry.archived.title, 'AI chats', 'the window still says AI chats in Archived');
-          if (phone) await page.evaluate(() => __wos.onBack()); else if (shell === 'aiapps') await vis('.aad-cx').click(); else await page.keyboard.press('Escape');
+          // (the AI apps sidebar shows Archived in the list itself since wizard-ux#2177: Esc there too)
+          if (phone) await page.evaluate(() => __wos.onBack()); else await page.keyboard.press('Escape');
           await nap(900);
           if (!(await page.locator('.ch-aic').filter({ visible: true }).count()) && !phone && shell !== 'aiapps') { await page.evaluate(() => window.__wux?.openChatsList?.()); await nap(900); }
           const B = entry.back = await top();
