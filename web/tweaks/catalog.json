@@ -53,9 +53,10 @@
     "wizard/ai-chats",
     "wizard/twin-chats",
     "wizard/desktop-dials",
+    "wizard/desktop-link-back",
     "wizard/phone-chat-bar",
     "wizard/mark-done-archives",
-    "wizard/desktop-link-back"
+    "wizard/human-handoff"
   ],
   "defaults": [],
   "promotedDefaults": [],
