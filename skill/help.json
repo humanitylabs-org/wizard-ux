@@ -426,6 +426,10 @@
       "help": "Search hides; pull down to show it.",
       "where": "Settings › Appearance › Try new features › Search on pull"
     },
+    "wizard/search-icon": {
+      "help": "Tap the icon to search.",
+      "where": "Settings › Appearance › Try new features › Search icon"
+    },
     "wizard/feature-groups": {
       "help": "Groups this list by area and app.",
       "where": "Settings › Appearance › Try new features › Try new features in groups"
