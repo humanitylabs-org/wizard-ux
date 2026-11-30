@@ -11,7 +11,6 @@ import { block, between, runRecording } from './fixtures/source-slice.mjs';
 import { read as readRaw } from './fixtures/r5B-parts.mjs';
 import { NAMES, nameOf, isBot } from '../tools/switch-filed-by.mjs';
 
-const catalog = JSON.parse(read('web/tweaks/catalog.json'));
 const wizardIds = readdirSync(new URL('../web/tweaks/wizard/', import.meta.url)).filter(d => existsSync(new URL(`../web/tweaks/wizard/${d}/manifest.json`, import.meta.url))).map(d => `wizard/${d}`);
 const manifest = id => JSON.parse(read(`web/tweaks/${id}/manifest.json`));
 
@@ -54,11 +53,17 @@ test('Try new features: a row says by <filed_by>, and falls back to the id prefi
   assert.deepEqual(by, { 'wizard/matched-chats': 'by Miguel', 'wizard/reply-actions': 'by James', 'wizard/failure-reason': 'by Wizard team', 'wizard/older': 'by James', 'miguel/send-and-go': 'by Miguel' });
 });
 
-test('the shell state carries each manifest\'s filed_by as filedBy (experience.js)', () => {
-  const src = read('web/core/experience.js');
-  assert.match(src, /filedBy: filedBy\(m\)/);
-  const filedBy = vm.runInNewContext(`(${between(src, 'const filedBy = ', ';\n').slice('const filedBy = '.length)})`);
-  assert.equal(filedBy(manifest('wizard/matched-chats')), 'Miguel');
-  assert.equal(filedBy({}), '');
-  assert.equal(filedBy({ filed_by: 7 }), '');
+test('the shell state carries each manifest\'s filed_by as filedBy (experience.js, run for real)', async () => {
+  const storage = new Map([['wos.skin', 'nebula'], ['wos.channel.v1', 'latest']]); let active = [];
+  const window = { WosSkin: { current: 'nebula', families: [{ id: 'wizard', tweaks: 'wizard', palettes: ['nebula'] }], familyOf: () => 'wizard' }, WosSkinHost: { personalState: { ready: false }, get tweakState() { return active; }, loadTweaks: async ids => { active = ids; } }, addEventListener() {}, dispatchEvent() {} };
+  const ctx = { window, setTimeout, document: { baseURI: 'https://wizard.test/wizard-os-home/', addEventListener() {} }, Event, URL, AbortSignal, CustomEvent: class { constructor(t, o) { this.type = t; this.detail = o?.detail; } },
+    localStorage: { getItem: k => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, v), removeItem: k => storage.delete(k) },
+    fetch: async url => ({ ok: true, json: async () => JSON.parse(read('web/' + String(url.pathname || url).split('/wizard-os-home/')[1])) }) };
+  vm.runInNewContext(read('web/core/experience.js'), ctx);
+  await window.WosExperience.refresh();
+  const by = Object.fromEntries(window.WosExperience.state.tweaks.map(t => [t.id, t.filedBy]));
+  assert.equal(by['wizard/matched-chats'], 'Miguel');
+  assert.equal(by['wizard/reply-actions'], 'James');
+  assert.equal(by['wizard/failure-reason'], 'Wizard team');
+  assert.equal(by['miguel/send-and-go'], '', 'no filed_by: empty, so the row falls back to the author profile');
 });
