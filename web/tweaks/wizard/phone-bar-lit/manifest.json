@@ -1,0 +1,16 @@
+{
+  "id": "wizard/phone-bar-lit",
+  "name": "Lit phone bar",
+  "version": "1.0.0",
+  "author": "wizard",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "phone",
+  "issues": [
+    "humanitylabs-org/wizard-ux#2233"
+  ],
+  "filed_by": "James",
+  "description": "On the phone, every slot in the bottom bar shows its app's name under its icon, and the one you are on is shown only by its icon lighting up in full colour with a soft glow and its name turning white and bold; the others are greyed and dimmed. No underline, pill or capsule. The circle and spinning arcs around the orb go, so nothing of the orb sits over your list; the orb itself and its icon stay."
+}

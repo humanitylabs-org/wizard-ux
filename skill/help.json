@@ -482,6 +482,10 @@
       "help": "Phone: tab capsule.",
       "where": "Settings › Try new features › Selected tab capsule"
     },
+    "wizard/phone-bar-lit": {
+      "help": "Phone: lit bar tab.",
+      "where": "Settings › Try new features › Lit phone bar"
+    },
     "wizard/phone-bottom-tabs": {
       "help": "Phone.",
       "where": "Settings › Try new features › Chat tabs at the bottom"
@@ -711,7 +715,7 @@
     },
     "view:help": {
       "name": "Gestures & help",
-      "help": "Phone: How Wizard works: tap the orb to talk, hold it for a command, swipe it up for apps, down to hide the bars, sideways between desks; Back is one step back; Practice again. Desktop: hold ⌥ to see the keys.",
+      "help": "Phone: tap the orb to talk, hold it for a command, swipe it up for apps, down to hide the bars, sideways between desks; Practice again. Desktop: hold ⌥ to see the keys.",
       "desktop": "Settings › About & updates › Gestures & help, or ⌥/",
       "phone": "Settings › About & updates › Gestures & help, or say 'help'"
     },
