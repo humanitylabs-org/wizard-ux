@@ -226,8 +226,8 @@ window.WizCore.chatsParts.inboxrows = function ({ actMark, actNeeds, actUnread, 
   const ibSlimOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(IB_SLIM_ID); } catch (_) { return false; } };
   try { let was = ibSlimOn(); window.addEventListener?.('wos:experience', () => { const on = ibSlimOn(); if (on !== was) { was = on; ibRepaintAll(); } }); } catch (_) {}
   // The preview line's words as plain attribute text (it comes in as escaped HTML: drop the tags, keep the escapes).
-  // (any < or > left after that is escaped again, so the attribute can never carry markup)
-  const ibPlain = h => String(h || '').replace(/<[^>]*>/g, '').replace(/[<>"]/g, c => ({ '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]).replace(/\s+/g, ' ').trim();
+  // (a walk, not a regex: no < or > ever reaches the attribute, so it can never carry markup)
+  const ibPlain = h => { let o = '', tag = false; for (const c of String(h || '')) { if (c === '<') tag = true; else if (c === '>') tag = false; else if (!tag) o += c === '"' ? '&quot;' : c; } return o.replace(/\s+/g, ' ').trim(); };
   function ibSlimRow({ key, wrap, cls, open, tip, av, from, pin, time, title, mark, line, cur }) {
     const solo = from === '', desc = ibPlain(line), meta = `<span class="ch-ib-meta"><time>${time}</time>${mark}</span>`;
     return `<div class="ch-row-wrap ch-ib-wrap ch-ib-slim${wrap}${solo ? ' ch-ib-solo' : ''}${ibTgOn() ? ' ch-ib-tg' : ''}${cur ? ' cur' : ''}" data-morph-key="${key}"><button type="button" data-part="thread-row" class="ch-row ch-ib-row${cls}" ${open}${cur ? ' aria-current="page"' : ''} title="${desc ? `${desc} · ` : ''}${tip}"${desc ? ` aria-description="${desc}"` : ''}>${av}`
