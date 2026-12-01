@@ -150,7 +150,7 @@ html:root [data-settings-version="mac"] .st-val { white-space: normal; text-alig
 
 /* Tweaks, separate from skin: one flat list, a switch per tweak, each with a small "by <author>" line. */
 .tw-group { margin-top: 20px; }
-.tw-row .tw-by { font-weight: 600; }
+.tw-row .tw-by, .tw-choice .tw-by { font-weight: 600; }
 /* Try new features in groups (wizard-ux issue 2073, wizard/feature-groups): one small heading per area or app. */
 .tw-area + .tw-area { margin-top: 18px; }
 .tw-area h5 { margin: 0 4px 6px; font-size: var(--wz-text-sm); font-weight: 650; letter-spacing: .02em; color: var(--wz-text-muted); }

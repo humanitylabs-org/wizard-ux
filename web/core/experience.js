@@ -202,7 +202,22 @@
    * bundle is on (wizard-ux issue 2117: Matched Chats wore the header model pill over its own off). */
   const turnedOff = id => (state.chosenOff || []).includes(id);
   const noteChoice = (id, on) => { const off = new Set(state.chosenOff || []); on ? off.delete(id) : off.add(id); state.chosenOff = [...off]; };
-  const withBundles = ids => { const out = [...ids]; for (const id of ids) for (const m of catalog?.bundles?.[id] || []) if (manifests.has(m) && !out.includes(m) && !turnedOff(m) && !globalOff(m)) out.push(m); return out; };
+  const withBundles = ids => { const out = [...ids]; for (const id of ids) for (const m of catalog?.bundles?.[id] || []) if (manifests.has(m) && !out.includes(m) && !turnedOff(m) && !globalOff(m) && !choiceTaken(m, out)) out.push(m); return out; };
+  // Issue 2269: a bundle never wears a member whose choice group already has one on (the owner's pick wins).
+  const choiceTaken = (m, out) => { const g = choiceOf(m); return !!g && out.some(x => x !== m && choiceOf(x) === g); };
+  /* Pick-one rows for switches that clash (wizard-ux issue 2269, switch wizard/switch-choices, off by default). A manifest
+   * `choice` names the spot its switch takes over (catalog `choices`: group id -> { name, hint, area }); with the switch on,
+   * at most one member of each group is worn (the first one on, catalog order; look sync keeps the newest one on in the
+   * shared set), a bundle never brings a member whose group already has one, and Settings draws the group as one radio
+   * row (core/settings.js). Off: no group is read, everything loads as before. */
+  const SWITCH_CHOICES = 'wizard/switch-choices';
+  const choicesOn = () => !locked() && manifests.has(SWITCH_CHOICES) && enabled(SWITCH_CHOICES);
+  const choiceIds = () => Object.keys(catalog?.choices || {}).filter(g => /^[a-z0-9][a-z0-9-]{0,40}$/.test(g));
+  const choiceOf = id => { if (!choicesOn()) return ''; const g = manifests.get(id)?.choice; return typeof g === 'string' && choiceIds().includes(g) && !viewOf(id) && !globalIds().includes(id) ? g : ''; };
+  const choiceMembers = g => [...manifests.keys()].filter(id => choiceOf(id) === g);
+  const oneChoice = ids => { if (!choicesOn()) return ids; const seen = new Set(); return ids.filter(id => { const g = choiceOf(id); if (!g) return true; if (seen.has(g)) return false; seen.add(g); return true; }); };
+  // What loads (apart from views): the oneOf groups, the bundles, then at most one member of each choice group.
+  const wearing = ids => oneChoice(withBundles(oneOf(ids)));
   const groupOf = id => (catalog?.oneOf || []).find(g => g.includes(id)) || null;
   // One switch per group in Settings: the member this skin's profile lists, else the first one installed.
   const shownInGroup = id => { const g = groupOf(id); if (!g) return true; const present = g.filter(x => manifests.has(x)); return id === (present.find(x => set?.tweaks.includes(x)) || present[0]); };
@@ -326,7 +341,7 @@
       if (desktop && chosenView('desktop') !== undefined && desktopView !== effectiveDesktopView()) rememberDesktopView(effectiveDesktopView());
       if (desktop) window.WosSkinHost.setStandardLayout?.(effectiveDesktopView());
       const allowed = id => !(locked() && !globalIds().includes(id) && !viewOf(id));   // views are not feature switches
-      await window.WosSkinHost.loadTweaks(withBundles(oneOf(all.filter(id => desktop && layoutForView(id) ? false : viewOf(id) ? id === worn : enabled(id)))).filter(allowed), slots, { teamAuthors: catalog.teamAuthors });
+      await window.WosSkinHost.loadTweaks(wearing(all.filter(id => desktop && layoutForView(id) ? false : viewOf(id) ? id === worn : enabled(id))).filter(allowed), slots, { teamAuthors: catalog.teamAuthors });
       if (desktop) { window.WosSkinHost.setStandardLayout?.(effectiveDesktopView()); markDeskView(); }
     } catch (e) { if (seq === generation) { error = e.message; if (!retried) { retried = true; setTimeout(() => { if (seq === generation) apply(); }, 5000); } } } finally { if (seq === generation) { busy = false; changed(); } }
   }
@@ -435,9 +450,11 @@
   const cleanViews = v => Object.fromEntries(SHELLS.filter(s => typeof v?.[s] === 'string' && (v[s] === '' || ID.test(v[s]))).map(s => [s, v[s]]));
   const experience = {
     get state() {
+      // Issue 2269 (switch on): a choice group's member reads on only while it is the one worn.
+      const picked = choicesOn() ? wearing([...manifests.keys()].filter(x => !viewOf(x) && enabled(x))) : null;
       return copy({ owner, busy, error, active: window.WosSkinHost?.tweakState || [],
         shell: shellHere(),
-        tweaks: [...manifests].filter(([id]) => shownInGroup(id)).map(([id, m]) => ({ id, name: m.name, description: m.description || '', area: typeof m.area === 'string' ? m.area : '', author: id.split('/')[0], filedBy: filedBy(m), builtin: globalIds().includes(id), layout: layoutForView(id), view: viewOf(id), on: groupOf(id) ? groupOn(id) : enabled(id) })).map(t => t.view ? { ...t, shells: shellsOf(t.id), on: t.id === wornView() } : Array.isArray(manifests.get(t.id)?.shells) ? { ...t, shells: shellsOf(t.id) } : t).map(t => locked() && !t.builtin && !t.view ? { ...t, on: false, locked: true } : t), locked: locked(), channel });
+        tweaks: [...manifests].filter(([id]) => shownInGroup(id)).map(([id, m]) => ({ id, name: m.name, description: m.description || '', area: typeof m.area === 'string' ? m.area : '', author: id.split('/')[0], filedBy: filedBy(m), builtin: globalIds().includes(id), layout: layoutForView(id), view: viewOf(id), on: groupOf(id) ? groupOn(id) : enabled(id) })).map(t => picked && choiceOf(t.id) ? { ...t, choice: choiceOf(t.id), on: picked.includes(t.id) } : t).map(t => t.view ? { ...t, shells: shellsOf(t.id), on: t.id === wornView() } : Array.isArray(manifests.get(t.id)?.shells) ? { ...t, shells: shellsOf(t.id) } : t).map(t => locked() && !t.builtin && !t.view ? { ...t, on: false, locked: true } : t), locked: locked(), channel });
     },
     installed, defaults, authors,
     // Initial shell routes must see the selected view, including overlapping refreshes.
@@ -475,6 +492,26 @@
       rememberDesktopView(id);
       window.WosSkinHost.setStandardLayout?.(id); changed(); // paint before I/O
       try { window.dispatchEvent(new CustomEvent('wos:view-choice', { detail: { shell: 'desktop', id: pick } })); } catch (_) {}
+      return apply();
+    },
+    /* Pick-one rows (wizard-ux issue 2269, switch wizard/switch-choices): [] while the switch is off or the box is on For
+     * everyone. Each: { id, name, hint, area, picked: member id or '' (Neither), members: [{ id, name, description, author,
+     * filedBy }] } (catalog order). */
+    get choices() {
+      if (!choicesOn()) return [];
+      const worn = wearing([...manifests.keys()].filter(x => !viewOf(x) && enabled(x)));
+      return copy(choiceIds().map(g => { const c = catalog.choices[g] || {}, members = choiceMembers(g);
+        return { id: g, name: String(c.name || g), hint: String(c.hint || ''), area: typeof c.area === 'string' ? c.area : '', picked: members.find(id => worn.includes(id)) || '',
+          members: members.map(id => { const m = manifests.get(id); return { id, name: m.name || id, description: m.description || '', author: id.split('/')[0], filedBy: filedBy(m) }; }) };
+      }).filter(c => c.members.length > 1));
+    },
+    // One tap on a pick-one row: `id` on and every other member off ('' = Neither, the standard look). Each change raises
+    // wos:tweak-choice, and look sync saves them together (one look.json write), so the owner's other devices follow.
+    async choose(group, id = '') {
+      if (!choicesOn() || locked()) return;
+      const members = choiceMembers(group); if (members.length < 2 || (id && !members.includes(id))) return;
+      for (const m of members) if (m !== id) await setOne(m, false);
+      if (id) await setOne(id, true);
       return apply();
     },
     // Replacement groups (catalog `oneOf`): each loads only its first enabled member. Read after installed() settles.
@@ -525,6 +562,8 @@
         try { window.dispatchEvent(new CustomEvent('wos:view-choice', { detail: { shell, id: pick } })); } catch (_) {}
         return apply();
       }
+      // A choice member switched on elsewhere (a chat card) is a pick: the others go off (issue 2269).
+      if (item.choice && !item.on) return experience.choose(item.choice, id);
       // A oneOf group is one switch: off = this member off (that turns the group off); on = clear every member's off.
       if (item.on) await setOne(id, false);
       else for (const m of groupOf(id) || [id]) if (m === id || explicitOff(m)) await setOne(m, true);
