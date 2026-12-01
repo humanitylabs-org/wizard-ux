@@ -11,16 +11,26 @@ export function sizesPart({ aadVars, api, COLS, el, FLIP_MS, host, paneWins, pla
   const GRIP_NAMES = { side: 'Resize the chats sidebar', tabs: 'Resize the open apps', app: 'Resize the app panel' };
   const SIZE_VARS = { side: '--aad-side-w', tabs: '--aad-tabs-px', app: '--aad-app-px' };
   const vw = () => globalThis.innerWidth || 1440;
+  const SIDE_ROOM = 320; // the chat beside the sidebar never narrower than this (the composer and the orb)
   const clampTo = (v, lo, hi) => Math.round(Math.min(Math.max(v, lo), Math.max(lo, hi)));
   /** each panel's width now (the owner's, else the default) within its limits: [now, lo, hi]; the app panel always
    * leaves the middle 320 px (the composer and the orb) */
   function sizes() {
-    const W = vw(), hi = Math.round(Math.min(SIZE_LIMITS.side[1], W * .32));
+    const W = vw();
     // (the sidebar's default and narrowest can depend on a switch: the AI chats pill bar wants a phone's width and room
     // for its three words, wizard-ux issue 2235)
     const sideLo = Math.max(SIZE_LIMITS.side[0], typeof sideMin === 'function' ? sideMin() || 0 : 0);
-    const side = clampTo(aadVars.sized.side ?? (typeof sideDefault === 'function' ? sideDefault() : SIDE), sideLo, hi);
     const tabs = clampTo(aadVars.sized.tabs ?? COLS.tabs, SIZE_LIMITS.tabs[0], Math.min(SIZE_LIMITS.tabs[1], W * .25));
+    /* The owner's sidebar width wins at every window width (wizard-ux issue 2243, James: "don't force the user to use
+     * your default if they can't read their chat list at that width"): no fraction-of-window cap, only a floor for what
+     * sits beside it: the main area keeps SIDE_ROOM px, plus the open-apps column (none when it is the bottom app bar);
+     * while the app panel shows, its own minimum and the chat's minimum beside it (core/pane-layout.js chatMin). */
+    const dockBeside = root.dataset.aadTabs === 'bar' ? 0 : root.dataset.aadTabs === 'rail' ? COLS.tabsRail : tabs;
+    const beside = root.dataset.aadSplit ? SIZE_LIMITS.app[0] + (root.dataset.aadChat ? Math.min(Math.max(W * .30, 360), 480) : 0) : 0;
+    const hi = Math.round(Math.max(sideLo, W - dockBeside - Math.max(SIDE_ROOM, beside)));
+    // (only the default still shrinks with a narrow window, a third of it at most; a width the owner dragged is his)
+    const fallback = clampTo(typeof sideDefault === 'function' ? sideDefault() : SIDE, sideLo, Math.min(SIZE_LIMITS.side[1], W * .32));
+    const side = clampTo(aadVars.sized.side ?? fallback, sideLo, hi);
     const sideNow = root.dataset.aadSide === 'open' ? side : RAIL, tabsNow = root.dataset.aadTabs === 'rail' ? COLS.tabsRail : tabs;
     const appHi = Math.min(SIZE_LIMITS.app[1], W - sideNow - tabsNow - 320);
     // an app shown with its companion pane (Video Editor's video + Feedback) needs room for both columns: wider by
