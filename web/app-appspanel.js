@@ -238,6 +238,8 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
     const o = clearOrb ? $('#orbWrap')?.getBoundingClientRect() : null, top = o && o.height ? Math.min(r.top, o.top) : r.top;
     device.style.setProperty('--ap-above', Math.round(dv.bottom - top + 4) + 'px');
   }
+  // wizard/menu-pointer (wizard-ux issue 2272): the open menu points at the slot it came from (core/phone-bar.js).
+  function apPoint() { window.WizCore.phoneBar?.point?.(apEl, apState.open ? $('#dock')?.querySelector?.(`.sec-tile[data-sec="${apState.target === 'slot' ? 'slot' : 'apps'}"]`) : null); }
   function apOpen(target = 'apps', how = 'tap') {
     if (!apReady || !apOn()) return false;
     const menu = apMenuOn(); if (!menu) target = 'apps';
@@ -248,7 +250,7 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
     if (menu) apBar()?.menu?.(target, true);
     if (apListOn()) apStoreLoad(false); // All apps' Available list, read ahead
     apQ.value = ''; apEl.hidden = false; apScrim.hidden = false; apPaint(); apBody.scrollTop = 0;
-    device.classList.add('ap-panel-up');
+    device.classList.add('ap-panel-up'); apPoint();
     requestAnimationFrame(() => { apEl.classList.add('open'); apScrim.classList.add('open'); });
     vib(6); return true;
   }
@@ -269,6 +271,7 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
   }
   phoneBack?.watch?.(() => apState.open, () => { apClose(); return 'apps-panel'; }, 'apps-panel');
   apScrim.addEventListener('click', () => { apClose(); apGridClose(); });
+  window.addEventListener?.('resize', () => { if (apState.open) apPoint(); }); // a turned phone: the tile moved
   // A tap on the bar while the panel is up closes it (the Apps tile itself toggles it, see appsPanelOpen).
   $('#dock').addEventListener('pointerdown', e => { if (apState.open && !e.target.closest?.(`.sec-tile[data-sec="${apState.target === 'slot' ? 'slot' : 'apps'}"]`)) apClose(); }, true);
   apEl.querySelector('[data-apform]').addEventListener('submit', e => {

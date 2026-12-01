@@ -80,7 +80,8 @@
     "wizard/try-features-menu",
     "wizard/app-rail",
     "wizard/desktop-phone-bar",
-    "wizard/app-header"
+    "wizard/app-header",
+    "wizard/menu-pointer"
   ],
   "defaults": [],
   "promotedDefaults": [],
@@ -89,6 +90,9 @@
     "wizard/twin-panels": "wizard/chats-messenger-view"
   },
   "bundles": {
+    "wizard/menu-pointer": [
+      "wizard/slot-menus"
+    ],
     "wizard/centre-dock": [
       "wizard/desktop-dials",
       "wizard/chats-messenger-view"

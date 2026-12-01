@@ -250,5 +250,30 @@
     return Object.freeze({ paint, dispose, current, slotId: sid, apps: appsId, menuFor: () => menuFor, el: { left: L, right: R, layer } });
   }
 
-  window.WizCore.phoneBar = Object.freeze({ SLOT_KEY, pinned, defaultSlot, slotId, sigil, tiles, html, put, desktop });
+  /* ---- the open menu's pointer (wizard-ux issue 2272, switch wizard/menu-pointer, off by default) ----
+   * Robert and James, 30 Nov 2026: "a little chat bubble point to the icon that it came from". A slot's menu (the Apps
+   * menu for the Messenger and Apps slots, the Chats menu) keeps its place; `point(panel, tile)` tells it where the
+   * tile's icon is: `--menu-ptr-x` (px from the panel's left edge, kept off its rounded corners) and `data-ptr`. The
+   * switch's tweak.css draws the triangle from those. Off (or the desktop, or no tile): the panel is left as it was. */
+  const POINTER = 'wizard/menu-pointer';
+  function pointerOn() {
+    try { const d = document.documentElement.dataset; return d.shell !== 'desktop' && (d.tweaks || '').split(' ').includes(POINTER); } catch (_) { return false; }
+  }
+  function point(panel, tile) {
+    if (!panel) return false;
+    const clear = () => { if (panel.hasAttribute('data-ptr')) { panel.removeAttribute('data-ptr'); panel.style.removeProperty('--menu-ptr-x'); } return false; };
+    const ic = tile ? tile.querySelector('.dsg') || tile : null, host = panel.offsetParent;
+    if (!pointerOn() || !ic || !host || panel.hidden) return clear();
+    const r = ic.getBoundingClientRect(), h = host.getBoundingClientRect(), w = panel.clientWidth || panel.offsetWidth;
+    if (!r.width || !w) return clear();
+    // (offsetLeft: the panel's resting place, not the scaled box it opens from; clientLeft: inside its border, where the
+    // pointer's `left` counts from)
+    const x = r.left + r.width / 2 - h.left - (host.clientLeft || 0) - panel.offsetLeft - (panel.clientLeft || 0), edge = 24;
+    if (x < 0 || x > w) return clear(); // the icon is not under this panel at all
+    panel.style.setProperty('--menu-ptr-x', Math.round(Math.min(w - edge, Math.max(edge, x)) * 10) / 10 + 'px');
+    panel.setAttribute('data-ptr', '');
+    return true;
+  }
+
+  window.WizCore.phoneBar = Object.freeze({ SLOT_KEY, pinned, defaultSlot, slotId, sigil, tiles, html, put, desktop, point });
 })();
