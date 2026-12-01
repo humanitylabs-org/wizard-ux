@@ -293,7 +293,7 @@ test('desktop half width (960 / 700 px): the chats list beside the chat keeps it
       g.dispatchEvent(new FakePointerEvent('pointerdown', { clientX: to, pointerId: 1 }));
       g.dispatchEvent(new FakePointerEvent('pointermove', { clientX: W + 400 })); g.dispatchEvent(new FakePointerEvent('pointerup', {}));
       assert.equal(st.getPropertyValue('--aad-side-w'), (W - 320) + 'px', W + ': at most what leaves the chat 320 px');
-      g.dispatchEvent(new FakePointerEvent('dblclick')); assert.equal(st.getPropertyValue('--aad-side-w'), '288px', W + ': double-click back to the default');
+      g.dispatchEvent(new FakePointerEvent('dblclick')); assert.equal(st.getPropertyValue('--aad-side-w'), Math.min(288, Math.round(W * .32)) + 'px', W + ': double-click back to the default (it still shrinks with the window)');
       off?.();
     }
     // a width chosen on the wide window is not cut to a fraction of the half-width one

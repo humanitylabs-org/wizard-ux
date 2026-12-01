@@ -28,7 +28,9 @@ export function sizesPart({ aadVars, api, COLS, el, FLIP_MS, host, paneWins, pla
     const dockBeside = root.dataset.aadTabs === 'bar' ? 0 : root.dataset.aadTabs === 'rail' ? COLS.tabsRail : tabs;
     const beside = root.dataset.aadSplit ? SIZE_LIMITS.app[0] + (root.dataset.aadChat ? Math.min(Math.max(W * .30, 360), 480) : 0) : 0;
     const hi = Math.round(Math.max(sideLo, W - dockBeside - Math.max(SIDE_ROOM, beside)));
-    const side = clampTo(aadVars.sized.side ?? (typeof sideDefault === 'function' ? sideDefault() : SIDE), sideLo, hi);
+    // (only the default still shrinks with a narrow window, a third of it at most; a width the owner dragged is his)
+    const fallback = clampTo(typeof sideDefault === 'function' ? sideDefault() : SIDE, sideLo, Math.min(SIZE_LIMITS.side[1], W * .32));
+    const side = clampTo(aadVars.sized.side ?? fallback, sideLo, hi);
     const sideNow = root.dataset.aadSide === 'open' ? side : RAIL, tabsNow = root.dataset.aadTabs === 'rail' ? COLS.tabsRail : tabs;
     const appHi = Math.min(SIZE_LIMITS.app[1], W - sideNow - tabsNow - 320);
     // an app shown with its companion pane (Video Editor's video + Feedback) needs room for both columns: wider by
