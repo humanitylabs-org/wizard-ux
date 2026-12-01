@@ -42,8 +42,8 @@ android {
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
         minSdk 28
         targetSdk 35
-        versionCode 158
-        versionName '0.10.94'
+        versionCode 159
+        versionName '0.10.95'
         // Empty default leaves backup unconfigured; the native Photos screen can connect a server.
         buildConfigField 'String', 'PHOTOS_SERVER', javaString(photosServer)
         buildConfigField 'String', 'HOME_URL', javaString(defaultOrigin ? defaultOrigin + '/wizard-os-home/' : '')
