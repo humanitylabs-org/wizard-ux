@@ -48,6 +48,7 @@
     "wizard/inbox-once",
     "wizard/filter-menu",
     "wizard/working-in-sent",
+    "wizard/phone-notify-choice",
     "wizard/link-peek",
     "wizard/os-check-updates",
     "wizard/search-icon",
