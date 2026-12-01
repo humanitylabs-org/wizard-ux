@@ -380,7 +380,8 @@ test('keys refresh: a tweak package listed in the catalog, linked to its issue, 
   const m = JSON.parse(readFileSync(new URL('../web/tweaks/wizard/desktop-keys-refresh/manifest.json', import.meta.url), 'utf8'));
   assert.deepEqual([m.id, m.area, m.issues], [REFRESH, 'desktop', ['humanitylabs-org/wizard-ux#2227']]);
   // the shell reads the switch itself (desktop.js keysV2), from html[data-tweaks]
-  assert.match(js, /const keysV2 = \(\) => \{ try \{ return \(document\.documentElement\.dataset\.tweaks \|\| ''\)\.split\(' '\)\.includes\('wizard\/desktop-keys-refresh'\)/);
+  const read = tweaks => vm.runInNewContext(`${lineOf('  const keysV2 = () =>').trim()}\nkeysV2();`, { document: { documentElement: { dataset: { tweaks } } } });
+  assert.equal(read(`wizard/desktop-dials ${REFRESH}`), true); assert.equal(read('wizard/desktop-dials'), false); assert.equal(read(undefined), false);
 });
 
 test('keys refresh off: every key as before (⌥L / ⌥R fold a pinned side, ⌥M ⌥E ⌥B do nothing)', () => {
@@ -396,7 +397,6 @@ test('keys refresh on: ⌥L is always Dark / Light and ⌥R always refresh; ⌥�
     k.key('KeyL'); assert.deepEqual(k.calls.at(-1), ['flipLight'], 'L ' + pinned);
     k.key('KeyR'); assert.deepEqual(k.calls.at(-1), ['reloadCurrent'], 'R ' + pinned);
   }
-  assert.match(pickanySrc, /const pinned = !v2 && alt && \(code === 'KeyL' \|\| code === 'KeyR'\)/, 'the old remap only runs with the switch off');
   const folds = [], k = desktopKeys({ keysV2: () => true, document: pinnedDoc('both'), twinFold: side => { folds.push(side); return true; } });
   k.key('KeyI', { shiftKey: true }); k.key('KeyM', { shiftKey: true });
   assert.deepEqual(folds, ['left', 'right']);
@@ -411,8 +411,12 @@ test('keys refresh on: ⌥E archives and ⌥B snoozes the open chat; ⌥X still 
     const e = k.key(code); assert.ok(e.defaultPrevented, code);
     assert.deepEqual(k.calls.find(c => c[0] === 'CHATS.threadAct').slice(1, 4), ['w1', 's1', act], code);
   }
-  // the app selector lets them (and ⌥M) through like every window key
-  assert.match(pickanySrc, /Key\[GIWFLNTVPZEBM\]/);
+  // the app selector lets them (and ⌥M) through like every window key: it steps aside, then the key acts
+  for (const code of ['KeyE', 'KeyB', 'KeyM']) {
+    const k = desktopKeys({ keysV2: () => true, pal: { hidden: false }, palMode: 'apps', focused: () => w, mainChats: x => x?.app === 'chats', winEl: () => ({ querySelector: () => ({}) }), panelHas: () => false, twinOn: () => false, queueMicrotask() {} });
+    const e = k.key(code); assert.ok(e.defaultPrevented, code);
+    assert.ok(k.names().includes(code === 'KeyM' ? 'humanColumnKey' : 'CHATS.threadAct'), code + ': ' + k.names());
+  }
 });
 
 test('keys refresh on: ⌥M is the human chats column; outside the view it opens the Messenger slot app', () => {
