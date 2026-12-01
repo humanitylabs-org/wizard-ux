@@ -211,9 +211,10 @@ const report = { origin, web, switch: SW ? 'on' : 'off', cases: [] };
           if (await page.locator('.ch-list [data-chnotif-group]').filter({ visible: true }).count()) {
             await vis('.ch-list [data-chnotif-group]').click(); await vis('.ch-acards-bulk').waitFor({ timeout: 10000 }); await nap(500);
             await vis('[data-chnotif-handleall]').click(); await nap(1500);
-            entry.handleAll = await page.evaluate(() => { const t = [...document.querySelectorAll('[data-part="thread"]')].find(n => n.getClientRects().length); return t ? t.innerText.slice(0, 1500) : ''; });
+            entry.handleAll = await page.evaluate(() => { const t = [...document.querySelectorAll('[data-part="thread"]')].find(n => n.getClientRects().length); return t ? t.innerText.slice(0, 4000) : ''; });
             await shot('7-handle-all');
-            assert.ok(/Handle these 5 alerts/.test(entry.handleAll) || entry.sends.some(s => /Handle these 5 alerts/.test(s.body)), 'one ask covering every alert: ' + entry.handleAll.slice(0, 400));
+            assert.ok(/Resolve these 5 notifications/.test(entry.handleAll) && /5 alerts from/.test(entry.handleAll), 'one ask covering every alert: ' + entry.handleAll.slice(0, 400));
+            for (const id of ['qa-o1', 'qa-o2', 'qa-o3', 'qa-o4', 'qa-o5']) assert.ok(entry.marks.slice(-5).some(m => m.archived && m.ids.includes(id)), 'sent: every one of them done ' + id);
           } else entry.handleAllSkipped = 'group row did not come back in this fixture';
         }
         assert.equal(entry.errors.length, 0, 'browser errors: ' + entry.errors.join('; '));
