@@ -363,7 +363,7 @@
   const CM_VIEW = 'chats-messenger', CM_SWITCH = 'wizard/chats-messenger-view', CM_KEY = 'wos.desktop-view.cm.v1';
   const cmSwitch = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(CM_SWITCH); } catch (_) { return false; } };
   const cmChosen = () => { try { return localStorage.getItem(CM_KEY) === '1'; } catch (_) { return false; } };
-  const cmActive = () => desktop && cmSwitch() && cmChosen() && !railActive();
+  const cmActive = () => desktop && cmSwitch() && cmChosen();
   /* Two dials instead of three views (wizard-ux issue 2147, switch wizard/desktop-dials, off by default): while it is
    * on, the desktop always runs Desks and two choices kept on this device drive it: where the dock sits (top, bottom,
    * left, right: html[data-dock]) and which chats are pinned as columns (none, AI chats left, Messenger right, both:
@@ -373,13 +373,14 @@
   const DOCKS = ['top', 'bottom', 'left', 'right'], PINS = ['none', 'ai', 'messenger', 'both'];
   const DIAL_PRESETS = [{ id: 'ai-apps', name: 'AI apps', dock: 'right', pinned: 'ai' }, { id: 'classic', name: 'Desks', dock: 'top', pinned: 'none' }, { id: 'chats-messenger', name: 'Chats + Messenger', dock: 'top', pinned: 'both' }];
   const dialsSwitch = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(DIALS_SWITCH); } catch (_) { return false; } };
-  /* The app rail (wizard-ux issue 2237, switch wizard/app-rail, off by default): while it is on the desktop runs Desks
-   * with a collapsed app rail on the left (desktop/desktop-apprail.js), one app at a time and a lockable split view.
-   * It wins over the dials and the Chats + Messenger view, which stay as kept for when it goes off. html[data-app-rail]
-   * tells the shell; wos.app-rail.v1 lets the boot (core/skin-host-host.js) paint Desks before the switches are read. */
+  /* The app rail (wizard-ux issue 2237, switch wizard/app-rail, off by default): while it is on, a collapsed app rail
+   * sits on the left of the desktop (desktop/desktop-apprail.js) in place of the view's own apps column. It never
+   * changes the view (wizard-ux issue 2257, James: "it must only replace the apps column in the view you already
+   * use"): AI apps stays AI apps, Desks stays Desks, the dials and Chats + Messenger stay as they are. html[data-app-rail]
+   * tells the shell; wos.app-rail.v1 lets the boot (core/skin-host-host.js) mark it before the switches are read. */
   const RAIL_SWITCH = 'wizard/app-rail', RAIL_KEY = 'wos.app-rail.v1';
   const railActive = () => { try { return desktop && (document.documentElement.dataset.tweaks || '').split(' ').includes(RAIL_SWITCH); } catch (_) { return false; } };
-  const dialsActive = () => desktop && dialsSwitch() && !railActive();
+  const dialsActive = () => desktop && dialsSwitch();
   /* One dock place (wizard-ux issue 2228, switch wizard/centre-dock, off by default): the dock only sits at the top
    * (centred in the Chats + Messenger view, by the switch's CSS), so there is no dock choice. A saved bottom, left or
    * right dock reads as top while it is on and is kept as it was, so turning the switch off gives it back. */
@@ -403,13 +404,11 @@
   const markDeskView = () => {
     try {
       const r = document.documentElement;
-      if (railActive()) {
-        delete r.dataset.dock; delete r.dataset.pinned; delete r.dataset.deskView; r.dataset.appRail = '';
-        try { localStorage.setItem(RAIL_KEY, '1'); } catch (_) {}
-        return;
+      if (railActive()) { if (!('appRail' in r.dataset)) r.dataset.appRail = ''; try { if (localStorage.getItem(RAIL_KEY) !== '1') localStorage.setItem(RAIL_KEY, '1'); } catch (_) {} }
+      else {
+        if ('appRail' in r.dataset) delete r.dataset.appRail;
+        try { if (localStorage.getItem(RAIL_KEY) != null) localStorage.removeItem(RAIL_KEY); } catch (_) {}
       }
-      if ('appRail' in r.dataset) delete r.dataset.appRail;
-      try { if (localStorage.getItem(RAIL_KEY) != null) localStorage.removeItem(RAIL_KEY); } catch (_) {}
       if (dialsActive()) {
         const d = dialsRead(); dialsWrite(dialsKept());
         r.dataset.dock = d.dock; r.dataset.pinned = d.pinned;
@@ -420,7 +419,7 @@
       if (cmActive()) r.dataset.deskView = CM_VIEW; else delete r.dataset.deskView;
     } catch (_) {}
   };
-  function effectiveDesktopView() { return railActive() || dialsActive() || cmActive() ? 'classic' : sharedDesktopView(); }
+  function effectiveDesktopView() { return dialsActive() || cmActive() ? 'classic' : sharedDesktopView(); }
   function sharedDesktopView() {
     const chosen = chosenView('desktop');
     if (chosen !== undefined) return viewIds('desktop').includes(chosen) ? layoutForView(chosen) || 'classic' : 'classic';

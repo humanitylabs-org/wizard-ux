@@ -1,8 +1,9 @@
-// App rail on the left (wizard-ux issue 2237, switch wizard/app-rail, off by default): runs the real
+// owner-correction: humanitylabs-org/wizard-ux#2257 · 2026-12-01 · "Something has completely redesigned the entire app rail, the entire background, the entire top bar… change the background opacity and change how windows tile and everything else about the desktop UX? Where did these changes come from?"
+// App rail on the left (wizard-ux issues 2237 and 2257, switch wizard/app-rail, off by default): runs the real
 // web/core/experience.js in a vm. Off: the desktop wears its view as before, no html[data-app-rail], no boot hint.
-// On: the desktop wears Desks (the rail runs on the stock desks), html[data-app-rail] is marked, the boot hint is
-// kept for the first paint, and the dials / Chats + Messenger view stand aside while it is on (kept for when it goes
-// off). The phone never wears it. Browser proof (rail, hover, split view, locks, Back, two skins): tests/qa-app-rail.cjs.
+// On: the desktop still wears the view it wore (AI apps stays AI apps: issue 2257), html[data-app-rail] is marked and
+// the boot hint kept for the first paint; the dials and their marks stay as they are. The phone never wears it.
+// Browser proof (the AI apps view kept, rail, hover, split view, locks, Back, two skins): tests/qa-app-rail.cjs.
 // Run: node --test tests/app-rail.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -42,21 +43,21 @@ test('switch off: the desktop view as before, no rail mark, no boot hint', async
   assert.equal(b.storage.has(HINT), false);
 });
 
-test('switch on: Desks with the rail, marked for the shell and the first paint', async () => {
+test('switch on: the AI apps view stays the AI apps view, with the rail marked for the shell and the first paint', async () => {
   const b = box({ mix: { [RAIL]: true } }); await b.E.refresh();
   assert.match(b.html.dataset.tweaks, /wizard\/app-rail/);
-  assert.equal(b.s.WosSkinHost.layout, 'classic', 'the rail runs on the stock desks');
-  assert.equal(b.E.desktopView, 'classic');
+  assert.equal(b.s.WosSkinHost.layout, 'ai-apps', 'the view James wears is kept, never swapped for Desks');
+  assert.equal(b.E.desktopView, 'ai-apps');
   assert.equal(b.html.dataset.appRail, '');
   assert.equal(b.E.appRail, true);
-  assert.equal(b.storage.get(HINT), '1', 'the boot paints Desks with the rail at once');
+  assert.equal(b.storage.get(HINT), '1', 'the boot marks the rail at once');
 });
 
-test('the rail wins over the dials while on; the dials come back as kept when it goes off', async () => {
+test('the rail leaves the dials as they are; the boot hint goes with the switch', async () => {
   const storage = new Map();
   const b = box({ storage, mix: { [RAIL]: true, [DIALS]: true } }); await b.E.refresh();
-  assert.equal(b.E.dials, null, 'no dials while the rail is on');
-  assert.equal(b.html.dataset.dock, undefined); assert.equal(b.html.dataset.pinned, undefined); assert.equal(b.html.dataset.deskView, undefined);
+  assert.ok(b.E.dials, 'the dials still drive the desktop while the rail is on');
+  assert.equal(b.html.dataset.appRail, '');
   const off = box({ storage, mix: { [DIALS]: true } }); await off.E.refresh();
   assert.equal('appRail' in off.html.dataset, false);
   assert.equal(storage.has(HINT), false, 'the boot hint goes with the switch');
