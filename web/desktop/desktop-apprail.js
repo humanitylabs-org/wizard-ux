@@ -318,7 +318,14 @@
       acts.push(Pn.includes(id) ? { label: 'Unpin', action: () => setPins(Pn.filter(z => z !== id)) } : { label: 'Pin', action: () => setPins([...Pn, id]) });
     }
     const w = winOf(id);
-    if (w && from === 'rail' && id !== CHATS) acts.push({ label: 'Close', action: () => { if (aad() && sp && (sp.left === id || sp.right === id)) setSecond(null); x.closeWin(w.id); paint(); } });
+    if (w && from === 'rail' && id !== CHATS) acts.push({ label: 'Close', action: () => {
+      // (a side of the AI apps view's split: the other app stays, alone, as the panel)
+      const keepId = aad() && sp ? sp.left === id ? sp.right : sp.right === id ? sp.left : '' : '';
+      if (keepId) setSecond(null);
+      x.closeWin(w.id);
+      if (keepId && keepId === sp.right) aShow(keepId);
+      paint();
+    } });
     window.WosContextMenu?.open({ anchor, x: x0, y: y0, label: name, items: acts });
   }
   function onClick(e) {

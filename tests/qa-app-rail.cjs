@@ -235,11 +235,18 @@ async function caseAad(page, r, skin) {
   const right = a.right;
   await page.locator('#stage > .wsp[data-aad-role="app"] .aad-px').click(); await nap(1500); a = await aadLook(page);
   assert.deepEqual([a.left, a.right], [right, null], 'hiding the left leaves the right app: ' + JSON.stringify(a));
+  // The rail's Close on the left app of a split: that app closes, the right one stays, alone, as the panel.
+  const other2 = right === 'notes' ? 'calendar' : 'notes';
+  await railMenu(page, other2, 'Open in split view'); await nap(1500); a = await aadLook(page);
+  assert.deepEqual([a.left, a.right], [right, other2], 'split again: ' + JSON.stringify(a));
+  await railMenu(page, right, 'Close'); await nap(1500); a = await aadLook(page);
+  assert.deepEqual([a.left, a.right], [other2, null], 'Close on the left leaves the right app: ' + JSON.stringify(a));
   // Back never exits.
   for (let i = 0; i < 4; i++) { await page.goBack().catch(() => {}); await nap(300); }
   r.back = await page.evaluate(() => location.pathname); assert.ok(r.back.endsWith('/desktop.html'), 'Back stays in the shell: ' + r.back);
   // A split left behind goes with the switch: off = the AI apps view exactly as before, the Apps column back.
-  await railMenu(page, 'calendar', 'Open in split view'); await nap(1500);
+  await railMenu(page, other2 === 'calendar' ? 'money' : 'calendar', 'Open in split view'); await nap(1500);
+  assert.equal((await aadLook(page)).state.split, true, 'a split to leave behind');
   await page.evaluate(id => window.WosExperience.toggle(id), RAIL); await page.waitForFunction(() => !window.WosExperience.state.busy); await settle(page); await nap(800);
   a = await aadLook(page); r.offAgain = a;
   assert.ok(a.layout === 'ai-apps' && a.vt && !a.rail && a.right === null && a.side.x === 0, 'switch off: AI apps with its Apps column, one app: ' + JSON.stringify(a));
