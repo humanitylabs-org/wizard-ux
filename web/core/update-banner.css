@@ -1,7 +1,7 @@
 /* Third harmless interface-update delivery test; no style or behavior changes. */
 /* Second harmless interface-update delivery test; retry Reload with no style or behavior changes. */
 /* Harmless interface-update delivery test; no style or behavior changes. */
-/* Update banners (.dv-update): the phone's APK updater (#dvUpdate) and the web "Update ready" banner (#dvWeb,
+/* Update banners (.dv-update): the phone's APK updater (#dvUpdate) and the web "Wizard update ready" banner (#dvWeb,
  * core/web-update.js). One look in both shells; each shell places it for its form factor:
  * phone = glass strip under the status bar, desktop = one-line pill in the top bar. */
 .dv-update { position: absolute; left: 10px; right: 10px; top: calc(40px + var(--safe-t)); z-index: 60; display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 12px; border-radius: 18px;
@@ -11,17 +11,16 @@
 .dv-um { flex: 1; min-width: 0; font-weight: 600; }
 .dv-update button { padding: 7px 14px; border-radius: 99px; background: var(--wz-accent, var(--violet)); color: var(--wz-on-accent, var(--bg)); font-weight: 700; font-size: .8125rem; }
 .dv-update button.later { padding: 7px 9px; background: transparent; color: var(--ink-3); }
-/* Web update banner: which thread it came from (James, 12 Oct). Top row: message · Thread · Reload; the list of
- * threads drops below when one update carries several. */
+/* Web update banner (wizard-ux#2283): one line "Wizard update ready" · Details · Update; Details opens the thread it
+ * came from (James, 12 Oct), or drops the list below when one update carries several. */
 .dv-update.web { flex-direction: column; align-items: stretch; gap: 0; padding-left: 14px; }
 .dv-wtop { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .dv-update.web .dv-um { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dv-update.web .dv-um.two { display: flex; flex-direction: column; line-height: 1.25; white-space: normal; }
-.dv-um.two small { font-size: .71875rem; font-weight: 500; color: var(--wz-text-secondary, var(--ink-3)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dv-um.two b { white-space: normal; font-weight: 650; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; } /* a long thread name wraps once rather than being cut */
-.dv-update button.dv-wt { flex: none; padding: 5px 9px; border: 1px solid var(--line-2); color: var(--ink-2); font-weight: 600; font-size: 12px; }
-.dv-update.web .dv-wtop > button[data-web="go"] { flex: none; padding: 7px 12px; }
-/* Reload tapped during a recording that cannot survive it: waiting, tap again to cancel. */
+.dv-update button.dv-wt { flex: none; padding: 5px 8px; border: 1px solid var(--line-2); color: var(--ink-2); font-weight: 600; font-size: 12px; }
+/* Tight enough that "Wizard update ready" · Details · Update fit on one line on a 360 px phone (wizard-ux#2283). */
+.dv-update.web .dv-wtop { gap: 6px; }
+.dv-update.web .dv-wtop > button[data-web="go"] { flex: none; padding: 7px 11px; }
+/* Update tapped during a recording that cannot survive it: waiting, "Cancel" stops the wait. */
 .dv-update.web .dv-wtop > button[data-web="go"].armed { background: transparent; border: 1px solid var(--violet); color: var(--ink); font-weight: 600; font-size: 12px; white-space: nowrap; }
 .dv-wl { display: flex; flex-direction: column; margin-top: 8px; max-height: 46vh; overflow-y: auto; border-top: 1px solid var(--line); }
 .dv-update .dv-wr { display: grid; grid-template-columns: 1fr auto; column-gap: 8px; text-align: left; padding: 9px 4px; border-radius: 0; background: transparent; color: var(--ink); font-weight: 400; border-bottom: 1px solid var(--line); }
@@ -32,15 +31,11 @@
 .dv-wr.static { opacity: .7; }
 
 /* Desktop: lives in the top bar beside the mic, like the voice pill: one line, covers no window or composer.
- * Threads ▾ drops a list under the bar. */
+ * Details (several threads) drops a list under the bar. */
 #dvWeb[data-shell="desktop"] { position: relative; left: auto; right: auto; top: auto; z-index: auto; flex-direction: row; align-items: center; gap: 0;
   height: 26px; min-width: 0; flex-shrink: 1; max-width: min(calc(50vw - 150px), 520px); padding: 0 3px 0 10px; border-radius: 8px; font-size: 12px;
   background: var(--wz-panel, var(--wz-base, var(--bg))); border: 1px solid var(--wz-border, var(--line-2)); box-shadow: none; }
 #dvWeb[data-shell="desktop"] .dv-wtop { gap: 6px; min-width: 0; flex: 1; }
-#dvWeb[data-shell="desktop"] .dv-um.two { flex-direction: row; align-items: baseline; gap: 6px; white-space: nowrap; min-width: 0; }
-#dvWeb[data-shell="desktop"] .dv-um.two small { font-size: 11.5px; flex: none; }
-#dvWeb[data-shell="desktop"] .dv-um.two small::after { content: ' ·'; }
-#dvWeb[data-shell="desktop"] .dv-um.two b { display: block; -webkit-line-clamp: unset; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; min-width: 0; }
 #dvWeb[data-shell="desktop"] .dv-ui { font-size: 12px; }
 #dvWeb[data-shell="desktop"] .dv-wtop > button { height: 20px; padding: 0 9px; font-size: 11.5px; line-height: 18px; cursor: pointer; }
 #dvWeb[data-shell="desktop"] .dv-wl { position: absolute; top: calc(100% + 8px); right: 0; width: 340px; max-height: 50vh; margin: 0; padding: 2px 12px;
@@ -66,7 +61,7 @@
 .app-upd button.app-upd-x { width: 26px; height: 26px; border-radius: 99px; background: transparent; color: var(--ink-3, #a79fc4); font-size: 16px; line-height: 1; }
 @keyframes app-upd-in { from { opacity: 0; transform: translate(-50%, -6px); } }
 
-/* Every skin: the "Update" tap explodes over the screen, then holds "Reloading..." until the new build
+/* Every skin: the "Update" tap explodes over the screen, then holds "Updating..." until the new build
  * paints (core/web-update.js adds .wos-burst). Without it the tapped banner sits frozen until reload and looks broken. */
 .wos-burst { position: fixed; inset: 0; z-index: 2147483000; display: grid; place-items: center; overflow: hidden; pointer-events: all;
   background: radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--ink, #fff) 18%, transparent) 0, color-mix(in srgb, var(--bg, #000) 88%, transparent) 55%), var(--wz-panel, var(--wz-base, var(--bg, #05030c)));

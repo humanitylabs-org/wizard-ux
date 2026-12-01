@@ -1,8 +1,8 @@
 /* WizardOS · Settings → About & updates: one update card, Automatic / Ask me, release channel; the Home pop-up.
  *
  * Two kinds of update, two names (Miguel, 27 Oct 2026). "WizardOS" is only the box (App Manager, Agent Service,
- * apps): a 10–20 minute install that waits for a quiet moment, like a macOS update. The screens you use are the
- * "Interface": a new one is already on the box and only needs a Reload, so its notice never says "WizardOS".
+ * apps): a 10–20 minute install that waits for a quiet moment, like a macOS update. A new version of the screens you
+ * use is already on the box and only needs a reload, so its notice says "Wizard update ready" · Update (wizard-ux#2283).
  *
  * The box updates the one documented way: the App Manager reruns the installer (`os.sh | bash -s start`) onto the
  * release the box's channel names. Automatic does that overnight, skipping while a chat run is active (Install now
@@ -37,11 +37,12 @@
  *   behind    "WizardOS update" · Automatic: "Installs tonight when it’s quiet" · Install now
  *                                Ask me:    "Takes 10–20 minutes" · Install
  *   building  "Updating WizardOS…" · "Takes 10–20 minutes · Wizard reconnects by itself" · Install (disabled)
- *             (quick: "Takes about 2 minutes" in both; the new interface then offers its own Reload)
+ *             (quick: "Takes about 2 minutes" in both; the new interface then offers its own Update)
  *             (draining: "Waiting for your agent to finish what it is doing · installs by 14:32 at the latest", the
  *             time in the owner's clock and left out when unknown; back to the line above once the wait ends)
  *   failed    "WizardOS update didn’t finish" · "Tries again tonight" (Ask me: "Takes 10–20 minutes") · Try again
- *   reload    the interface changed under this page (core/web-update.js) → "Interface updated" · Reload
+ *   reload    the interface changed under this page (core/web-update.js) → "Wizard update ready" · "Takes a few
+ *             seconds" · Update (armed: Cancel; going: Updating…)
  *
  *   WosUpdates.card()       → {state, title, line, action, label, disabled} or null
  *   WosUpdates.cardHtml()   → the card's markup ('' when there is nothing to do); Settings puts it on top
@@ -59,9 +60,9 @@
  * is working on; the flow's sheet names it and offers Update when it finishes / Update anyway, and while that request
  * waits the card says so, with Options.
  *
- * Home pop-up: when the card says Update, Try again or Reload, Home shows the same words and the same button in a
+ * Home pop-up: when the card says Update, Try again or Install, Home shows the same words and the same button in a
  * small card clear of the dock, with a ×. × hides it for that exact state (keyed by the release or the web build)
- * until something new arrives. It replaces the old "Interface updated · Reload" banner (core/web-update.js asks
+ * until something new arrives. It replaces the "Wizard update ready" banner (core/web-update.js asks
  * ownsReload() and stays away while the pop-up has the reload, or after its ×), so only one notice shows.
  */
 (() => {
@@ -495,11 +496,11 @@
   }
   // The one card. Same shape for every state; null when there is nothing to do.
   function card() {
-    // The interface: already on the box, a Reload away. Never called WizardOS.
+    // The interface: already on the box, a tap away. Plain words (wizard-ux#2283), never "Interface" or "Reload".
     if (window.WizWebUpdate?.pending) {
       const s = window.WizWebUpdate.reloadStatus?.() || {};
-      const c = { state: 'reload', title: 'Interface updated', line: 'Reload to see the changes', action: 'reload', label: 'Reload' };
-      return { ...c, line: s.reason || c.line, label: s.rescuing ? 'Saving…' : s.checking ? 'Getting ready…' : s.going ? 'Reloading…' : s.armed ? 'Cancel waiting reload' : c.label, disabled: !!(s.rescuing || s.checking || s.going) };
+      const c = { state: 'reload', title: 'Wizard update ready', line: 'Takes a few seconds', action: 'reload', label: 'Update' };
+      return { ...c, line: s.reason || c.line, label: s.rescuing ? 'Saving…' : s.checking ? 'Getting ready…' : s.going ? 'Updating…' : s.armed ? 'Cancel' : c.label, disabled: !!(s.rescuing || s.checking || s.going) };
     }
     if (!st || issue) return null;
     if (mac()) return window.WosUpdateFlow?.card?.() ?? null;
@@ -663,7 +664,7 @@
       if (popEl.dataset.key !== k || popEl.dataset.html !== html) { popEl.innerHTML = html; popEl.dataset.key = k; popEl.dataset.html = html; popEl.dataset.state = c.state; }
       place();
     }
-    // The old "Interface updated" banner steps aside while the pop-up has the reload (and after its ×).
+    // The "Wizard update ready" banner steps aside while the pop-up has the reload (and after its ×).
     if (was !== popShown) { try { window.WizWebUpdate?.render?.(); } catch (_) {} }
     // Home comes and goes without telling this module; while there is something to say, look again every second.
     clearInterval(popTimer); popTimer = 0;
