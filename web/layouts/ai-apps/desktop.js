@@ -107,8 +107,9 @@ export const ONE = Object.freeze({ from: 1100, split: DOCKED_FROM, bar: 'bottom'
 /** Round 9 (Miguel, 2 Nov 2026): the panels resizable by drag, within these limits (px). Round 15: the sidebar, the
  * open-apps column on the right (Arc's vertical tabs; 52 px folded) and the app panel docked left of it. */
 export const SIZE_LIMITS = { side: [220, 440], tabs: [160, 320], app: [360, 1400] };
-/** Round 15: the open-apps column's default and folded widths, the tidy check's period. */
-export const COLS = { tabs: 200, tabsRail: 52 };
+/** Round 15: the open-apps column's default and folded widths, the tidy check's period. tabsStrip: the Apps column on
+ * the left collapsed to its icons (switch wizard/app-rail, wizard-ux issue 2282): 16 px either side of its 24 px icons. */
+export const COLS = { tabs: 200, tabsRail: 52, tabsStrip: 56 };
 export const TIDY_EVERY = 3600e3;
 /** Ctrl / ⌘ + Shift + S: ChatGPT's sidebar key (the shell's own keys are all ⌥, so it takes nothing of theirs). */
 /** One anchor (Miguel, 4 Nov 2026): every Wizard key is left ⌥ + a key, the keys of the app in front included

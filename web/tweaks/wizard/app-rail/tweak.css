@@ -17,3 +17,18 @@ html[data-tweaks~="wizard/app-rail"][data-shell="desktop"][data-app-rail][data-l
 html[data-tweaks~="wizard/app-rail"][data-shell="desktop"][data-app-rail][data-layout="ai-apps"] #stage :is(.aad-ptop, .aad-stop) > .ar-lock[aria-pressed="true"] { color: var(--wz-on-accent, #fff); background: var(--wz-accent, #8b5cf6); }
 html[data-tweaks~="wizard/app-rail"][data-shell="desktop"][data-app-rail][data-layout="ai-apps"] #stage :is(.aad-ptop, .aad-stop) > :is(.ar-lock, .ar-close) svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
 html[data-tweaks~="wizard/app-rail"][data-shell="desktop"][data-app-rail][data-layout="ai-apps"] #stage .aad-stop > .ar-lock { margin-left: auto; }
+/* Collapsed by default, slid out on hover (wizard-ux issue 2282; James, 1 Dec 2026: "I asked it to be collapsed by
+ * default and to open when hovered over"). layouts/ai-apps/desktop-panes.js (appsStrip) gives the column only its icon
+ * strip's room (COLS.tabsStrip, 56 px), so the chats sidebar sits right after it. The column's insides keep their full
+ * width and look at all times; the strip is the same column cut to 56 px, so every icon is the very same pixels. While
+ * collapsed only the favourites' icons show (no heading, names, open apps below the line, Add an app or Tidy), and a
+ * highlighted row's background stays around its icon. Hovering (or the keyboard in it, a drag, its right-click menu)
+ * widens it to its own width over the content: nothing else moves or is laid out again. Moving away collapses it. */
+/* (a skin whose column is see-through, like Obsidian light: slid out over the chats it keeps the colour it shows over
+ * the page's background, solid; desktop/desktop-apprail.js works out --ar-panel) */
+html[data-tweaks~="wizard/app-rail"][data-shell="desktop"][data-app-rail][data-layout="ai-apps"][data-aad-dock-edge="start"][data-aad-tabs="open"] .aad-vt { transition: width 160ms ease; background: var(--ar-panel, var(--aad-panel)); }
+html[data-tweaks~="wizard/app-rail"][data-shell="desktop"][data-app-rail][data-layout="ai-apps"][data-aad-dock-edge="start"][data-aad-tabs="open"] .aad-vt > :is(.aad-vth, .aad-vtl, .aad-vtf) { flex-shrink: 0; width: var(--aad-tabs-px, 200px); min-width: var(--aad-tabs-px, 200px); }
+html[data-tweaks~="wizard/app-rail"][data-shell="desktop"][data-app-rail][data-layout="ai-apps"][data-aad-dock-edge="start"][data-aad-tabs="open"] .aad-vt:is(:hover, :has(:focus-visible, .is-drag)), html[data-tweaks~="wizard/app-rail"][data-shell="desktop"][data-app-rail][data-layout="ai-apps"][data-aad-dock-edge="start"][data-aad-tabs="open"]:has(.aad-appmenu) .aad-vt { width: var(--aad-tabs-px, 200px); z-index: 6; }
+html[data-tweaks~="wizard/app-rail"][data-shell="desktop"][data-app-rail][data-layout="ai-apps"][data-aad-dock-edge="start"][data-aad-tabs="open"]:not(:has(.aad-appmenu)) .aad-vt:not(:hover, :has(:focus-visible, .is-drag)) :is(.aad-vth > *, .aad-vtn, .aad-vtb, .aad-vtx, .aad-vtsep, .aad-vtab:not(.is-pinned), .aad-vtnone, .aad-vtf) { visibility: hidden; }
+html[data-tweaks~="wizard/app-rail"][data-shell="desktop"][data-app-rail][data-layout="ai-apps"][data-aad-dock-edge="start"][data-aad-tabs="open"]:not(:has(.aad-appmenu)) .aad-vt:not(:hover, :has(:focus-visible, .is-drag)) .aad-vtab { width: 40px; }
+html[data-tweaks~="wizard/app-rail"][data-shell="desktop"][data-app-rail][data-layout="ai-apps"][data-aad-dock-edge="start"][data-aad-tabs="open"] .aad-grip[data-grip="tabs"] { display: none !important; }
