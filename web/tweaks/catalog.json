@@ -75,6 +75,7 @@
     "wizard/slot-menus",
     "wizard/phone-bar-lit",
     "wizard/store-panel",
+    "wizard/tag-lists",
     "wizard/try-features-menu"
   ],
   "defaults": [],
