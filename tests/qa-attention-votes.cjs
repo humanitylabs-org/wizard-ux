@@ -9,7 +9,8 @@
 //   writes are the vote's; a reload and a second device show ✓ Noted; a new agent turn gets a fresh footer.
 //   QA_SWITCH=off: no footer and no vote request.
 // Issue 2182 (same switch): the vote moves the thread. Didn't need me takes an Inbox thread to Sent at once (out of the
-//   Inbox ids, rows and count; the open thread stays open, the words read ✓ Moved to Sent), Should've notified me brings
+//   Inbox ids, rows and count; since issue 2246 the same tap leaves the thread for the list it came from, desktop with no
+//   thread selected, and reopening it reads ✓ Moved to Sent), Should've notified me brings
 //   a Sent thread to Inbox (✓ Moved to Inbox); a second tap puts it back; a second device shows the move after its list
 //   read (GET /wizard/v1/attention-votes); the thread's archived / attention / snooze / read state never changes, and
 //   Archive on a moved thread archives it.
@@ -146,6 +147,8 @@ const report = { origin, web, switch: SW ? 'on' : 'off', cases: [] };
         };
         await boot(page);
         const back = pg => pg.evaluate(() => window.__wos ? __wos.onBack() : __wux.escStep());
+        // Issue 2246: after Didn't need me no thread is on screen and the chats list is.
+        const left = (pg = page) => pg.evaluate(() => { const vis = n => n.getClientRects().length && n.getBoundingClientRect().width; return ![...document.querySelectorAll('.ch-thread')].some(vis) && [...document.querySelectorAll('.ch-list')].some(vis); });
         const shot = async (name, pg = page) => { await pg.evaluate(() => document.fonts.ready); await nap(300); await pg.screenshot({ path: path.join(out, `${stem}-${name}.png`) }); };
         const open = async (sid, words, pg = page) => {
           if (phone && await pg.locator('.ch-thread').filter({ visible: true }).count()) { await back(pg); await nap(700); }
@@ -207,12 +210,15 @@ const report = { origin, web, switch: SW ? 'on' : 'off', cases: [] };
             await page.locator('.ch-thread .ch-avote-b').filter({ visible: true }).first().click();
             await page.waitForFunction(([rec, sid]) => { const ids = window.WizCore.inboxIds(); return !ids.has(rec) && !ids.has(sid); }, [REC2, 'qa-hold'], { timeout: 5000 }).catch(() => {});
             entry.recMoveMs = Date.now() - t0; await nap(500);
-            const r1 = await snap('qa-hold'); entry.rec1 = { foot: (await foot())?.text, inbox: r1.inbox.includes(REC2) || r1.inbox.includes('qa-hold'), ready: r1.ready, sent: await sentHas(), ms: entry.recMoveMs };
-            await shot('2200-1-thread-moved');
-            if (phone) { await back(page); await nap(900); }
+            const r1 = await snap('qa-hold'); entry.rec1 = { left: await left(), inbox: r1.inbox.includes(REC2) || r1.inbox.includes('qa-hold'), ready: r1.ready, sent: await sentHas(), ms: entry.recMoveMs };
             entry.rec1.row = await recRow(); entry.rec1.badges = (await snap('qa-hold')).badges;
             await shot('2200-2-inbox-after-vote');
-            assert.equal(entry.rec1.foot, 'Moved to Sent', 'the words ' + JSON.stringify(entry.rec1));
+            assert.equal(entry.rec1.left, true, 'issue 2246: the same tap left the thread for the list ' + JSON.stringify(entry.rec1));
+            await page.evaluate(([phone, sid]) => phone ? __wos.openWizardThread(sid) : __wux.openThread(sid), [phone, 'qa-hold']);
+            await page.locator('.ch-thread').filter({ visible: true }).first().getByText('Hold the update until Monday').first().waitFor({ timeout: 10000 }); await nap(1000);
+            entry.rec1.foot = (await foot())?.text; await shot('2200-1-thread-moved');
+            if (phone) { await back(page); await nap(900); }
+            assert.equal(entry.rec1.foot, 'Moved to Sent', 'the words when reopened ' + JSON.stringify(entry.rec1));
             assert.equal(entry.rec1.inbox, false, 'out of the Inbox ids ' + JSON.stringify(entry.rec1));
             assert.ok(entry.rec1.ms < 1500, 'within a second of the save ' + JSON.stringify(entry.rec1));
             assert.equal(entry.rec1.ready, entry.rec0.ready - 1, 'the Inbox count and badge drop by one ' + JSON.stringify([entry.rec0, entry.rec1]));
@@ -245,7 +251,7 @@ const report = { origin, web, switch: SW ? 'on' : 'off', cases: [] };
             await page.evaluate(([phone, sid]) => phone ? __wos.openWizardThread(sid) : __wux.openThread(sid), [phone, 'qa-hold']);
             await page.locator('.ch-thread').filter({ visible: true }).first().getByText('Hold the update until Monday').first().waitFor({ timeout: 10000 }); await nap(1000);
             await page.locator('.ch-thread .ch-avote-b').filter({ visible: true }).first().click(); await nap(1200);
-            assert.equal((await snap('qa-hold')).inbox.includes(REC2), false, 'voted out again');
+            assert.equal((await snap('qa-hold')).inbox.includes(REC2), false, 'voted out again'); assert.equal(await left(), true, 'and left the thread again');
             HIDDEN['qa-hold'].msgs.push(['user', 'What changed?', 60], ['assistant', 'Monday is a holiday: hold until Tuesday?', 120]); HIDDEN['qa-hold'].at = Date.now();
             await page.evaluate(() => sessionStorage.removeItem('qaBoot'));
             await page.reload(); await boot(page); await nap(2500);
@@ -276,9 +282,9 @@ const report = { origin, web, switch: SW ? 'on' : 'off', cases: [] };
           // the save), then tap: the move must be there within a second.
           await nap(Number(process.env.QA_READ_MS ?? 16000));
           await btn.click(); await nap(900);
-          const f1 = await foot(); entry.noted = f1; await shot('3-inbox-noted');
-          assert.equal(f1.text, 'Moved to Sent'); assert.equal(f1.pressed, 'true'); assert.equal(f1.color, f1.accent, 'accent colour when noted');
-          assert.equal(f1.y, f0.y, 'no jump: the line stays where it was');
+          // Issue 2246: the same tap returns to the list (desktop: no thread selected); the list already has it in Sent.
+          entry.left = await left(); await shot('3-list-after-vote');
+          assert.equal(entry.left, true, 'the same tap leaves the thread for the list');
           // Issue 2182: it left Inbox (ids, rows, count) for Sent; the thread itself and its state are untouched.
           const s1 = await snap('qa-urgent');
           entry.moved = { inboxBefore: s0.inbox.includes('qa-urgent'), inboxAfter: s1.inbox.includes('qa-urgent'), readyBefore: s0.ready, readyAfter: s1.ready, rowAfter: s1.rows.includes('qa-urgent') };
@@ -287,12 +293,11 @@ const report = { origin, web, switch: SW ? 'on' : 'off', cases: [] };
           assert.ok(!s1.rows.includes('qa-urgent'), 'its Inbox row is gone');
           assert.deepEqual(s1.sess, s0.sess, 'archived, snooze, attention (needs you stays), status, read state: unchanged');
           assert.deepEqual(s1.inbox, s0.inbox.filter(x => x !== 'qa-urgent'), 'no other thread moves');
-          assert.ok(await page.locator('.ch-thread').filter({ visible: true }).first().getByText('plumber can come').first().isVisible(), 'the open thread stays open');
           entry.inSent = await page.evaluate(() => { const L = window.WizLive, M = window.WizChatsListModel, ids = window.WizCore.inboxIds(); return M.sentRest(L.sessions, ids, new Set(), {}).some(g => g.thread === 'qa-urgent'); });
           assert.ok(entry.inSent, 'listed in Sent');
           if (phone) {
-            // The lists behind it, as a person goes back: no plumber row in Inbox, and it is in the Sent tab.
-            await back(page); await nap(800); await shot('3a-inbox-list-after-move');
+            // The list it landed on: no plumber row in Inbox, and it is in the Sent tab.
+            await shot('3a-inbox-list-after-move');
             entry.inboxRowAfter = await page.locator('.ch-list [data-chopen="qa-urgent"]').filter({ visible: true }).count();
             // Sent sits behind the Inbox title's menu on the phone: the same data-chtab tap the menu makes.
             const tabTo = async k => { await page.getByRole('button', { name: /^(Inbox|Sent)\b/ }).filter({ visible: true }).first().click(); await nap(700); await page.getByText(k === 'sent' ? 'Sent' : 'Inbox', { exact: true }).filter({ visible: true }).last().click(); return true; };
@@ -300,17 +305,25 @@ const report = { origin, web, switch: SW ? 'on' : 'off', cases: [] };
             entry.sentRowAfter = await page.locator('[data-chopen="qa-urgent"], [data-chsent="qa-urgent"]').filter({ visible: true }).count();
             await tabTo('inbox'); await nap(800);
             assert.equal(entry.inboxRowAfter, 0, 'no Inbox row after the move');
-            await open('qa-urgent', 'plumber can come');
           }
+          // Reopened (through the shell's own open: it is in Sent now): ✓ Moved to Sent, and the take-back stays here.
+          await page.evaluate(([phone, sid]) => phone ? __wos.openWizardThread(sid) : __wux.openThread(sid), [phone, 'qa-urgent']);
+          await page.locator('.ch-thread').filter({ visible: true }).first().getByText('plumber can come').first().waitFor({ timeout: 10000 }); await nap(1000);
+          const f1 = await foot(); entry.noted = f1; await shot('3-inbox-noted');
+          assert.equal(f1.text, 'Moved to Sent'); assert.equal(f1.pressed, 'true'); assert.equal(f1.color, f1.accent, 'accent colour when noted');
           assert.deepEqual(entry.votes.at(-1), { method: 'PUT', sid: 'qa-urgent', turn: entry.votes.at(-1).turn, vote: 'not_needed', shown_in: 'inbox' });
           await btn.click(); await nap(900);
-          assert.equal((await foot()).text, 'Didn’t need me', 'the second tap takes it back'); assert.equal(entry.votes.at(-1).method, 'DELETE');
+          assert.equal((await foot()).text, 'Didn’t need me', 'the second tap takes it back, in the thread'); assert.equal(entry.votes.at(-1).method, 'DELETE');
           assert.deepEqual(await snap('qa-urgent'), s0, 'taking it back puts it back where the rule had it');
-          // Keyboard: Enter votes, Space takes it back.
+          // Keyboard: Enter votes (and leaves, issue 2246), Space on the reopened chip takes it back.
           const v0 = entry.votes.length;
-          await btn.focus(); await page.keyboard.press('Enter'); await nap(700); entry.kbdOn = (await foot()).text;
-          await page.keyboard.press('Space'); await nap(700); entry.kbdOff = (await foot()).text;
+          await btn.focus(); await page.keyboard.press('Enter'); await nap(700); entry.kbdLeft = await left();
+          await page.evaluate(([phone, sid]) => phone ? __wos.openWizardThread(sid) : __wux.openThread(sid), [phone, 'qa-urgent']);
+          await page.locator('.ch-thread').filter({ visible: true }).first().getByText('plumber can come').first().waitFor({ timeout: 10000 }); await nap(1000);
+          entry.kbdOn = (await foot()).text;
+          await page.locator('.ch-thread .ch-avote-b').filter({ visible: true }).first().focus(); await page.keyboard.press('Space'); await nap(700); entry.kbdOff = (await foot()).text;
           entry.kbdVotes = entry.votes.slice(v0).map(v => v.method);
+          assert.equal(entry.kbdLeft, true, 'Enter leaves like a tap');
           assert.deepEqual([entry.kbdOn, entry.kbdOff], ['Moved to Sent', 'Didn’t need me'], 'Enter and Space toggle');
           assert.deepEqual(entry.kbdVotes, ['PUT', 'DELETE'], 'each key press saves on the box');
           assert.equal(nonVoteWrites().length, w0, 'no other write: ' + JSON.stringify(nonVoteWrites().slice(w0)));
@@ -345,12 +358,14 @@ const report = { origin, web, switch: SW ? 'on' : 'off', cases: [] };
           // A needs_you thread: Didn't need me moves it to Sent; the stored attention state stays needs_you.
           await open('qa-needs', 'Tuesday 10:00 or Thursday 16:00'); const n0 = await snap('qa-needs');
           await page.locator('.ch-thread .ch-avote-b').filter({ visible: true }).first().click(); await nap(900);
-          const n1 = await snap('qa-needs'); entry.needsMoved = { before: n0.inbox.includes('qa-needs'), after: n1.inbox.includes('qa-needs'), attention: n1.sess.attention?.state, text: (await foot())?.text };
-          assert.deepEqual(entry.needsMoved, { before: true, after: false, attention: 'needs_you', text: 'Moved to Sent' }, 'needs you moves to Sent and stays needs_you');
+          const n1 = await snap('qa-needs'); entry.needsMoved = { before: n0.inbox.includes('qa-needs'), after: n1.inbox.includes('qa-needs'), attention: n1.sess.attention?.state, left: await left() };
+          assert.deepEqual(entry.needsMoved, { before: true, after: false, attention: 'needs_you', left: true }, 'needs you moves to Sent, stays needs_you, and the tap leaves the thread');
           await shot('5-needs-you-moved-to-sent');
           // Archive on a moved thread archives it, and the vote never brings it back into a tab.
           await open('qa-urgent', 'plumber can come'); await page.locator('.ch-thread .ch-avote-b').filter({ visible: true }).first().click(); await nap(900);
           assert.equal((await snap('qa-urgent')).inbox.includes('qa-urgent'), false, 'moved to Sent');
+          await page.evaluate(([phone, sid]) => phone ? __wos.openWizardThread(sid) : __wux.openThread(sid), [phone, 'qa-urgent']);
+          await page.locator('.ch-thread').filter({ visible: true }).first().getByText('plumber can come').first().waitFor({ timeout: 10000 }); await nap(1000);
           await page.locator('.ch-thread [data-chact="done"]').filter({ visible: true }).first().click(); await nap(1500);
           entry.archivedMoved = await snap('qa-urgent');
           assert.equal(entry.archivedMoved.sess.archived, true, 'Archive archives the moved thread');
