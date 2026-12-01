@@ -20,7 +20,7 @@ const B = { id: MUSIC ? 'wizard-music' : 'qa-plain', name: MUSIC ? 'Music' : 'Pl
 const APPS = [A, B].map(a => ({ ...a, kind: 'app', source: 'apps.json' }));
 const page = (name, tools) => `<!doctype html><html><head><meta name=viewport content="width=device-width,initial-scale=1"><title>${name}</title>
 <link rel=stylesheet href="/wizard-os-home/kit/wizard-tokens.css"><link rel=stylesheet href="/wizard-os-home/kit/wizard-ui.css">
-<script src="/wizard-os-home/core/app-client.js"></script></head><body><main class="wz-app"><div class="wz-scroll"><ul class="wz-list">
+<script src="/wizard-os-home/core/app-client.js"></script></head><body><main class="wz-app">${tools ? '' : `<header class="wz-head"><h1>${name}</h1></header>`}<div class="wz-scroll"><ul class="wz-list">
 <li><button class="wz-row"><span class="wz-main"><b>First row of ${name}</b><small>Made-up data</small></span></button></li></ul></div></main>
 <script>${tools ? `setTimeout(() => WizardApp.titlebar.set([{ id: 'qr', kind: 'button', icon: 'qr', label: 'QR' }, { id: 'eye', kind: 'button', text: 'Hide Agent', label: 'Hide Agent' }, { id: 'search', kind: 'button', icon: 'search', label: 'Search' }, { id: 'settings', kind: 'button', icon: 'settings', label: 'Settings' }], () => {}), 300);` : ''}</script></body></html>`;
 const now = Date.now(), min = 60e3;
@@ -155,9 +155,11 @@ async function shellPage(ctx, shell) {
         const h = r['pinned-' + app.id] = await q.evaluate(() => {
           const head = document.querySelector('#singleApp > .wapp-head'), f = document.querySelector('#singleApp > iframe');
           const vis = e => !!e && getComputedStyle(e).display !== 'none' && e.getClientRects().length > 0;
-          if (!head) return { head: false, frameTop: Math.round(f.getBoundingClientRect().top) };
+          let own0 = null; try { const w = f.contentDocument.querySelector('.wz-head'); own0 = w ? getComputedStyle(w).display !== 'none' : null; } catch (_) {}
+          if (!head) return { own: own0, head: false, frameTop: Math.round(f.getBoundingClientRect().top) };
           const t = head.querySelector('.wt'), hb = head.getBoundingClientRect(), tb = t.getBoundingClientRect(), cs = getComputedStyle(t);
-          return { head: vis(head), title: t.textContent, h: Math.round(hb.height), x: Math.round(tb.left - hb.left), font: `${cs.fontWeight} ${cs.fontSize}`, bottom: Math.round(hb.bottom),
+          let own = null; try { const w = f.contentDocument.querySelector('.wz-head'); own = w ? getComputedStyle(w).display !== 'none' : null; } catch (_) {}
+          return { own, head: vis(head), title: t.textContent, h: Math.round(hb.height), x: Math.round(tb.left - hb.left), font: `${cs.fontWeight} ${cs.fontSize}`, bottom: Math.round(hb.bottom),
             frameTop: Math.round(f.getBoundingClientRect().top), tools: [...head.querySelectorAll('.wtools > [data-tool]')].filter(vis).map(b => b.dataset.tool) };
         });
         if (on) {
@@ -165,6 +167,7 @@ async function shellPage(ctx, shell) {
           assert.equal(h.title, app.name, `${tag} pinned ${app.id}: it names the app`);
           assert.deepEqual([h.h, h.x, h.font], [44, 16, '700 20px'], `${tag} pinned ${app.id}: same size and place as in a window`);
           assert.equal(h.frameTop, h.bottom, `${tag} pinned ${app.id}: the app starts right under it`);
+          if (h.own !== null) assert.equal(h.own, false, `${tag} pinned ${app.id}: the app's own kit title (.wz-head) hides under the header, so the name shows once`);
           if (app === A) assert.deepEqual(h.tools, MSG ? ['search', 'more'] : ['qr', 'eye', 'search', 'settings'], `${tag} pinned: the app's buttons are in the header`);
         } else assert.equal(h.head, false, `${tag} pinned ${app.id}: off, no header is drawn`);
         assert.deepEqual(errs, [], `${tag} pinned ${app.id}: no page errors`);

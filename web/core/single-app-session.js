@@ -21,18 +21,19 @@
   let frame = null, app = null, detach = null, mountedURL = '', loaded = false, cut = 0, top = 0;
   /* Same header in every app (wizard-os issue 1205, switch wizard/app-header, off by default): an app opened from its own
    * home-screen icon gets the header a phone window gives it, the app's name at the top left and its own buttons on the
-   * right (WizAppServices paints them into this .wbar, as in a window). Its look is the switch's tweak.css. Off, Chats'
+   * right (WizAppServices paints them into this .wbar, as in a window). Its look is in core/home-screen-apps.css. Off, Chats'
    * own icon, or no app here: nothing is drawn. */
   const HEAD_SWITCH = 'wizard/app-header';
   const headOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(HEAD_SWITCH); } catch (_) { return false; } };
   let head = null;
   function syncHead() {
-    if (chatsMode || !headOn() || !frame?.isConnected || frame.parentNode !== win) { head?.remove(); head = null; return; }
+    if (chatsMode || !headOn() || !frame?.isConnected || frame.parentNode !== win) { if (head) { head.remove(); head = null; win.classList.remove('has-app-head'); } return; }
     if (!head || head.parentNode !== win) {
       head = document.createElement('header'); head.className = 'wbar wapp-head';
       head.append(document.createElement('span')); head.firstChild.className = 'wt'; win.prepend(head);
     }
     head.firstChild.textContent = policy.displayName(app || { id, name: '' });
+    win.classList.add('has-app-head'); // the app is presented as in a window (core/appearance-host.js)
   }
   try { new MutationObserver(syncHead).observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] }); } catch (_) {}
   const read = () => { const durable = policy.presentationRoute?.(); if (durable !== undefined) return durable; try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch (_) { return null; } };
