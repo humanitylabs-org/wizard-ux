@@ -177,12 +177,14 @@ function sizesWith({ on, sized = {}, width = 1440 }) {
   const node = () => ({ append() {}, setAttribute() {}, classList: { add() {}, remove() {} }, style: { setProperty() {}, removeProperty() {} } });
   const S = sizesPart({ aadVars: { sized }, api: { listen() {}, after() { return () => {}; }, frame() { return () => {}; }, storage: { set() {} } }, COLS: { tabs: 200, tabsRail: 52 },
     el: node, FLIP_MS: 220, host: null, paneWins: () => 1, placePanes() {}, RAIL: 52, root: { dataset: { aadSide: 'open' }, style: { setProperty() {} } }, scene: { append() {} },
-    SIDE: 288, sideDefault: () => on ? 384 : 288, SIZE_LIMITS: { side: [220, 440], tabs: [160, 320], app: [360, 1400] } });
+    SIDE: 288, sideDefault: () => on ? 384 : 288, sideMin: () => on ? 320 : 0, SIZE_LIMITS: { side: [220, 440], tabs: [160, 320], app: [360, 1400] } });
   const r = S.sizes().side[0]; globalThis.innerWidth = prev; return r;
 }
 test('desktop: the chats pane defaults to 384 px with the switch on, 288 off; the owner\'s own width wins', () => {
   assert.equal(sizesWith({ on: true }), 384);
   assert.equal(sizesWith({ on: false }), 288);
-  assert.equal(sizesWith({ on: true, sized: { side: 300 } }), 300, 'a width the owner dragged stays his');
+  assert.equal(sizesWith({ on: true, sized: { side: 340 } }), 340, 'a width the owner dragged stays his');
   assert.equal(sizesWith({ on: true, width: 1150 }), 368, 'a narrow window still caps it (a third of the width)');
+  assert.equal(sizesWith({ on: true, sized: { side: 220 } }), 320, 'never narrower than the bar needs (320) while it shows');
+  assert.equal(sizesWith({ on: false, sized: { side: 220 } }), 220, 'off: 220 stays the narrowest, as today');
 });

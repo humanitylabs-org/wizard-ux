@@ -346,9 +346,10 @@ export default function desktop(api) {
    * desktop also, these categories are hidden and require an extra tap and they should just be prominently displayed").
    * On, the chats pane's list draws Inbox · Sent · Archived at its foot (core/chats-listpaint.js), on one row with this
    * sidebar's own + (it keeps its ⌥N and what it does); the foot's strip goes: its cog and the AI fuel gauge move up into
-   * the header, before ◫, and the pane opens a phone's width (384 px, unless the owner sized it) so no pill clips.
-   * Off: the foot, the header and 288 px as before. */
-  const PILL_BAR = 'wizard/ai-chats-pill-bar', PILL_SIDE = 384;
+   * the header, before ◫, and the pane opens a phone's width (384 px, unless the owner sized it) so no pill clips; it is
+   * never narrower than 320 px while the bar shows (the three words and the + need that much).
+   * Off: the foot, the header and 288 px (220 at the narrowest) as before. */
+  const PILL_BAR = 'wizard/ai-chats-pill-bar', PILL_SIDE = 384, PILL_MIN = 320;
   const pillsOn = () => { try { return String(root.dataset.tweaks || '').split(' ').includes(PILL_BAR); } catch (_) { return false; } };
   const placeFoot = () => {
     const on = pillsOn(), at = on ? head : foot;
@@ -357,7 +358,7 @@ export default function desktop(api) {
     else foot.prepend(setBtn, fuel);
   };
   placeFoot();
-  const { applySizes, grip, retileSoon, setSize, SIZE_VARS, sizes, vw, bindLate: sizesLate } = sizesPart({ aadVars, api, COLS, el, FLIP_MS, host, paneWins, placePanes, RAIL, root, scene, SIDE, sideDefault: () => pillsOn() ? PILL_SIDE : SIDE, SIZE_LIMITS });
+  const { applySizes, grip, retileSoon, setSize, SIZE_VARS, sizes, vw, bindLate: sizesLate } = sizesPart({ aadVars, api, COLS, el, FLIP_MS, host, paneWins, placePanes, RAIL, root, scene, SIDE, sideDefault: () => pillsOn() ? PILL_SIDE : SIDE, sideMin: () => pillsOn() ? PILL_MIN : 0, SIZE_LIMITS });
   panesLate({ vw });
 
   /* ---------- contextual Chats search (apps stay in the global launcher) ---------- */
