@@ -46,11 +46,12 @@ LONG.push({ role: 'user', content: 'What do you need from me?', timestamp: now /
 const repAt = i => iso((now / 1000 - 8990 + i * 600) * 1000); // reply i of LONG (0..7), then the asking one
 // Read through reply 5: replies 6 and 7 are green on open (the asking reply counts once, as amber).
 const SEEN = { initializedAt: 1, threads: Object.fromEntries([['qa-y1', ''], ['qa-g1', ''], ['qa-h1', 'agent/host/'], ['qa-k1', 'agent/container/'], ['qa-x1', 'agent/restricted/']].map(([id, k]) => [k + 'direct:' + id, { messageCount: 2, status: 'completed', updatedAt: repAt(5), assistantActivityAt: repAt(5), seenAt: now - 864e5 }]).concat(['direct:qa-r1', 'direct:qa-r2', 'agent/claude/direct:qa-c1'].map(id => [id, { messageCount: 2, status: 'completed', updatedAt: iso(now), assistantActivityAt: iso(now), seenAt: now }]))) };
+// Threads: main (qa-y1), Claude (qa-c1), host profile (qa-h1), container (qa-k1), restricted (qa-x1).
 const cases = (process.env.QA_CASES || 'phone,phone-doc,classic,ai-apps,ai-narrow').split(','), expectBroken = process.env.QA_EXPECT === 'broken';
 (async () => {
   const browser = await chromium.launch(), report = [];
   try {
-    for (const shell of cases) for (const skin of ['nebula', 'grove']) for (const sid of (process.env.QA_THREADS || 'qa-c1,qa-x1').split(',')) {
+    for (const shell of cases) for (const skin of ['nebula', 'grove']) for (const sid of (process.env.QA_THREADS || 'qa-y1,qa-c1,qa-h1,qa-k1,qa-x1').split(',')) {
       const phone = shell.startsWith('phone'), ai = shell.startsWith('ai-'), stem = `${shell}-${skin}-${sid}`, entry = { stem, errors: [], writes: [], steps: [] }; report.push(entry);
       const ua = 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' + (shell === 'phone-doc' ? ' WizardOS-DocScroll' : '');
       const context = await browser.newContext({ viewport: phone ? { width: 412, height: 915 } : { width: shell === 'ai-narrow' ? 820 : 1440, height: 900 }, isMobile: phone, hasTouch: phone, serviceWorkers: 'block', reducedMotion: 'reduce', ...(phone ? { userAgent: ua } : {}) });
