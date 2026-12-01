@@ -68,7 +68,7 @@
       "help": "Unsent & recovered: messages that weren't sent and voice recordings that were cancelled or kept, with Retry, Play, Save and Delete. Its count shows next to the page name."
     },
     "usage": {
-      "help": "Resources (called AI usage on older builds): the same bars as on Home, the server's CPU, memory and disk and how much of each AI account is left; tap a bar for details, devices and reset times."
+      "help": "Resources (AI usage on older builds): the same bars as on Home, the server's CPU, memory and disk and how much of each AI account is left; tap a bar for details, devices and reset times."
     },
     "schedules": {
       "help": "Schedules: jobs the agent runs on a timer (e.g. a daily summary), with their next and last run, Run now, New schedule and Import from Hermes.",
@@ -146,7 +146,7 @@
       }
     },
     "notifications-in-chats": {
-      "help": "Notifications › Notifications in Chats: alerts from Notifications and from apps with an inbox show as yellow threads in Chats (Open, Done, Snooze, Resolve this). On for everyone; switch it off to keep them out of Chats.",
+      "help": "Notifications › Notifications in Chats: alerts from Notifications and from apps with an inbox show as yellow threads in Chats (Open, Done, Snooze, Resolve this). On for everyone; switch off to keep them out.",
       "controls": {}
     },
     "chats-default": {
@@ -213,7 +213,7 @@
       }
     },
     "phones": {
-      "help": "Device access: connect a phone or another device (scan the QR code with the Wizard app; Tailscale, private and free). Your devices: those on your Tailscale account, online or not; remove them on Tailscale's website. Turn off device access disconnects from Tailscale (asks first; chats stay).",
+      "help": "Device access: connect a phone or another device (scan the QR code with the Wizard app). Your devices: those on your Tailscale account, online or not; remove them on Tailscale's website. Turn off device access disconnects from Tailscale (asks first; chats stay).",
       "controls": {
         "Device access": null,
         "Your devices": null,
@@ -233,7 +233,7 @@
       }
     },
     "unsent": {
-      "help": "Unsent & retained: messages and recordings kept on this device because they weren't delivered, each with Retry, Edit, Play audio, Save audio, Transcribe only, Copy transcript, Open thread or Delete; Retry all when there are several.",
+      "help": "Unsent & retained: messages and recordings this device couldn't deliver, each with Retry, Edit, Play audio, Save audio, Transcribe only, Copy transcript, Open thread or Delete; Retry all when there are several.",
       "controls": {
         "Unsent & retained": null
       }
@@ -355,7 +355,7 @@
       "where": "Settings › Try new features › Short answer first"
     },
     "miguel/now-playing": {
-      "help": "Bars on a playing app's icon; tap to pause. Option+P pauses or plays on desktop.",
+      "help": "Bars on a playing app's icon; tap to pause. Desktop: Option+P.",
       "where": "Settings › Try new features › Now playing"
     },
     "miguel/calm-offline": {
@@ -378,7 +378,7 @@
       "where": "Settings › Chats & app screens › Notifications › Notifications in Chats (on for everyone)"
     },
     "miguel/ai-apps": {
-      "help": "AI apps view: chats left (folds to a rail), the chat centred, apps right.",
+      "help": "AI apps view: chats in a left sidebar (folds to a rail), chat centred, apps right.",
       "where": "desktop: Settings › Appearance › Shell view › AI apps (Desks is the other choice)",
       "when": "desktop only"
     },
@@ -439,7 +439,7 @@
       "where": "Settings › Appearance › Shell view › Chats + Messenger"
     },
     "wizard/reply-card": {
-      "help": "Long replies open with one card: Needs you, full summary, one Mark done, Show more.",
+      "help": "Long replies open as one card: Needs you, summary, Mark done, Show more.",
       "where": "Settings › Try new features › One reply card"
     },
     "wizard/top-tabs": {
@@ -449,6 +449,10 @@
     "wizard/working-in-sent": {
       "help": "A working chat waits in Sent, not Inbox.",
       "where": "Settings › Try new features › Working chats wait in Sent"
+    },
+    "wizard/phone-notify-choice": {
+      "help": "Per source.",
+      "where": "Settings › Try new features › Choose what buzzes your phone"
     },
     "wizard/link-peek": {
       "help": "Desktop: a reply's link waits on a card at the right.",
@@ -478,9 +482,17 @@
       "help": "Phone: tab capsule.",
       "where": "Settings › Try new features › Selected tab capsule"
     },
+    "wizard/phone-bar-lit": {
+      "help": "Phone: lit bar tab.",
+      "where": "Settings › Try new features › Lit phone bar"
+    },
     "wizard/phone-bottom-tabs": {
       "help": "Phone.",
       "where": "Settings › Try new features › Chat tabs at the bottom"
+    },
+    "wizard/slot-menus": {
+      "help": "Phone.",
+      "where": "Settings › Try new features › One menu on the bar"
     },
     "wizard/ai-chats-pill-bar": {
       "help": "Phone.",
@@ -493,6 +505,10 @@
     "wizard/phone-quiet-push": {
       "help": "Android: no Ready line.",
       "where": "Settings › Try new features › One quiet phone notification"
+    },
+    "wizard/store-panel": {
+      "help": "Phone.",
+      "where": "Settings › Try new features › App Store as a panel"
     },
     "wizard/phone-chat-bar": {
       "help": "Phone: no titles.",
@@ -707,7 +723,7 @@
     },
     "view:help": {
       "name": "Gestures & help",
-      "help": "Phone: How Wizard works: tap the orb to talk, hold it for a command, swipe it up for apps, down to hide the bars, sideways between desks; Back is one step back; Practice again. Desktop: hold ⌥ to see the keys.",
+      "help": "Phone: tap the orb to talk, hold it for a command, swipe it up for apps, down to hide the bars, sideways between desks; Practice again. Desktop: hold ⌥ to see the keys.",
       "desktop": "Settings › About & updates › Gestures & help, or ⌥/",
       "phone": "Settings › About & updates › Gestures & help, or say 'help'"
     },
@@ -766,7 +782,7 @@
     "Turn on a new feature (or get them first)?": "Settings › About & updates › Channel › For testers (if not already), then Settings › Try new features › the feature's switch.",
     "Turn on Channels?": "Nothing to turn on: in Chats tap Tags (Inbox · Tags · Sent); your channels and General are there. (Older boxes: Channels / Activity tabs at the top.)",
     "Make Wizard update automatically?": "Settings › About & updates › Updates › Automatic (installs overnight, never during a chat). For apps: Settings › About & updates › Apps › Automatic (checks and updates apps every hour).",
-    "Is my Mac app (Wizard for Mac) up to date?": "Inside Wizard for Mac: Settings › About & updates › Wizard for Mac shows its version and Up to date, or the new version downloading; Check for updates looks now, Update and restart installs a ready one, Download fetches a full new release. Not shown in a browser or on the phone.",
+    "Is my Mac app (Wizard for Mac) up to date?": "Inside Wizard for Mac: Settings › About & updates › Wizard for Mac shows its version and Up to date; Check for updates looks now, Update and restart installs a ready one, Download fetches a full new release. Not shown in a browser or on the phone.",
     "Update now?": "When an update is ready, the card at the top of Settings shows Install (or Install now); tap it. 'Interface updated · Reload' just reloads the screen.",
     "Use Wizard on my phone?": "Settings › Phones & devices: scan the QR code with the Wizard phone app (needs Tailscale; the page walks you through it).",
     "Change the look?": "Settings › Appearance › Skins; + New skin to make your own.",

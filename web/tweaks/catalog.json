@@ -48,6 +48,7 @@
     "wizard/inbox-once",
     "wizard/filter-menu",
     "wizard/working-in-sent",
+    "wizard/phone-notify-choice",
     "wizard/link-peek",
     "wizard/os-check-updates",
     "wizard/search-icon",
@@ -70,7 +71,10 @@
     "wizard/phone-bottom-tabs",
     "wizard/ai-chats-pill-bar",
     "wizard/desktop-keys-refresh",
-    "wizard/phone-quiet-push"
+    "wizard/phone-quiet-push",
+    "wizard/slot-menus",
+    "wizard/phone-bar-lit",
+    "wizard/store-panel"
   ],
   "defaults": [],
   "promotedDefaults": [],
