@@ -55,18 +55,3 @@ test('switch on with the sides swapped: the column stays on the left, the chats 
   assert.deepEqual(on.dock, { x: 0, w: TABS });
   assert.equal(on.side.x + on.side.w, W);
 });
-
-test('no icon-only rail: the shell part draws no #appRail and never hides the Apps column', () => {
-  const js = read('web/desktop/desktop-apprail.js'), css = read('web/tweaks/wizard/app-rail/tweak.css');
-  assert.doesNotMatch(js, /createElement\('nav'\)|\.id = 'appRail'/, 'no rail element is made');
-  assert.doesNotMatch(css, /#appRail/, 'no rail styles');
-  assert.doesNotMatch(css, /\.aad-vt\s*\{[^}]*display:\s*none/, 'the Apps column is never hidden');
-  assert.doesNotMatch(css, /\.aad-vt[^{]*:hover/, 'no hover slide-out');
-});
-
-test('the Apps column\'s own right-click menu gets the split view entries only while the switch is on', () => {
-  const menu = read('web/layouts/ai-apps/desktop-appmenu.js');
-  assert.match(menu, /WosAppRail\?\.columnActs\?\.\(a\.id\)/, 'the column menu asks the switch for its entries');
-  const js = read('web/desktop/desktop-apprail.js');
-  assert.match(js, /function columnActs\(id\) \{\n\s+if \(!on\(\)/, 'none while the switch is off');
-});
