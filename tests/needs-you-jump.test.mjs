@@ -213,3 +213,25 @@ test('feed: posts marked needs / new above or below the scroller count once each
   assert.deepEqual([...m.up.map(x => x.kind)], ['needs', 'new', 'new'], 'above the band (the post at 300 is on screen: not counted)');
   assert.deepEqual([...m.down.map(x => x.kind)], ['new', 'needs'], 'below the band');
 });
+
+// Issue 2248: the ↓ pill and ↓ Latest sit just above the message box whatever its height. The box's top edge (from the
+// thread's bottom) is --ch-over-compose, re-measured whenever the box resizes. Browser proof: tests/qa-jump-pill-composer.cjs.
+test('the ↓ pill follows the message box as the draft grows and shrinks', () => {
+  const f = harness(), observed = [];
+  let boxTop = 833; // a one-line box in a thread whose bottom edge is at 900
+  const props = new Map(), style = { setProperty: (k, v) => props.set(k, v), getPropertyValue: k => props.get(k) || '', removeProperty: k => props.delete(k) };
+  const form = { isConnected: true, getBoundingClientRect: () => ({ top: boxTop, height: 900 - boxTop }) };
+  const thread = { style, getBoundingClientRect: () => ({ bottom: 900, height: 800 }), querySelector: q => (q === ':scope > .ch-compose' ? form : null) };
+  const el = { dataset: {}, querySelector: q => (q === '.ch-thread' ? thread : null), querySelectorAll: () => [] };
+  f.ResizeObserver = class { constructor(cb) { this.cb = cb; observed.push(this); } observe(n) { this.n = n; } disconnect() { this.off = true; } };
+  vm.runInContext('this.api.overCompose = overCompose; this.api.paintJump = paintJump;', f);
+  f.api.paintJump(el, null);
+  assert.equal(props.get('--ch-over-compose'), '79px');
+  assert.equal(observed.length, 1); assert.equal(observed[0].n, form);
+  boxTop = 737; observed[0].cb(); // five lines: the box grew by 96 px
+  assert.equal(props.get('--ch-over-compose'), '175px');
+  boxTop = 833; observed[0].cb(); // sent or cleared: back down
+  assert.equal(props.get('--ch-over-compose'), '79px');
+  f.api.paintJump(el, null); assert.equal(observed.length, 1, 'one observer per message box');
+  form.isConnected = false; observed[0].cb(); assert.equal(observed[0].off, true, 'a replaced box is let go');
+});
