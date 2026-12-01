@@ -33,7 +33,8 @@ async function boot(browser, { on = true, dials = { dock: 'top', pinned: 'both' 
   const context = await browser.newContext({ viewport: { width, height }, serviceWorkers: 'block' });
   const entry = { errors: [], refused: [], posts: [] };
   await context.routeWebSocket('**/*', w => w.close());
-  const mix = { 'wizard/desktop-chats': true, 'wizard/desktop-dials': true, 'wizard/chats-messenger-view': true, ...(on ? { [SWITCH]: true } : {}) };
+  const mix = { 'wizard/desktop-chats': true, 'wizard/desktop-dials': true, 'wizard/chats-messenger-view': true, ...(on ? { [SWITCH]: true } : {}),
+    ...Object.fromEntries((process.env.QA_EXTRA || '').split(',').filter(Boolean).map(id => [id, true])) }; // QA_EXTRA: other switches on too (e.g. wizard/centre-dock)
   await context.addInitScript(({ mix, dials }) => {
     if (window !== top) return;
     if (sessionStorage.getItem('qaBoot')) return; sessionStorage.setItem('qaBoot', '1');

@@ -55,6 +55,7 @@
     "wizard/ai-chats",
     "wizard/twin-chats",
     "wizard/desktop-dials",
+    "wizard/centre-dock",
     "wizard/phone-bar-capsule",
     "wizard/desktop-link-back",
     "wizard/phone-chat-bar",
@@ -77,6 +78,10 @@
     "wizard/twin-panels": "wizard/chats-messenger-view"
   },
   "bundles": {
+    "wizard/centre-dock": [
+      "wizard/desktop-dials",
+      "wizard/chats-messenger-view"
+    ],
     "wizard/desktop-dials": [
       "wizard/chats-messenger-view"
     ],

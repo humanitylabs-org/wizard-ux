@@ -373,7 +373,15 @@
   const DIAL_PRESETS = [{ id: 'ai-apps', name: 'AI apps', dock: 'right', pinned: 'ai' }, { id: 'classic', name: 'Desks', dock: 'top', pinned: 'none' }, { id: 'chats-messenger', name: 'Chats + Messenger', dock: 'top', pinned: 'both' }];
   const dialsSwitch = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(DIALS_SWITCH); } catch (_) { return false; } };
   const dialsActive = () => desktop && dialsSwitch();
-  function dialsRead() {
+  /* One dock place (wizard-ux issue 2228, switch wizard/centre-dock, off by default): the dock only sits at the top
+   * (centred in the Chats + Messenger view, by the switch's CSS), so there is no dock choice. A saved bottom, left or
+   * right dock reads as top while it is on and is kept as it was, so turning the switch off gives it back. */
+  const CENTRE_DOCK = 'wizard/centre-dock';
+  const topOnly = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(CENTRE_DOCK); } catch (_) { return false; } };
+  const docksNow = () => topOnly() ? ['top'] : DOCKS;
+  const presetsNow = () => DIAL_PRESETS.map(p => ({ ...p, ...(topOnly() ? { dock: 'top' } : {}) }));
+  // What this device chose (kept as stored); dialsRead() is what the desktop wears.
+  function dialsKept() {
     let v = null; try { v = JSON.parse(localStorage.getItem(DIALS_KEY) || 'null'); } catch (_) {}
     if (v && DOCKS.includes(v.dock) && PINS.includes(v.pinned)) return { dock: v.dock, pinned: v.pinned };
     // No dial moved yet: the view this desktop wears now, as its preset.
@@ -381,18 +389,20 @@
     const p = DIAL_PRESETS.find(x => x.id === from);
     return { dock: p.dock, pinned: p.pinned };
   }
-  // on: the boot (core/skin-host-host.js) paints Desks and the dock at once, before the switches are read.
-  function dialsWrite(v) { try { localStorage.setItem(DIALS_KEY, JSON.stringify({ dock: v.dock, pinned: v.pinned, on: dialsActive() })); } catch (_) {} }
+  function dialsRead() { const v = dialsKept(); return topOnly() ? { ...v, dock: 'top' } : v; }
+  // on: the boot (core/skin-host-host.js) paints Desks and the dock at once, before the switches are read (top: the
+  // one dock place of wizard/centre-dock was on, so the boot paints the top whatever dock is kept).
+  function dialsWrite(v) { try { localStorage.setItem(DIALS_KEY, JSON.stringify({ dock: v.dock, pinned: v.pinned, on: dialsActive(), ...(topOnly() ? { top: true } : {}) })); } catch (_) {} }
   const markDeskView = () => {
     try {
       const r = document.documentElement;
       if (dialsActive()) {
-        const d = dialsRead(); dialsWrite(d);
+        const d = dialsRead(); dialsWrite(dialsKept());
         r.dataset.dock = d.dock; r.dataset.pinned = d.pinned;
         if (d.pinned !== 'none') r.dataset.deskView = CM_VIEW; else delete r.dataset.deskView;
         return;
       }
-      if (r.dataset.dock || r.dataset.pinned) { delete r.dataset.dock; delete r.dataset.pinned; try { const v = JSON.parse(localStorage.getItem(DIALS_KEY) || 'null'); if (v?.on) dialsWrite(v); } catch (_) {} }
+      if (r.dataset.dock || r.dataset.pinned) { delete r.dataset.dock; delete r.dataset.pinned; try { const v = JSON.parse(localStorage.getItem(DIALS_KEY) || 'null'); if (v?.on || v?.top) dialsWrite(v); } catch (_) {} }
       if (cmActive()) r.dataset.deskView = CM_VIEW; else delete r.dataset.deskView;
     } catch (_) {}
   };
@@ -421,13 +431,15 @@
     async whenReady() { let p; do { p = applying; await p; } while (p !== applying); },
     get desktopView() { return desktop ? cmActive() && !dialsActive() ? CM_VIEW : effectiveDesktopView() : null; },
     // The two dials (switch wizard/desktop-dials): null while it is off or on a phone.
-    get dials() { return dialsActive() ? { ...dialsRead(), docks: [...DOCKS], pins: [...PINS], presets: DIAL_PRESETS.map(p => ({ ...p })) } : null; },
+    get dials() { return dialsActive() ? { ...dialsRead(), docks: [...docksNow()], pins: [...PINS], presets: presetsNow() } : null; },
     setDials(next = {}) {
       if (!dialsActive()) return Promise.resolve();
-      const p = DIAL_PRESETS.find(x => x.id === next.preset), cur = dialsRead();
-      const v = { dock: DOCKS.includes(p?.dock || next.dock) ? p?.dock || next.dock : cur.dock, pinned: PINS.includes(p?.pinned || next.pinned) ? p?.pinned || next.pinned : cur.pinned };
+      // wizard/centre-dock: the dock stays where it is kept (worn at the top); only the pinned chats move.
+      const p = DIAL_PRESETS.find(x => x.id === next.preset), cur = dialsKept(), docks = docksNow();
+      const v = { dock: topOnly() ? cur.dock : docks.includes(p?.dock || next.dock) ? p?.dock || next.dock : cur.dock, pinned: PINS.includes(p?.pinned || next.pinned) ? p?.pinned || next.pinned : cur.pinned };
       dialsWrite(v); markDeskView(); changed();
-      try { window.dispatchEvent(new CustomEvent('wos:dials', { detail: { dock: v.dock, pinned: v.pinned } })); } catch (_) {}
+      const worn = dialsRead();
+      try { window.dispatchEvent(new CustomEvent('wos:dials', { detail: { dock: worn.dock, pinned: worn.pinned } })); } catch (_) {}
       return Promise.resolve();
     },
     get desktopViews() { return desktop ? [...desktopViews.map(id => { const l = window.WosSkinHost.layouts?.find(l => l.id === id); return { id, name: id === 'classic' ? 'Desks' : l?.name || id }; }), ...(cmSwitch() ? [{ id: CM_VIEW, name: 'Chats + Messenger' }] : [])] : []; },

@@ -149,3 +149,44 @@ test('⌥L / ⌥R fold a pinned side and open it again; never an unpinned side, 
   assert.equal(cm.part.twinFold('left'), false, 'the Chats + Messenger view alone never folds');
 });
 
+
+/* Centred top dock (wizard-ux issue 2228, switch wizard/centre-dock, off by default; it wears the dials and the
+ * Chats + Messenger view with it): one dock place, so no Dock position group and no other dock, while what this
+ * device chose is kept for when the switch goes off. Browser proof (bar layout at 1280/1440/1920, right-click, drag,
+ * first paint): tests/qa-centre-dock.cjs. */
+const CENTRE = 'wizard/centre-dock';
+test('centre dock: docks is [top], a saved left dock reads top and is kept, no Dock position group, the dock cannot move', async () => {
+  const storage = new Map([[DIALS_KEY, JSON.stringify({ dock: 'left', pinned: 'both', on: true })]]);
+  const b = box({ storage, mix: { [CENTRE]: true } }); await b.E.refresh();
+  assert.match(b.html.dataset.tweaks, /wizard\/desktop-dials/, 'the dials come with it (bundle)');
+  assert.match(b.html.dataset.tweaks, /wizard\/chats-messenger-view/, 'the columns come with it (bundle)');
+  assert.deepEqual([...b.E.dials.docks], ['top']);
+  assert.deepEqual([b.E.dials.dock, b.E.dials.pinned], ['top', 'both']);
+  assert.deepEqual([...b.E.dials.presets.map(p => p.dock)], ['top', 'top', 'top'], 'every starting point is top');
+  assert.deepEqual([b.html.dataset.dock, b.html.dataset.pinned, b.html.dataset.deskView], ['top', 'both', 'chats-messenger']);
+  assert.deepEqual(JSON.parse(storage.get(DIALS_KEY)), { dock: 'left', pinned: 'both', on: true, top: true }, 'the chosen dock is kept; the boot paints top');
+  const html = await b.look();
+  assert.doesNotMatch(html, /Dock position|data-dial-dock/, 'no Dock position group');
+  assert.match(html, /aria-label="Pinned chats"/, 'Pinned chats stays');
+  assert.doesNotMatch(html, /Dock (top|left|right|bottom) ·/, 'the starting points do not name a dock');
+  await b.E.setDials({ dock: 'right' });
+  assert.equal(b.html.dataset.dock, 'top', 'a dock move is ignored');
+  b.tap({ dialPreset: 'ai-apps' }); await tick();
+  assert.deepEqual([b.html.dataset.dock, b.html.dataset.pinned], ['top', 'ai'], 'AI apps starts at the top too');
+  assert.deepEqual(JSON.parse(storage.get(DIALS_KEY)), { dock: 'left', pinned: 'ai', on: true, top: true });
+  // the switch goes off: the dials as before, the kept dock comes back
+  await b.E.toggle(CENTRE);
+  assert.doesNotMatch(b.html.dataset.tweaks || '', /wizard\/centre-dock/);
+  assert.equal(b.E.dials, null, 'the dials came with it and go with it');
+  assert.equal(b.html.dataset.dock, undefined);
+  assert.deepEqual(JSON.parse(storage.get(DIALS_KEY)), { dock: 'left', pinned: 'ai', on: false }, 'the kept dock waits; the boot no longer paints top');
+});
+
+test('centre dock off, dials on: four dock places exactly as before', async () => {
+  const storage = new Map([[DIALS_KEY, JSON.stringify({ dock: 'left', pinned: 'both', on: true, top: true })]]);
+  const b = box({ storage, mix: { [DIALS]: true } }); await b.E.refresh();
+  assert.deepEqual([...b.E.dials.docks], ['top', 'bottom', 'left', 'right']);
+  assert.equal(b.html.dataset.dock, 'left', 'the kept dock is worn again');
+  assert.deepEqual(JSON.parse(storage.get(DIALS_KEY)), { dock: 'left', pinned: 'both', on: true }, 'the boot paints the kept dock again');
+  assert.deepEqual(radios(await b.look(), 'Dock position', 'data-dial-dock'), ['top', 'bottom', 'left*', 'right']);
+});

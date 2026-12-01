@@ -1,0 +1,16 @@
+{
+  "id": "wizard/centre-dock",
+  "name": "Centred top dock",
+  "version": "1.0.0",
+  "author": "wizard",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "desktop",
+  "issues": [
+    "humanitylabs-org/wizard-ux#2228"
+  ],
+  "filed_by": "Miguel",
+  "description": "In the desktop's Chats + Messenger view the dock (Home, your desks, +) sits in the middle of the top bar and the time and date move to its top left; the buttons stay on the right. The dock only goes at the top, so the Dock position choice, right-click › Move to… and drag-to-edge are gone. Comes with Dock position and pinned chats and the Chats + Messenger view."
+}
