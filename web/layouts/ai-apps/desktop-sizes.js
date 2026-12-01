@@ -11,13 +11,20 @@ export function sizesPart({ aadVars, api, COLS, el, FLIP_MS, host, paneWins, pla
   const GRIP_NAMES = { side: 'Resize the chats sidebar', tabs: 'Resize the open apps', app: 'Resize the app panel' };
   const SIZE_VARS = { side: '--aad-side-w', tabs: '--aad-tabs-px', app: '--aad-app-px' };
   const vw = () => globalThis.innerWidth || 1440;
+  const SIDE_ROOM = 320; // the chat beside the sidebar never narrower than this (the composer and the orb)
   const clampTo = (v, lo, hi) => Math.round(Math.min(Math.max(v, lo), Math.max(lo, hi)));
   /** each panel's width now (the owner's, else the default) within its limits: [now, lo, hi]; the app panel always
    * leaves the middle 320 px (the composer and the orb) */
   function sizes() {
-    const W = vw(), hi = Math.round(Math.min(SIZE_LIMITS.side[1], W * .32));
-    const side = clampTo(aadVars.sized.side ?? SIDE, SIZE_LIMITS.side[0], hi);
+    const W = vw();
     const tabs = clampTo(aadVars.sized.tabs ?? COLS.tabs, SIZE_LIMITS.tabs[0], Math.min(SIZE_LIMITS.tabs[1], W * .25));
+    /* The owner's sidebar width wins at every window width (wizard-ux issue 2243, James: "don't force the user to use
+     * your default if they can't read their chat list at that width"): no fraction-of-window cap, only a floor for what
+     * sits beside it: the chat keeps SIDE_ROOM px, plus the open-apps column (none when it is the bottom app bar) and
+     * the app panel's own minimum while one shows beside the chat. */
+    const dockBeside = root.dataset.aadTabs === 'bar' ? 0 : root.dataset.aadTabs === 'rail' ? COLS.tabsRail : tabs;
+    const hi = Math.round(Math.max(SIZE_LIMITS.side[0], W - dockBeside - (root.dataset.aadSplit ? SIZE_LIMITS.app[0] : 0) - SIDE_ROOM));
+    const side = clampTo(aadVars.sized.side ?? SIDE, SIZE_LIMITS.side[0], hi);
     const sideNow = root.dataset.aadSide === 'open' ? side : RAIL, tabsNow = root.dataset.aadTabs === 'rail' ? COLS.tabsRail : tabs;
     const appHi = Math.min(SIZE_LIMITS.app[1], W - sideNow - tabsNow - 320);
     // an app shown with its companion pane (Video Editor's video + Feedback) needs room for both columns: wider by

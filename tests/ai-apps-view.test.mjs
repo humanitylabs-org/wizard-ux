@@ -269,6 +269,39 @@ test('desktop: the sidebar stays open down to 680 px wide, below it the list alo
   } finally { if (had === undefined) delete globalThis.innerWidth; else globalThis.innerWidth = had; }
 });
 
+// owner-correction: humanitylabs-org/wizard-ux#2243 · 2026-12-01 · "On desktop, I need to be able to drag to change the size of the chat list sidebar when the window is half width, don't force the user to use your default if they can't read their chat list at that width."
+test('desktop half width (960 / 700 px): the chats list beside the chat keeps its grip, a drag past 32% of the window is kept, only the chat keeps 320 px; no grip below 680 px (wizard-ux issue 2243)', async () => {
+  const had = globalThis.innerWidth;
+  const at = async (width, widths) => {
+    globalThis.innerWidth = width;
+    const store = widths ? { widths } : {};
+    const p = await panelDesk({ before: d => { d.w.api.storage = { get: k => k in store ? store[k] : null, set: (k, v) => { store[k] = v; } }; } });
+    return { ...p, store };
+  };
+  try {
+    for (const W of [960, 700]) {
+      const { w, store, off } = await at(W);
+      const g = w.q('.aad-grip[data-grip="side"]'), st = w.html.style, on = (n, k) => cascade(n, DESK_CSS)[k]?.value ?? '';
+      assert.ok(w.html.dataset.aadOne, W + ': one app at a time'); assert.equal(w.html.dataset.aadSide, 'open', W + ': the list beside the chat');
+      assert.notEqual(on(g, 'display'), 'none', W + ': the sidebar grip shows');
+      assert.equal(on(w.q('.aad-grip[data-grip="app"]'), 'display'), 'none', W + ': the app grip stays hidden (the app shows alone)');
+      const from = parseInt(st.getPropertyValue('--aad-side-w'), 10), to = W === 960 ? 460 : 370;
+      g.dispatchEvent(new FakePointerEvent('pointerdown', { clientX: from, pointerId: 1 }));
+      g.dispatchEvent(new FakePointerEvent('pointermove', { clientX: to })); g.dispatchEvent(new FakePointerEvent('pointerup', {}));
+      assert.equal(st.getPropertyValue('--aad-side-w'), to + 'px', W + ': the dragged width shows, past 32% of the window (' + Math.round(W * .32) + ')');
+      assert.equal(store.widths.side, to, W + ': and is kept on this device');
+      g.dispatchEvent(new FakePointerEvent('pointerdown', { clientX: to, pointerId: 1 }));
+      g.dispatchEvent(new FakePointerEvent('pointermove', { clientX: W + 400 })); g.dispatchEvent(new FakePointerEvent('pointerup', {}));
+      assert.equal(st.getPropertyValue('--aad-side-w'), (W - 320) + 'px', W + ': at most what leaves the chat 320 px');
+      g.dispatchEvent(new FakePointerEvent('dblclick')); assert.equal(st.getPropertyValue('--aad-side-w'), '288px', W + ': double-click back to the default');
+      off?.();
+    }
+    // a width chosen on the wide window is not cut to a fraction of the half-width one
+    { const { w, off } = await at(960, { side: 430 }); assert.equal(w.html.style.getPropertyValue('--aad-side-w'), '430px', 'a 430 px list stays 430 at 960 px'); off?.(); }
+    { const { w, off } = await at(640); assert.notEqual(w.html.dataset.aadSide, 'open'); assert.equal(cascade(w.q('.aad-grip[data-grip="side"]'), DESK_CSS).display?.value, 'none', '640: one thing at a time, no grip'); off?.(); }
+  } finally { if (had === undefined) delete globalThis.innerWidth; else globalThis.innerWidth = had; }
+});
+
 test('desktop core hooks: the adapter lists chats with Chats\' own actions, shows the Chats desk, a New chat in it; Settings over the page', () => {
   const dj = read('web/desktop/desktop.js');
   const fn = dj.match(/sessionList: (\(\) => window\.WizChatsListModel\.sessionList\([^\n]+\)),\n    \/\/ The thread's own actions/)[1];
@@ -1375,8 +1408,9 @@ test('round 9 desktop: the sidebar resizable by drag (round 13: the only panel; 
   // limits: never past them, whatever the drag
   g('side').dispatchEvent(new FakePointerEvent('pointerdown', { clientX: 340, pointerId: 1 }));
   g('side').dispatchEvent(new FakePointerEvent('pointermove', { clientX: 1300 })); g('side').dispatchEvent(new FakePointerEvent('pointerup', {}));
-  assert.equal(st.getPropertyValue('--aad-side-w'), '440px', 'at most 440'); assert.equal(g('side').getAttribute('aria-valuenow'), '440'); assert.equal(g('side').getAttribute('aria-valuemax'), '440');
-  for (let i = 0; i < 20; i++) g('side').dispatchEvent(new FakePointerEvent('keydown', { key: 'ArrowLeft' }));
+  // (wizard-ux issue 2243: no fixed ceiling; the main area beside it keeps 320 px: 1440 - the 200 px open-apps column - 320)
+  assert.equal(st.getPropertyValue('--aad-side-w'), '920px', 'at most what leaves the main area 320 px'); assert.equal(g('side').getAttribute('aria-valuenow'), '920'); assert.equal(g('side').getAttribute('aria-valuemax'), '920');
+  for (let i = 0; i < 50; i++) g('side').dispatchEvent(new FakePointerEvent('keydown', { key: 'ArrowLeft' }));
   assert.equal(store.widths.side, 220, 'at least 220');
   // a double click (or Enter) goes back to the default
   g('side').dispatchEvent(new FakePointerEvent('dblclick')); assert.equal(st.getPropertyValue('--aad-side-w'), '288px'); assert.equal('side' in store.widths, false);

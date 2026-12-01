@@ -135,7 +135,8 @@ body.desktop-resizing .win { transition-property: border-color, opacity; } /* ti
 
 /* ---------- Chats on the desktop: list beside thread ---------- */
 .dchats { position: absolute; inset: 0; display: flex; container-type: inline-size; }
-.dchats .pane-list { position: relative; flex: 0 0 min(var(--list-w, 340px), 60%); border-right: 1px solid var(--line); }
+/* the owner's list width wins; the thread beside it keeps 320 px (wizard-ux issue 2243: no fraction-of-window cap) */
+.dchats .pane-list { position: relative; flex: 0 0 max(220px, min(var(--list-w, 340px), calc(100% - 320px))); border-right: 1px solid var(--line); }
 .dchats .pane-split { flex: 0 0 6px; margin: 0 -3px; position: relative; z-index: 2; cursor: col-resize; touch-action: none; }
 .dchats .pane-split::after { content: ''; position: absolute; inset: 0 2px; border-radius: 2px; transition: background .15s; }
 .dchats .pane-split:hover::after, .dchats .pane-split:focus-visible::after, .splitting .dchats .pane-split::after { background: var(--violet); }
