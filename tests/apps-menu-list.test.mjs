@@ -79,20 +79,23 @@ test('switch on: All apps is Installed (App Store a row) then Available from the
   const reads = [];
   const listing = [['notes', 'Notes'], ['photos', 'Photos'], ['health', 'Health'], ['dup', 'Dup'], ['dup', 'Dup two'], ['shell-bit', 'Bit']]
     .map(([id, name]) => ({ id, name, type: 'view', repo: 'humanitylabs-org/wizard-' + id, commit: 'a'.repeat(40), source: 'index', category: id === 'shell-bit' ? 'interface' : 'x' }));
-  listing.push({ id: 'agentish', name: 'Agentish', type: 'agent' });
-  const fetch = async u => { reads.push(String(u)); return { ok: true, json: async () => ({ apps: listing, next_offset: null }) }; };
+  listing.push({ id: 'agentish', name: 'Agentish', type: 'agent' }, { id: 'svc', name: 'Svc', type: 'service', has_view: true, repo: 'r/svc', commit: 'b'.repeat(40), source: 'index' });
+  // Two pages: the second is read too (Codex P2: never stop at a fixed page count while next_offset goes on).
+  const fetch = async u => { reads.push(String(u)); const off = +new URL(u).searchParams.get('offset');
+    return { ok: true, json: async () => off ? { apps: listing.slice(4), next_offset: null } : { apps: listing.slice(0, 4), next_offset: 4 } }; };
   const h = harness({ tweaks: ID, fetch });
   h.api.appsPanelOpen(); await nap(); await nap();
-  assert.equal(reads.length, 1, 'the listing is read ahead when the menu opens');
+  assert.equal(reads.length, 2, 'the listing is read ahead when the menu opens, every page');
   assert.match(reads[0], /\/wizard-os-home\/store-data\/wizard\/v1\/index\/search\?limit=100&offset=0$/);
+  assert.match(reads[1], /offset=4$/);
   h.click({ apall: '' }); await nap();
   assert.deepEqual(heads(h), ['All apps', 'Installed', 'Available']);
   const html = body(h), inst = html.slice(0, html.indexOf('>Available<')), avail = html.slice(html.indexOf('>Available<'));
   assert.match(inst, /data-apopen="app-store"/, 'App Store is an installed row');
   assert.match(inst, /data-apopen="notes"/);
-  assert.deepEqual([...avail.matchAll(/data-apget-app="([^"]+)" data-state="get"[^>]*>Get</g)].map(m => m[1]), ['photos', 'health'],
-    'not installed, with a screen, one listing each (two listings of one app stay in the App Store), never the shell');
-  assert.equal(reads.length, 1, 'read once a minute at most');
+  assert.deepEqual([...avail.matchAll(/data-apget-app="([^"]+)" data-state="get"[^>]*>Get</g)].map(m => m[1]), ['photos', 'health', 'svc'],
+    'not installed, with a screen (a service with a view too), one listing each (two listings of one app stay in the App Store), never the shell');
+  assert.equal(reads.length, 2, 'read once a minute at most');
   // Get: the ring at once; here the Store's install module cannot load, so it says why and offers Get again.
   h.click({ apgetApp: 'photos' });
   assert.match(body(h), /data-apget-app="photos" data-state="busy"/);

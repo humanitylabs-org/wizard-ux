@@ -102,10 +102,12 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
   const AP_SID = /^[a-z0-9][a-z0-9-]{0,63}$/, apNap = ms => new Promise(ok => setTimeout(ok, ms));
   const apBase = () => new URL('./', document.baseURI || location.href);
   async function apStoreRead() {
-    let S = { isUserApp: a => !['wizard-shell', 'wizard-ux'].includes(a.id) && a.category !== 'interface', hostAppId: a => a.id };
+    let S = { isUserApp: a => !['wizard-shell', 'wizard-ux'].includes(a.id) && a.category !== 'interface', hostAppId: a => a.id,
+      storeKind: a => a.type === 'agent' || a.category === 'agent' ? 'agents' : a.type === 'external' || a.category === 'connector' ? 'connections' : a.type === 'view' || a.has_view === true ? 'apps' : 'agent-apps' };
     try { S = await import(new URL('store/store-status.js', apBase()).href); } catch (_) {}
+    // Every page, as the App Store reads it (up to 100 pages; a repeated offset ends it).
     const out = []; let offset = 0;
-    for (let page = 0; page < 5; page++) {
+    for (let page = 0; page < 100; page++) {
       const r = await fetch(new URL(`store-data/wizard/v1/index/search?limit=100&offset=${offset}`, apBase()).href, { credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(10000) });
       if (!r.ok) throw new Error('store ' + r.status);
       const d = await r.json(); out.push(...(Array.isArray(d.apps) ? d.apps : []));
@@ -113,7 +115,7 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
     }
     // One row per app; two listings of one app (two sources) stay in the App Store, where the owner picks.
     const by = new Map();
-    for (const x of out) if (x && AP_SID.test(x.id || '') && x.type === 'view' && S.isUserApp(x)) by.set(x.id, by.has(x.id) || x.conflict ? null : x);
+    for (const x of out) if (x && AP_SID.test(x.id || '') && S.storeKind(x) === 'apps' && S.isUserApp(x)) by.set(x.id, by.has(x.id) || x.conflict ? null : x);
     return [...by.values()].filter(Boolean).map(x => ({ id: x.id, name: String(x.name || x.id).slice(0, 60), host: S.hostAppId(x) || x.id, raw: x }));
   }
   function apStoreLoad(force) {
