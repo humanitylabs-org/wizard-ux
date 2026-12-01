@@ -118,6 +118,16 @@ async function caseOn(page, r, skin) {
   await page.evaluate(() => window.__wux.goWs(0)); await nap(600);
   await page.evaluate(() => window.__wux.openApp(window.WizCore.apps('desktop').APP.notes, { fresh: true })); await nap(900);
   assert.equal((await front(page)).length, 1, 'an open from elsewhere gets a desk of its own: ' + JSON.stringify(await desks(page)));
+  // Pages (the shell's own window, not a frame) splits and shows as open like any app.
+  await railClick(page, 'notes'); await railMenu(page, 'pages', 'Open in split view');
+  assert.deepEqual(await front(page), ['notes', 'pages'], 'Pages on the right');
+  r.pagesOn = await page.locator('#appRail [data-rail-app="pages"].is-on').count(); assert.equal(r.pagesOn, 1, 'Pages marked open');
+  // A desk saved with three windows (from before the rail): a rail click leaves that app alone, the others keep running.
+  await page.evaluate(() => { const x = window.__wux, d = x.ws[x.cur], k = Object.keys(x.wins).find(id => x.wins[id].appId === 'calendar'); x.arrange(v => { for (const e of v.ws) e.wins = e.wins.filter(id => id !== k); v.ws = v.ws.filter(e => e.wins.length || e === d); d.wins.push(k); v.cur = v.ws.indexOf(d); }); });
+  await nap(600); assert.equal((await front(page)).length, 3, 'three windows on one desk');
+  await railClick(page, 'calendar'); r.three = await desks(page);
+  assert.deepEqual(await front(page), ['calendar'], 'one app at a time again: ' + JSON.stringify(r.three));
+  assert.ok(['notes', 'pages'].every(id => r.three.ws.some(d => d.length === 1 && d[0] === id)), 'the others kept on desks of their own');
   // Back never exits.
   for (let i = 0; i < 4; i++) { await page.goBack().catch(() => {}); await nap(300); }
   r.back = await page.evaluate(() => location.pathname);

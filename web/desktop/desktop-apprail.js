@@ -25,8 +25,9 @@
   const appFor = id => REG().APP[id] || null;
 
   /* ---------- the desks, as the rail sees them ---------- */
-  const isOf = (w, id) => !!w && (id === CHATS ? w.app === 'chats' && !w.agent : w.app === 'frame' && w.appId === id);
-  const idOf = w => !w ? '' : w.app === 'chats' && !w.agent ? CHATS : w.app === 'frame' ? w.appId || '' : '';
+  // (Pages is the shell's own window, w.app 'pages', not a frame)
+  const isOf = (w, id) => !!w && (id === CHATS ? w.app === 'chats' && !w.agent : id === 'pages' ? w.app === 'pages' : w.app === 'frame' && w.appId === id);
+  const idOf = w => !w ? '' : w.app === 'chats' && !w.agent ? CHATS : w.app === 'pages' ? 'pages' : w.app === 'frame' ? w.appId || '' : '';
   const deskOf = wid => X().ws.findIndex(d => d.wins.includes(wid));
   function winOf(id) {
     const x = X(), here = x.ws[x.cur]?.wins.map(w => x.wins[w]).find(w => isOf(w, id));
@@ -48,7 +49,12 @@
   function single(id) {
     const x = X(), a = appFor(id); if (!a) return false;
     const w = winOf(id);
-    if (w) { x.focusWin(w.id); if (x.homeOpen) x.goWs(deskOf(w.id)); return true; }
+    if (w) {
+      // a desk saved with three or more windows (from before the rail): the app stays, the others get desks of their own
+      const e = x.ws[deskOf(w.id)];
+      if (e && e.wins.length > 2) x.arrange(v => { for (const k of e.wins.filter(k => k !== w.id)) { const nd = x.freshDesk(); nd.wins = [k]; nd.focus = k; v.ws.push(nd); } e.wins = [w.id]; e.focus = w.id; e.mono = false; });
+      x.focusWin(w.id); if (x.homeOpen) x.goWs(deskOf(w.id)); return true;
+    }
     let t = x.cur;
     x.arrange(v => { if (v.ws[v.cur].wins.length) { v.ws.push(x.freshDesk()); t = v.ws.length - 1; } else t = v.cur; });
     const r = x.openApp(a, { ws: t });
