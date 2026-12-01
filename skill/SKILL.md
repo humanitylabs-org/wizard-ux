@@ -183,7 +183,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Apps can borrow the meeting mic**: Apps use the mic while a meeting records.
 - **Archive and Snooze at the top**: In an open chat's top right.
 - **Archive stays archived**: Back on your send or an agent post.
-- **Automatic chat tags**: Chats are tagged from what they are about; a channel's What goes here… edits its list.
+- **Automatic chat tags**: Chats are tagged by topic; a channel's What goes here… edits its list.
 - **Back to the thread you came from**: Desktop: ‹ back to the linked-from thread.
 - **Bottom app bar on desktop**: Apps bar at the bottom on any width.
 - **Buttons that tick things off in apps**: Reply buttons tick off app steps; a failure shows Retry.
@@ -218,15 +218,15 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **One reply card**: Long replies open as one card: Needs you, summary, Mark done, Show more.
 - **One-tap Snooze · bottom of Ready**: Snooze parks a thread at the bottom of Ready.
 - **Open the holding app**: Update banner opens it.
-- **Private first setup**: New installs start private with Tinfoil; Claude and ChatGPT optional.
-- **Repair the agent's Wizard connection**: Failing app tools: `wizard link` restores the token; `wizard doctor` checks it.
+- **Private first setup**: New installs start private (Tinfoil); Claude, ChatGPT optional.
+- **Repair the agent's Wizard connection**: Failing app tools: `wizard link` fixes the token, `wizard doctor` checks.
 - **Reply buttons on the folded reply**: Quick reply buttons show under a folded reply's summary.
 - **Reply shortcuts**: Quick asks under selected words.
 - **Search icon**: Search is an icon.
 - **Selected tab capsule**: Phone: tab capsule.
 - **Send and go**: On desktop, sending opens a fresh chat.
 - **Settings pages and Home cards**: Plain Settings pages; Home shows the cards you pin.
-- **Share feature counts**: Sends features you tried and your thumbs, plus a random box id.
+- **Share feature counts**: Sends features you tried, thumbs and a random box id.
 - **Share feature counts in Privacy**: Share feature counts moves to Settings › Privacy.
 - **Short answer first**: A long reply shows its one-line answer first; tap for all.
 - **Smart inbox: only what needs you**: Inbox: only what blocks you.
@@ -237,13 +237,14 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Tags open as chat lists**: Tag = chat list.
 - **Tell the team about failed updates**: A failed update files a bug.
 - **Try new features in groups**: Groups this list by area and app.
+- **Try new features in the menu**: Its own Settings item.
 - **Twin chats**: Twin chat headers, no X.
 - **Why a reply failed**: Failed replies say why, in Chats > Errors and the thread.
 - **Working chats wait in Sent**: A working chat waits in Sent, not Inbox.
 
 Switches that are ordinary settings or views, not tester switches:
 - **Notifications in Chats**: Chats is the inbox: Notifications’ alerts and every app with an inbox feed are yellow threads in Chats, labelled with their app; several from one app fold into one row. They open in the chat window with Open, Done, Snooze and Resolve this (the rest from that app listed under, with Done all); done ones under Archive. Where: Settings › Chats & app screens › Notifications › Notifications in Chats (on for everyone).
-- **Different shell view - AI apps**: AI apps view: chats in a left sidebar (folds to a rail), chat centred, apps right. Where: desktop: Settings › Appearance › Shell view › AI apps (Desks is the other choice). (desktop only).
+- **Different shell view - AI apps**: AI apps view: chats left (folds to a rail), chat centred, apps right. Where: desktop: Settings › Appearance › Shell view › AI apps (Desks is the other choice). (desktop only).
 
 No longer switches (owners and old chats may still name them):
 - **Slim chat rows**: on for everyone.
