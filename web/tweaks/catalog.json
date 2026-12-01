@@ -64,7 +64,8 @@
     "wizard/hermes-promotion-updates",
     "wizard/tags-when-added",
     "wizard/update-hold-open",
-    "wizard/link-apps"
+    "wizard/link-apps",
+    "wizard/phone-bottom-tabs"
   ],
   "defaults": [],
   "promotedDefaults": [],
