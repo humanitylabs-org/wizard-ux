@@ -68,7 +68,8 @@
     "wizard/update-hold-open",
     "wizard/link-apps",
     "wizard/home-widgets",
-    "wizard/phone-bottom-tabs"
+    "wizard/phone-bottom-tabs",
+    "wizard/desktop-keys-refresh"
   ],
   "defaults": [],
   "promotedDefaults": [],

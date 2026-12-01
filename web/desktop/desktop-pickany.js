@@ -9,7 +9,7 @@
 'use strict';
 window.WizCore = window.WizCore || {};
 window.WizCore.desktopParts = window.WizCore.desktopParts || {};
-window.WizCore.desktopParts.pickany = function ({ $, C, chanPost, CHATS, chatsUpDown, closeCurrent, closePalette, closeSettings, closeUsage, closeVoiceMenu, commandVoice, desktopBack, desktopHost, desktopVars, dictate, dirFocus, escapeBack, fields, flipLight, focused, focusInside, focusWin, freshDesk, goHome, goWs, homeHtml, hudKey, hudPaint, IS_MAC, jumpBack, keyField, keyHints, leaveHome, listRows, listWin, LIVE, mainChats, MOD, moveDesk, moveWin, newChat, newDesktop, openChatsList, OUTBOX, paintBar, paintHome, pal, palToggle, panelHas, panelWins, reloadCurrent, reopenClosed, resizeFocused, restFocus, returnToSettings, settingsFocused, settingsView, speakScreen, stage, stepThread, stepWin, swapWin, syncChatsPane, talkNew, tapkeysLate, textField, toast, toggleKeys, toggleMono, toggleSettings, twin, twinShown, typing, usageEl, VOICE, voiceMenu, winEl, wsEl }) {
+window.WizCore.desktopParts.pickany = function ({ $, C, chanPost, CHATS, chatsUpDown, closeCurrent, closePalette, closeSettings, closeUsage, closeVoiceMenu, commandVoice, desktopBack, desktopHost, desktopVars, dictate, dirFocus, escapeBack, fields, flipLight, focused, focusInside, focusWin, freshDesk, goHome, goWs, homeHtml, hudKey, hudPaint, IS_MAC, jumpBack, keyField, keyHints, leaveHome, listRows, listWin, LIVE, mainChats, MOD, moveDesk, moveWin, newChat, newDesktop, openChatsList, OUTBOX, paintBar, paintHome, pal, palToggle, panelHas, panelWins, reloadCurrent, reopenClosed, resizeFocused, restFocus, returnToSettings, settingsFocused, settingsView, speakScreen, stage, stepThread, stepWin, swapWin, syncChatsPane, talkNew, tapkeysLate, textField, toast, toggleKeys, toggleMono, toggleSettings, twin, twinShown, typing, usageEl, VOICE, voiceMenu, winEl, wsEl, keysV2 = () => false, twinFocus, twinFull, twinSlot, openApp, twinOn }) {
   let LINKS; // late-bound: desktop.js declares these after the call, see bindLate
   /* ⌥G Pick anything (Miguel, 27 Oct 2026: "never touch the trackpad"): every visible button, link, field, app tile
    * and chat row on screen, the bar and same-origin app windows included, gets a letter chip. Type the letters
@@ -104,6 +104,37 @@ window.WizCore.desktopParts.pickany = function ({ $, C, chanPost, CHATS, chatsUp
   watchEscape('usage', () => !usageEl.hidden, () => closeUsage());
   watchEscape('settings', () => settingsFocused(), () => { if (settingsView.back()) return 'settings-page'; closeSettings(); return 'settings'; });
   window.WosBack = Object.freeze({ escape: e => onKey(e, true), names: escapeBack.names });
+  /* The Chats + Messenger columns for the refreshed keys (wizard-ux issue 2227, switch wizard/desktop-keys-refresh). */
+  const aiCol = (open = false) => twinOn() && twinShown(twin.left) && desktopVars.W[twin.left]?.app === 'chats' && !(open && winEl(twin.left)?.classList.contains('twin-fold')) ? desktopVars.W[twin.left] : null;
+  const humanCol = () => twinOn() && twinShown(twin.right) ? desktopVars.W[twin.right] || null : null;
+  const colSide = w => !w || !twinOn() ? '' : w.id === twin.left && twinShown(w.id) ? 'left' : w.id === twin.right && twinShown(w.id) ? 'right' : '';
+  // ⌥I: the AI chats column's list (an open chat goes back to it); in the list already: its search.
+  function aiColumnKey() {
+    const w = aiCol(), el = winEl(w.id), here = focused()?.id === w.id && !w.thread;
+    if (w.thread && !vis0(el?.querySelector('.pane-list'))) { CHATS.chatsBack(w); syncChatsPane(w.id); }
+    twinFocus(w.id);
+    const s = el?.querySelector('[data-chsearch]'), list = el?.querySelector('.pane-list'), find = () => el?.querySelector('[data-chsearch]');
+    if (here && s && vis0(s) && document.activeElement !== s) { s.focus(); s.select(); log('key:search-chats'); return; }
+    // (the list's search sits behind its 🔍 toggle: open it, then type)
+    const tog = here && !vis0(s) && el?.querySelector('.pane-list [data-chtbsearch]');
+    if (tog && vis0(tog)) { tog.click(); const go = () => { const n = find(); if (n && vis0(n)) { n.focus(); n.select?.(); return true; } return false; }; if (!go()) setTimeout(go, 30); log('key:search-chats'); return; }
+    const row = el?.querySelector('.pane-list .ch-row.cur') || listRows(w.id)[0];
+    if (row && vis0(row)) { row.focus({ preventScroll: true }); log('key:ai-chats'); return; }
+    (vis0(list) ? list : el)?.focus?.({ preventScroll: true }); log('key:ai-chats');
+  }
+  // ⌥M: the human chats column's app; with the keyboard in it already: the field it marks (data-wz-key), if any.
+  function humanColumnKey() {
+    const w = humanCol();
+    if (!w) { const a = twinSlot(); if (a) { openApp(a); log('key:human-chats-app'); } else toast('💬', 'Install Messenger to use ' + MOD + 'M', 1800); return; }
+    const el = winEl(w.id), frame = el?.querySelector('iframe');
+    if (focused()?.id === w.id) {
+      let doc = null; try { doc = frame?.contentDocument; } catch (_) {}
+      const mark = doc && [...doc.querySelectorAll('[data-wz-key]')].find(n => vis0(n) && !n.disabled && n.matches('input,textarea,[contenteditable="true"],[role="searchbox"],[role="textbox"],[type="search"]'));
+      if (mark) { mark.focus(); try { mark.select?.(); } catch (_) {} log('key:human-chats-field'); return; }
+    }
+    twinFocus(w.id); try { frame?.focus(); frame?.contentWindow?.focus(); } catch (_) {}
+    log('key:human-chats');
+  }
   function onKey(e, fromFrame = false) {
     // macOS word jumps belong to the field/app, even with an empty composer or a sheet open.
     // Yield before layout, picker and window-manager dispatch; shifted arrows keep their distinct controls.
@@ -146,7 +177,11 @@ window.WizCore.desktopParts.pickany = function ({ $, C, chanPost, CHATS, chatsUp
     // ⌥L Dark ⇄ Light (Miguel: L for light; ⌥H J K L window moves retired, ⌥[ ] step windows): the same skin's light or dark twin (Dark ⇄ Light, Landscapes Dark ⇄ Landscapes Light).
     // Two dials (wizard-ux issue 2147, switch wizard/desktop-dials): with a side pinned, ⌥L / ⌥R fold that side to its rail
     // and back; Dark ⇄ Light and refresh then move to ⌥⇧L / ⌥⇧R (unpinned, both keep their meaning).
-    const pinned = alt && (code === 'KeyL' || code === 'KeyR') ? document.documentElement?.dataset?.pinned || '' : '';
+    // Keys refresh (wizard-ux issue 2227, switch wizard/desktop-keys-refresh): ⌥L is always Dark ⇄ Light and ⌥R always
+    // refresh; folding a column moves to ⌥⇧I (AI chats) / ⌥⇧M (human chats), the letters that focus each column.
+    const v2 = (typeof keysV2 === 'function' && !!keysV2());
+    if (v2 && alt && shift && (code === 'KeyI' || code === 'KeyM')) return hit(() => { if (!e.repeat && !desktopVars.twinFold?.(code === 'KeyI' ? 'left' : 'right')) toast('◫', 'Fold is for pinned chat columns', 1400); });
+    const pinned = !v2 && alt && (code === 'KeyL' || code === 'KeyR') ? document.documentElement?.dataset?.pinned || '' : '';
     const pinKey = !!pinned && (pinned === 'both' || pinned === (code === 'KeyL' ? 'ai' : 'messenger'));
     if (pinKey && !shift) return hit(() => { if (!e.repeat) desktopVars.twinFold?.(code === 'KeyL' ? 'left' : 'right'); });
     if (pinKey && shift) return hit(() => { if (!e.repeat) code === 'KeyL' ? flipLight() : reloadCurrent(); });
@@ -162,10 +197,15 @@ window.WizCore.desktopParts.pickany = function ({ $, C, chanPost, CHATS, chatsUp
 
     // ⌥X Resolve this: an open notification goes to the agent to stop these or fix the cause.
     if (alt && !shift && code === 'KeyX') return hit(() => { if (!e.repeat) chatAct('resolve', 'X'); });
+    // ⌥E Archive, ⌥B Snooze the open chat (Gmail's e / b; switch wizard/desktop-keys-refresh).
+    // On a Mac, in an editable text field ⌥E / ⌥B type é / ∫: the field keeps them there.
+    if (v2 && alt && !shift && (code === 'KeyE' || code === 'KeyB') && !(IS_MAC && (f => textField(f) && !f.readOnly)(keyField(e)))) return hit(() => { if (!e.repeat) chatAct(code === 'KeyE' ? 'done' : 'snooze', code === 'KeyE' ? 'E' : 'B'); });
     function chatAct(act, keyName) {
-      const f0 = focused(), f = f0?.app === 'chats' ? f0 : (globalThis.WosSkinHost?.panelMode ? panelWins() : desktopVars.ws[desktopVars.cur].wins.map(id => desktopVars.W[id])).find(mainChats);
+      // (keys refresh: the Chats window the keyboard is in, else the AI chats column unless it is folded to its rail)
+      const f0 = focused(), col = (typeof keysV2 === 'function' && !!keysV2()) && aiCol(true);
+      const f = f0?.app === 'chats' ? f0 : col || (globalThis.WosSkinHost?.panelMode ? panelWins() : desktopVars.ws[desktopVars.cur].wins.map(id => desktopVars.W[id])).find(mainChats);
       const name = act === 'done' ? 'Archive' : act === 'resolve' ? 'Resolve this' : 'Snooze';
-      if ((desktopVars.homeOpen && !(globalThis.WosSkinHost?.panelMode && panelHas(f?.id))) || !f?.thread || (f.thread === '__new__' && !CHATS.notifOpen?.(f.id))) return toast('✓', `Open a chat first, then ${MOD}${keyName} = ${name}`, 1800);
+      if ((desktopVars.homeOpen && !(globalThis.WosSkinHost?.panelMode && panelHas(f?.id)) && !(col && f === col)) || !f?.thread || (f.thread === '__new__' && !CHATS.notifOpen?.(f.id))) return toast('✓', `Open a chat first, then ${MOD}${keyName} = ${name}`, 1800);
       if (!winEl(f.id)?.querySelector(`[data-chact="${act}"]`)) return toast('◷', act === 'resolve' ? 'Resolve this is for an open notification' : `${name} appears once the reply is in`, 1800);
       CHATS.threadAct(f.id, f.thread, act, { source: 'owner-key' });
     }
@@ -174,7 +214,9 @@ window.WizCore.desktopParts.pickany = function ({ $, C, chanPost, CHATS, chatsUp
     if (alt && !shift && (code === 'KeyS' || code === 'KeyC' || code === 'KeyD')) return hit(() => {
       if (e.repeat) return;
       if (code === 'KeyD') { // in Chats, dictation always lands in the open chat's message box, even from the list
-        const f = focused(), ta = !desktopVars.homeOpen && mainChats(f) && f.thread && winEl(f.id)?.querySelector('.pane-main textarea');
+        // Keys refresh: not typing anywhere, it lands in the AI chats column (its open chat, else a new chat there).
+        const col = v2 && !textField(keyField(e)) && aiCol(); if (col) twinFocus(col.id); if (col && !col.thread) { CHATS.openNewDraft(col.id, ''); syncChatsPane(col.id); }
+        const f = col || focused(), ta = (col || !desktopVars.homeOpen) && mainChats(f) && f.thread && winEl(f.id)?.querySelector('.pane-main textarea');
         if (ta && VOICE.state === 'idle' && document.activeElement !== ta) { ta.focus({ preventScroll: true }); fields().refresh?.(); }
         return dictate();
       }
@@ -192,7 +234,7 @@ window.WizCore.desktopParts.pickany = function ({ $, C, chanPost, CHATS, chatsUp
     if (!pal.hidden) {
       // ⌘K's palette owns the keyboard while open. The app selector lets the window manager's ⌥ chords
       // through (⌥Enter, ⌥1…9, ⌥[ ], ⌥W…), stepping aside first, so a fresh desktop never traps them.
-      if (desktopVars.palMode !== 'apps' || !alt || !/^(Digit[1-9]|Key[GIWFLNTVPZ]|Slash|Comma|Minus|Equal|Bracket(Left|Right))$/.test(code)) return;
+      if (desktopVars.palMode !== 'apps' || !alt || !/^(Digit[1-9]|Key[GIWFLNTVPZEBM]|Slash|Comma|Minus|Equal|Bracket(Left|Right))$/.test(code)) return;
       closePalette({ restore: false });
       queueMicrotask(() => { const a = document.activeElement; if (!a || a === document.body || !a.getClientRects().length) restFocus(); });
     }
@@ -221,6 +263,11 @@ window.WizCore.desktopParts.pickany = function ({ $, C, chanPost, CHATS, chatsUp
       else if (target.kind === 'new') newDesktop();
       else { desktopVars.lastWs = desktopVars.cur; goWs(target.index); }
     });
+    // Keys refresh (switch wizard/desktop-keys-refresh): ⌥I = the AI chats column (its list; again: search), ⌥M = the
+    // human chats column (its app; again: the field the app marks), ⌥F on a column = its full width.
+    if (v2 && !shift && code === 'KeyI' && aiCol()) return hit(() => { if (!e.repeat) aiColumnKey(); });
+    if (v2 && !shift && code === 'KeyM') return hit(() => { if (!e.repeat) humanColumnKey(); });
+    if (v2 && !shift && code === 'KeyF' && colSide(focused())) return hit(() => { if (!e.repeat) twinFull(colSide(focused())); });
     // ⌥I: the chat list; again (list already in front): search chats and messages.
     if (code === 'KeyI') return hit(() => {
       const f = focused(), s = !desktopVars.homeOpen && f?.app === 'chats' && !f.thread && winEl(f.id)?.querySelector('[data-chsearch]');

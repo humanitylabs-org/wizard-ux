@@ -9,7 +9,7 @@
 'use strict';
 window.WizCore = window.WizCore || {};
 window.WizCore.desktopParts = window.WizCore.desktopParts || {};
-window.WizCore.desktopParts.keys = function ({ $, $$, C, CHATS, closedWins, closeWin, closeWorkflow, cogLate, desktopVars, dictate, esc, escapeBack, focused, focusWin, hudBack, IS_MAC, listWin, mainChats, MOD, nativeDesktop, nextStop, panelEsc, panelWin, readyRows, replayTour, resizable, spotLive, syncChatsPane, talk, toggleMono, twinBack, VOICE, winEl, wsOf }) {
+window.WizCore.desktopParts.keys = function ({ $, $$, C, CHATS, closedWins, closeWin, closeWorkflow, cogLate, desktopVars, dictate, esc, escapeBack, focused, focusWin, hudBack, IS_MAC, listWin, mainChats, MOD, nativeDesktop, nextStop, panelEsc, panelWin, readyRows, replayTour, resizable, spotLive, syncChatsPane, talk, toggleMono, twinBack, VOICE, winEl, wsOf, keysV2 = () => false, twin, twinShown, twinOn }) {
   function dirFocus(dx, dy) {
     const d = desktopVars.ws[desktopVars.cur]; if (d.wins.length < 2) return;
     const me = winEl(d.focus)?.getBoundingClientRect(); if (!me) return;
@@ -99,11 +99,19 @@ window.WizCore.desktopParts.keys = function ({ $, $$, C, CHATS, closedWins, clos
     // Every key is a small chip on the thing it acts on (Miguel, 27 Oct 2026: no boxes to read). Only the four
     // Speak keys carry a word, since their buttons don't say what they do. The lists above name each chip for
     // screen readers.
-    const NAMES = Object.fromEntries([...SPEAK, ...TYPE, ...READY, ...GO, ...WIN].map(([k, n]) => [k, n]));
+    // The keys refresh (wizard-ux issue 2227, switch wizard/desktop-keys-refresh) adds the two Chats + Messenger columns.
+    const COLS = [['M', 'Human chats', 'The Messenger column; again: its search'], ['E', 'Archive', 'The open chat'], ['B', 'Snooze', 'The open chat'], ['⇧I', 'Fold AI chats', ''], ['⇧M', 'Fold human chats', '']];
+    const NAMES = Object.fromEntries([...SPEAK, ...TYPE, ...READY, ...GO, ...WIN, ...COLS].map(([k, n]) => [k, n]));
+    // Where the dock sits (html[data-dock], switch wizard/desktop-dials): with the keys refresh on, a dock control's chip goes
+    // on the side of it that faces the screen (top dock: below, bottom: above, left: right, right: left).
+    const dockEdge = n => { try { if (!(typeof keysV2 === 'function' && !!keysV2()) || !n?.closest?.('#bar .bar-l')) return ''; const d = document.documentElement.dataset.dock || 'top'; return ['bottom', 'left', 'right'].includes(d) ? d : ''; } catch (_) { return ''; } };
     // opt.frame: n sits inside that same-origin app frame (its box is moved by the frame's offset and hit-tested in the
     // frame's own page); opt.app: an app's own ⌥ key (data-wz-key, named by the app); opt.free: a spot the layout knows is
     // empty (no hit test).
     function chip(n, label, at = 'below', word = '', opt = null) {
+      const edge = at === 'below' ? dockEdge(n) : ''; if (edge) at = { bottom: 'above', left: 'right', right: 'left' }[edge];
+      // Keys refresh: chips are bare keycaps; the only words left are the legend's (its names stay for screen readers).
+      if (word && !opt?.app && !(at && typeof at === 'object') && (() => { try { return (typeof keysV2 === 'function' && !!keysV2()); } catch (_) { return false; } })()) { if (!NAMES[label]) NAMES[label] = word; word = ''; }
       const f = opt?.frame || null, fr = f ? f.getBoundingClientRect() : null, r0 = n.getBoundingClientRect();
       const ox = fr ? fr.left + (f.clientLeft || 0) : 0, oy = fr ? fr.top + (f.clientTop || 0) : 0;
       const r = fr ? { left: r0.left + ox, right: r0.right + ox, top: r0.top + oy, bottom: r0.bottom + oy, width: r0.width, height: r0.height } : r0;
@@ -131,15 +139,20 @@ window.WizCore.desktopParts.keys = function ({ $, $$, C, CHATS, closedWins, clos
       if (at === 'tr') { x = r.right - Math.round(w * .55); y = r.top - Math.round(h * .45); }   // … its top-right corner
       if (at === 'bl') { x = r.left - Math.round(w * .45); y = r.bottom - Math.round(h * .55); } // … its bottom-left corner
       if (at === 'right') { x = r.right + 3; y = r.top + r.height / 2 - h / 2; }                // just right of it (a small chevron)
+      if (at === 'left') { x = r.left - w - 3; y = r.top + r.height / 2 - h / 2; }               // just left of it (a right-hand dock)
       if (at === 'right-up') { x = r.right + 3; y = r.top + r.height / 2 - h - 3; }            // … two keys on it: the upper one
       if (at === 'right-dn') { x = r.right + 3; y = r.top + r.height / 2 + 3; }                // … and the lower one (clear of the stepping margin)
       if (at === 'mid') { x = r.left + r.width / 2 - w / 2; y = r.top + r.height / 2 - h / 2; }  // on its middle (a thin grip)
       if (at === 'bottom-in') { x = r.left + r.width / 2 - w / 2; y = r.bottom - h - 6; }
       if (at && typeof at === 'object') { x = at.x - w; y = at.y; at.x = x - 6; } // Speak words: one row, right to left, ending under the last speak button
       x = Math.round(Math.max(4, Math.min(innerWidth - w - 4, x))); y = Math.round(Math.max(4, y));
-      // Never on top of another chip: step down until clear.
-      const taken = [...el.querySelectorAll('.kh-chip')].filter(o => o !== c).map(o => o.getBoundingClientRect());
-      for (let k = 0; k < 8 && taken.some(o => x < o.right + 2 && x + w > o.left - 2 && y < o.bottom + 2 && y + h > o.top - 2); k++) y += h + 3;
+      const v2 = (typeof keysV2 === 'function' && !!keysV2()); if (v2) y = Math.round(Math.min(innerHeight - h - 4, y)); // (keys refresh: never off the bottom)
+      // Never on top of another chip: step down until clear (keys refresh: away from the dock, and off any legend).
+      // (keys refresh: measured from where each was put, not its box mid-way through its pop-in animation, which is smaller)
+      const at0 = o => { const l = parseFloat(o.style.left), t = parseFloat(o.style.top); return Number.isFinite(l) && Number.isFinite(t) ? { left: l, top: t, right: l + o.offsetWidth, bottom: t + o.offsetHeight } : o.getBoundingClientRect(); };
+      const taken = [...el.querySelectorAll(v2 ? '.kh-chip, .kh-legend' : '.kh-chip')].filter(o => o !== c).map(o => v2 ? at0(o) : o.getBoundingClientRect());
+      const [sx, sy] = !v2 ? [0, h + 3] : edge === 'left' ? [w + 3, 0] : edge === 'right' ? [-(w + 3), 0] : edge === 'bottom' || y + h + 3 > innerHeight - 4 ? [0, -(h + 3)] : [0, h + 3];
+      for (let k = 0; k < 8 && taken.some(o => x < o.right + 2 && x + w > o.left - 2 && y < o.bottom + 2 && y + h > o.top - 2); k++) { x += sx; y += sy; }
       c.style.left = x + 'px'; c.style.top = y + 'px';
       return c;
     }
@@ -164,13 +177,18 @@ window.WizCore.desktopParts.keys = function ({ $, $$, C, CHATS, closedWins, clos
       // Their own chip on a second row under the neighbour's key, so it reads as "either 2 or ]", not one combo.
       if (vis(stepL)) chip(stepL, '['); if (vis(stepR)) chip(stepR, ']');
       // Home: ↓ on the Ready count (Miguel's skins) or the first unread row (stock Home): ⌥↓ opens it from here.
-      if (desktopVars.homeOpen) { const r = $('#desktopHome [data-home-act="ready"]') || $('#desktopHome .home-card .home-row'); if (vis(r)) chip(r, '↓', 'inside'); }
+      // (keys refresh in the Chats + Messenger view: ⌥↓ opens Ready in the AI chats column; its chip is placed with that column's)
+      if (desktopVars.homeOpen && !((typeof keysV2 === 'function' && !!keysV2()) && twinOn() && twinShown(twin.left))) { const r = $('#desktopHome [data-home-act="ready"]') || $('#desktopHome .home-card .home-row'); if (vis(r)) chip(r, '↓', 'inside'); }
       // [ ] on the desktops either side of this one (they wrap), under their numbers.
       // While recording: the same key again sends, Esc cancels, right on the pill.
       if (VOICE.state !== 'idle') { const send = $('#voiceSend'), cancel = $('#voiceCancel'); if (vis(send)) chip(send, ($('#voiceKey')?.textContent || '').replace(MOD, '') || 'S'); if (vis(cancel)) chip(cancel, 'Esc'); }
-      const f = !desktopVars.homeOpen && focused(), d = desktopVars.ws[desktopVars.cur];
+      // Keys refresh (switch wizard/desktop-keys-refresh): the Chats + Messenger columns are on screen over Home too.
+      const v2 = (typeof keysV2 === 'function' && !!keysV2()), colOf = w => !v2 || !w || !twinOn() || !twinShown(w.id) ? '' : w.id === twin.left ? 'left' : w.id === twin.right ? 'right' : '';
+      const f0 = focused(), f = (!desktopVars.homeOpen || colOf(f0)) && f0, d = desktopVars.ws[desktopVars.cur];
+      const col = v2 && twinOn() && twinShown(twin.left) && desktopVars.W[twin.left]?.app === 'chats' && !winEl(twin.left)?.classList.contains('twin-fold') ? desktopVars.W[twin.left] : null;
       // Chats: ↓ sits on the Ready chat it opens next; X on Resolve; ↵ on Send; / on search; N on New chat.
-      const cw = !desktopVars.homeOpen && (f?.app === 'chats' ? f : d.wins.map(x => desktopVars.W[x]).find(mainChats));
+      // (keys refresh: in the Chats + Messenger view that is always the AI chats column, where ⌥↓ ⌥N ⌥X ⌥E ⌥B act)
+      const cw = col || !desktopVars.homeOpen && (f?.app === 'chats' ? f : d.wins.map(x => desktopVars.W[x]).find(mainChats));
       if (cw) {
         const wel = winEl(cw.id), rows = readyRows(cw.id), i = cw === f ? rows.findIndex(r => (r.dataset.chopen || 'n:' + r.dataset.chnotif) === (cw.thread === '__new__' && CHATS.notifOpen?.(cw.id) ? 'n:' + CHATS.notifOpen(cw.id) : cw.thread)) : -1;
         const next = rows.length && (i < 0 ? rows[0] : rows[(i + 1) % rows.length]);
@@ -183,23 +201,41 @@ window.WizCore.desktopParts.keys = function ({ $, $$, C, CHATS, closedWins, clos
           const pl = wel.querySelector('.pane-list');
           if (!lr || (nr.top >= lr.top && nr.bottom <= lr.bottom - 4)) chip(next, '↓', 'inside'); else if (!(vis(head) && chip(head, '↓', 'inside')) && pl) chip(pl, '↓', 'bottom-in');
         }
-        if (cw === f) {
-          // Resolve's key follows its button; Archive and Snooze have no standard-desktop key.
-          if (f.thread && (f.thread !== '__new__' || CHATS.notifOpen?.(f.id))) for (const [q, l, word] of [['[data-chact="resolve"]', 'X', 'Resolve']]) {
-            const on = [...wel.querySelectorAll(q)].filter(vis).map(n => chip(n, l, 'above')).some(Boolean);
-            const head = wel.querySelector('.pane-main .ch-head');
-            if (!on && wel.querySelector(q) && vis(head)) chip(head, l, l === '→' ? 'inside' : 'inside-2', word);
+        // (keys refresh: a chat open in the narrow column hides its list; ↓ then sits on that chat's row on Home, if shown)
+        else if (cw === col && next?.dataset?.chopen && desktopVars.homeOpen) { const h = $(`#desktopHome .home-row[data-thread="${CSS.escape(next.dataset.chopen)}"]`); if (vis(h)) chip(h, '↓', 'inside'); }
+        if (cw === f || cw === col) {
+          // Resolve's key follows its button; Archive and Snooze have no standard-desktop key (keys refresh: ⌥E, ⌥B).
+          // (keys refresh: they act on the Chats window the keyboard is in, else the AI chats column unless folded: chips there)
+          const aw = col && f?.app === 'chats' && f !== col ? f : cw === col && winEl(col.id)?.classList.contains('twin-fold') ? null : cw, ael = aw && winEl(aw.id);
+          const acts = [['[data-chact="resolve"]', 'X', 'Resolve'], ...(v2 ? [['[data-chact="done"]', 'E', 'Archive'], ['[data-chact="snooze"]', 'B', 'Snooze']] : [])];
+          if (ael && aw.thread && (aw.thread !== '__new__' || CHATS.notifOpen?.(aw.id))) for (const [q, l, word] of acts) {
+            const on = [...ael.querySelectorAll(q)].filter(vis).map(n => chip(n, l, 'above')).some(Boolean);
+            const head = ael.querySelector('.pane-main .ch-head');
+            if (!on && l === 'X' && ael.querySelector(q) && vis(head)) chip(head, l, l === '→' ? 'inside' : 'inside-2', word);
           }
-          const send = wel.querySelector('.pane-main .ch-send'); if (f.thread && vis(send)) chip(send, '↵', 'start');
+          const send = wel.querySelector('.pane-main .ch-send'); if (cw === f && f.thread && vis(send)) chip(send, '↵', 'start');
           // ⌥I opens the chat list; pressed again it searches chats and messages.
           const srch = wel.querySelector('[data-chsearch]'); if (vis(srch) && document.activeElement !== srch) chip(srch, 'I', 'inside');
+          // (keys refresh: a chat open in the column hides its list; ⌥I goes back to it, so I sits on its Back)
+          else if (cw === col && !vis(srch) && vis(wel.querySelector('.pane-list [data-chtbsearch]'))) chip(wel.querySelector('.pane-list [data-chtbsearch]'), 'I', 'tl');
+          else if (cw === col && !vis(srch)) { const back = wel.querySelector('.pane-main .ch-back'); if (!(vis(back) && chip(back, 'I', 'tl'))) { const t = wel.querySelector('.wbar .t'); if (vis(t)) chip(t, 'I', 'tl'); } }
         }
         // N on this desk's New chat button: ⌥N starts the new chat there, even from the app beside it.
         const fab = wel.querySelector('.pane-list [data-chfab]'); if (vis(fab)) chip(fab, 'N', 'corner');
+        else if (cw === col) { const t = wel.querySelector('.wbar .t'); if (vis(t)) chip(t, 'N', 'tl', 'New chat'); }
       }
       // No Chats on this desk: N with its word on the right edge of the window in front, where the chat opens.
       // (not when the view puts N on its own New chat button: the AI apps view's sidebar)
       else if (f && f.app !== 'chats' && !(window.WosSkinHost?.keyChips?.() || []).some(c => c.key === 'N')) { const b = winEl(f.id)?.querySelector('.wbody'); if (vis(b)) chip(b, 'N', 'inside', 'New chat'); }
+      // Keys refresh: each column's own keys, focused or not: ⌥I / ⌥M on its title (above), F on ⤢ (it acts on the column
+      // the keyboard is in), ⇧I / ⇧M on its fold. A folded column is a rail: its key on the rail.
+      if (v2 && twinOn()) for (const side of ['left', 'right']) {
+        const id = twin[side], wel = id && twinShown(id) && winEl(id); if (!wel || wel.hidden) continue;
+        const key = side === 'left' ? 'I' : 'M', folded = wel.classList.contains('twin-fold');
+        if (side === 'right' || folded) { const t = wel.querySelector('.wbar .t') || wel.querySelector('.wbar'); if (vis(t)) chip(t, key, folded ? 'right' : 'tl'); }
+        const fold = wel.querySelector('.wbar [data-wact="twin-fold"]'); if (vis(fold)) chip(fold, '⇧' + key, 'tl');
+        const full = wel.querySelector('.wbar [data-wact="twin-full"]'); if (f?.id === id && vis(full)) chip(full, 'F', 'tl');
+      }
       // Heads-up chat: P on the float button, or (floating) on Back to desktop 1.
       if (desktopVars.hud && desktopVars.W[desktopVars.hud.id]) { const n = winEl(desktopVars.hud.id)?.querySelector('.wbar [data-wact="hud-home"]'); if (vis(n)) chip(n, 'P'); }
       else {
@@ -212,7 +248,7 @@ window.WizCore.desktopParts.keys = function ({ $, $$, C, CHATS, closedWins, clos
         for (const [q, l] of [['[data-wact="mono"]', 'F'], ['[data-wact="close"]', 'W'], ['[data-wact="reload"]', 'R']]) { const n = wel?.querySelector(`.wbar ${q}`); if (vis(n)) chip(n, l); }
         // ⇧W under W once something was closed; = − on the edge the window shares with its neighbour.
         if (closedWins.some(c => !desktopVars.W[c.w.id])) { const n = wel?.querySelector('.wbar [data-wact="close"]'); if (vis(n)) chip(n, '⇧W', 'below', 'Reopen'); }
-        if (desktopVars.hud?.id !== f.id && resizable(d)) { const b = wel?.querySelector('.wbody'), side = d.wins[0] === f.id ? 'inside' : 'inside-l'; if (vis(b)) { chip(b, '=', side, 'Wider'); chip(b, '−', side, 'Narrower'); } }
+        if (desktopVars.hud?.id !== f.id && !colOf(f) && resizable(d)) { const b = wel?.querySelector('.wbody'), side = d.wins[0] === f.id ? 'inside' : 'inside-l'; if (vis(b)) { chip(b, '=', side, 'Wider'); chip(b, '−', side, 'Narrower'); } }
       }
       // No window in front (Home, empty desk): ⇧W Reopen sits on the new-desktop +.
       if (!f && closedWins.some(c => !desktopVars.W[c.w.id])) { const n = $('#wsList [data-newdesk]'); if (vis(n)) chip(n, '⇧W', 'below', 'Reopen'); }
@@ -237,14 +273,23 @@ window.WizCore.desktopParts.keys = function ({ $, $$, C, CHATS, closedWins, clos
         .map(([q, l, w]) => [$(q), l, w]).filter(([n]) => vis(n)).sort((x, y) => x[0].getBoundingClientRect().left - y[0].getBoundingClientRect().left);
       // Speak keys: the letter under each button like every bar key, and their meaning as one line inside the bar,
       // just left of them, so nothing covers a window. Too narrow for that: the words drop under the buttons.
-      if (speak.length) {
+      // (keys refresh: the line is there without speak buttons too, saying G, instead of a box over the desk)
+      if (speak.length || (v2 && $('#bar'))) {
         speak.forEach(([n, l]) => chip(n, l));
         const sb = $('#searchBtn'), bar = $('#bar')?.getBoundingClientRect(), wl = $('#wsList')?.getBoundingClientRect();
-        const end = (vis(sb) ? sb : speak[0][0]).getBoundingClientRect().left - 10, min = (wl?.right || 0) + 12;
+        const end = (vis(sb) ? sb : speak[0]?.[0] || $('#bar .bar-r')).getBoundingClientRect().left - 10;
+        // Keys refresh: the dock may have left the top bar (bottom, left or right): the line then has the bar to itself; a
+        // bar too narrow for the words gets short ones, then keycaps only, never a line over a window.
+        const inBar = r => !!r && !!bar && r.top < bar.bottom && r.bottom > bar.top && r.right < end;
+        const min = (v2 ? (inBar(wl) ? wl.right : bar ? bar.left : 0) : (wl?.right || 0)) + 12;
+        const SHORT = { G: 'Pick', S: 'Talk', V: 'Voice', C: 'Computer', D: 'Dictate' };
         const leg = document.createElement('div'); leg.className = 'kh-legend';
-        leg.innerHTML = [['G', 'Pick anything'], ...speak.map(([, l, w]) => [l, w])].map(([l, w]) => `<span><kbd>${esc(l)}</kbd>${esc(w)}</span>`).join(''); el.appendChild(leg);
+        const words = [['G', 'Pick anything'], ...speak.map(([, l, w]) => [l, w])], paint = form => { leg.innerHTML = words.map(([l, w]) => `<span><kbd>${esc(l)}</kbd>${form === 'keys' ? '' : esc(form === 'short' ? SHORT[l] || w : w)}</span>`).join(''); };
+        paint('long'); el.appendChild(leg);
+        if (v2 && bar) for (const form of ['short', 'keys']) { if (end - leg.offsetWidth >= min) break; paint(form); }
         const lw = leg.offsetWidth, lh = leg.offsetHeight;
         if (bar && end - lw >= min) { leg.style.left = Math.round(end - lw) + 'px'; leg.style.top = Math.round(bar.top + (bar.height - lh) / 2) + 'px'; leg.classList.add('in-bar'); }
+        else if (!speak.length) leg.remove();
         else { const last = speak[speak.length - 1][0].getBoundingClientRect(); leg.style.left = Math.round(Math.max(4, last.right - lw)) + 'px'; leg.style.top = Math.round(last.bottom + 24) + 'px'; }
       }
       // One quiet line for the keys that have no single place: pick anything, keep this open.

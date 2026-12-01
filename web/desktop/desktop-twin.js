@@ -20,7 +20,7 @@
 'use strict';
 window.WizCore = window.WizCore || {};
 window.WizCore.desktopParts = window.WizCore.desktopParts || {};
-window.WizCore.desktopParts.twin = function ({ $$, APP, APPS, appOf, CHATS, desktopVars, esc, ico, mountWin, render, save, stage, toast, twin, twinOn, twinSides, uid, winTitle }) {
+window.WizCore.desktopParts.twin = function ({ $$, APP, APPS, appOf, CHATS, desktopVars, esc, ico, mountWin, render, save, stage, toast, twin, twinOn, twinSides, uid, winTitle, keysV2 = () => false }) {
   let focusInside, framePage, openApp, syncChatsPane; // late-bound: desktop.js declares these after the call, see bindLate
   const TWIN_SIDES = ['left', 'right'];
   /* The two dials (wizard-ux issue 2147, switch wizard/desktop-dials; core/experience.js marks html[data-pinned]): the
@@ -80,7 +80,7 @@ window.WizCore.desktopParts.twin = function ({ $$, APP, APPS, appOf, CHATS, desk
     twin.full = twin.full === side ? '' : side; twin.open[side] = true;
     save(); render(); setTimeout(() => focusInside(twin[side]), 30); return true;
   }
-  // ⌥L / ⌥R and the rail's button: fold a pinned side to its rail, or open it again at its kept width (true when it did).
+  // ⌥L / ⌥R (⌥⇧I / ⌥⇧M with wizard/desktop-keys-refresh) and the rail's button: fold a pinned side to its rail, or open it again at its kept width (true when it did).
   function twinFold(side) {
     if (!twinOn() || !dials() || !TWIN_SIDES.includes(side) || !pinnedSide(side) || !desktopVars.W[twin[side]]) return false;
     twin.fold = twin.fold || { left: false, right: false };
@@ -135,10 +135,12 @@ window.WizCore.desktopParts.twin = function ({ $$, APP, APPS, appOf, CHATS, desk
   const TWIN_SHRINK_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>';
   const TWIN_FOLD_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16M20 4v16M9 12h6"/></svg>';
   function twinBar(w, a) {
-    const side = twinSideOf(w.id), full = twin.full === side, key = side === 'left' ? 'L' : 'R';
-    const fold = dials() ? `<button data-wact="twin-fold" title="${twinFolds()[side] ? 'Open' : 'Fold'} (⌥${key})" aria-label="${twinFolds()[side] ? 'Open the column' : 'Fold to a rail'}" aria-keyshortcuts="Alt+${key}" aria-pressed="${!!twinFolds()[side]}">${TWIN_FOLD_ICON}</button>` : '';
-    return `<div class="wbar twin-bar">${w.app === 'chats' ? window.WosAgents.titlebar(w.agent || '', 'ic', 't') : `${ico('span', 'ic', a)}<span class="t">${esc(winTitle(w))}</span>`}${fold}
-      <button data-wact="twin-full" title="${full ? 'Back to the column (Esc)' : 'Full width'}" aria-label="${full ? 'Back to the column' : 'Full width'}" aria-pressed="${full}">${full ? TWIN_SHRINK_ICON : TWIN_FULL_ICON}</button></div>`;
+    // Keys refresh (wizard-ux issue 2227, switch wizard/desktop-keys-refresh): fold is ⌥⇧I / ⌥⇧M, full width ⌥F.
+    const v2 = (typeof keysV2 === 'function' && !!keysV2()), side = twinSideOf(w.id), full = twin.full === side, key = v2 ? (side === 'left' ? '⇧I' : '⇧M') : side === 'left' ? 'L' : 'R';
+    const fold = dials() ? `<button data-wact="twin-fold" title="${twinFolds()[side] ? 'Open' : 'Fold'} (⌥${key})" aria-label="${twinFolds()[side] ? 'Open the column' : 'Fold to a rail'}" aria-keyshortcuts="Alt+${key.replace('⇧', 'Shift+')}" aria-pressed="${!!twinFolds()[side]}">${TWIN_FOLD_ICON}</button>` : '';
+    const fk = v2 ? ' (⌥F)' : '', fka = v2 ? ' aria-keyshortcuts="Alt+F"' : '';
+    return `<div class="wbar twin-bar"${v2 ? ` title="${side === 'left' ? 'AI chats (⌥I)' : 'Human chats (⌥M)'}"` : ''}>${w.app === 'chats' ? window.WosAgents.titlebar(w.agent || '', 'ic', 't') : `${ico('span', 'ic', a)}<span class="t">${esc(winTitle(w))}</span>`}${fold}
+      <button data-wact="twin-full" title="${full ? 'Back to the column (Esc)' : 'Full width'}${fk}" aria-label="${full ? 'Back to the column' : 'Full width'}"${fka} aria-pressed="${full}">${full ? TWIN_SHRINK_ICON : TWIN_FULL_ICON}</button></div>`;
   }
   /* Column widths: phone width to start, each widened by dragging its inner edge, kept on this device. The desk between
    * keeps at least TWIN_MID px; on a narrower desktop (a split screen, a small window) both columns shrink together, to
@@ -270,6 +272,9 @@ window.WizCore.desktopParts.twin = function ({ $$, APP, APPS, appOf, CHATS, desk
     if (!on) { twinDrop('left'); twinDrop('right'); twin.open = { left: false, right: false }; twin.full = ''; twinAsked = ''; document.getElementById('twinLayer')?.replaceChildren(); }
     save(); render();
   }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks', 'data-desk-view'] });
+  // The keys switch (wizard/desktop-keys-refresh) went on or off: the title bars show the keys that now apply.
+  let twinKeys = (typeof keysV2 === 'function' && !!keysV2());
+  new MutationObserver(() => { const k = (typeof keysV2 === 'function' && !!keysV2()); if (k === twinKeys) return; twinKeys = k; if (twinOn()) render(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] });
   // The pinned-chats dial moved while columns stay on (AI chats ⇄ Messenger ⇄ both): the layout follows at once.
   let twinPins = document.documentElement.dataset.pinned || '';
   new MutationObserver(() => {

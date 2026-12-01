@@ -9,7 +9,7 @@
 'use strict';
 window.WizCore = window.WizCore || {};
 window.WizCore.desktopParts = window.WizCore.desktopParts || {};
-window.WizCore.desktopParts.lists = function ({ $$, APP, CHATS, desktopVars, feedSaved, findWin, focused, focusInside, focusWin, listWins, mainChats, newChat, openApp, openThread, panelWins, save, sidePanes, sideWin, stage, store, toast, twinHas, uid, winEl, winTitle }) {
+window.WizCore.desktopParts.lists = function ({ $$, APP, CHATS, desktopVars, feedSaved, findWin, focused, focusInside, focusWin, listWins, mainChats, newChat, openApp, openThread, panelWins, save, sidePanes, sideWin, stage, store, toast, twinHas, uid, winEl, winTitle, keysV2 = () => false, twin, twinShown }) {
   let log, panelForward, panelThreadLeft; // late-bound: desktop.js declares these after the call, see bindLate
   // A reload (an update's too) opens the channel feed the main column showed (wizard-ux issue 1339); Chats still decides
   // whether it holds (the switch on, the channel still there).
@@ -87,14 +87,19 @@ window.WizCore.desktopParts.lists = function ({ $$, APP, CHATS, desktopVars, fee
 
   function stepReady(dir, tries = 0) {
     let f = focused();
-    const atHome = desktopVars.homeOpen && !(globalThis.WosSkinHost?.panelMode && panelWins().some(mainChats)); // a Chats panel counts as open, over Home
+    // Keys refresh (wizard-ux issue 2227, switch wizard/desktop-keys-refresh): in the Chats + Messenger view Ready opens in
+    // the AI chats column, from anywhere (arriving from outside it starts at the top, like any arrival).
+    const col = (typeof keysV2 === 'function' && !!keysV2()) && twinShown(twin.left) && desktopVars.W[twin.left]?.app === 'chats' ? desktopVars.W[twin.left] : null;
+    // (a column folded to its rail opens first: focusWin unfolds it)
+    if (col) { const inCol = f?.id === col.id; f = col; if (!inCol && !tries) { focusWin(col.id, { scroll: false }); return setTimeout(() => stepReady(0, 1), 0); } }
+    const atHome = !col && desktopVars.homeOpen && !(globalThis.WosSkinHost?.panelMode && panelWins().some(mainChats)); // a Chats panel counts as open, over Home
     const fresh = tries > 0 || atHome || !mainChats(f); // arriving from elsewhere always starts at the top
-    if (atHome || !mainChats(f)) {
+    if (!col && (atHome || !mainChats(f))) {
       const w = (globalThis.WosSkinHost?.panelMode ? panelWins() : desktopVars.ws[desktopVars.cur].wins.map(x => desktopVars.W[x])).find(mainChats);
       if (w && !atHome) { focusWin(w.id); f = w; return setTimeout(() => stepReady(0, 1), 0); }
       if (!tries) { openApp(APP.wizard); return setTimeout(() => stepReady(0, 1), 80); }
     }
-    f = focused(); if (!f || f.app !== 'chats') return false;
+    f = col || focused(); if (!f || f.app !== 'chats') return false;
     const rows = readyRows(f.id);
     if (!rows.length) {
       const sec = winEl(f.id)?.querySelector('.pane-list [data-sectoggle="ready"][aria-expanded="false"]');

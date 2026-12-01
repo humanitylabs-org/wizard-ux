@@ -9,7 +9,7 @@
 'use strict';
 window.WizCore = window.WizCore || {};
 window.WizCore.desktopParts = window.WizCore.desktopParts || {};
-window.WizCore.desktopParts.resize = function ({ APP, appAt, appOf, C, CHATS, closeWin, desktopVars, esc, focused, hudHasFocus, ico, IS_MAC, LIVE, mainChats, MOD, newWin, OUTBOX, panelHas, panelWins, render, save, shownBeside, stage, store, toast, twinBar, twinFocus, twinHas, twinNew, twinOpenApp, twinShown, twinThread, winTitle, wsOf }) {
+window.WizCore.desktopParts.resize = function ({ APP, appAt, appOf, C, CHATS, closeWin, desktopVars, esc, focused, hudHasFocus, ico, IS_MAC, LIVE, mainChats, MOD, newWin, OUTBOX, panelHas, panelWins, render, save, shownBeside, stage, store, toast, twinBar, twinFocus, twinHas, twinNew, twinOpenApp, twinShown, twinThread, winTitle, wsOf, keysV2 = () => false }) {
   let clampN, closePalette, closeSettings, closeUsage, goHome, goWs, hostSettings, hudBar, hudFocus, layout, leaveHome, listW, log, paintBar, paintFocus, PANEL_BACK, panelBar, panelSnap, reloadable, setEl, syncChatsPane, toggleKeys; // late-bound: desktop.js declares these after the call, see bindLate
   function noteSpot() {
     if (desktopVars.spotQ) return; desktopVars.spotQ = true;
@@ -65,7 +65,8 @@ window.WizCore.desktopParts.resize = function ({ APP, appAt, appOf, C, CHATS, cl
     CHATS.markVisibleThreadsSeen();
   }
   function focusInside(id) {
-    if (desktopVars.homeOpen && !(globalThis.WosSkinHost?.panelMode && panelHas(id))) return;
+    // (wizard/desktop-keys-refresh: a Chats + Messenger column takes the keyboard over Home as well, wizard-ux issue 2227)
+    if (desktopVars.homeOpen && !(globalThis.WosSkinHost?.panelMode && panelHas(id)) && !((typeof keysV2 === 'function' && !!keysV2()) && twinShown(id))) return;
     const el = winEl(id); if (!el) return;
     const w = desktopVars.W[id];
     if (w.app === 'chats') {

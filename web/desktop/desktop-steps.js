@@ -9,7 +9,7 @@
 'use strict';
 window.WizCore = window.WizCore || {};
 window.WizCore.desktopParts = window.WizCore.desktopParts || {};
-window.WizCore.desktopParts.steps = function ({ $, $$, ago, APP, appOf, APPS, C, canLeave, CHATS, closeWin, desktopHost, desktopVars, dictate, emoOf, esc, focused, focusInside, focusWin, freshDesk, hudClose, hudDock, hudOn, ico, layout, listRows, listWin, LIVE, MOD, mountWin, moveWin, openApp, openChatsList, openThread, OUTBOX, panelBack, panelClose, panelWins, removeWin, render, save, stage, store, syncChatsPane, talk, toast, toggleMono, winEl, winTitle, wsEl }) {
+window.WizCore.desktopParts.steps = function ({ $, $$, ago, APP, appOf, APPS, C, canLeave, CHATS, closeWin, desktopHost, desktopVars, dictate, emoOf, esc, focused, focusInside, focusWin, freshDesk, hudClose, hudDock, hudOn, ico, layout, listRows, listWin, LIVE, MOD, mountWin, moveWin, openApp, openChatsList, openThread, OUTBOX, panelBack, panelClose, panelWins, removeWin, render, save, stage, store, syncChatsPane, talk, toast, toggleMono, winEl, winTitle, wsEl, keysV2 = () => false, twin, twinShown }) {
   let closePalette, closeSettings, closeUsage, LINKS, log, openPalette, openPicker, openSettings, paintUsage, settingsOver, toggleKeys, usageEl; // late-bound: desktop.js declares these after the call, see bindLate
   // ⌥[ / ⌥]: one step left or right along the bar, no wrapping (Miguel, 27 Oct 2026). Left of desktop 1 is Home;
   // nothing is left of Home and nothing right of the last desktop.
@@ -40,7 +40,15 @@ window.WizCore.desktopParts.steps = function ({ $, $$, ago, APP, appOf, APPS, C,
     $$('.pane-list .ch-row.kbd', el).forEach(x => x.classList.remove('kbd')); row.classList.add('kbd');
     row.focus({ preventScroll: true }); row.scrollIntoView({ block: 'nearest' }); return true;
   }
-  function deskStops() {
+  // Keys refresh (wizard-ux issue 2227, switch wizard/desktop-keys-refresh): the Chats + Messenger columns are stops too,
+  // by where they sit on screen: the AI chats column first, this desk's windows, then the human chats column.
+  const colStop = side => { const id = twin[side], el = id && winEl(id); return el && twinShown(id) && !el.hidden && !el.classList.contains('twin-fold') && (!twin.full || twin.full === side) ? id : null; };
+  function deskStops(cols = (typeof keysV2 === 'function' && !!keysV2())) {
+    if (cols) {
+      const l = colStop('left'), r = colStop('right'), side = id => twoSides(desktopVars.W[id]) ? [[id, 'list'], [id, 'thread']] : [[id, '']];
+      const mid = twin.full ? [] : deskStops(false);
+      return [...(l ? side(l) : []), ...mid, ...(r ? side(r) : [])];
+    }
     const d = desktopVars.ws[desktopVars.cur]; if (desktopVars.homeOpen || !d) return [];
     const mid = id => { const r = winEl(id).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
     const ids = d.mono ? d.wins.filter(id => winEl(id)) // full screen: the others are hidden; keep the tiling order
@@ -61,10 +69,12 @@ window.WizCore.desktopParts.steps = function ({ $, $$, ago, APP, appOf, APPS, C,
   }
   function stepWin(dir) {
     if (globalThis.WosSkinHost?.panelMode) return false; // no desks while a layout holds the panel
-    const st = !desktopVars.homeOpen && nextStop(dir); if (st) return goStop(st);
+    // (keys refresh, wizard/desktop-keys-refresh: the columns stay on screen over Home too)
+    const st = (!desktopVars.homeOpen || (typeof keysV2 === 'function' && !!keysV2())) && nextStop(dir); if (st) return goStop(st);
     const from = desktopVars.ws[desktopVars.cur], wasHome = desktopVars.homeOpen; stepDesk(dir); // by desk, not index: leaving an empty desk prunes it
     if (desktopVars.homeOpen || (desktopVars.ws[desktopVars.cur] === from && !wasHome)) return;
-    const stops = deskStops(); if (stops.length) goStop(stops[dir > 0 ? 0 : stops.length - 1]);
+    // Arriving on a desk lands on its own windows (a column is the same on every desk).
+    const stops = deskStops(false); if (stops.length) goStop(stops[dir > 0 ? 0 : stops.length - 1]);
   }
   const pinnedDesk = d => !!d?.wins.length && !!document.documentElement.dataset.pinned && typeof desktopVars.twinAside === 'function' && d.wins.every(id => desktopVars.twinAside(id));
   function goWs(i, { from } = {}) {
