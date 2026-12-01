@@ -13,5 +13,5 @@
     "humanitylabs-org/wizard-ux#2257"
   ],
   "filed_by": "James",
-  "description": "On a wide desktop window a collapsed column of app icons sits on the left edge (AI chats first, then your pinned apps and the rest), in place of the view's own apps column; the view you use stays as it is. Hover it and it slides out over the app with the names, without moving anything; click an app and the main area switches to it. Right-click an app or the open app's header › Open in split view shows two apps side by side; Lock left / Lock right keeps one side while the rail switches the other, and ✕ on a pane goes back to one app."
+  "description": "In the AI apps view the Apps column moves from the right edge to the left edge, exactly as it is (the same icons, names, favourites, order, Add an app and Tidy), with the chats sidebar to its right. Right-click an app in it (or the open app's header) › Open in split view shows two apps side by side; Lock left / Lock right keeps one side while a click in the column switches the other, and ✕ on a pane goes back to one app."
 }
