@@ -225,3 +225,49 @@ test('issue 2187: the Sent log reader keeps the box\'s thread_archived / thread_
   const s = await ctx.sentLog({ req: async () => ({ json: async () => json }), emit() {} }).read();
   assert.deepEqual(J(s.rows.map(r => [r.thread, r.threadArchived === true, r.threadHidden === true, 'threadArchived' in r || 'threadHidden' in r])), [['wizard_a', true, false, true], ['wizard_b', false, true, true], ['wizard_c', false, false, false]], 'only a true mark is kept; an unmarked row is exactly as before');
 });
+
+test('issue 2254: a routed agent\'s thread (Philosopher, Private) the box marks archived or hidden leaves Sent; that agent\'s own row wins, another agent\'s never does', () => {
+  const M = modelContext({}).WizChatsListModel;
+  const P = 'philosopher-synthetic', V = 'private-synthetic';
+  const rows = [
+    sentRow({ id: 'phil', at: 50, state: 'done', thread: 'phil', agent: P, threadArchived: true }),
+    sentRow({ id: 'rec', at: 40, state: 'done', thread: 'rec', agent: V, threadHidden: true }),
+    sentRow({ id: 'open', at: 30, state: 'done', thread: 'open', agent: P }),
+    sentRow({ id: 'back', at: 20, state: 'done', thread: 'back', agent: P, threadArchived: true }),
+    sentRow({ id: 'main', at: 10, state: 'done', thread: 'dot' }),
+  ];
+  // Not loaded (past the agent's newest 50 archived, hidden, or a sealed home): the box's mark decides.
+  const listed = { open: { id: 'open', agent: P }, back: { id: 'back', agent: P, archived: false }, dot: { id: 'dot' } };
+  const owner = s => s?.agent || '';
+  const g = M.sentThreads(rows, new Set(), { session: id => listed[id] || null, owner, main: s => !s.agent });
+  assert.deepEqual(J(g.map(x => x.thread)), ['open', 'back', 'dot'], 'archived and hidden routed threads are out; one that agent\'s own list shows restored stays');
+  // Archived from the Sent row: the shell's own row says so at once, before any box read.
+  listed.open.archived = true;
+  assert.deepEqual(J(M.sentThreads(rows, new Set(), { session: id => listed[id] || null, owner, main: s => !s.agent }).map(x => x.thread)), ['back', 'dot']);
+  // A main-agent row with the same id as a routed thread never overrides the routed thread's mark.
+  const twin = M.sentThreads([rows[0]], new Set(), { session: id => ({ id, archived: false }), owner, main: s => !s.agent });
+  assert.deepEqual(J(twin.map(x => x.key)), []);
+  // Main and a routed agent with the same thread id are two groups: the routed one's mark never takes the main one out.
+  const both = M.sentThreads([rows[0], sentRow({ id: 'phil-main', at: 70, state: 'done', thread: 'phil' })], new Set(), { session: (id, a) => a ? { id, agent: a, archived: true } : { id }, owner, main: s => !s.agent });
+  assert.deepEqual(J(both.map(x => [x.key, x.agent])), [['phil', '']]);
+  assert.equal(M.sentKey(rows[0]), 'phil@' + P);
+  // The main "." thread: archived or hidden (and done), it leaves like any main thread.
+  assert.deepEqual(J(M.sentThreads([rows[4]], new Set(), { session: () => ({ id: 'dot', title: '.', archived: true }), owner }).map(x => x.key)), []);
+  assert.deepEqual(J(M.sentThreads([{ ...rows[4], threadHidden: true }], new Set(), { owner }).map(x => x.key)), []);
+});
+
+test('issue 2254: the Sent log reader keeps the routed agent of a row (main: none)', async () => {
+  const { withLiveParts } = await import('./fixtures/live-parts.mjs');
+  const { between } = await import('./fixtures/source-slice.mjs');
+  const live = withLiveParts(read('web/live.js'));
+  const ctx = {}; vm.createContext(ctx);
+  vm.runInContext(between(live, '  /* ---- sent log (wizard-ux issue 1778)', '/* ---- end sent log ---- */') + '\nthis.sentLog = sentLog;', ctx);
+  const base = { at: 5, source: 'orb', text: 'Synthetic', route: 'agent', decided_by: 'model', rules_matched: [], state: 'done' };
+  const json = { rows: [{ ...base, id: sid('a'), thread_id: 'wizard_a', agent_id: 'philosopher-synthetic', thread_archived: true }, { ...base, id: sid('b'), thread_id: 'wizard_b', agent_id: 'hermes' }, { ...base, id: sid('c'), thread_id: 'wizard_c' }, { ...base, id: sid('d'), thread_id: 'wizard_d', agent_id: '<bad id>' }] };
+  const log = ctx.sentLog({ req: async () => ({ json: async () => json }), emit() {} }), s = await log.read();
+  assert.deepEqual(J(s.rows.map(r => [r.thread, r.agent || '', r.threadArchived === true])), [['wizard_a', 'philosopher-synthetic', true], ['wizard_b', '', false], ['wizard_c', '', false], ['wizard_d', '', false]]);
+  // Archived here: only that agent's rows of that thread are marked at once.
+  json.rows.push({ ...base, id: sid('e'), thread_id: 'wizard_c', agent_id: 'philosopher-synthetic' });
+  await log.read(); log.archived('wizard_c', '');
+  assert.deepEqual(J(log.state().rows.filter(r => r.thread === 'wizard_c').map(r => [r.agent || '', r.threadArchived === true])), [['', true], ['philosopher-synthetic', false]]);
+});

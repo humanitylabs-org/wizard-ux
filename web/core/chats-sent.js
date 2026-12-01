@@ -305,13 +305,13 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
     const st = ST_STATE[r.state] || '';
     return `${srWhere(r)}${st ? ' · ' + st : ''}${r.urgent ? ' · Urgent' : ''}${r.corrected ? ' · Corrected' : ''}`;
   }
-  const stKeyOf = r => r.thread || (r.record ? 'rec:' + r.record : 'send:' + r.id);
+  const stKeyOf = r => window.WizChatsListModel?.sentKey?.(r) || r.thread || (r.record ? 'rec:' + r.record : 'send:' + r.id);
   function stGroups(st) {
     const M = window.WizChatsListModel; if (!M?.sentThreads) return [];
     // Smart inbox off (wizard-ux issue 1962): nothing is routed out of Inbox, so Sent keeps every thread he sent into,
     // also one Inbox shows (a thread can be in both). On: a thread Inbox shows is not here.
     const ids = smartOn() ? window.WizCore?.inboxIds?.(LIVE) || null : null;
-    const facts = { session: id => LIVE.session?.(id) || null, working: s => !!M.isListWorking?.(s), at: s => Date.parse(LIVE.cardAt?.(s) || '') || 0, main: s => !LIVE.ownerOf?.(s) };
+    const facts = { session: (id, agent) => (agent ? LIVE.sessionFor?.(id, agent) : LIVE.session?.(id)) || null, working: s => !!M.isListWorking?.(s), at: s => Date.parse(LIVE.cardAt?.(s) || '') || 0, main: s => !LIVE.ownerOf?.(s), owner: s => LIVE.ownerOf?.(s) || '' };
     const groups = M.sentThreads(st.rows, ids, facts);
     // Working chats wait in Sent (wizard-ux issue 2123, switch wizard/working-in-sent): Inbox draws no Working section
     // (core/chats-inboxrows.js workInSent), so a running chat he didn't send into (no Sent row: one the agent started)
@@ -340,7 +340,7 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
     // A thread with no Sent row (Smart inbox, issue 1883) opens itself.
     if (!g.sends.length) return s ? ibRow({ key: `sent:${esc(g.key)}`, wrap: ' ch-st-wrap', cls: ' ch-st-row', open: `data-chopen="${esc(s.id)}" data-chsentthread="${esc(g.key)}" aria-haspopup="dialog" aria-keyshortcuts="Shift+F10"`,
       tip: 'Open thread · hold or open the context menu for actions', av: ibTagFace('', undefined, { id: s.id, title: s.title, subject: s.attention?.subject, preview: s.preview }).av, from: esc(ibTagFace('').from), time: esc(g.at ? ago(g.at) : ''), title: esc(clip(s.title || 'New chat', 120)), mark: ibMark(g.working ? 'working' : ''), line: esc(clip(s.preview || '', 160)) }) : '';
-    const r = g.sends[0], m = g.working ? 'working' : SR_MARK[r.state] || '', f = ibTagFace(r.tags[0] || '', undefined, { id: g.thread || g.key, title: stTitle(g), subject: s?.attention?.subject, preview: s?.preview || stLine(r) });
+    const r = g.sends[0], m = g.working ? 'working' : SR_MARK[r.state] || '', f = ibTagFace(r.tags[0] || '', r.agent || undefined, { id: g.thread || g.key, title: stTitle(g), subject: s?.attention?.subject, preview: s?.preview || stLine(r) });
     return ibRow({ key: `sent:${esc(g.key)}`, wrap: ' ch-st-wrap', cls: ` ch-st-row st-${esc(r.state)}${m === 'needs' ? ' needs' : ''}`, open: `data-chsent="${esc(r.id)}" data-chsentthread="${esc(g.key)}" aria-haspopup="dialog" aria-keyshortcuts="Shift+F10"`,
       tip: 'Open thread · hold or open the context menu for actions', av: f.av, from: esc(f.from), time: esc(g.at ? ago(g.at) : ''), title: esc(clip(stTitle(g), 120)), mark: ibMark(m), line: esc(clip(s?.preview || stLine(r), 160)) });
   }
