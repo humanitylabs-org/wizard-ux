@@ -88,7 +88,7 @@ async function caseAad(page, r, skin) {
   assert.deepEqual([on.title, on.rows, { ...on.tile, x: on.tile.x - on.vt.x }], [off.title, off.rows, { ...off.tile, x: off.tile.x - off.vt.x }], 'the same column inside: heading, apps, order and icon size');
   assert.equal(on.backdrop, off.backdrop, 'the same backdrop');
   // what the strip shows: the favourites' icons only (no heading, names, open apps below the line, Add an app or Tidy)
-  r.strip = await page.evaluate(() => { const vt = document.querySelector('.aad-vt'), b = vt.getBoundingClientRect(), vis = n => getComputedStyle(n).visibility === 'visible' && n.getClientRects().length && n.getBoundingClientRect().left < b.right;
+  r.strip = await page.evaluate(() => { const vt = document.querySelector('.aad-vt'), b = vt.getBoundingClientRect(), vis = n => { if (!n.getClientRects().length || n.getBoundingClientRect().left >= b.right) return false; for (let e = n; e && e !== vt; e = e.parentElement) { const cs = getComputedStyle(e); if (cs.visibility !== 'visible' || cs.opacity === '0' || cs.display === 'none') return false; } return true; };
     return { icons: [...vt.querySelectorAll('.aad-vtab')].filter(t => vis(t.querySelector('.aad-tile'))).map(t => t.dataset.app), pinned: [...vt.querySelectorAll('.aad-vtab.is-pinned')].map(t => t.dataset.app),
       words: [...vt.querySelectorAll('.aad-vtt, .aad-vtn, .aad-vtf button, .aad-vth button')].filter(vis).map(n => n.textContent.trim() || n.className) }; });
   assert.deepEqual(r.strip.icons, r.strip.pinned, 'the strip shows the favourites: ' + JSON.stringify(r.strip)); assert.ok(r.strip.pinned.length >= 3, 'favourites to show');
@@ -123,6 +123,14 @@ async function caseAad(page, r, skin) {
   // moving away collapses it
   await page.mouse.move(900, 500); await nap(700); const back = await aadLook(page);
   assert.deepEqual([back.vt, back.side, back.app], [on.vt, on.side, on.app], 'moving away: collapsed again, nothing moved');
+  // 1b'. The keyboard reaches the strip (its one tab stop may be an open app that is not a favourite): a tab focused
+  // from the keyboard opens the column; focus gone, it collapses again.
+  await page.keyboard.press('Shift');
+  await page.evaluate(() => document.querySelector('.aad-vt .aad-vtab[tabindex="0"]')?.focus()); await nap(500);
+  r.keyboard = await page.evaluate(() => ({ focus: !!document.activeElement?.closest?.('.aad-vt'), visible: !!document.querySelector('.aad-vt :focus-visible'), w: Math.round(document.querySelector('.aad-vt').getBoundingClientRect().width) }));
+  assert.ok(r.keyboard.focus && r.keyboard.w === off.vt.w, 'the keyboard in the strip opens the column: ' + JSON.stringify(r.keyboard));
+  await page.evaluate(() => document.activeElement?.blur?.()); await nap(500);
+  assert.equal(Math.round(await page.evaluate(() => document.querySelector('.aad-vt').getBoundingClientRect().width)), 56, 'the keyboard gone: collapsed again');
   // 1c. A click on an icon in the collapsed strip opens that app (as the column's click does).
   await page.mouse.move(28, 400); await nap(400);
   await page.locator('.aad-vt .aad-vtab[data-app="money"] .aad-tile').click(); await nap(1200); await page.mouse.move(900, 500); await nap(600);
