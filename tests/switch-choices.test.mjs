@@ -168,7 +168,7 @@ function lookDevice(doc, groups) {
     box.puts++; box.text = body.text; return reply(200, { version: 'v' + box.puts });
   };
   const d = { mix: {}, timers: [] };
-  const exp = { get mix() { return { ...d.mix }; }, adopt(m) { d.mix = { ...m }; }, get state() { return { busy: false, tweaks: [{ id: 'wizard/some-view', view: 'v' }] }; },
+  const exp = { get mix() { return { ...d.mix }; }, adopt(m) { d.mix = { ...m }; }, get state() { return { busy: false, tweaks: [] }; }, // today's catalog has no shell view: the choice groups alone must settle
     get choices() { return groups.map(g => ({ id: g[0], members: g.slice(1).map(id => ({ id })) })); } };
   const store = new Map();
   d.sync = L.create({ req, store: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) }, exp, skin: { chosen: null, current: 'nebula', has: () => true, set() {} },

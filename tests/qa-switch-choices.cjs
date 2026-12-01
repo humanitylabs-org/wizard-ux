@@ -57,6 +57,17 @@ const type=f=>f.endsWith('.js')||f.endsWith('.mjs')?'text/javascript':f.endsWith
    assert.deepEqual(r.wornAfterLoad,[PILL],'only the newest (the pill bar) is worn');
    assert.deepEqual(r.boxAfterLoad,[PILL],'the box copy keeps only the newest');
    assert.equal(r.putsAfterLoad,1,'fixed with one write (with the defaults seed main writes anyway)');
+   // The Tracker (or an older client) switches Chat tabs at the bottom on while the pill bar is still on: this device
+   // wears the newer one and writes the pill bar off itself (look sync settle, no other change pending).
+   const doc=JSON.parse(box.text);doc.tweaks[BOTTOM]={on:true,at:1e12};doc.tweaks[PILL]={on:true,at:9};box.text=JSON.stringify(doc);box.rev++;
+   const before=box.puts.length;await pg.waitForTimeout(3200);await pg.evaluate(()=>window.dispatchEvent(new Event('focus')));
+   await pg.waitForFunction(id=>(document.documentElement.dataset.tweaks||'').split(' ').includes(id),BOTTOM,{timeout:15000});await pg.waitForTimeout(2000);
+   r.wornAfterTracker=(await worn()).filter(id=>[BOTTOM,PILL].includes(id));r.boxAfterTracker=boxOn().filter(id=>[BOTTOM,PILL].includes(id));r.putsForTracker=box.puts.length-before;
+   assert.deepEqual(r.wornAfterTracker,[BOTTOM],'the newest one is worn');assert.deepEqual(r.boxAfterTracker,[BOTTOM],'the clash is written off on the box');
+   assert.equal(r.putsForTracker,1,'with one write');
+   // Back to the starting point for the Settings steps (the pill bar picked).
+   await pg.evaluate(()=>window.WosExperience.choose('ai-chats-tabs','wizard/ai-chats-pill-bar'));await pg.waitForTimeout(1800);
+   r.putsAfterLoad=box.puts.length;
   }else{
    assert.deepEqual(r.wornAfterLoad.sort(),[BOTTOM,PILL].sort(),'switch off: both worn, as today');
    // (a box file without `defaults` gets them seeded once, as on main; the two switches stay as they are)

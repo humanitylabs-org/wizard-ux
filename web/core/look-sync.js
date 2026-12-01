@@ -287,7 +287,7 @@
     // Views are known once the tweaks have loaded. A box copy with two views on (an older client, the agent) is fixed
     // on the box too (the newest one stays), so a stale view never comes back; a device-only both-on is fixed here.
     function settle() {
-      if (applying || busy || !views().length) return;
+      if (applying || busy || (!views().length && !choiceGroups().length)) return;
       let want;
       if (boxDoc && !dirty()) {
         const fixed = oneEach(boxDoc);
