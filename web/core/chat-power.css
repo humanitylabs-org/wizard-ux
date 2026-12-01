@@ -83,7 +83,7 @@
 .wk-steps .wk-more { color: var(--ink-3); font-style: italic; }
 
 /* #18 ↓ Latest */
-.ch-latest { position: absolute; right: 14px; bottom: 78px; z-index: 6; height: 32px; padding: 0 12px; border-radius: 16px; font-size: 13px; font-weight: 700; color: var(--ink); background: rgba(30, 20, 62, .94); border: 1px solid var(--line-2); box-shadow: 0 6px 18px rgba(0, 0, 0, .35); }
+.ch-latest { position: absolute; right: 14px; bottom: var(--ch-over-compose, 78px); z-index: 6; height: 32px; padding: 0 12px; border-radius: 16px; font-size: 13px; font-weight: 700; color: var(--ink); background: rgba(30, 20, 62, .94); border: 1px solid var(--line-2); box-shadow: 0 6px 18px rgba(0, 0, 0, .35); }
 .ch-latest[hidden] { display: none; }
 
 /* #23 Files */

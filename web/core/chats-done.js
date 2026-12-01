@@ -218,7 +218,29 @@ window.WizCore.chatsParts.done = function ({ attOf, ch, CH, CHAN_PREFS_KEY, chan
     const nn = list.filter(m => m.kind === 'needs').length, ng = list.length - nn;
     return `<span class="ch-jump-arr" aria-hidden="true">${dir === 'up' ? '↑' : '↓'}</span>${nn ? `<span class="ch-jump-k"><i class="ch-chan-dot" aria-hidden="true"></i>${nn} Needs you</span>` : ''}${ng ? `<span class="ch-jump-k"><i class="ch-chan-dot new" aria-hidden="true"></i>${ng} New</span>` : ''}`;
   }
+  // Issue 2248: the thread's ↓ pill and ↓ Latest sit just above the message box whatever its height: the box's top edge,
+  // measured from the thread's bottom, is --ch-over-compose (chats.css, chat-power.css), re-measured as the draft grows.
+  const composeSeen = typeof WeakSet === 'function' ? new WeakSet() : null;
+  function overCompose(el) {
+    const th = el?.querySelector?.('.ch-thread'), f = th?.querySelector(':scope > .ch-compose');
+    if (!f) return;
+    const t = th.getBoundingClientRect(), r = f.getBoundingClientRect();
+    const v = t.height && r.height ? `${Math.round(t.bottom - r.top + 12)}px` : '';
+    if (th.style.getPropertyValue('--ch-over-compose') !== v) { if (v) th.style.setProperty('--ch-over-compose', v); else th.style.removeProperty('--ch-over-compose'); }
+    if (!composeSeen || composeSeen.has(f) || typeof ResizeObserver !== 'function') return;
+    composeSeen.add(f);
+    const ro = new ResizeObserver(() => { if (!f.isConnected) { ro.disconnect(); return; } paintJump(el, el.querySelector('.ch-msgs')); });
+    ro.observe(f);
+  }
+  // Placed with no transition on the pills and ↓ Latest: a moving one reads its old place (reduced motion still gives
+  // every element a .01ms transition), so a pill stacked by a stale box sat on ↓ Latest after the draft shrank (issue 2248).
   function paintJump(el, nb) {
+    const still = [...(el?.querySelectorAll?.('[data-chjump], [data-chlatest]') || [])];
+    for (const n of still) n.style.setProperty('transition', 'none');
+    try { paintJumpNow(el, nb); } finally { for (const n of still) { void n.offsetHeight; n.style.removeProperty('transition'); } }
+  }
+  function paintJumpNow(el, nb) {
+    overCompose(el);
     liftLatest(el);
     const wid = el?.dataset.chats, up = el?.querySelector('[data-chjump="up"]'), dn = el?.querySelector('[data-chjump="down"]');
     const feed = jumpFeed(nb);

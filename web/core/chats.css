@@ -1076,10 +1076,10 @@ html:root[data-layout="ai-apps"] .aad-sec-m { margin-left: 6px; font-size: .75re
 html:root .ch-jump { --ch-new: var(--green); position: absolute; left: 50%; top: 64px; z-index: 7; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 10px; max-width: calc(100% - 24px); height: 32px; padding: 0 14px; border-radius: 16px; border: 1px solid var(--wz-border); background-color: var(--wz-base); background-image: linear-gradient(var(--wz-surface-raised), var(--wz-surface-raised)); color: var(--wz-text); font-size: 0.8125rem; font-weight: 700; white-space: nowrap; cursor: pointer; box-shadow: 0 6px 18px color-mix(in srgb, var(--wz-base) 70%, transparent); }
 @supports (color: oklch(from red l c h)) { html:root .ch-jump { --ch-new: oklch(from var(--green) l c 150); } }
 html:root .ch-jump[hidden] { display: none; }
-html:root .ch-jump.down { top: auto; bottom: 78px; }
+html:root .ch-jump.down { top: auto; bottom: var(--ch-over-compose, 78px); }
 html:root .ch-jump-k { display: inline-flex; align-items: center; gap: 6px; }
 html:root .ch-jump-arr { font-size: 0.9375rem; line-height: 1; }
-html:root .ch-thread:has(.ch-reply.ch-reply-q) .ch-jump.down { bottom: 142px; }
+html:root .ch-thread:has(.ch-reply.ch-reply-q) .ch-jump.down { bottom: var(--ch-over-compose, 142px); }
 html:root.wos-doc-scroll .wos-doc-thread .ch-jump { position: fixed; z-index: 51; }
 html:root.wos-doc-scroll .wos-doc-thread .ch-jump.down { bottom: calc(var(--wos-doc-compose, 84px) + var(--wos-doc-switch, 0px) + max(var(--safe-b, 0px), var(--wos-doc-bottom, 0px)) + 12px); }
 /* Needs you in the thread (wizard-ux issue 1331, part of Channels since issue 1358): the amber line above the message that asks, with Mark done beside
