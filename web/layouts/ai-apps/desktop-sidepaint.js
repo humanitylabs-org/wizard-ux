@@ -100,7 +100,7 @@ export function sidepaintPart({ aadVars, ACT_SECTIONS, actOn, actOrder, api, bad
     if (typeof paintView === 'function' && paintView(false)) return;
     // The phone's Chats list fills the pane (wizard-ux issue 1966: one design, not two): its title bar, Inbox, Tags and
     // Sent, rows, folds and filter sheet; this sidebar draws no rows of its own under it, only search hits (⌥K).
-    if (shared && !aadVars.q) { drawn = ''; if (scroll.childElementCount) scroll.replaceChildren(); closeMenu(); return; }
+    if (shared && !aadVars.q) { drawn = ''; if (scroll.childElementCount) scroll.replaceChildren(); if (!globalThis.document?.querySelector?.('.aad-vt .aad-vtab.is-held')) closeMenu(); return; }
     const s = aadVars.sessions || readSessions(), h = here();
     // A tab switch or picked chat moves the current mark in place, never rebuilding the list.
     const sig = JSON.stringify([aadVars.q,
@@ -185,7 +185,9 @@ export function sidepaintPart({ aadVars, ACT_SECTIONS, actOn, actOrder, api, bad
         } else out.push(hd, body);
       }
     }
-    closeMenu();
+    // (a repaint of the list closes a menu opened from it, never the Apps column's own right-click menu, which lives
+    // outside the list: wizard-ux issue 2265, its Open in split view closed the moment the list repainted)
+    if (!globalThis.document?.querySelector?.('.aad-vt .aad-vtab.is-held')) closeMenu();
     scroll.replaceChildren(...out);
   }
   /** the chat in front, marked in the list where it already is (round 14: no rebuild for it) */
