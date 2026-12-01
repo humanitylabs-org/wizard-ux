@@ -35,7 +35,7 @@ Every screen, Settings page and feature switch of the Wizard interface (the phon
 - **Settings**: See Settings below. Desktop: the cog at the bottom left under the chats list (AI apps view); the gear in the top bar (Desks view, ⌥,). Phone: the gear at the top right of Home.
 - **Settings › Appearance**: A link straight to the skin picker.
 - **Settings › Resources**: A link straight to the Resources (AI usage) page.
-- **Gestures & help**: Phone: How Wizard works: tap the orb to talk, hold it for a command, swipe it up for apps, down to hide the bars, sideways between desks; Back is one step back; Practice again. Desktop: hold ⌥ to see the keys. Desktop: Settings › About & updates › Gestures & help, or ⌥/. Phone: Settings › About & updates › Gestures & help, or say 'help'.
+- **Gestures & help**: Phone: tap the orb to talk, hold it for a command, swipe it up for apps, down to hide the bars, sideways between desks; Practice again. Desktop: hold ⌥ to see the keys. Desktop: Settings › About & updates › Gestures & help, or ⌥/. Phone: Settings › About & updates › Gestures & help, or say 'help'.
 - **Practice tour**: The first-run practice of the orb gestures; start it again from Gestures & help › Practice again.
 - **AI apps view (desktop)**: Standard desktop. Left: chats sidebar (Wizard switcher, search ⌥K, ◫ folds it ⌥L, Settings cog, + New chat). Middle: open chat, message box, model, orb. Right: Apps column (pinned, open, + Add an app, Tidy). ⌥1–⌥0 pick an app, ⌥W closes, ⌥R folds the column, ⌥H hides both sides.
 - **Apps view**: A view where every open app has its own full-screen window, with a + sheet listing Open, Installed and Get more apps.
@@ -202,6 +202,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Inbox: the 3 things that matter now**: Hourly ping, urgent only between.
 - **Links in Apps**: Phone only.
 - **Links wait for a tap**: Desktop: a reply's link waits on a card at the right.
+- **Lit phone bar**: Phone: lit bar tab.
 - **Load apps when their desk is shown**: Apps load once their desk shows.
 - **Machines on Home**: Home shows a slim strip (Wizard, AI fuel, chats, backup, network); Settings › System holds your network, AI, security and storage.
 - **Mark done finishes it**: Archives when nothing else waits; tells the agent.

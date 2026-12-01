@@ -69,7 +69,8 @@
     "wizard/link-apps",
     "wizard/home-widgets",
     "wizard/phone-bottom-tabs",
-    "wizard/desktop-keys-refresh"
+    "wizard/desktop-keys-refresh",
+    "wizard/phone-bar-lit"
   ],
   "defaults": [],
   "promotedDefaults": [],
