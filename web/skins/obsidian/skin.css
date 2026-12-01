@@ -27,7 +27,7 @@ html[data-skin="obsidian-light"] :is(.msg.agentnote > summary, .laterrun, .msg.a
 
 /* Obsidian strictness: buttons painted with var(--violet) hard-code white text; under Obsidian --violet IS white
    (or black in Light), so their text follows the background instead. */
-html[data-skin^="obsidian"] :is(.sw.on, .dv-update button, .ch-sec-h b:not(.wait), .bub .tick.on, .dv-btn.primary, .get.open, .get.big) { color: var(--bg); }
+html[data-skin^="obsidian"] :is(.sw.on, .dv-update button:not(.later), .ch-sec-h b:not(.wait), .bub .tick.on, .dv-btn.primary, .get.open, .get.big) { color: var(--bg); }
 html[data-skin^="obsidian"] #device > #generalVoice.selected { color: var(--bg); }
 /* Status icons and labels: shape carries meaning, not colour. Needs-you / failed keep full ink, the rest step down. */
 /* Status icons keep a faint hue so categories stay learnable: muted colour, neutral tile. */

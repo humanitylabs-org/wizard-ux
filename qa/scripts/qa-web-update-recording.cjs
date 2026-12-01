@@ -6,7 +6,7 @@ const QA_ROOT = require('node:path').resolve(__dirname, '../..'); // repo root (
 //      on the same meeting with the right clock, live words resume, notes kept, no second meeting, no web chunk
 //      uploads, contiguous native chunks, and Stop after the reload saves. Back keeps the app open.
 //   B. Same, but an orb microphone loan is in progress: Reload is refused and never armed.
-//   C. Browser (in-page) recorder: Reload becomes "Reload when recording ends"; a second tap cancels; after Stop
+//   C. Browser (in-page) recorder: Update becomes Cancel ("Updates after your recording"); a second tap cancels; after Stop
 //      and save the reload happens exactly once.
 // Self-contained: every request is routed; no real Wizard, Mizel, provider or microphone is touched.
 // Usage: QA_WEB_DIR=<wizard-ux worktree> MIZEL_WEB=<mizel-live web dir> node qa-web-update-recording.cjs
@@ -307,12 +307,12 @@ const markPage = P => P.p.evaluate(() => { window.__qaMark = 1; });
     ok(await raiseUpdate(P), 'browser: an update raises the banner');
     await markPage(P); const navs0 = P.navs();
     await p.locator('#dvWeb [data-web="go"]').click(); await sleep(2500);
-    ok(!(await reloaded(P)) && await p.evaluate(() => window.WizWebUpdate.armed) && /Reload when recording ends/.test(await goText(p)), 'browser: Reload waits instead of refusing: "Reload when recording ends"', await goText(p));
+    ok(!(await reloaded(P)) && await p.evaluate(() => window.WizWebUpdate.armed) && (await goText(p)) === 'Cancel' && /Updates after your recording/.test(await p.locator('#dvWeb .dv-um').textContent()), 'browser: Update waits instead of refusing: "Updates after your recording" · Cancel', await goText(p));
     await p.screenshot({ path: OUT + '/browser-armed.png' });
     const box = await p.locator('#dvWeb').boundingBox(), btn = await p.locator('#dvWeb [data-web="go"]').boundingBox();
     ok(box && btn && btn.x >= box.x && btn.x + btn.width <= box.x + box.width + 0.5 && btn.height <= 44, 'browser: the waiting button fits the banner at 412 px', JSON.stringify({ box, btn }));
     await p.locator('#dvWeb [data-web="go"]').click(); await sleep(400);
-    ok(!(await p.evaluate(() => window.WizWebUpdate.armed)) && (await goText(p)) === 'Reload', 'browser: a second tap cancels the waiting reload');
+    ok(!(await p.evaluate(() => window.WizWebUpdate.armed)) && (await goText(p)) === 'Update', 'browser: Cancel stops the wait');
     await p.locator('#dvWeb [data-web="go"]').click(); await sleep(300);
     ok(await p.evaluate(() => window.WizWebUpdate.armed), 'browser: tapping again re-arms it');
     f = mizel(p); await f.locator('#pill .stop').click();

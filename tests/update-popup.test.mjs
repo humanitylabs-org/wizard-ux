@@ -1,5 +1,5 @@
 // Home update pop-up (core/os-updates.js): the Settings update card's words and button on Home with ×, per-state
-// dismiss, and the old "Interface updated" banner stepping aside so only one notice shows.
+// dismiss, and the "Wizard update ready" banner stepping aside so only one notice shows.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -76,7 +76,7 @@ test('only one notice: the old web banner steps aside while the pop-up carries t
   const web = { pending: true, version: 'v:abc', render() {}, armed: false };
   const b = await boot({ status: ST({ update_available: false, latest: '0.3.32' }), web, storage }); b.U.popup();
   const drawn = b.pop().className;
-  assert.match(b.pop().innerHTML, /<b>Interface updated<\/b><span>Reload to see the changes<\/span>[^]*data-osu="reload" >Reload</);
+  assert.match(b.pop().innerHTML, /<b>Wizard update ready<\/b><span>Takes a few seconds<\/span>[^]*data-osu="reload" >Update</);
   assert.equal(b.U.ownsReload(), true);
   tapX(b.pop()); assert.equal(storage.get('wos.osu.dismissed'), 'reload:v:abc');
   assert.equal(b.U.ownsReload(), true, 'dismissed: the old banner does not come back for the same build');
@@ -117,21 +117,21 @@ test('the stock module reads no personal release file and has no release-layer s
   assert.doesNotMatch(src, /my-release|\bmine\b|Propose|behind > 0|data-mine/);
 });
 
-// Two kinds of update, two names (Miguel, 27 Oct 2026): "WizardOS" means only the box's own install; the screens are
-// the "Interface", already here and a Reload away. Automatic says when it will install; Ask me says how long it takes.
+// Two kinds of update, two names (Miguel, 27 Oct 2026): "WizardOS" means only the box's own install; the screens'
+// update is already here and a tap away, in plain words (James, 1 Dec 2026, wizard-ux#2283: "Wizard update ready" · Update). Automatic says when it will install; Ask me says how long it takes.
 test('words: the interface never says WizardOS; WizardOS says overnight (Automatic) or how long (Ask me)', async () => {
   const fs = await import('node:fs');
   const web = fs.readFileSync(new URL('../web/core/web-update.js', import.meta.url), 'utf8');
   const shown = (web.match(/'[^'\n]*'|`[^`\n]*`/g) || []).filter(x => /WizardOS/.test(x));
   assert.ok(!shown.length, 'no interface notice string names WizardOS: ' + shown.join(', '));
-  // the reload burst the interface draws (real web-update.js burst()) says Reloading
+  // the reload burst the interface draws (real web-update.js burst()) says Updating
   const doc = createDocument();
   runRecording(`${block(web, '  function burst() {')}\nburst();`, { document: doc, Array, Math });
-  assert.match(doc.querySelector('.wos-burst .wb-text')?.textContent || '', /^Reloading/);
+  assert.match(doc.querySelector('.wos-burst .wb-text')?.textContent || '', /^Updating/);
   // the real cards (core/os-updates.js card()) in each state
   const cardOf = async (status, web) => (await boot({ status, web })).U.card();
   const pick = c => c && { title: c.title, line: c.line, action: c.action, label: c.label };
-  assert.deepEqual(pick(await cardOf(ST(), { pending: true })), { title: 'Interface updated', line: 'Reload to see the changes', action: 'reload', label: 'Reload' }, 'the interface: a Reload, never WizardOS');
+  assert.deepEqual(pick(await cardOf(ST(), { pending: true })), { title: 'Wizard update ready', line: 'Takes a few seconds', action: 'reload', label: 'Update' }, 'the interface: plain words, never WizardOS');
   assert.deepEqual(pick(await cardOf(ST())), { title: 'WizardOS update', line: 'Takes 10–20 minutes', action: 'apply', label: 'Install' }, 'Ask me says how long');
   assert.equal((await cardOf(ST({ quick: true }))).line, 'Takes about 2 minutes', 'about 2 minutes only when the App Manager says quick');
   assert.equal((await cardOf(ST({ quick: 'yes' }))).line, 'Takes 10–20 minutes');

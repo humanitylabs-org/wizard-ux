@@ -37,7 +37,7 @@ const one = base => ({ v: 1, head: V(base + 1), updates: [
   { before: V(base), after: V(base + 1), at: Date.now() / 1000, changes: [{ sha: 'aaa1111', what: 'Drop the edge tabs', thread: 'qa_bound_views', title: 'WizardOS · Bound views' }] },
   { before: V(base - 1), after: V(base), at: Date.now() / 1000 - 3600, changes: [{ sha: 'old0000', what: 'Older change', thread: 'qa_old', title: 'WizardOS · Old thing' }] },
 ] });
-const msgOf = p => p.locator('#dvWeb .dv-um').evaluate(e => [...e.children].map(x => x.textContent).join(' / ')).catch(() => '');
+const msgOf = p => p.locator('#dvWeb .dv-um').evaluate(e => e.textContent).catch(() => '');
 
 (async () => {
   const b = await chromium.launch({ executablePath: fs.existsSync(EXEC) ? EXEC : undefined, args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
@@ -55,8 +55,8 @@ const msgOf = p => p.locator('#dvWeb .dv-um').evaluate(e => [...e.children].map(
     await p.evaluate(() => window.WizWebUpdate.check(true)); await sleep(800);
     ok(await p.locator('#dvWeb').isVisible().catch(() => false), 'desktop: a deploy raises the banner');
     const msg = await msgOf(p);
-    ok(msg === 'Update ready / Bound views', 'desktop: banner names the thread the update came from', msg);
-    ok(await p.locator('#dvWeb .dv-wtop button').evaluateAll(bs => bs.map(x => x.textContent).join('|')).catch(() => '') === 'Thread|Reload', 'desktop: Thread then Reload');
+    ok(msg === 'Wizard update ready', 'desktop: banner says Wizard update ready, never the thread title', msg);
+    ok(await p.locator('#dvWeb .dv-wtop button').evaluateAll(bs => bs.map(x => x.textContent).join('|')).catch(() => '') === 'Details|Update', 'desktop: Details then Update');
     const box = await p.locator('#dvWeb').boundingBox().catch(() => null);
     ok(box && box.y >= 0 && box.y + box.height <= 34 && box.x > 1512 / 2 && await p.locator('#bar .bar-r #dvWeb').count() === 1, 'desktop: a one-line pill in the top bar (covers no window)', JSON.stringify(box));
     await p.screenshot({ path: OUT + '/desktop-one.png' });
@@ -69,7 +69,7 @@ const msgOf = p => p.locator('#dvWeb .dv-um').evaluate(e => [...e.children].map(
       { sha: 'ccc3333', what: 'Tidy whitespace', thread: null, title: null }] });
     S.ver++;
     await p.evaluate(() => window.WizWebUpdate.check(true)); await sleep(800);
-    ok(await msgOf(p) === 'Update ready / Selection menu drag', 'desktop: a second deploy joins the banner, newest first');
+    ok(await msgOf(p) === 'Wizard update ready', 'desktop: a second deploy joins the banner, newest first');
     await p.locator('#dvWeb [data-web="list"]').click(); await sleep(300);
     const rows = await p.locator('#dvWeb .dv-wr b').allTextContents();
     ok(rows.join('|') === 'Selection menu drag|Tidy whitespace|Bound views', 'desktop: Threads list, each thread once', rows.join('|'));
@@ -108,7 +108,7 @@ const msgOf = p => p.locator('#dvWeb .dv-um').evaluate(e => [...e.children].map(
     await sleep(2500);
     S.changes = one(S.ver); S.ver++;
     await p.evaluate(() => window.WosDevice.checkWeb(true)); await sleep(800);
-    ok(await msgOf(p) === 'Update ready / Bound views', 'phone: same banner text');
+    ok(await msgOf(p) === 'Wizard update ready', 'phone: same banner text');
     const box = await p.locator('#dvWeb').boundingBox().catch(() => null);
     ok(box && box.y < 120 && box.width > 360, 'phone: strip under the status bar', JSON.stringify(box));
     await p.screenshot({ path: OUT + '/phone-one.png' });

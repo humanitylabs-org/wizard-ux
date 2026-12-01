@@ -1,10 +1,11 @@
-/* WizardOS · "Interface update" banner, shared by both shells (James, 14 Oct: "if I ask for a change on mobile,
+/* WizardOS · "Wizard update ready" banner, shared by both shells (James, 14 Oct: "if I ask for a change on mobile,
  * the same change should reflect on desktop in a way that fits that form factor").
  *
- * Words (Miguel, 27 Oct 2026): this is the Interface, never "WizardOS" (that name means the box's own 10–20 minute
- * update, core/os-updates.js). An interface update is already here; Reload is all it takes.
+ * Words (James, 1 Dec 2026, wizard-ux#2283: "very jargony … just have a more generic message"): one plain line,
+ * "Wizard update ready" · Update, never the build thread's title, never "Interface" or "Reload". This update is
+ * already here; tapping Update (a page reload) is all it takes. The box's own 10–20 minute update is core/os-updates.js.
  * Owns everything about a web/ update: noticing it (ux-version.txt, the git tree id of web/), naming the
- * thread(s) that made it (ux-changes.json), the banner with Thread / Threads ▾ beside Reload, Back/Esc folding
+ * thread(s) that made it (ux-changes.json), the banner with Details beside Update, Back/Esc folding
  * the list, and the guarded reload. A shell supplies only the host: where the banner mounts, how to open a
  * thread, when a reload is unsafe, what to save first. Layout lives in each shell's CSS (#dvWeb):
  * phone = glass strip under the status bar, desktop = pill in the top bar. Reloads when tapped; a tap
@@ -20,7 +21,7 @@
     if (document.querySelector('.wos-burst')) return;
     const el = document.createElement('div'); el.className = 'wos-burst'; el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite');
     const sparks = Array.from({ length: 72 }, (_, i) => { const a = (i / 72) * 360 + (i * 7 % 5), d = 45 + (i * 37 % 40), w = 2 + (i % 4), h = 22 + (i * 13 % 40); return `<i style="--a:${a}deg;--d:${d}vmax;--t:${(i * 53 % 9) * 18}ms;--w:${w}px;--h:${h}px"></i>`; }).join('');
-    el.innerHTML = `<b class="wb-flash"></b><b class="wb-ring"></b><b class="wb-ring two"></b><b class="wb-ring three"></b><span class="wb-sparks">${sparks}</span><span class="wb-core"></span><span class="wb-text">Reloading<em>.</em><em>.</em><em>.</em></span>`;
+    el.innerHTML = `<b class="wb-flash"></b><b class="wb-ring"></b><b class="wb-ring two"></b><b class="wb-ring three"></b><span class="wb-sparks">${sparks}</span><span class="wb-core"></span><span class="wb-text">Updating<em>.</em><em>.</em><em>.</em></span>`;
     document.body.appendChild(el);
   }
   const log = (...a) => { try { H?.log?.(...a); } catch (_) {} };
@@ -102,7 +103,7 @@
    * The host says when its own work is in flight (voice, a sheet, uploads); app services say which app holds
    * and recorders are in play. A native meeting (Android foreground service) keeps recording through a reload
    * and Mizel reattaches to it, so it no longer blocks. A recording that lives in this page (browser mic) or a
-   * save in progress turns Reload into "Reload when recording ends": the reload then happens by itself, once,
+   * save in progress turns Update into Cancel ("Updates after your recording"): the reload then happens by itself, once,
    * right after the recording stops and saves. Otherwise only a quiet desktop (quietReady) reloads on its own. */
   function hostBusy() { try { return !!H?.busy?.(); } catch (_) { return true; } }
   function plan() {
@@ -245,7 +246,7 @@
   function arm(p) {
     armed = { at: Date.now(), recording: p.recording };
     log('web:reload-armed', p.recording ? 'recording' : 'saving');
-    H?.toast?.('◌', p.recording ? 'Reloads when the recording ends' : 'Reloads as soon as it’s saved', 2200);
+    H?.toast?.('◌', p.recording ? 'Updates after your recording' : 'Updates once saved', 2200);
     clearInterval(armTimer); armTimer = setInterval(maybeFire, 1000); // host busy (voice, uploads) has no event
     render();
   }
@@ -253,7 +254,7 @@
   function maybeFire() {
     if (!armed || going) return;
     const p = plan();
-    if (Date.now() - armed.at >= 110000) { disarm('wait expired'); blocked('The update is still waiting. ' + (reloadStatus().reason || 'Save your work, then tap Reload again.')); return; }
+    if (Date.now() - armed.at >= 110000) { disarm('wait expired'); blocked('The update is still waiting. ' + (reloadStatus().reason || 'Save your work, then tap Update again.')); return; }
     if (loan(p) || (p.capture?.safe !== true && p.capture?.waitForEnd !== true)) { disarm('custody changed'); return; }
     if (p.host || !p.ok) { if (!!p.recording !== armed.recording) { armed.recording = !!p.recording; render(); } return; }
     disarm('ready'); void go('deferred', p);
@@ -323,7 +324,7 @@
     const current = plan();
     if (!reloadAllowed(current)) {
       going = false; document.querySelector('.wos-burst')?.remove(); render();
-      blocked(''); H?.toast?.('◌', reloadStatus().reason || 'Couldn’t reload. Try again.', 2500); return false;
+      blocked(''); H?.toast?.('◌', reloadStatus().reason || 'Couldn’t update. Try again.', 2500); return false;
     }
     const sameKept = p => !!current.keeps === !!p.keeps && ['appId','id','meetingId'].every(k => current.keeps?.[k] === p.keeps?.[k]);
     if (current.keeps) {
@@ -339,7 +340,7 @@
     const final = plan();
     if (!reloadAllowed(final) || !sameKept(final)) {
       going = false; document.querySelector('.wos-burst')?.remove(); render();
-      blocked(''); H?.toast?.('◌', reloadStatus().reason || 'Couldn’t reload. Try again.', 2500); return false;
+      blocked(''); H?.toast?.('◌', reloadStatus().reason || 'Couldn’t update. Try again.', 2500); return false;
     }
     try { H?.beforeReload?.(); } catch (_) {}
     window.WizAppReadingPosition?.flush();
@@ -347,23 +348,23 @@
     const committed = plan();
     if (!reloadAllowed(committed) || !sameKept(committed)) {
       going = false; document.querySelector('.wos-burst')?.remove(); render();
-      blocked(''); H?.toast?.('◌', reloadStatus().reason || 'Couldn’t reload. Try again.', 2500); return false;
+      blocked(''); H?.toast?.('◌', reloadStatus().reason || 'Couldn’t update. Try again.', 2500); return false;
     }
     if (audioFreeReload(committed) && window.WizAppCapture?.cancelReloadRecovery?.() !== true) {
       going = false; document.querySelector('.wos-burst')?.remove();
-      blocked('Reload paused: a recorder started. Stop and save it first. Nothing was discarded.'); return false;
+      blocked('Update paused: a recorder started. Stop and save it first. Nothing was discarded.'); return false;
     }
     window.WizAppServices?.update.commitReload?.(committed);
     log('web:reload', why); window.__wosReloading = why; location.reload();
-    setTimeout(() => { going = false; document.querySelector('.wos-burst')?.remove(); log('web:reload-blocked', 'RELOAD_NAVIGATION'); blocked('Couldn’t reload. Try again.'); }, 4500);
+    setTimeout(() => { going = false; document.querySelector('.wos-burst')?.remove(); log('web:reload-blocked', 'RELOAD_NAVIGATION'); blocked('Couldn’t update. Try again.'); }, 4500);
     return true;
-    } catch (_) { going = false; document.querySelector('.wos-burst')?.remove(); log('web:reload-blocked', 'RELOAD_FAILED'); blocked('Couldn’t reload. Try again.'); return false; }
+    } catch (_) { going = false; document.querySelector('.wos-burst')?.remove(); log('web:reload-blocked', 'RELOAD_FAILED'); blocked('Couldn’t update. Try again.'); return false; }
   }
   function deadline(work, ms) { let t; return Promise.race([work, new Promise((_, reject) => { t = setTimeout(() => reject(Error('Timed out')), ms); })]).finally(() => clearTimeout(t)); }
   function reload(why, checked = false, draftsChecked = false) {
     if (going || checking || rescuing) return false;
     notice = ''; discardId = '';
-    if (armed && why === 'tap') { disarm('tap'); H?.toast?.('◌', 'Reload cancelled', 1400); return false; }
+    if (armed && why === 'tap') { disarm('tap'); H?.toast?.('◌', 'Update cancelled', 1400); return false; }
     const p = plan();
     if (!draftsChecked && why === 'tap' && p.blocking?.some(b => b.keepable) && window.WizAppServices?.update.keepDrafts) {
       checking = true; repaint();
@@ -402,9 +403,9 @@
     blocked('');
     H?.toast?.('◌', reloadStatus().reason, 2000); return false;
   }
-  /* The banner says which thread the update came from and links there, so you can see what a reload brings
-   * (James, 12 Oct): "Update ready / Bound views  [Thread] [Reload]". Several threads: "[Threads ▾]" opens a
-   * short list; Back/Esc closes the list. Nothing known (no change list): "Interface updated". */
+  /* One plain line (James, 1 Dec 2026, wizard-ux#2283): "Wizard update ready  [Details] [Update]". Details opens the
+   * thread the update came from (James, 12 Oct: see what an update brings), or with several threads a short list;
+   * Back/Esc closes the list. No change list: no Details. Armed: "Updates after your recording" · [Cancel]. */
   function render() {
     if (!pending || !H) return;
     const status = reloadStatus(); watchReason(status);
@@ -423,23 +424,19 @@
       });
     }
     const linked = changes.filter(c => c.thread), names = changes.map(rowName);
-    // Desktop has no toast near the card: say it in place. Armed = Reload was tapped and waits for the end.
-    const wait = armed ? (armed.recording ? 'Interface update · reloads after the recording' : 'Interface update · reloads once saved')
-      : '';
-    const held = !!wait && (H.shell === 'desktop' || !!armed);
-    const head = held ? wait : 'Interface update';
-    // Two lines so the thread name gets the width: "Interface update" small, the thread it came from bold.
-    const msg = !changes.length ? (held ? wait : 'Interface updated')
-      : `<small>${esc(head)}</small><b>${esc(names[0])}</b>`;
-    const sec = !linked.length ? '' : changes.length === 1
-      ? `<button class="later dv-wt" data-web-thread="${esc(linked[0].thread)}" aria-label="Open the thread: ${esc(names[0])}" title="Open the thread that made this update">Thread</button>`
-      : `<button class="later dv-wt" data-web="list" aria-expanded="${listOpen}" aria-label="Show the ${changes.length} threads in this update">Threads${listOpen ? ' ▴' : ' ▾'}</button>`;
-    const list = listOpen && changes.length > 1 ? `<div class="dv-wl" role="list">${changes.map(c => c.thread
+    // One line, with or without a change list; the thread's own title stays in Details. Armed = Update was tapped and
+    // waits for a recording or a save to end: say it in place (desktop has no toast near the pill).
+    const msg = armed ? (armed.recording ? 'Updates after your recording' : 'Updates once saved') : 'Wizard update ready';
+    // While armed the wait message needs the room; Details comes back with Update (wizard-ux#2283: fits at 360 px).
+    const sec = !linked.length || armed ? '' : changes.length === 1
+      ? `<button class="later dv-wt" data-web-thread="${esc(linked[0].thread)}" aria-label="Open the thread: ${esc(names[0])}" title="Open the thread that made this update">Details</button>`
+      : `<button class="later dv-wt" data-web="list" aria-expanded="${listOpen}" aria-label="Show the ${changes.length} threads in this update">Details</button>`;
+    const list = listOpen && !armed && changes.length > 1 ? `<div class="dv-wl" role="list">${changes.map(c => c.thread
       ? `<button class="dv-wr" role="listitem" data-web-thread="${esc(c.thread)}"><b>${esc(rowName(c))}</b>${c.title && c.what ? `<small>${esc(c.what)}</small>` : ''}<span class="dv-wgo">›</span></button>`
       : `<div class="dv-wr static" role="listitem"><b>${esc(rowName(c))}</b><small>No thread</small></div>`).join('')}</div>` : '';
     el.classList.toggle('open', !!list);
     const mark = changes.length ? '' : `<span class="dv-ui">${window.WizBrand?.html || '✦'}</span>`;
-    el.innerHTML = `<div class="dv-wtop">${mark}<span class="dv-um${changes.length ? ' two' : ''}">${changes.length ? msg : esc(msg)}</span>${sec}${checking ? '<button data-web="go" disabled aria-busy="true">Getting ready…</button>' : armed ? `<button data-web="go" class="armed" aria-pressed="true" title="Tap to cancel the waiting reload">${armed.recording ? 'Reload when recording ends' : 'Reload when saved'}</button>` : '<button data-web="go" title="Reload into the new interface">Reload</button>'}</div>${status.reason ? `<div class="wos-reload-detail"><p class="wos-reload-reason">${status.hostWaiting ? '<span class="wos-reload-dot" aria-hidden="true"></span>' : ''}${esc(status.reason)}</p>${rescueHtml()}</div>` : ''}${list}`;
+    el.innerHTML = `<div class="dv-wtop">${mark}<span class="dv-um">${esc(msg)}</span>${sec}${checking ? '<button data-web="go" disabled aria-busy="true">Getting ready…</button>' : armed ? `<button data-web="go" class="armed" aria-pressed="true" title="Tap to cancel the wait">Cancel</button>` : '<button data-web="go" title="Update to the new version">Update</button>'}</div>${status.reason ? `<div class="wos-reload-detail"><p class="wos-reload-reason">${status.hostWaiting ? '<span class="wos-reload-dot" aria-hidden="true"></span>' : ''}${esc(status.reason)}</p>${rescueHtml()}</div>` : ''}${list}`;
   }
   // Back (phone) / Esc (desktop): fold an open thread list first. Returns true when it took the press.
   function back() { if (listOpen && pending) { listOpen = false; render(); return true; } return false; }

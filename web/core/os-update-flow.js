@@ -5,7 +5,7 @@
  * nothing updates WizardOS without the owner unless Settings says Automatic; Automatic only at night, after a 5-minute
  * heads-up. Built from the shell's existing pieces (APP-DESIGN-RULES rule 4: one pop-up, the sheet):
  *
- *   ready     the update banner (.dv-update, like "Interface updated"): top bar on desktop, under the status bar on
+ *   ready     the update banner (.dv-update, like "Wizard update ready"): top bar on desktop, under the status bar on
  *             the phone. "WizardOS 0.3.x is ready" · Later / Update now. Later hides it for that release.
  *   confirm   a sheet (.wz-sheet + kit/wizard-sheet.js): "Update WizardOS to 0.3.x?" · Cancel / Update now.
  *             Closing it any of the five ways is Cancel.
@@ -15,7 +15,7 @@
  *             and Automatic "installs soon" instead of "tonight".
  *   updating  one opaque panel, no buttons: the steps (Backing up · Restarting · Installing · Verifying), how long it
  *             has run, that chats and files are safe. Sending pauses (the draft stays), and the expected outage
- *             notices (Can't reach Wizard, Saved copy, Interface updated) stay hidden until it ends.
+ *             notices (Can't reach Wizard, Saved copy, Wizard update ready) stay hidden until it ends.
  *   result    the banner: "WizardOS updated to 0.3.x" (×), or "The update didn't finish · Wizard went back to how it
  *             was" with Details (a sheet: why, Try again). A device that watched it reloads into the new interface.
  *
@@ -249,7 +249,7 @@
       yes: 'Try again', no: 'Close', onYes: () => { ls.set(SEEN, h.id); U().load(true).then(() => confirm()); } });
   }
 
-  // ---- the banner (same component as "Interface updated") ----
+  // ---- the banner (same component as "Wizard update ready") ----
   function banner() {
     const u = updating();
     if (u) {
