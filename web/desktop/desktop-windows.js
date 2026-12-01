@@ -56,9 +56,7 @@ window.WizCore.desktopParts.windows = function ({ agentApp, agentWin, appOf, C, 
     if (obj.app === 'chats' && !obj.agent && !obj.chatsProvider) obj = { ...obj, chatsProvider: CHATS.views.defaultId() };
     if (globalThis.WosSkinHost?.panelMode) return panelOpen(obj);
     leaveHome();
-    let t = Number.isInteger(opts.ws) && desktopVars.ws[opts.ws] ? opts.ws : desktopVars.cur;
-    // The app rail (switch wizard/app-rail): one app at a time, so an open with no desk named gets a desk of its own.
-    if (t !== opts.ws && desktopVars.ws[t].wins.length && globalThis.WosAppRail?.ownDesk?.()) { desktopVars.ws.push(freshDesk()); t = desktopVars.ws.length - 1; }
+    const t = Number.isInteger(opts.ws) && desktopVars.ws[opts.ws] ? opts.ws : desktopVars.cur;
     const id = uid(); desktopVars.W[id] = { id, ...obj };
     const d = desktopVars.ws[t];
     // New windows go next to the focused one, like a tiling WM.

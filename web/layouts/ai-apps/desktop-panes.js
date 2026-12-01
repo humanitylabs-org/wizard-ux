@@ -7,11 +7,12 @@
  * on the same variables, so every read and write is live. desktop.js's own imports are imported here again from the
  * same modules. The body below keeps desktop.js's indentation so `git log -L` and patches port over. */
 import { svgIcon } from './parts.js';
-/** The app rail's width while it is on (switch wizard/app-rail, html[data-app-rail]; tweaks/wizard/app-rail/tweak.css
- * --app-rail-w), else 0: the open-apps column then gives its place to it (wizard-ux issue 2257). */
-export const APP_RAIL_W = 56;
-export function appRailWidth(root) {
-  try { return 'appRail' in root.dataset && (root.dataset.tweaks || '').split(' ').includes('wizard/app-rail') ? APP_RAIL_W : 0; } catch (_) { return 0; }
+/** The Apps column on the left (switch wizard/app-rail, html[data-app-rail]; wizard-ux issues 2237, 2257 and 2265):
+ * while it is on, the open-apps column keeps its look, width and behaviour and only moves to the left edge, with the
+ * chats sidebar to its right (James, 1 Dec 2026: "Move the app rail to the left … I didn't ask for any change to any
+ * icons"). */
+export function appsLeft(root) {
+  try { return 'appRail' in root.dataset && (root.dataset.tweaks || '').split(' ').includes('wizard/app-rail'); } catch (_) { return false; }
 }
 export function panesPart({ aadVars, api, COLS, doc, flip, one, ONE, panes, paneVars, RAIL, root }) {
   let vw; // late-bound: desktop.js declares these after the call, see bindLate
@@ -34,15 +35,13 @@ export function panesPart({ aadVars, api, COLS, doc, flip, one, ONE, panes, pane
     // Horizontal dock interaction is not admitted yet: keep the saved model but render at end. The narrower window's
     // app bar (ONE) is that dock at ONE.bar, ONE.barH thick; the saved wide-window edge is left as it is.
     // (the dock's saved edge: the left one when the sides are swapped, wizard-ux issue 1526; otherwise the right edge)
-    const bar = one(), edge = bar ? ONE.bar : m.dock.edge === 'start' ? 'start' : 'end';
+    /* The Apps column on the left (switch wizard/app-rail, wizard-ux issue 2265): the same column at the start edge, the
+     * chats sidebar after it; the saved edge is left as it is, so the switch off puts it back. */
+    const bar = one(), edge = bar ? ONE.bar : appsLeft(root) || m.dock.edge === 'start' ? 'start' : 'end';
     const sm = root.dataset.aadSide;
     const sideWidth = focus || sm === 'none' ? 0 : sm === 'open' ? s.side[0] : sm === 'full' ? vw() : RAIL;
-    /* The app rail (wizard-ux issues 2237 and 2257, switch wizard/app-rail): it takes the open-apps column's place, as a
-     * strip on the left edge (desktop/desktop-apprail.js draws it), and the view stays this view. */
-    const railW = bar || focus ? 0 : appRailWidth(root);
-    const dockWidth = focus || railW ? 0 : bar ? ONE.barH : root.dataset.aadTabs === 'rail' ? COLS.tabsRail : s.tabs[0];
-    const railed = d => railW ? { ...d, insets: { ...d.insets, start: (d.insets?.start || 0) + railW } } : d;
-    aadVars.paneGeometry = panes.geometry({ ...m, side: sideOf(m), dock: railed({ ...m.dock, edge }) }, { width: vw(), height: globalThis.innerHeight || 900 }, {
+    const dockWidth = focus ? 0 : bar ? ONE.barH : root.dataset.aadTabs === 'rail' ? COLS.tabsRail : s.tabs[0];
+    aadVars.paneGeometry = panes.geometry({ ...m, side: sideOf(m), dock: { ...m.dock, edge } }, { width: vw(), height: globalThis.innerHeight || 900 }, {
       sideWidth, dockWidth, appWidth: s.app[0], chatOn: !!root.dataset.aadChat, appOn: !!root.dataset.aadSplit, wide: root.hasAttribute('data-aad-wide'), app2On: !!aadVars.secondEl,
     });
     root.dataset.aadPaneSide = sideOf(m); root.dataset.aadDockEdge = edge;
@@ -57,8 +56,8 @@ export function panesPart({ aadVars, api, COLS, doc, flip, one, ONE, panes, pane
     }
     /* round 14 (wizard-ux issue 1742): desks out of sight keep the open sidebar's geometry, so a fold re-lays out only
      * what shows. The main area as it is with the sidebar and the tab column open (the same model, the fold left out). */
-    const held = panes.geometry({ ...m, side: sideOf(m), dock: railed({ ...m.dock, edge }) }, { width: vw(), height: globalThis.innerHeight || 900 }, {
-      sideWidth: s.side[0], dockWidth: railW ? 0 : bar ? ONE.barH : s.tabs[0], appWidth: s.app[0],
+    const held = panes.geometry({ ...m, side: sideOf(m), dock: { ...m.dock, edge } }, { width: vw(), height: globalThis.innerHeight || 900 }, {
+      sideWidth: s.side[0], dockWidth: bar ? ONE.barH : s.tabs[0], appWidth: s.app[0],
     }).content;
     put('held-x', held.x); put('held-right', vw() - held.x - held.width);
     for (const [slot, n] of [['chats', aadVars.dockEl], ['app', aadVars.pane?.el], ['app2', aadVars.secondEl]]) if (n) {
