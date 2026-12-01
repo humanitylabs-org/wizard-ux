@@ -59,6 +59,11 @@ public class DeviceBridgeE2eTest {
         CommRouteScenario.run();
     }
 
+    /** notifications#34 (switch wizard/phone-quiet-push): one quiet line instead of "Ready for app notifications". */
+    @Test public void quietPushShowsOneLineInsteadOfTheReadyLine() throws Exception {
+        QuietPushScenario.run();
+    }
+
     @Test public void genericPackagesAndLegacyCompatibility() throws Exception {
         Context c = InstrumentationRegistry.getInstrumentation().getTargetContext();
         UiDevice device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation());
