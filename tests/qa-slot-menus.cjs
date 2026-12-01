@@ -92,7 +92,8 @@ const TAGS = [{ id: 'work', agent: 'hermes', name: 'Work', order: 0, createdAt: 
       if (to) { const steps = 8; for (let k = 1; k <= steps; k++) { await touch('touchMove', [{ x: a.x + (to.x - a.x) * k / steps, y: a.y + (to.y - a.y) * k / steps }]); await nap(40); } }
       return { a, lift: async () => { await touch('touchEnd', []); await nap(900); } };
     };
-    const tap = async sel => { const c = await center(sel); await touch('touchStart', [c]); await nap(60); await touch('touchEnd', []); await nap(900); };
+    // (the lift goes out right after the touch: on a loaded 2-CPU host a pause there can pass the 350 ms hold)
+    const tap = async sel => { const c = await center(sel); await Promise.all([touch('touchStart', [c]), touch('touchEnd', [])]); await nap(900); };
     // What is up: which menu (and its look), the lit tiles, the section in front, the slot apps.
     const state = () => page.evaluate(() => {
       const vis = el => !!el && !el.hidden && el.getClientRects().length > 0 && getComputedStyle(el).display !== 'none';

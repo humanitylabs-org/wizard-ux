@@ -118,17 +118,20 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
     return apAll().map(a => { const nm = norm(a.name || ''), ds = norm(a.desc || ''); return [nm.startsWith(n) ? 3 : nm.split(/\s+/).some(w => w.startsWith(n)) ? 2.5 : nm.includes(n) ? 2 : ds.includes(n) ? 1 : 0, a]; })
       .filter(x => x[0]).sort((x, y) => y[0] - x[0]).map(x => x[1]);
   }
+  // The Messenger slot's menu lists only what the slot can hold: an app with a screen of its own (never Chats or an
+  // agent's chats, which live in the Chats section), as Pin an app here did.
+  const apFits = a => !!a && (apState.target !== 'slot' || (!!a.url && a.kind === 'wizard' && a.id !== CHATS_APP.id && !a.agent));
   function apHtml() {
     const q = apQ.value.trim();
     if (q) {
-      const hits = apMatches(q);
+      const hits = apMatches(q).filter(apFits);
       return hits.length ? `<div class="ap-list" role="list">${hits.map((a, i) => apRow(a, apState.add ? apStar(a) : '', i ? '' : ' ap-best')).join('')}</div>` : '<p class="ap-none">No app matches</p>';
     }
     if (apState.view === 'all') {
       return `${apHead(`<button class="ap-ib ap-back" type="button" data-apback aria-label="Back">${AP_I.back}</button>${apState.add ? 'Add favorites' : 'All apps'}`, apState.add ? '<button class="ap-tb" type="button" data-apdone>Done</button>' : '')}
-        <div class="ap-list" role="list">${apAll().map(a => apRow(a, apState.add ? apStar(a) : '')).join('')}</div>`;
+        <div class="ap-list" role="list">${apAll().filter(a => apState.add || apFits(a)).map(a => apRow(a, apState.add ? apStar(a) : '')).join('')}</div>`;
     }
-    const favs = apFavs().map(id => APP[id]), rec = apRecent().map(id => APP[id]);
+    const favs = apFavs().map(id => APP[id]).filter(a => apState.edit || apFits(a)), rec = apRecent().map(id => APP[id]).filter(apFits);
     const editBtn = apState.edit ? '<button class="ap-tb" type="button" data-apdone>Done</button>'
       : `<button class="ap-tb" type="button" data-apedit aria-label="Edit favorites">${AP_I.pencil}<span>Edit</span></button>`;
     const favRows = favs.map(a => apState.edit
@@ -174,7 +177,7 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
     apEl.style.transform = ''; apEl.hidden = true; apScrim.hidden = !apGridState; return true;
   }
   function apPick(id) {
-    const a = APP[id]; if (!a) return;
+    const a = APP[id]; if (!a || !apFits(a)) return;
     const target = apState.target; apClose(); apOpened(a.id);
     // The Messenger slot's menu: the app goes in that slot (wizard/slot-menus).
     if (target === 'slot' && apMenuOn() && window.WizCore.phoneSections?.pin) { window.WizCore.phoneSections.pin(a.id); return; }
@@ -185,7 +188,7 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
   // A tap on the bar while the panel is up closes it (the Apps tile itself toggles it, see appsPanelOpen).
   $('#dock').addEventListener('pointerdown', e => { if (apState.open && !e.target.closest?.(`.sec-tile[data-sec="${apState.target === 'slot' ? 'slot' : 'apps'}"]`)) apClose(); }, true);
   apEl.querySelector('[data-apform]').addEventListener('submit', e => {
-    e.preventDefault(); const a = apMatches(apQ.value.trim())[0]; if (a) apPick(a.id);
+    e.preventDefault(); const a = apMatches(apQ.value.trim()).filter(apFits)[0]; if (a) apPick(a.id);
   });
   apQ.addEventListener('input', () => { apPaint(); apBody.scrollTop = 0; });
   var apLong = null, apLongAt = 0;

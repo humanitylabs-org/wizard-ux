@@ -83,3 +83,17 @@ test('switch off: the menu is the Apps tile\'s only; a slot target is ignored an
   h.api.appsPanelHold(f.ev('pointerdown')); await nap(400);
   assert.ok(!h.A.isOpen(), 'off: the hold is not the menu');
 });
+
+test('switch on: the Messenger slot\'s menu lists only apps the slot can hold (no Chats, no agent chats); Apps lists them as before', () => {
+  const agent = { id: 'agent:claude', name: 'Claude', kind: 'chats', agent: 'claude' };
+  const h = harness({ extra: [agent], recent: ['wizard', 'agent:claude', 'notes', 'music'] }), { pins } = on(h);
+  h.A.openFor('apps', 'tap'); h.click({ apall: true });
+  const apps = h.rows();
+  h.A.close(); h.A.openFor('slot', 'tap');
+  assert.ok(!h.rows().some(r => /wizard|agent:/.test(r)), 'Recent: no Chats or agent rows ' + JSON.stringify(h.rows()));
+  h.click({ apall: true });
+  const slot = h.rows();
+  assert.ok(apps.includes('agent:claude') && !slot.includes('agent:claude'), JSON.stringify({ apps, slot }));
+  assert.ok(slot.includes('notes') && slot.includes('messenger'));
+  h.click({ apopen: 'agent:claude' }); assert.deepEqual(pins, [], 'never pinned');
+});
