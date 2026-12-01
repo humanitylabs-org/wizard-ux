@@ -70,7 +70,8 @@
     "wizard/home-widgets",
     "wizard/phone-bottom-tabs",
     "wizard/desktop-keys-refresh",
-    "wizard/phone-quiet-push"
+    "wizard/phone-quiet-push",
+    "wizard/phone-bar-lit"
   ],
   "defaults": [],
   "promotedDefaults": [],
