@@ -43,7 +43,8 @@
   // Settings embeds (.st-embed, e.g. Settings › Connections) take the theme too, so they follow the skin like the page
   // around them; they never mark the Settings window .wz-themed (that window is the shell's own).
   // The Welcome's Bring your AI step (.wl-embed) shows the Importer app's own screen: it takes the theme too.
-  const winFrames = () => [...document.querySelectorAll('.win iframe, .linksheet iframe, .st-embed iframe, .wl-embed iframe')];
+  // App widgets on Home (wizard-ux issue 2219, [data-hc-host] iframe[data-hc-wframe]) are windows of their app too.
+  const winFrames = () => [...document.querySelectorAll('.win iframe, .linksheet iframe, .st-embed iframe, .wl-embed iframe, [data-hc-host] iframe[data-hc-wframe]')];
   const themedWin = f => f.closest('.st-embed') || f.closest('.wl-embed') ? null : f.closest('.win');
   const frameOf = src => src ? winFrames().find(f => f.contentWindow === src) || null : null;
 

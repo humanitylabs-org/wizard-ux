@@ -175,6 +175,7 @@ Settings › Try new features lists unfinished features to try, A to Z, each 'by
 - **AI and Humans bar**: Phone: no titles.
 - **AI chats**: A one-row Chats header.
 - **Alerts as equal cards**: One open at a time; Done opens the next.
+- **App cards and widgets on Home**: Pin any app's card or widgets to Home.
 - **Approved Hermes on update**: Agent engine follows.
 - **Apps can borrow the meeting mic**: Apps use the mic while a meeting records.
 - **Archive and Snooze at the top**: In an open chat's top right.
@@ -226,7 +227,7 @@ Settings › Try new features lists unfinished features to try, A to Z, each 'by
 - **Tell the team about failed updates**: A failed update files a bug for the team; your notification says so.
 - **Try new features in groups**: Groups this list by area and app.
 - **Twin chats**: Twin chat headers, no X.
-- **Why a reply failed**: When a reply fails and Wizard knows why (subscription ended, usage limit, signed out, network), Chats > Errors and the thread say so plainly, with Choose another model first when Retry can't work.
+- **Why a reply failed**: Failed replies say why, in Chats > Errors and the thread.
 - **Working chats wait in Sent**: A working chat waits in Sent, not Inbox.
 
 Switches that are ordinary settings or views, not tester switches:

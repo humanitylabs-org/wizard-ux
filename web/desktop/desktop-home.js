@@ -12,7 +12,7 @@ window.WizCore.desktopParts.home = function ({ ago, APP, APPS, C, emoOf, esc, ic
 
   /* ---------------- home (root / empty workspace) ---------------- */
   // Home repaints go through the skin host so a tweak's home-main mount survives (plain innerHTML without one).
-  function paintHome(el, html) { if (window.WosSkinHost?.paintHome) window.WosSkinHost.paintHome(el, html); else el.innerHTML = html; }
+  function paintHome(el, html) { if (window.WosSkinHost?.paintHome) window.WosSkinHost.paintHome(el, html); else if (!window.WosHomeCards?.repaint?.(el, html)) el.innerHTML = html; }
   function homeHtml(i) {
     // Needs you / Unread: Activity's Ready split with Channels on (wizard-ux issue 1517), else LIVE.groups().
     const A = LIVE?.ok ? C.activityHome?.(LIVE) : null, L = LIVE?.ok ? { ...LIVE.groups(), ...A } : { needs: [], ready: [], working: [] };

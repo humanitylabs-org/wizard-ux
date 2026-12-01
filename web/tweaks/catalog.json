@@ -64,7 +64,8 @@
     "wizard/hermes-promotion-updates",
     "wizard/tags-when-added",
     "wizard/update-hold-open",
-    "wizard/link-apps"
+    "wizard/link-apps",
+    "wizard/home-widgets"
   ],
   "defaults": [],
   "promotedDefaults": [],
@@ -83,6 +84,9 @@
       "wizard/header-actions",
       "wizard/chat-avatars",
       "wizard/single-agent-names"
+    ],
+    "wizard/home-widgets": [
+      "wizard/settings-home"
     ]
   }
 }
