@@ -118,8 +118,17 @@
     if (names === notifyWas) return;
     notifyWas = names; try { n.appNotifySwitch(true, names); } catch (_) {}
   }
-  window.addEventListener('wos:experience', () => { notifySync(); });
-  setTimeout(() => { switchesSettled = true; notifySync(); }, 5000);
+  /* What buzzes this phone per source (wizard-os issue 1197, switch wizard/phone-notify-choice, off by default): the
+   * Android app applies the owner's levels (saved on the box) only while this says the switch is on. */
+  let phoneWas = null;
+  function phoneChoiceSync() {
+    const n = window.WizardOSNative; if (!n || typeof n.phoneChoiceSwitch !== 'function' || window.WizHomeScreenPolicy?.mode) return;
+    let on = false; try { on = window.WosBell?.phone?.on?.() === true; } catch (_) {}
+    if ((!on && !switchesSettled) || on === phoneWas) return;
+    phoneWas = on; try { n.phoneChoiceSwitch(on); } catch (_) {}
+  }
+  window.addEventListener('wos:experience', () => { notifySync(); phoneChoiceSync(); });
+  setTimeout(() => { switchesSettled = true; notifySync(); phoneChoiceSync(); }, 5000);
   notifySync();
   /* Box-to-phone push (wizard-ux issue 1618, on for everyone). On top of the reader above, the Android app keeps one
    * line to this Wizard's Notifications app open (over Tailscale, no Google) and reads each new item at once, also while

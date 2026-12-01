@@ -112,7 +112,7 @@ const report = { origin, web, switch: SW ? 'on' : 'off', rows: ROWS ? 'on' : 'of
             const from = w.querySelector('.ch-ib-from') || w.querySelector('.ch-al-from') || w.querySelector('.ch-notif-from'), time = w.querySelector('time'), title = w.querySelector('.ch-ib-t') || w.querySelector('.tp b');
             return { id: b.dataset.chopen || b.dataset.chnotif || '', alert: !!b.dataset.chnotif, group: b.dataset.chnotifGroup || '', sec: w.closest('section[data-sec]')?.dataset.sec || '',
               cls: w.className, wrap: css(w), row: css(b), from: from?.textContent.trim() || '', fromCss: css(from), time: time?.textContent.trim() || '', timeCss: css(time), title: title?.textContent.trim() || '', titleWeight: title ? getComputedStyle(title).fontWeight : '',
-              pv: (w.querySelector('.ch-ib-pv') || w.querySelector('.pv'))?.textContent.trim() || '', bell: !!w.querySelector('.ch-al-mk svg'), count: w.querySelector('.ch-al-n')?.textContent.trim() || w.querySelector('.ch-notif-n')?.textContent.trim() || '',
+              pv: (w.querySelector('[aria-description]')?.getAttribute('aria-description') || w.querySelector('.pv')?.textContent || '').trim(), bell: !!w.querySelector('.ch-al-mk svg'), count: w.querySelector('.ch-al-n')?.textContent.trim() || w.querySelector('.ch-notif-n')?.textContent.trim() || '',
               dot: w.querySelector('.ch-ib-mk .ch-chan-dot.new') ? 'new' : w.querySelector('.ch-ib-mk .ch-chan-dot') ? 'needs' : '', arch: !!w.querySelector('.ch-ib-arch'),
               avatar: av ? { round: getComputedStyle(av).borderRadius, w: Math.round(av.getBoundingClientRect().width), bg: getComputedStyle(av).backgroundColor } : null, x: Math.round(r.x), h: Math.round(r.height), textX: Math.round((w.querySelector('.ch-ib-bd') || w.querySelector('.bd'))?.getBoundingClientRect().x || 0), ...(DUMP ? { html: w.outerHTML.slice(0, 2500) } : {}) };
           });
@@ -139,7 +139,7 @@ const report = { origin, web, switch: SW ? 'on' : 'off', rows: ROWS ? 'on' : 'of
             if (ROWS) {
               assert.ok(a.avatar && a.avatar.round === '50%' && a.avatar.w === t.avatar.w, 'round avatar like a thread on ' + a.id + ' ' + JSON.stringify(a.avatar));
               assert.equal(a.avatar.bg, t.avatar.bg, 'no yellow tile behind the avatar on ' + a.id);
-              assert.ok(a.arch, 'Archive button on ' + a.id);
+              assert.ok(!a.arch, 'no row Archive button on ' + a.id + ' (slim rows, issue 2225: the Alert actions sheet archives)');
             }
           }
           assert.ok(/Archimedes|Wizard|Hermes|\S/.test(alert.from), 'the label line names the source ' + alert.from);
@@ -165,12 +165,12 @@ const report = { origin, web, switch: SW ? 'on' : 'off', rows: ROWS ? 'on' : 'of
           await page.keyboard.press('Escape'); await nap(400);
           if (await sheet.count() && await sheet.isVisible().catch(() => false)) { await back(); await nap(400); }
           if (ROWS) {
-            // The row's Archive: the group's button archives every item in it.
-            await vis(`.ch-list .ch-row-wrap:has([data-chnotif-group]) .ch-ib-arch`).click();
+            // The row's Archive (slim rows, issue 2225: from its Alert actions sheet): the group's archives every item in it.
+            await vis('.ch-list [data-chnotif-group]').click({ button: 'right' }); await vis('.ch-sheet [data-rsact="done"]').click();
             await page.waitForFunction(() => !document.querySelector('.ch-list [data-chnotif-group]'), null, { timeout: 8000 });
             const m = entry.marks.find(x => x.archived);
             assert.ok(m && ['qa-fyi-a', 'qa-fyi-b'].every(id => m.ids.includes(id)), 'Archive on the group row archived both ' + JSON.stringify(entry.marks));
-            await vis('.ch-list [data-chnotif="qa-alert"] ~ .ch-ib-arch, .ch-list .ch-row-wrap:has([data-chnotif="qa-alert"]) .ch-ib-arch').click();
+            await vis('.ch-list [data-chnotif="qa-alert"]').click({ button: 'right' }); await vis('.ch-sheet [data-rsact="done"]').click();
             await page.waitForFunction(() => !document.querySelector('.ch-list section[data-sec="ready"] [data-chnotif="qa-alert"]'), null, { timeout: 8000 });
             assert.ok(entry.marks.some(x => x.archived && x.ids.includes('qa-alert')), 'Archive on the alert row archived it');
             await nap(600);

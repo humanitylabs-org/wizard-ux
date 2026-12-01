@@ -73,7 +73,7 @@ const report = { origin, web, service: process.env.QA_AGENT_SERVICE || '', cases
         await page.waitForFunction(() => !!document.querySelector('.ch-list .ch-ib-wrap.pinned [data-chopen="qa-morning"]') && !!document.querySelector('.ch-list [data-chopen="qa-links"]'), null, { timeout: 15000 });
         await nap(700);
         entry.rows = await page.evaluate(() => [...document.querySelectorAll('.ch-list .ch-ib-wrap')].filter(w => w.getClientRects().length).map(w => ({ id: w.querySelector('.ch-row')?.dataset.chopen || '', pinned: w.classList.contains('pinned'),
-          pv: w.querySelector('.ch-ib-pv')?.textContent.trim() || '', shown: (() => { const n = w.querySelector('.ch-ib-pv'); return n ? n.scrollWidth > n.clientWidth ? 'ellipsis' : 'full' : ''; })() })));
+          pv: (w.querySelector('[aria-description]')?.getAttribute('aria-description') || '').trim() })));
         await page.evaluate(() => document.fonts.ready); await nap(300);
         await page.screenshot({ path: path.join(out, `phone-${skin}-inbox.png`) });
         const by = Object.fromEntries(entry.rows.map(r => [r.id, r]));

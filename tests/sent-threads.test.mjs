@@ -70,7 +70,7 @@ function shell({ tweaks = SMART, threads = THREADS(), sent = SENT(), agent = '' 
   const sentList = () => [...body().matchAll(/<button type="button" data-part="thread-row"[^>]*?(?:data-chopen="([^"]+)"|data-chsent="[^"]+" data-chsentthread="([^"]+)")/g)].map(m => m[1] || m[2]);
   return { ctx, LIVE, st, threads, inbox, body, sentList, p, W, ib, sheet, corrections, chatVars };
 }
-const rowsOf = html => [...html.matchAll(/<div class="ch-row-wrap ch-ib-wrap[^"]*"[\s\S]*?<\/button>(?:<button type="button" class="ch-ib-arch"[\s\S]*?<\/button>)?<\/div>/g)].map(m => m[0]);
+const rowsOf = html => [...html.matchAll(/<div class="ch-row-wrap ch-ib-wrap[^"]*"[\s\S]*?<\/button><\/div>/g)].map(m => m[0]);
 
 // owner-correction: humanitylabs-org/wizard-ux#1880 · 2026-11-26 · "The same thread moves to the sent box or the inbox, depending on whether it needs my attention."
 test('James: Sent lists threads; Inbox ∩ Sent = ∅ by thread id, and every thread he sent into is in one of them', () => {
@@ -90,12 +90,12 @@ test('James: a thread with three sends is one Sent row, the same row Inbox draws
   const trip = rows.filter(r => r.includes('data-chopen="trip"'));
   assert.equal(trip.length, 1, 'three sends, one row');
   assert.match(trip[0], /<b class="ch-ib-t">Lyon trip<\/b>/, 'the thread\'s own title');
-  assert.match(trip[0], /<span class="ch-ib-pv">Booked: the 9:04 train, seat 42\.<\/span>/, 'its last message');
+  assert.match(trip[0], / aria-description="Booked: the 9:04 train, seat 42\."/, 'its last message (the row\'s description since slim rows, issue 2225)');
   for (const words of ['Thanks, that works', 'Take the earlier one', 'Find the cheapest train']) assert.ok(!s.body().includes(words), 'no send as a row: ' + words);
   // Identical to the Inbox row for the same thread: the Inbox renderer's output, only Sent's key for the sheet added.
   const inboxRow = s.ib.ibThreadRow(s.threads.find(t => t.id === 'trip'), 0);
   assert.equal(trip[0].replace(' ch-st-wrap', '').replace(' ch-st-row', '').replace(' data-chsentthread="trip"', ''), inboxRow, 'the same row as Inbox');
-  assert.match(trip[0], /class="ch-ib-arch" data-chibarch="trip"/, 'Archive, as in Inbox');
+  assert.match(trip[0], /data-chopen="trip"[^>]* aria-haspopup="dialog"/, 'Archive from its hold / swipe sheet, as in Inbox (issue 2225: no row button)');
 });
 
 test('Working while it runs, Processed when done, each under Inbox\'s section header; no "in Inbox" status anywhere', () => {
@@ -131,7 +131,7 @@ test('a thread not loaded yet (background task, hidden worker) is still a row: i
   s.threads.push({ id: 'worker-b', hidden: true, title: 'Plants', status: 'completed', at: NOW, preview: 'Watered reminder set for 6pm.' });
   s.st.rows.push(sentRow({ id: sid('b'), at: NOW - 0.01 * H, route: 'dump', state: 'running', thread: 'worker-b', text: 'Remind me to water the plants' }));
   const w = rowsOf(s.body()).find(r => r.includes('data-chsentthread="worker-b"'));
-  assert.match(w, /<b class="ch-ib-t">Plants<\/b>[\s\S]*Watered reminder set for 6pm\./);
+  assert.match(w, /<b class="ch-ib-t">Plants<\/b>/); assert.match(w, / aria-description="Watered reminder set for 6pm\."/);
   // Issue 2187: once its task is done, a hidden thread is not in Sent.
   s.st.rows.at(-1).state = 'done';
   assert.equal(rowsOf(s.body()).find(r => r.includes('data-chsentthread="worker-b"')), undefined);

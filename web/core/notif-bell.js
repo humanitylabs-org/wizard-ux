@@ -464,6 +464,7 @@
   let inflight = false, nextAt = 0, again = false;
   async function refresh(force) {
     P.tick(force === true);
+    void syncPhone(force === true);
     if (!installed()) { if (IN.subs.size && (force === true || Date.now() >= nextAt)) { nextAt = Date.now() + 10000; loadItems(); } return; }
     if (inflight) { if (force === true) again = true; return; }
     if (force !== true && Date.now() < nextAt) return;
@@ -562,10 +563,103 @@
       list: x.list && Array.isArray(x.list.items) ? Object.freeze({ title: text(x.list.title, 60), items: x.list.items.slice(0, 20).map(i => Object.freeze({ title: text(i?.title, 300), text: text(i?.text, 160), time: Number(i?.time) || 0, fresh: i?.fresh === true, needs: i?.needs === true })) }) : null,
     }));
   }
+  /* ---- What buzzes the owner's phone (wizard-os issue 1197, switch wizard/phone-notify-choice, off by default) ----
+   * Miguel: "the user could subscribe to whatever notifications they want, Android notifications specifically". Per
+   * source, one of three levels: all, needs (only what needs the owner) or none. Sources: `chats` (agent replies),
+   * `notifications` (the agent's own notes) and each app listed above. Saved on the box beside the routes
+   * (Notifications /api/routes `phone`, one source per write), so every device shows the same and the Android app's
+   * background reader (AppNotifyPolicy.phoneWants) applies it on its next read; this device keeps a copy. Nothing here
+   * runs, and the Android app ignores the levels, while the switch is off. Defaults ("needs-you + direct messages"):
+   * every chat reply, Notifications and apps only when they need the owner, messaging apps everything. The routing
+   * above still comes first: an app set to Off or the Morning report never reaches the phone. */
+  const PHONE_SWITCH = 'wizard/phone-notify-choice', PHONE_KEY = 'wos.notify.phone.v1', PHONE_TO = ['all', 'needs', 'none'];
+  // Same list as android AppNotifyPolicy.PHONE_DM (the same defaults table is tested on both sides).
+  const PHONE_DM = ['messenger', 'tg-style', 'telegram'];
+  const phoneOn = () => { try { return (document.documentElement?.dataset?.tweaks || '').split(' ').includes(PHONE_SWITCH); } catch (e) { return false; } };
+  let PHONE = readJson(PHONE_KEY, {});
+  const PH = { pending: {}, at: 0, busy: false, again: false };
+  const phoneDefault = id => id === 'chats' || PHONE_DM.includes(id) ? 'all' : 'needs';
+  const phoneLevel = id => { id = String(id || ''); const v = Object.prototype.hasOwnProperty.call(PHONE, id) ? PHONE[id] : undefined; return PHONE_TO.includes(v) ? v : phoneDefault(id); };
+  const phoneChanged = () => window.dispatchEvent(new CustomEvent('wizard:notify-phone'));
+  async function syncPhone(force) {
+    if (!phoneOn() || !installed()) return;
+    // A choice made while a read is in flight is sent right after it (that read took the pending ones before the tap).
+    if (PH.busy) { if (force) PH.again = true; return; }
+    if (!force && Date.now() - PH.at < 30e3) return;
+    PH.busy = true; PH.at = Date.now();
+    try {
+      const up = Object.keys(PH.pending).length ? { ...PH.pending } : null;
+      if (up) {
+        const r = await timed(fetch(ROUTES_URL, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phone: up }) }));
+        if (r.ok) for (const k of Object.keys(up)) if (PH.pending[k] === up[k]) delete PH.pending[k];
+      }
+      const d = await getBoxRoutes();
+      // An older Notifications keeps no phone levels: this device's copy stays what Settings shows.
+      if (!d || !d.phone || typeof d.phone !== 'object' || Array.isArray(d.phone)) return;
+      const next = {}; for (const [k, v] of Object.entries({ ...d.phone, ...PH.pending }).slice(0, 300)) if (APPID.test(k) && PHONE_TO.includes(v)) next[k] = v;
+      if (JSON.stringify(next) !== JSON.stringify(PHONE)) { PHONE = next; writeJson(PHONE_KEY, PHONE); phoneChanged(); }
+    } catch (e) {} finally { PH.busy = false; if (PH.again) { PH.again = false; void syncPhone(true); } }
+  }
+  function setPhone(id, to) {
+    id = String(id || ''); if (!phoneOn() || !APPID.test(id) || !PHONE_TO.includes(to)) return false;
+    if (PHONE[id] === to) return true;
+    PHONE = { ...PHONE, [id]: to }; writeJson(PHONE_KEY, PHONE);
+    PH.pending = { ...PH.pending, [id]: to }; void syncPhone(true);
+    phoneChanged();
+    return true;
+  }
+  const PHONE_WORDS = {
+    chats: { all: 'All replies', needs: 'Needs me', none: 'None' },
+    notifications: { all: 'Everything', needs: 'Needs you', none: 'None' },
+    app: { all: 'Everything', needs: 'Important', none: 'None' },
+  };
+  const phoneWords = id => PHONE_WORDS[id] || PHONE_WORDS.app;
+  // The rows Settings shows: Chats, Notifications (when installed), then the apps listed above. quiet: the app is Off
+  // or in the Morning report, so nothing of it reaches the phone whatever its level.
+  function phoneRows() {
+    if (!phoneOn()) return [];
+    const rows = [{ id: 'chats', name: 'Chat replies' }, ...routes().map(r => ({ id: r.id, name: r.name }))];
+    return rows.map(r => Object.freeze({ ...r, level: phoneLevel(r.id), quiet: r.id !== 'chats' && P.quiet(r.id, route(r.id)) === true,
+      choices: PHONE_TO.map(to => Object.freeze({ to, label: phoneWords(r.id)[to] })) }));
+  }
+  // One line: what reaches the phone now. "this phone" inside the Android app, "your phone" anywhere else.
+  function phoneHint() {
+    if (!phoneOn()) return '';
+    const parts = [], all = [], some = [];
+    for (const r of phoneRows()) {
+      if (r.quiet || r.level === 'none') continue;
+      if (r.id === 'chats') parts.push(r.level === 'all' ? 'every chat reply' : 'chats waiting on you');
+      else if (r.id === 'notifications') parts.push(r.level === 'all' ? 'all Notifications' : 'Notifications that need you');
+      else (r.level === 'all' ? all : some).push(r.name);
+    }
+    const list = l => l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' and ' + l[l.length - 1];
+    if (all.length) parts.push('everything from ' + list(all));
+    if (some.length) parts.push('important items from ' + list(some));
+    const here = window.WizardOSNative ? 'this phone' : 'your Android phone';
+    return parts.length ? `Reaches ${here}: ${list(parts)}.` : `Nothing reaches ${here}.`;
+  }
+  /* Chat replies (All or Needs me) also reach the phone for chats sent from a computer or a browser: the send is handed to the
+   * box like the Android app's own (web/device.js, wizard-ux issue 1619), so the Agent Service posts the reply under
+   * Chats. Inside the Android app device.js already does this. Routed agents' threads name their agent, as there. */
+  const nativeTakes = () => { try { const d = window.WizardOSDevice; return !!(d && typeof d.version === 'function' && typeof d.watchRun === 'function'); } catch (e) { return false; } };
+  function phoneReplyWatch(it, res) {
+    if (!phoneOn() || phoneLevel('chats') === 'none' || nativeTakes() || !res?.runId || !it?.sessionId) return false;
+    let title = '';
+    try { const s = window.WizLive?.session?.(it.sessionId); title = s?.title && s.title !== 'Untitled chat' ? s.title : ''; } catch (e) {}
+    title = String(title || it.text || 'Voice note').slice(0, 60);
+    void timed(fetch('/wizard/v1/phone/reply-notes', { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ session: it.sessionId, run: res.runId, title, ...(it.agent ? { agent: it.agent } : {}) }) }), 5000).catch(() => {});
+    return true;
+  }
+  try { window.WosOutbox?.onSent?.((it, res) => { phoneReplyWatch(it, res); }); } catch (e) {}
+  // The switch flipped (wos:experience comes once data-tweaks is painted; wos:tweak-choice just before it).
+  let phoneWas = null;
+  for (const t of ['wos:experience', 'wos:tweak-choice']) addEventListener(t, () => { const on = phoneOn(); if (on === phoneWas) return; phoneWas = on; void syncPhone(true); phoneChanged(); });
+  const phone = Object.freeze({ on: phoneOn, level: phoneLevel, set: setPhone, rows: phoneRows, hint: phoneHint, sync: force => syncPhone(force === true), replyWatch: phoneReplyWatch });
   const routing = Object.freeze({ version: PART.version, replace: replaceRouting, get owner() { return PART.live?.owner || null; } });
   /** The label of where this source goes now (its picker's choice: Chats, Badge, Morning report, Off). */
   function routeLabel(id) { id = String(id || ''); const now = route(id), got = P.choices(id, nameOf(id)), list = Array.isArray(got) ? got : STOCK.choices(id, nameOf(id)); const c = list.find(x => x && String(x.to) === now); return c ? String(c.label || now).slice(0, 40) : ''; }
-  window.WosBell = { html, refresh, paint, watch, mark, looked, readyCount, unreadCount, readyMore, route, setRoute, inChats, isOff, routeIdOf, itemInChats, routes, discover, picker, routeLabel, movedToast, nameOf, describe, ask, intro, groups, attention, routing,
+  window.WosBell = { html, refresh, paint, watch, mark, looked, readyCount, unreadCount, readyMore, route, setRoute, inChats, isOff, routeIdOf, itemInChats, routes, discover, picker, routeLabel, movedToast, nameOf, describe, ask, intro, groups, attention, routing, phone,
     entered: () => { P.entered(); }, left: () => { P.left(); },
     get chatsAvailable() { return chatsReady(); }, item: id => IN.items.find(i => i.id === String(id)) || null, items: () => IN.items, icon: BELL, get state() { return { ...S }; } };
 })();
