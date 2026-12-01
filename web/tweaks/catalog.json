@@ -71,11 +71,8 @@
     "wizard/phone-bottom-tabs",
     "wizard/desktop-keys-refresh",
     "wizard/phone-quiet-push",
-<<<<<<< HEAD
+    "wizard/phone-bar-lit",
     "wizard/store-panel"
-=======
-    "wizard/phone-bar-lit"
->>>>>>> origin/main
   ],
   "defaults": [],
   "promotedDefaults": [],
