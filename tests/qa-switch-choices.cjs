@@ -73,13 +73,13 @@ const type=f=>f.endsWith('.js')||f.endsWith('.mjs')?'text/javascript':f.endsWith
   await openTry();
   const row=()=>pg.evaluate(()=>{const g=[...document.querySelectorAll('[data-try-choice="ai-chats-tabs"]')].find(n=>n.getClientRects().length);if(!g)return null;
    return [...g.querySelectorAll('[data-choice-pick]')].map(b=>({id:b.dataset.choicePick,name:b.querySelector('b').textContent,on:b.getAttribute('aria-checked')==='true',mark:b.lastElementChild.textContent}));});
-  const shot=async name=>{if(!out)return;const g=pg.locator('[data-try-choice="ai-chats-tabs"]:visible').first();if(await g.count()){await g.scrollIntoViewIfNeeded();await pg.waitForTimeout(200);}await pg.screenshot({path:path.join(out,name)});};
+  const shot=async name=>{if(!out)return;const g=pg.locator('[data-try-choice="ai-chats-tabs"]:visible > .st-row').first();if(await g.count()){await g.evaluate(n=>n.scrollIntoView({block:'center'}));await pg.waitForTimeout(300);}await pg.screenshot({path:path.join(out,name)});};
   r.row=await row();
   if(!ON){
    assert.equal(r.row,null,'switch off: no pick-one row');
    const sw=await pg.evaluate(ids=>ids.map(id=>[...document.querySelectorAll(`[data-tweak-toggle="${id}"]`)].find(n=>n.getClientRects().length)?.getAttribute('aria-checked')),[BOTTOM,PILL]);
    assert.deepEqual(sw,['true','true'],'switch off: both shown as on switches, as today');
-   const t=pg.locator(`[data-tweak-toggle="${BOTTOM}"]:visible`).first();await t.scrollIntoViewIfNeeded();
+   const t=pg.locator(`[data-tweak-toggle="${PILL}"]:visible`).first();await t.evaluate(n=>n.scrollIntoView({block:'center'}));await pg.waitForTimeout(300);
    if(out)await pg.screenshot({path:path.join(out,'try-features-off.png')});
   }else{
    assert.deepEqual(r.row.map(x=>x.name),['AI chats pill bar','Chat tabs at the bottom','Chats tabs at the top','Neither (the standard look)']);
