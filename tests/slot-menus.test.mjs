@@ -1,0 +1,99 @@
+// wizard-ux issue 2232 (switch wizard/slot-menus, off by default): the Apps menu (web/app-appspanel.js) is the one app
+// menu of both right-hand slots of the phone bar. Run in node:vm with the panel's own fixture (tests/fixtures/apps-panel.mjs).
+// On: the menu knows which slot opened it, a pick in the Messenger slot's menu pins that app to the slot (never opens
+// it in Apps), the app each slot holds is marked, and a long press opens this menu (letting go on a row picks it, on
+// nothing closes it) instead of the nine bubbles. Off: the Apps tile's menu and its nine bubbles as before.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { harness } from './fixtures/apps-panel.mjs';
+
+const nap = ms => new Promise(r => setTimeout(r, ms));
+function on(h) {
+  const pins = [], P = h.ctx.window.WizCore.phoneSections, menus = [];
+  h.ctx.window.WizCore.phoneSections = { ...P, menuOn: () => true, pin: id => pins.push(id), menu: (n, open) => menus.push(`${n}:${open}`) };
+  return { pins, menus };
+}
+// A finger on a tile: down, then (after the hold) lifted over `over` (a panel control, or nothing).
+function finger(h, over) {
+  const panel = h.panel;
+  panel.contains = el => !!el && el.inPanel;
+  h.ctx.document.elementFromPoint = () => over ? { inPanel: true, closest: () => over } : null;
+  const tile = { closest: () => tile, dataset: { sec: 'apps' }, getBoundingClientRect: () => ({ left: 300, right: 380, top: 780, bottom: 830, width: 80, height: 50 }) };
+  return { tile, ev: type => ({ type, clientX: 10, clientY: 10, target: tile }) };
+}
+const row = (h, id) => {
+  const b = { tagName: 'BUTTON', dataset: { apopen: id }, classList: { add() {}, remove() {}, contains: () => false }, closest: () => b,
+    click: () => h.panel.listeners.click.forEach(f => f({ target: b })) };
+  return b;
+};
+
+test('switch on: the Messenger slot\'s menu pins the app it picks to that slot; the Apps slot is left alone', () => {
+  const h = harness(), { pins, menus } = on(h);
+  assert.equal(h.A.openFor('slot', 'tap'), true);
+  assert.equal(h.A.target(), 'slot'); assert.ok(h.A.isOpen());
+  assert.deepEqual(menus, ['slot:true'], 'the Messenger slot is lit while its menu is up');
+  assert.equal(h.A.view().cur, 'messenger', 'the app the slot holds is the one marked');
+  h.click({ apopen: 'calendar' });
+  assert.deepEqual(pins, ['calendar']);
+  assert.ok(!h.opened.includes('tap:calendar'), 'never opened in Apps');
+  assert.ok(!h.A.isOpen()); assert.deepEqual(menus, ['slot:true', 'slot:false']);
+});
+
+test('switch on: the Apps slot\'s menu opens the app in Apps, as before; its own app is marked', () => {
+  const h = harness(), { pins } = on(h);
+  h.A.openFor('apps', 'tap');
+  assert.equal(h.A.target(), 'apps');
+  assert.match(h.panel.querySelector('[data-apbody]').innerHTML, /class="ap-row ap-cur" data-aprow="notes"/);
+  h.click({ apopen: 'music' });
+  assert.deepEqual(h.opened, ['tap:music']); assert.deepEqual(pins, []);
+});
+
+test('switch on: a long press opens the same menu; letting go on a row picks it, on nothing closes it; no nine bubbles', async () => {
+  const h = harness(), { pins } = on(h);
+  const api = h.api;
+  let f = finger(h, row(h, 'calendar'));
+  api.appsPanelHold(f.ev('pointerdown'), 'slot'); await nap(400);
+  assert.ok(h.A.isOpen() && h.A.target() === 'slot' && h.A.view().hold, 'held open for the Messenger slot');
+  assert.equal(h.ctx.window.WizCore.appsPanel.view().hold, true);
+  assert.equal(api.appsPanelHoldMove(f.ev('pointermove')), true, 'the menu owns the finger');
+  assert.equal(api.appsPanelHoldEnd(f.ev('pointerup')), true);
+  assert.deepEqual(pins, ['calendar'], 'let go on Calendar: in the slot'); assert.ok(!h.A.isOpen());
+  f = finger(h, null);
+  api.appsPanelHold(f.ev('pointerdown'), 'apps'); await nap(400);
+  assert.ok(h.A.isOpen() && h.A.target() === 'apps');
+  assert.equal(api.appsPanelHoldEnd(f.ev('pointerup')), true);
+  assert.ok(!h.A.isOpen(), 'let go on nothing: closed'); assert.deepEqual(h.opened, [], 'nothing opened');
+});
+
+test('switch on: a tap that lifts before the hold leaves the finger to the tile (the menu stays as it was)', async () => {
+  const h = harness(); on(h);
+  const f = finger(h, null);
+  h.api.appsPanelHold(f.ev('pointerdown'), 'apps'); await nap(50);
+  assert.equal(h.api.appsPanelHoldEnd(f.ev('pointerup')), false);
+  await nap(400); assert.ok(!h.A.isOpen(), 'no menu from a tap\'s timer');
+});
+
+test('switch off: the menu is the Apps tile\'s only; a slot target is ignored and a hold opens the nine bubbles as before', async () => {
+  const h = harness();
+  h.A.openFor('slot', 'tap');
+  assert.equal(h.A.target(), 'apps', 'off: no Messenger slot menu');
+  assert.doesNotMatch(h.panel.querySelector('[data-apbody]').innerHTML, /ap-cur/);
+  h.click({ apopen: 'calendar' }); assert.deepEqual(h.opened, ['tap:calendar']);
+  const f = finger(h, null);
+  h.api.appsPanelHold(f.ev('pointerdown')); await nap(400);
+  assert.ok(!h.A.isOpen(), 'off: the hold is not the menu');
+});
+
+test('switch on: the Messenger slot\'s menu lists only apps the slot can hold (no Chats, no agent chats); Apps lists them as before', () => {
+  const agent = { id: 'agent:claude', name: 'Claude', kind: 'chats', agent: 'claude' };
+  const h = harness({ extra: [agent], recent: ['wizard', 'agent:claude', 'notes', 'music'] }), { pins } = on(h);
+  h.A.openFor('apps', 'tap'); h.click({ apall: true });
+  const apps = h.rows();
+  h.A.close(); h.A.openFor('slot', 'tap');
+  assert.ok(!h.rows().some(r => /wizard|agent:/.test(r)), 'Recent: no Chats or agent rows ' + JSON.stringify(h.rows()));
+  h.click({ apall: true });
+  const slot = h.rows();
+  assert.ok(apps.includes('agent:claude') && !slot.includes('agent:claude'), JSON.stringify({ apps, slot }));
+  assert.ok(slot.includes('notes') && slot.includes('messenger'));
+  h.click({ apopen: 'agent:claude' }); assert.deepEqual(pins, [], 'never pinned');
+});
