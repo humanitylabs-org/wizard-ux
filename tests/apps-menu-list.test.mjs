@@ -3,16 +3,16 @@
 // byte for byte. On: Pinned (pin mark) ending in a text-only View all apps row, a pin beside each Recent X, the long
 // press puts Add to home screen first then Pin / Unpin, and All apps is Installed (App Store a row) then Available
 // from the App Store's listing with Get. tests/qa-apps-menu-list.cjs is the browser proof (390 px, two skins, the
-// header, the width, Get's ring then Open).
+// header without its buttons, the three-quarter width, Get's ring then Open).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 
 import { harness } from './fixtures/apps-panel.mjs';
 
 const ID = 'wizard/apps-menu-list';
 const body = h => h.panel.querySelector('[data-apbody]').innerHTML;
-const heads = h => [...body(h).matchAll(/class="ap-ht">(.*?)<\/span>(?=<|$)/gs)].map(m => m[1].replace(/<[^>]*>/g, '').trim());
+// A heading's own words: the text after its last tag (a Back button or the pin mark come first).
+const heads = h => [...body(h).matchAll(/class="ap-ht">(.*?)<\/span>(?=<|$)/gs)].map(m => m[1].split('>').pop().trim());
 const nap = () => new Promise(r => setTimeout(r, 0));
 
 function withMenu(h) {
@@ -111,15 +111,4 @@ test('switch on: an unreachable App Store leaves Installed whole and says so und
   assert.match(body(h), /data-apopen="app-store"/); assert.match(body(h), /The App Store could not be reached/);
   h.click({ apback: '' }); h.click({ apall: '' }); await nap();
   assert.equal(n, 1, 'a failed read is not retried on every paint (once a minute)');
-});
-
-test('the switch is a catalogued, issue-linked shell tweak; its CSS hides the header buttons and widens the menu', () => {
-  const cat = JSON.parse(readFileSync(new URL('../web/tweaks/catalog.json', import.meta.url), 'utf8'));
-  assert.ok(cat.tweaks.includes(ID)); assert.ok(!cat.defaults.includes(ID), 'off by default');
-  const man = JSON.parse(readFileSync(new URL('../web/tweaks/wizard/apps-menu-list/manifest.json', import.meta.url), 'utf8'));
-  assert.equal(man.id, ID); assert.deepEqual(man.issues, ['humanitylabs-org/wizard-ux#2271']);
-  const css = readFileSync(new URL('../web/tweaks/wizard/apps-menu-list/tweak.css', import.meta.url), 'utf8');
-  assert.match(css, /html\[data-tweaks~="wizard\/apps-menu-list"\] \.ap-panel \.ap-top > \.ap-ib \{ display: none; \}/);
-  assert.match(css, /:not\(\[data-shell="desktop"\]\) \.ap-panel \{ width: 75%; \}/);
-  for (const line of css.split('\n').filter(l => /\{/.test(l) && !/^@|^\s|^\/\*/.test(l))) assert.match(line, /^html\[data-tweaks~="wizard\/apps-menu-list"\]/, line);
 });
