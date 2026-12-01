@@ -108,7 +108,7 @@ test('issue 2214: switch off, a phone alert stack still leaves for the list (unc
 // The Inbox row of a group
 function row(on, it, solo = false) {
   const ctx = { ...sw(on), esc, ibSoloNames: () => solo, clip: (t, n) => String(t).slice(0, n), ago: () => '2h', noteAt: i => i.time * 1000, notePlain: t => String(t || ''), noteSrcName: () => 'Oscar', noteIcon: () => '',
-    ibRow: x => x, ibSig: () => '', ibMark: () => '', IB_ARCH_SVG: '', IB_BELL: '', AGS: () => null, window: { WizChatsListModel: { notificationRow: () => ({ rank: 3 }) } } };
+    ibRow: x => x, ibSig: () => '', ibMark: () => '', IB_BELL: '', AGS: () => null, window: { WizChatsListModel: { notificationRow: () => ({ rank: 3 }) } } };
   ctx.WizCore.alertCards.chips = runRecording(`${block(drafts, '  function chips(titles) {')}\nthis.c = chips;`, {}).c;
   return runRecording(`${between(rows, '  const ibNoteTitle = ', '\n')}\n${block(rows, '  function ibNoteRow(it) {')}\nthis.r = ibNoteRow;`, ctx).r(it);
 }
@@ -141,10 +141,12 @@ test('issue 2221: a 2-alert group says each thing once: no count badge, no sourc
   const off = row(false, { ...two[0], group: 'morning-report', items: two });
   assert.match(off.mark, /ch-al-n/); assert.notEqual(off.from, '');
 });
-test('issue 2221: a single alert in a two-line list names its source on its line (switch on only)', () => {
-  assert.equal(row(true, FIVE[1], true).inLine, true);
-  assert.equal(row(true, FIVE[1], false).inLine, false);
-  assert.equal(row(false, FIVE[1], true).inLine, false);
+test('issue 2221: a single alert names its source on its own sender line, so it is as tall as the rows around it', () => {
+  // Slim rows (issue 2225): every row is two lines, the sender line with the time, then the title; no in-line source.
+  for (const [on, solo] of [[true, true], [true, false], [false, true]]) {
+    const r = row(on, FIVE[1], solo);
+    assert.match(r.from, /Oscar/, 'the source on the sender line'); assert.equal(r.inLine, undefined); assert.doesNotMatch(r.wrap, /ch-al-inline/);
+  }
 });
 test('issue 2221: an alert row\'s app sigil carries its colour, so it paints (never a blank circle)', () => {
   const notes = read('core/chats-notes.js');

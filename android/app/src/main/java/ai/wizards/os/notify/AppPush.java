@@ -36,12 +36,18 @@ import ai.wizards.os.device.AppState;
  *
  * Without permission to post notifications there is no service and no connection. The switch wizard/phone-push is
  * gone: older versions kept its copy in prefs ("on"), which {@link #forgetSwitch} drops once.
+ *
+ * One quiet notification (humanitylabs-org/notifications issue 34, switch wizard/phone-quiet-push, off by default):
+ * with it on, the service shows its notification under the Messenger Unread notification's id instead of its own
+ * "Ready for app notifications" line, so there is one line: the unread count when something is unread, a bare line
+ * with no words when nothing is ({@link QuietPushPolicy}). The line to the box is the same either way.
  */
 public final class AppPush {
     static final String TAG = "WizardAppPush";
     static final String CH = "wizard-push";
-    static final int FG_ID = 7404;
+    static final int FG_ID = QuietPushPolicy.PUSH_ID;
     private static final String PREFS = "app-push";
+    private static final String QUIET = "quiet";
 
     private AppPush() {}
 
@@ -61,6 +67,22 @@ public final class AppPush {
         ensure(c);
     }
 
+    /** The switch wizard/phone-quiet-push, as the main page last copied it (off until it says on). */
+    public static boolean quiet(Context c) { return prefs(c).getBoolean(QUIET, false); }
+
+    /** The running service shows its notification under the Unread id (the switch was on when it last started). */
+    public static boolean sharesUnread() { return AppPushService.running && AppPushService.shownId == QuietPushPolicy.UNREAD_ID; }
+
+    /** From the main page (WizardOSNative.appPushQuietSwitch): store the switch and re-show the service's notification. */
+    public static void setQuiet(Context c, boolean on) {
+        boolean was = quiet(c);
+        if (was != on) {
+            prefs(c).edit().putBoolean(QUIET, on).commit(); // before the service re-reads it
+            Log.i(TAG, "quiet switch " + (on ? "on" : "off"));
+        }
+        ensure(c); // a running service re-shows its notification under the right id; a stopped one starts with it
+    }
+
     /** Start the service when it is wanted, stop it when not. Safe to call any time (boot, update, job, page). */
     public static void ensure(Context c) {
         Context app = c.getApplicationContext();
@@ -72,7 +94,7 @@ public final class AppPush {
         }
     }
 
-    static Notification ongoing(Context c) {
+    static void channel(Context c) {
         NotificationManager nm = c.getSystemService(NotificationManager.class);
         if (nm.getNotificationChannel(CH) == null) {
             NotificationChannel ch = new NotificationChannel(CH, "Instant app notifications", NotificationManager.IMPORTANCE_MIN);
@@ -81,8 +103,16 @@ public final class AppPush {
             ch.setSound(null, null);
             nm.createNotificationChannel(ch);
         }
+    }
+
+    private static PendingIntent openWizard(Context c) {
         Intent open = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-        PendingIntent pi = PendingIntent.getActivity(c, FG_ID, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        return PendingIntent.getActivity(c, FG_ID, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    static Notification ongoing(Context c) {
+        channel(c);
+        PendingIntent pi = openWizard(c);
         return new Notification.Builder(c, CH)
                 .setSmallIcon(android.R.drawable.stat_notify_chat)
                 .setContentTitle("Ready for app notifications")
@@ -94,9 +124,25 @@ public final class AppPush {
                 .build();
     }
 
+    /** Switch on, nothing unread: the service's line with no title and no text, on the minimised silent channel. */
+    public static Notification bare(Context context) {
+        Context c = context.getApplicationContext();
+        channel(c);
+        return new Notification.Builder(c, CH)
+                .setSmallIcon(android.R.drawable.stat_notify_chat)
+                .setContentIntent(openWizard(c))
+                .setOngoing(true)
+                .setShowWhen(false)
+                .setLocalOnly(true)
+                .setCategory(Notification.CATEGORY_SERVICE)
+                .build();
+    }
+
     /** The foreground service holding the one connection. */
     public static class AppPushService extends Service {
         static volatile boolean running, connected;
+        /** The id the service's notification is shown under (QuietPushPolicy.foregroundId), 0 before it starts. */
+        static volatile int shownId;
         private final Object lock = new Object();
         private final AtomicBoolean pending = new AtomicBoolean();
         private ExecutorService reads;
@@ -110,10 +156,15 @@ public final class AppPush {
 
         @Override
         public int onStartCommand(Intent intent, int flags, int startId) {
+            int was = shownId;
             try {
-                Notification n = ongoing(this);
-                if (Build.VERSION.SDK_INT >= 34) startForeground(FG_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
-                else startForeground(FG_ID, n);
+                int id = QuietPushPolicy.foregroundId(quiet(this));
+                // Set before it shows: UnreadNotification reads it to turn a zero bare instead of cancelling.
+                shownId = id;
+                Notification n = id == FG_ID ? ongoing(this) : ai.wizards.os.badge.UnreadNotification.forService(this);
+                if (Build.VERSION.SDK_INT >= 34) startForeground(id, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
+                else startForeground(id, n);
+                if (was != 0 && was != id) switched(was);
             } catch (RuntimeException e) {
                 Log.w(TAG, "startForeground: " + e);
                 stopSelf();
@@ -124,6 +175,14 @@ public final class AppPush {
             if (loop == null || !loop.isAlive()) start();
             else if (lineOrigin != null && !java.util.Objects.equals(lineOrigin, AppState.origin(this))) redial(); // Change Wizard
             return START_STICKY;
+        }
+
+        /** The switch flipped while running: drop the line under the old id and let the Unread count show again. */
+        private void switched(int was) {
+            NotificationManager nm = getSystemService(NotificationManager.class);
+            if (nm != null) try { nm.cancel(was); } catch (RuntimeException ignored) { }
+            // Switch off: the Unread id was the service's; the count, if any, comes back as its own notification.
+            if (was == QuietPushPolicy.UNREAD_ID) ai.wizards.os.badge.UnreadBadges.reshow(this);
         }
 
         private void start() {
@@ -209,6 +268,12 @@ public final class AppPush {
 
         @Override
         public void onDestroy() {
+            boolean shared = shownId == QuietPushPolicy.UNREAD_ID;
+            // Holding the Unread id with a count on it: leave the count in the tray; a bare line goes with the service.
+            if (QuietPushPolicy.keepOnStop(shared, ai.wizards.os.badge.UnreadBadges.storedCount(this, ai.wizards.os.badge.UnreadBadges.APP_ID))) {
+                try { stopForeground(STOP_FOREGROUND_DETACH); } catch (RuntimeException ignored) { }
+            }
+            shownId = 0;
             running = false;
             connected = false;
             stopped = true;

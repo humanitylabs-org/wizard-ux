@@ -1905,6 +1905,7 @@
     "core/skin-host.js",
     "core/skins.css",
     "core/skins.js",
+    "core/slim-chat-rows.css",
     "core/status.js",
     "core/thread-swipe-back.js",
     "core/thread-tracker.css",

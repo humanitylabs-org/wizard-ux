@@ -112,7 +112,7 @@ Voice & typing: speech-to-text, which microphone the phone uses, the text select
 
 ### Phones & devices
 Phones & devices: connect your phone to this Wizard (over Tailscale, with a QR code), see the devices that can reach it, and turn device access off. (owner only).
-- Device access: connect a phone or another device (scan the QR code with the Wizard app; Tailscale, private and free). Your devices: those on your Tailscale account, online or not; remove them on Tailscale's website. Turn off device access disconnects from Tailscale (asks first; chats stay).
+- Device access: connect a phone or another device (scan the QR code with the Wizard app). Your devices: those on your Tailscale account, online or not; remove them on Tailscale's website. Turn off device access disconnects from Tailscale (asks first; chats stay).
   - Remove a device: opens Tailscale's device list in the browser
   - Turn off device access: asks to confirm, then every device loses access until you connect one again
 
@@ -194,6 +194,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Chats sized like TG style**: TG sizes and bubbles.
 - **Chats tabs at the top**: Inbox, Sent and Tags tabs on top.
 - **Check for updates**: Looks for a WizardOS update now.
+- **Choose what buzzes your phone**: Per source.
 - **Desktop keys refresh**: ⌥ keys on chat columns.
 - **Didn't need me tap**: A vote, not an action.
 - **Dock position and pinned chats**: Desktop: dock edge, pinned chats. Where: Settings › Appearance › Dock position.
@@ -209,6 +210,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Message menu on long-press**: Hold a message: Copy, Share, Reply.
 - **No agent name on chats when you have one agent**: One agent: chats show no agent name.
 - **Now playing**: Bars on a playing app's icon; tap to pause. Option+P pauses or plays on desktop.
+- **One quiet phone notification**: Android: no Ready line.
 - **One reply card**: Long replies open with one card: Needs you, full summary, one Mark done, Show more.
 - **One-tap Snooze · bottom of Ready**: Snooze parks a thread at the bottom of Ready.
 - **Open the holding app**: Update banner opens it.
@@ -223,7 +225,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Share feature counts**: Sends features you tried and your thumbs, plus a random box id.
 - **Share feature counts in Privacy**: Share feature counts moves to Settings › Privacy.
 - **Short answer first**: A long reply shows its one-line answer first; tap for all.
-- **Slim chat rows**: Two-line chat rows.
 - **Smart inbox: only what needs you**: Inbox: only what blocks you.
 - **Sort and Archived in the filter menu**: Sort and Archived move to Filter.
 - **Subject avatars in Chats**: Each chat shows an emoji for its subject.
@@ -240,6 +241,7 @@ Switches that are ordinary settings or views, not tester switches:
 - **Different shell view - AI apps**: AI apps view: chats in a left sidebar (folds to a rail), the chat centred, apps on the right. Where: desktop: Settings › Appearance › Shell view › AI apps (the standard desktop view; Desks is the other choice). (desktop only).
 
 No longer switches (owners and old chats may still name them):
+- **Slim chat rows**: on for everyone.
 - **Catch me up clears Sent**: on for everyone, any age.
 - **Archive on top**: removed: Archive is always the last Chats section.
 - **Side button opens the Agent chat**: removed: the side button starts a new Wizard chat.
@@ -255,7 +257,7 @@ No longer switches (owners and old chats may still name them):
 - **Ask before sharing feature counts**: on for everyone: Share feature counts stays off until you tap Share on a prompt naming what is sent; it opens on your first thumb.
 - **Add an app: search the App Store too**: on for everyone: on the AI apps desktop, typing in Add an app (the Apps column's +, or ⌥A) also lists App Store apps you lack, each with Get.
 - **Result reader**: on for everyone: a private model reads how each finished background task ended and files it in the inbox (waiting on you, a result, or a quiet note); the agent's status line is only a hint.
-- **Install sheet recommends private AI**: on for everyone: installing an app that holds personal data on a Wizard with no private agent shows a Private AI recommended card with Set up private AI, Use Claude (your standard AI) for now and Why it matters.
+- **Install sheet recommends private AI**: on for everyone: installing a personal-data app with no private agent shows Private AI recommended (Set up private AI, Use Claude for now, Why it matters).
 - **Agent access under the browser boundary**: on for everyone: with the browser boundary on, Connected accounts' Agent access screen shows which agents may use each account app, and a tap there changes it.
 - **Channels in Chats**: on for everyone: Chats has Inbox (what needs you), Tags (your channels) and Sent. Open a tag to see its chats as posts with a reply line.
 - **Thread tracker**: retired: Needs you now shows in the thread itself, on the reply that needs the owner (with Mark done), and in Inbox; Reply works on any message.
@@ -275,7 +277,7 @@ No longer switches (owners and old chats may still name them):
 - **Turn on a new feature (or get them first)?** Settings › About & updates › Channel › For testers (if not already), then Settings › Try new features › the feature's switch.
 - **Turn on Channels?** Nothing to turn on: in Chats tap Tags (Inbox · Tags · Sent); your channels and General are there. (Older boxes: Channels / Activity tabs at the top.)
 - **Make Wizard update automatically?** Settings › About & updates › Updates › Automatic (installs overnight, never during a chat). For apps: Settings › About & updates › Apps › Automatic (checks and updates apps every hour).
-- **Is my Mac app (Wizard for Mac) up to date?** Inside Wizard for Mac: Settings › About & updates › Wizard for Mac shows its version and Up to date, or the new version downloading; Check for updates looks now, Update and restart installs a ready one, Download fetches a full new release. Not shown in a browser or on the phone.
+- **Is my Mac app (Wizard for Mac) up to date?** Inside Wizard for Mac: Settings › About & updates › Wizard for Mac shows its version and Up to date; Check for updates looks now, Update and restart installs a ready one, Download fetches a full new release. Not shown in a browser or on the phone.
 - **Update now?** When an update is ready, the card at the top of Settings shows Install (or Install now); tap it. 'Interface updated · Reload' just reloads the screen.
 - **Use Wizard on my phone?** Settings › Phones & devices: scan the QR code with the Wizard phone app (needs Tailscale; the page walks you through it).
 - **Change the look?** Settings › Appearance › Skins; + New skin to make your own.

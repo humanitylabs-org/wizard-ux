@@ -132,6 +132,25 @@ public final class UnreadBadges {
         }, "wizard-unread-restyle").start();
     }
 
+    /**
+     * The push service gave the Unread id back (switch wizard/phone-quiet-push turned off, notifications issue 34):
+     * show the newest known count as its own notification again. No network; off the caller's thread.
+     */
+    public static void reshow(Context context) {
+        Context c = context.getApplicationContext();
+        new Thread(() -> {
+            try {
+                synchronized (POLL) {
+                    SharedPreferences p = prefs(c);
+                    p.edit().remove("applied.notify").apply();
+                    if (!p.contains("count")) return;
+                    boolean ok = BadgeSync.sync(new PrefsStore(p), new UnreadNotification(c), p.getInt("count", 0));
+                    Log.i(TAG, "reshow inSync=" + ok);
+                }
+            } catch (RuntimeException e) { Log.w(TAG, "reshow: " + e); }
+        }, "wizard-unread-reshow").start();
+    }
+
     /** The app is on screen or the Everywhere service lives: keep a light in-process poll going. */
     public static void hold(Context context, Object owner, boolean on) {
         Context c = context.getApplicationContext();
@@ -181,8 +200,7 @@ public final class UnreadBadges {
     static void forget(Context c) {
         SharedPreferences p = prefs(c);
         if (p.getAll().isEmpty()) return;
-        android.app.NotificationManager nm = c.getSystemService(android.app.NotificationManager.class);
-        if (nm != null) nm.cancel(UnreadNotification.ID);
+        UnreadNotification.clear(c); // bare instead while the push service holds it (notifications issue 34)
         p.edit().clear().apply();
     }
 
@@ -200,8 +218,7 @@ public final class UnreadBadges {
 
     private static void clearAfterSwitch(Context c, String oldOrigin) {
         prefs(c).edit().clear().apply();
-        android.app.NotificationManager nm = c.getSystemService(android.app.NotificationManager.class);
-        if (nm != null) nm.cancel(UnreadNotification.ID);
+        UnreadNotification.clear(c); // bare instead while the push service holds it (notifications issue 34)
         try { new WidgetBadge(c).apply(0); } catch (RuntimeException e) { Log.w(TAG, "widget reset: " + e); }
         if (oldOrigin != null && !oldOrigin.isEmpty() && !oldOrigin.equals(HomeScreenShortcuts.origin(c))) {
             try { ShortcutBadge.draw(c, oldOrigin, 0); } catch (RuntimeException e) { Log.w(TAG, "old shortcut reset: " + e); }

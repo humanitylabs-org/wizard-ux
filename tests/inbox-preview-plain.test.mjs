@@ -20,7 +20,7 @@ function normalizer() {
   return context.normalize;
 }
 function ibLine() {
-  const src = read('web/core/chats-inboxrows.js'), a = src.indexOf('  function ibLine(s)'), b = src.indexOf('  const IB_ARCH_SVG');
+  const src = read('web/core/chats-inboxrows.js'), a = src.indexOf('  function ibLine(s)'), b = src.indexOf('  const IB_PIN_MARK');
   assert.ok(a > 0 && b > a, 'ibLine found');
   const context = vm.createContext({ attOf: s => s.attention, window: {} });
   vm.runInContext(`${src.slice(a, b)}\nthis.ibLine = ibLine;`, context);

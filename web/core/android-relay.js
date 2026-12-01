@@ -118,14 +118,43 @@
     if (names === notifyWas) return;
     notifyWas = names; try { n.appNotifySwitch(true, names); } catch (_) {}
   }
-  window.addEventListener('wos:experience', () => { notifySync(); });
-  setTimeout(() => { switchesSettled = true; notifySync(); }, 5000);
+  /* What buzzes this phone per source (wizard-os issue 1197, switch wizard/phone-notify-choice, off by default): the
+   * Android app applies the owner's levels (saved on the box) only while this says the switch is on. */
+  let phoneWas = null;
+  function phoneChoiceSync() {
+    const n = window.WizardOSNative; if (!n || typeof n.phoneChoiceSwitch !== 'function' || window.WizHomeScreenPolicy?.mode) return;
+    let on = false; try { on = window.WosBell?.phone?.on?.() === true; } catch (_) {}
+    if ((!on && !switchesSettled) || on === phoneWas) return;
+    phoneWas = on; try { n.phoneChoiceSwitch(on); } catch (_) {}
+  }
+  window.addEventListener('wos:experience', () => { notifySync(); phoneChoiceSync(); });
+  setTimeout(() => { switchesSettled = true; notifySync(); phoneChoiceSync(); }, 5000);
   notifySync();
   /* Box-to-phone push (wizard-ux issue 1618, on for everyone). On top of the reader above, the Android app keeps one
    * line to this Wizard's Notifications app open (over Tailscale, no Google) and reads each new item at once, also while
    * the phone is locked. Android apps 0.10.67 to 0.10.86 still keep a copy of the old switch wizard/phone-push, so the
    * main page tells them it is on; newer ones have no switch and only drop that copy. */
   try { const n = window.WizardOSNative; if (n && typeof n.appPushSwitch === 'function' && !window.WizHomeScreenPolicy?.mode) n.appPushSwitch(true); } catch (_) {}
+  /* One quiet notification (humanitylabs-org/notifications issue 34, switch wizard/phone-quiet-push, off by default).
+   * Android shows a notification while that line is open. On, the Android app shows it as the Messenger Unread line
+   * (the count, or a bare line with no words when nothing is unread) instead of "Ready for app notifications". The
+   * main page copies the switch there as it flips; off is only sent once the page's switches have settled (5 s), so a
+   * start never flips the phone's line off and on again. */
+  const QUIET_SWITCH = 'wizard/phone-quiet-push';
+  let quietWas = null;
+  function quietSync() {
+    const n = window.WizardOSNative; if (!n || typeof n.appPushQuietSwitch !== 'function' || window.WizHomeScreenPolicy?.mode) return;
+    let on = false; try { on = (document.documentElement.dataset.tweaks || '').split(' ').includes(QUIET_SWITCH); } catch (_) {}
+    if (!on && !switchesSettled) return;
+    if (on === quietWas) return;
+    quietWas = on; try { n.appPushQuietSwitch(on); } catch (_) {}
+  }
+  if (typeof MutationObserver === 'function' && document.documentElement) {
+    try { new MutationObserver(() => quietSync()).observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] }); } catch (_) {}
+  }
+  window.addEventListener('wos:experience', () => { quietSync(); });
+  setTimeout(() => { switchesSettled = true; quietSync(); }, 5000);
+  quietSync();
   /* Location for the apps that ask for it (wizard-ux issue 1629, on for everyone). The shell decides which app frame
    * may ask (core/apps.js frameAllow); the Android app then shows Android's own location prompt and answers only for
    * this Wizard's address. Android apps 0.10.69 to 0.10.81 still keep a copy of the old switch wizard/app-location, so

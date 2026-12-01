@@ -2205,6 +2205,13 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
                 main.post(() -> requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_APP_NOTIFY));
             }
         }
+        /** What buzzes this phone per source (wizard-os issue 1197, switch wizard/phone-notify-choice, off by default):
+         *  the main page copies the switch here as it flips; the levels themselves come from the box. */
+        @JavascriptInterface
+        public void phoneChoiceSwitch(boolean on) {
+            if (MainActivity.this instanceof AppSessionActivity) return;
+            ai.wizards.os.notify.AppNotify.phoneChoice(MainActivity.this, on);
+        }
         /** Recovery mode (wizard-ux issue 1775, on for everyone). The main page still calls recoveryModeSwitch(true) for
          *  Phone 0.10.71 to 0.10.87, which kept a copy of the old switch; here it only removes that copy once. */
         @JavascriptInterface
@@ -2218,6 +2225,14 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
         public void appPushSwitch(boolean on) {
             if (MainActivity.this instanceof AppSessionActivity) return;
             ai.wizards.os.notify.AppPush.forgetSwitch(MainActivity.this);
+        }
+        /** One quiet notification (humanitylabs-org/notifications issue 34, switch wizard/phone-quiet-push, off by
+         *  default): the main page's copy of the switch. On, the push service's line takes the Unread notification's
+         *  place (one line: the unread count, or a bare line with no words); off, "Ready for app notifications". */
+        @JavascriptInterface
+        public void appPushQuietSwitch(boolean on) {
+            if (MainActivity.this instanceof AppSessionActivity) return;
+            ai.wizards.os.notify.AppPush.setQuiet(MainActivity.this, on);
         }
         /* ---- Location for the apps that ask for it (wizard-ux issue 1629, on for everyone). The name and the on/off
          * argument stay for pages from before the switch wizard/app-location went; the argument is ignored and the

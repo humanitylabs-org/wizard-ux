@@ -120,7 +120,7 @@ const report = { origin, web, switch: SW ? 'on' : 'off', mix: MIX, cases: [] };
             return { id: b.dataset.chopen || b.dataset.chnotif || '', group: b.dataset.chnotifGroup || '', alert: !!b.dataset.chnotif,
               x: Math.round(r.x), w: Math.round(r.width), h: Math.round(r.height), wrapH: Math.round(wr.height), gapToNext: next ? Math.round(next.top - wr.bottom) : null, rowBottomToWrapBottom: Math.round(wr.bottom - r.bottom),
               shadow: cs.boxShadow, border: cs.borderTopWidth + ' ' + cs.borderLeftWidth, radius: cs.borderRadius, bg: cs.backgroundColor, wrapBorderB: ws.borderBottomWidth + ' ' + ws.borderBottomStyle, pseudo,
-              avatar: !!av, painted, avWhy, text: b.innerText.replace(/\s+/g, ' ').trim(), title: w.querySelector('.ch-ib-t')?.textContent.trim() || '', pv: w.querySelector('.ch-ib-pv')?.textContent.trim() || '',
+              avatar: !!av, painted, avWhy, text: b.innerText.replace(/\s+/g, ' ').trim(), title: w.querySelector('.ch-ib-t')?.textContent.trim() || '', pv: (w.querySelector('[aria-description]')?.getAttribute('aria-description') || '').trim(),
               badge: w.querySelector('.ch-al-n')?.textContent.trim() || '', chips: [...w.querySelectorAll('.ch-acard-chip')].map(c => c.textContent.trim()) };
           });
         });

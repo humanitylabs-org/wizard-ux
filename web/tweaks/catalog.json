@@ -35,7 +35,6 @@
     "wizard/header-actions",
     "wizard/alert-cards",
     "wizard/tg-sizing",
-    "wizard/slim-chat-rows",
     "wizard/tg-list-header",
     "wizard/chats-messenger-view",
     "wizard/matched-chats",
@@ -49,6 +48,7 @@
     "wizard/inbox-once",
     "wizard/filter-menu",
     "wizard/working-in-sent",
+    "wizard/phone-notify-choice",
     "wizard/link-peek",
     "wizard/os-check-updates",
     "wizard/search-icon",
@@ -70,6 +70,7 @@
     "wizard/home-widgets",
     "wizard/phone-bottom-tabs",
     "wizard/desktop-keys-refresh",
+    "wizard/phone-quiet-push",
     "wizard/phone-bar-lit"
   ],
   "defaults": [],

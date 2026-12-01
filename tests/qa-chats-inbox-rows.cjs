@@ -121,7 +121,7 @@ const report = { origin, web, switch: SW ? 'on' : 'off', cases: [] };
           const sec = list.querySelector('section.ch-sec[data-sec="ready"]');
           const rows = [...(sec?.querySelectorAll('.ch-sec-b > .ch-row-wrap') || [])].map(w => {
             const b = w.querySelector('.ch-row'), r = b.getBoundingClientRect(), av = w.querySelector('.ch-ib-av');
-            return { id: b.dataset.chopen || b.dataset.chrunopen || b.dataset.chnotif || '', pinned: w.classList.contains('pinned'), from: w.querySelector('.ch-ib-from')?.textContent.trim() || '', title: w.querySelector('.ch-ib-t')?.textContent.trim() || '', pv: w.querySelector('.ch-ib-pv')?.textContent.trim() || '',
+            return { id: b.dataset.chopen || b.dataset.chrunopen || b.dataset.chnotif || '', pinned: w.classList.contains('pinned'), from: w.querySelector('.ch-ib-from')?.textContent.trim() || '', title: w.querySelector('.ch-ib-t')?.textContent.trim() || '', pv: (w.querySelector('[aria-description]')?.getAttribute('aria-description') || '').trim(),
               time: w.querySelector('.ch-ib-l1 time')?.textContent.trim() || '', dot: w.querySelector('.ch-ib-mk .ch-chan-dot.new') ? 'new' : w.querySelector('.ch-ib-mk .ch-chan-dot') ? 'needs' : '', arch: !!w.querySelector('.ch-ib-arch'),
               avatar: av ? { round: getComputedStyle(av).borderRadius, w: Math.round(av.getBoundingClientRect().width), text: av.textContent.trim(), svg: !!av.querySelector('svg, .ag-sig') && Math.round((av.querySelector('svg, .ag-sig')?.getBoundingClientRect().width) || 0) >= 20 } : null, h: Math.round(r.height) };
           });
@@ -150,7 +150,7 @@ const report = { origin, web, switch: SW ? 'on' : 'off', cases: [] };
           assert.equal(by['qa-needs'].pv, 'Tuesday 10:00 or Thursday 16:00?', 'needs you: the ask');
           assert.equal(by['qa-new'].dot, 'new', 'unread dot'); assert.equal(by['qa-read'].dot, '', 'read: no dot'); assert.equal(by['qa-needs'].dot, 'needs', 'needs you: amber');
           assert.ok(/Failed/.test(by['qa-bg'].pv), 'the failed background task says so: ' + by['qa-bg'].pv);
-          for (const r of L.rows) { assert.ok(r.avatar && r.avatar.round === '50%' && r.avatar.w >= 40, 'round avatar ' + JSON.stringify(r)); assert.ok(r.time, 'time on ' + r.id); assert.ok(r.title, 'title on ' + r.id); assert.ok(r.arch, 'Archive button on ' + r.id); }
+          for (const r of L.rows) { assert.ok(r.avatar && r.avatar.round === '50%' && r.avatar.w >= 40, 'round avatar ' + JSON.stringify(r)); assert.ok(r.time, 'time on ' + r.id); assert.ok(r.title, 'title on ' + r.id); assert.ok(!r.arch, 'no row Archive button on ' + r.id + ' (slim rows, issue 2225)'); }
           assert.ok(L.panel && !/transparent|\/\s*0?\.\d|rgba\([^)]*,\s*0?\.\d+\)|rgba\([^)]*,\s*0\)/.test(L.panel), 'the Inbox panel is opaque: ' + L.panel);
           const inbox = L.secs.find(s => s.k === 'ready');
           assert.equal(inbox.h, 'Inbox'); assert.equal(inbox.n, String(L.rows.length), 'the header count is the row count');
@@ -164,15 +164,15 @@ const report = { origin, web, switch: SW ? 'on' : 'off', cases: [] };
           await vis('.ch-list [data-chopen="qa-new"]').waitFor({ timeout: 10000 });
           entry.afterOpen = await lay();
           assert.ok(entry.afterOpen.ids.includes('qa-read'), 'opened and back: still in Inbox');
-          // Archive from the row.
-          await vis('.ch-list [data-chibarch="qa-read"]').click();
+          // Archive from the row's sheet (slim rows, issue 2225: no row button).
+          await vis('.ch-list [data-chopen="qa-read"]').click({ button: 'right' }); await vis('.ch-sheet [data-rsact="done"]').click();
           await page.waitForFunction(() => ![...document.querySelectorAll('.ch-list section[data-sec="ready"] [data-chopen="qa-read"]')].some(n => n.getClientRects().length), null, { timeout: 5000 });
           await nap(900);
           entry.afterArchive = await lay();
           assert.ok(entry.writes.some(x => x.method === 'PATCH' && x.path.endsWith('/qa-read')), 'archive went to the box');
           assert.ok(!entry.afterArchive.ids.includes('qa-read'), 'archived: gone from Inbox');
-          // Archive the waiting task's record from its row.
-          await vis(`.ch-list [data-chibrec="${REC}"]`).click();
+          // Archive the waiting task's record from its row's sheet.
+          await vis(`.ch-list [data-chibrecrow="${REC}"]`).click({ button: 'right' }); await vis('.ch-sheet [data-rsrec]').click();
           await page.waitForFunction(() => ![...document.querySelectorAll('.ch-list [data-chrunopen="qa-bg"]')].some(n => n.getClientRects().length), null, { timeout: 5000 });
           assert.ok(BOX.patches.some(x => x.id === REC && x.action === 'archive'), 'record archive went to the box');
           await nap(600);

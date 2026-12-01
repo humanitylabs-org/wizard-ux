@@ -78,15 +78,16 @@ async function run(browser, { phone, skin }) {
     if (phone) {
       // Sent: archived chats have a plain way there.
       await page.evaluate(() => __wos.openSheet('inbox'));
-      // The Inbox row's own Archive icon on a Needs you chat asks too (source row); a finished one archives at once.
-      await page.locator('.ch-list [data-chibarch="qa-ask"]').filter({ visible: true }).first().click({ timeout: 10000 });
+      // The Inbox row's Archive (its sheet since slim rows, issue 2225) on a Needs you chat asks too (source row); a finished one archives at once.
+      const rowArchive = async id => { await page.locator(`.ch-list [data-chopen="${id}"]`).filter({ visible: true }).first().click({ button: 'right', timeout: 10000 }); await page.locator('.ch-sheet [data-rsact="done"]').filter({ visible: true }).first().click(); };
+      await rowArchive('qa-ask');
       if (!broken) {
         await dialog().waitFor({ timeout: 3000 });
         assert.equal(archivedOf('qa-ask').length, 0, 'phone: nothing archived while it asks');
         await page.evaluate(() => document.fonts.ready); await page.screenshot({ path: path.join(out, stem + '-ask.png') });
         await dialog().locator('[data-archask="yes"]').click(); await nap(900);
         assert.equal(archivedOf('qa-ask')[0]?.source, 'row', 'the Inbox row icon says row');
-        await page.locator('.ch-list [data-chibarch="qa-done"]').filter({ visible: true }).first().click(); await nap(900);
+        await rowArchive('qa-done'); await nap(900);
         assert.equal(await dialog().count(), 0, 'phone: a finished chat archives without asking');
         assert.equal(archivedOf('qa-done')[0]?.source, 'row');
       } else { await nap(900); entry.seen.rowIcon = archivedOf('qa-ask').length; }
