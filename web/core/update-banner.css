@@ -16,7 +16,7 @@
 .dv-update.web { flex-direction: column; align-items: stretch; gap: 0; padding-left: 14px; }
 .dv-wtop { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .dv-update.web .dv-um { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dv-update button.dv-wt { flex: none; padding: 5px 8px; border: 1px solid var(--line-2); color: var(--ink-2); font-weight: 600; font-size: 12px; }
+.dv-update button.dv-wt { flex: none; padding: 5px 8px; border: 1px solid var(--line-2); color: var(--ink-2); font-weight: 600; font-size: .75rem; }
 /* Tight enough that "Wizard update ready" · Details · Update fit on one line on a 360 px phone (wizard-ux#2283). */
 .dv-update.web .dv-wtop { gap: 6px; }
 .dv-update.web .dv-wtop > button[data-web="go"] { flex: none; padding: 7px 11px; }
