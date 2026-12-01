@@ -400,7 +400,7 @@ window.WizCore.chats = function createChats(H) {
   let spacePicker = null, focusHoldUntil = 0;
   /* Space picker, Focus strip, Activity list and order; core/chats-spaces.js. */
   /* Inbox rows (wizard-ux issue 1779, on for everyone); core/chats-inboxrows.js. */
-  const { archivedRowsBody, ibMark, ibPinWord, ibRecRow, ibRow, ibTagFace, ibThreadRow, inboxRowsBody, inboxRowsClick, inboxRowsFacts } = window.WizCore.chatsParts.inboxrows({ actMark, actNeeds, actUnread, AGS: (...a) => AGS(...a), agentName: (...a) => agentName(...a), agentRec: (...a) => agentRec(...a), ago, attOf, chanAt, chanFace, chanStore, chatVars, ch, clip, draftTag, elOf: (...a) => elOf(...a), esc, isWorking, LIVE, noteAt, noteIcon, notePlain, noteRow, noteRowAct: (...a) => noteRowAct(...a), noteSrcName, PIN, renderChatList: (...a) => renderChatList(...a), rowAgent, sentTabsOn: (...a) => sentTabsOn(...a), spacesOf, threadAct: (...a) => threadAct(...a), toast, W, winAgent: (...a) => winAgent(...a) });
+  const { archivedRowsBody, ibMark, ibPinWord, ibRecRow, ibRow, ibTagFace, ibThreadRow, inboxRowsBody, inboxRowsClick, inboxRowsFacts } = window.WizCore.chatsParts.inboxrows({ actMark, actNeeds, actUnread, AGS: (...a) => AGS(...a), agentName: (...a) => agentName(...a), agentRec: (...a) => agentRec(...a), ago, attOf, chanAt, chanFace, chanStore, chatVars, ch, clip, closeRowSheet, draftTag, elOf: (...a) => elOf(...a), esc, isWorking, LIVE, noteAt, noteIcon, notePlain, noteRow, noteRowAct: (...a) => noteRowAct(...a), noteSrcName, PIN, renderChatList: (...a) => renderChatList(...a), rowAgent, sentTabsOn: (...a) => sentTabsOn(...a), spacesOf, threadAct: (...a) => threadAct(...a), toast, W, winAgent: (...a) => winAgent(...a) });
   const { activityBody, activityClick, actSetOrder, anchorListPlace, bindFocusStrip, closeSpacePicker, holdListPlace, listPlace, listSaveT, openSpacePicker, queueListPlace, restoreListPlace, storedListPlace, bindLate: spacesLate } = window.WizCore.chatsParts.spaces({ actNeeds, actUnread, chanTags, inboxRowsBody, inboxRowsClick, agentRec, AGS: (...a) => AGS(...a), ch, CH, CHAN_STORE_MAX, chanAt, chanEmojiPick, chanEmojiSync, chanEmojiTap, chanModelEmoji, chanOpen, chanStore, chanTarget, chanToEnd, chatRow, chatVars, esc, fileInGeneral, fileInSpace, focusAgents, focusOf, focusOptions, H, LIVE, norm, noteAt, noteRow, openChannel, owner: (...a) => owner(...a), READY_ORDER_KEY, renderChatList: (...a) => renderChatList(...a), rerenderList, runningOpen, SEC_PAGE, setFocus, SPACE, spaceAgent, spaceContains, spaceMember, spaces, spacesOf, storeAgent, toast, W, winAgent });
   focusLate({ closeSpacePicker, openSpacePicker });
   chanuiLate({ openSpacePicker });
@@ -505,7 +505,7 @@ window.WizCore.chats = function createChats(H) {
     window.WosSkinHost?.rendered?.('chats-list', null); // a layout that draws its own list (AI apps sidebar) re-reads it now too
   }
   /* Row actions for threads, alerts and channel lines; core/chats-rowacts.js. */
-  const { NOTE_ACT, noteRowAct, ROW_MENU, rowMenu, threadAct, bindLate: rowactsLate } = window.WizCore.chatsParts.rowacts({ ACT, actRestore, actUndo, attOf, BOOM, ch, CH, closeRowSheet, followUpActive, H, keepThreadOpen, leaveFinishedThread, LIVE, markDone, notifAct, openChannelSheet, openRowSheet, owner, paintListsNow, rowOf, sentSends, sentSheet, threadBack, toast, vib, W, workingNow });
+  const { NOTE_ACT, noteRowAct, ROW_MENU, rowMenu, threadAct, bindLate: rowactsLate } = window.WizCore.chatsParts.rowacts({ ACT, actRestore, actUndo, attOf, BOOM, ch, CH, closeRowSheet, followUpActive, H, keepThreadOpen, leaveFinishedThread, LIVE, markDone, notifAct, openChannelSheet, openRecSheet, openRowSheet, owner, paintListsNow, rowOf, sentSends, sentSheet, threadBack, toast, vib, W, workingNow });
   let rowSheet = null; // { wid, sid?, nid?, trigger }
   function rowActions(s) {
     const acts = threadActions(s, null);
@@ -529,6 +529,17 @@ window.WizCore.chats = function createChats(H) {
       ${acts.map(a => `<button type="button" data-rsact="${a}">${(nid ? NOTE_ACT : ACT)[a].icon}${nid ? NOTE_ACT[a].label + (grp && grp.length > 1 ? ` all ${grp.length}` : '') : actionLabel(s, a)}</button>`).join('')}
       ${acts.length ? '' : `<p class="ch-sheet-n">${isWorking(s) || ['waiting_for_approval', 'unknown'].includes(s.status) ? `${window.WizConfig.agent()} is still on this one.` : 'Nothing to file yet.'}</p>`}</div></div>`);
     rowSheet = { wid, sid, nid, trigger, grp };
+    el.querySelector('.ch-sheet button')?.focus({ preventScroll: true });
+    vib(10);
+  }
+  // A waiting task's sheet (slim rows, wizard-ux issue 2225: no Archive button on the row): its record's Archive, as the
+  // row's button did (core/chats-inboxrows.js inboxRowsClick handles the tap).
+  function openRecSheet(wid, rid, row) {
+    const el = track.querySelector(`[data-chats="${wid}"]`); if (!el || !rid) return;
+    closeRowSheet();
+    const title = row?.querySelector('.ch-ib-t')?.textContent || 'Background task';
+    el.insertAdjacentHTML('beforeend', `<div class="ch-sheet" role="dialog" aria-label="Task actions"><div class="ch-sheet-b"><div class="ch-sheet-t">${esc(title)}</div><button type="button" data-rsrec="${esc(rid)}">${ACT.done.icon}Archive</button></div></div>`);
+    rowSheet = { wid, rec: rid, trigger: row || null };
     el.querySelector('.ch-sheet button')?.focus({ preventScroll: true });
     vib(10);
   }

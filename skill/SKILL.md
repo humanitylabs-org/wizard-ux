@@ -169,7 +169,7 @@ Phone: things only the Android app can do: Wizard Everywhere (floating orb), sid
 
 ## Feature switches (Settings › Try new features)
 
-Settings › Try new features lists unfinished features to try, A to Z, each 'by <author>'. It only shows on the For testers channel; on For everyone these switches stay hidden and off. The same switches are also in the WizardOS Tracker app (Try it). Choices follow the owner to every device.
+Settings › Try new features lists unfinished features A to Z, each 'by <author>'. Only on the For testers channel; on For everyone they stay hidden, off. The same switches are in the WizardOS Tracker app (Try it). Choices follow the owner to every device.
 
 - **Agent does Google setup**: You sign in on your phone.
 - **AI and Humans bar**: Phone: no titles.
@@ -185,6 +185,7 @@ Settings › Try new features lists unfinished features to try, A to Z, each 'by
 - **Bottom app bar on desktop**: Apps bar at the bottom on any width.
 - **Buttons that tick things off in apps**: Reply buttons tick off app steps; a failure shows Retry.
 - **Calm offline card**: The offline card: one dotted path, one next step, Check again.
+- **Chat tabs at the bottom**: Phone.
 - **Chats + Messenger view**: Desktop: a third view, Chats left, Messenger right. Where: Settings › Appearance › Shell view › Chats + Messenger.
 - **Chats and Messenger as a matched pair**: Both chat apps share one look.
 - **Chats header like TG style**: Catch me up, Archived, search up top.
@@ -219,7 +220,8 @@ Settings › Try new features lists unfinished features to try, A to Z, each 'by
 - **Settings pages and Home cards**: Plain Settings pages; Home shows the cards you pin.
 - **Share feature counts**: Sends features you tried and your thumbs, plus a random box id.
 - **Share feature counts in Privacy**: Share feature counts moves to Settings › Privacy.
-- **Short answer first**: A long reply shows its one-line answer first; tap for all. Options (start collapsed, length) show under it.
+- **Short answer first**: A long reply shows its one-line answer first; tap for all.
+- **Slim chat rows**: Two-line chat rows.
 - **Smart inbox: only what needs you**: Inbox: only what blocks you.
 - **Sort and Archived in the filter menu**: Sort and Archived move to Filter.
 - **Subject avatars in Chats**: Each chat shows an emoji for its subject.

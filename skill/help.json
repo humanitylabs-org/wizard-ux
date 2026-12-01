@@ -17,7 +17,7 @@
     "Search settings: the box at the top of the Settings list. Typing keeps only the pages that mention the words and marks them on the open page, scrolled to the first; Esc clears it, Enter opens the first page."
   ],
   "switchesIntro": [
-    "Settings › Try new features lists unfinished features to try, A to Z, each 'by <author>'. It only shows on the For testers channel; on For everyone these switches stay hidden and off. The same switches are also in the WizardOS Tracker app (Try it). Choices follow the owner to every device."
+    "Settings › Try new features lists unfinished features A to Z, each 'by <author>'. Only on the For testers channel; on For everyone they stay hidden, off. The same switches are in the WizardOS Tracker app (Try it). Choices follow the owner to every device."
   ],
   "pages": {
     "overview": {
@@ -351,7 +351,7 @@
       "where": "Settings › Try new features › Machines on Home"
     },
     "miguel/reply-summary": {
-      "help": "A long reply shows its one-line answer first; tap for all. Options (start collapsed, length) show under it.",
+      "help": "A long reply shows its one-line answer first; tap for all.",
       "where": "Settings › Try new features › Short answer first"
     },
     "miguel/now-playing": {
@@ -414,6 +414,10 @@
       "help": "TG sizes and bubbles.",
       "where": "Settings › Try new features › Chats sized like TG style"
     },
+    "wizard/slim-chat-rows": {
+      "help": "Two-line chat rows.",
+      "where": "Settings › Try new features › Slim chat rows"
+    },
     "wizard/chat-avatars": {
       "help": "Each chat shows an emoji for its subject.",
       "where": "Settings › Try new features › Subject avatars in Chats"
@@ -473,6 +477,10 @@
     "wizard/phone-bar-capsule": {
       "help": "Phone: tab capsule.",
       "where": "Settings › Try new features › Selected tab capsule"
+    },
+    "wizard/phone-bottom-tabs": {
+      "help": "Phone.",
+      "where": "Settings › Try new features › Chat tabs at the bottom"
     },
     "wizard/link-apps": {
       "help": "Phone only.",

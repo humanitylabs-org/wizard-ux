@@ -179,12 +179,30 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
     const tabP = ph ? tab : null;
     const tabFit = (k, label, n) => tab(k, label).replace('<button ', `<button${fit(n)} `).replace('<span>', `<svg viewBox="0 0 24 24" aria-hidden="true">${TAB_SVG[k]}</svg><span>`);
     const tabs = tabP ? tabFit('inbox', 'Inbox', 4) + tabFit('sent', 'Sent', 3) + tabFit('tags', 'Tags', 2) : tab('inbox', 'Inbox') + tab('sent', 'Sent') + tab('tags', 'Tags');
-    return `<div class="ch-top ch-aic" data-morph-key="tbar"><nav class="ch-aic-tabs" data-morph-key="aic-tabs" role="tablist" aria-label="AI chats">${tabs}</nav>`
+    // Tabs at the bottom (wizard-ux issue 2220): the tabs live in the slim row above the bar, so this row keeps only
+    // Catch me up, search and filter (no tabs here, so .ch-aic-tabs is not drawn).
+    const bt = topTabs.bottomOn();
+    return `<div class="ch-top ch-aic${bt ? ' ch-aic-notabs' : ''}" data-morph-key="tbar">${bt ? '' : `<nav class="ch-aic-tabs" data-morph-key="aic-tabs" role="tablist" aria-label="AI chats">${tabs}</nav>`}`
       + `<button type="button" class="ch-aic-cu" data-morph-key="aic-cu" data-chtgcatchup aria-label="Catch me up" title="Everything waiting on you across your apps, fresh each time"${fit(1)}${hid(catchup)}>${TB_SPARK_SVG}<span>Catch me up</span></button>`
       + `<button type="button" class="ch-tbar-b ch-aic-b${searching ? ' on' : ''}" data-morph-key="aic-find" data-chtbsearch aria-label="Search chats" aria-pressed="${searching}"${hid(tools)}>${TB_FIND_SVG}</button>`
       + `<button type="button" class="ch-tbar-b ch-aic-b ch-fbtn${filtered ? ' on' : ''}" data-morph-key="aic-filt" data-chfbtn aria-label="Filter and sort" aria-expanded="${sheet ? 'true' : 'false'}"${hid(tools)}>${TB_FILT_SVG}</button>`
       + (ph ? `<button type="button" class="ch-tbar-b ch-aic-b ch-aic-more" data-morph-key="aic-more" data-fit-more aria-label="More" aria-haspopup="menu" hidden>${TB_MORE_SVG}</button>` : '')
       + '</div>';
+  };
+  /* Tabs at the bottom (wizard-ux issue 2220, switch wizard/phone-bottom-tabs, off by default; the phone only; Miguel:
+   * "turn that top menu into a mobile menu so that it's at the bottom ... everything within thumbs reach"). On, the main
+   * agent's list draws Inbox · Sent · Tags as one slim row at its bottom, right above the phone bar: the word and its
+   * count (the top tabs' counts), the one in front in the selected bar tile's capsule (wizard/phone-bar-capsule look).
+   * It takes the place of the tabs wherever they are drawn today (the AI chats row, the top tabs, the old icon tab
+   * bar), with the same data-chtab taps and views. Human chats (wizard-messenger issue 528) draws its filters in the
+   * same spot and look. Off, or on the desktop shell: nothing here is drawn. */
+  const BOTTOM_TABS = 'wizard/phone-bottom-tabs';
+  topTabs.bottomOn = () => { try { const r = document.documentElement; return r.dataset.shell !== 'desktop' && (r.dataset.tweaks || '').split(' ').includes(BOTTOM_TABS); } catch (_) { return false; } };
+  topTabs.bottom = function (w, inboxN = 0) {
+    if (!topTabs.bottomOn() || !sentTabsOn(w)) return '';
+    const cur = sentTab(w), n = topCounts(w, inboxN), noTags = tagsHidden(w);
+    const tab = (k, label) => tagsHide(k, `<button type="button" role="tab" class="ch-btab${cur === k ? ' on' : ''}" data-chtab="${k}" aria-selected="${cur === k}"${n[k] ? ` aria-label="${label}, ${n[k]}"` : ''}><span>${label}</span>${n[k] ? `<i aria-hidden="true">${n[k]}</i>` : ''}</button>`, noTags);
+    return `<nav class="ch-btabs" role="tablist" aria-label="Chats" data-morph-key="btabs">${tab('inbox', 'Inbox')}${tab('sent', 'Sent')}${tab('tags', 'Tags')}</nav>`;
   };
   // After each paint of a list (core/chats-listpaint.js) and on every resize: its AI chats row fits one line.
   topTabs.fit = el => { if (topTabs.phone()) window.WizCore.rowFit.fit(el?.querySelector?.('.ch-list > .ch-aic')); };
