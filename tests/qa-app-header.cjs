@@ -169,7 +169,14 @@ async function shellPage(ctx, shell) {
           assert.equal(h.frameTop, h.bottom, `${tag} pinned ${app.id}: the app starts right under it`);
           if (h.own !== null) assert.equal(h.own, false, `${tag} pinned ${app.id}: the app's own kit title (.wz-head) hides under the header, so the name shows once`);
           if (app === A) assert.deepEqual(h.tools, MSG ? ['search', 'more'] : ['qr', 'eye', 'search', 'settings'], `${tag} pinned: the app's buttons are in the header`);
-        } else assert.equal(h.head, false, `${tag} pinned ${app.id}: off, no header is drawn`);
+        } else {
+          assert.equal(h.head, false, `${tag} pinned ${app.id}: off, no header is drawn`);
+          // The switch comes on while the app is open (it gave its buttons already): the header comes with them.
+          await q.evaluate(id => { const r = document.documentElement; r.dataset.tweaks = ((r.dataset.tweaks || '') + ' ' + id).trim(); }, SWITCH); await sleep(600);
+          const late = r['late-' + app.id] = await q.evaluate(() => { const head = document.querySelector('#singleApp > .wapp-head'); return { head: !!head, tools: [...(head?.querySelectorAll('.wtools > [data-tool]') || [])].map(b => b.dataset.tool) }; });
+          assert.ok(late.head, `${tag} pinned ${app.id}: switched on later, the header appears`);
+          if (app === A) assert.ok(late.tools.length >= 2, `${tag} pinned: switched on later, the app's buttons are in it (${late.tools})`);
+        }
         assert.deepEqual(errs, [], `${tag} pinned ${app.id}: no page errors`);
         await ctx.close();
       }

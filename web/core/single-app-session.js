@@ -31,6 +31,10 @@
     if (!head || head.parentNode !== win) {
       head = document.createElement('header'); head.className = 'wbar wapp-head';
       head.append(document.createElement('span')); head.firstChild.className = 'wt'; win.prepend(head);
+      // Buttons the app already gave (the switch came on after it loaded): paint them now, as a window's bar has them.
+      const box = document.createElement('span'); box.className = 'wtools'; head.append(box);
+      let painted = false; try { painted = window.WizAppServices?.titlebar?.render?.(frame, box) === true; } catch (_) {}
+      if (painted) head.classList.add('has-tools'); else box.remove();
     }
     head.firstChild.textContent = policy.displayName(app || { id, name: '' });
     win.classList.add('has-app-head'); // the app is presented as in a window (core/appearance-host.js)
@@ -307,7 +311,7 @@
     }
     const next = registry.APP[id];
     if (!next || next.kind !== 'wizard' || !next.url || !policy.within(next.url, next.url) || policy.isShell(next.url)) { unavailable(); return; }
-    if (frame && mountedURL === next.url) { app = next; return; }
+    if (frame && mountedURL === next.url) { app = next; if (typeof syncHead === 'function') syncHead(); return; } // (a renamed app: its header follows)
     // Browser boundary: an app that can't run in a sandboxed window (Files, wizard-os#942) is its own page: the pin opens it
     // (at the page a link asked for, ?app-path=, when it is inside Files).
     if (window.WizBrowserBoundary?.ownTab?.(next.id || id, next.url)) { checkpoint(); detach?.(); detach = null; frame?.remove(); frame = null; location.replace(takeLinkPath(next.url) || next.url); return; }
