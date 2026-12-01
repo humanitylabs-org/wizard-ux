@@ -191,3 +191,30 @@ test('switching views: a tag opens its own list, Inbox and Sent leave it; Back f
   assert.equal(go('inbox'), true); assert.equal(c.sp.switcher.view(c.w), 'inbox');
   c.w.thread = 't1'; go('sent'); assert.equal(c.w.thread, null, 'a thread open on Chats goes back to the list first');
 });
+
+// wizard-ux issue 2232 (switch wizard/slot-menus, off by default): the same views drawn as the Apps menu's panel (rows
+// with an icon and a name, Inbox · Sent · Archived first, then Tags and Agents), the same gestures, the Chats tile lit.
+test('slot-menus on: the Chats menu is the apps menu panel, tap waits, hold and let go picks, the tile lit while it is up', () => {
+  const h = shell(), menus = [];
+  h.ctx.window.WizCore.phoneSections = { ...h.ctx.window.WizCore.phoneSections, menuOn: () => true, menu: (n, open) => menus.push(`${n}:${open}`) };
+  fire(h.tile, 'click');
+  assert.equal(h.S.isOpen(), true); assert.equal(h.sheet.className, 'ap-panel cs-ap', 'the apps menu\'s panel');
+  const html = h.sheet.innerHTML, keys = [...html.matchAll(/class="ap-open" role="menuitem" data-csview="([^"]+)"/g)].map(m => m[1]);
+  assert.deepEqual(keys, ['inbox', 'sent', 'archived', '#philosopher', '#@agent:claude'], 'Inbox, Sent, Archived, then the tags and agents');
+  assert.match(html, /class="ap-row ap-cur"><button type="button" class="ap-open" role="menuitem" data-csview="inbox"/, 'the view showing is marked');
+  assert.match(html, /<span class="ap-ht">Tags<\/span>/); assert.match(html, /class="cs-apn">6</, 'Inbox keeps its count');
+  assert.doesNotMatch(html, /cs-grid|cs-big/, 'no grid sheet');
+  assert.deepEqual(menus, ['chats:true']);
+  fire(h.tile, 'click'); assert.equal(h.S.isOpen(), false); assert.deepEqual(menus, ['chats:true', 'chats:false']);
+  // Hold from Home, slide onto Sent, let go: Sent.
+  h.setSection('home');
+  fire(h.tile, 'pointerdown', { clientX: 50, clientY: 880 }); h.runTimers();
+  assert.equal(h.S.isOpen(), true); assert.equal(h.sheet.className, 'ap-panel cs-ap');
+  h.setHot('sent'); fire(h.tile, 'pointermove', { clientX: 60, clientY: 600 }); fire(h.tile, 'pointerup', { clientX: 60, clientY: 600 });
+  assert.equal(h.S.isOpen(), false); assert.deepEqual(h.calls.go, ['sent']);
+});
+test('slot-menus off: the grid sheet as before', () => {
+  const h = shell();
+  fire(h.tile, 'click');
+  assert.equal(h.sheet.className, 'cs-sheet'); assert.match(h.sheet.innerHTML, /cs-big/);
+});
