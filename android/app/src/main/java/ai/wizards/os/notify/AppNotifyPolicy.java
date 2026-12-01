@@ -131,11 +131,60 @@ public final class AppNotifyPolicy {
         return "off".equals(r) || "daily".equals(r);
     }
 
+    /* What buzzes this phone, per source (wizard-os issue 1197, switch wizard/phone-notify-choice, off by default).
+     * The owner picks All / Needs me / None per source in Settings › Notifications; the box keeps it beside the routes
+     * (Notifications GET /api/routes → phone: {source: all|needs|none}). It is applied only while the main page says
+     * the switch is on (AppNotify.phoneChoice); off, phone is null and every rule above is exactly as before. The
+     * routing above still comes first: an app set to Off or the Morning report never reaches the phone. */
+    public static final String PHONE_ALL = "all", PHONE_NEEDS = "needs", PHONE_NONE = "none";
+    /** Apps whose items are messages to the owner: Everything by default ("needs-you + direct messages"). Same list as
+     *  the shell's (web/core/notif-bell.js PHONE_DM); both sides test the same defaults table. */
+    public static final String[] PHONE_DM = {"messenger", "tg-style", "telegram"};
+    /** The box's words for a chat that waits for the owner's approval (wizard-agent-service phone-reply-notes.mjs). */
+    static final String CHAT_ASK = "Your Wizard is waiting on you";
+
+    /** Which phone choice decides an item: a chat reply is Chats, else the app it shows under (Notifications by default). */
+    public static String phoneSource(JSONObject it) {
+        return threadOf(it) != null || (CHATS_APP.equals(appOf(it)) && hasTag(it, CHAT_REPLY_TAG)) ? CHATS_APP : appOf(it);
+    }
+
+    /** The default when the owner saved nothing: every chat reply, Notifications that need you, messages, else what needs you. */
+    public static String phoneDefault(String source) {
+        if (CHATS_APP.equals(source)) return PHONE_ALL;
+        for (String a : PHONE_DM) if (a.equals(source)) return PHONE_ALL;
+        return PHONE_NEEDS;
+    }
+
+    /** The level for a source: the owner's saved one, else the default. */
+    public static String phoneLevel(JSONObject phone, String source) {
+        String v = phone == null ? "" : phone.optString(source, "");
+        return PHONE_ALL.equals(v) || PHONE_NEEDS.equals(v) || PHONE_NONE.equals(v) ? v : phoneDefault(source);
+    }
+
+    /** Needs the owner, for the phone: the bell's needsYou, or a chat reply that is the agent waiting for his approval. */
+    static boolean needsMe(JSONObject it) {
+        if (needsYou(it)) return true;
+        return CHATS_APP.equals(phoneSource(it)) && CHAT_ASK.equals(it.optString("message", "").trim());
+    }
+
+    /** False when the owner's phone choice keeps this item off the phone (phone null = the switch is off: always true). */
+    public static boolean phoneWants(JSONObject phone, JSONObject it) {
+        if (phone == null) return true;
+        String level = phoneLevel(phone, phoneSource(it));
+        if (PHONE_NONE.equals(level)) return false;
+        return !PHONE_NEEDS.equals(level) || needsMe(it);
+    }
+
     /**
      * One pass over the Notifications list. since &lt; 0 means this phone never read it: the watermark jumps to the
      * newest item and nothing is posted, so the first read never replays old items.
      */
     public static Pass pass(JSONArray items, JSONObject routes, double since, Set<String> posted) {
+        return pass(items, routes, since, posted, null);
+    }
+
+    /** As above, with the owner's phone levels (null while the switch wizard/phone-notify-choice is off). */
+    public static Pass pass(JSONArray items, JSONObject routes, double since, Set<String> posted, JSONObject phone) {
         List<Note> out = new ArrayList<>();
         double top = since;
         if (items == null) return new Pass(out, since);
@@ -153,6 +202,7 @@ public final class AppNotifyPolicy {
             if (pr < MIN_PRIORITY) continue;
             String app = appOf(it);
             if (quiet(routes, it)) continue;
+            if (!phoneWants(phone, it)) continue;
             String title = clip(it.optString("title", ""), 120), text = clip(it.optString("message", ""), 400);
             if (title.isEmpty() && text.isEmpty()) continue;
             out.add(new Note(id, app, title, text, it.optString("link", ""), t, pr, threadOf(it)));

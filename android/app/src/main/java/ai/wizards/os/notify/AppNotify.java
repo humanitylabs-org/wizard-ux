@@ -70,6 +70,14 @@ public final class AppNotify {
         kick(app);
     }
 
+    /** From the main page: the switch wizard/phone-notify-choice (wizard-os issue 1197), on or off. While it is on the
+     *  reader applies the owner's per-source phone levels from the box; off (the default) nothing changes. */
+    public static void phoneChoice(Context c, boolean on) {
+        SharedPreferences p = prefs(c);
+        if (p.getBoolean("phone-choice", false) == on) return;
+        p.edit().putBoolean("phone-choice", on).apply();
+    }
+
     /** True once: the page may ask Android for permission to post, never again. */
     public static boolean askOnce(Context c) {
         SharedPreferences p = prefs(c);
@@ -126,29 +134,35 @@ public final class AppNotify {
         synchronized (POLL) {
             String origin = AppState.origin(c);
             JSONArray items;
-            JSONObject routes = null;
+            JSONObject routes = null, phone = null;
             try {
                 items = Http.json("GET", origin + "/notifications/api/items?view=all&limit=50", origin, null, null).optJSONArray("items");
             } catch (IOException e) { return; } // Notifications not installed or the box is away: try again next time
             SharedPreferences p = prefs(c);
             try {
-                routes = Http.json("GET", origin + "/notifications/api/routes", origin, null, null).optJSONObject("routes");
+                JSONObject got = Http.json("GET", origin + "/notifications/api/routes", origin, null, null);
+                routes = got.optJSONObject("routes");
                 if (routes == null) routes = new JSONObject();
-                p.edit().putString("routes", routes.toString()).apply();
+                phone = got.optJSONObject("phone"); // the owner's phone levels (wizard-os issue 1197), absent on older boxes
+                if (phone == null) phone = new JSONObject();
+                p.edit().putString("routes", routes.toString()).putString("phone", phone.toString()).apply();
             } catch (Http.Error e) {
                 // An Off app must never slip through a failed read: use the last levels read, else skip this pass.
                 // A Notifications without saved levels (404) means every app is on.
                 try { routes = e.status == 404 ? new JSONObject() : p.contains("routes") ? new JSONObject(p.getString("routes", "{}")) : null; }
                 catch (JSONException bad) { routes = null; }
                 if (routes == null) return;
+                try { phone = new JSONObject(p.getString("phone", "{}")); } catch (JSONException bad) { phone = new JSONObject(); }
             } catch (IOException e) { return; }
+            // Switch wizard/phone-notify-choice off (the default): no phone levels, every rule as before.
+            if (!p.getBoolean("phone-choice", false)) phone = null;
             double since = p.contains("since") ? Double.longBitsToDouble(p.getLong("since", 0)) : -1;
             Set<String> posted = new LinkedHashSet<>();
             try {
                 JSONArray a = new JSONArray(p.getString("posted", "[]"));
                 for (int i = 0; i < a.length(); i++) posted.add(a.optString(i));
             } catch (JSONException ignored) { }
-            AppNotifyPolicy.Pass pass = AppNotifyPolicy.pass(items, routes, since, posted);
+            AppNotifyPolicy.Pass pass = AppNotifyPolicy.pass(items, routes, since, posted, phone);
             boolean show = !AppState.front();
             JSONObject names = names(c);
             for (AppNotifyPolicy.Note n : pass.post) {
