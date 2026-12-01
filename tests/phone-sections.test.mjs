@@ -8,6 +8,8 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
 const src = readFileSync(new URL('../web/app-sections.js', import.meta.url), 'utf8');
+// the bar's tiles and the Messenger slot's rule, shared with the desktop (wizard-ux issue 2238)
+const barSrc = readFileSync(new URL('../web/core/phone-bar.js', import.meta.url), 'utf8');
 
 function harness({ shell = 'phone', tweaks = '', desks, W, idx = 0, apps = [], pin = '', installed = ['messenger', 'notes', 'music', 'calendar'], wins = [] } = {}) {
   const store = new Map(), local = new Map(pin ? [['wos.phone.slot.v1', pin]] : []), calls = { goDesk: [], closeWin: [], sheet: [], toast: [], synced: 0, saved: 0, prefs: [] };
@@ -28,6 +30,7 @@ function harness({ shell = 'phone', tweaks = '', desks, W, idx = 0, apps = [], p
     MutationObserver: class { observe() {} }, addEventListener: (t, f) => { (listeners[t] ||= []).push(f); }, Date, Math, JSON, Object, Set, console,
   };
   ctx.window.window = ctx.window; vm.createContext(ctx);
+  vm.runInContext(barSrc, ctx);
   vm.runInContext(src, ctx);
   const deskOfWin = id => appVars.desks.findIndex(d => d.wins.includes(id));
   const api = ctx.window.WizCore.appParts.sections({

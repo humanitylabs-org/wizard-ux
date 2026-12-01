@@ -255,7 +255,7 @@
       }
     },
     "updates": {
-      "help": "WizardOS (server): version and status. Updates: Automatic installs at night, not mid-chat; Ask me waits for Install. Channel: For everyone (tested 3 days) or For testers (every release + Try new features). A ready update shows Install atop Settings. Wizard for Mac: its version, Check for updates, Update and restart, Download.",
+      "help": "WizardOS (server): version and status. Updates: Automatic installs at night; Ask me waits for Install. Channel: For everyone (tested 3 days) or For testers (every release). A ready update shows Install on top. Wizard for Mac: version, Check for updates, Update and restart.",
       "controls": {
         "WizardOS (server) {version}": "the installed server version",
         "Updates": null,
@@ -371,14 +371,14 @@
       "where": "Settings › Try new features › Tell the team about failed updates"
     },
     "wizard/link-token-repair": {
-      "help": "Failing app tools: `wizard link` restores the token; `wizard doctor` checks it.",
+      "help": "Failing app tools: `wizard link` restores the token.",
       "where": "Settings › Try new features › Repair the agent's Wizard connection"
     },
     "wizard/unified-inbox": {
       "where": "Settings › Chats & app screens › Notifications › Notifications in Chats (on for everyone)"
     },
     "miguel/ai-apps": {
-      "help": "AI apps view: chats in a left sidebar (folds to a rail), chat centred, apps right.",
+      "help": "AI apps view: chats left (folds to a rail), chat centred, apps right.",
       "where": "desktop: Settings › Appearance › Shell view › AI apps (Desks is the other choice)",
       "when": "desktop only"
     },
@@ -430,6 +430,10 @@
       "help": "⌥ keys on chat columns.",
       "where": "Settings › Try new features › Desktop keys refresh"
     },
+    "wizard/app-rail": {
+      "help": "Desktop: app rail.",
+      "where": "Settings › Try new features › App rail on the left"
+    },
     "wizard/centre-dock": {
       "help": "Desktop: dock top centre.",
       "where": "Settings › Try new features › Centred top dock"
@@ -439,7 +443,7 @@
       "where": "Settings › Appearance › Shell view › Chats + Messenger"
     },
     "wizard/reply-card": {
-      "help": "Long replies open as one card: Needs you, summary, Mark done, Show more.",
+      "help": "Long replies open as one card.",
       "where": "Settings › Try new features › One reply card"
     },
     "wizard/top-tabs": {
@@ -495,7 +499,7 @@
       "where": "Settings › Try new features › One menu on the bar"
     },
     "wizard/ai-chats-pill-bar": {
-      "help": "Phone.",
+      "help": "Phone, desktop AI apps.",
       "where": "Settings › Try new features › AI chats pill bar"
     },
     "wizard/tag-lists": {
@@ -543,11 +547,11 @@
       "where": "Settings › Try new features › Share feature counts in Privacy"
     },
     "wizard/auto-tags": {
-      "help": "Chats are tagged from what they are about; a channel's What goes here… edits its list.",
+      "help": "Chats tagged by topic; a channel's What goes here… edits it.",
       "where": "Settings › Try new features › Automatic chat tags"
     },
     "wizard/private-first-setup": {
-      "help": "New installs start private with Tinfoil; Claude and ChatGPT optional.",
+      "help": "New installs start private with Tinfoil.",
       "where": "Settings › Try new features › Private first setup"
     },
     "wizard/reply-actions": {
@@ -562,8 +566,12 @@
       "help": "Apps bar at the bottom on any width.",
       "where": "Settings › Try new features › Bottom app bar on desktop"
     },
+    "wizard/desktop-phone-bar": {
+      "help": "Narrow window: the phone's bar.",
+      "where": "Settings › Try new features › Phone bar in a narrow window"
+    },
     "wizard/try-feature-counts": {
-      "help": "Sends features you tried and your thumbs, plus a random box id.",
+      "help": "Sends features you tried, thumbs and a random box id.",
       "where": "Settings › Try new features › Share feature counts"
     },
     "wizard/human-handoff": {
@@ -609,6 +617,10 @@
     "wizard/app-mic-loan": {
       "help": "Apps use the mic while a meeting records.",
       "where": "Settings › Try new features › Apps can borrow the meeting mic"
+    },
+    "wizard/try-features-menu": {
+      "help": "Its own Settings item.",
+      "where": "Settings › Try new features › Try new features in the menu"
     }
   },
   "screenOrder": [

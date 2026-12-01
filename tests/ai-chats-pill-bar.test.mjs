@@ -1,4 +1,4 @@
-// wizard-ux issue 2235 (switch wizard/ai-chats-pill-bar, off by default; the phone only): AI chats' Inbox · Sent ·
+// wizard-ux issue 2235 (switch wizard/ai-chats-pill-bar, off by default; the phone and the desktop's AI apps view): AI chats' Inbox · Sent ·
 // Archived as one floating pill bar at the bottom (core/chats-sent.js topTabs.pills, placed by core/chats-listpaint.js),
 // a tap is the switcher's own step, a sideways swipe on the list steps along the three (core/thread-swipe-back.js),
 // the title has no ▾, Sent's sections are Working and Done. Main versus routed agents (host-profile, container,
@@ -12,14 +12,14 @@ import vm from 'node:vm';
 
 const src = readFileSync(new URL('../web/core/chats-sent.js', import.meta.url), 'utf8');
 
-function part({ tweaks = 'wizard/ai-chats-pill-bar', shell = 'phone', rows = [] } = {}) {
+function part({ tweaks = 'wizard/ai-chats-pill-bar', shell = 'phone', layout = '', rows = [] } = {}) {
   const CH = { main: {}, 'host-ops': {}, box: {}, locked: {} }, chatVars = { chanView: 'activity', secOpen: {} }, opened = [], focus = [];
   const agentOf = { 'host-ops': 'host-profile', box: 'container', locked: 'restricted' };
   const W = Object.fromEntries(['main', 'host-ops', 'box', 'locked'].map(id => [id, { id, thread: null, ...(agentOf[id] ? { agent: agentOf[id] } : {}) }]));
   const state = { ok: true, gone: false, rows, next: null };
   const sessions = { 't-run': { id: 't-run', title: 'Booking the train', status: 'running' }, 't-done': { id: 't-done', title: 'Garden plan', status: 'completed' } };
   const LIVE = { sentLog: { state: () => state, fresh() {}, read: async () => state }, onChange() {}, session: id => sessions[id] || null, sessionsFor: () => Object.values(sessions), cardAt: () => '' };
-  const ctx = { document: { documentElement: { dataset: { tweaks, shell } } }, window: { WizCore: { activityReady: () => 4, chatsSwitcher: { on: () => true } }, addEventListener() {} }, localStorage: { setItem() {} }, console };
+  const ctx = { document: { documentElement: { dataset: { tweaks, shell, ...(layout ? { layout } : {}) } } }, window: { WizCore: { activityReady: () => 4, chatsSwitcher: { on: () => true } }, addEventListener() {} }, localStorage: { setItem() {} }, console };
   ctx.window.window = ctx.window; vm.createContext(ctx);
   vm.runInContext(readFileSync(new URL('../web/core/chats-list-model.js', import.meta.url), 'utf8'), ctx);
   ctx.window.WizChatsListModel = ctx.window.WizChatsListModel || ctx.WizChatsListModel;
@@ -86,8 +86,25 @@ test('on: the AI chats row keeps no tabs (they are in the bar)', () => {
   assert.doesNotMatch(html, /data-chtab=/); assert.match(html, /ch-aic-notabs/);
 });
 
+test('the desktop\'s AI apps view: the same bar of the same three (James, 1 Dec 2026: desktop too)', () => {
+  const f = part({ shell: 'desktop', layout: 'ai-apps' });
+  assert.equal(f.p.topTabs.pillOn(), true);
+  assert.deepEqual(pills(f.p.topTabs.pills('sent')), [['inbox', false, 'Inbox'], ['sent', true, 'Sent'], ['archived', false, 'Archived']]);
+  assert.doesNotMatch(f.p.titleBar('inbox', { n: 3, pick: false }), /data-chswitch/, 'its title has no ▾');
+  assert.doesNotMatch(f.p.switcher.feedTitle(f.W.main, { archivedFeed: true }), /data-chswitch/, 'Archived: a plain title');
+  for (const id of ['host-ops', 'box', 'locked']) assert.equal(f.p.switcher.on(f.W[id]), false, `${id}: a routed agent's list keeps today's`);
+});
+
+test('one component: WizCore.pillBar draws any list of words, escaped, only with its current one in it', () => {
+  const f = part(), PB = f.ctx.window.WizCore.pillBar;
+  const html = PB.html({ items: [['all', 'All'], ['x', '<b>&"']], cur: 'x', label: 'Filters', key: 'fbar' });
+  assert.match(html, /data-morph-key="fbar"/); assert.match(html, /aria-label="Filters"/);
+  assert.match(html, /data-chpill="x" aria-selected="true">&lt;b&gt;&amp;&quot;</);
+  assert.equal(PB.html({ items: [['all', 'All']], cur: 'none' }), '', 'nothing selected: no bar');
+});
+
 test('off, or the desktop shell: nothing changes', () => {
-  for (const o of [{ tweaks: '' }, { tweaks: 'wizard/phone-bottom-tabs wizard/top-tabs' }, { shell: 'desktop' }]) {
+  for (const o of [{ tweaks: '' }, { tweaks: 'wizard/phone-bottom-tabs wizard/top-tabs' }, { shell: 'desktop' }, { shell: 'desktop', layout: 'desks' }, { tweaks: '', shell: 'desktop', layout: 'ai-apps' }]) {
     const f = part(o);
     assert.equal(f.p.topTabs.pillOn(), false, JSON.stringify(o));
     assert.equal(f.p.topTabs.pills('inbox'), '', JSON.stringify(o));
@@ -151,4 +168,23 @@ test('the pill follows the finger before release; a short or vertical drag chang
 test('a swipe that starts on a row is the list\'s step (rows have no swipe of their own here)', () => {
   const h = swipeHarness('inbox'), row = el('[data-chopen]', h.body);
   assert.equal(h.swipe(-160, 6, 400, row).to, 'sent');
+});
+
+/* The desktop's AI apps pane (layouts/ai-apps/desktop-sizes.js): a phone's width by default while the switch is on. */
+const { sizesPart } = await import('../web/layouts/ai-apps/desktop-sizes.js');
+function sizesWith({ on, sized = {}, width = 1440 }) {
+  const prev = globalThis.innerWidth; globalThis.innerWidth = width;
+  const node = () => ({ append() {}, setAttribute() {}, classList: { add() {}, remove() {} }, style: { setProperty() {}, removeProperty() {} } });
+  const S = sizesPart({ aadVars: { sized }, api: { listen() {}, after() { return () => {}; }, frame() { return () => {}; }, storage: { set() {} } }, COLS: { tabs: 200, tabsRail: 52 },
+    el: node, FLIP_MS: 220, host: null, paneWins: () => 1, placePanes() {}, RAIL: 52, root: { dataset: { aadSide: 'open' }, style: { setProperty() {} } }, scene: { append() {} },
+    SIDE: 288, sideDefault: () => on ? 384 : 288, sideMin: () => on ? 320 : 0, SIZE_LIMITS: { side: [220, 440], tabs: [160, 320], app: [360, 1400] } });
+  const r = S.sizes().side[0]; globalThis.innerWidth = prev; return r;
+}
+test('desktop: the chats pane defaults to 384 px with the switch on, 288 off; the owner\'s own width wins', () => {
+  assert.equal(sizesWith({ on: true }), 384);
+  assert.equal(sizesWith({ on: false }), 288);
+  assert.equal(sizesWith({ on: true, sized: { side: 340 } }), 340, 'a width the owner dragged stays his');
+  assert.equal(sizesWith({ on: true, width: 1150 }), 368, 'a narrow window still caps it (a third of the width)');
+  assert.equal(sizesWith({ on: true, sized: { side: 220 } }), 320, 'never narrower than the bar needs (320) while it shows');
+  assert.equal(sizesWith({ on: false, sized: { side: 220 } }), 220, 'off: 220 stays the narrowest, as today');
 });

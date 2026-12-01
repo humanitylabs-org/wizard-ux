@@ -91,6 +91,7 @@ import { sidebarPart } from './desktop-sidebar.js';
 import { sidepaintPart } from './desktop-sidepaint.js';
 import { sidetabsPart } from './desktop-sidetabs.js';
 import { sizesPart } from './desktop-sizes.js';
+import { phonebarPart } from './desktop-phonebar.js';
 import { splitPart } from './desktop-split.js';
 import { tabsPart } from './desktop-tabs.js';
 import { voicePart } from './desktop-voice.js';
@@ -342,7 +343,23 @@ export default function desktop(api) {
    * focused; a double click or Enter goes back to the default. Kept per device. */
   let sized = { ...(api.storage.get('widths') || {}) }, sizing = '', laidOut = '';
   /* Each panel's width, dragging a grip and re-tiling; layouts/ai-apps/desktop-sizes.js. */
-  const { applySizes, grip, retileSoon, setSize, SIZE_VARS, sizes, vw, bindLate: sizesLate } = sizesPart({ aadVars, api, COLS, el, FLIP_MS, host, paneWins, placePanes, RAIL, root, scene, SIDE, SIZE_LIMITS });
+  /* AI chats pill bar (wizard-ux issue 2235, switch wizard/ai-chats-pill-bar, off by default; James, 1 Dec 2026: "on
+   * desktop also, these categories are hidden and require an extra tap and they should just be prominently displayed").
+   * On, the chats pane's list draws Inbox · Sent · Archived at its foot (core/chats-listpaint.js), on one row with this
+   * sidebar's own + (it keeps its ⌥N and what it does); the foot's strip goes: its cog and the AI fuel gauge move up into
+   * the header, before ◫, and the pane opens a phone's width (384 px, unless the owner sized it) so no pill clips; it is
+   * never narrower than 320 px while the bar shows (the three words and the + need that much).
+   * Off: the foot, the header and 288 px (220 at the narrowest) as before. */
+  const PILL_BAR = 'wizard/ai-chats-pill-bar', PILL_SIDE = 384, PILL_MIN = 320;
+  const pillsOn = () => { try { return String(root.dataset.tweaks || '').split(' ').includes(PILL_BAR); } catch (_) { return false; } };
+  const placeFoot = () => {
+    const on = pillsOn(), at = on ? head : foot;
+    if (setBtn.parentNode === at) return;
+    if (on) { const before = togBtn.parentNode === head ? togBtn : null; head.insertBefore(fuel, before); head.insertBefore(setBtn, before); }
+    else foot.prepend(setBtn, fuel);
+  };
+  placeFoot();
+  const { applySizes, grip, retileSoon, setSize, SIZE_VARS, sizes, vw, bindLate: sizesLate } = sizesPart({ aadVars, api, COLS, el, FLIP_MS, host, paneWins, placePanes, RAIL, root, scene, SIDE, sideDefault: () => pillsOn() ? PILL_SIDE : SIDE, sideMin: () => pillsOn() ? PILL_MIN : 0, SIZE_LIMITS });
   panesLate({ vw });
 
   /* ---------- contextual Chats search (apps stay in the global launcher) ---------- */
@@ -531,6 +548,9 @@ export default function desktop(api) {
   const NOTE = '__note__', DRAFT = '__draft__';
   homeLate({ NOTE });
   sidepaintLate({ NOTE });
+  /* The phone's bar in the narrower window (wizard-ux issue 2238, switch wizard/desktop-phone-bar); layouts/ai-apps/desktop-phonebar.js. */
+  const { disposePhoneBar, paintPhoneBar, bindLate: phonebarLate } = phonebarPart({ aadVars, api, badgeText, behindThread, goApp, goHome, one, oneSplit, orbBox, root, side, toast: t => showToast(t), vtList });
+  tabsLate({ paintPhoneBar });
   const notificationSurface = () => chatWindows().map(w => host.chats(w.id)).find(s => onScreen(s?.notification));
   const noteOn = () => !!notificationSurface();
   const noteTitle = () => notificationSurface()?.notificationTitle || 'Notification';
@@ -552,6 +572,7 @@ export default function desktop(api) {
   modesLate({ setSize, setWide });
   homeLate({ hidePanel });
   tabsLate({ closeChat, hidePanel, setWide });
+  phonebarLate({ hidePanel });
   splitLate({ setWide });
   feedLate({ chatBack, listBack });
   // a slow app: its placeholder in the panel's place at once (faded in after a beat), gone once its frame has loaded
@@ -665,6 +686,7 @@ export default function desktop(api) {
   sidetabsLate({ paintTop });
   sidepaintLate({ here });
   tabsLate({ here, markMedia, paintTop });
+  phonebarLate({ paintTop });
   splitLate({ here, onMainChats, paintTop });
   feedLate({ here, paintTop });
   closingLate({ here, paintTop });
@@ -693,7 +715,11 @@ export default function desktop(api) {
   api.listen(globalThis, 'wos:experience', swapCheck);
   let twinWas = (root.dataset?.tweaks || '').split(' ').includes('wizard/twin-chats');
   const twinCheck = () => { const on = (root.dataset?.tweaks || '').split(' ').includes('wizard/twin-chats'); if (on === twinWas) return; twinWas = on; paintWs(); paintTop(); }; // twin chats (wizard-ux issue 2160)
-  const swapMo = globalThis.MutationObserver ? new MutationObserver(() => { barCheck(); swapCheck(); twinCheck(); }) : null; swapMo?.observe(root, { attributes: true, attributeFilter: ['data-tweaks'] });
+  // (the AI chats pill bar switch flipped, wizard-ux issue 2235: the cog and the gauge move, the pane's default width follows)
+  let pillWas = pillsOn();
+  const pillCheck = () => { placeFoot(); if (pillsOn() === pillWas) return; pillWas = pillsOn(); applySizes(); retileSoon(); };
+  api.listen(globalThis, 'wos:experience', pillCheck);
+  const swapMo = globalThis.MutationObserver ? new MutationObserver(() => { barCheck(); swapCheck(); twinCheck(); pillCheck(); }) : null; swapMo?.observe(root, { attributes: true, attributeFilter: ['data-tweaks'] });
   api.listen(globalThis, 'resize', () => paintSwap());
   paintSwap();
   globalThis.dispatchEvent?.(new Event('resize'));
@@ -709,11 +735,11 @@ export default function desktop(api) {
     closing?.(); closing = null; exitMotion?.cancel?.(); exitMotion = null;
     top.append(pTop); // release layout-owned chrome before restoring Classic Desks
     top.append(cTop); sTop.remove(); macHoles?.dispose();
-    oneBack.remove();
+    oneBack.remove(); disposePhoneBar();
     closeMenu(); closeWs(); offRws?.(); globalThis.WizWorkspaces?.close?.(); closeTidy(); closeAll(); closeFly(); offSearch?.(); offPeek?.(); ro?.disconnect(); stackRo?.disconnect(); animOff?.(); doneLoading(); toastOff?.(); tidyOff?.();
     scene.remove(); chrome.dispose(); unmountCss(); css.remove(); releaseSettings?.();
     offHost?.();
-    for (const k of ['aiApps', 'aiFront', 'aadSide', 'aadTabs', 'aadHome', 'aadNew', 'aadAll', 'aadVoice', 'aadSplit', 'aadChat', 'aadWide', 'aadLoading', 'aadFocus', 'aadOne']) delete root.dataset[k];
+    for (const k of ['aiApps', 'aiFront', 'aadSide', 'aadTabs', 'aadHome', 'aadNew', 'aadAll', 'aadVoice', 'aadSplit', 'aadChat', 'aadWide', 'aadLoading', 'aadFocus', 'aadOne', 'aadPhoneBar']) delete root.dataset[k];
     for (const w of wsps()) { delete w.dataset.aadRole; delete w.dataset.aadAnim; delete w.dataset.aadOmitted; delete w.dataset.aadModeHidden; delete w.dataset.aadStack; }
     delete root.dataset.aadResizing; for (const v of Object.values(SIZE_VARS)) root.style.removeProperty(v);
     globalThis.dispatchEvent?.(new Event('resize'));

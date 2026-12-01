@@ -16,14 +16,17 @@
 'use strict';
 window.WizCore = window.WizCore || {};
 window.WizCore.appParts = window.WizCore.appParts || {};
-window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP, device, esc, ico, LIVE, norm, openApp, openStoreKind, phoneBack, store, tapOpen, toast, vib }) {
+window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP, device, esc, ico, LIVE, norm, openApp, openStoreKind, phoneBack, sections, store, tapOpen, toast, vib }) {
+  /* The bar this menu belongs to: the phone's (app-sections.js), or the desktop's same bar in a narrower window (core/
+   * phone-bar.js, wizard-ux issue 2238, which hands its own `sections` in). */
+  const apBar = () => (typeof sections === 'function' && sections()) || window.WizCore.phoneSections;
   const AP_FAV = 'wos.apps.favorites.v1', AP_HID = 'wos.apps.recentHidden.v1', AP_ID = /^[A-Za-z0-9._-]{1,80}$/;
   // var, not let: the shell's tests put this body back into app.js (tests/fixtures/app-parts.mjs), where its hoisted
   // functions may run before this body has; apReady is true only once all of it has.
   var apReady = false;
   // Up wherever the phone's four-section bar is (never on the desktop shell).
   function apOn() {
-    try { return !!window.WizCore.phoneSections?.on?.(); } catch (_) { return false; }
+    try { return !!apBar()?.on?.(); } catch (_) { return false; }
   }
   /* ---- the lists ---- */
   // An agent's chats are the tile `agent:<id>` (core/apps.js); the box's ui-preferences take app ids without a colon,
@@ -105,9 +108,9 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
    * app here); sliding onto a row and letting go picks it, letting go on nothing closes it. In the Messenger slot's
    * menu a pick puts that app in the slot (app-sections.js pin), the Apps slot is left alone. The app each slot holds
    * now is marked. Off: nothing here changes. */
-  function apMenuOn() { try { return !!window.WizCore.phoneSections?.menuOn?.(); } catch (_) { return false; } }
+  function apMenuOn() { try { return !!apBar()?.menuOn?.(); } catch (_) { return false; } }
   function apHolds(target) {
-    const P = window.WizCore.phoneSections;
+    const P = apBar();
     return target === 'slot' ? P?.slotId?.() || '' : apFront();
   }
   const apRow = (a, tail = '', cls = '') => `<div class="ap-row${cls}${apState.cur && a.id === apState.cur ? ' ap-cur' : ''}" data-aprow="${esc(a.id)}"><button class="ap-open" type="button" data-apopen="${esc(a.id)}"${apState.cur && a.id === apState.cur ? ' aria-current="true"' : ''}>${ico('span', 'ap-ic', a)}<span class="ap-nm">${esc(a.name)}</span></button>${tail}</div>`;
@@ -163,7 +166,7 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
     apGridClose(); apPlace(true);
     apState = { ...apState, open: true, view: 'home', edit: false, add: false, target, hold: how === 'hold', cur: menu ? apHolds(target) : '' };
     apEl.dataset.target = target;
-    if (menu) window.WizCore.phoneSections?.menu?.(target, true);
+    if (menu) apBar()?.menu?.(target, true);
     apQ.value = ''; apEl.hidden = false; apScrim.hidden = false; apPaint(); apBody.scrollTop = 0;
     device.classList.add('ap-panel-up');
     requestAnimationFrame(() => { apEl.classList.add('open'); apScrim.classList.add('open'); });
@@ -172,7 +175,7 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
   function apClose() {
     if (!apState.open) return false;
     apState.open = false; apState.hold = false; apState.closedAt = Date.now(); apEl.classList.remove('open');
-    window.WizCore.phoneSections?.menu?.(apState.target, false); apScrim.classList.remove('open'); device.classList.remove('ap-panel-up');
+    apBar()?.menu?.(apState.target, false); apScrim.classList.remove('open'); device.classList.remove('ap-panel-up');
     apQ.blur(); window.WosContextMenu?.isOpen && window.WosContextMenu.back?.();
     apEl.style.transform = ''; apEl.hidden = true; apScrim.hidden = !apGridState; return true;
   }
@@ -180,7 +183,7 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
     const a = APP[id]; if (!a || !apFits(a)) return;
     const target = apState.target; apClose(); apOpened(a.id);
     // The Messenger slot's menu: the app goes in that slot (wizard/slot-menus).
-    if (target === 'slot' && apMenuOn() && window.WizCore.phoneSections?.pin) { window.WizCore.phoneSections.pin(a.id); return; }
+    if (target === 'slot' && apMenuOn() && apBar()?.pin) { apBar().pin(a.id); return; }
     tapOpen(a, null, false);
   }
   phoneBack?.watch?.(() => apState.open, () => { apClose(); return 'apps-panel'; }, 'apps-panel');
@@ -347,13 +350,14 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
   phoneBack?.watch?.(() => !!apGridState, () => { apGridClose(); return 'apps-grid'; }, 'apps-grid');
 
   /* ---- Apps in front: a bar swipe steps one app through Recent ---- */
-  function apStepping() { return apReady && apOn() && !apState.open && !apGridState && !appVars.sheet && window.WizCore.phoneSections?.current?.() === 'apps'; }
+  function apStepping() { return apReady && apOn() && !apState.open && !apGridState && !appVars.sheet && apBar()?.current?.() === 'apps'; }
   function apFront() {
-    const P = window.WizCore.phoneSections, did = P?.sections?.().apps, d = did ? appVars.desks.find(x => x.id === did) : null;
+    const P = apBar(); if (typeof P?.front === 'function') return P.front() || '';
+    const did = P?.sections?.().apps, d = did ? appVars.desks.find(x => x.id === did) : null;
     const w = d ? appVars.W[d.focus] || appVars.W[d.wins[0]] : null; return w?.app === 'chats' && w.agent ? 'agent:' + w.agent : w?.appId || '';
   }
   function apStepList() {
-    const P = window.WizCore.phoneSections, skip = new Set([P?.slotId?.() || '', CHATS_APP.id]);
+    const P = apBar(), skip = new Set([P?.slotId?.() || '', CHATS_APP.id]);
     // An agent's chats step like any app: they open as their own window in the Apps section (ux#2007).
     return apRecentAll().filter(id => !skip.has(id) && ((APP[id]?.kind === 'wizard' && APP[id].url) || (APP[id]?.kind === 'chats' && APP[id].agent)));
   }

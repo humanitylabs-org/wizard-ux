@@ -290,8 +290,9 @@ window.WizCore.chatsParts.inboxrows = function ({ actMark, actNeeds, actUnread, 
    * Sent log has answered. A routed agent's list or a box with no Sent log keeps its Working section, so a running chat
    * is always somewhere. Sent › Working lists them (core/chats-sent.js stGroups). Off: nothing changes. */
   const WORK_IN_SENT = 'wizard/working-in-sent';
-  // The AI chats pill bar (wizard-ux issue 2235, switch wizard/ai-chats-pill-bar, the phone only) has Working in Sent too.
-  function workInSentOn() { try { const r = document.documentElement, t = (r.dataset.tweaks || '').split(' '); return t.includes(WORK_IN_SENT) || (r.dataset.shell !== 'desktop' && t.includes('wizard/ai-chats-pill-bar')); } catch (_) { return false; } }
+  // The AI chats pill bar (wizard-ux issue 2235, switch wizard/ai-chats-pill-bar: the phone and the desktop's AI apps view)
+  // has Working in Sent too.
+  function workInSentOn() { try { const r = document.documentElement, t = (r.dataset.tweaks || '').split(' '); return t.includes(WORK_IN_SENT) || ((r.dataset.shell !== 'desktop' || r.dataset.layout === 'ai-apps') && t.includes('wizard/ai-chats-pill-bar')); } catch (_) { return false; } }
   function workInSent(w) {
     if (!workInSentOn() || typeof sentTabsOn !== 'function') return false;
     try { const st = LIVE.sentLog?.state?.(); return !!(st?.ok && !st.gone && sentTabsOn(w)); } catch (_) { return false; }

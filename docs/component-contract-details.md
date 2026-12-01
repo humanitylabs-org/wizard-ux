@@ -127,6 +127,10 @@ ServerSwitchGuard (Android Wizard switch): names the unfinished work; finished k
 
 Plumbing file notes (moved from COMPONENTS.md): `WosShareSheet` (`share-sheet.js`), `WosBell` (`notif-bell.js`), `WosLazyFrames` (`lazy-frames.js`: the switch wizard/lazy-desk-frames, shared by app-windows.js and desktop/desktop.js). `WosMedia` lives in `media-watch.js`; `WizWorkspaces` (`workspaces.js`) is the saved Wizards switcher. `WizBrowserBoundary` (`browser-boundary.js`, shell) and `WizBoundaryClient` (`browser-boundary-client.js`, app side) are the browser owner boundary's sandboxed-frame channel (wizard-os#133, [doc](browser-boundary.md)).
 
+Thread tracker (moved from COMPONENTS.md): stopped dots/rows via list model+repaint; green dwell/send-pinned versions; amber manual; Dismiss/Seen never archive.
+
 Thread tracker order (moved from COMPONENTS.md): oldest first (running, then acked fold, last).
 
 Settings in both shells (moved from COMPONENTS.md): Look/New skin shell filter (keeps hidden defaults); reply tweak `tweakCard`; narrow Back. Home cards `WosHomeCards` (`home-cards.js`, wizard-ux issue 2174): one summary card per Settings page, Pin to Home, pins in Pages/wizard-home/cards.json by item operation.
+
+Skin, scenery and tweaks (moved from COMPONENTS.md): desktop keys (`desktop/desktop.js`, `layouts/ai-apps/desktop.js`): ⌥←/→ pass, E/Z Archive/Snooze, Z Back. `WosExperience` (`experience.js`): retry; stable lock; bundle own offs; filed_by.
