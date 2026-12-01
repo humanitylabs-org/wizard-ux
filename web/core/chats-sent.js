@@ -3,6 +3,20 @@
  * (core/chats.js) calls this once with the closure names it reads. Loaded before chats.js by both shells. */
 window.WizCore = window.WizCore || {};
 window.WizCore.chatsParts = window.WizCore.chatsParts || {};
+/* The pill bar (wizard-ux issue 2235): one floating bar of plain-word pills in one opaque rounded container, the selected
+ * pill flush with its left edge (Telegram's look), over a short fade of the list it sits on. One component for the phone
+ * and the desktop lists (AI chats' Inbox · Sent · Archived today). html({ items: [[key, label]], cur, label, key }) is its
+ * markup; each pill is a data-chpill tab, so a list's own click handler and its swipe (core/thread-swipe-back.js) read it.
+ * The look lives with its switch (tweaks/wizard/ai-chats-pill-bar/tweak.css). */
+window.WizCore.pillBar = window.WizCore.pillBar || (() => {
+  const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  function html({ items = [], cur = '', label = '', key = 'pdock' } = {}) {
+    if (!items.some(([k]) => k === cur)) return '';
+    const pill = ([k, text]) => `<button type="button" role="tab" class="ch-ppill${k === cur ? ' on' : ''}" data-chpill="${esc(k)}" aria-selected="${k === cur}">${esc(text)}</button>`;
+    return `<div class="ch-pdock" data-morph-key="${esc(key)}"><nav class="ch-pbar" role="tablist" aria-label="${esc(label)}" data-pbar-view="${esc(cur)}">${items.map(pill).join('')}</nav></div>`;
+  }
+  return Object.freeze({ html });
+})();
 /* One top row that fits one line (wizard-ux issue 2163, switch wizard/phone-chat-bar, off by default; the phone only).
  * Miguel's overflow rule, in this order, at any width, never a second row and never a sideways scroll:
  *   a. words shrink to icons: the row gets .fit-icons (controls marked data-fit-label show only their icon);
@@ -210,14 +224,16 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
    * one floating bar of three plain words at the bottom left, on the new-chat button's row (core/chats-listpaint.js), in
    * one opaque rounded container; a tap is the switcher's own step (sentClick [data-chpill] -> csGo), a sideways swipe on
    * the list steps along the same three (core/thread-swipe-back.js reads the bar). The title names the list without its
-   * ▾, Working chats wait in Sent (Working, then Done). Off, the desktop shell or a routed agent's list: nothing. */
+   * ▾, Working chats wait in Sent (Working, then Done). Off, a routed agent's list: nothing.
+   * The desktop too (James, 1 Dec 2026: "on desktop also, these categories are hidden and require an extra tap and they
+   * should just be prominently displayed"): the AI apps view's chats pane draws the same bar at its foot, beside the
+   * sidebar's own + (core/chats-listpaint.js `pane`, layouts/ai-apps/desktop.js). The Desks view keeps today's list. */
   const PILL_BAR = 'wizard/ai-chats-pill-bar', PILLS = [['inbox', 'Inbox'], ['sent', 'Sent'], ['archived', 'Archived']];
-  topTabs.pillOn = () => { try { const r = document.documentElement; return r.dataset.shell !== 'desktop' && (r.dataset.tweaks || '').split(' ').includes(PILL_BAR); } catch (_) { return false; } };
-  // The bar for `view` ('inbox' | 'sent' | 'archived'), or '' (switch off, the desktop, another view).
+  topTabs.pillOn = () => { try { const r = document.documentElement; return (r.dataset.shell !== 'desktop' || r.dataset.layout === 'ai-apps') && (r.dataset.tweaks || '').split(' ').includes(PILL_BAR); } catch (_) { return false; } };
+  // The bar for `view` ('inbox' | 'sent' | 'archived'), or '' (switch off, the Desks view, another view).
   topTabs.pills = function (view) {
-    if (!topTabs.pillOn() || !PILLS.some(([k]) => k === view)) return '';
-    const pill = ([k, label]) => `<button type="button" role="tab" class="ch-ppill${k === view ? ' on' : ''}" data-chpill="${k}" aria-selected="${k === view}">${label}</button>`;
-    return `<div class="ch-pdock" data-morph-key="pdock"><nav class="ch-pbar" role="tablist" aria-label="AI chats lists" data-pbar-view="${view}">${PILLS.map(pill).join('')}</nav></div>`;
+    if (!topTabs.pillOn()) return '';
+    return window.WizCore.pillBar.html({ items: PILLS, cur: view, label: 'AI chats lists' });
   };
   // After each paint of a list (core/chats-listpaint.js) and on every resize: its AI chats row fits one line.
   topTabs.fit = el => { if (topTabs.phone()) window.WizCore.rowFit.fit(el?.querySelector?.('.ch-list > .ch-aic')); };

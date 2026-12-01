@@ -59,8 +59,10 @@ window.WizCore.chatsParts.listpaint = function ({ actAllAgents, activityBody, ar
     const aiAny = typeof topTabs === 'function' && !!topTabs.ai?.(), aiOn = !side && aiAny && !!topTabs.aiMain?.(w);
     const TOP_AT = '<!--wz-toptabs-->';
     // Tabs at the bottom (wizard-ux issue 2220, switch wizard/phone-bottom-tabs, the phone only): Tags is a tab again there.
-    // (the AI chats pill bar, wizard-ux issue 2235, takes its place when both are on)
-    const pillOn = !side && !pane && csw && typeof topTabs === 'function' && !!topTabs.pillOn?.();
+    // (the AI chats pill bar, wizard-ux issue 2235, takes its place when both are on; on the desktop only the AI apps
+    // view's chats pane draws it, at its foot beside the sidebar's own +)
+    let deskShell = false; try { deskShell = document.documentElement.dataset.shell === 'desktop'; } catch (_) {}
+    const pillOn = !side && (deskShell ? pane : !pane) && csw && typeof topTabs === 'function' && !!topTabs.pillOn?.();
     const botOn = !side && !pane && !pillOn && typeof topTabs === 'function' && !!topTabs.bottomOn?.();
     // (the AI chats pill bar has no Tags tab either, whichever other tab switches are on: wizard-ux issue 2235)
     if (csw && (pillOn || (!topOn && !aiOn && !botOn)) && !feed && chatVars.chanView === 'channels') chatVars.chanView = 'activity';
@@ -86,7 +88,7 @@ window.WizCore.chatsParts.listpaint = function ({ actAllAgents, activityBody, ar
     // (Working is Sent's filter). The AI apps sidebar pane has them too (wizard-ux issue 1807).
     const sentTabs = !feed && typeof sentTabsOn === 'function' && sentTabsOn(w), sentView = sentTabs && sentOpen(w);
     const runView = !sentView && typeof runningOpen === 'function' && runningOpen(w), runRow = !side && !runView && !feed && !sentTabs && typeof runningRow === 'function' ? runningRow(w) : ''; // wizard-ux issue 1569
-    // AI chats pill bar (wizard-ux issue 2235, switch wizard/ai-chats-pill-bar, the phone only): the main agent's Inbox,
+    // AI chats pill bar (wizard-ux issue 2235, switch wizard/ai-chats-pill-bar; the phone, the desktop's AI apps pane): the main agent's Inbox,
     // Sent and Archived draw the floating bar of the three on the new-chat button's row (core/chats-sent.js topTabs.pills).
     const pillView = !pillOn || runView ? '' : sentView ? 'sent' : feed ? (feed.archivedFeed ? 'archived' : '') : sentTabs && chatVars.chanView !== 'channels' ? 'inbox' : '';
     // The title bar (wizard-ux issue 1836): the tab's name over the list, search and

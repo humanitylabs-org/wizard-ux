@@ -174,7 +174,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Agent does Google setup**: You sign in on your phone.
 - **AI and Humans bar**: Phone: no titles.
 - **AI chats**: A one-row Chats header.
-- **AI chats pill bar**: Phone.
+- **AI chats pill bar**: Phone, desktop AI apps.
 - **Alerts as equal cards**: One open at a time; Done opens the next.
 - **App cards and widgets on Home**: Pin any app's card or widgets to Home.
 - **App Store as a panel**: Phone.

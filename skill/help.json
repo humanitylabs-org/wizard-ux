@@ -495,7 +495,7 @@
       "where": "Settings › Try new features › One menu on the bar"
     },
     "wizard/ai-chats-pill-bar": {
-      "help": "Phone.",
+      "help": "Phone, desktop AI apps.",
       "where": "Settings › Try new features › AI chats pill bar"
     },
     "wizard/link-apps": {

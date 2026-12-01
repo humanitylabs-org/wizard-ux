@@ -6,7 +6,7 @@
  * in front and the pins) stay in desktop.js; this code reads and writes them as aadVars.<name>, its get/set accessors
  * on the same variables, so every read and write is live. desktop.js's own imports are imported here again from the
  * same modules. The body below keeps desktop.js's indentation so `git log -L` and patches port over. */
-export function sizesPart({ aadVars, api, COLS, el, FLIP_MS, host, paneWins, placePanes, RAIL, root, scene, SIDE, SIZE_LIMITS }) {
+export function sizesPart({ aadVars, api, COLS, el, FLIP_MS, host, paneWins, placePanes, RAIL, root, scene, SIDE, sideDefault, SIZE_LIMITS }) {
   let syncOrb; // late-bound: desktop.js declares these after the call, see bindLate
   const GRIP_NAMES = { side: 'Resize the chats sidebar', tabs: 'Resize the open apps', app: 'Resize the app panel' };
   const SIZE_VARS = { side: '--aad-side-w', tabs: '--aad-tabs-px', app: '--aad-app-px' };
@@ -16,7 +16,8 @@ export function sizesPart({ aadVars, api, COLS, el, FLIP_MS, host, paneWins, pla
    * leaves the middle 320 px (the composer and the orb) */
   function sizes() {
     const W = vw(), hi = Math.round(Math.min(SIZE_LIMITS.side[1], W * .32));
-    const side = clampTo(aadVars.sized.side ?? SIDE, SIZE_LIMITS.side[0], hi);
+    // (the sidebar's default can depend on a switch: the AI chats pill bar wants a phone's width, wizard-ux issue 2235)
+    const side = clampTo(aadVars.sized.side ?? (typeof sideDefault === 'function' ? sideDefault() : SIDE), SIZE_LIMITS.side[0], hi);
     const tabs = clampTo(aadVars.sized.tabs ?? COLS.tabs, SIZE_LIMITS.tabs[0], Math.min(SIZE_LIMITS.tabs[1], W * .25));
     const sideNow = root.dataset.aadSide === 'open' ? side : RAIL, tabsNow = root.dataset.aadTabs === 'rail' ? COLS.tabsRail : tabs;
     const appHi = Math.min(SIZE_LIMITS.app[1], W - sideNow - tabsNow - 320);
