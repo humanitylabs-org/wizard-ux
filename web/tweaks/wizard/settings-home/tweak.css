@@ -30,6 +30,15 @@ html[data-tweaks~="wizard/settings-home"] .hc-bar > i { position: absolute; inse
 html[data-tweaks~="wizard/settings-home"] .hc-bar.is-low > i { background: var(--hc-low); }
 html[data-tweaks~="wizard/settings-home"] .hc-bar.is-crit > i { background: var(--hc-crit); }
 /* Chats / Devices: one dot each (working, ready, offline) */
+/* The AI card's E-to-F fuel meter (wizard-ux issue 2216): the same reading as the meter on Settings › AI. */
+html[data-tweaks~="wizard/settings-home"] .hc-fuel { display: inline-flex; align-items: center; gap: 4px; }
+html[data-tweaks~="wizard/settings-home"] .hc-fuel > b { font-size: 9px; font-weight: 800; color: var(--hc-ink); opacity: .7; }
+html[data-tweaks~="wizard/settings-home"] .hc-fuel-cells { display: flex; gap: 2px; }
+html[data-tweaks~="wizard/settings-home"] .hc-fuel-cells > i { width: 4px; height: 12px; border-radius: 2px; background: color-mix(in srgb, var(--hc-ink) 16%, transparent); }
+html[data-tweaks~="wizard/settings-home"] .hc-fuel-cells > i.on { background: var(--hc-fill); }
+html[data-tweaks~="wizard/settings-home"] .hc-fuel.is-low .hc-fuel-cells > i.on { background: var(--hc-low); }
+html[data-tweaks~="wizard/settings-home"] .hc-fuel.is-crit .hc-fuel-cells > i.on { background: var(--hc-crit); }
+html[data-tweaks~="wizard/settings-home"] .hc-fuel.is-stale { opacity: .6; }
 html[data-tweaks~="wizard/settings-home"] .hc-dots { display: flex; flex-wrap: wrap; justify-content: center; gap: 3px; max-width: 58px; }
 html[data-tweaks~="wizard/settings-home"] .hc-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--hc-ink-3); }
 html[data-tweaks~="wizard/settings-home"] .hc-dot.work { background: var(--violet-2, var(--hc-fill)); }
@@ -55,6 +64,10 @@ html[data-tweaks~="wizard/settings-home"] .home.hc-home .hc-val { font-size: var
 html[data-tweaks~="wizard/settings-home"] .home.hc-home .hc-lab { font-size: var(--wz-text-md, 0.85rem); }
 html[data-tweaks~="wizard/settings-home"] .home.hc-home .hc-bars, html[data-tweaks~="wizard/settings-home"] .home.hc-home .hc-dots { width: 96px; max-width: 96px; gap: 6px; }
 html[data-tweaks~="wizard/settings-home"] .home.hc-home .hc-bar { height: 7px; }
+html[data-tweaks~="wizard/settings-home"] .home.hc-home .hc-fuel { gap: 6px; }
+html[data-tweaks~="wizard/settings-home"] .home.hc-home .hc-fuel > b { font-size: 11px; }
+html[data-tweaks~="wizard/settings-home"] .home.hc-home .hc-fuel-cells { gap: 3px; }
+html[data-tweaks~="wizard/settings-home"] .home.hc-home .hc-fuel-cells > i { width: 7px; height: 18px; border-radius: 2.5px; }
 html[data-tweaks~="wizard/settings-home"] .home.hc-home .hc-swatch { width: 20px; height: 20px; }
 /* A package's own Home (Machines on Home) gives way to the cards */
 html[data-tweaks~="wizard/settings-home"] :is(.home.hc-home, .home-in.hc-home) > [data-slot="home-main"] { display: none !important; }

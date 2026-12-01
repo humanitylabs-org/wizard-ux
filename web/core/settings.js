@@ -870,7 +870,11 @@
    * models, the network load and the backups. Each is only there while the switch is on (homePage = its page). */
   const res = () => window.WosResources;
   // The AI bars and the compute bars are Resources' own (data-rs-groups picks the group), kept live while shown.
-  register({ id: 'ai-left', homePage: 'ai', aliases: ['ai-left'], available: () => homeOn(),
+  // A package that fills the AI page with its own fuel meter and Home card (Machines on Home) replaces this whole block:
+  // one meter on the page and the same reading on Home (wizard-ux issue 2216: the bars, usage list and Models above
+  // the meter were a second, disagreeing reading). Without such a package the page is as before.
+  const aiMeter = () => [...features.values()].some(f => f.id !== 'ai-left' && typeof f.card === 'function' && pageOf(f) === 'ai' && (!f.available || f.available()));
+  register({ id: 'ai-left', homePage: 'ai', aliases: ['ai-left'], available: () => homeOn() && !aiMeter(),
     html: () => (res()?.bars ? '<div class="st-group st-res" data-st-resources data-rs-groups="ai"></div>' : '') + (window.WosUsage?.html() || '') + modelsHtml(),
     painted(ctx, section) { const host = section?.querySelector?.('[data-st-resources]'); if (host) res().bars(host); },
     act(ctx, el) { if (!el.closest('[data-usage-refresh]')) return false; window.WosUsage?.load(true).then(ctx.paintUsage); ctx.paintUsage(); return true; } });

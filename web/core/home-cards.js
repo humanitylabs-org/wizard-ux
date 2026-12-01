@@ -130,6 +130,8 @@
   const level = left => left == null ? '' : left < 10 ? ' is-crit' : left < 25 ? ' is-low' : '';
   const bars = list => `<span class="hc-bars">${list.map(b => `<i class="hc-bar${level(b.left)}" title="${esc(b.title || '')}"><i style="width:${pct(b.left) ?? 0}%"></i></i>`).join('')}</span>`;
   const dots = (n, cls) => Array.from({ length: Math.max(0, Math.min(8, n)) }, () => `<i class="hc-dot ${cls}"></i>`).join('');
+  // An E-to-F fuel meter: ten cells, one per tenth left (the look of Machines on Home's meter).
+  const fuel = (left, stale) => { const on = Math.round((pct(left) ?? 0) / 10); return `<span class="hc-fuel${level(left)}${stale ? ' is-stale' : ''}" aria-hidden="true"><b>E</b><span class="hc-fuel-cells">${Array.from({ length: 10 }, (_, i) => `<i${i < on ? ' class="on"' : ''}></i>`).join('')}</span><b>F</b></span>`; };
   const rate = n => n == null ? '' : n < 1024 ? `${Math.round(n)} B/s` : n < 1048576 ? `${(n / 1024).toFixed(n < 10240 ? 1 : 0)} KB/s` : `${(n / 1048576).toFixed(n < 10485760 ? 1 : 0)} MB/s`;
   const subOf = id => { try { return String(window.WosSettings?.pageSubtitle?.(id) || ''); } catch (_) { return ''; } };
   const R = () => window.WosResources;
@@ -159,6 +161,10 @@
       return st?.ready === false ? { val: 'Off', sub: 'Voice unavailable', tone: ' is-low' } : { val: '', sub: 'Speech to text ready' };
     },
     ai() {
+      // A package's own fuel meter (Machines on Home's E-to-F meter, its Settings › AI section) is the reading: Home
+      // shows exactly what that page shows (wizard-ux issue 2216), never a second per-account calculation.
+      const own = window.WosSettings?.featureCard?.('ai');
+      if (own) return { val: own.val, sub: own.sub || 'AI', viz: own.meter == null ? ICON.ai : fuel(own.meter, own.stale), tone: own.meter == null ? '' : level(own.meter) };
       const rows = (R()?.rows?.().ai || []).filter(r => !r.extra);
       if (!rows.length) return { sub: 'No AI account read yet' };
       const low = rows.filter(r => r.left != null).sort((a, b) => a.left - b.left)[0];

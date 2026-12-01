@@ -203,3 +203,37 @@ test('switch on: Unsent & recovered shows inside Chats only while something wait
   assert.match(h.root.innerHTML, /data-settings-feature="unsent"/);
   assert.match(h.root.innerHTML, /<h3 tabindex="-1">Chats<\/h3>/);
 });
+
+// wizard-ux#2216 (Miguel, 1 Dec 2026): with Machines on Home filling Settings › AI with its E-to-F fuel meter, that page
+// is only the meter and its accounts (no Resources bars, AI usage list or Models above it), and Home's AI card shows that
+// same reading with the meter as its picture, not the lowest single account.
+test('AI: a package fuel meter replaces the top block on Settings › AI and is the Home AI card', () => {
+  const h = settings();
+  h.s.WosUsage = { html: () => '<div class="st-group" data-usage>AI usage</div>', load: async () => {} };
+  h.s.WosModels = { options: [{ provider: 'claude' }] };
+  h.s.WosResources.rows = () => ({ ai: [{ label: 'Claude 3', left: 0 }, { label: 'Claude 1', left: 47 }] });
+  h.view.focus('ai');
+  assert.match(h.root.innerHTML, /data-st-resources data-rs-groups="ai"/, 'without a meter package the page is as before');
+  assert.match(h.root.innerHTML, /data-usage/);
+  let reading = { val: '31% left', sub: '31% left (combines Claude oscar, Claude 2 and Claude 3)', meter: 31, stale: false };
+  const off = h.s.WosSettings.register({ id: 'tweak-miguel-machines-home-ai', page: 'ai', html: () => '<div class="st-tweak" data-st-tweak></div>', card: () => reading });
+  h.view.focus('ai'); h.view.render(true);
+  assert.match(h.root.innerHTML, /data-st-tweak/, 'the meter section is on the page');
+  for (const gone of [/data-st-resources/, /data-usage/, /data-st-models/, /AI resources/]) assert.doesNotMatch(h.root.innerHTML, gone);
+  // Home's AI card, from the real home-cards.js, reading the same Settings.
+  const ctx = { console, JSON, Promise, Set, Map, Date, setTimeout, clearTimeout, document: { documentElement: { dataset: { tweaks: 'wizard/settings-home' } } }, localStorage: { getItem: () => null, setItem() {} } };
+  ctx.window = ctx; ctx.WosSettings = h.s.WosSettings; ctx.WosResources = h.s.WosResources;
+  vm.runInNewContext(cardsSrc, ctx);
+  const ai = () => { const m = ctx.WosHomeCards.html('phone').match(/<div class="hc-card is-ai[^]*?<\/small><\/div>/); return m ? m[0] : ''; };
+  assert.match(ai(), /<b class="hc-val">31% left<\/b>/, 'the card says what the meter says, not 0% left');
+  assert.match(ai(), /class="hc-fuel"[^]*?<b>E<\/b>[^]*?<b>F<\/b>/, 'the E-to-F meter is the picture');
+  assert.equal((ai().match(/<i class="on"><\/i>/g) || []).length, 3, '31% left = 3 of 10 cells');
+  assert.match(ai(), /title="31% left \(combines Claude oscar, Claude 2 and Claude 3\)"/);
+  assert.match(ai(), /data-hc-open="ai"/, 'a tap still opens Settings › AI');
+  reading = { ...reading, val: '8% left', meter: 8 };
+  assert.match(ai(), /hc-card is-ai is-crit/, 'the tone follows the meter');
+  // The package goes away (switched off): the page and the card are as before.
+  off(); h.view.focus('ai');
+  assert.match(h.root.innerHTML, /data-rs-groups="ai"/);
+  assert.match(ai(), /<b class="hc-val">0% left<\/b>/);
+});
