@@ -45,8 +45,10 @@ html[data-tweaks~="wizard/phone-bottom-tabs"]:not([data-shell="desktop"]) .ch-li
   html[data-tweaks~="wizard/phone-bottom-tabs"]:not([data-shell="desktop"]) .ch-list.ch-menu-bottom > .ch-aic > :is(.ch-aic-b, .ch-aic-cu):not(#_):not(#_) { width: 30px; }
 }
 
-/* The + : Messenger's round ink button, 52 px, 16 px in from the right and 16 px over the row. */
-html[data-tweaks~="wizard/phone-bottom-tabs"]:not([data-shell="desktop"]) .ch-list.ch-menu-bottom > .ch-fab:not(#_):not(#_) { right: 16px; bottom: 16px; width: 52px; height: 52px; border-radius: 50%; background: var(--wz-text, var(--ink)); color: var(--wz-base, var(--bg)); box-shadow: 0 4px 14px color-mix(in srgb, black 24%, transparent); }
+/* The + : Messenger's round ink button, 52 px, 16 px in from the right and 16 px over the row. Over a Focus strip, or
+ * beside a corner orb, it keeps those places (core/chats.css) and is only lifted over the row. */
+html[data-tweaks~="wizard/phone-bottom-tabs"]:not([data-shell="desktop"]) #device:not(.orb-corner) .ch-list.ch-menu-bottom:not(:has(> .ch-focus-strip)) > .ch-fab:not(#_):not(#_) { right: 16px; bottom: 16px; }
+html[data-tweaks~="wizard/phone-bottom-tabs"]:not([data-shell="desktop"]) .ch-list.ch-menu-bottom > .ch-fab:not(#_):not(#_) { width: 52px; height: 52px; border-radius: 50%; background: var(--wz-text, var(--ink)); color: var(--wz-base, var(--bg)); box-shadow: 0 4px 14px color-mix(in srgb, black 24%, transparent); }
 html[data-tweaks~="wizard/phone-bottom-tabs"]:not([data-shell="desktop"]) .ch-list.ch-menu-bottom > .ch-fab:not(#_):not(#_):active { background: color-mix(in srgb, var(--wz-text, var(--ink)) 88%, var(--wz-base, var(--bg))); }
 html[data-tweaks~="wizard/phone-bottom-tabs"]:not([data-shell="desktop"]) .ch-list.ch-menu-bottom > .ch-fab > svg:not(#_):not(#_) { width: 24px; height: 24px; stroke-width: 2.2; }
 
