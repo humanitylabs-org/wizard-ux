@@ -8,6 +8,68 @@
  * so `git log -L` and patches port over. */
 window.WizCore = window.WizCore || {};
 window.WizCore.chatsParts = window.WizCore.chatsParts || {};
+/* Alerts as equal cards (wizard-ux issue 2214, switch wizard/alert-cards, off by default; Miguel, 1 Dec 2026: "One looks
+ * like the main one, the other four look like afterthoughts ... the order is weird"): an opened alert, one or many, is a
+ * stable newest-first deck of the same numbered cards (noteCardsHtml below), exactly one open with its words and its own
+ * buttons. Moving between cards, Done and Later glide (FLIP with the Web Animations API, no library); a card swiped right
+ * on a touch screen is Done (it presses the card's own Done button, so the tap path is the only path). */
+window.WizCore.alertCards = window.WizCore.alertCards || (() => {
+  const ID = 'wizard/alert-cards', SEL = '.ch-acard[data-acard]';
+  const on = () => { try { return (document.documentElement.dataset.tweaks || '').split(/\s+/).includes(ID); } catch (_) { return false; } };
+  const still = () => { try { return !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches; } catch (_) { return false; } };
+  const rects = root => new Map([...(root?.querySelectorAll?.(SEL) || [])].map(n => [n.dataset.acard, n.getBoundingClientRect().top]));
+  // First: where each card is; `leaving` slides out to the right; then the change repaints and every card that stays
+  // glides from where it was to its new place (the list closes up, the opened card makes room in place).
+  function flip(root, change, leaving) {
+    const first = rects(root), moving = !still() && typeof Element !== 'undefined' && !!Element.prototype.animate;
+    const play = () => {
+      for (const n of root?.querySelectorAll?.(SEL) || []) {
+        const was = first.get(n.dataset.acard), dy = was == null ? 0 : was - n.getBoundingClientRect().top;
+        if (Math.abs(dy) > 1) n.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.2,.8,.2,1)' });
+        else if (was == null) n.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: 'ease-out' });
+        if (n.classList.contains('is-open')) n.querySelector('.ch-acard-body')?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' });
+      }
+    };
+    const go = () => { change(); if (moving) play(); };
+    const out = leaving && [...(root?.querySelectorAll?.(SEL) || [])].find(n => n.dataset.acard === leaving);
+    if (!moving || !out) return go();
+    const x = parseFloat(out.style.getPropertyValue('--ac-dx')) || 0;
+    out.style.pointerEvents = 'none';
+    out.animate([{ transform: `translateX(${x}px)`, opacity: 1 }, { transform: 'translateX(110%)', opacity: 0 }], { duration: 190, easing: 'ease-in', fill: 'forwards' }).finished.then(go, go);
+  }
+  // Swipe right on a card (touch only): the card follows the finger over a green "Done"; let go past a third of its width
+  // and its own Done button is pressed (the open card's, or for a closed card the card is opened first, then Done).
+  function bindSwipe(root, done) {
+    if (!root || root._acSwipe) return; root._acSwipe = true;
+    let g = null;
+    const reset = n => { n.style.removeProperty('--ac-dx'); n.classList.remove('is-swiping', 'is-past'); };
+    root.addEventListener('pointerdown', e => {
+      if (e.pointerType !== 'touch' || !on()) return;
+      const n = e.target.closest?.(SEL); if (!n || e.target.closest('.ch-acard-acts, a, textarea')) return;
+      g = { n, x: e.clientX, y: e.clientY, dx: 0, live: false, id: e.pointerId };
+    }, true);
+    root.addEventListener('pointermove', e => {
+      if (!g || e.pointerId !== g.id) return;
+      const dx = e.clientX - g.x, dy = e.clientY - g.y;
+      if (!g.live) { if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { g = null; return; } if (dx < 12 || Math.abs(dx) < Math.abs(dy) * 1.5) return; g.live = true; g.n.classList.add('is-swiping'); }
+      g.dx = Math.max(0, dx); g.n.style.setProperty('--ac-dx', g.dx + 'px'); g.n.classList.toggle('is-past', g.dx > g.n.offsetWidth / 3);
+    }, true);
+    const end = e => {
+      if (!g || e.pointerId !== g.id) return; const s = g; g = null; if (!s.live) return; root._acSwiped = Date.now();
+      if (e.type === 'pointerup' && s.dx > s.n.offsetWidth / 3) { done(s.n.dataset.acard, s.n); return; }
+      reset(s.n);
+    };
+    root.addEventListener('pointerup', end, true); root.addEventListener('pointercancel', end, true);
+    // a swipe is not a tap: the click that ends it never opens the card
+    root.addEventListener('click', e => { if (Date.now() - (root._acSwiped || 0) < 500 && e.target.closest?.(SEL)) { e.stopPropagation(); e.preventDefault(); } }, true);
+  }
+  // A group row's chips: the titles in order, each once, with how many times it came ("Twin chat headers ×3").
+  function chips(titles) {
+    const by = new Map(); for (const t of titles || []) { const k = String(t || '').trim(); if (k) by.set(k, (by.get(k) || 0) + 1); }
+    return [...by].map(([t, n]) => ({ t, n }));
+  }
+  return { ID, on, flip, bindSwipe, chips };
+})();
 window.WizCore.chatsParts.drafts = function ({ ago, ch, CH, chatsBack, clip, elOf, esc, H, holdList, keepThreadOpen, KIT, LIVE, noteAt, notePlain, noteQuiet, noteSiblings, noteSrcName, noteTitle, openChat, OUTBOX, owner, PHONE, reachLabel, renderChatList, renderChats, saveDraft, setFocus, toast, TOPIC, topicOn, troubleshoot, vib, W, winAgent }) {
   let ACT, CHECK_SVG, NACT; // late-bound: chats.js declares these after the call, see bindLate
   /* By subject order is James's (12 Oct 2026): ↑ / ↓ / move-to-top on each subject header, remembered on this
@@ -212,11 +274,22 @@ window.WizCore.chatsParts.drafts = function ({ ago, ch, CH, chatsBack, clip, elO
     const A = noteActBtn(NV, a), who = window.WizConfig?.agent?.() || 'Wizard', app = NV.item?.appName || NV.item?.app || NV.item?.fromName || 'the app';
     if (a === 'resolve') return { label: `Have ${who} handle it`, icon: NOTE_ASK, hint: `${who} does what this asks (or fixes what caused it) and tells you` };
     if (a === 'app') return { label: `Open ${app}`, icon: NOTE_OPEN, hint: `Open it in ${app}` };
+    // Alerts as equal cards (issue 2214): the card's own buttons in plain words, Later for Snooze, Done for Archive.
+    if (globalThis.WizCore?.alertCards?.on?.() && (a === 'snooze' || a === 'done')) return { ...A, label: a === 'snooze' ? 'Later' : 'Done', hint: a === 'snooze' ? 'Later: it comes back as read' : 'Done: archive this alert' };
     return A;
   }
   function noteTactsHtml(NV, quiet, part) {
     // Archive and Snooze in the header (wizard-ux issue 2080, switch wizard/header-actions): part 'head' draws Snooze /
     // Archive / Restore as the header's icon buttons, part 'row' the rest under the alert ('' when nothing is left).
+    // Alerts as equal cards (issue 2214): no alert buttons in the header; the open card holds all of them in two rows,
+    // the doing ones (Have <agent> handle it, Open <App>) first, then Later and Done, the same order on every card.
+    const CARDS = !!globalThis.WizCore?.alertCards?.on?.();
+    if (CARDS && part === 'head') return '';
+    if (CARDS && quiet) {
+      const btn = a => { const A = noteQuietBtn(NV, a); return `<button type="button" class="ch-acard-b${a === 'resolve' ? ' is-pri' : ''}" data-chact="${a}" aria-label="${esc(A.hint)}" title="${esc(A.hint)}">${A.icon}<span>${esc(A.label)}</span></button>`; };
+      const r1 = ['resolve', 'app'].filter(a => NV.acts.includes(a)), r2 = ['snooze', 'done', 'restore'].filter(a => NV.acts.includes(a));
+      return `<div class="ch-tacts ch-acard-acts" data-part="thread-actions">${[r1, r2].filter(r => r.length).map(r => `<div class="ch-acard-row">${r.map(btn).join('')}</div>`).join('')}</div>`;
+    }
     const HA = !!part && !!globalThis.WizCore?.headActsOn?.(), inHead = a => HA && globalThis.WizCore.HEAD_ACTS.includes(a);
     if (part === 'head') return HA ? globalThis.WizCore.headActsHtml(NV.acts.filter(inHead).map(a => { const A = noteActBtn(NV, a); return { a, icon: A.icon, hint: A.label || A.hint }; }), esc) : '';
     if (HA) { NV = { ...NV, acts: NV.acts.filter(a => !inHead(a)) }; if (!NV.acts.length) return ''; }
@@ -226,26 +299,34 @@ window.WizCore.chatsParts.drafts = function ({ ago, ch, CH, chatsBack, clip, elO
   function notifAct(wid, a) {
     const w = W[owner(wid)], n = notifOf(w); if (!n || !n.acts.includes(a)) return false;
     vib(8);
-    window.WosSkinHost.inboxAct(a, n.id);
+    if (a !== 'done' && a !== 'snooze') window.WosSkinHost.inboxAct(a, n.id);
     if (a === 'resolve') return true; // the package sends the ask from this chat; sending moves on as usual
     if (a === 'app') return true; // the app opens on top; the item stays until the app (or Archive) clears it
     // Archive / Snooze of an alert on the phone land like Archive on a normal chat (James, 8 Nov 2026): straight to the chats
     // list through leaveFinishedThread's phone landing, whatever the After-actions setting and however many are stacked.
-    const finish = PHONE() && (a === 'done' || a === 'snooze');
-    if (!finish && PHONE() && keepThreadOpen()) { renderChats(w); H.changed?.(); return true; }
+    // Alerts as equal cards (issue 2214): Done / Later on one of several stays in the deck on the phone too.
+    const DECK = !!globalThis.WizCore?.alertCards?.on?.() && (a === 'done' || a === 'snooze') && !!n.item, CARDS = DECK && noteDeck(n.item).length > 1;
+    const finish = PHONE() && (a === 'done' || a === 'snooze') && !CARDS;
+    if (!finish && !CARDS && PHONE() && keepThreadOpen()) { if (a === 'done' || a === 'snooze') window.WosSkinHost.inboxAct(a, n.id); renderChats(w); H.changed?.(); return true; }
     // A stack stays open until it is all handled (Miguel, 4 Nov 2026): Archive / Snooze on one of several moves to the
     // next one in place (the older neighbour, else the newer); only the last one closes the chat. Desktop only.
-    const stay = !finish && (a === 'done' || a === 'snooze') && noteQuiet() && n.item ? [n.item, ...noteSiblings(n.item)].sort((x, y) => noteAt(y) - noteAt(x)) : [];
+    const stay = DECK ? (CARDS ? noteDeck(n.item) : []) : !finish && (a === 'done' || a === 'snooze') && noteQuiet() && n.item ? [n.item, ...noteSiblings(n.item)].sort((x, y) => noteAt(y) - noteAt(x)) : [];
     if (stay.length > 1) {
       const at = stay.findIndex(i => i.id === n.id), nx = stay[at + 1] || stay[at - 1];
-      const d = KIT.drafts.get('new');
-      if (!String(ch(w.id).draft || d.text || '').trim() && !(d.files || []).length) KIT.drafts.clear('new'); else KIT.drafts.setReply('new', null);
-      ch(w.id).draft = '';
-      window.WosSkinHost.inboxAct('open', nx.id);
-      toast({ done: '✓', snooze: '◷' }[a], `${{ done: 'Archived', snooze: 'Snoozed' }[a]} · ${stay.length - 1} left`, 1400);
-      for (const id of Object.keys(CH)) { const x = W[id]; if (x) renderChats(x); } H.changed?.();
+      const move = () => {
+        window.WosSkinHost.inboxAct(a, n.id);
+        const d = KIT.drafts.get('new');
+        if (!String(ch(w.id).draft || d.text || '').trim() && !(d.files || []).length) KIT.drafts.clear('new'); else KIT.drafts.setReply('new', null);
+        ch(w.id).draft = '';
+        window.WosSkinHost.inboxAct('open', nx.id);
+        toast({ done: '✓', snooze: '◷' }[a], CARDS ? `${{ done: 'Done', snooze: 'Later' }[a]} · ${stay.length - 1} left` : `${{ done: 'Archived', snooze: 'Snoozed' }[a]} · ${stay.length - 1} left`, 1400);
+        for (const id of Object.keys(CH)) { const x = W[id]; if (x) renderChats(x); } H.changed?.();
+      };
+      // the card slides out, then it is marked, the deck closes up and the next one opens in place (FLIP)
+      if (CARDS) globalThis.WizCore.alertCards.flip(elOf(w.id), move, n.id); else move();
       return true;
     }
+    if (a === 'done' || a === 'snooze') window.WosSkinHost.inboxAct(a, n.id);
     // The notification leaves the chat window; an untouched draft goes with it (typed words stay as a draft).
     const d = KIT.drafts.get('new');
     if (!String(ch(w.id).draft || d.text || '').trim() && !(d.files || []).length) KIT.drafts.clear('new'); else KIT.drafts.setReply('new', null);
@@ -277,6 +358,7 @@ window.WizCore.chatsParts.drafts = function ({ ago, ch, CH, chatsBack, clip, elO
    * in place (its words and its own buttons inside it, amber edge), the rest are one-line cards that open in place.
    * Clicking through never reorders the list; Archive all sits on its header, where-these-go at its foot. */
   function noteStackHtml(NV, body, acts) {
+    if (globalThis.WizCore?.alertCards?.on?.()) return noteCardsHtml(NV, body, acts);
     const cur = NV.item, sib = cur ? noteSiblings(cur) : [];
     const lone = `<div class="msg a ch-notif is-quiet" data-morph-key="notif:${esc(NV.id)}">${body}${acts}</div>`;
     if (!sib.length) return lone + noteRouteQuiet(NV);
@@ -289,10 +371,71 @@ window.WizCore.chatsParts.drafts = function ({ ago, ch, CH, chatsBack, clip, elO
       : `<button type="button" class="ch-notif-more-i ch-ncard${i.read ? ' later' : ''}" data-chnotif-go="${esc(i.id)}" title="Open this one"><b>${esc(clip(noteTitle(i), 120))}</b><span>${esc(clip(notePlain(i.message), 120))}</span><time>${stamp(i)}</time></button>`;
     return `<section class="ch-notif-more ch-nstack" aria-label="${all.length} from ${esc(src)}"><div class="ch-notif-more-h"><span>${all.length} from ${esc(src)}</span><button type="button" data-chnotif-doneall="${esc(NV.id)}">${ACT.done.icon}<span>${esc(ACT.done.label)} all ${all.length}</span></button></div>${from ? `<p class="ch-notif-more-x">${from} newer above</p>` : ''}${shown.map(card).join('')}${rest > 0 ? `<p class="ch-notif-more-x">and ${rest} older · they move up as you finish these</p>` : ''}</section>${noteRouteQuiet(NV)}`;
   }
+  /* Alerts as equal cards (wizard-ux issue 2214, switch wizard/alert-cards): the deck is the open alert and every other one
+   * waiting from the same place in the same state (a Later one leaves the deck of waiting ones, like its row leaves
+   * theirs), newest first, in an order that never changes while you click through. */
+  function noteDeck(cur) {
+    if (!cur) return [];
+    return [cur, ...noteSiblings(cur).filter(i => !!i.read === !!cur.read)].sort((a, b) => noteAt(b) - noteAt(a));
+  }
+  // The thread header over the deck: "5 alerts from Oscar" / "Newest first · tap one to read it", or for one alert
+  // its source and "1 alert · 3h ago". (Wizard's own alerts read as the agent's, like their row.)
+  function noteCardsHead(NV) {
+    const cur = NV?.item; if (!cur) return null;
+    const n = noteDeck(cur).length, src = noteSrcName(cur);
+    return n > 1 ? { title: `${n} alerts from ${src}`, sub: 'Newest first · tap one to read it' }
+      : { title: src, sub: `1 alert · ${ago(new Date(noteAt(cur)).toISOString())} ago` };
+  }
+  function noteCardsHtml(NV, body, acts) {
+    const cur = NV.item, all = cur ? noteDeck(cur) : [], who = window.WizConfig?.agent?.() || 'Wizard';
+    const stamp = i => esc(ago(new Date(noteAt(i)).toISOString()));
+    const open = (i, k) => `<article class="ch-acard is-open" data-acard="${esc(i ? i.id : NV.id)}" data-morph-key="acard:${esc(i ? i.id : NV.id)}" aria-current="true"><span class="ch-acard-swipe" aria-hidden="true">${ACT.done.icon}<span>Done</span></span>`
+      + `<div class="ch-acard-in"><div class="ch-acard-h ch-ncard-h"><span class="ch-acard-n" aria-hidden="true">${k}</span><b>${esc(clip(i ? noteTitle(i) : NV.reply.title || 'Notification', 160))}</b>${i ? `<time>${stamp(i)}</time>` : ''}</div>`
+      + `<div class="msg ch-acard-body">${body}${acts}</div></div></article>`;
+    if (all.length < 2) return `<section class="ch-acards is-single" data-part="alert-cards" aria-label="1 alert">${open(cur, 1)}</section>${noteRouteQuiet(NV)}`;
+    // up to 50 (wizard-ux issue 2059); past that "N newer above" / "and N older", the open one always in the window
+    const at = all.findIndex(i => i.id === cur.id), MAX = 50, from = Math.max(0, Math.min(at - 2, all.length - MAX)), shown = all.slice(from, from + MAX), rest = all.length - from - shown.length;
+    const card = (i, k) => i.id === cur.id ? open(i, k)
+      : `<article class="ch-acard" data-acard="${esc(i.id)}" data-morph-key="acard:${esc(i.id)}"><span class="ch-acard-swipe" aria-hidden="true">${ACT.done.icon}<span>Done</span></span><button type="button" class="ch-acard-in ch-acard-h" data-chnotif-go="${esc(i.id)}" title="Open this one"><span class="ch-acard-n" aria-hidden="true">${k}</span><span class="ch-acard-k"><b>${esc(clip(noteTitle(i), 120))}</b><span>${esc(clip(notePlain(i.message), 120))}</span></span><time>${stamp(i)}</time></button></article>`;
+    const bulk = `<div class="ch-acards-bulk"><button type="button" class="ch-acard-b is-pri" data-chnotif-handleall="${esc(NV.id)}" title="One chat asking ${esc(who)} to handle every one of these">${NOTE_ASK}<span>${esc(`Have ${who} handle all ${all.length}`)}</span></button><button type="button" class="ch-acard-b" data-chnotif-doneall="${esc(NV.id)}" title="Archive all ${all.length}">${ACT.done.icon}<span>Done with all</span></button></div>`;
+    return `<section class="ch-acards" data-part="alert-cards" aria-label="${all.length} alerts from ${esc(noteSrcName(cur))}">${bulk}${from ? `<p class="ch-acards-x">${from} newer above</p>` : ''}${shown.map((i, k) => card(i, from + k + 1)).join('')}${rest > 0 ? `<p class="ch-acards-x">and ${rest} older · they move up as you finish these</p>` : ''}</section>${noteRouteQuiet(NV)}`;
+  }
+  // Tapping a closed card opens it in place: the deck keeps its order and the cards glide to their new places.
+  function notifCardGo(wid, nid) {
+    const w = W[owner(wid)]; if (!w) return false;
+    const go = () => window.WosSkinHost?.inboxAct?.('open', nid);
+    if (globalThis.WizCore?.alertCards?.on?.()) globalThis.WizCore.alertCards.flip(elOf(w.id), go); else go();
+    return true;
+  }
+  // A card swiped right is Done: the open one through its own Done button; a closed one is archived where it is.
+  function notifCardDone(wid, nid) {
+    const w = W[owner(wid)], n = notifOf(w); if (!n) return false;
+    if (nid === n.id) return n.acts.includes('done') ? notifAct(wid, 'done') : false;
+    vib(8);
+    globalThis.WizCore.alertCards.flip(elOf(w.id), () => {
+      void window.WosBell?.mark?.([nid], { read: true, archived: true });
+      toast('✓', 'Done', 1400);
+      for (const id of Object.keys(CH)) { const x = W[id]; if (x) renderChats(x); } H.changed?.();
+    }, nid);
+    return true;
+  }
+  /* Have <agent> handle all N: one chat that quotes every alert in the deck and asks the agent to handle each. The open
+   * alert's new chat gets the quote of all of them (same key), then the Notifications package sends it the way it sends
+   * Have <agent> handle it on one (inboxAct 'resolve-all' with every id); once sent, every one of them is done. */
+  function notifHandleAll(wid, nid) {
+    const w = W[owner(wid)], n = notifOf(w); if (!n || n.id !== nid || !n.item || !n.acts.includes('resolve')) return false;
+    const all = noteDeck(n.item); if (!all.length) return false;
+    const src = noteSrcName(n.item), app = n.item.app || n.item.from;
+    const message = all.map((i, k) => `${k + 1}. ${noteTitle(i)}\n${String(i.message || '').trim()}${app ? `\n(From the ${src} app, ${app}; item ${i.key || i.id})` : ''}`).join('\n\n').slice(0, 30000);
+    if (!KIT.drafts.setReply('new', { key: 'notifications:' + n.id, title: `${all.length} alerts from ${src}`, message })) return false;
+    vib(8);
+    window.WosSkinHost?.inboxAct?.('resolve-all', [n.id, ...all.filter(i => i.id !== n.id).map(i => i.id)].join(' '));
+    return true;
+  }
   // Done all: the open item and the rest from its app leave Chats together; one undo-free archive, like Done.
   async function notifDoneAll(wid, nid) {
     const w = W[owner(wid)], n = notifOf(w); if (!n || n.id !== nid || !n.item) return false;
-    const ids = [n.id, ...noteSiblings(n.item).map(i => i.id)];
+    const ids = globalThis.WizCore?.alertCards?.on?.() ? noteDeck(n.item).map(i => i.id) : [n.id, ...noteSiblings(n.item).map(i => i.id)];
     vib(8);
     // Archive all lands like Archive: the desktop already always left; the phone now does too, whatever After-actions says.
     {
@@ -334,5 +477,5 @@ window.WizCore.chatsParts.drafts = function ({ ago, ch, CH, chatsBack, clip, elO
     for (const id of Object.keys(CH)) { const x = W[id]; if (x) renderChats(x); } H.changed?.();
     return true;
   }
-  return { draftRow, moveSubject, newDrafts, noteMoreHtml, noteRouteHtml, noteStackHtml, noteTactsHtml, notifAct, notifDoneAll, notifOf, notifRoute, openContextDraft, openNewDraft, openTextDraft, sendPill, subjOrder, workLabel, bindLate: v => { if ('ACT' in v) ACT = v.ACT; if ('CHECK_SVG' in v) CHECK_SVG = v.CHECK_SVG; if ('NACT' in v) NACT = v.NACT; } };
+  return { draftRow, moveSubject, newDrafts, noteCardsHead, noteMoreHtml, noteRouteHtml, noteStackHtml, noteTactsHtml, notifAct, notifCardDone, notifCardGo, notifDoneAll, notifHandleAll, notifOf, notifRoute, openContextDraft, openNewDraft, openTextDraft, sendPill, subjOrder, workLabel, bindLate: v => { if ('ACT' in v) ACT = v.ACT; if ('CHECK_SVG' in v) CHECK_SVG = v.CHECK_SVG; if ('NACT' in v) NACT = v.NACT; } };
 };

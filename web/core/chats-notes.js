@@ -60,8 +60,10 @@ window.WizCore.chatsParts.notes = function ({ ago, clip, esc, LIVE, stiKind, wit
   }
   function noteRow(it) {
     const later = !!it.read, from = noteSrcName(it), n = it.group ? it.items.length : 0;
-    const title = n ? it.items.slice(0, 4).map(noteTitle).join(' · ') : noteTitle(it);
-    const pv = (it.source === 'cron' && !n ? 'Scheduled job · ' : '') + clip(notePlain(it.message), 160);
+    // Alerts as equal cards (wizard-ux issue 2214, switch wizard/alert-cards): a group is "5 alerts from Oscar", newest title as its line.
+    const pile = n > 0 && !!globalThis.WizCore?.alertCards?.on?.();
+    const title = pile ? `${n} alerts from ${from}` : n ? it.items.slice(0, 4).map(noteTitle).join(' · ') : noteTitle(it);
+    const pv = pile ? noteTitle(it) : (it.source === 'cron' && !n ? 'Scheduled job · ' : '') + clip(notePlain(it.message), 160);
     const lbl = n ? `${from}: ${n} waiting · newest ${noteTitle(it)}` : `${from}: ${noteTitle(it)}`;
     // Plain alert rows (wizard-ux issue 1941, on for everyone): a chat row like the threads around it (the same status
     // tile, the source where a thread names its channel), marked only by a small bell before the source name (Inbox

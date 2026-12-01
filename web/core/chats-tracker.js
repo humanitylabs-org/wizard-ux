@@ -115,7 +115,8 @@ window.WizCore.chatsParts.tracker = function ({ agentName, agentRec, AGS, byStat
   // Quiet notification threads (off by default; the AI apps view asks with `--wos-note-quiet: on`): the source's icon,
   // name and time in the header, the note as the agent's first message, a muted 'From X · shows in Chats ▾' line with
   // the routing choices in a small menu (instead of the segmented control), 'Resolve' in place of 'Resolve this'.
-  const noteQuiet = () => { try { return getComputedStyle(document.documentElement).getPropertyValue('--wos-note-quiet').trim() === 'on'; } catch (_) { return false; } };
+  // Alerts as equal cards (wizard-ux issue 2214, switch wizard/alert-cards) asks for it too, in every view.
+  const noteQuiet = () => { try { return !!globalThis.WizCore?.alertCards?.on?.() || getComputedStyle(document.documentElement).getPropertyValue('--wos-note-quiet').trim() === 'on'; } catch (_) { return false; } };
   // One reply card (wizard-ux issue 2064, switch wizard/reply-card, off): the summary, its Needs you state, one Mark done
   // and Show more / Show less in one card at the top of the reply (chats-attach.js turnHtml). The card is the summary, so
   // with it on a long reply gets one even without Short answer first.

@@ -217,12 +217,12 @@ window.WizCore.chatsParts.inboxrows = function ({ actMark, actNeeds, actUnread, 
   const IB_TG_ID = 'wizard/tg-sizing';
   const ibTgOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(IB_TG_ID); } catch (_) { return false; } };
   try { let was = ibTgOn(); window.addEventListener?.('wos:experience', () => { const on = ibTgOn(); if (on !== was) { was = on; ibRepaintAll(); } }); } catch (_) {}
-  function ibRow({ key, wrap = '', cls = '', open, tip, av, from, pin = 0, time, title, mark, line, after = '', cur = false }) {
+  function ibRow({ key, wrap = '', cls = '', open, tip, av, from, pin = 0, time, title, mark, line, after = '', cur = false, extra = '' }) {
     const tg = ibTgOn(), solo = from === '' || tg;
     const pvFrom = tg && from !== '' ? `<span class="ch-ib-from">${from}</span><span class="ch-ib-sep" aria-hidden="true"> · </span>` : '';
     return `<div class="ch-row-wrap ch-ib-wrap${wrap}${from === '' ? ' ch-ib-solo' : ''}${tg ? ' ch-ib-tg' : ''}${cur ? ' cur' : ''}" data-morph-key="${key}"><button type="button" data-part="thread-row" class="ch-row ch-ib-row${cls}" ${open}${cur ? ' aria-current="page"' : ''} title="${tip}">${av}`
       + `<span class="ch-ib-bd">${solo ? '' : `<span class="ch-ib-l1"><span class="ch-ib-from">${pin ? IB_PIN_MARK : ''}${from}</span><time>${time}</time></span>`}`
-      + `<span class="ch-ib-l2">${solo && pin ? IB_PIN_MARK : ''}<b class="ch-ib-t">${title}</b>${mark}${solo ? `<time>${time}</time>` : ''}</span><span class="ch-ib-pv">${pvFrom}${line}</span></span></button>`
+      + `<span class="ch-ib-l2">${solo && pin ? IB_PIN_MARK : ''}<b class="ch-ib-t">${title}</b>${mark}${solo ? `<time>${time}</time>` : ''}</span><span class="ch-ib-pv">${pvFrom}${line}</span>${extra}</span></button>`
       + `${after}</div>`;
   }
   // `sent`: the row as Sent draws it (wizard-ux issue 1880): the same row, with its Sent key
@@ -260,13 +260,18 @@ window.WizCore.chatsParts.inboxrows = function ({ actMark, actNeeds, actUnread, 
   const ibNoteTitle = it => notePlain(it.title) || notePlain(String(it.message || '').split('\n').find(l => l.trim())) || 'Notification';
   function ibNoteRow(it) {
     const later = !!it.read, n = it.group ? it.items.length : 0, from = noteSrcName(it);
-    const title = n ? it.items.slice(0, 4).map(ibNoteTitle).join(' · ') : ibNoteTitle(it);
-    const line = (it.source === 'cron' && !n ? 'Scheduled job · ' : '') + clip(notePlain(it.message), 160);
+    // Alerts as equal cards (wizard-ux issue 2214, switch wizard/alert-cards): a group reads as a pile, "5 alerts from
+    // Oscar", the newest one's title as its line, the others as chips (repeats once, ×N), card edges peeking under it.
+    const pile = n > 0 && !!globalThis.WizCore?.alertCards?.on?.();
+    const title = pile ? `${n} alerts from ${from}` : n ? it.items.slice(0, 4).map(ibNoteTitle).join(' · ') : ibNoteTitle(it);
+    const line = pile ? ibNoteTitle(it) : (it.source === 'cron' && !n ? 'Scheduled job · ' : '') + clip(notePlain(it.message), 160);
+    const chips = pile ? (globalThis.WizCore.alertCards.chips?.(it.items.slice(1).map(ibNoteTitle)) || []).slice(0, 3) : [];
+    const extra = chips.length ? `<span class="ch-acard-chips">${chips.map(c => `<span class="ch-acard-chip">${esc(clip(c.t, 40))}${c.n > 1 ? `<i> ×${c.n}</i>` : ''}</span>`).join('')}</span>` : '';
     const lbl = `Alert from ${n ? `${from}: ${n} waiting · newest ${ibNoteTitle(it)}` : `${from}: ${ibNoteTitle(it)}`}`;
     const needs = !later && window.WizChatsListModel?.notificationRow?.(it)?.rank === 1, m = later ? '' : needs ? 'needs' : 'new';
     const av = (it.app || it.from) ? `<span class="ch-ib-av ch-al-av" aria-hidden="true">${noteIcon(it)}</span>` : ibSig(AGS()?.defaultId?.() || 'hermes');
     const ids = n ? it.items.map(i => i.id) : [it.id];
-    return ibRow({ key: n ? `notifg:${esc(it.group)}:${later ? 'l' : 'a'}` : `notif:${esc(it.id)}`, wrap: ` ch-al-wrap${later ? ' later' : ''}`, cls: ` ch-notif-row${m === 'new' ? ' unread' : ''}${m === 'needs' ? ' needs' : ''}`,
+    return ibRow({ key: n ? `notifg:${esc(it.group)}:${later ? 'l' : 'a'}` : `notif:${esc(it.id)}`, wrap: ` ch-al-wrap${later ? ' later' : ''}${pile ? ` ch-acard-pile${n > 2 ? ' is-deep' : ''}` : ''}`, extra, cls: ` ch-notif-row${m === 'new' ? ' unread' : ''}${m === 'needs' ? ' needs' : ''}`,
       open: `data-chnotif="${esc(it.id)}"${it.app ? ` data-chnotif-app="${esc(it.app)}"` : ''}${n ? ` data-chnotif-group="${esc(it.group)}"` : ''} aria-label="${esc(clip(lbl, 200))}" aria-haspopup="dialog" aria-keyshortcuts="Shift+F10"`,
       tip: `${n ? 'Open the newest · the rest are listed under it' : 'Open'} · hold or open the context menu for actions`, av, from: `${IB_BELL}${esc(clip(from, 40))}`, time: esc(ago(new Date(noteAt(it)).toISOString())),
       title: esc(clip(title, 160)), mark: `${n ? `<span class="ch-al-n" aria-label="${n} alerts">${n > 99 ? '99+' : n}</span>` : ''}${ibMark(m)}`, line: esc(line),
