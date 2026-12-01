@@ -9,7 +9,7 @@
  * createChats (core/chats.js) calls this once with the closure names it reads. Loaded before chats.js by both shells. */
 window.WizCore = window.WizCore || {};
 window.WizCore.chatsParts = window.WizCore.chatsParts || {};
-window.WizCore.chatsParts.inboxrows = function ({ actMark, actNeeds, actUnread, AGS, agentName, agentRec, ago, attOf, chanAt, chanFace, chanStore, chatVars, ch, clip, draftTag, elOf, esc, isWorking, LIVE, noteAt, noteIcon, notePlain, noteRowAct, noteSrcName, PIN, renderChatList, rowAgent, sentTabsOn, spacesOf, threadAct, toast, W, winAgent }) {
+window.WizCore.chatsParts.inboxrows = function ({ actMark, actNeeds, actUnread, AGS, agentName, agentRec, ago, attOf, chanAt, chanFace, chanStore, chatVars, ch, clip, closeRowSheet, draftTag, elOf, esc, isWorking, LIVE, noteAt, noteIcon, notePlain, noteRowAct, noteSrcName, PIN, renderChatList, rowAgent, sentTabsOn, spacesOf, threadAct, toast, W, winAgent }) {
   // Sent's thread rows (wizard-ux issues 1880, 1883) carry the same Archive button (inboxRowsClick).
   const ibModel = () => window.WizChatsListModel;
   const ibQuiet = s => !!LIVE.quietReply?.(s);
@@ -217,9 +217,27 @@ window.WizCore.chatsParts.inboxrows = function ({ actMark, actNeeds, actUnread, 
   const IB_TG_ID = 'wizard/tg-sizing';
   const ibTgOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(IB_TG_ID); } catch (_) { return false; } };
   try { let was = ibTgOn(); window.addEventListener?.('wos:experience', () => { const on = ibTgOn(); if (on !== was) { was = on; ibRepaintAll(); } }); } catch (_) {}
+  /* Slim Chats rows (wizard-ux issue 2225, switch wizard/slim-chat-rows, off by default; James, 1 Dec 2026: a smaller
+   * circle, no Archive button, the dot right of the time, the title to the edge, no preview line). Two lines: the sender,
+   * then the time and the dot at the right; the title alone under it (a row with no sender line: the title, then the time
+   * and the dot). No Archive / Restore button (swipe and the hold menu still do both) and no preview line: what it said
+   * (the ask, the failure, the last words) is the row's tooltip and screen-reader description. Sizes: its tweak.css. */
+  const IB_SLIM_ID = 'wizard/slim-chat-rows';
+  const ibSlimOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(IB_SLIM_ID); } catch (_) { return false; } };
+  try { let was = ibSlimOn(); window.addEventListener?.('wos:experience', () => { const on = ibSlimOn(); if (on !== was) { was = on; ibRepaintAll(); } }); } catch (_) {}
+  // The preview line's words as plain attribute text (it comes in as escaped HTML: drop the tags, keep the escapes).
+  // (a walk, not a regex: no < or > ever reaches the attribute, so it can never carry markup)
+  const ibPlain = h => { let o = '', tag = false; for (const c of String(h || '')) { if (c === '<') tag = true; else if (c === '>') tag = false; else if (!tag) o += c === '"' ? '&quot;' : c; } return o.replace(/\s+/g, ' ').trim(); };
+  function ibSlimRow({ key, wrap, cls, open, tip, av, from, pin, time, title, mark, line, cur }) {
+    const solo = from === '', desc = ibPlain(line), meta = `<span class="ch-ib-meta"><time>${time}</time>${mark}</span>`;
+    return `<div class="ch-row-wrap ch-ib-wrap ch-ib-slim${wrap}${solo ? ' ch-ib-solo' : ''}${ibTgOn() ? ' ch-ib-tg' : ''}${cur ? ' cur' : ''}" data-morph-key="${key}"><button type="button" data-part="thread-row" class="ch-row ch-ib-row${cls}" ${open}${cur ? ' aria-current="page"' : ''} title="${desc ? `${desc} · ` : ''}${tip}"${desc ? ` aria-description="${desc}"` : ''}>${av}`
+      + `<span class="ch-ib-bd">${solo ? '' : `<span class="ch-ib-l1"><span class="ch-ib-from">${pin ? IB_PIN_MARK : ''}${from}</span>${meta}</span>`}`
+      + `<span class="ch-ib-l2">${solo && pin ? IB_PIN_MARK : ''}<b class="ch-ib-t">${title}</b>${solo ? meta : ''}</span></span></button></div>`;
+  }
   // `inLine`: this row names its source at the start of its line, as TG sizing does for every row (an alert row in a
   // two-line list, wizard-ux issue 2221), so it keeps two lines.
   function ibRow({ key, wrap = '', cls = '', open, tip, av, from, pin = 0, time, title, mark, line, after = '', cur = false, extra = '', inLine = false }) {
+    if (ibSlimOn()) return ibSlimRow({ key, wrap, cls, open, tip, av, from, pin, time, title, mark, line, cur });
     const tg = ibTgOn(), solo = from === '' || tg || inLine;
     const pvFrom = (tg || inLine) && from !== '' ? `<span class="ch-ib-from">${from}</span><span class="ch-ib-sep" aria-hidden="true"> · </span>` : '';
     return `<div class="ch-row-wrap ch-ib-wrap${wrap}${from === '' ? ' ch-ib-solo' : ''}${tg ? ' ch-ib-tg' : ''}${cur ? ' cur' : ''}" data-morph-key="${key}"><button type="button" data-part="thread-row" class="ch-row ch-ib-row${cls}" ${open}${cur ? ' aria-current="page"' : ''} title="${tip}">${av}`
@@ -246,7 +264,7 @@ window.WizCore.chatsParts.inboxrows = function ({ actMark, actNeeds, actUnread, 
   }
   // `sent`: the row as Sent draws it (wizard-ux issue 2200: a vote moved its thread there), not marked as waiting.
   function ibRecRow(r, sent = false) {
-    return ibRow({ key: sent ? `sent:${esc(r.thread)}` : `ibrec:${esc(r.id)}`, wrap: sent ? ' ch-st-wrap' : '', cls: sent ? ' ch-st-row' : ' needs', open: `data-chrunopen="${esc(r.thread)}"`, tip: 'Open thread', av: ibAvOn() ? ibSubjectAv({ id: r.thread, title: r.title, preview: r.ask }) : ibSig(r.agent),
+    return ibRow({ key: sent ? `sent:${esc(r.thread)}` : `ibrec:${esc(r.id)}`, wrap: sent ? ' ch-st-wrap' : '', cls: sent ? ' ch-st-row' : ' needs', open: `data-chrunopen="${esc(r.thread)}"${!sent && ibSlimOn() ? ` data-chibrecrow="${esc(r.id)}" aria-haspopup="dialog" aria-keyshortcuts="Shift+F10"` : ''}`, tip: !sent && ibSlimOn() ? 'Open thread · hold or open the context menu to archive' : 'Open thread', av: ibAvOn() ? ibSubjectAv({ id: r.thread, title: r.title, preview: r.ask }) : ibSig(r.agent),
       from: esc(ibAgentFrom(r.agent)), time: esc(r.updatedAt ? ago(new Date(r.updatedAt).toISOString()) : ''),
       title: esc(r.title || 'Background task'), mark: sent ? '' : ibMark('needs'), line: `${r.failed ? '<em class="att failed">Failed:</em> ' : ''}${esc(clip(r.ask || '', 160))}`,
       after: `<button type="button" class="ch-ib-arch" data-chibrec="${esc(r.id)}" aria-label="Archive: ${esc(r.title || 'Background task')}" title="Archive">${IB_ARCH_SVG}</button>` });
@@ -410,17 +428,20 @@ window.WizCore.chatsParts.inboxrows = function ({ actMark, actNeeds, actUnread, 
     const nb = e.target.closest('[data-chibnote]');
     if (nb) { const ids = String(nb.dataset.chibnote || '').split(' ').filter(Boolean); if (ids.length && typeof noteRowAct === 'function') void noteRowAct(ids[0], 'done', ids); return true; }
     const r = e.target.closest('[data-chibrec]');
-    if (r) {
-      const id = r.dataset.chibrec; r.disabled = true;
-      Promise.resolve(LIVE.agentInbox?.archive?.(id)).then(() => toast('✓', 'Archived', 1600), () => toast('!', 'Couldn’t archive · it stays in Inbox', 3200))
-        .finally(ibRepaintAll);
-      return true;
-    }
+    if (r) { r.disabled = true; ibRecArchive(r.dataset.chibrec); return true; }
+    // Slim rows (issue 2225): the waiting task's hold / swipe sheet (core/chats.js openRecSheet) archives its record.
+    const rs2 = e.target.closest('[data-rsrec]');
+    if (rs2 && chatVars.rowSheet?.rec) { const id = chatVars.rowSheet.rec; if (typeof closeRowSheet === 'function') closeRowSheet(); ibRecArchive(id); return true; }
     return false;
+  }
+  // A waiting task's Archive: its agent inbox record (the row's button, or with slim rows its hold / swipe sheet).
+  function ibRecArchive(id) {
+    Promise.resolve(LIVE.agentInbox?.archive?.(id)).then(() => toast('✓', 'Archived', 1600), () => toast('!', 'Couldn’t archive · it stays in Inbox', 3200))
+      .finally(ibRepaintAll);
   }
   // The list model's inbox facts for a layout that draws its own list (CHATS.inboxRows).
   function inboxRowsFacts() { return ibFacts(); }
   // The row menu's word for a thread's pin (core/chats.js openRowSheet): Pin to top while the switch is on.
   function ibPinWord(pinned) { return pinned ? 'Unpin' : 'Pin to top'; }
-  return { archivedRowsBody, ibMark, ibPinWord, ibRecRow, ibRow, ibTagFace, ibThreadRow, inboxRowsBody, inboxRowsClick, inboxRowsFacts };
+  return { archivedRowsBody, ibMark, ibPinWord, ibRecArchive, ibRecRow, ibRow, ibTagFace, ibThreadRow, inboxRowsBody, inboxRowsClick, inboxRowsFacts };
 };
