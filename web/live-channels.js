@@ -540,6 +540,9 @@ window.WizCore.liveParts.channels = function () {
       // What the thread is now (wizard-ux issue 2187): the box says so, because the list holds only the newest 50
       // archived threads and no hidden one. Sent leaves those out (WizChatsListModel.sentThreads).
       ...(r.thread_archived === true ? { threadArchived: true } : {}), ...(r.thread_hidden === true ? { threadHidden: true } : {}),
+      // The agent a privately routed send went to (wizard-ux issue 2254), '' for the main agent: the shell's own row of
+      // that thread wins over the box's mark only when it is that agent's.
+      ...(typeof r.agent_id === 'string' && SID.test(r.agent_id) && r.agent_id !== 'hermes' ? { agent: r.agent_id } : {}),
     } : null;
     // Typed messages (wizard-agent-service issue 669, Smart inbox): how often the box's guess for a typed task matched
     // what he did, and whether typed tasks now run in the background (`on`). A box without it: null.
@@ -551,13 +554,20 @@ window.WizCore.liveParts.channels = function () {
     } : null;
     const s = { rows: [], next: null, ok: false, gone: false, at: 0, busy: null, deep: false, typed: null };
     const tell = () => { try { emit(); } catch (_) {} };
+    // Threads the owner archived here (wizard-ux issue 2254): thread id → when. Sent leaves them out at once, also once
+    // the owning agent's list no longer holds the row, until a page read after the archive says what the box knows.
+    const archivedHere = new Map();
     function read() {
       if (s.busy) return s.busy;
       s.at = now();
+      const started = s.at;
       s.busy = (async () => {
         try {
           const j = await (await req('/wizard/v1/sent?limit=100', { cache: 'no-store' })).json();
           const page = (Array.isArray(j?.rows) ? j.rows : []).map(row).filter(Boolean), next = typeof j?.next === 'string' && ID.test(j.next) ? j.next : null;
+          // A read that started before an archive here can't know it yet: that thread stays marked until the next one.
+          for (const r of page) if (r.thread && (archivedHere.get(r.thread) || 0) >= started) r.threadArchived = true;
+          for (const [t, at] of archivedHere) if (at < started) archivedHere.delete(t);
           // Older pages read with Show older stay: the fresh first page, then the loaded rows after its last one.
           const k = s.deep && page.length ? s.rows.findIndex(r => r.id === page.at(-1).id) : -1;
           if (k >= 0 && k < s.rows.length - 1) { const have = new Set(page.map(r => r.id)); s.rows = page.concat(s.rows.slice(k + 1).filter(r => !have.has(r.id))); }
@@ -589,7 +599,14 @@ window.WizCore.liveParts.channels = function () {
       if (r) { s.rows = s.rows.map(x => x.id === r.id ? r : x); tell(); }
       return { row: r, changed: j?.changed === true };
     }
-    return { state, read, fresh, more, correct };
+    // The owner archived a thread here (LIVE.archive, any agent's): its sends leave Sent now, and the box is asked again.
+    function archived(thread) {
+      if (typeof thread !== 'string' || !SID.test(thread)) return;
+      archivedHere.set(thread, now());
+      s.rows = s.rows.map(r => r.thread === thread && !r.threadArchived ? { ...r, threadArchived: true } : r);
+      s.at = 0; tell();
+    }
+    return { state, read, fresh, more, correct, archived };
   }
   /* ---- end sent log ---- */
   return { agentInbox, channelDaily, channelReads, channelStore, sentLog };
