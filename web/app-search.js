@@ -72,7 +72,8 @@ window.WizCore.appParts.search = function ({ APP, appAt, appVars, blank, CHATS, 
     const host = [...document.querySelectorAll('iframe')].find(f => f.contentWindow === e.source)?.closest('[data-win]');
     // The App Store in its panel (wizard/store-panel, issue 2234): the panel gives way to the app.
     const panel = !host && !!window.WizCore.storePanel?.frame(e.source);
-    if (panel) { const a = await whenOpenable(d.id, d.name); if (a) { window.WizCore.storePanel.close(); openApp(a); } return; }
+    // Checked again after the wait (an app still starting can take a while): only a panel still showing that store page.
+    if (panel) { const a = await whenOpenable(d.id, d.name); if (a && window.WizCore.storePanel.frame(e.source)) { window.WizCore.storePanel.close(); openApp(a); } return; }
     const w = host && appVars.W[host.dataset.win]; if (!w || !['app-store', 'agents', 'setup'].includes(w.appId)) return;
     // A just-installed app may still be starting: say so and open it once the registry has its page.
     const a = await whenOpenable(d.id, d.name); if (!a) return;
