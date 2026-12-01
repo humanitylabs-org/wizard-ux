@@ -54,18 +54,18 @@ Open Settings: desktop, the cog at the bottom left under the chats list (Desks v
 Search settings: the box at the top of the Settings list. Typing keeps only the pages that mention the words and marks them on the open page, scrolled to the first; Esc clears it, Enter opens the first page.
 
 ### System › Your network
-Your network: the computers and devices this Wizard runs on, filled by the apps that report them. (only when an installed app adds something here; with Machines on Home on, Settings › System holds network, AI, security and storage).
+Your network: the computers and devices this Wizard runs on, from the apps that report them. (only when an installed app adds something here; with Machines on Home on, Settings › System holds network, AI, security and storage).
 
 ### System › AI
-AI: settings for the AI accounts and models this Wizard uses, filled by the installed AI connectors. (only when an installed app adds something here).
+AI: the AI accounts and models this Wizard uses, from the installed AI connectors. (only when an installed app adds something here).
 
 ### System › Network & security
-Network & security: how this Wizard is protected, e.g. whether its disk is encrypted. (only when this Wizard reports it).
+Network & security: how this Wizard is protected, e.g. disk encryption. (only when this Wizard reports it).
 - Disk: one line saying whether this Wizard's disk is encrypted (e.g. unlocks with the box's security chip, or protected by FileVault on a Mac).
   - Disk encryption: the line written by the box itself
 
 ### System › Storage & backups
-Storage & backups: disk space and backups, filled by the apps that handle them. (only when an installed app adds something here).
+Storage & backups: disk space and backups, from the apps that handle them. (only when an installed app adds something here).
 
 ### Appearance
 Appearance: the skin (look), colors, mode, background, desktop view, window opacity, and Try new features.
@@ -210,6 +210,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Load apps when their desk is shown**: Apps load once their desk shows.
 - **Machines on Home**: Home shows a slim strip (Wizard, AI fuel, chats, backup, network); Settings › System holds your network, AI, security and storage.
 - **Mark done finishes it**: Archives when nothing else waits; tells the agent.
+- **Menu points at its slot**: Phone.
 - **Message menu on long-press**: Hold a message: Copy, Share, Reply.
 - **No agent name on chats when you have one agent**: One agent: chats show no agent name.
 - **Now playing**: Bars on a playing app's icon; tap to pause. Desktop: Option+P.

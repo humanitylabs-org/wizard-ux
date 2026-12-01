@@ -218,3 +218,24 @@ test('slot-menus off: the grid sheet as before', () => {
   fire(h.tile, 'click');
   assert.equal(h.sheet.className, 'cs-sheet'); assert.match(h.sheet.innerHTML, /cs-big/);
 });
+
+// wizard-ux issue 2272 (switch wizard/menu-pointer, off by default; core/phone-bar.js point() decides): the Chats menu
+// asks for its pointer at the Chats tile, tap and hold; the grid sheet (slot-menus off) never gets one.
+test('menu-pointer: the Chats menu points at the Chats tile (tap and hold); the grid sheet asks for none', () => {
+  const h = shell(), calls = [], chatsTile = { id: 'chats-tile' };
+  h.dock.querySelector = s => (s === '.sec-tile[data-sec="chats"]' ? chatsTile : null);
+  h.ctx.window.WizCore.phoneBar = { point: (panel, tile) => { calls.push({ panel: panel === h.sheet, tile }); return !!tile; } };
+  h.ctx.window.WizCore.phoneSections = { ...h.ctx.window.WizCore.phoneSections, menuOn: () => true, menu() {} };
+  fire(h.tile, 'click');
+  assert.equal(h.S.isOpen(), true); assert.deepEqual(calls, [{ panel: true, tile: chatsTile }], 'tap: the Chats tile');
+  fire(h.tile, 'click'); calls.length = 0;
+  h.setSection('home'); fire(h.tile, 'pointerdown', { clientX: 50, clientY: 880 }); h.runTimers();
+  assert.equal(h.S.isOpen(), true); assert.deepEqual(calls, [{ panel: true, tile: chatsTile }], 'hold: the Chats tile');
+  fire(h.tile, 'pointerup', { clientX: 50, clientY: 880 });
+  const g = shell(), gc = [];
+  g.dock.querySelector = s => (s === '.sec-tile[data-sec="chats"]' ? chatsTile : null);
+  g.ctx.window.WizCore.phoneBar = { point: (panel, tile) => { gc.push({ panel: panel === g.sheet, tile }); return !!tile; } };
+  fire(g.tile, 'click');
+  assert.equal(g.S.isOpen(), true); assert.equal(g.sheet.className, 'cs-sheet');
+  assert.deepEqual(gc, [{ panel: true, tile: null }], 'the sheet: none (an old one is cleared)');
+});

@@ -105,6 +105,8 @@ window.WizCore.appParts.chatsswitch = function ({ $, appVars, CHATS, CHATS_APP, 
     csEl.innerHTML = csHtml(); csEl.hidden = false; csScrim.hidden = false; csEl.dataset.how = how;
     if (panel) P()?.menu?.('chats', true); // the Chats tile is the lit one while its menu is up
     device.classList.add('cs-up');
+    // wizard/menu-pointer (wizard-ux issue 2272): the panel points at the Chats tile (core/phone-bar.js); the sheet never.
+    window.WizCore.phoneBar?.point?.(csEl, panel ? $('#dock')?.querySelector?.('.sec-tile[data-sec="chats"]') : null);
     const g = csEl.querySelector('.cs-grid'), c = g?.querySelector('.cur'); if (g) g.scrollTop = c ? Math.max(0, c.offsetTop - 8) : 0; csCue();
     requestAnimationFrame(() => { csEl.classList.add('open'); csScrim.classList.add('open'); });
     vib(how === 'hold' ? 14 : 6); return true;
