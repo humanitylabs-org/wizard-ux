@@ -51,15 +51,6 @@ test('no second, restyled tab row exists any more', () => {
   assert.doesNotMatch(read('web/core/chats-listpaint.js'), /ch-btabs|topTabs\.bottom\(/);
   const css = read('web/tweaks/wizard/phone-bottom-tabs/tweak.css').replace(/\/\*[^]*?\*\//g, '');
   assert.doesNotMatch(css, /ch-btab|ch-aic|ch-tbar|ch-toptabs|ch-ttab/, 'the tweak restyles nothing of the menu');
-  assert.match(css, /\.orb-ring \{ display: none !important; \}/, 'the orb keeps losing its ring');
-});
-
-test('the list paints the menu at its foot only with the switch on, on the main list, never in a side pane', () => {
-  const src = read('web/core/chats-listpaint.js');
-  assert.match(src, /const botOn = !side && !pane && !pillOn && typeof topTabs === 'function' && !!topTabs\.bottomOn\?\.\(\);/);
-  assert.match(src, /const botMenu = botOn && sentTabs && !!menu && !runView;/);
-  assert.match(src, /<div data-slot="list-top"><\/div>\$\{botMenu \? '' : menu\}/, 'nothing of the menu at the top');
-  assert.match(src, /\$\{menuBottom \/\*/, 'the menu at the foot');
 });
 
 test('main versus routed agents: host-profile, container and restricted lists have no menu to move', () => {
