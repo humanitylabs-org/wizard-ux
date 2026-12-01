@@ -264,9 +264,13 @@ window.WizCore.liveParts.seen = function ({  }) {
    * wizard-ux issue 1428: a record the box never keeps (past its cap, a private thread it withholds) made every list
    * read PUT the whole 138 KB state again and repaint, about 6 times a second on a phone, and Chats never loaded.
    * Now each record version is re-sent once, one write at a time; a failed write lets it try again on a later read.
-   * A reply that changes nothing here does not repaint. */
+   * A reply that changes nothing here does not repaint.
+   * wizard-ux issue 2278: that later read came on the very next repaint, so under the box's rate limiter (429) every
+   * retry failed too: 17,590 PUTs in ten minutes on a Mac, and Safari froze. A failed re-send now waits SEEN_WAIT
+   * (doubling on each further failure, at most SEEN_WAIT_MAX) before the next try; a successful one clears the wait. */
   const SEEN_SENT = new Map(); // seen key -> the seenAt already re-sent
-  let seenSending = false;
+  const SEEN_WAIT = 30e3, SEEN_WAIT_MAX = 5 * 60e3;
+  let seenSending = false, seenFails = 0, seenRetryAt = 0;
   function sameRecord(a, b) {
     if (a === b) return true; if (!a || !b) return false;
     const ka = Object.keys(a); return ka.length === Object.keys(b).length && ka.every(k => a[k] === b[k]);
@@ -279,15 +283,19 @@ window.WizCore.liveParts.seen = function ({  }) {
     return Object.entries(state?.threads || {}).filter(([k, r]) => r.seenAt > (remote?.threads?.[k]?.seenAt || 0) && SEEN_SENT.get(k) !== r.seenAt);
   }
   function resendSeen(store, state, remote) {
-    if (seenSending) return null;
+    if (seenSending || Date.now() < seenRetryAt) return null;
     const behind = seenBehind(state, remote); if (!behind.length) return null;
     for (const [k, r] of behind) SEEN_SENT.set(k, r.seenAt);
     if (SEEN_SENT.size > MAX * 4) for (const k of [...SEEN_SENT.keys()]) if (!state.threads[k]) SEEN_SENT.delete(k);
     seenSending = true;
     return putSeen(state).then(r => {
+      seenFails = 0; seenRetryAt = 0;
       const next = merge(store.seen, r); if (sameSeen(next, store.seen)) return;
       store.seen = next; writeLocal(next); store.emit();
-    }, () => { for (const [k, r] of behind) if (SEEN_SENT.get(k) === r.seenAt) SEEN_SENT.delete(k); }).finally(() => { seenSending = false; });
+    }, () => {
+      seenRetryAt = Date.now() + Math.min(SEEN_WAIT * 2 ** seenFails, SEEN_WAIT_MAX); seenFails++;
+      for (const [k, r] of behind) if (SEEN_SENT.get(k) === r.seenAt) SEEN_SENT.delete(k);
+    }).finally(() => { seenSending = false; });
   }
   function readLocal() {
     try {

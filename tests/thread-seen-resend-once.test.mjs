@@ -91,12 +91,16 @@ test('only one re-send is in flight at a time', async () => {
 
 test('a failed write is tried again on a later list read, then stops once the box has it', async () => {
   const h = harness({ fail: n => n === 1 });
+  let now = T; h.ctx.Date = class extends Date { static now() { return now; } };
   h.seed({});
   h.L.seen = { initializedAt: 1, threads: { 'direct:mine': rec(T) } };
   await h.refresh(); await settle();
   assert.equal(h.puts.length, 1);
   await h.refresh(); await settle();
-  assert.equal(h.puts.length, 2, 'retried after the failure');
+  assert.equal(h.puts.length, 1, 'not on the very next read (wizard-ux issue 2278: that was a 429 storm)');
+  now += 30e3;
+  await h.refresh(); await settle();
+  assert.equal(h.puts.length, 2, 'retried after the 30 s wait');
   assert.ok(h.box().threads['direct:mine'], 'the box has it now');
   for (let i = 0; i < 5; i++) { await h.refresh(); await settle(); }
   assert.equal(h.puts.length, 2, 'and nothing more is sent');
