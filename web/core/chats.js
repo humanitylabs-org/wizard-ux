@@ -485,12 +485,14 @@ window.WizCore.chats = function createChats(H) {
   // The one "I'm finished with this thread" landing, shared by Archive and Snooze (James, 8 Nov 2026), whatever the
   // After-actions setting. A thread opened from a link in another thread steps back to that thread, one level, where Back
   // goes (James, 26 Nov 2026, issue 1902); with no link trail, desktop opens the next chat in the drawn list and the phone
-  // goes straight to the chats list.
+  // goes straight to the chats list. A 3rd argument 'list' (Didn't need me, wizard-ux issue 2246: "return me to the
+  // previous screen") lands desktop on its list with no thread selected instead of the next chat. Read from arguments:
+  // tests pin this function's two-parameter head.
   function leaveFinishedThread(w, sid) {
     if (!w || !sid || w.thread !== sid) return false;
     const trail = ch(w.id).trail || [], up = trail[trail.length - 1];
     if (up && up !== sid && LIVE.session(up)) { threadBack(w); return true; }
-    if (!PHONE()) archiveAdvance(w, sid);
+    if (!PHONE() && arguments[2] !== 'list') archiveAdvance(w, sid);
     else { ch(w.id).trail = []; chatsBack(w); }
     return true;
   }
@@ -747,7 +749,7 @@ window.WizCore.chats = function createChats(H) {
     if (ta.scrollTop !== top) ta.scrollTop = top;
   }
   /* Presence, clicks inside a Chats window, composer events, text from outside, forget; core/chats-bind.js. */
-  const { bind, click, closeFilterSheet, closeOverlay, elOf, forget, holdList, idOf, insertText, justPressed, markVisibleThreadsSeen, registerBack, bindLate: bindLate } = window.WizCore.chatsParts.bind({ activityClick, actSetOrder, AGS, alertFeedback, bindGestures, bindPull, BOOM, byStatus, ch, CH, chanDropSending, chanEditUnsent, channelClick, channelSend, chanRepaint, chanRowAgent, chanSeenRow, chanSetEmoji, chatsBack, chatVars, chooseApproval, clearAll, clearReading, closeHosted, closeRowSheet, closeSpacePicker, closeStream, closeSwipe, COMPACT_KEY, compactOn, dailyClick, desks, discardDraft, draftKey, focusAgents, focusedAgent, focusOf, growTa, H, idx, inboxMove, INC, isHosted, jumpGo, jumpToMessage, keepThreadOpen, KIT, listSaveT, LIVE, loadThread, markDone, moveSubject, nextOrder, noteRowAct, notifCardDone, notifCardGo, notifDoneAll, notifHandleAll, notifRoute, openChat, openEmojiSheet, openLengthSheet, openMedia, openNewDraft, openRenameSheet, openSpacePicker, OUTBOX, owner, PAGE, paintPins, PHONE, picker, PIN, PINS_KEY, pinsOn, quoteMessage, readingIn, READY_ORDER_KEY, READY_ORDERS, refreshCompose, refreshReply, rememberedFocus, renderChatList, renderChats, renderEmojiSearch, renderThread, renderThreadLive, renderThreadNow, replyStd, rerenderList, resumeTracked, ROW_MENU, rowMenu, runningBack, runningGo, runningOn, runningSideGo, saveDraft, sendChat, sentClick, setDraft, setFocus, setSummaryOpen, showBoomMessage, SPACE, spaceMember, spaces, stopPendingSend, stopTapped, submitChannelRename, submitRename, sweepAnswer, sweepLater, sweepYesToAll, syncSend, threadAct, threadBack, toast, toggleSection, toggleVoice, TOPIC, topicOn, typedInto, UPLOAD_ABORT, vib, W, winAgent, WORKING_ORDERS });
+  const { bind, click, closeFilterSheet, closeOverlay, elOf, forget, holdList, idOf, insertText, justPressed, markVisibleThreadsSeen, registerBack, bindLate: bindLate } = window.WizCore.chatsParts.bind({ activityClick, actSetOrder, AGS, alertFeedback, bindGestures, bindPull, BOOM, byStatus, ch, CH, chanDropSending, chanEditUnsent, channelClick, channelSend, chanRepaint, chanRowAgent, chanSeenRow, chanSetEmoji, chatsBack, chatVars, chooseApproval, clearAll, clearReading, closeHosted, closeRowSheet, closeSpacePicker, closeStream, closeSwipe, COMPACT_KEY, compactOn, dailyClick, desks, discardDraft, draftKey, focusAgents, focusedAgent, focusOf, growTa, H, idx, inboxMove, INC, isHosted, jumpGo, jumpToMessage, keepThreadOpen, KIT, leaveFinishedThread, listSaveT, LIVE, loadThread, markDone, moveSubject, nextOrder, noteRowAct, notifCardDone, notifCardGo, notifDoneAll, notifHandleAll, notifRoute, openChat, openEmojiSheet, openLengthSheet, openMedia, openNewDraft, openRenameSheet, openSpacePicker, OUTBOX, owner, PAGE, paintPins, PHONE, picker, PIN, PINS_KEY, pinsOn, quoteMessage, readingIn, READY_ORDER_KEY, READY_ORDERS, refreshCompose, refreshReply, rememberedFocus, renderChatList, renderChats, renderEmojiSearch, renderThread, renderThreadLive, renderThreadNow, replyStd, rerenderList, resumeTracked, ROW_MENU, rowMenu, runningBack, runningGo, runningOn, runningSideGo, saveDraft, sendChat, sentClick, setDraft, setFocus, setSummaryOpen, showBoomMessage, SPACE, spaceMember, spaces, stopPendingSend, stopTapped, submitChannelRename, submitRename, sweepAnswer, sweepLater, sweepYesToAll, syncSend, threadAct, threadBack, toast, toggleSection, toggleVoice, TOPIC, topicOn, typedInto, UPLOAD_ABORT, vib, W, winAgent, WORKING_ORDERS });
   listpaintLate({ elOf, holdList });
   focusLate({ elOf });
   agentrowsLate({ elOf, holdList });
