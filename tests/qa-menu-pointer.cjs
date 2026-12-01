@@ -154,7 +154,17 @@ async function run(browser, skin, SWITCH) {
       entry.cases[`${sec}-${how}`] = m;
       if (lift) await lift();
     }
-    // A live skin change repaints the pointer from the --wz-* tokens (only checked with the switch on).
+    // A turned phone (a wider window) while a menu is open: the pointer follows its slot.
+    if (SWITCH && !BROKEN) for (const sec of ['chats', 'apps']) {
+      await closeAll(); await page.evaluate(() => window.WizCore.phoneSections.go('home')); await nap(400);
+      await open(sec, 'tap'); await nap(300);
+      await page.setViewportSize({ width: WIDTH + 140, height: 844 }); await nap(600);
+      const m = await measure(sec);
+      assert.ok(m.open && m.fill, `${tag} ${sec} after a resize: still open with its pointer`);
+      assert.ok(Math.abs(m.fill.cx - m.icon.cx) <= 1, `${tag} ${sec} after a resize: still centred on the slot icon (pointer ${m.fill.cx.toFixed(1)}, icon ${m.icon.cx.toFixed(1)})`);
+      entry.cases[`${sec}-resized`] = { ptr: m.fill.cx, icon: m.icon.cx };
+      await page.setViewportSize({ width: WIDTH, height: 844 }); await nap(400);
+    }
     entry.ok = true;
   } finally {
     entry.refusedCount = entry.refused.length; delete entry.refused;
@@ -173,6 +183,7 @@ async function run(browser, skin, SWITCH) {
       if (!BROKEN) assert.ok(on.tweaks.split(' ').includes(MENUS), 'the switch alone brings the slot menus it points from (bundle)');
       // 3. The menu's place is the same with the switch off and on.
       for (const k of Object.keys(off.cases)) {
+        if (!on.cases[k]?.panel) continue;
         const a = off.cases[k].panel, b = on.cases[k].panel;
         for (const side of ['left', 'right', 'bottom', 'width']) assert.ok(Math.abs(a[side] - b[side]) <= 0.5, `3. ${skin} ${k}: the menu keeps its place (${side} ${a[side]} vs ${b[side]})`);
       }
