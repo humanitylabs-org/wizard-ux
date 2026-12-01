@@ -17,7 +17,7 @@ const chats = withParts(read('web/core/chats.js')), bindSrc = read('web/core/cha
 const nap = ms => new Promise(r => setTimeout(r, ms));
 const turn = id => ({ u: { text: 'hi', at: 1 }, a: { id, text: 'Done.', at: 2, final: true }, steps: 0, notes: [], media: [], steers: [] });
 
-function shell({ phone = true, smart = true, triage = false, inbox = ['t1'], fail = false, trail = [] } = {}) {
+function shell({ phone = true, smart = true, triage = false, inbox = ['t1'], fail = false, trail = [], agent = '' } = {}) {
   const log = [], toasts = [], writes = [], c = { trail };
   const fetch = async (url, o = {}) => {
     const method = o.method || 'GET';
@@ -33,7 +33,7 @@ function shell({ phone = true, smart = true, triage = false, inbox = ['t1'], fai
     chatsBack: w => { log.push('list'); w.thread = null; }, threadBack: w => { log.push('threadBack'); w.thread = null; },
     archiveAdvance: (w, sid) => log.push('next-chat'), toast: (i, t) => toasts.push(t) });
   ctx.window = ctx; ctx.globalThis = ctx;
-  ctx.WizLive = { agentOf: () => '', emit: () => {} };
+  ctx.WizLive = { agentOf: () => agent, emit: () => {} };
   vm.runInContext(read('web/core/chats-threadacts.js'), ctx);
   ctx.WizCore.inboxPlace = () => ({ sent: new Map(), smart, pinned: () => false });
   ctx.WizCore.inboxIds = () => new Set(inbox);
@@ -61,6 +61,24 @@ test('phone: Didn\'t need me saves the vote and goes back to the list in the sam
   assert.deepEqual(p.writes, ['PUT /wizard/v1/attention-votes/t1'], 'the vote is the only write: nothing archived, snoozed or read');
   assert.equal(p.V.placeVote({ id: 't1' }), 'sent', 'the list it lands on has it in Sent');
   assert.deepEqual(p.toasts, []);
+});
+
+// Every agent kind: the main agent, and routed host-profile, container and restricted agents (AGENTS.md, Agent chat parity).
+const KINDS = [['main', ''], ['host-profile', 'host-ops'], ['container', 'box'], ['restricted', 'locked']];
+
+test('every agent kind: the vote is saved for that agent and the same tap leaves its thread, phone and desktop', async () => {
+  for (const [kind, agent] of KINDS) for (const phone of [true, false]) {
+    const p = shell({ phone, agent }), w = { id: 'w', thread: 't1' };
+    p.ctx.click(w, p.chip('t1'));
+    assert.deepEqual(p.log, ['list'], `${kind}, phone=${phone}: back to the list`);
+    assert.equal(w.thread, null);
+    await nap(5);
+    assert.deepEqual(p.writes, [`PUT /wizard/v1/attention-votes/t1${agent ? `?agent=${agent}` : ''}`], `${kind}: the vote only, scoped to its agent`);
+    const back = p.chip('t1'), bw = { id: 'w', thread: 't1' };
+    p.ctx.click(bw, back); await nap(5);
+    assert.equal(bw.thread, 't1', `${kind}: the take-back stays`);
+    assert.equal(p.writes.at(-1), `DELETE /wizard/v1/attention-votes/t1?turn=m1${agent ? `&agent=${agent}` : ''}`);
+  }
 });
 
 test('desktop: the list with no thread selected, never the next chat; a linked thread steps back to its parent', async () => {
