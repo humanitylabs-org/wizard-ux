@@ -40,7 +40,7 @@ function harness({ shell = 'phone', tweaks = '', desks, W, idx = 0, apps = [], p
     syncDesks: () => { calls.synced++; }, toast: (i, t) => calls.toast.push(t), vib() {}, winApp: w => APP[w.appId] || (w.app === 'chats' ? APP.wizard : { name: '?' }),
   });
   const P = ctx.window.WizCore.phoneSections, clone = v => JSON.parse(JSON.stringify(v));
-  return { api: { ...api, sectionsStops: () => clone(api.sectionsStops()) }, appVars, calls, store, P: { ...P, sections: () => clone(P.sections()) }, order: () => clone(appVars.desks.map(d => d.id)), orbTouched: () => clone(touched), placed: () => placed };
+  return { api: { ...api, sectionsStops: () => clone(api.sectionsStops()) }, appVars, calls, store, ctx, dock, P: { ...P, sections: () => clone(P.sections()) }, order: () => clone(appVars.desks.map(d => d.id)), orbTouched: () => clone(touched), placed: () => placed };
 }
 const frame = (id, appId, extra = {}) => ({ id, app: 'frame', appId, ...extra });
 function strip() {
@@ -161,4 +161,40 @@ test('phone-chat-bar off: today\'s Chats and Messenger, no window touched; an ap
   const pinned = harness({ tweaks: 'wizard/phone-chat-bar', W: s2.W, desks: s2.desks, idx: 2, pin: 'calendar', wins: wins2 });
   assert.deepEqual(shown(tiles(pinned)), ['Home', 'AI', 'Calendar', 'Apps']);
   assert.deepEqual(wins2.filter(w => w.hasAttribute('data-sec-win')).map(w => w.dataset.win), ['c']);
+});
+
+// wizard-ux issue 2232 (switch wizard/slot-menus, off by default): one menu on the bar. The tile whose menu is open is
+// the lit one; the Messenger slot tapped while in front opens the shared app menu for that slot; a pick there pins
+// the app (the one it replaced goes to Recent); off, none of it.
+const lit = html => [...html.matchAll(/<button class="sec-tile( on)?( sec-menu)?" type="button" data-sec="(\w+)"/g)].filter(m => m[1]).map(m => m[3] + (m[2] ? '+menu' : ''));
+test('slot-menus on: the tile whose menu is open is lit (not the section in front) until it closes', () => {
+  const { W, desks } = strip(), h = harness({ tweaks: 'wizard/slot-menus', W, desks, idx: 2 });
+  assert.deepEqual(lit(tiles(h)), ['chats']);
+  h.P.menu('slot', true); assert.deepEqual(lit(tiles(h)), ['slot+menu']); assert.match(tiles(h), /data-sec="slot"[^>]*aria-expanded="true"/);
+  h.P.menu('apps', false); assert.deepEqual(lit(tiles(h)), ['slot+menu'], 'another tile closing does not unlight it');
+  h.P.menu('slot', false); assert.deepEqual(lit(tiles(h)), ['chats']); assert.doesNotMatch(tiles(h), /aria-expanded/);
+});
+test('slot-menus off: a menu opening lights nothing new', () => {
+  const { W, desks } = strip(), h = harness({ W, desks, idx: 2 });
+  h.P.menu('slot', true); assert.deepEqual(lit(tiles(h)), ['chats']); assert.doesNotMatch(tiles(h), /sec-menu|aria-expanded/);
+});
+test('slot-menus on: a pick for the Messenger slot pins it there, closes the app it replaced and shows the slot; Messenger again is the default', () => {
+  const { W, desks } = strip(), h = harness({ tweaks: 'wizard/slot-menus', W, desks, idx: 2 });
+  h.P.pin('calendar');
+  assert.equal(h.P.slotId(), 'calendar'); assert.deepEqual(h.calls.prefs, ['calendar']);
+  assert.ok(h.calls.closeWin.includes('g'), 'Messenger\'s window closes'); assert.ok(h.calls.sheet.includes('open:calendar'), 'Calendar opens in the slot');
+  assert.deepEqual(h.store.get('recent').slice(0, 2), ['calendar', 'messenger'], 'Messenger is offered back in Recent');
+  h.P.pin('messenger'); assert.equal(h.P.slotId(), 'messenger'); assert.deepEqual(h.calls.prefs, ['calendar', ''], 'the default again: no pin kept');
+});
+test('slot-menus on: the Messenger slot tapped while in front opens the app menu for that slot; tapped again it closes', () => {
+  const { W, desks } = strip(), h = harness({ tweaks: 'wizard/slot-menus', W, desks, idx: 4 });
+  assert.equal(h.P.current(), 'slot');
+  let open = false; const calls = [];
+  h.ctx.window.WizCore.appsPanel = { openFor: (t, how) => { calls.push(`open:${t}:${how}`); open = true; return true; }, isOpen: () => open, target: () => 'slot', close: () => { calls.push('close'); open = false; return true; } };
+  const b = { dataset: { sec: 'slot' } }, ev = { target: { closest: () => b }, stopPropagation() {} };
+  h.dock.listeners.click.forEach(f => f(ev));
+  assert.deepEqual(calls, ['open:slot:tap']);
+  h.dock.listeners.click.forEach(f => f(ev));
+  assert.deepEqual(calls, ['open:slot:tap', 'close']);
+  assert.deepEqual(h.calls.goDesk, [], 'no section change');
 });
