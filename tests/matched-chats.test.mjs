@@ -106,15 +106,17 @@ test('issue 2117: an off from look.json (another device, the Tracker) stays off 
   assert.ok(requested.includes('wizard/tg-sizing'));
 });
 
-test('issue 2117: an off made while an own skin is worn stays in that skin; leaving it brings the whole pair back', async () => {
-  const skin = { active: { tweaks: { [ID]: true } }, async update(p) { Object.assign(this.active.tweaks, p.tweaks); } };
-  const { E, requested } = await device({}, { skin });
+test('issue 2117, skins are a look only (#1190): an off made while an own skin is worn is a shared off, never saved in the skin', async () => {
+  const writes = [];
+  const skin = { active: { tweaks: {} }, async update(p) { writes.push(p); } };
+  const { E, requested } = await device({ [ID]: true }, { skin });
   assert.ok(requested.includes('wizard/top-tabs'));
-  await E.toggle('wizard/top-tabs'); await E.toggle('wizard/top-tabs'); // on, then off: saved in the skin
+  await E.toggle('wizard/top-tabs'); await E.toggle('wizard/top-tabs'); // on, then off: a shared choice
   await E.refresh();
-  assert.ok(!requested.includes('wizard/top-tabs'), 'the skin keeps its off');
-  assert.ok(!E.chosenOff.includes('wizard/top-tabs'), 'not a shared off');
-  skin.active = null; // back to a built-in color: the skin's choices no longer apply
-  await E.adopt({ [ID]: true });
-  assert.ok(requested.includes('wizard/top-tabs'), 'the whole pair is back');
+  assert.ok(!requested.includes('wizard/top-tabs'), 'the off holds while the pair is on');
+  assert.ok(E.chosenOff.includes('wizard/top-tabs'), 'a shared off');
+  assert.deepEqual(writes, [], 'nothing written into the skin');
+  skin.active = null; // back to a built-in color: the same features run
+  await E.refresh();
+  assert.ok(!requested.includes('wizard/top-tabs') && requested.includes(ID));
 });

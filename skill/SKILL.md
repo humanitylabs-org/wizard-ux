@@ -46,7 +46,7 @@ Every screen, Settings page and feature switch of the Wizard interface (the phon
 - **Spaces**: Named groups of chats you make (a chat can be in several); pick one in Chats' Focus strip. Ask the agent to make or fill a Space. Spaces are the channels (Chats › Tags tab at the bottom).
 - **Snooze and Archive**: From a chat's menu (long-press or right-click): Snooze hides it until a time you pick (Chats › Snoozed); Archive files it (Chats › Archive); Restore brings either back. One-tap Snooze parks it at the bottom of Ready in one tap.
 - **Update card**: At the top of Settings (and a small pop-up on Home): Interface updated · Reload, or WizardOS update · Install / Install now, or Updating WizardOS… with progress.
-- **My skin**: Your own skin, made with + New skin in Settings › Appearance › Skin; ask the agent to change it ('make my chat text a little bigger').
+- **My skin**: Your own skin, made with + New skin in Settings › Appearance › Skins; ask the agent to change it ('make my chat text a little bigger').
 
 ## Settings
 
@@ -69,17 +69,21 @@ Storage & backups: disk space and backups, filled by the apps that handle them. 
 
 ### Appearance
 Appearance: the skin (look), colors, mode, background, desktop view, window opacity, and Try new features.
-- Skin: pick a skin (a whole look) and one of its colors; + New skin makes your own (name, base skin, color, tweaks), which the agent can change ('change my <name> skin so…'); yours show here with Edit with your Wizard and Remove skin. Some skins add Mode (Dark/Light) and Background (plain, pictures or your image).
-  - Colors: the colors of the chosen skin
+- Skins: every color plus your own skins; + New skin makes your own (name, base skin, color), which the agent can change ('change my <name> skin so…'). A skin is a look only, never features. Some add Mode (Dark/Light) and Background.
+  - Skins: every color and your own skins; + New skin adds one
   - Mode: Dark or Light, for skins that have both
   - Background: Plain, pictures, or (some skins) your own image with Choose image
   - Shell view: desktop only: how this desktop is laid out, chosen per device
-  - Try new features: the feature switches (For testers channel only), see Feature switches below
   - Desks: the classic desktop: a top bar, desks of windows
   - AI apps: chats in a sidebar on the left, the chat in the middle, apps on the right (like the ChatGPT and Claude apps); the standard desktop view
 - Windows › Window opacity: a slider for how see-through every window and app is, on this device; Use skin default puts it back.
 - Home: a switch for Machines on Home, shown here only when it is on for everyone.
 - Advanced › Import skin JSON: apply a skin file (up to 8 KB) on this device.
+
+### Try new features
+Try new features: the feature switches (see below). (only on the For testers channel, when there are switches).
+- Try new features: unfinished features to try, A to Z.
+  - Try new features: the feature switches, see Feature switches below
 
 ### Chats & app screens
 Chats & app screens: how Chats behaves and looks, which Chats app is the default, and app screens.
@@ -163,9 +167,9 @@ Phone: things only the Android app can do: Wizard Everywhere (floating orb), sid
 - Orb switcher: choose what holding or swiping the orb offers on the phone. (phone).
 - Downloads: files you downloaded in Wizard apps, with their progress; reopens the Downloads sheet. (Android app).
 
-## Feature switches (Settings › Appearance › Try new features)
+## Feature switches (Settings › Try new features)
 
-Settings › Appearance › Try new features lists unfinished features to try, A to Z, each 'by <author>'. It only shows on the For testers channel; on For everyone these switches stay hidden and off. The same switches are also in the WizardOS Tracker app (Try it). Choices follow the owner to every device.
+Settings › Try new features lists unfinished features to try, A to Z, each 'by <author>'. It only shows on the For testers channel; on For everyone these switches stay hidden and off. The same switches are also in the WizardOS Tracker app (Try it). Choices follow the owner to every device.
 
 - **Agent does Google setup**: You sign in on your phone.
 - **AI and Humans bar**: Phone: no titles.
@@ -213,7 +217,6 @@ Settings › Appearance › Try new features lists unfinished features to try, A
 - **Share feature counts**: Sends features you tried and your thumbs, plus a random box id.
 - **Share feature counts in Privacy**: Share feature counts moves to Settings › Privacy.
 - **Short answer first**: A long reply shows its one-line answer first; tap for all. Options (start collapsed, length) show under it.
-- **Skins are look only**: Skins are a look only; switches decide what runs.
 - **Smart inbox: only what needs you**: Inbox: only what blocks you.
 - **Sort and Archived in the filter menu**: Sort and Archived move to Filter.
 - **Subject avatars in Chats**: Each chat shows an emoji for its subject.
@@ -262,13 +265,13 @@ No longer switches (owners and old chats may still name them):
 
 ## How do I…
 
-- **Turn on a new feature (or get them first)?** Settings › About & updates › Channel › For testers (if not already), then Settings › Appearance › Try new features › the feature's switch.
+- **Turn on a new feature (or get them first)?** Settings › About & updates › Channel › For testers (if not already), then Settings › Try new features › the feature's switch.
 - **Turn on Channels?** Nothing to turn on: in Chats tap Tags (Inbox · Tags · Sent); your channels and General are there. (Older boxes: Channels / Activity tabs at the top.)
 - **Make Wizard update automatically?** Settings › About & updates › Updates › Automatic (installs overnight, never during a chat). For apps: Settings › About & updates › Apps › Automatic (checks and updates apps every hour).
 - **Is my Mac app (Wizard for Mac) up to date?** Inside Wizard for Mac: Settings › About & updates › Wizard for Mac shows its version and Up to date, or the new version downloading; Check for updates looks now, Update and restart installs a ready one, Download fetches a full new release. Not shown in a browser or on the phone.
 - **Update now?** When an update is ready, the card at the top of Settings shows Install (or Install now); tap it. 'Interface updated · Reload' just reloads the screen.
 - **Use Wizard on my phone?** Settings › Phones & devices: scan the QR code with the Wizard phone app (needs Tailscale; the page walks you through it).
-- **Change the look?** Settings › Appearance › Skin and Colors; + New skin to make your own.
+- **Change the look?** Settings › Appearance › Skins; + New skin to make your own.
 - **Switch the desktop layout?** Settings › Appearance › Shell view: AI apps (standard) or Desks.
 - **Get alerts in Chats or as badges?** Settings › Notifications, per app; Notifications in Chats (Settings › Chats & app screens) must be on for Chats.
 - **Find a message that didn't send?** Settings › Unsent & recovered.

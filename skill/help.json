@@ -17,7 +17,7 @@
     "Search settings: the box at the top of the Settings list. Typing keeps only the pages that mention the words and marks them on the open page, scrolled to the first; Esc clears it, Enter opens the first page."
   ],
   "switchesIntro": [
-    "Settings › Appearance › Try new features lists unfinished features to try, A to Z, each 'by <author>'. It only shows on the For testers channel; on For everyone these switches stay hidden and off. The same switches are also in the WizardOS Tracker app (Try it). Choices follow the owner to every device."
+    "Settings › Try new features lists unfinished features to try, A to Z, each 'by <author>'. It only shows on the For testers channel; on For everyone these switches stay hidden and off. The same switches are also in the WizardOS Tracker app (Try it). Choices follow the owner to every device."
   ],
   "pages": {
     "overview": {
@@ -38,6 +38,10 @@
     },
     "appearance": {
       "help": "Appearance: the skin (look), colors, mode, background, desktop view, window opacity, and Try new features."
+    },
+    "try-features": {
+      "help": "Try new features: the feature switches (see below).",
+      "when": "only on the For testers channel, when there are switches"
     },
     "chats": {
       "help": "Chats & app screens: how Chats behaves and looks, which Chats app is the default, and app screens."
@@ -89,14 +93,12 @@
       }
     },
     "look": {
-      "help": "Skin: pick a skin (a whole look) and one of its colors; + New skin makes your own (name, base skin, color, tweaks), which the agent can change ('change my <name> skin so…'); yours show here with Edit with your Wizard and Remove skin. Some skins add Mode (Dark/Light) and Background (plain, pictures or your image).",
+      "help": "Skins: every color plus your own skins; + New skin makes your own (name, base skin, color), which the agent can change ('change my <name> skin so…'). A skin is a look only, never features. Some add Mode (Dark/Light) and Background.",
       "controls": {
-        "Skin": null,
-        "Colors": "the colors of the chosen skin",
+        "Skins": "every color and your own skins; + New skin adds one",
         "Shell view": "desktop only: how this desktop is laid out, chosen per device",
         "Desks": "the classic desktop: a top bar, desks of windows",
         "AI apps": "chats in a sidebar on the left, the chat in the middle, apps on the right (like the ChatGPT and Claude apps); the standard desktop view",
-        "Try new features": "the feature switches (For testers channel only), see Feature switches below",
         "Mode": "Dark or Light, for skins that have both",
         "Background": "Plain, pictures, or (some skins) your own image with Choose image",
         "Dark": null,
@@ -323,50 +325,49 @@
       "when": "Android app"
     },
     "try-features": {
-      "help": "Try new features as its own Settings page (with Skins look only on): the same feature switches, listed A to Z."
+      "help": "Try new features: unfinished features to try, A to Z.",
+      "controls": {
+        "Try new features": "the feature switches, see Feature switches below"
+      }
     }
   },
   "switches": {
     "wizard/settings-home": {
       "help": "Plain Settings pages; Home shows the cards you pin.",
-      "where": "Settings › Appearance › Try new features › Settings pages and Home cards"
+      "where": "Settings › Try new features › Settings pages and Home cards"
     },
     "miguel/send-and-go": {
-      "where": "Settings › Appearance › Try new features › Send and go"
+      "where": "Settings › Try new features › Send and go"
     },
     "miguel/snooze-someday": {
       "help": "Snooze parks a thread at the bottom of Ready.",
-      "where": "Settings › Appearance › Try new features › One-tap Snooze · bottom of Ready"
+      "where": "Settings › Try new features › One-tap Snooze · bottom of Ready"
     },
     "miguel/machines-home": {
-      "where": "Settings › Appearance › Try new features › Machines on Home"
+      "where": "Settings › Try new features › Machines on Home"
     },
     "miguel/reply-summary": {
       "help": "A long reply shows its one-line answer first; tap for all. Options (start collapsed, length) show under it.",
-      "where": "Settings › Appearance › Try new features › Short answer first"
+      "where": "Settings › Try new features › Short answer first"
     },
     "miguel/now-playing": {
       "help": "Bars on a playing app's icon; tap to pause. Option+P pauses or plays on desktop.",
-      "where": "Settings › Appearance › Try new features › Now playing"
+      "where": "Settings › Try new features › Now playing"
     },
     "miguel/calm-offline": {
       "help": "The offline card: one dotted path, one next step, Check again.",
-      "where": "Settings › Appearance › Try new features › Calm offline card"
+      "where": "Settings › Try new features › Calm offline card"
     },
     "wizard/failure-reason": {
-      "where": "Settings › Appearance › Try new features › Why a reply failed"
-    },
-    "wizard/skins-look-only": {
-      "help": "Skins change only the look; feature switches decide what runs. Off again brings your skin's choices back.",
-      "where": "Settings › Appearance › Try new features › Skins are look only"
+      "where": "Settings › Try new features › Why a reply failed"
     },
     "wizard/update-bug-reports": {
       "help": "A failed update files a bug for the team; your notification says so.",
-      "where": "Settings › Appearance › Try new features › Tell the team about failed updates"
+      "where": "Settings › Try new features › Tell the team about failed updates"
     },
     "wizard/link-token-repair": {
       "help": "Failing app tools: `wizard link` restores the token; `wizard doctor` checks it.",
-      "where": "Settings › Appearance › Try new features › Repair the agent's Wizard connection"
+      "where": "Settings › Try new features › Repair the agent's Wizard connection"
     },
     "wizard/unified-inbox": {
       "where": "Settings › Chats & app screens › Notifications › Notifications in Chats (on for everyone)"
@@ -378,39 +379,39 @@
     },
     "wizard/archive-hold": {
       "help": "Back on your send or an agent post.",
-      "where": "Settings › Appearance › Try new features › Archive stays archived"
+      "where": "Settings › Try new features › Archive stays archived"
     },
     "wizard/header-actions": {
       "help": "In an open chat's top right.",
-      "where": "Settings › Appearance › Try new features › Archive and Snooze at the top"
+      "where": "Settings › Try new features › Archive and Snooze at the top"
     },
     "wizard/attention-votes": {
       "help": "A vote, not an action.",
-      "where": "Settings › Appearance › Try new features › Didn't need me tap"
+      "where": "Settings › Try new features › Didn't need me tap"
     },
     "wizard/message-menu": {
       "help": "Hold a message: Copy, Share, Reply.",
-      "where": "Settings › Appearance › Try new features › Message menu on long-press"
+      "where": "Settings › Try new features › Message menu on long-press"
     },
     "wizard/reply-shortcuts": {
       "help": "Quick asks under selected words.",
-      "where": "Settings › Appearance › Try new features › Reply shortcuts"
+      "where": "Settings › Try new features › Reply shortcuts"
     },
     "wizard/single-agent-names": {
       "help": "One agent: chats show no agent name.",
-      "where": "Settings › Appearance › Try new features › No agent name on chats when you have one agent"
+      "where": "Settings › Try new features › No agent name on chats when you have one agent"
     },
     "wizard/tg-sizing": {
       "help": "TG sizes and bubbles.",
-      "where": "Settings › Appearance › Try new features › Chats sized like TG style"
+      "where": "Settings › Try new features › Chats sized like TG style"
     },
     "wizard/chat-avatars": {
       "help": "Each chat shows an emoji for its subject.",
-      "where": "Settings › Appearance › Try new features › Subject avatars in Chats"
+      "where": "Settings › Try new features › Subject avatars in Chats"
     },
     "wizard/matched-chats": {
       "help": "Both chat apps share one look.",
-      "where": "Settings › Appearance › Try new features › Chats and Messenger as a matched pair"
+      "where": "Settings › Try new features › Chats and Messenger as a matched pair"
     },
     "wizard/desktop-dials": {
       "help": "Desktop: dock edge, pinned chats.",
@@ -422,147 +423,143 @@
     },
     "wizard/reply-card": {
       "help": "Long replies open with one card: Needs you, full summary, one Mark done, Show more.",
-      "where": "Settings › Appearance › Try new features › One reply card"
+      "where": "Settings › Try new features › One reply card"
     },
     "wizard/top-tabs": {
       "help": "Inbox, Sent and Tags tabs on top.",
-      "where": "Settings › Appearance › Try new features › Chats tabs at the top"
+      "where": "Settings › Try new features › Chats tabs at the top"
     },
     "wizard/working-in-sent": {
       "help": "A working chat waits in Sent, not Inbox.",
-      "where": "Settings › Appearance › Try new features › Working chats wait in Sent"
+      "where": "Settings › Try new features › Working chats wait in Sent"
     },
     "wizard/link-peek": {
       "help": "Desktop: a reply's link waits on a card at the right.",
-      "where": "Settings › Appearance › Try new features › Links wait for a tap"
+      "where": "Settings › Try new features › Links wait for a tap"
     },
     "wizard/inbox-once": {
       "help": "With tabs on top, Inbox shows once.",
-      "where": "Settings › Appearance › Try new features › Inbox once"
+      "where": "Settings › Try new features › Inbox once"
     },
     "wizard/tags-when-added": {
       "help": "Tags tab once you add a tag.",
-      "where": "Settings › Appearance › Try new features › Tags only once you add one"
+      "where": "Settings › Try new features › Tags only once you add one"
     },
     "wizard/ai-chats": {
       "help": "A one-row Chats header.",
-      "where": "Settings › Appearance › Try new features › AI chats"
+      "where": "Settings › Try new features › AI chats"
     },
     "wizard/twin-chats": {
       "help": "Twin chat headers, no X.",
-      "where": "Settings › Appearance › Try new features › Twin chats"
+      "where": "Settings › Try new features › Twin chats"
     },
     "wizard/desktop-link-back": {
       "help": "Desktop: ‹ back to the linked-from thread.",
-      "where": "Settings › Appearance › Try new features › Back to the thread you came from"
+      "where": "Settings › Try new features › Back to the thread you came from"
     },
     "wizard/phone-bar-capsule": {
       "help": "Phone: tab capsule.",
-      "where": "Settings › Appearance › Try new features › Selected tab capsule"
+      "where": "Settings › Try new features › Selected tab capsule"
     },
     "wizard/link-apps": {
       "help": "Phone only.",
-      "where": "Settings › Appearance › Try new features › Links in Apps"
+      "where": "Settings › Try new features › Links in Apps"
     },
     "wizard/phone-chat-bar": {
       "help": "Phone: no titles.",
-      "where": "Settings › Appearance › Try new features › AI and Humans bar"
+      "where": "Settings › Try new features › AI and Humans bar"
     },
     "wizard/os-check-updates": {
       "help": "Looks for a WizardOS update now.",
-      "where": "Settings › Appearance › Try new features › Check for updates"
+      "where": "Settings › Try new features › Check for updates"
     },
     "wizard/search-icon": {
       "help": "Search is an icon.",
-      "where": "Settings › Appearance › Try new features › Search icon"
+      "where": "Settings › Try new features › Search icon"
     },
     "wizard/feature-groups": {
       "help": "Groups this list by area and app.",
-      "where": "Settings › Appearance › Try new features › Try new features in groups"
+      "where": "Settings › Try new features › Try new features in groups"
     },
     "wizard/reply-card-buttons": {
       "help": "Quick reply buttons show under a folded reply's summary.",
-      "where": "Settings › Appearance › Try new features › Reply buttons on the folded reply"
+      "where": "Settings › Try new features › Reply buttons on the folded reply"
     },
     "wizard/reply-card-swap": {
       "help": "A long reply shows its summary card or full reply, never both.",
-      "where": "Settings › Appearance › Try new features › Summary or full reply"
+      "where": "Settings › Try new features › Summary or full reply"
     },
     "wizard/feature-counts-privacy": {
       "help": "Share feature counts moves to Settings › Privacy.",
-      "where": "Settings › Appearance › Try new features › Share feature counts in Privacy"
+      "where": "Settings › Try new features › Share feature counts in Privacy"
     },
     "wizard/auto-tags": {
       "help": "Chats are tagged from what they are about; a channel's What goes here… edits its list.",
-      "where": "Settings › Appearance › Try new features › Automatic chat tags"
+      "where": "Settings › Try new features › Automatic chat tags"
     },
     "wizard/private-first-setup": {
       "help": "New installs start private with Tinfoil; Claude and ChatGPT optional.",
-      "where": "Settings › Appearance › Try new features › Private first setup"
+      "where": "Settings › Try new features › Private first setup"
     },
     "wizard/reply-actions": {
       "help": "Reply buttons tick off app steps; a failure shows Retry.",
-      "where": "Settings › Appearance › Try new features › Buttons that tick things off in apps"
-    },
-    "wizard/skins-look-only": {
-      "help": "Skins are a look only; switches decide what runs.",
-      "where": "Settings › Appearance › Try new features › Skins are look only"
+      "where": "Settings › Try new features › Buttons that tick things off in apps"
     },
     "wizard/smart-inbox": {
       "help": "Inbox: only what blocks you.",
-      "where": "Settings › Appearance › Try new features › Smart inbox: only what needs you"
+      "where": "Settings › Try new features › Smart inbox: only what needs you"
     },
     "wizard/desktop-bottom-bar": {
       "help": "Apps bar at the bottom on any width.",
-      "where": "Settings › Appearance › Try new features › Bottom app bar on desktop"
+      "where": "Settings › Try new features › Bottom app bar on desktop"
     },
     "wizard/try-feature-counts": {
       "help": "Sends features you tried and your thumbs, plus a random box id.",
-      "where": "Settings › Appearance › Try new features › Share feature counts"
+      "where": "Settings › Try new features › Share feature counts"
     },
     "wizard/human-handoff": {
-      "where": "Settings › Appearance › Try new features › Agent does Google setup",
+      "where": "Settings › Try new features › Agent does Google setup",
       "help": "You sign in on your phone."
     },
     "wizard/hermes-promotion-updates": {
       "help": "Agent engine follows.",
-      "where": "Settings › Appearance › Try new features › Approved Hermes on update"
+      "where": "Settings › Try new features › Approved Hermes on update"
     },
     "wizard/update-hold-open": {
       "help": "Update banner opens it.",
-      "where": "Settings › Appearance › Try new features › Open the holding app"
+      "where": "Settings › Try new features › Open the holding app"
     },
     "wizard/attention-triage": {
       "help": "Hourly ping, urgent only between.",
-      "where": "Settings › Appearance › Try new features › Inbox: the 3 things that matter now"
+      "where": "Settings › Try new features › Inbox: the 3 things that matter now"
     },
     "wizard/tg-list-header": {
       "help": "Catch me up, Archived, search up top.",
-      "where": "Settings › Appearance › Try new features › Chats header like TG style"
+      "where": "Settings › Try new features › Chats header like TG style"
     },
     "wizard/filter-menu": {
       "help": "Sort and Archived move to Filter.",
-      "where": "Settings › Appearance › Try new features › Sort and Archived in the filter menu"
+      "where": "Settings › Try new features › Sort and Archived in the filter menu"
     },
     "wizard/mark-done-archives": {
       "help": "Archives when nothing else waits; tells the agent.",
-      "where": "Settings › Appearance › Try new features › Mark done finishes it"
+      "where": "Settings › Try new features › Mark done finishes it"
     },
     "wizard/thread-no-bar": {
       "help": "Chat fills the phone.",
-      "where": "Settings › Appearance › Try new features › Hide the bottom bar in an open chat"
+      "where": "Settings › Try new features › Hide the bottom bar in an open chat"
     },
     "wizard/chats-home-icon": {
       "help": "Chats gets its own phone icon.",
-      "where": "Settings › Appearance › Try new features › Chats on its own home-screen icon"
+      "where": "Settings › Try new features › Chats on its own home-screen icon"
     },
     "wizard/lazy-desk-frames": {
       "help": "Apps load once their desk shows.",
-      "where": "Settings › Appearance › Try new features › Load apps when their desk is shown"
+      "where": "Settings › Try new features › Load apps when their desk is shown"
     },
     "wizard/app-mic-loan": {
       "help": "Apps use the mic while a meeting records.",
-      "where": "Settings › Appearance › Try new features › Apps can borrow the meeting mic"
+      "where": "Settings › Try new features › Apps can borrow the meeting mic"
     }
   },
   "screenOrder": [
@@ -733,17 +730,17 @@
     },
     {
       "name": "My skin",
-      "help": "Your own skin, made with + New skin in Settings › Appearance › Skin; ask the agent to change it ('make my chat text a little bigger')."
+      "help": "Your own skin, made with + New skin in Settings › Appearance › Skins; ask the agent to change it ('make my chat text a little bigger')."
     }
   ],
   "howTo": {
-    "Turn on a new feature (or get them first)?": "Settings › About & updates › Channel › For testers (if not already), then Settings › Appearance › Try new features › the feature's switch.",
+    "Turn on a new feature (or get them first)?": "Settings › About & updates › Channel › For testers (if not already), then Settings › Try new features › the feature's switch.",
     "Turn on Channels?": "Nothing to turn on: in Chats tap Tags (Inbox · Tags · Sent); your channels and General are there. (Older boxes: Channels / Activity tabs at the top.)",
     "Make Wizard update automatically?": "Settings › About & updates › Updates › Automatic (installs overnight, never during a chat). For apps: Settings › About & updates › Apps › Automatic (checks and updates apps every hour).",
     "Is my Mac app (Wizard for Mac) up to date?": "Inside Wizard for Mac: Settings › About & updates › Wizard for Mac shows its version and Up to date, or the new version downloading; Check for updates looks now, Update and restart installs a ready one, Download fetches a full new release. Not shown in a browser or on the phone.",
     "Update now?": "When an update is ready, the card at the top of Settings shows Install (or Install now); tap it. 'Interface updated · Reload' just reloads the screen.",
     "Use Wizard on my phone?": "Settings › Phones & devices: scan the QR code with the Wizard phone app (needs Tailscale; the page walks you through it).",
-    "Change the look?": "Settings › Appearance › Skin and Colors; + New skin to make your own.",
+    "Change the look?": "Settings › Appearance › Skins; + New skin to make your own.",
     "Switch the desktop layout?": "Settings › Appearance › Shell view: AI apps (standard) or Desks.",
     "Get alerts in Chats or as badges?": "Settings › Notifications, per app; Notifications in Chats (Settings › Chats & app screens) must be on for Chats.",
     "Find a message that didn't send?": "Settings › Unsent & recovered.",
