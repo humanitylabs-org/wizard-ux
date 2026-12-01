@@ -1,7 +1,7 @@
 {
   "id": "wizard/phone-bottom-tabs",
   "name": "Chat tabs at the bottom",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "author": "wizard",
   "apiVersion": 1,
   "capabilities": [
@@ -10,8 +10,9 @@
   "area": "phone",
   "issues": [
     "humanitylabs-org/wizard-ux#2220",
-    "humanitylabs-org/wizard-ux#2247"
+    "humanitylabs-org/wizard-ux#2247",
+    "humanitylabs-org/wizard-ux#2270"
   ],
   "filed_by": "Miguel",
-  "description": "On the phone, AI chats' top menu (Inbox, Sent and Tags with their counts, Catch me up, search and filter) moves to the bottom of the screen, right above the bottom bar, within thumb reach: exactly as it looks at the top, just at the bottom. The list starts right at the top. Human chats does the same. The circle and spinning arcs around the orb go; the orb itself stays."
+  "description": "On the phone, AI chats' menu (Inbox, Sent and Tags with their counts, search, filter and Catch me up) moves to the bottom of the screen, right above the bottom bar, within thumb reach, and AI chats then looks like Human chats: the tabs at the left and the icons at the right of one row, a round + above it, and plain full-width chat rows. The list starts right at the top. Human chats does the same. The circle and spinning arcs around the orb go; the orb itself stays."
 }
