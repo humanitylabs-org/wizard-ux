@@ -1,0 +1,29 @@
+/* Pinned apps menu (wizard-ux issue 2271, Robert's round 28 mockups, James and Robert 30 Nov). The phone bar's apps menu
+ * (web/core/phone-sections.css .ap-panel, drawn by web/app-appspanel.js): three quarters of the screen wide at its slot,
+ * the search field alone in its header, Pinned with a pin mark, a text-only View all apps row, a pin beside each Recent
+ * X, and the Available list's Get / Open pills with a ring while an app installs. Skin tokens only (--wz-*), so a live
+ * skin change repaints; the panel stays opaque. The desktop's narrow-window bar keeps its own width. */
+html[data-tweaks~="wizard/apps-menu-list"]:not([data-shell="desktop"]) .ap-panel { width: 75%; }
+html[data-tweaks~="wizard/apps-menu-list"] .ap-panel .ap-top { padding: 6px 6px 2px; }
+html[data-tweaks~="wizard/apps-menu-list"] .ap-panel .ap-top > .ap-ib { display: none; }
+html[data-tweaks~="wizard/apps-menu-list"] .ap-panel .ap-pinmark { display: inline-grid; place-items: center; width: 16px; height: 16px; margin-right: 3px; color: var(--ap-ink-3); }
+html[data-tweaks~="wizard/apps-menu-list"] .ap-panel .ap-pinmark svg, html[data-tweaks~="wizard/apps-menu-list"] .ap-panel .ap-pin svg, html[data-tweaks~="wizard/apps-menu-list"] .ap-panel .ap-starpin svg, html[data-tweaks~="wizard/apps-menu-list"] .ap-panel .ap-add svg {
+  fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+html[data-tweaks~="wizard/apps-menu-list"] .ap-panel .ap-pinmark svg { width: 14px; height: 14px; }
+html[data-tweaks~="wizard/apps-menu-list"] .ap-panel .ap-pin { width: 40px; color: var(--ap-ink-3); }
+html[data-tweaks~="wizard/apps-menu-list"] .ap-panel .ap-pin svg { width: 16px; height: 16px; }
+html[data-tweaks~="wizard/apps-menu-list"] .ap-panel .ap-starpin.on { color: var(--wz-accent, var(--violet-2)); }
+html[data-tweaks~="wizard/apps-menu-list"] .ap-panel .ap-starpin.on svg { fill: currentColor; }
+html[data-tweaks~="wizard/apps-menu-list"] .ap-panel .ap-viewall { display: flex; align-items: center; width: 100%; height: 44px; padding: 0 8px; margin: 0 0 2px; border: 0; border-radius: 10px; background: none;
+  color: var(--ap-ink-2); font: 500 .875rem/1.2 var(--wz-font-ui, var(--font, system-ui, sans-serif)); text-align: left; -webkit-tap-highlight-color: transparent; }
+html[data-tweaks~="wizard/apps-menu-list"] .ap-panel .ap-viewall:active { background: var(--ap-hover); }
+html[data-tweaks~="wizard/apps-menu-list"] .ap-panel .ap-avail { padding-right: 4px; }
+html[data-tweaks~="wizard/apps-menu-list"] .ap-panel .ap-getb { flex: none; min-width: 64px; height: 32px; display: grid; place-items: center; padding: 0 14px; margin: 0; box-sizing: border-box; border-radius: 99px;
+  border: 1px solid transparent; background: color-mix(in srgb, var(--ap-ink) 12%, var(--wz-panel, var(--bg))); color: var(--wz-accent, var(--violet-2));
+  font: 700 .8125rem/1 var(--wz-font-ui, var(--font, system-ui, sans-serif)); -webkit-tap-highlight-color: transparent; }
+html[data-tweaks~="wizard/apps-menu-list"] .ap-panel .ap-getb:active { background: color-mix(in srgb, var(--ap-ink) 20%, var(--wz-panel, var(--bg))); }
+html[data-tweaks~="wizard/apps-menu-list"] .ap-panel .ap-getb.ap-openb { background: none; border-color: color-mix(in srgb, var(--wz-accent, var(--violet-2)) 55%, transparent); }
+html[data-tweaks~="wizard/apps-menu-list"] .ap-panel .ap-getb.ap-ring { background: none; min-width: 64px; }
+html[data-tweaks~="wizard/apps-menu-list"] .ap-panel .ap-spin { width: 22px; height: 22px; box-sizing: border-box; border-radius: 50%; border: 3px solid color-mix(in srgb, var(--wz-accent, var(--violet-2)) 22%, transparent);
+  border-top-color: var(--wz-accent, var(--violet-2)); animation: ap-spin-2271 900ms linear infinite; }
+@keyframes ap-spin-2271 { to { transform: rotate(360deg); } }

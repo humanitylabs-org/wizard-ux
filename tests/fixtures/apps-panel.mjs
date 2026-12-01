@@ -16,7 +16,7 @@ export function el() {
   return e;
 }
 
-export function harness({ sections = true, current = 'apps', front = 'notes', recent = ['notes', 'music', 'calendar', 'podcasts', 'maps', 'messenger'], favs = null, hidden = null, extra = [], live = null, local = new Map() } = {}) {
+export function harness({ sections = true, current = 'apps', front = 'notes', recent = ['notes', 'music', 'calendar', 'podcasts', 'maps', 'messenger'], favs = null, hidden = null, extra = [], live = null, local = new Map(), tweaks = '', fetch = undefined } = {}) {
   const store = new Map([['recent', recent]]), puts = [], opened = [], toasts = [];
   if (favs) local.set('wos.apps.favorites.v1', JSON.stringify(favs));
   if (hidden) local.set('wos.apps.recentHidden.v1', JSON.stringify(hidden));
@@ -25,7 +25,7 @@ export function harness({ sections = true, current = 'apps', front = 'notes', re
   APP.wizard = { id: 'wizard', name: 'Chats', kind: 'chats' }; APP['app-store'] = { id: 'app-store', name: 'App Store', url: '/s/', kind: 'wizard' }; APP.agents = { id: 'agents', name: 'Agents', kind: 'wizard' };
   APP.android = { id: 'android', name: 'Android thing', kind: 'native' };
   for (const a of extra) APP[a.id] = a;
-  const root = { getAttribute: () => null }; // no tweak attribute: the panel needs no switch (wizard/apps-panel went)
+  const root = { getAttribute: k => k === 'data-tweaks' && tweaks ? tweaks : null }; // the panel itself needs no switch (wizard/apps-panel went)
   const desks = [{ id: 'home', home: true, wins: [] }, { id: 'da', wins: ['w1'], focus: 'w1' }];
   const appVars = { desks, W: { w1: { id: 'w1', app: 'frame', appId: front } }, idx: 1, sheet: null };
   const device = el(), dock = el(), made = [];
@@ -35,6 +35,7 @@ export function harness({ sections = true, current = 'apps', front = 'notes', re
     document: { documentElement: root, createElement: () => { const e = el(); made.push(e); return e; }, elementFromPoint: () => null },
     localStorage: { getItem: k => local.has(k) ? local.get(k) : null, setItem: (k, v) => local.set(k, String(v)) },
     MutationObserver: class { observe() {} }, addEventListener() {}, requestAnimationFrame: f => f(), setTimeout, clearTimeout, Date, Math, JSON, Object, Set, console,
+    ...(fetch ? { fetch, AbortSignal, URL, Promise, location: { href: 'https://box.test/wizard-os-home/index.html' } } : {}),
   };
   ctx.window.window = ctx.window; vm.createContext(ctx);
   vm.runInContext(kindsSrc, ctx); vm.runInContext(src, ctx);

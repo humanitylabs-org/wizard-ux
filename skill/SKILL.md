@@ -123,7 +123,7 @@ Connections: the agents on this Wizard, what each one may use, how apps are link
 
 ### Unsent & recovered
 Unsent & recovered: messages that weren't sent and voice recordings that were cancelled or kept, with Retry, Play, Save and Delete. Its count shows next to the page name.
-- Unsent & retained: messages and recordings this device couldn't deliver, each with Retry, Edit, Play audio, Save audio, Transcribe only, Copy transcript, Open thread or Delete; Retry all when there are several.
+- Unsent & retained: messages and recordings this device couldn't send: Retry, Edit, Play or Save audio, Transcribe only, Copy transcript, Open thread, Delete; Retry all if several.
 - Recovered & cancelled recordings: voice recordings you cancelled or that were saved after a problem, to play, send or delete.
 
 ### Resources
@@ -220,6 +220,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **One-tap Snooze · bottom of Ready**: Snooze parks a thread at the bottom of Ready.
 - **Open the holding app**: Update banner opens it.
 - **Phone bar in a narrow window**: Narrow window: the phone's bar.
+- **Pinned apps menu**: Phone.
 - **Private first setup**: New installs start private with Tinfoil.
 - **Repair the agent's Wizard connection**: Failing app tools: `wizard link` restores the token.
 - **Reply buttons on the folded reply**: Quick reply buttons show under a folded reply's summary.
