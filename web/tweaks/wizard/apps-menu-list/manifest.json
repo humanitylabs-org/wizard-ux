@@ -1,0 +1,16 @@
+{
+  "id": "wizard/apps-menu-list",
+  "name": "Pinned apps menu",
+  "version": "1.0.0",
+  "author": "wizard",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "phone",
+  "issues": [
+    "humanitylabs-org/wizard-ux#2271"
+  ],
+  "filed_by": "Wizard team",
+  "description": "The apps menu on the phone bar gets Robert's layout: the search field alone across the top (no + or four-squares button), Pinned instead of Favorites with a View all apps row at its end, a pin beside each Recent X, and one All apps list: your installed apps (the App Store is one of them), then the apps you can still get, each with a Get button. The menu is three quarters of the screen wide, and a long press on an app offers Add to home screen first, then Pin."
+}

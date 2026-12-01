@@ -86,7 +86,75 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
     back: apSvg('<path d="M15 5l-7 7 7 7"/>'),
     drag: apSvg('<path d="M5 9h14M5 15h14"/>'),
     star: apSvg('<path d="m12 3.6 2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8-4.2-4.1 5.8-.8z"/>'),
+    pin: apSvg('<path d="M9 3.5h6l-1 6.5 3.5 3.5h-11L10 10z"/><path d="M12 13.5V21"/>'),
   };
+  /* Apps menu contents (wizard-ux issue 2271, switch wizard/apps-menu-list, off by default; Robert's round 28 layout,
+   * James and Robert, 30 Nov): the header is the search field only (no All apps or Get apps button, tweak.css), Favorites
+   * is Pinned (a pin mark), a text-only View all apps row ends Pinned and opens All apps in this card (Back returns),
+   * each Recent row has a pin beside its X, All apps is one list (Installed, with the App Store as a row, then Available:
+   * the App Store's apps not installed here, each with Get, a ring while it installs, then Open), the panel is three
+   * quarters wide (tweak.css) and a long press offers Add to home screen first, then Pin or Unpin. Off: today's menu. */
+  const AP_LIST = 'wizard/apps-menu-list';
+  function apListOn() { try { return String(document.documentElement.getAttribute('data-tweaks') || '').split(' ').includes(AP_LIST); } catch (_) { return false; } }
+  // Available: the App Store's own listing (the Store app's store-data route, as the Apps views' Get more reads it),
+  // apps with a screen that are not installed; one read per minute at most, again after an install.
+  var apStore = { list: null, at: 0, busy: false, err: false }, apGets = {};
+  const AP_SID = /^[a-z0-9][a-z0-9-]{0,63}$/, apNap = ms => new Promise(ok => setTimeout(ok, ms));
+  const apBase = () => new URL('./', document.baseURI || location.href);
+  async function apStoreRead() {
+    let S = { isUserApp: a => !['wizard-shell', 'wizard-ux'].includes(a.id) && a.category !== 'interface', hostAppId: a => a.id };
+    try { S = await import(new URL('store/store-status.js', apBase()).href); } catch (_) {}
+    const out = []; let offset = 0;
+    for (let page = 0; page < 5; page++) {
+      const r = await fetch(new URL(`store-data/wizard/v1/index/search?limit=100&offset=${offset}`, apBase()).href, { credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(10000) });
+      if (!r.ok) throw new Error('store ' + r.status);
+      const d = await r.json(); out.push(...(Array.isArray(d.apps) ? d.apps : []));
+      if (!Number.isSafeInteger(d.next_offset) || d.next_offset <= offset) break; offset = d.next_offset;
+    }
+    // One row per app; two listings of one app (two sources) stay in the App Store, where the owner picks.
+    const by = new Map();
+    for (const x of out) if (x && AP_SID.test(x.id || '') && x.type === 'view' && S.isUserApp(x)) by.set(x.id, by.has(x.id) || x.conflict ? null : x);
+    return [...by.values()].filter(Boolean).map(x => ({ id: x.id, name: String(x.name || x.id).slice(0, 60), host: S.hostAppId(x) || x.id, raw: x }));
+  }
+  function apStoreLoad(force) {
+    // Throttled on the last try, not on having a list: an unreachable store is tried again after a minute, not on every paint.
+    if (apStore.busy || (!force && apStore.at && Date.now() - apStore.at < 60000) || typeof fetch !== 'function') return;
+    apStore.busy = true;
+    apStoreRead().then(l => { apStore = { list: l, at: Date.now(), busy: false, err: false }; }, () => { apStore = { ...apStore, busy: false, err: true, at: Date.now() }; }).then(apPaint);
+  }
+  const apInstalled = x => !!APP[x.host]?.url || !!APP[x.id]?.url;
+  // An app got from this card stays in Available (its ring, then Open) until the menu closes, so it never jumps.
+  const apGetting = id => (apStore.list || []).some(x => apGets[x.id] && (x.host === id || x.id === id));
+  // Get: the Store's own install transaction (store/store-install.js), then the app list again until the app is there.
+  async function apGetApp(id) {
+    const x = (apStore.list || []).find(r => r.id === id); if (!x || apGets[id] === 'busy') return;
+    if (apGets[id] === 'open' || apInstalled(x)) { const a = APP[x.host] || APP[x.id]; if (a) apPick(a.id); return; }
+    apGets[id] = 'busy'; vib(6); apPaint();
+    try {
+      const m = await import(new URL('store/store-install.js', apBase()).href);
+      await m.installRelease({ ...x.raw, operation: 'install' }, { base: apBase() });
+      for (let i = 0; i < 30 && !apInstalled(x); i++) { try { await window.WizCore?.refreshApps?.({ afterPending: true }); } catch (_) {} if (!apInstalled(x)) await apNap(2000); }
+      if (!apInstalled(x)) throw new Error('Installed. It is still starting; try again in a moment.');
+      apGets[id] = 'open'; vib(8);
+    } catch (e) {
+      delete apGets[id]; toast('!', `${esc(x.name)}: ${esc(String(e?.message || 'Install failed.').slice(0, 160))}`, 4000);
+    }
+    apPaint();
+  }
+  function apGetBtn(x) {
+    const st = apGets[x.id] || (apInstalled(x) ? 'open' : '');
+    if (st === 'busy') return `<button class="ap-getb ap-ring" type="button" data-apget-app="${esc(x.id)}" data-state="busy" aria-label="Installing ${esc(x.name)}" disabled><span class="ap-spin" aria-hidden="true"></span></button>`;
+    return st === 'open' ? `<button class="ap-getb ap-openb" type="button" data-apget-app="${esc(x.id)}" data-state="open" aria-label="Open ${esc(x.name)}">Open</button>`
+      : `<button class="ap-getb" type="button" data-apget-app="${esc(x.id)}" data-state="get" aria-label="Get ${esc(x.name)}">Get</button>`;
+  }
+  function apAvailHtml() {
+    apStoreLoad(false);
+    const l = (apStore.list || []).filter(x => apGets[x.id] || !apInstalled(x));
+    const body = !apStore.list ? `<p class="ap-none">${apStore.err ? 'The App Store could not be reached' : 'Loading\u2026'}</p>`
+      : l.length ? `<div class="ap-list" role="list">${l.map(x => `<div class="ap-row ap-avail" data-aprow="${esc(x.id)}"><span class="ap-open ap-still">${ico('span', 'ap-ic', { id: x.host, name: x.name })}<span class="ap-nm">${esc(x.name)}</span></span>${apGetBtn(x)}</div>`).join('')}</div>`
+      : '<p class="ap-none">You have every app</p>';
+    return apHead('Available') + body;
+  }
   const apEl = document.createElement('section'), apScrim = document.createElement('div'), apGrid = document.createElement('div');
   apScrim.className = 'ap-scrim'; apScrim.id = 'apScrim';
   apEl.className = 'ap-panel'; apEl.id = 'appsPanel'; apEl.setAttribute('role', 'dialog'); apEl.setAttribute('aria-label', 'Apps'); apEl.hidden = true;
@@ -115,7 +183,7 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
   }
   const apRow = (a, tail = '', cls = '') => `<div class="ap-row${cls}${apState.cur && a.id === apState.cur ? ' ap-cur' : ''}" data-aprow="${esc(a.id)}"><button class="ap-open" type="button" data-apopen="${esc(a.id)}"${apState.cur && a.id === apState.cur ? ' aria-current="true"' : ''}>${ico('span', 'ap-ic', a)}<span class="ap-nm">${esc(a.name)}</span></button>${tail}</div>`;
   const apHead = (text, btn = '') => `<div class="ap-h"><span class="ap-ht">${text}</span>${btn}</div>`;
-  const apStar = a => { const on = apIsFav(a.id); return `<button class="ap-star${on ? ' on' : ''}" type="button" data-apstar="${esc(a.id)}" aria-pressed="${on}" aria-label="${on ? 'Remove' : 'Add'} ${esc(a.name)} ${on ? 'from' : 'to'} Favorites">${AP_I.star}</button>`; };
+  const apStar = a => { const on = apIsFav(a.id), L = apListOn(); return `<button class="ap-star${on ? ' on' : ''}${L ? ' ap-starpin' : ''}" type="button" data-apstar="${esc(a.id)}" aria-pressed="${on}" aria-label="${L ? (on ? 'Unpin ' : 'Pin ') + esc(a.name) : `${on ? 'Remove' : 'Add'} ${esc(a.name)} ${on ? 'from' : 'to'} Favorites`}">${L ? AP_I.pin : AP_I.star}</button>`; };
   function apMatches(q) {
     const n = norm(q); if (!n) return [];
     return apAll().map(a => { const nm = norm(a.name || ''), ds = norm(a.desc || ''); return [nm.startsWith(n) ? 3 : nm.split(/\s+/).some(w => w.startsWith(n)) ? 2.5 : nm.includes(n) ? 2 : ds.includes(n) ? 1 : 0, a]; })
@@ -130,21 +198,30 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
       const hits = apMatches(q).filter(apFits);
       return hits.length ? `<div class="ap-list" role="list">${hits.map((a, i) => apRow(a, apState.add ? apStar(a) : '', i ? '' : ' ap-best')).join('')}</div>` : '<p class="ap-none">No app matches</p>';
     }
+    const L = apListOn();
+    if (apState.view === 'all' && L && !apState.add) {
+      return `${apHead(`<button class="ap-ib ap-back" type="button" data-apback aria-label="Back">${AP_I.back}</button>All apps`)}${apHead('Installed')}
+        <div class="ap-list" role="list">${apAll().filter(a => apFits(a) && !apGetting(a.id)).map(a => apRow(a)).join('')}</div>${apAvailHtml()}`;
+    }
     if (apState.view === 'all') {
-      return `${apHead(`<button class="ap-ib ap-back" type="button" data-apback aria-label="Back">${AP_I.back}</button>${apState.add ? 'Add favorites' : 'All apps'}`, apState.add ? '<button class="ap-tb" type="button" data-apdone>Done</button>' : '')}
+      return `${apHead(`<button class="ap-ib ap-back" type="button" data-apback aria-label="Back">${AP_I.back}</button>${apState.add ? (L ? 'Pin apps' : 'Add favorites') : 'All apps'}`, apState.add ? '<button class="ap-tb" type="button" data-apdone>Done</button>' : '')}
         <div class="ap-list" role="list">${apAll().filter(a => apState.add || apFits(a)).map(a => apRow(a, apState.add ? apStar(a) : '')).join('')}</div>`;
     }
     const favs = apFavs().map(id => APP[id]).filter(a => apState.edit || apFits(a)), rec = apRecent().map(id => APP[id]).filter(apFits);
     const editBtn = apState.edit ? '<button class="ap-tb" type="button" data-apdone>Done</button>'
-      : `<button class="ap-tb" type="button" data-apedit aria-label="Edit favorites">${AP_I.pencil}<span>Edit</span></button>`;
+      : `<button class="ap-tb" type="button" data-apedit aria-label="Edit ${L ? 'pinned apps' : 'favorites'}">${AP_I.pencil}<span>Edit</span></button>`;
     const favRows = favs.map(a => apState.edit
-      ? `<div class="ap-row ap-editing" data-aprow="${esc(a.id)}"><button class="ap-ib ap-minus" type="button" data-apminus="${esc(a.id)}" aria-label="Remove ${esc(a.name)} from Favorites">${AP_I.minus}</button><span class="ap-open ap-still">${ico('span', 'ap-ic', a)}<span class="ap-nm">${esc(a.name)}</span></span><span class="ap-ib ap-drag" data-apdrag="${esc(a.id)}" role="button" aria-label="Drag ${esc(a.name)} to reorder">${AP_I.drag}</span></div>`
+      ? `<div class="ap-row ap-editing" data-aprow="${esc(a.id)}"><button class="ap-ib ap-minus" type="button" data-apminus="${esc(a.id)}" aria-label="${L ? 'Unpin ' + esc(a.name) : 'Remove ' + esc(a.name) + ' from Favorites'}">${AP_I.minus}</button><span class="ap-open ap-still">${ico('span', 'ap-ic', a)}<span class="ap-nm">${esc(a.name)}</span></span><span class="ap-ib ap-drag" data-apdrag="${esc(a.id)}" role="button" aria-label="Drag ${esc(a.name)} to reorder">${AP_I.drag}</span></div>`
       : apRow(a)).join('');
-    const add = `<button class="ap-add" type="button" data-apadd>${AP_I.star}<span>Add favorites</span></button>`;
-    const favBody = favs.length ? `<div class="ap-list" role="list" data-apfavs>${favRows}</div>${apState.edit ? add : ''}`
-      : `<p class="ap-empty">Star apps to keep them here</p>${add}`;
-    const recBody = rec.length ? apHead('Recent') + `<div class="ap-list" role="list">${rec.map(a => apRow(a, `<button class="ap-ib ap-x" type="button" data-apx="${esc(a.id)}" aria-label="Remove ${esc(a.name)} from Recent">${AP_I.x}</button>`)).join('')}</div>` : '';
-    return apHead('Favorites', favs.length || apState.edit ? editBtn : '') + favBody + recBody;
+    const add = L ? `<button class="ap-add" type="button" data-apadd>${AP_I.pin}<span>Pin apps</span></button>`
+      : `<button class="ap-add" type="button" data-apadd>${AP_I.star}<span>Add favorites</span></button>`;
+    // wizard/apps-menu-list: a text-only View all apps row ends Pinned (not while editing).
+    const all = L && !apState.edit ? '<button class="ap-viewall" type="button" data-apall>View all apps</button>' : '';
+    const favBody = favs.length ? `<div class="ap-list" role="list" data-apfavs>${favRows}</div>${apState.edit ? add : ''}${all}`
+      : L ? `<p class="ap-empty">Pin apps to keep them here</p>${add}${all}` : `<p class="ap-empty">Star apps to keep them here</p>${add}`;
+    const pinB = a => L ? `<button class="ap-ib ap-pin" type="button" data-appin="${esc(a.id)}" aria-label="Pin ${esc(a.name)}">${AP_I.pin}</button>` : '';
+    const recBody = rec.length ? apHead('Recent') + `<div class="ap-list" role="list">${rec.map(a => apRow(a, `${pinB(a)}<button class="ap-ib ap-x" type="button" data-apx="${esc(a.id)}" aria-label="Remove ${esc(a.name)} from Recent">${AP_I.x}</button>`)).join('')}</div>` : '';
+    return apHead(L ? `<span class="ap-pinmark">${AP_I.pin}</span>Pinned` : 'Favorites', favs.length || apState.edit ? editBtn : '') + favBody + recBody;
   }
   function apPaint() {
     if (!apState.open) return;
@@ -167,6 +244,7 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
     apState = { ...apState, open: true, view: 'home', edit: false, add: false, target, hold: how === 'hold', cur: menu ? apHolds(target) : '' };
     apEl.dataset.target = target;
     if (menu) apBar()?.menu?.(target, true);
+    if (apListOn()) apStoreLoad(false); // All apps' Available list, read ahead
     apQ.value = ''; apEl.hidden = false; apScrim.hidden = false; apPaint(); apBody.scrollTop = 0;
     device.classList.add('ap-panel-up');
     requestAnimationFrame(() => { apEl.classList.add('open'); apScrim.classList.add('open'); });
@@ -175,6 +253,7 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
   function apClose() {
     if (!apState.open) return false;
     apState.open = false; apState.hold = false; apState.closedAt = Date.now(); apEl.classList.remove('open');
+    for (const k of Object.keys(apGets)) if (apGets[k] === 'open') delete apGets[k]; // got: under Installed next time
     apBar()?.menu?.(apState.target, false); apScrim.classList.remove('open'); device.classList.remove('ap-panel-up');
     apQ.blur(); window.WosContextMenu?.isOpen && window.WosContextMenu.back?.();
     apEl.style.transform = ''; apEl.hidden = true; apScrim.hidden = !apGridState; return true;
@@ -208,6 +287,8 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
     if (d.apstar) { apSetFav(d.apstar, !apIsFav(d.apstar)); vib(6); return; }
     if (d.apminus) { apSetFav(d.apminus, false); vib(6); return; }
     if (d.apx) { apDropRecent(d.apx); return; }
+    if (d.appin) { apSetFav(d.appin, true); vib(6); return; }
+    if (d.apgetApp) { apGetApp(d.apgetApp); return; }
     if (d.apopen) { if (apState.add) { apSetFav(d.apopen, !apIsFav(d.apopen)); vib(6); return; } apPick(d.apopen); }
   });
   // Long-press a row: Add to / Remove from Favorites, and Add to Home Screen for every app the home-screen sheet can pin
@@ -217,8 +298,10 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
     const id = btn.dataset.apopen, a = APP[id], M = window.WosContextMenu; if (!a || !M) return;
     apLongAt = Date.now(); vib(12);
     const r = btn.getBoundingClientRect(), fav = apIsFav(id), H = window.WizHomeScreenApps;
-    const items = [{ label: fav ? 'Remove from Favorites' : 'Add to Favorites', action: () => apSetFav(id, !fav) }];
+    let items = [{ label: fav ? 'Remove from Favorites' : 'Add to Favorites', action: () => apSetFav(id, !fav) }];
     if (H?.canOffer?.(a)) items.push({ label: 'Add to Home Screen', action: () => H.offer(a) });
+    // wizard/apps-menu-list: Add to home screen first (James: "maybe we want that to be the main action there"), then Pin.
+    if (apListOn()) items = [...(H?.canOffer?.(a) ? [{ label: 'Add to home screen', action: () => H.offer(a) }] : []), { label: fav ? 'Unpin' : 'Pin', action: () => apSetFav(id, !fav) }];
     M.open({ anchor: btn, x: Math.max(8, r.left + 12), y: r.bottom - 4, label: a.name, items });
   }
   apEl.addEventListener('contextmenu', e => { const b = e.target.closest?.('[data-apopen]'); if (!b) return; e.preventDefault(); if (Date.now() - apLongAt > 600) apMenu(b); });

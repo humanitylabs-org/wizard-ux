@@ -233,7 +233,7 @@
       }
     },
     "unsent": {
-      "help": "Unsent & retained: messages and recordings this device couldn't deliver, each with Retry, Edit, Play audio, Save audio, Transcribe only, Copy transcript, Open thread or Delete; Retry all when there are several.",
+      "help": "Unsent & retained: messages and recordings this device couldn't send: Retry, Edit, Play or Save audio, Transcribe only, Copy transcript, Open thread, Delete; Retry all if several.",
       "controls": {
         "Unsent & retained": null
       }
@@ -517,6 +517,10 @@
     "wizard/store-panel": {
       "help": "Phone.",
       "where": "Settings › Try new features › App Store as a panel"
+    },
+    "wizard/apps-menu-list": {
+      "help": "Phone.",
+      "where": "Settings › Try new features › Pinned apps menu"
     },
     "wizard/phone-chat-bar": {
       "help": "Phone: no titles.",
