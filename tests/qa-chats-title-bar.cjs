@@ -189,7 +189,7 @@ const report = { origin, web, cases: [] };
         assert.equal((await bar()).title, 'Inbox', 'back on Inbox');
         // Archive a row: the Archived fold at the bottom stays a fold.
         if (ROWS) {
-          await vis('.ch-list [data-chibarch="qa-read"]').click();
+          await vis('.ch-list [data-chopen="qa-read"]').click({ button: 'right' }); await vis('.ch-sheet [data-rsact="done"]').click();
           await page.waitForFunction(() => !!document.querySelector('.ch-list section[data-sec="archived"]'), null, { timeout: 5000 });
           await nap(900);
           entry.archived = await bar();
