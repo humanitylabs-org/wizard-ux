@@ -523,6 +523,8 @@
   // What the cards show changes: readings, chats, pins on another device, the switch itself.
   window.addEventListener?.('wos:resources', soon);
   window.addEventListener?.('wos:prefs', soon);
+  // A feature switch flipped: the Try new features card counts the ones on (wizard-os#1202).
+  window.addEventListener?.('wos:experience', () => { if (on()) soon(); });
   window.addEventListener?.('wizard:notify-attention', soon);
   // App cards: an app's badge changed, the box's app list changed, a widget frame (re)loaded.
   window.addEventListener?.('wizard:app-counts', () => { if (appsOn()) soon(); });
