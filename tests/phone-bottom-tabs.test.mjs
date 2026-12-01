@@ -55,7 +55,14 @@ test('no second, restyled tab row exists any more', () => {
 
 test('main versus routed agents: host-profile, container and restricted lists have no menu to move', () => {
   const f = part({ tweaks: 'wizard/phone-bottom-tabs wizard/ai-chats' });
-  for (const id of ['host-ops', 'box', 'locked']) assert.equal(f.p.topTabs.aiRow(f.W[id], { n: 1 }), '', id);
+  for (const id of ['host-ops', 'box', 'locked']) {
+    assert.equal(f.p.topTabs.aiRow(f.W[id], { n: 1 }), '', id + ': no AI chats row');
+    assert.equal(f.p.titleBarTab(f.W[id]), '', id + ': no title bar either, so the list paints nothing at its foot');
+  }
+  // The main list has both, with the switch on and off alike: the same menu, only placed at the foot when on.
+  assert.equal(f.p.titleBarTab(f.W.main), 'inbox');
+  const off = part({ tweaks: 'wizard/ai-chats' });
+  assert.equal(f.p.topTabs.aiRow(f.W.main, { n: 1 }), off.p.topTabs.aiRow(off.W.main, { n: 1 }));
 });
 
 test('off, or the desktop shell: nothing changes', () => {
