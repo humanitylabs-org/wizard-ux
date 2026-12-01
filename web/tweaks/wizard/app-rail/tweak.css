@@ -1,10 +1,12 @@
-/* App rail on the left (wizard-ux issue 2237): core/experience.js marks html[data-app-rail] while the switch is on (the
- * desktop then wears Desks) and desktop/desktop-apprail.js draws #appRail. The rail is a fixed column over the left edge
- * of the stage; hovering (or keyboard focus) widens it over the app with the names, so the app below never moves or
- * resizes. The desk dock in the top bar goes (the rail is the one way between apps); the clock and buttons stay. */
+/* App rail on the left (wizard-ux issues 2237 and 2257): core/experience.js marks html[data-app-rail] while the switch is
+ * on and desktop/desktop-apprail.js draws #appRail, in the view the desktop already wears. The rail is a fixed column
+ * over the left edge; hovering (or keyboard focus) widens it over the app with the names, so the app below never moves
+ * or resizes. Desks: under the top bar, the stage starts after it and the desk dock goes (the clock and buttons stay).
+ * AI apps: full height in the open-apps column's place (layouts/ai-apps/desktop-panes.js reserves its strip), the
+ * column itself hidden; the narrow window's app bar and Focus keep the view's own. */
 html[data-tweaks~="wizard/app-rail"][data-shell="desktop"][data-app-rail] { --app-rail-w: 56px; --app-rail-open: 232px; }
-html[data-tweaks~="wizard/app-rail"][data-shell="desktop"][data-app-rail] #wsList { display: none; }
-html[data-tweaks~="wizard/app-rail"][data-shell="desktop"][data-app-rail] .stage { left: var(--app-rail-w); }
+html[data-tweaks~="wizard/app-rail"][data-shell="desktop"][data-app-rail]:not([data-layout="ai-apps"]) #wsList { display: none; }
+html[data-tweaks~="wizard/app-rail"][data-shell="desktop"][data-app-rail]:not([data-layout="ai-apps"]) .stage { left: var(--app-rail-w); }
 html[data-tweaks~="wizard/app-rail"][data-shell="desktop"][data-app-rail] body.desktop-fullscreen .stage { left: 0; }
 html[data-tweaks~="wizard/app-rail"][data-shell="desktop"][data-app-rail] body.desktop-fullscreen #appRail { display: none; }
 html[data-tweaks~="wizard/app-rail"][data-shell="desktop"][data-app-rail] #appRail { position: fixed; z-index: 29; top: var(--bar-h, 34px); bottom: 0; left: 0; width: var(--app-rail-w); box-sizing: border-box; display: flex; flex-direction: column; gap: 2px; padding: 8px; overflow: hidden auto; scrollbar-width: none;
@@ -27,4 +29,12 @@ html[data-tweaks~="wizard/app-rail"][data-shell="desktop"][data-app-rail] #stage
 html[data-tweaks~="wizard/app-rail"][data-shell="desktop"][data-app-rail] #stage .wbar > .ar-lock:hover { background: var(--wz-surface-raised, rgba(255, 255, 255, .1)); }
 html[data-tweaks~="wizard/app-rail"][data-shell="desktop"][data-app-rail] #stage .wbar > .ar-lock[aria-pressed="true"] { color: var(--wz-on-accent, #fff); background: var(--wz-accent, #8b5cf6); }
 html[data-tweaks~="wizard/app-rail"][data-shell="desktop"][data-app-rail] #stage .wbar > .ar-lock svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+html[data-tweaks~="wizard/app-rail"][data-shell="desktop"][data-app-rail][data-layout="ai-apps"] #appRail { top: 0; z-index: 60; }
+html[data-tweaks~="wizard/app-rail"][data-shell="desktop"][data-app-rail][data-layout="ai-apps"]:not([data-aad-tabs="bar"]):not([data-aad-focus]) .aad-vt { display: none !important; }
+html[data-tweaks~="wizard/app-rail"][data-shell="desktop"][data-app-rail][data-layout="ai-apps"]:is([data-aad-tabs="bar"], [data-aad-focus]) #appRail { display: none; }
+html[data-tweaks~="wizard/app-rail"][data-shell="desktop"][data-app-rail][data-layout="ai-apps"] #stage :is(.aad-ptop, .aad-stop) > :is(.ar-lock, .ar-close) { display: inline-grid !important; place-items: center; flex: none; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: inherit; cursor: pointer; }
+html[data-tweaks~="wizard/app-rail"][data-shell="desktop"][data-app-rail][data-layout="ai-apps"] #stage :is(.aad-ptop, .aad-stop) > :is(.ar-lock, .ar-close):hover { background: var(--wz-surface-raised, rgba(255, 255, 255, .1)); }
+html[data-tweaks~="wizard/app-rail"][data-shell="desktop"][data-app-rail][data-layout="ai-apps"] #stage :is(.aad-ptop, .aad-stop) > .ar-lock[aria-pressed="true"] { color: var(--wz-on-accent, #fff); background: var(--wz-accent, #8b5cf6); }
+html[data-tweaks~="wizard/app-rail"][data-shell="desktop"][data-app-rail][data-layout="ai-apps"] #stage :is(.aad-ptop, .aad-stop) > :is(.ar-lock, .ar-close) svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+html[data-tweaks~="wizard/app-rail"][data-shell="desktop"][data-app-rail][data-layout="ai-apps"] #stage .aad-stop > .ar-lock { margin-left: auto; }
 @media (prefers-reduced-motion: reduce) { html[data-tweaks~="wizard/app-rail"][data-shell="desktop"][data-app-rail] #appRail, html[data-tweaks~="wizard/app-rail"][data-shell="desktop"][data-app-rail] #appRail .ar-name { transition: none; } }

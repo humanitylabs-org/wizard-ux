@@ -1508,7 +1508,7 @@
     "desktop/desktop-apprail.js": {
       "shell": "desktop",
       "classification": "adapter",
-      "reason": "Desktop shell part (wizard-ux issue 2237, switch wizard/app-rail): the collapsed app rail on the left, one app at a time on the stock desks, and a lockable two-app split view. The phone already switches one app at a time from its bottom bar."
+      "reason": "Desktop shell part (wizard-ux issue 2237, switch wizard/app-rail): the collapsed app rail on the left in place of the view's apps column (AI apps keeps its own panels, issue 2257; Desks one app per desk), and a lockable two-app split view. The phone already switches one app at a time from its bottom bar."
     },
     "desktop/desktop-boot.js": {
       "shell": "desktop",
