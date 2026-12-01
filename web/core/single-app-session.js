@@ -19,6 +19,22 @@
   win.id = 'singleApp'; win.className = 'win full'; win.dataset.win = wid;
   device.appendChild(win);
   let frame = null, app = null, detach = null, mountedURL = '', loaded = false, cut = 0, top = 0;
+  /* Same header in every app (wizard-os issue 1205, switch wizard/app-header, off by default): an app opened from its own
+   * home-screen icon gets the header a phone window gives it, the app's name at the top left and its own buttons on the
+   * right (WizAppServices paints them into this .wbar, as in a window). Its look is the switch's tweak.css. Off, Chats'
+   * own icon, or no app here: nothing is drawn. */
+  const HEAD_SWITCH = 'wizard/app-header';
+  const headOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(HEAD_SWITCH); } catch (_) { return false; } };
+  let head = null;
+  function syncHead() {
+    if (chatsMode || !headOn() || !frame?.isConnected || frame.parentNode !== win) { head?.remove(); head = null; return; }
+    if (!head || head.parentNode !== win) {
+      head = document.createElement('header'); head.className = 'wbar wapp-head';
+      head.append(document.createElement('span')); head.firstChild.className = 'wt'; win.prepend(head);
+    }
+    head.firstChild.textContent = policy.displayName(app || { id, name: '' });
+  }
+  try { new MutationObserver(syncHead).observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] }); } catch (_) {}
   const read = () => { const durable = policy.presentationRoute?.(); if (durable !== undefined) return durable; try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch (_) { return null; } };
   function toast(icon, text) { const el = document.getElementById('toast'); el.textContent = text; el.classList.add('show'); setTimeout(() => el.classList.remove('show'), 1400); }
   // Reuse the shared link/media utilities, but never their desk-placement action.
@@ -309,7 +325,7 @@
     const linked = takeLinkPath(next.url);
     frame.src = linked || (saved?.v === 1 && saved.base === next.url && policy.within(saved.href, next.url) ? saved.href : next.url);
     // Attach before frontend scripts run: shared capture/share/appearance/reading, not a nested shell.
-    win.appendChild(frame);
+    win.appendChild(frame); if (typeof syncHead === 'function') syncHead(); // (some tests run this mount on its own)
     const mountedFrame = frame;
     detach = window.WizAppServices?.attach(frame, { appId:next.id || id, path:next.url,
       openThread: (sid, opts) => chats?.openHosted(wid, frame, sid, opts) === true || slimThread(sid, opts),
