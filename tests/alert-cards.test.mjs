@@ -162,3 +162,15 @@ test('issue 2214: the classic Ready list row (chats-notes.js noteRow) is the sam
   ctx.WizCore.alertCards.on = () => false; doc.body.innerHTML = f(GROUP);
   assert.ok(doc.querySelector('.tp b')?.textContent.includes(' · ') && !doc.querySelector('.ch-acard-chip'), 'switch off: as before');
 });
+
+// Agent parity: alerts are the main agent's. A window pinned to a routed agent (host-profile, container, restricted)
+// never opens an alert thread (notifOf refuses it), so it never draws the deck; the main agent's window does.
+for (const kind of ['main', 'host-profile', 'container', 'restricted']) test(`issue 2214 parity (${kind}): the alert deck opens only in the main agent's window`, () => {
+  const agent = kind === 'main' ? '' : `parity-${kind}`;
+  const ctx = { ...sw(true), KIT: { drafts: { get: () => ({ reply: { key: 'notifications:o1' } }) } }, winAgent: w => w.agent,
+    window: { WosSkinHost: { inboxThreads: () => true }, WosBell: { item: id => FIVE.find(i => i.id === id) }, WizCanOpen: () => false } };
+  const notifOf = runRecording(`${between(drafts, '  const NOTIF_KEY = ', '\n')}\n${block(drafts, '  function notifOf(w) {')}\nthis.f = notifOf;`, ctx).f;
+  const n = notifOf({ thread: '__new__', agent });
+  if (kind === 'main') { assert.equal(n?.id, 'o1'); assert.equal(open(true, FIVE, n.item).ids, 'o1,o2,o3,o4,o5'); }
+  else assert.equal(n, null, `${kind}: no alert thread, so no deck`);
+});
