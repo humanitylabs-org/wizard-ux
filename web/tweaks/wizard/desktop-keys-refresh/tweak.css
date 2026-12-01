@@ -1,0 +1,3 @@
+/* Desktop keys refresh (wizard-ux issue 2227): the hold-left-⌥ guide's keycaps are drawn by desktop/desktop-keys.js.
+ * With a side dock its line of words (.kh-legend) has the top bar to itself: keep it on one line. */
+html[data-tweaks~="wizard/desktop-keys-refresh"][data-shell="desktop"] #keyHints .kh-legend.in-bar { max-width: calc(100vw - 16px); overflow: hidden; }

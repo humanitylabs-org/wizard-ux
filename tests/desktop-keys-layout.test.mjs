@@ -366,3 +366,107 @@ test('⌥L flips Dark / Light within the same skin, shown on the Settings gear; 
   const closed = vm.runInNewContext(`(() => { ${lineOf("const closedWins = (() => { const v = store.get('closed', []);")}\n return closedWins; })()`, { store: { get: (key, d) => (key === 'closed' ? [...kept, null, { w: {} }] : d) } });
   assert.deepEqual(closed.map(c => c.w.id), kept.slice(-12).map(c => c.w.id));
 });
+
+/* Desktop keys refresh (wizard-ux issue 2227, switch wizard/desktop-keys-refresh, off by default): one hold-left-⌥ map
+ * around the Chats + Messenger view. Browser proof (4 dock edges x Desks / Chats + Messenger x 1280 / 1440 / 1920, every
+ * key): tests/qa-desktop-keys-refresh.cjs. */
+const REFRESH = 'wizard/desktop-keys-refresh';
+const pickanySrc = readFileSync(new URL('../web/desktop/desktop-pickany.js', import.meta.url), 'utf8');
+const pinnedDoc = pinned => ({ activeElement: null, documentElement: { dataset: { pinned, tweaks: `wizard/desktop-dials wizard/chats-messenger-view ${REFRESH}` } } });
+
+test('keys refresh: a tweak package listed in the catalog, linked to its issue, off by default', () => {
+  const catalog = JSON.parse(readFileSync(new URL('../web/tweaks/catalog.json', import.meta.url), 'utf8'));
+  assert.ok(catalog.tweaks.includes(REFRESH)); assert.ok(!catalog.defaults.includes(REFRESH));
+  const m = JSON.parse(readFileSync(new URL('../web/tweaks/wizard/desktop-keys-refresh/manifest.json', import.meta.url), 'utf8'));
+  assert.deepEqual([m.id, m.area, m.issues], [REFRESH, 'desktop', ['humanitylabs-org/wizard-ux#2227']]);
+  // the shell reads the switch itself (desktop.js keysV2), from html[data-tweaks]
+  assert.match(js, /const keysV2 = \(\) => \{ try \{ return \(document\.documentElement\.dataset\.tweaks \|\| ''\)\.split\(' '\)\.includes\('wizard\/desktop-keys-refresh'\)/);
+});
+
+test('keys refresh off: every key as before (⌥L / ⌥R fold a pinned side, ⌥M ⌥E ⌥B do nothing)', () => {
+  const k = desktopKeys({ document: pinnedDoc('both') });
+  k.key('KeyL'); assert.deepEqual(k.calls.at(-1), ['twinFold', 'left'], 'dials: ⌥L folds the left side');
+  k.key('KeyR'); assert.deepEqual(k.calls.at(-1), ['twinFold', 'right']);
+  for (const code of ['KeyM', 'KeyE', 'KeyB']) { const o = desktopKeys(), e = o.key(code); assert.ok(!e.defaultPrevented, code); assert.ok(!o.names().some(n => /threadAct|openApp|twinFocus/.test(n)), code); }
+});
+
+test('keys refresh on: ⌥L is always Dark / Light and ⌥R always refresh; ⌥⇧I / ⌥⇧M fold the columns', () => {
+  for (const pinned of ['both', 'ai', 'messenger', '']) {
+    const k = desktopKeys({ keysV2: () => true, document: pinnedDoc(pinned) });
+    k.key('KeyL'); assert.deepEqual(k.calls.at(-1), ['flipLight'], 'L ' + pinned);
+    k.key('KeyR'); assert.deepEqual(k.calls.at(-1), ['reloadCurrent'], 'R ' + pinned);
+  }
+  assert.match(pickanySrc, /const pinned = !v2 && alt && \(code === 'KeyL' \|\| code === 'KeyR'\)/, 'the old remap only runs with the switch off');
+  const folds = [], k = desktopKeys({ keysV2: () => true, document: pinnedDoc('both'), twinFold: side => { folds.push(side); return true; } });
+  k.key('KeyI', { shiftKey: true }); k.key('KeyM', { shiftKey: true });
+  assert.deepEqual(folds, ['left', 'right']);
+  const none = desktopKeys({ keysV2: () => true, document: pinnedDoc(''), twinFold: () => false }); none.key('KeyI', { shiftKey: true });
+  assert.equal(none.names().at(-1), 'toast', 'no dials: a word, never another key');
+});
+
+test('keys refresh on: ⌥E archives and ⌥B snoozes the open chat; ⌥X still resolves', () => {
+  const w = { id: 'w1', app: 'chats', thread: 's1' };
+  for (const [code, act] of [['KeyE', 'done'], ['KeyB', 'snooze'], ['KeyX', 'resolve']]) {
+    const k = desktopKeys({ keysV2: () => true, focused: () => w, mainChats: x => x?.app === 'chats', winEl: () => ({ querySelector: () => ({}) }), panelHas: () => false, twinOn: () => false });
+    const e = k.key(code); assert.ok(e.defaultPrevented, code);
+    assert.deepEqual(k.calls.find(c => c[0] === 'CHATS.threadAct').slice(1, 4), ['w1', 's1', act], code);
+  }
+  // the app selector lets them (and ⌥M) through like every window key
+  assert.match(pickanySrc, /Key\[GIWFLNTVPZEBM\]/);
+});
+
+test('keys refresh on: ⌥M is the human chats column; outside the view it opens the Messenger slot app', () => {
+  const k = desktopKeys({ keysV2: () => true });
+  const e = k.key('KeyM'); assert.ok(e.defaultPrevented); assert.equal(k.names().at(-1), 'humanColumnKey');
+  // ⌥I goes to the AI chats column only while it is shown; else the chat list, as before
+  const i = desktopKeys({ keysV2: () => true, aiCol: () => ({ id: 'l1' }) }); i.key('KeyI'); assert.equal(i.names().at(-1), 'aiColumnKey');
+  const i0 = desktopKeys({ keysV2: () => true, aiCol: () => null }); i0.key('KeyI'); assert.equal(i0.names().at(-1), 'openChatsList');
+  // the real helpers (the part's own code, read here): ⌥M opens the Messenger slot app outside the view, the column in it
+  const helper = block(pickanySrc, '  function humanColumnKey() {');
+  const run = ctx => { const calls = []; runRecording(`${helper}\nthis.humanColumnKey = humanColumnKey;`, { calls, ...ctx }).humanColumnKey(); return calls.map(c => c[0]); };
+  assert.deepEqual(run({ humanCol: () => null, twinSlot: () => ({ id: 'messenger' }), log() {} }), ['openApp']);
+  assert.deepEqual(run({ humanCol: () => ({ id: 'r1' }), winEl: () => ({ querySelector: () => null }), focused: () => null, log() {} }), ['twinFocus']);
+});
+
+test('keys refresh on: the guide puts a dock chip on the side facing the screen and drops the words', () => {
+  const at = (dock, v2 = true) => {
+    const g = keysGuide({ keysV2: () => v2, rect: n => n.id === 'logo' ? { left: 700, right: 736, top: 400, bottom: 434, width: 36, height: 34, x: 700, y: 400 } : null });
+    g.document.documentElement.dataset.dock = dock; g.document.documentElement.dataset.tweaks = v2 ? REFRESH : '';
+    g.show(false);
+    const c = g.document.querySelectorAll('#keyHints .kh-chip').find(n => n.target?.id === 'logo');
+    return { x: parseInt(c.style.left), y: parseInt(c.style.top), words: g.document.querySelectorAll('#keyHints .kh-lab').length };
+  };
+  // Home measures 700..736 x 400..434; a chip is 20 x 16
+  assert.deepEqual(at('top'), { x: 708, y: 437, words: 0 }, 'top dock: below');
+  assert.deepEqual(at('bottom'), { x: 708, y: 381, words: 0 }, 'bottom dock: above');
+  assert.deepEqual(at('left'), { x: 739, y: 409, words: 0 }, 'left dock: to its right');
+  assert.deepEqual(at('right'), { x: 677, y: 409, words: 0 }, 'right dock: to its left');
+  assert.deepEqual({ ...at('left', false), words: 0 }, { x: 708, y: 437, words: 0 }, 'switch off: below, as before');
+});
+
+test('keys refresh on: the column title bars name ⌥⇧I / ⌥⇧M and ⌥F', () => {
+  const twinCode = readFileSync(new URL('../web/desktop/desktop-twin.js', import.meta.url), 'utf8');
+  const bar = v2 => {
+    const html = { dataset: { tweaks: 'wizard/desktop-dials wizard/chats-messenger-view', deskView: 'chats-messenger', pinned: 'both' }, toggleAttribute() {} };
+    const stage = { clientWidth: 1388, style: { setProperty() {}, removeProperty() {} }, querySelector: () => null, appendChild: n => n, addEventListener() {} };
+    const ctx = { window: { WizCore: {} }, document: { documentElement: html, activeElement: null, getElementById: () => null, createElement: () => ({}), querySelector: () => null }, MutationObserver: class { observe() {} }, localStorage: { getItem: () => null, setItem() {} }, setTimeout: () => 0, requestAnimationFrame: () => 0 };
+    vm.createContext(ctx); vm.runInContext(twinCode, ctx);
+    const APP = { messenger: { id: 'messenger', kind: 'wizard', name: 'Messenger', url: '/messenger/' } }, twin = { left: null, right: 'r1', open: { left: false, right: true }, full: '', fold: { left: false, right: false } };
+    const part = ctx.window.WizCore.desktopParts.twin({ $$: () => [], APP, APPS: [APP.messenger], appOf: () => APP.messenger, CHATS: {}, desktopVars: { W: { r1: { id: 'r1', app: 'frame', appId: 'messenger' } } }, esc: String, ico: () => '', mountWin: () => ({}), render() {}, save() {}, stage, toast() {}, twin, twinOn: () => true, twinSides: () => ['left', 'right'], uid: () => 'x', winTitle: () => 'Messenger', keysV2: () => v2 });
+    return part.twinBar({ id: 'r1', app: 'frame', appId: 'messenger' }, APP.messenger);
+  };
+  assert.match(bar(false), /aria-keyshortcuts="Alt\+R"/); assert.doesNotMatch(bar(false), /Alt\+F/);
+  assert.match(bar(true), /aria-keyshortcuts="Alt\+Shift\+M"/); assert.match(bar(true), /title="Fold \(⌥⇧M\)"/); assert.match(bar(true), /aria-keyshortcuts="Alt\+F"/);
+});
+
+test('keys refresh on: ⌥[ ] step the AI chats column, this desk, then the human chats column, by screen position', () => {
+  const steps = readFileSync(new URL('../web/desktop/desktop-steps.js', import.meta.url), 'utf8');
+  const code = block(steps, '  function deskStops(');
+  const at = { l: 10, a: 500, b: 900, r: 1300 };
+  const el = id => ({ id, hidden: false, classList: { contains: () => false }, getBoundingClientRect: () => ({ left: at[id], width: 100, top: 0, height: 100 }) });
+  const run = (v2, homeOpen = false) => runRecording(`${between(steps, '  const colStop = ', ';\n')};\nconst twoSides = () => false;\n${code}\nthis.deskStops = deskStops;`,
+    { keysV2: () => v2, twin: { left: 'l', right: 'r', full: '' }, twinShown: () => true, winEl: el, desktopVars: { homeOpen, cur: 0, ws: [{ wins: ['b', 'a'] }], W: {} } }).deskStops().map(s => String(s[0])).join(' ');
+  assert.equal(run(true), 'l a b r');
+  assert.equal(run(false), 'a b', 'off: the desk only, as before');
+  assert.equal(run(true, true), 'l r', 'Home in the middle: the two columns');
+});
