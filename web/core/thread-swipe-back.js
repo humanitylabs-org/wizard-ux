@@ -83,6 +83,12 @@ import { engages, commits, COMMIT_PX } from './swipe-intent.js';
     // Always the list the finger is on: a shell can hold several Chats windows (main and routed agents, other desks).
     const listState = t => {
       const list = t && t.closest ? t.closest('.ch-list') : null; if (!list) return null;
+      // The AI chats pill bar (wizard-ux issue 2235): Inbox, Sent, Archived side by side; the way (dir) is the finger's.
+      const pbar = list.querySelector(':scope > .ch-pdock > .ch-pbar');
+      if (pbar) {
+        const pills = Array.from(pbar.querySelectorAll('[data-chpill]')), i = pills.findIndex(b => b.getAttribute('aria-selected') === 'true');
+        if (i >= 0) return { mode: 'pills', list, tabs: pbar, pills, i, page: pills[i].dataset.chpill, to: '', dir: 0, th: list.querySelector(':scope > .ch-scroll') };
+      }
       if (list.querySelector('.ch-chan-h [data-chchanback]') || list.querySelector('[data-chfeedtitle]')) return { mode: 'feed', list, th: list, dir: 1 };
       const tabs = list.querySelector('.ch-chan-tabs .ch-rdy-bar'), on = tabs && tabs.querySelector('[data-chview][aria-pressed="true"]');
       if (!on) return null;
@@ -93,6 +99,7 @@ import { engages, commits, COMMIT_PX } from './swipe-intent.js';
     // The header tabs follow the finger: past the commit distance they show where a release lands.
     const preview = (s, want) => {
       if (!s.tabs || !!s.shown === want) return; s.shown = want;
+      if (s.mode === 'pills') { for (const b of s.pills) b.classList.toggle('on', b.dataset.chpill === (want ? s.to : s.page)); return; }
       for (const b of s.tabs.querySelectorAll('[data-chview]')) b.classList.toggle('on', b.dataset.chview === (want ? s.to : s.page));
     };
     const bind = (root, how) => {
@@ -117,7 +124,11 @@ import { engages, commits, COMMIT_PX } from './swipe-intent.js';
       api.listen(root, 'touchmove', e => {
         if (!sw) return;
         // d: travel the way this swipe may go (right for Back; toward the other page on the home).
-        const t = e.touches[0], raw = t.clientX - sw.x, d = raw * sw.dir, dy = Math.abs(t.clientY - sw.y);
+        const t = e.touches[0], raw = t.clientX - sw.x, dy = Math.abs(t.clientY - sw.y);
+        // The pill bar: a finger going left steps to the next list (Inbox -> Sent -> Archived), right to the one before;
+        // nothing lies past either end, so that way never engages.
+        if (sw.mode === 'pills' && !sw.on) { sw.dir = raw < 0 ? -1 : 1; sw.to = sw.pills[sw.i - sw.dir]?.dataset.chpill || ''; if (!sw.to) { if (engages(Math.abs(raw), dy)) sw = null; return; } }
+        const d = raw * sw.dir;
         if (!sw.on) {
           if (dy > 36 && dy > Math.abs(raw)) { sw = null; return; }
           if (!engages(d, dy)) return;
@@ -132,7 +143,7 @@ import { engages, commits, COMMIT_PX } from './swipe-intent.js';
         api.frame(() => {
           if (!s.on || s.done) return;
           s.th.style.transform = `translateX(${s.dir * Math.max(0, Math.min(s.dx, s.mode === 'page' ? 160 : 140)) * .5}px)`; s.th.style.opacity = String(1 - Math.max(0, Math.min(s.dx, 160)) / 500);
-          if (s.mode === 'page') preview(s, s.dx > COMMIT_PX);
+          if (s.mode === 'page' || s.mode === 'pills') preview(s, s.dx > COMMIT_PX);
         });
       }, { passive: true });
       const end = e => {
@@ -147,7 +158,18 @@ import { engages, commits, COMMIT_PX } from './swipe-intent.js';
           slideIn(body, -s.dir);
           return;
         }
-        if (s.mode === 'page') preview(s, false);
+        if (s.mode === 'pills' && go) {
+          // The pill's own tap switches the list (the pill follows in the repaint); Inbox and Sent slide in from the side
+          // they lie on (Archived is a deeper view: its step already slides it).
+          s.th.style.transition = 'none'; s.th.style.transform = ''; s.th.style.opacity = '';
+          s.tabs.querySelector(`[data-chpill="${s.to}"]`)?.click();
+          if (s.to === 'archived' || s.page === 'archived') return;
+          const body = s.list.isConnected !== false ? s.list.querySelector(':scope > .ch-scroll') : s.win.querySelector('.ch-list > .ch-scroll'); if (!body) return;
+          slideIn(body, -s.dir);
+          return;
+        }
+        if (s.mode === 'page' || s.mode === 'pills') preview(s, false);
+        if (s.mode === 'pills') { if (s.on) { reset(s.th); api.frame(() => reset(s.th)); } return; } // never Back
         if (go && s.on) {
           // Back: the leaving view stays where the finger put it; the repaint swaps it for the
           // previous view, which slides in from the left (step). A view that is still on screen afterwards (Back did

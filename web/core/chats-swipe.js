@@ -87,8 +87,10 @@ window.WizCore.chatsParts.swipe = function ({ ACT, addFiles, BOOM, ch, CH, chanS
       // A touch on another row (or the open one) first closes an open swipe, like Gmail.
       const wasOpen = chatVars.swipeOpen && chatVars.swipeOpen.wrap === wrap;
       if (chatVars.swipeOpen && !wasOpen) closeSwipe();
-      const swipe = !!row.dataset.chopen && e.pointerType !== 'mouse' && ownerSwipe();
-      chatVars.lp = { row, wrap, wid, sid: row.dataset.chopen, nid: row.dataset.chnotif, swipe, page: e.pointerType === 'touch' && !!row.dataset.chchan && !!row.closest('.ch-list')?.querySelector('.ch-chan-tabs [data-chview]'), base: swipe && wasOpen ? -SWIPE_W : 0, pid: e.pointerId, pointerId: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, moved: false, t: setTimeout(() => { if (!chatVars.lp || chatVars.lp.moved || window.WosSkinHost?.claimed(chatVars.lp.pid)) return; chatVars.lpUntil = Date.now() + 700; if (chatVars.swipeOpen) closeSwipe(true); chatVars.lpHeld = chatVars.lp.pid; rowMenu(chatVars.lp.wid, chatVars.lp.row); chatVars.lp = null; }, 480) };
+      // The AI chats pill bar (wizard-ux issue 2235): its lists' rows have no swipe; a sideways touch is the list's step.
+      const pills = !!row.closest('.ch-list.ch-pills');
+      const swipe = !!row.dataset.chopen && e.pointerType !== 'mouse' && ownerSwipe() && !pills;
+      chatVars.lp = { row, wrap, wid, sid: row.dataset.chopen, nid: row.dataset.chnotif, swipe, page: (e.pointerType === 'touch' && !!row.dataset.chchan && !!row.closest('.ch-list')?.querySelector('.ch-chan-tabs [data-chview]')) || pills, base: swipe && wasOpen ? -SWIPE_W : 0, pid: e.pointerId, pointerId: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, moved: false, t: setTimeout(() => { if (!chatVars.lp || chatVars.lp.moved || window.WosSkinHost?.claimed(chatVars.lp.pid)) return; chatVars.lpUntil = Date.now() + 700; if (chatVars.swipeOpen) closeSwipe(true); chatVars.lpHeld = chatVars.lp.pid; rowMenu(chatVars.lp.wid, chatVars.lp.row); chatVars.lp = null; }, 480) };
     });
     root.addEventListener('pointermove', e => {
       if (!chatVars.lp) return;
