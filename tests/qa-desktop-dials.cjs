@@ -23,17 +23,18 @@ body.open #list{display:none}body.open #thread{display:block}@media (min-width:7
 <div id="thread"><button id="back">Back</button><h3 id="who">Pick a chat</h3></div>
 <script>for(const r of document.querySelectorAll('.row'))r.onclick=()=>{document.body.classList.add('open');who.textContent=r.dataset.t};back.onclick=()=>document.body.classList.remove('open');</script></body></html>`;
 const NOTES = '<!doctype html><html><head><title>Notes</title></head><body style="margin:0;font:15px system-ui;background:#fdf6e3"><h3 id="page">Notes</h3><script>page.textContent = "Notes " + location.pathname</script></body></html>';
-async function boot(browser, { view, on, cm = false, dials = null, mac = false, width = 1440, height = 900 }) {
+async function boot(browser, { view, on, cm = false, dials = null, mac = false, width = 1440, height = 900, more = {}, init = null }) {
   const context = await browser.newContext({ viewport: { width, height }, serviceWorkers: 'block' });
   const entry = { errors: [], refused: [] };
   await context.routeWebSocket('**/*', w => w.close());
-  const mix = { 'wizard/desktop-chats': true, ...(on ? { 'wizard/desktop-dials': true } : {}) };
+  const mix = { 'wizard/desktop-chats': true, ...(on ? { 'wizard/desktop-dials': true } : {}), ...more };
   await context.addInitScript(({ view, mix, cm, dials, mac }) => {
     if (window !== top) return;
     if (sessionStorage.getItem('qaBoot')) return; sessionStorage.setItem('qaBoot', '1');
     for (const [k, v] of Object.entries({ 'wos.shell': 'desktop', 'wux.shell': 'desktop', 'wos.desktop-view.v1': view, 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.welcome.v1': 'done', 'wos.skin': 'nebula',
       'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix, views: { desktop: view === 'ai-apps' ? 'miguel/ai-apps' : '' } }), ...(cm ? { 'wos.desktop-view.cm.v1': '1' } : {}), ...(dials ? { 'wos.desktop-dials.v1': JSON.stringify(dials) } : {}) })) localStorage.setItem(k, v);
   }, { view, mix, cm, dials, mac });
+  if (init) await context.addInitScript(init);
   await context.route('**/*', async r => {
     const q = r.request(), u = new URL(q.url()), method = q.method(), p = u.pathname;
     if (u.origin !== origin) { entry.refused.push(q.url()); return r.abort(); }

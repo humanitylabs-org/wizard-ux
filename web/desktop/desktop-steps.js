@@ -197,15 +197,17 @@ window.WizCore.desktopParts.steps = function ({ $, $$, ago, APP, appOf, APPS, C,
     // Away from the top only the app icons (.bar-l) are the dock; the top bar stays put (try-wizard issue 211).
     const free = t => !t.closest?.('button, a, input, textarea, select, #voicePill, [data-slot] > *') && (dials()?.dock === 'top' || !!t.closest?.('.bar-l'));
     const moveDock = dock => { void window.WosExperience.setDials({ dock }); };
+    // One dock place (wizard-ux issue 2228, switch wizard/centre-dock: dials().docks is ['top']): no menu, no drag.
+    const movable = () => (dials()?.docks?.length || 0) > 1;
     bar.addEventListener('contextmenu', e => {
-      const d = dials(); if (!d || !free(e.target)) return;
+      const d = dials(); if (!d || !movable() || !free(e.target)) return;
       e.preventDefault();
       window.WosContextMenu.open({ anchor: bar, x: e.clientX, y: e.clientY, label: 'Move the dock to', items: d.docks.filter(v => v !== d.dock).map(v => ({ label: `Move to ${NAMES[v].toLowerCase()}`, action: () => moveDock(v) })) });
     });
     const edgeAt = (x, y) => { const w = innerWidth || 1, h = innerHeight || 1, dist = { top: y / h, bottom: (h - y) / h, left: x / w, right: (w - x) / w }; return Object.keys(dist).sort((a, b) => dist[a] - dist[b])[0]; };
     let dd = null;
     bar.addEventListener('pointerdown', e => {
-      if (e.button !== 0 || !dials() || !free(e.target)) return;
+      if (e.button !== 0 || !dials() || !movable() || !free(e.target)) return;
       dd = { id: e.pointerId, x: e.clientX, y: e.clientY, on: false };
     });
     addEventListener('pointermove', e => {
