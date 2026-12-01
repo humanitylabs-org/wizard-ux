@@ -713,7 +713,15 @@ export default function setup(api) {
   // Subtitles describe this Wizard only; on a managed workspace they stay quiet (its facts live on that Wizard).
   const mine = fn => () => managedOf(S.ws) ? '' : fn();
   api.settings?.section('map', 'overview', secMap, { subtitle: mine(() => { const n = openOnes().length; return n ? `${n} open${S.devFresh ? '' : ' (last reading)'}` : ''; }) });
-  api.settings?.section('ai', 'ai', secAI, { subtitle: mine(fuelText) });
+  // Home's AI card (Home cards, wizard-ux issue 2216) shows this same meter: one reading, never a second calculation.
+  const fuelCard = () => {
+    const g = gauge(), all = subs();
+    if (!g) return { val: '', sub: all.length ? 'AI usage not read yet' : 'No AI account signed in yet' };
+    const names = g.names.length > 2 ? g.names.slice(0, -1).join(', ') + ' and ' + g.names.at(-1) : g.names.join(' and ');
+    return { val: g.money ? `${g.money} left` : `${g.left}% left`, meter: g.left, stale: aiStale(),
+      sub: `${g.money ? `${g.money} left` : `${g.left}% left`} (${g.n > 1 ? 'combines ' : ''}${names}${g.custom ? '' : g.def ? ', your default AI' : ''})${aiStale() ? ' · last reading' : ''}` };
+  };
+  api.settings?.section('ai', 'ai', secAI, { subtitle: mine(fuelText), card: fuelCard });
   api.settings?.section('net', 'network', secNet, { subtitle: mine(() => { const n = openOnes().length; return n ? `${n} open to internet${S.devFresh ? '' : ' (last reading)'}` : ''; }) });
   api.settings?.section('store', 'storage', secStore, { subtitle: mine(() => { const st = storage(); return st?.age != null ? `${agoS(st.age)} ago${S.backupRead === 'ok' ? '' : ' (last reading)'}` : ''; }) });
   // Esc reaches the menu through the shell's Back order (api.back above), before anything underneath.
