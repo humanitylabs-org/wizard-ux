@@ -1,0 +1,68 @@
+/* Orb in every app (wizard-ux issue 2273, switch wizard/app-chats, off by default). core/app-chats.js draws these only
+ * while the switch is on. Appearance v1 tokens, so a skin change repaints them; panels over the app are opaque. */
+/* The app's chats button: the rightmost slot of the app's header (wizard-os#1205), a 44 px target, with its badge. */
+html[data-tweaks~="wizard/app-chats"]:not([data-shell="desktop"]) :is(.win.app-frame, #singleApp) > .wbar > .wapp-chats:not(#_) {
+  position: relative; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; min-width: 44px; height: 44px;
+  margin-left: auto; padding: 0; border: 0; border-radius: 22px; background: transparent; color: var(--wz-text-secondary, var(--ink-2)); cursor: pointer;
+}
+html[data-tweaks~="wizard/app-chats"]:not([data-shell="desktop"]) :is(.win.app-frame, #singleApp) > .wbar > .wtools ~ .wapp-chats:not(#_) { margin-left: 0; }
+html[data-tweaks~="wizard/app-chats"] .wapp-chats svg:not(#_) { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+html[data-tweaks~="wizard/app-chats"] .wapp-chats.has-new:not(#_) { color: var(--wz-text, var(--ink)); }
+html[data-tweaks~="wizard/app-chats"] .wapp-chats-badge:not(#_) {
+  position: absolute; top: 6px; right: 4px; min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box; border-radius: 8px;
+  background: var(--wz-accent, #8f63ff); color: var(--wz-on-accent, #fff); font: 700 10px/16px var(--wz-font-ui, inherit); font-style: normal; text-align: center;
+}
+html[data-tweaks~="wizard/app-chats"] .wapp-chats-badge[hidden]:not(#_) { display: none; }
+/* The right edge: a thin strip over the app that takes the swipe in (taps a few px from the edge stay the app's). */
+html[data-tweaks~="wizard/app-chats"] .wapp-chats-edge:not(#_) { position: absolute; top: 0; right: 0; bottom: 0; width: 14px; z-index: 4; touch-action: pan-y; }
+html[data-tweaks~="wizard/app-chats"] .win.full .wapp-chats-edge:not(#_) { display: none; }
+/* The panel slides over the app from the right; fully opaque (standing rule, 28 Oct 2026). */
+html[data-tweaks~="wizard/app-chats"] .wapp-chats-panel:not(#_) {
+  position: absolute; inset: 0; z-index: 7; display: flex; flex-direction: column; min-height: 0;
+  background: var(--wz-base, var(--base, #15151d)); color: var(--wz-text, var(--ink)); font-family: var(--wz-font-ui, inherit);
+  transform: translateX(100%); transition: transform var(--wz-motion-medium, 240ms) var(--wz-ease, ease); box-shadow: -12px 0 32px rgba(0, 0, 0, .28);
+  touch-action: pan-y;
+}
+html[data-tweaks~="wizard/app-chats"] .wapp-chats-panel.open:not(#_) { transform: none; }
+html[data-tweaks~="wizard/app-chats"] .wapp-chats-head:not(#_) { display: flex; align-items: center; gap: 4px; height: 52px; flex: 0 0 52px; padding: 0 6px 0 16px; box-sizing: border-box; border-bottom: 1px solid var(--wz-border, rgba(255, 255, 255, .1)); }
+html[data-tweaks~="wizard/app-chats"] .wapp-chats-title:not(#_) { flex: 1 1 auto; min-width: 0; font: 700 var(--wz-text-lg, 18px)/1.3 var(--wz-font-ui, inherit); color: var(--wz-text-heading, var(--wz-text)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html[data-tweaks~="wizard/app-chats"] .wapp-chats-head button:not(#_) {
+  display: inline-flex; align-items: center; gap: 6px; min-width: 44px; height: 44px; padding: 0 10px; border: 0; border-radius: 22px;
+  background: transparent; color: var(--wz-text-secondary, var(--ink-2)); font: 600 var(--wz-text-sm, 14px)/1 var(--wz-font-ui, inherit); cursor: pointer; justify-content: center;
+}
+html[data-tweaks~="wizard/app-chats"] .wapp-chats-head .wapp-chats-new:not(#_) { background: var(--wz-accent-soft, rgba(143, 99, 255, .18)); color: var(--wz-text, var(--ink)); }
+html[data-tweaks~="wizard/app-chats"] .wapp-chats-head svg:not(#_) { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+html[data-tweaks~="wizard/app-chats"] .wapp-chats-list:not(#_) { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 6px 0 24px; overscroll-behavior: contain; touch-action: pan-y; }
+html[data-tweaks~="wizard/app-chats"] .wapp-chats-row:not(#_) {
+  position: relative; display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; width: 100%; box-sizing: border-box; padding: 12px 28px 12px 16px;
+  border: 0; border-bottom: 1px solid var(--wz-border, rgba(255, 255, 255, .08)); background: transparent; color: inherit; text-align: left; cursor: pointer; font-family: inherit;
+}
+html[data-tweaks~="wizard/app-chats"] .wapp-chats-row-t:not(#_) { font: 600 var(--wz-text-md, 16px)/1.35 var(--wz-font-ui, inherit); color: var(--wz-text, var(--ink)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+html[data-tweaks~="wizard/app-chats"] .wapp-chats-row time:not(#_) { font: 400 var(--wz-text-sm, 13px)/1.35 var(--wz-font-ui, inherit); color: var(--wz-text-muted, var(--ink-3)); }
+html[data-tweaks~="wizard/app-chats"] .wapp-chats-row-p:not(#_) { grid-column: 1 / -1; font: 400 var(--wz-text-sm, 14px)/1.4 var(--wz-font-ui, inherit); color: var(--wz-text-secondary, var(--ink-2)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+html[data-tweaks~="wizard/app-chats"] .wapp-chats-row.new .wapp-chats-row-t:not(#_) { font-weight: 700; }
+html[data-tweaks~="wizard/app-chats"] .wapp-chats-dot:not(#_) { position: absolute; right: 12px; top: 50%; width: 8px; height: 8px; margin-top: -4px; border-radius: 4px; background: var(--wz-accent, #8f63ff); }
+html[data-tweaks~="wizard/app-chats"] .wapp-chats-empty:not(#_) { margin: 24px 16px; color: var(--wz-text-secondary, var(--ink-2)); font: 400 var(--wz-text-md, 15px)/1.5 var(--wz-font-ui, inherit); }
+/* The one-time tip, at the right edge it points at, just under the header (clear of the app's own bottom buttons).
+ * Floating panels that carry text are fully opaque (standing rule, 28 Oct 2026): the raised tint over the base colour. */
+html[data-tweaks~="wizard/app-chats"] .wapp-chats-tip:not(#_) {
+  position: absolute; right: 18px; top: 56px; z-index: 6; max-width: calc(100% - 48px); padding: 10px 14px; border-radius: var(--wz-radius, 14px);
+  background: linear-gradient(var(--wz-surface-raised, transparent), var(--wz-surface-raised, transparent)), var(--wz-base, var(--base, #15151d)); border: 1px solid var(--wz-border, transparent);
+  color: var(--wz-text, var(--ink)); font: 500 var(--wz-text-sm, 14px)/1.35 var(--wz-font-ui, inherit);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .35); transition: opacity 400ms;
+}
+html[data-tweaks~="wizard/app-chats"] .wapp-chats-tip.gone:not(#_) { opacity: 0; }
+/* Long press in an app: where this take goes instead (AI chats, other agents), a row above the orb. */
+html[data-tweaks~="wizard/app-chats"] .wapp-route:not(#_) {
+  position: fixed; left: 50%; z-index: 60; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; width: max-content; max-width: calc(100vw - 24px);
+  padding: 10px; box-sizing: border-box; border-radius: 22px; transform: translate(-50%, 8px); opacity: 0; transition: opacity 160ms, transform 160ms;
+  background: linear-gradient(var(--wz-surface-raised, transparent), var(--wz-surface-raised, transparent)), var(--wz-base, var(--base, #15151d)); border: 1px solid var(--wz-border, transparent);
+  color: var(--wz-text, var(--ink)); box-shadow: 0 10px 30px rgba(0, 0, 0, .4); font-family: var(--wz-font-ui, inherit);
+}
+html[data-tweaks~="wizard/app-chats"] .wapp-route.open:not(#_) { transform: translate(-50%, 0); opacity: 1; }
+html[data-tweaks~="wizard/app-chats"] .wapp-route-say:not(#_) { flex: 1 0 100%; text-align: center; font: 500 var(--wz-text-sm, 13px)/1.3 var(--wz-font-ui, inherit); color: var(--wz-text-secondary, var(--ink-2)); }
+html[data-tweaks~="wizard/app-chats"] .wapp-route-t:not(#_) {
+  min-height: 44px; padding: 0 16px; border: 1px solid var(--wz-border, rgba(255, 255, 255, .14)); border-radius: 22px; background: var(--wz-surface, transparent);
+  color: var(--wz-text, var(--ink)); font: 600 var(--wz-text-md, 15px)/1 var(--wz-font-ui, inherit);
+}
+html[data-tweaks~="wizard/app-chats"] .wapp-route-t.on:not(#_) { background: var(--wz-accent, #8f63ff); border-color: var(--wz-accent, #8f63ff); color: var(--wz-on-accent, #fff); }

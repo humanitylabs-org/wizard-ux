@@ -65,7 +65,7 @@
     ['x', 'core/app-voice.js'], ['x', 'core/tour.js'], ['x', 'core/commands.js'], ['x', 'core/features.js'],
     ['x', 'core/capture-tools.js'], ['x', 'core/bound-view.js'], ['x', 'core/home-screen-apps.js'], ['e', 'core/offline-kit.js'],
     ['e', 'core/single-app-session.js'], ['s', 'core/setup-launch.js'], ['s', 'core/welcome.js'], ['x', 'core/device-port.js'],
-    ['x', 'core/device-recording.js'], ['x', 'core/device-orb.js'], ['s', 'core/orb-switcher.js'],
+    ['x', 'core/device-recording.js'], ['x', 'core/device-orb.js'], ['s', 'core/orb-switcher.js'], ['x', 'core/app-chats.js'],
     ['s', 'app-agentorb.js'], ['s', 'app-arc.js'], ['s', 'app-back.js'], ['s', 'app-boot.js'], ['s', 'app-bound.js'],
     ['s', 'app-cards.js'], ['s', 'app-choice.js'], ['s', 'app-deskbar.js'], ['s', 'app-desks.js'],
     ['s', 'app-deskset.js'], ['s', 'app-dictation.js'], ['s', 'app-frame.js'], ['s', 'app-home.js'],

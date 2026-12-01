@@ -924,6 +924,7 @@
       instructions: viewContext(sv?.id, 'voice', snap), source: 'orb', wid: rt?.wid || sv?.id || '' });
     V.custodyCapture = null;
     snap.custodyId = it.id; snap.audio = audio;
+    if (snap.appChat && it.kind === 'new') window.WosAppChats?.tag(it.sessionId, snap.appChat); // that app's chat (issue 2273)
     if(V.meetingLoan){if(!it.durable){setVoice('paused');toast('!','Save failed · original retained here; meeting remains paused');return;}await returnMeeting({status:'captured',voiceTakeId:nid||it.id,deliveryKey:it.id});}
     snap.seal?.done(it);
     // A tap take with a fixed destination is the outbox's from here: Reload no longer waits for upload + transcription.
@@ -1038,7 +1039,10 @@
     const app = APP[W[fid]?.appId];
     const conversation = CHATS.isHosted(fid) ? null : capability ? capability.pin(winEl(fid)?.querySelector('iframe'), app?.id)
       : app?.receives_voice_input === true ? { appId: app.id, token: 'unavailable', label: app.name } : null;
-    return { id: fid, desk: idx, view, screen, conversation, others: d.wins.filter(x => x !== fid).map(nameOf) };
+    // Orb in every app (wizard-ux issue 2273, switch wizard/app-chats): a take in front of an app that takes no voice of
+    // its own is that app's new chat (core/app-chats.js tags it and lists it in the app).
+    const appChat = !conversation && view?.kind === 'app' && !view.mode && !W[fid]?.from && view.appId && window.WosAppChats?.on() ? view.appId : '';
+    return { id: fid, desk: idx, view, screen, conversation, others: d.wins.filter(x => x !== fid).map(nameOf), ...(appChat ? { appChat } : {}) };
   }
   /* Where a take goes: review mode, the view in front, commands and new requests; app-routing.js. */
   const { dumpTake, execute, generalTarget, handleText, localParse, NOMATCH_MS, orbWrap, pinSpace, sendReview, snapAgentName, toAgent, viewContext, voiceDestination } = window.WizCore.appParts.routing({ $, APP, appAt, appByName, APPS, appVars, CHATS, clearDesk, clip, closeSheets, closeWin, device, esc, findApp, finishVoice, focusWin, goDesk, HOME, hostedOpenable, isPill, LIVE, loadThread, mainChats, moveWin, openApp, openSearch, openSettings, openSheet, OUTBOX, quickSearch, refreshHome, renderDots, renderMoons, searchUrl, sendChat, sendSnap, setFull, setVoice, startVoice, takeFiles, toast, tourEv, tx, txHide, txPill, txShow, V, vib, winEl, withSealFiles });
@@ -1057,7 +1061,8 @@
     device.classList.toggle('app-voice-input', active && !!label);
     voiceDestination.textContent = label ? 'To: ' + label + ' · tap to send'
       : V.snap?.general ? 'Talking to ' + snapAgentName(V.snap) + ' · tap to send'
-      : V.kind === 'command' ? 'Command · release to run · slide up for ' + window.WizConfig.agent() : 'Listening · tap to send';
+      : V.kind === 'command' ? 'Command · release to run · slide up for ' + window.WizConfig.agent()
+      : V.snap?.appChat ? 'To ' + (APP[V.snap.appChat]?.name || V.snap.appChat) + ' · tap to send' : 'Listening · tap to send'; // an app's chat (issue 2273)
     if (active) $('#orbWrap').setAttribute('aria-label', voiceDestination.textContent);
     generalTarget.hidden = V.state !== 'command';
     generalTarget.classList.toggle('hold-target', V.state === 'command');

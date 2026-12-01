@@ -1,0 +1,343 @@
+'use strict';
+// Orb in every app (wizard-ux issue 2273, switch wizard/app-chats, off by default). Real phone shell in headless
+// Chromium (fake microphone) on synthetic routes only (never a live API); two made-up apps, "Calendar" and "Notes".
+// QA_STAGE=baseline only records what a tap on the orb in an app does today (switch off). The full run (default) checks,
+// in two skins at 390 px: a tap on the orb in an app sends a new chat tagged with that app (no background-task offer),
+// the reply lists in that app's chat list, opened by the header button and by a swipe in from the right edge, a long
+// press routes a take to AI chats, AI chats' Inbox still lists the app's chat, the badge, the one-time tip, and the same
+// app opened from its own home-screen icon showing the orb bottom right clear of the app's own button. Switch off:
+// nothing new is drawn and a tap behaves as before.
+// QA_OUT=<dir> saves screenshots; QA_SKINS=nebula,grove picks skins (the second also wears wizard/app-header); QA_WIDTH=412
+// for other phone widths; QA_WEB=<web dir> tries another build.
+const { chromium } = require('../tools/qa-playwright.cjs');
+const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
+const fs = require('fs'), path = require('path'), assert = require('assert/strict');
+const web = path.resolve(process.env.QA_WEB || path.join(__dirname, '..', 'web')), out = process.env.QA_OUT || '';
+const STAGE = process.env.QA_STAGE || 'full';
+const ORIGIN = 'https://app-orb-2273.test', SWITCH = 'wizard/app-chats', PREFIX = '/wizard-os-home/';
+const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/json' };
+const CAL = { id: 'qa-calendar', name: 'Calendar', url: '/qa-calendar/' }, NOTES = { id: 'qa-notes', name: 'Notes', url: '/qa-notes/' };
+const APPS = [CAL, NOTES].map(a => ({ ...a, kind: 'app', source: 'apps.json' }));
+// A made-up app with its own primary button at the bottom right (like Recorder's record button).
+const page = name => `<!doctype html><html><head><meta name=viewport content="width=device-width,initial-scale=1"><title>${name}</title>
+<link rel=stylesheet href="/wizard-os-home/kit/wizard-tokens.css"><link rel=stylesheet href="/wizard-os-home/kit/wizard-ui.css">
+<script src="/wizard-os-home/core/app-client.js"></script></head><body><main class="wz-app"><div class="wz-scroll"><ul class="wz-list">
+<li><button class="wz-row"><span class="wz-main"><b>Dentist, Tuesday 9:00</b><small>Made-up data</small></span></button></li>
+<li><button class="wz-row"><span class="wz-main"><b>Lunch with Ana, Friday</b><small>Made-up data</small></span></button></li></ul></div>
+<button id="primary" class="wz-fab" style="position:fixed;right:16px;bottom:16px;width:56px;height:56px;border-radius:28px">+</button></main></body></html>`;
+const now = Date.now(), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms));
+const waitFor = async (ok, ms) => { const end = Date.now() + ms; while (!ok() && Date.now() < end) await nap(150); };
+const SAID = 'Add a dentist appointment next Tuesday at nine';
+const row = (id, title, at, preview, extra = {}) => ({ id, title, runtime: 'direct', status: 'completed', updated_at: iso(at), updatedAt: iso(at), last_active: at / 1000, message_count: 2, messageCount: 2, preview, ...extra });
+const BASE = [row('qa-chat-1', 'Weekend plans', now - 20 * 6e4, 'A walk by the river.')];
+// A main agent plus a host-profile, container and restricted agent (the long press offers each; their chats are theirs).
+const AGENTS = [{ id: 'hermes', label: 'Archimedes', harness: 'hermes', privacy: 'standard', is_default: true, status: 'running', appearance: { glyph: 'a', hue: 260 }, model: { provider: 'openai-codex', model: 'synthetic-hotkeys' } }];
+for (const [id, label] of [['host', 'Host ops'], ['container', 'Box'], ['restricted', 'Locked']]) AGENTS.push({ id, label, harness: 'hermes', privacy: 'standard', status: 'running', appearance: { glyph: id[0], hue: 120 }, model: { provider: 'openai-codex', model: 'synthetic-hotkeys' } });
+
+async function context(b, { skin, on, entry, phone = true, extra = [] }) {
+  const ctx = await b.newContext({ viewport: { width: +(process.env.QA_WIDTH || 390), height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2, serviceWorkers: 'block', permissions: ['microphone'],
+    userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' });
+  await ctx.routeWebSocket('**/*', w => w.close());
+  await ctx.addInitScript(([skin, on, SWITCH, extra]) => {
+    if (window !== top) return;
+    if (sessionStorage.getItem('qaBoot')) return; sessionStorage.setItem('qaBoot', '1');
+    const mix = on ? Object.fromEntries([SWITCH, ...extra].map(id => [id, true])) : {};
+    for (const [k, v] of Object.entries({ 'wux.shell': 'phone', 'wos.shell': 'phone', 'wos.skin': skin, 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.tour.done': '1', 'wos.welcome.v1': 'done',
+      'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix }), 'wos.tweaks.expect': JSON.stringify(Object.keys(mix)) })) localStorage.setItem(k, v);
+  }, [skin, on, SWITCH, extra]);
+  await ctx.route('**/*', async r => {
+    const q = r.request(), u = new URL(q.url()), method = q.method(), p = u.pathname;
+    if (u.origin !== ORIGIN) return r.abort();
+    const json = body => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+    for (const a of [CAL, NOTES]) if (p.startsWith(a.url)) {
+      if (p.slice(a.url.length).startsWith('api/')) return json({});
+      return r.fulfill({ status: 200, contentType: 'text/html', body: page(a.name) });
+    }
+    if (!['GET', 'HEAD'].includes(method)) {
+      const body = (() => { try { return q.postDataJSON() || {}; } catch (_) { return {}; } })();
+      entry.writes.push({ method, path: p });
+      if (method === 'PUT' && p === '/wizard/thread-seen') return json({ ok: true, state: body });
+      if (/ui-preferences/.test(p)) return json({});
+      if (method === 'POST' && p === '/wizard/files/upload') return json({ file: { id: 'qa-up-' + entry.writes.length, filename: 'voice.webm', mime: 'audio/webm', bytes: 10 } });
+      if (method === 'POST' && /\/(transcribe|transcriptions|stt)\b/.test(p)) return json({ text: entry.said || SAID, transcript: entry.said || SAID, ms: 120 });
+      if (method === 'POST' && (p === '/wizard/v1/route' || p === PREFIX + 'api/route')) { entry.routes.push(body); return json({ cmd: { route: 'agent', summary: body.text }, ms: 50 }); }
+      if (method === 'POST' && p === '/wizard/hermes/api/sessions') { entry.created.push({ ...body, agent: u.searchParams.get('agent') || '' }); return json({ session: { id: body.id } }); }
+      if (method === 'POST' && p === '/wizard/hermes/v1/runs') {
+        entry.runs.push(body);
+        const sid = body.session_id || body.sessionId || entry.created.at(-1)?.id;
+        // The box's answer, already finished: the reply waits unread (its run key releases the shell's own hold).
+        const said = String(entry.said || SAID), at = Date.now() + 1000;
+        const list = u.searchParams.get('agent') ? (entry.routed[u.searchParams.get('agent')] ||= []) : entry.rows;
+        if (sid && !list.some(s => s.id === sid)) list.unshift(row(sid, said.slice(0, 50), at, 'Done: ' + said.toLowerCase() + '.',
+          { wizard_last_run_idempotency_key: q.headers()['idempotency-key'] || '', wizard_last_run_status: 'completed', wizard_last_user_at: iso(at - 1000), wizard_last_assistant_at: iso(at),
+            latest_message: { role: 'assistant', content: 'Done: ' + said.toLowerCase() + '.', timestamp: iso(at) } }));
+        return json({ run_id: 'run-qa-' + entry.runs.length });
+      }
+      return json({});
+    }
+    if (p === PREFIX + 'installed-apps.json') return json({ apps: [] });
+    if (/\/v1\/setup$/.test(p)) return json({ first_run: false });
+    if (p === '/wizard/v1/bootstrap') return json({ bootstrap: 1, settings: {}, capabilities: {}, endpoints: { apps: '/wizard/v1/apps', transcribe: '/wizard/v1/transcribe', route: '/wizard/v1/route' } });
+    if (p === '/wizard/v1/apps') return json({ apps: APPS });
+    if (p.includes('/store-data/')) return json({ results: [], installed: [], wam: [], shell: [], complete: true });
+    if (p === '/wizard/v1/agent-inbox') return json({ records: [], check: null });
+    if (p === '/wizard/v1/ui-preferences') return json({ migrations: { 'launcher-seed-v1': '2026-11-01T00:00:00Z' } });
+    if (p === '/wizard/v1/agents') return json({ agents: AGENTS });
+    if (p === '/wizard/hermes/api/sessions') return json({ object: 'list', data: u.searchParams.get('agent') ? (entry.routed[u.searchParams.get('agent')] || []) : entry.rows, has_more: false });
+    if (p.startsWith(PREFIX)) {
+      const rel = decodeURIComponent(p.slice(PREFIX.length)) || 'index.html', f = path.resolve(web, rel);
+      if (f.startsWith(web + path.sep) && fs.existsSync(f) && fs.statSync(f).isFile()) return r.fulfill({ status: 200, contentType: TYPES[path.extname(f)] || 'application/octet-stream', body: fs.readFileSync(f) });
+      return r.fulfill({ status: 404, body: '' });
+    }
+    return json(ownerRead(p));
+  });
+  return ctx;
+}
+// A floating panel with text must be fully opaque: its own background colour has no alpha below 1, or it has an
+// opaque colour under a gradient (the raised tint over the base).
+const opaque = (p, sel) => p.evaluate(sel => { const e = document.querySelector(sel); if (!e) return null; const cs = getComputedStyle(e), c = cs.backgroundColor;
+  const alpha = v => { const m = /\/\s*([\d.]+)\s*\)|rgba\([^)]*,\s*([\d.]+)\s*\)/.exec(v); return m ? +(m[1] ?? m[2]) : v === 'transparent' ? 0 : 1; };
+  return { bg: c, image: cs.backgroundImage.slice(0, 80), ok: alpha(c) >= 0.999 }; }, sel);
+const shot = async (p, name) => { if (out) await p.screenshot({ path: path.join(out, name + '.png') }); };
+async function shellPage(ctx) {
+  const p = await ctx.newPage(), errors = []; p.on('pageerror', e => errors.push(String(e)));
+  await p.goto(`${ORIGIN}${PREFIX}index.html?phone`);
+  await p.waitForFunction(() => window.__wos && window.WizConfig?.endpoint('apps') && window.WosExperience?.state.tweaks.length && !window.WosExperience.state.busy, null, { timeout: 30000 });
+  await p.addStyleTag({ content: '#wosWelcome{display:none!important}' });
+  await nap(1500);
+  return { p, errors };
+}
+async function openApp(p, app) {
+  await p.evaluate(id => __wos.openApp(WizCore.apps('mobile').APP[id]), app.id);
+  await p.waitForFunction(url => [...document.querySelectorAll('iframe')].some(f => f.src.includes(url)), app.url, { timeout: 15000 });
+  await nap(1500);
+}
+// Tap the orb, about 1.6 s of the fake microphone, tap again to send.
+async function orbTake(p, entry) {
+  const n = entry ? entry.created.length + entry.routes.length : 0;
+  await p.locator('#orbWrap').tap();
+  await nap(2200);
+  await p.locator('#orbWrap').tap();
+  if (entry) await waitFor(() => entry.created.length + entry.routes.length > n, 12000);
+  await nap(1500);
+}
+async function baseline(b) {
+  for (const skin of (process.env.QA_SKINS || 'nebula').split(',')) {
+    const entry = { writes: [], routes: [], created: [], runs: [], rows: BASE.slice(), routed: {} };
+    const ctx = await context(b, { skin, on: false, entry });
+    const { p, errors } = await shellPage(ctx);
+    await openApp(p, CAL); await shot(p, `baseline-${skin}-app`);
+    const head = await p.evaluate(() => [...document.querySelectorAll('.win.app-frame > .wbar [data-wact], .win.app-frame > .wbar [data-tool]')].map(b => b.dataset.wact || b.dataset.tool));
+    await orbTake(p, entry); await shot(p, `baseline-${skin}-after-tap`);
+    console.log(JSON.stringify({ skin, headerButtons: head, routes: entry.routes.map(r => ({ accept_dump: r.accept_dump, text: r.text })), created: entry.created.map(c => c.id), runs: entry.runs.length, errors }, null, 1));
+    await ctx.close();
+  }
+}
+const tags = p => p.evaluate(() => JSON.parse(localStorage.getItem('wos.app-chats.v1') || '{}'));
+const rect = (p, sel) => p.evaluate(sel => { const e = document.querySelector(sel); if (!e || !e.getClientRects().length || getComputedStyle(e).display === 'none' || getComputedStyle(e).visibility === 'hidden') return null; const r = e.getBoundingClientRect(); return { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height), right: Math.round(r.right), bottom: Math.round(r.bottom) }; }, sel);
+// A finger: down at (x, y), moves by (dx, dy) in steps, up (CDP touch, as a phone).
+async function drag(p, x, y, dx, dy, { hold = 0, steps = 8 } = {}) {
+  const c = await p.context().newCDPSession(p);
+  const pt = (X, Y) => [{ x: X, y: Y, id: 1, radiusX: 4, radiusY: 4, force: 1 }];
+  await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: pt(x, y) });
+  if (hold) await nap(hold);
+  for (let i = 1; i <= steps; i++) { await c.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: pt(x + dx * i / steps, y + dy * i / steps) }); await nap(16); }
+  await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await c.detach();
+}
+async function full(b) {
+  const report = {};
+  for (const skin of (process.env.QA_SKINS || 'nebula,grove').split(',')) {
+    const r = report[skin] = {};
+    const entry = { writes: [], routes: [], created: [], runs: [], rows: BASE.slice(), routed: {} };
+    // The second skin also wears the one app header (wizard/app-header, wizard-os#1205), whose rightmost slot this button takes.
+    const extra = skin === 'nebula' ? [] : ['wizard/app-header']; r.extra = extra;
+    const ctx = await context(b, { skin, on: true, entry, extra });
+    const { p, errors } = await shellPage(ctx);
+    // 7. First open of an app: the one-line tip for the swipe, once.
+    await openApp(p, CAL);
+    r.tip = await p.evaluate(() => document.querySelector('.wapp-chats-tip')?.textContent || '');
+    assert.match(r.tip, /Swipe in from the right edge for Calendar/, `${skin}: first open shows the swipe tip`);
+    r.tipLook = await opaque(p, '.wapp-chats-tip');
+    assert.ok(r.tipLook?.ok, `${skin}: the tip is opaque ${JSON.stringify(r.tipLook)}`);
+    await shot(p, `${skin}-1-calendar-tip`);
+    // 4. The chats button in the header's rightmost slot, a 44 px target; the right edge strip.
+    const bar = await rect(p, '.win.app-frame > .wbar'), btn = await rect(p, '.win.app-frame > .wbar > [data-wact="appchats"]');
+    assert.ok(btn && btn.w >= 44 && btn.h >= 44, `${skin}: chats button is a 44 px target ${JSON.stringify(btn)}`);
+    r.buttonRightGap = bar.right - btn.right;
+    const lastVisible = await p.evaluate(() => [...document.querySelector('.win.app-frame > .wbar').children].filter(e => e.getClientRects().length && getComputedStyle(e).display !== 'none').at(-1)?.dataset.wact);
+    r.lastVisible = lastVisible;
+    if (extra.length) assert.equal(lastVisible, 'appchats', `${skin}: under the one app header the chats button is the rightmost one`);
+    // 1. A tap on the orb in Calendar: a new chat for Calendar, never offered as a background task.
+    await p.locator('#orbWrap').tap(); await nap(900);
+    r.listening = await p.evaluate(() => document.getElementById('voiceDestination')?.textContent || '');
+    assert.match(r.listening, /To Calendar/, `${skin}: while recording the orb says it goes to Calendar (${r.listening})`);
+    await nap(1400); await p.locator('#orbWrap').tap();
+    await waitFor(() => entry.created.length >= 1, 12000);
+    assert.equal(entry.routes.filter(x => x.accept_dump).length, 0, `${skin}: an app's take is never offered as a background task`);
+    assert.equal(entry.created.length, 1, `${skin}: one new chat`);
+    const calSid = entry.created[0].id; r.calSid = calSid;
+    assert.equal((await tags(p))[calSid]?.app, CAL.id, `${skin}: the new chat is Calendar's`);
+    r.runInstructions = String(entry.runs[0]?.instructions || '').slice(0, 160);
+    await p.evaluate(() => window.WizLive.refresh()); await nap(1500);
+    // 5. A reply waiting: the badge on the chats button.
+    r.badge = await p.evaluate(() => { const b = document.querySelector('.win.app-frame [data-wact="appchats"] .wapp-chats-badge'); return b && !b.hidden ? b.textContent : ''; });
+    r.unread = await p.evaluate(id => window.WosAppChats.unread(id).map(s => s.id), CAL.id);
+    await shot(p, `${skin}-2-calendar-badge`);
+    // 4. The right-edge swipe opens Calendar's chats over the app; the list has Calendar's chat only.
+    await drag(p, +(process.env.QA_WIDTH || 390) - 2, 420, -160, 4);
+    await nap(700);
+    r.panel = await p.evaluate(() => { const el = document.querySelector('.wapp-chats-panel.open'); if (!el) return null; const cs = getComputedStyle(el), r = el.getBoundingClientRect();
+      return { title: el.querySelector('.wapp-chats-title')?.textContent, rows: [...el.querySelectorAll('[data-appchats-sid]')].map(b => b.dataset.appchatsSid), bg: cs.backgroundColor, x: Math.round(r.left), w: Math.round(r.width) }; });
+    assert.ok(r.panel, `${skin}: the right-edge swipe opens the panel`);
+    assert.equal(r.panel.title, 'Calendar chats');
+    assert.deepEqual(r.panel.rows, [calSid], `${skin}: Calendar's chats list only Calendar's chat`);
+    assert.ok(!/rgba\([^)]*, 0(\.\d+)?\)/.test(r.panel.bg) && r.panel.bg !== 'transparent', `${skin}: the panel is opaque (${r.panel.bg})`);
+    assert.equal(r.panel.x, 0, `${skin}: the panel covers the app`);
+    await shot(p, `${skin}-3-calendar-panel`);
+    // Swipe back closes it.
+    await drag(p, 60, 500, 220, 6); await nap(600);
+    assert.equal(await p.evaluate(() => !!document.querySelector('.wapp-chats-panel')), false, `${skin}: a swipe back closes the panel`);
+    // The header button opens it too (straight to the reply when one is waiting); X closes; Back closes.
+    if (r.unread.length) {
+      await p.locator('.win.app-frame [data-wact="appchats"]').first().tap(); await nap(1200);
+      r.badgeTap = await p.evaluate(sid => ({ hosted: !!document.querySelector('.hosted-thread'), thread: Object.values(window.__wos?.windows?.() || {}).length, text: document.querySelector('.hosted-thread')?.innerText.slice(0, 200) || '' }), calSid);
+      assert.ok(r.badgeTap.hosted, `${skin}: a tap on the badged button opens the reply over the app`);
+      await shot(p, `${skin}-4-calendar-reply`);
+      await p.evaluate(() => window.__wosNativeBack?.() ?? history.back()); await nap(800);
+      assert.equal(await p.evaluate(() => !!document.querySelector('.hosted-thread')), false, `${skin}: Back leaves the reply, back in Calendar`);
+    }
+    await p.locator('.win.app-frame [data-wact="appchats"]').first().tap(); await nap(700);
+    assert.ok(await p.evaluate(() => !!document.querySelector('.wapp-chats-panel.open')), `${skin}: the header button opens the panel`);
+    await p.locator('.wapp-chats-panel [data-appchats="close"]').tap(); await nap(500);
+    assert.equal(await p.evaluate(() => !!document.querySelector('.wapp-chats-panel')), false, `${skin}: X closes the panel`);
+    await p.locator('.win.app-frame [data-wact="appchats"]').first().tap(); await nap(600);
+    await p.evaluate(() => window.__wosNativeBack?.()); await nap(600);
+    assert.equal(await p.evaluate(() => !!document.querySelector('.wapp-chats-panel')), false, `${skin}: Back closes the panel`);
+    // 2. A long press routes elsewhere: slide onto AI chats, let go, talk, tap to send. Not Calendar's.
+    const routeTake = async (target, said, shotName) => {
+      const orb = await rect(p, '#orbWrap'), ox = orb.x + orb.w / 2, oy = orb.y + orb.h / 2;
+      const c = await p.context().newCDPSession(p), pt = (X, Y) => [{ x: X, y: Y, id: 2, radiusX: 4, radiusY: 4, force: 1 }];
+      await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: pt(ox, oy) }); await nap(650);
+      const offered = await p.evaluate(() => [...document.querySelectorAll('.wapp-route [data-route]')].map(b => b.textContent));
+      const t = await p.evaluate(id => { const b = document.querySelector(`.wapp-route [data-route="${id}"]`)?.getBoundingClientRect(); return b ? { x: b.left + b.width / 2, y: b.top + b.height / 2 } : null; }, target);
+      assert.ok(t, `${skin}: the long press offers ${target} (${offered})`);
+      for (let i = 1; i <= 8; i++) { await c.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: pt(ox + (t.x - ox) * i / 8, oy + (t.y - oy) * i / 8) }); await nap(20); }
+      if (shotName) await shot(p, shotName);
+      const look = await opaque(p, '.wapp-route');
+      assert.ok(look?.ok, `${skin}: the long-press sheet is opaque ${JSON.stringify(look)}`);
+      await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await c.detach();
+      await nap(900);
+      const listening = await p.evaluate(() => document.getElementById('voiceDestination')?.textContent || '');
+      entry.said = said; const n = entry.created.length;
+      await nap(1400); await p.locator('#orbWrap').tap(); await waitFor(() => entry.created.length > n, 12000); await nap(2500); // the orb is idle again
+      assert.equal(entry.created.length, n + 1, `${skin}: the ${target} take made a new chat (${listening})`);
+      return { offered, listening, made: entry.created[n] };
+    };
+    const ai = await routeTake('ai-chats', 'Remind me to buy milk tomorrow', `${skin}-5-long-press-targets`);
+    r.targets = ai.offered; r.routedListening = ai.listening;
+    assert.deepEqual(r.targets, ['AI chats', 'Host ops', 'Box', 'Locked'], `${skin}: AI chats first, then the other agents`);
+    assert.match(r.routedListening, /Talking to/, `${skin}: after the pick it records for AI chats (${r.routedListening})`);
+    const aiSid = ai.made.id; r.aiSid = aiSid;
+    assert.equal(ai.made.agent, '', `${skin}: AI chats is the main agent`);
+    assert.equal((await tags(p))[aiSid], undefined, `${skin}: the routed chat is not Calendar's`);
+    // The same pick for a host-profile, container and restricted agent: each take is that agent's own new chat.
+    r.routedAgents = {};
+    for (const [id, label] of [['host', 'Host ops'], ['container', 'Box'], ['restricted', 'Locked']]) {
+      const got = await routeTake('agent:' + id, `Ask ${label} about the dentist`);
+      r.routedAgents[id] = { listening: got.listening, agent: got.made.agent, tagged: !!(await tags(p))[got.made.id] };
+      assert.match(got.listening, new RegExp(`Talking to ${label}`), `${skin}: ${id}: records for ${label}`);
+      assert.equal(got.made.agent, id, `${skin}: ${id}: the new chat is that agent's`);
+      assert.equal(r.routedAgents[id].tagged, false, `${skin}: ${id}: not Calendar's chat`);
+    }
+    // After sending, the orb is back on the open app.
+    await p.locator('#orbWrap').tap(); await nap(700);
+    r.backToApp = await p.evaluate(() => document.getElementById('voiceDestination')?.textContent || '');
+    assert.match(r.backToApp, /To Calendar/, `${skin}: the next tap goes to Calendar again`);
+    await p.locator('#arcCancel').tap(); await nap(800);
+    assert.equal(entry.created.length, 5, `${skin}: Cancel sent nothing`);
+    await p.evaluate(() => window.WizLive.refresh()); await nap(1200);
+    // 3. A second app, Notes: its own chat, not in Calendar's list.
+    entry.said = 'Make a shopping list note';
+    await openApp(p, NOTES);
+    const before = entry.created.length;
+    await orbTake(p, entry);
+    const notesSid = entry.created[before]?.id; r.notesSid = notesSid;
+    assert.ok(notesSid && (await tags(p))[notesSid]?.app === NOTES.id, `${skin}: Notes' take is Notes' chat`);
+    await p.evaluate(() => window.WizLive.refresh()); await nap(1200);
+    r.notesList = await p.evaluate(id => window.WosAppChats.sessions(id).map(s => s.id), NOTES.id);
+    r.calList = await p.evaluate(id => window.WosAppChats.sessions(id).map(s => s.id), CAL.id);
+    assert.ok(r.notesList.includes(notesSid) && !r.calList.includes(notesSid), `${skin}: each app lists its own chats`);
+    await p.locator('.win.app-frame:not(.leaving) [data-wact="appchats"]').last().tap(); await nap(700);
+    await shot(p, `${skin}-6-notes-panel`);
+    await p.evaluate(() => window.WosAppChats.close()); await nap(400);
+    // 3. AI chats' Inbox still lists every chat, Calendar's included.
+    await p.evaluate(() => __wos.openApp(WizCore.apps('mobile').APP.wizard)); await nap(2000);
+    r.aiChats = await p.evaluate(ids => ids.map(id => !!document.querySelector(`[data-chopen="${id}"]`)), [calSid, notesSid, aiSid]);
+    await shot(p, `${skin}-7-ai-chats`);
+    assert.deepEqual(r.aiChats, [true, true, true], `${skin}: AI chats lists Calendar's, Notes' and the routed chat`);
+    assert.deepEqual(errors, [], `${skin}: no page errors`);
+    await ctx.close();
+    // 6. Calendar opened from its own home-screen icon: the orb bottom right, clear of the app's own button.
+    const e2 = { writes: [], routes: [], created: [], runs: [], rows: entry.rows.slice(), routed: {} };
+    const ctx2 = await context(b, { skin, on: true, entry: e2, extra });
+    await ctx2.addInitScript(ids => { if (window === top) localStorage.setItem('wos.tweaks.expect', JSON.stringify(ids)); }, [SWITCH, ...extra]);
+    const q = await ctx2.newPage(), errs = []; q.on('pageerror', e => errs.push(String(e)));
+    await q.goto(`${ORIGIN}${PREFIX}index.html?app-session=${CAL.id}`, { waitUntil: 'commit' });
+    await q.locator('#singleApp iframe.appframe').first().waitFor({ timeout: 30000 });
+    await q.waitForSelector('#singleApp > .wapp-orb', { timeout: 15000 });
+    await nap(2500);
+    r.standalone = await q.evaluate(() => {
+      const o = document.querySelector('#singleApp > .wapp-orb').getBoundingClientRect(), f = document.querySelector('#singleApp > iframe'), fr = f.getBoundingClientRect();
+      const pb = f.contentDocument?.getElementById('primary')?.getBoundingClientRect();
+      return { orb: { x: Math.round(o.left), y: Math.round(o.top), w: Math.round(o.width), right: Math.round(innerWidth - o.right), bottom: Math.round(innerHeight - o.bottom) },
+        frameBottom: Math.round(fr.bottom), primary: pb ? { x: Math.round(fr.left + pb.left), y: Math.round(fr.top + pb.top), right: Math.round(fr.left + pb.right), bottom: Math.round(fr.top + pb.bottom) } : null, w: innerWidth, h: innerHeight };
+    });
+    const s2 = r.standalone, P = s2.primary;
+    assert.ok(s2.orb.right <= 24 && s2.orb.bottom <= 24, `${skin}: standalone orb sits bottom right ${JSON.stringify(s2.orb)}`);
+    assert.ok(P && (P.bottom <= s2.orb.y || P.right <= s2.orb.x), `${skin}: the orb doesn't cover the app's own button ${JSON.stringify(s2)}`);
+    assert.ok(s2.frameBottom <= s2.orb.y && s2.frameBottom >= s2.h - 90, `${skin}: the app fills the screen down to the orb's strip ${JSON.stringify(s2)}`);
+    await shot(q, `${skin}-8-standalone`);
+    await q.locator('#singleApp > .wapp-orb').tap(); await nap(1800);
+    r.standaloneState = await q.evaluate(() => document.querySelector('#singleApp > .wapp-orb')?.dataset.state);
+    await q.locator('#singleApp > .wapp-orb').tap(); await waitFor(() => e2.created.length > 0, 12000); await nap(1500);
+    r.standaloneCreated = e2.created.map(x => x.id);
+    assert.equal(e2.created.length, 1, `${skin}: the standalone orb's take made a new chat (${r.standaloneState})`);
+    assert.equal((await tags(q))[e2.created[0].id]?.app, CAL.id, `${skin}: it is Calendar's chat`);
+    r.standaloneThread = await q.evaluate(() => !!document.querySelector('#singleApp .hosted-thread'));
+    await shot(q, `${skin}-9-standalone-sent`);
+    assert.deepEqual(errs, [], `${skin}: standalone, no page errors`);
+    await ctx2.close();
+  }
+  // Switch off: nothing new is drawn and a tap in an app behaves as before (offered as a background task, no tag).
+  const e3 = { writes: [], routes: [], created: [], runs: [], rows: BASE.slice(), routed: {} };
+  const ctx3 = await context(b, { skin: 'nebula', on: false, entry: e3 });
+  const { p: p3, errors: err3 } = await shellPage(ctx3);
+  await openApp(p3, CAL);
+  report.off = { button: !!(await rect(p3, '[data-wact="appchats"]')), edge: await p3.evaluate(() => !!document.querySelector('[data-app-chats-edge]')), tip: await p3.evaluate(() => !!document.querySelector('.wapp-chats-tip')) };
+  await shot(p3, 'off-calendar');
+  await orbTake(p3, e3);
+  report.off.acceptDump = e3.routes.some(x => x.accept_dump === true); report.off.tags = Object.keys(await tags(p3)).length;
+  assert.deepEqual(report.off, { button: false, edge: false, tip: false, acceptDump: true, tags: 0 }, 'switch off: as before');
+  assert.deepEqual(err3, []);
+  await ctx3.close();
+  const e4 = { writes: [], routes: [], created: [], runs: [], rows: BASE.slice(), routed: {} };
+  const ctx4 = await context(b, { skin: 'nebula', on: false, entry: e4 });
+  const q4 = await ctx4.newPage();
+  await q4.goto(`${ORIGIN}${PREFIX}index.html?app-session=${CAL.id}`, { waitUntil: 'commit' });
+  await q4.locator('#singleApp iframe.appframe').first().waitFor({ timeout: 30000 }); await nap(3000);
+  report.off.standaloneOrb = await q4.evaluate(() => !!document.querySelector('.wapp-orb'));
+  assert.equal(report.off.standaloneOrb, false, 'switch off: no orb on a home-screen app');
+  await shot(q4, 'off-standalone');
+  await ctx4.close();
+  console.log(JSON.stringify(report, null, 1));
+  console.log('ok: orb in every app (wizard/app-chats)');
+}
+(async () => {
+  if (out) fs.mkdirSync(out, { recursive: true });
+  const b = await chromium.launch({ headless: true, args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
+  try {
+    if (STAGE === 'baseline') return await baseline(b);
+    await full(b);
+  } finally { await b.close(); }
+})().catch(e => { console.error(e); process.exit(1); });

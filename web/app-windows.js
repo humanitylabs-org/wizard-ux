@@ -94,6 +94,7 @@ window.WizCore.appParts.windows = function ({ $, $$, agentApp, agentWin, APP, ap
     const f = w.app === 'frame' && w.appId !== 'troubleshooter' && !frameWanted(w) && el.querySelector('.wbody iframe.appframe');
     if (f) { f.remove(); $('.wbody', el).setAttribute('data-lazy-frame', ''); }
     if (twinApp(w)) el.dataset.twin = 'human'; else if (w.app === 'chats' && !w.agent) el.dataset.twin = 'ai';
+    if (w.app === 'frame') window.WosAppChats?.refresh(); // an app's chats button and right edge (issue 2273), once it is placed
     return el;
   }
   function mountWin(w, el) {

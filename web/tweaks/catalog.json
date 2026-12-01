@@ -82,7 +82,8 @@
     "wizard/app-rail",
     "wizard/desktop-phone-bar",
     "wizard/app-header",
-    "wizard/menu-pointer"
+    "wizard/menu-pointer",
+    "wizard/app-chats"
   ],
   "defaults": [],
   "promotedDefaults": [],
