@@ -430,6 +430,10 @@
       "help": "Desktop: dock edge, pinned chats.",
       "where": "Settings › Appearance › Dock position"
     },
+    "wizard/centre-dock": {
+      "help": "Desktop: dock top centre.",
+      "where": "Settings › Try new features › Centred top dock"
+    },
     "wizard/chats-messenger-view": {
       "help": "Desktop: a third view, Chats left, Messenger right.",
       "where": "Settings › Appearance › Shell view › Chats + Messenger"
