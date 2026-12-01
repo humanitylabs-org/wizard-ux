@@ -11,7 +11,7 @@
 // 5. the slot that opened the menu stays lit while it is open.
 // Back never leaves the app (the menu closes first), and the switch flipped off live gives today's bar back.
 // QA_SWITCH=off: today's menus (the Chats grid sheet, the nine bubbles on hold Apps, Pin an app here on hold Messenger).
-// Usage: QA_PLAYWRIGHT=<module> [QA_SWITCH=on|off] [QA_SKIN=nebula] [QA_WEB=<web dir>] [QA_OUT=dir] [QA_WIDTH=390]
+// Usage: QA_PLAYWRIGHT=<module> [QA_SWITCH=on|off] [QA_SKIN=nebula] [QA_WEB=<web dir>] [QA_OUT=dir] [QA_WIDTH=390] [QA_FONT=Roboto]
 //        node tests/qa-slot-menus.cjs
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
@@ -79,6 +79,8 @@ const TAGS = [{ id: 'work', agent: 'hermes', name: 'Work', order: 0, createdAt: 
     await page.goto(origin + prefix + 'index.html?phone');
     await page.waitForFunction(() => window.__wos && !window.WosWelcome?.active && window.WosExperience?.state.tweaks.length && !window.WosExperience.state.busy && window.WizCore?.phoneSections && window.WizCore?.appsPanel);
     await page.addStyleTag({ content: '#wosWelcome{display:none!important}' });
+    // QA_FONT=Roboto: the shots in an Android phone's font (installed on the host), as the phone renders it.
+    if (process.env.QA_FONT) await page.addStyleTag({ content: `:root{--wz-font-ui:${JSON.stringify(process.env.QA_FONT)}} html body, #device *{font-family:${JSON.stringify(process.env.QA_FONT)},sans-serif}` });
     const cdp = await context.newCDPSession(page);
     const shot = async name => { await page.evaluate(() => document.fonts.ready); await nap(350); await page.screenshot({ path: path.join(out, `${tag}-${name}.png`) }); };
     const center = async sel => { const b = await page.locator(sel).first().boundingBox(); assert.ok(b, 'no box for ' + sel); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
