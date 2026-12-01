@@ -32,23 +32,25 @@ function part({ tweaks = '', agents = ['hermes', 'host-ops', 'box', 'locked'] } 
   const names = { '': 'Oscar', hermes: 'Oscar', 'host-ops': 'Host', box: 'Box', locked: 'Locked' };
   const AG = { ready: true, list: agents.map(id => ({ id, is_default: id === 'hermes' })), sigil: a => `<span class="ag-sig">${a.id}</span>`, defaultId: () => 'hermes', onChange: () => () => {} };
   AG.others = () => AG.list.filter(a => !a.is_default);
-  const LIVE = { cardAt: s => iso(s.at), workGroups: groups, sentLog: { state: () => ({ ok: true, rows: [{ thread: 'read1', urgent: true }] }) }, agentInbox: { needs: () => [{ id: 'inbox_' + 'a'.repeat(24), agent: 'hermes', thread: 'bg', title: 'Renew', ask: 'Login?', failed: true, updatedAt: NOW - 0.5 * H }] } };
+  const calls = { archived: [], closed: 0 };
+  const chatVars = { readyOrder: 'newest', secOpen: { archived: true }, rowSheet: null };
+  const LIVE = { cardAt: s => iso(s.at), workGroups: groups, sentLog: { state: () => ({ ok: true, rows: [{ thread: 'read1', urgent: true }] }) }, agentInbox: { archive: id => { calls.archived.push(id); return Promise.resolve(); }, needs: () => [{ id: 'inbox_' + 'a'.repeat(24), agent: 'hermes', thread: 'bg', title: 'Renew', ask: 'Login?', failed: true, updatedAt: NOW - 0.5 * H }] } };
   const api = ctx.WizCore.chatsParts.inboxrows({
     actMark: s => s.fresh ? 'new' : s.needs ? 'needs' : '', actNeeds: s => !!s.needs, actUnread: s => !!s.fresh,
     AGS: () => AG, agentName: id => names[id || ''] || id, agentRec: id => ({ id }),
     ago: t => t ? '9:41' : '', attOf: s => s.needs ? { state: 'needs_you', ask: s.ask } : null, chanAt: s => s.at, chanFace: n => { const m = /^(\p{Extended_Pictographic}\uFE0F?)\s*(.*)$/u.exec(n); return m ? { emoji: m[1], label: m[2], own: true } : { emoji: '💬', label: n, own: false }; },
-    chanStore: () => ({ channels: [] }), chatVars: { readyOrder: 'newest', secOpen: { archived: true } }, ch: () => ({}), clip: (s, n) => String(s).slice(0, n), elOf: () => null, esc,
+    chanStore: () => ({ channels: [] }), chatVars, ch: () => ({}), clip: (s, n) => String(s).slice(0, n), closeRowSheet: () => { calls.closed++; chatVars.rowSheet = null; }, elOf: () => null, esc,
     isWorking: () => false, LIVE, noteAt: n => n.at, renderChatList: () => {}, rowAgent: s => s.agent || 'hermes',
     spacesOf: id => id === 'new1' ? [{ name: '✈️ Trip' }] : [], threadAct: () => {}, toast: () => {}, W: {}, winAgent: () => '',
   });
-  return { api, inbox: api.inboxRowsBody({ id: 'w' }, ROWS().concat(ARCHIVED()), { awake: [], later: [] }), archived: api.archivedRowsBody({ id: 'w' }, ARCHIVED()) };
+  return { api, calls, chatVars, inbox: api.inboxRowsBody({ id: 'w' }, ROWS().concat(ARCHIVED()), { awake: [], later: [] }), archived: api.archivedRowsBody({ id: 'w' }, ARCHIVED()) };
 }
 const rowsOf = html => Object.fromEntries([...html.matchAll(/<div class="ch-row-wrap ch-ib-wrap([^"]*)"[^>]*>([\s\S]*?)<\/div>(?=<div class="ch-row-wrap|<\/div>|<button class="ch-more|<\/section>|$)/g)].map(m => [(/data-ch(?:open|runopen)="([^"]+)"/.exec(m[2]) || [])[1], { cls: m[1], body: m[2] }]));
 const attr = (body, name) => (new RegExp(` ${name}="([^"]*)"`).exec(body) || [])[1];
 
 test('switch on: Inbox rows are two lines, time and dot at the right of the sender, no preview, no Archive button', () => {
   const { inbox } = part({ tweaks: `wizard/desktop-chats ${ID}` });
-  assert.doesNotMatch(inbox, /ch-ib-pv|ch-ib-arch|data-chibarch|data-chibrec/, 'no preview line and no row Archive button anywhere');
+  assert.doesNotMatch(inbox, /ch-ib-pv|ch-ib-arch|data-chibarch|data-chibrec="/, 'no preview line and no row Archive button anywhere');
   const r = rowsOf(inbox);
   for (const [id, from] of [['read1', 'Oscar'], ['host1', 'Host'], ['box1', 'Box'], ['locked1', 'Locked'], ['bg', 'Oscar'], ['new1', 'Trip']]) {
     assert.ok(r[id], id + ': drawn');
@@ -100,4 +102,19 @@ test('switch off: every row is drawn exactly as before (preview line, Archive an
   const r = rowsOf(inbox);
   assert.match(r.read1.body, /<span class="ch-ib-l1"><span class="ch-ib-from"><span class="ch-ib-pin"[^>]*>📌<\/span>Oscar<\/span><time>9:41<\/time><\/span><span class="ch-ib-l2"><b class="ch-ib-t">T read1<\/b><\/span><span class="ch-ib-pv">Reply of read1<\/span><\/span><\/button><button type="button" class="ch-ib-arch" data-chibarch="read1"/);
   assert.match(archived, /class="ch-ib-arch ch-ib-restore" data-chibrestore="arch1"/);
+});
+
+test('switch on: a waiting task row has no Archive button but carries its record for the hold / swipe sheet, whose Archive archives it', async () => {
+  const { api, calls, chatVars, inbox } = part({ tweaks: ID });
+  const rec = 'inbox_' + 'a'.repeat(24);
+  assert.match(inbox, new RegExp(`data-chrunopen="bg" data-chibrecrow="${rec}" aria-haspopup="dialog" aria-keyshortcuts="Shift\\+F10"`));
+  // The sheet's Archive (core/chats.js openRecSheet draws it; inboxRowsClick takes the tap).
+  chatVars.rowSheet = { wid: 'w', rec };
+  const target = { closest: sel => sel === '[data-rsrec]' ? {} : null };
+  assert.equal(api.inboxRowsClick({ target }, { id: 'w' }), true);
+  await new Promise(r => setTimeout(r, 0));
+  assert.deepEqual([...calls.archived], [rec], 'the record is archived'); assert.equal(calls.closed, 1, 'the sheet closes');
+  // Off: the row keeps its Archive button and no menu marker.
+  const off = part({ tweaks: '' }).inbox;
+  assert.doesNotMatch(off, /data-chibrecrow/); assert.match(off, new RegExp(`data-chibrec="${rec}"`));
 });

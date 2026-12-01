@@ -9,7 +9,7 @@
  * createChats (core/chats.js) calls this once with the closure names it reads. Loaded before chats.js by both shells. */
 window.WizCore = window.WizCore || {};
 window.WizCore.chatsParts = window.WizCore.chatsParts || {};
-window.WizCore.chatsParts.inboxrows = function ({ actMark, actNeeds, actUnread, AGS, agentName, agentRec, ago, attOf, chanAt, chanFace, chanStore, chatVars, ch, clip, draftTag, elOf, esc, isWorking, LIVE, noteAt, noteIcon, notePlain, noteRowAct, noteSrcName, PIN, renderChatList, rowAgent, sentTabsOn, spacesOf, threadAct, toast, W, winAgent }) {
+window.WizCore.chatsParts.inboxrows = function ({ actMark, actNeeds, actUnread, AGS, agentName, agentRec, ago, attOf, chanAt, chanFace, chanStore, chatVars, ch, clip, closeRowSheet, draftTag, elOf, esc, isWorking, LIVE, noteAt, noteIcon, notePlain, noteRowAct, noteSrcName, PIN, renderChatList, rowAgent, sentTabsOn, spacesOf, threadAct, toast, W, winAgent }) {
   // Sent's thread rows (wizard-ux issues 1880, 1883) carry the same Archive button (inboxRowsClick).
   const ibModel = () => window.WizChatsListModel;
   const ibQuiet = s => !!LIVE.quietReply?.(s);
@@ -264,7 +264,7 @@ window.WizCore.chatsParts.inboxrows = function ({ actMark, actNeeds, actUnread, 
   }
   // `sent`: the row as Sent draws it (wizard-ux issue 2200: a vote moved its thread there), not marked as waiting.
   function ibRecRow(r, sent = false) {
-    return ibRow({ key: sent ? `sent:${esc(r.thread)}` : `ibrec:${esc(r.id)}`, wrap: sent ? ' ch-st-wrap' : '', cls: sent ? ' ch-st-row' : ' needs', open: `data-chrunopen="${esc(r.thread)}"`, tip: 'Open thread', av: ibAvOn() ? ibSubjectAv({ id: r.thread, title: r.title, preview: r.ask }) : ibSig(r.agent),
+    return ibRow({ key: sent ? `sent:${esc(r.thread)}` : `ibrec:${esc(r.id)}`, wrap: sent ? ' ch-st-wrap' : '', cls: sent ? ' ch-st-row' : ' needs', open: `data-chrunopen="${esc(r.thread)}"${!sent && ibSlimOn() ? ` data-chibrecrow="${esc(r.id)}" aria-haspopup="dialog" aria-keyshortcuts="Shift+F10"` : ''}`, tip: !sent && ibSlimOn() ? 'Open thread · hold or open the context menu to archive' : 'Open thread', av: ibAvOn() ? ibSubjectAv({ id: r.thread, title: r.title, preview: r.ask }) : ibSig(r.agent),
       from: esc(ibAgentFrom(r.agent)), time: esc(r.updatedAt ? ago(new Date(r.updatedAt).toISOString()) : ''),
       title: esc(r.title || 'Background task'), mark: sent ? '' : ibMark('needs'), line: `${r.failed ? '<em class="att failed">Failed:</em> ' : ''}${esc(clip(r.ask || '', 160))}`,
       after: `<button type="button" class="ch-ib-arch" data-chibrec="${esc(r.id)}" aria-label="Archive: ${esc(r.title || 'Background task')}" title="Archive">${IB_ARCH_SVG}</button>` });
@@ -428,17 +428,20 @@ window.WizCore.chatsParts.inboxrows = function ({ actMark, actNeeds, actUnread, 
     const nb = e.target.closest('[data-chibnote]');
     if (nb) { const ids = String(nb.dataset.chibnote || '').split(' ').filter(Boolean); if (ids.length && typeof noteRowAct === 'function') void noteRowAct(ids[0], 'done', ids); return true; }
     const r = e.target.closest('[data-chibrec]');
-    if (r) {
-      const id = r.dataset.chibrec; r.disabled = true;
-      Promise.resolve(LIVE.agentInbox?.archive?.(id)).then(() => toast('✓', 'Archived', 1600), () => toast('!', 'Couldn’t archive · it stays in Inbox', 3200))
-        .finally(ibRepaintAll);
-      return true;
-    }
+    if (r) { r.disabled = true; ibRecArchive(r.dataset.chibrec); return true; }
+    // Slim rows (issue 2225): the waiting task's hold / swipe sheet (core/chats.js openRecSheet) archives its record.
+    const rs2 = e.target.closest('[data-rsrec]');
+    if (rs2 && chatVars.rowSheet?.rec) { const id = chatVars.rowSheet.rec; if (typeof closeRowSheet === 'function') closeRowSheet(); ibRecArchive(id); return true; }
     return false;
+  }
+  // A waiting task's Archive: its agent inbox record (the row's button, or with slim rows its hold / swipe sheet).
+  function ibRecArchive(id) {
+    Promise.resolve(LIVE.agentInbox?.archive?.(id)).then(() => toast('✓', 'Archived', 1600), () => toast('!', 'Couldn’t archive · it stays in Inbox', 3200))
+      .finally(ibRepaintAll);
   }
   // The list model's inbox facts for a layout that draws its own list (CHATS.inboxRows).
   function inboxRowsFacts() { return ibFacts(); }
   // The row menu's word for a thread's pin (core/chats.js openRowSheet): Pin to top while the switch is on.
   function ibPinWord(pinned) { return pinned ? 'Unpin' : 'Pin to top'; }
-  return { archivedRowsBody, ibMark, ibPinWord, ibRecRow, ibRow, ibTagFace, ibThreadRow, inboxRowsBody, inboxRowsClick, inboxRowsFacts };
+  return { archivedRowsBody, ibMark, ibPinWord, ibRecArchive, ibRecRow, ibRow, ibTagFace, ibThreadRow, inboxRowsBody, inboxRowsClick, inboxRowsFacts };
 };

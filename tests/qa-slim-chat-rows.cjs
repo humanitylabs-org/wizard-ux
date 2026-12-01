@@ -41,6 +41,9 @@ const raw = (sid, s) => ({ id: sid, title: s.title, runtime: 'direct', status: s
 const CLAUDE = { title: 'Claude essay', at: now - 40 * M, msgs: [['user', 'Draft an essay', 0], ['assistant', 'Here is a draft.', 60]] };
 const SENT = () => ({ rows: [{ id: 'sent_' + 'c'.repeat(24), at: now - 3 * D, source: 'orb', text: 'Plan the garden beds', route: 'agent', decided_by: 'model', state: 'done', thread_id: 'qa-read', tags: [] },
   { id: 'sent_' + 'd'.repeat(24), at: now - 25 * M, source: 'orb', text: 'Find me a standing desk', route: 'agent', decided_by: 'model', state: 'done', thread_id: 'qa-long', tags: ['research'] }], next: null, check: null });
+// A waiting background task (its thread hidden): with slim rows its Archive is in the row's hold / swipe sheet.
+const REC = 'inbox_' + 'b'.repeat(24);
+const boxFresh = () => ({ records: [{ id: REC, kind: 'needs_you', failed: true, state: 'new', agent: 'hermes', thread_id: 'qa-bg', title: 'Renew the parking permit', last_update: 'Stalled: the council site asked for a login.', created_at: now - 3 * 3600e3, updated_at: now - 30 * M }], patches: [] });
 const report = { origin, web, switch: SW ? 'on' : 'off', viewport: [VW, VH], cases: [] };
 
 (async () => {
@@ -48,7 +51,7 @@ const report = { origin, web, switch: SW ? 'on' : 'off', viewport: [VW, VH], cas
   try {
     for (const skin of SKINS) {
       const stem = `${SW ? 'on' : 'off'}-${skin}`, entry = { stem, errors: [], refused: [], writes: [], steps: {} }; report.cases.push(entry);
-      const threads = fresh();
+      const threads = fresh(), box = boxFresh();
       const context = await browser.newContext({ viewport: { width: VW, height: VH }, isMobile: true, hasTouch: true, serviceWorkers: 'block', userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' });
       try {
         await context.routeWebSocket('**/*', w => w.close());
@@ -71,6 +74,8 @@ const report = { origin, web, switch: SW ? 'on' : 'off', viewport: [VW, VH], cas
             // Restore: the box un-archives the thread (live.js restore).
             const rm = /^\/wizard\/hermes\/api\/sessions\/([^/]+)$/.exec(p);
             if (method === 'PATCH' && rm && threads[decodeURIComponent(rm[1])]) { const s = threads[decodeURIComponent(rm[1])], b = q.postDataJSON() || {}; if ('archived' in b) { s.archived = !!b.archived; if (!s.archived) s.at = Date.now(); } return r.fulfill({ json: { session: raw(decodeURIComponent(rm[1]), s) } }); }
+            const am = /^\/wizard\/v1\/agent-inbox\/(inbox_[a-f0-9]{24})$/.exec(p);
+            if (method === 'PATCH' && am) { const b = q.postDataJSON() || {}; box.patches.push({ id: am[1], ...b }); const rec = box.records.find(x => x.id === am[1]); if (!rec) return r.fulfill({ status: 404, json: { error: 'not_found' } }); if (b.action === 'archive') rec.state = 'archived'; return r.fulfill({ json: { record: rec } }); }
             if (p.startsWith('/wizard/v1/agent-inbox')) return r.fulfill({ json: { ok: true, records: [] } });
             entry.refused.push({ method, path: p, reason: 'unexpected-write' }); return r.fulfill({ status: 405, json: { error: 'Synthetic fixture refuses this write' } });
           }
@@ -83,7 +88,7 @@ const report = { origin, web, switch: SW ? 'on' : 'off', viewport: [VW, VH], cas
           }
           if (p === '/wizard/v1/agents') return r.fulfill({ json: { agents: AGENTS } });
           if (p === '/wizard/v1/sent') return r.fulfill({ json: SENT() });
-          if (p === '/wizard/v1/agent-inbox') return r.fulfill({ json: { records: [], check: null, stay: [] } });
+          if (p === '/wizard/v1/agent-inbox') return r.fulfill({ json: { records: u.searchParams.get('kind') === 'needs_you' ? box.records.filter(x => x.state === 'new') : [], check: null, stay: [] } });
           if (p === '/wizard/thread-seen') return r.fulfill({ json: { state: { initializedAt: 1, threads: Object.fromEntries(Object.entries(threads).filter(([k]) => k !== 'qa-new').map(([k, s]) => [`direct:${k}`, { updatedAt: iso(s.at), assistantActivityAt: iso(s.at), seenAt: s.at + 60e3 }])) } } });
           if (p === '/wizard/v1/pages/wizard-look/look.json') return r.fulfill({ status: 404, json: { error: 'not_here' } });
           if (p === '/wizard/v1/ui-preferences') return r.fulfill({ json: { migrations: { 'launcher-seed-v1': true, 'launcher.v1': true }, spaces: [], pinnedChats: [] } });
@@ -104,7 +109,9 @@ const report = { origin, web, switch: SW ? 'on' : 'off', viewport: [VW, VH], cas
           }
           const m = /^\/wizard\/hermes\/api\/sessions\/([^/]+)(\/messages)?$/.exec(p);
           if (m) {
-            const sid = decodeURIComponent(m[1]), s = sid === 'qa-claude' ? CLAUDE : threads[sid]; if (!s) return r.fulfill({ status: 404, json: { error: 'missing' } });
+            const sid = decodeURIComponent(m[1]);
+            if (sid === 'qa-bg') return r.fulfill({ json: m[2] ? { messages: [{ role: 'user', content: 'Renew the parking permit', timestamp: now / 1000 - 3 * 3600 }, { role: 'assistant', content: 'The council site asked for a login; I stopped there.', timestamp: now / 1000 - 1800 }] } : { session: { ...raw('qa-bg', { title: 'Renew the parking permit', at: now - 30 * M, msgs: [['user', 'x', 0], ['assistant', 'y', 1]] }), hidden: true } } });
+            const s = sid === 'qa-claude' ? CLAUDE : threads[sid]; if (!s) return r.fulfill({ status: 404, json: { error: 'missing' } });
             const t0 = s.at / 1000 - 600;
             return r.fulfill({ json: m[2] ? { messages: s.msgs.map(([role, content, dt]) => ({ role, content, timestamp: t0 + dt })) } : { session: raw(sid, s) } });
           }
@@ -143,7 +150,7 @@ const report = { origin, web, switch: SW ? 'on' : 'off', viewport: [VW, VH], cas
           return [...(list?.querySelectorAll('.ch-ib-wrap') || [])].filter(seen).map(w => {
             const b = w.querySelector('.ch-row'), t = w.querySelector('.ch-ib-t'), pad = parseFloat(getComputedStyle(b).paddingRight), dot = w.querySelector('.ch-ib-mk .ch-chan-dot');
             const sep = getComputedStyle(w, '::before'), tm = w.querySelector('.ch-ib-meta time') || w.querySelector('time');
-            return { id: b.dataset.chopen || b.dataset.chrunopen || '', row: box(b), wrap: box(w), padR: pad, av: box(w.querySelector('.ch-ib-av')), avRadius: getComputedStyle(w.querySelector('.ch-ib-av')).borderRadius,
+            return { id: b.dataset.chopen || b.dataset.chrunopen || '', rec: b.dataset.chibrecrow || '', row: box(b), wrap: box(w), padR: pad, av: box(w.querySelector('.ch-ib-av')), avRadius: getComputedStyle(w.querySelector('.ch-ib-av')).borderRadius,
               from: box(w.querySelector('.ch-ib-from')), time: box(tm), timeText: tm?.textContent || '', dot: box(dot), dotLabel: dot?.getAttribute('aria-label') || '', title: box(t), titleText: t?.textContent || '',
               titleFont: t ? getComputedStyle(t).font : '', ellipsis: t ? getComputedStyle(t).textOverflow : '', clipped: t ? t.scrollWidth > t.clientWidth + 1 : false,
               arch: !!w.querySelector('.ch-ib-arch'), pv: seen(w.querySelector('.ch-ib-pv')), desc: b.getAttribute('aria-description') || '', tip: b.title,
@@ -190,6 +197,19 @@ const report = { origin, web, switch: SW ? 'on' : 'off', viewport: [VW, VH], cas
           assert.notEqual(S.liveSkin.rows[1].sep.bg, S.inbox[1].sep.bg, 'the separator follows the skin');
           await shot('1b-live-skin-' + other);
           await page.evaluate(id => WosSkin.set(id), skin).catch(() => {}); await nap(700);
+          await page.waitForFunction(() => !!document.querySelector('.ch-list [data-chrunopen="qa-bg"]'), null, { timeout: 10000 });
+          S.task = (await rows()).find(r => r.id === 'qa-bg');
+          assert.ok(S.task && S.task.rec === REC && !S.task.arch && /Failed: Stalled/.test(S.task.desc), 'the waiting task is a slim row with its record and its failure as the description ' + JSON.stringify(S.task));
+          // 2a. Hold the waiting task's row: its sheet's Archive archives the record on the box.
+          const tk = await center('.ch-list [data-chrunopen="qa-bg"]');
+          await touch([tk, { x: tk.x + 1, y: tk.y }], 750); await nap(900);
+          S.taskSheet = await page.evaluate(() => [...document.querySelectorAll('[data-rsrec]')].filter(n => n.getClientRects().length).map(n => n.textContent.trim()));
+          await shot('2a-hold-task');
+          assert.deepEqual(S.taskSheet, ['Archive'], 'holding the waiting task offers Archive ' + JSON.stringify(S.taskSheet));
+          await tapAt('[data-rsrec]'); await nap(1000);
+          assert.ok(box.patches.some(x => x.id === REC && x.action === 'archive'), 'the record archive reached the box ' + JSON.stringify(box.patches));
+          await page.waitForFunction(() => !document.querySelector('.ch-list [data-chrunopen="qa-bg"]'), null, { timeout: 5000 });
+          assert.equal(await page.evaluate(() => document.querySelectorAll('.ch-sheet').length), 0, 'the sheet closed');
           // 2. Swipe a row: the row sheet opens; its Archive archives on the box.
           const sw = await center('.ch-list .ch-ib-wrap [data-chopen="qa-read"]');
           await touch([sw, ...[1, 2, 3, 4, 5, 6].map(k => ({ x: sw.x - 30 * k, y: sw.y }))], 30); await nap(900);
