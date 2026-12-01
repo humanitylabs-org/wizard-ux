@@ -78,7 +78,8 @@
     "wizard/tag-lists",
     "wizard/try-features-menu",
     "wizard/app-rail",
-    "wizard/desktop-phone-bar"
+    "wizard/desktop-phone-bar",
+    "wizard/app-header"
   ],
   "defaults": [],
   "promotedDefaults": [],

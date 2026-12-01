@@ -19,6 +19,27 @@
   win.id = 'singleApp'; win.className = 'win full'; win.dataset.win = wid;
   device.appendChild(win);
   let frame = null, app = null, detach = null, mountedURL = '', loaded = false, cut = 0, top = 0;
+  /* Same header in every app (wizard-os issue 1205, switch wizard/app-header, off by default): an app opened from its own
+   * home-screen icon gets the header a phone window gives it, the app's name at the top left and its own buttons on the
+   * right (WizAppServices paints them into this .wbar, as in a window). Its look is in core/home-screen-apps.css. Off, Chats'
+   * own icon, or no app here: nothing is drawn. */
+  const HEAD_SWITCH = 'wizard/app-header';
+  const headOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(HEAD_SWITCH); } catch (_) { return false; } };
+  let head = null;
+  function syncHead() {
+    if (chatsMode || !headOn() || !frame?.isConnected || frame.parentNode !== win) { if (head) { head.remove(); head = null; win.classList.remove('has-app-head'); } return; }
+    if (!head || head.parentNode !== win) {
+      head = document.createElement('header'); head.className = 'wbar wapp-head';
+      head.append(document.createElement('span')); head.firstChild.className = 'wt'; win.prepend(head);
+      // Buttons the app already gave (the switch came on after it loaded): paint them now, as a window's bar has them.
+      const box = document.createElement('span'); box.className = 'wtools'; head.append(box);
+      let painted = false; try { painted = window.WizAppServices?.titlebar?.render?.(frame, box) === true; } catch (_) {}
+      if (painted) head.classList.add('has-tools'); else box.remove();
+    }
+    head.firstChild.textContent = policy.displayName(app || { id, name: '' });
+    win.classList.add('has-app-head'); // the app is presented as in a window (core/appearance-host.js)
+  }
+  try { new MutationObserver(syncHead).observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] }); } catch (_) {}
   const read = () => { const durable = policy.presentationRoute?.(); if (durable !== undefined) return durable; try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch (_) { return null; } };
   function toast(icon, text) { const el = document.getElementById('toast'); el.textContent = text; el.classList.add('show'); setTimeout(() => el.classList.remove('show'), 1400); }
   // Reuse the shared link/media utilities, but never their desk-placement action.
@@ -290,7 +311,7 @@
     }
     const next = registry.APP[id];
     if (!next || next.kind !== 'wizard' || !next.url || !policy.within(next.url, next.url) || policy.isShell(next.url)) { unavailable(); return; }
-    if (frame && mountedURL === next.url) { app = next; return; }
+    if (frame && mountedURL === next.url) { app = next; if (typeof syncHead === 'function') syncHead(); return; } // (a renamed app: its header follows)
     // Browser boundary: an app that can't run in a sandboxed window (Files, wizard-os#942) is its own page: the pin opens it
     // (at the page a link asked for, ?app-path=, when it is inside Files).
     if (window.WizBrowserBoundary?.ownTab?.(next.id || id, next.url)) { checkpoint(); detach?.(); detach = null; frame?.remove(); frame = null; location.replace(takeLinkPath(next.url) || next.url); return; }
@@ -309,7 +330,7 @@
     const linked = takeLinkPath(next.url);
     frame.src = linked || (saved?.v === 1 && saved.base === next.url && policy.within(saved.href, next.url) ? saved.href : next.url);
     // Attach before frontend scripts run: shared capture/share/appearance/reading, not a nested shell.
-    win.appendChild(frame);
+    win.appendChild(frame); if (typeof syncHead === 'function') syncHead(); // (some tests run this mount on its own)
     const mountedFrame = frame;
     detach = window.WizAppServices?.attach(frame, { appId:next.id || id, path:next.url,
       openThread: (sid, opts) => chats?.openHosted(wid, frame, sid, opts) === true || slimThread(sid, opts),

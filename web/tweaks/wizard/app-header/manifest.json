@@ -1,0 +1,16 @@
+{
+  "id": "wizard/app-header",
+  "name": "One app header",
+  "version": "1.0.0",
+  "author": "wizard",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "phone",
+  "issues": [
+    "humanitylabs-org/wizard-os#1205"
+  ],
+  "filed_by": "James",
+  "description": "On the phone every app opens under the same header: the app's name at the top left in one size and style, and only the app's own one or two buttons on the right (no X). Apps opened from their own home-screen icon get it too, so Music and Messenger always say what they are, and no app shows its name twice."
+}
