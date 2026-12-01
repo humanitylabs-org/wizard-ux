@@ -1,0 +1,16 @@
+{
+  "id": "wizard/ai-chats-pill-bar",
+  "name": "AI chats pill bar",
+  "version": "1.0.0",
+  "author": "wizard",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "phone",
+  "issues": [
+    "humanitylabs-org/wizard-ux#2235"
+  ],
+  "filed_by": "James",
+  "description": "On the phone, AI chats switches between Inbox, Sent and Archived with a slim floating bar of three words at the bottom, on the same row as the new-chat button, within thumb reach; a sideways swipe on the list moves between them too, and the bar follows. The title no longer opens a dropdown. Working chats wait in Sent, under Working, then Done."
+}
