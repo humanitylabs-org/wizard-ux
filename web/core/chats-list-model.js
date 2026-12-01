@@ -301,9 +301,19 @@ const silentReply = s => SILENT.test(String((s?.previewRole !== 'user' && s?.pre
 const readableReply = s => !silentReply(s) && inboxReplied(s) && (!s?.attention || ['done', 'fyi'].includes(s.attention.state));
 // A delivery he set up: a scheduled (Hermes cron) run or a thread he pinned.
 const ownerDelivery = (s, pinned) => s?.source === 'cron' || /^cron_/.test(String(s?.id || '')) || !!pinned(s);
-// His reminder fired: the send set a reminder and the agent wrote again well after it.
+/* When the newest reply he can read arrived (wizard-ux issue 2203; James, 30 Nov 2026: "it should only come back into my
+ * inbox once there is something that needs me to handle"). The Agent Service leaves [SILENT] replies and machine wakes
+ * out of the preview (latest_message), but lastAssistantAt still moves with them, so a hidden [SILENT] helper receipt
+ * read as a new delivery. The preview's own time when the preview is the agent's; nothing new when the newest visible
+ * message is his; lastAssistantAt only for a row with no preview time (an older box, a row past the preview limit). */
+function readableAt(s) {
+  if (s?.previewRole === 'user') return 0;
+  const p = s?.previewRole === 'assistant' ? Date.parse(s?.previewAt ?? '') : NaN;
+  return Number.isFinite(p) ? p : Date.parse(s?.lastAssistantAt ?? '') || 0;
+}
+// His reminder fired: the send set a reminder and the agent wrote again well after it (a reply he can read).
 const reminderFired = (s, r) => (r?.route === 'reminder' || r?.wouldRoute === 'reminder' || REMIND.test(String(r?.text || '')))
-  && (Date.parse(s?.lastAssistantAt ?? '') || 0) - (Number(r?.at) || 0) > FIRED_AFTER;
+  && readableAt(s) - (Number(r?.at) || 0) > FIRED_AFTER;
 /* Answers to his words reach him (wizard-ux issue 1977, same switch; James, 27 Nov 2026: "I'm having things I directly
  * ask that get a response that are just sitting in \"sent\" and never coming to my attention, as well as things waiting
  * on me."). No keyword guess: when his newest send in a thread (typed, voice, a reply; route agent or thread) got a
@@ -351,7 +361,7 @@ function smartPlace(s, rows, { needs, working, pinned = () => false, vote = () =
   if (!readableReply(s)) return 'sent';
   if (!last) return ownerDelivery(s, pinned) ? 'inbox' : 'sent';
   if (last.state !== 'done' && last.state !== 'needs_you') return 'sent';
-  if (reminderFired(s, last) || (ownerDelivery(s, pinned) && (Date.parse(s?.lastAssistantAt ?? '') || 0) - (Number(last.at) || 0) > FIRED_AFTER)) return 'inbox';
+  if (reminderFired(s, last) || (ownerDelivery(s, pinned) && readableAt(s) - (Number(last.at) || 0) > FIRED_AFTER)) return 'inbox';
   // Issue 1977: his words reached the agent and it answered: Inbox, unless they wanted no answer or only set a reminder.
   if (sentNoAnswer(last) || reminderSet(last) || ['dump', 'command'].includes(last.route)) return 'sent';
   return 'inbox';
