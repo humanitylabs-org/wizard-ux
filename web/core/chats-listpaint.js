@@ -180,7 +180,9 @@ window.WizCore.chatsParts.listpaint = function ({ actAllAgents, activityBody, ar
     // Every archived chat, not only the newest 50 the list window carries: the box's title index (WizLive.searchRows,
     // every row with its archived mark) under the live rows.
     else if (arcList) { const m = new Map(); for (const s of (LIVE.searchRows ? LIVE.searchRows(AGID) : [])) if (s && !s.hidden) m.set(s.id, s); for (const s of all) m.set(s.id, s); body = archivedRowsBody(w, [...m.values()]); }
-    else if (tagList && !n && !F) { const m = new Map(); for (const s of (LIVE.searchRows ? LIVE.searchRows(AGID) : [])) if (s && !s.hidden) m.set(s.id, s); for (const s of all) m.set(s.id, s); body = tagRowsBody(w, feed, [...m.values()]); }
+    // (the tag's own list from the box, chanFeedRows, asks for it the first time and adds the chats this device's window
+    // doesn't hold; once it answered, older and archived members of the title index are known to be in the tag too)
+    else if (tagList && !n && !F) { const m = new Map(); for (const s of (LIVE.searchRows ? LIVE.searchRows(AGID) : [])) if (s && !s.hidden) m.set(s.id, s); for (const s of all) m.set(s.id, s); const rows = [...m.values()]; body = tagRowsBody(w, feed, typeof chanFeedRows === 'function' ? chanFeedRows(feed, rows) : rows); }
     else if (feed && !n && !F) { const live = new Set((LIVE.sessionsFor ? LIVE.sessionsFor(AGID) : LIVE.sessions).map(s => s.id)), mine = all.filter(s => live.has(s.id)); body = channelFeed(w, feed, typeof chanFeedRows === 'function' ? chanFeedRows(feed, mine) : mine); }
     else if (chanOn && chatVars.chanView === 'channels' && !n && !F) body = channelsBody(w, all);
     // Activity as a short what-needs-me list (issue 1336): Working, Ready, Recent, then folded Snoozed and Archived.

@@ -38,6 +38,8 @@ const fresh = () => ({
   'qa-old': { title: 'Old archived', at: now - 6 * D, archived: true, msgs: [['user', 'Old question', 0], ['assistant', 'Old answer', 60]] },
   'qa-old2': { title: 'Older archived trip notes', at: now - 8 * D, archived: true, channel: 'trip', msgs: [['user', 'Old trip', 0], ['assistant', 'Trip answer', 60]] },
   'qa-sent': { title: 'Book the trip hotel', at: now - 2 * 3600e3, channel: 'trip', msgs: [['user', 'Book a hotel for the trip', 0]] },
+  // Older than this device's list window: only the tag's own list from the box has it (Codex P2 on PR 2249).
+  'qa-far': { title: 'Ferry times from the trip', at: now - 12 * D, archived: true, channel: 'trip', feedOnly: true, msgs: [['user', 'Ferry times?', 0], ['assistant', 'Every hour.', 60]] },
 });
 const raw = (sid, s) => ({ id: sid, title: s.title, runtime: 'direct', status: s.status || 'completed', updated_at: iso(s.at), updatedAt: iso(s.at), last_active: s.at / 1000, message_count: s.msgs.length, messageCount: s.msgs.length,
   preview: s.msgs.at(-1)?.[1] || '', latest_message: { role: s.msgs.at(-1)?.[0], content: s.msgs.at(-1)?.[1], timestamp: s.at / 1000 }, startedAt: iso(s.at - 6e5), archived: !!s.archived,
@@ -110,7 +112,7 @@ const report = { origin, web, viewport: [VW, VH], cases: [] };
           if (p === '/wizard/hermes/api/sessions') {
             const ag = u.searchParams.get('agent') || '';
             if (ag && ag !== 'hermes') return r.fulfill({ json: { data: [raw('qa-claude', CLAUDE)], has_more: false } });
-            const all = Object.entries(threads);
+            const all = Object.entries(threads).filter(([, s]) => !s.feedOnly);
             return r.fulfill({ json: { data: all.map(([k, s]) => raw(k, s)), has_more: false } });
           }
           const m = /^\/wizard\/hermes\/api\/sessions\/([^/]+)(\/messages)?$/.exec(p);
@@ -189,7 +191,7 @@ const report = { origin, web, viewport: [VW, VH], cases: [] };
           await inp.fill(q); await nap(1800);
         };
         const clearSearch = async () => { const inp = page.locator('.ch-list [data-chsearch]').filter({ visible: true }).first(); if (await inp.count()) { await inp.fill(''); await nap(300); } await page.evaluate(() => document.activeElement?.blur?.()); await nap(600); };
-        const S = entry.steps, TRIP = ['qa-new', 'qa-sent', 'qa-old2'];
+        const S = entry.steps, TRIP = ['qa-new', 'qa-sent', 'qa-old2', 'qa-far'];
         await tapAt('.sec-tile[data-sec="chats"]'); await nap(900);
         await page.waitForFunction(() => document.querySelector('.ch-list [data-chopen="qa-new"]'), null, { timeout: 15000 });
         await nap(700);
@@ -238,10 +240,10 @@ const report = { origin, web, viewport: [VW, VH], cases: [] };
             assert.ok(r.st && r.st.l >= r.from.l && r.st.l - r.from.l < 80 && Math.abs((r.st.t + r.st.h / 2) - (r.from.t + r.from.h / 2)) <= 3, 'the word sits right after the tag name ' + tag);
             assert.equal(r.stFont.fontSize, r.timeFont.fontSize, 'the word is the time\'s size ' + tag);
             assert.equal(r.stFont.color, S.onTag.muted, 'the word is light grey (the skin\'s muted text, the read time\'s colour) ' + tag);
-            const real = archIds.includes(r.id) ? 'Archived' : inboxIds.includes(r.id) ? 'Inbox' : sentIds.includes(r.id) ? 'Sent' : '?';
+            const real = archIds.includes(r.id) || r.id === 'qa-far' ? 'Archived' : inboxIds.includes(r.id) ? 'Inbox' : sentIds.includes(r.id) ? 'Sent' : '?';
             assert.equal(r.word, real, 'the word is the list the chat is in ' + tag);
           }
-          assert.deepEqual(S.onTag.rows.map(r => r.word), ['Inbox', 'Sent', 'Archived'], 'Inbox, Sent and Archived all show');
+          assert.deepEqual(S.onTag.rows.map(r => r.word), ['Inbox', 'Sent', 'Archived', 'Archived'], 'Inbox, Sent and Archived all show, also a chat only the tag\'s own list has');
           assert.ok(S.onTag.rows.some(r => r.timeFont.color === S.onTag.muted), 'a read row\'s time is that same grey ' + JSON.stringify(S.onTag.rows.map(r => r.timeFont.color)));
           // A live skin change keeps the word in the time's colour.
           const other = skin === 'nebula' ? 'obsidian-light' : 'nebula';
@@ -269,7 +271,7 @@ const report = { origin, web, viewport: [VW, VH], cases: [] };
           // 3. Search: compact rows, the tag line above the title, the word at its right.
           await search('trip');
           S.onSearch = await list(); await shot('after-search');
-          assert.deepEqual(S.onSearch.search.map(r => r.word).sort(), ['Archived', 'Inbox', 'Sent'], 'search finds the three trip chats, one in each list ' + JSON.stringify(S.onSearch.search));
+          assert.deepEqual([...new Set(S.onSearch.search.map(r => r.word))].sort(), ['Archived', 'Inbox', 'Sent'], 'search finds trip chats in each list ' + JSON.stringify(S.onSearch.search));
           for (const r of S.onSearch.search) {
             const tag = JSON.stringify(r);
             assert.ok(r.line && r.line.b <= r.tp.t + 1, 'the tag line is above the title ' + tag);
@@ -277,7 +279,7 @@ const report = { origin, web, viewport: [VW, VH], cases: [] };
             assert.ok(['Inbox', 'Sent', 'Archived'].includes(r.word), 'the place word ' + tag);
             assert.ok(Math.abs(r.st.r - (r.row.r - r.padR)) <= 24, 'the word sits at the right ' + tag);
             assert.equal(r.stSize, r.timeSize, 'the word is the time\'s size ' + tag);
-            const real = archIds.includes(r.id) ? 'Archived' : inboxIds.includes(r.id) ? 'Inbox' : sentIds.includes(r.id) ? 'Sent' : '?';
+            const real = archIds.includes(r.id) || r.id === 'qa-far' ? 'Archived' : inboxIds.includes(r.id) ? 'Inbox' : sentIds.includes(r.id) ? 'Sent' : '?';
             assert.equal(r.word, real, 'the word is the list the chat is in ' + tag);
           }
           await clearSearch();
