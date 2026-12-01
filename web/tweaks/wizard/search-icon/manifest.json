@@ -8,6 +8,7 @@
     "layout"
   ],
   "area": "chats",
+  "choice": "chats-search",
   "issues": [
     "humanitylabs-org/wizard-os#1113"
   ],

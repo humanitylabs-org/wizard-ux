@@ -135,6 +135,11 @@
     // Experience modules from before per-shell views have no `views`: they keep the old one-view-everywhere meaning.
     const perShell = () => { try { return isObj(exp.views); } catch (_) { return false; } };
     const views = () => { try { return (exp.state?.tweaks || []).filter(t => t.view).map(t => t.id); } catch (_) { return []; } };
+    // Pick-one rows (wizard-ux issue 2269, switch wizard/switch-choices): each choice group is one at a time like the
+    // views (the newest one on wins, a tie keeps the first). [] while the switch is off: nothing changes.
+    const choiceGroups = () => { try { return (Array.isArray(exp.choices) ? exp.choices : []).map(c => c.members.map(m => m.id)).filter(g => g.length > 1); } catch (_) { return []; } };
+    const groupFor = id => views().includes(id) ? views() : choiceGroups().find(g => g.includes(id)) || [];
+    const oneEach = doc => [views(), ...choiceGroups()].reduce((d, g) => exclusive(d, g), doc);
     // What this device runs now, as seeds.
     function local() {
       const doc = empty(), s = skin.chosen;
@@ -178,7 +183,7 @@
     }
     // Wear the box's set here. Our own listeners ignore the events this raises.
     function adopt(doc) {
-      doc = exclusive(doc, views());
+      doc = oneEach(doc);
       applying = true;
       try {
         if (doc.skin && doc.skin.id !== skin.current && skin.has(doc.skin.id)) skin.set(doc.skin.id);
@@ -228,7 +233,7 @@
           const defaults = merge(merge({ defaults: doc?.defaults }, { defaults: promoted(merge(doc, pending)) }), { defaults: defaultSeeds() });
           const sharedDefaults = merge(defaults, { defaults: pending.defaults }).defaults;
           if (sharedDefaults) want = { ...(want || doc || empty()), defaults: sharedDefaults };
-          if (want) want = exclusive(want, views());
+          if (want) want = oneEach(want);
           if (want && !same(want, doc)) {
             const w = await put(want, version);
             if (!w.ok) { doc = w.doc; version = w.version; continue; } // another device saved first: merge onto theirs
@@ -252,7 +257,7 @@
     function schedule(ms = 600) { if (off) return; cancel(timer); timer = later(sync, ms); }
     function tweakChoice(id, value) {
       if (applying || !ID.test(String(id))) return;
-      const group = views();
+      const group = groupFor(id);
       if (group.includes(id)) {
         if (value) { const at = stamp(); for (const key of group) meta.pending.tweaks[key] = intent({ on: key === id, at }); }
         else {
@@ -282,16 +287,16 @@
     // Views are known once the tweaks have loaded. A box copy with two views on (an older client, the agent) is fixed
     // on the box too (the newest one stays), so a stale view never comes back; a device-only both-on is fixed here.
     function settle() {
-      if (applying || busy || !views().length) return;
+      if (applying || busy || (!views().length && !choiceGroups().length)) return;
       let want;
       if (boxDoc && !dirty()) {
-        const fixed = exclusive(boxDoc, views());
+        const fixed = oneEach(boxDoc);
         if (!same(fixed, boxDoc)) {
           for (const [id, t] of Object.entries(fixed.tweaks)) if (!same(t, boxDoc.tweaks[id])) meta.pending.tweaks[id] = t;
           boxDoc = fixed; save(); schedule(0);
         }
         want = wear(fixed);
-      } else want = wear(exclusive(local(), views()));
+      } else want = wear(oneEach(local()));
       const mine = local();
       if (!same(want, onIds(mine))) { applying = true; try { exp.adopt(Object.fromEntries(want.map(id => [id, true]))); } finally { applying = false; } }
     }
