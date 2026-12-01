@@ -255,7 +255,7 @@
       }
     },
     "updates": {
-      "help": "WizardOS (server): version and status. Updates: Automatic installs at night, not mid-chat; Ask me waits for Install. Channel: For everyone (tested 3 days) or For testers (every release + Try new features). A ready update shows Install atop Settings. Wizard for Mac: its version, Check for updates, Update and restart, Download.",
+      "help": "WizardOS (server): version and status. Updates: Automatic installs at night; Ask me waits for Install. Channel: For everyone (tested 3 days) or For testers (every release). A ready update shows Install on top. Wizard for Mac: version, Check for updates, Update and restart.",
       "controls": {
         "WizardOS (server) {version}": "the installed server version",
         "Updates": null,
@@ -430,6 +430,10 @@
       "help": "⌥ keys on chat columns.",
       "where": "Settings › Try new features › Desktop keys refresh"
     },
+    "wizard/app-rail": {
+      "help": "Desktop: app rail.",
+      "where": "Settings › Try new features › App rail on the left"
+    },
     "wizard/centre-dock": {
       "help": "Desktop: dock top centre.",
       "where": "Settings › Try new features › Centred top dock"
@@ -567,7 +571,7 @@
       "where": "Settings › Try new features › Phone bar in a narrow window"
     },
     "wizard/try-feature-counts": {
-      "help": "Sends features you tried and your thumbs, plus a random box id.",
+      "help": "Sends features you tried, thumbs and a random box id.",
       "where": "Settings › Try new features › Share feature counts"
     },
     "wizard/human-handoff": {
@@ -613,6 +617,10 @@
     "wizard/app-mic-loan": {
       "help": "Apps use the mic while a meeting records.",
       "where": "Settings › Try new features › Apps can borrow the meeting mic"
+    },
+    "wizard/try-features-menu": {
+      "help": "Its own Settings item.",
+      "where": "Settings › Try new features › Try new features in the menu"
     }
   },
   "screenOrder": [

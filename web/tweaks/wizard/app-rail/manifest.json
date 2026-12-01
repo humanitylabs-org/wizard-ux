@@ -1,0 +1,16 @@
+{
+  "id": "wizard/app-rail",
+  "name": "App rail on the left",
+  "version": "1.0.0",
+  "author": "wizard",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "desktop",
+  "issues": [
+    "humanitylabs-org/wizard-ux#2237"
+  ],
+  "filed_by": "James",
+  "description": "On a wide desktop window a collapsed column of app icons sits on the left edge (AI chats first, then your pinned apps and the rest). Hover it and it slides out over the app with the names, without moving anything; click an app and the main area switches to it, one app at a time. Right-click an app or the open app's header › Open in split view shows two apps side by side; Lock left / Lock right keeps one side while the rail switches the other, and ✕ on a pane goes back to one app."
+}
