@@ -147,12 +147,13 @@ async function holdDrag(d, fromId, toId, frac) {
       const w0 = await card(pg, 'app:messenger/chat?chat=bo'), small = await card(pg, 'storage');
       ok(w0 && w0.frame === '/messenger/widget.html?w=chat&chat=bo&size=wide', `${L}: the widget is the app's own page with its choice and size (${w0?.frame})`);
       ok(w0 && small && w0.w > small.w * 1.6, `${L}: a wide widget takes two cells (${w0?.w} vs ${small?.w})`);
-      const inFrame = () => pg.evaluate(() => { const f = document.querySelector('iframe[data-hc-wframe]'); try { const w = f.contentWindow; return { text: w.document.body.innerText, loads: w.__loads, kit: !!w.WizardApp, accent: w.document.documentElement.style.getPropertyValue('--wz-accent') }; } catch (e) { return { err: String(e) }; } });
+      const inFrame = () => pg.evaluate(() => { const f = document.querySelector('iframe[data-hc-wframe]'); try { const w = f.contentWindow; return { text: w.document.body.innerText, loads: w.__loads, kit: !!w.WizardApp, accent: w.document.documentElement.style.getPropertyValue('--wz-accent'), services: !!window.WizAppServices?.authorized?.(f) }; } catch (e) { return { err: String(e) }; } });
       await pg.waitForTimeout(1500);
       const f1 = await inFrame();
       console.log(`${L} widget frame:`, JSON.stringify(f1));
       ok(f1.text === 'Chat with Bo · wide', `${L}: the widget shows what was chosen (${f1.text})`);
       ok(f1.kit && !!f1.accent, `${L}: the widget runs the app kit and gets the skin's tokens (accent ${f1.accent})`);
+      ok(f1.services, `${L}: the widget is attached as its app's window (app services answer it)`);
       await shot(pg, `${L}-on-home-widgets`);
       // the Home repaints (a notification, live ticks): the widget frame is not reloaded
       await pg.evaluate(() => { const w = document.querySelector('iframe[data-hc-wframe]').contentWindow; w.__mark = 'kept'; for (let i = 0; i < 3; i++) window.dispatchEvent(new Event('wizard:notifications')); window.dispatchEvent(new Event('wos:home-cards')); });

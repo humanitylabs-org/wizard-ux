@@ -341,7 +341,10 @@
     if (!appsOn()) return;
     for (const f of document.querySelectorAll?.('iframe[data-hc-wframe]') || []) {
       if (f.__hcOff !== undefined && f.__hcOff !== null) continue;
-      f.__hcOff = window.WizAppServices?.attach?.(f, { appId: f.dataset.ownApp, path: f.getAttribute('src'), isFront: () => false, isVisible: () => !!f.getClientRects().length, back: () => false }) || (() => {});
+      // Attached as its installed app (the app's registered address, as desk windows are); the widget page itself was
+      // already checked to sit inside that address (inApp).
+      const a = appOf(f.dataset.ownApp);
+      f.__hcOff = (a && window.WizAppServices?.attach?.(f, { appId: a.id, path: a.url, isFront: () => false, isVisible: () => !!f.getClientRects().length, back: () => false })) || (() => {});
       FRAMES.add(f);
     }
   }
