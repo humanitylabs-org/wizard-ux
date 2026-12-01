@@ -225,7 +225,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Selected tab capsule**: Phone: tab capsule.
 - **Send and go**: On desktop, sending opens a fresh chat.
 - **Settings pages and Home cards**: Plain Settings pages; Home shows the cards you pin.
-- **Share feature counts**: Sends features you tried, your thumbs and a random box id.
+- **Share feature counts**: Sends features you tried, thumbs and a random box id.
 - **Share feature counts in Privacy**: Share feature counts moves to Settings › Privacy.
 - **Short answer first**: A long reply shows its one-line answer first; tap for all.
 - **Smart inbox: only what needs you**: Inbox: only what blocks you.

@@ -559,7 +559,7 @@
       "where": "Settings › Try new features › Bottom app bar on desktop"
     },
     "wizard/try-feature-counts": {
-      "help": "Sends features you tried, your thumbs and a random box id.",
+      "help": "Sends features you tried, thumbs and a random box id.",
       "where": "Settings › Try new features › Share feature counts"
     },
     "wizard/human-handoff": {
