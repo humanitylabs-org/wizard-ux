@@ -24,6 +24,7 @@ function notificationsBox({ phone = true } = {}) {
   box.handle = async (url, opts = {}) => {
     const json = (body, status = 200) => ({ ok: status < 400, status, headers: { get: () => 'application/json' }, json: async () => clone(body) });
     if (url !== '/notifications/api/routes') return null;
+    if (box.gate) await box.gate;
     if (box.held > 0) { box.held--; await new Promise(r => { box.waiters.push(r); if (box.held === 0) box.waiters.splice(0).forEach(f => f()); }); }
     if ((opts.method || 'GET') === 'GET') return json({ routes: box.routes, saved: true, ...(phone ? { phone: box.phone } : {}) });
     const d = JSON.parse(opts.body); box.posts.push(d);
@@ -222,13 +223,13 @@ test('Settings › Notifications shows On your phone with the hint, and a tap sa
 test('inside the Android app, chat replies set to None: neither the box nor the phone follows a sent chat', async () => {
   const src = read('web/device.js');
   const handover = src.slice(src.indexOf('  /* Chat replies as Chats notifications'), src.indexOf('  /* Reading a thread anywhere'));
-  const run = async phone => {
+  const run = async (phone, box = 202) => {
     const watched = [], posted = []; let sent = null;
     const c = { JSON, console, Promise, AbortController, setTimeout: () => 0, clearTimeout: () => {},
       DEV: () => ({ version: () => '0.10.93', watchRun: (...a) => watched.push(a), appNotifyOn: () => true }),
       W$: () => ({ live: { session: id => ({ id, title: 'Trip plan' }) } }), log: () => {},
       OUTBOX: { onSent: fn => { sent = fn; } },
-      fetch: async (url, init) => { posted.push(url); return { status: 202 }; } };
+      fetch: async (url, init) => { posted.push(url); return { status: box }; } };
     c.window = { WosBell: { phone } };
     vm.createContext(c); vm.runInContext(handover, c);
     await sent({ sessionId: 't1', text: 'hi' }, { runId: 'run1' });
@@ -239,4 +240,20 @@ test('inside the Android app, chat replies set to None: neither the box nor the 
   assert.deepEqual(await run(P('needs')), { watched: 0, posted: 1 }, 'the box follows it; the phone keeps only a chat waiting on you');
   assert.deepEqual(await run({ on: () => false, level: () => 'none' }), { watched: 0, posted: 1 }, 'switch off: as before');
   assert.deepEqual(await run(undefined), { watched: 0, posted: 1 });
+  // the box refuses (an older Service): All keeps the native watcher as before; Needs me never starts it (it posts every reply)
+  assert.deepEqual(await run(P('all'), 404), { watched: 1, posted: 1 });
+  assert.deepEqual(await run(P('needs'), 404), { watched: 0, posted: 1 });
+  assert.deepEqual(await run({ on: () => false, level: () => 'needs' }, 404), { watched: 1, posted: 1 }, 'switch off: as before');
+});
+
+test('a choice made while a sync is in flight is still sent right after it', async () => {
+  const box = notificationsBox(), w = device(box), B = w.WosBell;
+  await B.refresh(true); await settle();
+  let open; box.gate = new Promise(r => { open = r; });
+  const first = B.phone.sync(true);         // a forced sync is in flight (Settings just opened)
+  await settle();
+  B.phone.set('messenger', 'none');         // the owner taps meanwhile
+  box.gate = null; open();
+  await first; await settle(); await settle();
+  assert.equal(box.phone.messenger, 'none', 'saved on the box without waiting for the next poll');
 });

@@ -308,15 +308,18 @@
     })();
     try { return await Promise.race([ask, late]); } finally { clearTimeout(timer); }
   }
-  // Chat replies set to None on the phone (wizard-os issue 1197, switch wizard/phone-notify-choice): neither the box
-  // nor the native watcher follows the run, so no reply notification comes.
-  const repliesOff = () => { try { const P = window.WosBell?.phone; return !!(P?.on?.() && P.level('chats') === 'none'); } catch (e) { return false; } };
+  // Chat replies on the phone (wizard-os issue 1197, switch wizard/phone-notify-choice): None = neither the box nor the
+  // native watcher follows the run. Needs me = only the box (the phone keeps only a chat waiting on the owner); the
+  // native watcher posts every reply, so it never stands in for the box there.
+  const replyLevel = () => { try { const P = window.WosBell?.phone; return P?.on?.() ? P.level('chats') : 'all'; } catch (e) { return 'all'; } };
   OUTBOX?.onSent(async (it, res) => {
     const d = DEV(); if (!d || typeof d.watchRun !== 'function' || !res?.runId) return;
-    if (repliesOff()) { log('watch:off', it.sessionId, res.runId); return; }
+    const level = replyLevel();
+    if (level === 'none') { log('watch:off', it.sessionId, res.runId); return; }
     const s = W$()?.live?.session?.(it.sessionId);
     const title = (s?.title && s.title !== 'Untitled chat' ? s.title : (it.text || 'Voice note')).slice(0, 60);
     if (chatNotesOn(d) && await boxWatch(it, res.runId, title)) { log('watch:box', it.sessionId, res.runId); return; }
+    if (level === 'needs') { log('watch:needs-only', it.sessionId, res.runId); return; }
     try { d.watchRun(it.sessionId, res.runId, title); log('watch', it.sessionId, res.runId); } catch (e) {}
   });
 

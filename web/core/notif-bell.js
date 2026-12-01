@@ -577,12 +577,15 @@
   const PHONE_DM = ['messenger', 'tg-style', 'telegram'];
   const phoneOn = () => { try { return (document.documentElement?.dataset?.tweaks || '').split(' ').includes(PHONE_SWITCH); } catch (e) { return false; } };
   let PHONE = readJson(PHONE_KEY, {});
-  const PH = { pending: {}, at: 0, busy: false };
+  const PH = { pending: {}, at: 0, busy: false, again: false };
   const phoneDefault = id => id === 'chats' || PHONE_DM.includes(id) ? 'all' : 'needs';
   const phoneLevel = id => { id = String(id || ''); const v = Object.prototype.hasOwnProperty.call(PHONE, id) ? PHONE[id] : undefined; return PHONE_TO.includes(v) ? v : phoneDefault(id); };
   const phoneChanged = () => window.dispatchEvent(new CustomEvent('wizard:notify-phone'));
   async function syncPhone(force) {
-    if (!phoneOn() || !installed() || PH.busy || (!force && Date.now() - PH.at < 30e3)) return;
+    if (!phoneOn() || !installed()) return;
+    // A choice made while a read is in flight is sent right after it (that read took the pending ones before the tap).
+    if (PH.busy) { if (force) PH.again = true; return; }
+    if (!force && Date.now() - PH.at < 30e3) return;
     PH.busy = true; PH.at = Date.now();
     try {
       const up = Object.keys(PH.pending).length ? { ...PH.pending } : null;
@@ -595,7 +598,7 @@
       if (!d || !d.phone || typeof d.phone !== 'object' || Array.isArray(d.phone)) return;
       const next = {}; for (const [k, v] of Object.entries({ ...d.phone, ...PH.pending }).slice(0, 300)) if (APPID.test(k) && PHONE_TO.includes(v)) next[k] = v;
       if (JSON.stringify(next) !== JSON.stringify(PHONE)) { PHONE = next; writeJson(PHONE_KEY, PHONE); phoneChanged(); }
-    } catch (e) {} finally { PH.busy = false; }
+    } catch (e) {} finally { PH.busy = false; if (PH.again) { PH.again = false; void syncPhone(true); } }
   }
   function setPhone(id, to) {
     id = String(id || ''); if (!phoneOn() || !APPID.test(id) || !PHONE_TO.includes(to)) return false;
