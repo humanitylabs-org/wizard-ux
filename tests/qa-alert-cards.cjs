@@ -2,7 +2,7 @@
 // Alerts as equal cards (wizard-ux issue 2214, switch wizard/alert-cards) in a real browser, disposable synthetic box only.
 // Phone 412x915, Classic and AI apps desktop 1440x960, Nebula (QA_SKINS for more):
 //   switch on: the group row reads "5 alerts from <agent>" (never joined titles), the newest title as its line, chips
-//   with the others (repeats once, xN) and card edges under it; opened, one header with "Have <agent> handle all 5" and
+//   with the others (repeats once, xN) on that line, a flat row (issue 2221); opened, one header with "Have <agent> handle all 5" and
 //   "Done with all", 5 equal numbered cards newest first, exactly one open (the newest) with its words and its buttons in
 //   words (Have <agent> handle it / Later / Done), no alert buttons in the header; opening card 3 keeps the order; Done
 //   on card 3 leaves 4 cards with the next one open and the thread open; Done on the rest, the last one goes back to the
@@ -150,7 +150,7 @@ const report = { origin, web, switch: SW ? 'on' : 'off', cases: [] };
           assert.match(grp.title, /^5 alerts from \S/, 'count + source');
           assert.match(grp.pv, /Monthly WhereIsMiguel redesign/, 'newest title as the line: ' + grp.pv);
           assert.deepEqual(grp.chips, ['App health guard', 'Watch twin chat headers ×3'], 'chips, repeats collapsed');
-          assert.ok(grp.pile && grp.peek && grp.peek !== 'none', 'card edges peek under the row');
+          assert.ok(grp.pile && (!grp.peek || grp.peek === 'none') && !grp.count, 'a flat row: nothing floats under it, no count badge (issue 2221)');
           const mail = entry.first.find(r => r.id === 'qa-mail');
           assert.ok(mail && !mail.pile && !mail.chips.length && mail.title === 'Mail keeps crashing', 'a single alert keeps its plain row ' + JSON.stringify(mail));
           // 2. opened group

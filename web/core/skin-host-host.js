@@ -99,6 +99,8 @@ window.WizCore.skinHostParts.host = function ({ backClaims, BOOT_GUESS_MS, bootG
      * (no remount, no flash) and layout tweaks hear api.on('home'). Without a mount this is plain innerHTML. */
     paintHome(el, html) {
       if (!el) return;
+      // App widgets on Home (wizard-ux issue 2219, switch wizard/home-widgets): their frames stay loaded (patched in).
+      if (window.WosHomeCards?.repaint?.(el, html)) { homeHtml.set(el, html); if (layers().some(l => l.on.home.size)) emit('home', Object.freeze({})); return; }
       const sel = '[data-slot="home-main"]';
       // A package view is mounted and the markup is the same as last time: leave the DOM alone, so the view is not
       // detached and re-attached (which restarts its motion and looks like a reload). When only the live resource

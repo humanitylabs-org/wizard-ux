@@ -336,6 +336,10 @@
       "help": "Plain Settings pages; Home shows the cards you pin.",
       "where": "Settings › Try new features › Settings pages and Home cards"
     },
+    "wizard/home-widgets": {
+      "help": "Pin any app's card or widgets to Home.",
+      "where": "Settings › Try new features › App cards and widgets on Home"
+    },
     "miguel/send-and-go": {
       "where": "Settings › Try new features › Send and go"
     },
@@ -359,6 +363,7 @@
       "where": "Settings › Try new features › Calm offline card"
     },
     "wizard/failure-reason": {
+      "help": "Failed replies say why, in Chats > Errors and the thread.",
       "where": "Settings › Try new features › Why a reply failed"
     },
     "wizard/update-bug-reports": {

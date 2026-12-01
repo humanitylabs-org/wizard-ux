@@ -59,6 +59,16 @@
     const title = document.createElement('span'); title.textContent = name; header.append(title);
     const button = document.createElement('button'); button.type = 'button'; button.disabled = true; button.textContent = 'Add to home screen';
     sheet.append(header, button); overlay.append(sheet); document.body.append(overlay);
+    // On Wizard's own Home (wizard-ux issue 2219, switch wizard/home-widgets): the app's card and its widgets, pinned
+    // like Settings › Appearance › Apps on Home. Taps reach it only after the overlay's fresh-press guard below.
+    const HC = window.WosHomeCards?.appsOn?.() ? window.WosHomeCards : null;
+    if (HC) {
+      const part = document.createElement('div'); part.className = 'home-pin-wizard'; part.dataset.hcApps = '';
+      const paintPart = () => { if (!part.isConnected) { removeEventListener('wos:home-widgets', paintPart); return; } part.innerHTML = `<h4>On Wizard Home</h4>${HC.appRows(a.id)}`; };
+      sheet.insertBefore(part, button); paintPart();
+      part.addEventListener('click', e => { if (HC.rowAct(e.target)) { e.preventDefault(); setTimeout(paintPart, 0); } });
+      addEventListener('wos:home-widgets', paintPart);
+    }
     let freshPress = false, png = '';
     overlay.addEventListener('pointerdown', e => { freshPress = e.isTrusted; e.stopPropagation(); });
     overlay.addEventListener('pointercancel', () => { freshPress = false; });
