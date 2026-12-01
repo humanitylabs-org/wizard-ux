@@ -312,6 +312,7 @@ window.WizCore.appParts.cards = function ({ $, $$, APP, applyLayout, APPS, appTi
     if (wa === 'close') return closeWin(id);
     if (wa === 'pin') return pinWin(id);
     if (wa === 'detach') return detachBound(id);
+    if (wa === 'appchats') return window.WosAppChats?.tapButton(id); // wizard-ux issue 2273 (switch wizard/app-chats)
     if (wa === 'reload') return reloadWin(id);
     if (wa === 'full') { const d = appVars.desks[deskOf(id)]; return setFull(id, !(d.full && d.focus === id)); }
 

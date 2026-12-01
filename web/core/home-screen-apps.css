@@ -46,3 +46,20 @@ html[data-tweaks~="wizard/app-header"][data-app-session] #singleApp > .wbar.wapp
 html[data-tweaks~="wizard/app-header"][data-app-session] #singleApp > .wbar.wapp-head > .wtools > .wtool:not(#_) { min-width:44px; height:44px; border-radius:22px; color:var(--ink-2, var(--wz-text-secondary)); background:transparent; }
 html[data-tweaks~="wizard/app-header"][data-app-session] #singleApp > .wbar.wapp-head > .wtools > .wtool svg:not(#_) { width:20px; height:20px; stroke-width:2; }
 html[data-tweaks~="wizard/app-header"][data-app-session] #singleApp:has(> .wapp-head) > iframe:not(#_) { inset:calc(var(--single-cut, 0px) + 44px) 0 0; height:calc(100% - var(--single-cut, 0px) - 44px); }
+/* Orb in every app (wizard-ux issue 2273, switch wizard/app-chats, off by default; core/app-chats.js, drawn by
+ * single-app-session.js): an app opened from its own home-screen icon keeps a 72 px strip under it for its orb, bottom
+ * right in the same spot in every app, so the orb never covers the app's own buttons. Here, not in the switch's
+ * stylesheet: this page paints before that one loads. The app's chats panel and a thread over the app start under the status bar. */
+html[data-tweaks~="wizard/app-chats"][data-app-session] #singleApp.has-app-orb { --app-orb-strip:calc(72px + env(safe-area-inset-bottom, 0px)); background:var(--wz-base, var(--bg, #05030c)); }
+html[data-tweaks~="wizard/app-chats"][data-app-session] #singleApp.has-app-orb > iframe:not(#_):not(#_) { bottom:auto; height:calc(100% - var(--single-cut, 0px) - var(--app-orb-strip)); }
+html[data-tweaks~="wizard/app-chats"][data-tweaks~="wizard/app-header"][data-app-session] #singleApp.has-app-orb:has(> .wapp-head) > iframe:not(#_):not(#_) { height:calc(100% - var(--single-cut, 0px) - 44px - var(--app-orb-strip)); }
+html[data-tweaks~="wizard/app-chats"][data-app-session] #singleApp > .wapp-orb { position:absolute; right:16px; bottom:calc(8px + env(safe-area-inset-bottom, 0px)); z-index:4; width:56px; height:56px; padding:0; border:0; border-radius:50%; cursor:pointer;
+  background:radial-gradient(circle at 35% 30%, rgba(255,255,255,.55), transparent 42%), linear-gradient(135deg, var(--wz-accent, #8f63ff), var(--wz-accent-soft, #ff5ccf)); box-shadow:0 0 0 3px rgba(255,255,255,.08), 0 8px 24px rgba(0,0,0,.45), 0 0 26px var(--wz-accent, #8f63ff); }
+html[data-tweaks~="wizard/app-chats"][data-app-session] #singleApp > .wapp-orb > i { position:absolute; inset:16px; border-radius:50%; background:rgba(255,255,255,.85); transition:transform 200ms; }
+html[data-tweaks~="wizard/app-chats"][data-app-session] #singleApp > .wapp-orb[data-state="listen"] > i { animation:wappOrbListen 1.1s ease-in-out infinite; }
+html[data-tweaks~="wizard/app-chats"][data-app-session] #singleApp > .wapp-orb[data-state="busy"] { opacity:.7; }
+@keyframes wappOrbListen { 50% { transform:scale(.6); } }
+html[data-tweaks~="wizard/app-chats"][data-app-session] #singleApp:has(> .hosted-thread) > .wapp-orb { display:none; }
+html[data-tweaks~="wizard/app-chats"][data-app-session] #singleApp > .wapp-chats-panel { top:var(--single-cut, 0px); z-index:8; }
+html[data-tweaks~="wizard/app-chats"][data-app-session] #singleApp > .wapp-chats-edge { top:var(--single-cut, 0px); bottom:var(--app-orb-strip, 0px); }
+html[data-tweaks~="wizard/app-chats"][data-app-session] #singleApp > .wapp-chats-tip:not(#_) { top:calc(var(--single-cut, 0px) + 56px); }

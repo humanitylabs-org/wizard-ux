@@ -48,7 +48,10 @@ window.WizCore.appParts.orbswipe = function ({ $, APP, APPS, appVars, atPickerEn
     // Hold = Orb switcher radial (James, 31 Oct 2026): a semicircle of wedges above the thumb. Slide onto one, release to
     // choose; the voice command lives in one wedge and needs a dwell. The corner orb (full-screen Chats) only talks:
     // there a hold stays the plain hold-command it always was.
-    if (window.WosOrbSwitcher?.active() && !appVars.G.corner && !appVars.sheet && !appVars.G.ovWas) appVars.G.hold = setTimeout(() => { if (appVars.G && appVars.G.mode === 'pending') openRadial(appVars.G); }, window.WosOrbSwitcher.HOLD_OPEN_MS);
+    // Orb in every app (wizard-ux issue 2273, switch wizard/app-chats): in front of an app a hold picks where this take
+    // goes instead (AI chats, another agent; core/app-chats.js): slide onto one, let go, talk, tap to send.
+    if (window.WosAppChats?.holdHere?.() && !appVars.G.corner && !appVars.sheet && !appVars.G.ovWas && V.state === 'idle') appVars.G.hold = setTimeout(() => { if (appVars.G && appVars.G.mode === 'pending') { appVars.G.mode = 'route'; vib(18); closeMenu(); window.WosAppChats.routeOpen(orbWrap.getBoundingClientRect()); } }, 380);
+    else if (window.WosOrbSwitcher?.active() && !appVars.G.corner && !appVars.sheet && !appVars.G.ovWas) appVars.G.hold = setTimeout(() => { if (appVars.G && appVars.G.mode === 'pending') openRadial(appVars.G); }, window.WosOrbSwitcher.HOLD_OPEN_MS);
     else if (mayHoldCommand()) appVars.G.hold = setTimeout(() => { if (appVars.G && appVars.G.mode === 'pending') { appVars.G.mode = 'hold'; appVars.G.holdAt = performance.now(); if(V.state==='idle'||(V.state==='paused'&&V.replyTo)){vib(18);appVars.G.start=startVoice('command');}else{appVars.G.refused=true;toast('⏸','Pause your reply before a command');} } }, 380);
   });
   function openRadial(g) {
@@ -93,6 +96,7 @@ window.WizCore.appParts.orbswipe = function ({ $, APP, APPS, appVars, atPickerEn
   orbWrap.addEventListener('pointermove', e => {
     if (!appVars.G || e.pointerId !== appVars.G.pointerId) return; appVars.G.dx = e.clientX - appVars.G.x; appVars.G.dy = e.clientY - appVars.G.y;
     if (appVars.G.mode === 'radial') { window.WosOrbSwitcher.move(e.clientX, e.clientY); return; }
+    if (appVars.G.mode === 'route') { window.WosAppChats?.routeMove(e.clientX, e.clientY); return; }
     if (appVars.G.mode === 'scrub') return; // the bar scrub has this finger (barScrubJoin); the dock's handlers run it
     // A hold that starts travelling right after it fired was really a swipe (slow frame ate the moves).
     if (appVars.G.mode === 'hold' && appVars.G.holdAt && performance.now() - appVars.G.holdAt < 600 && (Math.hypot(appVars.G.dx, appVars.G.dy) > 34 || (appVars.G.dy > 16 && appVars.G.dy > Math.abs(appVars.G.dx) * 1.4)) && !(appVars.G.dy < -20 && Math.abs(appVars.G.dx) < 100)) {
@@ -185,6 +189,9 @@ window.WizCore.appParts.orbswipe = function ({ $, APP, APPS, appVars, atPickerEn
       if (out.kind === 'open' && out.id === 'home') execute({ action: 'desk', to: 'home' });
       else if (out.kind === 'open') { const a = APP[out.id]; if (a) openApp(a); } // every pin uses shared placement, including already-open apps
       else if (out.kind === 'customize') window.WosOrbSwitcher.openSettings();
+    } else if (g.mode === 'route') {
+      const t = window.WosAppChats?.routeRelease(cancelled);
+      if (t && V.state === 'idle') startVoice('general', t.agent ? { agent: t.agent } : {});
     } else if (g.mode === 'hold') {
 
       if(g.refused)return; // a refused hold always consumes its release; never sends a reply

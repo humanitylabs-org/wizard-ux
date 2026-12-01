@@ -40,6 +40,38 @@
     win.classList.add('has-app-head'); // the app is presented as in a window (core/appearance-host.js)
   }
   try { new MutationObserver(syncHead).observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] }); } catch (_) {}
+  /* Orb in every app (wizard-ux issue 2273, switch wizard/app-chats, off by default; core/app-chats.js): an app opened
+   * from its own home-screen icon has no bar, so it gets the orb at the bottom right, in the same spot for every app, on
+   * a strip of its own under the app (so it never covers the app's own buttons). A tap talks to this app (tap again to
+   * send); the new chat opens over the app. The app's chats open from the header's chats button (with wizard/app-header)
+   * or a swipe in from the right edge. Not drawn while Android's floating orb shows (one orb), on Chats' own icon, or off. */
+  const ORB_SWITCH = 'wizard/app-chats';
+  const orbOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(ORB_SWITCH); } catch (_) { return false; } };
+  let appOrb = null, orbHost = false;
+  const orbFacts = () => !chatsMode && frame?.isConnected && frame.parentNode === win ? { wid, app: app?.id || id, name: policy.displayName(app || { id, name: '' }), el: win, bar: head, body: win } : null;
+  const orbCtx = () => ({ ...orbFacts(), toast, paint: syncAppOrb,
+    openThread: sid => chats?.openHosted(wid, frame, sid) === true || slimThread(sid),
+    newChat: () => chats?.openHosted(wid, frame, '__new__') === true || slimThread('__new__') });
+  function syncAppOrb() {
+    if (!orbOn() && !appOrb) return; // off and nothing drawn: nothing to do
+    const AC = window.WosAppChats;
+    if (AC && !orbHost) { orbHost = true; AC.attach({ wins: () => { const f = orbFacts(); return f ? [f] : []; }, front: () => (chats?.isHosted(wid) ? null : orbFacts()),
+      openThread: (_, sid) => orbCtx().openThread(sid), newChat: () => orbCtx().newChat(), appOfWin: w => (w === wid && !chatsMode ? app?.id || id : '') }); }
+    const native = !!(window.WosDeviceOrb?.state?.on && window.WosDeviceOrb.state.visible);
+    if (!AC || !orbOn() || native || !orbFacts()) { appOrb?.remove(); appOrb = null; win.classList?.remove?.('has-app-orb'); return; }
+    if (!appOrb || appOrb.parentNode !== win) {
+      appOrb = document.createElement('button'); appOrb.type = 'button'; appOrb.className = 'wapp-orb'; appOrb.innerHTML = '<i aria-hidden="true"></i>';
+      appOrb.addEventListener('click', () => AC.orbTap(orbCtx()));
+      win.append(appOrb);
+    }
+    const st = AC.orbState?.() || 'idle', name = orbFacts().name;
+    appOrb.dataset.state = st;
+    appOrb.setAttribute('aria-label', st === 'listen' ? `Listening · tap to send to ${name}` : st === 'busy' ? 'Sending…' : `Talk to ${name}`);
+    win.classList.add('has-app-orb');
+    AC.refresh?.();
+  }
+  try { new MutationObserver(syncAppOrb).observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] }); } catch (_) {}
+  try { addEventListener('wos:app-chats-ready', () => syncAppOrb()); } catch (_) {} // core/app-chats.js comes after this page's first paint
   const read = () => { const durable = policy.presentationRoute?.(); if (durable !== undefined) return durable; try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch (_) { return null; } };
   function toast(icon, text) { const el = document.getElementById('toast'); el.textContent = text; el.classList.add('show'); setTimeout(() => el.classList.remove('show'), 1400); }
   // Reuse the shared link/media utilities, but never their desk-placement action.
@@ -159,6 +191,7 @@
     if (window.WizLinks?.backMenu?.()) return 'link-menu';
     if (links?.back()) return 'link';
     if (replyVoice?.back()) return 'recording';
+    if (window.WosAppChats?.isOpen?.()) { window.WosAppChats.close(); return 'app-chats'; } // the app's chats panel (issue 2273)
     if (chats?.isHosted(wid)) { if (chats.closeOverlay()) return 'chat-overlay'; if (chats.beforeLeave(wid)) chats.threadBack(threadWindow); return 'thread'; }
     if (chatsMode) return chatsBack();
     if (!frame || !loaded) return 'root';
@@ -331,6 +364,7 @@
     frame.src = linked || (saved?.v === 1 && saved.base === next.url && policy.within(saved.href, next.url) ? saved.href : next.url);
     // Attach before frontend scripts run: shared capture/share/appearance/reading, not a nested shell.
     win.appendChild(frame); if (typeof syncHead === 'function') syncHead(); // (some tests run this mount on its own)
+    if (typeof syncAppOrb === 'function') syncAppOrb();
     const mountedFrame = frame;
     detach = window.WizAppServices?.attach(frame, { appId:next.id || id, path:next.url,
       openThread: (sid, opts) => chats?.openHosted(wid, frame, sid, opts) === true || slimThread(sid, opts),

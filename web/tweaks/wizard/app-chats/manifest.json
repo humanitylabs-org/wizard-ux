@@ -1,0 +1,16 @@
+{
+  "id": "wizard/app-chats",
+  "name": "Orb in every app",
+  "version": "1.0.0",
+  "author": "wizard",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "phone",
+  "issues": [
+    "humanitylabs-org/wizard-ux#2273"
+  ],
+  "filed_by": "Wizard team",
+  "description": "On the phone every app gets its own chats. A tap on the orb in an app sends what you say to that app, and the reply waits in the app's own chat list (AI chats still lists every chat). A long press lets you slide to AI chats or another agent instead. The app's chats open from a button at the top right of the app or a swipe in from the right edge, with a badge when a reply is waiting. An app opened from its own home-screen icon gets the orb at the bottom right."
+}

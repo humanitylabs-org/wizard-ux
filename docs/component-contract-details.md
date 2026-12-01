@@ -134,3 +134,5 @@ Thread tracker order (moved from COMPONENTS.md): oldest first (running, then ack
 Settings in both shells (moved from COMPONENTS.md): Look/New skin shell filter (keeps hidden defaults); reply tweak `tweakCard`; narrow Back. Home cards `WosHomeCards` (`home-cards.js`, wizard-ux issue 2174): one summary card per Settings page, Pin to Home, pins in Pages/wizard-home/cards.json by item operation.
 
 Skin, scenery and tweaks (moved from COMPONENTS.md): desktop keys (`desktop/desktop.js`, `layouts/ai-apps/desktop.js`): ⌥←/→ pass, E/Z Archive/Snooze, Z Back. `WosExperience` (`experience.js`): retry; stable lock; bundle own offs; filed_by.
+
+Long screenshot, text selection (moved from COMPONENTS.md): The pinned thread composer sits above the bottom strip: no orb column, re-measures on resume / dock animation end (`qa-orb-doc-scroll-composer.cjs`)

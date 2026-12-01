@@ -79,7 +79,8 @@
     "wizard/try-features-menu",
     "wizard/app-rail",
     "wizard/desktop-phone-bar",
-    "wizard/app-header"
+    "wizard/app-header",
+    "wizard/app-chats"
   ],
   "defaults": [],
   "promotedDefaults": [],

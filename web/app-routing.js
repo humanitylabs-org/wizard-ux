@@ -264,16 +264,18 @@ window.WizCore.appParts.routing = function ({ $, APP, appAt, appByName, APPS, ap
     }
     // Saved before it is sent: a dropped connection can delay this, never lose it.
     const item = await OUTBOX.enqueue({ sealKey: opts.snap?.seal?.key, custodyId: opts.snap?.custodyId, kind: 'new', text, typed: opts.typed || '', ...(opts.snap?.route || {}), instructions: ctx, audio: opts.audio || opts.snap?.audio || null, source: opts.source || 'orb', files: opts.files || [], ...(opts.reply ? { reply: opts.reply } : {}), ...(opts.snap?.routed ? { dump: true, routed: opts.snap.routed } : opts.snap?.dumpAsked ? { dump: false } : {}) });
+    if (opts.snap?.appChat && item?.kind === 'new') window.WosAppChats?.tag(item.sessionId, opts.snap.appChat); // an app's chat (issue 2273)
     renderMoons(); refreshHome(); renderDots();
     return item;
   }
   /* Orb dump (wizard-ux issue 1588, on for everyone since wizard-ux issue 1778): a plain new take to the main agent, said
    * away from any thread (home, an app, the Chats list), is offered to the router as a possible background task (the
    * outbox asks with accept_dump). A take aimed anywhere (a thread, a review, a capture view, an agent's or a channel's
-   * chats, a desk, the general button, a meeting) or carrying composer words, files or a reply is never one. */
+   * chats, a desk, the general button, a meeting, an app's own chat under wizard/app-chats) or carrying composer words,
+   * files or a reply is never one. */
   function dumpTake(snap, rt, aimAt, kind) {
     const v = snap?.view;
-    return !rt && aimAt == null && kind !== 'command' && !snap.general && !snap.conversation && !snap.meetingEventId && !V.meetingLoan
+    return !rt && aimAt == null && kind !== 'command' && !snap.general && !snap.conversation && !snap.appChat && !snap.meetingEventId && !V.meetingLoan
       && !snap.seal && !snap.newChatWid && !(snap.route?.agent && window.WosAgents?.isOther?.(snap.route.agent)) && !V.files?.length
       && !(v && (v.review || v.mode === 'capture' || v.agent || v.channel || v.kind === 'chat thread' || (v.thread && v.thread !== '__new__')));
   }
