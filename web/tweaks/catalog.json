@@ -69,6 +69,7 @@
     "wizard/link-apps",
     "wizard/home-widgets",
     "wizard/phone-bottom-tabs",
+    "wizard/ai-chats-pill-bar",
     "wizard/desktop-keys-refresh",
     "wizard/phone-quiet-push"
   ],
