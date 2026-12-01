@@ -73,6 +73,7 @@
     "wizard/phone-quiet-push",
     "wizard/slot-menus",
     "wizard/phone-bar-lit",
+    "wizard/store-panel",
     "wizard/try-features-menu"
   ],
   "defaults": [],
