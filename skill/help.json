@@ -367,7 +367,7 @@
       "where": "Settings › Try new features › Why a reply failed"
     },
     "wizard/update-bug-reports": {
-      "help": "A failed update files a bug for the team; your notification says so.",
+      "help": "A failed update files a bug.",
       "where": "Settings › Try new features › Tell the team about failed updates"
     },
     "wizard/link-token-repair": {
@@ -485,6 +485,10 @@
     "wizard/phone-bottom-tabs": {
       "help": "Phone.",
       "where": "Settings › Try new features › Chat tabs at the bottom"
+    },
+    "wizard/tag-lists": {
+      "help": "Tag = chat list.",
+      "where": "Settings › Try new features › Tags open as chat lists"
     },
     "wizard/link-apps": {
       "help": "Phone only.",
