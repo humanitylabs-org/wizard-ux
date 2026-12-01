@@ -232,6 +232,9 @@ test('AI: a package fuel meter replaces the top block on Settings › AI and is 
   assert.match(ai(), /data-hc-open="ai"/, 'a tap still opens Settings › AI');
   reading = { ...reading, val: '8% left', meter: 8 };
   assert.match(ai(), /hc-card is-ai is-crit/, 'the tone follows the meter');
+  let painted = 0; h.s.WosHomeCards = { ...h.s.WosHomeCards, paint: () => painted++ };
+  h.s.WosSettings.refresh();
+  assert.equal(painted, 1, 'a package refresh (a new meter pick) repaints Home at once');
   // The package goes away (switched off): the page and the card are as before.
   off(); h.view.focus('ai');
   assert.match(h.root.innerHTML, /data-rs-groups="ai"/);
