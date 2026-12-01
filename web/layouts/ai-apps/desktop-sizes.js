@@ -6,7 +6,7 @@
  * in front and the pins) stay in desktop.js; this code reads and writes them as aadVars.<name>, its get/set accessors
  * on the same variables, so every read and write is live. desktop.js's own imports are imported here again from the
  * same modules. The body below keeps desktop.js's indentation so `git log -L` and patches port over. */
-export function sizesPart({ aadVars, api, COLS, el, FLIP_MS, host, paneWins, placePanes, RAIL, root, scene, SIDE, SIZE_LIMITS }) {
+export function sizesPart({ aadVars, api, COLS, el, FLIP_MS, host, paneWins, placePanes, RAIL, root, scene, SIDE, sideDefault, sideMin, SIZE_LIMITS }) {
   let syncOrb; // late-bound: desktop.js declares these after the call, see bindLate
   const GRIP_NAMES = { side: 'Resize the chats sidebar', tabs: 'Resize the open apps', app: 'Resize the app panel' };
   const SIZE_VARS = { side: '--aad-side-w', tabs: '--aad-tabs-px', app: '--aad-app-px' };
@@ -16,7 +16,10 @@ export function sizesPart({ aadVars, api, COLS, el, FLIP_MS, host, paneWins, pla
    * leaves the middle 320 px (the composer and the orb) */
   function sizes() {
     const W = vw(), hi = Math.round(Math.min(SIZE_LIMITS.side[1], W * .32));
-    const side = clampTo(aadVars.sized.side ?? SIDE, SIZE_LIMITS.side[0], hi);
+    // (the sidebar's default and narrowest can depend on a switch: the AI chats pill bar wants a phone's width and room
+    // for its three words, wizard-ux issue 2235)
+    const sideLo = Math.max(SIZE_LIMITS.side[0], typeof sideMin === 'function' ? sideMin() || 0 : 0);
+    const side = clampTo(aadVars.sized.side ?? (typeof sideDefault === 'function' ? sideDefault() : SIDE), sideLo, hi);
     const tabs = clampTo(aadVars.sized.tabs ?? COLS.tabs, SIZE_LIMITS.tabs[0], Math.min(SIZE_LIMITS.tabs[1], W * .25));
     const sideNow = root.dataset.aadSide === 'open' ? side : RAIL, tabsNow = root.dataset.aadTabs === 'rail' ? COLS.tabsRail : tabs;
     const appHi = Math.min(SIZE_LIMITS.app[1], W - sideNow - tabsNow - 320);
@@ -26,7 +29,7 @@ export function sizesPart({ aadVars, api, COLS, el, FLIP_MS, host, paneWins, pla
     // 900px / 62% wide while the companion shows, even over a narrower width the owner chose for single apps,
     // and returns to that chosen width when the companion closes (James, 6 Nov 2026).
     const app = clampTo(Math.round(paneWins() > 1 ? Math.max(aadVars.sized.app ?? 0, 900, W * .62) : aadVars.sized.app ?? Math.min(720, Math.max(420, W * .4))), SIZE_LIMITS.app[0], appHi);
-    return { side: [side, SIZE_LIMITS.side[0], hi], tabs: [tabs, SIZE_LIMITS.tabs[0], Math.min(SIZE_LIMITS.tabs[1], W * .25)], app: [app, SIZE_LIMITS.app[0], appHi] };
+    return { side: [side, sideLo, hi], tabs: [tabs, SIZE_LIMITS.tabs[0], Math.min(SIZE_LIMITS.tabs[1], W * .25)], app: [app, SIZE_LIMITS.app[0], appHi] };
   }
   /* round 10 (Miguel: dragging felt laggy): a drag writes only what changed, once a frame. While a grip is held
    * (data-aad-resizing) the shown desks' windows follow their desk by CSS (desktop.css), and the page's resize (the

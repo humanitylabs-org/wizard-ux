@@ -33,13 +33,13 @@ const working = s => s.status === 'running';
 const needs = () => false, unread = s => !!s.fresh && !working(s);
 const groups = rows => ({ working: rows.filter(working), ready: rows.filter(s => !working(s) && !s.archived && !s.deferred), deferred: [], archive: rows.filter(s => s.archived) });
 
-function box({ tweaks = '', gone = false, ok = true } = {}) {
+function box({ tweaks = '', gone = false, ok = true, shell = '', layout = '' } = {}) {
   const rows = sessions(), st = { ok, gone, rows: sentRows(), next: null };
   const LIVE = { workGroups: groups, cardAt: s => iso(s.at), quietReply: () => false, sentLog: { state: () => st, fresh() {}, read: async () => st },
     agentInbox: { needs: () => [], records: () => [] }, onChange() {}, session: id => rows.find(s => s.id === id) || null, sessionsFor: () => rows };
   const ctx = vm.createContext({ console, Date, Promise, String, Number, Set, Map, Array, Object, JSON, setTimeout });
   ctx.window = ctx; ctx.globalThis = ctx;
-  ctx.document = { documentElement: { dataset: { tweaks } } };
+  ctx.document = { documentElement: { dataset: { tweaks, ...(shell ? { shell } : {}), ...(layout ? { layout } : {}) } } };
   ctx.localStorage = { setItem() {} };
   ctx.WizChatsListModel = M; ctx.WizCore = { chatsParts: {}, activityReady: () => 0, inboxIds: () => new Set(['done1', 'read1']) };
   vm.runInContext(read('web/core/chats-inboxrows.js'), ctx);
@@ -123,4 +123,23 @@ test('switch on with Smart inbox on: Sent is as Smart inbox draws it (running ch
   assert.deepEqual(on.sentList().out, smart.sentList().out);
   assert.equal(on.inbox().out.mine, undefined);
   assert.equal(on.inbox().out.agent, undefined);
+});
+
+// The AI chats pill bar (wizard-ux issue 2235, switch wizard/ai-chats-pill-bar) on the desktop's AI apps view: the main
+// list as on the phone (Working waits in Sent, its second section is Done); the routed agents' lists (host-profile,
+// container, restricted) keep Working in their own Inbox and have no Sent; the Desks view is unchanged.
+test('pill bar on the desktop AI apps view: main list moves Working to Sent (Working, Done); routed lists and Desks keep it', () => {
+  const PB = 'wizard/ai-chats-pill-bar', f = box({ tweaks: PB, shell: 'desktop', layout: 'ai-apps' });
+  assert.deepEqual(f.inbox().out, { done1: 'ready', read1: 'ready' }, 'main: Inbox holds only what is done');
+  const s = f.sentList();
+  assert.deepEqual(s.out, { mine: 'sentWorking', agent: 'sentWorking', done1: 'sentProcessed' });
+  assert.match(s.html, /<span>Done<\/span>/); assert.doesNotMatch(s.html, /<span>Processed<\/span>/);
+  for (const id of ['host-ops', 'box', 'locked']) {
+    const i = f.inbox(f.W[id]);
+    assert.equal(i.out.mine, 'working', id + ' keeps Working in its own list');
+    assert.equal(i.out.agent, 'working', id);
+  }
+  const desks = box({ tweaks: PB, shell: 'desktop', layout: 'desks' });
+  assert.equal(desks.inbox().out.mine, 'working', 'the Desks view: as today');
+  assert.match(desks.sentList().html, /<span>Processed<\/span>/, 'the Desks view: Sent as today');
 });

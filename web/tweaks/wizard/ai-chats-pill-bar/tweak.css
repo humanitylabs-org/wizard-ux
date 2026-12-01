@@ -1,4 +1,4 @@
-/* AI chats pill bar (wizard-ux issue 2235, James, 1 Dec 2026). The phone only (the desktop shell has its own lists).
+/* AI chats pill bar (wizard-ux issue 2235, James, 1 Dec 2026). The phone, and the desktop's AI apps view (below).
  * 1. Inbox · Sent · Archived float bottom left, on the new-chat button's row (vertically centred on it: the button is
  *    54 px, the bar 44 px, so 5 px higher than its bottom), in ONE rounded container: plain words, no icons. The
  *    selected pill fills the container's height and its left edge is the container's (Telegram's look).
@@ -41,3 +41,46 @@ html[data-tweaks~="wizard/ai-chats-pill-bar"]:not([data-shell="desktop"]) .devic
 html[data-tweaks~="wizard/ai-chats-pill-bar"]:not([data-shell="desktop"]) .ch-list > .ch-aic-notabs .ch-aic-cu { margin-left: 4px; margin-right: auto; }
 html[data-tweaks~="wizard/ai-chats-pill-bar"]:not([data-shell="desktop"]) .ch-list > .ch-aic-notabs > [data-chtbsearch] { margin-left: auto; }
 html[data-tweaks~="wizard/ai-chats-pill-bar"]:not([data-shell="desktop"]) .ch-list > .ch-aic-notabs:not(:has(> :not([hidden]))) { display: none; }
+
+/* The desktop (James, 1 Dec 2026: "on desktop also ... they should just be prominently displayed"): the AI apps view's
+ * chats pane draws the same bar at its foot, on one row with the sidebar's own round + (48 px, so the bar is 48 px too),
+ * over the same fade of the list. The foot's strip goes: the + floats at the pane's bottom right, the cog and the AI fuel
+ * gauge sit in the header (layouts/ai-apps/desktop.js placeFoot), and the pane opens at a phone's width (384 px). */
+html[data-tweaks~="wizard/ai-chats-pill-bar"][data-shell="desktop"][data-layout="ai-apps"] .aad-chan .ch-list.ch-pills > .ch-pdock {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 4; height: 96px; pointer-events: none;
+  background: linear-gradient(to bottom, transparent 0, color-mix(in srgb, var(--aad-panel, var(--wz-panel, #0d0b16)) 82%, transparent) 46%, var(--aad-panel, var(--wz-panel, #0d0b16)) 78%);
+}
+html[data-tweaks~="wizard/ai-chats-pill-bar"][data-shell="desktop"][data-layout="ai-apps"] .aad-chan .ch-list.ch-pills > .ch-pdock > .ch-pbar {
+  position: absolute; left: 16px; bottom: 16px; display: flex; align-items: stretch; height: 48px; max-width: calc(100% - 92px);
+  box-sizing: border-box; margin: 0; padding: 0; border-radius: 24px; overflow: hidden; pointer-events: auto;
+  background-color: var(--wz-base, #0d0b16);
+  background-image: linear-gradient(var(--wz-surface-raised, var(--wz-panel, #1c1a26)), var(--wz-surface-raised, var(--wz-panel, #1c1a26)));
+  box-shadow: inset 0 0 0 1px var(--wz-border, rgba(127,127,127,.28)), 0 6px 20px rgba(0,0,0,.32);
+}
+html[data-tweaks~="wizard/ai-chats-pill-bar"][data-shell="desktop"][data-layout="ai-apps"] .aad-chan .ch-pbar > .ch-ppill {
+  flex: 0 1 auto; min-width: 0; height: 48px; min-height: 0; margin: 0; padding: 0 18px; border: 0; border-radius: 24px;
+  background: none; color: var(--wz-text-secondary, #a9a3bd); font: 600 15px/1 var(--wz-font-ui, inherit); letter-spacing: 0;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer;
+  transition: background-color .16s ease-out, color .16s ease-out;
+}
+html[data-tweaks~="wizard/ai-chats-pill-bar"][data-shell="desktop"][data-layout="ai-apps"] .aad-chan .ch-pbar > .ch-ppill:not(.on):hover { color: var(--wz-text, var(--aad-ink, #fff)); }
+html[data-tweaks~="wizard/ai-chats-pill-bar"][data-shell="desktop"][data-layout="ai-apps"] .aad-chan .ch-pbar > .ch-ppill.on {
+  color: var(--wz-accent, #b99bff);
+  background-color: color-mix(in srgb, var(--wz-accent, #b99bff) 22%, var(--wz-surface-raised, var(--wz-panel, #1c1a26)));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wz-accent, #b99bff) 40%, transparent);
+}
+html[data-tweaks~="wizard/ai-chats-pill-bar"][data-shell="desktop"][data-layout="ai-apps"] .aad-chan .ch-pbar > .ch-ppill:focus-visible { outline: 2px solid var(--wz-accent, #b99bff); outline-offset: -2px; }
+/* A narrower pane (a window under 1200 px, or one the owner dragged narrower): tighter pills, so no word clips. */
+html[data-tweaks~="wizard/ai-chats-pill-bar"][data-shell="desktop"][data-layout="ai-apps"] .aad-chan .ch-list.ch-pills > .ch-pdock { container-type: inline-size; }
+@container (max-width: 359px) { html[data-tweaks~="wizard/ai-chats-pill-bar"][data-shell="desktop"][data-layout="ai-apps"] .aad-chan .ch-pbar > .ch-ppill { padding: 0 11px; font-size: 14px; } }
+html[data-tweaks~="wizard/ai-chats-pill-bar"][data-shell="desktop"][data-layout="ai-apps"] .aad-chan .ch-list.ch-pills > .ch-scroll { padding-bottom: 88px; }
+html[data-tweaks~="wizard/ai-chats-pill-bar"][data-shell="desktop"][data-layout="ai-apps"] .aad-chan .ch-list.ch-pills > .ch-pill { bottom: 76px; left: 16px; transform: none; }
+/* No strip at the foot: the + alone, at the pane's bottom right, centred on the bar's row; the rows clear it. */
+html[data-tweaks~="wizard/ai-chats-pill-bar"][data-shell="desktop"][data-layout="ai-apps"] .aad-panel > .aad-foot { position: absolute; right: 16px; bottom: 16px; z-index: 6; padding: 0; gap: 0; pointer-events: none; }
+html[data-tweaks~="wizard/ai-chats-pill-bar"][data-shell="desktop"][data-layout="ai-apps"] .aad-panel > .aad-foot > * { pointer-events: auto; }
+html[data-tweaks~="wizard/ai-chats-pill-bar"][data-shell="desktop"][data-layout="ai-apps"] .aad-panel > .aad-scroll { padding-bottom: 80px; }
+/* The cog and the fuel gauge in the header, before ◫: the header's own 32 px icon buttons' size. */
+html[data-tweaks~="wizard/ai-chats-pill-bar"][data-shell="desktop"][data-layout="ai-apps"] .aad-sh > .aad-set { flex: none; width: 32px; height: 32px; background: none; box-shadow: none; }
+html[data-tweaks~="wizard/ai-chats-pill-bar"][data-shell="desktop"][data-layout="ai-apps"] .aad-sh > .aad-set:hover { background: var(--aad-hover, color-mix(in srgb, var(--aad-ink) 10%, transparent)); }
+html[data-tweaks~="wizard/ai-chats-pill-bar"][data-shell="desktop"][data-layout="ai-apps"] .aad-sh > .aad-set .aad-ico { width: 18px; height: 18px; }
+html[data-tweaks~="wizard/ai-chats-pill-bar"][data-shell="desktop"][data-layout="ai-apps"] .aad-sh > .aad-fuel { flex: none; }

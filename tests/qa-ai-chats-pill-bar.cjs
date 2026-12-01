@@ -1,11 +1,11 @@
 'use strict';
-// AI chats pill bar (wizard-ux issue 2235, switch wizard/ai-chats-pill-bar, off by default, the phone only), in a real
+// AI chats pill bar (wizard-ux issue 2235, switch wizard/ai-chats-pill-bar, off by default; phone and desktop), in a real
 // Chromium: the whole phone shell from web/ on a fake origin (Playwright routes, no port), every write refused.
 // On: Inbox · Sent · Archived float bottom left on the new-chat button's row, in one opaque rounded container (plain
 // words, the selected pill flush with its left edge), the list fades under it, a tap and a sideways swipe on the list
 // both switch lists with the pill in sync, rows have no swipe (long press still opens their sheet), the title has no
-// ▾, Sent shows Working and Done, Inbox no Working section. Off: today's list. Desktop: no bar.
-// Env: QA_PLAYWRIGHT or NODE_PATH (playwright), QA_WEB (web/ folder, default ./web), MODE=on|off|desk, SKIN, W, H,
+// ▾, Sent shows Working and Done, Inbox no Working section. Off: today's list. Desktop (MODE=desk): the AI apps pane, below.
+// Env: QA_PLAYWRIGHT or NODE_PATH (playwright), QA_WEB (web/ folder, default ./web), MODE=on|off|desk|deskoff, SKIN, W, H,
 // ALSO (comma-separated other switches to turn on), OUT (screenshots dir).
 const { createRequire } = require('node:module');
 const path = require('node:path'), fs = require('node:fs');
@@ -38,12 +38,12 @@ const fail = [], ok = (c, m, d) => { if (!c) fail.push(m); console.log((c ? 'ok 
 
 (async () => {
   const browser = await chromium.launch();
-  const errors = [], writes = [], desk = MODE === 'desk';
-  const ctx = await browser.newContext(desk ? { viewport: { width: 1440, height: 900 }, serviceWorkers: 'block' }
+  const errors = [], writes = [], desk = MODE === 'desk' || MODE === 'deskoff';
+  const ctx = await browser.newContext(desk ? { viewport: { width: +(process.env.DW || 1440), height: +(process.env.DH || 900) }, serviceWorkers: 'block' }
     : { viewport: { width: W, height: H }, isMobile: true, hasTouch: true, serviceWorkers: 'block', userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' });
   try {
     await ctx.routeWebSocket('**/*', w => w.close());
-    const mix = { ...(MODE === 'off' ? {} : { [ID]: true }), ...Object.fromEntries((process.env.ALSO || '').split(',').filter(Boolean).map(k => [k, true])) }; // ALSO: other switches on too
+    const mix = { ...(MODE === 'off' || MODE === 'deskoff' ? {} : { [ID]: true }), ...Object.fromEntries((process.env.ALSO || '').split(',').filter(Boolean).map(k => [k, true])) }; // ALSO: other switches on too
     await ctx.addInitScript(({ mix, skin, desk }) => {
       if (window !== top || sessionStorage.getItem('qaBoot')) return; sessionStorage.setItem('qaBoot', '1');
       const kv = { 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.tour.done': '1', 'wos.welcome.v1': 'done', 'wos.voiceTipSeen': 'true', 'wos.skin': skin, 'wos.channel.v1': 'latest',
@@ -87,13 +87,73 @@ const fail = [], ok = (c, m, d) => { if (!c) fail.push(m); console.log((c ? 'ok 
     const page = await ctx.newPage(); page.on('pageerror', e => errors.push(e.message));
     const shot = async n => { if (OUT) { await nap(300); await page.screenshot({ path: path.join(OUT, `${MODE}-${desk ? 1440 : W}-${SKIN}${process.env.ALSO ? '-also' : ''}-${n}.png`) }); } };
     if (desk) {
+      // The desktop's AI apps view (James, 1 Dec 2026, the issue's scope addition): the chats pane at 384 px with Inbox ·
+      // Sent · Archived and the sidebar's + on one row at its foot, the cog in the pane header, no ▾ dropdown. Off: today.
       await page.goto(origin + prefix + 'desktop.html');
       await page.waitForFunction(() => window.WosExperience?.state.tweaks.length && !window.WosExperience.state.busy && window.__wux, null, { timeout: 30000 });
       await page.evaluate(() => window.__wux.openChatsList()); await nap(2500);
-      const d = await page.evaluate(id => ({ on: (document.documentElement.dataset.tweaks || '').split(' ').includes(id), bars: [...document.querySelectorAll('.ch-pbar')].filter(n => n.getClientRects().length).length, pick: !!document.querySelector('[data-chswitch]'), rows: [...document.querySelectorAll('[data-chopen]')].filter(n => n.getClientRects().length).length }), ID);
-      await shot('desk'); console.log('desk', JSON.stringify(d));
-      ok(d.on && d.bars === 0 && d.rows > 3, 'desktop: switch on, no pill bar, the list as today', d);
-      ok(d.pick, 'desktop: its title ▾ stays', d);
+      const look = () => page.evaluate(id => {
+        const seen = n => !!n && n.getClientRects().length > 0 && getComputedStyle(n).visibility !== 'hidden';
+        const box = n => { const r = n.getBoundingClientRect(); return { t: Math.round(r.top), b: Math.round(r.bottom), l: Math.round(r.left), r: Math.round(r.right), h: Math.round(r.height), w: Math.round(r.width) }; };
+        const panel = document.querySelector('.aad-panel'), list = document.querySelector('.aad-chan > .ch-list'), bar = list?.querySelector('.ch-pbar');
+        const plus = document.querySelector('.aad-panel .aad-new'), cog = document.querySelector('.aad-panel .aad-set'), foot = document.querySelector('.aad-panel > .aad-foot');
+        const scroll = list?.querySelector(':scope > .ch-scroll'), title = list?.querySelector('.ch-tbar-t');
+        const pills = bar ? [...bar.querySelectorAll('[data-chpill]')].map(b => ({ k: b.dataset.chpill, text: b.textContent.trim(), sel: b.getAttribute('aria-selected') === 'true', clipped: b.scrollWidth > b.clientWidth + 1, box: box(b) })) : [];
+        const secs = scroll ? [...scroll.querySelectorAll('.ch-sec-h > span:first-child')].filter(seen).map(n => n.textContent.trim()) : [];
+        const ids = scroll ? [...scroll.querySelectorAll('[data-chopen]')].filter(seen).map(n => n.dataset.chopen) : [];
+        const bg = bar ? getComputedStyle(bar).backgroundColor : '';
+        return { on: (document.documentElement.dataset.tweaks || '').split(' ').includes(id), paneW: panel ? Math.round(panel.getBoundingClientRect().width) : 0,
+          bar: bar && seen(bar) ? box(bar) : null, pills, plus: plus && seen(plus) ? box(plus) : null, bg, secs, ids, title: title ? title.textContent.replace(/\s+/g, ' ').trim() : '',
+          pick: !!list?.querySelector('[data-chswitch]'), cogIn: cog?.parentElement?.className || '', cogSeen: seen(cog), footH: foot ? Math.round(foot.getBoundingClientRect().height) : 0,
+          rows: [...document.querySelectorAll('.aad-chan [data-chopen]')].filter(seen).length, fade: list?.querySelector('.ch-pdock') ? getComputedStyle(list.querySelector('.ch-pdock')).backgroundImage.slice(0, 40) : '' };
+      }, ID);
+      // (DW, DH: another desktop size; under 1100 px the one-app layout puts its app bar under the pane, and the pane is at
+      // most a third of the window)
+      const DW = +(process.env.DW || 1440), DH = +(process.env.DH || 900), PANE = Math.min(384, Math.floor(DW * .32));
+      const click = async sel => { await page.locator(sel).filter({ visible: true }).first().click(); await nap(1300); };
+      const A = await look(); await shot('desk'); console.log('desk', JSON.stringify(A));
+      if (MODE === 'deskoff') {
+        ok(!A.on && !A.bar && A.rows > 3, 'desktop off: no pill bar, the list as today', A);
+        ok(A.pick, 'desktop off: the title ▾ stays', A.title);
+        ok(A.paneW === 288 && /aad-foot/.test(A.cogIn), 'desktop off: the pane at 288 px, the cog in the foot', { w: A.paneW, cogIn: A.cogIn });
+      } else {
+        ok(A.on && A.paneW === PANE, `the chats pane opens at ${PANE} px`, A.paneW);
+        ok(A.bar && A.pills.map(p => p.text).join('|') === 'Inbox|Sent|Archived' && A.pills.find(p => p.sel)?.k === 'inbox', 'one bar of Inbox, Sent, Archived, Inbox selected', A.pills);
+        ok(A.pills.length === 3 && A.pills.every(p => !p.clipped && p.box.r <= A.bar.r + 1), 'no pill text clipped', A.pills);
+        ok(A.bar && A.plus && A.bar.h === 48 && A.plus.h === 48 && Math.abs((A.bar.t + A.bar.b) / 2 - (A.plus.t + A.plus.b) / 2) <= 1 && A.bar.r < A.plus.l, 'the bar and the round + on one row at the foot (both 48 px)', { bar: A.bar, plus: A.plus });
+        ok(A.bar && (DW < 1100 || A.bar.b >= DH - 20), 'at the bottom of the pane', A.bar);
+        const m = /^rgba?\(([^)]+)\)$/.exec(A.bg), alpha = m ? (m[1].split(',')[3] === undefined ? 1 : +m[1].split(',')[3]) : 0;
+        ok(alpha === 1, 'bar background alpha 1', A.bg);
+        ok(/gradient/.test(A.fade), 'the list fades behind the bar', A.fade);
+        ok(/aad-sh/.test(A.cogIn) && A.cogSeen && A.footH <= 50, 'the cog is in the pane header; the foot strip is gone (only the +)', { cogIn: A.cogIn, footH: A.footH });
+        ok(!A.pick && /^Inbox/.test(A.title), 'the title names Inbox, no ▾ dropdown', A.title);
+        ok(!A.secs.includes('Working') && !A.ids.includes('t-run'), 'Inbox has no Working section (it is in Sent)', A.secs);
+        const clip = A.bar ? { x: A.bar.l + A.bar.h / 2, y: A.bar.t + 1, width: A.bar.w - A.bar.h, height: A.bar.h - 2 } : null;
+        if (clip) {
+          const p1 = await page.screenshot({ clip });
+          for (const dy of [37, 113]) {
+            await page.evaluate(dy => { document.querySelector('.aad-chan > .ch-list > .ch-scroll').scrollTop += dy; }, dy); await nap(350);
+            ok(Buffer.compare(p1, await page.screenshot({ clip })) === 0, `bar pixels unchanged with the list scrolled ${dy} px under it`);
+          }
+          await page.evaluate(() => { document.querySelector('.aad-chan > .ch-list > .ch-scroll').scrollTop = 0; }); await nap(300);
+        }
+        await click('.aad-chan .ch-pbar [data-chpill="sent"]'); const S = await look(); await shot('desk-2-sent'); console.log('sent', JSON.stringify(S));
+        ok(S.pills.find(p => p.sel)?.k === 'sent' && /^Sent/.test(S.title) && !S.pick, 'click Sent: the Sent pill, title Sent, no ▾', { pills: S.pills.map(p => p.k + ':' + p.sel), title: S.title });
+        ok(S.secs[0] === 'Working' && S.secs.includes('Done') && S.ids.includes('t-run') && S.ids.includes('t-done'), 'Sent shows Working and Done', { secs: S.secs, ids: S.ids });
+        await click('.aad-chan .ch-pbar [data-chpill="archived"]'); const R = await look(); await shot('desk-3-archived'); console.log('archived', JSON.stringify(R));
+        ok(R.pills.find(p => p.sel)?.k === 'archived' && R.ids.includes('t-arch') && !R.ids.includes('t-needs') && !R.pick && /^Archived/.test(R.title), 'click Archived: archived chats, plain title, Archived pill', { pills: R.pills.map(p => p.k + ':' + p.sel), ids: R.ids, title: R.title });
+        ok(R.plus && R.bar && Math.abs((R.bar.t + R.bar.b) / 2 - (R.plus.t + R.plus.b) / 2) <= 1, 'Archived: the + still beside the bar', { bar: R.bar, plus: R.plus });
+        await click('.aad-chan .ch-pbar [data-chpill="inbox"]'); const I = await look();
+        ok(I.pills.find(p => p.sel)?.k === 'inbox' && I.ids.includes('t-needs'), 'click Inbox: back to Inbox', I.ids.slice(0, 4));
+        await click('.aad-sh .aad-set'); const st = await page.evaluate(() => [...document.querySelectorAll('h1, h2, h3')].some(h => h.textContent.trim() === 'Settings' && h.getClientRects().length > 0));
+        await shot('desk-4-settings'); ok(st, 'the header cog opens Settings', st);
+        await page.keyboard.press('Escape'); await nap(800);
+        // Switch off live: today's pane comes back (288 px, the foot with its cog, the ▾).
+        await page.evaluate(id => window.WosExperience.toggle(id), ID); await nap(1800); const O = await look(); await shot('desk-5-off-again'); console.log('off', JSON.stringify(O));
+        ok(!O.bar && O.paneW === 288 && /aad-foot/.test(O.cogIn) && O.pick, 'switch off live: no bar, 288 px, the cog back in the foot, the ▾ back', { bar: O.bar, w: O.paneW, cogIn: O.cogIn, pick: O.pick });
+        await page.evaluate(id => window.WosExperience.toggle(id), ID); await nap(1800); const N = await look();
+        ok(N.bar && N.paneW === PANE && /aad-sh/.test(N.cogIn), `switch on again live: the bar, ${PANE} px, the cog in the header`, { bar: N.bar, w: N.paneW, cogIn: N.cogIn });
+      }
     } else {
       await page.goto(origin + prefix + 'index.html?phone');
       await page.waitForFunction(() => window.__wos && !window.WosWelcome?.active && window.WosExperience?.state.tweaks.length && !window.WosExperience.state.busy && window.WizCore?.phoneSections, null, { timeout: 30000 });
