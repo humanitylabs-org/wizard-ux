@@ -32,7 +32,7 @@ export function coreClashes(sources) {
     const idsOf = t => {
       const ids = new Set([...t.matchAll(SW)].map(x => x[1] || c[x[2]]).filter(Boolean));
       for (const [k, v] of props) if (t.includes(k)) ids.add(v);
-      for (const [k, v] of local) if (new RegExp(`(?<![\\w$.!])${k.replace(/\$/g, '\\$')}\\b`).test(t)) ids.add(v);
+      for (const [k, v] of local) if (new RegExp(`(?<![\\w$.!])${k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(t)) ids.add(v);
       return ids;
     };
     for (const { t, i } of segs(s)) {
