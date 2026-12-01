@@ -306,13 +306,13 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
     const st = ST_STATE[r.state] || '';
     return `${srWhere(r)}${st ? ' · ' + st : ''}${r.urgent ? ' · Urgent' : ''}${r.corrected ? ' · Corrected' : ''}`;
   }
-  const stKeyOf = r => r.thread || (r.record ? 'rec:' + r.record : 'send:' + r.id);
+  const stKeyOf = r => window.WizChatsListModel?.sentKey?.(r) || r.thread || (r.record ? 'rec:' + r.record : 'send:' + r.id);
   function stGroups(st) {
     const M = window.WizChatsListModel; if (!M?.sentThreads) return [];
     // Smart inbox off (wizard-ux issue 1962): nothing is routed out of Inbox, so Sent keeps every thread he sent into,
     // also one Inbox shows (a thread can be in both). On: a thread Inbox shows is not here.
     const ids = smartOn() ? window.WizCore?.inboxIds?.(LIVE) || null : null;
-    const facts = { session: id => LIVE.session?.(id) || null, working: s => !!M.isListWorking?.(s), at: s => Date.parse(LIVE.cardAt?.(s) || '') || 0, main: s => !LIVE.ownerOf?.(s), owner: s => LIVE.ownerOf?.(s) || '' };
+    const facts = { session: (id, agent) => (agent ? LIVE.sessionFor?.(id, agent) : LIVE.session?.(id)) || null, working: s => !!M.isListWorking?.(s), at: s => Date.parse(LIVE.cardAt?.(s) || '') || 0, main: s => !LIVE.ownerOf?.(s), owner: s => LIVE.ownerOf?.(s) || '' };
     const groups = M.sentThreads(st.rows, ids, facts);
     // Working chats wait in Sent (wizard-ux issue 2123, switch wizard/working-in-sent): Inbox draws no Working section
     // (core/chats-inboxrows.js workInSent), so a running chat he didn't send into (no Sent row: one the agent started)

@@ -1274,7 +1274,7 @@
         if (!ok) this._archivedNew?.(id, false);
         if (ok) this.dismissSaved?.(saved);
         // Sent leaves it out at once and stays so, whichever agent owns it (wizard-ux issue 2254).
-        if (ok && !file) try { this.sentLog?.archived?.(id); } catch (_) {}
+        if (ok && !file) try { this.sentLog?.archived?.(id, saved ? this.ownerOf(saved) : this.agentOf?.(id) || ''); } catch (_) {}
         // A background task's waiting record goes with its thread (wizard-ux issue 1928): its Inbox row too.
         if (ok) try { void this.agentInbox?.archiveThread?.(id); } catch (_) {}
         return ok;

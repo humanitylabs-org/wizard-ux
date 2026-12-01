@@ -383,23 +383,27 @@ const sentShown = (rows, inboxIds) => (rows || []).filter(r => !(r?.thread && in
  * attention."). The Sent log's sends, one group per thread they ran in (a background send with no thread yet: its task
  * record, else the send alone), newest first. A group whose thread (or record) Inbox shows is left out, and so is an
  * archived or snoozed thread, so a thread is never in both lists (also one the list never loaded, by the Sent row's
- * threadArchived / threadHidden, issue 2187; a routed agent's thread too, issue 2254). `session(id)` the shell's row for a thread (or null),
+ * threadArchived / threadHidden, issue 2187; a routed agent's thread too, issue 2254). `session(id, agent)` the shell's row for a thread (or null; agent '' main),
  * `working(s)` whether that thread runs, `at(s)` its list time in ms, `main(s)` whether a row is the main agent's, `owner(s)` the
- * agent that owns a row ('' main; a send's `agent` the same way). Each group: { key, thread, record, sends (newest
+ * agent that owns a row ('' main; a send's `agent` the same way). Each group: { key, thread, agent, record, sends (newest
  * first), session, at, working }. Pure. */
 const SENT_RUNNING = new Set(['running', 'routing']);
+/** A Sent row's group key: its thread (a routed agent's as thread@agent, issue 2254), else its task record, else the send. */
+const sentKey = r => typeof r?.thread === 'string' && r.thread ? (typeof r.agent === 'string' && r.agent ? r.thread + '@' + r.agent : r.thread) : typeof r?.record === 'string' && r.record ? 'rec:' + r.record : 'send:' + r?.id;
 function sentThreads(rows, inboxIds, { session = () => null, working = () => false, at = () => 0, main = () => true, owner = null } = {}) {
   const by = new Map();
   for (const r of rows || []) {
     if (!r || typeof r.id !== 'string') continue;
-    const key = typeof r.thread === 'string' && r.thread ? r.thread : typeof r.record === 'string' && r.record ? 'rec:' + r.record : 'send:' + r.id;
-    if (!by.has(key)) by.set(key, { key, thread: r.thread || null, record: null, sends: [] });
+    // A routed agent's thread is its own group (issue 2254): main and that agent may hold the same thread id.
+    const agent = typeof r.agent === 'string' ? r.agent : '';
+    const key = sentKey(r);
+    if (!by.has(key)) by.set(key, { key, thread: r.thread || null, agent, record: null, sends: [] });
     const g = by.get(key); g.sends.push(r); if (!g.record && r.record) g.record = r.record;
   }
   const out = [];
   for (const g of by.values()) {
     if ((g.thread && inboxIds?.has(g.thread)) || (g.record && inboxIds?.has(g.record))) continue;
-    const s = g.thread ? session(g.thread) || null : null;
+    const s = g.thread ? session(g.thread, g.agent) || null : null;
     if (s && (s.archived || deferred(s))) continue;
     g.sends.sort((a, b) => (Number(b.at) || 0) - (Number(a.at) || 0));
     // Issue 2187: a thread the shell has no row for (archived past the newest 50 the list loads, or a helper's hidden
@@ -407,8 +411,7 @@ function sentThreads(rows, inboxIds, { session = () => null, working = () => fal
     // background task stays under Working). The shell's own row wins when it is the same agent's (main's for a main
     // send, that agent's for a routed one, issue 2254: the box marks a Philosopher or Private thread from its own
     // runtime): it knows a restore or archive first. Another agent's row with the same id never overrides a mark.
-    const agent = g.sends.find(r => r?.agent)?.agent || '';
-    const own = !!s && (owner ? (owner(s) || '') === agent : !agent && main(s));
+    const own = !!s && (owner ? (owner(s) || '') === g.agent : !g.agent && main(s));
     if (!own && g.sends.some(r => r.threadArchived)) continue;
     if ((own ? s.hidden : g.sends.some(r => r.threadHidden)) && !SENT_RUNNING.has(g.sends[0].state)) continue;
     g.session = s;
@@ -502,5 +505,5 @@ const unreadThreads = (rows, isNew, notes) => new Set((rows || []).filter(s => i
 const unreadCount = rows => new Set((rows || []).filter(r => r.unread).map(r => r.id)).size;
 root.WizChatsListModel = Object.freeze({ STATES, stateOf, stateGroups, WORKING_SORTS, workingOrderOf, workingAt, workingSort, READY_SORTS, sortOf, PRIORITY_TIP, rankOf, readySort, executionStatus, isListWorking,
   readyGroups, NOTES_PROJECT, NO_PROJECT, projectOf, titleInProject, projectGroups, GROUP_MODES, groupMode, readyFlat,
-  readyStep, visibleIds, inboxWants, inboxReplied, placeOf, SMART_INBOX, smartInboxOn, sentAsked, sentRequested, sentIndex, sentShown, sentThreads, sentRest, ACTIVITY_SORTS, activitySortOf, activityMark, activitySort, activityGroups, activityList, unreadCount, unreadThreads, compareTime, deferred, sessionRow, sessionList, sessionRank, orderSessions, notificationRow, sortNotes, mixedRows, subjectGroups, priorityGroups });
+  readyStep, visibleIds, inboxWants, inboxReplied, placeOf, SMART_INBOX, smartInboxOn, sentAsked, sentRequested, sentIndex, sentShown, sentKey, sentThreads, sentRest, ACTIVITY_SORTS, activitySortOf, activityMark, activitySort, activityGroups, activityList, unreadCount, unreadThreads, compareTime, deferred, sessionRow, sessionList, sessionRank, orderSessions, notificationRow, sortNotes, mixedRows, subjectGroups, priorityGroups });
 })(globalThis);

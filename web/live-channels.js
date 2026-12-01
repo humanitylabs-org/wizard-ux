@@ -566,7 +566,7 @@ window.WizCore.liveParts.channels = function () {
           const j = await (await req('/wizard/v1/sent?limit=100', { cache: 'no-store' })).json();
           const page = (Array.isArray(j?.rows) ? j.rows : []).map(row).filter(Boolean), next = typeof j?.next === 'string' && ID.test(j.next) ? j.next : null;
           // A read that started before an archive here can't know it yet: that thread stays marked until the next one.
-          for (const r of page) if (r.thread && (archivedHere.get(r.thread) || 0) >= started) r.threadArchived = true;
+          for (const r of page) if (r.thread && (archivedHere.get(hereKey(r.thread, r.agent)) || 0) >= started) r.threadArchived = true;
           for (const [t, at] of archivedHere) if (at < started) archivedHere.delete(t);
           // Older pages read with Show older stay: the fresh first page, then the loaded rows after its last one.
           const k = s.deep && page.length ? s.rows.findIndex(r => r.id === page.at(-1).id) : -1;
@@ -599,11 +599,13 @@ window.WizCore.liveParts.channels = function () {
       if (r) { s.rows = s.rows.map(x => x.id === r.id ? r : x); tell(); }
       return { row: r, changed: j?.changed === true };
     }
-    // The owner archived a thread here (LIVE.archive, any agent's): its sends leave Sent now, and the box is asked again.
-    function archived(thread) {
+    // The owner archived a thread here (LIVE.archive): `agent` its owner ('' main). Its sends leave Sent now, and the box
+    // is asked again. Another agent's thread with the same id is untouched.
+    const hereKey = (thread, agent) => thread + '\u0000' + (agent || '');
+    function archived(thread, agent = '') {
       if (typeof thread !== 'string' || !SID.test(thread)) return;
-      archivedHere.set(thread, now());
-      s.rows = s.rows.map(r => r.thread === thread && !r.threadArchived ? { ...r, threadArchived: true } : r);
+      archivedHere.set(hereKey(thread, agent), now());
+      s.rows = s.rows.map(r => r.thread === thread && (r.agent || '') === (agent || '') && !r.threadArchived ? { ...r, threadArchived: true } : r);
       s.at = 0; tell();
     }
     return { state, read, fresh, more, correct, archived };

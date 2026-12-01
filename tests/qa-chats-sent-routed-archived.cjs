@@ -125,11 +125,11 @@ const S = (c, at, thread, text, extra) => ({ id: sid(c), at, source: 'orb', text
         await page.waitForFunction(() => { const b = [...document.querySelectorAll('[data-chswitch]')].find(n => n.getClientRects().length); return b && b.textContent.trim().startsWith('Sent'); }, null, { timeout: 8000 });
         await vis(`${L} .ch-st [data-chsentthread]`).waitFor({ timeout: 8000 });
         const rows = () => page.evaluate(L => [...document.querySelectorAll(`${L} .ch-st [data-chsentthread]`)].filter(n => n.getClientRects().length).map(n => ({
-          key: n.dataset.chsentthread || '', title: n.querySelector('.ch-ib-t')?.innerText.trim() || '', sec: n.closest('section')?.dataset.sec || '' })), L);
+          key: (n.dataset.chsentthread || '').split('@')[0], title: n.querySelector('.ch-ib-t')?.innerText.trim() || '', sec: n.closest('section')?.dataset.sec || '' })), L);
         const shot = async name => { await page.evaluate(() => document.fonts.ready); await nap(300); await page.screenshot({ path: path.join(out, `${stem}-${name}.png`) }); };
         entry.before = await rows(); await shot('1-sent');
         // Archive the Philosopher thread from its Sent row (hold → Done).
-        await vis(`${L} .ch-st [data-chsentthread="qa-phil-talk"]`).dispatchEvent('contextmenu');
+        await vis(`${L} .ch-st [data-chsentthread="qa-phil-talk@philosopher"]`).dispatchEvent('contextmenu');
         await nap(400);
         entry.menu = await page.evaluate(() => [...document.querySelectorAll('[data-rsact],[role="menuitem"]')].filter(n => n.getClientRects().length).map(n => (n.dataset.rsact || n.dataset.act || '') + ':' + n.textContent.trim().slice(0, 30)));
         await vis('[data-rsact="done"]').click();
