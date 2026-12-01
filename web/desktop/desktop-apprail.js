@@ -234,15 +234,15 @@
   /* The column slides out over the chats on hover (wizard-ux issue 2282, web/tweaks/wizard/app-rail/tweak.css). In a
    * skin whose column is see-through (Obsidian light) it would show the chats through it: it keeps the colour it has
    * over the page's own background instead, as one solid colour (--ar-panel). An opaque column needs nothing. */
-  const rgba = c => { const m = String(c).match(/^rgba?\(([^)]+)\)$/) || String(c).match(/^color\(srgb ([^)]+)\)$/); if (!m) return null;
+  const colourOf = c => { const m = String(c).match(/^rgba?\(([^)]+)\)$/) || String(c).match(/^color\(srgb ([^)]+)\)$/); if (!m) return null;
     const v = m[1].replace('/', ' ').split(/[\s,]+/).filter(Boolean).map(Number), srgb = !String(c).startsWith('rgb');
     const [r, g, b] = v.slice(0, 3).map(x => srgb ? x * 255 : x); return v.some(Number.isNaN) ? null : [r, g, b, v[3] ?? 1]; };
   function under() {
     if (!on()) { if (root.style.getPropertyValue('--ar-panel')) root.style.removeProperty('--ar-panel'); return; }
     const probe = doc.createElement('i'); probe.style.cssText = 'position:fixed;width:0;height:0;visibility:hidden;background:var(--aad-panel)';
     (doc.querySelector('.aad-vt') || doc.body).appendChild(probe);
-    const p = rgba(getComputedStyle(probe).backgroundColor), u = rgba(getComputedStyle(doc.body).backgroundColor) || [0, 0, 0, 1]; probe.remove();
-    const want = !p || p[3] >= 1 ? '' : `rgb(${[0, 1, 2].map(i => Math.round(p[i] * p[3] + u[i] * (1 - p[3]))).join(', ')})`;
+    const p = colourOf(getComputedStyle(probe).backgroundColor), u = colourOf(getComputedStyle(doc.body).backgroundColor) || [0, 0, 0, 1]; probe.remove();
+    const want = !p || p[3] >= 1 ? '' : `color(srgb ${[0, 1, 2].map(i => (Math.round(p[i] * p[3] + u[i] * (1 - p[3])) / 255).toFixed(6)).join(' ')})`;
     if (root.style.getPropertyValue('--ar-panel') !== want) { if (want) root.style.setProperty('--ar-panel', want); else root.style.removeProperty('--ar-panel'); }
   }
   doc.addEventListener('pointerover', e => { if (e.target.closest?.('.aad-vt')) under(); }, true);
