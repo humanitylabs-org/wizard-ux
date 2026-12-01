@@ -1,7 +1,7 @@
 // Chats sized like TG style (wizard-ux issue 2084, switch wizard/tg-sizing, off by default). Runs the real
-// chats-inboxrows.js part: with the switch on every Inbox row is two lines (the title with the time beside it, then one
-// preview line that starts with the sender's name, for every agent kind and a tag); with the switch off every row is
-// drawn exactly as before. The sizes live in the switch's tweak.css.
+// chats-inboxrows.js part: every row is the slim two-line row (issue 2225, on for everyone: the sender with the time,
+// then the title, no preview line); with the switch on each row is marked for the TG sizes (a bigger circle), for every
+// agent kind and a tag; with the switch off it is not. The sizes live in core/slim-chat-rows.css and the switch's tweak.css.
 // Browser run (measures the sizes, the thread bubbles and that every control stays): tests/qa-tg-sizing.cjs.
 // Run: node --test tests/tg-sizing.test.mjs
 import test from 'node:test';
@@ -41,26 +41,22 @@ function part({ tweaks = '', agents = ['hermes', 'host-ops', 'box', 'locked'] } 
   return api.inboxRowsBody({ id: 'w' }, ROWS(), { awake: [], later: [] });
 }
 const rowsOf = html => Object.fromEntries([...html.matchAll(/<div class="ch-row-wrap ch-ib-wrap([^"]*)"[^>]*>([\s\S]*?)<\/button><\/div>/g)].map(m => [(/data-ch(?:open|runopen)="([^"]+)"/.exec(m[2]) || [])[1], { cls: m[1], body: m[2] }]));
-const TWO_LINES = /<span class="ch-ib-bd"><span class="ch-ib-l2">(<span class="ch-ib-pin"[^>]*>📌<\/span>)?<b class="ch-ib-t">[^<]+<\/b>(<span class="ch-ib-mk">[\s\S]*?<\/span>)?<time>ago<\/time><\/span><span class="ch-ib-pv">/;
+const SLIM = from => new RegExp(`<span class="ch-ib-bd"><span class="ch-ib-l1"><span class="ch-ib-from">(<span class="ch-ib-pin"[^>]*>📌</span>)?${from}</span><span class="ch-ib-meta"><time>ago</time>(<span class="ch-ib-mk">[\\s\\S]*?</span>)?</span></span><span class="ch-ib-l2"><b class="ch-ib-t">[^<]+</b></span></span>$`);
 
-test('switch on: every row is the title with the time beside it, then one preview line that names the sender', () => {
+test('switch on: every row is the slim two-line row, marked for the TG sizes', () => {
   const r = rowsOf(part({ tweaks: `wizard/desktop-chats ${ID}` }));
   for (const [id, from] of [['read1', 'Oscar'], ['host1', 'Host'], ['box1', 'Box'], ['locked1', 'Locked'], ['bg', 'Oscar'], ['new1', 'Trip']]) {
     assert.ok(r[id], id + ': drawn');
-    assert.match(r[id].cls, / ch-ib-tg/, id + ': marked for the TG sizes');
-    assert.doesNotMatch(r[id].body, /ch-ib-l1/, id + ': no separate sender line');
-    assert.match(r[id].body, TWO_LINES, id + ': title then time on the top line');
-    assert.match(r[id].body, new RegExp(`<span class="ch-ib-pv"><span class="ch-ib-from">${from}</span><span class="ch-ib-sep" aria-hidden="true"> · </span>`), id + ': the sender starts the preview line');
+    assert.match(r[id].cls, / ch-ib-slim\b/, id + ': a slim row'); assert.match(r[id].cls, / ch-ib-tg\b/, id + ': marked for the TG sizes');
+    assert.match(r[id].body, SLIM(from), id + ': the sender with the time, then the title');
+    assert.doesNotMatch(r[id].body, /ch-ib-pv|ch-ib-sep/, id + ': no preview line');
   }
-  assert.match(r.read1.body, /<span class="ch-ib-l2"><span class="ch-ib-pin"[^>]*>📌<\/span><b class="ch-ib-t">T read1/, 'pin before the title');
-  assert.match(r.read1.body, /Reply of read1<\/span><\/span><\/button>/, 'the preview text follows the sender');
 });
 
-test('switch off: every row is drawn exactly as before (sender line with the time, then the title)', () => {
+test('switch off: the same rows, not marked for the TG sizes', () => {
   const off = part({ tweaks: 'wizard/desktop-chats' });
-  assert.doesNotMatch(off, /ch-ib-tg|ch-ib-sep/);
+  assert.doesNotMatch(off, /ch-ib-tg|ch-ib-sep|ch-ib-pv/);
   const r = rowsOf(off);
-  assert.match(r.read1.body, /<span class="ch-ib-l1"><span class="ch-ib-from"><span class="ch-ib-pin"[^>]*>📌<\/span>Oscar<\/span><time>ago<\/time><\/span><span class="ch-ib-l2"><b class="ch-ib-t">T read1<\/b><\/span><span class="ch-ib-pv">Reply of read1<\/span>/);
+  assert.match(r.read1.body, SLIM('Oscar'));
   assert.match(r.box1.body, /<span class="ch-ib-l1"><span class="ch-ib-from">Box<\/span>/);
 });
-

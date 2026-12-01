@@ -96,7 +96,7 @@ test('on: Inbox is the top 3 in the box\'s rank with its why, then "9 more waiti
   assert.deepEqual(f.fake.calls, ['GET /wizard/v1/attention?seen=1', 'GET /wizard/v1/attention/feed']);
   const html = f.draw();
   assert.deepEqual(topIds(html), ['t07', 't03', 't11'], 'exactly 3, in rank order');
-  assert.match(html, /<span class="ch-at-rk" aria-label="Number 1:">1<\/span>T t07<\/b>[\s\S]*?<span class="ch-ib-pv">Why t07<\/span>/, 'its place and the box\'s why');
+  assert.match(html, / aria-description="Why t07"[\s\S]*?<span class="ch-at-rk" aria-label="Number 1:">1<\/span>T t07<\/b>/, 'its place and the box\'s why (the row\'s description since slim rows, issue 2225)');
   assert.match(html, /<button type="button" class="ch-at-more" data-chattmore aria-expanded="false"><span>9 more waiting<\/span>/);
   assert.equal(ids(html).length, 3, 'the rest stays folded');
   assert.equal(f.c.inboxN, undefined); // no title bar here; with one the count is the whole list

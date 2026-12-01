@@ -45,10 +45,10 @@ test('switch on, one agent: no agent name line; title first with the time beside
   for (const id of ['read1', 'bg']) {
     assert.doesNotMatch(r[id].body, /ch-ib-from|ch-ib-l1|Oscar/, id + ': no sender line');
     assert.match(r[id].cls, / ch-ib-solo/);
-    assert.match(r[id].body, /<span class="ch-ib-l2">(<span class="ch-ib-pin"[^>]*>📌<\/span>)?<b class="ch-ib-t">[^<]+<\/b>(<span class="ch-ib-mk">[\s\S]*?<\/span>)?<time>ago<\/time><\/span>/, id + ': title then time');
+    assert.match(r[id].body, /<span class="ch-ib-l2">(<span class="ch-ib-pin"[^>]*>📌<\/span>)?<b class="ch-ib-t">[^<]+<\/b><span class="ch-ib-meta"><time>ago<\/time>(<span class="ch-ib-mk">[\s\S]*?<\/span>)?<\/span><\/span>/, id + ': title then time (and dot, slim rows issue 2225)');
   }
   assert.match(r.read1.body, /<span class="ch-ib-l2"><span class="ch-ib-pin"[^>]*>📌<\/span><b class="ch-ib-t">T read1/, 'pin before the title');
-  assert.match(r.new1.body, /<span class="ch-ib-from">Trip<\/span><time>ago<\/time>/, 'a tag name stays');
+  assert.match(r.new1.body, /<span class="ch-ib-from">Trip<\/span><span class="ch-ib-meta"><time>ago<\/time>/, 'a tag name stays');
   assert.doesNotMatch(r.new1.cls, /ch-ib-solo/);
 });
 
@@ -57,7 +57,7 @@ test('two agents, agent list not loaded yet, or switch off: every row is drawn e
   assert.equal(part({ tweaks: `wizard/desktop-chats ${ID}`, agents: ['hermes', 'ada'] }).html, off, 'two agents: unchanged');
   assert.equal(part({ tweaks: `wizard/desktop-chats ${ID}`, ready: false }).html, off, 'not loaded yet: unchanged');
   const r = rowsOf(off);
-  assert.match(r.read1.body, /<span class="ch-ib-from"><span class="ch-ib-pin"[^>]*>📌<\/span>Oscar<\/span><time>ago<\/time>/);
+  assert.match(r.read1.body, /<span class="ch-ib-from"><span class="ch-ib-pin"[^>]*>📌<\/span>Oscar<\/span><span class="ch-ib-meta"><time>ago<\/time>/);
   assert.match(r.ada1.body, /<span class="ch-ib-from">Ada<\/span>/);
   assert.match(r.bg.body, /<span class="ch-ib-from">Oscar<\/span>/);
   assert.doesNotMatch(off, /ch-ib-solo/);

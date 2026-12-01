@@ -980,10 +980,19 @@
    * shows a badge. Saved on this device. Chats needs Notifications in Chats (Settings › Chats) on. */
   // The picker itself is WosBell.picker: the same one sits on every notification opened in Chats.
   const routeSeg = (r, off) => window.WosBell.picker(r.id, { name: r.name, off });
+  /* On your phone (wizard-os issue 1197, switch wizard/phone-notify-choice, off by default): per source, what buzzes the
+   * owner's Android phone (WosBell.phone: All / Needs me / None, saved on the box), under one line saying what reaches
+   * it. A source that is Off or in the Morning report above can't reach the phone, so its choice is greyed out. */
+  function phoneGroup(B) {
+    const P = B?.phone; if (!P?.on?.()) return '';
+    const seg = r => `<div class="st-seg st-nr-seg" role="radiogroup" aria-label="What ${esc(r.name)} sends to your phone">${r.choices.map(c => `<button type="button" role="radio" data-phone-src="${esc(r.id)}" data-phone-to="${esc(c.to)}" aria-checked="${r.level === c.to}"${r.quiet ? ' disabled title="Off or in the Morning report above, so never on your phone"' : ''}><span>${esc(c.label)}</span></button>`).join('')}</div>`;
+    const rows = P.rows().map(r => `<div class="st-nr" data-phone-row="${esc(r.id)}"><span class="st-tx"><b>${esc(r.name)}</b></span>${seg(r)}</div>`).join('');
+    return `<div class="st-group st-phone-buzz"><h4>On your phone</h4><p class="st-hint" data-phone-hint>${esc(P.hint())}</p>${rows}<p class="st-hint">The same on every device. Android’s own settings can still mute one app.</p></div>`;
+  }
   register({ id: 'notification-routing', page: 'notifications', aliases: ['notifications', 'notification-routing'],
     subtitle: () => { const at = window.WosBell?.attention?.(); if (at?.n) return `${at.n} ${at.short}`; const n = (window.WosBell?.routes?.() || []).filter(r => r.chats).length; return n ? `${n} in Chats` : ''; },
     // The routing part hears the page open and close (it may treat opening as having seen what it counts).
-    enter: () => { window.WosBell?.discover?.(); window.WosBell?.entered?.(); },
+    enter: () => { window.WosBell?.discover?.(); window.WosBell?.entered?.(); window.WosBell?.phone?.sync?.(true); },
     leave: () => { window.WosBell?.left?.(); },
     html() {
       const B = window.WosBell, list = B?.routes?.() || [], off = !B?.chatsAvailable;
@@ -997,9 +1006,16 @@
       const more = (B.groups?.() || []).filter(g => g.rows.length).map(g => `<div class="st-group st-${g.key}"><h4>${esc(g.title)}</h4>${g.hint ? `<p class="st-hint">${esc(g.hint)}</p>` : ''}${g.rows.map(row).join('')}${listHtml(g.list, g.key)}</div>`).join('');
       const intro = B.intro?.(), lead = intro ? intro.lead.map(([t, b]) => b ? `<b>${esc(t)}</b>` : esc(t)).join('') : '';
       const note = off ? `<p class="st-hint">Chats isn’t showing notifications on this device, so every app shows a badge. Turn on Notifications in Chats to choose Chats:</p>${settingRow('wizard/unified-inbox')}` : '';
-      return `<div class="st-group"><p class="st-hint">${lead}</p>${note}${rows || '<p class="st-hint">No apps send notifications yet.</p>'}<p class="st-hint">${esc(intro?.foot || '')}</p></div>${more}`;
+      return `<div class="st-group"><p class="st-hint">${lead}</p>${note}${rows || '<p class="st-hint">No apps send notifications yet.</p>'}<p class="st-hint">${esc(intro?.foot || '')}</p></div>${more}${phoneGroup(B)}`;
     },
     act(ctx, el) {
+      const ph = el.closest('[data-phone-src]');
+      if (ph) {
+        if (ph.disabled) return true;
+        window.WosBell?.phone?.set?.(ph.dataset.phoneSrc, ph.dataset.phoneTo);
+        ctx.render?.(); ctx.root?.querySelector?.(`[data-phone-src="${CSS.escape(ph.dataset.phoneSrc)}"][data-phone-to="${CSS.escape(ph.dataset.phoneTo)}"]`)?.focus?.({ preventScroll: true });
+        return true;
+      }
       const b = el.closest('[data-notify-route]');
       if (!b) return settingAct(ctx, el);
       if (b.disabled) return true;

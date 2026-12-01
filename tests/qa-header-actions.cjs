@@ -122,7 +122,7 @@ const report = { origin, web, switch: SW ? 'on' : 'off', cases: [] };
           const sec = list.querySelector('section.ch-sec[data-sec="ready"]');
           const rows = [...(sec?.querySelectorAll('.ch-sec-b > .ch-row-wrap') || [])].map(w => {
             const b = w.querySelector('.ch-row'), r = b.getBoundingClientRect(), av = w.querySelector('.ch-ib-av');
-            return { id: b.dataset.chopen || b.dataset.chrunopen || b.dataset.chnotif || '', pinned: w.classList.contains('pinned'), from: w.querySelector('.ch-ib-from')?.textContent.trim() || '', title: w.querySelector('.ch-ib-t')?.textContent.trim() || '', pv: w.querySelector('.ch-ib-pv')?.textContent.trim() || '',
+            return { id: b.dataset.chopen || b.dataset.chrunopen || b.dataset.chnotif || '', pinned: w.classList.contains('pinned'), from: w.querySelector('.ch-ib-from')?.textContent.trim() || '', title: w.querySelector('.ch-ib-t')?.textContent.trim() || '', pv: (w.querySelector('[aria-description]')?.getAttribute('aria-description') || '').trim(),
               time: w.querySelector('.ch-ib-l1 time')?.textContent.trim() || '', dot: w.querySelector('.ch-ib-mk .ch-chan-dot.new') ? 'new' : w.querySelector('.ch-ib-mk .ch-chan-dot') ? 'needs' : '', arch: !!w.querySelector('.ch-ib-arch'),
               avatar: av ? { round: getComputedStyle(av).borderRadius, w: Math.round(av.getBoundingClientRect().width), text: av.textContent.trim(), svg: !!av.querySelector('svg, .ag-sig') && Math.round((av.querySelector('svg, .ag-sig')?.getBoundingClientRect().width) || 0) >= 20 } : null, h: Math.round(r.height) };
           });
@@ -188,7 +188,7 @@ const report = { origin, web, switch: SW ? 'on' : 'off', cases: [] };
             assert.ok(entry.altE.some(p => p.endsWith('/qa-read')), '⌥E archived the docked chat ' + JSON.stringify(entry.altE));
           }
         } else {
-          assert.ok(entry.rowArch > 0, 'switch off: rows keep their Archive icon');
+          assert.equal(entry.rowArch, 0, 'switch off: no row Archive icon either (slim rows, issue 2225)');
           assert.equal(await page.locator('.ch-hacts, .aad-hacts').filter({ visible: true }).count(), 0, 'switch off: no header buttons');
         }
         if (phone) {

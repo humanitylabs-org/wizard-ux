@@ -107,7 +107,7 @@ test('part: no switch, Pin to top rows first with the pin mark, the same row; th
   assert.deepEqual(J(r.slice(0, 2)), [{ id: 'm1', pinned: true }, { id: 'd1', pinned: true }]);
   const first = html.slice(html.indexOf('data-morph-key="row:m1"'), html.indexOf('data-morph-key="row:d1"'));
   assert.match(first, /<span class="ch-ib-from"><span class="ch-ib-pin" aria-label="Pinned">📌<\/span>/);
-  assert.match(first, /class="ch-ib-av/); assert.match(first, /<span class="ch-ib-pv">Reply of m1<\/span>/);
+  assert.match(first, /class="ch-ib-av/); assert.match(first, / aria-description="Reply of m1"/);
   assert.match(html, /<span>Inbox<\/span><small>3<\/small>/, '4 rows, the read pinned Morning not counted');
   assert.equal(r.length, 4);
   assert.equal(api.ibPinWord(false), 'Pin to top'); assert.equal(api.ibPinWord(true), 'Unpin');

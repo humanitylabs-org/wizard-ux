@@ -163,4 +163,85 @@ public class AppNotifyPolicyTest {
         JSONArray items = new JSONArray().put(reply("r1", 200, "https://b.example/wizard-os-home/?session=s1", "app:chats", "chat-reply"));
         assertEquals(0, AppNotifyPolicy.pass(items, new JSONObject().put("chats", "off"), 100, new HashSet<>()).post.size());
     }
+
+    /* What buzzes this phone per source (wizard-os issue 1197, switch wizard/phone-notify-choice, off by default). */
+    static JSONArray mix() throws Exception {
+        return new JSONArray()
+                .put(item("r1", 110, "Trip plan", 3, "app:chats", "chat-reply").put("link", "https://w.test/wizard-os-home/?session=t1"))
+                .put(item("r2", 111, "Deploy", 3, "app:chats", "chat-reply").put("link", "https://w.test/wizard-os-home/?session=t2").put("message", "Your Wizard is waiting on you"))
+                .put(item("n1", 112, "Backup done", 3))
+                .put(item("n2", 113, "Disk full", 3, "needs-you"))
+                .put(item("c1", 114, "Standup moved", 3, "app:wizard-calendar"))
+                .put(item("c2", 115, "Flight changed", 4, "app:wizard-calendar"))
+                .put(item("m1", 116, "Ana: lunch?", 3, "app:messenger"));
+    }
+
+    static String ids(AppNotifyPolicy.Pass p) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        for (AppNotifyPolicy.Note n : p.post) out.add(n.id);
+        java.util.Collections.sort(out);
+        return String.join(",", out);
+    }
+
+    static AppNotifyPolicy.Pass run(JSONObject phone) throws Exception {
+        JSONObject routes = new JSONObject().put("messenger", "chats").put("wizard-calendar", "chats");
+        java.util.List<AppNotifyPolicy.Note> all = new java.util.ArrayList<>();
+        // MAX_PER_PASS is 5: read the mix in two halves so every decision is seen
+        JSONArray a = mix(), first = new JSONArray(), second = new JSONArray();
+        for (int i = 0; i < a.length(); i++) (i < 4 ? first : second).put(a.get(i));
+        AppNotifyPolicy.Pass p1 = AppNotifyPolicy.pass(first, routes, 100, new HashSet<>(), phone);
+        AppNotifyPolicy.Pass p2 = AppNotifyPolicy.pass(second, routes, 100, new HashSet<>(), phone);
+        all.addAll(p1.post); all.addAll(p2.post);
+        return new AppNotifyPolicy.Pass(all, Math.max(p1.since, p2.since));
+    }
+
+    @Test
+    public void switchOffMeansEveryItemPostsAsBefore() throws Exception {
+        assertEquals("c1,c2,m1,n1,n2,r1,r2", ids(run(null)));
+        // the old four-argument call is the same as the switch off
+        JSONArray items = new JSONArray().put(item("n1", 112, "Backup done", 3));
+        assertEquals(1, AppNotifyPolicy.pass(items, null, 100, new HashSet<>()).post.size());
+    }
+
+    @Test
+    public void defaultsAreRepliesNeedsYouAndMessages() throws Exception {
+        // nothing saved: every chat reply, Notifications only when it needs you, Messenger everything, Calendar important
+        assertEquals("c2,m1,n2,r1,r2", ids(run(new JSONObject())));
+        assertEquals("all", AppNotifyPolicy.phoneDefault("chats"));
+        assertEquals("needs", AppNotifyPolicy.phoneDefault("notifications"));
+        assertEquals("all", AppNotifyPolicy.phoneDefault("messenger"));
+        assertEquals("needs", AppNotifyPolicy.phoneDefault("wizard-calendar"));
+        // the same table as the shell's (tests/phone-notify-choice.test.mjs "defaults: ...")
+        String[][] table = {{"chats", "all"}, {"messenger", "all"}, {"tg-style", "all"}, {"telegram", "all"},
+                {"notifications", "needs"}, {"wizard-calendar", "needs"}, {"wizard-mail", "needs"}};
+        for (String[] t : table) assertEquals(t[0], t[1], AppNotifyPolicy.phoneLevel(new JSONObject(), t[0]));
+    }
+
+    @Test
+    public void eachSourceFollowsItsOwnChoice() throws Exception {
+        JSONObject phone = new JSONObject().put("chats", "needs").put("notifications", "all").put("messenger", "none").put("wizard-calendar", "all");
+        assertEquals("c1,c2,n1,n2,r2", ids(run(phone)));
+        phone = new JSONObject().put("chats", "none").put("notifications", "none").put("messenger", "needs").put("wizard-calendar", "none");
+        assertEquals("", ids(run(phone)));
+        // an unknown saved value reads as the default
+        assertEquals("needs", AppNotifyPolicy.phoneLevel(new JSONObject().put("notifications", "loud"), "notifications"));
+    }
+
+    @Test
+    public void routingStillComesFirstAndSkippedItemsNeverComeBackLater() throws Exception {
+        JSONObject routes = new JSONObject().put("wizard-calendar", "off");
+        JSONObject phone = new JSONObject().put("wizard-calendar", "all").put("notifications", "needs");
+        JSONArray items = new JSONArray().put(item("c1", 115, "Standup moved", 3, "app:wizard-calendar")).put(item("n1", 116, "Backup done", 3));
+        AppNotifyPolicy.Pass p = AppNotifyPolicy.pass(items, routes, 100, new HashSet<>(), phone);
+        assertEquals(0, p.post.size());
+        assertEquals(116, p.since, 0);
+        assertEquals(0, AppNotifyPolicy.pass(items, routes, p.since, new HashSet<>(), new JSONObject().put("notifications", "all")).post.size());
+    }
+
+    @Test
+    public void aChatReplyIsChatsWhereverItIsFiled() throws Exception {
+        assertEquals("chats", AppNotifyPolicy.phoneSource(item("r", 1, "x", 3, "app:chats", "chat-reply")));
+        assertEquals("messenger", AppNotifyPolicy.phoneSource(item("m", 1, "x", 3, "app:messenger")));
+        assertEquals("notifications", AppNotifyPolicy.phoneSource(item("n", 1, "x", 3)));
+    }
 }

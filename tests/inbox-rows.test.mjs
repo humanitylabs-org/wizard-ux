@@ -9,6 +9,7 @@ import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
 import { modelContext } from './fixtures/chats-list-model.mjs';
 import { withLiveParts } from './fixtures/live-parts.mjs'; // live.js parts moved out verbatim (issue 1665)
+import { rowSheet } from './fixtures/row-sheet-harness.mjs';
 
 const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const J = v => JSON.parse(JSON.stringify(v)); // vm arrays are from another realm
@@ -154,7 +155,7 @@ function part({ tweaks = 'wizard/desktop-chats', records = [], cur = '' } = {}) 
 }
 const rowsOf = html => [...html.matchAll(/<div class="ch-row-wrap ch-ib-wrap([^"]*)"[^>]*>([\s\S]*?)<\/button><\/div>/g)].map(m => ({ pinned: / pinned/.test(m[1]), id: (/data-ch(?:open|runopen)="([^"]+)"/.exec(m[2]) || [])[1], body: m[2] }));
 
-test('renderer: Signal rows: round avatar, sender line, title, one preview line, time, unread dot, Archive; pinned first', () => {
+test('renderer: Signal rows: round avatar, sender line with the time and dot, title; no preview line or Archive button (issue 2225); pinned first', () => {
   const { api, rows, ctx } = part({ records: [{ id: RID('9'), agent: 'hermes', thread: 'bg9', title: 'Renew the permit', ask: 'Stalled: login', failed: true, updatedAt: NOW - 0.3 * H }] });
   const html = api.inboxRowsBody({ id: 'w' }, rows, { awake: [], later: [] });
   const r = rowsOf(html);
@@ -162,14 +163,14 @@ test('renderer: Signal rows: round avatar, sender line, title, one preview line,
   assert.deepEqual(r.map(x => x.pinned), [false, false, true, true, true, false, false, false, false]);
   const by = Object.fromEntries(r.map(x => [x.id, x.body]));
   assert.match(by.new1, /<span class="ch-ib-av"[^>]*>✈️<\/span>/, 'avatar: the tag emoji');
-  assert.match(by.new1, /<span class="ch-ib-from">Trip<\/span><time>ago<\/time>/, 'sender line: the first tag, then the time');
-  assert.match(by.new1, /<b class="ch-ib-t">T new1<\/b><span class="ch-ib-mk"><i class="ch-chan-dot new"/, 'title with the unread dot');
-  assert.match(by.new1, /<span class="ch-ib-pv">Reply of new1<\/span>/, 'one line of the latest agent message');
-  assert.match(by.y1, /<span class="ch-ib-pv">A or B\?<\/span>/, 'needs you: the ask');
+  assert.match(by.new1, /<span class="ch-ib-from">Trip<\/span><span class="ch-ib-meta"><time>ago<\/time><span class="ch-ib-mk"><i class="ch-chan-dot new"/, 'sender line: the first tag, then the time and the unread dot');
+  assert.match(by.new1, /<span class="ch-ib-l2"><b class="ch-ib-t">T new1<\/b><\/span>/, 'the title alone on its line');
+  assert.match(by.new1, / aria-description="Reply of new1"/, 'the latest agent message is the row\'s description');
+  assert.match(by.y1, / aria-description="A or B\?"/, 'needs you: the ask');
   assert.match(by.y1, /ch-chan-dot"/, 'needs you: amber');
   assert.match(by.read1, /ch-ib-av ch-ib-ag[^>]*><span class="ag-sig">hermes/, 'no tag: the agent icon');
-  assert.match(by.bg9, /<em class="att failed">Failed:<\/em> Stalled: login/);
-  assert.equal((html.match(/class="ch-ib-arch"/g) || []).length, r.length, 'every row has Archive');
+  assert.match(by.bg9, / aria-description="Failed: Stalled: login"/);
+  assert.doesNotMatch(html, /class="ch-ib-pv"|class="ch-ib-arch"/, 'no preview line, no row Archive button');
   const shared = ctx.WizCore.inboxRowsFacts(); // what the count and badges (chats-ready.js) read
   assert.equal(shared.quiet({ quietReply: true }), true);
   assert.equal(shared.pin({ id: 'd1' }), 1);
@@ -180,14 +181,11 @@ test('renderer: Signal rows: round avatar, sender line, title, one preview line,
   assert.doesNotMatch(html, /data-sec="recent"|T q1/, 'no Recent, no quiet reply');
 });
 
-test('renderer: Archive taps archive the thread (as its actions do) and a waiting task\'s record', async () => {
-  const { api, taps, archived } = part({ records: [{ id: RID('9'), agent: 'hermes', thread: 'bg9', title: 'x', ask: 'y', updatedAt: NOW }] });
-  const tap = attr => ({ target: { closest: sel => sel === `[${attr.split('=')[0]}]` ? { dataset: attr.startsWith('data-chibarch') ? { chibarch: attr.split('=')[1] } : { chibrec: attr.split('=')[1] } } : null } });
-  assert.equal(api.inboxRowsClick(tap('data-chibarch=read1'), { id: 'w' }), true);
-  assert.deepEqual(taps, [['w', 'read1', 'done']]);
-  assert.equal(api.inboxRowsClick(tap('data-chibrec=' + RID('9')), { id: 'w' }), true);
-  await new Promise(r => setTimeout(r, 0));
-  assert.deepEqual(archived, [RID('9')]);
+test('renderer: no row Archive button to tap (issue 2225); a waiting task\'s record archives from its hold / swipe sheet', async () => {
+  const { api, archived } = part({ records: [{ id: RID('9'), agent: 'hermes', thread: 'bg9', title: 'x', ask: 'y', updatedAt: NOW }] });
+  for (const [attr, ds] of [['data-chibarch', { chibarch: 'read1' }], ['data-chibrec', { chibrec: RID('9') }]])
+    assert.equal(api.inboxRowsClick({ target: { closest: sel => sel === `[${attr}]` ? { dataset: ds } : null } }, { id: 'w' }), false, attr + ' is not a row control any more');
+  assert.deepEqual(archived, []);
   assert.equal(api.inboxRowsClick({ target: { closest: () => null } }, { id: 'w' }), false, 'any other tap is not ours');
 });
 
@@ -198,9 +196,6 @@ test('renderer: no switch: the same rows with any or no data-tweaks, and a saved
   assert.deepEqual(stale.ids, plain.ids);
   assert.equal(typeof plain.facts?.quiet, 'function', 'the count and badges always read the Inbox rule');
   assert.equal(typeof plain.api.inboxRowsFacts()?.pin, 'function');
-  const { api, taps } = part({ tweaks: undefined });
-  assert.equal(api.inboxRowsClick({ target: { closest: sel => sel === '[data-chibarch]' ? { dataset: { chibarch: 'x' } } : null } }, { id: 'w' }), true, 'a row\'s Archive is always handled');
-  assert.deepEqual(taps, [['w', 'x', 'done']]);
 });
 
 // wizard-ux issue 1966: in the AI apps sidebar pane the list sits beside the open thread, so that thread's row is marked
@@ -233,7 +228,7 @@ test('switcher on (issue 1998): the Inbox draws no Archived fold; off: the fold 
   assert.match(api.inboxRowsBody({ id: 'w' }, onlyArc, { awake: [], later: [] }), /data-sec="archived"/);
 });
 
-test('switcher Archived view (issue 1998): every archived chat as thread rows, newest first, with Restore; no message bubbles', () => {
+test('switcher Archived view (issue 1998): every archived chat as thread rows, newest first, Restore from hold / swipe (no row button); no message bubbles', () => {
   const { api, taps } = part();
   const many = Array.from({ length: 160 }, (_, i) => row('arc' + i, 10 + i, { archived: true, preview: 'Reply ' + i, previewRole: 'assistant' }));
   const live = [row('new1', 1, { fresh: true }), row('s1', 2, { deferred: true })];
@@ -245,28 +240,22 @@ test('switcher Archived view (issue 1998): every archived chat as thread rows, n
     assert.match(x.body, /<span class="ch-ib-av/, 'the Inbox avatar'); assert.match(x.body, /<b class="ch-ib-t">T arc\d+<\/b>/, 'the title');
     assert.match(x.body, /data-chopen="arc\d+"/, 'a tap opens the chat');
   }
-  assert.match(r[0].body, /<span class="ch-ib-pv">Reply 0<\/span>/, 'the preview line');
-  assert.equal((html.match(/data-chibrestore="/g) || []).length, 160, 'Restore on every row');
-  assert.doesNotMatch(html, /data-chibarch=/, 'no Archive on an archived row');
+  assert.match(r[0].body, / aria-description="Reply 0"/, 'the last words as the row\'s description');
+  assert.equal((html.match(/data-chopen="arc\d+" aria-haspopup="dialog"/g) || []).length, 160, 'every row opens its sheet (Restore) on hold or the context menu');
+  assert.doesNotMatch(html, /data-chibrestore=|data-chibarch=/, 'no Restore or Archive button on the row');
   assert.doesNotMatch(html, /ch-post|ch-feed|ch-msg|ch-bubble/, 'thread rows, not message bubbles');
-  // Restore: the thread's own Restore action (back to Inbox).
-  const tap = id => ({ target: { closest: sel => sel === '[data-chibrestore]' ? { dataset: { chibrestore: id } } : null } });
-  assert.equal(api.inboxRowsClick(tap('arc3'), { id: 'w' }), true);
-  assert.deepEqual(taps, [['w', 'arc3', 'restore']]);
+  assert.deepEqual(taps, []);
   assert.match(api.archivedRowsBody({ id: 'w' }, live), /Nothing archived/, 'none archived: a plain empty state');
 });
 
 test('switcher Archived (issue 1998): Restore on a chat older than the list window makes it readable by id first', () => {
-  const { api, taps, ctx } = part();
+  // Slim rows (issue 2225): Restore is in the row's hold / swipe / context menu sheet (the real openRowSheet).
   const old = row('arc99', 400, { archived: true }), remembered = [];
-  // the part's LIVE: the live list has no arc99; the title index (searchRows) has it
-  const LIVE = ctx.__live;
-  assert.ok(LIVE, 'the fake LIVE is reachable');
-  LIVE.session = id => remembered.find(s => s.id === id) || null; LIVE.searchRows = () => [old]; LIVE.rememberSearch = s => remembered.push(s);
-  const tap = id => ({ target: { closest: sel => sel === '[data-chibrestore]' ? { dataset: { chibrestore: id } } : null } });
-  assert.equal(api.inboxRowsClick(tap('arc99'), { id: 'w' }), true);
+  const h = rowSheet({ rows: {}, actions: ['restore'] });
+  Object.assign(h.ctx, { W: {}, owner: w => w, winAgent: () => '', LIVE: { searchRows: () => [old], rememberSearch: s => remembered.push(s) } });
+  h.ctx.rowOf = (wid, sid) => remembered.find(s => s.id === sid) || null;
+  assert.match(h.open('arc99'), /data-rsact="restore"/, 'the sheet offers Restore');
   assert.deepEqual(remembered.map(s => s.id), ['arc99'], 'remembered before the action');
-  assert.deepEqual(taps, [['w', 'arc99', 'restore']]);
-  api.inboxRowsClick(tap('arc99'), { id: 'w' });
+  h.open('arc99');
   assert.equal(remembered.length, 1, 'a row already readable is not remembered again');
 });
