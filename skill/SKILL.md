@@ -90,7 +90,7 @@ Chats & app screens: how Chats behaves and looks, which Chats app is the default
 - After actions on your phone: after sending, archiving, snoozing or marking unread on the phone, Stay on this chat or go Back to chats list. Desktop chats stay open.
 - Reply style: a note that each agent keeps its own reply style; tell the agent how you like replies and it remembers.
 - Working threads › Sort Working: the order of the Working section in Chats, the same on phone and desktop.
-- Notifications › Notifications in Chats: alerts from Notifications and from apps with an inbox show as yellow threads in Chats (Open, Done, Snooze, Resolve this). On for everyone; switch it off to keep them out of Chats.
+- Notifications › Notifications in Chats: alerts from Notifications and from apps with an inbox show as yellow threads in Chats (Open, Done, Snooze, Resolve this). On for everyone; switch off to keep them out.
 - Default Chats: which Chats app shows your chats: Wizard Chats (built in) or another Chats app installed from the Store; you confirm before it switches.
   - Store: opens the Store to get another Chats app
 - Temporary chats › Offer Incognito: lets you start text-only chats that are never saved, on a private agent that supports them. Off by default. (only when a private agent supports Incognito).
@@ -123,11 +123,11 @@ Connections: the agents on this Wizard, what each one may use, how apps are link
 
 ### Unsent & recovered
 Unsent & recovered: messages that weren't sent and voice recordings that were cancelled or kept, with Retry, Play, Save and Delete. Its count shows next to the page name.
-- Unsent & retained: messages and recordings kept on this device because they weren't delivered, each with Retry, Edit, Play audio, Save audio, Transcribe only, Copy transcript, Open thread or Delete; Retry all when there are several.
+- Unsent & retained: messages and recordings this device couldn't deliver, each with Retry, Edit, Play audio, Save audio, Transcribe only, Copy transcript, Open thread or Delete; Retry all when there are several.
 - Recovered & cancelled recordings: voice recordings you cancelled or that were saved after a problem, to play, send or delete.
 
 ### Resources
-Resources (called AI usage on older builds): the same bars as on Home, the server's CPU, memory and disk and how much of each AI account is left; tap a bar for details, devices and reset times.
+Resources (AI usage on older builds): the same bars as on Home, the server's CPU, memory and disk and how much of each AI account is left; tap a bar for details, devices and reset times.
 - The resource bars (server CPU, memory, disk; AI accounts); tap one for details and a manual refresh.
 
 ### Schedules
@@ -176,6 +176,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **AI chats**: A one-row Chats header.
 - **Alerts as equal cards**: One open at a time; Done opens the next.
 - **App cards and widgets on Home**: Pin any app's card or widgets to Home.
+- **App Store as a panel**: Phone.
 - **Approved Hermes on update**: Agent engine follows.
 - **Apps can borrow the meeting mic**: Apps use the mic while a meeting records.
 - **Archive and Snooze at the top**: In an open chat's top right.
