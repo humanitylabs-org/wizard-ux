@@ -8,6 +8,7 @@
     "layout"
   ],
   "area": "chats",
+  "choice": "ai-chats-tabs",
   "issues": [
     "humanitylabs-org/wizard-ux#2081"
   ],

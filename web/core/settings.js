@@ -375,19 +375,33 @@
     // other. The section shows only when the box is on For testers (channel latest); on For everyone it is hidden and
     // experience.js keeps the switches off and locked. Views stay their own list (a way to see the shell, not a feature).
     // Each list is flat, A to Z, each switch labelled "by <author>".
-    const list = [...shown].sort((a, b) => String(a.name || a.id).localeCompare(String(b.name || b.id)) || a.id.localeCompare(b.id));
+    // Pick-one rows (wizard-ux issue 2269, switch wizard/switch-choices): switches that take over the same spot are one radio
+    // row (its members leave the plain list), For testers only; [] while the switch is off.
+    const choices = s.channel === 'latest' && Array.isArray(E.choices) ? E.choices : [];
+    const inChoice = new Set(choices.flatMap(c => c.members.map(m => m.id)));
+    const list = [...shown].filter(t => !inChoice.has(t.id)).sort((a, b) => String(a.name || a.id).localeCompare(String(b.name || b.id)) || a.id.localeCompare(b.id));
     const cells = list.map(t => tweakSwitches([t], 'data-tweak-toggle', s.busy, name) + (t.on && tweakOpts.has(t.id) ? `<div class="tw-opts" data-tweak-opts="${esc(t.id)}"></div>` : ''));
     const viewRows = cells.filter((_, i) => list[i].view).join('');
     const testers = s.channel === 'latest';
     // Grouped by where the owner notices each switch (wizard-ux issue 2073, switch wizard/feature-groups); off: A to Z.
     const grouped = testers && featureGroupsOn();
-    const features = !testers ? '' : grouped ? groupedHtml(list.map((t, i) => ({ ...t, html: cells[i] })).filter(t => !t.view)) : cells.filter((_, i) => !list[i].view).join('');
+    const picks = choices.map(c => ({ id: 'choice:' + c.id, name: c.name, area: c.area, html: choiceRow(c, s.busy, name) }));
+    const rows = list.map((t, i) => ({ ...t, html: cells[i] })).filter(t => !t.view);
+    const features = !testers ? '' : grouped ? groupedHtml([...rows, ...picks]) : picks.length ? [...rows, ...picks].sort(byName).map(t => t.html).join('') : cells.filter((_, i) => !list[i].view).join('');
     // For everyone, or the channel not read yet: a switch that is on keeps its options, without the switch itself.
     const opts = testers ? '' : list.filter(t => !t.view && t.on && tweakOpts.has(t.id)).map(t => `<div class="st-row static tw-row"><span class="st-tx"><b>${esc(t.name)}</b></span></div><div class="tw-opts" data-tweak-opts="${esc(t.id)}"></div>`).join('');
     const tryNew = testers && features ? `<div class="tw-group" data-try-features><h4>Try new features</h4><p class="st-hint">Unfinished features you can switch on to try. The team can see which ones you use only if you allow it${moved ? ' in Settings › Privacy' : ''}.</p>${err}<div class="tw-list">${features}</div></div>` : '';
     const optsHtml = opts ? `<div class="tw-group"><div class="tw-list">${opts}</div></div>` : '';
     if (part === 'try') return tryNew || optsHtml ? `${tryNew}${optsHtml}` : '';
     return `${viewPicker}${viewRows ? `<div class="tw-group"><h4>Views</h4>${err}<div class="tw-list">${viewRows}</div></div>` : ''}`;
+  }
+  /* One pick-one row (wizard-ux issue 2269): the group's name and hint, then Shell view's radios (role=radio, ●/○), one per
+   * member A to Z plus "Neither (the standard look)" last. A tap is WosExperience.choose (settingAct). */
+  function choiceRow(c, busy, by) {
+    const radio = (id, label, sub, desc) => { const on = c.picked === id;
+      return `<button type="button" class="st-row wz-row" data-choice-group="${esc(c.id)}" data-choice-pick="${esc(id)}" role="radio" aria-checked="${on}"${busy ? ' disabled' : ''}><span class="st-tx"><b>${esc(label)}</b>${sub ? `<small class="tw-by">${esc(sub)}</small>` : ''}${desc ? `<small>${esc(desc)}</small>` : ''}</span><span aria-hidden="true">${on ? '●' : '○'}</span></button>`; };
+    const members = [...c.members].sort(byName).map(m => radio(m.id, m.name, `by ${m.filedBy || by(m.author)}`, m.description)).join('');
+    return `<div class="tw-choice" data-try-choice="${esc(c.id)}"><div class="st-row static tw-row"><span class="st-tx"><b>${esc(c.name)}</b>${c.hint ? `<small>${esc(c.hint)}</small>` : ''}</span></div><div role="radiogroup" aria-label="${esc(c.name)}">${members}${radio('', 'Neither (the standard look)', '', '')}</div></div>`;
   }
   /* Try new features in groups (wizard-ux issue 2073, switch wizard/feature-groups, off by default; Miguel, 29 Nov 2026:
    * A to Z splits related switches apart). Deterministic: each shell switch names its `area` in its manifest (a test
@@ -732,7 +746,7 @@
   } });
   /* Features on for everyone (catalog `defaults`) are plain settings where they act: one switch each, no author. */
   const settingRow = id => { const t = window.WosExperience?.state.tweaks.find(x => x.id === id && x.builtin); return t ? tweakSwitches([t], 'data-tweak-toggle', window.WosExperience.state.busy) : ''; };
-  const settingAct = (ctx, el) => { const a = el.closest('[data-chat-tweak]'); if (a) return tweakCardTap(a, ctx.toast); const b = el.closest('[data-tweak-toggle]'); if (!b) return false; if (typeof askIntercept === 'function' && askIntercept(b.dataset.tweakToggle)) return true; void window.WosExperience.toggle(b.dataset.tweakToggle).catch(e => ctx.toast?.('!', e.message, 2400)); return true; };
+  const settingAct = (ctx, el) => { const pick = el.closest('[data-choice-pick]'); if (pick) { void window.WosExperience?.choose?.(pick.dataset.choiceGroup, pick.dataset.choicePick)?.catch?.(e => ctx.toast?.('!', e.message, 2400)); return true; } const a = el.closest('[data-chat-tweak]'); if (a) return tweakCardTap(a, ctx.toast); const b = el.closest('[data-tweak-toggle]'); if (!b) return false; if (typeof askIntercept === 'function' && askIntercept(b.dataset.tweakToggle)) return true; void window.WosExperience.toggle(b.dataset.tweakToggle).catch(e => ctx.toast?.('!', e.message, 2400)); return true; };
   register({ id: 'home-network', page: 'appearance', html: () => { const r = settingRow('wizard/machines-home'); return r ? `<div class="st-group"><h4>Home</h4>${r}</div>` : ''; }, act: settingAct });
   register({ id: 'skin-frame', available: () => !!window.WosSkin, html() {
     return '<div class="st-group sf-section"><details class="st-advanced"><summary>Advanced</summary><button class="sf-import" data-skinimport>Import skin JSON</button><input type="file" data-skinfile accept="application/json,.json" hidden><p data-skinimport-status role="status"></p></details></div>';

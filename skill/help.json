@@ -550,6 +550,10 @@
       "help": "Groups this list by area and app.",
       "where": "Settings › Try new features › Try new features in groups"
     },
+    "wizard/switch-choices": {
+      "help": "Clashing switches become one pick-one row.",
+      "where": "Settings › Try new features › Pick one where switches clash"
+    },
     "wizard/reply-card-buttons": {
       "help": "Quick reply buttons show under a folded reply's summary.",
       "where": "Settings › Try new features › Reply buttons on the folded reply"
@@ -833,8 +837,8 @@
     "Archive on top": "removed: Archive is always the last Chats section.",
     "Side button opens the Agent chat": "removed: the side button starts a new Wizard chat.",
     "Phone media player": "on for everyone: Music and Podcasts play through the phone's lock-screen player.",
-    "Chat replies as Chats notifications": "on for everyone: Android chat replies come under Chats; tap opens the chat.",
-    "New chat quick links": "on for everyone: a new chat shows Catch me up, What's waiting on me and Plan my day; one tap sends it.",
+    "Chat replies as Chats notifications": "on for everyone: Android chat replies come under Chats.",
+    "New chat quick links": "on for everyone: a new chat shows Catch me up, What's waiting on me and Plan my day.",
     "Phone Apps panel": "on for everyone: tap Apps for Favorites and Recent, hold it for nine bubbles.",
     "Pin to top": "on for everyone: pins stay first in Inbox.",
     "Get set up list in Setup": "on for everyone: Setup lists optional accounts to connect.",
@@ -843,7 +847,7 @@
     "Backup health in Resources": "on for everyone: Home › Resources › Health.",
     "Ask before sharing feature counts": "on for everyone: Share feature counts stays off until you tap Share on a prompt naming what is sent; it opens on your first thumb.",
     "Add an app: search the App Store too": "on for everyone: on the AI apps desktop, typing in Add an app (the Apps column's +, or ⌥A) also lists App Store apps you lack, each with Get.",
-    "Result reader": "on for everyone: a private model reads how each finished background task ended and files it in the inbox (waiting on you, a result, or a quiet note); the agent's status line is only a hint.",
+    "Result reader": "on for everyone: a private model reads how each finished background task ended and files it in the inbox (waiting on you, a result, or a quiet note).",
     "Install sheet recommends private AI": "on for everyone: installing a personal-data app with no private agent shows Private AI recommended (Set up private AI, Use Claude for now, Why it matters).",
     "Agent access under the browser boundary": "on for everyone: with the browser boundary on, Connected accounts' Agent access screen shows which agents may use each account app, and a tap there changes it.",
     "Channels in Chats": "on for everyone: Chats has Inbox (what needs you), Tags (your channels) and Sent. Open a tag to see its chats as posts with a reply line.",
