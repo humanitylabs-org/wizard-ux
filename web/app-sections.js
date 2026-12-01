@@ -33,18 +33,15 @@ window.WizCore.appParts.sections = function ({ $, APP, APPS, appVars, appsPanelH
   const secKeep = () => store.set('sections.v1', secState);
 
   /* ---- the Messenger slot ---- */
-  const SEC_PIN_KEY = 'wos.phone.slot.v1';
-  const secPinned = () => { try { const v = localStorage.getItem(SEC_PIN_KEY) || ''; return APP[v] && APP[v].url ? APP[v].id : ''; } catch (_) { return ''; } };
-  const SEC_CHATTY = /messeng|messag|chat|signal|telegram|whatsapp|imessage|sms/i;
-  function secDefaultSlot() {
-    if (APP.messenger?.url) return APP.messenger.id;
-    const a = APPS.find(x => x && x.url && x.kind === 'wizard' && x.id !== CHATS_APP.id && !x.agent && (SEC_CHATTY.test(x.id) || SEC_CHATTY.test(x.name || '')));
-    return a ? a.id : '';
-  }
+  // The bar's tiles and the slot's rule are shared with the desktop's narrower window (core/phone-bar.js, wizard-ux
+  // issue 2238): one bar, drawn by both shells.
+  const secBar = () => window.WizCore.phoneBar;
+  const secPinned = () => secBar().pinned(APP);
+  const secDefaultSlot = () => secBar().defaultSlot(APP, APPS, CHATS_APP.id);
   const secSlotId = () => secPinned() || secDefaultSlot();
   function secSetPin(id) {
     const v = id && APP[id]?.url ? APP[id].id : '';
-    try { if (v) localStorage.setItem(SEC_PIN_KEY, v); else localStorage.setItem(SEC_PIN_KEY, ''); } catch (_) {}
+    try { localStorage.setItem(secBar().SLOT_KEY, v); } catch (_) {}
     LIVE?.setPhoneSlot?.(v);
     sectionsPaint();
   }
@@ -156,13 +153,6 @@ window.WizCore.appParts.sections = function ({ $, APP, APPS, appVars, appsPanelH
   }
 
   /* ---- the bar ---- */
-  const secSvg = p => `<svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
-  const SEC_GRID = secSvg('<rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/>');
-  const SEC_PLUS = secSvg('<path d="M12 6v12M6 12h12"/>');
-  function secSigil(a) {
-    const Sg = window.WizSigil; if (!Sg || !a) return '';
-    const s = Sg.of(a.sigil || a); return `<span class="dsg" style="--c:${a.sgc || s.color}">${a.sgh || Sg.html(a.sigil || a)}</span>`;
-  }
   /* AI and Humans (wizard-ux issue 2163, switch wizard/phone-chat-bar, off by default; Miguel: "a mobile menu at the
    * bottom, where it's somehow clear which one is selected... AI and then on the right it would say humans"). The bar
    * names the list you are on, so Chats reads AI and the Messenger slot (unless the owner pinned another app there)
@@ -201,15 +191,7 @@ window.WizCore.appParts.sections = function ({ $, APP, APPS, appVars, appsPanelH
   function secTiles() {
     const s = secAll(), N = window.WizCore.workspaceNav, sid = secSlotId(), slotApp = sid ? APP[sid] : null;
     const appsWin = s.apps ? secW()[s.apps.focus] || secW()[s.apps.wins[0]] : null, appsApp = appsWin ? winApp(appsWin) : null;
-    const chats = { ...CHATS_APP, sgc: window.WosAgents?.colour?.(window.WosAgents.get(window.WosAgents.defaultId())) || '' };
-    return {
-      home: { label: 'Home', icon: '<span class="dsg"><i class="sgi sg-home" aria-hidden="true"></i></span>', badge: '' },
-      chats: { label: 'Chats', icon: secSigil(chats.sgc ? chats : CHATS_APP), badge: N?.label(CHATS_APP.id) || '' },
-      // A pinned app other than the default shows its own icon and name and no Messenger badge.
-      slot: { label: slotApp ? slotApp.name : 'Messenger', icon: slotApp ? secSigil(slotApp) : `<span class="dsg sec-empty">${SEC_PLUS}</span>`, badge: slotApp && !secPinned() ? N?.label(slotApp.id) || '' : '' },
-      apps: { label: appsApp ? appsApp.name : 'Apps', icon: appsApp ? secSigil(appsApp) : `<span class="dsg sec-grid">${SEC_GRID}</span>`, badge: '' },
-      ...(secBarOn() ? { bar: { chats: ['AI', 'AI chats'], ...(secPinned() ? {} : { slot: ['Humans', 'Human chats'] }) } } : {}),
-    };
+    return secBar().tiles({ CHATS_APP, slotApp, isPinned: !!secPinned(), appsApp, badge: id => N?.label(id) || '', named: secBarOn() });
   }
   var secPainted = '';
   function sectionsPaint() {
@@ -220,31 +202,17 @@ window.WizCore.appParts.sections = function ({ $, APP, APPS, appVars, appsPanelH
     if (!L) { L = document.createElement('div'); L.id = 'secL'; L.className = 'sec-side left'; orb.before(L); }
     if (!R) { R = document.createElement('div'); R.id = 'secR'; R.className = 'sec-side right'; orb.after(R); }
     dock.dataset.sections = '';
-    const t = secTiles(), here = secCurrent(), named = t.bar || {}, menu = secMenuOn() ? secMenuFor : '', lit = menu || here;
+    const t = secTiles(), here = secCurrent(), menu = secMenuOn() ? secMenuFor : '';
     if (menu) dock.dataset.secMenu = menu; else delete dock.dataset.secMenu;
     secMarkWins();
-    // (switch on: AI / Humans, the long words shown instead where the bar is wide; aria names the long one)
-    const nm = n => named[n] ? `<span class="sec-nm sec-two"><span class="sec-short">${esc(named[n][0])}</span><span class="sec-long">${esc(named[n][1])}</span></span>` : `<span class="sec-nm">${esc(t[n].label)}</span>`;
-    const tile = n => `<button class="sec-tile${n === lit ? ' on' : ''}${n === menu ? ' sec-menu' : ''}" type="button" data-sec="${n}" aria-label="${esc(named[n] ? named[n][1] : t[n].label)}${t[n].badge ? `, ${esc(t[n].badge)} waiting` : ''}"${menu && n !== 'home' ? ` aria-expanded="${n === menu}"` : ''}${n === here ? ' aria-current="page"' : ''}>${t[n].icon}${nm(n)}${t[n].badge ? `<b class="sec-bg">${esc(t[n].badge)}</b>` : ''}</button>`;
-    const l = tile('home') + tile('chats'), r = tile('slot') + tile('apps');
+    const { left: l, right: r } = secBar().html(t, { here, menu, esc });
     if (l + r === secPainted) return;
     secPainted = l + r; secPut(L, l); secPut(R, r);
   }
 
   // The tiles in place: a tile keeps its element when only its state changed (lit, a menu open), so a finger held on it
-  // (its pointer capture, wizard/slot-menus' hold) is not lost by a repaint.
-  function secPut(box, html) {
-    if (!secMenuOn() || !box.children) { box.innerHTML = html; return; } // (off: as it always was)
-    const t = document.createElement('template'); t.innerHTML = html;
-    const now = [...box.children], next = [...t.content.children];
-    if (now.length !== next.length || now.some((b, i) => b.dataset.sec !== next[i].dataset.sec)) { box.innerHTML = html; return; }
-    now.forEach((b, i) => {
-      const n = next[i];
-      for (const a of [...b.attributes]) if (!n.hasAttribute(a.name)) b.removeAttribute(a.name);
-      for (const a of [...n.attributes]) if (b.getAttribute(a.name) !== a.value) b.setAttribute(a.name, a.value);
-      if (b.innerHTML !== n.innerHTML) b.innerHTML = n.innerHTML;
-    });
-  }
+  // (its pointer capture, wizard/slot-menus' hold) is not lost by a repaint (off: as it always was).
+  const secPut = (box, html) => secBar().put(box, html, secMenuOn());
 
   /* ---- taps, the Messenger long-press and the Apps flip ---- */
   var secQuiet = 0, secHold = null, secFlipDrag = null;

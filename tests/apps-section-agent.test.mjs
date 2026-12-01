@@ -64,7 +64,8 @@ test('the Apps sideways swipe steps through an agent\'s chats like any recent ap
   const appVars = { desks: [{ id: 'da', wins: ['w1'], focus: 'w1' }], W: { w1: { id: 'w1', app: 'chats', agent: 'philosopher' } } };
   const ctx = vm.createContext({ APP, appVars, CHATS_APP: { id: 'wizard' }, apRecentAll: () => ['agent:philosopher', 'wizard', 'messenger', 'notes'],
     window: { WizCore: { phoneSections: { sections: () => ({ apps: 'da' }), slotId: () => 'messenger' } } } });
-  vm.runInContext(front + list + '\nthis.f = apFront; this.l = apStepList;', ctx);
+  // (apBar: the bar the menu belongs to, the phone's here; wizard-ux issue 2238)
+  vm.runInContext('const apBar = () => window.WizCore.phoneSections;\n' + front + list + '\nthis.f = apFront; this.l = apStepList;', ctx);
   assert.deepEqual([...ctx.l()], ['agent:philosopher', 'notes']);
   assert.equal(ctx.f(), 'agent:philosopher', 'the agent window in front is that agent\'s tile');
 });

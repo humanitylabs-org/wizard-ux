@@ -130,3 +130,5 @@ Plumbing file notes (moved from COMPONENTS.md): `WosShareSheet` (`share-sheet.js
 Thread tracker order (moved from COMPONENTS.md): oldest first (running, then acked fold, last).
 
 Settings in both shells (moved from COMPONENTS.md): Look/New skin shell filter (keeps hidden defaults); reply tweak `tweakCard`; narrow Back. Home cards `WosHomeCards` (`home-cards.js`, wizard-ux issue 2174): one summary card per Settings page, Pin to Home, pins in Pages/wizard-home/cards.json by item operation.
+
+Skin, scenery and tweaks (moved from COMPONENTS.md): desktop keys (`desktop/desktop.js`, `layouts/ai-apps/desktop.js`): ⌥←/→ pass, E/Z Archive/Snooze, Z Back. `WosExperience` (`experience.js`): retry; stable lock; bundle own offs; filed_by.

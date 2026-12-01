@@ -1,0 +1,254 @@
+/* Wizard UX core › the phone's bottom bar, for both shells (wizard-ux issue 1929; desktop: wizard-ux issue 2238).
+ *
+ * The phone's bar is Home · Chats · (orb) · Messenger · Apps. Its tiles and the Messenger slot's rule live here, once:
+ *   tiles / html / put  what each tile shows (icon, name, badge), its markup and painting it in place;
+ *   pinned / slotId     the Messenger slot: the app the owner put there (wos.phone.slot.v1, synced as ui-preferences
+ *                       phoneSlot by WizLive.setPhoneSlot), else Messenger, else the first chat/messaging app.
+ * The phone shell (app-sections.js) draws its bar with these. The desktop (desktop below) draws the same bar in the AI
+ * apps view's narrower window (switch wizard/desktop-phone-bar, off by default; James, 1 Dec 2026: "use the same four
+ * slots as the mobile version"): the same tiles either side of the desktop's orb, the Messenger and Apps slots opening
+ * the phone's own app menu (app-appspanel.js, loaded by desktop.html too) and AI chats its views menu (the shared Chats
+ * switcher, app-chatsswitch.js). The layout says where each tile goes (layouts/ai-apps/desktop-phonebar.js). */
+'use strict';
+(() => {
+  window.WizCore = window.WizCore || {};
+  const SLOT_KEY = 'wos.phone.slot.v1';
+  const CHATTY = /messeng|messag|chat|signal|telegram|whatsapp|imessage|sms/i;
+  const escHtml = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const svg = p => `<svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
+  const GRID = svg('<rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/>');
+  const PLUS = svg('<path d="M12 6v12M6 12h12"/>');
+
+  /* ---- the Messenger slot ---- */
+  function pinned(APP) { try { const v = localStorage.getItem(SLOT_KEY) || ''; return APP[v] && APP[v].url ? APP[v].id : ''; } catch (_) { return ''; } }
+  function defaultSlot(APP, APPS, chatsId) {
+    if (APP.messenger?.url) return APP.messenger.id;
+    const a = APPS.find(x => x && x.url && x.kind === 'wizard' && x.id !== chatsId && !x.agent && (CHATTY.test(x.id) || CHATTY.test(x.name || '')));
+    return a ? a.id : '';
+  }
+  const slotId = (APP, APPS, chatsId) => pinned(APP) || defaultSlot(APP, APPS, chatsId);
+
+  /* ---- the tiles ---- */
+  function sigil(a) {
+    const Sg = window.WizSigil; if (!Sg || !a) return '';
+    const s = Sg.of(a.sigil || a); return `<span class="dsg" style="--c:${a.sgc || s.color}">${a.sgh || Sg.html(a.sigil || a)}</span>`;
+  }
+  /* What each tile shows. `slotApp` the Messenger slot's app (or null), `isPinned` the owner put it there, `appsApp` the
+   * app in the Apps slot (or null), `badge(id)` an app's waiting count, `named` AI / Humans (wizard-ux issue 2163,
+   * switch wizard/phone-chat-bar: the bar names the list you are on). */
+  function tiles({ CHATS_APP, slotApp = null, isPinned = false, appsApp = null, badge = () => '', named = false }) {
+    const A = window.WosAgents, chats = { ...CHATS_APP, sgc: A?.colour?.(A.get(A.defaultId())) || '' };
+    return {
+      home: { label: 'Home', icon: '<span class="dsg"><i class="sgi sg-home" aria-hidden="true"></i></span>', badge: '' },
+      chats: { label: 'Chats', icon: sigil(chats.sgc ? chats : CHATS_APP), badge: badge(CHATS_APP.id) || '' },
+      // A pinned app other than the default shows its own icon and name and no Messenger badge.
+      slot: { label: slotApp ? slotApp.name : 'Messenger', icon: slotApp ? sigil(slotApp) : `<span class="dsg sec-empty">${PLUS}</span>`, badge: slotApp && !isPinned ? badge(slotApp.id) || '' : '' },
+      apps: { label: appsApp ? appsApp.name : 'Apps', icon: appsApp ? sigil(appsApp) : `<span class="dsg sec-grid">${GRID}</span>`, badge: '' },
+      ...(named ? { bar: { chats: ['AI', 'AI chats'], ...(isPinned ? {} : { slot: ['Humans', 'Human chats'] }) } } : {}),
+    };
+  }
+  /* The tiles' markup: `here` the section in front, `menu` the tile whose menu is open (it is the lit one then).
+   * Returns the two sides, Home and Chats left of the orb, the Messenger slot and Apps right of it. */
+  function html(t, { here = '', menu = '', esc = escHtml } = {}) {
+    const named = t.bar || {}, lit = menu || here;
+    // (AI / Humans: the long words shown instead where the bar is wide; aria names the long one)
+    const nm = n => named[n] ? `<span class="sec-nm sec-two"><span class="sec-short">${esc(named[n][0])}</span><span class="sec-long">${esc(named[n][1])}</span></span>` : `<span class="sec-nm">${esc(t[n].label)}</span>`;
+    const tile = n => `<button class="sec-tile${n === lit ? ' on' : ''}${n === menu ? ' sec-menu' : ''}" type="button" data-sec="${n}" aria-label="${esc(named[n] ? named[n][1] : t[n].label)}${t[n].badge ? `, ${esc(t[n].badge)} waiting` : ''}"${menu && n !== 'home' ? ` aria-expanded="${n === menu}"` : ''}${n === here ? ' aria-current="page"' : ''}>${t[n].icon}${nm(n)}${t[n].badge ? `<b class="sec-bg">${esc(t[n].badge)}</b>` : ''}</button>`;
+    return { left: tile('home') + tile('chats'), right: tile('slot') + tile('apps') };
+  }
+  // The tiles in place (`morph`): a tile keeps its element when only its state changed (lit, a menu open), so a finger
+  // held on it (its pointer capture) is not lost by a repaint.
+  function put(box, markup, morph = false) {
+    if (!morph || !box.children) { box.innerHTML = markup; return; }
+    const t = document.createElement('template'); t.innerHTML = markup;
+    const now = [...box.children], next = [...t.content.children];
+    if (now.length !== next.length || now.some((b, i) => b.dataset.sec !== next[i].dataset.sec)) { box.innerHTML = markup; return; }
+    now.forEach((b, i) => {
+      const n = next[i];
+      for (const a of [...b.attributes]) if (!n.hasAttribute(a.name)) b.removeAttribute(a.name);
+      for (const a of [...n.attributes]) if (b.getAttribute(a.name) !== a.value) b.setAttribute(a.name, a.value);
+      if (b.innerHTML !== n.innerHTML) b.innerHTML = n.innerHTML;
+    });
+  }
+  const chatBarOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/phone-chat-bar'); } catch (_) { return false; } };
+
+  /* ---- the desktop: the same bar in the AI apps view's narrower window ----
+   * `o` (layouts/ai-apps/desktop-phonebar.js): bar (the app bar's element), gap (the orb's spot in it), orb, on() (the
+   * switch on and the narrower window), front() (the app in front, '' for none), chatsFront() (a chat or the chats list
+   * in front: true; Home's new chat: false; null where the list sits beside Home), home(), chats(), chatsList() (a view
+   * was picked), app(id), store() (the App Store), chatsTitle() (the chats list's title ▾, the Chats switcher's
+   * button), badge(id), toast(text). */
+  function desktop(o) {
+    const { APP, APPS } = window.WizCore.apps('desktop');
+    const CHATS_APP = APP.wizard || { id: 'wizard', name: 'Chats' };
+    const KEY = 'wos.phone-bar.desktop.v1';
+    // (every listener through on(), so dispose() takes them all; gone: disposed, the bar is off for good)
+    const offs = []; let gone = false;
+    const on = (t, type, fn, opt) => { t.addEventListener(type, fn, opt); offs.push(() => t.removeEventListener(type, fn, opt)); };
+    const live = () => !gone && o.on();
+    let state = { apps: '' }; try { const v = JSON.parse(localStorage.getItem(KEY) || 'null'); if (v && typeof v.apps === 'string') state = v; } catch (_) {}
+    const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (_) {} };
+    const store = { get(k, d) { try { const v = localStorage.getItem('wos.' + k); return v ? JSON.parse(v) : d; } catch (_) { return d; } }, set(k, v) { try { localStorage.setItem('wos.' + k, JSON.stringify(v)); } catch (_) {} } };
+    const L = document.createElement('div'), R = document.createElement('div');
+    L.className = 'sec-side left'; R.className = 'sec-side right';
+    // The menus' layer: the phone's app menu sits in it as on the phone's screen (above the bar, at its right-hand slots).
+    const layer = document.createElement('div'); layer.className = 'pb-layer'; document.body.append(layer);
+    const sid = () => slotId(APP, APPS, CHATS_APP.id);
+    const appsId = () => { const id = APP[state.apps]?.id || ''; return id && id !== sid() && id !== CHATS_APP.id ? id : ''; };
+    // Home or AI chats with no app in front: a chat open, or the list alone, is Chats; where the list sits beside Home's
+    // new chat (one screen for both) it is the one last asked for.
+    let asked = 'home';
+    function current() {
+      const f = o.front(); if (f) return f === sid() ? 'slot' : 'apps';
+      const c = o.chatsFront(); return c === true ? 'chats' : c === false ? 'home' : asked;
+    }
+    let menuFor = '';
+    // One menu on the bar (the phone's wizard/slot-menus): always so here, this issue asks for it.
+    const sections = {
+      on: live, menuOn: () => true, current, slotId: sid, front: appsId,
+      sections: () => ({}), menu: (name, open) => { const was = menuFor; if (open) menuFor = name; else if (menuFor === name) menuFor = ''; if (was !== menuFor) paint(); },
+      pin: id => pinTo(id),
+    };
+    // Esc closes a menu first (the phone's Back).
+    const watchers = [];
+    const back = { watch: (isOpen, close) => watchers.push([isOpen, close]) };
+    on(window, 'keydown', e => {
+      if (e.key !== 'Escape') return;
+      if (chatsOpen()) { window.WizCore.chatsSwitcher.close(); e.preventDefault(); e.stopImmediatePropagation(); return; }
+      const w = watchers.find(([isOpen]) => isOpen()); if (!w) return;
+      w[1](); e.preventDefault(); e.stopImmediatePropagation();
+    }, true);
+    const sel = s => ({ '#dock': o.bar, '#secL': L, '#secR': R, '#orbWrap': o.orb })[s] || document.querySelector(s);
+    const ico = (tag, cls, a, extra) => window.WizSigil ? window.WizSigil.box(tag, cls, a, extra) : `<${tag} class="${cls}">${escHtml(a.icon || '◇')}${extra || ''}</${tag}>`;
+    const go = a => { if (a?.id) o.app(a.id); };
+    const panel = window.WizCore.appParts.appspanel({ $: sel, APP, APPS, appVars: { desks: [], W: {}, sheet: null }, CHATS_APP, device: layer, esc: escHtml, ico, LIVE: window.WizLive, norm: window.WizCore.norm || (s => String(s || '').toLowerCase()), openApp: go, openStoreKind: () => o.store(), phoneBack: back, sections: () => sections, store, tapOpen: go, toast: (i, t) => o.toast?.(t), vib: () => {} });
+
+    // The Messenger slot holds `id` from now on ('' or the default: the default back); synced like the phone's pin.
+    function pinTo(id) {
+      const before = sid(), v = !id || id === defaultSlot(APP, APPS, CHATS_APP.id) ? '' : APP[id]?.url ? APP[id].id : '';
+      try { localStorage.setItem(SLOT_KEY, v); } catch (_) {}
+      window.WizLive?.setPhoneSlot?.(v);
+      // (the app picked and the one it replaced are this device's two most recent apps, as on the phone)
+      const r = [sid(), before].filter(Boolean); store.set('recent', [...new Set([...r, ...store.get('recent', [])])].slice(0, 8));
+      if (state.apps === sid()) { state.apps = ''; keep(); }
+      o.app(sid()); paint();
+    }
+    // Every app that comes to the front is a recent app (the menu's Recent), and the Apps slot's unless it is the slot's.
+    let seen = '';
+    function noteFront() {
+      const f = o.front(); if (!f || f === seen) { if (!f) seen = ''; return; }
+      seen = f;
+      const r = store.get('recent', []).filter(x => x !== f); r.unshift(f); store.set('recent', r.slice(0, 8));
+      window.WizCore.appsPanelOpened?.(f);
+      if (f !== sid() && f !== CHATS_APP.id && APP[f] && state.apps !== f) { state.apps = f; keep(); }
+    }
+
+    /* ---- the AI chats menu: the shared Chats switcher (its popover), placed over the AI chats tile ---- */
+    const chatsOpen = () => !!window.WizCore.chatsSwitcher?.isOpen?.();
+    let chatsClosedAt = 0;
+    function openChats(tile) {
+      const t = o.chatsTitle?.(); if (!t) return false;
+      t.click(); // (the list's own title ▾: the switcher opens for that list)
+      if (!chatsOpen()) return false;
+      window.WizCore.chatsSwitcher.anchorTo?.(tile);
+      sections.menu('chats', true); watchChats();
+      return true;
+    }
+    function watchChats() { if (!chatsOpen()) { sections.menu('chats', false); return; } requestAnimationFrame(watchChats); }
+    // A view picked from the bar's menu: the list shows it (narrower than the split, the list instead of the chat), as
+    // the phone's Chats menu shows the list in the view picked.
+    on(document, 'click', e => { if (menuFor === 'chats' && e.target.closest?.('#chatsSwitch [data-csview]')) setTimeout(() => o.chatsList?.(), 0); }, true);
+
+    /* ---- painting ---- */
+    let painted = '', drawn = false;
+    function paint() {
+      if (gone) return;
+      if (!o.on()) {
+        if (drawn) { L.remove(); R.remove(); drawn = false; painted = ''; window.WizCore.appsPanel?.close?.(); if (chatsOpen() && menuFor === 'chats') window.WizCore.chatsSwitcher.close(); menuFor = ''; }
+        return;
+      }
+      if (!drawn || L.parentNode !== o.bar) { o.gap.before(L); o.gap.after(R); drawn = true; painted = ''; }
+      noteFront();
+      const s = sid(), slotApp = s ? APP[s] : null, a = appsId();
+      const t = tiles({ CHATS_APP, slotApp, isPinned: !!pinned(APP), appsApp: a ? APP[a] : null, badge: id => window.WizCore.workspaceNav?.label?.(id) || o.badge?.(id) || '', named: chatBarOn() }); // (the phone's counts first)
+      const m = html(t, { here: current(), menu: menuFor });
+      if (m.left + m.right !== painted) { painted = m.left + m.right; put(L, m.left, true); put(R, m.right, true); }
+      // the app menu right-aligned with the Apps tile (the phone's sits at the screen's right edge, over the same tile)
+      const r = R.lastElementChild?.getBoundingClientRect?.(); if (r?.width) layer.style.setProperty('--pb-right', Math.max(6, Math.round(innerWidth - r.right)) + 'px');
+    }
+
+    /* ---- taps and holds (the phone's: app-sections.js and app-chatsswitch.js) ---- */
+    let quiet = 0, finger = null;
+    const tileOf = e => e.target.closest?.('.sec-tile');
+    // (before the Chats switcher's own outside-press close, so a tap on AI chats with its menu up only closes it)
+    on(window, 'pointerdown', e => { if (chatsOpen() && tileOf(e)?.dataset.sec === 'chats' && o.bar.contains(e.target)) chatsClosedAt = Date.now(); }, true);
+    on(o.bar, 'click', e => {
+      const b = tileOf(e); if (!b || !live()) return;
+      e.stopPropagation();
+      if (Date.now() < quiet) return;
+      const n = b.dataset.sec, A = window.WizCore.appsPanel;
+      if (n === 'home') { asked = 'home'; o.home(); paint(); return; }
+      if (n === 'chats') {
+        if (chatsOpen() || Date.now() - chatsClosedAt < 400) { window.WizCore.chatsSwitcher?.close?.(); return; }
+        if (current() === 'chats') { openChats(b); return; }
+        asked = 'chats'; o.chats(); paint();
+        return;
+      }
+      if (n === 'slot') {
+        if (A?.isOpen?.() && A.target?.() === 'slot') { A.close(); return; }
+        if (!sid() || current() === 'slot') { A?.openFor?.('slot', 'tap'); return; }
+        o.app(sid()); return;
+      }
+      if (n === 'apps') {
+        if (A?.isOpen?.() && A.target?.() === 'apps') { A.close(); return; }
+        if (!appsId() || current() === 'apps') { A?.openFor?.('apps', 'tap'); return; }
+        o.app(appsId());
+      }
+    });
+    on(o.bar, 'pointerdown', e => {
+      const b = tileOf(e); if (!b || !live() || e.button > 0) return;
+      const n = b.dataset.sec; if (n === 'home') return;
+      try { b.setPointerCapture(e.pointerId); } catch (_) {}
+      if (n === 'chats') {
+        finger = { id: e.pointerId, x: e.clientX, y: e.clientY, sec: n, held: false, t: setTimeout(() => { if (!finger) return; finger.held = true; quiet = Date.now() + 900; if (!chatsOpen()) openChats(b); }, 350) };
+        return;
+      }
+      finger = { id: e.pointerId, x: e.clientX, y: e.clientY, sec: n };
+      panel.appsPanelHold(e, n);
+    });
+    on(o.bar, 'pointermove', e => {
+      if (!finger || e.pointerId !== finger.id) return;
+      if (finger.sec === 'chats') {
+        if (!finger.held && Math.hypot(e.clientX - finger.x, e.clientY - finger.y) > 10) clearTimeout(finger.t);
+        if (finger.held) { const it = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('#chatsSwitch [data-csview]'); document.querySelectorAll('#chatsSwitch [data-csview]').forEach(x => x.classList.toggle('hot', x === it)); }
+        return;
+      }
+      panel.appsPanelHoldMove(e);
+    });
+    const end = e => {
+      if (!finger || e.pointerId !== finger.id) return;
+      const f = finger; finger = null;
+      if (f.sec === 'chats') {
+        clearTimeout(f.t); if (!f.held) return;
+        quiet = Date.now() + 700;
+        const it = e.type === 'pointerup' ? document.elementFromPoint(e.clientX, e.clientY)?.closest?.('#chatsSwitch [data-csview]') : null;
+        if (it) { window.WizCore.chatsSwitcher.pick(it.dataset.csview); o.chatsList?.(); } else window.WizCore.chatsSwitcher?.close?.();
+        return;
+      }
+      if (panel.appsPanelHoldEnd(e)) quiet = Date.now() + 700; // the held menu had this finger (letting go picked or closed)
+    };
+    on(o.bar, 'pointerup', end); on(o.bar, 'pointercancel', end);
+    on(o.bar, 'contextmenu', e => { if (tileOf(e)) e.preventDefault(); });
+
+    for (const t of ['wizard:app-counts', 'wizard:apps', 'wos:prefs']) on(window, t, () => { painted = ''; paint(); });
+    on(window, 'resize', () => paint());
+    // The AI apps view unmounted (another layout picked): its bar, the menus' layer and every listener here go.
+    function dispose() {
+      if (gone) return; window.WizCore.appsPanel?.close?.(); if (menuFor === 'chats') window.WizCore.chatsSwitcher?.close?.();
+      gone = true; offs.splice(0).forEach(f => f()); L.remove(); R.remove(); layer.remove(); drawn = false; menuFor = '';
+    }
+    return Object.freeze({ paint, dispose, current, slotId: sid, apps: appsId, menuFor: () => menuFor, el: { left: L, right: R, layer } });
+  }
+
+  window.WizCore.phoneBar = Object.freeze({ SLOT_KEY, pinned, defaultSlot, slotId, sigil, tiles, html, put, desktop });
+})();

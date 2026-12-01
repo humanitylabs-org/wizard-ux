@@ -183,7 +183,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Apps can borrow the meeting mic**: Apps use the mic while a meeting records.
 - **Archive and Snooze at the top**: In an open chat's top right.
 - **Archive stays archived**: Back on your send or an agent post.
-- **Automatic chat tags**: Chats are tagged by topic; a channel's What goes here… edits its list.
+- **Automatic chat tags**: Chats tagged by topic; a channel's What goes here… edits it.
 - **Back to the thread you came from**: Desktop: ‹ back to the linked-from thread.
 - **Bottom app bar on desktop**: Apps bar at the bottom on any width.
 - **Buttons that tick things off in apps**: Reply buttons tick off app steps; a failure shows Retry.
@@ -215,11 +215,12 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Now playing**: Bars on a playing app's icon; tap to pause. Desktop: Option+P.
 - **One menu on the bar**: Phone.
 - **One quiet phone notification**: Android: no Ready line.
-- **One reply card**: Long replies open as one card: Needs you, summary, Mark done, Show more.
+- **One reply card**: Long replies open as one card.
 - **One-tap Snooze · bottom of Ready**: Snooze parks a thread at the bottom of Ready.
 - **Open the holding app**: Update banner opens it.
-- **Private first setup**: New installs start private (Tinfoil); Claude, ChatGPT optional.
-- **Repair the agent's Wizard connection**: Failing app tools: `wizard link` fixes the token, `wizard doctor` checks.
+- **Phone bar in a narrow window**: Narrow window: the phone's bar.
+- **Private first setup**: New installs start private with Tinfoil.
+- **Repair the agent's Wizard connection**: Failing app tools: `wizard link` restores the token.
 - **Reply buttons on the folded reply**: Quick reply buttons show under a folded reply's summary.
 - **Reply shortcuts**: Quick asks under selected words.
 - **Search icon**: Search is an icon.

@@ -77,7 +77,8 @@
     "wizard/store-panel",
     "wizard/tag-lists",
     "wizard/try-features-menu",
-    "wizard/app-rail"
+    "wizard/app-rail",
+    "wizard/desktop-phone-bar"
   ],
   "defaults": [],
   "promotedDefaults": [],

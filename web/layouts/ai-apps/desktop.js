@@ -91,6 +91,7 @@ import { sidebarPart } from './desktop-sidebar.js';
 import { sidepaintPart } from './desktop-sidepaint.js';
 import { sidetabsPart } from './desktop-sidetabs.js';
 import { sizesPart } from './desktop-sizes.js';
+import { phonebarPart } from './desktop-phonebar.js';
 import { splitPart } from './desktop-split.js';
 import { tabsPart } from './desktop-tabs.js';
 import { voicePart } from './desktop-voice.js';
@@ -531,6 +532,9 @@ export default function desktop(api) {
   const NOTE = '__note__', DRAFT = '__draft__';
   homeLate({ NOTE });
   sidepaintLate({ NOTE });
+  /* The phone's bar in the narrower window (wizard-ux issue 2238, switch wizard/desktop-phone-bar); layouts/ai-apps/desktop-phonebar.js. */
+  const { disposePhoneBar, paintPhoneBar, bindLate: phonebarLate } = phonebarPart({ aadVars, api, badgeText, behindThread, goApp, goHome, one, oneSplit, orbBox, root, side, toast: t => showToast(t), vtList });
+  tabsLate({ paintPhoneBar });
   const notificationSurface = () => chatWindows().map(w => host.chats(w.id)).find(s => onScreen(s?.notification));
   const noteOn = () => !!notificationSurface();
   const noteTitle = () => notificationSurface()?.notificationTitle || 'Notification';
@@ -552,6 +556,7 @@ export default function desktop(api) {
   modesLate({ setSize, setWide });
   homeLate({ hidePanel });
   tabsLate({ closeChat, hidePanel, setWide });
+  phonebarLate({ hidePanel });
   splitLate({ setWide });
   feedLate({ chatBack, listBack });
   // a slow app: its placeholder in the panel's place at once (faded in after a beat), gone once its frame has loaded
@@ -665,6 +670,7 @@ export default function desktop(api) {
   sidetabsLate({ paintTop });
   sidepaintLate({ here });
   tabsLate({ here, markMedia, paintTop });
+  phonebarLate({ paintTop });
   splitLate({ here, onMainChats, paintTop });
   feedLate({ here, paintTop });
   closingLate({ here, paintTop });
@@ -709,11 +715,11 @@ export default function desktop(api) {
     closing?.(); closing = null; exitMotion?.cancel?.(); exitMotion = null;
     top.append(pTop); // release layout-owned chrome before restoring Classic Desks
     top.append(cTop); sTop.remove(); macHoles?.dispose();
-    oneBack.remove();
+    oneBack.remove(); disposePhoneBar();
     closeMenu(); closeWs(); offRws?.(); globalThis.WizWorkspaces?.close?.(); closeTidy(); closeAll(); closeFly(); offSearch?.(); offPeek?.(); ro?.disconnect(); stackRo?.disconnect(); animOff?.(); doneLoading(); toastOff?.(); tidyOff?.();
     scene.remove(); chrome.dispose(); unmountCss(); css.remove(); releaseSettings?.();
     offHost?.();
-    for (const k of ['aiApps', 'aiFront', 'aadSide', 'aadTabs', 'aadHome', 'aadNew', 'aadAll', 'aadVoice', 'aadSplit', 'aadChat', 'aadWide', 'aadLoading', 'aadFocus', 'aadOne']) delete root.dataset[k];
+    for (const k of ['aiApps', 'aiFront', 'aadSide', 'aadTabs', 'aadHome', 'aadNew', 'aadAll', 'aadVoice', 'aadSplit', 'aadChat', 'aadWide', 'aadLoading', 'aadFocus', 'aadOne', 'aadPhoneBar']) delete root.dataset[k];
     for (const w of wsps()) { delete w.dataset.aadRole; delete w.dataset.aadAnim; delete w.dataset.aadOmitted; delete w.dataset.aadModeHidden; delete w.dataset.aadStack; }
     delete root.dataset.aadResizing; for (const v of Object.values(SIZE_VARS)) root.style.removeProperty(v);
     globalThis.dispatchEvent?.(new Event('resize'));
