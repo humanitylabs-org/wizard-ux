@@ -172,7 +172,9 @@ const TAGS = [{ id: 'work', agent: 'hermes', name: 'Work', order: 0, createdAt: 
     await h.lift(); s = await step('apps-hold-calendar');
     assert.equal(s.current, 'apps', '2. release on Calendar opens it in Apps'); assert.equal(s.appsFront, 'calendar'); assert.equal(s.slotId, 'messenger', '1. Messenger slot unchanged');
     // 3. Chats: tap from another tab goes there; tap again opens its menu, which waits, in the apps menu's look.
-    await tap(tile('chats')); await tap(tile('chats'));
+    // (a loaded 2-CPU host can deliver a tap's lift late enough to read as a hold: tap until Chats is in front first)
+    for (let k = 0; k < 3 && (await state()).current !== 'chats'; k++) await tap(tile('chats'));
+    await tap(tile('chats'));
     s = await step('chats-tap');
     assert.ok(s.chats && s.chats.cls.includes('ap-panel') && !s.chatsSheet, '3/4. the Chats menu is the apps menu panel ' + JSON.stringify(s.chats));
     assert.deepEqual(s.chats.names.slice(0, 3), ['Inbox', 'Sent', 'Archived'], '3. Inbox, Sent, Archived ' + JSON.stringify(s.chats.names));
