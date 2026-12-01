@@ -55,7 +55,7 @@ function part({ width = 800, tweaks = PHONE_BAR, split = true } = {}) {
   const aadVars = { pane: null, chatThread: null, oneList: true };
   const gap = { id: 'gap' }, vt = { querySelector: s => s === '.aad-vtorb' ? gap : null };
   const listeners = {};
-  globalThis.WizCore = { phoneBar: { desktop: o => { made.push(o); return { paint: () => calls.push('paint') }; } } };
+  globalThis.WizCore = { phoneBar: { desktop: o => { made.push(o); return { paint: () => calls.push('paint'), dispose: () => calls.push('dispose') }; } } };
   const p = phonebarPart({ aadVars, api: { listen: (t, e, f) => { (listeners[e] ||= []).push(f); }, after: (_, f) => f() }, badgeText: id => id === 'wizard' ? '3' : '',
     behindThread: () => 'thread-1', goApp: id => calls.push('app:' + id), goHome: () => calls.push('home'), one: () => width < 1100, oneSplit: () => split, orbBox: { id: 'orb' }, root,
     side: { querySelector: s => s === '[data-chswitch]' ? { id: 'title' } : null }, toast: () => {}, vtList: { parentNode: vt } });
@@ -104,4 +104,12 @@ test('the switch flipped while narrow: the bar follows at once', () => {
   assert.equal(h.made.length, 1); assert.equal(h.root.dataset.aadPhoneBar, '');
   h.root.dataset.tweaks = ''; h.listeners['wos:tweak-choice'].forEach(f => f());
   assert.equal(h.root.dataset.aadPhoneBar, undefined);
+});
+
+test('the view unmounted: the bar is disposed once, and a later paint makes a new one', () => {
+  const h = part();
+  h.p.paintPhoneBar(); h.calls.length = 0;
+  h.p.disposePhoneBar(); h.p.disposePhoneBar();
+  assert.deepEqual(h.calls, ['dispose']);
+  h.p.paintPhoneBar(); assert.equal(h.made.length, 2);
 });

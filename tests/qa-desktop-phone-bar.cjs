@@ -9,7 +9,8 @@
 //   closes it; Messenger and Apps swap with one tap each, the app keeping its unsent words; Chats from an app goes to
 //   Chats, again opens the Chats views menu over the tile, again closes it; holding the Messenger slot opens the same
 //   menu and letting go on a row puts that app in the slot (wos.phone.slot.v1, PUT ui-preferences phoneSlot); 1440
-//   again: the wide layout with that same app open; 800 again: the phone bar with it lit.
+//   again: the wide layout with that same app open; 800 again: the phone bar with it lit; another desktop view and back:
+//   the menus' layer goes with the view and comes back once.
 // QA_SWITCH=off: at 800 px the bar is today's (Chats row, app rows, All apps) and no phone tile is drawn.
 // Shots and report.json go to QA_OUT.
 const { chromium } = require('../tools/qa-playwright.cjs');
@@ -173,6 +174,14 @@ const opaque = c => { const m = /rgba?\(([^)]+)\)/.exec(c); if (!m) return false
           await shot('10-800-again'); return b;
         });
         await step('Home', async () => { await tile(page, 'home').click(); await nap(600); const b = await bar(page); assert.equal(lit(b), 'home'); assert.deepEqual(b.frames, []); });
+        await step('another view and back: the bar\'s menu layer goes with the view and comes back once', async () => {
+          await page.evaluate(() => WosExperience.chooseDesktopView('classic')); await page.waitForFunction(() => document.documentElement.dataset.aiApps !== 'desktop'); await nap(800);
+          assert.equal(await page.locator('.pb-layer').count(), 0, 'disposed with the view');
+          await page.evaluate(() => WosExperience.chooseDesktopView('ai-apps')); await page.waitForFunction(() => document.documentElement.dataset.aiApps === 'desktop'); await nap(1200);
+          const b = await bar(page); assert.deepEqual(b.tiles.map(t => t.sec), ['home', 'chats', 'slot', 'apps']);
+          assert.equal(await page.locator('.pb-layer').count(), 1, 'one layer, not two');
+          await tile(page, 'apps').click(); await nap(400); assert.equal((await panel(page)).open, true); await tile(page, 'apps').click(); await nap(300);
+        });
         await step('no page errors', async () => { assert.deepEqual(errors, []); });
       } finally { await context.close(); }
     }

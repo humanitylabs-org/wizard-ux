@@ -47,5 +47,7 @@ export function phonebarPart({ aadVars, api, badgeText, behindThread, goApp, goH
   // the switch flipped (data-tweaks is painted by then)
   api.listen(globalThis, 'wos:experience', () => paint());
   api.listen(globalThis, 'wos:tweak-choice', () => api.after(0, paint));
-  return { paintPhoneBar: paint, bindLate: v => { if ('hidePanel' in v) hidePanel = v.hidePanel; if ('paintTop' in v) paintTop = v.paintTop; } };
+  // the view unmounted: the bar's layer and listeners go with it (core/phone-bar.js dispose)
+  const disposePhoneBar = () => { bar?.dispose?.(); bar = null; };
+  return { disposePhoneBar, paintPhoneBar: paint, bindLate: v => { if ('hidePanel' in v) hidePanel = v.hidePanel; if ('paintTop' in v) paintTop = v.paintTop; } };
 }

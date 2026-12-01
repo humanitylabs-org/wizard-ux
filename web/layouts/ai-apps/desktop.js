@@ -533,7 +533,7 @@ export default function desktop(api) {
   homeLate({ NOTE });
   sidepaintLate({ NOTE });
   /* The phone's bar in the narrower window (wizard-ux issue 2238, switch wizard/desktop-phone-bar); layouts/ai-apps/desktop-phonebar.js. */
-  const { paintPhoneBar, bindLate: phonebarLate } = phonebarPart({ aadVars, api, badgeText, behindThread, goApp, goHome, one, oneSplit, orbBox, root, side, toast: t => showToast(t), vtList });
+  const { disposePhoneBar, paintPhoneBar, bindLate: phonebarLate } = phonebarPart({ aadVars, api, badgeText, behindThread, goApp, goHome, one, oneSplit, orbBox, root, side, toast: t => showToast(t), vtList });
   tabsLate({ paintPhoneBar });
   const notificationSurface = () => chatWindows().map(w => host.chats(w.id)).find(s => onScreen(s?.notification));
   const noteOn = () => !!notificationSurface();
@@ -715,7 +715,7 @@ export default function desktop(api) {
     closing?.(); closing = null; exitMotion?.cancel?.(); exitMotion = null;
     top.append(pTop); // release layout-owned chrome before restoring Classic Desks
     top.append(cTop); sTop.remove(); macHoles?.dispose();
-    oneBack.remove();
+    oneBack.remove(); disposePhoneBar();
     closeMenu(); closeWs(); offRws?.(); globalThis.WizWorkspaces?.close?.(); closeTidy(); closeAll(); closeFly(); offSearch?.(); offPeek?.(); ro?.disconnect(); stackRo?.disconnect(); animOff?.(); doneLoading(); toastOff?.(); tidyOff?.();
     scene.remove(); chrome.dispose(); unmountCss(); css.remove(); releaseSettings?.();
     offHost?.();

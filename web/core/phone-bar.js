@@ -82,6 +82,10 @@
     const { APP, APPS } = window.WizCore.apps('desktop');
     const CHATS_APP = APP.wizard || { id: 'wizard', name: 'Chats' };
     const KEY = 'wos.phone-bar.desktop.v1';
+    // (every listener through on(), so dispose() takes them all; gone: disposed, the bar is off for good)
+    const offs = []; let gone = false;
+    const on = (t, type, fn, opt) => { t.addEventListener(type, fn, opt); offs.push(() => t.removeEventListener(type, fn, opt)); };
+    const live = () => !gone && o.on();
     let state = { apps: '' }; try { const v = JSON.parse(localStorage.getItem(KEY) || 'null'); if (v && typeof v.apps === 'string') state = v; } catch (_) {}
     const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (_) {} };
     const store = { get(k, d) { try { const v = localStorage.getItem('wos.' + k); return v ? JSON.parse(v) : d; } catch (_) { return d; } }, set(k, v) { try { localStorage.setItem('wos.' + k, JSON.stringify(v)); } catch (_) {} } };
@@ -101,14 +105,14 @@
     let menuFor = '';
     // One menu on the bar (the phone's wizard/slot-menus): always so here, this issue asks for it.
     const sections = {
-      on: () => o.on(), menuOn: () => true, current, slotId: sid, front: appsId,
+      on: live, menuOn: () => true, current, slotId: sid, front: appsId,
       sections: () => ({}), menu: (name, open) => { const was = menuFor; if (open) menuFor = name; else if (menuFor === name) menuFor = ''; if (was !== menuFor) paint(); },
       pin: id => pinTo(id),
     };
     // Esc closes a menu first (the phone's Back).
     const watchers = [];
     const back = { watch: (isOpen, close) => watchers.push([isOpen, close]) };
-    addEventListener('keydown', e => {
+    on(window, 'keydown', e => {
       if (e.key !== 'Escape') return;
       if (chatsOpen()) { window.WizCore.chatsSwitcher.close(); e.preventDefault(); e.stopImmediatePropagation(); return; }
       const w = watchers.find(([isOpen]) => isOpen()); if (!w) return;
@@ -153,11 +157,12 @@
     function watchChats() { if (!chatsOpen()) { sections.menu('chats', false); return; } requestAnimationFrame(watchChats); }
     // A view picked from the bar's menu: the list shows it (narrower than the split, the list instead of the chat), as
     // the phone's Chats menu shows the list in the view picked.
-    document.addEventListener('click', e => { if (menuFor === 'chats' && e.target.closest?.('#chatsSwitch [data-csview]')) setTimeout(() => o.chatsList?.(), 0); }, true);
+    on(document, 'click', e => { if (menuFor === 'chats' && e.target.closest?.('#chatsSwitch [data-csview]')) setTimeout(() => o.chatsList?.(), 0); }, true);
 
     /* ---- painting ---- */
     let painted = '', drawn = false;
     function paint() {
+      if (gone) return;
       if (!o.on()) {
         if (drawn) { L.remove(); R.remove(); drawn = false; painted = ''; window.WizCore.appsPanel?.close?.(); if (chatsOpen() && menuFor === 'chats') window.WizCore.chatsSwitcher.close(); menuFor = ''; }
         return;
@@ -176,9 +181,9 @@
     let quiet = 0, finger = null;
     const tileOf = e => e.target.closest?.('.sec-tile');
     // (before the Chats switcher's own outside-press close, so a tap on AI chats with its menu up only closes it)
-    addEventListener('pointerdown', e => { if (chatsOpen() && tileOf(e)?.dataset.sec === 'chats' && o.bar.contains(e.target)) chatsClosedAt = Date.now(); }, true);
-    o.bar.addEventListener('click', e => {
-      const b = tileOf(e); if (!b || !o.on()) return;
+    on(window, 'pointerdown', e => { if (chatsOpen() && tileOf(e)?.dataset.sec === 'chats' && o.bar.contains(e.target)) chatsClosedAt = Date.now(); }, true);
+    on(o.bar, 'click', e => {
+      const b = tileOf(e); if (!b || !live()) return;
       e.stopPropagation();
       if (Date.now() < quiet) return;
       const n = b.dataset.sec, A = window.WizCore.appsPanel;
@@ -200,8 +205,8 @@
         o.app(appsId());
       }
     });
-    o.bar.addEventListener('pointerdown', e => {
-      const b = tileOf(e); if (!b || !o.on() || e.button > 0) return;
+    on(o.bar, 'pointerdown', e => {
+      const b = tileOf(e); if (!b || !live() || e.button > 0) return;
       const n = b.dataset.sec; if (n === 'home') return;
       try { b.setPointerCapture(e.pointerId); } catch (_) {}
       if (n === 'chats') {
@@ -211,7 +216,7 @@
       finger = { id: e.pointerId, x: e.clientX, y: e.clientY, sec: n };
       panel.appsPanelHold(e, n);
     });
-    o.bar.addEventListener('pointermove', e => {
+    on(o.bar, 'pointermove', e => {
       if (!finger || e.pointerId !== finger.id) return;
       if (finger.sec === 'chats') {
         if (!finger.held && Math.hypot(e.clientX - finger.x, e.clientY - finger.y) > 10) clearTimeout(finger.t);
@@ -232,14 +237,17 @@
       }
       if (panel.appsPanelHoldEnd(e)) quiet = Date.now() + 700; // the held menu had this finger (letting go picked or closed)
     };
-    o.bar.addEventListener('pointerup', end); o.bar.addEventListener('pointercancel', end);
-    o.bar.addEventListener('contextmenu', e => { if (tileOf(e)) e.preventDefault(); });
+    on(o.bar, 'pointerup', end); on(o.bar, 'pointercancel', end);
+    on(o.bar, 'contextmenu', e => { if (tileOf(e)) e.preventDefault(); });
 
-    addEventListener('wizard:app-counts', () => { painted = ''; paint(); });
-    addEventListener('wizard:apps', () => { painted = ''; paint(); });
-    addEventListener('wos:prefs', () => { painted = ''; paint(); });
-    addEventListener('resize', () => paint());
-    return Object.freeze({ paint, current, slotId: sid, apps: appsId, menuFor: () => menuFor, el: { left: L, right: R, layer } });
+    for (const t of ['wizard:app-counts', 'wizard:apps', 'wos:prefs']) on(window, t, () => { painted = ''; paint(); });
+    on(window, 'resize', () => paint());
+    // The AI apps view unmounted (another layout picked): its bar, the menus' layer and every listener here go.
+    function dispose() {
+      if (gone) return; window.WizCore.appsPanel?.close?.(); if (menuFor === 'chats') window.WizCore.chatsSwitcher?.close?.();
+      gone = true; offs.splice(0).forEach(f => f()); L.remove(); R.remove(); layer.remove(); drawn = false; menuFor = '';
+    }
+    return Object.freeze({ paint, dispose, current, slotId: sid, apps: appsId, menuFor: () => menuFor, el: { left: L, right: R, layer } });
   }
 
   window.WizCore.phoneBar = Object.freeze({ SLOT_KEY, pinned, defaultSlot, slotId, sigil, tiles, html, put, desktop });
