@@ -9,7 +9,7 @@
  * createChats (core/chats.js) calls this once with the closure names it reads. Loaded before chats.js by both shells. */
 window.WizCore = window.WizCore || {};
 window.WizCore.chatsParts = window.WizCore.chatsParts || {};
-window.WizCore.chatsParts.inboxrows = function ({ actMark, actNeeds, actUnread, AGS, agentName, agentRec, ago, attOf, chanAt, chanFace, chanStore, chatVars, ch, clip, closeRowSheet, draftTag, elOf, esc, isWorking, LIVE, noteAt, noteIcon, notePlain, noteRowAct, noteSrcName, PIN, renderChatList, rowAgent, sentTabsOn, spacesOf, threadAct, toast, W, winAgent }) {
+window.WizCore.chatsParts.inboxrows = function ({ actMark, actNeeds, actUnread, AGS, agentName, agentRec, ago, attOf, chanAt, chanFace, chanStore, chatVars, ch, clip, closeRowSheet, draftTag, elOf, esc, inChannel, isWorking, LIVE, noteAt, noteIcon, notePlain, noteRowAct, noteSrcName, PIN, renderChatList, rowAgent, sentTabsOn, spacesOf, threadAct, toast, W, winAgent }) {
   // Sent's thread rows (wizard-ux issues 1880, 1883) are the same rows (archive by swipe or hold, issue 2225).
   const ibModel = () => window.WizChatsListModel;
   const ibQuiet = s => !!LIVE.quietReply?.(s);
@@ -234,12 +234,15 @@ window.WizCore.chatsParts.inboxrows = function ({ actMark, actNeeds, actUnread, 
   // `run`: the row in Inbox › Working (wizard-ux issue 1810), with its spinner.
   // `att` (Attention triage, wizard-ux issue 2195): { rank, why } of a row in the ranked Inbox: its place before the
   // title and the box's one-line why as its line.
-  function ibThreadRow(s, pin, sent = null, run = false, att = null) {
+  // `tag` (Tags open as chat lists, wizard-ux issue 2236): { from, word } of a row in a tag's list: the tag's name as its
+  // sender line, then its place (Inbox, Sent or Archived).
+  function ibThreadRow(s, pin, sent = null, run = false, att = null, tag = null) {
     // An Inbox row has no working mark (wizard-ux issue 1829): a run he started is in Sent › Working, one the agent
     // started is in Inbox › Working (`run`).
-    const m0 = actMark(s), m = sent?.working || run ? 'working' : m0 === 'working' ? (actNeeds(s) ? 'needs' : actUnread(s) ? 'new' : '') : m0, f = ibFace(s), unread = m === 'new';
+    const m0 = actMark(s), m = sent?.working || run ? 'working' : m0 === 'working' ? (actNeeds(s) ? 'needs' : actUnread(s) ? 'new' : '') : m0, f0 = ibFace(s), unread = m === 'new';
+    const f = tag ? { av: f0.av, from: tag.from || f0.from } : f0;
     return ibRow({ key: `row:${esc(s.id)}`, wrap: `${pin ? ' pinned' : ''}${sent ? ' ch-st-wrap' : ''}${att ? ' ch-at-wrap' : ''}`, cls: `${unread ? ' unread' : ''}${m === 'needs' ? ' needs' : ''}${sent ? ' ch-st-row' : ''}`, open: `data-chopen="${esc(s.id)}"${sent ? ` data-chsentthread="${esc(sent.key)}"` : ''} aria-haspopup="dialog" aria-keyshortcuts="Shift+F10"`, tip: 'Open thread · hold or open the context menu for actions',
-      av: f.av, from: esc(f.from), pin, time: esc(ago(LIVE.cardAt(s))), title: (att ? `<span class="ch-at-rk" aria-label="Number ${att.rank}:">${att.rank}</span>` : '') + esc(s.title || 'New chat'), mark: ibMark(m),
+      av: f.av, from: esc(f.from) + (tag?.word ? `<span class="ch-ib-st" data-tag-place="${esc(tag.word)}">${esc(tag.word)}</span>` : ''), pin, time: esc(ago(LIVE.cardAt(s))), title: (att ? `<span class="ch-at-rk" aria-label="Number ${att.rank}:">${att.rank}</span>` : '') + esc(s.title || 'New chat'), mark: ibMark(m),
       // A saved, unsent draft says "✎ Draft" ahead of the title (wizard-ux issues 1445, 1604), as every Chats row does.
       lead: typeof draftTag === 'function' ? draftTag(s) : '',
       // Archive like TG style (wizard-ux issue 2063, switch wizard/archive-hold): a chat the agent brought back from the
@@ -287,7 +290,8 @@ window.WizCore.chatsParts.inboxrows = function ({ actMark, actNeeds, actUnread, 
    * Sent log has answered. A routed agent's list or a box with no Sent log keeps its Working section, so a running chat
    * is always somewhere. Sent › Working lists them (core/chats-sent.js stGroups). Off: nothing changes. */
   const WORK_IN_SENT = 'wizard/working-in-sent';
-  function workInSentOn() { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(WORK_IN_SENT); } catch (_) { return false; } }
+  // The AI chats pill bar (wizard-ux issue 2235, switch wizard/ai-chats-pill-bar, the phone only) has Working in Sent too.
+  function workInSentOn() { try { const r = document.documentElement, t = (r.dataset.tweaks || '').split(' '); return t.includes(WORK_IN_SENT) || (r.dataset.shell !== 'desktop' && t.includes('wizard/ai-chats-pill-bar')); } catch (_) { return false; } }
   function workInSent(w) {
     if (!workInSentOn() || typeof sentTabsOn !== 'function') return false;
     try { const st = LIVE.sentLog?.state?.(); return !!(st?.ok && !st.gone && sentTabsOn(w)); } catch (_) { return false; }
@@ -381,6 +385,31 @@ window.WizCore.chatsParts.inboxrows = function ({ actMark, actNeeds, actUnread, 
     if (!list.length) return '<div class="ch-empty ch-ib-empty"><b>Nothing archived</b><span>Chats you archive land here.</span></div>';
     return `<section class="ch-sec ch-act ch-ib ch-tb-main ch-ib-archived open" data-sec="archived-view"><div class="ch-sec-b">${list.map(s => ibThreadRow(s, 0)).join('')}</div></section>`;
   }
+  /* Tags open as chat lists (wizard-ux issue 2236, switch wizard/tag-lists, off by default; James and Robert, 1 Dec 2026:
+   * "a chats list still looks like a chats list"). An open tag (the AI chats menu's tag, the Tags page's, the desktop
+   * popover's) is the ordinary list of that tag's chats instead of its message feed: every chat in it, live and
+   * archived, newest first, as the same rows as Inbox, the sender line the tag's name followed by where the chat is:
+   * Inbox, Sent or Archived (ibPlaceWord). Off: the tag's feed as before (core/chats-listpaint.js never asks). */
+  const TAG_LISTS = 'wizard/tag-lists';
+  const tagListsOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(TAG_LISTS); } catch (_) { return false; } };
+  // Where a chat is: Archived, Inbox (the Inbox's own rule, WizCore.inboxIds, and a snoozed chat, which waits in Inbox's
+  // Snoozed fold), else Sent. `ids` the Inbox's ids, read once per paint.
+  function ibPlaceWord(s, ids) {
+    if (!s) return '';
+    if (s.archived) return 'Archived';
+    if (ids?.has?.(s.id)) return 'Inbox';
+    try { if (window.WizChatsListModel?.deferred?.(s)) return 'Inbox'; } catch (_) {}
+    return 'Sent';
+  }
+  const ibInboxIds = () => { try { return window.WizCore?.inboxIds?.() || new Set(); } catch (_) { return new Set(); } };
+  // `rows`: candidates (the list's rows and the title index); the tag's own ones are kept.
+  function tagRowsBody(w, feed, rows) {
+    const mine = (rows || []).filter(s => s && !s.hidden && typeof s.id === 'string' && (typeof inChannel !== 'function' || inChannel(feed, s)));
+    const list = ibModel().activitySort(mine, 'newest', { at: chanAt });
+    const label = (feed?.general ? 'General' : (chanFace(feed?.name || '').label || feed?.name || '')), ids = ibInboxIds();
+    if (!list.length) return `<div class="ch-empty ch-ib-empty"><b>No chats in ${esc(label)}</b><span>Chats you tag ${esc(label)} land here.</span></div>`;
+    return `<section class="ch-sec ch-act ch-ib ch-tb-main ch-ib-tag open" data-sec="tag-view"><div class="ch-sec-b">${list.map(s => ibThreadRow(s, 0, null, false, null, { from: label, word: ibPlaceWord(s, ids) })).join('')}</div></section>`;
+  }
   function inboxRowsClick(e, w) {
     if (!w || w.thread) return false;
     // Attention triage (issue 2195): "N more waiting" opens / closes the rest of the ranked list, the feed row the feed.
@@ -400,5 +429,5 @@ window.WizCore.chatsParts.inboxrows = function ({ actMark, actNeeds, actUnread, 
   function inboxRowsFacts() { return ibFacts(); }
   // The row menu's word for a thread's pin (core/chats.js openRowSheet): Pin to top while the switch is on.
   function ibPinWord(pinned) { return pinned ? 'Unpin' : 'Pin to top'; }
-  return { archivedRowsBody, ibMark, ibPinWord, ibRecArchive, ibRecRow, ibRow, ibTagFace, ibThreadRow, inboxRowsBody, inboxRowsClick, inboxRowsFacts };
+  return { archivedRowsBody, ibMark, ibPinWord, ibPlaceWord, ibRecArchive, ibRecRow, ibRow, ibTagFace, ibThreadRow, inboxRowsBody, inboxRowsClick, inboxRowsFacts, tagListsOn, tagRowsBody };
 };

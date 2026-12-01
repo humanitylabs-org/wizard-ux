@@ -1,0 +1,90 @@
+// Tags open as chat lists (wizard-ux issue 2236, switch wizard/tag-lists, off by default). Runs the real
+// chats-inboxrows.js part: a tag's list is every chat in that tag (live and archived), newest first, as the same slim
+// rows as Inbox, each row's top line the tag's name and then where the chat is (Inbox, Sent or Archived). Only the tag's
+// own agent's chats: a main tag and a routed agent's (host-profile, container, restricted) tag never mix.
+// Browser run (phone, two skins, the menu, search, the gap, off byte-identical): tests/qa-tag-lists.cjs.
+// Run: node --test tests/tag-lists.test.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import { readFileSync } from 'node:fs';
+import { modelContext } from './fixtures/chats-list-model.mjs';
+
+const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
+const ID = 'wizard/tag-lists', H = 3600e3, NOW = Date.now();
+const M = modelContext({}).WizChatsListModel;
+const iso = t => new Date(t).toISOString();
+const row = (id, h, extra = {}) => ({ id, title: 'T ' + id, status: 'completed', at: NOW - h * H, updatedAt: iso(NOW - h * H), lastAssistantAt: iso(NOW - h * H), messageCount: 2, preview: 'Reply of ' + id, previewRole: 'assistant', ...extra });
+// Tag membership: thread id -> [space id]; each space belongs to one agent.
+const SPACES = { trip: { id: 'trip', name: '✈️ Trip', agent: 'hermes' }, ops: { id: 'ops', name: '🛠️ Ops', agent: 'host-ops' }, boxed: { id: 'boxed', name: '📦 Boxed', agent: 'box' }, locked: { id: 'locked', name: '🔒 Locked', agent: 'locked' } };
+const MEMBERS = { inb: ['trip'], sent: ['trip'], arch: ['trip'], snz: ['trip'], other: [], host1: ['ops'], box1: ['boxed'], lock1: ['locked'], hostTrip: ['trip'] };
+const ROWS = () => [row('inb', 1), row('sent', 2), row('arch', 9, { archived: true }), row('snz', 3, { deferred: true, deferredAt: iso(NOW) }), row('other', 0.5),
+  row('host1', 4, { agent: 'host-ops' }), row('box1', 5, { agent: 'box' }), row('lock1', 6, { agent: 'locked' }), row('hostTrip', 0.2, { agent: 'host-ops' }), row('hid', 0.1, { hidden: true })];
+
+function part({ tweaks = ID, inbox = ['inb'] } = {}) {
+  const ctx = vm.createContext({ console, Date, Promise, String, Number, Set, Map, Array, Object, JSON, setTimeout });
+  ctx.window = ctx; ctx.globalThis = ctx;
+  ctx.document = { documentElement: { dataset: { tweaks } } };
+  ctx.WizChatsListModel = M; ctx.WizCore = { chatsParts: {}, inboxIds: () => new Set(inbox) };
+  vm.runInContext(read('web/core/chats-inboxrows.js'), ctx);
+  const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  const AG = { ready: true, list: [{ id: 'hermes', is_default: true }], sigil: a => `<span class="ag-sig">${a.id}</span>`, defaultId: () => 'hermes', onChange: () => () => {} };
+  AG.others = () => [];
+  const rowAgent = s => s.agent || 'hermes';
+  const spacesOf = id => (MEMBERS[id] || []).map(k => SPACES[k]);
+  // core/chats-channels.js inChannel for a Space feed: in that Space and that Space's agent.
+  const inChannel = (c, s) => c.general ? !spacesOf(s.id).length : spacesOf(s.id).some(sp => sp.id === c.id) && rowAgent(s) === c.agent;
+  const api = ctx.WizCore.chatsParts.inboxrows({
+    actMark: () => '', actNeeds: () => false, actUnread: () => false,
+    AGS: () => AG, agentName: () => 'Oscar', agentRec: id => ({ id }),
+    ago: t => t ? '9:41' : '', attOf: () => null, chanAt: s => s.at, chanFace: n => { const m = /^(\p{Extended_Pictographic}\uFE0F?)\s*(.*)$/u.exec(n); return m ? { emoji: m[1], label: m[2], own: true } : { emoji: '💬', label: n, own: false }; },
+    chanStore: () => ({ channels: [] }), chatVars: { readyOrder: 'newest', secOpen: {} }, ch: () => ({}), clip: (s, n) => String(s).slice(0, n), closeRowSheet: () => {}, elOf: () => null, esc, inChannel,
+    isWorking: () => false, LIVE: { cardAt: s => iso(s.at), workGroups: () => ({}), agentInbox: { needs: () => [] } }, noteAt: n => n.at, renderChatList: () => {}, rowAgent,
+    spacesOf, threadAct: () => {}, toast: () => {}, W: {}, winAgent: () => '',
+  });
+  return api;
+}
+const rowsOf = html => [...html.matchAll(/data-chopen="([^"]+)"[\s\S]*?<span class="ch-ib-from">([^<]*)(?:<span class="ch-ib-st" data-tag-place="([^"]*)">([^<]*)<\/span>)?<\/span>/g)].map(m => ({ id: m[1], from: m[2], word: m[4] || '' }));
+
+test('a main tag lists every chat in it, newest first, from Inbox, Sent and Archived, each saying where it is', () => {
+  const api = part();
+  assert.equal(api.tagListsOn(), true);
+  const html = api.tagRowsBody({ id: 'w' }, { id: 'trip', name: '✈️ Trip', agent: 'hermes' }, ROWS());
+  assert.match(html, /data-sec="tag-view"/);
+  assert.doesNotMatch(html, /ch-chan-feed|ch-post/, 'no message feed');
+  assert.deepEqual(rowsOf(html), [
+    { id: 'inb', from: 'Trip', word: 'Inbox' }, { id: 'sent', from: 'Trip', word: 'Sent' }, { id: 'snz', from: 'Trip', word: 'Inbox' }, { id: 'arch', from: 'Trip', word: 'Archived' },
+  ], 'the same rows as Inbox, newest first; a snoozed chat waits in Inbox; another agent\'s chat is not in the main tag');
+  assert.match(html, /<span class="ch-ib-av" aria-hidden="true">✈️<\/span>/, 'the big icon stays (the tag\'s emoji)');
+});
+
+test('a routed agent\'s tag lists only that agent\'s chats (host-profile, container, restricted)', () => {
+  const api = part();
+  for (const [sp, id] of [['ops', 'host1'], ['boxed', 'box1'], ['locked', 'lock1']]) {
+    const c = SPACES[sp], html = api.tagRowsBody({ id: 'w' }, { id: c.id, name: c.name, agent: c.agent }, ROWS());
+    assert.deepEqual(rowsOf(html).map(r => [r.id, r.word]), [[id, 'Sent']], `${c.agent}'s ${sp}`);
+  }
+  // A host-profile chat tagged with the main agent's Trip id is still not in the main Trip (agent parity).
+  const trip = rowsOf(api.tagRowsBody({ id: 'w' }, { id: 'trip', name: '✈️ Trip', agent: 'hermes' }, ROWS())).map(r => r.id);
+  assert.ok(!trip.includes('hostTrip'), 'a routed agent\'s row never joins the main tag');
+});
+
+test('the place word follows the Inbox rule, archive first', () => {
+  const api = part({ inbox: ['inb', 'sent'] });
+  assert.equal(api.ibPlaceWord(row('sent', 1), new Set(['sent'])), 'Inbox');
+  assert.equal(api.ibPlaceWord(row('x', 1, { archived: true }), new Set(['x'])), 'Archived');
+  assert.equal(api.ibPlaceWord(row('y', 1), new Set()), 'Sent');
+  assert.deepEqual(rowsOf(api.tagRowsBody({ id: 'w' }, { id: 'trip', name: '✈️ Trip', agent: 'hermes' }, ROWS())).map(r => r.word), ['Inbox', 'Inbox', 'Inbox', 'Archived']);
+});
+
+test('an empty tag says so; General lists untagged chats', () => {
+  const api = part();
+  assert.match(api.tagRowsBody({ id: 'w' }, { id: 'none', name: '🌱 Garden', agent: 'hermes' }, ROWS()), /No chats in Garden/);
+  assert.deepEqual(rowsOf(api.tagRowsBody({ id: 'w' }, { id: '__general__', name: 'General', general: true }, ROWS())).map(r => [r.id, r.from]).slice(0, 1), [['other', 'General']]);
+});
+
+test('switch off: tagListsOn is false and Inbox rows carry no place word', () => {
+  const api = part({ tweaks: '' });
+  assert.equal(api.tagListsOn(), false);
+  assert.doesNotMatch(api.ibThreadRow(row('inb', 1), 0), /ch-ib-st/);
+});

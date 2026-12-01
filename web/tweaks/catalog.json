@@ -69,11 +69,13 @@
     "wizard/link-apps",
     "wizard/home-widgets",
     "wizard/phone-bottom-tabs",
+    "wizard/ai-chats-pill-bar",
     "wizard/desktop-keys-refresh",
     "wizard/phone-quiet-push",
     "wizard/slot-menus",
     "wizard/phone-bar-lit",
     "wizard/store-panel",
+    "wizard/tag-lists",
     "wizard/app-rail"
   ],
   "defaults": [],

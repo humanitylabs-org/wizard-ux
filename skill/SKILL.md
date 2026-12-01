@@ -174,6 +174,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Agent does Google setup**: You sign in on your phone.
 - **AI and Humans bar**: Phone: no titles.
 - **AI chats**: A one-row Chats header.
+- **AI chats pill bar**: Phone.
 - **Alerts as equal cards**: One open at a time; Done opens the next.
 - **App cards and widgets on Home**: Pin any app's card or widgets to Home.
 - **App rail on the left**: Desktop: left app rail.
@@ -233,7 +234,8 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Subject avatars in Chats**: Each chat shows an emoji for its subject.
 - **Summary or full reply**: A long reply shows its summary card or full reply, never both.
 - **Tags only once you add one**: Tags tab once you add a tag.
-- **Tell the team about failed updates**: A failed update files a bug for the team; your notification says so.
+- **Tags open as chat lists**: Tag = chat list.
+- **Tell the team about failed updates**: A failed update files a bug.
 - **Try new features in groups**: Groups this list by area and app.
 - **Twin chats**: Twin chat headers, no X.
 - **Why a reply failed**: Failed replies say why, in Chats > Errors and the thread.
@@ -241,7 +243,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 
 Switches that are ordinary settings or views, not tester switches:
 - **Notifications in Chats**: Chats is the inbox: Notifications’ alerts and every app with an inbox feed are yellow threads in Chats, labelled with their app; several from one app fold into one row. They open in the chat window with Open, Done, Snooze and Resolve this (the rest from that app listed under, with Done all); done ones under Archive. Where: Settings › Chats & app screens › Notifications › Notifications in Chats (on for everyone).
-- **Different shell view - AI apps**: AI apps view: chats in a left sidebar (folds to a rail), chat centred, apps right. Where: desktop: Settings › Appearance › Shell view › AI apps (the standard desktop view; Desks is the other choice). (desktop only).
+- **Different shell view - AI apps**: AI apps view: chats in a left sidebar (folds to a rail), chat centred, apps right. Where: desktop: Settings › Appearance › Shell view › AI apps (Desks is the other choice). (desktop only).
 
 No longer switches (owners and old chats may still name them):
 - **Slim chat rows**: on for everyone.

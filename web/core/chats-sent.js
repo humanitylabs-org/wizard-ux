@@ -181,7 +181,7 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
     const tabs = tabP ? tabFit('inbox', 'Inbox', 4) + tabFit('sent', 'Sent', 3) + tabFit('tags', 'Tags', 2) : tab('inbox', 'Inbox') + tab('sent', 'Sent') + tab('tags', 'Tags');
     // Tabs at the bottom (wizard-ux issue 2220): the tabs live in the slim row above the bar, so this row keeps only
     // Catch me up, search and filter (no tabs here, so .ch-aic-tabs is not drawn).
-    const bt = topTabs.bottomOn();
+    const bt = topTabs.bottomOn() || topTabs.pillOn(); // (the AI chats pill bar too: wizard-ux issue 2235)
     return `<div class="ch-top ch-aic${bt ? ' ch-aic-notabs' : ''}" data-morph-key="tbar">${bt ? '' : `<nav class="ch-aic-tabs" data-morph-key="aic-tabs" role="tablist" aria-label="AI chats">${tabs}</nav>`}`
       + `<button type="button" class="ch-aic-cu" data-morph-key="aic-cu" data-chtgcatchup aria-label="Catch me up" title="Everything waiting on you across your apps, fresh each time"${fit(1)}${hid(catchup)}>${TB_SPARK_SVG}<span>Catch me up</span></button>`
       + `<button type="button" class="ch-tbar-b ch-aic-b${searching ? ' on' : ''}" data-morph-key="aic-find" data-chtbsearch aria-label="Search chats" aria-pressed="${searching}"${hid(tools)}>${TB_FIND_SVG}</button>`
@@ -203,6 +203,21 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
     const cur = sentTab(w), n = topCounts(w, inboxN), noTags = tagsHidden(w);
     const tab = (k, label) => tagsHide(k, `<button type="button" role="tab" class="ch-btab${cur === k ? ' on' : ''}" data-chtab="${k}" aria-selected="${cur === k}"${n[k] ? ` aria-label="${label}, ${n[k]}"` : ''}><span>${label}</span>${n[k] ? `<i aria-hidden="true">${n[k]}</i>` : ''}</button>`, noTags);
     return `<nav class="ch-btabs" role="tablist" aria-label="Chats" data-morph-key="btabs">${tab('inbox', 'Inbox')}${tab('sent', 'Sent')}${tab('tags', 'Tags')}</nav>`;
+  };
+  /* AI chats pill bar (wizard-ux issue 2235, switch wizard/ai-chats-pill-bar, off by default; the phone only; James, 1 Dec
+   * 2026: switching Inbox and Sent "must be reachable with the thumb of the hand holding the phone ... if there's no
+   * visible tabs, then the swipe gesture exists but isn't intuitive"). On, the main agent's Inbox, Sent and Archived draw
+   * one floating bar of three plain words at the bottom left, on the new-chat button's row (core/chats-listpaint.js), in
+   * one opaque rounded container; a tap is the switcher's own step (sentClick [data-chpill] -> csGo), a sideways swipe on
+   * the list steps along the same three (core/thread-swipe-back.js reads the bar). The title names the list without its
+   * ▾, Working chats wait in Sent (Working, then Done). Off, the desktop shell or a routed agent's list: nothing. */
+  const PILL_BAR = 'wizard/ai-chats-pill-bar', PILLS = [['inbox', 'Inbox'], ['sent', 'Sent'], ['archived', 'Archived']];
+  topTabs.pillOn = () => { try { const r = document.documentElement; return r.dataset.shell !== 'desktop' && (r.dataset.tweaks || '').split(' ').includes(PILL_BAR); } catch (_) { return false; } };
+  // The bar for `view` ('inbox' | 'sent' | 'archived'), or '' (switch off, the desktop, another view).
+  topTabs.pills = function (view) {
+    if (!topTabs.pillOn() || !PILLS.some(([k]) => k === view)) return '';
+    const pill = ([k, label]) => `<button type="button" role="tab" class="ch-ppill${k === view ? ' on' : ''}" data-chpill="${k}" aria-selected="${k === view}">${label}</button>`;
+    return `<div class="ch-pdock" data-morph-key="pdock"><nav class="ch-pbar" role="tablist" aria-label="AI chats lists" data-pbar-view="${view}">${PILLS.map(pill).join('')}</nav></div>`;
   };
   // After each paint of a list (core/chats-listpaint.js) and on every resize: its AI chats row fits one line.
   topTabs.fit = el => { if (topTabs.phone()) window.WizCore.rowFit.fit(el?.querySelector?.('.ch-list > .ch-aic')); };
@@ -265,7 +280,9 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
    * every other thread is here, also one with no Sent row (a watch, a schedule, a helper result, a thread older than
    * the log): WizChatsListModel.sentRest adds those, under Working while they run and Processed when done. */
   const SMART_SWITCH = 'wizard/smart-inbox', WORK_IN_SENT = 'wizard/working-in-sent';
-  function workInSentOn() { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(WORK_IN_SENT); } catch (_) { return false; } }
+  // (the AI chats pill bar, wizard-ux issue 2235, has Working as a section of Sent too: "within Sent, either the agent
+  // is working on it or it's processed")
+  function workInSentOn() { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(WORK_IN_SENT) || topTabs.pillOn(); } catch (_) { return false; } }
   function smartOn() { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(SMART_SWITCH); } catch (_) { return false; } }
   // The send's state in plain words, without "in Inbox": a row here is not in Inbox.
   const ST_STATE = { routing: 'Working', running: 'Working', done: 'Done', needs_you: 'Needs you', failed: 'Failed' };
@@ -335,7 +352,7 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
       const open = chatVars.secOpen?.[k] !== false;
       return `<section class="ch-sec ch-act ch-ib ch-sr ch-st${open ? ' open' : ''}" data-sec="${k}"><button class="ch-sec-h" data-sectoggle="${k}" aria-expanded="${open}"><span>${label}</span><small>${list.length}</small><i aria-hidden="true"></i></button>${open ? `<div class="ch-sec-b">${list.map(stRow).join('')}</div>` : ''}</section>`;
     };
-    return typed + sec('sentWorking', 'Working', groups.filter(g => g.working)) + sec('sentProcessed', 'Processed', groups.filter(g => !g.working))
+    return typed + sec('sentWorking', 'Working', groups.filter(g => g.working)) + sec('sentProcessed', topTabs.pillOn() ? 'Done' : 'Processed', groups.filter(g => !g.working))
       + (st.next ? '<button type="button" class="ch-more" data-chsentmore>Show older</button>' : '') + ST_ARCH;
   }
   // "Sent from you": the thread's sends, newest first, and the corrections for the newest one that went somewhere.
@@ -414,6 +431,9 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
   // The Sent taps; false = not a Sent control.
   function sentClick(e, id, w) {
     if (!w || w.thread) return false;
+    // The AI chats pill bar (wizard-ux issue 2235): Inbox, Sent or Archived, the switcher's own step (a tag or Archived
+    // left open closes first).
+    const pl = e.target.closest('[data-chpill]'); if (pl) { if (pl.getAttribute('aria-selected') !== 'true') csGo(w, pl.dataset.chpill); return true; }
     const t = e.target.closest('[data-chtab]'); if (t) { sentGo(w, t.dataset.chtab); return true; }
     // The title's ▾ (wizard-ux#1957): the shell's switcher sheet (on the desktop a popover under this title, for this
     // window: wizard-ux#2097).
@@ -501,12 +521,15 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
     if (open.archivedFeed) { name = 'Archived'; html = '<span>Archived</span>'; }
     else if (open.agentFeed) { name = open.name; html = `<span class="ch-chan-sig" aria-hidden="true">${AGS?.()?.sigil?.(agentRec(open.agent)) || ''}</span><span>${esc(open.name)}</span>`; }
     else { const f = chanFace(open); name = f.label || f.emoji; html = `<span class="ch-tbar-emo" aria-hidden="true">${esc(f.emoji)}</span><span>${esc(f.label || '')}</span>`; }
-    return `<div class="ch-top ch-tbar ch-tbar-feed" data-morph-key="tbar" data-chfeedtitle><h2 class="ch-tbar-t">${csTitle(html, name)}</h2></div>`;
+    // (the AI chats pill bar, wizard-ux issue 2235: Archived's title is a plain name, the bar switches)
+    const plain = open.archivedFeed && topTabs.pillOn();
+    return `<div class="ch-top ch-tbar ch-tbar-feed" data-morph-key="tbar" data-chfeedtitle><h2 class="ch-tbar-t">${plain ? html : csTitle(html, name)}</h2></div>`;
   }
   // A tag's dot: new posts since it was read (the Tags list's own mark) or a chat in it that needs him.
   const csNeeds = list => typeof chanNeeds === 'function' && list.some(s => { try { return !!chanNeeds(s); } catch (_) { return false; } });
   // Every row of the main list, archived ones too (a tag's unread dot and how recently it was active).
   const csRows = () => { try { return (LIVE.sessionsFor ? LIVE.sessionsFor('') : LIVE.sessions || []).filter(s => s && !s.hidden); } catch (_) { return []; } };
+  const csTagLists = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/tag-lists'); } catch (_) { return false; } };
   /* The sheet's lists: `base` Inbox · Sent · Archived (bottom row), `grid` the other agents and then the tags, each most
    * recently active first, each { key, kind, emoji | sigil, label, unread }, `cur` the view showing. The agents lead
    * (wizard-ux#2170: sorted in with busy tags they fell to a third row nobody saw), so each is in the first rows. */
@@ -517,7 +540,10 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
     const latest = list => list.reduce((m, s) => Math.max(m, chanAt(s) || 0), 0);
     if (typeof channelsFor === 'function') for (const c of channelsFor(base)) {
       const mine = rows.filter(s => !s.archived && inChannel(c, s)), f = chanFace(c);
-      grid.push({ key: '#' + c.id, kind: 'tag', emoji: f.emoji, label: f.label || f.title || c.name, unread: chanNewCount(c, mine, w ? chanGenAgent(w) : '') > 0 || csNeeds(mine), at: latest(mine) });
+      // Tags open as chat lists (wizard-ux issue 2236, switch wizard/tag-lists): a tag shows its chats, not its feed, so
+      // its dot is a chat in it that is unread or needs him (as an agent's), not posts past the feed's read mark.
+      const unread = csTagLists() ? (chanUnreadN?.(mine) || 0) > 0 || csNeeds(mine) : chanNewCount(c, mine, w ? chanGenAgent(w) : '') > 0 || csNeeds(mine);
+      grid.push({ key: '#' + c.id, kind: 'tag', emoji: f.emoji, label: f.label || f.title || c.name, unread, at: latest(mine) });
     }
     const main = AGS?.()?.defaultId?.() || 'hermes';
     for (const a of (typeof chanAgentsList === 'function' ? chanAgentsList() : [])) {
