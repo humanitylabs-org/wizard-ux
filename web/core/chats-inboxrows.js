@@ -217,7 +217,24 @@ window.WizCore.chatsParts.inboxrows = function ({ actMark, actNeeds, actUnread, 
   const IB_TG_ID = 'wizard/tg-sizing';
   const ibTgOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(IB_TG_ID); } catch (_) { return false; } };
   try { let was = ibTgOn(); window.addEventListener?.('wos:experience', () => { const on = ibTgOn(); if (on !== was) { was = on; ibRepaintAll(); } }); } catch (_) {}
+  /* Slim Chats rows (wizard-ux issue 2225, switch wizard/slim-chat-rows, off by default; James, 1 Dec 2026: a smaller
+   * circle, no Archive button, the dot right of the time, the title to the edge, no preview line). Two lines: the sender,
+   * then the time and the dot at the right; the title alone under it (a row with no sender line: the title, then the time
+   * and the dot). No Archive / Restore button (swipe and the hold menu still do both) and no preview line: what it said
+   * (the ask, the failure, the last words) is the row's tooltip and screen-reader description. Sizes: its tweak.css. */
+  const IB_SLIM_ID = 'wizard/slim-chat-rows';
+  const ibSlimOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(IB_SLIM_ID); } catch (_) { return false; } };
+  try { let was = ibSlimOn(); window.addEventListener?.('wos:experience', () => { const on = ibSlimOn(); if (on !== was) { was = on; ibRepaintAll(); } }); } catch (_) {}
+  // The preview line's words as plain attribute text (it comes in as escaped HTML: drop the tags, keep the escapes).
+  const ibPlain = h => String(h || '').replace(/<[^>]*>/g, '').replace(/"/g, '&quot;').replace(/\s+/g, ' ').trim();
+  function ibSlimRow({ key, wrap, cls, open, tip, av, from, pin, time, title, mark, line, cur }) {
+    const solo = from === '', desc = ibPlain(line), meta = `<span class="ch-ib-meta"><time>${time}</time>${mark}</span>`;
+    return `<div class="ch-row-wrap ch-ib-wrap ch-ib-slim${wrap}${solo ? ' ch-ib-solo' : ''}${ibTgOn() ? ' ch-ib-tg' : ''}${cur ? ' cur' : ''}" data-morph-key="${key}"><button type="button" data-part="thread-row" class="ch-row ch-ib-row${cls}" ${open}${cur ? ' aria-current="page"' : ''} title="${desc ? `${desc} · ` : ''}${tip}"${desc ? ` aria-description="${desc}"` : ''}>${av}`
+      + `<span class="ch-ib-bd">${solo ? '' : `<span class="ch-ib-l1"><span class="ch-ib-from">${pin ? IB_PIN_MARK : ''}${from}</span>${meta}</span>`}`
+      + `<span class="ch-ib-l2">${solo && pin ? IB_PIN_MARK : ''}<b class="ch-ib-t">${title}</b>${solo ? meta : ''}</span></span></button></div>`;
+  }
   function ibRow({ key, wrap = '', cls = '', open, tip, av, from, pin = 0, time, title, mark, line, after = '', cur = false, extra = '' }) {
+    if (ibSlimOn()) return ibSlimRow({ key, wrap, cls, open, tip, av, from, pin, time, title, mark, line, cur });
     const tg = ibTgOn(), solo = from === '' || tg;
     const pvFrom = tg && from !== '' ? `<span class="ch-ib-from">${from}</span><span class="ch-ib-sep" aria-hidden="true"> · </span>` : '';
     return `<div class="ch-row-wrap ch-ib-wrap${wrap}${from === '' ? ' ch-ib-solo' : ''}${tg ? ' ch-ib-tg' : ''}${cur ? ' cur' : ''}" data-morph-key="${key}"><button type="button" data-part="thread-row" class="ch-row ch-ib-row${cls}" ${open}${cur ? ' aria-current="page"' : ''} title="${tip}">${av}`

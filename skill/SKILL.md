@@ -217,7 +217,8 @@ Settings › Try new features lists unfinished features to try, A to Z, each 'by
 - **Settings pages and Home cards**: Plain Settings pages; Home shows the cards you pin.
 - **Share feature counts**: Sends features you tried and your thumbs, plus a random box id.
 - **Share feature counts in Privacy**: Share feature counts moves to Settings › Privacy.
-- **Short answer first**: A long reply shows its one-line answer first; tap for all. Options (start collapsed, length) show under it.
+- **Short answer first**: A long reply shows its one-line answer first; tap for all.
+- **Slim chat rows**: Two-line chat rows.
 - **Smart inbox: only what needs you**: Inbox: only what blocks you.
 - **Sort and Archived in the filter menu**: Sort and Archived move to Filter.
 - **Subject avatars in Chats**: Each chat shows an emoji for its subject.

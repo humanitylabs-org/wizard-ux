@@ -1,0 +1,16 @@
+{
+  "id": "wizard/slim-chat-rows",
+  "name": "Slim chat rows",
+  "version": "1.0.0",
+  "author": "wizard",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "chats",
+  "issues": [
+    "humanitylabs-org/wizard-ux#2225"
+  ],
+  "filed_by": "James",
+  "description": "Chats rows in Inbox, Sent and Archived become two lines: a smaller circle, the sender with the time and the unread dot at the right, then the title across the full width. No Archive button on the row (swipe or hold a row to archive or restore) and no preview line; the ask or failure shows when you hover the row and is read out by screen readers."
+}

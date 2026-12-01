@@ -35,6 +35,7 @@
     "wizard/header-actions",
     "wizard/alert-cards",
     "wizard/tg-sizing",
+    "wizard/slim-chat-rows",
     "wizard/tg-list-header",
     "wizard/chats-messenger-view",
     "wizard/matched-chats",
