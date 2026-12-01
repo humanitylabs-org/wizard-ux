@@ -255,7 +255,7 @@
       }
     },
     "updates": {
-      "help": "WizardOS (server): version and status. Updates: Automatic installs at night, not mid-chat; Ask me waits for Install. Channel: For everyone (tested 3 days) or For testers (every release + Try new features). A ready update shows Install atop Settings. Wizard for Mac: its version, Check for updates, Update and restart, Download.",
+      "help": "WizardOS (server): version and status. Updates: Automatic installs at night; Ask me waits for Install. Channel: For everyone (tested 3 days) or For testers (every release). A ready update shows Install on top. Wizard for Mac: version, Check for updates, Update and restart, Download.",
       "controls": {
         "WizardOS (server) {version}": "the installed server version",
         "Updates": null,
@@ -429,6 +429,10 @@
     "wizard/desktop-keys-refresh": {
       "help": "⌥ keys on chat columns.",
       "where": "Settings › Try new features › Desktop keys refresh"
+    },
+    "wizard/app-rail": {
+      "help": "Desktop: left app rail.",
+      "where": "Settings › Try new features › App rail on the left"
     },
     "wizard/centre-dock": {
       "help": "Desktop: dock top centre.",

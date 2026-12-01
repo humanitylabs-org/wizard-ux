@@ -85,6 +85,9 @@ window.WizCore.desktopParts.boot = function ({ $$, APP, appAt, appOf, APPS, ask,
     toast,
   });
   fields();
+  // The picker's Apps (no agents, connectors or test copies): the owner's quick apps first, then by name, system apps last.
+  function pickerApps() { const AK = window.WosAppKinds, quick = window.WizLauncher?.get('desktopQuick') || [], rank = a => quick.includes(a.id) ? quick.indexOf(a.id) : AK?.isSystem?.(a) ? 2000 : 1000;
+    return (AK ? AK.kinds(APPS, APP).apps : APPS.filter(a => a.url && !a.agent)).slice().sort((x, y) => rank(x) - rank(y) || x.name.localeCompare(y.name)).map(a => ({ id: a.id, name: a.name, icon: ico('span', 'ic', a), system: !!AK?.isSystem?.(a), dev: !!AK?.inDev?.(a), connector: !!AK?.isConnector?.(a), agent: !!a.agent || a.kind === 'chats' })); }
   window.__wux = {
     get links() { return LINKS; },
     shell: 'desktop', get ws() { return desktopVars.ws; }, get voiceState() { return VOICE.state; },
@@ -97,6 +100,10 @@ window.WizCore.desktopParts.boot = function ({ $$, APP, appAt, appOf, APPS, ask,
     get hud() { return desktopVars.hud ? { ...desktopVars.hud } : null; }, hudOn, hudDock, hudClose, hudKey,
     get twin() { return JSON.parse(JSON.stringify(twin)); }, twinOpen, twinHide,
     get voice() { return VOICE.state; }, get log() { return window.__wuxLog || []; },
+    /* The app rail (desktop/desktop-apprail.js, switch wizard/app-rail): the apps in the picker's order, a fresh desk,
+     * and one change to the desks (fn gets the live desks, windows and current desk), saved and drawn once. */
+    apps: () => pickerApps(), freshDesk,
+    arrange(fn) { if (globalThis.WosSkinHost?.panelMode || typeof fn !== 'function') return false; fn(desktopVars); save(); render(); return true; },
   };
   /* Skin packages (core/skin-host.js) on desktop: the same narrow adapter the phone shell hands over, so a skin
    * declared when: 'always' runs its script here too. James's skins declare no package and load nothing. */
@@ -240,8 +247,7 @@ window.WizCore.desktopParts.boot = function ({ $$, APP, appAt, appOf, APPS, ask,
       const w = desktopVars.sideBase || findWin(mainChats) ? sideMain() : null; return !!w && !!CHATS.channelBack(listWin(w.id, 'side'));
     },
     // The picker's Apps (no agents, connectors or test copies): the owner's quick apps first, then by name, system apps last.
-    apps: () => { const AK = window.WosAppKinds, quick = window.WizLauncher?.get('desktopQuick') || [], rank = a => quick.includes(a.id) ? quick.indexOf(a.id) : AK?.isSystem?.(a) ? 2000 : 1000;
-      return (AK ? AK.kinds(APPS, APP).apps : APPS.filter(a => a.url && !a.agent)).slice().sort((x, y) => rank(x) - rank(y) || x.name.localeCompare(y.name)).map(a => ({ id: a.id, name: a.name, icon: ico('span', 'ic', a), system: !!AK?.isSystem?.(a), dev: !!AK?.inDev?.(a), connector: !!AK?.isConnector?.(a), agent: !!a.agent || a.kind === 'chats' })); },
+    apps: () => pickerApps(),
     openApp: id => desktopHost.openApp(id),
     // The Orb and Apps views' app sheet: every app by kind (core/app-kinds.js rows) and opening any of them
     appKinds: () => window.WosAppKinds?.rows ? window.WosAppKinds.rows(APPS, APP, a => ico('span', 'ic', a)) : null,
