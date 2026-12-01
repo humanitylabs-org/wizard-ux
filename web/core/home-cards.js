@@ -331,8 +331,7 @@
     const head = `<span class="hc-whead"><button type="button" class="hc-hit" data-hc-app="${esc(a.id)}" aria-label="Open ${esc(a.name)}"></button>${markOf(a)}<small class="hc-lab">${esc(w ? (optLabel(p, w) || w.name) : a.name)}</small></span>`;
     if (!w) return `<div class="hc-card hc-w is-${size}" data-hc-card="${esc(p.id)}" data-morph-key="${esc(p.id)}">${head}<span class="hc-wwait">${esc(a.name)}</span></div>`;
     const url = widgetUrl(p, w, size), B = window.WizBrowserBoundary;
-    let allow = "clipboard-write; geolocation 'none'"; try { allow = window.WizCore?.frameAllow?.('clipboard-write', { id: a.id }) || allow; } catch (_) {}
-    return `<div class="hc-card hc-w is-${size}" data-hc-card="${esc(p.id)}" data-morph-key="${esc(p.id)}">${head}<iframe class="hc-wframe" data-hc-wframe="${esc(p.id)}" data-own-app="${esc(a.id)}"${B?.enabled ? ' ' + B.frameAttributes(url, a.id) : ''} src="${esc(url)}" title="${esc(`${a.name}: ${w.name}`)}" allow="${esc(allow)}" referrerpolicy="same-origin" loading="lazy"></iframe></div>`;
+    return `<div class="hc-card hc-w is-${size}" data-hc-card="${esc(p.id)}" data-morph-key="${esc(p.id)}">${head}<iframe class="hc-wframe" allow="${esc(window.WizCore?.frameAllow?.('clipboard-write', { id: a.id }) || "clipboard-write; geolocation 'none'")}" data-hc-wframe="${esc(p.id)}" data-own-app="${esc(a.id)}"${B?.enabled ? ' ' + B.frameAttributes(url, a.id) : ''} src="${esc(url)}" title="${esc(`${a.name}: ${w.name}`)}" referrerpolicy="same-origin" loading="lazy"></iframe></div>`;
   }
   // A widget frame is a window of its app: the app kit connects, the skin's tokens and the boundary apply, and it goes
   // away with its card.
