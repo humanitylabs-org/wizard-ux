@@ -1,6 +1,6 @@
 {
   "id": "wizard/app-header",
-  "name": "Same header in every app",
+  "name": "One app header",
   "version": "1.0.0",
   "author": "wizard",
   "apiVersion": 1,
