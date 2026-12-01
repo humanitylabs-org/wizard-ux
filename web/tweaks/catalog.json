@@ -72,7 +72,8 @@
     "wizard/desktop-keys-refresh",
     "wizard/phone-quiet-push",
     "wizard/slot-menus",
-    "wizard/phone-bar-lit"
+    "wizard/phone-bar-lit",
+    "wizard/try-features-menu"
   ],
   "defaults": [],
   "promotedDefaults": [],
@@ -97,6 +98,9 @@
       "wizard/single-agent-names"
     ],
     "wizard/home-widgets": [
+      "wizard/settings-home"
+    ],
+    "wizard/try-features-menu": [
       "wizard/settings-home"
     ]
   }

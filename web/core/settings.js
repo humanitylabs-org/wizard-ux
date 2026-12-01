@@ -21,8 +21,15 @@
    * swapped in place (syncPages), so the Settings view (core/settings-view.js) always reads the current one. */
   const HOME_SWITCH = 'wizard/settings-home';
   const homeOn = () => { try { return (document.documentElement?.dataset?.tweaks || '').split(' ').includes(HOME_SWITCH); } catch (_) { return false; } };
+  /* Try new features as its own item in the new menu (humanitylabs-org/wizard-os#1202, switch wizard/try-features-menu,
+   * off by default; Miguel, 1 Dec 2026: "there's so many of them"). On, with the pages above: its own page second, and
+   * every setting Updates took from it (the list, Share feature counts) goes back on it. The switch brings
+   * wizard/settings-home with it (catalog bundle). Off: Try new features stays at the end of Updates. */
+  const TRY_SWITCH = 'wizard/try-features-menu';
+  const tryOn = () => { try { return (document.documentElement?.dataset?.tweaks || '').split(' ').includes(TRY_SWITCH); } catch (_) { return false; } };
   const HOME_PAGES = [
     { id: 'appearance', title: 'Appearance' },
+    { id: 'try-features', title: 'Try new features', available: () => tryOn() && !!tweakRows(window.WosSkin, 'try') },
     { id: 'chats', title: 'Chats' },
     { id: 'notifications', title: 'Notifications', available: filled('notifications') },
     { id: 'voice', title: 'Voice' },
@@ -75,10 +82,11 @@
   const OLD_PAGES = PAGES.slice();
   const oldPageOf = f => f?.page != null ? OLD_PAGES.some(p => p.id === f.page) ? f.page : 'about' : featurePages[f?.id] || 'about';
   // A feature made for the new pages names its page in `homePage` (it is only available while the switch is on).
-  const pageOf = f => !homeOn() ? oldPageOf(f) : f?.homePage || HOME_OF_FEATURE[f?.id] || HOME_OF_PAGE[oldPageOf(f)] || 'updates';
-  let pagesOn = false;
+  const pageOf = f => !homeOn() ? oldPageOf(f) : f?.homePage || HOME_OF_FEATURE[f?.id] || (tryOn() && oldPageOf(f) === 'try-features' ? 'try-features' : HOME_OF_PAGE[oldPageOf(f)]) || 'updates';
+  let pagesOn = false, tryWas = false;
   function syncPages() {
-    const on = homeOn(); if (on === pagesOn) return false;
+    // Try new features' own page (wizard-os#1202) moves settings too, so its switch repaints like the pages' switch.
+    const on = homeOn(), t = tryOn(), moved = on && t !== tryWas; tryWas = t; if (on === pagesOn) return moved;
     pagesOn = on; PAGES.splice(0, PAGES.length, ...(on ? HOME_PAGES : OLD_PAGES)); return true;
   }
   syncPages();
@@ -122,6 +130,8 @@
     if (id === 'appearance') return window.WosSkin ? (mySkinWorn() ? window.WosMySkin.active.name + ' · ' : '') + lookName(window.WosSkin, window.WosSkin.current) : '';
     if (id === 'phone') { if (shell()) return shellOrb()?.state.on ? 'Everywhere on' : ''; try { return JSON.parse(native()?.everywhere?.() || '{}').enabled ? 'Everywhere on' : ''; } catch (_) { return ''; } }
     if (id === 'recovery') { const n = new Set([...unsentAll(ctx), ...recovered()].map(x => x.id)).size; return n ? String(n) : ''; }
+    // Try new features' own row (wizard-os#1202): how many switches are on, at a glance (the Home card shows it too).
+    if (id === 'try-features' && homeOn() && tryOn()) { const E = window.WosExperience, s = E?.state; if (!s || s.channel !== 'latest' || !Array.isArray(s.tweaks)) return ''; const n = shellTweaks(s.tweaks.filter(t => !t.builtin && !(E.desktopViews?.length && t.layout)), s.shell).filter(t => t.on && !t.view).length; return n ? `${n} on` : ''; }
     // Resources: quiet unless something is running low (under a quarter left), then the lowest one.
     const own = [...features.values()].find(f => (homeOn() ? pageOf(f) : f.page) === id && typeof f.subtitle === 'function' && (!homeOn() || !f.available || f.available()));
     if (own) { try { return String(own.subtitle() || '').slice(0, 40); } catch (_) { return ''; } }
