@@ -1,0 +1,16 @@
+{
+  "id": "wizard/phone-bottom-tabs",
+  "name": "Chat tabs at the bottom",
+  "version": "1.0.0",
+  "author": "wizard",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "phone",
+  "issues": [
+    "humanitylabs-org/wizard-ux#2220"
+  ],
+  "filed_by": "Miguel",
+  "description": "On the phone, Inbox, Sent and Tags leave the top of AI chats and sit in one slim row right above the bottom bar, within thumb reach: the word and its count, the one you are on in the same soft capsule as the selected bar tile. The top keeps only Catch me up, search and filter, and the list gets the space. Human chats shows its filters in the same row. The circle and spinning arcs around the orb go; the orb itself stays."
+}

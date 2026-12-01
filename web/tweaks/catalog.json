@@ -65,7 +65,8 @@
     "wizard/tags-when-added",
     "wizard/update-hold-open",
     "wizard/link-apps",
-    "wizard/home-widgets"
+    "wizard/home-widgets",
+    "wizard/phone-bottom-tabs"
   ],
   "defaults": [],
   "promotedDefaults": [],
