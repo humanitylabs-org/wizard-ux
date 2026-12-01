@@ -27,7 +27,7 @@ Every screen, Settings page and feature switch of the Wizard interface (the phon
 - **Chats › Snoozed**: Chats you snoozed (row menu › Snooze, pick when); they come back to Ready at that time, or Restore now.
 - **Chats › Archive**: Chats you archived (or done notifications); Restore brings one back. Archive is always the last section.
 - **Chats › Drafts**: An older link name; it opens Chats (unsent words stay in each chat's own box).
-- **Apps**: Every installed app, with search; an app opens on a desk of its own (desktop AI apps view: as a panel beside the chat). Desktop: AI apps view: the Apps column on the right (pinned apps, then open ones; + Add an app lists the rest and Get more; Tidy closes apps unused for 24 h, with Undo); any view: search (⌥Space). Phone: swipe the orb up.
+- **Apps**: Every installed app, with search; each opens on its own desk (desktop AI apps view: as a panel beside the chat). Desktop: AI apps view: the Apps column on the right (pinned apps, then open ones; + Add an app lists the rest and Get more; Tidy closes apps unused for 24 h, with Undo); any view: search (⌥Space). Phone: swipe the orb up.
 - **App Store**: Get new apps for this Wizard: each app's page with Get / Open. Desktop: Apps column › + Add an app › Get more, or search 'App Store' (⌥Space). Phone: swipe the orb up › Get more.
 - **App Store install link**: A link that opens one app's page in the App Store to install it; an app your agent built opens an Install sheet.
 - **Agents**: The Agents app: your agents (main and others), each with its own chats, look and what it may use.
@@ -213,6 +213,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Message menu on long-press**: Hold a message: Copy, Share, Reply.
 - **No agent name on chats when you have one agent**: One agent: chats show no agent name.
 - **Now playing**: Bars on a playing app's icon; tap to pause. Desktop: Option+P.
+- **One app header**: Phone.
 - **One menu on the bar**: Phone.
 - **One quiet phone notification**: Android: no Ready line.
 - **One reply card**: Long replies open as one card.
