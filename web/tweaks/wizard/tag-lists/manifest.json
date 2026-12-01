@@ -1,0 +1,16 @@
+{
+  "id": "wizard/tag-lists",
+  "name": "Tags open as chat lists",
+  "version": "1.0.0",
+  "author": "wizard",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "chats",
+  "issues": [
+    "humanitylabs-org/wizard-ux#2236"
+  ],
+  "filed_by": "James",
+  "description": "A tag picked in the AI chats menu opens the ordinary chats list for that tag instead of its message feed: every chat with that tag, newest first, from Inbox, Sent and Archived, each row saying in grey after the tag name which of the three it is in. Search results show the tag above the title and the same word on the right, and the two lines of every chat row sit a little closer together."
+}

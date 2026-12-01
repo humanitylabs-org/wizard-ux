@@ -233,7 +233,8 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Subject avatars in Chats**: Each chat shows an emoji for its subject.
 - **Summary or full reply**: A long reply shows its summary card or full reply, never both.
 - **Tags only once you add one**: Tags tab once you add a tag.
-- **Tell the team about failed updates**: A failed update files a bug for the team; your notification says so.
+- **Tags open as chat lists**: Tag = chat list.
+- **Tell the team about failed updates**: A failed update files a bug.
 - **Try new features in groups**: Groups this list by area and app.
 - **Twin chats**: Twin chat headers, no X.
 - **Why a reply failed**: Failed replies say why, in Chats > Errors and the thread.
