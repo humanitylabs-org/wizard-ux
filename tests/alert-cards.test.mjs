@@ -195,6 +195,8 @@ test('issue 2214: the classic Ready list row (chats-notes.js noteRow) is the sam
   assert.equal(doc.querySelector('.tp b')?.textContent, '5 alerts from Wizard');
   assert.ok(doc.querySelector('.ch-row-wrap').className.includes('ch-acard-pile'));
   assert.deepEqual([...doc.querySelectorAll('.ch-acard-chip')].map(c => c.textContent), ['App health guard', 'Watch twin chat headers ×3']);
+  // issue 2221: the newest title also on the line a compact list shows (phone hides .pv), and no count badge
+  assert.equal(doc.querySelector('.ch-chan-line')?.textContent, 'Monthly WhereIsMiguel redesign'); assert.equal(doc.querySelector('.ch-al-n'), null);
   ctx.WizCore.alertCards.on = () => false; doc.body.innerHTML = f(GROUP);
   assert.ok(doc.querySelector('.tp b')?.textContent.includes(' · ') && !doc.querySelector('.ch-acard-chip'), 'switch off: as before');
 });
