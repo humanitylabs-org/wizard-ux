@@ -150,8 +150,10 @@
   /* ---------- menus ---------- */
   // The split-view entries the Apps column's own right-click menu adds for app id (layouts/ai-apps/desktop-appmenu.js
   // openAppMenu), as { key, label, icon, run }; none while the switch is off or for AI chats.
+  // (the narrower window's one-app layout, where the column is the bottom app bar, shows no split: none there)
+  const oneApp = () => root.dataset.aadTabs === 'bar';
   function columnActs(id) {
-    if (!on() || !id || id === CHATS || !appFor(id)) return [];
+    if (!on() || oneApp() || !id || id === CHATS || !appFor(id)) return [];
     const sp = split(), acts = [];
     if (!sp) { const { left } = aSides(); if (left && left !== id) acts.push({ key: 'split', label: 'Open in split view', icon: 'side', run: () => openSplit(id) }); }
     else {
@@ -203,7 +205,7 @@
   }, true);
   doc.addEventListener('contextmenu', e => {
     if (!on()) return;
-    const head = e.target.closest?.('#stage > .wsp[data-aad-role] :is(.aad-ptop, .aad-stop)'); if (!head || e.target.closest('button')) return;
+    const head = !oneApp() && e.target.closest?.('#stage > .wsp[data-aad-role] :is(.aad-ptop, .aad-stop)'); if (!head || e.target.closest('button')) return;
     const side = sideOfNode(head), s0 = aSides(), id = side === 'right' ? s0.right : s0.left; if (!id) return;
     e.preventDefault(); headerMenu(head, e.clientX, e.clientY, id);
   }, true);
