@@ -119,10 +119,34 @@ window.WizCore.appParts.cards = function ({ $, $$, APP, applyLayout, APPS, appTi
   // "+ Get ..." tiles open the App Store on that section (store.js reads ?kind=).
   function openStoreKind(kind) {
     closeSheets(); // not quiet: the Apps sheet must close even when it was opened without a tracked sheet
+    if (storePanel(kind)) return;
     const url = AK.storeUrl(kind), id = Object.keys(appVars.W).find(k => appVars.W[k].appId === 'app-store' && deskOf(k) >= 0);
     if (id) { const f = winEl(id)?.querySelector('iframe'); appVars.W[id].url = url; if (f) f.src = url; const t = deskOf(id); if (t !== appVars.idx) goDesk(t, true); focusWin(id); save(); return; }
     openWin({ app: 'frame', appId: 'app-store', url });
   }
+  /* The App Store as a panel (wizard-ux issue 2234, switch wizard/store-panel, off by default; Robert: "The App Store
+   * should come up as a slide-up panel you can close by swiping down or hitting the X"). With it on, the phone's apps
+   * menu (Get apps, the App Store row, the Apps sheet) opens the store in the shell's slide-up sheet (core/links.js
+   * popup) over the screen you are on, so no bar slot changes; swipe its bar down, X or Back closes it. Keep in the
+   * sheet (or pinning it in the Messenger slot) still puts the App Store in a slot on purpose. Off: false, as before. */
+  const STORE_PANEL = 'wizard/store-panel';
+  function storePanelOn() {
+    try { const h = document.documentElement; return h.dataset.shell !== 'desktop' && (h.dataset.tweaks || '').split(' ').includes(STORE_PANEL); } catch (_) { return false; }
+  }
+  function storePanel(kind) {
+    const a = APP['app-store'], L = appVars.LINKS;
+    if (!storePanelOn() || !a?.url || typeof L?.popup !== 'function') return false;
+    return L.popup(AK.storeUrl(kind), a, { shell: true }) === true;
+  }
+  // The store page showing in that panel, for its messages (Open after an install, an app's settings): the sender
+  // frame itself, never a claimed id.
+  function storePanelFrame(source) {
+    const L = appVars.LINKS; if (!source || !L?.isOpen?.() || !L.el?.classList.contains('ls-store')) return null;
+    const f = L.el.querySelector('iframe'); if (!f || f.contentWindow !== source) return null;
+    const dir = String(APP['app-store']?.url || '').replace(/[?#].*$/, '').replace(/[^/]*$/, ''); // the store's own folder
+    try { return dir.length > 1 && f.contentWindow.location.origin === location.origin && f.contentWindow.location.pathname.startsWith(dir) ? f : null; } catch (_) { return null; }
+  }
+  window.WizCore.storePanel = Object.freeze({ on: storePanelOn, open: storePanel, frame: storePanelFrame, close: () => appVars.LINKS?.close?.() });
   const foldOpen = { agents: false, dev: false };
   document.addEventListener('click', e => {
     const t = e.target.closest && e.target.closest('[data-fatoggle]'); if (!t) return;

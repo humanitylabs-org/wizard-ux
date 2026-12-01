@@ -68,7 +68,7 @@
       "help": "Unsent & recovered: messages that weren't sent and voice recordings that were cancelled or kept, with Retry, Play, Save and Delete. Its count shows next to the page name."
     },
     "usage": {
-      "help": "Resources (called AI usage on older builds): the same bars as on Home, the server's CPU, memory and disk and how much of each AI account is left; tap a bar for details, devices and reset times."
+      "help": "Resources (AI usage on older builds): the same bars as on Home, the server's CPU, memory and disk and how much of each AI account is left; tap a bar for details, devices and reset times."
     },
     "schedules": {
       "help": "Schedules: jobs the agent runs on a timer (e.g. a daily summary), with their next and last run, Run now, New schedule and Import from Hermes.",
@@ -146,7 +146,7 @@
       }
     },
     "notifications-in-chats": {
-      "help": "Notifications › Notifications in Chats: alerts from Notifications and from apps with an inbox show as yellow threads in Chats (Open, Done, Snooze, Resolve this). On for everyone; switch it off to keep them out of Chats.",
+      "help": "Notifications › Notifications in Chats: alerts from Notifications and from apps with an inbox show as yellow threads in Chats (Open, Done, Snooze, Resolve this). On for everyone; switch off to keep them out.",
       "controls": {}
     },
     "chats-default": {
@@ -233,7 +233,7 @@
       }
     },
     "unsent": {
-      "help": "Unsent & retained: messages and recordings kept on this device because they weren't delivered, each with Retry, Edit, Play audio, Save audio, Transcribe only, Copy transcript, Open thread or Delete; Retry all when there are several.",
+      "help": "Unsent & retained: messages and recordings this device couldn't deliver, each with Retry, Edit, Play audio, Save audio, Transcribe only, Copy transcript, Open thread or Delete; Retry all when there are several.",
       "controls": {
         "Unsent & retained": null
       }
@@ -505,6 +505,10 @@
     "wizard/phone-quiet-push": {
       "help": "Android: no Ready line.",
       "where": "Settings › Try new features › One quiet phone notification"
+    },
+    "wizard/store-panel": {
+      "help": "Phone.",
+      "where": "Settings › Try new features › App Store as a panel"
     },
     "wizard/phone-chat-bar": {
       "help": "Phone: no titles.",

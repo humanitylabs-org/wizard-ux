@@ -189,7 +189,7 @@
       onChange && onChange(true);
     }
     function close() {
-      if (!open) return false; open = false; unpop(); el.classList.remove('peek'); { const fb = el.querySelector('[data-ls="full"]'); if (fb) { fb.textContent = '⤡'; fb.setAttribute('aria-label', 'Smaller'); fb.title = 'Smaller'; } }
+      if (!open) return false; open = false; unpop(); el.classList.remove('peek', 'ls-store'); { const fb = el.querySelector('[data-ls="full"]'); if (fb) { fb.textContent = '⤡'; fb.setAttribute('aria-label', 'Smaller'); fb.title = 'Smaller'; } }
       el.classList.remove('open'); panel.style.transform = '';
       hideT = setTimeout(() => { if (!open) { el.hidden = true; stack = []; try { frame.contentWindow.location.replace('about:blank'); } catch (e) {} } }, 260);
       onChange && onChange(false);
@@ -222,13 +222,17 @@
     // The app keeps its services here (theme, Back, the browser boundary channel) until the sheet closes.
     let popDetach = null;
     function unpop() { const d = popDetach; popDetach = null; try { d?.(); } catch (_) {} }
-    function popup(href, app) {
+    function popup(href, app, { shell = false } = {}) {
       const u = abs(href); if (!u || !inApp(u) || !app?.id || !app?.url || !allowURL(u)) return false;
       unpop();
       // A fresh frame that starts at the app's page: the shell's app services check a window by its frame's own src
       // (inside the app's path), and a first load adds no browser history entry, so Back stays the shell's.
+      // shell: one of the shell's own pages (the App Store panel, wizard-ux issue 2234), which stays same-origin under
+      // the browser boundary exactly as it does in its own window (WizBrowserBoundary.shellPage).
+      const own = shell && !!window.WizBrowserBoundary?.shellPage?.(u.href);
       const fresh = document.createElement('iframe');
-      for (const k of ['class', 'title', 'referrerpolicy', 'sandbox']) { const v = frame.getAttribute(k); if (v != null) fresh.setAttribute(k, v); }
+      for (const k of ['class', 'title', 'referrerpolicy', 'sandbox']) { const v = frame.getAttribute(k); if (v != null && !(own && k === 'sandbox')) fresh.setAttribute(k, v); }
+      el.classList.toggle('ls-store', shell);
       fresh.setAttribute('allow', window.WizCore?.frameAllow?.('microphone; clipboard-read; clipboard-write; fullscreen', { url: u.href }) || "microphone; clipboard-read; clipboard-write; fullscreen; geolocation 'none'");
       fresh.src = u.href;
       frame.removeEventListener('load', onLoad); fresh.addEventListener('load', onLoad);
