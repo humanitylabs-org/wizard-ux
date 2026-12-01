@@ -280,6 +280,12 @@ window.WizCore.appParts.chatsswitchDesk = function ({ doc = document, win = wind
   }, true);
   win.addEventListener('resize', () => close());
   addEventListener('wizard:app-counts', () => { if (st.open) { paint(); place(); } });
-  return Object.freeze({ on, open, close: () => close(), isOpen: () => st.open, view: () => (st.w && st.sw ? st.sw.view(st.w) : ''), pick });
+  // The desktop's phone bar (core/phone-bar.js, wizard-ux issue 2238): the open popover moves over its AI chats tile.
+  function anchorTo(el) {
+    if (!st.open || !el?.getBoundingClientRect) return false;
+    if (st.anchor !== el) st.anchor?.setAttribute?.('aria-expanded', 'false');
+    st.anchor = el; place(); el.setAttribute?.('aria-expanded', 'true'); return true;
+  }
+  return Object.freeze({ on, open, close: () => close(), isOpen: () => st.open, view: () => (st.w && st.sw ? st.sw.view(st.w) : ''), pick, anchorTo });
 };
 if (document.documentElement?.dataset?.shell === 'desktop' && !document.getElementById?.('dock')) window.WizCore.chatsSwitcher = window.WizCore.appParts.chatsswitchDesk();

@@ -939,6 +939,13 @@
       ],
       "note": "Direct entrypoint import"
     },
+    "core/phone-bar.js": {
+      "loadedBy": [
+        "phone",
+        "desktop"
+      ],
+      "note": "Direct entrypoint import: the phone's bottom bar (tiles, Messenger slot), drawn by the phone and by the desktop's narrower window (wizard-ux issue 2238)"
+    },
     "core/photos-relay.js": {
       "loadedBy": [
         "phone",
@@ -1333,11 +1340,6 @@
       "classification": "adapter",
       "reason": "Phone shell part moved out of app.js (issue 1665, shared values through accessors): who the agent orb talks to, and the app window in front."
     },
-    "app-appspanel.js": {
-      "shell": "phone",
-      "classification": "adapter",
-      "reason": "Phone shell part (wizard-ux#1955, on for everyone): the four-section bar's Apps tile opens a slim Favorites panel, holding it shows nine recent apps, and a bar swipe steps through Recent; the desktop has its own app sidebar."
-    },
     "app-arc.js": {
       "shell": "phone",
       "classification": "adapter",
@@ -1653,11 +1655,6 @@
       "classification": "adapter",
       "reason": "Phone desk indicators and dock layout."
     },
-    "core/phone-sections.css": {
-      "shell": "phone",
-      "classification": "adapter",
-      "reason": "Phone bar (wizard-ux#1929): the four section tiles Home, Chats, Messenger, Apps around the orb; the desktop has its own bar."
-    },
     "core/home-surfaces.css": {
       "shell": "phone",
       "classification": "adapter",
@@ -1717,6 +1714,7 @@
   "purpose": "Every entrypoint-exclusive asset must be explicit; new common features must be shared by default, not added to these exceptions.",
   "sharedAssets": [
     "/wizard-os-home/apple-touch-icon.png",
+    "app-appspanel.js",
     "app-chatsswitch.js",
     "core/action-cards.css",
     "core/action-cards.js",
@@ -1857,9 +1855,11 @@
     "core/own-views.js",
     "core/pages.css",
     "core/pages.js",
+    "core/phone-bar.js",
     "core/phone-connect.css",
     "core/phone-connect.js",
     "core/phone-nav.css",
+    "core/phone-sections.css",
     "core/photos-relay.js",
     "core/polish.css",
     "core/privacy.css",
