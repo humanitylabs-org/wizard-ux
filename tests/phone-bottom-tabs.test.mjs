@@ -1,10 +1,10 @@
 // wizard-ux issues 2220 and 2247 (switch wizard/phone-bottom-tabs, off by default; the phone only): the main agent's
 // list draws its whole top menu, unchanged, at its bottom right above the bar (core/chats-listpaint.js botMenu); the
-// menu's markup is the same with the switch on or off (core/chats-sent.js topTabs.aiRow keeps its tabs), and the
-// tweak's CSS restyles nothing of it (only the New chat button is lifted over it, and the orb loses its ring).
+// menu's markup is the same with the switch on or off (core/chats-sent.js topTabs.aiRow keeps its tabs); the tweak's
+// CSS lays the moved menu, its + and the rows out like Human chats' (issue 2270) and the orb loses its ring.
 // Main versus routed agents (host-profile, container, restricted): only the main agent's list has the menu. Off, or the
-// desktop shell: nothing. The real Chats part runs in node:vm; the painted list, its place and its pixels (equal to
-// the switch-off top menu) are checked in a real browser by tests/qa-phone-bottom-tabs.cjs.
+// desktop shell: nothing. The real Chats part runs in node:vm; the painted list, its place and its look (against
+// Human chats' own row, measured in the same run) are checked in a real browser by tests/qa-phone-bottom-tabs.cjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -45,12 +45,12 @@ test('on: the AI chats menu is the very same markup as with the switch off: Inbo
   }
 });
 
-test('no second, restyled tab row exists any more', () => {
+test('no second tab row exists (issue 2270 lays out the moved menu itself; tests/qa-phone-bottom-tabs.cjs measures it)', () => {
   const f = part();
   assert.equal(typeof f.p.topTabs.bottom, 'undefined');
   assert.doesNotMatch(read('web/core/chats-listpaint.js'), /ch-btabs|topTabs\.bottom\(/);
   const css = read('web/tweaks/wizard/phone-bottom-tabs/tweak.css').replace(/\/\*[^]*?\*\//g, '');
-  assert.doesNotMatch(css, /ch-btab|ch-aic|ch-tbar|ch-toptabs|ch-ttab/, 'the tweak restyles nothing of the menu');
+  assert.doesNotMatch(css, /ch-btab/, 'no second tab row');
 });
 
 test('main versus routed agents: host-profile, container and restricted lists have no menu to move', () => {
@@ -70,4 +70,14 @@ test('off, or the desktop shell: nothing changes', () => {
     assert.equal(part(o).p.topTabs.bottomOn(), false, JSON.stringify(o));
   const ai = part({ tweaks: 'wizard/ai-chats' });
   assert.deepEqual(tabs(ai.p.topTabs.aiRow(ai.W.main, { n: 4 })), ['inbox', 'sent', 'tags'], 'wizard/ai-chats alone keeps its tabs at the top');
+});
+
+test('issue 2270: the switch alone gives AI chats its one row of tabs (as Messenger turns its own row on); not under the pill bar or on the desktop', () => {
+  const on = part({ tweaks: 'wizard/phone-bottom-tabs' });
+  assert.equal(on.p.topTabs.ai(), true, 'the switch alone: AI chats row');
+  assert.deepEqual(tabs(on.p.topTabs.aiRow(on.W.main, { n: 2, catchup: true })), ['inbox', 'sent', 'tags']);
+  for (const id of ['host-ops', 'box', 'locked']) assert.equal(on.p.topTabs.aiRow(on.W[id], { n: 1 }), '', id + ': routed lists keep theirs');
+  assert.equal(part({ tweaks: 'wizard/phone-bottom-tabs wizard/ai-chats-pill-bar' }).p.topTabs.ai(), false, 'the pill bar keeps its own tabs');
+  assert.equal(part({ tweaks: 'wizard/phone-bottom-tabs', shell: 'desktop' }).p.topTabs.ai(), false, 'desktop: unchanged');
+  assert.equal(part({ tweaks: '' }).p.topTabs.ai(), false, 'off: unchanged');
 });

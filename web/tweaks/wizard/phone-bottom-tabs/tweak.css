@@ -1,10 +1,70 @@
-/* Chat tabs at the bottom (wizard-ux issues 2220 and 2247, Miguel, 1 Dec 2026). The phone only (the desktop shell has its own bar).
+/* Chat tabs at the bottom (wizard-ux issues 2220, 2247 and 2270, Miguel, 1 Dec 2026). The phone only (the desktop shell has its own bar).
  * 1. The main agent's list draws its whole top menu (the AI chats row: Inbox · Sent · Tags, Catch me up, search, filter;
- *    or the title bar) as its last rows, right above the phone bar (core/chats-listpaint.js botMenu, .ch-menu-bottom).
- *    Miguel: "It's supposed to be literally the exact same thing just at the bottom": the same markup and the same look,
- *    so nothing here restyles it; the only rule lifts the New chat button and the jump pill over the moved menu (by its height,
- *    core/chats-sent.js topTabs.bottomLift).
+ *    or the title bar) as its last rows, right above the phone bar (core/chats-listpaint.js botMenu, .ch-menu-bottom);
+ *    New chat and the jump pill are lifted over the moved menu (by its height, core/chats-sent.js topTabs.bottomLift).
  *    Human chats (wizard-messenger) follows the same switch.
- * 2. No ring around the orb: .orb-ring and its two spinning arcs are not drawn; the halo, moons and voice states stay. */
+ * 2. No ring around the orb: .orb-ring and its two spinning arcs are not drawn; the halo, moons and voice states stay.
+ * 3. (issue 2270; Miguel: "the human chat looks good with the mobile menu but the AI chat looks off ... The human one is
+ *    correct.") AI chats at the bottom is laid out like Human chats' row in Messenger (wizard-messenger static/unified.css,
+ *    .u-hc-row under html[data-bottom-tabs]): one 48 px row with a hairline on top, the tabs left (word + count pill, the
+ *    selected one in the accent with its underline), then search, filter and Catch me up as plain 38 px icons at the
+ *    right end (Catch me up where Messenger has its ⋯); the round 52 px ink + 16 px over the row; plain full-width rows
+ *    (no card, dividers across the whole width) at Messenger's 72 px height with its 48 px circle. Narrow screens shrink
+ *    the words first; the row never wraps (with the phone bar switch, topTabs.fit then moves controls into ⋯). */
 html[data-tweaks~="wizard/phone-bottom-tabs"]:not([data-shell="desktop"]) .ch-list.ch-menu-bottom > :is(.ch-fab, .ch-pill) { margin-bottom: var(--ch-menu-bottom-h, 48px); }
 html[data-tweaks~="wizard/phone-bottom-tabs"]:not([data-shell="desktop"]) .orb-ring { display: none !important; }
+
+/* 3. The row. */
+html[data-tweaks~="wizard/phone-bottom-tabs"]:not([data-shell="desktop"]) .ch-list.ch-menu-bottom > .ch-top.ch-aic:not(#_):not(#_) { flex: none; display: flex; flex-wrap: nowrap; align-items: center; gap: 0; min-height: 48px; margin: 0; padding: 2px 4px 0; overflow: hidden; container-type: inline-size; border-top: 1px solid var(--wz-border, rgba(127,127,127,.25)); border-bottom: 0; }
+html[data-tweaks~="wizard/phone-bottom-tabs"]:not([data-shell="desktop"]) .ch-list.ch-menu-bottom > .ch-aic > .ch-aic-tabs:not(#_):not(#_) { flex: 0 1 auto; min-width: 0; max-width: none; display: flex; align-self: stretch; margin: 0 auto 0 0; overflow-x: auto; scrollbar-width: none; }
+html[data-tweaks~="wizard/phone-bottom-tabs"]:not([data-shell="desktop"]) .ch-list.ch-menu-bottom > .ch-aic .ch-ttab:not(#_):not(#_) { position: relative; flex: 0 0 auto; display: flex; align-items: center; gap: 4px; min-width: 0; min-height: 44px; margin: 0; padding: 0 6px; border: 0; border-radius: 0; background: none; color: var(--wz-text-secondary, var(--ink-2)); font: 500 14px var(--wz-font-ui, inherit); letter-spacing: 0; white-space: nowrap; }
+html[data-tweaks~="wizard/phone-bottom-tabs"]:not([data-shell="desktop"]) .ch-list.ch-menu-bottom > .ch-aic .ch-ttab[aria-selected="true"]:not(#_):not(#_) { color: var(--wz-accent, var(--violet-2)); }
+html[data-tweaks~="wizard/phone-bottom-tabs"]:not([data-shell="desktop"]) .ch-list.ch-menu-bottom > .ch-aic .ch-ttab[aria-selected="true"]::after { content: ""; position: absolute; left: 6px; right: 6px; bottom: -1px; height: 3px; border-radius: 3px 3px 0 0; background: var(--wz-accent, var(--violet-2)); }
+html[data-tweaks~="wizard/phone-bottom-tabs"]:not([data-shell="desktop"]) .ch-list.ch-menu-bottom > .ch-aic .ch-ttab i:not(#_):not(#_) { font-style: normal; min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; border-radius: 10px; display: grid; place-items: center; background: color-mix(in srgb, var(--wz-text-secondary, #888) 55%, transparent); color: var(--wz-on-accent, var(--wz-base, #000)); font-size: 12px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
+html[data-tweaks~="wizard/phone-bottom-tabs"]:not([data-shell="desktop"]) .ch-list.ch-menu-bottom > .ch-aic .ch-ttab[aria-selected="true"] i:not(#_):not(#_) { background: var(--wz-accent, var(--violet-2)); }
+/* Search, filter, then Catch me up (in ⋯'s place) and ⋯ itself, as Messenger's plain icons at the right end. */
+html[data-tweaks~="wizard/phone-bottom-tabs"]:not([data-shell="desktop"]) .ch-list.ch-menu-bottom > .ch-aic > [data-chtbsearch] { order: 1; }
+html[data-tweaks~="wizard/phone-bottom-tabs"]:not([data-shell="desktop"]) .ch-list.ch-menu-bottom > .ch-aic > [data-chfbtn] { order: 2; }
+html[data-tweaks~="wizard/phone-bottom-tabs"]:not([data-shell="desktop"]) .ch-list.ch-menu-bottom > .ch-aic > .ch-aic-cu { order: 3; }
+html[data-tweaks~="wizard/phone-bottom-tabs"]:not([data-shell="desktop"]) .ch-list.ch-menu-bottom > .ch-aic > .ch-aic-more { order: 4; }
+html[data-tweaks~="wizard/phone-bottom-tabs"]:not([data-shell="desktop"]) .ch-list.ch-menu-bottom > .ch-aic > :is(.ch-aic-b, .ch-aic-cu):not(#_):not(#_) { flex: none; display: grid; place-items: center; width: 38px; height: 44px; min-width: 0; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 10px; background: none; color: var(--wz-text-secondary, var(--ink-2)); }
+html[data-tweaks~="wizard/phone-bottom-tabs"]:not([data-shell="desktop"]) .ch-list.ch-menu-bottom > .ch-aic > :is(.ch-aic-b, .ch-aic-cu).on:not(#_):not(#_) { color: var(--wz-text, var(--ink)); }
+html[data-tweaks~="wizard/phone-bottom-tabs"]:not([data-shell="desktop"]) .ch-list.ch-menu-bottom > .ch-aic > :is(.ch-aic-b, .ch-aic-cu) > svg:not(#_):not(#_) { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+html[data-tweaks~="wizard/phone-bottom-tabs"]:not([data-shell="desktop"]) .ch-list.ch-menu-bottom > .ch-aic > .ch-aic-more svg circle:not(#_):not(#_) { fill: currentColor; stroke: none; }
+html[data-tweaks~="wizard/phone-bottom-tabs"]:not([data-shell="desktop"]) .ch-list.ch-menu-bottom > .ch-aic > .ch-aic-cu > span:not(#_):not(#_) { display: none; }
+/* Hidden controls (and those the phone bar switch's fit moved into ⋯) stay hidden. */
+html[data-tweaks~="wizard/phone-bottom-tabs"]:not([data-shell="desktop"]) .ch-list.ch-menu-bottom > .ch-aic > :is([hidden], [data-fit-out]):not(#_):not(#_):not(#_), html[data-tweaks~="wizard/phone-bottom-tabs"]:not([data-shell="desktop"]) .ch-list.ch-menu-bottom > .ch-aic .ch-ttab[data-fit-out]:not(#_):not(#_):not(#_) { display: none; }
+/* Narrow phones: Messenger shrinks its words under 380 px only in its plain look (none of the phone bar, twin or matched
+ * switches), so this row does the same there; the icons narrow, nothing wraps. With the phone bar switch its fit
+ * (topTabs.fit) shrinks words to icons, then moves controls into ⋯; elsewhere the tabs give way (they scroll) before
+ * the icons move. */
+@container (max-width: 379px) {
+  html[data-tweaks~="wizard/phone-bottom-tabs"]:not([data-tweaks~="wizard/phone-chat-bar"]):not([data-tweaks~="wizard/twin-chats"]):not([data-tweaks~="wizard/matched-chats"]):not([data-shell="desktop"]) .ch-list.ch-menu-bottom > .ch-aic .ch-ttab:not(#_):not(#_) { font-size: 12px; }
+  html[data-tweaks~="wizard/phone-bottom-tabs"]:not([data-tweaks~="wizard/phone-chat-bar"]):not([data-tweaks~="wizard/twin-chats"]):not([data-tweaks~="wizard/matched-chats"]):not([data-shell="desktop"]) .ch-list.ch-menu-bottom > .ch-aic > :is(.ch-aic-b, .ch-aic-cu):not(#_):not(#_) { width: 32px; }
+}
+@container (max-width: 300px) {
+  html[data-tweaks~="wizard/phone-bottom-tabs"]:not([data-shell="desktop"]) .ch-list.ch-menu-bottom > .ch-aic .ch-ttab:not(#_):not(#_) { padding: 0 4px; font-size: 12px; }
+  html[data-tweaks~="wizard/phone-bottom-tabs"]:not([data-shell="desktop"]) .ch-list.ch-menu-bottom > .ch-aic > :is(.ch-aic-b, .ch-aic-cu):not(#_):not(#_) { width: 30px; }
+}
+
+/* The + : Messenger's round ink button, 52 px, 16 px in from the right and 16 px over the row. Over a Focus strip, or
+ * beside a corner orb, it keeps those places (core/chats.css) and is only lifted over the row. */
+html[data-tweaks~="wizard/phone-bottom-tabs"]:not([data-shell="desktop"]) #device:not(.orb-corner) .ch-list.ch-menu-bottom:not(:has(> .ch-focus-strip)) > .ch-fab:not(#_):not(#_) { right: 16px; bottom: 16px; }
+html[data-tweaks~="wizard/phone-bottom-tabs"]:not([data-shell="desktop"]) .ch-list.ch-menu-bottom > .ch-fab:not(#_):not(#_) { width: 52px; height: 52px; border-radius: 50%; background: var(--wz-text, var(--ink)); color: var(--wz-base, var(--bg)); box-shadow: 0 4px 14px color-mix(in srgb, black 24%, transparent); }
+html[data-tweaks~="wizard/phone-bottom-tabs"]:not([data-shell="desktop"]) .ch-list.ch-menu-bottom > .ch-fab:not(#_):not(#_):active { background: color-mix(in srgb, var(--wz-text, var(--ink)) 88%, var(--wz-base, var(--bg))); }
+html[data-tweaks~="wizard/phone-bottom-tabs"]:not([data-shell="desktop"]) .ch-list.ch-menu-bottom > .ch-fab > svg:not(#_):not(#_) { width: 24px; height: 24px; stroke-width: 2.2; }
+
+/* Plain rows: no card around the chats, rows across the full width, the divider across it too, Messenger's size. */
+html[data-tweaks~="wizard/phone-bottom-tabs"]:not([data-shell="desktop"]) .ch-list.ch-menu-bottom > .ch-scroll:not(#_):not(#_) { padding-left: 0; padding-right: 0; }
+html[data-tweaks~="wizard/phone-bottom-tabs"]:not([data-shell="desktop"]) .ch-list.ch-menu-bottom .ch-sec.ch-ib > .ch-sec-b:not(#_):not(#_) { background: none; border-radius: 0; }
+html[data-tweaks~="wizard/phone-bottom-tabs"]:not([data-shell="desktop"]) .ch-list.ch-menu-bottom .ch-ib-wrap > .ch-row.ch-ib-row:not(#_):not(#_) { min-height: 72px; gap: 14px; padding: 10px 18px; border-radius: 0; }
+html[data-tweaks~="wizard/phone-bottom-tabs"]:not([data-shell="desktop"]) .ch-list.ch-menu-bottom .ch-ib-wrap .ch-ib-av:not(#_):not(#_) { width: 48px; height: 48px; font-size: 1.5rem; }
+html[data-tweaks~="wizard/phone-bottom-tabs"]:not([data-shell="desktop"]) .ch-list.ch-menu-bottom .ch-ib-wrap .ch-ib-av > :is(svg, .ag-sig):not(#_):not(#_) { width: 30px; height: 30px; }
+html[data-tweaks~="wizard/phone-bottom-tabs"]:not([data-shell="desktop"]) .ch-list.ch-menu-bottom .ch-ib-wrap:not(#_):not(#_) + .ch-ib-wrap::before { left: 0; right: 0; }
+/* With Chats and Messenger as a matched pair (wizard/matched-chats) Messenger's rows are 70 px with a 54 px circle, and
+ * its row starts 12 px in with 13.5 px words (unless its phone bar or twin look draws the row). */
+html[data-tweaks~="wizard/phone-bottom-tabs"][data-tweaks~="wizard/matched-chats"]:not([data-tweaks~="wizard/phone-chat-bar"]):not([data-tweaks~="wizard/twin-chats"]):not([data-shell="desktop"]) .ch-list.ch-menu-bottom > .ch-top.ch-aic:not(#_):not(#_):not(#_) { padding-left: 12px; }
+html[data-tweaks~="wizard/phone-bottom-tabs"][data-tweaks~="wizard/matched-chats"]:not([data-tweaks~="wizard/phone-chat-bar"]):not([data-tweaks~="wizard/twin-chats"]):not([data-shell="desktop"]) .ch-list.ch-menu-bottom > .ch-aic .ch-ttab:not(#_):not(#_):not(#_) { font-size: 13.5px; }
+html[data-tweaks~="wizard/phone-bottom-tabs"][data-tweaks~="wizard/matched-chats"]:not([data-shell="desktop"]) .ch-list.ch-menu-bottom .ch-ib-wrap > .ch-row.ch-ib-row:not(#_):not(#_) { min-height: 70px; gap: 10px; padding: 8px 18px; }
+html[data-tweaks~="wizard/phone-bottom-tabs"][data-tweaks~="wizard/matched-chats"]:not([data-shell="desktop"]) .ch-list.ch-menu-bottom .ch-ib-wrap .ch-ib-av:not(#_):not(#_) { width: 54px; height: 54px; font-size: 1.6875rem; }
+html[data-tweaks~="wizard/phone-bottom-tabs"][data-tweaks~="wizard/matched-chats"]:not([data-shell="desktop"]) .ch-list.ch-menu-bottom .ch-ib-wrap .ch-ib-av > :is(svg, .ag-sig):not(#_):not(#_) { width: 34px; height: 34px; }
