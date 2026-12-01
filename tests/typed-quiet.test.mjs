@@ -4,7 +4,7 @@
 // background like an orb dump. The shell half: the real sendChat marks a typed new main-agent chat that leaves its
 // thread only while the switch is on and the box says typed tasks may go quiet; the real outbox asks the box with
 // source typed and either ends the send there ("Got it", no thread) or sends today's visible thread; the real Sent log
-// reader and Sent part show the box's numbers. Synthetic words only.
+// reader keeps the box's numbers (Sent draws no line from them, wizard-ux issue 2266). Synthetic words only.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -20,7 +20,6 @@ const SW = 'wizard/smart-inbox';
 const outbox = withShellParts(readFileSync(new URL('../web/outbox.js', import.meta.url), 'utf8'));
 const live = withLiveParts(readFileSync(new URL('../web/live.js', import.meta.url), 'utf8'));
 const chats = withParts(readFileSync(new URL('../web/core/chats.js', import.meta.url), 'utf8'));
-const sentPart = readFileSync(new URL('../web/core/chats-sent.js', import.meta.url), 'utf8');
 const clone = v => JSON.parse(JSON.stringify(v));
 
 // ---- sendChat: which sends ask the box ----
@@ -140,7 +139,7 @@ test('an orb take is asked exactly as before (no source, no key)', async t => {
   assert.deepEqual(JSON.parse(f.calls[0].body), { text: 'Research flights to Lisbon for March', force: '', view: null, apps: [], accept_dump: true });
 });
 
-// ---- the Sent log reader and the Sent line ----
+// ---- the Sent log reader ----
 function reader(json) {
   const ctx = {}; vm.createContext(ctx);
   vm.runInContext(between(live, '  /* ---- sent log (wizard-ux issue 1778)', '/* ---- end sent log ---- */') + '\nthis.sentLog = sentLog;', ctx);
@@ -153,18 +152,4 @@ test('the reader keeps the box\'s typed numbers; an older box has none', async (
   assert.equal((await reader({ rows: [], next: null }).read()).typed, null);
 });
 
-function sentLine(st, tweaks = SW) {
-  const ctx = { document: { documentElement: { dataset: { tweaks } } }, esc: s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])) };
-  vm.createContext(ctx);
-  vm.runInContext(`${fnBlock(sentPart, '  function smartOn() {')}\nconst SMART_SWITCH = '${SW}';\n${fnBlock(sentPart, '  function stTyped(st) {')}\nthis.stTyped = stTyped;`, ctx);
-  return ctx.stTyped(st);
-}
-
-test('Sent says how often typed tasks were guessed right, and whether they now run in the background', async () => {
-  const on = await reader({ rows: [], next: null, typed_routing: numbers(true, 50, 46) }).read();
-  assert.match(sentLine(on), /data-on="1">Typed tasks now run in the background: Wizard guessed 46 of 50 right \(92%\)\.</);
-  const early = await reader({ rows: [], next: null, typed_routing: numbers(false, 12, 11) }).read();
-  assert.match(sentLine(early), /Typed tasks open a chat until Wizard guesses 90% of 50 right: 11 of 12 so far \(92%\)\./);
-  assert.equal(sentLine(on, ''), '', 'switch off: nothing');
-  assert.equal(sentLine(await reader({ rows: [], next: null, typed_routing: numbers(false, 0, 0) }).read()), '', 'nothing judged yet: nothing');
-});
+// Sent draws no line from these numbers (wizard-ux issue 2266): tests/sent-no-typed-line.test.mjs.
