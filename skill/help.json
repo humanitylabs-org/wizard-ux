@@ -379,7 +379,7 @@
     },
     "miguel/ai-apps": {
       "help": "AI apps view: chats in a left sidebar (folds to a rail), chat centred, apps right.",
-      "where": "desktop: Settings › Appearance › Shell view › AI apps (the standard desktop view; Desks is the other choice)",
+      "where": "desktop: Settings › Appearance › Shell view › AI apps (Desks is the other choice)",
       "when": "desktop only"
     },
     "wizard/archive-hold": {
@@ -493,6 +493,10 @@
     "wizard/slot-menus": {
       "help": "Phone.",
       "where": "Settings › Try new features › One menu on the bar"
+    },
+    "wizard/ai-chats-pill-bar": {
+      "help": "Phone.",
+      "where": "Settings › Try new features › AI chats pill bar"
     },
     "wizard/link-apps": {
       "help": "Phone only.",
