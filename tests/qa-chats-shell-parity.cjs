@@ -211,8 +211,8 @@ function structure(root) {
             await page.keyboard.press('Alt+ArrowDown');
             await page.waitForFunction(([sel, id]) => document.querySelector(sel + ` [data-chopen="${id}"]`)?.getAttribute('aria-current') === 'page', [LIST, nextId], { timeout: 8000 });
             entry.altDown = nextId;
-            // The row's Archive.
-            await vis(LIST + ' [data-chibarch="qa-urgent"]').click();
+            // The row's Archive (its sheet: slim rows, issue 2225).
+            await vis(LIST + ' [data-chopen="qa-urgent"]').click({ button: 'right' }); await vis('.ch-sheet [data-rsact="done"]').click();
             await page.waitForFunction(sel => !document.querySelector(sel + ' section[data-sec="ready"] [data-chopen="qa-urgent"]'), LIST, { timeout: 8000 });
             assert.ok(entry.writes.some(x => x.method === 'PATCH' && /qa-urgent/.test(x.path)), 'archived on the box');
           }

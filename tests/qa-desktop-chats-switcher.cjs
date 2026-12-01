@@ -141,7 +141,7 @@ const report = { origin, web, switch: SWITCH, cases: [] };
             views: seen(pop) ? [...pop.querySelectorAll('[data-csview]')].map(b => b.dataset.csview) : [], cur: pop?.querySelector('[aria-current="true"]')?.dataset.csview || '',
             focus: document.activeElement?.dataset?.csview || (document.activeElement?.matches?.('[data-chswitch]') ? 'title' : document.activeElement?.tagName || ''),
             rows: list ? [...list.querySelectorAll('[data-chopen]')].filter(seen).length : 0,
-            arch: list ? list.querySelectorAll('[data-chibrestore]').length : 0,
+            arch: list ? list.querySelectorAll('.ch-ib-archived [data-chopen]').length : 0,
             archRows: list ? list.innerText.replace(/\s+/g, ' ') : '',
             thread: (() => { const t = [...document.querySelectorAll('.ch-thread, .ch-msgs, .aad-chat')].find(seen); return (t?.innerText || '').replace(/\s+/g, ' ').slice(0, 400); })(),
             feed: [...document.querySelectorAll('.aad-feed .ch-list, .ch-chan-feed')].some(n => seen(n) && n.getBoundingClientRect().width > 100),

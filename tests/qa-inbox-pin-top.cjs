@@ -127,7 +127,7 @@ const report = { origin, web, switch: SW ? 'on' : 'off', cases: [] };
           const sec = list.querySelector('section.ch-sec[data-sec="ready"]');
           const rows = [...(sec?.querySelectorAll('.ch-sec-b > .ch-row-wrap') || [])].map(w => {
             const b = w.querySelector('.ch-row');
-            return { id: b.dataset.chopen || b.dataset.chrunopen || b.dataset.chnotif || '', pinned: w.classList.contains('pinned'), mark: !!w.querySelector('.ch-ib-pin'), av: !!w.querySelector('.ch-ib-av'), pv: !!w.querySelector('.ch-ib-pv'), title: w.querySelector('.ch-ib-t')?.textContent.trim() || '', h: Math.round(b.getBoundingClientRect().height) };
+            return { id: b.dataset.chopen || b.dataset.chrunopen || b.dataset.chnotif || '', pinned: w.classList.contains('pinned'), mark: !!w.querySelector('.ch-ib-pin'), av: !!w.querySelector('.ch-ib-av'), pv: !!w.querySelector('[aria-description]'), title: w.querySelector('.ch-ib-t')?.textContent.trim() || '', h: Math.round(b.getBoundingClientRect().height) };
           });
           const head = sec?.querySelector('.ch-sec-h small')?.textContent.trim() || list.closest('[data-chats]')?.querySelector('.ch-tbar small, .ch-tbar .ch-tb-n')?.textContent.trim() || '';
           return { rows, ids: rows.map(r => r.id), head, badge: window.WizCore?.activityReady?.(window.WizLive) };

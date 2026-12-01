@@ -76,10 +76,10 @@ async function open(browser, desktop) {
 // Each visible chat row's geometry: avatar size, row height, title and time positions, the preview's line count.
 const measureRows = page => page.evaluate(() => Object.fromEntries([...document.querySelectorAll('[data-chopen].ch-ib-row')].filter(n => n.getBoundingClientRect().width > 0).map(b => {
   const r = n => n && n.getBoundingClientRect(), av = b.querySelector('.ch-ib-av'), t = b.querySelector('.ch-ib-t'), tm = b.querySelector('time'), pv = b.querySelector('.ch-ib-pv'), from = b.querySelector('.ch-ib-from');
-  const cs = getComputedStyle(t), ps = getComputedStyle(pv);
+  const cs = getComputedStyle(t), ps = pv && getComputedStyle(pv);
   return [b.dataset.chopen, { h: Math.round(r(b).height), av: Math.round(r(av).width), titleSize: parseFloat(cs.fontSize), titleTop: Math.round(r(t).top), titleRight: Math.round(r(t).right),
     timeTop: tm ? Math.round(r(tm).top) : null, timeLeft: tm ? Math.round(r(tm).left) : null, timeRight: tm ? Math.round(r(tm).right) : null, rowRight: Math.round(r(b).right),
-    pvTop: Math.round(r(pv).top), pvLines: Math.round(r(pv).height / parseFloat(ps.lineHeight)), pvSize: parseFloat(ps.fontSize),
+    pvTop: pv ? Math.round(r(pv).top) : null, pvLines: pv ? Math.round(r(pv).height / parseFloat(ps.lineHeight)) : 0, pvSize: pv ? parseFloat(ps.fontSize) : null,
     from: from && r(from).width ? { text: from.textContent.trim(), top: Math.round(r(from).top) } : null }];
 })));
 const measureThread = page => page.evaluate(() => {
@@ -103,19 +103,12 @@ async function scenario(browser, desktop) {
     await page.screenshot({ path: path.join(OUT, `${shell}-${state}-list.png`) });
     const m = await measureRows(page), ids = CHATS.map(c => c[0]), all = ids.map(id => m[id]);
     check(all.every(Boolean), `${label}: every chat row is on screen`, Object.keys(m));
-    if (SWITCH) {
-      check(all.every(x => x.av === 54), `${label}: avatars are 54 px like TG style`, all.map(x => x.av));
-      check(all.every(x => x.titleSize === 16), `${label}: titles are 16 px`, all.map(x => x.titleSize));
-      check(all.every(x => x.timeTop !== null && Math.abs(x.timeTop - x.titleTop) <= 4 && x.timeLeft >= x.titleRight), `${label}: the time sits on the title's line, to its right`, all.map(x => [x.titleTop, x.timeTop, x.titleRight, x.timeLeft]));
-      check(all.every(x => x.pvLines === 1 && x.pvTop > x.titleTop), `${label}: one preview line under the title`, all.map(x => [x.pvLines, x.pvTop]));
-      check(all.every(x => x.pvSize === 15), `${label}: previews are 15 px`, all.map(x => x.pvSize));
-      check(all.every(x => x.h <= 72), `${label}: rows are at most 72 px tall (tighter)`, all.map(x => x.h));
-      // The sender line's name (the agent, or a tag) is not lost: it starts the preview line, under the title.
-      check(all.every(x => !x.from || x.from.top > x.titleTop + 4 && Math.abs(x.from.top - x.pvTop) <= 4), `${label}: the sender name starts the preview line`, all.map(x => [x.from, x.pvTop]));
-    } else {
-      check(all.every(x => x.av === 48), `${label}: avatars stay 48 px (nothing changes with the switch off)`, all.map(x => x.av));
-      check(all.every(x => x.timeTop !== null && x.timeTop < x.titleTop - 4), `${label}: the time stays on the sender line above the title`, all.map(x => [x.titleTop, x.timeTop]));
-    }
+    // Slim rows (issue 2225, on for everyone): two lines, the sender with the time, then the title; no preview line.
+    // TG sizes on: the circle is 43 px (TG style's 54, a fifth smaller); off: 38 px.
+    check(all.every(x => x.av === (SWITCH ? 43 : 38)), `${label}: avatars are ${SWITCH ? 43 : 38} px`, all.map(x => x.av));
+    check(all.every(x => x.timeTop !== null && x.timeTop < x.titleTop - 4), `${label}: the time is on the sender line above the title`, all.map(x => [x.titleTop, x.timeTop]));
+    check(all.every(x => x.pvLines === 0), `${label}: no preview line`, all.map(x => x.pvLines));
+    check(all.every(x => x.h <= 72), `${label}: rows are at most 72 px tall`, all.map(x => x.h));
     // The open thread.
     await page.locator(`[data-chopen="${ids[0]}"]`).filter({ visible: true }).first().click();
     await page.waitForFunction(() => [...document.querySelectorAll('.ch-msgs .msg.a .bub')].filter(n => n.getBoundingClientRect().height > 0).length >= 2, null, { timeout: 20000 });

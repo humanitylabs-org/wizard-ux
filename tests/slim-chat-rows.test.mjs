@@ -1,17 +1,18 @@
-// Slim chat rows (wizard-ux issue 2225, switch wizard/slim-chat-rows, off by default). Runs the real chats-inboxrows.js
-// part: with the switch on every Inbox, Sent and Archived row is two lines (the sender, then the time and the dot at the
-// right; the title alone under it), with no Archive / Restore button and no preview line, whose words move to the row's
-// tooltip and screen-reader description; with the switch off every row is drawn exactly as before.
-// The sizes live in the switch's tweak.css; browser run (sizes, swipe, skins): tests/qa-slim-chat-rows.cjs.
+// Slim chat rows (wizard-ux issue 2225, on for everyone since James's yes, 1 Dec 2026; the wizard/slim-chat-rows switch
+// is gone). Runs the real chats-inboxrows.js part: every Inbox, Sent and Archived row is two lines (the sender, then the
+// time and the dot at the right; the title alone under it), with no Archive / Restore button and no preview line, whose
+// words move to the row's tooltip and screen-reader description.
+// The sizes live in core/slim-chat-rows.css; browser run (sizes, swipe, skins): tests/qa-slim-chat-rows.cjs.
 // Run: node --test tests/slim-chat-rows.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
 import { modelContext } from './fixtures/chats-list-model.mjs';
+import { rowSheet } from './fixtures/row-sheet-harness.mjs';
 
 const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
-const ID = 'wizard/slim-chat-rows', H = 3600e3, NOW = Date.now();
+const OLD_ID = 'wizard/slim-chat-rows', H = 3600e3, NOW = Date.now();
 const M = modelContext({}).WizChatsListModel;
 const iso = t => new Date(t).toISOString();
 const row = (id, h, extra = {}) => ({ id, title: 'T ' + id, status: 'completed', at: NOW - h * H, updatedAt: iso(NOW - h * H), lastAssistantAt: iso(NOW - h * H), messageCount: 2, preview: 'Reply of ' + id, previewRole: 'assistant', ...extra });
@@ -48,8 +49,8 @@ function part({ tweaks = '', agents = ['hermes', 'host-ops', 'box', 'locked'] } 
 const rowsOf = html => Object.fromEntries([...html.matchAll(/<div class="ch-row-wrap ch-ib-wrap([^"]*)"[^>]*>([\s\S]*?)<\/div>(?=<div class="ch-row-wrap|<\/div>|<button class="ch-more|<\/section>|$)/g)].map(m => [(/data-ch(?:open|runopen)="([^"]+)"/.exec(m[2]) || [])[1], { cls: m[1], body: m[2] }]));
 const attr = (body, name) => (new RegExp(` ${name}="([^"]*)"`).exec(body) || [])[1];
 
-test('switch on: Inbox rows are two lines, time and dot at the right of the sender, no preview, no Archive button', () => {
-  const { inbox } = part({ tweaks: `wizard/desktop-chats ${ID}` });
+test('Inbox rows are two lines, time and dot at the right of the sender, no preview, no Archive button', () => {
+  const { inbox } = part({ tweaks: 'wizard/desktop-chats' });
   assert.doesNotMatch(inbox, /ch-ib-pv|ch-ib-arch|data-chibarch|data-chibrec="/, 'no preview line and no row Archive button anywhere');
   const r = rowsOf(inbox);
   for (const [id, from] of [['read1', 'Oscar'], ['host1', 'Host'], ['box1', 'Box'], ['locked1', 'Locked'], ['bg', 'Oscar'], ['new1', 'Trip']]) {
@@ -63,8 +64,8 @@ test('switch on: Inbox rows are two lines, time and dot at the right of the send
   assert.match(r.bg.body, /aria-label="Needs you"/, 'a waiting task keeps its needs-you dot');
 });
 
-test('switch on: the preview words (ask, failure, last words) are the tooltip and the screen-reader description', () => {
-  const r = rowsOf(part({ tweaks: ID }).inbox);
+test('the preview words (ask, failure, last words) are the tooltip and the screen-reader description', () => {
+  const r = rowsOf(part().inbox);
   assert.equal(attr(r.needs1.body, 'aria-description'), 'Tuesday or &quot;Thursday&quot;?');
   assert.match(attr(r.needs1.body, 'title'), /^Tuesday or &quot;Thursday&quot;\? · Open thread/);
   assert.match(attr(r.fail1.body, 'aria-description'), /Didn’t finish|finish/);
@@ -72,8 +73,8 @@ test('switch on: the preview words (ask, failure, last words) are the tooltip an
   assert.equal(attr(r.bg.body, 'aria-description'), 'Failed: Login?', 'tags dropped, words kept');
 });
 
-test('switch on: Archived (switcher view and folded section) has no Restore or Archive button and looks like Inbox', () => {
-  const { archived, inbox } = part({ tweaks: ID });
+test('Archived (switcher view and folded section) has no Restore or Archive button and looks like Inbox', () => {
+  const { archived, inbox } = part();
   assert.doesNotMatch(archived, /class="ch-ib-arch|ch-ib-restore|data-chibrestore|ch-ib-pv/);
   const a = rowsOf(archived);
   assert.match(a.arch1.cls, / ch-ib-slim/);
@@ -81,31 +82,34 @@ test('switch on: Archived (switcher view and folded section) has no Restore or A
   assert.match(inbox, /data-sec="archived"[\s\S]*data-chopen="arch1"/, 'the folded Archived section is drawn');
 });
 
-test('switch on, one agent: a row with no sender line has the title, then time and dot on the same line', () => {
-  const r = rowsOf(part({ tweaks: `${ID} wizard/single-agent-names`, agents: ['hermes'] }).inbox);
+test('one agent: a row with no sender line has the title, then time and dot on the same line', () => {
+  const r = rowsOf(part({ tweaks: 'wizard/single-agent-names', agents: ['hermes'] }).inbox);
   assert.match(r.read1.cls, / ch-ib-solo/);
   assert.match(r.read1.body, /<span class="ch-ib-bd"><span class="ch-ib-l2"><span class="ch-ib-pin"[^>]*>📌<\/span><b class="ch-ib-t">T read1<\/b><span class="ch-ib-meta"><time>9:41<\/time><\/span><\/span><\/span><\/button>$/);
   assert.match(r.needs1.body, /<b class="ch-ib-t">T needs1<\/b><span class="ch-ib-meta"><time>9:41<\/time><span class="ch-ib-mk"><i class="ch-chan-dot" role="img" aria-label="Needs you">/);
   assert.match(r.new1.body, /<span class="ch-ib-l1"><span class="ch-ib-from">Trip<\/span>/, 'a tag still names itself on line 1');
 });
 
-test('switch on with TG style sizing: the sender line stays (no preview to carry it) and the TG sizes class is kept', () => {
-  const r = rowsOf(part({ tweaks: `${ID} wizard/tg-sizing` }).inbox);
+test('with TG style sizing: the sender line stays (no preview to carry it) and the TG sizes class is kept', () => {
+  const r = rowsOf(part({ tweaks: 'wizard/tg-sizing' }).inbox);
   assert.match(r.box1.cls, / ch-ib-slim/); assert.match(r.box1.cls, / ch-ib-tg/);
   assert.match(r.box1.body, /<span class="ch-ib-l1"><span class="ch-ib-from">Box<\/span><span class="ch-ib-meta">/);
   assert.doesNotMatch(r.box1.body, /ch-ib-pv|ch-ib-sep/);
 });
 
-test('switch off: every row is drawn exactly as before (preview line, Archive and Restore buttons)', () => {
-  const { inbox, archived } = part({ tweaks: 'wizard/desktop-chats' });
-  assert.doesNotMatch(inbox + archived, /ch-ib-slim|ch-ib-meta|aria-description/);
-  const r = rowsOf(inbox);
-  assert.match(r.read1.body, /<span class="ch-ib-l1"><span class="ch-ib-from"><span class="ch-ib-pin"[^>]*>📌<\/span>Oscar<\/span><time>9:41<\/time><\/span><span class="ch-ib-l2"><b class="ch-ib-t">T read1<\/b><\/span><span class="ch-ib-pv">Reply of read1<\/span><\/span><\/button><button type="button" class="ch-ib-arch" data-chibarch="read1"/);
-  assert.match(archived, /class="ch-ib-arch ch-ib-restore" data-chibrestore="arch1"/);
+test('no switch: rows are slim with or without the old switch id, and the old preview / Archive / Restore markup is gone', () => {
+  for (const tweaks of ['', 'wizard/desktop-chats', OLD_ID]) {
+    const { inbox, archived } = part({ tweaks });
+    assert.doesNotMatch(inbox + archived, /ch-ib-pv|ch-ib-arch[ "]|ch-ib-restore|data-chibarch|data-chibrestore|data-chibnote|data-chibrec="/, tweaks);
+    const r = rowsOf(inbox);
+    assert.match(r.read1.cls, / ch-ib-slim/, tweaks);
+    assert.match(r.read1.body, /<span class="ch-ib-l1"><span class="ch-ib-from"><span class="ch-ib-pin"[^>]*>📌<\/span>Oscar<\/span><span class="ch-ib-meta"><time>9:41<\/time><\/span><\/span><span class="ch-ib-l2"><b class="ch-ib-t">T read1<\/b><\/span><\/span><\/button>$/, tweaks);
+    assert.match(rowsOf(archived).arch1.cls, / ch-ib-slim/, tweaks);
+  }
 });
 
-test('switch on: a waiting task row has no Archive button but carries its record for the hold / swipe sheet, whose Archive archives it', async () => {
-  const { api, calls, chatVars, inbox } = part({ tweaks: ID });
+test('a waiting task row has no Archive button but carries its record for the hold / swipe sheet, whose Archive archives it', async () => {
+  const { api, calls, chatVars, inbox } = part();
   const rec = 'inbox_' + 'a'.repeat(24);
   assert.match(inbox, new RegExp(`data-chrunopen="bg" data-chibrecrow="${rec}" aria-haspopup="dialog" aria-keyshortcuts="Shift\\+F10"`));
   // The sheet's Archive (core/chats.js openRecSheet draws it; inboxRowsClick takes the tap).
@@ -114,7 +118,16 @@ test('switch on: a waiting task row has no Archive button but carries its record
   assert.equal(api.inboxRowsClick({ target }, { id: 'w' }), true);
   await new Promise(r => setTimeout(r, 0));
   assert.deepEqual([...calls.archived], [rec], 'the record is archived'); assert.equal(calls.closed, 1, 'the sheet closes');
-  // Off: the row keeps its Archive button and no menu marker.
-  const off = part({ tweaks: '' }).inbox;
-  assert.doesNotMatch(off, /data-chibrecrow/); assert.match(off, new RegExp(`data-chibrec="${rec}"`));
+});
+
+test('an archived chat older than the list window (only in the title index) still gets its hold / swipe sheet with Restore', () => {
+  const old = { id: 'arc99', title: 'Old trip', status: 'completed', archived: true }, remembered = new Map();
+  const h = rowSheet({ rows: {}, actions: ['restore'] });
+  Object.assign(h.ctx, { W: {}, owner: w => w, winAgent: () => '', LIVE: { searchRows: () => [old], rememberSearch: s => remembered.set(s.id, s) } });
+  h.ctx.rowOf = (wid, sid) => remembered.get(sid) || null;
+  h.open('arc99');
+  assert.deepEqual([...remembered.keys()], ['arc99'], 'made readable by id first');
+  assert.ok(h.buttons().some(b => b.label === 'Restore' && / data-rsact="restore"/.test(' ' + b.attrs)), 'the sheet offers Restore ' + JSON.stringify(h.buttons()));
+  remembered.clear(); h.ctx.LIVE.searchRows = () => [];
+  assert.equal(h.open('nope'), '', 'a chat in neither list opens no sheet');
 });

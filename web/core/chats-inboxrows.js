@@ -10,7 +10,7 @@
 window.WizCore = window.WizCore || {};
 window.WizCore.chatsParts = window.WizCore.chatsParts || {};
 window.WizCore.chatsParts.inboxrows = function ({ actMark, actNeeds, actUnread, AGS, agentName, agentRec, ago, attOf, chanAt, chanFace, chanStore, chatVars, ch, clip, closeRowSheet, draftTag, elOf, esc, isWorking, LIVE, noteAt, noteIcon, notePlain, noteRowAct, noteSrcName, PIN, renderChatList, rowAgent, sentTabsOn, spacesOf, threadAct, toast, W, winAgent }) {
-  // Sent's thread rows (wizard-ux issues 1880, 1883) carry the same Archive button (inboxRowsClick).
+  // Sent's thread rows (wizard-ux issues 1880, 1883) are the same rows (archive by swipe or hold, issue 2225).
   const ibModel = () => window.WizChatsListModel;
   const ibQuiet = s => !!LIVE.quietReply?.(s);
   const ibBare = t => String(t || '').replace(/^[^\p{L}\p{N}]+/u, '').trim().toLowerCase();
@@ -201,49 +201,33 @@ window.WizCore.chatsParts.inboxrows = function ({ actMark, actNeeds, actUnread, 
     if (['failed', 'interrupted'].includes(s.status)) return window.WosModels?.smartFail?.(s)?.line || window.WosModels?.runError?.(s)?.line || 'Didn’t finish · open it to retry';
     return s.previewRole === 'user' ? 'You: ' + (s.preview || '') : s.preview || '';
   }
-  const IB_ARCH_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v3H4zM6 10v9h12v-9M10 14h4"/></svg>';
-  const IB_RESTORE_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4.5v4h4"/></svg>';
   const IB_PIN_MARK = '<span class="ch-ib-pin" aria-label="Pinned">📌</span>';
   /* The one Signal-style row: Inbox's threads and waiting tasks, and Sent's sends (wizard-ux issue 1814, on
    * for everyone: James, 25 Nov 2026, "let's give the same design to sent"), so the two can't drift apart. Every
    * part comes in as HTML the caller escaped: `key` the morph key, `wrap` / `cls` extra classes, `open` the row button's
-   * attributes, `tip` its title, `av` the avatar, `from` the sender, `time`, `title`, `mark`, `line` the one line under
-   * the title, `after` what follows the row button (Archive). */
+   * attributes, `tip` its title, `av` the avatar, `from` the sender, `time`, `title`, `mark`, `line` what it said
+   * (the row's tooltip and screen-reader description, issue 2225). */
   // `cur`: the thread open beside this list (the AI apps sidebar pane, wizard-ux issue 1966).
   // An empty `from` (one agent, issue 2079) draws no sender line: the pin mark goes before the title, the time after it.
-  /* TG style sizing (wizard-ux issue 2084, switch wizard/tg-sizing, off by default): every row is two lines like TG
-   * style, the title with the time on its right and one preview line; a sender name (several agents, a tag) starts the
-   * preview line, as a Telegram group names who wrote. The sizes are in the switch's tweak.css. */
+  /* TG style sizing (wizard-ux issue 2084, switch wizard/tg-sizing, off by default): the row's circle a little bigger
+   * (`ch-ib-tg`; sizes in core/slim-chat-rows.css and the switch's tweak.css). */
   const IB_TG_ID = 'wizard/tg-sizing';
   const ibTgOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(IB_TG_ID); } catch (_) { return false; } };
   try { let was = ibTgOn(); window.addEventListener?.('wos:experience', () => { const on = ibTgOn(); if (on !== was) { was = on; ibRepaintAll(); } }); } catch (_) {}
-  /* Slim Chats rows (wizard-ux issue 2225, switch wizard/slim-chat-rows, off by default; James, 1 Dec 2026: a smaller
-   * circle, no Archive button, the dot right of the time, the title to the edge, no preview line). Two lines: the sender,
-   * then the time and the dot at the right; the title alone under it (a row with no sender line: the title, then the time
-   * and the dot). No Archive / Restore button (swipe and the hold menu still do both) and no preview line: what it said
-   * (the ask, the failure, the last words) is the row's tooltip and screen-reader description. Sizes: its tweak.css. */
-  const IB_SLIM_ID = 'wizard/slim-chat-rows';
-  const ibSlimOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(IB_SLIM_ID); } catch (_) { return false; } };
-  try { let was = ibSlimOn(); window.addEventListener?.('wos:experience', () => { const on = ibSlimOn(); if (on !== was) { was = on; ibRepaintAll(); } }); } catch (_) {}
+  /* Slim Chats rows (wizard-ux issue 2225, on for everyone since James's yes, 1 Dec 2026: a smaller circle, no Archive
+   * button, the dot right of the time, the title to the edge, no preview line). Two lines: the sender, then the time and
+   * the dot at the right; the title alone under it (a row with no sender line: the title, then the time and the dot).
+   * No Archive / Restore button (swipe and the hold menu do both) and no preview line: what it said (the ask, the
+   * failure, the last words) is the row's tooltip and screen-reader description. Sizes: core/slim-chat-rows.css. */
   // The preview line's words as plain attribute text (it comes in as escaped HTML: drop the tags, keep the escapes).
   // (a walk, not a regex: no < or > ever reaches the attribute, so it can never carry markup)
   const ibPlain = h => { let o = '', tag = false; for (const c of String(h || '')) { if (c === '<') tag = true; else if (c === '>') tag = false; else if (!tag) o += c === '"' ? '&quot;' : c; } return o.replace(/\s+/g, ' ').trim(); };
-  function ibSlimRow({ key, wrap, cls, open, tip, av, from, pin, time, title, mark, line, cur }) {
+  // `lead`: what the title starts with on its line (a saved, unsent draft's "✎ Draft", issues 1445, 1604).
+  function ibRow({ key, wrap = '', cls = '', open, tip, av, from, pin = 0, time, title, mark, line, cur = false, lead = '' }) {
     const solo = from === '', desc = ibPlain(line), meta = `<span class="ch-ib-meta"><time>${time}</time>${mark}</span>`;
     return `<div class="ch-row-wrap ch-ib-wrap ch-ib-slim${wrap}${solo ? ' ch-ib-solo' : ''}${ibTgOn() ? ' ch-ib-tg' : ''}${cur ? ' cur' : ''}" data-morph-key="${key}"><button type="button" data-part="thread-row" class="ch-row ch-ib-row${cls}" ${open}${cur ? ' aria-current="page"' : ''} title="${desc ? `${desc} · ` : ''}${tip}"${desc ? ` aria-description="${desc}"` : ''}>${av}`
       + `<span class="ch-ib-bd">${solo ? '' : `<span class="ch-ib-l1"><span class="ch-ib-from">${pin ? IB_PIN_MARK : ''}${from}</span>${meta}</span>`}`
-      + `<span class="ch-ib-l2">${solo && pin ? IB_PIN_MARK : ''}<b class="ch-ib-t">${title}</b>${solo ? meta : ''}</span></span></button></div>`;
-  }
-  // `inLine`: this row names its source at the start of its line, as TG sizing does for every row (an alert row in a
-  // two-line list, wizard-ux issue 2221), so it keeps two lines.
-  function ibRow({ key, wrap = '', cls = '', open, tip, av, from, pin = 0, time, title, mark, line, after = '', cur = false, extra = '', inLine = false }) {
-    if (ibSlimOn()) return ibSlimRow({ key, wrap, cls, open, tip, av, from, pin, time, title, mark, line, cur });
-    const tg = ibTgOn(), solo = from === '' || tg || inLine;
-    const pvFrom = (tg || inLine) && from !== '' ? `<span class="ch-ib-from">${from}</span><span class="ch-ib-sep" aria-hidden="true"> · </span>` : '';
-    return `<div class="ch-row-wrap ch-ib-wrap${wrap}${from === '' ? ' ch-ib-solo' : ''}${tg ? ' ch-ib-tg' : ''}${cur ? ' cur' : ''}" data-morph-key="${key}"><button type="button" data-part="thread-row" class="ch-row ch-ib-row${cls}" ${open}${cur ? ' aria-current="page"' : ''} title="${tip}">${av}`
-      + `<span class="ch-ib-bd">${solo ? '' : `<span class="ch-ib-l1"><span class="ch-ib-from">${pin ? IB_PIN_MARK : ''}${from}</span><time>${time}</time></span>`}`
-      + `<span class="ch-ib-l2">${solo && pin ? IB_PIN_MARK : ''}<b class="ch-ib-t">${title}</b>${mark}${solo ? `<time>${time}</time>` : ''}</span><span class="ch-ib-pv">${pvFrom}${line}</span>${extra}</span></button>`
-      + `${after}</div>`;
+      + `<span class="ch-ib-l2">${solo && pin ? IB_PIN_MARK : ''}${lead ? `<span class="ch-ib-lead">${lead}</span>` : ''}<b class="ch-ib-t">${title}</b>${solo ? meta : ''}</span></span></button></div>`;
   }
   // `sent`: the row as Sent draws it (wizard-ux issue 1880): the same row, with its Sent key
   // for the actions sheet's sends and the spinner while it runs.
@@ -256,18 +240,18 @@ window.WizCore.chatsParts.inboxrows = function ({ actMark, actNeeds, actUnread, 
     const m0 = actMark(s), m = sent?.working || run ? 'working' : m0 === 'working' ? (actNeeds(s) ? 'needs' : actUnread(s) ? 'new' : '') : m0, f = ibFace(s), unread = m === 'new';
     return ibRow({ key: `row:${esc(s.id)}`, wrap: `${pin ? ' pinned' : ''}${sent ? ' ch-st-wrap' : ''}${att ? ' ch-at-wrap' : ''}`, cls: `${unread ? ' unread' : ''}${m === 'needs' ? ' needs' : ''}${sent ? ' ch-st-row' : ''}`, open: `data-chopen="${esc(s.id)}"${sent ? ` data-chsentthread="${esc(sent.key)}"` : ''} aria-haspopup="dialog" aria-keyshortcuts="Shift+F10"`, tip: 'Open thread · hold or open the context menu for actions',
       av: f.av, from: esc(f.from), pin, time: esc(ago(LIVE.cardAt(s))), title: (att ? `<span class="ch-at-rk" aria-label="Number ${att.rank}:">${att.rank}</span>` : '') + esc(s.title || 'New chat'), mark: ibMark(m),
-      // A saved, unsent draft says "✎ Draft" ahead of the line (wizard-ux issues 1445, 1604), as every Chats row does.
+      // A saved, unsent draft says "✎ Draft" ahead of the title (wizard-ux issues 1445, 1604), as every Chats row does.
+      lead: typeof draftTag === 'function' ? draftTag(s) : '',
       // Archive like TG style (wizard-ux issue 2063, switch wizard/archive-hold): a chat the agent brought back from the
       // archive by writing in it says so until he opens it.
-      line: (LIVE.archiveBack?.(s) ? `<em class="ch-ib-back" data-archive-back>Back: ${esc(f.from || agentName(rowAgent(s) === (AGS()?.defaultId?.() || 'hermes') ? '' : rowAgent(s)) || 'Wizard')} wrote</em> ` : '') + (typeof draftTag === 'function' ? draftTag(s) : '') + esc(clip((att?.why) || ibLine(s), 160)),
-      after: `<button type="button" class="ch-ib-arch" data-chibarch="${esc(s.id)}" aria-label="Archive: ${esc(s.title || 'New chat')}" title="Archive">${IB_ARCH_SVG}</button>`, cur: !!chatVars.rowCur && chatVars.rowCur === s.id });
+      line: (LIVE.archiveBack?.(s) ? `<em class="ch-ib-back" data-archive-back>Back: ${esc(f.from || agentName(rowAgent(s) === (AGS()?.defaultId?.() || 'hermes') ? '' : rowAgent(s)) || 'Wizard')} wrote</em> ` : '') + esc(clip((att?.why) || ibLine(s), 160)),
+      cur: !!chatVars.rowCur && chatVars.rowCur === s.id });
   }
   // `sent`: the row as Sent draws it (wizard-ux issue 2200: a vote moved its thread there), not marked as waiting.
   function ibRecRow(r, sent = false) {
-    return ibRow({ key: sent ? `sent:${esc(r.thread)}` : `ibrec:${esc(r.id)}`, wrap: sent ? ' ch-st-wrap' : '', cls: sent ? ' ch-st-row' : ' needs', open: `data-chrunopen="${esc(r.thread)}"${!sent && ibSlimOn() ? ` data-chibrecrow="${esc(r.id)}" aria-haspopup="dialog" aria-keyshortcuts="Shift+F10"` : ''}`, tip: !sent && ibSlimOn() ? 'Open thread · hold or open the context menu to archive' : 'Open thread', av: ibAvOn() ? ibSubjectAv({ id: r.thread, title: r.title, preview: r.ask }) : ibSig(r.agent),
+    return ibRow({ key: sent ? `sent:${esc(r.thread)}` : `ibrec:${esc(r.id)}`, wrap: sent ? ' ch-st-wrap' : '', cls: sent ? ' ch-st-row' : ' needs', open: `data-chrunopen="${esc(r.thread)}"${!sent ? ` data-chibrecrow="${esc(r.id)}" aria-haspopup="dialog" aria-keyshortcuts="Shift+F10"` : ''}`, tip: !sent ? 'Open thread · hold or open the context menu to archive' : 'Open thread', av: ibAvOn() ? ibSubjectAv({ id: r.thread, title: r.title, preview: r.ask }) : ibSig(r.agent),
       from: esc(ibAgentFrom(r.agent)), time: esc(r.updatedAt ? ago(new Date(r.updatedAt).toISOString()) : ''),
-      title: esc(r.title || 'Background task'), mark: sent ? '' : ibMark('needs'), line: `${r.failed ? '<em class="att failed">Failed:</em> ' : ''}${esc(clip(r.ask || '', 160))}`,
-      after: `<button type="button" class="ch-ib-arch" data-chibrec="${esc(r.id)}" aria-label="Archive: ${esc(r.title || 'Background task')}" title="Archive">${IB_ARCH_SVG}</button>` });
+      title: esc(r.title || 'Background task'), mark: sent ? '' : ibMark('needs'), line: `${r.failed ? '<em class="att failed">Failed:</em> ' : ''}${esc(clip(r.ask || '', 160))}` });
   }
   /* Plain alert rows (wizard-ux issue 1941, on for everyone since James's yes, 27 Nov 2026: "they
    * should be normal threads in the inbox that are marked alerts"): a Chats alert (a Notifications item routed to Chats)
@@ -292,15 +276,10 @@ window.WizCore.chatsParts.inboxrows = function ({ actMark, actNeeds, actUnread, 
     const lbl = `Alert from ${n ? `${from}: ${n} waiting · newest ${ibNoteTitle(it)}` : `${from}: ${ibNoteTitle(it)}`}`;
     const needs = !later && window.WizChatsListModel?.notificationRow?.(it)?.rank === 1, m = later ? '' : needs ? 'needs' : 'new';
     const av = (it.app || it.from) ? `<span class="ch-ib-av ch-al-av" aria-hidden="true">${noteIcon(it)}</span>` : ibSig(AGS()?.defaultId?.() || 'hermes');
-    const ids = n ? it.items.map(i => i.id) : [it.id];
-    // A single alert in a two-line list (one agent, its name left out) names its source on its line, so it is as tall
-    // as the rows around it (issue 2221).
-    const inLine = !pile && !!globalThis.WizCore?.alertCards?.on?.() && ibSoloNames();
-    return ibRow({ key: n ? `notifg:${esc(it.group)}:${later ? 'l' : 'a'}` : `notif:${esc(it.id)}`, wrap: ` ch-al-wrap${later ? ' later' : ''}${pile ? ` ch-acard-pile${n > 2 ? ' is-deep' : ''}` : ''}${inLine ? ' ch-al-inline' : ''}`, inLine, cls: ` ch-notif-row${m === 'new' ? ' unread' : ''}${m === 'needs' ? ' needs' : ''}`,
+    return ibRow({ key: n ? `notifg:${esc(it.group)}:${later ? 'l' : 'a'}` : `notif:${esc(it.id)}`, wrap: ` ch-al-wrap${later ? ' later' : ''}${pile ? ` ch-acard-pile${n > 2 ? ' is-deep' : ''}` : ''}`, cls: ` ch-notif-row${m === 'new' ? ' unread' : ''}${m === 'needs' ? ' needs' : ''}`,
       open: `data-chnotif="${esc(it.id)}"${it.app ? ` data-chnotif-app="${esc(it.app)}"` : ''}${n ? ` data-chnotif-group="${esc(it.group)}"` : ''} aria-label="${esc(clip(lbl, 200))}" aria-haspopup="dialog" aria-keyshortcuts="Shift+F10"`,
       tip: `${n ? 'Open the newest · the rest are listed under it' : 'Open'} · hold or open the context menu for actions`, av, from: pile ? '' : `${IB_BELL}${esc(clip(from, 40))}`, time: esc(ago(new Date(noteAt(it)).toISOString())),
-      title: esc(clip(title, 160)), mark: `${n && !pile ? `<span class="ch-al-n" aria-label="${n} alerts">${n > 99 ? '99+' : n}</span>` : ''}${ibMark(m)}`, line: pile ? `${IB_BELL}${esc(clip(line, 160))}${extra}` : esc(line),
-      after: `<button type="button" class="ch-ib-arch" data-chibnote="${esc(ids.join(' '))}" aria-label="Archive: ${esc(clip(title, 120))}" title="Archive">${IB_ARCH_SVG}</button>` });
+      title: esc(clip(title, 160)), mark: `${n && !pile ? `<span class="ch-al-n" aria-label="${n} alerts">${n > 99 ? '99+' : n}</span>` : ''}${ibMark(m)}`, line: pile ? `${IB_BELL}${esc(clip(line, 160))}${extra}` : esc(line) });
   }
   /* Working chats wait in Sent (wizard-ux issue 2123, switch wizard/working-in-sent, off by default; Miguel: "while the
    * agent is working, the chat lives in Sent (with its spinner), and it comes back to Inbox when the reply is done. No
@@ -388,54 +367,32 @@ window.WizCore.chatsParts.inboxrows = function ({ actMark, actNeeds, actUnread, 
     if (att) return (work.length ? sec('working', 'Working', work.length, () => work.map(s => ibThreadRow(s, 0, null, true)).join(''), chatVars.secOpen.working !== false, false) : '')
       + (att.list.length || att.feed.length ? sec('ready', 'Inbox', inboxN, () => (att.list.length ? '' : empty) + attBody(c, att, row), chatVars.secOpen.ready !== false) : drafts ? '' : empty)
       + (snoozed.length ? sec('snoozed', 'Snoozed', snoozed.length, () => page('snoozed', snoozed), !!chatVars.secOpen.snoozed) : '')
-      + (archived.length ? sec('archived', 'Archived', archived.length, () => archived.slice(0, 200).map(s => ibThreadRowPlain(s)).join(''), !!chatVars.secOpen.archived) : '');
+      + (archived.length ? sec('archived', 'Archived', archived.length, () => archived.slice(0, 200).map(s => ibThreadRow(s, 0)).join(''), !!chatVars.secOpen.archived) : '');
     if (!work.length && !inbox.length && !snoozed.length && !archived.length) return drafts ? '' : empty;
     return (work.length ? sec('working', 'Working', work.length, () => work.map(s => ibThreadRow(s, 0, null, true)).join(''), chatVars.secOpen.working !== false, false) : '')
       + (inbox.length ? sec('ready', 'Inbox', inboxN, () => page('ready', inbox), chatVars.secOpen.ready !== false) : drafts ? '' : empty)
       + (snoozed.length ? sec('snoozed', 'Snoozed', snoozed.length, () => page('snoozed', snoozed), !!chatVars.secOpen.snoozed) : '')
-      + (archived.length ? sec('archived', 'Archived', archived.length, () => archived.slice(0, 200).map(s => ibThreadRowPlain(s)).join(''), !!chatVars.secOpen.archived) : '');
+      + (archived.length ? sec('archived', 'Archived', archived.length, () => archived.slice(0, 200).map(s => ibThreadRow(s, 0)).join(''), !!chatVars.secOpen.archived) : '');
   }
   /* The Chats switcher's Archived view (wizard-ux issue 1998): every archived chat of the list (`rows`, already the
-   * list's agent) as the same thread rows as Inbox and Sent, newest first, all of them (the list scrolls), each with
-   * Restore where an Inbox row has Archive. Tapping a row opens its chat. */
+   * list's agent) as the same thread rows as Inbox and Sent, newest first, all of them (the list scrolls). Tapping a row
+   * opens its chat; hold, swipe or the context menu offers Restore (issue 2225: no row button). */
   function archivedRowsBody(w, rows) {
     const list = ibModel().activitySort((rows || []).filter(s => s && s.archived && !s.hidden), 'newest', { at: chanAt });
     if (!list.length) return '<div class="ch-empty ch-ib-empty"><b>Nothing archived</b><span>Chats you archive land here.</span></div>';
-    return `<section class="ch-sec ch-act ch-ib ch-tb-main ch-ib-archived open" data-sec="archived-view"><div class="ch-sec-b">${list.map(ibThreadRowRestore).join('')}</div></section>`;
+    return `<section class="ch-sec ch-act ch-ib ch-tb-main ch-ib-archived open" data-sec="archived-view"><div class="ch-sec-b">${list.map(s => ibThreadRow(s, 0)).join('')}</div></section>`;
   }
-  function ibThreadRowRestore(s) {
-    const t = esc(s.title || 'New chat');
-    return ibThreadRow(s, 0).replace(/<button type="button" class="ch-ib-arch"[^]*?<\/button><\/div>$/, `<button type="button" class="ch-ib-arch ch-ib-restore" data-chibrestore="${esc(s.id)}" aria-label="Restore: ${t}" title="Restore">${IB_RESTORE_SVG}</button></div>`);
-  }
-  // Archived rows: the same look without the Archive button.
-  function ibThreadRowPlain(s) { return ibThreadRow(s, 0).replace(/<button type="button" class="ch-ib-arch"[^]*?<\/button><\/div>$/, '</div>'); }
-  // The row's Archive: a thread archives as from its actions (Undo while it shows); a waiting task archives its record.
   function inboxRowsClick(e, w) {
     if (!w || w.thread) return false;
     // Attention triage (issue 2195): "N more waiting" opens / closes the rest of the ranked list, the feed row the feed.
     const am = e.target.closest('[data-chattmore], [data-chattfeed]');
     if (am) { const c = ch(w.id), k = am.hasAttribute('data-chattmore') ? 'attMore' : 'attFeed'; c[k] = !c[k]; renderChatList(w, elOf(w.id)); return true; }
-    const a = e.target.closest('[data-chibarch]');
-    if (a) { threadAct(w.id, a.dataset.chibarch, 'done', { source: 'row' }); return true; }
-    // An Archived row's Restore (issue 1998): back to Inbox, as the thread's own Restore action.
-    const rs = e.target.closest('[data-chibrestore]');
-    if (rs) {
-      // A chat older than the list's archive window is only in the title index: make it readable by id first.
-      const id = rs.dataset.chibrestore;
-      if (!LIVE.session?.(id)) { const r = LIVE.searchRows?.(winAgent(W[w.id] || w) || '')?.find(s => s.id === id); if (r) LIVE.rememberSearch?.(r); }
-      threadAct(w.id, id, 'restore', { source: 'row' }); return true;
-    }
-    // An alert row's Archive (issue 1941): the alert, or every alert in its folded row, as the Alert actions' Archive.
-    const nb = e.target.closest('[data-chibnote]');
-    if (nb) { const ids = String(nb.dataset.chibnote || '').split(' ').filter(Boolean); if (ids.length && typeof noteRowAct === 'function') void noteRowAct(ids[0], 'done', ids); return true; }
-    const r = e.target.closest('[data-chibrec]');
-    if (r) { r.disabled = true; ibRecArchive(r.dataset.chibrec); return true; }
-    // Slim rows (issue 2225): the waiting task's hold / swipe sheet (core/chats.js openRecSheet) archives its record.
+    // A waiting task's hold / swipe sheet (core/chats.js openRecSheet) archives its record.
     const rs2 = e.target.closest('[data-rsrec]');
     if (rs2 && chatVars.rowSheet?.rec) { const id = chatVars.rowSheet.rec; if (typeof closeRowSheet === 'function') closeRowSheet(); ibRecArchive(id); return true; }
     return false;
   }
-  // A waiting task's Archive: its agent inbox record (the row's button, or with slim rows its hold / swipe sheet).
+  // A waiting task's Archive: its agent inbox record (from its hold / swipe sheet; slim rows, issue 2225).
   function ibRecArchive(id) {
     Promise.resolve(LIVE.agentInbox?.archive?.(id)).then(() => toast('✓', 'Archived', 1600), () => toast('!', 'Couldn’t archive · it stays in Inbox', 3200))
       .finally(ibRepaintAll);

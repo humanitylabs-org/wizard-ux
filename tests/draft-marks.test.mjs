@@ -65,11 +65,11 @@ function device(storage = new Map(), dataset = { tweaks: ON }) {
   c.activityBody = ib.inboxRowsBody;
   return { c, L: c.WizLive, drafts: c.WosChat.drafts, events, repaints, storage, dataset };
 }
-// Each Activity row's id -> whether its preview line starts with the Draft mark.
+// Each Activity row's id -> whether its title starts with the Draft mark (slim rows, issue 2225: no preview line).
 function marks(d) {
   const html = d.c.activityBody({ id: 'w' }, d.L.sessions, null), out = {};
   for (const [, id, row] of html.matchAll(/data-morph-key="row:synthetic_1360_([a-z]+)">([^]*?)<\/button>/g))
-    out[id] = /<span class="ch-ib-pv"><span class="ch-draft-tag"><span aria-hidden="true">✎<\/span> Draft<\/span> · /.test(row);
+    out[id] = /<span class="ch-ib-lead"><span class="ch-draft-tag"><span aria-hidden="true">✎<\/span> Draft<\/span> · <\/span><b class="ch-ib-t">/.test(row);
   return { out, order: [...html.matchAll(/data-morph-key="row:synthetic_1360_([a-z]+)"/g)].map(m => m[1]), html };
 }
 const drafted = d => Object.entries(marks(d).out).filter(([, v]) => v).map(([k]) => k);
@@ -86,7 +86,7 @@ test('Activity: the mark appears on the first keystroke, stays while typing, and
   const after = marks(d);
   assert.deepEqual(after.order, before.order, 'rows keep their order');
   assert.equal(after.html.split('data-sec=').length, before.html.split('data-sec=').length, 'same sections');
-  assert.match(after.html, /<span class="ch-ib-from">launch<\/span>[^]*?<span class="ch-ib-pv"><span class="ch-draft-tag"><span aria-hidden="true">✎<\/span> Draft<\/span> · [^<]/, 'Draft sits ahead of the last message, under the tag line');
+  assert.match(after.html, /<span class="ch-ib-from">launch<\/span>[^]*?<span class="ch-ib-l2"><span class="ch-ib-lead"><span class="ch-draft-tag"><span aria-hidden="true">✎<\/span> Draft<\/span> · <\/span><b class="ch-ib-t">[^<]/, 'Draft sits ahead of the title, under the tag line');
   d.drafts.clear('direct:' + GREEN); // send clears the thread's draft
   assert.equal(d.events.filter(e => e === 'wos:drafts-keys').length, 2, 'the draft going is announced');
   assert.deepEqual(drafted(d), [], 'sent: the mark is gone');
