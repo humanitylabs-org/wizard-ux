@@ -199,7 +199,7 @@ const report = { origin, web, cases: [] };
           await vis('.ch-list [data-chopen="qa-arch"]').waitFor({ timeout: 8000 }); await nap(700);
           entry.archived = await look();
           assert.ok(entry.archived.arcView && entry.archived.rows.includes('qa-arch') && !entry.archived.rows.includes('qa-new'), 'Archived lists the archived chats only ' + JSON.stringify(entry.archived));
-          assert.ok(await page.locator('.ch-list [data-chibrestore="qa-arch"]').filter({ visible: true }).count(), 'each with Restore');
+          assert.ok(await page.locator('.ch-list [data-chopen="qa-arch"][aria-haspopup="dialog"]').filter({ visible: true }).count(), 'each with its sheet (Restore)');
           await shot('4-archived');
           // (the AI apps sidebar shows Archived in the list itself since wizard-ux#2177, as Classic does)
           if (phone) await page.evaluate(() => __wos.onBack()); else await vis('.ch-list [data-chchanback]').click();

@@ -56,25 +56,24 @@ function inbox(tweaks) {
   return { api, n, acts, ctx };
 }
 const body = (api, awake, later = []) => api.inboxRowsBody({ id: 'w' }, [{ id: 't1', title: 'Weather', status: 'completed', preview: 'Sunny' }], { awake, later });
-const wrapOf = (html, id) => (new RegExp(`<div class="([^"]*)" data-morph-key="[^"]*"><button[^>]*data-chnotif="${id}"[\\s\\S]*?</button>(?:<button[^>]*class="ch-ib-arch"[^>]*>[\\s\\S]*?</button>)?</div>`).exec(html) || [])[0] || '';
+const wrapOf = (html, id) => (new RegExp(`<div class="([^"]*)" data-morph-key="[^"]*"><button[^>]*data-chnotif="${id}"[\\s\\S]*?</button></div>`).exec(html) || [])[0] || '';
 
-test('Inbox rows, no switch: an alert is the thread row (avatar, bell + source, title, preview, time, dot, Archive)', () => {
+test('Inbox rows, no switch: an alert is the thread row (avatar, bell + source, time, dot, title; its message the description)', () => {
   const { api } = inbox('wizard/desktop-chats');
   const html = body(api, [ALERT, GROUP, APP], [SNOOZED]);
   const a = wrapOf(html, 'n1');
-  assert.match(a, /^<div class="ch-row-wrap ch-ib-wrap ch-al-wrap"/, 'the thread row wrap, not the amber card');
+  assert.match(a, /^<div class="ch-row-wrap ch-ib-wrap ch-ib-slim ch-al-wrap"/, 'the thread row wrap, not the amber card');
   assert.doesNotMatch(html, /ch-notif-wrap|ch-notif-from|ch-notif-ic/, 'no amber card, pill or tile anywhere');
   assert.match(a, /<button type="button" data-part="thread-row" class="ch-row ch-ib-row ch-notif-row needs" data-chnotif="n1"/, 'same row button, still an alert row (open, Alert actions)');
   assert.match(a, /aria-haspopup="dialog" aria-keyshortcuts="Shift\+F10"/);
   assert.match(a, /<span class="ch-ib-av ch-ib-ag"[^>]*><span class="ag-sig">hermes<\/span>/, 'avatar: the agent\'s mark');
-  assert.match(a, /<span class="ch-ib-from"><span class="ch-al-mk"[^>]*><svg[^]*?<\/svg><\/span>Wizard<\/span><time>5m<\/time>/, 'label line: the bell, then the source, then the time');
-  assert.match(a, /<b class="ch-ib-t">System alert<\/b><span class="ch-ib-mk"><i class="ch-chan-dot"/, 'bold title + the needs-you dot');
-  assert.match(a, /<span class="ch-ib-pv">The nightly backup did not finish\.<\/span>/, 'one preview line of the message');
-  assert.match(a, /class="ch-ib-arch" data-chibnote="n1"/, 'Archive button');
+  assert.match(a, /<span class="ch-ib-from"><span class="ch-al-mk"[^>]*><svg[^]*?<\/svg><\/span>Wizard<\/span><span class="ch-ib-meta"><time>5m<\/time><span class="ch-ib-mk"><i class="ch-chan-dot"/, 'label line: the bell, then the source, then the time and the needs-you dot');
+  assert.match(a, /<span class="ch-ib-l2"><b class="ch-ib-t">System alert<\/b><\/span>/, 'the title');
+  assert.match(a, / aria-description="The nightly backup did not finish\."/, 'the message as the row\'s description (slim rows, issue 2225)');
+  assert.doesNotMatch(html, /class="ch-ib-arch"|data-chibnote=|class="ch-ib-pv"/, 'no row Archive button or preview line: Archive is in the Alert actions sheet');
   const g = wrapOf(html, 'fa');
   assert.match(g, /data-chnotif-group="notifications"/);
-  assert.match(g, /<span class="ch-al-n"[^>]*>2<\/span><span class="ch-ib-mk"><i class="ch-chan-dot new"/, 'folded: its count, then the unread dot');
-  assert.match(g, /data-chibnote="fa fb"/, 'the folded row archives every alert in it');
+  assert.match(g, /<time>[^<]*<\/time><span class="ch-al-n"[^>]*>2<\/span><span class="ch-ib-mk"><i class="ch-chan-dot new"/, 'folded: its count, then the unread dot');
   assert.match(wrapOf(html, 'p1'), /<span class="ch-ib-av ch-al-av"[^>]*><span class="sgi">wizard-calendar<\/span>/, 'an app\'s alert: the app\'s mark as the avatar');
   const s = wrapOf(html, 's1');
   assert.match(s, /ch-al-wrap later/, 'snoozed');
@@ -83,12 +82,11 @@ test('Inbox rows, no switch: an alert is the thread row (avatar, bell + source, 
   assert.doesNotMatch(s, /ch-chan-dot/, 'snoozed: no dot');
 });
 
-test('Inbox rows: the row\'s Archive archives the alert, or all of a folded row', () => {
+test('Inbox rows: no row Archive button to tap (issue 2225; the Alert actions sheet archives the alert or its folded row)', () => {
   const { api, acts } = inbox('');
   const tap = v => ({ target: { closest: sel => sel === '[data-chibnote]' ? { dataset: { chibnote: v } } : null } });
-  assert.equal(api.inboxRowsClick(tap('n1'), { id: 'w' }), true);
-  assert.equal(api.inboxRowsClick(tap('fa fb'), { id: 'w' }), true);
-  assert.deepEqual(JSON.parse(JSON.stringify(acts)), [['n1', 'done', ['n1']], ['fa', 'done', ['fa', 'fb']]]);
+  assert.equal(api.inboxRowsClick(tap('n1'), { id: 'w' }), false);
+  assert.deepEqual(JSON.parse(JSON.stringify(acts)), []);
 });
 
 test('classic list, no switch: a chat row with the bell + source in its line', () => {

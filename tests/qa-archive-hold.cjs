@@ -97,10 +97,8 @@ const shown = (page, sid) => page.evaluate(s => window.__rows(s).filter(n => !n.
 const tagOf = (page, sid) => page.evaluate(s => window.__rows(s).map(n => (n.closest('.ch-row-wrap, .aad-rw') || n).querySelector('[data-archive-back]')?.textContent || '').find(Boolean) || '', sid);
 const refresh = page => page.evaluate(() => window.WizLive.refresh()).catch(() => {});
 
-// One click: the row's own Archive button (Chats › Inbox, both shells); else its menu's Archive.
+// The row's menu's Archive (slim rows, issue 2225: no Archive button on the row).
 async function archiveByMenu(page, desktop, sid) {
-  const btn = page.locator(`[data-chibarch="${sid}"]`).filter({ visible: true }).first();
-  if (await btn.count()) { await btn.click(); return; }
   if (desktop) {
     await page.locator(`.aad-rw[data-sid="${sid}"] .aad-row`).first().dispatchEvent('contextmenu');
     await page.locator('[role="menuitem"]').filter({ hasText: /^\s*Archive/ }).first().click();

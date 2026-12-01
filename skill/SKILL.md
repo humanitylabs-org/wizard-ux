@@ -222,7 +222,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Share feature counts**: Sends features you tried and your thumbs, plus a random box id.
 - **Share feature counts in Privacy**: Share feature counts moves to Settings › Privacy.
 - **Short answer first**: A long reply shows its one-line answer first; tap for all.
-- **Slim chat rows**: Two-line chat rows.
 - **Smart inbox: only what needs you**: Inbox: only what blocks you.
 - **Sort and Archived in the filter menu**: Sort and Archived move to Filter.
 - **Subject avatars in Chats**: Each chat shows an emoji for its subject.
@@ -239,6 +238,7 @@ Switches that are ordinary settings or views, not tester switches:
 - **Different shell view - AI apps**: AI apps view: chats in a left sidebar (folds to a rail), the chat centred, apps on the right. Where: desktop: Settings › Appearance › Shell view › AI apps (the standard desktop view; Desks is the other choice). (desktop only).
 
 No longer switches (owners and old chats may still name them):
+- **Slim chat rows**: on for everyone.
 - **Catch me up clears Sent**: on for everyone, any age.
 - **Archive on top**: removed: Archive is always the last Chats section.
 - **Side button opens the Agent chat**: removed: the side button starts a new Wizard chat.

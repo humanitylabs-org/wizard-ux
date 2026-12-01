@@ -1,19 +1,18 @@
 'use strict';
-// Slim chat rows (wizard-ux issue 2225, switch wizard/slim-chat-rows) in a real browser, disposable synthetic box only.
+// Slim chat rows (wizard-ux issue 2225, on for everyone; no switch) in a real browser, disposable synthetic box only.
 // Phone (QA_W x QA_H, default 390x844, Android), Nebula and a light skin, plus a live skin change. As a person does it:
 //   Inbox, Sent and Archived rows are two lines in a 60 px row: a 38 px circle (48 px before, about 20% smaller), no
 //   Archive / Restore button, no preview line, the time and the dot on one line at the top right, the title running to the
 //   row's right padding with a clean ellipsis; the dot still names Unread / Needs you, the ask is the row's description.
 //   Swipe a row to archive it (the row sheet's Archive) and hold an Archived row to Restore it: both reach the box.
-// QA_SWITCH=off: today's rows (Archive button and preview line) stay, and the list HTML is written for a byte compare
-// against QA_WEB=<main>/web. Shots and report.json go to QA_OUT.
+// A saved choice for the old wizard/slim-chat-rows switch (even off) changes nothing. Shots and report.json go to QA_OUT.
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
 const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const repo = path.resolve(__dirname, '..'), origin = process.env.QA_ORIGIN || 'https://slim-chat-rows-2225.test', prefix = '/wizard-os-home/';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'slim-chat-rows-evidence');
-const SKINS = (process.env.QA_SKINS || 'nebula,obsidian-light').split(','), SW = process.env.QA_SWITCH !== 'off', ID = 'wizard/slim-chat-rows';
+const SKINS = (process.env.QA_SKINS || 'nebula,obsidian-light').split(','), OLD_ID = 'wizard/slim-chat-rows';
 const VW = Number(process.env.QA_W || 390), VH = Number(process.env.QA_H || 844);
 fs.mkdirSync(out, { recursive: true });
 const now = Date.now(), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms)), M = 60e3, D = 864e5;
@@ -44,18 +43,18 @@ const SENT = () => ({ rows: [{ id: 'sent_' + 'c'.repeat(24), at: now - 3 * D, so
 // A waiting background task (its thread hidden): with slim rows its Archive is in the row's hold / swipe sheet.
 const REC = 'inbox_' + 'b'.repeat(24);
 const boxFresh = () => ({ records: [{ id: REC, kind: 'needs_you', failed: true, state: 'new', agent: 'hermes', thread_id: 'qa-bg', title: 'Renew the parking permit', last_update: 'Stalled: the council site asked for a login.', created_at: now - 3 * 3600e3, updated_at: now - 30 * M }], patches: [] });
-const report = { origin, web, switch: SW ? 'on' : 'off', viewport: [VW, VH], cases: [] };
+const report = { origin, web, viewport: [VW, VH], cases: [] };
 
 (async () => {
   const browser = await chromium.launch();
   try {
     for (const skin of SKINS) {
-      const stem = `${SW ? 'on' : 'off'}-${skin}`, entry = { stem, errors: [], refused: [], writes: [], steps: {} }; report.cases.push(entry);
+      const stem = `slim-${skin}`, entry = { stem, errors: [], refused: [], writes: [], steps: {} }; report.cases.push(entry);
       const threads = fresh(), box = boxFresh();
       const context = await browser.newContext({ viewport: { width: VW, height: VH }, isMobile: true, hasTouch: true, serviceWorkers: 'block', userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' });
       try {
         await context.routeWebSocket('**/*', w => w.close());
-        const mix = SW ? { [ID]: true } : {};
+        const mix = { [OLD_ID]: false };
         await context.addInitScript(({ skin, mix }) => {
           if (window !== top) return;
           if (sessionStorage.getItem('qaBoot')) return; sessionStorage.setItem('qaBoot', '1');
@@ -178,7 +177,7 @@ const report = { origin, web, switch: SW ? 'on' : 'off', viewport: [VW, VH], cas
             assert.ok(r.title.t >= r.row.t && r.title.b <= r.row.b && r.title.l >= r.av.r, 'nothing clipped by the row ' + tag);
           }
         };
-        if (SW) {
+        {
           // 1. Inbox.
           S.inbox = await rows(); await shot('1-inbox');
           check(S.inbox, 'Inbox', ['qa-new', 'qa-long', 'qa-needs', 'qa-read']);
@@ -235,11 +234,6 @@ const report = { origin, web, switch: SW ? 'on' : 'off', viewport: [VW, VH], cas
           await tapAt('[data-rsact="restore"]'); await nap(1000);
           assert.ok(entry.writes.some(x => x.method === 'PATCH' && x.path.endsWith('/qa-old') && /"archived":false/.test(x.body)), 'Restore reached the box ' + JSON.stringify(entry.writes.slice(-3)));
           S.afterRestore = await rows(); assert.ok(!S.afterRestore.some(r => r.id === 'qa-old'), 'restored: gone from Archived');
-        } else {
-          S.inbox = await rows(); await shot('1-inbox');
-          assert.ok(S.inbox.length && S.inbox.every(r => r.arch && r.pv && Math.round(r.av.w) === 48), 'switch off: today\'s rows (Archive button, preview line, 48 px circle) ' + JSON.stringify(S.inbox.map(r => [r.id, r.arch, r.pv, r.av.w])));
-          // QA_WEB=<main>/web gives the same list, byte for byte (cmp the list-*.html files).
-          fs.writeFileSync(path.join(out, `list-${stem}.html`), await page.evaluate(() => [...document.querySelectorAll('.ch-list')].find(n => n.getClientRects().length).innerHTML));
         }
         assert.equal(entry.errors.length, 0, 'browser errors: ' + entry.errors.join('; '));
         assert.equal(entry.refused.filter(x => x.reason === 'unexpected-write').length, 0, 'unexpected writes: ' + JSON.stringify(entry.refused));
@@ -249,6 +243,6 @@ const report = { origin, web, switch: SW ? 'on' : 'off', viewport: [VW, VH], cas
     }
   } finally { await browser.close(); }
   const failed = report.cases.filter(c => !c.pass);
-  console.log(JSON.stringify({ switch: SW ? 'on' : 'off', cases: report.cases.length, passed: report.cases.length - failed.length, failed: failed.map(c => c.stem + ': ' + String(c.failure).split('\n').slice(0, 2).join(' ')), screenshots: fs.readdirSync(out).filter(f => f.endsWith('.png')).length }));
+  console.log(JSON.stringify({ cases: report.cases.length, passed: report.cases.length - failed.length, failed: failed.map(c => c.stem + ': ' + String(c.failure).split('\n').slice(0, 2).join(' ')), screenshots: fs.readdirSync(out).filter(f => f.endsWith('.png')).length }));
   if (failed.length || !report.cases.length) process.exitCode = 1;
 })().catch(e => { console.error(e); process.exitCode = 1; });

@@ -1248,11 +1248,6 @@ html:root .ch-list .ch-ib-row.unread .ch-ib-t, html:root .ch-list .ch-ib-row.nee
 html:root .ch-list .ch-ib-mk { flex: none; display: inline-flex; align-items: center; }
 html:root .ch-list .ch-ib-mk .ch-chan-dot { width: 10px; height: 10px; }
 html:root .ch-list .ch-ib-mk .ch-spin { display: inline-block; width: 12px; height: 12px; box-sizing: border-box; }
-html:root .ch-list .ch-ib-pv { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 400 0.875rem / 1.35 var(--wz-font-ui, inherit); color: var(--wz-text-secondary); }
-html:root .ch-list .ch-ib-pv .att { font-style: normal; }
-html:root .ch-list .ch-ib-arch { position: absolute; z-index: 1; right: 8px; top: 50%; width: 36px; height: 36px; margin-top: -18px; display: grid; place-items: center; border: 0; border-radius: 50%; color: var(--wz-text-muted); background: transparent; cursor: pointer; }
-html:root .ch-list .ch-ib-arch:hover, html:root .ch-list .ch-ib-arch:focus-visible { background: var(--wz-surface-raised); color: var(--wz-text); }
-html:root .ch-list .ch-ib-arch svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 html:root .ch-list .ch-ib-empty { display: flex; flex-direction: column; gap: 4px; align-items: center; text-align: center; padding: 32px 16px; color: var(--wz-text-muted); }
 html:root .ch-list .ch-ib-empty b { color: var(--wz-text); }
 /* Sent as threads (wizard-ux issue 1880, on for everyone since 27 Nov 2026): Sent's rows are Inbox's own thread rows

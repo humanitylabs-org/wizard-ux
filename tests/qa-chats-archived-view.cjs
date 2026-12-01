@@ -144,7 +144,7 @@ const report = { origin, web, cases: [] };
           const r0 = rows[0]?.closest('.ch-ib-wrap, .ch-ib-row') || rows[0];
           return { title: tb ? tb.innerText.replace(/\s+/g, ' ').trim() : '', view: S ? S.view() : '', section: window.WizCore.phoneSections.current(),
             fold: !!list?.querySelector('.ch-sec[data-sec="archived"]'), foldText: list?.querySelector('.ch-sec[data-sec="archived"]')?.innerText.replace(/\s+/g, ' ').trim() || '',
-            arcRows: rows.map(b => b.dataset.chopen), restore: list ? list.querySelectorAll('.ch-ib-archived [data-chibrestore]').length : 0,
+            arcRows: rows.map(b => b.dataset.chopen), restore: list ? list.querySelectorAll('.ch-ib-archived [data-chibrestore]').length : 0, menus: list ? list.querySelectorAll('.ch-ib-archived [data-chopen][aria-haspopup="dialog"]').length : 0,
             archiveBtns: list ? list.querySelectorAll('.ch-ib-archived [data-chibarch]').length : 0,
             posts: list ? list.querySelectorAll('.ch-post, .ch-feed, [data-chpost]').length : 0,
             inboxRows: list ? [...list.querySelectorAll('.ch-sec[data-sec="ready"] [data-chopen], .ch-tb-main[data-sec="ready"] [data-chopen]')].map(b => b.dataset.chopen) : [],
@@ -176,8 +176,8 @@ const report = { origin, web, cases: [] };
         const want = Object.entries(threads).filter(([, s]) => s.archived).sort((a, b) => b[1].at - a[1].at).map(([k]) => k);
         assert.deepEqual(S.arc.arcRows, want, 'every archived chat, newest first (' + S.arc.arcRows.length + ' of ' + want.length + ')');
         assert.ok(S.arc.arcRows.length >= 150, 'a box with 150+ archived chats shows them all');
-        assert.equal(S.arc.posts, 0, 'no message bubbles'); assert.equal(S.arc.restore, want.length, 'Restore on each row'); assert.equal(S.arc.archiveBtns, 0, 'no Archive on an archived row');
-        assert.ok(S.arc.firstAv, 'rows have the Inbox avatar'); assert.match(S.arc.firstRowText, /Old archived/, 'title on the row'); assert.match(S.arc.firstRowText, /Old answer/, 'preview on the row');
+        assert.equal(S.arc.posts, 0, 'no message bubbles'); assert.equal(S.arc.restore, 0, 'no Restore button (slim rows, issue 2225)'); assert.equal(S.arc.menus, want.length, 'each row opens its sheet (Restore)'); assert.equal(S.arc.archiveBtns, 0, 'no Archive on an archived row');
+        assert.ok(S.arc.firstAv, 'rows have the Inbox avatar'); assert.match(S.arc.firstRowText, /Old archived/, 'title on the row'); assert.doesNotMatch(S.arc.firstRowText, /Old answer/, 'no preview line (slim rows, issue 2225)');
         // ...all of them by scrolling: the last row is reachable.
         S.scroll = await page.evaluate(() => { const sc = [...document.querySelectorAll('.ch-list .ch-scroll')].find(n => n.getClientRects().length); sc.scrollTop = sc.scrollHeight; const last = [...sc.querySelectorAll('.ch-ib-archived [data-chopen]')].at(-1); const r = last.getBoundingClientRect(), b = sc.getBoundingClientRect(); return { scrolls: sc.scrollHeight > sc.clientHeight, last: last.dataset.chopen, inView: r.top >= b.top - 1 && r.bottom <= b.bottom + 1 }; });
         await nap(400); await shot('3-archived-end');
@@ -193,7 +193,8 @@ const report = { origin, web, cases: [] };
         S.back = await look(); assert.equal(S.back.view, 'archived', 'Back from the chat returns to Archived');
         // 2. Restore puts it back in Inbox: an old one, beyond the list's 50-row archive window.
         const restoreId = want[120];
-        await tapAt(`.ch-list [data-chibrestore="${restoreId}"]`); await nap(1200);
+        await page.locator(`.ch-list [data-chopen="${restoreId}"]`).first().dispatchEvent('contextmenu'); await nap(400);
+        await tapAt('.ch-sheet [data-rsact="restore"]'); await nap(1200);
         S.restored = await look();
         S.restoreWrite = entry.writes.filter(x => x.method === 'PATCH' && x.path.endsWith('/' + restoreId));
         assert.ok(S.restoreWrite.length && /"archived":false/.test(S.restoreWrite[0].body), 'Restore un-archives it on the box ' + JSON.stringify(entry.writes.slice(-3)));

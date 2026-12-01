@@ -512,7 +512,10 @@ window.WizCore.chats = function createChats(H) {
     return LIVE.workGroups([s]).ready.length > 0 && !LIVE.isNew(s) ? ['unread', ...acts] : acts;
   }
   function openRowSheet(wid, sid, nid = '') {
-    const s = nid ? window.WosBell?.item?.(nid) : rowOf(wid, sid), el = track.querySelector(`[data-chats="${wid}"]`); if (!s || !el || (nid && s.archived)) return;
+    // An archived chat older than the list's window is only in the title index (the Archived view draws it from there):
+    // it is made readable by id first, so hold, swipe and the context menu still offer Restore (issues 1998, 2225).
+    const indexed = () => { const r = LIVE.searchRows?.(winAgent(W[owner(wid)]) || '')?.find(x => x && x.id === sid); if (r) LIVE.rememberSearch?.(r); return r ? rowOf(wid, sid) : null; };
+    const s = nid ? window.WosBell?.item?.(nid) : rowOf(wid, sid) || indexed(), el = track.querySelector(`[data-chats="${wid}"]`); if (!s || !el || (nid && s.archived)) return;
     closeRowSheet();
     const trigger = Array.from(el.querySelectorAll(nid ? '[data-chnotif]' : '[data-chopen]')).find(row => (nid ? row.dataset.chnotif : row.dataset.chopen) === (nid || sid)) || null;
     const grp = nid && trigger?.dataset.chnotifGroup ? [s, ...noteSiblings(s)].filter(i => !!i.read === !!s.read).map(i => i.id) : null;
