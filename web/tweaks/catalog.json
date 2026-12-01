@@ -75,7 +75,8 @@
     "wizard/slot-menus",
     "wizard/phone-bar-lit",
     "wizard/store-panel",
-    "wizard/tag-lists"
+    "wizard/tag-lists",
+    "wizard/try-features-menu"
   ],
   "defaults": [],
   "promotedDefaults": [],
@@ -100,6 +101,9 @@
       "wizard/single-agent-names"
     ],
     "wizard/home-widgets": [
+      "wizard/settings-home"
+    ],
+    "wizard/try-features-menu": [
       "wizard/settings-home"
     ]
   }
