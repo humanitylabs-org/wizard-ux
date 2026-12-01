@@ -71,7 +71,9 @@
     "wizard/phone-bottom-tabs",
     "wizard/desktop-keys-refresh",
     "wizard/phone-quiet-push",
+    "wizard/slot-menus",
     "wizard/phone-bar-lit",
+    "wizard/store-panel",
     "wizard/tag-lists"
   ],
   "defaults": [],
