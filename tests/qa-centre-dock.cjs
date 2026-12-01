@@ -5,7 +5,7 @@
 // (no Dock position in Settings, no right-click › Move to…, no drag to an edge, a saved left dock reads as top).
 // Desks keeps its bar. Off: the dials' four dock places exactly as before.
 // Run: QA_PLAYWRIGHT=<playwright> QA_OUT=<dir> node tests/qa-centre-dock.cjs   (QA_WEB=<web> for another build;
-//      QA_ONLY=off|on|desks|slot|mac|narrow; QA_SHOTS=0 for no screenshots)
+//      QA_ONLY=off|on|cm|desks|slot|mac|narrow; QA_SHOTS=0 for no screenshots)
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path');
 const { chromium } = require('../tools/qa-playwright.cjs');
@@ -24,7 +24,7 @@ const apart = (a, b) => a.r <= b.x + 0.5 || b.r <= a.x + 0.5;
 function centred(g, r, what = 'clock') {
   const left = what === 'slot' ? g.slot : g.clock;
   assert.equal(g.deskView, 'chats-messenger', 'the Chats + Messenger view');
-  assert.equal(g.dock, 'top'); assert.equal(g.lPos, 'static', 'the dock is in the top bar');
+  assert.ok(['top', ''].includes(g.dock), 'a top dock (no mark without the dials): ' + g.dock); assert.equal(g.lPos, 'static', 'the dock is in the top bar');
   assert.ok(g.l.y < g.bar.b && g.l.b <= g.bar.b + 1, 'the dock is in the bar: ' + JSON.stringify(g.l));
   r.dockOff = +(g.l.c - (g.bar.x + g.bar.w / 2)).toFixed(2);
   assert.ok(Math.abs(r.dockOff) <= 2, `the dock's centre within 2 px of the bar's centre (${r.dockOff})`);
@@ -54,8 +54,11 @@ async function noDockChoice(page, r) {
   assert.deepEqual(r.dragMark, [false, ''], 'no drag-to-edge');
   assert.equal((await geo(page)).dock, 'top', 'still at the top');
 }
+// The owner switched the dials off himself (Settings): kept in the Look file's chosenOff.
+const dialsOff = () => { if (window !== top || sessionStorage.getItem('qaOff')) return; sessionStorage.setItem('qaOff', '1');
+  const k = 'wos.skin-tweaks.v1', v = JSON.parse(localStorage.getItem(k)); v.chosenOff = ['wizard/desktop-dials']; delete v.mix['wizard/desktop-dials']; localStorage.setItem(k, JSON.stringify(v)); };
 async function run(browser, name, opts, fn) {
-  const { context, page, entry } = await boot(browser, { view: 'classic', ...opts, init: watchDock }); const r = { case: name, width: opts.width || 1440 };
+  const { context, page, entry } = await boot(browser, { view: 'classic', ...opts, init: opts.init || watchDock }); const r = { case: name, width: opts.width || 1440 };
   try { await fn(page, r); } finally { r.errors = entry.errors; r.refused = entry.refused; await context.close(); }
   return r;
 }
@@ -81,6 +84,16 @@ if (require.main === module) (async () => {
       r.reloadSeen = await (async () => { await page.reload(); await page.waitForFunction(() => window.WosExperience?.state.tweaks.length && !window.WosExperience.state.busy); await nap(1200); return page.evaluate(() => window.__docks); })();
       assert.deepEqual(r.reloadSeen, ['top'], 'from then on only ever top, from the first paint (the boot paints top): ' + r.reloadSeen);
       centred(await geo(page), r);
+    }));
+    // The Chats + Messenger view without the dials (the owner switched them off himself; a bundle never overrides
+    // that): no dock choice exists there, and the dock is still centred, the clock top left.
+    if (!only || only === 'cm') report.push(await run(browser, 'cm', { on: false, cm: true, init: dialsOff, more: { ...CENTRE, 'wizard/chats-messenger-view': true } }, async (page, r) => {
+      const g = await geo(page); r.docks = g.docks; r.tweaks = await page.evaluate(() => document.documentElement.dataset.tweaks.split(' ').filter(t => /centre-dock|desktop-dials|chats-messenger/.test(t)));
+      assert.equal(g.docks, null, 'no dials'); assert.ok(!r.tweaks.includes('wizard/desktop-dials'), 'the owner\'s own off stays');
+      centred(g, r);
+      await page.mouse.click(g.l.x + 2, g.l.y + 2, { button: 'right' }); await nap(300);
+      assert.equal(await page.locator('.wos-context-menu [role="menuitem"]').filter({ hasText: /Move to/ }).count(), 0, 'no Move to…');
+      await page.keyboard.press('Escape');
     }));
     // Desks (nothing pinned) keeps its bar: dock left in the bar, clock centred.
     if (!only || only === 'desks') report.push(await run(browser, 'desks', { on: true, more: CENTRE, dials: { dock: 'top', pinned: 'none', on: true } }, async (page, r) => {
