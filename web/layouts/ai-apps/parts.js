@@ -41,6 +41,8 @@ export const ICON = {
   dn: ['M12 5v14', 'm6 13 6 6 6-6'],
   unpin: ['M9 4h6l-1 6 3 3H7l3-3-1-6z', 'M12 13v7', 'M4 4l16 16'],
   hide: ['M6 12h12'],
+  // a padlock: Lock left / Lock right (switch wizard/app-rail, the Apps column's menu)
+  lock: ['M5.5 11h13v9.5h-13z', 'M8.5 11V7.5a3.5 3.5 0 0 1 7 0V11'],
   // Mark done (wizard-ux issue 1317): a plain tick
   markdone: ['M5 12.5l4.5 4.5L19 7.5'],
   // the app panel wider / back to a third (round 7, the Orb desktop's panel)
