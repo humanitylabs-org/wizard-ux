@@ -26,6 +26,7 @@ const page = name => `<!doctype html><html><head><meta name=viewport content="wi
 <li><button class="wz-row"><span class="wz-main"><b>Lunch with Ana, Friday</b><small>Made-up data</small></span></button></li></ul></div>
 <button id="primary" class="wz-fab" style="position:fixed;right:16px;bottom:16px;width:56px;height:56px;border-radius:28px">+</button></main></body></html>`;
 const now = Date.now(), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms));
+const waitFor = async (ok, ms) => { const end = Date.now() + ms; while (!ok() && Date.now() < end) await nap(150); };
 const SAID = 'Add a dentist appointment next Tuesday at nine';
 const row = (id, title, at, preview, extra = {}) => ({ id, title, runtime: 'direct', status: 'completed', updated_at: iso(at), updatedAt: iso(at), last_active: at / 1000, message_count: 2, messageCount: 2, preview, ...extra });
 const BASE = [row('qa-chat-1', 'Weekend plans', now - 20 * 6e4, 'A walk by the river.')];
@@ -92,6 +93,11 @@ async function context(b, { skin, on, entry, phone = true, extra = [] }) {
   });
   return ctx;
 }
+// A floating panel with text must be fully opaque: its own background colour has no alpha below 1, or it has an
+// opaque colour under a gradient (the raised tint over the base).
+const opaque = (p, sel) => p.evaluate(sel => { const e = document.querySelector(sel); if (!e) return null; const cs = getComputedStyle(e), c = cs.backgroundColor;
+  const alpha = v => { const m = /\/\s*([\d.]+)\s*\)|rgba\([^)]*,\s*([\d.]+)\s*\)/.exec(v); return m ? +(m[1] ?? m[2]) : v === 'transparent' ? 0 : 1; };
+  return { bg: c, image: cs.backgroundImage.slice(0, 80), ok: alpha(c) >= 0.999 }; }, sel);
 const shot = async (p, name) => { if (out) await p.screenshot({ path: path.join(out, name + '.png') }); };
 async function shellPage(ctx) {
   const p = await ctx.newPage(), errors = []; p.on('pageerror', e => errors.push(String(e)));
@@ -107,11 +113,13 @@ async function openApp(p, app) {
   await nap(1500);
 }
 // Tap the orb, about 1.6 s of the fake microphone, tap again to send.
-async function orbTake(p) {
+async function orbTake(p, entry) {
+  const n = entry ? entry.created.length + entry.routes.length : 0;
   await p.locator('#orbWrap').tap();
-  await nap(1700);
+  await nap(2200);
   await p.locator('#orbWrap').tap();
-  await nap(2500);
+  if (entry) await waitFor(() => entry.created.length + entry.routes.length > n, 12000);
+  await nap(1500);
 }
 async function baseline(b) {
   for (const skin of (process.env.QA_SKINS || 'nebula').split(',')) {
@@ -120,7 +128,7 @@ async function baseline(b) {
     const { p, errors } = await shellPage(ctx);
     await openApp(p, CAL); await shot(p, `baseline-${skin}-app`);
     const head = await p.evaluate(() => [...document.querySelectorAll('.win.app-frame > .wbar [data-wact], .win.app-frame > .wbar [data-tool]')].map(b => b.dataset.wact || b.dataset.tool));
-    await orbTake(p); await shot(p, `baseline-${skin}-after-tap`);
+    await orbTake(p, entry); await shot(p, `baseline-${skin}-after-tap`);
     console.log(JSON.stringify({ skin, headerButtons: head, routes: entry.routes.map(r => ({ accept_dump: r.accept_dump, text: r.text })), created: entry.created.map(c => c.id), runs: entry.runs.length, errors }, null, 1));
     await ctx.close();
   }
@@ -150,6 +158,8 @@ async function full(b) {
     await openApp(p, CAL);
     r.tip = await p.evaluate(() => document.querySelector('.wapp-chats-tip')?.textContent || '');
     assert.match(r.tip, /Swipe in from the right edge for Calendar/, `${skin}: first open shows the swipe tip`);
+    r.tipLook = await opaque(p, '.wapp-chats-tip');
+    assert.ok(r.tipLook?.ok, `${skin}: the tip is opaque ${JSON.stringify(r.tipLook)}`);
     await shot(p, `${skin}-1-calendar-tip`);
     // 4. The chats button in the header's rightmost slot, a 44 px target; the right edge strip.
     const bar = await rect(p, '.win.app-frame > .wbar'), btn = await rect(p, '.win.app-frame > .wbar > [data-wact="appchats"]');
@@ -162,7 +172,8 @@ async function full(b) {
     await p.locator('#orbWrap').tap(); await nap(900);
     r.listening = await p.evaluate(() => document.getElementById('voiceDestination')?.textContent || '');
     assert.match(r.listening, /To Calendar/, `${skin}: while recording the orb says it goes to Calendar (${r.listening})`);
-    await nap(800); await p.locator('#orbWrap').tap(); await nap(3000);
+    await nap(1400); await p.locator('#orbWrap').tap();
+    await waitFor(() => entry.created.length >= 1, 12000);
     assert.equal(entry.routes.filter(x => x.accept_dump).length, 0, `${skin}: an app's take is never offered as a background task`);
     assert.equal(entry.created.length, 1, `${skin}: one new chat`);
     const calSid = entry.created[0].id; r.calSid = calSid;
@@ -213,11 +224,13 @@ async function full(b) {
       assert.ok(t, `${skin}: the long press offers ${target} (${offered})`);
       for (let i = 1; i <= 8; i++) { await c.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: pt(ox + (t.x - ox) * i / 8, oy + (t.y - oy) * i / 8) }); await nap(20); }
       if (shotName) await shot(p, shotName);
+      const look = await opaque(p, '.wapp-route');
+      assert.ok(look?.ok, `${skin}: the long-press sheet is opaque ${JSON.stringify(look)}`);
       await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await c.detach();
       await nap(900);
       const listening = await p.evaluate(() => document.getElementById('voiceDestination')?.textContent || '');
       entry.said = said; const n = entry.created.length;
-      await nap(900); await p.locator('#orbWrap').tap(); await nap(3000);
+      await nap(1400); await p.locator('#orbWrap').tap(); await waitFor(() => entry.created.length > n, 12000); await nap(2500); // the orb is idle again
       assert.equal(entry.created.length, n + 1, `${skin}: the ${target} take made a new chat (${listening})`);
       return { offered, listening, made: entry.created[n] };
     };
@@ -248,7 +261,7 @@ async function full(b) {
     entry.said = 'Make a shopping list note';
     await openApp(p, NOTES);
     const before = entry.created.length;
-    await orbTake(p);
+    await orbTake(p, entry);
     const notesSid = entry.created[before]?.id; r.notesSid = notesSid;
     assert.ok(notesSid && (await tags(p))[notesSid]?.app === NOTES.id, `${skin}: Notes' take is Notes' chat`);
     await p.evaluate(() => window.WizLive.refresh()); await nap(1200);
@@ -287,7 +300,7 @@ async function full(b) {
     await shot(q, `${skin}-8-standalone`);
     await q.locator('#singleApp > .wapp-orb').tap(); await nap(1800);
     r.standaloneState = await q.evaluate(() => document.querySelector('#singleApp > .wapp-orb')?.dataset.state);
-    await q.locator('#singleApp > .wapp-orb').tap(); await nap(4000);
+    await q.locator('#singleApp > .wapp-orb').tap(); await waitFor(() => e2.created.length > 0, 12000); await nap(1500);
     r.standaloneCreated = e2.created.map(x => x.id);
     assert.equal(e2.created.length, 1, `${skin}: the standalone orb's take made a new chat (${r.standaloneState})`);
     assert.equal((await tags(q))[e2.created[0].id]?.app, CAL.id, `${skin}: it is Calendar's chat`);
@@ -303,7 +316,7 @@ async function full(b) {
   await openApp(p3, CAL);
   report.off = { button: !!(await rect(p3, '[data-wact="appchats"]')), edge: await p3.evaluate(() => !!document.querySelector('[data-app-chats-edge]')), tip: await p3.evaluate(() => !!document.querySelector('.wapp-chats-tip')) };
   await shot(p3, 'off-calendar');
-  await orbTake(p3);
+  await orbTake(p3, e3);
   report.off.acceptDump = e3.routes.some(x => x.accept_dump === true); report.off.tags = Object.keys(await tags(p3)).length;
   assert.deepEqual(report.off, { button: false, edge: false, tip: false, acceptDump: true, tags: 0 }, 'switch off: as before');
   assert.deepEqual(err3, []);
