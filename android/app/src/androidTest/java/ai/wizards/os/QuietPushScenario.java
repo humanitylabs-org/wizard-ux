@@ -30,7 +30,7 @@ import static org.junit.Assert.*;
  *     the separate Messenger Unread line (7490): two lines.
  *  2. Switch on, 3 unread: one line, the Messenger Unread one, and it is the push service's foreground notification
  *     (so the line to the box, and instant delivery on a locked phone, stays up).
- *  3. Switch on, nothing unread: still one line, with no title and no text, on the minimised silent channel; the
+ *  3. Switch on, nothing unread: still one line, with no title and no text, on the Ready line's silent channel; the
  *     service still runs (a zero never cancels it).
  *  4. Switch off again: back to exactly step 1's "Ready" line; no stale Unread line.
  * Logs a 412 px wide picture of the opened shade for steps 1 to 3 (tag QuietPushShot, base64 PNG in chunks).
@@ -79,7 +79,10 @@ final class QuietPushScenario {
             assertNull("no title", title(b));
             assertNull("no text", text(b));
             assertTrue("the service still holds it", fgs(b));
-            assertEquals("minimised silent channel", NotificationManager.IMPORTANCE_MIN, nm.getNotificationChannel(b.getNotification().getChannelId()).getImportance());
+            // The Ready line's own silent channel (Android lifts a foreground service's MIN channel to LOW: it stays
+            // in Silent, with no sound and no status-bar icon).
+            assertEquals("the Ready line's silent channel", "wizard-push", b.getNotification().getChannelId());
+            assertTrue("silent", nm.getNotificationChannel("wizard-push").getImportance() <= NotificationManager.IMPORTANCE_LOW);
             Log.i(TAG, "on, 0 unread: " + describe(bare));
             shot(device, "on-bare");
 
