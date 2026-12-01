@@ -20,10 +20,11 @@ export function sizesPart({ aadVars, api, COLS, el, FLIP_MS, host, paneWins, pla
     const tabs = clampTo(aadVars.sized.tabs ?? COLS.tabs, SIZE_LIMITS.tabs[0], Math.min(SIZE_LIMITS.tabs[1], W * .25));
     /* The owner's sidebar width wins at every window width (wizard-ux issue 2243, James: "don't force the user to use
      * your default if they can't read their chat list at that width"): no fraction-of-window cap, only a floor for what
-     * sits beside it: the chat keeps SIDE_ROOM px, plus the open-apps column (none when it is the bottom app bar) and
-     * the app panel's own minimum while one shows beside the chat. */
+     * sits beside it: the main area keeps SIDE_ROOM px, plus the open-apps column (none when it is the bottom app bar);
+     * while the app panel shows, its own minimum and the chat's minimum beside it (core/pane-layout.js chatMin). */
     const dockBeside = root.dataset.aadTabs === 'bar' ? 0 : root.dataset.aadTabs === 'rail' ? COLS.tabsRail : tabs;
-    const hi = Math.round(Math.max(SIZE_LIMITS.side[0], W - dockBeside - (root.dataset.aadSplit ? SIZE_LIMITS.app[0] : 0) - SIDE_ROOM));
+    const beside = root.dataset.aadSplit ? SIZE_LIMITS.app[0] + (root.dataset.aadChat ? Math.min(Math.max(W * .30, 360), 480) : 0) : 0;
+    const hi = Math.round(Math.max(SIZE_LIMITS.side[0], W - dockBeside - Math.max(SIDE_ROOM, beside)));
     const side = clampTo(aadVars.sized.side ?? SIDE, SIZE_LIMITS.side[0], hi);
     const sideNow = root.dataset.aadSide === 'open' ? side : RAIL, tabsNow = root.dataset.aadTabs === 'rail' ? COLS.tabsRail : tabs;
     const appHi = Math.min(SIZE_LIMITS.app[1], W - sideNow - tabsNow - 320);

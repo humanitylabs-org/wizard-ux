@@ -95,6 +95,14 @@ const rows = Array.from({ length: 12 }, (_, i) => { const age = 600 * (i + 1); r
         if (sw.grip) { await drag(sw.grip, -100); const sw2 = await state(); check('1440 swapped: dragging left widens the list', () => assert.ok(sw2.sideW >= sw.sideW + 90, `${sw2.sideW} vs ${sw.sideW}`)); }
         await p.evaluate(() => WizCore.panes.set({ side: 'start', dock: { edge: 'end' } })); await settle();
         await drag((await state()).grip, wide.sideW - (await state()).sideW);
+        // an app beside the chat (Codex review): a far drag still leaves the app panel its 360 px and the chat its pane-layout minimum
+        await p.evaluate(() => __wux.openApp(WizCore.apps('desktop').APP['app-store'])); await p.waitForFunction(() => document.documentElement.hasAttribute('data-aad-split') && document.documentElement.hasAttribute('data-aad-chat')); await settle();
+        await drag((await state()).grip, 900);
+        const ab = await p.locator('#stage > .wsp[data-aad-role="app"]').boundingBox(), cb = await p.locator('#stage > .wsp[data-aad-role="chat"]').boundingBox(), withApp = await state();
+        report.cases.push({ skin, withApp, app: ab, chat: cb });
+        check('1440 with an app beside the chat: a far drag leaves the app 360 px and the chat 432 px', () => { assert.ok(ab && ab.width >= 358, `app ${ab?.width}`); assert.ok(cb && cb.width >= 430, `chat ${cb?.width}`); });
+        await p.evaluate(() => document.querySelector('.aad-ptop .aad-px, .aad-ptop [aria-label^="Hide"]')?.click()); await p.waitForFunction(() => !document.documentElement.hasAttribute('data-aad-split')); await settle();
+        await drag((await state()).grip, wide.sideW - (await state()).sideW);
         await p.setViewportSize({ width: 960, height: 900 }); await settle();
         const half = await state();
         check('960: the width chosen on the wide window is kept', () => assert.ok(Math.abs(half.sideW - wide.sideW) <= 2, `${half.sideW} vs ${wide.sideW}`));
