@@ -1,18 +1,20 @@
 'use strict';
-// Chat tabs at the bottom (wizard-ux issue 2220, switch wizard/phone-bottom-tabs, off by default) in a real browser on a
-// disposable synthetic box (every write is refused or answered by the fixture) with the real Messenger framed in the
-// shell (its static/ from a wizard-messenger checkout, QA_MESSENGER=<checkout>; its API is synthetic). Phone 412x915.
-// QA_SWITCH=on: 1. AI chats draws Inbox · Sent · Tags (word plus count) in ONE slim row (<= 48 px) whose bottom touches
-// the top of the bottom bar; the tab in front wears the capsule (accent, bold, an accent ring and fill), the others are
-// muted; no tab is left at the top, which keeps only Catch me up, search and filter; the list gets the space. A tap on
-// Sent moves the capsule and opens Sent (same view as before), Inbox brings it back. 3. the bar is still exactly five
-// items (Home · AI/Chats · orb · Humans/Messenger · Apps) with no tab inside it; an open chat shows no tab row, nor does
-// Human chats (another app). 4. no ring around the orb (.orb-ring not drawn), the halo and the orb canvas still drawn.
-// Then the switch flipped off live: today's tabs and the ring come back.
-// QA_SWITCH=off: no bottom row; the tabs where they are today; the ring drawn.
-// QA_ALSO=a,b: other switches on beside it (e.g. wizard/phone-chat-bar,wizard/phone-bar-capsule,wizard/top-tabs).
-// Usage: QA_PLAYWRIGHT=<module> QA_MESSENGER=<wizard-messenger checkout> [QA_SWITCH=on|off] [QA_ALSO=a,b] [QA_WEB=<web dir>]
-//        [QA_OUT=dir] node tests/qa-phone-bottom-tabs.cjs
+// Chat tabs at the bottom (wizard-ux issues 2220 and 2247, switch wizard/phone-bottom-tabs, off by default) in a real
+// browser on a disposable synthetic box (every write is refused or answered by the fixture) with the real Messenger
+// framed in the shell (its static/ from a wizard-messenger checkout, QA_MESSENGER=<checkout>; its API is synthetic).
+// Phone QA_W x 915 (default 412). Miguel (2247): "It's supposed to be literally the exact same thing just at the bottom".
+// QA_SWITCH=on: the switch-off top menu is recorded first (flipped off live), then with the switch on:
+//   1. the very same menu (same items in the same order, same classes, sizes, colours, counts; its pixels equal to the
+//      switch-off top menu) sits at the bottom, its bottom touching the top of the bottom bar; no restyled tab row;
+//   2. nothing of it at the top: the list's first row is a chat;
+//   3. taps on Sent / Tags / Inbox in the moved menu switch views and the menu stays at the bottom; an open chat and
+//      Human chats (another app) draw no shell menu at the bottom; Back returns to the list with it;
+//   4. no ring around the orb (the orb and halo stay); the bar keeps its five items.
+//   Then the switch flipped off live: the menu back at the top, pixel-equal to before, the ring back.
+// QA_SWITCH=off: the menu at the top, nothing at the bottom, the ring drawn.
+// QA_ALSO=a,b: other switches on beside it (e.g. wizard/ai-chats, wizard/phone-chat-bar, wizard/top-tabs).
+// Usage: QA_PLAYWRIGHT=<module> QA_MESSENGER=<wizard-messenger checkout> [QA_SWITCH=on|off] [QA_ALSO=a,b] [QA_W=390]
+//        [QA_WEB=<web dir>] [QA_OUT=dir] node tests/qa-phone-bottom-tabs.cjs
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
 const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
@@ -22,7 +24,7 @@ const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_O
 const msgRoot = path.resolve(process.env.QA_MESSENGER || path.join(repo, '..', 'wizard-messenger'), 'static');
 if (!fs.existsSync(path.join(msgRoot, 'unified.js'))) { console.error('QA_MESSENGER must point at a wizard-messenger checkout (no ' + msgRoot + ')'); process.exit(2); }
 const SWITCH = process.env.QA_SWITCH !== 'off', ID = 'wizard/phone-bottom-tabs';
-const ALSO = (process.env.QA_ALSO || '').split(',').filter(Boolean);
+const ALSO = (process.env.QA_ALSO || '').split(',').filter(Boolean), TAG = (ALSO.length ? '-' + ALSO.map(a => a.split('/').pop()).join('+') : '') + '-' + (process.env.QA_W || 412);
 fs.mkdirSync(out, { recursive: true });
 const now = Date.now(), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms)), M = 60e3, D = 864e5;
 const CHANNELS = [{ id: 'trip', agent: 'hermes', name: '✈️ Trip', order: 1, createdAt: iso(now - 8e8), archived: false, pinned: false }];
@@ -45,7 +47,7 @@ const report = { origin, web, messenger: msgRoot, switch: SWITCH, steps: {} };
 (async () => {
   const browser = await chromium.launch();
   const entry = { errors: [], refused: [] };
-  const context = await browser.newContext({ viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true, serviceWorkers: 'block', userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' });
+  const context = await browser.newContext({ viewport: { width: +(process.env.QA_W || 412), height: 915 }, isMobile: true, hasTouch: true, serviceWorkers: 'block', userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' });
   let page;
   try {
     await context.routeWebSocket('**/*', w => w.close());
@@ -114,83 +116,132 @@ const report = { origin, web, messenger: msgRoot, switch: SWITCH, steps: {} };
     await page.goto(origin + prefix + 'index.html?phone');
     await page.waitForFunction(() => window.__wos && !window.WosWelcome?.active && window.WosExperience?.state.tweaks.length && !window.WosExperience.state.busy && window.WizCore?.phoneSections);
     await page.addStyleTag({ content: '#wosWelcome{display:none!important}' });
-    const shot = async name => { await page.evaluate(() => document.fonts.ready); await nap(300); await page.screenshot({ path: path.join(out, `${SWITCH ? 'on' : 'off'}${ALSO.length ? '-also' : ''}-${name}.png`) }); };
+    const shot = async name => { await page.evaluate(() => document.fonts.ready); await nap(300); await page.screenshot({ path: path.join(out, `${SWITCH ? 'on' : 'off'}${TAG}-${name}.png`) }); };
     // On screen: drawn, and inside the viewport (a section's desk slides sideways out of it).
     const seen = n => { if (!n || !n.getClientRects().length || getComputedStyle(n).visibility === 'hidden') return false; const r = n.getBoundingClientRect(); return r.width > 0 && r.right > 0 && r.left < innerWidth; };
     const look = () => page.evaluate(seenSrc => {
       const seen = eval(seenSrc), box = n => { const r = n.getBoundingClientRect(); return { l: Math.round(r.left), r: Math.round(r.right), t: Math.round(r.top), b: Math.round(r.bottom), h: Math.round(r.height), w: Math.round(r.width) }; };
-      const p = document.createElement('i'); p.style.color = 'var(--wz-accent, var(--violet-2))'; document.body.append(p); const accent = getComputedStyle(p).color; p.remove();
       const dock = document.querySelector('#dock'), ring = document.querySelector('#orbWrap .orb-ring');
-      const rows = [...document.querySelectorAll('.ch-btabs')].filter(seen);
-      const row = rows[0];
-      const tabs = row ? [...row.querySelectorAll('[data-chtab]')].filter(seen).map(b => { const cs = getComputedStyle(b); return { k: b.dataset.chtab, text: b.textContent.trim(), on: b.getAttribute('aria-selected') === 'true', weight: +cs.fontWeight, color: cs.color, bg: cs.backgroundImage !== 'none' || cs.backgroundColor !== 'rgba(0, 0, 0, 0)', ring: cs.boxShadow !== 'none', ...box(b) }; }) : [];
-      const topTabs = [...document.querySelectorAll('.ch-list [data-chtab]')].filter(n => seen(n) && !n.closest('.ch-btabs')).map(n => n.dataset.chtab);
-      const aic = [...document.querySelectorAll('.ch-list > .ch-aic')].find(seen);
-      const tiles = [...dock.querySelectorAll('.sec-tile, #orbWrap')].filter(seen).map(n => n.dataset.sec || n.id);
-      const scroll = [...document.querySelectorAll('.ch-list .ch-scroll')].find(seen);
-      return { accent, rows: rows.length, row: row ? box(row) : null, tabs, topTabs, aic: aic ? { ...box(aic), ctl: [...aic.querySelectorAll('button')].filter(seen).map(b => (b.getAttribute('aria-label') || b.textContent).trim()) } : null,
-        dock: box(dock), tiles, inDock: !!dock.querySelector('[data-chtab]'), ring: ring ? seen(ring) && getComputedStyle(ring).display !== 'none' : false,
-        orb: seen(document.querySelector('#orb')), halo: !!document.querySelector('#orbWrap .orb-halo') && getComputedStyle(document.querySelector('#orbWrap .orb-halo')).display !== 'none', scroll: scroll ? box(scroll) : null,
+      const list = [...document.querySelectorAll('.ch-list')].find(seen);
+      const menu = list ? [...list.children].find(n => n.dataset.morphKey === 'tbar' && seen(n)) : null;
+      const scroll = list?.querySelector(':scope > .ch-scroll');
+      const kids = list ? [...list.children].filter(seen) : [];
+      const idx = n => kids.indexOf(n);
+      // The menu's items, in order, with the look a person sees.
+      const items = menu ? [...menu.querySelectorAll('button, h2')].filter(seen).map(b => { const cs = getComputedStyle(b), r = box(b);
+        return { cls: b.className, k: b.dataset.chtab || b.getAttribute('aria-label') || b.textContent.trim(), text: b.textContent.trim(), sel: b.getAttribute('aria-selected'), w: r.w, h: r.h, l: r.l,
+          font: cs.font, color: cs.color, bg: cs.backgroundColor + cs.backgroundImage, border: cs.border, radius: cs.borderRadius, shadow: cs.boxShadow }; }) : [];
+      const firstRow = list?.querySelector('.ch-scroll [data-chopen]');
+      // The list's last row in the flow (the moved menu's last part with the switch on): not the floating New chat button.
+      const flow = kids.filter(n => !/^(absolute|fixed)$/.test(getComputedStyle(n).position));
+      const last = flow.at(-1);
+      return { rows: document.querySelectorAll('.ch-btabs').length, menu: menu ? { ...box(menu), cls: menu.className, html: menu.outerHTML.length, bg: getComputedStyle(menu).backgroundColor, border: getComputedStyle(menu).borderBottom + '|' + getComputedStyle(menu).borderTop } : null,
+        menuAfterScroll: !!(menu && scroll && idx(menu) > idx(scroll)), last: last ? { ...box(last), cls: last.className } : null, items, scroll: scroll ? box(scroll) : null, firstRow: firstRow && seen(firstRow) ? box(firstRow) : null,
+        dock: box(dock), tiles: [...dock.querySelectorAll('.sec-tile, #orbWrap')].filter(seen).map(n => n.dataset.sec || n.id), inDock: !!dock.querySelector('[data-chtab]'),
+        ring: ring ? seen(ring) && getComputedStyle(ring).display !== 'none' : false, orb: seen(document.querySelector('#orb')),
+        halo: !!document.querySelector('#orbWrap .orb-halo') && getComputedStyle(document.querySelector('#orbWrap .orb-halo')).display !== 'none',
+        fab: (() => { const f = list?.querySelector(':scope > .ch-fab'); return f && seen(f) ? box(f) : null; })(),
         thread: [...document.querySelectorAll('.ch-thread')].some(seen), sec: window.WizCore.phoneSections.current() };
     }, seen.toString());
+    // The menu's own pixels: the row is see-through, so the orb's glow under the bar would show through it at the bottom
+    // (the shell's backdrop, not the menu); it is hidden for the two shots only.
+    const menuPng = async () => {
+      const tag = await page.addStyleTag({ content: '#orbWrap, #orbWrap *, .orb-halo { visibility: hidden !important; } body, #device, .device, .win, .ch-list { background-image: none !important; }' }); await nap(200);
+      try { return await page.locator('.ch-list > [data-morph-key="tbar"]').filter({ visible: true }).first().screenshot({ animations: 'disabled' }); }
+      finally { await tag.evaluate(n => n.remove()); }
+    };
+    // Pixel compare in the page (canvas): the largest channel difference and how many pixels differ by more than 32
+    // (the see-through row shows the skin's starfield behind it, which twinkles by a few levels; any text, icon, count,
+    // colour or position change is far above that).
+    const pixDiff = (a, b) => page.evaluate(async ([a, b]) => {
+      const load = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = 'data:image/png;base64,' + src; });
+      const [x, y] = await Promise.all([load(a), load(b)]);
+      if (x.width !== y.width || x.height !== y.height) return { size: [x.width, x.height, y.width, y.height], max: 255, over: x.width * x.height };
+      const data = img => { const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const g = c.getContext('2d'); g.drawImage(img, 0, 0); return g.getImageData(0, 0, c.width, c.height).data; };
+      const p = data(x), q = data(y); let max = 0, over = 0;
+      for (let i = 0; i < p.length; i += 4) { const d = Math.max(Math.abs(p[i] - q[i]), Math.abs(p[i + 1] - q[i + 1]), Math.abs(p[i + 2] - q[i + 2])); if (d > max) max = d; if (d > 32) over++; }
+      return { max, over };
+    }, [a.toString('base64'), b.toString('base64')]);
+    const same = (a, b) => { const k = x => x.items.map(({ l, ...i }) => i); return JSON.stringify(k(a)) === JSON.stringify(k(b)) && a.menu.h === b.menu.h && a.menu.w === b.menu.w && a.menu.cls === b.menu.cls && a.menu.bg === b.menu.bg && a.menu.border === b.menu.border; };
     const tap = async sec => { await page.locator(`#dock .sec-tile[data-sec="${sec}"]`).click(); await nap(1200); };
+    const flip = async () => { await page.evaluate(id => window.WosExperience.toggle(id), ID); await nap(1500); };
     await tap('chats');
     await page.locator('.ch-list [data-chopen="qa-new"]').filter({ visible: true }).first().waitFor({ timeout: 15000 }); await nap(800);
-    const A = report.steps.ai = await look(); await shot('1-ai');
     if (!SWITCH) {
-      assert.equal(A.rows, 0, 'off: no bottom tab row ' + JSON.stringify(A));
+      const A = report.steps.ai = await look(); await shot('1-ai');
+      assert.equal(A.rows, 0, 'off: no restyled bottom row ' + JSON.stringify(A));
+      assert.ok(A.menu && !A.menuAfterScroll && A.menu.t < A.scroll.t, 'off: the menu at the top as today ' + JSON.stringify(A.menu));
       assert.ok(A.ring, 'off: the ring around the orb is drawn as today');
-      if (ALSO.includes('wizard/top-tabs')) assert.deepEqual(A.topTabs, ['inbox', 'sent', 'tags'], 'off: the tabs at the top as today ' + JSON.stringify(A.topTabs));
     } else {
-      // 1. One slim row right above the bar, word plus count, the tab in front in the capsule.
-      assert.equal(A.rows, 1, '1. one bottom tab row ' + JSON.stringify(A));
-      assert.ok(A.row.h <= 48, '1. slim ' + JSON.stringify(A.row));
-      assert.ok(Math.abs(A.row.b - A.dock.t) <= 2, '1. directly above the bottom bar ' + JSON.stringify({ row: A.row, dock: A.dock }));
-      assert.deepEqual(A.tabs.map(t => t.k), ['inbox', 'sent', 'tags'], '1. Inbox · Sent · Tags ' + JSON.stringify(A.tabs));
-      assert.match(A.tabs[0].text, /^Inbox\s*\d+$/, '1. Inbox with its count ' + JSON.stringify(A.tabs[0]));
-      const on = A.tabs.find(t => t.on), off = A.tabs.filter(t => !t.on);
-      assert.ok(on?.k === 'inbox' && on.weight >= 700 && on.color === A.accent && on.bg && on.ring, '1. Inbox in the capsule ' + JSON.stringify({ on, accent: A.accent }));
-      assert.ok(off.every(t => !t.bg && t.weight < 700 && t.color !== A.accent), '1. the others muted ' + JSON.stringify(off));
-      assert.deepEqual(A.topTabs, [], '1. no tab left at the top ' + JSON.stringify(A.topTabs));
-      if (A.aic) assert.ok(!A.aic.ctl.some(c => /^(Inbox|Sent|Tags)/.test(c)), '1. the top keeps only its controls ' + JSON.stringify(A.aic));
-      assert.ok(A.scroll && A.scroll.b <= A.row.t + 1, '1. the list ends at the row ' + JSON.stringify({ scroll: A.scroll, row: A.row }));
-      // 3. The bar stays five items, no tab inside it.
-      assert.ok(!A.inDock, '3. no tab inside the bar');
-      assert.equal(A.tiles.length, 5, '3. five items in the bar ' + JSON.stringify(A.tiles));
-      // 4. No ring around the orb; the orb and its halo stay.
+      // The switch-off top menu, for the comparison (flipped off live, then on again).
+      await flip();
+      const O0 = report.steps.offTop = await look(); const offPng = await menuPng(); fs.writeFileSync(path.join(out, `menu-off${TAG}.png`), offPng);
+      assert.ok(O0.menu && !O0.menuAfterScroll, 'reference: the menu at the top with the switch off ' + JSON.stringify(O0.menu));
+      await flip();
+      const A = report.steps.ai = await look(); await shot('1-ai');
+      const onPng = await menuPng(); fs.writeFileSync(path.join(out, `menu-on${TAG}.png`), onPng);
+      // 1. The same menu, at the bottom, right above the bar.
+      assert.equal(A.rows, 0, '1. no restyled tab row ' + JSON.stringify(A));
+      assert.ok(A.menu && A.menuAfterScroll, '1. the menu is drawn after the list rows ' + JSON.stringify(A.menu));
+      assert.ok(Math.abs(A.last.b - A.dock.t) <= 2 && A.menu.t >= A.scroll.b - 1, '1. directly above the bottom bar ' + JSON.stringify({ menu: A.menu, last: A.last, dock: A.dock }));
+      assert.ok(same(O0, A), '1. the same items, order, classes, sizes and colours as the switch-off top menu ' + JSON.stringify({ off: O0.items, on: A.items, offMenu: O0.menu, onMenu: A.menu }));
+      const D = report.steps.pixels = await pixDiff(offPng, onPng);
+      assert.equal(D.over, 0, '1. the bottom menu is pixel-identical to the switch-off top menu ' + JSON.stringify(D));
+      // 2. Nothing of it at the top: the first chat row starts where the list starts.
+      assert.ok(A.scroll.t < O0.scroll.t && A.scroll.b <= A.menu.t + 1, '2. nothing at the top, the list ends at the menu ' + JSON.stringify({ off: O0.scroll, on: A.scroll, menu: A.menu }));
+      assert.ok(!A.fab || A.fab.b <= A.menu.t, '2. the New chat button sits over the menu, not on it ' + JSON.stringify({ fab: A.fab, menu: A.menu }));
+      // 4. The bar stays five items; no ring around the orb.
+      assert.ok(!A.inDock && A.tiles.length === 5, '4. five items in the bar, no tab inside it ' + JSON.stringify(A.tiles));
       assert.ok(!A.ring && A.orb && A.halo, '4. no ring, the orb and its halo stay ' + JSON.stringify({ ring: A.ring, orb: A.orb, halo: A.halo }));
-      // A tap on Sent moves the capsule and opens Sent; Inbox brings it back.
-      await page.locator('.ch-btabs [data-chtab="sent"]').click(); await nap(900);
-      const S = report.steps.sent = await look(); await shot('2-sent');
-      assert.ok(S.rows === 1 && S.tabs.find(t => t.on)?.k === 'sent' && Math.abs(S.row.b - S.dock.t) <= 2, 'Sent: the capsule moves, the row stays put ' + JSON.stringify(S));
-      await page.locator('.ch-btabs [data-chtab="tags"]').click(); await nap(900);
-      const G = report.steps.tags = await look(); await shot('3-tags');
-      assert.ok(G.rows === 1 && G.tabs.find(t => t.on)?.k === 'tags', 'Tags: the capsule moves ' + JSON.stringify(G.tabs));
-      await page.locator('.ch-btabs [data-chtab="inbox"]').click(); await nap(900);
-      // 3. An open chat shows no tab row.
+      // 3. Taps in the moved menu switch views; it stays at the bottom.
+      const tabs = A.items.filter(i => /^(inbox|sent|tags)$/.test(i.k)).map(i => i.k);
+      for (const k of ['sent', 'tags', 'inbox'].filter(k => tabs.includes(k))) {
+        await page.locator(`.ch-list > [data-morph-key="tbar"] [data-chtab="${k}"]`).filter({ visible: true }).first().click(); await nap(900);
+        const S = report.steps[k] = await look(); await shot('2-' + k);
+        assert.ok(S.menu && S.menuAfterScroll && Math.abs(S.last.b - S.dock.t) <= 2 && S.items.find(i => i.k === k)?.sel === 'true', `3. ${k}: opens, the menu stays at the bottom ` + JSON.stringify(S));
+      }
+      // 3. Search and filter from the moved menu: the field opens with the menu at the bottom, the filter menu opens.
+      if (A.items.some(i => i.k === 'Search chats')) {
+        await page.locator('.ch-list > [data-morph-key="tbar"] [data-chtbsearch]').filter({ visible: true }).first().click(); await nap(900);
+        const Q = report.steps.search = await page.evaluate(() => { const i = [...document.querySelectorAll('.ch-list [data-chsearch]')].find(n => n.getClientRects().length), d = document.querySelector('#dock').getBoundingClientRect(), s = document.querySelector('.ch-list .ch-scroll').getBoundingClientRect();
+          if (!i) return null; const r = i.getBoundingClientRect(); return { t: Math.round(r.top), b: Math.round(r.bottom), dockT: Math.round(d.top), scrollB: Math.round(s.bottom), focus: document.activeElement === i }; });
+        await shot('2-search');
+        assert.ok(Q && Q.t >= Q.scrollB - 1 && Q.b <= Q.dockT + 1, '3. the search field opens down with the menu, above the bar ' + JSON.stringify(Q));
+        await page.locator('.ch-list > [data-morph-key="tbar"] [data-chtbsearch]').filter({ visible: true }).first().click(); await nap(900);
+      }
+      if (A.items.some(i => i.k === 'Filter and sort')) {
+        await page.locator('.ch-list > [data-morph-key="tbar"] [data-chfbtn]').filter({ visible: true }).first().click(); await nap(900);
+        const sheet = await page.locator('.ch-list [data-chfsheet] .ch-fcard').filter({ visible: true }).count(); await shot('2-filter');
+        assert.ok(sheet === 1, '3. the filter menu opens from the moved menu');
+        await page.locator('.ch-list > [data-morph-key="tbar"] [data-chfbtn]').filter({ visible: true }).first().click({ force: true }).catch(() => {}); await nap(900);
+        await page.evaluate(() => { const c = document.querySelector('.ch-list [data-chfsheet]'); if (c) c.click(); }); await nap(600);
+      }
+      // 3. An open chat draws no list menu.
       await page.locator('.ch-list [data-chopen="qa-new"]').filter({ visible: true }).first().click(); await nap(1500);
-      const T = report.steps.thread = await look(); await shot('4-thread');
-      assert.ok(T.thread && T.rows === 0, '3. an open chat shows no tab row ' + JSON.stringify({ thread: T.thread, rows: T.rows, row: T.row }));
+      const T = report.steps.thread = await look(); await shot('3-thread');
+      assert.ok(T.thread && !T.menu, '3. an open chat shows no list menu ' + JSON.stringify({ thread: T.thread, menu: T.menu }));
       await page.evaluate(() => __wos.onBack()); await nap(900);
       const B = await look();
-      assert.ok(!B.thread && B.rows === 1 && B.sec === 'chats', 'Back returns to the list with its row ' + JSON.stringify(B));
-      // 3. Another app (Human chats in Messenger) draws no shell tab row.
+      assert.ok(!B.thread && B.menu && B.menuAfterScroll && B.sec === 'chats', '3. Back returns to the list with its menu at the bottom ' + JSON.stringify(B));
+      // 3. Another app (Human chats in Messenger) draws no shell menu.
       await tap('slot');
       await page.frameLocator('.desk iframe').first().locator('.u-person', { hasText: 'Ana Silva' }).first().waitFor({ timeout: 20000 }); await nap(1200);
-      const H = report.steps.humans = await look(); await shot('5-humans');
-      assert.equal(H.rows, 0, '3. no shell tab row over another app ' + JSON.stringify(H));
+      const H = report.steps.humans = await look(); await shot('4-humans');
+      assert.ok(!H.menu && H.rows === 0, '3. no shell menu over another app ' + JSON.stringify(H));
       assert.ok(!H.ring, '4. no ring on Humans either');
       await tap('chats');
-      // Off, live: the tabs and the ring come back.
-      await page.evaluate(id => window.WosExperience.toggle(id), ID); await nap(1500);
-      const O = report.steps.flippedOff = await look(); await shot('6-flipped-off');
-      assert.ok(O.rows === 0 && O.ring && (!ALSO.length || O.topTabs.length === 3), 'flipped off live: no bottom row, tabs and ring back ' + JSON.stringify(O));
+      // Off, live: the menu back at the top, as it was.
+      await flip();
+      const O = report.steps.flippedOff = await look(); await shot('5-flipped-off');
+      assert.ok(O.menu && !O.menuAfterScroll && O.ring && same(O0, O), 'flipped off live: the menu back at the top, the ring back ' + JSON.stringify(O));
+      const D2 = await pixDiff(offPng, await menuPng());
+      assert.equal(D2.over, 0, 'flipped off live: the top menu pixel-identical to before ' + JSON.stringify(D2));
     }
     assert.equal(entry.errors.length, 0, 'browser errors: ' + entry.errors.join('; '));
     assert.equal(entry.refused.filter(x => x.reason === 'unexpected-write').length, 0, 'unexpected writes: ' + JSON.stringify(entry.refused));
     report.pass = true;
-  } catch (e) { report.pass = false; report.failure = e.stack; if (page) await page.screenshot({ path: path.join(out, `${SWITCH ? 'on' : 'off'}${ALSO.length ? '-also' : ''}-failure.png`) }).catch(() => {}); }
-  finally { report.entry = entry; fs.writeFileSync(path.join(out, `report-${SWITCH ? 'on' : 'off'}${ALSO.length ? '-also' : ''}.json`), JSON.stringify(report, null, 2)); await context.close(); await browser.close(); }
+  } catch (e) { report.pass = false; report.failure = e.stack; if (page) await page.screenshot({ path: path.join(out, `${SWITCH ? 'on' : 'off'}${TAG}-failure.png`) }).catch(() => {}); }
+  finally { report.entry = entry; fs.writeFileSync(path.join(out, `report-${SWITCH ? 'on' : 'off'}${TAG}.json`), JSON.stringify(report, null, 2)); await context.close(); await browser.close(); }
   console.log(JSON.stringify({ switch: SWITCH, also: ALSO, pass: report.pass, failure: report.failure ? String(report.failure).split('\n')[0] : undefined, out }));
   if (!report.pass) process.exitCode = 1;
 })().catch(e => { console.error(e); process.exitCode = 1; });

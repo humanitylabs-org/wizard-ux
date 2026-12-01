@@ -1,24 +1,10 @@
-/* Chat tabs at the bottom (wizard-ux issue 2220, Miguel, 1 Dec 2026). The phone only (the desktop shell has its own bar).
- * 1. The main agent's list draws Inbox · Sent · Tags as ONE slim row at its bottom, right above the phone bar
- *    (core/chats-sent.js topTabs.bottom): 44 px tall with a hairline on top, the tabs centred 6 px apart, each a 32 px
- *    pill of 14 px words plus its count. The one in front wears the selected bar tile's capsule (wizard/phone-bar-capsule:
- *    a faint accent fill, a glow rising from below, a thin accent ring; accent, bold); the others stay muted.
- *    Human chats (wizard-messenger issue 528) draws its filters with these same numbers in the same spot.
- * 2. The AI chats row keeps only Catch me up, search and filter (no tabs), and is not drawn when it has nothing to show.
- * 3. No ring around the orb: .orb-ring and its two spinning arcs are not drawn; the halo, moons and voice states stay. */
-html[data-tweaks~="wizard/phone-bottom-tabs"]:not([data-shell="desktop"]) .ch-list > .ch-btabs { flex: none; position: relative; z-index: 6; display: flex; align-items: center; justify-content: center; gap: 6px; height: 44px; box-sizing: border-box; margin: 0; padding: 0 8px; overflow: hidden; background: var(--wz-panel, var(--bg, #000)); border-top: 1px solid var(--wz-border, rgba(127,127,127,.25)); }
-html[data-tweaks~="wizard/phone-bottom-tabs"]:not([data-shell="desktop"]) .ch-btabs > .ch-btab[hidden] { display: none; }
-html[data-tweaks~="wizard/phone-bottom-tabs"]:not([data-shell="desktop"]) .ch-btabs > .ch-btab { position: relative; isolation: isolate; flex: 0 1 auto; min-width: 0; height: 32px; min-height: 0; margin: 0; padding: 0 14px; border: 0; border-radius: 16px; background: none; color: var(--wz-text-secondary, var(--ink-2)); font: 500 14px var(--wz-font-ui, inherit); letter-spacing: 0; white-space: nowrap; display: flex; align-items: center; gap: 5px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-html[data-tweaks~="wizard/phone-bottom-tabs"]:not([data-shell="desktop"]) .ch-btabs > .ch-btab > span { overflow: hidden; text-overflow: ellipsis; opacity: .62; }
-html[data-tweaks~="wizard/phone-bottom-tabs"]:not([data-shell="desktop"]) .ch-btabs > .ch-btab > i { font-style: normal; min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; border-radius: 9px; background: color-mix(in srgb, var(--wz-text-secondary, #888) 45%, transparent); color: #fff; font-size: 12px; font-weight: 600; line-height: 1; display: grid; place-items: center; font-variant-numeric: tabular-nums; }
-html[data-tweaks~="wizard/phone-bottom-tabs"]:not([data-shell="desktop"]) .ch-btabs > .ch-btab.on { color: var(--wz-accent, var(--violet-2)); font-weight: 700;
-  background: radial-gradient(120% 90% at 50% 110%, color-mix(in srgb, var(--wz-accent, var(--violet-2)) 34%, transparent), transparent 70%), color-mix(in srgb, var(--wz-accent, var(--violet-2)) 12%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wz-accent, var(--violet-2)) 38%, transparent), 0 0 14px -4px color-mix(in srgb, var(--wz-accent, var(--violet-2)) 55%, transparent); }
-html[data-tweaks~="wizard/phone-bottom-tabs"]:not([data-shell="desktop"]) .ch-btabs > .ch-btab.on > span { opacity: 1; }
-html[data-tweaks~="wizard/phone-bottom-tabs"]:not([data-shell="desktop"]) .ch-btabs > .ch-btab.on > i { background: var(--wz-accent, var(--violet-2)); }
-html[data-tweaks~="wizard/phone-bottom-tabs"]:not([data-shell="desktop"]) .ch-btabs > .ch-btab:focus-visible { outline: 2px solid var(--wz-accent, var(--violet-2)); outline-offset: 1px; }
-html[data-tweaks~="wizard/phone-bottom-tabs"]:not([data-shell="desktop"]) .ch-list:has(> .ch-btabs) > :is(.ch-fab, .ch-pill) { margin-bottom: 44px; }
-html[data-tweaks~="wizard/phone-bottom-tabs"]:not([data-shell="desktop"]) .ch-list > .ch-aic-notabs .ch-aic-cu { margin-left: 4px; margin-right: auto; }
-html[data-tweaks~="wizard/phone-bottom-tabs"]:not([data-shell="desktop"]) .ch-list > .ch-aic-notabs > [data-chtbsearch] { margin-left: auto; }
-html[data-tweaks~="wizard/phone-bottom-tabs"]:not([data-shell="desktop"]) .ch-list > .ch-aic-notabs:not(:has(> :not([hidden]))) { display: none; }
+/* Chat tabs at the bottom (wizard-ux issues 2220 and 2247, Miguel, 1 Dec 2026). The phone only (the desktop shell has its own bar).
+ * 1. The main agent's list draws its whole top menu (the AI chats row: Inbox · Sent · Tags, Catch me up, search, filter;
+ *    or the title bar) as its last rows, right above the phone bar (core/chats-listpaint.js botMenu, .ch-menu-bottom).
+ *    Miguel: "It's supposed to be literally the exact same thing just at the bottom": the same markup and the same look,
+ *    so nothing here restyles it; the only rule lifts the New chat button and the jump pill over the moved menu (by its height,
+ *    core/chats-sent.js topTabs.bottomLift).
+ *    Human chats (wizard-messenger) follows the same switch.
+ * 2. No ring around the orb: .orb-ring and its two spinning arcs are not drawn; the halo, moons and voice states stay. */
+html[data-tweaks~="wizard/phone-bottom-tabs"]:not([data-shell="desktop"]) .ch-list.ch-menu-bottom > :is(.ch-fab, .ch-pill) { margin-bottom: var(--ch-menu-bottom-h, 48px); }
 html[data-tweaks~="wizard/phone-bottom-tabs"]:not([data-shell="desktop"]) .orb-ring { display: none !important; }
