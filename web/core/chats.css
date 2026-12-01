@@ -148,7 +148,6 @@ html[data-shell="phone"] .ch-fsheet:has([data-chfocusopt]) { bottom: calc(var(--
 .ch-empty { margin: 24px 16px; padding: 18px; border-radius: 16px; text-align: center; color: var(--ink-3); font-size: 14px; line-height: 1.5; background: rgba(205, 190, 255, .04); border: 1px solid var(--line); }
 .ch-empty b { color: var(--ink); font-size: 16px; }
 /* Sent: how often typed tasks were guessed right (wizard-agent-service issue 669, switch wizard/smart-inbox). */
-.ch-st-typed { margin: 8px 16px 4px; color: var(--ink-3); font-size: var(--wz-text-sm, 0.8125rem); line-height: 1.4; }
 /* Sent's foot (issue 2179): where archived chats are, and the way there. */
 .ch-st-arch { margin: 14px 16px 18px; color: var(--wz-text-secondary, var(--ink-3)); font-size: var(--wz-text-sm, 0.8125rem); line-height: 1.4; text-align: center; }
 .ch-st-arch-b { font: inherit; color: var(--wz-accent, var(--accent)); background: none; border: 0; padding: 6px 4px; min-height: 32px; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
