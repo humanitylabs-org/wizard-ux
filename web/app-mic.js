@@ -73,11 +73,55 @@ window.WizCore.appParts.mic = function ({ $, cancelVoice, DEV, device, onRecStop
     return false;
   }
   async function openMic() {
+    const reused = reuseMic(); if (reused) { micGranted = true; return reused; }
     const stream = await navigator.mediaDevices.getUserMedia({ audio: micAudio() });
     // The phone's own mic only (18 Oct 2026): a take Android puts on a Bluetooth or external mic is refused.
     if (await browserMicIsExternal()) { stream.getTracks().forEach(t => t.stop()); const e = new Error("Android moved the microphone to a Bluetooth or external device. Wizard records only from the phone's own mic. Try again, or choose another mic in Settings → Microphone."); e.code = 'external_mic'; throw e; }
     micGranted = true;
+    if (keepMic()) homeScreenMicGranted();
     return stream;
+  }
+  /* iPhone home-screen app (ux#2274): iOS forgets the microphone grant of a home-screen web app as soon as no capture
+   * runs, so every take that opened a fresh microphone asked for permission again (WebKit bugs 215884, 327237). There
+   * the stream the first take opened is kept for the rest of the launch: between takes its track is switched off
+   * (enabled = false: silence, nothing recorded or sent) and the next take switches it back on, without a new request.
+   * A track iOS ended (sent to the background, a call) is opened again. A Safari tab remembers the grant itself and the
+   * Android and Mac apps record natively, so they release the microphone after every take as before. */
+  let keptMic = null;
+  function keepMic() {
+    try {
+      const ua = String(navigator.userAgent || '');
+      const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && (navigator.maxTouchPoints || 0) > 1);
+      return ios && navigator.standalone === true && !window.WizardOSNative && !DEV();
+    } catch (_) { return false; }
+  }
+  const liveMic = s => { const t = s?.getAudioTracks?.() || []; return t.length > 0 && t.every(x => x.readyState === 'live'); };
+  function releaseMic(stream) {
+    if (!stream) return;
+    if (keepMic() && liveMic(stream)) {
+      stream.getTracks().forEach(t => { t.enabled = false; });
+      if (keptMic && keptMic !== stream) keptMic.getTracks().forEach(t => t.stop());
+      keptMic = stream; return;
+    }
+    stream.getTracks().forEach(t => t.stop());
+  }
+  function reuseMic() {
+    const s = keptMic; keptMic = null;
+    if (!s) return null;
+    if (keepMic() && liveMic(s)) { s.getTracks().forEach(t => { t.enabled = true; }); return s; }
+    s.getTracks().forEach(t => t.stop()); return null;
+  }
+  // A later launch: iOS asks once more. Say why, once ever, in plain words (the issue's own ask).
+  let micAskedThisLaunch = false;
+  function homeScreenMicGranted() {
+    const first = !micAskedThisLaunch; micAskedThisLaunch = true;
+    try {
+      if (first && localStorage.getItem('wos.mic.homeScreenGranted') && !localStorage.getItem('wos.mic.homeScreenNoted')) {
+        localStorage.setItem('wos.mic.homeScreenNoted', '1');
+        toast('🎙', 'iPhone asks for the microphone again each time Wizard opens from the home screen. Wizard keeps it until you close the app.', 6500);
+      }
+      localStorage.setItem('wos.mic.homeScreenGranted', '1');
+    } catch (_) {}
   }
   // Phones (ux#1705): echo cancellation, noise suppression or auto gain make Android/iOS open the mic as a voice
   // call, which pauses or ducks music from other apps and drops Bluetooth earbuds to call quality. All three off there.
@@ -105,11 +149,11 @@ window.WizCore.appParts.mic = function ({ $, cancelVoice, DEV, device, onRecStop
   }
   // The take opening now takes the warm stream (synchronously, before its first await); a press that ends any other way drops it.
   function takeWarm() { const w = MW; MW = null; return w ? w.p : null; }
-  function dropWarm() { const w = MW; MW = null; if (w) w.p.then(s => s.getTracks().forEach(t => t.stop()), () => {}); }
+  function dropWarm() { const w = MW; MW = null; if (w) w.p.then(releaseMic, () => {}); }
   async function openRec(epoch = V.captureEpoch) {
     if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) throw new Error('nomic');
     const stream = await (takeWarm() || openMic());
-    if (epoch !== V.captureEpoch || V.cancelled || V.state === 'idle') { stream.getTracks().forEach(t => t.stop()); return false; }
+    if (epoch !== V.captureEpoch || V.cancelled || V.state === 'idle') { releaseMic(stream); return false; }
     V.stream = stream;
     const AC = window.AudioContext || window.webkitAudioContext; V.ac = new AC();
     const src = V.ac.createMediaStreamSource(V.stream); V.an = V.ac.createAnalyser(); V.an.fftSize = 1024; src.connect(V.an);
@@ -136,6 +180,6 @@ window.WizCore.appParts.mic = function ({ $, cancelVoice, DEV, device, onRecStop
     $('#txRouteText').textContent = V.kind === 'dictation' ? 'Dictation interrupted · kept · tap orb to transcribe' : 'Mic interrupted · kept · tap the orb to send';
     toast('⏸', 'Mic interrupted · your recording is kept');
   }
-  function stopStream() { try { V.stream && V.stream.getTracks().forEach(t => t.stop()); } catch (e) {} try { V.ac && V.ac.close(); } catch (e) {} V.stream = null; V.ac = null; V.an = null; }
+  function stopStream() { try { releaseMic(V.stream); } catch (e) {} try { V.ac && V.ac.close(); } catch (e) {} V.stream = null; V.ac = null; V.an = null; }
   return { browserBarInset, dropWarm, MIC_OPEN_TIMEOUT_MS, MIC_WARM_MS, micNeverOpened, openRec, stopStream, warmMic, bindLate: v => { if ('pauseCommandCapture' in v) pauseCommandCapture = v.pauseCommandCapture; } };
 };
