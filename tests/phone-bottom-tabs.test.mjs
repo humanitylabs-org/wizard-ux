@@ -45,20 +45,12 @@ test('on: the AI chats menu is the very same markup as with the switch off: Inbo
   }
 });
 
-test('no second tab row exists; the tweak restyles only the moved menu, its + and its rows (issue 2270)', () => {
+test('no second tab row exists (issue 2270 lays out the moved menu itself; tests/qa-phone-bottom-tabs.cjs measures it)', () => {
   const f = part();
   assert.equal(typeof f.p.topTabs.bottom, 'undefined');
   assert.doesNotMatch(read('web/core/chats-listpaint.js'), /ch-btabs|topTabs\.bottom\(/);
   const css = read('web/tweaks/wizard/phone-bottom-tabs/tweak.css').replace(/\/\*[^]*?\*\//g, '');
   assert.doesNotMatch(css, /ch-btab/, 'no second tab row');
-  // Every rule is the phone's, under the switch, and (but the orb's ring) inside the list whose menu moved to its foot,
-  // so with the switch off, on the desktop shell, or in a routed agent's list (no menu at its foot) nothing changes.
-  const rules = css.replace(/@container[^{]*\{/g, '').split('}').map(r => r.split('{')[0].trim()).filter(Boolean);
-  assert.ok(rules.length > 10);
-  for (const sel of rules.flatMap(r => r.split(/,(?![^(]*\))/).map(x => x.trim()))) {
-    assert.match(sel, /^html\[data-tweaks~="wizard\/phone-bottom-tabs"\](\[data-tweaks~="wizard\/[a-z-]+"\]|:not\(\[data-tweaks~="wizard\/[a-z-]+"\]\))*:not\(\[data-shell="desktop"\]\) /, sel);
-    if (!/\.orb-ring/.test(sel)) assert.match(sel, / \.ch-list\.ch-menu-bottom( |$)/, sel);
-  }
 });
 
 test('main versus routed agents: host-profile, container and restricted lists have no menu to move', () => {
