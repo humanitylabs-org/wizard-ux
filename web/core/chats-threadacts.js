@@ -256,7 +256,18 @@ window.WizCore.attentionVotes = (() => {
     paint(sid);
     return true;
   }
-  return { ID, on, html, tap, read, readList, placeVote, paint, fit, turnOf, placeOf, LABEL, MOVED, _state: T, _list: LS };
+  /* Whether a tap on this chip is a new Didn't need me that moves the thread out of Inbox (Smart inbox or Attention
+   * triage on): the one vote that leaves the thread on the tap (wizard-ux issue 2246). A take-back, Should've notified
+   * me, a save already on its way or a vote that moves nothing (Smart inbox off: Noted) stays in the thread. */
+  function leaves(btn) {
+    const sid = btn?.dataset?.chvoteSid, turn = btn?.dataset?.chvoteTurn;
+    if (!sid || !turn || !on() || !(smartOn() || triageOn())) return false;
+    const t = T.get(sid);
+    if (t?.busy.has(turn) || t?.votes.has(turn)) return false;
+    return voteFor(btn.dataset.chvoteIn === 'sent' ? 'sent' : 'inbox') === 'not_needed';
+  }
+  const voted = (sid, turn) => !!T.get(sid)?.votes.has(turn);
+  return { ID, on, html, tap, leaves, voted, read, readList, placeVote, paint, fit, turnOf, placeOf, LABEL, MOVED, _state: T, _list: LS };
 })();
 window.WizCore.chatsParts.threadacts = function ({ isWorking, LIVE, WORKING_ST }) {
   /* Thread actions: Snooze / Archive on a settled thread with an answer (Close & file retired with Helm).
