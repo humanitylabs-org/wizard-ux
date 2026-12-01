@@ -385,6 +385,10 @@
       "help": "In an open chat's top right.",
       "where": "Settings › Try new features › Archive and Snooze at the top"
     },
+    "wizard/alert-cards": {
+      "help": "One open at a time; Done opens the next.",
+      "where": "Settings › Try new features › Alerts as equal cards"
+    },
     "wizard/attention-votes": {
       "help": "A vote, not an action.",
       "where": "Settings › Try new features › Didn't need me tap"
