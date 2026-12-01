@@ -1,0 +1,16 @@
+{
+  "id": "wizard/home-widgets",
+  "name": "App cards and widgets on Home",
+  "version": "1.0.0",
+  "author": "wizard",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "settings",
+  "issues": [
+    "humanitylabs-org/wizard-ux#2219"
+  ],
+  "filed_by": "Miguel",
+  "description": "Every installed app can be pinned to Home as a card (its mark, badge and newest item; a tap opens it), and an app can offer widgets of its own (a chat, a calendar day) drawn in a card-sized window of the app, small, wide or tall. Pin them in Settings \u203a Appearance \u203a Apps on Home or by holding an app in Apps; hold and drag orders every card together. Turns on Settings pages and Home cards with it."
+}

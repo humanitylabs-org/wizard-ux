@@ -417,7 +417,7 @@
         "desktop"
       ],
       "classification": "shared",
-      "note": "Home cards pinned from Settings: one summary card per Settings page, Pin to Home, the pinned cards on the phone and desktop Home (issue 2174; switch wizard/settings-home, off by default)"
+      "note": "Home cards pinned from Settings: one summary card per Settings page, Pin to Home, the pinned cards on the phone and desktop Home (issue 2174; switch wizard/settings-home, off by default); app cards and app widgets (issue 2219; switch wizard/home-widgets, off by default)"
     },
     "core/privacy.js": {
       "loadedBy": [
