@@ -44,6 +44,17 @@ function csSheetHtml(S, w, esc, n, top = false) {
   const base = `<div class="cs-base" role="group" aria-label="Inbox, Sent and Archived">${v.base.map(big).join('')}</div>`;
   return top ? base + grid : grid + base;
 }
+/* One menu on the bar (wizard-ux issue 2232, switch wizard/slot-menus): the same views in the Apps menu's panel (its
+ * rows, header lines and look, core/phone-sections.css .ap-*): Inbox · Sent · Archived first, then the tags and the
+ * other agents, each a row with its icon and name. The gestures are the sheet's (tap waits, hold and let go picks). */
+function csPanelHtml(S, w, esc, n) {
+  const v = S.views(w);
+  const row = (key, label, icon, tail = '') => `<div class="ap-row${key === v.cur ? ' ap-cur' : ''}"><button type="button" class="ap-open" role="menuitem" data-csview="${esc(key)}"${key === v.cur ? ' aria-current="true"' : ''} aria-label="${esc(label)}${key === 'inbox' && n ? `, ${esc(n)} waiting` : ''}">`
+    + `<span class="ap-ic cs-api" aria-hidden="true">${icon}</span><span class="ap-nm">${esc(label)}</span>${tail}</button></div>`;
+  const base = v.base.map(b => row(b.key, b.label, `<svg viewBox="0 0 24 24">${CS_SVG[b.key]}</svg>`, b.key === 'inbox' && n ? `<b class="cs-apn">${esc(n)}</b>` : ''));
+  const list = (kind, head) => { const g = v.grid.filter(t => t.kind === kind); return g.length ? `<div class="ap-h"><span class="ap-ht">${head}</span></div><div class="ap-list" role="group" aria-label="${head}">${g.map(t => row(t.key, t.label, t.kind === 'agent' ? t.sigil : esc(t.emoji || '#'), t.unread ? '<i class="cs-apdot" aria-hidden="true"></i>' : '')).join('')}</div>` : ''; };
+  return `<div class="ap-body" data-csbody><div class="ap-list" role="group" aria-label="Inbox, Sent and Archived">${base.join('')}</div>${list('tag', 'Tags')}${list('agent', 'Agents')}</div>`;
+}
 window.WizCore.appParts.chatsswitch = function ({ $, appVars, CHATS, CHATS_APP, device, esc, mainChats, phoneBack, vib }) {
   const CS_KEY = 'wos.chats.switcher.v1';
   // var, not let: the shell's tests may put this body back into app.js, where its hoisted functions can run first.
@@ -73,22 +84,26 @@ window.WizCore.appParts.chatsswitch = function ({ $, appVars, CHATS, CHATS_APP, 
   csEl.className = 'cs-sheet'; csEl.id = 'chatsSwitch'; csEl.setAttribute('role', 'dialog'); csEl.setAttribute('aria-label', 'Chats views'); csEl.hidden = true;
   device.append(csScrim, csEl);
   var csState = { open: false, hold: null, hot: '', closedAt: 0 };
-  function csHtml() { return csSheetHtml(S(), csWin(), esc, window.WizCore.workspaceNav?.label?.(CHATS_APP.id) || ''); }
+  const csMenuOn = () => { try { return !!P()?.menuOn?.(); } catch (_) { return false; } }; // wizard/slot-menus (issue 2232)
+  function csHtml() { return (csState.panel ? csPanelHtml : csSheetHtml)(S(), csWin(), esc, window.WizCore.workspaceNav?.label?.(CHATS_APP.id) || ''); }
   // The sheet sits right above the bar (and clears the orb's top), wherever the skin and the phone put them.
   function csPlace() {
     const bar = $('#dock'), dv = device.getBoundingClientRect(), r = bar?.getBoundingClientRect(); if (!r || !r.height) return;
     const o = $('#orbWrap')?.getBoundingClientRect(), top = o && o.height ? Math.min(r.top, o.top) : r.top;
     device.style.setProperty('--cs-above', Math.round(dv.bottom - top + 6) + 'px');
+    if (csState.panel) csEl.style.setProperty('--ap-above', Math.round(dv.bottom - top + 4) + 'px'); // (the sheet never reads it)
   }
   // The grid's cue (wizard-ux#2170): `cs-more` while more tiles are below what shows (the CSS fades the peeking row).
   function csCue() { const g = csEl.querySelector('.cs-grid'); if (g) g.classList.toggle('cs-more', g.scrollHeight - g.clientHeight - g.scrollTop > 2); }
   csEl.addEventListener('scroll', e => { if (e.target?.classList?.contains('cs-grid')) csCue(); }, true);
-  function csPaint() { if (csState.open) { const t = csEl.querySelector('.cs-grid')?.scrollTop || 0; csEl.innerHTML = csHtml(); csMark(csState.hot); const g = csEl.querySelector('.cs-grid'); if (g) g.scrollTop = t; csCue(); } }
+  function csPaint() { if (csState.open) { const t = csEl.querySelector(csState.panel ? '.ap-body' : '.cs-grid')?.scrollTop || 0; csEl.innerHTML = csHtml(); csMark(csState.hot); const g = csEl.querySelector(csState.panel ? '.ap-body' : '.cs-grid'); if (g) g.scrollTop = t; csCue(); } }
   function csOpen(how = 'tap') {
     if (!csReady || !csOn()) return false;
     csNote(csNow());
-    csPlace(); csState = { ...csState, open: true, hot: '' };
+    const panel = csMenuOn(); csState = { ...csState, open: true, hot: '', panel };
+    csEl.className = panel ? 'ap-panel cs-ap' : 'cs-sheet'; csPlace();
     csEl.innerHTML = csHtml(); csEl.hidden = false; csScrim.hidden = false; csEl.dataset.how = how;
+    if (panel) P()?.menu?.('chats', true); // the Chats tile is the lit one while its menu is up
     device.classList.add('cs-up');
     const g = csEl.querySelector('.cs-grid'), c = g?.querySelector('.cur'); if (g) g.scrollTop = c ? Math.max(0, c.offsetTop - 8) : 0; csCue();
     requestAnimationFrame(() => { csEl.classList.add('open'); csScrim.classList.add('open'); });
@@ -98,7 +113,7 @@ window.WizCore.appParts.chatsswitch = function ({ $, appVars, CHATS, CHATS_APP, 
     if (!csState.open) return false;
     csState.open = false; csState.hot = ''; csState.closedAt = Date.now();
     csEl.classList.remove('open'); csScrim.classList.remove('open'); device.classList.remove('cs-up');
-    csEl.hidden = true; csScrim.hidden = true; return true;
+    csEl.hidden = true; csScrim.hidden = true; P()?.menu?.('chats', false); return true;
   }
   // Show a view: the Chats section first (from another section), then the view; the sheet closes in the same frame.
   function csPick(key) {

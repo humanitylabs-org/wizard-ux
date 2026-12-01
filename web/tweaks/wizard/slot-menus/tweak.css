@@ -1,0 +1,34 @@
+/* One menu on the bar (wizard-ux issue 2232, James, 1 Dec 2026). The phone only (the desktop shell has its own bar).
+ * The Messenger slot, the Apps slot and AI chats open one kind of menu: the Apps menu's panel (core/phone-sections.css
+ * .ap-panel, Robert's right-hand apps menu). The Chats menu (app-chatsswitch.js, #chatsSwitch.cs-ap) is that panel
+ * placed over the Chats side; its rows are the panel's rows with a small icon tile. The row a held finger is on is lit,
+ * the app (or view) the slot holds now is marked, and the tile whose menu is open is the lit tile (app-sections.js
+ * gives it .on and .sec-menu). Colours are the skin's --wz-* tokens, so a live skin change repaints; the panels stay
+ * opaque. */
+html[data-tweaks~="wizard/slot-menus"]:not([data-shell="desktop"]) #chatsSwitch.cs-ap {
+  left: max(6px, env(safe-area-inset-left, 0px)); right: auto; transform-origin: 0 100%;
+}
+html[data-tweaks~="wizard/slot-menus"]:not([data-shell="desktop"]) #chatsSwitch.cs-ap > .ap-body { padding-top: 6px; }
+/* A held finger's row (or button) is lit; a pressed one too. */
+html[data-tweaks~="wizard/slot-menus"]:not([data-shell="desktop"]) .ap-panel :is(button, [data-apdrag]).hot {
+  background: color-mix(in srgb, var(--wz-accent, var(--violet-2)) 20%, transparent);
+}
+/* What the slot holds now (or the Chats view showing): the accent name and a dot at the row's end. */
+html[data-tweaks~="wizard/slot-menus"]:not([data-shell="desktop"]) .ap-panel .ap-row.ap-cur > .ap-open .ap-nm { color: var(--wz-accent, var(--violet-2)); font-weight: 600; }
+html[data-tweaks~="wizard/slot-menus"]:not([data-shell="desktop"]) .ap-panel .ap-row.ap-cur > .ap-open::after {
+  content: ""; flex: none; width: 6px; height: 6px; margin-right: 4px; border-radius: 50%; background: var(--wz-accent, var(--violet-2));
+}
+/* The Chats menu's icon tiles: the same 24 px tile as an app's, from the skin's panel and text colours. */
+html[data-tweaks~="wizard/slot-menus"]:not([data-shell="desktop"]) #chatsSwitch .cs-api {
+  flex: none; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 7px; box-sizing: border-box; font-size: .8125rem; line-height: 1;
+  background: color-mix(in srgb, var(--wz-text, var(--ink)) 8%, var(--wz-panel, var(--bg))); border: 1px solid var(--wz-border, var(--line-2)); color: var(--wz-text-secondary, var(--ink-2));
+}
+html[data-tweaks~="wizard/slot-menus"]:not([data-shell="desktop"]) #chatsSwitch .cs-api svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+html[data-tweaks~="wizard/slot-menus"]:not([data-shell="desktop"]) #chatsSwitch .cs-api > :not(svg) { max-width: 20px; max-height: 20px; }
+html[data-tweaks~="wizard/slot-menus"]:not([data-shell="desktop"]) #chatsSwitch .cs-apn {
+  flex: none; min-width: 20px; height: 18px; padding: 0 5px; box-sizing: border-box; border-radius: 9px; display: grid; place-items: center;
+  color: color-mix(in srgb, black 88%, var(--amber)); background: var(--amber); font: 700 .6875rem/1 var(--wz-font-ui, var(--font, system-ui, sans-serif)); font-variant-numeric: tabular-nums;
+}
+html[data-tweaks~="wizard/slot-menus"]:not([data-shell="desktop"]) #chatsSwitch .cs-apdot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--amber); }
+/* The tile whose menu is open: lit like the tile in front (its .on look), and room above it for a pointer. */
+html[data-tweaks~="wizard/slot-menus"]:not([data-shell="desktop"]) #dock .sec-tile.sec-menu { z-index: 1; }

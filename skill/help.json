@@ -355,7 +355,7 @@
       "where": "Settings › Try new features › Short answer first"
     },
     "miguel/now-playing": {
-      "help": "Bars on a playing app's icon; tap to pause. Option+P pauses or plays on desktop.",
+      "help": "Bars on a playing app's icon; tap to pause. Desktop: Option+P.",
       "where": "Settings › Try new features › Now playing"
     },
     "miguel/calm-offline": {
@@ -378,7 +378,7 @@
       "where": "Settings › Chats & app screens › Notifications › Notifications in Chats (on for everyone)"
     },
     "miguel/ai-apps": {
-      "help": "AI apps view: chats in a left sidebar (folds to a rail), the chat centred, apps on the right.",
+      "help": "AI apps view: chats in a left sidebar (folds to a rail), chat centred, apps right.",
       "where": "desktop: Settings › Appearance › Shell view › AI apps (the standard desktop view; Desks is the other choice)",
       "when": "desktop only"
     },
@@ -443,7 +443,7 @@
       "where": "Settings › Appearance › Shell view › Chats + Messenger"
     },
     "wizard/reply-card": {
-      "help": "Long replies open with one card: Needs you, full summary, one Mark done, Show more.",
+      "help": "Long replies open as one card: Needs you, summary, Mark done, Show more.",
       "where": "Settings › Try new features › One reply card"
     },
     "wizard/top-tabs": {
@@ -493,6 +493,10 @@
     "wizard/phone-bottom-tabs": {
       "help": "Phone.",
       "where": "Settings › Try new features › Chat tabs at the bottom"
+    },
+    "wizard/slot-menus": {
+      "help": "Phone.",
+      "where": "Settings › Try new features › One menu on the bar"
     },
     "wizard/link-apps": {
       "help": "Phone only.",

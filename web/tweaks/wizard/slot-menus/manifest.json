@@ -1,0 +1,16 @@
+{
+  "id": "wizard/slot-menus",
+  "name": "One menu on the bar",
+  "version": "1.0.0",
+  "author": "wizard",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "phone",
+  "issues": [
+    "humanitylabs-org/wizard-ux#2232"
+  ],
+  "filed_by": "James",
+  "description": "On the phone, the Messenger and Apps spots in the bottom bar work the same: each holds one app, and the same app menu (Favorites, Recent, All apps) switches either one without touching the other. A tap on the spot you are on opens the menu and it waits for your pick; a long press, from any tab, opens it and letting go on an app picks it. AI chats works the same way with its Inbox, Sent, Archived and tags, in the same panel. The spot whose menu is open stays lit. The nine bubbles and the Pin an app here sheet go."
+}
