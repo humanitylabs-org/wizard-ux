@@ -6,6 +6,7 @@
  * in front and the pins) stay in desktop.js; this code reads and writes them as aadVars.<name>, its get/set accessors
  * on the same variables, so every read and write is live. desktop.js's own imports are imported here again from the
  * same modules. The body below keeps desktop.js's indentation so `git log -L` and patches port over. */
+import { appsStrip } from './desktop-panes.js';
 export function sizesPart({ aadVars, api, COLS, el, FLIP_MS, host, paneWins, placePanes, RAIL, root, scene, SIDE, sideDefault, sideMin, SIZE_LIMITS }) {
   let syncOrb; // late-bound: desktop.js declares these after the call, see bindLate
   const GRIP_NAMES = { side: 'Resize the chats sidebar', tabs: 'Resize the open apps', app: 'Resize the app panel' };
@@ -25,13 +26,13 @@ export function sizesPart({ aadVars, api, COLS, el, FLIP_MS, host, paneWins, pla
      * your default if they can't read their chat list at that width"): no fraction-of-window cap, only a floor for what
      * sits beside it: the main area keeps SIDE_ROOM px, plus the open-apps column (none when it is the bottom app bar);
      * while the app panel shows, its own minimum and the chat's minimum beside it (core/pane-layout.js chatMin). */
-    const dockBeside = root.dataset.aadTabs === 'bar' ? 0 : (root.dataset.aadTabs === 'rail' ? COLS.tabsRail : tabs);
+    const dockBeside = root.dataset.aadTabs === 'bar' ? 0 : (root.dataset.aadTabs === 'rail' ? COLS.tabsRail : appsStrip(root) ? COLS.tabsStrip : tabs);
     const beside = root.dataset.aadSplit ? SIZE_LIMITS.app[0] + (root.dataset.aadChat ? Math.min(Math.max(W * .30, 360), 480) : 0) : 0;
     const hi = Math.round(Math.max(sideLo, W - dockBeside - Math.max(SIDE_ROOM, beside)));
     // (only the default still shrinks with a narrow window, a third of it at most; a width the owner dragged is his)
     const fallback = clampTo(typeof sideDefault === 'function' ? sideDefault() : SIDE, sideLo, Math.min(SIZE_LIMITS.side[1], W * .32));
     const side = clampTo(aadVars.sized.side ?? fallback, sideLo, hi);
-    const sideNow = root.dataset.aadSide === 'open' ? side : RAIL, tabsNow = (root.dataset.aadTabs === 'rail' ? COLS.tabsRail : tabs);
+    const sideNow = root.dataset.aadSide === 'open' ? side : RAIL, tabsNow = (root.dataset.aadTabs === 'rail' ? COLS.tabsRail : appsStrip(root) ? COLS.tabsStrip : tabs);
     const appHi = Math.min(SIZE_LIMITS.app[1], W - sideNow - tabsNow - 320);
     // an app shown with its companion pane (Video Editor's video + Feedback) needs room for both columns: wider by
     // default until the owner sizes the panel himself (James, 6 Nov 2026)

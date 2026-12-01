@@ -5,7 +5,9 @@
  * it on the left edge, with the chats sidebar to its right (layouts/ai-apps/desktop-panes.js lays it out at the dock's
  * start edge). James, 1 Dec 2026 (issue 2265): "Move the app rail to the left, but make it look exactly like the icons
  * looked when they were on the right … I didn't ask for any functionality changes to the app rail." So nothing here
- * draws a column of its own. What it adds is a menu, never a look:
+ * draws a column of its own. It is collapsed to its icon strip until hovered (issue 2282: "collapsed by default and to
+ * open when hovered over"): layouts/ai-apps/desktop-panes.js gives it only the strip's room and the switch's tweak.css
+ * slides the same column out over the content. What it adds is a menu, never a look:
  *   - the column's own right-click menu gains Open in split view (not split), or Open on left / Open on right and
  *     Lock left / Lock right (split);
  *   - the open app's header: right-click › Open in split view with … / Lock left / Lock right, and a lock in each
@@ -229,6 +231,22 @@
   }
   doc.addEventListener('pointerdown', e => { if (e.target.closest?.('.aad-vt')) heldSide(); }, true);
   let watch = 0;
+  /* The column slides out over the chats on hover (wizard-ux issue 2282, web/tweaks/wizard/app-rail/tweak.css). In a
+   * skin whose column is see-through (Obsidian light) it would show the chats through it: it keeps the colour it has
+   * over the page's own background instead, as one solid colour (--ar-panel). An opaque column needs nothing. */
+  const colourOf = c => { const m = String(c).match(/^rgba?\(([^)]+)\)$/) || String(c).match(/^color\(srgb ([^)]+)\)$/); if (!m) return null;
+    const v = m[1].replace('/', ' ').split(/[\s,]+/).filter(Boolean).map(Number), srgb = !String(c).startsWith('rgb');
+    const [r, g, b] = v.slice(0, 3).map(x => srgb ? x * 255 : x); return v.some(Number.isNaN) ? null : [r, g, b, v[3] ?? 1]; };
+  function under() {
+    if (!on()) { if (root.style.getPropertyValue('--ar-panel')) root.style.removeProperty('--ar-panel'); return; }
+    const probe = doc.createElement('i'); probe.style.cssText = 'position:fixed;width:0;height:0;visibility:hidden;background:var(--aad-panel)';
+    (doc.querySelector('.aad-vt') || doc.body).appendChild(probe);
+    const p = colourOf(getComputedStyle(probe).backgroundColor), u = colourOf(getComputedStyle(doc.body).backgroundColor) || [0, 0, 0, 1]; probe.remove();
+    const want = !p || p[3] >= 1 ? '' : `color(srgb ${[0, 1, 2].map(i => (Math.round(p[i] * p[3] + u[i] * (1 - p[3])) / 255).toFixed(6)).join(' ')})`;
+    if (root.style.getPropertyValue('--ar-panel') !== want) { if (want) root.style.setProperty('--ar-panel', want); else root.style.removeProperty('--ar-panel'); }
+  }
+  doc.addEventListener('pointerover', e => { if (e.target.closest?.('.aad-vt')) under(); }, true);
+  doc.addEventListener('focusin', e => { if (e.target.closest?.('.aad-vt')) under(); }, true);
 
   /* ---------- wiring ---------- */
   window.WosAppRail = Object.freeze({
@@ -247,9 +265,9 @@
     // the AI apps view lays its panes out again when the switch comes or goes (its Apps column changes edge)
     const sig = `${on()}|${root.dataset.layout || ''}`;
     if (sig !== laid) { const first = !laid; laid = sig; if (!first && root.dataset.layout === 'ai-apps') setTimeout(() => dispatchEvent(new Event('resize')), 0); }
-    soon();
+    under(); soon();
   }
-  new MutationObserver(wire).observe(root, { attributes: true, attributeFilter: ['data-tweaks', 'data-app-rail', 'data-shell', 'data-layout'] });
+  new MutationObserver(wire).observe(root, { attributes: true, attributeFilter: ['data-tweaks', 'data-app-rail', 'data-shell', 'data-layout', 'data-skin'] });
   try { window.WizCore?.panes?.subscribe?.(soon); } catch (_) {}
   addEventListener('wizard:apps', soon);
   addEventListener('wos:tweak-choice', soon);

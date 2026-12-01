@@ -4,7 +4,10 @@
 // and Money, in two skins. Case aad (James's setup: the AI apps view): turning the switch on moves the view's own Apps
 // column from the right edge to the left edge, unchanged (issue 2265: a crop of the column with the switch off and on
 // is pixel-identical; the same heading, names, favourites, Add an app and Tidy); the chats sidebar sits to its right
-// and the main area shifts right by the column's width; nothing else changes (no icon-only rail, no hover slide-out).
+// and the main area shifts right by the column's width; nothing else changes (no icon-only rail of its own).
+// Issue 2282: the column is collapsed to its favourites' icons (a 56 px strip, each icon pixel-identical to the same icon
+// in the switch-off column), the chats sidebar right next to it; hover slides the whole column out over the content
+// (pixel-identical to the switch-off column, the chats pane and the app unmoved); a click in the strip opens the app.
 // Then split view from the column's own right-click menu, Lock left / right, the column's clicks following the lock,
 // ✕, the header menus and Back; off again puts the column back on the right. Case desks (a Desks desktop): the switch
 // changes nothing there. Screenshots (and the two column crops) in QA_OUT.
@@ -54,13 +57,15 @@ const pxDiff = (page, a, b, tol = 0) => page.evaluate(async ([a, b, tol]) => {
   const A = await load(a), B = await load(b); if (A.width !== B.width || A.height !== B.height) return -1;
   let n = 0; for (let i = 0; i < A.data.length; i += 4) if ([0, 1, 2].some(k => Math.abs(A.data[i + k] - B.data[i + k]) > tol)) n++; return n;
 }, [a.toString('base64'), b.toString('base64'), tol]);
+// (the column on the left is collapsed until hovered, wizard-ux issue 2282: point at it first, as a person does)
+const reach = async page => { if (await page.evaluate(() => document.documentElement.dataset.aadDockEdge === 'start')) { await page.mouse.move(28, 400); await nap(400); } };
 async function colMenu(page, id, item) {
-  await page.locator(`.aad-vt .aad-vtab[data-app="${id}"]`).click({ button: 'right' }); await nap(400);
+  await reach(page); await page.locator(`.aad-vt .aad-vtab[data-app="${id}"]`).click({ button: 'right' }); await nap(400);
   const it = page.locator('.aad-appmenu [role="menuitem"]').filter({ hasText: item }).first();
   await it.waitFor({ timeout: 4000 }); await it.click(); await nap(1000); await page.mouse.move(900, 500); await nap(400);
 }
-const colMenuItems = async (page, id) => { await page.locator(`.aad-vt .aad-vtab[data-app="${id}"]`).click({ button: 'right' }); await nap(400); const t = await page.locator('.aad-appmenu [role="menuitem"]').allInnerTexts(); await page.keyboard.press('Escape'); await nap(300); return t; };
-const colClick = async (page, id) => { await page.locator(`.aad-vt .aad-vtab[data-app="${id}"]`).click(); await nap(1200); await page.mouse.move(900, 500); await nap(400); };
+const colMenuItems = async (page, id) => { await reach(page); await page.locator(`.aad-vt .aad-vtab[data-app="${id}"]`).click({ button: 'right' }); await nap(400); const t = await page.locator('.aad-appmenu [role="menuitem"]').allInnerTexts(); await page.keyboard.press('Escape'); await nap(300); return t; };
+const colClick = async (page, id) => { await reach(page); await page.locator(`.aad-vt .aad-vtab[data-app="${id}"]`).click(); await nap(1200); await page.mouse.move(900, 500); await nap(400); };
 async function caseAad(page, r, skin) {
   const notes = () => page.evaluate(() => window.__wux.openApp(window.WizCore.apps('desktop').APP.notes));
   await notes(); await settle(page);
@@ -69,29 +74,72 @@ async function caseAad(page, r, skin) {
   assert.equal(off.vt.x + off.vt.w, 1440, 'off: the Apps column on the right edge');
   await shot(page, `aad-${skin}-0-off`);
   const crop0 = await page.screenshot({ clip: { x: off.vt.x, y: 0, width: off.vt.w, height: 900 } }); fs.writeFileSync(path.join(out, `aad-${skin}-0-off-column.png`), crop0);
-  // 1. Switch on (as the Tracker's Try it does): the same column, now on the left edge.
+  const tileBox = id => page.evaluate(id => { const b = document.querySelector(`.aad-vt .aad-vtab[data-app="${id}"] .aad-tile`).getBoundingClientRect(); return { x: b.x, y: b.y, width: b.width, height: b.height }; }, id);
+  const pinnedIds = await page.evaluate(() => [...document.querySelectorAll('.aad-vt .aad-vtab.is-pinned')].map(t => t.dataset.app));
+  const iconsOff = {}; for (const id of pinnedIds) iconsOff[id] = await page.screenshot({ clip: await tileBox(id) });
+  // 1. Switch on (as the Tracker's Try it does): the column on the left edge, collapsed to its icon strip
+  // (wizard-ux issue 2282: "collapsed by default and to open when hovered over").
   await toggle(page);
   const on = await aadLook(page); r.on = on;
   assert.equal(on.layout, 'ai-apps', 'the AI apps view stays'); assert.equal(on.view, 'ai-apps');
-  assert.equal(on.rail, null, 'no icon-only rail');
-  assert.deepEqual(on.vt, { ...off.vt, x: 0 }, 'the Apps column on the left edge, the same size: ' + JSON.stringify([off.vt, on.vt]));
-  assert.deepEqual([on.title, on.rows, on.foot, on.vtBg, { ...on.tile, x: on.tile.x - on.vt.x }], [off.title, off.rows, off.foot, off.vtBg, { ...off.tile, x: off.tile.x - off.vt.x }], 'the same heading, apps, names, order, foot rows, background and icon size');
+  assert.equal(on.rail, null, 'no icon-only rail of its own: the same column');
+  assert.deepEqual(on.vt, { x: 0, y: off.vt.y, w: 56, h: off.vt.h }, 'collapsed: the column is a 56 px strip on the left edge: ' + JSON.stringify([off.vt, on.vt]));
+  // (its background is compared by pixels below: the strip's icons and the slid-out column against the switch-off column)
+  assert.deepEqual([on.title, on.rows, { ...on.tile, x: on.tile.x - on.vt.x }], [off.title, off.rows, { ...off.tile, x: off.tile.x - off.vt.x }], 'the same column inside: heading, apps, order and icon size');
   assert.equal(on.backdrop, off.backdrop, 'the same backdrop');
-  assert.equal(on.side.x, on.vt.w, 'the chats sidebar sits to the column\'s right'); assert.deepEqual([on.side.w, on.side.h], [off.side.w, off.side.h], 'the chats sidebar keeps its size');
+  // what the strip shows: the favourites' icons only (no heading, names, open apps below the line, Add an app or Tidy)
+  r.strip = await page.evaluate(() => { const vt = document.querySelector('.aad-vt'), b = vt.getBoundingClientRect(), vis = n => { if (!n.getClientRects().length || n.getBoundingClientRect().left >= b.right) return false; for (let e = n; e && e !== vt; e = e.parentElement) { const cs = getComputedStyle(e); if (cs.visibility !== 'visible' || cs.opacity === '0' || cs.display === 'none') return false; } return true; };
+    return { icons: [...vt.querySelectorAll('.aad-vtab')].filter(t => vis(t.querySelector('.aad-tile'))).map(t => t.dataset.app), pinned: [...vt.querySelectorAll('.aad-vtab.is-pinned')].map(t => t.dataset.app),
+      words: [...vt.querySelectorAll('.aad-vtt, .aad-vtn, .aad-vtf button, .aad-vth button')].filter(vis).map(n => n.textContent.trim() || n.className) }; });
+  assert.deepEqual(r.strip.icons, r.strip.pinned, 'the strip shows the favourites: ' + JSON.stringify(r.strip)); assert.ok(r.strip.pinned.length >= 3, 'favourites to show');
+  assert.deepEqual(r.strip.words, [], 'no heading, names, Add an app or Tidy while collapsed');
+  assert.equal(on.side.x, 56, 'the chats sidebar sits right next to the strip'); assert.deepEqual([on.side.w, on.side.h], [off.side.w, off.side.h], 'the chats sidebar keeps its size');
   assert.deepEqual([on.app.w, on.app.h, on.app.y, on.app.x + on.app.w], [off.app.w, off.app.h, off.app.y, 1440], 'the app panel keeps its size and now docks to the right edge');
   assert.deepEqual([on.head.h, on.head.w], [off.head.h, off.head.w], 'the same app header');
   assert.equal(on.left, 'notes', 'Notes is still the app panel');
-  await shot(page, `aad-${skin}-1-on`);
-  const crop1 = await page.screenshot({ clip: { x: 0, y: 0, width: on.vt.w, height: 900 } }); fs.writeFileSync(path.join(out, `aad-${skin}-1-on-column.png`), crop1);
-  r.cropDiff = await pxDiff(page, crop0, crop1, 2); r.cropDiffExact = await pxDiff(page, crop0, crop1);
-  assert.equal(r.cropDiff, 0, 'the column crops are pixel-identical (pixels differing by more than one colour step: ' + r.cropDiff + ')');
-  // hovering the column changes nothing (no slide-out)
-  await page.mouse.move(on.vt.w / 2, 400); await nap(700); const hov = await aadLook(page);
-  assert.deepEqual([hov.vt, hov.side, hov.app], [on.vt, on.side, on.app], 'hovering the column moves nothing'); await page.mouse.move(900, 500); await nap(300);
+  await shot(page, `aad-${skin}-1-on-collapsed`);
+  // each favourite's icon in the strip is pixel-identical to the same icon in the expanded column (switch off)
+  const iconsStrip = {}; r.iconDiff = {};
+  for (const id of r.strip.pinned) {
+    iconsStrip[id] = await page.screenshot({ clip: await tileBox(id) }); fs.writeFileSync(path.join(out, `aad-${skin}-icon-${id}-strip.png`), iconsStrip[id]);
+    fs.writeFileSync(path.join(out, `aad-${skin}-icon-${id}-off.png`), iconsOff[id]);
+    // (moved across the screen, Chromium dithers the icon tile's gradient by its new place: one or two colour steps on
+    // single pixels, none visible; anything more counts. The exact count is reported.)
+    r.iconDiff[id] = await pxDiff(page, iconsStrip[id], iconsOff[id], 3); r.iconDiffExact = { ...r.iconDiffExact, [id]: await pxDiff(page, iconsStrip[id], iconsOff[id]) };
+    assert.equal(r.iconDiff[id], 0, `the ${id} icon in the strip is pixel-identical to the same icon in the switch-off column (${r.iconDiff[id]} pixels differ)`);
+  }
+  // 1b. Hover: the whole column slides out over the content; nothing else moves or changes size.
+  await page.mouse.move(28, 400); await nap(700); const hov = await aadLook(page); r.hover = hov;
+  assert.deepEqual(hov.vt, { ...off.vt, x: 0 }, 'hover: the full column, its own width, on the left edge: ' + JSON.stringify(hov.vt));
+  assert.deepEqual([hov.side, hov.app, hov.head], [on.side, on.app, on.head], 'hover: the chats pane and the open app keep their place and size');
+  assert.deepEqual([hov.title, hov.rows, hov.foot], [off.title, off.rows, off.foot], 'hover: the same heading, names, apps and foot as the column with the switch off');
+  await shot(page, `aad-${skin}-1-on-hover`);
+  const crop1 = await page.screenshot({ clip: { x: 0, y: 0, width: off.vt.w, height: 900 } }); fs.writeFileSync(path.join(out, `aad-${skin}-1-on-hover-column.png`), crop1);
+  r.cropDiff = await pxDiff(page, crop0, crop1, 3); r.cropDiffExact = await pxDiff(page, crop0, crop1);
+  assert.equal(r.cropDiff, 0, 'the slid-out column is pixel-identical to the switch-off column (pixels differing by more than the dither\'s colour steps: ' + r.cropDiff + ')');
+  // the strip's icons against the same icons in the slid-out column
+  r.iconDiffHover = {};
+  for (const id of r.strip.pinned) { r.iconDiffHover[id] = await pxDiff(page, iconsStrip[id], await page.screenshot({ clip: await tileBox(id) })); assert.equal(r.iconDiffHover[id], 0, `the ${id} icon: strip and slid-out column the same`); }
+  // moving away collapses it
+  await page.mouse.move(900, 500); await nap(700); const back = await aadLook(page);
+  assert.deepEqual([back.vt, back.side, back.app], [on.vt, on.side, on.app], 'moving away: collapsed again, nothing moved');
+  // 1b'. The keyboard reaches the strip (its one tab stop may be an open app that is not a favourite): a tab focused
+  // from the keyboard opens the column; focus gone, it collapses again.
+  await page.keyboard.press('Shift');
+  await page.evaluate(() => document.querySelector('.aad-vt .aad-vtab[tabindex="0"]')?.focus()); await nap(500);
+  r.keyboard = await page.evaluate(() => ({ focus: !!document.activeElement?.closest?.('.aad-vt'), visible: !!document.querySelector('.aad-vt :focus-visible'), w: Math.round(document.querySelector('.aad-vt').getBoundingClientRect().width) }));
+  assert.ok(r.keyboard.focus && r.keyboard.w === off.vt.w, 'the keyboard in the strip opens the column: ' + JSON.stringify(r.keyboard));
+  await page.evaluate(() => document.activeElement?.blur?.()); await nap(500);
+  assert.equal(Math.round(await page.evaluate(() => document.querySelector('.aad-vt').getBoundingClientRect().width)), 56, 'the keyboard gone: collapsed again');
+  // 1c. A click on an icon in the collapsed strip opens that app (as the column's click does).
+  await page.mouse.move(28, 400); await nap(400);
+  await page.locator('.aad-vt .aad-vtab[data-app="money"] .aad-tile').click(); await nap(1200); await page.mouse.move(900, 500); await nap(600);
+  assert.equal((await aadLook(page)).left, 'money', 'a click in the strip opens Money');
+  await page.evaluate(() => window.__wux.openApp(window.WizCore.apps('desktop').APP.notes)); await settle(page);
   // a reload keeps it
   await page.reload(); await page.waitForFunction(() => window.__wux && window.WosExperience?.state.tweaks.length && !window.WosExperience.state.busy); await nap(1500);
   await notes(); await settle(page);
-  r.reload = await aadLook(page); assert.ok(r.reload.layout === 'ai-apps' && r.reload.vt.x === 0 && !r.reload.rail, 'after a reload: the column on the left');
+  r.reload = await aadLook(page); assert.ok(r.reload.layout === 'ai-apps' && r.reload.vt.x === 0 && r.reload.vt.w === 56 && !r.reload.rail, 'after a reload: the strip on the left');
   // 2. The column's own clicks, unchanged: a pinned app shows as the panel.
   await colClick(page, 'messenger'); assert.equal((await aadLook(page)).left, 'messenger', 'Messenger is the panel');
   await colClick(page, 'calendar'); assert.equal((await aadLook(page)).left, 'calendar', 'Calendar is the panel');
@@ -175,6 +223,6 @@ if (require.main === module) (async () => {
       const { context, page, entry } = await start(browser, { skin, view: kase === 'desks' ? 'classic' : 'ai-apps' }); const r = { case: kase, skin }; report.push(r);
       try { await ({ aad: caseAad, desks: caseDesks })[kase](page, r, skin); r.ok = true; } catch (e) { r.fail = e.message; await shot(page, `fail-${r.case}-${skin}`).catch(() => {}); } finally { r.errors = entry.errors; r.refused = entry.refused; await context.close(); }
     }
-  } finally { await browser.close(); fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 2)); console.log(JSON.stringify(report.map(r => ({ case: r.case, skin: r.skin, ok: r.ok, fail: r.fail, cropDiff: r.cropDiff, cropDiffExact: r.cropDiffExact, errors: r.errors })), null, 1)); }
+  } finally { await browser.close(); fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 2)); console.log(JSON.stringify(report.map(r => ({ case: r.case, skin: r.skin, ok: r.ok, fail: r.fail, cropDiff: r.cropDiff, cropDiffExact: r.cropDiffExact, iconDiff: r.iconDiff, iconDiffExact: r.iconDiffExact, iconDiffHover: r.iconDiffHover, errors: r.errors })), null, 1)); }
   for (const r of report) { assert.equal(r.fail, undefined, `${r.case} ${r.skin}: ${r.fail}`); assert.deepEqual(r.errors, [], 'no page errors'); }
 })().catch(e => { console.error(e); process.exit(1); });

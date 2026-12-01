@@ -14,6 +14,13 @@ import { svgIcon } from './parts.js';
 export function appsLeft(root) {
   try { return 'appRail' in root.dataset && (root.dataset.tweaks || '').split(' ').includes('wizard/app-rail'); } catch (_) { return false; }
 }
+/** Collapsed by default (wizard-ux issue 2282, James, 1 Dec 2026: "I asked it to be collapsed by default and to open
+ * when hovered over"): while the column is on the left and open (not folded to the 52 px rail, not the narrower
+ * window's bar) only its icon strip takes room (COLS.tabsStrip); the chats sidebar sits right after it. Hovering slides
+ * the whole column out over the content (web/tweaks/wizard/app-rail/tweak.css), so nothing is laid out again. */
+export function appsStrip(root) {
+  return appsLeft(root) && root.dataset.aadTabs === 'open';
+}
 export function panesPart({ aadVars, api, COLS, doc, flip, one, ONE, panes, paneVars, RAIL, root }) {
   let vw; // late-bound: desktop.js declares these after the call, see bindLate
   const oneSplit = () => (globalThis.innerWidth || 1440) >= ONE.split;
@@ -40,7 +47,7 @@ export function panesPart({ aadVars, api, COLS, doc, flip, one, ONE, panes, pane
     const bar = one(), edge = bar ? ONE.bar : appsLeft(root) || m.dock.edge === 'start' ? 'start' : 'end';
     const sm = root.dataset.aadSide;
     const sideWidth = focus || sm === 'none' ? 0 : sm === 'open' ? s.side[0] : sm === 'full' ? vw() : RAIL;
-    const dockWidth = focus ? 0 : bar ? ONE.barH : root.dataset.aadTabs === 'rail' ? COLS.tabsRail : s.tabs[0];
+    const dockWidth = focus ? 0 : bar ? ONE.barH : root.dataset.aadTabs === 'rail' ? COLS.tabsRail : appsStrip(root) ? COLS.tabsStrip : s.tabs[0];
     aadVars.paneGeometry = panes.geometry({ ...m, side: sideOf(m), dock: { ...m.dock, edge } }, { width: vw(), height: globalThis.innerHeight || 900 }, {
       sideWidth, dockWidth, appWidth: s.app[0], chatOn: !!root.dataset.aadChat, appOn: !!root.dataset.aadSplit, wide: root.hasAttribute('data-aad-wide'), app2On: !!aadVars.secondEl,
     });
@@ -57,7 +64,7 @@ export function panesPart({ aadVars, api, COLS, doc, flip, one, ONE, panes, pane
     /* round 14 (wizard-ux issue 1742): desks out of sight keep the open sidebar's geometry, so a fold re-lays out only
      * what shows. The main area as it is with the sidebar and the tab column open (the same model, the fold left out). */
     const held = panes.geometry({ ...m, side: sideOf(m), dock: { ...m.dock, edge } }, { width: vw(), height: globalThis.innerHeight || 900 }, {
-      sideWidth: s.side[0], dockWidth: bar ? ONE.barH : s.tabs[0], appWidth: s.app[0],
+      sideWidth: s.side[0], dockWidth: bar ? ONE.barH : appsStrip(root) ? COLS.tabsStrip : s.tabs[0], appWidth: s.app[0],
     }).content;
     put('held-x', held.x); put('held-right', vw() - held.x - held.width);
     for (const [slot, n] of [['chats', aadVars.dockEl], ['app', aadVars.pane?.el], ['app2', aadVars.secondEl]]) if (n) {
