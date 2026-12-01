@@ -141,3 +141,24 @@ test('issue 2214: Have Oscar handle all sends one chat for every id, and every o
   on.sent({ reply: 'notifications:o9' });
   assert.deepEqual(calls.filter(c => c[0] === 'done').map(c => c[1]), ['o1', 'o2', 'o3', 'o9'], 'a plain Resolve still finishes only its own');
 });
+
+test('issue 2214: the single header says "3h ago", but never "now ago" or "Tue 1 ago"', () => {
+  for (const [label, want] of [['3h', '1 alert · 3h ago'], ['now', '1 alert · now'], ['Tue 1', '1 alert · Tue 1']]) {
+    const x = runRecording(`${deckCode}\nthis.f = noteCardsHead;`, scope(true, [FIVE[0]], { ago: () => label })).f;
+    assert.equal(x(nv(FIVE[0])).sub, want);
+  }
+});
+
+test('issue 2214: the classic Ready list row (chats-notes.js noteRow) is the same pile', () => {
+  const notes = read('core/chats-notes.js');
+  const ctx = { ...sw(true), esc, clip: (t, n) => String(t).slice(0, n), ago: () => '2h', window: { WizChatsListModel: { notificationRow: () => ({ rank: 3 }) } }, noteIcon: () => '' };
+  ctx.WizCore.alertCards.chips = runRecording(`${block(drafts, '  function chips(titles) {')}\nthis.c = chips;`, {}).c;
+  const f = runRecording([between(notes, '  const noteSrcName = ', '\n'), between(notes, '  const noteAt = ', '\n'), between(notes, '  const notePlain = ', '\n'), between(notes, '  const noteTitle = ', '\n'),
+    between(notes, '  const NOTE_BELL = ', '\n'), block(notes, '  function noteInd(it) {'), block(notes, '  function noteRow(it) {'), 'this.r = noteRow;'].join('\n'), ctx).r;
+  const doc = createDocument(); doc.body.innerHTML = f(GROUP);
+  assert.equal(doc.querySelector('.tp b')?.textContent, '5 alerts from Wizard');
+  assert.ok(doc.querySelector('.ch-row-wrap').className.includes('ch-acard-pile'));
+  assert.deepEqual([...doc.querySelectorAll('.ch-acard-chip')].map(c => c.textContent), ['App health guard', 'Watch twin chat headers ×3']);
+  ctx.WizCore.alertCards.on = () => false; doc.body.innerHTML = f(GROUP);
+  assert.ok(doc.querySelector('.tp b')?.textContent.includes(' · ') && !doc.querySelector('.ch-acard-chip'), 'switch off: as before');
+});

@@ -384,7 +384,7 @@ window.WizCore.chatsParts.drafts = function ({ ago, ch, CH, chatsBack, clip, elO
     const cur = NV?.item; if (!cur) return null;
     const n = noteDeck(cur).length, src = noteSrcName(cur);
     return n > 1 ? { title: `${n} alerts from ${src}`, sub: 'Newest first · tap one to read it' }
-      : { title: src, sub: `1 alert · ${ago(new Date(noteAt(cur)).toISOString())} ago` };
+      : { title: src, sub: `1 alert · ${(t => /^\d+[mhdw]$/.test(t) ? `${t} ago` : t)(ago(new Date(noteAt(cur)).toISOString()))}` };   // "3h ago", "now", "Tue 1"
   }
   function noteCardsHtml(NV, body, acts) {
     const cur = NV.item, all = cur ? noteDeck(cur) : [], who = window.WizConfig?.agent?.() || 'Wizard';
