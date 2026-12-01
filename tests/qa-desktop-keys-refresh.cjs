@@ -184,7 +184,9 @@ async function caseKeys(browser, report) {
     // 7. ⌥↓ from Home: the first Ready chat opens in the AI chats column, composer focused; no Chats window on the desk
     await press('Alt+Backquote', 700); await page.mouse.click(720, 300); await nap(200);
     r.deskChats0 = await page.evaluate(() => [...document.querySelectorAll('#stage .win')].filter(w => w.querySelector('.dchats') && !w.closest('#twinLayer')).map(w => (w.parentElement.className || w.parentElement.id) + ':' + w.parentElement.hidden + ':' + (w.querySelector('.wbar .t')?.textContent || '')));
+    await press('Alt+Shift+KeyI', 700); assert.ok((await colState(page)).left.fold, 'folded before ⌥↓');
     r.down = await press('Alt+ArrowDown', 900); r.downCols = await colState(page);
+    assert.ok(!r.downCols.left.fold, '⌥↓ unfolds the AI chats column it opens Ready in');
     r.deskChats = await page.evaluate(() => [...document.querySelectorAll('#stage .win')].filter(w => w.querySelector('.dchats') && !w.closest('#twinLayer')).map(w => (w.parentElement.className || w.parentElement.id) + ':' + w.parentElement.hidden + ':' + (w.querySelector('.wbar .t')?.textContent || ''))).then(a => a.filter(x => !r.deskChats0.includes(x)));
     assert.ok(r.down.col === 'left' && r.down.ta && r.downCols.left.thread, '⌥↓: Ready opens in the AI chats column: ' + JSON.stringify(r.down));
     assert.deepEqual(r.deskChats, [], '⌥↓: no Chats window on the desk');

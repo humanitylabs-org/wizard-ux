@@ -105,7 +105,7 @@ window.WizCore.desktopParts.pickany = function ({ $, C, chanPost, CHATS, chatsUp
   watchEscape('settings', () => settingsFocused(), () => { if (settingsView.back()) return 'settings-page'; closeSettings(); return 'settings'; });
   window.WosBack = Object.freeze({ escape: e => onKey(e, true), names: escapeBack.names });
   /* The Chats + Messenger columns for the refreshed keys (wizard-ux issue 2227, switch wizard/desktop-keys-refresh). */
-  const aiCol = () => twinOn() && twinShown(twin.left) && desktopVars.W[twin.left]?.app === 'chats' ? desktopVars.W[twin.left] : null;
+  const aiCol = (open = false) => twinOn() && twinShown(twin.left) && desktopVars.W[twin.left]?.app === 'chats' && !(open && winEl(twin.left)?.classList.contains('twin-fold')) ? desktopVars.W[twin.left] : null;
   const humanCol = () => twinOn() && twinShown(twin.right) ? desktopVars.W[twin.right] || null : null;
   const colSide = w => !w || !twinOn() ? '' : w.id === twin.left && twinShown(w.id) ? 'left' : w.id === twin.right && twinShown(w.id) ? 'right' : '';
   // ⌥I: the AI chats column's list (an open chat goes back to it); in the list already: its search.
@@ -198,9 +198,11 @@ window.WizCore.desktopParts.pickany = function ({ $, C, chanPost, CHATS, chatsUp
     // ⌥X Resolve this: an open notification goes to the agent to stop these or fix the cause.
     if (alt && !shift && code === 'KeyX') return hit(() => { if (!e.repeat) chatAct('resolve', 'X'); });
     // ⌥E Archive, ⌥B Snooze the open chat (Gmail's e / b; switch wizard/desktop-keys-refresh).
-    if (v2 && alt && !shift && (code === 'KeyE' || code === 'KeyB')) return hit(() => { if (!e.repeat) chatAct(code === 'KeyE' ? 'done' : 'snooze', code === 'KeyE' ? 'E' : 'B'); });
+    // On a Mac, in an editable text field ⌥E / ⌥B type é / ∫: the field keeps them there.
+    if (v2 && alt && !shift && (code === 'KeyE' || code === 'KeyB') && !(IS_MAC && (f => textField(f) && !f.readOnly)(keyField(e)))) return hit(() => { if (!e.repeat) chatAct(code === 'KeyE' ? 'done' : 'snooze', code === 'KeyE' ? 'E' : 'B'); });
     function chatAct(act, keyName) {
-      const f0 = focused(), col = (typeof keysV2 === 'function' && !!keysV2()) && aiCol();
+      // (keys refresh: the Chats window the keyboard is in, else the AI chats column unless it is folded to its rail)
+      const f0 = focused(), col = (typeof keysV2 === 'function' && !!keysV2()) && aiCol(true);
       const f = f0?.app === 'chats' ? f0 : col || (globalThis.WosSkinHost?.panelMode ? panelWins() : desktopVars.ws[desktopVars.cur].wins.map(id => desktopVars.W[id])).find(mainChats);
       const name = act === 'done' ? 'Archive' : act === 'resolve' ? 'Resolve this' : 'Snooze';
       if ((desktopVars.homeOpen && !(globalThis.WosSkinHost?.panelMode && panelHas(f?.id)) && !(col && f === col)) || !f?.thread || (f.thread === '__new__' && !CHATS.notifOpen?.(f.id))) return toast('✓', `Open a chat first, then ${MOD}${keyName} = ${name}`, 1800);
@@ -213,7 +215,7 @@ window.WizCore.desktopParts.pickany = function ({ $, C, chanPost, CHATS, chatsUp
       if (e.repeat) return;
       if (code === 'KeyD') { // in Chats, dictation always lands in the open chat's message box, even from the list
         // Keys refresh: not typing anywhere, it lands in the AI chats column (its open chat, else a new chat there).
-        const col = v2 && !textField(keyField(e)) && aiCol(); if (col && !col.thread) { CHATS.openNewDraft(col.id, ''); syncChatsPane(col.id); }
+        const col = v2 && !textField(keyField(e)) && aiCol(); if (col) twinFocus(col.id); if (col && !col.thread) { CHATS.openNewDraft(col.id, ''); syncChatsPane(col.id); }
         const f = col || focused(), ta = (col || !desktopVars.homeOpen) && mainChats(f) && f.thread && winEl(f.id)?.querySelector('.pane-main textarea');
         if (ta && VOICE.state === 'idle' && document.activeElement !== ta) { ta.focus({ preventScroll: true }); fields().refresh?.(); }
         return dictate();

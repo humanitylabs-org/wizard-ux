@@ -411,6 +411,11 @@ test('keys refresh on: ⌥E archives and ⌥B snoozes the open chat; ⌥X still 
     const e = k.key(code); assert.ok(e.defaultPrevented, code);
     assert.deepEqual(k.calls.find(c => c[0] === 'CHATS.threadAct').slice(1, 4), ['w1', 's1', act], code);
   }
+  // on a Mac, in an editable text field ⌥E / ⌥B type é / ∫: the field keeps them (off the Mac, or not typing, they act)
+  for (const [mac, field, acts] of [[true, true, false], [true, false, true], [false, true, true]]) {
+    const ta = { readOnly: false }, k = desktopKeys({ keysV2: () => true, IS_MAC: mac, textField: n => field && n === ta, keyField: () => ta, focused: () => w, mainChats: x => x?.app === 'chats', winEl: () => ({ querySelector: () => ({}) }), panelHas: () => false, twinOn: () => false });
+    const e = k.key('KeyE'); assert.equal(!!e.defaultPrevented, acts, JSON.stringify({ mac, field })); assert.equal(k.names().includes('CHATS.threadAct'), acts);
+  }
   // the app selector lets them (and ⌥M) through like every window key: it steps aside, then the key acts
   for (const code of ['KeyE', 'KeyB', 'KeyM']) {
     const k = desktopKeys({ keysV2: () => true, pal: { hidden: false }, palMode: 'apps', focused: () => w, mainChats: x => x?.app === 'chats', winEl: () => ({ querySelector: () => ({}) }), panelHas: () => false, twinOn: () => false, queueMicrotask() {} });

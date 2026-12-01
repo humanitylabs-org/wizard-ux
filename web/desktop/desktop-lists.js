@@ -90,7 +90,8 @@ window.WizCore.desktopParts.lists = function ({ $$, APP, CHATS, desktopVars, fee
     // Keys refresh (wizard-ux issue 2227, switch wizard/desktop-keys-refresh): in the Chats + Messenger view Ready opens in
     // the AI chats column, from anywhere (arriving from outside it starts at the top, like any arrival).
     const col = (typeof keysV2 === 'function' && !!keysV2()) && twinShown(twin.left) && desktopVars.W[twin.left]?.app === 'chats' ? desktopVars.W[twin.left] : null;
-    if (col) { const inCol = f?.id === col.id; f = col; if (!inCol && !tries) return setTimeout(() => stepReady(0, 1), 0); }
+    // (a column folded to its rail opens first: focusWin unfolds it)
+    if (col) { const inCol = f?.id === col.id; f = col; if (!inCol && !tries) { focusWin(col.id, { scroll: false }); return setTimeout(() => stepReady(0, 1), 0); } }
     const atHome = !col && desktopVars.homeOpen && !(globalThis.WosSkinHost?.panelMode && panelWins().some(mainChats)); // a Chats panel counts as open, over Home
     const fresh = tries > 0 || atHome || !mainChats(f); // arriving from elsewhere always starts at the top
     if (!col && (atHome || !mainChats(f))) {

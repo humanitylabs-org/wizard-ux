@@ -205,11 +205,13 @@ window.WizCore.desktopParts.keys = function ({ $, $$, C, CHATS, closedWins, clos
         else if (cw === col && next?.dataset?.chopen && desktopVars.homeOpen) { const h = $(`#desktopHome .home-row[data-thread="${CSS.escape(next.dataset.chopen)}"]`); if (vis(h)) chip(h, '↓', 'inside'); }
         if (cw === f || cw === col) {
           // Resolve's key follows its button; Archive and Snooze have no standard-desktop key (keys refresh: ⌥E, ⌥B).
+          // (keys refresh: they act on the Chats window the keyboard is in, else the AI chats column unless folded: chips there)
+          const aw = col && f?.app === 'chats' && f !== col ? f : cw === col && winEl(col.id)?.classList.contains('twin-fold') ? null : cw, ael = aw && winEl(aw.id);
           const acts = [['[data-chact="resolve"]', 'X', 'Resolve'], ...(v2 ? [['[data-chact="done"]', 'E', 'Archive'], ['[data-chact="snooze"]', 'B', 'Snooze']] : [])];
-          if (cw.thread && (cw.thread !== '__new__' || CHATS.notifOpen?.(cw.id))) for (const [q, l, word] of acts) {
-            const on = [...wel.querySelectorAll(q)].filter(vis).map(n => chip(n, l, 'above')).some(Boolean);
-            const head = wel.querySelector('.pane-main .ch-head');
-            if (!on && l === 'X' && wel.querySelector(q) && vis(head)) chip(head, l, l === '→' ? 'inside' : 'inside-2', word);
+          if (ael && aw.thread && (aw.thread !== '__new__' || CHATS.notifOpen?.(aw.id))) for (const [q, l, word] of acts) {
+            const on = [...ael.querySelectorAll(q)].filter(vis).map(n => chip(n, l, 'above')).some(Boolean);
+            const head = ael.querySelector('.pane-main .ch-head');
+            if (!on && l === 'X' && ael.querySelector(q) && vis(head)) chip(head, l, l === '→' ? 'inside' : 'inside-2', word);
           }
           const send = wel.querySelector('.pane-main .ch-send'); if (cw === f && f.thread && vis(send)) chip(send, '↵', 'start');
           // ⌥I opens the chat list; pressed again it searches chats and messages.
