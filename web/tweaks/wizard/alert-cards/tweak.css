@@ -1,0 +1,86 @@
+/* Alerts as equal cards (wizard-ux issue 2214): the opened alert deck (core/chats-drafts.js noteCardsHtml) and the
+ * group row's pile (core/chats-inboxrows.js ibNoteRow). The markup only exists while this switch is on; these rules
+ * give it one look in every view and skin, phone and desktop. Alert yellow is the shell's own (--ui-y). */
+html[data-tweaks~="wizard/alert-cards"] {
+  --ac-y: var(--ui-y, var(--amber, #f2c14e));
+  --ac-y-ink: var(--ui-y-ink, #1b1607);
+  --ac-card: color-mix(in srgb, var(--ink, #ece8f6) 5%, transparent);
+  --ac-card-2: color-mix(in srgb, var(--ink, #ece8f6) 9%, transparent);
+  --ac-line: color-mix(in srgb, var(--ink, #ece8f6) 13%, transparent);
+  --ac-green: var(--green, #5fd39a);
+}
+
+/* ---- the thread: header, deck, cards ---- */
+html[data-tweaks~="wizard/alert-cards"] .ch-acards-thread .ch-head .ti { display: flex; flex-direction: column; min-width: 0; }
+html[data-tweaks~="wizard/alert-cards"] .ch-acards-thread .ch-head .ti b { color: var(--ink) !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html[data-tweaks~="wizard/alert-cards"] .ch-acards-thread .ch-acards-hsub { display: flex; align-items: center; gap: 6px; min-width: 0; margin: 1px 0 0; font-size: 0.8125rem; font-weight: 500; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html[data-tweaks~="wizard/alert-cards"] .ch-acards-thread .ch-acards-hsub .ch-notif-hic { flex: none; display: inline-grid; place-items: center; width: 16px; height: 16px; overflow: hidden; color: var(--ink-2); }
+html[data-tweaks~="wizard/alert-cards"] .ch-acards-thread .ch-acards-hsub .ch-notif-hic :is(svg, .sgi) { width: 16px !important; height: 16px !important; fill: none; stroke: currentColor; stroke-width: 2; }
+
+html[data-tweaks~="wizard/alert-cards"] .ch-acards { display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 720px; box-sizing: border-box; margin: 4px 0 0; align-self: stretch; }
+html[data-tweaks~="wizard/alert-cards"] .ch-acards-bulk { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 4px; }
+html[data-tweaks~="wizard/alert-cards"] .ch-acards .ch-acards-bulk .ch-acard-b { min-height: 34px; padding: 0 11px !important; font-size: 0.8125rem; }
+html[data-tweaks~="wizard/alert-cards"] .ch-acards-x { margin: 0 4px; font-size: 0.75rem; color: var(--ink-3); }
+
+html[data-tweaks~="wizard/alert-cards"] .ch-acard { position: relative; overflow: hidden; border-radius: 16px; background: var(--ac-card); box-shadow: inset 0 0 0 1px var(--ac-line); touch-action: pan-y; }
+html[data-tweaks~="wizard/alert-cards"] .ch-acard.is-open { box-shadow: inset 0 0 0 1.5px var(--ac-y); background: color-mix(in srgb, var(--ac-y) 7%, transparent); }
+html[data-tweaks~="wizard/alert-cards"] .ch-acard-in { position: relative; z-index: 1; display: block; width: 100%; box-sizing: border-box; border-radius: inherit; background: inherit; transform: translateX(var(--ac-dx, 0px)); }
+html[data-tweaks~="wizard/alert-cards"] .ch-acard.is-swiping .ch-acard-in { background: var(--bg, #121019); box-shadow: inset 0 0 0 1px var(--ac-line); }
+html[data-tweaks~="wizard/alert-cards"] .ch-acard:not(.is-swiping) .ch-acard-in { transition: transform .18s ease-out; }
+/* the green "Done" under a card being swiped right */
+html[data-tweaks~="wizard/alert-cards"] .ch-acard-swipe { position: absolute; inset: 0; display: flex; align-items: center; gap: 6px; padding-left: 18px; color: var(--ac-green); font-weight: 700; font-size: 0.875rem; background: color-mix(in srgb, var(--ac-green) 16%, transparent); opacity: 0; pointer-events: none; }
+html[data-tweaks~="wizard/alert-cards"] .ch-acard.is-swiping .ch-acard-swipe { opacity: .7; }
+html[data-tweaks~="wizard/alert-cards"] .ch-acard.is-past .ch-acard-swipe { opacity: 1; background: color-mix(in srgb, var(--ac-green) 28%, transparent); }
+html[data-tweaks~="wizard/alert-cards"] .ch-acard-swipe svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* each card's head: number, title (+ one line), time */
+html[data-tweaks~="wizard/alert-cards"] .ch-acard-h { display: flex; align-items: flex-start; gap: 10px; margin: 0; padding: 12px 14px; text-align: left; font: inherit; color: var(--ink) !important; background: none; border: 0; cursor: pointer; }
+html[data-tweaks~="wizard/alert-cards"] .ch-acard.is-open .ch-acard-h { cursor: default; padding-bottom: 6px; }
+html[data-tweaks~="wizard/alert-cards"] button.ch-acard-h:hover { background: var(--ac-card-2); }
+html[data-tweaks~="wizard/alert-cards"] .ch-acard-n { flex: none; width: 22px; height: 22px; margin-top: 1px; border-radius: 50%; display: grid; place-items: center; font-size: 0.75rem; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ink-2); background: var(--ac-card-2); }
+html[data-tweaks~="wizard/alert-cards"] .ch-acard.is-open .ch-acard-n { color: var(--ac-y-ink); background: var(--ac-y); }
+html[data-tweaks~="wizard/alert-cards"] .ch-acard-h > b { flex: 1; min-width: 0; margin: 1px 0 0; font-size: 0.9375rem; font-weight: 650; line-height: 1.35; color: var(--ink); }
+html[data-tweaks~="wizard/alert-cards"] .ch-acard-k { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+html[data-tweaks~="wizard/alert-cards"] .ch-acard-k b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.9375rem; font-weight: 650; color: var(--ink); }
+html[data-tweaks~="wizard/alert-cards"] .ch-acard-k span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.8125rem; color: var(--ink-2); }
+html[data-tweaks~="wizard/alert-cards"] .ch-acard-h time { flex: none; margin-top: 2px; font-size: 0.75rem; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+html[data-tweaks~="wizard/alert-cards"] .ch-acard.is-open .ch-acard-h time { color: var(--ac-y); }
+
+/* the open card's words and its buttons, under its title */
+html[data-tweaks~="wizard/alert-cards"] .ch-acard-body { display: block; margin: 0; padding: 0 14px 14px 46px; max-width: none; }
+html[data-tweaks~="wizard/alert-cards"] .ch-acard-body::before { content: none !important; display: none !important; }
+html[data-tweaks~="wizard/alert-cards"] .ch-acard-body .bub { display: block; max-width: none; margin: 0; padding: 0 !important; background: none !important; box-shadow: none !important; border: 0 !important; border-radius: 0; color: var(--ink); font-size: 0.9375rem; line-height: 1.45; }
+html[data-tweaks~="wizard/alert-cards"] .ch-acard-body .ch-notif-details { margin: 10px 0 0; }
+html[data-tweaks~="wizard/alert-cards"] .ch-acard-acts { display: flex !important; flex-direction: column; align-items: stretch; gap: 8px; margin: 14px 0 0 -32px !important; padding: 0 !important; width: calc(100% + 32px); box-sizing: border-box; }
+html[data-tweaks~="wizard/alert-cards"] .ch-acard-row { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* every button of the deck: words, an icon, one size */
+html[data-tweaks~="wizard/alert-cards"] .ch-acards .ch-acard-b { display: inline-flex !important; align-items: center; gap: 6px; min-height: 36px; margin: 0; padding: 0 11px !important; border-radius: 12px !important; font: inherit; font-size: 0.875rem; font-weight: 650; line-height: 1; white-space: nowrap; color: var(--ink) !important; background: var(--ac-card-2) !important; border: 1px solid var(--ac-line) !important; cursor: pointer; width: auto; height: auto; }
+html[data-tweaks~="wizard/alert-cards"] .ch-acards .ch-acard-b:hover { background: color-mix(in srgb, var(--ink, #ece8f6) 14%, transparent) !important; }
+html[data-tweaks~="wizard/alert-cards"] .ch-acards .ch-acard-b.is-pri { color: var(--ac-y-ink) !important; background: var(--ac-y) !important; border-color: var(--ac-y) !important; }
+html[data-tweaks~="wizard/alert-cards"] .ch-acards .ch-acard-b svg { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+html[data-tweaks~="wizard/alert-cards"] .ch-acards .ch-acard-b span { display: inline !important; }
+
+/* the one quiet line under the deck: where these alerts go */
+html[data-tweaks~="wizard/alert-cards"] .ch-acards + .ch-notif-route.is-quiet { display: block; position: relative; align-self: stretch; width: 100%; max-width: 720px; box-sizing: border-box; margin: 10px 0 0; padding: 0; border: 0; background: none; text-align: center; }
+html[data-tweaks~="wizard/alert-cards"] .ch-acards + .ch-notif-route.is-quiet .ch-nr-b { display: inline-flex; flex-wrap: nowrap; white-space: nowrap; max-width: 100%; align-items: center; gap: 4px; padding: 4px 8px; border: 0; border-radius: 8px; background: none; font: inherit; font-size: 0.8125rem; color: var(--ink-3); cursor: pointer; }
+html[data-tweaks~="wizard/alert-cards"] .ch-acards + .ch-notif-route.is-quiet .ch-nr-b b { font-weight: 600; color: var(--ink-2); }
+html[data-tweaks~="wizard/alert-cards"] .ch-acards + .ch-notif-route.is-quiet .ch-nr-b svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; }
+html[data-tweaks~="wizard/alert-cards"] .ch-acards + .ch-notif-route.is-quiet .ch-nr-menu { position: absolute; z-index: 5; left: 50%; bottom: calc(100% + 6px); transform: translateX(-50%); padding: 6px; border-radius: 14px; background: var(--bg, #121019); box-shadow: 0 8px 28px rgba(0, 0, 0, .35), inset 0 0 0 1px var(--ac-line); }
+html[data-tweaks~="wizard/alert-cards"] .ch-acards + .ch-notif-route.is-quiet .ch-nr-menu[hidden] { display: none; }
+
+/* ---- the Inbox row of a group: a pile ---- */
+html[data-tweaks~="wizard/alert-cards"] .ch-list .ch-acard-pile { position: relative; margin-bottom: 8px; overflow: visible !important; }
+html[data-tweaks~="wizard/alert-cards"] .ch-list .ch-acard-pile.is-deep { margin-bottom: 14px; }
+html[data-tweaks~="wizard/alert-cards"] .ch-list .ch-acard-pile::before,
+html[data-tweaks~="wizard/alert-cards"] .ch-list .ch-acard-pile.is-deep::after { content: ""; position: absolute; z-index: 0; height: 16px; border-radius: 0 0 14px 14px; background: color-mix(in srgb, var(--ink, #ece8f6) 10%, var(--bg, #121019)); box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--ink, #ece8f6) 22%, transparent), inset 1px 0 0 color-mix(in srgb, var(--ink, #ece8f6) 16%, transparent), inset -1px 0 0 color-mix(in srgb, var(--ink, #ece8f6) 16%, transparent); pointer-events: none; }
+html[data-tweaks~="wizard/alert-cards"] .ch-list .ch-acard-pile::before { left: 12px; right: 12px; bottom: -7px; }
+html[data-tweaks~="wizard/alert-cards"] .ch-list .ch-acard-pile.is-deep::after { z-index: -1; left: 24px; right: 24px; bottom: -13px; opacity: .65; }
+html[data-tweaks~="wizard/alert-cards"] .ch-list .ch-acard-pile > .ch-row { position: relative; z-index: 1; border-radius: 14px; background: var(--ac-card); box-shadow: inset 0 0 0 1px var(--ac-line); }
+html[data-tweaks~="wizard/alert-cards"] .ch-list .ch-acard-chips { display: flex; gap: 6px; margin-top: 5px; overflow: hidden; min-width: 0; }
+html[data-tweaks~="wizard/alert-cards"] .ch-list .ch-acard-chip { flex: none; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 1px 8px; border-radius: 8px; font-size: 0.75rem; font-weight: 500; line-height: 1.5; color: var(--ink-2); background: var(--ac-card-2); }
+html[data-tweaks~="wizard/alert-cards"] .ch-list .ch-acard-chip i { font-style: normal; color: var(--ink-3); }
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-tweaks~="wizard/alert-cards"] .ch-acard .ch-acard-in { transition: none; }
+}

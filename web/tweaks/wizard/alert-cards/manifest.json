@@ -1,0 +1,16 @@
+{
+  "id": "wizard/alert-cards",
+  "name": "Alerts as equal cards",
+  "version": "1.0.0",
+  "author": "wizard",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "chats",
+  "issues": [
+    "humanitylabs-org/wizard-ux#2214"
+  ],
+  "filed_by": "Miguel",
+  "description": "Alerts in Inbox, one or many, open as the same numbered cards in a stable newest-first list: one card open at a time with its full text and its own buttons in words (Have your agent handle it, Open the app, Later, Done), the others one line each. A group's row reads \"5 alerts from Oscar\" with the newest title, the others as chips and card edges peeking under it, and the open group has Have your agent handle all and Done with all. Done or Later on a card slides it out and opens the next; swipe a card right on the phone for Done."
+}

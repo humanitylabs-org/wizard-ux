@@ -33,6 +33,7 @@
     "wizard/single-agent-names",
     "wizard/top-tabs",
     "wizard/header-actions",
+    "wizard/alert-cards",
     "wizard/tg-sizing",
     "wizard/tg-list-header",
     "wizard/chats-messenger-view",

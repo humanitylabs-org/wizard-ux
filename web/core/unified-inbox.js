@@ -6,6 +6,8 @@
  * archived: "Completed notifications" under Archive, where one can be opened and restored.
  * Data and writes go through the host's inbox capability; text is only ever set with textContent. */
 const RESOLVE = 'Resolve this notification: do whatever it calls for. If it asks for something, act on it; if it points at a problem, fix the problem; if it only needs a look, check and tell me what matters. If it is noise or keeps repeating needlessly, also fix what sends it. Use your judgment. Tell me briefly what you did.';
+// Have <agent> handle all (wizard-ux issue 2214, switch wizard/alert-cards): one chat for a whole group of alerts.
+const RESOLVE_ALL = n => `Resolve these ${n} notifications (quoted above): for each one, do whatever it calls for. If it asks for something, act on it; if it points at a problem, fix the problem; if it only needs a look, check and tell me what matters. If one is noise or keeps repeating needlessly, also fix what sends it. Use your judgment. Tell me briefly what you did for each.`;
 const BELL = 'M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0';
 const DONE_SHOWN = 30;
 
@@ -58,6 +60,8 @@ export default function setup(api) {
   }
 
   api.inbox.watch(next => { items = next; paint(); });
+  // Have <agent> handle all: the open alert's id -> the other ids its one chat covers (finished when it is sent).
+  const withAll = new Map();
   // Done / Snooze / Restore / Resolve this in the chat window (buttons and keys) land here.
   api.inbox.threads({ list: true, act(action, id) {
     if (action === 'open') open(id);
@@ -67,9 +71,15 @@ export default function setup(api) {
     else if (action === 'snooze') api.inbox.set(id, { read: true });
     else if (action === 'restore') api.inbox.set(id, { archived: false, read: false });
     else if (action === 'resolve' && !api.inbox.reply(id, RESOLVE)) api.toast('Couldn’t start that chat here');
+    // `id` is every id, the open one first (its chat already quotes them all); the rest finish when that chat is sent.
+    else if (action === 'resolve-all') {
+      const ids = id.split(' ').filter(Boolean); if (!ids.length) return;
+      withAll.set(ids[0], ids.slice(1));
+      if (!api.inbox.reply(ids[0], RESOLVE_ALL(ids.length))) { withAll.delete(ids[0]); api.toast('Couldn’t start that chat here'); }
+    }
   } });
   // A reply (or Resolve this) that was actually sent finishes the notification: it lives on as that chat.
-  api.on('sent', p => { const k = String(p?.reply || ''); if (k.startsWith('notifications:')) api.inbox.done(k.slice(14)); });
+  api.on('sent', p => { const k = String(p?.reply || ''); if (!k.startsWith('notifications:')) return; const id = k.slice(14); api.inbox.done(id); for (const x of withAll.get(id) || []) api.inbox.done(x); withAll.delete(id); });
   api.on('render', sync); api.on('route', sync);
   return () => { showDone = false; };
 }

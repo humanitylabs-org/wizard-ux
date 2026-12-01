@@ -174,6 +174,7 @@ Settings › Try new features lists unfinished features to try, A to Z, each 'by
 - **Agent does Google setup**: You sign in on your phone.
 - **AI and Humans bar**: Phone: no titles.
 - **AI chats**: A one-row Chats header.
+- **Alerts as equal cards**: One open at a time; Done opens the next.
 - **Approved Hermes on update**: Agent engine follows.
 - **Apps can borrow the meeting mic**: Apps use the mic while a meeting records.
 - **Archive and Snooze at the top**: In an open chat's top right.
