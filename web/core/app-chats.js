@@ -245,7 +245,9 @@
       const it = await OB.enqueue({ kind: 'new', text: '', audio: row.blob, ...(route || {}), source: 'orb', wid: ctx.wid,
         instructions: `[WizardOS context] ${window.WizConfig?.owner?.() || 'The user'} sent this by voice from the ${ctx.name} app on their phone (opened from its own home-screen icon). When they say "this", "here" or "it", they likely mean what ${ctx.name} shows.` });
       if (it?.sessionId) tag(it.sessionId, ctx.app);
-      try { await cap.ack(ORB_OWNER, row.id); } catch (_) {}
+      // The capture store keeps the recording until the outbox holds it on this device (a full or failing store: kept).
+      if (it?.durable && !it.storageError) { try { await cap.ack(ORB_OWNER, row.id); } catch (_) {} }
+      else say('!', 'Recording kept on this device · it sends when storage is back');
       take = null; ctx.paint?.();
       if (it?.sessionId) ctx.openThread?.(it.sessionId);
       return 'sent';

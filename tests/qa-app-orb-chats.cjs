@@ -29,6 +29,9 @@ const now = Date.now(), iso = t => new Date(t).toISOString(), nap = ms => new Pr
 const SAID = 'Add a dentist appointment next Tuesday at nine';
 const row = (id, title, at, preview, extra = {}) => ({ id, title, runtime: 'direct', status: 'completed', updated_at: iso(at), updatedAt: iso(at), last_active: at / 1000, message_count: 2, messageCount: 2, preview, ...extra });
 const BASE = [row('qa-chat-1', 'Weekend plans', now - 20 * 6e4, 'A walk by the river.')];
+// A main agent plus a host-profile, container and restricted agent (the long press offers each; their chats are theirs).
+const AGENTS = [{ id: 'hermes', label: 'Archimedes', harness: 'hermes', privacy: 'standard', is_default: true, status: 'running', appearance: { glyph: 'a', hue: 260 }, model: { provider: 'openai-codex', model: 'synthetic-hotkeys' } }];
+for (const [id, label] of [['host', 'Host ops'], ['container', 'Box'], ['restricted', 'Locked']]) AGENTS.push({ id, label, harness: 'hermes', privacy: 'standard', status: 'running', appearance: { glyph: id[0], hue: 120 }, model: { provider: 'openai-codex', model: 'synthetic-hotkeys' } });
 
 async function context(b, { skin, on, entry, phone = true, extra = [] }) {
   const ctx = await b.newContext({ viewport: { width: +(process.env.QA_WIDTH || 390), height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2, serviceWorkers: 'block', permissions: ['microphone'],
@@ -57,13 +60,14 @@ async function context(b, { skin, on, entry, phone = true, extra = [] }) {
       if (method === 'POST' && p === '/wizard/files/upload') return json({ file: { id: 'qa-up-' + entry.writes.length, filename: 'voice.webm', mime: 'audio/webm', bytes: 10 } });
       if (method === 'POST' && /\/(transcribe|transcriptions|stt)\b/.test(p)) return json({ text: entry.said || SAID, transcript: entry.said || SAID, ms: 120 });
       if (method === 'POST' && (p === '/wizard/v1/route' || p === PREFIX + 'api/route')) { entry.routes.push(body); return json({ cmd: { route: 'agent', summary: body.text }, ms: 50 }); }
-      if (method === 'POST' && p === '/wizard/hermes/api/sessions') { entry.created.push(body); return json({ session: { id: body.id } }); }
+      if (method === 'POST' && p === '/wizard/hermes/api/sessions') { entry.created.push({ ...body, agent: u.searchParams.get('agent') || '' }); return json({ session: { id: body.id } }); }
       if (method === 'POST' && p === '/wizard/hermes/v1/runs') {
         entry.runs.push(body);
         const sid = body.session_id || body.sessionId || entry.created.at(-1)?.id;
         // The box's answer, already finished: the reply waits unread (its run key releases the shell's own hold).
         const said = String(entry.said || SAID), at = Date.now() + 1000;
-        if (sid && !entry.rows.some(s => s.id === sid)) entry.rows.unshift(row(sid, said.slice(0, 50), at, 'Done: ' + said.toLowerCase() + '.',
+        const list = u.searchParams.get('agent') ? (entry.routed[u.searchParams.get('agent')] ||= []) : entry.rows;
+        if (sid && !list.some(s => s.id === sid)) list.unshift(row(sid, said.slice(0, 50), at, 'Done: ' + said.toLowerCase() + '.',
           { wizard_last_run_idempotency_key: q.headers()['idempotency-key'] || '', wizard_last_run_status: 'completed', wizard_last_user_at: iso(at - 1000), wizard_last_assistant_at: iso(at),
             latest_message: { role: 'assistant', content: 'Done: ' + said.toLowerCase() + '.', timestamp: iso(at) } }));
         return json({ run_id: 'run-qa-' + entry.runs.length });
@@ -77,7 +81,8 @@ async function context(b, { skin, on, entry, phone = true, extra = [] }) {
     if (p.includes('/store-data/')) return json({ results: [], installed: [], wam: [], shell: [], complete: true });
     if (p === '/wizard/v1/agent-inbox') return json({ records: [], check: null });
     if (p === '/wizard/v1/ui-preferences') return json({ migrations: { 'launcher-seed-v1': '2026-11-01T00:00:00Z' } });
-    if (p === '/wizard/hermes/api/sessions') return json({ object: 'list', data: entry.rows, has_more: false });
+    if (p === '/wizard/v1/agents') return json({ agents: AGENTS });
+    if (p === '/wizard/hermes/api/sessions') return json({ object: 'list', data: u.searchParams.get('agent') ? (entry.routed[u.searchParams.get('agent')] || []) : entry.rows, has_more: false });
     if (p.startsWith(PREFIX)) {
       const rel = decodeURIComponent(p.slice(PREFIX.length)) || 'index.html', f = path.resolve(web, rel);
       if (f.startsWith(web + path.sep) && fs.existsSync(f) && fs.statSync(f).isFile()) return r.fulfill({ status: 200, contentType: TYPES[path.extname(f)] || 'application/octet-stream', body: fs.readFileSync(f) });
@@ -110,7 +115,7 @@ async function orbTake(p) {
 }
 async function baseline(b) {
   for (const skin of (process.env.QA_SKINS || 'nebula').split(',')) {
-    const entry = { writes: [], routes: [], created: [], runs: [], rows: BASE.slice() };
+    const entry = { writes: [], routes: [], created: [], runs: [], rows: BASE.slice(), routed: {} };
     const ctx = await context(b, { skin, on: false, entry });
     const { p, errors } = await shellPage(ctx);
     await openApp(p, CAL); await shot(p, `baseline-${skin}-app`);
@@ -136,7 +141,7 @@ async function full(b) {
   const report = {};
   for (const skin of (process.env.QA_SKINS || 'nebula,grove').split(',')) {
     const r = report[skin] = {};
-    const entry = { writes: [], routes: [], created: [], runs: [], rows: BASE.slice() };
+    const entry = { writes: [], routes: [], created: [], runs: [], rows: BASE.slice(), routed: {} };
     // The second skin also wears the one app header (wizard/app-header, wizard-os#1205), whose rightmost slot this button takes.
     const extra = skin === 'nebula' ? [] : ['wizard/app-header']; r.extra = extra;
     const ctx = await context(b, { skin, on: true, entry, extra });
@@ -199,29 +204,45 @@ async function full(b) {
     await p.evaluate(() => window.__wosNativeBack?.()); await nap(600);
     assert.equal(await p.evaluate(() => !!document.querySelector('.wapp-chats-panel')), false, `${skin}: Back closes the panel`);
     // 2. A long press routes elsewhere: slide onto AI chats, let go, talk, tap to send. Not Calendar's.
-    const orb = await rect(p, '#orbWrap'), ox = orb.x + orb.w / 2, oy = orb.y + orb.h / 2;
-    const c = await p.context().newCDPSession(p), pt = (X, Y) => [{ x: X, y: Y, id: 2, radiusX: 4, radiusY: 4, force: 1 }];
-    await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: pt(ox, oy) }); await nap(650);
-    r.targets = await p.evaluate(() => [...document.querySelectorAll('.wapp-route [data-route]')].map(b => b.textContent));
-    assert.ok(r.targets.includes('AI chats'), `${skin}: a long press offers AI chats (${r.targets})`);
-    const t = await p.evaluate(() => { const b = document.querySelector('.wapp-route [data-route="ai-chats"]').getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; });
-    for (let i = 1; i <= 8; i++) { await c.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: pt(ox + (t.x - ox) * i / 8, oy + (t.y - oy) * i / 8) }); await nap(20); }
-    await shot(p, `${skin}-5-long-press-targets`);
-    await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await c.detach();
-    await nap(900);
-    r.routedListening = await p.evaluate(() => document.getElementById('voiceDestination')?.textContent || '');
+    const routeTake = async (target, said, shotName) => {
+      const orb = await rect(p, '#orbWrap'), ox = orb.x + orb.w / 2, oy = orb.y + orb.h / 2;
+      const c = await p.context().newCDPSession(p), pt = (X, Y) => [{ x: X, y: Y, id: 2, radiusX: 4, radiusY: 4, force: 1 }];
+      await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: pt(ox, oy) }); await nap(650);
+      const offered = await p.evaluate(() => [...document.querySelectorAll('.wapp-route [data-route]')].map(b => b.textContent));
+      const t = await p.evaluate(id => { const b = document.querySelector(`.wapp-route [data-route="${id}"]`)?.getBoundingClientRect(); return b ? { x: b.left + b.width / 2, y: b.top + b.height / 2 } : null; }, target);
+      assert.ok(t, `${skin}: the long press offers ${target} (${offered})`);
+      for (let i = 1; i <= 8; i++) { await c.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: pt(ox + (t.x - ox) * i / 8, oy + (t.y - oy) * i / 8) }); await nap(20); }
+      if (shotName) await shot(p, shotName);
+      await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await c.detach();
+      await nap(900);
+      const listening = await p.evaluate(() => document.getElementById('voiceDestination')?.textContent || '');
+      entry.said = said; const n = entry.created.length;
+      await nap(900); await p.locator('#orbWrap').tap(); await nap(3000);
+      assert.equal(entry.created.length, n + 1, `${skin}: the ${target} take made a new chat (${listening})`);
+      return { offered, listening, made: entry.created[n] };
+    };
+    const ai = await routeTake('ai-chats', 'Remind me to buy milk tomorrow', `${skin}-5-long-press-targets`);
+    r.targets = ai.offered; r.routedListening = ai.listening;
+    assert.deepEqual(r.targets, ['AI chats', 'Host ops', 'Box', 'Locked'], `${skin}: AI chats first, then the other agents`);
     assert.match(r.routedListening, /Talking to/, `${skin}: after the pick it records for AI chats (${r.routedListening})`);
-    entry.said = 'Remind me to buy milk tomorrow';
-    await nap(900); await p.locator('#orbWrap').tap(); await nap(3000);
-    assert.equal(entry.created.length, 2, `${skin}: the routed take made a new chat`);
-    const aiSid = entry.created[1].id; r.aiSid = aiSid;
+    const aiSid = ai.made.id; r.aiSid = aiSid;
+    assert.equal(ai.made.agent, '', `${skin}: AI chats is the main agent`);
     assert.equal((await tags(p))[aiSid], undefined, `${skin}: the routed chat is not Calendar's`);
+    // The same pick for a host-profile, container and restricted agent: each take is that agent's own new chat.
+    r.routedAgents = {};
+    for (const [id, label] of [['host', 'Host ops'], ['container', 'Box'], ['restricted', 'Locked']]) {
+      const got = await routeTake('agent:' + id, `Ask ${label} about the dentist`);
+      r.routedAgents[id] = { listening: got.listening, agent: got.made.agent, tagged: !!(await tags(p))[got.made.id] };
+      assert.match(got.listening, new RegExp(`Talking to ${label}`), `${skin}: ${id}: records for ${label}`);
+      assert.equal(got.made.agent, id, `${skin}: ${id}: the new chat is that agent's`);
+      assert.equal(r.routedAgents[id].tagged, false, `${skin}: ${id}: not Calendar's chat`);
+    }
     // After sending, the orb is back on the open app.
     await p.locator('#orbWrap').tap(); await nap(700);
     r.backToApp = await p.evaluate(() => document.getElementById('voiceDestination')?.textContent || '');
     assert.match(r.backToApp, /To Calendar/, `${skin}: the next tap goes to Calendar again`);
     await p.locator('#arcCancel').tap(); await nap(800);
-    assert.equal(entry.created.length, 2, `${skin}: Cancel sent nothing`);
+    assert.equal(entry.created.length, 5, `${skin}: Cancel sent nothing`);
     await p.evaluate(() => window.WizLive.refresh()); await nap(1200);
     // 3. A second app, Notes: its own chat, not in Calendar's list.
     entry.said = 'Make a shopping list note';
@@ -245,7 +266,7 @@ async function full(b) {
     assert.deepEqual(errors, [], `${skin}: no page errors`);
     await ctx.close();
     // 6. Calendar opened from its own home-screen icon: the orb bottom right, clear of the app's own button.
-    const e2 = { writes: [], routes: [], created: [], runs: [], rows: entry.rows.slice() };
+    const e2 = { writes: [], routes: [], created: [], runs: [], rows: entry.rows.slice(), routed: {} };
     const ctx2 = await context(b, { skin, on: true, entry: e2, extra });
     await ctx2.addInitScript(ids => { if (window === top) localStorage.setItem('wos.tweaks.expect', JSON.stringify(ids)); }, [SWITCH, ...extra]);
     const q = await ctx2.newPage(), errs = []; q.on('pageerror', e => errs.push(String(e)));
@@ -276,7 +297,7 @@ async function full(b) {
     await ctx2.close();
   }
   // Switch off: nothing new is drawn and a tap in an app behaves as before (offered as a background task, no tag).
-  const e3 = { writes: [], routes: [], created: [], runs: [], rows: BASE.slice() };
+  const e3 = { writes: [], routes: [], created: [], runs: [], rows: BASE.slice(), routed: {} };
   const ctx3 = await context(b, { skin: 'nebula', on: false, entry: e3 });
   const { p: p3, errors: err3 } = await shellPage(ctx3);
   await openApp(p3, CAL);
@@ -287,7 +308,7 @@ async function full(b) {
   assert.deepEqual(report.off, { button: false, edge: false, tip: false, acceptDump: true, tags: 0 }, 'switch off: as before');
   assert.deepEqual(err3, []);
   await ctx3.close();
-  const e4 = { writes: [], routes: [], created: [], runs: [], rows: BASE.slice() };
+  const e4 = { writes: [], routes: [], created: [], runs: [], rows: BASE.slice(), routed: {} };
   const ctx4 = await context(b, { skin: 'nebula', on: false, entry: e4 });
   const q4 = await ctx4.newPage();
   await q4.goto(`${ORIGIN}${PREFIX}index.html?app-session=${CAL.id}`, { waitUntil: 'commit' });
