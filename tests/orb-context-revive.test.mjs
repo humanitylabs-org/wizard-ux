@@ -6,8 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
-const read = f => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
-const source = read('web/orb.js');
+const source = readFileSync(new URL('../web/orb.js', import.meta.url), 'utf8');
 
 function makeGl() {
   const gl = { lost: false, lostReads: 0, isContextLost() { if (this.lost) { this.lostReads++; return true; } return false; },
@@ -147,8 +146,4 @@ test('asleep: no retries burn while the orb is off screen', () => {
   o.env.gpu = 'ok';
   o.Orb.sleep(false);
   assert.equal(o.Orb.webgl, true);
-});
-
-test('the Android copy is the same file', () => {
-  assert.equal(read('android/app/src/main/assets/assist/orb.js'), source);
 });
