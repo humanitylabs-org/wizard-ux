@@ -70,6 +70,9 @@ window.WizCore.appParts.search = function ({ APP, appAt, appVars, blank, CHATS, 
   addEventListener('message', async e => {
     const d = e.data; if (e.origin !== location.origin || !d || d.type !== 'wizard:open-app' || typeof d.id !== 'string') return;
     const host = [...document.querySelectorAll('iframe')].find(f => f.contentWindow === e.source)?.closest('[data-win]');
+    // The App Store in its panel (wizard/store-panel, issue 2234): the panel gives way to the app.
+    const panel = !host && !!window.WizCore.storePanel?.frame(e.source);
+    if (panel) { const a = await whenOpenable(d.id, d.name); if (a) { window.WizCore.storePanel.close(); openApp(a); } return; }
     const w = host && appVars.W[host.dataset.win]; if (!w || !['app-store', 'agents', 'setup'].includes(w.appId)) return;
     // A just-installed app may still be starting: say so and open it once the registry has its page.
     const a = await whenOpenable(d.id, d.name); if (!a) return;
@@ -82,7 +85,7 @@ window.WizCore.appParts.search = function ({ APP, appAt, appVars, blank, CHATS, 
   addEventListener('message', e => {
     const d = e.data; if (e.origin !== location.origin || !d || d.type !== 'wizard:app-route' || typeof d.id !== 'string') return;
     const host = [...document.querySelectorAll('iframe')].find(f => f.contentWindow === e.source)?.closest('[data-win]');
-    const w = host && appVars.W[host.dataset.win]; if (!w || !['agents', 'app-store'].includes(w.appId)) return;
+    const w = host && appVars.W[host.dataset.win]; if ((!w || !['agents', 'app-store'].includes(w.appId)) && (host || !window.WizCore.storePanel?.frame(e.source))) return;
     window.WosAppRoute?.request(d);
   });
   /* The Agents app opens an agent's own Chats. Only those frames may ask; the agent must exist. */
