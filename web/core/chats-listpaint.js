@@ -62,7 +62,8 @@ window.WizCore.chatsParts.listpaint = function ({ actAllAgents, activityBody, ar
     // (the AI chats pill bar, wizard-ux issue 2235, takes its place when both are on)
     const pillOn = !side && !pane && csw && typeof topTabs === 'function' && !!topTabs.pillOn?.();
     const botOn = !side && !pane && !pillOn && typeof topTabs === 'function' && !!topTabs.bottomOn?.();
-    if (csw && !topOn && !aiOn && !botOn && !feed && chatVars.chanView === 'channels') chatVars.chanView = 'activity';
+    // (the AI chats pill bar has no Tags tab either, whichever other tab switches are on: wizard-ux issue 2235)
+    if (csw && (pillOn || (!topOn && !aiOn && !botOn)) && !feed && chatVars.chanView === 'channels') chatVars.chanView = 'activity';
     // Its Archived view is a list of archived chats (wizard-ux issue 1998), not the Archived tag's message feed.
     // TG style list header (wizard-ux issue 2082, switch wizard/tg-list-header, off by default): Catch me up and the
     // Archived chats button sit in the title bar, the search field is always there under it, full width, with the filter

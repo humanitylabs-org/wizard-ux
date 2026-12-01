@@ -49,6 +49,7 @@ const fail = [], ok = (c, m, d) => { if (!c) fail.push(m); console.log((c ? 'ok 
       const kv = { 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.tour.done': '1', 'wos.welcome.v1': 'done', 'wos.voiceTipSeen': 'true', 'wos.skin': skin, 'wos.channel.v1': 'latest',
         'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix }) };
       if (!desk) { kv['wos.shell'] = 'phone'; kv['wux.shell'] = 'phone'; }
+      kv['wos.chats.view.v1'] = 'channels'; // left on Tags last time (a tab switch had it): the bar's lists still show Inbox
       for (const [k, v] of Object.entries(kv)) localStorage.setItem(k, v);
     }, { mix, skin: SKIN, desk });
     await ctx.route('**/*', async r => {
