@@ -65,6 +65,7 @@
     "wizard/tags-when-added",
     "wizard/update-hold-open",
     "wizard/link-apps",
+    "wizard/home-widgets",
     "wizard/phone-bottom-tabs"
   ],
   "defaults": [],
@@ -84,6 +85,9 @@
       "wizard/header-actions",
       "wizard/chat-avatars",
       "wizard/single-agent-names"
+    ],
+    "wizard/home-widgets": [
+      "wizard/settings-home"
     ]
   }
 }
