@@ -55,5 +55,5 @@ export function harness({ sections = true, current = 'apps', front = 'notes', re
     .map(m => m[1] ? 'h:' + m[1] : m[2] ? (m[3].includes('data-apx') ? 'x:' : '') + m[2] : 'empty:' + m[4]);
   const q = v => { panel.querySelector('[data-apq]').value = v; panel.querySelector('[data-apq]').listeners.input?.forEach(f => f()); };
   return { api, A: { ...A, favorites: () => clone(A.favorites()), recent: () => clone(A.recent()), nine: () => clone(A.nine()), stepList: () => clone(A.stepList()) },
-    click, rows, q, puts, opened, toasts, local, store, appVars, ctx, panel };
+    click, rows, q, puts, opened, toasts, local, store, appVars, ctx, panel, dock };
 }
