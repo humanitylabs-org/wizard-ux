@@ -129,7 +129,7 @@ window.WizCore.appParts.cards = function ({ $, $$, APP, applyLayout, APPS, appTi
    * menu (Get apps, the App Store row, the Apps sheet) opens the store in the shell's slide-up sheet (core/links.js
    * popup) over the screen you are on, so no bar slot changes; swipe its bar down, X or Back closes it. Keep in the
    * sheet (or pinning it in the Messenger slot) still puts the App Store in a slot on purpose. Off: false, as before. */
-  const STORE_PANEL = 'wizard/store-panel', STORE_PATH = '/wizard-os-home/store/';
+  const STORE_PANEL = 'wizard/store-panel';
   function storePanelOn() {
     try { const h = document.documentElement; return h.dataset.shell !== 'desktop' && (h.dataset.tweaks || '').split(' ').includes(STORE_PANEL); } catch (_) { return false; }
   }
@@ -143,7 +143,8 @@ window.WizCore.appParts.cards = function ({ $, $$, APP, applyLayout, APPS, appTi
   function storePanelFrame(source) {
     const L = appVars.LINKS; if (!source || !L?.isOpen?.() || !L.el?.classList.contains('ls-store')) return null;
     const f = L.el.querySelector('iframe'); if (!f || f.contentWindow !== source) return null;
-    try { return f.contentWindow.location.origin === location.origin && f.contentWindow.location.pathname.startsWith(STORE_PATH) ? f : null; } catch (_) { return null; }
+    const dir = String(APP['app-store']?.url || '').replace(/[?#].*$/, '').replace(/[^/]*$/, ''); // the store's own folder
+    try { return dir.length > 1 && f.contentWindow.location.origin === location.origin && f.contentWindow.location.pathname.startsWith(dir) ? f : null; } catch (_) { return null; }
   }
   window.WizCore.storePanel = Object.freeze({ on: storePanelOn, open: storePanel, frame: storePanelFrame, close: () => appVars.LINKS?.close?.() });
   const foldOpen = { agents: false, dev: false };
