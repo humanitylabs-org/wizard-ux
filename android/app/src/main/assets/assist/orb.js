@@ -165,7 +165,7 @@ void main(){
     if (hidden()) return;
     // A GPU context can be dropped while the page is paused or asleep without a webglcontextlost event
     // (wizard-ux issue 1706: the floating orb kept only its icon). Show the picture orb instead of a blank canvas.
-    if (gl && gl.isContextLost?.() === true) { showFallback(); return; }
+    if (gl && gl.isContextLost?.() === true) { lose('context lost without an event'); return; }
     const dt = Math.min((now - last) / 1000, .1); last = now;
     const k = 1 - Math.pow(.0015, dt);
     for (const key of ['energy','spin','ring','core']) cur[key] = lerp(cur[key], target[key], k);
@@ -193,7 +193,7 @@ void main(){
     host.style.setProperty('--energy', cur.energy.toFixed(3));
     schedule(now);
   }
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) { last = performance.now(); wake(); } });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { last = performance.now(); revive(true); wake(); } });
   window.addEventListener('resize', wake);
 
   // Wake even when the host has frozen idle animation: desk paint, CSS transitions, skin,
@@ -215,19 +215,50 @@ void main(){
     cancelAnimationFrame(raf); raf = 0; clearTimeout(timer); timer = 0;
     canvas.hidden = true; fallback.hidden = false;
   }
+  const ATTRS = { premultipliedAlpha: true, alpha: true, antialias: true };
   function startRenderer() {
     try {
-      gl = canvas.getContext('webgl', { premultipliedAlpha: true, alpha: true, antialias: true });
-      if (!gl) { showFallback(); return; }
-      init(); ok = true;
+      let g = canvas.getContext('webgl', ATTRS);
+      // A canvas keeps its lost context for good when no webglcontextrestored comes: draw on a fresh copy of it.
+      if (g && g.isContextLost?.() === true && canvas.parentNode && canvas.cloneNode) {
+        const c = canvas.cloneNode(false); canvas.replaceWith(c); canvas = c; listen(c);
+        g = c.getContext('webgl', ATTRS);
+      }
+      if (!g || g.isContextLost?.() === true) { why = g ? 'the new context is lost too' : 'no WebGL context'; showFallback(); return; }
+      gl = g; init(); ok = true; tries = 0;
       canvas.hidden = false; fallback.hidden = true;
       last = performance.now(); wake();
-    } catch (e) { console.warn('orb shader', e); showFallback(); }
+    } catch (e) { why = 'shader: ' + (e && e.message); console.warn('orb shader', e); showFallback(); }
+  }
+  /* wizard-ux issue 2262: the picture orb is for the moment the GPU is unavailable, not for good. A context lost
+     while paused or asleep (often with no webglcontextlost and never a webglcontextrestored) used to leave the
+     floating orb a still picture until the page reloaded. Now a lost orb retries a few times with back-off, and
+     every wake (Orb.sleep(false), page visible again) starts a new round; after MAX_TRIES failures in a row it
+     keeps the picture and logs why. */
+  const MAX_TRIES = 3;
+  let tries = 0, retryTimer = 0, why = '';
+  function lose(reason) { why = reason; showFallback(); retry(); }
+  function retry() {
+    if (retryTimer || ok || tries >= MAX_TRIES) return;
+    retryTimer = setTimeout(() => { retryTimer = 0; revive(false); }, 250 * Math.pow(4, tries));
+  }
+  function revive(fresh) {
+    if (ok) return;
+    if (fresh) tries = 0;
+    if (hidden() || tries >= MAX_TRIES) return;
+    tries++;
+    startRenderer();
+    if (ok) return;
+    if (tries >= MAX_TRIES) console.warn('orb: still no WebGL after ' + tries + ' tries, keeping the picture: ' + why);
+    else retry();
   }
   // Rebuild the existing renderer after a GPU reset, retaining voice state and host sleep policy.
   // Merely allowing restoration leaves all old programs/buffers/uniform locations invalid.
-  canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); showFallback(); });
-  canvas.addEventListener('webglcontextrestored', startRenderer);
+  function listen(c) {
+    c.addEventListener('webglcontextlost', e => { e.preventDefault(); if (c === canvas) lose('webglcontextlost'); });
+    c.addEventListener('webglcontextrestored', () => { if (c === canvas && !ok) startRenderer(); });
+  }
+  listen(canvas);
   startRenderer();
 
   const api = {
@@ -245,7 +276,9 @@ void main(){
     setLevel(v) { const l = Math.max(0, Math.min(1, v)); if (l !== level) { level = l; if (!raf) schedule(performance.now()); } },
     press(on) { pressT = on ? 1 : 0; wake(); },
     /** Native hosts call sleep(true) when the orb's window is off screen or the display is off. */
-    sleep(on) { asleep = !!on; if (asleep) { cancelAnimationFrame(raf); raf = 0; clearTimeout(timer); timer = 0; } else { last = performance.now(); wake(); } },
+    sleep(on) { asleep = !!on; if (asleep) { cancelAnimationFrame(raf); raf = 0; clearTimeout(timer); timer = 0; } else { last = performance.now(); revive(true); wake(); } },
+    /** The canvas it draws on now: a fresh copy replaces the old one when that one's GPU context stays lost. */
+    get canvas() { return canvas; },
     get frames() { return frames; },
   };
   return api;

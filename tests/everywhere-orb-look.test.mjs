@@ -92,7 +92,7 @@ for (const [page, pic] of [
 test('orb.js shows the picture orb when the GPU context is gone without an event, and keeps fallback paths beside the page picture', () => {
   for (const f of ['web/orb.js', 'android/app/src/main/assets/assist/orb.js']) {
     const js = read(f);
-    assert.ok(js.includes('if (gl && gl.isContextLost?.() === true) { showFallback(); return; }'), f);
+    assert.ok(js.includes("if (gl && gl.isContextLost?.() === true) { lose('context lost without an event'); return; }"), f); // and retries: wizard-ux issue 2262
     assert.match(js, /new URL\(pic, fallback\.getAttribute\('src'\) \? fallback\.src : document\.baseURI\)/, f);
   }
 });
