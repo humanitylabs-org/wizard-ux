@@ -14,15 +14,23 @@ import android.util.Log;
 import ai.wizards.os.AppSessionActivity;
 import ai.wizards.os.HomeScreenPolicy;
 import ai.wizards.os.HomeScreenShortcuts;
+import ai.wizards.os.notify.AppPush;
+import ai.wizards.os.notify.QuietPushPolicy;
 
 /**
  * (2) Secondary: one silent low-importance "Unread" notification carrying the count and the Messenger shortcut id,
  * so launchers that dot pinned shortcuts by shortcutId (Pixel/AOSP) and the Wizard app icon's own dot show it.
  * Cancelled at zero. Holds only a number: no sender or message text.
+ *
+ * With the switch wizard/phone-quiet-push on (humanitylabs-org/notifications issue 34), the push service
+ * (notify/AppPush) shows its required notification under this same id, so the owner sees one line instead of two:
+ * this count when something is unread, a bare line with no words when nothing is ({@link QuietPushPolicy}). While it
+ * does, a zero turns the line bare instead of cancelling it (Android ignores a cancel of a foreground service's
+ * notification, which would leave the old count showing).
  */
-final class UnreadNotification implements BadgeSync.Mechanism {
+public final class UnreadNotification implements BadgeSync.Mechanism {
     static final String CH = "unread";
-    static final int ID = 7490;
+    public static final int ID = QuietPushPolicy.UNREAD_ID;
     private final Context c;
     UnreadNotification(Context c) { this.c = c; }
     @Override public String id() { return "notify"; }
@@ -31,8 +39,38 @@ final class UnreadNotification implements BadgeSync.Mechanism {
     @Override public boolean apply(int count) {
         NotificationManager nm = c.getSystemService(NotificationManager.class);
         if (nm == null) return false;
-        if (count <= 0) { nm.cancel(ID); return true; }
-        if (Build.VERSION.SDK_INT >= 33 && c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return false;
+        boolean shared = AppPush.sharesUnread();
+        QuietPushPolicy.Shows shows = QuietPushPolicy.unread(shared, count);
+        if (shows == QuietPushPolicy.Shows.NONE) { nm.cancel(ID); return true; }
+        if (shows == QuietPushPolicy.Shows.BARE) { nm.notify(ID, AppPush.bare(c)); Log.i(UnreadBadges.TAG, "notification bare (shared)"); return true; }
+        Notification n = build(c, count, shared);
+        if (n == null) return false;
+        nm.notify(ID, n);
+        Log.i(UnreadBadges.TAG, "notification count=" + count + (shared ? " (shared)" : ""));
+        return true;
+    }
+
+    /** Take the count off the tray: cancel it, or turn it bare while the push service holds this id. */
+    static void clear(Context c) {
+        NotificationManager nm = c.getSystemService(NotificationManager.class);
+        if (nm == null) return;
+        if (AppPush.sharesUnread()) nm.notify(ID, AppPush.bare(c));
+        else nm.cancel(ID);
+    }
+
+    /** The push service's notification under this id (switch on): the newest known count, or bare at zero. */
+    public static Notification forService(Context context) {
+        Context c = context.getApplicationContext();
+        int count = UnreadBadges.storedCount(c, UnreadBadges.APP_ID);
+        Notification n = QuietPushPolicy.unread(true, count) == QuietPushPolicy.Shows.UNREAD ? build(c, count, true) : null;
+        return n != null ? n : AppPush.bare(c);
+    }
+
+    /** The Unread notification for count (> 0); null without permission to post. ongoing: the service holds it. */
+    static Notification build(Context c, int count, boolean ongoing) {
+        NotificationManager nm = c.getSystemService(NotificationManager.class);
+        if (nm == null) return null;
+        if (Build.VERSION.SDK_INT >= 33 && c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return null;
         NotificationChannel ch = nm.getNotificationChannel(CH);
         if (ch == null) {
             ch = new NotificationChannel(CH, "Unread", NotificationManager.IMPORTANCE_LOW);
@@ -58,8 +96,7 @@ final class UnreadNotification implements BadgeSync.Mechanism {
                 .setOnlyAlertOnce(true)
                 .setShowWhen(false)
                 .setContentIntent(pi);
-        nm.notify(ID, b.build());
-        Log.i(UnreadBadges.TAG, "notification count=" + count);
-        return true;
+        if (ongoing) b.setOngoing(true);
+        return b.build();
     }
 }

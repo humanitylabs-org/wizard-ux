@@ -1,0 +1,3 @@
+/* One quiet phone notification (humanitylabs-org/notifications issue 34): nothing in the shell changes; the
+ * notification is the Android app's own. This rule only marks the switch as present. */
+html[data-tweaks~="wizard/phone-quiet-push"] { --wos-phone-quiet-push: 1; }
