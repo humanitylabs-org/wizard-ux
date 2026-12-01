@@ -106,8 +106,8 @@ test('issue 2214: switch off, a phone alert stack still leaves for the list (unc
 });
 
 // The Inbox row of a group
-function row(on, it) {
-  const ctx = { ...sw(on), esc, clip: (t, n) => String(t).slice(0, n), ago: () => '2h', noteAt: i => i.time * 1000, notePlain: t => String(t || ''), noteSrcName: () => 'Oscar', noteIcon: () => '',
+function row(on, it, solo = false) {
+  const ctx = { ...sw(on), esc, ibSoloNames: () => solo, clip: (t, n) => String(t).slice(0, n), ago: () => '2h', noteAt: i => i.time * 1000, notePlain: t => String(t || ''), noteSrcName: () => 'Oscar', noteIcon: () => '',
     ibRow: x => x, ibSig: () => '', ibMark: () => '', IB_ARCH_SVG: '', IB_BELL: '', AGS: () => null, window: { WizChatsListModel: { notificationRow: () => ({ rank: 3 }) } } };
   ctx.WizCore.alertCards.chips = runRecording(`${block(drafts, '  function chips(titles) {')}\nthis.c = chips;`, {}).c;
   return runRecording(`${between(rows, '  const ibNoteTitle = ', '\n')}\n${block(rows, '  function ibNoteRow(it) {')}\nthis.r = ibNoteRow;`, ctx).r(it);
@@ -116,15 +116,51 @@ const GROUP = { ...FIVE[0], group: 'notifications', items: FIVE };
 test('issue 2214: a group row reads "5 alerts from Oscar", newest title as its line, the others as chips (repeats once, ×3), as a pile', () => {
   const r = row(true, GROUP);
   assert.equal(r.title, '5 alerts from Oscar'); assert.ok(!r.title.includes(' · '), 'a group row title never contains " · "');
-  assert.equal(r.line, 'Monthly WhereIsMiguel redesign');
-  const doc = createDocument(); doc.body.innerHTML = r.extra;
+  const doc = createDocument(); doc.body.innerHTML = r.line;
+  assert.ok(doc.body.textContent.startsWith('Monthly WhereIsMiguel redesign'), 'newest title as its line: ' + doc.body.textContent);
+  // issue 2221: the chips ride on that line (two lines), no separate block under it
   assert.deepEqual([...doc.querySelectorAll('.ch-acard-chip')].map(c => c.textContent), ['App health guard', 'Watch twin chat headers ×3']);
+  assert.equal(r.extra || '', '');
   assert.match(r.wrap, /ch-acard-pile is-deep/);
-  const one = row(true, FIVE[1]); assert.equal(one.title, 'App health guard'); assert.equal(one.extra, ''); assert.ok(!one.wrap.includes('pile'), 'a single alert keeps its plain row');
+  const one = row(true, FIVE[1]); assert.equal(one.title, 'App health guard'); assert.equal(one.extra ?? '', ''); assert.ok(!one.wrap.includes('pile'), 'a single alert keeps its plain row');
+});
+test('issue 2221: a 2-alert group says each thing once: no count badge, no source before its line, no chip', () => {
+  const two = [{ id: 'm1', title: 'Morning report finalized', message: 'Ready.', time: 50 }, { id: 'm2', title: 'Morning report ready', message: 'Ready.', time: 40 }];
+  const r = row(true, { ...two[0], group: 'morning-report', items: two });
+  assert.equal(r.title, '2 alerts from Oscar');
+  assert.equal(r.from, '', 'the title names the source: nothing before the line');
+  assert.doesNotMatch(r.mark, /ch-al-n/, 'the title has the number: no count badge');
+  const doc = createDocument(); doc.body.innerHTML = r.line;
+  assert.equal(doc.body.textContent, 'Morning report finalized'); assert.equal(doc.querySelectorAll('.ch-acard-chip').length, 0, 'no chip for 2');
+  assert.doesNotMatch(r.wrap, /is-deep/);
+  // 3+ with the same title as the newest: no chip repeats the line
+  const same = [0, 1, 2].map(i => ({ id: 's' + i, title: 'Disk almost full', message: 'x', time: 50 - i }));
+  doc.body.innerHTML = row(true, { ...same[0], group: 'g', items: same }).line;
+  assert.equal(doc.querySelectorAll('.ch-acard-chip').length, 0, 'never a chip that repeats the line');
+  // switch off: the badge and the source as before
+  const off = row(false, { ...two[0], group: 'morning-report', items: two });
+  assert.match(off.mark, /ch-al-n/); assert.notEqual(off.from, '');
+});
+test('issue 2221: a single alert in a two-line list names its source on its line (switch on only)', () => {
+  assert.equal(row(true, FIVE[1], true).inLine, true);
+  assert.equal(row(true, FIVE[1], false).inLine, false);
+  assert.equal(row(false, FIVE[1], true).inLine, false);
+});
+test('issue 2221: an alert row\'s app sigil carries its colour, so it paints (never a blank circle)', () => {
+  const notes = read('core/chats-notes.js');
+  const mk = html => runRecording(`${block(notes, '  function noteIcon(it) {')}\nthis.f = noteIcon;`, { window: { WizSigil: { html: () => html, of: () => ({ color: '#4fa3ff' }) }, WizCore: {} } }).f;
+  assert.equal(mk('<i class="sgi sg-mail" aria-hidden="true"></i>')({ app: 'wizard-mail' }), '<i style="--c:#4fa3ff" class="sgi sg-mail" aria-hidden="true"></i>');
+  assert.equal(mk('<i class="sgi sgl" aria-hidden="true" style="--sg:x">M</i>')({ app: 'x' }), '<i class="sgi sgl" aria-hidden="true" style="--c:#4fa3ff;--sg:x">M</i>');
+});
+test('issue 2221: the group row has no box, inset or floating edge under it', () => {
+  const css = read('tweaks/wizard/alert-cards/tweak.css');
+  assert.doesNotMatch(css, /ch-acard-pile::(before|after)|ch-acard-pile\.is-deep::after/, 'no peek pseudo-element');
+  assert.doesNotMatch(css, /ch-acard-pile > \.ch-row \{[^}]*(box-shadow|border-radius|background)/, 'no box on the row');
+  assert.doesNotMatch(css, /\.ch-acard-pile[^{]*\{[^}]*margin-bottom/, 'no gap under it');
 });
 test('issue 2214: switch off, the group row is as before', () => {
   const r = row(false, GROUP);
-  assert.equal(r.title, 'Monthly WhereIsMiguel redesign · App health guard · Watch twin chat headers · Watch twin chat headers'); assert.equal(r.extra, ''); assert.ok(!r.wrap.includes('pile'));
+  assert.equal(r.title, 'Monthly WhereIsMiguel redesign · App health guard · Watch twin chat headers · Watch twin chat headers'); assert.equal(r.extra ?? '', ''); assert.ok(!r.wrap.includes('pile'));
 });
 
 test('issue 2214: Have Oscar handle all sends one chat for every id, and every one is done once it is sent', async () => {

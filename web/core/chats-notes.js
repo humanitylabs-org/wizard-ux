@@ -45,10 +45,17 @@ window.WizCore.chatsParts.notes = function ({ ago, clip, esc, LIVE, stiKind, wit
   }
   const notePlain = t => String(t || '').replace(/\[([^\]\n]+)\]\((https?:[^\s)]+)\)/g, '$1').replace(/[*`#>]/g, '').replace(/\s+/g, ' ').trim();
   // An app's item (Settings › Notifications set to Chats) wears that app's own mark as its avatar; Notifications keeps the bell.
+  // The app's sigil carries its own colour (--c) on the glyph (wizard-ux issue 2221): a sigil paints with var(--c),
+  // which only an icon tile (.sgt) sets, so a bare glyph in a row's avatar painted nothing, a blank circle.
   function noteIcon(it) {
     const app = it.app || it.from;
     if (!app || !window.WizSigil) return window.WosBell?.icon || '';
-    try { const meta = window.WizCore?.appMetadata?.(app) || { id: app, name: it.appName || it.fromName || app }; return window.WizSigil.html(meta); } catch (e) { return window.WosBell?.icon || ''; }
+    try {
+      const meta = window.WizCore?.appMetadata?.(app) || { id: app, name: it.appName || it.fromName || app }, h = window.WizSigil.html(meta);
+      const c = String(window.WizSigil.of?.(meta)?.color || '');
+      if (!/^#[0-9a-f]{3,8}$/i.test(c)) return h;
+      return h.includes(' style="') ? h.replace(' style="', ` style="--c:${c};`) : h.replace(/^<i /, `<i style="--c:${c}" `);
+    } catch (e) { return window.WosBell?.icon || ''; }
   }
   const noteTitle = it => notePlain(it.title) || notePlain(String(it.message || '').split('\n').find(l => l.trim())) || 'Notification';
   const NOTE_BELL = '<span class="ch-al-mk" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0"/></svg></span>';
@@ -64,14 +71,15 @@ window.WizCore.chatsParts.notes = function ({ ago, clip, esc, LIVE, stiKind, wit
     const pile = n > 0 && !!globalThis.WizCore?.alertCards?.on?.();
     const title = pile ? `${n} alerts from ${from}` : n ? it.items.slice(0, 4).map(noteTitle).join(' · ') : noteTitle(it);
     const pv = pile ? noteTitle(it) : (it.source === 'cron' && !n ? 'Scheduled job · ' : '') + clip(notePlain(it.message), 160);
-    const chips = pile ? (globalThis.WizCore.alertCards.chips?.(it.items.slice(1).map(noteTitle)) || []).slice(0, 3) : [];
+    // Each thing once (issue 2221): no count badge, no source before the line, chips only for 3+ and never the line.
+    const chips = pile && n > 2 ? (globalThis.WizCore.alertCards.chips?.(it.items.slice(1).map(noteTitle)) || []).filter(c => c.t !== pv).slice(0, 3) : [];
     const extra = chips.length ? `<span class="ch-acard-chips">${chips.map(c => `<span class="ch-acard-chip">${esc(clip(c.t, 40))}${c.n > 1 ? `<i> ×${c.n}</i>` : ''}</span>`).join('')}</span>` : '';
     const lbl = n ? `${from}: ${n} waiting · newest ${noteTitle(it)}` : `${from}: ${noteTitle(it)}`;
     // Plain alert rows (wizard-ux issue 1941, on for everyone): a chat row like the threads around it (the same status
     // tile, the source where a thread names its channel), marked only by a small bell before the source name (Inbox
     // rows draw theirs in core/chats-inboxrows.js ibNoteRow). No amber card, pill, tile or time.
     return `<div class="ch-row-wrap ch-al-wrap${later ? ' later' : ''}${pile ? ` ch-acard-pile${n > 2 ? ' is-deep' : ''}` : ''}" data-morph-key="${n ? `notifg:${esc(it.group)}:${later ? 'l' : 'a'}` : `notif:${esc(it.id)}`}"><button type="button" class="ch-row ch-notif-row ch-al-row${later ? ' deferred' : ' unread'}" data-chnotif="${esc(it.id)}"${it.app ? ` data-chnotif-app="${esc(it.app)}"` : ''}${n ? ` data-chnotif-group="${esc(it.group)}"` : ''} aria-label="${esc(clip('Alert from ' + lbl, 200))}" aria-haspopup="dialog" aria-keyshortcuts="Shift+F10" title="${n ? 'Open the newest · the rest are listed under it' : 'Open'} · hold or open the context menu for actions"><span class="emo sti ch-al-ic" aria-hidden="true">${noteIcon(it)}</span>
-      <span class="bd"><span class="tp"><b>${esc(clip(title, 160))}</b>${n ? `<span class="ch-al-n">${n > 99 ? '99+' : n}</span>` : ''}<time>${esc(ago(new Date(noteAt(it)).toISOString()))}</time></span><span class="ch-chan-line ch-al-from">${NOTE_BELL}${esc(clip(from, 40))}</span><span class="pv"><span class="ch-chan-tag ch-al-from">${NOTE_BELL}${esc(clip(from, 40))}</span> · ${esc(pv)}</span>${extra}</span>${noteInd(it)}</button></div>`;
+      <span class="bd"><span class="tp"><b>${esc(clip(title, 160))}</b>${n && !pile ? `<span class="ch-al-n">${n > 99 ? '99+' : n}</span>` : ''}<time>${esc(ago(new Date(noteAt(it)).toISOString()))}</time></span>${pile ? `<span class="pv">${NOTE_BELL}${esc(pv)}${extra}</span>` : `<span class="ch-chan-line ch-al-from">${NOTE_BELL}${esc(clip(from, 40))}</span><span class="pv"><span class="ch-chan-tag ch-al-from">${NOTE_BELL}${esc(clip(from, 40))}</span> · ${esc(pv)}</span>`}</span>${noteInd(it)}</button></div>`;
   }
   return { fold, noteAt, noteIcon, notePlain, noteRow, noteSiblings, noteSrcName, noteTitle, priorityGroups, sesRank, bindLate: v => { if ('snoozeLast' in v) snoozeLast = v.snoozeLast; } };
 };

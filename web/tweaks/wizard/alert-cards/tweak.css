@@ -69,16 +69,25 @@ html[data-tweaks~="wizard/alert-cards"] .ch-acards + .ch-notif-route.is-quiet .c
 html[data-tweaks~="wizard/alert-cards"] .ch-acards + .ch-notif-route.is-quiet .ch-nr-menu { position: absolute; z-index: 5; left: 50%; bottom: calc(100% + 6px); transform: translateX(-50%); padding: 6px; border-radius: 14px; background: var(--bg, #121019); box-shadow: 0 8px 28px rgba(0, 0, 0, .35), inset 0 0 0 1px var(--ac-line); }
 html[data-tweaks~="wizard/alert-cards"] .ch-acards + .ch-notif-route.is-quiet .ch-nr-menu[hidden] { display: none; }
 
-/* ---- the Inbox row of a group: a pile ---- */
-html[data-tweaks~="wizard/alert-cards"] .ch-list .ch-acard-pile { position: relative; margin-bottom: 8px; overflow: visible !important; }
-html[data-tweaks~="wizard/alert-cards"] .ch-list .ch-acard-pile.is-deep { margin-bottom: 14px; }
-html[data-tweaks~="wizard/alert-cards"] .ch-list .ch-acard-pile::before,
-html[data-tweaks~="wizard/alert-cards"] .ch-list .ch-acard-pile.is-deep::after { content: ""; position: absolute; z-index: 0; height: 16px; border-radius: 0 0 14px 14px; background: color-mix(in srgb, var(--ink, #ece8f6) 10%, var(--bg, #121019)); box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--ink, #ece8f6) 22%, transparent), inset 1px 0 0 color-mix(in srgb, var(--ink, #ece8f6) 16%, transparent), inset -1px 0 0 color-mix(in srgb, var(--ink, #ece8f6) 16%, transparent); pointer-events: none; }
-html[data-tweaks~="wizard/alert-cards"] .ch-list .ch-acard-pile::before { left: 12px; right: 12px; bottom: -7px; }
-html[data-tweaks~="wizard/alert-cards"] .ch-list .ch-acard-pile.is-deep::after { z-index: -1; left: 24px; right: 24px; bottom: -13px; opacity: .65; }
-html[data-tweaks~="wizard/alert-cards"] .ch-list .ch-acard-pile > .ch-row { position: relative; z-index: 1; border-radius: 14px; background: var(--ac-card); box-shadow: inset 0 0 0 1px var(--ac-line); }
-html[data-tweaks~="wizard/alert-cards"] .ch-list .ch-acard-chips { display: flex; gap: 6px; margin-top: 5px; overflow: hidden; min-width: 0; }
-html[data-tweaks~="wizard/alert-cards"] .ch-list .ch-acard-chip { flex: none; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 1px 8px; border-radius: 8px; font-size: 0.75rem; font-weight: 500; line-height: 1.5; color: var(--ink-2); background: var(--ac-card-2); }
+/* ---- the Inbox row of a group ----
+ * The same flat, full-width row as every other one (wizard-ux issue 2221: no box, no inset, nothing floating under it).
+ * The pile shows on the avatar only: one or two thin rims of the cards behind it, inside the row's own box. */
+html[data-tweaks~="wizard/alert-cards"] .ch-list .ch-acard-pile .ch-ib-av,
+html[data-tweaks~="wizard/alert-cards"] .ch-list .ch-acard-pile .ch-al-ic { box-shadow: 3px -3px 0 -1px color-mix(in srgb, var(--ink, #ece8f6) 26%, transparent); }
+html[data-tweaks~="wizard/alert-cards"] .ch-list .ch-acard-pile.is-deep .ch-ib-av,
+html[data-tweaks~="wizard/alert-cards"] .ch-list .ch-acard-pile.is-deep .ch-al-ic { box-shadow: 3px -3px 0 -1px color-mix(in srgb, var(--ink, #ece8f6) 26%, transparent), 6px -6px 0 -2px color-mix(in srgb, var(--ink, #ece8f6) 14%, transparent); }
+/* the title holds the source, so the time sits on the title's line, as in every two-line row */
+html[data-tweaks~="wizard/alert-cards"] .ch-list .ch-acard-pile .ch-ib-l2 time { flex: none; margin-left: auto; font: 400 0.75rem / 1.3 var(--wz-font-ui, inherit); color: var(--wz-text-muted); }
+html[data-tweaks~="wizard/alert-cards"] .ch-list .ch-acard-pile .ch-ib-row.unread .ch-ib-l2 time { color: var(--wz-accent); }
+/* in a list whose rows name their sender on a line of their own (three lines), the group row keeps their height */
+html[data-tweaks~="wizard/alert-cards"] .ch-list:has(.ch-ib-wrap:not(.ch-ib-solo):not(.ch-ib-tg):not(.ch-al-wrap)) .ch-acard-pile:not(.ch-ib-tg) > .ch-row.ch-ib-row { min-height: calc(16px + 4px + 0.8125rem * 1.3 + 1rem * 1.3 + 0.875rem * 1.35); }
+/* a single alert in a two-line list: its source starts its line, as in TG sizing */
+html[data-tweaks~="wizard/alert-cards"] .ch-list .ch-al-inline .ch-ib-pv .ch-ib-from { display: inline; font: inherit; font-weight: 500; color: var(--wz-accent); }
+html[data-tweaks~="wizard/alert-cards"] .ch-list .ch-al-inline .ch-ib-l2 time { flex: none; margin-left: auto; font: 400 0.75rem / 1.3 var(--wz-font-ui, inherit); color: var(--wz-text-muted); }
+html[data-tweaks~="wizard/alert-cards"] .ch-list .ch-al-inline .ch-ib-row.unread .ch-ib-l2 time { color: var(--wz-accent); }
+/* chips (3+ alerts) ride on the preview line, so the row keeps two lines */
+html[data-tweaks~="wizard/alert-cards"] .ch-list .ch-acard-chips { display: inline; margin-left: 6px; }
+html[data-tweaks~="wizard/alert-cards"] .ch-list .ch-acard-chip { display: inline-block; max-width: 60%; margin-right: 4px; vertical-align: -0.25em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 7px; border-radius: 7px; font-size: 0.75rem; font-weight: 500; line-height: 1.5; color: var(--ink-2); background: var(--ac-card-2); }
 html[data-tweaks~="wizard/alert-cards"] .ch-list .ch-acard-chip i { font-style: normal; color: var(--ink-3); }
 
 @media (prefers-reduced-motion: reduce) {
