@@ -255,7 +255,7 @@
       }
     },
     "updates": {
-      "help": "WizardOS (server): version and status. Updates: Automatic installs at night; Ask me waits for Install. Channel: For everyone (tested 3 days) or For testers (every release). A ready update shows Install on top. Wizard for Mac: version, Check for updates, Update and restart, Download.",
+      "help": "WizardOS (server): version and status. Updates: Automatic installs at night; Ask me waits for Install. Channel: For everyone (tested 3 days) or For testers (every release). A ready update shows Install on top. Wizard for Mac: version, Check for updates, Update and restart.",
       "controls": {
         "WizardOS (server) {version}": "the installed server version",
         "Updates": null,
@@ -431,7 +431,7 @@
       "where": "Settings › Try new features › Desktop keys refresh"
     },
     "wizard/app-rail": {
-      "help": "Desktop: left app rail.",
+      "help": "Desktop: app rail.",
       "where": "Settings › Try new features › App rail on the left"
     },
     "wizard/centre-dock": {
