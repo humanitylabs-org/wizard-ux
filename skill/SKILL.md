@@ -240,6 +240,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Sort and Archived in the filter menu**: Sort and Archived move to Filter.
 - **Subject avatars in Chats**: Each chat shows an emoji for its subject.
 - **Summary or full reply**: A long reply shows its summary card or full reply, never both.
+- **Switches that are off first**: Off switches list first.
 - **Tags only once you add one**: Tags tab once you add a tag.
 - **Tags open as chat lists**: Tag = chat list.
 - **Tell the team about failed updates**: A failed update files a bug.
@@ -290,7 +291,7 @@ No longer switches (owners and old chats may still name them):
 - **Turn on a new feature (or get them first)?** Settings › About & updates › Channel › For testers (if not already), then Settings › Try new features › the feature's switch.
 - **Turn on Channels?** Nothing to turn on: in Chats tap Tags (Inbox · Tags · Sent); your channels and General are there. (Older boxes: Channels / Activity tabs at the top.)
 - **Make Wizard update automatically?** Settings › About & updates › Updates › Automatic (installs overnight, never during a chat). For apps: Settings › About & updates › Apps › Automatic (checks and updates apps every hour).
-- **Is my Mac app (Wizard for Mac) up to date?** Inside Wizard for Mac: Settings › About & updates › Wizard for Mac shows its version and Up to date; Check for updates looks now, Update and restart installs a ready one, Download fetches a full new release. Not shown in a browser or on the phone.
+- **Is my Mac app (Wizard for Mac) up to date?** Only in Wizard for Mac: Settings › About & updates › Wizard for Mac shows its version; Check for updates looks now, Update and restart installs a ready one, Download gets a full new release.
 - **Update now?** When an update is ready, the card at the top of Settings shows Install (or Install now); tap it. 'Interface updated · Reload' just reloads the screen.
 - **Use Wizard on my phone?** Settings › Phones & devices: scan the QR code with the Wizard phone app (needs Tailscale; the page walks you through it).
 - **Change the look?** Settings › Appearance › Skins; + New skin to make your own.

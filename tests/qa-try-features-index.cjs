@@ -63,7 +63,7 @@ const tag=`${ON?'on':'off'}${GROUPS?'':'-nogroups'}`;
      nav:nav?{...R(nav),scrollWidth:nav.firstElementChild.scrollWidth,clientWidth:nav.firstElementChild.clientWidth,ox:getComputedStyle(nav.firstElementChild).overflowX,pos:getComputedStyle(nav).position,chips:[...nav.querySelectorAll('[data-try-jump]')].map(c=>({key:c.dataset.tryJump,text:c.textContent.trim(),...R(c)}))}:null,groups};});
    const scrollTo=y=>pg.evaluate(y=>{const box=[...document.querySelectorAll('[data-try-features]')].find(n=>n.getClientRects().length);let sc=box.parentElement;while(sc&&!(/(auto|scroll)/.test(getComputedStyle(sc).overflowY)&&sc.scrollHeight>sc.clientHeight))sc=sc.parentElement;sc.scrollTop=y;return sc.scrollTop;},y);
    // A smooth jump takes a while on a slow machine: wait until the page stops moving.
-   const settle=async()=>{let last=-1;for(let i=0;i<30;i++){await pg.waitForTimeout(250);const st=await pg.evaluate(()=>{const box=[...document.querySelectorAll('[data-try-features]')].find(n=>n.getClientRects().length);let sc=box.parentElement;while(sc&&!(/(auto|scroll)/.test(getComputedStyle(sc).overflowY)&&sc.scrollHeight>sc.clientHeight))sc=sc.parentElement;return sc.scrollTop;});if(st===last)return;last=st;}};
+   const settle=async()=>{let last=-1,same=0;for(let i=0;i<40;i++){await pg.waitForTimeout(250);const st=await pg.evaluate(()=>{const box=[...document.querySelectorAll('[data-try-features]')].find(n=>n.getClientRects().length);let sc=box.parentElement;while(sc&&!(/(auto|scroll)/.test(getComputedStyle(sc).overflowY)&&sc.scrollHeight>sc.clientHeight))sc=sc.parentElement;return sc.scrollTop;});if(st===last&&++same>=3)return;if(st!==last)same=0;last=st;}};
    const r={case:label};let seen=await read();
    assert.ok(seen&&seen.sc,`${label}: Try new features shows in a scrolling page`);
    if(out){await pg.evaluate(()=>{const b=[...document.querySelectorAll('[data-try-features]')].find(n=>n.getClientRects().length);b?.scrollIntoView({block:'start'});});await pg.waitForTimeout(300);await pg.screenshot({path:path.join(out,`index-${v.shell}-${tag}.png`)});}
@@ -113,7 +113,7 @@ const tag=`${ON?'on':'off'}${GROUPS?'':'-nogroups'}`;
      await settle();
      const now=await read();const gh=now.groups.find(x=>x.key===c.key);
      const atEnd=now.sc.scrollTop>=now.sc.max-2;
-     assert.ok(Math.abs(gh.box.top-now.nav.bottom)<=3||(atEnd&&gh.h.top>=now.nav.bottom-2&&gh.h.bottom<=v.h),`${label}: chip ${c.text} brings its section to the top (${gh.box.top} vs ${now.nav.bottom}${atEnd?', page end':''})`);
+     assert.ok(Math.abs(gh.box.top-now.nav.bottom)<=3||(atEnd&&gh.h.top>=now.nav.bottom-2&&gh.h.bottom<=v.h),`${label}: chip ${c.text} brings its section to the top (${gh.box.top} vs ${now.nav.bottom}${atEnd?', page end':''}, scrollTop ${now.sc.scrollTop} of ${now.sc.max})`);
      r.jumps.push(`${c.text}:${gh.box.top - now.nav.bottom}${atEnd?' (end)':''}`);
     }
     assert.equal(await pg.evaluate(()=>document.documentElement.dataset.tweaks),tweaksBefore,`${label}: a chip flips no switch`);assert.ok(!writes.some(w=>w.includes('_feature-switches')),`${label}: a chip flips no app switch`);

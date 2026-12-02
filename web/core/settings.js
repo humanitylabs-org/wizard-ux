@@ -387,7 +387,9 @@
     const grouped = testers && featureGroupsOn();
     const picks = choices.map(c => ({ id: 'choice:' + c.id, name: c.name, area: c.area, on: !!c.picked, html: choiceRow(c, s.busy, name) }));
     const rows = list.map((t, i) => ({ ...t, html: cells[i] })).filter(t => !t.view);
-    const features = !testers ? '' : grouped ? groupedHtml([...rows, ...picks]) : picks.length ? [...rows, ...picks].sort(byName).map(t => t.html).join('') : cells.filter((_, i) => !list[i].view).join('');
+    // Off switches first (wizard-ux issue 2287, switch wizard/off-first): offFirst below; untouched while it is off.
+    const flat = picks.length ? [...rows, ...picks].sort(byName) : rows, ordered = typeof offFirst === 'function' && offFirst(flat) || flat;
+    const features = !testers ? '' : grouped ? groupedHtml([...rows, ...picks]) : ordered.map(t => t.html).join('');
     // For everyone, or the channel not read yet: a switch that is on keeps its options, without the switch itself.
     const opts = testers ? '' : list.filter(t => !t.view && t.on && tweakOpts.has(t.id)).map(t => `<div class="st-row static tw-row"><span class="st-tx"><b>${esc(t.name)}</b></span></div><div class="tw-opts" data-tweak-opts="${esc(t.id)}"></div>`).join('');
     const tryNew = testers && features ? `<div class="tw-group" data-try-features><h4>Try new features</h4><p class="st-hint">Unfinished features you can switch on to try. The team can see which ones you use only if you allow it${moved ? ' in Settings › Privacy' : ''}.</p>${err}<div class="tw-list">${features}</div></div>` : '';
@@ -430,7 +432,7 @@
       return { id: x.id, name: x.name || x.id, on, app, appName: x.app_name || L.apps.find(a => a.id === app)?.name || app,
         html: tweakSwitches([{ id: x.id, name: x.name || x.id, description: x.description || '', on }], 'data-chat-tweak', cardPending.has(x.id)) }; }).filter(Boolean);
   }
-  const groupedHtml = shell => { const groups = featureGroups(shell, appFeatureItems()); return featureIndexOn() ? indexedHtml(groups) : groups.map(g => `<div class="tw-area" data-try-area="${esc(g.key)}" role="group" aria-label="${esc(g.title)}"><h5>${esc(g.title)}</h5>${g.items.map(t => t.html).join('')}</div>`).join(''); };
+  const groupedHtml = shell => { const groups = featureGroups(shell, appFeatureItems()).map(g => ({ ...g, items: offFirst(g.items) })); return featureIndexOn() ? indexedHtml(groups) : groups.map(g => `<div class="tw-area" data-try-area="${esc(g.key)}" role="group" aria-label="${esc(g.title)}"><h5>${esc(g.title)}</h5>${g.items.map(t => t.html).join('')}</div>`).join(''); };
   /* Try new features sections you can see and jump to (wizard-ux issue 2288, switch wizard/try-features-index, off by
    * default; Miguel, 2 Dec 2026: "make the sections more indexable"). Only with wizard/feature-groups on (no groups, no
    * sections). Each group heading is a pinned bar with its count and how many are off ("Chats · 12 · 9 off"); one row of
@@ -458,6 +460,20 @@
     } else area.scrollIntoView?.({ block: 'start', behavior });
     area.querySelector('h5')?.focus?.({ preventScroll: true });
     return true;
+  }
+  /* Off switches first (wizard-ux issue 2287, switch wizard/off-first, off by default; Miguel, 2 Dec 2026: "anything
+   * that's unselected gets moved up to the top"): in the one list and inside each group, the switches that are off, then
+   * the ones that are on, A to Z inside each part. The order uses the state each switch had when Try new features was
+   * opened, held until the page is left (its enter/leave hooks clear `tryVisit`), so a flip never moves a row under the
+   * finger; the next open re-sorts. Off: the items come back untouched (today's order). */
+  const OFF_FIRST = 'wizard/off-first';
+  let tryVisit = null; // { sort, on: Map id -> on } for this visit of the page; taken on the first list it orders
+  function offFirst(items) {
+    if (!items.length) return items;
+    if (!tryVisit) { let sort = false; try { sort = String(document.documentElement?.dataset?.tweaks || '').split(' ').includes(OFF_FIRST); } catch (e) {} tryVisit = { sort, on: new Map() }; }
+    if (!tryVisit.sort) return items;
+    const was = t => { if (!tryVisit.on.has(t.id)) tryVisit.on.set(t.id, !!t.on); return tryVisit.on.get(t.id); };
+    return [...items.filter(t => !was(t)), ...items.filter(t => was(t))];
   }
   let authorList = null;
   const tweakOpts = new Map(); // tweak id -> its options node (skin-host api.settings.section(.., 'look', node))
@@ -752,6 +768,7 @@
   // Try new features, its own page (wizard-ux issue 1190: skins are a look only, so no switch lives on Look).
   register({ id: 'try-features', page: 'try-features', aliases: ['try-new-features', 'feature-switches'],
     html: () => tweakRows(window.WosSkin, 'try'),
+    enter() { tryVisit = null; }, leave() { tryVisit = null; }, // off-first order is per visit (issue 2287)
     painted(ctx, section) { for (const slot of section?.querySelectorAll?.('[data-tweak-opts]') || []) { const n = tweakOpts.get(slot.dataset.tweakOpts); if (n && n.parentNode !== slot) slot.append(n); } },
     deferRefresh: () => [...tweakOpts.values()].some(n => n.contains?.(document.activeElement) && document.activeElement?.matches?.('input, textarea')),
     act: (ctx, el) => tryJump(el) || settingAct(ctx, el) });

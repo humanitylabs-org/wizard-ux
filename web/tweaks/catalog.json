@@ -30,6 +30,7 @@
     "wizard/archive-hold",
     "wizard/feature-groups",
     "wizard/try-features-index",
+    "wizard/off-first",
     "wizard/switch-choices",
     "wizard/chat-avatars",
     "wizard/single-agent-names",
