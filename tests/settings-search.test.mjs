@@ -63,12 +63,39 @@ test('an explicitly opened page that does not match moves to the first match', (
   assert.match(h.root.innerHTML, /data-st-search/);
   assert.equal(h.winListeners['wos:tweak-choice'], undefined, 'no longer follows a switch');
 });
-test('an IME composing in the box is left alone until compositionend (no repaint replaces the box mid-word)', () => {
+test('an IME composing a word narrows the list as it goes (wizard-ux issue 2311: Gboard composes whole words)', () => {
+  // The box itself is never replaced by these repaints: tests/qa-settings-search-speed.cjs proves that in a browser.
   const h = harness();
-  const all = h.cats(), before = h.root.innerHTML;
+  const all = h.cats();
   h.type('hotk', 'input', true);
-  assert.equal(h.root.innerHTML, before, 'no repaint while composing');
+  assert.deepEqual(h.cats(), ['voice'], 'the list follows the word being composed');
   h.type('hotkey', 'compositionend');
   assert.deepEqual(h.cats(), ['voice']);
   assert.ok(all.length > 1);
+});
+test('a keystroke filters words read before: a page that is not open is not built again, a slow or throwing one included (wizard-ux issue 2311)', () => {
+  const h = harness();
+  let built = 0;
+  h.s.WosSettings.register({ id: 'zz-slow', page: 'about', html: () => { built++; return '<p>Slow release notes</p>'; } });
+  h.s.WosSettings.register({ id: 'zz-throws', page: 'about', html: () => { throw new Error('broken feature'); } });
+  h.type('h');
+  const first = built;
+  for (const q of ['ho', 'hot', 'hotk', 'hotke', 'hotkey']) h.type(q);
+  assert.equal(built, first, 'About is not built again on later keystrokes');
+  assert.deepEqual(h.cats(), ['voice']);
+  h.type('release notes');
+  assert.deepEqual(h.cats(), ['about'], 'its words still count, the throwing feature beside it is skipped');
+});
+test('a feature that asks for a repaint every time it is built cannot keep Settings repainting (wizard-ux issue 2311)', () => {
+  const h = harness();
+  let built = 0;
+  h.s.WosSettings.register({ id: 'zz-asks', page: 'voice', html: ctx => { built++; ctx.render(); return '<p>Dictation row</p>'; } });
+  built = 0;
+  h.view.focus('voice');
+  assert.ok(built > 0 && built <= 4, `opening its page builds it a bounded number of times (${built})`);
+  assert.match(h.root.innerHTML, /Dictation row/);
+  built = 0;
+  for (const q of ['d', 'di', 'dic', 'dict', 'dicta', 'dictat']) h.type(q);
+  assert.ok(built <= 6 * 4, `typing builds it a bounded number of times (${built})`);
+  assert.deepEqual(h.cats(), ['voice']);
 });

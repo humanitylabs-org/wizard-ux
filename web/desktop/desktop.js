@@ -457,11 +457,11 @@
   resizeLate({ hostSettings });
   let voiceMenuBack = () => false;  // set once the one-mic menu exists
   /* Opening, closing and toggling Settings; desktop/desktop-settings.js. */
-  const { closeSettings, cogLate, glow, mic, nativeDesktop, openSettings, pill, replayTour, returnToSettings, settingsOver, toggleKeys, toggleSettings } = window.WizCore.desktopParts.settings({ $, C, closePalette, closeWin, desktopVars, focusWin, hostSettings, newWin, OUTBOX, renderSettings, scrim, setEl, settingsFocused, settingsView, settingsWin, showSettingsModal });
+  const { closeSettings, parkSettings, unparkSettings, cogLate, glow, mic, nativeDesktop, openSettings, pill, replayTour, returnToSettings, settingsOver, toggleKeys, toggleSettings } = window.WizCore.desktopParts.settings({ $, C, closePalette, closeWin, desktopVars, focusWin, hostSettings, newWin, OUTBOX, renderSettings, scrim, setEl, settingsFocused, settingsView, settingsWin, showSettingsModal });
   sideviewLate({ openSettings });
   windowsLate({ closeSettings, toggleKeys });
   resizeLate({ closeSettings, toggleKeys });
-  stepsLate({ closeSettings, openSettings, settingsOver, toggleKeys });
+  stepsLate({ closeSettings, openSettings, parkSettings, settingsOver, toggleKeys, unparkSettings });
   palpaintLate({ openSettings, toggleKeys });
   settingshostLate({ closeSettings, settingsOver });
   let vTarget = null, vConversation = null, vTimer = 0, vMode = 'talk', dTarget = null, vReply = null, vNewChat = false, vChanKey = false, vNewKey = `${MOD}V`, vContext = '', vRoute = null, vRouteAt = null, vSnapshot = null, vFeedback = null, vFiles = null, commandTake = false, strictReply = false, vSpace = null, vBox;

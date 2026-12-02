@@ -17,6 +17,7 @@ window.WizCore.desktopParts.settings = function ({ $, C, closePalette, closeWin,
   const settingsHostObserver = new MutationObserver(() => hostSettings());
   settingsHostObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-settings-over'] });
   function openSettings(focus) {
+    desktopVars.settingsParked = null; // opened again (here or on a desk): no Home panel waits to come back
     window.WosResources?.back(); closePalette(); toggleKeys(false);
     const w = settingsWin();
     // From Home (every skin, classic or Miguel's) Settings opens as a centred panel over Home and never moves to a desk
@@ -50,6 +51,22 @@ window.WizCore.desktopParts.settings = function ({ $, C, closePalette, closeWin,
     }
     const w = settingsWin(); if (w) closeWin(w.id); else hostSettings();
   }
+  /* Settings belongs to Home (wizard-ux issue 2307; James, 2 Dec 2026: Home → Chats → Home shows it as left). Leaving
+   * Home with the Home panel open puts it aside (parkSettings, desktop-steps.js leaveHome): hidden, its
+   * page and scroll kept; going Home again (goHome) shows the same panel (unparkSettings). Opening Settings drops it. */
+  const scrollers = () => [...setEl.querySelectorAll('.st-page, .st-index, .st-inner')];
+  function parkSettings() {
+    if (desktopVars.settingsModal && !desktopVars.settingsPromoted && !setEl.hidden) desktopVars.settingsParked = { scroll: scrollers().map(el => el.scrollTop) };
+    closeSettings();
+  }
+  function unparkSettings() {
+    const parked = desktopVars.settingsParked; desktopVars.settingsParked = null;
+    if (!parked || !desktopVars.homeOpen || desktopVars.settingsModal) return false;
+    showSettingsModal(); setEl.hidden = false; renderSettings(); // (render keeps the page the view is on)
+    scrollers().forEach((el, i) => { if (parked.scroll[i]) el.scrollTop = parked.scroll[i]; });
+    (setEl.querySelector('.st-page:not([hidden]) [data-st-back]') || setEl.querySelector('.st-title'))?.focus({ preventScroll: true });
+    window.WosScenery?.update(); return true;
+  }
   function toggleSettings() { if (settingsFocused()) closeSettings(); else openSettings(); }
   function returnToSettings() { if (!desktopVars.settingsReturn) return; const from = desktopVars.settingsReturn; openSettings(); setEl.querySelector(`[data-st="${from}"]`)?.focus({ preventScroll: true }); }
   /* The Settings cog count and the top bar's hover tips: moved verbatim to desktop/desktop-cog.js (issue 1665). */
@@ -63,5 +80,5 @@ window.WizCore.desktopParts.settings = function ({ $, C, closePalette, closeWin,
   const pill = $('#voicePill'), mic = $('#micBtn');
   document.body.appendChild(pill); // Fixed capture controls must not be clipped by the narrow toolbar scroller.
   const glow = document.createElement('div'); glow.id = 'voiceGlow'; glow.setAttribute('aria-hidden', 'true'); document.body.appendChild(glow); // edge light; never resizes the stage
-  return { closeSettings, cogLate, glow, mic, nativeDesktop, openSettings, pill, replayTour, returnToSettings, settingsOver, toggleKeys, toggleSettings };
+  return { closeSettings, parkSettings, unparkSettings, cogLate, glow, mic, nativeDesktop, openSettings, pill, replayTour, returnToSettings, settingsOver, toggleKeys, toggleSettings };
 };
