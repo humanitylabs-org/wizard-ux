@@ -12,7 +12,7 @@
 // ✕, the header menus and Back; off again puts the column back on the right. Case desks (a Desks desktop): the switch
 // changes nothing there. Screenshots (and the two column crops) in QA_OUT.
 // Run: QA_PLAYWRIGHT=<playwright> QA_OUT=<dir> node tests/qa-app-rail.cjs   (QA_WEB=<web> for another build,
-// QA_SKINS=nebula,obsidian-light, QA_ONLY=aad|desks)
+// QA_SKINS=nebula,obsidian-light, QA_ONLY=aad|folded|desks)
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
 const { boot, nap, out } = require('./qa-desktop-dials.cjs');
@@ -52,11 +52,12 @@ const aadLook = page => page.evaluate(() => {
 // How many pixels differ between two PNGs of the same size (decoded in the page), by more than tol in any channel.
 // (Chromium dithers a gradient by its place on the screen, so the column's icon tiles may differ by one colour step,
 // invisibly, when the column moves: tol 2 counts only real differences; the exact count is reported too.)
-const pxDiff = (page, a, b, tol = 0) => page.evaluate(async ([a, b, tol]) => {
+const pxDiff = (page, a, b, tol = 0, skip = null) => page.evaluate(async ([a, b, tol, skip]) => {
   const load = async s => { const im = new Image(); im.src = 'data:image/png;base64,' + s; await im.decode(); const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d'); g.drawImage(im, 0, 0); return g.getImageData(0, 0, c.width, c.height); };
   const A = await load(a), B = await load(b); if (A.width !== B.width || A.height !== B.height) return -1;
-  let n = 0; for (let i = 0; i < A.data.length; i += 4) if ([0, 1, 2].some(k => Math.abs(A.data[i + k] - B.data[i + k]) > tol)) n++; return n;
-}, [a.toString('base64'), b.toString('base64'), tol]);
+  const out = i => { if (!skip) return false; const x = (i / 4) % A.width, y = Math.floor(i / 4 / A.width); return x >= skip.x && x < skip.x + skip.w && y >= skip.y && y < skip.y + skip.h; };
+  let n = 0; for (let i = 0; i < A.data.length; i += 4) if (!out(i) && [0, 1, 2].some(k => Math.abs(A.data[i + k] - B.data[i + k]) > tol)) n++; return n;
+}, [a.toString('base64'), b.toString('base64'), tol, skip]);
 // (the column on the left is collapsed until hovered, wizard-ux issue 2282: point at it first, as a person does)
 const reach = async page => { if (await page.evaluate(() => document.documentElement.dataset.aadDockEdge === 'start')) { await page.mouse.move(28, 400); await nap(400); } };
 async function colMenu(page, id, item) {
@@ -74,6 +75,9 @@ async function caseAad(page, r, skin) {
   assert.equal(off.vt.x + off.vt.w, 1440, 'off: the Apps column on the right edge');
   await shot(page, `aad-${skin}-0-off`);
   const crop0 = await page.screenshot({ clip: { x: off.vt.x, y: 0, width: off.vt.w, height: 900 } }); fs.writeFileSync(path.join(out, `aad-${skin}-0-off-column.png`), crop0);
+  // (the column as the switch shows it is the same without its fold button, wizard-ux issue 2293: hover is the only way
+  // open; the button's box is left out of the comparison below)
+  const togBox = await page.evaluate(x0 => { const b = document.querySelector('.aad-vtog').getBoundingClientRect(); return { x: Math.floor(b.x - x0), y: Math.floor(b.y), w: Math.ceil(b.width) + 1, h: Math.ceil(b.height) + 1 }; }, off.vt.x);
   const tileBox = id => page.evaluate(id => { const b = document.querySelector(`.aad-vt .aad-vtab[data-app="${id}"] .aad-tile`).getBoundingClientRect(); return { x: b.x, y: b.y, width: b.width, height: b.height }; }, id);
   const pinnedIds = await page.evaluate(() => [...document.querySelectorAll('.aad-vt .aad-vtab.is-pinned')].map(t => t.dataset.app));
   const iconsOff = {}; for (const id of pinnedIds) iconsOff[id] = await page.screenshot({ clip: await tileBox(id) });
@@ -113,9 +117,10 @@ async function caseAad(page, r, skin) {
   assert.deepEqual(hov.vt, { ...off.vt, x: 0 }, 'hover: the full column, its own width, on the left edge: ' + JSON.stringify(hov.vt));
   assert.deepEqual([hov.side, hov.app, hov.head], [on.side, on.app, on.head], 'hover: the chats pane and the open app keep their place and size');
   assert.deepEqual([hov.title, hov.rows, hov.foot], [off.title, off.rows, off.foot], 'hover: the same heading, names, apps and foot as the column with the switch off');
+  assert.equal((await vtTogLook(page))?.shown || false, false, 'hover: no fold / Expand button (wizard-ux issue 2293)');
   await shot(page, `aad-${skin}-1-on-hover`);
   const crop1 = await page.screenshot({ clip: { x: 0, y: 0, width: off.vt.w, height: 900 } }); fs.writeFileSync(path.join(out, `aad-${skin}-1-on-hover-column.png`), crop1);
-  r.cropDiff = await pxDiff(page, crop0, crop1, 3); r.cropDiffExact = await pxDiff(page, crop0, crop1);
+  r.cropDiff = await pxDiff(page, crop0, crop1, 3, togBox); r.cropDiffExact = await pxDiff(page, crop0, crop1, 0, togBox);
   assert.equal(r.cropDiff, 0, 'the slid-out column is pixel-identical to the switch-off column (pixels differing by more than the dither\'s colour steps: ' + r.cropDiff + ')');
   // the strip's icons against the same icons in the slid-out column
   r.iconDiffHover = {};
@@ -201,6 +206,52 @@ async function caseAad(page, r, skin) {
   assert.equal(await page.evaluate(() => window.WizCore.panes.get().app2), null, 'the second app slot is cleared');
   r.menuOff = await colMenuItems(page, 'notes'); assert.ok(!r.menuOff.some(t => /split|Lock/.test(t)), 'switch off: the column menu as before: ' + r.menuOff);
 }
+// Issue 2293 (James, 2 Dec 2026: "it doesn't slide over when I hover over it. It makes me click this expand button"):
+// a column folded earlier with the old fold toggle (switch off) shows, with the switch on, the same 56 px strip and
+// hover slide-out as an unfolded one, with no Expand button anywhere; the fold toggle and its ⌥ key change nothing
+// while the switch is on; the switch off again brings the saved fold back exactly as before.
+const vtTogLook = page => page.evaluate(() => { const t = document.querySelector('.aad-vtog'); if (!t) return null; const b = t.getBoundingClientRect(), cs = getComputedStyle(t);
+  return { shown: !!t.getClientRects().length && cs.display !== 'none' && cs.visibility === 'visible' && cs.opacity !== '0' && b.width > 0, title: t.title }; });
+async function caseFolded(page, r, skin) {
+  await page.evaluate(() => window.__wux.openApp(window.WizCore.apps('desktop').APP.notes)); await settle(page);
+  // fold the column with the old toggle while the switch is off, as James did before the switch existed
+  await page.locator('.aad-vtog').click(); await settle(page);
+  const offFolded = await aadLook(page); r.offFolded = offFolded;
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.aadTabs), 'rail', 'switch off: the fold toggle folds the column');
+  assert.equal(offFolded.vt.w, 52, 'switch off: the 52 px folded rail'); await shot(page, `folded-${skin}-0-off-folded`);
+  await toggle(page);
+  const check = async (label, n) => {
+    const a = await aadLook(page);
+    assert.deepEqual([a.vt?.x, a.vt?.w], [0, 56], `${label}: the 56 px strip on the left edge: ` + JSON.stringify(a.vt));
+    assert.equal(a.side.x, 56, `${label}: the chats sidebar right next to the strip`);
+    const icons = await page.evaluate(() => { const vt = document.querySelector('.aad-vt'), b = vt.getBoundingClientRect(); return [...vt.querySelectorAll('.aad-vtab')].filter(t => { const n = t.querySelector('.aad-tile'); if (!n || !n.getClientRects().length || n.getBoundingClientRect().left >= b.right) return false; for (let e = n; e && e !== vt; e = e.parentElement) { const cs = getComputedStyle(e); if (cs.opacity === '0' || cs.display === 'none' || cs.visibility !== 'visible') return false; } return true; }).map(t => t.dataset.app).join() === [...vt.querySelectorAll('.aad-vtab.is-pinned')].map(t => t.dataset.app).join(); });
+    assert.ok(icons, `${label}: the strip shows the favourites' icons only`);
+    assert.equal((await vtTogLook(page))?.shown || false, false, `${label}: no Expand / fold button on the strip`);
+    await shot(page, `folded-${skin}-${n}-collapsed`);
+    await page.mouse.move(28, 400); await nap(700); const h = await aadLook(page);
+    assert.deepEqual([h.vt.x, h.vt.w], [0, 200], `${label}: hover slides the full column out: ` + JSON.stringify(h.vt));
+    assert.deepEqual([h.side, h.app], [a.side, a.app], `${label}: hover: the chats pane and the app unmoved`);
+    assert.equal((await vtTogLook(page))?.shown || false, false, `${label}: no Expand / fold button in the slid-out column`);
+    await shot(page, `folded-${skin}-${n}-hover`);
+    await page.mouse.move(900, 500); await nap(700);
+    return { a, h };
+  };
+  r.on = await check('saved folded, switch on', 1);
+  // the fold key (⌥R: the column is on the left, the chats sidebar's ⌥L is its own) changes nothing visible while the switch is on
+  await page.mouse.click(900, 500); await page.keyboard.press('Alt+KeyR'); await nap(800); await page.mouse.move(900, 500); await nap(500);
+  const k = await aadLook(page); assert.deepEqual([k.vt.x, k.vt.w, k.side.x, k.side.w], [0, 56, 56, r.on.a.side.w], 'the fold keys change nothing: ' + JSON.stringify([k.vt, k.side]));
+  // a reload keeps it
+  await page.reload(); await page.waitForFunction(() => window.__wux && window.WosExperience?.state.tweaks.length && !window.WosExperience.state.busy); await nap(1500);
+  await page.evaluate(() => window.__wux.openApp(window.WizCore.apps('desktop').APP.notes)); await settle(page);
+  r.reload = await check('saved folded, after a reload', 2);
+  // switch off: the saved fold is back, the toggle works as before
+  await toggle(page);
+  const offAgain = await aadLook(page); r.offAgain = offAgain;
+  assert.deepEqual([offAgain.vt.w, offAgain.vt.x + offAgain.vt.w], [52, 1440], 'switch off: the folded rail on the right again: ' + JSON.stringify(offAgain.vt));
+  assert.ok((await vtTogLook(page))?.shown, 'switch off: the Expand button is back');
+  await page.locator('.aad-vtog').click(); await settle(page);
+  assert.equal((await aadLook(page)).vt.w, 200, 'switch off: Expand unfolds the column as before');
+}
 // Desks has no Apps column: the switch changes nothing there.
 const desksLook = page => page.evaluate(() => ({ layout: document.documentElement.dataset.layout || '', rail: !!document.getElementById('appRail'), wsList: getComputedStyle(document.getElementById('wsList')).display,
   stage: (() => { const b = document.querySelector('.stage')?.getBoundingClientRect(); return b ? [b.x, b.y, b.width, b.height].map(Math.round) : null; })(), desks: window.__wux.ws.map(d => d.wins.length) }));
@@ -218,10 +269,10 @@ async function caseDesks(page, r, skin) {
 if (require.main === module) (async () => {
   const browser = await chromium.launch(), report = [], only = process.env.QA_ONLY || '';
   try {
-    for (const skin of SKINS) for (const kase of ['aad', 'desks']) {
+    for (const skin of SKINS) for (const kase of ['aad', 'folded', 'desks']) {
       if (only && only !== kase) continue;
       const { context, page, entry } = await start(browser, { skin, view: kase === 'desks' ? 'classic' : 'ai-apps' }); const r = { case: kase, skin }; report.push(r);
-      try { await ({ aad: caseAad, desks: caseDesks })[kase](page, r, skin); r.ok = true; } catch (e) { r.fail = e.message; await shot(page, `fail-${r.case}-${skin}`).catch(() => {}); } finally { r.errors = entry.errors; r.refused = entry.refused; await context.close(); }
+      try { await ({ aad: caseAad, folded: caseFolded, desks: caseDesks })[kase](page, r, skin); r.ok = true; } catch (e) { r.fail = e.message; await shot(page, `fail-${r.case}-${skin}`).catch(() => {}); } finally { r.errors = entry.errors; r.refused = entry.refused; await context.close(); }
     }
   } finally { await browser.close(); fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 2)); console.log(JSON.stringify(report.map(r => ({ case: r.case, skin: r.skin, ok: r.ok, fail: r.fail, cropDiff: r.cropDiff, cropDiffExact: r.cropDiffExact, iconDiff: r.iconDiff, iconDiffExact: r.iconDiffExact, iconDiffHover: r.iconDiffHover, errors: r.errors })), null, 1)); }
   for (const r of report) { assert.equal(r.fail, undefined, `${r.case} ${r.skin}: ${r.fail}`); assert.deepEqual(r.errors, [], 'no page errors'); }

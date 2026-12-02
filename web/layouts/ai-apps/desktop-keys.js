@@ -152,7 +152,7 @@ export function keysPart({ aadVars, allOpenNow, anim, api, appKeyOf, applySizes,
     rows.forEach((b, k) => { if (k < 10) put(tile(b), String((k + 1) % 10)); });
     if (rows.length > 1) {
       const nb = rows[i < 0 ? 0 : (i + 1) % rows.length], pb = rows[i < 0 ? rows.length - 1 : (i - 1 + rows.length) % rows.length];
-      const at = aadVars.vtFolded ? 'bl' : 'tr';   // (folded: under the icon, clear of its count badge)
+      const at = root.dataset.aadTabs === 'rail' ? 'bl' : 'tr';   // (folded: under the icon, clear of its count badge)
       put(tile(nb), ']', at); if (pb !== nb) put(tile(pb), '[', at);
     }
     put(vtAll.querySelector('.aad-vti') || vtAll, 'A'); put(tidyBtn.querySelector('.aad-tidy-i') || tidyBtn, 'T');
