@@ -78,6 +78,14 @@ final class TailscaleGuideView {
     /** The can't-reach screen's recovery row (Restart Wizard, Open Troubleshooter, Send a report): the guide never
      *  leaves the owner with Tailscale as the only option (wizard-ux issue 2313). */
     void recovery(ReachActions r) { recovery = r; }
+
+    /** Emulator pictures (ReachRecoveryScenario): draw the same state again from scratch. */
+    void redrawForQa() {
+        String[] k = shownKey.split("\\|", -1);
+        if (k.length != 4) return;
+        shownKey = "";
+        show(k[0], Boolean.parseBoolean(k[1]), "null".equals(k[2]) ? null : Boolean.valueOf(k[2]), Boolean.parseBoolean(k[3]));
+    }
     boolean isShowing() { return scroll.getVisibility() == View.VISIBLE; }
     void hide() { scroll.setVisibility(View.GONE); }
 

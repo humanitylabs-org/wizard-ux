@@ -189,7 +189,13 @@ final class ReachScreen {
         actions.restartPrimary(false);
         showGuide(origin, on, missing, installed);
     }
-    void recoveryRowForQa(boolean on) { actions.show(on); }
+    void recoveryRowForQa(boolean on) {
+        // Out of the guide entirely (not only hidden), as the screen was before the row existed; back in when on.
+        android.view.ViewParent was = actions.view().getParent();
+        if (!on && was instanceof ViewGroup) ((ViewGroup) was).removeView(actions.view());
+        guide.recovery(on ? actions : null);
+        guide.redrawForQa();
+    }
 
     /** A retry is under way: keep the explanation up, say it's trying. */
     void trying() {
