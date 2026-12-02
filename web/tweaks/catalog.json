@@ -86,7 +86,8 @@
     "wizard/app-header",
     "wizard/menu-pointer",
     "wizard/app-chats",
-    "wizard/image-zoom"
+    "wizard/image-zoom",
+    "wizard/phone-bar-big"
   ],
   "defaults": [],
   "promotedDefaults": [],

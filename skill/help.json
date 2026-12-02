@@ -486,6 +486,10 @@
       "help": "Phone: tab capsule.",
       "where": "Settings › Try new features › Selected tab capsule"
     },
+    "wizard/phone-bar-big": {
+      "help": "Phone.",
+      "where": "Settings › Try new features › Big phone bar icons"
+    },
     "wizard/phone-bar-lit": {
       "help": "Phone: lit bar tab.",
       "where": "Settings › Try new features › Lit phone bar"
@@ -691,7 +695,7 @@
     },
     "view:chats": {
       "name": "Chats",
-      "help": "Agent chats: Working, Inbox, Snoozed, Archived. The title names the view (Inbox and its count, Tags, Sent; tap to switch); Search and Filter icons, sort in Filter. + New chat. Hold or right-click a chat for Pin, Rename, Mark unread, Snooze, Archive / Restore.",
+      "help": "Agent chats: Working, Inbox, Snoozed, Archived. The title names the view (Inbox and its count, Tags, Sent; tap to switch); Search and Filter icons, sort in Filter. + New chat. Hold or right-click a chat for Pin, Rename, Mark unread, Snooze, Archive/Restore.",
       "desktop": "AI apps view: the chats sidebar on the left (search ⌥K, + New chat ⌥N); Desks view: the Inbox count in the top bar (⌥I)",
       "phone": "Chats in the bottom bar, or hold the orb and say 'chats'"
     },
@@ -781,7 +785,7 @@
     },
     "layout:ai-apps": {
       "name": "AI apps view (desktop)",
-      "help": "Standard desktop. Left: chats sidebar (Wizard switcher, search ⌥K, ◫ folds it ⌥L, Settings cog, + New chat). Middle: open chat, message box, model, orb. Right: Apps column (pinned, open, + Add an app, Tidy). ⌥1–⌥0 pick an app, ⌥W closes, ⌥R folds the column, ⌥H hides both sides."
+      "help": "Left: chats sidebar (Wizard switcher, search ⌥K, ◫ folds it ⌥L, Settings cog, + New chat). Middle: open chat, message box, model, orb. Right: Apps column (pinned, open, + Add an app, Tidy). ⌥1–⌥0 pick an app, ⌥W closes, ⌥R folds the column, ⌥H hides both sides."
     },
     "layout:apps": {
       "name": "Apps view",
