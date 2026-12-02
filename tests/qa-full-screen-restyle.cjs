@@ -107,7 +107,7 @@ async function run(browser, skin, { reduced = false } = {}) {
       for (let i = 1; i <= 8; i++) { await touch('touchMove', [[x, y0 - i * 14]]); await nap(16); if (i === 5 && probe) mid = await probe(); }
       await touch('touchEnd', []); await nap(700); return mid;
     };
-    const tap = async (x, y) => { await touch('touchStart', [[x, y]]); await nap(30); await touch('touchEnd', []); await nap(250); };
+    const tap = async (x, y, hold = 30) => { await touch('touchStart', [[x, y]]); await nap(hold); await touch('touchEnd', []); await nap(250); };
     const look = () => page.evaluate(() => {
       const q = el => { if (!el || !el.getClientRects().length) return null; const x = el.getBoundingClientRect(); return { l: Math.round(x.left), r: Math.round(x.right), t: Math.round(x.top), b: Math.round(x.bottom), w: Math.round(x.width), h: Math.round(x.height) }; };
       const cs = el => el ? getComputedStyle(el) : null;
@@ -206,6 +206,12 @@ async function run(browser, skin, { reduced = false } = {}) {
     await tap(60, d.pill.box.b + 24);
     assert.equal((await look()).pill.state, 'awake', '1. a touch near the top wakes it');
     await nap(4200); assert.equal((await look()).pill.state, 'dim', 'rests again');
+    // Taps across the whole chip only wake it: the capsule widens under the finger and Exit must not take that tap.
+    for (const at of [.15, .5, .7, .85]) {
+      const r = (await look()).pill.box; await tap(r.l + r.w * at, r.t + r.h / 2, 130); await nap(200); // a normal 130 ms tap
+      const k = await look(); assert.ok(k.cls.includes('immersive') && k.pill.state === 'awake', `1. a tap at ${at * 100}% of the chip wakes it and stays in full screen ` + JSON.stringify(k.pill));
+      await nap(4200); assert.equal((await look()).pill.state, 'dim', 'rests again');
+    }
     const c = (await look()).pill.box; await tap(c.l + c.w / 2, c.t + c.h / 2);
     assert.equal((await look()).pill.state, 'awake', '1. a tap on the chip wakes it'); assert.equal(await imm(), true, 'the chip tap stays in full screen');
     // The tapped chip keeps focus in some browsers: the capsule still rests again (a tap is not keyboard focus).

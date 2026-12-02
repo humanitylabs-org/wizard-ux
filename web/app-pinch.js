@@ -107,8 +107,13 @@ window.WizCore.appParts.pinch = function ({ $, appVars, deskOf, device, menuEl, 
     immPill.querySelector('.imm-pill-nm').textContent = pillName();
     immPill.dataset.state = 'awake'; pillRest();
   }
+  // A press that began on the resting chip only wakes it: the capsule widens under the finger, and the tap must not land
+  // on Exit as it grows there (the tester's taps on the chip's right third left full screen).
+  let pressDim = false, pressAt = 0;
   immPill.querySelector('.imm-pill-x').addEventListener('click', e => {
     e.preventDefault(); e.stopPropagation();
+    const fromChip = pressDim && Date.now() - pressAt < 1500; pressDim = false;
+    if (fromChip) return;
     const d = appVars.desks[appVars.idx]; if (d && d.full && d.focus) setFull(d.focus, false);
   });
   immPill.querySelector('.imm-pill-g').addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); pillWake(); });
@@ -116,6 +121,7 @@ window.WizCore.appParts.pinch = function ({ $, appVars, deskOf, device, menuEl, 
   // while longer; the touch itself goes on.
   device.addEventListener('pointerdown', e => {
     if (!pillImm || !fsOn()) return;
+    pressDim = immPill.dataset.state === 'dim'; pressAt = Date.now();
     const r = immPill.getBoundingClientRect(); if (e.clientY <= r.bottom + 40) pillWake();
   }, true);
   const pillSync = () => {
