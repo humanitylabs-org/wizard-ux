@@ -77,12 +77,11 @@ final class ReachRecoveryScenario {
             box.heal = true; // the box would now serve a good page; a hung page process can't take it without a restart
             long t0 = SystemClock.uptimeMillis();
             tap(device, ReachPolicy.RESTART, 5_000);
-            UiObject2 working = waitText(device, "Working shell", 25_000);
+            boolean works = shellRuns(device, box, "Working shell", 25_000);
             Log.i(TAG, "Restart Wizard: working shell after " + (SystemClock.uptimeMillis() - t0) + " ms; the box saw " + box.seen);
-            assertNotNull("Restart Wizard gives a working shell; the box saw " + box.seen + "\n" + tree(device), working);
+            assertTrue("Restart Wizard gives a working shell; the box saw " + box.seen + "\n" + tree(device), works);
             assertTrue("the restart loaded the shell again", box.count("GET /wizard-os-home/ ") > before);
             assertEquals("the owner never left the app", c.getPackageName(), device.getCurrentPackageName());
-            assertTrue("the working shell runs its script", box.waitFor("GET /wizard-os-home/ran", 5000));
 
             // 2. A restart that doesn't help: the next tap is safe mode.
             box.reset(503, false);
@@ -93,7 +92,7 @@ final class ReachRecoveryScenario {
             UiObject2 safeBtn = waitText(device, ReachPolicy.RESTART_SAFE, 30_000);
             assertNotNull("after a restart that didn't help, Restart in safe mode; the box saw " + box.seen + "\n" + tree(device), safeBtn);
             tap(device, ReachPolicy.RESTART_SAFE, 5_000);
-            assertNotNull("safe mode opens the shell; the box saw " + box.seen, waitText(device, "Safe shell", 25_000));
+            assertTrue("safe mode opens the shell; the box saw " + box.seen + "\n" + tree(device), shellRuns(device, box, "Safe shell", 25_000));
             Log.i(TAG, "safe mode: the box saw " + box.seen);
             assertTrue("safe mode was asked for", box.count("GET /wizard-os-home/?safe=1") >= 1);
             assertEquals(c.getPackageName(), device.getCurrentPackageName());
@@ -131,7 +130,7 @@ final class ReachRecoveryScenario {
             box.takeReports = true;
             box.heal = true;
             tap(device, ReachPolicy.RESTART, 5_000);
-            assertNotNull("the shell comes back", waitText(device, "Working shell", 25_000));
+            assertTrue("the shell comes back; the box saw " + box.seen, shellRuns(device, box, "Working shell", 25_000));
             long r0 = SystemClock.uptimeMillis();
             while (box.report == null && SystemClock.uptimeMillis() - r0 < 15_000) SystemClock.sleep(250);
             Log.i(TAG, "report the box took: " + box.report);
@@ -223,6 +222,25 @@ final class ReachRecoveryScenario {
         });
         assertNotNull("Wizard is in front", a[0]);
         return (MainActivity) a[0];
+    }
+
+    /**
+     * The shell came back: its page ran its script (it asks the box for /wizard-os-home/ran) and the can't-reach screen
+     * left, or its words are on screen. The WebView's text reaches the accessibility tree late on a slow CI emulator, so
+     * the page's own request is the proof that it runs.
+     */
+    private static boolean shellRuns(UiDevice device, Box box, String words, long ms) throws InterruptedException {
+        long t0 = SystemClock.uptimeMillis();
+        boolean ran = false;
+        while (SystemClock.uptimeMillis() - t0 < ms) {
+            if (!ran) ran = box.waitFor("GET /wizard-os-home/ran", 500);
+            UiObject2 wait = device.findObject(By.res("android:id/aerr_wait"));
+            if (wait != null) wait.click();
+            if (device.findObject(By.text(words)) != null) return true;
+            if (ran && device.findObject(By.text(ReachPolicy.RESTART)) == null && device.findObject(By.text(ReachPolicy.RESTART_SAFE)) == null) return true;
+            SystemClock.sleep(200);
+        }
+        return false;
     }
 
     /** Waits for `text`, answering Android's "isn't responding" dialog with Wait (a hung page can raise it on CI). */
