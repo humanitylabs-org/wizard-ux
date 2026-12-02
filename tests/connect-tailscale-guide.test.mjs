@@ -32,8 +32,11 @@ test('the step needed now follows what the phone shows; the button sits on that 
   assert.match(wrong, /Open Tailscale<\/button>/);
   // Tailscale on, the name exists, nothing answers: the Wizard's computer is off or asleep. The phone is fine.
   const quiet = G.html({ host: 'wizard.example-tailnet.ts.net', on: true, missing: false });
-  assert.equal(steps(quiet), 'done,now,todo', 'can’t tell a Wizard that is off from stale Tailscale on the phone: no tick on step 2, and only step 2 is active');
-  assert.match(quiet, /data-gstep="2"[^]*turn Tailscale off and on again and log in if it asks[^]*Open Tailscale<\/button>/);
+  // wizard-ux issue 2312: with Tailscale on, the guide never leads with Open Tailscale. Step 3 (is your Wizard on?) is
+  // the current step; step 2 isn't ticked (a stale Tailscale can't be told apart) and keeps its tip, without a button.
+  assert.equal(steps(quiet), 'done,todo,now', 'no tick on step 2, and only step 3 is active');
+  assert.match(quiet, /data-gstep="2"[^]*turn Tailscale off and on again and log in if it asks/);
+  assert.doesNotMatch(quiet, /Open Tailscale<\/button>/, 'Tailscale is on: no Open Tailscale button leads');
   assert.doesNotMatch(quiet, /Add VPN Configurations/, 'no first-time VPN tip: Tailscale is already on');
   assert.match(quiet, /Tailscale is on, but your Wizard isn’t answering this phone\./);
 

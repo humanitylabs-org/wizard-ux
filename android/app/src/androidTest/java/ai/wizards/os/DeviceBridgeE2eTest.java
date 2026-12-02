@@ -140,6 +140,14 @@ public class DeviceBridgeE2eTest {
     }
 
     /**
+     * wizard-ux issue 2312 (on for everyone): a shell whose page process hangs while the box answers is never reported as
+     * can't reach; the app ends the stuck process, tries a fresh load and opens the shell in safe mode by itself.
+     */
+    @Test public void theHungShellRecoversInSafeMode() throws Exception {
+        HungShellScenario.run();
+    }
+
+    /**
      * wizard-ux issue 1830 (on for everyone): a home-screen app window opens on the app's last screen at once with no
      * Connecting, asks the box only whether the app's page changed, and shows an updated app on the next open. Named
      * to run last: it brings Wi-Fi up for its network check.

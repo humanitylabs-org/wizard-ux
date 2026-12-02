@@ -32,8 +32,12 @@ public class TailscaleGuideTest {
         // On, and the Wizard's name doesn't exist from here: another account, or this phone was removed.
         assertArrayEquals(new Step[]{ Step.DONE, Step.NOW, Step.TODO }, TailscaleGuide.steps(true, true, true));
         // On, the name exists, nothing answers: the Wizard's computer is off, or Tailscale on this phone is stale.
-        // Step 2 asks to check Tailscale (not ticked); only the current step is active, so step 3 waits.
-        assertArrayEquals(new Step[]{ Step.DONE, Step.NOW, Step.TODO }, TailscaleGuide.steps(true, false, true));
+        // Step 2 isn't ticked, but with Tailscale on the guide never leads with Open Tailscale (wizard-ux issue 2312):
+        // step 3, check your Wizard is on, is the current step, and no step carries the Open Tailscale button.
+        assertArrayEquals(new Step[]{ Step.DONE, Step.TODO, Step.NOW }, TailscaleGuide.steps(true, false, true));
+        for (int step = 1; step <= 3; step++) assertFalse("no Open Tailscale while Tailscale is on and the Wizard is quiet", TailscaleGuide.hasButton(step, true, false, true));
+        assertTrue("step 2 still says how to check Tailscale", TailscaleGuide.stuckTip(true, false));
+        assertTrue("wrong network still leads with Open Tailscale (that is the fix there)", TailscaleGuide.hasButton(2, true, true, true));
         for (boolean on : new boolean[]{ false, true }) for (Boolean missing : new Boolean[]{ null, true, false }) for (boolean inst : new boolean[]{ false, true }) {
             Step[] s = TailscaleGuide.steps(on, missing, inst);
             assertEquals(3, s.length);
@@ -65,7 +69,8 @@ public class TailscaleGuideTest {
         assertTrue(TailscaleGuide.hasButton(2, false, null, true));
         assertTrue(TailscaleGuide.hasButton(2, true, true, true));
         assertFalse(TailscaleGuide.hasButton(1, true, true, true));
-        assertTrue("Wizard not answering: Open Tailscale on step 2", TailscaleGuide.hasButton(2, true, false, true));
+        // Wizard-ux issue 2312: Tailscale on and the Wizard quiet never leads with Open Tailscale.
+        assertFalse("Wizard not answering: no Open Tailscale on step 2", TailscaleGuide.hasButton(2, true, false, true));
         assertFalse(TailscaleGuide.hasButton(3, true, false, true));
         for (int n = 1; n <= 3; n++) assertFalse("checking: no button", TailscaleGuide.hasButton(n, true, null, true));
     }

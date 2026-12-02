@@ -72,6 +72,72 @@ final class ReachPolicy {
         return offline && shown == Why.TAILSCALE_OFF && now == Why.TAILSCALE_OFF;
     }
 
+    /* ---- Wizard-ux issue 2312: a box that answers is never a reach problem ----
+     * James's phone showed "Tailscale is on, but your Wizard isn't answering" while the box answered every request: the
+     * page process was stuck in a script loop, so the next page never painted and the give-up mark blamed the network.
+     * Now nothing painted asks the box's own health check first; only no answer shows the can't-reach screen (or guide).
+     * A box that answers with nothing painted is recovered on the phone: the hung page process is ended and the shell
+     * loads fresh past the cache, then, if that still doesn't paint, in safe mode (no Try new features switches). */
+
+    /** What the app does when nothing has painted. */
+    enum NoPaint {
+        /** The box didn't answer its health check: the can't-reach screen (or the Tailscale guide), as before. */
+        CANT_REACH,
+        /** The box answers and the page is only slow (or its load failed, e.g. a 502 while an app restarts): keep
+         *  Connecting up, try again, and look again at the next mark. Never the guide. */
+        WAIT,
+        /** The box answers and the page doesn't: end the page process, make a fresh page, load the shell past the cache. */
+        RECOVER,
+        /** A fresh load didn't paint either: the shell in safe mode (no Try new features switches, nothing restored). */
+        SAFE_MODE
+    }
+
+    /** While nothing has painted, the page is asked to run one line of script this long after its load began... */
+    static final long HANG_PROBE_MS = 3_000L;
+    /** ...and a page process that hasn't answered within this is stuck (a busy loop, a frozen script). */
+    static final long HANG_ANSWER_MS = 2_500L;
+    /** A page that painted and then stops answering input for this long is ended and rebuilt (it would never come back). */
+    static final long HUNG_AFTER_PAINT_MS = 10_000L;
+    /** Said once when the safe-mode shell has painted. */
+    static final String SAFE_MODE_NOTE = "Wizard started in safe mode, without the new features you're trying. Close and reopen Wizard to start normally.";
+    /** Recoveries in a row with nothing painted before the app stops ending page processes and only waits. */
+    static final int MAX_RECOVERIES = 4;
+
+    /** The box's health check answered (any HTTP answer below 500: it is up, whatever it thinks of this phone). */
+    static boolean boxAnswers(int health) { return health >= 200 && health < 500; }
+
+    /**
+     * Nothing has painted and the app must decide. `health`: the box's /shell-health status, -1 for no answer.
+     * `hung`: the page process didn't run one line of script in time. `failed`: this load ended in an error or a 5xx.
+     * `slowMarks`: give-up marks already passed for this load with the box answering. `recoveries`: page processes
+     * already ended in a row without a paint. `shell`: the main shell (a pinned app window never goes to safe mode).
+     */
+    static NoPaint noPaint(int health, boolean hung, boolean failed, int slowMarks, int recoveries, boolean shell) {
+        if (!boxAnswers(health)) return NoPaint.CANT_REACH;
+        if (recoveries >= MAX_RECOVERIES) return NoPaint.WAIT;
+        if (failed && !hung) return NoPaint.WAIT;
+        // A page process that runs script but hasn't painted is slow, not stuck: the shell gets one more mark first; a
+        // pinned app window keeps waiting (wizard-ux issue 1830: a cold load right after a deploy is only slow).
+        if (!hung && (slowMarks < 1 || !shell)) return NoPaint.WAIT;
+        if (recoveries == 0 || !shell) return NoPaint.RECOVER;
+        return NoPaint.SAFE_MODE;
+    }
+
+    /** A page process the WebView says stopped answering is ended: before any paint at once, after a paint once it has
+     *  been stuck for HUNG_AFTER_PAINT_MS. */
+    static boolean endUnresponsive(boolean painted, long stuckMs) {
+        return !painted || stuckMs >= HUNG_AFTER_PAINT_MS;
+    }
+
+    /** The shell address for a recovery load: safe mode adds safe=1 (and keeps any other query). */
+    static String recoveryUrl(String home, boolean safeMode) {
+        if (!safeMode || home == null) return home;
+        int hash = home.indexOf('#');
+        String base = hash < 0 ? home : home.substring(0, hash);
+        if (base.matches(".*[?&]safe=1(&.*)?$")) return base;
+        return base + (base.contains("?") ? "&" : "?") + "safe=1";
+    }
+
     /** The wait before quiet try number `tries` (0 first). */
     static long quietRetryDelay(int tries) {
         return QUIET_RETRY_MS[Math.max(0, Math.min(tries, QUIET_RETRY_MS.length - 1))];
