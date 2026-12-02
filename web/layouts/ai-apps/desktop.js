@@ -520,7 +520,7 @@ export default function desktop(api) {
   let manual = api.storage.get('vtManual') === true;
   let vtFolded = api.storage.get('tabsFolded') === true, vtDrawn = '';
   /* The open-apps column: its rows, moving them and dragging to rearrange; layouts/ai-apps/desktop-tabs.js. */
-  const { closeDesk, dropTo, oneApp, paintOneChats, paintTools, paintVt, toggleTabs, bindLate: tabsLate } = tabsPart({ aadVars, api, applySizes, appName, appTile, badgeText, behindThread, closeAll, closeMenu, desks, el, FEED, flip, focusLeave, goApp, goHome, host, icon, metaOf, one, oneBack, oneSplit, openAppMenu, orbBox, paneFrame, panelWindow, pTools, retileSoon, root, setPins, shownDesks, top, vChats, vChatsN, vOne, vtList, vtTabs, vtTog });
+  const { closeDesk, dropTo, oneApp, paintOneChats, paintTools, paintVt, railChanged, toggleTabs, bindLate: tabsLate } = tabsPart({ aadVars, api, applySizes, appName, appTile, badgeText, behindThread, closeAll, closeMenu, desks, el, FEED, flip, focusLeave, goApp, goHome, host, icon, metaOf, one, oneBack, oneSplit, openAppMenu, orbBox, paneFrame, panelWindow, pTools, retileSoon, root, setPins, shownDesks, top, vChats, vChatsN, vOne, vtList, vtTabs, vtTog });
   appmenuLate({ dropTo, paintVt });
   let winsDesk = null, winsN = 0;
   // An app showing its companion (Video Editor's video + Feedback) takes the full width, as if Wider were
@@ -721,7 +721,7 @@ export default function desktop(api) {
   const pillCheck = () => { placeFoot(); if (pillsOn() === pillWas) return; pillWas = pillsOn(); applySizes(); retileSoon(); };
   api.listen(globalThis, 'wos:experience', pillCheck);
   const swapMo = globalThis.MutationObserver ? new MutationObserver(() => { barCheck(); swapCheck(); twinCheck(); pillCheck(); }) : null; swapMo?.observe(root, { attributes: true, attributeFilter: ['data-tweaks'] });
-  api.listen(globalThis, 'resize', () => paintSwap());
+  api.listen(globalThis, 'resize', () => { paintSwap(); if (railChanged()) { paintVt(true); retileSoon(); } });   // (switch wizard/app-rail came or went: the fold comes back or goes, wizard-ux issue 2293)
   paintSwap();
   globalThis.dispatchEvent?.(new Event('resize'));
   if (api.route().home) soon(() => { if (api.route().home) api.sessions.newChat(); });
