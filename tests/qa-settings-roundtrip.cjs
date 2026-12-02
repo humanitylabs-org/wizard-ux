@@ -138,6 +138,8 @@ const P = {
         const home = !!window.__wux?.homeOpen;
         return { open: !!s && !s.hidden && r.width > 0, modal: !!s?.classList.contains('is-modal'), page: body?.dataset.settingsPage || '', scroll: Math.round(s?.querySelector('.st-page')?.scrollTop || 0), home, chats: !!document.querySelector('.win .pane-list, .win[data-app="chats"]')?.getClientRects().length };
       });
+      // Classic: a second desktop, so ⌥1 goes to a desktop that is not the current one (goWs's own path, not leaveHome).
+      if (view === 'classic') { await page.keyboard.press('Alt+KeyT'); await nap(700); await page.keyboard.press('Alt+Backquote'); await nap(700); }
       await page.evaluate(() => document.querySelector('[data-home-settings]').click()); await nap(800);
       await page.evaluate(() => { const b = [...document.querySelectorAll('#dsettings button[data-st-page]')].find(x => /chats/.test(x.dataset.stPage)); b?.click(); }); await nap(500);
       await page.evaluate(() => { const p = document.querySelector('#dsettings .st-page'); if (p) p.scrollTop = 120; }); await nap(200);
@@ -149,7 +151,7 @@ const P = {
       const over = view === 'ai-apps';
       check(`desktop ${view}: Settings from Home is the centred panel (${JSON.stringify(before)})`, () => { assert.ok(before.open && before.modal); assert.equal(before.page, 'chats'); if (!over) assert.ok(before.home); });
       if (over) { const reach = await page.evaluate(() => [...document.querySelectorAll('button, a[href]')].filter(b => { const r = b.getBoundingClientRect(); if (!r.width || document.getElementById('dsettings').contains(b)) return false; const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return e && b.contains(e); }).length); check(`desktop ${view}: no control outside Settings is reachable while it is open (${reach})`, () => assert.equal(reach, 0)); }
-      for (const [name, keys] of [['⌥` to the last desk and ⌥` Home', ['Alt+Backquote', 'Alt+Backquote']], ['⌥1 to desktop 1 and ⌥` Home', ['Alt+Digit1', 'Alt+Backquote']]]) {
+      for (const [name, keys] of [['⌥` to the last desk and ⌥` Home', ['Alt+Backquote', 'Alt+Backquote']], ['⌥1 to desktop 1 (not the current one in classic) and ⌥` Home', ['Alt+Digit1', 'Alt+Backquote']]]) {
         await page.keyboard.press(keys[0]); await nap(700);
         const away = await D();
         await page.keyboard.press(keys[1]); await nap(700);

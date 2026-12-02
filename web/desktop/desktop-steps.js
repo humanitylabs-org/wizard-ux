@@ -85,6 +85,7 @@ window.WizCore.desktopParts.steps = function ({ $, $$, ago, APP, appOf, APPS, C,
     if (pinnedDesk(desktopVars.ws[i]) && desktopVars.twinFocusFor?.(desktopVars.ws[i].wins)) return;
     if (i !== desktopVars.cur && !CHATS.beforeNavigate(desktopVars.ws[i].wins)) return;
     if (i === desktopVars.cur) { if (desktopVars.homeOpen) { leaveHome(); if (focused()) focusInside(focused().id); CHATS.markVisibleThreadsSeen(); } return; }
+    if (desktopVars.homeOpen && desktopVars.settingsModal && !settingsOver()) parkSettings(); // Home's Settings panel waits on Home (issue 2307)
     desktopVars.homeOpen = false; store.set('homeOpen', false);
     // Preserve the later-approved empty-desktop pruning contract.
     const target = desktopVars.ws[i], left = desktopVars.ws[desktopVars.cur], prune = !left.wins.length && desktopVars.ws.length > 1;
