@@ -107,7 +107,7 @@ const fail = [], ok = (c, m, d) => { if (!c) fail.push(m); console.log((c ? 'ok 
         return { on: (document.documentElement.dataset.tweaks || '').split(' ').includes(id), paneW: panel ? Math.round(panel.getBoundingClientRect().width) : 0,
           bar: bar && seen(bar) ? box(bar) : null, pills, plus: plus && seen(plus) ? box(plus) : null, bg, secs, ids, title: title ? title.textContent.replace(/\s+/g, ' ').trim() : '',
           pick: !!list?.querySelector('[data-chswitch]'), cogIn: cog?.parentElement?.className || '', cogSeen: seen(cog), footH: foot ? Math.round(foot.getBoundingClientRect().height) : 0,
-          rows: [...document.querySelectorAll('.aad-chan [data-chopen]')].filter(seen).length, fade: list?.querySelector('.ch-pdock') ? getComputedStyle(list.querySelector('.ch-pdock')).backgroundImage.slice(0, 40) : '' };
+          rows: [...document.querySelectorAll('.aad-chan [data-chopen]')].filter(seen).length, backRow: !!list && [...list.querySelectorAll('[data-chchanback]')].some(seen), fade: list?.querySelector('.ch-pdock') ? getComputedStyle(list.querySelector('.ch-pdock')).backgroundImage.slice(0, 40) : '' };
       }, ID);
       // (DW, DH: another desktop size; under 1100 px the one-app layout puts its app bar under the pane, and the pane is at
       // most a third of the window)
@@ -145,6 +145,7 @@ const fail = [], ok = (c, m, d) => { if (!c) fail.push(m); console.log((c ? 'ok 
         await click('.aad-chan .ch-pbar [data-chpill="archived"]'); const R = await look(); await shot('desk-3-archived'); console.log('archived', JSON.stringify(R));
         ok(R.pills.find(p => p.sel)?.k === 'archived' && R.ids.includes('t-arch') && !R.ids.includes('t-needs') && !R.pick && /^Archived/.test(R.title), 'click Archived: archived chats, plain title, Archived pill', { pills: R.pills.map(p => p.k + ':' + p.sel), ids: R.ids, title: R.title });
         ok(R.plus && R.bar && Math.abs((R.bar.t + R.bar.b) / 2 - (R.plus.t + R.plus.b) / 2) <= 1, 'Archived: the + still beside the bar', { bar: R.bar, plus: R.plus });
+        ok(!R.backRow, 'Archived: no ‹ Archived back row under its title (a sibling of Inbox and Sent)', R.backRow);
         await click('.aad-chan .ch-pbar [data-chpill="inbox"]'); const I = await look();
         ok(I.pills.find(p => p.sel)?.k === 'inbox' && I.ids.includes('t-needs'), 'click Inbox: back to Inbox', I.ids.slice(0, 4));
         await click('.aad-sh .aad-set'); const st = await page.evaluate(() => [...document.querySelectorAll('h1, h2, h3')].some(h => h.textContent.trim() === 'Settings' && h.getClientRects().length > 0));
@@ -171,7 +172,7 @@ const fail = [], ok = (c, m, d) => { if (!c) fail.push(m); console.log((c ? 'ok 
         const title = list?.querySelector('.ch-tbar-t');
         return { bar: bar && seen(bar) ? box(bar) : null, pills, fab: fab && seen(fab) ? box(fab) : null, dock: dock ? box(dock) : null, scroll: scroll ? box(scroll) : null, secs, ids,
           barBg: bcs ? bcs.backgroundColor : '', barImg: bcs ? bcs.backgroundImage.slice(0, 80) : '', fade: dcs ? dcs.backgroundImage.slice(0, 60) : '', title: title ? title.textContent.replace(/\s+/g, ' ').trim() : '',
-          pick: !!list?.querySelector('[data-chswitch]'), sheet: !!document.querySelector('.ch-sheet'), wbar: [...document.querySelectorAll('.win.app-chats > .wbar')].some(seen), view: window.CHATS?.switcher?.view?.(Object.values(window.__wos?.W?.() || {}).find(x => x && !x.thread)) || '' };
+          pick: !!list?.querySelector('[data-chswitch]'), sheet: !!document.querySelector('.ch-sheet'), wbar: [...document.querySelectorAll('.win.app-chats > .wbar')].some(seen), backRow: !!list && [...list.querySelectorAll('[data-chchanback]')].some(seen), view: window.CHATS?.switcher?.view?.(Object.values(window.__wos?.W?.() || {}).find(x => x && !x.thread)) || '' };
       });
       const tap = async sel => { const l = page.locator(sel).filter({ visible: true }).first(); await l.tap(); await nap(1300); };
       // A real finger on the list: CDP touch events from (x0, y) to (x1, y).
@@ -232,6 +233,7 @@ const fail = [], ok = (c, m, d) => { if (!c) fail.push(m); console.log((c ? 'ok 
         await tap('.ch-pbar [data-chpill="archived"]'); const R = await look(); await shot('3-archived'); console.log('archived', JSON.stringify(R));
         ok(R.pills.find(p => p.sel)?.k === 'archived' && R.ids.includes('t-arch') && !R.ids.includes('t-needs'), 'tap Archived: archived chats, the Archived pill selected', { pills: R.pills.map(p => p.k + ':' + p.sel), ids: R.ids });
         ok(!R.pick && /^Archived/.test(R.title) && R.fab, 'Archived: plain title, the new-chat button still beside the bar', R.title);
+        ok(!R.backRow && !R.wbar, 'Archived: its title is the only header (no ‹ Archived back row, no window bar), as Inbox and Sent', { backRow: R.backRow, wbar: R.wbar });
         await tap('.ch-pbar [data-chpill="inbox"]'); const I = await look();
         ok(I.pills.find(p => p.sel)?.k === 'inbox' && I.ids.includes('t-needs'), 'tap Inbox: back to Inbox', I.ids);
         // Swipe on the list: left steps forward, right steps back, the pill follows; nothing past the ends.
