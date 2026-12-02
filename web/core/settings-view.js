@@ -30,12 +30,15 @@ window.WizCore.settingsParts.view = function ({ attention, cardHtml, chatsHost, 
       root.querySelectorAll?.('[data-st-subtitle]').forEach(el => { el.textContent = subtitle(el.dataset.stSubtitle, ctx); });
     }
     function render(force = false) {
-      // One paint at a time: a feature that asks for a repaint while this one builds its markup gets one more paint
-      // right after, never a nested one (wizard-ux issue 2311).
-      if (rendering) { again = again === true || force === true ? true : 'soft'; return; }
+      // One paint at a time (wizard-ux issue 2311): a repaint asked for while one is being built (a feature whose html()
+      // calls ctx.render or sends wos:prefs) gets one more paint right after; what that paint asks for is dropped, so a
+      // feature that asks on every build can never keep Settings repainting for ever.
+      if (rendering) { if (again !== 'done') again = again === true || force === true ? true : 'soft'; return; }
       rendering = true;
-      try { paintNow(force); } finally { rendering = false; }
-      if (again) { const f = again === true; again = null; render(f); }
+      try {
+        paintNow(force);
+        if (again) { const f = again === true; again = 'done'; paintNow(f); }
+      } finally { rendering = false; again = null; }
     }
     function paintNow(force) {
       // Background polls must not replace an active form under a keystroke.

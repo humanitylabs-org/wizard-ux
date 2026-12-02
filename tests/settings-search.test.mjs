@@ -86,3 +86,16 @@ test('a keystroke filters words read before: a page that is not open is not buil
   h.type('release notes');
   assert.deepEqual(h.cats(), ['about'], 'its words still count, the throwing feature beside it is skipped');
 });
+test('a feature that asks for a repaint every time it is built cannot keep Settings repainting (wizard-ux issue 2311)', () => {
+  const h = harness();
+  let built = 0;
+  h.s.WosSettings.register({ id: 'zz-asks', page: 'voice', html: ctx => { built++; ctx.render(); return '<p>Dictation row</p>'; } });
+  built = 0;
+  h.view.focus('voice');
+  assert.ok(built > 0 && built <= 4, `opening its page builds it a bounded number of times (${built})`);
+  assert.match(h.root.innerHTML, /Dictation row/);
+  built = 0;
+  for (const q of ['d', 'di', 'dic', 'dict', 'dicta', 'dictat']) h.type(q);
+  assert.ok(built <= 6 * 4, `typing builds it a bounded number of times (${built})`);
+  assert.deepEqual(h.cats(), ['voice']);
+});
