@@ -1,10 +1,12 @@
 'use strict';
 // AI chats pill bar (wizard-ux issue 2235, switch wizard/ai-chats-pill-bar, off by default; phone and desktop), in a real
 // Chromium: the whole phone shell from web/ on a fake origin (Playwright routes, no port), every write refused.
-// On: Inbox · Sent · Archived float bottom left on the new-chat button's row, in one opaque rounded container (plain
+// On: Inbox · Sent · Archived float bottom right beside the new-chat button, on its row, in one opaque rounded container (plain
 // words, the selected pill flush with its left edge), the list fades under it, a tap and a sideways swipe on the list
 // both switch lists with the pill in sync, rows have no swipe (long press still opens their sheet), the title has no
 // ▾, Sent shows Working and Done, Inbox no Working section. Off: today's list. Desktop (MODE=desk): the AI apps pane, below.
+// Show-and-tell changes (James, 2 Dec 2026): no window title bar above the list, the bar slim and right-aligned beside
+// the +, Archived switches exactly like Inbox ⇄ Sent (no slide).
 // Env: QA_PLAYWRIGHT or NODE_PATH (playwright), QA_WEB (web/ folder, default ./web), MODE=on|off|desk|deskoff, SKIN, W, H,
 // ALSO (comma-separated other switches to turn on), OUT (screenshots dir).
 const { createRequire } = require('node:module');
@@ -105,7 +107,7 @@ const fail = [], ok = (c, m, d) => { if (!c) fail.push(m); console.log((c ? 'ok 
         return { on: (document.documentElement.dataset.tweaks || '').split(' ').includes(id), paneW: panel ? Math.round(panel.getBoundingClientRect().width) : 0,
           bar: bar && seen(bar) ? box(bar) : null, pills, plus: plus && seen(plus) ? box(plus) : null, bg, secs, ids, title: title ? title.textContent.replace(/\s+/g, ' ').trim() : '',
           pick: !!list?.querySelector('[data-chswitch]'), cogIn: cog?.parentElement?.className || '', cogSeen: seen(cog), footH: foot ? Math.round(foot.getBoundingClientRect().height) : 0,
-          rows: [...document.querySelectorAll('.aad-chan [data-chopen]')].filter(seen).length, fade: list?.querySelector('.ch-pdock') ? getComputedStyle(list.querySelector('.ch-pdock')).backgroundImage.slice(0, 40) : '' };
+          rows: [...document.querySelectorAll('.aad-chan [data-chopen]')].filter(seen).length, backRow: !!list && [...list.querySelectorAll('[data-chchanback]')].some(seen), fade: list?.querySelector('.ch-pdock') ? getComputedStyle(list.querySelector('.ch-pdock')).backgroundImage.slice(0, 40) : '' };
       }, ID);
       // (DW, DH: another desktop size; under 1100 px the one-app layout puts its app bar under the pane, and the pane is at
       // most a third of the window)
@@ -143,6 +145,7 @@ const fail = [], ok = (c, m, d) => { if (!c) fail.push(m); console.log((c ? 'ok 
         await click('.aad-chan .ch-pbar [data-chpill="archived"]'); const R = await look(); await shot('desk-3-archived'); console.log('archived', JSON.stringify(R));
         ok(R.pills.find(p => p.sel)?.k === 'archived' && R.ids.includes('t-arch') && !R.ids.includes('t-needs') && !R.pick && /^Archived/.test(R.title), 'click Archived: archived chats, plain title, Archived pill', { pills: R.pills.map(p => p.k + ':' + p.sel), ids: R.ids, title: R.title });
         ok(R.plus && R.bar && Math.abs((R.bar.t + R.bar.b) / 2 - (R.plus.t + R.plus.b) / 2) <= 1, 'Archived: the + still beside the bar', { bar: R.bar, plus: R.plus });
+        ok(!R.backRow, 'Archived: no ‹ Archived back row under its title (a sibling of Inbox and Sent)', R.backRow);
         await click('.aad-chan .ch-pbar [data-chpill="inbox"]'); const I = await look();
         ok(I.pills.find(p => p.sel)?.k === 'inbox' && I.ids.includes('t-needs'), 'click Inbox: back to Inbox', I.ids.slice(0, 4));
         await click('.aad-sh .aad-set'); const st = await page.evaluate(() => [...document.querySelectorAll('h1, h2, h3')].some(h => h.textContent.trim() === 'Settings' && h.getClientRects().length > 0));
@@ -162,14 +165,14 @@ const fail = [], ok = (c, m, d) => { if (!c) fail.push(m); console.log((c ? 'ok 
         const seen = n => { if (!n || !n.getClientRects().length) return false; const cs = getComputedStyle(n); if (cs.visibility === 'hidden' || cs.display === 'none') return false; const r = n.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < innerHeight; };
         const box = n => { const r = n.getBoundingClientRect(); return { t: Math.round(r.top), b: Math.round(r.bottom), l: Math.round(r.left), r: Math.round(r.right), h: Math.round(r.height), w: Math.round(r.width) }; };
         const list = [...document.querySelectorAll('.ch-list')].find(seen), bar = list?.querySelector('.ch-pbar'), fab = list?.querySelector('.ch-fab'), dock = document.querySelector('#dock'), scroll = list?.querySelector(':scope > .ch-scroll');
-        const pills = bar ? [...bar.querySelectorAll('[data-chpill]')].map(b => ({ k: b.dataset.chpill, text: b.textContent.trim(), sel: b.getAttribute('aria-selected') === 'true', on: b.classList.contains('on'), box: box(b), svg: !!b.querySelector('svg, img') })) : [];
+        const pills = bar ? [...bar.querySelectorAll('[data-chpill]')].map(b => ({ k: b.dataset.chpill, text: b.textContent.trim(), sel: b.getAttribute('aria-selected') === 'true', on: b.classList.contains('on'), box: box(b), svg: !!b.querySelector('svg, img'), font: getComputedStyle(b).fontSize })) : [];
         const secs = scroll ? [...scroll.querySelectorAll('.ch-sec-h > span:first-child')].filter(seen).map(n => n.textContent.trim()) : [];
         const ids = scroll ? [...scroll.querySelectorAll('[data-chopen]')].filter(seen).map(n => n.dataset.chopen) : [];
         const bcs = bar ? getComputedStyle(bar) : null, dcs = list?.querySelector('.ch-pdock') ? getComputedStyle(list.querySelector('.ch-pdock')) : null;
         const title = list?.querySelector('.ch-tbar-t');
         return { bar: bar && seen(bar) ? box(bar) : null, pills, fab: fab && seen(fab) ? box(fab) : null, dock: dock ? box(dock) : null, scroll: scroll ? box(scroll) : null, secs, ids,
           barBg: bcs ? bcs.backgroundColor : '', barImg: bcs ? bcs.backgroundImage.slice(0, 80) : '', fade: dcs ? dcs.backgroundImage.slice(0, 60) : '', title: title ? title.textContent.replace(/\s+/g, ' ').trim() : '',
-          pick: !!list?.querySelector('[data-chswitch]'), sheet: !!document.querySelector('.ch-sheet'), view: window.CHATS?.switcher?.view?.(Object.values(window.__wos?.W?.() || {}).find(x => x && !x.thread)) || '' };
+          pick: !!list?.querySelector('[data-chswitch]'), sheet: !!document.querySelector('.ch-sheet'), wbar: [...document.querySelectorAll('.win.app-chats > .wbar')].some(seen), backRow: !!list && [...list.querySelectorAll('[data-chchanback]')].some(seen), view: window.CHATS?.switcher?.view?.(Object.values(window.__wos?.W?.() || {}).find(x => x && !x.thread)) || '' };
       });
       const tap = async sel => { const l = page.locator(sel).filter({ visible: true }).first(); await l.tap(); await nap(1300); };
       // A real finger on the list: CDP touch events from (x0, y) to (x1, y).
@@ -184,6 +187,7 @@ const fail = [], ok = (c, m, d) => { if (!c) fail.push(m); console.log((c ? 'ok 
       if (MODE === 'off') {
         ok(!A.bar && A.pills.length === 0, 'off: no pill bar', A.bar);
         ok(A.pick, 'off: the title keeps its ▾ dropdown', A.title);
+        ok(A.wbar, 'off: the window bar (agent name, ×) stays', A.wbar);
         await tap('[data-chswitch]'); await tap('[data-csview="sent"]'); const S = await look(); await shot('2-sent'); console.log('sent', JSON.stringify(S));
         ok(S.secs.includes('Processed') && !S.secs.includes('Done'), 'off: Sent sections as today (Working, Processed)', S.secs);
       } else {
@@ -193,6 +197,10 @@ const fail = [], ok = (c, m, d) => { if (!c) fail.push(m); console.log((c ? 'ok 
         ok(pi?.sel && pi.on && !ps.sel && !pa.sel, 'Inbox is the selected pill');
         ok(A.bar && Math.abs(pi.box.l - A.bar.l) <= 1 && Math.abs(pi.box.h - A.bar.h) <= 1, 'the selected pill lines up with the container (left edge, full height)', { pill: pi?.box, bar: A.bar });
         ok(A.bar && A.fab && Math.abs((A.bar.t + A.bar.b) / 2 - (A.fab.t + A.fab.b) / 2) <= 2 && A.bar.r < A.fab.l, 'bar and new-chat button on one row, bar left of it', { bar: A.bar, fab: A.fab });
+        // James at show-and-tell (2 Dec 2026): slimmer, right-aligned hugging the +, and no agent title bar above the list.
+        ok(A.bar && A.fab && A.fab.l - A.bar.r >= 4 && A.fab.l - A.bar.r <= 12 && A.bar.l > 40, 'the bar is right-aligned, hugging the + (not from the left edge)', { bar: A.bar, fab: A.fab });
+        ok(A.bar && A.bar.h <= 38 && pi && parseFloat(pi.font) <= 13.5, 'the bar is slim: at most 38 px tall, words at most 13.5 px', { h: A.bar?.h, font: pi?.font });
+        ok(!A.wbar, 'no window title bar (agent name, ×) above the list; the list header is the only header', A.wbar);
         ok(A.fab && A.dock && A.fab.b <= A.dock.t && A.dock.t - A.fab.b <= 20, 'the new-chat button keeps its place above the bottom bar (not pushed up)', { fab: A.fab, dock: A.dock });
         ok(A.scroll && A.bar && A.scroll.b >= A.bar.b, 'no extra row: the list runs on under the bar', { scroll: A.scroll, bar: A.bar });
         ok(/^rgb\(/.test(A.barBg) && /gradient/.test(A.barImg), 'the bar is opaque (solid base colour)', { bg: A.barBg, img: A.barImg });
@@ -212,6 +220,11 @@ const fail = [], ok = (c, m, d) => { if (!c) fail.push(m); console.log((c ? 'ok 
           await shot('1b-scrolled');
           await page.evaluate(() => { const s = [...document.querySelectorAll('.ch-list > .ch-scroll')].find(n => n.getClientRects().length); s.scrollTop = 0; }); await nap(400);
         }
+        // Archived switches exactly like Inbox ⇄ Sent (James, 2 Dec 2026): no slide, no fade, no extra frame on the list.
+        const moved = k => page.evaluate(k => new Promise(res => { const b = [...document.querySelectorAll('.ch-pbar [data-chpill="' + k + '"]')].find(n => n.getClientRects().length), seen = new Set(), t0 = performance.now();
+          b.click(); const tick = () => { const c = [...document.querySelectorAll('.win.app-chats .chats')].find(n => n.getClientRects().length); if (c && (c.style.transform || c.style.opacity || c.style.transition)) seen.add([c.style.transform, c.style.opacity, c.style.transition].join('|')); if (performance.now() - t0 < 500) requestAnimationFrame(tick); else res([...seen]); }; tick(); }), k);
+        const mv = {}; for (const k of ['sent', 'archived', 'inbox', 'archived', 'sent', 'inbox']) mv[k] = [...(mv[k] || []), ...(await moved(k))];
+        await nap(600); ok(Object.values(mv).every(v => v.length === 0), 'tapping Inbox, Sent and Archived: the list cuts in place every time, no slide or fade (Archived as Inbox ⇄ Sent)', mv);
         await tap('.ch-pbar [data-chpill="sent"]'); const S = await look(); await shot('2-sent'); console.log('sent', JSON.stringify(S));
         ok(S.pills.find(p => p.sel)?.k === 'sent', 'tap Sent: the Sent pill is selected', S.pills);
         ok(S.secs[0] === 'Working' && S.secs.includes('Done') && !S.secs.includes('Processed'), 'Sent shows Working and Done', S.secs);
@@ -220,6 +233,7 @@ const fail = [], ok = (c, m, d) => { if (!c) fail.push(m); console.log((c ? 'ok 
         await tap('.ch-pbar [data-chpill="archived"]'); const R = await look(); await shot('3-archived'); console.log('archived', JSON.stringify(R));
         ok(R.pills.find(p => p.sel)?.k === 'archived' && R.ids.includes('t-arch') && !R.ids.includes('t-needs'), 'tap Archived: archived chats, the Archived pill selected', { pills: R.pills.map(p => p.k + ':' + p.sel), ids: R.ids });
         ok(!R.pick && /^Archived/.test(R.title) && R.fab, 'Archived: plain title, the new-chat button still beside the bar', R.title);
+        ok(!R.backRow && !R.wbar, 'Archived: its title is the only header (no ‹ Archived back row, no window bar), as Inbox and Sent', { backRow: R.backRow, wbar: R.wbar });
         await tap('.ch-pbar [data-chpill="inbox"]'); const I = await look();
         ok(I.pills.find(p => p.sel)?.k === 'inbox' && I.ids.includes('t-needs'), 'tap Inbox: back to Inbox', I.ids);
         // Swipe on the list: left steps forward, right steps back, the pill follows; nothing past the ends.
@@ -242,11 +256,19 @@ const fail = [], ok = (c, m, d) => { if (!c) fail.push(m); console.log((c ? 'ok 
         // Open a chat: no bar in the thread; Back: the bar is back.
         await tap('.ch-list [data-chopen="t-needs"]'); await nap(600); const Th = await look();
         ok(!Th.bar, 'an open chat has no pill bar', Th.bar);
+        ok(Th.wbar, 'an open chat keeps its window bar', Th.wbar);
         await page.evaluate(() => __wos.onBack()); await nap(1300); const B = await look();
         ok(B.bar && B.pills.find(p => p.sel)?.k === 'inbox', 'Back to the list: the bar is back on Inbox', B.pills);
+        ok(!B.wbar, 'Back to the list: no window bar again', B.wbar);
+        // Full screen (the corner-orb layout moves and lifts the +): the bar still hugs it, on its row.
+        await page.evaluate(() => __wos.setFull(__wos.desks[__wos.idx].focus, true)); await nap(1200); const F = await look(); await shot('7-full');
+        const corner = await page.evaluate(() => document.querySelector('.device')?.classList.contains('orb-corner'));
+        ok(corner && F.bar && F.fab && F.fab.l - F.bar.r >= 4 && F.fab.l - F.bar.r <= 12 && Math.abs((F.bar.t + F.bar.b) / 2 - (F.fab.t + F.fab.b) / 2) <= 2, 'full screen (corner orb): the bar still hugs the + on its row', { corner, bar: F.bar, fab: F.fab });
+        await page.evaluate(() => __wos.setFull(__wos.desks[__wos.idx].focus, false)); await nap(900);
         // Switch off live: today's list comes back.
         await page.evaluate(id => window.WosExperience.toggle(id), ID); await nap(1600); const O = await look(); await shot('6-off-again');
         ok(!O.bar && (O.pick || !!process.env.ALSO), 'switch off live: no bar, the title ▾ is back', { bar: O.bar, pick: O.pick });
+        ok(O.wbar, 'switch off live: the window bar is back', O.wbar);
       }
     }
     ok(errors.length === 0, 'no page errors', errors);
