@@ -22,6 +22,25 @@ public class EverywherePolicyTest {
                 EverywherePolicy.look("ember", "hue-rotate(1deg) saturate(1) brightness(1)\"});alert(1"));
     }
 
+    /** wizard-ux#2317: the native picture orb behind the page wears the page disc's CSS filter as a colour matrix. */
+    @Test public void pictureOrbWearsTheSkinFilter() {
+        assertEquals(null, EverywherePolicy.orbFilterMatrix("none"));
+        assertEquals(null, EverywherePolicy.orbFilterMatrix("url(x)"));
+        assertEquals(null, EverywherePolicy.orbFilterMatrix(null));
+        float[] id = EverywherePolicy.orbFilterMatrix("hue-rotate(0.0deg) saturate(1.000) brightness(1.000)");
+        assertArrayEquals(new float[] {1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0}, id, 1e-3f);
+        float[] grey = EverywherePolicy.orbFilterMatrix("hue-rotate(0.0deg) saturate(0.000) brightness(2.000)");
+        for (int r = 0; r < 3; r++) {   // saturate(0) is luminance; brightness(2) doubles it
+            assertEquals(0.426f, grey[r * 5], 1e-3f);
+            assertEquals(1.430f, grey[r * 5 + 1], 1e-3f);
+            assertEquals(0.144f, grey[r * 5 + 2], 1e-3f);
+        }
+        // A hue turn keeps grey grey: every row still sums to 1 (white stays white).
+        float[] ember = EverywherePolicy.orbFilterMatrix("hue-rotate(115.0deg) saturate(1.150) brightness(1.050)");
+        for (int r = 0; r < 3; r++) assertEquals(1.05f, ember[r * 5] + ember[r * 5 + 1] + ember[r * 5 + 2], 1e-3f);
+        assertEquals(1f, ember[18], 0f);
+    }
+
     @Test public void hiddenWhileWizardOsIsInFront() {
         assertFalse(EverywherePolicy.bubbleVisible(true, true, true));
         assertTrue(EverywherePolicy.bubbleVisible(true, true, false));

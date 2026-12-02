@@ -30,6 +30,40 @@ public final class EverywherePolicy {
         return "{\"skin\":\"" + s + "\",\"filter\":\"" + f + "\"}";
     }
 
+    private static final java.util.regex.Pattern ORB_FILTER_PARTS = java.util.regex.Pattern.compile(
+            "hue-rotate\\((-?[\\d.]+)deg\\) saturate\\(([\\d.]+)\\) brightness\\(([\\d.]+)\\)");
+
+    /**
+     * The skin's orb filter (the CSS "hue-rotate(Hdeg) saturate(S) brightness(B)" the page's disc wears) as an
+     * Android 4x5 colour matrix, so the native picture orb behind the page (issue 2317) wears the same colour.
+     * Filter Effects spec matrices, applied in CSS order (hue, then saturation, then brightness). null: no filter.
+     */
+    static float[] orbFilterMatrix(String filter) {
+        if (filter == null || !filter.trim().matches(ORB_FILTER)) return null;
+        java.util.regex.Matcher m = ORB_FILTER_PARTS.matcher(filter.trim());
+        if (!m.matches()) return null;
+        double a = Math.toRadians(Double.parseDouble(m.group(1))), cos = Math.cos(a), sin = Math.sin(a);
+        double sat = Double.parseDouble(m.group(2)), b = Double.parseDouble(m.group(3));
+        double[][] hue = {
+                {0.213 + cos * 0.787 - sin * 0.213, 0.715 - cos * 0.715 - sin * 0.715, 0.072 - cos * 0.072 + sin * 0.928},
+                {0.213 - cos * 0.213 + sin * 0.143, 0.715 + cos * 0.285 + sin * 0.140, 0.072 - cos * 0.072 - sin * 0.283},
+                {0.213 - cos * 0.213 - sin * 0.787, 0.715 - cos * 0.715 + sin * 0.715, 0.072 + cos * 0.928 + sin * 0.072}};
+        double[][] satM = {
+                {0.213 + 0.787 * sat, 0.715 - 0.715 * sat, 0.072 - 0.072 * sat},
+                {0.213 - 0.213 * sat, 0.715 + 0.285 * sat, 0.072 - 0.072 * sat},
+                {0.213 - 0.213 * sat, 0.715 - 0.715 * sat, 0.072 + 0.928 * sat}};
+        float[] out = new float[20];
+        for (int r = 0; r < 3; r++) {
+            for (int c = 0; c < 3; c++) {
+                double v = 0;
+                for (int k = 0; k < 3; k++) v += satM[r][k] * hue[k][c];
+                out[r * 5 + c] = (float) (v * b);
+            }
+        }
+        out[18] = 1f; // alpha unchanged
+        return out;
+    }
+
     /** Network trouble, gateway restarts and overload are retried; anything else needs a human. */
     static boolean transientFailure(int status) {
         return status == 0 || status == 408 || status == 425 || status == 429 || status >= 500;
