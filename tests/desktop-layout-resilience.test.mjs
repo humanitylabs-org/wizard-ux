@@ -47,7 +47,7 @@ test('tweak disposal never writes the layout diagnostic', async () => {
   const f = fixture(); await f.host.whenLayoutReady();
   assert.equal(f.lsMap.has(key), false, 'Classic has no layout module; it is not a load failure');
   f.host._test.setImporter(async () => ({ default: () => () => {} }));
-  await f.mount('wizard/feature-counts-privacy'); assert.ok(f.host.tweakState.includes('wizard/feature-counts-privacy'), JSON.stringify(f.toasts)); await f.clear();
+  await f.mount('wizard/feature-groups'); assert.ok(f.host.tweakState.includes('wizard/feature-groups'), JSON.stringify(f.toasts)); await f.clear();
   assert.equal(f.lsMap.has(key), false);
 });
 

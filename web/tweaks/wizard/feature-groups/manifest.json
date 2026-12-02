@@ -1,6 +1,6 @@
 {
   "id": "wizard/feature-groups",
-  "name": "Try new features in groups",
+  "name": "Tidier Try new features",
   "version": "1.0.0",
   "author": "wizard",
   "apiVersion": 1,
@@ -9,8 +9,13 @@
   ],
   "area": "settings",
   "issues": [
-    "humanitylabs-org/wizard-ux#2073"
+    "humanitylabs-org/wizard-ux#2073",
+    "humanitylabs-org/wizard-ux#2288",
+    "humanitylabs-org/wizard-ux#2287",
+    "humanitylabs-org/wizard-ux#2269",
+    "humanitylabs-org/wizard-os#1202",
+    "humanitylabs-org/wizard-ux#2053"
   ],
   "filed_by": "Miguel",
-  "description": "Try new features shows its switches grouped by where you notice them: Chats, Phone, Desktop, Settings, then one group per app (its own switches, under its name), and last Behind the scenes for switches that change nothing on screen. A to Z inside each group."
+  "description": "This page in sections by where you notice each switch (Chats, Phone, Desktop, Settings, each app), with pinned headings and a jump bar; switches that are off listed first; switches that take over the same spot shown as one pick-one row; Try new features as its own item in the Settings menu; and Share feature counts moved to Settings › Privacy. One switch for all of it."
 }

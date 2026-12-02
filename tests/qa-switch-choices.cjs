@@ -1,5 +1,5 @@
 'use strict';
-// Pick one where switches clash (wizard-ux issue 2269, switch wizard/switch-choices, off by default), on the real phone
+// Pick one where switches clash (wizard-ux issue 2269, switch wizard/switch-choices, folded into wizard/feature-groups 2 Dec 2026, off by default), on the real phone
 // shell (412 px) of a synthetic origin, For testers channel. The box's look.json (Agent Service Pages, GET/PUT, versioned)
 // is faked here and holds today's clash: Chat tabs at the bottom (switched on at revision 5) and the AI chats pill bar
 // (revision 9) both on. Every other write is refused.
@@ -12,7 +12,7 @@ const {chromium}=require('../tools/qa-playwright.cjs');
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const root=path.resolve(process.env.QA_WEB||path.join(__dirname,'../web')),origin='https://switch-choices-2269.test',prefix='/wizard-os-home/';
 const out=process.env.QA_OUT||'';if(out)fs.mkdirSync(out,{recursive:true});
-const ON=process.env.QA_SWITCH!=='off',ID='wizard/switch-choices',BOTTOM='wizard/phone-bottom-tabs',PILL='wizard/ai-chats-pill-bar',LOOKPATH='/wizard/v1/pages/wizard-look/look.json';
+const ON=process.env.QA_SWITCH!=='off',ID='wizard/feature-groups',BOTTOM='wizard/phone-bottom-tabs',PILL='wizard/ai-chats-pill-bar',LOOKPATH='/wizard/v1/pages/wizard-look/look.json';
 const type=f=>f.endsWith('.js')||f.endsWith('.mjs')?'text/javascript':f.endsWith('.css')?'text/css':f.endsWith('.html')?'text/html':f.endsWith('.json')?'application/json':f.endsWith('.png')?'image/png':f.endsWith('.svg')?'image/svg+xml':'application/octet-stream';
 (async()=>{
  const browser=await chromium.launch({headless:true});
@@ -49,7 +49,7 @@ const type=f=>f.endsWith('.js')||f.endsWith('.mjs')?'text/javascript':f.endsWith
   await pg.addStyleTag({content:'#wosWelcome{display:none!important}'});
   const worn=()=>pg.evaluate(()=>(document.documentElement.dataset.tweaks||'').split(' ').filter(Boolean));
   const boxOn=()=>Object.keys(JSON.parse(box.text).tweaks).filter(k=>JSON.parse(box.text).tweaks[k].on);
-  await pg.waitForFunction(on=>(document.documentElement.dataset.tweaks||'').split(' ').includes('wizard/switch-choices')===on,ON,{timeout:15000});
+  await pg.waitForFunction(on=>(document.documentElement.dataset.tweaks||'').split(' ').includes(ID)===on,ON,{timeout:15000});
   await pg.waitForTimeout(2500);
   const r={switch:ON?'on':'off'};
   r.wornAfterLoad=(await worn()).filter(id=>[BOTTOM,PILL].includes(id));r.boxAfterLoad=boxOn().filter(id=>[BOTTOM,PILL].includes(id));r.putsAfterLoad=box.puts.length;

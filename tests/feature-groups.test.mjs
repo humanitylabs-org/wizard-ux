@@ -1,7 +1,8 @@
 // Try new features in groups (wizard-ux issue 2073, switch wizard/feature-groups, off by default). Miguel, 29 Nov 2026:
 // A to Z splits related switches apart. On: Chats, Phone, Desktop, Settings, one group per app by its display name (the
-// App Manager's app switches), then Behind the scenes; a missing or unknown area lands there; A to Z inside each group.
-// Off: today's one A-to-Z list. Runs the real Settings renderer and dispatch (core/settings.js).
+// App Manager's app switches), then Behind the scenes for a missing or unknown area; A to Z inside each group (off first,
+// folded into this switch 2 Dec 2026). Switches whose area is behind-the-scenes are not rows on this page at all (Miguel,
+// 2 Dec 2026). Off: today's one A-to-Z list. Runs the real Settings renderer and dispatch (core/settings.js).
 // Browser run on the real shells: tests/qa-try-features-groups.cjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -24,7 +25,7 @@ function harness({ on, channel = 'latest', appFails = false }) {
     { id: 'wizard/update-bug-reports', name: 'Tell the team about failed updates', author: 'wizard', area: 'behind-the-scenes', on: false },
     { id: 'wizard/no-area', name: 'A switch without an area', author: 'wizard', on: false },
     { id: 'wizard/odd-area', name: 'Zed odd area', author: 'wizard', area: 'kitchen', on: false },
-    { id: ID, name: 'Try new features in groups', author: 'wizard', area: 'settings', on },
+    { id: ID, name: 'Tidier Try new features', author: 'wizard', area: 'settings', on },
   ].map(t => channel === 'stable' ? { ...t, on: false, locked: true } : t);
   const cat = { switches: [
     { kind: 'app', id: 'wizard-calendar:week-numbers', name: 'Week numbers', app_name: 'Calendar', on: true },
@@ -66,7 +67,7 @@ function harness({ on, channel = 'latest', appFails = false }) {
   return { page, tap, fetched, toggled, cat, tweaks };
 }
 const tick = async () => { for (let i = 0; i < 10; i++) await new Promise(r => setTimeout(r, 0)); };
-const groups = html => [...html.matchAll(/<div class="tw-area" data-try-area="([^"]+)"[^>]*><h5>([^<]*)<\/h5>([^]*?)(?=<div class="tw-area"|<\/div><\/div>$|$)/g)]
+const groups = html => [...html.matchAll(/<div class="tw-area[^"]*" data-try-area="([^"]+)"[^>]*><h5[^>]*>(?:<span>)?([^<]*)(?:<\/span><small>[^<]*<\/small>)?<\/h5>([^]*?)(?=<div class="tw-area|<\/div><\/div>$|$)/g)]
   .map(m => ({ key: m[1], title: m[2], names: [...m[3].matchAll(/<b>([^<]*)<\/b>/g)].map(x => x[1]) }));
 const names = html => [...html.matchAll(/data-(?:tweak-toggle|chat-tweak)="[^"]*"[^>]*><span class="st-tx"><b>([^<]*)<\/b>/g)].map(m => m[1]);
 
@@ -77,21 +78,23 @@ test('switch off: one A-to-Z list as today, no groups, no app switches and no Ap
   assert.doesNotMatch(h.page(), /data-chat-tweak=/);
   const n = names(html);
   assert.deepEqual(n, [...n].sort((a, b) => a.localeCompare(b)));
-  assert.equal(n.length, 10);
+  assert.equal(n.length, 9, 'the behind-the-scenes switch is not a row');
+  assert.ok(!n.includes('Tell the team about failed updates'));
   assert.equal(h.fetched.filter(f => f.includes('_feature-switches')).length, 0, 'the page reads no app catalog');
 });
 
-test('switch on: Chats, Phone, Desktop, Settings, the apps by name, Behind the scenes; A to Z in each', async () => {
+test('switch on: Chats, Phone, Desktop, Settings, the apps by name, Behind the scenes (unknown areas only); A to Z in each', async () => {
   const h = harness({ on: true });
   h.page(); await tick();
   const g = groups(h.page());
   assert.deepEqual(g.map(x => x.title), ['Chats', 'Phone', 'Desktop', 'Settings', 'Calendar', 'Messenger', 'Behind the scenes']);
   assert.deepEqual(g.map(x => x.key), ['chats', 'phone', 'desktop', 'settings', 'app:wizard-calendar', 'app:messenger', 'behind-the-scenes']);
   assert.deepEqual(g[0].names, ['Archive on top', 'Archive stays archived', 'Smart inbox']);
-  assert.deepEqual(g[3].names, ['Skins are look only', 'Try new features in groups']);
+  assert.deepEqual(g[3].names, ['Skins are look only', 'Tidier Try new features']);
   assert.deepEqual(g[4].names, ['Drag events', 'Week numbers'], 'an app\'s switches under its display name, A to Z');
   assert.deepEqual(g[5].names, ['Photo groups'], 'app name from the App Manager\'s app list when the switch has none');
-  assert.deepEqual(g[6].names, ['A switch without an area', 'Tell the team about failed updates', 'Zed odd area'], 'missing and unknown areas fall back here');
+  assert.deepEqual(g[6].names, ['A switch without an area', 'Zed odd area'], 'missing and unknown areas fall back here');
+  assert.ok(!names(h.page()).includes('Tell the team about failed updates'), 'a behind-the-scenes switch is no row on this page');
   assert.equal(names(h.page()).filter(n => n === 'Smart inbox').length, 1, 'a shell switch the App Manager also lists shows once');
 });
 

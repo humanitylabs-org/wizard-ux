@@ -25,7 +25,7 @@
    * off by default; Miguel, 1 Dec 2026: "there's so many of them"). On, with the pages above: its own page second, and
    * every setting Updates took from it (the list, Share feature counts) goes back on it. The switch brings
    * wizard/settings-home with it (catalog bundle). Off: Try new features stays at the end of Updates. */
-  const TRY_SWITCH = 'wizard/try-features-menu';
+  const TRY_SWITCH = 'wizard/feature-groups'; // was wizard/try-features-menu, folded into the one Try new features page switch (2 Dec 2026)
   const tryOn = () => { try { return (document.documentElement?.dataset?.tweaks || '').split(' ').includes(TRY_SWITCH); } catch (_) { return false; } };
   const HOME_PAGES = [
     { id: 'appearance', title: 'Appearance' },
@@ -386,7 +386,9 @@
     // Grouped by where the owner notices each switch (wizard-ux issue 2073, switch wizard/feature-groups); off: A to Z.
     const grouped = testers && featureGroupsOn();
     const picks = choices.map(c => ({ id: 'choice:' + c.id, name: c.name, area: c.area, on: !!c.picked, html: choiceRow(c, s.busy, name) }));
-    const rows = list.map((t, i) => ({ ...t, html: cells[i] })).filter(t => !t.view);
+    // Behind the scenes switches change nothing anyone can try on screen (Miguel, 2 Dec 2026): never rows here; the Tracker, the
+    // App Manager and agents still flip them, and one that is on keeps running.
+    const rows = list.map((t, i) => ({ ...t, html: cells[i] })).filter(t => !t.view && t.area !== 'behind-the-scenes');
     // Off switches first (wizard-ux issue 2287, switch wizard/off-first): offFirst below; untouched while it is off.
     const flat = picks.length ? [...rows, ...picks].sort(byName) : rows, ordered = typeof offFirst === 'function' && offFirst(flat) || flat;
     const features = !testers ? '' : grouped ? groupedHtml([...rows, ...picks]) : ordered.map(t => t.html).join('');
@@ -437,7 +439,7 @@
    * default; Miguel, 2 Dec 2026: "make the sections more indexable"). Only with wizard/feature-groups on (no groups, no
    * sections). Each group heading is a pinned bar with its count and how many are off ("Chats · 12 · 9 off"); one row of
    * chips above the groups, pinned too, jumps to each group (tryJump). The rows themselves are untouched. */
-  function featureIndexOn() { try { return String(document.documentElement?.dataset?.tweaks || '').split(' ').includes('wizard/try-features-index'); } catch (e) { return false; } }
+  function featureIndexOn() { try { return String(document.documentElement?.dataset?.tweaks || '').split(' ').includes('wizard/feature-groups'); } catch (e) { return false; } }
   function indexedHtml(groups) {
     const head = g => { const off = g.items.filter(t => !t.on).length;
       return `<h5 class="tw-ix-h" tabindex="-1"><span>${esc(g.title)}</span><small> · ${g.items.length}${off ? ` · ${off} off` : ''}</small></h5>`; };
@@ -466,7 +468,7 @@
    * the ones that are on, A to Z inside each part. The order uses the state each switch had when Try new features was
    * opened, held until the page is left (its enter/leave hooks clear `tryVisit`), so a flip never moves a row under the
    * finger; the next open re-sorts. Off: the items come back untouched (today's order). */
-  const OFF_FIRST = 'wizard/off-first';
+  const OFF_FIRST = 'wizard/feature-groups'; // was wizard/off-first, folded into the one Try new features page switch (2 Dec 2026)
   let tryVisit = null; // { sort, on: Map id -> on } for this visit of the page; taken on the first list it orders
   function offFirst(items) {
     if (!items.length) return items;
@@ -1113,7 +1115,7 @@
    * (look.json tweaks), so every device keeps what it had and what is sent does not change; on still goes through the
    * Share prompt (settingAct, askIntercept), off is one tap. On For everyone the counts switch stays locked off, so the
    * row hides there. Registered by core/privacy.js, after Private AI. */
-  function countsInPrivacy() { try { return String(document.documentElement?.dataset?.tweaks || '').split(' ').includes('wizard/feature-counts-privacy'); } catch (e) { return false; } }
+  function countsInPrivacy() { try { return String(document.documentElement?.dataset?.tweaks || '').split(' ').includes('wizard/feature-groups'); } catch (e) { return false; } }
   const countsItem = () => countsInPrivacy() ? window.WosExperience?.state?.tweaks?.find(t => t.id === COUNTS_TWEAK && !t.locked) || null : null;
   // No `available`: that gate is for real capabilities; with the move off or the switch locked, html() is just empty.
   const countsPrivacy = {

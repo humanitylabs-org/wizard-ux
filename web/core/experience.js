@@ -210,7 +210,7 @@
    * at most one member of each group is worn (the first one on, catalog order; look sync keeps the newest one on in the
    * shared set), a bundle never brings a member whose group already has one, and Settings draws the group as one radio
    * row (core/settings.js). Off: no group is read, everything loads as before. */
-  const SWITCH_CHOICES = 'wizard/switch-choices';
+  const SWITCH_CHOICES = 'wizard/feature-groups'; // was wizard/switch-choices, folded into the one Try new features page switch (2 Dec 2026)
   const choicesOn = () => !locked() && manifests.has(SWITCH_CHOICES) && enabled(SWITCH_CHOICES);
   const choiceIds = () => Object.keys(catalog?.choices || {}).filter(g => /^[a-z0-9][a-z0-9-]{0,40}$/.test(g));
   const choiceOf = id => { if (!choicesOn()) return ''; const g = manifests.get(id)?.choice; return typeof g === 'string' && choiceIds().includes(g) && !viewOf(id) && !globalIds().includes(id) ? g : ''; };
