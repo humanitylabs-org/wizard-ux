@@ -15,7 +15,7 @@ const type=f=>f.endsWith('.js')||f.endsWith('.mjs')?'text/javascript':f.endsWith
 const catalog=JSON.parse(fs.readFileSync(path.join(root,'tweaks/catalog.json'),'utf8'));
 // Left off on purpose: the ones that move Settings itself or the shell's frame (so this run stays on today's pages), plus
 // three ordinary ones. Everything else in the catalog is on.
-const LEFT_OFF=['wizard/settings-home','wizard/try-features-menu','wizard/home-widgets','wizard/desktop-dials','wizard/switch-choices','miguel/calm-offline','wizard/auto-tags','wizard/link-peek'];
+const LEFT_OFF=['wizard/settings-home','wizard/try-features-menu','wizard/home-widgets','wizard/desktop-dials','wizard/switch-choices','miguel/calm-offline','wizard/link-peek'];
 const az=a=>[...a].sort((x,y)=>x.localeCompare(y));
 (async()=>{
  const browser=await chromium.launch({headless:true});const report=[];

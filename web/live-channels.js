@@ -20,7 +20,7 @@ window.WizCore.liveParts.channels = function () {
   // Tags (wizard-agent-service issue 608, on for everyone): with the box's Tags on (`tags: true` on the list) a
   // chat carries several channels; PUT {sessionId, agent, add|remove} adds or removes one.
   const CHANNEL_TAGS_URL = '/wizard/v1/channels/tags';
-  // Automatic tags (wizard-agent-service issue 702, box switch wizard/auto-tags): with the box's auto tags on
+  // Automatic tags (wizard-agent-service issue 702, on for everyone; switch wizard/auto-tags removed): on a box with them
   // (`autoTags: true` on the list) each channel has a covers list, read and replaced through GET/PUT covers.
   const CHANNEL_COVERS_URL = '/wizard/v1/channels/covers';
   function channelStore({ req, emit, normalize = r => r, onRow = r => r, onError = () => {}, now = () => Date.now(), storage = null, every = 30e3, offEvery = 5 * 60e3, feedMax = 200, moveKeep = 120e3 } = {}) {

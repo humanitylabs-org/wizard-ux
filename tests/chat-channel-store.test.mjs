@@ -304,7 +304,7 @@ test('tags off: the same box without tags keeps one channel per chat and moves',
   assert.ok(!s.box.log.some(l => l.includes('/channels/tags')))
 })
 
-// ---- What goes here (wizard-agent-service issue 702, box switch wizard/auto-tags): a channel's covers ----
+// ---- What goes here (wizard-agent-service issue 702, on for everyone): a channel's covers ----
 // A sheet stand-in: the HTML the code inserts, and a textarea / Save button it can find in it.
 function sheetTrack() {
   const html = [], ta = { value: '', placeholder: '', disabled: true, focus() {}, insertAdjacentHTML: (_, h) => html.push(h) }, go = { disabled: true }
