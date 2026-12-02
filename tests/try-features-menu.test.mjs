@@ -1,9 +1,9 @@
-// Try new features as its own item in the new Settings menu (humanitylabs-org/wizard-os#1202, switch
-// wizard/try-features-menu, off by default). Miguel, 1 Dec 2026: "Try New Features should be its own menu item since
+// Try new features as its own item in the new Settings menu (humanitylabs-org/wizard-os#1202; its switch
+// wizard/try-features-menu was folded into wizard/feature-groups, off by default, 2 Dec 2026). Miguel, 1 Dec 2026: "Try New Features should be its own menu item since
 // there's so many of them". The new menu (wizard/settings-home, wizard-ux#2174) folded it into the end of Updates.
 // On: Try new features is a page of its own, second under Appearance, its list moves there from Updates, its row says
-// how many switches are on, and it has Pin to Home. Off: Updates keeps it, exactly as before. The catalog bundles the
-// new menu with the switch, so one flip shows it. Runs the real core/settings.js and core/home-cards.js.
+// how many switches are on, and it has Pin to Home. Off: Updates keeps it, exactly as before. It only shows with the new
+// menu on too (no catalog bundle: the switch builds on wizard/settings-home). Runs the real core/settings.js and core/home-cards.js.
 // Browser run on the real shells: tests/qa-try-features-menu.cjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -13,14 +13,14 @@ import { withSettingsParts } from './fixtures/settings-parts.mjs';
 
 const read = p => fs.readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const settingsSrc = withSettingsParts(read('web/core/settings.js'));
-const ID = 'wizard/try-features-menu', HOME = 'wizard/settings-home';
+const ID = 'wizard/feature-groups', HOME = 'wizard/settings-home';
 
 function harness({ on = true, home = true, channel = 'latest' } = {}) {
   const tweaks = [
     { id: 'wizard/smart-inbox', name: 'Smart inbox', author: 'wizard', area: 'chats', on: true },
     { id: 'wizard/archive-hold', name: 'Archive stays archived', author: 'wizard', area: 'chats', on: false },
     { id: HOME, name: 'Settings pages and Home cards', author: 'wizard', area: 'settings', on: home },
-    { id: ID, name: 'Try new features in the menu', author: 'wizard', area: 'settings', on },
+    { id: ID, name: 'Tidier Try new features', author: 'wizard', area: 'settings', on },
   ];
   const E = { installedReady: true, installed: async () => [], defaults: async () => ({}),
     state: { owner: 'miguel', busy: false, error: '', channel, locked: channel === 'stable', tweaks, active: [], shell: 'phone' },
@@ -63,7 +63,7 @@ test('switch on: the page holds the whole list (one tap from the menu) and Updat
   const h = harness();
   const page = h.open('try-features');
   assert.match(page, /data-try-features/);
-  for (const n of ['Smart inbox', 'Archive stays archived', 'Settings pages and Home cards', 'Try new features in the menu']) assert.ok(page.includes(n), n);
+  for (const n of ['Smart inbox', 'Archive stays archived', 'Settings pages and Home cards', 'Tidier Try new features']) assert.ok(page.includes(n), n);
   assert.match(page, /data-st-pin="try-features" aria-pressed="false">Pin to Home/);
   const updates = h.open('updates');
   assert.match(updates, /update card/);

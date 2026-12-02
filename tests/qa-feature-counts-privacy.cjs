@@ -1,5 +1,5 @@
 'use strict';
-// Share feature counts in Settings › Privacy (wizard-ux issue 2053, switch wizard/feature-counts-privacy). Real phone
+// Share feature counts in Settings › Privacy (wizard-ux issue 2053, switch wizard/feature-counts-privacy, folded into wizard/feature-groups 2 Dec 2026). Real phone
 // (412 px) and desktop shells on a synthetic origin, For testers channel, every box write refused. Switch on: Try new
 // features no longer lists Share feature counts; Privacy shows "Share feature counts with the team" bound to the same
 // switch (wizard/try-feature-counts), off by default, turning it on goes through the Share prompt, off is one tap, and
@@ -9,7 +9,7 @@ const {chromium}=require('../tools/qa-playwright.cjs');
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const root=path.resolve(process.env.QA_WEB||path.join(__dirname,'../web')),origin='https://feature-counts.test',prefix='/wizard-os-home/';
 const out=process.env.QA_OUT||'';if(out)fs.mkdirSync(out,{recursive:true});
-const ON=process.env.QA_SWITCH!=='off',ID='wizard/feature-counts-privacy',COUNTS='wizard/try-feature-counts',LOOK='wizard/skins-look-only';
+const ON=process.env.QA_SWITCH!=='off',ID='wizard/feature-groups',COUNTS='wizard/try-feature-counts',LOOK='wizard/skins-look-only';
 const OLD_LOOK=process.env.QA_LOOK==='old';
 const only=(process.env.QA_CASES||'phone,desktop').split(',');
 const type=f=>f.endsWith('.js')||f.endsWith('.mjs')?'text/javascript':f.endsWith('.css')?'text/css':f.endsWith('.html')?'text/html':f.endsWith('.json')?'application/json':f.endsWith('.png')?'image/png':f.endsWith('.svg')?'image/svg+xml':'application/octet-stream';

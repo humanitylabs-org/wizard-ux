@@ -15,8 +15,8 @@ const report = { origin, web, cases: [] };
 // MAIN: an off-by-default tweak this shell can wear. OTHER: one it can't (shown disabled, labelled). No real tweak is
 // phone only now, so the fixture adds one (PHONE_ONLY: catalog entry + manifest with shells ["phone"], no-op code).
 const PHONE_ONLY = 'wizard/qa-phone-only';
-const PLAN = { phone: { main: 'wizard/feature-counts-privacy', other: 'miguel/ai-apps', only: 'Desktop only' },
-  desktop: { main: 'wizard/feature-counts-privacy', other: PHONE_ONLY, only: 'Phone only' } };
+const PLAN = { phone: { main: 'wizard/feature-groups', other: 'miguel/ai-apps', only: 'Desktop only' },
+  desktop: { main: 'wizard/feature-groups', other: PHONE_ONLY, only: 'Phone only' } };
 const phoneOnly = f => f === 'tweaks/catalog.json' ? { json: (c => ({ ...c, tweaks: [...c.tweaks, PHONE_ONLY] }))(JSON.parse(fs.readFileSync(path.join(web, f), 'utf8'))) }
   : f === `tweaks/${PHONE_ONLY}/manifest.json` ? { json: { id: PHONE_ONLY, name: 'QA phone-only switch', version: '1.0.0', author: 'wizard', apiVersion: 1, capabilities: ['layout'], area: 'phone', description: 'Synthetic phone-only switch for this QA.', shells: ['phone'] } }
   : f === `tweaks/${PHONE_ONLY}/tweak.js` ? { contentType: 'text/javascript', body: 'export default function setup() { return () => {}; }' }

@@ -1,6 +1,6 @@
 'use strict';
 // Try new features as its own item in the new Settings menu (humanitylabs-org/wizard-os#1202, switch
-// wizard/try-features-menu, off by default). Real phone (412 px) and desktop shells on a synthetic origin, For testers
+// wizard/try-features-menu, folded into wizard/feature-groups 2 Dec 2026, off by default). Real phone (412 px) and desktop shells on a synthetic origin, For testers
 // channel, every box write refused. On (only this switch: the catalog bundle brings wizard/settings-home): the menu reads
 // Appearance, Try new features (with how many are on), ...; its page holds the switches; Updates does not. QA_SWITCH=off
 // (wizard/settings-home alone): no own item, the list sits on Updates, as before. QA_OUT saves screenshots;
@@ -11,7 +11,7 @@ const root=path.resolve(process.env.QA_WEB||path.join(__dirname,'../web')),origi
 const out=process.env.QA_OUT||'';if(out)fs.mkdirSync(out,{recursive:true});
 const type=f=>f.endsWith('.js')||f.endsWith('.mjs')?'text/javascript':f.endsWith('.css')?'text/css':f.endsWith('.html')?'text/html':f.endsWith('.json')?'application/json':f.endsWith('.png')?'image/png':f.endsWith('.svg')?'image/svg+xml':'application/octet-stream';
 const ON=process.env.QA_SWITCH!=='off';
-const mix=ON?{'wizard/try-features-menu':true}:{'wizard/settings-home':true};
+const mix=ON?{'wizard/feature-groups':true,'wizard/settings-home':true}:{'wizard/settings-home':true};
 (async()=>{
  const browser=await chromium.launch({headless:true});
  for(const shell of (process.env.QA_CASES||'phone,desktop').split(',')){const phone=shell==='phone';
