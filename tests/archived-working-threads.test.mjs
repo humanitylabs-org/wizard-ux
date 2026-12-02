@@ -88,7 +88,9 @@ test('archived stale-running threads remain recoverable without steering stale r
   assert.deepEqual(Array.from(context.actions({ id: 'active', status: 'running' }, null)), ['snooze', 'done']);
   assert.equal(context.working({ id: 'active', status: 'running' }), true);
   assert.deepEqual(Array.from(context.actions({ id: 'busy', archived: true, status: 'running' }, null)), [], 'optimistic archive writes stay disabled');
-  assert.deepEqual(Array.from(context.actions({ id: 'aged', aged: true, status: 'running' }, null)), ['restore', 'snooze']);
+  // wizard-ux issue 2291: age alone archives nothing (Inbox until archived, issue 1810), so an old thread he never
+  // archived offers Archive, not Restore (it is still in Inbox or Sent).
+  assert.deepEqual(Array.from(context.actions({ id: 'aged', aged: true, status: 'running' }, null)), ['snooze', 'done']);
   // A quiet watcher check runs while its thread stays archived: Stop watching is then the only action.
   const watched = { active: true, count: 1 };
   assert.deepEqual(Array.from(context.actions({ id: 'watch-run', archived: true, status: 'running', followUp: watched }, null)), ['stop_watch']);
