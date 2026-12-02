@@ -110,6 +110,7 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
     private int reachHealthStatus;   // the box's last health answer while the screen was up (-1 none, 0 not asked)
     private boolean reachHealthAsking;
     private String lastLoadError;    // the last main-frame load error (for Send a report)
+    private WebView endingPage;      // a page whose process is being ended: its late callbacks never count
     private android.net.ConnectivityManager.NetworkCallback netWatch;
     /** Native-parity features (background recorder, share, reply notifications, in-app update): device/DeviceBridge. */
     private ai.wizards.os.device.DeviceBridge device;
@@ -506,6 +507,7 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
             public void doUpdateVisitedHistory(WebView view, String url, boolean isReload) {
                 // A commit (also a same-document hop). Never fires for a load that was abandoned or still hangs.
                 // The Wizard answered (wizard-ux issue 1607): Connecting stops, the give-up mark waits for a paint.
+                if (view == endingPage || view != web) return; // a page being ended or replaced (wizard-ux issue 2313)
                 commitSeq++;
                 answered(url);
             }
@@ -513,7 +515,9 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
             @Override
             public void onPageCommitVisible(WebView view, String url) {
                 // A real page painted: the connection screen leaves by itself (also after Tailscale comes back).
-                // Same host as the load we're waiting on, so a late paint of an abandoned attempt can't count.
+                // Same host as the load we're waiting on, so a late paint of an abandoned attempt can't count, nor
+                // one from a page whose process is being ended (wizard-ux issue 2313: it reset a safe-mode restart).
+                if (view == endingPage || view != web) return;
                 if (isWeb(url) && !mainFailed && sameHost(url, wantUrl)) landed();
             }
 
@@ -538,7 +542,7 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
             @Override
             public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
                 // Never let a renderer crash take the app down: rebuild the WebView and go home.
-                if (view != web) { view.destroy(); return true; } // a page already replaced (wizard-ux issue 2312)
+                if (view != web) return true; // a page already replaced, and destroyed by rebuildPage (wizard-ux issues 2312, 2313)
                 if (!(MainActivity.this instanceof AppSessionActivity)) ai.wizards.os.everywhere.EverywhereService.appPageGone(MainActivity.this, "renderer gone");
                 rebuildPage();
                 return true;
@@ -1012,6 +1016,7 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
         quietPending = false;
         android.util.Log.w("WizardOSReach", "recovering the page" + (safeLoad ? " in safe mode" : "") + " (" + noPaintRecoveries + ")");
         final WebView ended = web;
+        endingPage = ended;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && ended != null) {
             android.webkit.WebViewRenderProcess p = ended.getWebViewRenderProcess();
             if (p != null && p.terminate()) {
@@ -1028,6 +1033,7 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
         unresponsiveSince = 0;
         if (web != null) { root.removeView(web); web.destroy(); }
         buildWebView();
+        endingPage = null;
         String home = this instanceof AppSessionActivity ? startUrl(getIntent()) : ai.wizards.os.device.AppState.homeUrl(this);
         go(ReachPolicy.recoveryUrl(home, safeLoad));
     }
@@ -1063,6 +1069,7 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
         freshLoad = true;
         safeLoad = false;
         final WebView ended = web;
+        endingPage = ended;
         if (p.terminate()) main.postDelayed(() -> { if (web == ended && !isFinishing() && !isDestroyed()) rebuildPage(); }, 2_000L);
         else rebuildPage();
     }
@@ -1094,13 +1101,12 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
         final WebView ended = web;
         if (ended != null) { try { ended.clearCache(true); } catch (RuntimeException gone) { /* a dead page process */ } }
         connectingCover();
+        // The owner asked: the new page is made at once (no wait for Android to report the old process gone), so no
+        // late callback of the page being ended can count as a paint (onRenderProcessGone ignores a replaced page).
+        endingPage = ended;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && ended != null) {
             android.webkit.WebViewRenderProcess p = ended.getWebViewRenderProcess();
-            if (p != null && p.terminate()) {
-                // onRenderProcessGone rebuilds the page; if Android never says so, rebuild here.
-                main.postDelayed(() -> { if (web == ended && !isFinishing() && !isDestroyed()) rebuildPage(); }, 2_000L);
-                return;
-            }
+            if (p != null) p.terminate();
         }
         rebuildPage();
     }
