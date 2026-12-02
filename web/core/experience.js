@@ -116,6 +116,10 @@
   const CHANNEL = 'wos.channel.v1';
   let channel = ''; try { channel = localStorage.getItem(CHANNEL) || ''; } catch (_) {}
   const locked = () => channel === 'stable';
+  /* Safe mode (wizard-ux issue 2312): the Android app opens the shell with ?safe=1 after a fresh load still didn't paint
+   * (a hung page). It loads no Try new features switch and no shell view, only the release-wide defaults, so a switch that
+   * breaks the shell can't lock the owner out. Saved choices are untouched: the next normal open wears them again. */
+  let safe = false; try { safe = new URLSearchParams(globalThis.location?.search || '').get('safe') === '1'; } catch (_) {}
   const WHO = /^[a-z0-9][a-z0-9-]*$/, STANDARD = 'wizard';
   // The set a color used to bring before the split: only for a device that has no preset saved yet.
   function legacyOwner() {
@@ -341,7 +345,7 @@
       // Keep the last canonical desktop choice if an older sync writer later omits views.
       if (desktop && chosenView('desktop') !== undefined && desktopView !== effectiveDesktopView()) rememberDesktopView(effectiveDesktopView());
       if (desktop) window.WosSkinHost.setStandardLayout?.(effectiveDesktopView());
-      const allowed = id => !(locked() && !globalIds().includes(id) && !viewOf(id));   // views are not feature switches
+      const allowed = id => safe ? globalIds().includes(id) && !viewOf(id) : !(locked() && !globalIds().includes(id) && !viewOf(id));   // views are not feature switches
       await window.WosSkinHost.loadTweaks(wearing(all.filter(id => desktop && layoutForView(id) ? false : viewOf(id) ? id === worn : enabled(id))).filter(allowed), slots, { teamAuthors: catalog.teamAuthors });
       if (desktop) { window.WosSkinHost.setStandardLayout?.(effectiveDesktopView()); markDeskView(); }
     } catch (e) { if (seq === generation) { error = e.message; if (!retried) { retried = true; setTimeout(() => { if (seq === generation) apply(); }, 5000); } } } finally { if (seq === generation) { busy = false; changed(); } }

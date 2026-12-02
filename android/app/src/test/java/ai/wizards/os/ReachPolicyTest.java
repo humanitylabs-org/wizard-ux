@@ -169,4 +169,67 @@ public class ReachPolicyTest {
         assertFalse(ReachPolicy.keepOnPaint(true, Why.NOT_ANSWERING, Why.NOT_ANSWERING));
         assertFalse(ReachPolicy.keepOnPaint(false, null, Why.TAILSCALE_OFF));            // Connecting only: leaves as before
     }
+
+    // Wizard-ux issue 2312: a box that answers is never a reach problem; a page that doesn't paint is recovered.
+    @Test
+    public void boxAnswersAndNothingPaintsRecoversNeverTheGuide() {
+        // Health 2xx (or any answer below 500) + a page process that is stuck: recover, then safe mode.
+        assertEquals(ReachPolicy.NoPaint.RECOVER, ReachPolicy.noPaint(200, true, false, 0, 0, true));
+        assertEquals(ReachPolicy.NoPaint.SAFE_MODE, ReachPolicy.noPaint(200, true, false, 0, 1, true));
+        assertEquals(ReachPolicy.NoPaint.SAFE_MODE, ReachPolicy.noPaint(401, true, false, 0, 2, true));
+        // Nothing painted at the give-up mark and script still runs: slow, one more mark, then recover.
+        assertEquals(ReachPolicy.NoPaint.WAIT, ReachPolicy.noPaint(200, false, false, 0, 0, true));
+        assertEquals(ReachPolicy.NoPaint.RECOVER, ReachPolicy.noPaint(200, false, false, 1, 0, true));
+        // A load that failed (a 502 while an app restarts) with the box answering: keep trying, quietly.
+        assertEquals(ReachPolicy.NoPaint.WAIT, ReachPolicy.noPaint(204, false, true, 3, 0, true));
+        // A pinned app window waits for a slow page (issue 1830) and never opens safe mode.
+        assertEquals(ReachPolicy.NoPaint.WAIT, ReachPolicy.noPaint(200, false, false, 5, 0, false));
+        assertEquals(ReachPolicy.NoPaint.RECOVER, ReachPolicy.noPaint(200, true, false, 0, 1, false));
+        // After MAX_RECOVERIES in a row it stops ending page processes and only waits.
+        assertEquals(ReachPolicy.NoPaint.WAIT, ReachPolicy.noPaint(200, true, false, 0, ReachPolicy.MAX_RECOVERIES, true));
+        // No combination with a box that answers ever shows the can't-reach screen or the Tailscale guide.
+        for (int health : new int[]{ 200, 204, 301, 401, 404, 499 })
+            for (boolean hung : new boolean[]{ false, true }) for (boolean failed : new boolean[]{ false, true })
+                for (int marks = 0; marks < 3; marks++) for (int rec = 0; rec <= ReachPolicy.MAX_RECOVERIES; rec++)
+                    for (boolean shell : new boolean[]{ false, true })
+                        assertFalse(ReachPolicy.noPaint(health, hung, failed, marks, rec, shell) == ReachPolicy.NoPaint.CANT_REACH);
+    }
+
+    @Test
+    public void onlyAFailedHealthCheckShowsTheGuide() {
+        // Health fails (no answer, or the gateway's own 5xx) with the VPN on: the can't-reach screen / guide as today.
+        for (int health : new int[]{ -1, 500, 502, 503 })
+            for (boolean hung : new boolean[]{ false, true })
+                assertEquals(ReachPolicy.NoPaint.CANT_REACH, ReachPolicy.noPaint(health, hung, false, 0, 0, true));
+        assertEquals(ReachPolicy.NoPaint.CANT_REACH, ReachPolicy.noPaint(-1, false, true, 0, 0, false));
+        assertTrue(ReachPolicy.boxAnswers(200));
+        assertFalse(ReachPolicy.boxAnswers(-1));
+        assertFalse(ReachPolicy.boxAnswers(502));
+    }
+
+    @Test
+    public void aStuckPageProcessIsEnded() {
+        assertTrue("before a paint at once", ReachPolicy.endUnresponsive(false, 0));
+        assertFalse("after a paint, a short stall is left alone", ReachPolicy.endUnresponsive(true, 5_000));
+        assertTrue("after a paint, ended once stuck for the limit", ReachPolicy.endUnresponsive(true, ReachPolicy.HUNG_AFTER_PAINT_MS));
+        // The whole climb fits the issue's ~15 s: two probes and answers, plus the loads.
+        assertTrue(2 * (ReachPolicy.HANG_PROBE_MS + ReachPolicy.HANG_ANSWER_MS) <= 11_000L);
+    }
+
+    @Test
+    public void aShellThatHangsAgainRightAfterItPaintsOpensSafeMode() {
+        assertFalse("the first hang after a paint: a normal rebuild", ReachPolicy.safeAfterHang(-1));
+        assertTrue("hung again a minute later: safe mode", ReachPolicy.safeAfterHang(60_000));
+        assertTrue(ReachPolicy.safeAfterHang(0));
+        assertFalse("long after: a new freeze, a normal rebuild", ReachPolicy.safeAfterHang(ReachPolicy.HANG_AGAIN_MS));
+    }
+
+    @Test
+    public void safeModeIsTheShellWithSafeOne() {
+        assertEquals("https://w.example/wizard-os-home/?safe=1", ReachPolicy.recoveryUrl("https://w.example/wizard-os-home/", true));
+        assertEquals("https://w.example/wizard-os-home/?open=wizard-music&safe=1", ReachPolicy.recoveryUrl("https://w.example/wizard-os-home/?open=wizard-music", true));
+        assertEquals("https://w.example/wizard-os-home/?safe=1", ReachPolicy.recoveryUrl("https://w.example/wizard-os-home/#settings", true));
+        assertEquals("https://w.example/wizard-os-home/?safe=1", ReachPolicy.recoveryUrl("https://w.example/wizard-os-home/?safe=1", true));
+        assertEquals("https://w.example/wizard-os-home/", ReachPolicy.recoveryUrl("https://w.example/wizard-os-home/", false));
+    }
 }
