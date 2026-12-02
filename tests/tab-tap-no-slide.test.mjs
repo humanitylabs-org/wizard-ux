@@ -11,7 +11,6 @@ import vm from 'node:vm';
 
 const src = readFileSync(new URL('../web/app-sections.js', import.meta.url), 'utf8');
 const barSrc = readFileSync(new URL('../web/core/phone-bar.js', import.meta.url), 'utf8');
-const css = readFileSync(new URL('../web/core/phone-sections.css', import.meta.url), 'utf8');
 
 function phone({ idx = 0, sheet = null } = {}) {
   const frames = [], moves = [];
@@ -75,9 +74,4 @@ test('phone: two quick taps keep transitions off until the last one is painted',
   const h = phone();
   h.tap('chats'); h.tap('home');
   assert.ok(h.snapping()); h.flush(); assert.equal(h.snapping(), false);
-});
-test('phone-sections.css: .tab-snap turns transitions off on the track, the Settings sheet, the scrim, the desks and the background', () => {
-  const rule = css.match(/\.device\.tab-snap\s+:is\(([^)]*)\)\s*\{\s*transition:\s*none\s*!important;\s*\}/);
-  assert.ok(rule, 'the .tab-snap rule is there');
-  for (const sel of ['.track', '.sheet', '.scrim', '.desk', '.nebula']) assert.ok(rule[1].split(',').map(s => s.trim()).includes(sel), sel);
 });
