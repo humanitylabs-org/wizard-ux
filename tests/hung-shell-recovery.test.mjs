@@ -1,7 +1,6 @@
 // Wizard-ux issue 2312 (bug, on for everyone): a frozen shell on the phone was reported as "Tailscale is on, but your
 // Wizard isn't answering" while the box answered. The native rules run in the JVM suite (ReachPolicyTest,
-// TailscaleGuideTest) and on the emulator (HungShellScenario); here the shell's safe mode runs for real in a vm, and the
-// native wiring is checked from source.
+// TailscaleGuideTest) and on the emulator (HungShellScenario); here the shell's safe mode runs for real in a vm.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -32,21 +31,4 @@ test('safe mode (?safe=1) loads no Try new features switch, only the release-wid
   assert.ok(safe.active.every(id => normal.active.includes(id)), 'safe mode only ever drops switches, never adds one');
   assert.ok(safe.active.length < normal.active.length);
   assert.equal(JSON.parse(safe.storage.get('wos.skin-tweaks.v1')).mix['miguel/send-and-go'], true, 'the saved choice is kept for the next normal open');
-});
-
-test('the phone asks the box before any can’t-reach wording, and recovers a page that does not paint', () => {
-  const src = read('android/app/src/main/java/ai/wizards/os/MainActivity.java');
-  assert.match(src, /private final Runnable reachGiveUp = \(\) -> giveUp\(null, false\);/, 'the give-up mark goes through the health check');
-  assert.match(src, /retryQuietly\(w, since, reach\.isOffline\(\)\)\) \{ giveUp\(why, false\); return; \}/, 'a final load error too');
-  const giveUp = src.slice(src.indexOf('private void giveUp('), src.indexOf('private void keepWaiting('));
-  assert.match(giveUp, /!= ReachPolicy\.Why\.NOT_ANSWERING\) \{ showOffline\(why\); return; \}/, 'no network / Tailscale off still say so at once');
-  assert.match(giveUp, /PinInstant\.health\(app\)/);
-  assert.equal(giveUp.split('showOffline(').length - 1, 2, 'showOffline only before (no network, Tailscale off) and after a failed health check');
-  assert.match(giveUp, /case CANT_REACH: showOffline\(why\)/);
-  assert.match(src, /getWebViewRenderProcess\(\)/, 'a hung page process is ended');
-  assert.match(src, /\.terminate\(\)/);
-  assert.match(src, /pageUnresponsive\(v, p\)/, 'the WebView’s unresponsive signal is acted on, not only logged');
-  assert.match(src, /LOAD_NO_CACHE/, 'the rebuilt page loads past the cache');
-  assert.match(src, /ReachPolicy\.recoveryUrl\(home, safeLoad\)/, 'safe mode on the second try');
-  assert.match(src, /evaluateJavascript\("1"/, 'the hang probe');
 });
