@@ -114,7 +114,7 @@ test('switch on: a flip on the open page moves no row; leaving and opening the p
   assert.deepEqual(live.map(x => x.id), first.map(x => x.id), 'same order right after the flip');
   assert.equal(live[0].on, true, 'the flipped row shows its new state in place');
   // Another device turning a switch off while the page is open moves nothing either.
-  h.tweaks.find(t => t.id === 'wizard/auto-tags').on = false;
+  h.tweaks.find(t => t.id === 'wizard/sample-chat-tags').on = false;
   assert.deepEqual(rows(h.again()).map(x => x.id), first.map(x => x.id));
   // Back, then open Try new features again: sorted by the new state.
   h.back();
