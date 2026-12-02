@@ -383,12 +383,22 @@
     shareCutout();
     if (on === immOn) return; immOn = on;
     try { window.WizardOSNative?.immersive?.(on); } catch (e) {}
-    clearTimeout(immTipT); device.classList.remove('imm-tip');
+    clearTimeout(immTipT); device.classList.remove('imm-tip', 'imm-hint-on');
     if (on) {
       void device.offsetWidth; device.classList.add('imm-tip');
-      immTipT = setTimeout(() => device.classList.remove('imm-tip'), 2600);
-      const n = store.get('immTips', 0);
-      if (n < 3) { store.set('immTips', n + 1); toast('⤡', 'Pinch in or swipe up from the bottom to exit full screen'); }
+      // Switch wizard/full-screen-restyle (wizard-ux issue 2300): the first three entries show an opaque "Swipe up to
+      // exit" hint above the bottom handle (app-pinch.js) instead of the toast over the content. Its own count, so people
+      // who already saw the toast still see the new hint.
+      let restyle = false; try { restyle = (document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/full-screen-restyle'); } catch (e) {}
+      if (restyle) {
+        const n = store.get('immHints', 0);
+        if (n < 3) { store.set('immHints', n + 1); device.classList.add('imm-hint-on'); }
+        immTipT = setTimeout(() => device.classList.remove('imm-tip', 'imm-hint-on'), 3600);
+      } else {
+        immTipT = setTimeout(() => device.classList.remove('imm-tip'), 2600);
+        const n = store.get('immTips', 0);
+        if (n < 3) { store.set('immTips', n + 1); toast('⤡', 'Pinch in or swipe up from the bottom to exit full screen'); }
+      }
     }
   }
   /* Full-screen Chats (James, 10 Oct): the orb sits in the right-hand column above the composer, high enough that

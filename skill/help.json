@@ -68,7 +68,7 @@
       "help": "Unsent & recovered: messages that weren't sent and voice recordings that were cancelled or kept, with Retry, Play, Save and Delete. Its count shows next to the page name."
     },
     "usage": {
-      "help": "Resources (AI usage on older builds): the same bars as on Home, the server's CPU, memory and disk and how much of each AI account is left; tap a bar for details, devices and reset times."
+      "help": "Resources (AI usage on older builds): Home's bars, the server's CPU, memory and disk and what each AI account has left; tap a bar for details."
     },
     "schedules": {
       "help": "Schedules: jobs the agent runs on a timer (e.g. a daily summary), with their next and last run, Run now, New schedule and Import from Hermes.",
@@ -170,7 +170,7 @@
       "when": "only when an app has your own screen"
     },
     "workspace-sync": {
-      "help": "Workspace sync › Same workspaces on every device: the same desks with the same apps on all your devices (layout and the current desk stay per device), plus Recently closed desks with Reopen.",
+      "help": "Workspace sync › Same workspaces on every device: the same desks and apps on all your devices (layout and current desk stay per device), plus Recently closed desks with Reopen.",
       "when": "when the box supports it"
     },
     "notification-routing": {
@@ -469,6 +469,10 @@
     "wizard/desktop-link-back": {
       "help": "Desktop: ‹ back to the linked-from thread.",
       "where": "Settings › Try new features › Back to the thread you came from"
+    },
+    "wizard/full-screen-restyle": {
+      "help": "Phone.",
+      "where": "Settings › Try new features › Full screen with a visible Exit"
     },
     "wizard/phone-bar-big": {
       "help": "Phone.",

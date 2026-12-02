@@ -74,6 +74,7 @@
     "wizard/menu-pointer",
     "wizard/app-chats",
     "wizard/image-zoom",
+    "wizard/full-screen-restyle",
     "wizard/phone-bar-big"
   ],
   "defaults": [

@@ -79,6 +79,59 @@ window.WizCore.appParts.pinch = function ({ $, appVars, deskOf, device, menuEl, 
     if (e.type !== 'pointercancel' && (s.dy < -56 || (s.dy < -18 && v < -.45))) { const d = appVars.desks[appVars.idx]; if (d.full && d.focus) setFull(d.focus, false); }
   };
   immEdge.addEventListener('pointerup', immEnd); immEdge.addEventListener('pointercancel', immEnd);
+  /* A way out you can see (wizard-ux issue 2300, switch wizard/full-screen-restyle, off by default): a slim capsule at the
+   * top with the app's name and an Exit button; after a few seconds it rests as a small glyph chip, and a touch near the
+   * top (or on the chip) wakes it. The first entries show a "Swipe up to exit" hint above the bottom handle (app.js
+   * syncImmersive sets imm-hint-on). Both are hidden in styles.css; only the switch's tweak.css draws them, so with the
+   * switch off nothing here shows or acts. Exit leaves exactly like pinch-in, swipe-up and Back (setFull). */
+  const FS_ID = 'wizard/full-screen-restyle';
+  const fsOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(FS_ID); } catch (e) { return false; } };
+  const immPill = document.createElement('div'); immPill.id = 'immPill'; immPill.className = 'imm-pill'; immPill.dataset.state = 'awake';
+  immPill.innerHTML = '<button type="button" class="imm-pill-g" aria-label="Show the full screen controls"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg></button>'
+    + '<span class="imm-pill-nm"></span><button type="button" class="imm-pill-x" aria-label="Exit full screen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg><b>Exit</b></button>';
+  const immHint = document.createElement('div'); immHint.id = 'immHint'; immHint.className = 'imm-hint'; immHint.setAttribute('aria-hidden', 'true');
+  immHint.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V6M6 11l6-6 6 6"/></svg><span>Swipe up to exit</span>';
+  device.append(immPill, immHint);
+  let pillT = 0, pillImm = false;
+  const PILL_REST_MS = 3500;
+  // Keyboard focus on Exit (or the chip) keeps the capsule up and tries again later; a tap's focus does not.
+  const kbFocus = () => { try { return !!immPill.querySelector(':focus-visible'); } catch (e) { return immPill.contains(document.activeElement); } };
+  const pillRest = () => { clearTimeout(pillT); pillT = setTimeout(() => { if (kbFocus()) pillRest(); else immPill.dataset.state = 'dim'; }, PILL_REST_MS); };
+  const pillName = () => {
+    const w = immWin(); if (!w) return '';
+    if (w.classList.contains('app-chats')) return 'Chats';
+    return (w.querySelector('.wbar .wt, .wbar .t')?.textContent || '').trim() || 'Full screen';
+  };
+  function pillWake() {
+    if (!fsOn() || !device.classList.contains('immersive')) return;
+    immPill.querySelector('.imm-pill-nm').textContent = pillName();
+    immPill.dataset.state = 'awake'; pillRest();
+  }
+  // A press that began on the resting chip only wakes it: the capsule widens under the finger, and the tap must not land
+  // on Exit as it grows there (the tester's taps on the chip's right third left full screen).
+  let pressDim = false, pressAt = 0;
+  immPill.querySelector('.imm-pill-x').addEventListener('click', e => {
+    e.preventDefault(); e.stopPropagation();
+    const fromChip = pressDim && Date.now() - pressAt < 1500; pressDim = false;
+    if (fromChip) return;
+    const d = appVars.desks[appVars.idx]; if (d && d.full && d.focus) setFull(d.focus, false);
+  });
+  immPill.querySelector('.imm-pill-g').addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); pillWake(); });
+  // A touch in the top band (the capsule's row and a little below it) wakes a resting capsule and keeps an awake one up a
+  // while longer; the touch itself goes on.
+  device.addEventListener('pointerdown', e => {
+    if (!pillImm || !fsOn()) return;
+    pressDim = immPill.dataset.state === 'dim'; pressAt = Date.now();
+    const r = immPill.getBoundingClientRect(); if (e.clientY <= r.bottom + 40) pillWake();
+  }, true);
+  const pillSync = () => {
+    const on = device.classList.contains('immersive');
+    if (on === pillImm) return; pillImm = on;
+    if (on) pillWake(); else { clearTimeout(pillT); immPill.dataset.state = 'awake'; }
+  };
+  if (typeof MutationObserver === 'function') new MutationObserver(pillSync).observe(device, { attributes: true, attributeFilter: ['class'] });
+  // The switch flipped on while already in full screen: show the capsule awake with its name.
+  window.addEventListener('wos:experience', () => { if (pillImm) pillWake(); });
   // The keyboard is up: the bottom edge belongs to the text field, not the shell.
   setInterval(() => {
     if (!appVars.immOn) return;
