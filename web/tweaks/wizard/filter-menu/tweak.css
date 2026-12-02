@@ -1,3 +1,0 @@
-/* Sort and Archived in the filter menu (wizard-ux issue 2124): the menu's Archived chats entry, a chip like the sort's
- * with the archive box in front. Markup: core/chats-listpaint.js. Colours are the skin's tokens. */
-html[data-tweaks~="wizard/filter-menu"] .ch-fsheet .ch-farch svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }

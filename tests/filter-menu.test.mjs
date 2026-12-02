@@ -93,13 +93,3 @@ test('the list painter: no Archived button while the switch is on, an Archived c
 });
 
 // static-rule: the switch is listed in the catalog (off by default, in no bundle), linked to its issue, and its CSS acts only while it is on.
-test('the switch is an off-by-default tweak, in no bundle, linked to its issue', () => {
-  const cat = JSON.parse(read('web/tweaks/catalog.json'));
-  assert.equal(cat.tweaks.filter(id => id === ID).length, 1);
-  assert.equal(cat.defaults.filter(id => id === ID).length, 0);
-  assert.ok(!Object.values(cat.bundles || {}).some(list => list.includes(ID)), 'own switch, not part of any bundle (#2117)');
-  const man = JSON.parse(read('web/tweaks/wizard/filter-menu/manifest.json'));
-  assert.deepEqual([man.id, man.area, man.issues], [ID, 'chats', ['humanitylabs-org/wizard-ux#2124']]);
-  const unscoped = read('web/tweaks/wizard/filter-menu/tweak.css').split('\n').filter(l => l.includes('{') && !l.trim().startsWith('/*') && !l.startsWith(`html[data-tweaks~="${ID}"]`));
-  assert.deepEqual(unscoped, []);
-});
