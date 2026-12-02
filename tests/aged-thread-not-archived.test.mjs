@@ -58,3 +58,18 @@ test('a thread that shows Restore is never in Sent; one that is in Sent can be a
     assert.ok(sent.has(rows[0].id) && !sent.has(rows[1].id), `${kind}: Sent keeps the old thread, not the archived one`);
   }
 });
+
+test('a layout that still draws an old thread under Archive (sessionList) keeps Restore on it', () => {
+  const { M, T, W } = load();
+  const facts = { live: { isNew: () => false, cardAt: s => s.activityAt }, chats: { threadActions: T.threadActions } };
+  for (const kind of kinds) {
+    const old = row(kind, 38), arch = row(kind, 39, { archived: true }), fresh = row(kind, 0.01);
+    const list = M.sessionList(W.groupWork([old, arch, fresh]), facts);
+    const where = id => Object.entries(list).find(([, rows]) => Array.isArray(rows) && rows.some(r => r.id === id));
+    const acts = id => [...where(id)[1].find(r => r.id === id).actions];
+    assert.equal(where(old.id)[0], 'archive', `${kind}: drawn under Archive by age`);
+    assert.deepEqual(acts(old.id).filter(a => ['restore', 'snooze', 'done'].includes(a)), ['restore', 'snooze'], `${kind}: aged row keeps Restore`);
+    assert.deepEqual(acts(arch.id).filter(a => ['restore', 'snooze', 'done'].includes(a)), ['restore', 'snooze'], `${kind}: archived row`);
+    assert.ok(acts(fresh.id).includes('done') && !acts(fresh.id).includes('restore'), `${kind}: a new row offers Archive`);
+  }
+});
