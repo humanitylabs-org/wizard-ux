@@ -1,2 +1,0 @@
-/* Pick one where switches clash (wizard-ux issue 2269): the rows are drawn by web/core/settings.js with Shell view's
- * radio markup and styles (web/core/settings.css). Nothing in the shell's look changes. */

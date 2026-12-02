@@ -392,7 +392,14 @@ const sentShown = (rows, inboxIds) => (rows || []).filter(r => !(r?.thread && in
 const SENT_RUNNING = new Set(['running', 'routing']);
 /** A Sent row's group key: its thread (a routed agent's as thread@agent, issue 2254), else its task record, else the send. */
 const sentKey = r => typeof r?.thread === 'string' && r.thread ? (typeof r.agent === 'string' && r.agent ? r.thread + '@' + r.agent : r.thread) : typeof r?.record === 'string' && r.record ? 'rec:' + r.record : 'send:' + r?.id;
-function sentThreads(rows, inboxIds, { session = () => null, working = () => false, at = () => 0, main = () => true, owner = null } = {}) {
+/* A stray capture (wizard-ux issue 2298; James, 2 Dec 2026: "this dot thread appears, and when I try to open it, I get
+ * this error. So please clean and clear up that remaining one."): a send that never became a thread or a task record
+ * has nothing to open and the box's log can't drop it, so Sent leaves it out once it is SENT_STRAY_MS old (one still
+ * being routed shows under Working until it gets its thread), and at once when its words hold no letter or digit
+ * (".", "…"). `now` the clock in ms. Pure. */
+const SENT_STRAY_MS = 10 * 60e3;
+const sentStray = (g, now) => !g.thread && !g.record && (!/[\p{L}\p{N}]/u.test(String(g.sends[0]?.text || '')) || now - (Number(g.sends[0]?.at) || 0) > SENT_STRAY_MS);
+function sentThreads(rows, inboxIds, { session = () => null, working = () => false, at = () => 0, main = () => true, owner = null, now = Date.now() } = {}) {
   const by = new Map();
   for (const r of rows || []) {
     if (!r || typeof r.id !== 'string') continue;
@@ -408,6 +415,7 @@ function sentThreads(rows, inboxIds, { session = () => null, working = () => fal
     const s = g.thread ? session(g.thread, g.agent) || null : null;
     if (s && (s.archived || deferred(s))) continue;
     g.sends.sort((a, b) => (Number(b.at) || 0) - (Number(a.at) || 0));
+    if (sentStray(g, now)) continue;
     // Issue 2187: a thread the shell has no row for (archived past the newest 50 the list loads, or a helper's hidden
     // worker) is left out when the box marks it archived, or hidden once its send no longer runs (a running
     // background task stays under Working). The shell's own row wins when it is the same agent's (main's for a main

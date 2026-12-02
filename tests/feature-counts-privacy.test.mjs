@@ -1,5 +1,5 @@
-// Share feature counts in Settings › Privacy (wizard-ux issue 2053, switch wizard/feature-counts-privacy, off by
-// default). Miguel, 28 Nov 2026: Try new features holds only features waiting for a yes or no, and Share feature counts
+// Share feature counts in Settings › Privacy (wizard-ux issue 2053; its switch wizard/feature-counts-privacy was folded
+// into wizard/feature-groups, off by default, 2 Dec 2026). Miguel, 28 Nov 2026: Try new features holds only features waiting for a yes or no, and Share feature counts
 // is a lasting privacy choice (James: off until each owner opts in). On: Try new features leaves it out and Privacy shows
 // "Share feature counts with the team", the same switch (so every device keeps its choice), on through the Share prompt,
 // off in one tap. Off: nothing changes. Runs the real Settings renderer and dispatch (core/settings.js + core/privacy.js).
@@ -13,14 +13,14 @@ import { withSettingsParts } from './fixtures/settings-parts.mjs';
 const read = p => fs.readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const settings = withSettingsParts(read('web/core/settings.js'));
 const privacy = read('web/core/privacy.js');
-const COUNTS = 'wizard/try-feature-counts', MOVE = 'wizard/feature-counts-privacy';
+const COUNTS = 'wizard/try-feature-counts', MOVE = 'wizard/feature-groups';
 
 function harness({ move, shared = false, channel = 'latest' }) {
   const toggled = [], opened = [];
   const tweaks = [
     { id: 'miguel/snooze-someday', name: 'One-tap Snooze', author: 'miguel', on: false },
     { id: COUNTS, name: 'Share feature counts', author: 'wizard', description: 'Once an hour this box sends the team only which app features under test were tried', on: shared },
-    { id: MOVE, name: 'Share feature counts in Privacy', author: 'wizard', on: move },
+    { id: MOVE, name: 'Tidier Try new features', author: 'wizard', on: move },
   ].map(t => channel === 'stable' ? { ...t, on: false, locked: true } : t);
   const on = () => tweaks.filter(t => t.on).map(t => t.id).join(' ');
   const E = { installedReady: true, installed: async () => [], defaults: async () => ({}),

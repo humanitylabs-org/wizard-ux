@@ -149,3 +149,20 @@ test('tabs, corrections, a tap and Back', async () => {
   assert.deepEqual([f.p.sentOpen(w), f.chatVars.chanView], [false, 'activity'], 'Inbox');
   assert.equal(f.p.sentBack(w), false, 'Inbox: nothing of Sent\'s left to close');
 });
+
+test('issue 2298: the older page is read ahead once and Show older takes it without a second read', async () => {
+  const f = reader(path => path.includes('before=') ? { json: { rows: [row('b'), row('a')], next: null } } : { json: { rows: [row('d'), row('c')], next: sid('c') } });
+  await f.log.read();
+  const a = await f.log.peek();
+  assert.deepEqual(clone(a.rows.map(r => r.id)), [sid('b'), sid('a')]);
+  assert.equal(f.log.state().ahead.after, sid('c'));
+  assert.deepEqual(clone(f.log.state().rows.map(r => r.id)), [sid('d'), sid('c')], 'read ahead, not shown');
+  await f.log.peek();
+  await f.log.more();
+  assert.equal(f.calls.filter(c => c.path.includes('before=')).length, 1, 'one older read');
+  assert.deepEqual(clone(f.log.state().rows.map(r => r.id)), [sid('d'), sid('c'), sid('b'), sid('a')]);
+  assert.equal(f.log.state().next, null); assert.equal(f.log.state().ahead, null);
+  const g = reader(path => path.includes('before=') ? { status: 500 } : { json: { rows: [row('d')], next: sid('d') } });
+  await g.log.read();
+  assert.equal((await g.log.peek()).failed, true, 'a failed read says so');
+});

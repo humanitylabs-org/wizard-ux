@@ -353,7 +353,8 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
   const ST_ARCH = '<p class="ch-st-arch" data-part="sent-archived">Archived chats aren’t listed here. <button type="button" class="ch-st-arch-b" data-chtgarch>Open Archived</button></p>';
   function stBody(st) {
     const groups = stGroups(st);
-    if (!groups.length) return (st.rows.length ? '<div class="ch-empty">Nothing here now. What you sent that needs you is in Inbox.</div>' : '<div class="ch-empty">Nothing sent yet. What you say to the orb, start in a new chat or reply in a thread shows here.</div>') + ST_ARCH;
+    const more = '<button type="button" class="ch-more" data-chsentmore>Show older</button>';
+    if (!groups.length) return (st.rows.length ? '<div class="ch-empty">Nothing here now. What you sent that needs you is in Inbox.</div>' : '<div class="ch-empty">Nothing sent yet. What you say to the orb, start in a new chat or reply in a thread shows here.</div>') + (olderShows(st, groups) ? more : '') + ST_ARCH;
     const sec = (k, label, list) => {
       if (!list.length) return '';
       const open = chatVars.secOpen?.[k] !== false;
@@ -362,7 +363,28 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
     // No typed-routing line above the lists (wizard-ux issue 2266; James, 1 Dec 2026: "Remove this block of paragraph
     // text at the top of Sent. I don't know what this is."): the box keeps learning, Sent starts with its sections.
     return sec('sentWorking', 'Working', groups.filter(g => g.working)) + sec('sentProcessed', topTabs.pillOn() ? 'Done' : 'Processed', groups.filter(g => !g.working))
-      + (st.next ? '<button type="button" class="ch-more" data-chsentmore>Show older</button>' : '') + ST_ARCH;
+      + (olderShows(st, groups) ? more : '') + ST_ARCH;
+  }
+  /* Show older only while a tap would add a row (wizard-ux issue 2298; James, 2 Dec 2026: "Make sure 'Show Older' doesn't
+   * appear if there's no older threads to display."). The box pages sends, Sent lists threads, and older sends mostly
+   * went into threads already listed, so the next page is read ahead (sentLog.peek): one that adds no row here is
+   * taken in quietly (its sends join their threads) and the one after it is checked, until a page adds a row (the
+   * button shows) or nothing older is left (it never does). A page that couldn't be read keeps the button. */
+  let olderBusy = false;
+  function olderShows(st, groups) {
+    const log = LIVE.sentLog;
+    if (!st.next || typeof log?.peek !== 'function') return !!st.next;
+    const a = st.ahead && st.ahead.after === st.next ? st.ahead : null;
+    if (a?.failed) return true;
+    if (a) {
+      const have = new Set(groups.map(g => g.key)), ids = new Set(st.rows.map(r => r.id));
+      if (stGroups({ ...st, rows: st.rows.concat(a.rows.filter(r => !ids.has(r.id))) }).some(g => !have.has(g.key))) return true;
+    }
+    if (!olderBusy) {
+      olderBusy = true;
+      setTimeout(() => (a ? log.more() : log.peek()).then(() => {}, () => {}).finally(() => { olderBusy = false; sentRepaint(); }), 0);
+    }
+    return false;
   }
   // "Sent from you": the thread's sends, newest first, and the corrections for the newest one that went somewhere.
   function stSendsHtml(key, fixes = true) {

@@ -199,7 +199,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Dock position and pinned chats**: Desktop: dock edge, pinned chats. Where: Settings › Appearance › Dock position.
 - **Hide the bottom bar in an open chat**: Chat fills the phone.
 - **Inbox: the 3 things that matter now**: Hourly ping, urgent only between.
-- **Jump to sections**: Pinned headings, jump chips.
 - **Links in Apps**: Phone only.
 - **Links wait for a tap**: Desktop: links wait on a card.
 - **Lit phone bar**: Phone: lit bar tab.
@@ -215,7 +214,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **One-tap Snooze · bottom of Ready**: Snooze parks a thread at the bottom of Ready.
 - **Orb in every app**: Phone.
 - **Phone bar in a narrow window**: Narrow window: the phone's bar.
-- **Pick one where switches clash**: Clashing switches become one pick-one row.
 - **Pinned apps menu**: Phone.
 - **Private first setup**: New installs start private with Tinfoil.
 - **Repair the agent's Wizard connection**: Failing app tools: `wizard link` restores the token.
@@ -224,17 +222,14 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Send and go**: On desktop, sending opens a fresh chat.
 - **Settings pages and Home cards**: Plain Settings pages; Home shows the cards you pin.
 - **Share feature counts**: Sends features you tried, thumbs and a random box id.
-- **Share feature counts in Privacy**: Share feature counts moves to Settings › Privacy.
 - **Short answer first**: One-line answer first; tap for all.
 - **Smart inbox: only what needs you**: Inbox: only what blocks you.
 - **Subject avatars in Chats**: Each chat shows an emoji for its subject.
 - **Summary or full reply**: Summary card or full reply, never both.
-- **Switches that are off first**: Off switches list first.
 - **Tags only once you add one**: Tags tab once you add a tag.
 - **Tags open as chat lists**: Tag = chat list.
 - **Tell the team about failed updates**: A failed update files a bug.
-- **Try new features in groups**: Groups this list by area and app.
-- **Try new features in the menu**: Its own Settings item.
+- **Tidier Try new features**: Sections with jump bar, off first, pick-one rows, own menu item, counts in Privacy.
 - **Twin chats**: Twin chat headers, no X.
 - **Why a reply failed**: Failed replies say why.
 - **Working chats wait in Sent**: A working chat waits in Sent, not Inbox.

@@ -1,5 +1,5 @@
 'use strict';
-// Try new features: switches that are off sort to the top (wizard-ux issue 2287, switch wizard/off-first, off by
+// Try new features: switches that are off sort to the top (wizard-ux issue 2287, switch wizard/off-first, folded into wizard/feature-groups 2 Dec 2026, off by
 // default). Real phone (412 px) and desktop shells on a synthetic origin, For testers channel, every box write refused.
 // Almost every switch is on and a few are off, as on Miguel's Wizard. Switch on: the off ones come first, then the on
 // ones, A to Z inside each part (also inside every group when wizard/feature-groups is on, QA_GROUPS=on); flipping a
@@ -9,13 +9,13 @@ const {chromium}=require('../tools/qa-playwright.cjs');
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const root=path.resolve(process.env.QA_WEB||path.join(__dirname,'../web')),origin='https://off-first.test',prefix='/wizard-os-home/';
 const out=process.env.QA_OUT||'';if(out)fs.mkdirSync(out,{recursive:true});
-const ON=process.env.QA_SWITCH!=='off',GROUPS=process.env.QA_GROUPS==='on',ID='wizard/off-first',LOOK='wizard/skins-look-only';
+const ON=process.env.QA_SWITCH!=='off',GROUPS=ON,ID='wizard/feature-groups',LOOK='wizard/skins-look-only';
 const only=(process.env.QA_CASES||'phone,desktop').split(',');
 const type=f=>f.endsWith('.js')||f.endsWith('.mjs')?'text/javascript':f.endsWith('.css')?'text/css':f.endsWith('.html')?'text/html':f.endsWith('.json')?'application/json':f.endsWith('.png')?'image/png':f.endsWith('.svg')?'image/svg+xml':'application/octet-stream';
 const catalog=JSON.parse(fs.readFileSync(path.join(root,'tweaks/catalog.json'),'utf8'));
 // Left off on purpose: the ones that move Settings itself or the shell's frame (so this run stays on today's pages), plus
 // three ordinary ones. Everything else in the catalog is on.
-const LEFT_OFF=['wizard/settings-home','wizard/try-features-menu','wizard/home-widgets','wizard/desktop-dials','wizard/switch-choices','miguel/calm-offline','wizard/link-peek'];
+const LEFT_OFF=['wizard/settings-home','wizard/home-widgets','wizard/desktop-dials','miguel/calm-offline','wizard/link-peek'];
 const az=a=>[...a].sort((x,y)=>x.localeCompare(y));
 (async()=>{
  const browser=await chromium.launch({headless:true});const report=[];
