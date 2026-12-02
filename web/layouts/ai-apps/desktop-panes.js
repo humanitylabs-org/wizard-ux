@@ -21,17 +21,25 @@ export function appsLeft(root) {
 export function appsStrip(root) {
   return appsLeft(root) && root.dataset.aadTabs === 'open';
 }
-export function panesPart({ aadVars, api, COLS, doc, flip, one, ONE, panes, paneVars, RAIL, root }) {
+export function panesPart({ aadVars, api, COLS, doc, flip, one, oneBar = one, ONE, panes, paneVars, RAIL, railChats = () => null, railOne = () => false, root }) {
   let vw; // late-bound: desktop.js declares these after the call, see bindLate
   const oneSplit = () => (globalThis.innerWidth || 1440) >= ONE.split;
   // (one app at a time: no split, no side by side, no second app; the saved arrangement is kept for the wide window)
-  const paneModel = () => { const m = panes.get(); return one() ? { ...m, mode: 'tiled', ratio: null, weights: {}, slots: ['chats', 'app'], app2: null } : m; };
+  /* (the Apps column on the left in a wide window, wizard-ux issue 2297: one app at a time too, but its split view keeps
+   * the second app (desktop/desktop-apprail.js); with AI chats as one side of the split, the chats sidebar sits on
+   * that side, whatever Swap sides saved) */
+  const paneModel = () => {
+    const m = panes.get();
+    if (railOne()) { const two = !!m.app2 && m.slots.includes('app2'); return { ...m, mode: 'tiled', ratio: null, weights: {}, slots: two ? ['chats', 'app', 'app2'] : ['chats', 'app'], app2: two ? m.app2 : null }; }
+    if (one()) return { ...m, mode: 'tiled', ratio: null, weights: {}, slots: ['chats', 'app'], app2: null };
+    const cs = railChats(); return cs ? { ...m, side: cs === 'right' ? 'end' : 'start', slots: m.slots.filter(s0 => s0 !== 'app2'), app2: null } : m;
+  };
   /* Swap sides (wizard-ux issue 1526, on for everyone): one button in the chats sidebar's header (and ⌥⇧L) puts the
    * chats sidebar on the right and the open-apps column on the left, kept per device in the pane model (side 'end',
    * dock edge 'start'); the whole wide layout mirrors. In the narrower one-app window the chats sidebar stays on the
    * left whatever the model says. */
   const sideOf = m => !one() && m.side === 'end' ? 'end' : 'start';
-  const swapped = () => sideOf(panes.get()) === 'end';
+  const swapped = () => sideOf(paneModel()) === 'end';
   function flipSides(nodes = []) {
     if (one()) return;
     const to = panes.get().side === 'end' ? 'start' : 'end';
@@ -44,7 +52,7 @@ export function panesPart({ aadVars, api, COLS, doc, flip, one, ONE, panes, pane
     // (the dock's saved edge: the left one when the sides are swapped, wizard-ux issue 1526; otherwise the right edge)
     /* The Apps column on the left (switch wizard/app-rail, wizard-ux issue 2265): the same column at the start edge, the
      * chats sidebar after it; the saved edge is left as it is, so the switch off puts it back. */
-    const bar = one(), edge = bar ? ONE.bar : appsLeft(root) || m.dock.edge === 'start' ? 'start' : 'end';
+    const bar = oneBar(), edge = bar ? ONE.bar : appsLeft(root) || m.dock.edge === 'start' ? 'start' : 'end';
     const sm = root.dataset.aadSide;
     const sideWidth = focus || sm === 'none' ? 0 : sm === 'open' ? s.side[0] : sm === 'full' ? vw() : RAIL;
     const dockWidth = focus ? 0 : bar ? ONE.barH : root.dataset.aadTabs === 'rail' ? COLS.tabsRail : appsStrip(root) ? COLS.tabsStrip : s.tabs[0];

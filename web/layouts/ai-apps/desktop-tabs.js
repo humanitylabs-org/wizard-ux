@@ -9,7 +9,7 @@
 import { CHATS } from '../apps/chrome.js';
 import { relMoves, vtMove } from './parts.js';
 import { appsLeft } from './desktop-panes.js';
-export function tabsPart({ aadVars, api, applySizes, appName, appTile, badgeText, behindThread, closeAll, closeMenu, desks, el, FEED, flip, focusLeave, goApp, goHome, host, icon, metaOf, one, oneBack, oneSplit, openAppMenu, orbBox, paneFrame, panelWindow, pTools, retileSoon, root, setPins, shownDesks, top, vChats, vChatsN, vOne, vtList, vtTabs, vtTog }) {
+export function tabsPart({ aadVars, api, applySizes, appName, appTile, badgeText, behindThread, closeAll, closeMenu, desks, el, FEED, flip, focusLeave, goApp, goHome, host, icon, metaOf, one, oneBar = one, oneBack, oneSplit, openAppMenu, orbBox, paneFrame, panelWindow, pTools, retileSoon, railWide = () => false, root, setPins, shownDesks, top, vChats, vChatsN, vOne, vtList, vtTabs, vtTog }) {
   let closeChat, here, hidePanel, markMedia, paintPhoneBar, paintTop, setWide; // late-bound: desktop.js declares these after the call, see bindLate
   // the tab in front: the panel's desk (or the app desk in front before its panel is placed)
   const frontDesk = () => aadVars.pane ? Number(aadVars.pane.desk) : here().app ? api.route().desk : null;
@@ -134,7 +134,7 @@ export function tabsPart({ aadVars, api, applySizes, appName, appTile, badgeText
     return true;
   }
   api.listen(vtList, 'pointerdown', e => {
-    if (e.button || drag || one()) return;   // (the app bar: reordering by its menu's Move left / right; drag is the column's)
+    if (e.button || drag || oneBar()) return;   // (the app bar: reordering by its menu's Move left / right; drag is the column's)
     const b = e.target?.closest?.('.aad-vtab'); if (!b || e.target.closest?.('.aad-vtx, .aad-np')) return;
     drag = { b, pid: e.pointerId, x0: e.clientX, y0: e.clientY, y: e.clientY, on: false, to: null, hold: null };
     drag.hold = api.after(DRAG_HOLD_MS, () => { if (drag && !drag.on) { dragStart(); dragMove(drag.y); } });
@@ -155,7 +155,7 @@ export function tabsPart({ aadVars, api, applySizes, appName, appTile, badgeText
     /* The Apps column on the left (switch wizard/app-rail, wizard-ux issue 2293): its collapsed strip is the fold, and
      * hover the only way open, so a fold saved earlier shows the strip (never the 52 px folded rail) and the fold
      * button is gone; the saved fold is left as it is, so the switch off puts it back. */
-    const left = appsLeft(root), bar = one(), mode = bar ? 'bar' : aadVars.vtFolded && !left ? 'rail' : 'open';
+    const left = appsLeft(root), bar = oneBar(), mode = bar ? 'bar' : aadVars.vtFolded && !left ? 'rail' : 'open';
     railWas = left;
     if (root.dataset.aadTabs !== mode) { root.dataset.aadTabs = mode; applySizes(); }
     paintOneChats(); if (vtTog.hidden !== (bar || left)) vtTog.hidden = bar || left;
@@ -218,14 +218,19 @@ export function tabsPart({ aadVars, api, applySizes, appName, appTile, badgeText
     return b;
   }
   api.listen(globalThis, 'wizard:installs', () => paintVt());
-  /* narrower window (ONE): Chats, the app bar's first item, lit while Chats is in front; its badge: chats waiting */
+  /* narrower window (ONE): Chats, the app bar's first item, lit while Chats is in front; its badge: chats waiting.
+   * The Apps column on the left in a wide window (switch wizard/app-rail, wizard-ux issue 2297): the same row, named AI
+   * chats, at the top of the column above the favourites; lit while AI chats shows (alone, or as a side of a split). */
   function paintOneChats() {
-    const on = one(), front = on && !aadVars.pane, n = on ? badgeText(CHATS) : '';
+    const rail = railWide(), on = one() || rail, front = on && (!aadVars.pane || (rail && !one())), n = on ? badgeText(CHATS) : '';
     if (vOne.hidden === on) vOne.hidden = !on;
+    const word = rail ? 'AI chats' : 'Chats', vn = vChats.querySelector?.('.aad-vtn');
+    if (vn && vn.textContent !== word) vn.textContent = word;
+    if (vChats.title !== word) vChats.title = word;
     vChats.classList.toggle('is-on', front); vChats.setAttribute('aria-pressed', String(front));
     if (front) vChats.setAttribute('aria-current', 'page'); else vChats.removeAttribute('aria-current');
     if (vChatsN.textContent !== n) vChatsN.textContent = n; vChatsN.hidden = !n;
-    const label = 'Chats' + (n ? `, ${n} new` : ''); if (vChats.getAttribute('aria-label') !== label) vChats.setAttribute('aria-label', label);
+    const label = word + (n ? `, ${n} new` : ''); if (vChats.getAttribute('aria-label') !== label) vChats.setAttribute('aria-label', label);
   }
   /** Chats from the column: from an app, Chats as it was (the open chat, else the list); Chats in front again, its first
    * view (the list, and at half width a new chat beside it) */
@@ -237,6 +242,11 @@ export function tabsPart({ aadVars, api, applySizes, appName, appTile, badgeText
   }
   api.listen(vChats, 'click', oneChats);
   api.listen(vChats, 'keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault?.(); oneChats(); } });
+  // (the Apps column on the left, wizard-ux issue 2297: AI chats' own right-click menu, Open and the split view's entries)
+  api.listen(vChats, 'contextmenu', e => {
+    if (!railWide()) return;
+    e.preventDefault?.(); openAppMenu({ id: CHATS, name: 'AI chats', open: () => vChats.click?.() }, { x: e.clientX, y: e.clientY, el: vChats });
+  });
   /** the app last in front, while its desk is still open (Back from the chats list goes there) */
   const oneApp = () => aadVars.oneLast && desks().some(d => d.desk === aadVars.oneLast.desk && d.id === aadVars.oneLast.id) ? aadVars.oneLast : null;
   api.listen(oneBack, 'click', () => { if (!one()) return; if (aadVars.chatThread === FEED) closeChat(); aadVars.oneList = true; paintTop(); });

@@ -84,7 +84,7 @@ import { focusPart } from './desktop-focus.js';
 import { homePart } from './desktop-home.js';
 import { keysPart } from './desktop-keys.js';
 import { modesPart } from './desktop-modes.js';
-import { panesPart } from './desktop-panes.js';
+import { appsLeft, panesPart } from './desktop-panes.js';
 import { readyPart } from './desktop-ready.js';
 import { sectionsPart } from './desktop-sections.js';
 import { sidebarPart } from './desktop-sidebar.js';
@@ -210,7 +210,17 @@ export default function desktop(api) {
    * desktop (wizard-ux issue 1692, switch wizard/desktop-bottom-bar, off by default): while it is on, the same one-app
    * layout at every width (the bar's items keep their 96 px and centre, Chats keeps its list beside the chat). */
   const barOn = () => { try { return String(root.dataset.tweaks || '').split(' ').includes('wizard/desktop-bottom-bar'); } catch (_) { return false; } };
-  const one = () => barOn() || (globalThis.innerWidth || 1440) < ONE.from;
+  /* oneBar: that layout's look, the Apps column as the app bar (the narrower window, or the bottom bar switch). */
+  const oneBar = () => barOn() || (globalThis.innerWidth || 1440) < ONE.from;
+  /* The Apps column on the left in a wide window (switch wizard/app-rail, wizard-ux issue 2297; James, 1 Dec 2026: "by
+   * default ... the left menu of the apps, and it's one app at a time. And then I guess it's just right click and add to
+   * right split"): the same one-app-at-a-time layout, AI chats its first item, but the column stays the strip on the
+   * left (never the app bar). desktop/desktop-apprail.js owns its split view: with AI chats as one side of a split it
+   * marks html[data-app-rail-chats] (left | right) and the view is its own chats-plus-app layout, chats on that side. */
+  const railWide = () => appsLeft(root) && !oneBar();
+  const railChats = () => { const v = root.dataset.appRailChats; return railWide() && (v === 'left' || v === 'right') ? v : null; };
+  const railOne = () => railWide() && !railChats();
+  const one = () => oneBar() || railOne();
   /* Activity as a short what-needs-me list (wizard-ux issue 1336, part of Channels, on for everyone since issue 1258): no agent
    * chips (every agent's chats; agents live in the Channels list), Working, Inbox (every thread until it is archived,
    * wizard-ux issue 1810), Snoozed and Archived folded at the bottom, one sort on Inbox (Newest first, Oldest first, Needs you first), and one marker per row: spinner, amber or green. */
@@ -219,7 +229,7 @@ export default function desktop(api) {
   // (+ 'saved': sends a graceful restart holds, wizard-ux issue 1362; listed only while there are any)
   const LKINDS = [...KINDS, 'saved'];
   /* The app panel on the left and placing the panes; layouts/ai-apps/desktop-panes.js. */
-  const { desks, el, flipSides, icon, oneSplit, paneModel, placePanes, swapped, bindLate: panesLate } = panesPart({ aadVars, api, COLS, doc, flip, one, ONE, panes, paneVars, RAIL, root });
+  const { desks, el, flipSides, icon, oneSplit, paneModel, placePanes, swapped, bindLate: panesLate } = panesPart({ aadVars, api, COLS, doc, flip, one, oneBar, ONE, panes, paneVars, RAIL, railChats, railOne, root });
   let draftWant = false;   // round 21: the new chat in front holds an app's Reply: it docks as a chat (left), the app stays right
   /* Round 11 (Miguel: opening and closing panels must be smooth): a change of layout snaps at once and its pieces glide
    * from where they were with a short transform (FLIP: translate only, never width / left), 220 ms. */
@@ -514,13 +524,15 @@ export default function desktop(api) {
   }
   function closeWs() { if (!wsPop) return; wsPop.remove(); wsPop = null; offWsBack?.(); offWsBack = null; wsBtn.setAttribute('aria-expanded', 'false'); }
   /* The Wizard switcher menus and the orb: click talks, hold commands; layouts/ai-apps/desktop-voice.js. */
-  const { behindThread, chatsEl, mainChats, offRws, placeOrb, ro, syncOrb, talkFromOrb, vtTabs, wsps } = voicePart({ aadVars, api, appName, chrome, closeFly, closeMenu, closeWs, cv, desks, doc, fb, homeComposer, host, lit, mainChatWindow, near, one, openWs, orbAt, orbBox, orbBtn, paintFuel, paintWs, pinApps, placeHome, placementOf, placements, plus, rail, refreshPins, root, rWs, scene, wsBtn });
+  // (the orb: in the narrower window's app bar; with the Apps column on the left, an app in front has no composer beside
+  // it, so the orb floats at the bottom centre of the main area: wizard-ux issue 2297)
+  const { behindThread, chatsEl, mainChats, offRws, placeOrb, ro, syncOrb, talkFromOrb, vtTabs, wsps } = voicePart({ aadVars, api, appName, chrome, closeFly, closeMenu, closeWs, cv, desks, doc, fb, homeComposer, host, lit, mainChatWindow, near, one: () => oneBar() || (railOne() && !!pane), openWs, orbAt, orbBox, orbBtn, paintFuel, paintWs, pinApps, placeHome, placementOf, placements, plus, rail, refreshPins, root, rWs, scene, wsBtn });
   sizesLate({ syncOrb });
   homeLate({ mainChats });
   let manual = api.storage.get('vtManual') === true;
   let vtFolded = api.storage.get('tabsFolded') === true, vtDrawn = '';
   /* The open-apps column: its rows, moving them and dragging to rearrange; layouts/ai-apps/desktop-tabs.js. */
-  const { closeDesk, dropTo, oneApp, paintOneChats, paintTools, paintVt, railChanged, toggleTabs, bindLate: tabsLate } = tabsPart({ aadVars, api, applySizes, appName, appTile, badgeText, behindThread, closeAll, closeMenu, desks, el, FEED, flip, focusLeave, goApp, goHome, host, icon, metaOf, one, oneBack, oneSplit, openAppMenu, orbBox, paneFrame, panelWindow, pTools, retileSoon, root, setPins, shownDesks, top, vChats, vChatsN, vOne, vtList, vtTabs, vtTog });
+  const { closeDesk, dropTo, oneApp, paintOneChats, paintTools, paintVt, railChanged, toggleTabs, bindLate: tabsLate } = tabsPart({ aadVars, api, applySizes, appName, appTile, badgeText, behindThread, closeAll, closeMenu, desks, el, FEED, flip, focusLeave, goApp, goHome, host, icon, metaOf, one, oneBar, oneBack, oneSplit, openAppMenu, orbBox, paneFrame, panelWindow, pTools, retileSoon, railWide, root, setPins, shownDesks, top, vChats, vChatsN, vOne, vtList, vtTabs, vtTog });
   appmenuLate({ dropTo, paintVt });
   let winsDesk = null, winsN = 0;
   // An app showing its companion (Video Editor's video + Feedback) takes the full width, as if Wider were
@@ -550,7 +562,7 @@ export default function desktop(api) {
   homeLate({ NOTE });
   sidepaintLate({ NOTE });
   /* The phone's bar in the narrower window (wizard-ux issue 2238, switch wizard/desktop-phone-bar); layouts/ai-apps/desktop-phonebar.js. */
-  const { disposePhoneBar, paintPhoneBar, bindLate: phonebarLate } = phonebarPart({ aadVars, api, badgeText, behindThread, goApp, goHome, one, oneSplit, orbBox, root, side, toast: t => showToast(t), vtList });
+  const { disposePhoneBar, paintPhoneBar, bindLate: phonebarLate } = phonebarPart({ aadVars, api, badgeText, behindThread, goApp, goHome, one: oneBar, oneSplit, orbBox, root, side, toast: t => showToast(t), vtList });
   tabsLate({ paintPhoneBar });
   const notificationSurface = () => chatWindows().map(w => host.chats(w.id)).find(s => onScreen(s?.notification));
   const noteOn = () => !!notificationSurface();
@@ -700,7 +712,7 @@ export default function desktop(api) {
   /* Swap sides (wizard-ux issue 1526): the button and ⌥⇧L */
   function swapSides() { flipSides([side, vtList.parentNode, top, orbBox, ...shownDesks()]); }
   function paintSwap() {
-    const show = !one(), on = swapped(), t = on ? 'Move the chats to the left (⌥⇧L)' : 'Move the chats to the right (⌥⇧L)';
+    const show = !one() && !railWide(), on = swapped(), t = on ? 'Move the chats to the left (⌥⇧L)' : 'Move the chats to the right (⌥⇧L)';
     if (sSwap.hidden !== !show) sSwap.hidden = !show;
     if (show && sSwap.parentNode !== head) head.insertBefore(sSwap, togBtn); else if (!show && sSwap.parentNode) sSwap.remove();
     if (sSwap.title !== t) { sSwap.title = t; sSwap.setAttribute('aria-label', t); }
