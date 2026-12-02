@@ -88,7 +88,7 @@ window.WizCore.chatsParts.attach = function ({ ch, CHEV_SVG, clip, COG_SVG, draf
   }
 
   /* Send shows while there is anything to send (.has-text: typed words or a staged attachment). The mic hides only for
-   * typed words (.has-words): with only photos or files staged, mic and Send both show, so a voice note can go out with
+   * typed words (.has-words): with only pictures or files staged, mic and Send both show, so a voice note can go out with
    * them (wizard-ux issue 2295). A voice take already recording still turns the mic itself into Send (.ch-mic.on). */
   const hasContent = (text, files = []) => !!String(text || '').trim() || files.some(f => f && (f.id || f.uploading));
   const hasWords = text => !!String(text || '').trim(); // the thread and channel paints write the same two classes
