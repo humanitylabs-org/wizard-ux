@@ -138,6 +138,37 @@ final class ReachPolicy {
         return sinceLastMs >= 0 && sinceLastMs < HANG_AGAIN_MS;
     }
 
+    /* ---- Wizard-ux issue 2347: a page that freezes after a tap, while the box answers ----
+     * After a paint the app used to rely only on Android's "render process unresponsive" report, and it ended the page
+     * only on a second report at least HUNG_AFTER_PAINT_MS after the first. Android reports only an unanswered input
+     * event, and with the page stuck the touches behind it may stay queued, so a page that froze in a tap's own script
+     * could stay frozen for minutes (James, 2 Dec 2026: 4.5 minutes, until he swiped the app away). Now the app checks
+     * for itself after each tap: TOUCH_PROBE_AFTER_MS after the finger lifts the page is asked to run one line of
+     * script, and asked again every TOUCH_PROBE_EVERY_MS while it doesn't answer. Silent for HUNG_AFTER_PAINT_MS = the
+     * same rebuild as above (safe mode when it hangs again within HANG_AGAIN_MS). Nothing runs while nobody touches. */
+
+    /** The first check after a tap: the tap's own script has started by then. */
+    static final long TOUCH_PROBE_AFTER_MS = 1_000L;
+    /** While the page doesn't answer, it is asked again this often. */
+    static final long TOUCH_PROBE_EVERY_MS = 2_500L;
+
+    /** What a check after a tap does next. */
+    enum TouchProbe {
+        /** The page answered, the app left the front or the page was replaced: stop checking. */
+        STOP,
+        /** Not answered yet, not for long enough (or a script dialog the owner is reading holds it): ask again. */
+        AGAIN,
+        /** Silent for HUNG_AFTER_PAINT_MS after a paint, the app in front, no dialog up: end it and rebuild. */
+        REBUILD
+    }
+
+    /** `silentMs`: since the first unanswered check of this series. `dialog`: a page alert/confirm/prompt showed since. */
+    static TouchProbe touchProbe(boolean answered, boolean painted, boolean front, long silentMs, boolean dialog) {
+        if (answered || !painted || !front) return TouchProbe.STOP;
+        if (dialog || silentMs < HUNG_AFTER_PAINT_MS) return TouchProbe.AGAIN;
+        return TouchProbe.REBUILD;
+    }
+
     /** The shell address for a recovery load: safe mode adds safe=1 (and keeps any other query). */
     static String recoveryUrl(String home, boolean safeMode) {
         if (!safeMode || home == null) return home;

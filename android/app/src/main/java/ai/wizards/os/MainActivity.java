@@ -112,6 +112,10 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
     private boolean reachHealthAsking;
     private String lastLoadError;    // the last main-frame load error (for Send a report)
     private WebView endingPage;      // a page whose process is being ended: its late callbacks never count
+    /* Wizard-ux issue 2347: the page is checked after taps (ReachPolicy.touchProbe). */
+    private long touchProbeAt;       // uptime of the first unanswered check of this series, 0 when none is running
+    private boolean touchProbeAnswered; // the page ran a check's script since this series began
+    private boolean jsDialog;        // a page alert/confirm/prompt showed since the page last answered a check (it holds the page's script)
     private android.net.ConnectivityManager.NetworkCallback netWatch;
     /** Native-parity features (background recorder, share, reply notifications, in-app update): device/DeviceBridge. */
     private ai.wizards.os.device.DeviceBridge device;
@@ -358,7 +362,11 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
     private long tapUpAt = 0, linkIntentAt = 0, appWindowAt = 0;
     @Override
     public boolean dispatchTouchEvent(android.view.MotionEvent e) {
-        if (e.getActionMasked() == android.view.MotionEvent.ACTION_UP) tapUpAt = android.os.SystemClock.elapsedRealtime();
+        if (e.getActionMasked() == android.view.MotionEvent.ACTION_UP) {
+            tapUpAt = android.os.SystemClock.elapsedRealtime();
+            // Wizard-ux issue 2347: after a tap, check the page still runs script (one series at a time).
+            if (pagePainted && web != null && touchProbeAt == 0) { main.removeCallbacks(touchProbe); main.postDelayed(touchProbe, ReachPolicy.TOUCH_PROBE_AFTER_MS); }
+        }
         return super.dispatchTouchEvent(e);
     }
     /** This app was opened with a link to an app (…/wizard-os-home/?open=<id>, e.g. from a notification). */
@@ -553,6 +561,13 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
         });
 
         web.setWebChromeClient(new WebChromeClient() {
+            // Wizard-ux issue 2347: a page alert/confirm/prompt holds the page's script while the owner reads it; the
+            // check after a tap must not take that for a frozen page. Android shows its own dialog as before (false).
+            @Override public boolean onJsAlert(WebView v, String url, String message, android.webkit.JsResult r) { jsDialog = true; return false; }
+            @Override public boolean onJsConfirm(WebView v, String url, String message, android.webkit.JsResult r) { jsDialog = true; return false; }
+            @Override public boolean onJsPrompt(WebView v, String url, String message, String value, android.webkit.JsPromptResult r) { jsDialog = true; return false; }
+            @Override public boolean onJsBeforeUnload(WebView v, String url, String message, android.webkit.JsResult r) { jsDialog = true; return false; }
+
             @Override
             public void onPermissionRequest(PermissionRequest request) {
                 runOnUiThread(() -> handleWebPermission(request));
@@ -1067,7 +1082,17 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
         if (v != web || p == null || !ReachPolicy.endUnresponsive(pagePainted, now - unresponsiveSince)) return;
         if (!pagePainted) { main.removeCallbacks(hangProbe); main.removeCallbacks(reachGiveUp); giveUp(null, true); return; }
         android.util.Log.w("WizardOSReach", "the page process stopped answering for " + (now - unresponsiveSince) + " ms: rebuilding the page");
+        rebuildAfterHang(p);
+    }
+
+    /** A page that painted and then hung: its process is ended and a fresh page built; safe mode when the last such
+     *  rebuild was moments ago (a switch that freezes the shell right after it paints). */
+    @androidx.annotation.RequiresApi(29)
+    private void rebuildAfterHang(android.webkit.WebViewRenderProcess p) {
+        long now = android.os.SystemClock.uptimeMillis();
         unresponsiveSince = 0;
+        touchProbeAt = 0;
+        main.removeCallbacks(touchProbe);
         noPaintRecoveries++;
         freshLoad = true;
         // The same hang right after the last rebuild painted (a switch that freezes the shell once it shows): safe mode.
@@ -1161,6 +1186,33 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
                     if (resumed) main.postDelayed(reachHealth, ReachPolicy.HEALTH_POLL_MS);
                 });
             }, "reach-recovery-health").start();
+        }
+    };
+
+    /** Wizard-ux issue 2347: after a tap, the page is asked to run one line of script, again while it stays silent; a page
+     *  silent for HUNG_AFTER_PAINT_MS with the app in front is rebuilt (rebuildAfterHang), whatever Android reports. */
+    private final Runnable touchProbe = new Runnable() {
+        @Override public void run() {
+            main.removeCallbacks(this);
+            final WebView w = web;
+            long now = android.os.SystemClock.uptimeMillis();
+            if (touchProbeAt == 0) { touchProbeAt = now; touchProbeAnswered = false; } // jsDialog clears only when the page answers
+            ReachPolicy.TouchProbe next = ReachPolicy.touchProbe(touchProbeAnswered, pagePainted && w != null, resumed, now - touchProbeAt, jsDialog);
+            if (next == ReachPolicy.TouchProbe.STOP) { touchProbeAt = 0; return; }
+            if (next == ReachPolicy.TouchProbe.REBUILD) {
+                long silent = now - touchProbeAt;
+                touchProbeAt = 0;
+                // Before Android 10 a stuck page process cannot be ended from the app.
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return;
+                android.webkit.WebViewRenderProcess p = w.getWebViewRenderProcess();
+                if (p == null) return;
+                android.util.Log.w("WizardOSReach", "the page ran no script for " + silent + " ms after a tap: rebuilding the page");
+                rebuildAfterHang(p);
+                return;
+            }
+            try { w.evaluateJavascript("1", v -> { if (w == web) { touchProbeAnswered = true; jsDialog = false; } }); }
+            catch (RuntimeException gone) { touchProbeAt = 0; return; }
+            main.postDelayed(this, ReachPolicy.TOUCH_PROBE_EVERY_MS);
         }
     };
 

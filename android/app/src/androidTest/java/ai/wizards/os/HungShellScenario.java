@@ -31,12 +31,17 @@ import static org.junit.Assert.*;
  * (files/qa_home.txt), never an owner's server. The box answers its health check, but its shell page busy-loops on load
  * unless it is opened in safe mode (?safe=1): the app must never show the can't-reach screen, must end the stuck page
  * process, try a fresh load, then open the shell in safe mode, all without the owner leaving the app, in about 15 s.
+ * Wizard-ux issue 2347 adds a shell that paints and then freezes in a tap's own script: the app ends it and loads the
+ * shell again by itself, within TAP_LIMIT_MS of the tap.
  * Run by {@link DeviceBridgeE2eTest}.
  */
 final class HungShellScenario {
     private static final String TAG = "WizardHungShellQa";
     /** The issue's "within ~15 s", with room for a slow CI emulator's WebView start. */
     static final long LIMIT_MS = 25_000L;
+    /** Wizard-ux issue 2347: from the tap that froze the page to the shell asked for again (the app's check: ~1 s to the
+     *  first check, 10 s silent, one 2.5 s interval, then ending the page process), with room for a slow CI emulator. */
+    static final long TAP_LIMIT_MS = 30_000L;
 
     static void run() throws Exception {
         Context c = InstrumentationRegistry.getInstrumentation().getTargetContext();
@@ -103,6 +108,50 @@ final class HungShellScenario {
             assertTrue("recovered within " + LIMIT_MS + " ms (took " + took + ")", took <= LIMIT_MS);
             assertTrue("the safe shell runs its script", box.waitFor("GET /wizard-os-home/ran", 5000));
             Log.i(TAG, "hung shell scenario passed in " + took + " ms");
+            // 3. Wizard-ux issue 2347: the shell paints, then a tap freezes its page (the tap's own script never returns)
+            //    while the box answers. Android may never report the stuck page, so the app's own check after the tap
+            //    ends it and loads the shell again by itself: no can't-reach screen, no swipe away.
+            device.pressHome();
+            box.seen.clear();
+            synchronized (box) { box.read = 0; }
+            box.mode = "tap";
+            StartGuard.forgetProcessForQa();
+            c.getSharedPreferences("start-guard", Context.MODE_PRIVATE).edit().clear().commit();
+            c.startActivity(new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+            UiObject2 tapShell = null;
+            long p0 = SystemClock.uptimeMillis();
+            while (tapShell == null && SystemClock.uptimeMillis() - p0 < 30_000) {
+                tapShell = device.wait(Until.findObject(By.text("Tap shell")), 500);
+                UiObject2 wait = device.findObject(By.res("android:id/aerr_wait"));
+                if (wait != null) wait.click();
+            }
+            assertNotNull("the tap shell paints; the box saw " + box.seen, tapShell);
+            assertTrue("the tap shell runs its script", box.waitFor("GET /wizard-os-home/ran", 10_000));
+            android.graphics.Rect at = tapShell.getVisibleBounds();
+            long f0 = SystemClock.uptimeMillis();
+            device.click(at.centerX(), at.centerY());   // the tap that freezes the page
+            boolean tapCantReach = false, rebuilt = false;
+            int taps = 0;
+            while (!rebuilt && SystemClock.uptimeMillis() - f0 < TAP_LIMIT_MS + 10_000) {
+                // The owner keeps tapping the frozen screen, as James did.
+                if (taps < 4 && SystemClock.uptimeMillis() - f0 > 2_000L * (taps + 1)) { device.click(at.centerX(), at.centerY()); taps++; }
+                if (device.findObject(By.textStartsWith("Can't reach your Wizard")) != null
+                        || device.findObject(By.textStartsWith("Can’t reach your Wizard")) != null
+                        || device.findObject(By.textContains("isn’t answering")) != null) tapCantReach = true;
+                rebuilt = box.count("GET /wizard-os-home/ ") >= 2 || box.count("GET /wizard-os-home/?safe=1") >= 1;
+                UiObject2 wait = device.findObject(By.res("android:id/aerr_wait"));
+                if (wait != null) wait.click();
+                if (!rebuilt) SystemClock.sleep(250);
+            }
+            long frozeFor = SystemClock.uptimeMillis() - f0;
+            Log.i(TAG, "page frozen by a tap was reloaded after " + frozeFor + " ms; the box saw " + box.seen);
+            assertTrue("the page frozen by a tap is ended and the shell loaded again; the box saw " + box.seen, rebuilt);
+            assertTrue("the shell paints again", device.wait(Until.hasObject(By.text("Tap shell")), 20_000)
+                    || device.wait(Until.hasObject(By.text("Safe shell")), 1_000));
+            screen(device, c, "after-tap-freeze");
+            assertFalse("the box answers: never the can't-reach screen after a tap freeze", tapCantReach);
+            assertTrue("recovered within " + TAP_LIMIT_MS + " ms of the tap (took " + frozeFor + ")", frozeFor <= TAP_LIMIT_MS);
+            Log.i(TAG, "tap freeze scenario passed in " + frozeFor + " ms");
         } finally {
             shell("svc wifi disable");
             //noinspection ResultOfMethodCallIgnored
@@ -177,6 +226,8 @@ final class HungShellScenario {
                     request = "(answered) " + request;
                     out = "<!doctype html><meta name='viewport' content='width=device-width,initial-scale=1'><body style='background:#05030c;color:#fff;padding-top:120px'><p>Slow shell</p>";
                 }
+                // Wizard-ux issue 2347: a shell that paints and runs, until a tap: its click handler never returns.
+                else if (request.startsWith("GET /wizard-os-home/ ") && "tap".equals(mode)) out = "<!doctype html><meta name='viewport' content='width=device-width,initial-scale=1'><body style='background:#05030c;color:#fff;margin:0;min-height:100vh;padding-top:120px'><p style='font-size:28px;padding:40px'>Tap shell</p><script>fetch('/wizard-os-home/ran');document.addEventListener('click',()=>{for(;;){}})</script>";
                 // Every other open of the shell: a page whose first script never returns (its process hangs before it paints).
                 else if (request.startsWith("GET /wizard-os-home/ ")) out = "<!doctype html><script>for(;;){}</script><body><p>Hung shell</p>";
                 else if (request.startsWith("GET /shell-health")) { type = "application/json"; out = "{\"ok\":true}"; }
