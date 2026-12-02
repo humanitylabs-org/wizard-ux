@@ -7,7 +7,6 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
 const source = readFileSync(new URL('../web/core/chat-kit.js', import.meta.url), 'utf8');
-const css = readFileSync(new URL('../web/core/chats.css', import.meta.url), 'utf8');
 function bounded(start, end) {
   const a = source.indexOf(start), b = source.indexOf(end, a);
   assert(a >= 0 && b > a, `production anchors ${start}`); return source.slice(a, b);
@@ -82,14 +81,19 @@ test('the keyboard: + = − _ 0 zoom only with the switch on, only for a picture
   const V = mk(true); V.items = [{ kind: 'video' }]; assert.equal(press('+'), 0); assert.equal(steps.length, n, 'a video keeps its keys');
 });
 
-test('the switch is read from the shell\'s tweaks, the buttons start hidden, and the look lives in core CSS', () => {
-  assert.match(source, /const ZOOM_SWITCH = 'wizard\/image-zoom';/);
-  assert.match(source, /<div class="mv-zoom" role="group" aria-label="Zoom" hidden>/);
-  assert.match(source, /z\.hidden = !on;/);
-  assert.match(css, /\.mv-zoom\[hidden\] \{ display: none; \}/);
-  const catalog = JSON.parse(readFileSync(new URL('../web/tweaks/catalog.json', import.meta.url), 'utf8'));
-  assert.ok(catalog.tweaks.includes('wizard/image-zoom'), 'listed in Try new features');
-  assert.ok(!catalog.defaults.includes('wizard/image-zoom'), 'off by default');
-  const m = JSON.parse(readFileSync(new URL('../web/tweaks/wizard/image-zoom/manifest.json', import.meta.url), 'utf8'));
-  assert.deepEqual(m.issues, ['humanitylabs-org/wizard-os#1222']);
+test('the zoom buttons show only for a picture with the switch on, and say how far in you are', () => {
+  const btn = () => ({ textContent: '', disabled: false });
+  const b = { zfit: btn(), zout: btn(), zin: btn() };
+  const z = { hidden: true, querySelector: q => b[/data-mv="(\w+)"/.exec(q)[1]] };
+  const cls = new Set();
+  const V = { s: 1, i: 0, items: [{ kind: 'image' }], el: { querySelector: q => q === '.mv-zoom' ? z : null, classList: { toggle: (c, on) => on ? cls.add(c) : cls.delete(c) } } };
+  let on = false;
+  const ctx = { V, Math, zoomOn: () => on, maxZoom: () => on ? 8 : 6 };
+  vm.runInNewContext(bounded('  function zoomBar() {', '  function go(d)') + ';this.zoomBar=zoomBar;', ctx);
+  ctx.zoomBar(); assert.equal(z.hidden, true, 'switch off: hidden'); assert.ok(!cls.has('zoomable'));
+  on = true; ctx.zoomBar(); assert.equal(z.hidden, false, 'switch on: shown'); assert.ok(cls.has('zoomable'));
+  assert.equal(b.zfit.textContent, '100%'); assert.equal(b.zout.disabled, true, 'nothing to zoom out of at 1×'); assert.equal(b.zin.disabled, false);
+  V.s = 2.5; ctx.zoomBar(); assert.equal(b.zfit.textContent, '250%'); assert.equal(b.zout.disabled, false);
+  V.s = 8; ctx.zoomBar(); assert.equal(b.zin.disabled, true, 'no further than 8×');
+  V.items = [{ kind: 'video' }]; ctx.zoomBar(); assert.equal(z.hidden, true, 'a video gets no zoom buttons');
 });
