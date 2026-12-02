@@ -44,6 +44,12 @@ final class HungShellScenario {
         File home = new File(c.getFilesDir(), "qa_home.txt");
         try (Box box = new Box()) {
             Files.write(home.toPath(), box.origin().getBytes(StandardCharsets.UTF_8));
+            // CI turns Wi-Fi off, and with no network the app rightly says "You're offline" at once: this is about a phone
+            // whose network and box are fine.
+            shell("svc wifi enable");
+            long n0 = SystemClock.uptimeMillis();
+            while (SystemClock.uptimeMillis() - n0 < 30_000 && PinInstant.network(c).isEmpty()) SystemClock.sleep(500);
+            assertFalse("the emulator has a network", PinInstant.network(c).isEmpty());
             c.getSharedPreferences("start-guard", Context.MODE_PRIVATE).edit().clear().commit(); // a normal start, no recovery card
             StartGuard.forgetProcessForQa();
             // 1. A healthy shell that is only slow (its page takes 7 s to come) is waited for: no recovery, no safe mode.
@@ -73,6 +79,7 @@ final class HungShellScenario {
             boolean cantReach = false;
             while (safe == null && SystemClock.uptimeMillis() - t0 < LIMIT_MS + 10_000) {
                 if (device.findObject(By.textStartsWith("Can't reach your Wizard")) != null
+                        || device.findObject(By.text("You're offline")) != null
                         || device.findObject(By.textStartsWith("Can’t reach your Wizard")) != null
                         || device.findObject(By.textContains("isn’t answering")) != null) cantReach = true;
                 safe = device.wait(Until.findObject(By.text("Safe shell")), 500);
@@ -97,12 +104,20 @@ final class HungShellScenario {
             assertTrue("the safe shell runs its script", box.waitFor("GET /wizard-os-home/ran", 5000));
             Log.i(TAG, "hung shell scenario passed in " + took + " ms");
         } finally {
+            shell("svc wifi disable");
             //noinspection ResultOfMethodCallIgnored
             home.delete();
             c.getSharedPreferences("start-guard", Context.MODE_PRIVATE).edit().clear().commit();
             StartGuard.forgetProcessForQa();
             device.pressHome();
         }
+    }
+
+    private static void shell(String cmd) {
+        try {
+            android.os.ParcelFileDescriptor out = InstrumentationRegistry.getInstrumentation().getUiAutomation().executeShellCommand(cmd);
+            try (InputStream in = new android.os.ParcelFileDescriptor.AutoCloseInputStream(out)) { while (in.read() >= 0) { /* drain */ } }
+        } catch (IOException | RuntimeException e) { Log.w(TAG, "shell " + cmd + ": " + e); }
     }
 
     /** The emulator's real screen, logged (tag HungShellShot, base64 PNG in chunks) for the pull request. */
