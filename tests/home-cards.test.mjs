@@ -175,7 +175,7 @@ test('switch on: every setting moves to its page; each page head has Pin to Home
   assert.equal(of('connections', 'connections'), 'agents');
   assert.equal(of('notifications-in-chats', 'chats'), 'notifications');
   assert.equal(of('unsent'), 'chats'); assert.equal(of('cancelled'), 'chats');
-  assert.equal(of('try-features', 'try-features'), 'updates');
+  assert.equal(of('try-features', 'try-features'), 'try-features', 'its own page, never Updates (wizard-ux issue 2308)');
   assert.equal(of('updates'), 'updates'); assert.equal(of('box-source', 'about'), 'updates');
   assert.equal(of('tweak-miguel-machines-home-store', 'storage'), 'backups', "Machines on Home's backup view goes to Backups");
   assert.equal(of('tweak-miguel-machines-home-map', 'overview'), 'network');

@@ -1,17 +1,17 @@
 'use strict';
 // Try new features as its own item in the new Settings menu (humanitylabs-org/wizard-os#1202, switch
 // wizard/try-features-menu, folded into wizard/feature-groups 2 Dec 2026, off by default). Real phone (412 px) and desktop shells on a synthetic origin, For testers
-// channel, every box write refused. On (only this switch: the catalog bundle brings wizard/settings-home): the menu reads
-// Appearance, Try new features (with how many are on), ...; its page holds the switches; Updates does not. QA_SWITCH=off
-// (wizard/settings-home alone): no own item, the list sits on Updates, as before. QA_OUT saves screenshots;
+// channel, every box write refused. Every mix of the new menu (wizard-ux issue 2308): QA_SWITCH=on (feature-groups +
+// settings-home), off (wizard/settings-home alone) or widgets (wizard/home-widgets, which brings settings-home): the menu
+// reads Appearance, Try new features (with how many are on), ...; its page holds the switches; Updates does not. QA_OUT saves screenshots;
 // QA_WEB=<checkout>/web runs another build (the baseline).
 const {chromium}=require('../tools/qa-playwright.cjs');const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path');
 const root=path.resolve(process.env.QA_WEB||path.join(__dirname,'../web')),origin='https://t1202.test',prefix='/wizard-os-home/';
 const out=process.env.QA_OUT||'';if(out)fs.mkdirSync(out,{recursive:true});
 const type=f=>f.endsWith('.js')||f.endsWith('.mjs')?'text/javascript':f.endsWith('.css')?'text/css':f.endsWith('.html')?'text/html':f.endsWith('.json')?'application/json':f.endsWith('.png')?'image/png':f.endsWith('.svg')?'image/svg+xml':'application/octet-stream';
-const ON=process.env.QA_SWITCH!=='off';
-const mix=ON?{'wizard/feature-groups':true,'wizard/settings-home':true}:{'wizard/settings-home':true};
+const MODE=process.env.QA_SWITCH||'on';
+const mix=MODE==='off'?{'wizard/settings-home':true}:MODE==='widgets'?{'wizard/home-widgets':true,'wizard/settings-home':true}:{'wizard/feature-groups':true,'wizard/settings-home':true};
 (async()=>{
  const browser=await chromium.launch({headless:true});
  for(const shell of (process.env.QA_CASES||'phone,desktop').split(',')){const phone=shell==='phone';
@@ -42,20 +42,17 @@ const mix=ON?{'wizard/feature-groups':true,'wizard/settings-home':true}:{'wizard
  await pg.waitForFunction(()=>{(window.__wos||window.__wux).openSettings();return !!document.querySelector('.st-inner .st-index nav');},null,{timeout:15000});
  await pg.waitForTimeout(1200);
  const menu=await pg.$$eval('.st-index [data-st-page]',b=>b.filter(x=>x.getClientRects().length).map(x=>({id:x.dataset.stPage,title:x.querySelector('b')?.textContent.trim(),val:x.querySelector('.st-val')?.textContent.trim()})));
- if(out)await pg.screenshot({path:`${out}/${shell}-menu-${ON?'on':'off'}.png`});
+ if(out)await pg.screenshot({path:`${out}/${shell}-menu-${MODE}.png`});
  const listOn=async id=>{await pg.locator(`.st-index [data-st-page="${id}"]:visible`).first().click();await pg.waitForTimeout(1000);return pg.evaluate(()=>[...document.querySelectorAll('[data-try-features] [data-tweak-toggle]')].filter(n=>n.getClientRects().length).length);};
  const back=async()=>{if(phone){await pg.locator('[data-st-back]:visible').first().click();await pg.waitForTimeout(600);}};
- if(ON){
-  assert.deepEqual(menu.slice(0,2).map(m=>m.title),['Appearance','Try new features'],`${shell}: Try new features second in the menu`);
+ {
+  assert.deepEqual(menu.slice(0,2).map(m=>m.title),['Appearance','Try new features'],`${shell} (${MODE}): Try new features second in the menu`);
   assert.match(menu[1].val||'',/^\d+ on$/,`${shell}: the row says how many are on`);
   const rows=await listOn('try-features');assert.ok(rows>0,`${shell}: its page holds the switches`);
+  if(out)await pg.screenshot({path:`${out}/${shell}-page-${MODE}.png`});
   assert.ok(await pg.locator('[data-st-pin="try-features"]:visible').count(),`${shell}: Pin to Home`);
   await back();assert.equal(await listOn('updates'),0,`${shell}: Updates no longer holds them`);
-  console.log(`${shell}: menu ${menu.map(m=>m.title).join(', ')}; ${rows} switches on its own page`);
- }else{
-  assert.ok(!menu.some(m=>m.id==='try-features'),`${shell}: no own item with the switch off`);
-  const rows=await listOn('updates');assert.ok(rows>0,`${shell}: the list stays on Updates`);
-  console.log(`${shell} (switch off): menu ${menu.map(m=>m.title).join(', ')}; ${rows} switches on Updates`);
+  console.log(`${shell} (${MODE}): menu ${menu.map(m=>m.title).join(', ')}; ${rows} switches on its own page`);
  }
  assert.deepEqual(errors,[],`${shell}: no page errors`);
  await ctx.close();}
