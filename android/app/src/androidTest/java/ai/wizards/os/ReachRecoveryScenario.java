@@ -69,7 +69,7 @@ final class ReachRecoveryScenario {
             int before = box.count("GET /wizard-os-home/ ");
             box.heal = true; // the box would now serve a good page; a hung page process can't take it without a restart
             long t0 = SystemClock.uptimeMillis();
-            restart.click();
+            tap(device, ReachPolicy.RESTART, 5_000);
             UiObject2 working = waitText(device, "Working shell", 25_000);
             Log.i(TAG, "Restart Wizard: working shell after " + (SystemClock.uptimeMillis() - t0) + " ms; the box saw " + box.seen);
             assertNotNull("Restart Wizard gives a working shell; the box saw " + box.seen + "\n" + tree(device), working);
@@ -82,10 +82,10 @@ final class ReachRecoveryScenario {
             launch(c);
             restart = waitText(device, ReachPolicy.RESTART, 30_000);
             assertNotNull("Restart Wizard; the box saw " + box.seen, restart);
-            restart.click();
+            tap(device, ReachPolicy.RESTART, 5_000);
             UiObject2 safeBtn = waitText(device, ReachPolicy.RESTART_SAFE, 30_000);
             assertNotNull("after a restart that didn't help, Restart in safe mode; the box saw " + box.seen + "\n" + tree(device), safeBtn);
-            safeBtn.click();
+            tap(device, ReachPolicy.RESTART_SAFE, 5_000);
             assertNotNull("safe mode opens the shell; the box saw " + box.seen, waitText(device, "Safe shell", 25_000));
             assertEquals("safe mode was asked for once", 1, box.count("GET /wizard-os-home/?safe=1"));
             assertEquals(c.getPackageName(), device.getCurrentPackageName());
@@ -99,7 +99,7 @@ final class ReachRecoveryScenario {
             assertNotNull(device.findObject(By.text(ReachPolicy.BOX_UP)));
             screen(device, c, "connecting-box-up");
             int shellLoads = box.count("GET /wizard-os-home/");
-            trouble.click();
+            tap(device, ReachPolicy.TROUBLESHOOT, 5_000);
             assertNotNull("the Troubleshooter opens in its own window; the box saw " + box.seen + "\n" + tree(device),
                     waitText(device, "Troubleshooter page", 15_000));
             assertTrue("it is the box's /troubleshoot/", box.count("GET /troubleshoot/") >= 1);
@@ -116,13 +116,13 @@ final class ReachRecoveryScenario {
             launch(c);
             UiObject2 report = waitText(device, ReachPolicy.REPORT, 30_000);
             assertNotNull("Send a report; the box saw " + box.seen, report);
-            report.click();
+            tap(device, ReachPolicy.REPORT, 5_000);
             assertNotNull("kept on the phone\n" + tree(device), waitText(device, ReachPolicy.REPORT_KEPT, 20_000));
             assertNotNull("kept in the app's storage", ReachReport.pending(c));
             assertTrue("it was tried", box.count("POST /wizard-os-home/api/diagnostics/scroll-capture") >= 1);
             box.takeReports = true;
             box.heal = true;
-            waitText(device, ReachPolicy.RESTART, 5_000).click();
+            tap(device, ReachPolicy.RESTART, 5_000);
             assertNotNull("the shell comes back", waitText(device, "Working shell", 25_000));
             long r0 = SystemClock.uptimeMillis();
             while (box.report == null && SystemClock.uptimeMillis() - r0 < 15_000) SystemClock.sleep(250);
@@ -170,10 +170,39 @@ final class ReachRecoveryScenario {
         }
     }
 
+    /** A fresh Wizard: waits until the new window is in front and the old one is gone, so no button found next belongs
+     *  to the window being closed. */
     private static void launch(Context c) {
         c.getSharedPreferences("start-guard", Context.MODE_PRIVATE).edit().clear().commit(); // a normal start, no recovery card
         StartGuard.forgetProcessForQa();
+        final Activity[] old = { current() };
         c.startActivity(new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+        long t0 = SystemClock.uptimeMillis();
+        while (SystemClock.uptimeMillis() - t0 < 15_000) {
+            Activity now = current();
+            if (now != null && now != old[0] && (old[0] == null || old[0].isDestroyed())) break;
+            SystemClock.sleep(200);
+        }
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+    }
+
+    private static Activity current() {
+        final Activity[] a = { null };
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
+            for (Activity x : ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED))
+                if (x instanceof MainActivity) a[0] = x;
+        });
+        return a[0];
+    }
+
+    /** Taps the button showing `text`, finding it again if the screen redrew it meanwhile. */
+    private static void tap(UiDevice device, String text, long ms) {
+        for (int i = 0; i < 3; i++) {
+            UiObject2 b = waitText(device, text, ms);
+            assertNotNull(text + " on screen\n" + tree(device), b);
+            try { b.click(); return; } catch (androidx.test.uiautomator.StaleObjectException redrawn) { SystemClock.sleep(300); }
+        }
+        fail(text + " kept redrawing");
     }
 
     private static MainActivity resumed() {
