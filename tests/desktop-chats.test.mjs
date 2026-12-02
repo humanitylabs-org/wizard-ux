@@ -117,7 +117,7 @@ test('a saved on/off for the old switch is cleared from the device, and it is ne
   const b = box(saved); await b.E.refresh();
   const now = JSON.parse(b.storage.get('wos.skin-tweaks.v1'));
   assert.equal(Object.hasOwn(now.mix, ID), false); assert.equal(now.mix['miguel/send-and-go'], true, 'other choices kept');
-  assert.deepEqual(now.defaultsOff, ['wizard/unified-inbox']); assert.deepEqual(now.promotedMigrated, []);
+  assert.deepEqual(now.defaultsOff, ['wizard/unified-inbox']); assert.ok(!now.promotedMigrated.includes(ID));
   assert.ok(!b.active().includes(ID));
   assert.ok(!b.E.state.tweaks.some(t => t.id === ID), 'not offered as a switch');
   const f = box(); await f.E.refresh();

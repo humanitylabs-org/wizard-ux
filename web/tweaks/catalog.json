@@ -24,7 +24,6 @@
     "wizard/smart-inbox",
     "wizard/auto-tags",
     "wizard/feature-counts-privacy",
-    "wizard/reply-card",
     "wizard/reply-card-buttons",
     "wizard/reply-card-swap",
     "wizard/archive-hold",
@@ -34,11 +33,9 @@
     "wizard/switch-choices",
     "wizard/chat-avatars",
     "wizard/single-agent-names",
-    "wizard/top-tabs",
     "wizard/header-actions",
     "wizard/alert-cards",
     "wizard/tg-sizing",
-    "wizard/tg-list-header",
     "wizard/chats-messenger-view",
     "wizard/matched-chats",
     "wizard/lazy-desk-frames",
@@ -48,18 +45,14 @@
     "wizard/chats-home-icon",
     "wizard/message-menu",
     "wizard/reply-shortcuts",
-    "wizard/inbox-once",
-    "wizard/filter-menu",
     "wizard/working-in-sent",
     "wizard/phone-notify-choice",
     "wizard/link-peek",
     "wizard/os-check-updates",
-    "wizard/search-icon",
     "wizard/ai-chats",
     "wizard/twin-chats",
     "wizard/desktop-dials",
     "wizard/centre-dock",
-    "wizard/phone-bar-capsule",
     "wizard/desktop-link-back",
     "wizard/phone-chat-bar",
     "wizard/mark-done-archives",
@@ -89,8 +82,18 @@
     "wizard/image-zoom",
     "wizard/phone-bar-big"
   ],
-  "defaults": [],
-  "promotedDefaults": [],
+  "defaults": [
+    "wizard/app-mic-loan",
+    "wizard/desktop-link-back",
+    "wizard/mark-done-archives",
+    "wizard/update-hold-open"
+  ],
+  "promotedDefaults": [
+    "wizard/app-mic-loan",
+    "wizard/desktop-link-back",
+    "wizard/mark-done-archives",
+    "wizard/update-hold-open"
+  ],
   "aliases": {
     "wizard/machines-home": "miguel/machines-home",
     "wizard/twin-panels": "wizard/chats-messenger-view"
@@ -107,8 +110,6 @@
       "wizard/chats-messenger-view"
     ],
     "wizard/matched-chats": [
-      "wizard/tg-list-header",
-      "wizard/top-tabs",
       "wizard/tg-sizing",
       "wizard/header-actions",
       "wizard/chat-avatars",
@@ -125,16 +126,6 @@
     "ai-chats-tabs": {
       "name": "AI chats tabs",
       "hint": "Where Inbox, Sent and the other tabs sit in AI chats",
-      "area": "chats"
-    },
-    "phone-bar-selected": {
-      "name": "Selected tab in the phone bar",
-      "hint": "How the bottom bar shows the tab you are on",
-      "area": "phone"
-    },
-    "chats-search": {
-      "name": "Chats search",
-      "hint": "How search shows at the top of the Chats list",
       "area": "chats"
     }
   }

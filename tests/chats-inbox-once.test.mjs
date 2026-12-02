@@ -79,19 +79,6 @@ function sentPart(tweaks = '') {
 }
 const draw = (c, tweaks = '') => { const f = part({ c, tweaks }); return f.api.inboxRowsBody({ id: 'w' }, f.rows, { awake: [], later: [] }); };
 
-test('the switch: on only with the top tabs on too, only the exact id; listed in the catalog, in no bundle, linked to its issue', () => {
-  assert.equal(sentPart('').p.topTabs.once(), false);
-  assert.equal(sentPart(ID).p.topTabs.once(), false, 'without the top tabs it does nothing');
-  assert.equal(sentPart(TOP).p.topTabs.once(), false);
-  assert.equal(sentPart(`${TOP} ${ID}x`).p.topTabs.once(), false, 'only the exact id');
-  assert.equal(sentPart(`${TOP} ${ID}`).p.topTabs.once(), true);
-  const cat = JSON.parse(read('web/tweaks/catalog.json'));
-  assert.ok(cat.tweaks.includes(ID) && !cat.defaults.includes(ID), 'offered, off by default');
-  assert.ok(Object.values(cat.bundles || {}).every(m => !m.includes(ID)), 'not a member of any bundle (issue 2117)');
-  const man = JSON.parse(read('web/tweaks/wizard/inbox-once/manifest.json'));
-  assert.equal(man.id, ID); assert.deepEqual(man.issues, ['humanitylabs-org/wizard-ux#2121']);
-});
-
 test('title bar: once says "Chats" with no count on every tab (the switcher button stays); without it today\'s title', () => {
   const { p } = sentPart(`${TOP} ${ID}`);
   const today = p.titleBar('inbox', { n: 9, pick: true });

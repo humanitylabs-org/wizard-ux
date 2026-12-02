@@ -1,9 +1,0 @@
-/* Search behind a small icon (wizard-os issue 1113): the open search field sits in the Chats header itself, where the
- * magnifier was (core/chats-sent.js titleBar `field`), and grows out of it. The title keeps its own width. */
-html[data-tweaks~="wizard/search-icon"] .ch-list > .ch-top.ch-tbar:has(> .ch-tbar-field) .ch-tbar-t { flex: 0 0 auto; }
-html[data-tweaks~="wizard/search-icon"] .ch-list > .ch-top.ch-tbar:has(> .ch-tbar-field) .ch-tbar-t .ch-tbar-pick { flex: 0 0 auto; }
-html[data-tweaks~="wizard/search-icon"] .ch-list > .ch-top.ch-tbar:has(> .ch-tbar-field) .ch-tbar-t span { flex: 0 0 auto; width: max-content; max-width: 8em; }
-html[data-tweaks~="wizard/search-icon"] .ch-list > .ch-top.ch-tbar > .ch-search.ch-tbar-field { flex: 1 1 0; min-width: 0; height: 40px; margin: 0 2px 0 10px; animation: wz-search-icon-grow .16s ease-out; }
-html[data-tweaks~="wizard/search-icon"] .ch-list > .ch-top.ch-tbar.ch-tgh .ch-tgh-find-b { flex: none; }
-@keyframes wz-search-icon-grow { from { max-width: 40px; opacity: .5; } to { max-width: 100%; opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { html[data-tweaks~="wizard/search-icon"] .ch-list > .ch-top.ch-tbar > .ch-search.ch-tbar-field { animation: none; } }

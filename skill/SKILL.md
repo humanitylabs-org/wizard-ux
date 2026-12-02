@@ -180,11 +180,9 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **App rail on the left**: Desktop: app rail.
 - **App Store as a panel**: Phone.
 - **Approved Hermes on update**: Agent engine follows.
-- **Apps can borrow the meeting mic**: Apps use the mic while a meeting records.
 - **Archive and Snooze at the top**: In an open chat's top right.
 - **Archive stays archived**: Back on your send or an agent post.
 - **Automatic chat tags**: Chats tagged by topic; a channel's What goes here… edits it.
-- **Back to the thread you came from**: Desktop: ‹ back to the linked-from thread.
 - **Big phone bar icons**: Phone.
 - **Bottom app bar on desktop**: Apps bar at the bottom on any width.
 - **Buttons that tick things off in apps**: Reply buttons tick off app steps; a failure shows Retry.
@@ -193,17 +191,14 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Chat tabs at the bottom**: Phone.
 - **Chats + Messenger view**: Desktop: Chats left, Messenger right. Where: Settings › Appearance › Shell view › Chats + Messenger.
 - **Chats and Messenger as a matched pair**: Both chat apps share one look.
-- **Chats header like TG style**: Catch me up, Archived, search up top.
 - **Chats on its own home-screen icon**: Chats gets its own phone icon.
 - **Chats sized like TG style**: TG sizes and bubbles.
-- **Chats tabs at the top**: Inbox, Sent and Tags tabs on top.
 - **Check for updates**: Looks for a WizardOS update now.
 - **Choose what buzzes your phone**: Per source.
 - **Desktop keys refresh**: ⌥ keys on chat columns.
 - **Didn't need me tap**: A vote, not an action.
 - **Dock position and pinned chats**: Desktop: dock edge, pinned chats. Where: Settings › Appearance › Dock position.
 - **Hide the bottom bar in an open chat**: Chat fills the phone.
-- **Inbox once**: With tabs on top, Inbox shows once.
 - **Inbox: the 3 things that matter now**: Hourly ping, urgent only between.
 - **Jump to sections**: Pinned headings, jump chips.
 - **Links in Apps**: Phone only.
@@ -211,7 +206,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Lit phone bar**: Phone: lit bar tab.
 - **Load apps when their desk is shown**: Apps load once their desk shows.
 - **Machines on Home**: Home shows a slim strip (Wizard, AI fuel, chats, backup, network); Settings › System holds your network, AI, security and storage.
-- **Mark done finishes it**: Archives when nothing else waits; tells the agent.
 - **Menu points at its slot**: Phone.
 - **Message menu on long-press**: Hold a message: Copy, Share, Reply.
 - **No agent name on chats when you have one agent**: One agent: chats show no agent name.
@@ -219,9 +213,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **One app header**: Phone.
 - **One menu on the bar**: Phone.
 - **One quiet phone notification**: Android: no Ready line.
-- **One reply card**: Long replies open as one card.
 - **One-tap Snooze · bottom of Ready**: Snooze parks a thread at the bottom of Ready.
-- **Open the holding app**: Update banner opens it.
 - **Orb in every app**: Phone.
 - **Phone bar in a narrow window**: Narrow window: the phone's bar.
 - **Pick one where switches clash**: Clashing switches become one pick-one row.
@@ -230,15 +222,12 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Repair the agent's Wizard connection**: Failing app tools: `wizard link` restores the token.
 - **Reply buttons on the folded reply**: Quick reply buttons show under a folded reply's summary.
 - **Reply shortcuts**: Quick asks under selected words.
-- **Search icon**: Search is an icon.
-- **Selected tab capsule**: Phone: tab capsule.
 - **Send and go**: On desktop, sending opens a fresh chat.
 - **Settings pages and Home cards**: Plain Settings pages; Home shows the cards you pin.
 - **Share feature counts**: Sends features you tried, thumbs and a random box id.
 - **Share feature counts in Privacy**: Share feature counts moves to Settings › Privacy.
 - **Short answer first**: One-line answer first; tap for all.
 - **Smart inbox: only what needs you**: Inbox: only what blocks you.
-- **Sort and Archived in the filter menu**: Sort and Archived move to Filter.
 - **Subject avatars in Chats**: Each chat shows an emoji for its subject.
 - **Summary or full reply**: Summary card or full reply, never both.
 - **Switches that are off first**: Off switches list first.
@@ -255,6 +244,10 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 Switches that are ordinary settings or views, not tester switches:
 - **Notifications in Chats**: Chats is the inbox: Notifications’ alerts and every app with an inbox feed are yellow threads in Chats, labelled with their app; several from one app fold into one row. They open in the chat window with Open, Done, Snooze and Resolve this (the rest from that app listed under, with Done all); done ones under Archive. Where: Settings › Chats & app screens › Notifications › Notifications in Chats (on for everyone).
 - **Different shell view - AI apps**: AI apps view: chats left (folds to a rail), chat centred, apps right. Where: desktop: Settings › Appearance › Shell view › AI apps (Desks is the other choice). (desktop only).
+- **Apps can borrow the meeting mic**: Apps use the mic while a meeting records. Where: Settings › Try new features › Apps can borrow the meeting mic.
+- **Back to the thread you came from**: Desktop: ‹ back to the linked-from thread. Where: Settings › Try new features › Back to the thread you came from.
+- **Mark done finishes it**: Archives when nothing else waits; tells the agent. Where: Settings › Try new features › Mark done finishes it.
+- **Open the holding app**: Update banner opens it. Where: Settings › Try new features › Open the holding app.
 
 No longer switches (owners and old chats may still name them):
 - **Slim chat rows**: on for everyone.
