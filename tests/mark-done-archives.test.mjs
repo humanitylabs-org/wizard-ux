@@ -1,9 +1,9 @@
-// wizard-ux issue 2166 (switch wizard/mark-done-archives): Mark done finishes the job in one tap. The real markDone
-// (web/core/chats-done.js) with the switch on: the only open ask posts the owner's done event and archives the thread
+// wizard-ux issue 2166 (on for everyone; the switch wizard/mark-done-archives is gone): Mark done finishes the job in
+// one tap. The real markDone (web/core/chats-done.js): the only open ask posts the owner's done event and archives the thread
 // through Archive's own path, whose Undo withdraws the event; with another ask waiting it shows that one and stays; an
 // approval ask also sends one owner message (a reply-button tap) through the thread's own send path. Main and routed
-// threads (host profile, container, restricted) behave the same, each event naming its own agent. Switch off: today's
-// handled mark only.
+// threads (host profile, container, restricted) behave the same, each event naming its own agent. No switch is left:
+// the catalog no longer offers it and a saved choice for it is cleared.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -12,7 +12,7 @@ import vm from 'node:vm';
 const source = readFileSync(new URL('../web/core/chats-done.js', import.meta.url), 'utf8');
 const LAMP = 'Pick a colour for the desk lamp', SOFA = 'Choose the sofa fabric', SHIP = 'Phone update for everyone is ready. Reply ship to send it';
 
-function harness({ on = true, agent = '', attention, missing = false, fails = false }) {
+function harness({ agent = '', attention, missing = false, fails = false }) {
   const log = { events: [], handled: [], sends: [], acts: [], toasts: [], released: [] };
   const s = { id: 'qa-thread', status: 'completed', archived: false, attention, lastAssistantAt: '2026-11-30T09:00:00.000Z' };
   const LIVE = {
@@ -24,7 +24,7 @@ function harness({ on = true, agent = '', attention, missing = false, fails = fa
   };
   const c = { needsFor: 'qa-thread', needsAt: 1796026809504 };
   const ctx = { console, Date, Math, JSON, String, Number, Promise, isFinite, requestAnimationFrame: () => 0,
-    document: { documentElement: { dataset: { tweaks: on ? 'wizard/desktop-chats wizard/mark-done-archives' : 'wizard/desktop-chats' } } } };
+    document: { documentElement: { dataset: { tweaks: '' } } } };
   ctx.window = ctx; vm.createContext(ctx); vm.runInContext(source, ctx);
   const needs = row => row.attention && ['needs_you', 'check'].includes(row.attention.state) ? row.attention : null;
   const parts = ctx.WizCore.chatsParts.done({ attOf: needs, ch: () => c, CH: {}, CHAN_PREFS_KEY: 'k', chanSeenPaint() {}, chanStore: () => null, chanStorePrefs: () => ({}),
@@ -80,11 +80,12 @@ test('which asks are approvals', () => {
     assert.equal(approval(ask), false, ask);
 });
 
-test('switch off: today\'s Mark done (the synced handled mark only)', () => {
-  const { parts, log } = harness({ on: false, attention: { state: 'needs_you', ask: SHIP } });
+test('no switch: with no tweaks at all Mark done still finishes it, and the catalog no longer offers the switch', () => {
+  const { parts, log } = harness({ attention: { state: 'needs_you', ask: LAMP } });
   assert.equal(parts.markDone('win', 'qa-thread', true), true);
-  assert.deepEqual(log.handled, ['qa-thread']);
-  assert.deepEqual(log.events, []); assert.deepEqual(log.sends, []); assert.deepEqual(log.acts, []);
+  assert.equal(log.events.length, 1); assert.deepEqual(log.acts.map(a => a.a), ['done']);
+  const cat = JSON.parse(readFileSync(new URL('../web/tweaks/catalog.json', import.meta.url), 'utf8'));
+  for (const k of ['tweaks', 'defaults', 'promotedDefaults', 'lookOnlyOff']) assert.ok(!(cat[k] || []).includes('wizard/mark-done-archives'), k);
 });
 
 test('an older Agent Service without the route: the handled mark keeps it cleared', async () => {

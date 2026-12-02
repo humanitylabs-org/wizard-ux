@@ -298,11 +298,11 @@
     }
     holdEnd(k, true); // the agent started something new here itself
   }
-  /* Mark done finishes it (wizard-ux issue 2166, switch wizard/mark-done-archives): the owner's done event goes to the
+  /* Mark done finishes it (wizard-ux issue 2166, on for everyone): the owner's done event goes to the
    * Agent Service (POST /wizard/v1/thread-done), which tells the agent on the thread's next turn and takes that ask off
    * the row on every device. Until this device's list shows that, it holds the ask cleared here (DONE_HOLD, per row and
    * reply): a row still listing the marked ask on that same reply shows the next open ask, or none. Unlike the synced
-   * handled mark this can be undone (doneRelease). Nothing is held while the switch is off: nothing calls doneHold. */
+   * handled mark this can be undone (doneRelease). */
   const DONE_HOLD = new Map(); // titleScope -> { ask, rev, next, prev, at }
   const sameAskText = (a, b) => { const n = v => String(v ?? '').replace(/\s+/g, ' ').trim().toLowerCase(), x = n(a), y = n(b); if (!x || !y) return false; if (x === y) return true;
     const cut = v => v.endsWith('…') ? v.slice(0, -1).trimEnd() : ''; if ((!!cut(x) && y.startsWith(cut(x))) || (!!cut(y) && x.startsWith(cut(y)))) return true;

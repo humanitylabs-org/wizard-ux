@@ -23,8 +23,8 @@ window.WizCore.chatsParts.done = function ({ attOf, ch, CH, CHAN_PREFS_KEY, chan
   function markDone(wid, sid, inThread = false, archive = false) {
     const s = (wid && W[owner(wid)] ? rowOf(owner(wid), sid) : null) || LIVE.session(sid);
     if (!(inThread ? !!needsAsk(s) && !!LIVE.markHandled : canMarkDone(s))) return false;
-    const fin = archive && finishOn() && typeof threadAct === 'function';
-    if (finishOn() && needsAsk(s) && typeof LIVE.markDoneEvent === 'function') return finishDone(wid, sid, s, fin);
+    const fin = archive && typeof threadAct === 'function';
+    if (needsAsk(s) && typeof LIVE.markDoneEvent === 'function') return finishDone(wid, sid, s, fin);
     vib(8);
     // The row the window shows (a routed post can share its id with a main thread), as openChat's markSeen does.
     void LIVE.markHandled(s);
@@ -33,16 +33,14 @@ window.WizCore.chatsParts.done = function ({ attOf, ch, CH, CHAN_PREFS_KEY, chan
     toast('✓', 'Cleared', 1400);
     return true;
   }
-  /* Mark done finishes it (wizard-ux issue 2166, switch wizard/mark-done-archives; James, 30 Nov 2026: "mark done should
+  /* Mark done finishes it (wizard-ux issue 2166, on for everyone; James, 30 Nov 2026: "mark done should
    * probably archive the thread"). One tap: the ask's done event goes to the Agent Service (LIVE.markDoneEvent), which
    * tells the agent on the thread's next turn (no turn starts) and sets its tracker item done. When nothing else in the
    * thread waits on the owner (the row's status line lists no other open needs_you item) the thread is archived through
    * Archive's own path, and its Undo also withdraws the event, so the Needs you comes back; when another ask waits, it
    * takes this one's place and the thread stays. An approval ("Reply ship to send it") also starts the agent's turn: one
    * owner message through the thread's own send path, as a reply-button tap ("Tapped Mark done · <ask>"). On an older
-   * Agent Service (no route) the synced handled mark keeps the ask cleared, as with the switch off. */
-  const FINISH_ID = 'wizard/mark-done-archives';
-  const finishOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(FINISH_ID); } catch (_) { return false; } };
+   * Agent Service (no route) the synced handled mark keeps the ask cleared. */
   // An approval is a needs-you ask whose reply word approves work: "Reply ship to send it", "Reply go and I'll start it".
   const APPROVAL_WORD = /\b(?:reply|say|type|send|tap)\s+["'“‘]?[\p{L}\p{N}][\p{L}\p{N}-]{0,23}["'”’]?\s+(?:to|and)\s/iu;
   const APPROVAL_ASK = /\b(?:approve|approval|go[- ]ahead|green[- ]?light|sign[- ]off)\b/iu;
