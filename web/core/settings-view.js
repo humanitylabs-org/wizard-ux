@@ -16,6 +16,10 @@ window.WizCore.settingsParts.view = function ({ attention, cardHtml, chatsHost, 
     // that mention it and marks every place it appears on the open page; `searchScrolled` keeps background repaints
     // from scrolling again once the first hit was brought into view.
     let query = '', searchScrolled = '', searchPage = '';
+    // Typing must never wait on building every page (wizard-ux issue 2311: a phone froze on the first letter): each
+    // page's words are read a page at a time in idle time once Settings opens, and read again the same way (the old words
+    // serve meanwhile) when a search starts on words older than WORDS_FRESH, so a keystroke only filters text it has.
+    const pageWords = new Map(), WORDS_FRESH = 10000; let wordsGen = 0, wordsAt = 0, wordsQueue = null, rendering = false, again = null;
     const desktop = adapter.shell === 'desktop';
     const effectivePage = () => page || (desktop ? (filled('overview')() ? 'overview' : 'appearance') : '');
     // A search pick (below) shows a page beside the list without opening it, so a narrow window keeps the list.
@@ -26,11 +30,22 @@ window.WizCore.settingsParts.view = function ({ attention, cardHtml, chatsHost, 
       root.querySelectorAll?.('[data-st-subtitle]').forEach(el => { el.textContent = subtitle(el.dataset.stSubtitle, ctx); });
     }
     function render(force = false) {
+      // One paint at a time: a feature that asks for a repaint while this one builds its markup gets one more paint
+      // right after, never a nested one (wizard-ux issue 2311).
+      if (rendering) { again = again === true || force === true ? true : 'soft'; return; }
+      rendering = true;
+      try { paintNow(force); } finally { rendering = false; }
+      if (again) { const f = again === true; again = null; render(f); }
+    }
+    function paintNow(force) {
       // Background polls must not replace an active form under a keystroke.
       // Explicit feature actions render via ctx.render; skin changes use tokens.
       if (force !== true && [...features.values()].some(f => pageOf(f) === openPage() && f.deferRefresh?.(ctx))) return;
       if (adapter.visible && !adapter.visible()) return;
-      const top = root.scrollTop, paneTop = root.querySelector('.st-page')?.scrollTop || 0, indexTop = root.querySelector('.st-index')?.scrollTop || 0, active = root.contains(document.activeElement) ? document.activeElement : null;
+      // Scroll positions are read only where a repaint replaces the scroller: reading one after a keystroke costs a full
+      // layout, and the kept list (paintKeepingBox) keeps its own.
+      const keeping = !!boxIn(root), paneWas = root.querySelector('.st-page'), paneTop = paneWas && !paneWas.hidden ? paneWas.scrollTop : 0;
+      const top = keeping ? 0 : root.scrollTop, indexTop = keeping ? 0 : root.querySelector('.st-index')?.scrollTop || 0, active = root.contains(document.activeElement) ? document.activeElement : null;
       const attrs = active ? [...active.attributes].filter(a => a.name.startsWith('data-')) : [];
       const record = active?.closest('[data-ubid]')?.dataset.ubid;
       const selection = active && typeof active.selectionStart === 'number' ? [active.selectionStart, active.selectionEnd] : null;
@@ -56,7 +71,9 @@ window.WizCore.settingsParts.view = function ({ attention, cardHtml, chatsHost, 
       // Updates (Settings pages and Home cards, wizard-ux issue 2174) keeps that order and ends with Try new features.
       const lead = f => f.id === 'updates' ? 2 : f.id === 'mac-app-updates' ? 1 : f.id === 'try-features' ? -1 : 0;
       if (selected === 'about' || selected === 'updates') fs.sort((x, y) => lead(y) - lead(x));
-      const content = fs.map(f => `<section data-settings-feature="${esc(f.id)}">${f.html(ctx)}</section>`).join('');
+      // One feature that fails to build leaves its own place empty, never the whole of Settings (wizard-ux issue 2311).
+      const built = f => { try { return f.html(ctx); } catch (e) { console.error(e); return ''; } };
+      const content = fs.map(f => `<section data-settings-feature="${esc(f.id)}">${built(f)}</section>`).join('');
       root.dataset.settingsPage = page;
       root.dataset.settingsNested = ctx.skinDraft ? 'true' : 'false';
       const html = `<div class="st-inner ${desktop ? 'st-desktop' : 'st-phone'} ${page ? 'st-in-page' : ''}"><div class="st-index"><h3 class="st-title" tabindex="-1">Settings</h3>${searchBox()}${card}${hits ? '' : attentionHtml}<nav aria-label="Settings categories">${nav}${hits && !pages.length ? `<p class="st-search-none" role="status">No settings mention “${esc(q)}”</p>` : ''}</nav></div><div class="st-page" ${selected ? '' : 'hidden'}><header class="st-page-head"><button data-st-back aria-label="${ctx.skinDraft ? 'Back to Look' : 'Back to Settings'}">‹</button><h3 tabindex="-1">${ctx.skinDraft ? 'New skin' : heading}</h3>${ctx.skinDraft || !selected || typeof pinHtml !== 'function' ? '' : pinHtml(selected)}</header>${content}</div></div>${confirm ? `<div class="st-confirm-scrim"><section class="st-confirm" role="alertdialog" aria-modal="true" aria-labelledby="st-confirm-title"><h3 id="st-confirm-title">Use ${esc(chatsName(confirm.id))} for all your chats?</h3><p>You can switch back here any time.</p><div class="st-actions"><button data-chats-cancel ${ctx.chatsBusy ? 'disabled' : ''}>Cancel</button><button data-chats-confirm ${ctx.chatsBusy ? 'disabled' : ''}>${ctx.chatsBusy ? 'Switching…' : 'Use ' + esc(chatsName(confirm.id))}</button></div></section></div>` : ''}`;
@@ -65,17 +82,64 @@ window.WizCore.settingsParts.view = function ({ attention, cardHtml, chatsHost, 
       // The skin-import status line lives outside the markup, so it is written on the skip path too.
       if (force !== true && html === root.__stHtml && root.firstElementChild) { const s = root.querySelector('[data-skinimport-status]'); if (s) s.textContent = skinImportMessage; return; }
       root.__stHtml = html;
-      root.innerHTML = html;
+      const kept = paintKeepingBox(html);
       for (const f of fs) if (f.painted) { try { f.painted(ctx, root.querySelector(`[data-settings-feature="${CSS.escape(f.id)}"]`)); } catch (e) { console.error(e); } }
-      root.scrollTop = top;
-      const pane = root.querySelector('.st-page'); if (pane) pane.scrollTop = paneTop;
-      const index = root.querySelector('.st-index'); if (index) index.scrollTop = indexTop;
+      if (!kept) { root.scrollTop = top; const index = root.querySelector('.st-index'); if (index) index.scrollTop = indexTop; }
+      const pane = root.querySelector('.st-page'); if (pane && paneTop) pane.scrollTop = paneTop;
       const importStatus = root.querySelector('[data-skinimport-status]'); if (importStatus) importStatus.textContent = skinImportMessage;
       // After the scroll positions are put back, so the jump to the first hit isn't undone.
       if (hits) markHits(q, selected);
-      if (attrs.length) { const scope = record ? root.querySelector(`[data-ubid="${CSS.escape(record)}"]`) : root; const sel = attrs.map(a => `[${a.name}="${CSS.escape(a.value)}"]`).join(''); const target = scope?.querySelector(sel); target?.focus({ preventScroll: true }); if (target && selection) target.setSelectionRange(...selection); }
+      if (attrs.length && !(active && active.isConnected)) { const scope = record ? root.querySelector(`[data-ubid="${CSS.escape(record)}"]`) : root; const sel = attrs.map(a => `[${a.name}="${CSS.escape(a.value)}"]`).join(''); const target = scope?.querySelector(sel); target?.focus({ preventScroll: true }); if (target && selection) target.setSelectionRange(...selection); }
       const U = window.WosUsage;
       if (U && !U.loading && (!U.snap || Date.now() - U.at > 60000)) U.load().then(ctx.paintUsage);
+    }
+    // Repaint everything except the search box: the box someone is typing into (an IME may be composing a word in it)
+    // stays the same element, so it keeps its letters, focus, caret and keyboard (wizard-ux issue 2311).
+    // Returns false when it had to replace everything (the first paint, or markup without a box).
+    function boxIn(parent) {
+      const index = [...(parent?.children || [])].find(n => n.classList?.contains('st-inner'))?.querySelector('.st-index');
+      return index && index.parentNode.parentNode === parent ? [...index.children].find(n => n.classList.contains('st-search')) || null : null;
+    }
+    function paintKeepingBox(html) {
+      const box = boxIn(root);
+      if (!box) { root.innerHTML = html; return false; }
+      const t = document.createElement('template'); t.innerHTML = html;
+      const nextBox = boxIn(t.content);
+      if (!nextBox) { root.innerHTML = html; return false; }
+      const index = box.parentNode, inner = index.parentNode, nextIndex = nextBox.parentNode, nextInner = nextIndex.parentNode;
+      const swap = (keep, next) => {
+        for (const a of [...keep.attributes]) if (!next.hasAttribute(a.name)) keep.removeAttribute(a.name);
+        for (const a of [...next.attributes]) if (keep.getAttribute(a.name) !== a.value) keep.setAttribute(a.name, a.value);
+        const nodes = [...next.parentNode.childNodes], at = nodes.indexOf(next);
+        while (keep.previousSibling) keep.previousSibling.remove();
+        while (keep.nextSibling) keep.nextSibling.remove();
+        keep.before(...nodes.slice(0, at)); keep.after(...nodes.slice(at + 1));
+      };
+      swap(box, nextBox); swap(index, nextIndex); swap(inner, nextInner);
+      const input = box.querySelector('[data-st-search]');
+      if (input && input.value !== query) input.value = query;
+      return true;
+    }
+    // Each page's words (pageWords above); a page whose features fail to build counts as its title.
+    function readWords(p) {
+      let text = p.title || ''; try { text = pageText(p); } catch (_) {}
+      pageWords.set(p.id, { text: text.toLowerCase(), gen: wordsGen });
+    }
+    function wordsOf(p) { if (!pageWords.has(p.id)) readWords(p); return pageWords.get(p.id).text; }
+    function forgetWords() { pageWords.clear(); if (wordsQueue && typeof clearTimeout === 'function') clearTimeout(wordsQueue); wordsQueue = null; }
+    // Read (fresh: read again) the pages' words ahead, one page per idle slot, so no single task holds the page up.
+    function readAhead(fresh) {
+      if (fresh) { wordsGen++; wordsAt = Date.now(); } else if (!wordsAt) wordsAt = Date.now();
+      if (wordsQueue || typeof setTimeout !== 'function') return;
+      const next = () => {
+        wordsQueue = null;
+        if (root.isConnected === false || !mounts.has(api)) return;
+        const p = PAGES.find(p => (pageWords.get(p.id)?.gen ?? -1) < wordsGen && (!p.available || p.available(ctx)));
+        if (!p) return;
+        readWords(p);
+        wordsQueue = setTimeout(next, 16);
+      };
+      wordsQueue = setTimeout(next, 0);
     }
     function searchBox() {
       return `<div class="st-search" role="search"><input type="search" data-st-search="" placeholder="Search settings" aria-label="Search settings" autocomplete="off" spellcheck="false" value="${esc(query)}"></div>`;
@@ -92,7 +156,7 @@ window.WizCore.settingsParts.view = function ({ attention, cardHtml, chatsHost, 
     }
     function searchHits(pages, q) {
       const needle = q.toLowerCase(), out = new Set();
-      for (const p of pages) { try { if (pageText(p).toLowerCase().includes(needle)) out.add(p.id); } catch (_) {} }
+      for (const p of pages) if (wordsOf(p).includes(needle)) out.add(p.id);
       return out;
     }
     // Wrap each case-insensitive match in the category titles and on the open page in <mark class="st-hit">, then
@@ -159,6 +223,7 @@ window.WizCore.settingsParts.view = function ({ attention, cardHtml, chatsHost, 
       (g?.querySelector('button:not(:disabled)') || root.querySelector(page ? '.st-page-head h3' : '.st-title'))?.focus({ preventScroll: true });
     }
     function back() {
+      settleTyped();
       const inBox = document.activeElement?.matches?.('[data-st-search]') && root.contains(document.activeElement);
       // Search: Esc/Back in the box, or at the list, clears the words first (a page goes back to the list, words kept).
       if (query && inBox) { search(''); root.querySelector('[data-st-search]')?.focus({ preventScroll: true }); return true; }
@@ -205,9 +270,23 @@ window.WizCore.settingsParts.view = function ({ attention, cardHtml, chatsHost, 
       return !!f?.act?.(ctx, el, event);
     }
     const click = e => dispatch(e.target, e);
-    // An IME composes text in the box: wait for compositionend, or a repaint would replace the box mid-word.
-    const searchInput = e => { if (!e.isComposing && e.target.matches?.('[data-st-search]')) search(e.target.value); };
-    const searchComposed = e => { if (e.target.matches?.('[data-st-search]')) search(e.target.value); };
+    // An IME composing a word in the box (Gboard composes whole words) narrows the list as it goes: repaints keep the
+    // box itself (paintKeepingBox), so the word being composed is never touched. compositionend catches a last change.
+    // The list follows the box once per frame, never inside the keystroke itself: the letter shows at once and quick typing
+    // costs one repaint per frame. Without frames (a test without a screen) it follows at once.
+    let typed = null, typedFrame = 0;
+    const flushTyped = () => { typedFrame = 0; if (typed === null) return; const v = typed; typed = null; if (v !== query) search(v); };
+    const searchInput = e => {
+      if (!e.target.matches?.('[data-st-search]')) return;
+      typed = String(e.target.value || '');
+      if (typeof requestAnimationFrame !== 'function') return flushTyped();
+      if (!typedFrame) typedFrame = requestAnimationFrame(flushTyped);
+    };
+    const searchComposed = searchInput;
+    // Enter, Esc and Back act on what is in the box now.
+    function settleTyped() { if (typedFrame && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(typedFrame); flushTyped(); }
+    // A new search reads the pages afresh (switches may have changed them since), ahead of the first letter.
+    const searchFocus = e => { if (e.target.matches?.('[data-st-search]')) { readAhead(!query.trim() && Date.now() - wordsAt > WORDS_FRESH); } };
     const featureInput = e => { const id = e.target.closest('[data-settings-feature]')?.dataset.settingsFeature; features.get(id)?.input?.(ctx, e.target); };
     const change = async e => {
       featureInput(e);
@@ -226,6 +305,7 @@ window.WizCore.settingsParts.view = function ({ attention, cardHtml, chatsHost, 
     };
     const key = e => {
       if (e.target.matches?.('[data-st-search]')) {
+        if (e.key === 'Enter' || e.key === 'Escape') settleTyped();
         if (e.key === 'Escape' && query) { e.preventDefault(); e.stopPropagation(); search(''); return; }
         if (e.key === 'Enter') { const first = root.querySelector('[data-st-page]'); if (first && query.trim()) { e.preventDefault(); focus(first.dataset.stPage); } return; }
         return;
@@ -260,8 +340,8 @@ window.WizCore.settingsParts.view = function ({ attention, cardHtml, chatsHost, 
     const unsubscribe = ctx.live?.onChange?.(() => render());
     const appsChanged = () => render();
     window.addEventListener?.('wos:prefs', appsChanged); window.addEventListener?.('wizard:apps', appsChanged); window.addEventListener?.('wizard:notify-route', appsChanged); window.addEventListener?.('wizard:notify-phone', appsChanged); window.addEventListener?.('wizard:notify-attention', appsChanged);
-    function destroy() { for (const f of features.values()) f.leave?.(ctx); root.removeEventListener('input', featureInput); if (typeof unsubscribe === 'function') unsubscribe(); window.removeEventListener?.('wos:prefs', appsChanged); window.removeEventListener?.('wizard:apps', appsChanged); window.removeEventListener?.('wizard:notify-route', appsChanged); window.removeEventListener?.('wizard:notify-phone', appsChanged); window.removeEventListener?.('wizard:notify-attention', appsChanged); root.removeEventListener('input', searchInput); root.removeEventListener('compositionend', searchComposed); mounts.delete(api); root.removeEventListener('click', click); root.removeEventListener('keydown', key); root.removeEventListener('change', change); }
-    root.addEventListener('input', searchInput); root.addEventListener('compositionend', searchComposed); root.addEventListener('input', featureInput); root.addEventListener('click', click); root.addEventListener('keydown', key); root.addEventListener('change', change); mounts.add(api); render(); return api;
+    function destroy() { for (const f of features.values()) f.leave?.(ctx); root.removeEventListener('input', featureInput); if (typeof unsubscribe === 'function') unsubscribe(); window.removeEventListener?.('wos:prefs', appsChanged); window.removeEventListener?.('wizard:apps', appsChanged); window.removeEventListener?.('wizard:notify-route', appsChanged); window.removeEventListener?.('wizard:notify-phone', appsChanged); window.removeEventListener?.('wizard:notify-attention', appsChanged); root.removeEventListener('input', searchInput); root.removeEventListener('compositionend', searchComposed); root.removeEventListener('focusin', searchFocus); forgetWords(); if (typedFrame && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(typedFrame); typed = null; mounts.delete(api); root.removeEventListener('click', click); root.removeEventListener('keydown', key); root.removeEventListener('change', change); }
+    root.addEventListener('input', searchInput); root.addEventListener('compositionend', searchComposed); root.addEventListener('focusin', searchFocus); root.addEventListener('input', featureInput); root.addEventListener('click', click); root.addEventListener('keydown', key); root.addEventListener('change', change); mounts.add(api); render(); readAhead(); return api;
   }
   // One deferred System link at a time: a newer link, Back, or anything the user does first cancels the wait.
   let waiting = null;
