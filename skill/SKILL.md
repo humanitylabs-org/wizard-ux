@@ -235,11 +235,11 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Settings pages and Home cards**: Plain Settings pages; Home shows the cards you pin.
 - **Share feature counts**: Sends features you tried, thumbs and a random box id.
 - **Share feature counts in Privacy**: Share feature counts moves to Settings › Privacy.
-- **Short answer first**: A long reply shows its one-line answer first; tap for all.
+- **Short answer first**: One-line answer first; tap for all.
 - **Smart inbox: only what needs you**: Inbox: only what blocks you.
 - **Sort and Archived in the filter menu**: Sort and Archived move to Filter.
 - **Subject avatars in Chats**: Each chat shows an emoji for its subject.
-- **Summary or full reply**: A long reply shows its summary card or full reply, never both.
+- **Summary or full reply**: Summary card or full reply, never both.
 - **Switches that are off first**: Off switches list first.
 - **Tags only once you add one**: Tags tab once you add a tag.
 - **Tags open as chat lists**: Tag = chat list.
@@ -249,6 +249,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Twin chats**: Twin chat headers, no X.
 - **Why a reply failed**: Failed replies say why.
 - **Working chats wait in Sent**: A working chat waits in Sent, not Inbox.
+- **Zoom in on pictures**: Zoom buttons.
 
 Switches that are ordinary settings or views, not tester switches:
 - **Notifications in Chats**: Chats is the inbox: Notifications’ alerts and every app with an inbox feed are yellow threads in Chats, labelled with their app; several from one app fold into one row. They open in the chat window with Open, Done, Snooze and Resolve this (the rest from that app listed under, with Done all); done ones under Archive. Where: Settings › Chats & app screens › Notifications › Notifications in Chats (on for everyone).

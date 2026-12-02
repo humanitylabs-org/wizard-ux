@@ -1,0 +1,4 @@
+/* Zoom in on pictures (wizard-os issue 1222): the zoom buttons' look lives in web/core/chats.css (.mv-zoom), because the
+ * media viewer also opens where tweak styles aren't loaded (a home-screen app); chat-kit.js shows them only while the
+ * switch is on. */
+html[data-tweaks~="wizard/image-zoom"] .mviewer .mv-zoom button:not(:disabled) { cursor: pointer; }
