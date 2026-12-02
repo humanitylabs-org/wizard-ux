@@ -128,11 +128,27 @@ public final class DeviceBridge implements RecorderService.Listener {
         }
         if (json == null) return;
         intent.setAction(Intent.ACTION_MAIN); // once, not again on rotation/restore
+        queue(json);
+    }
+
+    private void queue(String json) {
         pending = json;
         tries = 0;
         main.removeCallbacks(deliver);
         main.post(deliver);
     }
+
+    /** The page is being replaced (MainActivity.rebuildPage, wizard-ux issue 2313): this bridge stops delivering and
+     *  hands its not-yet-delivered share or recovery action to the new page's bridge, so a rebuild never loses it. */
+    public String handOff() {
+        main.removeCallbacks(deliver);
+        String json = pending;
+        pending = null;
+        return json;
+    }
+
+    /** The new page's bridge takes over an action the replaced page never received. */
+    public void takeOver(String json) { if (json != null) queue(json); }
 
     private final Runnable deliver = new Runnable() {
         @Override public void run() {

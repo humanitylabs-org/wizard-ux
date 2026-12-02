@@ -420,8 +420,10 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
         if (photos != null) photos.detach();
         photos = ai.wizards.os.photos.PhotosBridge.install(this, web); // status/settings only; no media or credentials
         if (!StartGuard.paused()) ai.wizards.os.photos.BackupScheduler.schedule(this); // recovery mode: uploads wait
-        if (device != null) device.onPageStarted();
+        String carried = null; // a share or recovery action the replaced page never received (wizard-ux issue 2313)
+        if (device != null) { device.onPageStarted(); carried = device.handOff(); }
         device = new ai.wizards.os.device.DeviceBridge(this, web);
+        device.takeOver(carried);
         installNativeBridges(web);
         if (mizel != null) mizel.detach();
         mizel = ai.wizards.os.mizel.MizelBridge.install(web, ai.wizards.os.device.AppState.origin(this));
