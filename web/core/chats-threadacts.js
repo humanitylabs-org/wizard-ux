@@ -13,9 +13,6 @@ window.WizCore.chatsParts = window.WizCore.chatsParts || {};
  * every tap, key and skin API keeps working. The AI apps desktop shows them in its own top row (desktop-keys.js). */
 window.WizCore.HEAD_ACTS = ['snooze', 'done', 'restore'];
 window.WizCore.headActsOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(/\s+/).includes('wizard/header-actions'); } catch (_) { return false; } };
-/* Mark done stands in for Archive on the thread's actions row (wizard-ux issue 2183, switch wizard/mark-done-archives,
- * the same switch that makes Mark done archive, issue 2166; core/chats-done.js finishOn reads the same id). */
-window.WizCore.markDoneArchivesOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(/\s+/).includes('wizard/mark-done-archives'); } catch (_) { return false; } };
 // list: [{ a, icon, hint }] in the order drawn; '' when there is nothing to draw
 window.WizCore.headActsHtml = (list, esc = String) => list.length ? `<span class="ch-hacts">${list.map(({ a, icon, hint }) => `<button type="button" class="ch-hact" data-chact="${esc(a)}" aria-label="${esc(hint)}" title="${esc(hint)}">${icon}</button>`).join('')}</span>` : '';
 /* Attention votes (wizard-ux issue 2112, switch wizard/attention-votes, off by default; the Service half is

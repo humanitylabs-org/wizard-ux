@@ -48,7 +48,6 @@
     "wizard/centre-dock",
     "wizard/desktop-link-back",
     "wizard/phone-chat-bar",
-    "wizard/mark-done-archives",
     "wizard/human-handoff",
     "wizard/settings-home",
     "wizard/attention-triage",
@@ -77,12 +76,10 @@
   ],
   "defaults": [
     "wizard/desktop-link-back",
-    "wizard/mark-done-archives",
     "wizard/update-hold-open"
   ],
   "promotedDefaults": [
     "wizard/desktop-link-back",
-    "wizard/mark-done-archives",
     "wizard/update-hold-open"
   ],
   "aliases": {

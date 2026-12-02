@@ -1294,7 +1294,7 @@
       "status": "not-exercised",
       "source": "web/live.js",
       "kind": "write",
-      "note": "Mark done finishes it (wizard-ux issue 2166) is an off-by-default switch (wizard/mark-done-archives); none of the proof flows turns it on or taps Mark done, so nothing reaches it. Refused and collected, never answered, if a flow reaches it."
+      "note": "Mark done finishes it (wizard-ux issue 2166, on for everyone); none of the proof flows taps Mark done, so nothing reaches it. Refused and collected, never answered, if a flow reaches it."
     },
     "/wizard/v1/thread-items": {
       "status": "not-exercised",

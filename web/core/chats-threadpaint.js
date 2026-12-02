@@ -161,13 +161,13 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
     // Quick links (wizard-ux issue 1965, on for everyone): only on the main agent's new, empty chat (the
     // built catch-up is the main agent's), never over a notification, the Daily view, a reply or a private carry.
     const quick = isNew && !pend.length && !TAG && !NV && !DL && !rpl && !c.carry && !INC?.active?.(w.id) && typeof quickLinksHtml === 'function' ? quickLinksHtml() : '';
-    // Mark done stands in for Archive (wizard-ux issue 2183, switch wizard/mark-done-archives): on a settled thread's plain
+    // Mark done stands in for Archive (wizard-ux issues 2183 and 2166, on for everyone): on a settled thread's plain
     // Snooze · Archive row whose own Mark done shows, the row is Snooze · Mark done, and that Mark done always archives
     // (data-chmarkdone="archive", core/chats-done.js markDone). Restore, Stop watching and working rows keep their buttons.
     // The attention vote (issue 2183) is a chip at the row's left end; a row with no buttons holds only the chip.
     const tacts = NV ? (NQ ? '' : noteTactsHtml(NV, false, 'row'))
       : ((vote, mdShow) => (mdFor => acts.length && turns && !pend.length ? ((mdb, rest) => mdb || rest.length || vote ? `<div class="ch-tacts${vote ? ' has-avote' : ''}" data-part="thread-actions">${vote}${mdFor ? '' : mdb}${rest.map(a => `<button type="button" data-chact="${a}" aria-label="${ACT[a].hint}" title="${ACT[a].hint}">${ACT[a].icon}<span>${actionLabel(s, a, true)}</span></button>`).join('')}${mdFor ? mdb : ''}</div>` : '')(mdShow ? `<button type="button" class="ch-tact-md" data-chmarkdone${mdFor ? '="archive"' : ''} aria-label="${mdFor ? 'Mark done: clear Needs you and archive' : 'Mark done: clear Needs you'}" title="Mark done">${MARK_DONE_SVG}<span>Mark done</span></button>` : '', (typeof headActs !== 'undefined' && headActs.length ? acts.filter(a => !headActs.includes(a)) : acts).filter(a => !(mdFor && a === 'done')))
-        : vote ? `<div class="ch-tacts has-avote" data-part="thread-actions">${vote}</div>` : '')(mdShow && acts.length === 2 && acts[0] === 'snooze' && acts[1] === 'done' && !!globalThis.WizCore?.markDoneArchivesOn?.()))(typeof avote === 'string' ? avote : '', typeof needsAsk === 'function' && !!needsAsk(s) && canMarkDone(s) && c.cardDone !== true ? true : false);
+        : vote ? `<div class="ch-tacts has-avote" data-part="thread-actions">${vote}</div>` : '')(mdShow && acts.length === 2 && acts[0] === 'snooze' && acts[1] === 'done'))(typeof avote === 'string' ? avote : '', typeof needsAsk === 'function' && !!needsAsk(s) && canMarkDone(s) && c.cardDone !== true ? true : false);
     const hacts = NV ? noteTactsHtml(NV, NQ, 'head') : typeof headActs !== 'undefined' && headActs.length ? globalThis.WizCore.headActsHtml(headActs.map(a => ({ a, icon: ACT[a].icon, hint: actionLabel(s, a) })), esc) : '';
     clearReading(w.id);
     // Live repaints rebuild the thread. Keep each already-loaded photo node so it doesn't blank and reload (flicker).
