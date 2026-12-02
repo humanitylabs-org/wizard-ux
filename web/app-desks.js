@@ -28,6 +28,7 @@ window.WizCore.appParts.desks = function ({ $, appVars, CHATS, deskName, esc, HO
     // Phone sections (wizard-ux#1929): the strip keeps the section desks first, in bar order.
     if (typeof sectionsArrange === 'function') { const k = sectionsArrange(to); if (k >= 0) n = k; }
     const moved = from !== to;
+    if (moved && (window.WizCore?.secTapping || Date.now() < (window.WizCore?.secTapUntil || 0))) snapMove(); // a bar tile tap: no slide (wizard-ux issue 2336)
     if (moved && appVars.sheet === 'settings' && !keepSettings) liftSettings(from && from.id); // explicit navigation parks Settings on the desk you leave
     appVars.idx = n;
     if (moved) appVars.lastMove = null; // a tap, link or app open is a choice; swipeDesk re-marks swipes
@@ -44,6 +45,16 @@ window.WizCore.appParts.desks = function ({ $, appVars, CHATS, deskName, esc, HO
     markVisibleThreadsSeen();
     window.WosResources?.sync();
     window.WosSkinHost?.changed();
+  }
+  /* A desk move made by a bar tile tap (app-sections.js secSnap) paints in the same frame (wizard-ux issue 2336): the device
+   * carries .tab-snap (core/phone-sections.css: no transition on the track, the Settings panel riding it, the scrim, the
+   * desk blur or the background) until the frame after the move is painted. A section's first open made by a tap
+   * (secOpen) may move a moment later: secTapUntil, taken by the first move. */
+  let snapT = 0;
+  function snapMove() {
+    const dev = document.querySelector('.device'); if (!dev) return;
+    window.WizCore.secTapUntil = 0; dev.classList.add('tab-snap'); const t = ++snapT;
+    requestAnimationFrame(() => requestAnimationFrame(() => { if (t === snapT) dev.classList.remove('tab-snap'); }));
   }
   function announce(html) {
     const L = $('#deskLabel'); L.innerHTML = html; L.classList.add('show'); document.body.classList.add('labeling');

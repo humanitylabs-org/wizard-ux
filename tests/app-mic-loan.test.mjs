@@ -1,4 +1,4 @@
-// Apps borrow the meeting's microphone for a short take (wizard-ux#2107, switch wizard/app-mic-loan, off by default).
+// Apps borrow the meeting's microphone for a short take (wizard-ux#2107; on for everyone, its switch wizard/app-mic-loan was removed).
 // Runs the real loan code from core/app-capture.js against a fake Android meeting service in another Wizard window
 // (DeviceBridge handoff ABI v1), a fake MediaRecorder and the shell's meeting journal. Browser QA of the whole path
 // with the real Search page: wizard-search qa/mic-loan-browser.cjs.
@@ -8,10 +8,9 @@ import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
 
 const src = readFileSync(new URL('../web/core/app-capture.js', import.meta.url), 'utf8');
-const SWITCH = 'wizard/app-mic-loan';
 const block = (() => { const a = src.indexOf('  /* An app borrows the meeting'), b = src.indexOf('  // Host-only adapter seam.', a); assert.ok(a > 0 && b > a); return src.slice(a, b); })();
 
-function harness({ on = true, recording = true, abi = 1, recorderStops = true, startError = null, endRefusals = 0 } = {}) {
+function harness({ recording = true, abi = 1, recorderStops = true, startError = null, endRefusals = 0 } = {}) {
   const calls = { start: [], begin: [], end: [], journal: [], timers: [] };
   const N = { borrow: null, paused: false };
   const device = { recActive: () => 'null', recHandoffEvents: () => '{}',
@@ -26,7 +25,7 @@ function harness({ on = true, recording = true, abi = 1, recorderStops = true, s
     stop() { if (!recorderStops) return; this.state = 'inactive'; this.ondataavailable?.({ data: { size: 900 } }); for (const fn of this.l.stop || []) fn(); }
   }
   const track = { stopped: 0, stop() { this.stopped++; }, addEventListener() {} };
-  const W = { document: { documentElement: { dataset: { tweaks: on ? 'wizard/other ' + SWITCH : 'wizard/other' } } }, WizardOSDevice: device, MediaRecorder,
+  const W = { document: { documentElement: { dataset: { tweaks: 'wizard/other' } } }, WizardOSDevice: device, MediaRecorder,
     WosOrbHandoff: { update: (id, patch) => calls.journal.push({ id, ...patch }) } };
   const fail = (code, message, extra) => Object.assign(new Error(message), { code }, extra);
   const ctx = { W, globalThis: {}, active: null, appLoan: null, MEETING_APP: 'mizel', EXTERNAL_MIC: 'external', crypto: { randomUUID: () => 'r' + (calls.begin.length + 1) + '-0000-0000-0000-000000000000' },
@@ -40,16 +39,18 @@ function harness({ on = true, recording = true, abi = 1, recorderStops = true, s
     beginVoiceBorrow: async () => { throw new Error('not this page'); }, endVoiceBorrow: async () => { throw new Error('not this page'); },
     softStore: (s, fn) => fn(), put: async () => {},
     setTimeout: (fn, ms) => { calls.timers.push(ms); return setTimeout(fn, Math.min(ms, 30)); }, clearTimeout, setInterval: (fn, ms) => setInterval(fn, Math.min(ms, 30)), clearInterval, Promise, JSON, Math, Date, String, Number, Object, Map, Set, Error };
-  vm.createContext(ctx); vm.runInContext(block + '\nthis.api = { lendOrStart, loanTakes, loanSwitchOn };', ctx);
+  vm.createContext(ctx); vm.runInContext(block + '\nthis.api = { lendOrStart, loanTakes };', ctx);
   return { ctx, api: ctx.api, calls, N, track };
 }
 const ASK = { kind: 'audio', borrow: 'meeting', maxMs: 35000, meta: { purpose: 'search-query' } };
 const tick = (ms = 60) => new Promise(r => setTimeout(r, ms));
 
-test('switch off: borrow is ignored and the take starts exactly as before (the plain path decides)', async () => {
-  const h = harness({ on: false });
+test('no switch: with no tweak saved anywhere, a borrowing take still lends the recording meeting\'s mic', async () => {
+  const h = harness();
+  assert.equal(h.ctx.W.document.documentElement.dataset.tweaks, 'wizard/other');
   const s = await h.api.lendOrStart('wizard-search', ASK);
-  assert.equal(s.plain, true); assert.equal(h.calls.begin.length, 0); assert.equal(h.calls.start.length, 1);
+  assert.notEqual(s.plain, true); assert.equal(h.calls.begin.length, 1);
+  await s.stop?.();
 });
 
 test('no meeting recording: the take starts exactly as without the opt-in', async () => {
@@ -138,14 +139,13 @@ test('a return the meeting does not confirm keeps the loan (reload waits, pagehi
 
 test('prepare() admits a take that will borrow a recording meeting\'s mic, and only that one', () => {
   const a = src.indexOf('  function prepare(appId'), b = src.indexOf('  function discardPrepared(', a);
-  const run = (opts, on = true) => {
+  const run = (opts) => {
     const ctx = { W: {}, active: null, MEETING_APP: 'mizel', preparations: new Map(), crypto: { randomUUID: () => 'p1' }, changed() {}, adapter: () => ({ name: 'wizard-device' }),
-      validate() {}, discardPrepared() {}, loanSwitchOn: () => on, state: () => ({ hold: true, appId: 'mizel', meetingId: 'meet-1' }),
+      validate() {}, discardPrepared() {}, state: () => ({ hold: true, appId: 'mizel', meetingId: 'meet-1' }),
       fail: (code, message) => Object.assign(new Error(message), { code }), JSON, Object };
     vm.createContext(ctx); vm.runInContext(src.slice(a, b) + '\nthis.prepare = prepare;', ctx);
     try { return ctx.prepare('wizard-search', opts).id; } catch (e) { return e.code; }
   };
   assert.equal(run({ kind: 'audio', borrow: 'meeting' }), 'p1');
   assert.equal(run({ kind: 'audio' }), 'busy', 'without the opt-in: busy as before');
-  assert.equal(run({ kind: 'audio', borrow: 'meeting' }, false), 'busy', 'switch off: busy as before');
 });

@@ -56,8 +56,10 @@ test('switch off: today\'s row under the reply, nothing in the header', () => {
   const t = thread(false, ['snooze', 'done'], { needs: true });
   assert.deepEqual([...t.headActs], []);
   assert.equal(t.hacts, '');
-  assert.deepEqual([...t.tacts.matchAll(/data-ch(markdone|act="(\w+)")/g)].map(m => m[2] || m[1]), ['markdone', 'snooze', 'done']);
-  assert.match(t.tacts, /<span>Archive<\/span>/);
+  // Mark done stands in for Archive on the row (wizard-ux issues 2183 and 2166, on for everyone).
+  assert.deepEqual([...t.tacts.matchAll(/data-ch(markdone|act="(\w+)")/g)].map(m => m[2] || m[1]), ['snooze', 'markdone']);
+  assert.match(t.tacts, /data-chmarkdone="archive"/);
+  assert.deepEqual([...thread(false, ['snooze', 'done']).tacts.matchAll(/data-ch(markdone|act="(\w+)")/g)].map(m => m[2] || m[1]), ['snooze', 'done']);
 });
 
 test('an alert opened as a chat: Snooze / Archive in the header, its doing buttons stay under it', () => {

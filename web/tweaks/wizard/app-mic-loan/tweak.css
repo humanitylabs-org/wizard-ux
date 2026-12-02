@@ -1,2 +1,0 @@
-/* Apps can use the mic while Recorder records (wizard-ux issue 2107): the shared recorder lends the meeting's mic
- * while this switch is on (core/app-capture.js); the shell itself looks the same, so no styles here. */

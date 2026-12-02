@@ -22,10 +22,10 @@ test('every wizard/* switch names who filed it (filed_by), from the team list or
     assert.ok(NAMES.includes(m.filed_by), `${id}: filed_by "${m.filed_by}" is one of ${NAMES.join(', ')}`);
     assert.equal(m.author, 'wizard', `${id}: the package author (trust namespace) stays wizard`);
   }
-  // Known filers from the issue (wizard-ux#2088 by Oscar, #2120 by Miguel, #1973 by James, no issue = Wizard team).
+  // Known filers from the issue (wizard-ux#2088 by Oscar, #2120 by Miguel, #2099 by James, no issue = Wizard team).
   assert.equal(manifest('wizard/matched-chats').filed_by, 'Miguel');
   assert.equal(manifest('wizard/thread-no-bar').filed_by, 'Miguel');
-  assert.equal(manifest('wizard/reply-actions').filed_by, 'James');
+  assert.equal(manifest('wizard/lazy-desk-frames').filed_by, 'James');
   assert.equal(manifest('wizard/failure-reason').filed_by, 'Wizard team');
 });
 
@@ -46,11 +46,11 @@ function rows(tweaks) {
 test('Try new features: a row says by <filed_by>, and falls back to the id prefix\'s profile name without it', () => {
   const by = rows([
     { id: 'wizard/matched-chats', name: 'Matched', author: 'wizard', filedBy: 'Miguel', on: false },
-    { id: 'wizard/reply-actions', name: 'Reply', author: 'wizard', filedBy: 'James', on: false },
+    { id: 'wizard/lazy-desk-frames', name: 'Reply', author: 'wizard', filedBy: 'James', on: false },
     { id: 'wizard/failure-reason', name: 'Failure', author: 'wizard', filedBy: 'Wizard team', on: false },
     { id: 'wizard/older', name: 'Older', author: 'wizard', on: false },
     { id: 'miguel/send-and-go', name: 'Send', author: 'miguel', on: false }]);
-  assert.deepEqual(by, { 'wizard/matched-chats': 'by Miguel', 'wizard/reply-actions': 'by James', 'wizard/failure-reason': 'by Wizard team', 'wizard/older': 'by James', 'miguel/send-and-go': 'by Miguel' });
+  assert.deepEqual(by, { 'wizard/matched-chats': 'by Miguel', 'wizard/lazy-desk-frames': 'by James', 'wizard/failure-reason': 'by Wizard team', 'wizard/older': 'by James', 'miguel/send-and-go': 'by Miguel' });
 });
 
 test('the shell state carries each manifest\'s filed_by as filedBy (experience.js, run for real)', async () => {
@@ -63,7 +63,7 @@ test('the shell state carries each manifest\'s filed_by as filedBy (experience.j
   await window.WosExperience.refresh();
   const by = Object.fromEntries(window.WosExperience.state.tweaks.map(t => [t.id, t.filedBy]));
   assert.equal(by['wizard/matched-chats'], 'Miguel');
-  assert.equal(by['wizard/reply-actions'], 'James');
+  assert.equal(by['wizard/lazy-desk-frames'], 'James');
   assert.equal(by['wizard/failure-reason'], 'Wizard team');
   assert.equal(by['miguel/send-and-go'], '', 'no filed_by: empty, so the row falls back to the author profile');
 });

@@ -1,5 +1,5 @@
 'use strict';
-// wizard-ux issue 2166 in a real browser: with wizard/mark-done-archives on, Mark done finishes the job in one tap.
+// wizard-ux issue 2166 in a real browser (on for everyone, no switch): Mark done finishes the job in one tap.
 //   one   a thread whose only open ask is a plain needs-you: Mark done clears it and archives the thread (Undo brings it
 //         back, Needs you included); the Agent Service gets one quiet owner event; no run starts.
 //   two   a thread with two open asks (the status line lists two needs-you items): Mark done on one leaves the thread in
@@ -9,15 +9,13 @@
 // Surfaces: the thread's Needs you line (all), the row menu in the list (QA_SURFACE=menu), the thread's action row
 // (QA_SURFACE=row). Main (Archimedes) and routed (host profile, container, restricted) threads. Phone 412x915 and
 // desktop 1440x900 (Classic), Nebula + Grove. Synthetic transport only; writes in memory.
-// QA_SWITCH=off (or QA_EXPECT=broken on a build without the switch) checks today's behaviour: cleared, not archived,
-// nothing sent to the agent. QA_OUT=<dir> keeps the shots.
+// QA_OUT=<dir> keeps the shots.
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
 const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const repo = path.resolve(__dirname, '..'), origin = 'https://mark-done.test', prefix = '/wizard-os-home/';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'mark-done-evidence');
-const ON = process.env.QA_SWITCH !== 'off' && process.env.QA_EXPECT !== 'broken';
 const SURFACE = process.env.QA_SURFACE || 'line';
 fs.mkdirSync(out, { recursive: true });
 const now = Date.now(), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms));
@@ -41,12 +39,12 @@ const cases = (process.env.QA_CASES || 'phone,classic').split(','), skins = (pro
   const browser = await chromium.launch(), report = [];
   try {
     for (const shell of cases) for (const skin of skins) for (const sid of (process.env.QA_THREADS || Object.keys(SCEN).join(',')).split(',')) {
-      const phone = shell === 'phone', kind = SCEN[sid], stem = `${ON ? 'on' : 'off'}-${SURFACE}-${shell}-${skin}-${sid}`, entry = { stem, errors: [], writes: [], got: {} }; report.push(entry);
+      const phone = shell === 'phone', kind = SCEN[sid], stem = `${SURFACE}-${shell}-${skin}-${sid}`, entry = { stem, errors: [], writes: [], got: {} }; report.push(entry);
       const context = await browser.newContext({ viewport: phone ? { width: 412, height: 915 } : { width: 1440, height: 900 }, isMobile: phone, hasTouch: phone, serviceWorkers: 'block', reducedMotion: 'reduce',
         ...(phone ? { userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' } : {}) });
       try {
         await context.routeWebSocket('**/*', w => w.close());
-        const mix = { 'wizard/desktop-chats': true, ...(ON ? { 'wizard/mark-done-archives': true } : {}) };
+        const mix = { 'wizard/desktop-chats': true };
         await context.addInitScript(({ shell, skin, mix }) => {
           if (window !== top) return;
           for (const [k, v] of Object.entries({ 'wos.shell': shell === 'phone' ? 'phone' : 'desktop', 'wos.desktop-view.v1': 'classic', 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.welcome.v1': 'done', 'wos.skin': skin,
@@ -136,12 +134,6 @@ const cases = (process.env.QA_CASES || 'phone,classic').split(','), skins = (pro
         await page.screenshot({ path: path.join(out, `${stem}-after.png`), fullPage: false });
         const runs = () => entry.writes.filter(w => w.startsWith('POST /wizard/hermes/v1/runs'));
         const doneWrites = () => entry.writes.filter(w => w.startsWith('POST /wizard/v1/thread-done'));
-        if (!ON) {
-          assert.equal(after.archived, false, `${stem}: today Mark done never archives`);
-          assert.equal(runs().length, 0, `${stem}: today no run starts`);
-          assert.equal(doneWrites().length, 0, `${stem}: today the agent hears nothing`);
-          entry.ok = true; continue;
-        }
         assert.equal(doneWrites().length, 1, `${stem}: one owner event (${entry.writes.map(w => w.slice(0, 90)).join(' | ')})`);
         const ev = JSON.parse(doneWrites()[0].replace(/^POST \S+ /, ''));
         assert.equal(ev.thread, sid); assert.equal(ev.ask, ASK[kind]); assert.equal(ev.agent || '', AGENT_OF[sid] || '');

@@ -18,7 +18,6 @@
     "wizard/update-bug-reports",
     "wizard/link-token-repair",
     "wizard/private-first-setup",
-    "wizard/reply-actions",
     "wizard/desktop-bottom-bar",
     "wizard/try-feature-counts",
     "wizard/smart-inbox",
@@ -34,7 +33,6 @@
     "wizard/chats-messenger-view",
     "wizard/matched-chats",
     "wizard/lazy-desk-frames",
-    "wizard/app-mic-loan",
     "wizard/attention-votes",
     "wizard/thread-no-bar",
     "wizard/chats-home-icon",
@@ -50,7 +48,6 @@
     "wizard/centre-dock",
     "wizard/desktop-link-back",
     "wizard/phone-chat-bar",
-    "wizard/mark-done-archives",
     "wizard/human-handoff",
     "wizard/settings-home",
     "wizard/attention-triage",
@@ -78,15 +75,11 @@
     "wizard/phone-bar-big"
   ],
   "defaults": [
-    "wizard/app-mic-loan",
     "wizard/desktop-link-back",
-    "wizard/mark-done-archives",
     "wizard/update-hold-open"
   ],
   "promotedDefaults": [
-    "wizard/app-mic-loan",
     "wizard/desktop-link-back",
-    "wizard/mark-done-archives",
     "wizard/update-hold-open"
   ],
   "aliases": {

@@ -1,22 +1,21 @@
 'use strict';
-// Reply buttons that act on an app directly, with no agent turn (wizard-ux issue 1973, part 2; switch
-// wizard/reply-actions on top of the reply buttons) in a real browser. A disposable synthetic box (nothing real is
+// Reply buttons that act on an app directly, with no agent turn (wizard-ux issue 1973, part 2; on for everyone, switch
+// wizard/reply-actions removed) in a real browser. A disposable synthetic box (nothing real is
 // read or written) keeps one Morning thread whose agent post has an action button (Workout: Done -> app "checklist"),
 // a plain button (Read: Done) and answers POST/GET /wizard/v1/reply-actions like the Agent Service: it reads the
 // action from the thread's own message, runs it against an in-memory checklist app and saves the outcome per thread.
 // The model list read always fails (503) and no AI is signed in. Phone 412x915 and desktop 1440x900 (Classic).
-//   QA_SWITCH=on (default): the action tap posts only {thread, message, group, button}, the app's state changes, no
+//   The action tap posts only {thread, message, group, button}, the app's state changes, no
 //     run is sent; ✓ and the app's line show; a reload and a second device show the same; a failing app shows its
 //     error with Retry and Retry works once it is back; the plain button still sends an owner message (agent turn).
-//   QA_SWITCH=off: the same post renders exactly as a post without actions and a tap is an owner message, as today.
-// QA_SKIN (default nebula). Screens in QA_OUT: <shell>-<skin>-<switch>[-tapped|-failed|-retried|-device2].png.
+// QA_SKIN (default nebula). Screens in QA_OUT: <shell>-<skin>[-tapped|-failed|-retried|-device2].png.
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
 const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const repo = path.resolve(__dirname, '..'), origin = process.env.QA_ORIGIN || 'https://reply-button-actions.test', prefix = '/wizard-os-home/';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'reply-button-actions-evidence');
-const SWITCH = process.env.QA_SWITCH || 'on', SHELLS = (process.env.QA_SHELLS || 'phone,desktop').split(','), SKIN = process.env.QA_SKIN || 'nebula';
+const SHELLS = (process.env.QA_SHELLS || 'phone,desktop').split(','), SKIN = process.env.QA_SKIN || 'nebula';
 fs.mkdirSync(out, { recursive: true });
 const nap = ms => new Promise(r => setTimeout(r, ms)), iso = t => new Date(t).toISOString();
 const SID = 'wizard_1794031394533_qa0actions';
@@ -24,7 +23,7 @@ const GROUP = (group, buttons) => `[WIZARD_BUTTONS_V1]${JSON.stringify({ group, 
 const ACTION = { app: 'checklist', tool: 'tick', args: { step: 'workout' } };
 const POST = act => `**Morning checklist**\n\n1. Workout, 20 minutes\n${GROUP('Workout', [{ id: 'done', label: 'Done', ...(act ? { action: ACTION } : {}) }])}\n\n2. Read 10 pages\n${GROUP('Read', [{ id: 'done', label: 'Done' }])}`;
 const AGENTS = [{ id: 'hermes', label: 'Wizard QA', harness: 'hermes', privacy: 'standard', is_default: true, status: 'running', appearance: { glyph: 'w', hue: 260 }, model: { provider: 'anthropic', model: 'claude-opus-4' } }];
-const report = { origin, web, switch: SWITCH, skin: SKIN, cases: [] };
+const report = { origin, web, skin: SKIN, cases: [] };
 
 // The synthetic box. `act`: the post's Workout button declares the app action.
 function makeBox(act = true) {
@@ -55,16 +54,15 @@ async function boot(browser, box, shell, entry) {
   const phone = shell === 'phone';
   const context = await browser.newContext({ viewport: phone ? { width: 412, height: 915 } : { width: 1440, height: 900 }, isMobile: phone, hasTouch: phone, serviceWorkers: 'block', ...(phone ? { userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' } : {}) });
   await context.routeWebSocket('**/*', w => w.close());
-  await context.addInitScript(({ shell, on, skin }) => {
+  await context.addInitScript(({ shell, skin }) => {
     if (window !== top) return;
     for (const [k, v] of Object.entries({ 'wos.shell': shell, 'wux.shell': shell, 'wos.desktop-view.v1': 'classic', 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.welcome.v1': 'done', 'wos.skin': skin,
-      'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix: on ? { 'wizard/reply-actions': true } : {} }) })) if (localStorage.getItem(k) === null || k === 'wos.skin-tweaks.v1') localStorage.setItem(k, v);
-  }, { shell, on: SWITCH === 'on', skin: SKIN });
+      'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix: {} }) })) if (localStorage.getItem(k) === null || k === 'wos.skin-tweaks.v1') localStorage.setItem(k, v);
+  }, { shell, skin: SKIN });
   await context.route('**/*', async r => {
     const q = r.request(), u = new URL(q.url()), method = q.method(), p = u.pathname;
     if (u.origin !== origin) { entry.refused.push({ method, url: q.url(), reason: 'external' }); return r.abort(); }
     if (p === '/wizard/v1/reply-actions') {
-      if (SWITCH !== 'on') return r.fulfill({ status: 404, json: { error: 'not_found' } });
       if (method === 'POST') { const a = box.tap(q.postDataJSON() || {}); return r.fulfill({ status: a.status, json: a.json }); }
       return r.fulfill({ json: { schema: 'wizard.reply-actions/1', thread: u.searchParams.get('thread'), actions: u.searchParams.get('thread') === SID ? [...box.saved.values()] : [] } });
     }
@@ -122,7 +120,7 @@ const shot = async (page, file) => { await page.locator('.ch-thread .ch-rb[data-
   const browser = await chromium.launch();
   try {
     for (const shell of SHELLS) {
-      const phone = shell === 'phone', stem = `${shell}-${SKIN}-${SWITCH}`;
+      const phone = shell === 'phone', stem = `${shell}-${SKIN}`;
       const entry = { stem, errors: [], refused: [] }; report.cases.push(entry);
       const box = makeBox(true); let ctx, ctx2;
       try {
@@ -130,18 +128,6 @@ const shot = async (page, file) => { await page.locator('.ch-thread .ch-rb[data-
         await openMorning(page, phone);
         entry.before = await rowOf(page, 'Workout');
         await shot(page, stem + '.png');
-        if (SWITCH !== 'on') {
-          // Off: the post with an action renders exactly as one without, and a tap is an owner message (agent turn).
-          const plainBox = makeBox(false), c3 = await boot(browser, plainBox, shell, entry);
-          await openMorning(c3.page, phone);
-          const plain = await rowOf(c3.page, 'Workout'); await c3.context.close();
-          assert.equal(entry.before.html, plain.html, 'switch off: byte-identical to a post without actions');
-          await doneBtn(page, 'Workout').click();
-          await until(() => box.runs.length === 1, 12000, 'the tap went to the agent as before');
-          assert.match(box.runs[0].input, /^Tapped Done · Workout/);
-          assert.equal(box.taps.length, 0, 'the box is never asked');
-          entry.ok = true; continue;
-        }
         assert.match(entry.before.html, /ch-rb-acts/);
         // 1. The action tap: only which button, the app changes, no run.
         await doneBtn(page, 'Workout').click();
@@ -192,7 +178,7 @@ const shot = async (page, file) => { await page.locator('.ch-thread .ch-rb[data-
       finally { await ctx2?.context.close().catch(() => {}); await ctx?.context.close().catch(() => {}); }
     }
   } finally { await browser.close(); }
-  fs.writeFileSync(path.join(out, `report-${SKIN}-${SWITCH}.json`), JSON.stringify(report, null, 2));
+  fs.writeFileSync(path.join(out, `report-${SKIN}.json`), JSON.stringify(report, null, 2));
   for (const c of report.cases) console.log(`${c.ok ? 'PASS' : 'FAIL'} ${c.stem} before=${JSON.stringify(c.before?.text)} tapped=${JSON.stringify(c.tapped?.text)} failed=${JSON.stringify(c.failed?.text)} retried=${JSON.stringify(c.retried?.text)}${c.debug ? '\n  debug=' + JSON.stringify(c.debug) : ''}${c.failure ? '\n  ' + c.failure.split('\n').slice(0, 3).join('\n  ') : ''}`);
   process.exit(report.cases.every(c => c.ok) ? 0 : 1);
 })();
