@@ -231,8 +231,21 @@ window.WizCore.appParts.sections = function ({ $, APP, APPS, appVars, appsPanelH
       if (A?.isOpen?.() && A.target?.() === 'slot') { A.close(); return; }
       if (secCurrent() === 'slot' && secSlotId()) { vib(6); secPickFor('slot'); return; }
     }
-    vib(6); secGo(b.dataset.sec);
+    vib(6); secSnap(() => secGo(b.dataset.sec));
   });
+  /* A tap on a bar tile paints its section in the same frame (wizard-ux issue 2336; James, 2 Dec 2026: "there's a weird
+   * sliding animation when I tap between the two tabs. Let's get rid of that."). For that one change the device carries
+   * .tab-snap (core/phone-sections.css): the track, the Settings panel that rides it, the scrim, the desk blur and the
+   * background move with no transition. A swipe (sectionsSwipe, the desk area, the bar scrub) still slides. */
+  var secSnapT = 0;
+  function secSnap(fn) {
+    const dev = document.querySelector?.('.device'); if (!dev) return fn();
+    dev.classList.add('tab-snap'); const t = ++secSnapT;
+    try { fn(); } finally {
+      void dev.offsetWidth; // style the new places now, while transitions are off
+      requestAnimationFrame(() => requestAnimationFrame(() => { if (t === secSnapT) dev.classList.remove('tab-snap'); }));
+    }
+  }
   // The app menu for a slot (wizard/slot-menus): the Apps panel, told which slot it picks for.
   function secPickFor(target) {
     const A = window.WizCore.appsPanel;
