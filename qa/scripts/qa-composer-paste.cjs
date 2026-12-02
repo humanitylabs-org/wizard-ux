@@ -125,7 +125,7 @@ function session(i) { return { id: i === 0 ? SID : 'qa_paste_' + i, source: 'wiz
     const tray = await p.evaluate(() => document.querySelectorAll('.pane-main .ch-tray > *').length);
     ok(r5.prevented && tray >= 1 && (await read()).v === before5, 'a pasted photo goes to the attachment tray, text untouched', { r5, tray });
     const attachmentOnly = await controls(TA);
-    ok(attachmentOnly.send && !attachmentOnly.mic && !attachmentOnly.textFocused, 'an attachment-only desktop draft shows Send without focusing the text field', attachmentOnly);
+    ok(attachmentOnly.send && attachmentOnly.mic && !attachmentOnly.textFocused, 'an attachment-only desktop draft shows Send and the mic (a voice note can go with it, wizard-ux issue 2295) without focusing the text field', attachmentOnly);
     await p.fill(TA, 'Caption'); await sleep(100);
     const combined = await controls(TA);
     ok(combined.send && !combined.mic, 'a combined text-and-attachment draft keeps Send visible', combined);
@@ -164,7 +164,7 @@ function session(i) { return { id: i === 0 ? SID : 'qa_paste_' + i, source: 'wiz
     ok(privateDrop.overPrevented && privateDrop.dropPrevented && privateAfter === privateBefore + 1,
       'the routed-agent composer uses the same screenshot drop and upload path', { privateDrop, privateBefore, privateAfter });
     const privateAttachment = await controls(privateTA);
-    ok(privateAttachment.send && !privateAttachment.mic && !privateAttachment.textFocused, 'a routed-agent attachment-only draft shows Send without focusing the text field', privateAttachment);
+    ok(privateAttachment.send && privateAttachment.mic && !privateAttachment.textFocused, 'a routed-agent attachment-only draft shows Send and the mic without focusing the text field', privateAttachment);
     await p.locator(`[data-chats="${privateWid}"] [data-attrm]`).click(); await sleep(150);
     const privateEmpty = await controls(privateTA);
     ok(!privateEmpty.send && privateEmpty.mic, 'removing the routed-agent attachment returns to the mic', privateEmpty);

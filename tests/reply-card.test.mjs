@@ -114,9 +114,3 @@ test('the Show more / Show less button flips its own words and aria-expanded', (
   ctx.setSummaryOpen(msg, true); assert.deepEqual([label.textContent, attrs['aria-expanded'], det.hidden, cls.has('rsum-open')], ['Show less', 'true', false, true]);
   ctx.setSummaryOpen(msg, false); assert.deepEqual([label.textContent, attrs['aria-expanded'], det.hidden], ['Show more', 'false', true]);
 });
-
-test('the switch is a catalogued, linked, no-op package', () => {
-  const m = JSON.parse(read('web/tweaks/wizard/reply-card/manifest.json')), cat = JSON.parse(read('web/tweaks/catalog.json'));
-  assert.equal(m.id, 'wizard/reply-card'); assert.deepEqual(m.issues, ['humanitylabs-org/wizard-ux#2064']);
-  assert.ok(cat.tweaks.includes('wizard/reply-card')); assert.ok(!cat.defaults.includes('wizard/reply-card'));
-});

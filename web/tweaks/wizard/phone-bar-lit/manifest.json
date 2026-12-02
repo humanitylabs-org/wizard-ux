@@ -8,7 +8,6 @@
     "layout"
   ],
   "area": "phone",
-  "choice": "phone-bar-selected",
   "issues": [
     "humanitylabs-org/wizard-ux#2233"
   ],

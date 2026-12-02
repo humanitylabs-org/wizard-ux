@@ -17,8 +17,9 @@ import { coreClashes, coreSources, cssClashes, tweakCss } from './fixtures/switc
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const read = p => fs.readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const ID = 'wizard/switch-choices', KEY = 'wos.skin-tweaks.v1';
-const BOTTOM = 'wizard/phone-bottom-tabs', PILL = 'wizard/ai-chats-pill-bar', TOP = 'wizard/top-tabs';
-const CAPSULE = 'wizard/phone-bar-capsule', LIT = 'wizard/phone-bar-lit', TG = 'wizard/tg-list-header', ICON = 'wizard/search-icon';
+const BOTTOM = 'wizard/phone-bottom-tabs', PILL = 'wizard/ai-chats-pill-bar';
+// (The other two groups' losers, top tabs, the selected-tab capsule, the TG header and the search icon, were retired on
+// 2 Dec 2026, so one group is left.)
 const catalog = JSON.parse(read('web/tweaks/catalog.json'));
 const manifest = id => JSON.parse(read(`web/tweaks/${id}/manifest.json`));
 
@@ -33,8 +34,8 @@ test('the switch ships off, linked to its issue, in Settings', () => {
 });
 
 // static-rule: a manifest `choice` names a catalog group with two shipped members (an inventory of the groups)
-test('the three groups of the issue, each member naming its group in its manifest', () => {
-  const want = { 'ai-chats-tabs': [BOTTOM, PILL, TOP], 'phone-bar-selected': [CAPSULE, LIT], 'chats-search': [TG, ICON] };
+test('the groups, each member naming its group in its manifest', () => {
+  const want = { 'ai-chats-tabs': [BOTTOM, PILL] };
   assert.deepEqual(Object.keys(catalog.choices), Object.keys(want));
   for (const [g, ids] of Object.entries(want)) {
     assert.ok(catalog.choices[g].name && catalog.choices[g].hint, g + ' has a name and a hint');
@@ -62,8 +63,6 @@ const sameChoice = p => { const [a, b] = p.split(' + '); const g = manifest(a).c
 test('the scan finds the clashes the issue measured (it reads what really decides the screen)', () => {
   const core = coreClashes(coreSources(ROOT)).map(x => x.pair);
   assert.ok(core.includes([BOTTOM, PILL].sort().join(' + ')), 'chats-listpaint.js: botOn loses to !pillOn');
-  const css = cssClashes(tweakCss(ROOT, catalog.tweaks), catalog.tweaks).map(x => x.pair);
-  assert.ok(css.includes([CAPSULE, LIT].sort().join(' + ')), 'phone-bar-lit removes the capsule');
   // And it flags a new one: a core read decided by another switch being off, and a rule set two ways.
   const fresh = coreClashes({ 'x.js': "const A = 'wizard/new-a';\n  const aOn = t.includes(A);\n  const bOn = t.includes('wizard/new-b');\n  const drawA = aOn && !bOn;\n" });
   assert.deepEqual(fresh.map(x => x.pair), ['wizard/new-a + wizard/new-b']);
@@ -102,21 +101,19 @@ async function device(mix, { channel = 'latest' } = {}) {
 const has = (list, ...ids) => ids.every(id => list.includes(id));
 
 test('switch off: nothing changes (both clashing switches load, no groups, no choice on the switches)', async () => {
-  const { E, requested } = await device({ [BOTTOM]: true, [PILL]: true, [CAPSULE]: true, [LIT]: true });
-  assert.ok(has(requested, BOTTOM, PILL, CAPSULE, LIT));
+  const { E, requested } = await device({ [BOTTOM]: true, [PILL]: true });
+  assert.ok(has(requested, BOTTOM, PILL));
   assert.deepEqual(JSON.parse(JSON.stringify(E.choices)), []);
   assert.ok(E.state.tweaks.filter(t => [BOTTOM, PILL].includes(t.id)).every(t => t.on && !t.choice));
 });
 
 test('switch on: one member per group loads; the rows show it; For everyone shows no rows', async () => {
-  const { E, requested } = await device({ [ID]: true, [BOTTOM]: true, [PILL]: true, [CAPSULE]: true, [LIT]: true });
-  assert.equal([BOTTOM, PILL, TOP].filter(id => requested.includes(id)).length, 1, 'one AI chats tabs switch');
-  assert.equal([CAPSULE, LIT].filter(id => requested.includes(id)).length, 1, 'one selected-tab look');
+  const { E, requested } = await device({ [ID]: true, [BOTTOM]: true, [PILL]: true });
+  assert.equal([BOTTOM, PILL].filter(id => requested.includes(id)).length, 1, 'one AI chats tabs switch');
   const rows = Object.fromEntries(E.choices.map(c => [c.id, c]));
-  assert.deepEqual(Object.keys(rows), ['ai-chats-tabs', 'phone-bar-selected', 'chats-search']);
+  assert.deepEqual(Object.keys(rows), ['ai-chats-tabs']);
   assert.ok(requested.includes(rows['ai-chats-tabs'].picked), 'the row shows the one that loads');
-  assert.equal(rows['chats-search'].picked, '', 'Neither');
-  assert.deepEqual([...rows['ai-chats-tabs'].members.map(m => m.id)].sort(), [BOTTOM, PILL, TOP].sort());
+  assert.deepEqual([...rows['ai-chats-tabs'].members.map(m => m.id)].sort(), [BOTTOM, PILL].sort());
   const st = E.state.tweaks.filter(t => t.choice === 'ai-chats-tabs');
   assert.deepEqual([...st.filter(t => t.on).map(t => t.id)], [rows['ai-chats-tabs'].picked]);
   const stable = await device({ [ID]: true, [BOTTOM]: true, [PILL]: true }, { channel: 'stable' });
@@ -126,35 +123,25 @@ test('switch on: one member per group loads; the rows show it; For everyone show
 test('a pick turns it on and every other member off; Neither turns them all off', async () => {
   const { E, requested, events } = await device({ [ID]: true, [PILL]: true });
   await E.choose('ai-chats-tabs', BOTTOM);
-  assert.ok(requested.includes(BOTTOM) && !requested.includes(PILL) && !requested.includes(TOP));
+  assert.ok(requested.includes(BOTTOM) && !requested.includes(PILL));
   assert.equal(E.choices.find(c => c.id === 'ai-chats-tabs').picked, BOTTOM);
   assert.deepEqual(events.filter(([, on]) => on).map(([id]) => id), [BOTTOM], 'one on');
-  assert.ok(has(events.filter(([, on]) => !on).map(([id]) => id), PILL, TOP), 'the others off (shared through look sync)');
+  assert.ok(has(events.filter(([, on]) => !on).map(([id]) => id), PILL), 'the others off (shared through look sync)');
   assert.equal(E.mix[BOTTOM], true); assert.notEqual(E.mix[PILL], true);
   await E.choose('ai-chats-tabs', '');
-  assert.ok(![BOTTOM, PILL, TOP].some(id => requested.includes(id)), 'the standard look');
+  assert.ok(![BOTTOM, PILL].some(id => requested.includes(id)), 'the standard look');
   assert.equal(E.choices.find(c => c.id === 'ai-chats-tabs').picked, '');
   // A chat card's switch (toggle) on a member is a pick too.
-  await E.toggle(LIT); await E.toggle(CAPSULE);
-  assert.ok(requested.includes(CAPSULE) && !requested.includes(LIT));
+  await E.toggle(BOTTOM); await E.toggle(PILL);
+  assert.ok(requested.includes(PILL) && !requested.includes(BOTTOM));
   // Not a member, or the switch off: nothing happens.
   const before = [...requested]; await E.choose('ai-chats-tabs', 'wizard/feature-groups'); assert.deepEqual(requested, before);
 });
 
-test('bundles: Matched Chats never brings a member whose group already has a pick, nor one picked away', async () => {
-  // Alone, the bundle still brings its members (no other member on).
-  const alone = await device({ [ID]: true, 'wizard/matched-chats': true });
-  assert.ok(has(alone.requested, TG, TOP));
-  // The owner's search icon wins over the bundle's TG header.
-  const icon = await device({ [ID]: true, 'wizard/matched-chats': true, [ICON]: true });
-  assert.ok(icon.requested.includes(ICON) && !icon.requested.includes(TG));
-  assert.equal(icon.E.choices.find(c => c.id === 'chats-search').picked, ICON);
-  // Picking Neither in AI chats tabs keeps the bundle's top tabs off.
-  await alone.E.choose('ai-chats-tabs', '');
-  assert.ok(!alone.requested.includes(TOP) && alone.requested.includes('wizard/matched-chats'));
-  // Switch off: the bundle brings TG beside the icon, as today.
-  const off = await device({ 'wizard/matched-chats': true, [ICON]: true });
-  assert.ok(has(off.requested, ICON, TG));
+// static-rule: no bundle wears a member of a pick-one group (experience.js choiceTaken still guards it if one ever does)
+test('bundles: no bundle brings a member of a pick-one group', () => {
+  const grouped = new Set(catalog.tweaks.filter(id => manifest(id).choice));
+  for (const [b, members] of Object.entries(catalog.bundles || {})) for (const m of members) assert.ok(!grouped.has(m), `${b} brings ${m}, a pick-one member`);
 });
 
 // ---- 2, 3: look sync keeps one member on in the shared set ----
@@ -177,6 +164,8 @@ function lookDevice(doc, groups) {
   d.box = () => JSON.parse(box.text); d.puts = () => box.puts;
   return d;
 }
+// Look sync takes the groups it is given: these two are synthetic (the second group's ids no longer ship).
+const TOP = 'wizard/top-tabs', CAPSULE = 'wizard/phone-bar-capsule', LIT = 'wizard/phone-bar-lit';
 const GROUPS = [['ai-chats-tabs', TOP, BOTTOM, PILL], ['phone-bar-selected', CAPSULE, LIT]];
 
 test('a look set with two members on (today\'s boxes): the newest stays, the others are written off once', async () => {

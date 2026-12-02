@@ -87,10 +87,15 @@ window.WizCore.chatsParts.attach = function ({ ch, CHEV_SVG, clip, COG_SVG, draf
     return `<div class="ch-tray">${files.map(f => window.WizAttachChip.html(chipOf(f))).join('')}</div>`;
   }
 
-  /* Mic only while the draft is completely empty. Typed words or a staged attachment (.has-text) swap it for Send;
-   * a voice take already recording in this thread still turns the mic itself into Send (.ch-mic.on). */
+  /* Send shows while there is anything to send (.has-text: typed words or a staged attachment). The mic hides only for
+   * typed words (.has-words): with only pictures or files staged, mic and Send both show, so a voice note can go out with
+   * them (wizard-ux issue 2295). A voice take already recording still turns the mic itself into Send (.ch-mic.on). */
   const hasContent = (text, files = []) => !!String(text || '').trim() || files.some(f => f && (f.id || f.uploading));
-  function syncSend(form, c) { if (form) form.classList.toggle('has-text', hasContent(form.querySelector('textarea')?.value, c?.files || [])); }
+  const hasWords = text => !!String(text || '').trim(); // the thread and channel paints write the same two classes
+  function syncSend(form, c) {
+    if (!form) return; const text = form.querySelector('textarea')?.value;
+    form.classList.toggle('has-text', hasContent(text, c?.files || [])); form.classList.toggle('has-words', hasWords(text));
+  }
   // Repaint only the reply bubble (the textarea, its words and focus stay put).
   function refreshReply(wid) {
     const w = W[wid], form = elOf(wid)?.querySelector('[data-chform]'); if (!w || !form) return;

@@ -442,14 +442,6 @@
       "help": "Desktop: Chats left, Messenger right.",
       "where": "Settings › Appearance › Shell view › Chats + Messenger"
     },
-    "wizard/reply-card": {
-      "help": "Long replies open as one card.",
-      "where": "Settings › Try new features › One reply card"
-    },
-    "wizard/top-tabs": {
-      "help": "Inbox, Sent and Tags tabs on top.",
-      "where": "Settings › Try new features › Chats tabs at the top"
-    },
     "wizard/working-in-sent": {
       "help": "A working chat waits in Sent, not Inbox.",
       "where": "Settings › Try new features › Working chats wait in Sent"
@@ -461,10 +453,6 @@
     "wizard/link-peek": {
       "help": "Desktop: links wait on a card.",
       "where": "Settings › Try new features › Links wait for a tap"
-    },
-    "wizard/inbox-once": {
-      "help": "With tabs on top, Inbox shows once.",
-      "where": "Settings › Try new features › Inbox once"
     },
     "wizard/tags-when-added": {
       "help": "Tags tab once you add a tag.",
@@ -481,10 +469,6 @@
     "wizard/desktop-link-back": {
       "help": "Desktop: ‹ back to the linked-from thread.",
       "where": "Settings › Try new features › Back to the thread you came from"
-    },
-    "wizard/phone-bar-capsule": {
-      "help": "Phone: tab capsule.",
-      "where": "Settings › Try new features › Selected tab capsule"
     },
     "wizard/full-screen-restyle": {
       "help": "Phone.",
@@ -553,10 +537,6 @@
     "wizard/os-check-updates": {
       "help": "Looks for a WizardOS update now.",
       "where": "Settings › Try new features › Check for updates"
-    },
-    "wizard/search-icon": {
-      "help": "Search is an icon.",
-      "where": "Settings › Try new features › Search icon"
     },
     "wizard/feature-groups": {
       "help": "Groups this list by area and app.",
@@ -629,14 +609,6 @@
     "wizard/attention-triage": {
       "help": "Hourly ping, urgent only between.",
       "where": "Settings › Try new features › Inbox: the 3 things that matter now"
-    },
-    "wizard/tg-list-header": {
-      "help": "Catch me up, Archived, search up top.",
-      "where": "Settings › Try new features › Chats header like TG style"
-    },
-    "wizard/filter-menu": {
-      "help": "Sort and Archived move to Filter.",
-      "where": "Settings › Try new features › Sort and Archived in the filter menu"
     },
     "wizard/mark-done-archives": {
       "help": "Archives when nothing else waits; tells the agent.",

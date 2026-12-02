@@ -61,12 +61,3 @@ test('a routed agent (host-profile, container, restricted) never gets the bar, s
 });
 
 // static-rule: the switch is listed in the catalog (off by default), linked to its issue, and its CSS acts only while it is on.
-test('the switch is an off-by-default tweak linked to its issue', () => {
-  const cat = JSON.parse(read('../web/tweaks/catalog.json'));
-  assert.equal(cat.tweaks.filter(id => id === 'wizard/tg-list-header').length, 1);
-  assert.equal(cat.defaults.filter(id => id === 'wizard/tg-list-header').length, 0);
-  const man = JSON.parse(read('../web/tweaks/wizard/tg-list-header/manifest.json'));
-  assert.deepEqual([man.id, man.area, man.issues], ['wizard/tg-list-header', 'chats', ['humanitylabs-org/wizard-ux#2082']]);
-  const unscoped = read('../web/tweaks/wizard/tg-list-header/tweak.css').split('\n').filter(l => l.includes('{') && !l.trim().startsWith('/*') && !l.startsWith('html[data-tweaks~="wizard/tg-list-header"]'));
-  assert.deepEqual(unscoped, []);
-});
