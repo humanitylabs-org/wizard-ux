@@ -10,7 +10,7 @@
 window.WizCore = window.WizCore || {};
 window.WizCore.desktopParts = window.WizCore.desktopParts || {};
 window.WizCore.desktopParts.steps = function ({ $, $$, ago, APP, appOf, APPS, C, canLeave, CHATS, closeWin, desktopHost, desktopVars, dictate, emoOf, esc, focused, focusInside, focusWin, freshDesk, hudClose, hudDock, hudOn, ico, layout, listRows, listWin, LIVE, MOD, mountWin, moveWin, openApp, openChatsList, openThread, OUTBOX, panelBack, panelClose, panelWins, removeWin, render, save, stage, store, syncChatsPane, talk, toast, toggleMono, winEl, winTitle, wsEl, keysV2 = () => false, twin, twinShown }) {
-  let closePalette, closeSettings, closeUsage, LINKS, log, openPalette, openPicker, openSettings, paintUsage, settingsOver, toggleKeys, usageEl; // late-bound: desktop.js declares these after the call, see bindLate
+  let closePalette, closeSettings, closeUsage, LINKS, log, openPalette, openPicker, openSettings, paintUsage, parkSettings, settingsOver, toggleKeys, unparkSettings, usageEl; // late-bound: desktop.js declares these after the call, see bindLate
   // ⌥[ / ⌥]: one step left or right along the bar, no wrapping (Miguel, 27 Oct 2026). Left of desktop 1 is Home;
   // nothing is left of Home and nothing right of the last desktop.
   function stepDesk(dir) {
@@ -289,8 +289,9 @@ window.WizCore.desktopParts.steps = function ({ $, $$, ago, APP, appOf, APPS, C,
     window.WosResources?.back();
     if (!desktopVars.homeOpen || globalThis.WosSkinHost?.panelMode) return;
     // A view with Settings over every page may prepare Chats behind the picker when it mounts.
-    // Keep that modal (and its Look page) open; ordinary Home navigation still closes it.
-    if (desktopVars.settingsModal && !settingsOver()) closeSettings();
+    // Keep that modal (and its Look page) open. Ordinary Home navigation puts the Home panel aside, page and scroll kept,
+    // and going Home shows it again (wizard-ux issue 2307).
+    if (desktopVars.settingsModal && !settingsOver()) parkSettings();
     desktopVars.homeOpen = false; store.set('homeOpen', false); render();
   }
   function goHome() {
@@ -303,7 +304,7 @@ window.WizCore.desktopParts.steps = function ({ $, $$, ago, APP, appOf, APPS, C,
     for (let i = 0; i < 20 && CHATS.closeOverlay(); i++) { /* Close navigation sheets, never the recorder. */ }
     if (globalThis.WosSkinHost?.panelMode && (desktopVars.panel || desktopVars.panelApp)) { panelClose({ paint: false }); panelClose({ paint: false }); } // Home (⌥`) with no desks: the chat and the app slide away (a docked list stays)
     desktopVars.homeOpen = true; store.set('homeOpen', true); render();
-    $('#desktopHome').focus({ preventScroll: true });
+    if (!unparkSettings?.()) $('#desktopHome').focus({ preventScroll: true }); // the Home Settings panel left open here comes back (issue 2307)
   }
   /* Home: moved verbatim to desktop/desktop-home.js (issue 1665). */
   const { homeHtml, paintHome } = window.WizCore.desktopParts.home({ ago, APP, APPS, C, emoOf, esc, ico, LIVE, MOD, OUTBOX });
@@ -391,5 +392,5 @@ window.WizCore.desktopParts.steps = function ({ $, $$, ago, APP, appOf, APPS, C,
    * phone's launcher, search focused; ←↑↓→ move through the grid, ↵ opens, ⌘K widens to 'all'.
    * Opening remembers what had focus; Esc, Back or a click outside puts it back. Nothing is written. */
   const pal = $('#palette'), palCard = $('.pal-card', pal), palIn = $('#palInput'), palList = $('#palList');
-  return { closeCurrent, closeDesktop, goHome, goWs, homeHtml, leaveHome, moveDesk, newDesktop, nextStop, paintBar, paintHome, pal, palCard, palIn, palList, reloadable, reloadCurrent, removeDesktop, stepDesk, stepWin, bindLate: v => { if ('closePalette' in v) closePalette = v.closePalette; if ('closeSettings' in v) closeSettings = v.closeSettings; if ('closeUsage' in v) closeUsage = v.closeUsage; if ('LINKS' in v) LINKS = v.LINKS; if ('log' in v) log = v.log; if ('openPalette' in v) openPalette = v.openPalette; if ('openPicker' in v) openPicker = v.openPicker; if ('openSettings' in v) openSettings = v.openSettings; if ('paintUsage' in v) paintUsage = v.paintUsage; if ('settingsOver' in v) settingsOver = v.settingsOver; if ('toggleKeys' in v) toggleKeys = v.toggleKeys; if ('usageEl' in v) usageEl = v.usageEl; } };
+  return { closeCurrent, closeDesktop, goHome, goWs, homeHtml, leaveHome, moveDesk, newDesktop, nextStop, paintBar, paintHome, pal, palCard, palIn, palList, reloadable, reloadCurrent, removeDesktop, stepDesk, stepWin, bindLate: v => { if ('closePalette' in v) closePalette = v.closePalette; if ('closeSettings' in v) closeSettings = v.closeSettings; if ('closeUsage' in v) closeUsage = v.closeUsage; if ('LINKS' in v) LINKS = v.LINKS; if ('log' in v) log = v.log; if ('openPalette' in v) openPalette = v.openPalette; if ('openPicker' in v) openPicker = v.openPicker; if ('openSettings' in v) openSettings = v.openSettings; if ('paintUsage' in v) paintUsage = v.paintUsage; if ('settingsOver' in v) settingsOver = v.settingsOver; if ('toggleKeys' in v) toggleKeys = v.toggleKeys; if ('parkSettings' in v) parkSettings = v.parkSettings; if ('unparkSettings' in v) unparkSettings = v.unparkSettings; if ('usageEl' in v) usageEl = v.usageEl; } };
 };
