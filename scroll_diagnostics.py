@@ -75,6 +75,24 @@ def _process_exits(v):
     return True
 
 
+REACH_KEYS = {'at', 'why', 'error', 'health', 'network', 'vpn', 'restarts', 'safe'}
+
+
+def _reach(v):
+    # The can't-reach screen's Send a report (wizard-ux#2313): the phone's reach state, numbers and short codes only.
+    if not isinstance(v, dict) or set(v) != REACH_KEYS:
+        return False
+    if type(v['at']) is not int or type(v['health']) is not int or type(v['restarts']) is not int:
+        return False
+    if not -1 <= v['health'] <= 999 or not 0 <= v['restarts'] <= 99:
+        return False
+    if v['why'] not in ('NO_NETWORK', 'TAILSCALE_OFF', 'NOT_ANSWERING', 'CONNECTING'):
+        return False
+    if not (isinstance(v['error'], str) and re.fullmatch(r'[A-Za-z0-9_ .:-]{0,60}', v['error'])):
+        return False
+    return all(isinstance(v[k], bool) for k in ('network', 'vpn', 'safe'))
+
+
 def store(body, root=None):
     if not body or len(body) > LIMIT:
         raise ValueError('size')
@@ -86,7 +104,7 @@ def store(body, root=None):
     # The client never sends page content. Reject accidental additions rather than silently persisting them.
     session_keys = {'id', 'manufacturer', 'model', 'sdk', 'appVersion', 'versionCode', 'oneui',
                     'webviewPackage', 'webviewVersion', 'accessibilityServices', 'processExits', 'batteryExempt',
-                    'hangs'}
+                    'hangs', 'reach'}
     data_keys = {'reason', 'direction', 'result', 'proxy', 'x', 'y', 'deltaX', 'deltaY', 'scrollY', 'rangeY',
                  'maxOverY', 'touch', 'present', 'scrollable', 'actions', 'childCount', 'virtualId', 'count',
                  'action', 'arguments', 'source', 'toolType', 'flags', 'deviceId', 'zeroDeviceId', 'downCount',
@@ -102,6 +120,8 @@ def store(body, root=None):
         raise ValueError('battery exempt')
     if 'hangs' in payload['session'] and not _hangs(payload['session']['hangs']):
         raise ValueError('hangs')
+    if 'reach' in payload['session'] and not _reach(payload['session']['reach']):
+        raise ValueError('reach')
     for event in payload['events']:
         if not isinstance(event, dict) or set(event) - {'seq', 'uptimeMs', 'thread', 'method', 'data', 'callers'}:
             raise ValueError('event fields')

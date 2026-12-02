@@ -25,7 +25,7 @@
     wrong: 'Tailscale is on, but this phone isn’t on your Wizard’s network.',
     quiet: 'Tailscale is on, but your Wizard isn’t answering this phone.',
     unsure: 'Tailscale is on. Checking that this phone is on your Wizard’s network…',
-    wake: 'Check your Wizard is on', wakeBody: 'Make sure the computer running your Wizard is on and awake, with Wizard open. This phone connects by itself.',
+    wake: 'Check your Wizard is on', wakeBody: 'Your Wizard’s computer may be off or asleep. This phone connects by itself as soon as it answers.',
     lead: 'Your Wizard is private. Only your own devices can reach it, through <b>Tailscale</b>, a free app that links them securely.',
     get: 'Get Tailscale', signin: 'Sign in with your Wizard’s account', back: 'Come back here',
     free: 'Free, from Tailscale Inc.', installed: 'Installed.',

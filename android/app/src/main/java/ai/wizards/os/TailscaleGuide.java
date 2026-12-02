@@ -27,7 +27,7 @@ final class TailscaleGuide {
     static final String UNSURE = "Tailscale is on. Checking that this phone is on your Wizard’s network…";
     static final String WAKE = "Check your Wizard is on";
     static final String STUCK = "If your Wizard’s computer is on and awake, Tailscale on this phone may be stuck: open Tailscale and check it’s connected with that account. If it looks stuck, or this phone was removed, turn Tailscale off and on again and log in if it asks.";
-    static final String WAKE_BODY = "Make sure the computer running your Wizard is on and awake, with Wizard open. This phone connects by itself.";
+    static final String WAKE_BODY = "Your Wizard’s computer may be off or asleep. This phone connects by itself as soon as it answers.";
     static final String LEAD = "Your Wizard is private. Only your own devices can reach it, through <b>Tailscale</b>, a free app that links them securely.";
     static final String GET = "Get Tailscale", SIGN_IN = "Sign in with your Wizard’s account", BACK = "Come back here";
     static final String FREE = "Free, from Tailscale Inc.", INSTALLED = "Installed.";

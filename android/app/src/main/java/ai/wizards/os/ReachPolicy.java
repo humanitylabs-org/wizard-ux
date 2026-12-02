@@ -138,6 +138,44 @@ final class ReachPolicy {
         return base + (base.contains("?") ? "&" : "?") + "safe=1";
     }
 
+    /* ---- Wizard-ux issue 2313: the owner never has to leave Wizard to fix Wizard ----
+     * Every look of the can't-reach screen (Connecting, can't reach, the Tailscale guide) carries the same in-app
+     * recovery, in this order: Restart Wizard (always), Open Troubleshooter (while the box's health check answers), Send
+     * a report (always). Words here; ReachActions draws them, MainActivity does the work. */
+
+    static final String RESTART = "Restart Wizard", RESTART_SAFE = "Restart in safe mode";
+    static final String TROUBLESHOOT = "Open Troubleshooter", REPORT = "Send a report";
+    static final String REPORT_SENT = "Report sent to your Wizard.";
+    static final String REPORT_KEPT = "Report saved on this phone. It goes to your Wizard as soon as it answers.";
+    static final String RESTARTING = "Restarting Wizard…", RESTARTING_SAFE = "Restarting Wizard in safe mode…";
+    /** Over the recovery row: what the box's own health check said, so the owner knows which button helps. */
+    static final String BOX_UP = "Your Wizard answers, but its screen didn’t open. Restart Wizard, or let the Troubleshooter fix it.";
+    static final String BOX_QUIET = "Stuck? Restart Wizard, or send a report so it can be fixed.";
+    /** The Troubleshooter's own address on the box (wizard-troubleshooter: self-contained, works with the shell down). */
+    static final String TROUBLESHOOTER_PATH = "/troubleshoot/";
+    /** Connecting shows the recovery row only after this long: a normal slow start never flashes buttons. */
+    static final long RECOVERY_AFTER_MS = 4_000L;
+    /** While the screen is up and the app is in front, the box's health check is asked this often. */
+    static final long HEALTH_POLL_MS = 5_000L;
+
+    /** Open Troubleshooter shows while the box's health check answers 2xx-4xx (the box is up, whatever the shell does). */
+    static boolean offerTroubleshooter(int health) { return boxAnswers(health); }
+
+    /** The first Restart Wizard in an outage restarts normally; the next one (it didn't help) restarts in safe mode. */
+    static boolean restartSafe(int restartsSincePaint) { return restartsSincePaint >= 1; }
+
+    /** The Restart button's label: the next tap is a safe-mode restart once a normal one didn't bring the shell back. */
+    static String restartLabel(int restartsSincePaint) { return restartSafe(restartsSincePaint) ? RESTART_SAFE : RESTART; }
+
+    /** The line over the recovery row for the box's last health answer (-1: none, 0: not asked yet). */
+    static String recoveryLine(int health) { return boxAnswers(health) ? BOX_UP : BOX_QUIET; }
+
+    /** The page's error for a report: the short reason only (net::ERR_..., "Wizard answered 502"), never a URL. */
+    static String reportError(String raw) {
+        String d = detail(raw);
+        return d.matches("[A-Za-z0-9_ .:-]{0,60}") ? d : "other";
+    }
+
     /** The wait before quiet try number `tries` (0 first). */
     static long quietRetryDelay(int tries) {
         return QUIET_RETRY_MS[Math.max(0, Math.min(tries, QUIET_RETRY_MS.length - 1))];

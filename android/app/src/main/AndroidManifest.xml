@@ -145,6 +145,13 @@
             android:taskAffinity="${applicationId}.call"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density"
             android:windowSoftInputMode="adjustResize" />
+        <!-- Open Troubleshooter on the can't-reach screen (wizard-ux issue 2313): the box's Troubleshooter in its own window. -->
+        <activity
+            android:name=".TroubleshooterActivity"
+            android:exported="false"
+            android:label="Troubleshooter"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density"
+            android:windowSoftInputMode="adjustResize" />
         <receiver android:name=".HomeScreenShortcuts$PinConfirmed" android:exported="false" />
         <activity android:name=".photos.PhotosActivity" android:exported="true" android:launchMode="singleTop" android:parentActivityName=".MainActivity">
             <intent-filter>

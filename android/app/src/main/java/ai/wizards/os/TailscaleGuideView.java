@@ -45,6 +45,9 @@ final class TailscaleGuideView {
     private final LinearLayout body;
     private boolean aboutOpen;
     private String shownKey = "";
+    /** The can't-reach screen's in-app recovery row (wizard-ux issue 2313), under the status line; null in Connect. */
+    private ReachActions recovery;
+    private View recoveryAfter;
 
     TailscaleGuideView(Activity a, Palette p, Runnable onOther) {
         this.a = a; this.p = p; this.onOther = onOther;
@@ -71,6 +74,10 @@ final class TailscaleGuideView {
     }
 
     View view() { return scroll; }
+
+    /** The can't-reach screen's recovery row (Restart Wizard, Open Troubleshooter, Send a report): the guide never
+     *  leaves the owner with Tailscale as the only option (wizard-ux issue 2313). */
+    void recovery(ReachActions r) { recovery = r; }
     boolean isShowing() { return scroll.getVisibility() == View.VISIBLE; }
     void hide() { scroll.setVisibility(View.GONE); }
 
@@ -78,6 +85,7 @@ final class TailscaleGuideView {
     void show(String origin, boolean on, Boolean missing, boolean installed) {
         String key = origin + "|" + on + "|" + missing + "|" + installed;
         if (!key.equals(shownKey)) { shownKey = key; build(origin, on, missing, installed); }
+        if (recovery != null) recovery.place(body, recoveryAfter, lp(dp(18)));
         if (!isShowing()) { scroll.setVisibility(View.VISIBLE); scroll.scrollTo(0, 0); scroll.requestApplyInsets(); }
     }
 
@@ -95,6 +103,7 @@ final class TailscaleGuideView {
 
     private void build(String origin, boolean on, Boolean missing, boolean installed) {
         body.removeAllViews();
+        recoveryAfter = null;
         String net = TailscaleGuide.tailnet(origin);
         TailscaleGuide.Step[] steps = TailscaleGuide.steps(on, missing, installed);
 
@@ -114,6 +123,7 @@ final class TailscaleGuideView {
         LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1); sl.leftMargin = dp(10);
         pill.addView(status, sl);
         body.addView(pill, lp(dp(14)));
+        recoveryAfter = pill; // the recovery row goes right under the status line (show places it)
         body.addView(html(TailscaleGuide.LEAD, 15, p.text2), lp(dp(14)));
 
         for (int n = 1; n <= steps.length; n++) {

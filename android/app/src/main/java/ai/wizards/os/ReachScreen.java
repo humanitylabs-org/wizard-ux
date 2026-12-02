@@ -23,7 +23,9 @@ import java.nio.file.Files;
 /**
  * The native "can't reach your Wizard" screen (rules in ReachPolicy). A plain Android view over the WebView, so it
  * shows even while the WebView sits on a connection that never answers (Tailscale off: the black screen).
- * Two looks: Connecting (orb + one line) and Offline (why, what to do, Try again, Open Tailscale).
+ * Two looks: Connecting (orb + one line) and Offline (why, what to do, Try again, Open Tailscale). Every look, the
+ * Tailscale guide included, carries the in-app recovery row (ReachActions, wizard-ux issue 2313): the owner never has to
+ * leave Wizard to fix Wizard.
  */
 final class ReachScreen {
     private static final int BG = Color.rgb(5, 3, 12);
@@ -35,12 +37,16 @@ final class ReachScreen {
     private final TextView title, body, status, detail, retry, tailscale, server;
     private final LinearLayout col;
     private final TailscaleGuideView guide;
+    private final ReachActions actions;
+    private final android.widget.ScrollView scroll;
     private boolean offline;
+    /** Bumped by every Connecting look: the recovery row shows RECOVERY_AFTER_MS into it, if it is still up. */
+    private int connectingSeq;
     private ReachPolicy.Why shown;
     /** The WebView's error for this outage (kept when a network change redraws without one). */
     private String lastError;
 
-    ReachScreen(Activity a, FrameLayout parent, Runnable onRetry, Runnable onTailscale) {
+    ReachScreen(Activity a, FrameLayout parent, Runnable onRetry, Runnable onTailscale, ReachActions.Actions recover) {
         this.a = a;
         view = new FrameLayout(a);
         view.setBackgroundColor(BG);
@@ -50,8 +56,9 @@ final class ReachScreen {
 
         col = new LinearLayout(a);
         col.setOrientation(LinearLayout.VERTICAL);
-        col.setGravity(Gravity.CENTER_HORIZONTAL);
-        col.setPadding(dp(32), 0, dp(32), 0);
+        col.setGravity(Gravity.CENTER);
+        col.setPadding(dp(32), dp(48), dp(32), dp(32));
+        actions = new ReachActions(a, recover);
 
         TextView orb = text(48, VIOLET, false);
         orb.setText("◉");
@@ -72,6 +79,7 @@ final class ReachScreen {
         col.addView(body, lp(dp(10)));
         col.addView(retry, lp(dp(26)));
         col.addView(tailscale, lp(dp(12)));
+        actions.place(col, tailscale, lp(dp(26)));
         // The address it is trying, quiet, with a way to fix a wrong one. Not a peer of Try again: a stuck owner
         // should never read "Change Wizard" as the cure for a box that is merely down (James, 24 Oct 2026).
         server = text(13, INK, false);
@@ -83,13 +91,17 @@ final class ReachScreen {
         col.addView(status, lp(dp(18)));
         col.addView(detail, lp(dp(6)));
         col.addView(server, lp(dp(28)));
-        view.addView(col, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+        // The column scrolls: with the recovery row it can be taller than a small phone's screen.
+        scroll = new android.widget.ScrollView(a);
+        scroll.setFillViewport(true);
+        scroll.addView(col, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        view.addView(scroll, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         // A Wizard on Tailscale: the step-by-step guide instead (TailscaleGuide), in this screen's colours.
         guide = new TailscaleGuideView(a, new TailscaleGuideView.Palette(BG, INK, TailscaleGuideView.withAlpha(INK, 0.78f),
                 TailscaleGuideView.withAlpha(INK, 0.5f), VIOLET, Color.rgb(91, 61, 214), Color.WHITE,
                 TailscaleGuideView.withAlpha(INK, 0.1f), TailscaleGuideView.withAlpha(INK, 0.13f)),
                 () -> a.startActivity(new android.content.Intent(a, ConnectActivity.class)));
+        guide.recovery(actions);
         view.addView(guide.view(), new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         parent.addView(view, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
     }
@@ -104,7 +116,7 @@ final class ReachScreen {
     /** Past the connecting mark with nothing painted yet. Never replaces the offline look. */
     void connecting() {
         if (offline) return;
-        guide.hide(); col.setVisibility(View.VISIBLE);
+        guide.hide(); scroll.setVisibility(View.VISIBLE); actions.place(col, status, lp(dp(22)));
         title.setVisibility(View.GONE);
         body.setVisibility(View.GONE);
         retry.setVisibility(View.GONE);
@@ -113,25 +125,36 @@ final class ReachScreen {
         server.setVisibility(View.GONE);
         status.setVisibility(View.VISIBLE);
         status.setText("Connecting to your Wizard…");
+        // Wizard-ux issue 2313: a start that stays on Connecting gets the recovery row too, a few seconds in (a normal
+        // slow start never flashes buttons). Restart Wizard leads: nothing here is the network's fault yet.
+        actions.restartPrimary(true);
+        final int seq = ++connectingSeq;
+        if (!view.isShown() || !actions.isShowing()) {
+            actions.show(false);
+            view.postDelayed(() -> { if (seq == connectingSeq && !offline && isShowing()) actions.show(true); }, ReachPolicy.RECOVERY_AFTER_MS);
+        }
         view.setVisibility(View.VISIBLE);
     }
 
     void offline(ReachPolicy.Why why, String raw, boolean tailscaleInstalled) {
         // A reason found under another state (e.g. no ts.net name resolves while Tailscale is off) no longer applies.
         if (shown != why) lastError = null;
+        if (!offline) connectingSeq++; // no late Connecting timer
         offline = true;
+        actions.show(true);
+        // The screen's own fix (Try again, Open Tailscale) stays primary unless the box answers (then Restart is the fix).
+        actions.restartPrimary(false);
         shown = why;
         String origin = ai.wizards.os.device.AppState.origin(a);
         if (why != ReachPolicy.Why.NO_NETWORK && TailscaleGuide.applies(origin)) {
             // On a Tailscale address with a network: the guide. NOT_ANSWERING here means Tailscale is on.
-            col.setVisibility(View.GONE);
             if (raw != null) lastError = raw;
             // Tailscale on: a name that doesn't resolve means another network; a hang means the Wizard is off.
-            guide.show(origin, why == ReachPolicy.Why.NOT_ANSWERING, TailscaleGuide.missingFrom(lastError), tailscaleInstalled);
-            view.setVisibility(View.VISIBLE);
+            showGuide(origin, why == ReachPolicy.Why.NOT_ANSWERING, TailscaleGuide.missingFrom(lastError), tailscaleInstalled);
             return;
         }
-        guide.hide(); col.setVisibility(View.VISIBLE);
+        guide.hide(); scroll.setVisibility(View.VISIBLE); actions.place(col, tailscale, lp(dp(26)));
+        if (raw != null) lastError = raw;
         title.setText(ReachPolicy.title(why));
         body.setText(ReachPolicy.body(why));
         title.setVisibility(View.VISIBLE);
@@ -152,6 +175,22 @@ final class ReachScreen {
         view.setVisibility(View.VISIBLE);
     }
 
+    private void showGuide(String origin, boolean on, Boolean missing, boolean installed) {
+        scroll.setVisibility(View.GONE);
+        guide.show(origin, on, missing, installed);
+        view.setVisibility(View.VISIBLE);
+    }
+
+    /** Emulator checks (ReachRecoveryScenario): the guide for a Tailscale address in a given state, as offline() draws
+     *  it (the QA box is on localhost, which never gets the guide), and the recovery row hidden for a before picture. */
+    void guideForQa(String origin, boolean on, Boolean missing, boolean installed) {
+        offline = true;
+        actions.show(true);
+        actions.restartPrimary(false);
+        showGuide(origin, on, missing, installed);
+    }
+    void recoveryRowForQa(boolean on) { actions.show(on); }
+
     /** A retry is under way: keep the explanation up, say it's trying. */
     void trying() {
         if (!offline) return;
@@ -164,10 +203,36 @@ final class ReachScreen {
     }
 
     void hide() {
+        connectingSeq++;
+        actions.clearSaid();
         offline = false;
         lastError = null;
         shown = null;
         view.setVisibility(View.GONE);
+    }
+
+    /* ---------------- in-app recovery (wizard-ux issue 2313) ---------------- */
+
+    /** The box's health check answered `status` (-1: no answer): Open Troubleshooter shows only while it answers. */
+    void health(int status) {
+        actions.health(status);
+        boolean up = ReachPolicy.offerTroubleshooter(status);
+        // A box that answers: Restart Wizard is the one primary button, Try again goes quiet.
+        styleRetry(!up);
+    }
+
+    void restarts(int n) { actions.restarts(n); }
+    void reported(boolean sent) { actions.reported(sent); }
+    /** The WebView's last error for this outage (for Send a report). */
+    String lastError() { return lastError; }
+    int healthForQa() { return actions.healthForQa(); }
+
+    private void styleRetry(boolean primary) {
+        GradientDrawable g = new GradientDrawable();
+        g.setCornerRadius(dp(999));
+        if (primary) g.setColor(Color.rgb(91, 61, 214));
+        else { g.setColor(Color.TRANSPARENT); g.setStroke(dp(1), Color.argb(110, 155, 123, 255)); }
+        retry.setBackground(g);
     }
 
     /* ---------------- the phone's network, as the screen needs it ---------------- */

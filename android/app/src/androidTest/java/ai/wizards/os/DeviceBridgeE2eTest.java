@@ -148,6 +148,14 @@ public class DeviceBridgeE2eTest {
     }
 
     /**
+     * wizard-ux issue 2313 (on for everyone): every look of the can't-reach screen carries in-app recovery (Restart
+     * Wizard, Open Troubleshooter while the box answers, Send a report), and each works without leaving the app.
+     */
+    @Test public void theCantReachScreenFixesWizardInApp() throws Exception {
+        ReachRecoveryScenario.run();
+    }
+
+    /**
      * wizard-ux issue 1830 (on for everyone): a home-screen app window opens on the app's last screen at once with no
      * Connecting, asks the box only whether the app's page changed, and shows an updated app on the next open. Named
      * to run last: it brings Wi-Fi up for its network check.
