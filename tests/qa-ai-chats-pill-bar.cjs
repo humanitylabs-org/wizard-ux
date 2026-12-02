@@ -260,6 +260,11 @@ const fail = [], ok = (c, m, d) => { if (!c) fail.push(m); console.log((c ? 'ok 
         await page.evaluate(() => __wos.onBack()); await nap(1300); const B = await look();
         ok(B.bar && B.pills.find(p => p.sel)?.k === 'inbox', 'Back to the list: the bar is back on Inbox', B.pills);
         ok(!B.wbar, 'Back to the list: no window bar again', B.wbar);
+        // Full screen (the corner-orb layout moves and lifts the +): the bar still hugs it, on its row.
+        await page.evaluate(() => __wos.setFull(__wos.desks[__wos.idx].focus, true)); await nap(1200); const F = await look(); await shot('7-full');
+        const corner = await page.evaluate(() => document.querySelector('.device')?.classList.contains('orb-corner'));
+        ok(corner && F.bar && F.fab && F.fab.l - F.bar.r >= 4 && F.fab.l - F.bar.r <= 12 && Math.abs((F.bar.t + F.bar.b) / 2 - (F.fab.t + F.fab.b) / 2) <= 2, 'full screen (corner orb): the bar still hugs the + on its row', { corner, bar: F.bar, fab: F.fab });
+        await page.evaluate(() => __wos.setFull(__wos.desks[__wos.idx].focus, false)); await nap(900);
         // Switch off live: today's list comes back.
         await page.evaluate(id => window.WosExperience.toggle(id), ID); await nap(1600); const O = await look(); await shot('6-off-again');
         ok(!O.bar && (O.pick || !!process.env.ALSO), 'switch off live: no bar, the title ▾ is back', { bar: O.bar, pick: O.pick });

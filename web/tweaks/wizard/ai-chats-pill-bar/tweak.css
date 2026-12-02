@@ -40,9 +40,10 @@ html[data-tweaks~="wizard/ai-chats-pill-bar"]:not([data-shell="desktop"]) .win.a
 /* The list scrolls its last row clear of the bar; a not-sent pill sits above it. */
 html[data-tweaks~="wizard/ai-chats-pill-bar"]:not([data-shell="desktop"]) .ch-list.ch-pills > .ch-scroll { padding-bottom: 96px; }
 html[data-tweaks~="wizard/ai-chats-pill-bar"]:not([data-shell="desktop"]) .ch-list.ch-pills > .ch-pill { bottom: 80px; left: 16px; transform: none; }
-/* The corner-orb layout lifts the new-chat button: the bar follows it. */
+/* The corner-orb layout (Chats full screen) lifts the new-chat button and moves it to right: corner-r - 5 px: the bar
+ * follows it, 8 px left of its 54 px. */
 html[data-tweaks~="wizard/ai-chats-pill-bar"]:not([data-shell="desktop"]) .device.orb-corner .win.full .ch-list.ch-pills > .ch-pdock { height: calc(var(--safe-b, 0px) + var(--corner-b) + var(--corner-orb) + 94px); }
-html[data-tweaks~="wizard/ai-chats-pill-bar"]:not([data-shell="desktop"]) .device.orb-corner .win.full .ch-list.ch-pills > .ch-pdock > .ch-pbar { bottom: calc(var(--safe-b, 0px) + var(--corner-b) + var(--corner-orb) + 23px); }
+html[data-tweaks~="wizard/ai-chats-pill-bar"]:not([data-shell="desktop"]) .device.orb-corner .win.full .ch-list.ch-pills > .ch-pdock > .ch-pbar { bottom: calc(var(--safe-b, 0px) + var(--corner-b) + var(--corner-orb) + 23px); right: calc(var(--corner-r) + 57px); }
 html[data-tweaks~="wizard/ai-chats-pill-bar"]:not([data-shell="desktop"]) .device.orb-corner .win.full .ch-list.ch-pills > .ch-scroll { padding-bottom: calc(var(--corner-b) + var(--corner-orb) + 104px); }
 /* With wizard/ai-chats too: its top row keeps Catch me up, search and filter (no tabs: they are in the bar). */
 html[data-tweaks~="wizard/ai-chats-pill-bar"]:not([data-shell="desktop"]) .ch-list > .ch-aic-notabs .ch-aic-cu { margin-left: 4px; margin-right: auto; }
