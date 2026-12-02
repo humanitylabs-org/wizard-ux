@@ -60,6 +60,11 @@ public class DeviceBridgeE2eTest {
     }
 
     /** notifications#34 (switch wizard/phone-quiet-push): one quiet line instead of "Ready for app notifications". */
+    /** wizard-ux#2317: the floating orb is never an invisible window that still catches taps. */
+    @Test public void orbIsAlwaysVisiblyDrawnWhileItTakesTouches() throws Exception {
+        ai.wizards.os.everywhere.OrbVisibleScenario.run();
+    }
+
     @Test public void quietPushShowsOneLineInsteadOfTheReadyLine() throws Exception {
         QuietPushScenario.run();
     }

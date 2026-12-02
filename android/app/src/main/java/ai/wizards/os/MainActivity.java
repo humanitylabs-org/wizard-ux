@@ -526,6 +526,8 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
                 downloadsEpoch++; // a new page load revokes every earlier Downloads admission
                 setKeepAwake(false);
                 if (apps != null) apps.onVaultPageStarted();
+                // A new page has no take in it: a take the old page recorded in the WebView is gone (issue 2317).
+                if (!(MainActivity.this instanceof AppSessionActivity)) ai.wizards.os.everywhere.EverywhereService.appPageGone(MainActivity.this, "page load");
             }
 
             @Override
@@ -537,6 +539,7 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
             public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
                 // Never let a renderer crash take the app down: rebuild the WebView and go home.
                 if (view != web) { view.destroy(); return true; } // a page already replaced (wizard-ux issue 2312)
+                if (!(MainActivity.this instanceof AppSessionActivity)) ai.wizards.os.everywhere.EverywhereService.appPageGone(MainActivity.this, "renderer gone");
                 rebuildPage();
                 return true;
             }

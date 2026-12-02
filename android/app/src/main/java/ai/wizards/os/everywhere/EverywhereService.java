@@ -88,7 +88,7 @@ public class EverywhereService extends Service implements EverywhereOutbox.Liste
     static final String KEY_HIDDEN = "hidden";
     /** The app orb's look (skin + colour filter), so the floating orb wears the same one (wizard-os#649). */
     static final String KEY_LOOK = "look";
-    static final String EXTRA_FRONT = "front", EXTRA_KB = "kb", EXTRA_IME_TOP = "imeTop", EXTRA_SURFACE = "surface";
+    static final String EXTRA_FRONT = "front", EXTRA_KB = "kb", EXTRA_IME_TOP = "imeTop", EXTRA_SURFACE = "surface", EXTRA_FRESH = "fresh";
     static final String CH_RUNNING = "everywhere";
     static final String CH_UNSENT = "unsent";
     static final String CH_REPLIES = "replies";
@@ -126,6 +126,16 @@ public class EverywhereService extends Service implements EverywhereOutbox.Liste
     private final Handler main = new Handler(Looper.getMainLooper());
     private WindowManager wm;
     private WebView web;
+    /** The orb's window (wizard-ux issue 2317): a native picture orb with the page's WebView over it, so a WebView
+     *  that draws nothing (stuck alpha, lost renderer or GPU state, a page that never loaded) never leaves an
+     *  invisible window that still catches taps. When the page draws, its own disc covers this one exactly. */
+    private android.widget.FrameLayout orbView;
+    private android.widget.ImageView disc;
+    private Touch touch; // made in onCreate: it reads the touch slop from this (then attached) context
+    /** Did the page draw a frame since the last attach / wake (WebView visual-state callback)? */
+    private volatile boolean frameDrawn;
+    private int drawCheck, rebuildsInARow;
+    static final int DRAW_CHECK_MS = 3000, MAX_REBUILDS = 2, SHOT_TIMEOUT_MS = 2000;
     private boolean pageReady;
     private WindowManager.LayoutParams lp;
     private boolean attached, expanded;
@@ -173,7 +183,9 @@ public class EverywhereService extends Service implements EverywhereOutbox.Liste
         prefs(c).edit().putBoolean(KEY_ENABLED, on).apply();
         if (!on) { c.startService(new Intent(c, EverywhereService.class).setAction(ACTION_STOP)); return ""; }
         if (!overlayAllowed(c)) return "overlay";
-        ensureRunning(c);
+        // Switching it on always builds a new window and page (issue 2317): a broken one is never reused.
+        try { c.startForegroundService(new Intent(c, EverywhereService.class).setAction(ACTION_START).putExtra(EXTRA_FRESH, true)); }
+        catch (Exception e) { Log.w(TAG, "could not start Everywhere: " + e.getMessage()); }
         return "";
     }
 
@@ -236,6 +248,18 @@ public class EverywhereService extends Service implements EverywhereOutbox.Liste
     }
 
     static boolean appRecording() { return appVoice != null; }
+
+    /**
+     * The app's page is gone (renderer died, or a new page load started): a take it was recording in the page went
+     * with it, so its "listen"/"paused" must not outlive it (issue 2317: a stale appVoice made the Settings switch
+     * reuse a broken, invisible orb window until a force stop). A native take (RecorderService) is still live and is
+     * reported again by the new page, so it stays.
+     */
+    public static void appPageGone(Context c, String why) {
+        if (appVoice == null || nativeTake()) return;
+        Log.i(TAG, "app voice " + appVoice + " cleared: the app's page is gone (" + why + ")");
+        appVoiceState(c, "idle", 0);
+    }
     public static boolean appIsRecording() { return appRecording(); }
 
     /** WizardOS reports the skin its own orb wears; the floating orb takes the same look, now and after a restart. */
@@ -247,7 +271,7 @@ public class EverywhereService extends Service implements EverywhereOutbox.Liste
         if (s != null) s.main.post(s::pushLook);
     }
 
-    private void pushLook() { js("E.look(" + prefs(this).getString(KEY_LOOK, EverywherePolicy.DEFAULT_LOOK) + ")"); }
+    private void pushLook() { tintDisc(); js("E.look(" + prefs(this).getString(KEY_LOOK, EverywherePolicy.DEFAULT_LOOK) + ")"); }
 
     /** JSON for Settings. */
     public static String status(Context c) {
@@ -353,6 +377,7 @@ public class EverywhereService extends Service implements EverywhereOutbox.Liste
         ai.wizards.os.badge.UnreadBadges.hold(this, this, true); // foreground service: unread icon badge may poll while backgrounded
         ai.wizards.os.mizel.MeetingEventSync.kick(this); // meeting markers still unsent from an earlier run
         wm = getSystemService(WindowManager.class);
+        touch = new Touch();
         density = getResources().getDisplayMetrics().density;
         size = Math.round(ORB_DP * density);
         ctl = Math.round(CTL_DP * density);
@@ -380,6 +405,7 @@ public class EverywhereService extends Service implements EverywhereOutbox.Liste
         orbAsleep = pageReady ? sleep : null;
         if (sleep) web.onPause(); else web.onResume();
         js("Orb.sleep(" + sleep + ")");
+        if (!sleep) watchDraw("wake");
         Log.i(TAG, "orb " + (sleep ? "asleep" : "awake") + " (attached=" + attached + ", screenOff=" + screenOff + ")");
     }
 
@@ -388,6 +414,11 @@ public class EverywhereService extends Service implements EverywhereOutbox.Liste
         String a = intent == null ? ACTION_START : String.valueOf(intent.getAction());
         if (!startForegroundSafe(micInUse())) { stopSelf(); return START_NOT_STICKY; }
         boolean carrying = appRecording() && overlayAllowed(this);
+        if (ACTION_STOP.equals(a) || (!listening && intent != null && intent.getBooleanExtra(EXTRA_FRESH, false))) {
+            // The Settings switch always takes the window and its page down (issue 2317); a fresh one is built when
+            // the orb shows again, even while an app take keeps this service running.
+            dropWindow(ACTION_STOP.equals(a) ? "switched off" : "switched on");
+        }
         if (ACTION_STOP.equals(a) && !carrying) { shutdown(); return START_NOT_STICKY; }
         if ((!enabled(this) || !overlayAllowed(this)) && !carrying) { shutdown(); return START_NOT_STICKY; }
         if (ACTION_APP_VOICE.equals(a)) onAppVoice();
@@ -460,6 +491,8 @@ public class EverywhereService extends Service implements EverywhereOutbox.Liste
         if (screen != null) screen.close();
         detach();
         if (web != null) { web.destroy(); web = null; }
+        orbView = null; disc = null;
+        main.removeCallbacksAndMessages(null);
         liveService = null;
         super.onDestroy();
     }
@@ -508,33 +541,82 @@ public class EverywhereService extends Service implements EverywhereOutbox.Liste
     }
 
     @SuppressLint({"ClickableViewAccessibility", "SetJavaScriptEnabled", "JavascriptInterface"})
+    private void buildWeb() {
+        web = new WebView(this);
+        web.setBackgroundColor(Color.TRANSPARENT);
+        web.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+        web.setVerticalScrollBarEnabled(false);
+        web.setHorizontalScrollBarEnabled(false);
+        web.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        web.setContentDescription("Wizard Everywhere. Tap to talk, hold for Select text, Translate and Hide, drag to move.");
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setAllowFileAccess(true); // only file:///android_asset/assist/ is served; everything else is blocked
+        s.setBlockNetworkLoads(true);
+        s.setMediaPlaybackRequiresUserGesture(false);
+        web.addJavascriptInterface(new Bridge(), "EverywhereNative");
+        final WebView mine = web;
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
+                if (r.getUrl().toString().startsWith("file:///android_asset/assist/")) return null;
+                return new WebResourceResponse("text/plain", "utf-8", 403, "Blocked", null, new ByteArrayInputStream(new byte[0]));
+            }
+            @Override public void onPageFinished(WebView v, String url) {
+                if (v != web) return;
+                if (!url.startsWith("file:///android_asset/assist/everywhere.html")) return;
+                pageReady = true; place(); pushLook(); lastState = ""; pushState(); orbAsleep = null; syncOrbSleep(); watchDraw("page loaded");
+            }
+            @Override public void onReceivedError(WebView v, WebResourceRequest r, android.webkit.WebResourceError e) {
+                if (v != web || !r.isForMainFrame()) return;
+                Log.w(TAG, "orb page failed to load: " + e.getErrorCode() + " " + e.getDescription());
+                main.post(() -> { if (v == web) rebuildWeb("page failed to load"); });
+            }
+            /** The orb page's renderer died: rebuild the page instead of keeping a dead (blank) one or crashing. */
+            @Override public boolean onRenderProcessGone(WebView v, android.webkit.RenderProcessGoneDetail d) {
+                Log.w(TAG, "orb page renderer gone (crashed=" + d.didCrash() + ")");
+                if (v == mine) main.post(() -> { if (web == mine) rebuildWeb("renderer gone"); else safeDestroy(mine); });
+                return true;
+            }
+        });
+        web.setOnTouchListener(touch);
+        web.loadUrl("file:///android_asset/assist/everywhere.html");
+    }
+
+    /** The native picture orb, at the spot and size the page draws its own disc (#orbDisc: inset 20%). */
+    private void buildWindow() {
+        orbView = new android.widget.FrameLayout(this);
+        orbView.setOnTouchListener(touch); // touches still work while a page is being rebuilt
+        disc = new android.widget.ImageView(this);
+        disc.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+        try (java.io.InputStream in = getAssets().open("assist/robert-thread-orb.png")) {
+            disc.setImageBitmap(android.graphics.BitmapFactory.decodeStream(in));
+        } catch (Exception e) { Log.w(TAG, "picture orb missing: " + e.getMessage()); }
+        disc.setOutlineProvider(new android.view.ViewOutlineProvider() {
+            @Override public void getOutline(View v, android.graphics.Outline o) { o.setOval(0, 0, v.getWidth(), v.getHeight()); }
+        });
+        disc.setClipToOutline(true);
+        disc.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        int d = Math.round(size * 0.6f);
+        orbView.addView(disc, new android.widget.FrameLayout.LayoutParams(d, d, Gravity.CENTER));
+        tintDisc();
+        if (web == null) buildWeb();
+        orbView.addView(web, new android.widget.FrameLayout.LayoutParams(android.widget.FrameLayout.LayoutParams.MATCH_PARENT, android.widget.FrameLayout.LayoutParams.MATCH_PARENT));
+    }
+
+    /** The picture orb wears the skin's orb colour, like the page's disc (same CSS filter, as a colour matrix). */
+    private void tintDisc() {
+        if (disc == null) return;
+        String filter = "none";
+        try { filter = new JSONObject(prefs(this).getString(KEY_LOOK, EverywherePolicy.DEFAULT_LOOK)).optString("filter", "none"); }
+        catch (Exception ignored) { }
+        float[] m = EverywherePolicy.orbFilterMatrix(filter);
+        disc.setColorFilter(m == null ? null : new android.graphics.ColorMatrixColorFilter(m));
+    }
+
     private void attach() {
         if (attached) { pushState(); return; }
-        if (web == null) {
-            web = new WebView(this);
-            web.setBackgroundColor(Color.TRANSPARENT);
-            web.setLayerType(View.LAYER_TYPE_HARDWARE, null);
-            web.setVerticalScrollBarEnabled(false);
-            web.setHorizontalScrollBarEnabled(false);
-            web.setOverScrollMode(View.OVER_SCROLL_NEVER);
-            web.setContentDescription("Wizard Everywhere. Tap to talk, hold for Select text, Translate and Hide, drag to move.");
-            WebSettings s = web.getSettings();
-            s.setJavaScriptEnabled(true);
-            s.setAllowFileAccess(true); // only file:///android_asset/assist/ is served; everything else is blocked
-            s.setBlockNetworkLoads(true);
-            s.setMediaPlaybackRequiresUserGesture(false);
-            web.addJavascriptInterface(new Bridge(), "EverywhereNative");
-            web.setWebViewClient(new WebViewClient() {
-                @Override
-                public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
-                    if (r.getUrl().toString().startsWith("file:///android_asset/assist/")) return null;
-                    return new WebResourceResponse("text/plain", "utf-8", 403, "Blocked", null, new ByteArrayInputStream(new byte[0]));
-                }
-                @Override public void onPageFinished(WebView v, String url) { pageReady = true; place(); pushLook(); lastState = ""; pushState(); orbAsleep = null; syncOrbSleep(); }
-            });
-            web.setOnTouchListener(new Touch());
-            web.loadUrl("file:///android_asset/assist/everywhere.html");
-        }
+        if (orbView == null) buildWindow();
         lp = new WindowManager.LayoutParams(size, size,
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
@@ -544,11 +626,13 @@ public class EverywhereService extends Service implements EverywhereOutbox.Liste
         cx = -1;
         place();
         try {
-            wm.addView(web, lp);
+            overlaysVisible(!shotPending);
+            wm.addView(orbView, lp);
             attached = true;
             lastState = "";
             pushState();
             syncOrbSleep();
+            watchDraw("attach");
         } catch (Exception e) {
             Log.w(TAG, "overlay refused: " + e.getMessage());
         }
@@ -557,10 +641,82 @@ public class EverywhereService extends Service implements EverywhereOutbox.Liste
     private void detach() {
         hideMenu();
         hideControls();
-        if (!attached || web == null) return;
-        try { wm.removeViewImmediate(web); } catch (Exception ignored) { }
+        if (!attached || orbView == null) return;
+        try { wm.removeViewImmediate(orbView); } catch (Exception ignored) { }
         attached = false;
         syncOrbSleep();
+    }
+
+    /** Take the orb's window and page down for good; the next attach builds new ones. */
+    private void dropWindow(String why) {
+        if (orbView == null && web == null) return;
+        Log.i(TAG, "orb window rebuilt from scratch: " + why);
+        detach();
+        WebView w = web;
+        web = null; pageReady = false; orbAsleep = null; lastState = ""; frameDrawn = false; drawCheck++;
+        rebuildsInARow = 0;
+        orbView = null; disc = null;
+        safeDestroy(w);
+    }
+
+    private static void safeDestroy(WebView w) {
+        if (w == null) return;
+        try { if (w.getParent() instanceof android.view.ViewGroup) ((android.view.ViewGroup) w.getParent()).removeView(w); } catch (Exception ignored) { }
+        try { w.destroy(); } catch (Exception ignored) { }
+    }
+
+    /** Replace the page (blank, dead renderer, failed load) and keep the window and its picture orb where they are. */
+    private void rebuildWeb(String why) {
+        WebView old = web;
+        web = null; pageReady = false; orbAsleep = null; lastState = ""; frameDrawn = false;
+        safeDestroy(old);
+        if (orbView == null) { Log.w(TAG, "orb page dropped: " + why); return; }
+        if (rebuildsInARow >= MAX_REBUILDS) {
+            Log.w(TAG, "orb page still not drawing after " + rebuildsInARow + " rebuilds (" + why + "): showing the picture orb");
+            return;
+        }
+        rebuildsInARow++;
+        Log.w(TAG, "orb page rebuilt (" + rebuildsInARow + "/" + MAX_REBUILDS + "): " + why);
+        buildWeb();
+        orbView.addView(web, new android.widget.FrameLayout.LayoutParams(android.widget.FrameLayout.LayoutParams.MATCH_PARENT, android.widget.FrameLayout.LayoutParams.MATCH_PARENT));
+    }
+
+    /**
+     * The guard (issue 2317): a few seconds after every attach, page load and wake, the window that takes touches
+     * must be visible and its page must have drawn a frame. A see-through window is made visible again; a page
+     * that never drew is rebuilt (twice at most, then the picture orb alone). Every check logs what it found.
+     */
+    private void watchDraw(String why) {
+        if (web == null || !attached || orbShouldSleep(attached, screenOff)) return;
+        final int id = ++drawCheck;
+        final WebView w = web;
+        frameDrawn = false;
+        try {
+            w.postVisualStateCallback(id, new WebView.VisualStateCallback() {
+                @Override public void onComplete(long requestId) { if (requestId == id && w == web) frameDrawn = true; }
+            });
+        } catch (Exception e) { Log.w(TAG, "orb frame check refused: " + e.getMessage()); }
+        main.postDelayed(() -> guard(id, why), DRAW_CHECK_MS);
+    }
+
+    private void guard(int id, String why) {
+        if (id != drawCheck || !attached || orbView == null || orbShouldSleep(attached, screenOff)) return;
+        float alpha = orbView.getAlpha();
+        if (!shotPending && (alpha < 1f || (web != null && web.getAlpha() < 1f))) {
+            Log.w(TAG, "orb window was see-through while taking touches (alpha=" + alpha + "): shown again");
+            overlaysVisible(true);
+        }
+        final boolean drawn = frameDrawn, ready = pageReady;
+        String wv = "?";
+        try { android.content.pm.PackageInfo pi = WebView.getCurrentWebViewPackage(); if (pi != null) wv = pi.packageName + " " + pi.versionName; }
+        catch (Exception ignored) { }
+        final String line = "orb check after " + why + ": webview=" + wv + " pageReady=" + ready + " frameDrawn=" + drawn
+                + " alpha=" + orbView.getAlpha() + " disc=" + (disc != null && disc.isShown());
+        if (web != null && ready) web.evaluateJavascript("String(window.Orb && Orb.webgl)", v -> Log.i(TAG, line + " webgl=" + v));
+        else Log.i(TAG, line);
+        if (ready && drawn) { rebuildsInARow = 0; return; }
+        rebuildWeb(!ready ? "page not ready " + DRAW_CHECK_MS + " ms after " + why : "no frame drawn " + DRAW_CHECK_MS + " ms after " + why);
+        if (web != null) watchDraw("rebuild");
     }
 
     private Point screen() {
@@ -613,7 +769,7 @@ public class EverywhereService extends Service implements EverywhereOutbox.Liste
         }
         lp.width = w; lp.height = w; lp.x = wx; lp.y = wy;
         if (keyboardOpen && !expanded) Log.i(TAG, "placed over keyboard y=" + wy + " bottom=" + (wy + w) + " screenBottom=" + (wy + w + screenOffsetY()) + " imeTop=" + imeTop);
-        if (attached) try { wm.updateViewLayout(web, lp); } catch (Exception ignored) { }
+        if (attached) try { wm.updateViewLayout(orbView, lp); } catch (Exception ignored) { }
         js("E.layout({ox:" + px(size / 2) + ",oy:" + px(size / 2) + "})");
         placeControls();
     }
@@ -725,7 +881,8 @@ public class EverywhereService extends Service implements EverywhereOutbox.Liste
 
     /** Screenshots: the orb and its buttons step out of the picture. */
     private void overlaysVisible(boolean on) {
-        if (web != null) web.setAlpha(on ? 1f : 0f);
+        if (orbView != null) orbView.setAlpha(on ? 1f : 0f);
+        if (web != null) web.setAlpha(1f); // the window hides as a whole; the page itself is never left see-through
         for (int i = 0; i < 3; i++) if (ctlShown[i] && ctlView[i] != null) ctlView[i].setAlpha(on ? 1f : 0f);
     }
 
@@ -733,9 +890,9 @@ public class EverywhereService extends Service implements EverywhereOutbox.Liste
 
     /** How far below lp.y the window really lands on screen (status bar inset), learned from the live window. */
     private int screenOffsetY() {
-        if (attached && web != null && web.isAttachedToWindow()) {
+        if (attached && orbView != null && orbView.isAttachedToWindow()) {
             int[] loc = new int[2];
-            web.getLocationOnScreen(loc);
+            orbView.getLocationOnScreen(loc);
             int off = loc[1] - lp.y;
             if (off >= 0 && off < screen().y / 4) learnedOffY = off;
         }
@@ -762,13 +919,13 @@ public class EverywhereService extends Service implements EverywhereOutbox.Liste
      * carries outside WizardOS, so a screen timeout can't cut the take short or lock the phone (0.5.1; carry 0.8.6).
      */
     private void syncAwake() {
-        if (lp == null || web == null) return;
+        if (lp == null || orbView == null) return;
         boolean on = listening || carrying();
         if (on != ((lp.flags & WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) != 0)) Log.i(TAG, "keep screen on " + on);
         int f = on ? (lp.flags | WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) : (lp.flags & ~WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if (f == lp.flags) return;
         lp.flags = f;
-        try { if (attached) wm.updateViewLayout(web, lp); } catch (RuntimeException ignored) { }
+        try { if (attached) wm.updateViewLayout(orbView, lp); } catch (RuntimeException ignored) { }
     }
 
     private void pushState() {
@@ -834,7 +991,7 @@ public class EverywhereService extends Service implements EverywhereOutbox.Liste
                     cx = p[0] + size / 2; cy = p[1] + size / 2;
                     if (expanded) { setExpanded(false); }
                     lp.x = p[0]; lp.y = p[1];
-                    if (attached) try { wm.updateViewLayout(web, lp); } catch (Exception ignored) { }
+                    if (attached) try { wm.updateViewLayout(orbView, lp); } catch (Exception ignored) { }
                     return true;
                 }
                 case MotionEvent.ACTION_UP: {
@@ -1028,6 +1185,24 @@ public class EverywhereService extends Service implements EverywhereOutbox.Liste
         }, 180);
     }
 
+    /* ------------------------------------------------------------------ QA (emulator test OrbVisibleScenario, issue 2317) */
+
+    static EverywhereService qaLive() { return liveService; }
+    /** A left-over app take with nothing behind it, as a crashed or reloaded app page leaves it. */
+    static void qaSetAppVoice(String state) { appVoice = state; }
+    static void qaOutsideTheApp() { appInFront = false; surfaceInFront = false; keyboardOpen = false; }
+    View qaWindow() { return orbView; }
+    WebView qaPage() { return web; }
+    boolean qaAttached() { return attached; }
+    boolean qaPageReady() { return pageReady; }
+    boolean qaFrameDrawn() { return frameDrawn; }
+    boolean qaShotPending() { return shotPending; }
+    /** Screen off and on again, as the screen-off broadcast does. */
+    void qaScreen(boolean off) { screenOff = off; syncOrbSleep(); }
+    /** A screenshot whose answer never comes (the accessibility service died mid-capture). */
+    void qaCaptureNeverAnswers() { captureHidden(cb -> { }); }
+    void qaPageJs(String code) { js(code); }
+
     /** The page's buttons (Cancel · Pause · Screen). Called on a binder thread. */
     private final class Bridge {
         @JavascriptInterface public void cancel() { main.post(() -> { if (carrying()) remote("cancel"); else cancelByUser(); }); }
@@ -1073,6 +1248,7 @@ public class EverywhereService extends Service implements EverywhereOutbox.Liste
 
     private void start(boolean dictate) {
         if (listening || processing()) return;
+        dropShot();
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             Toast.makeText(this, "Open WizardOS once and allow the microphone", Toast.LENGTH_LONG).show();
             try { openApp(this, MainActivity.ACTION_SETTINGS, 4).send(); } catch (PendingIntent.CanceledException ignored) { }
@@ -1213,21 +1389,57 @@ public class EverywhereService extends Service implements EverywhereOutbox.Liste
             try { openApp(this, MainActivity.ACTION_ACCESSIBILITY, 6).send(); } catch (PendingIntent.CanceledException ignored) { }
             return;
         }
+        captureHidden(cb -> k.screenshot(cb::done));
+    }
+
+    /** One capture: what the screen holds without the orb on it. {@link #captureHidden} answers it at most once. */
+    interface Capture { void take(ShotDone cb); }
+    interface ShotDone { void done(byte[] png); }
+    private int shotToken;
+
+    /**
+     * The orb and its buttons step out of the picture for one capture and always come back: on the answer, or after
+     * {@link #SHOT_TIMEOUT_MS} when none comes (issue 2317: an accessibility service that died mid-capture left
+     * the orb at alpha 0 and shotPending set, so it stayed invisible and no screenshot could be taken again).
+     */
+    void captureHidden(Capture cap) {
+        final int token = ++shotToken;
         overlaysVisible(false);
         shotPending = true;
-        main.postDelayed(() -> k.screenshot(png -> main.post(() -> {
-            shotPending = false;
-            overlaysVisible(true);
-            if (!listening) return;
-            if (png == null || png.length == 0) { Log.w(TAG, "screenshot empty"); toast("This screen blocked capture"); }
-            else {
-                shots.add(png);
-                Log.i(TAG, "screenshot attached " + shots.size() + " bytes=" + png.length);
-                toast("Screenshot attached (" + shots.size() + "/" + MAX_SHOTS + ")");
-            }
-            pushState();
-            if (finishAfterShot) { finishAfterShot = false; finish(); }
-        })), 160);
+        main.postDelayed(() -> {
+            if (token != shotToken || !shotPending) return;
+            Log.w(TAG, "screenshot: no answer in " + SHOT_TIMEOUT_MS + " ms, orb shown again");
+            shotDone(token, null, true);
+        }, SHOT_TIMEOUT_MS);
+        main.postDelayed(() -> {
+            if (token != shotToken) return;
+            try { cap.take(png -> main.post(() -> shotDone(token, png, false))); }
+            catch (RuntimeException e) { Log.w(TAG, "screenshot failed: " + e.getMessage()); shotDone(token, null, false); }
+        }, 160);
+    }
+
+    private void shotDone(int token, byte[] png, boolean timedOut) {
+        if (token != shotToken || !shotPending) { if (!timedOut) Log.i(TAG, "screenshot answered too late: ignored"); return; }
+        shotPending = false;
+        overlaysVisible(true);
+        if (!listening) return;
+        if (timedOut) toast("The screenshot didn’t come through");
+        else if (png == null || png.length == 0) { Log.w(TAG, "screenshot empty"); toast("This screen blocked capture"); }
+        else {
+            shots.add(png);
+            Log.i(TAG, "screenshot attached " + shots.size() + " bytes=" + png.length);
+            toast("Screenshot attached (" + shots.size() + "/" + MAX_SHOTS + ")");
+        }
+        pushState();
+        if (finishAfterShot) { finishAfterShot = false; finish(); }
+    }
+
+    /** A capture in flight is dropped (take cancelled or a new one started): the orb is shown again at once. */
+    private void dropShot() {
+        if (!shotPending) return;
+        shotToken++;
+        shotPending = false;
+        overlaysVisible(true);
     }
 
     private void finish() {
@@ -1280,6 +1492,7 @@ public class EverywhereService extends Service implements EverywhereOutbox.Liste
     }
 
     private void discard() {
+        dropShot();
         listening = false; paused = false; dictating = false; finishAfterShot = false; micLost = false;
         main.removeCallbacks(meter);
         main.removeCallbacks(qaAutoFinish);
