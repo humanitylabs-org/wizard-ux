@@ -439,7 +439,7 @@
       "status": "not-exercised",
       "source": "web/core/action-cards.js",
       "kind": "write",
-      "note": "Action buttons (wizard-ux issue 1973, switch wizard/reply-actions, off): GET the thread's saved outcomes and POST an owner tap, only while both reply switches are on and a reply has a button with an app action; none of the proof flows has one. Refused and collected, never answered, if a flow reaches it. tests/reply-actions.test.mjs and tests/qa-reply-button-actions.cjs cover it against a fake box."
+      "note": "Action buttons (wizard-ux issue 1973, on for everyone): GET the thread's saved outcomes and POST an owner tap, only when a reply has a button with an app action; none of the proof flows has one. Refused and collected, never answered, if a flow reaches it. tests/reply-actions.test.mjs and tests/qa-reply-button-actions.cjs cover it against a fake box."
     },
     "/wizard/v1/route": {
       "status": "not-exercised",

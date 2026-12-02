@@ -184,7 +184,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Archive stays archived**: Back on your send or an agent post.
 - **Big phone bar icons**: Phone.
 - **Bottom app bar on desktop**: Apps bar at the bottom on any width.
-- **Buttons that tick things off in apps**: Reply buttons tick off app steps; a failure shows Retry.
 - **Calm offline card**: The offline card: one dotted path, one next step, Check again.
 - **Centred top dock**: Desktop: dock top centre.
 - **Chat tabs at the bottom**: Phone.
@@ -245,6 +244,7 @@ Switches that are ordinary settings or views, not tester switches:
 
 No longer switches (owners and old chats may still name them):
 - **Mark done finishes it**: on for everyone: archives when nothing else waits; tells the agent.
+- **Buttons that tick things off in apps**: on for everyone: a reply button can tick a step in an app, no agent reply.
 - **Automatic chat tags**: on for everyone: chats tagged by topic; a channel's What goes here… edits it.
 - **Slim chat rows**: on for everyone.
 - **Catch me up clears Sent**: on for everyone, any age.

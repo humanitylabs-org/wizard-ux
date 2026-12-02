@@ -554,10 +554,6 @@
       "help": "New installs start private with Tinfoil.",
       "where": "Settings › Try new features › Private first setup"
     },
-    "wizard/reply-actions": {
-      "help": "Reply buttons tick off app steps; a failure shows Retry.",
-      "where": "Settings › Try new features › Buttons that tick things off in apps"
-    },
     "wizard/smart-inbox": {
       "help": "Inbox: only what blocks you.",
       "where": "Settings › Try new features › Smart inbox: only what needs you"
@@ -797,6 +793,7 @@
   },
   "retired": {
     "Mark done finishes it": "on for everyone: archives when nothing else waits; tells the agent.",
+    "Buttons that tick things off in apps": "on for everyone: a reply button can tick a step in an app, no agent reply.",
     "Automatic chat tags": "on for everyone: chats tagged by topic; a channel's What goes here… edits it.",
     "Slim chat rows": "on for everyone.",
     "Catch me up clears Sent": "on for everyone, any age.",
