@@ -241,10 +241,10 @@ Switches that are ordinary settings or views, not tester switches:
 - **Different shell view - AI apps**: AI apps view: chats left (folds to a rail), chat centred, apps right. Where: desktop: Settings › Appearance › Shell view › AI apps (Desks is the other choice). (desktop only).
 - **Apps can borrow the meeting mic**: Apps use the mic while a meeting records. Where: Settings › Try new features › Apps can borrow the meeting mic.
 - **Back to the thread you came from**: Desktop: ‹ back to the linked-from thread. Where: Settings › Try new features › Back to the thread you came from.
-- **Mark done finishes it**: Archives when nothing else waits; tells the agent. Where: Settings › Try new features › Mark done finishes it.
 - **Open the holding app**: Update banner opens it. Where: Settings › Try new features › Open the holding app.
 
 No longer switches (owners and old chats may still name them):
+- **Mark done finishes it**: on for everyone: archives when nothing else waits; tells the agent.
 - **Automatic chat tags**: on for everyone: chats tagged by topic; a channel's What goes here… edits it.
 - **Slim chat rows**: on for everyone.
 - **Catch me up clears Sent**: on for everyone, any age.

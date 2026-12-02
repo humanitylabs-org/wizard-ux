@@ -1,14 +1,13 @@
 'use strict';
 // wizard-ux issue 2183 in a real browser, disposable synthetic box only (same fixture as tests/qa-attention-votes.cjs):
-// the attention vote is a chip at the left end of the thread's actions row, and with wizard/mark-done-archives on the
-// row's Mark done takes Archive's place (and always archives). Phone 412x915, Classic and AI apps desktop 1280x900,
+// the attention vote is a chip at the left end of the thread's actions row, and (for everyone since wizard-ux issue
+// 2166 removed wizard/mark-done-archives) the row's Mark done takes Archive's place (and always archives). Phone 412x915, Classic and AI apps desktop 1280x900,
 // Nebula, Obsidian light and Signal, Smart inbox on. QA_MIX picks the switches:
-//   all (default): attention-votes + mark-done-archives. Inbox: [Didn't need me] ... [Snooze] [Archive]; needs you:
+//   all (default): attention-votes. Inbox: [Didn't need me] ... [Snooze] [Archive]; needs you:
 //     [Didn't need me] ... [Snooze] [Mark done] (no Archive); Sent with a Your call: [Should've notified me] ... [Snooze]
 //     [Mark done]; one row, no wrap, no sideways scroll, Snooze icon-only on the phone; the chip turns into the accent
 //     Moved to Sent / Moved to Inbox and back; no line of its own; Mark done archives (also with a second ask waiting).
 //   votes-off: no chip, the row as before (Snooze · Mark done for an ask, since Mark done archives).
-//   mda-off: the chip, and Archive stays beside Mark done (three buttons).
 //   header: wizard/header-actions on too: the row under the reply holds only the chip (and Mark done).
 //   none: both off: the row is exactly as on main (Mark done · Snooze · Archive), no chip.
 const assert = require('node:assert/strict');
@@ -17,7 +16,7 @@ const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const repo = path.resolve(__dirname, '..'), origin = process.env.QA_ORIGIN || 'https://vote-chip-2183.test', prefix = '/wizard-os-home/';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'vote-chip-evidence');
-const SHELLS = (process.env.QA_SHELLS || 'phone,classic,aiapps').split(','), SKINS = (process.env.QA_SKINS || 'nebula,obsidian-light,signal').split(','), MIX = process.env.QA_MIX || 'all', SW = !['votes-off', 'none'].includes(MIX), MDA = !['mda-off', 'none'].includes(MIX), HEAD = MIX === 'header', ID = 'wizard/attention-votes', VOTES = new Map(); // thread -> Map(turn -> vote), shared by every device of a case
+const SHELLS = (process.env.QA_SHELLS || 'phone,classic,aiapps').split(','), SKINS = (process.env.QA_SKINS || 'nebula,obsidian-light,signal').split(','), MIX = process.env.QA_MIX || 'all', SW = !['votes-off', 'none'].includes(MIX), HEAD = MIX === 'header', ID = 'wizard/attention-votes', VOTES = new Map(); // thread -> Map(turn -> vote), shared by every device of a case
 fs.mkdirSync(out, { recursive: true });
 const now = Date.now(), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms)), M = 60e3, D = 864e5;
 const REC = 'inbox_' + 'b'.repeat(24), TODAY = new Date(now).toISOString().slice(0, 10);
@@ -61,7 +60,7 @@ const report = { origin, web, mix: MIX, phoneWidth: PHONE_W, cases: [] }, EVENTS
       const context = await browser.newContext({ viewport: phone ? { width: PHONE_W, height: 915 } : { width: 1280, height: 900 }, isMobile: phone, hasTouch: phone, serviceWorkers: 'block', ...(phone ? { userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' } : {}) });
       try {
         await context.routeWebSocket('**/*', w => w.close());
-        const mix = { 'wizard/smart-inbox': true, ...(SW ? { [ID]: true } : {}), ...(MDA ? { 'wizard/mark-done-archives': true } : {}), ...(HEAD ? { 'wizard/header-actions': true } : {}) };
+        const mix = { 'wizard/smart-inbox': true, ...(SW ? { [ID]: true } : {}), ...(HEAD ? { 'wizard/header-actions': true } : {}) };
         await context.addInitScript(({ shell, skin, mix }) => {
           if (window !== top) return;
           if (sessionStorage.getItem('qaBoot')) return; sessionStorage.setItem('qaBoot', '1');
@@ -194,8 +193,8 @@ const report = { origin, web, mix: MIX, phoneWidth: PHONE_W, cases: [] }, EVENTS
           assert.equal(chip(a).text, 'Didn’t need me'); assert.ok(iconOk(chip(a), /ic-off/), 'crossed-out bell ' + chip(a).icon);
           assert.equal(chip(d).text, 'Should’ve notified me'); assert.ok(iconOk(chip(d), /ic-on/), 'ringing bell ' + chip(d).icon);
           assert.equal(chip(c3).text, 'Should’ve notified me');
-          assert.deepEqual(b.order, HEAD ? ['chip', 'markdone'] : MDA ? ['chip', 'snooze', 'markdone'] : ['chip', 'markdone', 'snooze', 'done'], 'needs-you row ' + JSON.stringify(b.order));
-          assert.deepEqual(c3.order, HEAD ? ['chip', 'markdone'] : MDA ? ['chip', 'snooze', 'markdone'] : ['chip', 'markdone', 'snooze', 'done'], 'Sent Your call row ' + JSON.stringify(c3.order));
+          assert.deepEqual(b.order, HEAD ? ['chip', 'markdone'] : ['chip', 'snooze', 'markdone'], 'needs-you row ' + JSON.stringify(b.order));
+          assert.deepEqual(c3.order, HEAD ? ['chip', 'markdone'] : ['chip', 'snooze', 'markdone'], 'Sent Your call row ' + JSON.stringify(c3.order));
           for (const r of [a, b, c3, d]) {
             const k = chip(r); assert.equal(r.kids[0].k, 'chip', 'the chip is at the left end');
             assert.ok(!(k.cut && k.icon), 'the chip never cuts its words while its icon shows ' + JSON.stringify(k));
@@ -209,9 +208,7 @@ const report = { origin, web, mix: MIX, phoneWidth: PHONE_W, cases: [] }, EVENTS
             if (phone && !HEAD) assert.ok(gap(r.kids.slice(1)).every(g => g >= 6), 'at least 6 px between the right-hand buttons ' + JSON.stringify(gap(r.kids)));
           }
           if (phone) entry.longest = { chip: chip(c3).w, row: c3.rowW, icon: chip(c3).icon, gaps: gap(c3.kids) };
-          // Three buttons beside the chip on a phone (mark-done-archives off): the chip's icon goes before its words clip.
-          if (phone && !MDA && !HEAD) { entry.fourButtons = { icon: chip(c3).icon, text: chip(c3).text, w: chip(c3).w }; assert.equal(chip(c3).icon, '', 'the chip drops its icon first ' + JSON.stringify(entry.fourButtons)); }
-          else if (!phone || PHONE_W >= 412) assert.match(chip(c3).icon, /ic-on/, 'room for the icon');
+          if (!phone || PHONE_W >= 412) assert.match(chip(c3).icon, /ic-on/, 'room for the icon');
           if (phone) entry.chipFit = Object.fromEntries(Object.entries({ inbox: a, needs: b, sentCheck: c3, sent: d }).map(([n, r]) => [n, { w: chip(r).w, icon: !!chip(r).icon, cut: chip(r).cut }]));
           // The tap: accent Moved to Sent, a second tap back; Snooze / Archive unchanged by it.
           await open('qa-urgent', 'plumber can come'); await tapChip();
@@ -230,13 +227,13 @@ const report = { origin, web, mix: MIX, phoneWidth: PHONE_W, cases: [] }, EVENTS
         } else {
           for (const r of [a, b, c3, d]) assert.ok(!r.order.includes('chip') && r.chips === 0, 'switch off: no chip');
           assert.deepEqual(a.order, HEAD ? [] : ['snooze', 'done']);
-          assert.deepEqual(b.order, MDA ? ['snooze', 'markdone'] : ['markdone', 'snooze', 'done'], 'needs-you row ' + JSON.stringify(b.order));
+          assert.deepEqual(b.order, ['snooze', 'markdone'], 'needs-you row ' + JSON.stringify(b.order));
           if (!phone) { const sz = a.kids.find(x => x.k === 'snooze'); assert.equal(sz.text, 'Snooze'); }
           const sz = b.kids.find(x => x.k === 'snooze'); assert.equal(sz.text, 'Snooze', 'votes off: Snooze keeps its label everywhere');
         }
         if (HEAD) assert.deepEqual([...new Set(a.header)].sort(), ['done', 'snooze'], 'header holds Snooze and Archive ' + JSON.stringify(a.header));
         // Mark done from the row: the ask is recorded done and the thread ends archived, also with a second ask waiting.
-        if (MDA) {
+        {
           for (const [sid, words] of [['qa-two', 'Two desk layouts are ready'], ['qa-needs', 'Tuesday 10:00 or Thursday 16:00']]) {
             await open(sid, words); const before = EVENTS.length;
             await page.locator('.ch-thread .ch-tacts .ch-tact-md').filter({ visible: true }).first().click(); await nap(1500);
@@ -245,10 +242,6 @@ const report = { origin, web, mix: MIX, phoneWidth: PHONE_W, cases: [] }, EVENTS
             assert.equal(st.archived, true, sid + ': Mark done archived it ' + JSON.stringify(entry['markdone_' + sid]));
             assert.equal(EVENTS.length - before, 1, sid + ': the ask recorded done once');
           }
-        } else {
-          await open('qa-two', 'Two desk layouts are ready'); await page.locator('.ch-thread .ch-tacts .ch-tact-md').filter({ visible: true }).first().click(); await nap(1200);
-          entry.markdoneOff = await page.evaluate(() => { const s = (window.WizLive?.sessions || []).find(x => x.id === 'qa-two') || {}; return { archived: !!s.archived }; });
-          assert.equal(entry.markdoneOff.archived, false, 'mark-done-archives off: Mark done only clears');
         }
         assert.equal(entry.errors.length, 0, 'browser errors: ' + entry.errors.join('; '));
         assert.equal(entry.refused.filter(x => x.reason === 'unexpected-write').length, 0, 'unexpected writes: ' + JSON.stringify(entry.refused));
