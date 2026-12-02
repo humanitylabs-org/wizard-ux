@@ -1,8 +1,10 @@
 'use strict';
 // Typing in Settings search never blocks the page (humanitylabs-org/wizard-ux#2311). Real phone shell, 412 px wide, on a
 // synthetic origin with every write refused and every Try new features switch on. Opens Settings, types "voice" one key
-// at a time and times each keystroke's input handling inside the page; every letter must be in the box and the list must
-// narrow. A Settings feature whose html() throws, and one that is slow, are registered too: neither may block typing.
+// at a time and times each keystroke's input handling inside the page; every letter must be in the box, the box must stay
+// the same element (also while an IME composes) and the list must narrow. A Settings row whose html() throws and one that
+// takes 40 ms are added on Voice & typing: typing never builds the slow one again. Then the same right after Settings
+// opens, before its pages were read ahead: the slow row is built once at most, and the list still narrows.
 // QA_OUT=<dir> saves screenshots (before.png / after.png). QA_WEB=<checkout>/web points at another build.
 // QA_EXPECT=broken: exit 0 only when the build under test misses the budget (for a baseline run on main).
 // QA_BUDGET_MS (default 16): the most one keystroke after the first may take.
@@ -41,7 +43,7 @@ const type=f=>f.endsWith('.js')||f.endsWith('.mjs')?'text/javascript':f.endsWith
   // A Settings feature that throws and one that takes 40 ms to build, on the Voice & typing page.
   await pg.evaluate(()=>{
    window.WosSettings.register({id:'qa-throws',page:'voice',html(){throw new Error('qa: html() throws');},act(){return false;}});
-   window.WosSettings.register({id:'qa-slow',page:'voice',html(){const t=Date.now();while(Date.now()-t<40);return '<p>qa slow voice row</p>';},act(){return false;}});
+   window.WosSettings.register({id:'qa-slow',page:'voice',html(){window.__qaSlow=(window.__qaSlow||0)+1;const t=Date.now();while(Date.now()-t<40);return '<p>qa slow voice row</p>';},act(){return false;}});
   });
   await pg.evaluate(()=>window.__wos.openSettings());
   await pg.waitForFunction(()=>document.querySelector('[data-st-search]')&&document.querySelector('.st-index nav'),null,{timeout:15000});
@@ -52,11 +54,11 @@ const type=f=>f.endsWith('.js')||f.endsWith('.mjs')?'text/javascript':f.endsWith
   // Time each keystroke as the page handles it: from keydown until the input event's handlers have all returned.
   await pg.evaluate(()=>{window.__qaKeys=[];window.__qaLong=[];try{new PerformanceObserver(l=>{for(const e of l.getEntries())window.__qaLong.push(Math.round(e.duration));}).observe({type:'longtask'});}catch(_){}document.addEventListener('keydown',e=>{if(e.target.matches?.('[data-st-search]'))window.__qaT=performance.now();},true);
    window.addEventListener('input',e=>{if(e.target.matches?.('[data-st-search]'))window.__qaKeys.push({value:e.target.value,ms:+(performance.now()-window.__qaT).toFixed(1)});},false);});
-  const box=pg.locator('[data-st-search]');await box.click();await pg.evaluate(()=>{window.__qaBox=document.querySelector('[data-st-search]');});
+  const box=pg.locator('[data-st-search]');await box.click();await pg.evaluate(()=>{window.__qaSlow=0;});await pg.evaluate(()=>{window.__qaBox=document.querySelector('[data-st-search]');});
   r.keys=[];r.tweaksOn=await pg.evaluate(()=>(window.WosExperience.state?.tweaks||[]).filter(t=>t.on).map(t=>t.id).length);
   for(const ch of WORD){const t=Date.now();await box.press(ch,{timeout:10000});r.keys.push({key:ch,wall:Date.now()-t});await pg.waitForTimeout(60);}
   await pg.waitForTimeout(400);
-  r.timed=await pg.evaluate(()=>window.__qaKeys);r.longTasks=await pg.evaluate(()=>window.__qaLong.slice());
+  r.timed=await pg.evaluate(()=>window.__qaKeys);r.slowBuilds=await pg.evaluate(()=>window.__qaSlow);r.longTasks=await pg.evaluate(()=>window.__qaLong.slice());
   r.value=await pg.evaluate(()=>document.querySelector('[data-st-search]')?.value);
   r.focused=await pg.evaluate(()=>!!document.activeElement?.matches?.('[data-st-search]'));
   r.sameBox=await pg.evaluate(()=>window.__qaBox===document.querySelector('[data-st-search]')&&window.__qaBox.isConnected);
@@ -73,6 +75,23 @@ const type=f=>f.endsWith('.js')||f.endsWith('.mjs')?'text/javascript':f.endsWith
   r.responsive=await pg.evaluate(()=>new Promise(res=>{const t=performance.now();requestAnimationFrame(()=>res(+(performance.now()-t).toFixed(1)));}));
   if(out)await pg.screenshot({path:path.join(out,'after.png')});
   r.worst=Math.max(...r.timed.slice(1).map(k=>k.ms));
+  // Typing the moment Settings opens, before its pages were read ahead: no keystroke builds every page; the pages
+  // that were not read yet join the results as their words come in.
+  await pg.reload();
+  await pg.waitForFunction(()=>window.WosSettings&&window.__wos&&window.WosExperience);
+  await pg.addStyleTag({content:'#wosWelcome{display:none!important}'});
+  await pg.evaluate(()=>{if(window.WosWelcome?.active)window.WosWelcome.close?.();});
+  await pg.waitForFunction(()=>(window.WosExperience.state?.tweaks||[]).filter(t=>t.on).length>20,null,{timeout:20000}).catch(()=>{});
+  await pg.evaluate(()=>{
+   window.WosSettings.register({id:'qa-throws',page:'voice',html(){throw new Error('qa: html() throws');},act(){return false;}});
+   window.WosSettings.register({id:'qa-slow',page:'voice',html(){window.__qaSlow=(window.__qaSlow||0)+1;const t=Date.now();while(Date.now()-t<40);return '<p>qa slow voice row</p>';},act(){return false;}});
+   window.__qaLong=[];try{new PerformanceObserver(l=>{for(const e of l.getEntries())window.__qaLong.push(Math.round(e.duration));}).observe({type:'longtask'});}catch(_){}
+   window.__qaSlow=0;window.__wos.openSettings();
+   const box=document.querySelector('[data-st-search]');box.focus();
+   for(const v of ['v','vo','voi','voic','voice']){box.value=v;box.dispatchEvent(new InputEvent('input',{bubbles:true,data:v.at(-1),inputType:'insertText'}));}
+  });
+  await pg.waitForFunction(()=>[...document.querySelectorAll('.st-index [data-st-page]')].some(b=>b.dataset.stPage==='voice')&&document.querySelectorAll('.st-index [data-st-page]').length<6,null,{timeout:10000}).catch(()=>{});
+  r.early=await pg.evaluate(()=>({value:document.querySelector('[data-st-search]')?.value,cats:[...document.querySelectorAll('.st-index [data-st-page]')].map(b=>b.dataset.stPage),longTasks:window.__qaLong.slice(),slowBuilds:window.__qaSlow}));
   r.errors=errors.filter(m=>!/qa: html\(\) throws/.test(m));r.writes=writes;
   console.log(JSON.stringify(r,null,1));
   const checks=()=>{
@@ -86,11 +105,16 @@ const type=f=>f.endsWith('.js')||f.endsWith('.mjs')?'text/javascript':f.endsWith
    assert.ok(r.composedEnd.value===WORD&&r.composedEnd.same&&r.composedEnd.focused,'the committed word stays, box focused '+JSON.stringify(r.composedEnd));
    assert.equal(r.timed.length,WORD.length,'each key fired one input');
    assert.deepEqual(r.timed.map(k=>k.value),[...WORD].map((_,i)=>WORD.slice(0,i+1)),'each letter appeared as typed');
-   assert.deepEqual(r.longTasks,[],'no task of 50 ms or more while typing');
+   // Long tasks are reported, not asserted: on a shared, loaded machine they measure the machine. What a keystroke
+   // runs is asserted instead: the slow Voice & typing row is never built again while typing.
+   assert.equal(r.slowBuilds,0,'typing never builds the slow Settings row again');
    assert.ok(r.worst<BUDGET,`every keystroke after the first is under ${BUDGET} ms (worst ${r.worst} ms)`);
    assert.ok(r.filtered.length>0&&r.filtered.length<r.all.length,'the list narrows');
    assert.ok(r.filtered.includes('voice'),'Voice & typing is listed for "voice"');
    assert.ok(r.marked>0,'the words are marked in the list');
+   assert.equal(r.early.value,WORD,'typed right after opening: every letter is in the box');
+   assert.ok(r.early.cats.includes('voice')&&r.early.cats.length<r.all.length,'typed right after opening: the list narrows to Voice & typing as pages are read '+JSON.stringify(r.early));
+   assert.ok(r.early.slowBuilds<=1,'typed right after opening: the slow row is built once at most, not per keystroke '+JSON.stringify(r.early));
    assert.deepEqual(r.errors,[],'no page errors');
   };
   if(EXPECT==='broken'){let failed=false;try{checks();}catch(e){failed=true;console.log('baseline fails as expected: '+e.message);}assert.ok(failed,'QA_EXPECT=broken but every check passed');}

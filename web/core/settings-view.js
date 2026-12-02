@@ -19,7 +19,7 @@ window.WizCore.settingsParts.view = function ({ attention, cardHtml, chatsHost, 
     // Typing must never wait on building every page (wizard-ux issue 2311: a phone froze on the first letter): each
     // page's words are read a page at a time in idle time once Settings opens, and read again the same way (the old words
     // serve meanwhile) when a search starts on words older than WORDS_FRESH, so a keystroke only filters text it has.
-    const pageWords = new Map(), WORDS_FRESH = 10000; let wordsGen = 0, wordsAt = 0, wordsQueue = null, rendering = false, again = null;
+    const pageWords = new Map(), WORDS_FRESH = 10000, READ_BUDGET = 8; let wordsGen = 0, wordsAt = 0, wordsQueue = null, rendering = false, again = null;
     const desktop = adapter.shell === 'desktop';
     const effectivePage = () => page || (desktop ? (filled('overview')() ? 'overview' : 'appearance') : '');
     // A search pick (below) shows a page beside the list without opening it, so a narrow window keeps the list.
@@ -125,7 +125,8 @@ window.WizCore.settingsParts.view = function ({ attention, cardHtml, chatsHost, 
       let text = p.title || ''; try { text = pageText(p); } catch (_) {}
       pageWords.set(p.id, { text: text.toLowerCase(), gen: wordsGen });
     }
-    function wordsOf(p) { if (!pageWords.has(p.id)) readWords(p); return pageWords.get(p.id).text; }
+    // What a search matches a page on: its words once read, its title until then.
+    const wordsOf = p => pageWords.get(p.id)?.text ?? String(p.title || '').toLowerCase();
     function forgetWords() { pageWords.clear(); if (wordsQueue && typeof clearTimeout === 'function') clearTimeout(wordsQueue); wordsQueue = null; }
     // Read (fresh: read again) the pages' words ahead, one page per idle slot, so no single task holds the page up.
     function readAhead(fresh) {
@@ -136,7 +137,10 @@ window.WizCore.settingsParts.view = function ({ attention, cardHtml, chatsHost, 
         if (root.isConnected === false || !mounts.has(api)) return;
         const p = PAGES.find(p => (pageWords.get(p.id)?.gen ?? -1) < wordsGen && (!p.available || p.available(ctx)));
         if (!p) return;
+        // A page read while a search runs joins (or leaves) the results as soon as its words are in.
+        const needle = query.trim().toLowerCase(), was = needle && wordsOf(p).includes(needle);
         readWords(p);
+        if (needle && wordsOf(p).includes(needle) !== was) render();
         wordsQueue = setTimeout(next, 16);
       };
       wordsQueue = setTimeout(next, 0);
@@ -155,8 +159,16 @@ window.WizCore.settingsParts.view = function ({ attention, cardHtml, chatsHost, 
       return `${p.title} ${subtitle(p.id, ctx)} ${t.content.textContent}`;
     }
     function searchHits(pages, q) {
-      const needle = q.toLowerCase(), out = new Set();
-      for (const p of pages) if (wordsOf(p).includes(needle)) out.add(p.id);
+      // Pages not read yet are read here for at most READ_BUDGET ms; the rest follow from readAhead and repaint as they
+      // arrive, so a search started the moment Settings opens never builds every page inside one keystroke. Without a
+      // screen (no frames to keep) every page is read at once.
+      const needle = q.toLowerCase(), out = new Set(), until = typeof requestAnimationFrame === 'function' ? Date.now() + READ_BUDGET : Infinity;
+      let unread = false;
+      for (const p of pages) {
+        if (!pageWords.has(p.id)) { if (Date.now() < until) readWords(p); else unread = true; }
+        if (wordsOf(p).includes(needle)) out.add(p.id);
+      }
+      if (unread) readAhead();
       return out;
     }
     // Wrap each case-insensitive match in the category titles and on the open page in <mark class="st-hit">, then
