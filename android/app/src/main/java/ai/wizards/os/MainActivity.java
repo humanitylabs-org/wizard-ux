@@ -115,6 +115,7 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
     /* Wizard-ux issue 2347: the page is checked after taps (ReachPolicy.touchProbe). */
     private long touchProbeAt;       // uptime of the first unanswered check of this series, 0 when none is running
     private boolean touchProbeAnswered; // the page ran a check's script since this series began
+    private boolean touchProbeQueued;  // a check after a tap is waiting to run
     private boolean jsDialog;        // a page alert/confirm/prompt showed since the page last answered a check (it holds the page's script)
     private android.net.ConnectivityManager.NetworkCallback netWatch;
     /** Native-parity features (background recorder, share, reply notifications, in-app update): device/DeviceBridge. */
@@ -365,7 +366,8 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
         if (e.getActionMasked() == android.view.MotionEvent.ACTION_UP) {
             tapUpAt = android.os.SystemClock.elapsedRealtime();
             // Wizard-ux issue 2347: after a tap, check the page still runs script (one series at a time).
-            if (pagePainted && web != null && touchProbeAt == 0) { main.removeCallbacks(touchProbe); main.postDelayed(touchProbe, ReachPolicy.TOUCH_PROBE_AFTER_MS); }
+            // A check already waiting is never put off by more taps (someone tapping a frozen screen keeps tapping).
+            if (pagePainted && web != null && touchProbeAt == 0 && !touchProbeQueued) { touchProbeQueued = true; main.postDelayed(touchProbe, ReachPolicy.TOUCH_PROBE_AFTER_MS); }
         }
         return super.dispatchTouchEvent(e);
     }
@@ -1092,6 +1094,7 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
         long now = android.os.SystemClock.uptimeMillis();
         unresponsiveSince = 0;
         touchProbeAt = 0;
+        touchProbeQueued = false;
         main.removeCallbacks(touchProbe);
         noPaintRecoveries++;
         freshLoad = true;
@@ -1194,6 +1197,7 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
     private final Runnable touchProbe = new Runnable() {
         @Override public void run() {
             main.removeCallbacks(this);
+            touchProbeQueued = false;
             final WebView w = web;
             long now = android.os.SystemClock.uptimeMillis();
             if (touchProbeAt == 0) { touchProbeAt = now; touchProbeAnswered = false; } // jsDialog clears only when the page answers

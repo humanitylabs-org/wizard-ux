@@ -133,8 +133,9 @@ final class HungShellScenario {
             boolean tapCantReach = false, rebuilt = false;
             int taps = 0;
             while (!rebuilt && SystemClock.uptimeMillis() - f0 < TAP_LIMIT_MS + 10_000) {
-                // The owner keeps tapping the frozen screen, as James did.
-                if (taps < 4 && SystemClock.uptimeMillis() - f0 > 2_000L * (taps + 1)) { device.click(at.centerX(), at.centerY()); taps++; }
+                // The owner keeps tapping the frozen screen, as James did, faster than the app's first check after a tap:
+                // more taps must never put that check off.
+                if (taps < 8 && SystemClock.uptimeMillis() - f0 > 700L * (taps + 1)) { device.click(at.centerX(), at.centerY()); taps++; }
                 if (device.findObject(By.textStartsWith("Can't reach your Wizard")) != null
                         || device.findObject(By.textStartsWith("Can’t reach your Wizard")) != null
                         || device.findObject(By.textContains("isn’t answering")) != null) tapCantReach = true;
