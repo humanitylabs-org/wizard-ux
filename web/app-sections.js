@@ -123,10 +123,10 @@ window.WizCore.appParts.sections = function ({ $, APP, APPS, appVars, appsPanelH
     const keepSt = appVars.sheet === 'settings', stay = () => { if (keepSt) closeSheets(true); };
     if (!keepSt && (name !== 'apps' || appVars.sheet !== 'launcher')) closeSheets(true);
     if (name === 'home') { if (appVars.idx !== HOME) goDesk(HOME); else stay(); return; }
-    if (name === 'chats') { if (s.chats) { if (here !== 'chats' || secD()[appVars.idx] !== s.chats) goDesk(secAt(s.chats)); else stay(); } else openApp(APP[CHATS_APP.id]); return; }
+    if (name === 'chats') { if (s.chats) { if (here !== 'chats' || secD()[appVars.idx] !== s.chats) goDesk(secAt(s.chats)); else stay(); } else secOpen(APP[CHATS_APP.id]); return; }
     if (name === 'slot') {
       const sid = secSlotId(); if (!sid) { stay(); secPickFor('slot'); return; }
-      if (s.slot) { if (secD()[appVars.idx] !== s.slot) goDesk(secAt(s.slot)); else stay(); } else openApp(APP[sid]);
+      if (s.slot) { if (secD()[appVars.idx] !== s.slot) goDesk(secAt(s.slot)); else stay(); } else secOpen(APP[sid]);
       return;
     }
     if (name === 'apps') {
@@ -141,6 +141,7 @@ window.WizCore.appParts.sections = function ({ $, APP, APPS, appVars, appsPanelH
   // A sideways swipe (the desk area, a flick along the bar, the orb's sideways drag): the next section in bar order.
   function sectionsSwipe(step) {
     if (!secReady || !secOn()) return false;
+    window.WizCore.secTapUntil = 0; // a swipe slides, even right after a tap opened a section (secOpen)
     const k = SEC_ORDER.indexOf(secCurrent() || 'home'), n = SEC_ORDER[k + step];
     if (!n) { goDesk(appVars.idx); return true; } // past the end: stay (Back never exits, neither does a swipe)
     if (n === 'apps' && !secAll().apps) { goDesk(appVars.idx); secSelector(); return true; }
@@ -234,17 +235,19 @@ window.WizCore.appParts.sections = function ({ $, APP, APPS, appVars, appsPanelH
     vib(6); secSnap(() => secGo(b.dataset.sec));
   });
   /* A tap on a bar tile paints its section in the same frame (wizard-ux issue 2336; James, 2 Dec 2026: "there's a weird
-   * sliding animation when I tap between the two tabs. Let's get rid of that."). For that one change the device carries
-   * .tab-snap (core/phone-sections.css): the track, the Settings panel that rides it, the scrim, the desk blur and the
-   * background move with no transition. A swipe (sectionsSwipe, the desk area, the bar scrub) still slides. */
-  var secSnapT = 0;
+   * sliding animation when I tap between the two tabs. Let's get rid of that."). While the tap runs, WizCore.secTapping
+   * is set: a desk move it makes (goDesk, app-desks.js) puts .tab-snap on the device, so the track and Settings riding it
+   * jump with no transition (core/phone-sections.css). A tap that moves no desk (Home on Home, the App selector) animates
+   * its sheets as before, and a swipe (sectionsSwipe, the desk area, the bar scrub) still slides. */
   function secSnap(fn) {
-    const dev = document.querySelector?.('.device'); if (!dev) return fn();
-    dev.classList.add('tab-snap'); const t = ++secSnapT;
-    try { fn(); } finally {
-      void dev.offsetWidth; // style the new places now, while transitions are off
-      requestAnimationFrame(() => requestAnimationFrame(() => { if (t === secSnapT) dev.classList.remove('tab-snap'); }));
-    }
+    const C = window.WizCore; C.secTapping = true;
+    try { fn(); } finally { C.secTapping = false; }
+  }
+  /* A section's first open: an app with a setup gate (WosAppSetup) opens its desk a moment later, after the tap has run,
+   * so a tap arms the next desk move for 1.5 s (goDesk takes it once; a swipe clears it, sectionsSwipe). */
+  function secOpen(a) {
+    if (window.WizCore.secTapping) window.WizCore.secTapUntil = Date.now() + 1500;
+    openApp(a);
   }
   // The app menu for a slot (wizard/slot-menus): the Apps panel, told which slot it picks for.
   function secPickFor(target) {

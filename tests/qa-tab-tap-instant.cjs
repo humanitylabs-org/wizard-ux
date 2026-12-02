@@ -27,7 +27,7 @@ async function shell(browser) {
     window.__slides = [];
     document.addEventListener('transitionrun', e => {
       const t = e.target; if (!t || !t.matches) return;
-      const who = t.matches('.track') ? 'track' : t.id === 'settings' ? 'settings' : t.matches('.scrim') ? 'scrim' : t.matches('.desk, .desk > *') ? 'desk' : t.matches('.nebula') ? 'background' : '';
+      const who = t.matches('.track') ? 'track' : t.id === 'settings' ? 'settings' : t.matches('.scrim') ? 'scrim' : t.matches('.desk, .desk > *') ? 'desk' : t.matches('.nebula') ? 'background' : t.matches('.sheet, #appsPanel, #apScrim') ? 'sheet' : '';
       if (who) window.__slides.push({ who, prop: e.propertyName, at: performance.now() });
     }, true);
   });
@@ -108,7 +108,9 @@ async function swipe(page, dx) {
     // Make each section exist once (Chats, the Messenger slot, an app in Apps), then go Home. These first taps open apps.
     noSlide('first tap on Chats (opens it)', await tapAndLook(page, 'chats'));
     noSlide('first tap on the Messenger slot (opens it)', await tapAndLook(page, 'slot'));
-    await tapAndLook(page, 'apps');
+    // A tap that moves no desk keeps its sheet animation: the first Apps tap opens the App selector as before.
+    const sel = await tapAndLook(page, 'apps');
+    check(`first tap on Apps: the App selector still animates in (${JSON.stringify(sel.slidesLater)})`, () => assert.ok(sel.slidesLater.some(x => x.who === 'sheet' || x.who === 'scrim')));
     await page.evaluate(() => [...document.querySelectorAll('[data-apopen="notes"], button.lapp[data-app="notes"]')].find(b => b.offsetParent)?.click()); await nap(1200);
     await tapAndLook(page, 'home');
     for (const sec of ['chats', 'slot', 'apps']) {
@@ -133,6 +135,15 @@ async function swipe(page, dx) {
     check(`Settings still open on the same page and scroll (${JSON.stringify(before)} → ${JSON.stringify(after)})`, () => {
       assert.ok(before.open && after.open); assert.equal(after.page, before.page); assert.ok(Math.abs(after.scroll - before.scroll) < 2);
     });
+    // Home tapped on Home closes Settings, and that close still animates (it is not a tab switch).
+    {
+      await page.evaluate(() => { window.__slides = []; });
+      await page.locator('#dock .sec-tile[data-sec="home"]').first().tap(); await nap(700);
+      const shut = await page.evaluate(() => window.__slides.slice()), st = await state(page);
+      check(`Home tapped on Home closes Settings with its usual animation (${JSON.stringify(shut)})`, () => { assert.equal(st.open, false); assert.ok(shut.some(x => x.who === 'settings' || x.who === 'scrim')); });
+      await openSettings(page);
+      await tapAndLook(page, 'chats'); await tapAndLook(page, 'home');
+    }
     // Back closes one layer at a time.
     await page.evaluate(() => history.back()); await nap(600); const up = await state(page);
     await page.evaluate(() => history.back()); await nap(600); const shut = await state(page);
