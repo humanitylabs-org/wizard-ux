@@ -24,7 +24,10 @@
  *                              draining (the update's Hermes restart waits for the agent to finish its running work),
  *                              drain_started_at / drain_deadline_at (epoch seconds; the deadline is when the restart
  *                              goes ahead anyway, from the wait Hermes announced; null when the App Manager can't tell;
- *                              App Managers from before this never send them)}
+ *                              App Managers from before this never send them),
+ *                              follows_main ({ref, at} or null: on an unpinned box, whatever keeps it on main reported
+ *                              in recently; older App Managers never send it, wizard-ux#2296)}
+ *   An unpinned box shows no Automatic / Ask me, channel or Check for updates: the App Manager never moves it.
  *   POST {"mode":"auto"|"ask"} the owner's choice (kept across installer reruns)
  *   POST {"channel":"stable"|"latest"} release channel (DECISIONS #75): stable = "For everyone" (default),
  *                              latest = "For testers". GET then also returns {channel, stable};
@@ -81,6 +84,12 @@
   const isAuto = () => st?.always_auto === true || st?.mode === 'auto';
   const mac = () => st?.by_host === true;
   const CHANNEL_NAME = { stable: 'For everyone', latest: 'For testers' };
+  // A box that isn't on a release (no release.json: a developer box, WAM_REF, one that follows main) is never moved by
+  // the App Manager: its Automatic run and Install refuse it (wizard-app-manager updates.apply_if_auto). So it gets no
+  // Automatic / Ask me, channel or Check for updates, only what really updates it (wizard-ux#2296). `follows_main`
+  // ({ref, at}, optional): whatever keeps the box on main reported in recently; App Managers without it never send it.
+  const unpinned = () => st?.unpinned === true;
+  const followsMain = () => unpinned() && !!st?.follows_main;
   function changed() { try { window.WosSettings?.refresh(); } catch (_) {} try { popup(); } catch (_) {} }
   // A status check that brings nothing new must not redraw Settings: a redraw resets its scroll, and a Mac's Wizard
   // checks every few seconds while it updates (core/os-update-flow.js).
@@ -478,7 +487,7 @@
     changed();
   }
   function checkHtml() {
-    if (!checkOn() || !st || issue) return '';
+    if (!checkOn() || !st || issue || unpinned()) return '';
     const c = card(); if (c && c.state !== 'reload') return '';   // the card already has what to do
     return `<button type="button" class="st-wide wz-button secondary" data-osu="check"${checking ? ' disabled aria-busy="true"' : ''}>${checking ? 'Checking…' : 'Check for updates'}</button>`;
   }
@@ -528,7 +537,7 @@
   function quietHead() {
     if (!st) return '';
     const have = st.installed ? `${OS()} (server) ${st.installed}` : `${OS()} (server) · version unavailable`;
-    const sub = issue ? 'Last checked · previously verified' : st.unpinned ? 'Updated by hand · not on a release' : card() ? 'Installed on your Wizard' : !st.checked ? 'Couldn’t check for updates' : 'Up to date';
+    const sub = issue ? 'Last checked · previously verified' : followsMain() ? 'Follows main automatically' : unpinned() ? 'Updated by hand' : card() ? 'Installed on your Wizard' : !st.checked ? 'Couldn’t check for updates' : 'Up to date';
     // Check for updates (switch on): when the last tap asked, under the version.
     const when = checkOn() && checkedAt && !issue && st.checked ? `<small data-osu-checked>Checked ${esc(mauAgo(checkedAt))}</small>` : '';
     return `<div class="st-row static osu-head" data-settings-version="server"><span class="st-tx"><b data-osu-title>${esc(have)}</b>${when}</span><span class="st-val">${esc(sub)}</span></div>`;
@@ -540,6 +549,11 @@
       return `<div class="st-group" data-osu-group><h4>${OS()} (server)</h4><p class="st-note" role="status">${esc(issue || 'Checking server updates…')}</p>${issue ? `${quietHead()}${st?.installing ? `<p class="st-note" role="status" data-osu-last-progress>Last checked: Updating ${esc(OS())}… Connection lost; latest progress unverified.</p>` : ''}<p class="st-hint">The current server version and update preference could not be verified.${st ? ' The information above was previously verified, not a live update.' : ' No update preference was changed by this check.'}</p><button type="button" class="st-wide wz-button secondary" data-osu="retry" ${inflight ? 'disabled aria-busy="true"' : ''}>${inflight ? 'Checking…' : 'Try again'}</button>` : ''}${appsHtml()}</div>`;
     }
     if (Date.now() - at > FRESH) load();
+    // Not on a release: one plain line in place of controls that would do nothing (wizard-ux#2296).
+    if (unpinned()) {
+      const why = followsMain() ? 'This Wizard installs each change from main by itself, not a release.' : 'This Wizard isn’t on a release, so it doesn’t update by itself.';
+      return `<div class="st-group" data-osu-group>${cardHtml()}${quietHead()}<div class="osu-sec" data-osu-unpinned><span class="osu-lbl">Updates</span><p class="st-hint">${esc(why)} Automatic, Ask me and the channel don’t apply here.</p></div>${appsHtml()}</div>`;
+    }
     const auto = isAuto();
     const ch = ['stable', 'latest'].includes(st.channel) ? st.channel : '';
     const channel = ch ? `<div class="osu-sec"><span class="osu-lbl">Channel</span>${seg('Release channel', [['ch-latest', CHANNEL_NAME.latest, ch === 'latest'], ['ch-stable', CHANNEL_NAME.stable, ch === 'stable']])}<p class="st-hint">${ch === 'stable' ? 'Releases testers have used for about 3 days.' : `Every new release as soon as it’s out. Try new features in Appearance.`}</p></div>` : '';
@@ -576,6 +590,7 @@
     if (what.startsWith('app-')) return appTap(what, ctx);   // the Apps list works even without the server controls
     if (what === 'check') { void checkNow(ctx); return true; }
     if (busy || !st || issue) return true;
+    if (unpinned() && (what.startsWith('ch-') || what === 'auto' || what === 'ask')) return true;   // nothing to change there
     if (what.startsWith('ch-')) return pick(what.slice(3), ctx);
     if (what === 'ask' && st.always_auto === true) return true;   // that App Manager would answer Automatic anyway
     if ((what === 'auto' || what === 'ask') && what === (isAuto() ? 'auto' : 'ask') && (st.chosen || st.always_auto === true)) return true;
