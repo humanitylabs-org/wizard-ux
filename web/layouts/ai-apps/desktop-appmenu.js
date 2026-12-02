@@ -26,7 +26,7 @@ export function appmenuPart({ aadVars, api, canPin, chanTitle, closeAll, closeMe
     const col = a.col, item = { id: a.id, desk: a.desk ?? null };
     if (col && col.index > 0) acts.push(['up', 'Move up', 'up', () => dropTo(item, { group: col.group, index: col.index - 1 })]);
     if (col && col.index >= 0 && col.index < col.n - 1) acts.push(['down', 'Move down', 'dn', () => dropTo(item, { group: col.group, index: col.index + 1 })]);
-    acts.push(['open', 'Open', 'expand', () => goApp(a.id, a.desk)]);
+    acts.push(['open', 'Open', 'expand', a.open || (() => goApp(a.id, a.desk))]);   // (a.open: AI chats' row in the Apps column, wizard-ux issue 2297)
     // the Apps column on the left (switch wizard/app-rail, wizard-ux issue 2265): its split view's entries (none while off)
     for (const x of globalThis.WosAppRail?.columnActs?.(a.id) || []) acts.push([x.key, x.label, x.icon, x.run]);
     if (a.id === CHATS) isOpen = false;   // round 12: a Chats desk offers Open only

@@ -11,8 +11,10 @@
   "issues": [
     "humanitylabs-org/wizard-ux#2237",
     "humanitylabs-org/wizard-ux#2257",
-    "humanitylabs-org/wizard-ux#2282"
+    "humanitylabs-org/wizard-ux#2282",
+    "humanitylabs-org/wizard-ux#2293",
+    "humanitylabs-org/wizard-ux#2297"
   ],
   "filed_by": "James",
-  "description": "In the AI apps view the Apps column moves from the right edge to the left edge, collapsed to its favourites' icons with the chats sidebar right next to it; hovering it slides the whole column out over the content exactly as it is (the same icons, names, favourites, order, Add an app and Tidy) without moving anything, and a click on an icon opens that app. Right-click an app in it (or the open app's header) › Open in split view shows two apps side by side; Lock left / Lock right keeps one side while a click in the column switches the other, and ✕ on a pane goes back to one app."
+  "description": "In the AI apps view the Apps column moves to the left edge, collapsed to AI chats and its favourites' icons; hovering it slides the whole column out over the content exactly as it is (the same icons, names, favourites, order, Add an app and Tidy) without moving anything. One app at a time: AI chats is the column's top item, and a click on any item replaces what fills the main area. Right-click any item (AI chats too) › Open in split view shows two side by side; Lock left / Lock right keeps one side while a click in the column switches the other, and ✕ on a side goes back to one. AI chats locked on the left is the chats-plus-app layout of before."
 }
