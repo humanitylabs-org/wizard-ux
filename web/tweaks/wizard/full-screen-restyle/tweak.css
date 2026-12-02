@@ -1,0 +1,91 @@
+/* Full screen with a visible Exit (wizard-ux issue 2300; James, AXM call 1 Dec 2026: "Oh, that's a full screen. I guess that
+ * makes sense. It just needs to be restyled."). The phone only. Full screen itself (web/app.js syncImmersive, the
+ * two-finger spread in web/app-pinch.js) is unchanged; this draws a way out you can see:
+ * 1. a slim capsule at the top (#immPill, below the camera cutout) with the app's name and Exit; after 3.5 s it rests as a
+ *    small glyph chip ([data-state="dim"]), a touch near the top or on the chip wakes it (app-pinch.js);
+ * 2. the window header's own Full screen button (the expand glyph next to X) also on the borderless skin frame, which hides
+ *    every header button but X on the phone;
+ * 3. in full-screen Chats the orb alone, small and lit, above the message box: no bar tiles, ring or moons beside it, and
+ *    skins that pin the corner orb to 4-9 px from the bottom keep it in the column above the message box;
+ * 4. the bottom handle as a visible pill that widens while you swipe, and for the first three entries an opaque
+ *    "Swipe up to exit" hint (#immHint) above the message box instead of the toast over the content;
+ * 5. leaving (Exit, pinch in, swipe up, Back): the capsule rides up and out; no motion with prefers-reduced-motion.
+ * Text-bearing pieces are fully opaque (--wz-panel, an edge mixed from opaque colours); only the shadow outside is soft. */
+
+/* 1. The capsule. The window's content starts below its band (apps that place themselves under the camera stay full bleed). */
+html[data-tweaks~="wizard/full-screen-restyle"]:not([data-shell="desktop"]) .device.immersive .win.full:not(.edge-own) > .wbody { margin-top: calc(var(--cut-t, 0px) + 44px); }
+html[data-tweaks~="wizard/full-screen-restyle"]:not([data-shell="desktop"]) .imm-pill {
+  position: absolute; z-index: 60; left: 50%; top: calc(var(--cut-t, 0px) + 4px); height: 36px; box-sizing: border-box;
+  display: inline-flex; align-items: center; gap: 8px; padding: 3px 3px 3px 6px; border-radius: 999px; transform: translateX(-50%);
+  background: var(--wz-panel); color: var(--wz-text, var(--ink));
+  border: 1px solid color-mix(in srgb, var(--wz-text, var(--ink)) 30%, var(--wz-panel));
+  box-shadow: 0 4px 14px rgba(0, 0, 0, .28);
+  font: 600 var(--wz-text-sm, 13px)/1 var(--wz-font-ui, inherit); white-space: nowrap;
+  transition: padding 240ms var(--ease), gap 240ms var(--ease), transform 240ms var(--ease), opacity 200ms, visibility 0s;
+}
+html[data-tweaks~="wizard/full-screen-restyle"]:not([data-shell="desktop"]) .imm-pill svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+html[data-tweaks~="wizard/full-screen-restyle"]:not([data-shell="desktop"]) .imm-pill-g { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 999px; color: var(--wz-accent, var(--violet-2)); }
+html[data-tweaks~="wizard/full-screen-restyle"]:not([data-shell="desktop"]) .imm-pill-nm { max-width: 160px; overflow: hidden; text-overflow: ellipsis; }
+html[data-tweaks~="wizard/full-screen-restyle"]:not([data-shell="desktop"]) .imm-pill-x {
+  position: relative; display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 12px 0 9px; border-radius: 999px;
+  font: inherit; font-weight: 700; color: var(--wz-text, var(--ink));
+  background: color-mix(in srgb, var(--wz-accent, var(--violet-2)) 30%, var(--wz-panel));
+}
+html[data-tweaks~="wizard/full-screen-restyle"]:not([data-shell="desktop"]) .imm-pill-x b { font-weight: inherit; }
+/* A 44 px touch target around the 28 px button. */
+html[data-tweaks~="wizard/full-screen-restyle"]:not([data-shell="desktop"]) .imm-pill-x::before { content: ""; position: absolute; inset: -8px -4px; }
+html[data-tweaks~="wizard/full-screen-restyle"]:not([data-shell="desktop"]) .imm-pill-x:active { background: color-mix(in srgb, var(--wz-accent, var(--violet-2)) 48%, var(--wz-panel)); }
+html[data-tweaks~="wizard/full-screen-restyle"]:not([data-shell="desktop"]) .imm-pill :is(.imm-pill-x, .imm-pill-g):focus-visible { outline: 2px solid var(--wz-accent, var(--violet-2)); outline-offset: 2px; }
+/* Resting: only the glyph chip stays, quieter but still solid. */
+html[data-tweaks~="wizard/full-screen-restyle"]:not([data-shell="desktop"]) .imm-pill[data-state="dim"] { padding: 3px; gap: 0; }
+html[data-tweaks~="wizard/full-screen-restyle"]:not([data-shell="desktop"]) .imm-pill[data-state="dim"] .imm-pill-g { color: var(--wz-text-secondary, var(--ink-2)); }
+html[data-tweaks~="wizard/full-screen-restyle"]:not([data-shell="desktop"]) .imm-pill[data-state="dim"] :is(.imm-pill-nm, .imm-pill-x) { display: none; }
+/* Out of full screen (also while leaving): the capsule rides up and out, and takes no touches. */
+html[data-tweaks~="wizard/full-screen-restyle"]:not([data-shell="desktop"]) .device:not(.immersive) .imm-pill {
+  opacity: 0; visibility: hidden; transform: translate(-50%, -16px); pointer-events: none;
+  transition: opacity 180ms, transform 220ms var(--ease), visibility 0s 220ms;
+}
+
+/* 2. The expand glyph next to X in the window header (the header's own Full screen button), in every skin on the phone. */
+html[data-tweaks~="wizard/full-screen-restyle"][data-skin-frame="borderless"]:not([data-shell="desktop"]) .win > .wbar:has(> [data-wact="full"]) { padding-right: calc(92px + var(--sf-padding, 16px)); }
+html[data-tweaks~="wizard/full-screen-restyle"][data-skin-frame="borderless"]:not([data-shell="desktop"]) .win > .wbar > [data-wact="full"] {
+  position: absolute; top: 0; right: calc(var(--sf-padding, 16px) + 38px); display: grid; place-items: center;
+  min-width: 44px; width: 44px; height: 44px; border-radius: 50%; color: var(--ink-2); background: transparent;
+}
+html[data-tweaks~="wizard/full-screen-restyle"][data-skin-frame="borderless"]:not([data-shell="desktop"]) .win > .wbar > [data-wact="full"] svg { width: 18px; height: 18px; }
+html[data-tweaks~="wizard/full-screen-restyle"]:not([data-shell="desktop"]) .win > .wbar > [data-wact="full"]:focus-visible { outline: 2px solid var(--wz-accent, var(--violet-2)); outline-offset: -3px; }
+
+/* 3. Full-screen Chats: the orb alone, small and lit. */
+html[data-tweaks~="wizard/full-screen-restyle"]:not([data-shell="desktop"]) #device.orb-corner .dock > :is(.sec-side, .desk-dots):not(#_) { display: none; }
+html[data-tweaks~="wizard/full-screen-restyle"]:not([data-shell="desktop"]) #device.orb-corner .dock .orb-wrap > :is(.orb-ring, .moons):not(#_) { display: none; }
+html[data-tweaks~="wizard/full-screen-restyle"]:not([data-shell="desktop"]) #device.orb-corner .dock .orb-wrap { filter: drop-shadow(0 0 9px color-mix(in srgb, var(--wz-accent, var(--violet-2)) 60%, transparent)); }
+html[data-tweaks~="wizard/full-screen-restyle"][data-skin]:not([data-shell="desktop"]) #device.orb-lift:not(#_) { --corner-b: calc(var(--comp-h, 63px) + 52px); }
+
+/* 4. The bottom handle: a visible pill, wider while you swipe; the hint above the message box for the first entries. */
+html[data-tweaks~="wizard/full-screen-restyle"]:not([data-shell="desktop"]) .device.immersive .imm-edge i {
+  width: 72px; height: 5px; margin-left: -36px; opacity: 1; box-shadow: none;
+  background: color-mix(in srgb, var(--wz-text, var(--ink)) 45%, var(--wz-panel));
+  transition: width 220ms var(--spring), margin-left 220ms var(--spring), background 300ms;
+}
+html[data-tweaks~="wizard/full-screen-restyle"]:not([data-shell="desktop"]) .device.immersive .imm-edge.pull i { width: 120px; margin-left: -60px; background: var(--wz-text, var(--ink)); }
+html[data-tweaks~="wizard/full-screen-restyle"]:not([data-shell="desktop"]) .imm-hint {
+  position: absolute; z-index: 59; left: 50%; bottom: calc(var(--safe-b, 0px) + 24px); box-sizing: border-box;
+  display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 14px 0 10px; border-radius: 999px;
+  background: var(--wz-panel); color: var(--wz-text, var(--ink));
+  border: 1px solid color-mix(in srgb, var(--wz-text, var(--ink)) 30%, var(--wz-panel));
+  box-shadow: 0 4px 14px rgba(0, 0, 0, .28);
+  font: 600 var(--wz-text-sm, 13px)/1 var(--wz-font-ui, inherit); white-space: nowrap; pointer-events: none;
+  opacity: 0; visibility: hidden; transform: translate(-50%, 6px); transition: opacity 260ms, transform 260ms var(--ease), visibility 0s 260ms;
+}
+html[data-tweaks~="wizard/full-screen-restyle"]:not([data-shell="desktop"]) .imm-hint svg { width: 14px; height: 14px; fill: none; stroke: var(--wz-accent, var(--violet-2)); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+html[data-tweaks~="wizard/full-screen-restyle"]:not([data-shell="desktop"]) .device.immersive.imm-hint-on:not(.imm-typing) .imm-hint { opacity: 1; visibility: visible; transform: translate(-50%, 0); transition: opacity 260ms, transform 260ms var(--ease), visibility 0s; }
+/* An open chat: the hint sits just above the message box, never over its text. */
+html[data-tweaks~="wizard/full-screen-restyle"]:not([data-shell="desktop"]) .device.orb-lift .imm-hint { bottom: calc(var(--safe-b, 0px) + var(--comp-h, 63px) + 10px); }
+
+/* 5. No motion for people who asked for less. */
+@media (prefers-reduced-motion: reduce) {
+  html[data-tweaks~="wizard/full-screen-restyle"]:not([data-shell="desktop"]) :is(.imm-pill, .imm-hint, .imm-edge i),
+  html[data-tweaks~="wizard/full-screen-restyle"]:not([data-shell="desktop"]) .device:not(.immersive) .imm-pill,
+  html[data-tweaks~="wizard/full-screen-restyle"]:not([data-shell="desktop"]) .device.immersive.imm-hint-on .imm-hint { transition: none; }
+  html[data-tweaks~="wizard/full-screen-restyle"]:not([data-shell="desktop"]) .device:not(.immersive) .imm-pill { transform: translateX(-50%); }
+}

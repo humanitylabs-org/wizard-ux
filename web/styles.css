@@ -827,6 +827,8 @@ html.wos-doc-scroll .device.orb-corner .wos-doc-thread .ch-compose { padding-rig
 .device.imm-tip .imm-edge i, .imm-edge.pull i { opacity: 1; }
 .imm-edge.pull i { width: 110px; margin-left: -55px; }
 .device.orb-corner .imm-edge i { left: calc(50% + 29px); }
+/* The top capsule and the bottom hint (web/app-pinch.js) show only with the switch wizard/full-screen-restyle (its tweak.css). */
+.imm-pill, .imm-hint { display: none; }
 /* Settings → Cancelled recordings (core/cancelled.js) */
 /* Home utility shortcuts stay quiet beside Settings, away from attention cards. */
 .home .home-top { padding-top: 40px; } /* reserve the 44px shortcut row, including long dates on narrow phones */
