@@ -204,8 +204,9 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Hide the bottom bar in an open chat**: Chat fills the phone.
 - **Inbox once**: With tabs on top, Inbox shows once.
 - **Inbox: the 3 things that matter now**: Hourly ping, urgent only between.
+- **Jump to sections**: Pinned headings, jump chips.
 - **Links in Apps**: Phone only.
-- **Links wait for a tap**: Desktop: a reply's link waits on a card at the right.
+- **Links wait for a tap**: Desktop: links wait on a card.
 - **Lit phone bar**: Phone: lit bar tab.
 - **Load apps when their desk is shown**: Apps load once their desk shows.
 - **Machines on Home**: Home shows a slim strip (Wizard, AI fuel, chats, backup, network); Settings › System holds your network, AI, security and storage.
@@ -246,7 +247,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Try new features in groups**: Groups this list by area and app.
 - **Try new features in the menu**: Its own Settings item.
 - **Twin chats**: Twin chat headers, no X.
-- **Why a reply failed**: Failed replies say why, in Chats > Errors and the thread.
+- **Why a reply failed**: Failed replies say why.
 - **Working chats wait in Sent**: A working chat waits in Sent, not Inbox.
 
 Switches that are ordinary settings or views, not tester switches:
