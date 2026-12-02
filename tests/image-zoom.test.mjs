@@ -97,3 +97,22 @@ test('the zoom buttons show only for a picture with the switch on, and say how f
   V.s = 8; ctx.zoomBar(); assert.equal(b.zin.disabled, true, 'no further than 8×');
   V.items = [{ kind: 'video' }]; ctx.zoomBar(); assert.equal(z.hidden, true, 'a video gets no zoom buttons');
 });
+
+test('agent parity: a picture from a main, host-profile, container or restricted thread zooms the same way', () => {
+  // The viewer reads no agent, thread or route; each kind's media opens it with its own URL (agent-service parity cell
+  // viewer-image-zoom; viewer-desktop-fit-keys opens it from each kind's rendered MEDIA).
+  const urls = { main: '/wizard/files/f1/content', 'host-profile': '/p/work/wizard/files/f1/content', container: '/a/box/wizard/files/f1/content', restricted: '/a/locked/wizard/files/f1/content' };
+  const run = (url, on) => {
+    const z = viewer(on); z.V.items = [{ kind: 'image', url }];
+    const seen = [];
+    z.zoomStep(1); seen.push([z.V.s, z.V.x, z.V.y]);
+    z.zoomAt(320, 500, 4); seen.push([z.V.s, z.V.x, z.V.y]);
+    z.V.x = 1e4; z.V.y = -1e4; z.clampPan(); seen.push([z.V.s, z.V.x, z.V.y]);
+    z.zoomStep(0); seen.push([z.V.s, z.V.x, z.V.y]);
+    return seen;
+  };
+  for (const on of [true, false]) {
+    const main = run(urls.main, on);
+    for (const [kind, url] of Object.entries(urls)) assert.deepEqual(run(url, on), main, `${kind} (switch ${on ? 'on' : 'off'}) zooms like main`);
+  }
+});
