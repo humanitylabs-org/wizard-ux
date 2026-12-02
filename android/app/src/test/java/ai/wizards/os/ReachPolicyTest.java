@@ -224,6 +224,27 @@ public class ReachPolicyTest {
         assertFalse("long after: a new freeze, a normal rebuild", ReachPolicy.safeAfterHang(ReachPolicy.HANG_AGAIN_MS));
     }
 
+    /* Wizard-ux issue 2347: a page that froze in a tap's own script, with the box answering, is rebuilt by the app's own
+     * check after the tap, not only on Android's unresponsive reports. */
+    @Test
+    public void aPageFrozenAfterATapIsRebuilt() {
+        long limit = ReachPolicy.HUNG_AFTER_PAINT_MS;
+        assertEquals("silent for the limit after a paint, app in front: rebuilt",
+                ReachPolicy.TouchProbe.REBUILD, ReachPolicy.touchProbe(false, true, true, limit, false));
+        assertEquals("not silent long enough yet: asked again",
+                ReachPolicy.TouchProbe.AGAIN, ReachPolicy.touchProbe(false, true, true, limit - 1, false));
+        assertEquals("the first check of a series: asked", ReachPolicy.TouchProbe.AGAIN, ReachPolicy.touchProbe(false, true, true, 0, false));
+        assertEquals("the page answered: stop", ReachPolicy.TouchProbe.STOP, ReachPolicy.touchProbe(true, true, true, limit * 3, false));
+        assertEquals("the app left the front: stop", ReachPolicy.TouchProbe.STOP, ReachPolicy.touchProbe(false, true, false, limit * 3, false));
+        assertEquals("no painted page (a load is under way; the no-paint rules own it): stop",
+                ReachPolicy.TouchProbe.STOP, ReachPolicy.touchProbe(false, false, true, limit * 3, false));
+        assertEquals("a confirm the owner is reading holds the script: never rebuilt, asked again",
+                ReachPolicy.TouchProbe.AGAIN, ReachPolicy.touchProbe(false, true, true, limit * 30, true));
+        // From the tap to the rebuild: the first check, then checks until silent for the limit, plus one interval.
+        long worst = ReachPolicy.TOUCH_PROBE_AFTER_MS + limit + ReachPolicy.TOUCH_PROBE_EVERY_MS;
+        assertTrue("a frozen page is rebuilt within about 15 s of the tap (" + worst + " ms)", worst <= 15_000L);
+    }
+
     @Test
     public void safeModeIsTheShellWithSafeOne() {
         assertEquals("https://w.example/wizard-os-home/?safe=1", ReachPolicy.recoveryUrl("https://w.example/wizard-os-home/", true));

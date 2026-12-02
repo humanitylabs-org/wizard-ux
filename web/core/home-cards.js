@@ -370,6 +370,7 @@
 
   /* ---------- painting: every Home holding cards repaints when what they show changes ---------- */
   let drag = null, painting = 0;
+  const WATCHED = new WeakSet();   // Homes already registered with the readings poll (WosResources.watch)
   function paint() {
     if (drag?.id || !on()) return;
     const hosts = document.querySelectorAll?.('[data-hc-host]') || [];
@@ -382,7 +383,13 @@
         if (!(grid.querySelector('iframe[data-hc-wframe]') && window.WosMorph?.morph(grid, `<div class="hc-grid" role="group" aria-label="Home cards">${next}</div>`))) grid.innerHTML = next;
         grid.__hc = next;
       }
-      if (host.getClientRects?.().length) R()?.watch?.(host);   // keeps the readings fresh while a Home shows them
+      // Keeps the readings fresh while a Home shows them. Only a Home not registered yet, or no poll under way, starts
+      // the readings poll: every poll ends in wos:resources, which repaints here, so starting it on each repaint kept
+      // an idle Home repainting about 16 times a second (and asking a failing reading as often; wizard-ux issue 2347).
+      if (host.getClientRects?.().length) {
+        const st = R()?.state;
+        if (!WATCHED.has(host) || !(st?.timer || st?.busy)) { WATCHED.add(host); R()?.watch?.(host); }
+      }
     }
     bindFrames();
   }
