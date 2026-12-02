@@ -94,7 +94,9 @@ window.WizCore.appParts.pinch = function ({ $, appVars, deskOf, device, menuEl, 
   device.append(immPill, immHint);
   let pillT = 0, pillImm = false;
   const PILL_REST_MS = 3500;
-  const pillRest = () => { clearTimeout(pillT); pillT = setTimeout(() => { if (!immPill.contains(document.activeElement)) immPill.dataset.state = 'dim'; }, PILL_REST_MS); };
+  // Keyboard focus on Exit (or the chip) keeps the capsule up and tries again later; a tap's focus does not.
+  const kbFocus = () => { try { return !!immPill.querySelector(':focus-visible'); } catch (e) { return immPill.contains(document.activeElement); } };
+  const pillRest = () => { clearTimeout(pillT); pillT = setTimeout(() => { if (kbFocus()) pillRest(); else immPill.dataset.state = 'dim'; }, PILL_REST_MS); };
   const pillName = () => {
     const w = immWin(); if (!w) return '';
     if (w.classList.contains('app-chats')) return 'Chats';

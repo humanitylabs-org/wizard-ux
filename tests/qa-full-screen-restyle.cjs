@@ -208,6 +208,10 @@ async function run(browser, skin, { reduced = false } = {}) {
     await nap(4200); assert.equal((await look()).pill.state, 'dim', 'rests again');
     const c = (await look()).pill.box; await tap(c.l + c.w / 2, c.t + c.h / 2);
     assert.equal((await look()).pill.state, 'awake', '1. a tap on the chip wakes it'); assert.equal(await imm(), true, 'the chip tap stays in full screen');
+    // The tapped chip keeps focus in some browsers: the capsule still rests again (a tap is not keyboard focus).
+    await page.evaluate(() => document.querySelector('#immPill .imm-pill-g').focus({ focusVisible: false }));
+    await nap(4200); assert.equal((await look()).pill.state, 'dim', '1. rests again after a chip tap, focus or not');
+    await tap(60, (await look()).pill.box.b + 24); assert.equal((await look()).pill.state, 'awake', 'awake again for Exit');
     // 5. Exit.
     const x = (await look()).pill.x; await tap(x.l + x.w / 2, x.t + x.h / 2); await nap(500);
     const e = entry.steps.exit = await look(); await shot('3-after-exit');
