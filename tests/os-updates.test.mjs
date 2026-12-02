@@ -162,6 +162,22 @@ test('a refused write keeps the old state and tells the owner', async () => {
   assert.deepEqual(c.t.at(-1), ['!', 'only the box owner can install from the Store', 2600]);
 });
 
+test('For testers on Linux says soon, not tonight, when the App Manager installs within the hour (wizard-app-manager#1247)', async () => {
+  const T = { ...STATUS, always_auto: undefined, chosen: true, channel: 'latest', stable: '0.3.15', auto_installs: 'soon' };
+  const { U } = await load(() => [200, T]);
+  assert.match(U.cardHtml(), /<b data-osu-title>WizardOS update<\/b><span>Installs soon when it’s quiet<\/span>[^]*>Install now<\/button>/);
+  assert.match(U.html(), /<p class="st-hint">Install by themselves soon after they come out, never during a chat\.<\/p>/);
+  assert.doesNotMatch(U.html(), /tonight|overnight/);
+  const failed = await load(() => [200, { ...T, interrupted: true }]);
+  assert.match(failed.U.cardHtml(), /<span>Tries again soon<\/span>/);
+  // For everyone keeps the nightly words; an older App Manager (no auto_installs) too.
+  const stable = await load(() => [200, { ...T, channel: 'stable', auto_installs: 'tonight' }]);
+  assert.match(stable.U.cardHtml(), /Installs tonight when it’s quiet/);
+  assert.match(stable.U.html(), /Install by themselves overnight, never during a chat\./);
+  const old = await load(() => [200, { ...T, auto_installs: undefined }]);
+  assert.match(old.U.cardHtml(), /Installs tonight when it’s quiet/);
+});
+
 test('an update cut short by a reboot says interrupted, retrying, and offers Update now again', async () => {
   const { U } = await load(() => [200, { ...STATUS, installing: false, interrupted: true }]);
   const h = U.html();
