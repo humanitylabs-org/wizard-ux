@@ -136,7 +136,7 @@ final class TailscaleGuideView {
 
         for (int n = 1; n <= steps.length; n++) {
             TailscaleGuide.Step s = steps[n - 1];
-            if (n > 1) body.addView(line(), lp(dp(12)));
+            if (n > 1) body.addView(line(), lineLp(dp(12)));
             LinearLayout row = new LinearLayout(a);
             row.setPadding(0, dp(n == 1 ? 10 : 12), 0, 0);
             if (s == TailscaleGuide.Step.TODO) row.setAlpha(0.62f);
@@ -191,7 +191,7 @@ final class TailscaleGuideView {
             body.addView(row);
         }
 
-        body.addView(line(), lp(dp(16)));
+        body.addView(line(), lineLp(dp(16)));
         TextView about = text(TailscaleGuide.ABOUT, 15, p.accent, false);
         about.setPadding(0, dp(10), 0, dp(6));
         about.setClickable(true); about.setFocusable(true);
@@ -230,6 +230,12 @@ final class TailscaleGuideView {
         return t;
     }
     private View line() { View v = new View(a); v.setBackgroundColor(p.line); v.setMinimumHeight(Math.max(1, dp(1) / 2)); return v; }
+    /** A rule's own height: with wrap-content, a guide shorter than the screen (fillViewport) let the first rule take all
+     *  the room left, a grey block over steps 2 and 3. */
+    private LinearLayout.LayoutParams lineLp(int top) {
+        LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, dp(1) / 2));
+        l.topMargin = top; return l;
+    }
     private GradientDrawable round(int fill, int r) {
         GradientDrawable g = new GradientDrawable(); g.setColor(fill); g.setCornerRadius(r >= 99 ? dp(99) : dp(r)); return g;
     }
