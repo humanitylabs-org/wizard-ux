@@ -103,8 +103,8 @@ test('the switch is a catalogued, linked, off-by-default no-op package', () => {
   assert.ok(cat.tweaks.includes('wizard/reply-card-buttons')); assert.ok(!cat.defaults.includes('wizard/reply-card-buttons'));
 });
 
-test('action buttons (wizard/reply-actions): a repaint keeps the folded copy\'s own key and puts focus back on the row that had it (Codex P2)', async () => {
-  const docEl = { dataset: { tweaks: 'wizard/reply-actions wizard/reply-card-buttons' } }, focused = [];
+test('action buttons (issue 1973, no switch): a repaint keeps the folded copy\'s own key and puts focus back on the row that had it (Codex P2)', async () => {
+  const docEl = { dataset: { tweaks: 'wizard/reply-card-buttons' } }, focused = [];
   const ctx = { URL, Intl, Date, JSON, Promise, Map, Set, navigator: {}, setTimeout, clearTimeout, CSS: { escape: s => String(s) },
     location: { origin: 'https://box.example', href: 'https://box.example/' }, addEventListener() {}, WizLive: { agentOf: () => '' },
     document: { documentElement: docEl, activeElement: null, addEventListener() {} },

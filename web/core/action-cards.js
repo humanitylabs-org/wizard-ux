@@ -218,15 +218,14 @@
     for (const msg of [g.msg, ...(Array.isArray(g.also) ? g.also : [])]) { const q = picks?.get(`${msg}\n${g.group}`); if (q && (!p || Number(q.at) > Number(p.at))) p = q; }
     return p;
   }
-  /* ---- Action buttons (wizard-ux issue 1973, off-by-default switch wizard/reply-actions, on top of the reply buttons) ----
+  /* ---- Action buttons (wizard-ux issue 1973, on top of the reply buttons; on for everyone, switch wizard/reply-actions removed) ----
    * A button that declares "action":{"app","tool","args"} acts on that app directly with no agent turn: the tap posts only
    * which button it was (thread, message, group, button) to the Agent Service (POST /wizard/v1/reply-actions), which reads
    * the action from that message in the thread's own history and calls the app on the thread's agent's grant. Its answer
    * (the pick and one machine line, or the failure with Retry) is saved on the box per thread and read back here
    * (GET ?thread=), so a reload and every other device show it. No outbox, no model: a missing model list can't fail it.
-   * Buttons without an action, and everything with the switch off, keep the reply buttons behaviour above. */
-  const RA_SWITCH = 'wizard/reply-actions', RA_FRESH_MS = 30e3, RA_PATH = '/wizard/v1/reply-actions';
-  const raOn = () => { try { return String(document.documentElement.dataset.tweaks || '').split(/\s+/).includes(RA_SWITCH); } catch (_) { return false; } };
+   * Buttons without an action keep the reply buttons behaviour above. */
+  const RA_FRESH_MS = 30e3, RA_PATH = '/wizard/v1/reply-actions';
   const raThreads = new Map(); // thread -> { at, read, recs: Map(`${message}\n${group}` -> record) }
   const raBusy = new Map(); // `${thread}\n${message}\n${group}` -> button id being run
   const raDefs = new Map(); // `${thread}\n${message}\n${group}` -> the drawn group, for an in-place repaint
@@ -294,7 +293,7 @@
       const res = await window.fetch(RA_PATH, { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'Idempotency-Key': attempt },
         body: JSON.stringify({ thread: sid, message: msg, group, button: id, ...(raAgent(sid) ? { agent: raAgent(sid) } : {}) }) });
       const d = await res.json().catch(() => null);
-      rec = raRec(d?.action) || { message: msg, group, button: id, ok: false, error: str(d?.detail, 200) || (res.status === 404 ? 'Action buttons are off on this Wizard' : `Wizard said no (${res.status})`), at: Date.now() };
+      rec = raRec(d?.action) || { message: msg, group, button: id, ok: false, error: str(d?.detail, 200) || (res.status === 404 ? 'This Wizard needs an update for this button' : `Wizard said no (${res.status})`), at: Date.now() };
     } catch (_) { rec = { message: msg, group, button: id, ok: false, error: 'Couldn’t reach Wizard · nothing was done', at: Date.now() }; }
     raBusy.delete(key);
     raOf(sid).recs.set(`${msg}\n${group}`, { ...rec, message: msg, at: Math.max(rec.at || 0, Date.now()) });
@@ -324,7 +323,7 @@
   }
   function rbGroupHtml(g, picks) {
     const sid = picks?.sid || '';
-    if (sid && g.buttons.some(b => b.act) && raOn()) return raGroupHtml(g, picks, sid);
+    if (sid && g.buttons.some(b => b.act)) return raGroupHtml(g, picks, sid);
     const p = rbPick(g, picks), locked = !!p?.locked, busy = p && !locked && rbOnWay(sid, g, p.button);
     return `<div class="ch-rb${p ? ' picked' : ''}${locked ? ' locked' : ''}" role="group" aria-label="${esc(g.group)}" data-rb-group="${esc(g.group)}" data-rb-msg="${esc(g.msg)}" data-morph-key="rb:${esc(g.msg)}:${esc(g.group)}">`
       + `<span class="ch-rb-ask" aria-hidden="true">${esc(g.group)}</span>` // the ask this row answers, on screen (issue 1963)
@@ -373,7 +372,7 @@
     if (!box || !id || !sid || sid === '__new__') return false;
     if (btn.disabled || typeof ctx.send !== 'function') { ctx.repaint?.(); return true; }
     // An action button: straight to the app through the box, no owner message and no agent turn (issue 1973).
-    if (btn.hasAttribute?.('data-rb-act') && box.classList?.contains('ch-rb-acts') && raOn()) { void raTap(btn, ctx, sid); return true; }
+    if (btn.hasAttribute?.('data-rb-act') && box.classList?.contains('ch-rb-acts')) { void raTap(btn, ctx, sid); return true; }
     const msg = box.dataset.rbMsg, group = box.dataset.rbGroup, label = String(btn.textContent || '').replace(/^✓\s*/, '').trim();
     if (!msg || !group || !label) return true;
     const k = rbKey(sid, msg, group), cur = rbLocal.get(k);
@@ -406,5 +405,5 @@
   try { window.addEventListener('pagehide', () => { for (const sid of [...rbBatch.keys()]) void rbFlush(sid); }); } catch (_) {}
   window.WosActionCards = Object.freeze({ SCHEMA, html, paint, tap, keys: keysOf, normalize: norm, _cards: cards,
     replyHtml: rbHtml, replyPicks: rbPicks, replyTap: rbTap, replyFlush: rbFlush, replyMessage: rbMessage, tapLinesHtml: rbLinesHtml, replyWaitHtml: rbWaitHtml, replyCancel: rbCancel,
-    ACTIONS_SWITCH: RA_SWITCH, actionsOn: raOn, actionsRead: raRead, _actions: raThreads });
+    actionsRead: raRead, _actions: raThreads });
 })();

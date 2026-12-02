@@ -1,5 +1,5 @@
-// Reply buttons that act on an app directly, with no agent turn (wizard-ux issue 1973, part 2; switch
-// wizard/reply-actions on top of the reply buttons, issue 1889). A button may declare "action":{"app","tool","args"}; the shell
+// Reply buttons that act on an app directly, with no agent turn (wizard-ux issue 1973, part 2; on for everyone, switch
+// wizard/reply-actions removed; on top of the reply buttons, issue 1889). A button may declare "action":{"app","tool","args"}; the shell
 // sends only which button was tapped to the Agent Service (POST /wizard/v1/reply-actions), never an owner message, and
 // draws the box's saved outcome: the pick (✓) and one machine line, or the failure with Retry. Runs the real
 // chat-kit.js and action-cards.js for a main thread and the three routed kinds.
@@ -17,8 +17,8 @@ const rows = content => [{ id: 41, role: 'assistant', timestamp: 2, content }];
 const md = s => `<p>${s.replace(/\n+/g, ' ')}</p>`;
 const KINDS = [['main', ''], ['host-profile', 'host'], ['container', 'box'], ['restricted', 'locked']];
 
-function world({ actions = true, agent = '', box = {} } = {}) {
-  const docEl = { dataset: { tweaks: actions ? 'wizard/reply-actions' : '' } }; // reply buttons: on for everyone
+function world({ agent = '', box = {} } = {}) {
+  const docEl = { dataset: { tweaks: '' } }; // reply buttons and action buttons: on for everyone, no switch
   const calls = [], saved = new Map(), state = { fail: '', down: false, ...box };
   const ctx = { URL, Intl, Date, JSON, Promise, Map, Set, navigator: {}, setTimeout, clearTimeout, CSS: { escape: s => String(s) },
     location: { origin: 'https://box.example', href: 'https://box.example/wizard-os-home/' },
@@ -30,7 +30,7 @@ function world({ actions = true, agent = '', box = {} } = {}) {
       const u = new URL(url, 'https://box.example'), body = init.body ? JSON.parse(init.body) : null;
       calls.push({ path: u.pathname, method: init.method || 'GET', query: Object.fromEntries(u.searchParams), body, key: init.headers?.['Idempotency-Key'] || '' });
       if (state.down) throw new TypeError('Failed to fetch');
-      if (u.pathname !== '/wizard/v1/reply-actions') return { ok: false, status: 404, json: async () => ({}) };
+      if (u.pathname !== '/wizard/v1/reply-actions' || state.noRoute) return { ok: false, status: 404, json: async () => ({}) };
       if (!body) return { ok: true, status: 200, json: async () => ({ schema: 'wizard.reply-actions/1', actions: [...saved.values()] }) };
       const rec = state.fail ? { message: body.message, group: body.group, button: body.button, label: 'Done', ok: false, error: state.fail, at: Date.now() }
         : { message: body.message, group: body.group, button: body.button, label: 'Done', ok: true, line: 'Workout ticked · 1 of 4', at: Date.now() };
@@ -62,23 +62,29 @@ test('parse: a button that declares an action is marked, without carrying the ac
   for (const t of [tn.a.text, tn.a.plainText]) assert.match(t, /Workout: \[Done\] \[Skip\]/, 'text fallback unchanged');
 });
 
-test('switch off: an action button looks and taps exactly like today\'s reply button', async () => {
-  for (const actions of [false]) {
-    const w = world({ actions });
-    assert.equal(render(w, 's1', POST(true)), render(w, 's1', POST(false)), 'byte-identical to a button without an action');
-    const sent = [];
-    w.AC.replyTap(button('41', 'Workout', 'done', 'Done', { act: false }), { sid: 's1', send: async t => (sent.push(t), { id: 'ob' }) });
-    await w.AC.replyFlush('s1');
-    assert.equal(sent.length, 1, 'an owner message, as today'); assert.match(sent[0], /^Tapped Done · Workout/);
-    assert.deepEqual(w.calls, [], 'the box is never asked');
-  }
-  // Reply buttons are on for everyone (switch wizard/reply-buttons removed): the action switch alone decides.
-  assert.equal(world().AC.actionsOn(), true);
-  assert.equal(world({ actions: false }).AC.actionsOn(), false);
+test('no switch: an action button is always an action row; a plain button still answers the agent as an owner message', async () => {
+  const w = world(), sid = 's1', sent = [];
+  const h = render(w, sid);
+  assert.match(h, /class="ch-rb ch-rb-acts"[^>]*data-rb-group="Workout"/, 'no switch to turn on first');
+  assert.equal(w.AC.actionsOn, undefined, 'the switch reader is gone');
+  assert.equal(w.AC.ACTIONS_SWITCH, undefined);
+  w.AC.replyTap(button('41', 'Read', 'done', 'Done', { act: false }), { sid, send: async t => (sent.push(t), { id: 'ob' }) });
+  await w.AC.replyFlush(sid);
+  assert.equal(sent.length, 1, 'an owner message, as before'); assert.match(sent[0], /^Tapped Done · Read/);
+  assert.equal(w.calls.filter(c => c.method === 'POST').length, 0, 'a plain button never posts to the action route');
+});
+
+test('a Wizard whose Agent Service has no action route yet says so in the row, never sends an agent turn', async () => {
+  const w = world({ box: { noRoute: true } }), sid = 's-old', sent = [];
+  render(w, sid); await settle();
+  w.AC.replyTap(button('41', 'Workout', 'done', 'Done'), { sid, send: async t => (sent.push(t), {}), repaint() {} });
+  await settle(); await settle();
+  assert.match(render(w, sid), /Done didn’t go through · This Wizard needs an update for this button/);
+  assert.deepEqual(sent, []);
 });
 
 for (const [kind, agent] of KINDS) {
-  test(`switch on: a tap goes to the box, not the agent; ✓ and the app's line show; reload and a second device agree / ${kind}`, async () => {
+  test(`a tap goes to the box, not the agent; ✓ and the app's line show; reload and a second device agree / ${kind}`, async () => {
     const w = world({ agent }), sid = `wizard_morning_${kind}`, sent = [], painted = [];
     const first = render(w, sid);
     assert.match(first, /class="ch-rb ch-rb-acts" role="group" aria-label="Workout" data-rb-group="Workout" data-rb-msg="41" data-rb-sid="wizard_morning_/);
