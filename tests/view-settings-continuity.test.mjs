@@ -12,18 +12,22 @@ import { deskWorld, layout, settle } from './fixtures/ai-apps-world.mjs';
 const source = withShellParts(withWebParts(readFileSync(new URL('../web/desktop/desktop.js', import.meta.url), 'utf8')));
 const start = source.indexOf('  function leaveHome() {');
 const leave = source.slice(start, source.indexOf('\n  function goHome()', start));
-test('view mount preserves the same Settings modal/page while classic navigation still closes it', () => {
+// Classic navigation away from Home puts the Home Settings panel aside, page kept, and goHome shows it again (wizard-ux
+// issue 2307: Settings opened on Home stays open across Home -> Chats -> Home; tests/settings-stays-on-home.test.mjs).
+test('view mount preserves the same Settings modal/page while classic navigation puts it aside', () => {
   for (const over of [true, false]) for (const modal of [true, false]) for (const home of [true, false]) {
     const panel = {hidden: !modal, page: 'appearance'}, writes = [], calls = [];
     const ctx = {window:{WosResources:{back:()=>calls.push('resources')}}, globalThis:{WosSkinHost:{panelMode:false}},
       homeOpen:home, settingsModal:modal, settingsOver:()=>over,
       closeSettings:()=>{calls.push('close'); panel.hidden=true; panel.page='overview';},
+      parkSettings:()=>{calls.push('park'); panel.hidden=true;},
       store:{set:(...a)=>writes.push(a)}, render:()=>calls.push('render')};
     vm.runInNewContext(leave+';leaveHome()',ctx);
-    const closed = home && modal && !over;
-    assert.equal(calls.includes('close'), closed, JSON.stringify({over,modal,home}));
-    assert.equal(panel.hidden, !modal || closed);
-    assert.equal(panel.page, closed ? 'overview' : 'appearance');
+    const parked = home && modal && !over;
+    assert.equal(calls.includes('park'), parked, JSON.stringify({over,modal,home}));
+    assert.equal(calls.includes('close'), false, 'never closed (and its page never reset) by leaving Home');
+    assert.equal(panel.hidden, !modal || parked);
+    assert.equal(panel.page, 'appearance');
     assert.equal(ctx.homeOpen, false);
     assert.equal(calls.includes('render'), home);
   }

@@ -117,20 +117,24 @@ window.WizCore.appParts.sections = function ({ $, APP, APPS, appVars, appsPanelH
   const secSelector = () => { if (!(typeof appsPanelOpen === 'function' && appsPanelOpen())) openSheet('launcher'); };
   function secGo(name, how = 'tap') {
     const s = secAll(), here = secCurrent();
-    if (name !== 'apps' || appVars.sheet !== 'launcher') closeSheets(true);
-    if (name === 'home') { if (appVars.idx !== HOME) goDesk(HOME); return; }
-    if (name === 'chats') { if (s.chats) { if (here !== 'chats' || secD()[appVars.idx] !== s.chats) goDesk(secAt(s.chats)); } else openApp(APP[CHATS_APP.id]); return; }
+    /* Settings belongs to the desk it was opened on (wizard-ux issue 2307; James, 21 Oct 2026): going to another section
+     * leaves it open there, and goDesk (app-desks.js) parks it on the desk you leave, so coming back shows it on the same
+     * page and scroll. Only a tap that stays on this desk (Home on Home, a selector or the pin sheet over it) closes it. */
+    const keepSt = appVars.sheet === 'settings', stay = () => { if (keepSt) closeSheets(true); };
+    if (!keepSt && (name !== 'apps' || appVars.sheet !== 'launcher')) closeSheets(true);
+    if (name === 'home') { if (appVars.idx !== HOME) goDesk(HOME); else stay(); return; }
+    if (name === 'chats') { if (s.chats) { if (here !== 'chats' || secD()[appVars.idx] !== s.chats) goDesk(secAt(s.chats)); else stay(); } else openApp(APP[CHATS_APP.id]); return; }
     if (name === 'slot') {
-      const sid = secSlotId(); if (!sid) { secPickFor('slot'); return; }
-      if (s.slot) { if (secD()[appVars.idx] !== s.slot) goDesk(secAt(s.slot)); } else openApp(APP[sid]);
+      const sid = secSlotId(); if (!sid) { stay(); secPickFor('slot'); return; }
+      if (s.slot) { if (secD()[appVars.idx] !== s.slot) goDesk(secAt(s.slot)); else stay(); } else openApp(APP[sid]);
       return;
     }
     if (name === 'apps') {
       if (typeof appsPanelOn === 'function' && appsPanelOn() && appsPanelToggled()) return; // the tile again: the panel goes away
       if (appVars.sheet === 'launcher' && !secPinMode) { closeSheets(); return; } // the tile again: the selector goes away
       // The first tap (no app yet), or a tap while on the app: the App selector, over the running app.
-      if (!s.apps || (how === 'tap' && here === 'apps')) { secSelector(); return; }
-      if (how === 'swipe' && here === 'apps') return;
+      if (!s.apps || (how === 'tap' && here === 'apps')) { stay(); secSelector(); return; }
+      if (how === 'swipe' && here === 'apps') { stay(); return; }
       goDesk(secAt(s.apps));
     }
   }
@@ -147,7 +151,7 @@ window.WizCore.appParts.sections = function ({ $, APP, APPS, appVars, appsPanelH
     const s = secAll(), a = s.apps, b = s.prev;
     if (!a || !b) { toast('⇄', 'Open a second app to flip between them', 1800); return; }
     secState.apps = [b.id, a.id, ...secState.apps.filter(id => id !== a.id && id !== b.id)]; secKeep();
-    closeSheets(true); goDesk(secAt(b), true);
+    if (appVars.sheet !== 'settings') closeSheets(true); goDesk(secAt(b), true); // Settings parks on the desk you leave (issue 2307)
     const nm = d => esc(winApp(secW()[d.focus] || secW()[d.wins[0]]).name);
     toast('⇄', `${nm(b)} ⇄ ${nm(a)}`, 1600); vib(8);
   }
