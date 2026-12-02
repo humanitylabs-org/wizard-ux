@@ -6,7 +6,8 @@
  *
  * The box updates the one documented way: the App Manager reruns the installer (`os.sh | bash -s start`) onto the
  * release the box's channel names. Automatic does that overnight, skipping while a chat run is active (Install now
- * is the "now" escape); Ask me never installs by itself and waits for a tap on Install. The always-automatic
+ * is the "now" escape); on For testers an App Manager that says `auto_installs: "soon"` does it within the hour
+ * (wizard-app-manager#1247: its hourly tester timer), so the words say "soon" there instead of "tonight"; Ask me never installs by itself and waits for a tap on Install. The always-automatic
  * experiment (wizard-app-manager#465) was reverted (wizard-app-manager#483, James: "Automatic, Ask Me"): only an
  * App Manager that still reports `always_auto: true` gets no choice, because it would not keep Ask me.
  * Channels keep their ids (stable / latest) but are shown as "For everyone" and "For testers": every merge to main
@@ -37,13 +38,15 @@
  * An unavailable route is reported in About; no install/policy controls are enabled without a valid response.
  *
  * One card, same look in every state; only the words change. Nothing to do = no card:
- *   behind    "WizardOS update" · Automatic: "Installs tonight when it’s quiet" · Install now
+ *   behind    "WizardOS update" · Automatic: "Installs tonight when it’s quiet" (For testers, auto_installs "soon":
+ *                                "Installs soon when it’s quiet") · Install now
  *                                Ask me:    "Takes 10–20 minutes" · Install
  *   building  "Updating WizardOS…" · "Takes 10–20 minutes · Wizard reconnects by itself" · Install (disabled)
  *             (quick: "Takes about 2 minutes" in both; the new interface then offers its own Update)
  *             (draining: "Waiting for your agent to finish what it is doing · installs by 14:32 at the latest", the
  *             time in the owner's clock and left out when unknown; back to the line above once the wait ends)
- *   failed    "WizardOS update didn’t finish" · "Tries again tonight" (Ask me: "Takes 10–20 minutes") · Try again
+ *   failed    "WizardOS update didn’t finish" · "Tries again tonight" (For testers: "Tries again soon"; Ask me: "Takes
+ *             10–20 minutes") · Try again
  *   reload    the interface changed under this page (core/web-update.js) → "Wizard update ready" · "Takes a few
  *             seconds" · Update (armed: Cancel; going: Updating…)
  *
@@ -503,6 +506,8 @@
     try { hm = window.WizConfig?.hm?.(t) || new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); } catch (_) {}
     return hm ? `${wait} · installs by ${hm} at the latest` : wait;
   }
+  // Automatic installs within the hour (For testers on a Linux App Manager with the hourly tester timer), not tonight.
+  function soon() { return st?.auto_installs === 'soon' && st?.channel === 'latest'; }
   // The one card. Same shape for every state; null when there is nothing to do.
   function card() {
     // The interface: already on the box, a tap away. Plain words (wizard-ux#2283), never "Interface" or "Reload".
@@ -524,9 +529,11 @@
     if (st.when_idle && window.WosUpdateFlow) return { state: 'waiting', title: `${OS()} update waiting`, line: 'Updates when Wizard finishes', action: 'waitopts', label: 'Options', disabled: !!busy };
     // WizardOS: the box itself. Automatic waits for a quiet night; the button is the "now" escape, like macOS.
     const start = busy === 'apply' ? 'Starting…' : '';
-    if (st.interrupted) return { state: 'failed', title: `${OS()} update didn’t finish`, line: auto ? 'Tries again tonight' : takes, action: 'apply', label: start || 'Try again', disabled: !!busy };
-    if (checkOn() && st.latest) return { state: 'behind', title: `Update available: ${st.latest}`, line: auto ? 'Installs tonight when it’s quiet' : takes, action: 'apply', label: start || 'Update now', disabled: !!busy };
-    return { state: 'behind', title: `${OS()} update`, line: auto ? 'Installs tonight when it’s quiet' : takes, action: 'apply', label: start || (auto ? 'Install now' : 'Install'), disabled: !!busy };
+    // For testers on an App Manager with the hourly tester timer (auto_installs "soon", wizard-app-manager#1247).
+    const when = soon() ? 'soon' : 'tonight';
+    if (st.interrupted) return { state: 'failed', title: `${OS()} update didn’t finish`, line: auto ? `Tries again ${when}` : takes, action: 'apply', label: start || 'Try again', disabled: !!busy };
+    if (checkOn() && st.latest) return { state: 'behind', title: `Update available: ${st.latest}`, line: auto ? `Installs ${when} when it’s quiet` : takes, action: 'apply', label: start || 'Update now', disabled: !!busy };
+    return { state: 'behind', title: `${OS()} update`, line: auto ? `Installs ${when} when it’s quiet` : takes, action: 'apply', label: start || (auto ? 'Install now' : 'Install'), disabled: !!busy };
   }
   function cardHtml() {
     const c = card(); if (!c) return '';
@@ -560,7 +567,7 @@
     // Automatic / Ask me (wizard-app-manager#483). The 0.3.107 App Manager (always_auto) would not keep Ask me: no choice there.
     const choice = st.always_auto === true ? '' : seg('Updates', [['auto', 'Automatic', auto], ['ask', 'Ask me', !auto]]);
     // Mac + Automatic: For testers installs at any hour once Wizard is free (try-wizard OSUpdates.swift), For everyone at night.
-    const install = `<div class="osu-sec" data-osu-auto><span class="osu-lbl">Updates</span>${choice}<p class="st-hint">${mac() ? (auto ? `Install by themselves ${st.channel === 'latest' ? 'as soon as Wizard is free' : 'at night (1–5 am)'}, after a 5-minute heads-up you can stop. Never during a chat.` : 'Nothing installs until you tap Update now. You’ll see when an update is ready.') : auto ? 'Install by themselves overnight, never during a chat.' : `Nothing installs until you tap ${checkOn() ? 'Update now' : 'Install'}.`}</p></div>`;
+    const install = `<div class="osu-sec" data-osu-auto><span class="osu-lbl">Updates</span>${choice}<p class="st-hint">${mac() ? (auto ? `Install by themselves ${st.channel === 'latest' ? 'as soon as Wizard is free' : 'at night (1–5 am)'}, after a 5-minute heads-up you can stop. Never during a chat.` : 'Nothing installs until you tap Update now. You’ll see when an update is ready.') : auto ? (soon() ? 'Install by themselves soon after they come out, never during a chat.' : 'Install by themselves overnight, never during a chat.') : `Nothing installs until you tap ${checkOn() ? 'Update now' : 'Install'}.`}</p></div>`;
     return `<div class="st-group" data-osu-group>${cardHtml()}${quietHead()}${checkHtml()}${install}${channel}${appsHtml()}</div>`;
   }
   function pick(chan, ctx) {
