@@ -92,6 +92,35 @@ test('an unpinned box says it is updated by hand and offers no Update', async ()
   assert.doesNotMatch(h, /data-osu="apply"/);
 });
 
+test('an unpinned box shows no Automatic / Ask me or channel, says why, and ignores taps on them (wizard-ux#2296)', async () => {
+  const state = { ...STATUS, always_auto: undefined, mode: 'ask', chosen: true, channel: 'stable', installed: null, update_available: false, unpinned: true };
+  const { U, calls } = await load(() => [200, state]);
+  const h = U.html();
+  assert.match(h, /<span class="st-val">Updated by hand<\/span>/);
+  assert.doesNotMatch(h, /data-osu="(?:auto|ask|ch-latest|ch-stable|check|apply)"|data-osu-auto|role="radiogroup"/);
+  assert.match(h, /<div class="osu-sec" data-osu-unpinned><span class="osu-lbl">Updates<\/span><p class="st-hint">This Wizard isn’t on a release, so it doesn’t update by itself\. Automatic, Ask me and the channel don’t apply here\.<\/p><\/div>/);
+  const n = calls.length;
+  for (const k of ['auto', 'ch-latest']) assert.equal(U.act(btn(k), ctx()), true);
+  await tick(); await tick();
+  assert.equal(calls.filter(c => c.method === 'POST').length, 0, 'nothing is POSTed');
+  assert.equal(calls.length, n);
+});
+
+test('an unpinned box the App Manager reports as following main says so (wizard-ux#2296)', async () => {
+  const { U } = await load(() => [200, { ...STATUS, installed: null, update_available: false, unpinned: true, follows_main: { ref: 'main', at: 1796190000 } }]);
+  const h = U.html();
+  assert.match(h, /<span class="st-val">Follows main automatically<\/span>/);
+  assert.match(h, /This Wizard installs each change from main by itself, not a release\. Automatic, Ask me and the channel don’t apply here\./);
+  assert.doesNotMatch(h, /data-osu="(?:auto|ask|ch-latest|ch-stable)"/);
+});
+
+test('follows_main means nothing on a pinned box: it looks as before (wizard-ux#2296)', async () => {
+  const { U } = await load(() => [200, { ...STATUS, always_auto: undefined, channel: 'latest', follows_main: { ref: 'main', at: 1 } }]);
+  const h = U.html();
+  assert.match(h, /data-osu="auto"/); assert.match(h, /data-osu="ch-latest"/);
+  assert.doesNotMatch(h, /Follows main|data-osu-unpinned/);
+});
+
 test('unavailable App Manager route stays visible without unverified install/policy controls', async () => {
   for (const reply of [() => [404, { error: 'no install for that app' }], () => [403, { error: 'owner only' }], () => { throw new Error('offline'); }]) {
     const { U, registered } = await load(reply);
