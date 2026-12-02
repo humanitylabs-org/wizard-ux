@@ -47,6 +47,9 @@ import { engages, commits, COMMIT_PX } from './swipe-intent.js';
       const node = el && el.querySelector ? el.querySelector(`:scope > [data-part="${part}"]`) : null;
       if (!node || (node.classList && node.classList.contains('ch-side'))) return null; // the desktop sidebar list is not a view
       if (part === 'thread') return 'thread';
+      // The AI chats pill bar (wizard-ux issue 2235): Inbox, Sent and Archived are three lists side by side, so Archived
+      // (drawn with a feed's title) is a list too: no deeper-view slide, the same instant switch as Inbox ⇄ Sent.
+      if (node.querySelector('.ch-pdock > .ch-pbar')) return 'list';
       return node.querySelector('.ch-chan-h [data-chchanback]') || node.querySelector('[data-chfeedtitle]') ? 'feed' : node.querySelector('.ch-chan-tabs') ? 'home' : 'list';
     };
     const DEPTH = { home: 0, list: 0, feed: 1, thread: 2 };
@@ -159,11 +162,11 @@ import { engages, commits, COMMIT_PX } from './swipe-intent.js';
           return;
         }
         if (s.mode === 'pills' && go) {
-          // The pill's own tap switches the list (the pill follows in the repaint); Inbox and Sent slide in from the side
-          // they lie on (Archived is a deeper view: its step already slides it).
+          // The pill's own tap switches the list (the pill follows in the repaint); the new list slides in from the side
+          // it lies on. Archived is one of the three lists, not a deeper view (James, 2 Dec 2026: "make it the same as the
+          // other ones"), so it settles exactly as Inbox and Sent do (viewOf: a list with the pill bar is a list).
           s.th.style.transition = 'none'; s.th.style.transform = ''; s.th.style.opacity = '';
           s.tabs.querySelector(`[data-chpill="${s.to}"]`)?.click();
-          if (s.to === 'archived' || s.page === 'archived') return;
           const body = s.list.isConnected !== false ? s.list.querySelector(':scope > .ch-scroll') : s.win.querySelector('.ch-list > .ch-scroll'); if (!body) return;
           slideIn(body, -s.dir);
           return;

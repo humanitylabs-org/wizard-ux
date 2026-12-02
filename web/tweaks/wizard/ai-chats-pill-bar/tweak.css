@@ -1,41 +1,48 @@
 /* AI chats pill bar (wizard-ux issue 2235, James, 1 Dec 2026). The phone, and the desktop's AI apps view (below).
- * 1. Inbox · Sent · Archived float bottom left, on the new-chat button's row (vertically centred on it: the button is
- *    54 px, the bar 44 px, so 5 px higher than its bottom), in ONE rounded container: plain words, no icons. The
- *    selected pill fills the container's height and its left edge is the container's (Telegram's look).
+ * 1. Inbox · Sent · Archived float at the bottom, right-aligned beside the new-chat button and on its row (vertically
+ *    centred on it: the button is 54 px at 16 px from the edges, the bar 36 px, so 9 px higher than its bottom, and 8 px
+ *    left of it), in ONE rounded container: plain words, no icons. The selected pill fills the container's height and
+ *    its left edge is the container's when it is the first (Telegram's look). Slim and quiet (James at show-and-tell,
+ *    2 Dec 2026: "a bit more sleek and minimal and moved over to the right more"): 36 px, 13 px words, no outline, the
+ *    selected pill a light tint of the text colour.
  * 2. The bar is fully opaque (standing rule, 28 Oct 2026: a floating panel with text never shows content through it):
  *    an opaque base under the skin's raised surface. The list fades out behind and below it (.ch-pdock's scrim), so
  *    the rows visibly carry on underneath without showing through the words.
- * 3. Appearance v1 tokens only, with a dark standalone fallback; a skin change repaints it live. */
+ * 3. Appearance v1 tokens only, with a dark standalone fallback; a skin change repaints it live.
+ * 4. No agent title bar above the list (same day: "get rid of this ... extra title bar at the top. Saying inbox or sent
+ *    at the top I think is clear enough"): the Chats window's bar goes while it shows a list with the pill bar; an open
+ *    chat keeps it. */
 html[data-tweaks~="wizard/ai-chats-pill-bar"]:not([data-shell="desktop"]) .ch-list.ch-pills > .ch-pdock {
   position: absolute; left: 0; right: 0; bottom: 0; z-index: 4; height: 96px; pointer-events: none;
   background: linear-gradient(to bottom, transparent 0, color-mix(in srgb, var(--wz-panel, var(--wz-base, #0d0b16)) 82%, transparent) 46%, var(--wz-panel, var(--wz-base, #0d0b16)) 78%);
 }
 html[data-tweaks~="wizard/ai-chats-pill-bar"]:not([data-shell="desktop"]) .ch-list.ch-pills > .ch-pdock > .ch-pbar {
-  position: absolute; left: 16px; bottom: 21px; display: flex; align-items: stretch; height: 44px; max-width: calc(100% - 104px);
-  box-sizing: border-box; margin: 0; padding: 0; border-radius: 22px; overflow: hidden; pointer-events: auto;
+  position: absolute; left: auto; right: 78px; bottom: 25px; display: flex; align-items: stretch; height: 36px; max-width: calc(100% - 94px);
+  box-sizing: border-box; margin: 0; padding: 0; border-radius: 18px; overflow: hidden; pointer-events: auto;
   background-color: var(--wz-base, #0d0b16);
   background-image: linear-gradient(var(--wz-surface-raised, var(--wz-panel, #1c1a26)), var(--wz-surface-raised, var(--wz-panel, #1c1a26)));
-  box-shadow: inset 0 0 0 1px var(--wz-border, rgba(127,127,127,.28)), 0 6px 20px rgba(0,0,0,.32);
+  box-shadow: 0 4px 14px rgba(0,0,0,.24);
 }
 html[data-tweaks~="wizard/ai-chats-pill-bar"]:not([data-shell="desktop"]) .ch-pbar > .ch-ppill {
-  flex: 0 1 auto; min-width: 0; height: 44px; min-height: 0; margin: 0; padding: 0 16px; border: 0; border-radius: 22px;
-  background: none; color: var(--wz-text-secondary, #a9a3bd); font: 600 15px/1 var(--wz-font-ui, inherit); letter-spacing: 0;
+  flex: 0 1 auto; min-width: 0; height: 36px; min-height: 0; margin: 0; padding: 0 13px; border: 0; border-radius: 18px;
+  background: none; color: var(--wz-text-secondary, #a9a3bd); font: 500 13px/1 var(--wz-font-ui, inherit); letter-spacing: 0;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; -webkit-tap-highlight-color: transparent;
   transition: background-color .16s ease-out, color .16s ease-out;
 }
 html[data-tweaks~="wizard/ai-chats-pill-bar"]:not([data-shell="desktop"]) .ch-pbar > .ch-ppill.on {
-  color: var(--wz-accent, #b99bff);
-  background-color: color-mix(in srgb, var(--wz-accent, #b99bff) 22%, var(--wz-surface-raised, var(--wz-panel, #1c1a26)));
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wz-accent, #b99bff) 40%, transparent);
+  color: var(--wz-text, #f4f1ff); font-weight: 600;
+  background-color: color-mix(in srgb, var(--wz-text, #f4f1ff) 12%, var(--wz-surface-raised, var(--wz-panel, #1c1a26)));
 }
 html[data-tweaks~="wizard/ai-chats-pill-bar"]:not([data-shell="desktop"]) .ch-pbar > .ch-ppill:focus-visible { outline: 2px solid var(--wz-accent, #b99bff); outline-offset: -2px; }
 @media (prefers-reduced-motion: reduce) { html[data-tweaks~="wizard/ai-chats-pill-bar"] .ch-pbar > .ch-ppill { transition: none; } }
+/* No window bar over the list: the list's own header (Inbox · Sent · Archived, search, filter) is the only header. */
+html[data-tweaks~="wizard/ai-chats-pill-bar"]:not([data-shell="desktop"]) .win.app-chats:has(> .wbody .ch-list.ch-pills > .ch-pdock) > .wbar { display: none; }
 /* The list scrolls its last row clear of the bar; a not-sent pill sits above it. */
 html[data-tweaks~="wizard/ai-chats-pill-bar"]:not([data-shell="desktop"]) .ch-list.ch-pills > .ch-scroll { padding-bottom: 96px; }
 html[data-tweaks~="wizard/ai-chats-pill-bar"]:not([data-shell="desktop"]) .ch-list.ch-pills > .ch-pill { bottom: 80px; left: 16px; transform: none; }
 /* The corner-orb layout lifts the new-chat button: the bar follows it. */
 html[data-tweaks~="wizard/ai-chats-pill-bar"]:not([data-shell="desktop"]) .device.orb-corner .win.full .ch-list.ch-pills > .ch-pdock { height: calc(var(--safe-b, 0px) + var(--corner-b) + var(--corner-orb) + 94px); }
-html[data-tweaks~="wizard/ai-chats-pill-bar"]:not([data-shell="desktop"]) .device.orb-corner .win.full .ch-list.ch-pills > .ch-pdock > .ch-pbar { bottom: calc(var(--safe-b, 0px) + var(--corner-b) + var(--corner-orb) + 19px); }
+html[data-tweaks~="wizard/ai-chats-pill-bar"]:not([data-shell="desktop"]) .device.orb-corner .win.full .ch-list.ch-pills > .ch-pdock > .ch-pbar { bottom: calc(var(--safe-b, 0px) + var(--corner-b) + var(--corner-orb) + 23px); }
 html[data-tweaks~="wizard/ai-chats-pill-bar"]:not([data-shell="desktop"]) .device.orb-corner .win.full .ch-list.ch-pills > .ch-scroll { padding-bottom: calc(var(--corner-b) + var(--corner-orb) + 104px); }
 /* With wizard/ai-chats too: its top row keeps Catch me up, search and filter (no tabs: they are in the bar). */
 html[data-tweaks~="wizard/ai-chats-pill-bar"]:not([data-shell="desktop"]) .ch-list > .ch-aic-notabs .ch-aic-cu { margin-left: 4px; margin-right: auto; }

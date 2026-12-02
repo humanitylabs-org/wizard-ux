@@ -170,6 +170,43 @@ test('a swipe that starts on a row is the list\'s step (rows have no swipe of th
   assert.equal(h.swipe(-160, 6, 400, row).to, 'sent');
 });
 
+/* Archived switches like Inbox ⇄ Sent (James at show-and-tell, 2 Dec 2026: "when I tap the archive one it does a weird
+ * animation… switching between inbox and sent [is] seamless… Let's make it the same as the other ones"). Archived is
+ * drawn with a feed's title, so the view-step slide took it for a deeper view (48 px slide, 0.4 opacity, 180 ms) while
+ * Inbox ⇄ Sent cut in place. With the pill bar a list is a list: no slide either way; a channel feed without the bar
+ * still slides as before. */
+function stepHarness() {
+  let render = null; const frames = [];
+  setup({ part: () => null, route: () => ({ view: 'list' }), env: { edgeInset: 24 }, listen() {}, frame: fn => frames.push(fn),
+    on: (type, fn) => { if (type === 'render') render = fn; }, nav: { back: () => true } });
+  const root = { style: {}, querySelector: () => null };
+  const paint = ({ bar, feed }) => {
+    const node = { classList: { contains: () => false }, querySelector: q => (q === '.ch-pdock > .ch-pbar' ? bar : q === '[data-chfeedtitle]' ? feed : null) || null };
+    root.querySelector = q => (q === ':scope > [data-part="list"]' ? node : null);
+    root.style = {}; render({ part: 'list', el: root });
+    return root.style.transform || '';
+  };
+  return { paint };
+}
+test('with the pill bar, Inbox → Archived → Sent → Archived → Inbox never slides (Archived is a list, as Inbox and Sent)', () => {
+  const h = stepHarness(), bar = {}, feed = {};
+  h.paint({ bar });
+  for (const v of ['archived', 'sent', 'archived', 'inbox']) assert.equal(h.paint({ bar, feed: v === 'archived' ? feed : null }), '', v);
+});
+test('without the pill bar a feed is still a deeper view: it slides in from the right and back from the left', () => {
+  const h = stepHarness(), feed = {};
+  h.paint({});
+  assert.match(h.paint({ feed }), /translateX\(48px\)/);
+  assert.match(h.paint({}), /translateX\(-48px\)/);
+});
+test('a swipe to or from Archived settles the list exactly as Inbox ⇄ Sent does', () => {
+  const look = (view, dx) => { const h = swipeHarness(view), r = h.swipe(dx); return [r.to, h.body.style.transform, h.body.style.transition]; };
+  const sent = look('inbox', -160);
+  assert.equal(sent[0], 'sent'); assert.match(sent[2], /transform \.18s/, 'Inbox → Sent: the slide-in settle');
+  assert.deepEqual(look('sent', -160), ['archived', sent[1], sent[2]], 'Sent → Archived: the same settle');
+  assert.deepEqual(look('archived', 160), ['sent', sent[1], sent[2]], 'Archived → Sent: the same settle');
+});
+
 /* The desktop's AI apps pane (layouts/ai-apps/desktop-sizes.js): a phone's width by default while the switch is on. */
 const { sizesPart } = await import('../web/layouts/ai-apps/desktop-sizes.js');
 function sizesWith({ on, sized = {}, width = 1440 }) {
