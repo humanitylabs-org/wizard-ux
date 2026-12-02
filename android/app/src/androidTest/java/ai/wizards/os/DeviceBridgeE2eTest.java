@@ -156,7 +156,7 @@ public class DeviceBridgeE2eTest {
      * wizard-ux issue 2313 (on for everyone): every look of the can't-reach screen carries in-app recovery (Restart
      * Wizard, Open Troubleshooter while the box answers, Send a report), and each works without leaving the app.
      */
-    @Test public void theCantReachScreenFixesWizardInApp() throws Exception {
+    @Test public void theOfflineScreenFixesWizardInApp() throws Exception { // after theHungShell..., before thePinnedApp...
         ReachRecoveryScenario.run();
     }
 
