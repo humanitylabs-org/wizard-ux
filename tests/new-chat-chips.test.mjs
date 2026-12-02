@@ -30,7 +30,7 @@ test('the chips are data: the drawn row follows QUICK_LINKS', () => {
 });
 
 test('no switch: drawn whatever tweaks are running, also with none at all', () => {
-  for (const t of ['', 'wizard/auto-tags', undefined]) assert.deepEqual(chips(status(t).quickLinksHtml()), ORDER);
+  for (const t of ['', 'wizard/smart-inbox', undefined]) assert.deepEqual(chips(status(t).quickLinksHtml()), ORDER);
 });
 
 test('the old switch is gone from the catalog', () => {

@@ -15,7 +15,7 @@ const learning = { on: false, graduated: false, judged: 22, matched: 14, rate: 1
 const graduated = { on: true, graduated: true, judged: 50, matched: 46, rate: 0.92, min: 50, need: 0.9 };
 
 function sentBody(st, groups) {
-  const ctx = { stGroups: () => groups, stRow: g => `<a class="row" data-k="${g.key}"></a>`, chatVars: { secOpen: {} }, topTabs: { pillOn: () => true },
+  const ctx = { olderShows: st => !!st.next, stGroups: () => groups, stRow: g => `<a class="row" data-k="${g.key}"></a>`, chatVars: { secOpen: {} }, topTabs: { pillOn: () => true },
     document: { documentElement: { dataset: { tweaks: 'wizard/smart-inbox' } } } };
   vm.createContext(ctx);
   vm.runInContext(`${between(sent, '  const ST_ARCH', '\n')}\n${fnBlock(sent, '  function stBody(st) {')}\nthis.stBody = stBody;`, ctx);

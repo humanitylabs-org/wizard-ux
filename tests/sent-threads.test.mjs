@@ -173,7 +173,7 @@ test('no switch: Sent is threads for everyone, a saved wizard/sent-threads choic
 test('model: sentThreads groups by thread, then record, then the send; newest first', () => {
   const M = modelContext({}).WizChatsListModel;
   assert.equal(M.sentThreadsOn, undefined, 'no switch in the model');
-  const g = M.sentThreads([sentRow({ id: 'a', at: 1, thread: 't' }), sentRow({ id: 'b', at: 3, thread: 't', state: 'running' }), sentRow({ id: 'c', at: 2, record: 'r' }), sentRow({ id: 'd', at: 4 })], new Set(), {});
+  const g = M.sentThreads([sentRow({ id: 'a', at: 1, thread: 't' }), sentRow({ id: 'b', at: 3, thread: 't', state: 'running' }), sentRow({ id: 'c', at: 2, record: 'r' }), sentRow({ id: 'd', at: 4 })], new Set(), { now: 5 });
   assert.deepEqual(J(g.map(x => [x.key, x.sends.map(r => r.id), x.working])), [['send:d', ['d'], false], ['t', ['b', 'a'], true], ['rec:r', ['c'], false]]);
   assert.deepEqual(J(M.sentThreads([sentRow({ id: 'a', at: 1, thread: 't' }), sentRow({ id: 'c', at: 2, record: 'r' })], new Set(['t', 'r'])).map(x => x.key)), [], 'Inbox ids leave out');
 });
@@ -270,4 +270,44 @@ test('issue 2254: the Sent log reader keeps the routed agent of a row (main: non
   json.rows.push({ ...base, id: sid('e'), thread_id: 'wizard_c', agent_id: 'philosopher-synthetic' });
   await log.read(); log.archived('wizard_c', '');
   assert.deepEqual(J(log.state().rows.filter(r => r.thread === 'wizard_c').map(r => [r.agent || '', r.threadArchived === true])), [['', true], ['philosopher-synthetic', false]]);
+});
+
+// owner-correction: humanitylabs-org/wizard-ux#2298 · 2026-12-02 · "So please clean and clear up that remaining one. Make sure 'Show Older' doesn't appear if there's no older threads to display."
+test('James (issue 2298): a stray capture with no thread and no record leaves Sent; Show older shows only while a tap adds a row', async () => {
+  const M = modelContext({}).WizChatsListModel, T = 1_000_000_000, MIN = 60e3;
+  // The model: his "." from 3 days ago, a fresh "…", a minute-old capture still being routed, and old sends that did land.
+  const keys = M.sentThreads([
+    sentRow({ id: 'dot', at: T - 3 * 24 * 60 * MIN, text: '.', route: 'agent', state: 'unknown' }),
+    sentRow({ id: 'ell', at: T - 0.5 * MIN, text: '…', route: null, state: 'routing' }),
+    sentRow({ id: 'new', at: T - MIN, text: 'Remind me about the dentist', route: null, state: 'routing' }),
+    sentRow({ id: 'old', at: T - 20 * MIN, text: 'Words that never got a thread', state: 'done' }),
+    sentRow({ id: 'thr', at: T - 3 * 24 * 60 * MIN, thread: 't', text: '.' }),
+    sentRow({ id: 'rec', at: T - 3 * 24 * 60 * MIN, record: 'r', text: 'Note' }),
+  ], new Set(), { now: T }).map(g => g.key);
+  assert.deepEqual(J(keys), ['send:new', 'rec:r', 't'], 'only what opens stays, and a capture still being routed');
+  // The shell: Sent as he sees it. The box has an older page; it adds no new thread, so no Show older and it is taken in.
+  const s = shell({ tweaks: '' }); s.ctx.setTimeout = setTimeout;
+  const tick = () => new Promise(r => setTimeout(r, 0));
+  const older = [sentRow({ id: sid('d'), at: NOW - 30 * H, thread: 'trip', state: 'done', text: 'Older trip words' }), sentRow({ id: sid('e'), at: NOW - 72 * H, text: '.', state: 'unknown' })];
+  let reads = 0;
+  Object.assign(s.st, { next: sid('0'), ahead: null });
+  s.LIVE.sentLog.peek = async () => { reads++; s.st.ahead = { after: s.st.next, rows: older, next: null }; return s.st.ahead; };
+  s.LIVE.sentLog.more = async () => { s.st.rows = s.st.rows.concat(s.st.ahead.rows); s.st.next = s.st.ahead.next; s.st.ahead = null; return s.st; };
+  const before = s.sentList();
+  assert.doesNotMatch(s.body(), /data-chsentmore/, 'no button while the older page is read');
+  await tick(); await tick();
+  assert.equal(reads, 1, 'the older page is read ahead');
+  assert.doesNotMatch(s.body(), /data-chsentmore/, 'it adds no thread: no Show older');
+  await tick(); await tick();
+  assert.equal(s.st.next, null, 'taken in quietly: nothing older left');
+  assert.deepEqual(s.sentList(), before, 'the list is the same, with no "." row');
+  assert.doesNotMatch(s.body(), new RegExp('data-chsentmore|' + sid('e')));
+  // An older page with a thread not listed yet: Show older shows.
+  const t = shell({ tweaks: '' }); t.ctx.setTimeout = setTimeout;
+  Object.assign(t.st, { next: sid('0'), ahead: { after: sid('0'), rows: [sentRow({ id: sid('f'), at: NOW - 80 * H, thread: 'garden', state: 'done', text: 'Plan the garden' })], next: null } });
+  t.LIVE.sentLog.peek = async () => t.st.ahead;
+  assert.match(t.body(), /data-chsentmore/, 'Show older while a tap adds a row');
+  // A page that couldn't be read keeps the button (as before).
+  t.st.ahead = { after: sid('0'), rows: [], next: sid('0'), failed: true };
+  assert.match(t.body(), /data-chsentmore/);
 });

@@ -22,15 +22,10 @@
     "wizard/desktop-bottom-bar",
     "wizard/try-feature-counts",
     "wizard/smart-inbox",
-    "wizard/auto-tags",
-    "wizard/feature-counts-privacy",
     "wizard/reply-card-buttons",
     "wizard/reply-card-swap",
     "wizard/archive-hold",
     "wizard/feature-groups",
-    "wizard/try-features-index",
-    "wizard/off-first",
-    "wizard/switch-choices",
     "wizard/chat-avatars",
     "wizard/single-agent-names",
     "wizard/header-actions",
@@ -73,7 +68,6 @@
     "wizard/store-panel",
     "wizard/apps-menu-list",
     "wizard/tag-lists",
-    "wizard/try-features-menu",
     "wizard/app-rail",
     "wizard/desktop-phone-bar",
     "wizard/app-header",
@@ -97,7 +91,12 @@
   ],
   "aliases": {
     "wizard/machines-home": "miguel/machines-home",
-    "wizard/twin-panels": "wizard/chats-messenger-view"
+    "wizard/twin-panels": "wizard/chats-messenger-view",
+    "wizard/try-features-index": "wizard/feature-groups",
+    "wizard/off-first": "wizard/feature-groups",
+    "wizard/switch-choices": "wizard/feature-groups",
+    "wizard/try-features-menu": "wizard/feature-groups",
+    "wizard/feature-counts-privacy": "wizard/feature-groups"
   },
   "bundles": {
     "wizard/menu-pointer": [
@@ -117,9 +116,6 @@
       "wizard/single-agent-names"
     ],
     "wizard/home-widgets": [
-      "wizard/settings-home"
-    ],
-    "wizard/try-features-menu": [
       "wizard/settings-home"
     ]
   },

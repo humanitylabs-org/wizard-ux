@@ -182,7 +182,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Approved Hermes on update**: Agent engine follows.
 - **Archive and Snooze at the top**: In an open chat's top right.
 - **Archive stays archived**: Back on your send or an agent post.
-- **Automatic chat tags**: Chats tagged by topic; a channel's What goes here… edits it.
 - **Big phone bar icons**: Phone.
 - **Bottom app bar on desktop**: Apps bar at the bottom on any width.
 - **Buttons that tick things off in apps**: Reply buttons tick off app steps; a failure shows Retry.
@@ -201,7 +200,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Full screen with a visible Exit**: Phone.
 - **Hide the bottom bar in an open chat**: Chat fills the phone.
 - **Inbox: the 3 things that matter now**: Hourly ping, urgent only between.
-- **Jump to sections**: Pinned headings, jump chips.
 - **Links in Apps**: Phone only.
 - **Links wait for a tap**: Desktop: links wait on a card.
 - **Lit phone bar**: Phone: lit bar tab.
@@ -217,7 +215,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **One-tap Snooze · bottom of Ready**: Snooze parks a thread at the bottom of Ready.
 - **Orb in every app**: Phone.
 - **Phone bar in a narrow window**: Narrow window: the phone's bar.
-- **Pick one where switches clash**: Clashing switches become one pick-one row.
 - **Pinned apps menu**: Phone.
 - **Private first setup**: New installs start private with Tinfoil.
 - **Repair the agent's Wizard connection**: Failing app tools: `wizard link` restores the token.
@@ -226,17 +223,14 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Send and go**: On desktop, sending opens a fresh chat.
 - **Settings pages and Home cards**: Plain Settings pages; Home shows the cards you pin.
 - **Share feature counts**: Sends features you tried, thumbs and a random box id.
-- **Share feature counts in Privacy**: Share feature counts moves to Settings › Privacy.
 - **Short answer first**: One-line answer first; tap for all.
 - **Smart inbox: only what needs you**: Inbox: only what blocks you.
 - **Subject avatars in Chats**: Each chat shows an emoji for its subject.
 - **Summary or full reply**: Summary card or full reply, never both.
-- **Switches that are off first**: Off switches list first.
 - **Tags only once you add one**: Tags tab once you add a tag.
 - **Tags open as chat lists**: Tag = chat list.
 - **Tell the team about failed updates**: A failed update files a bug.
-- **Try new features in groups**: Groups this list by area and app.
-- **Try new features in the menu**: Its own Settings item.
+- **Tidier Try new features**: Sections with jump bar, off first, pick-one rows, own menu item, counts in Privacy.
 - **Twin chats**: Twin chat headers, no X.
 - **Why a reply failed**: Failed replies say why.
 - **Working chats wait in Sent**: A working chat waits in Sent, not Inbox.
@@ -251,6 +245,7 @@ Switches that are ordinary settings or views, not tester switches:
 - **Open the holding app**: Update banner opens it. Where: Settings › Try new features › Open the holding app.
 
 No longer switches (owners and old chats may still name them):
+- **Automatic chat tags**: on for everyone: chats tagged by topic; a channel's What goes here… edits it.
 - **Slim chat rows**: on for everyone.
 - **Catch me up clears Sent**: on for everyone, any age.
 - **Archive on top**: removed: Archive is always the last Chats section.

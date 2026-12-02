@@ -20,7 +20,7 @@ window.WizCore.liveParts.channels = function () {
   // Tags (wizard-agent-service issue 608, on for everyone): with the box's Tags on (`tags: true` on the list) a
   // chat carries several channels; PUT {sessionId, agent, add|remove} adds or removes one.
   const CHANNEL_TAGS_URL = '/wizard/v1/channels/tags';
-  // Automatic tags (wizard-agent-service issue 702, box switch wizard/auto-tags): with the box's auto tags on
+  // Automatic tags (wizard-agent-service issue 702, on for everyone; switch wizard/auto-tags removed): on a box with them
   // (`autoTags: true` on the list) each channel has a covers list, read and replaced through GET/PUT covers.
   const CHANNEL_COVERS_URL = '/wizard/v1/channels/covers';
   function channelStore({ req, emit, normalize = r => r, onRow = r => r, onError = () => {}, now = () => Date.now(), storage = null, every = 30e3, offEvery = 5 * 60e3, feedMax = 200, moveKeep = 120e3 } = {}) {
@@ -552,7 +552,7 @@ window.WizCore.liveParts.channels = function () {
       rate: Number.isFinite(Number(t.background.rate)) && t.background.rate !== null ? Number(t.background.rate) : null,
       min: count(t.gate?.min) || 50, need: Number.isFinite(Number(t.gate?.rate)) ? Number(t.gate.rate) : 0.9,
     } : null;
-    const s = { rows: [], next: null, ok: false, gone: false, at: 0, busy: null, deep: false, typed: null };
+    const s = { rows: [], next: null, ok: false, gone: false, at: 0, busy: null, deep: false, typed: null, ahead: null };
     const tell = () => { try { emit(); } catch (_) {} };
     // Threads the owner archived here (wizard-ux issue 2254): thread id → when. Sent leaves them out at once, also once
     // the owning agent's list no longer holds the row, until a page read after the archive says what the box knows.
@@ -574,7 +574,7 @@ window.WizCore.liveParts.channels = function () {
           else { s.rows = page; s.next = next; s.deep = false; }
           s.typed = typedOf(j?.typed_routing);
           s.ok = true; s.gone = false;
-        } catch (e) { if (e?.status === 404) { s.rows = []; s.next = null; s.deep = false; s.ok = true; s.gone = true; s.typed = null; } }
+        } catch (e) { if (e?.status === 404) { s.rows = []; s.next = null; s.deep = false; s.ok = true; s.gone = true; s.typed = null; s.ahead = null; } }
         finally { s.busy = null; tell(); }
         return s;
       })();
@@ -582,13 +582,33 @@ window.WizCore.liveParts.channels = function () {
     }
     function state() { if (!s.busy && now() - s.at >= every) read(); return s; }
     const fresh = () => { s.at = 0; };
-    // The next page (older rows) after the last one shown.
+    // The page after `after` (older rows): { after, rows, next }.
+    async function pageAfter(after) {
+      const j = await (await req(`/wizard/v1/sent?limit=100&before=${encodeURIComponent(after)}`, { cache: 'no-store' })).json();
+      return { after, rows: (Array.isArray(j?.rows) ? j.rows : []).map(row).filter(Boolean), next: typeof j?.next === 'string' && ID.test(j.next) ? j.next : null };
+    }
+    /* The next page read ahead without showing it (wizard-ux issue 2298: Show older showed while the older sends only went
+     * into threads already listed). state().ahead holds it while s.next is still the page it follows; a failed read is
+     * { after, failed: true }, so Sent offers Show older as before. Chats reads it to show the button only when a tap
+     * would add a row. */
+    let peeking = null;
+    function peek() {
+      const after = s.next;
+      if (!after) return Promise.resolve(null);
+      if (s.ahead?.after === after) return Promise.resolve(s.ahead);
+      if (peeking?.after === after) return peeking.job;
+      const job = pageAfter(after).catch(() => ({ after, rows: [], next: after, failed: true }))
+        .then(a => { if (peeking?.job === job) peeking = null; if (s.next === after) { s.ahead = a; tell(); } return a; });
+      peeking = { after, job };
+      return job;
+    }
+    // The next page (older rows) after the last one shown: the one read ahead, else read now.
     async function more() {
       if (!s.next) return s;
-      const j = await (await req(`/wizard/v1/sent?limit=100&before=${encodeURIComponent(s.next)}`, { cache: 'no-store' })).json();
+      const a = s.ahead?.after === s.next && !s.ahead.failed ? s.ahead : await pageAfter(s.next);
       const have = new Set(s.rows.map(r => r.id));
-      s.rows = s.rows.concat((Array.isArray(j?.rows) ? j.rows : []).map(row).filter(r => r && !have.has(r.id)));
-      s.next = typeof j?.next === 'string' && ID.test(j.next) ? j.next : null;
+      s.rows = s.rows.concat(a.rows.filter(r => !have.has(r.id)));
+      s.next = a.next; s.ahead = null;
       s.deep = true; tell(); return s;
     }
     // Should have replied (true) / Didn't need a reply (false): the box moves the thread and keeps the example.
@@ -608,7 +628,7 @@ window.WizCore.liveParts.channels = function () {
       s.rows = s.rows.map(r => r.thread === thread && (r.agent || '') === (agent || '') && !r.threadArchived ? { ...r, threadArchived: true } : r);
       s.at = 0; tell();
     }
-    return { state, read, fresh, more, correct, archived };
+    return { state, read, fresh, more, peek, correct, archived };
   }
   /* ---- end sent log ---- */
   return { agentInbox, channelDaily, channelReads, channelStore, sentLog };

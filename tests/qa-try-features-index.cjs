@@ -1,5 +1,5 @@
 'use strict';
-// Try new features sections you can see and jump to (wizard-ux issue 2288, switch wizard/try-features-index, off by
+// Try new features sections you can see and jump to (wizard-ux issue 2288, switch wizard/try-features-index, folded into wizard/feature-groups 2 Dec 2026, off by
 // default). Real phone (390 px) and desktop (1280 px) shells on a synthetic origin, For testers channel, every box write
 // refused. With wizard/feature-groups on and the switch on: each group heading is stronger than the row text, says its
 // count (and "N off" when some are off), and stays pinned at the top while you scroll its section; one row of chips at
@@ -11,7 +11,7 @@ const {chromium}=require('../tools/qa-playwright.cjs');
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const root=path.resolve(process.env.QA_WEB||path.join(__dirname,'../web')),origin='https://try-features-index.test',prefix='/wizard-os-home/';
 const out=process.env.QA_OUT||'';if(out)fs.mkdirSync(out,{recursive:true});
-const ON=process.env.QA_SWITCH!=='off',GROUPS=process.env.QA_GROUPS!=='off',ID='wizard/try-features-index',GID='wizard/feature-groups',LOOK='wizard/skins-look-only';
+const ON=process.env.QA_SWITCH!=='off',GROUPS=ON,ID='wizard/feature-groups',GID='wizard/feature-groups',LOOK='wizard/skins-look-only';
 const only=(process.env.QA_CASES||'phone,desktop').split(',');
 const type=f=>f.endsWith('.js')||f.endsWith('.mjs')?'text/javascript':f.endsWith('.css')?'text/css':f.endsWith('.html')?'text/html':f.endsWith('.json')?'application/json':f.endsWith('.png')?'image/png':f.endsWith('.svg')?'image/svg+xml':'application/octet-stream';
 const tag=`${ON?'on':'off'}${GROUPS?'':'-nogroups'}`;
