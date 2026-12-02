@@ -161,9 +161,11 @@ final class ReachRecoveryScenario {
                 assertNotNull("guide " + state + ": Restart Wizard\n" + tree(device), device.wait(Until.findObject(By.text(ReachPolicy.RESTART)), 3000));
                 assertNotNull("guide " + state + ": Send a report", device.findObject(By.text(ReachPolicy.REPORT)));
                 if (on && Boolean.FALSE.equals(missing)) {
+                    SystemClock.sleep(1500);
                     screen(device, c, "guide-after");
                     InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> main.reachForQa().recoveryRowForQa(false));
                     device.waitForIdle();
+                    SystemClock.sleep(1500); // the guide settles after the row leaves (the picture is taken mid-layout otherwise)
                     screen(device, c, "guide-before");
                     InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> main.reachForQa().recoveryRowForQa(true));
                 }
