@@ -146,8 +146,10 @@ function sessionRow(s, kind, { live, chats, pins } = {}) {
     ...(chats.channelOf?.(s) && chats.agentLabelOf?.(s) ? { agentName: chats.agentLabelOf(s) } : {}),
     // Move to channel… (wizard-ux issue 1292): the same picker as a channel feed's row menu, only while Channels is on
     // Mark done (wizard-ux issue 1317): only while its switch and Channels are on (chats.canMarkDone)
+    // A row drawn under Archive only for its age (not archived by him) keeps Restore (wizard-ux issue 2291): the shell's own
+    // thread actions offer Archive on an old thread now, since Inbox and Sent keep it until he archives it.
     actions: [...(pins ? ['pin'] : []), 'rename', ...(chats.canMarkDone?.(s) ? ['markdone'] : []), ...(kind === 'ready' && !fresh ? ['unread'] : []), ...(chats.channelOf?.(s) ? ['move'] : []),
-      ...chats.threadActions(s, null).filter(a => ['snooze', 'done', 'restore'].includes(a))] };
+      ...((acts => kind === 'archive' && !s.archived && acts.length ? ['restore', 'snooze'] : acts)(chats.threadActions(s, null).filter(a => ['snooze', 'done', 'restore'].includes(a))))] };
 }
 const deferred = s => !!s.deferred && !s.archived && !(Date.parse(s.lastUserAt) > Date.parse(s.deferredAt));
 function sessionList(groups, facts) {
