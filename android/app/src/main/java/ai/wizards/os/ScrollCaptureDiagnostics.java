@@ -117,10 +117,12 @@ final class ScrollCaptureDiagnostics {
      * Recovery mode's Send diagnostics (wizard-ux issue 1775): the same report, with the saved freezes and process
      * exits, goes out now; {@code done} hears on the main thread whether the Wizard took it.
      */
-    static void sendNow(Context context, java.util.function.Consumer<Boolean> done) {
+    static void sendNow(Context context, java.util.function.Consumer<Boolean> done) { sendNow(context, "recovery", done); }
+    /** The can't-reach screen's Send a report, and its pending report on the next connect (wizard-ux issue 2313). */
+    static void sendNow(Context context, String reason, java.util.function.Consumer<Boolean> done) {
         Context c=context.getApplicationContext(); init(c);
         synchronized(ScrollCaptureDiagnostics.class){ if(done!=null) waiters.add(done); }
-        arm("recovery");
+        arm(reason);
         StartupWork.then(ProcessExits.refreshed(),()->ProcessExits.refresh(c),()->upload(c));
     }
     private static final java.util.List<java.util.function.Consumer<Boolean>> waiters=new java.util.ArrayList<>();
@@ -142,6 +144,10 @@ final class ScrollCaptureDiagnostics {
             session.put("batteryExempt",ProcessExits.batteryExempt(c));
             session.put("hangs",HangWatch.log(c).json(5));
         } catch (org.json.JSONException ignored) { }
+        // Send a report on the can't-reach screen (wizard-ux issue 2313): kept on the phone until the Wizard takes it.
+        final JSONObject reach=ReachReport.pending(c);
+        if(reach!=null) try { session.put("reach",reach); } catch (org.json.JSONException ignored) { }
+        else session.remove("reach");
         final String body=RING.json(session);
         final String cookie=android.webkit.CookieManager.getInstance().getCookie(origin);
         uploading=true;
@@ -162,7 +168,7 @@ final class ScrollCaptureDiagnostics {
             finally {
                 if(conn!=null)conn.disconnect();
                 synchronized(ScrollCaptureDiagnostics.class){
-                    if(ok)delivered=sent;uploading=false;
+                    if(ok){delivered=sent;ReachReport.delivered(c,reach);}uploading=false;
                     if(retryRequested){retryRequested=false;MAIN.postDelayed(()->upload(c),750);}
                     else answer(ok);
                 }

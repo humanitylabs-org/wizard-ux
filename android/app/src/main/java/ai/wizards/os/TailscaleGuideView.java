@@ -45,6 +45,9 @@ final class TailscaleGuideView {
     private final LinearLayout body;
     private boolean aboutOpen;
     private String shownKey = "";
+    /** The can't-reach screen's in-app recovery row (wizard-ux issue 2313), under the status line; null in Connect. */
+    private ReachActions recovery;
+    private View recoveryAfter;
 
     TailscaleGuideView(Activity a, Palette p, Runnable onOther) {
         this.a = a; this.p = p; this.onOther = onOther;
@@ -71,6 +74,18 @@ final class TailscaleGuideView {
     }
 
     View view() { return scroll; }
+
+    /** The can't-reach screen's recovery row (Restart Wizard, Open Troubleshooter, Send a report): the guide never
+     *  leaves the owner with Tailscale as the only option (wizard-ux issue 2313). */
+    void recovery(ReachActions r) { recovery = r; }
+
+    /** Emulator pictures (ReachRecoveryScenario): draw the same state again from scratch. */
+    void redrawForQa() {
+        String[] k = shownKey.split("\\|", -1);
+        if (k.length != 4) return;
+        shownKey = "";
+        show(k[0], Boolean.parseBoolean(k[1]), "null".equals(k[2]) ? null : Boolean.valueOf(k[2]), Boolean.parseBoolean(k[3]));
+    }
     boolean isShowing() { return scroll.getVisibility() == View.VISIBLE; }
     void hide() { scroll.setVisibility(View.GONE); }
 
@@ -78,6 +93,7 @@ final class TailscaleGuideView {
     void show(String origin, boolean on, Boolean missing, boolean installed) {
         String key = origin + "|" + on + "|" + missing + "|" + installed;
         if (!key.equals(shownKey)) { shownKey = key; build(origin, on, missing, installed); }
+        if (recovery != null) recovery.place(body, recoveryAfter, lp(dp(18)));
         if (!isShowing()) { scroll.setVisibility(View.VISIBLE); scroll.scrollTo(0, 0); scroll.requestApplyInsets(); }
     }
 
@@ -95,6 +111,7 @@ final class TailscaleGuideView {
 
     private void build(String origin, boolean on, Boolean missing, boolean installed) {
         body.removeAllViews();
+        recoveryAfter = null;
         String net = TailscaleGuide.tailnet(origin);
         TailscaleGuide.Step[] steps = TailscaleGuide.steps(on, missing, installed);
 
@@ -114,11 +131,12 @@ final class TailscaleGuideView {
         LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1); sl.leftMargin = dp(10);
         pill.addView(status, sl);
         body.addView(pill, lp(dp(14)));
+        recoveryAfter = pill; // the recovery row goes right under the status line (show places it)
         body.addView(html(TailscaleGuide.LEAD, 15, p.text2), lp(dp(14)));
 
         for (int n = 1; n <= steps.length; n++) {
             TailscaleGuide.Step s = steps[n - 1];
-            if (n > 1) body.addView(line(), lp(dp(12)));
+            if (n > 1) body.addView(line(), lineLp(dp(12)));
             LinearLayout row = new LinearLayout(a);
             row.setPadding(0, dp(n == 1 ? 10 : 12), 0, 0);
             if (s == TailscaleGuide.Step.TODO) row.setAlpha(0.62f);
@@ -173,7 +191,7 @@ final class TailscaleGuideView {
             body.addView(row);
         }
 
-        body.addView(line(), lp(dp(16)));
+        body.addView(line(), lineLp(dp(16)));
         TextView about = text(TailscaleGuide.ABOUT, 15, p.accent, false);
         about.setPadding(0, dp(10), 0, dp(6));
         about.setClickable(true); about.setFocusable(true);
@@ -212,6 +230,12 @@ final class TailscaleGuideView {
         return t;
     }
     private View line() { View v = new View(a); v.setBackgroundColor(p.line); v.setMinimumHeight(Math.max(1, dp(1) / 2)); return v; }
+    /** A rule's own height: with wrap-content, a guide shorter than the screen (fillViewport) let the first rule take all
+     *  the room left, a grey block over steps 2 and 3. */
+    private LinearLayout.LayoutParams lineLp(int top) {
+        LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, dp(1) / 2));
+        l.topMargin = top; return l;
+    }
     private GradientDrawable round(int fill, int r) {
         GradientDrawable g = new GradientDrawable(); g.setColor(fill); g.setCornerRadius(r >= 99 ? dp(99) : dp(r)); return g;
     }
