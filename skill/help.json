@@ -554,10 +554,6 @@
       "help": "New installs start private with Tinfoil.",
       "where": "Settings › Try new features › Private first setup"
     },
-    "wizard/reply-actions": {
-      "help": "Reply buttons tick off app steps; a failure shows Retry.",
-      "where": "Settings › Try new features › Buttons that tick things off in apps"
-    },
     "wizard/smart-inbox": {
       "help": "Inbox: only what blocks you.",
       "where": "Settings › Try new features › Smart inbox: only what needs you"
@@ -796,6 +792,7 @@
     "Why would I want private AI?": "Claude and ChatGPT keep what you send on their servers; private AI runs in sealed hardware (Tinfoil) that nobody else, not even us, can see into. Settings › Privacy › Why it matters."
   },
   "retired": {
+    "Buttons that tick things off in apps": "on for everyone: a reply button can tick a step in an app, no agent reply.",
     "Apps borrow the meeting mic": "on for everyone: apps use the mic while a meeting records.",
     "Automatic chat tags": "on for everyone: chats tagged by topic; a channel's What goes here… edits it.",
     "Slim chat rows": "on for everyone.",

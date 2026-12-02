@@ -18,7 +18,6 @@
     "wizard/update-bug-reports",
     "wizard/link-token-repair",
     "wizard/private-first-setup",
-    "wizard/reply-actions",
     "wizard/desktop-bottom-bar",
     "wizard/try-feature-counts",
     "wizard/smart-inbox",
