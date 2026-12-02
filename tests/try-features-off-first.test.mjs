@@ -23,7 +23,7 @@ function harness({ on, channel = 'latest', appFails = false }) {
     { id: 'miguel/send-and-go', name: 'Send and go', author: 'miguel', area: 'desktop', on: true },
     { id: 'miguel/calm-offline', name: 'Calm offline card', author: 'miguel', area: 'phone', on: true },
     { id: 'wizard/update-bug-reports', name: 'Tell the team about failed updates', author: 'wizard', area: 'behind-the-scenes', on: false },
-    { id: 'wizard/auto-tags', name: 'Automatic chat tags', author: 'wizard', area: 'chats', on: true },
+    { id: 'wizard/sample-chat-tags', name: 'Automatic chat tags', author: 'wizard', area: 'chats', on: true },
     { id: 'wizard/reply-card', name: 'Zed reply card', author: 'wizard', area: 'chats', on: false },
     { id: ID, name: 'Tidier Try new features', author: 'wizard', area: 'settings', on },
   ].map(t => channel === 'stable' ? { ...t, on: false, locked: true } : t);
@@ -114,7 +114,7 @@ test('switch on: a flip on the open page moves no row; leaving and opening the p
   assert.deepEqual(live.map(x => x.id), first.map(x => x.id), 'same order right after the flip');
   assert.equal(live[0].on, true, 'the flipped row shows its new state in place');
   // Another device turning a switch off while the page is open moves nothing either.
-  h.tweaks.find(t => t.id === 'wizard/auto-tags').on = false;
+  h.tweaks.find(t => t.id === 'wizard/sample-chat-tags').on = false;
   assert.deepEqual(rows(h.again()).map(x => x.id), first.map(x => x.id));
   // Back, then open Try new features again: sorted by the new state.
   h.back();

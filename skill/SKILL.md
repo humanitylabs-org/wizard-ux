@@ -182,7 +182,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Approved Hermes on update**: Agent engine follows.
 - **Archive and Snooze at the top**: In an open chat's top right.
 - **Archive stays archived**: Back on your send or an agent post.
-- **Automatic chat tags**: Chats tagged by topic; a channel's What goes here… edits it.
 - **Big phone bar icons**: Phone.
 - **Bottom app bar on desktop**: Apps bar at the bottom on any width.
 - **Buttons that tick things off in apps**: Reply buttons tick off app steps; a failure shows Retry.
@@ -245,6 +244,7 @@ Switches that are ordinary settings or views, not tester switches:
 - **Open the holding app**: Update banner opens it. Where: Settings › Try new features › Open the holding app.
 
 No longer switches (owners and old chats may still name them):
+- **Automatic chat tags**: on for everyone: chats tagged by topic; a channel's What goes here… edits it.
 - **Slim chat rows**: on for everyone.
 - **Catch me up clears Sent**: on for everyone, any age.
 - **Archive on top**: removed: Archive is always the last Chats section.
