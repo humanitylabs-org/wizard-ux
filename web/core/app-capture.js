@@ -536,7 +536,7 @@
       systemAudioStart: a ? !!b && (b.systemAudio === true || typeof b.onState !== 'function') : !!navigator.mediaDevices?.getDisplayMedia,
       systemAudio: a ? !!b?.setSystemAudio : !!navigator.mediaDevices?.getDisplayMedia,
       // `borrow: 'meeting'` is honoured (wizard-ux#2107): an app may offer voice while a meeting records.
-      ...(typeof loanSwitchOn === 'function' && loanSwitchOn() ? { meetingLoan: true } : {}) };
+      meetingLoan: true };
   }
   // Sync activation before app domain requests. Tokens are owner-bound and never time-expire.
   function prepare(appId, opts = {}) {
@@ -545,7 +545,7 @@
     if(nativeActive?.id)throw fail('busy','An existing native recorder is held.',{appId:'native-recording'});
     const st = state();
     // A take that will borrow a recording meeting's mic (wizard-ux#2107) is prepared like any other; start() decides.
-    const borrowing = opts.borrow === 'meeting' && typeof loanSwitchOn === 'function' && loanSwitchOn() && (active?.row.kind === 'meeting' || !!st.meetingId || st.appId === MEETING_APP);
+    const borrowing = opts.borrow === 'meeting' && (active?.row.kind === 'meeting' || !!st.meetingId || st.appId === MEETING_APP);
     if (st.hold && !borrowing) throw fail('busy', 'Microphone held by ' + (st.appId || 'another app'), { appId: st.appId });
     const p = { id: crypto.randomUUID(), appId, ctx: null, display: null };
     if (!adapter(opts)) {
@@ -1652,28 +1652,21 @@
     const s = active; if (!s) return;
     await Promise.race([Promise.resolve(s.writes).catch(() => {}), new Promise(r => setTimeout(r, 1200))]);
   }
-  /* An app borrows the meeting's microphone for one short take (wizard-ux#2107, switch wizard/app-mic-loan, off by
-   * default). The app opts in per call: WizardApp.capture.start({ kind: 'audio', borrow: 'meeting', maxMs }). While a
+  /* An app borrows the meeting's microphone for one short take (wizard-ux#2107, on for everyone; its switch
+   * wizard/app-mic-loan was removed). The app opts in per call: WizardApp.capture.start({ kind: 'audio',
+   * borrow: 'meeting', maxMs }). While a
    * meeting records, the take does not get a "busy": the meeting pauses (the orb's loan: beginVoiceBorrow for a meeting
    * in this page, the Android meeting service's handoff for one running in another Wizard window), the app records,
    * and the mic goes back before stop() returns. Cancel, a failed recorder, the app closing or its frame going away
    * and a watchdog at maxMs + 5 s give it back too. The take is kept in memory only (a search query, a short note).
    * The meeting keeps a handoff note (source = the app, kind = app-take) and the shell's meeting journal posts it, so
    * the transcript shows the gap. No meeting recording: the take starts exactly as without the opt-in. */
-  const LOAN_SWITCH = 'wizard/app-mic-loan', LOAN_DEFAULT_MS = 60000, LOAN_MAX_MS = 5 * 60000, LOAN_GRACE_MS = 5000;
+  const LOAN_DEFAULT_MS = 60000, LOAN_MAX_MS = 5 * 60000, LOAN_GRACE_MS = 5000;
   const loanTakes = new Map(); // id -> appId: stopped borrowed takes until the app acknowledges them
-  function loanSwitchOn() {
-    try {
-      const root = W.document?.documentElement;
-      if (root?.dataset && Object.hasOwn(root.dataset, 'tweaks')) return root.dataset.tweaks.split(' ').includes(LOAN_SWITCH);
-      // A standalone app page (no shell around it) reads the switch the shell saved on this device.
-      return JSON.parse(W.localStorage?.getItem('wos.skin-tweaks.v1') || 'null')?.mix?.[LOAN_SWITCH] === true;
-    } catch (_) { return false; }
-  }
   const loanName = appId => { const n = String(appId || '').replace(/^wizard-/, '').replace(/[-_.]+/g, ' ').trim() || 'An app'; return n[0].toUpperCase() + n.slice(1); };
   const loanWait = ms => new Promise(resolve => setTimeout(resolve, ms));
   async function lendOrStart(appId, opts = {}) {
-    if (opts?.borrow !== 'meeting' || opts.resumeId || !loanSwitchOn()) return start(appId, opts);
+    if (opts?.borrow !== 'meeting' || opts.resumeId) return start(appId, opts);
     const meta = validate(appId, opts);
     const take = await loanTake(appId, opts, meta);
     if (take) return take;

@@ -34,7 +34,6 @@
     "wizard/chats-messenger-view",
     "wizard/matched-chats",
     "wizard/lazy-desk-frames",
-    "wizard/app-mic-loan",
     "wizard/attention-votes",
     "wizard/thread-no-bar",
     "wizard/chats-home-icon",
@@ -78,13 +77,11 @@
     "wizard/phone-bar-big"
   ],
   "defaults": [
-    "wizard/app-mic-loan",
     "wizard/desktop-link-back",
     "wizard/mark-done-archives",
     "wizard/update-hold-open"
   ],
   "promotedDefaults": [
-    "wizard/app-mic-loan",
     "wizard/desktop-link-back",
     "wizard/mark-done-archives",
     "wizard/update-hold-open"
