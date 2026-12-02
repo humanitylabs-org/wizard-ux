@@ -279,8 +279,10 @@ window.WizCore.chatsParts.threadacts = function ({ isWorking, LIVE, WORKING_ST }
     const watching = followUpActive(s);
     // A watcher check really running (quiet, so its thread may stay archived): Stop watching is the only action.
     if (watching && (WORKING_ST.has(s.status) || ['waiting_for_approval', 'unknown'].includes(s.status))) return ['stop_watch'];
-    const inArchive = s.archived || LIVE.workGroups([s]).archive.length > 0;
-    if (inArchive) return watching ? ['restore', 'snooze', 'stop_watch'] : ['restore', 'snooze'];
+    // Restore only on a thread that really is archived (wizard-ux issue 2291). Since Inbox until archived (issue 1810)
+    // age alone ("archive after") archives nothing: Inbox and Sent keep an old thread until he archives it, so an old
+    // thread offered Restore and no Archive here while Sent still listed it, and he had no way to get it out.
+    if (s.archived) return watching ? ['restore', 'snooze', 'stop_watch'] : ['restore', 'snooze'];
     // An approval wait keeps its approval card as the only control (Archive there could lose the pending approval).
     if (['waiting_for_approval', 'unknown'].includes(s.status)) return [];
     if (s.deferred) return watching ? ['restore', 'snooze', 'stop_watch', 'done'] : ['restore', 'snooze', 'done'];
