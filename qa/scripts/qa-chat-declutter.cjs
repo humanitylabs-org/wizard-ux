@@ -3,7 +3,7 @@
 //  2 Defer · Done sit bottom-right under the final response; Close & file is gone
 //  3 Thread header: no emoji badge, no subtext, title centred, model selector at the far right (thread + new chat)
 //  4 Composer: no Files icon, paperclip kept
-//  5 Mic until there is something to send: typing or an attachment swaps it for Send; recording turns the mic into Send
+//  5 Mic until there is something to send: typing swaps it for Send, an attachment alone shows both (a voice note can go with it); recording turns the mic into Send
 // Fixture threads merged into real Wizard reads; EVERY non-GET request is intercepted, nothing reaches Wizard.
 // Usage: node tools/qa-origin.cjs 9475 <worktree>/web &  then  QA_WEB_DIR=<worktree> node qa-chat-declutter.cjs [url]
 const { chromium } = require('../../tools/qa-playwright.cjs');
@@ -238,7 +238,7 @@ async function until(fn, ms = 8000, step = 100) { const t = Date.now() + ms; whi
     const [fc] = await Promise.all([p.waitForEvent('filechooser'), p.locator(`${C} [data-chattach]`).tap()]);
     await fc.setFiles([{ name: 'qa.txt', mimeType: 'text/plain', buffer: Buffer.from('qa') }]);
     await p.waitForFunction(sel => document.querySelectorAll(sel + ' .ch-tray .ch-att:not(.up)').length === 1, C, { timeout: 5000 }).catch(() => {});
-    ok(await vis(`${C} [data-chmic]`) && !(await vis(`${C} .ch-send`)), '5 attachment only: the mic stays (a voice reply carries it)');
+    ok(await vis(`${C} [data-chmic]`) && await vis(`${C} .ch-send`), '5 attachment only: the mic stays (a voice reply carries it) and Send sends it now (wizard-ux issue 2295)');
     await p.locator(`${C} [data-attrm]`).tap(); await sleep(200);
     ok(await vis(`${C} [data-chmic]`) && !(await vis(`${C} .ch-send`)), '5 attachment removed: back to the mic');
     // typed send works and resets to the mic

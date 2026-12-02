@@ -119,11 +119,11 @@ const until = async (fn, ms = 10000) => { const end = Date.now() + ms; while (Da
     ok(await pasteImage(page, mainTa), 'mobile main: image paste is claimed by the attachment path');
     await page.waitForFunction(sel => document.querySelectorAll(sel + ' .ch-tray .ch-att.up').length === 1, main);
     state = await visibleState(page, main);
-    ok(state.send && !state.mic && state.hasContent && state.tray === 1, 'mobile main: a staged image shows Send before its upload receipt exists', state);
+    ok(state.send && state.mic && state.hasContent && state.tray === 1, 'mobile main: a staged image shows Send (and the mic, for a voice note with it) before its upload receipt exists', state);
     releaseUpload();
     await waitUploaded(page, main);
     state = await visibleState(page, main);
-    ok(state.send && !state.mic && state.hasContent && state.tray === 1, 'mobile main: pasted image with no caption shows Send', state);
+    ok(state.send && state.mic && state.hasContent && state.tray === 1, 'mobile main: pasted image with no caption shows Send and the mic (wizard-ux issue 2295)', state);
 
     await page.locator(mainTa).fill('Caption'); await sleep(100);
     state = await visibleState(page, main);
@@ -139,7 +139,7 @@ const until = async (fn, ms = 10000) => { const end = Date.now() + ms; while (Da
     ok(await dropImage(page, mainTa, 'dropped-main-image.png'), 'mobile main: a dropped image is claimed by the attachment path');
     await waitUploaded(page, main);
     state = await visibleState(page, main);
-    ok(state.send && !state.mic && !state.textFocused, 'mobile main: dropped image shows Send without focusing the text field', state);
+    ok(state.send && state.mic && !state.textFocused, 'mobile main: dropped image shows Send and the mic without focusing the text field', state);
 
     const beforeSend = writes.length;
     await page.locator(`${main} .ch-send`).evaluate(el => el.click());
@@ -160,7 +160,7 @@ const until = async (fn, ms = 10000) => { const end = Date.now() + ms; while (Da
     ok(await dropImage(page, routedTa, 'private-image.png'), 'mobile routed agent: a dropped image is claimed by the attachment path');
     await waitUploaded(page, routed);
     state = await visibleState(page, routed);
-    ok(state.send && !state.mic && state.tray === 1 && !state.textFocused, 'mobile routed agent: attachment-only draft shows Send without focusing text', state);
+    ok(state.send && state.mic && state.tray === 1 && !state.textFocused, 'mobile routed agent: attachment-only draft shows Send and the mic without focusing text', state);
     await page.locator(`${routed} [data-attrm]`).evaluate(el => el.click()); await sleep(150);
     state = await visibleState(page, routed);
     ok(state.mic && !state.send && state.tray === 0, 'mobile routed agent: removing the last attachment returns to the mic', state);
