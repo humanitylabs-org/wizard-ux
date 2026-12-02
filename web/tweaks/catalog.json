@@ -29,6 +29,7 @@
     "wizard/reply-card-swap",
     "wizard/archive-hold",
     "wizard/feature-groups",
+    "wizard/try-features-index",
     "wizard/switch-choices",
     "wizard/chat-avatars",
     "wizard/single-agent-names",

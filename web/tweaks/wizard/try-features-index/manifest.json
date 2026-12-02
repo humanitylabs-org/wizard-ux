@@ -1,0 +1,16 @@
+{
+  "id": "wizard/try-features-index",
+  "name": "Jump to sections",
+  "version": "1.0.0",
+  "author": "wizard",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "settings",
+  "issues": [
+    "humanitylabs-org/wizard-ux#2288"
+  ],
+  "filed_by": "Miguel",
+  "description": "With Try new features in groups on, each group's heading is easy to see (with how many switches it holds and how many are off) and stays pinned while you scroll its section, and a row of chips at the top jumps straight to any section."
+}

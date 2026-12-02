@@ -156,6 +156,23 @@ html:root [data-settings-version="mac"] .st-val { white-space: normal; text-alig
 /* Try new features in groups (wizard-ux issue 2073, wizard/feature-groups): one small heading per area or app. */
 .tw-area + .tw-area { margin-top: 18px; }
 .tw-area h5 { margin: 0 4px 6px; font-size: var(--wz-text-sm); font-weight: 650; letter-spacing: .02em; color: var(--wz-text-muted); }
+/* Sections you can see and jump to (wizard-ux issue 2288, wizard/try-features-index): a pinned chip row, pinned headings under it. */
+.tw-jump { position: sticky; top: 0; z-index: 2; height: 48px; margin: 0 0 8px; background: linear-gradient(var(--wz-overlay), var(--wz-overlay)), var(--wz-base); }
+/* The scroller's own top padding: covered, so rows never show above the pinned chips. The chips fade out at the right
+ * edge, so a row that runs on shows it scrolls sideways. */
+.tw-jump::before { content: ''; position: absolute; left: 0; right: 0; bottom: 100%; height: 16px; background: inherit; }
+.tw-jump-in { display: flex; gap: 2px; align-items: center; height: 100%; padding: 0 16px 0 4px; -webkit-mask-image: linear-gradient(to right, black calc(100% - 16px), transparent); mask-image: linear-gradient(to right, black calc(100% - 16px), transparent); overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain; }
+.tw-jump-in::-webkit-scrollbar { display: none; }
+/* Phone sheet: the close button sits over the top right corner, so the chips scroll in the space left of it. */
+.st-phone .tw-jump { padding-right: 40px; }
+/* Each chip is a 48 px tap target (Settings' rule for every button) drawn as a small pill. */
+.st-root .tw-chip { flex: none; display: flex; align-items: center; padding: 0; border: 0; background: transparent; color: var(--wz-text); font: inherit; cursor: pointer; }
+.tw-chip > span { display: block; padding: 7px 11px; border: 1px solid var(--wz-border); border-radius: var(--wz-radius-pill); background: var(--wz-surface); font-size: var(--wz-text-sm); font-weight: 600; line-height: 18px; white-space: nowrap; }
+.tw-chip:focus-visible { outline: none; }
+.tw-chip:focus-visible > span { outline: 2px solid var(--wz-accent); outline-offset: 1px; }
+.tw-ix > .tw-ix-h { position: sticky; top: 48px; z-index: 1; margin: 0 0 6px; padding: 8px 4px; font-size: var(--wz-text-heading); font-weight: 700; letter-spacing: 0; color: var(--wz-text); background: linear-gradient(var(--wz-overlay), var(--wz-overlay)), var(--wz-base); border-bottom: 1px solid var(--wz-border); }
+.tw-ix > .tw-ix-h:focus { outline: none; }
+.tw-ix > .tw-ix-h small { font-size: var(--wz-text-md); font-weight: 600; color: var(--wz-text-secondary); }
 .skp-own { margin-top: 20px; }
 /* About & updates: flat on the page. One update card when there is something to do, then two segmented choices.
  * Nothing boxed inside a box; type large enough to read at arm's length; every target ≥ 48px. */
