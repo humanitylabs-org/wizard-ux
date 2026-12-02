@@ -1,0 +1,16 @@
+{
+  "id": "wizard/off-first",
+  "name": "Switches that are off first",
+  "version": "1.0.0",
+  "author": "wizard",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "settings",
+  "issues": [
+    "humanitylabs-org/wizard-ux#2287"
+  ],
+  "filed_by": "Miguel",
+  "description": "Try new features lists the switches you left off first, then the ones that are on, A to Z in each part (also inside each group). The order is set when you open the page, so a switch you flip stays where it is until you open the page again."
+}

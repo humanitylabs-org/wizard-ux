@@ -554,6 +554,10 @@
       "help": "Clashing switches become one pick-one row.",
       "where": "Settings › Try new features › Pick one where switches clash"
     },
+    "wizard/off-first": {
+      "help": "Off switches list first.",
+      "where": "Settings › Try new features › Switches that are off first"
+    },
     "wizard/reply-card-buttons": {
       "help": "Quick reply buttons show under a folded reply's summary.",
       "where": "Settings › Try new features › Reply buttons on the folded reply"
@@ -818,7 +822,7 @@
     "Turn on a new feature (or get them first)?": "Settings › About & updates › Channel › For testers (if not already), then Settings › Try new features › the feature's switch.",
     "Turn on Channels?": "Nothing to turn on: in Chats tap Tags (Inbox · Tags · Sent); your channels and General are there. (Older boxes: Channels / Activity tabs at the top.)",
     "Make Wizard update automatically?": "Settings › About & updates › Updates › Automatic (installs overnight, never during a chat). For apps: Settings › About & updates › Apps › Automatic (checks and updates apps every hour).",
-    "Is my Mac app (Wizard for Mac) up to date?": "Inside Wizard for Mac: Settings › About & updates › Wizard for Mac shows its version and Up to date; Check for updates looks now, Update and restart installs a ready one, Download fetches a full new release. Not shown in a browser or on the phone.",
+    "Is my Mac app (Wizard for Mac) up to date?": "Only in Wizard for Mac: Settings › About & updates › Wizard for Mac shows its version; Check for updates looks now, Update and restart installs a ready one, Download gets a full new release.",
     "Update now?": "When an update is ready, the card at the top of Settings shows Install (or Install now); tap it. 'Interface updated · Reload' just reloads the screen.",
     "Use Wizard on my phone?": "Settings › Phones & devices: scan the QR code with the Wizard phone app (needs Tailscale; the page walks you through it).",
     "Change the look?": "Settings › Appearance › Skins; + New skin to make your own.",

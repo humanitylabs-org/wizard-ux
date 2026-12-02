@@ -1,0 +1,2 @@
+/* Switches that are off first (wizard-ux issue 2287): only the order changes, in web/core/settings.js. Nothing in the
+ * shell's look changes. */
