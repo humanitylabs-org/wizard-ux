@@ -432,7 +432,35 @@
       return { id: x.id, name: x.name || x.id, on, app, appName: x.app_name || L.apps.find(a => a.id === app)?.name || app,
         html: tweakSwitches([{ id: x.id, name: x.name || x.id, description: x.description || '', on }], 'data-chat-tweak', cardPending.has(x.id)) }; }).filter(Boolean);
   }
-  const groupedHtml = shell => featureGroups(shell, appFeatureItems()).map(g => `<div class="tw-area" data-try-area="${esc(g.key)}" role="group" aria-label="${esc(g.title)}"><h5>${esc(g.title)}</h5>${offFirst(g.items).map(t => t.html).join('')}</div>`).join('');
+  const groupedHtml = shell => { const groups = featureGroups(shell, appFeatureItems()).map(g => ({ ...g, items: offFirst(g.items) })); return featureIndexOn() ? indexedHtml(groups) : groups.map(g => `<div class="tw-area" data-try-area="${esc(g.key)}" role="group" aria-label="${esc(g.title)}"><h5>${esc(g.title)}</h5>${g.items.map(t => t.html).join('')}</div>`).join(''); };
+  /* Try new features sections you can see and jump to (wizard-ux issue 2288, switch wizard/try-features-index, off by
+   * default; Miguel, 2 Dec 2026: "make the sections more indexable"). Only with wizard/feature-groups on (no groups, no
+   * sections). Each group heading is a pinned bar with its count and how many are off ("Chats · 12 · 9 off"); one row of
+   * chips above the groups, pinned too, jumps to each group (tryJump). The rows themselves are untouched. */
+  function featureIndexOn() { try { return String(document.documentElement?.dataset?.tweaks || '').split(' ').includes('wizard/try-features-index'); } catch (e) { return false; } }
+  function indexedHtml(groups) {
+    const head = g => { const off = g.items.filter(t => !t.on).length;
+      return `<h5 class="tw-ix-h" tabindex="-1"><span>${esc(g.title)}</span><small> · ${g.items.length}${off ? ` · ${off} off` : ''}</small></h5>`; };
+    const chips = `<nav class="tw-jump" data-try-jump-bar aria-label="Jump to a section"><div class="tw-jump-in">${groups.map(g => `<button type="button" class="tw-chip" data-try-jump="${esc(g.key)}"><span>${esc(g.title)}</span></button>`).join('')}</div></nav>`;
+    return chips + groups.map(g => `<div class="tw-area tw-ix" data-try-area="${esc(g.key)}" role="group" aria-label="${esc(g.title)}">${head(g)}${g.items.map(t => t.html).join('')}</div>`).join('');
+  }
+  // A chip tap: its section's heading to the top of the page, right under the pinned chips. The page scrolls by exactly
+  // that much (the chips pin at the scroller's padding edge, which scrollIntoView does not count).
+  function tryJump(el) {
+    const chip = el.closest?.('[data-try-jump]'); if (!chip) return false;
+    const box = chip.closest('[data-try-features]'), area = [...(box?.querySelectorAll('[data-try-area]') || [])].find(n => n.dataset.tryArea === chip.dataset.tryJump);
+    if (!area) return true;
+    let calm = false; try { calm = !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches; } catch (e) { /* no media queries */ }
+    const behavior = calm ? 'auto' : 'smooth', bar = box.querySelector('[data-try-jump-bar]'), css = n => window.getComputedStyle?.(n);
+    let sc = area.parentElement;
+    while (sc && !(sc.scrollHeight > sc.clientHeight && /(auto|scroll)/.test(css(sc)?.overflowY || ''))) sc = sc.parentElement;
+    if (sc?.scrollBy && bar) {
+      const pinned = sc.getBoundingClientRect().top + (sc.clientTop || 0) + (parseFloat(css(sc)?.paddingTop) || 0) + bar.offsetHeight;
+      sc.scrollBy({ top: area.getBoundingClientRect().top - pinned, behavior });
+    } else area.scrollIntoView?.({ block: 'start', behavior });
+    area.querySelector('h5')?.focus?.({ preventScroll: true });
+    return true;
+  }
   /* Off switches first (wizard-ux issue 2287, switch wizard/off-first, off by default; Miguel, 2 Dec 2026: "anything
    * that's unselected gets moved up to the top"): in the one list and inside each group, the switches that are off, then
    * the ones that are on, A to Z inside each part. The order uses the state each switch had when Try new features was
@@ -743,7 +771,7 @@
     enter() { tryVisit = null; }, leave() { tryVisit = null; }, // off-first order is per visit (issue 2287)
     painted(ctx, section) { for (const slot of section?.querySelectorAll?.('[data-tweak-opts]') || []) { const n = tweakOpts.get(slot.dataset.tweakOpts); if (n && n.parentNode !== slot) slot.append(n); } },
     deferRefresh: () => [...tweakOpts.values()].some(n => n.contains?.(document.activeElement) && document.activeElement?.matches?.('input, textarea')),
-    act: (ctx, el) => settingAct(ctx, el) });
+    act: (ctx, el) => tryJump(el) || settingAct(ctx, el) });
   // Window opacity: one slider for the glass behind every window (Chats and every app). Per device, like the skin.
   const glassPct = S => Math.round((S.glass ?? S.skinGlass) * 100);
   const glassNote = S => S.glass == null ? 'Skin default · every window and app' : 'Every window and app';

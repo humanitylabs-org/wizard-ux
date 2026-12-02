@@ -351,7 +351,7 @@
       "where": "Settings › Try new features › Machines on Home"
     },
     "miguel/reply-summary": {
-      "help": "A long reply shows its one-line answer first; tap for all.",
+      "help": "One-line answer first; tap for all.",
       "where": "Settings › Try new features › Short answer first"
     },
     "miguel/now-playing": {
@@ -363,7 +363,7 @@
       "where": "Settings › Try new features › Calm offline card"
     },
     "wizard/failure-reason": {
-      "help": "Says why in Chats > Errors and the thread.",
+      "help": "Failed replies say why.",
       "where": "Settings › Try new features › Why a reply failed"
     },
     "wizard/update-bug-reports": {
@@ -459,7 +459,7 @@
       "where": "Settings › Try new features › Choose what buzzes your phone"
     },
     "wizard/link-peek": {
-      "help": "Desktop: a reply's link waits on a card at the right.",
+      "help": "Desktop: links wait on a card.",
       "where": "Settings › Try new features › Links wait for a tap"
     },
     "wizard/inbox-once": {
@@ -553,6 +553,10 @@
     "wizard/feature-groups": {
       "help": "Groups this list by area and app.",
       "where": "Settings › Try new features › Try new features in groups"
+    },
+    "wizard/try-features-index": {
+      "help": "Pinned headings, jump chips.",
+      "where": "Settings › Try new features › Jump to sections"
     },
     "wizard/switch-choices": {
       "help": "Clashing switches become one pick-one row.",

@@ -204,8 +204,9 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Hide the bottom bar in an open chat**: Chat fills the phone.
 - **Inbox once**: With tabs on top, Inbox shows once.
 - **Inbox: the 3 things that matter now**: Hourly ping, urgent only between.
+- **Jump to sections**: Pinned headings, jump chips.
 - **Links in Apps**: Phone only.
-- **Links wait for a tap**: Desktop: a reply's link waits on a card at the right.
+- **Links wait for a tap**: Desktop: links wait on a card.
 - **Lit phone bar**: Phone: lit bar tab.
 - **Load apps when their desk is shown**: Apps load once their desk shows.
 - **Machines on Home**: Home shows a slim strip (Wizard, AI fuel, chats, backup, network); Settings › System holds your network, AI, security and storage.
@@ -234,7 +235,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Settings pages and Home cards**: Plain Settings pages; Home shows the cards you pin.
 - **Share feature counts**: Sends features you tried, thumbs and a random box id.
 - **Share feature counts in Privacy**: Share feature counts moves to Settings › Privacy.
-- **Short answer first**: A long reply shows its one-line answer first; tap for all.
+- **Short answer first**: One-line answer first; tap for all.
 - **Smart inbox: only what needs you**: Inbox: only what blocks you.
 - **Sort and Archived in the filter menu**: Sort and Archived move to Filter.
 - **Subject avatars in Chats**: Each chat shows an emoji for its subject.
@@ -246,7 +247,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Try new features in groups**: Groups this list by area and app.
 - **Try new features in the menu**: Its own Settings item.
 - **Twin chats**: Twin chat headers, no X.
-- **Why a reply failed**: Says why in Chats > Errors and the thread.
+- **Why a reply failed**: Failed replies say why.
 - **Working chats wait in Sent**: A working chat waits in Sent, not Inbox.
 - **Zoom in on pictures**: Zoom buttons.
 
