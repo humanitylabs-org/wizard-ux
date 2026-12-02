@@ -129,6 +129,15 @@ final class ReachPolicy {
         return !painted || stuckMs >= HUNG_AFTER_PAINT_MS;
     }
 
+    /** A page that paints and then hangs again this soon after the last hang rebuild is the shell itself (a switch
+     *  that freezes it right after it paints): that rebuild opens safe mode instead of looping through normal ones. */
+    static final long HANG_AGAIN_MS = 120_000L;
+
+    /** After a paint: does this hang's rebuild open safe mode? `sinceLastMs`: since the last hang rebuild, -1 for none. */
+    static boolean safeAfterHang(long sinceLastMs) {
+        return sinceLastMs >= 0 && sinceLastMs < HANG_AGAIN_MS;
+    }
+
     /** The shell address for a recovery load: safe mode adds safe=1 (and keeps any other query). */
     static String recoveryUrl(String home, boolean safeMode) {
         if (!safeMode || home == null) return home;
