@@ -148,18 +148,20 @@ async function caseAad(page, r, skin) {
   // (in a see-through skin, Obsidian light, an icon tile's rounded corners blend with what is under the column at their
   // new height: corner pixels are counted apart, everything else must match)
   const tiles = await page.evaluate(([x0, y0]) => [...document.querySelectorAll('.aad-vt .aad-vtl .aad-tile')].map(t => { const b = t.getBoundingClientRect(); return { x: Math.round(b.x - x0), y: Math.round(b.y - y0), w: Math.round(b.width), h: Math.round(b.height) }; }), [0, on0.list.top]);
-  const corners = (page2, a, b, tol) => page2.evaluate(async ([a, b, tol, tiles]) => {
+  const corners = (page2, a, b, tol, tl = tiles) => page2.evaluate(async ([a, b, tol, tiles]) => {
     const load = async s => { const im = new Image(); im.src = 'data:image/png;base64,' + s; await im.decode(); const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d'); g.drawImage(im, 0, 0); return g.getImageData(0, 0, c.width, c.height); };
     const A = await load(a), B = await load(b), corner = (x, y) => tiles.some(t => x >= t.x - 1 && x <= t.x + t.w && y >= t.y - 1 && y <= t.y + t.h && (x < t.x + 7 || x > t.x + t.w - 8) && (y < t.y + 7 || y > t.y + t.h - 8));
     let n = 0, c = 0; for (let i = 0; i < A.data.length; i += 4) if ([0, 1, 2].some(k => Math.abs(A.data[i + k] - B.data[i + k]) > tol)) { if (corner((i / 4) % A.width, Math.floor(i / 4 / A.width))) c++; else n++; } return [n, c];
-  }, [a.toString('base64'), b.toString('base64'), tol, tiles]);
+  }, [a.toString('base64'), b.toString('base64'), tol, tl]);
   const listBand = [Buffer.from(await band(crop0, off0.list.top, off0.list.bottom - off0.list.top), 'base64'), Buffer.from(await band(crop1, on0.list.top, off0.list.bottom - off0.list.top), 'base64')];
   const [listOff, listCorners] = await corners(page, ...listBand, 3); r.cropCornerPixels = listCorners;
   const head = await cmp(0, 0, on0.vone.top), list = [listOff, await pxDiff(page, ...listBand, 0)], foot = await cmp(off0.foot, on0.foot, 900 - off0.foot);
   r.cropDiff = head[0] + list[0] + foot[0]; r.cropDiffExact = head[1] + list[1] + foot[1];
   assert.equal(r.cropDiff, 0, 'the slid-out column is pixel-identical to the switch-off column, the AI chats row aside (pixels differing by more than the dither\'s colour steps: ' + JSON.stringify({ head, list, foot }) + ')');
   r.iconDiffHover = {};
-  for (const id of r.strip.pinned) { const h0 = await page.screenshot({ clip: await tileBox(id) }); fs.writeFileSync(path.join(out, `aad-${skin}-icon-${id}-hover.png`), h0); r.iconDiffHover[id] = await pxDiff(page, iconsStrip[id], h0); r.iconDiffHover3 = { ...r.iconDiffHover3, [id]: await pxDiff(page, iconsStrip[id], h0, 4) }; assert.equal(r.iconDiffHover3[id], 0, `the ${id} icon: strip and slid-out column the same, the dither aside (exact: ${r.iconDiffHover[id]})`); }
+  // (the strip's icons against the same icons slid out: the same place on the screen, the dither and the tile's rounded
+  // corners aside, as above)
+  for (const id of r.strip.pinned) { const tb = await tileBox(id), h0 = await page.screenshot({ clip: tb }); fs.writeFileSync(path.join(out, `aad-${skin}-icon-${id}-hover.png`), h0); r.iconDiffHover[id] = await pxDiff(page, iconsStrip[id], h0); r.iconDiffHover3 = { ...r.iconDiffHover3, [id]: await corners(page, iconsStrip[id], h0, 3, [{ x: 0, y: 0, w: Math.round(tb.width), h: Math.round(tb.height) }]) }; assert.equal(r.iconDiffHover3[id][0], 0, `the ${id} icon: strip and slid-out column the same, the dither aside (exact: ${r.iconDiffHover[id]}, corner pixels ${r.iconDiffHover3[id][1]})`); }
   await page.mouse.move(900, 500); await nap(700); const back = await aadLook(page);
   assert.deepEqual([back.vt, back.side, back.app], [on.vt, on.side, on.app], 'moving away: collapsed again, nothing moved');
   // 1c. The keyboard reaches the strip: a tab focused from the keyboard opens the column; focus gone, it collapses.
