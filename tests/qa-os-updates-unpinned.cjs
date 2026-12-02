@@ -9,12 +9,15 @@
 //  3. A pinned box (unpinned: false) looks exactly as before: Automatic / Ask me, both channels, their hints, and a tap
 //     on Automatic still POSTs {"mode":"auto"}.
 //  4. Desktop shell, unpinned: the same.
+// QA_WAM_URL=<url>: _updates goes to a server running the real wam `updates.status()` of an unpinned box; only the
+// phone check runs then, and QA_WAM_EXPECT=follows says that box's follow-main.json is fresh.
 // QA_OUT=<dir> saves shots (412 px wide). QA_WEB=<checkout>/web points at another build. QA_EXPECT=broken: a build
 // with the bug (unpinned box still shows the controls).
 const {chromium}=require('../tools/qa-playwright.cjs');
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const root=path.resolve(process.env.QA_WEB||path.join(__dirname,'../web')),origin='https://os-updates-unpinned.test',prefix='/wizard-os-home/';
 const broken=process.env.QA_EXPECT==='broken';
+const wamUrl=process.env.QA_WAM_URL||'',wamFollows=process.env.QA_WAM_EXPECT==='follows';
 const out=process.env.QA_OUT||'';if(out)fs.mkdirSync(out,{recursive:true});
 const type=f=>f.endsWith('.js')||f.endsWith('.mjs')?'text/javascript':f.endsWith('.css')?'text/css':f.endsWith('.html')?'text/html':f.endsWith('.json')?'application/json':f.endsWith('.svg')?'image/svg+xml':'application/octet-stream';
 // What wam updates.status() answers on a box with no release.json (installed None, unpinned True, update_available False).
@@ -34,6 +37,10 @@ async function boot(browser,{shell='phone',w=412,h=915,status=UNPINNED}={}){
  await ctx.route('**/*',async r=>{
   const q=r.request(),u=new URL(q.url()),p=u.pathname;
   if(u.origin!==origin)return r.abort();
+  if(p===prefix+'store-install/_updates'&&wamUrl){   // the real App Manager code, not the fake
+   if(q.method()!=='GET'){box.posts.push(JSON.parse(q.postData()||'{}'));return r.fulfill({status:405,json:{error:'refused by test'}});}
+   const res=await fetch(wamUrl);return r.fulfill({status:res.status,contentType:'application/json',body:await res.text()});
+  }
   if(p===prefix+'store-install/_updates'){
    if(q.method()==='GET')return r.fulfill({json:box.status});
    const body=JSON.parse(q.postData()||'{}');box.posts.push(body);
@@ -76,6 +83,14 @@ async function shot(pg,name){
 (async()=>{
  const browser=await chromium.launch({headless:true});const results=[];
  try{
+  if(wamUrl){
+   const {ctx,pg,errors,box}=await boot(browser);await start(pg,true);
+   const g=await group(pg);
+   assert.match(g.head,wamFollows?/Follows main automatically$/:/Updated by hand$/);
+   assert.deepEqual(g.controls,[]);assert.ok(g.reason);assert.deepEqual(box.posts,[]);assert.deepEqual(errors,[]);
+   await shot(pg,'os-updates-unpinned-real-wam.png');
+   console.log(JSON.stringify([{check:'real App Manager',text:g.text}],null,1));await ctx.close();return;
+  }
   if(broken){
    const {ctx,pg,box}=await boot(browser);await start(pg,true);
    const g=await group(pg);
