@@ -99,7 +99,7 @@ final class ReachPolicy {
     /** A page that painted and then stops answering input for this long is ended and rebuilt (it would never come back). */
     static final long HUNG_AFTER_PAINT_MS = 10_000L;
     /** Said once when the safe-mode shell has painted. */
-    static final String SAFE_MODE_NOTE = "Wizard started in safe mode, without the new features you're trying. Close and reopen Wizard to start normally.";
+    static final String SAFE_MODE_NOTE = "Opened in safe mode. Reopen Wizard to start normally."; // a toast shows two lines
     /** Recoveries in a row with nothing painted before the app stops ending page processes and only waits. */
     static final int MAX_RECOVERIES = 4;
 
@@ -127,6 +127,15 @@ final class ReachPolicy {
      *  been stuck for HUNG_AFTER_PAINT_MS. */
     static boolean endUnresponsive(boolean painted, long stuckMs) {
         return !painted || stuckMs >= HUNG_AFTER_PAINT_MS;
+    }
+
+    /** A page that paints and then hangs again this soon after the last hang rebuild is the shell itself (a switch
+     *  that freezes it right after it paints): that rebuild opens safe mode instead of looping through normal ones. */
+    static final long HANG_AGAIN_MS = 120_000L;
+
+    /** After a paint: does this hang's rebuild open safe mode? `sinceLastMs`: since the last hang rebuild, -1 for none. */
+    static boolean safeAfterHang(long sinceLastMs) {
+        return sinceLastMs >= 0 && sinceLastMs < HANG_AGAIN_MS;
     }
 
     /** The shell address for a recovery load: safe mode adds safe=1 (and keeps any other query). */

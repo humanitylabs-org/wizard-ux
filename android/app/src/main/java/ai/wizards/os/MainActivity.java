@@ -104,6 +104,7 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
     private boolean safeLoad;        // the next shell load is safe mode (?safe=1), until it paints
     private int commitSeq;           // bumped on every main-frame start and commit: a probe across one is no verdict
     private long unresponsiveSince;  // uptime the WebView first said its page process stopped answering, 0 when it answers
+    private long lastHangRebuild;    // uptime of the last rebuild after a hang that came after a paint, 0 for none
     /* Wizard-ux issue 2313: the can't-reach screen's in-app recovery (ReachActions). */
     private int restartTaps;         // Restart Wizard taps since the last paint (the second one is safe mode)
     private boolean lastRestartSafe; // the last Restart Wizard was a safe-mode one
@@ -1067,7 +1068,10 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
         unresponsiveSince = 0;
         noPaintRecoveries++;
         freshLoad = true;
-        safeLoad = false;
+        // The same hang right after the last rebuild painted (a switch that freezes the shell once it shows): safe mode.
+        safeLoad = !(this instanceof AppSessionActivity) && ReachPolicy.safeAfterHang(lastHangRebuild == 0 ? -1 : now - lastHangRebuild);
+        lastHangRebuild = now;
+        if (safeLoad) android.util.Log.w("WizardOSReach", "hung again soon after a rebuild: safe mode");
         final WebView ended = web;
         endingPage = ended;
         if (p.terminate()) main.postDelayed(() -> { if (web == ended && !isFinishing() && !isDestroyed()) rebuildPage(); }, 2_000L);

@@ -217,6 +217,14 @@ public class ReachPolicyTest {
     }
 
     @Test
+    public void aShellThatHangsAgainRightAfterItPaintsOpensSafeMode() {
+        assertFalse("the first hang after a paint: a normal rebuild", ReachPolicy.safeAfterHang(-1));
+        assertTrue("hung again a minute later: safe mode", ReachPolicy.safeAfterHang(60_000));
+        assertTrue(ReachPolicy.safeAfterHang(0));
+        assertFalse("long after: a new freeze, a normal rebuild", ReachPolicy.safeAfterHang(ReachPolicy.HANG_AGAIN_MS));
+    }
+
+    @Test
     public void safeModeIsTheShellWithSafeOne() {
         assertEquals("https://w.example/wizard-os-home/?safe=1", ReachPolicy.recoveryUrl("https://w.example/wizard-os-home/", true));
         assertEquals("https://w.example/wizard-os-home/?open=wizard-music&safe=1", ReachPolicy.recoveryUrl("https://w.example/wizard-os-home/?open=wizard-music", true));
