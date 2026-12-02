@@ -240,7 +240,18 @@ async function caseAad(page, r, skin) {
   // Back never exits.
   for (let i = 0; i < 4; i++) { await page.goBack().catch(() => {}); await nap(300); }
   r.back = await page.evaluate(() => location.pathname); assert.ok(r.back.endsWith('/desktop.html'), 'Back stays in the shell: ' + r.back);
+  // The window made narrower than the one-app width (the app bar at the bottom): AI chats in the bar still shows AI
+  // chats (the AI chats side kept from the wide split is not a split there); wide again, AI chats alone.
+  await page.setViewportSize({ width: 1000, height: 900 }); await nap(1500); await page.mouse.move(500, 300); await nap(300);
+  await page.locator('.aad-vt .aad-vchats').click(); await nap(1500);
+  r.narrow = await page.evaluate(() => ({ tabs: document.documentElement.dataset.aadTabs, one: document.documentElement.dataset.aadOne, app: !!document.querySelector('#stage > .wsp[data-aad-role="app"]'), split: window.WosAppRail?.state?.split }));
+  assert.deepEqual(r.narrow, { tabs: 'bar', one: 'chats', app: false, split: false }, 'narrow window: AI chats in the bar shows AI chats: ' + JSON.stringify(r.narrow));
+  await page.setViewportSize({ width: 1440, height: 900 }); await nap(1500); await settle(page);
+  a = await aadLook(page); alone(a, 'wizard', 'wide again');
+  await page.evaluate(() => window.__wux.openApp(window.WizCore.apps('desktop').APP.money)); await settle(page); alone(await aadLook(page), 'money', 'Money again');
   // A split left behind goes with the switch: off = the AI apps view exactly as before, the Apps column on the right.
+  await colMenu(page, 'calendar', 'Open in split view'); await colMenu(page, 'calendar', 'Lock right');
+  assert.deepEqual([(await aadLook(page)).state.right, (await aadLook(page)).state.lock], ['calendar', 'right'], 'a locked split to leave behind');
   await toggle(page);
   a = await aadLook(page); r.offAgain = a;
   assert.ok(a.layout === 'ai-apps' && a.vt && a.vt.x + a.vt.w === 1440 && !a.rail && a.right === null && a.side.x === 0 && a.app && a.app.x + a.app.w === a.vt.x, 'switch off: the Apps column on the right again, the chats and one app panel: ' + JSON.stringify(a));
@@ -248,6 +259,10 @@ async function caseAad(page, r, skin) {
   assert.equal(await page.evaluate(() => window.WizCore.panes.get().app2 ?? null), null, 'the second app slot is cleared');
   assert.equal(await page.evaluate(() => 'appRailChats' in document.documentElement.dataset || !!document.querySelector('.aad-vt .aad-vchats')?.getClientRects().length), false, 'no AI chats row, no chats side');
   r.menuOff = await colMenuItems(page, 'notes'); assert.ok(!r.menuOff.some(t => /split|Lock/.test(t)), 'switch off: the column menu as before: ' + r.menuOff);
+  // on again: a new split starts unlocked (the lock went with the switch)
+  await toggle(page); await rowMenu(page, 'calendar', 'Open in split view'); a = await aadLook(page);
+  assert.deepEqual([a.state.split, a.state.lock], [true, null], 'on again: a new split, unlocked: ' + JSON.stringify(a.state));
+  await toggle(page);
 }
 // Issue 2293 (James, 2 Dec 2026: "it doesn't slide over when I hover over it. It makes me click this expand button"):
 // a column folded earlier with the old fold toggle (switch off) shows, with the switch on, the same 56 px strip and

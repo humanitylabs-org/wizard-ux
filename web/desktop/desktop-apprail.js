@@ -54,8 +54,10 @@
   const roleId = role => { const n = roleNode(role), x = X(), d = n && x?.ws[Number(n.dataset.ws)]; return d ? idOf(x.wins[d.focus] || x.wins[d.wins[0]]) : ''; };
   const chatsSide = () => { const v = root.dataset.appRailChats; return v === 'left' || v === 'right' ? v : null; };
   // what shows: { left, right } (right '' with one thing on screen; AI chats alone is { left: CHATS })
+  // (the narrower window's app bar shows one thing and no split: an AI chats side kept from the wide window is not one)
+  const barNow = () => root.dataset.aadTabs === 'bar';
   function aSides() {
-    const panel = roleId('app'), cs = chatsSide();
+    const panel = roleId('app'), cs = barNow() ? null : chatsSide();
     if (cs && panel) return cs === 'left' ? { left: CHATS, right: panel } : { left: panel, right: CHATS };
     return { left: panel || CHATS, right: panel ? roleId('app2') : '' };
   }
@@ -97,7 +99,7 @@
   function show(left, right) {
     const now = aSides();
     if (!right) {
-      setSecond(null); setChats(null);
+      setSecond(null); setChats(null); if (state.alock) keep({ alock: null });   // (a new split starts unlocked)
       if (left === CHATS) return chatsAlone();
       return now.left === left && !now.right ? true : aShow(left);
     }
@@ -173,7 +175,7 @@
     if (!on()) { unmount(); return; }
     const sp = split(), keepNodes = new Set();
     // (AI chats was a side, its app has gone: AI chats alone again, the view's one app at a time)
-    if (chatsSide() && !roleId('app') && Date.now() > settling) { setChats(null); keep({ alock: null }); }
+    if (chatsSide() && !barNow() && !roleId('app') && Date.now() > settling) { setChats(null); keep({ alock: null }); }
     for (const [side, bar] of heads().filter(h => h[1])) {
       const locked = sp?.lock === side, word = `${locked ? 'Unlock' : 'Lock'} ${side}`;
       const hide = bar.querySelector(':scope > .aad-px'), at = hide || bar.querySelector(':scope > .aad-tog');
@@ -197,6 +199,7 @@
     for (const b of doc.querySelectorAll('[data-rail-lock], [data-rail-close]')) b.remove();
     // a split made here goes with the switch (the view keeps one app panel, as before)
     if (state.aad2) setSecond(null);
+    if (state.alock) keep({ alock: null });
     if ('appRailChats' in root.dataset) { delete root.dataset.appRailChats; keep({ chats: null }); relayout(); }
   }
 
@@ -205,7 +208,7 @@
   // (layouts/ai-apps/desktop-appmenu.js openAppMenu), as { key, label, icon, run }: Open in split view whenever id is
   // not what shows; in a split, Open on left / right and the locks. None while the switch is off.
   // (the narrower window's one-app layout, where the column is the bottom app bar, shows no split: none there)
-  const oneApp = () => root.dataset.aadTabs === 'bar';
+  const oneApp = barNow;
   function columnActs(id) {
     if (!on() || oneApp() || !id || (id !== CHATS && !appFor(id))) return [];
     const sp = split(), acts = [];
@@ -329,5 +332,6 @@
   try { window.WizCore?.panes?.subscribe?.(soon); } catch (_) {}
   addEventListener('wizard:apps', soon);
   addEventListener('wos:tweak-choice', soon);
+  addEventListener('resize', soon);   // (the window crossing the app bar's width: an AI chats side left without its app)
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', wire, { once: true }); else wire();
 })();
