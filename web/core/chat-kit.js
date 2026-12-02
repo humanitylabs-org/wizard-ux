@@ -1074,6 +1074,13 @@
   const TEXTY = /^(text\/|application\/(json|xml|x-yaml|yaml|javascript|x-sh))/;
   const TEXT_EXT = /\.(md|markdown|txt|log|json|csv|tsv|ya?ml|xml|py|js|ts|tsx|jsx|sh|css|html?|toml|ini|cfg)$/i;
   const V = { el: null, items: [], i: 0, s: 1, x: 0, y: 0, ptr: new Map(), g: null, lastTap: 0, eatClick: null, long: false, fl: 0 };
+  /* Zoom in and out on a picture (wizard-os issue 1222, switch wizard/image-zoom, off by default): − / % / + buttons,
+   * Ctrl/⌘+wheel and trackpad pinch (WebKit's gesture events too) at the pointer, + − 0 keys, pinch and double-tap
+   * into the spot under the fingers, up to 8×, and a zoomed picture pans only as far as its own edges. Switch off:
+   * the viewer behaves exactly as before. */
+  const ZOOM_SWITCH = 'wizard/image-zoom';
+  const zoomOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(ZOOM_SWITCH); } catch (_) { return false; } };
+  const maxZoom = () => zoomOn() ? 8 : 6;
   // Capture belongs to the stable stage, not the image replaced by gallery navigation.
   // A captured click can target the stage even when the press hit photo ink.
   function photoContains(x, y) {
@@ -1101,13 +1108,13 @@
   }
   function remainingGesture(t) {
     const [a, b] = [...V.ptr.values()];
-    return b ? { pinch: true, d0: Math.hypot(a.x - b.x, a.y - b.y) || 1, s0: V.s, x0: V.x, y0: V.y } : a ? panGesture(a, t) : null;
+    return b ? { pinch: true, d0: Math.hypot(a.x - b.x, a.y - b.y) || 1, s0: V.s, x0: V.x, y0: V.y, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 } : a ? panGesture(a, t) : null;
   }
   function build() {
     if (V.el) return V.el;
     const el = document.createElement('div');
     el.className = 'mviewer'; el.hidden = true; el.tabIndex = -1; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Media viewer');
-    el.innerHTML = `<div class="mv-top"><button type="button" class="mv-x" data-mv="close" aria-label="Close">×</button><div class="mv-ti"><b></b><small></small></div></div>
+    el.innerHTML = `<div class="mv-top"><button type="button" class="mv-x" data-mv="close" aria-label="Close">×</button><div class="mv-ti"><b></b><small></small></div><div class="mv-zoom" role="group" aria-label="Zoom" hidden><button type="button" data-mv="zout" aria-label="Zoom out" title="Zoom out (−)">−</button><button type="button" data-mv="zfit" aria-label="Fit to screen" title="Fit to screen (0)">100%</button><button type="button" data-mv="zin" aria-label="Zoom in" title="Zoom in (+)">+</button></div></div>
       <div class="mv-stage"></div>
       <div class="mv-bar"><button type="button" data-mv="prev" aria-label="Previous">‹</button><button type="button" data-mv="copy" hidden>Copy</button><button type="button" data-mv="share">Share</button><button type="button" data-mv="save">Save</button><button type="button" data-mv="next" aria-label="Next">›</button></div>
       <div class="mv-menu" hidden><div class="mv-menu-b" role="menu"><b class="mv-menu-t"></b><button type="button" role="menuitem" data-mvm="save">⤓ <span>Save image</span></button><button type="button" role="menuitem" data-mvm="share">↗ <span>Share</span></button><button type="button" role="menuitem" data-mvm="cancel"><span>Cancel</span></button></div></div>`;
@@ -1136,6 +1143,7 @@
       if (a === 'close') return viewer.close();
       if (a === 'prev') return go(-1);
       if (a === 'next') return go(1);
+      if (a === 'zin' || a === 'zout' || a === 'zfit') return zoomStep(a === 'zin' ? 1 : a === 'zout' ? -1 : 0);
       const it = V.items[V.i]; if (!it) return;
       if (a === 'copy') return copyText(V.text || '').then(ok => K.notify(ok ? '⧉' : '!', ok ? 'Copied' : 'Couldn’t copy'));
       if (a === 'share') return share(it);
@@ -1151,7 +1159,7 @@
       stopFling();
       stage.setPointerCapture?.(e.pointerId);
       V.ptr.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      if (V.ptr.size === 2) { const [a, b] = [...V.ptr.values()]; V.g = { pinch: true, d0: Math.hypot(a.x - b.x, a.y - b.y) || 1, s0: V.s, x0: V.x, y0: V.y }; }
+      if (V.ptr.size === 2) { const [a, b] = [...V.ptr.values()]; V.g = { pinch: true, d0: Math.hypot(a.x - b.x, a.y - b.y) || 1, s0: V.s, x0: V.x, y0: V.y, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 }; }
       else if (V.ptr.size === 1) V.g = { pinch: false, sx: e.clientX, sy: e.clientY, x0: V.x, y0: V.y, t: e.timeStamp, moved: false, ink: photoContains(e.clientX, e.clientY), ly: e.clientY, lt: performance.now(), vy: 0 };
       clearTimeout(V.lp); V.lp = 0;
       if (V.ptr.size === 1) V.lp = setTimeout(() => { V.lp = 0; const g = V.g; if (g && !g.pinch && !g.moved && V.ptr.size === 1) { g.held = true; menu(true); } }, 500);
@@ -1161,7 +1169,12 @@
       V.ptr.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (V.g.pinch && V.ptr.size >= 2) {
         const [a, b] = [...V.ptr.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y);
-        V.s = Math.max(1, Math.min(6, V.g.s0 * d / V.g.d0)); V.x = V.g.x0 * V.s / V.g.s0; V.y = V.g.y0 * V.s / V.g.s0; clampPan(); paint(); return;
+        V.s = Math.max(1, Math.min(maxZoom(), V.g.s0 * d / V.g.d0));
+        // Switch on: the spot between the fingers stays under them (and two fingers also pan); off: about the centre.
+        const c = !V.long && zoomOn() ? stageCentre() : null;
+        if (c) { const k = V.s / V.g.s0, mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2; V.x = mx - c.x - (V.g.mx - c.x - V.g.x0) * k; V.y = my - c.y - (V.g.my - c.y - V.g.y0) * k; }
+        else { V.x = V.g.x0 * V.s / V.g.s0; V.y = V.g.y0 * V.s / V.g.s0; }
+        clampPan(); paint(); return;
       }
       if (V.g.pinch) return;
       const dx = e.clientX - V.g.sx, dy = e.clientY - V.g.sy, g = V.g;
@@ -1213,9 +1226,19 @@
     stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', cancel); stage.addEventListener('lostpointercapture', cancel);
     // Wheel / trackpad scrolls a long screenshot (or pans a zoomed photo); arrows and Page keys too.
     stage.addEventListener('wheel', e => {
+      // Switch on: Ctrl/⌘+wheel and a trackpad pinch (which browsers send as Ctrl+wheel) zoom at the pointer.
+      if (V.items[V.i]?.kind === 'image' && (e.ctrlKey || e.metaKey) && zoomOn()) {
+        e.preventDefault(); stopFling(); if (V.gz) return; // WebKit's own pinch gesture is handling it
+        const px = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1, dy = Math.max(-50, Math.min(50, e.deltaY * px));
+        zoomAt(e.clientX, e.clientY, Math.max(1, Math.min(maxZoom(), V.s * Math.exp(-dy * .01))), true); return;
+      }
       if (V.items[V.i]?.kind !== 'image' || (!V.long && V.s <= 1.02)) return;
       e.preventDefault(); stopFling(); V.y -= e.deltaY; if (V.s > 1.02) V.x -= e.deltaX; clampPan(); paint(true);
     }, { passive: false });
+    // Safari and the Mac app send a trackpad pinch as gesture events (no pointers down); a touch pinch has pointers.
+    stage.addEventListener('gesturestart', e => { if (V.ptr.size || V.items[V.i]?.kind !== 'image' || !zoomOn()) return; e.preventDefault(); stopFling(); V.gz = V.s; });
+    stage.addEventListener('gesturechange', e => { if (!V.gz || V.ptr.size) return; e.preventDefault(); zoomAt(e.clientX, e.clientY, Math.max(1, Math.min(maxZoom(), V.gz * (+e.scale || 1))), true); });
+    stage.addEventListener('gestureend', e => { if (!V.gz) return; e.preventDefault(); V.gz = 0; if (V.s < 1.05) reset(); });
     addEventListener('resize', () => { if (viewer.isOpen() && V.items[V.i]?.kind === 'image') fit(); });
     // A hosted device can resize without a browser-window resize.
     if (typeof ResizeObserver === 'function') new ResizeObserver(() => { if (viewer.isOpen() && V.items[V.i]?.kind === 'image') fit(); }).observe(stage);
@@ -1225,6 +1248,11 @@
   // iframe on open; gallery arrows must not also navigate the app underneath.
   window.addEventListener?.('keydown', e => {
     if (!viewer.isOpen() || e.isComposing || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (/^[-+=_0]$/.test(e.key) && V.items[V.i]?.kind === 'image' && zoomOn()) {
+      e.preventDefault(); e.stopImmediatePropagation();
+      if (!V.el.classList.contains('menu-open')) zoomStep(e.key === '0' ? 0 : e.key === '-' || e.key === '_' ? -1 : 1);
+      return;
+    }
     const horizontal = e.key === 'ArrowLeft' || e.key === 'ArrowRight';
     const vertical = V.long && /^(ArrowDown|ArrowUp|PageDown|PageUp| )$/.test(e.key);
     if (!horizontal && !vertical) return; // Escape/Back keeps the shell overlay stack.
@@ -1320,11 +1348,22 @@
   }); };
   // Zooming out keeps your place in a long screenshot; a normal photo recentres.
   function reset() { const s = V.s; V.s = 1; V.x = 0; V.y = V.long ? V.y / s : 0; clampPan(); paint(); }
-  function zoomAt(px, py, s) {
+  function zoomAt(px, py, s, instant) {
     const st = V.el?.querySelector('.mv-stage'); if (!st) return;
-    if (!V.long) { V.s = s; V.x = 0; V.y = 0; paint(); return; }
-    const r = st.getBoundingClientRect(), ox = px - r.left - r.width / 2, oy = py - r.top;
-    V.x = ox - (ox - V.x) * s / V.s; V.y = oy - (oy - V.y) * s / V.s; V.s = s; clampPan(); paint();
+    const free = !V.long && zoomOn(); // switch on: a photo zooms into the spot under the finger or pointer
+    if (!V.long && !free) { V.s = s; V.x = 0; V.y = 0; paint(); return; }
+    const r = st.getBoundingClientRect(), ox = px - r.left - r.width / 2, oy = py - r.top - (free ? r.height / 2 : 0);
+    V.x = ox - (ox - V.x) * s / V.s; V.y = oy - (oy - V.y) * s / V.s; V.s = s; clampPan(); paint(instant);
+  }
+  function stageCentre() { const r = V.el?.querySelector('.mv-stage')?.getBoundingClientRect?.(); return r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null; }
+  // The zoom buttons and keys: in (1) or out (-1) by half a step at the centre, or back to the whole picture (0).
+  function zoomStep(dir) {
+    if (V.items[V.i]?.kind !== 'image') return;
+    stopFling();
+    if (!dir) return reset();
+    const s = Math.max(1, Math.min(maxZoom(), dir > 0 ? V.s * 1.5 : V.s / 1.5));
+    if (s <= 1.02) return reset();
+    const c = stageCentre(); if (c) zoomAt(c.x, c.y, s);
   }
   // Every shell opens the whole image contained; long screenshots are read by zooming.
   // James, 6 Nov 2026: never open an image taller than the phone's available stage.
@@ -1334,9 +1373,15 @@
     return { W: st.clientWidth, H: st.clientHeight, r: img.naturalHeight / img.naturalWidth };
   }
   function clampPan() {
-    if (!V.long) return; const d = dims(); if (!d) return;
+    if (!V.long) { if (zoomOn()) clampPhoto(); return; } const d = dims(); if (!d) return;
     const h = d.W * d.r * V.s, mx = (d.W * V.s - d.W) / 2;
     V.y = Math.max(Math.min(0, d.H - h), Math.min(0, V.y)); V.x = Math.max(-mx, Math.min(mx, V.x));
+  }
+  // Switch on: a zoomed photo pans only until its own edge meets the screen's edge; at 1× it is centred.
+  function clampPhoto() {
+    const d = dims(); if (!d) return;
+    const w = Math.min(d.W, d.H / d.r), h = w * d.r, mx = Math.max(0, (w * V.s - d.W) / 2), my = Math.max(0, (h * V.s - d.H) / 2);
+    V.x = Math.max(-mx, Math.min(mx, V.x)); V.y = Math.max(-my, Math.min(my, V.y));
   }
   function fit() {
     const d = dims(); if (!d || !V.el) return;
@@ -1361,6 +1406,15 @@
     const img = V.el?.querySelector('.mv-stage img'); if (!img) return;
     img.style.transition = V.g || instant || V.fl ? 'none' : ''; img.style.transform = `translate(${V.x}px, ${V.y}px) scale(${V.s})`;
     V.el.classList.toggle('zoomed', V.s > 1.02);
+    zoomBar();
+  }
+  // The − / % / + buttons show only for a picture with the switch on, and say how far in you are.
+  function zoomBar() {
+    const z = V.el?.querySelector('.mv-zoom'); if (!z) return;
+    const on = V.items[V.i]?.kind === 'image' && zoomOn(); z.hidden = !on; V.el.classList.toggle('zoomable', on);
+    if (!on) return;
+    z.querySelector('[data-mv="zfit"]').textContent = Math.round(V.s * 100) + '%';
+    z.querySelector('[data-mv="zout"]').disabled = V.s <= 1.02; z.querySelector('[data-mv="zin"]').disabled = V.s >= maxZoom() - .01;
   }
   function go(d) { if (V.items.length < 2) return; V.i = (V.i + d + V.items.length) % V.items.length; show(); }
   const sizeLabel = b => b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : b >= 1024 ? Math.round(b / 1024) + ' KB' : b ? b + ' B' : '';
@@ -1378,6 +1432,7 @@
     el.querySelector('.mv-ti small').textContent = V.items.length > 1 ? `${V.i + 1} of ${V.items.length}` : sizeLabel(it.bytes);
     el.querySelector('[data-mv="prev"]').hidden = el.querySelector('[data-mv="next"]').hidden = V.items.length < 2;
     el.querySelector('[data-mv="copy"]').hidden = true;
+    zoomBar();
     if (it.kind === 'image') picture(stage, it);
     else if (it.kind === 'video') stage.innerHTML = `<video src="${esc(it.url)}" controls playsinline autoplay preload="metadata"></video>`;
     else if (it.kind === 'audio') stage.innerHTML = `<div class="mv-file"><span class="mv-ic">♪</span><b>${esc(it.name || 'Audio')}</b><audio src="${esc(it.url)}" controls autoplay preload="metadata"></audio>${it.transcript ? `<p class="mv-tx">${esc(it.transcript)}</p>` : ''}</div>`;
@@ -1472,7 +1527,7 @@
       clearGesture();
       if (menu(false)) return true; // Back/Esc: the Save/Share menu first, the photo stays open
       for (const m of V.el.querySelectorAll('video,audio')) { try { m.pause(); } catch (e) {} }
-      stopFling(); V.long = false; V.el.classList.remove('open', 'zoomed', 'long'); V.el.hidden = true; V.el.querySelector('.mv-stage').innerHTML = ''; dropPdf(); V.items = []; V.ahead = []; V.big = null; V.ptr.clear(); V.g = null;
+      stopFling(); V.gz = 0; V.long = false; V.el.classList.remove('open', 'zoomed', 'long'); V.el.hidden = true; V.el.querySelector('.mv-stage').innerHTML = ''; dropPdf(); V.items = []; V.ahead = []; V.big = null; V.ptr.clear(); V.g = null;
       K.onChange(false); if (V.focus?.isConnected) V.focus.focus({ preventScroll: true }); V.focus = null; return true;
     },
     isOpen: () => !!V.el && !V.el.hidden,

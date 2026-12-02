@@ -1,0 +1,95 @@
+// Zoom in and out on a picture in Wizard's media viewer (wizard-os issue 1222, switch wizard/image-zoom, off by default).
+// Runs the real chat-kit.js functions (sliced out with vm): with the switch on, zoom goes into the spot under the
+// pointer, the buttons/keys step in and out, and a zoomed photo pans only to its own edges; with it off, nothing changes.
+// Browser check: tests/qa-image-zoom.cjs.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import { readFileSync } from 'node:fs';
+const source = readFileSync(new URL('../web/core/chat-kit.js', import.meta.url), 'utf8');
+const css = readFileSync(new URL('../web/core/chats.css', import.meta.url), 'utf8');
+function bounded(start, end) {
+  const a = source.indexOf(start), b = source.indexOf(end, a);
+  assert(a >= 0 && b > a, `production anchors ${start}`); return source.slice(a, b);
+}
+// The stage is 400×800 at (0,0); the picture is 3:2 landscape, so contained it is 400×266.7.
+function viewer(on) {
+  const V = { long: false, s: 1, x: 0, y: 0, i: 0, items: [{ kind: 'image' }], el: { querySelector: () => ({ getBoundingClientRect: () => ({ left: 0, top: 0, width: 400, height: 800 }) }) } };
+  const ctx = { V, Math, painted: 0, resets: 0,
+    zoomOn: () => on, maxZoom: () => on ? 8 : 6, dims: () => ({ W: 400, H: 800, r: 2 / 3 }), stopFling() {},
+    paint() { ctx.painted++; }, reset() { ctx.resets++; V.s = 1; V.x = 0; V.y = 0; } };
+  ctx.clampPan = () => { if (!V.long && on) ctx.clampPhoto(); };
+  vm.runInNewContext(bounded('  function zoomAt(', '  // Every shell opens') + bounded('  function clampPhoto()', '  function fit()') +
+    ';this.zoomAt=zoomAt;this.zoomStep=zoomStep;this.clampPhoto=clampPhoto;', ctx);
+  return ctx;
+}
+// Where a picture point (relative to the stage centre at 1×) lands on screen.
+const onScreen = (V, px, py) => [200 + V.x + px * V.s, 400 + V.y + py * V.s];
+
+test('switch on: zooming at a spot keeps that spot under the pointer (wheel, pinch, double-tap)', () => {
+  const z = viewer(true);
+  z.zoomAt(300, 450, 2.5);
+  assert.equal(z.V.s, 2.5);
+  const [x, y] = onScreen(z.V, 100, 50); // the picture point that was under (300, 450) at 1×
+  // Sideways it stays under the pointer; up and down the 666 px tall photo still fits the 800 px stage, so it stays centred.
+  assert.ok(Math.abs(x - 300) < 1e-9 && z.V.y === 0, `still under the pointer: ${x},${y}`);
+  z.zoomAt(300, 450, 5); // further in at the same spot: now taller than the stage, so both ways hold
+  const [x2, y2] = onScreen(z.V, 100, 20); // what was under (300, 450) at 2.5× (the photo was centred up and down)
+  assert.ok(Math.abs(x2 - 300) < 1e-9 && Math.abs(y2 - 450) < 1e-9, `${x2},${y2}`);
+});
+
+test('switch on: a zoomed photo pans only until its own edge meets the screen edge', () => {
+  const z = viewer(true);
+  z.zoomAt(395, 795, 3); // far corner: clamped
+  const mx = (400 * 3 - 400) / 2, my = (400 * 2 / 3 * 3 - 800) / 2; // 400, 0
+  assert.ok(Math.abs(z.V.x) <= mx + 1e-9 && Math.abs(z.V.y) <= my + 1e-9, `pan held: ${z.V.x},${z.V.y}`);
+  z.V.x = 9999; z.V.y = -9999; z.clampPhoto();
+  assert.equal(z.V.x, mx); assert.equal(z.V.y, -my);
+  z.V.s = 1; z.V.x = 50; z.V.y = 50; z.clampPhoto();
+  assert.deepEqual([z.V.x, z.V.y], [0, 0], 'at 1× the photo is centred');
+});
+
+test('switch on: the + / − / fit buttons and keys step in and out, up to 8× and back to the whole picture', () => {
+  const z = viewer(true);
+  z.zoomStep(1); assert.equal(z.V.s, 1.5);
+  for (let i = 0; i < 10; i++) z.zoomStep(1);
+  assert.equal(z.V.s, 8, 'capped at 8×');
+  z.zoomStep(-1); assert.ok(Math.abs(z.V.s - 8 / 1.5) < 1e-9);
+  z.zoomStep(0); assert.equal(z.resets, 1, 'fit resets'); assert.equal(z.V.s, 1);
+  z.zoomStep(1); z.zoomStep(-1); assert.equal(z.resets, 2, 'zooming out to 1× is a reset'); assert.equal(z.V.s, 1);
+  z.V.items = [{ kind: 'video' }]; z.zoomStep(1); assert.equal(z.V.s, 1, 'only pictures zoom');
+});
+
+test('switch off: zoomAt keeps today\'s fixed, centred zoom (no pointer anchoring)', () => {
+  const z = viewer(false);
+  z.zoomAt(300, 450, 2.5);
+  assert.deepEqual([z.V.s, z.V.x, z.V.y], [2.5, 0, 0]);
+});
+
+test('the keyboard: + = − _ 0 zoom only with the switch on, only for a picture, and never with modifiers', () => {
+  let key; const steps = [];
+  const mk = on => {
+    const V = { el: { classList: { contains: () => false } }, long: false, items: [{ kind: 'image' }], i: 0 };
+    const ctx = { window: { addEventListener(type, fn) { key = fn; } }, V, viewer: { isOpen: () => true }, go() {}, zoomOn: () => on, zoomStep: d => steps.push(d) };
+    vm.runInNewContext(bounded("  window.addEventListener?.('keydown',", '  function menu(on)'), ctx); return V;
+  };
+  const press = (k, extra = {}) => { let p = 0; key({ key: k, preventDefault() { p++; }, stopImmediatePropagation() {}, ...extra }); return p; };
+  mk(true);
+  for (const [k, d] of [['+', 1], ['=', 1], ['-', -1], ['_', -1], ['0', 0]]) { assert.equal(press(k), 1); assert.equal(steps.at(-1), d); }
+  const n = steps.length;
+  press('+', { ctrlKey: true }); press('-', { metaKey: true }); assert.equal(steps.length, n, 'browser zoom chords untouched');
+  mk(false); assert.equal(press('+'), 0); assert.equal(steps.length, n, 'switch off: + does nothing new');
+  const V = mk(true); V.items = [{ kind: 'video' }]; assert.equal(press('+'), 0); assert.equal(steps.length, n, 'a video keeps its keys');
+});
+
+test('the switch is read from the shell\'s tweaks, the buttons start hidden, and the look lives in core CSS', () => {
+  assert.match(source, /const ZOOM_SWITCH = 'wizard\/image-zoom';/);
+  assert.match(source, /<div class="mv-zoom" role="group" aria-label="Zoom" hidden>/);
+  assert.match(source, /z\.hidden = !on;/);
+  assert.match(css, /\.mv-zoom\[hidden\] \{ display: none; \}/);
+  const catalog = JSON.parse(readFileSync(new URL('../web/tweaks/catalog.json', import.meta.url), 'utf8'));
+  assert.ok(catalog.tweaks.includes('wizard/image-zoom'), 'listed in Try new features');
+  assert.ok(!catalog.defaults.includes('wizard/image-zoom'), 'off by default');
+  const m = JSON.parse(readFileSync(new URL('../web/tweaks/wizard/image-zoom/manifest.json', import.meta.url), 'utf8'));
+  assert.deepEqual(m.issues, ['humanitylabs-org/wizard-os#1222']);
+});
