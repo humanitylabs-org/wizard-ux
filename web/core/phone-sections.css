@@ -30,21 +30,14 @@ html:root .sec-tile.on .sec-nm { color: var(--wz-text, var(--ink)); }
 html:root .sec-tile:active { background: color-mix(in srgb, var(--wz-text, var(--ink)) 8%, transparent); }
 html:root .sec-tile .sec-bg { position: absolute; top: 0; left: calc(50% + 6px); min-width: 17px; height: 17px; padding: 0 5px; border-radius: 99px;
   font: 800 .625rem/1.7 system-ui, sans-serif; text-align: center; color: color-mix(in srgb, black 88%, var(--amber)); background: var(--amber); box-shadow: 0 0 0 1.5px var(--wz-panel, color-mix(in srgb, black 90%, transparent)); pointer-events: none; }
-/* Pin an app here: the Apps sheet shows the grid only (no search field while pinning). */
-html:root .launcher.sec-pinning .launcher-foot { display: none; }
-html:root .sec-pin .lapp.sec-pinned .ic { box-shadow: 0 0 0 2px var(--wz-accent, var(--violet-2)); border-radius: 14px; }
-html:root .sec-pin .sec-reset { display: block; margin: 16px auto 4px; padding: 10px 18px; border-radius: 99px; border: 1px solid var(--line-2);
-  color: var(--wz-text, var(--ink)); font: 600 .875rem/1.2 var(--font, system-ui, sans-serif); }
-html:root .sec-pin .sec-reset[disabled] { opacity: .4; }
 
-/* The phone Apps tile (wizard-ux#1955, on for everyone since the switch wizard/apps-panel went): the Favorites panel and
- * the hold-for-nine bubbles, drawn by app-appspanel.js while the four-section bar is up. Colours come from the skin's
+/* The phone Apps tile (wizard-ux#1955, on for everyone since the switch wizard/apps-panel went): the Favorites panel,
+ * the app menu of both right-hand slots (wizard-ux issue 2232), drawn by app-appspanel.js while the four-section bar is up. Colours come from the skin's
  * --wz-* tokens, so a live skin change repaints them; text panels are opaque. Rows follow the desktop app sidebar
  * (.aad-vtab): a 24 px icon tile and a 14 px name, 44 px tall for a finger. */
 html:root .ap-scrim { position: absolute; inset: 0; z-index: 48; background: color-mix(in srgb, black 30%, transparent); opacity: 0; transition: opacity 200ms; }
 html:root .ap-scrim.open { opacity: 1; }
-html:root .ap-scrim.ap-deep { background: color-mix(in srgb, black 55%, transparent); }
-html:root :is(.ap-scrim, .ap-panel, .ap-grid)[hidden] { display: none !important; }
+html:root :is(.ap-scrim, .ap-panel)[hidden] { display: none !important; }
 html:root .ap-panel {
   --ap-bottom: var(--ap-above, calc(var(--dock-h, 84px) + var(--safe-b, 0px)));
   --ap-ink: var(--wz-text, var(--ink)); --ap-ink-2: var(--wz-text-secondary, var(--ink-2)); --ap-ink-3: var(--wz-text-muted, var(--ink-3));
@@ -109,28 +102,45 @@ html:root .ap-add { display: flex; align-items: center; gap: 10px; width: 100%; 
 html:root .ap-add svg { width: 20px; height: 20px; padding: 2px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
 html:root .ap-add:active { background: var(--ap-hover); }
 
-/* Hold Apps: nine round glowing bubbles in a card just above the tile, the newest bottom-right. */
-html:root .ap-grid {
-  position: absolute; z-index: 52; right: var(--ap-right, 6px); bottom: var(--ap-above, calc(var(--dock-h, 84px) + var(--safe-b, 0px)));
-  display: grid; grid-template-columns: repeat(3, 68px); grid-template-rows: repeat(3, 68px); padding: 6px 2px 2px; border-radius: 22px;
-  border: 1px solid var(--wz-border, var(--line-2));
-  background-color: var(--bg); background-image: linear-gradient(var(--wz-panel, var(--wz-base, var(--bg))), var(--wz-panel, var(--wz-base, var(--bg))));
-  box-shadow: 0 18px 44px -12px color-mix(in srgb, black 60%, transparent); transform-origin: 85% 100%; transform: scale(.9); opacity: 0; transition: transform 180ms var(--ease, ease), opacity 140ms;
-  font-family: var(--wz-font-ui, var(--font, system-ui, sans-serif)); color: var(--wz-text, var(--ink));
-}
-html:root .ap-grid.open { transform: none; opacity: 1; }
-html:root .ap-bub { position: relative; width: 68px; height: 68px; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 0; padding: 0; margin: 0; border: 0; background: none; color: inherit; -webkit-tap-highlight-color: transparent; }
-html:root .ap-bi.sgt { flex: none; width: 56px; height: 56px; border-radius: 50%; font-size: 1.625rem; transition: transform 140ms var(--spring, ease), box-shadow 140ms;
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--c) 40%, transparent), 0 0 18px -4px color-mix(in srgb, var(--c) 70%, transparent), inset 0 1px 0 color-mix(in srgb, white 10%, transparent); }
-html:root .ap-bi.sgt::before { border-radius: 50%; }
-html:root .ap-bi.sgt .sgi { width: 46%; height: 46%; }
-html:root .ap-bn { max-width: 66px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 600 .625rem/1.1 var(--wz-font-ui, var(--font, system-ui, sans-serif)); color: var(--wz-text-secondary, var(--ink-2)); }
-html:root .ap-bub.hot .ap-bi.sgt { transform: scale(1.12); box-shadow: 0 0 0 2px var(--c), 0 0 26px 2px color-mix(in srgb, var(--c) 70%, transparent); }
-html:root .ap-bub.hot .ap-bn { color: var(--wz-text, var(--ink)); }
 /* A bar tile tap paints its section in the same frame (wizard-ux issue 2336): a desk move made by the tap puts .tab-snap on
  * the device (app-desks.js snapMove), so the track, the Settings panel riding it, the scrim, the desk blur and the
  * background move with no transition. Other sheets (the App selector) and a swipe never carry it and still animate. */
 .device.tab-snap :is(.track, #settings, .scrim, .desk, .desk > *, .nebula) { transition: none !important; }
+/* One menu on the bar (wizard-ux issue 2232, James, 1 Dec 2026; on for everyone, the switch wizard/slot-menus is gone).
+ * The phone only (the desktop shell has its own bar).
+ * The Messenger slot, the Apps slot and AI chats open one kind of menu: the Apps menu's panel (core/phone-sections.css
+ * .ap-panel, Robert's right-hand apps menu). The Chats menu (app-chatsswitch.js, #chatsSwitch.cs-ap) is that panel
+ * placed over the Chats side; its rows are the panel's rows with a small icon tile. The row a held finger is on is lit,
+ * the app (or view) the slot holds now is marked, and the tile whose menu is open is the lit tile (app-sections.js
+ * gives it .on and .sec-menu). Colours are the skin's --wz-* tokens, so a live skin change repaints; the panels stay
+ * opaque. */
+html:root:not([data-shell="desktop"]) #chatsSwitch.cs-ap {
+  left: max(6px, env(safe-area-inset-left, 0px)); right: auto; transform-origin: 0 100%;
+}
+html:root:not([data-shell="desktop"]) #chatsSwitch.cs-ap > .ap-body { padding-top: 6px; }
+/* A held finger's row (or button) is lit; a pressed one too. */
+html:root:not([data-shell="desktop"]) .ap-panel :is(button, [data-apdrag]).hot {
+  background: color-mix(in srgb, var(--wz-accent, var(--violet-2)) 20%, transparent);
+}
+/* What the slot holds now (or the Chats view showing): the accent name and a dot at the row's end. */
+html:root:not([data-shell="desktop"]) .ap-panel .ap-row.ap-cur > .ap-open .ap-nm { color: var(--wz-accent, var(--violet-2)); font-weight: 600; }
+html:root:not([data-shell="desktop"]) .ap-panel .ap-row.ap-cur > .ap-open::after {
+  content: ""; flex: none; width: 6px; height: 6px; margin-right: 4px; border-radius: 50%; background: var(--wz-accent, var(--violet-2));
+}
+/* The Chats menu's icon tiles: the same 24 px tile as an app's, from the skin's panel and text colours. */
+html:root:not([data-shell="desktop"]) #chatsSwitch .cs-api {
+  flex: none; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 7px; box-sizing: border-box; font-size: .8125rem; line-height: 1;
+  background: color-mix(in srgb, var(--wz-text, var(--ink)) 8%, var(--wz-panel, var(--bg))); border: 1px solid var(--wz-border, var(--line-2)); color: var(--wz-text-secondary, var(--ink-2));
+}
+html:root:not([data-shell="desktop"]) #chatsSwitch .cs-api svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+html:root:not([data-shell="desktop"]) #chatsSwitch .cs-api > :not(svg) { max-width: 20px; max-height: 20px; }
+html:root:not([data-shell="desktop"]) #chatsSwitch .cs-apn {
+  flex: none; min-width: 20px; height: 18px; padding: 0 5px; box-sizing: border-box; border-radius: 9px; display: grid; place-items: center;
+  color: color-mix(in srgb, black 88%, var(--amber)); background: var(--amber); font: 700 .6875rem/1 var(--wz-font-ui, var(--font, system-ui, sans-serif)); font-variant-numeric: tabular-nums;
+}
+html:root:not([data-shell="desktop"]) #chatsSwitch .cs-apdot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--amber); }
+/* The tile whose menu is open: lit like the tile in front (its .on look), and room above it for a pointer. */
+html:root:not([data-shell="desktop"]) #dock .sec-tile.sec-menu { z-index: 1; }
 /* Menu points at its slot (wizard-ux issue 2272, on for everyone since the switch wizard/menu-pointer went; Robert and
  * James, 30 Nov 2026: "a little chat bubble point to the icon that it came from"). The phone only. A slot's open menu
  * (.ap-panel: the Apps menu of the Messenger and Apps slots, and the Chats menu #chatsSwitch.cs-ap) carries data-ptr and

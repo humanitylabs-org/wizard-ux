@@ -1,8 +1,8 @@
-// wizard-ux issue 1955: the phone Apps tile's Favorites panel, the nine bubbles and the Recent step-through
+// wizard-ux issue 1955: the phone Apps tile's Favorites panel and the Recent step-through (the nine bubbles went with issue 2232)
 // (web/app-appspanel.js, on for everyone) run in node:vm against a fake page. Without the four-section bar (the desktop)
 // nothing opens, nothing steps and nothing is saved; on the phone the panel lists Favorites then Recent (four, not Favorites, × each),
 // search puts the best match first, the × and Favorites are saved to ui-preferences (one item operation each), opening an app puts it back on
-// Recent, the nine fill from recent then favorites (newest first), and a bar swipe steps one app and stops at the ends.
+// Recent, and a bar swipe steps one app and stops at the ends.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -52,12 +52,6 @@ test('the × and Favorites are box preferences; opening an app again puts it bac
   assert.deepEqual(h.A.recent(), ['notes', 'music', 'calendar', 'podcasts']);
   h.ctx.window.WizCore.appsPanelOpened('notes');
   assert.equal(h.puts.length, 1, 'opening an app that was never removed saves nothing');
-});
-
-test('the nine: recent first, then favorites, then the rest A-Z; never Agents, Android-only apps or duplicates', () => {
-  const h = harness({ recent: ['music', 'notes'], favs: ['calendar', 'music', 'books'] });
-  assert.deepEqual(h.A.nine(), ['music', 'notes', 'calendar', 'books', 'app-store', 'wizard', 'files', 'maps', 'messenger']);
-  assert.ok(!h.A.nine().some(id => ['agents', 'android'].includes(id)));
 });
 
 test('Apps in front: a bar swipe steps one recent app (left = older), the tile follows, and it stops at the ends', () => {
@@ -112,11 +106,10 @@ test('an agent\'s chats star, survive a reload from the box, land on Recent afte
   o.ctx.window.WizCore.appsPanelOpened('agent:philosopher'); assert.deepEqual(o.puts.at(-1), { op: 'remove', key: 'appRecentHidden', item: 'agent.philosopher' });
 });
 
-test('connectors are absent from search, All apps, Add favorites, Favorites, Recent and the nine; apps and agents stay', () => {
+test('connectors are absent from search, All apps, Add favorites, Favorites and Recent; apps and agents stay', () => {
   const h = harness({ extra: [PHIL, CLAUDE, BRIGHT], recent: ['wizard-claude', 'notes'], favs: ['wizard-claude', 'music'] });
   h.api.appsPanelOpen();
   assert.deepEqual(h.A.favorites(), ['music']); assert.ok(!h.A.recent().includes('wizard-claude'));
-  assert.ok(!h.A.nine().includes('wizard-claude'));
   h.q('claude'); assert.deepEqual(h.rows(), [], 'search finds no connector');
   h.q('bright'); assert.deepEqual(h.rows(), []);
   h.q('philo'); assert.deepEqual(h.rows(), ['agent:philosopher'], 'an agent is found');

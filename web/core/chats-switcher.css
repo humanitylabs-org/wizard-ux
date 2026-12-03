@@ -13,9 +13,8 @@ html:root .ch-tbar-pick .ch-chan-sig { flex: none; display: inline-grid; width: 
 html:root .ch-tbar-pick .ch-chan-sig > * { width: 100%; height: 100%; }
 html:root .ch-list > .ch-top.ch-tbar-feed:not(#_) { display: flex; }
 
-/* The sheet: the other agents, then the tags, in a grid of four, Inbox · Sent · Archived fixed at the bottom. Past two
- * rows the grid scrolls, and the top of the next row shows and fades out at its lower edge until it is scrolled to the
- * end (wizard-ux#2170: a hidden scrollbar and rows ending flush with the edge hid the agents). */
+/* The sheet (the desktop popover below; the phone's Chats menu is the Apps menu's panel, wizard-ux issue 2232, and keeps
+ * only the scrim): the other agents and the tags in a grid of four, with Inbox · Sent · Archived. */
 html:root .cs-scrim { position: absolute; inset: 0; z-index: 48; background: color-mix(in srgb, black 34%, transparent); opacity: 0; transition: opacity 180ms; }
 html:root .cs-scrim.open { opacity: 1; }
 html:root :is(.cs-scrim, .cs-sheet)[hidden] { display: none !important; }
@@ -34,11 +33,6 @@ html:root .cs-grid {
   /* two whole rows, the gap and 30 px of the third (the padding and the line included, whatever the box sizing) */
   box-sizing: border-box; max-height: calc(74px * 2 + 4px * 2 + 30px + 6px + 1px);
   overscroll-behavior: contain; scrollbar-width: none; touch-action: pan-y; padding-bottom: 6px; border-bottom: 1px solid color-mix(in srgb, var(--cs-line) 70%, transparent);
-}
-/* More below (app-chatsswitch.js csCue): the peeking row fades out; the line under the grid stays. */
-html:root .cs-sheet:not(.cs-pop) .cs-grid.cs-more {
-  -webkit-mask-image: linear-gradient(to bottom, black calc(100% - 34px), transparent calc(100% - 1px), black calc(100% - 1px));
-  mask-image: linear-gradient(to bottom, black calc(100% - 34px), transparent calc(100% - 1px), black calc(100% - 1px));
 }
 html:root .cs-tile {
   position: relative; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; padding: 6px 4px; margin: 0;

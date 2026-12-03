@@ -25,7 +25,7 @@ function scene({ left = 174, width = 210, cx = 270, hidden = false } = {}) {
   const tile = { querySelector: s => (s === '.dsg' ? icon : null) };
   return { panel, tile };
 }
-const ON = 'wizard/slot-menus';
+const ON = 'miguel/send-and-go'; // any live tweak in the mix: the pointer reads no switch
 
 test('the pointer sits at the slot icon\'s centre, measured from the panel\'s resting left edge', () => {
   const PB = bar({ tweaks: ON }), { panel, tile } = scene({ left: 174, width: 210, cx: 270 });
