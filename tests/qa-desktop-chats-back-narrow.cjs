@@ -9,7 +9,7 @@
 //   - a channel: its feed "‹ Inbox" where the list is not beside; a post in it "‹ # Launch" at every width; Back
 //     there is the feed; Back on the feed is the Inbox list (the tag is picked from the title ▾ since wizard-ux#2097).
 //     The page never navigates.
-//   - a link trail (wizard-ux#2172, switch wizard/desktop-link-back): in thread A a link to B shows "‹ A" beside B's
+//   - a link trail (wizard-ux#2172, on for everyone): in thread A a link to B shows "‹ A" beside B's
 //     title at every width (sidebar open, folded, one app at a time, full screen); Back (button or Esc) is A again at
 //     its reading place; A → B → C walks back one thread at a time, then the list's own Back as before; a post opened
 //     from a feed, then a link in it: "‹ <post>" first, then "‹ # channel". QA_LINK_BACK=off checks the switch off
@@ -43,7 +43,6 @@ const ROWS = [
   ...(s.attention ? { wizard_attention: s.attention } : {}), ...(s.status === 'running' ? { wizard_run_id: 'run-' + s.id, wizard_assigned_at: iso(s.at) } : {}) }));
 // the link trail's threads (wizard-ux#2172): A (qa-g1) is long and links to B (qa-v1) half way down, B links to C
 // (qa-l1), and a channel post (qa-p02) links to B; the links are Hermes session references (chat-kit sessionHtml)
-const LINK_ON = process.env.QA_LINK_BACK !== 'off';
 const TALK = {
   'qa-g1': [...Array.from({ length: 9 }, (_, i) => [`Plan step ${i + 1}?`, `Step ${i + 1}: ` + 'a longer answer so the thread scrolls. '.repeat(6)]),
     ['And the voice part?', 'The keys are in @session:default/qa-v1 for the details.'],
@@ -60,7 +59,7 @@ const report = { origin, web, cases: [] };
       const context = await browser.newContext({ viewport: { width, height: 820 }, serviceWorkers: 'block' });
       try {
         await context.routeWebSocket('**/*', w => w.close());
-        const mix = { 'wizard/desktop-chats': true, ...(LINK_ON ? { 'wizard/desktop-link-back': true } : {}) };
+        const mix = { 'wizard/desktop-chats': true };
         await context.addInitScript(({ skin, mix, spaces }) => {
           if (window !== top) return;
           if (sessionStorage.getItem('qaBoot')) return; sessionStorage.setItem('qaBoot', '1');
@@ -180,8 +179,7 @@ const report = { origin, web, cases: [] };
             await aLink.click();
             await shows(/They ship with the launch/); await nap(800);
             let s = await step(full ? 'link-b-full' : 'link-b');
-            assert.equal(s.back, LINK_ON ? '‹ ' + A : aBack, `${stem}: B opened from A's link ${LINK_ON ? 'shows ‹ A' : 'switch off: as before'}`);
-            if (!LINK_ON) { for (let i = 0; i < 3; i++) { await page.keyboard.press('Escape'); await nap(250); } return; }
+            assert.equal(s.back, '‹ ' + A, `${stem}: B opened from A's link shows ‹ A`);
             assert.equal(await page.evaluate(() => [...document.querySelectorAll('.aad-cback, .aad-oneback')].filter(b => !b.hidden && b.getClientRects().length).length), 1, `${stem}: one Back control in the header`);
             const btn = await page.evaluate(() => { const b = [...document.querySelectorAll('.aad-cback')].find(b => !b.hidden && b.getClientRects().length); return b && { label: b.getAttribute('aria-label'), left: Math.round(b.getBoundingClientRect().left), title: Math.round(document.querySelector('.aad-ctop .aad-tt')?.getBoundingClientRect().left || 0), w: Math.round(b.getBoundingClientRect().width) }; });
             assert.equal(btn.label, `Back to ${A} (Esc)`, 'the tooltip names A'); assert.ok(btn.left < btn.title, 'Back sits left of the title: ' + JSON.stringify(btn));
@@ -221,7 +219,7 @@ const report = { origin, web, cases: [] };
         await vis('.aad-feed .ch-post-b[data-chopen="qa-p02"]').click(); await nap(900); assert.equal(await back(), '‹ 💬 Launch');
         await page.keyboard.press('Escape'); await vis('.aad-feed .ch-chan-feed').waitFor({ timeout: 5000 }); await nap(600);
         // 4b. (wizard-ux#2172) a post opened from the feed, then a link inside it: "‹ <post>" first, then "‹ # channel"
-        if (LINK_ON) {
+        {
           await vis('.aad-feed .ch-post-b[data-chopen="qa-p02"]').click(); await nap(900); assert.equal(await back(), '‹ 💬 Launch');
           const a = page.locator('.ch-thread a[data-session="qa-v1"]').filter({ visible: true }).last(); await a.scrollIntoViewIfNeeded(); await a.click();
           await page.waitForFunction(() => [...document.querySelectorAll('.ch-thread')].some(t => t.getClientRects().length && /They ship with the launch/.test(t.innerText)), null, { timeout: 8000 }); await nap(800);
