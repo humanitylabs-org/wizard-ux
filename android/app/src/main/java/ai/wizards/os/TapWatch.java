@@ -15,7 +15,9 @@ import java.util.List;
  * recent trusted pointer-downs and judges each tap the page received: it went nowhere only when nothing on the page
  * really changed within half a second (a value written again the same is no change) and the click was taken from the
  * owner: stopped before it reached what was tapped, or taken by an invisible element or by a whole-screen layer that
- * is no control. A control that got its click (a cursor placed in a field, the tab already open) never counts. After each tap the app hands it the taps it delivered
+ * is no control. A tap whose point is no longer on the page is never counted (wizard-messenger issue 603: Reply in an
+ * app brings the keyboard up, the adjustResize page loses its lower part, and the taps just made there were taken for
+ * taps the page never got, so the app rebuilt the page right after every Reply). A control that got its click (a cursor placed in a field, the tab already open) never counts. After each tap the app hands it the taps it delivered
  * itself (ask) and reads back (Answer) how many the page never received (an app's own frame, which has its own
  * document, never counts) and how many in a row went nowhere. ReachPolicy.deafPage decides; what was under each tap,
  * at the centre and in focus goes with the hang report, as element names only (tag, id, two classes), never content.
@@ -102,7 +104,7 @@ function judge(c) {
   if (W.dead.length > 6) W.dead.shift();
 }
 W.state = function (pts) {
-  var r = window.devicePixelRatio || 1, now = performance.now(), missed = 0, frames = 0, first = -1, last = -1, at = [];
+  var r = window.devicePixelRatio || 1, now = performance.now(), missed = 0, frames = 0, off = 0, first = -1, last = -1, at = [];
   for (var i = 0; i < pts.length; i++) {
     var x = pts[i][0] / r, y = pts[i][1] / r, age = pts[i][2], hit = false;
     for (var j = W.downs.length - 1; j >= 0 && !hit; j--) {
@@ -110,7 +112,10 @@ W.state = function (pts) {
       hit = Math.abs(q[0] - x) < 48 && Math.abs(q[1] - y) < 48 && Math.abs((now - q[2]) - age) < 2500;
     }
     if (hit) continue;
+    // A point no longer on the page (the keyboard came up and the page got shorter) can't say where the tap went.
+    if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) { off++; continue; }
     var el = document.elementFromPoint(x, y);
+    if (!el) { off++; continue; }
     if (el && el.tagName === 'IFRAME') { frames++; continue; }
     missed++; at.push(d(el));
     if (first < 0 || age > first) first = age;
@@ -118,7 +123,7 @@ W.state = function (pts) {
   }
   var cx = innerWidth / 2, cy = innerHeight / 2, top = [];
   try { top = document.elementsFromPoint(cx, cy).slice(0, 5).map(d); } catch (e) {}
-  return JSON.stringify({ missed: missed, span: missed ? Math.round(first - last) : 0, frames: frames, streak: W.streak,
+  return JSON.stringify({ missed: missed, span: missed ? Math.round(first - last) : 0, frames: frames, off: off, streak: W.streak,
     dead: W.dead, at: at.slice(-6), centre: top, active: d(document.activeElement), focus: document.hasFocus(),
     sheet: String((window.__wos && window.__wos.sheet) || '') });
 };
