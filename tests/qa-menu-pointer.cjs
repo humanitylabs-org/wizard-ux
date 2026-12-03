@@ -1,26 +1,25 @@
 'use strict';
-// Menu points at its slot (wizard-ux issue 2272, switch wizard/menu-pointer, off by default), in a real browser on a
-// disposable synthetic box (the fixture of tests/qa-slot-menus.cjs: every write is refused or answered). Phone with touch.
-// For each skin, twice: the switch off (wizard/slot-menus on, today's slot menus) and on (only wizard/menu-pointer in the
-// mix: its bundle brings the slot menus). Each of the three slot menus (AI chats, the Messenger slot, Apps), tap and
-// long press, the issue's asks:
+// Menu points at its slot (wizard-ux issue 2272; on for everyone since the switch wizard/menu-pointer went), in a real
+// browser on a disposable synthetic box (the fixture of tests/qa-slot-menus.cjs: every write is refused or answered).
+// Phone with touch, the slot menus on (wizard/slot-menus). For each skin, each of the three slot menus (AI chats, the
+// Messenger slot, Apps), tap and long press, the issue's asks:
 // 1. a ~12 px triangle on the menu's bottom edge, centred (within 1 px) on the icon of the slot that opened it, in the
 //    panel's own fill: the pixels on the panel's bottom border under it and at its tip are the panel's fill (no seam),
 //    and the pointer is opaque;
 // 2. on all three menus, tap and hold;
-// 3. the menu's place is the same with the switch off and on;
+// 3. the menu's place is the same as on a build without the pointer (QA_BASE=<web dir of such a build>, optional);
 // 4. the slot is lit while its menu is open, and the pointer ends above the slot's icon and label.
-// Off: no pointer anywhere (the border runs straight, nothing below the panel).
-// Usage: QA_PLAYWRIGHT=<module> [QA_SKINS=nebula,grove] [QA_WIDTH=390] [QA_WEB=<web dir>] [QA_OUT=dir] [QA_EXPECT=broken]
-//        node tests/qa-menu-pointer.cjs      (QA_EXPECT=broken: main, where the switch does not exist: no pointer at all)
+// The baseline build (QA_BASE) draws no pointer anywhere (the border runs straight, nothing below the panel).
+// Usage: QA_PLAYWRIGHT=<module> [QA_SKINS=nebula,grove] [QA_WIDTH=390] [QA_WEB=<web dir>] [QA_BASE=<web dir>] [QA_OUT=dir]
+//        node tests/qa-menu-pointer.cjs      (QA_EXPECT=broken: QA_WEB itself is a build without the pointer)
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
 const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const repo = path.resolve(__dirname, '..'), origin = 'https://menu-pointer-2272.test', prefix = '/wizard-os-home/';
-const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'menu-pointer-evidence');
+const WEB = process.env.QA_WEB || path.join(repo, 'web'), BASE = process.env.QA_BASE || '', out = process.env.QA_OUT || path.join(repo, 'menu-pointer-evidence');
 const SKINS = (process.env.QA_SKINS || 'nebula,grove').split(','), WIDTH = +(process.env.QA_WIDTH || 390), BROKEN = process.env.QA_EXPECT === 'broken';
-const ID = 'wizard/menu-pointer', MENUS = 'wizard/slot-menus';
+const MENUS = 'wizard/slot-menus';
 fs.mkdirSync(out, { recursive: true });
 const nap = ms => new Promise(r => setTimeout(r, ms));
 const APPS = [['messenger', 'Messenger'], ['calendar', 'Calendar'], ['notes', 'Notes'], ['music', 'Music']];
@@ -28,17 +27,16 @@ const stub = name => `<!doctype html><meta name="viewport" content="width=device
 const iso = t => new Date(t).toISOString(), now = Date.now();
 const TAGS = [{ id: 'work', agent: 'hermes', name: 'Work', order: 0, createdAt: iso(now - 8e8), archived: false, pinned: false },
   { id: 'homelife', agent: 'hermes', name: 'Home life', order: 1, createdAt: iso(now - 7e8), archived: false, pinned: false }];
-const report = { origin, web, width: WIDTH, expect: BROKEN ? 'broken' : 'fixed', runs: {} };
+const report = { origin, web: WEB, base: BASE || null, width: WIDTH, expect: BROKEN ? 'broken' : 'fixed', runs: {} };
 const CASES = [['chats', 'tap'], ['chats', 'hold'], ['slot', 'tap'], ['slot', 'hold'], ['apps', 'tap'], ['apps', 'hold']];
 
-async function run(browser, skin, SWITCH) {
-  const tag = `${SWITCH ? 'on' : 'off'}-${skin}-${WIDTH}`, entry = { errors: [], refused: [], cases: {} };
+async function run(browser, skin, web, SWITCH) {
+  const tag = `${SWITCH ? 'this' : 'base'}-${skin}-${WIDTH}`, entry = { errors: [], refused: [], cases: {} };
   const context = await browser.newContext({ viewport: { width: WIDTH, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true, serviceWorkers: 'block', userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' });
   let page;
   try {
     await context.routeWebSocket('**/*', w => w.close());
-    // (QA_EXPECT=broken: main has no such switch and so no bundle; the slot menus go in the mix by hand)
-    const mix = SWITCH ? { [ID]: true, ...(BROKEN ? { [MENUS]: true } : {}) } : { [MENUS]: true };
+    const mix = { [MENUS]: true };
     await context.addInitScript(({ mix, skin, apps }) => {
       if (window !== top) return;
       if (sessionStorage.getItem('qaBoot')) return; sessionStorage.setItem('qaBoot', '1');
@@ -146,8 +144,8 @@ async function run(browser, skin, SWITCH) {
         assert.ok(Math.max(m.edge.bottom, m.fill.bottom) < m.icon.top - 2, `4. ${tag} ${sec} ${how}: the pointer ends above the icon ${m.edge.bottom} < ${m.icon.top}`);
         if (m.label) assert.ok(m.edge.bottom < m.label.top, '4. the label is never covered');
       } else {
-        assert.equal(m.fill, null, `${tag} ${sec} ${how}: no pointer with the switch off ${JSON.stringify(m.fill)}`);
-        assert.equal(m.edge, null, `${tag} ${sec} ${how}: no pointer edge with the switch off`);
+        assert.equal(m.fill, null, `${tag} ${sec} ${how}: no pointer on a build without it ${JSON.stringify(m.fill)}`);
+        assert.equal(m.edge, null, `${tag} ${sec} ${how}: no pointer edge on a build without it`);
         // (the panel's shadow shades a light skin unevenly near its corner: either side will do)
         assert.ok(Math.min(dist(m.px.tip, m.px.beside), dist(m.px.tip, m.px.besideL)) <= 8, `${tag} ${sec} ${how}: nothing drawn below the panel ${JSON.stringify(m.px)}`);
       }
@@ -178,10 +176,10 @@ async function run(browser, skin, SWITCH) {
   const browser = await chromium.launch();
   try {
     for (const skin of SKINS) {
-      const off = await run(browser, skin, false), on = await run(browser, skin, true);
-      report.runs[`off-${skin}`] = off; report.runs[`on-${skin}`] = on;
-      if (!BROKEN) assert.ok(on.tweaks.split(' ').includes(MENUS), 'the switch alone brings the slot menus it points from (bundle)');
-      // 3. The menu's place is the same with the switch off and on.
+      const on = await run(browser, skin, WEB, true); report.runs[`this-${skin}`] = on;
+      if (!BASE) continue;
+      const off = await run(browser, skin, BASE, false); report.runs[`base-${skin}`] = off;
+      // 3. The menu's place is the same as on a build without the pointer.
       for (const k of Object.keys(off.cases)) {
         if (!on.cases[k]?.panel) continue;
         const a = off.cases[k].panel, b = on.cases[k].panel;

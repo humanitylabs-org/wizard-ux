@@ -109,7 +109,7 @@ final class PinInstant {
         if (origin.isEmpty()) return -1;
         HttpURLConnection con = null;
         try {
-            String url = origin + "/shell-health";
+            String url = origin + PinInstantPolicy.HEALTH_PATH;
             con = (HttpURLConnection) new URL(url).openConnection();
             con.setInstanceFollowRedirects(false);
             con.setConnectTimeout(PinInstantPolicy.HEALTH_TIMEOUT_MS); con.setReadTimeout(PinInstantPolicy.HEALTH_TIMEOUT_MS);

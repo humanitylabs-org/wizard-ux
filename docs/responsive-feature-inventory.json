@@ -824,7 +824,7 @@
         "desktop"
       ],
       "classification": "shared",
-      "note": "Lazy app frames policy (switch wizard/lazy-desk-frames); shells keep only their mounting adapter"
+      "note": "Lazy app frames policy (wizard-ux issue 2099, on for everyone); shells keep only their mounting adapter"
     },
     "core/links.js": {
       "loadedBy": [

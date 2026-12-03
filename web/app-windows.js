@@ -58,26 +58,23 @@ window.WizCore.appParts.windows = function ({ $, $$, agentApp, agentWin, APP, ap
       default: return renderApp(w);
     }
   }
-  /* Lazy app frames (WosLazyFrames, core/lazy-frames.js; switch wizard/lazy-desk-frames, off by default): the phone's
+  /* Lazy app frames (WosLazyFrames, core/lazy-frames.js; wizard-ux issue 2099, on for everyone): the phone's
    * adapter. A window on a desk out of view holds the same loading veil an app shows while its page loads, until its desk
    * is first shown; then it is an app frame like any other (parked off-screen, as before). */
   const LAZY = window.WosLazyFrames, lazyRecent = LAZY?.recent(store);
-  const lazyOn = () => !!LAZY?.on();
   function frameWanted(w) {
     const i = deskOf(w.id);
     return !LAZY?.waits(i < 0 || i === appVars.idx || !!lazyRecent?.boot(appVars.desks[i].id));
   }
-  // The desk in view gets its windows' pages now (app.js parkDesks calls this whenever desks move or change); with the
-  // switch off (switched off now) every window still waiting does.
+  // The desk in view gets its windows' pages now (app.js parkDesks calls this whenever desks move or change).
   function wakeDesk() {
-    const sec = lazyOn() ? secOf(appVars.idx) : track; if (!sec) return;
+    const sec = secOf(appVars.idx); if (!sec) return;
     for (const b of $$('.wbody[data-lazy-frame]', sec)) {
       const el = b.closest('.win'), w = el && appVars.W[el.dataset.win]; if (!w) continue;
       b.removeAttribute('data-lazy-frame'); b.innerHTML = winBody(w); watchFrames(el);
     }
     lazyRecent?.note(appVars.desks[appVars.idx]?.id);
   }
-  LAZY?.whenOff(() => wakeDesk());
   function makeWin(w) {
     // Legacy inline-app descriptors retain their id, desk and pin; the registry now owns their view.
     if (APP[w.app]?.kind === 'wizard' && APP[w.app]?.url) { w.appId = w.app; w.app = 'frame'; }

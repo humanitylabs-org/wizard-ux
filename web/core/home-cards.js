@@ -489,7 +489,17 @@
   const liveCard = id => [...document.querySelectorAll(`[data-hc-host] [data-hc-card="${CSS.escape(id)}"]`)].find(c => c.getClientRects().length) || null;
   const unmark = () => document.querySelectorAll('[data-hc-host] :is(.is-picked, .is-sorting, .is-target)').forEach(n => { n.classList.remove('is-picked', 'is-sorting', 'is-target'); n.style.transform = ''; });
   const mark = d => { const c = liveCard(d.id) || d.card; d.card = c; c.classList.add('is-picked'); c.closest('.hc-grid')?.classList.add('is-sorting'); return c; };
+  // A press whose end this page never saw (wizard-ux issue 2347): the finger was let go over a widget frame after a
+  // repaint took the pressed card away, so the pointerup went to the frame's own page. A held card left like that took
+  // every later click in the shell and stopped scrolling until the app was closed. A new press, or the page losing
+  // focus or going to the background, means that press is over.
+  const endStale = () => {
+    const d = drag; if (!d?.id) return;
+    clearTimeout(d.timer); drag = null;
+    if (d.picked) { unmark(); soon(); }
+  };
   window.addEventListener('pointerdown', e => {
+    endStale();
     if (!on() || e.button > 0) return;
     const card = e.target.closest?.('[data-hc-host] [data-hc-card]'); if (!card || e.target.closest('[data-hc-skin]')) return;
     const at = { x: e.clientX, y: e.clientY, card, id: card.dataset.hcCard, pointer: e.pointerId, picked: false, moved: false };
@@ -526,6 +536,8 @@
   window.addEventListener('pointerup', drop, true);
   window.addEventListener('pointercancel', drop, true);
   window.addEventListener('contextmenu', e => { if (on() && e.target.closest?.('[data-hc-host] [data-hc-card]') && drag?.id) e.preventDefault(); }, true);
+  window.addEventListener('blur', endStale);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') endStale(); });
 
   // What the cards show changes: readings, chats, pins on another device, the switch itself.
   window.addEventListener?.('wos:resources', soon);
@@ -536,7 +548,12 @@
   // App cards: an app's badge changed, the box's app list changed, a widget frame (re)loaded.
   window.addEventListener?.('wizard:app-counts', () => { if (appsOn()) soon(); });
   window.addEventListener?.('wizard:apps', () => { if (appsOn()) soon(); });
-  document.addEventListener('load', e => { if (e.target?.matches?.('iframe[data-hc-wframe]')) bindFrames(); }, true);
+  document.addEventListener('load', e => {
+    if (!e.target?.matches?.('iframe[data-hc-wframe]')) return;
+    bindFrames();
+    // A press that ends over the widget's own page ends there (wizard-ux issue 2347): its release never reaches Home.
+    try { for (const t of ['pointerup', 'pointercancel']) e.target.contentWindow.addEventListener(t, endStale, true); } catch (_) {}
+  }, true);
   window.addEventListener?.('focus', () => { if (on()) void pinStore.read(true); });
   document.addEventListener('visibilitychange', () => { if (on() && document.visibilityState !== 'hidden') { void pinStore.read(true); soon(); } });
   try { window.WizLive?.onChange?.(soon); } catch (_) {}

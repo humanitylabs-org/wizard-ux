@@ -102,7 +102,7 @@ final class HungShellScenario {
             }
             screen(device, c, "safe-shell");
             assertFalse("the box answers: never the can't-reach screen", cantReach);
-            assertTrue("the box's health check was asked", box.count("GET /shell-health") >= 1);
+            assertTrue("the box's health check was asked", box.count("GET /wizard-os-home/shell-health") >= 1);
             assertTrue("a fresh load came before safe mode", box.count("GET /wizard-os-home/ ") >= 2);
             assertEquals("safe mode was asked for once", 1, box.count("GET /wizard-os-home/?safe=1"));
             assertTrue("recovered within " + LIMIT_MS + " ms (took " + took + ")", took <= LIMIT_MS);
@@ -231,7 +231,7 @@ final class HungShellScenario {
                 else if (request.startsWith("GET /wizard-os-home/ ") && "tap".equals(mode)) out = "<!doctype html><meta name='viewport' content='width=device-width,initial-scale=1'><body style='background:#05030c;color:#fff;margin:0;min-height:100vh;padding-top:120px'><p style='font-size:28px;padding:40px'>Tap shell</p><script>fetch('/wizard-os-home/ran');document.addEventListener('click',()=>{for(;;){}})</script>";
                 // Every other open of the shell: a page whose first script never returns (its process hangs before it paints).
                 else if (request.startsWith("GET /wizard-os-home/ ")) out = "<!doctype html><script>for(;;){}</script><body><p>Hung shell</p>";
-                else if (request.startsWith("GET /shell-health")) { type = "application/json"; out = "{\"ok\":true}"; }
+                else if (request.startsWith("GET /wizard-os-home/shell-health")) { type = "application/json"; out = "{\"ok\":true}"; }
                 else { status = "404 Not Found"; type = "application/json"; out = "{}"; }
                 synchronized (this) { seen.add(request); notifyAll(); }
                 byte[] bytes = out.getBytes(StandardCharsets.UTF_8);

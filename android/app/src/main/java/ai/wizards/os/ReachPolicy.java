@@ -169,6 +169,30 @@ final class ReachPolicy {
         return TouchProbe.REBUILD;
     }
 
+    /* ---- Wizard-ux issue 2347, reopened 3 Dec 2026: a page that keeps running while it ignores touches ----
+     * On 0.10.99 James's shell kept polling the box after a Home card tap, so it answered every check above, yet no tap
+     * did anything until he swiped the app away. The app now also asks the page, after each tap, what became of the
+     * recent taps (TapWatch): a tap the app handed to the page that the page never received (and that didn't land on an
+     * app's own frame, which has its own document), or a tap the page received that went nowhere (no click reached a
+     * visible target and nothing on the page changed). Several in a row is a deaf page: the same rebuild as a hang. */
+
+    /** Taps the page never received, within DEAF_WINDOW_MS... */
+    static final int DEAF_TAPS = 3;
+    /** ...spread over at least this long (one burst of a single gesture is not three tries)... */
+    static final long DEAF_SPAN_MS = 1_500L;
+    /** ...and taps older than this no longer count. */
+    static final long DEAF_WINDOW_MS = 15_000L;
+    /** A tap this fresh may not have reached the page's script yet: not asked about. */
+    static final long DEAF_SETTLE_MS = 300L;
+    /** Taps in a row that reached the page and went nowhere (TapWatch's own count, within its 20 s window). */
+    static final int DEAD_TAPS = 4;
+
+    /** What the page's answer about recent taps means. `missed`: taps it never received, the first `missedSpanMs`
+     *  apart from the last; `deadStreak`: taps in a row that went nowhere. */
+    static boolean deafPage(int missed, long missedSpanMs, int deadStreak) {
+        return (missed >= DEAF_TAPS && missedSpanMs >= DEAF_SPAN_MS) || deadStreak >= DEAD_TAPS;
+    }
+
     /** The shell address for a recovery load: safe mode adds safe=1 (and keeps any other query). */
     static String recoveryUrl(String home, boolean safeMode) {
         if (!safeMode || home == null) return home;

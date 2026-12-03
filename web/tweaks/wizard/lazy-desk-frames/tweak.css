@@ -1,2 +1,0 @@
-/* Open apps only when their desk is shown (wizard-ux issue 2099): the shell itself defers the app frames while this
- * switch is on (app-windows.js, desktop/desktop.js); nothing looks different, so no styles here. */
