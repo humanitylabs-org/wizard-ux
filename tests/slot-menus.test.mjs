@@ -100,3 +100,11 @@ test('the Messenger slot\'s menu lists only apps the slot can hold (no Chats, no
   assert.ok(slot.includes('notes') && slot.includes('messenger'));
   h.click({ apopen: 'agent:claude' }); assert.deepEqual(pins, [], 'never pinned');
 });
+
+test('issue 2304: only the apps menu is three quarters wide; the AI chats menu keeps the panel width', () => {
+  const css = readFileSync(new URL('../web/core/phone-sections.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const wide = [...css.matchAll(/([^{}]+)\{[^}]*\bwidth:\s*75%/g)].map(m => m[1].trim());
+  assert.ok(wide.length > 0, 'the apps menu is still 75% wide');
+  for (const sel of wide) assert.match(sel, /\.ap-panel:not\(\.cs-ap\)|#appsPanel/, `75% never reaches the AI chats menu: ${sel}`);
+  assert.doesNotMatch(css, /#chatsSwitch[^{]*\{[^}]*\bwidth:\s*75%/, 'no 75% on #chatsSwitch');
+});

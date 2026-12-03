@@ -104,8 +104,9 @@ html:root .ap-add:active { background: var(--ap-hover); }
 /* Robert's round 28 apps menu (wizard-ux issue 2271, on for everyone since the switch wizard/apps-menu-list went): three
  * quarters of the screen wide at its slot, the search field alone in its header, Pinned with a pin mark, a text-only
  * View all apps row, a pin beside each Recent X, and the Available list's Get / Open pills with a ring while an app
- * installs. The desktop's narrow-window bar keeps its own width. */
-html:root:not([data-shell="desktop"]) .ap-panel { width: 75%; }
+ * installs. The desktop's narrow-window bar keeps its own width, and so does the AI chats menu (#chatsSwitch.cs-ap, the
+ * same panel over the Chats side: wizard-ux issue 2304), which keeps the panel's own max(190px, 54%). */
+html:root:not([data-shell="desktop"]) .ap-panel:not(.cs-ap) { width: 75%; }
 html:root .ap-panel .ap-pinmark { display: inline-grid; place-items: center; width: 16px; height: 16px; margin-right: 3px; color: var(--ap-ink-3); }
 html:root .ap-panel .ap-pinmark svg, html:root .ap-panel .ap-pin svg, html:root .ap-panel .ap-starpin svg, html:root .ap-panel .ap-add svg {
   fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
