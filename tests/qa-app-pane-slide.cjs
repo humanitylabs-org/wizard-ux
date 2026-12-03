@@ -36,6 +36,13 @@ fs.mkdirSync(out, { recursive: true });
     await p.waitForFunction(() => window.__wux && !WosWelcome.active && !WosExperience.state.busy);
     if (view === 'ai-apps') await p.waitForFunction(() => document.documentElement.dataset.aiApps === 'desktop' && document.querySelector('.ch-compose'));
     await p.evaluate(() => __wux.openApp(WizCore.apps('desktop').APP['app-store']));
+    // (the AI apps view shows one app at a time with its Apps column on the left, wizard-ux issue 2237: the app panel
+    // slides beside AI chats in their split, right-click › Open in split view from AI chats, Robert's layout)
+    if (view === 'ai-apps') {
+     await p.waitForFunction(() => window.WosAppRail?.state); await p.waitForTimeout(600);
+     await p.evaluate(() => WosAppRail.pick('wizard')); await p.waitForTimeout(800);
+     await p.evaluate(() => WosAppRail.openSplit('app-store')); await p.waitForFunction(() => WosAppRail.state?.left === 'wizard' && WosAppRail.state?.right === 'app-store');
+    }
     const field = p.frameLocator('iframe[src*="/store/index.html"]').locator('input'); await field.waitFor();
     const documentId = await field.evaluate(() => window.documentId);
     const settle = () => p.waitForFunction(() => !document.getAnimations().some(a => a.playState === 'running' && Number.isFinite(a.effect?.getComputedTiming().endTime)));
@@ -63,6 +70,10 @@ fs.mkdirSync(out, { recursive: true });
      assert.ok(rows.length >= 5, 'enough animation frames');
      // Final frame may park the header after minimize; compare every rendered frame.
      const rendered = rows.filter(r => !r.hidden && r.hw > 0 && r.bw > 0);
+     // (AI apps: a minimize closes that side of the split and AI chats fills the main area at once, wizard-ux issue
+     // 2237: the header goes with the body in the same frame, nothing slides)
+     if (kind === 'front-tab') { assert.ok(rendered.length === rows.length && rows.every(r => r.hx === rows[0].hx && r.bx === rows[0].bx), kind + ': the app in front stays where it is: ' + JSON.stringify(rows.slice(0, 3))); evidence.push({ kind, rows }); await settle(); return; }
+     if (view === 'ai-apps' && /minimize/.test(kind)) { assert.ok(rows.slice(1).every(r => r.hidden), kind + ': the side closes at once: ' + JSON.stringify(rows.slice(0, 3))); evidence.push({ kind, rows }); await settle(); return; }
      assert.ok(rendered.length >= 3, kind + ': rendered samples');
      const first = rendered[0], gap = first.hx - first.bx;
      for (const r of rendered) assert.ok(Math.abs((r.hx - r.bx) - gap) <= 0.6, kind + ' split pane: ' + JSON.stringify(r));
@@ -79,8 +90,8 @@ fs.mkdirSync(out, { recursive: true });
      assert.equal(await p.locator('#stage > .wsp[data-aad-role="app"] > .aad-ptop').count(), 1);
      await sample('minimize-button', '.aad-px');
      await sample('open', tab);
-     await sample('minimize-tab', tab);
-     await sample('reopen', tab);
+     // (one app at a time: its tab in front again keeps it in front, wizard-ux issue 2297)
+     await sample('front-tab', tab);
      // Live skin switch must retain the app document and header ownership.
      const other = skin === 'nebula' ? 'sepia' : 'nebula';
      await p.evaluate(s => WosSkin.set(s), other);

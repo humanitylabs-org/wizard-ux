@@ -4,13 +4,13 @@
 // chats. It either takes them back to the channels or the chats list, wherever is one level above where they were
 // last."). Real browser, AI apps desktop, Channels on, two skins, widths 1440 / 760 / 600, the disposable synthetic
 // transport of tests/qa-desktop-channel-back-view.cjs (no box is read or written). Per width:
-//   - a chat from the list: "‹ Inbox" (the list's name since wizard-ux#2097) in its header only where the list is not beside it (600; full screen at 1440);
+//   - a chat from the list: "‹ Inbox" (the list's name since wizard-ux#2097) in its header only where the list is not beside it (600; at 1440 the list sits beside it: wizard-ux issue 2237);
 //     Back (button, then Esc) closes it and shows the list over the page; Esc again closes the list; the root stays.
 //   - a channel: its feed "‹ Inbox" where the list is not beside; a post in it "‹ # Launch" at every width; Back
 //     there is the feed; Back on the feed is the Inbox list (the tag is picked from the title ▾ since wizard-ux#2097).
 //     The page never navigates.
 //   - a link trail (wizard-ux#2172, on for everyone): in thread A a link to B shows "‹ A" beside B's
-//     title at every width (sidebar open, folded, one app at a time, full screen); Back (button or Esc) is A again at
+//     title at every width (sidebar open, folded, one app at a time); Back (button or Esc) is A again at
 //     its reading place; A → B → C walks back one thread at a time, then the list's own Back as before; a post opened
 //     from a feed, then a link in it: "‹ <post>" first, then "‹ # channel". QA_LINK_BACK=off checks the switch off
 //     changes nothing (no trail Back).
@@ -140,18 +140,9 @@ const report = { origin, web, cases: [] };
           s = await step('list-thread-esc'); assert.equal(s.side, over, 'Esc: the list'); assert.equal(s.back, '');
           await page.keyboard.press('Escape'); await nap(400);
         } else if (width >= 1200) {
-          // full screen hides the list: the chat's Back shows it over the page, still full screen
-          // (one window open: no arrangement buttons since wizard-ux issue 1813; its ⌥⇧F key stays)
-          await page.keyboard.press('Alt+Shift+KeyF'); await nap(900);
-          s = await step('list-thread-full'); assert.equal(s.back, '‹ Inbox', 'full screen: Back to the list');
-          await page.keyboard.press('Escape'); await nap(700);
-          s = await step('list-thread-full-esc', { mode: await page.evaluate(() => document.documentElement.dataset.aadMode || '') });
-          assert.equal(s.side, 'over', 'the list over the page'); assert.equal(s.mode, 'full', 'still full screen');
-          const box = await vis(`.aad-side [data-chopen="qa-g1"]`).boundingBox();
-          assert.ok(box && box.height > 20 && box.width > 150, 'the list really shows: ' + JSON.stringify(box));
-          await page.keyboard.press('Escape'); await nap(500);
-          assert.notEqual(await side(), 'over', 'Esc again closes the list');
-          if ((await page.evaluate(() => document.documentElement.dataset.aadMode || '')) === 'full') { await page.keyboard.press('Escape'); await nap(500); }
+          // (one app at a time with the Apps column on the left, wizard-ux issue 2237: AI chats alone keeps its list
+          // beside the chat at every wide width, as at 760; there is no full screen of AI chats alone)
+          assert.equal(await side(), 'open', 'the list beside the chat'); assert.equal(await back(), '', 'no Back while the list is beside it');
         }
         // root: more Esc presses never leave Wizard
         for (let i = 0; i < 3; i++) { await page.keyboard.press('Escape'); await nap(200); }
@@ -197,7 +188,6 @@ const report = { origin, web, cases: [] };
             if ((await page.evaluate(() => document.documentElement.dataset.aadMode || '')) === 'full') { await page.keyboard.press('Escape'); await nap(500); }
           };
           await trailCase(false);
-          if (width >= 1200) await trailCase(true);
           assert.equal(page.url(), startUrl, 'trail Back never leaves Wizard');
         }
         // 2. A channel: its feed, a post, Back to the feed, Back to the channel list.
