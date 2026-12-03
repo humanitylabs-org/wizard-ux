@@ -64,6 +64,10 @@ final class DeafShellScenario {
             deaf(c, device, box, "native layer", true);
         } finally {
             shell("svc wifi disable");
+            // The next scenario turns Wi-Fi on again and waits for a network: it must not see this one going away.
+            long g0 = SystemClock.uptimeMillis();
+            while (SystemClock.uptimeMillis() - g0 < 15_000 && !PinInstant.network(c).isEmpty()) SystemClock.sleep(250);
+            SystemClock.sleep(2_000);
             //noinspection ResultOfMethodCallIgnored
             home.delete();
             c.getSharedPreferences("start-guard", Context.MODE_PRIVATE).edit().clear().commit();
