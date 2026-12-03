@@ -69,6 +69,12 @@ const bar = page => page.evaluate(() => {
 const panel = page => page.evaluate(() => { const p = document.querySelector('#appsPanel'); const v = p && !p.hidden ? p.getBoundingClientRect() : null; const bg = p ? getComputedStyle(p).backgroundColor : '';
   return { open: !!WizCore.appsPanel?.isOpen?.(), target: WizCore.appsPanel?.target?.() || '', box: v && { top: Math.round(v.top), bottom: Math.round(v.bottom), left: Math.round(v.left), right: Math.round(v.right) }, bg }; });
 const tile = (page, s) => page.locator(`.aad-vt .sec-tile[data-sec="${s}"]`);
+// every point of every tile takes its own clicks (nothing over the bar, e.g. the chats list's resize grip: ux#2238)
+const covered = page => page.evaluate(() => [...document.querySelectorAll('.aad-vt .sec-tile')].filter(t => t.getClientRects().length).flatMap(t => {
+  const b = t.getBoundingClientRect(), out = [];
+  for (let x = Math.ceil(b.left) + 1; x < b.right - 1; x += 3) { const n = document.elementFromPoint(x, b.top + b.height / 2); if (!t.contains(n)) out.push(t.dataset.sec + '@' + x + ':' + (n ? n.className || n.tagName : 'none')); }
+  return out.slice(0, 3);
+}));
 const lit = b => b.tiles.filter(t => t.on).map(t => t.sec).join(',');
 const opaque = c => { const m = /rgba?\(([^)]+)\)/.exec(c); if (!m) return false; const p = m[1].split(',').map(Number); return p.length < 4 || p[3] === 1; };
 
@@ -96,6 +102,7 @@ const opaque = c => { const m = /rgba?\(([^)]+)\)/.exec(c); if (!m) return false
           const pitch = b.tiles.map((t, i, a) => i ? t.x - a[i - 1].x : null).slice(1); assert.ok(Math.abs(pitch[0] - pitch[2]) <= 1, 'even pitch ' + pitch);
           assert.ok(Math.abs((b.tiles[1].x + b.tiles[2].x) / 2 - b.orbX) <= 2, 'mirrored around the orb');
           assert.equal(b.rows, 0, 'no app rows, Chats row or All apps'); assert.equal(lit(b), 'home');
+          assert.deepEqual(await covered(page), [], 'nothing over the tiles');
           await shot('2-800-home'); return b;
         });
         await step('Messenger opens Messenger', async () => {
