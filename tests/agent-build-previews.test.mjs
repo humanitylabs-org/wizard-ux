@@ -14,6 +14,7 @@ import { jobSelection } from '../web/store/store-install.js';
 const read = p => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 const SWITCH = 'wizard/agent-build-previews';
 const SHA1 = 'a'.repeat(64), SHA2 = 'b'.repeat(64), SHA3 = 'c'.repeat(64);
+const link64 = id => `https://w.example/wizard-os-home/?view=install&build=${id}&sha256=${'d'.repeat(64)}`;
 const link = (id, sha) => `https://wizard.example-tailnet.ts.net:8796/wizard-os-home/?view=install&build=${id}&sha256=${sha}`;
 
 // ── chats-threadpaint.js: the preview rows ───────────────────────────────────────────────────────────────────────────
@@ -76,7 +77,8 @@ for (const [kind, agent] of Object.entries(KINDS)) test(`main versus routed: a $
     if (other === kind) {
       assert.match(bar, new RegExp(`<b>Tally Counter</b> · preview</span><button type="button" data-pv-open="${own}\ntally-counter">Open</button><button type="button" class="pv-save" data-pv-save="${own}\ntally-counter">Save to my apps</button>`), `${kind}: its own preview`);
     } else {
-      assert.ok(!bar.includes('tally-counter'), `${kind}: ${other}'s preview of a same-id chat is not this chat's`);
+      assert.match(bar, new RegExp(`<b>Tally Counter</b> · preview in another chat</span><button type="button" data-pv-open="${own}\ntally-counter">Open</button></div>`), `${kind}: ${other}'s preview of a same-id chat is not this chat's`);
+      assert.ok(!bar.includes('Save to my apps'), `${kind}: only the chat that owns the preview saves it`);
       assert.equal(P.pvBar(theirs), '', `${kind}: nothing is drawn for ${other}'s chat from this one`);
     }
   }
@@ -94,7 +96,25 @@ test('main versus routed: a new preview from a routed chat is started for that a
 test("another chat's preview of the same app stays with that chat", () => {
   const P = paint({ previews: { 'tally-counter': { session: 'other', sha256: SHA3 } }, installed: ['iron-throne'] });
   P.previewFor({ thread: 't1' }, turns);
-  assert.ok(!P.pvBar('t1').includes('tally-counter'));
+  const bar = P.pvBar('t1');
+  assert.match(bar, /<b>Tally Counter<\/b> · preview in another chat<\/span><button type="button" data-pv-open="t1\ntally-counter">Open<\/button><\/div>/, 'this chat can still open it');
+  assert.ok(!bar.includes('Save to my apps') && !bar.includes('data-pv-retry'), 'Save stays with the chat that owns it; nothing is started here');
+  assert.equal(P.PV.get('t1\ntally-counter').state, 'elsewhere');
+});
+
+test('a preview whose app never answers is reported as failed with Try again, not opened', () => {
+  const src = read('web/core/chats-threadpaint.js');
+  assert.match(src, /if \(!\(await pvReady\(b\.id\)\)\) throw new Error\('The app did not answer yet\. Try again in a moment\.'\);\n {6}pvSet\(\{ thread, id: b\.id, sha: b\.sha, state: 'ready' \}\);/);
+});
+
+test('an app id as long as a build link allows (64) opens through the deep link', () => {
+  const dl = read('web/core/deeplink.js');
+  const id = 'a'.repeat(64);
+  const parse = dl.match(/const open = \(q\.get\('open'\) \|\| ''\)\.trim\(\); if \(!out\.session && !out\.view && \((\/[^/]+\/i)\.test\(open\)/);
+  assert.ok(parse, 'the ?open= parser');
+  assert.ok(new RegExp(parse[1].slice(1, -2), 'i').test(id), '64-character id accepted');
+  const got = paint().chatBuilds([{ a: { at: 1, text: link64(id) } }]);
+  assert.equal(got[0].id, id);
 });
 
 test('switch off: no rows, nothing started', () => {

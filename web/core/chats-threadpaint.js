@@ -45,6 +45,7 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
     const err = st.error ? `<em class="pv-err">${esc(st.error)}</em>` : '';
     if (st.state === 'preparing') return `<div class="ch-pvrow" data-pv-row="${k}"><i class="dots"><b></b><b></b><b></b></i><span><b>${name}</b> · getting the preview ready…</span></div>`;
     if (st.state === 'failed') return `<div class="ch-pvrow" data-pv-row="${k}"><span><b>${name}</b> · the preview didn’t start${err}</span><button type="button" data-pv-retry="${k}">Try again</button></div>`;
+    if (st.state === 'elsewhere') return `<div class="ch-pvrow" data-pv-row="${k}"><span><b>${name}</b> · preview in another chat</span><button type="button" data-pv-open="${k}">Open</button></div>`;
     if (st.state === 'saved') return `<div class="ch-pvrow" data-pv-row="${k}"><span><b>${name}</b> · in your apps</span><button type="button" data-pv-open="${k}">Open</button></div>`;
     return `<div class="ch-pvrow" data-pv-row="${k}"><span><b>${name}</b> · preview${err}</span><button type="button" data-pv-open="${k}">Open</button><button type="button" class="pv-save" data-pv-save="${k}"${st.saving ? ' disabled' : ''}>${st.saving ? 'Saving…' : 'Save to my apps'}</button></div>`;
   }
@@ -87,10 +88,14 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
       if (!r.ok && r.status !== 202) throw new Error(j.error || `HTTP ${r.status}`);
       if (r.status === 202) await m.followInstall(endpoint, j, pvSel(b));
       await Promise.all([window.WizCore?.refreshPreviews?.(), window.WizCore?.refreshApps?.()]);
-      await pvReady(b.id);
+      if (!(await pvReady(b.id))) throw new Error('The app did not answer yet. Try again in a moment.');
       pvSet({ thread, id: b.id, sha: b.sha, state: 'ready' });
       if (open) pvOpen(b.id);
-    } catch (e) { pvSet({ thread, id: b.id, sha: b.sha, state: 'failed', error: String(e?.message || e).slice(0, 160) }); }
+    } catch (e) {
+      const why = String(e?.message || e);
+      if (/already in your Apps/.test(why)) pvSet({ thread, id: b.id, sha: b.sha, state: 'saved' });   // saved meanwhile
+      else pvSet({ thread, id: b.id, sha: b.sha, state: 'failed', error: why.slice(0, 160) });
+    }
   }
   // A preview belongs to one chat: the main agent's thread id as is, a routed agent's thread as `<agent>:<thread>`.
   // Thread ids are unique per agent only, so a host-profile, container or restricted agent's chat never takes over
@@ -101,7 +106,7 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
     const builds = chatBuilds(turns), newest = builds.reduce((x, y) => (!x || y.at > x.at ? y : x), null);
     for (const b of builds) {
       const cur = PV.get(pvKey(thread, b.id));
-      if (cur && cur.sha === b.sha && cur.state !== 'saved') continue;   // already handled in this page
+      if (cur && cur.sha === b.sha && !['saved', 'elsewhere'].includes(cur.state)) continue;   // already handled in this page
       const pv = window.WizCore?.appPreviews?.()?.[b.id];
       if (pv && pv.session === thread && pv.sha256 === b.sha) {   // running and current: show its row
         PV.set(pvKey(thread, b.id), { thread: thread, id: b.id, sha: b.sha, state: 'ready' });
@@ -111,7 +116,8 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
         if (!opened && b === newest && !document.hidden) setTimeout(() => pvOpen(b.id), 250);
         continue;
       }
-      if (pv && pv.session !== thread) continue;   // another chat's preview of the same app: that chat owns it
+      // Another chat's preview of the same app: that chat owns it (Save is there); this chat can still open it.
+      if (pv && pv.session !== thread) { PV.set(pvKey(thread, b.id), { thread, id: b.id, sha: b.sha, state: 'elsewhere' }); continue; }
       if (window.WizCore?.appMetadata?.(b.id) && !pv) { PV.set(pvKey(thread, b.id), { thread: thread, id: b.id, sha: b.sha, state: 'saved' }); continue; }
       try { localStorage.setItem('wz.preview-opened:' + b.sha, '1'); } catch (_) {}
       pvStart(thread, b, b === newest);
