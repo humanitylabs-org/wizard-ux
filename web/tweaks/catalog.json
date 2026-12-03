@@ -53,7 +53,6 @@
     "wizard/attention-triage",
     "wizard/hermes-promotion-updates",
     "wizard/tags-when-added",
-    "wizard/update-hold-open",
     "wizard/link-apps",
     "wizard/home-widgets",
     "wizard/phone-bottom-tabs",
@@ -75,12 +74,10 @@
     "wizard/phone-bar-big"
   ],
   "defaults": [
-    "wizard/desktop-link-back",
-    "wizard/update-hold-open"
+    "wizard/desktop-link-back"
   ],
   "promotedDefaults": [
-    "wizard/desktop-link-back",
-    "wizard/update-hold-open"
+    "wizard/desktop-link-back"
   ],
   "aliases": {
     "wizard/machines-home": "miguel/machines-home",
