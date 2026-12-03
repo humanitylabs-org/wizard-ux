@@ -96,7 +96,7 @@ public final class ConnectActivity extends Activity {
         body.addView(head);
 
         ImageView orb = new ImageView(this);
-        try (java.io.InputStream in = getAssets().open("assist/robert-thread-orb.png")) { Bitmap b = BitmapFactory.decodeStream(in); orb.setImageBitmap(b); } catch (Exception ignored) { }
+        try (java.io.InputStream in = getAssets().open("assist/orb-still.png")) { Bitmap b = BitmapFactory.decodeStream(in); orb.setImageBitmap(b); } catch (Exception ignored) { }
         orb.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         LinearLayout.LayoutParams ol = new LinearLayout.LayoutParams(dp(96), dp(96)); ol.gravity = Gravity.CENTER_HORIZONTAL; ol.topMargin = dp(28); ol.bottomMargin = dp(8);
         body.addView(orb, ol);

@@ -126,16 +126,23 @@ public class EverywhereService extends Service implements EverywhereOutbox.Liste
     private final Handler main = new Handler(Looper.getMainLooper());
     private WindowManager wm;
     private WebView web;
-    /** The orb's window (wizard-ux issue 2317): a native picture orb with the page's WebView over it, so a WebView
+    /** The orb's window (wizard-ux issue 2317): a native still of the orb with the page's WebView over it, so a WebView
      *  that draws nothing (stuck alpha, lost renderer or GPU state, a page that never loaded) never leaves an
-     *  invisible window that still catches taps. When the page draws, its own disc covers this one exactly. */
+     *  invisible window that still catches taps. Issue 2351: the still is the live orb's own resting frame
+     *  (orb-still-wide.png, rendered from everywhere.html by tools/render-orb-still.cjs) with the white mic on it in
+     *  the skins that show one, so it looks like the live orb; when the page draws, it covers it exactly. */
     private android.widget.FrameLayout orbView;
-    private android.widget.ImageView disc;
+    private android.widget.ImageView disc, discMic;
     private Touch touch; // made in onCreate: it reads the touch slop from this (then attached) context
     /** Did the page draw a frame since the last attach / wake (WebView visual-state callback)? */
     private volatile boolean frameDrawn;
     private int drawCheck, rebuildsInARow;
+    /** When the current page was built, and whether the guard already nudged it to draw (issue 2351). */
+    private long pageBuiltAt;
+    private boolean nudged;
     static final int DRAW_CHECK_MS = 3000, MAX_REBUILDS = 2, SHOT_TIMEOUT_MS = 2000;
+    /** After MAX_REBUILDS in a row the live orb is tried again this much later (and on every wake), never given up. */
+    static final int PAGE_RETRY_MS = 30_000;
     private boolean pageReady;
     private WindowManager.LayoutParams lp;
     private boolean attached, expanded;
@@ -399,6 +406,7 @@ public class EverywhereService extends Service implements EverywhereOutbox.Liste
     static boolean orbShouldSleep(boolean attached, boolean screenOff) { return !attached || screenOff; }
 
     private void syncOrbSleep() {
+        if (web == null && !orbShouldSleep(attached, screenOff)) ensurePage("wake");
         if (web == null) return;
         boolean sleep = orbShouldSleep(attached, screenOff);
         if (orbAsleep != null && orbAsleep == sleep && pageReady) return;
@@ -491,7 +499,7 @@ public class EverywhereService extends Service implements EverywhereOutbox.Liste
         if (screen != null) screen.close();
         detach();
         if (web != null) { web.destroy(); web = null; }
-        orbView = null; disc = null;
+        orbView = null; disc = null; discMic = null;
         main.removeCallbacksAndMessages(null);
         liveService = null;
         super.onDestroy();
@@ -542,6 +550,8 @@ public class EverywhereService extends Service implements EverywhereOutbox.Liste
 
     @SuppressLint({"ClickableViewAccessibility", "SetJavaScriptEnabled", "JavascriptInterface"})
     private void buildWeb() {
+        pageBuiltAt = android.os.SystemClock.uptimeMillis();
+        nudged = false;
         web = new WebView(this);
         web.setBackgroundColor(Color.TRANSPARENT);
         web.setLayerType(View.LAYER_TYPE_HARDWARE, null);
@@ -580,43 +590,55 @@ public class EverywhereService extends Service implements EverywhereOutbox.Liste
             }
         });
         web.setOnTouchListener(touch);
-        web.loadUrl("file:///android_asset/assist/everywhere.html");
+        long slow = qaSlowPageMs; // debug builds only: a slow phone's page load (issue 2351), for the emulator
+        if (slow > 0 && ai.wizards.os.BuildConfig.DEBUG) {
+            main.postDelayed(() -> { if (web == mine) mine.loadUrl("file:///android_asset/assist/everywhere.html"); }, slow);
+        } else {
+            web.loadUrl("file:///android_asset/assist/everywhere.html");
+        }
     }
 
-    /** The native picture orb, at the spot and size the page draws its own disc (#orbDisc: inset 20%). */
+    /** The native still of the orb, on the whole window like the page's own canvas and #orbDisc (issue 2351). */
     private void buildWindow() {
         orbView = new android.widget.FrameLayout(this);
         orbView.setOnTouchListener(touch); // touches still work while a page is being rebuilt
-        disc = new android.widget.ImageView(this);
-        disc.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
-        try (java.io.InputStream in = getAssets().open("assist/robert-thread-orb.png")) {
-            disc.setImageBitmap(android.graphics.BitmapFactory.decodeStream(in));
-        } catch (Exception e) { Log.w(TAG, "picture orb missing: " + e.getMessage()); }
-        disc.setOutlineProvider(new android.view.ViewOutlineProvider() {
-            @Override public void getOutline(View v, android.graphics.Outline o) { o.setOval(0, 0, v.getWidth(), v.getHeight()); }
-        });
-        disc.setClipToOutline(true);
-        disc.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        int d = Math.round(size * 0.6f);
-        orbView.addView(disc, new android.widget.FrameLayout.LayoutParams(d, d, Gravity.CENTER));
+        disc = asset("assist/orb-still-wide.png");
+        discMic = asset("assist/orb-mic.png");
+        android.widget.FrameLayout.LayoutParams all = new android.widget.FrameLayout.LayoutParams(
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT, android.widget.FrameLayout.LayoutParams.MATCH_PARENT);
+        orbView.addView(disc, all);
+        orbView.addView(discMic, new android.widget.FrameLayout.LayoutParams(all));
         tintDisc();
         if (web == null) buildWeb();
         orbView.addView(web, new android.widget.FrameLayout.LayoutParams(android.widget.FrameLayout.LayoutParams.MATCH_PARENT, android.widget.FrameLayout.LayoutParams.MATCH_PARENT));
     }
 
-    /** The picture orb wears the skin's orb colour, like the page's disc (same CSS filter, as a colour matrix). */
+    private android.widget.ImageView asset(String path) {
+        android.widget.ImageView v = new android.widget.ImageView(this);
+        v.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+        try (java.io.InputStream in = getAssets().open(path)) {
+            v.setImageBitmap(android.graphics.BitmapFactory.decodeStream(in));
+        } catch (Exception e) { Log.w(TAG, "orb still missing: " + path + ": " + e.getMessage()); }
+        v.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        return v;
+    }
+
+    /** The still wears the skin's orb colour, like the page's canvas (same CSS filter, as a colour matrix); the white
+     *  mic is on it in the skins whose orb shows one, untinted like the page's .orb-app. */
     private void tintDisc() {
         if (disc == null) return;
-        String filter = "none";
-        try { filter = new JSONObject(prefs(this).getString(KEY_LOOK, EverywherePolicy.DEFAULT_LOOK)).optString("filter", "none"); }
+        String look = prefs(this).getString(KEY_LOOK, EverywherePolicy.DEFAULT_LOOK), filter = "none";
+        try { filter = new JSONObject(look).optString("filter", "none"); }
         catch (Exception ignored) { }
         float[] m = EverywherePolicy.orbFilterMatrix(filter);
         disc.setColorFilter(m == null ? null : new android.graphics.ColorMatrixColorFilter(m));
+        if (discMic != null) discMic.setVisibility(EverywherePolicy.micSkin(look) ? View.VISIBLE : View.GONE);
     }
 
     private void attach() {
         if (attached) { pushState(); return; }
         if (orbView == null) buildWindow();
+        else if (web == null) ensurePage("attach");
         lp = new WindowManager.LayoutParams(size, size,
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
@@ -655,7 +677,8 @@ public class EverywhereService extends Service implements EverywhereOutbox.Liste
         WebView w = web;
         web = null; pageReady = false; orbAsleep = null; lastState = ""; frameDrawn = false; drawCheck++;
         rebuildsInARow = 0;
-        orbView = null; disc = null;
+        main.removeCallbacks(pageRetry);
+        orbView = null; disc = null; discMic = null;
         safeDestroy(w);
     }
 
@@ -672,13 +695,30 @@ public class EverywhereService extends Service implements EverywhereOutbox.Liste
         safeDestroy(old);
         if (orbView == null) { Log.w(TAG, "orb page dropped: " + why); return; }
         if (rebuildsInARow >= MAX_REBUILDS) {
-            Log.w(TAG, "orb page still not drawing after " + rebuildsInARow + " rebuilds (" + why + "): showing the picture orb");
+            // Issue 2351: never for good. The still stays for now; the live orb is tried again later and on every wake.
+            Log.w(TAG, "orb page still not drawing after " + rebuildsInARow + " rebuilds (" + why + "): showing the still, trying again in "
+                    + PAGE_RETRY_MS / 1000 + " s or on the next wake");
+            main.removeCallbacks(pageRetry);
+            main.postDelayed(pageRetry, PAGE_RETRY_MS);
             return;
         }
         rebuildsInARow++;
         Log.w(TAG, "orb page rebuilt (" + rebuildsInARow + "/" + MAX_REBUILDS + "): " + why);
         buildWeb();
         orbView.addView(web, new android.widget.FrameLayout.LayoutParams(android.widget.FrameLayout.LayoutParams.MATCH_PARENT, android.widget.FrameLayout.LayoutParams.MATCH_PARENT));
+    }
+
+    private final Runnable pageRetry = () -> { if (web == null && attached && !orbShouldSleep(attached, screenOff)) ensurePage("retry"); };
+
+    /** A window with no page (the guard ran out of rebuilds) gets a new one: a fresh round of MAX_REBUILDS. */
+    private void ensurePage(String why) {
+        if (web != null || orbView == null) return;
+        main.removeCallbacks(pageRetry);
+        rebuildsInARow = 0;
+        Log.i(TAG, "orb page built again: " + why);
+        buildWeb();
+        orbView.addView(web, new android.widget.FrameLayout.LayoutParams(android.widget.FrameLayout.LayoutParams.MATCH_PARENT, android.widget.FrameLayout.LayoutParams.MATCH_PARENT));
+        if (attached) watchDraw(why);
     }
 
     /**
@@ -714,9 +754,19 @@ public class EverywhereService extends Service implements EverywhereOutbox.Liste
                 + " alpha=" + orbView.getAlpha() + " disc=" + (disc != null && disc.isShown());
         if (web != null && ready) web.evaluateJavascript("String(window.Orb && Orb.webgl)", v -> Log.i(TAG, line + " webgl=" + v));
         else Log.i(TAG, line);
-        if (ready && drawn) { rebuildsInARow = 0; return; }
-        rebuildWeb(!ready ? "page not ready " + DRAW_CHECK_MS + " ms after " + why : "no frame drawn " + DRAW_CHECK_MS + " ms after " + why);
-        if (web != null) watchDraw("rebuild");
+        long loading = android.os.SystemClock.uptimeMillis() - pageBuiltAt;
+        switch (EverywherePolicy.guard(ready, drawn, loading, nudged)) {
+            case OK: rebuildsInARow = 0; nudged = false; return; // each later no-frame episode gets its own nudge
+            case WAIT: watchDraw(why); return; // still loading (issue 2351): its own load finishing checks it again too
+            case NUDGE:
+                nudged = true;
+                if (web != null) { web.onResume(); web.invalidate(); js("Orb.sleep(false)"); }
+                watchDraw(why);
+                return;
+            default:
+                rebuildWeb(!ready ? "page not ready " + loading + " ms after it was built" : "no frame drawn after " + why + ", nudged too");
+                if (web != null) watchDraw("rebuild");
+        }
     }
 
     private Point screen() {
@@ -1188,6 +1238,9 @@ public class EverywhereService extends Service implements EverywhereOutbox.Liste
     /* ------------------------------------------------------------------ QA (emulator test OrbVisibleScenario, issue 2317) */
 
     static EverywhereService qaLive() { return liveService; }
+    private static volatile long qaSlowPageMs;
+    /** Debug builds: every orb page load takes this long (issue 2351: a cold WebView on a busy phone). */
+    static void qaSlowPage(long ms) { qaSlowPageMs = ms; }
     /** A left-over app take with nothing behind it, as a crashed or reloaded app page leaves it. */
     static void qaSetAppVoice(String state) { appVoice = state; }
     static void qaOutsideTheApp() { appInFront = false; surfaceInFront = false; keyboardOpen = false; }
