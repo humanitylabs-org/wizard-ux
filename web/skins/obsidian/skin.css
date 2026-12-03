@@ -76,7 +76,7 @@ html[data-skin^="obsidian"] .selmenu button:active { background: var(--ob-tint);
 html[data-skin^="obsidian"] .selmenu svg { stroke: var(--ink); }
 html[data-skin^="obsidian"] .selmenu .sm-grip svg, html[data-skin^="obsidian"] .selmenu.drag .sm-grip svg { fill: var(--ink-3); stroke: none; }
 /* Text selection menu, two rows (wizard-ux issue 2186): fully opaque, no glass. */
-html:root[data-skin^="obsidian"] .selmenu.two { background: var(--bg, #0b0b0d); -webkit-backdrop-filter: none; backdrop-filter: none; }
+html[data-skin^="obsidian"]:root .selmenu.two { background: var(--bg, #0b0b0d); -webkit-backdrop-filter: none; backdrop-filter: none; }
 /* Model switch (Miguel's skins): four slots above the composer, Opus · Astra · Sol · the private Tinfoil model.
  * The private slot shows its model id (Kimi K3) in private-browsing purple with a small lock, never a provider name. */
 
