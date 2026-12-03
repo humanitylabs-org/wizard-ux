@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { runWithChatsModel } from './fixtures/chats-list-model.mjs';
+import { stale, simultaneous } from './two-devices.mjs';
 
 const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const M = (() => { const ctx = { console }; ctx.window = ctx; ctx.globalThis = ctx; vm.createContext(ctx); vm.runInContext(read('web/core/chats-list-model.js'), ctx); return ctx.WizChatsListModel; })();
@@ -108,3 +109,36 @@ test('an Unpin on the box takes any Inbox pin off the row (the 📌 and the pin 
   // WosChatPins.auto still says it is an Inbox pin: shown() is that minus the Unpin.
   assert.equal(autoFn('urgentNew'), true);
 });
+
+test('a routed thread sharing an id with a main one: the pin facts read the row passed in, not the main twin', () => {
+  const { P } = pins();
+  const main = { id: 'wizard_1', agent: '' }, routed = { id: 'wizard_1', agent: 'philosopher', critical: true };
+  P.auto((id, row) => !!(row || main).critical);
+  assert.equal(P.shown('wizard_1'), false, 'by id alone: the main twin, not pinned');
+  assert.equal(P.shown('wizard_1', routed), true, 'the routed row: pinned');
+  assert.equal(P.toggle('wizard_1', routed), false, 'its menu unpins it');
+  assert.equal(P.shown('wizard_1', routed), false);
+});
+
+/* Two devices, one box (AGENTS.md: every synced list ships with the stale-device and simultaneous-edit test): each
+ * device runs the real chat-pins.js on its own live.js (tests/two-devices.mjs). */
+function pinsOn(dev, auto) {
+  const sandbox = { localStorage: dev.ctx.localStorage, Event: dev.ctx.Event, addEventListener() {}, dispatchEvent() {}, setTimeout: () => 0, clearTimeout() {},
+    fetch: async () => ({ ok: true, status: 200, json: async () => ({ pinnedChats: [] }) }) };
+  sandbox.window = sandbox; sandbox.WizLive = { prefOps: dev.prefOps };
+  runWithChatsModel(read('web/core/chat-pins.js'), sandbox);
+  sandbox.WosChatPins.auto(id => auto.has(id));
+  return sandbox.WosChatPins;
+}
+const auto = new Set(['wizard_a', 'wizard_b', 'wizard_old', 'wizard_agent']);
+for (const patch of [true, false]) for (const [name, run] of [['stale device', stale], ['simultaneous edits', simultaneous]]) {
+  test(`Unpin, ${name}, ${patch ? 'service with item operations' : 'older service (PUT only)'}: both devices' Unpins and Pins survive`, async () => {
+    // The box already holds wizard_agent (unpinned on a third device) that neither device has pulled.
+    const box = await run({ patch, initial: { unpinnedChats: ['wizard_old', 'wizard_agent'], compact: true }, local: { 'wos.chats.unpinned.v1': '["wizard_old"]' },
+      first: async a => { pinsOn(a, auto).toggle('wizard_a'); await a.prefOps([]); },
+      second: async b => { const P = pinsOn(b, auto); P.toggle('wizard_b'); P.toggle('wizard_old'); await b.prefOps([]); } });
+    assert.deepEqual([...box.state.unpinnedChats].sort(), ['wizard_a', 'wizard_agent', 'wizard_b'], JSON.stringify(box.state));
+    assert.equal(box.state.compact, true);
+    if (patch) assert.ok(!box.log.includes('PUT'), 'a service with item operations never gets a whole list');
+  });
+}

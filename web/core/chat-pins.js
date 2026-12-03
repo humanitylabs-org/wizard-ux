@@ -98,7 +98,8 @@
   const UNPIN_KEY = 'wos.chats.unpinned.v1';
   const unpinned = () => { try { return new Set(clean(JSON.parse(get(UNPIN_KEY) || '[]'))); } catch (_) { return new Set(); } };
   let autoOf = () => false;
-  const autoPinned = id => { try { return !!autoOf(id); } catch (_) { return false; } };
+  // `row`: the chat's own list row when the caller has it (a routed agent's thread can share its id with a main one).
+  const autoPinned = (id, row) => { try { return !!autoOf(id, row || null); } catch (_) { return false; } };
   function setUnpinned(id, on) {
     const ops = [{ op: on ? 'add' : 'remove', key: 'unpinnedChats', item: id }];
     if (window.WizLive?.prefOps) { window.WizLive.prefOps(ops); return; }
@@ -113,13 +114,13 @@
     has(id) { return read().includes(String(id || '')); },
     // The chats the owner unpinned although the Inbox pins them by itself.
     unpinned,
-    // core/chats-inboxrows.js: fn(id) → whether the Inbox pins this chat by itself (before the owner's Unpin).
+    // core/chats-inboxrows.js: fn(id, row?) → whether the Inbox pins this chat by itself (before the owner's Unpin).
     auto(fn) { if (typeof fn === 'function') autoOf = fn; },
     // Does this chat show 📌: his own pin, or one the Inbox made that he has not unpinned.
-    shown(id) { id = String(id || ''); return read().includes(id) || (autoPinned(id) && !unpinned().has(id)); },
-    toggle(id) {
+    shown(id, row) { id = String(id || ''); return read().includes(id) || (autoPinned(id, row) && !unpinned().has(id)); },
+    toggle(id, row) {
       id = String(id || ''); if (!ID.test(id)) return false;
-      const own = read().includes(id), auto = autoPinned(id), off = unpinned().has(id);
+      const own = read().includes(id), auto = autoPinned(id, row), off = unpinned().has(id);
       if (own || (auto && !off)) {
         // Unpin: his own pin goes, and a pin the Inbox made stays off until he pins it or says urgent there again.
         if (own) queue(id, false);

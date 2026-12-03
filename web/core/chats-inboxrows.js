@@ -47,7 +47,8 @@ window.WizCore.chatsParts.inboxrows = function ({ actMark, actNeeds, actUnread, 
   function ibAutoRank(today, urgent) {
     return s => !s ? 0 : s.id === today ? 1 : (s.critical || (urgent.has(s.id) && (actNeeds(s) || actUnread(s))) || ibTags(s).some(sp => ibBare(chanFace(sp.name).label || sp.name) === 'priority')) ? 2 : 0;
   }
-  try { window.WosChatPins?.auto?.(id => { const s = LIVE.session?.(id); return !!s && ibAutoRank(ibDailyToday(), ibUrgent())(s) > 0; }); } catch (_) {}
+  // (the row itself when the caller has it: a routed agent's thread may share its id with a main one)
+  try { window.WosChatPins?.auto?.((id, row) => { const s = row && row.id === id ? row : LIVE.session?.(id); return !!s && ibAutoRank(ibDailyToday(), ibUrgent())(s) > 0; }); } catch (_) {}
   function ibPinFacts() {
     const today = ibDailyToday(), urgent = ibUrgent(), tops = ibTops(), off = ibUnpinned(), auto = ibAutoRank(today, urgent);
     const base = s => !s || off.has(s.id) ? 0 : auto(s);
