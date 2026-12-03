@@ -40,3 +40,25 @@ html:root:root:root:root .ch-row .ch-chan-line.ch-tl-line .ch-tl-st { flex: none
 /* (the time's own size where the compact rows draw it smaller: the phone, the AI apps chats pane) */
 html[data-shell="phone"]:root:root:root:root .ch-row .ch-chan-line.ch-tl-line .ch-tl-st,
 html[data-layout="ai-apps"]:root:root:root:root :where(.aad-chan) .ch-row .ch-chan-line.ch-tl-line .ch-tl-st { font-size: 0.6875rem; }
+/* Tinted tag icons (wizard-ux issue 2324, on for everyone since James's yes, 3 Dec 2026; variant C of Jan's board): a
+ * tagged row's circle holds the tag's line icon in the tag's colour on a faint (18%) wash of it, and the sender line is
+ * that colour. The colour is one of the seven tints of wizard/chat-avatars (TG style's avatar colours, here in oklch),
+ * picked in web/core/chats-inboxrows.js by a hash of the tag's name (`ch-ti-<n>`), or the skin's danger colour for a
+ * warning tag (`ch-ti-danger`). The ink (icon and sender line) stays readable on a light skin: there it is the tint
+ * darkened toward the skin's text colour (light-dark follows the skin's color-scheme, so a live skin change repaints). */
+html:root .ch-ti { --ch-ti: oklch(75.85% 0.1238 260.18); }
+html:root .ch-ti-0 { --ch-ti: oklch(75.05% 0.1555 39.88); }
+html:root .ch-ti-1 { --ch-ti: oklch(87.31% 0.1297 82.67); }
+html:root .ch-ti-2 { --ch-ti: oklch(75.85% 0.1238 260.18); }
+html:root .ch-ti-3 { --ch-ti: oklch(83.64% 0.1416 135.28); }
+html:root .ch-ti-4 { --ch-ti: oklch(85.96% 0.1326 181.18); }
+html:root .ch-ti-5 { --ch-ti: oklch(82.77% 0.1085 226.70); }
+html:root .ch-ti-6 { --ch-ti: oklch(79.84% 0.1293 318.09); }
+html:root .ch-ti-danger { --ch-ti: var(--wz-danger); }
+html:root .ch-ti {
+  --ch-ti-ink: color-mix(in srgb, var(--ch-ti) 70%, var(--wz-text));
+  --ch-ti-ink: light-dark(color-mix(in srgb, var(--ch-ti) 45%, var(--wz-text)), var(--ch-ti));
+}
+html:root .ch-ti-danger { --ch-ti-ink: var(--wz-danger); }
+html:root:root .ch-list .ch-ib-wrap.ch-ti .ch-ib-av.ch-ib-ti { background: color-mix(in srgb, var(--ch-ti) 18%, transparent); color: var(--ch-ti-ink); }
+html:root:root .ch-list .ch-ib-wrap.ch-ti .ch-ib-from { color: var(--ch-ti-ink); }

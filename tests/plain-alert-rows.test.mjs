@@ -62,12 +62,14 @@ test('Inbox rows, no switch: an alert is the thread row (avatar, bell + source, 
   const { api } = inbox('wizard/desktop-chats');
   const html = body(api, [ALERT, GROUP, APP], [SNOOZED]);
   const a = wrapOf(html, 'n1');
-  assert.match(a, /^<div class="ch-row-wrap ch-ib-wrap ch-ib-slim ch-al-wrap"/, 'the thread row wrap, not the amber card');
+  assert.match(a, /^<div class="ch-row-wrap ch-ib-wrap ch-ib-slim ch-al-wrap ch-ti ch-ti-\d"/, 'the thread row wrap in the source\'s tint (issue 2324), not the amber card');
   assert.doesNotMatch(html, /ch-notif-wrap|ch-notif-from|ch-notif-ic/, 'no amber card, pill or tile anywhere');
   assert.match(a, /<button type="button" data-part="thread-row" class="ch-row ch-ib-row ch-notif-row needs" data-chnotif="n1"/, 'same row button, still an alert row (open, Alert actions)');
   assert.match(a, /aria-haspopup="dialog" aria-keyshortcuts="Shift\+F10"/);
-  assert.match(a, /<span class="ch-ib-av ch-ib-ag"[^>]*><span class="ag-sig">hermes<\/span>/, 'avatar: the agent\'s mark');
-  assert.match(a, /<span class="ch-ib-from"><span class="ch-al-mk"[^>]*><svg[^]*?<\/svg><\/span>Wizard<\/span><span class="ch-ib-meta"><time>5m<\/time><span class="ch-ib-mk"><i class="ch-chan-dot"/, 'label line: the bell, then the source, then the time and the needs-you dot');
+  // Tinted tag icons (wizard-ux issue 2324, on for everyone): an alert with no app mark shows the bell in its tinted
+  // circle, so the label line has no second bell.
+  assert.match(a, /<span class="ch-ib-av ch-ib-ti" aria-hidden="true" data-tag-icon="bell"><svg class="ch-ti-ic" data-icon="bell"/, 'avatar: the bell in a tinted circle');
+  assert.match(a, /<span class="ch-ib-from">Wizard<\/span><span class="ch-ib-meta"><time>5m<\/time><span class="ch-ib-mk"><i class="ch-chan-dot"/, 'label line: the source, then the time and the needs-you dot');
   assert.match(a, /<span class="ch-ib-l2"><b class="ch-ib-t">System alert<\/b><\/span>/, 'the title');
   assert.match(a, / aria-description="The nightly backup did not finish\."/, 'the message as the row\'s description (slim rows, issue 2225)');
   assert.doesNotMatch(html, /class="ch-ib-arch"|data-chibnote=|class="ch-ib-pv"/, 'no row Archive button or preview line: Archive is in the Alert actions sheet');
@@ -78,7 +80,7 @@ test('Inbox rows, no switch: an alert is the thread row (avatar, bell + source, 
   const s = wrapOf(html, 's1');
   assert.match(s, /ch-al-wrap later/, 'snoozed');
   assert.match(s, /class="ch-row ch-ib-row ch-notif-row" data-chnotif="s1"/, 'snoozed: a read row (no unread, no needs)');
-  assert.match(s, /class="ch-al-mk"/, 'snoozed keeps the bell');
+  assert.match(s, /data-icon="bell"/, 'snoozed keeps the bell (in its tinted circle, issue 2324)');
   assert.doesNotMatch(s, /ch-chan-dot/, 'snoozed: no dot');
 });
 

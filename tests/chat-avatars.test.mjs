@@ -68,12 +68,14 @@ test('switch off (the catalog default): every untagged row keeps the agent icon,
 });
 
 test('switch on: subject emoji per chat, same mapping as TG style, a chat bubble when nothing matches', () => {
-  const { draw } = part('wizard/desktop-chats ' + ID);
+  const { draw, ctx } = part('wizard/desktop-chats ' + ID);
   const r = rowsOf(draw());
   const emo = Object.fromEntries(Object.entries(r).map(([id, b]) => [id, avOf(b)]));
   const want = { whoop: '❤️', amex: '💰', sniper: '🎯', wos: '🧙', plain: '💬', lead: '🦄', subj: '❤️', picked: '🐙', host: '✈️', box: '🎵', locked: '💬' };
+  // Tinted tag icons (wizard-ux issue 2324, on for everyone): an emoji with a line icon is drawn as that icon.
+  const T = ctx.WizCore.tagIcons;
   for (const [id, e] of Object.entries(want)) {
-    assert.equal(emo[id].inner, e, id);
+    assert.equal(emo[id].inner, T.icon(e) || e, id);
     assert.equal(emo[id].cls, 'ch-ib-subj', id + ': the subject disc, not the agent icon');
     assert.match(emo[id].attrs, /data-tint="[0-6]"/, id + ': one of the seven tints');
   }
@@ -90,7 +92,7 @@ test('switch on: colours are stable per chat (same chat, same colour on every pa
 test('switch on: a background task row gets its subject avatar too; off it keeps the agent icon', () => {
   const rec = [{ id: 'inbox_' + 'a'.repeat(24), agent: 'container', thread: 'bgw', title: 'Renew WHOOP membership', ask: 'Card expired', updatedAt: NOW }];
   const on = rowsOf(part(ID, { records: rec }).draw()).bgw, off = rowsOf(part('', { records: rec }).draw()).bgw;
-  assert.equal(avOf(on).inner, '❤️');
+  assert.match(avOf(on).inner, /data-icon="heart"/, 'its subject emoji ❤️ as its line icon (issue 2324)');
   assert.match(avOf(off).inner, /ag-sig">container/);
 });
 
