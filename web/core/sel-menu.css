@@ -37,6 +37,8 @@
 .selmenu.two .sm-chips .sm-pill { flex: none; flex-direction: row; min-width: 0; min-height: 34px; padding: 0 13px; gap: 0; border: 1px solid color-mix(in srgb, var(--wz-accent) 50%, transparent);
   border-radius: 999px; background: color-mix(in srgb, var(--wz-accent) 12%, transparent); font-weight: 600; font-size: var(--wz-text-sm); line-height: 1; letter-spacing: 0; }
 .selmenu.two .sm-chips .sm-pill:active { background: color-mix(in srgb, var(--wz-accent) 34%, transparent); }
+.selmenu.two .sm-chips .sm-quote { padding: 0 12px; }
+.selmenu.two .sm-chips .sm-quote svg { width: 18px; height: 18px; }
 .selmenu.two .sm-chips .sm-add { min-width: 34px; padding: 0; font-weight: 500; font-size: var(--wz-text-lg); border-style: dashed; }
 .selmenu.two.tight .sm-top button { min-width: 0; flex: 1 1 auto; padding: 6px 4px; }
 /* Settings › Reply shortcuts */

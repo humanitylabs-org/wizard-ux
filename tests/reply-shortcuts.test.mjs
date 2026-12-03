@@ -55,7 +55,7 @@ function menuOn(dev, { tweaks = '' } = {}) {
 const settle = async dev => { await dev.prefOps([]); await tick(); };
 const labels = list => (list || []).map(c => c.label);
 const J = v => JSON.parse(JSON.stringify(v)); // arrays made inside the vm are another realm's
-const DEFAULTS = ['Expand', 'Clarify', 'Simplify', 'Evidence', 'Source', 'Example', 'Counter'];
+const DEFAULTS = ['Expand', 'Clarify', 'Simplify', 'Evidence', 'Source', 'Example'];
 
 async function addChip(dev, label, text) {
   const S = menuOn(dev);
@@ -71,11 +71,11 @@ const services = [['service with item operations', { patch: true }], ['older ser
 for (const [svc, opt] of services) for (const [name, run] of [['stale device', stale], ['simultaneous edits', simultaneous]]) {
   test(`${name}, ${svc}: one device adds a shortcut, the other removes Simplify; the box keeps both, the defaults stored once`, async () => {
     const box = await run({ ...opt, initial: {}, first: a => addChip(a, 'Why', 'Why does this matter here?'), second: b => removeChip(b, 'simplify') });
-    assert.deepEqual(labels(box.state.replyShortcuts), ['Expand', 'Clarify', 'Evidence', 'Source', 'Example', 'Counter', 'Why']);
+    assert.deepEqual(labels(box.state.replyShortcuts), ['Expand', 'Clarify', 'Evidence', 'Source', 'Example', 'Why']);
   });
-  test(`${name}, ${svc}: one device renames Expand, the other moves Counter up; both kept`, async () => {
-    const box = await run({ ...opt, initial: {}, first: a => renameChip(a, 'expand', 'More', 'Say more.'), second: b => moveUp(b, 'counter') });
-    assert.deepEqual(labels(box.state.replyShortcuts), ['More', 'Clarify', 'Simplify', 'Evidence', 'Source', 'Counter', 'Example']);
+  test(`${name}, ${svc}: one device renames Expand, the other moves Example up; both kept`, async () => {
+    const box = await run({ ...opt, initial: {}, first: a => renameChip(a, 'expand', 'More', 'Say more.'), second: b => moveUp(b, 'example') });
+    assert.deepEqual(labels(box.state.replyShortcuts), ['More', 'Clarify', 'Simplify', 'Evidence', 'Example', 'Source']);
     assert.equal(box.state.replyShortcuts[0].text, 'Say more.');
   });
 }
@@ -83,9 +83,9 @@ for (const [svc, opt] of services) for (const [name, run] of [['stale device', s
 test('edit on one device, reload on another: the same list; Reset to defaults from there reaches the box', async () => {
   const box = sharedBox({});
   const phone = liveDevice(box); await tick();
-  await addChip(phone, 'Why', 'Why does this matter here?'); await removeChip(phone, 'counter');
+  await addChip(phone, 'Why', 'Why does this matter here?'); await removeChip(phone, 'example');
   const laptop = liveDevice(box); await laptop.pullPrefs(); await tick();
-  assert.deepEqual(J(labels(menuOn(laptop).chips())), ['Expand', 'Clarify', 'Simplify', 'Evidence', 'Source', 'Example', 'Why']);
+  assert.deepEqual(J(labels(menuOn(laptop).chips())), ['Expand', 'Clarify', 'Simplify', 'Evidence', 'Source', 'Why']);
   menuOn(laptop).act(el({ 'data-chipreset': '' })); await settle(laptop);
   assert.deepEqual(labels(box.state.replyShortcuts), DEFAULTS);
   await phone.pullPrefs(); await tick();
@@ -102,7 +102,6 @@ test('a list never edited is not stored; the shell shows the defaults with their
     ['Evidence', 'How solid is this? Strongest evidence, real numbers, and whether it has serious pedigree.'],
     ['Source', 'Whose idea is this: a named thinker’s words, an existing framework, or your synthesis?'],
     ['Example', 'Give me a concrete example.'],
-    ['Counter', 'What’s the strongest counterpoint?'],
   ]);
   assert.equal(box.state.replyShortcuts, undefined);
   // A shortcut with no name or no words is refused and nothing is sent.
@@ -154,4 +153,56 @@ test('Save on a cold start: an empty app list is not cached, and the apps arrivi
   assert.deepEqual(asked, ['/wizard-notes/api/saved-text', '/wizard-notes/api/saved-text', '/mindfeed/api/saved-text']);
   assert.deepEqual(J(await M.findSavers()).map(x => x.id), ['wizard-notes', 'mindfeed']);
   assert.equal(asked.length, 3, 'nothing new installed: the cached answer stands');
+});
+
+// wizard-ux#2327: Counter left the defaults. A box still holding the untouched old seven loses it on the next pull (one
+// remove operation, so another device's edit is kept); an edited list stays exactly as the owner left it.
+const OLD7 = [
+  { id: 'expand', label: 'Expand', text: 'Expand on this.' },
+  { id: 'clarify', label: 'Clarify', text: 'What do you mean here? Plain words, no internal references.' },
+  { id: 'simplify', label: 'Simplify', text: 'Say this more simply.' },
+  { id: 'evidence', label: 'Evidence', text: 'How solid is this? Strongest evidence, real numbers, and whether it has serious pedigree.' },
+  { id: 'source', label: 'Source', text: 'Whose idea is this: a named thinker’s words, an existing framework, or your synthesis?' },
+  { id: 'example', label: 'Example', text: 'Give me a concrete example.' },
+  { id: 'counter', label: 'Counter', text: 'What’s the strongest counterpoint?' },
+];
+const withMenu = dev => { dev.ctx.window.WosSelMenu = menuOn(dev); return dev; };
+for (const [svc, opt] of services) {
+  test(`${svc}: a box whose list is the untouched old seven loses Counter after a pull; every device shows six`, async () => {
+    const box = sharedBox({ replyShortcuts: OLD7 }, opt);
+    const phone = withMenu(liveDevice(box, { [CHIPS]: JSON.stringify(OLD7) }));
+    assert.deepEqual(J(labels(menuOn(phone).chips())), DEFAULTS, 'the cached old seven shows six at once');
+    await phone.pullPrefs(); await tick(); await settle(phone);
+    assert.deepEqual(labels(box.state.replyShortcuts), DEFAULTS);
+    const laptop = withMenu(liveDevice(box)); await laptop.pullPrefs(); await tick(); await settle(laptop);
+    assert.deepEqual(J(labels(menuOn(laptop).chips())), DEFAULTS);
+    assert.deepEqual(labels(box.state.replyShortcuts), DEFAULTS, 'nothing more taken off');
+  });
+  for (const [what, list] of [
+    ['a shortcut added', [...OLD7, { id: 'c-why', label: 'Why', text: 'Why does this matter here?' }]],
+    ['Counter moved up', [OLD7[6], ...OLD7.slice(0, 6)]],
+    ['Counter reworded', [...OLD7.slice(0, 6), { ...OLD7[6], text: 'Argue the other side.' }]],
+    ['Simplify removed', OLD7.filter(c => c.id !== 'simplify')],
+  ]) test(`${svc}: an edited list (${what}) keeps Counter and stays as it is`, async () => {
+    const box = sharedBox({ replyShortcuts: list }, opt);
+    const dev = withMenu(liveDevice(box, { [CHIPS]: JSON.stringify(list) }));
+    await dev.pullPrefs(); await tick(); await settle(dev);
+    assert.deepEqual(box.state.replyShortcuts, list);
+    assert.deepEqual(J(menuOn(dev).chips()), list);
+  });
+}
+
+test('Reset to defaults gives the new six, without Counter', async () => {
+  const box = sharedBox({ replyShortcuts: [...OLD7, { id: 'c-why', label: 'Why', text: 'Why?' }] }), dev = withMenu(liveDevice(box)); await dev.pullPrefs(); await tick();
+  menuOn(dev).act(el({ 'data-chipreset': '' })); await settle(dev);
+  assert.deepEqual(labels(box.state.replyShortcuts), DEFAULTS);
+});
+
+test('a box without shared preferences: the cached old seven becomes six, and a later edit never brings Counter back', async () => {
+  const off = { req: async () => ({ ok: false, status: 404, json: async () => ({}) }) };
+  const dev = withMenu(liveDevice(off, { [CHIPS]: JSON.stringify(OLD7) })); await tick();
+  assert.deepEqual(J(labels(menuOn(dev).chips())), DEFAULTS);
+  assert.deepEqual(labels(JSON.parse(dev.store.get(CHIPS))), DEFAULTS, 'the cache itself is the six');
+  await addChip(dev, 'Why', 'Why does this matter here?');
+  assert.deepEqual(J(labels(menuOn(dev).chips())), [...DEFAULTS, 'Why']);
 });

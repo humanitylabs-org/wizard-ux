@@ -27,7 +27,13 @@ const AGENT_OF = { 'qa-m1': 'Archimedes', 'qa-h1': 'Host ops', 'qa-k1': 'Box', '
 const t0 = now / 1000 - 400;
 const ANSWER = 'The venue holds the 14th for us until Friday noon, and the caterer confirmed sixty guests.';
 const MSGS = [{ id: 11, role: 'user', content: 'Where are we with the venue?', timestamp: t0 }, { id: 12, role: 'assistant', content: ANSWER, timestamp: t0 + 10 }];
-const DEFAULT_LABELS = ['Expand', 'Clarify', 'Simplify', 'Evidence', 'Source', 'Example', 'Counter'];
+const DEFAULT_LABELS = ['Expand', 'Clarify', 'Simplify', 'Evidence', 'Source', 'Example'];
+// The top-row Quote icon from before #2186; the Quote pill shows it with no word (wizard-ux#2327).
+const QUOTE_PATH = 'M5 18h14M5 6h4M5 12h8M15 6l4 6-4 6';
+// A box whose list is still the seven defaults from before Counter left them (wizard-ux#2327), never edited.
+const OLD7 = [['expand', 'Expand', 'Expand on this.'], ['clarify', 'Clarify', 'What do you mean here? Plain words, no internal references.'], ['simplify', 'Simplify', 'Say this more simply.'],
+  ['evidence', 'Evidence', 'How solid is this? Strongest evidence, real numbers, and whether it has serious pedigree.'], ['source', 'Source', 'Whose idea is this: a named thinker’s words, an existing framework, or your synthesis?'],
+  ['example', 'Example', 'Give me a concrete example.'], ['counter', 'Counter', 'What’s the strongest counterpoint?']].map(([id, label, text]) => ({ id, label, text }));
 const cases = (process.env.QA_CASES || 'phone360,phone412,desktop').split(','), skins = (process.env.QA_SKINS || 'nebula,obsidian-light').split(',');
 const routedThreads = (process.env.QA_ROUTED || 'qa-h1,qa-k1,qa-x1').split(',').filter(Boolean);
 
@@ -147,7 +153,10 @@ const H = {
       tools: tools.map(b => b.dataset.sm), toolsInside: tools.every(b => { const q = b.getBoundingClientRect(); return q.left >= r.left - 0.5 && q.right <= r.right + 0.5; }),
       topOverflow: top.scrollWidth - top.clientWidth, bg, opaque: !alpha || Number(alpha) === 1,
       chips: row ? [...row.querySelectorAll('.sm-pill')].map(b => b.dataset.smchip || (b.hasAttribute('data-smadd') ? '+' : b.dataset.sm)) : [],
-      labels: row ? [...row.querySelectorAll('.sm-pill')].map(b => b.textContent.trim()) : [],
+      labels: row ? [...row.querySelectorAll('.sm-pill')].map(b => b.textContent.trim() || `[${b.getAttribute('aria-label')}]`) : [],
+      quote: (() => { const b = row?.querySelector('.sm-pill[data-sm="quote"]'), o = row?.querySelector('.sm-pill[data-smchip]'); if (!b) return null;
+        return { text: b.textContent.trim(), aria: b.getAttribute('aria-label'), title: b.getAttribute('title'), path: b.querySelector('svg path')?.getAttribute('d') || '',
+          h: Math.round(b.getBoundingClientRect().height), otherH: o ? Math.round(o.getBoundingClientRect().height) : 0, icon: (r => r && r.width > 10 && r.height > 10)(b.querySelector('svg')?.getBoundingClientRect()) }; })(),
       rowScrolls: row ? row.scrollWidth > row.clientWidth && getComputedStyle(row).overflowX === 'auto' : false };
   }),
   composer: (page, sid) => page.evaluate(() => [...document.querySelectorAll('.ch-compose textarea')].filter(t => t.getClientRects().length).map(t => t.value).pop() ?? null),
@@ -191,7 +200,10 @@ const H = {
         assert.ok(m.opaque, `${stem}: fully opaque (${m.bg})`);
         assert.ok(m.topOverflow <= 0 && m.toolsInside, `${stem}: the top row fits with no sideways overflow (${m.topOverflow})`);
         assert.deepEqual(m.tools, ['copy', 'share', 'save', 'lookup', 'search', 'all'], `${stem}: the tools act at once, Save among them, Quote not (${m.tools})`);
-        assert.deepEqual(m.chips, ['quote', 'expand', 'clarify', 'simplify', 'evidence', 'source', 'example', 'counter', '+'], `${stem}: Quote, the shortcuts, + (${m.chips})`);
+        assert.deepEqual(m.chips, ['quote', 'expand', 'clarify', 'simplify', 'evidence', 'source', 'example', '+'], `${stem}: Quote, the six shortcuts (no Counter), + (${m.chips})`);
+        // The Quote pill is the old Quote icon, no word; named Quote for screen readers and the tooltip; as tall as the others.
+        assert.ok(m.quote && m.quote.text === '' && m.quote.aria === 'Quote' && m.quote.title === 'Quote' && m.quote.path === QUOTE_PATH && m.quote.icon, `${stem}: the Quote pill is the icon (${JSON.stringify(m.quote)})`);
+        assert.ok(m.quote.h === m.quote.otherH && m.quote.h >= 34, `${stem}: the Quote pill keeps the pill height (${m.quote.h} vs ${m.quote.otherH})`);
         assert.ok(m.rowScrolls, `${stem}: the shortcuts row scrolls sideways`);
         if (full) {
           // 3. Expand, then a second selection + Clarify: two quote blocks with their lines, nothing sent; Undo removes only the last.
@@ -234,10 +246,10 @@ const H = {
           await H.tapIn(page, phone, '[data-chipedit="expand"]');
           await page.locator('[data-chipform] [data-chiplabel]').fill('More');
           await H.tapIn(page, phone, '[data-chipform] [data-chipsave]');
-          await H.tapIn(page, phone, '[data-chipup="counter"]');
+          await H.tapIn(page, phone, '[data-chipup="example"]');
           await H.tapIn(page, phone, '[data-chipdel="simplify"]');
           await nap(800);
-          const want = ['More', 'Clarify', 'Evidence', 'Source', 'Counter', 'Example', 'Why'];
+          const want = ['More', 'Clarify', 'Evidence', 'Example', 'Source', 'Why'];
           assert.deepEqual(await H.chipList(page), want, `${stem}: the edited list`);
           assert.deepEqual(box.prefs.replyShortcuts?.map(c => c.label), want, `${stem}: the box holds the same list (${JSON.stringify(box.prefs.replyShortcuts)})`);
           assert.ok(box.patches.every(ops => ops[0].op === 'seed' && ops.length === 2), `${stem}: one item operation per edit (${JSON.stringify(box.patches.map(o => o.map(x => x.op)))})`);
@@ -251,7 +263,7 @@ const H = {
           await H.openThread(page, phone, 'qa-m1');
           await H.select(page, 'the caterer confirmed sixty guests');
           m = await H.menu(page);
-          assert.deepEqual(m.labels, ['Quote', ...want, '+'], `${stem}: the menu shows the edited list`);
+          assert.deepEqual(m.labels, ['[Quote]', ...want, '+'], `${stem}: the menu shows the edited list`);
           await H.tapIn(page, phone, '.selmenu [data-sm="save"]');
           const saved = box.saved.pop(); entry.got.saved = saved?.body;
           assert.equal(saved?.body.text, 'the caterer confirmed sixty guests', `${stem}: Save sends the exact words`);
@@ -296,7 +308,7 @@ const H = {
               await H.openThread(other.page, other.phone, 'qa-m1');
               await H.select(other.page, 'holds the 14th for us');
               const om = await H.menu(other.page); entry.got.otherDevice = om.labels;
-              assert.deepEqual(om.labels, ['Quote', ...want, 'Deadline', '+'], `${stem}: the other device shows the same list`);
+              assert.deepEqual(om.labels, ['[Quote]', ...want, 'Deadline', '+'], `${stem}: the other device shows the same list`);
               await H.settings(other.page, other.phone);
               await H.tapIn(other.page, other.phone, '[data-chipreset]'); await nap(600);
               assert.deepEqual(shared.prefs.replyShortcuts.map(c => c.label), DEFAULT_LABELS, `${stem}: Reset to defaults on the other device reaches the box`);
@@ -307,6 +319,22 @@ const H = {
         }
         entry.ok = true;
         assert.deepEqual(entry.errors, [], `${stem}: no page errors`);
+      } finally { await context.close(); }
+    }
+    // A box still holding the untouched old seven: the menu shows six, and the box loses Counter (wizard-ux#2327);
+    // a box whose list was edited keeps Counter.
+    for (const [what, list, after] of [['old-seven', OLD7, OLD7.slice(0, 6)], ['edited', [...OLD7, { id: 'c-why', label: 'Why', text: 'Why?' }], null]]) {
+      const entry = { stem: 'on-' + what, errors: [], writes: [], got: {} }; report.push(entry);
+      const box = makeBox(); box.prefs.replyShortcuts = JSON.parse(JSON.stringify(list));
+      const { context, page, phone } = await device(browser, box, { shell: 'phone', skin: skins[0], entry, w: 360, h: 860 });
+      try {
+        await H.openThread(page, phone, 'qa-m1'); await nap(1500);
+        await H.select(page, 'holds the 14th for us');
+        const m = await H.menu(page); entry.got.labels = m.labels; entry.got.box = box.prefs.replyShortcuts.map(c => c.label);
+        assert.deepEqual(m.labels, ['[Quote]', ...(after || list).map(c => c.label), '+'], `${what}: the menu (${m.labels})`);
+        assert.deepEqual(box.prefs.replyShortcuts, after || list, `${what}: the box's list (${entry.got.box})`);
+        if (after) await page.screenshot({ path: path.join(out, `on-old-seven-menu.png`) });
+        entry.ok = true;
       } finally { await context.close(); }
     }
     // With no installed app that takes saved words, Save is not in the menu.

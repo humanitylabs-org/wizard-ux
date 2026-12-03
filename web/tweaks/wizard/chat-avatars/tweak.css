@@ -8,3 +8,5 @@ html[data-tweaks~="wizard/chat-avatars"] .ch-ib-av.ch-ib-subj[data-tint="3"] { -
 html[data-tweaks~="wizard/chat-avatars"] .ch-ib-av.ch-ib-subj[data-tint="4"] { --ch-ib-tint: #53edd6; }
 html[data-tweaks~="wizard/chat-avatars"] .ch-ib-av.ch-ib-subj[data-tint="5"] { --ch-ib-tint: #72d5fd; }
 html[data-tweaks~="wizard/chat-avatars"] .ch-ib-av.ch-ib-subj[data-tint="6"] { --ch-ib-tint: #e0a2f3; }
+/* An untagged chat's subject icon (tinted tag icons, wizard-ux issue 2324, on for everyone) is drawn in its disc's tint. */
+html[data-tweaks~="wizard/chat-avatars"]:root .ch-ib-av.ch-ib-subj:has(> .ch-ti-ic) { color: var(--ch-ib-tint); color: light-dark(color-mix(in srgb, var(--ch-ib-tint) 45%, var(--wz-text)), var(--ch-ib-tint)); }

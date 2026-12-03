@@ -16,7 +16,8 @@ const M = modelContext({}).WizChatsListModel;
 const iso = t => new Date(t).toISOString();
 const row = (id, h, extra = {}) => ({ id, title: 'T ' + id, status: 'completed', at: NOW - h * H, updatedAt: iso(NOW - h * H), lastAssistantAt: iso(NOW - h * H), messageCount: 2, preview: 'Reply of ' + id, previewRole: 'assistant', ...extra });
 // A main-agent row, routed rows for a host-profile, container and restricted agent, a tagged row, a pinned row.
-const ROWS = () => [row('new1', 1, { fresh: true }), row('read1', 30), row('host1', 2, { agent: 'host-ops' }), row('box1', 3, { agent: 'box' }), row('locked1', 4, { agent: 'locked' })];
+// read1: a pinned row (a critical ask; a read chat said urgent is no longer pinned once nothing waits, issue 2326).
+const ROWS = () => [row('new1', 1, { fresh: true }), row('read1', 30, { critical: true }), row('host1', 2, { agent: 'host-ops' }), row('box1', 3, { agent: 'box' }), row('locked1', 4, { agent: 'locked' })];
 const groups = rows => ({ working: [], ready: rows, deferred: [], archive: [] });
 
 function part({ tweaks = '', agents = ['hermes', 'host-ops', 'box', 'locked'] } = {}) {

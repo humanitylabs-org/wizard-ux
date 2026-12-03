@@ -159,10 +159,11 @@ test('renderer: Signal rows: round avatar, sender line with the time and dot, ti
   const { api, rows, ctx } = part({ records: [{ id: RID('9'), agent: 'hermes', thread: 'bg9', title: 'Renew the permit', ask: 'Stalled: login', failed: true, updatedAt: NOW - 0.3 * H }] });
   const html = api.inboxRowsBody({ id: 'w' }, rows, { awake: [], later: [] });
   const r = rowsOf(html);
-  assert.deepEqual(r.map(x => x.id), ['w0', 'w1', 'd1', 'read1', 'pr1', 'bg9', 'new1', 'y1', 'f1'], 'Working on top (issue 1810); then Daily first, then #priority / urgent (newest first); then newest first with the waiting task in line');
-  assert.deepEqual(r.map(x => x.pinned), [false, false, true, true, true, false, false, false, false]);
+  // read1 was said urgent but its reply is read and asks nothing: no longer pinned (issue 2326), it sorts by time.
+  assert.deepEqual(r.map(x => x.id), ['w0', 'w1', 'd1', 'pr1', 'bg9', 'new1', 'y1', 'f1', 'read1'], 'Working on top (issue 1810); then Daily first, then #priority / urgent (newest first); then newest first with the waiting task in line');
+  assert.deepEqual(r.map(x => x.pinned), [false, false, true, true, false, false, false, false, false]);
   const by = Object.fromEntries(r.map(x => [x.id, x.body]));
-  assert.match(by.new1, /<span class="ch-ib-av"[^>]*>✈️<\/span>/, 'avatar: the tag emoji');
+  assert.match(by.new1, /<span class="ch-ib-av ch-ib-ti"[^>]*data-tag-icon="plane"><svg class="ch-ti-ic" data-icon="plane"/, 'avatar: the tag\'s line icon (tinted tag icons, issue 2324)');
   assert.match(by.new1, /<span class="ch-ib-from">Trip<\/span><span class="ch-ib-meta"><time>ago<\/time><span class="ch-ib-mk"><i class="ch-chan-dot new"/, 'sender line: the first tag, then the time and the unread dot');
   assert.match(by.new1, /<span class="ch-ib-l2"><b class="ch-ib-t">T new1<\/b><\/span>/, 'the title alone on its line');
   assert.match(by.new1, / aria-description="Reply of new1"/, 'the latest agent message is the row\'s description');
@@ -192,7 +193,7 @@ test('renderer: no row Archive button to tap (issue 2225); a waiting task\'s rec
 test('renderer: no switch: the same rows with any or no data-tweaks, and a saved wizard/inbox-rows changes nothing', () => {
   const draw = tweaks => { const { api, rows, ctx } = part({ tweaks }); return { ids: rowsOf(api.inboxRowsBody({ id: 'w' }, rows, { awake: [], later: [] })).map(x => x.id), facts: ctx.WizCore.inboxRowsFacts(), api }; };
   const plain = draw(''), stale = draw(`wizard/desktop-chats ${GONE_ID}`);
-  assert.deepEqual(plain.ids, ['w0', 'w1', 'd1', 'read1', 'pr1', 'new1', 'y1', 'f1']);
+  assert.deepEqual(plain.ids, ['w0', 'w1', 'd1', 'pr1', 'new1', 'y1', 'f1', 'read1']);
   assert.deepEqual(stale.ids, plain.ids);
   assert.equal(typeof plain.facts?.quiet, 'function', 'the count and badges always read the Inbox rule');
   assert.equal(typeof plain.api.inboxRowsFacts()?.pin, 'function');

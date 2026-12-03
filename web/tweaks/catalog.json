@@ -57,8 +57,7 @@
     "wizard/phone-bar-big",
     "wizard/agent-build-previews",
     "wizard/private-agent-ahead",
-    "wizard/messenger-recent",
-    "wizard/inbox-tinted-icons"
+    "wizard/messenger-recent"
   ],
   "defaults": [
     "wizard/update-hold-open"
