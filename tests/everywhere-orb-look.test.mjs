@@ -74,8 +74,8 @@ test('native keeps and replays the look, and checks it before it reaches the pag
 
 // wizard-ux issue 1706: on James's phone the floating orb kept only its white icon, with no disc behind it.
 for (const [page, pic] of [
-  ['android/app/src/main/assets/assist/everywhere.html', 'robert-thread-orb.png'],
-  ['web/assist/everywhere.html', '../robert-thread-orb.png'],
+  ['android/app/src/main/assets/assist/everywhere.html', 'orb-still-wide.png'],
+  ['web/assist/everywhere.html', '../orb-still-wide.png'],
 ]) {
   test(`${page} always has a skin-coloured disc under the canvas, independent of WebGL`, () => {
     const html = read(page);

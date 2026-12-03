@@ -32,7 +32,6 @@
     "wizard/tg-sizing",
     "wizard/chats-messenger-view",
     "wizard/matched-chats",
-    "wizard/lazy-desk-frames",
     "wizard/attention-votes",
     "wizard/thread-no-bar",
     "wizard/chats-home-icon",
@@ -59,7 +58,6 @@
     "wizard/ai-chats-pill-bar",
     "wizard/desktop-keys-refresh",
     "wizard/phone-quiet-push",
-    "wizard/slot-menus",
     "wizard/phone-bar-lit",
     "wizard/store-panel",
     "wizard/apps-menu-list",
@@ -67,7 +65,6 @@
     "wizard/app-rail",
     "wizard/desktop-phone-bar",
     "wizard/app-header",
-    "wizard/menu-pointer",
     "wizard/app-chats",
     "wizard/image-zoom",
     "wizard/full-screen-restyle",
@@ -89,9 +86,6 @@
     "wizard/feature-counts-privacy": "wizard/feature-groups"
   },
   "bundles": {
-    "wizard/menu-pointer": [
-      "wizard/slot-menus"
-    ],
     "wizard/centre-dock": [
       "wizard/desktop-dials",
       "wizard/chats-messenger-view"

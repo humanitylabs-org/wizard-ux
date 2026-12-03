@@ -40,7 +40,7 @@ test('switch off: today\'s menu (Favorites, star empty line, Recent with X only,
 });
 
 test('switch on: Pinned with a pin mark, View all apps last under Pinned, a pin beside each Recent X', () => {
-  const h = harness({ favs: ['calendar'], tweaks: `wizard/slot-menus ${ID}` });
+  const h = harness({ favs: ['calendar'], tweaks: ID });
   h.api.appsPanelOpen();
   const html = body(h);
   assert.deepEqual(heads(h), ['Pinned', 'Recent']);

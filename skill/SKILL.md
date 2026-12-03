@@ -202,14 +202,11 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Links in Apps**: Phone only.
 - **Links wait for a tap**: Desktop: links wait on a card.
 - **Lit phone bar**: Phone: lit bar tab.
-- **Load apps when their desk is shown**: Apps load once their desk shows.
 - **Machines on Home**: Home shows a slim strip (Wizard, AI fuel, chats, backup, network); Settings › System holds your network, AI, security and storage.
-- **Menu points at its slot**: Phone.
 - **Message menu on long-press**: Hold a message: Copy, Share, Reply.
 - **No agent name on chats when you have one agent**: One agent: chats show no agent name.
 - **Now playing**: Bars on a playing app's icon; tap to pause. Desktop: Option+P.
 - **One app header**: Phone.
-- **One menu on the bar**: Phone.
 - **One quiet phone notification**: Android: no Ready line.
 - **One-tap Snooze · bottom of Ready**: Snooze parks a thread at the bottom of Ready.
 - **Orb in every app**: Phone.
@@ -241,6 +238,9 @@ Switches that are ordinary settings or views, not tester switches:
 - **Open the holding app**: Update banner opens it. Where: Settings › Try new features › Open the holding app.
 
 No longer switches (owners and old chats may still name them):
+- **One menu on the bar**: on for everyone: Messenger, Apps and AI chats share one menu.
+- **Menu points at its slot**: on for everyone.
+- **Load apps when their desk is shown**: on for everyone.
 - **Back to the thread you came from**: on for everyone: desktop ‹ <thread> goes back up a link.
 - **Mark done finishes it**: on for everyone: archives when nothing else waits; tells the agent.
 - **Buttons that tick things off in apps**: on for everyone: a reply button can tick a step in an app, no agent reply.
@@ -253,7 +253,7 @@ No longer switches (owners and old chats may still name them):
 - **Phone media player**: on for everyone: Music and Podcasts play through the phone's lock-screen player.
 - **Chat replies as Chats notifications**: on for everyone: Android chat replies come under Chats.
 - **New chat quick links**: on for everyone: a new chat shows Catch me up, What's waiting on me and Plan my day.
-- **Phone Apps panel**: on for everyone: tap Apps for Favorites and Recent, hold it for nine bubbles.
+- **Phone Apps panel**: on for everyone: tap Apps for Favorites and Recent; hold, slide, let go to pick.
 - **Pin to top**: on for everyone: pins stay first in Inbox.
 - **Get set up list in Setup**: on for everyone: Setup lists optional accounts to connect.
 - **Reply buttons**: on for everyone: a tap answers.

@@ -3,9 +3,10 @@
  * views one-handed from the Chats tile, the way the Apps tile opens the App selector.
  *
  * On the phone, Chats has no second bar (core/chats-sent.js draws no Inbox · Tags · Sent tabs and names the view in the
- * title, with a ▾). The views (Inbox, Sent, Archived, every tag, other agents) are in one sheet that rises from the bar:
- *   tap Chats while on Chats, or tap the title's ▾  the sheet; Chats again, a tap outside or Back closes it;
- *   hold Chats and slide                           the sheet under the finger, letting go on a view opens it,
+ * title, with a ▾). The views (Inbox, Sent, Archived, every tag, other agents) are in one menu that rises from the bar,
+ * drawn as the Apps menu's panel (wizard-ux issue 2232: one menu on the bar):
+ *   tap Chats while on Chats, or tap the title's ▾  the menu; Chats again, a tap outside or Back closes it;
+ *   hold Chats and slide                           the menu under the finger, letting go on a view opens it,
  *                                                  anywhere else (or back on the tile) changes nothing;
  *   a sideways swipe on the Chats tile             flips between the last two views (nothing with only one so far);
  *                                                  while Apps is in front it is that bar's step through Recent
@@ -19,8 +20,8 @@
  * Desktop (wizard-ux#2097; James, 29 Nov 2026: "I asked to have the same UX as mobile"): desktop.html loads this file
  * too, and the desktop part at the end (chatsswitchDesk) is its WizCore.chatsSwitcher. Every desktop Chats list (the
  * Classic Chats window, a full Chats window, the AI apps sidebar pane) then has the phone's title ▾ and no bottom
- * Inbox · Tags · Sent bar. Desktop has no four-section bar, so the title is the way in: the same sheet (csSheetHtml)
- * opens as a popover under it, Inbox · Sent · Archived on top, then the tags and agents; a click outside or Esc closes
+ * Inbox · Tags · Sent bar. Desktop has no four-section bar, so the title is the way in: a sheet (csSheetHtml) opens as
+ * a popover under it, Inbox · Sent · Archived on top, then the tags and agents; a click outside or Esc closes
  * it, the arrow keys move along the views and Enter picks one. The tile gestures stay phone-only. */
 'use strict';
 window.WizCore = window.WizCore || {};
@@ -30,9 +31,8 @@ const CS_SVG = {
   sent: '<path d="M4 12 20 4l-6 16-3-7z"/><path d="m11 13 9-9"/>',
   archived: '<path d="M4 5h16v4H4zM6 9v10h12V9M10 13h4"/>',
 };
-/* The sheet's markup, one for both shells: `S` Chats' switcher (views), `w` the Chats window, `n` the Inbox count's
- * words, `top` Inbox · Sent · Archived first (the desktop popover drops from the title; the phone sheet rises from
- * the bar, so there they sit at the bottom). */
+/* The desktop popover's markup: `S` Chats' switcher (views), `w` the Chats window, `n` the Inbox count's words, `top`
+ * Inbox · Sent · Archived first (the popover drops from the title). */
 function csSheetHtml(S, w, esc, n, top = false) {
   const v = S.views(w);
   const cur = k => k === v.cur ? ' cur' : '';
@@ -44,9 +44,9 @@ function csSheetHtml(S, w, esc, n, top = false) {
   const base = `<div class="cs-base" role="group" aria-label="Inbox, Sent and Archived">${v.base.map(big).join('')}</div>`;
   return top ? base + grid : grid + base;
 }
-/* One menu on the bar (wizard-ux issue 2232, switch wizard/slot-menus): the same views in the Apps menu's panel (its
- * rows, header lines and look, core/phone-sections.css .ap-*): Inbox · Sent · Archived first, then the tags and the
- * other agents, each a row with its icon and name. The gestures are the sheet's (tap waits, hold and let go picks). */
+/* The phone's Chats menu (wizard-ux issue 2232, one menu on the bar): the views in the Apps menu's panel (its rows,
+ * header lines and look, core/phone-sections.css .ap-*): Inbox · Sent · Archived first, then the tags and the other
+ * agents, each a row with its icon and name. Tap waits, hold and let go picks. */
 function csPanelHtml(S, w, esc, n) {
   const v = S.views(w);
   const row = (key, label, icon, tail = '') => `<div class="ap-row${key === v.cur ? ' ap-cur' : ''}"><button type="button" class="ap-open" role="menuitem" data-csview="${esc(key)}"${key === v.cur ? ' aria-current="true"' : ''} aria-label="${esc(label)}${key === 'inbox' && n ? `, ${esc(n)} waiting` : ''}">`
@@ -81,32 +81,26 @@ window.WizCore.appParts.chatsswitch = function ({ $, appVars, CHATS, CHATS_APP, 
   /* ---- the sheet ---- */
   const csEl = document.createElement('section'), csScrim = document.createElement('div');
   csScrim.className = 'cs-scrim'; csScrim.id = 'csScrim'; csScrim.hidden = true;
-  csEl.className = 'cs-sheet'; csEl.id = 'chatsSwitch'; csEl.setAttribute('role', 'dialog'); csEl.setAttribute('aria-label', 'Chats views'); csEl.hidden = true;
+  csEl.className = 'ap-panel cs-ap'; csEl.id = 'chatsSwitch'; csEl.setAttribute('role', 'dialog'); csEl.setAttribute('aria-label', 'Chats views'); csEl.hidden = true;
   device.append(csScrim, csEl);
   var csState = { open: false, hold: null, hot: '', closedAt: 0 };
-  const csMenuOn = () => { try { return !!P()?.menuOn?.(); } catch (_) { return false; } }; // wizard/slot-menus (issue 2232)
-  function csHtml() { return (csState.panel ? csPanelHtml : csSheetHtml)(S(), csWin(), esc, window.WizCore.workspaceNav?.label?.(CHATS_APP.id) || ''); }
-  // The sheet sits right above the bar (and clears the orb's top), wherever the skin and the phone put them.
+  function csHtml() { return csPanelHtml(S(), csWin(), esc, window.WizCore.workspaceNav?.label?.(CHATS_APP.id) || ''); }
+  // The menu sits right above the bar (and clears the orb's top), wherever the skin and the phone put them.
   function csPlace() {
     const bar = $('#dock'), dv = device.getBoundingClientRect(), r = bar?.getBoundingClientRect(); if (!r || !r.height) return;
     const o = $('#orbWrap')?.getBoundingClientRect(), top = o && o.height ? Math.min(r.top, o.top) : r.top;
-    device.style.setProperty('--cs-above', Math.round(dv.bottom - top + 6) + 'px');
-    if (csState.panel) csEl.style.setProperty('--ap-above', Math.round(dv.bottom - top + 4) + 'px'); // (the sheet never reads it)
+    csEl.style.setProperty('--ap-above', Math.round(dv.bottom - top + 4) + 'px');
   }
-  // The grid's cue (wizard-ux#2170): `cs-more` while more tiles are below what shows (the CSS fades the peeking row).
-  function csCue() { const g = csEl.querySelector('.cs-grid'); if (g) g.classList.toggle('cs-more', g.scrollHeight - g.clientHeight - g.scrollTop > 2); }
-  csEl.addEventListener('scroll', e => { if (e.target?.classList?.contains('cs-grid')) csCue(); }, true);
-  function csPaint() { if (csState.open) { const t = csEl.querySelector(csState.panel ? '.ap-body' : '.cs-grid')?.scrollTop || 0; csEl.innerHTML = csHtml(); csMark(csState.hot); const g = csEl.querySelector(csState.panel ? '.ap-body' : '.cs-grid'); if (g) g.scrollTop = t; csCue(); } }
+  function csPaint() { if (csState.open) { const t = csEl.querySelector('.ap-body')?.scrollTop || 0; csEl.innerHTML = csHtml(); csMark(csState.hot); const g = csEl.querySelector('.ap-body'); if (g) g.scrollTop = t; } }
   function csOpen(how = 'tap') {
     if (!csReady || !csOn()) return false;
     csNote(csNow());
-    const panel = csMenuOn(); csState = { ...csState, open: true, hot: '', panel };
-    csEl.className = panel ? 'ap-panel cs-ap' : 'cs-sheet'; csPlace();
+    csState = { ...csState, open: true, hot: '' };
+    csEl.className = 'ap-panel cs-ap'; csPlace();
     csEl.innerHTML = csHtml(); csEl.hidden = false; csScrim.hidden = false; csEl.dataset.how = how;
-    if (panel) P()?.menu?.('chats', true); // the Chats tile is the lit one while its menu is up
+    P()?.menu?.('chats', true); // the Chats tile is the lit one while its menu is up
     device.classList.add('cs-up');
     csPoint();
-    const g = csEl.querySelector('.cs-grid'), c = g?.querySelector('.cur'); if (g) g.scrollTop = c ? Math.max(0, c.offsetTop - 8) : 0; csCue();
     requestAnimationFrame(() => { csEl.classList.add('open'); csScrim.classList.add('open'); });
     vib(how === 'hold' ? 14 : 6); return true;
   }
@@ -130,8 +124,8 @@ window.WizCore.appParts.chatsswitch = function ({ $, appVars, CHATS, CHATS_APP, 
   }
   csEl.addEventListener('click', e => { const b = e.target.closest?.('[data-csview]'); if (b) { vib(6); csPick(b.dataset.csview); } });
   csScrim.addEventListener('click', () => csClose());
-  // wizard/menu-pointer (wizard-ux issue 2272): the panel points at the Chats tile (core/phone-bar.js); the sheet never.
-  function csPoint() { window.WizCore.phoneBar?.point?.(csEl, csState.panel ? $('#dock')?.querySelector?.('.sec-tile[data-sec="chats"]') : null); }
+  // The menu's pointer (wizard-ux issue 2272): the panel points at the Chats tile (core/phone-bar.js).
+  function csPoint() { window.WizCore.phoneBar?.point?.(csEl, $('#dock')?.querySelector?.('.sec-tile[data-sec="chats"]')); }
   window.addEventListener?.('resize', () => { if (csState.open) csPoint(); }); // a turned phone: the tile moved
   phoneBack?.watch?.(() => csState.open, () => { csClose(); return 'chats-switcher'; }, 'chats-switcher');
 

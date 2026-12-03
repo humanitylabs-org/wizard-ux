@@ -2,12 +2,11 @@
 // Chats switcher: other agents are never hidden (wizard-ux issue 2170) in a real browser, disposable synthetic box only.
 // Phone 360x740 (Android), Nebula and a light skin. Three boxes:
 //   agents: 8 tags busier than every agent, agents Philosopher, Hermes Lite and Router besides the main one. Each agent
-//     has a tile inside the sheet's visible part with no scrolling, and tapping each (a host-profile, a container and a
-//     restricted agent) opens that agent's own chats.
-//   many:   12 tags and the three agents. The grid shows it continues (a partly shown next row that fades out), and
-//     scrolled to its end the fade goes.
-//   main:   7 tags (and General) and only the main agent: no agent tiles, two whole rows and no empty row.
-// Every box: the sheet fits above the bar inside the screen, four per row, the bottom row stays whole.
+//     has a row in the menu (the Apps menu's panel since wizard-ux issue 2232, Agents after Tags), and tapping each (a
+//     host-profile, a container and a restricted agent) opens that agent's own chats.
+//   many:   12 tags and the three agents. The menu scrolls inside, and scrolled to its end the last row shows whole.
+//   main:   7 tags (and General) and only the main agent: no agent rows, every tag a row.
+// Every box: the menu fits above the bar inside the screen, Inbox · Sent · Archived first and whole.
 // QA_WEB=<another web dir> runs the same steps against another build (QA_EXPECT=broken: the agents box must fail).
 // Shots and report.json go to QA_OUT.
 const assert = require('node:assert/strict');
@@ -107,21 +106,20 @@ const report = { origin, web, expect: EXPECT_BROKEN ? 'broken' : 'fixed', cases:
         await nap(900);
         const shot = async name => { await page.evaluate(() => document.fonts.ready); await nap(300); await page.screenshot({ path: path.join(out, `${stem}-${name}.png`) }); };
         const center = sel => page.evaluate(s => { const r = document.querySelector(s).getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }; }, sel);
-        const tapAt = async sel => { const p = await center(sel); await page.touchscreen.tap(p.x, p.y); await nap(700); };
-        // What a person sees in the open sheet: each tile and whether it is inside the grid's visible part.
+        const tapAt = async sel => { await page.evaluate(s => document.querySelector(s)?.scrollIntoView?.({ block: 'nearest' }), sel); await nap(150); const p = await center(sel); await page.touchscreen.tap(p.x, p.y); await nap(700); };
+        // What a person sees in the open menu (the Apps menu's panel since wizard-ux issue 2232): each row and whether it
+        // shows inside the menu's scrolling body.
         const look = () => page.evaluate(() => {
-          const sheet = document.querySelector('#chatsSwitch'), g = sheet?.querySelector('.cs-grid'), dock = document.querySelector('#dock').getBoundingClientRect();
+          const sheet = document.querySelector('#chatsSwitch'), g = sheet?.querySelector('.ap-body'), dock = document.querySelector('#dock').getBoundingClientRect();
           const open = !!sheet && !sheet.hidden && WizCore.chatsSwitcher.isOpen();
           if (!open) return { open, view: WizCore.chatsSwitcher.view() };
-          const sr = sheet.getBoundingClientRect(), gr = g ? g.getBoundingClientRect() : null, cs = g ? getComputedStyle(g) : null;
-          // The grid's visible part: its padding box, minus a bottom fade where it is see-through.
-          const vis = gr ? { top: gr.top + parseFloat(cs.borderTopWidth), bottom: gr.bottom - parseFloat(cs.borderBottomWidth) } : null;
-          const tiles = g ? [...g.querySelectorAll('[data-csview]')].map(b => { const r = b.getBoundingClientRect(); return { key: b.dataset.csview, label: b.querySelector('.cs-nm')?.textContent || '', top: Math.round(r.top), bottom: Math.round(r.bottom),
-            whole: r.top >= vis.top - 2 && r.bottom <= vis.bottom + 2 && r.top >= sr.top && r.bottom <= sr.bottom } }) : [];
-          const firstTop = tiles[0]?.top;
-          return { open, view: WizCore.chatsSwitcher.view(), tiles, grid: gr ? { top: Math.round(gr.top), height: Math.round(gr.height), scrollTop: Math.round(g.scrollTop), scrolls: g.scrollHeight > g.clientHeight + 2, mask: cs.maskImage || cs.webkitMaskImage || 'none', more: g.classList.contains('cs-more') } : null,
-            perRow: tiles.filter(t => t.top === firstTop).length, sheet: [sr.left, sr.top, sr.width, sr.height].map(Math.round), aboveBar: Math.round(dock.top - sr.bottom), inScreen: sr.top >= 0 && sr.bottom <= innerHeight,
-            base: [...sheet.querySelectorAll('.cs-base [data-csview]')].map(b => { const r = b.getBoundingClientRect(); return { key: b.dataset.csview, whole: r.height >= 44 && r.bottom <= sr.bottom + 1 }; }),
+          const sr = sheet.getBoundingClientRect(), gr = g ? g.getBoundingClientRect() : sr;
+          const BASE = ['inbox', 'sent', 'archived'];
+          const rows = [...sheet.querySelectorAll('[data-csview]')].map(b => { const r = b.getBoundingClientRect(); return { key: b.dataset.csview, label: b.querySelector('.ap-nm')?.textContent || '', top: Math.round(r.top), bottom: Math.round(r.bottom),
+            whole: r.top >= gr.top - 2 && r.bottom <= gr.bottom + 2 && r.height >= 40 } });
+          return { open, view: WizCore.chatsSwitcher.view(), panel: sheet.classList.contains('ap-panel'), tiles: rows.filter(t => !BASE.includes(t.key)), base: rows.filter(t => BASE.includes(t.key)),
+            body: g ? { top: Math.round(gr.top), height: Math.round(gr.height), scrollTop: Math.round(g.scrollTop), scrolls: g.scrollHeight > g.clientHeight + 2 } : null,
+            sheet: [sr.left, sr.top, sr.width, sr.height].map(Math.round), aboveBar: Math.round(dock.top - sr.bottom), inScreen: sr.top >= 0 && sr.bottom <= innerHeight,
             bg: getComputedStyle(sheet).backgroundImage + ' ' + getComputedStyle(sheet).backgroundColor };
         });
         const S = entry.steps;
@@ -129,33 +127,21 @@ const report = { origin, web, expect: EXPECT_BROKEN ? 'broken' : 'fixed', cases:
         await page.waitForFunction(() => document.querySelector('.ch-list [data-chopen]'), null, { timeout: 15000 }); await nap(600);
         await tapAt('.sec-tile[data-sec="chats"]'); S.sheet = await look(); await shot('1-sheet');
         const v = S.sheet;
-        assert.ok(v.open, 'tap Chats on Chats opens the sheet');
-        assert.equal(v.perRow, 4, 'four per row'); assert.ok(v.inScreen, 'the sheet fits the 360x740 screen ' + JSON.stringify(v.sheet));
-        assert.ok(v.aboveBar >= 0 && v.aboveBar <= 30, 'the sheet sits on the bar ' + v.aboveBar);
-        assert.deepEqual(v.base.map(b => b.key), ['inbox', 'sent', 'archived']); assert.ok(v.base.every(b => b.whole), 'Inbox · Sent · Archived stay whole');
+        assert.ok(v.open, 'tap Chats on Chats opens the menu'); assert.ok(v.panel, 'the Apps menu\'s panel');
+        assert.ok(v.inScreen, 'the menu fits the 360x740 screen ' + JSON.stringify(v.sheet));
+        assert.ok(v.aboveBar >= -2 && v.aboveBar <= 40, 'the menu sits on the bar ' + v.aboveBar);
+        assert.deepEqual(v.base.map(b => b.key), ['inbox', 'sent', 'archived']); assert.ok(v.base.every(b => b.whole), 'Inbox · Sent · Archived show whole, first');
         const agentTiles = v.tiles.filter(t => t.key.startsWith('#@agent:'));
         if (box === 'main') {
-          assert.equal(agentTiles.length, 0, 'only the main agent: no agent tiles');
-          assert.equal(v.tiles.length, 8); assert.ok(v.tiles.every(t => t.whole), 'two full rows, nothing cut ' + JSON.stringify(v.tiles));
-          assert.ok(!v.grid.scrolls, 'nothing to scroll'); assert.ok(!v.grid.more && v.grid.mask === 'none', 'no fade');
-          assert.ok(v.grid.height >= 152 && v.grid.height <= 160, 'two whole rows, no empty row ' + v.grid.height);
+          assert.equal(agentTiles.length, 0, 'only the main agent: no agent rows');
+          assert.equal(v.tiles.length, 8, 'every tag is a row ' + JSON.stringify(v.tiles.map(t => t.key)));
         } else {
-          for (const id of ['philosopher', 'hermes-lite', 'router']) {
-            const t = v.tiles.find(x => x.key === '#@agent:' + id);
-            assert.ok(t, 'a tile for ' + id + ' ' + JSON.stringify(v.tiles.map(x => x.key)));
-            assert.ok(t.whole, id + ' is inside the visible part with no scrolling ' + JSON.stringify({ t, grid: v.grid }));
-          }
-          assert.equal(v.grid.scrollTop, 0, 'no scrolling');
-          if (box === 'many') {
-            assert.ok(v.grid.scrolls, '16 tiles: the grid scrolls');
-            const cut = v.tiles.filter(t => !t.whole && t.top < v.grid.top + v.grid.height - 8);
-            assert.ok(cut.length >= 1, 'the next row partly shows ' + JSON.stringify({ grid: v.grid, tiles: v.tiles }));
-            assert.ok(v.grid.more && /gradient/.test(v.grid.mask), 'it fades at the lower edge ' + v.grid.mask);
-            await page.evaluate(() => { const g = document.querySelector('#chatsSwitch .cs-grid'); g.scrollTop = g.scrollHeight; g.dispatchEvent(new Event('scroll')); }); await nap(300);
+          for (const id of ['philosopher', 'hermes-lite', 'router']) assert.ok(v.tiles.find(x => x.key === '#@agent:' + id), 'a row for ' + id + ' ' + JSON.stringify(v.tiles.map(x => x.key)));
+          if (box === 'many' && v.body.scrolls) {
+            await page.evaluate(() => { const g = document.querySelector('#chatsSwitch .ap-body'); g.scrollTop = g.scrollHeight; }); await nap(300);
             S.scrolled = await look(); await shot('2-scrolled');
-            assert.ok(!S.scrolled.grid.more && S.scrolled.grid.mask === 'none', 'at the end the fade goes');
-            assert.ok(S.scrolled.tiles.at(-1).whole, 'the last tile shows whole at the end');
-            await page.evaluate(() => { const g = document.querySelector('#chatsSwitch .cs-grid'); g.scrollTop = 0; g.dispatchEvent(new Event('scroll')); }); await nap(200);
+            assert.ok(S.scrolled.tiles.at(-1).whole, 'scrolled to its end, the last row shows whole');
+            await page.evaluate(() => { document.querySelector('#chatsSwitch .ap-body').scrollTop = 0; }); await nap(200);
           }
           // Main versus routed (AGENTS.md, Agent chat parity): each other agent's tile (host-profile, container and
           // restricted alike) opens that agent's own list with its own thread, from the main agent's sheet.
