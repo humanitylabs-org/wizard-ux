@@ -44,13 +44,19 @@ def _frames(v):
     return isinstance(v, list) and len(v) <= 40 and all(isinstance(f, str) and FRAME.fullmatch(f) for f in v)
 
 
+# Every kind the phone's HangLog writes (android HangLog.KINDS; tools/test_scroll_diagnostics.py keeps the two equal).
+# Wizard-messenger issue 598: "touch" was missing, so every phone report holding one was refused and no restart reason
+# reached the box.
+HANG_KINDS = ('main', 'webview', 'touch', 'renderer', 'silent')
+
+
 def _hangs(v):
     if not isinstance(v, list) or len(v) > 10:
         return False
     for h in v:
         if not isinstance(h, dict) or set(h) != {'at', 'kind', 'ms', 'frames'}:
             return False
-        if type(h['at']) is not int or type(h['ms']) is not int or h['kind'] not in ('main', 'webview') or not _frames(h['frames']):
+        if type(h['at']) is not int or type(h['ms']) is not int or h['kind'] not in HANG_KINDS or not _frames(h['frames']):
             return False
     return True
 

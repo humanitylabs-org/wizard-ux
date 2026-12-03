@@ -194,7 +194,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Choose what buzzes your phone**: Per source.
 - **Desktop keys refresh**: ⌥ keys on chat columns.
 - **Dock position and pinned chats**: Desktop: dock edge, pinned chats. Where: Settings › Appearance › Dock position.
-- **Full screen with a visible Exit**: Phone.
 - **Hide the bottom bar in an open chat**: Chat fills the phone.
 - **Inbox: the 3 things that matter now**: Hourly ping, urgent only between.
 - **Links wait for a tap**: Desktop: links wait on a card.
@@ -230,6 +229,7 @@ Switches that are ordinary settings or views, not tester switches:
 - **Open the holding app**: Update banner opens it. Where: Settings › Try new features › Open the holding app.
 
 No longer switches (owners and old chats may still name them):
+- **Full screen Exit capsule**: on for everyone.
 - **Orb in every app**: on for everyone.
 - **Pinned apps menu**: on for everyone: Pinned, View all apps, Get.
 - **App rail on the left**: on for everyone: desktop apps column on the left, hover for names.

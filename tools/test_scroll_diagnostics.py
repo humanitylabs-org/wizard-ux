@@ -1,6 +1,7 @@
 """Lightweight private diagnostics HTTP/security/retention tests (no Android build)."""
 import http.client
 import json
+import re
 from pathlib import Path
 import sys
 import tempfile
@@ -89,6 +90,31 @@ class DiagnosticsTest(unittest.TestCase):
             p = json.loads(self.body); p['session'].update(bad)
             with self.assertRaises(ValueError, msg=str(bad)[:60]):
                 diag.store(json.dumps(p).encode(), self.root)
+
+    def test_every_rebuild_kind_the_phone_writes_reaches_the_box(self):
+        # Wizard-messenger issue 598: the phone saved "the page ignored taps" as kind "touch" and the box refused the
+        # whole report, so no restart reason ever arrived. The box takes exactly the kinds the phone's HangLog writes.
+        src = Path(__file__).resolve().parents[1] / 'android/app/src/main/java/ai/wizards/os'
+        log = (src / 'HangLog.java').read_text()
+        kinds = re.search(r'KINDS = \{([^}]*)\}', log).group(1)
+        self.assertEqual(tuple(re.findall(r'"([a-z]+)"', kinds)), diag.HANG_KINDS)
+        written = set()
+        for name in ('HangWatch.java', 'MainActivity.java', 'HangLog.java'):
+            text = (src / name).read_text()
+            written |= set(re.findall(r'\.kind = "([a-z]+)"', text))
+            written |= set(re.findall(r'pageRebuilt\([^,]+, "([a-z]+)"', text))
+        self.assertTrue({'main', 'webview', 'touch', 'renderer', 'silent'} <= written, written)
+        self.assertTrue(written <= set(diag.HANG_KINDS), written)
+        payload = json.loads(self.body)
+        payload['session'].update(hangs=[
+            {'at': 1795775905000, 'kind': 'touch', 'ms': 4200, 'frames': [
+                'missed tap at div.u-row', 'tap went nowhere at button.u-media click button.u-media nothing changed',
+                'centre iframe.appframe div#stage', 'focus body (page not focused)', 'sheet apps']},
+            {'at': 1795775906000, 'kind': 'renderer', 'ms': 0, 'frames': [
+                'renderer crashed', 'priority important', 'memory 3120 of 11210 MB free (low)', 'main window']},
+            {'at': 1795775907000, 'kind': 'silent', 'ms': 10000, 'frames': ['app window']}])
+        body = json.dumps(payload).encode()
+        self.assertEqual(body, (self.root / diag.store(body, self.root)).read_bytes())
 
     def test_capture_render_pause_flag(self):
         ok = json.dumps({'schema': 1, 'session': {}, 'events': [
