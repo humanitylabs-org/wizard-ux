@@ -117,6 +117,12 @@ async function caseAad(page, r, skin) {
   assert.equal(r.hoverOpaque, 1, 'hover: the slid-out column is opaque over the content');
   assert.equal((await vtTogLook(page))?.shown || false, false, 'hover: no fold / Expand button (wizard-ux issue 2293)');
   await shot(page, `aad-${skin}-1-on-hover`);
+  // (an icon tile's rounded corners blend with what is under the column in a see-through skin: counted apart)
+  const corners = (page2, a, b, tol, tl) => page2.evaluate(async ([a, b, tol, tiles]) => {
+    const load = async s => { const im = new Image(); im.src = 'data:image/png;base64,' + s; await im.decode(); const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d'); g.drawImage(im, 0, 0); return g.getImageData(0, 0, c.width, c.height); };
+    const A = await load(a), B = await load(b), corner = (x, y) => tiles.some(t => x >= t.x - 1 && x <= t.x + t.w && y >= t.y - 1 && y <= t.y + t.h && (x < t.x + 7 || x > t.x + t.w - 8) && (y < t.y + 7 || y > t.y + t.h - 8));
+    let n = 0, c = 0; for (let i = 0; i < A.data.length; i += 4) if ([0, 1, 2].some(k => Math.abs(A.data[i + k] - B.data[i + k]) > tol)) { if (corner((i / 4) % A.width, Math.floor(i / 4 / A.width))) c++; else n++; } return [n, c];
+  }, [a.toString('base64'), b.toString('base64'), tol, tl]);
   r.iconDiffHover = {};
   // (the strip's icons against the same icons slid out: the same place on the screen, the dither and the tile's rounded
   // corners aside, as above)
@@ -233,6 +239,6 @@ if (require.main === module) (async () => {
       const { context, page, entry } = await start(browser, { skin, view: kase === 'desks' ? 'classic' : 'ai-apps' }); const r = { case: kase, skin }; report.push(r);
       try { await ({ aad: caseAad, desks: caseDesks })[kase](page, r, skin); r.ok = true; } catch (e) { r.fail = e.message; await shot(page, `fail-${r.case}-${skin}`).catch(() => {}); } finally { r.errors = entry.errors; r.refused = entry.refused; await context.close(); }
     }
-  } finally { await browser.close(); fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 2)); console.log(JSON.stringify(report.map(r => ({ case: r.case, skin: r.skin, ok: r.ok, fail: r.fail, cropDiff: r.cropDiff, cropDiffExact: r.cropDiffExact, iconDiff: r.iconDiff, iconDiffExact: r.iconDiffExact, iconDiffHover: r.iconDiffHover, errors: r.errors })), null, 1)); }
+  } finally { await browser.close(); fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 2)); console.log(JSON.stringify(report.map(r => ({ case: r.case, skin: r.skin, ok: r.ok, fail: r.fail, iconDiffHover: r.iconDiffHover, errors: r.errors })), null, 1)); }
   for (const r of report) { assert.equal(r.fail, undefined, `${r.case} ${r.skin}: ${r.fail}`); assert.deepEqual(r.errors, [], 'no page errors'); }
 })().catch(e => { console.error(e); process.exit(1); });

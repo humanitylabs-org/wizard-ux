@@ -329,8 +329,10 @@
   }
   new MutationObserver(wire).observe(root, { attributes: true, attributeFilter: ['data-shell', 'data-layout', 'data-skin'] });
   try { window.WizCore?.panes?.subscribe?.(soon); } catch (_) {}
-  addEventListener('wizard:apps', soon);
+  // (the desktop and the view come up after this file: the app list arriving and the view's first layout wire it up, so a
+  // split kept from before a reload comes back once they are there)
+  addEventListener('wizard:apps', wire);
   addEventListener('wos:tweak-choice', soon);
-  addEventListener('resize', soon);   // (the window crossing the app bar's width: an AI chats side left without its app)
+  addEventListener('resize', wire);   // (the window crossing the app bar's width: an AI chats side left without its app)
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', wire, { once: true }); else wire();
 })();
