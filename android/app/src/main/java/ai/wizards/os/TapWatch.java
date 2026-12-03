@@ -12,10 +12,10 @@ import java.util.List;
  * James's shell froze for touch while its script kept running (it polled the box the whole time), so the check after a
  * tap (does the page run one line of script?) passed and nothing recovered it. The app puts a small watcher into the
  * main page (SCRIPT, installed by the app, so it works whatever shell version the box serves) that keeps the page's
- * recent trusted pointer-downs and judges each tap the page received: it went somewhere if anything on the page really
- * changed within half a second (a value written again the same is no change), or the click landed on plain visible
- * content (text, a background). A control, or a layer over the whole screen, that took the click and changed nothing
- * went nowhere. After each tap the app hands it the taps it delivered
+ * recent trusted pointer-downs and judges each tap the page received: it went nowhere only when nothing on the page
+ * really changed within half a second (a value written again the same is no change) and the click was taken from the
+ * owner: stopped before it reached what was tapped, or taken by an invisible element or by a whole-screen layer that
+ * is no control. A control that got its click (a cursor placed in a field, the tab already open) never counts. After each tap the app hands it the taps it delivered
  * itself (ask) and reads back (Answer) how many the page never received (an app's own frame, which has its own
  * document, never counts) and how many in a row went nowhere. ReachPolicy.deafPage decides; what was under each tap,
  * at the centre and in focus goes with the hang report, as element names only (tag, id, two classes), never content.
@@ -79,7 +79,7 @@ addEventListener('pointerup', function (e) {
 addEventListener('click', function (e) {
   var c = pend; if (!c || !e.isTrusted || c.target) return;
   var t = e.target, f = function () { c.reached = true; };
-  c.target = t;
+  c.target = t; c.m = W.mut; // what the click does counts, not a pressed look that came and went
   try {
     t.addEventListener('click', f, true); t.addEventListener('click', f, false);
     setTimeout(function () { t.removeEventListener('click', f, true); t.removeEventListener('click', f, false); }, 0);
@@ -88,11 +88,12 @@ addEventListener('click', function (e) {
 function judge(c) {
   if (pend === c) pend = null;
   var under = document.elementFromPoint(c.x, c.y);
-  // Went somewhere: the page really changed, or the tap was on plain content (text, a background: nothing to do there).
-  // A control or a layer over the whole screen that took the click and changed nothing went nowhere.
-  var t = c.reached ? c.target : null;
-  var ok = W.mut !== c.m || location.href !== c.href || !!(under && under.closest && under.closest(':disabled'))
-    || !!(t && !hidden(t) && !control(t) && !layer(t));
+  // Went nowhere only when nothing on the page changed AND the click was taken from the owner: stopped before it reached
+  // what was tapped, or taken by an invisible element, or by a layer over the whole screen that is no control. A control
+  // that got its click (placing the cursor in a field, the tab already open) is a working page, changed or not.
+  var t = c.target, changed = W.mut !== c.m || location.href !== c.href;
+  var taken = !!t && (!c.reached || hidden(t) || (layer(t) && !control(t)));
+  var ok = changed || !taken || !!(under && under.closest && under.closest(':disabled'));
   if (ok) { W.streak = 0; W.dead = []; return; }
   var now = performance.now();
   if (!W.streak || now - W.first > 20000) { W.streak = 0; W.dead = []; W.first = now; }
