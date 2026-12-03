@@ -85,6 +85,26 @@ test('the Inbox row keeps its ask and its background mark', () => {
   assert.equal(r.background, 'helper', 'still busy');
   assert.equal(r.needs, true);
   assert.equal(M.sessionRow(row('plain', { attention: ASK }), 'ready', facts).workingAsk, undefined, 'a plain Ready ask row is unchanged');
+  // A check stays green in Inbox (issue 2316): no amber ask line on its Ready row; its Working row keeps it as before.
+  assert.equal(M.sessionRow(helperCheck, 'ready', facts).workingAsk, undefined, 'check in Inbox: no amber ask line');
+  assert.equal(M.sessionRow(helperCheck, 'ready', facts).needs, false);
+  assert.deepEqual(JSON.parse(JSON.stringify(M.sessionRow(helperCheck, 'working', facts).workingAsk)), CHECK, 'a Working check row unchanged');
+});
+
+// Agent chat parity (AGENTS.md): the rule reads only the row's own status, helper and attention, so a routed agent's
+// thread (host-profile, container, restricted) is placed exactly like a main one.
+test('main and routed threads (host-profile, container, restricted) follow the same rule', () => {
+  for (const kind of ['main', 'host-profile', 'container', 'restricted']) {
+    const agent = kind === 'main' ? '' : `qa-${kind}`, r = s => ({ ...s, id: `${s.id}-${kind}`, agent, runtimeKind: kind });
+    const rows = [r(helperAsk), r(helperCheck), r(ownRun), r(helperFyi)];
+    const g = M.activityGroups(groupsOf(rows), { needs, unread, at }, { inbox: inboxFacts, place: placeFor(rows) });
+    assert.deepEqual(ids(g.ready), [`ask-${kind}`, `check-${kind}`], `${kind}: the asks are in Inbox`);
+    assert.deepEqual(ids(g.working), [], `${kind}: no Working fold`);
+    assert.equal(M.placeOf(r(ownRun), sent('own'), smart), 'sent', `${kind}: own turn running → Sent`);
+    assert.equal(M.placeOf(r(helperFyi), sent('fyi'), smart), 'sent', `${kind}: fyi with a helper → Sent`);
+    assert.equal(M.placeOf({ ...r(helperAsk), status: 'running' }, sent('ask'), smart), 'sent', `${kind}: answered → Sent`);
+    assert.equal(M.placeOf(r(helperAsk), sent('ask'), { needs, working }), 'inbox', `${kind}: Smart inbox off unchanged`);
+  }
 });
 
 test('Smart inbox off: nothing changes (a helper-running thread stays in Inbox › Working)', () => {

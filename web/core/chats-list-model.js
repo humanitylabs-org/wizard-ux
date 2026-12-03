@@ -138,8 +138,9 @@ function sessionRow(s, kind, { live, chats, pins } = {}) {
   return { id: s.id, title: sessionTitle(s), kind, at: kind === 'working' ? workingAt(s, live) : live.cardAt?.(s) || '',
     rank: state === 'failed' ? 1 : Number.isFinite(live.readyRank?.(s)) ? live.readyRank(s) : undefined,
     snoozed: !!s.deferred, unread: fresh, pinned: !!pins?.has(s.id),
-    // (issue 2320: an Inbox row whose helper still runs keeps its ask and background mark too)
-    ...((kind === 'working' || (kind === 'ready' && isListWorking(s))) && ['needs_you', 'check'].includes(s.attention?.state) && s.attention.ask ? { workingAsk: s.attention, background: s.background || '' } : {}),
+    // (issue 2320: an Inbox row whose helper still runs keeps its needs-you ask and background mark too; a check stays
+    // green there, never the amber ask line, issue 2316)
+    ...((kind === 'working' ? ['needs_you', 'check'].includes(s.attention?.state) : kind === 'ready' && isListWorking(s) && s.attention?.state === 'needs_you') && s.attention.ask ? { workingAsk: s.attention, background: s.background || '' } : {}),
     needs: s.status === 'waiting_for_approval' || s.attention?.state === 'needs_you', state,
     // its "# channel" while Channels is on (wizard-ux issue 1256: the AI apps sidebar's Activity rows)
     ...(chats.channelOf?.(s) ? { channel: chats.channelOf(s) } : {}),
