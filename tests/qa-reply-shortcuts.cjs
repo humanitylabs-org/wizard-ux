@@ -1,5 +1,5 @@
 'use strict';
-// wizard-ux issue 2186 in a real browser: with wizard/reply-shortcuts on, the text selection menu is two rows in one
+// wizard-ux issue 2186 in a real browser (on for everyone, no switch): the text selection menu is two rows in one
 // opaque panel. Top row: the tools (Copy, Share, Save, Look up, Select all) with no sideways overflow, Quote moved out.
 // Bottom row (only inside a thread with a reply box): Quote, the owner's shortcuts and +, scrolling sideways. A shortcut
 // quotes the selected words in the reply box with its line under them and never sends; Undo in the toast takes back
@@ -8,15 +8,13 @@
 // app picked in Settings among the installed apps that answer wizard.saved-text/1; with none, no Save.
 // Phone 360 and 412 (touch), desktop 1440 (mouse); Nebula and a light skin; main (Archimedes) and routed (host profile,
 // container, restricted) threads. Synthetic transport only: every write is answered here, nothing reaches a box.
-// QA_SWITCH=off: the same chat with the switch off (today's one-row menu with Quote, no shortcuts, no Save, Settings as
-// today). QA_CASES=phone360,phone412,desktop QA_SKINS=nebula,obsidian-light QA_OUT=<dir> keeps shots.
+// QA_CASES=phone360,phone412,desktop QA_SKINS=nebula,obsidian-light QA_OUT=<dir> keeps shots.
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
 const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const repo = path.resolve(__dirname, '..'), origin = 'https://reply-shortcuts.test', prefix = '/wizard-os-home/';
 const web = path.resolve(process.env.QA_WEB || path.join(repo, 'web')), out = process.env.QA_OUT || path.join(repo, 'reply-shortcuts-evidence');
-const ON = process.env.QA_SWITCH !== 'off';
 fs.mkdirSync(out, { recursive: true });
 const now = Date.now(), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms));
 const AGENTS = [{ id: 'hermes', label: 'Archimedes', harness: 'hermes', privacy: 'standard', is_default: true, status: 'running', appearance: { glyph: 'a', hue: 260 }, model: { provider: 'anthropic', model: 'claude-opus-4' } }];
@@ -62,7 +60,7 @@ async function device(browser, box, { shell, skin, entry, w, h }) {
     permissions: ['clipboard-read', 'clipboard-write'],
     ...(phone ? { userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' } : {}) });
   await context.routeWebSocket('**/*', ws => ws.close());
-  const mix = { 'wizard/desktop-chats': true, ...(ON ? { 'wizard/reply-shortcuts': true } : {}) };
+  const mix = { 'wizard/desktop-chats': true };
   await context.addInitScript(({ shell, mix, skin }) => {
     if (window !== top) return;
     if (!sessionStorage.getItem('qa-seeded')) {
@@ -176,26 +174,18 @@ const H = {
   try {
     for (const name of cases) for (const skin of skins) {
       const shell = name.startsWith('phone') ? 'phone' : 'desktop', w = shell === 'phone' ? Number(name.slice(5)) || 412 : 1440, h = shell === 'phone' ? 860 : 900;
-      const full = skin === skins[0], stem = `${ON ? 'on' : 'off'}-${name}-${skin}`, entry = { stem, errors: [], writes: [], got: {} }; report.push(entry);
+      const full = skin === skins[0], stem = `on-${name}-${skin}`, entry = { stem, errors: [], writes: [], got: {} }; report.push(entry);
       const box = makeBox();
       const { context, page, phone } = await device(browser, box, { shell, skin, entry, w, h });
       try {
         await H.openThread(page, phone, 'qa-m1');
         // Save shows once this device has asked the installed apps which take saved words (a few seconds after start).
-        if (ON) await page.waitForFunction(() => !!window.WosSelMenu.saveTarget(), null, { timeout: 15000 });
+        await page.waitForFunction(() => !!window.WosSelMenu.saveTarget(), null, { timeout: 15000 });
         await H.select(page, 'holds the 14th for us');
         let m = await H.menu(page); entry.got.menu = m;
         await page.screenshot({ path: path.join(out, `${stem}-menu.png`) });
         assert.ok(m.open, `${stem}: the menu opens over the selected words`);
         assert.ok(m.rect.l >= 0 && m.rect.r <= m.vw, `${stem}: the menu is on screen (${JSON.stringify(m.rect)} in ${m.vw})`);
-        if (!ON) {
-          assert.ok(!m.two && !m.chips.length, `${stem}: one row, no shortcuts`);
-          assert.ok(m.tools.includes('quote') && !m.tools.includes('save'), `${stem}: Quote in the row, no Save (${m.tools})`);
-          await H.settings(page, phone);
-          assert.equal(await page.locator('[data-selchips], [data-selsave]').count(), 0, `${stem}: Settings as today`);
-          await page.screenshot({ path: path.join(out, `${stem}-settings.png`) });
-          entry.ok = true; continue;
-        }
         // 1. Two rows in one opaque menu; the top row fits, the bottom row scrolls; Quote is the first pill.
         assert.ok(m.two, `${stem}: two rows`);
         assert.ok(m.opaque, `${stem}: fully opaque (${m.bg})`);
@@ -320,7 +310,7 @@ const H = {
       } finally { await context.close(); }
     }
     // With no installed app that takes saved words, Save is not in the menu.
-    if (ON) {
+    {
       const entry = { stem: 'on-no-saver', errors: [], writes: [], got: {} }; report.push(entry);
       const box = makeBox({ saver: false });
       const { context, page, phone } = await device(browser, box, { shell: 'phone', skin: skins[0], entry, w: 412, h: 860 });

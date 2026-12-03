@@ -17,7 +17,7 @@
  * want to read. It stays where it was dropped, clamped on screen, through scrolls and handle drags, until that
  * selection ends; the next selection places it above the words again. A press that moves under 6 px is still a tap.
  *
- * Reply shortcuts (issue 2186, switch wizard/reply-shortcuts, off by default): the menu becomes two rows in one opaque
+ * Reply shortcuts (issue 2186, on for everyone): the menu is two rows in one opaque
  * panel. The top row keeps the tools that act at once (plus Save); under a thin divider a sideways-scrolling row of
  * pills writes into this thread's reply box: Quote, then the owner's shortcuts, then +. A shortcut quotes the words
  * (> …) with its own line under them and never sends, so several can be stacked and sent once; the toast's Undo takes
@@ -42,7 +42,7 @@
     { id: 'search', label: 'Search', icon: '<circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/>', note: 'Wizard Search, with an AI overview' },
     { id: 'all', label: 'Select all', icon: '<path d="M4 7V4h3M17 4h3v3M20 17v3h-3M7 20H4v-3M8 9h8M8 12h8M8 15h5"/>', note: 'The whole message' },
   ];
-  // Reply shortcuts' Save (issue 2186): a tool only while its switch is on, right after Share.
+  // Reply shortcuts' Save (issue 2186): a tool right after Share.
   const SAVE_ITEM = { id: 'save', label: 'Save', icon: '<path d="M7 4h10v16l-5-3.5L7 20z"/>', note: 'The exact words and a link back, into the app chosen below' };
   const DEFAULT = ['copy', 'share', 'save', 'quote', 'lookup', 'search', 'all'];
   const KNOWN0 = ['copy', 'share', 'quote', 'search', 'all']; // the items a list saved before Look up existed was choosing from
@@ -66,14 +66,12 @@
     } catch (e) {}
     return DEFAULT.filter(id => shown.includes(id));
   }
-  // Known = the items this device's Settings offered, so Save (switch off: not offered) still starts on later.
+  // Known = the items this device's Settings offered, so an item added later (Save) still starts on.
   function setEnabled(list) { try { localStorage.setItem(KEY, JSON.stringify(list)); localStorage.setItem(KEY + '.known', JSON.stringify(items().map(i => i.id))); } catch (e) {} }
 
   /* ---- Reply shortcuts (issue 2186) ---- */
-  const RS = 'wizard/reply-shortcuts';
-  function rsOn() { try { return String(document.documentElement?.dataset?.tweaks || '').split(' ').includes(RS); } catch (e) { return false; } }
-  // The tools, in their order (Save sits after Share once the switch is on, Quote is a pill then).
-  function items() { return rsOn() ? [...ITEMS.slice(0, 2), SAVE_ITEM, ...ITEMS.slice(2)] : ITEMS; }
+  // The tools, in their order (Save sits after Share; in the menu Quote is the first pill of the second row).
+  function items() { return [...ITEMS.slice(0, 2), SAVE_ITEM, ...ITEMS.slice(2)]; }
   const order = ids => { const at = id => DEFAULT.indexOf(id); return ids.slice().sort((a, b) => at(a) - at(b)); };
   const CHIPS_KEY = 'wos.selmenu.chips.v1', SAVE_KEY = 'wos.selmenu.saveTo.v1', SAVERS_KEY = 'wos.selmenu.savers.v1';
   const DEFAULT_CHIPS = Object.freeze([
@@ -244,19 +242,18 @@
     tell(3); cur = c;
     if (window.WosLookup?.isOpen && !c.lk) return hide(); // the Look up popover owns the words; its Back brings this menu back
     const ids = enabled().filter(id => id !== 'quote' || c.wid).filter(id => id !== 'search' || (host()?.openSearch && host()?.canSearch?.())).filter(id => id !== 'lookup' || lookupOk(c)).filter(id => id !== 'save' || saveOk(c));
-    const two = rsOn(), tools = two ? order(ids.filter(id => id !== 'quote')) : ids;
+    const tools = order(ids.filter(id => id !== 'quote'));
     // The second row: only where Quote works (a thread with a reply box), Quote first when it is on, then the owner's list.
-    const pills = two && c.wid ? [...(ids.includes('quote') ? [{ id: 'quote', label: 'Quote', quote: true }] : []), ...chips()] : [];
+    const pills = c.wid ? [...(ids.includes('quote') ? [{ id: 'quote', label: 'Quote', quote: true }] : []), ...chips()] : [];
     if (!tools.length && !pills.length) return hide();
     const m = mount(), grip = `<span class="sm-grip" data-smgrip aria-label="Drag to move" title="Drag to move">${svg('<circle cx="9" cy="6" r="1.4"/><circle cx="15" cy="6" r="1.4"/><circle cx="9" cy="12" r="1.4"/><circle cx="15" cy="12" r="1.4"/><circle cx="9" cy="18" r="1.4"/><circle cx="15" cy="18" r="1.4"/>')}</span>`;
     const toolsHtml = ids => ''
       + ids.map(id => { const it = ITEMS.find(i => i.id === id) || SAVE_ITEM; return `<button type="button" role="menuitem" data-sm="${id}">${svg(it.icon)}<span>${esc(it.label)}</span></button>`; }).join('');
-    m.innerHTML = !two ? grip + toolsHtml(tools)
-      : `<div class="sm-top">${grip}${toolsHtml(tools)}</div>`
+    m.innerHTML = `<div class="sm-top">${grip}${toolsHtml(tools)}</div>`
         + (pills.length ? `<div class="sm-div" aria-hidden="true"></div><div class="sm-chips" role="group" aria-label="Reply shortcuts: write into your reply">${pills.map(p => p.quote
           ? `<button type="button" role="menuitem" class="sm-pill" data-sm="quote">Quote</button>`
           : `<button type="button" role="menuitem" class="sm-pill" data-smchip="${esc(p.id)}" title="${esc(p.text)}">${esc(p.label)}</button>`).join('')}<button type="button" role="menuitem" class="sm-pill sm-add" data-smadd aria-label="Add a reply shortcut" title="Add a reply shortcut">+</button></div>` : '');
-    m.hidden = false; m.classList.remove('on'); m.classList.toggle('two', two);
+    m.hidden = false; m.classList.remove('on'); m.classList.add('two');
     m.classList.toggle('tight', tools.length > 5); // six or seven items need the narrower buttons on a phone
     const row = m.querySelector('.sm-chips'); if (row) row.scrollLeft = 0;
     place(); requestAnimationFrame(() => m.classList.add('on'));
@@ -264,7 +261,7 @@
   // Save: words in a chat message of a thread that is not private or Incognito (privacy as Share: never out of a private
   // agent's chat), and an app to take them.
   function saveOk(c) {
-    if (!rsOn() || !c.wid || !c.block?.closest?.('.msg')) return false;
+    if (!c.wid || !c.block?.closest?.('.msg')) return false;
     try { const s = host()?.chats?.lookupScope?.(c.wid); if (!s || s.private) return false; } catch (e) { return false; }
     return !!saveTarget();
   }
@@ -337,7 +334,9 @@
   // After whatever is already in the box (a blank line between blocks), the caret left at the end, ready to type more.
   function addToReply(wid, block) {
     const C = host()?.chats, ta = taOf(wid);
-    if (!C?.insertText || !ta) { toast('!', 'Open the thread to quote', 1600); return false; }
+    if (!C?.insertText) { toast('!', 'Open the thread to quote', 1600); return false; }
+    // A thread whose reply box this page can't reach (an embedded chat view): its own insert places it, no Undo.
+    if (!ta) { const ok = !!C.insertText(wid, block); toast(ok ? '✓' : '!', ok ? 'Added to your reply' : 'Open the thread to quote', 1600); return ok; }
     const v = ta.value, sep = !v.trim() ? '' : v.endsWith('\n\n') ? '' : v.endsWith('\n') ? '\n' : '\n\n', text = sep + block;
     try { ta.setSelectionRange(v.length, v.length); } catch (e) {}
     const at = ta.value.length;
@@ -564,8 +563,7 @@
     const sub = own() ? 'Select words in a chat · choose what the menu offers' : n ? `Update the ${OS()} app (0.9.7) to use it` : `Works in the ${OS()} Android app`;
     const tools = `<div class="st-group" data-selmenu><h4>Text selection menu</h4><p class="st-note">${esc(sub)}</p>
       ${items().map(it => `<button class="st-row" data-smset="${it.id}"><span class="st-tx"><b>${esc(it.label)}</b><small>${esc(it.note)}</small></span><span class="sw ${on.includes(it.id) ? 'on' : ''}"><i></i></span></button>`).join('')}</div>`;
-    if (!rsOn()) { form = null; return tools; }
-    void findSavers(Date.now() - savedAt() > 60e3).then(found => { const g = document.querySelector('[data-selsave]'); if (g && g.dataset.n !== String(found.length)) g.outerHTML = saveHtml(); });
+    void findSavers(Date.now() - savedAt() > 60e3).then(found => { const g = document.querySelector?.('[data-selsave]'); if (g && g.dataset.n !== String(found.length)) g.outerHTML = saveHtml(); });
     return `<div data-selmenu-all>${tools}${chipsHtml()}${saveHtml()}</div>`;
   }
   function chipsHtml() {
@@ -596,7 +594,6 @@
       setEnabled(next); repaint(b);
       return true;
     }
-    if (!rsOn()) return false;
     const list = chips(), q = n => target.closest?.(`[${n}]`), at = id => list.findIndex(c => c.id === id);
     let x;
     if ((x = q('data-savepick'))) { setSaveTo(x.dataset.savepick); repaint(x); return true; }
@@ -635,7 +632,6 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bind); else bind();
   // Settings › Text selection menu is the add form's place; the list of apps that take saved words is asked a few seconds
   // after start too, so Save can show before Settings was ever opened on this device.
-  if (typeof setTimeout === 'function') setTimeout(() => { if (rsOn()) void findSavers(); }, 5000);
-  window.addEventListener?.('wos:experience', () => { if (rsOn()) void findSavers(); }); // after a switch is applied
+  if (typeof setTimeout === 'function' && globalThis.document) setTimeout(() => { void findSavers(); }, 5000);
   window.WosSelMenu = { back, html, act, ITEMS, enabled, setEnabled, show, hide, chips, undo, findSavers, saveTarget, DEFAULT_CHIPS, get state() { return { open: !!el && !el.hidden, items: el && !el.hidden ? [...el.querySelectorAll('[data-sm]')].map(b => b.dataset.sm) : [], text: cur?.text || '', own: own(), moved: pos ? { ...pos } : null, chips: el && !el.hidden ? [...el.querySelectorAll('.sm-chips .sm-pill')].map(b => b.dataset.smchip || (b.hasAttribute('data-smadd') ? '+' : b.dataset.sm)) : [] }; } };
 })();
