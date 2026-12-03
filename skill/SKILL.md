@@ -203,6 +203,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Now playing**: Bars on a playing app's icon; tap to pause. Desktop: Option+P.
 - **One quiet phone notification**: Android: no Ready line.
 - **One-tap Snooze · bottom of Ready**: Snooze parks a thread at the bottom of Ready.
+- **Open chat header like the Chats title bar**: Chat header like the list's.
 - **Preview apps your agent builds**: Agent-built apps preview beside their chat.
 - **Private first setup**: New installs start private with Tinfoil.
 - **Repair the agent's Wizard connection**: Failing app tools: `wizard link` restores the token.
