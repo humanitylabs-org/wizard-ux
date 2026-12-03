@@ -150,11 +150,15 @@ public class DeviceBridgeE2eTest {
      */
     /**
      * wizard-ux issue 2347 (reopened, on for everyone): in the real shell with App cards and widgets on, every Home card
-     * kind opens its target within 1 s and the next control responds; a shell that runs while it ignores taps is
-     * rebuilt by the app itself.
+     * kind opens its target within 1 s and the next control responds.
      */
-    @Test public void theRealShellsHomeCardsOpenAndADeafShellRecovers() throws Exception {
+    @Test public void theRealShellsHomeCardsOpenAtOnce() throws Exception {
         HomeCardTapScenario.run();
+    }
+
+    /** wizard-ux issue 2347 (reopened, on for everyone): a shell that runs while it ignores taps is rebuilt by the app. */
+    @Test public void theDeafShellIsRebuiltByTheApp() throws Exception {
+        HomeCardTapScenario.deafRun();
     }
 
     @Test public void theHungShellRecoversInSafeMode() throws Exception {

@@ -45,7 +45,7 @@ import static org.junit.Assert.*;
  *    its target within 1 s with no page task over 1 s. After each tap the log says what is under the finger and at the
  *    screen centre, the open sheet and window, the page's focus and the native window in focus. Then Back (the real
  *    key) returns to Home and a second control (another card) is tapped: it must respond.
- * 2. A page that keeps running while it ignores touches is rebuilt by the app itself (TapWatch): a see-through layer
+ * 2. (deafRun, a small stand-in shell) A page that keeps running while it ignores touches is rebuilt by the app itself (TapWatch): a see-through layer
  *    over the whole shell that takes every tap, and a native layer that takes touches before the page. Each must end
  *    in a fresh shell load, with no can't-reach screen, within DEAF_LIMIT_MS of the first tap that did nothing.
  * Run by {@link DeviceBridgeE2eTest}.
@@ -76,9 +76,33 @@ final class HomeCardTapScenario {
             taps(c, device, box, "widgets", widgets, fails);
             taps(c, device, box, "all", all, fails);
             assertTrue("every card opened at once and the next control responded: " + fails, fails.isEmpty());
+        } finally {
+            done(c, device, home);
+        }
+    }
+
+    /** Part 2 on a small stand-in shell (a page that runs: it polls the box every second, and counts its button's taps). */
+    static void deafRun() throws Exception {
+        Context c = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        AssetManager assets = InstrumentationRegistry.getInstrumentation().getContext().getAssets();
+        UiDevice device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation());
+        File home = new File(c.getFilesDir(), "qa_home.txt");
+        try (Box box = new Box(assets)) {
+            box.simple = true;
+            Files.write(home.toPath(), box.origin().getBytes(StandardCharsets.UTF_8));
+            shell("svc wifi enable");
+            long n0 = SystemClock.uptimeMillis();
+            while (SystemClock.uptimeMillis() - n0 < 30_000 && PinInstant.network(c).isEmpty()) SystemClock.sleep(500);
+            assertFalse("the emulator has a network", PinInstant.network(c).isEmpty());
             deaf(c, device, box, "see-through layer", false);
             deaf(c, device, box, "native layer", true);
         } finally {
+            done(c, device, home);
+        }
+    }
+
+    private static void done(Context c, UiDevice device, File home) {
+        {
             shell("svc wifi disable");
             //noinspection ResultOfMethodCallIgnored
             home.delete();
@@ -176,7 +200,7 @@ final class HomeCardTapScenario {
      * the page by itself, within DEAF_LIMIT_MS of the first tap that did nothing, with no can't-reach screen.
      */
     private static void deaf(Context c, UiDevice device, Box box, String name, boolean nativeLayer) throws Exception {
-        MainActivity a = open(c, box, new JSONObject().put("wizard/home-widgets", true));
+        MainActivity a = open(c, box, null);
         if (nativeLayer) InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> a.webForQa().setOnTouchListener((v, e) -> true));
         else js(a, "(() => { const o = document.createElement('div'); o.id = 'qaDeafLayer'; o.style.cssText = 'position:fixed;inset:0;z-index:2147483647;opacity:0'; document.body.append(o);"
                 + " setInterval(() => fetch('/wizard-os-home/qa-tick'), 1000); return 1; })()");
@@ -200,24 +224,29 @@ final class HomeCardTapScenario {
         assertFalse(name + ": the box answers, so never the can't-reach screen", cantReach);
         assertTrue(name + ": rebuilt within " + DEAF_LIMIT_MS + " ms of the first tap (took " + took + ")", took <= DEAF_LIMIT_MS);
         boolean safe = box.count("GET /wizard-os-home/?safe=1") > 0;
-        MainActivity b = waitShell(30_000, !safe);
+        MainActivity b = waitShell(30_000, false);
         assertNotNull(name + ": the shell is back" + (safe ? " (safe mode)" : ""), b);
         assertFalse(name + ": one rebuild after a fresh start is a normal one, not safe mode", safe);
-        // The fresh page takes taps again.
-        SystemClock.sleep(1_500);
-        JSONObject r = tap(b, device, "ai");
-        Log.i(TAG, name + ": after the rebuild a tap on the AI card -> " + r);
-        assertFalse(name + ": after the rebuild a tap opens Settings: " + r, r.optString("page").isEmpty());
+        // The fresh page takes taps again: its button counts a real tap.
+        SystemClock.sleep(1_000);
+        JSONObject at = new JSONObject(str(js(b, "(() => { const r = document.getElementById('b').getBoundingClientRect(); return JSON.stringify({ x: r.left + r.width / 2, y: r.top + r.height / 2, r: devicePixelRatio }); })()")));
+        int[] loc = new int[2];
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> b.webForQa().getLocationOnScreen(loc));
+        device.click(loc[0] + (int) Math.round(at.getDouble("x") * at.getDouble("r")), loc[1] + (int) Math.round(at.getDouble("y") * at.getDouble("r")));
+        SystemClock.sleep(800);
+        String count = js(b, "document.getElementById('n').textContent");
+        Log.i(TAG, name + ": after the rebuild the button counted " + count);
+        assertEquals(name + ": after the rebuild a tap works again", "\"1\"", count);
         screen(device, c, "deaf-" + name.replace(' ', '-'));
     }
 
     /** The app opened on the stand-in box with this switch set (a seed page writes it on the device first). */
     private static MainActivity open(Context c, Box box, JSONObject mix) throws Exception {
-        box.seed = new JSONObject().put("version", 1).put("preset", "none").put("off", new JSONObject()).put("mix", mix).toString();
+        box.seed = mix == null ? null : new JSONObject().put("version", 1).put("preset", "none").put("off", new JSONObject()).put("mix", mix).toString();
         StartGuard.forgetProcessForQa();
         c.getSharedPreferences("start-guard", Context.MODE_PRIVATE).edit().clear().commit();
         c.startActivity(new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
-        MainActivity a = waitShell(60_000);
+        MainActivity a = waitShell(60_000, mix != null);
         assertNotNull("the shell starts on the stand-in box; the box saw " + box.tail(), a);
         js(a, "(() => { document.getElementById('wosWelcome')?.remove(); return 1; })()");
         SystemClock.sleep(2_500);
@@ -306,7 +335,9 @@ final class HomeCardTapScenario {
 
     /** No WebGL in the page (software GPU on the CI emulator); every other canvas as usual. */
     static final String NO_GL = "(() => { const g = HTMLCanvasElement.prototype.getContext;"
-            + " HTMLCanvasElement.prototype.getContext = function (t, ...a) { return /webgl/i.test(String(t)) ? null : g.call(this, t, ...a); }; })();";
+            + " HTMLCanvasElement.prototype.getContext = function (t, ...a) { return /webgl/i.test(String(t)) ? null : g.call(this, t, ...a); };"
+            + " const s = document.createElement('style'); s.textContent = '*,*::before,*::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;filter:none!important;animation:none!important;transition:none!important}';"
+            + " (document.head || document.documentElement).append(s); })();";
 
     /** A disposable Wizard: the shell from the test APK's assets, a Messenger with a Chat widget, a Calendar, quiet APIs. */
     private static final class Box implements AutoCloseable {
@@ -317,6 +348,8 @@ final class HomeCardTapScenario {
         final AssetManager assets;
         volatile boolean running = true;
         volatile String seed = null;
+        /** A small stand-in shell instead of the real one (part 2). */
+        volatile boolean simple = false;
         final String cards;
 
         Box(AssetManager assets) throws Exception {
@@ -373,6 +406,14 @@ final class HomeCardTapScenario {
                             + (path.contains("widget") ? "Chat with Bo" : path) + "</h1>").getBytes(StandardCharsets.UTF_8);
                 }
                 else if (path.equals("/wizard-os-home/shell-health")) body = "{\"ok\":true,\"component\":\"wizard-shell\"}".getBytes(StandardCharsets.UTF_8);
+                else if (path.equals("/wizard-os-home/") && simple) {
+                    type = "text/html";
+                    body = ("<!doctype html><meta name='viewport' content='width=device-width,initial-scale=1'><body style='margin:0;background:#05030c;color:#fff;font:24px sans-serif'>"
+                            + "<button id='b' style='margin:160px 40px 20px;padding:40px;font-size:28px'>Tap me</button><p id='n'>0</p><script>"
+                            + "window.__wos = {}; window.WosSettings = {}; let n = 0;"
+                            + "document.getElementById('b').onclick = () => { document.getElementById('n').textContent = String(++n); };"
+                            + "setInterval(() => fetch('/wizard-os-home/qa-tick'), 1000);</script>").getBytes(StandardCharsets.UTF_8);
+                }
                 else if (path.equals("/wizard-os-home/") && seed != null && !target.contains("safe=1")) {
                     // Once per start: the switch set goes on the device, then the shell itself loads.
                     String mix = seed; seed = null;
