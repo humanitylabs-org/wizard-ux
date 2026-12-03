@@ -147,4 +147,11 @@ test('Save on a cold start: an empty app list is not cached, and the apps arrivi
   await tick(); await tick();
   assert.deepEqual(asked, ['/wizard-notes/api/saved-text']);
   assert.deepEqual(J(M.saveTarget()), { id: 'wizard-notes', name: 'Notes', base: '/wizard-notes/' });
+  // A stale cached registry (only Notes) was scanned first; the fresh one adds MindFeed: it is asked at once, not in 6 hours.
+  apps = [...apps, { id: 'mindfeed', name: 'MindFeed', source: 'apps.json', url: '/mindfeed/' }];
+  for (const f of listeners['wizard:apps'] || []) f();
+  await tick(); await tick();
+  assert.deepEqual(asked, ['/wizard-notes/api/saved-text', '/wizard-notes/api/saved-text', '/mindfeed/api/saved-text']);
+  assert.deepEqual(J(await M.findSavers()).map(x => x.id), ['wizard-notes', 'mindfeed']);
+  assert.equal(asked.length, 3, 'nothing new installed: the cached answer stands');
 });

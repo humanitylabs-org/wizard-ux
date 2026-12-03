@@ -126,10 +126,12 @@
   }
   function savers() { try { const v = JSON.parse(localStorage.getItem(SAVERS_KEY) || 'null'); return Array.isArray(v?.apps) ? v.apps.filter(x => x && APP_ID.test(x.id)) : []; } catch (e) { return []; } }
   const savedAt = () => { try { return JSON.parse(localStorage.getItem(SAVERS_KEY) || 'null')?.at || 0; } catch (e) { return 0; } };
+  // An installed app the last scan never asked (the registry grew after it, e.g. a stale cached list on start): ask again.
+  const unasked = () => { try { const v = JSON.parse(localStorage.getItem(SAVERS_KEY) || 'null'); if (!Array.isArray(v?.asked)) return !!v; const seen = new Set(v.asked); return boxApps().slice(0, 60).some(a => !seen.has(a.id)); } catch (e) { return false; } };
   let probing = null;
   function findSavers(force = false) {
     if (probing) return probing;
-    if (!force && Date.now() - savedAt() < 6 * 3600e3) return Promise.resolve(savers());
+    if (!force && Date.now() - savedAt() < 6 * 3600e3 && !unasked()) return Promise.resolve(savers());
     if (typeof window.fetch !== 'function') return Promise.resolve(savers());
     const list = boxApps().slice(0, 60);
     probing = Promise.all(list.map(async a => {
@@ -142,7 +144,7 @@
     })).then(found => {
       const apps = found.filter(Boolean);
       // An empty app list (not loaded yet on a cold start) is never cached: the probe runs again once the apps arrive.
-      if (list.length) try { localStorage.setItem(SAVERS_KEY, JSON.stringify({ at: Date.now(), apps })); } catch (e) {}
+      if (list.length) try { localStorage.setItem(SAVERS_KEY, JSON.stringify({ at: Date.now(), apps, asked: list.map(a => a.id) })); } catch (e) {}
       return apps;
     }).finally(() => { probing = null; });
     return probing;
@@ -634,6 +636,6 @@
   // after start too, so Save can show before Settings was ever opened on this device.
   if (typeof setTimeout === 'function' && globalThis.document) setTimeout(() => { void findSavers(); }, 5000);
   // The app list loaded (or changed) and this device has never asked it: ask now, so Save shows without waiting 6 hours.
-  window.addEventListener?.('wizard:apps', () => { if (!savedAt()) void findSavers(); });
+  window.addEventListener?.('wizard:apps', () => { if (!savedAt() || unasked()) void findSavers(); });
   window.WosSelMenu = { back, html, act, ITEMS, enabled, setEnabled, show, hide, chips, undo, findSavers, saveTarget, DEFAULT_CHIPS, get state() { return { open: !!el && !el.hidden, items: el && !el.hidden ? [...el.querySelectorAll('[data-sm]')].map(b => b.dataset.sm) : [], text: cur?.text || '', own: own(), moved: pos ? { ...pos } : null, chips: el && !el.hidden ? [...el.querySelectorAll('.sm-chips .sm-pill')].map(b => b.dataset.smchip || (b.hasAttribute('data-smadd') ? '+' : b.dataset.sm)) : [] }; } };
 })();
