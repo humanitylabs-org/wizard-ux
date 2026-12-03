@@ -1,12 +1,12 @@
 'use strict';
-// Orb in every app (wizard-ux issue 2273, switch wizard/app-chats, off by default). Real phone shell in headless
+// Orb in every app (wizard-ux issue 2273, on for everyone). Real phone shell in headless
 // Chromium (fake microphone) on synthetic routes only (never a live API); two made-up apps, "Calendar" and "Notes".
-// QA_STAGE=baseline only records what a tap on the orb in an app does today (switch off). The full run (default) checks,
-// in two skins at 390 px: a tap on the orb in an app sends a new chat tagged with that app (no background-task offer),
+// QA_STAGE=baseline only records, with no assertions, what a tap on the orb in an app does on the build under test, so
+// it also runs against a parent build (QA_WEB=<that build's web dir>; there the old switch is off: an untagged chat
+// offered as a background task, no chats button). The full run (default) checks, in two skins at 390 px: a tap on the orb in an app sends a new chat tagged with that app (no background-task offer),
 // the reply lists in that app's chat list, opened by the header button and by a swipe in from the right edge, a long
 // press routes a take to AI chats, AI chats' Inbox still lists the app's chat, the badge, the one-time tip, and the same
-// app opened from its own home-screen icon showing the orb bottom right clear of the app's own button. Switch off:
-// nothing new is drawn and a tap behaves as before.
+// app opened from its own home-screen icon showing the orb bottom right clear of the app's own button.
 // QA_OUT=<dir> saves screenshots; QA_SKINS=nebula,grove picks skins (the second also wears wizard/app-header); QA_WIDTH=412
 // for other phone widths; QA_WEB=<web dir> tries another build.
 const { chromium } = require('../tools/qa-playwright.cjs');
@@ -14,7 +14,7 @@ const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
 const fs = require('fs'), path = require('path'), assert = require('assert/strict');
 const web = path.resolve(process.env.QA_WEB || path.join(__dirname, '..', 'web')), out = process.env.QA_OUT || '';
 const STAGE = process.env.QA_STAGE || 'full';
-const ORIGIN = 'https://app-orb-2273.test', SWITCH = 'wizard/app-chats', PREFIX = '/wizard-os-home/';
+const ORIGIN = 'https://app-orb-2273.test', PREFIX = '/wizard-os-home/';
 const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/json' };
 const CAL = { id: 'qa-calendar', name: 'Calendar', url: '/qa-calendar/' }, NOTES = { id: 'qa-notes', name: 'Notes', url: '/qa-notes/' };
 const APPS = [CAL, NOTES].map(a => ({ ...a, kind: 'app', source: 'apps.json' }));
@@ -34,17 +34,17 @@ const BASE = [row('qa-chat-1', 'Weekend plans', now - 20 * 6e4, 'A walk by the r
 const AGENTS = [{ id: 'hermes', label: 'Archimedes', harness: 'hermes', privacy: 'standard', is_default: true, status: 'running', appearance: { glyph: 'a', hue: 260 }, model: { provider: 'openai-codex', model: 'synthetic-hotkeys' } }];
 for (const [id, label] of [['host', 'Host ops'], ['container', 'Box'], ['restricted', 'Locked']]) AGENTS.push({ id, label, harness: 'hermes', privacy: 'standard', status: 'running', appearance: { glyph: id[0], hue: 120 }, model: { provider: 'openai-codex', model: 'synthetic-hotkeys' } });
 
-async function context(b, { skin, on, entry, phone = true, extra = [] }) {
+async function context(b, { skin, entry, phone = true, extra = [] }) {
   const ctx = await b.newContext({ viewport: { width: +(process.env.QA_WIDTH || 390), height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2, serviceWorkers: 'block', permissions: ['microphone'],
     userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' });
   await ctx.routeWebSocket('**/*', w => w.close());
-  await ctx.addInitScript(([skin, on, SWITCH, extra]) => {
+  await ctx.addInitScript(([skin, extra]) => {
     if (window !== top) return;
     if (sessionStorage.getItem('qaBoot')) return; sessionStorage.setItem('qaBoot', '1');
-    const mix = on ? Object.fromEntries([SWITCH, ...extra].map(id => [id, true])) : {};
+    const mix = Object.fromEntries(extra.map(id => [id, true]));
     for (const [k, v] of Object.entries({ 'wux.shell': 'phone', 'wos.shell': 'phone', 'wos.skin': skin, 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.tour.done': '1', 'wos.welcome.v1': 'done',
       'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix }), 'wos.tweaks.expect': JSON.stringify(Object.keys(mix)) })) localStorage.setItem(k, v);
-  }, [skin, on, SWITCH, extra]);
+  }, [skin, extra]);
   await ctx.route('**/*', async r => {
     const q = r.request(), u = new URL(q.url()), method = q.method(), p = u.pathname;
     if (u.origin !== ORIGIN) return r.abort();
@@ -124,12 +124,12 @@ async function orbTake(p, entry) {
 async function baseline(b) {
   for (const skin of (process.env.QA_SKINS || 'nebula').split(',')) {
     const entry = { writes: [], routes: [], created: [], runs: [], rows: BASE.slice(), routed: {} };
-    const ctx = await context(b, { skin, on: false, entry });
+    const ctx = await context(b, { skin, entry });
     const { p, errors } = await shellPage(ctx);
     await openApp(p, CAL); await shot(p, `baseline-${skin}-app`);
     const head = await p.evaluate(() => [...document.querySelectorAll('.win.app-frame > .wbar [data-wact], .win.app-frame > .wbar [data-tool]')].map(b => b.dataset.wact || b.dataset.tool));
     await orbTake(p, entry); await shot(p, `baseline-${skin}-after-tap`);
-    console.log(JSON.stringify({ skin, headerButtons: head, routes: entry.routes.map(r => ({ accept_dump: r.accept_dump, text: r.text })), created: entry.created.map(c => c.id), runs: entry.runs.length, errors }, null, 1));
+    console.log(JSON.stringify({ skin, headerButtons: head, routes: entry.routes.map(r => ({ accept_dump: r.accept_dump, text: r.text })), created: entry.created.map(c => c.id), tags: Object.keys(await tags(p)).length, runs: entry.runs.length, errors }, null, 1));
     await ctx.close();
   }
 }
@@ -152,7 +152,7 @@ async function full(b) {
     const entry = { writes: [], routes: [], created: [], runs: [], rows: BASE.slice(), routed: {} };
     // The second skin also wears the one app header (wizard/app-header, wizard-os#1205), whose rightmost slot this button takes.
     const extra = skin === 'nebula' ? [] : ['wizard/app-header']; r.extra = extra;
-    const ctx = await context(b, { skin, on: true, entry, extra });
+    const ctx = await context(b, { skin, entry, extra });
     const { p, errors } = await shellPage(ctx);
     // 7. First open of an app: the one-line tip for the swipe, once.
     await openApp(p, CAL);
@@ -280,8 +280,8 @@ async function full(b) {
     await ctx.close();
     // 6. Calendar opened from its own home-screen icon: the orb bottom right, clear of the app's own button.
     const e2 = { writes: [], routes: [], created: [], runs: [], rows: entry.rows.slice(), routed: {} };
-    const ctx2 = await context(b, { skin, on: true, entry: e2, extra });
-    await ctx2.addInitScript(ids => { if (window === top) localStorage.setItem('wos.tweaks.expect', JSON.stringify(ids)); }, [SWITCH, ...extra]);
+    const ctx2 = await context(b, { skin, entry: e2, extra });
+    await ctx2.addInitScript(ids => { if (window === top) localStorage.setItem('wos.tweaks.expect', JSON.stringify(ids)); }, extra);
     const q = await ctx2.newPage(), errs = []; q.on('pageerror', e => errs.push(String(e)));
     await q.goto(`${ORIGIN}${PREFIX}index.html?app-session=${CAL.id}`, { waitUntil: 'commit' });
     await q.locator('#singleApp iframe.appframe').first().waitFor({ timeout: 30000 });
@@ -309,29 +309,8 @@ async function full(b) {
     assert.deepEqual(errs, [], `${skin}: standalone, no page errors`);
     await ctx2.close();
   }
-  // Switch off: nothing new is drawn and a tap in an app behaves as before (offered as a background task, no tag).
-  const e3 = { writes: [], routes: [], created: [], runs: [], rows: BASE.slice(), routed: {} };
-  const ctx3 = await context(b, { skin: 'nebula', on: false, entry: e3 });
-  const { p: p3, errors: err3 } = await shellPage(ctx3);
-  await openApp(p3, CAL);
-  report.off = { button: !!(await rect(p3, '[data-wact="appchats"]')), edge: await p3.evaluate(() => !!document.querySelector('[data-app-chats-edge]')), tip: await p3.evaluate(() => !!document.querySelector('.wapp-chats-tip')) };
-  await shot(p3, 'off-calendar');
-  await orbTake(p3, e3);
-  report.off.acceptDump = e3.routes.some(x => x.accept_dump === true); report.off.tags = Object.keys(await tags(p3)).length;
-  assert.deepEqual(report.off, { button: false, edge: false, tip: false, acceptDump: true, tags: 0 }, 'switch off: as before');
-  assert.deepEqual(err3, []);
-  await ctx3.close();
-  const e4 = { writes: [], routes: [], created: [], runs: [], rows: BASE.slice(), routed: {} };
-  const ctx4 = await context(b, { skin: 'nebula', on: false, entry: e4 });
-  const q4 = await ctx4.newPage();
-  await q4.goto(`${ORIGIN}${PREFIX}index.html?app-session=${CAL.id}`, { waitUntil: 'commit' });
-  await q4.locator('#singleApp iframe.appframe').first().waitFor({ timeout: 30000 }); await nap(3000);
-  report.off.standaloneOrb = await q4.evaluate(() => !!document.querySelector('.wapp-orb'));
-  assert.equal(report.off.standaloneOrb, false, 'switch off: no orb on a home-screen app');
-  await shot(q4, 'off-standalone');
-  await ctx4.close();
   console.log(JSON.stringify(report, null, 1));
-  console.log('ok: orb in every app (wizard/app-chats)');
+  console.log('ok: orb in every app (issue 2273)');
 }
 (async () => {
   if (out) fs.mkdirSync(out, { recursive: true });

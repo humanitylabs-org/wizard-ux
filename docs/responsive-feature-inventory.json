@@ -905,7 +905,7 @@
       "loadedBy": [
         "phone"
       ],
-      "note": "Orb in every app (wizard-ux issue 2273, switch wizard/app-chats): each phone app's own chats, its header button, right-edge panel and long-press targets; loaded by index.html (and the home-screen app page), attached by app-agentorb.js and single-app-session.js."
+      "note": "Orb in every app (wizard-ux issue 2273, on for everyone): each phone app's own chats, its header button, right-edge panel and long-press targets; loaded by index.html (and the home-screen app page), attached by app-agentorb.js and single-app-session.js."
     },
     "core/orb-switcher.js": {
       "loadedBy": [
