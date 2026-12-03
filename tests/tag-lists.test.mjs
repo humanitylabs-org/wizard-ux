@@ -61,11 +61,21 @@ test('a routed agent\'s tag lists only that agent\'s chats (host-profile, contai
   const api = part();
   for (const [sp, id] of [['ops', 'host1'], ['boxed', 'box1'], ['locked', 'lock1']]) {
     const c = SPACES[sp], html = api.tagRowsBody({ id: 'w' }, { id: c.id, name: c.name, agent: c.agent }, ROWS());
-    assert.deepEqual(rowsOf(html).map(r => [r.id, r.word]), [[id, 'Sent']], `${c.agent}'s ${sp}`);
+    assert.deepEqual(rowsOf(html).map(r => [r.id, r.word]), [[id, 'Inbox']], `${c.agent}'s ${sp}: in that agent's own list (no Sent there)`);
   }
   // A host-profile chat tagged with the main agent's Trip id is still not in the main Trip (agent parity).
   const trip = rowsOf(api.tagRowsBody({ id: 'w' }, { id: 'trip', name: '✈️ Trip', agent: 'hermes' }, ROWS())).map(r => r.id);
   assert.ok(!trip.includes('hostTrip'), 'a routed agent\'s row never joins the main tag');
+});
+
+test('a routed agent\'s chat is in its own list: Inbox, also while Working and outside the main Inbox; archived is Archived', () => {
+  const api = part({ inbox: ['inb'] });
+  for (const agent of ['host-ops', 'box', 'locked']) {
+    assert.equal(api.ibPlaceWord(row('r-' + agent, 1, { agent, status: 'running' }), new Set(['inb'])), 'Inbox', agent + ' working');
+    assert.equal(api.ibPlaceWord(row('d-' + agent, 1, { agent }), new Set()), 'Inbox', agent + ' done');
+    assert.equal(api.ibPlaceWord(row('a-' + agent, 1, { agent, archived: true }), new Set()), 'Archived', agent + ' archived');
+  }
+  assert.equal(api.ibPlaceWord(row('m', 1), new Set()), 'Sent', 'the main agent keeps its Inbox / Sent split');
 });
 
 test('the place word follows the Inbox rule, archive first', () => {

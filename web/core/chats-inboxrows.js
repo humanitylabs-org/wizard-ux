@@ -396,6 +396,9 @@ window.WizCore.chatsParts.inboxrows = function ({ actMark, actNeeds, actUnread, 
   function ibPlaceWord(s, ids) {
     if (!s) return '';
     if (s.archived) return 'Archived';
+    // A routed agent's chat (host-profile, container, restricted): only the main agent's list splits Inbox and Sent (the
+    // Sent log is the main agent's sends), so a chat a routed agent holds, Working or done, is in its list: Inbox.
+    try { const a = typeof rowAgent === 'function' ? rowAgent(s) : ''; if (a && a !== (AGS?.()?.defaultId?.() || 'hermes')) return 'Inbox'; } catch (_) {}
     if (ids?.has?.(s.id)) return 'Inbox';
     try { if (window.WizChatsListModel?.deferred?.(s)) return 'Inbox'; } catch (_) {}
     return 'Sent';
