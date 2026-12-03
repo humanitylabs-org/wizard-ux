@@ -394,10 +394,6 @@
       "help": "One open at a time; Done opens the next.",
       "where": "Settings › Try new features › Alerts as equal cards"
     },
-    "wizard/attention-votes": {
-      "help": "A vote, not an action.",
-      "where": "Settings › Try new features › Didn't need me tap"
-    },
     "wizard/message-menu": {
       "help": "Hold a message: Copy, Share, Reply.",
       "where": "Settings › Try new features › Message menu on long-press"
@@ -772,6 +768,7 @@
     "Why would I want private AI?": "Claude and ChatGPT keep what you send on their servers; private AI runs in sealed hardware (Tinfoil) that nobody else, not even us, can see into. Settings › Privacy › Why it matters."
   },
   "retired": {
+    "Didn't need me tap": "on for everyone: a vote chip under a chat's last reply.",
     "One menu on the bar": "on for everyone: Messenger, Apps and AI chats share one menu.",
     "Menu points at its slot": "on for everyone.",
     "Load apps when their desk is shown": "on for everyone.",

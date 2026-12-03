@@ -146,7 +146,7 @@ test('Smart inbox: check is not Needs you (no amber dot); needs_you, approval an
 test('a record whose thread is voted Didn\'t need me leaves Inbox for Sent until the vote goes', () => {
   const threads = { v1: { id: 'v1', hidden: true }, v2: { id: 'v2', hidden: true } }, records = [rec('a', 'v1'), rec('b', 'v2')];
   const votes = { v1: 'sent' };
-  const p = part({ tweaks: 'wizard/smart-inbox wizard/attention-votes', records, threads });
+  const p = part({ tweaks: 'wizard/smart-inbox', records, threads });
   p.ctx.WizCore.attentionVotes = { placeVote: s => votes[s.id] || '' };
   const before = JSON.stringify(records);
   assert.deepEqual(drawn(p.api, p.ctx), { ids: [RID('b')], extra: 1 }, 'out of the rows and the count');
@@ -163,12 +163,12 @@ test('a record whose thread is voted Didn\'t need me leaves Inbox for Sent until
   assert.deepEqual(J(p.ctx.WizCore.inboxRowsFacts().sentRecs([])), [], 'nothing in Sent');
   // A routed agent's task (host-profile, container, restricted helper): its list has no Sent, so it stays put.
   for (const [agent, profile] of [['host-ops', 'host'], ['box', 'container'], ['locked', 'restricted']]) {
-    const routed = [rec('c', 'v3', { agent, profile })], q = part({ tweaks: 'wizard/smart-inbox wizard/attention-votes', records: routed, threads: { v3: { id: 'v3', hidden: true } } });
+    const routed = [rec('c', 'v3', { agent, profile })], q = part({ tweaks: 'wizard/smart-inbox', records: routed, threads: { v3: { id: 'v3', hidden: true } } });
     q.ctx.WizCore.attentionVotes = { placeVote: () => 'sent' };
     assert.deepEqual(drawn(q.api, q.ctx), { ids: [RID('c')], extra: 1 }, `${profile} agent's task stays in its Inbox`);
     assert.deepEqual(J(q.ctx.WizCore.inboxRowsFacts().sentRecs([])), [], `${profile}: not moved`);
   }
-  // Without the vote part (switch off) nothing changes.
+  // Without the vote part nothing changes.
   const off = part({ tweaks: 'wizard/smart-inbox', records, threads });
   assert.deepEqual(drawn(off.api, off.ctx).ids.sort(), [RID('a'), RID('b')]);
 });

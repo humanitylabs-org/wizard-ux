@@ -194,7 +194,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Check for updates**: Looks for a WizardOS update now.
 - **Choose what buzzes your phone**: Per source.
 - **Desktop keys refresh**: ⌥ keys on chat columns.
-- **Didn't need me tap**: A vote, not an action.
 - **Dock position and pinned chats**: Desktop: dock edge, pinned chats. Where: Settings › Appearance › Dock position.
 - **Full screen with a visible Exit**: Phone.
 - **Hide the bottom bar in an open chat**: Chat fills the phone.
@@ -238,6 +237,7 @@ Switches that are ordinary settings or views, not tester switches:
 - **Open the holding app**: Update banner opens it. Where: Settings › Try new features › Open the holding app.
 
 No longer switches (owners and old chats may still name them):
+- **Didn't need me tap**: on for everyone: a vote chip under a chat's last reply.
 - **One menu on the bar**: on for everyone: Messenger, Apps and AI chats share one menu.
 - **Menu points at its slot**: on for everyone.
 - **Load apps when their desk is shown**: on for everyone.

@@ -346,7 +346,7 @@ function sentNoAnswer(r) {
   return !t || TAPS.test(t) || ackOnly(t);
 }
 const reminderSet = r => r?.route === 'reminder' || r?.wouldRoute === 'reminder' || REMIND.test(String(r?.text || ''));
-/* Attention votes move the thread (wizard-ux issue 2182, switch wizard/attention-votes): vote(s) is where the owner's
+/* Attention votes move the thread (wizard-ux issue 2182, on for everyone): vote(s) is where the owner's
  * vote on the thread's last agent reply puts it ('inbox' / 'sent', '' for none). It wins over the rest of the rule
  * (needs you, check, answers to his words); a failed run, an approval or a run going are news after the vote. */
 function smartPlace(s, rows, { needs, working, pinned = () => false, vote = () => '' }) {
