@@ -756,7 +756,7 @@ public class EverywhereService extends Service implements EverywhereOutbox.Liste
         else Log.i(TAG, line);
         long loading = android.os.SystemClock.uptimeMillis() - pageBuiltAt;
         switch (EverywherePolicy.guard(ready, drawn, loading, nudged)) {
-            case OK: rebuildsInARow = 0; return;
+            case OK: rebuildsInARow = 0; nudged = false; return; // each later no-frame episode gets its own nudge
             case WAIT: watchDraw(why); return; // still loading (issue 2351): its own load finishing checks it again too
             case NUDGE:
                 nudged = true;
