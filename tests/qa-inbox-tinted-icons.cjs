@@ -1,7 +1,7 @@
 'use strict';
-// Tinted tag icons in Chats (wizard-ux issue 2324, switch wizard/inbox-tinted-icons, off by default; variant C of Jan's
+// Tinted tag icons in Chats (wizard-ux issue 2324, on for everyone since James's yes, 3 Dec 2026; variant C of Jan's
 // board) in a real browser, disposable synthetic box only. Phone 390x844 (QA_W x QA_H; Android) on Nebula, the Light skin and Grove,
-// plus the desktop AI apps sidebar on Nebula. With the switch on (QA_SWITCH=on, the default):
+// plus the desktop AI apps sidebar on Nebula. With nothing turned on:
 //   1. a 📅 Daily row shows a calendar outline in a faint tinted circle, its sender line "Daily" in the same colour;
 //      🚀 WizardOS Launch a rocket in another colour; two Daily chats have the identical colour; ⚠️ Alerts is the skin's
 //      danger colour; 🦄 Ideas (no icon for 🦄) keeps 🦄 on its tinted wash;
@@ -10,9 +10,8 @@
 //      agent's (Claude's) tagged chat in the same Inbox gets the same icon and colour as the main agent's;
 //   4. an alert from the agent shows a bell in the tinted circle and no second bell before the name; an app's alert
 //      keeps the app's sigil;
-//   5. the sender-line colour reads on the skin (contrast >= 3:1 against the row) and follows a live skin change;
-//   6. flipping the switch off repaints to today's rows at once.
-// QA_SWITCH=off: every row is exactly today's (the tag emoji on the plain circle, the accent sender line, the bell).
+//   5. the sender-line colour reads on the skin (contrast >= 3:1 against the row) and follows a live skin change.
+// QA_STAGE=baseline (QA_WEB=<origin/main's web>): the same walk and shots with no assertions, for the before/after.
 // Shots and report.json go to QA_OUT.
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
@@ -20,7 +19,7 @@ const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const repo = path.resolve(__dirname, '..'), origin = process.env.QA_ORIGIN || 'https://inbox-tinted-icons-2324.test', prefix = '/wizard-os-home/';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'inbox-tinted-icons-evidence');
-const ID = 'wizard/inbox-tinted-icons', SW = (process.env.QA_SWITCH || 'on') !== 'off';
+const SW = process.env.QA_STAGE !== 'baseline';
 const SKINS = (process.env.QA_SKINS || 'nebula,obsidian-light,grove').split(',').filter(Boolean);
 const ALSO = (process.env.QA_ALSO || '').split(',').filter(Boolean);
 const DESKTOP = process.env.QA_DESKTOP !== '0', VW = Number(process.env.QA_W || 390), VH = Number(process.env.QA_H || 844);
@@ -54,7 +53,7 @@ const NOTES = () => [
   { id: 'qa-n-agent', title: 'App updates need a look', message: 'Two apps have updates waiting for your OK.', time: sec - 25 * 60, source: 'agent', priority: 3, read: false, archived: false },
   { id: 'qa-n-mail', title: 'wizard-mail keeps crashing', message: 'wizard-mail keeps restarting.', time: sec - 30 * 60, source: 'agent', tags: ['app:wizard-mail'], from: 'wizard-mail', fromName: 'Mail', priority: 3, read: false, archived: false },
 ];
-const report = { origin, web, switch: SW ? 'on' : 'off', also: ALSO, cases: [] };
+const report = { origin, web, stage: SW ? 'candidate' : 'baseline', also: ALSO, cases: [] };
 
 // Every visible row of the visible list as a person sees it: icon, colours, sender line.
 const ROWS_JS = () => {
@@ -92,7 +91,7 @@ async function boot(browser, skin, desktop, entry) {
   const context = await browser.newContext(desktop ? { viewport: { width: 1440, height: 900 }, serviceWorkers: 'block' }
     : { viewport: { width: VW, height: VH }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, serviceWorkers: 'block', userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' });
   await context.routeWebSocket('**/*', w => w.close());
-  const mix = { ...(SW ? { [ID]: true } : {}), ...Object.fromEntries(ALSO.map(t => [t, true])) };
+  const mix = Object.fromEntries(ALSO.map(t => [t, true]));
   await context.addInitScript(({ skin, mix, desktop }) => {
     if (window !== top || sessionStorage.getItem('qaBoot')) return; sessionStorage.setItem('qaBoot', '1');
     for (const [k, v] of Object.entries({ 'wos.shell': desktop ? 'desktop' : 'phone', 'wux.shell': desktop ? 'desktop' : 'phone', 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.tour.done': '1', 'wos.welcome.v1': 'done', 'wos.voiceTipSeen': 'true', 'wos.skin': skin,
@@ -184,7 +183,7 @@ function checkOn(R, where, A) {
     for (const skin of SKINS) {
       const entry = { stem: `phone-${skin}`, errors: [], steps: {} }; report.cases.push(entry);
       const { context, page } = await boot(browser, skin, false, entry);
-      const shot = async name => { await page.evaluate(() => document.fonts.ready); await nap(250); await page.screenshot({ path: path.join(out, `${SW ? 'on' : 'off'}-${skin}-${name}.png`) }); };
+      const shot = async name => { await page.evaluate(() => document.fonts.ready); await nap(250); await page.screenshot({ path: path.join(out, `${SW ? 'candidate' : 'baseline'}-${skin}-${name}.png`) }); };
       try {
         const A = assert, S = entry.steps, rows = () => page.evaluate(ROWS_JS);
         const curView = () => page.evaluate(() => window.WizCore.chatsSwitcher?.view?.() || '');
@@ -202,27 +201,23 @@ function checkOn(R, where, A) {
           const na = inb['n:qa-n-agent'], nm = inb['n:qa-n-mail'];
           A.ok(na && na.icon === 'bell' && !na.bell && na.iconColor === na.fromColor, 'an agent alert: bell in the circle, no second bell ' + JSON.stringify(na));
           A.ok(nm && nm.appSig && nm.bell && !nm.icon, 'an app alert keeps its sigil and its bell ' + JSON.stringify(nm));
-        } else {
-          for (const k of ['qa-d1', 'qa-launch', 'qa-alert', 'qa-idea']) A.ok(inb[k] && !inb[k].icon && !/\bch-ti\b/.test(inb[k].cls) && inb[k].fromColor === S.inbox.accent, `off: ${k} is today's row ` + JSON.stringify(inb[k]));
-          A.equal(inb['qa-d1'].avText, '📅'); A.ok(inb['n:qa-n-agent']?.bell, 'off: the agent alert keeps its small bell');
-          A.equal(await page.evaluate(() => document.querySelectorAll('.ch-ti, .ch-ib-ti, svg.ch-ti-ic').length), 0, 'off: no new markup anywhere');
         }
         // 2. Sent, Archived and the tag's list: the same rows.
         await view('sent'); await nap(800); S.sent = await rows(); await shot('sent');
         await view('archived'); await nap(800); S.arch = await rows(); await shot('archived');
         await view('#launch'); await nap(1000); S.tag = await rows(); await shot('tag-launch');
-        const same = (a, b, what) => { A.ok(a && b, what + ' drawn'); for (const k of ['icon', 'iconColor', 'avBg', 'avText', 'fromColor', 'avW']) A.equal(a[k], b[k], `${what}: ${k}`); };
+        const same = (a, b, what) => { if (!SW) return; A.ok(a && b, what + ' drawn'); for (const k of ['icon', 'iconColor', 'avBg', 'avText', 'fromColor', 'avW']) A.equal(a[k], b[k], `${what}: ${k}`); };
         same(S.sent.rows['qa-sent'] || S.sent.rows['s:qa-sent'], S.tag.rows['qa-sent'], `${skin}: Sent's launch row = the tag list's`);
         same(S.arch.rows['qa-old'], inb['qa-launch'], `${skin}: Archived's launch row = Inbox's launch row`);
         same(S.tag.rows['qa-launch'], inb['qa-launch'], `${skin}: the tag list's row = Inbox's`);
-        A.equal(S.tag.rows['qa-launch'].place, 'Inbox');
+        if (SW) A.equal(S.tag.rows['qa-launch'].place, 'Inbox');
         // Agent parity (main vs routed): the routed agent's chats are rows of the same Inbox; its own 📅 Daily tag draws
         // the same calendar in the same colour, its untagged chat keeps its own avatar.
         const rd = inb['qa-claude-d'], rp = inb['qa-claude-plain'];
         if (SW) {
           A.ok(rd && rd.icon === 'calendar' && rd.from === 'Daily' && rd.fromColor === inb['qa-d1'].fromColor && rd.avBg === inb['qa-d1'].avBg, 'routed: its Daily row has the main agent\'s calendar and colour ' + JSON.stringify(rd));
-          A.ok(rp && !rp.icon && !/\bch-ti\b/.test(rp.cls), 'routed: an untagged chat keeps its own avatar ' + JSON.stringify(rp));
-        } else A.ok(rd && !rd.icon && rd.avText === '📅' && !/\bch-ti\b/.test(rd.cls), 'off: the routed row is today\'s ' + JSON.stringify(rd));
+          A.ok(rp && (ALSO.includes('wizard/chat-avatars') || !rp.icon) && !/\bch-ti\b/.test(rp.cls), 'routed: an untagged chat keeps its own avatar (with chat-avatars: its subject disc) ' + JSON.stringify(rp));
+        }
         // 5. A live skin change: the colours follow (the light skin darkens the ink, the dark one doesn't).
         const other = skin === 'obsidian-light' ? 'nebula' : 'obsidian-light';
         await view('inbox'); await nap(500);
@@ -230,11 +225,6 @@ function checkOn(R, where, A) {
         S.live = await rows(); await shot('inbox-live-' + other);
         if (SW) { checkOn(S.live, `${skin}→${other} live`, A); A.notEqual(S.live.rows['qa-d1'].fromColor === inb['qa-d1'].fromColor && S.live.rows['qa-d1'].rowBg === inb['qa-d1'].rowBg, true, 'the row repainted for the new skin'); }
         await page.evaluate(id => WosSkin.set(id), skin).catch(() => {}); await nap(900);
-        // 6. Flip the switch live (Try new features / the Tracker's Try it): repainted at once.
-        await page.evaluate(id => window.WosExperience.toggle(id), ID); await nap(1500);
-        S.flipped = await rows();
-        const f = S.flipped.rows['qa-d1'];
-        A.ok(SW ? !f.icon && f.avText === '📅' && f.fromColor === S.flipped.accent : f.icon === 'calendar', 'flipping the switch repaints the list at once ' + JSON.stringify(f));
         A.equal(entry.errors.length, 0, 'browser errors: ' + entry.errors.join('; '));
         entry.pass = true;
       } catch (e) { entry.failure = e.stack; await page.screenshot({ path: path.join(out, entry.stem + '-failure.png') }).catch(() => {}); }
@@ -247,9 +237,8 @@ function checkOn(R, where, A) {
         await page.waitForFunction(() => document.querySelector('[data-chopen="qa-d1"] .ch-ib-av'), null, { timeout: 20000 }); await nap(1000);
         await page.mouse.move(900, 450); await nap(800); // (off the app rail: hovering it unfolds the names over the list)
         entry.steps.side = await page.evaluate(ROWS_JS);
-        await page.screenshot({ path: path.join(out, `${SW ? 'on' : 'off'}-desktop-ai-apps.png`) });
+        await page.screenshot({ path: path.join(out, `${SW ? 'candidate' : 'baseline'}-desktop-ai-apps.png`) });
         if (SW) checkOn(entry.steps.side, 'desktop AI apps sidebar', assert);
-        else assert.ok(!entry.steps.side.rows['qa-d1'].icon && entry.steps.side.rows['qa-d1'].avText === '📅', 'off: the sidebar row is today\'s');
         assert.equal(entry.errors.length, 0, 'browser errors: ' + entry.errors.join('; '));
         entry.pass = true;
       } catch (e) { entry.failure = e.stack; await page.screenshot({ path: path.join(out, entry.stem + '-failure.png') }).catch(() => {}); }
@@ -257,6 +246,6 @@ function checkOn(R, where, A) {
     }
   } finally { await browser.close(); fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 2)); }
   const failed = report.cases.filter(c => !c.pass);
-  console.log(JSON.stringify({ switch: report.switch, cases: report.cases.length, passed: report.cases.length - failed.length, failed: failed.map(c => c.stem + ': ' + String(c.failure).split('\n').slice(0, 2).join(' ')) }));
+  console.log(JSON.stringify({ stage: report.stage, cases: report.cases.length, passed: report.cases.length - failed.length, failed: failed.map(c => c.stem + ': ' + String(c.failure).split('\n').slice(0, 2).join(' ')) }));
   if (failed.length || !report.cases.length) process.exitCode = 1;
 })().catch(e => { console.error(e); process.exitCode = 1; });

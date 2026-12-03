@@ -89,17 +89,49 @@
       emit();
     } catch (_) {}
   }
+  /* One pin source (wizard-ux issue 2326: an urgent chat showed 📌 while its menu said Pin to top, and nothing took the
+   * 📌 off). Besides the owner's own pins, the Inbox pins some chats by itself (today's Daily, a chat said urgent while it
+   * waits on him, a critical ask, a #priority tag); core/chats-inboxrows.js tells this file which (`auto`). The owner's
+   * Unpin of such a chat is the box's ui-preferences unpinnedChats list (through live.js, the same on every device;
+   * the Agent Service takes a chat off it when he says urgent there again). `shown` is what the row's 📌 and every pin
+   * menu read; `toggle` is the one Pin / Unpin. */
+  const UNPIN_KEY = 'wos.chats.unpinned.v1';
+  const unpinned = () => { try { return new Set(clean(JSON.parse(get(UNPIN_KEY) || '[]'))); } catch (_) { return new Set(); } };
+  let autoOf = () => false;
+  // `row`: the chat's own list row when the caller has it (a routed agent's thread can share its id with a main one).
+  const autoPinned = (id, row) => { try { return !!autoOf(id, row || null); } catch (_) { return false; } };
+  function setUnpinned(id, on) {
+    const ops = [{ op: on ? 'add' : 'remove', key: 'unpinnedChats', item: id }];
+    if (window.WizLive?.prefOps) { window.WizLive.prefOps(ops); return; }
+    // No live.js (a bare page): this device only.
+    const now = unpinned(); if (on) now.add(id); else now.delete(id);
+    set(UNPIN_KEY, JSON.stringify([...now].slice(-MAX)));
+  }
+  const queue = (id, on) => set(OPS, JSON.stringify(parseOps(get(OPS)).concat({ id, on }).slice(-MAX_OPS)));
   const api = Object.freeze({
     scope: 'owner',
     ids: () => read().slice(),
     has(id) { return read().includes(String(id || '')); },
-    toggle(id) {
+    // The chats the owner unpinned although the Inbox pins them by itself.
+    unpinned,
+    // core/chats-inboxrows.js: fn(id, row?) → whether the Inbox pins this chat by itself (before the owner's Unpin).
+    auto(fn) { if (typeof fn === 'function') autoOf = fn; },
+    // Does this chat show 📌: his own pin, or one the Inbox made that he has not unpinned.
+    shown(id, row) { id = String(id || ''); return read().includes(id) || (autoPinned(id, row) && !unpinned().has(id)); },
+    toggle(id, row) {
       id = String(id || ''); if (!ID.test(id)) return false;
-      const on = !read().includes(id);
-      set(OPS, JSON.stringify(parseOps(get(OPS)).concat({ id, on }).slice(-MAX_OPS)));
-      emit();
-      sync();
-      return on;
+      const own = read().includes(id), auto = autoPinned(id, row), off = unpinned().has(id);
+      if (own || (auto && !off)) {
+        // Unpin: his own pin goes, and a pin the Inbox made stays off until he pins it or says urgent there again.
+        if (own) queue(id, false);
+        if (auto && !off) setUnpinned(id, true);
+        emit(); sync();
+        return false;
+      }
+      queue(id, true);
+      if (off) setUnpinned(id, false);
+      emit(); sync();
+      return true;
     },
     partition(rows, eligible = () => true) {
       const list = Array.isArray(rows) ? rows : [], byId = new Map(list.map(row => [String(row?.id || ''), row]));
@@ -113,10 +145,11 @@
   });
   window.WosChatPins = api;
   // Another tab on this device, or a pull of the shared list (live.js writes the cache, then fires wos:prefs).
-  window.addEventListener('storage', e => { if (e?.key === KEY || e?.key === OPS) emit(); });
-  let last = JSON.stringify(read());
-  window.addEventListener('wos:prefs', () => { const now = JSON.stringify(read()); if (now !== last) { last = now; emit(); } });
-  window.addEventListener('wos:chat-pins', () => { last = JSON.stringify(read()); });
+  window.addEventListener('storage', e => { if (e?.key === KEY || e?.key === OPS || e?.key === UNPIN_KEY) emit(); });
+  const seen = () => JSON.stringify([read(), [...unpinned()]]);
+  let last = seen();
+  window.addEventListener('wos:prefs', () => { const now = seen(); if (now !== last) { last = now; emit(); } });
+  window.addEventListener('wos:chat-pins', () => { last = seen(); });
   window.addEventListener('online', () => { if (api.pending()) sync(); });
   setTimeout(() => { migrate(); if (api.pending()) sync(); }, 1500);
 })();

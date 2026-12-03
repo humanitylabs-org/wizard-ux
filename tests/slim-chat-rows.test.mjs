@@ -18,7 +18,8 @@ const iso = t => new Date(t).toISOString();
 const row = (id, h, extra = {}) => ({ id, title: 'T ' + id, status: 'completed', at: NOW - h * H, updatedAt: iso(NOW - h * H), lastAssistantAt: iso(NOW - h * H), messageCount: 2, preview: 'Reply of ' + id, previewRole: 'assistant', ...extra });
 // A main-agent row (new), a read pinned one, one that needs him (with its ask), a failed one, routed rows for a
 // host-profile, container and restricted agent, and a tagged row.
-const ROWS = () => [row('new1', 1, { fresh: true }), row('read1', 30), row('needs1', 5, { needs: true, ask: 'Tuesday or "Thursday"?' }), row('fail1', 6, { status: 'failed' }),
+// read1: a pinned row (a critical ask; a read chat said urgent is no longer pinned once nothing waits, issue 2326).
+const ROWS = () => [row('new1', 1, { fresh: true }), row('read1', 30, { critical: true }), row('needs1', 5, { needs: true, ask: 'Tuesday or "Thursday"?' }), row('fail1', 6, { status: 'failed' }),
   row('host1', 2, { agent: 'host-ops' }), row('box1', 3, { agent: 'box' }), row('locked1', 4, { agent: 'locked' })];
 const ARCHIVED = () => [row('arch1', 40, { archived: true }), row('arch2', 50, { archived: true, agent: 'box' })];
 const groups = rows => ({ working: [], ready: rows.filter(s => !s.archived), deferred: [], archive: rows.filter(s => s.archived) });
