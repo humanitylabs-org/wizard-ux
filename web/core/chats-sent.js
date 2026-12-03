@@ -91,7 +91,7 @@ window.WizCore.rowFit = window.WizCore.rowFit || (() => {
   }
   return Object.freeze({ on, fit, open, close, isOpen: () => !!menu });
 })();
-window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, CH, CHAN_AGENT, CHAN_VIEW_KEY, chanAgentsList, chanAt, chanElsewhere, chanFace, chanGenAgent, chanNeeds, chanNewCount, channelsFor, chanOpen, chanSide, chanUnreadN, chatsBack, chatVars, clip, closeRowSheet, elOf, esc, H, ibMark, ibRecRow, ibRow, ibTagFace, ibThreadRow, inChannel, LIVE, openChannel, openChat, owner, renderChatList, rerenderList, rowAgent, setFocus, toast, W, winAgent }) {
+window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, CH, CHAN_AGENT, CHAN_VIEW_KEY, chanAgentsList, chanAt, chanElsewhere, chanFace, chanNeeds, channelsFor, chanOpen, chanSide, chanUnreadN, chatsBack, chatVars, clip, closeRowSheet, elOf, esc, H, ibMark, ibRecRow, ibRow, ibTagFace, ibThreadRow, inChannel, LIVE, openChannel, openChat, owner, renderChatList, rerenderList, rowAgent, setFocus, toast, W, winAgent }) {
   /* The main agent's Chats list gets three tabs at the bottom: Inbox, Tags (the Channels view) and Sent. Sent lists the
    * threads the owner sent into, one row per thread (Sent as threads below), from the box's Sent log (LIVE.sentLog:
    * GET /wizard/v1/sent). A tap opens the thread; the row's actions sheet holds his sends and the two routing
@@ -560,7 +560,6 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
   const csNeeds = list => typeof chanNeeds === 'function' && list.some(s => { try { return !!chanNeeds(s); } catch (_) { return false; } });
   // Every row of the main list, archived ones too (a tag's unread dot and how recently it was active).
   const csRows = () => { try { return (LIVE.sessionsFor ? LIVE.sessionsFor('') : LIVE.sessions || []).filter(s => s && !s.hidden); } catch (_) { return []; } };
-  const csTagLists = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/tag-lists'); } catch (_) { return false; } };
   /* The sheet's lists: `base` Inbox · Sent · Archived (bottom row), `grid` the other agents and then the tags, each most
    * recently active first, each { key, kind, emoji | sigil, label, unread }, `cur` the view showing. The agents lead
    * (wizard-ux#2170: sorted in with busy tags they fell to a third row nobody saw), so each is in the first rows. */
@@ -571,9 +570,9 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
     const latest = list => list.reduce((m, s) => Math.max(m, chanAt(s) || 0), 0);
     if (typeof channelsFor === 'function') for (const c of channelsFor(base)) {
       const mine = rows.filter(s => !s.archived && inChannel(c, s)), f = chanFace(c);
-      // Tags open as chat lists (wizard-ux issue 2236, switch wizard/tag-lists): a tag shows its chats, not its feed, so
-      // its dot is a chat in it that is unread or needs him (as an agent's), not posts past the feed's read mark.
-      const unread = csTagLists() ? (chanUnreadN?.(mine) || 0) > 0 || csNeeds(mine) : chanNewCount(c, mine, w ? chanGenAgent(w) : '') > 0 || csNeeds(mine);
+      // Tags open as chat lists (wizard-ux issue 2236): a tag shows its chats, not its feed, so its dot is a chat in it
+      // that is unread or needs him (as an agent's), not posts past the feed's read mark.
+      const unread = (chanUnreadN?.(mine) || 0) > 0 || csNeeds(mine);
       grid.push({ key: '#' + c.id, kind: 'tag', emoji: f.emoji, label: f.label || f.title || c.name, unread, at: latest(mine) });
     }
     const main = AGS?.()?.defaultId?.() || 'hermes';

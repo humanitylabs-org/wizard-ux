@@ -46,10 +46,10 @@ window.WizCore.chatsParts.rows = function ({ actRowMark, agentLabelOf, ago, AGS,
     const topic = topicOn() && TOPIC.get(`thread:${s.id}`, [subjectOf(s), s.title, s.preview].filter(Boolean).join(' '));
     const mark = !topic ? stock : `<span class="ch-topic-mark" data-chpick="thread:${esc(s.id)}" title="Choose topic emoji"><span class="ch-topic-emoji" aria-hidden="true">${topic}</span><span class="emo sti ${kind} ch-topic-status" title="${STI_TIP[kind]}" aria-label="${STI_TIP[kind]}">${STI[kind]}</span></span>`;
     const pinned = PIN.has(s.id), boom = BOOM()?.dueFor(s.id).length ? ' due' : BOOM()?.nextFor(s.id) ? ' set' : '';
-    /* Tags open as chat lists (wizard-ux issue 2236, switch wizard/tag-lists, off): a search result keeps its compact row
-     * but reads like the lists: the tag line above the title, and where the chat is (Inbox, Sent or Archived, the
-     * `searchStatus` core/chats-listpaint.js hands over) at that line's right. Off, or not a search row: as before. */
-    let tlOn = false; try { tlOn = !!searchStatus && typeof chatVars.rowChan !== 'undefined' && !!chatVars.rowChan && (document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/tag-lists'); } catch (_) {}
+    /* Tags open as chat lists (wizard-ux issue 2236, on for everyone): a search result keeps its compact row but reads
+     * like the lists: the tag line above the title, and where the chat is (Inbox, Sent or Archived, the `searchStatus`
+     * core/chats-listpaint.js hands over) at that line's right. Not a search row: as before. */
+    const tlOn = !!searchStatus && typeof chatVars.rowChan !== 'undefined' && !!chatVars.rowChan;
     const tlLine = tlOn ? `<span class="ch-chan-line ch-tl-line"><span class="ch-tl-tag">${typeof draftTag === 'function' ? draftTag(s) : ''}${esc(typeof chanTitle === 'function' ? chanTitle(chanName(s)) : '# ' + chanName(s))}${typeof agentTail === 'function' ? agentTail(s) : ''}</span><span class="ch-tl-st" data-tag-place="${esc(searchStatus)}">${esc(searchStatus)}</span></span>` : '';
     return `<div class="ch-row-wrap${liveRc && needs ? ' diagnosed' : ''}${pinned ? ' pinned' : ''}" data-morph-key="row:${esc(s.id)}"><button data-part="thread-row" class="ch-row${unread ? ' unread' : ''}${snip ? ' bodyhit' : ''}${at ? ' att-' + A.cls : ''}${def ? ' deferred' : ''}${priv ? ' private' : ''}" data-chopen="${esc(s.id)}" aria-haspopup="dialog" aria-keyshortcuts="Shift+F10" title="Open thread · hold or open the context menu for actions"${quiet ? ' data-quiet="1"' : ''}${priv ? ' data-wiz-private=""' : ''}>${mark}
       <span class="bd">${tlLine}<span class="tp"><b>${plock}${esc(s.title)}</b>${globalThis.WosThreadTracker?.on() ? globalThis.WosThreadTracker.dots(s.id, LIVE.agentOf ? LIVE.agentOf(s.id) : '') : ''}<time>${esc(ago(LIVE.cardAt(s)))}</time></span>

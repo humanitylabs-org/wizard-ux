@@ -18,7 +18,9 @@ function part({ tweaks = '', tags = [], kinds = {}, fresh = { __general__: 1 } }
   const agentOf = { 'host-ops': 'host-profile', box: 'container', locked: 'restricted' };
   const state = { ok: true, gone: false, rows: [], next: null };
   const store = { channels: tags.map(t => ({ id: t, name: t, kind: kinds[t] || '' })) };
-  const LIVE = { sentLog: { state: () => state, fresh() {}, read: async () => state }, chanStore: { state: () => store }, onChange() {}, session: () => null, sessionsFor: () => [], cardAt: () => '' };
+  // A tag with something new holds an unread chat (a tag's dot since wizard-ux issue 2236: a chat in it that is unread).
+  const unreadRows = Object.entries(fresh).filter(([, n]) => n).map(([id]) => ({ id: 's-' + id, chan: id }));
+  const LIVE = { sentLog: { state: () => state, fresh() {}, read: async () => state }, chanStore: { state: () => store }, onChange() {}, session: () => null, sessionsFor: () => unreadRows, cardAt: () => '' };
   const ctx = { document: { documentElement: { dataset: { tweaks } } }, window: { WizCore: { activityReady: () => 3 }, addEventListener() {} }, localStorage: { setItem() {} }, console };
   ctx.window.window = ctx.window;
   vm.createContext(ctx);
@@ -27,7 +29,7 @@ function part({ tweaks = '', tags = [], kinds = {}, fresh = { __general__: 1 } }
   vm.runInContext(readFileSync(new URL('../web/core/chats-sent.js', import.meta.url), 'utf8'), ctx);
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const p = ctx.window.WizCore.chatsParts.sent({ ago: () => '3m', ch: id => CH[id], CH, CHAN_VIEW_KEY: 'k', chanElsewhere: () => false, chanSide: () => false, chatVars, clip: (s, n) => String(s).slice(0, n), esc, H: { win: id => W[id] },
-    channelsFor: () => store.channels.map(c => ({ id: c.id, name: c.name })).concat(GENERAL), chanFace: c => ({ emoji: '#', label: c.name }), inChannel: () => false, chanNewCount: c => fresh[c.id] || 0, chanGenAgent: () => '', chanAt: () => 0,
+    channelsFor: () => store.channels.map(c => ({ id: c.id, name: c.name })).concat(GENERAL), chanFace: c => ({ emoji: '#', label: c.name }), inChannel: (c, s) => s.chan === c.id, chanUnreadN: list => list.length, chanAt: () => 0,
     chanAgentsList: () => [], owner: id => id, LIVE, renderChatList() {}, rerenderList() {}, W, winAgent: w => agentOf[w.id] || '' });
   // Each tab of a row: its key, whether it is drawn hidden, its count.
   const tabs = html => [...html.matchAll(/<button([^>]*?)data-chtab="(\w+)"[^>]*>([\s\S]*?)<\/button>/g)].map(m => ({ k: m[2], hidden: /\shidden(\s|$)/.test(m[1] + ' ') || /^<button hidden /.test(m[0]), n: (/<i aria-hidden="true">(\d+)<\/i>/.exec(m[3]) || [])[1] || '' }));
