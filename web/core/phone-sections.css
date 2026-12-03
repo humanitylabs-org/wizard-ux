@@ -87,6 +87,9 @@ html:root .ap-ic.sgt .sgi { width: 72%; height: 72%; }
 html:root .ap-nm { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 400 .875rem/1.3 var(--wz-font-ui, var(--font, system-ui, sans-serif)); }
 html:root .ap-x { color: var(--ap-ink-3); opacity: .8; }
 html:root .ap-x svg { width: 14px; height: 14px; stroke-width: 2.2; }
+/* Messenger always ends Recent (wizard-ux issue 2325): its row has a pin and no ×; the pin lines up with the other rows'
+ * pins (it keeps the × space empty). */
+html:root .ap-panel .ap-row.ap-home { padding-right: 44px; }
 html:root .ap-minus { color: var(--wz-danger, var(--red)); width: 36px; }
 html:root .ap-editing .ap-open { padding-left: 2px; }
 html:root .ap-drag { color: var(--ap-ink-3); touch-action: none; cursor: grab; }

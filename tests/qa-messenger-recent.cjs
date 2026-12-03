@@ -1,12 +1,12 @@
 'use strict';
-// Messenger always at the bottom of Recent (wizard-ux issue 2325, switch wizard/messenger-recent), in a real browser on a
+// Messenger always at the bottom of Recent (wizard-ux issue 2325, on for everyone; switch wizard/messenger-recent removed), in a real browser on a
 // disposable synthetic box (every write is refused or answered by the fixture). Phone 412x844 with touch, fresh device
 // (nothing in Recent yet). The issue's acceptance:
 //  open Messenger, tap its slot again: Messenger is the last Recent row with no ×;
 //  pick Notes into the slot, tap the slot again: Messenger is still the last Recent row; tap it: Messenger is back;
 //  the Apps menu shows it last in Recent as well and a tap there opens Messenger;
-//  QA_SWITCH=off: the menu is as before (no Messenger row on a fresh device).
-// Usage: QA_PLAYWRIGHT=<module> [QA_SWITCH=on|off] [QA_SKIN=nebula] [QA_WEB=<web dir>] [QA_OUT=dir] [QA_WIDTH=412]
+//  QA_STAGE=baseline: assertion-free about the row, for a QA_WEB of origin/main before the change (no Messenger row there).
+// Usage: QA_PLAYWRIGHT=<module> [QA_STAGE=candidate|baseline] [QA_SKIN=nebula] [QA_WEB=<web dir>] [QA_OUT=dir] [QA_WIDTH=412]
 //        node tests/qa-messenger-recent.cjs
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
@@ -14,12 +14,11 @@ const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const repo = path.resolve(__dirname, '..'), origin = 'https://messenger-recent-2325.test', prefix = '/wizard-os-home/';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'messenger-recent-evidence');
-const SKIN = process.env.QA_SKIN || 'nebula', WIDTH = +(process.env.QA_WIDTH || 412), ON = (process.env.QA_SWITCH || 'on') !== 'off';
-const ID = 'wizard/messenger-recent';
+const SKIN = process.env.QA_SKIN || 'nebula', WIDTH = +(process.env.QA_WIDTH || 412), ON = process.env.QA_STAGE !== 'baseline';
 fs.mkdirSync(out, { recursive: true });
 const nap = ms => new Promise(r => setTimeout(r, ms));
-const tag = `${SKIN}-${WIDTH}-${ON ? 'on' : 'off'}`;
-const report = { origin, web, skin: SKIN, width: WIDTH, switch: ON, steps: {} };
+const tag = `${SKIN}-${WIDTH}-${ON ? 'candidate' : 'baseline'}`;
+const report = { origin, web, skin: SKIN, width: WIDTH, stage: ON ? 'candidate' : 'baseline', steps: {} };
 const APPS = [['messenger', 'Messenger'], ['calendar', 'Calendar'], ['notes', 'Notes'], ['music', 'Music']];
 const stub = name => `<!doctype html><meta name="viewport" content="width=device-width"><body style="margin:0;font:16px system-ui;background:#111;color:#eee"><p style="padding:16px">${name}</p></body>`;
 (async () => {
@@ -35,7 +34,7 @@ const stub = name => `<!doctype html><meta name="viewport" content="width=device
       for (const [k, v] of Object.entries({ 'wos.shell': 'phone', 'wux.shell': 'phone', 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.tour.done': '1', 'wos.welcome.v1': 'done', 'wos.voiceTipSeen': 'true', 'wos.skin': skin,
         'wux.apps.v1': JSON.stringify(apps.map(([id, name]) => ({ id, name, url: `/${id}/`, source: 'apps.json', kind: 'wizard' }))),
         'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix }) })) localStorage.setItem(k, v);
-    }, { mix: { [ID]: ON }, skin: SKIN, apps: APPS });
+    }, { mix: {}, skin: SKIN, apps: APPS });
     await context.route('**/*', async r => {
       const q = r.request(), u = new URL(q.url()), method = q.method(), p = u.pathname;
       if (u.origin !== origin) { entry.refused.push({ method, url: q.url(), reason: 'external' }); return r.abort(); }
@@ -70,8 +69,6 @@ const stub = name => `<!doctype html><meta name="viewport" content="width=device
     await page.goto(origin + prefix + 'index.html?phone');
     await page.waitForFunction(() => window.__wos && !window.WosWelcome?.active && window.WosExperience?.state.tweaks.length && !window.WosExperience.state.busy && window.WizCore?.phoneSections && window.WizCore?.appsPanel);
     await page.addStyleTag({ content: '#wosWelcome{display:none!important}' });
-    report.tweakOn = await page.evaluate(id => (document.documentElement.dataset.tweaks || '').split(' ').includes(id), ID);
-    assert.equal(report.tweakOn, ON, 'the switch is ' + (ON ? 'on' : 'off'));
     const cdp = await context.newCDPSession(page);
     const shot = async name => { await page.evaluate(() => document.fonts.ready); await nap(350); const f = path.join(out, `${tag}-${name}.png`); await page.screenshot({ path: f }); return f; };
     const center = async sel => { const b = await page.locator(sel).first().boundingBox(); assert.ok(b, 'no box for ' + sel); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
@@ -100,7 +97,7 @@ const stub = name => `<!doctype html><meta name="viewport" content="width=device
     assert.ok(m, 'the Messenger slot menu opened ' + JSON.stringify(p));
     report.shots = { slotFresh: await shot('1-slot-menu-fresh') };
     if (!ON) {
-      assert.ok(!m.recent.some(r => r.id === 'messenger'), 'switch off: no Messenger row added to Recent ' + JSON.stringify(m));
+      assert.ok(!m.recent.some(r => r.id === 'messenger'), 'baseline: no Messenger row in Recent ' + JSON.stringify(m));
     } else {
       assert.equal(last(m)?.id, 'messenger', '1. Messenger is the last Recent row ' + JSON.stringify(m));
       assert.equal(last(m).x, false, '2. it has no ×');
