@@ -386,13 +386,11 @@ window.WizCore.chatsParts.inboxrows = function ({ actMark, actNeeds, actUnread, 
     if (!list.length) return '<div class="ch-empty ch-ib-empty"><b>Nothing archived</b><span>Chats you archive land here.</span></div>';
     return `<section class="ch-sec ch-act ch-ib ch-tb-main ch-ib-archived open" data-sec="archived-view"><div class="ch-sec-b">${list.map(s => ibThreadRow(s, 0)).join('')}</div></section>`;
   }
-  /* Tags open as chat lists (wizard-ux issue 2236, switch wizard/tag-lists, off by default; James and Robert, 1 Dec 2026:
-   * "a chats list still looks like a chats list"). An open tag (the AI chats menu's tag, the Tags page's, the desktop
-   * popover's) is the ordinary list of that tag's chats instead of its message feed: every chat in it, live and
+  /* Tags open as chat lists (wizard-ux issue 2236, on for everyone since James's yes, 2 Dec 2026; James and Robert,
+   * 1 Dec 2026: "a chats list still looks like a chats list"). An open tag (the AI chats menu's tag, the Tags page's,
+   * the desktop popover's) is the ordinary list of that tag's chats, never a message feed: every chat in it, live and
    * archived, newest first, as the same rows as Inbox, the sender line the tag's name followed by where the chat is:
-   * Inbox, Sent or Archived (ibPlaceWord). Off: the tag's feed as before (core/chats-listpaint.js never asks). */
-  const TAG_LISTS = 'wizard/tag-lists';
-  const tagListsOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(TAG_LISTS); } catch (_) { return false; } };
+   * Inbox, Sent or Archived (ibPlaceWord). */
   // Where a chat is: Archived, Inbox (the Inbox's own rule, WizCore.inboxIds, and a snoozed chat, which waits in Inbox's
   // Snoozed fold), else Sent. `ids` the Inbox's ids, read once per paint.
   function ibPlaceWord(s, ids) {
@@ -430,5 +428,5 @@ window.WizCore.chatsParts.inboxrows = function ({ actMark, actNeeds, actUnread, 
   function inboxRowsFacts() { return ibFacts(); }
   // The row menu's word for a thread's pin (core/chats.js openRowSheet): Pin to top while the switch is on.
   function ibPinWord(pinned) { return pinned ? 'Unpin' : 'Pin to top'; }
-  return { archivedRowsBody, ibMark, ibPinWord, ibPlaceWord, ibRecArchive, ibRecRow, ibRow, ibTagFace, ibThreadRow, inboxRowsBody, inboxRowsClick, inboxRowsFacts, tagListsOn, tagRowsBody };
+  return { archivedRowsBody, ibMark, ibPinWord, ibPlaceWord, ibRecArchive, ibRecRow, ibRow, ibTagFace, ibThreadRow, inboxRowsBody, inboxRowsClick, inboxRowsFacts, tagRowsBody };
 };
