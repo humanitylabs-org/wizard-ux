@@ -1288,3 +1288,13 @@ html:root .ch-quick:has(+ .ch-compose.has-text) { display: none; }
 /* The filter menu's Archived chats entry (AI chats, wizard-ux issue 2146): the archive box in front, like the sort's chips.
  * Was in the retired wizard/filter-menu switch, whose menu entry AI chats kept. Colours are the skin's tokens. */
 .ch-fsheet .ch-farch svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Apps the agent built in this chat (switch wizard/agent-build-previews): one row each, a preview until the owner saves it. */
+.ch-preview { align-self: stretch; display: flex; flex-direction: column; margin: 8px 0 4px; border: 1px solid var(--line-2); border-radius: 14px; background: var(--wz-surface, var(--bg)); font-size: var(--wz-text-sm); color: var(--ink-2); }
+.ch-pvrow { display: flex; align-items: center; gap: 10px; padding: 10px 12px; }
+.ch-pvrow + .ch-pvrow { border-top: 1px solid var(--line-2); }
+.ch-pvrow span { flex: 1; min-width: 0; }
+.ch-pvrow b { color: var(--ink); }
+.ch-pvrow .pv-err { display: block; font-style: normal; color: var(--ink-3); }
+.ch-pvrow button { border: 1px solid var(--line-2); background: transparent; color: var(--ink); border-radius: 99px; padding: 5px 12px; font: inherit; cursor: pointer; }
+.ch-pvrow .pv-save { background: var(--accent, var(--ink)); color: var(--bg); border-color: transparent; }
