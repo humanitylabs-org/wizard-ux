@@ -193,7 +193,8 @@ const report = { origin, web, cases: [] };
         // 2. A channel: its feed, a post, Back to the feed, Back to the channel list.
         await showList();
         // (the sidebar's title ▾ is the way to a tag since wizard-ux#2097: no bottom Tags tab on the desktop)
-        const pickTag = async id => { await vis('.aad-chan [data-chswitch]').click(); await vis(`#chatsSwitch [data-csview="#${id}"]`).click(); };
+        // (the pointer off the Apps column's strip first: hovered, it slides out over the list; wizard-ux issue 2237)
+        const pickTag = async id => { const vw = page.viewportSize().width; await page.mouse.move(vw - 40, 600); await nap(300); await vis('.aad-chan [data-chswitch]').click(); await vis(`#chatsSwitch [data-csview="#${id}"]`).click(); };
         const inboxList = () => page.evaluate(() => [...document.querySelectorAll('.aad-chan .ch-tbar [data-chswitch]')].some(b => b.getClientRects().length && /^Inbox/.test(b.innerText.trim())));
         await pickTag('launch');
         await vis('.aad-feed [data-chopen="qa-p02"]').waitFor({ timeout: 8000 }); await nap(800);
