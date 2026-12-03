@@ -137,7 +137,7 @@ function sessionRow(s, kind, { live, chats, pins } = {}) {
   const fresh = !!live.isNew?.(s), state = chats.stiKind?.(s) || '';
   return { id: s.id, title: sessionTitle(s), kind, at: kind === 'working' ? workingAt(s, live) : live.cardAt?.(s) || '',
     rank: state === 'failed' ? 1 : Number.isFinite(live.readyRank?.(s)) ? live.readyRank(s) : undefined,
-    snoozed: !!s.deferred, unread: fresh, pinned: !!pins?.has(s.id),
+    snoozed: !!s.deferred, unread: fresh, pinned: !!(pins?.shown ? pins.shown(s.id) : pins?.has(s.id)), // a pin the Inbox made too (issue 2326)
     // (issue 2320: an Inbox row whose helper still runs keeps its needs-you ask and background mark too; a check stays
     // green there, never the amber ask line, issue 2316)
     ...((kind === 'working' ? ['needs_you', 'check'].includes(s.attention?.state) : kind === 'ready' && isListWorking(s) && s.attention?.state === 'needs_you') && s.attention.ask ? { workingAsk: s.attention, background: s.background || '' } : {}),

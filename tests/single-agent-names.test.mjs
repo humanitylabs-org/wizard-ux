@@ -14,7 +14,8 @@ const ID = 'wizard/single-agent-names', H = 3600e3, NOW = Date.now();
 const M = modelContext({}).WizChatsListModel;
 const iso = t => new Date(t).toISOString();
 const row = (id, h, extra = {}) => ({ id, title: 'T ' + id, status: 'completed', at: NOW - h * H, updatedAt: iso(NOW - h * H), lastAssistantAt: iso(NOW - h * H), messageCount: 2, preview: 'Reply of ' + id, previewRole: 'assistant', ...extra });
-const ROWS = () => [row('new1', 1, { fresh: true }), row('read1', 30), row('ada1', 2, { agent: 'ada' })];
+// read1: a pinned row (a critical ask; a read chat said urgent is no longer pinned once nothing waits, issue 2326).
+const ROWS = () => [row('new1', 1, { fresh: true }), row('read1', 30, { critical: true }), row('ada1', 2, { agent: 'ada' })];
 const groups = rows => ({ working: [], ready: rows, deferred: [], archive: [] });
 
 function part({ tweaks = '', agents = ['hermes'], ready = true } = {}) {

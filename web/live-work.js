@@ -70,6 +70,8 @@ window.WizCore.liveParts.work = function ({ J, req }) {
     subjectOrder: ['wos.chats.subjectOrder.v1', v => Array.isArray(v) && v.every(x => typeof x === 'string'), JSON.stringify],
     // Pinned chats (core/chat-pins.js): the same pins on every device.
     pinnedChats: ['wos.chats.pinned.v2', v => Array.isArray(v) && v.every(x => typeof x === 'string'), JSON.stringify],
+    // The owner's Unpin of a chat the Inbox pins by itself (core/chat-pins.js, wizard-ux issue 2326).
+    unpinnedChats: ['wos.chats.unpinned.v1', v => Array.isArray(v) && v.every(x => typeof x === 'string'), JSON.stringify],
     spaces: ['wos.chats.spaces.v1', v => Array.isArray(v), JSON.stringify],
     // Short answer first (skin-host replySummary): on, how long replies start, and the short answer's length.
     replySummary: ['wos.chats.replySummary.v1', v => !!v && typeof v === 'object' && !Array.isArray(v) && typeof v.on === 'boolean', JSON.stringify],
@@ -152,7 +154,7 @@ window.WizCore.liveParts.work = function ({ J, req }) {
       // (those before it, nearest first), else last. Moving an app another device removed is a no-op.
       else if (key === 'appFavorites' || key === 'appRecentHidden') next[key] = op === 'move' ? (list.includes(item) ? appMove(list, item, items, after) : list)
         : op === 'add' ? (list.includes(item) ? list : list.length < 100 ? list.concat(item) : key === 'appRecentHidden' ? list.slice(1).concat(item) : list) : list.filter(x => x !== item);
-      else if (key === 'pinnedChats' || key === 'subjectOrder') next[key] = op === 'front' ? [...new Set(items)].concat(list.filter(x => !items.includes(x))).slice(0, 60)
+      else if (key === 'pinnedChats' || key === 'unpinnedChats' || key === 'subjectOrder') next[key] = op === 'front' ? [...new Set(items)].concat(list.filter(x => !items.includes(x))).slice(0, 60)
         : op === 'add' ? (list.includes(item) ? list : list.concat(item)) : list.filter(x => x !== item);
       else if (key === 'spaces') next.spaces = op === 'add' ? (list.some(s => s.id === item.id) ? list : list.map(s => (s.agent || 'hermes') === (item.agent || 'hermes') && s.threads.some(t => item.threads.includes(t)) ? { ...s, threads: s.threads.filter(t => !item.threads.includes(t)) } : s).concat(item)) : list.filter(s => s.id !== item);
       // One Space per chat (James, 29 Oct 2026), as the Agent Service applies it: adding moves the chat out of that
