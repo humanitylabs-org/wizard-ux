@@ -57,7 +57,7 @@ test('no switch: a saved on/off is cleared and never requested; no package, no h
   assert.equal(existsSync(new URL('../web/tweaks/wizard/orb-screen-context', import.meta.url)), false);
   const help = JSON.parse(read('skill/help.json'));
   assert.ok(!Object.values(help).some(g => g && typeof g === 'object' && Object.hasOwn(g, ID)));
-  assert.equal(help.retired['Orb sees what you watch'], 'on for everyone.');
+  assert.equal(help.retired['Orb sees what you watch'], 'on for all.');
   const storage = new Map([['wos.skin', 'obsidian'], ['wos.channel.v1', 'latest'],
     ['wos.skin-tweaks.v1', JSON.stringify({ version: 1, off: {}, preset: 'none', mix: { [ID]: true, 'miguel/send-and-go': true }, defaultsMigrated: true, machinesHomeMoved: true, miguelLayoutMoved: true })]]);
   let active = [];

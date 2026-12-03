@@ -491,10 +491,6 @@
       "help": "Phone: no titles.",
       "where": "Settings › Try new features › AI and Humans bar"
     },
-    "wizard/app-header": {
-      "help": "Phone.",
-      "where": "Settings › Try new features › One app header"
-    },
     "wizard/os-check-updates": {
       "help": "Looks for a WizardOS update now.",
       "where": "Settings › Try new features › Check for updates"
@@ -741,7 +737,8 @@
     "Why would I want private AI?": "Claude and ChatGPT keep what you send on their servers; private AI runs in sealed hardware (Tinfoil) that nobody else, not even us, can see into. Settings › Privacy › Why it matters."
   },
   "retired": {
-    "Orb sees what you watch": "on for everyone.",
+    "Orb sees what you watch": "on for all.",
+    "App header": "on for all.",
     "Choose what buzzes your phone": "on for everyone.",
     "Full screen Exit capsule": "on for everyone.",
     "Orb in every app": "on for everyone.",

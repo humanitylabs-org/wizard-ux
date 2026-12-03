@@ -73,7 +73,7 @@
   // that window edge to edge too: apps hide their own in-app headers the same way they do in full screen (James, 20 Oct).
   const IMMERSIVE = '.device.immersive .win.full, .wsp .win.full, .device.zen .tiles[data-n="1"] .win, .device.zen .tiles.has-full .win.full';
   // A full window that carries the shell's own app header (.has-app-head: a home-screen app icon under wizard-os issue
-  // 1205's switch) sits under a title bar like any window, so its app hides its own title (.wz-head) there too.
+  // 1205, on for everyone) sits under a title bar like any window, so its app hides its own title (.wz-head) there too.
   const presentation = f => f.closest(IMMERSIVE) && !f.closest('.win.has-app-head') ? 'immersive' : 'window';
   function context(f) { const t = tokens(); return { version: VERSION, revision, skin: t.skin, family: window.WosSkin?.familyOf?.(t.skin) || 'wizard', colorScheme: t.colorScheme, presentation: presentation(f), tokens: t.tokens }; }
 

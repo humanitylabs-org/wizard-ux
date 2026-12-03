@@ -200,7 +200,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Message menu on long-press**: Hold a message: Copy, Share, Reply.
 - **No agent name on chats when you have one agent**: One agent: chats show no agent name.
 - **Now playing**: Bars on a playing app's icon; tap to pause. Desktop: Option+P.
-- **One app header**: Phone.
 - **One quiet phone notification**: Android: no Ready line.
 - **One-tap Snooze · bottom of Ready**: Snooze parks a thread at the bottom of Ready.
 - **Preview apps your agent builds**: Agent-built apps preview beside their chat.
@@ -228,7 +227,8 @@ Switches that are ordinary settings or views, not tester switches:
 - **Open the holding app**: Update banner opens it. Where: Settings › Try new features › Open the holding app.
 
 No longer switches (owners and old chats may still name them):
-- **Orb sees what you watch**: on for everyone.
+- **Orb sees what you watch**: on for all.
+- **App header**: on for all.
 - **Choose what buzzes your phone**: on for everyone.
 - **Full screen Exit capsule**: on for everyone.
 - **Orb in every app**: on for everyone.

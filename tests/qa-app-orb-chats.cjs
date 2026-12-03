@@ -7,7 +7,7 @@
 // the reply lists in that app's chat list, opened by the header button and by a swipe in from the right edge, a long
 // press routes a take to AI chats, AI chats' Inbox still lists the app's chat, the badge, the one-time tip, and the same
 // app opened from its own home-screen icon showing the orb bottom right clear of the app's own button.
-// QA_OUT=<dir> saves screenshots; QA_SKINS=nebula,grove picks skins (the second also wears wizard/app-header); QA_WIDTH=412
+// QA_OUT=<dir> saves screenshots; QA_SKINS=nebula,grove picks skins (both under the one app header, wizard-os#1205, on for everyone); QA_WIDTH=412
 // for other phone widths; QA_WEB=<web dir> tries another build.
 const { chromium } = require('../tools/qa-playwright.cjs');
 const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
@@ -150,8 +150,8 @@ async function full(b) {
   for (const skin of (process.env.QA_SKINS || 'nebula,grove').split(',')) {
     const r = report[skin] = {};
     const entry = { writes: [], routes: [], created: [], runs: [], rows: BASE.slice(), routed: {} };
-    // The second skin also wears the one app header (wizard/app-header, wizard-os#1205), whose rightmost slot this button takes.
-    const extra = skin === 'nebula' ? [] : ['wizard/app-header']; r.extra = extra;
+    // Every app wears the one app header (wizard-os#1205, on for everyone), whose rightmost slot this button takes.
+    const extra = [];
     const ctx = await context(b, { skin, entry, extra });
     const { p, errors } = await shellPage(ctx);
     // 7. First open of an app: the one-line tip for the swipe, once.
@@ -167,7 +167,7 @@ async function full(b) {
     r.buttonRightGap = bar.right - btn.right;
     const lastVisible = await p.evaluate(() => [...document.querySelector('.win.app-frame > .wbar').children].filter(e => e.getClientRects().length && getComputedStyle(e).display !== 'none').at(-1)?.dataset.wact);
     r.lastVisible = lastVisible;
-    if (extra.length) assert.equal(lastVisible, 'appchats', `${skin}: under the one app header the chats button is the rightmost one`);
+    assert.equal(lastVisible, 'appchats', `${skin}: under the one app header the chats button is the rightmost one`);
     // 1. A tap on the orb in Calendar: a new chat for Calendar, never offered as a background task.
     await p.locator('#orbWrap').tap(); await nap(900);
     r.listening = await p.evaluate(() => document.getElementById('voiceDestination')?.textContent || '');
