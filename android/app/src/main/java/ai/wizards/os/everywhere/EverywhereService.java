@@ -559,12 +559,7 @@ public class EverywhereService extends Service implements EverywhereOutbox.Liste
         web.setWebViewClient(new WebViewClient() {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
-                if (r.getUrl().toString().startsWith("file:///android_asset/assist/")) {
-                    // Debug builds only: a slow phone's page load (issue 2351), so the emulator can show the guard waits.
-                    long slow = qaSlowPageMs;
-                    if (slow > 0 && ai.wizards.os.BuildConfig.DEBUG && r.isForMainFrame()) android.os.SystemClock.sleep(slow);
-                    return null;
-                }
+                if (r.getUrl().toString().startsWith("file:///android_asset/assist/")) return null;
                 return new WebResourceResponse("text/plain", "utf-8", 403, "Blocked", null, new ByteArrayInputStream(new byte[0]));
             }
             @Override public void onPageFinished(WebView v, String url) {
@@ -585,7 +580,12 @@ public class EverywhereService extends Service implements EverywhereOutbox.Liste
             }
         });
         web.setOnTouchListener(touch);
-        web.loadUrl("file:///android_asset/assist/everywhere.html");
+        long slow = qaSlowPageMs; // debug builds only: a slow phone's page load (issue 2351), for the emulator
+        if (slow > 0 && ai.wizards.os.BuildConfig.DEBUG) {
+            main.postDelayed(() -> { if (web == mine) mine.loadUrl("file:///android_asset/assist/everywhere.html"); }, slow);
+        } else {
+            web.loadUrl("file:///android_asset/assist/everywhere.html");
+        }
     }
 
     /** The native picture orb, at the spot and size the page draws its own disc (#orbDisc: inset 20%). */
