@@ -227,7 +227,7 @@ Switches that are ordinary settings or views, not tester switches:
 - **Open the holding app**: Update banner opens it. Where: Settings › Try new features › Open the holding app.
 
 No longer switches (owners and old chats may still name them):
-- **One app header**: on for everyone.
+- **One app header**: on for all.
 - **Choose what buzzes your phone**: on for everyone.
 - **Full screen Exit capsule**: on for everyone.
 - **Orb in every app**: on for everyone.
