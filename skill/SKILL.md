@@ -205,7 +205,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **One app header**: Phone.
 - **One quiet phone notification**: Android: no Ready line.
 - **One-tap Snooze · bottom of Ready**: Snooze parks a thread at the bottom of Ready.
-- **Orb in every app**: Phone.
 - **Phone bar in a narrow window**: Narrow window: the phone's bar.
 - **Pinned apps menu**: Phone.
 - **Private first setup**: New installs start private with Tinfoil.
@@ -232,6 +231,7 @@ Switches that are ordinary settings or views, not tester switches:
 - **Open the holding app**: Update banner opens it. Where: Settings › Try new features › Open the holding app.
 
 No longer switches (owners and old chats may still name them):
+- **Orb in every app**: on for everyone: the orb in an app talks to that app.
 - **App rail on the left**: on for everyone: desktop apps column on the left, hover for names.
 - **AI chats pill bar**: on for everyone: Inbox · Sent · Archived at the bottom by the +.
 - **Tags open as chat lists**: on for everyone: a tag lists its chats, each marked Inbox, Sent or Archived.

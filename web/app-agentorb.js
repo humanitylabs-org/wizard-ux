@@ -131,7 +131,7 @@ window.WizCore.appParts.agentorb = function ({ $, agentInfo, APP, appAt, APPS, a
     if (!w?.appId || appVars.sheet || appVars.menuFor || CHATS.isHosted(f)) return null;
     return track.querySelector(`.win[data-win="${f}"] iframe.appframe`);
   }
-  /* Orb in every app (wizard-ux issue 2273, switch wizard/app-chats, off by default): the phone's app windows for
+  /* Orb in every app (wizard-ux issue 2273, on for everyone): the phone's app windows for
    * core/app-chats.js (each app's own chats, its header button, the right-edge swipe, the long-press targets). */
   const appWin = id => { const w = appVars.W[id]; return w?.app === 'frame' && w.appId && !w.from && !w.workflow ? w : null; };
   const appWinFacts = id => { const w = appWin(id), el = w && deskOf(id) >= 0 && track.querySelector(`.win[data-win="${id}"]`);
