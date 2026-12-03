@@ -28,6 +28,15 @@ const SLOW = { 'slow-layout': /\/layouts\/ai-apps\/desktop\.js$/, 'slow-veil-css
 const modes = process.env.QA_BOOT_MODES ? process.env.QA_BOOT_MODES.split(',') : ['restored-apps-chat', 'restored-apps-front', 'default', 'reload', 'classic', 'stale-ai-apps', 'stale-classic', 'slow-layout', 'slow-veil-css', 'deeplink'];
 const report = { synthetic: true, source: process.env.QA_SOURCE_SHA || null, modes, cases: [], failures: [] };
 function save() { fs.writeFileSync(path.join(out, 'boot-report.json'), JSON.stringify(report, null, 2) + '\n'); }
+// The app frame for a path (no query) once its page has registered its SDK tools; a desk shown for the first time loads
+// its app then (lazy app frames, wizard-ux issue 2099).
+async function shownFrame(p, pathname) {
+ const find = () => p.frames().find(f => { try { const u = new URL(f.url()); return u.pathname === pathname && !u.search; } catch (_) { return false; } });
+ for (let t = Date.now(); Date.now() - t < 10000; await p.waitForTimeout(100)) {
+  const f = find(); if (f && await f.evaluate(() => !!window.fixtureToolsRegistered).catch(() => false)) return f;
+ }
+ return find();
+}
 async function interaction(p, row) {
  const started = Date.now(); row.interaction = { steps: [], seconds: 0 };
  row.mountRetention = await p.evaluate(() => {
@@ -60,7 +69,7 @@ async function interaction(p, row) {
  // retained frames throughout; late registration used to be absent from boot QA.
  await p.locator('.aad-vtab[data-app="qa-notes"]').click({ timeout: 7000 });
  await p.locator('.aad-ptools [data-tool="search"]').waitFor({ state: 'visible', timeout: 7000 });
- const notes = p.frames().find(f => new URL(f.url()).pathname === '/qa-boot-apps/notes/');
+ const notes = await shownFrame(p, '/qa-boot-apps/notes/'); // its desk is shown now, so its page loads (lazy app frames)
  assert.ok(notes, 'dock selected the retained notes document');
  const companion = await notes.evaluate(() => WizardApp.shell.openCompanion({ path: '/qa-boot-apps/notes/?pane=late', title: 'Late companion', focus: false, share: .36 }));
  assert.ok(companion?.id, 'real SDK companion open returned a window');
@@ -71,7 +80,7 @@ async function interaction(p, row) {
   const app = apps[i++ % apps.length];
   await p.locator('.aad-vtab[data-app="' + app.id + '"]').click({ timeout: 7000 });
   await p.locator('.aad-ptools [data-tool="search"]').waitFor({ state: 'visible', timeout: 7000 });
-  const f = p.frames().find(f => new URL(f.url()).pathname === app.url && !new URL(f.url()).search);
+  const f = await shownFrame(p, app.url);
   assert.ok(f, 'selected frame remains retained');
   // Main does not yet contain the independent companion-column CSS repair
   // already retained by live (#1053). Keep this lifecycle oracle about focus,
@@ -230,7 +239,9 @@ async function interaction(p, row) {
         assert.equal(await p.locator('#wsList').count(), 1, 'Classic workspace menu exists for the negative oracle');
         assert.equal(await p.locator('#wsList').isVisible(), false, 'Classic workspace menubar is not visible');
         assert.equal(await p.locator('#logo').isVisible(), false, 'Classic Home menubar button is not visible');
-        await p.waitForFunction(() => [...document.querySelectorAll('.win iframe[src*="/qa-boot-apps/"]')].length === 5 && [...document.querySelectorAll('.win iframe[src*="/qa-boot-apps/"]')].every(f => f.contentWindow?.fixtureToolsRegistered));
+        // Lazy app frames (wizard-ux issue 2099, on for everyone): all five app windows are restored; a desk out of view
+        // holds its window without a page until first shown, and every frame that did load registers its SDK tools.
+        await p.waitForFunction(() => { const fr = [...document.querySelectorAll('.win iframe[src*="/qa-boot-apps/"]')], waiting = document.querySelectorAll('.win .wbody[data-lazy-frame]').length; return fr.length + waiting === 5 && fr.every(f => f.contentWindow?.fixtureToolsRegistered); });
         row.workspace = await p.evaluate(() => ({ wins: Object.values(__wux.wins).map(w => ({ id: w.id, app: w.app, appId: w.appId, thread: w.thread, companionOwner: w.companionOwner })), desks: __wux.ws.map(d => ({ id: d.id, wins: d.wins })), pins: [...document.querySelectorAll('.aad-vtab.is-pinned')].map(n => n.dataset.app), state: WosSkinHost.layoutState }));
         assert.equal(row.workspace.wins.filter(w => w.app === 'frame').length, 5, 'all four installed apps and companion survived');
         assert.equal(row.workspace.wins.find(w => w.id === 'restored')?.thread, 'qa-thread', 'real restored thread remains open');
