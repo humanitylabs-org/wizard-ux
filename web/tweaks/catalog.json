@@ -54,7 +54,8 @@
     "wizard/desktop-keys-refresh",
     "wizard/phone-quiet-push",
     "wizard/image-zoom",
-    "wizard/phone-bar-big"
+    "wizard/phone-bar-big",
+    "wizard/agent-build-previews"
   ],
   "defaults": [
     "wizard/update-hold-open"

@@ -467,6 +467,14 @@
       "help": "Phone.",
       "where": "Settings › Try new features › Big phone bar icons"
     },
+    "miguel/machines-home": {
+      "help": "A slim status strip on Home; Settings › System holds the rest.",
+      "where": "Settings › Try new features › Machines on Home"
+    },
+    "wizard/agent-build-previews": {
+      "help": "Agent-built apps preview beside their chat.",
+      "where": "Settings › Try new features › Preview apps your agent builds"
+    },
     "wizard/phone-bottom-tabs": {
       "help": "Phone.",
       "where": "Settings › Try new features › Chat tabs at the bottom"
