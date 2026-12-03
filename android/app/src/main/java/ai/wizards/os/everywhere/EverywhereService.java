@@ -559,7 +559,12 @@ public class EverywhereService extends Service implements EverywhereOutbox.Liste
         web.setWebViewClient(new WebViewClient() {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
-                if (r.getUrl().toString().startsWith("file:///android_asset/assist/")) return null;
+                if (r.getUrl().toString().startsWith("file:///android_asset/assist/")) {
+                    // Debug builds only: a slow phone's page load (issue 2351), so the emulator can show the guard waits.
+                    long slow = qaSlowPageMs;
+                    if (slow > 0 && ai.wizards.os.BuildConfig.DEBUG && r.isForMainFrame()) android.os.SystemClock.sleep(slow);
+                    return null;
+                }
                 return new WebResourceResponse("text/plain", "utf-8", 403, "Blocked", null, new ByteArrayInputStream(new byte[0]));
             }
             @Override public void onPageFinished(WebView v, String url) {
@@ -1188,6 +1193,9 @@ public class EverywhereService extends Service implements EverywhereOutbox.Liste
     /* ------------------------------------------------------------------ QA (emulator test OrbVisibleScenario, issue 2317) */
 
     static EverywhereService qaLive() { return liveService; }
+    private static volatile long qaSlowPageMs;
+    /** Debug builds: every orb page load takes this long (issue 2351: a cold WebView on a busy phone). */
+    static void qaSlowPage(long ms) { qaSlowPageMs = ms; }
     /** A left-over app take with nothing behind it, as a crashed or reloaded app page leaves it. */
     static void qaSetAppVoice(String state) { appVoice = state; }
     static void qaOutsideTheApp() { appInFront = false; surfaceInFront = false; keyboardOpen = false; }

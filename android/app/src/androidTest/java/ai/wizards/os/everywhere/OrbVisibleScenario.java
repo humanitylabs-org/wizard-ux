@@ -25,6 +25,7 @@ import static org.junit.Assert.*;
  *     opaque and the page draws a frame; visibly drawn at the end.
  *  5. A stale app take (appVoice left by a crashed or reloaded app page): the Settings switch off and on still
  *     builds a new window, which is visibly drawn; the app page going away clears the stale take.
+ *  6. (issue 2351) A slow phone whose orb page takes 4.5 s to load: the live page still comes up and stays.
  * "Visibly drawn" compares a screen picture with the orb's window shown against one with it hidden, over the
  * middle of the orb. Logs the blank-page picture (tag OrbVisibleShot, base64 PNG in chunks). Run by DeviceBridgeE2eTest.
  */
@@ -103,11 +104,41 @@ public final class OrbVisibleScenario {
             assertVisible(inst, s2, "switched off and on with a stale app take", null);
             EverywhereService.appPageGone(c, "qa");
             assertFalse("the app page going away clears the stale take", EverywhereService.appIsRecording());
+
+            // 6. A slow phone (issue 2351): every orb page load takes 4.5 s, longer than the guard's 3 s check. The
+            //    live page must still come up and stay, instead of the guard giving up on it and leaving the picture.
+            slowPhone(inst, c);
         } finally {
+            EverywhereService.qaSlowPage(0);
             EverywhereService.qaSetAppVoice(null);
             EverywhereService.setEnabled(c, false);
             SystemClock.sleep(1000);
         }
+    }
+
+    private static void slowPhone(Instrumentation inst, Context c) {
+        EverywhereService.qaSlowPage(4500);
+        EverywhereService.setEnabled(c, false);
+        SystemClock.sleep(1500);
+        inst.runOnMainSync(EverywhereService::qaOutsideTheApp);
+        assertEquals("", EverywhereService.setEnabled(c, true));
+        long t0 = SystemClock.uptimeMillis();
+        EverywhereService s = null;
+        while (SystemClock.uptimeMillis() - t0 < 30_000) {
+            EverywhereService x = EverywhereService.qaLive();
+            if (x != null && onMain(inst, () -> x.qaAttached() && x.qaPage() != null && x.qaPageReady()) && x.qaFrameDrawn()) { s = x; break; }
+            SystemClock.sleep(100);
+        }
+        EverywhereService x = EverywhereService.qaLive();
+        Log.i(TAG, "slow phone: live page drawn after " + (SystemClock.uptimeMillis() - t0) + " ms, page="
+                + (x != null && onMain(inst, () -> x.qaPage() != null)));
+        assertNotNull("slow phone: the live orb page comes up (the guard waits for a slow load instead of giving up)", s);
+        final EverywhereService live = s;
+        // Through three more guard rounds: the live page stays.
+        SystemClock.sleep(10_000);
+        assertTrue("slow phone: the live page is still there 10 s later", onMain(inst, () -> live.qaPage() != null && live.qaPageReady()));
+        EverywhereService.qaSlowPage(0);
+        assertVisible(inst, live, "slow phone", null);
     }
 
     interface Get<T> { T get(); }
