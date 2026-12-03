@@ -273,7 +273,15 @@ window.WizCore.appParts.sections = function ({ $, APP, APPS, appVars, appsPanelH
     if (typeof appsPanelHoldEnd === 'function' && appsPanelHoldEnd(e)) { secQuiet = Date.now() + 700; return; } // the held menu had this finger
     if (e.type === 'pointerup' && Math.abs(dx) >= 20 && Math.abs(dx) > Math.abs(dy)) {
       secQuiet = Date.now() + 500;
-      if (sec === 'slot') { sectionsSwipe(-Math.sign(dx)); return; } // the Messenger slot: one section, as the bar's swipe
+      if (sec === 'slot') {
+        // The Messenger slot swipes as the bar does (app-scrub.js): Chats in front steps one view, Apps in front one
+        // app through Recent (wizard-ux#1955: tile, gap and orb), otherwise one section.
+        const st = window.WizCore.chatsSwitcher?.stepper?.();
+        if (typeof st === 'function') st(-Math.sign(dx));
+        else if (typeof appsStepping === 'function' && appsStepping()) appsStep(-Math.sign(dx));
+        else sectionsSwipe(-Math.sign(dx));
+        return;
+      }
       // Apps in front (app-appspanel.js): one app through Recent, left = older; otherwise the flip.
       if (typeof appsStepping === 'function' && appsStepping()) appsStep(dx < 0 ? 1 : -1); else secFlip();
     }

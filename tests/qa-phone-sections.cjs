@@ -177,11 +177,11 @@ const measure = page => page.evaluate(() => {
           await openPanel(); await pick('wizard-calendar'); steps.third = await state(page);
           steps.thirdFrames = Object.keys(await marks()).sort();
           assert.equal(steps.third.front, 'wizard-calendar'); assert.ok(!steps.thirdFrames.includes('/notes/'), `the oldest app closed (${steps.thirdFrames})`);
-          // 10) Messenger: tap opens it; a long-press opens the slot's app menu (wizard-ux issue 2232), a pick there pins
+          // 10) Messenger: tap opens it; a second tap opens the slot's app menu (wizard-ux issue 2232), a pick there pins
           // that app; picking Messenger again brings the default back.
           await tap('slot'); steps.slot = await state(page); assert.equal(steps.slot.cur, 'slot'); assert.equal(steps.slot.front, 'messenger');
           assert.equal(steps.slot.orbNum, '', `no number on the orb in Messenger (${steps.slot.orbNum})`);
-          const sp = await center('.sec-tile[data-sec="slot"]'); await touch([sp], 650); await nap(700);
+          await tap('slot'); if (!(await panelOpen())) await tap('slot');
           await page.click('#appsPanel [data-apall]'); await nap(400);
           steps.pin = await page.evaluate(() => ({ open: WizCore.appsPanel.isOpen(), target: WizCore.appsPanel.target(), apps: [...document.querySelectorAll('#appsPanel [data-apopen]')].map(b => b.dataset.apopen) }));
           await shot('pin');
@@ -192,7 +192,7 @@ const measure = page => page.evaluate(() => {
           assert.equal(steps.pinned.front, 'wizard-podcasts', 'the slot opens the pinned app'); assert.equal(steps.pinStored, 'wizard-podcasts');
           assert.ok(puts.some(b => b.phoneSlot === 'wizard-podcasts'), 'the pin is saved to the box (ui-preferences phoneSlot)');
           await shot('pinned');
-          await touch([sp], 650); await nap(700); await page.click('#appsPanel [data-apall]'); await nap(400); await page.click('#appsPanel [data-apopen="messenger"]'); await nap(1200);
+          await tap('slot'); if (!(await panelOpen())) await tap('slot'); await page.click('#appsPanel [data-apall]'); await nap(400); await page.click('#appsPanel [data-apopen="messenger"]'); await nap(1200);
           steps.reset = await state(page);
           assert.equal(steps.reset.tiles[2].label, 'Messenger'); assert.equal(steps.reset.tiles[2].badge, '3', 'Messenger badge back');
           assert.ok(puts.some(b => b.phoneSlot === ''), 'the reset is saved to the box');

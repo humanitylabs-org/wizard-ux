@@ -200,9 +200,11 @@ const report = { origin, web, cases: [] };
           const tile = await center('.sec-tile[data-sec="chats"]');
           await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [tile] }); await nap(500);
           S.holdOpen = await look(); await shot('6-hold');
+          await nap(300); // the menu settles (it grows from the bar) before the finger aims at Inbox
           const ib = await center('#chatsSwitch [data-csview="inbox"]');
           await page.evaluate(() => { window.__vib = []; });
           for (let k = 1; k <= 6; k++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: tile.x + (ib.x - tile.x) * k / 6, y: tile.y + (ib.y - tile.y) * k / 6 }] }); await nap(30); }
+          await nap(150); // the last move lands (pointer moves are coalesced to frames)
           S.hot = await page.evaluate(() => [...document.querySelectorAll('#chatsSwitch .hot')].map(b => b.dataset.csview)); S.ticks = await page.evaluate(() => window.__vib.slice());
           await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await nap(900);
           S.held = await look();

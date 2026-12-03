@@ -210,7 +210,7 @@ const panel = page => page.evaluate(() => {
         await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [tc] }); await nap(750);
         steps.gs = await state(page); await shot('hold');
         assert.ok(steps.gs.panel && !steps.gs.grid, 'holding Apps opens the Apps menu, no bubbles');
-        const target = await page.evaluate(front => { const b = [...document.querySelectorAll('#appsPanel button[data-apopen]')].find(x => x.dataset.apopen !== front); if (!b) return null; const r = b.getBoundingClientRect(); return { id: b.dataset.apopen, x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }; }, steps.gs.front);
+        const target = await page.evaluate(front => { const b = [...document.querySelectorAll('#appsPanel button[data-apopen]')].find(x => x.dataset.apopen === 'wizard-music' && x.dataset.apopen !== front) || [...document.querySelectorAll('#appsPanel button[data-apopen]')].find(x => x.dataset.apopen !== front); if (!b) return null; const r = b.getBoundingClientRect(); return { id: b.dataset.apopen, x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }; }, steps.gs.front);
         assert.ok(target, 'a row to slide onto');
         for (let k = 1; k <= 6; k++) { await nap(30); await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: tc.x + (target.x - tc.x) * k / 6, y: tc.y + (target.y - tc.y) * k / 6 }] }); }
         await nap(200); steps.hot = await page.evaluate(() => document.querySelector('#appsPanel button.hot')?.dataset.apopen || ''); await shot('hold-hot');
