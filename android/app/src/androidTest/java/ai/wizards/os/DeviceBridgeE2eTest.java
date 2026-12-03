@@ -153,7 +153,7 @@ public class DeviceBridgeE2eTest {
      * kind opens its target within 1 s and the next control responds; a shell that runs while it ignores taps is
      * rebuilt by the app itself.
      */
-    @Test public void homeCardTapsOpenAndADeafShellRecovers() throws Exception {
+    @Test public void theRealShellsHomeCardsOpenAndADeafShellRecovers() throws Exception {
         HomeCardTapScenario.run();
     }
 

@@ -304,6 +304,10 @@ final class HomeCardTapScenario {
         return out.toByteArray();
     }
 
+    /** No WebGL in the page (software GPU on the CI emulator); every other canvas as usual. */
+    static final String NO_GL = "(() => { const g = HTMLCanvasElement.prototype.getContext;"
+            + " HTMLCanvasElement.prototype.getContext = function (t, ...a) { return /webgl/i.test(String(t)) ? null : g.call(this, t, ...a); }; })();";
+
     /** A disposable Wizard: the shell from the test APK's assets, a Messenger with a Chat widget, a Calendar, quiet APIs. */
     private static final class Box implements AutoCloseable {
         private static final String[] PAGES = { "ai", "storage", "appearance", "chats", "notifications", "agents", "devices", "network",
@@ -380,7 +384,12 @@ final class HomeCardTapScenario {
                 } else if (path.startsWith("/wizard-os-home/") && !path.startsWith("/wizard-os-home/api/")) {
                     String f = path.substring("/wizard-os-home/".length());
                     if (f.isEmpty() || f.endsWith("/")) f += "index.html";
-                    try { body = read(assets, "shell/" + f); type = type(f); }
+                    if (f.equals("qa-nogl.js")) { body = NO_GL.getBytes(StandardCharsets.UTF_8); type = "text/javascript"; }
+                    else try {
+                        body = read(assets, "shell/" + f); type = type(f);
+                        // The CI emulator draws with a software GPU: the orb's WebGL is left out (the orb shows its picture).
+                        if (f.equals("index.html")) body = new String(body, StandardCharsets.UTF_8).replaceFirst("<head>", "<head><script src=\"/wizard-os-home/qa-nogl.js\"></script>").getBytes(StandardCharsets.UTF_8);
+                    }
                     catch (FileNotFoundException none) { status = "404 Not Found"; body = "{\"error\":\"not_found\"}".getBytes(StandardCharsets.UTF_8); }
                 } else body = api(method, path).getBytes(StandardCharsets.UTF_8);
                 if (type.startsWith("text/html")) type += "; charset=utf-8";
