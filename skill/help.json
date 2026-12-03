@@ -487,10 +487,6 @@
       "help": "Android: no Ready line.",
       "where": "Settings › Try new features › One quiet phone notification"
     },
-    "wizard/apps-menu-list": {
-      "help": "Phone.",
-      "where": "Settings › Try new features › Pinned apps menu"
-    },
     "wizard/phone-chat-bar": {
       "help": "Phone: no titles.",
       "where": "Settings › Try new features › AI and Humans bar"
@@ -498,10 +494,6 @@
     "wizard/app-header": {
       "help": "Phone.",
       "where": "Settings › Try new features › One app header"
-    },
-    "wizard/app-chats": {
-      "help": "Phone.",
-      "where": "Settings › Try new features › Orb in every app"
     },
     "wizard/os-check-updates": {
       "help": "Looks for a WizardOS update now.",
@@ -646,7 +638,7 @@
       "name": "App Store",
       "help": "Get new apps for this Wizard: each app's page with Get / Open.",
       "desktop": "Apps column › + Add an app › Get more, or search 'App Store' (⌥Space)",
-      "phone": "apps menu › + Get apps: a panel over your screen"
+      "phone": "apps menu › View all apps › App Store: a panel"
     },
     "view:install": {
       "name": "App Store install link",
@@ -749,6 +741,8 @@
     "Why would I want private AI?": "Claude and ChatGPT keep what you send on their servers; private AI runs in sealed hardware (Tinfoil) that nobody else, not even us, can see into. Settings › Privacy › Why it matters."
   },
   "retired": {
+    "Orb in every app": "on for everyone.",
+    "Pinned apps menu": "on for everyone: Pinned, View all apps, Get.",
     "App rail on the left": "on for everyone: desktop apps column on the left, hover for names.",
     "AI chats pill bar": "on for everyone: Inbox · Sent · Archived at the bottom by the +.",
     "Phone bar in a narrow window": "on for everyone: a desktop window under 1100 px shows the phone's bar.",
@@ -773,7 +767,7 @@
     "Phone media player": "on for everyone: Music and Podcasts play through the phone's lock-screen player.",
     "Chat replies as Chats notifications": "on for everyone: Android chat replies come under Chats.",
     "New chat quick links": "on for everyone: a new chat shows Catch me up, What's waiting on me and Plan my day.",
-    "Phone Apps panel": "on for everyone: tap Apps for Favorites and Recent; hold, slide, let go to pick.",
+    "Phone Apps panel": "on for everyone: tap Apps for Pinned and Recent; hold, slide, let go to pick.",
     "Pin to top": "on for everyone: pins stay first in Inbox.",
     "Get set up list in Setup": "on for everyone: Setup lists optional accounts to connect.",
     "Reply buttons": "on for everyone: a tap answers.",

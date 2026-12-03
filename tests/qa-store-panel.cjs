@@ -3,8 +3,8 @@
 // screen you are on and never takes a bar slot (on for everyone; the switch wizard/store-panel is gone). A 390 px phone (QA_CASES=412 for pitch shots), Nebula and Light
 // (obsidian-light), a synthetic box with Messenger, Notes and Calendar installed. Steps, each from Notes in front in the
 // Apps slot and Messenger in its slot:
-//   1) Apps tile → Get apps (+): the panel; X closes it.
-//   2) Apps tile → Get apps: Back closes it.
+//   1) Apps tile → View all apps → App Store: the panel; X closes it.
+//   2) The same way again: Back closes it.
 //   3) Apps tile → All apps → App Store: the panel; a swipe down on its top bar closes it.
 //   4) After each: both slots' apps and the screen in front are unchanged, and the bar labels are unchanged.
 //   5) The panel is fully opaque and drawn from the skin's --wz-* tokens (two skins).
@@ -102,7 +102,12 @@ const look = page => page.evaluate(() => {
         await tap(SLOT_TILE); await nap(900); await tap(APPS_TILE); await nap(900);
         return state(page);
       };
-      const openGet = async () => { await tap(APPS_TILE); await nap(300); await tap('#appsPanel [data-apget]'); await nap(1500); return state(page); };
+      // Get apps: View all apps, then the App Store row (the + button went with wizard-ux issue 2271).
+      const openGet = async () => {
+        await tap(APPS_TILE); await nap(300); await tap('#appsPanel [data-apall]'); await nap(300);
+        await page.evaluate(() => document.querySelector('#appsPanel [data-apopen="app-store"]').scrollIntoView({ block: 'center' })); await nap(200);
+        await tap('#appsPanel [data-apopen="app-store"]'); await nap(1500); return state(page);
+      };
       try {
         steps.start = await setUp(); await shot('before');
         assert.equal(steps.start.front, 'notes', 'Notes in front'); assert.equal(steps.start.cur, 'apps');
@@ -113,9 +118,9 @@ const look = page => page.evaluate(() => {
           assert.equal(s.slot, 'Messenger', `${what}: the Messenger slot keeps Messenger (${s.slot})`);
           assert.equal(s.storeWins, 0, `${what}: no App Store window`);
         };
-        // 1) Get apps → the panel.
+        // 1) View all apps → App Store → the panel.
         steps.get = await openGet(); await shot('store-open');
-        assert.ok(steps.get.panel, 'Get apps opens the store panel');
+        assert.ok(steps.get.panel, 'the App Store row opens the store panel');
         assert.ok(steps.get.panelPage.startsWith('/wizard-os-home/store/'), `the panel shows the App Store (${steps.get.panelPage})`);
         assert.equal(steps.get.title, 'App Store', `titled App Store (${steps.get.title})`);
         same(steps.get, 'open');

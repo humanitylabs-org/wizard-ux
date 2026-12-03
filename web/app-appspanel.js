@@ -1,11 +1,12 @@
 /* Wizard UX phone shell › the Apps menu, the one app menu of the bar's Messenger and Apps slots (wizard-ux#1955 and
  * issue 2232, both on for everyone; the phone's four-section bar, app-sections.js).
  *
- * Tap Apps: a slim panel above the tile instead of the full-screen Apps sheet. Top to bottom: \"Search apps\" with All
- * apps and Get apps, Favorites (the owner's pinned apps, in order, with Edit), Recent (the last four apps used that are
- * not Favorites, each with an × that takes it off Recent). Search shows matching installed apps, best first; Enter opens
- * the best. All apps is the A–Z list. Edit: drag to reorder, minus to remove, Add favorites (All apps with stars), Done.
- * Long-press a row: Add to / Remove from Favorites, and Add to Home Screen when the app can be pinned (ux#2001). Tap outside, swipe the panel right or down, or Back closes it.
+ * Tap Apps: a slim panel above the tile instead of the full-screen Apps sheet. Top to bottom: \"Search apps\" alone,
+ * Pinned (the owner's pinned apps, in order, with Edit) ending in a View all apps row, Recent (the last four apps used
+ * that are not pinned, each with a pin and an × that takes it off Recent). Search shows matching installed apps, best
+ * first; Enter opens the best. All apps is Installed (A–Z, the App Store among them), then Available with Get (issue
+ * 2271). Edit: drag to reorder, minus to unpin, Pin apps (every app with its pin), Done. Long-press a row: Add to home
+ * screen when the app can be pinned (ux#2001), then Pin or Unpin. Tap outside, swipe the panel right or down, or Back closes it.
  * Hold either slot (350 ms, from any tab): the same panel; slide onto a row and let go to pick it, let go on nothing to
  * close it. In the Messenger slot's menu a pick puts that app in the slot; the Apps slot is left alone.
  * While Apps is the section in front, a sideways swipe anywhere on the bar steps one app through Recent (left = older,
@@ -16,7 +17,7 @@
 'use strict';
 window.WizCore = window.WizCore || {};
 window.WizCore.appParts = window.WizCore.appParts || {};
-window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP, device, esc, ico, LIVE, norm, openApp, openStoreKind, phoneBack, sections, store, tapOpen, toast, vib }) {
+window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP, device, esc, ico, LIVE, norm, openApp, phoneBack, sections, store, tapOpen, toast, vib }) {
   /* The bar this menu belongs to: the phone's (app-sections.js), or the desktop's same bar in a narrower window (core/
    * phone-bar.js, wizard-ux issue 2238, which hands its own `sections` in). */
   const apBar = () => (typeof sections === 'function' && sections()) || window.WizCore.phoneSections;
@@ -78,33 +79,30 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
   const apSvg = p => `<svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
   const AP_I = {
     search: apSvg('<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>'),
-    grid: apSvg('<rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/>'),
-    plus: apSvg('<path d="M12 5v14M5 12h14"/>'),
     pencil: apSvg('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>'),
     x: apSvg('<path d="M7 7l10 10M17 7 7 17"/>'),
     minus: apSvg('<circle cx="12" cy="12" r="8.5"/><path d="M8 12h8"/>'),
     back: apSvg('<path d="M15 5l-7 7 7 7"/>'),
     drag: apSvg('<path d="M5 9h14M5 15h14"/>'),
-    star: apSvg('<path d="m12 3.6 2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8-4.2-4.1 5.8-.8z"/>'),
     pin: apSvg('<path d="M9 3.5h6l-1 6.5 3.5 3.5h-11L10 10z"/><path d="M12 13.5V21"/>'),
   };
-  /* Apps menu contents (wizard-ux issue 2271, switch wizard/apps-menu-list, off by default; Robert's round 28 layout,
-   * James and Robert, 30 Nov): the header is the search field only (no All apps or Get apps button, tweak.css), Favorites
+  /* Apps menu contents (wizard-ux issue 2271, on for everyone since the switch wizard/apps-menu-list went; Robert's round
+   * 28 layout, James and Robert, 30 Nov): the header is the search field only (no All apps or Get apps button), Favorites
    * is Pinned (a pin mark), a text-only View all apps row ends Pinned and opens All apps in this card (Back returns),
    * each Recent row has a pin beside its X, All apps is one list (Installed, with the App Store as a row, then Available:
    * the App Store's apps not installed here, each with Get, a ring while it installs, then Open), the panel is three
-   * quarters wide (tweak.css) and a long press offers Add to home screen first, then Pin or Unpin. Off: today's menu. */
-  const AP_LIST = 'wizard/apps-menu-list';
-  function apListOn() { try { return String(document.documentElement.getAttribute('data-tweaks') || '').split(' ').includes(AP_LIST); } catch (_) { return false; } }
+   * quarters wide (core/phone-sections.css) and a long press offers Add to home screen first, then Pin or Unpin. */
   // Available: the App Store's own listing (the Store app's store-data route, as the Apps views' Get more reads it),
   // apps with a screen that are not installed; one read per minute at most, again after an install.
-  var apStore = { list: null, at: 0, busy: false, err: false }, apGets = {};
+  var apStore = { list: null, at: 0, busy: false, err: false }, apGets = {}, apS = null;
   const AP_SID = /^[a-z0-9][a-z0-9-]{0,63}$/, apNap = ms => new Promise(ok => setTimeout(ok, ms));
   const apBase = () => new URL('./', document.baseURI || location.href);
   async function apStoreRead() {
     let S = { isUserApp: a => !['wizard-shell', 'wizard-ux'].includes(a.id) && a.category !== 'interface', hostAppId: a => a.id,
+      sameInstalled: (a, i) => !!i && String(a.repo || '').toLowerCase() === String(i.repo || '').toLowerCase(),
       storeKind: a => a.type === 'agent' || a.category === 'agent' ? 'agents' : a.type === 'external' || a.category === 'connector' ? 'connections' : a.type === 'view' || a.has_view === true ? 'apps' : 'agent-apps' };
     try { S = await import(new URL('store/store-status.js', apBase()).href); } catch (_) {}
+    apS = S;
     // Every page, as the App Store reads it (up to 100 pages; a repeated offset ends it).
     const out = []; let offset = 0;
     for (let page = 0; page < 100; page++) {
@@ -124,15 +122,28 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
     apStore.busy = true;
     apStoreRead().then(l => { apStore = { list: l, at: Date.now(), busy: false, err: false }; }, () => { apStore = { ...apStore, busy: false, err: true, at: Date.now() }; }).then(apPaint);
   }
-  const apInstalled = x => !!APP[x.host]?.url || !!APP[x.id]?.url;
+  // A listing against what is installed here: 'installed', 'other' (the same id installed from another repository: a
+  // source conflict, left to the App Store where the owner picks, as store-status.js sameInstalled decides) or ''.
+  // A box that does not say where an app came from counts it as installed, as before.
+  function apMatch(x) {
+    const id = APP[x.host]?.url ? x.host : APP[x.id]?.url ? x.id : ''; if (!id) return '';
+    const r = window.WizCore?.appRepo?.(id) || '', want = x.raw?.repo || '';
+    if (!r || !want || typeof apS?.sameInstalled !== 'function') return 'installed';
+    return apS.sameInstalled({ id: x.id, repo: want }, { id: x.id, repo: r }) ? 'installed' : 'other';
+  }
+  const apInstalled = x => apMatch(x) === 'installed';
   // An app got from this card stays in Available (its ring, then Open) until the menu closes, so it never jumps.
   const apGetting = id => (apStore.list || []).some(x => apGets[x.id] && (x.host === id || x.id === id));
   // Get: the Store's own install transaction (store/store-install.js), then the app list again until the app is there.
   async function apGetApp(id) {
     const x = (apStore.list || []).find(r => r.id === id); if (!x || apGets[id] === 'busy') return;
     if (apGets[id] === 'open' || apInstalled(x)) { const a = APP[x.host] || APP[x.id]; if (a) apPick(a.id); return; }
+    if (apMatch(x) === 'other') return;
     apGets[id] = 'busy'; vib(6); apPaint();
     try {
+      // The shell's install tracker follows the job as for a Get in the App Store (store.js wizard:app-installing), so a
+      // reload mid-install keeps its progress, ready or failure (a job that never starts drops out of it on its own).
+      try { window.WizCore?.installs?.start?.({ id: x.host, job: x.id, name: x.name, view: true }); } catch (_) {}
       const m = await import(new URL('store/store-install.js', apBase()).href);
       await m.installRelease({ ...x.raw, operation: 'install' }, { base: apBase() });
       for (let i = 0; i < 30 && !apInstalled(x); i++) { try { await window.WizCore?.refreshApps?.({ afterPending: true }); } catch (_) {} if (!apInstalled(x)) await apNap(2000); }
@@ -144,14 +155,16 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
     apPaint();
   }
   function apGetBtn(x) {
-    const st = apGets[x.id] || (apInstalled(x) ? 'open' : '');
+    // A Get still running after a reload: the shell's install tracker says so (the ring, not Get again).
+    const tracked = !apGets[x.id] && (window.WizCore?.installs?.list?.() || []).some(r => r.id === x.host && r.state === 'installing');
+    const st = apGets[x.id] || (tracked ? 'busy' : apInstalled(x) ? 'open' : '');
     if (st === 'busy') return `<button class="ap-getb ap-ring" type="button" data-apget-app="${esc(x.id)}" data-state="busy" aria-label="Installing ${esc(x.name)}" disabled><span class="ap-spin" aria-hidden="true"></span></button>`;
     return st === 'open' ? `<button class="ap-getb ap-openb" type="button" data-apget-app="${esc(x.id)}" data-state="open" aria-label="Open ${esc(x.name)}">Open</button>`
       : `<button class="ap-getb" type="button" data-apget-app="${esc(x.id)}" data-state="get" aria-label="Get ${esc(x.name)}">Get</button>`;
   }
   function apAvailHtml() {
     apStoreLoad(false);
-    const l = (apStore.list || []).filter(x => apGets[x.id] || !apInstalled(x));
+    const l = (apStore.list || []).filter(x => apGets[x.id] || !apMatch(x));
     const body = !apStore.list ? `<p class="ap-none">${apStore.err ? 'The App Store could not be reached' : 'Loading\u2026'}</p>`
       : l.length ? `<div class="ap-list" role="list">${l.map(x => `<div class="ap-row ap-avail" data-aprow="${esc(x.id)}"><span class="ap-open ap-still">${ico('span', 'ap-ic', { id: x.host, name: x.name })}<span class="ap-nm">${esc(x.name)}</span></span>${apGetBtn(x)}</div>`).join('')}</div>`
       : '<p class="ap-none">You have every app</p>';
@@ -162,8 +175,6 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
   apEl.className = 'ap-panel'; apEl.id = 'appsPanel'; apEl.setAttribute('role', 'dialog'); apEl.setAttribute('aria-label', 'Apps'); apEl.hidden = true;
   apEl.innerHTML = `<form class="ap-top" data-apform role="search">
       <label class="ap-q">${AP_I.search}<input type="search" data-apq placeholder="Search apps" aria-label="Search apps" autocomplete="off" spellcheck="false" enterkeyhint="go"></label>
-      <button class="ap-ib" type="button" data-apall aria-label="All apps" title="All apps">${AP_I.grid}</button>
-      <button class="ap-ib" type="button" data-apget aria-label="Get apps" title="Get apps">${AP_I.plus}</button>
     </form><div class="ap-body" data-apbody></div>`;
   apScrim.hidden = true;
   device.append(apScrim, apEl);
@@ -182,7 +193,7 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
   }
   const apRow = (a, tail = '', cls = '') => `<div class="ap-row${cls}${apState.cur && a.id === apState.cur ? ' ap-cur' : ''}" data-aprow="${esc(a.id)}"><button class="ap-open" type="button" data-apopen="${esc(a.id)}"${apState.cur && a.id === apState.cur ? ' aria-current="true"' : ''}>${ico('span', 'ap-ic', a)}<span class="ap-nm">${esc(a.name)}</span></button>${tail}</div>`;
   const apHead = (text, btn = '') => `<div class="ap-h"><span class="ap-ht">${text}</span>${btn}</div>`;
-  const apStar = a => { const on = apIsFav(a.id), L = apListOn(); return `<button class="ap-star${on ? ' on' : ''}${L ? ' ap-starpin' : ''}" type="button" data-apstar="${esc(a.id)}" aria-pressed="${on}" aria-label="${L ? (on ? 'Unpin ' : 'Pin ') + esc(a.name) : `${on ? 'Remove' : 'Add'} ${esc(a.name)} ${on ? 'from' : 'to'} Favorites`}">${L ? AP_I.pin : AP_I.star}</button>`; };
+  const apStar = a => { const on = apIsFav(a.id); return `<button class="ap-star${on ? ' on' : ''} ap-starpin" type="button" data-apstar="${esc(a.id)}" aria-pressed="${on}" aria-label="${on ? 'Unpin ' : 'Pin '}${esc(a.name)}">${AP_I.pin}</button>`; };
   function apMatches(q) {
     const n = norm(q); if (!n) return [];
     return apAll().map(a => { const nm = norm(a.name || ''), ds = norm(a.desc || ''); return [nm.startsWith(n) ? 3 : nm.split(/\s+/).some(w => w.startsWith(n)) ? 2.5 : nm.includes(n) ? 2 : ds.includes(n) ? 1 : 0, a]; })
@@ -197,30 +208,28 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
       const hits = apMatches(q).filter(apFits);
       return hits.length ? `<div class="ap-list" role="list">${hits.map((a, i) => apRow(a, apState.add ? apStar(a) : '', i ? '' : ' ap-best')).join('')}</div>` : '<p class="ap-none">No app matches</p>';
     }
-    const L = apListOn();
-    if (apState.view === 'all' && L && !apState.add) {
+    if (apState.view === 'all' && !apState.add) {
       return `${apHead(`<button class="ap-ib ap-back" type="button" data-apback aria-label="Back">${AP_I.back}</button>All apps`)}${apHead('Installed')}
         <div class="ap-list" role="list">${apAll().filter(a => apFits(a) && !apGetting(a.id)).map(a => apRow(a)).join('')}</div>${apAvailHtml()}`;
     }
-    if (apState.view === 'all') {
-      return `${apHead(`<button class="ap-ib ap-back" type="button" data-apback aria-label="Back">${AP_I.back}</button>${apState.add ? (L ? 'Pin apps' : 'Add favorites') : 'All apps'}`, apState.add ? '<button class="ap-tb" type="button" data-apdone>Done</button>' : '')}
-        <div class="ap-list" role="list">${apAll().filter(a => apState.add || apFits(a)).map(a => apRow(a, apState.add ? apStar(a) : '')).join('')}</div>`;
+    if (apState.view === 'all') { // Pin apps: every app with its pin
+      return `${apHead(`<button class="ap-ib ap-back" type="button" data-apback aria-label="Back">${AP_I.back}</button>Pin apps`, '<button class="ap-tb" type="button" data-apdone>Done</button>')}
+        <div class="ap-list" role="list">${apAll().map(a => apRow(a, apStar(a))).join('')}</div>`;
     }
     const favs = apFavs().map(id => APP[id]).filter(a => apState.edit || apFits(a)), rec = apRecent().map(id => APP[id]).filter(apFits);
     const editBtn = apState.edit ? '<button class="ap-tb" type="button" data-apdone>Done</button>'
-      : `<button class="ap-tb" type="button" data-apedit aria-label="Edit ${L ? 'pinned apps' : 'favorites'}">${AP_I.pencil}<span>Edit</span></button>`;
+      : `<button class="ap-tb" type="button" data-apedit aria-label="Edit pinned apps">${AP_I.pencil}<span>Edit</span></button>`;
     const favRows = favs.map(a => apState.edit
-      ? `<div class="ap-row ap-editing" data-aprow="${esc(a.id)}"><button class="ap-ib ap-minus" type="button" data-apminus="${esc(a.id)}" aria-label="${L ? 'Unpin ' + esc(a.name) : 'Remove ' + esc(a.name) + ' from Favorites'}">${AP_I.minus}</button><span class="ap-open ap-still">${ico('span', 'ap-ic', a)}<span class="ap-nm">${esc(a.name)}</span></span><span class="ap-ib ap-drag" data-apdrag="${esc(a.id)}" role="button" aria-label="Drag ${esc(a.name)} to reorder">${AP_I.drag}</span></div>`
+      ? `<div class="ap-row ap-editing" data-aprow="${esc(a.id)}"><button class="ap-ib ap-minus" type="button" data-apminus="${esc(a.id)}" aria-label="Unpin ${esc(a.name)}">${AP_I.minus}</button><span class="ap-open ap-still">${ico('span', 'ap-ic', a)}<span class="ap-nm">${esc(a.name)}</span></span><span class="ap-ib ap-drag" data-apdrag="${esc(a.id)}" role="button" aria-label="Drag ${esc(a.name)} to reorder">${AP_I.drag}</span></div>`
       : apRow(a)).join('');
-    const add = L ? `<button class="ap-add" type="button" data-apadd>${AP_I.pin}<span>Pin apps</span></button>`
-      : `<button class="ap-add" type="button" data-apadd>${AP_I.star}<span>Add favorites</span></button>`;
-    // wizard/apps-menu-list: a text-only View all apps row ends Pinned (not while editing).
-    const all = L && !apState.edit ? '<button class="ap-viewall" type="button" data-apall>View all apps</button>' : '';
+    const add = `<button class="ap-add" type="button" data-apadd>${AP_I.pin}<span>Pin apps</span></button>`;
+    // A text-only View all apps row ends Pinned (not while editing).
+    const all = !apState.edit ? '<button class="ap-viewall" type="button" data-apall>View all apps</button>' : '';
     const favBody = favs.length ? `<div class="ap-list" role="list" data-apfavs>${favRows}</div>${apState.edit ? add : ''}${all}`
-      : L ? `<p class="ap-empty">Pin apps to keep them here</p>${add}${all}` : `<p class="ap-empty">Star apps to keep them here</p>${add}`;
-    const pinB = a => L ? `<button class="ap-ib ap-pin" type="button" data-appin="${esc(a.id)}" aria-label="Pin ${esc(a.name)}">${AP_I.pin}</button>` : '';
+      : `<p class="ap-empty">Pin apps to keep them here</p>${add}${all}`;
+    const pinB = a => `<button class="ap-ib ap-pin" type="button" data-appin="${esc(a.id)}" aria-label="Pin ${esc(a.name)}">${AP_I.pin}</button>`;
     const recBody = rec.length ? apHead('Recent') + `<div class="ap-list" role="list">${rec.map(a => apRow(a, `${pinB(a)}<button class="ap-ib ap-x" type="button" data-apx="${esc(a.id)}" aria-label="Remove ${esc(a.name)} from Recent">${AP_I.x}</button>`)).join('')}</div>` : '';
-    return apHead(L ? `<span class="ap-pinmark">${AP_I.pin}</span>Pinned` : 'Favorites', favs.length || apState.edit ? editBtn : '') + favBody + recBody;
+    return apHead(`<span class="ap-pinmark">${AP_I.pin}</span>Pinned`, favs.length || apState.edit ? editBtn : '') + favBody + recBody;
   }
   function apPaint() {
     if (!apState.open) return;
@@ -244,7 +253,7 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
     apState = { ...apState, open: true, view: 'home', edit: false, add: false, target, hold: how === 'hold', cur: apHolds(target) };
     apEl.dataset.target = target;
     apBar()?.menu?.(target, true);
-    if (apListOn()) apStoreLoad(false); // All apps' Available list, read ahead
+    apStoreLoad(false); // All apps' Available list, read ahead
     apQ.value = ''; apEl.hidden = false; apScrim.hidden = false; apPaint(); apBody.scrollTop = 0;
     device.classList.add('ap-panel-up'); apPoint();
     requestAnimationFrame(() => { apEl.classList.add('open'); apScrim.classList.add('open'); });
@@ -268,6 +277,7 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
   phoneBack?.watch?.(() => apState.open, () => { apClose(); return 'apps-panel'; }, 'apps-panel');
   apScrim.addEventListener('click', () => apClose());
   window.addEventListener?.('resize', () => { if (apState.open) apPoint(); }); // a turned phone: the tile moved
+  window.addEventListener?.('wizard:installs', () => { if (apState.open && apState.view === 'all') apPaint(); }); // a tracked Get moved on
   // A tap on the bar while the panel is up closes it (the Apps tile itself toggles it, see appsPanelOpen).
   $('#dock').addEventListener('pointerdown', e => { if (apState.open && !e.target.closest?.(`.sec-tile[data-sec="${apState.target === 'slot' ? 'slot' : 'apps'}"]`)) apClose(); }, true);
   apEl.querySelector('[data-apform]').addEventListener('submit', e => {
@@ -280,7 +290,6 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
     if (Date.now() - apLongAt < 600) return; // the long-press menu just opened from this finger
     const d = t.dataset;
     if ('apall' in d) { apState.view = 'all'; apState.add = false; apState.edit = false; apPaint(); apBody.scrollTop = 0; return; }
-    if ('apget' in d) { apClose(); openStoreKind('apps'); return; }
     if ('apback' in d) { apState.view = 'home'; apState.add = false; apPaint(); return; }
     if ('apedit' in d) { apState.edit = true; apPaint(); return; }
     if ('apdone' in d) { if (apState.add) { apState.add = false; apState.view = 'home'; apState.edit = true; } else apState.edit = false; apQ.value = ''; apPaint(); return; }
@@ -299,10 +308,8 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
     const id = btn.dataset.apopen, a = APP[id], M = window.WosContextMenu; if (!a || !M) return;
     apLongAt = Date.now(); vib(12);
     const r = btn.getBoundingClientRect(), fav = apIsFav(id), H = window.WizHomeScreenApps;
-    let items = [{ label: fav ? 'Remove from Favorites' : 'Add to Favorites', action: () => apSetFav(id, !fav) }];
-    if (H?.canOffer?.(a)) items.push({ label: 'Add to Home Screen', action: () => H.offer(a) });
-    // wizard/apps-menu-list: Add to home screen first (James: "maybe we want that to be the main action there"), then Pin.
-    if (apListOn()) items = [...(H?.canOffer?.(a) ? [{ label: 'Add to home screen', action: () => H.offer(a) }] : []), { label: fav ? 'Unpin' : 'Pin', action: () => apSetFav(id, !fav) }];
+    // Add to home screen first (James: "maybe we want that to be the main action there"), then Pin.
+    const items = [...(H?.canOffer?.(a) ? [{ label: 'Add to home screen', action: () => H.offer(a) }] : []), { label: fav ? 'Unpin' : 'Pin', action: () => apSetFav(id, !fav) }];
     M.open({ anchor: btn, x: Math.max(8, r.left + 12), y: r.bottom - 4, label: a.name, items });
   }
   apEl.addEventListener('contextmenu', e => { const b = e.target.closest?.('[data-apopen]'); if (!b) return; e.preventDefault(); if (Date.now() - apLongAt > 600) apMenu(b); });

@@ -1,7 +1,7 @@
 'use strict';
-// The phone apps menu's contents (wizard-ux issue 2271, switch wizard/apps-menu-list, off by default), in a real browser
-// on a disposable synthetic box (every write is refused or answered by the fixture). Phone 390x844 with touch.
-// QA_SWITCH=on, the issue's numbered asks:
+// The phone apps menu's contents (wizard-ux issue 2271, on for everyone; the switch wizard/apps-menu-list is gone), in a
+// real browser on a disposable synthetic box (every write is refused or answered by the fixture). Phone 390x844 with
+// touch. The issue's numbered asks:
 // 1. the header is the search field only, full width (no + and no four-squares button);
 // 2. Pinned replaces Favorites (pin icon), Edit on the right;
 // 3. View all apps is the last row under Pinned, text only; it opens All apps inside the card with Back;
@@ -9,9 +9,8 @@
 // 5. All apps is one list: Installed (App Store is a row) then Available with Get (ring while installing, then Open);
 // 6. the menu is about three quarters of the screen wide, still at its slot;
 // 7. a long press on an app row lists Add to home screen first, then Pin / Unpin.
-// Flipped off live, the menu is today's again.
-// QA_SWITCH=off: today's menu (Favorites, the + and grid buttons), for the Before.
-// Usage: QA_PLAYWRIGHT=<module> [QA_SWITCH=on|off] [QA_SKIN=nebula] [QA_WEB=<web dir>] [QA_OUT=dir] [QA_WIDTH=390]
+// A phone that saved the old switch on loses that stale choice (core/experience.js GONE) and the menu is the same.
+// Usage: QA_PLAYWRIGHT=<module> [QA_SKIN=nebula] [QA_WEB=<web dir>] [QA_OUT=dir] [QA_WIDTH=390]
 //        [QA_FONT=Roboto] node tests/qa-apps-menu-list.cjs
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
@@ -19,12 +18,12 @@ const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const repo = path.resolve(__dirname, '..'), origin = 'https://apps-menu-2271.test', prefix = '/wizard-os-home/';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'apps-menu-evidence');
-const SWITCH = process.env.QA_SWITCH !== 'off', SKIN = process.env.QA_SKIN || 'nebula', WIDTH = +(process.env.QA_WIDTH || 390);
-const ID = 'wizard/apps-menu-list';
+const SKIN = process.env.QA_SKIN || 'nebula', WIDTH = +(process.env.QA_WIDTH || 390);
+const OLD = 'wizard/apps-menu-list'; // the removed switch, saved on by an older shell
 fs.mkdirSync(out, { recursive: true });
 const nap = ms => new Promise(r => setTimeout(r, ms));
-const tag = `${SWITCH ? 'on' : 'off'}-${SKIN}-${WIDTH}`;
-const report = { origin, web, switch: SWITCH, skin: SKIN, width: WIDTH, steps: {} };
+const tag = `${SKIN}-${WIDTH}`;
+const report = { origin, web, skin: SKIN, width: WIDTH, steps: {} };
 const APPS = [['messenger', 'Messenger'], ['calendar', 'Calendar'], ['notes', 'Notes'], ['music', 'Music'], ['recorder', 'Recorder'],
   ['morning-report', 'Morning Report'], ['troubleshooter', 'Troubleshooter'], ['search', 'Search']];
 // The App Store's listing: installed apps and three that are not (Photos installs; Podcasts and Health stay).
@@ -40,7 +39,7 @@ const stub = name => `<!doctype html><meta name="viewport" content="width=device
   const jobs = {};
   try {
     await context.routeWebSocket('**/*', w => w.close());
-    const mix = SWITCH ? { [ID]: true } : {};
+    const mix = { [OLD]: true };
     await context.addInitScript(({ mix, skin, apps }) => {
       if (window !== top) return;
       if (sessionStorage.getItem('qaBoot')) return; sessionStorage.setItem('qaBoot', '1');
@@ -130,13 +129,6 @@ const stub = name => `<!doctype html><meta name="viewport" content="width=device
     await openMenu();
     let s = await step('menu');
     await shot('1-menu');
-    if (!SWITCH) {
-      assert.ok(s.headerButtons.includes('All apps') && s.headerButtons.includes('Get apps'), 'off: the + and grid buttons are there ' + JSON.stringify(s.headerButtons));
-      assert.equal(s.heads[0], 'Favorites', 'off: Favorites');
-      await page.locator('#appsPanel [data-apall]').click(); await nap(500); s = await step('all'); await shot('2-all');
-      assert.deepEqual(entry.errors, [], 'no page errors');
-      report.ok = true; return;
-    }
     // 1. Header: search only, full width.
     assert.deepEqual(s.headerButtons, [], '1. no header buttons ' + JSON.stringify(s.headerButtons));
     assert.ok(s.qWidth >= s.topWidth - 16, `1. search takes the header's width (${s.qWidth} of ${s.topWidth})`);
@@ -213,11 +205,10 @@ const stub = name => `<!doctype html><meta name="viewport" content="width=device
     await openMenu(); await page.locator('#appsPanel .ap-viewall').click(); await nap(500);
     await page.locator('#appsPanel [data-apback]').click(); await nap(400);
     s = await state(); assert.equal(s.view, 'home', '3. Back returns to Pinned and Recent');
-    // Flipped off live: today's menu again.
-    await page.evaluate(() => window.WizCore.appsPanel.close());
-    await page.evaluate(id => window.WosExperience.toggle(id), ID); await nap(1200);
-    await openMenu(); s = await step('flipped-off');
-    assert.ok(s.headerButtons.includes('All apps') && s.headerButtons.includes('Get apps') && s.heads[0] === 'Favorites', 'flipped off: today\'s menu ' + JSON.stringify(s));
+    // The old switch, saved on by an older shell, is cleared from this device; nothing lists it.
+    const gone = await page.evaluate(id => ({ saved: JSON.parse(localStorage.getItem('wos.skin-tweaks.v1') || '{}').mix || {}, listed: (window.WosExperience.state.tweaks || []).some(t => (t.id || t) === id) }), OLD);
+    report.steps.gone = gone;
+    assert.ok(!Object.hasOwn(gone.saved, OLD) && !gone.listed, 'the removed switch is cleared and not listed ' + JSON.stringify(gone));
     assert.deepEqual(entry.errors, [], 'no page errors');
     report.ok = true;
   } catch (e) { report.ok = false; report.error = String(e.stack || e); try { await page?.screenshot({ path: path.join(out, `${tag}-fail.png`) }); } catch (_) {} }
@@ -225,7 +216,7 @@ const stub = name => `<!doctype html><meta name="viewport" content="width=device
     report.entry = entry;
     fs.writeFileSync(path.join(out, `${tag}-report.json`), JSON.stringify(report, null, 2));
     await browser.close();
-    console.log(JSON.stringify({ ok: report.ok, switch: SWITCH, skin: SKIN, error: report.error, out }, null, 0));
+    console.log(JSON.stringify({ ok: report.ok, skin: SKIN, error: report.error, out }, null, 0));
     process.exit(report.ok ? 0 : 1);
   }
 })();

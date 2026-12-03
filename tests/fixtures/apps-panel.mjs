@@ -51,7 +51,7 @@ export function harness({ sections = true, current = 'apps', front = 'notes', re
   // A tap in the panel: a button carrying these data-* keys.
   const click = data => panel.listeners.click.forEach(f => f({ target: { closest: () => ({ dataset: data }) } }));
   // The panel's rows top to bottom as the part painted them: headers, rows (x: with the Recent ×), the empty line.
-  const rows = () => [...panel.querySelector('[data-apbody]').innerHTML.matchAll(/class="ap-ht">([^<]*)|<div class="ap-row[^"]*" data-aprow="([^"]+)">(.*?)<\/div>|class="ap-empty">([^<]*)/gs)]
+  const rows = () => [...panel.querySelector('[data-apbody]').innerHTML.matchAll(/class="ap-ht">(?:<span class="ap-pinmark">.*?<\/span>)?([^<]*)|<div class="ap-row[^"]*" data-aprow="([^"]+)">(.*?)<\/div>|class="ap-empty">([^<]*)/gs)]
     .map(m => m[1] ? 'h:' + m[1] : m[2] ? (m[3].includes('data-apx') ? 'x:' : '') + m[2] : 'empty:' + m[4]);
   const q = v => { panel.querySelector('[data-apq]').value = v; panel.querySelector('[data-apq]').listeners.input?.forEach(f => f()); };
   return { api, A: { ...A, favorites: () => clone(A.favorites()), recent: () => clone(A.recent()), stepList: () => clone(A.stepList()) },

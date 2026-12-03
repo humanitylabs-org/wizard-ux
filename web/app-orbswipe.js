@@ -48,7 +48,7 @@ window.WizCore.appParts.orbswipe = function ({ $, APP, APPS, appVars, atPickerEn
     // Hold = Orb switcher radial (James, 31 Oct 2026): a semicircle of wedges above the thumb. Slide onto one, release to
     // choose; the voice command lives in one wedge and needs a dwell. The corner orb (full-screen Chats) only talks:
     // there a hold stays the plain hold-command it always was.
-    // Orb in every app (wizard-ux issue 2273, switch wizard/app-chats): in front of an app a hold picks where this take
+    // Orb in every app (wizard-ux issue 2273): in front of an app a hold picks where this take
     // goes instead (AI chats, another agent; core/app-chats.js): slide onto one, let go, talk, tap to send.
     if (window.WosAppChats?.holdHere?.() && !appVars.G.corner && !appVars.sheet && !appVars.G.ovWas && V.state === 'idle') appVars.G.hold = setTimeout(() => { if (appVars.G && appVars.G.mode === 'pending') { appVars.G.mode = 'route'; vib(18); closeMenu(); window.WosAppChats.routeOpen(orbWrap.getBoundingClientRect()); } }, 380);
     else if (window.WosOrbSwitcher?.active() && !appVars.G.corner && !appVars.sheet && !appVars.G.ovWas) appVars.G.hold = setTimeout(() => { if (appVars.G && appVars.G.mode === 'pending') openRadial(appVars.G); }, window.WosOrbSwitcher.HOLD_OPEN_MS);
