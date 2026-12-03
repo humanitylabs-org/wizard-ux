@@ -15,7 +15,7 @@ import java.nio.file.Paths;
 import java.util.Arrays;
 import java.util.Collections;
 
-/** The orb knows what you're watching (wizard-ux issue 2301, switch wizard/orb-screen-context, off by default). */
+/** The orb knows what you're watching (wizard-ux issue 2301, on for everyone). */
 public class ScreenContextTest {
     static final String OWN = "ai.wizards.os", YT = "com.google.android.youtube";
 
@@ -24,12 +24,11 @@ public class ScreenContextTest {
     }
 
     @Test public void capturedOnlyWithTheSwitchOnForAQuestionOutsideWizardOS() {
-        assertTrue(ScreenContext.shouldCapture(true, false, false, YT, OWN));
-        assertFalse("switch off: nothing changes", ScreenContext.shouldCapture(false, false, false, YT, OWN));
-        assertFalse("voice typing never carries a packet", ScreenContext.shouldCapture(true, true, false, YT, OWN));
-        assertFalse("WizardOS in front: no context", ScreenContext.shouldCapture(true, false, true, YT, OWN));
-        assertFalse("WizardOS's own window in front: no context", ScreenContext.shouldCapture(true, false, false, OWN, OWN));
-        assertTrue("front app unknown (no accessibility): media alone may still go", ScreenContext.shouldCapture(true, false, false, "", OWN));
+        assertTrue(ScreenContext.shouldCapture(false, false, YT, OWN));
+        assertFalse("voice typing never carries a packet", ScreenContext.shouldCapture(true, false, YT, OWN));
+        assertFalse("WizardOS in front: no context", ScreenContext.shouldCapture(false, true, YT, OWN));
+        assertFalse("WizardOS's own window in front: no context", ScreenContext.shouldCapture(false, false, OWN, OWN));
+        assertTrue("front app unknown (no accessibility): media alone may still go", ScreenContext.shouldCapture(false, false, "", OWN));
     }
 
     @Test public void playbackPositionMovesOnSinceAndroidLastReportedIt() {

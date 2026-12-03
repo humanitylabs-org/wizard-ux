@@ -182,10 +182,13 @@ public class EverywhereService extends Service implements EverywhereOutbox.Liste
     public static boolean hidden(Context c) { return prefs(c).getBoolean(KEY_HIDDEN, false); }
 
     static void setHidden(Context c, boolean on) { prefs(c).edit().putBoolean(KEY_HIDDEN, on).apply(); }
-    /** The orb knows what you're watching (wizard-ux issue 2301): the main page's copy of switch wizard/orb-screen-context. */
+    /** The orb knows what you're watching (wizard-ux issue 2301) is on for everyone: Android app 0.10.104 kept the main
+     *  page's copy of the old switch wizard/orb-screen-context here; it is cleared and never read. */
     static final String KEY_SCREEN_CONTEXT = "screenContext";
-    public static boolean screenContextOn(Context c) { return prefs(c).getBoolean(KEY_SCREEN_CONTEXT, false); }
-    public static void setScreenContext(Context c, boolean on) { prefs(c).edit().putBoolean(KEY_SCREEN_CONTEXT, on).apply(); }
+    public static void forgetScreenContextSwitch(Context c) {
+        SharedPreferences p = prefs(c);
+        if (p.contains(KEY_SCREEN_CONTEXT)) p.edit().remove(KEY_SCREEN_CONTEXT).apply();
+    }
 
     static SharedPreferences prefs(Context c) { return c.getSharedPreferences(PREFS, MODE_PRIVATE); }
 
@@ -385,6 +388,7 @@ public class EverywhereService extends Service implements EverywhereOutbox.Liste
     public void onCreate() {
         super.onCreate();
         liveService = this;
+        forgetScreenContextSwitch(this); // issue 2301: the orb's screen context is on for everyone
         ai.wizards.os.badge.UnreadBadges.hold(this, this, true); // foreground service: unread icon badge may poll while backgrounded
         ai.wizards.os.mizel.MeetingEventSync.kick(this); // meeting markers still unsent from an earlier run
         wm = getSystemService(WindowManager.class);
@@ -945,7 +949,7 @@ public class EverywhereService extends Service implements EverywhereOutbox.Liste
     /* ------------------------------------------------------------------ screen context (wizard-ux issue 2301) */
 
     /**
-     * The orb knows what you're watching (switch wizard/orb-screen-context, off by default). At the tap that starts a
+     * The orb knows what you're watching (on for everyone). At the tap that starts a
      * question, and only then, one packet: the app in front, what is playing (with notification access), the visible
      * text, and a screenshot the Agent Service uses only when it can't tell what is on screen. A chip beside the orb
      * says what rides along ("Watching: <title> · 12:34"); tapping it removes the packet, and nothing extra is sent.
@@ -964,7 +968,7 @@ public class EverywhereService extends Service implements EverywhereOutbox.Liste
         final int token = ++contextToken;
         WizardKeyboardService k = WizardKeyboardService.get();
         String front = k == null ? "" : k.frontPackage();
-        if (!ScreenContext.shouldCapture(screenContextOn(this), dictating, appInFront || surfaceInFront, front, getPackageName())) return;
+        if (!ScreenContext.shouldCapture(dictating, appInFront || surfaceInFront, front, getPackageName())) return;
         ScreenContext.Media m = ScreenContext.pick(MediaWatch.sessions(this), front, getPackageName());
         if (front.isEmpty() && m != null) front = m.pkg;
         String text = k == null ? "" : k.visibleText(ScreenContext.TEXT_MAX);

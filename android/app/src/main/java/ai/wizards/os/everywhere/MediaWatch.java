@@ -18,7 +18,7 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * What is playing, for the orb's screen context (wizard-ux issue 2301, switch wizard/orb-screen-context).
+ * What is playing, for the orb's screen context (wizard-ux issue 2301, on for everyone).
  *
  * Android only lets an app read other apps' media sessions (title, channel, position) when the owner has given it
  * notification access, and that access names a notification-listener component: this one. It does nothing with

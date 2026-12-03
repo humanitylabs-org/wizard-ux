@@ -1,3 +1,0 @@
-/* Orb knows what you're watching (humanitylabs-org/wizard-ux issue 2301): nothing in the shell changes; the packet and
- * its chip are the Android app's own. This rule only marks the switch as present. */
-html[data-tweaks~="wizard/orb-screen-context"] { --wos-orb-screen-context: 1; }

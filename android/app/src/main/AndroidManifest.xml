@@ -253,7 +253,7 @@
                 android:name="android.accessibilityservice"
                 android:resource="@xml/everywhere_accessibility" />
         </service>
-        <!-- The orb knows what you're watching (wizard-ux issue 2301, switch wizard/orb-screen-context): Android lets an app
+        <!-- The orb knows what you're watching (wizard-ux issue 2301, on for everyone): Android lets an app
              read what other apps are playing only with notification access, which names this listener. It does nothing
              with notifications; the orb reads the media sessions once, when you tap it to ask. -->
         <service
