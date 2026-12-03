@@ -6,8 +6,8 @@
 // transport of tests/qa-desktop-channel-back-view.cjs (no box is read or written). Per width:
 //   - a chat from the list: "‹ Inbox" (the list's name since wizard-ux#2097) in its header only where the list is not beside it (600; full screen at 1440);
 //     Back (button, then Esc) closes it and shows the list over the page; Esc again closes the list; the root stays.
-//   - a channel: its feed "‹ Inbox" where the list is not beside; a post in it "‹ # Launch" at every width; Back
-//     there is the feed; Back on the feed is the Inbox list (the tag is picked from the title ▾ since wizard-ux#2097).
+//   - a channel: its list of chats (wizard-ux#2236) "‹ Inbox" where the list is not beside; a chat in it "‹ # Launch" at
+//     every width; Back there is the tag's list; Back on the tag's list is the Inbox list (the tag is picked from the title ▾ since wizard-ux#2097).
 //     The page never navigates.
 //   - a link trail (wizard-ux#2172, on for everyone): in thread A a link to B shows "‹ A" beside B's
 //     title at every width (sidebar open, folded, one app at a time, full screen); Back (button or Esc) is A again at
@@ -206,40 +206,40 @@ const report = { origin, web, cases: [] };
         const pickTag = async id => { await vis('.aad-chan [data-chswitch]').click(); await vis(`#chatsSwitch [data-csview="#${id}"]`).click(); };
         const inboxList = () => page.evaluate(() => [...document.querySelectorAll('.aad-chan .ch-tbar [data-chswitch]')].some(b => b.getClientRects().length && /^Inbox/.test(b.innerText.trim())));
         await pickTag('launch');
-        await vis('.aad-feed .ch-post-b[data-chopen="qa-p02"]').waitFor({ timeout: 8000 }); await nap(800);
+        await vis('.aad-feed [data-chopen="qa-p02"]').waitFor({ timeout: 8000 }); await nap(800);
         s = await step('feed'); assert.notEqual(s.side, 'over', 'the feed in front');
         assert.equal(s.back, listBeside ? '' : '‹ Inbox', `${stem}: the feed ${listBeside ? 'beside the channel list' : 'shows ‹ Inbox'}`);
-        await vis('.aad-feed .ch-post-b[data-chopen="qa-p02"]').click();
+        await vis('.aad-feed [data-chopen="qa-p02"]').click();
         await page.waitForFunction(() => [...document.querySelectorAll('.ch-thread')].some(t => t.getClientRects().length && /Synthetic ask for Launch post 2/.test(t.innerText)), null, { timeout: 8000 }); await nap(700);
         s = await step('post'); assert.equal(s.back, '‹ 💬 Launch', 'a post: back to its channel at every width');
         await vis('.aad-cback, .aad-oneback').click();
-        await vis('.aad-feed .ch-chan-feed').waitFor({ timeout: 5000 }); await nap(800);
+        await vis('.aad-feed [data-sec="tag-view"]').waitFor({ timeout: 5000 }); await nap(800);
         s = await step('post-back'); assert.equal(s.back, listBeside ? '' : '‹ Inbox', 'Back from the post: the feed');
         // Esc on the post too
-        await vis('.aad-feed .ch-post-b[data-chopen="qa-p02"]').click(); await nap(900); assert.equal(await back(), '‹ 💬 Launch');
-        await page.keyboard.press('Escape'); await vis('.aad-feed .ch-chan-feed').waitFor({ timeout: 5000 }); await nap(600);
+        await vis('.aad-feed [data-chopen="qa-p02"]').click(); await nap(900); assert.equal(await back(), '‹ 💬 Launch');
+        await page.keyboard.press('Escape'); await vis('.aad-feed [data-sec="tag-view"]').waitFor({ timeout: 5000 }); await nap(600);
         // 4b. (wizard-ux#2172) a post opened from the feed, then a link inside it: "‹ <post>" first, then "‹ # channel"
         {
-          await vis('.aad-feed .ch-post-b[data-chopen="qa-p02"]').click(); await nap(900); assert.equal(await back(), '‹ 💬 Launch');
+          await vis('.aad-feed [data-chopen="qa-p02"]').click(); await nap(900); assert.equal(await back(), '‹ 💬 Launch');
           const a = page.locator('.ch-thread a[data-session="qa-v1"]').filter({ visible: true }).last(); await a.scrollIntoViewIfNeeded(); await a.click();
           await page.waitForFunction(() => [...document.querySelectorAll('.ch-thread')].some(t => t.getClientRects().length && /They ship with the launch/.test(t.innerText)), null, { timeout: 8000 }); await nap(800);
           s = await step('post-link'); assert.equal(s.back, '‹ Launch post 2', `${stem}: a link in a post: ‹ <post> first`);
           await vis('.aad-cback').click();
           await page.waitForFunction(() => [...document.querySelectorAll('.ch-thread')].some(t => t.getClientRects().length && /Synthetic ask for Launch post 2/.test(t.innerText)), null, { timeout: 8000 }); await nap(800);
           s = await step('post-link-back'); assert.equal(s.back, '‹ 💬 Launch', `${stem}: then ‹ # channel`);
-          await page.keyboard.press('Escape'); await vis('.aad-feed .ch-chan-feed').waitFor({ timeout: 5000 }); await nap(600);
+          await page.keyboard.press('Escape'); await vis('.aad-feed [data-sec="tag-view"]').waitFor({ timeout: 5000 }); await nap(600);
         }
         // Back from the feed: the Inbox list (as on the phone, wizard-ux#2097)
         if (!listBeside) await vis('.aad-cback, .aad-oneback').click(); else await page.keyboard.press('Escape');
         await nap(800);
         s = await step('feed-back');
         assert.ok(await inboxList(), 'the Inbox list');
-        assert.equal(await page.locator('.aad-feed .ch-chan-feed').filter({ visible: true }).count(), 0, 'the feed closed');
+        assert.equal(await page.locator('.aad-feed [data-sec="tag-view"]').filter({ visible: true }).count(), 0, 'the feed closed');
         if (!listBeside) assert.equal(s.side, over, 'the list');
         // 3. (wizard-ux issue 1452) a channel left open on a wide window, then the window narrows: the list fills it, and
         // a channel picked there opens (it used to stay on the list: the feed behind it was already "seen")
         if (oneW) {
-          const feedShows = (name, timeout = 8000) => page.waitForFunction(n => [...document.querySelectorAll('.aad-feed')].some(f => f.getClientRects().length && f.getBoundingClientRect().width > 200 && f.innerText.includes('Synthetic ask for ' + n)), name, { timeout });
+          const feedShows = (name, timeout = 8000) => page.waitForFunction(n => [...document.querySelectorAll('.aad-feed')].some(f => f.getClientRects().length && f.getBoundingClientRect().width > 200 && !!f.querySelector('[data-sec="tag-view"]') && f.innerText.includes(n)), name, { timeout }); // (a tag is the list of its chats since wizard-ux#2236)
           // (one more click if a list repaint swallowed the first, 1 run in ~20 here; the broken build never opens at all)
           const pick = async (id, name) => {
             await pickTag(id);

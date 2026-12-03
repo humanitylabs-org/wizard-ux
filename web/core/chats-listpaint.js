@@ -10,7 +10,7 @@
 'use strict';
 window.WizCore = window.WizCore || {};
 window.WizCore.chatsParts = window.WizCore.chatsParts || {};
-window.WizCore.chatsParts.listpaint = function ({ actAllAgents, activityBody, archivedRowsBody, ibPlaceWord, tagListsOn, tagRowsBody, agentName, chanTags, agentRec, agoText, AGS, anchorListPlace, androidDocument, archSel, attOf, bindFocusStrip, byStatus, ch, chanComposer, chanElsewhere, chanFeedRows, chanHead, chanHold, channelFeed, channelsBody, chanOpen, chanSide, chatRow, chatVars, clip, compactOn, deferredOf, draftRow, esc, filterSheet, focusedAgent, focusLabel, focusMatches, focusOf, focusStrip, growTa, H, holdListPlace, isWorking, jumpPillsHtml, listPlace, LIVE, matchFilters, newDrafts, norm, notes, OUTBOX, owner, PIN, reachLabel, readyBody, readyOrdered, restoreListPlace, runningBody, runningHead, runningOpen, runningRow, SEC_OPEN_KEY, SEC_PAGE, SECTIONS_DAY, SECTIONS_STATUS, sendPill, sentBar, sentBody, sentOpen, sentTabsOn, skelRows, snoozeLast, SPACE, spaceAgent, spaces, STALE_LIST, STATUS, storedListPlace, switcher, syncDocumentThread, syncListTitle, titleBar, titleBarTab, topTabs, track, W, winAgent, workingOrderBar, workingOrdered }) {
+window.WizCore.chatsParts.listpaint = function ({ actAllAgents, activityBody, archivedRowsBody, ibPlaceWord, tagRowsBody, agentName, chanTags, agentRec, agoText, AGS, anchorListPlace, androidDocument, archSel, attOf, bindFocusStrip, byStatus, ch, chanComposer, chanElsewhere, chanFeedRows, chanHead, chanHold, channelFeed, channelsBody, chanOpen, chanSide, chatRow, chatVars, clip, compactOn, deferredOf, draftRow, esc, filterSheet, focusedAgent, focusLabel, focusMatches, focusOf, focusStrip, growTa, H, holdListPlace, isWorking, jumpPillsHtml, listPlace, LIVE, matchFilters, newDrafts, norm, notes, OUTBOX, owner, PIN, reachLabel, readyBody, readyOrdered, restoreListPlace, runningBody, runningHead, runningOpen, runningRow, SEC_OPEN_KEY, SEC_PAGE, SECTIONS_DAY, SECTIONS_STATUS, sendPill, sentBar, sentBody, sentOpen, sentTabsOn, skelRows, snoozeLast, SPACE, spaceAgent, spaces, STALE_LIST, STATUS, storedListPlace, switcher, syncDocumentThread, syncListTitle, titleBar, titleBarTab, topTabs, track, W, winAgent, workingOrderBar, workingOrdered }) {
   let clearReading, closeStream, elOf, holdList, keptSheet, PW, restoreSheet; // late-bound: chats.js declares these after the call, see bindLate
   function renderChatList(w, el) {
     if (globalThis.WosThreadTracker?.on()) globalThis.WosThreadTracker.loadCounts();
@@ -84,9 +84,9 @@ window.WizCore.chatsParts.listpaint = function ({ actAllAgents, activityBody, ar
     // under it; leaving it empty puts it back (core/chats-bind.js focusout). No pull to search while it is on.
     let siOn = false; try { siOn = !side && (document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/search-icon'); } catch (_) {}
     const arcList = (csw || tgArch || aiAny) && !!feed?.archivedFeed && typeof archivedRowsBody === 'function';
-    // Tags open as chat lists (wizard-ux issue 2236, switch wizard/tag-lists, off): a tag's feed is drawn as the list of its
-    // chats (core/chats-inboxrows.js tagRowsBody), never an agent's feed or Archived; search and filters work as before.
-    const tagList = !!feed && !feed.archivedFeed && !feed.agentFeed && typeof tagRowsBody === 'function' && typeof tagListsOn === 'function' && tagListsOn();
+    // Tags open as chat lists (wizard-ux issue 2236, on for everyone): a tag's feed is drawn as the list of its chats
+    // (core/chats-inboxrows.js tagRowsBody), never an agent's feed or Archived; search and filters work as before.
+    const tagList = !!feed && !feed.archivedFeed && !feed.agentFeed && typeof tagRowsBody === 'function';
     // The bottom tabs Inbox · Tags · Sent (wizard-ux issue 1778): the Sent view, and no Running row
     // (Working is Sent's filter). The AI apps sidebar pane has them too (wizard-ux issue 1807).
     const sentTabs = !feed && typeof sentTabsOn === 'function' && sentTabsOn(w), sentView = sentTabs && sentOpen(w);
@@ -138,11 +138,9 @@ window.WizCore.chatsParts.listpaint = function ({ actAllAgents, activityBody, ar
     if (groups.working?.some(heldRow)) { groups.saved = groups.working.filter(heldRow); groups.working = groups.working.filter(s => !heldRow(s)); }
     // SEARCH_RELEVANCE (chat-search.js): coverage → relevance × bounded recency; Archive/pins are neutral.
     const ranked = n ? BS.rank(hit, n, LIVE.cardAt, snips) : [];
-    // Reuse groupWork's classification (including automatic Archive and snooze), not a second status policy.
-    const searchLabels = { errors: 'Error', working: 'Working', saved: 'Saved', ready: 'Ready', yesterday: 'Ready', pastWeek: 'Ready', deferred: 'Snoozed', archive: 'Archive' };
-    // (Tags open as chat lists, wizard-ux issue 2236: where each hit is, Inbox, Sent or Archived, as the tag lists say it.)
-    const tlIds = n && typeof tagListsOn === 'function' && tagListsOn() && typeof ibPlaceWord === 'function' ? (window.WizCore?.inboxIds?.() || new Set()) : null;
-    const searchStatus = new Map(n ? tlIds ? hit.map(s => [s.id, ibPlaceWord(s, tlIds)]) : Object.entries(groups).flatMap(([k, rows]) => rows.map(s => [s.id, k !== 'archive' && deferredOf(s) && !isWorking(s) ? 'Snoozed' : searchLabels[k]])) : []);
+    // Where each hit is, Inbox, Sent or Archived, as the tag lists say it (wizard-ux issue 2236; the Inbox's own rule).
+    const tlIds = n && typeof ibPlaceWord === 'function' ? (window.WizCore?.inboxIds?.() || new Set()) : null;
+    const searchStatus = new Map(tlIds ? hit.map(s => [s.id, ibPlaceWord(s, tlIds)]) : []);
     const hitCount = () => hit.length;
     const coachLine = () => c.coach ? '<span class="ch-coach">Filtered. Tap ✕ to see all chats.</span>' : '';
     const ownerId = owner(w.id), curThread = W[ownerId]?.thread;

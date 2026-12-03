@@ -27,7 +27,8 @@ function part({ tweaks = '', rows = [], ready = 4, tags = [], side = false, else
   vm.runInContext(readFileSync(new URL('../web/core/chats-sent.js', import.meta.url), 'utf8'), ctx);
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const p = ctx.window.WizCore.chatsParts.sent({ ago: () => '3m', ch: id => CH[id], CH, CHAN_VIEW_KEY: 'k', chanElsewhere: () => elsewhere, chanSide: () => side, chatVars, clip: (s, n) => String(s).slice(0, n), esc, H: { win: id => W[id] },
-    channelsFor: () => tags.map(t => ({ id: t.id, name: t.id })), chanFace: c => ({ emoji: '#', label: c.name }), inChannel: (c, s) => s.channel === c.id, chanNewCount: c => tags.find(t => t.id === c.id)?.fresh || 0, chanGenAgent: () => '', chanAt: () => 0,
+    channelsFor: () => tags.map(t => ({ id: t.id, name: t.id })), chanFace: c => ({ emoji: '#', label: c.name }), inChannel: (c, s) => s.channel === c.id, chanUnreadN: list => list.filter(s => tags.find(t => t.id === s.channel)?.fresh).length, // (a tag's dot: an unread chat in it, wizard-ux issue 2236)
+    chanAt: () => 0,
     chanAgentsList: () => [], owner: id => id, LIVE, renderChatList() {}, rerenderList() {}, W, winAgent: w => agentOf[w.id] || '' });
   const click = (w, k) => p.sentClick({ target: { closest: sel => sel === '[data-chtab]' ? { dataset: { chtab: k } } : null } }, w.id, w);
   const tabs = w => [...p.topTabs(w, 7).matchAll(/data-chtab="(\w+)" aria-selected="(true|false)"[^>]*><span>([^<]+)<\/span>(?:<i aria-hidden="true">(\d+)<\/i>)?/g)].map(m => ({ k: m[1], on: m[2] === 'true', word: m[3], n: m[4] || '' }));

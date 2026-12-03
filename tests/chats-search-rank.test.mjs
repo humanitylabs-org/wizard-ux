@@ -75,5 +75,5 @@ test('real list renderer mixes pinned/archived matches, labels status and pages 
   assert.doesNotMatch(html, /ch-sec-h|data-sec="pinned"/);
   assert.equal((html.match(/data-secmore="search"/g) || []).length, 1);
   f.state.more.search = true; html = f.render();
-  assert.equal(ids(html).length, 55); assert.doesNotMatch(html, /data-secmore/); assert.match(html, /ch-search-status">Archive/);
+  assert.equal(ids(html).length, 55); assert.doesNotMatch(html, /data-secmore/); assert.match(html, /ch-search-status">Archived/);
 });

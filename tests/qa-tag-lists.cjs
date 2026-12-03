@@ -1,14 +1,11 @@
 'use strict';
-// Tags open as chat lists (wizard-ux issue 2236, switch wizard/tag-lists, off by default) in a real browser, disposable
-// synthetic box only. Phone (QA_W x QA_H, default 390x844, Android), Nebula and a light skin. As a person does it:
-//   Off (the switch never set): the AI chats menu's ✈️ Trip opens the tag's message feed, search rows put the tag line
-//   under the title, slim rows keep their gap. The list HTML is written to off-*.html (QA_ONLY_OFF=1 stops there) so
-//   the off path can be compared byte for byte with main (QA_WEB=<main's web>).
-//   On (WosExperience.toggle): 1. the menu's ✈️ Trip opens the ordinary list: every Trip chat (Inbox, Sent, Archived),
+// Tags open as chat lists (wizard-ux issue 2236, on for everyone; switch wizard/tag-lists removed) in a real browser,
+// disposable synthetic box only. Phone (QA_W x QA_H, default 390x844, Android), Nebula and a light skin. As a person
+// does it, with no switch to set: 1. the menu's ✈️ Trip opens the ordinary list: every Trip chat (Inbox, Sent, Archived),
 //   newest first, as the same slim rows as Inbox (big icon), no feed, the title the tag's name; 2. each row's top line is
 //   "Trip" then Inbox / Sent / Archived in grey at the time's size, and the word matches the list the chat is really in
 //   (checked against the Inbox, Sent and Archived views); 3. search "trip" keeps compact rows, the tag line above the
-//   title and the word at its right; 4. the slim rows' tag-to-title gap is at least 2 px tighter, nothing clipped;
+//   title and the word at its right; 4. the slim rows' tag-to-title gap is 1 px (3 before), nothing clipped;
 //   5. Back from the tag goes to Inbox and Wizard stays open; an agent's list from the menu is still that agent's feed.
 //   A live skin change keeps it right. Shots and report.json go to QA_OUT. QA_ALSO=a,b turns other switches on from the
 //   start.
@@ -18,7 +15,7 @@ const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const repo = path.resolve(__dirname, '..'), origin = process.env.QA_ORIGIN || 'https://tag-lists-2236.test', prefix = '/wizard-os-home/';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'tag-lists-evidence');
-const SKINS = (process.env.QA_SKINS || 'nebula,obsidian-light').split(','), ID = 'wizard/tag-lists', ONLY_OFF = process.env.QA_ONLY_OFF === '1';
+const SKINS = (process.env.QA_SKINS || 'nebula,obsidian-light').split(','), ID = 'wizard/tag-lists';
 const VW = Number(process.env.QA_W || 390), VH = Number(process.env.QA_H || 844);
 fs.mkdirSync(out, { recursive: true });
 const now = Date.now(), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms)), M = 60e3, D = 864e5;
@@ -196,29 +193,15 @@ const report = { origin, web, viewport: [VW, VH], cases: [] };
         await tapAt('.sec-tile[data-sec="chats"]'); await nap(900);
         await page.waitForFunction(() => document.querySelector('.ch-list [data-chopen="qa-new"]'), null, { timeout: 15000 });
         await nap(700);
-        // ---- Off ----
-        S.offInbox = await list(); S.offGap = gapOf(S.offInbox);
-        fs.writeFileSync(path.join(out, `off-${skin}-inbox.html`), await listHtml());
-        await view('#trip'); await nap(900);
-        S.offTag = await list(); fs.writeFileSync(path.join(out, `off-${skin}-tag.html`), await listHtml());
-        await shot('before-tag');
-        assert.ok(S.offTag.feed && !S.offTag.tagSec, 'off: the tag opens its message feed as today ' + JSON.stringify(S.offTag));
-        await view('inbox'); await nap(500);
-        await search('trip');
-        S.offSearch = await list(); fs.writeFileSync(path.join(out, `off-${skin}-search.html`), (await listHtml()).replace(/Searched messages in [^<]*/g, ''));
-        await shot('before-search');
-        assert.ok(S.offSearch.search.length && S.offSearch.search.every(r => !r.word && (!r.line || r.line.t >= r.tp.b - 1)), 'off: search rows as today (tag line under the title, no place word) ' + JSON.stringify(S.offSearch.search));
-        await clearSearch();
-        if (!ONLY_OFF) {
-          // ---- On ----
-          await page.evaluate(id => window.WosExperience.toggle(id), ID); await nap(1500);
-          assert.ok((await page.evaluate(() => document.documentElement.dataset.tweaks || '')).split(' ').includes(ID), 'the switch is on');
+        // No switch (wizard-ux issue 2236, on for everyone): nothing to turn on.
+        assert.ok(!(await page.evaluate(() => document.documentElement.dataset.tweaks || '')).split(' ').includes(ID), 'no wizard/tag-lists switch');
+        {
           await view('inbox'); await nap(700);
           S.onInbox = await list(); S.onGap = gapOf(S.onInbox);
           await shot('after-inbox');
           // 4. The slim rows' tag line and title a couple of pixels closer, nothing clipped.
           const med = a => [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)];
-          assert.ok(S.offGap.length && S.onGap.length && med(S.offGap) - med(S.onGap) >= 1.9, 'the tag-to-title gap is at least 2 px tighter ' + JSON.stringify({ off: S.offGap, on: S.onGap }));
+          assert.ok(S.onGap.length && med(S.onGap) <= 1.1, 'the tag-to-title gap is 1 px (3 px before, at least 2 px tighter) ' + JSON.stringify({ on: S.onGap }));
           for (const r of S.onInbox.rows) assert.ok(!r.clipped && r.title.b <= r.row.b && r.from.t >= r.row.t && r.title.t >= r.from.b - 0.5, 'nothing clipped or overlapping ' + JSON.stringify(r));
           // The real lists, to check each word against.
           const inboxIds = S.onInbox.rows.map(r => r.id);

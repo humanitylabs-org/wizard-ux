@@ -1,8 +1,8 @@
-// Tags open as chat lists (wizard-ux issue 2236, switch wizard/tag-lists, off by default). Runs the real
+// Tags open as chat lists (wizard-ux issue 2236, on for everyone; switch wizard/tag-lists removed). Runs the real
 // chats-inboxrows.js part: a tag's list is every chat in that tag (live and archived), newest first, as the same slim
 // rows as Inbox, each row's top line the tag's name and then where the chat is (Inbox, Sent or Archived). Only the tag's
 // own agent's chats: a main tag and a routed agent's (host-profile, container, restricted) tag never mix.
-// Browser run (phone, two skins, the menu, search, the gap, off byte-identical): tests/qa-tag-lists.cjs.
+// Browser run (phone, two skins, the menu, search, the gap): tests/qa-tag-lists.cjs.
 // Run: node --test tests/tag-lists.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -21,7 +21,7 @@ const MEMBERS = { inb: ['trip'], sent: ['trip'], arch: ['trip'], snz: ['trip'], 
 const ROWS = () => [row('inb', 1), row('sent', 2), row('arch', 9, { archived: true }), row('snz', 3, { deferred: true, deferredAt: iso(NOW) }), row('other', 0.5),
   row('host1', 4, { agent: 'host-ops' }), row('box1', 5, { agent: 'box' }), row('lock1', 6, { agent: 'locked' }), row('hostTrip', 0.2, { agent: 'host-ops' }), row('hid', 0.1, { hidden: true })];
 
-function part({ tweaks = ID, inbox = ['inb'] } = {}) {
+function part({ tweaks = '', inbox = ['inb'] } = {}) {
   const ctx = vm.createContext({ console, Date, Promise, String, Number, Set, Map, Array, Object, JSON, setTimeout });
   ctx.window = ctx; ctx.globalThis = ctx;
   ctx.document = { documentElement: { dataset: { tweaks } } };
@@ -48,7 +48,6 @@ const rowsOf = html => [...html.matchAll(/data-chopen="([^"]+)"[\s\S]*?<span cla
 
 test('a main tag lists every chat in it, newest first, from Inbox, Sent and Archived, each saying where it is', () => {
   const api = part();
-  assert.equal(api.tagListsOn(), true);
   const html = api.tagRowsBody({ id: 'w' }, { id: 'trip', name: '✈️ Trip', agent: 'hermes' }, ROWS());
   assert.match(html, /data-sec="tag-view"/);
   assert.doesNotMatch(html, /ch-chan-feed|ch-post/, 'no message feed');
@@ -62,11 +61,21 @@ test('a routed agent\'s tag lists only that agent\'s chats (host-profile, contai
   const api = part();
   for (const [sp, id] of [['ops', 'host1'], ['boxed', 'box1'], ['locked', 'lock1']]) {
     const c = SPACES[sp], html = api.tagRowsBody({ id: 'w' }, { id: c.id, name: c.name, agent: c.agent }, ROWS());
-    assert.deepEqual(rowsOf(html).map(r => [r.id, r.word]), [[id, 'Sent']], `${c.agent}'s ${sp}`);
+    assert.deepEqual(rowsOf(html).map(r => [r.id, r.word]), [[id, 'Inbox']], `${c.agent}'s ${sp}: in that agent's own list (no Sent there)`);
   }
   // A host-profile chat tagged with the main agent's Trip id is still not in the main Trip (agent parity).
   const trip = rowsOf(api.tagRowsBody({ id: 'w' }, { id: 'trip', name: '✈️ Trip', agent: 'hermes' }, ROWS())).map(r => r.id);
   assert.ok(!trip.includes('hostTrip'), 'a routed agent\'s row never joins the main tag');
+});
+
+test('a routed agent\'s chat is in its own list: Inbox, also while Working and outside the main Inbox; archived is Archived', () => {
+  const api = part({ inbox: ['inb'] });
+  for (const agent of ['host-ops', 'box', 'locked']) {
+    assert.equal(api.ibPlaceWord(row('r-' + agent, 1, { agent, status: 'running' }), new Set(['inb'])), 'Inbox', agent + ' working');
+    assert.equal(api.ibPlaceWord(row('d-' + agent, 1, { agent }), new Set()), 'Inbox', agent + ' done');
+    assert.equal(api.ibPlaceWord(row('a-' + agent, 1, { agent, archived: true }), new Set()), 'Archived', agent + ' archived');
+  }
+  assert.equal(api.ibPlaceWord(row('m', 1), new Set()), 'Sent', 'the main agent keeps its Inbox / Sent split');
 });
 
 test('the place word follows the Inbox rule, archive first', () => {
@@ -83,8 +92,11 @@ test('an empty tag says so; General lists untagged chats', () => {
   assert.deepEqual(rowsOf(api.tagRowsBody({ id: 'w' }, { id: '__general__', name: 'General', general: true }, ROWS())).map(r => [r.id, r.from]).slice(0, 1), [['other', 'General']]);
 });
 
-test('switch off: tagListsOn is false and Inbox rows carry no place word', () => {
+test('no switch: the tag lists are on with no tweak set, and a plain Inbox row carries no place word', () => {
+  const catalog = JSON.parse(read('web/tweaks/catalog.json'));
+  assert.ok(!JSON.stringify(catalog).includes(ID), 'the switch is gone from the catalog');
   const api = part({ tweaks: '' });
-  assert.equal(api.tagListsOn(), false);
+  assert.equal('tagListsOn' in api, false);
+  assert.match(api.tagRowsBody({ id: 'w' }, { id: 'trip', name: '✈️ Trip', agent: 'hermes' }, ROWS()), /data-sec="tag-view"/);
   assert.doesNotMatch(api.ibThreadRow(row('inb', 1), 0), /ch-ib-st/);
 });
