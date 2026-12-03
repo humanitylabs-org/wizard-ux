@@ -148,6 +148,15 @@ public class DeviceBridgeE2eTest {
      * wizard-ux issue 2312 (on for everyone): a shell whose page process hangs while the box answers is never reported as
      * can't reach; the app ends the stuck process, tries a fresh load and opens the shell in safe mode by itself.
      */
+    /**
+     * wizard-ux issue 2347 (reopened, on for everyone): in the real shell with App cards and widgets on, every Home card
+     * kind opens its target within 1 s and the next control responds; a shell that runs while it ignores taps is
+     * rebuilt by the app itself.
+     */
+    @Test public void homeCardTapsOpenAndADeafShellRecovers() throws Exception {
+        HomeCardTapScenario.run();
+    }
+
     @Test public void theHungShellRecoversInSafeMode() throws Exception {
         HungShellScenario.run();
     }

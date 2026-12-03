@@ -348,7 +348,7 @@ final class ReachRecoveryScenario {
                 }
                 else if (request.startsWith("GET /wizard-os-home/ ") && heal) out = PAGE + "<p>Working shell</p><script>fetch('/wizard-os-home/ran')</script>";
                 else if (request.startsWith("GET /wizard-os-home/ ")) out = "<!doctype html><script>for(;;){}</script><body><p>Hung shell</p>";
-                else if (request.startsWith("GET /shell-health")) {
+                else if (request.startsWith("GET /wizard-os-home/shell-health")) {
                     int code = health;
                     status = code + (code == 200 ? " OK" : " Service Unavailable");
                     type = "application/json"; out = code == 200 ? "{\"ok\":true}" : "{}";
