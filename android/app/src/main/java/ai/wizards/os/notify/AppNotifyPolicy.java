@@ -131,11 +131,10 @@ public final class AppNotifyPolicy {
         return "off".equals(r) || "daily".equals(r);
     }
 
-    /* What buzzes this phone, per source (wizard-os issue 1197, switch wizard/phone-notify-choice, off by default).
-     * The owner picks All / Needs me / None per source in Settings › Notifications; the box keeps it beside the routes
-     * (Notifications GET /api/routes → phone: {source: all|needs|none}). It is applied only while the main page says
-     * the switch is on (AppNotify.phoneChoice); off, phone is null and every rule above is exactly as before. The
-     * routing above still comes first: an app set to Off or the Morning report never reaches the phone. */
+    /* What buzzes this phone, per source (wizard-os issue 1197, on for everyone). The owner picks All / Needs me /
+     * None per source in Settings › Notifications; the box keeps it beside the routes (Notifications GET /api/routes →
+     * phone: {source: all|needs|none}); nothing saved means the defaults below. The routing above still comes first:
+     * an app set to Off or the Morning report never reaches the phone. */
     public static final String PHONE_ALL = "all", PHONE_NEEDS = "needs", PHONE_NONE = "none";
     /** Apps whose items are messages to the owner: Everything by default ("needs-you + direct messages"). Same list as
      *  the shell's (web/core/notif-bell.js PHONE_DM); both sides test the same defaults table. */
@@ -167,7 +166,7 @@ public final class AppNotifyPolicy {
         return CHATS_APP.equals(phoneSource(it)) && CHAT_ASK.equals(it.optString("message", "").trim());
     }
 
-    /** False when the owner's phone choice keeps this item off the phone (phone null = the switch is off: always true). */
+    /** False when the owner's phone choice keeps this item off the phone (phone null = no levels given: always true). */
     public static boolean phoneWants(JSONObject phone, JSONObject it) {
         if (phone == null) return true;
         String level = phoneLevel(phone, phoneSource(it));
@@ -183,7 +182,7 @@ public final class AppNotifyPolicy {
         return pass(items, routes, since, posted, null);
     }
 
-    /** As above, with the owner's phone levels (null while the switch wizard/phone-notify-choice is off). */
+    /** As above, with the owner's phone levels (AppNotify always passes them; an empty object means the defaults). */
     public static Pass pass(JSONArray items, JSONObject routes, double since, Set<String> posted, JSONObject phone) {
         List<Note> out = new ArrayList<>();
         double top = since;

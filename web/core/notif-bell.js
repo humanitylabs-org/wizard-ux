@@ -563,26 +563,26 @@
       list: x.list && Array.isArray(x.list.items) ? Object.freeze({ title: text(x.list.title, 60), items: x.list.items.slice(0, 20).map(i => Object.freeze({ title: text(i?.title, 300), text: text(i?.text, 160), time: Number(i?.time) || 0, fresh: i?.fresh === true, needs: i?.needs === true })) }) : null,
     }));
   }
-  /* ---- What buzzes the owner's phone (wizard-os issue 1197, switch wizard/phone-notify-choice, off by default) ----
+  /* ---- What buzzes the owner's phone (wizard-os issue 1197, on for everyone) ----
    * Miguel: "the user could subscribe to whatever notifications they want, Android notifications specifically". Per
    * source, one of three levels: all, needs (only what needs the owner) or none. Sources: `chats` (agent replies),
    * `notifications` (the agent's own notes) and each app listed above. Saved on the box beside the routes
    * (Notifications /api/routes `phone`, one source per write), so every device shows the same and the Android app's
-   * background reader (AppNotifyPolicy.phoneWants) applies it on its next read; this device keeps a copy. Nothing here
-   * runs, and the Android app ignores the levels, while the switch is off. Defaults ("needs-you + direct messages"):
+   * background reader (AppNotifyPolicy.phoneWants) applies it on its next read; this device keeps a copy. Defaults
+   * ("needs-you + direct messages"):
    * every chat reply, Notifications and apps only when they need the owner, messaging apps everything. The routing
    * above still comes first: an app set to Off or the Morning report never reaches the phone. */
-  const PHONE_SWITCH = 'wizard/phone-notify-choice', PHONE_KEY = 'wos.notify.phone.v1', PHONE_TO = ['all', 'needs', 'none'];
+  const PHONE_KEY = 'wos.notify.phone.v1', PHONE_TO = ['all', 'needs', 'none'];
   // Same list as android AppNotifyPolicy.PHONE_DM (the same defaults table is tested on both sides).
   const PHONE_DM = ['messenger', 'tg-style', 'telegram'];
-  const phoneOn = () => { try { return (document.documentElement?.dataset?.tweaks || '').split(' ').includes(PHONE_SWITCH); } catch (e) { return false; } };
   let PHONE = readJson(PHONE_KEY, {});
   const PH = { pending: {}, at: 0, busy: false, again: false };
   const phoneDefault = id => id === 'chats' || PHONE_DM.includes(id) ? 'all' : 'needs';
   const phoneLevel = id => { id = String(id || ''); const v = Object.prototype.hasOwnProperty.call(PHONE, id) ? PHONE[id] : undefined; return PHONE_TO.includes(v) ? v : phoneDefault(id); };
   const phoneChanged = () => window.dispatchEvent(new CustomEvent('wizard:notify-phone'));
   async function syncPhone(force) {
-    if (!phoneOn() || !installed()) return;
+    // Also while a replacement routing part is live: it owns the routes, never the phone levels (sent as {phone} only).
+    if (!installed()) return;
     // A choice made while a read is in flight is sent right after it (that read took the pending ones before the tap).
     if (PH.busy) { if (force) PH.again = true; return; }
     if (!force && Date.now() - PH.at < 30e3) return;
@@ -601,7 +601,7 @@
     } catch (e) {} finally { PH.busy = false; if (PH.again) { PH.again = false; void syncPhone(true); } }
   }
   function setPhone(id, to) {
-    id = String(id || ''); if (!phoneOn() || !APPID.test(id) || !PHONE_TO.includes(to)) return false;
+    id = String(id || ''); if (!APPID.test(id) || !PHONE_TO.includes(to)) return false;
     if (PHONE[id] === to) return true;
     PHONE = { ...PHONE, [id]: to }; writeJson(PHONE_KEY, PHONE);
     PH.pending = { ...PH.pending, [id]: to }; void syncPhone(true);
@@ -617,14 +617,12 @@
   // The rows Settings shows: Chats, Notifications (when installed), then the apps listed above. quiet: the app is Off
   // or in the Morning report, so nothing of it reaches the phone whatever its level.
   function phoneRows() {
-    if (!phoneOn()) return [];
     const rows = [{ id: 'chats', name: 'Chat replies' }, ...routes().map(r => ({ id: r.id, name: r.name }))];
     return rows.map(r => Object.freeze({ ...r, level: phoneLevel(r.id), quiet: r.id !== 'chats' && P.quiet(r.id, route(r.id)) === true,
       choices: PHONE_TO.map(to => Object.freeze({ to, label: phoneWords(r.id)[to] })) }));
   }
   // One line: what reaches the phone now. "this phone" inside the Android app, "your phone" anywhere else.
   function phoneHint() {
-    if (!phoneOn()) return '';
     const parts = [], all = [], some = [];
     for (const r of phoneRows()) {
       if (r.quiet || r.level === 'none') continue;
@@ -643,7 +641,7 @@
    * Chats. Inside the Android app device.js already does this. Routed agents' threads name their agent, as there. */
   const nativeTakes = () => { try { const d = window.WizardOSDevice; return !!(d && typeof d.version === 'function' && typeof d.watchRun === 'function'); } catch (e) { return false; } };
   function phoneReplyWatch(it, res) {
-    if (!phoneOn() || phoneLevel('chats') === 'none' || nativeTakes() || !res?.runId || !it?.sessionId) return false;
+    if (phoneLevel('chats') === 'none' || nativeTakes() || !res?.runId || !it?.sessionId) return false;
     let title = '';
     try { const s = window.WizLive?.session?.(it.sessionId); title = s?.title && s.title !== 'Untitled chat' ? s.title : ''; } catch (e) {}
     title = String(title || it.text || 'Voice note').slice(0, 60);
@@ -652,10 +650,11 @@
     return true;
   }
   try { window.WosOutbox?.onSent?.((it, res) => { phoneReplyWatch(it, res); }); } catch (e) {}
-  // The switch flipped (wos:experience comes once data-tweaks is painted; wos:tweak-choice just before it).
-  let phoneWas = null;
-  for (const t of ['wos:experience', 'wos:tweak-choice']) addEventListener(t, () => { const on = phoneOn(); if (on === phoneWas) return; phoneWas = on; void syncPhone(true); phoneChanged(); });
-  const phone = Object.freeze({ on: phoneOn, level: phoneLevel, set: setPhone, rows: phoneRows, hint: phoneHint, sync: force => syncPhone(force === true), replyWatch: phoneReplyWatch });
+  // Read the box's levels once the page has started (wos:experience), so this device's copy follows other devices.
+  let phoneRead = false;
+  addEventListener('wos:experience', () => { if (phoneRead) return; phoneRead = true; void syncPhone(true); });
+  // on(): always true now; kept for skins and pages that still ask.
+  const phone = Object.freeze({ on: () => true, level: phoneLevel, set: setPhone, rows: phoneRows, hint: phoneHint, sync: force => syncPhone(force === true), replyWatch: phoneReplyWatch });
   const routing = Object.freeze({ version: PART.version, replace: replaceRouting, get owner() { return PART.live?.owner || null; } });
   /** The label of where this source goes now (its picker's choice: Chats, Badge, Morning report, Off). */
   function routeLabel(id) { id = String(id || ''); const now = route(id), got = P.choices(id, nameOf(id)), list = Array.isArray(got) ? got : STOCK.choices(id, nameOf(id)); const c = list.find(x => x && String(x.to) === now); return c ? String(c.label || now).slice(0, 40) : ''; }

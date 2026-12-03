@@ -99,7 +99,7 @@ Chats & app screens: how Chats behaves and looks, which Chats app is the default
 
 ### Notifications
 Notifications: per app, Badge (a count on its icon) or Chats (its alerts arrive as threads in Chats). Saved on this device.
-- One row per app that sends notifications, each with Badge or Chats.
+- Per app: Badge or Chats. On your phone: what buzzes Android.
 
 ### Voice & typing
 Voice & typing: speech-to-text, which microphone the phone uses, the text selection menu, and the desktop's voice buttons.
@@ -191,7 +191,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Chats on its own home-screen icon**: Chats gets its own phone icon.
 - **Chats sized like TG style**: TG sizes and bubbles.
 - **Check for updates**: Looks for a WizardOS update now.
-- **Choose what buzzes your phone**: Per source.
 - **Desktop keys refresh**: ⌥ keys on chat columns.
 - **Dock position and pinned chats**: Desktop: dock edge, pinned chats. Where: Settings › Appearance › Dock position.
 - **Hide the bottom bar in an open chat**: Chat fills the phone.
@@ -228,6 +227,7 @@ Switches that are ordinary settings or views, not tester switches:
 - **Open the holding app**: Update banner opens it. Where: Settings › Try new features › Open the holding app.
 
 No longer switches (owners and old chats may still name them):
+- **Choose what buzzes your phone**: on for everyone.
 - **Full screen Exit capsule**: on for everyone.
 - **Orb in every app**: on for everyone.
 - **Pinned apps menu**: on for everyone: Pinned, View all apps, Get.

@@ -1,11 +1,10 @@
-// Browser proof for wizard-os issue 1197 (switch wizard/phone-notify-choice, off by default): the real shell at phone
+// Browser proof for wizard-os issue 1197 (on for everyone, the switch wizard/phone-notify-choice is gone): the real shell at phone
 // size, Settings › Notifications, against a synthetic Notifications box (routes + phone levels kept like notifications
 // mcp/tools.py) and synthetic apps. Nothing private, every write stays in this page.
 // Run: node tools/fake-setup-api.cjs 41197 & QA_ORIGIN=http://127.0.0.1:41197 QA_OUT=<dir> node tests/qa-phone-notify-choice.cjs
 const { chromium } = require('../tools/qa-playwright.cjs'), assert = require('node:assert/strict'), path = require('node:path');
 const origin = process.env.QA_ORIGIN, out = process.env.QA_OUT || '';
 if (!origin) throw Error('QA_ORIGIN must be an isolated fake-setup-api origin');
-const ID = 'wizard/phone-notify-choice';
 const APPS = [
   { id: 'notifications', name: 'Notifications', url: '/notifications/', source: 'apps.json' },
   { id: 'messenger', name: 'Messenger', url: '/messenger/', source: 'apps.json' },
@@ -48,19 +47,11 @@ const APPS = [
     const shot = async name => { if (out) { const el = p.locator('.st-page:has([data-notify-app])').filter({ visible: true }).first(); await p.screenshot({ path: path.join(out, name), fullPage: false }); return el; } };
     await open();
     await p.locator('[data-notify-app="messenger"]').filter({ visible: true }).first().waitFor({ timeout: 10000 });
-    // Switch off: Settings › Notifications exactly as before, nothing written.
-    console.log('tweaks:', await p.evaluate(() => document.documentElement.dataset.tweaks));
-    assert.equal(await p.locator('.st-phone-buzz').count(), 0, 'switch off: no On your phone group');
-    assert.equal(box.posts.filter(d => d.phone).length, 0);
-    await p.locator('[data-notify-app="notifications"]').filter({ visible: true }).first().scrollIntoViewIfNeeded();
-    await shot('before.png');
-    // Switch on (the Tracker card's Try it does this): the group appears with the defaults and the hint.
-    await p.evaluate(id => window.WosExperience.toggle(id), ID);
-    await p.waitForTimeout(1200);
+    // No switch: the On your phone group is there with the defaults and the hint, next to the routing rows.
     const group = p.locator('.st-phone-buzz').filter({ visible: true }).first();
     await group.waitFor({ timeout: 10000 });
     const hint = (await group.locator('[data-phone-hint]').textContent()).trim();
-    console.log('hint on:', hint);
+    console.log('hint:', hint);
     assert.equal(hint, 'Reaches your Android phone: every chat reply, Notifications that need you, everything from Messenger and important items from Calendar.');
     const level = id => group.locator(`[data-phone-src="${id}"][aria-checked="true"]`).getAttribute('data-phone-to');
     assert.deepEqual([await level('chats'), await level('notifications'), await level('messenger'), await level('wizard-calendar')], ['all', 'needs', 'all', 'needs']);
@@ -79,11 +70,8 @@ const APPS = [
     box.phone['wizard-calendar'] = 'none';
     await p.evaluate(() => window.WosBell.phone.sync(true)); await p.waitForTimeout(800);
     assert.equal(await p.locator('.st-phone-buzz [data-phone-src="wizard-calendar"][aria-checked="true"]').filter({ visible: true }).first().getAttribute('data-phone-to'), 'none');
-    // Switch off again: the group goes, the routing rows stay.
-    await p.evaluate(id => window.WosExperience.toggle(id), ID); await p.waitForTimeout(1200);
-    assert.equal(await p.locator('.st-phone-buzz').filter({ visible: true }).count(), 0);
-    assert.ok(await p.locator('[data-notify-app="messenger"]').filter({ visible: true }).count());
+    assert.ok(await p.locator('[data-notify-app="messenger"]').filter({ visible: true }).count(), 'the routing rows stay');
     assert.deepEqual(errors, []);
-    console.log('PASS phone notify choice: off = unchanged, on = per-source levels saved on the box with the hint');
+    console.log('PASS phone notify choice: per-source levels for everyone, saved on the box with the hint');
   } finally { await b.close(); }
 })().catch(e => { console.error(e); process.exitCode = 1; });
