@@ -60,7 +60,7 @@ window.WizCore.appParts.linkdesk = function ({ APP, appAt, APPS, appVars, closeD
     const srcId = (fromEl && fromEl.closest ? fromEl.closest('.win')?.dataset.win : '') || appVars.desks[appVars.idx].focus;
     const src = appVars.W[srcId], rel = u.pathname + u.search + u.hash;
     const pageSlug = window.WosPages?.match(href);
-    if (pageSlug && linksInApps()) return linkInApps(u, rel, srcId, pageSlug);
+    if (pageSlug && typeof linksInApps === 'function' && linksInApps()) return linkInApps(u, rel, srcId, pageSlug);
     if (pageSlug) return !!openWin({app:'pages', appId:'pages', pageSlug, from:fromOf(srcId)});
     // Without the Pages API preserve the ordinary link sheet, not a privileged frame.
     if (/^\/pages\//.test(u.pathname)) return false;
@@ -72,7 +72,7 @@ window.WizCore.appParts.linkdesk = function ({ APP, appAt, APPS, appVars, closeD
     return routed ? routed.value !== false : linkDesk(u, rel, srcId);
   }
   function linkDesk(u, rel, srcId) {
-    if (linksInApps()) return linkInApps(u, rel, srcId);
+    if (typeof linksInApps === 'function' && linksInApps()) return linkInApps(u, rel, srcId);
     const src = appVars.W[srcId];
     if (src && src.from && src.app === 'frame') { const f = winEl(srcId)?.querySelector('iframe'); if (f) { try { window.WizAppServices?.expectLoad?.(f); f.contentWindow.location.href = u.href; } catch (e) { f.src = u.href; } return true; } }
     const open = Object.values(appVars.W).find(w => w.from && w.url === rel); if (open) { goDesk(deskOf(open.id)); return true; }
