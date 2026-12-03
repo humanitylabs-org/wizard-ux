@@ -32,15 +32,17 @@ function part({ tweaks = 'wizard/phone-bottom-tabs', shell = 'phone' } = {}) {
 const tabs = html => [...html.matchAll(/data-chtab="(\w+)"/g)].map(m => m[1]);
 const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 
-test('on: the AI chats menu is the very same markup as with the switch off: Inbox · Sent · Tags, Catch me up, search, filter', () => {
+// (Since the AI chats pill bar went on for everyone, wizard-ux issue 2235, the phone's AI chats tabs are in that bar, so the
+// menu row keeps Catch me up, search and filter, and this switch moves no AI chats menu; Human chats still follows it.)
+test('on: the AI chats menu is the very same markup as with the switch off: Catch me up, search, filter (the tabs are in the pill bar)', () => {
   for (const also of ['wizard/ai-chats', 'wizard/phone-chat-bar', 'wizard/twin-chats wizard/phone-chat-bar']) {
     const on = part({ tweaks: 'wizard/phone-bottom-tabs ' + also }), off = part({ tweaks: also });
     assert.equal(on.p.topTabs.bottomOn(), true, also);
     for (const o of [{ n: 4, catchup: true }, { n: 4, searching: true, filtered: true, sheet: true }, { n: 0 }]) {
       const html = on.p.topTabs.aiRow(on.W.main, o);
       assert.equal(html, off.p.topTabs.aiRow(off.W.main, o), also + ' ' + JSON.stringify(o));
-      assert.deepEqual(tabs(html), ['inbox', 'sent', 'tags'], 'the tabs stay in the menu');
-      assert.doesNotMatch(html, /ch-aic-notabs|ch-btab/, 'no restyled or stripped menu');
+      assert.deepEqual(tabs(html), [], 'the tabs are in the pill bar');
+      assert.doesNotMatch(html, /ch-btab/, 'no restyled menu');
     }
   }
 });
@@ -68,16 +70,14 @@ test('main versus routed agents: host-profile, container and restricted lists ha
 test('off, or the desktop shell: nothing changes', () => {
   for (const o of [{ tweaks: '' }, { tweaks: 'wizard/ai-chats wizard/top-tabs' }, { shell: 'desktop' }, { tweaks: 'wizard/phone-bottom-tabs wizard/ai-chats', shell: 'desktop' }])
     assert.equal(part(o).p.topTabs.bottomOn(), false, JSON.stringify(o));
-  const ai = part({ tweaks: 'wizard/ai-chats' });
-  assert.deepEqual(tabs(ai.p.topTabs.aiRow(ai.W.main, { n: 4 })), ['inbox', 'sent', 'tags'], 'wizard/ai-chats alone keeps its tabs at the top');
+  const ai = part({ tweaks: 'wizard/ai-chats', shell: 'desktop' });
+  assert.deepEqual(tabs(ai.p.topTabs.aiRow(ai.W.main, { n: 4 })), ['inbox', 'sent', 'tags'], 'wizard/ai-chats alone keeps its tabs at the top (the Classic desktop)');
 });
 
-test('issue 2270: the switch alone gives AI chats its one row of tabs (as Messenger turns its own row on); not under the pill bar or on the desktop', () => {
+test('issue 2270: the switch no longer gives AI chats a row of tabs: the pill bar (on for everyone, issue 2235) keeps its own tabs', () => {
   const on = part({ tweaks: 'wizard/phone-bottom-tabs' });
-  assert.equal(on.p.topTabs.ai(), true, 'the switch alone: AI chats row');
-  assert.deepEqual(tabs(on.p.topTabs.aiRow(on.W.main, { n: 2, catchup: true })), ['inbox', 'sent', 'tags']);
+  assert.equal(on.p.topTabs.ai(), false, 'the pill bar keeps its own tabs');
   for (const id of ['host-ops', 'box', 'locked']) assert.equal(on.p.topTabs.aiRow(on.W[id], { n: 1 }), '', id + ': routed lists keep theirs');
-  assert.equal(part({ tweaks: 'wizard/phone-bottom-tabs wizard/ai-chats-pill-bar' }).p.topTabs.ai(), false, 'the pill bar keeps its own tabs');
   assert.equal(part({ tweaks: 'wizard/phone-bottom-tabs', shell: 'desktop' }).p.topTabs.ai(), false, 'desktop: unchanged');
   assert.equal(part({ tweaks: '' }).p.topTabs.ai(), false, 'off: unchanged');
 });

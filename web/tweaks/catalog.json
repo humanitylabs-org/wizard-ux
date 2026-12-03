@@ -52,7 +52,6 @@
     "wizard/update-hold-open",
     "wizard/home-widgets",
     "wizard/phone-bottom-tabs",
-    "wizard/ai-chats-pill-bar",
     "wizard/desktop-keys-refresh",
     "wizard/phone-quiet-push",
     "wizard/apps-menu-list",
@@ -96,11 +95,5 @@
       "wizard/settings-home"
     ]
   },
-  "choices": {
-    "ai-chats-tabs": {
-      "name": "AI chats tabs",
-      "hint": "Where Inbox, Sent and the other tabs sit in AI chats",
-      "area": "chats"
-    }
-  }
+  "choices": {}
 }

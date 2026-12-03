@@ -5,7 +5,8 @@
 // as one radio row (Shell view's markup) with "Neither (the standard look)" last, a pick turns the other members off in
 // one look.json write, a look set with two on keeps the newest one (`at`) and writes the others off once, and a bundle
 // never brings a member whose group already has a pick. Off: nothing changes.
-// Runs the real experience.js, look-sync.js and settings.js. Browser run on the phone: tests/qa-switch-choices.cjs.
+// Runs the real experience.js, look-sync.js and settings.js. (Its phone browser run, tests/qa-switch-choices.cjs, went with
+// the last real group, wizard-ux issue 2235.)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -18,9 +19,11 @@ import { coreClashes, coreSources, cssClashes, tweakCss } from './fixtures/switc
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const read = p => fs.readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const ID = 'wizard/feature-groups', KEY = 'wos.skin-tweaks.v1';
-const BOTTOM = 'wizard/phone-bottom-tabs', PILL = 'wizard/ai-chats-pill-bar';
+const BOTTOM = 'wizard/phone-bottom-tabs', PILL = 'wizard/tabs-stand-in';
 // (The other two groups' losers, top tabs, the selected-tab capsule, the TG header and the search icon, were retired on
-// 2 Dec 2026, so one group is left.)
+// 2 Dec 2026, and the last group's other member, the AI chats pill bar, is on for everyone since 3 Dec 2026 (wizard-ux
+// issue 2235), so today's catalog has no group. The runs below give the real experience.js a synthetic group of two:
+// Chat tabs at the bottom and a stand-in named like the pill bar, whose own id is now cleared from every device.)
 const catalog = JSON.parse(read('web/tweaks/catalog.json'));
 const manifest = id => JSON.parse(read(`web/tweaks/${id}/manifest.json`));
 
@@ -37,7 +40,7 @@ test('the switch ships off, linked to its issue, in Settings; the old switch mig
 
 // static-rule: a manifest `choice` names a catalog group with two shipped members (an inventory of the groups)
 test('the groups, each member naming its group in its manifest', () => {
-  const want = { 'ai-chats-tabs': [BOTTOM, PILL] };
+  const want = {};
   assert.deepEqual(Object.keys(catalog.choices), Object.keys(want));
   for (const [g, ids] of Object.entries(want)) {
     assert.ok(catalog.choices[g].name && catalog.choices[g].hint, g + ' has a name and a hint');
@@ -62,9 +65,8 @@ const LAYERED = {
 const sameChoice = p => { const [a, b] = p.split(' + '); const g = manifest(a).choice; return !!g && g === manifest(b).choice; };
 
 test('the scan finds the clashes the issue measured (it reads what really decides the screen)', () => {
-  const core = coreClashes(coreSources(ROOT)).map(x => x.pair);
-  assert.ok(core.includes([BOTTOM, PILL].sort().join(' + ')), 'chats-listpaint.js: botOn loses to !pillOn');
-  // And it flags a new one: a core read decided by another switch being off, and a rule set two ways.
+  // (Its last real catch, chats-listpaint.js botOn losing to the pill bar, went with the pill bar's switch, wizard-ux
+  // issue 2235.) It flags a new one: a core read decided by another switch being off, and a rule set two ways.
   const fresh = coreClashes({ 'x.js': "const A = 'wizard/new-a';\n  const aOn = t.includes(A);\n  const bOn = t.includes('wizard/new-b');\n  const drawA = aOn && !bOn;\n" });
   assert.deepEqual(fresh.map(x => x.pair), ['wizard/new-a + wizard/new-b']);
   const ids = ['wizard/new-a', 'wizard/new-b'];
@@ -92,7 +94,17 @@ async function device(mix, { channel = 'latest' } = {}) {
   f.ctx.window.dispatchEvent = e => { if (e?.type === 'wos:tweak-choice') events.push([e.detail.id, e.detail.on]); return true; };
   f.ctx.CustomEvent = class { constructor(type, init) { this.type = type; this.detail = init?.detail; } };
   f.ctx.AbortSignal = AbortSignal;
-  f.ctx.fetch = async url => ({ ok: true, json: async () => JSON.parse(read('web/' + new URL(url).pathname.replace('/wizard-os-home/', ''))) });
+  // The synthetic group (see the top): the catalog lists the stand-in and the group, both manifests name it.
+  const GROUP = { 'ai-chats-tabs': { name: 'AI chats tabs', hint: 'Where Inbox, Sent and the other tabs sit in AI chats', area: 'chats' } };
+  const STAND_IN = { id: PILL, name: 'AI chats pill bar', version: '1.0.0', author: 'wizard', apiVersion: 1, capabilities: ['layout'], area: 'chats', choice: 'ai-chats-tabs', issues: ['humanitylabs-org/wizard-ux#2269'], description: 'A stand-in.' };
+  f.ctx.fetch = async url => {
+    const p = new URL(url).pathname.replace('/wizard-os-home/', '');
+    let body;
+    if (p === 'tweaks/catalog.json') body = { ...catalog, tweaks: [...catalog.tweaks, PILL], choices: GROUP };
+    else if (p === `tweaks/${PILL}/manifest.json`) body = STAND_IN;
+    else { body = JSON.parse(read('web/' + p)); if (p === `tweaks/${BOTTOM}/manifest.json`) body = { ...body, choice: 'ai-chats-tabs' }; }
+    return { ok: true, json: async () => JSON.parse(JSON.stringify(body)) };
+  };
   vm.runInNewContext(read('web/core/experience.js'), f.ctx);
   const E = f.ctx.window.WosExperience;
   await E.refresh();

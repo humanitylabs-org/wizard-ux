@@ -136,8 +136,9 @@ test('main versus routed agents: only the main agent\'s list gets the fitted row
   const f = part();
   assert.equal(f.p.topTabs.ai(), true, 'the phone bar brings the one row with it (wizard/ai-chats itself off)');
   const html = f.p.topTabs.aiRow(f.W.main, { n: 4, catchup: true });
-  assert.deepEqual([...html.matchAll(/data-fit="(\d)"/g)].map(m => +m[1]), [4, 3, 2, 1], 'Inbox 4, Sent 3, Tags 2, Catch me up 1');
-  assert.match(html, /data-chtab="inbox"[^>]*><svg viewBox="0 0 24 24" aria-hidden="true">/, 'a tab carries its icon for step a');
+  // (Inbox, Sent and Archived are in the AI chats pill bar, on for everyone since wizard-ux issue 2235: no tabs in this row)
+  assert.deepEqual([...html.matchAll(/data-fit="(\d)"/g)].map(m => +m[1]), [1], 'Catch me up 1');
+  assert.doesNotMatch(html, /data-chtab=/, 'the tabs are in the pill bar');
   assert.match(html, /data-fit-more aria-label="More" aria-haspopup="menu" hidden>/, '⋯ waits hidden');
   assert.doesNotMatch(html.match(/data-chtbsearch[^>]*>/)[0] + html.match(/data-chfbtn[^>]*>/)[0], /data-fit=/, 'search and filter never move');
   for (const id of ['host-ops', 'box', 'locked']) {
