@@ -30,6 +30,31 @@ public final class EverywherePolicy {
         return "{\"skin\":\"" + s + "\",\"filter\":\"" + f + "\"}";
     }
 
+    /** The five skins whose orb wears the white mic (everywhere.html .orb-app, orb.js coreTarget). */
+    static boolean micSkin(String lookJson) {
+        String skin = "nebula";
+        try { skin = new org.json.JSONObject(lookJson == null ? DEFAULT_LOOK : lookJson).optString("skin", "nebula"); }
+        catch (Exception ignored) { }
+        return java.util.Arrays.asList("nebula", "grove", "tide", "ember", "signal").contains(skin);
+    }
+
+    /** What the orb guard (issues 2317, 2351) does with the page it checked. */
+    enum Guard { OK, WAIT, NUDGE, REBUILD }
+    /** A page still loading gets this long before it counts as stalled (a cold WebView on a busy phone takes > 3 s). */
+    static final long LOAD_WAIT_MS = 20_000;
+
+    /**
+     * Issue 2351: the 0.10.96 guard rebuilt any page not ready 3 s after an attach or wake. A slow load was thrown away
+     * and restarted, three times, and then the live orb was given up for good. Now a page that is still loading is
+     * waited for, a loaded page with no frame reported is nudged to draw once before it counts as broken, and only a
+     * stalled load or a page that still draws nothing is rebuilt.
+     */
+    static Guard guard(boolean ready, boolean drawn, long loadingMs, boolean nudged) {
+        if (ready && drawn) return Guard.OK;
+        if (!ready) return loadingMs < LOAD_WAIT_MS ? Guard.WAIT : Guard.REBUILD;
+        return nudged ? Guard.REBUILD : Guard.NUDGE;
+    }
+
     private static final java.util.regex.Pattern ORB_FILTER_PARTS = java.util.regex.Pattern.compile(
             "hue-rotate\\((-?[\\d.]+)deg\\) saturate\\(([\\d.]+)\\) brightness\\(([\\d.]+)\\)");
 

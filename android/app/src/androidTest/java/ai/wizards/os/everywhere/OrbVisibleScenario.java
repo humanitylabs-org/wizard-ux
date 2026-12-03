@@ -18,7 +18,8 @@ import static org.junit.Assert.*;
  * wizard-ux issue 2317: the floating orb went fully invisible but still caught taps, and switching Wizard Everywhere
  * off and on in Settings did not bring it back (only a force stop did). On the real service and window:
  *  1. Switched on: the orb's window is attached, its page drew a frame, and the orb is visibly drawn on screen.
- *  2. With the page forced blank (it draws nothing), the native picture orb behind it is still visibly drawn.
+ *  2. With the page forced blank (it draws nothing), the native still behind it is visibly drawn and (issue 2351)
+ *     looks like the live orb: its colour matches the live orb's and the white mic is on it.
  *  3. A screenshot whose answer never comes: the orb is see-through at once and visible again within ~2 s, and no
  *     capture is left pending (so the next one can attach).
  *  4. 20 screen off / on rounds, with a forced WebGL context loss on every fifth: after every wake the window is
@@ -55,12 +56,21 @@ public final class OrbVisibleScenario {
             assertEquals("", EverywhereService.setEnabled(c, true));
             EverywhereService s = waitDrawn(inst, "switched on");
             View first = onMain(inst, s::qaWindow);
-            assertVisible(inst, s, "switched on", null);
+            assertVisible(inst, s, "switched on", "live");
+            SystemClock.sleep(2500); // the live orb settles into its still resting frame
+            double[] live = look(inst, s, "live");
 
-            // 2. The page draws nothing: the picture orb is still there.
+            // 2. The page draws nothing: the still under it is still there, and (issue 2351) it looks like the live orb,
+            //    white mic included, not the old glossy picture.
             inst.runOnMainSync(() -> s.qaPageJs("document.documentElement.style.visibility='hidden'"));
             SystemClock.sleep(800);
             assertVisible(inst, s, "page blank", "page-blank");
+            double[] still = look(inst, s, "page blank");
+            assertTrue("page blank: the white mic is on the still (" + still[3] + ")", still[3] > 0.02);
+            for (int k = 0; k < 3; k++) {
+                assertTrue("page blank: the still's colour matches the live orb (channel " + k + ": " + Math.round(still[k]) + " vs " + Math.round(live[k]) + ")",
+                        Math.abs(still[k] - live[k]) < 40);
+            }
             inst.runOnMainSync(() -> s.qaPageJs("document.documentElement.style.visibility=''"));
 
             // 3. A screenshot that never answers.
@@ -193,6 +203,32 @@ public final class OrbVisibleScenario {
         Log.i(TAG, what + ": orb at " + box[0] + "," + box[1] + " " + box[2] + "x" + box[3] + ", " + differ + "/" + n + " pixels drawn");
         if (shotName != null) shot(on, box, shotName);
         assertTrue(what + ": the orb is visibly drawn (" + differ + "/" + n + " pixels differ from the screen without it)", n > 0 && differ * 2 > n);
+    }
+
+    /** Issue 2351: the orb's look on screen, over its middle (the sphere): mean red, green, blue and the share of
+     *  white pixels (the mic). The old glossy picture is near black there with no white; the live orb is violet. */
+    private static double[] look(Instrumentation inst, EverywhereService s, String what) {
+        int[] box = onMain(inst, () -> {
+            View w = s.qaWindow();
+            int[] loc = new int[2];
+            w.getLocationOnScreen(loc);
+            return new int[] { loc[0], loc[1], w.getWidth(), w.getHeight() };
+        });
+        Bitmap on = inst.getUiAutomation().takeScreenshot();
+        assertNotNull(what + ": screenshot", on);
+        int cx = box[0] + box[2] / 2, cy = box[1] + box[3] / 2, r = Math.round(box[2] * 0.28f);
+        double sr = 0, sg = 0, sb = 0; int n = 0, white = 0;
+        for (int y = cy - r; y <= cy + r; y++) {
+            for (int x = cx - r; x <= cx + r; x++) {
+                if ((x - cx) * (x - cx) + (y - cy) * (y - cy) > r * r || x < 0 || y < 0 || x >= on.getWidth() || y >= on.getHeight()) continue;
+                int p = on.getPixel(x, y), R = (p >> 16) & 255, G = (p >> 8) & 255, B = p & 255;
+                sr += R; sg += G; sb += B; n++;
+                if (R > 225 && G > 225 && B > 225) white++;
+            }
+        }
+        double[] out = { sr / n, sg / n, sb / n, white / (double) n };
+        Log.i(TAG, what + ": orb look rgb=" + Math.round(out[0]) + "," + Math.round(out[1]) + "," + Math.round(out[2]) + " white=" + out[3]);
+        return out;
     }
 
     /** A 412 px wide crop around the orb, as a base64 PNG in the log. */
