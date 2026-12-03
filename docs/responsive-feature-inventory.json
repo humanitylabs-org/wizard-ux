@@ -1519,7 +1519,7 @@
     "desktop/desktop-apprail.js": {
       "shell": "desktop",
       "classification": "adapter",
-      "reason": "Desktop shell part (wizard-ux issues 2237, 2257, 2265 and 2282, switch wizard/app-rail): the AI apps view's own Apps column moved to the left edge unchanged, collapsed to its icons until hovered, plus a lockable two-app split view from its right-click menu and the pane headers. The phone has no Apps column; it switches one app at a time from its bottom bar."
+      "reason": "Desktop shell part (wizard-ux issues 2237, 2257, 2265 and 2282, on for everyone): the AI apps view's own Apps column moved to the left edge unchanged, collapsed to its icons until hovered, plus a lockable two-app split view from its right-click menu and the pane headers. The phone has no Apps column; it switches one app at a time from its bottom bar."
     },
     "desktop/desktop-boot.js": {
       "shell": "desktop",

@@ -67,6 +67,11 @@ export function world({ shell = 'phone', route = { home: false, view: 'thread', 
   globalThis.WizCore = { ...globalThis.WizCore, panes: paneContext.WizCore.panes };
   const html = new El('html'), body = new El('body'), device = new El('div'), dock = new El('div'), orbWrap = new El('div');
   html.append(body); body.append(device); device.append(dock); dock.append(orbWrap);
+  /* The Apps column sits on the left and a wide window shows one thing at a time (wizard-ux issue 2237, on for
+   * everyone); AI chats locked as the left side of a split (desktop/desktop-apprail.js marks html[data-app-rail-chats])
+   * is the chats sidebar beside the app panel these tests drive. tests/app-rail-one-app.test.mjs and
+   * tests/qa-app-rail.cjs cover one app at a time. */
+  if (shell === 'desktop') html.dataset.appRailChats = 'left';
   const docListeners = {};
   const doc = { documentElement: html, body, createElement: t => new El(t), createElementNS: (ns, t) => new El(t, ns), __listeners: docListeners,
     addEventListener: (t, fn) => (docListeners[t] ||= []).push(fn), removeEventListener() {}, querySelectorAll: s => html.querySelectorAll(s), querySelector: s => html.querySelector(s) };

@@ -67,7 +67,7 @@ async function interaction(p, row) {
  });
  // Click the pinned app dock, not shell internals. SDK tool churn runs in all
  // retained frames throughout; late registration used to be absent from boot QA.
- await p.locator('.aad-vtab[data-app="qa-notes"]').click({ timeout: 7000 });
+ await p.locator('.aad-vtab[data-app="qa-notes"]').click({ timeout: 7000 }); await p.mouse.move(900, 500);   // (off the Apps column: hovered, it slides out over the app)
  await p.locator('.aad-ptools [data-tool="search"]').waitFor({ state: 'visible', timeout: 7000 });
  const notes = await shownFrame(p, '/qa-boot-apps/notes/'); // its desk is shown now, so its page loads (lazy app frames)
  assert.ok(notes, 'dock selected the retained notes document');
@@ -78,7 +78,7 @@ async function interaction(p, row) {
  let i = 0;
  while (Date.now() - started < 120000) {
   const app = apps[i++ % apps.length];
-  await p.locator('.aad-vtab[data-app="' + app.id + '"]').click({ timeout: 7000 });
+  await p.locator('.aad-vtab[data-app="' + app.id + '"]').click({ timeout: 7000 }); await p.mouse.move(900, 500);
   await p.locator('.aad-ptools [data-tool="search"]').waitFor({ state: 'visible', timeout: 7000 });
   const f = await shownFrame(p, app.url);
   assert.ok(f, 'selected frame remains retained');
@@ -88,6 +88,8 @@ async function interaction(p, row) {
   if (app.id === 'qa-editor' || app.id === 'qa-notes') await f.locator('input').focus({ timeout: 7000 });
   else await f.locator('input').click({ timeout: 7000 });
   await f.evaluate(() => fixturePulse());
+  // (one app at a time with the Apps column on the left, wizard-ux issue 2237: AI chats, the column's top item, then a chat)
+  await p.locator('.aad-vt .aad-vchats').click({ timeout: 7000 }); await p.mouse.move(900, 500);
   await p.locator('.aad-chan .ch-row[data-chopen]').first().click({ timeout: 7000 }); // (a shared Chats row: wizard-ux issue 1966)
   await p.locator('.ch-compose textarea').first().focus({ timeout: 7000 });
   if (i === 4 || i === 9) {
@@ -160,8 +162,9 @@ async function interaction(p, row) {
      // The AI apps sidebar's own Channels pane (.aad-chan, on for everyone since wizard-ux issue 1258) is not Classic.
      for (const n of document.querySelectorAll('.pane-list,.pane-split,.pane-empty,.ch-list')) if (drawn(n) && !n.closest('.aad-chan') && __legacy.hits.length < 50) __legacy.hits.push({ why, cls: n.className, t: Math.round(performance.now()) });
      // Classic chrome (menubar, windows, chat panes, skeleton rows) drawn before the AI apps sidebar is (issue 1556)
-     const side = document.querySelector('.aad-side');
-     if (document.documentElement.dataset.layout === 'ai-apps' && !(side && drawn(side))) for (const n of document.querySelectorAll('#bar,#logo,#wsList,.win,[data-chats],.pane-list,.pane-main,.ch-skel,.ch-row')) if (drawn(n) && __legacy.chrome.length < 50) __legacy.chrome.push({ why, id: n.id, cls: String(n.className), t: Math.round(performance.now()) });
+     // (or its Apps column: with an app in front, one app at a time, the sidebar is away; wizard-ux issue 2237)
+     const side = document.querySelector('.aad-side'), vt = document.querySelector('.aad-vt');
+     if (document.documentElement.dataset.layout === 'ai-apps' && !(side && drawn(side)) && !(vt && drawn(vt))) for (const n of document.querySelectorAll('#bar,#logo,#wsList,.win,[data-chats],.pane-list,.pane-main,.ch-skel,.ch-row')) if (drawn(n) && __legacy.chrome.length < 50) __legacy.chrome.push({ why, id: n.id, cls: String(n.className), t: Math.round(performance.now()) });
      // (the sidebar's Chats pane draws the shared list's rows since wizard-ux issue 1966: those are the layout's, not Classic)
      __legacy.rows = Math.max(__legacy.rows, [...document.querySelectorAll('.ch-row')].filter(n => !n.closest('.aad-chan')).length);
      const ph = document.readyState + (document.documentElement.dataset.layout ? '+' + document.documentElement.dataset.layout : '');
@@ -234,8 +237,13 @@ async function interaction(p, row) {
        assert.deepEqual(res.hits, [], 'Classic chats list never drawn');
        assert.deepEqual(res.chrome, [], 'no Classic chrome drawn before the AI apps sidebar');
        if (realistic) {
-        await p.locator('.aad-side').waitFor({ state: 'visible' });
-        await p.locator('.aad-chan .ch-row[data-chopen]').first().waitFor({ state: 'visible' }); // the sidebar's shared Chats rows (wizard-ux issue 1966)
+        // (one app at a time with the Apps column on the left, wizard-ux issue 2237: an app restored in front fills the main
+        // area and AI chats' sidebar is away; the column is always there)
+        await p.locator('.aad-vt').waitFor({ state: 'visible' });
+        if (await p.evaluate(() => document.documentElement.dataset.aadOne !== 'app')) {
+         await p.locator('.aad-side').waitFor({ state: 'visible' });
+         await p.locator('.aad-chan .ch-row[data-chopen]').first().waitFor({ state: 'visible' }); // the sidebar's shared Chats rows (wizard-ux issue 1966)
+        }
         assert.equal(await p.locator('#wsList').count(), 1, 'Classic workspace menu exists for the negative oracle');
         assert.equal(await p.locator('#wsList').isVisible(), false, 'Classic workspace menubar is not visible');
         assert.equal(await p.locator('#logo').isVisible(), false, 'Classic Home menubar button is not visible');

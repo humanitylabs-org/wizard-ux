@@ -31,6 +31,8 @@ try {for(const variant of [{shell:'phone',view:'classic'},{shell:'desktop',view:
  await p.waitForFunction(()=>Array.from(document.querySelectorAll('iframe')).some(f=>{try{return f.src.includes('/store/index.html')&&!!f.contentWindow.__store;}catch{return false;}})).catch(e=>{console.error(shell,errors);throw e;});
  let f=p.frames().find(f=>f.url().includes('/store/index.html'));await f.locator('[data-link-install]').waitFor().catch(async e=>{console.error(JSON.stringify({shell,view,errors,state:await p.evaluate(()=>({layout:document.documentElement.dataset.layout,front:document.documentElement.dataset.aiFront,ws:__wux?.ws,cur:__wux?.cur,wins:__wux?.wins,links:WizCore.deeplink.log}))}));throw e;});
  if(shell==='desktop'){
+  // (the pointer off the Apps column's strip on the left, wizard-ux issue 2237: hovered, it slides out over the app)
+  await p.mouse.move(900,400);
   await p.waitForFunction(v=>v==='classic'?!document.documentElement.dataset.layout:document.documentElement.dataset.aiFront==='app',view);
   assert.equal(await p.locator('iframe[src*="/store/index.html"]').evaluate(f=>f.closest('.win').classList.contains('focus')),true,'Store takes window focus before its first click');
   if(view==='ai-apps')assert.equal(await p.locator('iframe[src*="/store/index.html"]').evaluate(f=>f.closest('.wsp').dataset.aadRole),'app','deep link routes to the app pane');
@@ -66,6 +68,8 @@ try {for(const variant of [{shell:'phone',view:'classic'},{shell:'desktop',view:
   await p.evaluate(()=>WizCore.deeplink.route(location.origin+'/wizard-os-home/?view=help'));
   assert.ok(await p.locator('#keyHints').isVisible());
   await p.mouse.click(5,840);assert.equal(await p.locator('#keyHints').isVisible(),false);
+  // (one app at a time, wizard-ux issue 2237: the workspace switcher is in AI chats' sidebar, AI chats the column's top item)
+  await p.locator('.aad-vt .aad-vchats').click();await p.mouse.move(900,400);await p.waitForTimeout(400);
   await p.locator('.aad-ws').click();assert.ok(await p.locator('.aad-wspop').isVisible());
   await p.mouse.click(5,840);assert.equal(await p.locator('.aad-wspop').isVisible(),false);
   // The Orb and Apps views went in wizard-ux issue 1338: setting either is refused, the standard view stays.

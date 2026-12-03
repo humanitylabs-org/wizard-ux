@@ -1,9 +1,8 @@
 // owner-correction: humanitylabs-org/wizard-ux#2257 · 2026-12-01 · "Something has completely redesigned the entire app rail, the entire background, the entire top bar… change the background opacity and change how windows tile and everything else about the desktop UX? Where did these changes come from?"
-// App rail on the left (wizard-ux issues 2237 and 2257, switch wizard/app-rail, off by default): runs the real
-// web/core/experience.js in a vm. Off: the desktop wears its view as before, no html[data-app-rail], no boot hint.
-// On: the desktop still wears the view it wore (AI apps stays AI apps: issue 2257), html[data-app-rail] is marked and
-// the boot hint kept for the first paint; the dials and their marks stay as they are. The phone never wears it.
-// Browser proof (the AI apps view kept, rail, hover, split view, locks, Back, two skins): tests/qa-app-rail.cjs.
+// The Apps column on the left (wizard-ux issues 2237 and 2257, on for everyone; the switch wizard/app-rail is removed):
+// runs the real web/core/experience.js in a vm. The desktop still wears the view it wore (AI apps stays AI apps, never
+// swapped for Desks: issue 2257), the dials stay as they are, a saved on/off for the old switch is cleared and its
+// first-paint hint is gone. Browser proof (rail, hover, split view, locks, Back, two skins): tests/qa-app-rail.cjs.
 // Run: node --test tests/app-rail.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -35,38 +34,28 @@ function box({ shell = 'desktop', storage = new Map(), mix = {} } = {}) {
   return { s, html, storage, E: s.WosExperience };
 }
 
-test('switch off: the desktop view as before, no rail mark, no boot hint', async () => {
+test('the AI apps view stays the AI apps view; no switch, no rail mark, no boot hint', async () => {
   const b = box(); await b.E.refresh();
-  assert.equal(b.s.WosSkinHost.layout, 'ai-apps');
-  assert.equal('appRail' in b.html.dataset, false);
-  assert.equal(b.E.appRail, false);
-  assert.equal(b.storage.has(HINT), false);
-});
-
-test('switch on: the AI apps view stays the AI apps view, with the rail marked for the shell and the first paint', async () => {
-  const b = box({ mix: { [RAIL]: true } }); await b.E.refresh();
-  assert.match(b.html.dataset.tweaks, /wizard\/app-rail/);
   assert.equal(b.s.WosSkinHost.layout, 'ai-apps', 'the view James wears is kept, never swapped for Desks');
   assert.equal(b.E.desktopView, 'ai-apps');
-  assert.equal(b.html.dataset.appRail, '');
-  assert.equal(b.E.appRail, true);
-  assert.equal(b.storage.get(HINT), '1', 'the boot marks the rail at once');
+  assert.equal('appRail' in b.html.dataset, false);
+  assert.equal(b.E.appRail, undefined);
+  assert.equal(b.storage.has(HINT), false);
+  assert.ok(!b.E.state.tweaks.some(t => t.id === RAIL), 'not offered as a switch');
 });
 
-test('the rail leaves the dials as they are; the boot hint goes with the switch', async () => {
-  const storage = new Map();
+test('a saved on for the removed switch is cleared, the old boot hint goes, the dials stay as they are', async () => {
+  const storage = new Map([[HINT, '1']]);
   const b = box({ storage, mix: { [RAIL]: true, [DIALS]: true } }); await b.E.refresh();
-  assert.ok(b.E.dials, 'the dials still drive the desktop while the rail is on');
-  assert.equal(b.html.dataset.appRail, '');
-  const off = box({ storage, mix: { [DIALS]: true } }); await off.E.refresh();
-  assert.equal('appRail' in off.html.dataset, false);
-  assert.equal(storage.has(HINT), false, 'the boot hint goes with the switch');
-  assert.ok(off.E.dials, 'the dials again');
+  assert.equal(Object.hasOwn(JSON.parse(storage.get(KEY)).mix, RAIL), false, 'the saved on is cleared');
+  assert.doesNotMatch(b.html.dataset.tweaks || '', /wizard\/app-rail/, 'its package is never loaded');
+  assert.equal(storage.has(HINT), false, 'the first-paint hint is gone');
+  assert.equal('appRail' in b.html.dataset, false);
+  assert.ok(b.E.dials, 'the dials still drive the desktop');
 });
 
-test('the phone never wears the rail', async () => {
+test('the phone: nothing changes', async () => {
   const b = box({ shell: 'phone', mix: { [RAIL]: true } }); await b.E.refresh();
   assert.equal('appRail' in b.html.dataset, false);
-  assert.equal(b.E.appRail, false);
   assert.equal(b.storage.has(HINT), false);
 });
