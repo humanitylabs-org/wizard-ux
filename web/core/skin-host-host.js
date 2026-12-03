@@ -169,9 +169,6 @@ window.WizCore.skinHostParts.host = function ({ backClaims, BOOT_GUESS_MS, bootG
         // The two dials (wizard-ux issue 2147, switch wizard/desktop-dials) were on here last time: Desks, with the dock
         // where it was, from the first paint (core/experience.js keeps this mark and clears it when the switch goes off).
         let dials = null; try { dials = JSON.parse(localStorage.getItem('wos.desktop-dials.v1') || 'null'); } catch (_) {}
-        // The app rail (wizard-ux issue 2237, switch wizard/app-rail) was on here last time: its place on the left from
-        // the first paint, in the view this desktop wears (it never picks the view: wizard-ux issue 2257).
-        try { if (localStorage.getItem('wos.app-rail.v1') === '1') document.documentElement.dataset.appRail = ''; } catch (_) {}
         if (dials?.on === true && !explicit) {
           chosen = 'classic';
           // top: wizard/centre-dock (issue 2228) was on too, so the dock is only ever at the top, whatever is kept.

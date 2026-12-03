@@ -84,7 +84,7 @@ import { focusPart } from './desktop-focus.js';
 import { homePart } from './desktop-home.js';
 import { keysPart } from './desktop-keys.js';
 import { modesPart } from './desktop-modes.js';
-import { appsLeft, panesPart } from './desktop-panes.js';
+import { panesPart } from './desktop-panes.js';
 import { readyPart } from './desktop-ready.js';
 import { sectionsPart } from './desktop-sections.js';
 import { sidebarPart } from './desktop-sidebar.js';
@@ -107,9 +107,9 @@ export const ONE = Object.freeze({ from: 1100, split: DOCKED_FROM, bar: 'bottom'
 /** Round 9 (Miguel, 2 Nov 2026): the panels resizable by drag, within these limits (px). Round 15: the sidebar, the
  * open-apps column on the right (Arc's vertical tabs; 52 px folded) and the app panel docked left of it. */
 export const SIZE_LIMITS = { side: [220, 440], tabs: [160, 320], app: [360, 1400] };
-/** Round 15: the open-apps column's default and folded widths, the tidy check's period. tabsStrip: the Apps column on
- * the left collapsed to its icons (switch wizard/app-rail, wizard-ux issue 2282): 16 px either side of its 24 px icons. */
-export const COLS = { tabs: 200, tabsRail: 52, tabsStrip: 56 };
+/** Round 15: the open-apps column's width (slid out on hover), the tidy check's period. tabsStrip: the Apps column on
+ * the left collapsed to its icons (wizard-ux issue 2282): 16 px either side of its 24 px icons. */
+export const COLS = { tabs: 200, tabsStrip: 56 };
 export const TIDY_EVERY = 3600e3;
 /** Ctrl / ⌘ + Shift + S: ChatGPT's sidebar key (the shell's own keys are all ⌥, so it takes nothing of theirs). */
 /** One anchor (Miguel, 4 Nov 2026): every Wizard key is left ⌥ + a key, the keys of the app in front included
@@ -181,7 +181,6 @@ export default function desktop(api) {
     get stepAt() { return stepAt; }, set stepAt(v) { stepAt = v; },
     get tidyPop() { return tidyPop; }, set tidyPop(v) { tidyPop = v; },
     get vtDrawn() { return vtDrawn; }, set vtDrawn(v) { vtDrawn = v; },
-    get vtFolded() { return vtFolded; }, set vtFolded(v) { vtFolded = v; },
     get want() { return want; }, set want(v) { want = v; },
     get wide() { return wide; }, set wide(v) { wide = v; },
     get wideAuto() { return wideAuto; }, set wideAuto(v) { wideAuto = v; },
@@ -212,12 +211,12 @@ export default function desktop(api) {
   const barOn = () => { try { return String(root.dataset.tweaks || '').split(' ').includes('wizard/desktop-bottom-bar'); } catch (_) { return false; } };
   /* oneBar: that layout's look, the Apps column as the app bar (the narrower window, or the bottom bar switch). */
   const oneBar = () => barOn() || (globalThis.innerWidth || 1440) < ONE.from;
-  /* The Apps column on the left in a wide window (switch wizard/app-rail, wizard-ux issue 2297; James, 1 Dec 2026: "by
+  /* The Apps column on the left in a wide window (wizard-ux issues 2237 and 2297, on for everyone; James, 1 Dec 2026: "by
    * default ... the left menu of the apps, and it's one app at a time. And then I guess it's just right click and add to
    * right split"): the same one-app-at-a-time layout, AI chats its first item, but the column stays the strip on the
    * left (never the app bar). desktop/desktop-apprail.js owns its split view: with AI chats as one side of a split it
    * marks html[data-app-rail-chats] (left | right) and the view is its own chats-plus-app layout, chats on that side. */
-  const railWide = () => appsLeft(root) && !oneBar();
+  const railWide = () => !oneBar();
   const railChats = () => { const v = root.dataset.appRailChats; return railWide() && (v === 'left' || v === 'right') ? v : null; };
   const railOne = () => railWide() && !railChats();
   const one = () => oneBar() || railOne();
@@ -229,7 +228,7 @@ export default function desktop(api) {
   // (+ 'saved': sends a graceful restart holds, wizard-ux issue 1362; listed only while there are any)
   const LKINDS = [...KINDS, 'saved'];
   /* The app panel on the left and placing the panes; layouts/ai-apps/desktop-panes.js. */
-  const { desks, el, flipSides, icon, oneSplit, paneModel, placePanes, swapped, bindLate: panesLate } = panesPart({ aadVars, api, COLS, doc, flip, one, oneBar, ONE, panes, paneVars, RAIL, railChats, railOne, root });
+  const { desks, el, icon, oneSplit, paneModel, placePanes, swapped, bindLate: panesLate } = panesPart({ aadVars, api, COLS, doc, flip, one, oneBar, ONE, panes, paneVars, RAIL, railChats, railOne, root });
   let draftWant = false;   // round 21: the new chat in front holds an app's Reply: it docks as a chat (left), the app stays right
   /* Round 11 (Miguel: opening and closing panels must be smooth): a change of layout snaps at once and its pieces glide
    * from where they were with a short transform (FLIP: translate only, never width / left), 220 ms. */
@@ -275,9 +274,6 @@ export default function desktop(api) {
   let sessions = null, badgeMap = api.apps.badges(m => { badgeMap = m; paintBadges(); });
   /* A row's tracker dots and the sidebar's header; layouts/ai-apps/desktop-sidebar.js. */
   const { agentName, appName, badgeText, cancelBtn, field, findBtn, foot, fuel, head, khMarks, lit, newBtn, rail, readSessions, scroll, searchBox, setBtn, side, titleOf, togBtn, ttAgent, ttDots, wsBtn, wsName } = sidebarPart({ aadVars, actOn, api, desks, el, icon, LKINDS });
-  /* Swap sides (wizard-ux issue 1526): a button in the chats sidebar's header, before ◫, except in the narrower one-app
-   * window (paintSwap) */
-  const sSwap = el('button', 'aad-ib aad-sswap', { type: 'button', 'aria-keyshortcuts': 'Alt+Shift+L' }); sSwap.append(icon('swap')); sSwap.hidden = true;
   /* The rail's Wizard switcher, the agent choices, the Channels pane and another Chats look; layouts/ai-apps/desktop-sidetabs.js. */
   const { cBack, chanTitle, cTop, cX, FEED, feedBox, feedOn, modeBars, oneBack, paintAgents, paintChan, paintView, pIcon, pName, pTools, pTop, pX, rFind, rList, rNew, rSet, rTog, rWs, shade, sName, sTop, top, tt, windowMode, bindLate: sidetabsLate } = sidetabsPart({ aadVars, actOn, api, el, flip, foot, head, icon, one, oneSplit, panes, rail, readSessions, scroll, side });
   // (in memory only: after a reload in full screen, Esc goes to tiled)
@@ -285,7 +281,7 @@ export default function desktop(api) {
   /* The window arrangement buttons and the Mac title-bar strip; layouts/ai-apps/desktop-modes.js. */
   const { macHoles, paintModes, bindLate: modesLate } = modesPart({ aadVars, api, cTop, cX, doc, el, MODE_LABELS, modeBars, panes, pTop, pX, root, sTop, top, windowMode });
   /* A slow app's placeholder, the apps column on the right and the orb's place; layouts/ai-apps/desktop-column.js. */
-  const { chrome, cv, fb, hBack, hMid, near, orbAt, orbBox, orbBtn, paintOrbIdentity, pLoad, pLoadT, scene, tidyBtn, tidyW, toast, toastU, toastW, vChats, vChatsN, vOne, vtAll, vtFoot, vtList, vtTog } = columnPart({ api, desks, doc, el, feedBox, icon, shade, side, top });
+  const { chrome, cv, fb, hBack, hMid, near, orbAt, orbBox, orbBtn, paintOrbIdentity, pLoad, pLoadT, scene, tidyBtn, tidyW, toast, toastU, toastW, vChats, vChatsN, vOne, vtAll, vtFoot, vtList } = columnPart({ api, desks, doc, el, feedBox, icon, shade, side, top });
 
   /* ---------- the sidebar's width: open, the rail, or open over the page (narrow) ---------- */
   let folded = api.storage.get('folded') === true, peek = false;
@@ -526,9 +522,9 @@ export default function desktop(api) {
   sizesLate({ syncOrb });
   homeLate({ mainChats });
   let manual = api.storage.get('vtManual') === true;
-  let vtFolded = api.storage.get('tabsFolded') === true, vtDrawn = '';
+  let vtDrawn = '';
   /* The open-apps column: its rows, moving them and dragging to rearrange; layouts/ai-apps/desktop-tabs.js. */
-  const { closeDesk, dropTo, oneApp, paintOneChats, paintTools, paintVt, railChanged, toggleTabs, bindLate: tabsLate } = tabsPart({ aadVars, api, applySizes, appName, appTile, badgeText, behindThread, closeAll, closeMenu, desks, el, FEED, flip, focusLeave, goApp, goHome, host, icon, metaOf, one, oneBar, oneBack, oneSplit, openAppMenu, orbBox, paneFrame, panelWindow, pTools, retileSoon, railWide, root, setPins, shownDesks, top, vChats, vChatsN, vOne, vtList, vtTabs, vtTog });
+  const { closeDesk, dropTo, oneApp, paintOneChats, paintTools, paintVt, bindLate: tabsLate } = tabsPart({ aadVars, api, applySizes, appName, appTile, badgeText, behindThread, closeAll, closeMenu, desks, el, FEED, flip, focusLeave, goApp, goHome, host, icon, metaOf, one, oneBar, oneBack, oneSplit, openAppMenu, orbBox, paneFrame, panelWindow, pTools, retileSoon, railWide, root, setPins, shownDesks, top, vChats, vChatsN, vOne, vtList, vtTabs });
   appmenuLate({ dropTo, paintVt });
   let winsDesk = null, winsN = 0;
   // An app showing its companion (Video Editor's video + Feedback) takes the full width, as if Wider were
@@ -666,16 +662,16 @@ export default function desktop(api) {
   let focusStash = null;
   function focusIn() {
     readSessions();
-    focusStash = { folded, vtFolded, thread: chatThread === NOTE ? (stepAt && stepAt.startsWith('notif:') ? stepAt : null) : chatThread === FEED ? null : chatThread, app: pane ? { id: pane.id, desk: Number(pane.desk) } : null, wide, widths: { ...sized } };
+    focusStash = { folded, thread: chatThread === NOTE ? (stepAt && stepAt.startsWith('notif:') ? stepAt : null) : chatThread === FEED ? null : chatThread, app: pane ? { id: pane.id, desk: Number(pane.desk) } : null, wide, widths: { ...sized } };
     closeAll(); closeFly(); closeTidy(); closeMenu(); closeWs(); if (q) setSearch(false); unpeek();
     if (pane || docked) goHome();
-    folded = true; vtFolded = true;
+    folded = true;
     flip([top, orbBox, homeComposer(), ...shownDesks()], () => { root.dataset.aadFocus = ''; paintSide(false); paintVt(true); });
     retileSoon();
   }
   function focusOut() {
     const st = focusStash; focusStash = null; if (!st) return;
-    folded = st.folded; vtFolded = st.vtFolded; sized = { ...st.widths };
+    folded = st.folded; sized = { ...st.widths };
     flip([top, orbBox, homeComposer(), ...shownDesks()], () => { delete root.dataset.aadFocus; paintSide(false); paintVt(true); });
     retileSoon();
     if (st.thread) { noteWant = st.thread.startsWith('notif:'); stepAt = st.thread; api.sessions.open(st.thread); }
@@ -691,7 +687,7 @@ export default function desktop(api) {
   /* Stepping through Ready; layouts/ai-apps/desktop-ready.js. */
   const { KEY_LIKE, readyIds, stepReady, bindLate: readyLate } = readyPart({ aadVars, actOn, api, curChat, groupBy, railNow, readSessions, readyOrder, root, scroll, showToast });
   /* Now playing marks, the keycaps while left Option is held and the app keys; layouts/ai-apps/desktop-keys.js. */
-  const { focusOn, here, markMedia, offAppKeys, offFrameKeys, onMainChats, onScreen, paintTop, releaseSettings, soon } = keysPart({ aadVars, allOpenNow, anim, api, appKeyOf, applySizes, appName, behindThread, chanTitle, chatAction, chatParts, chatWindows, closeAll, closeChat, closeDesk, closeTidy, closeWs, cTop, curChat, cX, deskOfNode, desks, doc, DRAFT, el, FEED, feedBack, feedGone, feedOn, feedTitle, findBtn, focusIn, focusLeave, focusOut, FRAME_KEYS, goApp, grip, hBack, hidePanel, hMid, homeComposer, host, isAppKey, KEY_LIKE, khMarks, linkBack, listBack, macHoles, mainChats, MODE_KEYS, MODE_LABELS, modeBars, narrow, newBtn, NOTE, noteOn, noteTitle, one, oneBack, oneSplit, openAll, openTidy, openWs, orbBtn, paintAgents, paintBack, paintHome, paintList, paintOneChats, paintOrbIdentity, paintRail, paintSplit, paintVt, paintWs, paneFrame, panes, pIcon, plus, pX, railMode, readSessions, readyIds, readyOrder, retileSoon, rFind, rList, rNew, root, rSet, rTog, setBtn, setSearch, setSize, settings, side, sizes, stepReady, swapped, swapSides, syncOrb, syncSide, talkFromOrb, tidyBtn, titleOf, togBtn, toggleSide, toggleTabs, top, tt, typing, unpeek, vtAll, vtList, vtTog, windowMode, wsBtn, wsName });
+  const { focusOn, here, markMedia, offAppKeys, offFrameKeys, onMainChats, onScreen, paintTop, releaseSettings, soon } = keysPart({ aadVars, allOpenNow, anim, api, appKeyOf, applySizes, appName, behindThread, chanTitle, chatAction, chatParts, chatWindows, closeAll, closeChat, closeDesk, closeTidy, closeWs, cTop, curChat, cX, deskOfNode, desks, doc, DRAFT, el, FEED, feedBack, feedGone, feedOn, feedTitle, findBtn, focusIn, focusLeave, focusOut, FRAME_KEYS, goApp, grip, hBack, hidePanel, hMid, homeComposer, host, isAppKey, KEY_LIKE, khMarks, linkBack, listBack, macHoles, mainChats, MODE_KEYS, MODE_LABELS, modeBars, narrow, newBtn, NOTE, noteOn, noteTitle, one, oneBack, oneSplit, openAll, openTidy, openWs, orbBtn, paintAgents, paintBack, paintHome, paintList, paintOneChats, paintOrbIdentity, paintRail, paintSplit, paintVt, paintWs, paneFrame, panes, pIcon, plus, pX, railMode, readSessions, readyIds, readyOrder, retileSoon, rFind, rList, rNew, root, rSet, rTog, setBtn, setSearch, setSize, settings, side, sizes, stepReady, swapped, syncOrb, syncSide, talkFromOrb, tidyBtn, titleOf, togBtn, toggleSide, top, tt, typing, unpeek, vtAll, vtList, windowMode, wsBtn, wsName });
   sidetabsLate({ paintTop });
   sidepaintLate({ here });
   tabsLate({ here, markMedia, paintTop });
@@ -705,17 +701,12 @@ export default function desktop(api) {
   const offHost = host?.onChange(() => { paintTop(); watchPaneWins(); });
   let swapWas = swapped();
   const offPanes = panes.subscribe(() => { paintTop(); applySizes(); retileSoon(); paintSwap(); });
-  /* Swap sides (wizard-ux issue 1526): the button and ⌥⇧L */
-  function swapSides() { flipSides([side, vtList.parentNode, top, orbBox, ...shownDesks()]); }
+  /* The chats sidebar's side: the side AI chats takes in a split (desktop/desktop-apprail.js, html[data-app-rail-chats]).
+   * With the Apps column always on the left (wizard-ux issue 2237) Swap sides' own button and ⌥⇧L are gone. */
   function paintSwap() {
-    const show = !one() && !railWide(), on = swapped(), t = on ? 'Move the chats to the left (⌥⇧L)' : 'Move the chats to the right (⌥⇧L)';
-    if (sSwap.hidden !== !show) sSwap.hidden = !show;
-    if (show && sSwap.parentNode !== head) head.insertBefore(sSwap, togBtn); else if (!show && sSwap.parentNode) sSwap.remove();
-    if (sSwap.title !== t) { sSwap.title = t; sSwap.setAttribute('aria-label', t); }
-    sSwap.setAttribute('aria-pressed', String(on));
+    const on = swapped();
     if (swapWas !== on) { swapWas = on; paintSide(false); paintVt(true); }
   }
-  api.listen(sSwap, 'click', e => { e.stopPropagation(); swapSides(); });
   const swapCheck = () => { const was = swapWas; paintSwap(); if (was !== swapWas) { paintTop(); applySizes(); retileSoon(); } };
   // (the bottom app bar switch flipped: the one-app layout comes or goes at once, no reload; paintOne lays it out)
   let barWas = barOn();
@@ -728,7 +719,7 @@ export default function desktop(api) {
   const pillCheck = () => placeFoot();
   api.listen(globalThis, 'wos:experience', pillCheck);
   const swapMo = globalThis.MutationObserver ? new MutationObserver(() => { barCheck(); swapCheck(); twinCheck(); pillCheck(); }) : null; swapMo?.observe(root, { attributes: true, attributeFilter: ['data-tweaks'] });
-  api.listen(globalThis, 'resize', () => { paintSwap(); if (railChanged()) { paintVt(true); retileSoon(); } });   // (switch wizard/app-rail came or went: the fold comes back or goes, wizard-ux issue 2293)
+  api.listen(globalThis, 'resize', paintSwap);
   paintSwap();
   globalThis.dispatchEvent?.(new Event('resize'));
   if (api.route().home) soon(() => { if (api.route().home) api.sessions.newChat(); });
@@ -739,7 +730,7 @@ export default function desktop(api) {
     offFrameKeys?.();
     offPanes(); for (const v of paneVars) root.style.removeProperty(v);
     for (const k of ['aadPaneSide', 'aadDockEdge', 'aadPaneTiled', 'aadMode', 'aadAppSide']) delete root.dataset[k];
-    swapMo?.disconnect(); sSwap.remove();
+    swapMo?.disconnect();
     closing?.(); closing = null; exitMotion?.cancel?.(); exitMotion = null;
     top.append(pTop); // release layout-owned chrome before restoring Classic Desks
     top.append(cTop); sTop.remove(); macHoles?.dispose();

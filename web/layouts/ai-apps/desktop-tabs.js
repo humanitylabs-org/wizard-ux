@@ -8,8 +8,7 @@
  * same modules. The body below keeps desktop.js's indentation so `git log -L` and patches port over. */
 import { CHATS } from '../apps/chrome.js';
 import { relMoves, vtMove } from './parts.js';
-import { appsLeft } from './desktop-panes.js';
-export function tabsPart({ aadVars, api, applySizes, appName, appTile, badgeText, behindThread, closeAll, closeMenu, desks, el, FEED, flip, focusLeave, goApp, goHome, host, icon, metaOf, one, oneBar = one, oneBack, oneSplit, openAppMenu, orbBox, paneFrame, panelWindow, pTools, retileSoon, railWide = () => false, root, setPins, shownDesks, top, vChats, vChatsN, vOne, vtList, vtTabs, vtTog }) {
+export function tabsPart({ aadVars, api, applySizes, appName, appTile, badgeText, behindThread, closeAll, closeMenu, desks, el, FEED, flip, focusLeave, goApp, goHome, host, icon, metaOf, one, oneBar = one, oneBack, oneSplit, openAppMenu, orbBox, paneFrame, panelWindow, pTools, retileSoon, railWide = () => !oneBar(), root, setPins, shownDesks, top, vChats, vChatsN, vOne, vtList, vtTabs }) {
   let closeChat, here, hidePanel, markMedia, paintPhoneBar, paintTop, setWide; // late-bound: desktop.js declares these after the call, see bindLate
   // the tab in front: the panel's desk (or the app desk in front before its panel is placed)
   const frontDesk = () => aadVars.pane ? Number(aadVars.pane.desk) : here().app ? api.route().desk : null;
@@ -147,23 +146,13 @@ export function tabsPart({ aadVars, api, applySizes, appName, appTile, badgeText
   api.listen(vtList, 'pointerup', () => dragEnd(true));
   api.listen(vtList, 'pointercancel', () => dragEnd(false));
   api.listen(vtList, 'lostpointercapture', () => { if (drag?.on) dragEnd(true); });
-  let railWas = null;
-  /** the switch wizard/app-rail came or went since the column was last painted (wizard-ux issue 2293) */
-  const railChanged = () => railWas !== null && railWas !== appsLeft(root);
   function paintVt(force = false) {
-    // (the narrower window's app bar, ONE: its own look, never the folded rail's; the fold choice is kept for wide)
-    /* The Apps column on the left (switch wizard/app-rail, wizard-ux issue 2293): its collapsed strip is the fold, and
-     * hover the only way open, so a fold saved earlier shows the strip (never the 52 px folded rail) and the fold
-     * button is gone; the saved fold is left as it is, so the switch off puts it back. */
-    const left = appsLeft(root), bar = oneBar(), mode = bar ? 'bar' : aadVars.vtFolded && !left ? 'rail' : 'open';
-    railWas = left;
+    /* The Apps column on the left (wizard-ux issues 2237, 2282 and 2293): the collapsed strip, slid out on hover, in a
+     * wide window; the narrower window's app bar (ONE) in a narrow one. No fold button: hover is the way open. */
+    const bar = oneBar(), mode = bar ? 'bar' : 'open';
     if (root.dataset.aadTabs !== mode) { root.dataset.aadTabs = mode; applySizes(); }
-    paintOneChats(); if (vtTog.hidden !== (bar || left)) vtTog.hidden = bar || left;
+    paintOneChats();
     if (typeof paintPhoneBar === 'function') paintPhoneBar(); // (the phone's bar instead, wizard-ux issue 2238: desktop-phonebar.js)
-    vtTog.setAttribute('aria-expanded', String(!aadVars.vtFolded));
-    // (⌥R folds the right side: with the sides swapped, wizard-ux issue 1526, this column is on the left, so ⌥L)
-    const vtKey = root.dataset.aadPaneSide === 'end' ? '⌥L' : '⌥R';
-    vtTog.setAttribute('aria-label', aadVars.vtFolded ? 'Show the apps\' names' : 'Fold the apps to icons'); vtTog.title = aadVars.vtFolded ? `Expand (${vtKey})` : `Fold to icons (${vtKey})`;
     const { pinned, others } = vtTabs();
     const inst = bar ? [] : installsShown(pinned, others);
     const sig = JSON.stringify([mode, frontDesk() ?? '', pinned.map(d => d.desk + d.id + d.name + badgeText(d.id)), others.map(d => d.desk + d.id + d.name + badgeText(d.id)), inst.map(r => r.id + r.state + r.name)]);
@@ -219,7 +208,7 @@ export function tabsPart({ aadVars, api, applySizes, appName, appTile, badgeText
   }
   api.listen(globalThis, 'wizard:installs', () => paintVt());
   /* narrower window (ONE): Chats, the app bar's first item, lit while Chats is in front; its badge: chats waiting.
-   * The Apps column on the left in a wide window (switch wizard/app-rail, wizard-ux issue 2297): the same row, named AI
+   * The Apps column on the left in a wide window (wizard-ux issue 2297): the same row, named AI
    * chats, at the top of the column above the favourites; lit while AI chats shows (alone, or as a side of a split). */
   function paintOneChats() {
     const rail = railWide(), on = one() || rail, front = on && (!aadVars.pane || (rail && !one())), n = on ? badgeText(CHATS) : '';
@@ -250,8 +239,6 @@ export function tabsPart({ aadVars, api, applySizes, appName, appTile, badgeText
   /** the app last in front, while its desk is still open (Back from the chats list goes there) */
   const oneApp = () => aadVars.oneLast && desks().some(d => d.desk === aadVars.oneLast.desk && d.id === aadVars.oneLast.id) ? aadVars.oneLast : null;
   api.listen(oneBack, 'click', () => { if (!one()) return; if (aadVars.chatThread === FEED) closeChat(); aadVars.oneList = true; paintTop(); });
-  function toggleTabs() { if (appsLeft(root)) return; focusLeave(); aadVars.vtFolded = !aadVars.vtFolded; api.storage.set('tabsFolded', aadVars.vtFolded); flip([top, orbBox, ...shownDesks()], () => paintVt(true)); retileSoon(); }
-  api.listen(vtTog, 'click', toggleTabs);
   /** a tab: its app as the panel; the one in front again hides the panel (the desk stays open) */
   function pickVt(d) {
     // narrower window (ONE): the app in front stays in front (one app at a time; Chats is the bar's first item) and goes
@@ -288,5 +275,5 @@ export function tabsPart({ aadVars, api, applySizes, appName, appTile, badgeText
   function paintTools() {
     pTools.hidden = !host?.renderTools(panelWindow()?.id, pTools);
   }
-  return { closeDesk, dropTo, oneApp, paintOneChats, paintTools, paintVt, railChanged, toggleTabs, bindLate: v => { if ('closeChat' in v) closeChat = v.closeChat; if ('here' in v) here = v.here; if ('hidePanel' in v) hidePanel = v.hidePanel; if ('markMedia' in v) markMedia = v.markMedia; if ('paintPhoneBar' in v) paintPhoneBar = v.paintPhoneBar; if ('paintTop' in v) paintTop = v.paintTop; if ('setWide' in v) setWide = v.setWide; } };
+  return { closeDesk, dropTo, oneApp, paintOneChats, paintTools, paintVt, bindLate: v => { if ('closeChat' in v) closeChat = v.closeChat; if ('here' in v) here = v.here; if ('hidePanel' in v) hidePanel = v.hidePanel; if ('markMedia' in v) markMedia = v.markMedia; if ('paintPhoneBar' in v) paintPhoneBar = v.paintPhoneBar; if ('paintTop' in v) paintTop = v.paintTop; if ('setWide' in v) setWide = v.setWide; } };
 }

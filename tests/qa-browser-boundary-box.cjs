@@ -83,6 +83,8 @@ const ownerPath = u => !u.startsWith('/hostile/') && !/^\/wizard-os-home\/(?!api
   }), {});
   const steps = await safe(() => app.evaluate(() => window.steps), []);
   // Dictation: the orb's path into the app's focused field (the real core/focused-field.js the shell uses).
+  // (the pointer off the AI apps view's Apps column on the left first: hovered, it slides out over the app; wizard-ux issue 2237)
+  await safe(() => page.mouse.move(900, 500));
   await safe(async () => { await app.click('#f', { timeout: 3000 }); await app.evaluate(() => document.getElementById('f').setSelectionRange(5, 5)); });
   const dictation = await safe(() => page.evaluate(async () => {
     const f = document.querySelector('iframe.appframe');
