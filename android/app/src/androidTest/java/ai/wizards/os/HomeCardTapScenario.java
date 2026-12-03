@@ -246,7 +246,9 @@ final class HomeCardTapScenario {
         StartGuard.forgetProcessForQa();
         c.getSharedPreferences("start-guard", Context.MODE_PRIVATE).edit().clear().commit();
         c.startActivity(new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+        Log.i(TAG, "opening the app on the stand-in box" + (mix == null ? " (small shell)" : " (real shell)"));
         MainActivity a = waitShell(60_000, mix != null);
+        Log.i(TAG, "the shell is up; the box answered " + box.seen.size() + " requests");
         assertNotNull("the shell starts on the stand-in box; the box saw " + box.tail(), a);
         js(a, "(() => { document.getElementById('wosWelcome')?.remove(); return 1; })()");
         SystemClock.sleep(2_500);
@@ -358,11 +360,14 @@ final class HomeCardTapScenario {
             for (String p : PAGES) pins.put(p);
             pins.put("app:messenger/card").put("app:messenger/chat:wide?chat=bo").put("app:calendar/card");
             cards = new JSONObject().put("text", new JSONObject().put("version", 1).put("pins", pins).put("updated", "2026-12-03T00:00:00Z").toString() + "\n").put("version", "1").toString();
+            // A bounded pool: the real shell opens hundreds of requests at once; idle preconnects time out (soTimeout).
+            java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(24);
             new Thread(() -> {
                 while (running) try {
                     Socket s = socket.accept();
-                    new Thread(() -> { try { respond(s); } catch (IOException ignored) { } }, "HomeTapBoxClient").start();
+                    pool.execute(() -> { try { respond(s); } catch (IOException ignored) { } });
                 } catch (IOException ignored) { }
+                pool.shutdownNow();
             }, "HomeTapBox").start();
         }
 
@@ -388,7 +393,7 @@ final class HomeCardTapScenario {
 
         private void respond(Socket s) throws IOException {
             try (Socket client = s) {
-                client.setSoTimeout(10_000);
+                client.setSoTimeout(3_000);
                 InputStream in = new BufferedInputStream(client.getInputStream());
                 String request = line(in); if (request == null) return;
                 String h; int length = 0;
