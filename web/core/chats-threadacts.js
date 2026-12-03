@@ -15,7 +15,7 @@ window.WizCore.HEAD_ACTS = ['snooze', 'done', 'restore'];
 window.WizCore.headActsOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(/\s+/).includes('wizard/header-actions'); } catch (_) { return false; } };
 // list: [{ a, icon, hint }] in the order drawn; '' when there is nothing to draw
 window.WizCore.headActsHtml = (list, esc = String) => list.length ? `<span class="ch-hacts">${list.map(({ a, icon, hint }) => `<button type="button" class="ch-hact" data-chact="${esc(a)}" aria-label="${esc(hint)}" title="${esc(hint)}">${icon}</button>`).join('')}</span>` : '';
-/* Attention votes (wizard-ux issue 2112, switch wizard/attention-votes, off by default; the Service half is
+/* Attention votes (wizard-ux issue 2112, on for everyone since James's yes, 1 Dec 2026; the Service half is
  * wizard-agent-service issue 746). James, 29 Nov 2026: "this didn't need my attention" in Inbox and "this did need my
  * attention" in Sent, "not an action like archive, its more of a thumbs up thumbs down", "no second tap". One quiet text
  * button under an idle thread's last agent message: Didn't need me while the lists put it in Inbox, Should've notified me
@@ -23,7 +23,7 @@ window.WizCore.headActsHtml = (list, esc = String) => list.length ? `<span class
  * ✓ Noted, a second takes it back. It only ever calls /wizard/v1/attention-votes/<thread>: never LIVE, a session PATCH or
  * the outbox, so archived, attention, Ready, the Inbox/Sent place, read state, counts and runs cannot move. The vote is
  * the Service's (GET on open), so every device shows ✓ Noted for the same agent turn; a new turn starts fresh.
- * The vote moves the thread (wizard-ux issue 2182, same switch; James, 30 Nov 2026: "When I mark a thread didn't need
+ * The vote moves the thread (wizard-ux issue 2182; James, 30 Nov 2026: "When I mark a thread didn't need
  * me, it should automatically move it. Likewise, when I mark a thread needed me ... it should move it to the inbox"):
  * with Smart inbox on, placeVote(s) gives the lists (WizChatsListModel.placeOf's `vote` fact, from inboxPlace) Sent for
  * a Didn't need me and Inbox for a Should've notified me while the voted turn is still the thread's last agent reply
@@ -33,12 +33,12 @@ window.WizCore.headActsHtml = (list, esc = String) => list.length ? `<span class
  * tap say where it went (✓ Moved to Sent / Inbox) from the vote itself, never from the tab it is in now. Nothing else is
  * written: the stored attention state, archive, snooze, read state and Ready stay as they were. */
 window.WizCore.attentionVotes = (() => {
-  const ID = 'wizard/attention-votes', PATH = '/wizard/v1/attention-votes/', FRESH_MS = 30e3, ERR_MS = 3000, LIST_MS = 15e3;
+  const PATH = '/wizard/v1/attention-votes/', FRESH_MS = 30e3, ERR_MS = 3000, LIST_MS = 15e3;
   const LABEL = { not_needed: 'Didn’t need me', needed: 'Should’ve notified me' };
   // Issue 2182's words after the tap; the chip's check icon stands in for the ✓ (wizard-ux issue 2183).
   const MOVED = { not_needed: 'Moved to Sent', needed: 'Moved to Inbox' };
   /* The chip's icons (wizard-ux issue 2183): crossed-out bell for Didn't need me, ringing bell for Should've notified me,
-   * a check once voted. All three are drawn; tweak.css shows the one that fits the button's data-chvote / .noted, so the
+   * a check once voted. All three are drawn; core/attention-votes.css shows the one that fits the button's data-chvote / .noted, so the
    * in-place repaint (paint) only flips attributes and the label's text. */
   const ICON = '<svg class="ch-avote-ic ic-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 5.2A6 6 0 0 1 18 11v4"/><path d="M6 11v5l-1.5 2H16"/><path d="M10 20.5a2 2 0 0 0 4 0"/><path d="M3 3l18 18"/></svg>'
     + '<svg class="ch-avote-ic ic-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15Z"/><path d="M10 20.5a2 2 0 0 0 4 0"/><path d="M3 8.5a8 8 0 0 1 2.2-4M21 8.5a8 8 0 0 0-2.2-4"/></svg>'
@@ -47,11 +47,12 @@ window.WizCore.attentionVotes = (() => {
   const tell = () => { try { window.WizLive?.emit?.(); } catch (_) {} }; // the lists re-place every thread
   const DESC = ', tells Wizard to learn from this';
   const TURN = /^[A-Za-z0-9._:-]{1,128}$/; // the Service's turn id rule (wizard-agent-service issue 746)
-  /* Attention triage (wizard-ux issue 2195, switch wizard/attention-triage): the votes are its learning, so the chip
-   * shows with that switch on too. There Didn't need me moves the chat to the quiet feed and Should've notified me into
-   * the top 3 (the box re-ranks on the vote; the list is read again once it is saved). */
+  /* Attention triage (wizard-ux issue 2195, switch wizard/attention-triage): the votes are its learning. There Didn't
+   * need me moves the chat to the quiet feed and Should've notified me into the top 3 (the box re-ranks on the vote; the
+   * list is read again once it is saved). */
   const triageOn = () => { try { return !!window.WizCore?.attentionTriage?.on?.(); } catch (_) { return false; } };
-  const on = () => { try { return (document.documentElement.dataset.tweaks || '').split(/\s+/).includes(ID) || triageOn(); } catch (_) { return false; } };
+  // On for everyone (issue 2112's switch is gone); kept so callers that ask still get an answer.
+  const on = () => true;
   const MOVED_TRIAGE = { not_needed: 'Moved to the feed', needed: 'Moved to your top 3' };
   // thread -> { at, read, votes: Map(turn -> vote), when: Map(turn -> the box's vote time, ms), busy: Set(turn),
   //   err: Map(turn -> until), mine: Map(turn -> { vote, seq }) }
@@ -149,9 +150,9 @@ window.WizCore.attentionVotes = (() => {
   const ms = v => { if (typeof v === 'number') return v > 1e12 ? v : v * 1000; const n = Date.parse(v ?? ''); return Number.isFinite(n) ? n : 0; };
   const agentAt = s => ms(s?.lastAssistantAt) || (s?.previewRole === 'assistant' ? ms(s?.previewAt) : 0);
   /* Where the thread's vote puts it (issue 2182): 'sent' (Didn't need me), 'inbox' (Should've notified me), or '' when
-   * there is none, the switch or Smart inbox is off, or the agent replied after the vote (a new turn: the rule decides). */
+   * there is none, Smart inbox is off, or the agent replied after the vote (a new turn: the rule decides). */
   function placeVote(s) {
-    if (!s?.id || !on() || !smartOn()) return '';
+    if (!s?.id || !smartOn()) return '';
     void readList(false);
     const t = T.get(s.id); if (!t?.votes.size) return '';
     let best = null, at = -1;
@@ -167,11 +168,11 @@ window.WizCore.attentionVotes = (() => {
     return { noted, err, vote, label };
   }
   const did = (sid, turn) => 'avd-' + [...`${sid}\n${turn}`].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7).toString(36);
-  /* The vote for an idle thread whose last message is the agent's; '' otherwise (or with the switch off). Since wizard-ux
+  /* The vote for an idle thread whose last message is the agent's; '' otherwise. Since wizard-ux
    * issue 2183 it is a chip at the left end of the thread's actions row (core/chats-threadpaint.js puts it there), never a
    * line of its own: the button and its hidden description, both direct children of the row. */
   function html({ s, turns, working, pending } = {}) {
-    if (!on() || !s?.id || working || pending) return '';
+    if (!s?.id || working || pending) return '';
     const turn = turnOf(turns); if (!turn) return '';
     void read(s.id, false);
     const place = placeOf(s), st = inner(s.id, turn, place), d = did(s.id, turn);
@@ -195,7 +196,6 @@ window.WizCore.attentionVotes = (() => {
     if (row.scrollWidth > row.clientWidth + 1 || cut(t)) b.classList.add('no-ic');
   }
   function fit(root) {
-    if (!on()) return;
     let rows = []; try { rows = [...(root || document).querySelectorAll('.ch-tacts.has-avote')]; } catch (_) { return; }
     for (const row of rows) { fitRow(row); if (RO && WATCHED && !WATCHED.has(row)) { WATCHED.add(row); RO.observe(row); } }
   }
@@ -258,13 +258,13 @@ window.WizCore.attentionVotes = (() => {
    * me, a save already on its way or a vote that moves nothing (Smart inbox off: Noted) stays in the thread. */
   function leaves(btn) {
     const sid = btn?.dataset?.chvoteSid, turn = btn?.dataset?.chvoteTurn;
-    if (!sid || !turn || !on() || !(smartOn() || triageOn())) return false;
+    if (!sid || !turn || !(smartOn() || triageOn())) return false;
     const t = T.get(sid);
     if (t?.busy.has(turn) || t?.votes.has(turn)) return false;
     return voteFor(btn.dataset.chvoteIn === 'sent' ? 'sent' : 'inbox') === 'not_needed';
   }
   const voted = (sid, turn) => !!T.get(sid)?.votes.has(turn);
-  return { ID, on, html, tap, leaves, voted, read, readList, placeVote, paint, fit, turnOf, placeOf, LABEL, MOVED, _state: T, _list: LS };
+  return { on, html, tap, leaves, voted, read, readList, placeVote, paint, fit, turnOf, placeOf, LABEL, MOVED, _state: T, _list: LS };
 })();
 window.WizCore.chatsParts.threadacts = function ({ isWorking, LIVE, WORKING_ST }) {
   /* Thread actions: Snooze / Archive on a settled thread with an answer (Close & file retired with Helm).

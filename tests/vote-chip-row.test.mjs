@@ -1,4 +1,4 @@
-// wizard-ux issue 2183: the thread's actions row. (1) With wizard/attention-votes on, the vote is a chip at the row's left
+// wizard-ux issue 2183: the thread's actions row. (1) The vote (on for everyone since issue 2112) is a chip at the row's left
 // end (core/chats-threadpaint.js puts WizCore.attentionVotes.html in .ch-tacts), never a line of its own. (2) For
 // everyone (wizard-ux issue 2166 removed the wizard/mark-done-archives switch), a settled Snooze · Archive row whose Mark done shows is Snooze · Mark done, and that
 // Mark done (data-chmarkdone="archive") always archives through Archive's path (core/chats-done.js markDone), also when

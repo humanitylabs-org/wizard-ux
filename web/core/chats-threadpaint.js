@@ -155,7 +155,7 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
     const mlabel = PW?.modelLabel && !msw ? PW.modelLabel(w, s) : '';
     const chip = PW && !PW.modelLabel ? PW.modelChip(w, s) : '';
     const fail = PW && !isNew && turns ? PW.failureHtml(w, s) : '';
-    // Attention votes (wizard-ux issue 2112, switch wizard/attention-votes): Didn't need me / Should've notified me for an
+    // Attention votes (wizard-ux issue 2112, on for everyone): Didn't need me / Should've notified me for an
     // idle thread's last agent message (WizCore.attentionVotes), a chip at the left end of the actions row (issue 2183).
     const avote = !isNew && !NV && !DL && s && turns && !held && !['waiting_for_approval', 'unknown'].includes(s.status) ? globalThis.WizCore?.attentionVotes?.html({ s, turns, working, pending: pend.length }) || '' : '';
     // Quick links (wizard-ux issue 1965, on for everyone): only on the main agent's new, empty chat (the
