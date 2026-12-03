@@ -476,7 +476,7 @@
       "where": "Settings › Try new features › Machines on Home"
     },
     "wizard/agent-build-previews": {
-      "help": "Agent-built apps run beside their chat until saved.",
+      "help": "Agent-built apps preview beside their chat.",
       "where": "Settings › Try new features › Preview apps your agent builds"
     },
     "wizard/phone-bottom-tabs": {
