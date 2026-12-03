@@ -81,6 +81,16 @@ public class MediaWatch extends NotificationListenerService {
         return out;
     }
 
+    /** The app's name as its launcher shows it ("" when Android won't say). */
+    public static String appLabel(Context c, String pkg) {
+        if (pkg == null || pkg.isEmpty()) return "";
+        try {
+            android.content.pm.PackageManager pm = c.getPackageManager();
+            CharSequence label = pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0));
+            return label == null ? "" : label.toString();
+        } catch (Exception e) { return ""; }
+    }
+
     private static String first(MediaMetadata md, String... keys) {
         for (String k : keys) {
             CharSequence v = md.getText(k);

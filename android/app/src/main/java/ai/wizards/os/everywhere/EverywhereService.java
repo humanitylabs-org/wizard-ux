@@ -968,7 +968,7 @@ public class EverywhereService extends Service implements EverywhereOutbox.Liste
         ScreenContext.Media m = ScreenContext.pick(MediaWatch.sessions(this), front, getPackageName());
         if (front.isEmpty() && m != null) front = m.pkg;
         String text = k == null ? "" : k.visibleText(ScreenContext.TEXT_MAX);
-        org.json.JSONObject p = ScreenContext.packet(front, ai.wizards.os.mizel.MeetingLoans.appLabel(this, front), m, text);
+        org.json.JSONObject p = ScreenContext.packet(front, MediaWatch.appLabel(this, front), m, text);
         if (p == null) { Log.i(TAG, "screen context: nothing to send"); return; }
         context = p;
         Log.i(TAG, "screen context: app=" + front + " media=" + (m != null) + " text=" + text.length() + " access=" + MediaWatch.allowed(this));
