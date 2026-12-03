@@ -9,7 +9,7 @@
 'use strict';
 window.WizCore = window.WizCore || {};
 window.WizCore.appParts = window.WizCore.appParts || {};
-window.WizCore.appParts.search = function ({ APP, appAt, appVars, blank, CHATS, clip, closeSheets, closeWin, deskOf, device, esc, focusedWin, focusWin, fromOf, goDesk, HOME, insertPos, linkAppsOn, LIVE, mainChats, mountLinks, openInApps, openWin, renderDesk, save, searchUrl, setFull, sharedDeskOrder, sideButtonTap, store, syncDesks, vib, winApp, winEl }) {
+window.WizCore.appParts.search = function ({ APP, appAt, appVars, blank, CHATS, clip, closeSheets, closeWin, deskOf, device, esc, focusedWin, focusWin, fromOf, goDesk, HOME, insertPos, linksInApps, LIVE, mainChats, mountLinks, openInApps, openWin, renderDesk, save, searchUrl, setFull, sharedDeskOrder, sideButtonTap, store, syncDesks, vib, winApp, winEl }) {
   let toast; // late-bound: app.js declares these after the call, see bindLate
   function closeReviewCoach() { if (!appVars.rvCoach) return false; const el = appVars.rvCoach; appVars.rvCoach = null; el.classList.remove('open'); setTimeout(() => el.remove(), 240); return true; }
   function showReviewCoach(f) {
@@ -142,8 +142,8 @@ window.WizCore.appParts.search = function ({ APP, appAt, appVars, blank, CHATS, 
       placeApp(w => w.app === 'chats' && !w.agent && CHATS.views.providerFor(w) === chatsProvider, { app: 'chats', thread: null, chatsProvider }, opts);
       return true;
     }
-    // Links open in Apps (wizard-ux issue 2197, switch wizard/link-apps): the app itself in the Apps section, Back to the thread.
-    if (a.kind === 'wizard' && a.url && opts.from && typeof linkAppsOn === 'function' && linkAppsOn()) return openInApps(a, extra.path || '', opts.from);
+    // Links open in Apps (wizard-ux issue 2197): the app itself in the Apps section, Back to the thread.
+    if (a.kind === 'wizard' && a.url && opts.from && typeof linksInApps === 'function' && linksInApps()) return openInApps(a, extra.path || '', opts.from);
     if (a.kind === 'wizard' && a.url && opts.from) {
       // Opened from a link in a thread (James, 12 Oct 2026): Back closes it and lands on that thread again,
       // exactly like any other link. A copy already opened from a link is reused; a normal desk of the app is left alone.
