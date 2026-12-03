@@ -164,7 +164,7 @@ public class AppNotifyPolicyTest {
         assertEquals(0, AppNotifyPolicy.pass(items, new JSONObject().put("chats", "off"), 100, new HashSet<>()).post.size());
     }
 
-    /* What buzzes this phone per source (wizard-os issue 1197, switch wizard/phone-notify-choice, off by default). */
+    /* What buzzes this phone per source (wizard-os issue 1197, on for everyone). */
     static JSONArray mix() throws Exception {
         return new JSONArray()
                 .put(item("r1", 110, "Trip plan", 3, "app:chats", "chat-reply").put("link", "https://w.test/wizard-os-home/?session=t1"))
@@ -196,9 +196,9 @@ public class AppNotifyPolicyTest {
     }
 
     @Test
-    public void switchOffMeansEveryItemPostsAsBefore() throws Exception {
+    public void noLevelsGivenMeansEveryItemPosts() throws Exception {
         assertEquals("c1,c2,m1,n1,n2,r1,r2", ids(run(null)));
-        // the old four-argument call is the same as the switch off
+        // the four-argument call gives no levels
         JSONArray items = new JSONArray().put(item("n1", 112, "Backup done", 3));
         assertEquals(1, AppNotifyPolicy.pass(items, null, 100, new HashSet<>()).post.size());
     }

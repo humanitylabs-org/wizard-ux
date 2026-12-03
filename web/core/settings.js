@@ -1048,11 +1048,11 @@
    * shows a badge. Saved on this device. Chats needs Notifications in Chats (Settings › Chats) on. */
   // The picker itself is WosBell.picker: the same one sits on every notification opened in Chats.
   const routeSeg = (r, off) => window.WosBell.picker(r.id, { name: r.name, off });
-  /* On your phone (wizard-os issue 1197, switch wizard/phone-notify-choice, off by default): per source, what buzzes the
+  /* On your phone (wizard-os issue 1197, on for everyone): per source, what buzzes the
    * owner's Android phone (WosBell.phone: All / Needs me / None, saved on the box), under one line saying what reaches
    * it. A source that is Off or in the Morning report above can't reach the phone, so its choice is greyed out. */
   function phoneGroup(B) {
-    const P = B?.phone; if (!P?.on?.()) return '';
+    const P = B?.phone; if (!P?.rows) return '';
     const seg = r => `<div class="st-seg st-nr-seg" role="radiogroup" aria-label="What ${esc(r.name)} sends to your phone">${r.choices.map(c => `<button type="button" role="radio" data-phone-src="${esc(r.id)}" data-phone-to="${esc(c.to)}" aria-checked="${r.level === c.to}"${r.quiet ? ' disabled title="Off or in the Morning report above, so never on your phone"' : ''}><span>${esc(c.label)}</span></button>`).join('')}</div>`;
     const rows = P.rows().map(r => `<div class="st-nr" data-phone-row="${esc(r.id)}"><span class="st-tx"><b>${esc(r.name)}</b></span>${seg(r)}</div>`).join('');
     return `<div class="st-group st-phone-buzz"><h4>On your phone</h4><p class="st-hint" data-phone-hint>${esc(P.hint())}</p>${rows}<p class="st-hint">The same on every device. Android’s own settings can still mute one app.</p></div>`;

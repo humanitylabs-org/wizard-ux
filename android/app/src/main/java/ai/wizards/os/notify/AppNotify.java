@@ -70,12 +70,12 @@ public final class AppNotify {
         kick(app);
     }
 
-    /** From the main page: the switch wizard/phone-notify-choice (wizard-os issue 1197), on or off. While it is on the
-     *  reader applies the owner's per-source phone levels from the box; off (the default) nothing changes. */
-    public static void phoneChoice(Context c, boolean on) {
+    /** What buzzes this phone per source (wizard-os issue 1197) is on for everyone: the reader always applies the
+     *  owner's phone levels from the box. Pages still call this for Phone 0.10.94 to 0.10.101, which kept a copy of the
+     *  old switch wizard/phone-notify-choice; here it only drops that copy. */
+    public static void phoneChoice(Context c) {
         SharedPreferences p = prefs(c);
-        if (p.getBoolean("phone-choice", false) == on) return;
-        p.edit().putBoolean("phone-choice", on).apply();
+        if (p.contains("phone-choice")) p.edit().remove("phone-choice").apply();
     }
 
     /** True once: the page may ask Android for permission to post, never again. */
@@ -154,8 +154,6 @@ public final class AppNotify {
                 if (routes == null) return;
                 try { phone = new JSONObject(p.getString("phone", "{}")); } catch (JSONException bad) { phone = new JSONObject(); }
             } catch (IOException e) { return; }
-            // Switch wizard/phone-notify-choice off (the default): no phone levels, every rule as before.
-            if (!p.getBoolean("phone-choice", false)) phone = null;
             double since = p.contains("since") ? Double.longBitsToDouble(p.getLong("since", 0)) : -1;
             Set<String> posted = new LinkedHashSet<>();
             try {
