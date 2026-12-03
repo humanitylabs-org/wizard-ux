@@ -125,3 +125,26 @@ test('the Save choice is a box preference; Settings and the menu offer shortcuts
   dev.ctx.localStorage.setItem('wos.selmenu.known', JSON.stringify(['copy', 'share', 'quote', 'lookup', 'search', 'all']));
   assert.deepEqual(J(menuOn(dev).enabled()), ['copy', 'save', 'quote']);
 });
+
+test('Save on a cold start: an empty app list is not cached, and the apps arriving asks them at once', async () => {
+  const store = new Map(), listeners = {}, asked = [];
+  let apps = [];
+  const window = { addEventListener: (t, f) => { (listeners[t] ||= []).push(f); }, getSelection: () => null,
+    WizCore: { apps: () => ({ APPS: apps }) },
+    fetch: async url => { asked.push(url); return { ok: true, headers: { get: () => 'application/json' }, json: async () => ({ schema: 'wizard.saved-text/1', name: 'Notes' }) }; } };
+  window.window = window;
+  const ctx = { window, document: { readyState: 'complete', documentElement: { dataset: {} }, addEventListener() {}, querySelector: () => null, getElementById: () => null },
+    localStorage: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) },
+    location: { origin: 'https://box.test', pathname: '/wizard-os-home/', href: 'https://box.test/wizard-os-home/' },
+    CSS: { escape: s => s }, setTimeout: () => 0, clearTimeout() {}, requestAnimationFrame() {}, AbortController, console, Promise, JSON, Date, Math, Map, Set, URL };
+  vm.createContext(ctx); vm.runInContext(read('web/core/sel-menu.js'), ctx);
+  const M = window.WosSelMenu;
+  assert.deepEqual(J(await M.findSavers()), []);
+  assert.equal(store.has('wos.selmenu.savers.v1'), false, 'nothing cached while the app list is still empty');
+  // Real app addresses start with /wizard- (Notes is /wizard-notes/); the box's own /wizard/ routes are never asked.
+  apps = [{ id: 'wizard-notes', name: 'Notes', source: 'apps.json', url: '/wizard-notes/' }, { id: 'own-view', name: 'Own', source: 'apps.json', url: '/wizard/views/own-view/' }];
+  for (const f of listeners['wizard:apps'] || []) f();
+  await tick(); await tick();
+  assert.deepEqual(asked, ['/wizard-notes/api/saved-text']);
+  assert.deepEqual(J(M.saveTarget()), { id: 'wizard-notes', name: 'Notes', base: '/wizard-notes/' });
+});

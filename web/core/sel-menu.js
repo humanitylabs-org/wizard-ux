@@ -121,7 +121,7 @@
   // The app's own address on this origin (its original URL, not a shell view), ending in '/'.
   function appBase(a) {
     const u = String(a?.originalUrl || a?.url || '');
-    if (!/^\/(?!\/)/.test(u) || u.startsWith('/wizard')) return '';
+    if (!/^\/(?!\/)/.test(u) || /^\/wizard(?:\/|-os-home\/|$)/.test(u)) return ''; // never the box's own /wizard/ routes or the shell
     try { const p = new URL(u, location.origin).pathname; return p.endsWith('/') ? p : p.replace(/[^/]*$/, ''); } catch (e) { return ''; }
   }
   function savers() { try { const v = JSON.parse(localStorage.getItem(SAVERS_KEY) || 'null'); return Array.isArray(v?.apps) ? v.apps.filter(x => x && APP_ID.test(x.id)) : []; } catch (e) { return []; } }
@@ -141,8 +141,8 @@
       } catch (e) { return null; } finally { clearTimeout(t); }
     })).then(found => {
       const apps = found.filter(Boolean);
-      // An answer from nobody while the app list itself is empty (not loaded yet) keeps what this device knew.
-      if (list.length || !savers().length) try { localStorage.setItem(SAVERS_KEY, JSON.stringify({ at: Date.now(), apps })); } catch (e) {}
+      // An empty app list (not loaded yet on a cold start) is never cached: the probe runs again once the apps arrive.
+      if (list.length) try { localStorage.setItem(SAVERS_KEY, JSON.stringify({ at: Date.now(), apps })); } catch (e) {}
       return apps;
     }).finally(() => { probing = null; });
     return probing;
@@ -633,5 +633,7 @@
   // Settings › Text selection menu is the add form's place; the list of apps that take saved words is asked a few seconds
   // after start too, so Save can show before Settings was ever opened on this device.
   if (typeof setTimeout === 'function' && globalThis.document) setTimeout(() => { void findSavers(); }, 5000);
+  // The app list loaded (or changed) and this device has never asked it: ask now, so Save shows without waiting 6 hours.
+  window.addEventListener?.('wizard:apps', () => { if (!savedAt()) void findSavers(); });
   window.WosSelMenu = { back, html, act, ITEMS, enabled, setEnabled, show, hide, chips, undo, findSavers, saveTarget, DEFAULT_CHIPS, get state() { return { open: !!el && !el.hidden, items: el && !el.hidden ? [...el.querySelectorAll('[data-sm]')].map(b => b.dataset.sm) : [], text: cur?.text || '', own: own(), moved: pos ? { ...pos } : null, chips: el && !el.hidden ? [...el.querySelectorAll('.sm-chips .sm-pill')].map(b => b.dataset.smchip || (b.hasAttribute('data-smadd') ? '+' : b.dataset.sm)) : [] }; } };
 })();
