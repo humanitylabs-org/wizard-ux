@@ -20,12 +20,12 @@ test('no switch: up on the phone bar for everyone; without the four-section bar 
   }
 });
 
-test('Favorites then Recent: four recent apps that are not Favorites, newest first; × takes one off on every device', () => {
+test('Pinned then Recent: four recent apps that are not pinned, newest first; × takes one off on every device', () => {
   const h = harness({ favs: ['calendar', 'gone-app', 'music'] });
   assert.deepEqual(h.A.favorites(), ['calendar', 'music'], 'in the owner\'s order; an app not installed here is skipped');
   assert.deepEqual(h.A.recent(), ['notes', 'podcasts', 'maps', 'messenger']);
   assert.equal(h.api.appsPanelOpen(), true); assert.equal(h.A.isOpen(), true);
-  assert.deepEqual(h.rows(), ['h:Favorites', 'calendar', 'music', 'h:Recent', 'x:notes', 'x:podcasts', 'x:maps', 'x:messenger']);
+  assert.deepEqual(h.rows(), ['h:Pinned', 'calendar', 'music', 'h:Recent', 'x:notes', 'x:podcasts', 'x:maps', 'x:messenger']);
   // The × on Notes: off Recent (the next one moves up) and off this device's list, saved for the other devices.
   h.click({ apx: 'notes' });
   assert.deepEqual(h.rows().slice(3), ['h:Recent', 'x:podcasts', 'x:maps', 'x:messenger']);
@@ -39,7 +39,7 @@ test('Favorites then Recent: four recent apps that are not Favorites, newest fir
   h.q('');
   // A new owner: the empty line, then Recent.
   const n = harness(); n.api.appsPanelOpen();
-  assert.deepEqual(n.rows(), ['h:Favorites', 'empty:Star apps to keep them here', 'h:Recent', 'x:notes', 'x:music', 'x:calendar', 'x:podcasts']);
+  assert.deepEqual(n.rows(), ['h:Pinned', 'empty:Pin apps to keep them here', 'h:Recent', 'x:notes', 'x:music', 'x:calendar', 'x:podcasts']);
   // Picking an app closes the panel and opens it (back on Recent everywhere).
   n.click({ apopen: 'files' }); assert.equal(n.A.isOpen(), false); assert.deepEqual(n.opened, ['tap:files']);
 });
@@ -92,7 +92,7 @@ test('an agent\'s chats star, survive a reload from the box, land on Recent afte
   // A reload, or another device, reading the box's list: still a Favorite.
   const r = harness({ extra: [PHIL], favs: JSON.parse(h.local.get('wos.apps.favorites.v1')) });
   assert.deepEqual(r.A.favorites(), ['agent:philosopher']);
-  r.api.appsPanelOpen(); assert.deepEqual(r.rows().slice(0, 2), ['h:Favorites', 'agent:philosopher']);
+  r.api.appsPanelOpen(); assert.deepEqual(r.rows().slice(0, 2), ['h:Pinned', 'agent:philosopher']);
   // Reorder by drag keeps it, and the minus takes it off again.
   r.click({ apedit: '' }); r.click({ apminus: 'agent:philosopher' }); assert.deepEqual(r.puts.at(-1), { op: 'remove', key: 'appFavorites', item: 'agent.philosopher' });
   // Opened from All apps: the panel closes, the tile opens (openApp → the agent's chats), and it is on Recent.
@@ -141,27 +141,27 @@ function withMenu(h) {
   return { press, offered, labels: m => Array.from(m.items, i => i.label), pick: (m, label) => m.items.find(i => i.label === label).action() };
 }
 
-test('long-press a row: Add to Home Screen beside Favorites in every list; choosing it opens the home-screen sheet', () => {
+test('long-press a row: Add to home screen first, then Pin or Unpin, in every list; choosing it opens the home-screen sheet', () => {
   const h = harness({ favs: ['calendar'], extra: [PHIL] }), m = withMenu(h);
   h.api.appsPanelOpen();
-  const lists = [['Favorites', 'calendar', 'Remove from Favorites'], ['Recent', 'notes', 'Add to Favorites']];
+  const lists = [['Pinned', 'calendar', 'Unpin'], ['Recent', 'notes', 'Pin']];
   for (const [list, id, fav] of lists) {
     assert.ok(h.rows().some(r => r.replace(/^x:/, '') === id), `${id} is on ${list}`);
     const menu = m.press(id);
-    assert.deepEqual(m.labels(menu), [fav, 'Add to Home Screen'], `${list}: ${m.labels(menu)}`);
-    m.pick(menu, 'Add to Home Screen'); assert.equal(m.offered.at(-1), id, 'the home-screen sheet opens for that app');
+    assert.deepEqual(m.labels(menu), ['Add to home screen', fav], `${list}: ${m.labels(menu)}`);
+    m.pick(menu, 'Add to home screen'); assert.equal(m.offered.at(-1), id, 'the home-screen sheet opens for that app');
   }
   h.click({ apall: '' }); assert.ok(h.rows().includes('files'), 'Files is in All apps');
-  let menu = m.press('files'); assert.deepEqual(m.labels(menu), ['Add to Favorites', 'Add to Home Screen']);
-  m.pick(menu, 'Add to Home Screen'); assert.equal(m.offered.at(-1), 'files');
+  let menu = m.press('files'); assert.deepEqual(m.labels(menu), ['Add to home screen', 'Pin']);
+  m.pick(menu, 'Add to home screen'); assert.equal(m.offered.at(-1), 'files');
   h.click({ apback: '' }); h.q('book'); assert.deepEqual(h.rows(), ['books'], 'a search result');
-  menu = m.press('books'); assert.deepEqual(m.labels(menu), ['Add to Favorites', 'Add to Home Screen']);
-  m.pick(menu, 'Add to Home Screen'); assert.equal(m.offered.at(-1), 'books');
-  // An app the sheet can't pin: only Favorites, which still works.
+  menu = m.press('books'); assert.deepEqual(m.labels(menu), ['Add to home screen', 'Pin']);
+  m.pick(menu, 'Add to home screen'); assert.equal(m.offered.at(-1), 'books');
+  // An app the sheet can't add to the home screen: only Pin, which still works.
   h.q('philo'); assert.deepEqual(h.rows(), ['agent:philosopher']);
-  menu = m.press('agent:philosopher'); assert.deepEqual(m.labels(menu), ['Add to Favorites'], 'no Add to Home Screen for an agent\'s chats');
-  m.pick(menu, 'Add to Favorites'); assert.deepEqual(h.A.favorites(), ['calendar', 'agent:philosopher']);
+  menu = m.press('agent:philosopher'); assert.deepEqual(m.labels(menu), ['Pin'], 'no Add to home screen for an agent\'s chats');
+  m.pick(menu, 'Pin'); assert.deepEqual(h.A.favorites(), ['calendar', 'agent:philosopher']);
   assert.deepEqual(m.offered, ['calendar', 'notes', 'files', 'books']);
-  // No home-screen module on this page (an old shell part): the Favorites menu still opens.
-  delete h.ctx.window.WizHomeScreenApps; assert.deepEqual(m.labels(m.press('files')), ['Add to Favorites']);
+  // No home-screen module on this page (an old shell part): the Pin menu still opens.
+  delete h.ctx.window.WizHomeScreenApps; assert.deepEqual(m.labels(m.press('files')), ['Pin']);
 });

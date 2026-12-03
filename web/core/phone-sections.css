@@ -51,7 +51,7 @@ html:root .ap-panel {
 }
 html:root .ap-panel.open { transform: none; opacity: 1; }
 html:root .ap-panel.ap-tall { height: calc(100% - var(--ap-bottom) - 44px - var(--safe-t, 0px)); }
-html:root .ap-top { flex: none; display: flex; align-items: center; gap: 0; padding: 4px 2px 2px 6px; margin: 0; }
+html:root .ap-top { flex: none; display: flex; align-items: center; gap: 0; padding: 6px 6px 2px; margin: 0; }
 html:root .ap-q { flex: 1; min-width: 0; height: 44px; display: flex; align-items: center; gap: 5px; padding: 0 6px 0 8px; container-type: inline-size; box-sizing: border-box; border-radius: 12px;
   background: var(--wz-surface, color-mix(in srgb, var(--ap-ink) 7%, transparent)); color: var(--ap-ink-3); }
 html:root .ap-q svg { flex: none; width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
@@ -101,6 +101,32 @@ html:root .ap-add { display: flex; align-items: center; gap: 10px; width: 100%; 
   color: var(--wz-accent, var(--violet-2)); font: 600 .875rem/1.2 var(--wz-font-ui, var(--font, system-ui, sans-serif)); text-align: left; }
 html:root .ap-add svg { width: 20px; height: 20px; padding: 2px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
 html:root .ap-add:active { background: var(--ap-hover); }
+/* Robert's round 28 apps menu (wizard-ux issue 2271, on for everyone since the switch wizard/apps-menu-list went): three
+ * quarters of the screen wide at its slot, the search field alone in its header, Pinned with a pin mark, a text-only
+ * View all apps row, a pin beside each Recent X, and the Available list's Get / Open pills with a ring while an app
+ * installs. The desktop's narrow-window bar keeps its own width. */
+html:root:not([data-shell="desktop"]) .ap-panel { width: 75%; }
+html:root .ap-panel .ap-pinmark { display: inline-grid; place-items: center; width: 16px; height: 16px; margin-right: 3px; color: var(--ap-ink-3); }
+html:root .ap-panel .ap-pinmark svg, html:root .ap-panel .ap-pin svg, html:root .ap-panel .ap-starpin svg, html:root .ap-panel .ap-add svg {
+  fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+html:root .ap-panel .ap-pinmark svg { width: 14px; height: 14px; }
+html:root .ap-panel .ap-pin { width: 40px; color: var(--ap-ink-3); }
+html:root .ap-panel .ap-pin svg { width: 16px; height: 16px; }
+html:root .ap-panel .ap-starpin.on { color: var(--wz-accent, var(--violet-2)); }
+html:root .ap-panel .ap-starpin.on svg { fill: currentColor; }
+html:root .ap-panel .ap-viewall { display: flex; align-items: center; width: 100%; height: 44px; padding: 0 8px; margin: 0 0 2px; border: 0; border-radius: 10px; background: none;
+  color: var(--ap-ink-2); font: 500 .875rem/1.2 var(--wz-font-ui, var(--font, system-ui, sans-serif)); text-align: left; -webkit-tap-highlight-color: transparent; }
+html:root .ap-panel .ap-viewall:active { background: var(--ap-hover); }
+html:root .ap-panel .ap-avail { padding-right: 4px; }
+html:root .ap-panel .ap-getb { flex: none; min-width: 64px; height: 32px; display: grid; place-items: center; padding: 0 14px; margin: 0; box-sizing: border-box; border-radius: 99px;
+  border: 1px solid transparent; background: color-mix(in srgb, var(--ap-ink) 12%, var(--wz-panel, var(--bg))); color: var(--wz-accent, var(--violet-2));
+  font: 700 .8125rem/1 var(--wz-font-ui, var(--font, system-ui, sans-serif)); -webkit-tap-highlight-color: transparent; }
+html:root .ap-panel .ap-getb:active { background: color-mix(in srgb, var(--ap-ink) 20%, var(--wz-panel, var(--bg))); }
+html:root .ap-panel .ap-getb.ap-openb { background: none; border-color: color-mix(in srgb, var(--wz-accent, var(--violet-2)) 55%, transparent); }
+html:root .ap-panel .ap-getb.ap-ring { background: none; min-width: 64px; }
+html:root .ap-panel .ap-spin { width: 22px; height: 22px; box-sizing: border-box; border-radius: 50%; border: 3px solid color-mix(in srgb, var(--wz-accent, var(--violet-2)) 22%, transparent);
+  border-top-color: var(--wz-accent, var(--violet-2)); animation: ap-spin-2271 900ms linear infinite; }
+@keyframes ap-spin-2271 { to { transform: rotate(360deg); } }
 
 /* A bar tile tap paints its section in the same frame (wizard-ux issue 2336): a desk move made by the tap puts .tab-snap on
  * the device (app-desks.js snapMove), so the track, the Settings panel riding it, the scrim, the desk blur and the
