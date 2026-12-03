@@ -179,7 +179,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **AI chats pill bar**: Phone, desktop AI apps.
 - **Alerts as equal cards**: One open at a time; Done opens the next.
 - **App cards and widgets on Home**: Pin any app's card or widgets to Home.
-- **App rail on the left**: Desktop: app rail.
 - **Approved Hermes on update**: Agent engine follows.
 - **Archive and Snooze at the top**: In an open chat's top right.
 - **Archive stays archived**: Back on your send or an agent post.
@@ -235,6 +234,7 @@ Switches that are ordinary settings or views, not tester switches:
 - **Open the holding app**: Update banner opens it. Where: Settings › Try new features › Open the holding app.
 
 No longer switches (owners and old chats may still name them):
+- **App rail on the left**: on for everyone: desktop apps column on the left, hover for names.
 - **Lit phone bar**: on for everyone: bar names every slot, lit tab, no orb ring.
 - **App Store as a panel**: on for everyone.
 - **Links in Apps**: on for everyone: a phone chat link opens in Apps; Back returns to the chat.

@@ -120,7 +120,7 @@ test('desktop: a sidebar (open apps, All apps, the Archive / Working / Ready sec
   assert.equal(w.html.dataset.aadSide, 'open', 'open from 680 px up');
   assert.ok(w.html.attrs['data-settings-over'] === '', 'Settings opens over the page (a centred panel), never beside the chat');
   // the sidebar: wordmark · 🔍 · ◫; Apps grid (badged first, All apps last); the sections (round 5: Ready open)
-  assert.deepEqual(w.q('.aad-sh').children.filter(c => !c.hidden).map(c => c.className.split(' ').pop()), ['aad-ws', 'aad-find', 'aad-sswap', 'aad-tog'], 'round 7: the workspace switcher in place of the name; round 16: no ⌂ (Home = ✕, Esc, ⌥`)');
+  assert.deepEqual(w.q('.aad-sh').children.filter(c => !c.hidden).map(c => c.className.split(' ').pop()), ['aad-ws', 'aad-find', 'aad-tog'], 'round 7: the workspace switcher in place of the name; round 16: no ⌂ (Home = ✕, Esc, ⌥`)');
   assert.equal(w.q('.aad-homeb'), null, 'round 16: the left sidebar is the chats only'); assert.equal(w.q('.aad-pins'), null, 'round 16: no pinned row on the left');
   assert.equal(w.q('.aad-sh .aad-wsn').textContent, 'Miguel');
   assert.equal(w.q('.aad-sh .aad-wsd'), null, 'round 8: the name is text only (and a small chevron), no disc');
@@ -150,8 +150,9 @@ test('desktop: a sidebar (open apps, All apps, the Archive / Working / Ready sec
   assert.equal(w.html.dataset.vcSheet, undefined, 'a pick closes the picker');
   w.q('.aad-vall').dispatchEvent(new FakePointerEvent('click'));
   w.q('.vc-pick .vc-more').dispatchEvent(new FakePointerEvent('click')); assert.equal(w.st.opened.at(-1), 'app-store', 'Get more = the App Store as it is');
-  assert.equal(keys[1].down({ altKey: true, code: 'KeyR' }), true, 'round 21: ⌥R folds the apps column (the right one)');
-  assert.equal(w.html.dataset.aadTabs, 'rail'); keys[1].down({ altKey: true, code: 'KeyR' }); assert.equal(w.html.dataset.aadTabs, 'open');
+  // (the Apps column sits on the left, collapsed to its icons and slid out on hover: no fold, ⌥R is the view's and does nothing; wizard-ux issue 2237)
+  assert.equal(keys[1].down({ altKey: true, code: 'KeyR' }), true, 'round 21: ⌥R stays the view\'s');
+  assert.equal(w.html.dataset.aadTabs, 'open'); assert.equal(w.q('.aad-vtog'), null, 'no fold button');
   // (a row's menu is the shared row's own, right-click or hold: Chats' rowMenu, as on the phone; issue 1966)
   // fold to the rail with ◫ or Ctrl / ⌘ + Shift + S; kept on this device
   w.q('.aad-tog').dispatchEvent(new FakePointerEvent('click'));
@@ -848,7 +849,7 @@ test('round 5 + 7 desktop: no home button in the top row (round 7), the switcher
   assert.equal(w.qa('.aad-home').length, 0, 'round 7: the top row has no home button (Home = its tab, +, ⌥1)');
   assert.equal(w.qa('.aad-tname, .aad-viewall').length, 0, 'the name in the top row and View all are gone');
   assert.deepEqual(w.q('.aad-top').children.map(e => e.className), ['aad-ctop', 'aad-ptop'], 'round 15: no tab strip; the docked chat\'s title and the app panel\'s header');
-  assert.deepEqual(w.q('.aad-sh').children.map(e => e.className.split(' ').at(-1)), ['aad-ws', 'aad-find', 'aad-search', 'aad-cancel', 'aad-sswap', 'aad-tog'], 'round 7: the switcher is the sidebar header; round 16: no ⌂');
+  assert.deepEqual(w.q('.aad-sh').children.map(e => e.className.split(' ').at(-1)), ['aad-ws', 'aad-find', 'aad-search', 'aad-cancel', 'aad-tog'], 'round 7: the switcher is the sidebar header; round 16: no ⌂');
   assert.match(w.q('.aad-orbbtn').getAttribute('aria-label'), /drag up for a new chat to type in/);
   const css = read('web/layouts/ai-apps/desktop.css'), js = noComments(read('web/layouts/ai-apps/desktop.js'));
   assert.ok(!/\.aad-home\b|\btHome\b/.test(css + js) && !/aad-tname|aad-viewall/.test(css), 'and no styles or code left for them');
@@ -1095,7 +1096,7 @@ test('desktop ⌥ keys in the AI apps view (round 21): mnemonic letters, every k
   assert.equal(alt('KeyS'), true); assert.deepEqual(w.st.settings, [''], '⌥S Settings');
   const n0 = w.st.newChats; assert.equal(alt('KeyN'), true); assert.equal(w.st.newChats, n0 + 1, '⌥N a new chat');
   assert.equal(alt('KeyL'), true); assert.equal(H.aadSide, 'rail', '⌥L folds the sidebar'); alt('KeyL'); assert.equal(H.aadSide, 'open');
-  assert.equal(alt('KeyR'), true); assert.equal(H.aadTabs, 'rail', '⌥R folds the apps column'); alt('KeyR'); assert.equal(H.aadTabs, 'open');
+  assert.equal(alt('KeyR'), true); assert.equal(H.aadTabs, 'open', '⌥R: the Apps column on the left has no fold (wizard-ux issue 2237)');
   assert.equal(alt('KeyK'), true); assert.equal(w.q('.aad-find').hidden, true, '⌥K search: the field replaces 🔍');
   w.escape();
   assert.equal(alt('KeyT'), true); assert.ok(w.q('.aad-tidyx'), '⌥T Tidy up'); alt('KeyT'); assert.equal(w.q('.aad-tidyx'), null);
@@ -1408,9 +1409,9 @@ test('round 9 desktop: the sidebar resizable by drag (round 13: the only panel; 
   // limits: never past them, whatever the drag
   g('side').dispatchEvent(new FakePointerEvent('pointerdown', { clientX: 340, pointerId: 1 }));
   g('side').dispatchEvent(new FakePointerEvent('pointermove', { clientX: 1300 })); g('side').dispatchEvent(new FakePointerEvent('pointerup', {}));
-  // (wizard-ux issue 2243: no fixed ceiling; the main area beside it keeps 320 px: 1440 - the 200 px open-apps column - 320)
-  assert.equal(st.getPropertyValue('--aad-side-w'), '920px', 'at most what leaves the main area 320 px'); assert.equal(g('side').getAttribute('aria-valuenow'), '920'); assert.equal(g('side').getAttribute('aria-valuemax'), '920');
-  for (let i = 0; i < 50; i++) g('side').dispatchEvent(new FakePointerEvent('keydown', { key: 'ArrowLeft' }));
+  // (wizard-ux issue 2243: no fixed ceiling; the main area beside it keeps 320 px: 1440 - the 56 px Apps strip on the left (wizard-ux issue 2237) - 320)
+  assert.equal(st.getPropertyValue('--aad-side-w'), '1064px', 'at most what leaves the main area 320 px'); assert.equal(g('side').getAttribute('aria-valuenow'), '1064'); assert.equal(g('side').getAttribute('aria-valuemax'), '1064');
+  for (let i = 0; i < 60; i++) g('side').dispatchEvent(new FakePointerEvent('keydown', { key: 'ArrowLeft' }));
   assert.equal(store.widths.side, 220, 'at least 220');
   // a double click (or Enter) goes back to the default
   g('side').dispatchEvent(new FakePointerEvent('dblclick')); assert.equal(st.getPropertyValue('--aad-side-w'), '288px'); assert.equal('side' in store.widths, false);
@@ -1419,8 +1420,8 @@ test('round 9 desktop: the sidebar resizable by drag (round 13: the only panel; 
   const css = read('web/layouts/ai-apps/desktop.css');
   assert.ok(!css.includes('data-aad-apps') && !css.includes('.aad-apps'), 'round 10: no apps sidebar styles left');
   const on = (n, k, opts) => cascade(n, DESK_CSS, opts)[k]?.value ?? '';
-  assert.equal(on(w.html, '--aad-side'), 'var(--aad-side-w, 288px)', 'the open sidebar follows the dragged width (288 by default)');
-  w.html.dataset.aadTabs = 'rail'; assert.equal(on(w.html, '--aad-rs'), '52px', 'round 15: the open apps on the right fold to a 52 px rail');
+  // (with the Apps column on the left, wizard-ux issue 2237, the centring variable is the main area's start: the strip and the dragged sidebar)
+  assert.equal(on(w.html, '--aad-side'), 'var(--aad-pane-main-x)', 'the open sidebar follows the dragged width (288 by default)');
   assert.deepEqual([on(g('side'), 'position'), on(g('side'), 'cursor')], ['fixed', 'col-resize'], 'col-resize');
   assert.notEqual(on(g('side'), 'opacity', { pseudo: '::after' }), '.55');
   assert.equal(on(g('side'), 'opacity', { pseudo: '::after', states: [':hover'] }), '.55', 'a hairline on hover');
@@ -1753,9 +1754,8 @@ test('round 15 desktop: the open apps as vertical tabs on the right (1:1 with th
   assert.ok(w.st.newChats > g0 || w.st.gone.at(-1) === 1, 'the tab in front again: hidden, back Home');
   w.q('.aad-vtab[data-desk="6"] .aad-vtx').dispatchEvent(new FakePointerEvent('click')); assert.deepEqual(closed, [6], '✕ = the stock close of that desk');
   w.q('.aad-vtab[data-desk="3"]').dispatchEvent(new FakePointerEvent('auxclick', { button: 1 })); assert.deepEqual(closed, [6, 3], 'a middle click too');
-  // folds to a 52 px icon column, kept on this device
-  w.q('.aad-vtog').dispatchEvent(new FakePointerEvent('click')); assert.equal(w.html.dataset.aadTabs, 'rail'); assert.equal(store.tabsFolded, true);
-  w.q('.aad-vtog').dispatchEvent(new FakePointerEvent('click')); assert.equal(w.html.dataset.aadTabs, 'open');
+  // no fold button: the column on the left is collapsed to its icons and slides out on hover (wizard-ux issue 2237)
+  assert.equal(w.q('.aad-vtog'), null); assert.equal(w.html.dataset.aadTabs, 'open');
   // a desk the stock close refuses: the app's own close
   const appClosed = []; w.api.apps.close = id => appClosed.push(id); w.api.desks.close = d => { closed.push(d); return false; };
   w.q('.aad-vtab[data-desk="2"] .aad-vtx').dispatchEvent(new FakePointerEvent('click')); assert.deepEqual([closed.at(-1), appClosed], [2, ['maps']], '✕: the stock close of that desk, else the app\'s');
@@ -1763,12 +1763,12 @@ test('round 15 desktop: the open apps as vertical tabs on the right (1:1 with th
   const css = read('web/layouts/ai-apps/desktop.css');
   w.html.setAttribute('data-shell', 'desktop'); w.html.setAttribute('data-layout', 'ai-apps');
   const on = (n, k) => cascade(n, DESK_CSS)[k]?.value ?? '';
-  assert.equal(on(w.html, '--aad-rs'), 'var(--aad-tabs-px, 200px)', '200 px open');
-  w.html.dataset.aadTabs = 'rail'; assert.equal(on(w.html, '--aad-rs'), '52px', '52 px folded'); w.html.dataset.aadTabs = 'open';
-  assert.ok(!/transition:[^;]*\b(width|left|right|flex)\b/.test(css), 'no layout animation (transforms / colours only)');
+  assert.equal(on(w.html, '--aad-rs'), 'var(--aad-pane-main-right)', 'the column on the left (wizard-ux issue 2237): the centring variable follows the main area');
+  // (one exception: the Apps column on the left slides out over the content on hover, wizard-ux issue 2282; nothing beside it moves)
+  assert.ok(!/transition:[^;]*\b(width|left|right|flex)\b/.test(css.replace(/\n[^\n]*\.aad-vt \{ transition: width 160ms ease;[^\n]*/, '')), 'no layout animation (transforms / colours only)');
   assert.notEqual(on(w.q('.aad-orb'), 'visibility'), 'hidden');
   w.html.dataset.vcSheet = 'open'; assert.deepEqual([on(w.q('.aad-orb'), 'opacity'), on(w.q('.aad-orb'), 'visibility')], ['0', 'hidden'], 'the orb steps aside under the picker'); delete w.html.dataset.vcSheet;
-  // the panel docked left of the column, the Chats desk behind it never on its bare list (a new chat there, then the app back)
+  // the app panel, the Chats desk behind it never on its bare list (a new chat there, then the app back)
   const p = await panelDesk();
   const chats0 = p.w.st.newChats; p.go({ view: 'desk', desk: 4 });
   assert.equal(p.appDesk.dataset.aadRole, 'app'); assert.ok(p.w.st.newChats > chats0, 'the Chats desk behind the panel never shows its bare list: a new chat there');
@@ -1776,8 +1776,9 @@ test('round 15 desktop: the open apps as vertical tabs on the right (1:1 with th
   const ins = cascade(p.appDesk, DESK_CSS), pv = k => parseFloat(p.w.html.style.getPropertyValue('--aad-pane-' + k));
   const [top, right, bottom, left] = resolveVars(ins.inset?.value, { ...p.w.html.style }).split(' ').map(parseFloat);
   assert.deepEqual([ins['z-index']?.value, ins.inset?.important], ['3', true], 'the panel desk above the chat, placed whatever the shell says');
-  assert.deepEqual([top, bottom, right, left + pv('app-width')], [0, 0, pv('dock-width'), pv('dock-x')], 'the panel docked left of the column (its right edge on the column\'s left)');
-  assert.ok(pv('dock-width') === 200 && pv('app-width') > 0);
+  // (the Apps column sits on the left, collapsed to its 56 px strip: wizard-ux issue 2237; the panel at the right edge)
+  assert.deepEqual([top, bottom, right, left + pv('app-width')], [0, 0, 0, 1440], 'the panel at the window\'s right edge');
+  assert.ok(pv('dock-width') === 56 && pv('dock-x') === 0 && pv('app-width') > 0);
   assert.equal(on(p.w.html, '--aad-app-w'), 'var(--aad-pane-app-width)', 'the docked app width comes from the tested core geometry');
   p.w.html.dataset.aadChat = ''; assert.equal(on(p.w.html, '--aad-chat-w'), 'var(--aad-pane-chat-width)', 'and the docked chat width');
   // the stock close underneath: the layout API's desks.close is the shell's closeDesk for a whole desk index only
@@ -2373,7 +2374,7 @@ test('round 21: hold-⌥ chips per state: a keycap on each visible target, 1–9
   assert.equal(guides.length, 1); assert.deepEqual(guides[0][1], { only: true }, 'only the view\'s chips');
   const raw = () => guides[0][0](), chips = () => raw().map(c => `${c.key}@${String(c.el.className || '').split(' ').filter(x => x !== 'aad-ib' && x !== 'aad-ico')[0]}`);
   const open = chips();
-  for (const want of ['Space@aad-orbbtn', 'H@aad-wsn', 'O@aad-wsc', 'L@aad-tog', 'K@aad-find', 'N@aad-new', 'S@aad-set', 'R@aad-vtog', 'A@aad-vti', 'T@aad-tidy-i']) assert.ok(open.includes(want), `open: ${want} in ${open}`);
+  for (const want of ['Space@aad-orbbtn', 'H@aad-wsn', 'O@aad-wsc', 'L@aad-tog', 'K@aad-find', 'N@aad-new', 'S@aad-set', 'A@aad-vti', 'T@aad-tidy-i']) assert.ok(open.includes(want), `open: ${want} in ${open}`);
   const marked = raw().filter(c => c.el.dataset?.chopen);
   assert.ok(marked.length >= 1 && marked.every(c => ['↓', '↑'].includes(c.key) && c.at === 'inside-l'), 'the ↓ / ↑ keycaps sit inside the shared list\'s rows (issue 1966)');
   assert.ok(!open.some(c => /@aad-(rtog|rnew|rfind|rset)/.test(c)), 'the rail\'s twins are not shown while the sidebar is open');
@@ -2401,9 +2402,11 @@ test('round 21: hold-⌥ chips per state: a keycap on each visible target, 1–9
   assert.ok(w.html.dataset.aadFocus !== undefined, 'Home (focus)'); assert.equal(on(w.q('.aad-hback'), 'display'), 'grid', 'Home shows one quiet ◫ to come back');
   keys[1].down({ altKey: true, code: 'KeyH' }); w.run(); assert.equal(w.html.dataset.aadFocus, undefined); assert.notEqual(on(w.q('.aad-hback'), 'display'), 'grid', 'and only at Home');
   const badge = w.q('.aad-vtb'), chip = node('b', 'kh-chip', w.html.children[0]);
-  const op0 = on(badge, 'opacity');
+  // (the Apps column on the left shows its counts slid out, on hover: wizard-ux issue 2237)
+  const hov = (n, k) => cascade(n, DESK_CSS, { states: [':hover'] })[k]?.value ?? '';
+  const op0 = hov(badge, 'opacity');
   w.html.classList.add('key-hints-on');
-  assert.equal(on(badge, 'opacity'), '.35', 'count badges step back while ⌥ is held'); assert.notEqual(op0, '.35');
+  assert.equal(hov(badge, 'opacity'), '.35', 'count badges step back while ⌥ is held'); assert.notEqual(op0, '.35');
   assert.deepEqual([on(chip, 'background'), on(chip, 'border-bottom-width')], ['var(--aad-canvas)', '2px'], 'hints are keycaps (skin tokens), unlike the round amber count badges');
 });
 
@@ -2416,7 +2419,7 @@ test('round 20 item 1 / round 21: ⌥H Home folds both sides away, closes the ch
   assert.equal(before.side, 'open'); assert.equal(before.tabs, 'open');
   const writes = JSON.stringify(store);
   assert.equal(keys[1].down({ altKey: true, code: 'KeyH' }), true, '⌥H is the view\'s');
-  assert.equal(w.html.dataset.aadFocus, '', 'focus on'); assert.equal(w.html.dataset.aadSide, 'rail'); assert.equal(w.html.dataset.aadTabs, 'rail');
+  assert.equal(w.html.dataset.aadFocus, '', 'focus on'); assert.equal(w.html.dataset.aadSide, 'rail'); assert.equal(w.html.dataset.aadTabs, 'open', 'the Apps column keeps its strip (focus hides it: desktop.css)');
   assert.equal(JSON.stringify(store), writes, 'nothing stored: the stash is in memory only');
   w.escape();
   assert.equal(w.html.dataset.aadFocus, '', 'Esc leaves focus (and its stash) alone');
@@ -2428,14 +2431,16 @@ test('round 20 item 1 / round 21: ⌥H Home folds both sides away, closes the ch
   keys[1].down({ altKey: true, code: 'KeyH' }); keys[1].down({ altKey: true, code: 'KeyH' });
   assert.equal(w.html.dataset.aadSide, 'rail', 'exactly as it was: folded stays folded');
   // a side opened by hand at Home ends it (the rails back); ⌥H then hides everything again (a fresh stash)
-  keys[1].down({ altKey: true, code: 'KeyH' }); keys[1].down({ altKey: true, code: 'KeyR' });
+  keys[1].down({ altKey: true, code: 'KeyH' }); keys[1].down({ altKey: true, code: 'KeyL' });
   assert.equal(w.html.dataset.aadFocus, undefined, 'a side by hand ends it');
   keys[1].down({ altKey: true, code: 'KeyH' }); assert.equal(w.html.dataset.aadFocus, '', '⌥H after that: Home again, not a stale restore');
   w.q('.aad-hback').dispatchEvent(new FakePointerEvent('click')); assert.equal(w.html.dataset.aadFocus, undefined, 'the ◫ at the top left comes back too');
   // Focus hides the side columns (desktop.css on <html>)
   w.html.setAttribute('data-shell', 'desktop'); w.html.setAttribute('data-layout', 'ai-apps');
   const v = k => cascade(w.html, DESK_CSS)[k]?.value ?? '';
-  keys[1].down({ altKey: true, code: 'KeyH' }); assert.deepEqual([v('--aad-side'), v('--aad-rs')], ['0px', '0px'], 'focus: no sidebar, no apps column');
+  // (with the Apps column on the left, wizard-ux issue 2237, both follow the main area, which is the whole window in focus)
+  keys[1].down({ altKey: true, code: 'KeyH' }); assert.deepEqual([v('--aad-side'), v('--aad-rs')], ['var(--aad-pane-main-x)', 'var(--aad-pane-main-right)'], 'focus: no sidebar, no apps column');
+  assert.deepEqual([w.html.style.getPropertyValue('--aad-pane-main-x'), w.html.style.getPropertyValue('--aad-pane-main-right')], ['0px', '0px'], 'focus: the main area is the whole window');
   keys[1].down({ altKey: true, code: 'KeyH' }); assert.notEqual(v('--aad-side'), '0px');
   // the stash, run on a page with an app in front and a chat docked beside it (wizard-ux issue 1674): ⌥H puts back the
   // chat, the app, wide and the widths; while hidden, the route still naming the app never takes it back as the panel
@@ -3387,11 +3392,12 @@ test('desktop one app at a time: 1440 unchanged; 900 the bottom app bar, Chats f
     return { w, chat, app, d };
   };
   try {
-    // 1440: today's layout (the Apps column at the right, the chat docked beside the app, no bar)
+    // 1440 (AI chats beside the app, deskWorld): the Apps column on the left with AI chats its top item, the chat docked
+    // beside the app, no bar (wizard-ux issue 2237)
     const wide = await run(1440);
     assert.equal(wide.app.one, undefined); assert.equal(wide.app.chat, 'on', '1440: the chat docked beside the app, as before');
-    assert.notEqual(wide.app.tabs, 'bar'); assert.equal(wide.app.edge, 'end', '1440: the Apps column at the right');
-    assert.equal(wide.w.q('.aad-vone').hidden, true, '1440: no Chats item in the column');
+    assert.notEqual(wide.app.tabs, 'bar'); assert.equal(wide.app.edge, 'start', '1440: the Apps column on the left');
+    assert.equal(wide.w.q('.aad-vone').hidden, false, '1440: AI chats at the top of the column');
     // 900: one app, the bottom app bar with Chats first
     const n = await run(900), { w } = n;
     assert.equal(n.app.one, 'app'); assert.equal(n.app.side, 'none', 'no sidebar beside the app'); assert.equal(n.app.chat, undefined, 'no chat docked beside it');

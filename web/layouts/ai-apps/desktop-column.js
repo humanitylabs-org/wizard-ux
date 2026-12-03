@@ -16,14 +16,12 @@ export function columnPart({ api, desks, doc, el, feedBox, icon, shade, side, to
   /* ---------- the apps, all in one place on the right (round 15: Arc / Chrome's vertical tabs; round 16: one place) ----------
    * The pinned apps on top, every one of them, open or not, no ✕ (they never auto-close; a click on one not open
    * opens it), a hairline, then the other open apps (one per desk, Home's own Chats desk aside), badged first, then
-   * desk order, each with its ✕; All apps last (⌥T). A click shows the app as the panel docked left of the column; the
-   * tab in front again (or Esc) hides it; ✕ closes the desk (the stock close). Folds to a 52 px icon column (kept),
-   * resizable. At its foot: Tidy (auto-close apps not used for a while: Off · 12 h · 24 h · 1 week). */
+   * desk order, each with its ✕; All apps last (⌥T). A click shows the app in the main area (the Apps column sits on the
+   * left, collapsed to its icons, slid out on hover: wizard-ux issue 2237); ✕ closes the desk (the stock close). At its foot: Tidy (auto-close apps not used for a while: Off · 12 h · 24 h · 1 week). */
   const vt = el('nav', 'aad-vt', { 'aria-label': 'Apps' });
   const vtHead = el('div', 'aad-vth');
-  const vtTog = el('button', 'aad-ib aad-vtog', { type: 'button', 'aria-controls': 'aad-vt' }); vtTog.append(icon('side'));
   const vtTitle = el('span', 'aad-vtt', { text: 'Apps' });
-  vtHead.append(vtTitle, vtTog);
+  vtHead.append(vtTitle);
   const vtList = el('div', 'aad-vtl', { role: 'tablist', 'aria-orientation': 'vertical', 'aria-label': 'Apps' });
   const vtFoot = el('div', 'aad-vtf');
   // All apps: the list's last row, kept in view under it (the grid as a sheet, ⌥T)
@@ -85,5 +83,5 @@ export function columnPart({ api, desks, doc, el, feedBox, icon, shade, side, to
   const chrome = viewChrome(api, { openIds: () => desks().map(d => d.id), orb: orbSpot });
   const near = (a, b) => a === b || (!!a && !!b && Math.abs(a.x - b.x) < .5 && Math.abs(a.y - b.y) < .5 && Math.abs(a.d - b.d) < .5);
   const orbAt = { done: false, slot: null, home: null };   // where placeOrb last put the orb (round 11)
-  return { chrome, cv, fb, hBack, hMid, near, orbAt, orbBox, orbBtn, paintOrbIdentity, pLoad, pLoadT, scene, tidyBtn, tidyW, toast, toastU, toastW, vChats, vChatsN, vOne, vtAll, vtFoot, vtList, vtTog };
+  return { chrome, cv, fb, hBack, hMid, near, orbAt, orbBox, orbBtn, paintOrbIdentity, pLoad, pLoadT, scene, tidyBtn, tidyW, toast, toastU, toastW, vChats, vChatsN, vOne, vtAll, vtFoot, vtList };
 }

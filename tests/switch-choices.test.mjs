@@ -57,7 +57,6 @@ const LAYERED = {
   'wizard/ai-chats + wizard/phone-chat-bar': 'the phone chat bar fits the AI chats header on one line',
   'wizard/phone-chat-bar + wizard/twin-chats': 'twin chats draws the AI chats header the phone bar fits',
   'wizard/ai-chats + wizard/twin-chats': 'twin chats builds on the AI chats header',
-  'wizard/app-rail + wizard/desktop-dials': 'the rail and the dock dial share the stage edge',
 };
 const sameChoice = p => { const [a, b] = p.split(' + '); const g = manifest(a).choice; return !!g && g === manifest(b).choice; };
 

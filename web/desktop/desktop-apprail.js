@@ -1,8 +1,8 @@
 /* Wizard UX desktop shell › the Apps column on the left, one app at a time, and its split view (wizard-ux issues 2237,
- * 2257, 2265, 2282, 2293 and 2297, switch wizard/app-rail, off by default).
- * While it is on (html[data-app-rail], set by core/experience.js) the AI apps view keeps its own Apps column exactly as
- * it is (the same heading, icons, names, favourites, order, pin/unpin, reorder, Add an app and Tidy) and places it on
- * the left edge, collapsed to its icon strip until hovered (layouts/ai-apps/desktop-panes.js, the switch's tweak.css).
+ * 2257, 2265, 2282, 2293 and 2297; on for everyone, was the switch wizard/app-rail).
+ * The AI apps view keeps its own Apps column exactly as it is (the same heading, icons, names, favourites, order,
+ * pin/unpin, reorder, Add an app and Tidy) and places it on the left edge, collapsed to its icon strip until hovered
+ * (layouts/ai-apps/desktop-panes.js, layouts/ai-apps/desktop.css).
  * James, 1 Dec 2026 (issue 2297): "We make chats just another icon in the list ... App switcher. Opens one at a time ...
  * I guess it's just right click and add to right split." So in a wide window the view shows one thing at a time
  * (layouts/ai-apps/desktop.js railOne: its own one-app layout, AI chats the column's top item) and a click in the column
@@ -15,16 +15,15 @@
  *     that isn't locked.
  * A side is an app or AI chats. Two apps: the view's app panel on the left and its second-app slot (core/pane-layout.js
  * app2) on the right. AI chats and an app: the view's own chats-plus-app layout, the chats on their side
- * (html[data-app-rail-chats]). Desks has no Apps column to move: the switch changes nothing there. Reads the desks only
- * through window.__wux (desktop/desktop-boot.js) and the panes through WizCore.panes. With the switch off nothing here
- * draws or listens to anything that changes the desktop. */
+ * (html[data-app-rail-chats]). Desks has no Apps column to move: nothing here runs there. Reads the desks only
+ * through window.__wux (desktop/desktop-boot.js) and the panes through WizCore.panes. */
 (() => {
   'use strict';
-  const SWITCH = 'wizard/app-rail', KEY = 'wos.app-rail.state.v1', CHATS = 'wizard';
+  const KEY = 'wos.app-rail.state.v1', CHATS = 'wizard';
   const doc = document, root = doc.documentElement;
   const X = () => window.__wux || null;
-  // on: the switch, the desktop shell, and the AI apps view (the one view with an Apps column)
-  const on = () => { try { return root.dataset.shell === 'desktop' && 'appRail' in root.dataset && root.dataset.layout === 'ai-apps' && (root.dataset.tweaks || '').split(' ').includes(SWITCH) && !!X()?.arrange; } catch (_) { return false; } };
+  // on: the desktop shell and the AI apps view (the one view with an Apps column)
+  const on = () => { try { return root.dataset.shell === 'desktop' && root.dataset.layout === 'ai-apps' && !!X()?.arrange; } catch (_) { return false; } };
   const read = () => { try { const v = JSON.parse(localStorage.getItem(KEY) || 'null'); return v && typeof v === 'object' ? v : {}; } catch (_) { return {}; } };
   const write = v => { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (_) {} };
   let state = read();   // { alock: 'left' | 'right' | null, alast: 'left' | 'right', aad2: a split was made here, chats: AI chats' side of a split, tip: true once shown }
@@ -47,7 +46,7 @@
    *   - two apps: the view's app panel on the left and its second app (WizCore.panes app2) on the right (their
    *     placements carry data-aad-role app / app2);
    *   - AI chats and an app: the view's own chats-plus-app layout, the chats on their side (html[data-app-rail-chats]
-   *     left | right) and the app as its panel; AI chats locked on the left is the layout as it was before the switch.
+   *     left | right) and the app as its panel; AI chats locked on the left is the chats-plus-app layout of before.
    * The lock and the side last used are this module's own. */
   const P = () => window.WizCore?.panes || null;
   const roleNode = role => doc.querySelector(`#stage > .wsp[data-aad-role="${role}"]`);
@@ -197,7 +196,7 @@
   }
   function unmount() {
     for (const b of doc.querySelectorAll('[data-rail-lock], [data-rail-close]')) b.remove();
-    // a split made here goes with the switch (the view keeps one app panel, as before)
+    // a split made here goes when the AI apps view does (another view keeps one app panel)
     if (state.aad2) setSecond(null);
     if (state.alock) keep({ alock: null });
     if ('appRailChats' in root.dataset) { delete root.dataset.appRailChats; keep({ chats: null }); relayout(); }
@@ -206,7 +205,7 @@
   /* ---------- menus ---------- */
   // The split-view entries the Apps column's own right-click menu adds for id, an app or AI chats
   // (layouts/ai-apps/desktop-appmenu.js openAppMenu), as { key, label, icon, run }: Open in split view whenever id is
-  // not what shows; in a split, Open on left / right and the locks. None while the switch is off.
+  // not what shows; in a split, Open on left / right and the locks. None outside the AI apps view.
   // (the narrower window's one-app layout, where the column is the bottom app bar, shows no split: none there)
   const oneApp = barNow;
   function columnActs(id) {
@@ -290,7 +289,7 @@
   }
   doc.addEventListener('pointerdown', e => { if (e.target.closest?.('.aad-vt')) heldSide(); }, true);
   let watch = 0;
-  /* The column slides out over the chats on hover (wizard-ux issue 2282, web/tweaks/wizard/app-rail/tweak.css). In a
+  /* The column slides out over the chats on hover (wizard-ux issue 2282, layouts/ai-apps/desktop.css). In a
    * skin whose column is see-through (Obsidian light) it would show the chats through it: it keeps the colour it has
    * over the page's own background instead, as one solid colour (--ar-panel). An opaque column needs nothing. */
   const colourOf = c => { const m = String(c).match(/^rgba?\(([^)]+)\)$/) || String(c).match(/^color\(srgb ([^)]+)\)$/); if (!m) return null;
@@ -321,14 +320,14 @@
   function wire() {
     if (on() && !unsub && window.WizDesktop?.host?.onChange) unsub = window.WizDesktop.host.onChange(soon);
     if (on() && !watch) watch = setInterval(heldSide, 400); else if (!on() && watch) { clearInterval(watch); watch = 0; }
-    // the AI apps view lays its panes out again when the switch comes or goes (its Apps column changes edge)
+    // the AI apps view lays its panes out again when it comes or goes
     const sig = `${on()}|${root.dataset.layout || ''}`;
     if (sig !== laid) { const first = !laid; laid = sig; if (!first && root.dataset.layout === 'ai-apps') setTimeout(() => dispatchEvent(new Event('resize')), 0); }
     // (AI chats was a side of the split before a reload: it is again, once the view shows the app beside it)
     if (on() && !restored) { restored = true; if (['left', 'right'].includes(state.chats) && !chatsSide()) { root.dataset.appRailChats = state.chats; settling = Date.now() + 5000; relayout(); } }
     under(); soon();
   }
-  new MutationObserver(wire).observe(root, { attributes: true, attributeFilter: ['data-tweaks', 'data-app-rail', 'data-shell', 'data-layout', 'data-skin'] });
+  new MutationObserver(wire).observe(root, { attributes: true, attributeFilter: ['data-shell', 'data-layout', 'data-skin'] });
   try { window.WizCore?.panes?.subscribe?.(soon); } catch (_) {}
   addEventListener('wizard:apps', soon);
   addEventListener('wos:tweak-choice', soon);

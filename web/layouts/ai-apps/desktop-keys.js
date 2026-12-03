@@ -8,7 +8,7 @@
  * same modules. The body below keeps desktop.js's indentation so `git log -L` and patches port over. */
 import { railActive, readyStep, sharedIds, sharedList } from './parts.js';
 import { CHATS } from '../apps/chrome.js';
-export function keysPart({ aadVars, allOpenNow, anim, api, appKeyOf, applySizes, appName, behindThread, chanTitle, chatAction, chatParts, chatWindows, closeAll, closeChat, closeDesk, closeTidy, closeWs, cTop, curChat, cX, deskOfNode, desks, doc, DRAFT, el, FEED, feedBack, feedGone, feedOn, feedTitle, findBtn, focusIn, focusLeave, focusOut, FRAME_KEYS, goApp, grip, hBack, hidePanel, hMid, homeComposer, host, isAppKey, KEY_LIKE, khMarks, linkBack, listBack, macHoles, mainChats, MODE_KEYS, MODE_LABELS, modeBars, narrow, newBtn, NOTE, noteOn, noteTitle, one, oneBack, oneSplit, openAll, openTidy, openWs, orbBtn, paintAgents, paintBack, paintHome, paintList, paintOneChats, paintOrbIdentity, paintRail, paintSplit, paintVt, paintWs, paneFrame, panes, pIcon, plus, pX, railMode, readSessions, readyIds, readyOrder, retileSoon, rFind, rList, rNew, root, rSet, rTog, setBtn, setSearch, setSize, settings, side, sizes, stepReady, swapped, swapSides, syncOrb, syncSide, talkFromOrb, tidyBtn, titleOf, togBtn, toggleSide, toggleTabs, top, tt, typing, unpeek, vtAll, vtList, vtTog, windowMode, wsBtn, wsName }) {
+export function keysPart({ aadVars, allOpenNow, anim, api, appKeyOf, applySizes, appName, behindThread, chanTitle, chatAction, chatParts, chatWindows, closeAll, closeChat, closeDesk, closeTidy, closeWs, cTop, curChat, cX, deskOfNode, desks, doc, DRAFT, el, FEED, feedBack, feedGone, feedOn, feedTitle, findBtn, focusIn, focusLeave, focusOut, FRAME_KEYS, goApp, grip, hBack, hidePanel, hMid, homeComposer, host, isAppKey, KEY_LIKE, khMarks, linkBack, listBack, macHoles, mainChats, MODE_KEYS, MODE_LABELS, modeBars, narrow, newBtn, NOTE, noteOn, noteTitle, one, oneBack, oneSplit, openAll, openTidy, openWs, orbBtn, paintAgents, paintBack, paintHome, paintList, paintOneChats, paintOrbIdentity, paintRail, paintSplit, paintVt, paintWs, paneFrame, panes, pIcon, plus, pX, railMode, readSessions, readyIds, readyOrder, retileSoon, rFind, rList, rNew, root, rSet, rTog, setBtn, setSearch, setSize, settings, side, sizes, stepReady, swapped, syncOrb, syncSide, talkFromOrb, tidyBtn, titleOf, togBtn, toggleSide, top, tt, typing, unpeek, vtAll, vtList, windowMode, wsBtn, wsName }) {
   const closeSettings = () => host?.settings.close();
   // (inside the Chats desk, which can carry [hidden] while the view shows it: on screen = it has a box)
   const onScreen = n => !!n && typeof n.getClientRects === 'function' && n.getClientRects().length > 0 && n.getBoundingClientRect().width > 0;
@@ -34,7 +34,6 @@ export function keysPart({ aadVars, allOpenNow, anim, api, appKeyOf, applySizes,
     // The snooze sheet keeps ⌥Z to close; Someday is an explicit button, never an arrow shortcut.
     if (snoozeOpen()) return code === 'KeyZ' && !sh ? once(() => doc.querySelector('.boom-sheet [data-boom-close]')?.click?.()) : KEY_LIKE.test(code);
     if (sh && MODE_KEYS[code]) return once(() => windowMode(MODE_KEYS[code]));
-    if (sh && code === 'KeyL' && !one()) return once(swapSides);   // swap sides (wizard-ux issue 1526)
     // voice: the shell's own keys (⌥D into the open chat's box, ⌥V a new voice chat, ⌥C a command); ⌥Space = the orb
     if (code === 'KeyV' || code === 'KeyC' || code === 'KeyD') return false;
     // a word with an accent while typing (⌥E é, ⌥U ü, ⌥I î on a Mac) and ⌥← / ⌥→ word jumps stay the field's
@@ -50,9 +49,10 @@ export function keysPart({ aadVars, allOpenNow, anim, api, appKeyOf, applySizes,
     if (code === 'KeyS' && !sh) return once(settings);
     if (code === 'KeyN' && !sh) return once(plus);
     if (code === 'KeyK' && !sh) return once(() => setSearch(true));
-    // ⌥L / ⌥R fold the left / right side: with the sides swapped (wizard-ux issue 1526) the apps are left, the chats right
-    if (code === 'KeyL' && !sh) return once(swapped() ? toggleTabs : toggleSide);
-    if (code === 'KeyR' && !sh) return once(swapped() ? toggleSide : toggleTabs);
+    // ⌥L / ⌥R fold the chats sidebar on its side (left, or right with the sides swapped, wizard-ux issue 1526); the Apps
+    // column on the left has no fold (wizard-ux issue 2293: hover slides it out), so the other key does nothing
+    if (code === 'KeyL' && !sh) return once(swapped() ? () => {} : toggleSide);
+    if (code === 'KeyR' && !sh) return once(swapped() ? toggleSide : () => {});
     // ⌥O opens what the header name opens: the shared switcher with two or more Wizards (saved ones too), else this list
     if (code === 'KeyO' && !sh) return once(() => { if (aadVars.wsPop) { closeWs(); return; } if (root.dataset.aadSide === 'rail' && !narrow()) toggleSide(); const W = globalThis.WizWorkspaces; if (W?.visible && W.openMenu) { W.openMenu(wsBtn); return; } openWs(); });
     if (code === 'KeyT' && !sh) return once(openTidy);
@@ -147,13 +147,11 @@ export function keysPart({ aadVars, allOpenNow, anim, api, appKeyOf, applySizes,
       // (beside the rail word, never over its count; both on one word: ↑ over ↓)
       if (n1) put(n1, '↓', p1 === n1 ? 'right-dn' : 'right'); if (p1) put(p1, '↑', p1 === n1 ? 'right-up' : 'right');
     }
-    put(vtTog, swapped() ? 'L' : 'R');
     const rows = vtRows(), i = rows.findIndex(b => b.classList.contains('is-on')), tile = b => b.querySelector('.aad-tile') || b;
     rows.forEach((b, k) => { if (k < 10) put(tile(b), String((k + 1) % 10)); });
     if (rows.length > 1) {
       const nb = rows[i < 0 ? 0 : (i + 1) % rows.length], pb = rows[i < 0 ? rows.length - 1 : (i - 1 + rows.length) % rows.length];
-      const at = root.dataset.aadTabs === 'rail' ? 'bl' : 'tr';   // (folded: under the icon, clear of its count badge)
-      put(tile(nb), ']', at); if (pb !== nb) put(tile(pb), '[', at);
+      put(tile(nb), ']', 'tr'); if (pb !== nb) put(tile(pb), '[', 'tr');
     }
     put(vtAll.querySelector('.aad-vti') || vtAll, 'A'); put(tidyBtn.querySelector('.aad-tidy-i') || tidyBtn, 'T');
     // ⌥P on the icon of what played last: on its bars while they play, else on the icon itself

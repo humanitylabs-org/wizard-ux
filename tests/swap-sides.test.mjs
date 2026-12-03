@@ -2,7 +2,8 @@
 // goes to the right and the open-apps column to the left, kept per device in the pane model (side 'end', dock edge
 // 'start'). Runs the real pane geometry, the real AI apps desktop view (tests/fixtures/ai-apps-world.mjs) with its key
 // handler, and the real desktop.css (which now holds the mirrored rules) through the small cascade. Browser proof:
-// tests/qa-desktop-swap-sides.cjs.
+// tests/qa-app-rail.cjs (AI chats on the right of a split). With the Apps column always on the left (wizard-ux issue 2237)
+// the chats sidebar's side is the side AI chats takes in a split; Swap sides' own button and ⌥⇧L are gone.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
@@ -31,8 +32,9 @@ test('geometry: side end + dock edge start is the usual layout mirrored, in ever
 });
 
 // The real AI apps desktop view with a docked chat; `saved` a pane model saved earlier.
-async function desk({ saved = null } = {}) {
+async function desk({ saved = null, chats = 'left' } = {}) {
   const d = deskWorld(), { w, keys } = d;
+  w.html.dataset.appRailChats = chats;   // (desktop/desktop-apprail.js: AI chats' side of the split)
   if (saved) globalThis.WizCore.panes.set(saved);
   const stage = new El('div'); stage.id = 'stage'; const chatDesk = new El('div'); chatDesk.className = 'wsp'; const dchats = new El('div'); dchats.className = 'dchats';
   chatDesk.append(dchats); stage.append(chatDesk); w.html.children[0].append(stage);
@@ -63,28 +65,23 @@ test('a saved on/off for the removed switch is cleared from the device and never
   assert.ok(!window.WosExperience.state.tweaks.some(t => t.id === ID), 'not offered as a switch');
 });
 
-test('a swap saved on this device is read for everyone (no switch needed)', async () => {
+test('a swap saved on this device moves nothing: the chats sidebar is on the side AI chats takes; no Swap button', async () => {
   const d = await desk({ saved: { side: 'end', dock: { edge: 'start' } } });
-  assert.equal(d.btn()?.hidden, false, 'the Swap button is in the header');
-  assert.equal(d.w.html.dataset.aadPaneSide, 'end', 'the chats sidebar is on the right'); assert.equal(d.w.html.dataset.aadDockEdge, 'start');
-  assert.equal(d.css('.aad-side', 'left'), 'auto'); assert.equal(d.css('html', '--aad-side'), 'var(--aad-pane-main-x)');
+  assert.equal(d.btn(), null, 'no Swap button in the header');
+  assert.equal(d.w.html.dataset.aadPaneSide, 'start', 'AI chats on the left: the chats sidebar on the left'); assert.equal(d.w.html.dataset.aadDockEdge, 'start', 'the Apps column on the left');
+  assert.equal(d.key('KeyL', true), true, '⌥⇧L stays the view\'s'); assert.equal(d.w.html.dataset.aadPaneSide, 'start', 'and swaps nothing');
 });
 
-test('the header button and ⌥⇧L swap the sides and back, saved on this device; the rest mirrors', async () => {
-  const d = await desk();
-  const b = d.btn();
-  assert.equal(b.hidden, false); assert.equal(b.getAttribute('aria-label'), 'Move the chats to the right (⌥⇧L)'); assert.equal(b.getAttribute('aria-pressed'), 'false');
-  assert.equal(b.parentNode, d.w.q('.aad-sh'), "in the chats sidebar's header"); assert.equal(b.parentNode.children.indexOf(b) + 1, b.parentNode.children.indexOf(d.w.q('.aad-sh .aad-tog')), 'right before ◫');
-  b.dispatchEvent(new FakePointerEvent('click'));
-  assert.deepEqual([d.panes.get().side, d.panes.get().dock.edge], ['end', 'start'], 'kept in the pane model (this device)');
-  assert.equal(d.w.html.dataset.aadPaneSide, 'end'); assert.equal(d.w.html.dataset.aadDockEdge, 'start');
-  assert.equal(b.getAttribute('aria-label'), 'Move the chats to the left (⌥⇧L)'); assert.equal(b.getAttribute('aria-pressed'), 'true');
-  // the keys follow the sides: ⌥L folds the left (the apps), ⌥R the right (the chats); their titles say so
-  assert.equal(d.w.q('.aad-sh .aad-tog').title, 'Close sidebar (⌥R)'); assert.match(d.w.q('.aad-vtog').title, /\(⌥L\)$/);
-  d.key('KeyL'); assert.equal(d.w.html.dataset.aadTabs, 'rail', '⌥L folds the Apps column on the left'); assert.equal(d.w.html.dataset.aadSide, 'open');
+test('AI chats on the right of a split: the layout mirrors, the Apps column stays left; the keys follow the sides', async () => {
+  const d = await desk({ chats: 'right' });
+  assert.equal(d.btn(), null);
+  assert.equal(d.w.html.dataset.aadPaneSide, 'end', 'the chats sidebar on the right'); assert.equal(d.w.html.dataset.aadDockEdge, 'start');
+  // the keys follow the sides: ⌥R folds the chats on the right; ⌥L (the Apps column, which has no fold) does nothing
+  assert.equal(d.w.q('.aad-sh .aad-tog').title, 'Close sidebar (⌥R)'); assert.equal(d.w.q('.aad-vtog'), null);
+  d.key('KeyL'); assert.equal(d.w.html.dataset.aadTabs, 'open', '⌥L: the Apps column has no fold'); assert.equal(d.w.html.dataset.aadSide, 'open');
   d.key('KeyR'); assert.equal(d.w.html.dataset.aadSide, 'rail', '⌥R folds the chats on the right');
   assert.equal(d.w.q('.aad-rtog').title, 'Open sidebar (⌥R)');
-  d.key('KeyR'); d.key('KeyL');
+  d.key('KeyR');
   // the CSS: the main area's insets are the Apps column (left) and the chats (right); the sidebar hangs from the right
   assert.equal(d.css('html', '--aad-side'), 'var(--aad-pane-main-x)'); assert.equal(d.css('html', '--aad-rs'), 'var(--aad-pane-main-right)');
   assert.equal(d.css('.aad-side', 'left'), 'auto'); assert.equal(d.css('.aad-side', 'right'), 'var(--aad-pane-side-right)');
@@ -93,13 +90,10 @@ test('the header button and ⌥⇧L swap the sides and back, saved on this devic
   d.w.html.setAttribute('data-native-chrome', 'mac');
   assert.equal(d.css('.aad-vth', 'margin-top'), 'var(--aad-mac-top)'); assert.equal(d.css('.aad-sh', 'margin-top'), '0');
   d.w.html.removeAttribute('data-native-chrome');
-  // a fresh view on the same device starts swapped
-  assert.equal(d.panes.get().side, 'end');
-  // ⌥⇧L swaps back
-  assert.equal(d.key('KeyL', true), true);
-  assert.deepEqual([d.panes.get().side, d.panes.get().dock.edge], ['start', 'end']); assert.equal(d.w.html.dataset.aadPaneSide, 'start');
-  assert.equal(d.w.q('.aad-sh .aad-tog').title, 'Close sidebar (⌥L)');
-  assert.equal(d.css('.aad-side', 'left'), 'var(--aad-pane-side-x)', 'back on the usual side, the mirrored rules step out');
+  // AI chats back on the left: the usual side, the mirrored rules step out
+  const l = await desk({ chats: 'left' });
+  assert.equal(l.w.html.dataset.aadPaneSide, 'start'); assert.equal(l.w.q('.aad-sh .aad-tog').title, 'Close sidebar (⌥L)');
+  assert.equal(l.css('.aad-side', 'left'), 'var(--aad-pane-side-x)', 'back on the usual side, the mirrored rules step out');
 });
 
 test('with the sides swapped, the app panel meets the Apps column and the chat the chats sidebar (app-panel-left, wizard-os#639, removed)', () => {

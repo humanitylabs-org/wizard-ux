@@ -30,7 +30,7 @@ test('switch off: from 1100 px the side panels as today; below 1100 px the app b
     try {
       assert.equal(d.ds().one, undefined, width + ': no one-app layout');
       assert.notEqual(d.ds().tabs, 'bar', width + ': the Apps column');
-      assert.equal(d.ds().edge, 'end', width + ': at the right edge');
+      assert.equal(d.ds().edge, 'start', width + ': on the left edge (wizard-ux issue 2237)');
     } finally { d.restore(); }
   }
   const n = await desk({ width: 900 });
@@ -57,6 +57,6 @@ test('flipping the switch lays the window out again at once, both ways', async (
     d.w.html.setAttribute('data-tweaks', ID); d.fire('wos:experience');
     assert.equal(d.ds().tabs, 'bar', 'on: the app bar'); assert.equal(d.ds().one, 'chats'); assert.equal(d.ds().edge, 'bottom');
     d.w.html.setAttribute('data-tweaks', ''); d.fire('wos:experience');
-    assert.notEqual(d.ds().tabs, 'bar', 'off: the Apps column again'); assert.equal(d.ds().one, undefined); assert.equal(d.ds().edge, 'end');
+    assert.notEqual(d.ds().tabs, 'bar', 'off: the Apps column again'); assert.equal(d.ds().one, undefined); assert.equal(d.ds().edge, 'start');
   } finally { d.restore(); }
 });
