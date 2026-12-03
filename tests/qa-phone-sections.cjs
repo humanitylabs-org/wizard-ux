@@ -141,7 +141,7 @@ const measure = page => page.evaluate(() => {
           await tap('apps'); steps.selector = await state(page); steps.selector.panel = await panelOpen(); await shot('selector');
           assert.ok(steps.selector.panel, 'first Apps tap opens the Favorites panel'); assert.equal(steps.selector.sheet, null, 'not the old Apps sheet');
           steps.selectorParts = await page.evaluate(() => ({ groups: [...document.querySelectorAll('#appsPanel .ap-ht')].map(h => h.textContent.trim()), search: !!document.querySelector('#appsPanel [data-apq]')?.getClientRects().length }));
-          assert.deepEqual(steps.selectorParts.groups, ['Favorites', 'Recent'], 'Favorites then Recent'); assert.ok(steps.selectorParts.search, 'the search field');
+          assert.deepEqual(steps.selectorParts.groups, ['Pinned', 'Recent'], 'Pinned then Recent'); assert.ok(steps.selectorParts.search, 'the search field');
           // 6) Picking an app: it fills Apps and the tile wears its name.
           await pick('notes'); await mark(); steps.notes = await state(page); await shot('notes');
           assert.equal(steps.notes.cur, 'apps'); assert.equal(steps.notes.front, 'notes'); assert.equal(steps.notes.sheet, null);
