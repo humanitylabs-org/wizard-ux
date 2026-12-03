@@ -141,3 +141,27 @@ html:root:not([data-shell="desktop"]) #chatsSwitch .cs-apn {
 html:root:not([data-shell="desktop"]) #chatsSwitch .cs-apdot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--amber); }
 /* The tile whose menu is open: lit like the tile in front (its .on look), and room above it for a pointer. */
 html:root:not([data-shell="desktop"]) #dock .sec-tile.sec-menu { z-index: 1; }
+/* Menu points at its slot (wizard-ux issue 2272, on for everyone since the switch wizard/menu-pointer went; Robert and
+ * James, 30 Nov 2026: "a little chat bubble point to the icon that it came from"). The phone only. A slot's open menu
+ * (.ap-panel: the Apps menu of the Messenger and Apps slots, and the Chats menu #chatsSwitch.cs-ap) carries data-ptr and
+ * --menu-ptr-x, the slot icon's centre from its left edge (core/phone-bar.js point()). A 12 px triangle hangs from its
+ * bottom edge there, in the panel's own fill and border (--wz-* tokens, so a live skin change repaints it), opaque:
+ * ::after is the fill, laid over the panel's bottom border so menu and pointer are one shape with no seam; ::before,
+ * just under the border, is the pointer's own 1 px edge. The panel keeps its place; only its clipping moves to its
+ * scrolling body (the rounded corners stay clean) so the pointer can stand outside the box. */
+html:root:not([data-shell="desktop"]) .ap-panel[data-ptr] { overflow: visible; }
+html:root:not([data-shell="desktop"]) .ap-panel[data-ptr] > .ap-body { border-radius: 0 0 17px 17px; }
+html:root:not([data-shell="desktop"]) .ap-panel[data-ptr] > .ap-body:first-child { border-radius: 17px; }
+html:root:not([data-shell="desktop"]) .ap-panel[data-ptr]::before,
+html:root:not([data-shell="desktop"]) .ap-panel[data-ptr]::after {
+  content: ""; position: absolute; pointer-events: none; top: 100%;
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+html:root:not([data-shell="desktop"]) .ap-panel[data-ptr]::before {
+  left: calc(var(--menu-ptr-x, 50%) - 5.6px); width: 11.2px; height: 6.5px; margin-top: 1px;
+  background-color: var(--bg); background-image: linear-gradient(var(--wz-border, var(--line-2)), var(--wz-border, var(--line-2))), linear-gradient(var(--wz-panel, var(--wz-base, var(--bg))), var(--wz-panel, var(--wz-base, var(--bg))));
+}
+html:root:not([data-shell="desktop"]) .ap-panel[data-ptr]::after {
+  left: calc(var(--menu-ptr-x, 50%) - 6px); width: 12px; height: 7px; margin-top: -1px;
+  background-color: var(--bg); background-image: linear-gradient(var(--wz-panel, var(--wz-base, var(--bg))), var(--wz-panel, var(--wz-base, var(--bg))));
+}

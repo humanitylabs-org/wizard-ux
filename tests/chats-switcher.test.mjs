@@ -220,7 +220,7 @@ test('no switch: the phone never draws the old grid sheet', () => {
   assert.equal(h.sheet.className, 'ap-panel cs-ap'); assert.doesNotMatch(h.sheet.innerHTML, /cs-big|cs-grid|cs-tile/);
 });
 
-// wizard-ux issue 2272 (switch wizard/menu-pointer, off by default; core/phone-bar.js point() decides): the Chats menu
+// wizard-ux issue 2272 (on for everyone since the switch wizard/menu-pointer went; core/phone-bar.js point() decides): the Chats menu
 // asks for its pointer at the Chats tile, tap and hold.
 test('menu-pointer: the Chats menu points at the Chats tile (tap and hold)', () => {
   const h = shell(), calls = [], chatsTile = { id: 'chats-tile' };

@@ -203,7 +203,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Links wait for a tap**: Desktop: links wait on a card.
 - **Lit phone bar**: Phone: lit bar tab.
 - **Machines on Home**: Home shows a slim strip (Wizard, AI fuel, chats, backup, network); Settings › System holds your network, AI, security and storage.
-- **Menu points at its slot**: Phone.
 - **Message menu on long-press**: Hold a message: Copy, Share, Reply.
 - **No agent name on chats when you have one agent**: One agent: chats show no agent name.
 - **Now playing**: Bars on a playing app's icon; tap to pause. Desktop: Option+P.
@@ -241,6 +240,7 @@ Switches that are ordinary settings or views, not tester switches:
 
 No longer switches (owners and old chats may still name them):
 - **One menu on the bar**: on for everyone: Messenger, Apps and AI chats share one menu.
+- **Menu points at its slot**: on for everyone.
 - **Load apps when their desk is shown**: on for everyone.
 - **Mark done finishes it**: on for everyone: archives when nothing else waits; tells the agent.
 - **Buttons that tick things off in apps**: on for everyone: a reply button can tick a step in an app, no agent reply.

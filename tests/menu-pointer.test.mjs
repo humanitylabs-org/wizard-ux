@@ -1,6 +1,6 @@
-// wizard-ux issue 2272 (switch wizard/menu-pointer, off by default): a slot's open menu points at the slot that opened
-// it. core/phone-bar.js point(panel, tile) runs here in node:vm against fake elements (it sets --menu-ptr-x and
-// data-ptr, which the switch's tweak.css draws from), and the Apps menu (web/app-appspanel.js, with its own fixture)
+// wizard-ux issue 2272 (on for everyone since the switch wizard/menu-pointer went): a slot's open menu points at the
+// slot that opened it. core/phone-bar.js point(panel, tile) runs here in node:vm against fake elements (it sets
+// --menu-ptr-x and data-ptr, which core/phone-sections.css draws from), and the Apps menu (web/app-appspanel.js, with its own fixture)
 // hands it the tile of the slot it opened for. The look, in a real browser in two skins: tests/qa-menu-pointer.cjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -25,16 +25,16 @@ function scene({ left = 174, width = 210, cx = 270, hidden = false } = {}) {
   const tile = { querySelector: s => (s === '.dsg' ? icon : null) };
   return { panel, tile };
 }
-const ON = 'wizard/menu-pointer';
+const ON = 'miguel/send-and-go'; // any live tweak in the mix: the pointer reads no switch
 
-test('switch on: the pointer sits at the slot icon\'s centre, measured from the panel\'s resting left edge', () => {
+test('the pointer sits at the slot icon\'s centre, measured from the panel\'s resting left edge', () => {
   const PB = bar({ tweaks: ON }), { panel, tile } = scene({ left: 174, width: 210, cx: 270 });
   assert.equal(PB.point(panel, tile), true);
   assert.equal(panel.props.get('--menu-ptr-x'), '96px'); // 270 - 174
   assert.ok(panel.attrs.has('data-ptr'));
 });
 
-test('switch on: an icon near the panel\'s corner keeps the pointer off the rounded corner; one outside it gets none', () => {
+test('an icon near the panel\'s corner keeps the pointer off the rounded corner; one outside it gets none', () => {
   const PB = bar({ tweaks: ON });
   let s = scene({ left: 174, width: 210, cx: 380 });
   assert.equal(PB.point(s.panel, s.tile), true);
@@ -45,8 +45,14 @@ test('switch on: an icon near the panel\'s corner keeps the pointer off the roun
   assert.ok(!s.panel.attrs.has('data-ptr')); assert.ok(!s.panel.props.has('--menu-ptr-x'));
 });
 
-test('switch off, the desktop, a hidden panel or no tile: no pointer, and an old one is taken away', () => {
-  for (const [opts, sc, why] of [[{ tweaks: '' }, {}, 'switch off'], [{ tweaks: ON, shell: 'desktop' }, {}, 'desktop'], [{ tweaks: ON }, { hidden: true }, 'hidden']]) {
+test('no switch: the pointer is drawn with no tweak in the mix at all', () => {
+  const PB = bar({ tweaks: '' }), { panel, tile } = scene({ left: 174, width: 210, cx: 270 });
+  assert.equal(PB.point(panel, tile), true);
+  assert.equal(panel.props.get('--menu-ptr-x'), '96px');
+});
+
+test('the desktop, a hidden panel or no tile: no pointer, and an old one is taken away', () => {
+  for (const [opts, sc, why] of [[{ tweaks: ON, shell: 'desktop' }, {}, 'desktop'], [{ tweaks: ON }, { hidden: true }, 'hidden']]) {
     const PB = bar(opts), { panel, tile } = scene(sc);
     panel.attrs.add('data-ptr'); panel.props.set('--menu-ptr-x', '50px');
     assert.equal(PB.point(panel, tile), false, why);
@@ -60,7 +66,7 @@ test('switch off, the desktop, a hidden panel or no tile: no pointer, and an old
 test('the Apps menu asks for the pointer at the tile of the slot it opened for (Messenger slot or Apps), tap and hold', () => {
   const h = harness(), calls = [];
   const P = h.ctx.window.WizCore.phoneSections;
-  h.ctx.window.WizCore.phoneSections = { ...P, menu() {} };
+  h.ctx.window.WizCore.phoneSections = { ...P, menuOn: () => true, menu() {} };
   h.ctx.window.WizCore.phoneBar = { point: (panel, tile) => { calls.push({ panel: panel === h.panel, tile }); return true; } };
   // the fake dock hands back a fake element per selector: name it after the selector
   for (const [target, how] of [['slot', 'tap'], ['apps', 'hold'], ['slot', 'hold'], ['apps', 'tap']]) {

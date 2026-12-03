@@ -251,14 +251,13 @@
     return Object.freeze({ paint, dispose, current, slotId: sid, apps: appsId, menuFor: () => menuFor, el: { left: L, right: R, layer } });
   }
 
-  /* ---- the open menu's pointer (wizard-ux issue 2272, switch wizard/menu-pointer, off by default) ----
+  /* ---- the open menu's pointer (wizard-ux issue 2272; on for everyone since the switch wizard/menu-pointer went) ----
    * Robert and James, 30 Nov 2026: "a little chat bubble point to the icon that it came from". A slot's menu (the Apps
    * menu for the Messenger and Apps slots, the Chats menu) keeps its place; `point(panel, tile)` tells it where the
-   * tile's icon is: `--menu-ptr-x` (px from the panel's left edge, kept off its rounded corners) and `data-ptr`. The
-   * switch's tweak.css draws the triangle from those. Off (or the desktop, or no tile): the panel is left as it was. */
-  const POINTER = 'wizard/menu-pointer';
+   * tile's icon is: `--menu-ptr-x` (px from the panel's left edge, kept off its rounded corners) and `data-ptr`.
+   * core/phone-sections.css draws the triangle from those. The desktop, or no tile: the panel is left as it was. */
   function pointerOn() {
-    try { const d = document.documentElement.dataset; return d.shell !== 'desktop' && (d.tweaks || '').split(' ').includes(POINTER); } catch (_) { return false; }
+    try { return document.documentElement.dataset.shell !== 'desktop'; } catch (_) { return false; }
   }
   function point(panel, tile) {
     if (!panel) return false;
