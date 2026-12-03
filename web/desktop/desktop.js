@@ -286,7 +286,7 @@
   sideviewLate({ feedOpen, feedOpened, feedPane, feedPaneFor, listWin, sideMain, syncChatsPane, viewKey });
   resizeLate({ listW, syncChatsPane });
   twinLate({ focusInside, framePage, openApp, syncChatsPane }); windowsLate({ twinHide });
-  /* Lazy app frames (WosLazyFrames, core/lazy-frames.js; switch wizard/lazy-desk-frames, off by default): the desktop's
+  /* Lazy app frames (WosLazyFrames, core/lazy-frames.js; wizard-ux issue 2099, on for everyone): the desktop's
    * adapter. A window is wanted when its desktop is in view, it shows in a panel or beside Home (routeShows), or its
    * desktop was one of the last used here. */
   const LAZY = window.WosLazyFrames, lazyRecent = LAZY?.recent(store);
@@ -299,7 +299,6 @@
     $$('.wbody[data-lazy-frame]', stage).forEach(b => { const el = b.closest('.win'), w = el && W[el.dataset.win]; if (w && frameWanted(w)) wakeFrame(el, w); });
     lazyRecent?.note(!homeOpen && ws[cur]?.id);
   }
-  LAZY?.whenOff(() => wakeShown()); // switched off: load what still waits
   function wakeFrame(el, w) {
     const b = el.querySelector('.wbody[data-lazy-frame]'); if (!b) return;
     const t = document.createElement('section'); t.innerHTML = winHtml(w); // detached: its frame loads once placed
