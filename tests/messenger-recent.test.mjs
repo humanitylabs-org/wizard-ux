@@ -37,6 +37,10 @@ test('on: never twice: a recent Messenger moves to the bottom (no ×, four other
   let h = harness({ tweaks: ID, recent: ['messenger', 'notes'] }); bar(h, { slot: 'notes' });
   h.A.openFor('slot', 'tap');
   assert.deepEqual(recent(h), ['x:notes', 'messenger']);
+  // A pinned app the slot can't hold (an agent's chats) takes no Recent place in the slot's menu (Codex P2).
+  h = harness({ tweaks: ID, recent: ['agent:ann', 'notes', 'music', 'calendar', 'podcasts'], favs: ['agent.ann'], extra: [{ id: 'agent:ann', kind: 'chats', agent: 'ann', name: 'Ann Agent', desc: 'Chats with Ann Agent' }] }); bar(h, { slot: 'notes' });
+  h.A.openFor('slot', 'tap');
+  assert.deepEqual(recent(h), ['x:notes', 'x:music', 'x:calendar', 'x:podcasts', 'messenger']);
   h = harness({ tweaks: ID, recent: ['notes', 'messenger', 'music', 'calendar', 'podcasts', 'maps'] }); bar(h, { slot: 'notes' });
   h.A.openFor('apps', 'tap');
   assert.deepEqual(recent(h), ['x:notes', 'x:music', 'x:calendar', 'x:podcasts', 'messenger']);

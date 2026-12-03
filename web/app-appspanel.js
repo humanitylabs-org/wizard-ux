@@ -228,7 +228,7 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
         <div class="ap-list" role="list">${apAll().map(a => apRow(a, apStar(a))).join('')}</div>`;
     }
     const favs = apFavs().map(id => APP[id]).filter(a => apState.edit || apFits(a)), home = apHomeApp(favs);
-    const rec = (home ? apRecentAll().filter(id => id !== home.id && !favs.some(f => f && f.id === id)).slice(0, 4) : apRecent()).map(id => APP[id]).filter(apFits);
+    const rec = (home ? (f => apRecentAll().filter(id => id !== home.id && !f.has(id)))(new Set(apFavs())).slice(0, 4) : apRecent()).map(id => APP[id]).filter(apFits);
     const editBtn = apState.edit ? '<button class="ap-tb" type="button" data-apdone>Done</button>'
       : `<button class="ap-tb" type="button" data-apedit aria-label="Edit pinned apps">${AP_I.pencil}<span>Edit</span></button>`;
     const favRows = favs.map(a => apState.edit
