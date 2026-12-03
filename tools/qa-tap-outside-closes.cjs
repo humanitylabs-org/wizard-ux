@@ -243,9 +243,11 @@ async function check(name, fn) { await fn(); passed++; console.log('PASS', name)
         const f=document.querySelector('#singleApp iframe'),d=f.contentDocument,r=f.getBoundingClientRect(),t=d.querySelector('#canvas-tools').getBoundingClientRect();
         return {y:r.top,h:r.height,hostH:innerHeight,cut:getComputedStyle(d.documentElement).getPropertyValue('--wos-cutout').trim(),toolbar:r.top+t.top,scroll:d.querySelector('#main').scrollTop,hostScroll:scrollY,covering:document.elementFromPoint(180,Math.max(0,r.top/2))===f,nativeCalls};
       });
-      if(state.y!==edge&&process.env.QA_OUTPUT) {fs.mkdirSync(process.env.QA_OUTPUT,{recursive:true});await pinned.screenshot({path:path.join(process.env.QA_OUTPUT,'standalone-regression-before.png')});}
-      assert.equal(state.y,edge,label+' frame top = max(native,cutout), exactly once');
-      assert.equal(state.h,state.hostH-edge,label+' full remaining viewport');
+      if(state.y!==edge+44&&process.env.QA_OUTPUT) {fs.mkdirSync(process.env.QA_OUTPUT,{recursive:true});await pinned.screenshot({path:path.join(process.env.QA_OUTPUT,'standalone-regression-before.png')});}
+      // The one app header (wizard-os issue 1205, on for everyone) sits right under the status region, 44 px, and the
+      // app starts right under it.
+      assert.equal(state.y,edge+44,label+' frame top = max(native,cutout) + the 44 px app header, exactly once');
+      assert.equal(state.h,state.hostH-edge-44,label+' full remaining viewport');
       assert.equal(state.cut,'0px',label+' child does not add another gap');
       assert.ok(state.toolbar>=edge,label+' sticky controls stay protected');
       assert.equal(state.hostScroll,0,label+' only app scrolls');
