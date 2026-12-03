@@ -178,31 +178,67 @@ public final class YouTubeLookup {
         return human != null ? human : auto != null ? auto : humanAny != null ? humanAny : any;
     }
 
-    private static final Pattern TEXT = Pattern.compile("<text\\b([^>]*)>([\\s\\S]*?)</text>");
-    private static final Pattern P = Pattern.compile("<p\\b([^>]*)>([\\s\\S]*?)</p>");
-
-    /** YouTube timed text, classic {@code <text start dur>} or srv3 {@code <p t d>}: start/end ms and words. */
+    /**
+     * YouTube timed text, classic {@code <text start dur>} (seconds) or srv3 {@code <p t d>} (ms): start/end ms and
+     * words. Read with plain index scans (no backtracking patterns on what YouTube sends).
+     */
     static void parseTimedText(String xml, List<long[]> times, List<String> texts) {
         if (xml == null) return;
-        Matcher m = TEXT.matcher(xml);
-        while (m.find()) {
-            double start = attr(m.group(1), "start"), dur = attr(m.group(1), "dur");
-            String text = unescape(m.group(2).replaceAll("<[^>]+>", ""));
-            if (start >= 0 && !text.isEmpty()) { times.add(new long[]{Math.round(start * 1000), Math.round((start + Math.max(0, dur)) * 1000)}); texts.add(text); }
-        }
+        scan(xml, "<text", "</text>", "start", "dur", 1000.0, times, texts);
         if (!texts.isEmpty()) return;
-        m = P.matcher(xml);
-        while (m.find()) {
-            double t = attr(m.group(1), "t"), d = attr(m.group(1), "d");
-            String text = unescape(m.group(2).replaceAll("<[^>]+>", ""));
-            if (t >= 0 && !text.isEmpty()) { times.add(new long[]{(long) t, (long) (t + Math.max(0, d))}); texts.add(text); }
+        scan(xml, "<p", "</p>", "t", "d", 1.0, times, texts);
+    }
+
+    private static void scan(String xml, String open, String close, String startKey, String durKey, double toMs, List<long[]> times, List<String> texts) {
+        int i = 0;
+        while (texts.size() < 20_000) {
+            int a = xml.indexOf(open, i);
+            if (a < 0) return;
+            int after = a + open.length();
+            if (after >= xml.length()) return;
+            char c = xml.charAt(after);
+            if (c != ' ' && c != '>' && c != '\t' && c != '\n' && c != '\r') { i = after; continue; }
+            int gt = xml.indexOf('>', after);
+            if (gt < 0) return;
+            int end = xml.indexOf(close, gt + 1);
+            if (end < 0) return;
+            String attrs = xml.substring(after, gt);
+            double start = attr(attrs, startKey), dur = attr(attrs, durKey);
+            String text = unescape(stripTags(xml.substring(gt + 1, end)));
+            if (start >= 0 && start * toMs < 1e11 && !text.isEmpty()) {
+                long s0 = Math.round(start * toMs), d0 = dur > 0 && dur * toMs < 1e11 ? Math.round(dur * toMs) : 0;
+                times.add(new long[]{s0, s0 + d0});
+                texts.add(text);
+            }
+            i = end + close.length();
         }
     }
 
+    /** The number in {@code name="12.5"} among a tag's attributes; -1 when absent. */
     private static double attr(String attrs, String name) {
-        Matcher m = Pattern.compile("\\b" + name + "=\"([\\d.]+)\"").matcher(attrs);
-        if (!m.find()) return -1;
-        try { return Double.parseDouble(m.group(1)); } catch (NumberFormatException e) { return -1; }
+        String key = name + "=\"";
+        int from = 0;
+        while (true) {
+            int k = attrs.indexOf(key, from);
+            if (k < 0) return -1;
+            if (k > 0 && Character.isLetterOrDigit(attrs.charAt(k - 1))) { from = k + 1; continue; }
+            int v = k + key.length(), q = attrs.indexOf('"', v);
+            if (q < 0 || q - v > 32) return -1;
+            try { return Double.parseDouble(attrs.substring(v, q)); } catch (NumberFormatException e) { return -1; }
+        }
+    }
+
+    /** Words only: markup such as srv3 word spans goes, and so does any stray angle bracket. */
+    static String stripTags(String s) {
+        StringBuilder b = new StringBuilder(s.length());
+        boolean inTag = false;
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c == '<') { inTag = true; continue; }
+            if (c == '>') { inTag = false; continue; }
+            if (!inTag) b.append(c);
+        }
+        return b.toString();
     }
 
     static String unescape(String s) {
@@ -221,7 +257,7 @@ public final class YouTubeLookup {
             if (next.equals(out)) break;
             out = next;
         }
-        return out.replaceAll("\\s+", " ").trim();
+        return stripTags(out).replaceAll("\\s+", " ").trim();
     }
 
     /** The lines heard from {@link #BEFORE_MS} before the position to just after it, as [[ms, text], …]. */
