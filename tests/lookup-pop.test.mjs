@@ -24,21 +24,21 @@ function menuIn(store = {}) {
 test('the selection menu offers Look up between Quote and Search/Select all, on by default', () => {
   const { M } = menuIn();
   assert.deepEqual([...M.ITEMS.map(i => i.id)], ['copy', 'share', 'quote', 'lookup', 'search', 'all']);
-  assert.deepEqual([...M.enabled()], ['copy', 'share', 'quote', 'lookup', 'search', 'all']);
+  assert.deepEqual([...M.enabled()], ['copy', 'share', 'save', 'quote', 'lookup', 'search', 'all'], 'Save (reply shortcuts, issue 2186) sits after Share');
   assert.equal(M.ITEMS.find(i => i.id === 'lookup').label, 'Look up');
   // the menu's real button row (show()'s render), on a page: one control per action, Look up among them
-  const row = runRecording(`this.f = ids => ''\n${between(menuSrc, '      + ids.map(id => {', ".join('');")}.join('');`, { ITEMS: M.ITEMS, svg: () => '<svg></svg>', esc: String });
+  const row = runRecording(`this.f = ids => ''\n${between(menuSrc, '      + ids.map(id => {', ".join('');")}.join('');`, { ITEMS: M.ITEMS, SAVE_ITEM: { id: 'save', label: 'Save', icon: '' }, svg: () => '<svg></svg>', esc: String });
   const page = createDocument(); page.body.innerHTML = row.f([...M.enabled()]);
-  assert.deepEqual(page.querySelectorAll('[data-sm]').map(b => b.dataset.sm), ['copy', 'share', 'quote', 'lookup', 'search', 'all'], 'one control per action');
+  assert.deepEqual(page.querySelectorAll('[data-sm]').map(b => b.dataset.sm), ['copy', 'share', 'save', 'quote', 'lookup', 'search', 'all'], 'one control per action');
   assert.equal(page.querySelector('[data-sm="lookup"]').textContent, 'Look up');
 });
 
 test('a menu saved before Look up existed gains it; a choice made after respects the toggle', () => {
   const old = menuIn({ 'wos.selmenu': JSON.stringify(['copy', 'quote']) });
-  assert.deepEqual([...old.M.enabled()], ['copy', 'quote', 'lookup'], 'new item starts on, old choices kept');
+  assert.deepEqual([...old.M.enabled()], ['copy', 'save', 'quote', 'lookup'], 'new items (Save, Look up) start on, old choices kept');
   old.M.setEnabled(['copy', 'quote']); // Settings → Text selection menu switching Look up off
   assert.deepEqual([...old.M.enabled()], ['copy', 'quote'], 'switched off stays off');
-  assert.deepEqual(JSON.parse(old.store['wos.selmenu.known']), [...old.M.ITEMS.map(i => i.id)]);
+  assert.deepEqual(JSON.parse(old.store['wos.selmenu.known']), ['copy', 'share', 'save', 'quote', 'lookup', 'search', 'all']);
   assert.match(old.M.html(), /data-smset="lookup"/, 'Settings → Text selection menu has the Look up toggle');
 });
 

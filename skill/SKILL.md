@@ -105,7 +105,9 @@ Notifications: per app, Badge (a count on its icon) or Chats (its alerts arrive 
 Voice & typing: speech-to-text, which microphone the phone uses, the text selection menu, and the desktop's voice buttons.
 - Voice transcription: which speech-to-text service this Wizard uses and whether it is ready.
   - Your speech-to-text service: its name and status
-- Text selection menu: what it offers on selected words in a chat (Copy, Share, Quote, Look up, Search, Select all), each on or off.
+- Text selection menu: what it offers on selected words in a chat (Copy, Share, Save, Quote, Look up, Search, Select all), your reply shortcuts, and where Save goes.
+  - Reply shortcuts: pills that quote the words plus a line in your reply
+  - Save: the words and a link back, to the app you pick
   - Quote: quote the words in your reply
 - Top bar › Show every voice button: show New voice chat, Dictate and Tell the computer next to the mic in the desktop top bar. Off, they are in the mic's menu (right-click or hold) and on ⌥V, ⌥D and ⌥C. (desktop).
 - Microphone: which mic the phone records with: Phone mic only, Any connected mic, or a specific Bluetooth/USB/headset mic when it is connected. (Android app).
@@ -213,7 +215,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Private first setup**: New installs start private with Tinfoil.
 - **Repair the agent's Wizard connection**: Failing app tools: `wizard link` restores the token.
 - **Reply buttons on the folded reply**: Quick reply buttons show under a folded reply's summary.
-- **Reply shortcuts**: Quick asks under selected words.
 - **Send and go**: On desktop, sending opens a fresh chat.
 - **Settings pages and Home cards**: Plain Settings pages; Home shows the cards you pin.
 - **Share feature counts**: Sends features you tried, thumbs and a random box id.
@@ -237,6 +238,7 @@ Switches that are ordinary settings or views, not tester switches:
 
 No longer switches (owners and old chats may still name them):
 - **Links in Apps**: on for everyone: a phone chat link opens in Apps; Back returns to the chat.
+- **Reply shortcuts**: on for everyone.
 - **Didn't need me tap**: on for everyone: a vote chip under a chat's last reply.
 - **One menu on the bar**: on for everyone: Messenger, Apps and AI chats share one menu.
 - **Menu points at its slot**: on for everyone.
