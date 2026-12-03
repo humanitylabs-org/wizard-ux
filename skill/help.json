@@ -491,10 +491,6 @@
       "help": "Phone.",
       "where": "Settings › Try new features › One app header"
     },
-    "wizard/app-chats": {
-      "help": "Phone.",
-      "where": "Settings › Try new features › Orb in every app"
-    },
     "wizard/os-check-updates": {
       "help": "Looks for a WizardOS update now.",
       "where": "Settings › Try new features › Check for updates"
@@ -745,7 +741,8 @@
     "Why would I want private AI?": "Claude and ChatGPT keep what you send on their servers; private AI runs in sealed hardware (Tinfoil) that nobody else, not even us, can see into. Settings › Privacy › Why it matters."
   },
   "retired": {
-    "Full screen with a visible Exit": "on for everyone.",
+    "Full screen Exit capsule": "on for everyone.",
+    "Orb in every app": "on for everyone.",
     "Pinned apps menu": "on for everyone: Pinned, View all apps, Get.",
     "App rail on the left": "on for everyone: desktop apps column on the left, hover for names.",
     "AI chats pill bar": "on for everyone: Inbox · Sent · Archived at the bottom by the +.",

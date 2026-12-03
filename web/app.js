@@ -1040,9 +1040,9 @@
     const app = APP[W[fid]?.appId];
     const conversation = CHATS.isHosted(fid) ? null : capability ? capability.pin(winEl(fid)?.querySelector('iframe'), app?.id)
       : app?.receives_voice_input === true ? { appId: app.id, token: 'unavailable', label: app.name } : null;
-    // Orb in every app (wizard-ux issue 2273, switch wizard/app-chats): a take in front of an app that takes no voice of
+    // Orb in every app (wizard-ux issue 2273, on for everyone): a take in front of an app that takes no voice of
     // its own is that app's new chat (core/app-chats.js tags it and lists it in the app).
-    const appChat = !conversation && view?.kind === 'app' && !view.mode && !W[fid]?.from && view.appId && window.WosAppChats?.on() ? view.appId : '';
+    const appChat = !conversation && view?.kind === 'app' && !view.mode && !W[fid]?.from && view.appId && window.WosAppChats ? view.appId : '';
     return { id: fid, desk: idx, view, screen, conversation, others: d.wins.filter(x => x !== fid).map(nameOf), ...(appChat ? { appChat } : {}) };
   }
   /* Where a take goes: review mode, the view in front, commands and new requests; app-routing.js. */

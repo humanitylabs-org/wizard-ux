@@ -1,6 +1,6 @@
-// Orb in every app (wizard-ux issue 2273, switch wizard/app-chats, off by default): core/app-chats.js keeps which chat
+// Orb in every app (wizard-ux issue 2273, on for everyone since 2 Dec 2026): core/app-chats.js keeps which chat
 // belongs to which app, lists an app's chats newest first from the same list AI chats uses, and counts its unread
-// replies with AI chats' own rule. Switch off: nothing is tagged. The orb, panel, swipe and home-screen orb are run in a
+// replies with AI chats' own rule, with no switch set. The orb, panel, swipe and home-screen orb are run in a
 // real browser by tests/qa-app-orb-chats.cjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -9,9 +9,9 @@ import vm from 'node:vm';
 
 const src = fs.readFileSync(new URL('../web/core/app-chats.js', import.meta.url), 'utf8');
 
-function load({ on = true, sessions = [], unread = [] } = {}) {
+function load({ sessions = [], unread = [] } = {}) {
   const store = new Map(), events = [];
-  const root = { dataset: { tweaks: on ? 'wizard/app-header wizard/app-chats' : 'wizard/app-header' } };
+  const root = { dataset: { tweaks: '' } };
   const live = { sessions, visibleUnread: rows => rows.filter(s => unread.includes(s.id)), onChange() {} };
   const win = {
     localStorage: { getItem: k => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)) },
@@ -49,12 +49,16 @@ test('bad ids and the new-chat placeholder are never tagged; a hidden chat stays
   assert.deepEqual(api.sessions('wizard-calendar'), []);
 });
 
-test('switch off: nothing is tagged, the orb hold stays the shell\'s own', () => {
-  const { api, store } = load({ on: false });
-  assert.equal(api.on(), false);
-  assert.equal(api.tag('wizard_1_abc', 'wizard-calendar'), false);
-  assert.equal(store.size, 0, 'nothing written');
-  assert.equal(api.holdHere(), false);
+test('no switch: a chat is tagged with no tweaks set; with no app in front the orb hold stays the shell\'s own', () => {
+  const { api, store } = load();
+  assert.equal('on' in api, false, 'no on/off left');
+  assert.equal(api.tag('wizard_1_abc', 'wizard-calendar'), true);
+  assert.equal(store.size, 1);
+  assert.equal(api.holdHere(), false, 'no host attached: no app in front');
+  api.attach({ front: () => null, wins: () => [] });
+  assert.equal(api.holdHere(), false, 'nothing in front');
+  api.attach({ front: () => ({ wid: 'w1', app: 'wizard-calendar', name: 'Calendar' }), wins: () => [] });
+  assert.equal(api.holdHere(), true, 'an app in front: the hold picks where the take goes');
 });
 
 test('the long press offers AI chats first, then the other agents', () => {

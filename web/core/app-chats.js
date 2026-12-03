@@ -1,24 +1,23 @@
-/* Orb in every app (wizard-ux issue 2273, switch wizard/app-chats, off by default; James's design from the AXM weekly
- * call, 30 Nov 2026, Robert agreed). Every app on the phone gets its own chats:
+/* Orb in every app (wizard-ux issue 2273, on for everyone since James's show-and-tell yes, 2 Dec 2026; James's design
+ * from the AXM weekly call, 30 Nov 2026, Robert agreed). Every app on the phone gets its own chats:
  *  - a plain tap on the orb in front of an app records a new chat for that app (the phone shell tags it here);
  *  - a long press opens a small row of targets above the orb (AI chats, other agents): slide onto one, let go, talk;
  *  - the app's chats, newest first, open in a panel over the app from a chats button in the app header's rightmost slot
  *    (the slot wizard-os#1205 keeps for it) or a swipe in from the right edge; swipe back, X or Back closes it. A row
  *    opens the real thread over the app (Chats' hosted thread), New chat a typed one;
  *  - a chat of the app with an unread reply lights a badge on that button; a tap on it opens the newest such reply;
- *  - the first app opened with the switch on shows a one-line tip for the swipe, once;
+ *  - the first app opened shows a one-line tip for the swipe, once;
  *  - an app opened from its own home-screen icon gets the orb bottom right (core/single-app-session.js).
  * AI chats keeps every chat as before: an app's chat is an ordinary chat that is also listed in its app.
  * Which app a chat belongs to is kept on this device (localStorage, shared by the phone shell and the app's home-screen
- * page, which are one origin). With the switch off nothing here draws or tags anything.
+ * page, which are one origin). The look is core/home-screen-apps.css.
  * Hosts: the phone shell (app-agentorb.js) and an app opened from its own icon (core/single-app-session.js) call
  * attach(host) with what only they know (their app windows, opening a thread over one, their Back). */
 (() => {
   'use strict';
   if (window.WosAppChats) return;
-  const SWITCH = 'wizard/app-chats', KEY = 'wos.app-chats.v1', TIP_KEY = 'wos.app-chats.tip.v1', MAX = 400;
+  const KEY = 'wos.app-chats.v1', TIP_KEY = 'wos.app-chats.tip.v1', MAX = 400;
   const SID = /^[A-Za-z0-9._:-]{1,180}$/, APP = /^[A-Za-z0-9._-]{1,80}$/;
-  const on = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(SWITCH); } catch (_) { return false; } };
   const get = k => { try { return localStorage.getItem(k); } catch (_) { return null; } };
   const set = (k, v) => { try { localStorage.setItem(k, v); } catch (_) {} };
   const read = () => { try { const v = JSON.parse(get(KEY) || '{}'); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; } catch (_) { return {}; } };
@@ -26,7 +25,7 @@
 
   /* ---- which chat belongs to which app ---- */
   function tag(sid, app) {
-    if (!on() || typeof sid !== 'string' || !SID.test(sid) || sid === '__new__' || typeof app !== 'string' || !APP.test(app)) return false;
+    if (typeof sid !== 'string' || !SID.test(sid) || sid === '__new__' || typeof app !== 'string' || !APP.test(app)) return false;
     const m = read(); if (m[sid]?.app === app) return true;
     m[sid] = { app, at: Date.now() };
     const ids = Object.keys(m); if (ids.length > MAX) ids.sort((a, b) => (m[a].at || 0) - (m[b].at || 0)).slice(0, ids.length - MAX).forEach(id => delete m[id]);
@@ -52,7 +51,7 @@
   function paintWin(w) {
     const bar = w.bar, el = w.el; if (!el) return;
     let btn = bar?.querySelector(':scope > [data-wact="appchats"]'), edge = el.querySelector(':scope [data-app-chats-edge]');
-    if (!on() || !w.app) { btn?.remove(); edge?.remove(); return; }
+    if (!w.app) { btn?.remove(); edge?.remove(); return; }
     if (bar && !btn) {
       btn = document.createElement('button'); btn.className = 'wb wapp-chats'; btn.dataset.wact = 'appchats'; btn.type = 'button';
       btn.innerHTML = svg(CHATS_ICON) + '<i class="wapp-chats-badge" hidden></i>';
@@ -77,7 +76,6 @@
     paintT = 0;
     const wins = (() => { try { return host?.wins?.() || []; } catch (_) { return []; } })();
     for (const w of wins) try { paintWin(w); } catch (e) { console.error(e); }
-    if (panel && !on()) close(true);
     if (panel) renderPanel();
     maybeTip(wins);
   }
@@ -87,7 +85,7 @@
   function bindEdge(edge) {
     let g = null;
     edge.addEventListener('pointerdown', e => {
-      if (!on() || e.isPrimary === false) return;
+      if (e.isPrimary === false) return;
       g = { id: e.pointerId, x: e.clientX, y: e.clientY }; try { edge.setPointerCapture(e.pointerId); } catch (_) {}
     });
     edge.addEventListener('pointermove', e => {
@@ -104,7 +102,7 @@
   const ago = t => { if (!t) return ''; const s = Math.max(0, (Date.now() - t) / 1000); return s < 60 ? 'now' : s < 3600 ? Math.round(s / 60) + 'm' : s < 86400 ? Math.round(s / 3600) + 'h' : Math.round(s / 86400) + 'd'; };
   function winOf(wid) { try { return (host?.wins?.() || []).find(w => w.wid === wid) || null; } catch (_) { return null; } }
   function open(wid, opts = {}) {
-    if (!on() || !host) return false;
+    if (!host) return false;
     const w = winOf(wid); if (!w?.app || !w.el) return false;
     if (opts.sid) { close(true); return !!host.openThread?.(wid, opts.sid); }
     if (panel?.wid === wid) return true;
@@ -175,7 +173,7 @@
   /* ---- the one-time tip ---- */
   function seenTip() { set(TIP_KEY, '1'); if (tipEl) { tipEl.remove(); tipEl = null; } }
   function maybeTip(wins) {
-    if (!on() || get(TIP_KEY) || tipEl) return;
+    if (get(TIP_KEY) || tipEl) return;
     const f = (() => { try { return host?.front?.(); } catch (_) { return null; } })(), w = f && wins.find(x => x.wid === f.wid);
     if (!w?.app || !w.el) return;
     tipEl = document.createElement('div'); tipEl.className = 'wapp-chats-tip'; tipEl.setAttribute('role', 'status');
@@ -191,8 +189,8 @@
     try { for (const a of host?.agents?.() || []) if (a?.id && a.label) out.push({ id: 'agent:' + a.id, label: a.label, agent: a.id }); } catch (_) {}
     return out.slice(0, 5);
   }
-  // Only in front of an app, with the switch on: the hold is this picker (not the app switcher or a voice command).
-  function holdHere() { if (!on() || !host) return false; try { return !!host.front?.()?.app; } catch (_) { return false; } }
+  // Only in front of an app: the hold is this picker (not the app switcher or a voice command).
+  function holdHere() { if (!host) return false; try { return !!host.front?.()?.app; } catch (_) { return false; } }
   function routeOpen(anchor) {
     routeClose();
     const el = document.createElement('div'); el.className = 'wapp-route'; el.setAttribute('role', 'menu'); el.setAttribute('aria-label', 'Send this to');
@@ -227,7 +225,7 @@
   let take = null;
   const orbState = () => take ? (take.busy ? 'busy' : 'listen') : 'idle';
   async function orbTap(ctx) {
-    if (!on() || !ctx?.app) return 'off';
+    if (!ctx?.app) return 'off';
     const cap = window.WizAppCapture, OB = window.WosOutbox, say = (i, t) => { try { ctx.toast?.(i, t); } catch (_) {} };
     if (take?.busy) return 'busy';
     if (!take) {
@@ -263,18 +261,16 @@
     schedule();
     return api;
   }
-  try { new MutationObserver(schedule).observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] }); } catch (_) {}
-  window.addEventListener('wos:tweak-choice', schedule);
   window.addEventListener('wos:app-chats', schedule);
   // A new chat started in an app's window (a typed one from the panel's New chat, or a hosted thread over the app) is
   // that app's chat; its sessionId is known when the outbox saves it.
   let hooked = false;
   function hook() {
-    if (!hooked && window.WosOutbox?.onNew) { hooked = true; window.WosOutbox.onNew(it => { if (!on() || it?.kind !== 'new') return; const app = (() => { try { return host?.appOfWin?.(it.wid) || ''; } catch (_) { return ''; } })(); if (app) tag(it.sessionId, app); }); }
+    if (!hooked && window.WosOutbox?.onNew) { hooked = true; window.WosOutbox.onNew(it => { if (it?.kind !== 'new') return; const app = (() => { try { return host?.appOfWin?.(it.wid) || ''; } catch (_) { return ''; } })(); if (app) tag(it.sessionId, app); }); }
     if (window.WizLive?.onChange && !window.WizLive.__appChats) { window.WizLive.__appChats = true; window.WizLive.onChange(schedule); }
   }
   hook(); if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', hook, { once: true }); setTimeout(hook, 0); setTimeout(hook, 2000);
-  const api = Object.freeze({ SWITCH, on, tag, appOf, sessions, unread, attach, refresh: schedule, open, close: () => close(), isOpen: () => !!panel, openWid: () => panel?.wid || '', tapButton,
+  const api = Object.freeze({ tag, appOf, sessions, unread, attach, refresh: schedule, open, close: () => close(), isOpen: () => !!panel, openWid: () => panel?.wid || '', tapButton,
     holdHere, routeOpen, routeMove, routeRelease, routeClose, routeTargets, orbTap, orbState });
   window.WosAppChats = api;
   try { window.dispatchEvent(new Event('wos:app-chats-ready')); } catch (_) {}

@@ -204,7 +204,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **One app header**: Phone.
 - **One quiet phone notification**: Android: no Ready line.
 - **One-tap Snooze · bottom of Ready**: Snooze parks a thread at the bottom of Ready.
-- **Orb in every app**: Phone.
 - **Phone bar in a narrow window**: Narrow window: the phone's bar.
 - **Private first setup**: New installs start private with Tinfoil.
 - **Repair the agent's Wizard connection**: Failing app tools: `wizard link` restores the token.
@@ -230,7 +229,8 @@ Switches that are ordinary settings or views, not tester switches:
 - **Open the holding app**: Update banner opens it. Where: Settings › Try new features › Open the holding app.
 
 No longer switches (owners and old chats may still name them):
-- **Full screen with a visible Exit**: on for everyone.
+- **Full screen Exit capsule**: on for everyone.
+- **Orb in every app**: on for everyone.
 - **Pinned apps menu**: on for everyone: Pinned, View all apps, Get.
 - **App rail on the left**: on for everyone: desktop apps column on the left, hover for names.
 - **AI chats pill bar**: on for everyone: Inbox · Sent · Archived at the bottom by the +.
