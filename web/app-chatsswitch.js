@@ -130,7 +130,7 @@ window.WizCore.appParts.chatsswitch = function ({ $, appVars, CHATS, CHATS_APP, 
   }
   csEl.addEventListener('click', e => { const b = e.target.closest?.('[data-csview]'); if (b) { vib(6); csPick(b.dataset.csview); } });
   csScrim.addEventListener('click', () => csClose());
-  // wizard/menu-pointer (wizard-ux issue 2272): the panel points at the Chats tile (core/phone-bar.js); the sheet never.
+  // The menu's pointer (wizard-ux issue 2272): the panel points at the Chats tile (core/phone-bar.js); the sheet never.
   function csPoint() { window.WizCore.phoneBar?.point?.(csEl, csState.panel ? $('#dock')?.querySelector?.('.sec-tile[data-sec="chats"]') : null); }
   window.addEventListener?.('resize', () => { if (csState.open) csPoint(); }); // a turned phone: the tile moved
   phoneBack?.watch?.(() => csState.open, () => { csClose(); return 'chats-switcher'; }, 'chats-switcher');

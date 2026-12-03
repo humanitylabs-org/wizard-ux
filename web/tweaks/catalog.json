@@ -67,7 +67,6 @@
     "wizard/app-rail",
     "wizard/desktop-phone-bar",
     "wizard/app-header",
-    "wizard/menu-pointer",
     "wizard/app-chats",
     "wizard/image-zoom",
     "wizard/full-screen-restyle",
@@ -91,9 +90,6 @@
     "wizard/feature-counts-privacy": "wizard/feature-groups"
   },
   "bundles": {
-    "wizard/menu-pointer": [
-      "wizard/slot-menus"
-    ],
     "wizard/centre-dock": [
       "wizard/desktop-dials",
       "wizard/chats-messenger-view"
