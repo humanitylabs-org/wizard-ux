@@ -584,6 +584,9 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
             public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
                 // Never let a renderer crash take the app down: rebuild the WebView and go home.
                 if (view != web) return true; // a page already replaced, and destroyed by rebuildPage (wizard-ux issues 2312, 2313)
+                // Wizard-messenger issue 598: a page the app did not end itself is saved with why it went, and sent.
+                if (view != endingPage) HangWatch.pageRebuilt(MainActivity.this, "renderer", 0, HangWatch.rendererGone(MainActivity.this,
+                        detail.didCrash(), detail.rendererPriorityAtExit(), MainActivity.this instanceof AppSessionActivity));
                 if (!(MainActivity.this instanceof AppSessionActivity)) ai.wizards.os.everywhere.EverywhereService.appPageGone(MainActivity.this, "renderer gone");
                 rebuildPage();
                 return true;
@@ -1243,6 +1246,8 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
                 android.webkit.WebViewRenderProcess p = w.getWebViewRenderProcess();
                 if (p == null) return;
                 android.util.Log.w("WizardOSReach", "the page ran no script for " + silent + " ms after a tap: rebuilding the page");
+                HangWatch.pageRebuilt(MainActivity.this, "silent", silent, java.util.Collections.singletonList(
+                        MainActivity.this instanceof AppSessionActivity ? "app window" : "main window"));
                 rebuildAfterHang(p);
                 return;
             }
