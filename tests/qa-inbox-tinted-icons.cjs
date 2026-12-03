@@ -216,7 +216,7 @@ function checkOn(R, where, A) {
         const rd = inb['qa-claude-d'], rp = inb['qa-claude-plain'];
         if (SW) {
           A.ok(rd && rd.icon === 'calendar' && rd.from === 'Daily' && rd.fromColor === inb['qa-d1'].fromColor && rd.avBg === inb['qa-d1'].avBg, 'routed: its Daily row has the main agent\'s calendar and colour ' + JSON.stringify(rd));
-          A.ok(rp && !rp.icon && !/\bch-ti\b/.test(rp.cls), 'routed: an untagged chat keeps its own avatar ' + JSON.stringify(rp));
+          A.ok(rp && (ALSO.includes('wizard/chat-avatars') || !rp.icon) && !/\bch-ti\b/.test(rp.cls), 'routed: an untagged chat keeps its own avatar (with chat-avatars: its subject disc) ' + JSON.stringify(rp));
         }
         // 5. A live skin change: the colours follow (the light skin darkens the ink, the dark one doesn't).
         const other = skin === 'obsidian-light' ? 'nebula' : 'obsidian-light';
