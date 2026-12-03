@@ -202,6 +202,17 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
   // The Messenger slot's menu lists only what the slot can hold: an app with a screen of its own (never Chats or an
   // agent's chats, which live in the Chats section), as Pin an app here did.
   const apFits = a => !!a && (apState.target !== 'slot' || (!!a.url && a.kind === 'wizard' && a.id !== CHATS_APP.id && !a.agent));
+  /* Messenger always at the bottom of Recent (wizard-ux issue 2325, switch wizard/messenger-recent; James, 2 Dec 2026:
+   * "let's make it really easy for the user to switch back to Messenger"): the Messenger slot's own app (core/phone-bar.js
+   * defaultSlot, Messenger on a normal install) is always Recent's last row in both slots' menus, with no × and outside
+   * Recent's four (when it is also a recent app it moves there, once), unless Pinned shows it. A pick goes the usual
+   * way (the slot's menu puts the default back). */
+  const apHomeOn = () => { try { return (document.documentElement.getAttribute('data-tweaks') || '').split(' ').includes('wizard/messenger-recent'); } catch (_) { return false; } };
+  function apHomeApp(favs) {
+    if (!apHomeOn()) return null;
+    const id = window.WizCore.phoneBar?.defaultSlot?.(APP, APPS, CHATS_APP.id) || '', a = id && APP[id];
+    return a && apUsable(a) && apFits(a) && !favs.some(x => x && x.id === a.id) ? a : null;
+  }
   function apHtml() {
     const q = apQ.value.trim();
     if (q) {
@@ -216,7 +227,8 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
       return `${apHead(`<button class="ap-ib ap-back" type="button" data-apback aria-label="Back">${AP_I.back}</button>Pin apps`, '<button class="ap-tb" type="button" data-apdone>Done</button>')}
         <div class="ap-list" role="list">${apAll().map(a => apRow(a, apStar(a))).join('')}</div>`;
     }
-    const favs = apFavs().map(id => APP[id]).filter(a => apState.edit || apFits(a)), rec = apRecent().map(id => APP[id]).filter(apFits);
+    const favs = apFavs().map(id => APP[id]).filter(a => apState.edit || apFits(a)), home = apHomeApp(favs);
+    const rec = (home ? (f => apRecentAll().filter(id => id !== home.id && !f.has(id)))(new Set(apFavs())).slice(0, 4) : apRecent()).map(id => APP[id]).filter(apFits);
     const editBtn = apState.edit ? '<button class="ap-tb" type="button" data-apdone>Done</button>'
       : `<button class="ap-tb" type="button" data-apedit aria-label="Edit pinned apps">${AP_I.pencil}<span>Edit</span></button>`;
     const favRows = favs.map(a => apState.edit
@@ -228,7 +240,7 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
     const favBody = favs.length ? `<div class="ap-list" role="list" data-apfavs>${favRows}</div>${apState.edit ? add : ''}${all}`
       : `<p class="ap-empty">Pin apps to keep them here</p>${add}${all}`;
     const pinB = a => `<button class="ap-ib ap-pin" type="button" data-appin="${esc(a.id)}" aria-label="Pin ${esc(a.name)}">${AP_I.pin}</button>`;
-    const recBody = rec.length ? apHead('Recent') + `<div class="ap-list" role="list">${rec.map(a => apRow(a, `${pinB(a)}<button class="ap-ib ap-x" type="button" data-apx="${esc(a.id)}" aria-label="Remove ${esc(a.name)} from Recent">${AP_I.x}</button>`)).join('')}</div>` : '';
+    const recBody = rec.length || home ? apHead('Recent') + `<div class="ap-list" role="list">${rec.map(a => apRow(a, `${pinB(a)}<button class="ap-ib ap-x" type="button" data-apx="${esc(a.id)}" aria-label="Remove ${esc(a.name)} from Recent">${AP_I.x}</button>`)).join('')}${home ? apRow(home, pinB(home), ' ap-home') : ''}</div>` : '';
     return apHead(`<span class="ap-pinmark">${AP_I.pin}</span>Pinned`, favs.length || apState.edit ? editBtn : '') + favBody + recBody;
   }
   function apPaint() {
