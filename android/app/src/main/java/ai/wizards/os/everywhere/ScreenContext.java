@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * The orb knows what you're watching (wizard-ux issue 2301, switch wizard/orb-screen-context, off by default).
+ * The orb knows what you're watching (wizard-ux issue 2301, on for everyone).
  *
  * When the owner taps the floating orb to talk over another app, one packet is captured at that moment and never in
  * the background: the app in front, what is playing (Android media sessions, through notification access), the
@@ -20,8 +20,6 @@ import java.util.Locale;
 public final class ScreenContext {
     private ScreenContext() { }
 
-    /** The shell switch the main page copies to the app (core/android-relay.js). */
-    public static final String SWITCH = "wizard/orb-screen-context";
     /** Visible text sent with the packet, at most (the Agent Service also caps it here). */
     public static final int TEXT_MAX = 4000;
     static final int FIELD_MAX = 300;
@@ -41,11 +39,11 @@ public final class ScreenContext {
     }
 
     /**
-     * Capture at this tap? Only with the switch on, for a question (never voice typing), and never while WizardOS
-     * itself (its app or its side-button surface) is in front.
+     * Capture at this tap? Only for a question (never voice typing), and never while WizardOS itself (its app or its
+     * side-button surface) is in front.
      */
-    public static boolean shouldCapture(boolean switchOn, boolean dictating, boolean wizardInFront, String frontPackage, String ownPackage) {
-        if (!switchOn || dictating || wizardInFront) return false;
+    public static boolean shouldCapture(boolean dictating, boolean wizardInFront, String frontPackage, String ownPackage) {
+        if (dictating || wizardInFront) return false;
         return frontPackage == null || ownPackage == null || !frontPackage.equals(ownPackage);
     }
 

@@ -203,7 +203,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Now playing**: Bars on a playing app's icon; tap to pause. Desktop: Option+P.
 - **One quiet phone notification**: Android: no Ready line.
 - **One-tap Snooze · bottom of Ready**: Snooze parks a thread at the bottom of Ready.
-- **Orb knows what you're watching**: Android.
 - **Preview apps your agent builds**: Agent-built apps preview beside their chat.
 - **Private first setup**: New installs start private with Tinfoil.
 - **Repair the agent's Wizard connection**: Failing app tools: `wizard link` restores the token.
@@ -229,6 +228,7 @@ Switches that are ordinary settings or views, not tester switches:
 - **Open the holding app**: Update banner opens it. Where: Settings › Try new features › Open the holding app.
 
 No longer switches (owners and old chats may still name them):
+- **Orb sees what you watch**: on for all.
 - **App header**: on for all.
 - **Choose what buzzes your phone**: on for everyone.
 - **Full screen Exit capsule**: on for everyone.
