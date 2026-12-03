@@ -96,7 +96,13 @@
   const okChip = c => !!c && typeof c === 'object' && typeof c.id === 'string' && CHIP_ID.test(c.id) && okText(c.label, 24) && okText(c.text, 500);
   // The owner's list as this device last saw it on the box (live.js keeps the cache); never stored: the defaults.
   function chips() {
-    try { const v = JSON.parse(localStorage.getItem(CHIPS_KEY) || 'null'); if (Array.isArray(v)) return (untouchedOld(v) ? v.slice(0, -1) : v).filter(okChip).map(c => ({ id: c.id, label: c.label, text: c.text })); } catch (e) {}
+    try {
+      let v = JSON.parse(localStorage.getItem(CHIPS_KEY) || 'null');
+      // The untouched old seven: the cache itself becomes the six, so the next edit (on a box without shared
+      // preferences too) starts from the six and Counter never comes back. A box's own list replaces it on the next pull.
+      if (untouchedOld(v)) { v = v.slice(0, -1); try { localStorage.setItem(CHIPS_KEY, JSON.stringify(v)); } catch (e) {} }
+      if (Array.isArray(v)) return v.filter(okChip).map(c => ({ id: c.id, label: c.label, text: c.text }));
+    } catch (e) {}
     return DEFAULT_CHIPS.map(c => ({ ...c }));
   }
   const plainChips = () => DEFAULT_CHIPS.map(c => ({ ...c }));

@@ -197,3 +197,12 @@ test('Reset to defaults gives the new six, without Counter', async () => {
   menuOn(dev).act(el({ 'data-chipreset': '' })); await settle(dev);
   assert.deepEqual(labels(box.state.replyShortcuts), DEFAULTS);
 });
+
+test('a box without shared preferences: the cached old seven becomes six, and a later edit never brings Counter back', async () => {
+  const off = { req: async () => ({ ok: false, status: 404, json: async () => ({}) }) };
+  const dev = withMenu(liveDevice(off, { [CHIPS]: JSON.stringify(OLD7) })); await tick();
+  assert.deepEqual(J(labels(menuOn(dev).chips())), DEFAULTS);
+  assert.deepEqual(labels(JSON.parse(dev.store.get(CHIPS))), DEFAULTS, 'the cache itself is the six');
+  await addChip(dev, 'Why', 'Why does this matter here?');
+  assert.deepEqual(J(labels(menuOn(dev).chips())), [...DEFAULTS, 'Why']);
+});
