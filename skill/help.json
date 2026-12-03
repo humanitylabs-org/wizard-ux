@@ -174,7 +174,7 @@
       "when": "when the box supports it"
     },
     "notification-routing": {
-      "help": "One row per app that sends notifications, each with Badge or Chats."
+      "help": "Per app: Badge or Chats. On your phone: what buzzes Android."
     },
     "voice": {
       "help": "Voice transcription: which speech-to-text service this Wizard uses and whether it is ready.",
@@ -446,10 +446,6 @@
     "wizard/working-in-sent": {
       "help": "A working chat waits in Sent, not Inbox.",
       "where": "Settings › Try new features › Working chats wait in Sent"
-    },
-    "wizard/phone-notify-choice": {
-      "help": "Per source.",
-      "where": "Settings › Try new features › Choose what buzzes your phone"
     },
     "wizard/link-peek": {
       "help": "Desktop: links wait on a card.",
@@ -741,6 +737,7 @@
     "Why would I want private AI?": "Claude and ChatGPT keep what you send on their servers; private AI runs in sealed hardware (Tinfoil) that nobody else, not even us, can see into. Settings › Privacy › Why it matters."
   },
   "retired": {
+    "Choose what buzzes your phone": "on for everyone.",
     "Full screen Exit capsule": "on for everyone.",
     "Orb in every app": "on for everyone.",
     "Pinned apps menu": "on for everyone: Pinned, View all apps, Get.",

@@ -308,10 +308,10 @@
     })();
     try { return await Promise.race([ask, late]); } finally { clearTimeout(timer); }
   }
-  // Chat replies on the phone (wizard-os issue 1197, switch wizard/phone-notify-choice): None = neither the box nor the
+  // Chat replies on the phone (wizard-os issue 1197, on for everyone): None = neither the box nor the
   // native watcher follows the run. Needs me = only the box (the phone keeps only a chat waiting on the owner); the
   // native watcher posts every reply, so it never stands in for the box there.
-  const replyLevel = () => { try { const P = window.WosBell?.phone; return P?.on?.() ? P.level('chats') : 'all'; } catch (e) { return 'all'; } };
+  const replyLevel = () => { try { const P = window.WosBell?.phone; return P?.level ? P.level('chats') : 'all'; } catch (e) { return 'all'; } };
   OUTBOX?.onSent(async (it, res) => {
     const d = DEV(); if (!d || typeof d.watchRun !== 'function' || !res?.runId) return;
     const level = replyLevel();

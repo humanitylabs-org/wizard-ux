@@ -18,7 +18,7 @@ function boot({ storage = new Map(), inboxList = true, notifications = true } = 
   const calls = [], listeners = {};
   const json = (body, status = 200, type = 'application/json') => ({ ok: status < 400, status, headers: { get: () => type }, json: async () => body });
   const fetch = async (url, opts = {}) => {
-    calls.push([opts.method || 'GET', url]);
+    calls.push([opts.method || 'GET', url, opts.body ? JSON.parse(opts.body) : null]);
     if (url.startsWith('/notifications/api/count')) return json({ unread: 3, needs: 0 });
     if (url.startsWith('/notifications/api/items')) return json({ items: [{ id: 'n1', time: 10, title: 'Backup failed', message: 'Disk full' }] });
     if (url.startsWith('/notifications/api/marks')) return json({ marks: {} });
@@ -294,6 +294,10 @@ test('a minimal replacement router owns absent optional hooks: no stock IO, grou
   assert.equal(typeof off, 'function'); w.calls.length = 0;
   B.entered(); B.setRoute('notifications', 'badge'); await B.refresh(true); await settle();
   assert.deepEqual([...B.groups()], []); assert.equal(B.attention(), null);
-  assert.ok(!w.calls.some(([, u]) => u.includes('/notifications/api/routes') || u.includes('/notifications/api/mark')), 'missing hooks never run stock route sync or read marks');
+  assert.ok(!w.calls.some(([m, u]) => u.includes('/notifications/api/mark') || (m === 'POST' && u.includes('/notifications/api/routes'))), 'missing hooks never run stock route sync or read marks');
+  // The phone levels (wizard-os issue 1197, on for everyone) are not routes: they still sync, as {phone} only.
+  assert.equal(B.phone.set('messenger', 'none'), true); await settle();
+  const sent = w.calls.filter(([m, u]) => m === 'POST' && u.includes('/notifications/api/routes')).map(c => c[2]);
+  assert.deepEqual(JSON.parse(JSON.stringify(sent)), [{ phone: { messenger: 'none' } }], 'phone levels only, never the routes');
   off(); assert.equal(B.routing.owner, null);
 });

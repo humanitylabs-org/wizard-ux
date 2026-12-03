@@ -2615,12 +2615,13 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
                 main.post(() -> requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_APP_NOTIFY));
             }
         }
-        /** What buzzes this phone per source (wizard-os issue 1197, switch wizard/phone-notify-choice, off by default):
-         *  the main page copies the switch here as it flips; the levels themselves come from the box. */
+        /** What buzzes this phone per source (wizard-os issue 1197, on for everyone). The name and the on/off argument
+         *  stay for pages from before the switch wizard/phone-notify-choice went; the argument is ignored and the copy
+         *  older versions kept is dropped. The levels themselves come from the box. */
         @JavascriptInterface
         public void phoneChoiceSwitch(boolean on) {
             if (MainActivity.this instanceof AppSessionActivity) return;
-            ai.wizards.os.notify.AppNotify.phoneChoice(MainActivity.this, on);
+            ai.wizards.os.notify.AppNotify.phoneChoice(MainActivity.this);
         }
         /** Recovery mode (wizard-ux issue 1775, on for everyone). The main page still calls recoveryModeSwitch(true) for
          *  Phone 0.10.71 to 0.10.87, which kept a copy of the old switch; here it only removes that copy once. */

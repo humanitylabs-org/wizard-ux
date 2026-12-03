@@ -1,4 +1,4 @@
-// Choose what buzzes your phone (wizard-os issue 1197, switch wizard/phone-notify-choice, off by default). Miguel: "the
+// Choose what buzzes your phone (wizard-os issue 1197, on for everyone; the switch wizard/phone-notify-choice is gone). Miguel: "the
 // user could subscribe to whatever notifications they want, Android notifications specifically ... so the mobile
 // notifications are as useful as possible." The real notif-bell.js and Settings run in a vm against a fake
 // Notifications box that keeps routes and phone levels like notifications mcp/tools.py (one source per write). The
@@ -13,7 +13,6 @@ import { withSettingsParts } from './fixtures/settings-parts.mjs';
 import { withWebParts } from './fixtures/web-parts.mjs';
 
 const read = p => withWebParts(readFileSync(new URL('../' + p, import.meta.url), 'utf8'));
-const SWITCH = 'wizard/phone-notify-choice';
 const settle = async () => { for (let i = 0; i < 10; i++) await new Promise(r => setImmediate(r)); };
 const clone = v => JSON.parse(JSON.stringify(v));
 
@@ -35,7 +34,7 @@ function notificationsBox({ phone = true } = {}) {
   return box;
 }
 
-function device(box, { on = true, storage = new Map(), android = false, native = false } = {}) {
+function device(box, { storage = new Map(), android = false, native = false } = {}) {
   const calls = [], listeners = {}, sent = [];
   const json = (body, status = 200) => ({ ok: status < 400, status, headers: { get: () => 'application/json' }, json: async () => body });
   const fetch = async (url, opts = {}) => {
@@ -48,7 +47,7 @@ function device(box, { on = true, storage = new Map(), android = false, native =
     if (url === '/wizard/v1/phone/reply-notes') return { ok: true, status: 202 };
     return json({ error: 'not found' }, 404);
   };
-  const root = { dataset: { tweaks: on ? SWITCH : '' } };
+  const root = { dataset: { tweaks: '' } };
   const ctx = {
     WosSkinHost: { inboxList: true }, CSS: { escape: s => s },
     localStorage: { getItem: k => storage.has(k) ? storage.get(k) : null, setItem: (k, v) => storage.set(k, String(v)) },
@@ -76,7 +75,7 @@ function device(box, { on = true, storage = new Map(), android = false, native =
   vm.createContext(ctx);
   vm.runInContext(read('web/core/workspace-navigation.js'), ctx);
   vm.runInContext(read('web/core/notif-bell.js'), ctx);
-  ctx.flip = v => { root.dataset.tweaks = v ? SWITCH : ''; ctx.dispatchEvent(new ctx.CustomEvent('wos:experience')); };
+  ctx.started = () => ctx.dispatchEvent(new ctx.CustomEvent('wos:experience'));
   ctx.send = (it, res) => sent.forEach(fn => fn(it, res));
   ctx.phonePosts = () => calls.filter(([m, u, b]) => m === 'POST' && u === '/notifications/api/routes' && b?.phone);
   return ctx;
@@ -84,20 +83,19 @@ function device(box, { on = true, storage = new Map(), android = false, native =
 const levels = P => JSON.parse(JSON.stringify(Object.fromEntries(P.rows().map(r => [r.id, r.level]))));
 const plain = v => JSON.parse(JSON.stringify(v));
 
-test('switch off: no phone choice anywhere, nothing saved, no reply hand-over (nothing changes)', async () => {
-  const box = notificationsBox(), w = device(box, { on: false }), B = w.WosBell;
+test('no switch: the phone choice is always there, and the page reads the box once it has started', async () => {
+  const box = notificationsBox(), w = device(box), B = w.WosBell;
+  box.phone = { messenger: 'none' };
   await B.discover(); await B.refresh(true); await settle();
-  assert.equal(B.phone.on(), false);
-  assert.deepEqual(plain(B.phone.rows()), []);
-  assert.equal(B.phone.hint(), '');
-  assert.equal(B.phone.set('messenger', 'none'), false);
-  w.send({ sessionId: 't1', text: 'plan my trip' }, { runId: 'run1' }); await settle();
-  assert.equal(w.calls.filter(([, u]) => u === '/wizard/v1/phone/reply-notes').length, 0, 'no box hand-over from a computer');
-  assert.equal(w.phonePosts().length, 0);
-  assert.deepEqual(box.phone, {});
+  assert.equal(B.phone.on(), true, 'kept for callers that still ask');
+  assert.ok(B.phone.rows().length >= 3);
+  w.started(); await settle();
+  assert.equal(B.phone.level('messenger'), 'none', 'the box levels are read on start');
+  w.started(); await settle();
+  assert.equal(w.calls.filter(([m, u]) => m === 'GET' && u === '/notifications/api/routes').length >= 1, true);
 });
 
-test('switch on: Chats, Notifications and each app get All / Needs me / None, with the asked-for defaults', async () => {
+test('Chats, Notifications and each app get All / Needs me / None, with the asked-for defaults', async () => {
   const w = device(notificationsBox()), B = w.WosBell;
   await B.discover(); await B.refresh(true); await settle();
   const rows = B.phone.rows();
@@ -171,11 +169,10 @@ test('chat replies from a computer reach the phone too while Chats is All or Nee
   assert.equal((await run({}, 'needs')).length, 1, 'the box posts; the phone keeps only a chat waiting on you');
   assert.equal((await run({}, 'none')).length, 0);
   assert.equal((await run({ native: true })).length, 0, 'inside the Android app web/device.js hands it over itself');
-  assert.equal((await run({ on: false })).length, 0);
 });
 
-test('the main page copies the switch to the Android app: off only once switches settled, then on and off as it flips', async () => {
-  const box = notificationsBox(), w = device(box, { on: false, android: true }), seen = [], timers = [];
+test('the main page tells an older Android app (which kept the old switch) that the choice is on, once at start', async () => {
+  const box = notificationsBox(), w = device(box, { android: true }), seen = [], timers = [];
   w.WizardOSNative = { phoneChoiceSwitch: v => seen.push(v) };
   Object.assign(w, { URL, URLSearchParams, JSON, Date, Proxy, Reflect, navigator: {}, MutationObserver: class { observe() {} },
     setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length; }, clearTimeout() {} });
@@ -183,12 +180,10 @@ test('the main page copies the switch to the Android app: off only once switches
   Object.assign(w.document, { readyState: 'complete', body: { appendChild() {} }, createElement: () => ({}), getElementById: () => null });
   w.document.documentElement.setAttribute = () => {};
   for (const f of ['web/core/home-screen-policy.js', 'web/core/deeplink.js', 'web/core/android-relay.js']) vm.runInContext(read(f), w);
-  assert.deepEqual(seen, [], 'a start never sends off before the switches settled');
+  assert.deepEqual(seen, [true]);
   for (const t of timers.filter(t => t.ms === 5000)) t.fn();
-  assert.deepEqual(seen, [false]);
-  w.flip(true); assert.deepEqual(seen, [false, true]);
-  w.flip(true); assert.deepEqual(seen, [false, true], 'once per change');
-  w.flip(false); assert.deepEqual(seen, [false, true, false]);
+  w.started();
+  assert.deepEqual(seen, [true], 'never off, only once');
 });
 
 test('defaults: every chat reply, messaging apps everything, Notifications and other apps only what needs you', async () => {
@@ -199,8 +194,8 @@ test('defaults: every chat reply, messaging apps everything, Notifications and o
 });
 
 test('Settings › Notifications shows On your phone with the hint, and a tap saves the level', async () => {
-  for (const on of [false, true]) {
-    const w = device(notificationsBox(), { on }), B = w.WosBell; await B.discover(); await B.refresh(true); await settle();
+  {
+    const w = device(notificationsBox()), B = w.WosBell; await B.discover(); await B.refresh(true); await settle();
     const doc = createDocument(), root = doc.createElement('div'); doc.body.appendChild(root);
     if (!('attributes' in root)) Object.defineProperty(Object.getPrototypeOf(root), 'attributes', { configurable: true, get() { return [...this.attrs].map(([name, value]) => ({ name, value })); } });
     const s = { console, URL, setTimeout, clearTimeout, CSS: { escape: String }, navigator: { userAgent: 'Desktop' }, document: doc, location: { host: 'x.test' }, WizCore: {}, WosBell: B, addEventListener() {}, removeEventListener() {} };
@@ -208,7 +203,7 @@ test('Settings › Notifications shows On your phone with the hint, and a tap sa
     vm.runInNewContext(withSettingsParts(read('web/core/settings.js')), s);
     s.WosSettings.mount(root, { shell: 'desktop', live: { ok: true } }).focus('notifications');
     const group = root.querySelector('.st-phone-buzz');
-    if (!on) { assert.equal(group, null, 'switch off: Settings › Notifications is as before'); assert.ok(root.querySelector('[data-notify-app="messenger"]')); continue; }
+    assert.ok(root.querySelector('[data-notify-app="messenger"]'), 'the routing rows stay');
     assert.equal(group.querySelector('h4').textContent, 'On your phone');
     assert.match(group.querySelector('[data-phone-hint]').textContent, /^Reaches your Android phone: every chat reply/);
     const seg = id => root.querySelectorAll(`[data-phone-src="${id}"]`).map(b => `${b.dataset.phoneTo}:${b.getAttribute('aria-checked')}`);
@@ -235,15 +230,13 @@ test('inside the Android app, chat replies set to None: neither the box nor the 
     await sent({ sessionId: 't1', text: 'hi' }, { runId: 'run1' });
     return { watched: watched.length, posted: posted.length };
   };
-  const P = level => ({ on: () => true, level: () => level });
+  const P = level => ({ level: () => level });
   assert.deepEqual(await run(P('none')), { watched: 0, posted: 0 });
   assert.deepEqual(await run(P('needs')), { watched: 0, posted: 1 }, 'the box follows it; the phone keeps only a chat waiting on you');
-  assert.deepEqual(await run({ on: () => false, level: () => 'none' }), { watched: 0, posted: 1 }, 'switch off: as before');
   assert.deepEqual(await run(undefined), { watched: 0, posted: 1 });
   // the box refuses (an older Service): All keeps the native watcher as before; Needs me never starts it (it posts every reply)
   assert.deepEqual(await run(P('all'), 404), { watched: 1, posted: 1 });
   assert.deepEqual(await run(P('needs'), 404), { watched: 0, posted: 1 });
-  assert.deepEqual(await run({ on: () => false, level: () => 'needs' }, 404), { watched: 1, posted: 1 }, 'switch off: as before');
 });
 
 test('a choice made while a sync is in flight is still sent right after it', async () => {
