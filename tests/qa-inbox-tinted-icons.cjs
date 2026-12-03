@@ -6,7 +6,8 @@
 //      🚀 WizardOS Launch a rocket in another colour; two Daily chats have the identical colour; ⚠️ Alerts is the skin's
 //      danger colour; 🦄 Ideas (no icon for 🦄) keeps 🦄 on its tinted wash;
 //   2. Sent, Archived, the tag's own list and the desktop AI apps sidebar draw the same rows as Inbox;
-//   3. an untagged chat keeps the agent's sigil (QA_ALSO=wizard/chat-avatars: the icon for its subject emoji);
+//   3. an untagged chat keeps the agent's sigil (QA_ALSO=wizard/chat-avatars: the icon for its subject emoji); a routed
+//      agent's (Claude's) tagged chat in the same Inbox gets the same icon and colour as the main agent's;
 //   4. an alert from the agent shows a bell in the tinted circle and no second bell before the name; an app's alert
 //      keeps the app's sigil;
 //   5. the sender-line colour reads on the skin (contrast >= 3:1 against the row) and follows a live skin change;
@@ -28,6 +29,8 @@ const now = Date.now(), sec = Math.floor(now / 1000), iso = t => new Date(t).toI
 const CHANNELS = [
   { id: 'daily', agent: 'hermes', name: '📅 Daily', order: 0 }, { id: 'launch', agent: 'hermes', name: '🚀 WizardOS Launch', order: 1 },
   { id: 'alerts', agent: 'hermes', name: '⚠️ Alerts', order: 2 }, { id: 'ideas', agent: 'hermes', name: '🦄 Ideas', order: 3 },
+  // A routed agent's own Daily tag (agent parity: its list draws the same tinted rows).
+  { id: 'claude-daily', agent: 'claude', name: '📅 Daily', order: 4 },
 ].map(c => ({ ...c, createdAt: iso(now - 8e8), archived: false, pinned: false }));
 const AGENTS = [{ id: 'hermes', label: 'Wizard', harness: 'hermes', privacy: 'standard', is_default: true, status: 'running', appearance: { glyph: 'a', hue: 260 } },
   { id: 'claude', label: 'Claude', harness: 'claude', privacy: 'standard', status: 'running', appearance: { glyph: 'c', hue: 20 } }];
@@ -41,6 +44,8 @@ const fresh = () => ({
   'qa-old': { title: 'Old launch notes', at: now - 6 * D, archived: true, channel: 'launch', msgs: [['user', 'Old notes', 0], ['assistant', 'Old answer', 60]] },
   'qa-sent': { title: 'Book the launch venue', at: now - 2 * 3600e3, channel: 'launch', msgs: [['user', 'Book the launch venue', 0]] },
 });
+const ROUTED = { 'qa-claude-d': { title: 'Claude morning sweep', at: now - 11 * M, channel: 'claude-daily', msgs: [['user', 'Sweep my morning', 0], ['assistant', 'Two things.', 30]] },
+  'qa-claude-plain': { title: 'Claude essay', at: now - 40 * M, msgs: [['user', 'Draft an essay', 0], ['assistant', 'Here is a draft.', 60]] } };
 const raw = (sid, s) => ({ id: sid, title: s.title, runtime: 'direct', status: 'completed', updated_at: iso(s.at), updatedAt: iso(s.at), last_active: s.at / 1000, message_count: s.msgs.length, messageCount: s.msgs.length,
   preview: s.msgs.at(-1)?.[1] || '', latest_message: { role: s.msgs.at(-1)?.[0], content: s.msgs.at(-1)?.[1], timestamp: s.at / 1000 }, startedAt: iso(s.at - 6e5), archived: !!s.archived,
   ...(s.msgs.some(m => m[0] === 'assistant') ? { last_assistant_at: iso(s.at) } : {}), ...(s.channel ? { channel: s.channel, tags: [s.channel] } : { tags: [] }) });
@@ -127,7 +132,7 @@ async function boot(browser, skin, desktop, entry) {
     if (p === '/wizard/v1/setup') return r.fulfill({ json: { first_run: false, seen: true } });
     if (p === '/wizard/v1/channels') return r.fulfill({ json: { schema: 'wizard.channels/1', sort: 'az', migratedAt: iso(now - D), channels: CHANNELS.map(c => ({ ...c, count: Object.values(threads).filter(t => t.channel === c.id).length })), tags: true } });
     if (p === '/wizard/v1/channels/read') return r.fulfill({ json: { schema: 'wizard.channel-reads/1', at: {} } });
-    if (p === '/wizard/v1/channels/tags') { const t = threads[u.searchParams.get('sessionId')]; return r.fulfill({ json: { sessionId: u.searchParams.get('sessionId'), tags: t?.channel ? [t.channel] : [] } }); }
+    if (p === '/wizard/v1/channels/tags') { const t = threads[u.searchParams.get('sessionId')] || ROUTED[u.searchParams.get('sessionId')]; return r.fulfill({ json: { sessionId: u.searchParams.get('sessionId'), tags: t?.channel ? [t.channel] : [] } }); }
     if (p === '/wizard/v1/boomerangs') return r.fulfill({ json: { reminders: [] } });
     if (p === '/wizard/hermes/api/sessions' && u.searchParams.has('channel')) {
       const id = u.searchParams.get('channel'), data = Object.entries(threads).filter(([, s]) => s.channel === id).map(([k, s]) => ({ ...raw(k, s), listVersion: 1, agent: '', createdAt: iso(s.at) }));
@@ -135,12 +140,12 @@ async function boot(browser, skin, desktop, entry) {
     }
     if (p === '/wizard/hermes/api/sessions') {
       const ag = u.searchParams.get('agent') || '';
-      if (ag && ag !== 'hermes') return r.fulfill({ json: { data: [], has_more: false } });
+      if (ag && ag !== 'hermes') return r.fulfill({ json: { data: ag === 'claude' ? Object.entries(ROUTED).map(([k, s]) => raw(k, s)) : [], has_more: false } });
       return r.fulfill({ json: { data: Object.entries(threads).map(([k, s]) => raw(k, s)), has_more: false } });
     }
     const m = /^\/wizard\/hermes\/api\/sessions\/([^/]+)(\/messages)?$/.exec(p);
     if (m) {
-      const sid = decodeURIComponent(m[1]), s = threads[sid]; if (!s) return r.fulfill({ status: 404, json: { error: 'missing' } });
+      const sid = decodeURIComponent(m[1]), s = threads[sid] || ROUTED[sid]; if (!s) return r.fulfill({ status: 404, json: { error: 'missing' } });
       const t0 = s.at / 1000 - 600;
       return r.fulfill({ json: m[2] ? { messages: s.msgs.map(([role, content, dt]) => ({ role, content, timestamp: t0 + dt })) } : { session: raw(sid, s) } });
     }
@@ -211,6 +216,13 @@ function checkOn(R, where, A) {
         same(S.arch.rows['qa-old'], inb['qa-launch'], `${skin}: Archived's launch row = Inbox's launch row`);
         same(S.tag.rows['qa-launch'], inb['qa-launch'], `${skin}: the tag list's row = Inbox's`);
         A.equal(S.tag.rows['qa-launch'].place, 'Inbox');
+        // Agent parity (main vs routed): the routed agent's chats are rows of the same Inbox; its own 📅 Daily tag draws
+        // the same calendar in the same colour, its untagged chat keeps its own avatar.
+        const rd = inb['qa-claude-d'], rp = inb['qa-claude-plain'];
+        if (SW) {
+          A.ok(rd && rd.icon === 'calendar' && rd.from === 'Daily' && rd.fromColor === inb['qa-d1'].fromColor && rd.avBg === inb['qa-d1'].avBg, 'routed: its Daily row has the main agent\'s calendar and colour ' + JSON.stringify(rd));
+          A.ok(rp && !rp.icon && !/\bch-ti\b/.test(rp.cls), 'routed: an untagged chat keeps its own avatar ' + JSON.stringify(rp));
+        } else A.ok(rd && !rd.icon && rd.avText === '📅' && !/\bch-ti\b/.test(rd.cls), 'off: the routed row is today\'s ' + JSON.stringify(rd));
         // 5. A live skin change: the colours follow (the light skin darkens the ink, the dark one doesn't).
         const other = skin === 'obsidian-light' ? 'nebula' : 'obsidian-light';
         await view('inbox'); await nap(500);

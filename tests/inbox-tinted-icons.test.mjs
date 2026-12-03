@@ -141,6 +141,22 @@ test('with wizard/chat-avatars on too: an untagged chat shows the icon for its s
   assert.match(avOf(on.bgw.body).inner, /data-icon="heart"/, 'a waiting task too');
 });
 
+test('agent parity: a routed agent\'s tagged rows (host-profile, container, restricted) get the same icon and colour as the main agent\'s', () => {
+  const p = part(ID), main = wraps(p.draw());
+  for (const agent of ['host-ops', 'box', 'locked']) {
+    const rows = ROWS().filter(s => s.id in TAGS).map(s => ({ ...s, agent }));
+    const r = wraps(p.api.inboxRowsBody({ id: 'w' }, rows, { awake: [], later: [] }));
+    for (const id of ['d1', 'launch', 'alerts', 'idea']) {
+      assert.equal(avOf(r[id].body).inner, avOf(main[id].body).inner, `${agent} ${id}: the same icon`);
+      assert.equal(tintOf(r[id].cls), tintOf(main[id].cls), `${agent} ${id}: the same colour`);
+      assert.equal(fromOf(r[id].body), fromOf(main[id].body), `${agent} ${id}: the same sender line`);
+    }
+    // An untagged routed chat keeps its own agent's sigil, as today.
+    const u = wraps(p.api.inboxRowsBody({ id: 'w' }, [row('plain', 'WHOOP recovery check', { agent })], { awake: [], later: [] }));
+    assert.match(avOf(u.plain.body).inner, new RegExp(`ag-sig">${agent}<`));
+  }
+});
+
 test('flipping the switch repaints the open lists at once', () => {
   const p = part('');
   const n = p.listeners['wos:experience'].length;
