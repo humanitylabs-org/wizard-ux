@@ -133,9 +133,18 @@ window.WizCore.chatsParts.inboxrows = function ({ actMark, actNeeds, actUnread, 
   }
   // Pin rank: 1 today's Daily, 2 #priority / urgent / a critical ask, 0 not pinned; a pinned-to-top thread is a fraction
   // below 1 (its place in the pin list). Read once per paint (ibPins).
+  // wizard-ux issue 2326: a chat said urgent is pinned only while it waits on him (unread, or it asks something), so a
+  // stale urgent pin ends by itself; and any pin the Inbox makes stays off once he unpinned it (core/chat-pins.js
+  // unpinned, the box's unpinnedChats), so the 📌 and the row menu's Unpin agree (WosChatPins.shown).
+  const ibUnpinned = () => { try { return window.WosChatPins?.unpinned?.() || new Set(); } catch (_) { return new Set(); } };
+  function ibAutoRank(today, urgent) {
+    return s => !s ? 0 : s.id === today ? 1 : (s.critical || (urgent.has(s.id) && (actNeeds(s) || actUnread(s))) || ibTags(s).some(sp => ibBare(chanFace(sp.name).label || sp.name) === 'priority')) ? 2 : 0;
+  }
+  // (the row itself when the caller has it: a routed agent's thread may share its id with a main one)
+  try { window.WosChatPins?.auto?.((id, row) => { const s = row && row.id === id ? row : LIVE.session?.(id); return !!s && ibAutoRank(ibDailyToday(), ibUrgent())(s) > 0; }); } catch (_) {}
   function ibPinFacts() {
-    const today = ibDailyToday(), urgent = ibUrgent(), tops = ibTops();
-    const base = s => !s ? 0 : s.id === today ? 1 : (s.critical || urgent.has(s.id) || ibTags(s).some(sp => ibBare(chanFace(sp.name).label || sp.name) === 'priority')) ? 2 : 0;
+    const today = ibDailyToday(), urgent = ibUrgent(), tops = ibTops(), off = ibUnpinned(), auto = ibAutoRank(today, urgent);
+    const base = s => !s || off.has(s.id) ? 0 : auto(s);
     if (!tops) return { pin: base };
     return { pin: s => s && tops.has(s.id) ? tops.get(s.id) : base(s), top: s => !!s && tops.has(s.id), base };
   }

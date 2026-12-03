@@ -13,7 +13,7 @@ window.WizCore.chatsParts.setup = function ({ AGS, attOf, ch, chanStoreMove, cha
   const KIT = window.WosChat;
   const INC = window.WizCore.incognitoChats?.({ win: id => W[id], elOf: id => elOf(id), paint: id => { const w = W[id]; if (w) renderChats(w); }, grow: growTa, toast, kit: KIT });
   // Pins (core/chat-pins.js, synced per owner) and Boomerang (core/scheduled-reminders.js, loads after this file).
-  const PIN0 = window.WosChatPins || { has: () => false, toggle: () => false, partition: rows => ({ pinned: [], rest: rows }) };
+  const PIN0 = window.WosChatPins || { has: () => false, shown: () => false, toggle: () => false, partition: rows => ({ pinned: [], rest: rows }) };
   // Pins can be turned off in the Filter sheet (View › Pins): no Pinned section, no Pin in the menu, no row pin. Saved
   // pins are kept, so turning Pins back on restores them.
   const PINS_KEY = 'wos.chats.pins.v1';
@@ -33,7 +33,7 @@ window.WizCore.chatsParts.setup = function ({ AGS, attOf, ch, chanStoreMove, cha
   const paintPins = () => { try { if (pinsOn()) delete document.documentElement.dataset.pins; else document.documentElement.dataset.pins = 'off'; } catch (e) {} };
   paintPins();
   // Thread tracker (tweak, off by default): strip, row dots, Reply. Read from globalThis, only when something asks.
-  const PIN = { ...PIN0, on: pinsOn, has: id => pinsOn() && PIN0.has(id), toggle: id => PIN0.toggle(id), partition: (rows, keep) => pinsOn() ? PIN0.partition(rows, keep) : { pinned: [], rest: rows } };
+  const PIN = { ...PIN0, on: pinsOn, has: id => pinsOn() && PIN0.has(id), shown: (id, row) => pinsOn() && (PIN0.shown ? PIN0.shown(id, row) : PIN0.has(id)), toggle: (id, row) => PIN0.toggle(id, row), partition: (rows, keep) => pinsOn() ? PIN0.partition(rows, keep) : { pinned: [], rest: rows } };
   const BOOM = () => window.WosBoomerang || null;
   const PIN_SVG = '<svg class="ch-pin-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 4 5 5-4 2-3 5-2-2-5 5-1-1 5-5-2-2 5-3 2-4Z"/></svg>';
   const TOPIC = window.WosTopicEmoji;
