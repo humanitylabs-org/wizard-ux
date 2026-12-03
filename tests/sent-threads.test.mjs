@@ -46,7 +46,8 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 
 const SMART = 'wizard/smart-inbox';
 function shell({ tweaks = SMART, threads = THREADS(), sent = SENT(), agent = '' } = {}) {
-  const ctx = { console, Date, Map, Set, structuredClone, document: { documentElement: { dataset: { tweaks } }, addEventListener() {} }, localStorage: { getItem: () => null, setItem() {} } };
+  // (the Classic desktop: on the phone and in AI apps the AI chats pill bar, wizard-ux issue 2235, names Sent's second section Done)
+  const ctx = { console, Date, Map, Set, structuredClone, document: { documentElement: { dataset: { tweaks, shell: 'desktop' } }, addEventListener() {} }, localStorage: { getItem: () => null, setItem() {} } };
   ctx.window = ctx; ctx.globalThis = ctx; ctx.addEventListener = () => {}; ctx.WizCore = { chatsParts: {} };
   modelContext(ctx);
   const st = { ok: true, gone: false, rows: sent, next: null };
