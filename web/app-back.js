@@ -42,7 +42,7 @@ window.WizCore.appParts.back = function ({ $, $$, agentWin, appVars, CHATS, clos
     const d = appVars.desks[appVars.idx], f = appVars.W[d.focus];
     if (f && CHATS.isHosted(f.id)) return CHATS.threadBack(f);
     if (f) {
-      // Opened from a link in Apps (wizard-ux issue 2197, switch wizard/link-apps): the first Back lands where the link
+      // Opened from a link in Apps (wizard-ux issue 2197): the first Back lands where the link
       // was tapped (the thread, at its place); the app stays open in Apps. After that, Back is the app's own again.
       if (f.linkBack) {
         const lb = f.linkBack, t = appVars.W[lb.win] && deskOf(lb.win) >= 0 ? deskOf(lb.win) : appVars.desks.findIndex(x => x.id === lb.desk);

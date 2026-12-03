@@ -506,10 +506,6 @@
       "help": "Tag = chat list.",
       "where": "Settings › Try new features › Tags open as chat lists"
     },
-    "wizard/link-apps": {
-      "help": "Phone only.",
-      "where": "Settings › Try new features › Links in Apps"
-    },
     "wizard/phone-quiet-push": {
       "help": "Android: no Ready line.",
       "where": "Settings › Try new features › One quiet phone notification"
@@ -788,6 +784,7 @@
     "Why would I want private AI?": "Claude and ChatGPT keep what you send on their servers; private AI runs in sealed hardware (Tinfoil) that nobody else, not even us, can see into. Settings › Privacy › Why it matters."
   },
   "retired": {
+    "Links in Apps": "on for everyone: a phone chat link opens in Apps; Back returns to the chat.",
     "Mark done finishes it": "on for everyone: archives when nothing else waits; tells the agent.",
     "Buttons that tick things off in apps": "on for everyone: a reply button can tick a step in an app, no agent reply.",
     "Apps borrow the meeting mic": "on for everyone: apps use the mic while a meeting records.",

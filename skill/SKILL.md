@@ -199,7 +199,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Full screen with a visible Exit**: Phone.
 - **Hide the bottom bar in an open chat**: Chat fills the phone.
 - **Inbox: the 3 things that matter now**: Hourly ping, urgent only between.
-- **Links in Apps**: Phone only.
 - **Links wait for a tap**: Desktop: links wait on a card.
 - **Lit phone bar**: Phone: lit bar tab.
 - **Load apps when their desk is shown**: Apps load once their desk shows.
@@ -242,6 +241,7 @@ Switches that are ordinary settings or views, not tester switches:
 - **Open the holding app**: Update banner opens it. Where: Settings › Try new features › Open the holding app.
 
 No longer switches (owners and old chats may still name them):
+- **Links in Apps**: on for everyone: a phone chat link opens in Apps; Back returns to the chat.
 - **Mark done finishes it**: on for everyone: archives when nothing else waits; tells the agent.
 - **Buttons that tick things off in apps**: on for everyone: a reply button can tick a step in an app, no agent reply.
 - **Apps borrow the meeting mic**: on for everyone: apps use the mic while a meeting records.
