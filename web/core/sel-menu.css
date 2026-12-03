@@ -24,8 +24,8 @@
 .selmenu svg { width: 19px; height: 19px; fill: none; stroke: var(--violet-2, #b99bff); stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
 .selmenu.tight { max-width: calc(100vw - 16px); }
 .selmenu.tight button { min-width: 44px; padding: 6px 5px; }
-/* Reply shortcuts (wizard-ux issue 2186, switch wizard/reply-shortcuts): two rows in one panel (its opaque fill is the
- * switch's tweak.css, per skin). The top row is the tools that act at once; under a thin divider, pills that write into
+/* Reply shortcuts (wizard-ux issue 2186, on for everyone): two rows in one fully opaque panel (its fill per skin is at the
+ * end of this file). The top row is the tools that act at once; under a thin divider, pills that write into
  * the reply box scroll sideways. The pills are outlined words, not icon tools, so it is clear which ones act and which
  * ones write. The menu takes its width from the top row (the pills row adds none: contain), never wider than the screen. */
 .selmenu.two { flex-direction: column; align-items: stretch; gap: 0; padding: 4px 4px 6px; min-width: min(300px, calc(100vw - 16px)); max-width: calc(100vw - 16px); }
@@ -49,3 +49,6 @@
 [data-selchips] .sm-chipform :is(input, textarea) { width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid var(--wz-border); border-radius: 10px;
   background: var(--wz-surface); color: var(--wz-text); font-size: var(--wz-text-md); line-height: 1.35; resize: vertical; }
 [data-selchips] .sm-chipacts { margin-top: 0; }
+/* The two-row menu is fully opaque (issue 2186): no see-through part, and an opaque floor under the panel's own fill.
+ * Skins that draw the menu as glass (Obsidian, Landscapes) give the two-row menu their own solid colour in skin.css. */
+html:root .selmenu.two { background-color: black; -webkit-backdrop-filter: none; backdrop-filter: none; }

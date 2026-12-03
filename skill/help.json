@@ -184,7 +184,7 @@
       }
     },
     "selection": {
-      "help": "Text selection menu: what it offers on selected words in a chat (Copy, Share, Quote, Look up, Search, Select all), each on or off.",
+      "help": "Text selection menu: what it offers on selected words in a chat (Copy, Share, Save, Quote, Look up, Search, Select all), your reply shortcuts, and where Save goes.",
       "controls": {
         "Text selection menu": null,
         "Copy": null,
@@ -192,7 +192,20 @@
         "Quote": "quote the words in your reply",
         "Look up": null,
         "Search": null,
-        "Select all": null
+        "Select all": null,
+        "Save": "the words and a link back, to the app you pick",
+        "Reply shortcuts": "pills that quote the words plus a line in your reply",
+        "Expand": null,
+        "Clarify": null,
+        "Simplify": null,
+        "Evidence": null,
+        "Source": null,
+        "Example": null,
+        "Counter": null,
+        "Add a shortcut": null,
+        "Edit": null,
+        "Reset to defaults": null,
+        "Save selected words to": null
       }
     },
     "bar-voice-buttons": {
@@ -397,10 +410,6 @@
     "wizard/message-menu": {
       "help": "Hold a message: Copy, Share, Reply.",
       "where": "Settings › Try new features › Message menu on long-press"
-    },
-    "wizard/reply-shortcuts": {
-      "help": "Quick asks under selected words.",
-      "where": "Settings › Try new features › Reply shortcuts"
     },
     "wizard/single-agent-names": {
       "help": "One agent: chats show no agent name.",
@@ -765,6 +774,7 @@
   },
   "retired": {
     "Lit phone bar": "on for everyone: bar names every slot, lit tab, no orb ring.",
+    "Reply shortcuts": "on for everyone.",
     "Didn't need me tap": "on for everyone: a vote chip under a chat's last reply.",
     "One menu on the bar": "on for everyone: Messenger, Apps and AI chats share one menu.",
     "Menu points at its slot": "on for everyone.",
