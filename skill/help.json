@@ -463,10 +463,6 @@
       "help": "Twin chat headers, no X.",
       "where": "Settings › Try new features › Twin chats"
     },
-    "wizard/full-screen-restyle": {
-      "help": "Phone.",
-      "where": "Settings › Try new features › Full screen with a visible Exit"
-    },
     "wizard/phone-bar-big": {
       "help": "Phone.",
       "where": "Settings › Try new features › Big phone bar icons"
@@ -738,6 +734,7 @@
   },
   "retired": {
     "Choose what buzzes your phone": "on for everyone.",
+    "Full screen Exit capsule": "on for everyone.",
     "Orb in every app": "on for everyone.",
     "Pinned apps menu": "on for everyone: Pinned, View all apps, Get.",
     "App rail on the left": "on for everyone: desktop apps column on the left, hover for names.",

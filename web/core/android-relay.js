@@ -119,7 +119,7 @@
     notifyWas = names; try { n.appNotifySwitch(true, names); } catch (_) {}
   }
   /* What buzzes this phone per source (wizard-os issue 1197, on for everyone): the Android app applies the owner's
-   * levels (saved on the box). Phone 0.10.94 to 0.10.101 still keep a copy of the old switch
+   * levels (saved on the box). Phone 0.10.94 to 0.10.102 still keep a copy of the old switch
    * wizard/phone-notify-choice, so the main page tells it the choice is on; newer ones only drop that copy. */
   try { const n = window.WizardOSNative; if (n && typeof n.phoneChoiceSwitch === 'function' && !window.WizHomeScreenPolicy?.mode) n.phoneChoiceSwitch(true); } catch (_) {}
   window.addEventListener('wos:experience', () => { notifySync(); });

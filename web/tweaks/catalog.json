@@ -55,7 +55,6 @@
     "wizard/phone-quiet-push",
     "wizard/app-header",
     "wizard/image-zoom",
-    "wizard/full-screen-restyle",
     "wizard/phone-bar-big"
   ],
   "defaults": [

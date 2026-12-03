@@ -71,7 +71,7 @@ public final class AppNotify {
     }
 
     /** What buzzes this phone per source (wizard-os issue 1197) is on for everyone: the reader always applies the
-     *  owner's phone levels from the box. Pages still call this for Phone 0.10.94 to 0.10.101, which kept a copy of the
+     *  owner's phone levels from the box. Pages still call this for Phone 0.10.94 to 0.10.102, which kept a copy of the
      *  old switch wizard/phone-notify-choice; here it only drops that copy. */
     public static void phoneChoice(Context c) {
         SharedPreferences p = prefs(c);
