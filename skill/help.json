@@ -515,6 +515,10 @@
       "help": "Summary card or full reply, never both.",
       "where": "Settings › Try new features › Summary or full reply"
     },
+    "wizard/private-agent-ahead": {
+      "help": "Private agent builds behind Welcome.",
+      "where": "Settings › Try new features › Private agent ready ahead"
+    },
     "wizard/private-first-setup": {
       "help": "New installs start private with Tinfoil.",
       "where": "Settings › Try new features › Private first setup"

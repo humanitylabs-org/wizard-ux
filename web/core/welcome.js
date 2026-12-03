@@ -61,6 +61,8 @@
   const readyWords = () => pfBuilding() ? ['', 'Your private agent is getting ready. Carry on: your first message waits for it.']
     : pfBuildSeen && pf?.private_agent_ready === true ? [' ok', 'Your private agent is ready.'] : null;
   const readyLine = () => { const w = readyWords(); return w ? `<p class="wl-status${w[0]}" role="status" data-wl-ready>${esc(w[1])}</p>` : ''; };
+  // A failed or timed-out read is no answer: keep what the box said last, so a blip never counts as ready.
+  async function pfReadKeep() { const last = pf; const s = await pfRead(); if (!s) pf = last; return pf; }
   // Keep the line right in place (a repaint would drop words typed in the box) while the build runs.
   function readyWatch() {
     clearTimeout(readyT);
@@ -69,7 +71,7 @@
     const mine = el;
     readyT = setTimeout(async () => {
       if (el !== mine) return;
-      await pfRead();
+      await pfReadKeep();
       if (el !== mine) return;
       const line = el.querySelector('[data-wl-ready]'), w = readyWords();
       if (line && w) { line.className = 'wl-status' + w[0]; line.textContent = w[1]; }
@@ -84,7 +86,7 @@
     log('send:waits-private');
     while (el && pfBuilding() && Date.now() < end) {
       await new Promise(r => setTimeout(r, 1500));
-      await pfRead();
+      await pfReadKeep();
     }
   }
   // Switch on: Tinfoil first, then the two extras; off: PROVIDERS as listed.

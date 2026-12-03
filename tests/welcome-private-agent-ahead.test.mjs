@@ -114,6 +114,21 @@ test('switch on: the line turns to "ready" in place, without a repaint', async (
   assert.ok(await until(() => d.sent.length === 1))
 })
 
+test('switch on: a read that fails while the agent builds never counts as ready', async () => {
+  const box = fakeBox({ pf: OFF }), d = device(box, { tweaks: 'wizard/private-agent-ahead' })
+  await connectTinfoil(box, d, { private_agent_ready: false })
+  d.press('next')
+  const real = box.fetch
+  box.fetch = async (url, init) => (String(url).endsWith('/wizard/v1/private-first') ? { ok: false, status: 502, json: async () => ({}) } : real(url, init))
+  d.submit()
+  await wait(60)
+  assert.deepEqual(d.sent, [], 'still waiting after failed reads')
+  assert.match(d.line.textContent, /getting ready/)
+  box.fetch = real
+  box.pf = { ...box.pf, private_agent_ready: true }
+  assert.ok(await until(() => d.sent.length === 1))
+})
+
 test('switch on: a failed build stops the wait, and Send goes as before', async () => {
   const box = fakeBox({ pf: OFF }), d = device(box, { tweaks: 'wizard/private-agent-ahead' })
   await connectTinfoil(box, d, { private_agent_ready: false })
