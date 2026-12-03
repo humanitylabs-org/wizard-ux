@@ -114,7 +114,7 @@ Voice & typing: speech-to-text, which microphone the phone uses, the text select
 
 ### Phones & devices
 Phones & devices: connect your phone to this Wizard (over Tailscale, with a QR code), see the devices that can reach it, and turn device access off. (owner only).
-- Device access: connect a phone or other device (scan the Wizard app's QR code). Your devices: those on your Tailscale account, online or not; remove them on Tailscale's site. Turn off device access leaves Tailscale (asks first; chats stay).
+- Device access: connect a phone or other device (scan the Wizard app's QR). Your devices: those on your Tailscale account (remove them on Tailscale's site). Turn off device access leaves Tailscale (asks; chats stay).
   - Remove a device: opens Tailscale's device list in the browser
   - Turn off device access: asks to confirm, then every device loses access until you connect one again
 
@@ -147,7 +147,7 @@ About & updates: update WizardOS (Automatic or Ask me), the release channel (For
   - Ask me: nothing installs until you tap Install
   - For testers: every new release as soon as it's out; shows Try new features
   - For everyone: releases testers have used for about 3 days
-- Wizard: whether this device is connected and its address; interface and server update separately. Technical details: interface revision. Gestures & help: How Wizard works (phone) or the keys guide (desktop). On Android also Recording, Reply notifications, app version.
+- Wizard: this device's connection and address; interface and server update apart. Technical details: interface revision. Gestures & help: How Wizard works (phone) or the keys guide (desktop). Android adds Recording, Reply notifications, app version.
   - Connected: this device's connection to your Wizard
   - Recording: Android: recording keeps going with the screen off
   - Reply notifications: Android: a notification when the agent answers a chat you sent from the phone
@@ -198,6 +198,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Links wait for a tap**: Desktop: links wait on a card.
 - **Machines on Home**: A slim status strip on Home; Settings › System holds the rest.
 - **Message menu on long-press**: Hold a message: Copy, Share, Reply.
+- **Messenger always in Recent**: Phone.
 - **No agent name on chats when you have one agent**: One agent: chats show no agent name.
 - **Now playing**: Bars on a playing app's icon; tap to pause. Desktop: Option+P.
 - **One quiet phone notification**: Android: no Ready line.

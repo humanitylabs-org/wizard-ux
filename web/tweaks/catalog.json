@@ -56,7 +56,8 @@
     "wizard/orb-screen-context",
     "wizard/image-zoom",
     "wizard/phone-bar-big",
-    "wizard/agent-build-previews"
+    "wizard/agent-build-previews",
+    "wizard/messenger-recent"
   ],
   "defaults": [
     "wizard/update-hold-open"
