@@ -111,7 +111,7 @@ final class PinInstantScenario {
                 offline[0] = ((MainActivity) a1).reachOfflineShowing(); covered[0] = ((MainActivity) a1).pinShotShowing(); });
             assertFalse("slow load, box answering: no Can't reach at 11.5 s", offline[0]);
             assertTrue("slow load: the window is still covered (never empty)", covered[0]);
-            assertTrue("slow load: the phone asked the box's health check", box.saw("GET /shell-health"));
+            assertTrue("slow load: the phone asked the box's health check", box.saw("GET /wizard-os-home/shell-health"));
             assertNotNull("slow load: the live app", find(device, By.textStartsWith("Pinned app v1"), 20000));
             Log.i(TAG, "slow load (page held back 13 s): no Can't reach, the app by " + (SystemClock.uptimeMillis() - slow) + " ms");
             device.pressHome();
@@ -414,7 +414,7 @@ final class PinInstantScenario {
                         + "var f=document.createElement('iframe');f.src='" + (redirectStart ? "/qa-pin/start" : "/qa-pin/") + "';f.style.cssText='border:0;width:100vw;height:100vh;display:block';"
                         + "f.addEventListener('load',function(){requestAnimationFrame(function(){setTimeout(function(){try{WizardOSNative.pinShown()}catch(e){}},120)})});"
                         + "document.body.appendChild(f);</script>";
-                } else if (path.equals("/shell-health")) {
+                } else if (path.equals("/wizard-os-home/shell-health")) {
                     type = "application/json"; out = "{\"ok\":true}";
                 } else if (path.equals("/qa-pin/start")) {
                     status = "302 Found"; out = ""; location = "/qa-pin/";

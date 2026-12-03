@@ -104,6 +104,18 @@ public final class HangWatch {
         Log.w(TAG, "WebView page process stopped responding");
     }
 
+    /** Wizard-ux issue 2347 (reopened): the page ran but ignored taps, and the app rebuilt it. `what`: element names under
+     *  the taps, at the centre and in focus (TapWatch, never content). Saved like a hang and sent with the next report. */
+    public static void deafPage(Context c, java.util.List<String> what, long ms) {
+        HangLog l = log(c);
+        HangLog.Hang h = new HangLog.Hang();
+        h.at = System.currentTimeMillis(); h.at0 = SystemClock.uptimeMillis(); h.kind = "touch"; h.ms = ms;
+        for (String s : what) if (h.frames.size() < HangLog.FRAMES) h.frames.add(HangLog.frame(s));
+        l.add(h);
+        Log.w(TAG, "page ignored taps: " + what);
+        ScrollCaptureDiagnostics.hang(c);
+    }
+
     public static void webviewResponsive(Context c) {
         HangLog.Hang h;
         synchronized (HangWatch.class) { h = webview; webview = null; }

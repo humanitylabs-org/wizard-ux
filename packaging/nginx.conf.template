@@ -74,6 +74,9 @@ http {
 
     if ($wizard_desktop_page) { return 302 $wizard_desktop_page$is_args$args; }
     location = /shell-health { default_type application/json; return 200 '{"ok":true,"component":"wizard-shell"}'; }
+    # The same check inside the shell's own mount (wizard-ux#2347): an owner edge that forwards only /wizard-os-home/
+    # to the shell answered the phone's /shell-health with 404; this path reaches the shell wherever it is mounted.
+    location = /wizard-os-home/shell-health { default_type application/json; return 200 '{"ok":true,"component":"wizard-shell"}'; }
     location = / { return 302 /wizard-os-home/$is_args$args; }
     location = /wizard-os-home { return 302 /wizard-os-home/$is_args$args; }
     location = /wizard-ux { return 302 /wizard-os-home/$is_args$args; }
