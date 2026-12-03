@@ -98,7 +98,7 @@ const TAGS = [{ id: 'work', agent: 'hermes', name: 'Work', order: 0, createdAt: 
       const vis = el => !!el && !el.hidden && el.getClientRects().length > 0 && getComputedStyle(el).display !== 'none';
       const ap = document.getElementById('appsPanel'), cs = document.getElementById('chatsSwitch'), grid = document.getElementById('appsGrid');
       const pin = document.querySelector('.launcher.open .sec-pin'), P = window.WizCore.phoneSections;
-      const look = el => { if (!vis(el)) return null; const s = getComputedStyle(el); return { cls: el.className, bg: s.backgroundColor, bgImg: s.backgroundImage, radius: s.borderRadius, opacity: +s.opacity, rows: el.querySelectorAll('.ap-row').length, rowH: Math.round(el.querySelector('.ap-open')?.getBoundingClientRect().height || 0), names: [...el.querySelectorAll('.ap-nm')].map(x => x.textContent.trim()) }; };
+      const look = el => { if (!vis(el)) return null; const s = getComputedStyle(el); return { cls: el.className, bg: s.backgroundColor, bgImg: s.backgroundImage, radius: s.borderRadius, opacity: +s.opacity, rows: el.querySelectorAll('.ap-row').length, rowH: Math.round(el.querySelector('.ap-open')?.getBoundingClientRect().height || 0), box: (r => ({ left: Math.round(r.left), right: Math.round(r.right), width: Math.round(r.width), screen: Math.round(document.getElementById('device')?.getBoundingClientRect().width || innerWidth) }))(el.getBoundingClientRect()), names: [...el.querySelectorAll('.ap-nm')].map(x => x.textContent.trim()) }; };
       const front = (() => { const d = window.__wos?.appVars?.desks?.[window.__wos.appVars.idx]; return d ? d.id : null; })();
       return { apps: look(ap), chats: look(cs), chatsSheet: vis(cs) && cs.classList.contains('cs-sheet'), nine: vis(grid), pin: vis(pin),
         lit: [...document.querySelectorAll('#dock .sec-tile.on')].map(b => b.dataset.sec), current: P.current(), slotId: P.slotId(),
@@ -183,8 +183,13 @@ const TAGS = [{ id: 'work', agent: 'hermes', name: 'Work', order: 0, createdAt: 
     await tap(tile('apps')); if (!(await state()).apps) await tap(tile('apps'));
     const lookA = (await state()).apps; await tap(tile('apps'));
     await tap(tile('chats')); if (!(await state()).chats) await tap(tile('chats'));
-    const lookC = (await state()).chats; await page.evaluate(() => window.WizCore.chatsSwitcher.close()); await nap(300);
+    await nap(400); const lookC = (await state()).chats; await page.evaluate(() => window.WizCore.chatsSwitcher.close()); await nap(300);
     report.steps.look = { apps: lookA, chats: lookC };
+    // wizard-ux issue 2304: only the apps menu is three quarters wide; the AI chats menu keeps the panel's own
+    // max(190px, 54%) at the left edge (210 px at 390), and the apps menu stays at the right edge.
+    const own = Math.max(190, lookC.box.screen * 0.54);
+    assert.ok(Math.abs(lookC.box.width - own) <= 1.5 && lookC.box.left <= 8, '2304. AI chats menu keeps its own width ' + JSON.stringify({ chats: lookC.box, own }));
+    assert.ok(lookA.box.width >= lookA.box.screen * 0.74 && lookA.box.width <= lookA.box.screen * 0.76 && lookA.box.screen - lookA.box.right <= 8, '2304. apps menu stays 3/4 wide ' + JSON.stringify(lookA.box));
     assert.ok(lookA && lookC && lookA.bg === lookC.bg && lookA.radius === lookC.radius && lookA.rowH === lookC.rowH && lookA.opacity === 1 && lookC.opacity === 1, '4. one styling ' + JSON.stringify({ lookA, lookC }));
     // Back closes the menu first and never leaves the app.
     await tap(tile('apps')); if (!(await state()).apps) await tap(tile('apps'));

@@ -116,6 +116,33 @@ public final class HangWatch {
         ScrollCaptureDiagnostics.hang(c);
     }
 
+    /** Wizard-messenger issue 598: the app rebuilt its page (`kind` "renderer" or "silent", see HangLog.KINDS). Saved
+     *  like a hang with its short reasons (never content) and sent at once, so a restart is explained on the box. */
+    public static void pageRebuilt(Context c, String kind, long ms, java.util.List<String> why) {
+        HangLog l = log(c);
+        HangLog.Hang h = new HangLog.Hang();
+        h.at = System.currentTimeMillis(); h.at0 = SystemClock.uptimeMillis(); h.kind = kind; h.ms = Math.max(ms, 0);
+        for (String s : why) if (h.frames.size() < HangLog.FRAMES) h.frames.add(HangLog.frame(s));
+        l.add(h);
+        Log.w(TAG, "page rebuilt (" + kind + "): " + why);
+        ScrollCaptureDiagnostics.hang(c);
+    }
+
+    /** Why the page process went (RenderProcessGoneDetail) and how much memory the phone had then: short words only. */
+    public static java.util.List<String> rendererGone(Context c, boolean crashed, int priority, boolean appWindow) {
+        java.util.List<String> why = new java.util.ArrayList<>();
+        why.add(crashed ? "renderer crashed" : "renderer ended by Android");
+        why.add("priority " + (priority == 2 ? "important" : priority == 1 ? "bound" : "waived"));
+        try {
+            android.app.ActivityManager am = (android.app.ActivityManager) c.getSystemService(Context.ACTIVITY_SERVICE);
+            android.app.ActivityManager.MemoryInfo m = new android.app.ActivityManager.MemoryInfo();
+            am.getMemoryInfo(m);
+            why.add("memory " + (m.availMem >> 20) + " of " + (m.totalMem >> 20) + " MB free" + (m.lowMemory ? " (low)" : ""));
+        } catch (RuntimeException ignored) { /* no memory line */ }
+        why.add(appWindow ? "app window" : "main window");
+        return why;
+    }
+
     public static void webviewResponsive(Context c) {
         HangLog.Hang h;
         synchronized (HangWatch.class) { h = webview; webview = null; }

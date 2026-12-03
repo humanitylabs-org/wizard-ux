@@ -1,7 +1,7 @@
 'use strict';
-// Phone full screen with a visible way out (wizard-ux issue 2300, switch wizard/full-screen-restyle, off by default), in a
+// Phone full screen with a visible way out (wizard-ux issue 2300; on for everyone, switch wizard/full-screen-restyle gone), in a
 // real browser on a disposable synthetic box (every write is refused or answered by the fixture). A 390x844 phone, a long
-// Chats thread, real touches through CDP. With the switch on (QA_SWITCH=on, the default), per skin (QA_SKINS):
+// Chats thread, real touches through CDP, no switch set. Per skin (QA_SKINS):
 // 2. the expand glyph sits next to X in the window header, 44 px, and a tap on it enters full screen;
 // 1. a capsule at the top shows "Chats" and Exit (44 px touch target), fully opaque, the thread below it; after ~3.5 s it
 //    rests as a small chip; a touch near the top wakes it, so does a tap on the chip;
@@ -11,9 +11,8 @@
 // 5. Exit, pinch in (two fingers), swipe up from the bottom edge and Back each return to the tiles, the capsule gone;
 //    capsule, hint and handle paint the same pixels over loud stripes as over a blank background;
 //    a hosted app's capsule names the app; with prefers-reduced-motion the capsule and hint do not animate.
-// QA_SWITCH=off: no capsule, no hint, no header glyph on the borderless frame, today's toast; it writes off-<skin>.json with
-// the measurements, so the same run against main's web (QA_WEB=<main>/web) must give the same file.
-// Usage: QA_PLAYWRIGHT=<module> [QA_SWITCH=on|off] [QA_SKINS=nebula,obsidian-light] [QA_W=390] [QA_WEB=<web dir>] [QA_OUT=dir]
+// A saved choice for the removed switch (on or off) changes nothing.
+// Usage: QA_PLAYWRIGHT=<module> [QA_SKINS=nebula,obsidian-light] [QA_W=390] [QA_WEB=<web dir>] [QA_OUT=dir]
 //        node tests/qa-full-screen-restyle.cjs
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
@@ -21,7 +20,7 @@ const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const repo = path.resolve(__dirname, '..'), origin = 'https://full-screen-2300.test', prefix = '/wizard-os-home/';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'full-screen-restyle-evidence');
-const SWITCH = process.env.QA_SWITCH !== 'off', SKINS = (process.env.QA_SKINS || 'nebula,obsidian-light').split(',');
+const SKINS = (process.env.QA_SKINS || 'nebula,obsidian-light').split(',');
 const W = +(process.env.QA_W || 390), H = 844, ID = 'wizard/full-screen-restyle';
 fs.mkdirSync(out, { recursive: true });
 const now = Date.now(), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms));
@@ -32,10 +31,10 @@ const APPS = [['notes', 'Notes']];
 const raw = (sid, s) => ({ id: sid, title: s.title, runtime: 'direct', status: 'completed', updated_at: iso(s.at), updatedAt: iso(s.at), last_active: s.at / 1000, message_count: s.msgs.length, messageCount: s.msgs.length,
   preview: s.msgs.at(-1)[1], latest_message: { role: 'assistant', content: s.msgs.at(-1)[1], timestamp: s.at / 1000 }, last_assistant_at: iso(s.at) });
 const stub = name => `<!doctype html><meta name="viewport" content="width=device-width"><body style="margin:0;font:16px system-ui;background:#111;color:#eee"><p style="padding:16px">${name}</p></body>`;
-const report = { origin, web, switch: SWITCH, width: W, cases: [] };
+const report = { origin, web, width: W, cases: [] };
 
-async function run(browser, skin, { reduced = false } = {}) {
-  const stem = `${SWITCH ? 'on' : 'off'}-${skin}${reduced ? '-reduced' : ''}`, entry = { stem, errors: [], refused: [], steps: {} };
+async function run(browser, skin, { reduced = false, saved = {} } = {}) {
+  const stem = `${skin}${Object.keys(saved).length ? '-saved-' + Object.values(saved)[0] : ''}${reduced ? '-reduced' : ''}`, entry = { stem, errors: [], refused: [], steps: {} };
   report.cases.push(entry);
   const context = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, serviceWorkers: 'block', reducedMotion: reduced ? 'reduce' : 'no-preference',
     userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' });
@@ -47,7 +46,7 @@ async function run(browser, skin, { reduced = false } = {}) {
       for (const [k, v] of Object.entries({ 'wos.shell': 'phone', 'wux.shell': 'phone', 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.tour.done': '1', 'wos.welcome.v1': 'done', 'wos.voiceTipSeen': 'true', 'wos.skin': skin,
         'wux.apps.v1': JSON.stringify(apps.map(([id, name]) => ({ id, name, url: `/${id}/`, source: 'apps.json', kind: 'wizard' }))),
         'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix }) })) localStorage.setItem(k, v);
-    }, { skin, mix: SWITCH ? { [ID]: true } : {}, apps: APPS });
+    }, { skin, mix: saved, apps: APPS });
     await context.route('**/*', async r => {
       const q = r.request(), u = new URL(q.url()), method = q.method(), p = u.pathname;
       if (u.origin !== origin) { entry.refused.push({ method, url: q.url(), reason: 'external' }); return r.abort(); }
@@ -88,7 +87,7 @@ async function run(browser, skin, { reduced = false } = {}) {
     await page.goto(origin + prefix + 'index.html?phone');
     await page.waitForFunction(() => window.__wos && !window.WosWelcome?.active && window.WosExperience?.state.tweaks.length && !window.WosExperience.state.busy);
     await page.addStyleTag({ content: '#wosWelcome{display:none!important}' });
-    assert.equal(await page.evaluate(id => (document.documentElement.dataset.tweaks || '').split(' ').includes(id), ID), SWITCH, 'the switch is ' + (SWITCH ? 'on' : 'off'));
+    assert.equal(await page.evaluate(id => (document.documentElement.dataset.tweaks || '').split(' ').includes(id), ID), false, 'the removed switch never shows as on');
     const cdp = await context.newCDPSession(page);
     const vis = sel => page.locator(sel).filter({ visible: true }).first();
     const shot = async name => { await page.evaluate(() => document.fonts.ready); await nap(250); await page.screenshot({ path: path.join(out, `${stem}-${name}.png`) }); };
@@ -152,20 +151,6 @@ async function run(browser, skin, { reduced = false } = {}) {
     await vis('.ch-list [data-chopen="qa-garden"]').click(); await vis('.ch-thread .ch-compose').waitFor({ timeout: 10000 }); await nap(1200);
     const tiled = entry.steps.tiled = await look(); await shot('0-tiled');
     assert.equal(tiled.full, false, 'starts tiled');
-    if (!SWITCH) {
-      // Today: X only in the borderless header, the toast on entry, no capsule or hint, tiles beside the corner orb.
-      await page.evaluate(() => __wos.setFull(__wos.desks[__wos.idx].focus, true)); await nap(900);
-      const f = entry.steps.full = await look(); await shot('1-full');
-      assert.ok(f.cls.includes('immersive'), 'full screen');
-      assert.ok([null, 'none'].includes(f.pill.display), 'off: no capsule'); assert.ok([null, 'none'].includes(f.hint.display), 'off: no hint'); // null: main has no such element
-      assert.match(f.toast, /Pinch in or swipe up/, 'off: the toast over the content, as today');
-      for (let i = 0; i < 4 && await imm(); i++) { await page.evaluate(() => __wos.onBack()); await nap(900); }
-      assert.equal(await imm(), false, 'off: Back leaves (after the chat steps back to the list, as today)');
-      const strip = s => ({ backLog: undefined, cls: s.cls.split(' ').filter(c => c !== 'imm-tip').sort().join(' '), full: s.full, header: s.header, comp: s.comp, dock: s.dock, tiles: s.tiles, ring: s.ring, moons: s.moons, handle: s.handle });
-      fs.writeFileSync(path.join(out, `off-${skin}.json`), JSON.stringify({ tiled: strip(tiled), full: strip(f) }, null, 1));
-      entry.pass = true; return;
-    }
-
     // 2. The expand glyph next to X, tapped.
     assert.ok(tiled.header.full, '2. the expand glyph shows in the header ' + JSON.stringify(tiled.header));
     assert.ok(tiled.header.full.w >= 44 && tiled.header.full.h >= 44, '2. the glyph is a 44 px target ' + JSON.stringify(tiled.header.full));
@@ -260,12 +245,6 @@ async function run(browser, skin, { reduced = false } = {}) {
     assert.match(n.pill.text, /^Notes Exit$/, 'a hosted app\'s capsule names it ' + JSON.stringify(n.pill));
     assert.ok(!n.cls.includes('orb-corner'), 'a hosted app keeps today\'s full screen without the bar');
     await page.evaluate(() => __wos.onBack()); await nap(800); assert.equal(await imm(), false, 'Back leaves the app\'s full screen');
-    // The switch flipped off live: today's look, nothing of the capsule.
-    await page.evaluate(id => window.WosExperience.toggle(id), ID); await nap(1400);
-    await page.evaluate(() => __wos.setFull(__wos.desks[__wos.idx].focus, true)); await nap(900);
-    const off = entry.steps.liveOff = await look();
-    assert.ok(off.cls.includes('immersive') && off.pill.display === 'none' && off.hint.display === 'none', 'switch flipped off: no capsule or hint ' + JSON.stringify(off.pill));
-    await page.evaluate(() => __wos.onBack()); await nap(600);
     assert.deepEqual(entry.errors, [], 'no page errors');
     entry.pass = true;
   } catch (e) { entry.pass = false; entry.error = String(e.stack || e); }
@@ -278,7 +257,7 @@ async function reducedMotion(browser, skin) {
   try {
     await context.routeWebSocket('**/*', w => w.close());
     await context.addInitScript(({ skin, mix }) => { if (window !== top || sessionStorage.getItem('qaBoot')) return; sessionStorage.setItem('qaBoot', '1');
-      for (const [k, v] of Object.entries({ 'wos.shell': 'phone', 'wux.shell': 'phone', 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.welcome.v1': 'done', 'wos.skin': skin, 'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix }) })) localStorage.setItem(k, v); }, { skin, mix: { [ID]: true } });
+      for (const [k, v] of Object.entries({ 'wos.shell': 'phone', 'wux.shell': 'phone', 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.welcome.v1': 'done', 'wos.skin': skin, 'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix }) })) localStorage.setItem(k, v); }, { skin, mix: {} });
     await context.route('**/*', async r => { const u = new URL(r.request().url()), p = u.pathname;
       if (u.origin !== origin) return r.abort();
       if (r.request().method() !== 'GET') return r.fulfill({ status: 405, json: {} });
@@ -301,10 +280,12 @@ async function reducedMotion(browser, skin) {
   const browser = await chromium.launch();
   try {
     for (const skin of SKINS) await run(browser, skin);
-    if (SWITCH) await reducedMotion(browser, SKINS[0]);
+    // An old saved choice for the removed switch, on or off, changes nothing (core/experience.js GONE clears it).
+    await run(browser, SKINS[0], { saved: { [ID]: false } });
+    await reducedMotion(browser, SKINS[0]);
   } finally {
     await browser.close();
-    fs.writeFileSync(path.join(out, `report-${SWITCH ? 'on' : 'off'}.json`), JSON.stringify(report, null, 1));
+    fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 1));
     console.log(JSON.stringify(report.cases.map(c => ({ stem: c.stem, pass: !!c.pass, error: c.error, errors: c.errors })), null, 1));
     process.exit(report.cases.every(c => c.pass) ? 0 : 1);
   }

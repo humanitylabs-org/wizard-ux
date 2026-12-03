@@ -55,10 +55,8 @@
     "wizard/desktop-keys-refresh",
     "wizard/phone-quiet-push",
     "wizard/orb-screen-context",
-    "wizard/desktop-phone-bar",
     "wizard/app-header",
     "wizard/image-zoom",
-    "wizard/full-screen-restyle",
     "wizard/phone-bar-big"
   ],
   "defaults": [

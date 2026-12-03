@@ -24,6 +24,14 @@ import java.util.List;
  */
 public final class HangLog {
     public static final int KEEP = 10;
+    /**
+     * Every kind this log writes. The box (scroll_diagnostics.py HANG_KINDS) takes exactly these, and refuses a report
+     * with any other; tools/test_scroll_diagnostics.py checks the two lists match (wizard-messenger issue 598: "touch"
+     * was missing there, so every phone report bounced). "main": the UI thread blocked; "webview": the page process
+     * stopped answering; "touch": the page ignored taps and was rebuilt; "renderer": the page process crashed or Android
+     * ended it and the page was rebuilt; "silent": the page ran no script after a tap and was rebuilt.
+     */
+    public static final String[] KINDS = {"main", "webview", "touch", "renderer", "silent"};
     static final int FRAMES = 40, FRAME_MAX = 200;
 
     public static final class Hang {
