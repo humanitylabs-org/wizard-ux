@@ -1,0 +1,3 @@
+/* Messenger always in Recent (wizard-ux issue 2325): the Messenger row at the end of Recent has a pin and no ×; its pin
+ * lines up with the other rows' pins (where their × would sit, it keeps that space empty). */
+html[data-tweaks~="wizard/messenger-recent"] .ap-panel .ap-row.ap-home { padding-right: 44px; }

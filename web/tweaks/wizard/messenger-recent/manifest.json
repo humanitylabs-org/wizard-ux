@@ -1,0 +1,16 @@
+{
+  "id": "wizard/messenger-recent",
+  "name": "Messenger always in Recent",
+  "version": "1.0.0",
+  "author": "wizard",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "phone",
+  "issues": [
+    "humanitylabs-org/wizard-ux#2325"
+  ],
+  "filed_by": "James",
+  "description": "On the phone bar, the app menu of the Messenger slot and of Apps always ends its Recent list with Messenger, so after you put another app in the Messenger slot one tap brings Messenger back. That row has no × and does not take one of Recent's four places; when Messenger is already Pinned or already in Recent it shows once, where it is."
+}

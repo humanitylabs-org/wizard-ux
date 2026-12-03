@@ -226,7 +226,7 @@
       }
     },
     "phones": {
-      "help": "Device access: connect a phone or other device (scan the Wizard app's QR code). Your devices: those on your Tailscale account, online or not; remove them on Tailscale's site. Turn off device access leaves Tailscale (asks first; chats stay).",
+      "help": "Device access: connect a phone or other device (scan the Wizard app's QR). Your devices: those on your Tailscale account (remove them on Tailscale's site). Turn off device access leaves Tailscale (asks; chats stay).",
       "controls": {
         "Device access": null,
         "Your devices": null,
@@ -281,7 +281,7 @@
       }
     },
     "wizard": {
-      "help": "Wizard: whether this device is connected and its address; interface and server update separately. Technical details: interface revision. Gestures & help: How Wizard works (phone) or the keys guide (desktop). On Android also Recording, Reply notifications, app version.",
+      "help": "Wizard: this device's connection and address; interface and server update apart. Technical details: interface revision. Gestures & help: How Wizard works (phone) or the keys guide (desktop). Android adds Recording, Reply notifications, app version.",
       "controls": {
         "Wizard": null,
         "Connected": "this device's connection to your Wizard",
@@ -470,6 +470,10 @@
     "wizard/phone-bar-big": {
       "help": "Phone.",
       "where": "Settings › Try new features › Big phone bar icons"
+    },
+    "wizard/messenger-recent": {
+      "help": "Phone.",
+      "where": "Settings › Try new features › Messenger always in Recent"
     },
     "miguel/machines-home": {
       "help": "A slim status strip on Home; Settings › System holds the rest.",
