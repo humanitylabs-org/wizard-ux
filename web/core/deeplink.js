@@ -32,7 +32,7 @@
     const view = u.protocol==='wizard:' && u.hostname==='install' ? 'install' : (q.get('view') || '').trim(); if (!out.session && (VIEWS.has(view) || window.WosFeatures?.has(view) || window.WosSettings?.features.some(f => f.aliases.includes(view)) || window.WosSettings?.systemPages?.includes(view))) { out.view = view; const s = q.get('section') || ''; if (SECTIONS.has(s)) out.section = s === 'deferred' ? 'ready' : s; } // Deferred lives at the bottom of Ready
     if (out.view === 'install') { const q=new URLSearchParams(u.search), shell=q.has('shell'); q.delete('shell'); out.install=u.protocol==='wizard:'?u.href:shell?'?'+q:u.search; }
     const vid = (q.get('video') || '').trim().toLowerCase(); if (VIDEO_ID.test(vid)) out.video = vid;
-    const open = (q.get('open') || '').trim(); if (!out.session && !out.view && (/^[a-z0-9-]{1,40}$/i.test(open) || /^agent:[a-z0-9][a-z0-9-]{0,40}$/.test(open))) out.open = open;
+    const open = (q.get('open') || '').trim(); if (!out.session && !out.view && (/^[a-z0-9-]{1,64}$/i.test(open) || /^agent:[a-z0-9][a-z0-9-]{0,40}$/.test(open))) out.open = open;
     // ?agent=<id>: that agent's own Chats (Agents MVP).
     const agent = (q.get('agent') || '').trim(); if (!out.session && !out.view && !out.open && /^[a-z0-9][a-z0-9-]{0,40}$/.test(agent)) out.agent = agent;
     return Object.keys(out).length ? out : null;
@@ -45,7 +45,7 @@
     if ((u.pathname === '/' || u.pathname === '/wizard/') && SESSION_ID.test(u.searchParams.get('session') || '')) return true;
     // `/?open=<app>` (the link the app builder hands the owner, wizard-ux issue 1875) opens that app in Wizard, never
     // Wizard inside a link window titled with the host.
-    if ((u.pathname === '/' || u.pathname === '/wizard/') && /^[a-z0-9-]{1,40}$/i.test(u.searchParams.get('open') || '')) return true;
+    if ((u.pathname === '/' || u.pathname === '/wizard/') && /^[a-z0-9-]{1,64}$/i.test(u.searchParams.get('open') || '')) return true;
     const here = location.pathname.replace(/[^/]*$/, ''); // …/wizard-os-home/
     return u.pathname === here || u.pathname === here + 'index.html' || u.pathname === here + 'desktop.html';
   }

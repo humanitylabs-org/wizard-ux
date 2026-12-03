@@ -286,7 +286,14 @@ window.WizCore.chatsParts.attach = function ({ ch, CHEV_SVG, clip, COG_SVG, draf
       // Reply buttons (wizard-ux issue 1889, on for everyone): each group drawn where its line sits.
       const rbBody = RB && !tn.a?.sweep && tn.a?.buttons?.length ? RB.replyHtml(tn.a.btext || tn.a.text, tn.a.buttons, t => md(t, mediaHook), c.rbPicks) : '';
       const sweep = tn.a?.sweep && typeof sweepHtml === 'function' ? sweepHtml(tn.a.sweep) : '';
-      const body = sweep || (typeof rbBody === 'string' && rbBody) || (tn.a ? md(tn.a.text, (url, marker) => mediaHook(url, marker)) : '');
+      // An app the agent built (switch wizard/agent-build-previews, off): its build link and hand-over words are for
+      // Wizard, which shows the app's preview row at the end of the chat instead (chats-threadpaint.js). Copy and
+      // Share keep the full text; off, the reply shows as before.
+      let shownText = tn.a ? tn.a.text : '';
+      if (tn.a && typeof document !== 'undefined' && /(^|\s)wizard\/agent-build-previews(\s|$)/.test(String(document.documentElement?.dataset?.tweaks || '')))
+        shownText = String(tn.a.text).replace(/^[ \t]*\S*\/wizard-os-home\/\?view=install&build=[a-z0-9-]{1,64}&sha256=[a-f0-9]{64}\S*[ \t]*$/gm, '')
+          .replace(/^[ \t]*(?:It opens next to this chat as a preview; save it to your apps when you like it\.|Tap Install to add it to your Apps\.)[ \t]*$/gm, '').replace(/\n{3,}/g, '\n\n').trim();
+      const body = sweep || (typeof rbBody === 'string' && rbBody) || (tn.a ? md(shownText, (url, marker) => mediaHook(url, marker)) : '');
       const lead = summaryOf(tn.a), rk = esc(String(bAt));
       const open = !!lead && (c.rsum?.get(String(bAt)) ?? summaryStartsOpen());
       // Reply buttons on the folded summary (wizard-os issue 1071, switch wizard/reply-card-buttons, off): quickHtml.

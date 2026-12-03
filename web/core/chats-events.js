@@ -56,6 +56,11 @@ window.WizCore.chatsParts.events = function ({ attOf, ch, CH, deferredOf, H, hol
     let wasTwin = twinOn();
     new MutationObserver(() => { const on = twinOn(); if (on === wasTwin) return; wasTwin = on; for (const id of Object.keys(CH)) if (W[id] && W[id].thread !== '__new__') renderChats(W[id]); })
       .observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] });
+    // Apps the agent built (switch wizard/agent-build-previews): an open chat shows or drops its preview rows and the
+    // reply's build link the moment the switch flips.
+    let wasPv = !!window.WizCore?.previewsOn?.();
+    new MutationObserver(() => { const on = !!window.WizCore?.previewsOn?.(); if (on === wasPv) return; wasPv = on; for (const id of Object.keys(CH)) if (W[id]?.thread && W[id].thread !== '__new__') renderThreadNow(W[id]); })
+      .observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] });
     // Archive and Snooze in the header (wizard-ux issue 2080): an open chat or alert moves its buttons the moment the
     // switch turns on or off.
     let wasHead = !!window.WizCore?.headActsOn?.();

@@ -1,0 +1,17 @@
+{
+  "id": "wizard/agent-build-previews",
+  "name": "Preview apps your agent builds",
+  "version": "1.0.0",
+  "author": "wizard",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "chats",
+  "filed_by": "Jan",
+  "description": "An app your agent builds in a chat runs beside that chat as a preview: one row per app at the end of the chat (Open · Save to my apps), kept out of Apps and search until you save it; nothing expires. The App Manager runs the preview (store-install/_previews) and reads this switch too.",
+  "issues": [
+    "humanitylabs-org/wizard-app-manager#997",
+    "humanitylabs-org/wizard-ux#2310"
+  ]
+}
