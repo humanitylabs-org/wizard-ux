@@ -124,14 +124,13 @@ window.WizCore.appParts.cards = function ({ $, $$, APP, applyLayout, APPS, appTi
     if (id) { const f = winEl(id)?.querySelector('iframe'); appVars.W[id].url = url; if (f) f.src = url; const t = deskOf(id); if (t !== appVars.idx) goDesk(t, true); focusWin(id); save(); return; }
     openWin({ app: 'frame', appId: 'app-store', url });
   }
-  /* The App Store as a panel (wizard-ux issue 2234, switch wizard/store-panel, off by default; Robert: "The App Store
-   * should come up as a slide-up panel you can close by swiping down or hitting the X"). With it on, the phone's apps
-   * menu (Get apps, the App Store row, the Apps sheet) opens the store in the shell's slide-up sheet (core/links.js
-   * popup) over the screen you are on, so no bar slot changes; swipe its bar down, X or Back closes it. Keep in the
-   * sheet (or pinning it in the Messenger slot) still puts the App Store in a slot on purpose. Off: false, as before. */
-  const STORE_PANEL = 'wizard/store-panel';
+  /* The App Store as a panel (wizard-ux issue 2234, on for everyone; Robert: "The App Store should come up as a
+   * slide-up panel you can close by swiping down or hitting the X"). On the phone, the apps menu (Get apps, the App
+   * Store row, the Apps sheet) opens the store in the shell's slide-up sheet (core/links.js popup) over the screen you
+   * are on, so no bar slot changes; swipe its bar down, X or Back closes it. Keep in the sheet (or pinning it in the
+   * Messenger slot) still puts the App Store in a slot on purpose. The desktop keeps the store in its own window. */
   function storePanelOn() {
-    try { const h = document.documentElement; return h.dataset.shell !== 'desktop' && (h.dataset.tweaks || '').split(' ').includes(STORE_PANEL); } catch (_) { return false; }
+    try { return document.documentElement.dataset.shell !== 'desktop'; } catch (_) { return false; }
   }
   function storePanel(kind) {
     const a = APP['app-store'], L = appVars.LINKS;

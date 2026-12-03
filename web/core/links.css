@@ -52,3 +52,22 @@
 .linksheet.sheet .ls-full { display: inline-grid; }
 /* Phone: lighter dim so the thread above the panel stays readable. */
 .device .linksheet.sheet .ls-scrim { background: rgba(5, 3, 12, .28); }
+
+/* The App Store in the phone's sheet (wizard-ux issue 2234, on for everyone): drawn from the skin's Appearance tokens
+   and fully opaque (a panel over content that carries text never shows through; the scrim behind it may dim). The
+   dark sheet above is the fallback when a skin sets no token. The store is this Wizard's own page: no "Open in
+   browser", no address line under its name. */
+html:root .device .linksheet.ls-store .ls-panel {
+  --sp-ink: var(--wz-text, var(--ink)); --sp-ink-3: var(--wz-text-muted, var(--ink-3));
+  --sp-line: var(--wz-border, var(--line-2));
+  color: var(--sp-ink); border-color: var(--sp-line); font-family: var(--wz-font-ui, var(--font, system-ui, sans-serif));
+  background-color: var(--bg, black);
+  background-image: linear-gradient(var(--wz-panel, var(--wz-base, var(--bg, black))), var(--wz-panel, var(--wz-base, var(--bg, black))));
+}
+html:root .device .linksheet.ls-store .ls-bar { border-bottom-color: var(--sp-line); }
+html:root .device .linksheet.ls-store .ls-bar button { color: var(--sp-ink); }
+html:root .device .linksheet.ls-store .ls-bar button:active { background: color-mix(in srgb, var(--sp-ink) 10%, transparent); }
+html:root .device .linksheet.ls-store .ls-keep { background: color-mix(in srgb, var(--wz-accent, var(--accent, blueviolet)) 22%, transparent); }
+html:root .device .linksheet.ls-store .ls-grip { background: var(--sp-line); }
+html:root .device .linksheet.ls-store .ls-frame { background: var(--wz-panel, var(--wz-base, var(--bg, black))); }
+html:root .device .linksheet.ls-store :is(.ls-out, .ls-title small) { display: none; }
