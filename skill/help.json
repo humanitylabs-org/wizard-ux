@@ -467,10 +467,6 @@
       "help": "Twin chat headers, no X.",
       "where": "Settings › Try new features › Twin chats"
     },
-    "wizard/full-screen-restyle": {
-      "help": "Phone.",
-      "where": "Settings › Try new features › Full screen with a visible Exit"
-    },
     "wizard/phone-bar-big": {
       "help": "Phone.",
       "where": "Settings › Try new features › Big phone bar icons"
@@ -749,6 +745,7 @@
     "Why would I want private AI?": "Claude and ChatGPT keep what you send on their servers; private AI runs in sealed hardware (Tinfoil) that nobody else, not even us, can see into. Settings › Privacy › Why it matters."
   },
   "retired": {
+    "Full screen with a visible Exit": "on for everyone.",
     "Pinned apps menu": "on for everyone: Pinned, View all apps, Get.",
     "App rail on the left": "on for everyone: desktop apps column on the left, hover for names.",
     "AI chats pill bar": "on for everyone: Inbox · Sent · Archived at the bottom by the +.",
