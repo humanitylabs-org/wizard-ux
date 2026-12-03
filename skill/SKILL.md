@@ -28,7 +28,7 @@ Every screen, Settings page and feature switch of the Wizard interface (the phon
 - **Chats › Archive**: Chats you archived (or done notifications); Restore brings one back. Archive is always the last section.
 - **Chats › Drafts**: An older link name; it opens Chats (unsent words stay in each chat's own box).
 - **Apps**: Every installed app, with search; each opens on its own desk (desktop AI apps view: as a panel beside the chat). Desktop: AI apps view: the Apps column on the right (pinned apps, then open ones; + Add an app lists the rest and Get more; Tidy closes apps unused for 24 h, with Undo); any view: search (⌥Space). Phone: swipe the orb up.
-- **App Store**: Get new apps for this Wizard: each app's page with Get / Open. Desktop: Apps column › + Add an app › Get more, or search 'App Store' (⌥Space). Phone: swipe the orb up › Get more.
+- **App Store**: Get new apps for this Wizard: each app's page with Get / Open. Desktop: Apps column › + Add an app › Get more, or search 'App Store' (⌥Space). Phone: apps menu › + Get apps: a panel over your screen.
 - **App Store install link**: A link that opens one app's page in the App Store to install it; an app your agent built opens an Install sheet.
 - **Agents**: The Agents app: your agents (main and others), each with its own chats, look and what it may use.
 - **Files**: The Files app: your Wizard's files and folders (on a Mac, the shared Wizard folder).
@@ -180,7 +180,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Alerts as equal cards**: One open at a time; Done opens the next.
 - **App cards and widgets on Home**: Pin any app's card or widgets to Home.
 - **App rail on the left**: Desktop: app rail.
-- **App Store as a panel**: Phone.
 - **Approved Hermes on update**: Agent engine follows.
 - **Archive and Snooze at the top**: In an open chat's top right.
 - **Archive stays archived**: Back on your send or an agent post.
@@ -200,7 +199,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Full screen with a visible Exit**: Phone.
 - **Hide the bottom bar in an open chat**: Chat fills the phone.
 - **Inbox: the 3 things that matter now**: Hourly ping, urgent only between.
-- **Links in Apps**: Phone only.
 - **Links wait for a tap**: Desktop: links wait on a card.
 - **Machines on Home**: Home shows a slim strip (Wizard, AI fuel, chats, backup, network); Settings › System holds your network, AI, security and storage.
 - **Message menu on long-press**: Hold a message: Copy, Share, Reply.
@@ -238,6 +236,8 @@ Switches that are ordinary settings or views, not tester switches:
 
 No longer switches (owners and old chats may still name them):
 - **Lit phone bar**: on for everyone: bar names every slot, lit tab, no orb ring.
+- **App Store as a panel**: on for everyone.
+- **Links in Apps**: on for everyone: a phone chat link opens in Apps; Back returns to the chat.
 - **Reply shortcuts**: on for everyone.
 - **Didn't need me tap**: on for everyone: a vote chip under a chat's last reply.
 - **One menu on the bar**: on for everyone: Messenger, Apps and AI chats share one menu.

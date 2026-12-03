@@ -40,7 +40,7 @@ window.WizCore.appParts.opening = function ({ closeSheets, openApp, save, store,
   // A tile tap (Apps sheet or New desk). fromSheet: the sheet closes first, then the app opens.
   function tapOpen(a, el, fromSheet) {
     if (!a) return;
-    if (a.id === 'app-store' && window.WizCore.storePanel?.open('apps')) return; // wizard/store-panel (issue 2234): a panel, never a slot
+    if (a.id === 'app-store' && window.WizCore.storePanel?.open('apps')) return; // issue 2234: on the phone a panel, never a slot
     if (isOpening(a.id)) { vib(4); return; }
     const r = store.get('recent', []).filter(x => x !== a.id); r.unshift(a.id); store.set('recent', r.slice(0, 8));
     window.WizCore.appsPanelOpened?.(a.id); // back on Recent if it was taken off (app-appspanel.js)

@@ -1,18 +1,17 @@
 'use strict';
 // wizard-ux issue 2197 in a real browser: on the phone, a same-origin link tapped in a chat thread opens in the Apps
-// section (the Apps tile lit, showing that app), not as a Review view beside the thread. Switch wizard/link-apps
-// (QA_SWITCH=on|off, default on). A synthetic box with Messenger, Notes, Music and Calendar installed and one thread
+// section (the Apps tile lit, showing that app), not as a Review view beside the thread. On for everyone (its switch
+// wizard/link-apps was removed). A synthetic box with Messenger, Notes, Music and Calendar installed and one thread
 // whose last reply links a Notes page, a non-app preview, Calendar by ?open= and Messenger. It taps each link the way
 // a finger does and checks: the app in Apps (tile lit, its name on the tile, the current app, the old one a flip away),
 // no review chrome, one Back to the thread at its reading place, Chats then Apps returns without a reload, the same
 // app reused, Messenger goes to its own section, Back never exits, nothing opens beside the thread by itself.
-// A link inside an app's frame that leaves its path follows the same rule. QA_SWITCH=off checks today's review desk. Synthetic transport only. Shots and a report go to QA_OUT.
+// A link inside an app's frame that leaves its path follows the same rule. Synthetic transport only. Shots and a report go to QA_OUT.
 const { chromium } = require('../tools/qa-playwright.cjs');
 const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const repo = path.resolve(__dirname, '..'), origin = 'https://phone-link-apps.test', prefix = '/wizard-os-home/';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'phone-link-apps-evidence');
-const SW = 'wizard/link-apps', ON = process.env.QA_SWITCH !== 'off';
 const ANDROID = 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36';
 const SKINS = (process.env.QA_SKINS || 'nebula,obsidian-light').split(',');
 const W = +(process.env.QA_W || 412), H = +(process.env.QA_H || 915);
@@ -31,12 +30,12 @@ const ok = (c, name, extra) => { (c ? pass++ : fail++); report.push({ ok: !!c, n
 async function boot(browser, skin) {
   const context = await browser.newContext({ viewport: { width: W, height: H }, isMobile: true, hasTouch: true, serviceWorkers: 'block', userAgent: ANDROID });
   await context.routeWebSocket('**/*', w => w.close());
-  await context.addInitScript(({ skin, SW, ON, APPS }) => {
+  await context.addInitScript(({ skin, APPS }) => {
     if (window !== top) return;
     const seed = { 'wux.apps.v1': JSON.stringify(APPS), 'wos.shell': 'phone', 'wux.shell': 'phone', 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.tour.done': '1', 'wos.welcome.v1': 'done', 'wos.voiceTipSeen': 'true', 'wos.rvCoached': 'true', 'wos.skin': skin,
-      'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix: ON ? { [SW]: true } : {} }) };
+      'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix: {} }) };
     for (const [k, v] of Object.entries(seed)) localStorage.setItem(k, v);
-  }, { skin, SW, ON, APPS });
+  }, { skin, APPS });
   const prefs = { migrations: { 'launcher-seed-v1': true, 'launcher.v1': true }, spaces: [], pinnedChats: [] };
   await context.route('**/*', async r => {
     const q = r.request(), u = new URL(q.url()), p = u.pathname, method = q.method();
@@ -87,7 +86,7 @@ const appsTile = s => s.tiles.find(t => t.sec === 'apps') || {};
   const browser = await chromium.launch();
   try {
     for (const skin of SKINS) {
-      const { page, errors } = await boot(browser, skin), tag = `${W}-${skin}-${ON ? 'on' : 'off'}`;
+      const { page, errors } = await boot(browser, skin), tag = `${W}-${skin}`;
       const cdp = await page.context().newCDPSession(page);
       const shot = s => page.screenshot({ path: path.join(out, `${tag}-${s}.png`) });
       const tap = async sec => { const b = await page.$(`.sec-tile[data-sec="${sec}"]`); const r = await b.boundingBox(); await page.touchscreen.tap(r.x + r.width / 2, r.y + r.height / 2); await nap(800); };
@@ -119,18 +118,10 @@ const appsTile = s => s.tiles.find(t => t.sec === 'apps') || {};
         await nap(1500);
         const s1 = await state(page);
         ok(s1.cur === 'chats' && s1.front === 'chats:' + THREAD.id, `${tag}: the thread is open in Chats`, s1);
-        if (ON) ok(s1.bound === 0, `${tag}: nothing opened beside the thread by itself`, s1);
+        ok(s1.bound === 0, `${tag}: nothing opened beside the thread by itself`, s1);
         await shot('1-thread');
         const at = await tapLink('Notes page'); await mark();
         const s2 = await state(page); await shot('2-notes-link');
-        if (!ON) {
-          ok(['notes', 'link'].includes(s2.front) && s2.loc === '/notes/page/2' && s2.from && s2.review, `${tag}: switch off: the link opens today's review desk`, s2);
-          ok(s2.cur === 'chats', `${tag}: switch off: the bar still lights Chats`, s2);
-          await back(); const s3 = await state(page);
-          ok(s3.front === 'chats:' + THREAD.id, `${tag}: switch off: Back lands on the thread`, s3);
-          ok(errors.length === 0, `${tag}: no page errors`, errors.slice(0, 3));
-          await page.context().close(); continue;
-        }
         ok(s2.cur === 'apps' && s2.front === 'notes', `${tag}: 1 the Notes link opens Notes in the Apps section`, s2);
         ok(s2.loc === '/notes/page/2', `${tag}: 1 at the linked page`, s2);
         ok(appsTile(s2).on && appsTile(s2).label === 'Notes', `${tag}: 1 the Apps tile is lit and shows Notes`, s2.tiles);
@@ -190,7 +181,7 @@ const appsTile = s => s.tiles.find(t => t.sec === 'apps') || {};
       await page.context().close();
     }
   } finally { await browser.close(); }
-  fs.writeFileSync(path.join(out, `report-${ON ? 'on' : 'off'}.json`), JSON.stringify(report, null, 2));
-  console.log(`\nphone-link-apps (${ON ? 'on' : 'off'}): ${pass} passed, ${fail} failed`);
+  fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 2));
+  console.log(`\nphone-link-apps: ${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);
 })();

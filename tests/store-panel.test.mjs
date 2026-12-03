@@ -1,4 +1,4 @@
-// wizard-ux issue 2234 (switch wizard/store-panel, off by default): the App Store from the phone's apps menu opens as a
+// wizard-ux issue 2234 (on for everyone, switch wizard/store-panel removed): the App Store from the phone's apps menu opens as a
 // slide-up panel (the shell's sheet, core/links.js popup) and never takes a bar slot. The real web/app-opening.js part
 // and core/links.js run in node:vm with stand-ins; tests/qa-store-panel.cjs is the browser proof (390 px, two skins,
 // X / Back / swipe down, both slots unchanged, Keep, the store's Open).
@@ -18,14 +18,14 @@ function opening(panel) {
   return { tapOpen: part.tapOpen, calls, store };
 }
 
-test('switch on: the App Store tile opens the store panel, never an app window, and is not added to Recent', () => {
+test('the App Store tile opens the store panel, never an app window, and is not added to Recent', () => {
   const { tapOpen, calls, store } = opening(() => true);
   tapOpen({ id: 'app-store', name: 'App Store', kind: 'wizard', url: '/wizard-os-home/store/index.html' }, null, false);
   assert.deepEqual(calls, [['panel', 'apps']]);
   assert.equal(store.get('recent', null), null);
 });
 
-test('switch off (the panel says no) or no panel part: today\'s open, unchanged', () => {
+test('no panel (the desktop, or no sheet to show it in): the App Store opens as an app', () => {
   for (const o of [opening(() => false), opening(null)]) {
     o.tapOpen({ id: 'app-store', name: 'App Store', kind: 'wizard', url: '/wizard-os-home/store/index.html' }, null, false);
     assert.deepEqual(o.calls.filter(c => c[0] === 'openApp'), [['openApp', 'app-store']]);

@@ -495,17 +495,9 @@
       "help": "Tag = chat list.",
       "where": "Settings › Try new features › Tags open as chat lists"
     },
-    "wizard/link-apps": {
-      "help": "Phone only.",
-      "where": "Settings › Try new features › Links in Apps"
-    },
     "wizard/phone-quiet-push": {
       "help": "Android: no Ready line.",
       "where": "Settings › Try new features › One quiet phone notification"
-    },
-    "wizard/store-panel": {
-      "help": "Phone.",
-      "where": "Settings › Try new features › App Store as a panel"
     },
     "wizard/apps-menu-list": {
       "help": "Phone.",
@@ -670,7 +662,7 @@
       "name": "App Store",
       "help": "Get new apps for this Wizard: each app's page with Get / Open.",
       "desktop": "Apps column › + Add an app › Get more, or search 'App Store' (⌥Space)",
-      "phone": "swipe the orb up › Get more"
+      "phone": "apps menu › + Get apps: a panel over your screen"
     },
     "view:install": {
       "name": "App Store install link",
@@ -774,6 +766,8 @@
   },
   "retired": {
     "Lit phone bar": "on for everyone: bar names every slot, lit tab, no orb ring.",
+    "App Store as a panel": "on for everyone.",
+    "Links in Apps": "on for everyone: a phone chat link opens in Apps; Back returns to the chat.",
     "Reply shortcuts": "on for everyone.",
     "Didn't need me tap": "on for everyone: a vote chip under a chat's last reply.",
     "One menu on the bar": "on for everyone: Messenger, Apps and AI chats share one menu.",
