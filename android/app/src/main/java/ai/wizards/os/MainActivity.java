@@ -1176,7 +1176,7 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
 
     /** Emulator checks (ReachRecoveryScenario) only. */
     ReachScreen reachForQa() { return reach; }
-    /** Emulator checks (HomeCardTapScenario) only: the page's WebView, to read the page and to stand in for a native
+    /** Emulator checks (DeafShellScenario) only: the page's WebView, to read the page and to stand in for a native
      *  layer that takes touches before the page. */
     WebView webForQa() { return web; }
 

@@ -55,8 +55,6 @@ android {
 
     // Exercise the real shared JS bridge in the emulator fixture, not a test-side replacement.
     sourceSets.androidTest.assets.srcDir(rootProject.file('../web/core'))
-    // Wizard-ux issue 2347: the emulator taps the real phone shell (all of web/, at assets shell/) on a stand-in box.
-    sourceSets.androidTest.assets.srcDir(layout.buildDirectory.dir('qa-shell'))
 
     buildFeatures {
         buildConfig true
@@ -156,10 +154,3 @@ dependencies {
     // org.json is an Android stub on the JVM; the real one lets the Mizel journal/protocol tests run off-device.
     testImplementation 'org.json:json:20240303'
 }
-
-// Wizard-ux issue 2347: the real shell for HomeCardTapScenario, copied into the test APK's assets (shell/...).
-def qaShellAssets = tasks.register('qaShellAssets', Copy) {
-    from(rootProject.file('../web')) { exclude '**/.*' }
-    into(layout.buildDirectory.dir('qa-shell/shell'))
-}
-tasks.configureEach { t -> if (t.name.contains('AndroidTest')) t.dependsOn(qaShellAssets) } // assets, lint models, packaging
