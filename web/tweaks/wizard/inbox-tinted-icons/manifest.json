@@ -1,0 +1,16 @@
+{
+  "id": "wizard/inbox-tinted-icons",
+  "name": "Tinted tag icons in Chats",
+  "version": "1.0.0",
+  "author": "wizard",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "chats",
+  "issues": [
+    "humanitylabs-org/wizard-ux#2324"
+  ],
+  "filed_by": "Jan",
+  "description": "Chats rows show a coloured line icon for each tag instead of the tag's emoji, and the tag name takes the same colour."
+}

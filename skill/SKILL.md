@@ -1,6 +1,6 @@
 ---
 name: wizard-interface
-description: "Where is, what is, how to: any Wizard setting or screen. Use when the owner asks what something in Wizard is, where a setting or screen is, or how to do something in Wizard on the phone or computer (Settings pages and rows, Try new features switches, updates, Chats, Home, apps, voice). Load it before wizard-guide for these."
+description: "Where is, what is, how to: any Wizard setting or screen. Use when the owner asks what something in Wizard is, where a setting or screen is, or how to do something in Wizard on the phone or computer (Settings, Try new features switches, updates, Chats, Home, apps, voice). Load it before wizard-guide for these."
 ---
 
 # Wizard interface manual
@@ -216,6 +216,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Tags only once you add one**: Tags tab once you add a tag.
 - **Tell the team about failed updates**: A failed update files a bug.
 - **Tidier Try new features**: Sections with jump bar, off first, pick-one rows, own menu item, counts in Privacy.
+- **Tinted tag icons in Chats**: Tags as coloured line icons.
 - **Twin chats**: Twin chat headers, no X.
 - **Why a reply failed**: Failed replies say why.
 - **Working chats wait in Sent**: A working chat waits in Sent, not Inbox.
@@ -229,57 +230,57 @@ Switches that are ordinary settings or views, not tester switches:
 No longer switches (owners and old chats may still name them):
 - **Orb sees what you watch**: on for all.
 - **App header**: on for all.
-- **Choose what buzzes your phone**: on for everyone.
-- **Full screen Exit capsule**: on for everyone.
-- **Orb in every app**: on for everyone.
-- **Pinned apps menu**: on for everyone: Pinned, View all apps, Get.
-- **App rail on the left**: on for everyone: desktop apps column on the left, hover for names.
-- **AI chats pill bar**: on for everyone: Inbox · Sent · Archived at the bottom by the +.
-- **Phone bar in a narrow window**: on for everyone.
-- **Tags open as chat lists**: on for everyone: a tag lists its chats, each marked Inbox, Sent or Archived.
-- **Lit phone bar**: on for everyone: bar names every slot, lit tab, no orb ring.
-- **App Store as a panel**: on for everyone.
-- **Links in Apps**: on for everyone: a phone chat link opens in Apps; Back returns to the chat.
-- **Reply shortcuts**: on for everyone.
-- **Didn't need me tap**: on for everyone: a vote chip under a chat's last reply.
-- **One menu on the bar**: on for everyone: Messenger, Apps and AI chats share one menu.
-- **Menu points at its slot**: on for everyone.
-- **Load apps when their desk is shown**: on for everyone.
-- **Back to the thread you came from**: on for everyone: desktop ‹ <thread> goes back up a link.
-- **Mark done finishes it**: on for everyone: archives when nothing else waits; tells the agent.
-- **Buttons that tick things off in apps**: on for everyone: a reply button can tick a step in an app, no agent reply.
-- **Apps borrow the meeting mic**: on for everyone: apps use the mic while a meeting records.
-- **Automatic chat tags**: on for everyone: chats tagged by topic; a channel's What goes here… edits it.
-- **Slim chat rows**: on for everyone.
-- **Catch me up clears Sent**: on for everyone, any age.
+- **Choose what buzzes your phone**: on for all.
+- **Full screen Exit capsule**: on for all.
+- **Orb in every app**: on for all.
+- **Pinned apps menu**: on for all: Pinned, View all apps, Get.
+- **App rail on the left**: on for all: desktop apps column on the left, hover for names.
+- **AI chats pill bar**: on for all: Inbox · Sent · Archived at the bottom by the +.
+- **Phone bar in a narrow window**: on for all.
+- **Tags open as chat lists**: on for all: a tag lists its chats, each marked Inbox, Sent or Archived.
+- **Lit phone bar**: on for all: bar names every slot, lit tab, no orb ring.
+- **App Store as a panel**: on for all.
+- **Links in Apps**: on for all: a phone chat link opens in Apps; Back returns to the chat.
+- **Reply shortcuts**: on for all.
+- **Didn't need me tap**: on for all: a vote chip under a chat's last reply.
+- **One menu on the bar**: on for all: Messenger, Apps and AI chats share one menu.
+- **Menu points at its slot**: on for all.
+- **Load apps when their desk is shown**: on for all.
+- **Back to the thread you came from**: on for all: desktop ‹ <thread> goes back up a link.
+- **Mark done finishes it**: on for all: archives when nothing else waits; tells the agent.
+- **Buttons that tick things off in apps**: on for all: a reply button can tick a step in an app, no agent reply.
+- **Apps borrow the meeting mic**: on for all: apps use the mic while a meeting records.
+- **Automatic chat tags**: on for all: chats tagged by topic; a channel's What goes here… edits it.
+- **Slim chat rows**: on for all.
+- **Catch me up clears Sent**: on for all, any age.
 - **Archive on top**: removed: Archive is always the last Chats section.
 - **Side button opens the Agent chat**: removed: the side button starts a new Wizard chat.
-- **Phone media player**: on for everyone: Music and Podcasts play through the phone's lock-screen player.
-- **Chat replies as Chats notifications**: on for everyone: Android chat replies come under Chats.
-- **New chat quick links**: on for everyone: a new chat shows Catch me up, What's waiting on me and Plan my day.
-- **Phone Apps panel**: on for everyone: tap Apps for Pinned and Recent; hold, slide, let go to pick.
-- **Pin to top**: on for everyone: pins stay first in Inbox.
-- **Get set up list in Setup**: on for everyone: Setup lists optional accounts to connect.
-- **Reply buttons**: on for everyone: a tap answers.
-- **Five-choice first chat**: on for everyone: a first chat opens with five choices to tap.
-- **Backup health in Resources**: on for everyone: Home › Resources › Health.
-- **Ask before sharing feature counts**: on for everyone: Share feature counts stays off until you tap Share on a prompt naming what is sent; it opens on your first thumb.
-- **Add an app: search the App Store too**: on for everyone: on the AI apps desktop, typing in Add an app (the Apps column's +, or ⌥A) also lists App Store apps you lack, each with Get.
-- **Result reader**: on for everyone: a private model reads how each finished background task ended and files it in the inbox (waiting on you, a result, or a quiet note).
-- **Install sheet recommends private AI**: on for everyone: installing a personal-data app with no private agent shows Private AI recommended (Set up private AI, Use Claude for now, Why it matters).
-- **Agent access under the browser boundary**: on for everyone: with the browser boundary on, Connected accounts' Agent access screen shows which agents may use each account app, and a tap there changes it.
-- **Channels in Chats**: on for everyone: Chats has Inbox (what needs you), Tags (your channels) and Sent. Open a tag to see its chats as posts with a reply line.
+- **Phone media player**: on for all: Music and Podcasts play through the phone's lock-screen player.
+- **Chat replies as Chats notifications**: on for all: Android chat replies come under Chats.
+- **New chat quick links**: on for all: a new chat shows Catch me up, What's waiting on me and Plan my day.
+- **Phone Apps panel**: on for all: tap Apps for Pinned and Recent; hold, slide, let go to pick.
+- **Pin to top**: on for all: pins stay first in Inbox.
+- **Get set up list in Setup**: on for all: Setup lists optional accounts to connect.
+- **Reply buttons**: on for all: a tap answers.
+- **Five-choice first chat**: on for all: a first chat opens with five choices to tap.
+- **Backup health in Resources**: on for all: Home › Resources › Health.
+- **Ask before sharing feature counts**: on for all: Share feature counts stays off until you tap Share on a prompt naming what is sent; it opens on your first thumb.
+- **Add an app: search the App Store too**: on for all: on the AI apps desktop, typing in Add an app (the Apps column's +, or ⌥A) also lists App Store apps you lack, each with Get.
+- **Result reader**: on for all: a private model reads how each finished background task ended and files it in the inbox (waiting on you, a result, or a quiet note).
+- **Install sheet recommends private AI**: on for all: installing a personal-data app with no private agent shows Private AI recommended (Set up private AI, Use Claude for now, Why it matters).
+- **Agent access under the browser boundary**: on for all: with the browser boundary on, Connected accounts' Agent access screen shows which agents may use each account app, and a tap there changes it.
+- **Channels in Chats**: on for all: Chats has Inbox (what needs you), Tags (your channels) and Sent. Open a tag to see its chats as posts with a reply line.
 - **Thread tracker**: retired: Needs you now shows in the thread itself, on the reply that needs the owner (with Mark done), and in Inbox; Reply works on any message.
-- **Stop write loops**: on for everyone: an identical save within 10 s is not resent, and over 20 saves a minute to one place pauses.
-- **Apps in Updates**: on for everyone: Settings › About & updates › Apps.
-- **Shorter app updates**: on for everyone: an app update stops the app once, for seconds.
-- **Wizard for Mac in About & updates**: on for everyone: in Wizard for Mac, About & updates has a Wizard for Mac group.
-- **Reply to Telegram and Slack chats**: on for everyone: reply in Chats to a chat started on Telegram or Slack; it goes through that app's own connection and shows there too.
+- **Stop write loops**: on for all: an identical save within 10 s is not resent, and over 20 saves a minute to one place pauses.
+- **Apps in Updates**: on for all: Settings › About & updates › Apps.
+- **Shorter app updates**: on for all: an app update stops the app once, for seconds.
+- **Wizard for Mac in About & updates**: on for all: in Wizard for Mac, About & updates has a Wizard for Mac group.
+- **Reply to Telegram and Slack chats**: on for all: reply in Chats to a chat started on Telegram or Slack; it goes through that app's own connection and shows there too.
 - **Models from your connectors**: removed: the model menu in Chats lists the models of every AI connection you connected.
-- **One UI icon count**: on for everyone: the Android Messenger icon, widget and Unread notification show the exact unread count (999+ max) in a One UI-style badge.
-- **Instant home-screen apps**: on for everyone: Android home-screen app icons open at once on their last screen, without Connecting.
-- **Instant phone notifications**: on for everyone: Android app notifications arrive within seconds, even locked.
-- **Phone recovery mode**: on for everyone: Android, after a frozen start.
+- **One UI icon count**: on for all: the Android Messenger icon, widget and Unread notification show the exact unread count (999+ max) in a One UI-style badge.
+- **Instant home-screen apps**: on for all: Android home-screen app icons open at once on their last screen, without Connecting.
+- **Instant phone notifications**: on for all: Android app notifications arrive within seconds, even locked.
+- **Phone recovery mode**: on for all: Android, after a frozen start.
 
 ## How do I…
 
