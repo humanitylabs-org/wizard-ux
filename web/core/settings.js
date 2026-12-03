@@ -805,12 +805,11 @@
     const sub = on ? (s.permitted ? 'On · tap to talk, hold to pause recording · hides while Wizard is open' : 'Needs “Display over other apps”') : s.permitted ? 'A floating Wizard button over your other apps. Tap to talk, drag to move.' : 'A floating Wizard button over your other apps. Android asks to let Wizard display over other apps.';
     return `<div class="st-group"><h4>Assistant</h4><button class="st-row wz-row" data-st="everywhere" role="switch" aria-checked="${on}"><span class="st-tx"><b>Wizard Everywhere</b><small>${esc(sub)}</small></span><span class="sw ${on ? 'on' : ''}"><i></i></span></button></div>`;
   }
-  /* The orb knows what you're watching (wizard-ux issue 2301, switch wizard/orb-screen-context, off by default): while it
-   * is on, one line under the orb switch says whether Android lets the orb see what's playing (notification access)
-   * and opens Android's page for it. Without it the orb still sends the app's name and the words on screen. */
+  /* The orb knows what you're watching (wizard-ux issue 2301, on for everyone): one line under the orb switch says
+   * whether Android lets the orb see what's playing (notification access) and opens Android's page for it. Without it
+   * the orb still sends the app's name and the words on screen. */
   function orbContextRow(N) {
-    let on = false; try { on = (document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/orb-screen-context'); } catch (_) {}
-    if (!on || typeof N?.orbScreenContext !== 'function' || typeof N.orbScreenContextSettings !== 'function') return '';
+    if (typeof N?.orbScreenContext !== 'function' || typeof N.orbScreenContextSettings !== 'function') return '';
     let st = {}; try { st = JSON.parse(N.orbScreenContext()) || {}; } catch (_) {}
     return row('orb-context', "What's playing", st.media ? 'On · tap the orb over a video and it knows what you just heard' : 'Allow notification access so the orb knows what is playing when you ask');
   }
