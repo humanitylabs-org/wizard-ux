@@ -25,9 +25,8 @@ function box(saved, lookSync) {
 
 const before = extra => ({ version: 1, off: {}, preset: 'none', mix: {}, defaultsMigrated: true, machinesHomeMoved: true, miguelLayoutMoved: true, ...extra });
 
-test('there is a promoted default to try this on', () => assert.ok(ID, 'catalog promotedDefaults has an id that is a default'));
-
 test('an off already chosen and synced (chosenOff, empty queue), offline start: it lands in defaultsOff and does not load', async () => {
+  assert.ok(ID, 'catalog promotedDefaults has an id that is a default');
   const b = box(before({ chosenOff: [ID] }), { pending: { tweaks: {} }, synced: true });
   await b.E.refresh();
   const s = b.saved();
