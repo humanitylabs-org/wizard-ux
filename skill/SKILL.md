@@ -217,7 +217,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Tags only once you add one**: Tags tab once you add a tag.
 - **Tell the team about failed updates**: A failed update files a bug.
 - **Tidier Try new features**: Sections with jump bar, off first, pick-one rows, own menu item, counts in Privacy.
-- **Tinted tag icons in Chats**: Tags as coloured line icons.
 - **Twin chats**: Twin chat headers, no X.
 - **Why a reply failed**: Failed replies say why.
 - **Working chats wait in Sent**: A working chat waits in Sent, not Inbox.
@@ -229,6 +228,7 @@ Switches that are ordinary settings or views, not tester switches:
 - **Open the holding app**: Update banner opens it. Where: Settings › Try new features › Open the holding app.
 
 No longer switches (owners and old chats may still name them):
+- **Tag icons**: on for all.
 - **Orb sees what you watch**: on for all.
 - **App header**: on for all.
 - **Choose what buzzes your phone**: on for all.

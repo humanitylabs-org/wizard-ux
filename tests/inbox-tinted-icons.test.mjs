@@ -1,7 +1,7 @@
-// Tinted tag icons in Chats (wizard-ux issue 2324, switch wizard/inbox-tinted-icons, off by default; variant C of
-// Jan's board): a tagged row's circle is the tag's line icon in the tag's colour, the sender line that colour. Runs the
-// real chats-inboxrows.js part (Inbox, Archived, a tag's list, waiting tasks and alert rows; Sent's thread rows are the
-// same ibThreadRow) with the switch off and on, plus the emoji → icon map and the name → tint hash.
+// Tinted tag icons in Chats (wizard-ux issue 2324, on for everyone since James's yes, 3 Dec 2026; variant C of Jan's
+// board): a tagged row's circle is the tag's line icon in the tag's colour, the sender line that colour. Runs the real
+// chats-inboxrows.js part (Inbox, Archived, a tag's list, waiting tasks and alert rows; Sent's thread rows are the same
+// ibThreadRow) with no switch, plus the emoji → icon map and the name → tint hash.
 // Run: node --test tests/inbox-tinted-icons.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -83,22 +83,34 @@ test('name → tint hash: one of seven, stable across runs, case and spaces do n
   assert.ok(new Set(names.map(a.tint)).size >= 4, 'spread over the tints');
 });
 
-test('switch off (the catalog default): the rows are drawn exactly as before (no tint classes, the tag emoji, the bell before the name)', () => {
-  const cat = JSON.parse(read('web/tweaks/catalog.json')), man = JSON.parse(read('web/tweaks/wizard/inbox-tinted-icons/manifest.json'));
-  assert.ok(cat.tweaks.includes(ID) && !cat.defaults.includes(ID) && !cat.promotedDefaults.includes(ID), 'offered, off by default');
-  assert.equal(man.id, ID);
-  assert.deepEqual(man.issues, ['humanitylabs-org/wizard-ux#2324']);
-  assert.equal(man.description, "Chats rows show a coloured line icon for each tag instead of the tag's emoji, and the tag name takes the same colour.");
-  const notes = [{ id: 'n1', title: 'App updates need a look', message: 'Two apps', time: NOW / 1000 - 60, priority: 3 }];
-  const html = part('wizard/desktop-chats', { notes }).draw(), r = wraps(html);
-  assert.doesNotMatch(html, /ch-ti|data-tag-icon|<svg class="ch-ti-ic"/);
-  assert.equal(avOf(r.d1.body).inner, '📅'); assert.equal(avOf(r.launch.body).inner, '🚀'); assert.equal(avOf(r.idea.body).inner, '🦄');
-  assert.match(avOf(r.plain.body).inner, /ag-sig/);
-  assert.match(fromOf(r.n1.body), /^<span class="ch-al-mk"/, 'the small bell before the name');
+test('no switch: the catalog no longer offers wizard/inbox-tinted-icons, and a saved choice for it is cleared', async () => {
+  const cat = JSON.parse(read('web/tweaks/catalog.json'));
+  for (const k of ['tweaks', 'defaults', 'promotedDefaults']) assert.ok(!(cat[k] || []).includes(ID), k);
+  const storage = new Map([['wos.skin', 'obsidian'], ['wos.channel.v1', 'latest'],
+    ['wos.skin-tweaks.v1', JSON.stringify({ version: 1, off: {}, preset: 'none', mix: { [ID]: true, 'miguel/send-and-go': true }, defaultsMigrated: true, machinesHomeMoved: true, miguelLayoutMoved: true })]]);
+  let active = [];
+  const window = { WosSkin: { current: 'obsidian', families: [], familyOf: () => 'mizel' }, WosSkinHost: { personalState: { ready: false }, get tweakState() { return active; }, loadTweaks: async ids => { active = ids; } },
+    addEventListener() {}, dispatchEvent() {} };
+  vm.runInNewContext(read('web/core/experience.js'), { window, setTimeout, document: { baseURI: 'https://wizard.test/wizard-os-home/', addEventListener() {} }, Event, URL, AbortSignal, CustomEvent: class { constructor(t, o) { this.type = t; this.detail = o?.detail; } },
+    localStorage: { getItem: k => storage.get(k), setItem: (k, v) => storage.set(k, v) },
+    fetch: async url => ({ ok: true, json: async () => JSON.parse(read('web/' + url.pathname.split('/wizard-os-home/')[1])) }) });
+  await window.WosExperience.refresh();
+  const now = JSON.parse(storage.get('wos.skin-tweaks.v1'));
+  assert.equal(Object.hasOwn(now.mix, ID), false); assert.equal(now.mix['miguel/send-and-go'], true, 'other choices kept');
+  assert.ok(!active.includes(ID));
+  assert.ok(!window.WosExperience.state.tweaks.some(t => t.id === ID), 'not offered as a switch');
 });
 
-test('switch on: a tag\'s line icon in its colour, the same colour for the same tag, danger for warnings, an unmapped emoji kept', () => {
-  const html = part('wizard/desktop-chats ' + ID).draw(), r = wraps(html);
+test('no switch: the rows show the tag icons with nothing turned on', () => {
+  const notes = [{ id: 'n1', title: 'App updates need a look', message: 'Two apps', time: NOW / 1000 - 60, priority: 3 }];
+  const r = wraps(part('', { notes }).draw());
+  assert.match(avOf(r.d1.body).inner, /data-icon="calendar"/); assert.match(avOf(r.launch.body).inner, /data-icon="rocket"/);
+  assert.equal(avOf(r.idea.body).inner, '🦄'); assert.match(avOf(r.plain.body).inner, /ag-sig/);
+  assert.match(avOf(r.n1.body).inner, /data-icon="bell"/);
+});
+
+test('a tag\'s line icon in its colour, the same colour for the same tag, danger for warnings, an unmapped emoji kept', () => {
+  const html = part('wizard/desktop-chats').draw(), r = wraps(html);
   const ic = id => (/data-icon="([^"]+)"/.exec(avOf(r[id].body).inner) || [])[1];
   assert.equal(ic('d1'), 'calendar'); assert.equal(ic('launch'), 'rocket'); assert.equal(ic('alerts'), 'triangle-alert'); assert.equal(ic('siren'), 'siren');
   for (const id of ['d1', 'd2', 'launch', 'alerts', 'idea', 'old']) {
@@ -114,8 +126,8 @@ test('switch on: a tag\'s line icon in its colour, the same colour for the same 
   assert.match(avOf(r.plain.body).inner, /ag-sig">hermes/, 'an untagged chat keeps the agent sigil'); assert.doesNotMatch(r.plain.cls, /ch-ti/);
 });
 
-test('switch on: the same rows in a tag\'s list and in Archived; a tag list takes the list\'s own tag', () => {
-  const p = part(ID), inbox = wraps(p.draw());
+test('the same rows in a tag\'s list and in Archived; a tag list takes the list\'s own tag', () => {
+  const p = part(''), inbox = wraps(p.draw());
   const tag = wraps(p.api.tagRowsBody({ id: 'w' }, { name: '🚀 WizardOS Launch' }, ROWS()));
   assert.deepEqual(Object.keys(tag).sort(), ['launch', 'old']);
   assert.equal(avOf(tag.launch.body).inner, avOf(inbox.launch.body).inner);
@@ -124,25 +136,24 @@ test('switch on: the same rows in a tag\'s list and in Archived; a tag list take
   assert.equal(avOf(arch.old.body).inner, avOf(inbox.launch.body).inner); assert.equal(tintOf(arch.old.cls), tintOf(inbox.launch.cls));
 });
 
-test('switch on: an alert from the agent shows a bell in a tinted circle and no second bell; an app keeps its sigil', () => {
+test('an alert from the agent shows a bell in a tinted circle and no second bell; an app keeps its sigil', () => {
   const notes = [{ id: 'n1', title: 'App updates need a look', message: 'Two apps', time: NOW / 1000 - 60, priority: 3 },
     { id: 'n2', title: 'Mail keeps crashing', message: 'Restarted', time: NOW / 1000 - 90, priority: 3, app: 'wizard-mail', appName: 'Mail' }];
-  const r = wraps(part(ID, { notes }).draw());
+  const r = wraps(part('', { notes }).draw());
   assert.match(avOf(r.n1.body).inner, /data-icon="bell"/); assert.equal(avOf(r.n1.body).cls, 'ch-ib-ti');
   assert.equal(fromOf(r.n1.body), 'Archimedes', 'no small bell before the name'); assert.match(r.n1.cls, /\bch-ti-\d\b/);
   assert.match(avOf(r.n2.body).inner, /class="sigil">wizard-mail/); assert.match(fromOf(r.n2.body), /^<span class="ch-al-mk"/); assert.doesNotMatch(r.n2.cls, /ch-ti/);
 });
 
-test('with wizard/chat-avatars on too: an untagged chat shows the icon for its subject emoji, keeping its tint', () => {
+test('with wizard/chat-avatars on: an untagged chat shows the icon for its subject emoji, keeping its tint', () => {
   const rec = [{ id: 'inbox_' + 'a'.repeat(24), agent: 'hermes', thread: 'bgw', title: 'Renew WHOOP membership', ask: 'Card expired', updatedAt: NOW }];
-  const on = wraps(part(`wizard/chat-avatars ${ID}`, { records: rec }).draw()), avOnly = wraps(part('wizard/chat-avatars', { records: rec }).draw());
-  assert.match(avOf(on.plain.body).inner, /data-icon="heart"/); assert.equal(avOf(on.plain.body).attrs, avOf(avOnly.plain.body).attrs, 'same disc and tint');
-  assert.equal(avOf(avOnly.plain.body).inner, '❤️', 'chat-avatars alone is unchanged');
+  const on = wraps(part('wizard/chat-avatars', { records: rec }).draw());
+  assert.match(avOf(on.plain.body).inner, /data-icon="heart"/); assert.match(avOf(on.plain.body).attrs, /data-tint="\d"/, 'its disc keeps its tint');
   assert.match(avOf(on.bgw.body).inner, /data-icon="heart"/, 'a waiting task too');
 });
 
 test('agent parity: a routed agent\'s tagged rows (host-profile, container, restricted) get the same icon and colour as the main agent\'s', () => {
-  const p = part(ID), main = wraps(p.draw());
+  const p = part(''), main = wraps(p.draw());
   for (const agent of ['host-ops', 'box', 'locked']) {
     const rows = ROWS().filter(s => s.id in TAGS).map(s => ({ ...s, agent }));
     const r = wraps(p.api.inboxRowsBody({ id: 'w' }, rows, { awake: [], later: [] }));
@@ -155,12 +166,4 @@ test('agent parity: a routed agent\'s tagged rows (host-profile, container, rest
     const u = wraps(p.api.inboxRowsBody({ id: 'w' }, [row('plain', 'WHOOP recovery check', { agent })], { awake: [], later: [] }));
     assert.match(avOf(u.plain.body).inner, new RegExp(`ag-sig">${agent}<`));
   }
-});
-
-test('flipping the switch repaints the open lists at once', () => {
-  const p = part('');
-  const n = p.listeners['wos:experience'].length;
-  p.ctx.document.documentElement.dataset.tweaks = ID;
-  for (const fn of p.listeners['wos:experience']) fn();
-  assert.equal(p.repaints.length, 1, 'repainted once (' + n + ' listeners)');
 });

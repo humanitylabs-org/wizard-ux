@@ -163,7 +163,7 @@ test('renderer: Signal rows: round avatar, sender line with the time and dot, ti
   assert.deepEqual(r.map(x => x.id), ['w0', 'w1', 'd1', 'pr1', 'bg9', 'new1', 'y1', 'f1', 'read1'], 'Working on top (issue 1810); then Daily first, then #priority / urgent (newest first); then newest first with the waiting task in line');
   assert.deepEqual(r.map(x => x.pinned), [false, false, true, true, false, false, false, false, false]);
   const by = Object.fromEntries(r.map(x => [x.id, x.body]));
-  assert.match(by.new1, /<span class="ch-ib-av"[^>]*>✈️<\/span>/, 'avatar: the tag emoji');
+  assert.match(by.new1, /<span class="ch-ib-av ch-ib-ti"[^>]*data-tag-icon="plane"><svg class="ch-ti-ic" data-icon="plane"/, 'avatar: the tag\'s line icon (tinted tag icons, issue 2324)');
   assert.match(by.new1, /<span class="ch-ib-from">Trip<\/span><span class="ch-ib-meta"><time>ago<\/time><span class="ch-ib-mk"><i class="ch-chan-dot new"/, 'sender line: the first tag, then the time and the unread dot');
   assert.match(by.new1, /<span class="ch-ib-l2"><b class="ch-ib-t">T new1<\/b><\/span>/, 'the title alone on its line');
   assert.match(by.new1, / aria-description="Reply of new1"/, 'the latest agent message is the row\'s description');

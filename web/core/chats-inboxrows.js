@@ -1,21 +1,21 @@
 /* Wizard UX core: Chats › Inbox rows (wizard-ux issue 1779; on for everyone since James's yes, 27 Nov 2026). The
  * Inbox tab holds only what needs the owner, drawn as Signal / Telegram chat rows: a round avatar (the first tag's
- * emoji, else the agent's icon), the sender line (the first tag, else the agent's name) with the time, the title with
+ * line icon in its colour, issue 2324, else the agent's icon), the sender line (the first tag, else the agent's name) with the time, the title with
  * the unread / needs-you mark (no working mark: a run he started is in Sent, issue 1829), and one line of the latest agent message. Each row keeps an Archive button;
  * rows stay until archived (nothing drops into Recent). Today's Daily and anything tagged #priority or said urgent are
  * pinned on top. The box's background tasks that wait on him or failed (agent inbox records, kind needs_you) are rows
  * too: their hidden worker thread opens by id, Archive archives the record. Who belongs here is one pure rule in the
  * list model (WizChatsListModel.inboxWants), so the header count, the badges and the AI apps sidebar agree.
  * createChats (core/chats.js) calls this once with the closure names it reads. Loaded before chats.js by both shells. */
-/* Tinted tag icons (wizard-ux issue 2324, switch wizard/inbox-tinted-icons, off by default; variant C of Jan's design
+/* Tinted tag icons (wizard-ux issue 2324, on for everyone since James's yes, 3 Dec 2026; variant C of Jan's design
  * board): a Chats row's circle shows a line icon for its tag's emoji, drawn in the tag's own colour on a faint wash of
  * it, and the sender line takes that colour. The icons are Lucide outlines (ISC licence, lucide.dev): 24x24, stroke
  * currentColor, no fill. Every emoji of WizCore.CHANNEL_EMOJI and CHANNEL_AUTO_EMOJI (core/chats.js) has one, General's
  * #️⃣ is a hash, the alert bell a bell. An emoji with no icon here stays itself on the wash: an emoji the owner picked
- * is never swapped for a generic icon. The colour is one of the seven tints of wizard/chat-avatars (in this switch's
- * tweak.css), picked by a hash of the tag's bare name, so a tag has the same colour in every row and on every device;
+ * is never swapped for a generic icon. The colour is one of the seven tints of wizard/chat-avatars (in
+ * core/slim-chat-rows.css), picked by a hash of the tag's bare name, so a tag has the same colour in every row and on every device;
  * ⚠️ and 🚨 take the skin's danger colour instead. tagIcons.icon(emoji) → the svg or '', .name(emoji) → the icon's
- * name or '', .tint(name) → 0..6, .danger(emoji). Pure: the rows (below) read it only while the switch is on. */
+ * name or '', .tint(name) → 0..6, .danger(emoji). Pure: the rows (below) read it. */
 window.WizCore = window.WizCore || {};
 window.WizCore.tagIcons = (() => {
   const TI_SVG = {
@@ -278,31 +278,27 @@ window.WizCore.chatsParts.inboxrows = function ({ actMark, actNeeds, actUnread, 
   }
   function ibSubjectAv(x) {
     const tint = ibHash(x.id || x.title || '') % IB_AV_TINTS, e = ibSubjectEmoji(x);
-    // Tinted tag icons (issue 2324, switch on): the subject emoji goes through the same icon map, keeping its tint.
-    const ic = ibTiOn() ? window.WizCore.tagIcons?.icon?.(e) || '' : '';
+    // Tinted tag icons (issue 2324): the subject emoji goes through the same icon map, keeping its tint.
+    const ic = window.WizCore.tagIcons?.icon?.(e) || '';
     return `<span class="ch-ib-av ch-ib-subj" data-tint="${tint}" aria-hidden="true" data-chat-avatar>${ic || esc(e)}</span>`;
   }
   const ibSubjOf = s => s ? { id: s.id, title: s.title, subject: s.attention?.subject, preview: s.preview } : null;
   // The list repaints when the switch flips (wos:experience fires once data-tweaks holds the new choice).
   try { let was = ibAvOn(); window.addEventListener?.('wos:experience', () => { const on = ibAvOn(); if (on !== was) { was = on; ibRepaintAll(); } }); } catch (_) {}
-  /* Tinted tag icons (wizard-ux issue 2324, switch wizard/inbox-tinted-icons, off by default): a tag's circle is its
+  /* Tinted tag icons (wizard-ux issue 2324, on for everyone since James's yes, 3 Dec 2026): a tag's circle is its
    * line icon (WizCore.tagIcons above) in the tag's colour on a faint wash of it, and the sender line is that colour.
-   * The colour rides on the row as `ch-ti ch-ti-<0..6>` (or `ch-ti-danger`), the tints are in the switch's tweak.css.
-   * Off: the rows are drawn exactly as before (no `ti`). */
-  const IB_TI_ID = 'wizard/inbox-tinted-icons';
-  const ibTiOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(IB_TI_ID); } catch (_) { return false; } };
-  try { let was = ibTiOn(); window.addEventListener?.('wos:experience', () => { const on = ibTiOn(); if (on !== was) { was = on; ibRepaintAll(); } }); } catch (_) {}
+   * The colour rides on the row as `ch-ti ch-ti-<0..6>` (or `ch-ti-danger`), the tints are in core/slim-chat-rows.css. */
   // The row's colour class for a colour key (a tag's bare name, an alert's source), danger for a warning emoji.
   const ibTiCls = (k, e = '') => { const T = window.WizCore.tagIcons; return !T ? '' : T.danger(e) ? ' ch-ti ch-ti-danger' : ` ch-ti ch-ti-${T.tint(k)}`; };
   // The tinted circle: the emoji's icon, else the emoji itself on the wash.
   const ibTiAv = e => { const n = window.WizCore.tagIcons?.name?.(e) || ''; return `<span class="ch-ib-av ch-ib-ti" aria-hidden="true" data-tag-icon="${n ? esc(n) : 'emoji'}">${n ? window.WizCore.tagIcons.icon(e) : esc(e)}</span>`; };
   // The avatar and sender line for a tag name, else the agent (Sent rows name their first tag the same way: issue 1814).
   // `subj` (switch wizard/chat-avatars on): the chat's subject avatar replaces the agent's icon.
-  // `ti`: the row's colour class while tinted tag icons are on ('' otherwise).
+  // `ti`: the row's colour class for a tag ('' for the agent).
   function ibTagFace(name, ag = AGS()?.defaultId?.() || 'hermes', subj = null) {
     const f = name ? chanFace(name) : null;
-    if (f && f.own && ibTiOn()) return { av: ibTiAv(f.emoji), from: f.label || name, ti: ibTiCls(f.label || name, f.emoji) };
-    return { av: f && f.own ? `<span class="ch-ib-av" aria-hidden="true">${esc(f.emoji)}</span>` : subj && ibAvOn() ? ibSubjectAv(subj) : ibSig(ag), from: f ? (f.label || name) : ibAgentFrom(ag), ti: '' };
+    if (f && f.own) return { av: ibTiAv(f.emoji), from: f.label || name, ti: ibTiCls(f.label || name, f.emoji) };
+    return { av: subj && ibAvOn() ? ibSubjectAv(subj) : ibSig(ag), from: f ? (f.label || name) : ibAgentFrom(ag), ti: '' };
   }
   function ibFace(s) { return ibTagFace(ibTags(s)[0]?.name, rowAgent(s), ibSubjOf(s)); }
   function ibMark(m) {
@@ -340,7 +336,7 @@ window.WizCore.chatsParts.inboxrows = function ({ actMark, actNeeds, actUnread, 
   // (a walk, not a regex: no < or > ever reaches the attribute, so it can never carry markup)
   const ibPlain = h => { let o = '', tag = false; for (const c of String(h || '')) { if (c === '<') tag = true; else if (c === '>') tag = false; else if (!tag) o += c === '"' ? '&quot;' : c; } return o.replace(/\s+/g, ' ').trim(); };
   // `lead`: what the title starts with on its line (a saved, unsent draft's "✎ Draft", issues 1445, 1604).
-  // `ti`: the tag's colour classes (tinted tag icons, issue 2324; '' when off).
+  // `ti`: the tag's colour classes (tinted tag icons, issue 2324; '' for an untagged row).
   function ibRow({ key, wrap = '', cls = '', open, tip, av, from, pin = 0, time, title, mark, line, cur = false, lead = '', ti = '' }) {
     const solo = from === '', desc = ibPlain(line), meta = `<span class="ch-ib-meta"><time>${time}</time>${mark}</span>`;
     return `<div class="ch-row-wrap ch-ib-wrap ch-ib-slim${wrap}${ti}${solo ? ' ch-ib-solo' : ''}${ibTgOn() ? ' ch-ib-tg' : ''}${cur ? ' cur' : ''}" data-morph-key="${key}"><button type="button" data-part="thread-row" class="ch-row ch-ib-row${cls}" ${open}${cur ? ' aria-current="page"' : ''} title="${desc ? `${desc} · ` : ''}${tip}"${desc ? ` aria-description="${desc}"` : ''}>${av}`
@@ -358,8 +354,8 @@ window.WizCore.chatsParts.inboxrows = function ({ actMark, actNeeds, actUnread, 
     // An Inbox row has no working mark (wizard-ux issue 1829): a run he started is in Sent › Working, one the agent
     // started is in Inbox › Working (`run`).
     const m0 = actMark(s), m = sent?.working || run ? 'working' : m0 === 'working' ? (actNeeds(s) ? 'needs' : actUnread(s) ? 'new' : '') : m0, f0 = ibFace(s), unread = m === 'new';
-    // Tinted tag icons (issue 2324, on): a tag's own list names that tag, so its circle and colour are that tag's too.
-    const ft = tag?.name && ibTiOn() ? ibTagFace(tag.name, rowAgent(s)) : null;
+    // Tinted tag icons (issue 2324): a tag's own list names that tag, so its circle and colour are that tag's too.
+    const ft = tag?.name ? ibTagFace(tag.name, rowAgent(s)) : null;
     const f = tag ? (ft?.ti ? { av: ft.av, from: tag.from || ft.from, ti: ft.ti } : { av: f0.av, from: tag.from || f0.from, ti: f0.ti }) : f0;
     return ibRow({ key: `row:${esc(s.id)}`, wrap: `${pin ? ' pinned' : ''}${sent ? ' ch-st-wrap' : ''}${att ? ' ch-at-wrap' : ''}`, cls: `${unread ? ' unread' : ''}${m === 'needs' ? ' needs' : ''}${sent ? ' ch-st-row' : ''}`, open: `data-chopen="${esc(s.id)}"${sent ? ` data-chsentthread="${esc(sent.key)}"` : ''} aria-haspopup="dialog" aria-keyshortcuts="Shift+F10"`, tip: 'Open thread · hold or open the context menu for actions',
       av: f.av, from: esc(f.from) + (tag?.word ? `<span class="ch-ib-st" data-tag-place="${esc(tag.word)}">${esc(tag.word)}</span>` : ''), pin, time: esc(ago(LIVE.cardAt(s))), title: (att ? `<span class="ch-at-rk" aria-label="Number ${att.rank}:">${att.rank}</span>` : '') + esc(s.title || 'New chat'), mark: ibMark(m),
@@ -398,9 +394,9 @@ window.WizCore.chatsParts.inboxrows = function ({ actMark, actNeeds, actUnread, 
     const extra = chips.length ? `<span class="ch-acard-chips">${chips.map(c => `<span class="ch-acard-chip">${esc(clip(c.t, 40))}${c.n > 1 ? `<i> ×${c.n}</i>` : ''}</span>`).join('')}</span>` : '';
     const lbl = `Alert from ${n ? `${from}: ${n} waiting · newest ${ibNoteTitle(it)}` : `${from}: ${ibNoteTitle(it)}`}`;
     const needs = !later && window.WizChatsListModel?.notificationRow?.(it)?.rank === 1, m = later ? '' : needs ? 'needs' : 'new';
-    // Tinted tag icons (issue 2324, on): an alert from the agent or a person (no app mark) shows a bell in a tinted
+    // Tinted tag icons (issue 2324): an alert from the agent or a person (no app mark) shows a bell in a tinted
     // circle, so the small bell before the name goes; an app's alert keeps its sigil and the bell. A pile is unchanged.
-    const tiBell = !pile && !(it.app || it.from) && ibTiOn();
+    const tiBell = !pile && !(it.app || it.from);
     const av = (it.app || it.from) ? `<span class="ch-ib-av ch-al-av" aria-hidden="true">${noteIcon(it)}</span>` : tiBell ? ibTiAv('🔔') : ibSig(AGS()?.defaultId?.() || 'hermes');
     return ibRow({ key: n ? `notifg:${esc(it.group)}:${later ? 'l' : 'a'}` : `notif:${esc(it.id)}`, wrap: ` ch-al-wrap${later ? ' later' : ''}${pile ? ` ch-acard-pile${n > 2 ? ' is-deep' : ''}` : ''}`, cls: ` ch-notif-row${m === 'new' ? ' unread' : ''}${m === 'needs' ? ' needs' : ''}`,
       open: `data-chnotif="${esc(it.id)}"${it.app ? ` data-chnotif-app="${esc(it.app)}"` : ''}${n ? ` data-chnotif-group="${esc(it.group)}"` : ''} aria-label="${esc(clip(lbl, 200))}" aria-haspopup="dialog" aria-keyshortcuts="Shift+F10"`,
