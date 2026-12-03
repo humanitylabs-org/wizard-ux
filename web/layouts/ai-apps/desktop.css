@@ -1070,6 +1070,9 @@ html[data-shell="desktop"][data-layout="ai-apps"][data-aad-one] :is(.aad-modes, 
 /* the chats list beside the chat (from ONE.split) keeps its grip: the owner widens it at half a screen too (wizard-ux
  * issue 2243); the list alone ('full') or gone beside an app ('none') has nothing beside it to resize against */
 html[data-shell="desktop"][data-layout="ai-apps"][data-aad-one]:not([data-aad-side="open"]) .aad-grip[data-grip="side"] { display: none !important; }
+/* (its strip stops at the app bar's top: running through the bar it took the clicks on the tile under it, the phone
+ * bar's AI chats at 800 px; wizard-ux issue 2238) */
+html[data-shell="desktop"][data-layout="ai-apps"][data-aad-tabs="bar"] .aad-grip[data-grip="side"] { bottom: calc(var(--aad-pane-dock-bottom, 0px) + var(--aad-pane-dock-height, 64px)); }
 html[data-shell="desktop"][data-layout="ai-apps"] .aad-vone { flex: none; display: flex; flex-direction: column; padding: 2px 8px 0; box-sizing: border-box; }
 html[data-shell="desktop"][data-layout="ai-apps"] .aad-vone[hidden] { display: none; }
 html[data-shell="desktop"][data-layout="ai-apps"] .aad-top > .aad-oneback { flex: none; max-width: none; margin: 0 0 0 12px; pointer-events: auto; }
@@ -1284,3 +1287,27 @@ html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-sh > .aad-set { flex
 html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-sh > .aad-set:hover { background: var(--aad-hover, color-mix(in srgb, var(--aad-ink) 10%, transparent)); }
 html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-sh > .aad-set .aad-ico { width: 18px; height: 18px; }
 html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-sh > .aad-fuel { flex: none; }
+
+/* Phone bar in a narrow window (wizard-ux issue 2238; James, 1 Dec 2026: "the exact same nav on the bottom as the
+ * mobile"; on for everyone since its switch wizard/desktop-phone-bar went). While the AI apps view's narrower window
+ * draws its app bar (data-aad-tabs="bar", data-aad-phone-bar: layouts/ai-apps/desktop-phonebar.js), the bar holds the phone's own tiles (core/phone-bar.js,
+ * styled by core/phone-sections.css as on the phone) either side of the orb's spot, and none of the app rows, Chats
+ * row or All apps. The phone's app menu (app-appspanel.js) rises in .pb-layer over the bar's right-hand slots. Colours
+ * are the skin's --wz-* tokens (phone-sections.css); the menu panel is opaque. */
+html[data-shell="desktop"][data-layout="ai-apps"][data-aad-tabs="bar"][data-aad-phone-bar] .aad-vt { --orb: var(--aad-bar-orb, 44px); gap: 0; padding: 0 max(4px, env(safe-area-inset-right, 0px)) 0 max(4px, env(safe-area-inset-left, 0px)); }
+html[data-shell="desktop"][data-layout="ai-apps"][data-aad-tabs="bar"][data-aad-phone-bar] :is(.aad-vone, .aad-vtl, .aad-vtf) { display: none !important; }
+html[data-shell="desktop"][data-layout="ai-apps"][data-aad-tabs="bar"][data-aad-phone-bar] .aad-vt > .sec-side { align-self: stretch; margin-top: 0; }
+html[data-shell="desktop"][data-layout="ai-apps"][data-aad-tabs="bar"][data-aad-phone-bar] .aad-vt > .sec-side.left { order: 2; }
+html[data-shell="desktop"][data-layout="ai-apps"][data-aad-tabs="bar"][data-aad-phone-bar] .aad-vt > .aad-vtorb { order: 3; width: calc(var(--aad-bar-orb, 44px) + 12px); }
+html[data-shell="desktop"][data-layout="ai-apps"][data-aad-tabs="bar"][data-aad-phone-bar] .aad-vt > .sec-side.right { order: 4; }
+html[data-shell="desktop"][data-layout="ai-apps"][data-aad-tabs="bar"][data-aad-phone-bar] .aad-vt .sec-tile { cursor: pointer; user-select: none; }
+html[data-shell="desktop"][data-layout="ai-apps"][data-aad-tabs="bar"][data-aad-phone-bar] .aad-vt .sec-tile:hover { background: color-mix(in srgb, var(--wz-text, var(--ink)) 6%, transparent); }
+html[data-shell="desktop"][data-layout="ai-apps"][data-aad-tabs="bar"][data-aad-phone-bar] .aad-vt .sec-tile:focus-visible { outline: 2px solid var(--wz-accent, var(--violet-2)); outline-offset: -2px; }
+/* the menus' layer: the whole window, only its menus take the pointer */
+html[data-shell="desktop"][data-layout="ai-apps"] .pb-layer { position: fixed; inset: 0; z-index: 60; pointer-events: none; }
+html[data-shell="desktop"][data-layout="ai-apps"] .pb-layer > :not([hidden]) { pointer-events: auto; }
+html[data-shell="desktop"][data-layout="ai-apps"] .pb-layer .ap-panel { right: var(--pb-right, 6px); width: min(320px, calc(100% - 12px)); }
+html[data-shell="desktop"][data-layout="ai-apps"] .pb-layer .ap-panel button { cursor: pointer; }
+html[data-shell="desktop"][data-layout="ai-apps"] .pb-layer .ap-panel :is(button.ap-open:hover, .ap-ib:hover, .ap-tb:hover, .ap-add:hover) { background: var(--ap-hover); }
+/* (the dimmed backdrop stops at the bar, as the phone's dock stays above it: the tiles still toggle their menus) */
+html[data-shell="desktop"][data-layout="ai-apps"] .pb-layer .ap-scrim { bottom: calc(var(--ap-above, 4px) - 4px); }

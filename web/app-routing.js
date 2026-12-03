@@ -271,7 +271,7 @@ window.WizCore.appParts.routing = function ({ $, APP, appAt, appByName, APPS, ap
   /* Orb dump (wizard-ux issue 1588, on for everyone since wizard-ux issue 1778): a plain new take to the main agent, said
    * away from any thread (home, an app, the Chats list), is offered to the router as a possible background task (the
    * outbox asks with accept_dump). A take aimed anywhere (a thread, a review, a capture view, an agent's or a channel's
-   * chats, a desk, the general button, a meeting, an app's own chat under wizard/app-chats) or carrying composer words,
+   * chats, a desk, the general button, a meeting, an app's own chat, issue 2273) or carrying composer words,
    * files or a reply is never one. */
   function dumpTake(snap, rt, aimAt, kind) {
     const v = snap?.view;

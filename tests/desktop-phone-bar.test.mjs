@@ -1,12 +1,12 @@
-// wizard-ux issue 2238: the phone's bar in the desktop's narrower window (switch wizard/desktop-phone-bar, off by
-// default). core/phone-bar.js is the one bar both shells draw (its tiles and the Messenger slot's rule) and
+// wizard-ux issue 2238: the phone's bar in the desktop's narrower window (on for everyone since its switch
+// wizard/desktop-phone-bar went). core/phone-bar.js is the one bar both shells draw (its tiles and the Messenger slot's rule) and
 // layouts/ai-apps/desktop-phonebar.js says when the desktop draws it and what each tile does there. Both run here: the
 // real files in node:vm / as a module, against fakes. The browser run is tests/qa-desktop-phone-bar.cjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
-import { phonebarPart, PHONE_BAR } from '../web/layouts/ai-apps/desktop-phonebar.js';
+import { phonebarPart } from '../web/layouts/ai-apps/desktop-phonebar.js';
 
 const barSrc = readFileSync(new URL('../web/core/phone-bar.js', import.meta.url), 'utf8');
 function core({ pin = '', tweaks = '' } = {}) {
@@ -50,27 +50,25 @@ test('the tiles: Home and Chats left of the orb, the Messenger slot and Apps rig
 });
 
 // The layout part, as desktop.js calls it: when the desktop draws the phone bar and what its tiles do.
-function part({ width = 800, tweaks = PHONE_BAR, split = true } = {}) {
-  const root = { dataset: { tweaks } }, calls = [], made = [];
+function part({ width = 800, split = true } = {}) {
+  const root = { dataset: {} }, calls = [], made = [];
   const aadVars = { pane: null, chatThread: null, oneList: true };
   const gap = { id: 'gap' }, vt = { querySelector: s => s === '.aad-vtorb' ? gap : null };
-  const listeners = {};
   globalThis.WizCore = { phoneBar: { desktop: o => { made.push(o); return { paint: () => calls.push('paint'), dispose: () => calls.push('dispose') }; } } };
-  const p = phonebarPart({ aadVars, api: { listen: (t, e, f) => { (listeners[e] ||= []).push(f); }, after: (_, f) => f() }, badgeText: id => id === 'wizard' ? '3' : '',
+  const p = phonebarPart({ aadVars, badgeText: id => id === 'wizard' ? '3' : '',
     behindThread: () => 'thread-1', goApp: id => calls.push('app:' + id), goHome: () => calls.push('home'), one: () => width < 1100, oneSplit: () => split, orbBox: { id: 'orb' }, root,
     side: { querySelector: s => s === '[data-chswitch]' ? { id: 'title' } : null }, toast: () => {}, vtList: { parentNode: vt } });
   p.bindLate({ hidePanel: () => calls.push('hidePanel'), paintTop: () => calls.push('paintTop') });
-  return { p, root, calls, made, aadVars, listeners, setWidth: w => { width = w; } };
+  return { p, root, calls, made, aadVars, setWidth: w => { width = w; } };
 }
 
-test('switch off, or a wide window: nothing is drawn and the root is not marked', () => {
-  for (const h of [part({ tweaks: '' }), part({ width: 1440 })]) {
-    h.p.paintPhoneBar();
-    assert.equal(h.made.length, 0); assert.equal(h.root.dataset.aadPhoneBar, undefined); assert.deepEqual(h.calls, []);
-  }
+test('a wide window: nothing is drawn and the root is not marked', () => {
+  const h = part({ width: 1440 });
+  h.p.paintPhoneBar();
+  assert.equal(h.made.length, 0); assert.equal(h.root.dataset.aadPhoneBar, undefined); assert.deepEqual(h.calls, []);
 });
 
-test('switch on in the narrower window: the phone bar, its tiles wired to Home, Chats and the apps; wide again unmarks it', () => {
+test('the narrower window: the phone bar, its tiles wired to Home, Chats and the apps; wide again unmarks it', () => {
   const h = part();
   h.p.paintPhoneBar();
   assert.equal(h.made.length, 1); assert.equal(h.root.dataset.aadPhoneBar, ''); assert.deepEqual(h.calls, ['paint']);
@@ -95,15 +93,6 @@ test('narrower than the split: AI chats from Home\'s new chat shows the list alo
   h.aadVars.oneList = false; assert.equal(o.chatsFront(), false);
   o.chats(); assert.deepEqual(h.calls.slice(1), ['paintTop']); assert.equal(h.aadVars.oneList, true); assert.equal(o.chatsFront(), true);
   h.calls.length = 0; o.chats(); assert.deepEqual(h.calls, [], 'already the list: nothing more');
-});
-
-test('the switch flipped while narrow: the bar follows at once', () => {
-  const h = part({ tweaks: '' });
-  h.p.paintPhoneBar(); assert.equal(h.made.length, 0);
-  h.root.dataset.tweaks = PHONE_BAR; h.listeners['wos:experience'].forEach(f => f());
-  assert.equal(h.made.length, 1); assert.equal(h.root.dataset.aadPhoneBar, '');
-  h.root.dataset.tweaks = ''; h.listeners['wos:tweak-choice'].forEach(f => f());
-  assert.equal(h.root.dataset.aadPhoneBar, undefined);
 });
 
 test('the view unmounted: the bar is disposed once, and a later paint makes a new one', () => {

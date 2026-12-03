@@ -491,10 +491,6 @@
       "help": "Phone.",
       "where": "Settings › Try new features › One app header"
     },
-    "wizard/app-chats": {
-      "help": "Phone.",
-      "where": "Settings › Try new features › Orb in every app"
-    },
     "wizard/os-check-updates": {
       "help": "Looks for a WizardOS update now.",
       "where": "Settings › Try new features › Check for updates"
@@ -522,10 +518,6 @@
     "wizard/desktop-bottom-bar": {
       "help": "Apps bar at the bottom on any width.",
       "where": "Settings › Try new features › Bottom app bar on desktop"
-    },
-    "wizard/desktop-phone-bar": {
-      "help": "Narrow window: the phone's bar.",
-      "where": "Settings › Try new features › Phone bar in a narrow window"
     },
     "wizard/try-feature-counts": {
       "help": "Sends features you tried, thumbs and a random box id.",
@@ -746,9 +738,11 @@
   },
   "retired": {
     "Choose what buzzes your phone": "on for everyone.",
+    "Orb in every app": "on for everyone.",
     "Pinned apps menu": "on for everyone: Pinned, View all apps, Get.",
     "App rail on the left": "on for everyone: desktop apps column on the left, hover for names.",
     "AI chats pill bar": "on for everyone: Inbox · Sent · Archived at the bottom by the +.",
+    "Phone bar in a narrow window": "on for everyone.",
     "Tags open as chat lists": "on for everyone: a tag lists its chats, each marked Inbox, Sent or Archived.",
     "Lit phone bar": "on for everyone: bar names every slot, lit tab, no orb ring.",
     "App Store as a panel": "on for everyone.",

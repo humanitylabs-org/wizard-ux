@@ -581,8 +581,8 @@
   const phoneLevel = id => { id = String(id || ''); const v = Object.prototype.hasOwnProperty.call(PHONE, id) ? PHONE[id] : undefined; return PHONE_TO.includes(v) ? v : phoneDefault(id); };
   const phoneChanged = () => window.dispatchEvent(new CustomEvent('wizard:notify-phone'));
   async function syncPhone(force) {
-    // A replacement routing part owns Notifications' routes endpoint: no stock read or write of it while one is live.
-    if (!installed() || PART.live) return;
+    // Also while a replacement routing part is live: it owns the routes, never the phone levels (sent as {phone} only).
+    if (!installed()) return;
     // A choice made while a read is in flight is sent right after it (that read took the pending ones before the tap).
     if (PH.busy) { if (force) PH.again = true; return; }
     if (!force && Date.now() - PH.at < 30e3) return;
