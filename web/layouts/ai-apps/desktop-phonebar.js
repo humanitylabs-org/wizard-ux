@@ -1,8 +1,8 @@
-/* Wizard UX AI apps view (desktop) › the phone's bar in the narrower window (wizard-ux issue 2238, switch
- * wizard/desktop-phone-bar, off by default; James, 1 Dec 2026: "when it's at half width or whatever that trigger point
+/* Wizard UX AI apps view (desktop) › the phone's bar in the narrower window (wizard-ux issue 2238, on for everyone
+ * since its switch wizard/desktop-phone-bar went; James, 1 Dec 2026: "when it's at half width or whatever that trigger point
  * is, let's switch to the exact same nav on the bottom as the mobile... Use the same four slots as the mobile version").
  *
- * While the window is narrower than ONE.from (the app bar, desktop.js ONE) and the switch is on, the app bar is the
+ * While the window is narrower than ONE.from (the app bar, desktop.js ONE), the app bar is the
  * phone's bar instead of a row of every open and pinned app: Home · AI chats · (orb) · Messenger · Apps, drawn by the
  * phone's own bar code (core/phone-bar.js: its tiles, the Messenger slot's synced pin, the phone's app menu and the
  * Chats views menu). This part only says what each tile does here and what is in front:
@@ -10,12 +10,10 @@
  *   AI chats   Chats as it was (from an app: the chat or the list), and with Chats in front its views menu;
  *   Messenger  the slot's app (the phone's pin, ui-preferences phoneSlot: the same on the phone and here);
  *   Apps       the last other app in front; the slot in front again (or nothing there yet) opens the app menu.
- * Wider than ONE.from, or the switch off: the app bar and the Apps column as they were (the open app stays open). */
-export const PHONE_BAR = 'wizard/desktop-phone-bar';
-export function phonebarPart({ aadVars, api, badgeText, behindThread, goApp, goHome, one, oneSplit, orbBox, root, side, toast, vtList }) {
+ * Wider than ONE.from: the Apps column as it was (the open app stays open). */
+export function phonebarPart({ aadVars, badgeText, behindThread, goApp, goHome, one, oneSplit, orbBox, root, side, toast, vtList }) {
   let hidePanel, paintTop; // late-bound: desktop.js declares these after the call, see bindLate
-  const switchOn = () => { try { return String(root.dataset.tweaks || '').split(' ').includes(PHONE_BAR); } catch (_) { return false; } };
-  const on = () => one() && switchOn();
+  const on = () => one();
   let bar = null;
   function paint() {
     const now = on();
@@ -44,9 +42,6 @@ export function phonebarPart({ aadVars, api, badgeText, behindThread, goApp, goH
     });
     bar?.paint();
   }
-  // the switch flipped (data-tweaks is painted by then)
-  api.listen(globalThis, 'wos:experience', () => paint());
-  api.listen(globalThis, 'wos:tweak-choice', () => api.after(0, paint));
   // the view unmounted: the bar's layer and listeners go with it (core/phone-bar.js dispose)
   const disposePhoneBar = () => { bar?.dispose?.(); bar = null; };
   return { disposePhoneBar, paintPhoneBar: paint, bindLate: v => { if ('hidePanel' in v) hidePanel = v.hidePanel; if ('paintTop' in v) paintTop = v.paintTop; } };

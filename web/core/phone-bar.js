@@ -5,7 +5,7 @@
  *   pinned / slotId     the Messenger slot: the app the owner put there (wos.phone.slot.v1, synced as ui-preferences
  *                       phoneSlot by WizLive.setPhoneSlot), else Messenger, else the first chat/messaging app.
  * The phone shell (app-sections.js) draws its bar with these. The desktop (desktop below) draws the same bar in the AI
- * apps view's narrower window (switch wizard/desktop-phone-bar, off by default; James, 1 Dec 2026: "use the same four
+ * apps view's narrower window (on for everyone since its switch wizard/desktop-phone-bar went; James, 1 Dec 2026: "use the same four
  * slots as the mobile version"): the same tiles either side of the desktop's orb, the Messenger and Apps slots opening
  * the phone's own app menu (app-appspanel.js, loaded by desktop.html too) and AI chats its views menu (the shared Chats
  * switcher, app-chatsswitch.js). The layout says where each tile goes (layouts/ai-apps/desktop-phonebar.js). */
@@ -75,7 +75,7 @@
 
   /* ---- the desktop: the same bar in the AI apps view's narrower window ----
    * `o` (layouts/ai-apps/desktop-phonebar.js): bar (the app bar's element), gap (the orb's spot in it), orb, on() (the
-   * switch on and the narrower window), front() (the app in front, '' for none), chatsFront() (a chat or the chats list
+   * narrower window), front() (the app in front, '' for none), chatsFront() (a chat or the chats list
    * in front: true; Home's new chat: false; null where the list sits beside Home), home(), chats(), chatsList() (a view
    * was picked), app(id), store() (the App Store), chatsTitle() (the chats list's title ▾, the Chats switcher's
    * button), badge(id), toast(text). */

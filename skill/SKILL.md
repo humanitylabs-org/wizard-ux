@@ -205,7 +205,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **One app header**: Phone.
 - **One quiet phone notification**: Android: no Ready line.
 - **One-tap Snooze · bottom of Ready**: Snooze parks a thread at the bottom of Ready.
-- **Phone bar in a narrow window**: Narrow window: the phone's bar.
 - **Private first setup**: New installs start private with Tinfoil.
 - **Repair the agent's Wizard connection**: Failing app tools: `wizard link` restores the token.
 - **Reply buttons on the folded reply**: Quick reply buttons show under a folded reply's summary.
@@ -234,6 +233,7 @@ No longer switches (owners and old chats may still name them):
 - **Pinned apps menu**: on for everyone: Pinned, View all apps, Get.
 - **App rail on the left**: on for everyone: desktop apps column on the left, hover for names.
 - **AI chats pill bar**: on for everyone: Inbox · Sent · Archived at the bottom by the +.
+- **Phone bar in a narrow window**: on for everyone.
 - **Tags open as chat lists**: on for everyone: a tag lists its chats, each marked Inbox, Sent or Archived.
 - **Lit phone bar**: on for everyone: bar names every slot, lit tab, no orb ring.
 - **App Store as a panel**: on for everyone.
