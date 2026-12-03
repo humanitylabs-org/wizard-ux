@@ -97,15 +97,18 @@
    * wizard-ux issue 2233: wizard/phone-bar-lit, the phone bar names every slot, the selected one lit, no orb ring;
    * wizard-ux issue 2236: wizard/tag-lists, a tag opens the ordinary chats list for that tag;
    * wizard-ux issue 2235: wizard/ai-chats-pill-bar, AI chats' Inbox · Sent · Archived in one bar by the +;
+   * wizard-ux issue 2237: wizard/app-rail, the desktop Apps column on the left, one app at a time, split view;
    * wizard-ux issue 2238: wizard/desktop-phone-bar, a narrow desktop window shows the phone's bar): a saved on/off for one is
    * cleared from this device, once, so no stale choice is kept. */
-  const GONE = ['wizard/desktop-chats', 'wizard/app-panel-left', 'wizard/needs-you-reason', 'wizard/follow-main', 'wizard/app-tap-home', 'wizard/plain-chat-titles', 'wizard/graceful-restart', 'wizard/interface-manual', 'wizard/write-guard', 'wizard/sidebar-chats-view', 'wizard/action-cards', 'wizard/swap-sides', 'wizard/phone-app-notifications', 'wizard/chat-app-switches', 'wizard/clear-chat-notifications', 'wizard/phone-sections', 'wizard/inbox-rows', 'wizard/chat-tags', 'wizard/chats-title-bar', 'wizard/phone-nav', 'wizard/catch-me-up', 'wizard/sent-rows', 'wizard/inbox-until-archived', 'wizard/sent-threads', 'wizard/chats-switcher', 'wizard/phone-tester-builds', 'wizard/plain-alert-rows', 'wizard/agent-approvals', 'wizard/channel-auto-emoji', 'wizard/private-mode', 'wizard/ai-apps-running', 'wizard/channel-model-emoji', 'wizard/mac-app-updates', 'wizard/share-people-box', 'wizard/attach-menu-icons', 'wizard/private-routing', 'wizard/shorter-app-updates', 'wizard/boundary-agent-access', 'wizard/app-location', 'wizard/phone-badge-look', 'wizard/private-ai-nudge', 'wizard/result-reader', 'wizard/app-picker-store-search', 'wizard/feature-counts-ask', 'wizard/pin-instant-open', 'wizard/backup-health', 'wizard/first-chat-goals', 'wizard/reply-buttons', 'wizard/get-set-up', 'wizard/inbox-pin-top', 'wizard/apps-panel', 'wizard/new-chat-chips', 'wizard/phone-push', 'wizard/phone-recovery-mode', 'wizard/phone-chat-replies', 'wizard/lock-screen-player', 'miguel/archive-top', 'wizard/catch-up-sent', 'wizard/assist-agent-note', 'wizard/header-model', 'wizard/install-agent-builds', 'wizard/search-pull', 'wizard/slim-chat-rows', 'wizard/auto-tags', 'wizard/reply-actions', 'wizard/mark-done-archives', 'wizard/app-mic-loan', 'wizard/lazy-desk-frames', 'wizard/menu-pointer', 'wizard/slot-menus', 'wizard/attention-votes', 'wizard/desktop-link-back', 'wizard/reply-shortcuts', 'wizard/link-apps', 'wizard/store-panel', 'wizard/phone-bar-lit', 'wizard/tag-lists', 'wizard/ai-chats-pill-bar', 'wizard/desktop-phone-bar'];
+  const GONE = ['wizard/desktop-chats', 'wizard/app-panel-left', 'wizard/needs-you-reason', 'wizard/follow-main', 'wizard/app-tap-home', 'wizard/plain-chat-titles', 'wizard/graceful-restart', 'wizard/interface-manual', 'wizard/write-guard', 'wizard/sidebar-chats-view', 'wizard/action-cards', 'wizard/swap-sides', 'wizard/phone-app-notifications', 'wizard/chat-app-switches', 'wizard/clear-chat-notifications', 'wizard/phone-sections', 'wizard/inbox-rows', 'wizard/chat-tags', 'wizard/chats-title-bar', 'wizard/phone-nav', 'wizard/catch-me-up', 'wizard/sent-rows', 'wizard/inbox-until-archived', 'wizard/sent-threads', 'wizard/chats-switcher', 'wizard/phone-tester-builds', 'wizard/plain-alert-rows', 'wizard/agent-approvals', 'wizard/channel-auto-emoji', 'wizard/private-mode', 'wizard/ai-apps-running', 'wizard/channel-model-emoji', 'wizard/mac-app-updates', 'wizard/share-people-box', 'wizard/attach-menu-icons', 'wizard/private-routing', 'wizard/shorter-app-updates', 'wizard/boundary-agent-access', 'wizard/app-location', 'wizard/phone-badge-look', 'wizard/private-ai-nudge', 'wizard/result-reader', 'wizard/app-picker-store-search', 'wizard/feature-counts-ask', 'wizard/pin-instant-open', 'wizard/backup-health', 'wizard/first-chat-goals', 'wizard/reply-buttons', 'wizard/get-set-up', 'wizard/inbox-pin-top', 'wizard/apps-panel', 'wizard/new-chat-chips', 'wizard/phone-push', 'wizard/phone-recovery-mode', 'wizard/phone-chat-replies', 'wizard/lock-screen-player', 'miguel/archive-top', 'wizard/catch-up-sent', 'wizard/assist-agent-note', 'wizard/header-model', 'wizard/install-agent-builds', 'wizard/search-pull', 'wizard/slim-chat-rows', 'wizard/auto-tags', 'wizard/reply-actions', 'wizard/mark-done-archives', 'wizard/app-mic-loan', 'wizard/lazy-desk-frames', 'wizard/menu-pointer', 'wizard/slot-menus', 'wizard/attention-votes', 'wizard/desktop-link-back', 'wizard/reply-shortcuts', 'wizard/link-apps', 'wizard/store-panel', 'wizard/phone-bar-lit', 'wizard/tag-lists', 'wizard/ai-chats-pill-bar', 'wizard/app-rail', 'wizard/desktop-phone-bar'];
   if (Store.read()) {
     let dirty = false;
     for (const k of ['defaultsOff', 'promotedMigrated']) if (Array.isArray(state[k]) && state[k].some(id => GONE.includes(id))) { state[k] = state[k].filter(id => !GONE.includes(id)); dirty = true; }
     if (state.mix && typeof state.mix === 'object') for (const id of GONE) if (Object.hasOwn(state.mix, id)) { delete state.mix[id]; dirty = true; }
     if (dirty) Store.write(state);
   }
+  // (wizard/app-rail's first-paint hint, wizard-ux issue 2237: the rail is the desktop's own now, so it goes)
+  try { localStorage.removeItem('wos.app-rail.v1'); } catch (_) {}
   if (desktop && !desktopView) try { const seed = JSON.parse(localStorage.getItem(DESKTOP_SEED)); if (seed?.version === 1 && seed.off && typeof seed.off === 'object') desktopMigration = seed; } catch (_) {}
   let retried = false;  // one quiet retry when a slow network made the whole set fail to load
   let catalog = null, slots = null, set = null, owner = null, manifests = new Map(), generation = 0, error = '', busy = false;
@@ -408,13 +411,6 @@
   const DOCKS = ['top', 'bottom', 'left', 'right'], PINS = ['none', 'ai', 'messenger', 'both'];
   const DIAL_PRESETS = [{ id: 'ai-apps', name: 'AI apps', dock: 'right', pinned: 'ai' }, { id: 'classic', name: 'Desks', dock: 'top', pinned: 'none' }, { id: 'chats-messenger', name: 'Chats + Messenger', dock: 'top', pinned: 'both' }];
   const dialsSwitch = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(DIALS_SWITCH); } catch (_) { return false; } };
-  /* The app rail (wizard-ux issue 2237, switch wizard/app-rail, off by default): while it is on, a collapsed app rail
-   * sits on the left of the desktop (desktop/desktop-apprail.js) in place of the view's own apps column. It never
-   * changes the view (wizard-ux issue 2257, James: "it must only replace the apps column in the view you already
-   * use"): AI apps stays AI apps, Desks stays Desks, the dials and Chats + Messenger stay as they are. html[data-app-rail]
-   * tells the shell; wos.app-rail.v1 lets the boot (core/skin-host-host.js) mark it before the switches are read. */
-  const RAIL_SWITCH = 'wizard/app-rail', RAIL_KEY = 'wos.app-rail.v1';
-  const railActive = () => { try { return desktop && (document.documentElement.dataset.tweaks || '').split(' ').includes(RAIL_SWITCH); } catch (_) { return false; } };
   const dialsActive = () => desktop && dialsSwitch();
   /* One dock place (wizard-ux issue 2228, switch wizard/centre-dock, off by default): the dock only sits at the top
    * (centred in the Chats + Messenger view, by the switch's CSS), so there is no dock choice. A saved bottom, left or
@@ -439,11 +435,6 @@
   const markDeskView = () => {
     try {
       const r = document.documentElement;
-      if (railActive()) { if (!('appRail' in r.dataset)) r.dataset.appRail = ''; try { if (localStorage.getItem(RAIL_KEY) !== '1') localStorage.setItem(RAIL_KEY, '1'); } catch (_) {} }
-      else {
-        if ('appRail' in r.dataset) delete r.dataset.appRail;
-        try { if (localStorage.getItem(RAIL_KEY) != null) localStorage.removeItem(RAIL_KEY); } catch (_) {}
-      }
       if (dialsActive()) {
         const d = dialsRead(); dialsWrite(dialsKept());
         r.dataset.dock = d.dock; r.dataset.pinned = d.pinned;
@@ -481,8 +472,6 @@
     async whenReady() { let p; do { p = applying; await p; } while (p !== applying); },
     get desktopView() { return desktop ? cmActive() && !dialsActive() ? CM_VIEW : effectiveDesktopView() : null; },
     // The two dials (switch wizard/desktop-dials): null while it is off or on a phone.
-    // The app rail (switch wizard/app-rail): true while the desktop wears it.
-    get appRail() { return !!railActive(); },
     get dials() { return dialsActive() ? { ...dialsRead(), docks: [...docksNow()], pins: [...PINS], presets: presetsNow() } : null; },
     setDials(next = {}) {
       if (!dialsActive()) return Promise.resolve();

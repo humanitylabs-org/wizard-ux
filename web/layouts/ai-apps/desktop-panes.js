@@ -7,19 +7,12 @@
  * on the same variables, so every read and write is live. desktop.js's own imports are imported here again from the
  * same modules. The body below keeps desktop.js's indentation so `git log -L` and patches port over. */
 import { svgIcon } from './parts.js';
-/** The Apps column on the left (switch wizard/app-rail, html[data-app-rail]; wizard-ux issues 2237, 2257 and 2265):
- * while it is on, the open-apps column keeps its look, width and behaviour and only moves to the left edge, with the
- * chats sidebar to its right (James, 1 Dec 2026: "Move the app rail to the left … I didn't ask for any change to any
- * icons"). */
-export function appsLeft(root) {
-  try { return 'appRail' in root.dataset && (root.dataset.tweaks || '').split(' ').includes('wizard/app-rail'); } catch (_) { return false; }
-}
-/** Collapsed by default (wizard-ux issue 2282, James, 1 Dec 2026: "I asked it to be collapsed by default and to open
- * when hovered over"): while the column is on the left and open (not folded to the 52 px rail, not the narrower
- * window's bar) only its icon strip takes room (COLS.tabsStrip); the chats sidebar sits right after it. Hovering slides
- * the whole column out over the content (web/tweaks/wizard/app-rail/tweak.css), so nothing is laid out again. */
+/** The Apps column on the left, collapsed to its icons (wizard-ux issues 2237, 2265 and 2282, on for everyone): while
+ * it is open (not the narrower window's bar) only its icon strip takes room (COLS.tabsStrip); the chats sidebar sits
+ * right after it. Hovering slides the whole column out over the content (desktop.css › The Apps column on the left),
+ * so nothing is laid out again. */
 export function appsStrip(root) {
-  return appsLeft(root) && root.dataset.aadTabs === 'open';
+  return root.dataset.aadTabs === 'open';
 }
 export function panesPart({ aadVars, api, COLS, doc, flip, one, oneBar = one, ONE, panes, paneVars, RAIL, railChats = () => null, railOne = () => false, root }) {
   let vw; // late-bound: desktop.js declares these after the call, see bindLate
@@ -34,28 +27,20 @@ export function panesPart({ aadVars, api, COLS, doc, flip, one, oneBar = one, ON
     if (one()) return { ...m, mode: 'tiled', ratio: null, weights: {}, slots: ['chats', 'app'], app2: null };
     const cs = railChats(); return cs ? { ...m, side: cs === 'right' ? 'end' : 'start', slots: m.slots.filter(s0 => s0 !== 'app2'), app2: null } : m;
   };
-  /* Swap sides (wizard-ux issue 1526, on for everyone): one button in the chats sidebar's header (and ⌥⇧L) puts the
-   * chats sidebar on the right and the open-apps column on the left, kept per device in the pane model (side 'end',
-   * dock edge 'start'); the whole wide layout mirrors. In the narrower one-app window the chats sidebar stays on the
-   * left whatever the model says. */
+  /* The chats sidebar's side (side 'end': on the right, the layout mirrored; wizard-ux issue 1526): in a wide window the
+   * side AI chats takes in a split (railChats); one app at a time and the narrower window keep it on the left. */
   const sideOf = m => !one() && m.side === 'end' ? 'end' : 'start';
   const swapped = () => sideOf(paneModel()) === 'end';
-  function flipSides(nodes = []) {
-    if (one()) return;
-    const to = panes.get().side === 'end' ? 'start' : 'end';
-    flip([...nodes, aadVars.dockEl, aadVars.pane?.el, aadVars.secondEl], () => panes.set({ side: to, dock: { edge: to === 'end' ? 'start' : 'end' } }));
-  }
   function placePanes(s) {
     const m = paneModel(), focus = root.hasAttribute('data-aad-focus');
     // Horizontal dock interaction is not admitted yet: keep the saved model but render at end. The narrower window's
     // app bar (ONE) is that dock at ONE.bar, ONE.barH thick; the saved wide-window edge is left as it is.
     // (the dock's saved edge: the left one when the sides are swapped, wizard-ux issue 1526; otherwise the right edge)
-    /* The Apps column on the left (switch wizard/app-rail, wizard-ux issue 2265): the same column at the start edge, the
-     * chats sidebar after it; the saved edge is left as it is, so the switch off puts it back. */
-    const bar = oneBar(), edge = bar ? ONE.bar : appsLeft(root) || m.dock.edge === 'start' ? 'start' : 'end';
+    /* The Apps column on the left (wizard-ux issue 2265): always the start edge, the chats sidebar after it. */
+    const bar = oneBar(), edge = bar ? ONE.bar : 'start';
     const sm = root.dataset.aadSide;
     const sideWidth = focus || sm === 'none' ? 0 : sm === 'open' ? s.side[0] : sm === 'full' ? vw() : RAIL;
-    const dockWidth = focus ? 0 : bar ? ONE.barH : root.dataset.aadTabs === 'rail' ? COLS.tabsRail : appsStrip(root) ? COLS.tabsStrip : s.tabs[0];
+    const dockWidth = focus ? 0 : bar ? ONE.barH : appsStrip(root) ? COLS.tabsStrip : s.tabs[0];
     aadVars.paneGeometry = panes.geometry({ ...m, side: sideOf(m), dock: { ...m.dock, edge } }, { width: vw(), height: globalThis.innerHeight || 900 }, {
       sideWidth, dockWidth, appWidth: s.app[0], chatOn: !!root.dataset.aadChat, appOn: !!root.dataset.aadSplit, wide: root.hasAttribute('data-aad-wide'), app2On: !!aadVars.secondEl,
     });
@@ -83,5 +68,5 @@ export function panesPart({ aadVars, api, COLS, doc, flip, one, oneBar = one, ON
   const el = (tag, cls, attrs = {}) => { const n = doc.createElement(tag); if (cls) n.className = cls; for (const [k, v] of Object.entries(attrs)) { if (v == null) continue; if (k === 'text') n.textContent = v; else n.setAttribute(k, v); } return n; };
   const icon = (name, cls = 'aad-ico') => svgIcon(doc, name, cls);
   const desks = () => api.desks.list();
-  return { desks, el, flipSides, icon, oneSplit, paneModel, placePanes, swapped, bindLate: v => { if ('vw' in v) vw = v.vw; } };
+  return { desks, el, icon, oneSplit, paneModel, placePanes, swapped, bindLate: v => { if ('vw' in v) vw = v.vw; } };
 }

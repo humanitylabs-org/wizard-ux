@@ -100,7 +100,7 @@ window.WizCore.desktopParts.boot = function ({ $$, APP, appAt, appOf, APPS, ask,
     get hud() { return desktopVars.hud ? { ...desktopVars.hud } : null; }, hudOn, hudDock, hudClose, hudKey,
     get twin() { return JSON.parse(JSON.stringify(twin)); }, twinOpen, twinHide,
     get voice() { return VOICE.state; }, get log() { return window.__wuxLog || []; },
-    /* The app rail (desktop/desktop-apprail.js, switch wizard/app-rail): the apps in the picker's order, a fresh desk,
+    /* The app rail (desktop/desktop-apprail.js, wizard-ux issue 2237): the apps in the picker's order, a fresh desk,
      * and one change to the desks (fn gets the live desks, windows and current desk), saved and drawn once. */
     apps: () => pickerApps(), freshDesk,
     arrange(fn) { if (globalThis.WosSkinHost?.panelMode || typeof fn !== 'function') return false; fn(desktopVars); save(); render(); return true; },

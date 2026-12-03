@@ -51,6 +51,9 @@ let currentPage;
   await p.evaluate(()=>__wux.openThread('qa-thread'));
   await p.waitForFunction(()=>Object.values(__wux.wins).some(w=>w.thread==='qa-thread'));
   await p.evaluate(()=>__wux.openApp(WizCore.apps('desktop').APP['app-store']));
+  // (one app at a time with the Apps column on the left, wizard-ux issue 2237: AI chats beside the app is their split,
+  // right-click › Open in split view from AI chats)
+  if(view==='ai-apps'){ await p.waitForFunction(()=>window.WosAppRail?.state); await p.evaluate(()=>WosAppRail.pick('wizard')); await p.waitForTimeout(800); await p.evaluate(()=>WosAppRail.openSplit('app-store')); await p.waitForFunction(()=>WosAppRail.state?.left==='wizard'&&WosAppRail.state?.right==='app-store'); await p.mouse.move(900,500); }
   const field=p.frameLocator('iframe[src*="/store/index.html"]').locator('#field'); await field.waitFor(); await field.focus();
   await p.keyboard.press('Escape');
   assert.equal(await field.evaluate(()=>window.backs),1,'iframe swallowed key still routes one app back');

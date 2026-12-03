@@ -1,7 +1,7 @@
 'use strict';
 // A narrower desktop window, one app at a time (James, 12 Nov 2026, the approved mockup), in a real browser. Synthetic
 // origin, no owner reads or writes reach a box (the pane-layout harness's transport). AI apps desktop view on two skins.
-// Per width: 1440 = today's layout (the Apps column at the right, no app bar). Under 1100: no left sidebar beside an app,
+// Per width: 1440 = one app at a time with the Apps column on the left as its icon strip (wizard-ux issue 2237). Under 1100: no left sidebar beside an app,
 // the app fills the main area above the bottom app bar (the phone's bar since ux#2238: Home · Chats · orb · Messenger ·
 // Apps, no row of open apps), the split /
 // pane modes are not offered; one click Chats <-> the app; Chats from 680 = list beside the chat, narrower = list, then the
@@ -55,6 +55,7 @@ const BACK = '.aad-cback:not([hidden]), .aad-oneback:not([hidden])';
       page = await context.newPage(); page.on('pageerror', e => errors.push(e.message));
       await page.goto(origin + prefix + 'desktop.html');
       await page.waitForFunction(() => window.__wux && document.documentElement.dataset.aiApps === 'desktop' && !WosWelcome.active && !WosExperience.state.busy && document.querySelector('.ch-compose'));
+      await page.mouse.move(W / 2, 400);   // (the pointer off the Apps column's strip: hovered, it slides out; wizard-ux issue 2237)
       const settle = async () => { await page.waitForTimeout(350); await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))); };
       const shot = async name => { await settle(); await page.screenshot({ path: path.join(out, `${stem}-${name}.png`) }); };
       const ds = () => page.evaluate(() => ({ ...document.documentElement.dataset }));
@@ -75,10 +76,13 @@ const BACK = '.aad-cback:not([hidden]), .aad-oneback:not([hidden])';
       await page.waitForFunction(() => document.documentElement.hasAttribute('data-aad-split') || document.documentElement.dataset.aadOne === 'app');
       await shot('2-app');
       const vbox = s => page.evaluate(s => { const n = document.querySelector(s); if (!n) return null; const b = n.getBoundingClientRect(), cs = getComputedStyle(n); return cs.visibility === 'hidden' || !b.width ? null : { x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width), h: Math.round(b.height) }; }, s);
-      entry.app = { side: await box(page, '.aad-side'), app: await vbox('#stage > .wsp[data-aad-role="app"]'), dock: await vbox('.aad-vt'), chats: await vbox('.aad-vt .sec-tile[data-sec="chats"]'), orb: await vbox('.aad-orb'), all: await vbox('.aad-vt .sec-tile[data-sec="apps"]'), modes: await box(page, '.aad-ptop .aad-modes'), ds: await ds() };
+      entry.app = { side: await box(page, '.aad-side'), app: await vbox('#stage > .wsp[data-aad-role="app"]'), dock: await vbox('.aad-vt'), chats: await vbox(ON ? '.aad-vt .sec-tile[data-sec="chats"]' : '.aad-vt .aad-vchats'), orb: await vbox('.aad-orb'), all: await vbox(ON ? '.aad-vt .sec-tile[data-sec="apps"]' : '.aad-vt .aad-vall'), modes: await box(page, '.aad-ptop .aad-modes'), ds: await ds() };
       if (!ON) {
-        assert.equal(entry.app.ds.aadOne, undefined, stem + ': today\'s layout'); assert.notEqual(entry.app.ds.aadTabs, 'bar'); assert.equal(entry.app.chats, null, stem + ': no Chats item');
-        assert.ok(entry.app.dock && entry.app.dock.x + entry.app.dock.w === W && entry.app.dock.h > 600, stem + ': the Apps column at the right');
+        // (wide: one app at a time too, the Apps column on the left as its 56 px strip, AI chats its top item; wizard-ux issue 2237)
+        assert.equal(entry.app.ds.aadOne, 'app', stem + ': one app at a time'); assert.equal(entry.app.ds.aadTabs, 'open'); assert.equal(entry.app.ds.aadDockEdge, 'start');
+        assert.ok(entry.app.dock && entry.app.dock.x === 0 && entry.app.dock.w === 56 && entry.app.dock.h > 600, stem + ': the Apps column on the left ' + JSON.stringify(entry.app.dock));
+        assert.ok(entry.app.chats, stem + ': AI chats in the column'); assert.equal(entry.app.side, null, stem + ': no sidebar beside the app');
+        assert.ok(entry.app.app && entry.app.app.x === 56 && entry.app.app.x + entry.app.app.w === W, stem + ': the app fills the main area ' + JSON.stringify(entry.app.app));
       } else {
         assert.equal(entry.app.side, null, stem + ': no sidebar beside the app');
         assert.equal(entry.app.ds.aadTabs, 'bar'); assert.equal(entry.app.ds.aadDockEdge, 'bottom');
@@ -138,7 +142,8 @@ const BACK = '.aad-cback:not([hidden]), .aad-oneback:not([hidden])';
           assert.equal(await box(page, '.aad-side'), null, stem + ': the chat alone after shrinking');
           await page.setViewportSize({ width: 1200, height: 760 }); await settle();
           const wideDs = await ds();
-          assert.equal(wideDs.aadOne, undefined, stem + ': wide again = today'); assert.notEqual(wideDs.aadTabs, 'bar'); assert.ok(await box(page, '.aad-side'));
+          assert.equal(wideDs.aadTabs, 'open', stem + ': wide again = the Apps column on the left'); assert.equal(wideDs.aadDockEdge, 'start'); assert.ok(await box(page, '.aad-side'));
+          assert.ok(await box(page, '.aad-vt .aad-vchats'), stem + ': AI chats at the top of the column when wide');
           assert.equal(await box(page, '.aad-vt .sec-tile'), null, stem + ': no phone tiles when wide');
           await shot('8-wide-again');
         }
