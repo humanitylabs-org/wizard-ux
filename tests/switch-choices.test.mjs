@@ -54,7 +54,6 @@ test('the groups, each member naming its group in its manifest', () => {
 const LAYERED = {
   'wizard/feature-groups + wizard/settings-home': 'the Try new features menu entry lives on the Settings home pages (was the wizard/try-features-menu bundle)',
   'wizard/chats-messenger-view + wizard/desktop-dials': 'both drag a column edge; the same grabbing cursor rule',
-  'wizard/attention-triage + wizard/attention-votes': 'votes sit inside the triage action row',
   'wizard/ai-chats + wizard/phone-chat-bar': 'the phone chat bar fits the AI chats header on one line',
   'wizard/phone-chat-bar + wizard/twin-chats': 'twin chats draws the AI chats header the phone bar fits',
   'wizard/ai-chats + wizard/twin-chats': 'twin chats builds on the AI chats header',

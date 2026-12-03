@@ -117,6 +117,8 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
     private boolean touchProbeAnswered; // the page ran a check's script since this series began
     private boolean touchProbeQueued;  // a check after a tap is waiting to run
     private boolean jsDialog;        // a page alert/confirm/prompt showed since the page last answered a check (it holds the page's script)
+    /* Wizard-ux issue 2347, reopened: the taps this app handed to the page (TapWatch), newest last. */
+    private final java.util.ArrayList<TapWatch.Tap> pageTaps = new java.util.ArrayList<>();
     private android.net.ConnectivityManager.NetworkCallback netWatch;
     /** Native-parity features (background recorder, share, reply notifications, in-app update): device/DeviceBridge. */
     private ai.wizards.os.device.DeviceBridge device;
@@ -363,6 +365,8 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
     private long tapUpAt = 0, linkIntentAt = 0, appWindowAt = 0;
     @Override
     public boolean dispatchTouchEvent(android.view.MotionEvent e) {
+        // Wizard-ux issue 2347, reopened: each tap handed to the page is kept for the check after it (TapWatch).
+        if (e.getActionMasked() == android.view.MotionEvent.ACTION_DOWN && pagePainted && web != null) keepPageTap(e);
         if (e.getActionMasked() == android.view.MotionEvent.ACTION_UP) {
             tapUpAt = android.os.SystemClock.elapsedRealtime();
             // Wizard-ux issue 2347: after a tap, check the page still runs script (one series at a time).
@@ -371,6 +375,30 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
         }
         return super.dispatchTouchEvent(e);
     }
+    /** A touch that lands on the page (not on a native screen over it) is kept: where on the WebView, and when. */
+    private void keepPageTap(android.view.MotionEvent e) {
+        final WebView w = web;
+        if (w.getVisibility() != View.VISIBLE || !w.isAttachedToWindow() || (reach != null && reach.isShowing())) return;
+        int[] at = new int[2];
+        w.getLocationInWindow(at);
+        float x = e.getX() - at[0], y = e.getY() - at[1];
+        if (x < 0 || y < 0 || x >= w.getWidth() || y >= w.getHeight()) return;
+        android.view.ViewParent parent = w.getParent();
+        if (parent instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) parent;
+            int[] o = new int[2];
+            for (int i = g.indexOfChild(w) + 1; i < g.getChildCount(); i++) {
+                View v = g.getChildAt(i);
+                if (v.getVisibility() != View.VISIBLE || v.getAlpha() == 0f) continue;
+                v.getLocationInWindow(o);
+                if (e.getX() >= o[0] && e.getY() >= o[1] && e.getX() < o[0] + v.getWidth() && e.getY() < o[1] + v.getHeight()) return; // a native screen took it
+            }
+        }
+        long now = android.os.SystemClock.uptimeMillis();
+        pageTaps.add(new TapWatch.Tap(x, y, now));
+        while (pageTaps.size() > 12 || (!pageTaps.isEmpty() && now - pageTaps.get(0).at > ReachPolicy.DEAF_WINDOW_MS)) pageTaps.remove(0);
+    }
+
     /** This app was opened with a link to an app (…/wizard-os-home/?open=<id>, e.g. from a notification). */
     private void linkIntent(Uri data) {
         try {
@@ -1096,6 +1124,7 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
         touchProbeAt = 0;
         touchProbeQueued = false;
         main.removeCallbacks(touchProbe);
+        pageTaps.clear();
         noPaintRecoveries++;
         freshLoad = true;
         // The same hang right after the last rebuild painted (a switch that freezes the shell once it shows): safe mode.
@@ -1147,6 +1176,9 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
 
     /** Emulator checks (ReachRecoveryScenario) only. */
     ReachScreen reachForQa() { return reach; }
+    /** Emulator checks (DeafShellScenario) only: the page's WebView, to read the page and to stand in for a native
+     *  layer that takes touches before the page. */
+    WebView webForQa() { return web; }
 
     /** Open Troubleshooter: the box's Troubleshooter in its own window, past the shell (only offered while the box's
      *  health check answers). */
@@ -1214,11 +1246,35 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
                 rebuildAfterHang(p);
                 return;
             }
-            try { w.evaluateJavascript("1", v -> { if (w == web) { touchProbeAnswered = true; jsDialog = false; } }); }
+            // The page answers with what became of the recent taps (wizard-ux issue 2347, reopened): a page that runs
+            // while it ignores touches is rebuilt like a silent one.
+            try { w.evaluateJavascript(TapWatch.ask(pageTaps, now), v -> {
+                if (w != web) return;
+                touchProbeAnswered = true; jsDialog = false;
+                // Answered: this series is over, so the owner's next tap asks again (a check already queued stays).
+                touchProbeAt = 0;
+                if (!touchProbeQueued) main.removeCallbacks(touchProbe);
+                deafCheck(w, v);
+            }); }
             catch (RuntimeException gone) { touchProbeAt = 0; return; }
             main.postDelayed(this, ReachPolicy.TOUCH_PROBE_EVERY_MS);
         }
     };
+
+    /** The page answered the check after a tap: when it never received several taps, or several in a row went
+     *  nowhere, it is ended and built again (rebuildAfterHang: safe mode when it happens again within HANG_AGAIN_MS). */
+    private void deafCheck(WebView w, String answer) {
+        TapWatch.Answer a = TapWatch.parse(answer);
+        if (!a.deaf() || !resumed || !pagePainted || w != web || jsDialog) return;
+        android.util.Log.w("WizardOSReach", "the page ignored taps (never received " + a.missed + " over " + a.span + " ms, "
+                + a.frames + " on app frames, " + a.streak + " in a row went nowhere): rebuilding the page " + a.what);
+        HangWatch.deafPage(this, a.what, Math.max(a.span, 1));
+        pageTaps.clear();
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) { rebuildPage(); return; }
+        android.webkit.WebViewRenderProcess p = w.getWebViewRenderProcess();
+        if (p == null) { rebuildPage(); return; }
+        rebuildAfterHang(p);
+    }
 
     private final Runnable reachRetry = new Runnable() {
         @Override
@@ -1272,6 +1328,9 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
         pinLanded = true;
         pagePainted = true;
         main.removeCallbacks(hangProbe);
+        // Wizard-ux issue 2347, reopened: the page keeps account of its taps from its first paint (TapWatch).
+        pageTaps.clear();
+        if (web != null) { try { web.evaluateJavascript(TapWatch.SCRIPT, null); } catch (RuntimeException gone) { /* a page being replaced */ } }
         // Wizard-ux issue 2313: the shell is back. Restart Wizard starts over; a report kept on the phone goes out now.
         restartTaps = 0;
         lastRestartSafe = false;

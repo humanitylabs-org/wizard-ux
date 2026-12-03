@@ -194,21 +194,17 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Check for updates**: Looks for a WizardOS update now.
 - **Choose what buzzes your phone**: Per source.
 - **Desktop keys refresh**: ⌥ keys on chat columns.
-- **Didn't need me tap**: A vote, not an action.
 - **Dock position and pinned chats**: Desktop: dock edge, pinned chats. Where: Settings › Appearance › Dock position.
 - **Full screen with a visible Exit**: Phone.
 - **Hide the bottom bar in an open chat**: Chat fills the phone.
 - **Inbox: the 3 things that matter now**: Hourly ping, urgent only between.
 - **Links wait for a tap**: Desktop: links wait on a card.
 - **Lit phone bar**: Phone: lit bar tab.
-- **Load apps when their desk is shown**: Apps load once their desk shows.
 - **Machines on Home**: Home shows a slim strip (Wizard, AI fuel, chats, backup, network); Settings › System holds your network, AI, security and storage.
-- **Menu points at its slot**: Phone.
 - **Message menu on long-press**: Hold a message: Copy, Share, Reply.
 - **No agent name on chats when you have one agent**: One agent: chats show no agent name.
 - **Now playing**: Bars on a playing app's icon; tap to pause. Desktop: Option+P.
 - **One app header**: Phone.
-- **One menu on the bar**: Phone.
 - **One quiet phone notification**: Android: no Ready line.
 - **One-tap Snooze · bottom of Ready**: Snooze parks a thread at the bottom of Ready.
 - **Orb in every app**: Phone.
@@ -237,11 +233,15 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 Switches that are ordinary settings or views, not tester switches:
 - **Notifications in Chats**: Chats is the inbox: Notifications’ alerts and every app with an inbox feed are yellow threads in Chats, labelled with their app; several from one app fold into one row. They open in the chat window with Open, Done, Snooze and Resolve this (the rest from that app listed under, with Done all); done ones under Archive. Where: Settings › Chats & app screens › Notifications › Notifications in Chats (on for everyone).
 - **Different shell view - AI apps**: AI apps view: chats left (folds to a rail), chat centred, apps right. Where: desktop: Settings › Appearance › Shell view › AI apps (Desks is the other choice). (desktop only).
-- **Back to the thread you came from**: Desktop: ‹ back to the linked-from thread. Where: Settings › Try new features › Back to the thread you came from.
 - **Open the holding app**: Update banner opens it. Where: Settings › Try new features › Open the holding app.
 
 No longer switches (owners and old chats may still name them):
 - **Links in Apps**: on for everyone: a phone chat link opens in Apps; Back returns to the chat.
+- **Didn't need me tap**: on for everyone: a vote chip under a chat's last reply.
+- **One menu on the bar**: on for everyone: Messenger, Apps and AI chats share one menu.
+- **Menu points at its slot**: on for everyone.
+- **Load apps when their desk is shown**: on for everyone.
+- **Back to the thread you came from**: on for everyone: desktop ‹ <thread> goes back up a link.
 - **Mark done finishes it**: on for everyone: archives when nothing else waits; tells the agent.
 - **Buttons that tick things off in apps**: on for everyone: a reply button can tick a step in an app, no agent reply.
 - **Apps borrow the meeting mic**: on for everyone: apps use the mic while a meeting records.
@@ -253,7 +253,7 @@ No longer switches (owners and old chats may still name them):
 - **Phone media player**: on for everyone: Music and Podcasts play through the phone's lock-screen player.
 - **Chat replies as Chats notifications**: on for everyone: Android chat replies come under Chats.
 - **New chat quick links**: on for everyone: a new chat shows Catch me up, What's waiting on me and Plan my day.
-- **Phone Apps panel**: on for everyone: tap Apps for Favorites and Recent, hold it for nine bubbles.
+- **Phone Apps panel**: on for everyone: tap Apps for Favorites and Recent; hold, slide, let go to pick.
 - **Pin to top**: on for everyone: pins stay first in Inbox.
 - **Get set up list in Setup**: on for everyone: Setup lists optional accounts to connect.
 - **Reply buttons**: on for everyone: a tap answers.

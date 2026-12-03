@@ -61,6 +61,7 @@
   function put(box, markup, morph = false) {
     if (!morph || !box.children) { box.innerHTML = markup; return; }
     const t = document.createElement('template'); t.innerHTML = markup;
+    if (!t.content) { box.innerHTML = markup; return; } // (a page with no <template>: drawn afresh)
     const now = [...box.children], next = [...t.content.children];
     if (now.length !== next.length || now.some((b, i) => b.dataset.sec !== next[i].dataset.sec)) { box.innerHTML = markup; return; }
     now.forEach((b, i) => {
@@ -103,9 +104,9 @@
       const c = o.chatsFront(); return c === true ? 'chats' : c === false ? 'home' : asked;
     }
     let menuFor = '';
-    // One menu on the bar (the phone's wizard/slot-menus): always so here, this issue asks for it.
+    // One menu on the bar (wizard-ux issue 2232): the slots' app menu and the Chats menu, as on the phone.
     const sections = {
-      on: live, menuOn: () => true, current, slotId: sid, front: appsId,
+      on: live, current, slotId: sid, front: appsId,
       sections: () => ({}), menu: (name, open) => { const was = menuFor; if (open) menuFor = name; else if (menuFor === name) menuFor = ''; if (was !== menuFor) paint(); },
       pin: id => pinTo(id),
     };
@@ -250,14 +251,13 @@
     return Object.freeze({ paint, dispose, current, slotId: sid, apps: appsId, menuFor: () => menuFor, el: { left: L, right: R, layer } });
   }
 
-  /* ---- the open menu's pointer (wizard-ux issue 2272, switch wizard/menu-pointer, off by default) ----
+  /* ---- the open menu's pointer (wizard-ux issue 2272; on for everyone since the switch wizard/menu-pointer went) ----
    * Robert and James, 30 Nov 2026: "a little chat bubble point to the icon that it came from". A slot's menu (the Apps
    * menu for the Messenger and Apps slots, the Chats menu) keeps its place; `point(panel, tile)` tells it where the
-   * tile's icon is: `--menu-ptr-x` (px from the panel's left edge, kept off its rounded corners) and `data-ptr`. The
-   * switch's tweak.css draws the triangle from those. Off (or the desktop, or no tile): the panel is left as it was. */
-  const POINTER = 'wizard/menu-pointer';
+   * tile's icon is: `--menu-ptr-x` (px from the panel's left edge, kept off its rounded corners) and `data-ptr`.
+   * core/phone-sections.css draws the triangle from those. The desktop, or no tile: the panel is left as it was. */
   function pointerOn() {
-    try { const d = document.documentElement.dataset; return d.shell !== 'desktop' && (d.tweaks || '').split(' ').includes(POINTER); } catch (_) { return false; }
+    try { return document.documentElement.dataset.shell !== 'desktop'; } catch (_) { return false; }
   }
   function point(panel, tile) {
     if (!panel) return false;

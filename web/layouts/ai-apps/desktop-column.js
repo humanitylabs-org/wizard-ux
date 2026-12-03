@@ -55,7 +55,7 @@ export function columnPart({ api, desks, doc, el, feedBox, icon, shade, side, to
   /* ---------- the orb: bottom centre of the main area, always (Home, a chat, an app): the one way to talk ---------- */
   const orbBox = el('div', 'aad-orb');
   const cv = el('canvas', 'aad-orbc', { width: '128', height: '128', 'aria-hidden': 'true' });
-  const fb = el('img', 'aad-orbfb', { alt: '', src: 'robert-thread-orb.png', draggable: 'false' }); fb.hidden = true;
+  const fb = el('img', 'aad-orbfb', { alt: '', src: 'orb-still.png', draggable: 'false' }); fb.hidden = true;
   const orbBtn = el('button', 'aad-orbbtn', { type: 'button', 'aria-label': 'Wizard orb (the microphone). Click to talk, hold for a command, drag up for a new chat to type in.' });
   // round 6: the orb IS the microphone, so it wears a small one (in the composer, where the mic was, and on its own spot)
   const micG = el('span', 'aad-mic', { 'aria-hidden': 'true' }); micG.append(svgIcon(doc, 'mic', 'aad-mic-i'));

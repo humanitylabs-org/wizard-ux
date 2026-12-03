@@ -1,5 +1,5 @@
 // owner-correction: humanitylabs-org/wizard-ux#2246 · 2026-12-01 · "\"Didn't need me\" should automatically move the thread and return me to the previous screen (chat list, etc.)"
-// Didn't need me leaves the thread in the same tap (wizard-ux issue 2246, switch wizard/attention-votes with Smart inbox
+// Didn't need me leaves the thread in the same tap (wizard-ux issue 2246, attention votes (on for everyone) with Smart inbox
 // on): the vote is saved, the thread moves to Sent (issue 2182) and the owner lands where Archive lands, through the same
 // leaveFinishedThread: the phone's list, a linked thread's parent, and on desktop the list with no thread selected (never
 // the next chat). A take-back, Should've notified me and a vote that moves nothing (Smart inbox off) stay in the thread;
@@ -26,7 +26,7 @@ function shell({ phone = true, smart = true, triage = false, inbox = ['t1'], fai
     if (method === 'PUT') return { ok: true, status: 200, json: async () => ({ vote: { ...JSON.parse(o.body), at: 5 } }) };
     return { ok: true, status: 200, json: async () => ({ votes: [] }) };
   };
-  const tweaks = ['wizard/attention-votes', smart ? 'wizard/smart-inbox' : ''].join(' ');
+  const tweaks = smart ? 'wizard/smart-inbox' : '';
   const document = { documentElement: { dataset: { tweaks } }, querySelectorAll: () => [] };
   const ctx = vm.createContext({ document, fetch, setTimeout, clearTimeout, URL, JSON, Map, Set, Date, Promise, console, log, toasts, c,
     PHONE: () => phone, ch: () => c, LIVE: { session: id => ({ id }) },

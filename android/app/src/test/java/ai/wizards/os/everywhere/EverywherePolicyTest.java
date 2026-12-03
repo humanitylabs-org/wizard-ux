@@ -91,4 +91,21 @@ public class EverywherePolicyTest {
         assertEquals("abc", EverywherePolicy.clip("  abc ", 10));
         assertEquals("abcd…", EverywherePolicy.clip("abcdefghij", 5));
     }
+
+    /** Issue 2351: a slow page load is waited for, never thrown away, and a quiet page is nudged before a rebuild. */
+    @Test public void guardWaitsForASlowPageInsteadOfGivingUpOnTheLiveOrb() {
+        assertEquals(EverywherePolicy.Guard.OK, EverywherePolicy.guard(true, true, 3000, false));
+        assertEquals(EverywherePolicy.Guard.WAIT, EverywherePolicy.guard(false, false, 3000, false));
+        assertEquals(EverywherePolicy.Guard.WAIT, EverywherePolicy.guard(false, false, 9000, false));
+        assertEquals(EverywherePolicy.Guard.REBUILD, EverywherePolicy.guard(false, false, EverywherePolicy.LOAD_WAIT_MS, false));
+        assertEquals(EverywherePolicy.Guard.NUDGE, EverywherePolicy.guard(true, false, 3000, false));
+        assertEquals(EverywherePolicy.Guard.REBUILD, EverywherePolicy.guard(true, false, 6000, true));
+    }
+
+    @Test public void theMicShowsInJamesFiveSkins() {
+        assertTrue(EverywherePolicy.micSkin(null));
+        assertTrue(EverywherePolicy.micSkin(EverywherePolicy.DEFAULT_LOOK));
+        assertTrue(EverywherePolicy.micSkin(EverywherePolicy.look("ember", "none")));
+        assertFalse(EverywherePolicy.micSkin(EverywherePolicy.look("obsidian", "none")));
+    }
 }

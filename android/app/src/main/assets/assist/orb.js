@@ -266,7 +266,8 @@ void main(){
     setMode(m) {
       mode = m; target = MODES[m] || MODES.idle;
       // Next to the page's own picture, so a page in a subfolder (web/assist/) keeps a picture that exists.
-      const pic = (m === 'idle' || m === 'type') ? 'robert-thread-orb.png' : 'robert-listening-galaxy.png';
+      // Issue 2351: at rest the picture is a still of this orb's own resting frame (tools/render-orb-still.cjs).
+      const pic = (m === 'idle' || m === 'type') ? 'orb-still.png' : 'robert-listening-galaxy.png';
       try { fallback.src = new URL(pic, fallback.getAttribute('src') ? fallback.src : document.baseURI).href; } catch (_) { fallback.src = pic; }
       canvas.parentElement.dataset.mode = m;
       wake();

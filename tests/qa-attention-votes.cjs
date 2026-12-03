@@ -1,14 +1,13 @@
 'use strict';
-// Attention votes (wizard-ux issue 2112, switch wizard/attention-votes) in a real browser, disposable synthetic box
+// Attention votes (wizard-ux issue 2112, on for everyone: switch wizard/attention-votes removed) in a real browser, disposable synthetic box
 // only (the fake Service speaks wizard-agent-service issue 746's API). Phone 412x915, Classic and AI apps desktop
 // 1440x960, Nebula, Obsidian light and Signal; Smart inbox on so Inbox and Sent both have threads:
-//   switch on: an idle Inbox thread shows Didn't need me under its last agent message, a chip at the left end of
+//   an idle Inbox thread shows Didn't need me under its last agent message, a chip at the left end of
 //   the Snooze / Archive row (issue 2183), an idle Sent thread Should've notified me, a running one nothing; one tap is ✓ Noted
 //   (PUT), a second takes it back (DELETE), Enter and Space toggle it; before and after each tap the Inbox ids and
 //   order, the thread's archived / attention / deferred / read state, Ready count and badges are identical and the only
 //   writes are the vote's; a reload and a second device show ✓ Noted; a new agent turn gets a fresh footer.
-//   QA_SWITCH=off: no footer and no vote request.
-// Issue 2182 (same switch): the vote moves the thread. Didn't need me takes an Inbox thread to Sent at once (out of the
+// Issue 2182: the vote moves the thread. Didn't need me takes an Inbox thread to Sent at once (out of the
 //   Inbox ids, rows and count; since issue 2246 the same tap leaves the thread for the list it came from, desktop with no
 //   thread selected, and reopening it reads ✓ Moved to Sent), Should've notified me brings
 //   a Sent thread to Inbox (✓ Moved to Inbox); a second tap puts it back; a second device shows the move after its list
@@ -20,7 +19,7 @@ const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const repo = path.resolve(__dirname, '..'), origin = process.env.QA_ORIGIN || 'https://attention-votes-2112.test', prefix = '/wizard-os-home/';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'attention-votes-evidence');
-const SHELLS = (process.env.QA_SHELLS || 'phone,classic,aiapps').split(','), SKINS = (process.env.QA_SKINS || 'nebula,obsidian-light,signal').split(','), SW = process.env.QA_SWITCH !== 'off', ID = 'wizard/attention-votes', VOTES = new Map(); // thread -> Map(turn -> vote), shared by every device of a case
+const SHELLS = (process.env.QA_SHELLS || 'phone,classic,aiapps').split(','), SKINS = (process.env.QA_SKINS || 'nebula,obsidian-light,signal').split(','), VOTES = new Map(); // thread -> Map(turn -> vote), shared by every device of a case
 fs.mkdirSync(out, { recursive: true });
 const now = Date.now(), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms)), M = 60e3, D = 864e5;
 const REC = 'inbox_' + 'b'.repeat(24), REC2 = 'inbox_' + 'd'.repeat(24), TODAY = new Date(now).toISOString().slice(0, 10);
@@ -58,7 +57,7 @@ const raw = (sid, s) => ({ id: sid, title: s.title, runtime: 'direct', status: s
 // Seen: every thread but qa-new was read at its last reply (qa-new is the one new reply).
 const SEEN = () => ({ state: { initializedAt: 1, threads: Object.fromEntries(Object.entries(THREADS).filter(([k]) => k !== 'qa-new').map(([k, s]) => [`direct:${k}`, { updatedAt: iso(s.at), assistantActivityAt: iso(s.at), seenAt: s.at + 60e3 }])) } });
 const SENT = () => ({ rows: [{ id: 'sent_' + 'c'.repeat(24), at: now - 5 * D, source: 'orb', text: 'Urgent: the kitchen tap is leaking', route: 'agent', decided_by: 'model', state: 'done', thread_id: 'qa-urgent', urgent: true, tags: [] }], next: null, check: null });
-const report = { origin, web, switch: SW ? 'on' : 'off', cases: [] };
+const report = { origin, web, cases: [] };
 (async () => {
   const browser = await chromium.launch();
   try {
@@ -69,7 +68,7 @@ const report = { origin, web, switch: SW ? 'on' : 'off', cases: [] };
       const context = await browser.newContext({ viewport: phone ? { width: 412, height: 915 } : { width: 1440, height: 960 }, isMobile: phone, hasTouch: phone, serviceWorkers: 'block', ...(phone ? { userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' } : {}) });
       try {
         await context.routeWebSocket('**/*', w => w.close());
-        const mix = SW ? { [ID]: true, 'wizard/smart-inbox': true } : { 'wizard/smart-inbox': true };
+        const mix = { 'wizard/smart-inbox': true };
         await context.addInitScript(({ shell, skin, mix }) => {
           if (window !== top) return;
           if (sessionStorage.getItem('qaBoot')) return; sessionStorage.setItem('qaBoot', '1');
@@ -179,16 +178,8 @@ const report = { origin, web, switch: SW ? 'on' : 'off', cases: [] };
             badges: [...document.querySelectorAll('.badge, .nav-badge, [data-badge], .ch-sec-h small')].map(n => n.textContent.trim()).join('|') };
         }, sid);
         const nonVoteWrites = () => entry.writes.filter(x => !x.path.startsWith('/wizard/v1/attention-votes/') && !['/wizard/thread-seen', '/wizard/v1/channels/read', '/wizard/v1/ui-preferences'].includes(x.path));
-        entry.switchOn = await page.evaluate(id => (document.documentElement.dataset.tweaks || '').split(/\s+/).includes(id), ID);
-        assert.equal(entry.switchOn, SW, 'the switch is ' + (SW ? 'on' : 'off'));
         entry.place = await page.evaluate(() => ({ inbox: [...(window.WizCore.inboxIds?.() || [])].sort() }));
-        if (!SW) {
-          for (const [sid, words] of [['qa-urgent', 'plumber can come'], ['qa-read', 'Tomatoes by the wall']]) { await open(sid, words); assert.equal(await foot(), null, 'switch off: no vote line on ' + sid); }
-          await shot('off-sent-thread');
-          if (phone) { await back(page); await nap(800); await shot('off-inbox-list'); }
-          assert.equal(entry.voteReads || 0, 0, 'switch off: the votes are never read');
-          assert.equal(entry.votes.length, 0, 'switch off: nothing voted');
-        } else {
+        {
           // Inbox thread: Didn't need me. Sent thread: Should've notified me. Running: nothing.
           assert.ok(entry.place.inbox.includes('qa-urgent') && !entry.place.inbox.includes('qa-read'), 'fixture places ' + JSON.stringify(entry.place));
           // Issue 2200: a thread with a waiting Inbox record (a background task's hidden worker thread, the normal case for
@@ -349,10 +340,6 @@ const report = { origin, web, switch: SW ? 'on' : 'off', cases: [] };
           await page.reload(); await boot(page); await open('qa-read', 'Paint the shed green');
           entry.newTurn = (await foot())?.text; assert.ok(['Should’ve notified me', 'Didn’t need me'].includes(entry.newTurn), 'a fresh footer for the new turn: ' + entry.newTurn);
           assert.equal([...(VOTES.get('qa-read') || new Map()).values()].length, 1, 'the old turn\'s vote stays on the box');
-          // Flipping the switch with the thread open: the line goes and comes back.
-          await page.evaluate(id => window.WosExperience.toggle(id), ID); await nap(1200); entry.flipOff = await foot();
-          await page.evaluate(id => window.WosExperience.toggle(id), ID); await nap(1200); entry.flipOn = (await foot())?.text;
-          assert.equal(entry.flipOff, null, 'switch flipped off: gone'); assert.ok(entry.flipOn, 'switch back on: shown');
           entry.newTurnInbox = (await snap('qa-read')).inbox.includes('qa-read');
           assert.equal(entry.newTurnInbox, false, 'the new reply is placed by the normal rule again (Sent)');
           // A needs_you thread: Didn't need me moves it to Sent; the stored attention state stays needs_you.
@@ -381,6 +368,6 @@ const report = { origin, web, switch: SW ? 'on' : 'off', cases: [] };
     }
   } finally { await browser.close(); }
   const failed = report.cases.filter(c => !c.pass);
-  console.log(JSON.stringify({ switch: SW ? 'on' : 'off', cases: report.cases.length, passed: report.cases.length - failed.length, failed: failed.map(c => c.stem + ': ' + String(c.failure).split('\n')[0]), screenshots: fs.readdirSync(out).filter(f => f.endsWith('.png')).length }));
+  console.log(JSON.stringify({ cases: report.cases.length, passed: report.cases.length - failed.length, failed: failed.map(c => c.stem + ': ' + String(c.failure).split('\n')[0]), screenshots: fs.readdirSync(out).filter(f => f.endsWith('.png')).length }));
   if (failed.length || !report.cases.length) process.exitCode = 1;
 })().catch(e => { console.error(e); process.exitCode = 1; });

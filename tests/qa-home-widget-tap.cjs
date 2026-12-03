@@ -121,6 +121,34 @@ async function tapCard(d, id, sel) {
   const long = await pg.evaluate(() => Math.max(0, ...window.__long));
   return { ...o, ms, long };
 }
+// Press a widget's header, let a repaint replace it, let go over the widget frame; then tap the gear. What was under
+// the finger and at the screen centre, and whether the next control answered, come back.
+async function lostRelease(d) {
+  const { pg } = d;
+  await home(pg);
+  const card = pg.locator('[data-hc-host] [data-hc-card^="app:messenger/chat"]').filter({ visible: true }).first();
+  await card.evaluate(e => e.scrollIntoView({ block: 'center' })); await pg.waitForTimeout(400);
+  const h = await card.locator('.hc-whead .hc-hit').boundingBox(), f = await card.locator('iframe[data-hc-wframe]').boundingBox();
+  const c = await pg.context().newCDPSession(pg), x = h.x + h.width / 2, y = h.y + h.height - 4, fy = f.y + f.height / 2;
+  await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+  await pg.waitForTimeout(60);
+  await card.evaluate(e => { const b = e.querySelector('.hc-whead .hc-hit'); b.replaceWith(b.cloneNode(true)); });
+  await c.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: fy }] });
+  await pg.waitForTimeout(450);
+  await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await pg.waitForTimeout(600);
+  const seen = await pg.evaluate(([x, y]) => {
+    const d = el => el ? el.tagName.toLowerCase() + (el.className && typeof el.className === 'string' ? '.' + el.className.trim().split(/\s+/).slice(0, 2).join('.') : '') : '-';
+    return { under: d(document.elementFromPoint(x, y)), centre: d(document.elementFromPoint(innerWidth / 2, innerHeight / 2)), picked: document.querySelectorAll('[data-hc-host] .is-picked').length, sheet: String(window.__wos.sheet || '') };
+  }, [x, fy]);
+  const g = await pg.locator('.home-tools [data-act]:not(.home-agents)').filter({ visible: true }).first().boundingBox();
+  await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: g.x + g.width / 2, y: g.y + g.height / 2 }] });
+  await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  const t0 = Date.now(); let sheet = '';
+  while (Date.now() - t0 < 2000 && sheet !== 'settings') { await pg.waitForTimeout(50); sheet = await pg.evaluate(() => String(window.__wos.sheet || '')); }
+  c.detach().catch(() => {});
+  return { ...seen, sheet, ms: Date.now() - t0 };
+}
 (async () => {
   const browser = await chromium.launch({ headless: true });
   try {
@@ -149,6 +177,14 @@ async function tapCard(d, id, sel) {
         ok(app ? r.app === want : !!r.page, `${name}: tapping ${id} opens ${want} (${JSON.stringify(r)})`);
         ok(r.ms <= 1000, `${name}: ${id} opened within 1 s (${r.ms} ms)`);
         ok(r.long <= 1000, `${name}: ${id} no main-thread task over 1 s (${r.long} ms)`);
+      }
+      { // A press the shell never sees end (reopened 3 Dec): Home replaces the pressed widget header mid-press and the
+        // finger is let go over the widget's own frame, so the release goes to the widget's page. Before the fix the
+        // held card stayed picked and took every later tap in the shell (the gear did nothing) until the app was closed.
+        const r = await lostRelease(d);
+        console.log(`${name}: release over a widget frame`, JSON.stringify(r));
+        ok(r.picked === 0, `${name}: no card stays held after a release over a widget frame (${r.picked})`);
+        ok(r.sheet === 'settings', `${name}: the next tap (the gear) still opens Settings (${JSON.stringify(r)})`);
       }
       ok(d.errors.length === 0, `${name}: no page errors ${JSON.stringify(d.errors.slice(0, 5))}`);
       await d.ctx.close();
