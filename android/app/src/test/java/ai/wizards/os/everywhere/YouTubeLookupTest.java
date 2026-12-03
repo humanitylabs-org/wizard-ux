@@ -89,6 +89,10 @@ public class YouTubeLookupTest {
         assertNull("no captions", YouTubeLookup.lookup(new Fake(search("UF8uR6Z6KLc", TITLE, "Stanford", "15:05"), "{\"playabilityStatus\":{\"status\":\"LOGIN_REQUIRED\"}}"), TITLE, "Stanford", 0, 400_000));
         assertNull("a search page without data", YouTubeLookup.lookup(new Fake("<html></html>", player(null)), TITLE, "Stanford", 0, 400_000));
         assertNull(YouTubeLookup.lookup(new Fake("", ""), "", "", 0, 0));
+        assertNull("unknown playback position: no opening captions in its place", YouTubeLookup.lookup(new Fake(search("UF8uR6Z6KLc", TITLE, "Stanford", "15:05"), player(null)), TITLE, "Stanford", 905_000, -1));
+        assertNull("no artist, known length that differs", YouTubeLookup.lookup(new Fake(search("bbbbbbbbbbb", TITLE, "Reuploads", "9:00"), player(null)), TITLE, "", 905_000, 400_000));
+        assertTrue("no artist, length matches", YouTubeLookup.lookup(new Fake(search("UF8uR6Z6KLc", TITLE, "Stanford", "15:05"), player(null)), TITLE, "", 905_000, 400_000) != null);
+        assertTrue("neither known: title alone", YouTubeLookup.lookup(new Fake(search("UF8uR6Z6KLc", TITLE, "Stanford", "15:05"), player(null)), TITLE, "", 0, 400_000) != null);
     }
 
     @Test public void titlesMatchLooselyButNotLoosely() {

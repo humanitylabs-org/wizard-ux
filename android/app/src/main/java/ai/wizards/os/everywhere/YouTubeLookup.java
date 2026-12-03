@@ -53,6 +53,7 @@ public final class YouTubeLookup {
     public static JSONObject lookup(Http http, String title, String artist, long durationMs, long positionMs) {
         try {
             if (title == null || title.trim().isEmpty()) return null;
+            if (positionMs < 0) return null; // where in the video is unknown: no stretch of captions to give
             String q = (title + (artist == null || artist.isEmpty() ? "" : " " + artist)).trim();
             Hit hit = match(searchResults(http.get("https://www.youtube.com/results?hl=en&search_query=" + java.net.URLEncoder.encode(q, "UTF-8"))), title, artist, durationMs);
             if (hit == null) return null;
@@ -135,7 +136,9 @@ public final class YouTubeLookup {
         for (Hit h : hits) {
             if (!sameTitle(h.title, title)) continue;
             boolean length = durationMs > 0 && h.lengthMs > 0 && Math.abs(durationMs - h.lengthMs) <= 3000;
-            if (artist == null || artist.isEmpty() || sameChannel(h.author, artist) || length) return h;
+            boolean noArtist = artist == null || artist.isEmpty();
+            // A same-title video also needs its channel or its length to match; title alone only when the phone knows neither.
+            if ((!noArtist && sameChannel(h.author, artist)) || length || (noArtist && durationMs <= 0)) return h;
         }
         return null;
     }

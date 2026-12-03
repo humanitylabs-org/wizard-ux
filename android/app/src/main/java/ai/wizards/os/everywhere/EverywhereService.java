@@ -1640,7 +1640,8 @@ public class EverywhereService extends Service implements EverywhereOutbox.Liste
         final boolean dict = dictating;
         List<byte[]> attach = new ArrayList<>(shots);
         shots.clear();
-        final org.json.JSONObject screenContext = dict ? null : context;
+        // Only what the owner saw on the chip rides along: a take finished before the chip showed sends no packet.
+        final org.json.JSONObject screenContext = dict || !chipReady ? null : context;
         final byte[] screenShot = contextShot;
         dropContext();
         setExpanded(false);

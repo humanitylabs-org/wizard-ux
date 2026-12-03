@@ -106,6 +106,7 @@ public class ScreenContextTest {
         assertEquals("captured from nowhere else", call, svc.indexOf("captureContext();"));
         assertEquals("media sessions read only inside captureContext", svc.indexOf("MediaWatch.sessions("), svc.lastIndexOf("MediaWatch.sessions("));
         assertTrue(svc.indexOf("MediaWatch.sessions(") > svc.indexOf("private void captureContext() {"));
+        assertTrue("a take finished before its chip showed sends no packet", svc.contains("dict || !chipReady ? null : context"));
         String watch = new String(Files.readAllBytes(Paths.get(dir + "MediaWatch.java")), StandardCharsets.UTF_8);
         assertFalse("the listener does nothing with notifications", watch.contains("onNotificationPosted"));
     }
