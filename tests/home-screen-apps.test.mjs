@@ -257,7 +257,7 @@ test('Apps sheet and New desk grid both carry the Add to home screen long-press'
 
 // The phone Apps tile's panel (wizard-ux#1955) is a third app picker; it lost the hold to the home screen (ux#2001).
 // Its real long-press menu, run against the real home-screen module: a pinnable app gets Add to Home Screen, which opens
-// the sheet for it; an agent's chats (nothing to pin) gets only Favorites.
+// the sheet for it; an agent's chats (nothing to add to the home screen) gets only Pin.
 test('Apps panel long-press menu carries Add to Home Screen too', () => {
   const f = pinFixture('ready', false), H = f.window.WizHomeScreenApps, menus = [];
   const el = () => ({ listeners: {}, dataset: {}, style: { setProperty() {} }, innerHTML: '', value: '', attrs: {}, classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
@@ -271,16 +271,16 @@ test('Apps panel long-press menu carries Add to Home Screen too', () => {
   vm.runInContext(read('app-appspanel.js'), ctx);
   const noop = () => {};
   ctx.window.WizCore.appParts.appspanel({ $: () => el(), APP, APPS: Object.values(APP), appVars: { desks: [] }, CHATS_APP: { id: 'wizard' }, device: el(), esc: String, ico: () => '', LIVE: {}, norm: String,
-    openApp: noop, openStoreKind: noop, phoneBack: { watch: noop }, store: { get: (k, d) => d, set: noop }, tapOpen: noop, toast: noop, vib: noop });
+    openApp: noop, phoneBack: { watch: noop }, store: { get: (k, d) => d, set: noop }, tapOpen: noop, toast: noop, vib: noop });
   const panel = made.find(e => e.id === 'appsPanel') || made[0];
   const hold = id => { const btn = { dataset: { apopen: id }, getBoundingClientRect: () => ({ left: 0, bottom: 40 }) }; panel.listeners.contextmenu.forEach(fn => fn({ target: { closest: () => btn }, preventDefault: noop })); return menus.at(-1); };
   const notes = hold('notes');
-  assert.deepEqual(Array.from(notes.items, i => i.label), ['Add to Favorites', 'Add to Home Screen']);
+  assert.deepEqual(Array.from(notes.items, i => i.label), ['Add to home screen', 'Pin']);
   assert.equal(H.state.open, false);
-  notes.items[1].action();
+  notes.items[0].action();
   assert.equal(H.state.open, true, 'the home-screen sheet opens'); assert.equal(H.state.appId, 'notes');
   H.back(); ctx.Date = { now: () => Date.now() + 5000 };
-  assert.deepEqual(Array.from(hold('agent:phil').items, i => i.label), ['Add to Favorites'], 'nothing to pin: Favorites only');
+  assert.deepEqual(Array.from(hold('agent:phil').items, i => i.label), ['Pin'], 'nothing to add to the home screen: Pin only');
 });
 
 // Desks overview: hold a one-app desk and let go in place → the same sheet; a drag still reorders (James, 24 Oct).

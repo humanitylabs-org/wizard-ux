@@ -28,7 +28,7 @@ Every screen, Settings page and feature switch of the Wizard interface (the phon
 - **Chats › Archive**: Chats you archived (or done notifications); Restore brings one back. Archive is always the last section.
 - **Chats › Drafts**: An older link name; it opens Chats (unsent words stay in each chat's own box).
 - **Apps**: Every installed app, with search; each opens on its own desk (desktop AI apps view: as a panel beside the chat). Desktop: AI apps view: the Apps column on the right (pinned apps, then open ones; + Add an app lists the rest and Get more; Tidy closes apps unused for 24 h, with Undo); any view: search (⌥Space). Phone: swipe the orb up.
-- **App Store**: Get new apps for this Wizard: each app's page with Get / Open. Desktop: Apps column › + Add an app › Get more, or search 'App Store' (⌥Space). Phone: apps menu › + Get apps: a panel over your screen.
+- **App Store**: Get new apps for this Wizard: each app's page with Get / Open. Desktop: Apps column › + Add an app › Get more, or search 'App Store' (⌥Space). Phone: apps menu › View all apps › App Store: a panel.
 - **App Store install link**: A link that opens one app's page in the App Store to install it; an app your agent built opens an Install sheet.
 - **Agents**: The Agents app: your agents (main and others), each with its own chats, look and what it may use.
 - **Files**: The Files app: your Wizard's files and folders (on a Mac, the shared Wizard folder).
@@ -208,7 +208,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **One-tap Snooze · bottom of Ready**: Snooze parks a thread at the bottom of Ready.
 - **Orb in every app**: Phone.
 - **Phone bar in a narrow window**: Narrow window: the phone's bar.
-- **Pinned apps menu**: Phone.
 - **Private first setup**: New installs start private with Tinfoil.
 - **Repair the agent's Wizard connection**: Failing app tools: `wizard link` restores the token.
 - **Reply buttons on the folded reply**: Quick reply buttons show under a folded reply's summary.
@@ -233,6 +232,7 @@ Switches that are ordinary settings or views, not tester switches:
 - **Open the holding app**: Update banner opens it. Where: Settings › Try new features › Open the holding app.
 
 No longer switches (owners and old chats may still name them):
+- **Pinned apps menu**: on for everyone: phone apps menu has Pinned, View all apps, Get.
 - **AI chats pill bar**: on for everyone: Inbox · Sent · Archived at the bottom by the +.
 - **Tags open as chat lists**: on for everyone: a tag lists its chats, each marked Inbox, Sent or Archived.
 - **Lit phone bar**: on for everyone: bar names every slot, lit tab, no orb ring.
@@ -255,7 +255,7 @@ No longer switches (owners and old chats may still name them):
 - **Phone media player**: on for everyone: Music and Podcasts play through the phone's lock-screen player.
 - **Chat replies as Chats notifications**: on for everyone: Android chat replies come under Chats.
 - **New chat quick links**: on for everyone: a new chat shows Catch me up, What's waiting on me and Plan my day.
-- **Phone Apps panel**: on for everyone: tap Apps for Favorites and Recent; hold, slide, let go to pick.
+- **Phone Apps panel**: on for everyone: tap Apps for Pinned and Recent; hold, slide, let go to pick.
 - **Pin to top**: on for everyone: pins stay first in Inbox.
 - **Get set up list in Setup**: on for everyone: Setup lists optional accounts to connect.
 - **Reply buttons**: on for everyone: a tap answers.
