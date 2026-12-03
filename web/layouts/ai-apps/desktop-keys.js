@@ -8,7 +8,7 @@
  * same modules. The body below keeps desktop.js's indentation so `git log -L` and patches port over. */
 import { railActive, readyStep, sharedIds, sharedList } from './parts.js';
 import { CHATS } from '../apps/chrome.js';
-export function keysPart({ aadVars, allOpenNow, anim, api, appKeyOf, applySizes, appName, behindThread, chanTitle, chatAction, chatParts, chatWindows, closeAll, closeChat, closeDesk, closeTidy, closeWs, cTop, curChat, cX, deskOfNode, desks, doc, DRAFT, el, FEED, feedBack, feedGone, feedOn, feedTitle, findBtn, focusIn, focusLeave, focusOut, FRAME_KEYS, goApp, grip, hBack, hidePanel, hMid, homeComposer, host, isAppKey, KEY_LIKE, khMarks, linkBack, listBack, macHoles, mainChats, MODE_KEYS, MODE_LABELS, modeBars, narrow, newBtn, NOTE, noteOn, noteTitle, one, oneBack, oneSplit, openAll, openTidy, openWs, orbBtn, paintAgents, paintBack, paintHome, paintList, paintOneChats, paintOrbIdentity, paintRail, paintSplit, paintVt, paintWs, paneFrame, panes, pIcon, plus, pX, railMode, readSessions, readyIds, readyOrder, retileSoon, rFind, rList, rNew, root, rSet, rTog, setBtn, setSearch, setSize, settings, side, sizes, stepReady, swapped, syncOrb, syncSide, talkFromOrb, tidyBtn, titleOf, togBtn, toggleSide, top, tt, typing, unpeek, vtAll, vtList, windowMode, wsBtn, wsName }) {
+export function keysPart({ aadVars, allOpenNow, anim, api, appKeyOf, applySizes, appName, behindThread, chanTitle, chatAction, chatParts, chatWindows, closeAll, closeChat, closeDesk, closeTidy, closeWs, cTop, curChat, cX, deskOfNode, desks, doc, DRAFT, el, FEED, feedBack, feedGone, feedOn, feedTitle, findBtn, focusIn, focusLeave, focusOut, FRAME_KEYS, goApp, grip, hBack, hidePanel, hMid, homeComposer, host, isAppKey, KEY_LIKE, khMarks, linkBack, listBack, macHoles, mainChats, MODE_KEYS, MODE_LABELS, modeBars, narrow, newBtn, NOTE, noteOn, noteTitle, one, oneBar = one, oneBack, oneSplit, openAll, openTidy, openWs, orbBtn, paintAgents, paintBack, paintHome, paintList, paintOneChats, paintOrbIdentity, paintRail, paintSplit, paintVt, paintWs, paneFrame, panes, pIcon, plus, pX, railMode, readSessions, readyIds, readyOrder, retileSoon, rFind, rList, rNew, root, rSet, rTog, setBtn, setSearch, setSize, settings, side, sizes, stepReady, swapped, syncOrb, syncSide, talkFromOrb, tidyBtn, titleOf, togBtn, toggleSide, top, tt, typing, unpeek, vtAll, vtList, windowMode, wsBtn, wsName }) {
   const closeSettings = () => host?.settings.close();
   // (inside the Chats desk, which can carry [hidden] while the view shows it: on screen = it has a box)
   const onScreen = n => !!n && typeof n.getClientRects === 'function' && n.getClientRects().length > 0 && n.getBoundingClientRect().width > 0;
@@ -282,10 +282,12 @@ export function keysPart({ aadVars, allOpenNow, anim, api, appKeyOf, applySizes,
   }
   /* narrow desktop (ONE): which one thing shows (data-aad-one = app | chats), the sidebar for it (none beside an app;
    * at half width the list beside the chat; narrower the list or the chat), and the two Backs */
+  let barWas = false;
   function paintOne(h) {
-    const on = one();
-    // (crossing ONE.from: the column becomes the app bar or the column again, laid out for it at once)
-    if (on !== aadVars.oneWas) { aadVars.oneWas = on; aadVars.oneList = true; aadVars.oneSeen = aadVars.chatThread; if (on) closeTidy(); paintVt(true); applySizes(); retileSoon(); }
+    const on = one(), bar = oneBar();
+    // (crossing ONE.from: the column becomes the app bar or the column again, laid out for it at once; with the Apps
+    // column on the left one() holds on both sides of it, so the bar's own flip counts too: wizard-ux issue 2238)
+    if (on !== aadVars.oneWas || bar !== barWas) { aadVars.oneWas = on; barWas = bar; aadVars.oneList = true; aadVars.oneSeen = aadVars.chatThread; if (on) closeTidy(); paintVt(true); applySizes(); retileSoon(); }
     oneSig = oneNow();
     // a chat opened (from the list, a notification, a key) shows that chat
     if (on && !h.app && aadVars.chatThread !== aadVars.oneSeen) { if (aadVars.chatThread) aadVars.oneList = false; aadVars.oneSeen = aadVars.chatThread; }
@@ -306,7 +308,7 @@ export function keysPart({ aadVars, allOpenNow, anim, api, appKeyOf, applySizes,
   }
   // the window crossing either of ONE's widths (one app with the app bar, the list beside the chat): all of it again
   // (Codex review: not only ONE.from)
-  const oneNow = () => `${one()}|${oneSplit()}`;
+  const oneNow = () => `${one()}|${oneBar()}|${oneSplit()}`;
   let oneSig = '';
   const oneCheck = () => { if (oneNow() !== oneSig) paintTop(); };
   api.listen(globalThis, 'resize', oneCheck);
