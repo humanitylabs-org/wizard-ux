@@ -90,8 +90,8 @@ test('the desktop\'s AI apps view: the same bar of the same three (James, 1 Dec 
   const f = part({ shell: 'desktop', layout: 'ai-apps' });
   assert.equal(f.p.topTabs.pillOn(), true);
   assert.deepEqual(pills(f.p.topTabs.pills('sent')), [['inbox', false, 'Inbox'], ['sent', true, 'Sent'], ['archived', false, 'Archived']]);
-  assert.doesNotMatch(f.p.titleBar('inbox', { n: 3, pick: false }), /data-chswitch/, 'its title has no ▾');
-  assert.doesNotMatch(f.p.switcher.feedTitle(f.W.main, { archivedFeed: true }), /data-chswitch/, 'Archived: a plain title');
+  // (the desktop has no Chats slot menu: its titles keep the ▾, the way to a tag; core/chats-listpaint.js passes pick)
+  assert.match(f.p.switcher.feedTitle(f.W.main, { archivedFeed: true }), /data-chswitch/, 'Archived: its ▾ too, like Inbox and Sent');
   for (const id of ['host-ops', 'box', 'locked']) assert.equal(f.p.switcher.on(f.W[id]), false, `${id}: a routed agent's list keeps today's`);
 });
 

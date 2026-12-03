@@ -124,7 +124,7 @@ const fail = [], ok = (c, m, d) => { if (!c) fail.push(m); console.log((c ? 'ok 
         ok(alpha === 1, 'bar background alpha 1', A.bg);
         ok(/gradient/.test(A.fade), 'the list fades behind the bar', A.fade);
         ok(/aad-sh/.test(A.cogIn) && A.cogSeen && A.footH <= 50, 'the cog is in the pane header; the foot strip is gone (only the +)', { cogIn: A.cogIn, footH: A.footH });
-        ok(!A.pick && /^Inbox/.test(A.title), 'the title names Inbox, no ▾ dropdown', A.title);
+        ok(A.pick && /^Inbox/.test(A.title), 'the title names Inbox and keeps its ▾ (the desktop\'s way to a tag)', A.title);
         ok(!A.secs.includes('Working') && !A.ids.includes('t-run'), 'Inbox has no Working section (it is in Sent)', A.secs);
         const clip = A.bar ? { x: A.bar.l + A.bar.h / 2, y: A.bar.t + 1, width: A.bar.w - A.bar.h, height: A.bar.h - 2 } : null;
         if (clip) {
@@ -136,14 +136,19 @@ const fail = [], ok = (c, m, d) => { if (!c) fail.push(m); console.log((c ? 'ok 
           await page.evaluate(() => { document.querySelector('.aad-chan > .ch-list > .ch-scroll').scrollTop = 0; }); await nap(300);
         }
         await click('.aad-chan .ch-pbar [data-chpill="sent"]'); const S = await look(); await shot('desk-2-sent'); console.log('sent', JSON.stringify(S));
-        ok(S.pills.find(p => p.sel)?.k === 'sent' && /^Sent/.test(S.title) && !S.pick, 'click Sent: the Sent pill, title Sent, no ▾', { pills: S.pills.map(p => p.k + ':' + p.sel), title: S.title });
+        ok(S.pills.find(p => p.sel)?.k === 'sent' && /^Sent/.test(S.title) && S.pick, 'click Sent: the Sent pill, title Sent (its ▾ too)', { pills: S.pills.map(p => p.k + ':' + p.sel), title: S.title });
         ok(S.secs[0] === 'Working' && S.secs.includes('Done') && S.ids.includes('t-run') && S.ids.includes('t-done'), 'Sent shows Working and Done', { secs: S.secs, ids: S.ids });
         await click('.aad-chan .ch-pbar [data-chpill="archived"]'); const R = await look(); await shot('desk-3-archived'); console.log('archived', JSON.stringify(R));
-        ok(R.pills.find(p => p.sel)?.k === 'archived' && R.ids.includes('t-arch') && !R.ids.includes('t-needs') && !R.pick && /^Archived/.test(R.title), 'click Archived: archived chats, plain title, Archived pill', { pills: R.pills.map(p => p.k + ':' + p.sel), ids: R.ids, title: R.title });
+        ok(R.pills.find(p => p.sel)?.k === 'archived' && R.ids.includes('t-arch') && !R.ids.includes('t-needs') && R.pick && /^Archived/.test(R.title), 'click Archived: archived chats, Archived pill, its ▾ like Inbox and Sent', { pills: R.pills.map(p => p.k + ':' + p.sel), ids: R.ids, title: R.title });
         ok(R.plus && R.bar && Math.abs((R.bar.t + R.bar.b) / 2 - (R.plus.t + R.plus.b) / 2) <= 1, 'Archived: the + still beside the bar', { bar: R.bar, plus: R.plus });
         ok(!R.backRow, 'Archived: no ‹ Archived back row under its title (a sibling of Inbox and Sent)', R.backRow);
         await click('.aad-chan .ch-pbar [data-chpill="inbox"]'); const I = await look();
         ok(I.pills.find(p => p.sel)?.k === 'inbox' && I.ids.includes('t-needs'), 'click Inbox: back to Inbox', I.ids.slice(0, 4));
+        // A tag from the title ▾ (the desktop has no Chats slot menu: the ▾ is its way to a tag), then back to Inbox.
+        await click('.aad-chan [data-chswitch]'); await click('#chatsSwitch [data-csview="#trip"]');
+        const tagOpen = await page.waitForFunction(() => [...document.querySelectorAll('.aad-feed')].some(f => f.getClientRects().length && f.innerText.includes('Trip notes')), null, { timeout: 8000 }).then(() => true, () => false);
+        await shot('desk-3b-tag'); ok(tagOpen, 'the title ▾ opens a tag (Trip) beside the list', tagOpen);
+        await page.keyboard.press('Escape'); await nap(800);
         await click('.aad-sh .aad-set'); const st = await page.evaluate(() => [...document.querySelectorAll('h1, h2, h3')].some(h => h.textContent.trim() === 'Settings' && h.getClientRects().length > 0));
         await shot('desk-4-settings'); ok(st, 'the header cog opens Settings', st);
         await page.keyboard.press('Escape'); await nap(800);

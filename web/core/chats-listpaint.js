@@ -93,6 +93,7 @@ window.WizCore.chatsParts.listpaint = function ({ actAllAgents, activityBody, ar
     const runView = !sentView && typeof runningOpen === 'function' && runningOpen(w), runRow = !side && !runView && !feed && !sentTabs && typeof runningRow === 'function' ? runningRow(w) : ''; // wizard-ux issue 1569
     // AI chats pill bar (wizard-ux issue 2235, on for everyone; the phone, the desktop's AI apps pane): the main agent's Inbox,
     // Sent and Archived draw the floating bar of the three on the new-chat button's row (core/chats-sent.js topTabs.pills).
+    // (On the desktop the title keeps its ▾: it is the desktop's only way to a tag; the phone has the Chats slot menu.)
     const pillView = !pillOn || runView ? '' : sentView ? 'sent' : feed ? (feed.archivedFeed ? 'archived' : '') : sentTabs && chatVars.chanView !== 'channels' ? 'inbox' : '';
     // The title bar (wizard-ux issue 1836): the tab's name over the list, search and
     // filter as icons; the bodies read c.tbar (no Inbox section row) and leave the Inbox count in c.inboxN.
@@ -282,7 +283,7 @@ window.WizCore.chatsParts.listpaint = function ({ actAllAgents, activityBody, ar
     const topRow = topOn && sentTabs && !runView && !aiRow ? topTabs(w, c.inboxN) : ''; // wizard-ux issue 2081
     // The list's top menu: the AI chats row (Inbox · Sent · Tags, Catch me up, search, filter) or the title bar, then the
     // search field while it is open and the top tabs.
-    const menu = aiRow ? topTabs.aiRow(w, { n: c.inboxN, searching: tbFind, filtered: !!F, sheet: !!c.sheet, catchup: tbTab === 'inbox' && !n }) : tbTab ? titleBar(tbTab, { n: c.inboxN, tools: tbTab !== 'sent', searching: tbFind, filtered: !!F, sheet: !!c.sheet, pick: csw && !pillView, tg: tgh, catchup: tgh && tbTab === 'inbox' && !n, archive: tgh && tgArch && !fmOn, once: tbOnce, find: siTb && tgh, field: siTb && tbFind ? `<label class="ch-search ch-tbar-field${filtered ? ' has-chips' : ''}">${searchIn}</label>` : '' }) : '';
+    const menu = aiRow ? topTabs.aiRow(w, { n: c.inboxN, searching: tbFind, filtered: !!F, sheet: !!c.sheet, catchup: tbTab === 'inbox' && !n }) : tbTab ? titleBar(tbTab, { n: c.inboxN, tools: tbTab !== 'sent', searching: tbFind, filtered: !!F, sheet: !!c.sheet, pick: csw && (!pillView || deskShell), tg: tgh, catchup: tgh && tbTab === 'inbox' && !n, archive: tgh && tgArch && !fmOn, once: tbOnce, find: siTb && tgh, field: siTb && tbFind ? `<label class="ch-search ch-tbar-field${filtered ? ' has-chips' : ''}">${searchIn}</label>` : '' }) : '';
     const menuUnder = sentView ? topRow : headMenu.replace(TOP_AT, () => topRow);
     /* Menu at the bottom (wizard-ux issue 2247, fixing issue 2220's switch wizard/phone-bottom-tabs, the phone only; Miguel:
      * "It's supposed to be literally the exact same thing just at the bottom"). On, the main agent's list draws that same

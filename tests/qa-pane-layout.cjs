@@ -40,7 +40,10 @@ const selectors = { side: '.aad-side', dock: '.aad-vt', chat: '#stage > .wsp[dat
      if (window !== top) return;
      for (const [k,v] of Object.entries({ 'wos.shell':'desktop', 'wos.desktop-view.v1':'ai-apps', 'wos.coached':'true', 'wos.tour.v1':'true', 'wos.welcome.v1':'done', 'wos.skin':skin,
       // (a sidebar at the end and the dock at the start are read for everyone: Swap sides, wizard-ux issue 1526)
-      'wos.skin-tweaks.v1':JSON.stringify({version:1,preset:'none',off:{},mix:{}}) })) localStorage.setItem(k,v);
+      'wos.skin-tweaks.v1':JSON.stringify({version:1,preset:'none',off:{},mix:{}}),
+      // (the chats pane at 384 px in both trees: today's default since the AI chats pill bar, wizard-ux issue 2235; the
+      // pinned baseline defaulted to 288 and keeps a width the owner set)
+      'wos.skin.layout:ai-apps.widths':JSON.stringify({side:384}) })) localStorage.setItem(k,v);
     }, skin);
     await context.route('**/*', async r => {
      const q = r.request(), u = new URL(q.url());
@@ -113,7 +116,8 @@ const selectors = { side: '.aad-side', dock: '.aad-vt', chat: '#stage > .wsp[dat
      await settle();
      assert.equal(await page.frameLocator('iframe[src*="/store/index.html"]').locator('input').inputValue(),'unsent');
      const second=await page.locator('#stage > .wsp[data-aad-role="app2"]').boundingBox(), actual=await boxes();
-     assert.equal(second.width,238); assert.equal(actual.chat.width,476); assert.equal(actual.app.width,238);
+     // (238 / 476 / 238 beside the old 288 px chats pane; with today's 384 px one the halves are measured, not pinned)
+     assert.equal(second.width,actual.app.width,JSON.stringify({second,app:actual.app})); assert.equal(actual.chat.width,2*actual.app.width,JSON.stringify(actual));
      assert.equal(actual.chat.x+actual.chat.width,actual.app.x); assert.equal(actual.app.x+actual.app.width,second.x);
      assert.equal(await page.locator('#stage > .wsp[data-aad-role="app2"]').isVisible(),true);
      report.cases.push({skin,secondApp:second,actual});
@@ -121,14 +125,15 @@ const selectors = { side: '.aad-side', dock: '.aad-vt', chat: '#stage > .wsp[dat
      await page.evaluate(()=>WizCore.panes.set({slots:['app','app2'],weights:{app:2,app2:1}})); await settle();
      assert.equal(await page.locator(selectors.chat).isVisible(),false,'omitted Chats is not interactive behind apps');
      const appOnly=await boxes(), secondOnly=await page.locator('#stage > .wsp[data-aad-role="app2"]').boundingBox();
-     assert.equal(appOnly.app.width,635); assert.equal(secondOnly.width,317);
+     // (635 / 317 and a 952 px chat beside the old 288 px chats pane; measured against each other since wizard-ux issue 2235)
+     assert.ok(Math.abs(appOnly.app.width-2*secondOnly.width)<=1,JSON.stringify({app:appOnly.app,second:secondOnly})); const room=appOnly.app.width+secondOnly.width;
      assert.equal(appOnly.app.x+appOnly.app.width,secondOnly.x);
      report.cases.push({skin,omittedChats:true,app:appOnly.app,second:secondOnly});
      await page.screenshot({path:path.join(out,skin+'-two-apps-only.png')});
      await page.evaluate(()=>WizCore.panes.set({slots:['chats'],weights:{}})); await settle();
      assert.equal(await page.locator(selectors.app).isVisible(),false,'omitted app is hidden');
      assert.equal(await page.locator(selectors.header).isVisible(),false,'omitted app header is hidden');
-     assert.equal((await boxes()).chat.width,952);
+     assert.equal((await boxes()).chat.width,room);
     }
     assert.deepEqual(errors,[]); assert.deepEqual(runs,[]);
     assert.ok(writes.every(w=>w==='PUT /wizard/thread-seen'),'only explicitly refused read receipts: '+JSON.stringify(writes));

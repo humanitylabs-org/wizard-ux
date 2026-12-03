@@ -553,8 +553,10 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
     if (open.archivedFeed) { name = 'Archived'; html = '<span>Archived</span>'; }
     else if (open.agentFeed) { name = open.name; html = `<span class="ch-chan-sig" aria-hidden="true">${AGS?.()?.sigil?.(agentRec(open.agent)) || ''}</span><span>${esc(open.name)}</span>`; }
     else { const f = chanFace(open); name = f.label || f.emoji; html = `<span class="ch-tbar-emo" aria-hidden="true">${esc(f.emoji)}</span><span>${esc(f.label || '')}</span>`; }
-    // (the AI chats pill bar, wizard-ux issue 2235: Archived's title is a plain name, the bar switches)
-    const plain = open.archivedFeed && topTabs.pillOn();
+    // (the AI chats pill bar, wizard-ux issue 2235: on the phone Archived's title is a plain name, the bar switches; the
+    // desktop's titles keep their ▾, its only way to a tag)
+    let desk = false; try { desk = document.documentElement.dataset.shell === 'desktop'; } catch (_) {}
+    const plain = open.archivedFeed && topTabs.pillOn() && !desk;
     return `<div class="ch-top ch-tbar ch-tbar-feed" data-morph-key="tbar" data-chfeedtitle><h2 class="ch-tbar-t">${plain ? html : csTitle(html, name)}</h2></div>`;
   }
   // A tag's dot: new posts since it was read (the Tags list's own mark) or a chat in it that needs him.
