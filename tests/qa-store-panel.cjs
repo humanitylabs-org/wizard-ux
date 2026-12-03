@@ -1,7 +1,6 @@
 'use strict';
 // wizard-ux issue 2234 in a real browser: the App Store from the phone's apps menu opens as a slide-up panel over the
-// screen you are on and never takes a bar slot (switch wizard/store-panel; QA_SWITCH=off checks today's behaviour,
-// where the App Store takes the far-right Apps slot). A 390 px phone (QA_CASES=412 for pitch shots), Nebula and Light
+// screen you are on and never takes a bar slot (on for everyone; the switch wizard/store-panel is gone). A 390 px phone (QA_CASES=412 for pitch shots), Nebula and Light
 // (obsidian-light), a synthetic box with Messenger, Notes and Calendar installed. Steps, each from Notes in front in the
 // Apps slot and Messenger in its slot:
 //   1) Apps tile → Get apps (+): the panel; X closes it.
@@ -18,7 +17,6 @@ const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const repo = path.resolve(__dirname, '..'), origin = 'https://store-panel.test', prefix = '/wizard-os-home/';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'store-panel-evidence');
-const SW = 'wizard/store-panel', ON = process.env.QA_SWITCH !== 'off';
 const ANDROID = 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36';
 const CASES = [{ name: '390', width: 390, height: 844 }, { name: '412', width: 412, height: 915, only: true }]
   .filter(c => process.env.QA_CASES ? process.env.QA_CASES.split(',').includes(c.name) : !c.only);
@@ -31,14 +29,13 @@ const nap = ms => new Promise(r => setTimeout(r, ms));
 async function boot(browser, c, skin) {
   const context = await browser.newContext({ viewport: { width: c.width, height: c.height }, isMobile: true, hasTouch: true, serviceWorkers: 'block', userAgent: ANDROID });
   await context.routeWebSocket('**/*', w => w.close());
-  await context.addInitScript(({ skin, APPS, SW, ON }) => {
+  await context.addInitScript(({ skin, APPS }) => {
     if (window !== top || sessionStorage.getItem('qa-seeded')) return;
     sessionStorage.setItem('qa-seeded', '1');
     const seed = { 'wux.apps.v1': JSON.stringify(APPS), 'wos.shell': 'phone', 'wux.shell': 'phone', 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.tour.done': '1', 'wos.welcome.v1': 'done', 'wos.voiceTipSeen': 'true', 'wos.skin': skin,
-      'wos.recent': JSON.stringify(['notes', 'wizard-calendar']),
-      'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix: { [SW]: ON } }) };
+      'wos.recent': JSON.stringify(['notes', 'wizard-calendar']) };
     for (const [k, v] of Object.entries(seed)) localStorage.setItem(k, v);
-  }, { skin, APPS, SW, ON });
+  }, { skin, APPS });
   const prefs = { migrations: { 'launcher-seed-v1': true, 'launcher.v1': true }, spaces: [], pinnedChats: [] };
   await context.route('**/*', async r => {
     const q = r.request(), u = new URL(q.url()), p = u.pathname, method = q.method();
@@ -93,7 +90,7 @@ const look = page => page.evaluate(() => {
   let failed = 0;
   try {
     for (const c of CASES) for (const skin of SKINS) {
-      const tag = `${c.name}-${skin}-${ON ? 'on' : 'off'}`, steps = { tag };
+      const tag = `${c.name}-${skin}`, steps = { tag };
       const { page, errors } = await boot(browser, c, skin);
       const shot = s => page.screenshot({ path: path.join(out, `${tag}-${s}.png`) });
       const center = sel => page.evaluate(s => { const r = document.querySelector(s).getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }; }, sel);
@@ -110,7 +107,6 @@ const look = page => page.evaluate(() => {
         steps.start = await setUp(); await shot('before');
         assert.equal(steps.start.front, 'notes', 'Notes in front'); assert.equal(steps.start.cur, 'apps');
         assert.equal(steps.start.apps, 'Notes'); assert.equal(steps.start.slot, 'Messenger');
-        assert.equal(steps.start.tweaks.split(' ').includes(SW), ON, `switch ${ON ? 'on' : 'off'} (${steps.start.tweaks})`);
         const same = (s, what) => {
           assert.equal(s.front, 'notes', `${what}: Notes still in front (${s.front})`);
           assert.equal(s.apps, 'Notes', `${what}: the Apps slot keeps Notes (${s.apps})`);
@@ -119,13 +115,6 @@ const look = page => page.evaluate(() => {
         };
         // 1) Get apps → the panel.
         steps.get = await openGet(); await shot('store-open');
-        if (!ON) {
-          // Today: the App Store takes the far-right slot (the bug this switch answers).
-          assert.equal(steps.get.front, 'app-store', `off: the App Store opens as an app (${steps.get.front})`);
-          assert.equal(steps.get.apps, 'App Store', `off: the Apps slot shows App Store (${steps.get.apps})`);
-          assert.equal(steps.get.panel, false, 'off: no panel');
-          report.push({ ...steps, errors }); console.log(JSON.stringify(steps)); continue;
-        }
         assert.ok(steps.get.panel, 'Get apps opens the store panel');
         assert.ok(steps.get.panelPage.startsWith('/wizard-os-home/store/'), `the panel shows the App Store (${steps.get.panelPage})`);
         assert.equal(steps.get.title, 'App Store', `titled App Store (${steps.get.title})`);
@@ -187,7 +176,7 @@ const look = page => page.evaluate(() => {
       } finally { await page.context().close(); }
     }
   } finally { await browser.close(); }
-  fs.writeFileSync(path.join(out, `report-${ON ? 'on' : 'off'}.json`), JSON.stringify(report, null, 2));
+  fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 2));
   if (failed) { console.error(`FAIL ${failed}`); process.exit(1); }
-  console.log(`PASS ${report.length} (${ON ? 'switch on' : 'switch off'})`);
+  console.log(`PASS ${report.length}`);
 })();

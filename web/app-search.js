@@ -70,7 +70,7 @@ window.WizCore.appParts.search = function ({ APP, appAt, appVars, blank, CHATS, 
   addEventListener('message', async e => {
     const d = e.data; if (e.origin !== location.origin || !d || d.type !== 'wizard:open-app' || typeof d.id !== 'string') return;
     const host = [...document.querySelectorAll('iframe')].find(f => f.contentWindow === e.source)?.closest('[data-win]');
-    // The App Store in its panel (wizard/store-panel, issue 2234): the panel gives way to the app.
+    // The App Store in its panel (issue 2234): the panel gives way to the app.
     const panel = !host && !!window.WizCore.storePanel?.frame(e.source);
     // Checked again after the wait (an app still starting can take a while): only a panel still showing that store page.
     if (panel) { const a = await whenOpenable(d.id, d.name); if (a && window.WizCore.storePanel.frame(e.source)) { window.WizCore.storePanel.close(); openApp(a); } return; }
