@@ -2,7 +2,7 @@
 // wizard-ux issue 2316 in a real browser: with Smart inbox on (wizard/smart-inbox) a thread whose status line is `check`
 // ("Your call") no longer looks like a Needs you thread: no amber dot, no "Your call" line and no Mark done beside it,
 // matching its list row (no amber dot once read). A needs_you thread keeps its amber "Needs you" line with Mark done.
-// Smart inbox off: both keep their line as before. Phone 412x915 and Classic desktop 1440x900, Nebula and
+// Smart inbox off: both keep their line as before. Main (Archimedes) and routed (Claude) threads alike. Phone 412x915 and Classic desktop 1440x900, Nebula and
 // obsidian-light. Synthetic transport only; writes are answered in memory (only seen marks are expected).
 // QA_WEB=<main>/web QA_EXPECT=broken runs the baseline (main draws the amber line on the check thread); QA_OUT keeps shots.
 const assert = require('node:assert/strict');
@@ -15,20 +15,30 @@ fs.mkdirSync(out, { recursive: true });
 const now = Date.now(), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms));
 const shape = s => ({ id: s.id, title: s.title, runtime: 'direct', status: 'completed', updated_at: iso(s.at), updatedAt: iso(s.at), last_active: s.at / 1000, message_count: 2, messageCount: 2,
   last_assistant_at: iso(s.at), preview: s.ask, preview_role: 'assistant', wizard_attention: { state: s.state, ask: s.ask } });
+// Main (Archimedes) threads and routed ones (a second agent, Claude, whose list comes through ?agent=claude).
+const AGENTS = [
+  { id: 'hermes', label: 'Archimedes', harness: 'hermes', privacy: 'standard', is_default: true, status: 'running', appearance: { glyph: 'a', hue: 260 }, model: { provider: 'anthropic', model: 'claude-opus-4' } },
+  { id: 'claude', label: 'Claude', harness: 'claude', privacy: 'standard', status: 'running', appearance: { glyph: 'c', hue: 20 }, model: { provider: 'anthropic', model: 'claude-opus-4' } },
+];
 const ROWS = [
   { id: 'qa-check', title: 'Signal chat names', state: 'check', ask: 'Renamed the chats. Check they look right.', at: now - 6 * 6e4 },
   { id: 'qa-needs', title: 'Flight seat', state: 'needs_you', ask: 'Window or aisle?', at: now - 9 * 6e4 },
   { id: 'qa-done', title: 'Clip edit', state: 'done', ask: 'Sent the clip to Miguel.', at: now - 12 * 6e4 },
 ].map(s => ({ ...s, raw: shape(s) }));
+const ROUTED = [
+  { id: 'qa-check-r', title: 'Essay outline', state: 'check', ask: 'Outline is in the doc. Have a look.', at: now - 7 * 6e4, routed: true },
+  { id: 'qa-needs-r', title: 'Essay title', state: 'needs_you', ask: 'Pick a title', at: now - 10 * 6e4, routed: true },
+].map(s => ({ ...s, raw: shape(s) }));
+const ALL = [...ROWS, ...ROUTED], CASES = [ROWS[0], ROWS[1], ...(process.env.QA_ROUTED === 'off' ? [] : ROUTED)];
 // Every thread read up to now (the issue: once read, the list shows no dot for the check thread).
-const SEEN = () => ({ state: { initializedAt: 1, threads: Object.fromEntries(ROWS.map(s => [s.id, { updatedAt: iso(s.at), assistantActivityAt: iso(s.at), seenAt: now }])) } });
+const SEEN = () => ({ state: { initializedAt: 1, threads: Object.fromEntries(ALL.map(s => [s.id, { updatedAt: iso(s.at), assistantActivityAt: iso(s.at), seenAt: now }])) } });
 const SHELLS = (process.env.QA_SHELLS || 'phone,classic').split(','), SKINS = (process.env.QA_SKINS || 'nebula,obsidian-light').split(',');
 const expectBroken = process.env.QA_EXPECT === 'broken';
 (async () => {
   const browser = await chromium.launch(), report = [];
   try {
-    for (const shell of SHELLS) for (const skin of SKINS) for (const on of [true, false]) for (const row of ROWS.slice(0, 2)) {
-      const phone = shell === 'phone', stem = `${shell}-${skin}-${on ? 'on' : 'off'}-${row.state}`, entry = { stem, errors: [], writes: [] }; report.push(entry);
+    for (const shell of SHELLS) for (const skin of SKINS) for (const on of [true, false]) for (const row of CASES) {
+      const phone = shell === 'phone', stem = `${shell}-${skin}-${on ? 'on' : 'off'}-${row.state}${row.routed ? '-routed' : ''}`, entry = { stem, errors: [], writes: [] }; report.push(entry);
       const context = await browser.newContext({ viewport: phone ? { width: 412, height: 915 } : { width: 1440, height: 900 }, isMobile: phone, hasTouch: phone, serviceWorkers: 'block',
         ...(phone ? { userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' } : {}) });
       try {
@@ -61,9 +71,10 @@ const expectBroken = process.env.QA_EXPECT === 'broken';
           if (p === '/wizard/v1/ui-preferences') return r.fulfill({ json: { migrations: { 'launcher-seed-v1': true } } });
           if (p === '/wizard/v1/channels') return r.fulfill({ json: { schema: 'wizard.channels/1', sort: 'az', channels: [] } });
           if (p === '/wizard/hermes/api/sessions' && u.searchParams.has('channel')) return r.fulfill({ json: { object: 'list', data: [], offset: 0, limit: 100, has_more: false, snapshot: 'snap', window: 'channel', channel: u.searchParams.get('channel'), order: 'recent' } });
-          if (p === '/wizard/hermes/api/sessions') return r.fulfill({ json: { data: ROWS.map(s => s.raw), has_more: false } });
+          if (p === '/wizard/v1/agents') return r.fulfill({ json: { agents: AGENTS } });
+          if (p === '/wizard/hermes/api/sessions') return r.fulfill({ json: { data: (u.searchParams.get('agent') === 'claude' ? ROUTED : ROWS).map(s => s.raw), has_more: false } });
           const m = /^\/wizard\/hermes\/api\/sessions\/([^/]+)(\/messages)?$/.exec(p);
-          if (m) { const s = ROWS.find(x => x.id === decodeURIComponent(m[1])); if (!s) return r.fulfill({ status: 404, json: {} });
+          if (m) { const s = ALL.find(x => x.id === decodeURIComponent(m[1])); if (!s) return r.fulfill({ status: 404, json: {} });
             return r.fulfill({ json: m[2] ? { messages: [{ role: 'user', content: 'About ' + s.title, timestamp: s.at / 1000 - 60 }, { role: 'assistant', content: s.ask, timestamp: s.at / 1000 }] } : { session: s.raw } }); }
           return r.fulfill({ json: ownerRead(p) });
         });
@@ -107,7 +118,7 @@ const expectBroken = process.env.QA_EXPECT === 'broken';
         assert.deepEqual(entry.errors, []);
       } finally { await context.close(); }
     }
-    if (expectBroken) assert.ok(report.some(e => !e.ok && e.stem.endsWith('-on-check')), 'baseline: main draws the amber Your call line on the check thread');
+    if (expectBroken) assert.ok(report.some(e => !e.ok && /-on-check(-routed)?$/.test(e.stem)), 'baseline: main draws the amber Your call line on the check thread');
   } finally {
     await browser.close(); fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 2));
     for (const e of report) console.log(e.stem, e.ok ? 'OK' : 'MISMATCH', JSON.stringify({ rowBefore: e.rowBefore, rowAfter: e.rowAfter, ...e.thread }));
