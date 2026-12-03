@@ -479,6 +479,62 @@ public class WizardKeyboardService extends AccessibilityService {
         }
     }
 
+    /* ------------------------------------------------------------------ screen context (orb tap, wizard-ux issue 2301) */
+
+    /**
+     * The app in front right now: the focused application window that isn't WizardOS's own (its orb and chip are
+     * overlays). "" when unknown. Read once, at the orb tap.
+     */
+    public String frontPackage() {
+        try {
+            String first = "";
+            for (AccessibilityWindowInfo w : getWindows()) {
+                if (w.getType() != AccessibilityWindowInfo.TYPE_APPLICATION) continue;
+                AccessibilityNodeInfo r = w.getRoot();
+                CharSequence p = r == null ? null : r.getPackageName();
+                if (p == null || p.toString().equals(getPackageName())) continue;
+                if (w.isActive() || w.isFocused()) return p.toString();
+                if (first.isEmpty()) first = p.toString();
+            }
+            if (!first.isEmpty()) return first;
+            AccessibilityNodeInfo r = getRootInActiveWindow();
+            CharSequence p = r == null ? null : r.getPackageName();
+            return p == null || p.toString().equals(getPackageName()) ? "" : p.toString();
+        } catch (Exception e) { return ""; }
+    }
+
+    /**
+     * The words the apps on screen show, top to bottom, one line each (no positions, no passwords, not WizardOS's own
+     * windows, not the keyboard), at most {@code max} characters. Cheap enough for the orb tap: no character lookups.
+     */
+    public String visibleText(int max) {
+        StringBuilder out = new StringBuilder();
+        int[] budget = {3000};
+        try {
+            for (AccessibilityWindowInfo w : getWindows()) {
+                int t = w.getType();
+                if (t != AccessibilityWindowInfo.TYPE_APPLICATION) continue;
+                AccessibilityNodeInfo r = w.getRoot();
+                if (r == null || ownPackage(r)) continue;
+                collect(r, out, budget, max, 0);
+                if (out.length() >= max) break;
+            }
+        } catch (Exception e) { Log.w(TAG, "visible text failed", e); }
+        return out.length() > max ? out.substring(0, max) : out.toString();
+    }
+
+    private static void collect(AccessibilityNodeInfo n, StringBuilder out, int[] budget, int max, int depth) {
+        if (n == null || depth > 60 || --budget[0] < 0 || out.length() >= max) return;
+        if (!n.isVisibleToUser()) return;
+        CharSequence text = n.isPassword() ? null : n.getText();
+        if (text == null || text.length() == 0) text = n.getContentDescription();
+        if (text != null && text.length() > 0) {
+            String line = text.toString().trim();
+            if (!line.isEmpty() && out.indexOf(line) < 0) out.append(line).append('\n');
+        }
+        for (int i = 0; i < n.getChildCount(); i++) collect(n.getChild(i), out, budget, max, depth + 1);
+    }
+
     /* ------------------------------------------------------------------ screenshots */
 
     public interface Shot { void done(byte[] png); }
