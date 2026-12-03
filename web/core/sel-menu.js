@@ -19,7 +19,7 @@
  *
  * Reply shortcuts (issue 2186, on for everyone): the menu is two rows in one opaque
  * panel. The top row keeps the tools that act at once (plus Save); under a thin divider a sideways-scrolling row of
- * pills writes into this thread's reply box: Quote, then the owner's shortcuts, then +. A shortcut quotes the words
+ * pills writes into this thread's reply box: Quote (its icon, issue 2327), then the owner's shortcuts, then +. A shortcut quotes the words
  * (> …) with its own line under them and never sends, so several can be stacked and sent once; the toast's Undo takes
  * back exactly that insert. The list is the owner's, kept on the box (ui-preferences replyShortcuts, edited by item
  * operation through WizLive.prefOps) so every device shows the same one. Save sends the exact words, a link back to the
@@ -43,6 +43,8 @@
     { id: 'all', label: 'Select all', icon: '<path d="M4 7V4h3M17 4h3v3M20 17v3h-3M7 20H4v-3M8 9h8M8 12h8M8 15h5"/>', note: 'The whole message' },
   ];
   // Reply shortcuts' Save (issue 2186): a tool right after Share.
+  // The Quote pill shows the icon the top-row Quote button had (wizard-ux#2327), no word.
+  const QUOTE_ICON = ITEMS.find(i => i.id === 'quote').icon;
   const SAVE_ITEM = { id: 'save', label: 'Save', icon: '<path d="M7 4h10v16l-5-3.5L7 20z"/>', note: 'The exact words and a link back, into the app chosen below' };
   const DEFAULT = ['copy', 'share', 'save', 'quote', 'lookup', 'search', 'all'];
   const KNOWN0 = ['copy', 'share', 'quote', 'search', 'all']; // the items a list saved before Look up existed was choosing from
@@ -81,14 +83,20 @@
     { id: 'evidence', label: 'Evidence', text: 'How solid is this? Strongest evidence, real numbers, and whether it has serious pedigree.' },
     { id: 'source', label: 'Source', text: 'Whose idea is this: a named thinker’s words, an existing framework, or your synthesis?' },
     { id: 'example', label: 'Example', text: 'Give me a concrete example.' },
-    { id: 'counter', label: 'Counter', text: 'What’s the strongest counterpoint?' },
   ].map(c => Object.freeze(c)));
+  // Counter left the defaults (James, 2 Dec 2026, wizard-ux#2327). A list still exactly the old seven was never edited:
+  // it loses Counter too (shown at once here, and taken off the box by one item operation after a pull, live-work.js);
+  // any other list is the owner's and stays as it is.
+  const OLD_COUNTER = { id: 'counter', label: 'Counter', text: 'What’s the strongest counterpoint?' };
+  const untouchedOld = v => Array.isArray(v) && v.length === DEFAULT_CHIPS.length + 1
+    && [...DEFAULT_CHIPS, OLD_COUNTER].every((c, i) => v[i] && v[i].id === c.id && v[i].label === c.label && v[i].text === c.text);
+  const retiredChipOps = v => untouchedOld(v) ? [{ op: 'remove', key: 'replyShortcuts', item: OLD_COUNTER.id }] : [];
   const CHIP_ID = /^[a-z0-9][a-z0-9-]{0,39}$/, CTRL = /[\u0000-\u001f\u007f]/;
   const okText = (v, n) => typeof v === 'string' && v.trim().length > 0 && v.length <= n && !CTRL.test(v);
   const okChip = c => !!c && typeof c === 'object' && typeof c.id === 'string' && CHIP_ID.test(c.id) && okText(c.label, 24) && okText(c.text, 500);
   // The owner's list as this device last saw it on the box (live.js keeps the cache); never stored: the defaults.
   function chips() {
-    try { const v = JSON.parse(localStorage.getItem(CHIPS_KEY) || 'null'); if (Array.isArray(v)) return v.filter(okChip).map(c => ({ id: c.id, label: c.label, text: c.text })); } catch (e) {}
+    try { const v = JSON.parse(localStorage.getItem(CHIPS_KEY) || 'null'); if (Array.isArray(v)) return (untouchedOld(v) ? v.slice(0, -1) : v).filter(okChip).map(c => ({ id: c.id, label: c.label, text: c.text })); } catch (e) {}
     return DEFAULT_CHIPS.map(c => ({ ...c }));
   }
   const plainChips = () => DEFAULT_CHIPS.map(c => ({ ...c }));
@@ -253,7 +261,7 @@
       + ids.map(id => { const it = ITEMS.find(i => i.id === id) || SAVE_ITEM; return `<button type="button" role="menuitem" data-sm="${id}">${svg(it.icon)}<span>${esc(it.label)}</span></button>`; }).join('');
     m.innerHTML = `<div class="sm-top">${grip}${toolsHtml(tools)}</div>`
         + (pills.length ? `<div class="sm-div" aria-hidden="true"></div><div class="sm-chips" role="group" aria-label="Reply shortcuts: write into your reply">${pills.map(p => p.quote
-          ? `<button type="button" role="menuitem" class="sm-pill" data-sm="quote">Quote</button>`
+          ? `<button type="button" role="menuitem" class="sm-pill sm-quote" data-sm="quote" aria-label="Quote" title="Quote">${svg(QUOTE_ICON)}</button>`
           : `<button type="button" role="menuitem" class="sm-pill" data-smchip="${esc(p.id)}" title="${esc(p.text)}">${esc(p.label)}</button>`).join('')}<button type="button" role="menuitem" class="sm-pill sm-add" data-smadd aria-label="Add a reply shortcut" title="Add a reply shortcut">+</button></div>` : '');
     m.hidden = false; m.classList.remove('on'); m.classList.add('two');
     m.classList.toggle('tight', tools.length > 5); // six or seven items need the narrower buttons on a phone
@@ -637,5 +645,5 @@
   if (typeof setTimeout === 'function' && globalThis.document) setTimeout(() => { void findSavers(); }, 5000);
   // The app list loaded (or changed) and this device has never asked it: ask now, so Save shows without waiting 6 hours.
   window.addEventListener?.('wizard:apps', () => { if (!savedAt() || unasked()) void findSavers(); });
-  window.WosSelMenu = { back, html, act, ITEMS, enabled, setEnabled, show, hide, chips, undo, findSavers, saveTarget, DEFAULT_CHIPS, get state() { return { open: !!el && !el.hidden, items: el && !el.hidden ? [...el.querySelectorAll('[data-sm]')].map(b => b.dataset.sm) : [], text: cur?.text || '', own: own(), moved: pos ? { ...pos } : null, chips: el && !el.hidden ? [...el.querySelectorAll('.sm-chips .sm-pill')].map(b => b.dataset.smchip || (b.hasAttribute('data-smadd') ? '+' : b.dataset.sm)) : [] }; } };
+  window.WosSelMenu = { back, html, act, ITEMS, enabled, setEnabled, show, hide, chips, undo, findSavers, saveTarget, DEFAULT_CHIPS, retiredChipOps, get state() { return { open: !!el && !el.hidden, items: el && !el.hidden ? [...el.querySelectorAll('[data-sm]')].map(b => b.dataset.sm) : [], text: cur?.text || '', own: own(), moved: pos ? { ...pos } : null, chips: el && !el.hidden ? [...el.querySelectorAll('.sm-chips .sm-pill')].map(b => b.dataset.smchip || (b.hasAttribute('data-smadd') ? '+' : b.dataset.sm)) : [] }; } };
 })();
