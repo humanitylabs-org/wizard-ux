@@ -114,3 +114,24 @@ test('an unreachable App Store leaves Installed whole and says so under Availabl
   h.click({ apback: '' }); h.click({ apall: '' }); await nap();
   assert.equal(n, 1, 'a failed read is not retried on every paint (once a minute)');
 });
+
+// Codex on the switch removal (PR 2385): a Get from the menu is followed by the shell's install tracker like a Get in
+// the App Store (so a reload keeps its ring), and a listing whose id is installed here from another repository is a
+// source conflict: neither Get nor counted as installed (the App Store, where the owner picks the source, handles it).
+test('Get starts the shell install tracker; a reload keeps the ring; another repository\'s copy is neither Get nor installed', async () => {
+  const listing = [['photos', 'humanitylabs-org/wizard-photos'], ['health', 'humanitylabs-org/wizard-health'], ['calendar', 'humanitylabs-org/wizard-calendar'], ['music', 'humanitylabs-org/wizard-music']]
+    .map(([id, repo]) => ({ id, name: id[0].toUpperCase() + id.slice(1), type: 'view', repo, commit: 'a'.repeat(40), source: 'index', category: 'x' }));
+  const fetch = async () => ({ ok: true, json: async () => ({ apps: listing, next_offset: null }) });
+  const h = harness({ fetch }), starts = [];
+  h.ctx.window.WizCore.appRepo = id => ({ calendar: 'someone/other-calendar', music: 'humanitylabs-org/wizard-music' })[id] || '';
+  h.ctx.window.WizCore.installs = { start: d => starts.push(d), list: () => [{ id: 'health', state: 'installing' }] };
+  h.api.appsPanelOpen(); await nap(); await nap();
+  h.click({ apall: '' }); await nap();
+  const avail = () => body(h).slice(body(h).indexOf('>Available<'));
+  assert.deepEqual([...avail().matchAll(/data-apget-app="([^"]+)" data-state="([a-z]+)"/g)].map(m => m[1] + ':' + m[2]), ['photos:get', 'health:busy'],
+    'Music (same repository) is installed; Calendar (another repository) is a conflict, left to the App Store; Health still installing after a reload');
+  h.click({ apgetApp: 'calendar' }); await nap();
+  assert.deepEqual(starts, [], 'no install for a conflicting listing'); assert.ok(!h.opened.length, 'and the other copy is not opened as this one');
+  h.click({ apgetApp: 'photos' });
+  assert.deepEqual(JSON.parse(JSON.stringify(starts)), [{ id: 'photos', job: 'photos', name: 'Photos', view: true }], 'the tracker follows the Get');
+});

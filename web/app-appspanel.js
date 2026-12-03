@@ -94,13 +94,15 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
    * quarters wide (core/phone-sections.css) and a long press offers Add to home screen first, then Pin or Unpin. */
   // Available: the App Store's own listing (the Store app's store-data route, as the Apps views' Get more reads it),
   // apps with a screen that are not installed; one read per minute at most, again after an install.
-  var apStore = { list: null, at: 0, busy: false, err: false }, apGets = {};
+  var apStore = { list: null, at: 0, busy: false, err: false }, apGets = {}, apS = null;
   const AP_SID = /^[a-z0-9][a-z0-9-]{0,63}$/, apNap = ms => new Promise(ok => setTimeout(ok, ms));
   const apBase = () => new URL('./', document.baseURI || location.href);
   async function apStoreRead() {
     let S = { isUserApp: a => !['wizard-shell', 'wizard-ux'].includes(a.id) && a.category !== 'interface', hostAppId: a => a.id,
+      sameInstalled: (a, i) => !!i && String(a.repo || '').toLowerCase() === String(i.repo || '').toLowerCase(),
       storeKind: a => a.type === 'agent' || a.category === 'agent' ? 'agents' : a.type === 'external' || a.category === 'connector' ? 'connections' : a.type === 'view' || a.has_view === true ? 'apps' : 'agent-apps' };
     try { S = await import(new URL('store/store-status.js', apBase()).href); } catch (_) {}
+    apS = S;
     // Every page, as the App Store reads it (up to 100 pages; a repeated offset ends it).
     const out = []; let offset = 0;
     for (let page = 0; page < 100; page++) {
@@ -120,15 +122,28 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
     apStore.busy = true;
     apStoreRead().then(l => { apStore = { list: l, at: Date.now(), busy: false, err: false }; }, () => { apStore = { ...apStore, busy: false, err: true, at: Date.now() }; }).then(apPaint);
   }
-  const apInstalled = x => !!APP[x.host]?.url || !!APP[x.id]?.url;
+  // A listing against what is installed here: 'installed', 'other' (the same id installed from another repository: a
+  // source conflict, left to the App Store where the owner picks, as store-status.js sameInstalled decides) or ''.
+  // A box that does not say where an app came from counts it as installed, as before.
+  function apMatch(x) {
+    const id = APP[x.host]?.url ? x.host : APP[x.id]?.url ? x.id : ''; if (!id) return '';
+    const r = window.WizCore?.appRepo?.(id) || '', want = x.raw?.repo || '';
+    if (!r || !want || typeof apS?.sameInstalled !== 'function') return 'installed';
+    return apS.sameInstalled({ id: x.id, repo: want }, { id: x.id, repo: r }) ? 'installed' : 'other';
+  }
+  const apInstalled = x => apMatch(x) === 'installed';
   // An app got from this card stays in Available (its ring, then Open) until the menu closes, so it never jumps.
   const apGetting = id => (apStore.list || []).some(x => apGets[x.id] && (x.host === id || x.id === id));
   // Get: the Store's own install transaction (store/store-install.js), then the app list again until the app is there.
   async function apGetApp(id) {
     const x = (apStore.list || []).find(r => r.id === id); if (!x || apGets[id] === 'busy') return;
     if (apGets[id] === 'open' || apInstalled(x)) { const a = APP[x.host] || APP[x.id]; if (a) apPick(a.id); return; }
+    if (apMatch(x) === 'other') return;
     apGets[id] = 'busy'; vib(6); apPaint();
     try {
+      // The shell's install tracker follows the job as for a Get in the App Store (store.js wizard:app-installing), so a
+      // reload mid-install keeps its progress, ready or failure (a job that never starts drops out of it on its own).
+      try { window.WizCore?.installs?.start?.({ id: x.host, job: x.id, name: x.name, view: true }); } catch (_) {}
       const m = await import(new URL('store/store-install.js', apBase()).href);
       await m.installRelease({ ...x.raw, operation: 'install' }, { base: apBase() });
       for (let i = 0; i < 30 && !apInstalled(x); i++) { try { await window.WizCore?.refreshApps?.({ afterPending: true }); } catch (_) {} if (!apInstalled(x)) await apNap(2000); }
@@ -140,14 +155,16 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
     apPaint();
   }
   function apGetBtn(x) {
-    const st = apGets[x.id] || (apInstalled(x) ? 'open' : '');
+    // A Get still running after a reload: the shell's install tracker says so (the ring, not Get again).
+    const tracked = !apGets[x.id] && (window.WizCore?.installs?.list?.() || []).some(r => r.id === x.host && r.state === 'installing');
+    const st = apGets[x.id] || (tracked ? 'busy' : apInstalled(x) ? 'open' : '');
     if (st === 'busy') return `<button class="ap-getb ap-ring" type="button" data-apget-app="${esc(x.id)}" data-state="busy" aria-label="Installing ${esc(x.name)}" disabled><span class="ap-spin" aria-hidden="true"></span></button>`;
     return st === 'open' ? `<button class="ap-getb ap-openb" type="button" data-apget-app="${esc(x.id)}" data-state="open" aria-label="Open ${esc(x.name)}">Open</button>`
       : `<button class="ap-getb" type="button" data-apget-app="${esc(x.id)}" data-state="get" aria-label="Get ${esc(x.name)}">Get</button>`;
   }
   function apAvailHtml() {
     apStoreLoad(false);
-    const l = (apStore.list || []).filter(x => apGets[x.id] || !apInstalled(x));
+    const l = (apStore.list || []).filter(x => apGets[x.id] || !apMatch(x));
     const body = !apStore.list ? `<p class="ap-none">${apStore.err ? 'The App Store could not be reached' : 'Loading\u2026'}</p>`
       : l.length ? `<div class="ap-list" role="list">${l.map(x => `<div class="ap-row ap-avail" data-aprow="${esc(x.id)}"><span class="ap-open ap-still">${ico('span', 'ap-ic', { id: x.host, name: x.name })}<span class="ap-nm">${esc(x.name)}</span></span>${apGetBtn(x)}</div>`).join('')}</div>`
       : '<p class="ap-none">You have every app</p>';
@@ -260,6 +277,7 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
   phoneBack?.watch?.(() => apState.open, () => { apClose(); return 'apps-panel'; }, 'apps-panel');
   apScrim.addEventListener('click', () => apClose());
   window.addEventListener?.('resize', () => { if (apState.open) apPoint(); }); // a turned phone: the tile moved
+  window.addEventListener?.('wizard:installs', () => { if (apState.open && apState.view === 'all') apPaint(); }); // a tracked Get moved on
   // A tap on the bar while the panel is up closes it (the Apps tile itself toggles it, see appsPanelOpen).
   $('#dock').addEventListener('pointerdown', e => { if (apState.open && !e.target.closest?.(`.sec-tile[data-sec="${apState.target === 'slot' ? 'slot' : 'apps'}"]`)) apClose(); }, true);
   apEl.querySelector('[data-apform]').addEventListener('submit', e => {
