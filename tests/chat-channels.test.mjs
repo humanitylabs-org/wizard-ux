@@ -2245,7 +2245,7 @@ test('issue 1331: Archive turns quiet; Mark done is the strong button, only whil
   // The thread's action row (the real statement in core/chats-threadpaint.js) with the real needsAsk / canMarkDone.
   const paintText = readFileSync(new URL('../web/core/chats-threadpaint.js', import.meta.url), 'utf8');
   const tactsLine = stmt(paintText, 'const tacts = NV ?');
-  const tactsOf = row => runRecording(`${tactsLine}\nthis.out = tacts;`, { NV: null, acts: ['done'], turns: [{}], pend: [], s: row, needsAsk: vm.runInContext('needsAsk', f.env), canMarkDone: f.canMarkDone,
+  const tactsOf = row => runRecording(`${tactsLine}\nthis.out = tacts;`, { NV: null, acts: ['done'], turns: [{}], pend: [], s: row, needsAsk: vm.runInContext('needsAsk', f.env), needsShown: vm.runInContext('needsShown', f.env), canMarkDone: f.canMarkDone,
     MARK_DONE_SVG: '', ACT: { done: { hint: 'Archive', icon: '' } }, actionLabel: () => 'Archive' }).out;
   const T = painted(`<div class="ch-thread">${tactsOf(s)}</div>`), md = T.q('.ch-tacts button.ch-tact-md[data-chmarkdone]'), ar = T.q('.ch-tacts button[data-chact="done"]');
   assert.deepEqual([T.v(ar, 'color'), T.v(ar, 'border-color'), T.v(ar, 'background')], ['#9ab', '#345', 'transparent'], 'Archive: neutral ink, no accent fill');
