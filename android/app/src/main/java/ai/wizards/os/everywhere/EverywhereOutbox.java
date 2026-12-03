@@ -121,6 +121,13 @@ public final class EverywhereOutbox {
         JSONArray shots = new JSONArray(), shotFiles = new JSONArray();
         /** Camera pictures and picked files ({path, name, mime, kind}) and their Wizard Files records, in order. */
         JSONArray files = new JSONArray(), fileRecs = new JSONArray();
+        /**
+         * The orb knows what you're watching (wizard-ux issue 2301): the packet captured at the tap (null = none, or the
+         * owner removed its chip), its screenshot's path and, once uploaded, its Wizard Files record.
+         */
+        JSONObject screenContext;
+        String contextShot = "";
+        JSONObject contextShotFile;
 
         public boolean dictation() { return SRC_DICTATION.equals(source); }
 
@@ -130,7 +137,9 @@ public final class EverywhereOutbox {
                     .put("createdAt", createdAt).put("nextAt", nextAt).put("sentAt", sentAt).put("attempts", attempts)
                     .put("sessionReady", sessionReady).put("audioFile", audioFile == null ? JSONObject.NULL : audioFile)
                     .put("source", source).put("shots", shots).put("shotFiles", shotFiles).put("locked", locked)
-                    .put("meetingEvent", meetingEvent).put("files", files).put("fileRecs", fileRecs).put("typeStarted", typeStarted);
+                    .put("meetingEvent", meetingEvent).put("files", files).put("fileRecs", fileRecs).put("typeStarted", typeStarted)
+                    .put("screenContext", screenContext == null ? JSONObject.NULL : screenContext).put("contextShot", contextShot)
+                    .put("contextShotFile", contextShotFile == null ? JSONObject.NULL : contextShotFile);
         }
 
         static Item from(JSONObject o) {
@@ -148,6 +157,9 @@ public final class EverywhereOutbox {
             JSONArray f = o.optJSONArray("shotFiles"); if (f != null) it.shotFiles = f;
             JSONArray pf = o.optJSONArray("files"); if (pf != null) it.files = pf;
             JSONArray pr = o.optJSONArray("fileRecs"); if (pr != null) it.fileRecs = pr;
+            it.screenContext = o.optJSONObject("screenContext");
+            it.contextShot = o.optString("contextShot", "");
+            it.contextShotFile = o.optJSONObject("contextShotFile");
             return it;
         }
 
@@ -267,6 +279,12 @@ public final class EverywhereOutbox {
 
     /** Same, with pictures and files from the corner orb's Camera and Attach (wizard-os issue 655); null = none. */
     public Item enqueueRecording(File recording, String source, List<byte[]> screenshots, List<Attachment> picked, boolean locked, String id, String meetingEvent) throws IOException {
+        return enqueueRecording(recording, source, screenshots, picked, locked, id, meetingEvent, null, null);
+    }
+
+    /** Same, with the orb's screen context (wizard-ux issue 2301) and its screenshot; null = none. */
+    public Item enqueueRecording(File recording, String source, List<byte[]> screenshots, List<Attachment> picked, boolean locked, String id, String meetingEvent,
+                                 JSONObject screenContext, byte[] contextShot) throws IOException {
         Item it = new Item();
         it.locked = locked;
         String registered = custody.idFor(recording);
@@ -301,6 +319,14 @@ public final class EverywhereOutbox {
                 try {
                     it.files.put(new JSONObject().put("path", f.getAbsolutePath()).put("name", a.name).put("mime", a.mime).put("kind", a.kind));
                 } catch (JSONException e) { throw new IOException(e); }
+            }
+        }
+        if (screenContext != null && !it.dictation()) {
+            it.screenContext = screenContext;
+            if (contextShot != null && contextShot.length > 0) {
+                File f = new File(audioDir, it.id + "-context.jpg");
+                try (FileOutputStream o = new FileOutputStream(f)) { o.write(contextShot); o.getFD().sync(); }
+                it.contextShot = f.getAbsolutePath();
             }
         }
         it.createdAt = System.currentTimeMillis();
@@ -374,6 +400,8 @@ public final class EverywhereOutbox {
             if (picked != null) //noinspection ResultOfMethodCallIgnored
                 new File(picked.optString("path")).delete();
         }
+        if (it.contextShot != null && !it.contextShot.isEmpty()) //noinspection ResultOfMethodCallIgnored
+            new File(it.contextShot).delete();
     }
 
     /* ------------------------------------------------------------------ delivery */
@@ -540,6 +568,30 @@ public final class EverywhereOutbox {
             if (f == null || f.optString("id").isEmpty()) throw new HttpError(502, "Wizard Files returned no id");
             synchronized (this) { it.fileRecs.put(f); save(); }
         }
+        // 2d. The orb's screen context (wizard-ux issue 2301): its screenshot is uploaded once and only named in the packet;
+        // the Agent Service attaches it to the turn only when it can't tell what was on screen.
+        if (it.screenContext != null && !it.screenContext.has("youtube")) {
+            // A YouTube video: the phone looks up its captions around the moment the owner asked (see YouTubeLookup for
+            // why on the phone); found or not, it is asked once, and the Agent Service fills in what is missing.
+            JSONObject m = it.screenContext.optJSONObject("media");
+            JSONObject found = m != null && YouTubeLookup.isYouTube(m.optString("package"))
+                    ? YouTubeLookup.lookup(YOUTUBE, m.optString("title"), m.optString("artist"), m.optLong("duration_ms", 0), m.optLong("position_ms", 0)) : null;
+            Log.i(TAG, "screen context youtube " + (m == null ? "no media" : found == null ? "not found" : found.optJSONArray("lines").length() + " lines"));
+            synchronized (this) { it.screenContext.put("youtube", found == null ? JSONObject.NULL : found); save(); }
+        }
+        if (it.screenContext != null && it.contextShotFile == null) {
+            File shot = it.contextShot.isEmpty() ? null : new File(it.contextShot);
+            JSONObject rec = new JSONObject();
+            if (shot != null && shot.isFile()) {
+                String name = "wizard-screen-context-" + new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH-mm-ss", java.util.Locale.US).format(new java.util.Date(it.createdAt)) + ".jpg";
+                JSONObject r = request("POST", "/wizard/files/upload", readAll(new FileInputStream(shot)), "application/octet-stream",
+                        new String[]{"X-Wizard-Filename", name, "X-Wizard-Mime", "image/jpeg"});
+                JSONObject f = r.optJSONObject("file");
+                if (f == null || f.optString("id").isEmpty()) throw new HttpError(502, "Wizard Files returned no id");
+                rec = f;
+            }
+            synchronized (this) { it.contextShotFile = rec; save(); }
+        }
         // 3. Its own thread. 409 = an earlier try already created it.
         if (!it.sessionReady) {
             try {
@@ -561,6 +613,7 @@ public final class EverywhereOutbox {
                 if (f != null && !f.optString("id").isEmpty()) ids.put(f.optString("id"));
             }
             if (ids.length() > 0) b.put("wizard_file_ids", ids);
+            ScreenContext.withPacket(b, it.screenContext, it.contextShotFile == null ? "" : it.contextShotFile.optString("id", ""));
             synchronized (this) { it.body = b.toString(); save(); }
         }
         JSONObject run = request("POST", "/wizard/hermes/v1/runs", it.body.getBytes(StandardCharsets.UTF_8), "application/json",
@@ -617,6 +670,37 @@ public final class EverywhereOutbox {
             } catch (InterruptedException ignored) {
             } finally { w.shutdown(); }
         });
+    }
+
+    /** YouTube's public pages for {@link YouTubeLookup}: short timeouts, a size cap, never the Wizard's own address. */
+    static final YouTubeLookup.Http YOUTUBE = new YouTubeLookup.Http() {
+        @Override public String get(String url) throws IOException { return youtube("GET", url, null); }
+        @Override public String post(String url, String json) throws IOException { return youtube("POST", url, json); }
+    };
+
+    private static String youtube(String method, String url, String json) throws IOException {
+        if (!url.startsWith("https://www.youtube.com/")) throw new IOException("not YouTube");
+        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+        try {
+            c.setRequestMethod(method);
+            c.setConnectTimeout(6000);
+            c.setReadTimeout(8000);
+            c.setInstanceFollowRedirects(false);
+            c.setRequestProperty("User-Agent", "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36");
+            c.setRequestProperty("Accept-Language", "en-US,en;q=0.9");
+            if (json != null) {
+                c.setDoOutput(true);
+                c.setRequestProperty("Content-Type", "application/json");
+                try (java.io.OutputStream o = c.getOutputStream()) { o.write(json.getBytes(StandardCharsets.UTF_8)); }
+            }
+            if (c.getResponseCode() != 200) throw new IOException("HTTP " + c.getResponseCode());
+            try (InputStream in = c.getInputStream()) {
+                java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();
+                byte[] buf = new byte[32 * 1024];
+                for (int r; (r = in.read(buf)) > 0; ) { b.write(buf, 0, r); if (b.size() > 4 * 1024 * 1024) throw new IOException("too large"); }
+                return b.toString("UTF-8");
+            }
+        } finally { c.disconnect(); }
     }
 
     /* ------------------------------------------------------------------ http */

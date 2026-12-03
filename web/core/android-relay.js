@@ -155,6 +155,24 @@
   window.addEventListener('wos:experience', () => { quietSync(); });
   setTimeout(() => { switchesSettled = true; quietSync(); }, 5000);
   quietSync();
+  /* The orb knows what you're watching (wizard-ux issue 2301, switch wizard/orb-screen-context, off by default). The
+   * Android app's floating orb captures what is on screen and playing at the tap only while it is on; the main page
+   * copies the switch there as it flips, the same way as the quiet notification above (off once settled). */
+  const ORB_CONTEXT_SWITCH = 'wizard/orb-screen-context';
+  let orbContextWas = null;
+  function orbContextSync() {
+    const n = window.WizardOSNative; if (!n || typeof n.orbScreenContextSwitch !== 'function' || window.WizHomeScreenPolicy?.mode) return;
+    let on = false; try { on = (document.documentElement.dataset.tweaks || '').split(' ').includes(ORB_CONTEXT_SWITCH); } catch (_) {}
+    if (!on && !switchesSettled) return;
+    if (on === orbContextWas) return;
+    orbContextWas = on; try { n.orbScreenContextSwitch(on); } catch (_) {}
+  }
+  if (typeof MutationObserver === 'function' && document.documentElement) {
+    try { new MutationObserver(() => orbContextSync()).observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] }); } catch (_) {}
+  }
+  window.addEventListener('wos:experience', () => { orbContextSync(); });
+  setTimeout(() => { orbContextSync(); }, 5000);
+  orbContextSync();
   /* Location for the apps that ask for it (wizard-ux issue 1629, on for everyone). The shell decides which app frame
    * may ask (core/apps.js frameAllow); the Android app then shows Android's own location prompt and answers only for
    * this Wizard's address. Android apps 0.10.69 to 0.10.81 still keep a copy of the old switch wizard/app-location, so

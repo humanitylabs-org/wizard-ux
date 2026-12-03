@@ -2403,6 +2403,36 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
             });
         }
 
+        /* ---- The orb knows what you're watching (wizard-ux issue 2301, switch wizard/orb-screen-context, off by
+         * default). The main page copies the switch here as it flips (core/android-relay.js); Settings › Assistant
+         * shows one line for notification access while it is on and opens Android's page for it. ---- */
+        @JavascriptInterface
+        public void orbScreenContextSwitch(boolean on) {
+            if (MainActivity.this instanceof AppSessionActivity) return;
+            ai.wizards.os.everywhere.EverywhereService.setScreenContext(MainActivity.this, on);
+        }
+
+        @JavascriptInterface
+        public String orbScreenContext() {
+            try {
+                return new org.json.JSONObject()
+                        .put("on", ai.wizards.os.everywhere.EverywhereService.screenContextOn(MainActivity.this))
+                        .put("media", ai.wizards.os.everywhere.MediaWatch.allowed(MainActivity.this))
+                        .put("screen", ai.wizards.os.everywhere.WizardKeyboardService.enabled(MainActivity.this)).toString();
+            } catch (org.json.JSONException e) { return "{}"; }
+        }
+
+        @JavascriptInterface
+        public void orbScreenContextSettings() {
+            runOnUiThread(() -> {
+                try { startActivity(ai.wizards.os.everywhere.MediaWatch.settingsIntent(MainActivity.this)); }
+                catch (Exception e) {
+                    try { startActivity(new android.content.Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)); }
+                    catch (Exception ignored) { }
+                }
+            });
+        }
+
         /** Messages from the floating button that Wizard has not accepted yet (no paths, no bodies). */
         /** Android's Accessibility page, to switch on voice typing + screenshots for Wizard Everywhere. */
         @JavascriptInterface
