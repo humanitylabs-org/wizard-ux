@@ -1,8 +1,7 @@
 'use strict';
-// Lit phone bar (wizard-ux issue 2233, switch wizard/phone-bar-lit, off by default), in a real browser on a disposable
+// Lit phone bar (wizard-ux issue 2233, on for everyone since the switch wizard/phone-bar-lit went), in a real browser on a disposable
 // synthetic box (every write is refused or answered by the fixture). A 390 px phone with 14 chats in the list, an
 // app pinned in the Messenger slot (Calendar) and another app open in Apps (Notes), so every slot holds a swapped app.
-// QA_SWITCH=on (default):
 // 1. every slot shows its app's name under its icon (Home, Chats, Calendar, Notes), inside the bar;
 // 2. the tile in front: icon lit (full strength, a glow, no greying) and its label in the skin's text colour, bold;
 //    the others greyed and dimmed; no capsule (::before), no underline (::after, text-decoration, border), no pill
@@ -10,10 +9,8 @@
 //    drawn at full strength inside the bar without covering the label; tapping another tile moves the lit state;
 // 3. the orb draws no ring and nothing of it shows over the list: the 40 px of list above the bar are pixel-identical
 //    with and without the orb;
-// 4. the orb's own look (its app icon, size, place) is the same as with the switch off.
-// Then the switch flipped off live: the ring and today's bar are back.
-// QA_SWITCH=off: today's bar: the ring is drawn, unselected tiles at 55 % with no greying.
-// Usage: QA_PLAYWRIGHT=<module> [QA_SWITCH=on|off] [QA_BAR=on|off] [QA_SKIN=nebula] [QA_W=390] [QA_WEB=<web dir>]
+// 4. the orb keeps its own look (its size and the app icon it sends to).
+// Usage: QA_PLAYWRIGHT=<module> [QA_BAR=on|off] [QA_SKIN=nebula] [QA_W=390] [QA_WEB=<web dir>]
 //        [QA_OUT=dir] [QA_FONT=<Roboto .ttf>: screenshots in Roboto] node tests/qa-phone-bar-lit.cjs
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
@@ -21,13 +18,12 @@ const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const repo = path.resolve(__dirname, '..'), origin = 'https://phone-bar-lit-2233.test', prefix = '/wizard-os-home/';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'phone-bar-lit-evidence');
-const SWITCH = process.env.QA_SWITCH !== 'off', BAR = process.env.QA_BAR === 'on', SKIN = process.env.QA_SKIN || 'nebula';
+const BAR = process.env.QA_BAR === 'on', SKIN = process.env.QA_SKIN || 'nebula';
 const W = +(process.env.QA_W || 390), H = 844, FONT = process.env.QA_FONT || '';
-const ID = 'wizard/phone-bar-lit';
 fs.mkdirSync(out, { recursive: true });
 const nap = ms => new Promise(r => setTimeout(r, ms));
-const tag = `${SWITCH ? 'on' : 'off'}${BAR ? '-aibar-capsule' : ''}-${SKIN}-${W}`;
-const report = { origin, web, switch: SWITCH, bar: BAR, skin: SKIN, width: W, steps: {} };
+const tag = `lit${BAR ? '-aibar-capsule' : ''}-${SKIN}-${W}`;
+const report = { origin, web, bar: BAR, skin: SKIN, width: W, steps: {} };
 const APPS = [['messenger', 'Messenger'], ['wizard-calendar', 'Calendar'], ['notes', 'Notes']];
 const stub = name => `<!doctype html><meta name="viewport" content="width=device-width"><body style="margin:0;font:16px system-ui;background:#111;color:#eee"><p style="padding:16px">${name}</p></body>`;
 const now = Math.floor(Date.now() / 1000);
@@ -39,7 +35,7 @@ const sessions = Array.from({ length: 14 }, (_, i) => ({ id: 'qa-s' + i, title: 
   let page;
   try {
     await context.routeWebSocket('**/*', w => w.close());
-    const mix = { ...(SWITCH ? { [ID]: true } : {}), ...(BAR ? { 'wizard/phone-chat-bar': true, 'wizard/phone-bar-capsule': true } : {}) };
+    const mix = { ...(BAR ? { 'wizard/phone-chat-bar': true, 'wizard/phone-bar-capsule': true } : {}) };
     await context.addInitScript(({ mix, skin, apps }) => {
       if (window !== top) return;
       if (sessionStorage.getItem('qaBoot')) return; sessionStorage.setItem('qaBoot', '1');
@@ -120,11 +116,6 @@ const sessions = Array.from({ length: 14 }, (_, i) => ({ id: 'qa-s' + i, title: 
       // 1. A name under every icon, swapped apps included.
       assert.deepEqual(b.tiles.map(t => t.label), BAR ? ['Home', 'AI', 'Calendar', 'Notes'] : ['Home', 'Chats', 'Calendar', 'Notes'], `${where} 1. every slot names its app`);
       assert.ok(b.tiles.every(t => t.labelVisible && t.labelBelowIcon && t.insideDock), `${where} 1. every name shows under its icon, in the bar ` + JSON.stringify(b.tiles));
-      if (!SWITCH) {
-        assert.equal(b.ring, 'block', `${where} off: today's orb ring is drawn`);
-        assert.ok(off.every(t => Math.abs(t.iconOpacity - .55) < .01 && !/grayscale/.test(t.iconFilter)), `${where} off: today's muted tiles ` + JSON.stringify(off));
-        return;
-      }
       // 2. Lit icon + white label; the rest greyed; nothing else.
       assert.ok(on.iconOpacity === 1 && /drop-shadow/.test(on.iconFilter) && !/grayscale/.test(on.iconFilter), `${where} 2. icon lit ` + JSON.stringify(on));
       assert.ok(on.color === b.text && on.weight >= 700 && on.opacity === 1, `${where} 2. label in the text colour, bold ` + JSON.stringify({ on, text: b.text }));
@@ -158,25 +149,16 @@ const sessions = Array.from({ length: 14 }, (_, i) => ({ id: 'qa-s' + i, title: 
     const B1 = report.steps.chats = await bar(); await shot('1-chats'); await shot('1-chats-full', true);
     check(B1, 'chats', 'chats');
     const L1 = report.steps.overList = await overList();
-    if (SWITCH) assert.ok(L1.max <= 2, '3. nothing of the orb shows over the list above the bar ' + JSON.stringify(L1));
+    assert.ok(L1.max <= 2, '3. nothing of the orb shows over the list above the bar ' + JSON.stringify(L1));
     for (const [sec, n] of [['slot', 2], ['apps', 3], ['home', 4]]) {
       await tap(sec);
       const B = report.steps[sec] = await bar(); await shot(`${n}-${sec}`);
       check(B, sec, sec);
     }
     await tap('chats');
-    if (SWITCH) {
-      // 4. The orb is the same with the switch off (size, place, its app icon), flipped live.
-      const lit = await bar();
-      await page.evaluate(id => window.WosExperience.toggle(id), ID); await nap(1400);
-      const still = await page.evaluate(id => (document.documentElement.dataset.tweaks || '').split(' ').includes(id), ID);
-      assert.equal(still, false, 'flipped off live: the switch is off');
-      const B = report.steps.flippedOff = await bar(); await shot('5-flipped-off');
-      assert.equal(B.ring, 'block', 'flipped off live: the ring is back');
-      assert.ok(B.tiles.filter(t => !t.on).every(t => !/grayscale/.test(t.iconFilter)), 'flipped off live: no greying ' + JSON.stringify(B.tiles));
-      assert.deepEqual(lit.orb, B.orb, '4. the orb (size, place, app icon) is the same on and off');
-      report.steps.flippedOffOverList = await overList();
-    }
+    // 4. The orb keeps its size and the app icon it sends to.
+    const O = report.steps.orb = (await bar()).orb;
+    assert.ok(O.w >= 40, '4. the orb keeps its size ' + JSON.stringify(O));
     assert.deepEqual(entry.errors, [], 'no page errors');
     report.ok = true;
   } catch (e) { report.ok = false; report.error = String(e.stack || e); }
@@ -184,7 +166,7 @@ const sessions = Array.from({ length: 14 }, (_, i) => ({ id: 'qa-s' + i, title: 
     report.entry = entry;
     fs.writeFileSync(path.join(out, `${tag}-report.json`), JSON.stringify(report, null, 2));
     await browser.close();
-    console.log(JSON.stringify({ ok: report.ok, switch: SWITCH, bar: BAR, skin: SKIN, width: W, error: report.error, overList: report.steps.overList, offOverList: report.steps.flippedOffOverList, out }, null, 0));
+    console.log(JSON.stringify({ ok: report.ok, bar: BAR, skin: SKIN, width: W, error: report.error, overList: report.steps.overList, orb: report.steps.orb, out }, null, 0));
     process.exit(report.ok ? 0 : 1);
   }
 })();

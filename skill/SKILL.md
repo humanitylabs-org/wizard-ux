@@ -200,7 +200,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Hide the bottom bar in an open chat**: Chat fills the phone.
 - **Inbox: the 3 things that matter now**: Hourly ping, urgent only between.
 - **Links wait for a tap**: Desktop: links wait on a card.
-- **Lit phone bar**: Phone: lit bar tab.
 - **Machines on Home**: Home shows a slim strip (Wizard, AI fuel, chats, backup, network); Settings › System holds your network, AI, security and storage.
 - **Message menu on long-press**: Hold a message: Copy, Share, Reply.
 - **No agent name on chats when you have one agent**: One agent: chats show no agent name.
@@ -236,6 +235,7 @@ Switches that are ordinary settings or views, not tester switches:
 - **Open the holding app**: Update banner opens it. Where: Settings › Try new features › Open the holding app.
 
 No longer switches (owners and old chats may still name them):
+- **Lit phone bar**: on for everyone: bar names every slot, lit tab, no orb ring.
 - **App Store as a panel**: on for everyone.
 - **Links in Apps**: on for everyone: a phone chat link opens in Apps; Back returns to the chat.
 - **Reply shortcuts**: on for everyone.

@@ -10,7 +10,7 @@
 // QA_LONG=1 pins YouTube Music in the slot and opens Troubleshooter in Apps: long names wrap onto a second line, never
 // cut, the icon at least today's 22 px. QA_IOS=1 is an iPhone (its bar is 78 px with a 28 px bottom strip): the tiles
 // still reach the bar's bottom.
-// QA_EXTRA=lit|capsule adds wizard/phone-bar-lit or wizard/phone-chat-bar + wizard/phone-bar-capsule, to check the
+// QA_EXTRA=capsule adds wizard/phone-chat-bar + wizard/phone-bar-capsule (the lit bar is on for everyone), to check the
 // selected-tab looks still work on the big bar.
 // Usage: QA_PLAYWRIGHT=<module> [QA_W=412] [QA_SKIN=nebula] [QA_EXTRA=] [QA_LONG=1] [QA_IOS=1] [QA_WEB=<web dir>] [QA_OUT=dir]
 //        node tests/qa-phone-bar-big.cjs
@@ -40,7 +40,7 @@ const sessions = Array.from({ length: 14 }, (_, i) => ({ id: 'qa-s' + i, title: 
   let page;
   try {
     await context.routeWebSocket('**/*', w => w.close());
-    const mix = { [ID]: true, ...(EXTRA === 'lit' ? { 'wizard/phone-bar-lit': true } : {}), ...(EXTRA === 'capsule' ? { 'wizard/phone-chat-bar': true, 'wizard/phone-bar-capsule': true } : {}) };
+    const mix = { [ID]: true, ...(EXTRA === 'capsule' ? { 'wizard/phone-chat-bar': true, 'wizard/phone-bar-capsule': true } : {}) };
     await context.addInitScript(({ mix, skin, apps, slot }) => {
       if (window !== top) return;
       if (sessionStorage.getItem('qaBoot')) return; sessionStorage.setItem('qaBoot', '1');
