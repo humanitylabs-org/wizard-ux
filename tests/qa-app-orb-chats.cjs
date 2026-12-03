@@ -1,7 +1,9 @@
 'use strict';
 // Orb in every app (wizard-ux issue 2273, on for everyone). Real phone shell in headless
 // Chromium (fake microphone) on synthetic routes only (never a live API); two made-up apps, "Calendar" and "Notes".
-// It checks, in two skins at 390 px: a tap on the orb in an app sends a new chat tagged with that app (no background-task offer),
+// QA_STAGE=baseline only records, with no assertions, what a tap on the orb in an app does on the build under test, so
+// it also runs against a parent build (QA_WEB=<that build's web dir>; there the old switch is off: an untagged chat
+// offered as a background task, no chats button). The full run (default) checks, in two skins at 390 px: a tap on the orb in an app sends a new chat tagged with that app (no background-task offer),
 // the reply lists in that app's chat list, opened by the header button and by a swipe in from the right edge, a long
 // press routes a take to AI chats, AI chats' Inbox still lists the app's chat, the badge, the one-time tip, and the same
 // app opened from its own home-screen icon showing the orb bottom right clear of the app's own button.
@@ -11,6 +13,7 @@ const { chromium } = require('../tools/qa-playwright.cjs');
 const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
 const fs = require('fs'), path = require('path'), assert = require('assert/strict');
 const web = path.resolve(process.env.QA_WEB || path.join(__dirname, '..', 'web')), out = process.env.QA_OUT || '';
+const STAGE = process.env.QA_STAGE || 'full';
 const ORIGIN = 'https://app-orb-2273.test', PREFIX = '/wizard-os-home/';
 const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/json' };
 const CAL = { id: 'qa-calendar', name: 'Calendar', url: '/qa-calendar/' }, NOTES = { id: 'qa-notes', name: 'Notes', url: '/qa-notes/' };
@@ -117,6 +120,18 @@ async function orbTake(p, entry) {
   await p.locator('#orbWrap').tap();
   if (entry) await waitFor(() => entry.created.length + entry.routes.length > n, 12000);
   await nap(1500);
+}
+async function baseline(b) {
+  for (const skin of (process.env.QA_SKINS || 'nebula').split(',')) {
+    const entry = { writes: [], routes: [], created: [], runs: [], rows: BASE.slice(), routed: {} };
+    const ctx = await context(b, { skin, entry });
+    const { p, errors } = await shellPage(ctx);
+    await openApp(p, CAL); await shot(p, `baseline-${skin}-app`);
+    const head = await p.evaluate(() => [...document.querySelectorAll('.win.app-frame > .wbar [data-wact], .win.app-frame > .wbar [data-tool]')].map(b => b.dataset.wact || b.dataset.tool));
+    await orbTake(p, entry); await shot(p, `baseline-${skin}-after-tap`);
+    console.log(JSON.stringify({ skin, headerButtons: head, routes: entry.routes.map(r => ({ accept_dump: r.accept_dump, text: r.text })), created: entry.created.map(c => c.id), tags: Object.keys(await tags(p)).length, runs: entry.runs.length, errors }, null, 1));
+    await ctx.close();
+  }
 }
 const tags = p => p.evaluate(() => JSON.parse(localStorage.getItem('wos.app-chats.v1') || '{}'));
 const rect = (p, sel) => p.evaluate(sel => { const e = document.querySelector(sel); if (!e || !e.getClientRects().length || getComputedStyle(e).display === 'none' || getComputedStyle(e).visibility === 'hidden') return null; const r = e.getBoundingClientRect(); return { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height), right: Math.round(r.right), bottom: Math.round(r.bottom) }; }, sel);
@@ -301,6 +316,7 @@ async function full(b) {
   if (out) fs.mkdirSync(out, { recursive: true });
   const b = await chromium.launch({ headless: true, args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
   try {
+    if (STAGE === 'baseline') return await baseline(b);
     await full(b);
   } finally { await b.close(); }
 })().catch(e => { console.error(e); process.exit(1); });
