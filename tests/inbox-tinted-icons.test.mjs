@@ -1,0 +1,150 @@
+// Tinted tag icons in Chats (wizard-ux issue 2324, switch wizard/inbox-tinted-icons, off by default; variant C of
+// Jan's board): a tagged row's circle is the tag's line icon in the tag's colour, the sender line that colour. Runs the
+// real chats-inboxrows.js part (Inbox, Archived, a tag's list, waiting tasks and alert rows; Sent's thread rows are the
+// same ibThreadRow) with the switch off and on, plus the emoji → icon map and the name → tint hash.
+// Run: node --test tests/inbox-tinted-icons.test.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import { readFileSync } from 'node:fs';
+import { modelContext } from './fixtures/chats-list-model.mjs';
+
+const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
+const ID = 'wizard/inbox-tinted-icons';
+const M = modelContext({}).WizChatsListModel;
+const NOW = Date.now(), iso = t => new Date(t).toISOString();
+const row = (id, title, extra = {}) => ({ id, title, status: 'completed', at: NOW - 60e3, updatedAt: iso(NOW - 60e3), lastAssistantAt: iso(NOW - 60e3), messageCount: 2, preview: 'Reply of ' + id, previewRole: 'assistant', ...extra });
+const TAGS = { d1: '📅 Daily', d2: '📅 Daily', launch: '🚀 WizardOS Launch', alerts: '⚠️ Alerts', siren: '🚨 Incidents', idea: '🦄 Ideas', old: '🚀 WizardOS Launch' };
+const ROWS = () => [row('d1', 'Morning sweep'), row('d2', 'Evening sweep'), row('launch', 'Launch checklist'), row('alerts', 'Disk almost full'), row('siren', 'Box down'),
+  row('idea', 'Unicorn ideas'), row('plain', 'WHOOP recovery check'), row('old', 'Old launch notes', { archived: true })];
+const groups = rows => ({ working: [], ready: rows.filter(s => !s.archived), deferred: [], archive: rows.filter(s => s.archived) });
+
+function load() {
+  const ctx = vm.createContext({ console, Date, Promise, String, Number, Set, Map, Array, Object, JSON, setTimeout, Math });
+  ctx.window = ctx; ctx.globalThis = ctx;
+  const chats = read('web/core/chats.js');
+  vm.runInContext(chats.slice(0, chats.indexOf('window.WizCore.chats = function')), ctx);
+  vm.runInContext(read('web/core/chats-inboxrows.js'), ctx);
+  return ctx;
+}
+function part(tweaks, { records = [], notes = [] } = {}) {
+  const ctx = vm.createContext({ console, Date, Promise, String, Number, Set, Map, Array, Object, JSON, setTimeout, Math });
+  ctx.window = ctx; ctx.globalThis = ctx;
+  ctx.document = { documentElement: { dataset: { tweaks } } };
+  ctx.WizChatsListModel = M; ctx.WizCore = { chatsParts: {} };
+  ctx.WosTopicEmoji = { get: (key, text, fallback = '💬') => fallback };
+  const listeners = {};
+  ctx.addEventListener = (t, fn) => { (listeners[t] ||= []).push(fn); };
+  const chats = read('web/core/chats.js');
+  vm.runInContext(chats.slice(0, chats.indexOf('window.WizCore.chats = function')), ctx);
+  vm.runInContext(read('web/core/chats-inboxrows.js'), ctx);
+  const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  const repaints = [];
+  const LIVE = { quietReply: () => false, cardAt: s => iso(s.at), workGroups: groups, chanDaily: { state: () => null }, sentLog: { state: () => ({ ok: true, rows: [] }) }, agentInbox: { needs: () => records } };
+  const api = ctx.WizCore.chatsParts.inboxrows({
+    actMark: () => '', actNeeds: () => false, actUnread: () => false,
+    AGS: () => ({ sigil: a => `<span class="ag-sig">${a.id}</span>`, defaultId: () => 'hermes' }), agentName: id => id || 'Wizard', agentRec: id => ({ id }),
+    ago: () => 'ago', attOf: s => s.attention || null, chanAt: s => s.at, chanFace: n => ctx.WizCore.channelFace(n),
+    chanStore: () => ({ channels: [] }), chatVars: { readyOrder: 'newest', secOpen: { archived: true } }, ch: () => ({}), clip: (s, n) => String(s).slice(0, n), elOf: () => ({ querySelector: () => ({}) }), esc,
+    inChannel: (feed, s) => TAGS[s.id] === feed.name, isWorking: () => false, LIVE, noteAt: n => n.time * 1000, noteIcon: it => `<i class="sigil">${it.app || it.from}</i>`, notePlain: s => String(s || ''),
+    noteSrcName: it => it.app ? (it.appName || it.app) : it.from ? (it.fromName || it.from) : 'Archimedes',
+    renderChatList: (w, el) => repaints.push(w), rowAgent: s => s.agent || 'hermes',
+    spacesOf: id => TAGS[id] ? [{ name: TAGS[id] }] : [], threadAct: () => {}, toast: () => {}, W: { w: { id: 'w' } }, winAgent: () => '',
+  });
+  return { api, ctx, listeners, repaints, draw: () => api.inboxRowsBody({ id: 'w' }, ROWS(), { awake: notes, later: [] }) };
+}
+const wraps = html => Object.fromEntries([...html.matchAll(/<div class="(ch-row-wrap ch-ib-wrap[^"]*)"[^>]*>([\s\S]*?)<\/button><\/div>/g)]
+  .map(m => [(/data-ch(?:open|runopen|notif)="([^"]+)"/.exec(m[2]) || [])[1], { cls: m[1], body: m[2] }]));
+const avOf = body => { const m = /<span class="ch-ib-av([^"]*)"([^>]*)>([\s\S]*?)<\/span>(?=<span class="ch-ib-bd">)/.exec(body); return m && { cls: m[1].trim(), attrs: m[2], inner: m[3] }; };
+const fromOf = body => (/<span class="ch-ib-from">([\s\S]*?)<\/span><span class="ch-ib-meta">/.exec(body) || [])[1];
+const tintOf = cls => (/\bch-ti-(\d|danger)\b/.exec(cls) || [])[1];
+
+test('emoji → icon map: every channel emoji and auto emoji has an outline icon, an unmapped one has none', () => {
+  const ctx = load(), T = ctx.WizCore.tagIcons;
+  for (const e of [...ctx.WizCore.CHANNEL_EMOJI, ...ctx.WizCore.CHANNEL_AUTO_EMOJI.map(([x]) => x), '#️⃣', '⚠️', '🚨', '🔔']) {
+    const svg = T.icon(e);
+    assert.match(svg, /^<svg class="ch-ti-ic" data-icon="[a-z0-9-]+" viewBox="0 0 24 24" fill="none" stroke="currentColor"[^>]*aria-hidden="true">(<(path|circle|rect|line|polyline|ellipse|polygon) [^<>]*\/>)+<\/svg>$/, `${e}: ${svg}`);
+  }
+  const want = { '📅': 'calendar', '🚀': 'rocket', '🎬': 'clapperboard', '⚠️': 'triangle-alert', '⚠': 'triangle-alert', '💬': 'message-circle', '💰': 'wallet', '🏠': 'house', '✈️': 'plane',
+    '❤️': 'heart', '💡': 'lightbulb', '🛠️': 'wrench', '🎯': 'target', '📌': 'pin', '🤖': 'bot', '👥': 'users', '⚙️': 'settings', '#️⃣': 'hash', '🔔': 'bell' };
+  for (const [e, n] of Object.entries(want)) assert.equal(T.name(e), n, e);
+  for (const e of ['🦄', '🐙', '', 'x', '👍🏽', 'toString', '__proto__']) { assert.equal(T.name(e), '', e); assert.equal(T.icon(e), '', e); }
+  assert.ok(T.danger('⚠️') && T.danger('🚨') && !T.danger('📅'));
+});
+
+test('name → tint hash: one of seven, stable across runs, case and spaces do not matter', () => {
+  const a = load().WizCore.tagIcons, b = load().WizCore.tagIcons;
+  const names = ['Daily', 'WizardOS Launch', 'Content', 'Alerts', 'Ideas', 'Money', 'Home', 'Trip', 'Health', ''];
+  for (const n of names) { assert.ok(Number.isInteger(a.tint(n)) && a.tint(n) >= 0 && a.tint(n) < 7, n); assert.equal(a.tint(n), b.tint(n), n); }
+  assert.equal(a.tint('Daily'), a.tint(' daily '));
+  // Fixed values: the same colour on every device and in every release.
+  assert.deepEqual(['Daily', 'WizardOS Launch', 'Content', 'Ideas'].map(a.tint), [6, 4, 2, 4]);
+  assert.notEqual(a.tint('Daily'), a.tint('WizardOS Launch'), 'Daily and WizardOS Launch differ (the issue\'s example)');
+  assert.ok(new Set(names.map(a.tint)).size >= 4, 'spread over the tints');
+});
+
+test('switch off (the catalog default): the rows are drawn exactly as before (no tint classes, the tag emoji, the bell before the name)', () => {
+  const cat = JSON.parse(read('web/tweaks/catalog.json')), man = JSON.parse(read('web/tweaks/wizard/inbox-tinted-icons/manifest.json'));
+  assert.ok(cat.tweaks.includes(ID) && !cat.defaults.includes(ID) && !cat.promotedDefaults.includes(ID), 'offered, off by default');
+  assert.equal(man.id, ID);
+  assert.deepEqual(man.issues, ['humanitylabs-org/wizard-ux#2324']);
+  assert.equal(man.description, "Chats rows show a coloured line icon for each tag instead of the tag's emoji, and the tag name takes the same colour.");
+  const notes = [{ id: 'n1', title: 'App updates need a look', message: 'Two apps', time: NOW / 1000 - 60, priority: 3 }];
+  const html = part('wizard/desktop-chats', { notes }).draw(), r = wraps(html);
+  assert.doesNotMatch(html, /ch-ti|data-tag-icon|<svg class="ch-ti-ic"/);
+  assert.equal(avOf(r.d1.body).inner, '📅'); assert.equal(avOf(r.launch.body).inner, '🚀'); assert.equal(avOf(r.idea.body).inner, '🦄');
+  assert.match(avOf(r.plain.body).inner, /ag-sig/);
+  assert.match(fromOf(r.n1.body), /^<span class="ch-al-mk"/, 'the small bell before the name');
+});
+
+test('switch on: a tag\'s line icon in its colour, the same colour for the same tag, danger for warnings, an unmapped emoji kept', () => {
+  const html = part('wizard/desktop-chats ' + ID).draw(), r = wraps(html);
+  const ic = id => (/data-icon="([^"]+)"/.exec(avOf(r[id].body).inner) || [])[1];
+  assert.equal(ic('d1'), 'calendar'); assert.equal(ic('launch'), 'rocket'); assert.equal(ic('alerts'), 'triangle-alert'); assert.equal(ic('siren'), 'siren');
+  for (const id of ['d1', 'd2', 'launch', 'alerts', 'idea', 'old']) {
+    assert.equal(avOf(r[id].body).cls, 'ch-ib-ti', id); assert.match(avOf(r[id].body).attrs, /aria-hidden="true"/, id);
+    assert.match(r[id].cls, /\bch-ti\b/, id);
+  }
+  assert.equal(fromOf(r.d1.body), 'Daily', 'the sender line text is unchanged');
+  assert.equal(tintOf(r.d1.cls), tintOf(r.d2.cls), 'two chats with the same tag have the same colour');
+  assert.notEqual(tintOf(r.d1.cls), tintOf(r.launch.cls), 'Daily and WizardOS Launch differ');
+  assert.equal(tintOf(r.launch.cls), tintOf(r.old.cls), 'the archived row has its tag\'s colour too');
+  assert.equal(tintOf(r.alerts.cls), 'danger'); assert.equal(tintOf(r.siren.cls), 'danger');
+  assert.equal(avOf(r.idea.body).inner, '🦄', 'an unmapped emoji stays itself'); assert.match(avOf(r.idea.body).attrs, /data-tag-icon="emoji"/);
+  assert.match(avOf(r.plain.body).inner, /ag-sig">hermes/, 'an untagged chat keeps the agent sigil'); assert.doesNotMatch(r.plain.cls, /ch-ti/);
+});
+
+test('switch on: the same rows in a tag\'s list and in Archived; a tag list takes the list\'s own tag', () => {
+  const p = part(ID), inbox = wraps(p.draw());
+  const tag = wraps(p.api.tagRowsBody({ id: 'w' }, { name: '🚀 WizardOS Launch' }, ROWS()));
+  assert.deepEqual(Object.keys(tag).sort(), ['launch', 'old']);
+  assert.equal(avOf(tag.launch.body).inner, avOf(inbox.launch.body).inner);
+  assert.equal(tintOf(tag.launch.cls), tintOf(inbox.launch.cls));
+  const arch = wraps(p.api.archivedRowsBody({ id: 'w' }, ROWS()));
+  assert.equal(avOf(arch.old.body).inner, avOf(inbox.launch.body).inner); assert.equal(tintOf(arch.old.cls), tintOf(inbox.launch.cls));
+});
+
+test('switch on: an alert from the agent shows a bell in a tinted circle and no second bell; an app keeps its sigil', () => {
+  const notes = [{ id: 'n1', title: 'App updates need a look', message: 'Two apps', time: NOW / 1000 - 60, priority: 3 },
+    { id: 'n2', title: 'Mail keeps crashing', message: 'Restarted', time: NOW / 1000 - 90, priority: 3, app: 'wizard-mail', appName: 'Mail' }];
+  const r = wraps(part(ID, { notes }).draw());
+  assert.match(avOf(r.n1.body).inner, /data-icon="bell"/); assert.equal(avOf(r.n1.body).cls, 'ch-ib-ti');
+  assert.equal(fromOf(r.n1.body), 'Archimedes', 'no small bell before the name'); assert.match(r.n1.cls, /\bch-ti-\d\b/);
+  assert.match(avOf(r.n2.body).inner, /class="sigil">wizard-mail/); assert.match(fromOf(r.n2.body), /^<span class="ch-al-mk"/); assert.doesNotMatch(r.n2.cls, /ch-ti/);
+});
+
+test('with wizard/chat-avatars on too: an untagged chat shows the icon for its subject emoji, keeping its tint', () => {
+  const rec = [{ id: 'inbox_' + 'a'.repeat(24), agent: 'hermes', thread: 'bgw', title: 'Renew WHOOP membership', ask: 'Card expired', updatedAt: NOW }];
+  const on = wraps(part(`wizard/chat-avatars ${ID}`, { records: rec }).draw()), avOnly = wraps(part('wizard/chat-avatars', { records: rec }).draw());
+  assert.match(avOf(on.plain.body).inner, /data-icon="heart"/); assert.equal(avOf(on.plain.body).attrs, avOf(avOnly.plain.body).attrs, 'same disc and tint');
+  assert.equal(avOf(avOnly.plain.body).inner, '❤️', 'chat-avatars alone is unchanged');
+  assert.match(avOf(on.bgw.body).inner, /data-icon="heart"/, 'a waiting task too');
+});
+
+test('flipping the switch repaints the open lists at once', () => {
+  const p = part('');
+  const n = p.listeners['wos:experience'].length;
+  p.ctx.document.documentElement.dataset.tweaks = ID;
+  for (const fn of p.listeners['wos:experience']) fn();
+  assert.equal(p.repaints.length, 1, 'repainted once (' + n + ' listeners)');
+});
