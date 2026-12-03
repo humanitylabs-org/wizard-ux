@@ -138,7 +138,9 @@ function sessionRow(s, kind, { live, chats, pins } = {}) {
   return { id: s.id, title: sessionTitle(s), kind, at: kind === 'working' ? workingAt(s, live) : live.cardAt?.(s) || '',
     rank: state === 'failed' ? 1 : Number.isFinite(live.readyRank?.(s)) ? live.readyRank(s) : undefined,
     snoozed: !!s.deferred, unread: fresh, pinned: !!pins?.has(s.id),
-    ...(kind === 'working' && ['needs_you', 'check'].includes(s.attention?.state) && s.attention.ask ? { workingAsk: s.attention, background: s.background || '' } : {}),
+    // (issue 2320: an Inbox row whose helper still runs keeps its needs-you ask and background mark too; a check stays
+    // green there, never the amber ask line, issue 2316)
+    ...((kind === 'working' ? ['needs_you', 'check'].includes(s.attention?.state) : kind === 'ready' && isListWorking(s) && s.attention?.state === 'needs_you') && s.attention.ask ? { workingAsk: s.attention, background: s.background || '' } : {}),
     needs: s.status === 'waiting_for_approval' || s.attention?.state === 'needs_you', state,
     // its "# channel" while Channels is on (wizard-ux issue 1256: the AI apps sidebar's Activity rows)
     ...(chats.channelOf?.(s) ? { channel: chats.channelOf(s) } : {}),
@@ -349,9 +351,18 @@ const reminderSet = r => r?.route === 'reminder' || r?.wouldRoute === 'reminder'
 /* Attention votes move the thread (wizard-ux issue 2182, on for everyone): vote(s) is where the owner's
  * vote on the thread's last agent reply puts it ('inbox' / 'sent', '' for none). It wins over the rest of the rule
  * (needs you, check, answers to his words); a failed run, an approval or a run going are news after the vote. */
+/* An open ask while only a helper runs (wizard-ux issue 2320; James, 2 Dec 2026: "This should have appeared in my inbox
+ * because it had a response that was ready for me to act on."). A thread is Working when its own turn runs or when a
+ * background helper it started still runs (isListWorking). With Smart inbox on, a needs you or a check ask is Inbox even
+ * while such a helper runs: helperAsk(s) is that case, its own turn not running. Its own turn running (submitting,
+ * queued, running, stopping: the ask may still change) and a done / fyi reply with a helper stay in Sent › Working. */
+const OWN_RUN = ['submitting', 'queued', 'running', 'stopping'];
+const ownRun = s => OWN_RUN.includes(s?.status) || (!!s?.runId && OWN_RUN.includes(s?.lastRunStatus));
+const openAsk = (s, needs) => !!needs(s) || (s?.attention?.state === 'check' && !silentReply(s));
+const helperAsk = (s, needs) => !!s && !ownRun(s) && openAsk(s, needs);
 function smartPlace(s, rows, { needs, working, pinned = () => false, vote = () => '' }) {
   if (inboxFailed(s) || ['waiting_for_approval', 'unknown'].includes(s?.status)) return 'inbox';
-  if (working(s)) return 'sent';
+  if (working(s) && !helperAsk(s, needs)) return 'sent';
   const voted = vote(s); if (voted === 'inbox' || voted === 'sent') return voted;
   if (needs(s)) return 'inbox';
   // Issue 1977: a check ask waits on his judgment: Inbox (green, not amber; still in catch me up).
@@ -454,8 +465,10 @@ function activityGroups(groups, { needs, unread, at }, { order = 'newest', inbox
   // Working on top, then Inbox (issue 1810): a running thread placeOf keeps out of Sent (no Sent row names it: one the
   // agent started) is in Working above Inbox, never mixed into Inbox by time; sends a graceful restart holds are there
   // too (the layouts draw them as Saved).
-  const work = [], snz = [...(groups.deferred || [])], rest = [];
-  for (const s of groups.working || []) { if (!s) continue; if (held(s)) work.push(s); else if (snoozed(s)) snz.push(s); else if (inInbox(s)) work.push(s); else rest.push(s); }
+  // Smart inbox (issue 2320): an open ask whose helper still runs is in Inbox itself (counted, drawn on every shell), not
+  // in a Working fold: `asks` joins Inbox's own rows below.
+  const work = [], snz = [...(groups.deferred || [])], rest = [], asks = [];
+  for (const s of groups.working || []) { if (!s) continue; if (held(s)) work.push(s); else if (snoozed(s)) snz.push(s); else if (place?.smart && helperAsk(s, needs) && inInbox(s)) asks.push(s); else if (inInbox(s)) work.push(s); else rest.push(s); }
   const working = activitySort(work, order === 'priority' ? 'newest' : order, { at });
   // A thread only aged past "archive after" (not archived by the owner) stays in Inbox too.
   const aged = (groups.archive || []).filter(s => !s.archived), live = [...(groups.errors || []), ...(groups.ready || []), ...(groups.yesterday || []), ...(groups.pastWeek || []), ...aged];
@@ -478,7 +491,7 @@ function activityGroups(groups, { needs, unread, at }, { order = 'newest', inbox
     const own = s => placeOf(s, place?.sent?.get?.(s.id), ownFacts) === 'inbox' && (base(s) > 0 || inboxWants(s, { needs, unread, quiet: ibQuiet }));
     const want = s => top(s) || inInbox(s) && (pin(s) > 0 || inboxWants(s, { needs, unread, quiet: ibQuiet }));
     const ready = [], seen = new Set(work.map(s => s.id));
-    for (const s of [...rest, ...live]) {
+    for (const s of [...asks, ...rest, ...live]) {
       if (!s || seen.has(s.id)) continue; seen.add(s.id);
       if (snoozed(s)) snz.push(s); else if (want(s)) ready.push(s);
     }
@@ -489,7 +502,7 @@ function activityGroups(groups, { needs, unread, at }, { order = 'newest', inbox
       ...(inbox.top ? { counted: readyAll.filter(s => !top(s) || own(s) || needs(s) || unread(s)) } : {}), pinned: pinned.length, recent: [], older: 0, snoozed: activitySort(snz, 'newest', { at }), archive };
   }
   const ready = [];
-  for (const s of live) { if (snoozed(s)) snz.push(s); else if (inInbox(s)) ready.push(s); }
+  for (const s of [...asks, ...live]) { if (snoozed(s)) snz.push(s); else if (inInbox(s)) ready.push(s); }
   // recent / older stay in the shape (always empty) for layouts and skins that read them.
   return { working, ready: activitySort(ready, order, { at, needs }), recent: [], older: 0, snoozed: activitySort(snz, 'newest', { at }), archive };
 }
