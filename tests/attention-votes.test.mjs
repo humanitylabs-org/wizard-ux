@@ -1,20 +1,20 @@
-// Attention votes (wizard-ux issue 2112, switch wizard/attention-votes, off by default; Service half
+// Attention votes (wizard-ux issue 2112, on for everyone since James's yes: switch wizard/attention-votes removed; Service half
 // wizard-agent-service issue 746): one quiet "Didn't need me" (Inbox) / "Should've notified me" (Sent) under an idle
 // thread's last agent message. Runs the real WizCore.attentionVotes (core/chats-threadacts.js) against a fake box:
-// which words show where, nothing while running or with the switch off, one tap = ✓ Noted (PUT), a second takes it
+// which words show where, nothing while running, one tap = ✓ Noted (PUT), a second takes it
 // back (DELETE), a failed save rolls back quietly, the box's votes show on open (every device), a new turn starts
 // fresh, and the only requests ever made are to /wizard/v1/attention-votes. Browser proof: tests/qa-attention-votes.cjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 import { modelContext } from './fixtures/chats-list-model.mjs';
 
 const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const ID = 'wizard/attention-votes';
 const nap = ms => new Promise(r => setTimeout(r, ms));
 
-function box({ on = true, smart = false, inbox = [], fail = false, votes = {}, agents = {}, shared = null, gate = null, listRoute = true, clock = null, listAgents = null } = {}) {
+function box({ smart = false, inbox = [], fail = false, votes = {}, agents = {}, shared = null, gate = null, listRoute = true, clock = null, listAgents = null } = {}) {
   const calls = [], buttons = [], keys = [];
   // The box's vote times (thread\nturn -> ms): a PUT stamps it, like the Service; `clock()` is the box's now.
   const ats = shared?.ats || new Map(); if (shared) shared.ats = ats;
@@ -43,7 +43,7 @@ function box({ on = true, smart = false, inbox = [], fail = false, votes = {}, a
     if (method === 'DELETE') { t.delete(u.searchParams.get('turn')); ats.delete(sid + '\n' + u.searchParams.get('turn')); return { ok: true, status: 200, json: async () => ({}) }; }
     return { ok: true, status: 200, json: async () => ({ votes: [...t].map(([turn, vote]) => ({ turn, vote })) }) };
   };
-  const document = { documentElement: { dataset: { tweaks: on ? `wizard/archive-hold ${ID}${smart ? ' wizard/smart-inbox' : ''}` : 'wizard/archive-hold' } }, querySelectorAll: () => buttons };
+  const document = { documentElement: { dataset: { tweaks: `wizard/archive-hold${smart ? ' wizard/smart-inbox' : ''}` } }, querySelectorAll: () => buttons };
   const ctx = vm.createContext({ document, fetch, setTimeout, clearTimeout, URL, JSON, Map, Set, Date, Promise, console });
   ctx.window = ctx; ctx.globalThis = ctx;
   const emits = [];
@@ -72,10 +72,12 @@ const label = html => /<span class="ch-avote-t">([^<]*)<\/span>/.exec(html)?.[1]
 // Every agent kind: the main agent, and routed host-profile, container and restricted agents.
 const KINDS = [['main', ''], ['host-ops', 'host-profile'], ['box', 'container'], ['locked', 'restricted']];
 
-test('switch off: nothing shows and nothing is read', async () => {
-  const { V, calls } = box({ on: false });
-  assert.equal(V.html({ s: { id: 's1' }, turns: [agentTurn('m1')] }), '');
-  await nap(5); assert.deepEqual(calls, []);
+test('no switch: with no tweaks set the vote shows and its thread is read', async () => {
+  const { V, calls, ctx } = box();
+  ctx.document.documentElement.dataset.tweaks = '';
+  assert.equal(label(V.html({ s: { id: 's1' }, turns: [agentTurn('m1')] })), 'Didn’t need me');
+  await nap(5); assert.deepEqual(calls.map(c => c.method + ' ' + c.url), ['GET /wizard/v1/attention-votes/s1']);
+  assert.equal(V.on(), true, 'callers that ask get on');
 });
 
 test('an idle thread ending on the agent: Didn\'t need me in Inbox, Should\'ve notified me in Sent, every agent kind', async () => {
@@ -159,9 +161,8 @@ test('the thread paint\'s own statement: a footer only for an idle, settled thre
   for (const [why, vars] of [['new chat', { isNew: true }], ['an alert', { NV: {} }], ['the Daily view', { DL: {} }], ['a held send', { held: true }], ['running', { working: true }], ['a send pending', { pend: [{}] }],
     ['an approval wait', { s: { id: 's1', status: 'waiting_for_approval' } }], ['not loaded', { turns: null }], ['no thread', { s: null }]]) assert.equal(run(vars), '', why);
   const cat = JSON.parse(read('web/tweaks/catalog.json'));
-  assert.ok(cat.tweaks.includes(ID) && !cat.defaults.includes(ID), 'listed, off by default');
-  const man = JSON.parse(read(`web/tweaks/${ID}/manifest.json`));
-  assert.deepEqual(man.issues, ['humanitylabs-org/wizard-ux#2112', 'humanitylabs-org/wizard-agent-service#746', 'humanitylabs-org/wizard-ux#2182', 'humanitylabs-org/wizard-ux#2183']);
+  for (const k of Object.keys(cat)) if (Array.isArray(cat[k])) assert.ok(!cat[k].includes(ID), `no switch left in catalog ${k}`);
+  assert.ok(!existsSync(new URL(`../web/tweaks/${ID}`, import.meta.url)), 'no tweak package left');
 });
 
 test('a routed agent\'s thread votes under its agent (?agent=), PUT and DELETE alike', async () => {
@@ -281,7 +282,7 @@ test('issue 2182: the move holds only for the voted turn: a newer agent reply pu
   assert.equal(label(V.html({ s: { ...s, lastAssistantAt: iso(Date.now() + 60e3) }, turns: [agentTurn('m1'), agentTurn('m2', Date.now() + 60e3)] })), 'Didn’t need me');
 });
 
-test('issue 2182: Smart inbox off: the vote is stored, nothing moves, ✓ Noted; switch off: no vote and no read', async () => {
+test('issue 2182: Smart inbox off: the vote is stored, nothing moves, ✓ Noted; nothing moves on a fresh device either', async () => {
   const { V, mount, calls, store } = box({ smart: false });
   const s = { id: 's1', lastAssistantAt: iso(Date.now() - 60e3) }, b = mount(V.html({ s, turns: [agentTurn('m1')] }));
   await V.tap(b);
@@ -289,9 +290,9 @@ test('issue 2182: Smart inbox off: the vote is stored, nothing moves, ✓ Noted;
   assert.equal(b.textContent, 'Noted'); assert.equal(V.placeVote(s), '');
   await nap(5);
   assert.ok(!calls.some(c => c.url === '/wizard/v1/attention-votes'), 'no list read without Smart inbox');
-  const off = box({ on: false, smart: true, votes: { s1: { m1: 'not_needed' } } });
+  const off = box({ smart: false, votes: { s1: { m1: 'not_needed' } } });
   assert.equal(off.V.placeVote(s), ''); await nap(5);
-  assert.deepEqual(off.calls, [], 'switch off: nothing is read');
+  assert.deepEqual(off.calls, [], 'Smart inbox off: no list read');
 });
 
 test('issue 2182: another device moves the thread after its next list read; a take-back there moves it back', async () => {
