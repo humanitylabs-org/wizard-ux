@@ -25,7 +25,7 @@ function scene({ left = 174, width = 210, cx = 270, hidden = false } = {}) {
   const tile = { querySelector: s => (s === '.dsg' ? icon : null) };
   return { panel, tile };
 }
-const ON = 'wizard/slot-menus wizard/menu-pointer';
+const ON = 'wizard/menu-pointer';
 
 test('switch on: the pointer sits at the slot icon\'s centre, measured from the panel\'s resting left edge', () => {
   const PB = bar({ tweaks: ON }), { panel, tile } = scene({ left: 174, width: 210, cx: 270 });
@@ -46,7 +46,7 @@ test('switch on: an icon near the panel\'s corner keeps the pointer off the roun
 });
 
 test('switch off, the desktop, a hidden panel or no tile: no pointer, and an old one is taken away', () => {
-  for (const [opts, sc, why] of [[{ tweaks: 'wizard/slot-menus' }, {}, 'switch off'], [{ tweaks: ON, shell: 'desktop' }, {}, 'desktop'], [{ tweaks: ON }, { hidden: true }, 'hidden']]) {
+  for (const [opts, sc, why] of [[{ tweaks: '' }, {}, 'switch off'], [{ tweaks: ON, shell: 'desktop' }, {}, 'desktop'], [{ tweaks: ON }, { hidden: true }, 'hidden']]) {
     const PB = bar(opts), { panel, tile } = scene(sc);
     panel.attrs.add('data-ptr'); panel.props.set('--menu-ptr-x', '50px');
     assert.equal(PB.point(panel, tile), false, why);
@@ -60,7 +60,7 @@ test('switch off, the desktop, a hidden panel or no tile: no pointer, and an old
 test('the Apps menu asks for the pointer at the tile of the slot it opened for (Messenger slot or Apps), tap and hold', () => {
   const h = harness(), calls = [];
   const P = h.ctx.window.WizCore.phoneSections;
-  h.ctx.window.WizCore.phoneSections = { ...P, menuOn: () => true, menu() {} };
+  h.ctx.window.WizCore.phoneSections = { ...P, menu() {} };
   h.ctx.window.WizCore.phoneBar = { point: (panel, tile) => { calls.push({ panel: panel === h.panel, tile }); return true; } };
   // the fake dock hands back a fake element per selector: name it after the selector
   for (const [target, how] of [['slot', 'tap'], ['apps', 'hold'], ['slot', 'hold'], ['apps', 'tap']]) {

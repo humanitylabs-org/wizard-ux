@@ -61,6 +61,7 @@
   function put(box, markup, morph = false) {
     if (!morph || !box.children) { box.innerHTML = markup; return; }
     const t = document.createElement('template'); t.innerHTML = markup;
+    if (!t.content) { box.innerHTML = markup; return; } // (a page with no <template>: drawn afresh)
     const now = [...box.children], next = [...t.content.children];
     if (now.length !== next.length || now.some((b, i) => b.dataset.sec !== next[i].dataset.sec)) { box.innerHTML = markup; return; }
     now.forEach((b, i) => {
@@ -103,9 +104,9 @@
       const c = o.chatsFront(); return c === true ? 'chats' : c === false ? 'home' : asked;
     }
     let menuFor = '';
-    // One menu on the bar (the phone's wizard/slot-menus): always so here, this issue asks for it.
+    // One menu on the bar (wizard-ux issue 2232): the slots' app menu and the Chats menu, as on the phone.
     const sections = {
-      on: live, menuOn: () => true, current, slotId: sid, front: appsId,
+      on: live, current, slotId: sid, front: appsId,
       sections: () => ({}), menu: (name, open) => { const was = menuFor; if (open) menuFor = name; else if (menuFor === name) menuFor = ''; if (was !== menuFor) paint(); },
       pin: id => pinTo(id),
     };

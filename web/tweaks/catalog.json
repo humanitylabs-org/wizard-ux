@@ -59,7 +59,6 @@
     "wizard/ai-chats-pill-bar",
     "wizard/desktop-keys-refresh",
     "wizard/phone-quiet-push",
-    "wizard/slot-menus",
     "wizard/phone-bar-lit",
     "wizard/store-panel",
     "wizard/apps-menu-list",
@@ -91,9 +90,6 @@
     "wizard/feature-counts-privacy": "wizard/feature-groups"
   },
   "bundles": {
-    "wizard/menu-pointer": [
-      "wizard/slot-menus"
-    ],
     "wizard/centre-dock": [
       "wizard/desktop-dials",
       "wizard/chats-messenger-view"

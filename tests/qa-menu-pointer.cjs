@@ -1,8 +1,8 @@
 'use strict';
 // Menu points at its slot (wizard-ux issue 2272, switch wizard/menu-pointer, off by default), in a real browser on a
 // disposable synthetic box (the fixture of tests/qa-slot-menus.cjs: every write is refused or answered). Phone with touch.
-// For each skin, twice: the switch off (wizard/slot-menus on, today's slot menus) and on (only wizard/menu-pointer in the
-// mix: its bundle brings the slot menus). Each of the three slot menus (AI chats, the Messenger slot, Apps), tap and
+// For each skin, twice: the switch off (today's slot menus, on for everyone since wizard-ux issue 2232) and on (only
+// wizard/menu-pointer in the mix). Each of the three slot menus (AI chats, the Messenger slot, Apps), tap and
 // long press, the issue's asks:
 // 1. a ~12 px triangle on the menu's bottom edge, centred (within 1 px) on the icon of the slot that opened it, in the
 //    panel's own fill: the pixels on the panel's bottom border under it and at its tip are the panel's fill (no seam),
@@ -20,7 +20,7 @@ const fs = require('node:fs'), path = require('node:path');
 const repo = path.resolve(__dirname, '..'), origin = 'https://menu-pointer-2272.test', prefix = '/wizard-os-home/';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'menu-pointer-evidence');
 const SKINS = (process.env.QA_SKINS || 'nebula,grove').split(','), WIDTH = +(process.env.QA_WIDTH || 390), BROKEN = process.env.QA_EXPECT === 'broken';
-const ID = 'wizard/menu-pointer', MENUS = 'wizard/slot-menus';
+const ID = 'wizard/menu-pointer';
 fs.mkdirSync(out, { recursive: true });
 const nap = ms => new Promise(r => setTimeout(r, ms));
 const APPS = [['messenger', 'Messenger'], ['calendar', 'Calendar'], ['notes', 'Notes'], ['music', 'Music']];
@@ -37,8 +37,7 @@ async function run(browser, skin, SWITCH) {
   let page;
   try {
     await context.routeWebSocket('**/*', w => w.close());
-    // (QA_EXPECT=broken: main has no such switch and so no bundle; the slot menus go in the mix by hand)
-    const mix = SWITCH ? { [ID]: true, ...(BROKEN ? { [MENUS]: true } : {}) } : { [MENUS]: true };
+    const mix = SWITCH ? { [ID]: true } : {};
     await context.addInitScript(({ mix, skin, apps }) => {
       if (window !== top) return;
       if (sessionStorage.getItem('qaBoot')) return; sessionStorage.setItem('qaBoot', '1');
@@ -180,7 +179,6 @@ async function run(browser, skin, SWITCH) {
     for (const skin of SKINS) {
       const off = await run(browser, skin, false), on = await run(browser, skin, true);
       report.runs[`off-${skin}`] = off; report.runs[`on-${skin}`] = on;
-      if (!BROKEN) assert.ok(on.tweaks.split(' ').includes(MENUS), 'the switch alone brings the slot menus it points from (bundle)');
       // 3. The menu's place is the same with the switch off and on.
       for (const k of Object.keys(off.cases)) {
         if (!on.cases[k]?.panel) continue;

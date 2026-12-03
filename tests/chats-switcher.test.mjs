@@ -69,8 +69,8 @@ test('tap Chats while on Chats opens the sheet; Chats again closes it; from else
   const h = shell();
   assert.equal(fire(h.tile, 'click').stopped, true);
   assert.equal(h.S.isOpen(), true, 'the sheet rises');
-  assert.match(h.sheet.innerHTML, /data-csview="inbox"[^>]*>.*Inbox.*class="cs-n">6</s, 'Inbox with its count');
-  assert.match(h.sheet.innerHTML, /cs-big cur" role="menuitem" data-csview="inbox"/, 'the view showing is outlined');
+  assert.match(h.sheet.innerHTML, /data-csview="inbox"[^>]*>.*Inbox.*class="cs-apn">6</s, 'Inbox with its count');
+  assert.match(h.sheet.innerHTML, /class="ap-row ap-cur"><button type="button" class="ap-open" role="menuitem" data-csview="inbox"/, 'the view showing is marked');
   assert.match(h.sheet.innerHTML, /data-csview="#philosopher"/); assert.match(h.sheet.innerHTML, /data-csview="#@agent:claude"/);
   fire(h.tile, 'click');
   assert.equal(h.S.isOpen(), false, 'Chats again closes it');
@@ -192,11 +192,11 @@ test('switching views: a tag opens its own list, Inbox and Sent leave it; Back f
   c.w.thread = 't1'; go('sent'); assert.equal(c.w.thread, null, 'a thread open on Chats goes back to the list first');
 });
 
-// wizard-ux issue 2232 (switch wizard/slot-menus, off by default): the same views drawn as the Apps menu's panel (rows
-// with an icon and a name, Inbox · Sent · Archived first, then Tags and Agents), the same gestures, the Chats tile lit.
-test('slot-menus on: the Chats menu is the apps menu panel, tap waits, hold and let go picks, the tile lit while it is up', () => {
+// wizard-ux issue 2232 (on for everyone; the switch wizard/slot-menus is gone): the views drawn as the Apps menu's panel
+// (rows with an icon and a name, Inbox · Sent · Archived first, then Tags and Agents), the same gestures, the Chats tile lit.
+test('one menu on the bar: the Chats menu is the apps menu panel, tap waits, hold and let go picks, the tile lit while it is up', () => {
   const h = shell(), menus = [];
-  h.ctx.window.WizCore.phoneSections = { ...h.ctx.window.WizCore.phoneSections, menuOn: () => true, menu: (n, open) => menus.push(`${n}:${open}`) };
+  h.ctx.window.WizCore.phoneSections = { ...h.ctx.window.WizCore.phoneSections, menu: (n, open) => menus.push(`${n}:${open}`) };
   fire(h.tile, 'click');
   assert.equal(h.S.isOpen(), true); assert.equal(h.sheet.className, 'ap-panel cs-ap', 'the apps menu\'s panel');
   const html = h.sheet.innerHTML, keys = [...html.matchAll(/class="ap-open" role="menuitem" data-csview="([^"]+)"/g)].map(m => m[1]);
@@ -213,29 +213,23 @@ test('slot-menus on: the Chats menu is the apps menu panel, tap waits, hold and 
   h.setHot('sent'); fire(h.tile, 'pointermove', { clientX: 60, clientY: 600 }); fire(h.tile, 'pointerup', { clientX: 60, clientY: 600 });
   assert.equal(h.S.isOpen(), false); assert.deepEqual(h.calls.go, ['sent']);
 });
-test('slot-menus off: the grid sheet as before', () => {
+test('no switch: the phone never draws the old grid sheet', () => {
   const h = shell();
+  assert.equal(h.sheet.className, 'ap-panel cs-ap', 'closed: already the panel');
   fire(h.tile, 'click');
-  assert.equal(h.sheet.className, 'cs-sheet'); assert.match(h.sheet.innerHTML, /cs-big/);
+  assert.equal(h.sheet.className, 'ap-panel cs-ap'); assert.doesNotMatch(h.sheet.innerHTML, /cs-big|cs-grid|cs-tile/);
 });
 
 // wizard-ux issue 2272 (switch wizard/menu-pointer, off by default; core/phone-bar.js point() decides): the Chats menu
-// asks for its pointer at the Chats tile, tap and hold; the grid sheet (slot-menus off) never gets one.
-test('menu-pointer: the Chats menu points at the Chats tile (tap and hold); the grid sheet asks for none', () => {
+// asks for its pointer at the Chats tile, tap and hold.
+test('menu-pointer: the Chats menu points at the Chats tile (tap and hold)', () => {
   const h = shell(), calls = [], chatsTile = { id: 'chats-tile' };
   h.dock.querySelector = s => (s === '.sec-tile[data-sec="chats"]' ? chatsTile : null);
   h.ctx.window.WizCore.phoneBar = { point: (panel, tile) => { calls.push({ panel: panel === h.sheet, tile }); return !!tile; } };
-  h.ctx.window.WizCore.phoneSections = { ...h.ctx.window.WizCore.phoneSections, menuOn: () => true, menu() {} };
   fire(h.tile, 'click');
   assert.equal(h.S.isOpen(), true); assert.deepEqual(calls, [{ panel: true, tile: chatsTile }], 'tap: the Chats tile');
   fire(h.tile, 'click'); calls.length = 0;
   h.setSection('home'); fire(h.tile, 'pointerdown', { clientX: 50, clientY: 880 }); h.runTimers();
   assert.equal(h.S.isOpen(), true); assert.deepEqual(calls, [{ panel: true, tile: chatsTile }], 'hold: the Chats tile');
   fire(h.tile, 'pointerup', { clientX: 50, clientY: 880 });
-  const g = shell(), gc = [];
-  g.dock.querySelector = s => (s === '.sec-tile[data-sec="chats"]' ? chatsTile : null);
-  g.ctx.window.WizCore.phoneBar = { point: (panel, tile) => { gc.push({ panel: panel === g.sheet, tile }); return !!tile; } };
-  fire(g.tile, 'click');
-  assert.equal(g.S.isOpen(), true); assert.equal(g.sheet.className, 'cs-sheet');
-  assert.deepEqual(gc, [{ panel: true, tile: null }], 'the sheet: none (an old one is cleared)');
 });

@@ -1,12 +1,12 @@
 'use strict';
-// wizard-ux issue 1955 in a real browser: the phone Apps tile's Favorites panel, the hold-for-nine bubbles and the bar
+// wizard-ux issue 1955 in a real browser: the phone Apps tile's Favorites panel, its hold and the bar
 // swipe through Recent (on for everyone since the switch wizard/apps-panel went, like the four-section phone bar since #1956).
 // Phones 393 and 360 px wide (QA_CASES=412 for pitch shots), Nebula and Light (obsidian-light), a synthetic box with six
 // apps installed (one with a long name) and a Recent list. It checks every ask of the issue: the panel's place,
 // size, rows and order; search and Enter; All apps; Edit (stars, drag, minus); the long-press menu; the Recent x; closing
 // by a tap outside, Back, a swipe right and a swipe down; picking an app; the empty state; Favorites and the Recent x
-// saved to ui-preferences and read on a second device; the nine bubbles (sizes, spacing, reach, newest bottom-right,
-// slide and release, release outside cancels); a bar swipe (tile, gap, orb) steps one recent app with Apps in front and
+// saved to ui-preferences and read on a second device; a hold on Apps opens the same menu (slide and release opens
+// the row, release on nothing closes; the nine bubbles went with issue 2232); a bar swipe (tile, gap, orb) steps one recent app with Apps in front and
 // stops at the ends, while Home keeps today's section swipe; 44 px targets, no overflow, no number on the orb.
 // Synthetic transport only (no box is reached). Shots and a report go to QA_OUT.
 const assert = require('node:assert/strict');
@@ -102,18 +102,6 @@ const panel = page => page.evaluate(() => {
     rows: [...el.querySelectorAll('.ap-row')].map(r => Math.round(r.getBoundingClientRect().height)),
     scrim: (s => s && !s.hidden ? +getComputedStyle(s).opacity : 0)(document.querySelector('#apScrim')) };
 });
-const bubbles = page => page.evaluate(() => {
-  const t = document.querySelector('.sec-tile[data-sec="apps"]').getBoundingClientRect(), tc = { x: t.left + t.width / 2, y: t.top + t.height / 2 };
-  const all = [...document.querySelectorAll('#appsGrid .ap-bub')].map(b => { const i = b.querySelector('.ap-bi').getBoundingClientRect(), n = b.querySelector('.ap-bn');
-    return { id: b.dataset.apbub, x: i.left + i.width / 2, y: i.top + i.height / 2, d: Math.round(i.width), name: n.textContent, cut: n.scrollWidth > n.clientWidth + 1, glyph: Math.round(b.querySelector('.ap-bi .sgi, .ap-bi .sglogo')?.getBoundingClientRect().width || 0) }; });
-  const dist = all.map(b => Math.round(Math.hypot(b.x - tc.x, b.y - tc.y)));
-  const xs = [...new Set(all.map(b => Math.round(b.x)))].sort((a, b) => a - b), ys = [...new Set(all.map(b => Math.round(b.y)))].sort((a, b) => a - b);
-  const br = all.reduce((m, b) => (!m || b.x + b.y > m.x + m.y ? b : m), null);
-  const g = document.querySelector('#appsGrid').getBoundingClientRect();
-  return { n: all.length, ids: all.map(b => b.id), sizes: [...new Set(all.map(b => b.d))], glyphs: [...new Set(all.map(b => b.glyph))], maxDist: Math.max(...dist), xs, ys,
-    dx: xs.slice(1).map((x, i) => x - xs[i]), dy: ys.slice(1).map((y, i) => y - ys[i]), bottomRight: br?.id, cut: all.filter(b => b.cut).map(b => b.id), inScreen: g.left >= 0 && g.right <= innerWidth && g.top >= 0 };
-});
-
 (async () => {
   const browser = await chromium.launch(), report = [];
   let failed = 0;
@@ -216,30 +204,25 @@ const bubbles = page => page.evaluate(() => {
         await tap(APPS_TILE); const pt = await center('#appsPanel .ap-h'); await touch([pt, { x: pt.x, y: pt.y + 40 }, { x: pt.x + 2, y: pt.y + 90 }, { x: pt.x + 4, y: pt.y + 120 }], 20); await nap(400); steps.c4 = (await state(page)).panel;
         assert.deepEqual([steps.c0, steps.c1, steps.c2, steps.c3, steps.c4], [false, false, false, false, false], 'tile, outside, Back, swipe right, swipe down all close it');
         assert.equal((await state(page)).front, 'wizard-calendar', 'the app is untouched');
-        // 11-12) Hold Apps: nine bubbles, recent first, newest bottom-right; slide onto one and let go opens it.
+        // 11-12) Hold Apps (wizard-ux issue 2232: the nine bubbles went): the same menu opens under the finger; slide onto a
+        // row and let go opens it; let go on nothing closes it.
         const tc = await center(APPS_TILE);
         await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [tc] }); await nap(750);
-        steps.grid = await bubbles(page); steps.gs = await state(page); await shot('grid');
-        assert.ok(steps.gs.grid && !steps.gs.panel, 'holding Apps shows the bubbles');
-        assert.equal(steps.grid.n, Math.min(9, steps.grid.n)); assert.ok(steps.grid.n >= 6, `up to nine (${steps.grid.n})`);
-        assert.equal(steps.grid.bottomRight, 'wizard-calendar', `the most recent bottom-right (${steps.grid.bottomRight})`);
-        assert.ok(steps.grid.sizes.every(d => d >= 56 && d <= 60), `56-60 px bubbles (${steps.grid.sizes})`);
-        assert.ok(steps.grid.glyphs.every(g => g >= 22 && g <= 30), `about 26 px icons (${steps.grid.glyphs})`);
-        assert.ok([...steps.grid.dx, ...steps.grid.dy].every(v => v >= 68 && v <= 72), `68-72 px apart (${steps.grid.dx} / ${steps.grid.dy})`);
-        if (c.width === 360) assert.ok(steps.grid.maxDist <= 250, `every bubble within 250 px of the tile at 360 px (${steps.grid.maxDist})`);
-        assert.ok(steps.grid.inScreen, 'on screen');
-        const target = await page.evaluate(() => { const b = [...document.querySelectorAll('#appsGrid .ap-bub')].find(x => x.dataset.apbub === 'wizard-music').querySelector('.ap-bi').getBoundingClientRect(); return { x: Math.round(b.left + b.width / 2), y: Math.round(b.top + b.height / 2) }; });
+        steps.gs = await state(page); await shot('hold');
+        assert.ok(steps.gs.panel && !steps.gs.grid, 'holding Apps opens the Apps menu, no bubbles');
+        const target = await page.evaluate(front => { const b = [...document.querySelectorAll('#appsPanel button[data-apopen]')].find(x => x.dataset.apopen !== front); if (!b) return null; const r = b.getBoundingClientRect(); return { id: b.dataset.apopen, x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }; }, steps.gs.front);
+        assert.ok(target, 'a row to slide onto');
         for (let k = 1; k <= 6; k++) { await nap(30); await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: tc.x + (target.x - tc.x) * k / 6, y: tc.y + (target.y - tc.y) * k / 6 }] }); }
-        await nap(200); steps.hot = await page.evaluate(() => document.querySelector('#appsGrid .ap-bub.hot')?.dataset.apbub || ''); await shot('grid-hot');
+        await nap(200); steps.hot = await page.evaluate(() => document.querySelector('#appsPanel button.hot')?.dataset.apopen || ''); await shot('hold-hot');
         await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await nap(1500);
-        steps.fromGrid = await state(page);
-        assert.equal(steps.hot, 'wizard-music', 'the bubble under the finger lights up');
-        assert.ok(!steps.fromGrid.grid, 'the bubbles go away'); assert.equal(steps.fromGrid.front, 'wizard-music', 'release opens it'); assert.ok(!steps.fromGrid.panel, 'and no panel');
-        // Release outside: nothing opens.
-        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [tc] }); await nap(500);
-        for (let k = 1; k <= 4; k++) { await nap(30); await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 40, y: tc.y - 40 * k }] }); }
+        steps.fromHold = await state(page);
+        assert.equal(steps.hot, target.id, 'the row under the finger lights up');
+        assert.ok(!steps.fromHold.panel, 'the menu goes away'); assert.equal(steps.fromHold.front, target.id, 'release opens it');
+        // Release on nothing: nothing opens.
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [tc] }); await nap(750);
+        for (let k = 1; k <= 4; k++) { await nap(30); await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: tc.x, y: tc.y - 2 * k }] }); }
         await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await nap(900);
-        steps.cancel = await state(page); assert.ok(!steps.cancel.grid && !steps.cancel.panel, 'released outside: closed'); assert.equal(steps.cancel.front, 'wizard-music', 'nothing opened');
+        steps.cancel = await state(page); assert.ok(!steps.cancel.grid && !steps.cancel.panel, 'released on nothing: closed'); assert.equal(steps.cancel.front, target.id, 'nothing opened');
         // 13) Apps in front: a bar swipe steps one recent app (left = older), stops at the ends; tile, gap and orb.
         steps.list = await page.evaluate(() => WizCore.appsPanel.stepList());
         const home = await center('.sec-tile[data-sec="home"]');

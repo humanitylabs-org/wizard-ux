@@ -177,20 +177,22 @@ const measure = page => page.evaluate(() => {
           await openPanel(); await pick('wizard-calendar'); steps.third = await state(page);
           steps.thirdFrames = Object.keys(await marks()).sort();
           assert.equal(steps.third.front, 'wizard-calendar'); assert.ok(!steps.thirdFrames.includes('/notes/'), `the oldest app closed (${steps.thirdFrames})`);
-          // 10) Messenger: tap opens it; a long-press pins another app; Reset brings Messenger back.
+          // 10) Messenger: tap opens it; a long-press opens the slot's app menu (wizard-ux issue 2232), a pick there pins
+          // that app; picking Messenger again brings the default back.
           await tap('slot'); steps.slot = await state(page); assert.equal(steps.slot.cur, 'slot'); assert.equal(steps.slot.front, 'messenger');
           assert.equal(steps.slot.orbNum, '', `no number on the orb in Messenger (${steps.slot.orbNum})`);
           const sp = await center('.sec-tile[data-sec="slot"]'); await touch([sp], 650); await nap(700);
-          steps.pin = await page.evaluate(() => ({ sheet: __wos.sheet, title: document.querySelector('#launcherBody .sec-pin h4')?.textContent, apps: [...document.querySelectorAll('#launcherBody [data-secpin]')].map(b => b.dataset.secpin), reset: document.querySelector('#launcherBody [data-secreset]')?.textContent }));
+          await page.click('#appsPanel [data-apall]'); await nap(400);
+          steps.pin = await page.evaluate(() => ({ open: WizCore.appsPanel.isOpen(), target: WizCore.appsPanel.target(), apps: [...document.querySelectorAll('#appsPanel [data-apopen]')].map(b => b.dataset.apopen) }));
           await shot('pin');
-          assert.equal(steps.pin.sheet, 'launcher'); assert.equal(steps.pin.title, 'Pin an app here'); assert.ok(steps.pin.apps.includes('wizard-podcasts')); assert.equal(steps.pin.reset, 'Reset to Messenger');
-          await page.click('#launcherBody [data-secpin="wizard-podcasts"]'); await nap(1300);
+          assert.ok(steps.pin.open, 'the slot\'s app menu'); assert.equal(steps.pin.target, 'slot'); assert.ok(steps.pin.apps.includes('wizard-podcasts') && steps.pin.apps.includes('messenger'), JSON.stringify(steps.pin));
+          await page.click('#appsPanel [data-apopen="wizard-podcasts"]'); await nap(1300);
           steps.pinned = await state(page); steps.pinStored = await page.evaluate(() => localStorage.getItem('wos.phone.slot.v1'));
           assert.equal(steps.pinned.tiles[2].label, 'Podcasts', 'the slot shows the pinned app'); assert.equal(steps.pinned.tiles[2].badge, '', 'no Messenger badge on a pinned app');
           assert.equal(steps.pinned.front, 'wizard-podcasts', 'the slot opens the pinned app'); assert.equal(steps.pinStored, 'wizard-podcasts');
           assert.ok(puts.some(b => b.phoneSlot === 'wizard-podcasts'), 'the pin is saved to the box (ui-preferences phoneSlot)');
           await shot('pinned');
-          await touch([sp], 650); await nap(700); await page.click('#launcherBody [data-secreset]'); await nap(1200);
+          await touch([sp], 650); await nap(700); await page.click('#appsPanel [data-apall]'); await nap(400); await page.click('#appsPanel [data-apopen="messenger"]'); await nap(1200);
           steps.reset = await state(page);
           assert.equal(steps.reset.tiles[2].label, 'Messenger'); assert.equal(steps.reset.tiles[2].badge, '3', 'Messenger badge back');
           assert.ok(puts.some(b => b.phoneSlot === ''), 'the reset is saved to the box');
