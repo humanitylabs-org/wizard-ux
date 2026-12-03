@@ -12,8 +12,10 @@ import java.util.List;
  * James's shell froze for touch while its script kept running (it polled the box the whole time), so the check after a
  * tap (does the page run one line of script?) passed and nothing recovered it. The app puts a small watcher into the
  * main page (SCRIPT, installed by the app, so it works whatever shell version the box serves) that keeps the page's
- * recent trusted pointer-downs and judges each tap the page received: it went somewhere if a click reached a visible
- * target or anything on the page really changed within half a second (a value written again the same is no change). After each tap the app hands it the taps it delivered
+ * recent trusted pointer-downs and judges each tap the page received: it went somewhere if anything on the page really
+ * changed within half a second (a value written again the same is no change), or the click landed on plain visible
+ * content (text, a background). A control, or a layer over the whole screen, that took the click and changed nothing
+ * went nowhere. After each tap the app hands it the taps it delivered
  * itself (ask) and reads back (Answer) how many the page never received (an app's own frame, which has its own
  * document, never counts) and how many in a row went nowhere. ReachPolicy.deafPage decides; what was under each tap,
  * at the centre and in focus goes with the hang report, as element names only (tag, id, two classes), never content.
@@ -51,6 +53,14 @@ function hidden(el) {
   }
   return false;
 }
+function control(el) {
+  return !!(el.closest && el.closest('a[href],button,input,select,textarea,label,summary,[role=button],[role=link],[role=tab],[role=menuitem],[role=switch],[role=checkbox],[role=option],[onclick],[tabindex],[contenteditable]'));
+}
+function layer(el) {
+  if (el === document.body || el === document.documentElement) return false;
+  var r = el.getBoundingClientRect();
+  return r.width * r.height >= innerWidth * innerHeight * 0.9;
+}
 addEventListener('pointerdown', function (e) {
   if (!e.isTrusted) return;
   var t = performance.now();
@@ -78,13 +88,16 @@ addEventListener('click', function (e) {
 function judge(c) {
   if (pend === c) pend = null;
   var under = document.elementFromPoint(c.x, c.y);
-  var ok = W.mut !== c.m || location.href !== c.href || (c.reached && c.target && !hidden(c.target))
-    || !!(under && under.closest && under.closest(':disabled'));
+  // Went somewhere: the page really changed, or the tap was on plain content (text, a background: nothing to do there).
+  // A control or a layer over the whole screen that took the click and changed nothing went nowhere.
+  var t = c.reached ? c.target : null;
+  var ok = W.mut !== c.m || location.href !== c.href || !!(under && under.closest && under.closest(':disabled'))
+    || !!(t && !hidden(t) && !control(t) && !layer(t));
   if (ok) { W.streak = 0; W.dead = []; return; }
   var now = performance.now();
   if (!W.streak || now - W.first > 20000) { W.streak = 0; W.dead = []; W.first = now; }
   W.streak++;
-  W.dead.push(d(under) + (c.target ? ' click ' + d(c.target) + (c.reached ? ' hidden' : ' stopped') : ' no-click'));
+  W.dead.push(d(under) + (c.target ? ' click ' + d(c.target) + (c.reached ? ' nothing changed' : ' stopped') : ' no-click'));
   if (W.dead.length > 6) W.dead.shift();
 }
 W.state = function (pts) {
