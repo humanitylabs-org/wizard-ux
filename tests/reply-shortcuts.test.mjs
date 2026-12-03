@@ -1,10 +1,10 @@
-// Reply shortcuts in the text selection menu (wizard-ux issue 2186, switch wizard/reply-shortcuts, off by default).
+// Reply shortcuts in the text selection menu (wizard-ux issue 2186, on for everyone; its switch was removed).
 // The owner's list is kept on the box (ui-preferences replyShortcuts) and every edit in Settings › Text selection menu is
 // one item operation after a seed (the defaults are stored only when the box holds no list yet), so a phone that never
 // pulled and a computer editing at the same moment never erase each other's edits (AGENTS.md "Synced across devices").
 // Here the real core/sel-menu.js Settings code runs on two devices, each with the real live.js preferences code and its
 // own localStorage, against one fake box, with and without the Agent Service's PATCH. The browser proof (two rows, the
-// 360 px fit, quoting with Undo, nothing sent, Save, a second device, main and routed threads, switch off) is
+// 360 px fit, quoting with Undo, nothing sent, Save, a second device, main and routed threads) is
 // tests/qa-reply-shortcuts.cjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -15,14 +15,20 @@ import { stale, simultaneous, sharedBox, liveDevice, tick } from './two-devices.
 const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const ID = 'wizard/reply-shortcuts', CHIPS = 'wos.selmenu.chips.v1';
 
-// static-rule: the switch's catalog, help and manifest entries (an inventory, not a feature)
-test('its own switch: listed, off by default, in no bundle, linked to the issue', () => {
-  const m = JSON.parse(read('web/tweaks/wizard/reply-shortcuts/manifest.json')), cat = JSON.parse(read('web/tweaks/catalog.json'));
-  assert.equal(m.id, ID); assert.equal(m.area, 'chats'); assert.deepEqual(m.issues, ['humanitylabs-org/wizard-ux#2186']);
-  assert.ok(cat.tweaks.includes(ID));
-  assert.ok(!cat.defaults.includes(ID) && !cat.promotedDefaults.includes(ID), 'off by default');
-  for (const [b, members] of Object.entries(cat.bundles || {})) assert.ok(b !== ID && !members.includes(ID), `not part of the ${b} bundle`);
-  assert.ok(JSON.stringify(JSON.parse(read('skill/help.json'))).includes(`"${ID}"`), 'the help skill knows where it is');
+test('no switch left: a saved on/off for it is cleared from the device and it is never offered or loaded', async () => {
+  const storage = new Map([['wos.skin', 'obsidian'], ['wos.channel.v1', 'latest'],
+    ['wos.skin-tweaks.v1', JSON.stringify({ version: 1, off: {}, preset: 'none', mix: { [ID]: true, 'miguel/send-and-go': true }, defaultsMigrated: true, machinesHomeMoved: true, miguelLayoutMoved: true })]]);
+  let active = [];
+  const window = { WosSkin: { current: 'obsidian', families: [], familyOf: () => 'mizel' }, WosSkinHost: { personalState: { ready: false }, get tweakState() { return active; }, loadTweaks: async ids => { active = ids; } },
+    addEventListener() {}, dispatchEvent() {} };
+  vm.runInNewContext(read('web/core/experience.js'), { window, setTimeout, document: { baseURI: 'https://wizard.test/wizard-os-home/', addEventListener() {} }, Event, URL, AbortSignal, CustomEvent: class { constructor(t, o) { this.type = t; this.detail = o?.detail; } },
+    localStorage: { getItem: k => storage.get(k), setItem: (k, v) => storage.set(k, v) },
+    fetch: async url => ({ ok: true, json: async () => JSON.parse(read('web/' + url.pathname.split('/wizard-os-home/')[1])) }) });
+  await window.WosExperience.refresh();
+  const now = JSON.parse(storage.get('wos.skin-tweaks.v1'));
+  assert.equal(Object.hasOwn(now.mix, ID), false); assert.equal(now.mix['miguel/send-and-go'], true, 'other choices kept');
+  assert.ok(!active.includes(ID));
+  assert.ok(!window.WosExperience.state.tweaks.some(t => t.id === ID), 'not offered as a switch');
 });
 
 // A fake element: closest(sel) answers for the attributes it carries ([data-x] or [data-x="v"]), like a Settings button.
@@ -35,9 +41,9 @@ function el(attrs, { form = null } = {}) {
 const formOf = (label, text) => ({ querySelector: s => s === '[data-chiplabel]' ? { value: label, focus() {} } : s === '[data-chiptext]' ? { value: text, focus() {} } : null });
 
 // The real sel-menu.js on one device: its Settings act() writes through that device's live.js (WizLive.prefOps).
-function menuOn(dev, { on = true } = {}) {
+function menuOn(dev, { tweaks = '' } = {}) {
   const listeners = {};
-  const document = { readyState: 'complete', documentElement: { dataset: { tweaks: on ? ID : '' } }, addEventListener: (t, f) => { listeners[t] = f; }, querySelector: () => null, getElementById: () => null };
+  const document = { readyState: 'complete', documentElement: { dataset: { tweaks } }, addEventListener: (t, f) => { listeners[t] = f; }, querySelector: () => null, getElementById: () => null };
   const window = { addEventListener() {}, WizLive: { prefOps: dev.prefOps, putPrefs: dev.putPrefs }, getSelection: () => null };
   const ctx = { window, document, localStorage: dev.ctx.localStorage, location: { origin: 'https://box.test', pathname: '/wizard-os-home/', href: 'https://box.test/wizard-os-home/' },
     CSS: { escape: s => s }, setTimeout: () => 0, clearTimeout() {}, requestAnimationFrame() {}, console, Promise, JSON, Date, Math, Map, Set, URL };
@@ -104,12 +110,48 @@ test('a list never edited is not stored; the shell shows the defaults with their
   assert.equal(box.state.replyShortcuts, undefined);
 });
 
-test('the Save choice is a box preference; with the switch off Settings and the menu are as before', async () => {
+test('the Save choice is a box preference; Settings and the menu offer shortcuts and Save for everyone', async () => {
   const box = sharedBox({}), dev = liveDevice(box); await tick();
-  menuOn(dev).act(el({ 'data-savepick': 'notes' })); await dev.prefOps([]); await tick();
+  const S = menuOn(dev);
+  S.act(el({ 'data-savepick': 'notes' })); await dev.prefOps([]); await tick();
   assert.equal(box.state.saveTo, 'notes');
-  const off = menuOn(dev, { on: false });
-  assert.ok(!off.html().includes('data-selchips') && !off.html().includes('data-smset="save"'), 'no shortcuts, no Save row');
-  assert.deepEqual(J(off.enabled()), ['copy', 'share', 'quote', 'lookup', 'search', 'all'], 'the same tools as before');
-  assert.equal(off.act(el({ 'data-chipdel': 'expand' })), false, 'shortcut edits do nothing while off');
+  const h = S.html();
+  assert.ok(h.includes('data-selchips') && h.includes('data-selsave') && h.includes('data-smset="save"'), 'shortcuts, Save-to and the Save row in Settings');
+  assert.deepEqual(J(S.enabled()), ['copy', 'share', 'save', 'quote', 'lookup', 'search', 'all'], 'Save is a tool right after Share');
+  // A device that still carries the old switch in data-tweaks behaves the same.
+  assert.deepEqual(J(menuOn(dev, { tweaks: ID }).enabled()), J(S.enabled()));
+  // A list saved on a device that never offered Save (switch off then) gets Save on, its own choices kept.
+  dev.ctx.localStorage.setItem('wos.selmenu', JSON.stringify(['copy', 'quote']));
+  dev.ctx.localStorage.setItem('wos.selmenu.known', JSON.stringify(['copy', 'share', 'quote', 'lookup', 'search', 'all']));
+  assert.deepEqual(J(menuOn(dev).enabled()), ['copy', 'save', 'quote']);
+});
+
+test('Save on a cold start: an empty app list is not cached, and the apps arriving asks them at once', async () => {
+  const store = new Map(), listeners = {}, asked = [];
+  let apps = [];
+  const window = { addEventListener: (t, f) => { (listeners[t] ||= []).push(f); }, getSelection: () => null,
+    WizCore: { apps: () => ({ APPS: apps }) },
+    fetch: async url => { asked.push(url); return { ok: true, headers: { get: () => 'application/json' }, json: async () => ({ schema: 'wizard.saved-text/1', name: 'Notes' }) }; } };
+  window.window = window;
+  const ctx = { window, document: { readyState: 'complete', documentElement: { dataset: {} }, addEventListener() {}, querySelector: () => null, getElementById: () => null },
+    localStorage: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) },
+    location: { origin: 'https://box.test', pathname: '/wizard-os-home/', href: 'https://box.test/wizard-os-home/' },
+    CSS: { escape: s => s }, setTimeout: () => 0, clearTimeout() {}, requestAnimationFrame() {}, AbortController, console, Promise, JSON, Date, Math, Map, Set, URL };
+  vm.createContext(ctx); vm.runInContext(read('web/core/sel-menu.js'), ctx);
+  const M = window.WosSelMenu;
+  assert.deepEqual(J(await M.findSavers()), []);
+  assert.equal(store.has('wos.selmenu.savers.v1'), false, 'nothing cached while the app list is still empty');
+  // Real app addresses start with /wizard- (Notes is /wizard-notes/); the box's own /wizard/ routes are never asked.
+  apps = [{ id: 'wizard-notes', name: 'Notes', source: 'apps.json', url: '/wizard-notes/' }, { id: 'own-view', name: 'Own', source: 'apps.json', url: '/wizard/views/own-view/' }];
+  for (const f of listeners['wizard:apps'] || []) f();
+  await tick(); await tick();
+  assert.deepEqual(asked, ['/wizard-notes/api/saved-text']);
+  assert.deepEqual(J(M.saveTarget()), { id: 'wizard-notes', name: 'Notes', base: '/wizard-notes/' });
+  // A stale cached registry (only Notes) was scanned first; the fresh one adds MindFeed: it is asked at once, not in 6 hours.
+  apps = [...apps, { id: 'mindfeed', name: 'MindFeed', source: 'apps.json', url: '/mindfeed/' }];
+  for (const f of listeners['wizard:apps'] || []) f();
+  await tick(); await tick();
+  assert.deepEqual(asked, ['/wizard-notes/api/saved-text', '/wizard-notes/api/saved-text', '/mindfeed/api/saved-text']);
+  assert.deepEqual(J(await M.findSavers()).map(x => x.id), ['wizard-notes', 'mindfeed']);
+  assert.equal(asked.length, 3, 'nothing new installed: the cached answer stands');
 });

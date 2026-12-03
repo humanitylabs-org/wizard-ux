@@ -1,6 +1,6 @@
 # Saved text (`wizard.saved-text/1`)
 
-The text selection menu's **Save** (wizard-ux issue 2186, switch `wizard/reply-shortcuts`) sends the exact words a
+The text selection menu's **Save** (wizard-ux issue 2186, on for everyone) sends the exact words a
 person selected in a chat, never reworded, to an installed app of their choice. Any Wizard app can take them by
 answering two calls under its own address (the same place as its `api/switches`):
 

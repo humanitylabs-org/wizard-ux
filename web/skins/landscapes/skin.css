@@ -1023,3 +1023,7 @@ html[data-skin^="landscapes"]:not([data-shell="desktop"]) .ch-compose .ch-field.
 html[data-skin^="landscapes"] .ch-compose .ch-field.lab-row:focus-within { border-color: rgba(255, 255, 255, .5); }
 html[data-skin="landscapes-light"]:is([data-shell="desktop"], :not([data-shell="desktop"])) .ch-compose .ch-field.lab-row { background: rgba(255, 255, 255, .6); border-color: rgba(0, 0, 0, .14); }
 html[data-skin="landscapes-light"]:is([data-shell="desktop"], :not([data-shell="desktop"])) .ch-compose .ch-field.lab-row:focus-within { border-color: rgba(0, 0, 0, .4); }
+/* Text selection menu, two rows (wizard-ux issue 2186): fully opaque, no glass. */
+html[data-skin^="landscapes"]:root .selmenu.two { background: rgb(16, 18, 22); -webkit-backdrop-filter: none; backdrop-filter: none; }
+html[data-skin="landscapes-light"]:root .selmenu.two { background: rgb(250, 250, 252); }
+html[data-skin="landscapes-light"]:root .selmenu.two .sm-chips .sm-pill { color: #111216; }

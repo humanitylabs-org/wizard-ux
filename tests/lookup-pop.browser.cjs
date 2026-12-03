@@ -67,9 +67,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const cleanup = async () => { await page.evaluate(() => { WosLookup.close(); WosLookup.clearCache(); getSelection().removeAllRanges(); }); await sleep(250); };
     const tap = async (x, y) => { if (W < 700) await page.touchscreen.tap(x, y); else await page.mouse.click(x, y); };
 
-    // 1. The menu: Copy · Share · Quote · Look up · Select all
+    // 1. The menu: Copy · Share · Look up · Select all, and Quote first in the reply shortcuts row under them (issue 2186)
     await select('m1', "Plato's Timaeus");
-    assert.deepEqual(await menu(), ['copy', 'share', 'quote', 'lookup', 'all'], 'menu order');
+    assert.deepEqual(await menu(), ['copy', 'share', 'lookup', 'all', 'quote'], 'menu order');
 
     // 2. Same task as the tap, loading state, backend held for 5 s; selection stays alive under it
     mode = 'slow5'; calls = []; closed = 0;
