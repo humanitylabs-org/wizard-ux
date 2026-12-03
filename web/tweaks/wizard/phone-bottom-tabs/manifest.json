@@ -8,7 +8,6 @@
     "layout"
   ],
   "area": "phone",
-  "choice": "ai-chats-tabs",
   "issues": [
     "humanitylabs-org/wizard-ux#2220",
     "humanitylabs-org/wizard-ux#2247",

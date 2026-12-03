@@ -176,7 +176,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Agent does Google setup**: You sign in on your phone.
 - **AI and Humans bar**: Phone: no titles.
 - **AI chats**: A one-row Chats header.
-- **AI chats pill bar**: Phone, desktop AI apps.
 - **Alerts as equal cards**: One open at a time; Done opens the next.
 - **App cards and widgets on Home**: Pin any app's card or widgets to Home.
 - **App rail on the left**: Desktop: app rail.
@@ -236,6 +235,7 @@ Switches that are ordinary settings or views, not tester switches:
 - **Open the holding app**: Update banner opens it. Where: Settings › Try new features › Open the holding app.
 
 No longer switches (owners and old chats may still name them):
+- **AI chats pill bar**: on for everyone: Inbox · Sent · Archived at the bottom by the +.
 - **App Store as a panel**: on for everyone.
 - **Links in Apps**: on for everyone: a phone chat link opens in Apps; Back returns to the chat.
 - **Reply shortcuts**: on for everyone.

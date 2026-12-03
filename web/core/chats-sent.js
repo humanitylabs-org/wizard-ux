@@ -7,7 +7,8 @@ window.WizCore.chatsParts = window.WizCore.chatsParts || {};
  * pill flush with its left edge (Telegram's look), over a short fade of the list it sits on. One component for the phone
  * and the desktop lists (AI chats' Inbox · Sent · Archived today). html({ items: [[key, label]], cur, label, key }) is its
  * markup; each pill is a data-chpill tab, so a list's own click handler and its swipe (core/thread-swipe-back.js) read it.
- * The look lives with its switch (tweaks/wizard/ai-chats-pill-bar/tweak.css). */
+ * On for everyone (its switch wizard/ai-chats-pill-bar went); the look is in core/phone-sections.css and, for the
+ * desktop's AI apps view, layouts/ai-apps/desktop.css. */
 window.WizCore.pillBar = window.WizCore.pillBar || (() => {
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   function html({ items = [], cur = '', label = '', key = 'pdock' } = {}) {
@@ -168,9 +169,9 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
   // no title bar (app-sections.js), so its header is this one row too, made to fit one line (topTabs.fit).
   topTabs.phone = () => window.WizCore.rowFit.on();
   // Chat tabs at the bottom (wizard-ux issue 2270, switch wizard/phone-bottom-tabs, the phone only) draws it too: its row
-  // at the bottom is laid out like Human chats' (Messenger turns its own one row on with the same switch). Not under the
-  // AI chats pill bar, which keeps its own tabs (wizard-ux issue 2235) and the menu at the top.
-  topTabs.ai = () => { try { const t = (document.documentElement.dataset.tweaks || '').split(' '); return t.includes(AI_CHATS) || t.includes(TWIN_CHATS) || topTabs.phone() || (!!topTabs.bottomOn?.() && !topTabs.pillOn?.()); } catch (_) { return false; } };
+  // at the bottom is laid out like Human chats' (Messenger turns its own one row on with the same switch). Not on the
+  // phone any more: the AI chats pill bar (wizard-ux issue 2235, on for everyone) keeps its own tabs and the menu at the top.
+  topTabs.ai = () => { try { const t = (document.documentElement.dataset.tweaks || '').split(' '); return t.includes(AI_CHATS) || t.includes(TWIN_CHATS) || topTabs.phone(); } catch (_) { return false; } };
   /* Twin chats (wizard-ux issue 2160; Miguel: "get rid of the X ... there should not be a thing that says messenger and
    * then under that human chats ... It should look like twins"). On, AI chats and Messenger's list read as twins: each
    * window's bar is its one title (AI chats, Human chats) in the same place and style, the phone's bar has no X, and one
@@ -220,19 +221,19 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
     const h = Math.max(0, Math.round(list.getBoundingClientRect().bottom - menu.getBoundingClientRect().top));
     if (list.style.getPropertyValue('--ch-menu-bottom-h') !== h + 'px') list.style.setProperty('--ch-menu-bottom-h', h + 'px');
   };
-  /* AI chats pill bar (wizard-ux issue 2235, switch wizard/ai-chats-pill-bar, off by default; the phone only; James, 1 Dec
+  /* AI chats pill bar (wizard-ux issue 2235, on for everyone since its switch wizard/ai-chats-pill-bar went; James, 1 Dec
    * 2026: switching Inbox and Sent "must be reachable with the thumb of the hand holding the phone ... if there's no
-   * visible tabs, then the swipe gesture exists but isn't intuitive"). On, the main agent's Inbox, Sent and Archived draw
+   * visible tabs, then the swipe gesture exists but isn't intuitive"). The main agent's Inbox, Sent and Archived draw
    * one floating bar of three plain words at the bottom left, on the new-chat button's row (core/chats-listpaint.js), in
    * one opaque rounded container; a tap is the switcher's own step (sentClick [data-chpill] -> csGo), a sideways swipe on
    * the list steps along the same three (core/thread-swipe-back.js reads the bar). The title names the list without its
-   * ▾, Working chats wait in Sent (Working, then Done). Off, a routed agent's list: nothing.
+   * ▾, Working chats wait in Sent (Working, then Done). A routed agent's list: nothing.
    * The desktop too (James, 1 Dec 2026: "on desktop also, these categories are hidden and require an extra tap and they
    * should just be prominently displayed"): the AI apps view's chats pane draws the same bar at its foot, beside the
    * sidebar's own + (core/chats-listpaint.js `pane`, layouts/ai-apps/desktop.js). The Desks view keeps today's list. */
-  const PILL_BAR = 'wizard/ai-chats-pill-bar', PILLS = [['inbox', 'Inbox'], ['sent', 'Sent'], ['archived', 'Archived']];
-  topTabs.pillOn = () => { try { const r = document.documentElement; return (r.dataset.shell !== 'desktop' || r.dataset.layout === 'ai-apps') && (r.dataset.tweaks || '').split(' ').includes(PILL_BAR); } catch (_) { return false; } };
-  // The bar for `view` ('inbox' | 'sent' | 'archived'), or '' (switch off, the Desks view, another view).
+  const PILLS = [['inbox', 'Inbox'], ['sent', 'Sent'], ['archived', 'Archived']];
+  topTabs.pillOn = () => { try { const r = document.documentElement; return r.dataset.shell !== 'desktop' || r.dataset.layout === 'ai-apps'; } catch (_) { return false; } };
+  // The bar for `view` ('inbox' | 'sent' | 'archived'), or '' (the Desks view, another view).
   topTabs.pills = function (view) {
     if (!topTabs.pillOn()) return '';
     return window.WizCore.pillBar.html({ items: PILLS, cur: view, label: 'AI chats lists' });
@@ -300,7 +301,7 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
   const SMART_SWITCH = 'wizard/smart-inbox', WORK_IN_SENT = 'wizard/working-in-sent';
   // (the AI chats pill bar, wizard-ux issue 2235, has Working as a section of Sent too: "within Sent, either the agent
   // is working on it or it's processed")
-  function workInSentOn() { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(WORK_IN_SENT) || topTabs.pillOn(); } catch (_) { return false; } }
+  function workInSentOn() { try { return topTabs.pillOn() || (document.documentElement.dataset.tweaks || '').split(' ').includes(WORK_IN_SENT); } catch (_) { return false; } }
   function smartOn() { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(SMART_SWITCH); } catch (_) { return false; } }
   // The send's state in plain words, without "in Inbox": a row here is not in Inbox.
   const ST_STATE = { routing: 'Working', running: 'Working', done: 'Done', needs_you: 'Needs you', failed: 'Failed' };

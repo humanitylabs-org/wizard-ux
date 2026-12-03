@@ -16,7 +16,8 @@ function part({ tweaks = '', ready = 4, side = false } = {}) {
   const agentOf = { 'host-ops': 'host-profile', box: 'container', locked: 'restricted' };
   const state = { ok: true, gone: false, rows: [], next: null };
   const LIVE = { sentLog: { state: () => state, fresh() {}, read: async () => state }, onChange() {}, session: () => null, sessionsFor: () => [], cardAt: () => '' };
-  const ctx = { document: { documentElement: { dataset: { tweaks } } }, window: { WizCore: { activityReady: () => ready }, addEventListener() {} }, localStorage: { setItem() {} }, console };
+  // (the Classic desktop: on the phone and in AI apps the AI chats pill bar holds the tabs, wizard-ux issue 2235)
+  const ctx = { document: { documentElement: { dataset: { tweaks, shell: 'desktop' } } }, window: { WizCore: { activityReady: () => ready }, addEventListener() {} }, localStorage: { setItem() {} }, console };
   ctx.window.window = ctx.window;
   vm.createContext(ctx);
   vm.runInContext(readFileSync(new URL('../web/core/chats-list-model.js', import.meta.url), 'utf8'), ctx);

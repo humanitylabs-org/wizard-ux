@@ -165,3 +165,58 @@ html:root:not([data-shell="desktop"]) .ap-panel[data-ptr]::after {
   left: calc(var(--menu-ptr-x, 50%) - 6px); width: 12px; height: 7px; margin-top: -1px;
   background-color: var(--bg); background-image: linear-gradient(var(--wz-panel, var(--wz-base, var(--bg))), var(--wz-panel, var(--wz-base, var(--bg))));
 }
+
+/* AI chats pill bar (wizard-ux issue 2235, James, 1 Dec 2026). The phone.
+ * 1. Inbox · Sent · Archived float at the bottom, right-aligned beside the new-chat button and on its row (vertically
+ *    centred on it: the button is 54 px at 16 px from the edges, the bar 36 px, so 9 px higher than its bottom, and 8 px
+ *    left of it), in ONE rounded container: plain words, no icons. The selected pill fills the container's height and
+ *    its left edge is the container's when it is the first (Telegram's look). Slim and quiet (James at show-and-tell,
+ *    2 Dec 2026: "a bit more sleek and minimal and moved over to the right more"): 36 px, 13 px words, no outline, the
+ *    selected pill a light tint of the text colour.
+ * 2. The bar is fully opaque (standing rule, 28 Oct 2026: a floating panel with text never shows content through it):
+ *    an opaque base under the skin's raised surface. The list fades out behind and below it (.ch-pdock's scrim), so
+ *    the rows visibly carry on underneath without showing through the words.
+ * 3. Appearance v1 tokens only, with a dark standalone fallback; a skin change repaints it live.
+ * 4. No agent title bar above the list (same day: "get rid of this ... extra title bar at the top. Saying inbox or sent
+ *    at the top I think is clear enough"): the Chats window's bar goes while it shows a list with the pill bar; an open
+ *    chat keeps it.
+ * On for everyone since its switch wizard/ai-chats-pill-bar went (James, show-and-tell, 2 Dec 2026). The desktop's AI
+ * apps half is in layouts/ai-apps/desktop.css.
+ */
+html:root:not([data-shell="desktop"]) .ch-list.ch-pills > .ch-pdock {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 4; height: 96px; pointer-events: none;
+  background: linear-gradient(to bottom, transparent 0, color-mix(in srgb, var(--wz-panel, var(--wz-base, black)) 82%, transparent) 46%, var(--wz-panel, var(--wz-base, black)) 78%);
+}
+html:root:not([data-shell="desktop"]) .ch-list.ch-pills > .ch-pdock > .ch-pbar {
+  position: absolute; left: auto; right: 78px; bottom: 25px; display: flex; align-items: stretch; height: 36px; max-width: calc(100% - 94px);
+  box-sizing: border-box; margin: 0; padding: 0; border-radius: 18px; overflow: hidden; pointer-events: auto;
+  background-color: var(--wz-base, black);
+  background-image: linear-gradient(var(--wz-surface-raised, var(--wz-panel, color-mix(in srgb, white 9%, black))), var(--wz-surface-raised, var(--wz-panel, color-mix(in srgb, white 9%, black))));
+  box-shadow: 0 4px 14px color-mix(in srgb, black 24%, transparent);
+}
+html:root:not([data-shell="desktop"]) .ch-pbar > .ch-ppill {
+  flex: 0 1 auto; min-width: 0; height: 36px; min-height: 0; margin: 0; padding: 0 13px; border: 0; border-radius: 18px;
+  background: none; color: var(--wz-text-secondary, color-mix(in srgb, white 66%, black)); font: 500 .8125rem/1 var(--wz-font-ui, inherit); letter-spacing: 0;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; -webkit-tap-highlight-color: transparent;
+  transition: background-color .16s ease-out, color .16s ease-out;
+}
+html:root:not([data-shell="desktop"]) .ch-pbar > .ch-ppill.on {
+  color: var(--wz-text, white); font-weight: 600;
+  background-color: color-mix(in srgb, var(--wz-text, white) 12%, var(--wz-surface-raised, var(--wz-panel, color-mix(in srgb, white 9%, black))));
+}
+html:root:not([data-shell="desktop"]) .ch-pbar > .ch-ppill:focus-visible { outline: 2px solid var(--wz-accent, color-mix(in srgb, white 60%, blueviolet)); outline-offset: -2px; }
+@media (prefers-reduced-motion: reduce) { html:root .ch-pbar > .ch-ppill { transition: none; } }
+/* No window bar over the list: the list's own header (Inbox · Sent · Archived, search, filter) is the only header. */
+html:root:not([data-shell="desktop"]) .win.app-chats:has(> .wbody .ch-list.ch-pills > .ch-pdock) > .wbar { display: none; }
+/* The list scrolls its last row clear of the bar; a not-sent pill sits above it. */
+html:root:not([data-shell="desktop"]) .ch-list.ch-pills > .ch-scroll { padding-bottom: 96px; }
+html:root:not([data-shell="desktop"]) .ch-list.ch-pills > .ch-pill { bottom: 80px; left: 16px; transform: none; }
+/* The corner-orb layout (Chats full screen) lifts the new-chat button and moves it to right: corner-r - 5 px: the bar
+ * follows it, 8 px left of its 54 px. */
+html:root:not([data-shell="desktop"]) .device.orb-corner .win.full .ch-list.ch-pills > .ch-pdock { height: calc(var(--safe-b, 0px) + var(--corner-b) + var(--corner-orb) + 94px); }
+html:root:not([data-shell="desktop"]) .device.orb-corner .win.full .ch-list.ch-pills > .ch-pdock > .ch-pbar { bottom: calc(var(--safe-b, 0px) + var(--corner-b) + var(--corner-orb) + 23px); right: calc(var(--corner-r) + 57px); }
+html:root:not([data-shell="desktop"]) .device.orb-corner .win.full .ch-list.ch-pills > .ch-scroll { padding-bottom: calc(var(--corner-b) + var(--corner-orb) + 104px); }
+/* With wizard/ai-chats too: its top row keeps Catch me up, search and filter (no tabs: they are in the bar). */
+html:root:not([data-shell="desktop"]) .ch-list > .ch-aic-notabs .ch-aic-cu { margin-left: 4px; margin-right: auto; }
+html:root:not([data-shell="desktop"]) .ch-list > .ch-aic-notabs > [data-chtbsearch] { margin-left: auto; }
+html:root:not([data-shell="desktop"]) .ch-list > .ch-aic-notabs:not(:has(> :not([hidden]))) { display: none; }
