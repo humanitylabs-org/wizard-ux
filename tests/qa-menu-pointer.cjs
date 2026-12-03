@@ -1,7 +1,7 @@
 'use strict';
 // Menu points at its slot (wizard-ux issue 2272; on for everyone since the switch wizard/menu-pointer went), in a real
 // browser on a disposable synthetic box (the fixture of tests/qa-slot-menus.cjs: every write is refused or answered).
-// Phone with touch, the slot menus on (wizard/slot-menus). For each skin, each of the three slot menus (AI chats, the
+// Phone with touch (the slot menus are on for everyone since wizard-ux issue 2232). For each skin, each of the three slot menus (AI chats, the
 // Messenger slot, Apps), tap and long press, the issue's asks:
 // 1. a ~12 px triangle on the menu's bottom edge, centred (within 1 px) on the icon of the slot that opened it, in the
 //    panel's own fill: the pixels on the panel's bottom border under it and at its tip are the panel's fill (no seam),
@@ -19,7 +19,6 @@ const fs = require('node:fs'), path = require('node:path');
 const repo = path.resolve(__dirname, '..'), origin = 'https://menu-pointer-2272.test', prefix = '/wizard-os-home/';
 const WEB = process.env.QA_WEB || path.join(repo, 'web'), BASE = process.env.QA_BASE || '', out = process.env.QA_OUT || path.join(repo, 'menu-pointer-evidence');
 const SKINS = (process.env.QA_SKINS || 'nebula,grove').split(','), WIDTH = +(process.env.QA_WIDTH || 390), BROKEN = process.env.QA_EXPECT === 'broken';
-const MENUS = 'wizard/slot-menus';
 fs.mkdirSync(out, { recursive: true });
 const nap = ms => new Promise(r => setTimeout(r, ms));
 const APPS = [['messenger', 'Messenger'], ['calendar', 'Calendar'], ['notes', 'Notes'], ['music', 'Music']];
@@ -36,7 +35,7 @@ async function run(browser, skin, web, SWITCH) {
   let page;
   try {
     await context.routeWebSocket('**/*', w => w.close());
-    const mix = { [MENUS]: true };
+    const mix = {};
     await context.addInitScript(({ mix, skin, apps }) => {
       if (window !== top) return;
       if (sessionStorage.getItem('qaBoot')) return; sessionStorage.setItem('qaBoot', '1');

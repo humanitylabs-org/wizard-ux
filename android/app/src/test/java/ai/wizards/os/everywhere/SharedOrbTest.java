@@ -22,7 +22,7 @@ public class SharedOrbTest {
     @Test public void androidOrbIsTheAppOrb() throws Exception {
         File r = repo();
         if (r == null) return; // only the android/ dir was shipped to the builder: nothing to compare against
-        for (String f : new String[]{"orb.js", "robert-thread-orb.png", "robert-listening-galaxy.png"}) {
+        for (String f : new String[]{"orb.js", "orb-still.png", "orb-still-wide.png", "robert-listening-galaxy.png"}) {
             byte[] web = Files.readAllBytes(new File(r, "web/" + f).toPath());
             byte[] apk = Files.readAllBytes(new File(r, "android/app/src/main/assets/assist/" + f).toPath());
             assertArrayEquals(f + " differs between web/ and the Android assets; copy web/" + f + " over", web, apk);

@@ -11,7 +11,7 @@
 //   title and the word at its right; 4. the slim rows' tag-to-title gap is at least 2 px tighter, nothing clipped;
 //   5. Back from the tag goes to Inbox and Wizard stays open; an agent's list from the menu is still that agent's feed.
 //   A live skin change keeps it right. Shots and report.json go to QA_OUT. QA_ALSO=a,b turns other switches on from the
-//   start (e.g. wizard/slot-menus, the one bar menu of wizard-ux#2232, whose tags lead here too).
+//   start.
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
 const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
@@ -64,7 +64,7 @@ const report = { origin, web, viewport: [VW, VH], cases: [] };
       const context = await browser.newContext({ viewport: { width: VW, height: VH }, isMobile: true, hasTouch: true, serviceWorkers: 'block', userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' });
       try {
         await context.routeWebSocket('**/*', w => w.close());
-        const mix = Object.fromEntries((process.env.QA_ALSO || '').split(',').filter(Boolean).map(id => [id, true])); // other switches on too (QA_ALSO=wizard/slot-menus)
+        const mix = Object.fromEntries((process.env.QA_ALSO || '').split(',').filter(Boolean).map(id => [id, true])); // other switches on too (QA_ALSO=<id>,<id>)
         await context.addInitScript(({ skin, mix }) => {
           if (window !== top) return;
           if (sessionStorage.getItem('qaBoot')) return; sessionStorage.setItem('qaBoot', '1');
