@@ -57,7 +57,8 @@
     "wizard/app-header",
     "wizard/image-zoom",
     "wizard/full-screen-restyle",
-    "wizard/phone-bar-big"
+    "wizard/phone-bar-big",
+    "wizard/agent-build-previews"
   ],
   "defaults": [
     "wizard/update-hold-open"
