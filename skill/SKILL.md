@@ -230,7 +230,7 @@ Switches that are ordinary settings or views, not tester switches:
 - **Open the holding app**: Update banner opens it. Where: Settings › Try new features › Open the holding app.
 
 No longer switches (owners and old chats may still name them):
-- **Orb in every app**: on for everyone: the orb in an app talks to that app.
+- **Orb in every app**: on for everyone.
 - **Pinned apps menu**: on for everyone: Pinned, View all apps, Get.
 - **App rail on the left**: on for everyone: desktop apps column on the left, hover for names.
 - **AI chats pill bar**: on for everyone: Inbox · Sent · Archived at the bottom by the +.
