@@ -125,7 +125,7 @@ Devices: `WizPhoneConnect`, #677 + #648, shared kit. Setup/Mac reuse; +16px tint
 
 ServerSwitchGuard (Android Wizard switch): names the unfinished work; finished kept meetings never block.
 
-Plumbing file notes (moved from COMPONENTS.md): `WosShareSheet` (`share-sheet.js`), `WosBell` (`notif-bell.js`), `WosLazyFrames` (`lazy-frames.js`: the switch wizard/lazy-desk-frames, shared by app-windows.js and desktop/desktop.js). `WosMedia` lives in `media-watch.js`; `WizWorkspaces` (`workspaces.js`) is the saved Wizards switcher. `WizBrowserBoundary` (`browser-boundary.js`, shell) and `WizBoundaryClient` (`browser-boundary-client.js`, app side) are the browser owner boundary's sandboxed-frame channel (wizard-os#133, [doc](browser-boundary.md)).
+Plumbing file notes (moved from COMPONENTS.md): `WosShareSheet` (`share-sheet.js`), `WosBell` (`notif-bell.js`), `WosLazyFrames` (`lazy-frames.js`: lazy app frames, wizard-ux issue 2099, shared by app-windows.js and desktop/desktop.js). `WosMedia` lives in `media-watch.js`; `WizWorkspaces` (`workspaces.js`) is the saved Wizards switcher. `WizBrowserBoundary` (`browser-boundary.js`, shell) and `WizBoundaryClient` (`browser-boundary-client.js`, app side) are the browser owner boundary's sandboxed-frame channel (wizard-os#133, [doc](browser-boundary.md)).
 
 Thread tracker (moved from COMPONENTS.md): stopped dots/rows via list model+repaint; green dwell/send-pinned versions; amber manual; Dismiss/Seen never archive.
 

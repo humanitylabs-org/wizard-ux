@@ -2,7 +2,7 @@
 // must not load every app at once. Only the desk in view, plus the last desks used on this device, get their app's
 // page on open; any other desk's app loads the first time that desk comes into view, and stays loaded after.
 // Runs the real phone part (web/app-windows.js) and the real desktop mountWin/wake code on the small DOM.
-// Behind the switch wizard/lazy-desk-frames (wizard-ux issue 2099), off by default: off, every app loads on open as before.
+// On for everyone (wizard-ux issue 2099; its switch wizard/lazy-desk-frames was removed).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -12,10 +12,8 @@ import { between, block } from './fixtures/source-slice.mjs';
 
 const memStore = (seed = {}) => { const m = { ...seed }; return { m, get: (k, d) => (k in m ? m[k] : d), set: (k, v) => { m[k] = v; } }; };
 
-const SWITCH = 'wizard/lazy-desk-frames';
-function phone({ count = 6, idx = 0, recent = [], on = true } = {}) {
+function phone({ count = 6, idx = 0, recent = [] } = {}) {
   const doc = createDocument();
-  if (on) doc.documentElement.dataset.tweaks = 'wizard/unified-inbox ' + SWITCH;
   doc.body.innerHTML = '<div class="nebula"></div><div id="track"></div>';
   const track = doc.querySelector('#track');
   const W = {}, desks = [{ id: 'home', home: true, wins: [], focus: null }];
@@ -67,10 +65,9 @@ test('phone: the desk in view plus the recently used desks load on open, nothing
   assert.deepEqual(s.frames().sort(), ['/app2/', '/app5/', '/app7/'], 'in view + the two used before it (the list keeps three)');
 });
 
-function desktop({ count = 6, cur = 0, homeOpen = false, recent = [], on = true } = {}) {
+function desktop({ count = 6, cur = 0, homeOpen = false, recent = [] } = {}) {
   const src = fs.readFileSync(new URL('../web/desktop/desktop.js', import.meta.url), 'utf8');
   const doc = createDocument(); doc.body.innerHTML = '<div id="stage"></div>';
-  if (on) doc.documentElement.dataset.tweaks = SWITCH;
   const stage = doc.querySelector('#stage');
   const W = {}, ws = [];
   for (let i = 0; i < count; i++) { W['w' + i] = { id: 'w' + i, app: 'frame', appId: 'app' + i, url: `/app${i}/` }; ws.push({ id: 'd' + i, wins: ['w' + i], focus: 'w' + i }); }
@@ -107,25 +104,11 @@ test('desktop: Home open on boot loads only the recently used desktops', () => {
   assert.deepEqual(t.frames(), [], 'fresh device on Home: nothing loads behind it');
 });
 
-test('switch off: every restored app loads on open, on the phone and on desktop, as before', () => {
-  const p = phone({ count: 21, idx: 0, on: false });
-  assert.equal(p.frames().length, 20, 'phone: all 20 restored apps load on open');
-  assert.equal(p.track.querySelectorAll('.wbody[data-lazy-frame]').length, 0, 'phone: no window waits');
-  const d = desktop({ count: 20, cur: 4, homeOpen: true, on: false });
+test('no switch: with no saved choice and no data-tweaks, out-of-view desks still wait (on for everyone)', () => {
+  const p = phone({ count: 21, idx: 0 });
+  assert.equal(p.doc.documentElement.dataset.tweaks, undefined, 'phone: nothing in data-tweaks');
+  assert.deepEqual(p.frames(), [], 'phone: no app behind Home loads on open');
+  const d = desktop({ count: 20, cur: 4 });
   d.api.wakeAll();
-  assert.equal(d.frames().length, 20, 'desktop: all 20 restored apps load on open');
-  assert.equal(d.watched.length, 20, 'desktop: every frame is watched at mount, as before');
-});
-
-test('switching it off mid-session loads every app still waiting', () => {
-  const p = phone({ count: 8, idx: 0 });
-  assert.deepEqual(p.frames(), []);
-  p.doc.documentElement.dataset.tweaks = 'wizard/unified-inbox';
-  p.parts.wakeDesk();
-  assert.equal(p.frames().length, 7, 'phone: every waiting window got its page');
-  const d = desktop({ count: 6, cur: 0, homeOpen: true });
-  d.api.wakeAll(); assert.deepEqual(d.frames(), []);
-  d.doc.documentElement.dataset.tweaks = '';
-  d.api.wakeAll();
-  assert.equal(d.frames().length, 6, 'desktop: every waiting window got its page');
+  assert.deepEqual(d.frames(), ['/app4/'], 'desktop: only the desktop in view loads');
 });
