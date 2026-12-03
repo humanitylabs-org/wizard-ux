@@ -238,7 +238,7 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
     const o = clearOrb ? $('#orbWrap')?.getBoundingClientRect() : null, top = o && o.height ? Math.min(r.top, o.top) : r.top;
     device.style.setProperty('--ap-above', Math.round(dv.bottom - top + 4) + 'px');
   }
-  // wizard/menu-pointer (wizard-ux issue 2272): the open menu points at the slot it came from (core/phone-bar.js).
+  // The menu's pointer (wizard-ux issue 2272): the open menu points at the slot it came from (core/phone-bar.js).
   function apPoint() { window.WizCore.phoneBar?.point?.(apEl, apState.open ? $('#dock')?.querySelector?.(`.sec-tile[data-sec="${apState.target === 'slot' ? 'slot' : 'apps'}"]`) : null); }
   function apOpen(target = 'apps', how = 'tap') {
     if (!apReady || !apOn()) return false;

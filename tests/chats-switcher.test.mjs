@@ -219,7 +219,7 @@ test('slot-menus off: the grid sheet as before', () => {
   assert.equal(h.sheet.className, 'cs-sheet'); assert.match(h.sheet.innerHTML, /cs-big/);
 });
 
-// wizard-ux issue 2272 (switch wizard/menu-pointer, off by default; core/phone-bar.js point() decides): the Chats menu
+// wizard-ux issue 2272 (on for everyone since the switch wizard/menu-pointer went; core/phone-bar.js point() decides): the Chats menu
 // asks for its pointer at the Chats tile, tap and hold; the grid sheet (slot-menus off) never gets one.
 test('menu-pointer: the Chats menu points at the Chats tile (tap and hold); the grid sheet asks for none', () => {
   const h = shell(), calls = [], chatsTile = { id: 'chats-tile' };
