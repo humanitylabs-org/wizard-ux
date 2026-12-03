@@ -201,7 +201,8 @@
     state.defaultsOff = [...off]; state.defaultsMigrated = true; Store.write(state);
   }
   /* Switches promoted to defaults (catalog `promotedDefaults`, first used by wizard-ux issue 1236): an off this device chose but has
-   * not shared yet (look sync's queue, wos.look-sync.v1 `pending.tweaks`: offline, or a box without Pages) stays off.
+   * not shared yet (look sync's queue, wos.look-sync.v1 `pending.tweaks`: offline, or a box without Pages) stays off, and so
+   * does one it already shared (`chosenOff`, issue 2322: the queue is empty then, and the device may start before look sync answers).
    * Once per id. A choice already shared comes back through look sync, which carries it into `defaults`. `mix` false is
    * never read: setOne() drops an off rather than storing it, and adopt() writes false for every switch not on in the
    * shared set, so there it means "never chosen", and treating it as an off would turn the new default off for everyone. */
@@ -210,7 +211,8 @@
     if (ids.every(id => done.has(id))) return;
     let queued = null; try { queued = JSON.parse(localStorage.getItem('wos.look-sync.v1') || 'null')?.pending?.tweaks; } catch (_) {}
     const off = new Set(state.defaultsOff || []);
-    for (const id of ids) { if (queued?.[id]?.on === false) off.add(id); done.add(id); }
+    // Issue 2322: an off already sent lives only in `chosenOff` (the queue is empty), so it counts too; a queued choice is newer and wins.
+    for (const id of ids) { if (done.has(id)) continue; const q = queued?.[id]?.on; if (q === false || (q !== true && turnedOff(id))) off.add(id); done.add(id); }
     state.defaultsOff = [...off]; state.promotedMigrated = [...done]; Store.write(state);
   }
   const recipeChoice = (own, id) => {
