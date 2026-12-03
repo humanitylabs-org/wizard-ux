@@ -19,19 +19,17 @@
   win.id = 'singleApp'; win.className = 'win full'; win.dataset.win = wid;
   device.appendChild(win);
   let frame = null, app = null, detach = null, mountedURL = '', loaded = false, cut = 0, top = 0;
-  /* Same header in every app (wizard-os issue 1205, switch wizard/app-header, off by default): an app opened from its own
-   * home-screen icon gets the header a phone window gives it, the app's name at the top left and its own buttons on the
-   * right (WizAppServices paints them into this .wbar, as in a window). Its look is in core/home-screen-apps.css. Off, Chats'
-   * own icon, or no app here: nothing is drawn. */
-  const HEAD_SWITCH = 'wizard/app-header';
-  const headOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(HEAD_SWITCH); } catch (_) { return false; } };
+  /* Same header in every app (wizard-os issue 1205, on for everyone): an app opened from its own home-screen icon gets the
+   * header a phone window gives it, the app's name at the top left and its own buttons on the right (WizAppServices paints
+   * them into this .wbar, as in a window). Its look is in core/home-screen-apps.css. Chats' own icon, or no app here:
+   * nothing is drawn. */
   let head = null;
   function syncHead() {
-    if (chatsMode || !headOn() || !frame?.isConnected || frame.parentNode !== win) { if (head) { head.remove(); head = null; win.classList.remove('has-app-head'); } return; }
+    if (chatsMode || !frame?.isConnected || frame.parentNode !== win) { if (head) { head.remove(); head = null; win.classList.remove('has-app-head'); } return; }
     if (!head || head.parentNode !== win) {
       head = document.createElement('header'); head.className = 'wbar wapp-head';
       head.append(document.createElement('span')); head.firstChild.className = 'wt'; win.prepend(head);
-      // Buttons the app already gave (the switch came on after it loaded): paint them now, as a window's bar has them.
+      // Buttons the app already gave before the header was drawn: paint them now, as a window's bar has them.
       const box = document.createElement('span'); box.className = 'wtools'; head.append(box);
       let painted = false; try { painted = window.WizAppServices?.titlebar?.render?.(frame, box) === true; } catch (_) {}
       if (painted) head.classList.add('has-tools'); else box.remove();
@@ -39,11 +37,10 @@
     head.firstChild.textContent = policy.displayName(app || { id, name: '' });
     win.classList.add('has-app-head'); // the app is presented as in a window (core/appearance-host.js)
   }
-  try { new MutationObserver(syncHead).observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] }); } catch (_) {}
   /* Orb in every app (wizard-ux issue 2273, on for everyone; core/app-chats.js): an app opened
    * from its own home-screen icon has no bar, so it gets the orb at the bottom right, in the same spot for every app, on
    * a strip of its own under the app (so it never covers the app's own buttons). A tap talks to this app (tap again to
-   * send); the new chat opens over the app. The app's chats open from the header's chats button (with wizard/app-header)
+   * send); the new chat opens over the app. The app's chats open from the header's chats button
    * or a swipe in from the right edge. Not drawn while Android's floating orb shows (one orb) or on Chats' own icon. */
   let appOrb = null, orbHost = false;
   const orbFacts = () => !chatsMode && frame?.isConnected && frame.parentNode === win ? { wid, app: app?.id || id, name: policy.displayName(app || { id, name: '' }), el: win, bar: head, body: win } : null;

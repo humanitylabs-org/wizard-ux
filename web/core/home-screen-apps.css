@@ -36,22 +36,45 @@ html[data-app-session] #toast { top:calc(var(--single-cut) + 12px); margin-top:0
 .home-pin-guide textarea { display:block; resize:none; overflow-wrap:anywhere; white-space:pre-wrap; line-height:1.4; }
 .home-pin-guide button { text-align:center; font-weight:600; background:var(--line-2,rgba(205,190,255,.24)); }
 .home-pin-guide [role=status]:empty { display:none; }
-/* Same header in every app (wizard-os issue 1205, switch wizard/app-header, off by default; the window half is that
- * switch's tweak.css): an app opened from its own home-screen icon gets the phone window's header (single-app-session.js
- * draws .wapp-head): right under the status bar, the app's name at the top left in 700 20px/28px, its own buttons on the
- * right as 44 px targets, then the app. Here, not in the switch's stylesheet: this page paints before that one loads. */
-html[data-tweaks~="wizard/app-header"][data-app-session] #singleApp > .wbar.wapp-head:not(#_) { position:absolute; top:var(--single-cut, 0px); left:0; right:0; display:flex; align-items:center; gap:4px; box-sizing:border-box; height:44px; min-height:44px; margin:0; padding:0 6px 0 16px; border:0; overflow:visible; background:var(--bg); color:var(--ink, var(--wz-text)); }
-html[data-tweaks~="wizard/app-header"][data-app-session] #singleApp > .wbar.wapp-head > .wt:not(#_) { flex:0 1 auto; min-width:0; margin:0; padding:0; color:var(--ink, var(--wz-text)); font:700 1.25rem/1.75rem var(--wz-font-ui, inherit); letter-spacing:0; text-transform:none; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-html[data-tweaks~="wizard/app-header"][data-app-session] #singleApp > .wbar.wapp-head > .wtools:not(#_) { display:flex; flex:0 0 auto; align-items:center; gap:0; margin-left:auto; }
-html[data-tweaks~="wizard/app-header"][data-app-session] #singleApp > .wbar.wapp-head > .wtools > .wtool:not(#_) { min-width:44px; height:44px; border-radius:22px; color:var(--ink-2, var(--wz-text-secondary)); background:transparent; }
-html[data-tweaks~="wizard/app-header"][data-app-session] #singleApp > .wbar.wapp-head > .wtools > .wtool svg:not(#_) { width:20px; height:20px; stroke-width:2; }
-html[data-tweaks~="wizard/app-header"][data-app-session] #singleApp:has(> .wapp-head) > iframe:not(#_) { inset:calc(var(--single-cut, 0px) + 44px) 0 0; height:calc(100% - var(--single-cut, 0px) - 44px); }
+/* Same header in every app (wizard-os issue 1205, on for everyone; the switch wizard/app-header is gone). The phone only:
+ * a desktop window keeps its own title bar, which already names every app the same way. The header is the shell's (one
+ * implementation for every app, also apps nobody updates); an app draws no title of its own and gives its one or two
+ * buttons through WizardApp.titlebar (wizard-os style/APP-DESIGN-RULES.md rule 3). Rightmost is kept for the app's
+ * chat-list button.
+ * 1. An app window (not in full screen): 44 px, the name at 16 px from the left in 700 20px/28px, the app's own buttons
+ *    on the right as 44 px targets with 20 px icons, no icon and no X. */
+html:root:not([data-shell="desktop"]) .device:not(.immersive) .win.app-frame > .wbar:not(#_) {
+  display: flex; align-items: center; gap: 4px; box-sizing: border-box; height: 44px; min-height: 44px; flex: 0 0 44px;
+  margin: 0; padding: 0 6px 0 16px; border: 0; overflow: visible;
+}
+html:root:not([data-shell="desktop"]) .device:not(.immersive) .win.app-frame > .wbar > :is(.wic, .ic, .wroute-slot, [data-wact="close"], [data-wact="full"], [data-wact="reload"], [data-wact="hud"], [data-wact="pop"]):not(#_) { display: none; }
+html:root:not([data-shell="desktop"]) .device:not(.immersive) .win.app-frame > .wbar > :is(.wt, .t):not(#_) {
+  flex: 0 1 auto; min-width: 0; margin: 0; padding: 0; color: var(--ink, var(--wz-text));
+  font: 700 1.25rem/1.75rem var(--wz-font-ui, inherit); letter-spacing: 0; text-transform: none;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+html:root:not([data-shell="desktop"]) .device:not(.immersive) .win.app-frame > .wbar > .wtools:not(#_) {
+  display: flex; flex: 0 0 auto; align-items: center; gap: 0; margin-left: auto;
+}
+html:root:not([data-shell="desktop"]) .device:not(.immersive) .win.app-frame > .wbar > .wtools > .wtool:not(#_) {
+  min-width: 44px; height: 44px; border-radius: 22px; color: var(--ink-2, var(--wz-text-secondary)); background: transparent;
+}
+html:root:not([data-shell="desktop"]) .device:not(.immersive) .win.app-frame > .wbar > .wtools > .wtool svg:not(#_) { width: 20px; height: 20px; stroke-width: 2; }
+/* 2. An app opened from its own home-screen icon gets the phone window's header (single-app-session.js draws .wapp-head):
+ *    right under the status bar, the app's name at the top left in 700 20px/28px, its own buttons on the right as 44 px
+ *    targets, then the app. */
+html:root[data-app-session] #singleApp > .wbar.wapp-head:not(#_) { position:absolute; top:var(--single-cut, 0px); left:0; right:0; display:flex; align-items:center; gap:4px; box-sizing:border-box; height:44px; min-height:44px; margin:0; padding:0 6px 0 16px; border:0; overflow:visible; background:var(--bg); color:var(--ink, var(--wz-text)); }
+html:root[data-app-session] #singleApp > .wbar.wapp-head > .wt:not(#_) { flex:0 1 auto; min-width:0; margin:0; padding:0; color:var(--ink, var(--wz-text)); font:700 1.25rem/1.75rem var(--wz-font-ui, inherit); letter-spacing:0; text-transform:none; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+html:root[data-app-session] #singleApp > .wbar.wapp-head > .wtools:not(#_) { display:flex; flex:0 0 auto; align-items:center; gap:0; margin-left:auto; }
+html:root[data-app-session] #singleApp > .wbar.wapp-head > .wtools > .wtool:not(#_) { min-width:44px; height:44px; border-radius:22px; color:var(--ink-2, var(--wz-text-secondary)); background:transparent; }
+html:root[data-app-session] #singleApp > .wbar.wapp-head > .wtools > .wtool svg:not(#_) { width:20px; height:20px; stroke-width:2; }
+html:root[data-app-session] #singleApp:has(> .wapp-head) > iframe:not(#_) { inset:calc(var(--single-cut, 0px) + 44px) 0 0; height:calc(100% - var(--single-cut, 0px) - 44px); }
 /* Orb in every app (wizard-ux issue 2273, on for everyone; core/app-chats.js, drawn by
  * single-app-session.js): an app opened from its own home-screen icon keeps a 72 px strip under it for its orb, bottom
  * right in the same spot in every app, so the orb never covers the app's own buttons. The app's chats panel and a thread over the app start under the status bar. */
 html:root[data-app-session] #singleApp.has-app-orb { --app-orb-strip:calc(72px + env(safe-area-inset-bottom, 0px)); background:var(--wz-base, var(--bg)); }
 html:root[data-app-session] #singleApp.has-app-orb > iframe:not(#_):not(#_) { bottom:auto; height:calc(100% - var(--single-cut, 0px) - var(--app-orb-strip)); }
-html:root[data-tweaks~="wizard/app-header"][data-app-session] #singleApp.has-app-orb:has(> .wapp-head) > iframe:not(#_):not(#_) { height:calc(100% - var(--single-cut, 0px) - 44px - var(--app-orb-strip)); }
+html:root[data-app-session] #singleApp.has-app-orb:has(> .wapp-head) > iframe:not(#_):not(#_) { height:calc(100% - var(--single-cut, 0px) - 44px - var(--app-orb-strip)); }
 html:root[data-app-session] #singleApp > .wapp-orb { position:absolute; right:16px; bottom:calc(8px + env(safe-area-inset-bottom, 0px)); z-index:4; width:56px; height:56px; padding:0; border:0; border-radius:50%; cursor:pointer;
   background:radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--wz-on-accent) 55%, transparent), transparent 42%), linear-gradient(135deg, var(--wz-accent), var(--wz-accent-soft)); box-shadow:0 0 0 3px color-mix(in srgb, var(--wz-text) 8%, transparent), 0 8px 24px var(--wz-overlay), 0 0 26px var(--wz-accent); }
 html:root[data-app-session] #singleApp > .wapp-orb > i { position:absolute; inset:16px; border-radius:50%; background:color-mix(in srgb, var(--wz-on-accent) 85%, transparent); transition:transform 200ms; }
