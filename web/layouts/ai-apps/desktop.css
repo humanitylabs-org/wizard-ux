@@ -1241,3 +1241,46 @@ html[data-shell="desktop"][data-layout="ai-apps"][data-shell][data-layout][data-
 /* One app at a time (wizard-ux issue 2297): an app in front fills the main area, with no composer beside it, so the orb
  * floats at the bottom centre of the app (the left one of a split), as over an app on the phone. */
 html[data-shell="desktop"][data-layout="ai-apps"][data-shell][data-layout][data-aad-dock-edge="start"][data-aad-tabs="open"][data-aad-one="app"] .aad-orb { left: calc(var(--aad-pane-app-x) + var(--aad-pane-app-width) / 2 - 30px); }
+
+/* AI chats pill bar (wizard-ux issue 2235, on for everyone since its switch wizard/ai-chats-pill-bar went; James, 1 Dec 2026: "on desktop also ... they should just be prominently displayed"): the AI apps view's
+ * chats pane draws the same bar at its foot, on one row with the sidebar's own round + (48 px, so the bar is 48 px too),
+ * over the same fade of the list. The foot's strip goes: the + floats at the pane's bottom right, the cog and the AI fuel
+ * gauge sit in the header (layouts/ai-apps/desktop.js placeFoot), and the pane opens at a phone's width (384 px). */
+html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list.ch-pills > .ch-pdock {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 4; height: 96px; pointer-events: none;
+  background: linear-gradient(to bottom, transparent 0, color-mix(in srgb, var(--aad-panel, var(--wz-panel, black)) 82%, transparent) 46%, var(--aad-panel, var(--wz-panel, black)) 78%);
+}
+html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list.ch-pills > .ch-pdock > .ch-pbar {
+  position: absolute; left: 16px; bottom: 16px; display: flex; align-items: stretch; height: 48px; max-width: calc(100% - 92px);
+  box-sizing: border-box; margin: 0; padding: 0; border-radius: 24px; overflow: hidden; pointer-events: auto;
+  background-color: var(--wz-base, black);
+  background-image: linear-gradient(var(--wz-surface-raised, var(--wz-panel, color-mix(in srgb, white 9%, black))), var(--wz-surface-raised, var(--wz-panel, color-mix(in srgb, white 9%, black))));
+  box-shadow: inset 0 0 0 1px var(--wz-border, color-mix(in srgb, gray 28%, transparent)), 0 6px 20px color-mix(in srgb, black 32%, transparent);
+}
+html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-pbar > .ch-ppill {
+  flex: 0 1 auto; min-width: 0; height: 48px; min-height: 0; margin: 0; padding: 0 18px; border: 0; border-radius: 24px;
+  background: none; color: var(--wz-text-secondary, color-mix(in srgb, white 66%, black)); font: 600 .9375rem/1 var(--wz-font-ui, inherit); letter-spacing: 0;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer;
+  transition: background-color .16s ease-out, color .16s ease-out;
+}
+html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-pbar > .ch-ppill:not(.on):hover { color: var(--wz-text, var(--aad-ink, white)); }
+html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-pbar > .ch-ppill.on {
+  color: var(--wz-accent, color-mix(in srgb, white 60%, blueviolet));
+  background-color: color-mix(in srgb, var(--wz-accent, color-mix(in srgb, white 60%, blueviolet)) 22%, var(--wz-surface-raised, var(--wz-panel, color-mix(in srgb, white 9%, black))));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wz-accent, color-mix(in srgb, white 60%, blueviolet)) 40%, transparent);
+}
+html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-pbar > .ch-ppill:focus-visible { outline: 2px solid var(--wz-accent, color-mix(in srgb, white 60%, blueviolet)); outline-offset: -2px; }
+/* A narrower pane (a window under 1200 px, or one the owner dragged narrower): tighter pills, so no word clips. */
+html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list.ch-pills > .ch-pdock { container-type: inline-size; }
+@container (max-width: 359px) { html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-pbar > .ch-ppill { padding: 0 11px; font-size: .875rem; } }
+html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list.ch-pills > .ch-scroll { padding-bottom: 88px; }
+html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list.ch-pills > .ch-pill { bottom: 76px; left: 16px; transform: none; }
+/* No strip at the foot: the + alone, at the pane's bottom right, centred on the bar's row; the rows clear it. */
+html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-panel > .aad-foot { position: absolute; right: 16px; bottom: 16px; z-index: 6; padding: 0; gap: 0; pointer-events: none; }
+html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-panel > .aad-foot > * { pointer-events: auto; }
+html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-panel > .aad-scroll { padding-bottom: 80px; }
+/* The cog and the fuel gauge in the header, before ◫: the header's own 32 px icon buttons' size. */
+html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-sh > .aad-set { flex: none; width: 32px; height: 32px; background: none; box-shadow: none; }
+html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-sh > .aad-set:hover { background: var(--aad-hover, color-mix(in srgb, var(--aad-ink) 10%, transparent)); }
+html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-sh > .aad-set .aad-ico { width: 18px; height: 18px; }
+html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-sh > .aad-fuel { flex: none; }

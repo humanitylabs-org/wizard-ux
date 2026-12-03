@@ -483,10 +483,6 @@
       "help": "Zoom buttons.",
       "where": "Settings › Try new features › Zoom in on pictures"
     },
-    "wizard/ai-chats-pill-bar": {
-      "help": "Phone, desktop AI apps.",
-      "where": "Settings › Try new features › AI chats pill bar"
-    },
     "wizard/phone-quiet-push": {
       "help": "Android: no Ready line.",
       "where": "Settings › Try new features › One quiet phone notification"
@@ -758,6 +754,7 @@
   },
   "retired": {
     "App rail on the left": "on for everyone: desktop apps column on the left, hover for names.",
+    "AI chats pill bar": "on for everyone: Inbox · Sent · Archived at the bottom by the +.",
     "Tags open as chat lists": "on for everyone: a tag lists its chats, each marked Inbox, Sent or Archived.",
     "Lit phone bar": "on for everyone: bar names every slot, lit tab, no orb ring.",
     "App Store as a panel": "on for everyone.",

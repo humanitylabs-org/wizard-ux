@@ -1,9 +1,9 @@
-// wizard-ux issue 2235 (switch wizard/ai-chats-pill-bar, off by default; the phone and the desktop's AI apps view): AI chats' Inbox · Sent ·
+// wizard-ux issue 2235 (on for everyone since its switch wizard/ai-chats-pill-bar went; the phone and the desktop's AI apps view): AI chats' Inbox · Sent ·
 // Archived as one floating pill bar at the bottom (core/chats-sent.js topTabs.pills, placed by core/chats-listpaint.js),
 // a tap is the switcher's own step, a sideways swipe on the list steps along the three (core/thread-swipe-back.js),
 // the title has no ▾, Sent's sections are Working and Done. Main versus routed agents (host-profile, container,
-// restricted): only the main agent's own list is the switcher's (switcher.on), so only it gets the bar. Off, or the
-// desktop shell: nothing. The real code runs in node:vm; the painted bar, its look and the gestures on a real finger are
+// restricted): only the main agent's own list is the switcher's (switcher.on), so only it gets the bar. The desktop's
+// Desks view: nothing. The real code runs in node:vm; the painted bar, its look and the gestures on a real finger are
 // checked in Chromium by tests/qa-ai-chats-pill-bar.cjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -12,7 +12,7 @@ import vm from 'node:vm';
 
 const src = readFileSync(new URL('../web/core/chats-sent.js', import.meta.url), 'utf8');
 
-function part({ tweaks = 'wizard/ai-chats-pill-bar', shell = 'phone', layout = '', rows = [] } = {}) {
+function part({ tweaks = '', shell = 'phone', layout = '', rows = [] } = {}) {
   const CH = { main: {}, 'host-ops': {}, box: {}, locked: {} }, chatVars = { chanView: 'activity', secOpen: {} }, opened = [], focus = [];
   const agentOf = { 'host-ops': 'host-profile', box: 'container', locked: 'restricted' };
   const W = Object.fromEntries(['main', 'host-ops', 'box', 'locked'].map(id => [id, { id, thread: null, ...(agentOf[id] ? { agent: agentOf[id] } : {}) }]));
@@ -61,16 +61,16 @@ test('a pill tap is the switcher step: Sent, Archived, back to Inbox; the one in
   assert.equal(f.opened.length, n, 'tapping the selected pill changes nothing');
 });
 
-test('on: Sent shows Working then Done; the title and Archived\'s title have no ▾', () => {
+test('Sent shows Working then Done; the title and Archived\'s title have no ▾', () => {
   const rows = [{ id: 'sent_' + 'a'.repeat(24), at: 2, text: 'Book the train', route: 'agent', state: 'running', thread: 't-run', tags: [], rules: [] },
     { id: 'sent_' + 'b'.repeat(24), at: 1, text: 'Plan the garden', route: 'agent', state: 'done', thread: 't-done', tags: [], rules: [] }];
-  const on = part({ rows }), off = part({ tweaks: '', rows });
+  const on = part({ rows }), off = part({ shell: 'desktop', layout: 'desks', rows });
   const secs = html => [...html.matchAll(/<section[^>]*data-sec="(\w+)"><button[^>]*><span>([^<]+)</g)].map(m => m[2]);
   assert.deepEqual(secs(on.p.sentBody(on.W.main)), ['Working', 'Done']);
-  assert.deepEqual(secs(off.p.sentBody(off.W.main)), ['Working', 'Processed'], 'off: as today');
+  assert.deepEqual(secs(off.p.sentBody(off.W.main)), ['Working', 'Processed'], 'the desktop\'s Desks view: as before');
   assert.doesNotMatch(on.p.titleBar('inbox', { n: 3, pick: false }), /data-chswitch/);
   assert.doesNotMatch(on.p.switcher.feedTitle(on.W.main, { archivedFeed: true }), /data-chswitch/, 'Archived: a plain title');
-  assert.match(off.p.switcher.feedTitle(off.W.main, { archivedFeed: true }), /data-chswitch/, 'off: Archived keeps its ▾');
+  assert.match(off.p.switcher.feedTitle(off.W.main, { archivedFeed: true }), /data-chswitch/, 'Desks: Archived keeps its ▾');
   assert.match(on.p.switcher.feedTitle(on.W.main, { id: 'trip', name: 'Trip' }), /data-chswitch/, 'a tag\'s title keeps its ▾');
 });
 
@@ -80,8 +80,8 @@ test('main versus routed agents: host-profile, container and restricted lists ar
   for (const id of ['host-ops', 'box', 'locked']) assert.equal(f.p.switcher.on(f.W[id]), false, id);
 });
 
-test('on: the AI chats row keeps no tabs (they are in the bar)', () => {
-  const f = part({ tweaks: 'wizard/ai-chats-pill-bar wizard/ai-chats' });
+test('the AI chats row keeps no tabs (they are in the bar)', () => {
+  const f = part({ tweaks: 'wizard/ai-chats' });
   const html = f.p.topTabs.aiRow(f.W.main, { n: 4, catchup: true });
   assert.doesNotMatch(html, /data-chtab=/); assert.match(html, /ch-aic-notabs/);
 });
@@ -90,8 +90,8 @@ test('the desktop\'s AI apps view: the same bar of the same three (James, 1 Dec 
   const f = part({ shell: 'desktop', layout: 'ai-apps' });
   assert.equal(f.p.topTabs.pillOn(), true);
   assert.deepEqual(pills(f.p.topTabs.pills('sent')), [['inbox', false, 'Inbox'], ['sent', true, 'Sent'], ['archived', false, 'Archived']]);
-  assert.doesNotMatch(f.p.titleBar('inbox', { n: 3, pick: false }), /data-chswitch/, 'its title has no ▾');
-  assert.doesNotMatch(f.p.switcher.feedTitle(f.W.main, { archivedFeed: true }), /data-chswitch/, 'Archived: a plain title');
+  // (the desktop has no Chats slot menu: its titles keep the ▾, the way to a tag; core/chats-listpaint.js passes pick)
+  assert.match(f.p.switcher.feedTitle(f.W.main, { archivedFeed: true }), /data-chswitch/, 'Archived: its ▾ too, like Inbox and Sent');
   for (const id of ['host-ops', 'box', 'locked']) assert.equal(f.p.switcher.on(f.W[id]), false, `${id}: a routed agent's list keeps today's`);
 });
 
@@ -103,12 +103,19 @@ test('one component: WizCore.pillBar draws any list of words, escaped, only with
   assert.equal(PB.html({ items: [['all', 'All']], cur: 'none' }), '', 'nothing selected: no bar');
 });
 
-test('off, or the desktop shell: nothing changes', () => {
-  for (const o of [{ tweaks: '' }, { tweaks: 'wizard/phone-bottom-tabs wizard/top-tabs' }, { shell: 'desktop' }, { shell: 'desktop', layout: 'desks' }, { tweaks: '', shell: 'desktop', layout: 'ai-apps' }]) {
+test('no switch: the bar is on for everyone on the phone and in AI apps; only the desktop\'s Desks view goes without', () => {
+  for (const o of [{}, { tweaks: 'wizard/phone-bottom-tabs wizard/top-tabs' }, { shell: 'desktop', layout: 'ai-apps' }]) {
+    const f = part(o);
+    assert.equal(f.p.topTabs.pillOn(), true, JSON.stringify(o));
+    assert.match(f.p.topTabs.pills('inbox'), /data-chpill="inbox" aria-selected="true"/, JSON.stringify(o));
+  }
+  for (const o of [{ shell: 'desktop' }, { shell: 'desktop', layout: 'desks' }]) {
     const f = part(o);
     assert.equal(f.p.topTabs.pillOn(), false, JSON.stringify(o));
     assert.equal(f.p.topTabs.pills('inbox'), '', JSON.stringify(o));
   }
+  // Chat tabs at the bottom no longer moves AI chats' menu on the phone: the pill bar keeps the tabs.
+  assert.equal(part({ tweaks: 'wizard/phone-bottom-tabs' }).p.topTabs.ai(), false);
 });
 
 /* The list swipe (core/thread-swipe-back.js) on a fake list that carries the pill bar. */
@@ -207,7 +214,7 @@ test('a swipe to or from Archived settles the list exactly as Inbox ⇄ Sent doe
   assert.deepEqual(look('archived', 160), ['sent', sent[1], sent[2]], 'Archived → Sent: the same settle');
 });
 
-/* The desktop's AI apps pane (layouts/ai-apps/desktop-sizes.js): a phone's width by default while the switch is on. */
+/* The desktop's AI apps pane (layouts/ai-apps/desktop-sizes.js, given desktop.js's 384 / 320): a phone's width by default. */
 const { sizesPart } = await import('../web/layouts/ai-apps/desktop-sizes.js');
 function sizesWith({ on, sized = {}, width = 1440 }) {
   const prev = globalThis.innerWidth; globalThis.innerWidth = width;
@@ -217,11 +224,9 @@ function sizesWith({ on, sized = {}, width = 1440 }) {
     SIDE: 288, sideDefault: () => on ? 384 : 288, sideMin: () => on ? 320 : 0, SIZE_LIMITS: { side: [220, 440], tabs: [160, 320], app: [360, 1400] } });
   const r = S.sizes().side[0]; globalThis.innerWidth = prev; return r;
 }
-test('desktop: the chats pane defaults to 384 px with the switch on, 288 off; the owner\'s own width wins', () => {
+test('desktop: the chats pane defaults to 384 px; the owner\'s own width wins', () => {
   assert.equal(sizesWith({ on: true }), 384);
-  assert.equal(sizesWith({ on: false }), 288);
   assert.equal(sizesWith({ on: true, sized: { side: 340 } }), 340, 'a width the owner dragged stays his');
   assert.equal(sizesWith({ on: true, width: 1150 }), 368, 'a narrow window still caps it (a third of the width)');
-  assert.equal(sizesWith({ on: true, sized: { side: 220 } }), 320, 'never narrower than the bar needs (320) while it shows');
-  assert.equal(sizesWith({ on: false, sized: { side: 220 } }), 220, 'off: 220 stays the narrowest, as today');
+  assert.equal(sizesWith({ on: true, sized: { side: 220 } }), 320, 'never narrower than the bar needs (320)');
 });

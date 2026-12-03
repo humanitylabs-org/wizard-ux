@@ -120,7 +120,7 @@ test('desktop: a sidebar (open apps, All apps, the Archive / Working / Ready sec
   assert.equal(w.html.dataset.aadSide, 'open', 'open from 680 px up');
   assert.ok(w.html.attrs['data-settings-over'] === '', 'Settings opens over the page (a centred panel), never beside the chat');
   // the sidebar: wordmark · 🔍 · ◫; Apps grid (badged first, All apps last); the sections (round 5: Ready open)
-  assert.deepEqual(w.q('.aad-sh').children.filter(c => !c.hidden).map(c => c.className.split(' ').pop()), ['aad-ws', 'aad-find', 'aad-tog'], 'round 7: the workspace switcher in place of the name; round 16: no ⌂ (Home = ✕, Esc, ⌥`)');
+  assert.deepEqual(w.q('.aad-sh').children.filter(c => !c.hidden).map(c => c.className.split(' ').pop()), ['aad-ws', 'aad-find', 'aad-set', 'aad-tog'], 'round 7: the workspace switcher in place of the name; round 16: no ⌂ (Home = ✕, Esc, ⌥`); the cog in the header (wizard-ux issue 2235)');
   assert.equal(w.q('.aad-homeb'), null, 'round 16: the left sidebar is the chats only'); assert.equal(w.q('.aad-pins'), null, 'round 16: no pinned row on the left');
   assert.equal(w.q('.aad-sh .aad-wsn').textContent, 'Miguel');
   assert.equal(w.q('.aad-sh .aad-wsd'), null, 'round 8: the name is text only (and a small chevron), no disc');
@@ -142,7 +142,9 @@ test('desktop: a sidebar (open apps, All apps, the Archive / Working / Ready sec
   assert.deepEqual(w.qa('.aad-rw').map(r => r.dataset.sid), [], 'no compact rows of its own');
   assert.equal(w.q('.aad-viewall'), null, 'no View all: the sidebar is the chat list');
   assert.equal(w.q('.aad-tog .aad-count'), null, 'round 18 item 4a: no Ready count on ◫ any more');
-  assert.deepEqual(w.q('.aad-foot').children.map(b => [b.className, b.getAttribute('aria-label'), b.textContent]), [['aad-set', 'Settings', ''], ['aad-fuel', null, ''], ['aad-new', 'New chat', '']], 'round 7: cog left, the fuel gauge between, + right');
+  // (wizard-ux issue 2235, the AI chats pill bar: the cog and the fuel gauge sit in the header, the foot keeps only the +)
+  assert.deepEqual(w.q('.aad-foot').children.map(b => [b.className, b.getAttribute('aria-label'), b.textContent]), [['aad-new', 'New chat', '']], 'the foot: the + alone');
+  assert.ok(w.q('.aad-sh .aad-set') && w.q('.aad-sh .aad-fuel'), 'the cog and the fuel gauge in the header');
   w.q('.aad-new').dispatchEvent(new FakePointerEvent('click')); assert.equal(w.st.newChats, 1);
   w.q('.aad-set').dispatchEvent(new FakePointerEvent('click')); assert.deepEqual(w.st.settings, ['']);
   assert.equal(w.html.dataset.vcSheet, undefined, 'New chat closed the picker'); w.q('.aad-vall').dispatchEvent(new FakePointerEvent('click'));
@@ -294,7 +296,7 @@ test('desktop half width (960 / 700 px): the chats list beside the chat keeps it
       g.dispatchEvent(new FakePointerEvent('pointerdown', { clientX: to, pointerId: 1 }));
       g.dispatchEvent(new FakePointerEvent('pointermove', { clientX: W + 400 })); g.dispatchEvent(new FakePointerEvent('pointerup', {}));
       assert.equal(st.getPropertyValue('--aad-side-w'), (W - 320) + 'px', W + ': at most what leaves the chat 320 px');
-      g.dispatchEvent(new FakePointerEvent('dblclick')); assert.equal(st.getPropertyValue('--aad-side-w'), Math.min(288, Math.round(W * .32)) + 'px', W + ': double-click back to the default (it still shrinks with the window)');
+      g.dispatchEvent(new FakePointerEvent('dblclick')); assert.equal(st.getPropertyValue('--aad-side-w'), Math.max(320, Math.min(384, Math.round(W * .32))) + 'px', W + ': double-click back to the default (it still shrinks with the window)');
       off?.();
     }
     // a width chosen on the wide window is not cut to a fraction of the half-width one
@@ -849,7 +851,7 @@ test('round 5 + 7 desktop: no home button in the top row (round 7), the switcher
   assert.equal(w.qa('.aad-home').length, 0, 'round 7: the top row has no home button (Home = its tab, +, ⌥1)');
   assert.equal(w.qa('.aad-tname, .aad-viewall').length, 0, 'the name in the top row and View all are gone');
   assert.deepEqual(w.q('.aad-top').children.map(e => e.className), ['aad-ctop', 'aad-ptop'], 'round 15: no tab strip; the docked chat\'s title and the app panel\'s header');
-  assert.deepEqual(w.q('.aad-sh').children.map(e => e.className.split(' ').at(-1)), ['aad-ws', 'aad-find', 'aad-search', 'aad-cancel', 'aad-tog'], 'round 7: the switcher is the sidebar header; round 16: no ⌂');
+  assert.deepEqual(w.q('.aad-sh').children.map(e => e.className.split(' ').at(-1)), ['aad-ws', 'aad-find', 'aad-search', 'aad-cancel', 'aad-fuel', 'aad-set', 'aad-tog'], 'round 7: the switcher is the sidebar header; round 16: no ⌂; the gauge and the cog in it (wizard-ux issue 2235)');
   assert.match(w.q('.aad-orbbtn').getAttribute('aria-label'), /drag up for a new chat to type in/);
   const css = read('web/layouts/ai-apps/desktop.css'), js = noComments(read('web/layouts/ai-apps/desktop.js'));
   assert.ok(!/\.aad-home\b|\btHome\b/.test(css + js) && !/aad-tname|aad-viewall/.test(css), 'and no styles or code left for them');
@@ -1055,7 +1057,7 @@ test('round 7 + 15 desktop: the app panel and the docked chat are back (Arc), ca
   assert.equal(w.q('.aad-strip'), null, 'round 15: no tab strip'); assert.equal(w.q('.aad-tplus'), null, 'no New tab +');
   assert.ok(w.q('.aad-pload'), 'the app panel\'s loading placeholder is drawn'); assert.equal(w.q('.aad-pload').hidden, true, 'hidden until an app loads');
   assert.equal(style(p.gauge)('display'), 'none', 'round 8: one fuel gauge, the sidebar foot\'s (the bar\'s is hidden)'); assert.ok(p.important(p.gauge, 'display'));
-  assert.ok(w.q('.aad-foot .aad-fuel'), 'the gauge in the sidebar foot');
+  assert.ok(w.q('.aad-sh .aad-fuel'), 'the gauge in the sidebar header (wizard-ux issue 2235)');
   const orb = () => style(w.q('.aad-orb'))('left');
   // an app in front: the panel on the right; its width is what the orb centres against
   p.go({ view: 'desk', desk: 4 });
@@ -1398,23 +1400,23 @@ test('round 9 desktop: the sidebar resizable by drag (round 13: the only panel; 
     assert.ok(g(id), id); assert.equal(g(id).getAttribute('role'), 'separator'); assert.equal(g(id).getAttribute('aria-orientation'), 'vertical');
     assert.equal(g(id).getAttribute('tabindex'), '0', 'keyboard-reachable'); assert.match(g(id).title, /double-click: back to default/);
   }
-  assert.equal(st.getPropertyValue('--aad-side-w'), '288px', 'the defaults'); assert.equal(st.getPropertyValue('--aad-rs-w'), '');
+  assert.equal(st.getPropertyValue('--aad-side-w'), '384px', 'the defaults (a phone\'s width for the AI chats pill bar, wizard-ux issue 2235)'); assert.equal(st.getPropertyValue('--aad-rs-w'), '');
   // a drag: the sidebar grows to the right
-  g('side').dispatchEvent(new FakePointerEvent('pointerdown', { clientX: 288, pointerId: 1 })); assert.equal(w.html.dataset.aadResizing, 'side');
-  g('side').dispatchEvent(new FakePointerEvent('pointermove', { clientX: 340 })); assert.equal(st.getPropertyValue('--aad-side-w'), '340px', 'follows the pointer');
+  g('side').dispatchEvent(new FakePointerEvent('pointerdown', { clientX: 384, pointerId: 1 })); assert.equal(w.html.dataset.aadResizing, 'side');
+  g('side').dispatchEvent(new FakePointerEvent('pointermove', { clientX: 440 })); assert.equal(st.getPropertyValue('--aad-side-w'), '440px', 'follows the pointer');
   g('side').dispatchEvent(new FakePointerEvent('pointerup', {})); assert.equal(w.html.dataset.aadResizing, undefined);
-  assert.equal(store.widths.side, 340, 'kept on this device');
-  g('side').dispatchEvent(new FakePointerEvent('keydown', { key: 'ArrowLeft' })); assert.equal(store.widths.side, 324, '← narrows it');
-  g('side').dispatchEvent(new FakePointerEvent('keydown', { key: 'ArrowLeft', shiftKey: true })); assert.equal(store.widths.side, 260, '⇧ bigger steps');
+  assert.equal(store.widths.side, 440, 'kept on this device');
+  g('side').dispatchEvent(new FakePointerEvent('keydown', { key: 'ArrowLeft' })); assert.equal(store.widths.side, 424, '← narrows it');
+  g('side').dispatchEvent(new FakePointerEvent('keydown', { key: 'ArrowLeft', shiftKey: true })); assert.equal(store.widths.side, 360, '⇧ bigger steps');
   // limits: never past them, whatever the drag
   g('side').dispatchEvent(new FakePointerEvent('pointerdown', { clientX: 340, pointerId: 1 }));
   g('side').dispatchEvent(new FakePointerEvent('pointermove', { clientX: 1300 })); g('side').dispatchEvent(new FakePointerEvent('pointerup', {}));
   // (wizard-ux issue 2243: no fixed ceiling; the main area beside it keeps 320 px: 1440 - the 56 px Apps strip on the left (wizard-ux issue 2237) - 320)
   assert.equal(st.getPropertyValue('--aad-side-w'), '1064px', 'at most what leaves the main area 320 px'); assert.equal(g('side').getAttribute('aria-valuenow'), '1064'); assert.equal(g('side').getAttribute('aria-valuemax'), '1064');
-  for (let i = 0; i < 60; i++) g('side').dispatchEvent(new FakePointerEvent('keydown', { key: 'ArrowLeft' }));
-  assert.equal(store.widths.side, 220, 'at least 220');
+  for (let i = 0; i < 50; i++) g('side').dispatchEvent(new FakePointerEvent('keydown', { key: 'ArrowLeft' }));
+  assert.equal(store.widths.side, 320, 'at least 320 (the pill bar\'s three words and the +, wizard-ux issue 2235)');
   // a double click (or Enter) goes back to the default
-  g('side').dispatchEvent(new FakePointerEvent('dblclick')); assert.equal(st.getPropertyValue('--aad-side-w'), '288px'); assert.equal('side' in store.widths, false);
+  g('side').dispatchEvent(new FakePointerEvent('dblclick')); assert.equal(st.getPropertyValue('--aad-side-w'), '384px'); assert.equal('side' in store.widths, false);
   g('side').dispatchEvent(new FakePointerEvent('keydown', { key: 'ArrowLeft' })); g('side').dispatchEvent(new FakePointerEvent('keydown', { key: 'Enter' })); assert.equal('side' in store.widths, false, 'Enter: back to the default');
   // desktop.css on what the view drew (wizard-ux issue 1674)
   const css = read('web/layouts/ai-apps/desktop.css');
@@ -1446,9 +1448,9 @@ test('round 10 desktop: a drag is smooth (one write a frame, no page resize, no 
   let resizes = 0; const had = globalThis.dispatchEvent; globalThis.dispatchEvent = e => { if (e.type === 'resize') resizes++; return true; };
   try {
     const g = w.q('.aad-grip[data-grip="side"]'), st = w.html.style;
-    g.dispatchEvent(new FakePointerEvent('pointerdown', { clientX: 288, pointerId: 1 }));
+    g.dispatchEvent(new FakePointerEvent('pointerdown', { clientX: 384, pointerId: 1 }));
     g.dispatchEvent(new FakePointerEvent('pointermove', { clientX: 300 })); g.dispatchEvent(new FakePointerEvent('pointermove', { clientX: 330 }));
-    assert.equal(st.getPropertyValue('--aad-side-w'), '288px', 'nothing written between frames');
+    assert.equal(st.getPropertyValue('--aad-side-w'), '384px', 'nothing written between frames');
     assert.equal(frames.length, 1, 'several moves, one frame');
     flush(); assert.equal(st.getPropertyValue('--aad-side-w'), '330px', 'the latest x, once a frame');
     assert.equal(resizes, 0, 'no page resize while held'); assert.equal('widths' in store, false, 'no storage write while held');
@@ -2475,7 +2477,7 @@ test('round 20 item 1 / round 21: ⌥H Home folds both sides away, closes the ch
   xw.st.route = { home: false, view: 'desk', thread: null, desk: 4 }; xw.emit('route', xw.st.route); xw.run();
   const xk = x.keys[1];
   xk.down({ altKey: true, code: 'KeyF' }); xw.run(); assert.equal(xw.html.dataset.aadWide, undefined, '⌥F no longer flips the panel wide (wizard-ux issue 1964)');
-  const g = xw.q('.aad-grip[data-grip="side"]'); g.dispatchEvent(new FakePointerEvent('keydown', { key: 'ArrowRight' })); const sideW = xw.html.style.getPropertyValue('--aad-side-w'); assert.equal(sideW, '304px');
+  const g = xw.q('.aad-grip[data-grip="side"]'); g.dispatchEvent(new FakePointerEvent('keydown', { key: 'ArrowRight' })); const sideW = xw.html.style.getPropertyValue('--aad-side-w'); assert.equal(sideW, '400px');
   const thread0 = xw.st.opened.at(-1); assert.equal(xw.html.dataset.aadChat, 'on');
   xk.down({ altKey: true, code: 'KeyH' }); xw.run();
   assert.equal(xw.html.dataset.aadFocus, '', 'focus'); assert.notEqual(appDesk.dataset.aadRole, 'app', 'the panel hidden'); assert.equal(xw.html.dataset.aadChat, undefined, 'the chat closed');
@@ -3212,7 +3214,9 @@ test('launcher-link Video Editor remains searchable while open, Pin paints/persi
 });
 
 test('desktop app panel: an app with its companion pane (Video Editor video + Feedback) shows side-by-side CSS columns and a wider panel, never two windows stacked in one box, even when the shell has not re-tiled that desk (James, 6 Nov 2026)', async () => {
-  const p = await panelDesk({ wins: 2 }), { w, style } = p, H = w.html.dataset, [app, side] = p.appWins;
+  // (the chats pane at the old 288 px, as the owner may drag it: the default 384 px, wizard-ux issue 2235, leaves a 1440 px
+  // window no room to widen the panel for two columns)
+  const p = await panelDesk({ wins: 2, before: d => { d.w.api.storage.set('widths', { side: 288 }); } }), { w, style } = p, H = w.html.dataset, [app, side] = p.appWins;
   p.appDesk.getBoundingClientRect = () => ({ x: 0, y: 0, left: 0, top: 0, width: 1100, height: 900, right: 1100, bottom: 900 });
   p.go({ view: 'desk', desk: 4 });
   assert.equal(p.appDesk.dataset.aadRole, 'app');

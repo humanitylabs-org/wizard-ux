@@ -176,7 +176,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Agent does Google setup**: You sign in on your phone.
 - **AI and Humans bar**: Phone: no titles.
 - **AI chats**: A one-row Chats header.
-- **AI chats pill bar**: Phone, desktop AI apps.
 - **Alerts as equal cards**: One open at a time; Done opens the next.
 - **App cards and widgets on Home**: Pin any app's card or widgets to Home.
 - **Approved Hermes on update**: Agent engine follows.
@@ -234,6 +233,7 @@ Switches that are ordinary settings or views, not tester switches:
 
 No longer switches (owners and old chats may still name them):
 - **App rail on the left**: on for everyone: desktop apps column on the left, hover for names.
+- **AI chats pill bar**: on for everyone: Inbox · Sent · Archived at the bottom by the +.
 - **Tags open as chat lists**: on for everyone: a tag lists its chats, each marked Inbox, Sent or Archived.
 - **Lit phone bar**: on for everyone: bar names every slot, lit tab, no orb ring.
 - **App Store as a panel**: on for everyone.
