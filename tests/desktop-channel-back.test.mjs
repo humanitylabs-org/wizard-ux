@@ -23,7 +23,7 @@ function world() {
   const listeners = [], attrs = {};
   const cBack = { hidden: true, textContent: '', title: '', setAttribute: (k, v) => { attrs[k] = v; } };
   const c = { FEED: '__feed__', feedBox: {}, cBack, open: { id: 'apps', name: 'WizardOS Apps' }, chatThread: '__feed__', docked: true, closed: 0,
-    api: { listen: (t, type, fn, opts) => listeners.push({ t, type, fn, opts }) } };
+    api: { listen: (t, type, fn, opts) => listeners.push({ t, type, fn, opts }), sessions: {} } };
   c.feedOn = () => c.open; c.closeChat = () => { c.closed++; return true; };
   // the list beside the chat (wide, sidebar open): no list Back; tests below set c.up to the list it would go to
   c.up = ''; c.listBack = () => c.up; c.chatBack = () => c.closeChat();
