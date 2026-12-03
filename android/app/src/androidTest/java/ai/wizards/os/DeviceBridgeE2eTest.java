@@ -148,6 +148,11 @@ public class DeviceBridgeE2eTest {
      * wizard-ux issue 2312 (on for everyone): a shell whose page process hangs while the box answers is never reported as
      * can't reach; the app ends the stuck process, tries a fresh load and opens the shell in safe mode by itself.
      */
+    /** wizard-ux issue 2347 (reopened, on for everyone): a shell that runs while it ignores taps is rebuilt by the app. */
+    @Test public void theDeafShellIsRebuiltByTheApp() throws Exception {
+        DeafShellScenario.run();
+    }
+
     @Test public void theHungShellRecoversInSafeMode() throws Exception {
         HungShellScenario.run();
     }

@@ -1,13 +1,13 @@
-/* Wizard UX phone shell › the Apps tile's Favorites panel and hold-for-nine quick switcher (wizard-ux#1955, on for
- * everyone since the switch wizard/apps-panel went; the phone's four-section bar, app-sections.js).
+/* Wizard UX phone shell › the Apps menu, the one app menu of the bar's Messenger and Apps slots (wizard-ux#1955 and
+ * issue 2232, both on for everyone; the phone's four-section bar, app-sections.js).
  *
  * Tap Apps: a slim panel above the tile instead of the full-screen Apps sheet. Top to bottom: \"Search apps\" with All
  * apps and Get apps, Favorites (the owner's pinned apps, in order, with Edit), Recent (the last four apps used that are
  * not Favorites, each with an × that takes it off Recent). Search shows matching installed apps, best first; Enter opens
  * the best. All apps is the A–Z list. Edit: drag to reorder, minus to remove, Add favorites (All apps with stars), Done.
  * Long-press a row: Add to / Remove from Favorites, and Add to Home Screen when the app can be pinned (ux#2001). Tap outside, swipe the panel right or down, or Back closes it.
- * Hold Apps (350 ms): nine round bubbles above the tile, recent first then favorites, the newest bottom-right; slide onto
- * one and let go to open it, let go elsewhere to cancel.
+ * Hold either slot (350 ms, from any tab): the same panel; slide onto a row and let go to pick it, let go on nothing to
+ * close it. In the Messenger slot's menu a pick puts that app in the slot; the Apps slot is left alone.
  * While Apps is the section in front, a sideways swipe anywhere on the bar steps one app through Recent (left = older,
  * right = newer), stopping at the ends; app-sections.js (the Apps tile) and app-scrub.js (the rest of the bar, the orb's
  * sideways drag) hand those swipes here.
@@ -157,7 +157,7 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
       : '<p class="ap-none">You have every app</p>';
     return apHead('Available') + body;
   }
-  const apEl = document.createElement('section'), apScrim = document.createElement('div'), apGrid = document.createElement('div');
+  const apEl = document.createElement('section'), apScrim = document.createElement('div');
   apScrim.className = 'ap-scrim'; apScrim.id = 'apScrim';
   apEl.className = 'ap-panel'; apEl.id = 'appsPanel'; apEl.setAttribute('role', 'dialog'); apEl.setAttribute('aria-label', 'Apps'); apEl.hidden = true;
   apEl.innerHTML = `<form class="ap-top" data-apform role="search">
@@ -165,20 +165,17 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
       <button class="ap-ib" type="button" data-apall aria-label="All apps" title="All apps">${AP_I.grid}</button>
       <button class="ap-ib" type="button" data-apget aria-label="Get apps" title="Get apps">${AP_I.plus}</button>
     </form><div class="ap-body" data-apbody></div>`;
-  apGrid.className = 'ap-grid'; apGrid.id = 'appsGrid'; apGrid.hidden = true; apGrid.setAttribute('role', 'menu'); apGrid.setAttribute('aria-label', 'Recent apps');
   apScrim.hidden = true;
-  device.append(apScrim, apEl, apGrid);
+  device.append(apScrim, apEl);
   const apQ = apEl.querySelector('[data-apq]'), apBody = apEl.querySelector('[data-apbody]');
   // view: 'home' (Favorites + Recent) or 'all'; edit: Favorites edit mode; add: All apps with stars (Add favorites).
-  // target: the slot it picks for ('apps', or 'slot' = the Messenger slot, wizard/slot-menus); hold: opened by a long
+  // target: the slot it picks for ('apps', or 'slot' = the Messenger slot, issue 2232); hold: opened by a long
   // press whose finger is still down (letting go picks).
   var apState = { open: false, view: 'home', edit: false, add: false, closedAt: 0, target: 'apps', hold: false };
-  /* One menu on the bar (wizard-ux issue 2232, switch wizard/slot-menus, off by default): this panel is the app menu of
-   * the Messenger slot as well as of Apps. A long press on either tile opens it (instead of the nine bubbles or Pin an
-   * app here); sliding onto a row and letting go picks it, letting go on nothing closes it. In the Messenger slot's
-   * menu a pick puts that app in the slot (app-sections.js pin), the Apps slot is left alone. The app each slot holds
-   * now is marked. Off: nothing here changes. */
-  function apMenuOn() { try { return !!apBar()?.menuOn?.(); } catch (_) { return false; } }
+  /* One menu on the bar (wizard-ux issue 2232, on for everyone): this panel is the app menu of the Messenger slot as
+   * well as of Apps. A long press on either tile opens it; sliding onto a row and letting go picks it, letting go on
+   * nothing closes it. In the Messenger slot's menu a pick puts that app in the slot (app-sections.js pin), the Apps
+   * slot is left alone. The app each slot holds now is marked. */
   function apHolds(target) {
     const P = apBar();
     return target === 'slot' ? P?.slotId?.() || '' : apFront();
@@ -238,16 +235,15 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
     const o = clearOrb ? $('#orbWrap')?.getBoundingClientRect() : null, top = o && o.height ? Math.min(r.top, o.top) : r.top;
     device.style.setProperty('--ap-above', Math.round(dv.bottom - top + 4) + 'px');
   }
-  // wizard/menu-pointer (wizard-ux issue 2272): the open menu points at the slot it came from (core/phone-bar.js).
+  // The menu's pointer (wizard-ux issue 2272): the open menu points at the slot it came from (core/phone-bar.js).
   function apPoint() { window.WizCore.phoneBar?.point?.(apEl, apState.open ? $('#dock')?.querySelector?.(`.sec-tile[data-sec="${apState.target === 'slot' ? 'slot' : 'apps'}"]`) : null); }
   function apOpen(target = 'apps', how = 'tap') {
     if (!apReady || !apOn()) return false;
-    const menu = apMenuOn(); if (!menu) target = 'apps';
     if (apState.open && apState.target !== target) apClose();
-    apGridClose(); apPlace(true);
-    apState = { ...apState, open: true, view: 'home', edit: false, add: false, target, hold: how === 'hold', cur: menu ? apHolds(target) : '' };
+    apPlace(true);
+    apState = { ...apState, open: true, view: 'home', edit: false, add: false, target, hold: how === 'hold', cur: apHolds(target) };
     apEl.dataset.target = target;
-    if (menu) apBar()?.menu?.(target, true);
+    apBar()?.menu?.(target, true);
     if (apListOn()) apStoreLoad(false); // All apps' Available list, read ahead
     apQ.value = ''; apEl.hidden = false; apScrim.hidden = false; apPaint(); apBody.scrollTop = 0;
     device.classList.add('ap-panel-up'); apPoint();
@@ -260,17 +256,17 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
     for (const k of Object.keys(apGets)) if (apGets[k] === 'open') delete apGets[k]; // got: under Installed next time
     apBar()?.menu?.(apState.target, false); apScrim.classList.remove('open'); device.classList.remove('ap-panel-up');
     apQ.blur(); window.WosContextMenu?.isOpen && window.WosContextMenu.back?.();
-    apEl.style.transform = ''; apEl.hidden = true; apScrim.hidden = !apGridState; return true;
+    apEl.style.transform = ''; apEl.hidden = true; apScrim.hidden = true; return true;
   }
   function apPick(id) {
     const a = APP[id]; if (!a || !apFits(a)) return;
     const target = apState.target; apClose(); apOpened(a.id);
-    // The Messenger slot's menu: the app goes in that slot (wizard/slot-menus).
-    if (target === 'slot' && apMenuOn() && apBar()?.pin) { apBar().pin(a.id); return; }
+    // The Messenger slot's menu: the app goes in that slot.
+    if (target === 'slot' && apBar()?.pin) { apBar().pin(a.id); return; }
     tapOpen(a, null, false);
   }
   phoneBack?.watch?.(() => apState.open, () => { apClose(); return 'apps-panel'; }, 'apps-panel');
-  apScrim.addEventListener('click', () => { apClose(); apGridClose(); });
+  apScrim.addEventListener('click', () => apClose());
   window.addEventListener?.('resize', () => { if (apState.open) apPoint(); }); // a turned phone: the tile moved
   // A tap on the bar while the panel is up closes it (the Apps tile itself toggles it, see appsPanelOpen).
   $('#dock').addEventListener('pointerdown', e => { if (apState.open && !e.target.closest?.(`.sec-tile[data-sec="${apState.target === 'slot' ? 'slot' : 'apps'}"]`)) apClose(); }, true);
@@ -364,81 +360,39 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
   };
   apEl.addEventListener('touchend', apSwEnd); apEl.addEventListener('touchcancel', apSwEnd);
 
-  /* ---- hold the Apps tile: nine bubbles ---- */
-  var apGridState = null, apHoldT = 0;
-  function apNine() {
-    const seen = new Set(), out = [], ok = apOk(), add = id => { if (out.length < 9 && id && !seen.has(id) && apUsable(APP[id], ok)) { seen.add(id); out.push(id); } };
-    apRecentAll().forEach(add); apFavs().forEach(add); apAll().forEach(a => add(a.id)); // a new owner still gets nine to pick from
-    return out;
-  }
-  function apGridOpen(tile) {
-    const ids = apNine(); if (!ids.length) return false;
-    apClose();
-    // Cell k (0 = the most recent) fills from the bottom-right corner, nearest the thumb, leftwards then up.
-    apGrid.innerHTML = ids.map((id, k) => { const a = APP[id]; return `<button class="ap-bub" type="button" role="menuitem" data-apbub="${esc(id)}" style="grid-row:${3 - Math.floor(k / 3)};grid-column:${3 - (k % 3)}" aria-label="${esc(a.name)}">${ico('span', 'ap-bi', a)}<span class="ap-bn">${esc(a.name)}</span></button>`; }).join('');
-    const r = tile.getBoundingClientRect(), dv = device.getBoundingClientRect(); apPlace(false);
-    apGrid.style.setProperty('--ap-right', Math.max(4, dv.right - r.right - 2) + 'px');
-    apGrid.hidden = false; apScrim.hidden = false; device.classList.add('ap-grid-up');
-    requestAnimationFrame(() => { apGrid.classList.add('open'); apScrim.classList.add('open', 'ap-deep'); });
-    apGridState = { hot: '' }; vib(14); return true;
-  }
-  function apGridClose() {
-    clearTimeout(apHoldT); apHoldT = 0;
-    if (!apGridState) return false;
-    apGridState = null; apGrid.classList.remove('open'); apGrid.hidden = true; device.classList.remove('ap-grid-up');
-    apScrim.classList.remove('ap-deep'); if (!apState.open) { apScrim.classList.remove('open'); apScrim.hidden = true; }
-    return true;
-  }
-  const apBubAt = (x, y) => { const el = document.elementFromPoint(x, y); return el?.closest?.('.ap-bub') || null; };
-  // From app-sections.js: the finger went down on the Apps tile.
+  /* ---- hold a slot's tile: its menu, let go picks ---- */
+  var apHoldT = 0, apHoldFrom = null;
+  // From app-sections.js: the finger went down on the Messenger or Apps tile (`target`: 'slot' or 'apps'). Held, the
+  // slot's app menu opens (a tile held while its own menu is up keeps it, now held).
   function apHold(e, target = 'apps') {
     clearTimeout(apHoldT); apHoldT = 0;
     if (!apReady || !apOn()) return;
-    const tile = e.target.closest?.('.sec-tile'), x = e.clientX, y = e.clientY;
-    // wizard/slot-menus: the slot's app menu, held (a tile held while its own menu is up keeps it, now held).
-    if (apMenuOn()) {
-      apHoldT = setTimeout(() => { apHoldT = 0; if (apState.open && apState.target === target) { apState.hold = true; vib(14); } else apOpen(target, 'hold'); }, 350);
-      apHoldFrom = { x, y }; return;
-    }
-    apHoldT = setTimeout(() => { apHoldT = 0; if (tile && apGridOpen(tile)) apGridState.from = { x, y }; }, 350);
-    apHoldFrom = { x, y };
+    apHoldT = setTimeout(() => { apHoldT = 0; if (apState.open && apState.target === target) { apState.hold = true; vib(14); } else apOpen(target, 'hold'); }, 350);
+    apHoldFrom = { x: e.clientX, y: e.clientY };
   }
   // The held menu's control under the finger (a row, All apps, a header button), or null.
   const apHot = (x, y) => { const el = document.elementFromPoint(x, y); return el && apEl.contains(el) ? el.closest('button, [data-apdrag], input') : null; };
   function apMark(el) { apEl.querySelectorAll('.hot').forEach(b => { if (b !== el) b.classList.remove('hot'); }); if (el && !el.classList.contains('hot')) { el.classList.add('hot'); vib(5); } }
-  var apHoldFrom = null;
-  // Returns true while the bubbles own this finger.
+  // Returns true while the held menu owns this finger.
   function apHoldMove(e) {
     if (apHoldT && apHoldFrom && Math.hypot(e.clientX - apHoldFrom.x, e.clientY - apHoldFrom.y) > 10) { clearTimeout(apHoldT); apHoldT = 0; }
     if (apState.open && apState.hold) { const h = apHot(e.clientX, e.clientY); apMark(h && h.tagName !== 'INPUT' ? h : null); return true; }
-    if (!apGridState) return false;
-    const b = apBubAt(e.clientX, e.clientY), id = b ? b.dataset.apbub : '';
-    if (id !== apGridState.hot) { apGridState.hot = id; apGrid.querySelectorAll('.ap-bub').forEach(x => x.classList.toggle('hot', x === b)); if (id) vib(5); }
-    return true;
+    return false;
   }
-  // The finger lifted: a bubble under it opens; anywhere else cancels. True when the bubbles had it.
+  // The finger lifted. True when the held menu had it.
   function apHoldEnd(e) {
     clearTimeout(apHoldT); apHoldT = 0; apHoldFrom = null;
-    if (apState.open && apState.hold) {
-      // Let go on a control: it acts as a tap (a row picks; All apps and the like leave the menu open, now waiting for
-      // a tap); on the search field: it takes the typing; anywhere else: the menu closes, nothing changes.
-      apState.hold = false; apMark(null);
-      const h = e.type === 'pointerup' ? apHot(e.clientX, e.clientY) : null;
-      if (h?.tagName === 'INPUT') h.focus(); else if (h) h.click(); else apClose();
-      return true;
-    }
-    if (!apGridState) return false;
-    const b = e.type === 'pointerup' ? apBubAt(e.clientX, e.clientY) : null, id = b?.dataset.apbub;
-    apGridClose();
-    if (id && APP[id]) { apOpened(id); tapOpen(APP[id], null, false); }
+    if (!apState.open || !apState.hold) return false;
+    // Let go on a control: it acts as a tap (a row picks; All apps and the like leave the menu open, now waiting for a
+    // tap); on the search field: it takes the typing; anywhere else: the menu closes, nothing changes.
+    apState.hold = false; apMark(null);
+    const h = e.type === 'pointerup' ? apHot(e.clientX, e.clientY) : null;
+    if (h?.tagName === 'INPUT') h.focus(); else if (h) h.click(); else apClose();
     return true;
   }
-  // A tap on a bubble (keyboard, a screen reader) opens it too.
-  apGrid.addEventListener('click', e => { const b = e.target.closest?.('.ap-bub'); if (!b) return; const id = b.dataset.apbub; apGridClose(); if (APP[id]) { apOpened(id); tapOpen(APP[id], null, false); } });
-  phoneBack?.watch?.(() => !!apGridState, () => { apGridClose(); return 'apps-grid'; }, 'apps-grid');
 
   /* ---- Apps in front: a bar swipe steps one app through Recent ---- */
-  function apStepping() { return apReady && apOn() && !apState.open && !apGridState && !appVars.sheet && apBar()?.current?.() === 'apps'; }
+  function apStepping() { return apReady && apOn() && !apState.open && !appVars.sheet && apBar()?.current?.() === 'apps'; }
   function apFront() {
     const P = apBar(); if (typeof P?.front === 'function') return P.front() || '';
     const did = P?.sections?.().apps, d = did ? appVars.desks.find(x => x.id === did) : null;
@@ -462,10 +416,10 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
   /* ---- staying in step ---- */
   addEventListener('wizard:apps', () => apPaint());
   addEventListener('wos:prefs', () => apPaint());
-  new MutationObserver(() => { if (!apOn()) { apClose(); apGridClose(); } }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-shell'] });
+  new MutationObserver(() => { if (!apOn()) apClose(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-shell'] });
   apReady = true;
   // Read-only view for tests and QA.
-  window.WizCore.appsPanel = Object.freeze({ on: apOn, isOpen: () => apState.open, view: () => ({ ...apState }), target: () => apState.target, openFor: (target, how) => apOpen(target, how), favorites: apFavs, moveFav: (id, before) => { apMoveFav(id, before); apPaint(); }, recent: apRecent, nine: apNine, stepList: apStepList, front: apFront, open: apOpen, close: apClose, step: apStep, stepping: apStepping });
+  window.WizCore.appsPanel = Object.freeze({ on: apOn, isOpen: () => apState.open, view: () => ({ ...apState }), target: () => apState.target, openFor: (target, how) => apOpen(target, how), favorites: apFavs, moveFav: (id, before) => { apMoveFav(id, before); apPaint(); }, recent: apRecent, stepList: apStepList, front: apFront, open: apOpen, close: apClose, step: apStep, stepping: apStepping });
   // appsPanelOpen: the Apps tile's selector; false only before this part is ready (the Apps sheet opens then).
   const appsPanelOpen = () => apOpen('apps');
   // The Apps tile tapped while the panel is up (or closed by this same finger): it goes away, nothing else happens.

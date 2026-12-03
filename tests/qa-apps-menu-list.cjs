@@ -12,7 +12,7 @@
 // Flipped off live, the menu is today's again.
 // QA_SWITCH=off: today's menu (Favorites, the + and grid buttons), for the Before.
 // Usage: QA_PLAYWRIGHT=<module> [QA_SWITCH=on|off] [QA_SKIN=nebula] [QA_WEB=<web dir>] [QA_OUT=dir] [QA_WIDTH=390]
-//        [QA_FONT=Roboto] [QA_SLOT_MENUS=1] node tests/qa-apps-menu-list.cjs
+//        [QA_FONT=Roboto] node tests/qa-apps-menu-list.cjs
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
 const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
@@ -20,11 +20,10 @@ const fs = require('node:fs'), path = require('node:path');
 const repo = path.resolve(__dirname, '..'), origin = 'https://apps-menu-2271.test', prefix = '/wizard-os-home/';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'apps-menu-evidence');
 const SWITCH = process.env.QA_SWITCH !== 'off', SKIN = process.env.QA_SKIN || 'nebula', WIDTH = +(process.env.QA_WIDTH || 390);
-const SLOT_MENUS = process.env.QA_SLOT_MENUS === '1';
 const ID = 'wizard/apps-menu-list';
 fs.mkdirSync(out, { recursive: true });
 const nap = ms => new Promise(r => setTimeout(r, ms));
-const tag = `${SWITCH ? 'on' : 'off'}-${SKIN}-${WIDTH}${SLOT_MENUS ? '-slot' : ''}`;
+const tag = `${SWITCH ? 'on' : 'off'}-${SKIN}-${WIDTH}`;
 const report = { origin, web, switch: SWITCH, skin: SKIN, width: WIDTH, steps: {} };
 const APPS = [['messenger', 'Messenger'], ['calendar', 'Calendar'], ['notes', 'Notes'], ['music', 'Music'], ['recorder', 'Recorder'],
   ['morning-report', 'Morning Report'], ['troubleshooter', 'Troubleshooter'], ['search', 'Search']];
@@ -41,7 +40,7 @@ const stub = name => `<!doctype html><meta name="viewport" content="width=device
   const jobs = {};
   try {
     await context.routeWebSocket('**/*', w => w.close());
-    const mix = { ...(SWITCH ? { [ID]: true } : {}), ...(SLOT_MENUS ? { 'wizard/slot-menus': true } : {}) };
+    const mix = SWITCH ? { [ID]: true } : {};
     await context.addInitScript(({ mix, skin, apps }) => {
       if (window !== top) return;
       if (sessionStorage.getItem('qaBoot')) return; sessionStorage.setItem('qaBoot', '1');

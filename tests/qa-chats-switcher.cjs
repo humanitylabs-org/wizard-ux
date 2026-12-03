@@ -3,8 +3,8 @@
 // only. Phone 412x915 (Android), Nebula and a light skin, three tags (Philosopher, WizardOS Launch, Trip), a second
 // agent (Claude), one archived chat and a Sent log. It checks, as a person would do it:
 //   one bottom bar (no Inbox · Tags · Sent row, the list reaches the bar, the tile stays icon + "Chats" + its badge);
-//   the title names the view with a ▾ and opens the sheet; tap Chats on Chats opens the sheet (Inbox with its count,
-//   Sent, Archived at the bottom, tags and agents above, the view showing outlined), Chats again / a tap outside / Back
+//   the title names the view with a ▾ and opens the menu; tap Chats on Chats opens the menu, the Apps menu's panel since
+//   wizard-ux issue 2232 (Inbox with its count, Sent, Archived first, then the tags and agents, the view showing marked), Chats again / a tap outside / Back
 //   close it; Sent in two taps; Philosopher is one tile and opens the same list as Tags › Philosopher; hold Chats and
 //   slide opens the item under the finger (letting go on nothing changes nothing); a sideways swipe on the Chats tile
 //   flips the last two views (never the section swipe); a sideways swipe on the bar or the orb steps one view at a time
@@ -136,11 +136,12 @@ const report = { origin, web, cases: [] };
           const S = window.WizCore.chatsSwitcher;
           return { title: tb ? tb.innerText.replace(/\s+/g, ' ').trim() : '', chev: !!tb?.querySelector('[data-chswitch] .ch-tbar-chev'), tabbar: seen(list?.querySelector('.ch-tabbar')),
             section: window.WizCore.phoneSections.current(), view: S ? S.view() : '', open: !!S && S.isOpen() && seen(sheet),
-            sheet: seen(sheet) ? { base: [...sheet.querySelectorAll('.cs-base [data-csview]')].map(b => b.dataset.csview + (b.classList.contains('cur') ? '*' : '') + (b.querySelector('.cs-n') ? ':' + b.querySelector('.cs-n').textContent : '')),
-              grid: [...sheet.querySelectorAll('.cs-grid [data-csview]')].map(b => b.dataset.csview + (b.classList.contains('cur') ? '*' : '')), bg: getComputedStyle(sheet).backgroundImage + ' ' + getComputedStyle(sheet).backgroundColor,
+            // (the Apps menu's panel since wizard-ux issue 2232: Inbox · Sent · Archived rows first, then Tags and Agents)
+            sheet: seen(sheet) ? { base: [...sheet.querySelectorAll('[data-csview]')].filter(b => ['inbox', 'sent', 'archived'].includes(b.dataset.csview)).map(b => b.dataset.csview + (b.closest('.ap-row')?.classList.contains('ap-cur') ? '*' : '') + (b.querySelector('.cs-apn') ? ':' + b.querySelector('.cs-apn').textContent : '')),
+              grid: [...sheet.querySelectorAll('[data-csview]')].filter(b => !['inbox', 'sent', 'archived'].includes(b.dataset.csview)).map(b => b.dataset.csview + (b.closest('.ap-row')?.classList.contains('ap-cur') ? '*' : '')), bg: getComputedStyle(sheet).backgroundImage + ' ' + getComputedStyle(sheet).backgroundColor,
               box: (r => [r.left, r.top, r.width, r.height].map(Math.round))(sheet.getBoundingClientRect()),
-              gridScrolls: (g => !!g && g.scrollHeight > g.clientHeight + 4)(sheet.querySelector('.cs-grid')), perRow: (g => g ? new Set([...g.children].map(b => Math.round(b.getBoundingClientRect().top))).size && [...g.children].filter(b => Math.round(b.getBoundingClientRect().top) === Math.round(g.children[0].getBoundingClientRect().top)).length : 0)(sheet.querySelector('.cs-grid')),
-              baseSeen: [...sheet.querySelectorAll('.cs-base [data-csview]')].every(b => { const r = b.getBoundingClientRect(); return r.height >= 44 && r.bottom <= sheet.getBoundingClientRect().bottom + 1; }),
+              panel: sheet.classList.contains('ap-panel'), inScreen: sheet.getBoundingClientRect().top >= 0,
+              baseSeen: [...sheet.querySelectorAll('[data-csview]')].filter(b => ['inbox', 'sent', 'archived'].includes(b.dataset.csview)).every(b => { const r = b.getBoundingClientRect(); return r.height >= 40 && r.top >= sheet.getBoundingClientRect().top - 1; }),
               minTarget: Math.min(...[...sheet.querySelectorAll('[data-csview]')].map(b => Math.min(b.getBoundingClientRect().width, b.getBoundingClientRect().height))), aboveBar: Math.round(dock.top - sheet.getBoundingClientRect().bottom) } : null,
             tile: { label: tile?.querySelector('.sec-nm')?.textContent || '', lines: tile ? [...tile.querySelectorAll('.sec-nm')].length : 0, badge: tile?.querySelector('.sec-bg')?.textContent || '', text: tile?.innerText.replace(/\s+/g, ' ').trim() },
             gap: scroll ? Math.round(dock.top - scroll.bottom) : null, rows: list ? [...list.querySelectorAll('[data-chopen]')].filter(seen).map(b => b.dataset.chopen) : [],
@@ -161,12 +162,12 @@ const report = { origin, web, cases: [] };
           // 5. Tap Chats on Chats: the sheet rises from the bar.
           await tapAt('.sec-tile[data-sec="chats"]'); S.sheet = await look(); await shot('2-sheet');
           assert.ok(S.sheet.open, 'tap Chats on Chats opens the sheet');
-          assert.deepEqual(S.sheet.sheet.base, ['inbox*:' + badge, 'sent', 'archived'], 'Inbox (with its count) · Sent · Archived, Inbox outlined');
+          assert.deepEqual(S.sheet.sheet.base, ['inbox*:' + badge, 'sent', 'archived'], 'Inbox (with its count) · Sent · Archived, Inbox marked');
           for (const k of ['#philosopher', '#launch', '#trip', '#@agent:claude']) assert.ok(S.sheet.sheet.grid.includes(k), 'tile ' + k + ' ' + JSON.stringify(S.sheet.sheet.grid));
-          assert.equal(S.sheet.sheet.grid.filter(k => k === '#philosopher').length, 1, 'Philosopher is one tile');
-          assert.equal(S.sheet.sheet.perRow, 4, 'four per row'); assert.ok(S.sheet.sheet.gridScrolls, 'more than two rows: the grid scrolls'); assert.ok(S.sheet.sheet.baseSeen, 'the bottom row stays in the sheet');
-          assert.ok(S.sheet.sheet.minTarget >= 44, 'targets of at least 44 px ' + S.sheet.sheet.minTarget);
-          assert.ok(S.sheet.sheet.aboveBar >= 0 && S.sheet.sheet.aboveBar <= 30, 'the sheet sits on the bar ' + S.sheet.sheet.aboveBar);
+          assert.equal(S.sheet.sheet.grid.filter(k => k === '#philosopher').length, 1, 'Philosopher is one row');
+          assert.ok(S.sheet.sheet.panel, 'the Apps menu\'s panel (issue 2232)'); assert.ok(S.sheet.sheet.inScreen, 'on screen'); assert.ok(S.sheet.sheet.baseSeen, 'Inbox, Sent and Archived show in the menu');
+          assert.ok(S.sheet.sheet.minTarget >= 40, 'targets of at least 40 px ' + S.sheet.sheet.minTarget);
+          assert.ok(S.sheet.sheet.aboveBar >= -2 && S.sheet.sheet.aboveBar <= 40, 'the sheet sits on the bar ' + S.sheet.sheet.aboveBar);
           assert.ok(!/none/.test(S.sheet.sheet.bg.split(' ')[0]) || !/rgba\([^)]*, 0\)/.test(S.sheet.sheet.bg), 'opaque panel ' + S.sheet.sheet.bg);
           await tapAt('.sec-tile[data-sec="chats"]'); assert.ok(!(await look()).open, 'Chats again closes it');
           await tapAt('.sec-tile[data-sec="chats"]'); assert.ok((await look()).open);
@@ -199,9 +200,11 @@ const report = { origin, web, cases: [] };
           const tile = await center('.sec-tile[data-sec="chats"]');
           await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [tile] }); await nap(500);
           S.holdOpen = await look(); await shot('6-hold');
+          await nap(300); // the menu settles (it grows from the bar) before the finger aims at Inbox
           const ib = await center('#chatsSwitch [data-csview="inbox"]');
           await page.evaluate(() => { window.__vib = []; });
           for (let k = 1; k <= 6; k++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: tile.x + (ib.x - tile.x) * k / 6, y: tile.y + (ib.y - tile.y) * k / 6 }] }); await nap(30); }
+          await nap(150); // the last move lands (pointer moves are coalesced to frames)
           S.hot = await page.evaluate(() => [...document.querySelectorAll('#chatsSwitch .hot')].map(b => b.dataset.csview)); S.ticks = await page.evaluate(() => window.__vib.slice());
           await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await nap(900);
           S.held = await look();

@@ -23,7 +23,7 @@ function world() {
   const listeners = [], attrs = {};
   const cBack = { hidden: true, textContent: '', title: '', setAttribute: (k, v) => { attrs[k] = v; } };
   const c = { FEED: '__feed__', feedBox: {}, cBack, open: { id: 'apps', name: 'WizardOS Apps' }, chatThread: '__feed__', docked: true, closed: 0,
-    api: { listen: (t, type, fn, opts) => listeners.push({ t, type, fn, opts }) } };
+    api: { listen: (t, type, fn, opts) => listeners.push({ t, type, fn, opts }), sessions: {} } };
   c.feedOn = () => c.open; c.closeChat = () => { c.closed++; return true; };
   // the list beside the chat (wide, sidebar open): no list Back; tests below set c.up to the list it would go to
   c.up = ''; c.listBack = () => c.up; c.chatBack = () => c.closeChat();
@@ -385,11 +385,11 @@ test('narrow window: a channel picked in the list shows its feed, also over a fe
 
 // Back to the thread a link was clicked in (wizard-ux#2172; James, 30 Nov 2026: "On desktop, when I am in a thread and I
 // click through to another thread, we need a back button to appear at the top left next to the thread title, so I have a
-// way of going back to wherever I clicked from"), behind wizard/desktop-link-back. Core keeps the trail (openChat via
+// way of going back to wherever I clicked from"), on for everyone (switch wizard/desktop-link-back removed). Core keeps the trail (openChat via
 // 'link'); the layout reads its step up through api.sessions.trail and walks it with trailBack (core threadBack).
-test('a link trail: "‹ <thread>" first, over the feed and list Backs; switch off: nothing changes', () => {
-  const setup = (on = true) => { const x = world(); x.c.trail = null;
-    x.c.document = { documentElement: { dataset: { tweaks: on ? 'wizard/look wizard/desktop-link-back' : 'wizard/look' } } };
+test('a link trail: "‹ <thread>" first, over the feed and list Backs, with no switch', () => {
+  const setup = () => { const x = world(); x.c.trail = null;
+    x.c.document = { documentElement: { dataset: { tweaks: 'wizard/look' } } };
     x.c.api.sessions = { trail: () => x.c.trail }; return x; };
   const t = (thread, id, title, ids = [id]) => ({ thread, id, title, ids });
   const x = setup();
@@ -411,12 +411,6 @@ test('a link trail: "‹ <thread>" first, over the feed and list Backs; switch o
   f.c.trail = t('t2', 't1', 'Voice keys', ['p1', 't1']); f.paint('t2'); assert.equal(f.cBack.textContent, '‹ Voice keys', 'two hops on');
   f.c.trail = t('t1', 'p1', 'Launch post'); f.paint('t1'); f.c.trail = null; f.paint('p1');
   assert.equal(f.cBack.textContent, '‹ # WizardOS Apps', 'back on the post: its channel again');
-  // switch off: the same clicks show today's Backs only (the post's origin spent once another chat is in the column)
-  const o = setup(false); o.c.trail = t('b1', 'a1', 'Weekend plans'); o.paint('b1'); assert.equal(o.cBack.hidden, true, 'off: no trail Back');
-  assert.equal(o.c.t.linkBack(), null);
-  o.c.up = 'Inbox'; o.paint('b1'); assert.equal(o.cBack.textContent, '‹ Inbox', 'off: the list\'s Back as before');
-  const of = setup(false); of.post('p1'); of.paint('p1'); of.c.trail = t('t1', 'p1', 'Launch post'); of.paint('t1');
-  assert.equal(of.cBack.hidden, true); assert.equal(of.c.t.fromFeed, null, 'off: the feed origin spent, as before');
 });
 
 test('a link trail: Back and Esc step one thread up through core threadBack, in every mode, before the list or feed', () => {
@@ -431,7 +425,7 @@ test('a link trail: Back and Esc step one thread up through core threadBack, in 
   };
   { const c = run(); assert.equal(c.go(), true); assert.deepEqual(c.calls, ['trailBack', 'top'], 'one step up the trail, painted on the click'); }
   { const c = run({ one: true, side: 'none' }); c.go(); assert.deepEqual(c.calls, ['trailBack', 'top'], 'one app at a time: the trail too, the chat stays (no list)'); assert.equal(c.oneList, false); }
-  { const c = run({ link: false }); c.go(); assert.deepEqual(c.calls, ['closeChat'], 'no trail (or switch off): Back as today'); }
+  { const c = run({ link: false }); c.go(); assert.deepEqual(c.calls, ['closeChat'], 'no trail: Back as today'); }
   { const c = run({ stepped: false }); c.go(); assert.deepEqual(c.calls, ['trailBack', 'closeChat'], 'a parent gone: Back as today'); }
   // Esc: full screen takes the trail first (it hides the list), as the feed and list Backs
   const surf = block(js, '  api.back.surface?.(() => {');

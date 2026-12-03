@@ -67,7 +67,7 @@ window.WizCore.chatsParts.inboxrows = function ({ actMark, actNeeds, actUnread, 
   }
   // Does this record still wait on him: its thread is not archived or snoozed (a check waits on him too, issue 1977).
   // Hidden while its thread's first read is out. 'sent': the owner's Didn't need me on the thread's last agent reply
-  // (wizard-ux issue 2200, switch wizard/attention-votes with Smart inbox: placeVote, the rule the thread rows use) takes
+  // (wizard-ux issue 2200, attention votes with Smart inbox: placeVote, the rule the thread rows use) takes
   // it out of Inbox into Sent, until he takes the vote back or the agent replies again. The record itself is untouched.
   function ibRecPlace(r) {
     const s = ibThreadOf(r.thread);

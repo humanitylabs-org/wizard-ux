@@ -1,6 +1,6 @@
 'use strict';
 // Zoom in on pictures (wizard-os issue 1222, switch wizard/image-zoom) in the real phone shell (index.html?phone) on a
-// disposable synthetic box (every write refused, the fixture of tests/qa-menu-pointer.cjs). The switch is turned on the
+// disposable synthetic box (every write refused, the fixture of tests/qa-slot-menus.cjs). The switch is turned on the
 // way Try new features does (the tweak mix), a picture opens in the shared media viewer, and zoom is used the way a
 // person would: + button, pinch, % button. Switch off: no zoom buttons. Screenshots for the issue's Before/After.
 // Usage: QA_PLAYWRIGHT=<module> [QA_WEB=<web dir>] [QA_OUT=dir] node tests/qa-image-zoom-shell.cjs

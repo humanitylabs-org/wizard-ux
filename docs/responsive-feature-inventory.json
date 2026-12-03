@@ -824,7 +824,7 @@
         "desktop"
       ],
       "classification": "shared",
-      "note": "Lazy app frames policy (switch wizard/lazy-desk-frames); shells keep only their mounting adapter"
+      "note": "Lazy app frames policy (wizard-ux issue 2099, on for everyone); shells keep only their mounting adapter"
     },
     "core/links.js": {
       "loadedBy": [
@@ -1753,6 +1753,7 @@
     "core/apps.js",
     "core/attach-chip.css",
     "core/attach-chip.js",
+    "core/attention-votes.css",
     "core/background-audio-legacy.js",
     "core/background-audio.js",
     "core/base.css",

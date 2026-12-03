@@ -1,7 +1,7 @@
 'use strict';
-// One shared menu on the phone bar's slots (wizard-ux issue 2232, switch wizard/slot-menus, off by default), in a real
+// One shared menu on the phone bar's slots (wizard-ux issue 2232, on for everyone; the switch wizard/slot-menus is gone), in a real
 // browser on a disposable synthetic box (every write is refused or answered by the fixture). Phone 390x844 with touch.
-// QA_SWITCH=on, the issue's numbered asks:
+// The issue's numbered asks:
 // 1. the Messenger slot and the Apps slot each hold one app; either is switched from the shared app menu (Favorites,
 //    Recent, All apps); switching one never changes the other (Messenger slot to Calendar and back, Apps slot to Notes);
 // 2. a tap on the selected slot opens the menu and it stays until an item, the slot again or a tap outside; a long press
@@ -9,9 +9,8 @@
 // 3. Chats: the tap (while on Chats) waits, the long press picks on release; Inbox, Sent, Archived and the tags;
 // 4. one look: all three menus are the Apps menu's panel (.ap-panel), opaque; no nine bubbles, no Pin an app here sheet;
 // 5. the slot that opened the menu stays lit while it is open.
-// Back never leaves the app (the menu closes first), and the switch flipped off live gives today's bar back.
-// QA_SWITCH=off: today's menus (the Chats grid sheet, the nine bubbles on hold Apps, Pin an app here on hold Messenger).
-// Usage: QA_PLAYWRIGHT=<module> [QA_SWITCH=on|off] [QA_SKIN=nebula] [QA_WEB=<web dir>] [QA_OUT=dir] [QA_WIDTH=390] [QA_FONT=Roboto]
+// Back never leaves the app (the menu closes first). A device that saved the old switch on (or off) gets the same bar.
+// Usage: QA_PLAYWRIGHT=<module> [QA_SKIN=nebula] [QA_WEB=<web dir>] [QA_OUT=dir] [QA_WIDTH=390] [QA_FONT=Roboto]
 //        node tests/qa-slot-menus.cjs
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
@@ -19,12 +18,12 @@ const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const repo = path.resolve(__dirname, '..'), origin = 'https://slot-menus-2232.test', prefix = '/wizard-os-home/';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'slot-menus-evidence');
-const SWITCH = process.env.QA_SWITCH !== 'off', SKIN = process.env.QA_SKIN || 'nebula', WIDTH = +(process.env.QA_WIDTH || 390);
+const SKIN = process.env.QA_SKIN || 'nebula', WIDTH = +(process.env.QA_WIDTH || 390);
 const ID = 'wizard/slot-menus';
 fs.mkdirSync(out, { recursive: true });
 const nap = ms => new Promise(r => setTimeout(r, ms));
-const tag = `${SWITCH ? 'on' : 'off'}-${SKIN}-${WIDTH}`;
-const report = { origin, web, switch: SWITCH, skin: SKIN, width: WIDTH, steps: {} };
+const tag = `${SKIN}-${WIDTH}`;
+const report = { origin, web, skin: SKIN, width: WIDTH, steps: {} };
 const APPS = [['messenger', 'Messenger'], ['calendar', 'Calendar'], ['notes', 'Notes'], ['music', 'Music']];
 const stub = name => `<!doctype html><meta name="viewport" content="width=device-width"><body style="margin:0;font:16px system-ui;background:#111;color:#eee"><p style="padding:16px">${name}</p></body>`;
 const iso = t => new Date(t).toISOString(), now = Date.now();
@@ -37,7 +36,7 @@ const TAGS = [{ id: 'work', agent: 'hermes', name: 'Work', order: 0, createdAt: 
   let page;
   try {
     await context.routeWebSocket('**/*', w => w.close());
-    const mix = SWITCH ? { [ID]: true } : {};
+    const mix = { [ID]: false }; // a stale saved choice for the gone switch: it changes nothing
     await context.addInitScript(({ mix, skin, apps }) => {
       if (window !== top) return;
       if (sessionStorage.getItem('qaBoot')) return; sessionStorage.setItem('qaBoot', '1');
@@ -108,20 +107,6 @@ const TAGS = [{ id: 'work', agent: 'hermes', name: 'Work', order: 0, createdAt: 
     const step = async (name, extra) => { const s = await state(); report.steps[name] = { ...s, ...(extra || {}) }; return s; };
     const row = (panel, name) => `#${panel} .ap-open:has(.ap-nm:text-is("${name}"))`;
     const appRow = name => `#appsPanel button[data-apopen]:has(.ap-nm:text-is("${name}"))`;
-    if (!SWITCH) {
-      // Today's menus, for the Before.
-      await tap(tile('chats')); await tap(tile('chats'));
-      let s = await step('off-chats-tap'); await shot('off-1-chats-menu'); assert.ok(s.chatsSheet, 'off: the Chats grid sheet');
-      await page.evaluate(() => window.WizCore.chatsSwitcher.close());
-      let h = await hold('apps', null); s = await step('off-apps-hold'); await shot('off-2-apps-hold'); await h.lift();
-      assert.ok(s.nine, 'off: hold Apps shows the nine bubbles');
-      await tap(tile('apps')); s = await step('off-apps-tap'); await shot('off-3-apps-tap'); assert.ok(s.apps, 'off: tap Apps shows the apps panel');
-      await page.evaluate(() => window.WizCore.appsPanel.close());
-      h = await hold('slot', null); await h.lift(); s = await step('off-slot-hold'); await shot('off-4-slot-hold');
-      assert.ok(s.pin, 'off: hold Messenger opens Pin an app here');
-      assert.deepEqual(entry.errors, [], 'no page errors');
-      report.ok = true; return;
-    }
     // 2 + 4 + 5. Apps slot, tap mode: the panel stays open, the Apps tile lit; tap the tile again: it closes.
     await tap(tile('apps'));
     let s = await step('apps-tap');
@@ -208,10 +193,8 @@ const TAGS = [{ id: 'work', agent: 'hermes', name: 'Work', order: 0, createdAt: 
     s = await state(); assert.equal(s.apps, null, 'Back closes the menu');
     for (let k = 0; k < 4; k++) { await page.evaluate(() => history.back()); await nap(500); }
     assert.ok(page.url().startsWith(origin + prefix), 'Back never leaves the app ' + page.url());
-    // Flipped off live: hold Apps shows today's bubbles again.
-    await page.evaluate(id => window.WosExperience.toggle(id), ID); await nap(1200);
-    h = await hold('apps', null); s = await step('flipped-off-hold'); await h.lift();
-    assert.ok(s.nine, 'flipped off live: hold Apps is the nine bubbles again ' + JSON.stringify(s));
+    // The gone switch is not offered anywhere.
+    assert.equal(await page.evaluate(id => (document.documentElement.dataset.tweaks || '').split(' ').includes(id), ID), false, 'no wizard/slot-menus in data-tweaks');
     assert.deepEqual(entry.errors, [], 'no page errors');
     report.ok = true;
   } catch (e) { report.ok = false; report.error = String(e.stack || e); try { await page?.screenshot({ path: path.join(out, `${tag}-fail.png`) }); } catch (_) {} }
@@ -219,7 +202,7 @@ const TAGS = [{ id: 'work', agent: 'hermes', name: 'Work', order: 0, createdAt: 
     report.entry = entry;
     fs.writeFileSync(path.join(out, `${tag}-report.json`), JSON.stringify(report, null, 2));
     await browser.close();
-    console.log(JSON.stringify({ ok: report.ok, switch: SWITCH, skin: SKIN, error: report.error, out }, null, 0));
+    console.log(JSON.stringify({ ok: report.ok, skin: SKIN, error: report.error, out }, null, 0));
     process.exit(report.ok ? 0 : 1);
   }
 })();

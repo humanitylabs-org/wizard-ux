@@ -41,6 +41,9 @@ final class PinInstantPolicy {
     /** Can't reach for a pinned window: at the give-up mark the phone asks the box's /shell-health; a box
      *  that answers in this long is loading slowly, not away, so the window keeps waiting. */
     static final int HEALTH_TIMEOUT_MS = 4_000;
+    /** The box's health check, inside the shell's own mount (wizard-ux#2347): an owner edge may forward only
+     *  /wizard-os-home/ to the shell, and James's answered the root /shell-health with 404 on every probe. */
+    static final String HEALTH_PATH = "/wizard-os-home/shell-health";
     /** After the app has shown, a picture of it is kept this soon (not only when the window leaves the screen). */
     static final long SHOT_AFTER_SHOWN_MS = 2_000L;
     /** One kept file at most this big; bigger ones pass through untouched. */
