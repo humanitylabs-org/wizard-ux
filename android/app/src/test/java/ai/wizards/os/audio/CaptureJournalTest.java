@@ -286,7 +286,8 @@ public class CaptureJournalTest {
         Map<String, List<String>> allowed = new HashMap<>();
         // Metadata / screenshots only (not an exception for a whole class or arbitrary variable names).
         allow(allowed, "recording/RecordingStore.java", "meta(id).delete()");
-        allow(allowed, "everywhere/EverywhereOutbox.java", "File(it.shots.optString(i)).delete()", "File(picked.optString(\"path\")).delete()");
+        // The orb's screen-context screenshot (wizard-ux issue 2301) is a picture, never a recording.
+        allow(allowed, "everywhere/EverywhereOutbox.java", "File(it.shots.optString(i)).delete()", "File(picked.optString(\"path\")).delete()", "File(it.contextShot).delete()");
         // Camera / Attach (wizard-os issue 655): the camera's temporary JPEG once its bytes are read, never audio.
         allow(allowed, "assist/AssistPickActivity.java", "cameraJpeg.delete()");
         allow(allowed, "assist/PickedFiles.java", "pickedCopy.delete()");

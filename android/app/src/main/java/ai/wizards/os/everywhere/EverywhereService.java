@@ -182,6 +182,10 @@ public class EverywhereService extends Service implements EverywhereOutbox.Liste
     public static boolean hidden(Context c) { return prefs(c).getBoolean(KEY_HIDDEN, false); }
 
     static void setHidden(Context c, boolean on) { prefs(c).edit().putBoolean(KEY_HIDDEN, on).apply(); }
+    /** The orb knows what you're watching (wizard-ux issue 2301): the main page's copy of switch wizard/orb-screen-context. */
+    static final String KEY_SCREEN_CONTEXT = "screenContext";
+    public static boolean screenContextOn(Context c) { return prefs(c).getBoolean(KEY_SCREEN_CONTEXT, false); }
+    public static void setScreenContext(Context c, boolean on) { prefs(c).edit().putBoolean(KEY_SCREEN_CONTEXT, on).apply(); }
 
     static SharedPreferences prefs(Context c) { return c.getSharedPreferences(PREFS, MODE_PRIVATE); }
 
@@ -918,6 +922,7 @@ public class EverywhereService extends Service implements EverywhereOutbox.Liste
                         .setInterpolator(new android.view.animation.OvershootInterpolator(1.6f)).start();
             } catch (Exception e) { Log.w(TAG, "control refused: " + e.getMessage()); }
         }
+        placeChip();
     }
 
     private void hideControl(int i) {
@@ -927,13 +932,131 @@ public class EverywhereService extends Service implements EverywhereOutbox.Liste
         ctlShown[i] = false;
     }
 
-    private void hideControls() { for (int i = 0; i < 3; i++) hideControl(i); }
+    private void hideControls() { for (int i = 0; i < 3; i++) hideControl(i); hideChip(); }
 
     /** Screenshots: the orb and its buttons step out of the picture. */
     private void overlaysVisible(boolean on) {
         if (orbView != null) orbView.setAlpha(on ? 1f : 0f);
         if (web != null) web.setAlpha(1f); // the window hides as a whole; the page itself is never left see-through
         for (int i = 0; i < 3; i++) if (ctlShown[i] && ctlView[i] != null) ctlView[i].setAlpha(on ? 1f : 0f);
+        if (chipShown && chipView != null) chipView.setAlpha(on ? 1f : 0f);
+    }
+
+    /* ------------------------------------------------------------------ screen context (wizard-ux issue 2301) */
+
+    /**
+     * The orb knows what you're watching (switch wizard/orb-screen-context, off by default). At the tap that starts a
+     * question, and only then, one packet: the app in front, what is playing (with notification access), the visible
+     * text, and a screenshot the Agent Service uses only when it can't tell what is on screen. A chip beside the orb
+     * says what rides along ("Watching: <title> · 12:34"); tapping it removes the packet, and nothing extra is sent.
+     */
+    private org.json.JSONObject context;
+    private byte[] contextShot;
+    private int contextToken;
+    /** The chip waits for the screenshot (at most 1.5 s), so it is never in the picture. */
+    private boolean chipReady;
+    private android.widget.TextView chipView;
+    private WindowManager.LayoutParams chipLp;
+    private boolean chipShown;
+
+    private void captureContext() {
+        context = null; contextShot = null; chipReady = false;
+        final int token = ++contextToken;
+        WizardKeyboardService k = WizardKeyboardService.get();
+        String front = k == null ? "" : k.frontPackage();
+        if (!ScreenContext.shouldCapture(screenContextOn(this), dictating, appInFront || surfaceInFront, front, getPackageName())) return;
+        ScreenContext.Media m = ScreenContext.pick(MediaWatch.sessions(this), front, getPackageName());
+        if (front.isEmpty() && m != null) front = m.pkg;
+        String text = k == null ? "" : k.visibleText(ScreenContext.TEXT_MAX);
+        org.json.JSONObject p = ScreenContext.packet(front, MediaWatch.appLabel(this, front), m, text);
+        if (p == null) { Log.i(TAG, "screen context: nothing to send"); return; }
+        context = p;
+        Log.i(TAG, "screen context: app=" + front + " media=" + (m != null) + " text=" + text.length() + " access=" + MediaWatch.allowed(this));
+        main.postDelayed(() -> contextShotDone(token, null), 1500);
+        if (k == null || Build.VERSION.SDK_INT < 30) { contextShotDone(token, null); return; }
+        try { k.screenshotJpeg(jpeg -> main.post(() -> contextShotDone(token, jpeg))); }
+        catch (RuntimeException e) { Log.w(TAG, "screen context shot failed: " + e.getMessage()); contextShotDone(token, null); }
+    }
+
+    private void contextShotDone(int token, byte[] jpeg) {
+        if (token != contextToken || chipReady) return;
+        if (context != null && jpeg != null && jpeg.length > 0) contextShot = jpeg;
+        chipReady = true;
+        placeChip();
+    }
+
+    /** One tap on the chip: the packet is dropped and the question goes with the owner's words only. */
+    private void removeContext() {
+        if (context == null) return;
+        Log.i(TAG, "screen context removed by the owner");
+        dropContext();
+        buzz(10);
+        toast("Removed · only your words will be sent");
+    }
+
+    private void dropContext() {
+        contextToken++;
+        context = null; contextShot = null; chipReady = false;
+        hideChip();
+    }
+
+    private boolean chipWanted() {
+        return attached && expanded && listening && !dictating && context != null && chipReady;
+    }
+
+    private void placeChip() {
+        if (!chipWanted()) { hideChip(); return; }
+        Point s = screen();
+        if (chipView == null) {
+            android.widget.TextView t = new android.widget.TextView(this);
+            android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+            bg.setCornerRadius(18 * density);
+            bg.setColor(0xE6120A2A);
+            bg.setStroke(Math.max(1, Math.round(density)), 0x55CDBEFF);
+            t.setBackground(bg);
+            t.setElevation(6 * density);
+            t.setTextColor(0xFFF4F0FF);
+            t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 13);
+            t.setSingleLine(true);
+            t.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            int ph = Math.round(14 * density), pv = Math.round(8 * density);
+            t.setPadding(ph, pv, ph, pv);
+            t.setOnClickListener(v -> removeContext());
+            chipView = t;
+            WindowManager.LayoutParams p = new WindowManager.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
+                    WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                    PixelFormat.TRANSLUCENT);
+            p.gravity = Gravity.TOP | Gravity.START;
+            p.setTitle("WizOrbCtl-context");
+            chipLp = p;
+        }
+        String label = ScreenContext.chip(context);
+        chipView.setText(label + "   ✕");
+        chipView.setContentDescription(label + ". Sent with your question. Tap to remove it.");
+        chipView.setMaxWidth(Math.round(s.x * 0.82f));
+        chipView.measure(View.MeasureSpec.makeMeasureSpec(Math.round(s.x * 0.82f), View.MeasureSpec.AT_MOST), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        int w = chipView.getMeasuredWidth(), h = chipView.getMeasuredHeight();
+        // Beyond the fan of Cancel · Pause · Screen, towards the middle of the screen, lined up with the orb's edge.
+        int dx = cx > s.x / 2 ? -1 : 1, dy = cy > s.y * 0.42f ? -1 : 1;
+        int x = dx > 0 ? cx - ctl / 2 : cx + ctl / 2 - w;
+        int y = dy > 0 ? cy + fan + ctl / 2 + Math.round(10 * density) : cy - fan - ctl / 2 - Math.round(10 * density) - h;
+        chipLp.x = Math.max(Math.round(8 * density), Math.min(s.x - w - Math.round(8 * density), x));
+        chipLp.y = Math.max(0, Math.min(s.y - h, y));
+        if (chipShown) { try { wm.updateViewLayout(chipView, chipLp); } catch (Exception ignored) { } return; }
+        try {
+            wm.addView(chipView, chipLp);
+            chipShown = true;
+            chipView.setAlpha(0f);
+            chipView.animate().alpha(1f).setDuration(220).start();
+        } catch (Exception e) { Log.w(TAG, "context chip refused: " + e.getMessage()); }
+    }
+
+    private void hideChip() {
+        if (!chipShown || chipView == null) return;
+        chipView.animate().cancel();
+        try { wm.removeViewImmediate(chipView); } catch (Exception ignored) { }
+        chipShown = false;
     }
 
     private float px(int p) { return p / density; }
@@ -1350,6 +1473,7 @@ public class EverywhereService extends Service implements EverywhereOutbox.Liste
         dictating = dictate;
         paused = false;
         shots.clear();
+        captureContext(); // the orb knows what you're watching (issue 2301): once, at this tap, switch on only
         startedAt = SystemClock.elapsedRealtime();
         Log.i(TAG, "listening" + (dictate ? " (voice typing)" : "") + (meetingEvent.isEmpty() ? "" : " meeting paused for " + meetingEvent));
         setExpanded(true);
@@ -1516,6 +1640,10 @@ public class EverywhereService extends Service implements EverywhereOutbox.Liste
         final boolean dict = dictating;
         List<byte[]> attach = new ArrayList<>(shots);
         shots.clear();
+        // Only what the owner saw on the chip rides along: a take finished before the chip showed sends no packet.
+        final org.json.JSONObject screenContext = dict || !chipReady ? null : context;
+        final byte[] screenShot = contextShot;
+        dropContext();
         setExpanded(false);
         startForegroundSafe(false);
         if (f == null) {
@@ -1530,7 +1658,7 @@ public class EverywhereService extends Service implements EverywhereOutbox.Liste
             // The marker moves on before the outbox can (its notes — words, sent, failed — always come later).
             if (!event.isEmpty()) ai.wizards.os.mizel.MeetingLoans.note(this, event, ai.wizards.os.mizel.MeetingLoans.obj(
                     "event", dict ? "captured" : "queued", "voiceTakeId", take, "deliveryKey", dict ? null : take));
-            outbox.enqueueRecording(f, dict ? EverywhereOutbox.SRC_DICTATION : EverywhereOutbox.SRC_EVERYWHERE, attach, false, take, event);
+            outbox.enqueueRecording(f, dict ? EverywhereOutbox.SRC_DICTATION : EverywhereOutbox.SRC_EVERYWHERE, attach, null, false, take, event, screenContext, screenShot);
             endLoan("stopped");
             buzz(20);
             if (!dict) toast(attach.isEmpty() ? "Sending to Wizard…" : "Sending to Wizard with " + attach.size() + " screenshot" + (attach.size() == 1 ? "" : "s") + "…");
@@ -1554,6 +1682,7 @@ public class EverywhereService extends Service implements EverywhereOutbox.Liste
         takeId = null; meetingEvent = "";
         endLoan("cancelled", event, "cancelled", null);
         shots.clear();
+        dropContext();
         if (lp != null) setExpanded(false);
         startForegroundSafe(false);
         pushState();

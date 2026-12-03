@@ -98,10 +98,15 @@ window.WizCore.chatsParts.done = function ({ attOf, ch, CH, CHAN_PREFS_KEY, chan
    * lists the ask; a plain owner message never clears it. Channels also give Mark done (the menus), Reply on any
    * message in the main agent's threads, and retires the Thread tracker strip and dots (thread-tracker.js on()). */
   const needsAsk = s => { if (!s || s.archived || s.status === 'waiting_for_approval') return null; const a = attOf(s); return ['needs_you', 'check'].includes(a?.state) ? a : null; }; // the one rule above (issue 1360)
+  // What the thread draws as Needs you (wizard-ux issue 2316): the same answer as the list (chanNeeds). With Smart inbox
+  // on a check is not Needs you, so its thread shows no amber line, no "Your call" and no Mark done beside it (the list
+  // row has no dot once read). needsAsk still names the ask, so a menu's Mark done keeps clearing it.
+  const smartOn = () => { try { return !!window.WizChatsListModel?.smartInboxOn?.(document.documentElement.dataset.tweaks); } catch (_) { return false; } };
+  const needsShown = s => { const a = needsAsk(s); return a && !(a.state === 'check' && smartOn()) ? a : null; };
   // Reply on any message (the quote above the composer) is standard for the main agent's threads with this switch.
   const replyStd = agent => (!agent || agent === 'hermes');
   function needsLineHtml(s) {
-    const a = needsAsk(s); if (!a) return '';
+    const a = needsShown(s); if (!a) return '';
     // A saved-result Needs you with its own reason panel (wizard-agent-service issue 469) is not drawn twice.
     if (s.backgroundResult) return '';
     return `<div class="ch-needs-line" data-needs-line role="status"><span class="ch-post-st needs"><i class="ch-chan-dot" aria-hidden="true"></i>${a.state === 'check' ? 'Your call' : 'Needs you'}</span><span class="ch-needs-ask">${esc(a.ask)}</span>${LIVE.markHandled ? `<button type="button" class="ch-needs-done" data-chmarkdone>${MARK_DONE_SVG}Mark done</button>` : ''}</div>`;
@@ -113,7 +118,7 @@ window.WizCore.chatsParts.done = function ({ attOf, ch, CH, CHAN_PREFS_KEY, chan
     const k = html ? turns.map(tn => !!tn.a && isFinite(tn.a.at)).lastIndexOf(true) : -1;
     if (k >= 0) { c.needsFor = sid; c.needsAt = turns[k].a.at; } else if (c.needsFor === sid) { c.needsFor = ''; c.needsAt = NaN; }
     // The one reply card (wizard-ux issue 2064) draws this line's state and Mark done itself (chats-attach.js turnHtml).
-    c.needsCard = k >= 0 ? { state: needsAsk(s).state, done: LIVE.markHandled ? `<button type="button" class="ch-needs-done" data-chmarkdone>${MARK_DONE_SVG}Mark done</button>` : '' } : null;
+    c.needsCard = k >= 0 ? { state: needsShown(s).state, done: LIVE.markHandled ? `<button type="button" class="ch-needs-done" data-chmarkdone>${MARK_DONE_SVG}Mark done</button>` : '' } : null;
     return { k, html: k >= 0 ? html : '' };
   }
   // Reply on the needs-you message (3a): handled through the reply it shows, once the owner's message is saved.
@@ -325,5 +330,5 @@ window.WizCore.chatsParts.done = function ({ attOf, ch, CH, CHAN_PREFS_KEY, chan
   }
   const chanArchived = id => !!chanPrefs().archived[id];
   function setChanPrefs(p) { try { localStorage.setItem(CHAN_PREFS_KEY, JSON.stringify(p)); } catch (_) {} }
-  return { canMarkDone, chanArchived, chanNeeds, chanPrefs, handledNow, jumpGo, jumpOpened, jumpPillsHtml, MARK_DONE_SVG, markDone, needsAsk, needsLand, needsMark, needsReplied, paintFeedJump, paintJump, replyStd, setChanPrefs, bindLate: v => { if ('chanUser' in v) chanUser = v.chanUser; if ('PW' in v) PW = v.PW; if ('threadAct' in v) threadAct = v.threadAct; if ('sendChat' in v) sendChat = v.sendChat; } };
+  return { canMarkDone, chanArchived, chanNeeds, chanPrefs, handledNow, jumpGo, jumpOpened, jumpPillsHtml, MARK_DONE_SVG, markDone, needsAsk, needsLand, needsShown, needsMark, needsReplied, paintFeedJump, paintJump, replyStd, setChanPrefs, bindLate: v => { if ('chanUser' in v) chanUser = v.chanUser; if ('PW' in v) PW = v.PW; if ('threadAct' in v) threadAct = v.threadAct; if ('sendChat' in v) sendChat = v.sendChat; } };
 };
