@@ -2,7 +2,8 @@
 // A narrower desktop window, one app at a time (James, 12 Nov 2026, the approved mockup), in a real browser. Synthetic
 // origin, no owner reads or writes reach a box (the pane-layout harness's transport). AI apps desktop view on two skins.
 // Per width: 1440 = today's layout (the Apps column at the right, no app bar). Under 1100: no left sidebar beside an app,
-// the app fills the main area above the bottom app bar (Chats first, the orb at its centre, All apps last), the split /
+// the app fills the main area above the bottom app bar (the phone's bar since ux#2238: Home · Chats · orb · Messenger ·
+// Apps, no row of open apps), the split /
 // pane modes are not offered; one click Chats <-> the app; Chats from 680 = list beside the chat, narrower = list, then the
 // chat with a visible Back (Esc the same; at the list Back goes to the app before); the app keeps its state (an unsent field).
 const { chromium } = require('../tools/qa-playwright.cjs');
@@ -74,7 +75,7 @@ const BACK = '.aad-cback:not([hidden]), .aad-oneback:not([hidden])';
       await page.waitForFunction(() => document.documentElement.hasAttribute('data-aad-split') || document.documentElement.dataset.aadOne === 'app');
       await shot('2-app');
       const vbox = s => page.evaluate(s => { const n = document.querySelector(s); if (!n) return null; const b = n.getBoundingClientRect(), cs = getComputedStyle(n); return cs.visibility === 'hidden' || !b.width ? null : { x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width), h: Math.round(b.height) }; }, s);
-      entry.app = { side: await box(page, '.aad-side'), app: await vbox('#stage > .wsp[data-aad-role="app"]'), dock: await vbox('.aad-vt'), chats: await vbox('.aad-vt .aad-vchats'), orb: await vbox('.aad-orb'), all: await vbox('.aad-vt .aad-vall'), modes: await box(page, '.aad-ptop .aad-modes'), ds: await ds() };
+      entry.app = { side: await box(page, '.aad-side'), app: await vbox('#stage > .wsp[data-aad-role="app"]'), dock: await vbox('.aad-vt'), chats: await vbox('.aad-vt .sec-tile[data-sec="chats"]'), orb: await vbox('.aad-orb'), all: await vbox('.aad-vt .sec-tile[data-sec="apps"]'), modes: await box(page, '.aad-ptop .aad-modes'), ds: await ds() };
       if (!ON) {
         assert.equal(entry.app.ds.aadOne, undefined, stem + ': today\'s layout'); assert.notEqual(entry.app.ds.aadTabs, 'bar'); assert.equal(entry.app.chats, null, stem + ': no Chats item');
         assert.ok(entry.app.dock && entry.app.dock.x + entry.app.dock.w === W && entry.app.dock.h > 600, stem + ': the Apps column at the right');
@@ -84,14 +85,16 @@ const BACK = '.aad-cback:not([hidden]), .aad-oneback:not([hidden])';
         const d = entry.app.dock, a = entry.app.app;
         assert.ok(d && d.x === 0 && d.w === W && d.y + d.h === 760 && d.h < 90, stem + ': the bar along the bottom ' + JSON.stringify(d));
         assert.ok(a && a.x <= 1 && a.x + a.w >= W - 1 && a.y + a.h <= d.y + 1, stem + ': the app fills the main area above the bar ' + JSON.stringify(entry.app));
-        assert.ok(entry.app.chats && entry.app.all && entry.app.chats.x < entry.app.all.x, stem + ': Chats first, All apps last');
+        assert.ok(entry.app.chats && entry.app.all && entry.app.chats.x < entry.app.all.x, stem + ': Chats first, the Apps slot last');
         const o = entry.app.orb; assert.ok(o && Math.abs(o.x + o.w / 2 - W / 2) <= 2 && o.y >= d.y - 2, stem + ': the orb at the bar\'s centre ' + JSON.stringify(o));
         // ux#1552: sized to the bar (its drawn glow ~1.3x the box stays inside the bar), not the wide window's 60 px
         assert.ok(o.w <= 46 && o.w >= 40 && o.y + o.h <= d.y + d.h && o.w * 1.3 <= d.h, stem + ': the orb fits the bar ' + JSON.stringify({ o, d }));
-        assert.ok(await page.evaluate(() => [...document.querySelectorAll('.aad-vt .aad-vtab')].every(t => { const r = t.getBoundingClientRect(); return r.width > 20 && getComputedStyle(t).visibility !== 'hidden'; })), stem + ': every open app shows in the bar');
+        // ux#2238: the phone's four tiles around the orb, and no row of open apps
+        assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.aad-vt .sec-tile')].filter(t => t.getBoundingClientRect().width > 20).map(t => t.dataset.sec)), ['home', 'chats', 'slot', 'apps'], stem + ': the phone\'s bar');
+        assert.ok(await page.evaluate(() => [...document.querySelectorAll('.aad-vt .aad-vtab, .aad-vt .aad-vchats, .aad-vt .aad-vall')].every(t => !t.getClientRects().length)), stem + ': no app rows in the bar');
         assert.equal(entry.app.modes, null, stem + ': no pane modes');
         // Chats: from the app, one click, painted on the click's own frame
-        const sameFrame = await page.evaluate(() => new Promise(res => { const c = document.querySelector('.aad-vt .aad-vchats'); c.click(); res(document.documentElement.dataset.aadOne); }));
+        const sameFrame = await page.evaluate(() => new Promise(res => { const c = document.querySelector('.aad-vt .sec-tile[data-sec="chats"]'); c.click(); res(document.documentElement.dataset.aadOne); }));
         assert.equal(sameFrame, 'chats', stem + ': Chats in front on the same frame as the click');
         await shot('3-chats');
         entry.chats = { side: await box(page, '.aad-side'), list: await box(page, '.aad-side .aad-scroll'), ds: await ds() };
@@ -112,7 +115,7 @@ const BACK = '.aad-cback:not([hidden]), .aad-oneback:not([hidden])';
           await page.waitForFunction(() => document.documentElement.dataset.aadOne === 'app');
           assert.equal(await store.inputValue(), 'unsent words', stem + ': Back from the list: the app before, as it was');
           assert.ok(await page.evaluate(() => !!window.__wux), stem + ': still in Wizard');
-          await page.click('.aad-vt .aad-vchats'); await settle();
+          await page.click('.aad-vt .sec-tile[data-sec="chats"]'); await settle();
           if (!(await box(page, '.aad-side'))) { await page.locator(BACK).filter({ visible: true }).first().click(); await settle(); }
           assert.ok(await box(page, '.aad-side'), stem + ': Chats again, its list');
           // the same chat's row again: the chat (still open behind the list)
@@ -121,14 +124,14 @@ const BACK = '.aad-cback:not([hidden]), .aad-oneback:not([hidden])';
           await page.locator(BACK).filter({ visible: true }).first().click(); await settle();
           assert.ok(await box(page, '.aad-side'), stem + ': the visible Back shows the list');
         }
-        // one click on the app: in front again, its word still there
-        await page.click('.aad-vt .aad-vtab[data-app="app-store"]');
+        // one click on the Apps slot (the last app in front): in front again, its word still there
+        await page.click('.aad-vt .sec-tile[data-sec="apps"]');
         await page.waitForFunction(() => document.documentElement.dataset.aadOne === 'app');
         assert.equal(await store.inputValue(), 'unsent words', stem + ': the app kept its state');
         await shot('6-app-again');
         if (W === 900) {
           // resizing across the widths (Codex review): the chat alone with Back at 600, today's layout again from 1100
-          await page.click('.aad-vt .aad-vchats'); await page.waitForFunction(() => document.documentElement.dataset.aadOne === 'chats');
+          await page.click('.aad-vt .sec-tile[data-sec="chats"]'); await page.waitForFunction(() => document.documentElement.dataset.aadOne === 'chats');
           await page.evaluate(() => __wux.openThread('qa-b')); await settle();
           await page.setViewportSize({ width: 600, height: 760 }); await settle();
           assert.ok(await box(page, BACK), stem + ': Back appears after shrinking to 600');
@@ -136,7 +139,7 @@ const BACK = '.aad-cback:not([hidden]), .aad-oneback:not([hidden])';
           await page.setViewportSize({ width: 1200, height: 760 }); await settle();
           const wideDs = await ds();
           assert.equal(wideDs.aadOne, undefined, stem + ': wide again = today'); assert.notEqual(wideDs.aadTabs, 'bar'); assert.ok(await box(page, '.aad-side'));
-          assert.equal(await box(page, '.aad-vt .aad-vchats'), null, stem + ': no Chats item when wide');
+          assert.equal(await box(page, '.aad-vt .sec-tile'), null, stem + ': no phone tiles when wide');
           await shot('8-wide-again');
         }
       }

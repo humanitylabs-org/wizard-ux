@@ -1,6 +1,6 @@
 'use strict';
 // wizard-ux issue 2238 in a real browser: the desktop's narrower window (AI apps view, under ONE.from = 1100 px) with the
-// switch wizard/desktop-phone-bar on draws the phone's bar (core/phone-bar.js): Home · Chats · orb · Messenger · Apps,
+// (on for everyone since its switch wizard/desktop-phone-bar went) draws the phone's bar (core/phone-bar.js): Home · Chats · orb · Messenger · Apps,
 // labelled, and no row of open or pinned apps. Synthetic origin with Messenger, Notes and Music installed; every write
 // is refused (the slot pin's ui-preferences PUT is counted). Per skin (QA_SKINS, default nebula,grove):
 //   1440 px: the wide layout (no phone tiles); 800 px: the five positions in bar order, each label on screen, no app
@@ -11,17 +11,16 @@
 //   menu and letting go on a row puts that app in the slot (wos.phone.slot.v1, PUT ui-preferences phoneSlot); 1440
 //   again: the wide layout with that same app open; 800 again: the phone bar with it lit; another desktop view and back:
 //   the menus' layer goes with the view and comes back once.
-// QA_SWITCH=off: at 800 px the bar is today's (Chats row, app rows, All apps) and no phone tile is drawn.
 // Shots and report.json go to QA_OUT.
 const { chromium } = require('../tools/qa-playwright.cjs');
 const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
 const fs = require('node:fs'), path = require('node:path'), assert = require('node:assert/strict');
 const repo = path.resolve(__dirname, '..'), prefix = '/wizard-os-home/', origin = 'https://phone-bar-2238.test';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'desktop-phone-bar-evidence');
-const SKINS = (process.env.QA_SKINS || 'nebula,grove').split(','), ON = process.env.QA_SWITCH !== 'off', SW = 'wizard/desktop-phone-bar';
+const SKINS = (process.env.QA_SKINS || 'nebula,grove').split(',');
 const APPS = [['messenger', 'Messenger'], ['notes', 'Notes'], ['wizard-music', 'Music']].map(([id, name]) => ({ id, name, url: `/${id}/`, source: 'apps.json', kind: 'wizard' }));
 fs.mkdirSync(out, { recursive: true });
-const report = { web, on: ON, cases: [] };
+const report = { web, cases: [] };
 const nap = ms => new Promise(r => setTimeout(r, ms));
 
 async function boot(browser, skin) {
@@ -32,7 +31,7 @@ async function boot(browser, skin) {
     if (window !== top) return;
     for (const [k, v] of Object.entries({ 'wux.apps.v1': apps, 'wos.shell': 'desktop', 'wux.shell': 'desktop', 'wos.desktop-view.v1': 'ai-apps', 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.welcome.v1': 'done', 'wos.skin': skin,
       'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix }) })) localStorage.setItem(k, v);
-  }, { skin, mix: ON ? { [SW]: true } : {}, apps: JSON.stringify(APPS) });
+  }, { skin, mix: {}, apps: JSON.stringify(APPS) });
   await context.route('**/*', async r => {
     const q = r.request(), u = new URL(q.url());
     if (u.origin !== origin) return r.abort();
@@ -87,12 +86,6 @@ const opaque = c => { const m = /rgba?\(([^)]+)\)/.exec(c); if (!m) return false
           const b = await bar(page); assert.equal(b.pb, false); assert.equal(b.tiles.length, 0, 'no phone tiles wide'); assert.notEqual(b.tabs, 'bar'); await shot('1-1440'); return b;
         });
         await page.setViewportSize({ width: 800, height: 760 }); await nap(800);
-        if (!ON) {
-          await step('switch off: today\'s bar at 800 px', async () => {
-            const b = await bar(page); assert.equal(b.tabs, 'bar'); assert.equal(b.pb, false); assert.equal(b.tiles.length, 0, 'no phone tile'); assert.ok(b.rows >= 2, 'Chats row and All apps'); await shot('2-800-off'); return b;
-          });
-          continue;
-        }
         await step('800: the phone\'s five positions, labelled, no app rows', async () => {
           const b = await bar(page);
           assert.equal(b.tabs, 'bar'); assert.equal(b.pb, true);
@@ -190,6 +183,6 @@ const opaque = c => { const m = /rgba?\(([^)]+)\)/.exec(c); if (!m) return false
     await browser.close();
   }
   for (const c of report.cases) for (const s of c.steps) console.log(`${s.ok ? 'PASS' : 'FAIL'} ${c.skin} ${s.name}`);
-  console.log(fail ? `FAIL ${fail}` : 'PASS desktop phone bar ' + (ON ? 'on' : 'off'));
+  console.log(fail ? `FAIL ${fail}` : 'PASS desktop phone bar');
   process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
