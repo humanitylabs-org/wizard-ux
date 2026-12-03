@@ -220,7 +220,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Subject avatars in Chats**: Each chat shows an emoji for its subject.
 - **Summary or full reply**: Summary card or full reply, never both.
 - **Tags only once you add one**: Tags tab once you add a tag.
-- **Tags open as chat lists**: Tag = chat list.
 - **Tell the team about failed updates**: A failed update files a bug.
 - **Tidier Try new features**: Sections with jump bar, off first, pick-one rows, own menu item, counts in Privacy.
 - **Twin chats**: Twin chat headers, no X.
@@ -235,6 +234,7 @@ Switches that are ordinary settings or views, not tester switches:
 
 No longer switches (owners and old chats may still name them):
 - **App rail on the left**: on for everyone: desktop apps column on the left, hover for names.
+- **Tags open as chat lists**: on for everyone: a tag lists its chats, each marked Inbox, Sent or Archived.
 - **Lit phone bar**: on for everyone: bar names every slot, lit tab, no orb ring.
 - **App Store as a panel**: on for everyone.
 - **Links in Apps**: on for everyone: a phone chat link opens in Apps; Back returns to the chat.
