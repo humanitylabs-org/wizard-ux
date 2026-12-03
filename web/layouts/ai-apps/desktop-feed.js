@@ -25,12 +25,11 @@ export function feedPart({ aadVars, api, cBack, chanTitle, FEED, feedBox, feedGo
   // agent's post may share its id with a main chat), so the post the owner clicked names it first
   function feedTitle(sid) { return aadVars.fromFeed && aadVars.fromFeed.sid === sid ? aadVars.fromFeed.title || '' : ''; }
   /* Back to the thread a link was clicked in (wizard-ux#2172, James 30 Nov 2026: "when I am in a thread and I click
-   * through to another thread, we need a back button to appear at the top left next to the thread title"), behind the
-   * switch wizard/desktop-link-back (off: always null, nothing changes). Core keeps the trail (openChat via 'link'); the
-   * chat in the column with a trail gets { id, title } of the thread one step up, which wins over the feed and list Backs. */
-  const linkOn = () => { try { return (globalThis.document?.documentElement?.dataset?.tweaks || '').split(' ').includes('wizard/desktop-link-back'); } catch (_) { return false; } };
+   * through to another thread, we need a back button to appear at the top left next to the thread title"), on for
+   * everyone. Core keeps the trail (openChat via 'link'); the chat in the column with a trail gets { id, title } of the
+   * thread one step up, which wins over the feed and list Backs. */
   function linkBack() {
-    if (!linkOn() || !aadVars.docked || !aadVars.chatThread || aadVars.chatThread === FEED) return null;
+    if (!aadVars.docked || !aadVars.chatThread || aadVars.chatThread === FEED) return null;
     const t = api.sessions.trail?.(); if (!t || !t.id || t.thread !== aadVars.chatThread) return null;
     return { id: t.id, title: feedTitle(t.id) || t.title || 'Chat', ids: Array.isArray(t.ids) ? t.ids : [t.id] };
   }

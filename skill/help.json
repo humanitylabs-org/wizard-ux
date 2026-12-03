@@ -462,10 +462,6 @@
       "help": "Twin chat headers, no X.",
       "where": "Settings › Try new features › Twin chats"
     },
-    "wizard/desktop-link-back": {
-      "help": "Desktop: ‹ back to the linked-from thread.",
-      "where": "Settings › Try new features › Back to the thread you came from"
-    },
     "wizard/full-screen-restyle": {
       "help": "Phone.",
       "where": "Settings › Try new features › Full screen with a visible Exit"
@@ -776,6 +772,7 @@
     "One menu on the bar": "on for everyone: Messenger, Apps and AI chats share one menu.",
     "Menu points at its slot": "on for everyone.",
     "Load apps when their desk is shown": "on for everyone.",
+    "Back to the thread you came from": "on for everyone: desktop ‹ <thread> goes back up a link.",
     "Mark done finishes it": "on for everyone: archives when nothing else waits; tells the agent.",
     "Buttons that tick things off in apps": "on for everyone: a reply button can tick a step in an app, no agent reply.",
     "Apps borrow the meeting mic": "on for everyone: apps use the mic while a meeting records.",
