@@ -85,7 +85,9 @@ window.WizCore.settingsParts.view = function ({ attention, cardHtml, chatsHost, 
       // The skin-import status line lives outside the markup, so it is written on the skip path too.
       if (force !== true && html === root.__stHtml && root.firstElementChild) { const s = root.querySelector('[data-skinimport-status]'); if (s) s.textContent = skinImportMessage; return; }
       root.__stHtml = html;
+      const folds = foldsBefore();
       const kept = paintKeepingBox(html);
+      foldsAfter(folds);
       for (const f of fs) if (f.painted) { try { f.painted(ctx, root.querySelector(`[data-settings-feature="${CSS.escape(f.id)}"]`)); } catch (e) { console.error(e); } }
       if (!kept) { root.scrollTop = top; const index = root.querySelector('.st-index'); if (index) index.scrollTop = indexTop; }
       const pane = root.querySelector('.st-page'); if (pane && paneTop) pane.scrollTop = paneTop;
@@ -95,6 +97,33 @@ window.WizCore.settingsParts.view = function ({ attention, cardHtml, chatsHost, 
       if (attrs.length && !(active && active.isConnected)) { const scope = record ? root.querySelector(`[data-ubid="${CSS.escape(record)}"]`) : root; const sel = attrs.map(a => `[${a.name}="${CSS.escape(a.value)}"]`).join(''); const target = scope?.querySelector(sel); target?.focus({ preventScroll: true }); if (target && selection) target.setSelectionRange(...selection); }
       const U = window.WosUsage;
       if (U && !U.loading && (!U.snap || Date.now() - U.at > 60000)) U.load().then(ctx.paintUsage);
+    }
+    // A disclosure (<details>) someone opened or closed keeps that state across repaints (wizard-ux issue 2462: the
+    // Unsent help snapped shut every few seconds while messages retried). Each one is matched by its feature section,
+    // its id or title, and its place among same-named ones; the person's choice wins only while the page's own markup
+    // still gives that disclosure the same default, so a feature that opens or closes one on purpose still can.
+    function foldKey(d, seen) {
+      const own = d.id || d.dataset?.fold || [...d.children].find(n => n.tagName === 'SUMMARY')?.textContent.replace(/\s+/g, ' ').trim() || '';
+      const base = (d.closest('[data-settings-feature]')?.dataset.settingsFeature || '') + '|' + own;
+      const n = seen.get(base) || 0; seen.set(base, n + 1);
+      return base + '|' + n;
+    }
+    function foldsBefore() {
+      const out = new Map(), seen = new Map();
+      for (const d of root.querySelectorAll?.('details') || []) {
+        const key = foldKey(d, seen);
+        if (typeof d.__stDefault === 'boolean' && d.open !== d.__stDefault) out.set(key, { open: d.open, markup: d.__stDefault });
+      }
+      return out;
+    }
+    function foldsAfter(folds) {
+      const seen = new Map();
+      for (const d of root.querySelectorAll?.('details') || []) {
+        const key = foldKey(d, seen), markup = d.hasAttribute('open'), was = folds.get(key);
+        // A kept element (nothing rebuilt it) already shows the person's choice; its default stays the markup's.
+        if (typeof d.__stDefault !== 'boolean') d.__stDefault = markup;
+        if (was && was.markup === d.__stDefault && d.open !== was.open) d.open = was.open;
+      }
     }
     // Repaint everything except the search box: the box someone is typing into (an IME may be composing a word in it)
     // stays the same element, so it keeps its letters, focus, caret and keyboard (wizard-ux issue 2311).
