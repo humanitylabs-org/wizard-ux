@@ -180,3 +180,20 @@ test('showing the page again re-anchors the beat: the next shared reads go out a
   const after = beats.filter(t => t > shown);
   assert.deepEqual(after.map(t => t - shown), [30000, 60000]);
 });
+
+test('a live change number that stops answering tells its readers (unknown), so they go back to their own cadence', async () => {
+  let up = true;
+  const h = harness({ fetchImpl: async () => { if (!up) throw new Error('down'); return { ok: true, status: 200, json: async () => ({ rev: 'r', parts: { sessions: 's' } }) }; } });
+  const P = h.win.WosPoll, states = [];
+  P.changes.onState(st => states.push(st));
+  P.changes.on('sessions', () => {});
+  await h.advance(10);
+  assert.deepEqual(states, ['live']);
+  up = false;
+  await h.advance(150000);
+  assert.deepEqual(states, ['live', 'unknown']);
+  assert.equal(P.changes.live(), false);
+  up = true;
+  await h.advance(40000);
+  assert.deepEqual(states, ['live', 'unknown', 'live']);
+});

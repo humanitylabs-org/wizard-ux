@@ -112,8 +112,9 @@
         } catch (e) {
           if (hidden()) break; // hidden aborts the wait; visible asks again
           feed.fails++; note('fail', String(e?.message || e).slice(0, 60));
-          // A box that keeps failing is not a box with the feed: after 3 misses in a row readers keep their own cadence.
-          if (feed.fails >= 3 && feed.state !== 'live') { feed.state = 'absent'; tellState(); break; }
+          // A box that never answered it after 3 tries has no feed: readers keep their own cadence for good. One that did
+          // (a Service restart, a dropped connection) is `unknown` meanwhile and asked again on every beat.
+          if (feed.fails >= 3 && !feed.parts && feed.state !== 'absent') { feed.state = 'absent'; tellState(); break; }
           if (feed.fails >= 3 && feed.state === 'live') { feed.state = 'unknown'; tellState(); }
           await sleep(Math.max(3000, untilBoundary(TICK)));
         } finally { realClearTimeout.call(W, deadline); if (ctrl === ac) ctrl = null; }

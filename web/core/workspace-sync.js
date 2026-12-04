@@ -282,6 +282,8 @@
     document.addEventListener?.('visibilitychange', hide);
     const unFeed = globalThis.WosPoll?.changes?.on?.('workspaces', wake);
     const unTick = globalThis.WosPoll?.onTick?.(() => { if (feedLive() && Date.now() - readAt >= 290e3) wake(); });
+    // The change number stopped answering (box restarted, older Service): this loop goes back to its own long-poll now.
+    const unState = globalThis.WosPoll?.changes?.onState?.(state => { if (state !== 'live') wake(); });
     const start = setTimeout(loop, 300);
     if (st.base && lastLocal && !same(now(), lastLocal)) setTimeout(schedule, 0); // offline edits from before a reload
     const api = {
@@ -290,7 +292,7 @@
         window.removeEventListener?.('pagehide', flush);
         for (const type of ['pageshow', 'focus', 'online']) window.removeEventListener?.(type, wake);
         for (const type of ['visibilitychange', 'resume']) document.removeEventListener?.(type, wake);
-        document.removeEventListener?.('visibilitychange', hide); unFeed?.(); unTick?.();
+        document.removeEventListener?.('visibilitychange', hide); unFeed?.(); unTick?.(); unState?.();
       },
       get on() { return !off(); }, get absent() { return absent; }, get ok() { return ok; }, get closed() { return closed; }, get info() { return info; }, get name() { return name; }, get rev() { return st.rev; },
     };
