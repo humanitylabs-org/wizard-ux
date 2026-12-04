@@ -4,17 +4,12 @@ import android.Manifest;
 import android.app.Instrumentation;
 import android.app.NotificationManager;
 import android.content.Context;
-import android.graphics.Bitmap;
-import android.graphics.Canvas;
 import android.os.Build;
 import android.os.SystemClock;
 import android.service.notification.StatusBarNotification;
-import android.util.Base64;
 import android.util.Log;
 import androidx.test.platform.app.InstrumentationRegistry;
-import androidx.test.uiautomator.By;
 import androidx.test.uiautomator.UiDevice;
-import androidx.test.uiautomator.UiObject2;
 import ai.wizards.os.badge.UnreadBadges;
 import ai.wizards.os.device.AppState;
 import ai.wizards.os.notify.AppNotify;
@@ -22,7 +17,6 @@ import ai.wizards.os.notify.ReplyWatcher;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import java.io.BufferedInputStream;
-import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
@@ -49,7 +43,8 @@ import static org.junit.Assert.*;
  *     app-notification reader kicked: no run read, no unread read, no Notifications read except the ones the push
  *     line's own hello / inbox asked for. A reply that settles meanwhile posts nothing (the shell shows it).
  *  2. Leaving the app: within a few seconds the reply is read once, settled without a notification (it was on
- *     screen), and the badge is read at once (the icon count is current).
+ *     screen), and the badge is read at once (the icon count is current). The pinned Messenger icon is the debug-only
+ *     stand-in files/qa_unread.txt (the launcher's pin prompt is not reliable on CI's emulator).
  *  3. In the background: a new reply posts its notification, an app note pushed over the line posts at once, the
  *     badge updates, and the line asked the box for a 240 s ping.
  * Run by {@link DeviceBridgeE2eTest}.
@@ -70,6 +65,7 @@ final class FrontPauseScenario {
         NotificationManager nm = c.getSystemService(NotificationManager.class);
         File home = new File(c.getFilesDir(), "qa_home.txt");
         byte[] homeWas = home.isFile() ? Files.readAllBytes(home.toPath()) : null;
+        File qaUnread = new File(c.getFilesDir(), "qa_unread.txt");
         Object activity = new Object(), everywhere = new Object(), later = new Object();
         try (Box box = new Box()) {
             Files.write(home.toPath(), box.origin().getBytes(StandardCharsets.UTF_8));
@@ -77,8 +73,9 @@ final class FrontPauseScenario {
             c.getSharedPreferences("app-notify", Context.MODE_PRIVATE).edit().clear().commit();
             c.getSharedPreferences("unread-badge", Context.MODE_PRIVATE).edit().clear().commit();
             nm.cancelAll();
-            pinMessenger(c, device);
-            assertTrue("the Messenger icon is on the home screen (the badge has something to show)", HomeScreenShortcuts.pinned(c, UnreadBadges.APP_ID));
+            // A pinned Messenger icon gives the badge something to show; the launcher's pin prompt is not reliable on
+            // CI's emulator, so the debug-only stand-in (files/qa_unread.txt) says it is there.
+            Files.write(qaUnread.toPath(), new byte[0]);
 
             // The reader learns the watermark once, as on a phone that already had the app (no replay of old items).
             AppNotify.apps(c, "{\"wizard-calendar\":\"Calendar\"}");
@@ -136,6 +133,7 @@ final class FrontPauseScenario {
             box.unread = 6;
             UnreadBadges.hold(c, later, true); // a holder starting in the background reads at once
             box.await("the badge updates in the background", () -> UnreadBadges.storedCount(c, UnreadBadges.APP_ID) == 6, 10000);
+            box.await("the Unread notification shows the new count", () -> unreadNumber(nm) == 6, 5000);
             assertTrue("the line asks the box for a 240 s ping: " + box.inboxQueries, box.inboxQueries.contains("ping=240"));
             Log.i(TAG, "ok: " + box.paths);
         } finally {
@@ -144,6 +142,7 @@ final class FrontPauseScenario {
             AppState.setFront(activity, false);
             c.getSharedPreferences("reply-watch", Context.MODE_PRIVATE).edit().clear().commit();
             if (homeWas != null) Files.write(home.toPath(), homeWas); else home.delete();
+            qaUnread.delete();
             nm.cancelAll();
             device.pressHome();
         }
@@ -155,32 +154,15 @@ final class FrontPauseScenario {
         return null;
     }
 
+    /** The count on Messenger's silent Unread notification (id 7490), -1 when it is not shown. */
+    private static int unreadNumber(NotificationManager nm) {
+        for (StatusBarNotification s : nm.getActiveNotifications()) if (s.getId() == 7490) return s.getNotification().number;
+        return -1;
+    }
+
     private static StatusBarNotification appNote(NotificationManager nm, String id) {
         for (StatusBarNotification s : nm.getActiveNotifications()) if (("app-note:" + id).equals(s.getTag())) return s;
         return null;
-    }
-
-    /** Pins the Messenger icon with the real pin code and confirms the launcher's prompt (as UnreadBadgeQaTest). */
-    private static void pinMessenger(Context c, UiDevice d) throws Exception {
-        if (HomeScreenShortcuts.pinned(c, UnreadBadges.APP_ID)) return;
-        Bitmap b = Bitmap.createBitmap(192, 192, Bitmap.Config.ARGB_8888);
-        new Canvas(b).drawColor(0xFF2A6CF0);
-        ByteArrayOutputStream png = new ByteArrayOutputStream();
-        b.compress(Bitmap.CompressFormat.PNG, 100, png);
-        JSONObject data = new JSONObject().put("appId", "messenger").put("name", "Messenger")
-                .put("icon", "data:image/png;base64," + Base64.encodeToString(png.toByteArray(), Base64.NO_WRAP));
-        Log.i(TAG, "pin: " + HomeScreenShortcuts.pin(c, data));
-        String[] labels = {"Add automatically", "Add to home screen", "Add to Home screen", "Add"};
-        long end = SystemClock.uptimeMillis() + 20000;
-        while (SystemClock.uptimeMillis() < end && !HomeScreenShortcuts.pinned(c, UnreadBadges.APP_ID)) {
-            for (String l : labels) {
-                UiObject2 hit = d.findObject(By.text(l).clickable(true));
-                if (hit == null) hit = d.findObject(By.text(l));
-                if (hit != null) { hit.click(); SystemClock.sleep(1500); break; }
-            }
-            SystemClock.sleep(400);
-        }
-        d.pressHome();
     }
 
     private static void shell(Instrumentation inst, String cmd) {

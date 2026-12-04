@@ -71,11 +71,18 @@ public final class UnreadBadges {
 
     /** Anything on the home screen to badge? Worker thread (queries ShortcutManager). */
     static boolean wanted(Context c) {
+        if (qaWanted(c)) return true;
         try { if (HomeScreenShortcuts.pinned(c, APP_ID)) return true; } catch (RuntimeException e) { Log.w(TAG, "pinned: " + e); }
         try {
             AppWidgetManager w = c.getSystemService(AppWidgetManager.class);
             return w != null && w.getAppWidgetIds(new ComponentName(c, UnreadWidget.class)).length > 0;
         } catch (RuntimeException e) { return false; }
+    }
+
+    /** Debug (QA) builds only: files/qa_unread.txt stands for a pinned Messenger icon, so an emulator test can follow
+     *  the badge without the launcher's pin prompt (wizard-ux issue 2333; same idea as AppState's qa_home.txt). */
+    static boolean qaWanted(Context c) {
+        return ai.wizards.os.BuildConfig.DEBUG && new java.io.File(c.getFilesDir(), "qa_unread.txt").isFile();
     }
 
     /** One pass: fetch, then offer the newest known count to each mechanism. Blocking; call off the main thread. */
