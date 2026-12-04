@@ -30,8 +30,8 @@
   const listSignal = () => typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? { signal: AbortSignal.timeout(LIST_DEADLINE) } : {};
   async function fetchSessions(full, agent = '', onFirst = null) {
     const read = ++titleRead;
-    const out = []; let snapshot = '', meta = null, resets = 0, build = '';
-    const overrides = JSON.stringify(listOverrides(agent));
+    const out = []; let snapshot = '', meta = null, resets = 0, refused = 0, build = '';
+    let overrides = overridesFor(agent);
     for (let offset = 0; offset < 100000; ) {
       const slim = LIST_SUPPORT.get(agent) !== false;
       const q = `${slim ? `view=list&window=archive-50&overrides=${encodeURIComponent(overrides)}&` : ''}limit=100&offset=${offset}&include_children=false${snapshot ? `&snapshot=${encodeURIComponent(snapshot)}` : ''}${agent ? `&agent=${encodeURIComponent(agent)}` : ''}`;
@@ -39,6 +39,9 @@
       // A read that hangs must not leave Chats looking current: give up after LIST_DEADLINE and say so (offline).
       try { p = await (await req(`/wizard/hermes/api/sessions?${q}`, listSignal())).json(); }
       catch (e) {
+        // A proxy refused the URL as too long (wizard-ux issue 2425): read again from the top with fewer overrides,
+        // and only when there is nothing left to drop, use the older list like any other refusal.
+        if (slim && URL_REFUSED.includes(e.status) && refused++ < 6) { if (!shrinkOverrides(agent)) LIST_SUPPORT.set(agent,false); overrides=overridesFor(agent); offset=0; snapshot=''; out.length=0; continue; }
         if (slim && offset === 0 && [400,404].includes(e.status)) { LIST_SUPPORT.set(agent,false); continue; }
         if (offset > 0 && e.status === 409 && resets++ < 1) { offset=0; snapshot=''; out.length=0; continue; }
         throw e;
@@ -83,12 +86,18 @@
     if(TITLE_LOADING.has(scope)) return TITLE_LOADING.get(scope);
     const read = ++titleRead;
     const task=(async()=>{
-      let cursor='', snapshot='', offset=0, build='', rows=[], epoch=titleEpoch;
-      const overrides=JSON.stringify(listOverrides(scope));
+      let cursor='', snapshot='', offset=0, build='', rows=[], epoch=titleEpoch, refused=0;
+      let overrides=overridesFor(scope);
       for(let pages=0; pages<30; pages++) {
         const p=new URLSearchParams({view:'list',window:'archive-50',fields:'slim',limit:'500',offset:String(offset),include_children:'false',overrides});
         if(scope) p.set('agent',scope); if(cursor) p.set('cursor',cursor); else if(snapshot) p.set('snapshot',snapshot);
-        const value=await (await req(`/wizard/hermes/api/sessions?${p}`,listSignal())).json();
+        let value;
+        try { value=await (await req(`/wizard/hermes/api/sessions?${p}`,listSignal())).json(); }
+        catch(e) {
+          // Too long for the proxy (wizard-ux issue 2425): the same read from the top with fewer overrides.
+          if(!URL_REFUSED.includes(e.status) || refused++>=6 || !shrinkOverrides(scope)) throw e;
+          overrides=overridesFor(scope); cursor=''; snapshot=''; offset=0; build=''; rows=[]; pages=-1; continue;
+        }
         if(epoch!==titleEpoch) return;
         if(value.fields!=='slim' || !value.build) return; // an older service: retain existing search
         if(!scope && value.account_scope) {
@@ -285,7 +294,9 @@
     if (now - h.at > HOLD_DAYS * DAY) { holdEnd(k); return; }
     // His own send (from any device), or the run now waits for his approval: back with no tag.
     if (Math.max(holdMs(s.lastUserAt), holdMs(pend?.at)) > h.at || needsApproval(s)) { holdEnd(k); return; }
-    if (now - h.at < HOLD_MS) { s.archived = true; return; }
+    // A row from the list this device stored (no fresh read yet, or every read refused) says nothing new about the box:
+    // it stays archived, never ends the hold (wizard-ux issue 2427).
+    if (now - h.at < HOLD_MS || (typeof STORED_ROWS !== 'undefined' && STORED_ROWS.has(s))) { s.archived = true; return; }
     if (s.archived) return;
     const agentAt = Math.max(holdMs(s.lastAssistantAt), s.previewRole === 'assistant' ? holdMs(s.previewAt) : 0);
     if (agentAt <= h.at) { holdEnd(k); return; } // nothing new: restored on another device
@@ -528,6 +539,21 @@
       store.snapAt = Date.now();
     } catch (e) { try { localStorage.removeItem(SNAP_KEY); } catch (_) {} }
   }
+  // Rows painted from the stored list, not from a read of the box (holdApply).
+  const STORED_ROWS = new WeakSet();
+  /* What the owner just did to a chat (Archive, Restore, Snooze, a rename) and the box accepted, also in the stored list,
+   * at once (wizard-ux issue 2427). writeSnap only runs after a list read that worked: while every read is refused
+   * (a proxy 414, offline) an archived chat came back, un-archived, each time the app opened again. */
+  function patchSnap(store, s, fields) {
+    if (!s?.id || (s.agent && otherAgent(s.agent))) return;
+    try {
+      const v = readSnap(), row = v?.sessions.find(x => x && x.id === s.id); if (!row) return;
+      for (const k of fields) { if (s[k] === undefined) delete row[k]; else row[k] = clipDeep(s[k]); }
+      const key = seenKeyOf(s), d = store.deferred?.[key];
+      v.deferred = v.deferred || {}; if (d) v.deferred[key] = d; else delete v.deferred[key];
+      localStorage.setItem(SNAP_KEY, JSON.stringify(v));
+    } catch (_) {}
+  }
 
   /* A Space is an explicit membership list, not an archive window. Read only its
    * missing members, four at a time across all windows. Keep these rows in memory,
@@ -568,18 +594,46 @@
   }
 
   /* ---- store ---- */
-  function listOverrides(agent = '') {
-    const out = {}, scoped = id => (L.agentOf(id) || '') === (otherAgent(agent) ? agent : '');
-    for (const [id, at] of Object.entries(readRestored())) if (scoped(id) && Date.now()-Date.parse(at)<WEEK) out[id]={restoredAt:at};
+  /* The list overrides ride in the list URL, and a proxy refuses a long URL (HTTP 414 at about 8 KB; wizard-ux
+   * issue 2425: the box's snooze records never shrink, so on a well-used Wizard every list read was refused and
+   * Chats stayed stale on that device). Only what can change the box's window is sent, most important first, within
+   * a budget: a pending local action, a device-only restore, a routed agent's snooze (that agent's list does not apply
+   * the box's records), then the main agent's own box records, which the Agent Service already applies itself. */
+  const OVERRIDES_MAX = 4000, OVERRIDES_FIT = new Map(), URL_REFUSED = [414, 431];
+  const RESTORE_MATTERS = 30 * 864e5; // the longest Auto-archive: an older restore can no longer keep a chat out of Archive
+  function listOverrides(agent = '', max = Infinity) {
+    const out = {}, rank = {}, stamp = {}, mine = otherAgent(agent) ? agent : '', now = Date.now();
+    const scoped = (id, owner = L.agentOf(id) || '') => owner === mine;
+    const keep = (id, r, at) => { rank[id] = Math.min(rank[id] ?? 9, r); stamp[id] = Math.max(stamp[id] || 0, Date.parse(at || '') || 0); };
+    for (const [id, at] of Object.entries(readRestored())) if (scoped(id) && now-Date.parse(at)<WEEK) { out[id]={restoredAt:at}; keep(id, 1, at); }
     for (const [key,d] of Object.entries(L.deferred)) {
-      const id=key.replace(/^agent\/[^/]+\//,'').replace(/^[a-z]+:/,''); if (!scoped(id)) continue;
-      out[id]={...(d.deferred ? {deferred:true} : {restoredAt:d.updatedAt}),...out[id]};
+      const owner=key.match(/^agent\/([^/]+)\//)?.[1], id=key.replace(/^agent\/[^/]+\//,'').replace(/^[a-z]+:/,'');
+      if (!scoped(id, owner && owner !== 'hermes' ? owner : (L.agentOf(id) || ''))) continue;
+      if (!d.deferred && !(now-Date.parse(d.updatedAt)<RESTORE_MATTERS)) continue;
+      out[id]={...(d.deferred ? {deferred:true} : {restoredAt:d.updatedAt}),...out[id]}; keep(id, mine ? 2 : 3, d.updatedAt);
     }
     for (const [id,o] of OVER) if (scoped(id)) {
       const fields={}; for (const k of ['archived','deferred','restoredAt']) if (o.patch[k] !== undefined) fields[k]=o.patch[k];
-      out[id]={...out[id],...fields};
+      out[id]={...out[id],...fields}; keep(id, 0, fields.restoredAt || o.patch.deferredAt);
     }
-    return out;
+    const ids = Object.keys(out);
+    if (encodeURIComponent(JSON.stringify(out)).length <= max) return out;
+    ids.sort((a, b) => rank[a] - rank[b] || stamp[b] - stamp[a]); // newest first: each record's own time, also agent/<id>/ keys
+    const fit = {}; let size = 6; // encoded "{}"
+    for (const id of ids) {
+      const add = encodeURIComponent(JSON.stringify(id) + ':' + JSON.stringify(out[id])).length + 3; // encoded ","
+      if (size + add > max) continue;
+      fit[id] = out[id]; size += add;
+    }
+    return fit;
+  }
+  // The overrides parameter for one list read, sized to what the proxy last accepted for that agent.
+  const overridesFor = agent => JSON.stringify(listOverrides(agent, OVERRIDES_FIT.get(agent) ?? OVERRIDES_MAX));
+  // After a refused URL: a smaller budget (half, then nothing); false when there is nothing left to shrink.
+  function shrinkOverrides(agent) {
+    const was = OVERRIDES_FIT.get(agent) ?? OVERRIDES_MAX;
+    if (was <= 0) return false;
+    OVERRIDES_FIT.set(agent, was > 1000 ? Math.floor(was / 2) : 0); return true;
   }
   /* channels: moved to live-channels.js (wizard-ux issue 1665), called once here */
   const { agentInbox, channelDaily, channelReads, channelStore, sentLog } = window.WizCore.liveParts.channels({});
@@ -1237,7 +1291,7 @@
       const entry = { patch }; OVER.set(id, entry); Object.assign(s, patch); this.emit();
       // Safety: a write that never answers must not pin the thread out of its list (or block the next tap) forever; after capMs it counts as failed and the thread is restored (Close & file polls for up to 10 minutes, so it gets 11).
       let stall; const cap = new Promise((_, no) => { stall = setTimeout(() => no(new Error('write timed out')), capMs); });
-      try { await Promise.race([write(s), cap]); clearTimeout(stall); entry.settled = Date.now(); this.emit(); setTimeout(() => this.refresh(), 50); return true; }
+      try { await Promise.race([write(s), cap]); clearTimeout(stall); entry.settled = Date.now(); if (typeof patchSnap === 'function') patchSnap(this, s, ['archived', 'deferred', 'deferredAt', 'restoredAt']); this.emit(); setTimeout(() => this.refresh(), 50); return true; }
       catch (e) {
         clearTimeout(stall); if (OVER.get(id) === entry) OVER.delete(id);
         const c = this.session(id);
@@ -1338,7 +1392,7 @@
         if (!r.ok) { let msg = ''; try { msg = (await r.json())?.error?.message || ''; } catch (e) {} throw Object.assign(new Error(msg || 'rename failed'), { status: r.status }); }
         entry.settled = ++titleRead;
         confirmTitle(this, id, entry);
-        writeSnap(this);
+        writeSnap(this); if (typeof patchSnap === 'function') patchSnap(this, s, ['title']);
         setTimeout(() => this.refresh(), 50); return true;
       } catch (e) {
         if (RENAMES.get(key) === entry) {
@@ -1409,7 +1463,7 @@
   // Wizard (in its desk, or another tab) writes the same key when a chat is opened.
   addEventListener('storage', e => { if (e.key === SEEN_KEY || e.key === SEEN_BASE) { L.seen = merge(L.seen, readLocal()); L.emit(); } });
   // Open on the last snapshot (see SNAP_KEY). at stays 0, so the connection banner never counts it as a live read.
-  { const snap = readSnap(); if (snap && snap.sessions.length) { L.sessions = snap.sessions; L.deferred = snap.deferred || {}; for (const s of L.sessions) applyLocal(s); L.ok = true; L.cached = true; L.cachedAt = snap.at; } }
+  { const snap = readSnap(); if (snap && snap.sessions.length) { L.sessions = snap.sessions; L.deferred = snap.deferred || {}; for (const s of L.sessions) { STORED_ROWS.add(s); applyLocal(s); } L.ok = true; L.cached = true; L.cachedAt = snap.at; } }
   document.addEventListener('visibilitychange', () => { if (document.hidden) writeSnap(L); });
   addEventListener('pagehide', () => writeSnap(L));
   document.addEventListener('visibilitychange', () => { if (!document.hidden) L.refresh(); });
