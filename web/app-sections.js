@@ -100,6 +100,10 @@ window.WizCore.appParts.sections = function ({ $, APP, APPS, appVars, appsPanelH
       if (order.some((d, i) => secD()[i] !== d)) {
         const cur = secD()[appVars.idx]; appVars.desks = order; appVars.idx = Math.max(0, order.indexOf(cur)); syncDesks(); save();
       }
+      // The app coming to the front, however it was opened (a link in a chat, Home, voice, Back, a bar slot or section),
+      // is the newest recent app of the Apps menu, and back on Recent if it was taken off (wizard-ux issue 2350).
+      const fw = !to.home ? secW()[to.focus] || secW()[to.wins[0]] : null, fid = !fw ? '' : fw.app === 'chats' ? (fw.agent ? 'agent:' + fw.agent : '') : fw.appId || '';
+      if (fid) window.WizCore.appsPanelFront?.(fid);
       return secD().indexOf(to);
     } finally { secBusy = false; }
   }
@@ -296,7 +300,7 @@ window.WizCore.appParts.sections = function ({ $, APP, APPS, appVars, appsPanelH
     secSetPin(!id || id === secDefaultSlot() ? '' : id);
     // (the app picked and the one it replaced are this device's two most recent apps, so the slot's menu offers the
     // old one back in Recent)
-    { const now = secSlotId(), r = [now, before].filter(Boolean); store.set('recent', [...new Set([...r, ...store.get('recent', [])])].slice(0, 8)); }
+    { const now = secSlotId(), r = [now, before].filter(Boolean); store.set('recent', [...new Set([...r, ...store.get('recent', [])])].slice(0, 40)); }
     if (old && old !== secAll().slot) [...old.wins].forEach(w => closeWin(w, true));
     if (wasHere || go) secGo('slot');
     const name = APP[secSlotId()]?.name || 'Messenger';

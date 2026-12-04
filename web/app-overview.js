@@ -271,6 +271,8 @@ window.WizCore.appParts.overview = function ({ $, announce, APP, applyLayout, ap
   function focusWin(id) {
     const i = deskOf(id); if (i < 0 || appVars.desks[i].focus === id) return;
     appVars.desks[i].focus = id; applyLayout(i); save();
+    // The app now in front is the newest recent app of the Apps menu (wizard-ux issue 2350; desk moves: app-sections.js).
+    const fw = appVars.W[id]; globalThis.WizCore?.appsPanelFront?.(fw?.app === 'chats' ? (fw.agent ? 'agent:' + fw.agent : '') : fw?.appId || '');
     window.WosSkinHost?.changed();
   }
   return { closeAppPlayback, closeDesk, closeOverview, closePeek, closeWin, focusWin, insertPos, mergeDesks, moveWin, openOverview, openPeek, openWin, pillOvOpen, posOf, renderOverview, reorderDesks, SC_STEP, scLabel, scrub, sharedDeskOrder, splitDesk, bindLate: v => { if ('armBack' in v) armBack = v.armBack; if ('newDesk' in v) newDesk = v.newDesk; if ('orbUpVar' in v) orbUpVar = v.orbUpVar; if ('toast' in v) toast = v.toast; } };

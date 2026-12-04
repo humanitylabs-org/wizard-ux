@@ -17,7 +17,7 @@ export function el() {
 }
 
 export function harness({ sections = true, current = 'apps', front = 'notes', recent = ['notes', 'music', 'calendar', 'podcasts', 'maps', 'messenger'], favs = null, hidden = null, extra = [], live = null, local = new Map(), tweaks = '', fetch = undefined } = {}) {
-  const store = new Map([['recent', recent]]), puts = [], opened = [], toasts = [];
+  const store = new Map([['recent', recent]]), puts = [], opened = [], toasts = [], closed = [];
   if (favs) local.set('wos.apps.favorites.v1', JSON.stringify(favs));
   if (hidden) local.set('wos.apps.recentHidden.v1', JSON.stringify(hidden));
   const ids = ['notes', 'music', 'calendar', 'podcasts', 'maps', 'messenger', 'files', 'books', 'zen-long-name'];
@@ -41,6 +41,8 @@ export function harness({ sections = true, current = 'apps', front = 'notes', re
   vm.runInContext(kindsSrc, ctx); vm.runInContext(src, ctx);
   const api = ctx.window.WizCore.appParts.appspanel({
     $: s => s === '#dock' ? dock : null, APP, APPS: Object.values(APP), appVars, CHATS_APP: { id: 'wizard' }, device, esc: s => String(s),
+    // The shell's quiet window close (app-overview.js closeWin): the window leaves its desk, an empty desk goes.
+    closeWin: (id, quiet) => { closed.push([id, !!quiet]); for (const d of appVars.desks) d.wins = d.wins.filter(x => x !== id); delete appVars.W[id]; appVars.desks = appVars.desks.filter(d => d.home || d.wins.length); },
     ico: (t, c, a) => `<${t} class="${c}">${a.id}</${t}>`, LIVE: live || { prefOps: ops => puts.push(...JSON.parse(JSON.stringify(ops))) }, norm: s => String(s).toLowerCase(),
     openApp: a => { opened.push(a.id); appVars.W.w1.appId = a.id; }, openStoreKind: k => opened.push('store:' + k), phoneBack: { watch() {} },
     store: { get: (k, d) => store.has(k) ? JSON.parse(JSON.stringify(store.get(k))) : d, set: (k, v) => store.set(k, v) },
@@ -55,5 +57,5 @@ export function harness({ sections = true, current = 'apps', front = 'notes', re
     .map(m => m[1] ? 'h:' + m[1] : m[2] ? (m[3].includes('data-apx') ? 'x:' : '') + m[2] : 'empty:' + m[4]);
   const q = v => { panel.querySelector('[data-apq]').value = v; panel.querySelector('[data-apq]').listeners.input?.forEach(f => f()); };
   return { api, A: { ...A, favorites: () => clone(A.favorites()), recent: () => clone(A.recent()), stepList: () => clone(A.stepList()) },
-    click, rows, q, puts, opened, toasts, local, store, appVars, ctx, panel, dock };
+    click, rows, q, puts, opened, toasts, closed, local, store, appVars, ctx, panel, dock };
 }
