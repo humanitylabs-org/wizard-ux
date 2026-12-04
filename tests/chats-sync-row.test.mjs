@@ -30,7 +30,6 @@ const STATES = {
   off: { LST: { error: 'offline', at: NOW - 5000 } },
   'off never read': { LST: { error: 'offline' } },
   stale: { LST: { ok: true, at: NOW - 5 * 60000 } },
-  'stale updating': { LST: { ok: true, loading: true, at: NOW - 5 * 60000 } },
 };
 
 for (const [name, state] of Object.entries(STATES)) test(`${name}: one row, text + Troubleshoot text action, no pill`, () => {
@@ -56,7 +55,14 @@ test('off: the reason comes first, the last-updated time last (it is what an ell
 
 test('stale: says how old the list is', () => {
   assert.match(text(bar(STATES.stale)), /^Not up to date · last updated 5 min ago/);
-  assert.match(text(bar(STATES['stale updating'])), /updating…/);
+});
+
+// wizard-os issue 1337: a read in flight (the phone just woke) or a failed read being retried says nothing; live.js
+// raises LST.error once reads really fail (3 in a row, or 45 s).
+test('stale while a read is in flight or being retried: no notice', () => {
+  assert.equal(bar({ LST: { ok: true, loading: true, at: NOW - 5 * 60000 } }), '');
+  assert.equal(bar({ LST: { ok: true, retrying: true, at: NOW - 5 * 60000 } }), '');
+  assert.match(text(bar({ LST: { ok: true, at: NOW - 5 * 60000 } })), /^Not up to date · last updated 5 min ago/);
 });
 
 test('the reach wording is escaped, never markup', () => {

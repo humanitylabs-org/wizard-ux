@@ -189,6 +189,11 @@
    * in between), one read per agent at a time, none to an agent whose status is error, and an agent whose list
    * answers 404 waits FULL_EVERY before the next try. id -> { fullAt, holdUntil, holdStatus, read } */
   const AGENT_POLL = new Map();
+  /* wizard-os issue 1337: Chats said "Not up to date" after any single failed read (a phone waking, a network switch).
+   * A failed read is retried after RETRY_MS; the row says Not up to date only once the list is really stuck: STUCK_FAILS
+   * failures in a row, or reads failing for STUCK_MS. Access errors (403) and agents known to be down are never held back. */
+  const RETRY_MS = [2000, 5000, 10000], STUCK_FAILS = 3, STUCK_MS = 45e3;
+  const calmStatus = st => st.error === 'offline' && st.fails > 0 && st.fails < STUCK_FAILS && Date.now() - (st.failSince || 0) < STUCK_MS ? { ...st, error: '', retrying: true } : st;
   /* work: moved to live-work.js (wizard-ux issue 1665), called once here */
   const { AG, AGENT_OF, AGENT_SEEN, AGENT_SEEN_KEY, AGENT_WAIT, aq, ARCH_KEY, archiveAfterDays, byOldest, byPriority, cardAt, chatLayout, DAY, fetchDispositions, fetchSeen, groupSwitch, groupWork, inWorking, isDeferred, isErr, LAYOUT_KEY, needsApproval, otherAgent, prefOps, putPrefs, putSeen, readyRank, rq, sectionTime, snoozeLast, STALE_AFTER, bindLate: workLate } = window.WizCore.liveParts.work({ J, req });
   seenLate({ otherAgent, putSeen });
@@ -748,7 +753,8 @@
         try {
           const started = Date.now();
           // Coming back to a list that is already old (phone woke, slow server): repaint now so Chats says it is updating.
-          this.loadingAt = started; if (this.at && started - this.at > STALE_AFTER) this.emit();
+          // (After this tick: this.loading is set by then, so the repaint knows a read is under way, wizard-os issue 1337.)
+          this.loadingAt = started; if (this.at && started - this.at > STALE_AFTER) Promise.resolve().then(() => this.emit());
           const full = !this.fullAt || Date.now() - this.fullAt > FULL_EVERY;
           const side = Promise.all([fetchDispositions(), fetchSeen().catch(() => null)]);
           const apply = (got, deferred, remote) => {
@@ -777,7 +783,7 @@
           // Retry device-local reads after reconnect/reload; failed writes must not strand a private receipt.
           // Once per record version (wizard-ux issue 1428), never on every list read.
           resendSeen(this, merged, remote);
-          this.ok = true; this.error = ''; this.at = Date.now(); this.cached = false;
+          this.ok = true; this.error = ''; this.at = Date.now(); this.cached = false; this.fails = 0; this.failSince = 0;
           setTimeout(preload, 0); // main-list truth, before unrelated runtimes
           };
           // Only a cold list paints early; a later full walk replaces a list that is already on screen in one go.
@@ -803,7 +809,13 @@
           if (fromSnap) await Promise.race([agents, new Promise(r => setTimeout(r, AGENT_WAIT))]);
           emitIfChanged();
           await agents;
-        } catch (e) { this.error = e.status === 403 ? 'access' : 'offline'; this.errorAt = Date.now(); }
+        } catch (e) {
+          this.error = e.status === 403 ? 'access' : 'offline'; this.errorAt = Date.now();
+          // One missed read is not "Not up to date" (wizard-os issue 1337): read again soon, quietly (calmStatus).
+          this.fails = (this.fails || 0) + 1; this.failSince ||= this.errorAt;
+          const wait = this.error === 'offline' && RETRY_MS[this.fails - 1];
+          if (wait) setTimeout(() => { if (!document.hidden && this.error) this.refresh(); }, wait);
+        }
         finally { this.loading = null; emitIfChanged(); }
       })();
       return this.loading;
@@ -862,9 +874,13 @@
           } catch (e) {
             // Same contract as the main list: a failed refresh keeps the threads already shown and marks them
             // Not up to date (with the real last-read time); only an agent never read yet shows the connection card.
-            const prev = this.agentStatus[id], error = e.status === 403 ? 'access' : 'offline';
+            const prev = this.agentStatus[id], error = e.status === 403 ? 'access' : 'offline', failAt = Date.now();
             this.agentSessions[id] = this.agentSessions[id] || [];
-            this.agentStatus[id] = prev?.ok && error !== 'access' ? { ok: true, error, at: prev.at } : { ok: false, error, at: Date.now() };
+            // Failures in a row, so one missed read stays quiet while it is read again soon (wizard-os issue 1337).
+            const fails = prev?.error ? (prev.fails || 0) + 1 : 1, failSince = (prev?.error && prev.failSince) || failAt;
+            this.agentStatus[id] = prev?.ok && error !== 'access' ? { ok: true, error, at: prev.at, fails, failSince } : { ok: false, error, at: failAt, fails, failSince };
+            const wait = error === 'offline' && e.status !== 404 && RETRY_MS[fails - 1];
+            if (wait) globalThis.setTimeout?.(() => { if (!document.hidden && this.agentStatus[id]?.error) this.refreshAgents(this.deferred, id).catch?.(() => {}); }, wait);
             // No list there (404): back off instead of re-asking on every poll; the retry tries the list shape again.
             if (e.status === 404) { p.holdUntil = Date.now() + FULL_EVERY; p.holdStatus = a.status || ''; LIST_SUPPORT.delete(id); }
           } finally { if (p.read === mine) p.read = null; }
@@ -923,7 +939,20 @@
     // A private agent's thread (by id): its rows carry the lock and its words never enter another agent's context.
     // A main-list thread is private when the default agent is (private first, wizard-ux issue 1728: its rows are that agent's).
     isPrivate(id) { const A = AG(); if (!A || !id || id === '__new__') return false; const a = this.agentOf(id) || A.defaultId?.() || ''; return !!a && !!A.isPrivate?.(A.get?.(a)); },
-    statusFor(agent = '') { return otherAgent(agent) ? (this.agentStatus[agent] || { ok: false, error: '' }) : { ok: this.ok, error: this.error, cached: this.cached, cachedAt: this.cachedAt, loading: !!this.loading, at: this.at || 0 }; },
+    // What Chats' sync row shows (calmStatus): a read that failed but is being retried says nothing yet, and on a box that
+    // answers the change number, at is when the box last said the list had not changed (wizard-os issue 1337).
+    statusFor(agent = '') {
+      if (otherAgent(agent)) { const st = this.agentStatus[agent]; return st ? calmStatus(st) : { ok: false, error: '' }; }
+      return { ...calmStatus({ error: this.error, fails: this.fails, failSince: this.failSince }), ok: this.ok, cached: this.cached, cachedAt: this.cachedAt, loading: !!this.loading, at: this.freshAt() };
+    },
+    // The list's last-known-current time. The change number (core/poll-clock.js) means a quiet box is read only every
+    // ~2 minutes, so the last read alone made every idle list look a minute stale. Its answer counts once the last read
+    // that worked started after the last change it announced.
+    freshAt() {
+      const at = this.at || 0, C = globalThis.WosPoll?.changes;
+      if (!at || this.error || !C?.live() || typeof C.at !== 'function' || (this.listAskedAt || 0) < (this.listChangedAt || 0)) return at;
+      return Math.max(at, C.at() || 0);
+    },
     // The non-default agent a thread is pinned to, or '' for the main agent.
     agentOf(id) { if (!id || id === '__new__') return ''; const a = AGENT_OF.get(id); return a && otherAgent(a) ? a : ''; },
     pinAgent(id, agent) { if (id && agent && otherAgent(agent)) AGENT_OF.set(id, agent); },
@@ -1645,6 +1674,7 @@
   // read repaints everything in the same burst.
   // A read already in flight started before the change: read once more after it.
   LIST_CLOCK?.changes.on(['sessions', 'seen', 'inbox', 'channels'], parts => {
+    L.listChangedAt = Date.now(); // freshAt: the list is current again once a read that starts after this lands
     if (parts.includes('inbox')) { L.agentInbox.fresh(); L.sentLog.fresh(); }
     if (parts.includes('channels')) { L.chanStore.fresh(); L.chanReads.fresh(); }
     if (parts.includes('sessions') || parts.includes('channels')) L.chanDaily.fresh();
