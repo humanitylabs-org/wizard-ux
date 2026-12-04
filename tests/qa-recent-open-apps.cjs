@@ -7,7 +7,7 @@
 //  2. Recent lists every open app, a pinned one too;
 //  3. × on an open app's row closes it (its window is gone, Back does not come back to it) and takes the row away;
 //     opening it again puts it back on Recent;
-//  4. Messenger stays the last Recent row (wizard-ux issue 2325);
+//  4. the Apps menu has no Messenger row while Messenger is in its slot (wizard-ux issue 2463);
 //  5. with 6 pinned and 6 taken-off apps, then 4 other apps used, Recent shows those 4, newest first;
 //  6. an app taken off Recent and switched to through a bar slot is on Recent again and off appRecentHidden.
 // QA_STAGE=baseline: record only (for a QA_WEB of origin/main before the change); the script exits 0 and prints the rows.
@@ -127,7 +127,10 @@ const stub = name => `<!doctype html><meta name="viewport" content="width=device
     await tap(tile('slot')); await nap(500);
     ({ m, p } = await step('1c-slot-notes'));
     check(p.front === 'notes' || p.current === 'slot', '1c. Notes is in front through its bar slot ' + JSON.stringify(p));
-    check(ids(m)[0] === 'notes', '1c. a bar slot switch puts Notes at the top of Recent ' + JSON.stringify(ids(m)));
+    // Notes shows in the Messenger slot, so the Apps menu leaves it out (wizard-ux issue 2463): it is on top of the history.
+    const hist = await page.evaluate(() => JSON.parse(localStorage.getItem('wos.recent') || '[]'));
+    check(hist[0] === 'notes', '1c. a bar slot switch puts Notes at the top of Recent ' + JSON.stringify(hist));
+    check(!ids(m).includes('notes'), '1c. and the Apps menu does not list the Messenger slot\'s Notes (2463) ' + JSON.stringify(ids(m)));
     await closeMenu(); await page.evaluate(() => window.WizCore.phoneSections.pin('')); await nap(900);
 
     // 2. Every open app is listed, a pinned one too.
@@ -155,9 +158,9 @@ const stub = name => `<!doctype html><meta name="viewport" content="width=device
     ({ m, p } = await step('3-reopen-tasks'));
     check(ids(m)[0] === 'tasks' && !p.hidden.includes('tasks'), '3. opened again, Tasks is back on Recent ' + JSON.stringify({ recent: ids(m), hidden: p.hidden }));
 
-    // 4. Messenger stays the last Recent row, without an ×.
-    const last = m?.recent[m.recent.length - 1];
-    check(last?.id === 'messenger' && !last.x && last.base, '4. Messenger is the last Recent row, no × ' + JSON.stringify(m?.recent));
+    // 4. Messenger is in its slot, so the Apps menu has no Messenger row (wizard-ux issue 2463; while it is off the bar it
+    // ends Recent: tests/qa-recent-other-slot.cjs).
+    check(!ids(m).includes('messenger'), '4. no Messenger row while Messenger is in its slot ' + JSON.stringify(m?.recent));
 
     // 5. 6 pinned, 6 taken off, then 4 other apps used: those 4, newest first.
     await goHome();
