@@ -29,18 +29,19 @@ function fire(target, type, init = {}) {
   return { stopped, e };
 }
 
-function shell({ on = true, current = 'chats', recent = null, views = ['inbox', 'sent', 'archived', '#philosopher', '#@agent:claude'] } = {}) {
+function shell({ on = true, current = 'chats', recent = null, views = ['inbox', 'sent', 'archived', '#philosopher', '#@agent:claude'], tweaks = '', thread = null, list = {} } = {}) {
   const local = new Map(recent ? [['wos.chats.switcher.v1', JSON.stringify({ recent })]] : []), timers = [], calls = { go: [], sections: [], vib: [] };
-  const root = { attrs: {}, dataset: { shell: 'phone' }, getAttribute(k) { return this.attrs[k] ?? null; } };
+  const root = { attrs: {}, dataset: { shell: 'phone', tweaks }, getAttribute(k) { return this.attrs[k] ?? null; } };
+  const scroller = { scrollTop: 900 }, chatState = { ...list }; calls.clear = 0; calls.picked = [];
   const dock = node(), device = node(), orb = node(), made = [];
   let cur = 'inbox', hotAt = null;
-  const w = { id: 'c', app: 'chats' };
+  const w = { id: 'c', app: 'chats', thread };
   const S = { views: () => ({ cur, base: views.filter(k => !k.startsWith('#')).map(key => ({ key, label: key[0].toUpperCase() + key.slice(1) })), grid: views.filter(k => k.startsWith('#')).map(key => ({ key, kind: key.includes('@agent') ? 'agent' : 'tag', label: key, emoji: '#', sigil: '' })) }),
     view: () => cur, go: (win, key) => { calls.go.push(key); cur = key; return true; } };
   let section = current;
   const ctx = {
     window: { WizCore: { appParts: {}, workspaceNav: { label: () => '6' }, phoneSections: { on: () => on, current: () => section, sections: () => ({ chats: 'dc' }), go: n => { calls.sections.push(n); section = n; } } } },
-    document: { documentElement: root, createElement: () => { const e = node(); made.push(e); return e; }, elementFromPoint: (x, y) => hotAt && y < 700 ? { closest: s => s.includes('[data-csview]') ? { dataset: { csview: hotAt } } : null } : null },
+    document: { documentElement: root, querySelector: s => s.includes('.win[data-win="c"]') && s.includes('.ch-scroll') ? scroller : null, createElement: () => { const e = node(); made.push(e); return e; }, elementFromPoint: (x, y) => hotAt && y < 700 ? { closest: s => s.includes('[data-csview]') ? { dataset: { csview: hotAt } } : null } : null },
     localStorage: { getItem: k => local.has(k) ? local.get(k) : null, setItem: (k, v) => local.set(k, String(v)) },
     setTimeout: (f, ms) => { timers.push({ f, ms }); return timers.length; }, clearTimeout: id => { if (timers[id - 1]) timers[id - 1].f = null; },
     requestAnimationFrame: f => f(), MutationObserver: class { observe() {} }, addEventListener() {}, Date, Math, JSON, Object, Array, String, console,
@@ -48,12 +49,12 @@ function shell({ on = true, current = 'chats', recent = null, views = ['inbox', 
   ctx.window.window = ctx.window; vm.createContext(ctx);
   vm.runInContext(read('app-chatsswitch.js'), ctx);
   const back = [];
-  const api = ctx.window.WizCore.appParts.chatsswitch({ $: s => ({ '#dock': dock, '#orbWrap': orb })[s] || null, appVars: { desks: [{ id: 'dc', wins: ['c'] }], W: { c: w }, sheet: null }, CHATS: { switcher: S }, CHATS_APP: { id: 'wizard' },
+  const api = ctx.window.WizCore.appParts.chatsswitch({ $: s => ({ '#dock': dock, '#orbWrap': orb })[s] || null, appVars: { desks: [{ id: 'dc', wins: ['c'] }], W: { c: w }, sheet: null }, CHATS: { switcher: S, ch: () => chatState, clearAll: () => { calls.clear++; chatState.q = ''; chatState.filter = ''; } }, CHATS_APP: { id: 'wizard' },
     device, esc: s => String(s), mainChats: x => x === w, phoneBack: { watch: (active, run, name) => back.push({ active, run, name }) }, vib: ms => calls.vib.push(ms) });
   const tile = { dataset: { sec: 'chats' }, setPointerCapture() {}, closest: s => s.includes('[data-sec="chats"]') ? tile : null, dock };
   const other = { dataset: { sec: 'home' }, closest: () => null, dock };
   const runTimers = () => { for (const t of timers.splice(0)) t.f?.(); };
-  return { api, S: ctx.window.WizCore.chatsSwitcher, calls, tile, other, dock, runTimers, back, setHot: k => { hotAt = k; }, setCur: k => { cur = k; }, recent: () => JSON.parse(local.get('wos.chats.switcher.v1') || '{}').recent || [], sheet: made[0], setSection: s => { section = s; }, ctx };
+  return { api, S: ctx.window.WizCore.chatsSwitcher, calls, tile, other, dock, runTimers, back, setHot: k => { hotAt = k; }, setCur: k => { cur = k; }, recent: () => JSON.parse(local.get('wos.chats.switcher.v1') || '{}').recent || [], sheet: made[0], setSection: s => { section = s; }, ctx, scroller, chatState, w };
 }
 
 test('without the four-section bar the Chats tile is today\'s (no sheet, nothing stopped, no stepper)', () => {
@@ -232,4 +233,56 @@ test('menu-pointer: the Chats menu points at the Chats tile (tap and hold)', () 
   h.setSection('home'); fire(h.tile, 'pointerdown', { clientX: 50, clientY: 880 }); h.runTimers();
   assert.equal(h.S.isOpen(), true); assert.deepEqual(calls, [{ panel: true, tile: chatsTile }], 'hold: the Chats tile');
   fire(h.tile, 'pointerup', { clientX: 50, clientY: 880 });
+});
+
+// Double-tap Chats for Inbox (wizard-ux issue 2373, switch wizard/chats-double-tap, off by default). Each tap is a finger
+// down and its click; `at` the finger-down time stamp. Browser proof: tests/qa-chats-double-tap.cjs.
+const tap = (h, at, t = h.tile) => { fire(t, 'pointerdown', { timeStamp: at, isPrimary: true }); fire(t, 'pointerup', { timeStamp: at + 40 }); return fire(t, 'click', { timeStamp: at + 45 }); };
+const DBL = 'wizard/chats-double-tap';
+
+test('2373 off: a double tap on Chats does what it did (the menu opens and closes, the view stays, the list keeps its place)', () => {
+  const h = shell(); h.setCur('sent');
+  tap(h, 1000); assert.equal(h.S.isOpen(), true, 'the first tap opens the menu');
+  tap(h, 1120); assert.equal(h.S.isOpen(), false, 'the second closes it');
+  assert.deepEqual(h.calls.go, [], 'no view change'); assert.equal(h.scroller.scrollTop, 900, 'the list keeps its place');
+});
+
+test('2373 on: from Sent, a tag or Archived a double tap shows Inbox at the top with no menu left open', () => {
+  for (const from of ['sent', '#philosopher', 'archived']) {
+    const h = shell({ tweaks: DBL }); h.setCur(from);
+    tap(h, 1000); assert.equal(h.S.isOpen(), true, 'a single tap still opens the menu');
+    const r = tap(h, 1150);
+    assert.equal(r.stopped, true); assert.equal(h.S.isOpen(), false, from + ': the menu is closed in the same tap');
+    assert.deepEqual(h.calls.go, ['inbox'], from + ': Inbox'); assert.equal(h.scroller.scrollTop, 0, from + ': scrolled to the top');
+    assert.equal(h.chatState.listPlace, null, 'the old list place is not put back');
+  }
+});
+
+test('2373 on: on Inbox a double tap only scrolls to the top; a search or filter is cleared', () => {
+  const h = shell({ tweaks: DBL });
+  tap(h, 1000); tap(h, 1100);
+  assert.deepEqual(h.calls.go, [], 'Inbox stays Inbox'); assert.equal(h.scroller.scrollTop, 0); assert.equal(h.S.isOpen(), false); assert.equal(h.calls.clear, 0, 'nothing else changes');
+  const q = shell({ tweaks: DBL, list: { q: 'garden', tsearch: true } });
+  tap(q, 1000); tap(q, 1100);
+  assert.equal(q.calls.clear, 1, 'the search goes'); assert.equal(q.chatState.q, ''); assert.equal(q.chatState.tsearch, false);
+});
+
+test('2373 on: from another section the first tap goes to Chats as before, the second lands on Inbox', () => {
+  const h = shell({ tweaks: DBL, current: 'home' }); h.setCur('sent');
+  assert.equal(tap(h, 1000).stopped, false, 'the first tap goes on to the sections bar (Chats opens)');
+  h.setSection('chats'); // (app-sections.js went to Chats)
+  tap(h, 1200);
+  assert.deepEqual(h.calls.go, ['inbox']); assert.equal(h.S.isOpen(), false); assert.equal(h.scroller.scrollTop, 0);
+});
+
+test('2373 on: slow taps, an open chat and a third tap keep today\'s behaviour', () => {
+  const slow = shell({ tweaks: DBL }); slow.setCur('sent');
+  tap(slow, 1000); tap(slow, 1500);
+  assert.equal(slow.S.isOpen(), false, 'two slow taps: open, then close'); assert.deepEqual(slow.calls.go, []);
+  const th = shell({ tweaks: DBL, thread: 'qa-read' }); th.setCur('sent');
+  tap(th, 1000); tap(th, 1100);
+  assert.equal(th.S.isOpen(), false, 'no menu left'); assert.deepEqual(th.calls.go, [], 'the open chat is not touched'); assert.equal(th.scroller.scrollTop, 900);
+  const three = shell({ tweaks: DBL }); three.setCur('sent');
+  tap(three, 1000); tap(three, 1100); assert.deepEqual(three.calls.go, ['inbox']);
+  tap(three, 1200); assert.equal(three.calls.go.length, 1, 'a third quick tap starts a new pair, not a second jump');
 });

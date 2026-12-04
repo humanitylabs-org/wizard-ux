@@ -194,6 +194,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Clear status marks in Chats**: One clear mark per chat row.
 - **Desktop keys refresh**: ⌥ keys on chat columns.
 - **Dock position and pinned chats**: Desktop: dock edge, pinned chats. Where: Settings › Appearance › Dock position.
+- **Double-tap Chats for Inbox**: Back to Inbox, at the top.
 - **Hide the bottom bar in an open chat**: Chat fills the phone.
 - **Inbox: the 3 things that matter now**: Hourly ping, urgent only between.
 - **Links wait for a tap**: Desktop: links wait on a card.
@@ -208,7 +209,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Private agent ready ahead**: Private agent builds behind Welcome.
 - **Private first setup**: New installs start private with Tinfoil.
 - **Repair the agent's Wizard connection**: Failing app tools: `wizard link` restores the token.
-- **Reply buttons on the folded reply**: Quick reply buttons show under a folded reply's summary.
+- **Reply buttons on the folded reply**: Quick replies under a folded reply.
 - **Send and go**: On desktop, sending opens a fresh chat.
 - **Settings pages and Home cards**: Plain Settings pages; Home shows the cards you pin.
 - **Share feature counts**: Sends features you tried, thumbs and a random box id.
@@ -219,7 +220,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Summary or full reply**: Summary card or full reply, never both.
 - **Tags only once you add one**: Tags tab once you add a tag.
 - **Tell the team about failed updates**: A failed update files a bug.
-- **Tidier Try new features**: Sections with jump bar, off first, pick-one rows, own menu item, counts in Privacy.
+- **Tidier Try new features**: Sections, jump bar, pick-one rows, own menu item.
 - **Twin chats**: Twin chat headers, no X.
 - **Why a reply failed**: Failed replies say why.
 - **Working chats wait in Sent**: A working chat waits in Sent, not Inbox.

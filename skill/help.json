@@ -503,11 +503,11 @@
       "where": "Settings › Try new features › Check for updates"
     },
     "wizard/feature-groups": {
-      "help": "Sections with jump bar, off first, pick-one rows, own menu item, counts in Privacy.",
+      "help": "Sections, jump bar, pick-one rows, own menu item.",
       "where": "Settings › Try new features › Tidier Try new features"
     },
     "wizard/reply-card-buttons": {
-      "help": "Quick reply buttons show under a folded reply's summary.",
+      "help": "Quick replies under a folded reply.",
       "where": "Settings › Try new features › Reply buttons on the folded reply"
     },
     "wizard/reply-card-swap": {
@@ -561,6 +561,11 @@
     "wizard/chats-home-icon": {
       "help": "Chats gets its own phone icon.",
       "where": "Settings › Try new features › Chats on its own home-screen icon"
+    }
+,
+    "wizard/chats-double-tap": {
+      "help": "Back to Inbox, at the top.",
+      "where": "Settings › Try new features › Double-tap Chats for Inbox"
     }
   },
   "screenOrder": [
