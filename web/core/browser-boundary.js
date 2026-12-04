@@ -18,6 +18,10 @@
  *    the field did not change in between, release() lets it go.
  *  - field.focus: the app says (a boolean, nothing else) whether a text field has focus, so the shell's dictation
  *    (core/focused-field.js) can offer the orb for a sandboxed app; fieldState(frame) and onField(fn) expose it.
+ *  - orb.spot / orb.lift (wizard-ux issue 2372): orbSpot(frame, box) tells the app where the shell's orb rests over its
+ *    window (a box in the window's own coordinates); the app answers how far up (px) the orb must move to leave its own
+ *    controls there tappable and whether it steps aside at the end of a list (a number and a yes/no, nothing else),
+ *    again whenever that changes. orbLift(frame), orbAside(frame) and onOrbLift(fn).
  *  - input: a click in the app (to focus its window), the window losing focus, Esc, bare ⌥ (the keys guide) and the
  *    ⌥ codes named by keys(codes) and by the running layout's layoutKeys(codes), never plain typing; the app holds exactly those back from its own page. The shell
  *    cannot tell a real key from a made-up one, so keys(codes) must only name keys that move around the owner's own
@@ -97,7 +101,7 @@
   if (!window.WizShellBoundary?.on && !remembered()) return;
   try { if (window.top !== window) return; } catch (_) { return; }
   const VERSION = 1, TYPE = 'wizard:boundary', ASK_MS = 1200, SANDBOX = 'allow-scripts allow-forms allow-downloads';
-  const sessions = new Map(), pending = new Map(), fieldListeners = new Set(), inputListeners = new Set();
+  const sessions = new Map(), pending = new Map(), fieldListeners = new Set(), inputListeners = new Set(), orbListeners = new Set();
   const resetListeners = new Set(), SERVED = ['badge.set', 'titlebar.set', 'share.text', 'share.file', 'share.wizard', 'voice.transcribe', 'update.hold', 'update.release',
     'share.receive', 'share.targets', 'share.pending', 'share.ack', 'audio.duck', 'vault.has', 'vault.seal', 'vault.open', 'vault.forget',
     'identity.info', 'identity.sign', 'identity.nip44_encrypt', 'identity.nip44_decrypt',
@@ -254,6 +258,13 @@
     }
   }
   const fieldChanged = () => { for (const fn of [...fieldListeners]) { try { fn(); } catch (_) {} } };
+  const orbChanged = f => { for (const fn of [...orbListeners]) { try { fn(f); } catch (_) {} } };
+  // The orb's resting box over an app window, in that window's coordinates: four whole pixels, or null.
+  const orbBox = b => {
+    if (!b || typeof b !== 'object') return null;
+    const v = ['x', 'y', 'w', 'h'].map(k => Math.round(Number(b[k])));
+    return v.every(n => Number.isFinite(n) && Math.abs(n) <= 20000) && v[2] > 0 && v[3] > 0 ? Object.freeze({ x: v[0], y: v[1], w: v[2], h: v[3] }) : null;
+  };
   const newChannel = () => (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36));
   const opaqueFrame = f => !!f && f.tagName === 'IFRAME' && f.hasAttribute('sandbox') && !String(f.getAttribute('sandbox')).split(/\s+/).includes('allow-same-origin') && !f.hasAttribute('srcdoc');
   const connected = st => !!st && st.frame.isConnected && sessions.get(st.frame) === st;
@@ -270,6 +281,7 @@
     st.channel = newChannel(); st.ready = false; st.backPending = false; st.inflight = 0; st.netInflight = 0; st.appKeys = [];
     // A new document: whatever field it had focused is gone, and old dictation seals no longer match (gen).
     st.gen = (st.gen || 0) + 1; if (st.field) { st.field = false; fieldChanged(); }
+    if (st.orbLift || st.orbAside) { st.orbLift = 0; st.orbAside = false; orbChanged(st.frame); } // a new document says it again
     themedWin(st.frame)?.classList.remove('wz-themed');
     // Whatever the old document put in its window (title-bar tools) goes with it; the client sends it again.
     for (const fn of [...resetListeners]) { try { fn(st.frame); } catch (_) {} }
@@ -407,6 +419,7 @@
       // core/reach.js). Only this frame's own window, on the current channel, can raise it.
       try { st.frame.dispatchEvent(new Event('wizard:boundary-ready')); } catch (_) {}
       if (st.appearance) send(st, 'theme', { appearance: st.appearance, layer: st.layer || null });
+      if (st.orbSpot) send(st, 'orb.spot', { box: st.orbSpot });
       try { window.WizAppearance?.sync?.(); } catch (_) {}
       return;
     }
@@ -414,6 +427,12 @@
       // Every report repaints: focus coming back into the frame from the shell changes nothing here but the shell's
       // own focus, which the shell cannot observe inside the frame.
       st.field = d.editable === true; fieldChanged();
+      return;
+    }
+    if (d.op === 'orb.lift') {
+      // Only a number of pixels, kept within the window; only while the shell has an orb over this window.
+      const px = st.orbSpot && Number.isFinite(d.px) ? Math.max(0, Math.min(Math.round(d.px), 4000)) : 0, aside = !!st.orbSpot && d.aside === true;
+      if (px !== (st.orbLift || 0) || aside !== !!st.orbAside) { st.orbLift = px; st.orbAside = aside; orbChanged(st.frame); }
       return;
     }
     if (d.op === 'input') { input(st, d); return; }
@@ -847,6 +866,19 @@
     // generation a seal belongs to. null = not attached or not ready.
     fieldState(frame) { const st = sessions.get(frame); return connected(st) && st.ready ? Object.freeze({ focused: st.field, gen: st.gen }) : null; },
     onField(fn) { if (typeof fn !== 'function') return () => {}; fieldListeners.add(fn); return () => fieldListeners.delete(fn); },
+    // The orb over an app window (wizard-ux issue 2372): where it rests (null: no orb there), and how far up the app
+    // asked it to move so none of its own controls sit under it. onOrbLift(fn) gets the frame when that changes.
+    orbSpot(frame, box) {
+      const st = sessions.get(frame); if (!connected(st)) return false;
+      const b = orbBox(box), was = st.orbSpot;
+      if (b === was || (b && was && b.x === was.x && b.y === was.y && b.w === was.w && b.h === was.h)) return true;
+      st.orbSpot = b; if (!b && (st.orbLift || st.orbAside)) { st.orbLift = 0; st.orbAside = false; orbChanged(frame); }
+      if (st.ready) send(st, 'orb.spot', { box: b });
+      return true;
+    },
+    orbLift(frame) { const st = sessions.get(frame); return connected(st) && st.orbSpot ? st.orbLift || 0 : 0; },
+    orbAside(frame) { const st = sessions.get(frame); return connected(st) && !!st.orbSpot && st.orbAside === true; },
+    onOrbLift(fn) { if (typeof fn !== 'function') return () => {}; orbListeners.add(fn); return () => orbListeners.delete(fn); },
     // Desktop keys: which ⌥ codes the shell takes (the app then keeps them from its page), and the input it forwards.
     keys(codes) { baseKeys = codeList(codes); claimNow(); },
     // A layout's own window keys, taken too while it runs (the same rule: only keys that move between and around the

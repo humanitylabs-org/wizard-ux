@@ -1206,3 +1206,47 @@ test('link.open is served only right after a real tap in this focused, visible w
   assert.equal(await ask(), true);
   assert.deepEqual(seen, [['link.open', 'https://example.com/']]);
 });
+
+// wizard-ux issue 2372: the shell's orb floats over a sandboxed app; the app (which the shell can't read) says how far
+// up the orb must move to leave its own bottom controls tappable, as one number, again after a reload.
+test('orb over a sandboxed app: the app answers how far up the orb moves, only a number', async () => {
+  const sh = shell(), f = frame(sh);
+  f.a.WizBoundaryClient.connect({ onBack: () => false, onTheme: () => true });
+  // The app's page: a search bar along the bottom (top 744 of an 800 px window) that stays on the screen.
+  const bar = { nodeType: 1, parentElement: null, closest() { return this; }, getBoundingClientRect: () => ({ top: 744, bottom: 788, left: 12, right: 400, width: 388, height: 44 }) };
+  Object.assign(f.a, { innerWidth: 412, innerHeight: 800, getComputedStyle: () => ({ position: 'static', overflowY: 'visible' }), MutationObserver: class { observe() {} disconnect() {} } });
+  Object.assign(f.a.document, { documentElement: {}, scrollingElement: { scrollHeight: 800, clientHeight: 800 }, elementFromPoint: (x, y) => (y >= 744 && y <= 788 ? bar : null) });
+  sh.B.attach(f.el);
+  await tick();
+  const seen = []; sh.B.onOrbLift(fr => seen.push(sh.B.orbLift(fr)));
+  assert.equal(sh.B.orbLift(f.el), 0, 'no orb over the window yet');
+  sh.B.orbSpot(f.el, { x: 344, y: 740, w: 52, h: 52 });
+  await tick(); await tick(); await tick();
+  assert.equal(sh.B.orbLift(f.el), 740 + 52 - 744 + 8, 'the orb ends 8 px above the bar');
+  const msg = f.sent.filter(m => m.data.op === 'orb.lift').at(-1).data;
+  assert.deepEqual(Object.keys(msg).sort(), ['aside', 'channel', 'op', 'px', 'type', 'version'], 'nothing but the number and a yes/no crosses');
+  assert.equal(msg.aside, false); assert.equal(sh.B.orbAside(f.el), false);
+  // A reload: a new document says it again on the new channel (the shell sends the spot again on ready).
+  f.load(); assert.equal(sh.B.orbLift(f.el), 0);
+  await tick(); await tick(); await tick();
+  assert.equal(sh.B.orbLift(f.el), 56);
+  // Nothing under the orb any more: it rests.
+  f.a.document.elementFromPoint = () => null;
+  sh.B.orbSpot(f.el, { x: 344, y: 741, w: 52, h: 52 });
+  await tick(); await tick(); await tick();
+  assert.equal(sh.B.orbLift(f.el), 0);
+  assert.ok(seen.includes(56) && seen.at(-1) === 0, JSON.stringify(seen));
+  // The page scrolled to the end of a list whose last row's switch sits under the orb: the orb steps aside.
+  const sw = { nodeType: 1, parentElement: null, closest() { return this; }, getBoundingClientRect: () => ({ top: 744, bottom: 784, left: 348, right: 396, width: 48, height: 40 }) };
+  Object.assign(f.a.document, { scrollingElement: { scrollHeight: 3000, clientHeight: 800, scrollTop: 2200 }, elementFromPoint: (x, y) => (x >= 348 && y >= 744 && y <= 784 ? sw : null) });
+  sh.B.orbSpot(f.el, { x: 344, y: 742, w: 52, h: 52 });
+  await tick(); await tick(); await tick();
+  assert.equal(sh.B.orbAside(f.el), true);
+  assert.equal(sh.B.orbLift(f.el), 0);
+  // A made-up answer is only ever a number within the window; with no orb over the window it counts for nothing.
+  sh.ev.fire('message', { source: f.a, origin: 'null', data: { type: 'wizard:boundary', version: 1, channel: f.sent.at(-1).data.channel, op: 'orb.lift', px: 'all' } });
+  assert.equal(sh.B.orbLift(f.el), 0);
+  sh.B.orbSpot(f.el, null);
+  sh.ev.fire('message', { source: f.a, origin: 'null', data: { type: 'wizard:boundary', version: 1, channel: f.sent.at(-1).data.channel, op: 'orb.lift', px: 300 } });
+  assert.equal(sh.B.orbLift(f.el), 0);
+});
