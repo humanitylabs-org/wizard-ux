@@ -23,9 +23,10 @@
   const now = () => Date.now();
   function run() {
     timer = 0; due = 0;
-    const t = now(), hidden = hiddenNow();
+    // Visible: a job may run up to half a tick early, so it lands on the 1 s grid. Hidden: never before its full interval.
+    const t = now(), hidden = hiddenNow(), slack = hidden ? 0 : SLACK;
     for (const j of [...jobs]) {
-      if (!jobs.has(j) || (hidden && !j.hidden) || t - j.last < j.ms - SLACK) continue;
+      if (!jobs.has(j) || (hidden && !j.hidden) || t - j.last < j.ms - slack) continue;
       j.last = t;
       try { j.fn(); } catch (e) { console.error(e); }
     }
@@ -38,7 +39,7 @@
     if (hiddenNow()) {
       const t = now(), back = [...jobs].filter(j => j.hidden);
       if (!back.length) { if (timer) { clearTimeout(timer); timer = 0; due = 0; } return; }
-      wait = Math.max(TICK, Math.min(...back.map(j => j.last + j.ms - SLACK - t)));
+      wait = Math.max(TICK, Math.min(...back.map(j => j.last + j.ms - t)));
     }
     const at = now() + wait;
     if (timer && due <= at) return;

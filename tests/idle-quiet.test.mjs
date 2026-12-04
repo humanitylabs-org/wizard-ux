@@ -117,7 +117,8 @@ test('shared tick: hidden, only jobs that ran hidden before keep running, at the
   t.run(2000); const before = { ...runs }, f0 = t.fired();
   t.visibility(true); t.run(30000);
   assert.equal(runs.vault, before.vault, 'a visible-only job sleeps while hidden');
-  assert.ok(runs.versions - (before.versions || 0) >= 9, 'a hidden job keeps its pace');
+  const hiddenRuns = runs.versions - (before.versions || 0);
+  assert.ok(hiddenRuns >= 9 && hiddenRuns <= 10, `a hidden job keeps its own pace, never faster (${hiddenRuns} runs of a 3 s job in 30 s)`);
   assert.ok(t.fired() - f0 <= 20, `hidden: no 1 s tick, only the hidden jobs' own beats (${t.fired() - f0})`);
   t.visibility(false);
   assert.equal(runs.vault, before.vault + 1, 'back on screen: the due job runs at once');

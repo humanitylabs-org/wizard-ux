@@ -740,12 +740,15 @@ window.WizCore.chats = function createChats(H) {
   let pickFor = '';
   /* Fitting a long label into its button, picked files; core/chats-fitlabel.js. */
   const { fitLabel } = window.WizCore.chatsParts.fitlabel({ addFiles, chatVars, picker, W });
+  // A webfont that finishes loading changes the text's size without changing its font declaration: measure again then.
+  let fontsLoaded = 0;
+  try { document.fonts?.addEventListener?.('loadingdone', () => { fontsLoaded++; }); } catch (_) {}
   function growTa(ta) {
     if (!ta) return;
     // The same text, width, placeholder and font as the last measure: its height is already right. Measuring again
     // (height auto, then back) was two DOM changes on every repaint of an unchanged thread (wizard-ux issue 2331).
     const cs = ta.clientWidth && typeof getComputedStyle === 'function' ? getComputedStyle(ta) : null;
-    const key = cs && ta.getClientRects().length ? [ta.value, ta.clientWidth, ta.placeholder, cs.font, cs.lineHeight, cs.paddingTop, cs.paddingBottom].join('\u0001') : '';
+    const key = cs && ta.getClientRects().length ? [ta.value, ta.clientWidth, ta.placeholder, cs.font, cs.lineHeight, cs.paddingTop, cs.paddingBottom, fontsLoaded].join('\u0001') : '';
     if (key && ta._growKey === key && ta.style.height && ta.style.height !== 'auto') { fitLabel(ta); return; }
     const top = ta.scrollTop; // collapsing to 'auto' to measure clamps the scroll; keep the owner's view
     ta.style.height = 'auto';
