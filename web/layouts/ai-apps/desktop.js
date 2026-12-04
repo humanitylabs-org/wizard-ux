@@ -81,6 +81,7 @@ import { columnPart } from './desktop-column.js';
 import { escPart } from './desktop-esc.js';
 import { feedPart } from './desktop-feed.js';
 import { focusPart } from './desktop-focus.js';
+import { headfitPart } from './desktop-headfit.js';
 import { homePart } from './desktop-home.js';
 import { keysPart } from './desktop-keys.js';
 import { modesPart } from './desktop-modes.js';
@@ -353,15 +354,18 @@ export default function desktop(api) {
   /* AI chats pill bar (wizard-ux issue 2235, on for everyone since its switch wizard/ai-chats-pill-bar went; James, 1 Dec
    * 2026: "on desktop also, these categories are hidden and require an extra tap and they should just be prominently
    * displayed"). The chats pane's list draws Inbox · Sent · Archived at its foot (core/chats-listpaint.js), on one row with this
-   * sidebar's own + (it keeps its ⌥N and what it does); the foot's strip goes: its cog and the AI fuel gauge move up into
-   * the header, before ◫, and the pane opens a phone's width (384 px, unless the owner sized it) so no pill clips; it is
-   * never narrower than 320 px (the three words and the + need that much). */
+   * sidebar's own + (it keeps its ⌥N and what it does); the foot's strip goes: the AI fuel gauge moves up into the
+   * header, before ◫, and the pane opens a phone's width (384 px, unless the owner sized it) so no pill clips; it is
+   * never narrower than 320 px (the three words and the + need that much).
+   * Wizard UX issue 2359 (James, 3 Dec 2026: the box name was cut to one letter): the cog leaves the row (Settings is in
+   * the name's menu, ⌥S as before) and the gauge is a small ring by the name; the row's fit, desktop-headfit.js. */
   const PILL_SIDE = 384, PILL_MIN = 320;
   const placeFoot = () => {
-    if (setBtn.parentNode === head) return;
-    const before = togBtn.parentNode === head ? togBtn : null; head.insertBefore(fuel, before); head.insertBefore(setBtn, before);
+    if (fuel.parentNode === head) return;
+    const kids = [...head.children]; head.insertBefore(fuel, kids[kids.indexOf(wsBtn) + 1] || null); setBtn.remove();   // (the ring sits by the name, issue 2359)
   };
   placeFoot();
+  const headFit = headfitPart({ api, doc, el, icon, head, wsBtn, wsName, fuel, setBtn, scene });
   const { applySizes, grip, retileSoon, setSize, SIZE_VARS, sizes, vw, bindLate: sizesLate } = sizesPart({ aadVars, api, COLS, el, FLIP_MS, host, paneWins, placePanes, RAIL, root, scene, SIDE, sideDefault: () => PILL_SIDE, sideMin: () => PILL_MIN, SIZE_LIMITS });
   panesLate({ vw });
 
@@ -467,7 +471,7 @@ export default function desktop(api) {
   // (4 Nov 2026) the gauge stays without the network Home: read the AI usage feed directly and keep it polling while the foot shows
   const ownFuel = () => fuelOf(api.aiUsage?.state?.(), api.aiUsage?.provider?.());
   api.aiUsage?.live?.(foot);
-  const paintFuel = () => { fuelSig = gaugeInto(doc, fuel, fuelSig, pg => { unpeek(); api.desk.settings(pg || 'ai'); }, ownFuel); };
+  const paintFuel = () => { fuelSig = gaugeInto(doc, fuel, fuelSig, pg => { unpeek(); api.desk.settings(pg || 'ai'); }, ownFuel); headFit.paintRing(); };
   function paintBadges() {
     paintFuel();
     paintVt();
@@ -483,7 +487,7 @@ export default function desktop(api) {
     // Twin chats (wizard-ux issue 2160, switch wizard/twin-chats): the sidebar is headed AI chats, Human chats' twin; the
     // button still opens the workspace switcher and says so.
     wsName.textContent = (root.dataset?.tweaks || '').split(' ').includes('wizard/twin-chats') ? 'AI chats' : own.name;
-    wsBtn.setAttribute('aria-label', `Workspace: ${own.name}. Switch workspace`); wsBtn.title = `Workspace: ${own.name}`;
+    wsBtn.setAttribute('aria-label', `Workspace: ${own.name}. Switch workspace or open Settings`); wsBtn.title = `Workspace: ${own.name} · Settings (⌥S)`;
     if (wsPop) paintWsPop(list);
   }
   function paintWsPop(list) {
@@ -504,8 +508,20 @@ export default function desktop(api) {
     // Manage = Settings › Connections, where the saved Wizards are added (core/workspaces.js 'saved-wizards'); Network & security
     // holds nothing about workspaces (wizard-ux#1209).
     api.listen(manage, 'click', () => { closeWs(); api.desk.settings('connections'); });
-    wsPop.replaceChildren(el('h3', 'aad-wh', { text: 'Workspaces' }), ...rows, el('hr', 'aad-pdiv'), manage);
+    wsPop.replaceChildren(el('h3', 'aad-wh', { text: 'Workspaces' }), ...rows, el('hr', 'aad-pdiv'), manage, settingsItem('aad-wm aad-wset'));
+    const r = wsBtn.getBoundingClientRect?.(); if (r && r.width) wsPop.style.left = Math.round(Math.max(8, Math.min(r.left, (globalThis.innerWidth || 1440) - 280))) + 'px';
   }
+  // Settings in the name's menu (wizard-ux issue 2359: the cog left the header row), its ⌥S and the System count
+  function settingsItem(cls) {
+    const b = el('button', cls, { type: 'button', role: 'menuitem' }), n = setBtn.querySelector?.('.aad-setn');
+    b.append(el('span', '', { text: 'Settings' }));
+    if (n && !n.hidden && n.textContent) b.append(el('b', 'aad-wsetn', { text: n.textContent }));
+    b.append(el('kbd', 'aad-wkbd', { text: '⌥S' }));
+    api.listen(b, 'click', () => { closeWs(); globalThis.WizWorkspaces?.close?.(); settings(); });
+    return b;
+  }
+  // (the Wizards switcher, core/workspaces.js, adds the same item when it opens from the name)
+  wsBtn.wizMenuMore = () => [{ label: 'Settings', hint: '⌥S', run: () => settings() }];
   function openWs() {
     if (wsPop) return; closeMenu();
     api.workspaces?.refresh();
@@ -728,6 +744,7 @@ export default function desktop(api) {
   return () => {
     offAppKeys?.();
     offFrameKeys?.();
+    headFit.off(); delete wsBtn.wizMenuMore;
     offPanes(); for (const v of paneVars) root.style.removeProperty(v);
     for (const k of ['aadPaneSide', 'aadDockEdge', 'aadPaneTiled', 'aadMode', 'aadAppSide']) delete root.dataset[k];
     swapMo?.disconnect();

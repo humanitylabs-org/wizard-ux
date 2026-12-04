@@ -107,7 +107,7 @@ html[data-shell="desktop"][data-layout="ai-apps"] .aad-ib {
   display: grid; place-items: center; color: var(--aad-ink); background: none; transition: background 120ms ease;
 }
 html[data-shell="desktop"][data-layout="ai-apps"] .aad-ib:hover, html[data-shell="desktop"][data-layout="ai-apps"] .aad-ib[aria-expanded="true"]:hover { background: var(--aad-hover); }
-html[data-shell="desktop"][data-layout="ai-apps"] :is(.aad-ws, .aad-only, .aad-rk, .aad-fuel > .vw-gauge, .aad-sec, .aad-ib, .aad-gi, .aad-row, .aad-more, .aad-new, .aad-set, .aad-cancel, .aad-pop-i, .aad-wm, .aad-orbbtn):focus-visible { outline: 2px solid var(--wz-accent, var(--aad-ink)); outline-offset: -2px; }
+html[data-shell="desktop"][data-layout="ai-apps"] :is(.aad-ws, .aad-only, .aad-rk, .aad-fuel .vw-gauge, .aad-fring, .aad-sec, .aad-ib, .aad-gi, .aad-row, .aad-more, .aad-new, .aad-set, .aad-cancel, .aad-pop-i, .aad-wm, .aad-orbbtn):focus-visible { outline: 2px solid var(--wz-accent, var(--aad-ink)); outline-offset: -2px; }
 /* header: the workspace switcher · 🔍 · ◫ */
 html[data-shell="desktop"][data-layout="ai-apps"] .aad-sh { flex: none; display: flex; align-items: center; gap: 4px; height: 52px; padding: 0 8px 0 16px; box-sizing: border-box; }
 html[data-shell="desktop"][data-layout="ai-apps"] .aad-sh [hidden] { display: none !important; }
@@ -372,11 +372,11 @@ html[data-shell="desktop"][data-layout="ai-apps"] #stage > .wsp[data-aad-anim="t
 /* the sidebar's foot: the cog on the LEFT, the AI fuel gauge between, + on the RIGHT */
 html[data-shell="desktop"][data-layout="ai-apps"] .aad-fuel { flex: 1; min-width: 0; display: flex; justify-content: center; }
 html[data-shell="desktop"][data-layout="ai-apps"] .aad-fuel[hidden] { display: none; }
-html[data-shell="desktop"][data-layout="ai-apps"] .aad-fuel > .vw-gauge {
+html[data-shell="desktop"][data-layout="ai-apps"] .aad-fuel .vw-gauge {
   display: inline-flex; align-items: center; gap: 5px; height: 32px; margin: 0; padding: 0 10px; border: 0; border-radius: 16px; cursor: pointer; box-sizing: border-box;
   color: var(--aad-ink-2); background: none; box-shadow: none; transition: background 120ms ease;
 }
-html[data-shell="desktop"][data-layout="ai-apps"] .aad-fuel > .vw-gauge:hover { background: var(--aad-hover); }
+html[data-shell="desktop"][data-layout="ai-apps"] .aad-fuel .vw-gauge:hover { background: var(--aad-hover); }
 html[data-shell="desktop"][data-layout="ai-apps"] .aad-fuel .mh-g-ef { color: var(--aad-ink-2); font: 800 0.625rem / 1 var(--wz-font-ui); }
 html[data-shell="desktop"][data-layout="ai-apps"] .aad-fuel .mh-g-cells { display: flex; gap: 2px; }
 html[data-shell="desktop"][data-layout="ai-apps"] .aad-fuel .mh-g-cells i { width: 5px; height: 12px; border-radius: 2px; background: color-mix(in srgb, var(--aad-ink) 16%, transparent); }
@@ -1217,7 +1217,7 @@ html[data-shell="desktop"][data-layout="ai-apps"][data-shell][data-layout][data-
 html[data-shell="desktop"][data-layout="ai-apps"][data-shell][data-layout][data-aad-dock-edge="start"][data-aad-pane-side="start"][data-native-chrome="mac"] .aad-sh { margin-top: 0; }
 html[data-shell="desktop"][data-layout="ai-apps"][data-shell][data-layout][data-aad-dock-edge="start"][data-aad-pane-side="start"][data-native-chrome="mac"] .aad-rail { padding-top: 8px; }
 /* The lock in each split pane's header, and the ✕ on the second app's (visible in every skin). */
-html[data-shell="desktop"][data-layout="ai-apps"][data-shell][data-layout] :is(#stage :is(.aad-ptop, .aad-stop), .aad-side .aad-sh) > :is(.ar-lock, .ar-close) { display: inline-grid !important; place-items: center; flex: none; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: inherit; cursor: pointer; }
+html[data-shell="desktop"][data-layout="ai-apps"][data-shell][data-layout] :is(#stage :is(.aad-ptop, .aad-stop), .aad-side .aad-sh) > :is(.ar-lock, .ar-close):not([data-aad-fold]) { display: inline-grid !important; place-items: center; flex: none; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: inherit; cursor: pointer; }
 html[data-shell="desktop"][data-layout="ai-apps"][data-shell][data-layout] :is(#stage :is(.aad-ptop, .aad-stop), .aad-side .aad-sh) > :is(.ar-lock, .ar-close):hover { background: var(--wz-surface-raised, var(--aad-hover)); }
 html[data-shell="desktop"][data-layout="ai-apps"][data-shell][data-layout] :is(#stage :is(.aad-ptop, .aad-stop), .aad-side .aad-sh) > .ar-lock[aria-pressed="true"] { color: var(--wz-on-accent, white); background: var(--wz-accent, var(--aad-ink)); }
 html[data-shell="desktop"][data-layout="ai-apps"][data-shell][data-layout] :is(#stage :is(.aad-ptop, .aad-stop), .aad-side .aad-sh) > :is(.ar-lock, .ar-close) svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
@@ -1287,6 +1287,44 @@ html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-sh > .aad-set { flex
 html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-sh > .aad-set:hover { background: var(--aad-hover, color-mix(in srgb, var(--aad-ink) 10%, transparent)); }
 html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-sh > .aad-set .aad-ico { width: 18px; height: 18px; }
 html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-sh > .aad-fuel { flex: none; }
+/* The top row always shows the box name in full (wizard-ux issue 2359; James, 3 Dec 2026: it was cut to one letter).
+ * The fuel gauge is a small ring by the name (the same level and green / amber / red); hovering, focusing or tapping it
+ * shows the full E…F bar under it, on an opaque card. The icons on the right fold into ⋯ before the name shrinks
+ * (layouts/ai-apps/desktop-headfit.js marks them data-aad-fold). */
+html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-sh > .aad-fuel { position: relative; }
+html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-sh > .aad-ws { flex: 0 1 auto; }
+html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-sh > .aad-fuel { margin-right: auto; }
+html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-sh > .aad-ws:not(:has(+ .aad-fuel:not([hidden]):not([data-aad-fold]))) { margin-right: auto; }
+html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-sh > .aad-ws[hidden] + .aad-fuel { display: none; }
+html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-sh > [data-aad-fold] { display: none !important; }
+html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-fring {
+  --aad-fc: color-mix(in srgb, var(--green, var(--aad-ink)) 78%, var(--aad-ink));
+  position: relative; flex: none; display: grid; place-items: center; width: 28px; height: 28px; margin: 0; padding: 0; border: 0; border-radius: 50%;
+  color: inherit; background: none; cursor: pointer; transition: background 120ms ease;
+}
+html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-fring::before {
+  content: ""; width: 16px; height: 16px; border-radius: 50%;
+  background: conic-gradient(var(--aad-fc) var(--aad-fl, 0%), color-mix(in srgb, var(--aad-ink) 18%, transparent) 0);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3.5px), black calc(100% - 3px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 3.5px), black calc(100% - 3px));
+}
+html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-fring[data-s="tight"] { --aad-fc: var(--amber, var(--aad-ink)); }
+html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-fring[data-s="no"] { --aad-fc: var(--red, var(--aad-ink)); }
+html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-sh .aad-fring:hover, html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-sh .aad-fuel.is-open > .aad-fring { background: var(--aad-hover, color-mix(in srgb, var(--aad-ink) 10%, transparent)); }
+html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-fring.is-mark { width: 18px; height: 18px; cursor: inherit; }
+html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-sh > .aad-fuel > .aad-fpop { display: none; position: absolute; top: 100%; left: -8px; z-index: 30; padding-top: 4px; }
+html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-sh > .aad-fuel:is(:hover, .is-open) > .aad-fpop { display: block; }
+html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-sh > .aad-fuel > .aad-fpop > .vw-gauge { height: 36px; padding: 0 12px; border-radius: 12px; background: var(--aad-canvas); box-shadow: var(--aad-menu); white-space: nowrap; }
+html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-sh > .aad-fuel > .aad-fpop > .vw-gauge:hover { background: color-mix(in srgb, var(--aad-ink) 8%, var(--aad-canvas)); }
+html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-sh > .aad-shmore { flex: none; }
+html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-shpop .aad-pop-i svg { flex: none; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-shpop .aad-pop-i[aria-checked="true"] { color: var(--wz-accent, var(--aad-ink)); }
+/* Settings, in the name's menu; its System count as a dot on the name's ▾ */
+html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-ws > .aad-wsdot { flex: none; width: 8px; height: 8px; margin-left: -6px; border-radius: 50%; background: var(--amber, var(--aad-ink)); }
+html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-ws > .aad-wsdot[hidden] { display: none; }
+html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-wset { display: flex; align-items: center; gap: 8px; }
+html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-wkbd { margin-left: auto; color: var(--aad-ink-2); font: 500 0.75rem / 1 var(--wz-font-ui); }
+html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-wsetn { display: grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; border-radius: 9px; color: color-mix(in srgb, black 88%, var(--amber, var(--aad-ink))); background: var(--amber, var(--aad-ink)); font: 800 0.625rem / 1 var(--wz-font-ui); }
 
 /* Phone bar in a narrow window (wizard-ux issue 2238; James, 1 Dec 2026: "the exact same nav on the bottom as the
  * mobile"; on for everyone since its switch wizard/desktop-phone-bar went). While the AI apps view's narrower window

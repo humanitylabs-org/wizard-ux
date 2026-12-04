@@ -369,6 +369,15 @@
     add.addEventListener('click', () => { close(); void addWizard().catch(e => toast(e.message)); }); panel.append(add);
     const man = el('button', 'wz-workspaces-add wz-workspaces-manage', 'Manage Wizards'); man.type = 'button'; man.setAttribute('role', 'menuitem');
     man.addEventListener('click', manage); panel.append(man);
+    // A menu opened from a button that carries more items (the desktop AI apps view's box name adds Settings, wizard-ux
+    // issue 2359): { label, hint, run } each, after Manage Wizards.
+    let more = []; try { more = typeof anchor?.wizMenuMore === 'function' ? anchor.wizMenuMore() || [] : []; } catch (_) {}
+    for (const m of more) {
+      if (!m || typeof m.run !== 'function') continue;
+      const b = el('button', 'wz-workspaces-add wz-workspaces-more', String(m.label || '')); b.type = 'button'; b.setAttribute('role', 'menuitem');
+      if (m.hint) b.append(el('kbd', 'wz-workspaces-kbd', String(m.hint)));
+      b.addEventListener('click', () => { close(); m.run(); }); panel.append(b);
+    }
     panel.querySelector('button')?.focus({ preventScroll: true });
   }
   // One small form sheet for Add a Wizard, Rename and Change address: the same layer, fields, error line and footer.
