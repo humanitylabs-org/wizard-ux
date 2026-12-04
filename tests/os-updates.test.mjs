@@ -245,7 +245,7 @@ test('without quick (older App Managers, or the full installer) the 10–20 minu
     U.act(btn('apply'), c);
     await tick(); await tick();
     assert.deepEqual(c.t[0].slice(0, 2), ['↻', 'Updating WizardOS · takes 10–20 minutes']);
-    assert.equal(U.card().line, 'Takes 10–20 minutes · Wizard reconnects by itself');
+    assert.equal(U.card().line, 'Takes 10–20 minutes · Apps restart; Wizard reconnects by itself');
   }
 });
 
