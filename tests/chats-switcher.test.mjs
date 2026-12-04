@@ -286,3 +286,15 @@ test('2373 on: slow taps, an open chat and a third tap keep today\'s behaviour',
   tap(three, 1000); tap(three, 1100); assert.deepEqual(three.calls.go, ['inbox']);
   tap(three, 1200); assert.equal(three.calls.go.length, 1, 'a third quick tap starts a new pair, not a second jump');
 });
+
+test('2373 on: main versus routed agents (host-profile, container, restricted): an agent\'s list goes back to the main Inbox, an open chat of any agent is not touched', () => {
+  for (const [agent, kind] of [['hermes', 'main'], ['host-ops', 'host-profile'], ['box', 'container'], ['locked', 'restricted']]) {
+    const view = kind === 'main' ? 'sent' : '#@agent:' + agent;
+    const h = shell({ tweaks: DBL, views: ['inbox', 'sent', 'archived', '#@agent:host-ops', '#@agent:box', '#@agent:locked'] }); h.setCur(view);
+    tap(h, 1000); tap(h, 1100);
+    assert.deepEqual(h.calls.go, ['inbox'], kind + ': its list -> the main Inbox'); assert.equal(h.scroller.scrollTop, 0, kind);
+    const t = shell({ tweaks: DBL, thread: { id: 'qa-' + agent, agent, kind } }); t.setCur(view);
+    tap(t, 1000); tap(t, 1100);
+    assert.deepEqual(t.calls.go, [], kind + ': its open chat stays'); assert.equal(t.S.isOpen(), false, kind + ': no menu left'); assert.equal(t.scroller.scrollTop, 900, kind);
+  }
+});
