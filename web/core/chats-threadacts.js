@@ -186,7 +186,8 @@ window.WizCore.attentionVotes = (() => {
     const key = `${VER}|${sentRows.length}|${sentRows[0]?.id || ''}|${window.WizLive?.sessions?.length || 0}`;
     if (learnCache.key === key) return learnCache;
     const M = window.WizChatsListModel, said = new Map();
-    for (const r of sentRows) if (r?.thread && (Number(r.at) || 0) >= (said.get(r.thread)?.at || 0)) said.set(r.thread, { at: Number(r.at) || 0, text: r.text || '' });
+    // By agent and thread: a privately routed send names its agent (issue 2254), '' the main agent's.
+    for (const r of sentRows) { const k = `${r?.agent || ''}\n${r?.thread}`; if (r?.thread && (Number(r.at) || 0) >= (said.get(k)?.at || 0)) said.set(k, { at: Number(r.at) || 0, text: r.text || '' }); }
     const votes = [];
     for (const [sid, t] of T) {
       if (!t.votes.size) continue;
@@ -195,7 +196,7 @@ window.WizCore.attentionVotes = (() => {
       if (!best || !M?.learnKind) continue;
       let row = null; try { row = window.WizLive?.session?.(sid) || null; } catch (_) {}
       const meta = META.get(sid) || {};
-      votes.push({ thread: sid, vote: best, kind: M.learnKind({ id: sid, agent: agentOf(sid), source: row?.source || '', said: meta.said || said.get(sid)?.text || '', title: meta.title || row?.title || '' }) });
+      votes.push({ thread: sid, vote: best, kind: M.learnKind({ id: sid, agent: agentOf(sid), source: row?.source || '', said: meta.said || said.get(`${agentOf(sid)}\n${sid}`)?.text || '', title: meta.title || row?.title || '' }) });
     }
     learnCache.key = key; learnCache.votes = votes; learnCache.memo = new Map();
     return learnCache;
