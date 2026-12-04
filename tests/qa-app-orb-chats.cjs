@@ -6,7 +6,8 @@
 // offered as a background task, no chats button). The full run (default) checks, in two skins at 390 px: a tap on the orb in an app sends a new chat tagged with that app (no background-task offer),
 // the reply lists in that app's chat list, opened by the header button and by a swipe in from the right edge, a long
 // press routes a take to AI chats, AI chats' Inbox still lists the app's chat, the badge, the one-time tip, and the same
-// app opened from its own home-screen icon showing the orb bottom right clear of the app's own button.
+// app opened from its own home-screen icon showing the shell's own orb floating bottom right over the full-height app,
+// lifted clear of the app's own button (issue 2372).
 // QA_OUT=<dir> saves screenshots; QA_SKINS=nebula,grove picks skins (both under the one app header, wizard-os#1205, on for everyone); QA_WIDTH=412
 // for other phone widths; QA_WEB=<web dir> tries another build.
 const { chromium } = require('../tools/qa-playwright.cjs');
@@ -17,7 +18,9 @@ const STAGE = process.env.QA_STAGE || 'full';
 const ORIGIN = 'https://app-orb-2273.test', PREFIX = '/wizard-os-home/';
 const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/json' };
 const CAL = { id: 'qa-calendar', name: 'Calendar', url: '/qa-calendar/' }, NOTES = { id: 'qa-notes', name: 'Notes', url: '/qa-notes/' };
-const APPS = [CAL, NOTES].map(a => ({ ...a, kind: 'app', source: 'apps.json' }));
+// Issue 2372: a made-up Search with its own search bar along the bottom of the screen (as James's Search).
+const SEARCH = { id: 'qa-search', name: 'Search', url: '/qa-search/' };
+const APPS = [CAL, NOTES, SEARCH].map(a => ({ ...a, kind: 'app', source: 'apps.json' }));
 // A made-up app with its own primary button at the bottom right (like Recorder's record button).
 const page = name => `<!doctype html><html><head><meta name=viewport content="width=device-width,initial-scale=1"><title>${name}</title>
 <link rel=stylesheet href="/wizard-os-home/kit/wizard-tokens.css"><link rel=stylesheet href="/wizard-os-home/kit/wizard-ui.css">
@@ -25,6 +28,12 @@ const page = name => `<!doctype html><html><head><meta name=viewport content="wi
 <li><button class="wz-row"><span class="wz-main"><b>Dentist, Tuesday 9:00</b><small>Made-up data</small></span></button></li>
 <li><button class="wz-row"><span class="wz-main"><b>Lunch with Ana, Friday</b><small>Made-up data</small></span></button></li></ul></div>
 <button id="primary" class="wz-fab" style="position:fixed;right:16px;bottom:16px;width:56px;height:56px;border-radius:28px">+</button></main></body></html>`;
+const searchPage = () => `<!doctype html><html><head><meta name=viewport content="width=device-width,initial-scale=1"><title>Search</title>
+<link rel=stylesheet href="/wizard-os-home/kit/wizard-tokens.css"><link rel=stylesheet href="/wizard-os-home/kit/wizard-ui.css">
+<script src="/wizard-os-home/core/app-client.js"></script><style>html,body{height:100%;margin:0}body{display:flex;flex-direction:column}#results{flex:1;overflow:auto;padding:16px}
+form{display:flex;gap:8px;padding:8px 12px 12px}form input{flex:1;min-width:0;height:44px}form button{width:56px;height:44px}</style></head><body>
+<div id="results">${Array.from({ length: 30 }, (_, i) => `<p><a href="#r${i}">Made-up result ${i + 1}</a></p>`).join('')}</div>
+<form id="bar" onsubmit="return false"><input id="q" placeholder="Search privately"><button id="go">Go</button></form></body></html>`;
 const now = Date.now(), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms));
 const waitFor = async (ok, ms) => { const end = Date.now() + ms; while (!ok() && Date.now() < end) await nap(150); };
 const SAID = 'Add a dentist appointment next Tuesday at nine';
@@ -49,9 +58,9 @@ async function context(b, { skin, entry, phone = true, extra = [] }) {
     const q = r.request(), u = new URL(q.url()), method = q.method(), p = u.pathname;
     if (u.origin !== ORIGIN) return r.abort();
     const json = body => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
-    for (const a of [CAL, NOTES]) if (p.startsWith(a.url)) {
+    for (const a of [CAL, NOTES, SEARCH]) if (p.startsWith(a.url)) {
       if (p.slice(a.url.length).startsWith('api/')) return json({});
-      return r.fulfill({ status: 200, contentType: 'text/html', body: page(a.name) });
+      return r.fulfill({ status: 200, contentType: 'text/html', body: a === SEARCH ? searchPage() : page(a.name) });
     }
     if (!['GET', 'HEAD'].includes(method)) {
       const body = (() => { try { return q.postDataJSON() || {}; } catch (_) { return {}; } })();
@@ -287,17 +296,38 @@ async function full(b) {
     await q.locator('#singleApp iframe.appframe').first().waitFor({ timeout: 30000 });
     await q.waitForSelector('#singleApp > .wapp-orb', { timeout: 15000 });
     await nap(2500);
-    r.standalone = await q.evaluate(() => {
-      const o = document.querySelector('#singleApp > .wapp-orb').getBoundingClientRect(), f = document.querySelector('#singleApp > iframe'), fr = f.getBoundingClientRect();
-      const pb = f.contentDocument?.getElementById('primary')?.getBoundingClientRect();
+    // Issue 2372: no strip (the app keeps the whole screen), the shell's own orb, lifted clear of the app's own button.
+    const standalone = () => q.evaluate(() => {
+      const ob = document.querySelector('#singleApp > .wapp-orb'), o = ob.getBoundingClientRect(), f = document.querySelector('#singleApp > iframe'), fr = f.getBoundingClientRect();
+      const pb = f.contentDocument?.getElementById('primary')?.getBoundingClientRect(), edge = document.querySelector('#singleApp > .wapp-chats-edge')?.getBoundingClientRect();
+      const gl = ob.querySelector('canvas.wapp-orb-gl'), pic = ob.querySelector('img.wapp-orb-pic'), shown = e => !!e && !e.hidden && getComputedStyle(e).display !== 'none';
       return { orb: { x: Math.round(o.left), y: Math.round(o.top), w: Math.round(o.width), right: Math.round(innerWidth - o.right), bottom: Math.round(innerHeight - o.bottom) },
-        frameBottom: Math.round(fr.bottom), primary: pb ? { x: Math.round(fr.left + pb.left), y: Math.round(fr.top + pb.top), right: Math.round(fr.left + pb.right), bottom: Math.round(fr.top + pb.bottom) } : null, w: innerWidth, h: innerHeight };
+        frameBottom: Math.round(fr.bottom), frameH: Math.round(fr.height), edgeBottom: edge ? Math.round(edge.bottom) : null,
+        primary: pb ? { x: Math.round(fr.left + pb.left), y: Math.round(fr.top + pb.top), right: Math.round(fr.left + pb.right), bottom: Math.round(fr.top + pb.bottom) } : null, w: innerWidth, h: innerHeight,
+        look: { webgl: shown(gl) && window.Orb?.webgl === true, picture: shown(pic) && pic.complete && pic.naturalWidth > 0, sphere: !ob.querySelector(':scope > i') },
+        inset: f.contentDocument?.documentElement.style.getPropertyValue('--wos-orb-inset') || '' };
     });
+    r.standalone = await standalone();
     const s2 = r.standalone, P = s2.primary;
-    assert.ok(s2.orb.right <= 24 && s2.orb.bottom <= 24, `${skin}: standalone orb sits bottom right ${JSON.stringify(s2.orb)}`);
-    assert.ok(P && (P.bottom <= s2.orb.y || P.right <= s2.orb.x), `${skin}: the orb doesn't cover the app's own button ${JSON.stringify(s2)}`);
-    assert.ok(s2.frameBottom <= s2.orb.y && s2.frameBottom >= s2.h - 90, `${skin}: the app fills the screen down to the orb's strip ${JSON.stringify(s2)}`);
+    assert.ok(s2.frameBottom >= s2.h - 1, `${skin}: the app runs the full height of the screen, no strip under it ${JSON.stringify(s2)}`);
+    assert.ok(s2.orb.right <= 24 && s2.orb.w <= 56, `${skin}: standalone orb sits at the right, compact ${JSON.stringify(s2.orb)}`);
+    const orbBottom = s2.h - s2.orb.bottom;
+    assert.ok(P && (P.bottom <= s2.orb.y || P.right <= s2.orb.x || orbBottom <= P.y), `${skin}: the orb doesn't cover the app's own button ${JSON.stringify(s2)}`);
+    assert.ok(s2.look.sphere && (s2.look.webgl || s2.look.picture), `${skin}: the orb is the shell's own orb ${JSON.stringify(s2.look)}`);
+    assert.ok(s2.edgeBottom !== null && s2.edgeBottom >= s2.h - 1, `${skin}: the right-edge swipe runs to the bottom ${JSON.stringify(s2)}`);
+    assert.ok(parseInt(s2.inset, 10) >= s2.h - s2.orb.y - 1, `${skin}: the app reads the orb's inset ${JSON.stringify(s2.inset)}`);
     await shot(q, `${skin}-8-standalone`);
+    // Without a button of its own there, the orb rests at the bottom right.
+    await q.evaluate(() => document.querySelector('#singleApp > iframe').contentDocument.getElementById('primary').remove());
+    await nap(1200);
+    r.standaloneNoButton = (await standalone()).orb;
+    assert.ok(r.standaloneNoButton.bottom <= 24 && r.standaloneNoButton.right <= 24, `${skin}: with nothing under it the orb rests bottom right ${JSON.stringify(r.standaloneNoButton)}`);
+    // A swipe in from the right edge near the bottom of the screen opens the app's chats.
+    await drag(q, s2.w - 5, s2.h - 30, -140, 0);
+    await nap(600);
+    r.standaloneEdgeSwipe = await q.evaluate(() => !!document.querySelector('#singleApp > .wapp-chats-panel.open'));
+    assert.ok(r.standaloneEdgeSwipe, `${skin}: a swipe in from the right edge at the bottom opens the app's chats`);
+    await q.evaluate(() => window.WosAppChats?.close?.()); await nap(600);
     await q.locator('#singleApp > .wapp-orb').tap(); await nap(1800);
     r.standaloneState = await q.evaluate(() => document.querySelector('#singleApp > .wapp-orb')?.dataset.state);
     await q.locator('#singleApp > .wapp-orb').tap(); await waitFor(() => e2.created.length > 0, 12000); await nap(1500);
@@ -308,6 +338,28 @@ async function full(b) {
     await shot(q, `${skin}-9-standalone-sent`);
     assert.deepEqual(errs, [], `${skin}: standalone, no page errors`);
     await ctx2.close();
+    // 7. Search with its own bar along the bottom (issue 2372): the app keeps the whole screen, the orb floats above the
+    // bar, and every part of the bar (the field and its Go button) still takes a tap.
+    const ctx3 = await context(b, { skin, entry: { writes: [], routes: [], created: [], runs: [], rows: [], routed: {} }, extra });
+    const s3 = await ctx3.newPage(), errs3 = []; s3.on('pageerror', e => errs3.push(String(e)));
+    await s3.goto(`${ORIGIN}${PREFIX}index.html?app-session=${SEARCH.id}`, { waitUntil: 'commit' });
+    await s3.locator('#singleApp iframe.appframe').first().waitFor({ timeout: 30000 });
+    await s3.waitForSelector('#singleApp > .wapp-orb', { timeout: 15000 });
+    await nap(2500);
+    r.search = await s3.evaluate(() => {
+      const f = document.querySelector('#singleApp > iframe'), fr = f.getBoundingClientRect(), o = document.querySelector('#singleApp > .wapp-orb').getBoundingClientRect();
+      const doc = f.contentDocument, bar = doc.getElementById('bar').getBoundingClientRect();
+      // Every control in the bar: what a finger on its centre and on its right end lands on in the page.
+      const hits = ['q', 'go'].flatMap(id => { const c = doc.getElementById(id).getBoundingClientRect();
+        return [[c.left + c.width / 2, c.top + c.height / 2], [c.right - 4, c.top + c.height / 2]].map(([x, y]) => ({ id, top: document.elementFromPoint(fr.left + x, fr.top + y) === f, own: doc.elementFromPoint(x, y)?.id })); });
+      return { frameBottom: Math.round(fr.bottom), h: innerHeight, orbBottom: Math.round(o.bottom), barTop: Math.round(fr.top + bar.top), hits };
+    });
+    await shot(s3, `${skin}-10-search`);
+    assert.ok(r.search.frameBottom >= r.search.h - 1, `${skin}: Search runs the full height ${JSON.stringify(r.search)}`);
+    assert.ok(r.search.orbBottom <= r.search.barTop, `${skin}: the orb floats above Search's own bar ${JSON.stringify(r.search)}`);
+    assert.ok(r.search.hits.every(h => h.top && h.own === h.id), `${skin}: every control in Search's bar takes a tap ${JSON.stringify(r.search.hits)}`);
+    assert.deepEqual(errs3, [], `${skin}: Search, no page errors`);
+    await ctx3.close();
   }
   console.log(JSON.stringify(report, null, 1));
   console.log('ok: orb in every app (issue 2273)');

@@ -38,28 +38,129 @@
     win.classList.add('has-app-head'); // the app is presented as in a window (core/appearance-host.js)
   }
   /* Orb in every app (wizard-ux issue 2273, on for everyone; core/app-chats.js): an app opened
-   * from its own home-screen icon has no bar, so it gets the orb at the bottom right, in the same spot for every app, on
-   * a strip of its own under the app (so it never covers the app's own buttons). A tap talks to this app (tap again to
-   * send); the new chat opens over the app. The app's chats open from the header's chats button
-   * or a swipe in from the right edge. Not drawn while Android's floating orb shows (one orb) or on Chats' own icon. */
-  let appOrb = null, orbHost = false;
+   * from its own home-screen icon has no bar, so it gets the orb at the bottom right, in the same spot for every app. A
+   * tap talks to this app (tap again to send); the new chat opens over the app. The app's chats open from the header's
+   * chats button or a swipe in from the right edge. Not drawn while Android's floating orb shows (one orb) or on Chats'
+   * own icon.
+   * wizard-ux issue 2372: the orb floats over the app (no strip under it: the app keeps the whole screen) and is the
+   * shell's own orb (web/orb.js), not a CSS drawing. It never leaves an app control untappable: liftOrb() moves it up
+   * clear of a control that stays put on the screen under its spot. */
+  let appOrb = null, orbHost = false, orbGL = null;
   const orbFacts = () => !chatsMode && frame?.isConnected && frame.parentNode === win ? { wid, app: app?.id || id, name: policy.displayName(app || { id, name: '' }), el: win, bar: head, body: win } : null;
   const orbCtx = () => ({ ...orbFacts(), toast, paint: syncAppOrb,
     openThread: sid => chats?.openHosted(wid, frame, sid) === true || slimThread(sid),
     newChat: () => chats?.openHosted(wid, frame, '__new__') === true || slimThread('__new__') });
+  /* The slim pin page never loads orb.js (core/pin-doc.js kind 's'). orb.js draws its main orb on #orb as it loads, so
+   * a page without one gets a hidden stand-in put to sleep at once, as core/skin-host-boot.js does for the desktop. */
+  let orbLib = null;
+  function loadOrbLib() {
+    if (typeof window.Orb?.create === 'function') return Promise.resolve(true);
+    return orbLib ||= new Promise(done => {
+      const standIn = !document.getElementById('orb');
+      if (standIn) {
+        const c = document.createElement('canvas'); c.id = 'orb'; c.hidden = true; c.width = c.height = 1;
+        const f = document.createElement('img'); f.id = 'orbFallback'; f.alt = ''; f.hidden = true;
+        const box = document.createElement('div'); box.hidden = true; box.dataset.orbStandIn = ''; box.append(c, f); document.body.append(box);
+      }
+      const s = document.createElement('script'), release = document.querySelector('meta[name="wos-release"]')?.content || '';
+      const u = new URL('orb.js', document.baseURI); if (release) u.searchParams.set('v', release);
+      s.src = u.href;
+      s.onload = () => { if (standIn) try { window.Orb?.sleep?.(true); } catch (_) {} done(typeof window.Orb?.create === 'function'); };
+      s.onerror = () => { orbLib = null; done(false); };
+      document.head.appendChild(s);
+    });
+  }
+  const ORB_MODE = { idle: 'idle', listen: 'listen', busy: 'think' };
+  function drawOrb(btn) {
+    const canvas = btn.querySelector('canvas'), pic = btn.querySelector('img');
+    loadOrbLib().then(ok => {
+      if (!ok || btn !== appOrb || !btn.isConnected) return;
+      try {
+        orbGL = window.Orb.create(canvas, pic, { R: .5 });
+        orbGL.setRestingMotion?.(false); // still at rest, like the phone's dock orb; live while listening or sending
+        orbGL.setMode(ORB_MODE[btn.dataset.state] || 'idle');
+      } catch (e) { console.warn('app orb', e); }
+    });
+  }
+  /* Lift: a control that stays on the screen while the app scrolls (fixed or sticky, or in a part of the app that
+   * doesn't scroll) and sits under the orb's resting spot moves the orb up, clear above it. Read from the app's own
+   * page (same-origin frames; a sandboxed one can't be read, and the orb keeps its spot). The app reads the space the
+   * orb takes above the bottom edge as --wos-orb-inset. */
+  const TAPPABLE = 'a[href],button,input:not([type="hidden"]),select,textarea,label,summary,[role="button"],[role="link"],[role="tab"],[role="menuitem"],[role="switch"],[role="checkbox"],[role="radio"],[role="slider"],[role="textbox"],[role="searchbox"],[role="combobox"],[contenteditable=""],[contenteditable="true"],[onclick],[tabindex]:not([tabindex="-1"])';
+  const ORB_GAP = 8;
+  let orbLift = 0, liftT = 0, liftDoc = null, liftObs = null, liftInset = '';
+  function staysPut(el, w, doc) {
+    for (let n = el; n && n.nodeType === 1; n = n.parentElement) {
+      const cs = w.getComputedStyle(n);
+      if (cs.position === 'fixed' || cs.position === 'sticky') return true;
+      if (n !== el && /(auto|scroll|overlay)/.test(cs.overflowY) && n.scrollHeight > n.clientHeight + 1) return false;
+    }
+    const se = doc.scrollingElement;
+    return !(se && se.scrollHeight > se.clientHeight + 1);
+  }
+  function liftOrb() {
+    liftT = 0;
+    if (!appOrb?.isConnected || !frame?.isConnected) return;
+    let w = null, doc = null;
+    try { w = frame.contentWindow; doc = frame.contentDocument; } catch (_) { w = doc = null; }
+    const fr = frame.getBoundingClientRect(), o = appOrb.getBoundingClientRect();
+    const rest = { left: o.left, right: o.right, top: o.top + orbLift, bottom: o.bottom + orbLift };
+    let lift = 0;
+    if (doc?.documentElement && w && o.width) {
+      const max = Math.max(0, rest.top - fr.top - 120);
+      for (let round = 0; round < 4; round++) {
+        let top = Infinity;
+        const y0 = rest.top - lift, y1 = rest.bottom - lift;
+        for (const fx of [.15, .5, .85]) for (const fy of [.15, .5, .85]) {
+          const x = rest.left + (rest.right - rest.left) * fx - fr.left, y = y0 + (y1 - y0) * fy - fr.top;
+          if (x < 0 || y < 0 || x > fr.width || y > fr.height) continue;
+          let el = null; try { el = doc.elementFromPoint(x, y)?.closest?.(TAPPABLE); } catch (_) { el = null; }
+          if (!el || !staysPut(el, w, doc)) continue;
+          const r = el.getBoundingClientRect();
+          if (r.width && r.height) top = Math.min(top, fr.top + r.top);
+        }
+        if (top === Infinity) break;
+        const next = Math.min(max, Math.ceil(rest.bottom - top + ORB_GAP));
+        if (next <= lift) break;
+        lift = next;
+      }
+    }
+    if (lift !== orbLift) { orbLift = lift; win.style.setProperty('--wapp-orb-lift', lift + 'px'); }
+    const inset = Math.max(0, Math.round(fr.bottom - (rest.top - lift))) + 'px';
+    if (doc?.documentElement && inset !== liftInset) { liftInset = inset; try { doc.documentElement.style.setProperty('--wos-orb-inset', inset); } catch (_) {} }
+    watchLift(doc);
+  }
+  const liftSoon = (ms = 250) => { if (!liftT) liftT = setTimeout(liftOrb, ms); };
+  function watchLift(doc) {
+    if (doc === liftDoc) return;
+    liftObs?.disconnect(); liftObs = null; liftDoc = doc; liftInset = '';
+    if (!doc?.documentElement) return;
+    try {
+      liftObs = new MutationObserver(() => liftSoon(300));
+      liftObs.observe(doc.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style', 'hidden'] });
+      doc.addEventListener('scroll', () => liftSoon(200), { capture: true, passive: true });
+      doc.defaultView?.addEventListener('resize', () => liftSoon(200));
+    } catch (_) {}
+  }
+  try { addEventListener('resize', () => liftSoon(200)); } catch (_) {}
   function syncAppOrb() {
     const AC = window.WosAppChats;
     if (AC && !orbHost) { orbHost = true; AC.attach({ wins: () => { const f = orbFacts(); return f ? [f] : []; }, front: () => (chats?.isHosted(wid) ? null : orbFacts()),
       openThread: (_, sid) => orbCtx().openThread(sid), newChat: () => orbCtx().newChat(), appOfWin: w => (w === wid && !chatsMode ? app?.id || id : '') }); }
     const native = !!(window.WosDeviceOrb?.state?.on && window.WosDeviceOrb.state.visible);
-    if (!AC || native || !orbFacts()) { appOrb?.remove(); appOrb = null; win.classList?.remove?.('has-app-orb'); return; }
+    if (!AC || native || !orbFacts()) { orbGL?.sleep?.(true); orbGL = null; appOrb?.remove(); appOrb = null; win.classList?.remove?.('has-app-orb'); return; }
     if (!appOrb || appOrb.parentNode !== win) {
-      appOrb = document.createElement('button'); appOrb.type = 'button'; appOrb.className = 'wapp-orb'; appOrb.innerHTML = '<i aria-hidden="true"></i>';
+      orbGL?.sleep?.(true); orbGL = null;
+      appOrb = document.createElement('button'); appOrb.type = 'button'; appOrb.className = 'wapp-orb';
+      appOrb.innerHTML = '<canvas class="wapp-orb-gl" aria-hidden="true" hidden></canvas><img class="wapp-orb-pic" src="orb-still.png" alt="" aria-hidden="true">';
       appOrb.addEventListener('click', () => AC.orbTap(orbCtx()));
       win.append(appOrb);
+      drawOrb(appOrb);
+      liftSoon(0);
     }
     const st = AC.orbState?.() || 'idle', name = orbFacts().name;
     appOrb.dataset.state = st;
+    orbGL?.setMode(ORB_MODE[st] || 'idle');
     appOrb.setAttribute('aria-label', st === 'listen' ? `Listening · tap to send to ${name}` : st === 'busy' ? 'Sending…' : `Talk to ${name}`);
     win.classList.add('has-app-orb');
     AC.refresh?.();
@@ -392,7 +493,7 @@
         }
         frame.contentWindow.WizardApp?.ready?.();
         if (policy.presentationFailed) { try { frame.contentWindow.dispatchEvent(new frame.contentWindow.CustomEvent('wizard:presentation-save-failed')); } catch (_) {} }
-        safeInsets(); checkpoint();
+        safeInsets(); checkpoint(); liftSoon(0); // the orb steps clear of the app's own bottom controls (issue 2372)
         if (links) window.WizLinks.guardFrame(frame.contentWindow,app.url,links);
         const w = frame.contentWindow;
         if (w.__wosSessionHistory !== w.document) {
