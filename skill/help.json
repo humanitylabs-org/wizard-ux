@@ -422,6 +422,10 @@
       "help": "Each chat shows an emoji for its subject.",
       "where": "Settings › Try new features › Subject avatars in Chats"
     },
+    "wizard/thread-title-bar": {
+      "help": "Chat header like the list's.",
+      "where": "Settings › Try new features › Open chat header like the Chats title bar"
+    },
     "wizard/matched-chats": {
       "help": "Both chat apps share one look.",
       "where": "Settings › Try new features › Chats and Messenger as a matched pair"
