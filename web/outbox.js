@@ -302,7 +302,7 @@
     ready = (async () => {
       const recoveredIds = new Set();
       try {
-        await open(); for (const it of await tx('readonly', s => s.getAll()) || []) { recoveredIds.add(it.id); recover(it); }
+        await open(); for (const it of await tx('readonly', s => s.getAll()) || []) { if (leaseRow(it.id)) continue; recoveredIds.add(it.id); recover(it); }
         recovered = true;
       } catch (_) { db = null; recovered = false; }
       const fallback = x => {
@@ -766,9 +766,19 @@
   function laneBusy(it) { const lane = laneOf(it); for (const r of running.values()) if (r.lane === lane && !r.prep) return true; return false; }
   const audioCapped = it => audioWork(it) && [...running.values()].filter(r => r.audio).length >= AUDIO_AT_ONCE;
   const free = it => !running.has(it.id) && !laneBusy(it) && !audioCapped(it);
+  // The attempt runs under this item's claim across open pages (claim(), issue 2437).
   function launch(it) {
     running.set(it.id, { lane: laneOf(it), prep: false, audio: audioWork(it) });
-    attempt(it).catch(e => console.error(e)).finally(() => { running.delete(it.id); poke(); });
+    claim(it.id, async () => {
+      busyElsewhere.delete(it.id);
+      await adopt(it, true);
+      if (items.get(it.id) !== it || !eligible(it, ['queued', 'waiting']) || (it.nextAt || 0) > now()) return;
+      if (await holdLate(it)) return;
+      await attempt(it);
+    }).then(async claimed => {
+      // Another page is sending it right now: show what it wrote, and leave the attempt to that page.
+      if (!claimed) { busyElsewhere.set(it.id, now() + BUSY_MS); await adopt(it, false); }
+    }).catch(e => console.error(e)).finally(() => { running.delete(it.id); poke(); });
   }
   async function attempt(it) {
     // A new attempt drops the previous attempt's timeout evidence: recovery must never read a stale 408 as this
@@ -804,15 +814,94 @@
   // it (the composer, a voice take, Welcome, Share). The message stays saved and goes once the update is over.
   const osUpdating = () => { try { return !!window.WosUpdateFlow?.paused; } catch (_) { return false; } };
   const heldForUpdate = new Set();   // app voice input (retryConversation) held while WizardOS updates
+  /* One attempt per item across every open page (wizard-ux issue 2437). Chats, Home and app pages each load this file
+   * over the same device store; each used to pump its own copy, so one failing voice note went to transcription three
+   * times within 40 ms. An attempt now claims its item with an exclusive Web Lock (released by the browser when its
+   * page goes away, so another page takes over only then). Without Web Locks (an insecure origin) the claim is a lease
+   * row taken inside one IndexedDB readwrite transaction, which the browser runs one at a time across pages; a lease
+   * held by another page is taken over only when that page no longer answers on a BroadcastChannel (it closed or
+   * reloaded). With none of these available (very old browsers) the page sends as before.
+   * Under the claim the page first adopts the stored copy, so it follows what another page already did (sent, next
+   * retry time) instead of replaying its own stale one. */
+  const LOCKS = (() => { try { return typeof navigator !== 'undefined' && typeof navigator.locks?.request === 'function' ? navigator.locks : null; } catch (_) { return null; } })();
+  const BC = LOCKS ? null : (() => { try { return typeof BroadcastChannel === 'function' ? new BroadcastChannel('wos-outbox-claims') : null; } catch (_) { return null; } })();
+  // A lease row looks like a compact sent marker, so an older cached page that loads it leaves it alone.
+  const LEASE_ROW = 'wos-lease:', ALIVE_MS = 400, BUSY_MS = 5000, pageId = 'p' + now().toString(36) + Math.random().toString(36).slice(2);
+  const leaseRow = id => String(id || '').startsWith(LEASE_ROW);
+  const busyElsewhere = new Map(), watching = new Set(), holding = new Set();
+  const busy = it => (busyElsewhere.get(it.id) || 0) > now();
+  BC?.addEventListener('message', e => { const m = e.data || {}; if (m.to === pageId && holding.has(m.ask)) BC.postMessage({ alive: m.ask, from: pageId, nonce: m.nonce }); });
+  function alive(owner, id) {
+    return new Promise(done => {
+      const nonce = Math.random().toString(36).slice(2);
+      const on = e => { const m = e.data || {}; if (m.alive === id && m.from === owner && m.nonce === nonce) finish(true); };
+      const finish = v => { clearTimeout(t); BC.removeEventListener('message', on); done(v); };
+      const t = setTimeout(() => finish(false), ALIVE_MS);
+      BC.addEventListener('message', on); BC.postMessage({ ask: id, to: owner, nonce });
+    });
+  }
+  async function adopt(it, owned) {
+    await (writes.get(it.id) || Promise.resolve()).catch(() => {});
+    if (!db || quarantine.has(it.id) || items.get(it.id) !== it) return;
+    let x; try { x = await tx('readonly', s => s.get(it.id)); } catch (_) { return; }
+    if (!x || (x.updatedAt || 0) <= (it.updatedAt || 0) || items.get(it.id) !== it) return;
+    for (const k of Object.keys(it)) if (!(k in x) && k !== 'durable' && k !== 'storageError') delete it[k];
+    Object.assign(it, x, { durable: true, storageError: '' });
+    if (owned) { // whoever wrote it is gone (we hold the claim): the same recovery a reload does
+      if (it.steerDispatch === 'started' && it.state !== 'sent') { it.state = 'unconfirmed'; it.error = unconfirmed; }
+      else if (it.state === 'sending') it.state = 'waiting';
+    }
+    emit();
+  }
+  // take: claim it (free, ours, or held by `gone`, a page that stopped answering), else release ours. The check and
+  // the write share one transaction. Returns { ours, owner } with the other holder when it is not ours.
+  async function lease(id, take, gone = '') {
+    let ours = false, owner = '';
+    await tx('readwrite', s => {
+      // getAll(key): one row in a real store; an in-memory stand-in may return them all, so pick ours by id.
+      const key = LEASE_ROW + id, r = s.getAll(key);
+      const settle = () => {
+        const cur = (r.result || []).find(x => x?.id === key), t = now();
+        if (!take) { if (cur?.owner === pageId) s.delete(key); return; }
+        if (cur && cur.owner !== pageId && cur.owner !== gone) { owner = cur.owner; return; }
+        s.put({ id: key, state: 'sent', compact: true, lease: true, owner: pageId, sentAt: t, createdAt: t, updatedAt: t });
+        ours = true;
+      };
+      // A real request answers later; a store that answers at once (an in-memory stand-in) is settled now.
+      if (r.readyState === 'pending' || !('result' in r)) r.onsuccess = settle; else settle();
+    });
+    return { ours, owner };
+  }
+  async function claim(id, fn) {
+    if (LOCKS) {
+      let ran = false;
+      await LOCKS.request('wos-outbox:' + id, { mode: 'exclusive', ifAvailable: true }, async lock => { if (lock) { ran = true; await fn(); } });
+      if (!ran && !watching.has(id)) { // wake the moment the other page lets go (finished, or closed mid-attempt)
+        watching.add(id);
+        Promise.resolve(LOCKS.request('wos-outbox:' + id, { mode: 'exclusive' }, () => {})).catch(() => {})
+          .finally(() => { watching.delete(id); busyElsewhere.delete(id); schedule(0); });
+      }
+      return ran;
+    }
+    if (!BC || !db) { await fn(); return true; } // nothing to arbitrate with: this page sends as it always did
+    let got = { ours: false, owner: '' };
+    try {
+      got = await lease(id, true);
+      if (!got.ours && got.owner && !(await alive(got.owner, id))) got = await lease(id, true, got.owner);
+    } catch (_) { got = { ours: false }; }
+    if (!got.ours) return false; // held by a live page, or the claim could not be written: never send unclaimed
+    holding.add(id);
+    try { await fn(); return true; }
+    finally { holding.delete(id); await lease(id, false).catch(() => {}); }
+  }
   let draining = null, poked = false, waiter = null;
   function poke() { poked = true; const w = waiter; waiter = null; w?.(); }
   async function startDue() {
     for (;;) {
       if (osUpdating()) return;
-      const due = [...items.values()].filter(it => eligible(it, ['queued', 'waiting']) && (it.nextAt || 0) <= now() && free(it)).sort((a, b) => a.createdAt - b.createdAt)[0];
+      const due = [...items.values()].filter(it => eligible(it, ['queued', 'waiting']) && (it.nextAt || 0) <= now() && !busy(it) && free(it)).sort((a, b) => a.createdAt - b.createdAt)[0];
       if (!due) return;
-      if (await holdLate(due)) continue;
-      if (eligible(due, ['queued', 'waiting']) && free(due)) launch(due);
+      launch(due);
     }
   }
   // Resolves once nothing is due or running; a call while it drains wakes it to start newly due messages.
@@ -837,10 +926,11 @@
   function schedule(ms) {
     clearTimeout(timer);
     if (ms == null) {
-      // A message waiting on its thread or the recording limit is started when that frees up (launch's poke).
-      const next = [...items.values()].filter(it => eligible(it, ['waiting']) && free(it)).map(it => it.nextAt || 0);
+      // An item another page is sending waits for that page (busyElsewhere), never a tight loop here. A message waiting
+      // on its thread or the recording limit is started when that frees up (launch's poke).
+      const next = [...items.values()].filter(it => eligible(it, ['waiting', 'queued']) && free(it))
+        .map(it => Math.max(it.state === 'queued' ? now() : it.nextAt || 0, busyElsewhere.get(it.id) || 0));
       if (!recovered || [...items.values()].some(it => it.storageError || !it.durable)) next.push(now() + 5000);
-      if ([...items.values()].some(it => eligible(it, ['queued']) && free(it))) next.push(now());
       if (!next.length) return;
       ms = Math.max(0, Math.min(...next) - now());
       if (osUpdating()) ms = Math.max(ms, 5000);   // held while WizardOS updates; look again (and on wos:sending-paused)

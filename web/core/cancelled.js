@@ -197,7 +197,7 @@
     return `<div class="st-group" data-cancelled><h4>Recovered &amp; cancelled recordings <span>${l.length || ''}</span></h4>
       ${l.length ? l.map(row).join('') : '<div class="st-empty">No recordings waiting.</div>'}
       ${l.length > 1 ? `<button class="st-wide ghost" data-cx-all="delete" ${deleting.size ? 'disabled' : ''}>${deleting.size ? 'Deleting…' : Date.now() - confirmAll < 4000 ? 'Tap again to delete all ' + l.length : 'Delete all'}</button>` : ''}
-      <details class="st-info"><summary aria-label="About recovered recordings">?</summary><p class="st-note">Interrupted and retained recordings stay until deleted. Older cancelled recordings may expire after a week (the newest ${MAX_KEPT}). Transcribe &amp; copy never sends to an agent.</p></details></div>`;
+      <details class="st-info"><summary><span class="st-info-i" aria-hidden="true">ⓘ</span>About recovered recordings</summary><p class="st-note">Interrupted and retained recordings stay until deleted. Older cancelled recordings may expire after a week (the newest ${MAX_KEPT}). Transcribe &amp; copy never sends to an agent.</p></details></div>`;
   }
   function repaint() {
     window.WosSettings?.refresh();

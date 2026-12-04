@@ -7,6 +7,8 @@
 //   status the way rows show it (nothing when done, an amber dot + "Needs you" when it waits on the owner, the spinner
 //   while it works); a long title ends in an ellipsis and the mark and buttons stay whole inside the header; tapping
 //   the title opens Rename and Back returns to the list.
+//   The mark sits at the right end of the title area, just left of the header buttons, for a short and a long title
+//   alike (wizard-ux issue 2441), on one line, and the Rename button's tap area stops before it.
 //   QA_STAGE=baseline with QA_WEB=<a tree from before the change>/web: the old header (the tile, the rule).
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
@@ -23,6 +25,7 @@ let THREADS;
 const fresh = () => ({
   'qa-done': { title: 'Garden plan', at: now - 3 * D, attention: { state: 'done', ask: 'Planted.' }, msgs: [['user', 'Plan the garden beds', 0], ['assistant', 'Tomatoes by the wall, herbs near the door.', 60]] },
   'qa-needs': { title: LONG, at: now - 50 * M, attention: { state: 'needs_you', ask: 'Tuesday 10:00 or Thursday 16:00?' }, msgs: [['user', 'Find a dentist slot this week', 0], ['assistant', 'Two slots are free. Tuesday 10:00 or Thursday 16:00?', 60]] },
+  'qa-needs-short': { title: 'Dentist', at: now - 40 * M, attention: { state: 'needs_you', ask: 'Which day?' }, msgs: [['user', 'Book the dentist', 0], ['assistant', 'Which day suits you best?', 60]] },
   'qa-working': { title: 'Summarise the report', at: now - 2 * M, status: 'running', msgs: [['user', 'Summarise the quarterly report', 0]] },
   'qa-plain': { title: 'Weather tomorrow', at: now - 20 * M, msgs: [['user', 'Tell me the weather in Lisbon tomorrow', 0], ['assistant', 'Sunny, 18 °C, light wind from the north.', 30]] },
 });
@@ -107,12 +110,15 @@ const alphaOf = c => { const m = /rgba?\(([^)]+)\)/.exec(c) || /color\(srgb ([^)
           const th = [...document.querySelectorAll('.ch-thread')].find(n => n.getClientRects().length && n.getBoundingClientRect().width), h = th?.querySelector('.ch-head'); if (!h) return null;
           const hr = h.getBoundingClientRect(), cs = getComputedStyle(h), ti = h.querySelector('.ti b'), tcs = ti && getComputedStyle(ti), back = h.querySelector('.ch-back'), bcs = back && getComputedStyle(back);
           const inside = n => { const r = n.getBoundingClientRect(); return r.width > 0 && r.left >= hr.left - 0.5 && r.right <= hr.right + 0.5 && r.top >= hr.top - 0.5 && r.bottom <= hr.bottom + 0.5; };
+          const box = n => { const r = n?.getBoundingClientRect(); return r ? { l: r.left, r: r.right, t: r.top, b: r.bottom, h: r.height } : null; };
+          const tiA = h.querySelector('.ti'), ren = h.querySelector('.ti [data-chrename]'), after = tiA?.nextElementSibling ? [...tiA.parentElement.children].slice([...tiA.parentElement.children].indexOf(tiA) + 1).find(n => n.getClientRects().length && n.getBoundingClientRect().width) : null;
           const mk = h.querySelector('.ch-head-mk'), dot = mk?.querySelector('.ch-chan-dot'), spin = mk?.querySelector('.ch-spin');
           let bg = cs.backgroundColor; for (let n = h; n && /rgba\(0, 0, 0, 0\)|transparent/.test(bg); n = n.parentElement) bg = getComputedStyle(n).backgroundColor;
           return { h: Math.round(hr.height), ownBg: cs.backgroundColor, bg, rule: cs.borderBottomWidth + ' ' + cs.borderBottomStyle, tile: [...h.querySelectorAll('.ch-head-sti, .emo.sti')].filter(n => n.getClientRects().length).map(n => n.className),
             title: ti ? { text: ti.textContent, font: tcs.fontSize, weight: tcs.fontWeight, family: tcs.fontFamily, color: tcs.color, cut: ti.scrollWidth > ti.clientWidth + 1, ellipsis: tcs.textOverflow, inside: inside(ti) } : null,
             back: back ? { w: Math.round(back.getBoundingClientRect().width), h: Math.round(back.getBoundingClientRect().height), radius: bcs.borderRadius, color: bcs.color, inside: inside(back) } : null,
-            mark: mk ? { text: mk.textContent.trim(), dot: dot ? getComputedStyle(dot).backgroundColor : '', spin: !!spin && !!spin.getClientRects().length, color: getComputedStyle(mk).color, inside: inside(mk), label: [...mk.querySelectorAll('[aria-label]')].map(n => n.getAttribute('aria-label')).join(' ') } : null,
+            area: box(tiA), rename: box(ren), next: box(after),
+            mark: mk ? { box: box(mk), font: parseFloat(getComputedStyle(mk).fontSize), text: mk.textContent.trim(), dot: dot ? getComputedStyle(dot).backgroundColor : '', spin: !!spin && !!spin.getClientRects().length, color: getComputedStyle(mk).color, inside: inside(mk), label: [...mk.querySelectorAll('[aria-label]')].map(n => n.getAttribute('aria-label')).join(' ') } : null,
             acts: [...h.querySelectorAll('.ch-hact')].filter(n => n.getClientRects().length).map(n => ({ a: n.dataset.chact, w: Math.round(n.getBoundingClientRect().width), h: Math.round(n.getBoundingClientRect().height), radius: getComputedStyle(n).borderRadius, inside: inside(n) })),
             slot: !!h.querySelector('[data-slot="thread-header-actions"]') };
         });
@@ -122,7 +128,7 @@ const alphaOf = c => { const m = /rgba?\(([^)]+)\)/.exec(c) || /color\(srgb ([^)
           await page.locator('.ch-thread').filter({ visible: true }).first().getByText(words).first().waitFor({ timeout: 10000 }); await nap(900);
         };
         const back = async () => { await vis('.ch-thread .ch-back').click(); await nap(700); };
-        const CASES = [['qa-done', 'Tomatoes by the wall', 'done'], ['qa-needs', 'Two slots are free', 'needs'], ['qa-working', 'Summarise the quarterly report', 'working'], ['qa-plain', 'Sunny, 18', 'plain']];
+        const CASES = [['qa-done', 'Tomatoes by the wall', 'done'], ['qa-needs', 'Two slots are free', 'needs'], ['qa-needs-short', 'Which day suits you', 'needs-short'], ['qa-working', 'Summarise the quarterly report', 'working'], ['qa-plain', 'Sunny, 18', 'plain']];
         for (const [sid, words, k] of CASES) {
           await open(sid, words); const h = entry.heads[k] = await head(); await shot(`2-${k}`);
           if (k === 'needs') fs.writeFileSync(path.join(out, `${SW ? 'candidate' : 'baseline'}-${stem}.html`), await page.evaluate(() => [...document.querySelectorAll('.ch-thread .ch-head')].filter(n => n.getClientRects().length).map(n => n.outerHTML).join('\n')));
@@ -138,11 +144,21 @@ const alphaOf = c => { const m = /rgba?\(([^)]+)\)/.exec(c) || /color\(srgb ([^)
             }
             assert.ok((!phone || h.back.inside) && h.title.inside, k + ': Back and title whole inside the header');
             for (const a of h.acts) { assert.ok(a.inside, k + ': ' + a.a + ' whole inside the header'); if (entry.tbar) assert.deepEqual([a.w, a.h, a.radius], [entry.tbar.btn.w, entry.tbar.btn.h, entry.tbar.btn.radius], k + ': ' + a.a + ' is a title bar button'); }
-            if (k === 'needs') {
-              assert.ok(h.mark && h.mark.text === 'Needs you' && h.mark.dot === amber && h.mark.color === amber && h.mark.inside, 'needs: amber dot + Needs you in amber, whole ' + JSON.stringify(h.mark));
-              assert.ok(h.title.cut && h.title.ellipsis === 'ellipsis', 'needs: the long title ends in an ellipsis');
+            if (k === 'needs' || k === 'needs-short') {
+              assert.ok(h.mark && h.mark.text === 'Needs you' && h.mark.dot === amber && h.mark.color === amber && h.mark.inside, k + ': amber dot + Needs you in amber, whole ' + JSON.stringify(h.mark));
+              if (k === 'needs') assert.ok(h.title.cut && h.title.ellipsis === 'ellipsis', 'needs: the long title ends in an ellipsis');
+              else assert.ok(!h.title.cut, 'needs-short: the short title is whole');
             } else if (k === 'working') assert.ok(h.mark && h.mark.spin && h.mark.inside && h.mark.label === 'Working', 'working: the spinner ' + JSON.stringify(h.mark));
             else assert.equal(h.mark, null, k + ': no mark');
+            if (h.mark) {
+              const mb = h.mark.box;
+              // wizard-ux issue 2441: right-aligned in the title area, next to the buttons, one line, outside Rename's tap area
+              assert.ok(Math.abs(mb.r - h.area.r) <= 1, k + ': the mark ends at the title area\'s right end ' + JSON.stringify([mb, h.area]));
+              if (h.next) assert.ok(mb.r <= h.next.l + 0.5 && h.next.l - mb.r <= 12, k + ': the mark sits just left of the header buttons ' + JSON.stringify([mb, h.next]));
+              assert.ok(mb.h < h.mark.font * 2, k + ': the mark stays on one line ' + JSON.stringify(mb));
+              if (h.rename) assert.ok(h.rename.r <= mb.l + 0.5, k + ': Rename\'s tap area stops before the mark ' + JSON.stringify([h.rename, mb]));
+              entry.marks = { ...(entry.marks || {}), [k]: { markRight: Math.round(mb.r), areaRight: Math.round(h.area.r), next: h.next && Math.round(h.next.l), titleRight: h.rename && Math.round(h.rename.r) } };
+            }
             if (HA && k !== 'working') assert.ok(h.acts.length >= 1, k + ': header actions in the bar ' + JSON.stringify(h.acts));
           } else {
             assert.equal(h.mark, null, k + ': baseline: no new mark');

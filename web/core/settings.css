@@ -114,6 +114,10 @@ html:root [data-settings-version="mac"] .st-val { white-space: normal; text-alig
 .st-store-hint button { padding: 0 8px; text-decoration: underline; background: transparent; color: var(--wz-accent); }
 .st-info summary, .st-advanced summary { display: flex; align-items: center; cursor: pointer; color: var(--wz-text-secondary); }
 .st-info summary { width: 48px; justify-content: center; border-radius: 50%; background: var(--wz-surface); }
+/* A labelled help control (wizard-ux#2439): icon + words, never a bare "?" on its own line. */
+.st-info summary:has(.st-info-i) { width: auto; justify-content: flex-start; gap: var(--wz-space-2, 8px); padding: 0 4px; border-radius: 12px; list-style: none; }
+.st-info summary:has(.st-info-i)::-webkit-details-marker { display: none; }
+.st-info .st-info-i { font-size: 1.1em; line-height: 1; }
 .st-confirm-scrim { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 20px; background: color-mix(in srgb, var(--wz-base) 75%, transparent); }
 .st-confirm { width: min(420px, 100%); padding: 20px; border-radius: 20px; border: 1px solid var(--wz-border); background: linear-gradient(var(--wz-overlay), var(--wz-overlay)), var(--wz-base); }
 .st-confirm h3 { font-size:var(--wz-text-heading); margin: 0 0 12px; }
