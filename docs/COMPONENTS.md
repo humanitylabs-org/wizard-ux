@@ -99,7 +99,7 @@ Back: `WizEscapeBack`, `WosBack`; `WizChatsHost.registerBack`/back.push share re
 | Home-screen declaration | `WizHomeScreenCapabilities` (`home-screen-capabilities.js`): sanitize/matcher/replicaPrefix |
 | Long screenshot, text selection | WebView document scroll, `SelectionWebView`, `ScrollCaptureCrashGuard` (`docs/android-document-scroll.md`). |
 
-| Owner Look sync | `WosLookSync` (`look-sync.js`): skin/tweaks/defaults/backdrop/views; legacy seeds; ordered equality-group causal base + pending ACK overlay, all fields; refresh; switches + own offs |
+| Owner Look sync | `WosLookSync` (`look-sync.js`): skin/tweaks/defaults/backdrop/views; legacy seeds; ordered equality-group causal base + pending ACK overlay; refresh; paced writes; switches+own offs |
 
 ## Visual (drawn/animated: side-by-side screenshot under `Visual:`)
 
