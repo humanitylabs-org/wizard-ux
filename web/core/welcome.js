@@ -48,6 +48,47 @@
     } catch (e) { pf = null; }
     return pf;
   }
+  /* Private agent ahead (wizard-agent-service issue 809, switch wizard/private-agent-ahead, off by default): Tinfoil's
+   * Connect no longer waits for the private agent's build, so the Welcome goes on at once while the Agent Service names
+   * the build in its state (`private_agent_ready` false while it builds, `private_agent_error` when it failed). The next
+   * steps say it is getting ready and then that it is ready, and Send waits for it instead of failing. An Agent
+   * Service with the switch off never names the build: nothing here runs. */
+  const PF_READY_WAIT_MS = 5 * 60 * 1000, AHEAD_SWITCH = 'wizard/private-agent-ahead', AHEAD_POLL_MS = 1000;
+  // With the switch on, the Tinfoil sign-in is checked every second, so the Welcome goes on as soon as Connect is done.
+  const aheadTweak = () => { try { return String(document.documentElement.getAttribute('data-tweaks') || '').split(' ').includes(AHEAD_SWITCH); } catch (e) { return false; } };
+  let pfBuildSeen = false, readyT = 0;
+  const pfBuilding = () => !!pf?.private_agent && pf.private_agent_ready === false && !pf.private_agent_error;
+  const readyWords = () => pfBuilding() ? ['', 'Your private agent is getting ready. Carry on: your first message waits for it.']
+    : pfBuildSeen && pf?.private_agent_ready === true ? [' ok', 'Your private agent is ready.'] : null;
+  const readyLine = () => { const w = readyWords(); return w ? `<p class="wl-status${w[0]}" role="status" data-wl-ready>${esc(w[1])}</p>` : ''; };
+  // A failed or timed-out read is no answer: keep what the box said last, so a blip never counts as ready.
+  async function pfReadKeep() { const last = pf; const s = await pfRead(); if (!s) pf = last; return pf; }
+  // Keep the line right in place (a repaint would drop words typed in the box) while the build runs.
+  function readyWatch() {
+    clearTimeout(readyT);
+    if (!el || !pfBuilding()) return;
+    pfBuildSeen = true;
+    const mine = el;
+    readyT = setTimeout(async () => {
+      if (el !== mine) return;
+      await pfReadKeep();
+      if (el !== mine) return;
+      const line = el.querySelector('[data-wl-ready]'), w = readyWords();
+      if (line && w) { line.className = 'wl-status' + w[0]; line.textContent = w[1]; }
+      else if (line && !w) line.remove();
+      if (pfBuilding()) readyWatch(); else log('private:ready');
+    }, POLL_MS);
+  }
+  // Send waits until the private agent runs (or its build failed, or 5 minutes passed): then it sends as before.
+  async function readyForSend() {
+    if (!pfBuilding()) return;
+    const end = Date.now() + PF_READY_WAIT_MS;
+    log('send:waits-private');
+    while (el && pfBuilding() && Date.now() < end) {
+      await new Promise(r => setTimeout(r, 1500));
+      await pfReadKeep();
+    }
+  }
   // Switch on: Tinfoil first, then the two extras; off: PROVIDERS as listed.
   const providers = () => (privateFirst() ? PROVIDERS.filter(p => p.app === PRIVATE).concat(PROVIDERS.filter(p => p.app !== PRIVATE)) : PROVIDERS);
   const extraNote = p => `Adds a second agent that uses ${p.name}. Your private agent and its apps stay private.`;
@@ -302,7 +343,7 @@
     const cur = S.current, list = S.list;
     return `${brand()}${dots()}<header class="wl-head"><h2 tabindex="-1">Pick a skin</h2><p>You can change it any time in Settings.</p></header>
       <div class="st-root wl-skp"><div class="skp" role="group" aria-label="Skins">${list.map(k => card(k, cur)).join('')}</div></div>
-      <button type="button" class="wl-primary" data-wl="next">Continue</button>`;
+      ${readyLine()}<button type="button" class="wl-primary" data-wl="next">Continue</button>`;
   }
 
   function paintHello() {
@@ -310,7 +351,7 @@
     return `${brand()}${dots()}<header class="wl-head"><h2 tabindex="-1">Say hello</h2><p>${mic ? `Type or speak your first message to ${esc(agent())}.` : `Send your first message to ${esc(agent())}.`}</p></header>
       <form class="wl-hello" data-wl-form><div class="wl-say"><textarea rows="3" placeholder="${esc(HELLO)}" aria-label="First message"></textarea>${mic ? `<button type="button" class="wl-mic" data-wl="mic" aria-pressed="false" aria-label="Speak your first message" title="Speak your first message"${sending ? ' disabled' : ''}>${MIC_SVG}</button>` : ''}</div>
       ${mic ? `<p class="wl-voice${voiceMsg.err ? ' err' : ''}" role="status" aria-live="polite">${esc(voiceMsg.text)}</p>` : ''}
-      ${sendError ? `<p class="wl-status err" role="alert">${esc(sendError)}</p>` : ''}<button type="submit" class="wl-primary"${sending ? ' disabled' : ''}>${sending ? 'Sending…' : 'Send'}</button></form>`;
+      ${readyLine()}${sendError ? `<p class="wl-status err" role="alert">${esc(sendError)}</p>` : ''}<button type="submit" class="wl-primary"${sending ? ' disabled' : ''}>${sending ? (pfBuilding() ? 'Waiting for your private agent\u2026' : 'Sending…') : 'Send'}</button></form>`;
   }
 
   /* Say hello by voice (wizard-ux issue 1730, James 22 Nov 2026: "there's no microphone button or orb they can use here").
@@ -391,6 +432,7 @@
     card.classList.toggle('wide', signing() && !!provider);
     el.classList.toggle('wl-peek', step === 'look');
     card.innerHTML = step === 'name' ? paintName() : step === 'ai' ? paintAI() : step === 'private' ? paintOffer() : step === 'look' ? paintLook() : paintHello();
+    if (card.querySelector('[data-wl-ready]')) readyWatch();
     // Escape inside the provider's own page (same origin) still steps back; a cross-origin page keeps the Back button.
     const fr = card.querySelector('.wl-frame iframe');
     frameOff(); frameOff = () => {};
@@ -443,7 +485,7 @@
         return;
       }
       poll();
-    }, POLL_MS);
+    }, privateFirst() && chosen === PRIVATE && aheadTweak() ? AHEAD_POLL_MS : POLL_MS);
   }
 
   function open(at = 'ai', opts = {}) {
@@ -482,7 +524,7 @@
   }
 
   function close() {
-    clearTimeout(pollT);
+    clearTimeout(pollT); clearTimeout(readyT);
     micDrop(); voiceMsg = { text: '', err: false };
     frameOff(); frameOff = () => {};
     if (!el) return;
@@ -524,6 +566,7 @@
     // An empty or blank box sends the words it shows; typed words go as typed. Send is never a dead tap here.
     const text = el.querySelector('textarea')?.value.trim() || HELLO;
     sending = true; sendError = ''; paint(false);
+    if (pfBuilding()) { await readyForSend(); if (!el) return; paint(false); const t = el.querySelector('textarea'); if (t) t.value = text; }
     let item = null;
     try { item = await H.send(text); } catch (err) { console.error(err); }
     sending = false;

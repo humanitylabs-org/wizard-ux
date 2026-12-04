@@ -1,12 +1,13 @@
 'use strict';
-// Open chat header like the Chats title bar (wizard-ux issue 2330, switch wizard/thread-title-bar) in a real browser,
-// disposable synthetic box only. Phone 412x915 and Classic desktop 1440x960, Nebula and the Light skin:
-//   switch on: the open chat's header has the list title bar's height, title type and round icon buttons (Back, and
+// Open chat header like the Chats title bar (wizard-ux issue 2330, on for everyone; switch wizard/thread-title-bar
+// removed) in a real browser, disposable synthetic box only. Phone 412x915 and Classic desktop 1440x960, Nebula and the
+// Light skin:
+//   the open chat's header has the list title bar's height, title type and round icon buttons (Back, and
 //   Archive/Snooze when wizard/header-actions is on), no rule under it, an opaque background; no coloured status tile;
 //   status the way rows show it (nothing when done, an amber dot + "Needs you" when it waits on the owner, the spinner
 //   while it works); a long title ends in an ellipsis and the mark and buttons stay whole inside the header; tapping
 //   the title opens Rename and Back returns to the list.
-//   QA_SWITCH=off: today's header (the tile, the rule), unchanged (QA_WEB=<main>/web gives the same markup: cmp off-*.html).
+//   QA_STAGE=baseline with QA_WEB=<a tree from before the change>/web: the old header (the tile, the rule).
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
 const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
@@ -14,7 +15,7 @@ const fs = require('node:fs'), path = require('node:path');
 const repo = path.resolve(__dirname, '..'), origin = process.env.QA_ORIGIN || 'https://thread-title-bar-2330.test', prefix = '/wizard-os-home/';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'thread-title-bar-evidence');
 const SHELLS = (process.env.QA_SHELLS || 'phone,classic').split(','), SKINS = (process.env.QA_SKINS || 'nebula,obsidian-light').split(',');
-const SW = process.env.QA_SWITCH !== 'off', HA = process.env.QA_HEADER_ACTIONS === '1', ID = 'wizard/thread-title-bar';
+const SW = process.env.QA_STAGE !== 'baseline', HA = process.env.QA_HEADER_ACTIONS === '1';
 fs.mkdirSync(out, { recursive: true });
 const now = Date.now(), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms)), M = 60e3, D = 864e5;
 const LONG = 'Dentist slot for the whole family before the school holidays start next week, and the car service too';
@@ -30,7 +31,7 @@ const raw = (sid, s) => ({ id: sid, title: s.title, runtime: 'direct', status: s
   ...(s.msgs.some(m => m[0] === 'assistant') ? { last_assistant_at: iso(s.at) } : {}), ...(s.status === 'running' ? { wizard_run_id: 'run-' + sid, wizard_last_run_status: 'running' } : {}),
   ...(s.attention ? { wizard_attention: s.attention } : {}), ...(s.archived ? { archived: true } : {}) });
 const SEEN = () => ({ state: { initializedAt: 1, threads: Object.fromEntries(Object.entries(THREADS).map(([k, s]) => [`direct:${k}`, { updatedAt: iso(s.at), assistantActivityAt: iso(s.at), seenAt: s.at + 60e3 }])) } });
-const report = { origin, web, switch: SW ? 'on' : 'off', headerActions: HA, cases: [] };
+const report = { origin, web, stage: SW ? 'candidate' : 'baseline', headerActions: HA, cases: [] };
 // Opaque: the header's own background, or the first painted ancestor's, has alpha 1.
 const alphaOf = c => { const m = /rgba?\(([^)]+)\)/.exec(c) || /color\(srgb ([^)]+)\)/.exec(c); if (!m) return c === 'transparent' ? 0 : 1; const p = m[1].split(/[ ,/]+/).filter(Boolean); return p.length > 3 ? Number(p[3]) : 1; };
 (async () => {
@@ -43,7 +44,7 @@ const alphaOf = c => { const m = /rgba?\(([^)]+)\)/.exec(c) || /color\(srgb ([^)
       const context = await browser.newContext({ viewport: phone ? { width: 412, height: 915 } : { width: 1440, height: 960 }, isMobile: phone, hasTouch: phone, serviceWorkers: 'block', ...(phone ? { userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' } : {}) });
       try {
         await context.routeWebSocket('**/*', w => w.close());
-        const mix = { ...(SW ? { [ID]: true } : {}), ...(HA ? { 'wizard/header-actions': true } : {}) };
+        const mix = HA ? { 'wizard/header-actions': true } : {};
         await context.addInitScript(({ shell, skin, mix }) => {
           if (window !== top) return;
           if (sessionStorage.getItem('qaBoot')) return; sessionStorage.setItem('qaBoot', '1');
@@ -94,8 +95,6 @@ const alphaOf = c => { const m = /rgba?\(([^)]+)\)/.exec(c) || /color\(srgb ([^)
         const shot = async name => { await page.evaluate(() => document.fonts.ready); await nap(300); await page.screenshot({ path: path.join(out, `${stem}-${name}.png`) }); };
         await vis('.ch-list [data-chopen="qa-plain"]').waitFor({ timeout: 20000 });
         await nap(800);
-        entry.switchOn = await page.evaluate(id => (document.documentElement.dataset.tweaks || '').split(/\s+/).includes(id), ID);
-        assert.equal(entry.switchOn, SW, 'the switch is ' + (SW ? 'on' : 'off'));
         // The list's own title bar, as the yardstick.
         entry.tbar = await page.evaluate(() => {
           const t = [...document.querySelectorAll('.ch-tbar')].find(n => n.getClientRects().length); if (!t) return null;
@@ -126,7 +125,7 @@ const alphaOf = c => { const m = /rgba?\(([^)]+)\)/.exec(c) || /color\(srgb ([^)
         const CASES = [['qa-done', 'Tomatoes by the wall', 'done'], ['qa-needs', 'Two slots are free', 'needs'], ['qa-working', 'Summarise the quarterly report', 'working'], ['qa-plain', 'Sunny, 18', 'plain']];
         for (const [sid, words, k] of CASES) {
           await open(sid, words); const h = entry.heads[k] = await head(); await shot(`2-${k}`);
-          if (k === 'needs' && !SW) fs.writeFileSync(path.join(out, `off-${stem}.html`), await page.evaluate(() => [...document.querySelectorAll('.ch-thread .ch-head')].filter(n => n.getClientRects().length).map(n => n.outerHTML).join('\n')));
+          if (k === 'needs') fs.writeFileSync(path.join(out, `${SW ? 'candidate' : 'baseline'}-${stem}.html`), await page.evaluate(() => [...document.querySelectorAll('.ch-thread .ch-head')].filter(n => n.getClientRects().length).map(n => n.outerHTML).join('\n')));
           assert.ok(h, k + ': a header');
           if (SW) {
             assert.deepEqual(h.tile, [], k + ': no coloured status tile');
@@ -146,8 +145,8 @@ const alphaOf = c => { const m = /rgba?\(([^)]+)\)/.exec(c) || /color\(srgb ([^)
             else assert.equal(h.mark, null, k + ': no mark');
             if (HA && k !== 'working') assert.ok(h.acts.length >= 1, k + ': header actions in the bar ' + JSON.stringify(h.acts));
           } else {
-            assert.equal(h.mark, null, k + ': switch off: no new mark');
-            if (k === 'needs' || k === 'done' || k === 'working') assert.equal(h.tile.length, 1, k + ': switch off: today\'s status tile');
+            assert.equal(h.mark, null, k + ': baseline: no new mark');
+            if (k === 'needs' || k === 'done' || k === 'working') assert.equal(h.tile.length, 1, k + ': baseline: the old status tile');
           }
           assert.ok(h.slot, k + ': the thread-header-actions slot is still there');
           // Back returns to the list (the phone; the desktop window keeps its list beside the chat and draws no Back).
@@ -159,15 +158,6 @@ const alphaOf = c => { const m = /rgba?\(([^)]+)\)/.exec(c) || /color\(srgb ([^)
         entry.rename = await page.locator('.ch-rename input').filter({ visible: true }).count();
         assert.equal(entry.rename, 1, 'tapping the title opens Rename');
         await shot('3-rename');
-        if (SW) {
-          // Flipping the switch with the chat open repaints the header at once, both ways.
-          await page.keyboard.press('Escape'); await page.locator('[data-rncancel]').filter({ visible: true }).first().click().catch(() => {}); await nap(400);
-          await open('qa-needs', 'Two slots are free');
-          const has = () => page.evaluate(() => [...document.querySelectorAll('.ch-thread .ch-head')].filter(n => n.getClientRects().length).map(n => ({ tile: !!n.querySelector('.ch-head-sti'), mk: !!n.querySelector('.ch-head-mk') })));
-          await page.evaluate(id => window.WosExperience.toggle(id), ID); await nap(1200); entry.flipOff = await has(); await shot('4-flip-off');
-          await page.evaluate(id => window.WosExperience.toggle(id), ID); await nap(1200); entry.flipOn = await has();
-          assert.deepEqual([entry.flipOff, entry.flipOn], [[{ tile: true, mk: false }], [{ tile: false, mk: true }]], 'the open header follows the switch');
-        }
         assert.deepEqual(entry.errors, [], 'no page errors');
         assert.deepEqual(entry.refused.filter(x => x.reason !== 'external'), [], 'no unexpected writes');
         entry.pass = true;
@@ -179,6 +169,6 @@ const alphaOf = c => { const m = /rgba?\(([^)]+)\)/.exec(c) || /color\(srgb ([^)
   } finally { await browser.close(); }
   fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 2));
   const failed = report.cases.filter(c => !c.pass).map(c => `${c.stem}: ${c.failure}`);
-  console.log(JSON.stringify({ switch: report.switch, headerActions: HA, cases: report.cases.length, passed: report.cases.length - failed.length, failed }, null, 1));
+  console.log(JSON.stringify({ stage: report.stage, headerActions: HA, cases: report.cases.length, passed: report.cases.length - failed.length, failed }, null, 1));
   process.exitCode = failed.length ? 1 : 0;
 })();

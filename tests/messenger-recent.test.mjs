@@ -1,11 +1,12 @@
-// wizard-ux issue 2325 (switch wizard/messenger-recent): the phone bar's app menu (web/app-appspanel.js) always ends
-// Recent with the Messenger slot's own app, with no ×, outside Recent's four, once; a pick goes the usual way. Off,
-// the menu is as before. Run in node:vm with the panel's own fixture (tests/fixtures/apps-panel.mjs).
+// wizard-ux issue 2325 (on for everyone; switch wizard/messenger-recent removed): the phone bar's app menu
+// (web/app-appspanel.js) always ends Recent with the Messenger slot's own app, with no ×, outside Recent's four, once;
+// a pick goes the usual way. No switch is needed, and a saved choice for the old switch is cleared.
+// Run in node:vm with the panel's own fixture (tests/fixtures/apps-panel.mjs).
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { harness } from './fixtures/apps-panel.mjs';
 
-const ID = 'wizard/messenger-recent';
 // The shared bar's rule (core/phone-bar.js defaultSlot): Messenger when installed, else nothing here.
 function bar(h, { slot = 'messenger', dflt = 'messenger' } = {}) {
   const pins = [], P = h.ctx.window.WizCore.phoneSections;
@@ -17,62 +18,61 @@ function bar(h, { slot = 'messenger', dflt = 'messenger' } = {}) {
 const recent = h => { const r = h.rows(), i = r.indexOf('h:Recent'); return i < 0 ? null : r.slice(i + 1); };
 const html = h => h.panel.querySelector('[data-apbody]').innerHTML;
 
-test('on: a fresh device shows Recent with Messenger as its only row, no ×, marked current while it holds the slot', () => {
-  const h = harness({ tweaks: ID, recent: [] }); bar(h);
+test('a fresh device shows Recent with Messenger as its only row, no ×, marked current while it holds the slot', () => {
+  const h = harness({ recent: [] }); bar(h);
   h.A.openFor('slot', 'tap');
   assert.deepEqual(recent(h), ['messenger']);
   assert.match(html(h), /class="ap-row ap-home ap-cur" data-aprow="messenger"/);
   assert.doesNotMatch(html(h), /data-apx="messenger"/);
 });
 
-test('on: Messenger is the last Recent row after four other apps, which keep their × and their limit of four', () => {
-  const h = harness({ tweaks: ID, recent: ['notes', 'music', 'calendar', 'podcasts', 'maps'] }); bar(h, { slot: 'notes' });
+test('Messenger is the last Recent row after four other apps, which keep their × and their limit of four', () => {
+  const h = harness({ recent: ['notes', 'music', 'calendar', 'podcasts', 'maps'] }); bar(h, { slot: 'notes' });
   h.A.openFor('slot', 'tap');
   assert.deepEqual(recent(h), ['x:notes', 'x:music', 'x:calendar', 'x:podcasts', 'messenger']);
   assert.doesNotMatch(html(h), /ap-row ap-home ap-cur/, 'not current while Notes holds the slot');
   assert.match(html(h), /class="ap-row ap-cur" data-aprow="notes"/);
 });
 
-test('on: never twice: a recent Messenger moves to the bottom (no ×, four others above it), a Pinned one stays under Pinned; a taken-off one still ends Recent', () => {
-  let h = harness({ tweaks: ID, recent: ['messenger', 'notes'] }); bar(h, { slot: 'notes' });
+test('never twice: a recent Messenger moves to the bottom (no ×, four others above it), a Pinned one stays under Pinned; a taken-off one still ends Recent', () => {
+  let h = harness({ recent: ['messenger', 'notes'] }); bar(h, { slot: 'notes' });
   h.A.openFor('slot', 'tap');
   assert.deepEqual(recent(h), ['x:notes', 'messenger']);
   // A pinned app the slot can't hold (an agent's chats) takes no Recent place in the slot's menu (Codex P2).
-  h = harness({ tweaks: ID, recent: ['agent:ann', 'notes', 'music', 'calendar', 'podcasts'], favs: ['agent.ann'], extra: [{ id: 'agent:ann', kind: 'chats', agent: 'ann', name: 'Ann Agent', desc: 'Chats with Ann Agent' }] }); bar(h, { slot: 'notes' });
+  h = harness({ recent: ['agent:ann', 'notes', 'music', 'calendar', 'podcasts'], favs: ['agent.ann'], extra: [{ id: 'agent:ann', kind: 'chats', agent: 'ann', name: 'Ann Agent', desc: 'Chats with Ann Agent' }] }); bar(h, { slot: 'notes' });
   h.A.openFor('slot', 'tap');
   assert.deepEqual(recent(h), ['x:notes', 'x:music', 'x:calendar', 'x:podcasts', 'messenger']);
-  h = harness({ tweaks: ID, recent: ['notes', 'messenger', 'music', 'calendar', 'podcasts', 'maps'] }); bar(h, { slot: 'notes' });
+  h = harness({ recent: ['notes', 'messenger', 'music', 'calendar', 'podcasts', 'maps'] }); bar(h, { slot: 'notes' });
   h.A.openFor('apps', 'tap');
   assert.deepEqual(recent(h), ['x:notes', 'x:music', 'x:calendar', 'x:podcasts', 'messenger']);
-  h = harness({ tweaks: ID, recent: ['notes'], favs: ['messenger'] }); bar(h, { slot: 'notes' });
+  h = harness({ recent: ['notes'], favs: ['messenger'] }); bar(h, { slot: 'notes' });
   h.A.openFor('apps', 'tap');
   assert.deepEqual(h.rows().filter(r => r.endsWith('messenger')), ['messenger'], 'once, under Pinned');
   assert.deepEqual(recent(h), ['x:notes']);
-  h = harness({ tweaks: ID, recent: ['notes', 'messenger'], hidden: ['messenger'] }); bar(h, { slot: 'notes' });
+  h = harness({ recent: ['notes', 'messenger'], hidden: ['messenger'] }); bar(h, { slot: 'notes' });
   h.A.openFor('apps', 'tap');
   assert.deepEqual(recent(h), ['x:notes', 'messenger']);
 });
 
-test('on: picking it in the slot\'s menu puts the default back; in the Apps menu it opens Messenger', () => {
-  let h = harness({ tweaks: ID, recent: [] }); const pins = bar(h, { slot: 'notes' });
+test('picking it in the slot\'s menu puts the default back; in the Apps menu it opens Messenger', () => {
+  let h = harness({ recent: [] }); const pins = bar(h, { slot: 'notes' });
   h.A.openFor('slot', 'tap'); h.click({ apopen: 'messenger' });
   assert.deepEqual(pins, ['messenger']); assert.ok(!h.A.isOpen());
-  h = harness({ tweaks: ID, recent: [] }); bar(h);
+  h = harness({ recent: [] }); bar(h);
   h.A.openFor('apps', 'tap'); h.click({ apopen: 'messenger' });
   assert.deepEqual(h.opened, ['tap:messenger']);
 });
 
-test('on: no default slot app (no Messenger installed): nothing extra; off: the menu is as before', () => {
-  let h = harness({ tweaks: ID, recent: [] }); bar(h, { slot: '', dflt: '' });
+test('no default slot app (no Messenger installed): nothing extra; no switch is needed, and the old switch is gone', async () => {
+  let h = harness({ recent: [] }); bar(h, { slot: '', dflt: '' });
   h.A.openFor('slot', 'tap');
   assert.equal(recent(h), null, 'no Recent section on a fresh device');
-  h = harness({ tweaks: ID, recent: ['notes'] }); bar(h, { dflt: 'not-installed' });
+  h = harness({ recent: ['notes'] }); bar(h, { dflt: 'not-installed' });
   h.A.openFor('apps', 'tap'); assert.deepEqual(recent(h), ['x:notes']);
   for (const tweaks of ['', 'wizard/other']) {
     h = harness({ tweaks, recent: [] }); bar(h);
-    h.A.openFor('slot', 'tap'); assert.equal(recent(h), null, 'off: no Recent on a fresh device');
-    assert.doesNotMatch(html(h), /ap-home/);
-    h = harness({ tweaks, recent: ['notes', 'music', 'calendar', 'podcasts', 'maps'] }); bar(h, { slot: 'notes' });
-    h.A.openFor('slot', 'tap'); assert.deepEqual(recent(h), ['x:notes', 'x:music', 'x:calendar', 'x:podcasts']);
+    h.A.openFor('slot', 'tap'); assert.deepEqual(recent(h), ['messenger'], 'Messenger ends Recent without any switch');
   }
+  const cat = JSON.parse(await readFile(new URL('../web/tweaks/catalog.json', import.meta.url), 'utf8'));
+  assert.ok(!JSON.stringify(cat).includes('wizard/messenger-recent'), 'not in Try new features');
 });
