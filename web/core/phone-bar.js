@@ -130,7 +130,7 @@
       try { localStorage.setItem(SLOT_KEY, v); } catch (_) {}
       window.WizLive?.setPhoneSlot?.(v);
       // (the app picked and the one it replaced are this device's two most recent apps, as on the phone)
-      const r = [sid(), before].filter(Boolean); store.set('recent', [...new Set([...r, ...store.get('recent', [])])].slice(0, 8));
+      const r = [sid(), before].filter(Boolean); store.set('recent', [...new Set([...r, ...store.get('recent', [])])].slice(0, 40));
       if (state.apps === sid()) { state.apps = ''; keep(); }
       o.app(sid()); paint();
     }
@@ -139,7 +139,7 @@
     function noteFront() {
       const f = o.front(); if (!f || f === seen) { if (!f) seen = ''; return; }
       seen = f;
-      const r = store.get('recent', []).filter(x => x !== f); r.unshift(f); store.set('recent', r.slice(0, 8));
+      const r = store.get('recent', []).filter(x => x !== f); r.unshift(f); store.set('recent', r.slice(0, 40));
       window.WizCore.appsPanelOpened?.(f);
       if (f !== sid() && f !== CHATS_APP.id && APP[f] && state.apps !== f) { state.apps = f; keep(); }
     }

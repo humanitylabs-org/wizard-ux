@@ -19,7 +19,7 @@ const recent = h => { const r = h.rows(), i = r.indexOf('h:Recent'); return i < 
 const html = h => h.panel.querySelector('[data-apbody]').innerHTML;
 
 test('a fresh device shows Recent with Messenger as its only row, no ×, marked current while it holds the slot', () => {
-  const h = harness({ recent: [] }); bar(h);
+  const h = harness({ recent: [], front: '' }); bar(h); // (no app open: an open app is a Recent row, wizard-ux issue 2350)
   h.A.openFor('slot', 'tap');
   assert.deepEqual(recent(h), ['messenger']);
   assert.match(html(h), /class="ap-row ap-home ap-cur" data-aprow="messenger"/);
@@ -64,13 +64,13 @@ test('picking it in the slot\'s menu puts the default back; in the Apps menu it 
 });
 
 test('no default slot app (no Messenger installed): nothing extra; no switch is needed, and the old switch is gone', async () => {
-  let h = harness({ recent: [] }); bar(h, { slot: '', dflt: '' });
+  let h = harness({ recent: [], front: '' }); bar(h, { slot: '', dflt: '' });
   h.A.openFor('slot', 'tap');
   assert.equal(recent(h), null, 'no Recent section on a fresh device');
   h = harness({ recent: ['notes'] }); bar(h, { dflt: 'not-installed' });
   h.A.openFor('apps', 'tap'); assert.deepEqual(recent(h), ['x:notes']);
   for (const tweaks of ['', 'wizard/other']) {
-    h = harness({ tweaks, recent: [] }); bar(h);
+    h = harness({ tweaks, recent: [], front: '' }); bar(h);
     h.A.openFor('slot', 'tap'); assert.deepEqual(recent(h), ['messenger'], 'Messenger ends Recent without any switch');
   }
   const cat = JSON.parse(await readFile(new URL('../web/tweaks/catalog.json', import.meta.url), 'utf8'));

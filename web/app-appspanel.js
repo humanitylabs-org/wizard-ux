@@ -2,8 +2,9 @@
  * issue 2232, both on for everyone; the phone's four-section bar, app-sections.js).
  *
  * Tap Apps: a slim panel above the tile instead of the full-screen Apps sheet. Top to bottom: \"Search apps\" alone,
- * Pinned (the owner's pinned apps, in order, with Edit) ending in a View all apps row, Recent (the last four apps used
- * that are not pinned, each with a pin and an × that takes it off Recent). Search shows matching installed apps, best
+ * Pinned (the owner's pinned apps, in order, with Edit) ending in a View all apps row, Recent (every app open on the
+ * phone, pinned ones too, then the last apps used that are not pinned, up to four rows; each with a pin and an × that
+ * closes an open app and takes it off Recent, issue 2350). Search shows matching installed apps, best
  * first; Enter opens the best. All apps is Installed (A–Z, the App Store among them), then Available with Get (issue
  * 2271). Edit: drag to reorder, minus to unpin, Pin apps (every app with its pin), Done. Long-press a row: Add to home
  * screen when the app can be pinned (ux#2001), then Pin or Unpin. Tap outside, swipe the panel right or down, or Back closes it.
@@ -17,7 +18,7 @@
 'use strict';
 window.WizCore = window.WizCore || {};
 window.WizCore.appParts = window.WizCore.appParts || {};
-window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP, device, esc, ico, LIVE, norm, openApp, phoneBack, sections, store, tapOpen, toast, vib }) {
+window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP, closeWin, device, esc, ico, LIVE, norm, openApp, phoneBack, sections, store, tapOpen, toast, vib }) {
   /* The bar this menu belongs to: the phone's (app-sections.js), or the desktop's same bar in a narrower window (core/
    * phone-bar.js, wizard-ux issue 2238, which hands its own `sections` in). */
   const apBar = () => (typeof sections === 'function' && sections()) || window.WizCore.phoneSections;
@@ -53,20 +54,51 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
   const apAll = () => { const ok = apOk(); return APPS.filter(a => apUsable(a, ok)).sort((x, y) => (x.name || '').localeCompare(y.name || '', undefined, { sensitivity: 'base' })); };
   const apFavs = () => { const ok = apOk(); return [...new Set(apRead(AP_FAV).map(id => APP[id]?.id))].filter(id => id && apUsable(APP[id], ok)); };
   const apHidden = () => new Set(apRead(AP_HID));
+  /* Recent (wizard-ux issue 2350; James, 2 Dec 2026: "Recents should show all of the recent apps that are open so the user
+   * can close them and manage which apps are open on their phone"). The device keeps a long history (AP_KEEP apps, newest
+   * first), written whenever an app comes to the front however it was opened (apFronted), and Recent filters it before it
+   * limits, so pinned and taken-off apps never empty it. */
+  const AP_KEEP = 40, AP_REC = 4;
+  const apHistory = () => [...new Set(store.get('recent', window.WizLauncher?.get('recents') || []).map(id => APP[id]?.id))].filter(Boolean);
   function apRecentAll() {
     const hid = apHidden(), ok = apOk();
-    return [...new Set(store.get('recent', window.WizLauncher?.get('recents') || []).map(id => APP[id]?.id))].filter(id => id && id !== 'app-store' && !hid.has(id) && apUsable(APP[id], ok));
+    return apHistory().filter(id => id !== 'app-store' && !hid.has(id) && apUsable(APP[id], ok));
   }
-  const apRecent = () => { const f = new Set(apFavs()); return apRecentAll().filter(id => !f.has(id)).slice(0, 4); };
+  // The app a window shows (an agent's chats are the tile `agent:<id>`); '' for Chats, Settings, a plain page.
+  const apWinApp = w => !w ? '' : w.app === 'chats' ? (w.agent ? 'agent:' + w.agent : '') : w.appId || '';
+  // The apps open on this phone: a window of theirs is on a desk (the desktop's narrow bar has no desks here: none).
+  function apOpenIds() {
+    const out = new Set();
+    for (const d of appVars?.desks || []) if (d && !d.home) for (const wid of d.wins || []) { const a = APP[apWinApp(appVars.W?.[wid])]; if (a) out.add(a.id); }
+    out.delete(CHATS_APP.id); return out;
+  }
+  // Recent's rows, newest first: every open app (a pinned one too, so it can be closed), then closed recent apps that are
+  // neither pinned nor taken off, up to four rows. `skip`: the Messenger slot's own app, which has its own last row (2325).
+  function apRecentRows(skip = '') {
+    const open = apOpenIds(), hid = apHidden(), fav = new Set(apFavs()), ok = apOk(), list = apHistory();
+    for (const id of open) if (!list.includes(id)) list.push(id); // open before this phone kept its history
+    const out = [];
+    for (const id of list) {
+      if (id === skip || id === 'app-store' || !apUsable(APP[id], ok)) continue;
+      if (open.has(id) || (!hid.has(id) && !fav.has(id) && out.length < AP_REC)) out.push(id);
+    }
+    return out;
+  }
+  const apRecent = () => apRecentRows(apSlotHome());
   const apIsFav = id => apFavs().includes(id);
   function apSetFav(id, on) {
     const raw = apRead(AP_FAV).filter(x => x !== id);
     apWrite(AP_FAV, 'appFavorites', on ? [...raw, id] : raw, { op: on ? 'add' : 'remove', item: id }); apPaint();
   }
+  // × on a Recent row: an app open on this phone closes (each of its windows, as their own X does: its desk goes, Back
+  // never comes back to it, the Apps slot falls back), and the app is off Recent until it is opened again (apFronted).
   function apDropRecent(id) {
+    vib(6);
+    const wins = apOpenIds().has(id) && typeof closeWin === 'function' ? Object.keys(appVars.W || {}).filter(wid => APP[apWinApp(appVars.W[wid])]?.id === id) : [];
     apWrite(AP_HID, 'appRecentHidden', [...apRead(AP_HID), id], { op: 'add', item: id });
     store.set('recent', store.get('recent', []).filter(x => x !== id)); // this device's own list too
-    vib(6); apPaint();
+    apPaint(); // the row goes in this frame
+    if (wins.length) { for (const wid of wins) closeWin(wid, true); apPaint(); }
   }
   // Opened again (from here or any other tile): it is a recent app again on every device.
   function apOpened(id) {
@@ -74,6 +106,15 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
     const raw = apRead(AP_HID); if (raw.includes(id)) apWrite(AP_HID, 'appRecentHidden', raw.filter(x => x !== id), { op: 'remove', item: id });
   }
   window.WizCore.appsPanelOpened = apOpened;
+  // An app came to the front, however it was opened (a link in a chat, Home, a Ready card, voice, Back, a bar slot or
+  // section, this menu): the newest recent app, and back on Recent if it was taken off (wizard-ux issue 2350).
+  function apFronted(id) {
+    const a = APP[id]; if (!apReady || !a || a.id === CHATS_APP.id) return;
+    const r = store.get('recent', []);
+    if (r[0] !== a.id) store.set('recent', [a.id, ...r.filter(x => x !== a.id)].slice(0, AP_KEEP));
+    apOpened(a.id);
+  }
+  window.WizCore.appsPanelFront = apFronted;
 
   /* ---- the panel ---- */
   const apSvg = p => `<svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
@@ -207,8 +248,10 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
    * defaultSlot, Messenger on a normal install) is always Recent's last row in both slots' menus, with no × and outside
    * Recent's four (when it is also a recent app it moves there, once), unless Pinned shows it. A pick goes the usual
    * way (the slot's menu puts the default back). */
+  // (never a row of its own in Recent, open or not: its last row, or Pinned when it is pinned)
+  const apSlotHome = () => window.WizCore.phoneBar?.defaultSlot?.(APP, APPS, CHATS_APP.id) || '';
   function apHomeApp(favs) {
-    const id = window.WizCore.phoneBar?.defaultSlot?.(APP, APPS, CHATS_APP.id) || '', a = id && APP[id];
+    const id = apSlotHome(), a = id && APP[id];
     return a && apUsable(a) && apFits(a) && !favs.some(x => x && x.id === a.id) ? a : null;
   }
   function apHtml() {
@@ -226,7 +269,7 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
         <div class="ap-list" role="list">${apAll().map(a => apRow(a, apStar(a))).join('')}</div>`;
     }
     const favs = apFavs().map(id => APP[id]).filter(a => apState.edit || apFits(a)), home = apHomeApp(favs);
-    const rec = (home ? (f => apRecentAll().filter(id => id !== home.id && !f.has(id)))(new Set(apFavs())).slice(0, 4) : apRecent()).map(id => APP[id]).filter(apFits);
+    const rec = apRecentRows(apSlotHome()).map(id => APP[id]).filter(apFits);
     const editBtn = apState.edit ? '<button class="ap-tb" type="button" data-apdone>Done</button>'
       : `<button class="ap-tb" type="button" data-apedit aria-label="Edit pinned apps">${AP_I.pencil}<span>Edit</span></button>`;
     const favRows = favs.map(a => apState.edit
@@ -238,7 +281,10 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
     const favBody = favs.length ? `<div class="ap-list" role="list" data-apfavs>${favRows}</div>${apState.edit ? add : ''}${all}`
       : `<p class="ap-empty">Pin apps to keep them here</p>${add}${all}`;
     const pinB = a => `<button class="ap-ib ap-pin" type="button" data-appin="${esc(a.id)}" aria-label="Pin ${esc(a.name)}">${AP_I.pin}</button>`;
-    const recBody = rec.length || home ? apHead('Recent') + `<div class="ap-list" role="list">${rec.map(a => apRow(a, `${pinB(a)}<button class="ap-ib ap-x" type="button" data-apx="${esc(a.id)}" aria-label="Remove ${esc(a.name)} from Recent">${AP_I.x}</button>`)).join('')}${home ? apRow(home, pinB(home), ' ap-home') : ''}</div>` : '';
+    // An open app's × closes it (wizard-ux issue 2350); a pinned open app has no pin of its own here (Pinned shows it).
+    const open = apOpenIds(), favSet = new Set(apFavs());
+    const xB = a => `<button class="ap-ib ap-x" type="button" data-apx="${esc(a.id)}" aria-label="${open.has(a.id) ? `Close ${esc(a.name)}` : `Remove ${esc(a.name)} from Recent`}">${AP_I.x}</button>`;
+    const recBody = rec.length || home ? apHead('Recent') + `<div class="ap-list" role="list">${rec.map(a => apRow(a, `${favSet.has(a.id) ? '' : pinB(a)}${xB(a)}`)).join('')}${home ? apRow(home, pinB(home), ' ap-home') : ''}</div>` : '';
     return apHead(`<span class="ap-pinmark">${AP_I.pin}</span>Pinned`, favs.length || apState.edit ? editBtn : '') + favBody + recBody;
   }
   function apPaint() {

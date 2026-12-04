@@ -42,7 +42,7 @@ window.WizCore.appParts.opening = function ({ closeSheets, openApp, save, store,
     if (!a) return;
     if (a.id === 'app-store' && window.WizCore.storePanel?.open('apps')) return; // issue 2234: on the phone a panel, never a slot
     if (isOpening(a.id)) { vib(4); return; }
-    const r = store.get('recent', []).filter(x => x !== a.id); r.unshift(a.id); store.set('recent', r.slice(0, 8));
+    const r = store.get('recent', []).filter(x => x !== a.id); r.unshift(a.id); store.set('recent', r.slice(0, 40)); // (the Apps menu filters before it limits, issue 2350)
     window.WizCore.appsPanelOpened?.(a.id); // back on Recent if it was taken off (app-appspanel.js)
     openingStart(a, el);
     OPENING.sheet = !!fromSheet;
