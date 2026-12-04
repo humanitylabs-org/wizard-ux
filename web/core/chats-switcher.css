@@ -12,6 +12,11 @@ html:root .ch-tbar-pick .ch-tbar-emo { flex: none; font-size: 1.125rem; line-hei
 html:root .ch-tbar-pick .ch-chan-sig { flex: none; display: inline-grid; width: 22px; height: 22px; }
 html:root .ch-tbar-pick .ch-chan-sig > * { width: 100%; height: 100%; }
 html:root .ch-list > .ch-top.ch-tbar-feed:not(#_) { display: flex; }
+/* A tag's list: back chevron, then the tag's title and its ▾, on one row (wizard-ux issue 2349). */
+html:root .ch-list > .ch-top.ch-tbar-feed.has-back:not(#_) { padding-left: 4px; }
+html:root .ch-tbar-feed.has-back .ch-tbar-back { margin: 0 -6px 0 0; }
+/* (the Wizard switcher, core/workspaces.js, goes to the row's end there: back leads the row) */
+html:root .ch-tbar-feed.has-back > .wz-workspaces-control { order: 1; }
 
 /* The sheet (the desktop popover below; the phone's Chats menu is the Apps menu's panel, wizard-ux issue 2232, and keeps
  * only the scrim): the other agents and the tags in a grid of four, with Inbox · Sent · Archived. */

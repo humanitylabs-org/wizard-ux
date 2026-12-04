@@ -56,7 +56,8 @@
     "wizard/image-zoom",
     "wizard/phone-bar-big",
     "wizard/agent-build-previews",
-    "wizard/private-agent-ahead"
+    "wizard/private-agent-ahead",
+    "wizard/messenger-default"
   ],
   "defaults": [
     "wizard/update-hold-open"

@@ -572,7 +572,7 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
     return f ? (f.archivedFeed ? 'archived' : '#' + f.id) : 'inbox';
   }
   // The title bar over a tag's, an agent's or Archived's list (in place of the feed's back row).
-  function csFeedTitle(w, open) {
+  function csFeedTitle(w, open, back) {
     let html, name;
     if (open.archivedFeed) { name = 'Archived'; html = '<span>Archived</span>'; }
     else if (open.agentFeed) { name = open.name; html = `<span class="ch-chan-sig" aria-hidden="true">${AGS?.()?.sigil?.(agentRec(open.agent)) || ''}</span><span>${esc(open.name)}</span>`; }
@@ -581,7 +581,10 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
     // desktop's titles keep their ▾, its only way to a tag)
     let desk = false; try { desk = document.documentElement.dataset.shell === 'desktop'; } catch (_) {}
     const plain = open.archivedFeed && topTabs.pillOn() && !desk;
-    return `<div class="ch-top ch-tbar ch-tbar-feed" data-morph-key="tbar" data-chfeedtitle><h2 class="ch-tbar-t">${plain ? html : csTitle(html, name)}</h2></div>`;
+    // (a tag's list: the back chevron leads its one title row, wizard-ux issue 2349; same tap as the old "‹ Tag" row. Inside
+    // the h2, so a repaint never patches the Wizard switcher the phone puts at the row's start into it: core/workspaces.js)
+    const bk = back ? '<button type="button" class="ch-chan-back ch-tbar-back" data-chchanback aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button>' : '';
+    return `<div class="ch-top ch-tbar ch-tbar-feed${back ? ' has-back' : ''}" data-morph-key="tbar" data-chfeedtitle><h2 class="ch-tbar-t">${bk}${plain ? html : csTitle(html, name)}</h2></div>`;
   }
   // A tag's dot: new posts since it was read (the Tags list's own mark) or a chat in it that needs him.
   const csNeeds = list => typeof chanNeeds === 'function' && list.some(s => { try { return !!chanNeeds(s); } catch (_) { return false; } });

@@ -257,3 +257,19 @@ test('the phone bar is centred between the left edge and the +: place() writes a
   assert.equal(run('desktop', 322).right, null, 'the desktop is untouched');
   // The CSS that reads --ch-pbar-right and the call after each paint run in Chromium: tests/qa-ai-chats-pill-bar.cjs.
 });
+
+// wizard-ux issue 2349: a tag's list names the tag once; its title row carries back, the name and the ▾ (no "‹ Tag" row).
+test('a tag\'s title row leads with back and names the tag once', () => {
+  const f = part();
+  const html = f.p.switcher.feedTitle(f.W.main, { id: 'trip', name: 'Trip' }, true);
+  assert.match(html, /<h2 class="ch-tbar-t"><button[^>]*data-chchanback[^>]*aria-label="Back"/, 'back leads the title, inside it');
+  assert.match(html, /data-chswitch/, 'the ▾ stays');
+  assert.equal(html.match(/>Trip</g)?.length, 1, 'the name once');
+  assert.doesNotMatch(f.p.switcher.feedTitle(f.W.main, { id: 'trip', name: 'Trip' }), /data-chchanback/, 'without back asked: as before');
+  assert.doesNotMatch(f.p.switcher.feedTitle(f.W.main, { archivedFeed: true }, false), /data-chchanback/, 'Archived: as before');
+  // (that the list paint draws no "‹ Tag" row under it is checked in Chromium: tests/qa-tag-lists.cjs step 6)
+  // Main versus routed: a host-profile, container or restricted agent's list is not the switcher's, so it draws no title
+  // row at all; its tag keeps the one "‹ Tag" row (core/chats-chanui.js chanHead), never two.
+  for (const id of ['host-ops', 'box', 'locked']) assert.equal(f.p.switcher.on(f.W[id]), false, id + ': no switcher title row');
+  assert.equal(f.p.switcher.on(f.W.main), true, 'main: the title row, with back in it');
+});

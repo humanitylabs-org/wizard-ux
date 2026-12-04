@@ -1,0 +1,16 @@
+{
+  "id": "wizard/messenger-default",
+  "name": "Messenger on every new Wizard",
+  "version": "1.0.0",
+  "author": "wizard",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "issues": [
+    "humanitylabs-org/wizard-app-manager#1281"
+  ],
+  "filed_by": "James",
+  "description": "Messenger becomes a default app: a fresh install puts it on the box (installed, not signed in to any network), so the phone bar's Messenger slot works out of the box. With this on, the App Manager (wam/fresh_apps.py) installs Messenger on this Wizard once if it isn't installed; an uninstall holds. A new box has no switches yet, so its installer takes WIZARD_MESSENGER_DEFAULT=1. Nothing on screen changes here.",
+  "area": "behind-the-scenes"
+}
