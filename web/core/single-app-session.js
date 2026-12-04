@@ -29,6 +29,9 @@
     if (!head || head.parentNode !== win) {
       head = document.createElement('header'); head.className = 'wbar wapp-head';
       head.append(document.createElement('span')); head.firstChild.className = 'wt'; win.prepend(head);
+      // The app's chats button (core/app-chats.js paints it here): this window is no desk window, so the shell's
+      // window-bar clicks (app-cards.js) never reach it; it opens this app's chats itself (wizard-ux#2371).
+      head.addEventListener('click', e => { if (e.target.closest?.('[data-wact="appchats"]')) window.WosAppChats?.tapButton(wid); });
       // Buttons the app already gave before the header was drawn: paint them now, as a window's bar has them.
       const box = document.createElement('span'); box.className = 'wtools'; head.append(box);
       let painted = false; try { painted = window.WizAppServices?.titlebar?.render?.(frame, box) === true; } catch (_) {}
@@ -40,8 +43,8 @@
   /* Orb in every app (wizard-ux issue 2273, on for everyone; core/app-chats.js): an app opened
    * from its own home-screen icon has no bar, so it gets the orb at the bottom right, in the same spot for every app. A
    * tap talks to this app (tap again to send); the new chat opens over the app. The app's chats open from the header's
-   * chats button or a swipe in from the right edge. Not drawn while Android's floating orb shows (one orb) or on Chats'
-   * own icon.
+   * chats button or a swipe in from the right edge. Not drawn on Chats' own icon. It always shows in a WizardOS window:
+   * Android's floating orb is the one that hides there (the window reports itself in front; wizard-ux#2371).
    * wizard-ux issue 2372: the orb floats over the app (no strip under it: the app keeps the whole screen) and is the
    * shell's own orb (web/orb.js), not a CSS drawing. It never leaves an app control untappable: liftOrb() moves it up
    * clear of a control that stays put on the screen under its spot, and steps aside at the end of a list whose last
@@ -173,8 +176,7 @@
     const AC = window.WosAppChats;
     if (AC && !orbHost) { orbHost = true; AC.attach({ wins: () => { const f = orbFacts(); return f ? [f] : []; }, front: () => (chats?.isHosted(wid) ? null : orbFacts()),
       openThread: (_, sid) => orbCtx().openThread(sid), newChat: () => orbCtx().newChat(), appOfWin: w => (w === wid && !chatsMode ? app?.id || id : '') }); }
-    const native = !!(window.WosDeviceOrb?.state?.on && window.WosDeviceOrb.state.visible);
-    if (!AC || native || !orbFacts()) { orbGL?.sleep?.(true); orbGL = null; appOrb?.remove(); appOrb = null; win.classList?.remove?.('has-app-orb'); return; }
+    if (!AC || !orbFacts()) { orbGL?.sleep?.(true); orbGL = null; appOrb?.remove(); appOrb = null; win.classList?.remove?.('has-app-orb'); return; }
     if (!appOrb || appOrb.parentNode !== win) {
       orbGL?.sleep?.(true); orbGL = null;
       appOrb = document.createElement('button'); appOrb.type = 'button'; appOrb.className = 'wapp-orb';

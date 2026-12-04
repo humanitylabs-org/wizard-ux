@@ -1865,7 +1865,7 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
         if (!(this instanceof AppSessionActivity)) current = new java.lang.ref.WeakReference<>(this);
         if (device == null) return;
         device.onStart();
-        ai.wizards.os.everywhere.EverywhereService.setAppInFront(this, ai.wizards.os.device.AppState.shellFront());
+        ai.wizards.os.everywhere.EverywhereService.setAppInFront(this, ai.wizards.os.device.AppState.front());
         // Recovery mode (wizard-ux issue 1775): this background work waits for Start normally.
         if (ai.wizards.os.StartGuard.paused()) return;
         ai.wizards.os.everywhere.EverywhereOutbox.get(this).pump();
@@ -1877,7 +1877,7 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
     protected void onStop() {
         if (!(this instanceof AppSessionActivity)) StartGuard.settle(this); // left the screen: this start went on
         if (device != null) device.onStop();
-        ai.wizards.os.everywhere.EverywhereService.setAppInFront(this, ai.wizards.os.device.AppState.shellFront());
+        ai.wizards.os.everywhere.EverywhereService.setAppInFront(this, ai.wizards.os.device.AppState.front());
         super.onStop();
     }
 
