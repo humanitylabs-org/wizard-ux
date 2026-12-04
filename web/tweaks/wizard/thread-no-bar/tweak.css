@@ -10,5 +10,5 @@ html[data-tweaks~="wizard/thread-no-bar"][data-shell="phone"] #device.thread-nob
  * now the send arrow, stay under the thumb; the bar and the voice buttons rise to sit just above the message box instead
  * (web/app.js syncNobarLift measures --wos-nobar-lift and sets .nobar-lift). */
 html[data-tweaks~="wizard/thread-no-bar"][data-shell="phone"] #device.thread-nobar:not(.immersive).nobar-lift > :is(.dock, #voice) { transform: translateY(calc(-1 * var(--wos-nobar-lift, 0px))); }
-html[data-tweaks~="wizard/thread-no-bar"][data-shell="phone"] #device.thread-nobar:not(.immersive).nobar-lift > :is(#voiceDestination, #generalVoice) { transform: translate(-50%, calc(-1 * var(--wos-nobar-lift, 0px))); }
+html[data-tweaks~="wizard/thread-no-bar"][data-shell="phone"] #device.thread-nobar:not(.immersive).nobar-lift > :is(#voiceDestination, #generalVoice, #dictationStatus) { transform: translate(-50%, calc(-1 * var(--wos-nobar-lift, 0px))); }
 html[data-tweaks~="wizard/thread-no-bar"][data-shell="phone"] #device.thread-nobar:not(.immersive):not([data-voice="listen"], [data-voice="paused"], [data-voice="command"]) > .desk-label { opacity: 0 !important; }

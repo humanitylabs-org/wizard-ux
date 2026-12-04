@@ -101,6 +101,8 @@
     <canvas id="stars" class="stars" aria-hidden="true"></canvas>
     <div class="nebula" aria-hidden="true"><i></i><i></i><i></i></div>
     <div class="lean" aria-hidden="true"></div>
+    <!-- Dictation progress sits in the voice destination pill's spot above the orb (wizard-ux issue 2445). -->
+    <span id="dictationStatus" class="dictation-status" role="status" aria-live="polite"></span>
 
     <header class="statusbar" aria-hidden="true">
       <span id="clock">18:00</span>
@@ -142,7 +144,6 @@
         <canvas id="orb" class="orb" width="220" height="220" aria-label="Wizard orb. Tap to talk, hold for a command, swipe up for apps, down to hide the bars, sideways for desks." role="button" tabindex="0"></canvas>
         <img id="orbFallback" class="orb-fallback" src="orb-still.png" alt="" hidden>
         <span id="timer" class="timer">0:00</span>
-        <span id="dictationStatus" class="dictation-status" role="status" aria-live="polite"></span>
         <span id="holdHint" class="hold-hint">Command</span>
         <span id="orbBadge" class="orb-badge" hidden></span>
       </div>

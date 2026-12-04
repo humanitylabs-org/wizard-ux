@@ -581,13 +581,13 @@ body {
 .orb-wrap { width: var(--orb); height: var(--orb); flex: 0 0 var(--orb); margin-top: 6px; }
 /* Voice labels touch the orb's top edge inside its dock, never float over chat.
  * Status is non-interactive; the general target appears only during a hold. */
-#device > :is(#voiceDestination, #generalVoice) { position: absolute; z-index: 150; bottom: calc(var(--safe-b) + var(--dock-h) - 18px); left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px); min-height: 0; height: 18px; padding: 0 6px; border: 1px solid var(--line-2); border-radius: 9px; background: var(--bg); color: var(--ink); font-size: 10px; line-height: 16px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+#device > :is(#voiceDestination, #generalVoice, #dictationStatus) { position: absolute; z-index: 150; bottom: calc(var(--safe-b) + var(--dock-h) - 18px); left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px); min-height: 0; height: 18px; padding: 0 6px; border: 1px solid var(--line-2); border-radius: 9px; background: var(--bg); color: var(--ink); font-size: .625rem; line-height: 16px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
 #device :is(#voiceDestination, #generalVoice)[hidden] { display: none !important; }
 #device > #generalVoice.hold-target { border-color: var(--violet); }
 #device > #generalVoice.selected { background: var(--violet); color: white; }
 #device > #voiceDestination.app-voice { border-color: #f2ad52; color: #f2ad52; }
-#device.orb-corner > :is(#voiceDestination, #generalVoice) { left: auto; right: var(--corner-r); bottom: calc(var(--safe-b) + var(--corner-b) + var(--corner-orb) - 18px); transform: none; }
-#device.immersive:not(.orb-corner) > :is(#voiceDestination, #generalVoice), #device.capturing-screen > :is(#voiceDestination, #generalVoice) { visibility: hidden; }
+#device.orb-corner > :is(#voiceDestination, #generalVoice, #dictationStatus) { left: auto; right: var(--corner-r); bottom: calc(var(--safe-b) + var(--corner-b) + var(--corner-orb) - 18px); transform: none; }
+#device.immersive:not(.orb-corner) > :is(#voiceDestination, #generalVoice, #dictationStatus), #device.capturing-screen > :is(#voiceDestination, #generalVoice, #dictationStatus) { visibility: hidden; }
 .orb { inset: -18%; width: 136%; height: 136%; }
 .orb-halo { inset: -14%; filter: blur(9px); opacity: calc(.16 + var(--energy, .2) * .4); }
 .orb-ring { inset: -4px; }
@@ -777,9 +777,9 @@ body {
 .orb-wrap[data-mode="type"] #orbFallback, .orb-wrap[data-mode="typing"] #orbFallback { filter: sepia(1) saturate(6) hue-rotate(155deg); }
 .transcript.dictation #txText { user-select: text; -webkit-user-select: text; white-space: pre-wrap; }
 .device.dictation-recording #arcAttach, .device.dictation-recording #arcScreen { display: none; }
-/* Dictation progress lives beside the orb, without another card above the app. */
-.dictation-status { position: absolute; right: calc(100% + 8px); top: 50%; transform: translateY(-50%); color: var(--ink-3); font-size: 11px; font-weight: 500; line-height: 16px; white-space: nowrap; pointer-events: none; }
-.dictation-status:empty { display: none; }
+/* Dictation progress uses the voice destination pill's spot and look above the orb (rules above), never over a bar tab
+ * (wizard-ux issue 2445); empty means no take is transcribing. */
+#device > .dictation-status:empty { display: none; }
 .device.dictation-recording[data-voice="think"] #dotsL { visibility: hidden; }
 .device.dictation-recording[data-voice="think"] #transcript { visibility: hidden; pointer-events: none; }
 
