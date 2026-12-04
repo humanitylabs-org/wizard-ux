@@ -18,7 +18,7 @@ const { chromium } = createRequire(__filename)(pw);
 const { ownerRead } = require(path.join(SRC, 'tools/qa-desktop-frame-fixture.cjs'));
 const SKIN = process.env.QA_SKIN || 'nebula', OUT = process.env.QA_OUT || '';
 if (OUT) fs.mkdirSync(OUT, { recursive: true });
-const CASES = (process.env.QA_CASES || 'on,off,split,narrow,phone').split(',').filter(Boolean);
+const CASES = (process.env.QA_CASES || 'on,fresh,off,split,narrow,phone').split(',').filter(Boolean);
 const web = path.resolve(process.env.QA_WEB || path.join(SRC, 'web')), origin = 'https://two-sidebars.invalid', prefix = '/wizard-os-home/';
 const SWITCH = 'wizard/two-sidebars';
 const now = Date.now(), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms)), M = 60e3, D = 864e5;
@@ -169,6 +169,16 @@ async function caseOn(browser) {
     const se = await pick(page, 'sent'); console.log('sent', JSON.stringify(se)); await shot(page, 'on-7-sent');
     ok(se.pills.find(x => x.sel)?.k === 'sent' && /^Sent/.test(se.title) && se.rows.some(x => /Garden/.test(x)) && se.rows.some(x => /train/i.test(x)), '4. Sent: all of Sent (Working and Done)', se);
     const ib = await pick(page, 'inbox'); ok(ib.pills.find(x => x.sel)?.k === 'inbox' && /^Inbox/.test(ib.title), '4. back to Inbox', ib.title);
+    // 4. every word of the bar reads in full at every width this layout applies (the pane is narrowest just over 1100 px)
+    const clip = {};
+    for (const wd of [1100, 1120, 1140, 1160, 1200, 1280, 1440]) {
+      await page.setViewportSize({ width: wd, height: 900 }); await nap(900);
+      const q = await page.evaluate(() => { const b = document.querySelector('.aad-chan .ch-pbar'); return b ? { bar: Math.round(b.getBoundingClientRect().width), pane: Math.round(document.querySelector('.aad-chan').getBoundingClientRect().width), cut: [...b.querySelectorAll('[data-chpill]')].filter(x => x.scrollWidth > x.clientWidth + 1).map(x => x.textContent.trim()), n: b.querySelectorAll('[data-chpill]').length } : null; });
+      clip[wd] = q; if (wd === 1100) await shot(page, 'on-4b-1100');
+    }
+    console.log('widths', JSON.stringify(clip));
+    ok(Object.values(clip).every(q => q && q.n === 4 && !q.cut.length), '4. Inbox, Tags, Working, Sent read in full from 1100 px up', clip);
+    await page.setViewportSize({ width: 1440, height: 900 }); await nap(900);
     // 5. the narrow-desktop breakpoint: the one-app layout with the app bar, as with the switch off
     await page.setViewportSize({ width: 1000, height: 900 }); await nap(1500);
     const n = await look(page); console.log('narrow-on', JSON.stringify(n)); await shot(page, 'on-8-narrow');
@@ -206,6 +216,19 @@ async function caseSplit(browser) {
     ok(c.s?.split && c.two && c.locks === 2, 'split, switch off again: the split is back as it was', c);
     ok(errors.length === 0, 'split: no page errors', errors);
   } finally { await ctx.close(); }
+}
+// Freshly loaded just over the breakpoint (the narrowest panes): the four words read in full.
+async function caseFresh(browser) {
+  for (const width of [1100, 1140]) {
+    const { ctx, page, errors } = await start(browser, { on: true, width });
+    try {
+      await page.evaluate(() => window.__wux.openApp(window.WizCore.apps('desktop').APP.notes)); await nap(1500);
+      const q = await page.evaluate(() => { const b = document.querySelector('.aad-chan .ch-pbar'); return b ? { pane: Math.round(document.querySelector('.aad-chan').getBoundingClientRect().width), words: [...b.querySelectorAll('[data-chpill]')].map(x => x.textContent.trim()), cut: [...b.querySelectorAll('[data-chpill]')].filter(x => x.scrollWidth > x.clientWidth + 1).map(x => x.textContent.trim()) } : null; });
+      console.log('fresh', width, JSON.stringify(q)); await shot(page, `fresh-${width}`);
+      ok(q && q.words.join('|') === 'Inbox|Tags|Working|Sent' && !q.cut.length, `4. a fresh load at ${width} px: the four words in full`, q);
+      ok(errors.length === 0, `fresh ${width}: no page errors`, errors);
+    } finally { await ctx.close(); }
+  }
 }
 async function caseOff(browser) {
   const { ctx, page, errors } = await start(browser, { on: false });
@@ -250,7 +273,7 @@ async function casePhone(browser) {
 (async () => {
   const browser = await chromium.launch();
   try {
-    for (const k of CASES) await ({ on: caseOn, off: caseOff, split: caseSplit, narrow: caseNarrow, phone: casePhone })[k](browser);
+    for (const k of CASES) await ({ on: caseOn, fresh: caseFresh, off: caseOff, split: caseSplit, narrow: caseNarrow, phone: casePhone })[k](browser);
   } catch (e) { fail.push(String(e && e.stack || e)); console.log('FAIL ' + (e && e.stack || e)); } finally { await browser.close(); }
   console.log(fail.length ? 'RESULT FAIL ' + fail.length : 'RESULT PASS');
   process.exit(fail.length ? 1 : 0);

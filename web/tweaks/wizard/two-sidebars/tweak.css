@@ -18,6 +18,7 @@ html[data-tweaks~="wizard/two-sidebars"][data-shell="desktop"][data-layout="ai-a
 html[data-tweaks~="wizard/two-sidebars"][data-shell="desktop"][data-layout="ai-apps"] .aad-vth > .aad-vtpin[aria-pressed="true"] { color: var(--wz-accent, var(--aad-ink)); }
 html[data-tweaks~="wizard/two-sidebars"][data-shell="desktop"][data-layout="ai-apps"] .aad-vth > .aad-vtpin[hidden] { display: none; }
 /* the chats pane's bar holds four words (Inbox · Tags · Working · Sent, core/chats-sent.js): tighter pills, so none clips
- * in a 384 px pane, tighter still in a narrower one */
-html[data-tweaks~="wizard/two-sidebars"][data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-pbar > .ch-ppill { padding: 0 12px; font-size: .875rem; }
-@container (max-width: 359px) { html[data-tweaks~="wizard/two-sidebars"][data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-pbar > .ch-ppill { padding: 0 8px; font-size: .8125rem; } }
+ * in a 384 px pane, tighter still in the narrower pane of a window just over 1100 px (320 px at least) */
+html[data-tweaks~="wizard/two-sidebars"][data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-pbar > .ch-ppill { padding: 0 10px; font-size: .875rem; }
+@container (max-width: 379px) { html[data-tweaks~="wizard/two-sidebars"][data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-pbar > .ch-ppill { padding: 0 7px; font-size: .8125rem; } }
+@container (max-width: 339px) { html[data-tweaks~="wizard/two-sidebars"][data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-pbar > .ch-ppill { padding: 0 5px; } }
