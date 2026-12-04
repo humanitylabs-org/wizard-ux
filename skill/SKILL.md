@@ -183,7 +183,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Archive stays archived**: Back on your send or an agent post.
 - **Big phone bar icons**: Phone.
 - **Bottom app bar on desktop**: Apps bar at the bottom on any width.
-- **Calm offline card**: The offline card: one dotted path, one next step, Check again.
+- **Calm offline card**: Offline card: one path, one next step, Check again.
 - **Centred top dock**: Desktop: dock top centre.
 - **Chat tabs at the bottom**: Phone.
 - **Chats + Messenger view**: Desktop: Chats left, Messenger right. Where: Settings › Appearance › Shell view › Chats + Messenger.
@@ -198,22 +198,22 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Hide the bottom bar in an open chat**: Chat fills the phone.
 - **Inbox: the 3 things that matter now**: Hourly ping, urgent only between.
 - **Links wait for a tap**: Desktop: links wait on a card.
-- **Machines on Home**: A slim status strip on Home; Settings › System holds the rest.
+- **Machines on Home**: A slim status strip on Home; the rest in Settings › System.
 - **Message menu on long-press**: Hold a message: Copy, Share, Reply.
 - **Messenger on every new Wizard**: New Wizards get Messenger.
 - **No agent name on chats when you have one agent**: One agent: chats show no agent name.
 - **Now playing**: Bars on a playing app's icon; tap to pause. Desktop: Option+P.
 - **One quiet phone notification**: Android: no Ready line.
-- **One-tap Snooze · bottom of Ready**: Snooze parks a thread at the bottom of Ready.
-- **Preview apps your agent builds**: Agent-built apps preview beside their chat.
+- **One-tap Snooze · bottom of Ready**: Snooze parks a thread at Ready's bottom.
+- **Preview apps your agent builds**: Agent-built apps preview by their chat.
 - **Private agent ready ahead**: Private agent builds behind Welcome.
 - **Private first setup**: New installs start private with Tinfoil.
 - **Repair the agent's Wizard connection**: Failing app tools: `wizard link` restores the token.
 - **Reply buttons on the folded reply**: Quick replies under a folded reply.
 - **Send and go**: On desktop, sending opens a fresh chat.
-- **Send some answers**: Send 1 of 3 sends the picks so far.
-- **Settings pages and Home cards**: Plain Settings pages; Home shows pinned cards.
-- **Share feature counts**: Sends features you tried, thumbs and a random box id.
+- **Send some answers**: Send 1 of 3 sends picks so far.
+- **Settings pages and Home cards**: Plain Settings pages; Home has pinned cards.
+- **Share feature counts**: Sends features tried, thumbs and a random box id.
 - **Short answer first**: One-line answer first; tap for all.
 - **Short app names in the bar**: Bar: short names.
 - **Smart inbox: only what needs you**: Inbox: only what blocks you.

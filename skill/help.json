@@ -345,7 +345,7 @@
   },
   "switches": {
     "wizard/settings-home": {
-      "help": "Plain Settings pages; Home shows pinned cards.",
+      "help": "Plain Settings pages; Home has pinned cards.",
       "where": "Settings › Try new features › Settings pages and Home cards"
     },
     "wizard/home-widgets": {
@@ -356,7 +356,7 @@
       "where": "Settings › Try new features › Send and go"
     },
     "miguel/snooze-someday": {
-      "help": "Snooze parks a thread at the bottom of Ready.",
+      "help": "Snooze parks a thread at Ready's bottom.",
       "where": "Settings › Try new features › One-tap Snooze · bottom of Ready"
     },
     "miguel/machines-home": {
@@ -371,7 +371,7 @@
       "where": "Settings › Try new features › Now playing"
     },
     "miguel/calm-offline": {
-      "help": "The offline card: one dotted path, one next step, Check again.",
+      "help": "Offline card: one path, one next step, Check again.",
       "where": "Settings › Try new features › Calm offline card"
     },
     "wizard/failure-reason": {
@@ -471,11 +471,11 @@
       "where": "Settings › Try new features › Big phone bar icons"
     },
     "miguel/machines-home": {
-      "help": "A slim status strip on Home; Settings › System holds the rest.",
+      "help": "A slim status strip on Home; the rest in Settings › System.",
       "where": "Settings › Try new features › Machines on Home"
     },
     "wizard/agent-build-previews": {
-      "help": "Agent-built apps preview beside their chat.",
+      "help": "Agent-built apps preview by their chat.",
       "where": "Settings › Try new features › Preview apps your agent builds"
     },
     "wizard/phone-bottom-tabs": {
@@ -511,7 +511,7 @@
       "where": "Settings › Try new features › Reply buttons on the folded reply"
     },
     "wizard/reply-send-some": {
-      "help": "Send 1 of 3 sends the picks so far.",
+      "help": "Send 1 of 3 sends picks so far.",
       "where": "Settings › Try new features › Send some answers"
     },
     "wizard/reply-card-swap": {
@@ -539,7 +539,7 @@
       "where": "Settings › Try new features › Bottom app bar on desktop"
     },
     "wizard/try-feature-counts": {
-      "help": "Sends features you tried, thumbs and a random box id.",
+      "help": "Sends features tried, thumbs and a random box id.",
       "where": "Settings › Try new features › Share feature counts"
     },
     "wizard/human-handoff": {
