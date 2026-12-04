@@ -35,24 +35,37 @@ function lockManager() {
   };
 }
 
-function page(origin, rows, locks, transcribe, store = null) {
-  const timers = new Set(), me = {};
-  const indexedDB = { open() {
+// One origin's IndexedDB as the browser runs it: requests answer later (onsuccess), and readwrite transactions on the
+// store run one at a time across every page, each seeing what the one before it wrote.
+const turns = new WeakMap();
+function indexedDBOver(rows) {
+  return { open() {
     const r = {};
     queueMicrotask(() => {
-      r.result = { close() {}, objectStoreNames: { contains: () => true }, transaction() {
-        const tx = { objectStore() { return {
-          getAll() { return { result: [...rows.values()].map(x => structuredClone(x)) }; },
-          get(id) { return { result: rows.has(id) ? structuredClone(rows.get(id)) : undefined }; },
-          put(value) { rows.set(value.id, structuredClone(value)); return {}; },
-          delete(id) { rows.delete(id); return {}; },
-        }; } };
-        setImmediate(() => tx.oncomplete?.()); return tx;
+      r.result = { close() {}, objectStoreNames: { contains: () => true }, transaction(_, mode) {
+        const ops = [], tx = {};
+        const req = run => { const q = {}; ops.push(() => { q.result = run(); q.onsuccess?.(); }); return q; };
+        tx.objectStore = () => ({
+          getAll: () => req(() => [...rows.values()].map(x => structuredClone(x))),
+          get: id => req(() => rows.has(id) ? structuredClone(rows.get(id)) : undefined),
+          put: value => req(() => { rows.set(value.id, structuredClone(value)); }),
+          delete: id => req(() => { rows.delete(id); }),
+        });
+        const go = () => new Promise(done => { const step = () => { if (ops.length) { ops.shift()(); setImmediate(step); } else { tx.oncomplete?.(); done(); } }; setImmediate(step); });
+        if (mode === 'readwrite') { const prev = turns.get(rows) || Promise.resolve(); const mine = prev.then(go); turns.set(rows, mine); }
+        else go();
+        return tx;
       } }; r.onsuccess();
     }); return r;
   } };
+}
+function page(origin, rows, locks, transcribe, store = null) {
+  const timers = new Set(), me = {}, chans = new Set();
+  // Without Web Locks, pages still hear each other on a BroadcastChannel (closed with the page).
+  class Channel extends BroadcastChannel { constructor(name) { super(name); this.unref?.(); chans.add(this); } }
+  const indexedDB = indexedDBOver(rows);
   const ctx = { console, Blob, AbortController, AbortSignal, indexedDB, crypto: { randomUUID },
-    navigator: locks ? { locks: locks.for(me) } : {},
+    navigator: locks ? { locks: locks.for(me) } : {}, ...(locks ? {} : { BroadcastChannel: Channel }),
     document: { documentElement: { dataset: {} }, body: null, addEventListener() {} },
     localStorage: store ? { getItem: k => store.has(k) ? store.get(k) : null, removeItem: k => store.delete(k), setItem: (k, v) => store.set(k, String(v)) }
       : { getItem: () => null, removeItem() {}, setItem() {} },
@@ -63,7 +76,7 @@ function page(origin, rows, locks, transcribe, store = null) {
     WizConfig: { transcribe, voicePrompt: () => '' },
   };
   ctx.window = ctx; vm.runInNewContext(OUTBOX_JS, ctx);
-  return { api: ctx.WosOutbox, close() { for (const t of timers) clearTimeout(t); locks?.drop(me); } };
+  return { api: ctx.WosOutbox, close() { for (const t of timers) clearTimeout(t); locks?.drop(me); for (const c of chans) c.close(); } };
 }
 async function until(fn, ms = 4000) {
   for (let i = 0; i < ms / 5; i++) { const v = await fn(); if (v) return v; await new Promise(r => setTimeout(r, 5)); }
@@ -158,11 +171,39 @@ test('typed messages: two pages post one /runs per attempt', async t => {
   assert.deepEqual(f.runs, [row.id]);
 });
 
-test('without Web Locks a shared lease still keeps one attempt in flight', async t => {
-  const f = await server(t), rows = new Map([['wos-take-2437', failingTake()]]), store = new Map(), s = stt();
-  const pages = [0, 1, 2].map(() => page(f.origin, rows, null, s.fn, store));
+test('without Web Locks a lease taken in one IndexedDB transaction keeps one attempt in flight', async t => {
+  const f = await server(t), rows = new Map([['wos-take-2437', failingTake()]]), s = stt();
+  const pages = [0, 1, 2].map(() => page(f.origin, rows, null, s.fn));
   t.after(() => pages.forEach(p => p.close()));
   await until(() => s.total >= 1);
   await new Promise(r => setTimeout(r, 400));
   assert.equal(s.peak, 1);
+});
+
+test('without Web Locks a typed message goes once, and its lease row is gone afterwards and never listed', async t => {
+  const f = await server(t);
+  const row = { ...failingTake('wos-typed-2437'), text: 'typed words', audio: null, audioType: '', audioFile: null, files: [] };
+  const rows = new Map([[row.id, row]]);
+  const pages = [0, 1, 2].map(() => page(f.origin, rows, null, async () => ({ text: '' })));
+  t.after(() => pages.forEach(p => p.close()));
+  await until(() => rows.get(row.id).state === 'sent');
+  await new Promise(r => setTimeout(r, 100));
+  assert.deepEqual(f.runs, [row.id]);
+  assert.deepEqual([...rows.keys()].filter(k => k.startsWith('wos-lease:')), []);
+  const late = page(f.origin, rows, null, async () => ({ text: '' })); t.after(late.close);
+  await late.api.load();
+  assert.deepEqual([...late.api._items.keys()].filter(id => id.startsWith('wos-lease:')), []);
+});
+
+test('without Web Locks a page takes over a lease only once the page that held it stopped answering', async t => {
+  const f = await server(t), rows = new Map([['wos-take-2437', failingTake()]]);
+  let calls = 0; const hang = () => { calls++; return new Promise(() => {}); };
+  const chats = page(f.origin, rows, null, hang);
+  await until(() => calls === 1);
+  let heard = 0; const home = page(f.origin, rows, null, async () => { heard++; return { text: 'hello from the phone' }; }); t.after(home.close);
+  await home.api.load(); await home.api.pump();
+  assert.equal(heard, 0, 'the live sending page answered, so no second attempt');
+  chats.close(); // reload or closed tab: it no longer answers
+  await until(() => home.api.get('wos-take-2437')?.state === 'sent', 8000);
+  assert.equal(heard, 1); assert.deepEqual(f.runs, ['wos-take-2437']);
 });

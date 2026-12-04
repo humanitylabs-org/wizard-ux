@@ -302,7 +302,7 @@
     ready = (async () => {
       const recoveredIds = new Set();
       try {
-        await open(); for (const it of await tx('readonly', s => s.getAll()) || []) { recoveredIds.add(it.id); recover(it); }
+        await open(); for (const it of await tx('readonly', s => s.getAll()) || []) { if (leaseRow(it.id)) continue; recoveredIds.add(it.id); recover(it); }
         recovered = true;
       } catch (_) { db = null; recovered = false; }
       const fallback = x => {
@@ -768,13 +768,29 @@
   /* One attempt per item across every open page (wizard-ux issue 2437). Chats, Home and app pages each load this file
    * over the same device store; each used to pump its own copy, so one failing voice note went to transcription three
    * times within 40 ms. An attempt now claims its item with an exclusive Web Lock (released by the browser when its
-   * page goes away, so another page takes over only then), or a short localStorage lease where Web Locks are missing.
+   * page goes away, so another page takes over only then). Without Web Locks (an insecure origin) the claim is a lease
+   * row taken inside one IndexedDB readwrite transaction, which the browser runs one at a time across pages; a lease
+   * held by another page is taken over only when that page no longer answers on a BroadcastChannel (it closed or
+   * reloaded). With none of these available (very old browsers) the page sends as before.
    * Under the claim the page first adopts the stored copy, so it follows what another page already did (sent, next
    * retry time) instead of replaying its own stale one. */
   const LOCKS = (() => { try { return typeof navigator !== 'undefined' && typeof navigator.locks?.request === 'function' ? navigator.locks : null; } catch (_) { return null; } })();
-  const LEASE = 'wos.outbox.lease.', LEASE_MS = 20000, BUSY_MS = 5000, pageId = 'p' + now().toString(36) + Math.random().toString(36).slice(2);
-  const busyElsewhere = new Map(), watching = new Set(), leases = new Set();
+  const BC = LOCKS ? null : (() => { try { return typeof BroadcastChannel === 'function' ? new BroadcastChannel('wos-outbox-claims') : null; } catch (_) { return null; } })();
+  // A lease row looks like a compact sent marker, so an older cached page that loads it leaves it alone.
+  const LEASE_ROW = 'wos-lease:', ALIVE_MS = 400, BUSY_MS = 5000, pageId = 'p' + now().toString(36) + Math.random().toString(36).slice(2);
+  const leaseRow = id => String(id || '').startsWith(LEASE_ROW);
+  const busyElsewhere = new Map(), watching = new Set(), holding = new Set();
   const busy = it => (busyElsewhere.get(it.id) || 0) > now();
+  BC?.addEventListener('message', e => { const m = e.data || {}; if (m.to === pageId && holding.has(m.ask)) BC.postMessage({ alive: m.ask, from: pageId, nonce: m.nonce }); });
+  function alive(owner, id) {
+    return new Promise(done => {
+      const nonce = Math.random().toString(36).slice(2);
+      const on = e => { const m = e.data || {}; if (m.alive === id && m.from === owner && m.nonce === nonce) finish(true); };
+      const finish = v => { clearTimeout(t); BC.removeEventListener('message', on); done(v); };
+      const t = setTimeout(() => finish(false), ALIVE_MS);
+      BC.addEventListener('message', on); BC.postMessage({ ask: id, to: owner, nonce });
+    });
+  }
   async function adopt(it, owned) {
     await (writes.get(it.id) || Promise.resolve()).catch(() => {});
     if (!db || quarantine.has(it.id) || items.get(it.id) !== it) return;
@@ -788,8 +804,25 @@
     }
     emit();
   }
-  function leaseRead(id) { try { return JSON.parse(localStorage.getItem(LEASE + id) || 'null'); } catch (_) { return null; } }
-  function leaseWrite(id) { try { localStorage.setItem(LEASE + id, JSON.stringify({ owner: pageId, until: now() + LEASE_MS })); } catch (_) {} }
+  // take: claim it (free, ours, or held by `gone`, a page that stopped answering), else release ours. The check and
+  // the write share one transaction. Returns { ours, owner } with the other holder when it is not ours.
+  async function lease(id, take, gone = '') {
+    let ours = false, owner = '';
+    await tx('readwrite', s => {
+      // getAll(key): one row in a real store; an in-memory stand-in may return them all, so pick ours by id.
+      const key = LEASE_ROW + id, r = s.getAll(key);
+      const settle = () => {
+        const cur = (r.result || []).find(x => x?.id === key), t = now();
+        if (!take) { if (cur?.owner === pageId) s.delete(key); return; }
+        if (cur && cur.owner !== pageId && cur.owner !== gone) { owner = cur.owner; return; }
+        s.put({ id: key, state: 'sent', compact: true, lease: true, owner: pageId, sentAt: t, createdAt: t, updatedAt: t });
+        ours = true;
+      };
+      // A real request answers later; a store that answers at once (an in-memory stand-in) is settled now.
+      if (r.readyState === 'pending' || !('result' in r)) r.onsuccess = settle; else settle();
+    });
+    return { ours, owner };
+  }
   async function claim(id, fn) {
     if (LOCKS) {
       let ran = false;
@@ -801,17 +834,17 @@
       }
       return ran;
     }
-    const cur = leaseRead(id);
-    if (cur && cur.owner !== pageId && cur.until > now()) return false;
-    leaseWrite(id); const mine = leaseRead(id);
-    if (mine && mine.owner !== pageId) return false;
-    leases.add(id); let beat = 0;
-    const renew = () => { leaseWrite(id); beat = setTimeout(renew, LEASE_MS / 3); };
-    beat = setTimeout(renew, LEASE_MS / 3);
+    if (!BC || !db) { await fn(); return true; } // nothing to arbitrate with: this page sends as it always did
+    let got = { ours: false, owner: '' };
+    try {
+      got = await lease(id, true);
+      if (!got.ours && got.owner && !(await alive(got.owner, id))) got = await lease(id, true, got.owner);
+    } catch (_) { got = { ours: false }; }
+    if (!got.ours) return false; // held by a live page, or the claim could not be written: never send unclaimed
+    holding.add(id);
     try { await fn(); return true; }
-    finally { clearTimeout(beat); leases.delete(id); try { if (leaseRead(id)?.owner === pageId) localStorage.removeItem(LEASE + id); } catch (_) {} }
+    finally { holding.delete(id); await lease(id, false).catch(() => {}); }
   }
-  addEventListener('pagehide', () => { for (const id of leases) try { if (leaseRead(id)?.owner === pageId) localStorage.removeItem(LEASE + id); } catch (_) {} });
   async function pump() {
     if (pumping) return; pumping = true;
     try {
