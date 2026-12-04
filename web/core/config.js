@@ -138,8 +138,10 @@
         try {
           r = await send(); j = await r.json().catch(() => ({}));
           if (r.ok) break;
-          blip = [502, 503, 504].includes(r.status) && Object.assign(new Error(j.error || ('HTTP ' + r.status)), { status: r.status });
-          if (!blip) throw Object.assign(new Error(j.error || ('HTTP ' + r.status)), { status: r.status });
+          // The box names its error as a string or { code, message } (the write guard's local 429): show words, never [object Object].
+          const named = typeof j.error === 'string' ? j.error : j.error?.message || j.error?.code || '';
+          blip = [502, 503, 504].includes(r.status) && Object.assign(new Error(named || ('HTTP ' + r.status)), { status: r.status });
+          if (!blip) throw Object.assign(new Error(named || ('HTTP ' + r.status)), { status: r.status });
         } catch (e) {
           if (e.status || signal?.aborted || e?.name === 'AbortError') throw e;
           blip = e; // fetch rejected before any answer: the service or the network is away
