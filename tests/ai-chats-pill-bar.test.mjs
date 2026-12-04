@@ -230,3 +230,34 @@ test('desktop: the chats pane defaults to 384 px; the owner\'s own width wins', 
   assert.equal(sizesWith({ on: true, width: 1150 }), 368, 'a narrow window still caps it (a third of the width)');
   assert.equal(sizesWith({ on: true, sized: { side: 220 } }), 320, 'never narrower than the bar needs (320)');
 });
+
+// wizard-ux issue 2348 (James, 2 Dec 2026: "space it in between the plus sign and the left edge"): the phone bar's right
+// edge is placed (--ch-pbar-right, a whole pixel, by WizCore.pillBar.place) so its two gaps match; the desktop is untouched.
+test('the phone bar is centred between the left edge and the +: place() writes a whole-pixel right, once', () => {
+  const run = (shell, fabLeft, barW = 205.21875, fabW = 54) => {
+    const props = {}, writes = [], parent = {};
+    const style = { getPropertyValue: k => props[k] || '', setProperty: (k, v) => { props[k] = v; writes.push(v); }, removeProperty: k => { delete props[k]; } };
+    const bar = { getBoundingClientRect: () => ({ width: barW }), offsetWidth: Math.round(barW), closest: () => list };
+    const dock = { offsetLeft: 0, offsetWidth: 390, offsetParent: parent, style, querySelector: q => q === ':scope > .ch-pbar' ? bar : null };
+    const fab = { offsetLeft: fabLeft, offsetWidth: fabW, offsetParent: parent, closest: () => list };
+    const list = { matches: q => q === '.ch-list', isConnected: true, querySelector: q => q === ':scope > .ch-pdock' ? dock : q === ':scope > .ch-fab' ? fab : null, closest: () => list };
+    const ctx = { document: { documentElement: { dataset: { shell } } }, window: { WizCore: {} }, console };
+    ctx.window.window = ctx.window; vm.createContext(ctx); vm.runInContext(src, ctx);
+    const P = ctx.window.WizCore.pillBar, right = P.place(list);
+    P.place(list);
+    return { right, props, writes, left: 390 - right - barW, gap: right - (390 - fabLeft) };
+  };
+  const a = run('phone', 322); // a 52 px + at 16 px from the right of a 390 px phone (the + starts 68 px from the right)
+  assert.ok(Number.isInteger(a.right) && Math.abs(a.left - a.gap) <= 1, `equal gaps: ${a.left} and ${a.gap}`);
+  assert.equal(a.props['--ch-pbar-right'], a.right + 'px'); assert.equal(a.writes.length, 1, 'written only when it changes');
+  const n = run('phone', 292 - 30, 205.21875); // a 360-ish case: still equal
+  assert.ok(Math.abs(n.left - n.gap) <= 1);
+  const wide = run('phone', 322, 310); // too wide to centre (gaps under 8 px): today's place, 8 px left of the +
+  assert.equal(wide.right, 68 + 8);
+  assert.equal(run('desktop', 322).right, null, 'the desktop is untouched');
+  const css = readFileSync(new URL('../web/core/phone-sections.css', import.meta.url), 'utf8');
+  const rule = css.match(/\.ch-list\.ch-pills > \.ch-pdock > \.ch-pbar \{([^}]*)\}/)[1];
+  assert.match(rule, /left: auto; right: var\(--ch-pbar-right, 78px\);/); assert.match(rule, /max-width: calc\(100% - 94px\)/);
+  const listpaint = readFileSync(new URL('../web/core/chats-listpaint.js', import.meta.url), 'utf8');
+  assert.match(listpaint, /WizCore\?\.pillBar\?\.place\?\.\(el\)/, 'placed after each list paint');
+});
