@@ -124,6 +124,8 @@ window.WizCore.liveParts.seen = function ({  }) {
       id, runtime: 'direct',
       title: String(item.title || item.name || 'Untitled chat'),
       source: item.source || '',
+      // wizard-ux issue 2377: the producer's stamp on an automatic transcription result (Smart inbox brings it to Inbox).
+      ...(item.origin === 'transcription' || item.wizard_origin === 'transcription' ? { origin: 'transcription' } : {}),
       // wizard-ux issue 1927: Hermes' own pinned flag, as the Agent Service's list rows carry it (Smart inbox reads it).
       ...(item.pinned === true || item.pinned === 1 ? { hermesPinned: true } : {}),
       status,

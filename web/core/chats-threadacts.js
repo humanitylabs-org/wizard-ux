@@ -108,7 +108,7 @@ window.WizCore.attentionVotes = (() => {
       if (!p?.smart) return 'inbox';
       if (W.inboxIds?.()?.has(s.id)) return 'inbox';
       // Archived or snoozed threads are in no tab: the rule itself says where it would be.
-      if ((s.archived || s.deferred) && M?.placeOf) return M.placeOf(s, p.sent?.get?.(s.id), { needs: x => x?.attention?.state === 'needs_you', smart: true, pinned: p.pinned, vote: p.vote, learned: p.learned }) === 'inbox' ? 'inbox' : 'sent';
+      if ((s.archived || s.deferred) && M?.placeOf) return M.placeOf(s, p.sent?.get?.(s.id), { needs: x => x?.attention?.state === 'needs_you', smart: true, pinned: p.pinned, vote: p.vote, learned: p.learned, kept: p.kept }) === 'inbox' ? 'inbox' : 'sent';
       return 'sent';
     } catch (_) { return 'inbox'; }
   }
@@ -173,6 +173,17 @@ window.WizCore.attentionVotes = (() => {
     for (const [turn, vote] of t.votes) { const w = t.when.get(turn) ?? Infinity; if (w > at) { at = w; best = vote; } }
     if (!best || agentAt(s) > at) return '';
     return best === 'not_needed' ? 'sent' : 'inbox';
+  }
+  /* His own vote on this thread that holds over later replies (wizard-ux issue 2377): 'sent' (Didn't need me), 'inbox'
+   * (Should've notified me) or ''. Unlike placeVote it does not lapse when the agent writes again; the Smart inbox rule
+   * reads it only for a result he wants (a routed agent's reply, a transcription result: WizChatsListModel's `kept` fact). */
+  function keptVote(s) {
+    if (!s?.id || !smartOn()) return '';
+    void readList(false);
+    const t = T.get(s.id); if (!t?.votes.size) return '';
+    let best = null, at = -1;
+    for (const [turn, vote] of t.votes) { const w = t.when.get(turn) ?? Infinity; if (w > at) { at = w; best = vote; } }
+    return best === 'not_needed' ? 'sent' : best === 'needed' ? 'inbox' : '';
   }
   /* Learned from his votes (wizard-ux issue 2340): where his votes on OTHER threads of the same kind put this one, for
    * the Smart inbox rule (WizChatsListModel.placeOf's `learned` fact, from inboxPlace; it asks only for a finished
@@ -323,7 +334,7 @@ window.WizCore.attentionVotes = (() => {
     return voteFor(btn.dataset.chvoteIn === 'sent' ? 'sent' : 'inbox') === 'not_needed';
   }
   const voted = (sid, turn) => !!T.get(sid)?.votes.has(turn);
-  return { on, html, tap, leaves, voted, read, readList, placeVote, learned, paint, fit, turnOf, placeOf, LABEL, MOVED, _state: T, _list: LS };
+  return { on, html, tap, leaves, voted, read, readList, placeVote, keptVote, learned, paint, fit, turnOf, placeOf, LABEL, MOVED, _state: T, _list: LS };
 })();
 window.WizCore.chatsParts.threadacts = function ({ isWorking, LIVE, WORKING_ST }) {
   /* Thread actions: Snooze / Archive on a settled thread with an answer (Close & file retired with Helm).
