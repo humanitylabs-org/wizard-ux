@@ -170,7 +170,8 @@ const audio=Array.from({length:8192},(_,i)=>i%251), hash=crypto.createHash('sha2
     await f.page.evaluate(()=>{window.WizConfig.transcribe=()=>new Promise(()=>{});const st=setTimeout;window.setTimeout=(fn,ms,...args)=>st(fn,ms===45000?80:ms,...args);});
     const id=await f.add();const other=await f.add({text:'independent typed message',audio:null});
     await f.wait(other,'sent');
-    ok((await f.row(id)).state==='waiting'&&f.W.runs.size===1,'STT deadline frees queue for the next message');
+    // wizard-ux issue 2438: the typed message no longer waits for the STT deadline; the hung take is still on its own attempt.
+    ok(['sending','waiting'].includes((await f.row(id)).state)&&f.W.runs.size===1,'hung STT never holds the queue for the next message');
     ok(f.W.uploads[0]?.hash===hash,'hung STT: original bytes uploaded first');await f.ctx.close();
   }
   // Agent-private routing is part of the frozen submission, including a staged phone handoff.
