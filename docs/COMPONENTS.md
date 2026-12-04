@@ -4,7 +4,7 @@ Back: `WizEscapeBack`, `WosBack`; `WizChatsHost.registerBack`/back.push share re
 
 [Contracts](component-contract-details.md). [Style guide](https://github.com/humanitylabs-org/wizard-os/blob/main/style/APP-DESIGN-RULES.md). [Reuse gate](app-reuse-gate.md).
 
-| Search | `WizCore.chatSearch` (`chat-search.js`); ranked paged hits |
+| Search | `WizCore.chatSearch` (`chat-search.js`); newest-first hits |
 
 | QA | `tools/qa-synthetic-fence.cjs` +startup/census |
 

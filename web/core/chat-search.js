@@ -119,8 +119,9 @@
       if (hit && hit.sig === sigOf(s)) { const m = match(hit.texts, ws); if (m) { r.rows.set(s.id,s); r.hits.set(s.id, m); } }
     }
   }
-  // EXTEND WizCore.chatSearch: one relevance policy for instant, indexed and fetched-body hits.
-  // Coverage is lexicographic; recency can only scale relevance within a coverage/strength tier.
+  // EXTEND WizCore.chatSearch: one order for instant, indexed and fetched-body hits.
+  // Results list newest first by the row's own clock (wizard-ux issue 2446, James, 4 Dec 2026: relevance order read as
+  // random and hid a recent thread). Relevance below still decides WHICH rows match (coverage) and is kept as detail.
   const SEARCH_RELEVANCE = Object.freeze({ titlePrefix: 8, titleSubstring: 5, preview: 3, body: 1,
     density: 1.5, densityCap: 20, phrase: 4, singleBodyLocations: 2, halfLifeDays: 4, recencyFloor: 0.5 });
   const low = s => String(s ?? '').toLowerCase().replace(/\s+/g, ' ').trim();
@@ -162,7 +163,7 @@
       const multiplier = SEARCH_RELEVANCE.recencyFloor + (1 - SEARCH_RELEVANCE.recencyFloor) * Math.pow(0.5, ageDays / SEARCH_RELEVANCE.halfLifeDays);
       const raw = e.fields.reduce((sum, f) => sum + idf[f.word] * f.weight, 0) + (e.phrase ? SEARCH_RELEVANCE.phrase * ws.reduce((sum, w) => sum + idf[w], 0) : 0);
       return { ...e, at, raw, multiplier, score: raw * multiplier, idf };
-    }).sort((a, b) => b.coverage - a.coverage || Number(b.strong) - Number(a.strong) || b.score - a.score || b.at - a.at || a.index - b.index);
+    }).sort((a, b) => b.at - a.at || a.index - b.index); // newest first; ties keep input order; no clock goes last
   }
   function rank(rows, query, cardAt, hits, now) { return rankDetails(rows, query, cardAt, hits, now).map(e => e.row); }
   C.chatSearch = {
