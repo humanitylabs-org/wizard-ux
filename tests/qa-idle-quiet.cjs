@@ -5,7 +5,7 @@
 //   - orb WebGL draws (drawArrays on #orb's context): must be 0 at rest;
 //   - DOM mutation records anywhere in the page (MutationObserver on the whole document): must be 0;
 //   - timer callbacks (setTimeout / setInterval) that ran: must stay at or below 2 per second.
-// It then checks the designed motion still runs: a real mode change (listen, think, typing) draws at full rate, and the
+// Home may only change its resources card's own readings ("updated 30s ago"). It then checks the designed motion still runs: a real mode change (listen, think, typing) draws at full rate, and the
 // thread tracker's items still follow a scroll through a long thread.
 // Env: QA_WEB (web folder, default ./web), QA_OUT (report.json), QA_IDLE (ms per screen), QA_EXPECT=broken (baseline:
 // passes only when the idle checks fail, as on main before the fix), QA_PLAYWRIGHT.
@@ -155,7 +155,9 @@ function instrument() {
       if (BROKEN) return;
       ok(r.listPolls >= 1, `${name}: the list was polled while idle (${r.listPolls})`);
       ok(r.orbDraws === 0, `${name}: 0 orb frames while idle (${r.orbDraws})`);
-      ok(r.mutations === 0, `${name}: no DOM mutations while idle (${r.mutations} ${JSON.stringify(r.topMutations)})`);
+      // Home shows live readings of its own (the resources card's "updated 30s ago"): there only those may change.
+      if (name === 'home') ok(r.topMutations.every(([k]) => /rs-zone|data-home-resources/.test(k)), `${name}: no DOM mutations while idle but the resources card's own readings (${r.mutations} ${JSON.stringify(r.topMutations)})`);
+      else ok(r.mutations === 0, `${name}: no DOM mutations while idle (${r.mutations} ${JSON.stringify(r.topMutations)})`);
       ok(r.timersPerSecond <= 2, `${name}: idle timer callbacks <= 2/s (${r.timersPerSecond} ${JSON.stringify(r.topTimers)})`);
     };
     // Home
