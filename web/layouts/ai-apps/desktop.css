@@ -1125,7 +1125,7 @@ html[data-shell="desktop"][data-layout="ai-apps"][data-aad-tabs="bar"] #stage > 
  * needs the same weight, or that window and its message bar run under the bar: ux#1495) */
 html[data-shell="desktop"][data-layout="ai-apps"][data-aad-tabs="bar"] #stage > .wsp:not([data-aad-role]):not(:has(> .win:not(.gone) ~ .win:not(.gone))) { bottom: calc(var(--aad-pane-main-bottom) - 8px); }
 /* Installing apps in the Apps column (wizard-os#682): the rows layouts/ai-apps/desktop-tabs.js draws for a Store Get in
- * progress, done or failed. They look like an app row that is not open; a spinner rings the icon while it installs. */
+ * progress, done or failed. They look like an app row that is not open; a round spinner stands in for the icon while it installs. */
 html[data-shell="desktop"][data-layout="ai-apps"] .aad-vtinst {
   position: relative; flex: none; display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 4px 6px 4px 8px; box-sizing: border-box; border-radius: 10px; cursor: pointer;
   color: var(--aad-ink); background: none; transition: background 120ms ease; user-select: none;
@@ -1133,11 +1133,13 @@ html[data-shell="desktop"][data-layout="ai-apps"] .aad-vtinst {
 html[data-shell="desktop"][data-layout="ai-apps"] .aad-vtinst:hover { background: var(--aad-hover); }
 html[data-shell="desktop"][data-layout="ai-apps"] .aad-vtinst:focus-visible { outline: 2px solid var(--wz-accent, var(--aad-ink)); outline-offset: -2px; }
 html[data-shell="desktop"][data-layout="ai-apps"] .aad-vtinst.is-installing .aad-vtn { color: var(--aad-ink-2); }
-html[data-shell="desktop"][data-layout="ai-apps"] .aad-vtinst.is-installing .aad-tile { opacity: .55; }
+/* (while it installs the slot shows the shell's round ring in place of the tile: core/chats.css .ch-spin's look, a faint
+ * track and one accent arc, sized to the 24 px slot; a turning rounded square read as a tilted, broken icon: ux#2353) */
+html[data-shell="desktop"][data-layout="ai-apps"] .aad-vtinst.is-installing .aad-tile { visibility: hidden; }
 html[data-shell="desktop"][data-layout="ai-apps"] .aad-vtspin {
-  position: absolute; inset: -3px; border-radius: 9px; box-sizing: border-box; pointer-events: none;
+  position: absolute; inset: 0; margin: auto; width: 18px; height: 18px; border-radius: 50%; box-sizing: border-box; pointer-events: none;
   border: 2px solid color-mix(in srgb, var(--wz-accent, var(--aad-ink)) 22%, transparent); border-top-color: var(--wz-accent, var(--aad-ink));
-  animation: aad-vtspin 900ms linear infinite;
+  animation: aad-vtspin 800ms linear infinite;
 }
 html[data-shell="desktop"][data-layout="ai-apps"] .aad-vtw { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 html[data-shell="desktop"][data-layout="ai-apps"] .aad-vtst { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--aad-ink-2); font: 500 0.6875rem / 1.25 var(--wz-font-ui); }
@@ -1146,7 +1148,7 @@ html[data-shell="desktop"][data-layout="ai-apps"] .aad-vtinst.is-failed .aad-vts
 html[data-shell="desktop"][data-layout="ai-apps"] :is(.aad-vtinst:hover, .aad-vtinst:focus-within) .aad-vtx { display: grid; }
 /* folded to icons: the icon and its spinner only */
 @keyframes aad-vtspin { to { rotate: 360deg; } }
-@media (prefers-reduced-motion: reduce) { html[data-shell="desktop"][data-layout="ai-apps"] .aad-vtspin { animation-duration: 2700ms; } }
+@media (prefers-reduced-motion: reduce) { html[data-shell="desktop"][data-layout="ai-apps"] .aad-vtspin { animation-duration: 2400ms; } }
 /* Swap sides (wizard-ux issue 1526, on for everyone): the pane geometry already puts the chats sidebar at the end and the Apps column at
  * the start (data-aad-pane-side="end"); these rules mirror what desktop.css draws for them on the usual sides. The left
  * and right insets of the main area become the Apps column and the chats sidebar, so every rule placed from them follows. */
@@ -1226,7 +1228,8 @@ html[data-shell="desktop"][data-layout="ai-apps"][data-shell][data-layout] #stag
  * default and to open when hovered over"). layouts/ai-apps/desktop-panes.js (appsStrip) gives the column only its icon
  * strip's room (COLS.tabsStrip, 56 px), so the chats sidebar sits right after it. The column's insides keep their full
  * width and look at all times; the strip is the same column cut to 56 px, so every icon is the very same pixels. While
- * collapsed only the favourites' icons show (no heading, names, open apps below the line, Add an app or Tidy), and a
+ * collapsed only the favourites' icons show (no heading, names, an install's status words, ux#2353, open apps below the
+ * line, Add an app or Tidy), and a
  * highlighted row's background stays around its icon (the rest is only see-through, so the keyboard still reaches it:
  * a tab focused there opens the column). Hovering (or the keyboard in it, a drag, its right-click menu)
  * widens it to its own width over the content: nothing else moves or is laid out again. Moving away collapses it. */
@@ -1238,7 +1241,7 @@ html[data-shell="desktop"][data-layout="ai-apps"][data-shell][data-layout][data-
 html[data-shell="desktop"][data-layout="ai-apps"][data-shell][data-layout][data-aad-dock-edge="start"][data-aad-tabs="open"] .aad-vt:has(:focus-visible) { width: var(--aad-tabs-px, 200px); z-index: 6; }
 html[data-shell="desktop"][data-layout="ai-apps"][data-shell][data-layout][data-aad-dock-edge="start"][data-aad-tabs="open"] .aad-vt:has(.is-drag) { width: var(--aad-tabs-px, 200px); z-index: 6; }
 html[data-shell="desktop"][data-layout="ai-apps"][data-shell][data-layout][data-aad-dock-edge="start"][data-aad-tabs="open"]:has(.aad-appmenu) .aad-vt { width: var(--aad-tabs-px, 200px); z-index: 6; }
-html[data-shell="desktop"][data-layout="ai-apps"][data-shell][data-layout][data-aad-dock-edge="start"][data-aad-tabs="open"]:not(:has(.aad-appmenu)) .aad-vt:not(:hover):not(:has(:focus-visible)):not(:has(.is-drag)) :is(.aad-vtab:not(.is-pinned), .aad-vth > *, .aad-vtn, .aad-vtb, .aad-vtx, .aad-vtsep, .aad-vtnone, .aad-vtf) { opacity: 0; }
+html[data-shell="desktop"][data-layout="ai-apps"][data-shell][data-layout][data-aad-dock-edge="start"][data-aad-tabs="open"]:not(:has(.aad-appmenu)) .aad-vt:not(:hover):not(:has(:focus-visible)):not(:has(.is-drag)) :is(.aad-vtab:not(.is-pinned), .aad-vth > *, .aad-vtn, .aad-vtst, .aad-vtb, .aad-vtx, .aad-vtsep, .aad-vtnone, .aad-vtf) { opacity: 0; }
 html[data-shell="desktop"][data-layout="ai-apps"][data-shell][data-layout][data-aad-dock-edge="start"][data-aad-tabs="open"]:not(:has(.aad-appmenu)) .aad-vt:not(:hover):not(:has(:focus-visible)):not(:has(.is-drag)) :is(.aad-vtab, .aad-vchats) { width: 40px; }
 html[data-shell="desktop"][data-layout="ai-apps"][data-shell][data-layout][data-aad-dock-edge="start"][data-aad-tabs="open"] .aad-grip[data-grip="tabs"] { display: none !important; }
 /* One app at a time (wizard-ux issue 2297): an app in front fills the main area, with no composer beside it, so the orb

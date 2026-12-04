@@ -7,6 +7,9 @@
 //   Expected (case `on`): right after Get the column has a "WizardOS Tracker · Installing…" row with a spinner; the Store is then
 //   closed (its ✕ in the column) and the row stays and keeps going; once the job ends the row turns into the app
 //   (not open yet, no spinner) and a click on it opens the app as the panel.
+// The Installing row's spinner is the shell's round ring centred in place of the tile (wizard-ux#2353): measured right
+// after Get (round, 18 px, centred in the 24 px slot, the tile hidden), with close-ups of the row in
+// <stem>-1-after-get-strip.png (the collapsed column) and -list.png (slid out on hover). QA_SKIN=<skin> (default nebula; obsidian-light for a light one).
 // QA_SWITCH=off expects the old build's behaviour (nothing in the column; run it with QA_WEB=<an older web dir> for
 // before shots), QA_SWITCH=on (the default) the current one, QA_OUT=<dir>.
 const assert = require('node:assert/strict');
@@ -17,6 +20,7 @@ const repo = path.resolve(__dirname, '..'), origin = 'https://install-sidebar.te
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(os.tmpdir(), 'install-in-sidebar-qa');
 const SWITCH = (process.env.QA_SWITCH || 'on').split(',');
 const INSTALL_MS = Number(process.env.QA_INSTALL_MS || 9000);
+const SKIN = process.env.QA_SKIN || 'nebula';
 const C = 'c'.repeat(40);
 const tracker = { id: 'wizardos-tracker', name: 'WizardOS Tracker', summary: 'Goals, bugs and features of WizardOS in one place.', repo: 'humanitylabs-org/wizardos-tracker', version: '0.39.2', commit: C, source: 'standard', source_name: 'Standard', channel: 'standard', type: 'view', category: 'app', tags: ['work'], publisher: 'humanitylabs-org', uses: [], provides: [] };
 const catalog = [tracker].map(a => ({ ...a, releases: [{ ...a }] }));
@@ -29,16 +33,16 @@ const report = { web, cases: [] };
     for (const sw of SWITCH) {
       const on = sw === 'on', stem = `install-in-sidebar-${sw}`;
       const entry = { stem, errors: [], refused: [], writes: [] }; report.cases.push(entry);
-      const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block' });
+      const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, serviceWorkers: 'block' });
       try {
         await context.routeWebSocket('**/*', w => w.close());
         const mix = { 'wizard/desktop-chats': true };
-        await context.addInitScript(({ mix }) => {
+        await context.addInitScript(({ mix, skin }) => {
           if (window !== top) return;
           if (sessionStorage.getItem('qaBoot')) return; sessionStorage.setItem('qaBoot', '1');
-          for (const [k, v] of Object.entries({ 'wos.shell': 'desktop', 'wux.shell': 'desktop', 'wos.desktop-view.v1': 'ai-apps', 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.welcome.v1': 'done', 'wos.skin': 'nebula',
+          for (const [k, v] of Object.entries({ 'wos.shell': 'desktop', 'wux.shell': 'desktop', 'wos.desktop-view.v1': 'ai-apps', 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.welcome.v1': 'done', 'wos.skin': skin,
             'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix }) })) localStorage.setItem(k, v);
-        }, { mix });
+        }, { mix, skin: SKIN });
         let job = null; const prefs = { migrations: { 'launcher-seed-v1': true } };
         const installed = () => !!job && Date.now() - job.at >= INSTALL_MS;
         await context.route('**/*', async r => {
@@ -109,6 +113,32 @@ const report = { web, cases: [] };
           assert.ok(row, 'the column shows the app being installed: ' + JSON.stringify(entry.afterGet));
           assert.ok(row.spin && /Installing/.test(row.label || ''), 'with a spinner and an Installing label: ' + JSON.stringify(row));
           assert.match(row.text, /WizardOS Tracker/);
+          // the round ring in place of the tile (wizard-ux#2353)
+          entry.ring = await page.evaluate(() => {
+            const r = document.querySelector('.aad-vt .aad-vtinst.is-installing'), sp = r?.querySelector('.aad-vtspin'), slot = r?.querySelector('.aad-vti'), tile = r?.querySelector('.aad-tile');
+            // (layout boxes, not getBoundingClientRect: the ring turns, and a turned box's bounds grow)
+            if (!sp) return null; const cs = getComputedStyle(sp);
+            return { w: sp.offsetWidth, h: sp.offsetHeight, slot: [slot.offsetWidth, slot.offsetHeight], parent: sp.offsetParent === slot,
+              dx: sp.offsetLeft + sp.offsetWidth / 2 - slot.clientWidth / 2, dy: sp.offsetTop + sp.offsetHeight / 2 - slot.clientHeight / 2,
+              words: getComputedStyle(r.querySelector('.aad-vtst')).opacity, radius: cs.borderTopLeftRadius, track: cs.borderLeftColor, arc: cs.borderTopColor, anim: cs.animationName, tile: getComputedStyle(tile).visibility };
+          });
+          const g = entry.ring;
+          assert.ok(g, 'the row has its ring');
+          assert.equal(g.radius, '50%', 'round, not a rounded square: ' + JSON.stringify(g));
+          assert.ok(g.w === 18 && g.h === 18 && g.slot[0] === 24 && g.slot[1] === 24, '18 px in the 24 px slot: ' + JSON.stringify(g));
+          assert.ok(g.parent && Math.abs(g.dx) < 0.6 && Math.abs(g.dy) < 0.6, 'centred in the slot: ' + JSON.stringify(g));
+          assert.notEqual(g.track, g.arc, 'a faint track and one accent arc');
+          assert.equal(g.tile, 'hidden', 'the ring stands in for the tile');
+          assert.equal(g.words, '0', 'the collapsed column shows the ring only, not a cut-off "In" beside it: ' + JSON.stringify(g));
+          const shot = async name => { const vb = await page.locator('.aad-vt').boundingBox(), b2 = await page.locator('.aad-vt .aad-vtinst.is-installing').first().boundingBox();
+            if (vb && b2) await page.screenshot({ path: path.join(out, `${stem}-1-after-get-${name}.png`), clip: { x: vb.x, y: Math.max(0, b2.y - 40), width: Math.max(vb.width, 60) + 16, height: b2.height + 80 }, animations: 'allow' }); };
+          await shot('strip');
+          // slid out (hover): the same row in the list, the ring in the same slot
+          await page.locator('.aad-vt').first().hover({ position: { x: 20, y: 300 } }); await nap(500);
+          await shot('list');
+          entry.listWords = await page.evaluate(() => getComputedStyle(document.querySelector('.aad-vt .aad-vtinst.is-installing .aad-vtst')).opacity);
+          assert.equal(entry.listWords, '1', 'slid out, the row still says Installing…');
+          await page.mouse.move(900, 500); await nap(500);
         } else assert.equal(tr(entry.afterGet), undefined, 'switch off: nothing in the column, as before');
         // close the Store (its ✕ in the column) while the install runs
         const x = page.locator('.aad-vt .aad-vtab[data-app="app-store"] .aad-vtx').first();
