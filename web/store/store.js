@@ -84,7 +84,9 @@ import {nudgeDue, nudgeHtml, nudgeStatus, personalApp, providerWord, withStandar
    * the installed snapshot is briefly incomplete: say Wizard is updating instead of "incomplete" / "Status unavailable",
    * offer no Get, Update or Remove, and read everything again by itself once it finishes (wizard-ux#2367). */
   const UPDATING = 'Your Wizard is updating. Back in a minute.';
-  const UPDATE_POLL = 4000, UPDATE_GIVE_UP = 30 * 60e3;
+  // Every 4 s while it updates; otherwise once a minute while the Store is on screen, so an update that starts with the
+  // Store already open (Automatic, another device) is noticed too. The shell's own news (wos:os-update) asks at once.
+  const UPDATE_POLL = 4000, IDLE_POLL = 60e3, UPDATE_GIVE_UP = 30 * 60e3;
   // true / false from the App Manager; null when it can't be read (an older App Manager, or one that is restarting).
   async function osUpdating() {
     try {
@@ -98,14 +100,18 @@ import {nudgeDue, nudgeHtml, nudgeStatus, personalApp, providerWord, withStandar
     if (now === true) { S.updating = true; S.updatingSeen = Date.now(); }
     // Unreadable mid-update (the App Manager restarts too): keep saying so for a while, never "incomplete".
     else if (now === false || !S.updating || Date.now() - S.updatingSeen > UPDATE_GIVE_UP) S.updating = false;
-    clearTimeout(S.updateT); S.updateT = 0;
-    if (S.updating) S.updateT = setTimeout(watchUpdate, UPDATE_POLL);
+    clearTimeout(S.updateT); S.updateT = setTimeout(watchUpdate, S.updating ? UPDATE_POLL : IDLE_POLL);
   }
   async function watchUpdate() {
-    S.updateT = 0;
-    if (document.hidden) { S.updateT = setTimeout(watchUpdate, UPDATE_POLL); return; }
+    clearTimeout(S.updateT); S.updateT = 0;
+    if (document.hidden || !S.loaded) { S.updateT = setTimeout(watchUpdate, S.updating ? UPDATE_POLL : IDLE_POLL); return; }
     const was = S.updating; sawUpdate(await osUpdating());
     if (was && !S.updating) load(true);   // finished: read the catalog and the installed apps again
+    else if (!was && S.updating) {
+      // Started while the Store was open: an open removal review closes (nothing may be removed mid-update).
+      if (top() === 'sheet' && String(S.stack.at(-1).arg).startsWith('@remove:')) pop();
+      refresh();
+    }
   }
   async function load(force=false) {
     $('refresh').disabled=true;
@@ -537,7 +543,7 @@ import {nudgeDue, nudgeHtml, nudgeStatus, personalApp, providerWord, withStandar
   // Readback after a fresh load: 'gone' only when complete App Manager and Runtipi lists both lack this app id.
   const readback = id => !S.complete ? 'unknown' : (S.snapshot?.wam || []).some(i => i.id === id || i.app_id === id) || (S.runtipi || []).some(i => i.info?.id === id) ? 'present' : 'gone';
   async function confirmRemove() {
-    const r = S.remove; if (!r?.plan || S.removing.has(r.id) || S.busy.has(r.id)) return;
+    const r = S.remove; if (S.updating || !r?.plan || S.removing.has(r.id) || S.busy.has(r.id)) return;
     const sheet = '@remove:' + r.key;
     S.removing.add(r.id); r.error = ''; showRemoveSheet(); refresh();
     let gone = false;
@@ -776,7 +782,10 @@ import {nudgeDue, nudgeHtml, nudgeStatus, personalApp, providerWord, withStandar
   };
   try { if(framed) {
     parent.addEventListener('wizard:apps',shellChanged);
-    addEventListener('pagehide',()=>parent.removeEventListener('wizard:apps',shellChanged),{once:true});
+    // The shell heard WizardOS start or stop updating (core/os-updates.js): ask the App Manager now.
+    const osUpdate=()=>{ if(S.loaded) watchUpdate(); };
+    parent.addEventListener('wos:os-update',osUpdate);
+    addEventListener('pagehide',()=>{parent.removeEventListener('wizard:apps',shellChanged);parent.removeEventListener('wos:os-update',osUpdate);},{once:true});
   } } catch (_) {}
   document.addEventListener('change',e=>{if(e.target.matches('[data-release]')) {S.selections.set(e.target.dataset.release,e.target.value);showDetail(e.target.dataset.release);}});
   $('q').addEventListener('keydown', e => { if (e.key === 'Enter') $('q').blur(); });

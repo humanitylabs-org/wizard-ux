@@ -3,6 +3,7 @@
 // Mid-update the box answers like James's did on 3 Dec 2026: the installed snapshot is incomplete (the shell list is
 // unavailable while runtipi and the shell restart) and the App Manager's `_updates` says installing.
 //   node tests/qa-store-updating.cjs                    candidate assertions + screenshots
+// Also: an update that starts while the Store is open is noticed within its minute check.
 //   QA_MODE=baseline QA_ROOT=<main tree> node tests/qa-store-updating.cjs   the same fixtures on main (before shots)
 // Env: QA_ROOT=<tree> (default: this checkout), QA_OUTPUT=<dir> (default: <tmp>/store-updating-qa).
 const {chromium}=require('../tools/qa-playwright.cjs');
@@ -94,6 +95,12 @@ const UPDATING_WORDS='Your Wizard is updating. Back in a minute.';
    assert.equal(out.after.actions.ledger.text,'Open');
    assert.ok(out.refreshedAfterMs<15000,'refreshed within 15 s of the update finishing');
    await shot('finished');
+   // 4. An update that starts while the Store is already open (Automatic, another device) is noticed by itself.
+   st.phase='updating'; const t1=Date.now();
+   await f.waitForFunction(w=>document.querySelector('#source-status')?.textContent===w,UPDATING_WORDS,{timeout:75000});
+   out.noticedStartAfterMs=Date.now()-t1;
+   assert.equal((await actions()).notes.button,false,'Get goes away once it starts');
+   assert.deepEqual(st.writes,[],'nothing was posted');
   }
   assert.deepEqual(errors,[],'no page errors');
   results.push(out); await context.close();
