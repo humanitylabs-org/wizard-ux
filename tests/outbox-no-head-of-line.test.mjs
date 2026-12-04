@@ -35,6 +35,7 @@ function client(origin, rows, transcribe) {
     fetch: (path, init) => fetch(origin + path, init),
     WosModels: { snapshot: (_, route) => route, resolveRoute: async route => route },
     WizConfig: { transcribe, voicePrompt: () => '' },
+    WosAgents: { isOther: id => id === 'philosopher', get: () => null },
   };
   ctx.window = ctx; vm.runInNewContext(source, ctx);
   return { api: ctx.WosOutbox, close: () => { for (const t of timers) clearTimeout(t); } };
@@ -120,4 +121,25 @@ test('a voice note still transcribing does not hold its own thread; its words go
   finish({ text: 'voice words' });
   await until(() => f.api.get('wos-voice')?.state === 'sent');
   assert.deepEqual(f.runs().map(r => [r.session_id, r.input]), [['shared-thread', 'typed in the same thread'], ['shared-thread', 'voice words']]);
+});
+
+test('a routed agent chat sharing a session id with a main-agent chat does not wait on it', async t => {
+  let release; const slow = new Promise(r => { release = r; });
+  const f = await fixture(t, [], async () => ({ text: '' }), body => body.input === 'main' ? slow : null);
+  const main = await typed(f.api, 'shared-id', 'main');
+  await until(() => f.calls.some(c => c.path.startsWith('/wizard/hermes/v1/runs')));
+  const routed = await f.api.enqueue({ kind: 'reply', sessionId: 'shared-id', agent: 'philosopher', text: 'routed', model: 'm', provider: 'p' });
+  await until(() => f.api.get(routed.id)?.state === 'sent', 2000);
+  release();
+  await until(() => f.api.get(main.id)?.state === 'sent');
+});
+
+test('a recording whose words are known frees its slot while its run is admitted', async t => {
+  let release; const slow = new Promise(r => { release = r; });
+  const items = ['a', 'b', 'c'].map((k, i) => voice({ id: 'wos-voice-' + k, sessionId: 'thread-' + k, createdAt: T0 + i }));
+  const f = await fixture(t, items, async () => ({ text: 'words' }), body => body.session_id !== 'thread-c' ? slow : null);
+  f.api.pump();
+  await until(() => f.api.get('wos-voice-c')?.state === 'sent', 3000); // a and b are stuck at /runs, not in audio work
+  release();
+  await until(() => ['a', 'b'].every(k => f.api.get('wos-voice-' + k)?.state === 'sent'));
 });

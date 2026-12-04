@@ -751,9 +751,11 @@
   const AUDIO_AT_ONCE = 2;
   const running = new Map(); // id -> { lane, prep, audio }
   const laneTails = new Map();
-  const laneOf = it => it.sessionId || it.id;
+  // A routed agent's chat may share a session id with a main-agent chat: they are still different threads.
+  const laneOf = it => `${it.agent || ''}\n${it.sessionId || it.id}`;
   const audioWork = it => !!it.audio && (!it.audioFile?.id || !it.text);
-  function preparing(it, on) { const r = running.get(it.id); if (r && r.prep !== on) { r.prep = on; if (on) poke(); } }
+  // Slow work done: its thread admits in order again, and its recording slot is free for the next voice note.
+  function preparing(it, on) { const r = running.get(it.id); if (r && r.prep !== on) { r.prep = on; if (!on) r.audio = false; poke(); } }
   function laneTurn(lane) {
     const prev = laneTails.get(lane) || Promise.resolve();
     let release; const mine = new Promise(r => { release = r; });
