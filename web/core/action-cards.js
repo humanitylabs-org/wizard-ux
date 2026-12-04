@@ -217,6 +217,9 @@
   const RB_SOME_STORE = 'wos.reply-sent-some.v1';
   let rbSkipped = [];
   try { const v = JSON.parse(localStorage.getItem(RB_SOME_STORE) || '[]'); rbSkipped = Array.isArray(v) ? v.filter(k => typeof k === 'string') : []; } catch (_) {}
+  // The mark is the route's own (issue 2455): main and a routed agent can share one thread id (live.js sessionFor),
+  // so a routed thread's mark carries its agent; main's keeps the form already saved on devices.
+  const rbSkipKey = (sid, msg, agent) => rbKey(sid, msg, '') + (agent ? String(agent) : '');
   const rbSkip = keys => { rbSkipped = [...rbSkipped.filter(k => !keys.includes(k)), ...keys].slice(-200); try { localStorage.setItem(RB_SOME_STORE, JSON.stringify(rbSkipped)); } catch (_) {} };
   const KIT = () => window.WosChat || null;
   const tapsOfText = s => KIT()?.tapsOf ? KIT().tapsOf(s).taps : [];
@@ -420,7 +423,7 @@
     }
     b.repaint?.();
   }
-  // A tap on a reply button (core/chats-bind.js). ctx: { sid, send(text) -> promise of the outbox item (null = not
+  // A tap on a reply button (core/chats-bind.js). ctx: { sid, agent ('' for main), send(text) -> promise of the outbox item (null = not
   // saved), repaint(), toast }. Returns true when it was a reply button.
   function rbTap(btn, ctx = {}) {
     if (btn?.dataset?.rbSend !== undefined) return rbSendSome(btn, ctx);
@@ -442,7 +445,7 @@
     // Nothing else in this reply is waiting for an answer: send on this frame (issue 2149). The pick paints first.
     // The rest of this reply was skipped with Send N of M (issue 2413): a later answer goes at once as its own
     // message, only this reply's (another reply's waiting picks in the thread keep waiting).
-    if (rbSkipped.includes(rbKey(sid, msg, ''))) { const sent = rbFlush(sid, [msg]); ctx.repaint?.(); void sent; return true; }
+    if (rbSkipped.includes(rbSkipKey(sid, msg, ctx.agent))) { const sent = rbFlush(sid, [msg]); ctx.repaint?.(); void sent; return true; }
     if (!rbOthersOpen(box, sid)) { const sent = rbFlush(sid); ctx.repaint?.(); void sent; return true; }
     // Another group is still open (issue 2334): the tap only selects. No timer, no Working hold, nothing sent; kept.
     rbSave(); ctx.repaint?.();
@@ -458,7 +461,7 @@
     let msgs = []; try { msgs = [...new Set([...(scope?.querySelectorAll?.('.ch-rb[data-rb-msg]') || [])].map(n => n.dataset.rbMsg))]; } catch (_) {}
     if (!msgs.length) msgs = [String(btn.dataset.rbSend || '')];
     const b = rbBatch.get(sid); if (!b?.taps.some(t => msgs.includes(t.message))) { ctx.repaint?.(); return true; }
-    rbSkip(msgs.map(m => rbKey(sid, m, '')));
+    rbSkip(msgs.map(m => rbSkipKey(sid, m, ctx.agent)));
     b.send = ctx.send; b.repaint = ctx.repaint; b.toast = ctx.toast;
     const sent = rbFlush(sid, msgs); ctx.repaint?.(); void sent;
     return true;

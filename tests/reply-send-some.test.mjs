@@ -153,3 +153,32 @@ test('parity: main and routed threads (host-profile, container, restricted) get 
   assert.equal(opened.size, 1, 'the same open groups for every runtime kind');
   assert.deepEqual([...previews], ['Tapped Grid · Desk']);
 });
+
+// wizard-ux issue 2455: the skipped mark is the route's own. A main thread and a routed thread can share one thread id
+// (live.js sessionFor) and a message id; Send N of M in one must never make a tap in the other go at once.
+test('Send N of M in a main thread never makes a routed thread with the same thread and message ids send at once', () => {
+  const store = storage(), A = world(store), mainSent = [], routedSent = [];
+  const main = { sid: 'shared', agent: '', send: async t => { mainSent.push(t); return {}; } };
+  const routed = { sid: 'shared', agent: 'qa-host-profile', send: async t => { routedSent.push(t); return {}; } };
+  const inMain = onScreen('41', ['Desk', 'Digest', 'Map']), inRouted = onScreen('41', ['Desk', 'Digest', 'Map']);
+  A.AC.replyTap(inMain('Desk', 'grid', 'Grid'), main);
+  A.AC.replyTap(inMain.send(), main);
+  assert.equal(mainSent.length, 1, 'Send 1 of 3 in main');
+  A.AC.replyTap(inRouted('Desk', 'list', 'List'), routed);
+  assert.equal(routedSent.length, 0, 'the routed reply still waits for its other groups');
+  A.AC.replyTap(inRouted('Digest', 'keep', 'Keep'), routed);
+  assert.equal(routedSent.length, 0, 'still waiting');
+  A.AC.replyTap(inRouted('Map', 'yes', 'Yes'), routed);
+  assert.equal(routedSent.length, 1, 'all answered: one message');
+  assert.deepEqual(tapsOf(A.KIT, routedSent[0]), ['Desk=list', 'Digest=keep', 'Map=yes']);
+  // The main thread's own mark still holds, also after a reload; the routed one's Send N of M marks only itself.
+  const B = world(store), again = onScreen('41', ['Desk', 'Digest', 'Map']); again.picked('Desk');
+  B.AC.replyTap(again('Digest', 'off', 'Off'), main);
+  assert.equal(mainSent.length, 2, 'main: the skipped reply\'s later answer goes at once');
+  const r2 = onScreen('41', ['Desk', 'Digest', 'Map']);
+  B.AC.replyTap(r2('Desk', 'grid', 'Grid'), { ...routed, sid: 'other' });
+  B.AC.replyTap(r2.send(), { ...routed, sid: 'other' });
+  const m2 = onScreen('41', ['Desk', 'Digest', 'Map']);
+  B.AC.replyTap(m2('Desk', 'grid', 'Grid'), { ...main, sid: 'other' });
+  assert.equal(mainSent.length, 2, 'a routed skip never leaks into main either');
+});

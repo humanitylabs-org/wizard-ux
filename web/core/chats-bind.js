@@ -67,7 +67,7 @@ window.WizCore.chatsParts.bind = function ({ activityClick, actSetOrder, AGS, al
       const wa = winAgent(W[owner(id)] || w), sid = w.thread, how = 'tapping a button in a reply';
       const agent = (wa && LIVE.sessionFor && LIVE.sessionFor(sid, wa) ? wa : '') || (LIVE.agentOf && LIVE.agentOf(sid)) || '';
       const repaint = () => { const ww = H.win(id); if (ww && ww.thread === sid) renderThreadNow(ww); };
-      if (window.WosActionCards?.replyTap?.(rbt, { sid, toast: (i, t) => toast(i, t, 3200), repaint,
+      if (window.WosActionCards?.replyTap?.(rbt, { sid, agent, toast: (i, t) => toast(i, t, 3200), repaint,
         send: text => sendChat(id, text, how, null, { sid, away: true, ...(agent ? { agent } : {}) }) })) return true;
     }
     // Thread tracker: the strip's own taps, Reply on a message, and the quote header's jump (all inert with the tweak off).
