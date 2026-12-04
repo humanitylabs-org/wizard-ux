@@ -1,6 +1,7 @@
 'use strict';
 // wizard-ux issue 1546 in a real browser: a reader who scrolls up while a long reply streams in is never pulled back
-// to the bottom. The words he is reading stay put on every chunk, repaint and layout change, and ↓ Latest shows; a
+// to the bottom. The words he is reading stay put on every chunk, repaint and layout change, and ↓ Latest shows only
+// while the streaming reply starts below him (issue 2444: inside the latest reply it stays hidden); a
 // reader still at the bottom keeps following the stream. A main (Archimedes) thread filed in a channel and a routed
 // (Claude) thread; phone 412x915 (browser and the
 // APK's WizardOS-DocScroll document scroll) and desktop 1440x900 (Classic and AI apps), Nebula + Grove.
@@ -99,7 +100,8 @@ const expectBroken = process.env.QA_EXPECT === 'broken';
           const eye = paras.find(p => p.getBoundingClientRect().top >= top + 20);
           const latest = [...document.querySelectorAll('[data-chlatest]')].find(b => b.closest('[data-chats]')?.contains(nb));
           return { doc, scrollTop: Math.round(sc.scrollTop), gap: Math.round(sc.scrollHeight - sc.scrollTop - sc.clientHeight), paras: paras.length,
-            eye: eye ? eye.textContent.slice(0, 14) : '', eyeTop: eye ? Math.round(eye.getBoundingClientRect().top) : null, latest: latest ? !latest.hidden : null, top: Math.round(top), bottom: Math.round(bottom) };
+            eye: eye ? eye.textContent.slice(0, 14) : '', eyeTop: eye ? Math.round(eye.getBoundingClientRect().top) : null, latest: latest ? !latest.hidden : null, top: Math.round(top), bottom: Math.round(bottom),
+            liveTop: live ? Math.round((live.closest('.msg') || live).getBoundingClientRect().top) : null };
         });
         const push = async (n, from) => { for (let i = 0; i < n; i++) { await page.evaluate(t => __qaPush(t), `${i || from ? '\n\n' : ''}Chunk ${from + i + 1}: the launch needs a date, a venue and a short list of people to invite before we can print anything.`); await nap(120); } };
         // 1. At the bottom: the reply follows the stream, as it really arrives (a few words per frame), after the opening settle.
@@ -136,7 +138,7 @@ const expectBroken = process.env.QA_EXPECT === 'broken';
         entry.samples.push(await probe());
         await page.screenshot({ path: path.join(out, `${stem}-after-stream.png`) });
         const moved = entry.samples.filter(s => s.eye !== entry.before.eye || Math.abs(s.eyeTop - entry.before.eyeTop) > 2);
-        entry.holdOk = entry.before.gap > 200 && !moved.length && entry.samples.every(s => s.latest !== false);
+        entry.holdOk = entry.before.gap > 200 && !moved.length && entry.samples.every(s => s.latest === null || s.latest === (s.liveTop >= s.bottom - 1));
         entry.ok = entry.followOk && entry.holdOk;
         if (!expectBroken) {
           assert.ok(entry.followOk, `${stem}: at the bottom the reply should follow the stream: ${JSON.stringify(entry.follow)}`);

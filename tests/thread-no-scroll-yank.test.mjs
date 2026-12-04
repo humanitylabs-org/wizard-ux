@@ -12,11 +12,12 @@ const source = readFileSync(new URL('../web/core/chat-power.js', import.meta.url
 function harness(doc = false, live = { status: 'running' }) {
   const state = { lid: 'reply', posFor: 'thread', show: 120 }, w = { id: 'win', thread: 'thread' }, latest = { hidden: true };
   let top = 1500, height = 2000, now = 10_000;
+  const msgs = []; // the thread's messages by where each starts in the content (issue 2444); none: only the end decides
   const sc = { get scrollHeight() { return height; }, clientHeight: 500, get scrollTop() { return top; }, set scrollTop(n) { top = n; } };
   const host = { dataset: { chats: 'win' }, querySelector: s => s === '[data-chlatest]' ? latest : null, addEventListener() {}, removeEventListener() {} };
   const row = { complete: true, dataset: { morphKey: 'row' }, getBoundingClientRect: () => ({ top: 1700 - top, height: 150 }) };
   const first = { getBoundingClientRect: () => ({ top: 100 - top }) }, last = { getBoundingClientRect: () => ({ bottom: 100 - top + height }) };
-  const nb = { isConnected: true, addEventListener() {}, removeEventListener() {}, children: [], querySelector: () => null, firstElementChild: first, lastElementChild: last, querySelectorAll: () => [row],
+  const nb = { isConnected: true, addEventListener() {}, removeEventListener() {}, children: [], querySelector: () => null, firstElementChild: first, lastElementChild: last, querySelectorAll: s => s === '.msg.a, .msg.u' ? msgs.map(y => ({ getBoundingClientRect: () => ({ top: 100 + y - top, height: 40 }) })) : [row],
     closest: s => s === '[data-incog-thread]' ? null : s === '[data-chats]' ? host : { querySelector: () => ({ getBoundingClientRect: () => ({ bottom: 100 }) }) },
     getBoundingClientRect: () => ({ top: 100 }) };
   if (!doc) Object.defineProperties(nb, { scrollTop: { get: () => sc.scrollTop, set: n => { sc.scrollTop = n; } }, scrollHeight: { get: () => sc.scrollHeight }, clientHeight: { get: () => sc.clientHeight } });
@@ -24,8 +25,8 @@ function harness(doc = false, live = { status: 'running' }) {
     localStorage: { getItem: () => null, setItem() {} }, WizCore: { esc: String }, WosModels: {}, WizLive: { session: () => live } };
   ctx.window = ctx; vm.createContext(ctx); vm.runInContext(source, ctx);
   const api = ctx.WosChatPower({ ch: () => state, CH: { win: state }, H: { win: () => w }, threadOnScreen: () => true, scrollBox: () => doc ? sc : nb,
-    isWorking: () => true, elOf: () => ({ querySelector: () => nb }) });
-  return { api, nb, sc, latest, state, top: () => top, grow: n => { height += n; }, tick: ms => { now += ms; } };
+    isWorking: () => true, elOf: () => ({ querySelector: () => nb }), jumpBand: () => ({ sc: doc ? sc : nb, top: 100, bottom: 100 + sc.clientHeight }) });
+  return { api, nb, sc, latest, state, msgs, top: () => top, grow: n => { height += n; }, tick: ms => { now += ms; } };
 }
 for (const doc of [false, true]) {
   const mode = doc ? 'document' : 'box';
@@ -86,6 +87,25 @@ for (const doc of [false, true]) {
     const h = harness(doc); h.sc.scrollTop = 600; h.api.capture(h.nb); h.api.reflow(h.nb);
     h.api.follow('win', false); assert.equal(h.top(), 1500);
     h.grow(300); h.api.reflow(h.nb); assert.equal(h.top(), 1800);
+  });
+  // owner-correction: humanitylabs-org/wizard-ux#2444 · 2026-12-04 · "This shouldn't appear when I am reading the latest post in the middle of it. It only appears if I am reading an older post. So it stops at the start of the latest."
+  // Main vs routed: the rule reads no agent or runtime field; each agent kind's thread row gives the same answer.
+  for (const kind of ['main', 'host-profile', 'container', 'restricted'])
+  test(`↓ Latest shows only while the latest message starts below him (${mode}, ${kind})`, () => {
+    const h = harness(doc, { id: 'thread', status: 'completed', ...(kind === 'main' ? {} : { agent: `qa-${kind}`, runtime: kind }) }); h.grow(2000); h.msgs.push(0, 400, 1000); // a 3000 px latest reply starting at 1000; the screen is 500 px
+    const at = y => { h.sc.scrollTop = y; h.api.capture(h.nb); h.api.reflow(h.nb); return h.latest.hidden ? 'hidden' : 'shown'; };
+    assert.equal(at(200), 'shown', '(1) an older message on screen, the latest reply starts below');
+    assert.equal(at(700), 'hidden', '(2) the start of the latest reply is on screen');
+    assert.equal(at(2000), 'hidden', '(3) mid-way through the latest reply, 2000 px from the end');
+    h.grow(300); h.api.reflow(h.nb);
+    assert.equal(h.top(), 2000, 'the latest reply streaming below does not move him');
+    assert.equal(h.latest.hidden, true, 'nor does its growth bring ↓ Latest back');
+    h.grow(600); h.msgs.push(4300); h.api.reflow(h.nb);
+    assert.equal(h.top(), 2000, 'a new reply below does not move him');
+    assert.equal(h.latest.hidden, false, '(4) a new reply landing below shows ↓ Latest');
+    h.api.follow('win', false);
+    assert.equal(h.top(), 4900 - 500, '(5) ↓ Latest jumps to the end');
+    h.api.reflow(h.nb); assert.equal(h.latest.hidden, true, 'at the end it hides');
   });
   test(`a bottom place survives layout-only changes such as the keyboard (${mode})`, () => {
     const h = harness(doc); h.api.capture(h.nb); h.api.reflow(h.nb);
