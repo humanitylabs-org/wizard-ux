@@ -345,7 +345,7 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
   phoneBack?.watch?.(() => apState.open, () => { apClose(); return 'apps-panel'; }, 'apps-panel');
   apScrim.addEventListener('click', () => apClose());
   window.addEventListener?.('resize', () => { if (apState.open) apPoint(); }); // a turned phone: the tile moved
-  window.addEventListener?.('wizard:installs', () => { if (apState.open && apState.view === 'all') apPaint(); }); // a tracked Get moved on
+  window.addEventListener?.('wizard:installs', () => { if (apState.open && (apState.view === 'all' || apState.target === 'slot')) apPaint(); }); // a tracked Get moved on (All apps, or the slot's Messenger offer)
   // A tap on the bar while the panel is up closes it (the Apps tile itself toggles it, see appsPanelOpen).
   $('#dock').addEventListener('pointerdown', e => { if (apState.open && !e.target.closest?.(`.sec-tile[data-sec="${apState.target === 'slot' ? 'slot' : 'apps'}"]`)) apClose(); }, true);
   apEl.querySelector('[data-apform]').addEventListener('submit', e => {
