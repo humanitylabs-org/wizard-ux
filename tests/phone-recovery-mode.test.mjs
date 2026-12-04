@@ -64,7 +64,7 @@ test('the real MainActivity.onStart holds the outbox and the meeting recovery ba
   const run = paused => {
     const did = [];
     const ai = { wizards: { os: { AppSessionActivity, StartGuard: { paused: () => paused },
-      device: { AppState: { shellFront: () => true } },
+      device: { AppState: { front: () => true } },
       everywhere: { EverywhereService: { setAppInFront: () => did.push('front') }, EverywhereOutbox: { get: () => ({ pump: () => did.push('pump') }) } },
       mizel: { MeetingRecorderService: { recoverFromActivity: () => did.push('recover') } } } } };
     method(java('MainActivity.java'), 'protected void onStart()', { scope: { ai, AppSessionActivity, device: { onStart: () => did.push('device') } }, base: class { onStart() {} } });

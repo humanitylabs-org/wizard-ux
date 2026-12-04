@@ -303,23 +303,26 @@ test('Desks overview hold-and-release offers Add to home screen; drag keeps reor
 });
 
 
-// A home-screen app window is not "WizardOS in front": the floating orb stays over it (James, 24 Oct).
-test('Pinned home-screen apps keep the floating orb', async () => {
-  // the real AppState.shellFront and MainActivity.onStart/onStop, run: a pinned app window alone is not the shell in front
+// owner-correction: humanitylabs-org/wizard-ux#2371 · 2026-12-03 · "We want the floating orb to disappear when any WizardOS app is open, so it uses the built-in one. The floating orb only appears when you are outside of WizardOS."
+// A home-screen app window is WizardOS in front: it has its own orb, so the floating orb hides over it (it stayed over
+// it since 24 Oct, so two orbs showed and the app's orb stepped aside).
+test('Pinned home-screen apps hide the floating orb: every WizardOS window reports itself in front', async () => {
+  // the real AppState.front and MainActivity.onStart/onStop, run
   class AppSessionActivity {} class MainActivity {}
-  const visible = new Set();
-  const shellFront = () => method(java('device/AppState.java'), 'public static synchronized boolean shellFront()', { scope: { visible, ai: { wizards: { os: { AppSessionActivity } } } } }).value;
-  assert.equal(shellFront(), false, 'nothing visible');
-  visible.add(new AppSessionActivity()); assert.equal(shellFront(), false, 'only a pinned app window: the orb stays');
-  visible.add(new MainActivity()); assert.equal(shellFront(), true, 'the shell itself is visible');
-  // both lifecycle edges tell the floating orb what is in front, and say so with shellFront()
+  const visible = new Set(); visible.isEmpty = () => visible.size === 0; // a java.util.Set
+  const front = () => method(java('device/AppState.java'), 'public static synchronized boolean front()', { scope: { visible } }).value;
+  assert.equal(front(), false, 'nothing visible: the floating orb shows');
+  visible.add(new AppSessionActivity()); assert.equal(front(), true, 'only a pinned app window: WizardOS is in front');
+  visible.add(new MainActivity()); assert.equal(front(), true, 'the shell too');
+  // both lifecycle edges tell the floating orb what is in front, with front(): also from a home-screen app window
   const main = java('MainActivity.java'), told = [];
-  const ai = { wizards: { os: { AppSessionActivity, device: { AppState: { shellFront } }, everywhere: { EverywhereService: { setAppInFront: (a, front) => told.push(front) }, EverywhereOutbox: { get: () => ({ pump() {} }) } }, mizel: { MeetingRecorderService: { recoverFromActivity() {} } }, StartGuard: { paused: () => false } } } };
+  const ai = { wizards: { os: { AppSessionActivity, device: { AppState: { front } }, everywhere: { EverywhereService: { setAppInFront: (a, f) => told.push(f) }, EverywhereOutbox: { get: () => ({ pump() {} }) } }, mizel: { MeetingRecorderService: { recoverFromActivity() {} } }, StartGuard: { paused: () => false } } } };
   const Base = class { onStart() {} onStop() {} };
-  method(main, 'protected void onStart()', { scope: { ai, AppSessionActivity, device: { onStart() {} } }, base: Base });
   visible.clear(); visible.add(new AppSessionActivity());
+  method(main, 'protected void onStart()', { scope: { ai, AppSessionActivity, device: { onStart() {} } }, base: Base });
+  visible.clear();
   method(main, 'protected void onStop()', { scope: { ai, device: { onStop() {} } }, base: Base });
-  assert.deepEqual(told, [true, false]);
+  assert.deepEqual(told, [true, false], 'a home-screen app in front hides the orb; leaving WizardOS shows it');
 });
 
  test('browser offer rejects unsafe destinations and preserves exact registered route',()=>{
