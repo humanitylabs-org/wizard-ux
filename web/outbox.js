@@ -81,7 +81,7 @@
   // Unreconciled fallback rows must not overwrite or replay an inaccessible primary receipt.
   const quarantine = new Set();
   const unconfirmed = 'Could not confirm steering · original kept. Not retried: the run may already have received it.';
-  let db = null, opening = null, ready = null, recovered = false, pumping = false, timer = 0;
+  let db = null, opening = null, ready = null, recovered = false, timer = 0;
   const now = () => Date.now();
   const emit = () => { for (const fn of listeners) try { fn(api); } catch (e) { console.error(e); } paintNotice(); };
 
@@ -560,6 +560,10 @@
       if (frozen.model !== wire.model || frozen.provider !== wire.provider || frozen.session_id !== it.sessionId || (frozen.agent || '') !== (it.agent || '') || frozen.require_model_lock !== true)
         throw new HttpError(409, 'Stored route does not match this message · original message kept');
     }
+    // Upload, transcription and attachment receipts are this message's own slow work: while they run, the thread is
+    // free for a message sent after it (issue 2438). From the lane turn below on, the thread admits in order.
+    const slow = audioWork(it) || (it.files || []).some(f => isPendingId(f?.id));
+    if (slow) preparing(it, true);
     // When local writes fail, server audio custody comes before slower transcription.
     await keepAudio(it); // protect the original bytes before any STT, even on a healthy device
     halt(it);
@@ -573,6 +577,13 @@
     if (await dumped(it)) return; // the orb's new task went to the agent inbox: no visible thread (issue 1588)
     await keepAudio(it);
     await settlePending(it); // attachments sent while still uploading: their receipts, before the run is admitted
+    halt(it);
+    if (slow) preparing(it, false);
+    const release = await laneTurn(laneOf(it));
+    try { return await admit(it, onSaved); } finally { release(); }
+  }
+  // Run admission (steer or POST /runs): one message per thread at a time, in the order they reached this point.
+  async function admit(it, onSaved) {
     halt(it);
     // An agent without file access still hears the voice note: its transcript is the message, and the recording
     // stays in the owner's custody instead of riding along as a file the agent may not open.
@@ -716,6 +727,32 @@
     // Stop arrived while the run POST was already on its way: hand the caller the real run to stop.
     if (it.cancelRequested) { delete it.cancelRequested; await put(it); settleCancel(it, { outcome: 'started', runId: res.runId, steered: !!res.steered, item: it }); }
   }
+  /* No head-of-line blocking (wizard-ux issue 2438: a typed message to Philosopher waited ~90 s behind a voice note
+   * whose upload and transcription kept failing). Every due message whose thread is free starts at once; different
+   * threads and agents never wait on each other. A thread runs one message at a time, oldest first, except that a
+   * message still uploading its recording, being transcribed or settling attachments does not hold its thread: its
+   * words are not known yet, so a message sent after it goes now, and it follows as the next turn (as it already did
+   * while in back-off). At most AUDIO_AT_ONCE recordings do that slow work at once; typed messages never wait on it. */
+  const AUDIO_AT_ONCE = 2;
+  const running = new Map(); // id -> { lane, prep, audio }
+  const laneTails = new Map();
+  const laneOf = it => it.sessionId || it.id;
+  const audioWork = it => !!it.audio && (!it.audioFile?.id || !it.text);
+  function preparing(it, on) { const r = running.get(it.id); if (r && r.prep !== on) { r.prep = on; if (on) poke(); } }
+  function laneTurn(lane) {
+    const prev = laneTails.get(lane) || Promise.resolve();
+    let release; const mine = new Promise(r => { release = r; });
+    const tail = prev.then(() => mine); laneTails.set(lane, tail);
+    tail.then(() => { if (laneTails.get(lane) === tail) laneTails.delete(lane); });
+    return prev.then(() => release);
+  }
+  function laneBusy(it) { const lane = laneOf(it); for (const r of running.values()) if (r.lane === lane && !r.prep) return true; return false; }
+  const audioCapped = it => audioWork(it) && [...running.values()].filter(r => r.audio).length >= AUDIO_AT_ONCE;
+  const free = it => !running.has(it.id) && !laneBusy(it) && !audioCapped(it);
+  function launch(it) {
+    running.set(it.id, { lane: laneOf(it), prep: false, audio: audioWork(it) });
+    attempt(it).catch(e => console.error(e)).finally(() => { running.delete(it.id); poke(); });
+  }
   async function attempt(it) {
     // A new attempt drops the previous attempt's timeout evidence: recovery must never read a stale 408 as this
     // attempt's timeout after a reload mid-retry. Other rejections (agent_files_disabled) stay readable to deliver().
@@ -746,28 +783,43 @@
   // it (the composer, a voice take, Welcome, Share). The message stays saved and goes once the update is over.
   const osUpdating = () => { try { return !!window.WosUpdateFlow?.paused; } catch (_) { return false; } };
   const heldForUpdate = new Set();   // app voice input (retryConversation) held while WizardOS updates
-  async function pump() {
-    if (pumping) return; pumping = true;
-    try {
-      await load();
-      for (const it of items.values()) if (it.storageError || !it.durable) await put(it);
-      for (;;) {
-        if (osUpdating()) break;
-        const due = [...items.values()].filter(it => eligible(it, ['queued', 'waiting']) && (it.nextAt || 0) <= now()).sort((a, b) => a.createdAt - b.createdAt)[0];
-        if (!due) break;
-        if (await holdLate(due)) continue;
-        await attempt(due);
-      }
-      // A send a graceful restart still holds is kept until the restart is over (live.js pendOver; wizard-ux issue 1362).
-      for (const it of [...items.values()]) if (it.state === 'sent' && !it.compact && it.durable && now() - it.sentAt > 10 * 60e3 && !(it.restartPending && window.WizReach?.restart?.())) await del(it.id);
-    } finally { pumping = false; schedule(); }
+  let draining = null, poked = false, waiter = null;
+  function poke() { poked = true; const w = waiter; waiter = null; w?.(); }
+  async function startDue() {
+    for (;;) {
+      if (osUpdating()) return;
+      const due = [...items.values()].filter(it => eligible(it, ['queued', 'waiting']) && (it.nextAt || 0) <= now() && free(it)).sort((a, b) => a.createdAt - b.createdAt)[0];
+      if (!due) return;
+      if (await holdLate(due)) continue;
+      if (eligible(due, ['queued', 'waiting']) && free(due)) launch(due);
+    }
+  }
+  // Resolves once nothing is due or running; a call while it drains wakes it to start newly due messages.
+  function pump() {
+    if (draining) { poke(); return draining; }
+    draining = (async () => {
+      try {
+        await load();
+        for (const it of items.values()) if (it.storageError || !it.durable) await put(it);
+        for (;;) {
+          poked = false;
+          await startDue();
+          if (!running.size) break;
+          if (!poked) await new Promise(r => { waiter = r; schedule(); });
+        }
+        // A send a graceful restart still holds is kept until the restart is over (live.js pendOver; wizard-ux issue 1362).
+        for (const it of [...items.values()]) if (it.state === 'sent' && !it.compact && it.durable && now() - it.sentAt > 10 * 60e3 && !(it.restartPending && window.WizReach?.restart?.())) await del(it.id);
+      } finally { draining = null; schedule(); }
+    })();
+    return draining;
   }
   function schedule(ms) {
     clearTimeout(timer);
     if (ms == null) {
-      const next = [...items.values()].filter(it => eligible(it, ['waiting'])).map(it => it.nextAt || 0);
+      // A message waiting on its thread or the recording limit is started when that frees up (launch's poke).
+      const next = [...items.values()].filter(it => eligible(it, ['waiting']) && free(it)).map(it => it.nextAt || 0);
       if (!recovered || [...items.values()].some(it => it.storageError || !it.durable)) next.push(now() + 5000);
-      if ([...items.values()].some(it => eligible(it, ['queued']))) next.push(now());
+      if ([...items.values()].some(it => eligible(it, ['queued']) && free(it))) next.push(now());
       if (!next.length) return;
       ms = Math.max(0, Math.min(...next) - now());
       if (osUpdating()) ms = Math.max(ms, 5000);   // held while WizardOS updates; look again (and on wos:sending-paused)
