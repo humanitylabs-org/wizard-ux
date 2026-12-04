@@ -241,4 +241,8 @@ test('a tag\'s title row leads with back and names the tag once', () => {
   assert.doesNotMatch(f.p.switcher.feedTitle(f.W.main, { id: 'trip', name: 'Trip' }), /data-chchanback/, 'without back asked: as before');
   assert.doesNotMatch(f.p.switcher.feedTitle(f.W.main, { archivedFeed: true }, false), /data-chchanback/, 'Archived: as before');
   // (that the list paint draws no "‹ Tag" row under it is checked in Chromium: tests/qa-tag-lists.cjs step 6)
+  // Main versus routed: a host-profile, container or restricted agent's list is not the switcher's, so it draws no title
+  // row at all; its tag keeps the one "‹ Tag" row (core/chats-chanui.js chanHead), never two.
+  for (const id of ['host-ops', 'box', 'locked']) assert.equal(f.p.switcher.on(f.W[id]), false, id + ': no switcher title row');
+  assert.equal(f.p.switcher.on(f.W.main), true, 'main: the title row, with back in it');
 });
