@@ -262,7 +262,8 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
    * 'channels'), Working the Sent list's Working section alone (ch().sentWorking), Sent the whole Sent list. Archived
    * stays in the title's ▾ and the filter menu. Off, or the phone: Inbox · Sent · Archived as before. */
   const TWO_SIDES = 'wizard/two-sidebars', PILLS_TWO = [['inbox', 'Inbox'], ['tags', 'Tags'], ['working', 'Working'], ['sent', 'Sent']];
-  topTabs.two = () => { try { const r = document.documentElement; return r.dataset.shell === 'desktop' && r.dataset.layout === 'ai-apps' && (r.dataset.tweaks || '').split(' ').includes(TWO_SIDES); } catch (_) { return false; } };
+  // (the wide window only: below 1100 px, or with the bottom app bar, the view is the app bar layout, html[data-aad-tabs="bar"])
+  topTabs.two = () => { try { const r = document.documentElement; return r.dataset.shell === 'desktop' && r.dataset.layout === 'ai-apps' && r.dataset.aadTabs !== 'bar' && (r.dataset.tweaks || '').split(' ').includes(TWO_SIDES); } catch (_) { return false; } };
   // Sent showing its Working section alone (the Working pill)
   topTabs.working = w => !!w && !!ch(w.id).sentWorking && sentOpen(w) && topTabs.two();
   // The bar for `view` ('inbox' | 'sent' | 'archived'; with the switch also 'tags' | 'working'), or '' (the Desks view, another view).

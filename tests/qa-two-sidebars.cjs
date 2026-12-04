@@ -18,7 +18,7 @@ const { chromium } = createRequire(__filename)(pw);
 const { ownerRead } = require(path.join(SRC, 'tools/qa-desktop-frame-fixture.cjs'));
 const SKIN = process.env.QA_SKIN || 'nebula', OUT = process.env.QA_OUT || '';
 if (OUT) fs.mkdirSync(OUT, { recursive: true });
-const CASES = (process.env.QA_CASES || 'on,off,narrow,phone').split(',').filter(Boolean);
+const CASES = (process.env.QA_CASES || 'on,off,split,narrow,phone').split(',').filter(Boolean);
 const web = path.resolve(process.env.QA_WEB || path.join(SRC, 'web')), origin = 'https://two-sidebars.invalid', prefix = '/wizard-os-home/';
 const SWITCH = 'wizard/two-sidebars';
 const now = Date.now(), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms)), M = 60e3, D = 864e5;
@@ -173,6 +173,9 @@ async function caseOn(browser) {
     await page.setViewportSize({ width: 1000, height: 900 }); await nap(1500);
     const n = await look(page); console.log('narrow-on', JSON.stringify(n)); await shot(page, 'on-8-narrow');
     ok(n.tabs === 'bar' && !n.pinned && !n.pin, '5. below 1100 px: the app bar, no pin, no mark', n);
+    await page.evaluate(() => window.__wux.openChatsList?.()); await nap(1500);
+    const nc = await page.evaluate(() => [...document.querySelectorAll('.ch-pbar [data-chpill]')].map(b => b.textContent.trim() + (b.getClientRects().length ? '' : '(hidden)')));
+    await shot(page, 'on-8b-narrow-chats'); ok(nc.join('|').replace(/\(hidden\)/g, '') === 'Inbox|Sent|Archived', '5. below 1100 px: the chats bar is Inbox, Sent, Archived as with the switch off', nc);
     // switching off at once gives today's layout back
     await page.setViewportSize({ width: 1440, height: 900 }); await nap(1200);
     await page.evaluate(id => window.WosExperience.toggle(id), SWITCH); await nap(2000); await page.mouse.move(700, 450); await nap(500);
@@ -183,6 +186,27 @@ async function caseOn(browser) {
   } finally { await ctx.close(); }
 }
 // Off (and the narrow window / phone, with the switch on): what the shell shows today.
+// A split made with the switch off (the Apps column's Open in split view) is kept while the switch is on and comes
+// back when it goes off (the switch never clears it).
+async function caseSplit(browser) {
+  const { ctx, page, errors } = await start(browser, { on: false });
+  try {
+    await page.evaluate(() => window.__wux.openApp(window.WizCore.apps('desktop').APP.notes)); await nap(1500);
+    await page.mouse.move(28, 400); await nap(500);
+    await page.locator('.aad-vt .aad-vtab[data-app="calendar"]').click({ button: 'right' }); await nap(400);
+    await page.locator('.aad-appmenu [role="menuitem"]').filter({ hasText: 'Open in split view' }).first().click(); await nap(1500); await page.mouse.move(700, 450); await nap(500);
+    const state = () => page.evaluate(() => ({ s: window.WosAppRail?.state || null, two: !!document.querySelector('#stage > .wsp[data-aad-role="app2"]'), locks: document.querySelectorAll('[data-rail-lock]').length }));
+    const a = await state(); console.log('split-off', JSON.stringify(a));
+    ok(a.s?.split && a.two && a.locks === 2, 'split: Notes and Calendar side by side with the switch off', a);
+    await page.evaluate(id => window.WosExperience.toggle(id), SWITCH); await nap(2000); await page.mouse.move(700, 450); await nap(500);
+    const b = await state(), l = await look(page); console.log('split-on', JSON.stringify([b, l])); await shot(page, 'split-on');
+    ok(b.locks === 0 && l.edge === 'end' && l.vt.w === 56, 'split, switch on: Chats left, Apps right, no lock buttons', [b, l]);
+    await page.evaluate(id => window.WosExperience.toggle(id), SWITCH); await nap(2000); await page.mouse.move(700, 450); await nap(500);
+    const c = await state(); console.log('split-back', JSON.stringify(c));
+    ok(c.s?.split && c.two && c.locks === 2, 'split, switch off again: the split is back as it was', c);
+    ok(errors.length === 0, 'split: no page errors', errors);
+  } finally { await ctx.close(); }
+}
 async function caseOff(browser) {
   const { ctx, page, errors } = await start(browser, { on: false });
   try {
@@ -196,7 +220,7 @@ async function caseOff(browser) {
   } finally { await ctx.close(); }
 }
 const narrowSig = page => page.evaluate(() => { const de = document.documentElement, b = n => { const r = n?.getBoundingClientRect(); return r ? [r.x, r.y, r.width, r.height].map(Math.round) : null; };
-  return { tabs: de.dataset.aadTabs, one: de.dataset.aadOne || '', edge: de.dataset.aadDockEdge, pinned: 'aadAppsPinned' in de.dataset, vt: b(document.querySelector('.aad-vt')), side: b(document.querySelector('.aad-side')), app: b(document.querySelector('#stage > .wsp[data-aad-role="app"]')), pin: !!document.querySelector('.aad-vtpin') }; });
+  return { pills: [...document.querySelectorAll('.ch-pbar [data-chpill]')].map(b => b.textContent.trim()).join('|'), tabs: de.dataset.aadTabs, one: de.dataset.aadOne || '', edge: de.dataset.aadDockEdge, pinned: 'aadAppsPinned' in de.dataset, vt: b(document.querySelector('.aad-vt')), side: b(document.querySelector('.aad-side')), app: b(document.querySelector('#stage > .wsp[data-aad-role="app"]')), pin: !!document.querySelector('.aad-vtpin') }; });
 async function caseNarrow(browser) {
   const sigs = {};
   for (const on of [false, true]) {
@@ -226,7 +250,7 @@ async function casePhone(browser) {
 (async () => {
   const browser = await chromium.launch();
   try {
-    for (const k of CASES) await ({ on: caseOn, off: caseOff, narrow: caseNarrow, phone: casePhone })[k](browser);
+    for (const k of CASES) await ({ on: caseOn, off: caseOff, split: caseSplit, narrow: caseNarrow, phone: casePhone })[k](browser);
   } catch (e) { fail.push(String(e && e.stack || e)); console.log('FAIL ' + (e && e.stack || e)); } finally { await browser.close(); }
   console.log(fail.length ? 'RESULT FAIL ' + fail.length : 'RESULT PASS');
   process.exit(fail.length ? 1 : 0);

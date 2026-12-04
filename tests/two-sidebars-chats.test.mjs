@@ -86,3 +86,12 @@ test('main versus routed agents (host-profile, container, restricted): only the 
     assert.equal(f.p.titleBarTab(f.W[id]), '', id);
   }
 });
+
+test('on, below 1100 px (the app bar layout, html[data-aad-tabs="bar"]): Inbox · Sent · Archived as with the switch off', () => {
+  const f = part({ tweaks: ID, shell: 'desktop', layout: 'ai-apps' });
+  f.ctx.document.documentElement.dataset.aadTabs = 'bar';
+  assert.equal(f.p.topTabs.two(), false);
+  assert.deepEqual(pills(f.p.topTabs.pills('inbox')).map(p => p[2]), ['Inbox', 'Sent', 'Archived']);
+  f.ctx.document.documentElement.dataset.aadTabs = 'open';
+  assert.equal(f.p.topTabs.two(), true, 'wide again: the four');
+});

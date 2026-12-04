@@ -171,7 +171,11 @@
   // The lock in each split side's header (a stand-in button in the header the view drew); a ✕ beside it on a side
   // that has no hide button of its own (the app panel's hide button closes its side).
   const HEADS = '#stage :is(.aad-ptop, .aad-stop), .aad-side .aad-sh';
+  // (Chats left, Apps right, wizard-os issue 1341, switch wizard/two-sidebars: the AI apps view without the rail. Its
+  // split, lock and AI chats side are left as they are, so the switch off brings them back; only the buttons go.)
+  const resting = () => { try { return root.dataset.shell === 'desktop' && root.dataset.layout === 'ai-apps' && (root.dataset.tweaks || '').split(' ').includes('wizard/two-sidebars'); } catch (_) { return false; } };
   function paint() {
+    if (!on() && resting()) { for (const b of doc.querySelectorAll('[data-rail-lock], [data-rail-close]')) b.remove(); return; }
     if (!on()) { unmount(); return; }
     const sp = split(), keepNodes = new Set();
     // (AI chats was a side, its app has gone: AI chats alone again, the view's one app at a time)
