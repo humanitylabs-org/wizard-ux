@@ -1,0 +1,16 @@
+{
+  "id": "wizard/private-agent-ahead",
+  "name": "Private agent ready ahead",
+  "version": "1.0.0",
+  "author": "wizard",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "settings",
+  "filed_by": "James",
+  "description": "Connecting Tinfoil in the Welcome no longer waits about 40 s on \"Setting up your private agent…\": the box fetches what the private agent needs ahead, Connect answers at once and the Welcome goes on while the agent finishes, saying when it is ready; your first message waits for it. The Agent Service reads this switch too (WIZARD_PRIVATE_AGENT_AHEAD).",
+  "issues": [
+    "humanitylabs-org/wizard-agent-service#809"
+  ]
+}
