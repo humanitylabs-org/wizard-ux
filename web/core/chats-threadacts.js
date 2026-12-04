@@ -192,7 +192,7 @@ window.WizCore.attentionVotes = (() => {
   function fitRow(row) {
     const b = row?.querySelector?.(':scope > .ch-avote-b'); if (!b) return;
     const t = b.querySelector('.ch-avote-t');
-    b.classList.remove('no-ic');
+    if (b.classList.contains('no-ic')) b.classList.remove('no-ic'); // no same-value class write (wizard-ux issue 2331)
     if (row.scrollWidth > row.clientWidth + 1 || cut(t)) b.classList.add('no-ic');
   }
   function fit(root) {
@@ -208,11 +208,11 @@ window.WizCore.attentionVotes = (() => {
     let place = ''; try { const s = window.WizLive?.session?.(sid); if (s) place = placeOf(s); } catch (_) {}
     for (const b of nodes) {
       if (b.dataset.chvoteSid !== sid) continue;
-      if (place) b.dataset.chvoteIn = place;
+      if (place && b.dataset.chvoteIn !== place) b.dataset.chvoteIn = place; // same-value writes are DOM changes too (issue 2331)
       const st = inner(sid, b.dataset.chvoteTurn, b.dataset.chvoteIn);
       const t = b.querySelector?.('.ch-avote-t') || b; // the label only: the icons stay
       if (t.textContent !== st.label) t.textContent = st.label;
-      b.setAttribute('aria-pressed', String(st.noted)); b.dataset.chvote = st.vote;
+      if (b.getAttribute?.('aria-pressed') !== String(st.noted)) b.setAttribute('aria-pressed', String(st.noted)); if (b.dataset.chvote !== st.vote) b.dataset.chvote = st.vote;
       b.classList.toggle('noted', st.noted); b.classList.toggle('err', st.err);
       fitRow(b.parentElement); // new words: the icon may fit again, or have to go
     }

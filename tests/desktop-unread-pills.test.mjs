@@ -56,7 +56,7 @@ function harness() {
   vm.runInContext(between(desktop, '  function paintList(', '  /** the chat in front'), c);
   vm.runInContext(between(desktop, '  function railRow(', '  /* the hover flyout'), c);
   vm.runInContext(between(classic, '  function paintBar()', '  function tickClock()'), c);
-  vm.runInContext(between(app, '  function renderHome()', '  setInterval(() =>'), c);
+  vm.runInContext(between(app, '  function renderHome()', '  // The clock on the shell'), c);
   vm.runInContext(between(phone, '  function paintBadges()', '  /* ---------- a chat row'), c);
   c.phonePaintBadges = c.paintBadges;
   // Execute the real publication statements from both shells.

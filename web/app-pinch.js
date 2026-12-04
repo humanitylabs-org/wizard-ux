@@ -127,14 +127,23 @@ window.WizCore.appParts.pinch = function ({ $, appVars, deskOf, device, menuEl, 
     if (on === pillImm) return; pillImm = on;
     if (on) pillWake(); else { clearTimeout(pillT); immPill.dataset.state = 'awake'; }
   };
-  if (typeof MutationObserver === 'function') new MutationObserver(pillSync).observe(device, { attributes: true, attributeFilter: ['class'] });
-  // The keyboard is up: the bottom edge belongs to the text field, not the shell.
-  setInterval(() => {
+  // The keyboard is up: the bottom edge belongs to the text field, not the shell. Checked every 400 ms only while a
+  // window is full screen (wizard-ux issue 2331: it ticked 2.5 times a second all day, full screen or not).
+  let typingT = 0;
+  const typingCheck = () => {
     if (!appVars.immOn) return;
     let a = document.activeElement;
     try { if (a && a.tagName === 'IFRAME') a = a.contentDocument?.activeElement; } catch (e) {}
     device.classList.toggle('imm-typing', !!a && (/^(TEXTAREA|INPUT|SELECT)$/.test(a.tagName) || a.isContentEditable));
-  }, 400);
+  };
+  const typingSync = () => {
+    const on = device.classList.contains('immersive');
+    if (on && !typingT) { typingT = setInterval(typingCheck, 400); typingCheck(); }
+    else if (!on && typingT) { clearInterval(typingT); typingT = 0; }
+  };
+  if (typeof MutationObserver === 'function') new MutationObserver(() => { pillSync(); typingSync(); }).observe(device, { attributes: true, attributeFilter: ['class'] });
+  else typingT = setInterval(typingCheck, 400);
+  typingSync();
 
   /* ---------------- sheets ---------------- */
   const launcher = $('#launcher'), inboxEl = $('#inbox'), settingsEl = $('#settings');

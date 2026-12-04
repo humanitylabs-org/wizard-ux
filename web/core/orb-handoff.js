@@ -79,5 +79,5 @@
   const ob=window.WosOutbox;
   ob?.onChange(()=>{for(const it of ob._items.values())try{track(it);}catch(e){console.error('Meeting link retained in outbox',e);}});
   ob?.onSent(track);
-  addEventListener('online',()=>sync());setInterval(()=>sync(false),5000);void sync(false);
+  addEventListener('online',()=>sync());(window.WizCore?.tick?.every || ((ms, fn) => setInterval(fn, ms)))(5000,()=>sync(false),{hidden:true});/* the shared tick, issue 2331 */void sync(false);
 })();

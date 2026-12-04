@@ -628,7 +628,7 @@ window.WizCore.chats = function createChats(H) {
     if (!on) SEL.since = 0; else if (!SEL.since) SEL.since = Date.now();
     clearTimeout(selT); selT = setTimeout(flushHeld, 250);
   });
-  setInterval(flushHeld, 10000); // bounded recovery for lost touch/selection-end or an external sheet close
+  (window.WizCore?.tick?.every || ((ms, fn) => setInterval(fn, ms)))(10000, flushHeld, { hidden: true }); // bounded recovery for lost touch/selection-end or an external sheet close (shared tick, issue 2331)
   const PAGE = 60;
   focusLate({ PAGE });
   trackerLate({ PAGE });
@@ -742,9 +742,15 @@ window.WizCore.chats = function createChats(H) {
   const { fitLabel } = window.WizCore.chatsParts.fitlabel({ addFiles, chatVars, picker, W });
   function growTa(ta) {
     if (!ta) return;
+    // The same text, width, placeholder and font as the last measure: its height is already right. Measuring again
+    // (height auto, then back) was two DOM changes on every repaint of an unchanged thread (wizard-ux issue 2331).
+    const cs = ta.clientWidth && typeof getComputedStyle === 'function' ? getComputedStyle(ta) : null;
+    const key = cs && ta.getClientRects().length ? [ta.value, ta.clientWidth, ta.placeholder, cs.font, cs.lineHeight, cs.paddingTop, cs.paddingBottom].join('\u0001') : '';
+    if (key && ta._growKey === key && ta.style.height && ta.style.height !== 'auto') { fitLabel(ta); return; }
     const top = ta.scrollTop; // collapsing to 'auto' to measure clamps the scroll; keep the owner's view
     ta.style.height = 'auto';
     if (ta.getClientRects().length && ta.clientWidth) ta.style.height = Math.min(Math.max(42, ta.scrollHeight + 2), 140) + 'px';
+    ta._growKey = key;
     fitLabel(ta);
     if (ta.scrollTop !== top) ta.scrollTop = top;
   }

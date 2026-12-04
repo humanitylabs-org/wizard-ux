@@ -141,7 +141,7 @@ window.WizCore.appParts.windows = function ({ $, $$, agentApp, agentWin, APP, ap
   function applyLayout(i) {
     const d = appVars.desks[i], sec = secOf(i); if (!sec) return;
     const tiles = $('.tiles', sec), n = Math.min(d.wins.length, MAXW);
-    tiles.dataset.n = String(n);
+    if (tiles.dataset.n !== String(n)) tiles.dataset.n = String(n); // no same-value writes while idle (issue 2331)
     tiles.classList.toggle('has-full', !!(d.full && d.focus));
     sec.classList.toggle('has-wins', n > 0);
     d.wins.forEach((id, k) => {
@@ -150,9 +150,9 @@ window.WizCore.appParts.windows = function ({ $, $$, agentApp, agentWin, APP, ap
       el.classList.toggle('focus', id === d.focus && n > 1);
       el.classList.toggle('solo', n === 1);
       el.classList.toggle('full', !!d.full && id === d.focus);
-      const t = $('.wt', el); if (t && appVars.W[id].app !== 'chats') t.textContent = winTitle(appVars.W[id]);
+      const t = $('.wt', el), wt = t && appVars.W[id].app !== 'chats' ? winTitle(appVars.W[id]) : null; if (wt !== null && t.textContent !== wt) t.textContent = wt;
     });
-    sec.setAttribute('aria-label', deskTitle(i));
+    const label = deskTitle(i); if (sec.getAttribute?.('aria-label') !== label) sec.setAttribute('aria-label', label);
     if (i === appVars.idx) { syncImmersive(); syncReviewChip(); }
   }
   function refreshWin(id) {
