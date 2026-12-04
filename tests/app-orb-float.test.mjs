@@ -16,7 +16,7 @@ const H = 844, W = 412;
 // starts 44 px down, under the header).
 function appPage(controls) {
   const insets = {};
-  const root = { nodeType: 1, parentElement: null, style: { setProperty: (k, v) => { insets[k] = v; } } };
+  const root = { nodeType: 1, parentElement: null, styleText: '', getAttribute(k) { return k === 'style' ? this.styleText : null; }, style: { setProperty: (k, v) => { insets[k] = v; root.styleText = `${k}: ${v}`; } } };
   const body = { nodeType: 1, parentElement: root };
   const nodes = controls.map(c => ({ nodeType: 1, parentElement: body, c, closest() { return this; }, getBoundingClientRect: () => ({ ...c, width: c.right - c.left, height: c.bottom - c.top }) }));
   const doc = { documentElement: root, scrollingElement: { scrollHeight: 800, clientHeight: 800 }, addEventListener() {}, defaultView: { addEventListener() {} },
@@ -134,6 +134,10 @@ test('a page that keeps changing is looked at again at most once a second, never
   a.delays.length = 0;
   watch([{ type: 'attributes', target: root, attributeName: 'style' }]); // the orb's own --wos-orb-inset
   assert.equal(a.timers.length, 0, 'its own write starts no new look');
+  root.styleText = '--wos-orb-inset: 60px; --bar: 80px'; // the app moves its own bar through a root variable
+  watch([{ type: 'attributes', target: root, attributeName: 'style' }]);
+  assert.equal(a.timers.length, 1, 'the app\'s own change of the root style is looked at');
+  await a.settle(); a.delays.length = 0;
   watch([{ type: 'childList', target: root }]);
   assert.equal(a.timers.length, 1, 'a change of the app does');
   assert.ok(a.delays[0] >= 600, `not sooner than a second after the last look (${a.delays[0]} ms)`);
