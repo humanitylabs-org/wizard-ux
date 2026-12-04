@@ -112,3 +112,17 @@ test('two devices on one box: a chat started on either shows on the other, on re
   assert.deepEqual(ids(reloaded.L).slice(0, 2), ['wizard_synth_from_phone', 'wizard_synth_from_desktop']);
   for (const d of [desktop, phone, reloaded]) for (const u of [...d.urls, ...d.slim]) assert.ok(u.length <= URL_MAX);
 });
+
+test('a routed agent over the budget keeps its newest snoozes, whatever order the box lists them in', async () => {
+  const start = row('wizard_synth_routed_old');
+  const h = helperWorkingHarness({ source: liveSource().replace('window.__wizLiveInternals = {', 'window.__wizLiveInternals = { listOverrides,'), row: start, detail: { session: start } });
+  const now = Date.now(), deferred = {};
+  // Oldest first, so insertion order alone would keep the stale ones.
+  for (let i = 199; i >= 0; i--) deferred[`agent/helper/direct:wizard_synth_routed_${i}`] = { deferred: true, updatedAt: new Date(now - i * 60000).toISOString() };
+  h.L.deferred = deferred;
+  const o = h.api.listOverrides('helper', 4000);
+  assert.ok(o.wizard_synth_routed_0, 'the newest snooze is sent');
+  assert.equal(o.wizard_synth_routed_199, undefined, 'the oldest is the one left out');
+  assert.ok(encodeURIComponent(JSON.stringify(o)).length <= 4000);
+  assert.equal(Object.keys(h.api.listOverrides('')).filter(k => k.startsWith('wizard_synth_routed_')).length, 0, 'never sent with the main list');
+});

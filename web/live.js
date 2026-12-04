@@ -585,24 +585,23 @@
   const OVERRIDES_MAX = 4000, OVERRIDES_FIT = new Map(), URL_REFUSED = [414, 431];
   const RESTORE_MATTERS = 30 * 864e5; // the longest Auto-archive: an older restore can no longer keep a chat out of Archive
   function listOverrides(agent = '', max = Infinity) {
-    const out = {}, rank = {}, mine = otherAgent(agent) ? agent : '', now = Date.now();
+    const out = {}, rank = {}, stamp = {}, mine = otherAgent(agent) ? agent : '', now = Date.now();
     const scoped = (id, owner = L.agentOf(id) || '') => owner === mine;
-    const keep = (id, r) => { rank[id] = Math.min(rank[id] ?? 9, r); };
-    for (const [id, at] of Object.entries(readRestored())) if (scoped(id) && now-Date.parse(at)<WEEK) { out[id]={restoredAt:at}; keep(id, 1); }
+    const keep = (id, r, at) => { rank[id] = Math.min(rank[id] ?? 9, r); stamp[id] = Math.max(stamp[id] || 0, Date.parse(at || '') || 0); };
+    for (const [id, at] of Object.entries(readRestored())) if (scoped(id) && now-Date.parse(at)<WEEK) { out[id]={restoredAt:at}; keep(id, 1, at); }
     for (const [key,d] of Object.entries(L.deferred)) {
       const owner=key.match(/^agent\/([^/]+)\//)?.[1], id=key.replace(/^agent\/[^/]+\//,'').replace(/^[a-z]+:/,'');
       if (!scoped(id, owner && owner !== 'hermes' ? owner : (L.agentOf(id) || ''))) continue;
       if (!d.deferred && !(now-Date.parse(d.updatedAt)<RESTORE_MATTERS)) continue;
-      out[id]={...(d.deferred ? {deferred:true} : {restoredAt:d.updatedAt}),...out[id]}; keep(id, mine ? 2 : 3);
+      out[id]={...(d.deferred ? {deferred:true} : {restoredAt:d.updatedAt}),...out[id]}; keep(id, mine ? 2 : 3, d.updatedAt);
     }
     for (const [id,o] of OVER) if (scoped(id)) {
       const fields={}; for (const k of ['archived','deferred','restoredAt']) if (o.patch[k] !== undefined) fields[k]=o.patch[k];
-      out[id]={...out[id],...fields}; keep(id, 0);
+      out[id]={...out[id],...fields}; keep(id, 0, fields.restoredAt || o.patch.deferredAt);
     }
     const ids = Object.keys(out);
     if (encodeURIComponent(JSON.stringify(out)).length <= max) return out;
-    const at = id => Math.max(...[out[id].restoredAt, L.deferred[`direct:${id}`]?.updatedAt].map(v => Date.parse(v || '')).filter(Number.isFinite), 0);
-    ids.sort((a, b) => rank[a] - rank[b] || at(b) - at(a));
+    ids.sort((a, b) => rank[a] - rank[b] || stamp[b] - stamp[a]); // newest first: each record's own time, also agent/<id>/ keys
     const fit = {}; let size = 6; // encoded "{}"
     for (const id of ids) {
       const add = encodeURIComponent(JSON.stringify(id) + ':' + JSON.stringify(out[id])).length + 3; // encoded ","
