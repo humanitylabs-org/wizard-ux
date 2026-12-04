@@ -49,10 +49,11 @@ export default function setup(api) {
   function paint() {
     // Unread and snoozed ones are rows in the Chats list itself (host list mode); only the completed fold lives here.
     const past = items.filter(i => i.archived);
-    doneBtn.textContent = (showDone ? 'Hide' : 'Completed notifications') + ` · ${past.length}`;
-    doneBtn.setAttribute('aria-expanded', String(showDone));
+    const label = (showDone ? 'Hide' : 'Completed notifications') + ` · ${past.length}`;
+    if (doneBtn.textContent !== label) doneBtn.textContent = label; // no same-value writes (wizard-ux issue 2331)
+    if (doneBtn.getAttribute?.('aria-expanded') !== String(showDone)) doneBtn.setAttribute('aria-expanded', String(showDone));
     doneList.replaceChildren(...(showDone ? past.slice(0, DONE_SHOWN).map(i => row(i, 'done')) : []));
-    done.hidden = !past.length;
+    if (done.hidden !== !past.length) done.hidden = !past.length;
     sync();
   }
   function sync() {

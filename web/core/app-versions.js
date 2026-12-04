@@ -161,7 +161,9 @@
     if (due) lastNet = Date.now();
     scan(due).catch(e => note('scan-error', String(e?.message || e).slice(0, 80)));
   }
-  setInterval(tick, TICK);
+  // The shared tick (wizard-ux issue 2331), visible only: hidden, the feed is never read, so a scan finds nothing new, and
+  // showing the page runs it at once (wizard-ux issue 2332).
+  (window.WizCore?.tick?.every || ((ms, fn) => setInterval(fn, ms)))(TICK, tick);
   P?.onTick(() => {
     if (document.hidden || Date.now() - lastNet < POLL - 5000) return;
     lastNet = Date.now(); scan(true).catch(e => note('scan-error', String(e?.message || e).slice(0, 80)));

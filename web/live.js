@@ -593,7 +593,7 @@
     onChange(fn) { this.listeners.add(fn); return () => this.listeners.delete(fn); },
     // ticks: how many times the list changed (Chats keys its derived channel membership on it).
     ticks: 0,
-    emit() { this.ticks++; for (const fn of this.listeners) { try { fn(this); } catch (e) { console.error(e); } } },
+    emit() { this.ticks++; this.paintMinute = Math.floor(Date.now() / 60e3); for (const fn of this.listeners) { try { fn(this); } catch (e) { console.error(e); } } },
     // Archived threads are read (James, 24 Oct 2026): Archive (Done, or aged past archiveAfterDays) never shows unread.
     isNew(s) { return !this.inArchive(s) && !this.quietReply?.(s) && hasNew(s, this.seenOf(s)); },
     quietReply,
@@ -676,6 +676,20 @@
     backgroundSettled(id) { if (typeof id === 'string' && id) BACKGROUND_SETTLED.add(id); for (const s of this.sessions || []) if (s.backgroundResult?.id === id) s.backgroundResult = null; },
     async refresh() {
       if (this.loading) return this.loading;
+      // A list poll that read exactly what is already on screen emits nothing (wizard-ux issue 2331): every 15 s it
+      // repainted the whole shell and woke the orb. It still emits when the list changed, when anything else repainted
+      // during the read, or once a minute has passed since the last paint (relative times and day groups move on).
+      // Read times (at) are left out of the comparison.
+      const sig = () => { try {
+        const st = Object.fromEntries(Object.entries(this.agentStatus || {}).map(([k, v]) => [k, [v?.ok, v?.error]]));
+        return JSON.stringify([this.ok, this.error, this.errorAt || 0, this.cached, this.sessions, this.deferred, this.seen, this.agentSessions, st, this.windows]);
+      } catch (_) { return ''; } };
+      let shown = sig(), shownTicks = this.ticks;
+      const emitIfChanged = () => {
+        const s = sig();
+        if (s && s === shown && this.ticks === shownTicks && this.paintMinute === Math.floor(Date.now() / 60e3)) return;
+        this.emit(); shown = s; shownTicks = this.ticks;
+      };
       this.loading = (async () => {
         try {
           const started = Date.now();
@@ -718,7 +732,7 @@
           // list now changes once, straight to the fresh one.
           // A first run anywhere (no read state on device or server) waits for the whole list, which it marks read.
           const fromSnap = this.cached;
-          const early = !this.ok && full ? async page => { const [d, r] = await side; if (!merge(readLocal(), merge(this.seen, r))) return; apply(page, d, r); this.emit(); } : null;
+          const early = !this.ok && full ? async page => { const [d, r] = await side; if (!merge(readLocal(), merge(this.seen, r))) return; apply(page, d, r); emitIfChanged(); } : null;
           const got = await fetchSessions(full, '', early);
           const [deferred, remote] = await side;
           apply(got, deferred, remote);
@@ -726,17 +740,17 @@
           // Paint the ordinary list and start routed reads without waiting for saved-result discovery.
           void mergeBackgroundResults(backgroundSessions, () => this.sessions === backgroundSessions).then(() => {
             if (this.sessions !== backgroundSessions) return;
-            writeSnap(this); this.emit();
+            writeSnap(this); emitIfChanged();
           }).catch(() => {});
           if (Date.now() - this.snapAt > SNAP_EVERY) writeSnap(this);
           // Other agents' threads merge in after the main list is on screen; one slow agent never holds Chats.
           // Replacing a snapshot, they get a short head start so main and agents land in the same repaint.
           const agents = this.refreshAgents(deferred);
           if (fromSnap) await Promise.race([agents, new Promise(r => setTimeout(r, AGENT_WAIT))]);
-          this.emit();
+          emitIfChanged();
           await agents;
         } catch (e) { this.error = e.status === 403 ? 'access' : 'offline'; this.errorAt = Date.now(); }
-        finally { this.loading = null; this.emit(); }
+        finally { this.loading = null; emitIfChanged(); }
       })();
       return this.loading;
     },
@@ -1569,9 +1583,9 @@
       applyLocal(s); return s;
     } });
   L.chanReads = channelReads({ req, emit: () => L.emit() });
-  L.chanDaily = channelDaily({ req, emit: () => L.emit() });
-  L.agentInbox = agentInbox({ req, emit: () => L.emit() });
-  L.sentLog = sentLog({ req, emit: () => L.emit() }); // the Sent tab (wizard-ux issue 1778)
+  L.chanDaily = channelDaily({ req, emit: () => L.emit(), ticks: () => L.ticks });
+  L.agentInbox = agentInbox({ req, emit: () => L.emit(), ticks: () => L.ticks });
+  L.sentLog = sentLog({ req, emit: () => L.emit(), ticks: () => L.ticks }); // the Sent tab (wizard-ux issue 1778)
   try { addEventListener('focus', () => { L.chanStore.fresh(); L.chanReads.fresh(); }); document.addEventListener('visibilitychange', () => { if (!document.hidden) { L.chanStore.fresh(); L.chanReads.fresh(); } }); } catch (e) {}
   // The change number moved (wizard-ux issue 2332): the lazy reads of the parts that moved go stale now, and one list
   // read repaints everything in the same burst.

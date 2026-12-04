@@ -15,6 +15,13 @@
       "loadedBy": ["desktop"],
       "note": "Desktop-only lifecycle adapter boundary; no second window state or rendering. Phone adapter unchanged."
     },
+    "core/idle-tick.js": {
+      "loadedBy": [
+        "phone",
+        "desktop"
+      ],
+      "note": "Direct entrypoint import"
+    },
     "core/lookup-pop.js": {
       "loadedBy": [
         "phone",
@@ -1860,6 +1867,7 @@
     "core/home-screen-apps.css",
     "core/home-screen-apps.js",
     "core/home-screen-policy.js",
+    "core/idle-tick.js",
     "core/incognito-chat.js",
     "core/launcher-defaults.js",
     "core/launcher.js",

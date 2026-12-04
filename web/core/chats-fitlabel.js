@@ -15,15 +15,21 @@ window.WizCore.chatsParts.fitlabel = function ({ addFiles, chatVars, picker, W }
   // Empty composers keep the model name in the free bottom-right corner. As soon as there is a draft, the name gets
   // its own strip below the textarea so its 40px tap target can never intercept text selection or editing. The mirror
   // still catches placeholder collisions and scrolling states where the editable area cannot safely share the corner.
-  let mirror = null;
+  let mirror = null, fontsLoaded = 0;
+  // A webfont that finishes loading changes the text's size without changing its font declaration: measure again then.
+  try { document.fonts?.addEventListener?.('loadingdone', () => { fontsLoaded++; }); } catch (_) {}
   function fitLabel(root) {
     const ta = root?.matches?.('textarea') ? root : root?.querySelector('.ch-field textarea');
     const lab = ta?.parentElement?.querySelector('.ch-mlabel');
     if (!ta || !lab) return;
     const lw = lab.offsetWidth; if (!lw || !ta.clientWidth) return;
     const cs = getComputedStyle(ta), padL = parseFloat(cs.paddingLeft) || 0, padR = 14;
-    ta.style.paddingRight = `${padR}px`;
+    if (ta.style.paddingRight !== `${padR}px`) ta.style.paddingRight = `${padR}px`;
     const inner = ta.clientWidth - padL - padR;
+    // Measured already for this text, width and font: reuse the answer instead of rewriting the mirror on every
+    // repaint (wizard-ux issue 2331: two DOM changes per repaint of an unchanged thread).
+    const key = [ta.value, ta.placeholder, inner, lw, cs.font, cs.letterSpacing, cs.lineHeight, ta.scrollHeight > ta.clientHeight + 2, fontsLoaded].join('\u0001');
+    if (ta._fitKey === key && typeof ta._fitRow === 'boolean') { if (ta.style.paddingBottom) ta.style.paddingBottom = ''; ta.parentElement.classList.toggle('lab-row', ta._fitRow); return; }
     if (!mirror) { mirror = document.createElement('div'); mirror.setAttribute('aria-hidden', 'true'); mirror.style.cssText = 'position:fixed;left:-9999px;top:0;visibility:hidden;white-space:pre-wrap;overflow-wrap:break-word;word-break:break-word;pointer-events:none'; document.body.appendChild(mirror); }
     mirror.style.width = `${inner}px`; mirror.style.font = cs.font; mirror.style.letterSpacing = cs.letterSpacing; mirror.style.lineHeight = cs.lineHeight;
     const text = ta.value || ta.placeholder || '';
@@ -38,7 +44,8 @@ window.WizCore.chatsParts.fitlabel = function ({ addFiles, chatVars, picker, W }
     const scrolls = ta.scrollHeight > ta.clientHeight + 2;
     const hasDraft = ta.value.length > 0;
     ta.style.paddingBottom = '';
-    ta.parentElement.classList.toggle('lab-row', hasDraft || lineCount >= 3 || lastEnd > room || scrolls);
+    ta._fitKey = key; ta._fitRow = hasDraft || lineCount >= 3 || lastEnd > room || scrolls;
+    ta.parentElement.classList.toggle('lab-row', ta._fitRow);
   }
   return { fitLabel };
 };

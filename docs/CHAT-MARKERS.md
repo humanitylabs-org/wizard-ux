@@ -77,11 +77,18 @@ normal text and puts one line per ask where the buttons belong:
 - `group`: the ask, 1-60 characters, unique in the reply (it names the ask in the tap line). 1 to 6 buttons, ids
   `[A-Za-z0-9._-]`, labels up to 40 characters; up to 12 groups per reply. Parsed by `WosChat.buttonGroups`
   (core/chat-kit.js), drawn in place by `WosActionCards.replyHtml` (core/action-cards.js); no card, plain buttons.
-- A tap marks the button picked on the tap frame (the group's others dim). Taps a few seconds apart (3 s after the last
-  tap, at most 10 s) go as one ordinary owner message through the thread's own send path (the durable outbox, routed
-  agents, steering a running reply): `Tapped <label> · <group>` lines plus a `[WIZARD_TAPS_V1]` line naming each tap.
-  The thread draws it as a quiet machine line. The picked state is read back from the thread's history, so a reload and
-  every other device show it; a group can be changed until the agent has replied after its tap.
+- The rows of one reply are one form (wizard-ux issue 2334). A tap marks the button picked on the tap frame (the
+  group's others dim); a tap on another button of the same group changes the pick. While another group of that reply
+  is still unanswered nothing is sent: no timer, no Working, and leaving or reloading sends nothing. The unsent picks
+  are kept on that device per thread, like a typed draft, and the reply shows `N of M answered · sends when all are
+  answered, or with your next message`. The tap that answers the last open group (or a one-group reply's only tap)
+  sends every waiting pick at once as ONE ordinary owner message through the thread's own send path (the durable
+  outbox, routed agents, steering a running reply): `Tapped <label> · <group>` lines plus a `[WIZARD_TAPS_V1]` line
+  naming each tap, the final pick per group. A typed message sent in that thread while picks wait carries them in the
+  same message, above the typed words (`WosActionCards.replyTake`). Stop on the thread drops unsent picks.
+  The thread draws the taps as a quiet machine line (typed words beside them as the owner's bubble). Once sent, the
+  picked state is read back from the thread's history, so a reload and every other device show it; a group can be
+  changed until the agent has replied after its tap. Buttons with an `action` (issue 1973) still act on tap.
 - Copy, the Chats list preview and any client that can't draw them: the labels as text (`[Go for it]
   [Drop this]`), so the owner can type one.
-- Tests: `tests/reply-buttons.test.mjs`; browser: `tests/qa-chat-reply-buttons.cjs`.
+- Tests: `tests/reply-buttons.test.mjs`; browser: `tests/qa-chat-reply-buttons.cjs`, `tests/qa-reply-buttons-form.cjs`.

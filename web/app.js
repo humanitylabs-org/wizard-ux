@@ -406,7 +406,7 @@
     device.classList.toggle('orb-lift', h > 0);
   }
   function trackCornerLift(on) {
-    if (!on) { try { liftRO?.disconnect(); liftMO?.disconnect(); } catch (e) {} liftRO = liftMO = liftEl = null; device.classList.remove('orb-lift'); device.style.removeProperty('--comp-h'); return; }
+    if (!on) { try { liftRO?.disconnect(); liftMO?.disconnect(); } catch (e) {} liftRO = liftMO = liftEl = null; device.classList.toggle('orb-lift', false); /* toggle: no attribute write when absent (issue 2331) */ device.style.removeProperty('--comp-h'); return; }
     if (!liftRO && window.ResizeObserver) { liftRO = new ResizeObserver(paintCornerLift); liftMO = new MutationObserver(paintCornerLift); liftMO.observe(track, { childList: true, subtree: true }); }
     paintCornerLift();
   }
@@ -1057,18 +1057,20 @@
   function paintVoiceDestination() {
     const label = V.snap?.conversation?.label;
     const active = ['listen', 'command', 'paused'].includes(V.state) && V.kind !== 'dictation';
-    voiceDestination.hidden = !active || V.state === 'command';
+    // Each value is written only when it changes (wizard-ux issue 2331: the same text again is a DOM change on every repaint).
+    const put = (el, k, v) => { if (el[k] !== v) el[k] = v; }, attr = (el, k, v) => { if (el.getAttribute?.(k) !== v) el.setAttribute(k, v); };
+    put(voiceDestination, 'hidden', !active || V.state === 'command');
     voiceDestination.classList.toggle('app-voice', !!label);
     device.classList.toggle('app-voice-input', active && !!label);
-    voiceDestination.textContent = label ? 'To: ' + label + ' · tap to send'
+    put(voiceDestination, 'textContent', label ? 'To: ' + label + ' · tap to send'
       : V.snap?.general ? 'Talking to ' + snapAgentName(V.snap) + ' · tap to send'
       : V.kind === 'command' ? 'Command · release to run · slide up for ' + window.WizConfig.agent()
-      : V.snap?.appChat ? 'To ' + (APP[V.snap.appChat]?.name || V.snap.appChat) + ' · tap to send' : 'Listening · tap to send'; // an app's chat (issue 2273)
-    if (active) $('#orbWrap').setAttribute('aria-label', voiceDestination.textContent);
-    generalTarget.hidden = V.state !== 'command';
+      : V.snap?.appChat ? 'To ' + (APP[V.snap.appChat]?.name || V.snap.appChat) + ' · tap to send' : 'Listening · tap to send'); // an app's chat (issue 2273)
+    if (active) attr($('#orbWrap'), 'aria-label', voiceDestination.textContent);
+    put(generalTarget, 'hidden', V.state !== 'command');
     generalTarget.classList.toggle('hold-target', V.state === 'command');
-    generalTarget.textContent = V.state === 'command' ? '↑ ' + window.WizConfig.agent() + ' · release to keep talking' : 'Record for ' + window.WizConfig.agent();
-    generalTarget.setAttribute('aria-label', generalTarget.textContent);
+    put(generalTarget, 'textContent', V.state === 'command' ? '↑ ' + window.WizConfig.agent() + ' · release to keep talking' : 'Record for ' + window.WizConfig.agent());
+    attr(generalTarget, 'aria-label', generalTarget.textContent);
   }
   paintVoiceDestination();
   window.addEventListener('wizard:config', paintVoiceDestination);

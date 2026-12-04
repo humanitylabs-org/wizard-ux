@@ -39,11 +39,13 @@ window.WizCore.appParts.home = function ({ $, DOWL, gearBtn, live, LIVE, MON, re
       ${window.WosResources?.home() || ''}`}
     </div>`;
   }
-  setInterval(() => {
+  // The clock on the shell's shared 1 s tick, visible only (wizard-ux issue 2331): coming back shows the time at once.
+  (window.WizCore?.tick?.every || ((ms, fn) => setInterval(fn, ms)))(5000, () => {
     const now = new Date(), t = $('#homeTime'), c = $('#clock');
     const hm = window.WizConfig.hm();
-    if (t) t.textContent = hm; if (c) c.textContent = hm;
-  }, 5000);
+    // Only a new minute is written: the same text again is still a DOM change every 5 s (issue 2331).
+    if (t && t.textContent !== hm) t.textContent = hm; if (c && c.textContent !== hm) c.textContent = hm;
+  });
   window.addEventListener('wizard:notifications', () => { renderMoons(); refreshHome(); });
   window.addEventListener('wos:home-cards', () => refreshHome(true));
   return { renderHome, bindLate: v => { if ('renderMoons' in v) renderMoons = v.renderMoons; } };

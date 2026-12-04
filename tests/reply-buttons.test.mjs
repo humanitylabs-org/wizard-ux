@@ -1,6 +1,7 @@
 // Tap-to-answer buttons inside agent replies (wizard-ux issue 1889, on for everyone; switch wizard/reply-buttons removed). The agent writes
 // [WIZARD_BUTTONS_V1]{"group","buttons":[{"id","label"}]}[/WIZARD_BUTTONS_V1] lines; the reply draws each group where
-// it sits; taps go back as ONE owner message (at once when no other group of the reply is open, issue 2149) carrying [WIZARD_TAPS_V1]{"taps":[...]}; the picked
+// it sits; taps go back as ONE owner message (at once when no other group of the reply is open, issue 2149; the rows of one
+// reply are one form, issue 2334: a tap only selects until every group is answered or a typed message takes them) carrying [WIZARD_TAPS_V1]{"taps":[...]}; the picked
 // state is read back from the thread's own history. Runs the real chat-kit.js, action-cards.js and live.js normalizer.
 import { modelContext } from './fixtures/chats-list-model.mjs';
 import { test } from 'node:test';
@@ -15,12 +16,14 @@ const GROUP = (group, ...labels) => `[WIZARD_BUTTONS_V1]${JSON.stringify({ group
 const REPLY = `Two things today.\n\n**Ship desks?** I tested both layouts.\n${GROUP('Ship desks', 'Go for it', 'Drop this')}\n\n**Morning**\n1. Workout\n${GROUP('Workout', 'Done')}\n\nThat's all.`;
 const rows = (content, extra = []) => [{ role: 'user', timestamp: 1, content: 'What is up today?' }, { id: 41, role: 'assistant', timestamp: 2, content }, ...extra];
 
-function world() {
+// This device's storage, shared between two worlds to stand for a reload.
+const storage = (m = new Map()) => ({ getItem: k => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k), _m: m });
+function world(localStorage = storage()) {
   const docEl = { dataset: { tweaks: '' } }; // no switch on the page: the buttons are on for everyone
   const ctx = { URL, Intl, Date, JSON, Promise, Map, Set, navigator: {}, setTimeout, clearTimeout, CSS: { escape: s => String(s) },
     location: { origin: 'https://box.example', href: 'https://box.example/wizard-os-home/' },
     document: { documentElement: docEl, activeElement: null, visibilityState: 'visible', addEventListener() {}, querySelector() { return null; }, querySelectorAll: () => [] },
-    addEventListener() {} };
+    addEventListener() {}, localStorage };
   ctx.window = ctx; modelContext(ctx);
   vm.createContext(ctx);
   vm.runInContext(read('web/core/chat-kit.js'), ctx);
@@ -89,18 +92,20 @@ test('switch on: each group is drawn where it sits, plain buttons, nothing picke
   assert.match(html, /<button type="button" class="ch-rb-btn" data-rb="go-for-it" aria-pressed="false">Go for it<\/button>/);
 });
 
-test('taps: with another group open a tap waits and shows on its way; the last open group sends both at once as ONE message', async () => {
+test('taps: with another group open a tap only selects (no hold, nothing on its way); the last open group sends both at once as ONE message', async () => {
   const { KIT, AC, ctx: win } = world(), sent = [], painted = [], holds = liveHolds(win);
   let land; const saved = new Promise(r => { land = r; });
   const ctx = { sid: 's1', send: async text => { sent.push(text); await saved; return { id: 'ob1' }; }, repaint: () => painted.push(1) };
   const tap = onScreen('41', ['Ship desks', 'Workout']);
   const [tn] = KIT.parseRows(rows(REPLY));
   assert.equal(AC.replyTap(tap('Ship desks', 'go-for-it', 'Go for it'), ctx), true);
-  assert.equal(sent.length, 0, 'Workout is still open: the tap waits for it');
+  assert.equal(sent.length, 0, 'Workout is still open: the tap only selects');
   assert.equal(painted.length, 1, 'the tap repaints on its own frame');
-  assert.deepEqual(holds, [['hold', 's1']], 'the thread is held under Working from the tap');
-  assert.match(AC.replyWaitHtml('s1', []), /class="msg u pending queued ch-taps-pending"[^>]*><div class="ch-renamed ch-taps" data-rb-taps><span class="ch-rb-tap">Tapped Go for it · Ship desks<\/span><\/div><div class="pmeta"><span class="pst">Sending…<\/span>/, 'the Tapped line shows as pending at once');
-  assert.match(AC.replyHtml(tn.a.btext, tn.a.buttons, md, AC.replyPicks([tn], 's1')), /class="ch-rb-btn on" data-rb="go-for-it" aria-pressed="true" aria-busy="true">✓ Go for it/, 'busy while on its way');
+  assert.deepEqual(holds, [], 'nothing sent, so the thread is not held under Working (issue 2334)');
+  assert.equal(AC.replyWaitHtml('s1', []), '', 'no "Sending…" line: nothing is on its way');
+  const waiting = AC.replyHtml(tn.a.btext, tn.a.buttons, md, AC.replyPicks([tn], 's1'));
+  assert.match(waiting, /class="ch-rb-btn on" data-rb="go-for-it" aria-pressed="true">✓ Go for it/, 'picked, not busy');
+  assert.match(waiting, /<p class="ch-rb-wait" role="status"[^>]*>1 of 2 answered · sends when all are answered, or with your next message<\/p>/, 'the reply says why nothing went yet');
   assert.equal(AC.replyTap(tap('Workout', 'done', 'Done'), ctx), true);
   assert.equal(sent.length, 1, 'the last open group answered: sent on the tap, no wait');
   assert.equal(painted.length, 2);
@@ -114,9 +119,10 @@ test('taps: with another group open a tap waits and shows on its way; the last o
   const now = AC.replyHtml(tn.a.btext, tn.a.buttons, md, AC.replyPicks([tn], 's1'));
   assert.match(now, /class="ch-rb-btn dim" data-rb="drop-this" aria-pressed="false">Drop this/);
   assert.match(now, /class="ch-rb-btn on" data-rb="done" aria-pressed="true" aria-busy="true">✓ Done/);
+  assert.doesNotMatch(now, /ch-rb-wait/, 'all answered: no waiting note');
   land(); await new Promise(r => setTimeout(r, 0));
   assert.equal(AC.replyWaitHtml('s1', []), '', 'saved: nothing left waiting');
-  assert.deepEqual(holds, [['hold', 's1'], ['release', 's1']], 'the tap hold gives way to the send');
+  assert.deepEqual(holds, [], 'sendChat holds the thread itself');
   assert.match(AC.replyHtml(tn.a.btext, tn.a.buttons, md, AC.replyPicks([tn], 's1')), /class="ch-rb-btn on" data-rb="done" aria-pressed="true">✓ Done/, 'no longer busy');
   await AC.replyFlush('s1'); assert.equal(sent.length, 1, 'two taps, one turn');
 });
@@ -136,17 +142,50 @@ test('taps: a reply with one group (or none left open) sends on the tap itself',
   assert.equal(sent.length, 2, 'the other group was already picked: sent at once');
 });
 
-test('taps: changing a group inside the window keeps only the last pick; the batch sends by itself about 1 s later', async () => {
-  const { KIT, AC } = world(), sent = [];
+test('taps (issue 2334): no timer; a changed pick sends nothing, a reload keeps the waiting picks, the last group sends the final picks', async () => {
+  const store = storage(), A = world(store), sent = [];
   const ctx = { sid: 's2', send: async text => { sent.push(text); return { id: 'ob' }; } };
-  const tap = onScreen('41', ['Ship desks', 'Workout']);
-  AC.replyTap(tap('Ship desks', 'go-for-it', 'Go for it'), ctx);
-  AC.replyTap(tap('Ship desks', 'drop-this', 'Drop this'), ctx);
-  await new Promise(r => setTimeout(r, 600));
-  assert.equal(sent.length, 0, 'still inside the short window');
-  await new Promise(r => setTimeout(r, 700));
-  assert.equal(sent.length, 1);
-  assert.deepEqual(clone(KIT.tapsOf(sent[0]).taps).map(t => t.button), ['drop-this']);
+  const three = ['Ship desks', 'Workout', 'Lunch'];
+  let tap = onScreen('41', three);
+  A.AC.replyTap(tap('Ship desks', 'go-for-it', 'Go for it'), ctx);
+  A.AC.replyTap(tap('Ship desks', 'drop-this', 'Drop this'), ctx);
+  await new Promise(r => setTimeout(r, 1500));
+  assert.equal(sent.length, 0, 'well past the old 1 s window: still nothing sent');
+  A.AC.replyTap(tap('Workout', 'done', 'Done'), ctx);
+  assert.equal(sent.length, 0, 'two of three: nothing sent');
+  // Reload: a fresh shell on the same device storage shows both picks, still unsent.
+  const B = world(store);
+  const [tn] = B.KIT.parseRows(rows(REPLY));
+  const html = B.AC.replyHtml(tn.a.btext, tn.a.buttons, md, B.AC.replyPicks([tn], 's2'));
+  assert.match(html, /data-rb="drop-this" aria-pressed="true">✓ Drop this/, 'the changed pick survives the reload');
+  assert.match(html, /data-rb="done" aria-pressed="true">✓ Done/);
+  assert.equal(B.AC.replyWaitHtml('s2', []), '', 'still not on its way');
+  tap = onScreen('41', three); tap.picked('Ship desks'); tap.picked('Workout'); // drawn picked from the waiting picks
+  B.AC.replyTap(tap('Lunch', 'soup', 'Soup'), ctx);
+  assert.equal(sent.length, 1, 'the third pick sends at once');
+  assert.deepEqual(clone(B.KIT.tapsOf(sent[0]).taps).map(t => `${t.group}=${t.button}`), ['Ship desks=drop-this', 'Workout=done', 'Lunch=soup'], 'one message, the final pick per group');
+  assert.equal(store._m.size, 0, 'nothing left waiting in storage');
+});
+
+test('typed (issue 2334): a typed send takes the waiting picks above its words; a failed save puts them back as waiting', () => {
+  const { KIT, AC } = world(), sent = [];
+  const ctx = { sid: 's3', send: async text => { sent.push(text); return { id: 'ob' }; } };
+  assert.equal(AC.replyTake('s3'), null, 'nothing waiting');
+  AC.replyTap(onScreen('41', ['Ship desks', 'Workout'])('Ship desks', 'go-for-it', 'Go for it'), ctx);
+  let p = AC.replyTake('s3');
+  assert.match(p.text, /^Tapped Go for it · Ship desks\n\[WIZARD_TAPS_V1\].*\[\/WIZARD_TAPS_V1\]$/);
+  assert.equal(AC.replyTake('s3'), null, 'taken once');
+  assert.match(AC.replyWaitHtml('s3', []), /Tapped Go for it · Ship desks/, 'on its way while the outbox saves it');
+  p.settle(false);
+  assert.equal(AC.replyWaitHtml('s3', []), '', 'not saved: back to waiting, not on its way');
+  p = AC.replyTake('s3'); assert.ok(p, 'back as waiting');
+  const msg = `${p.text}\n\nAlso book the dentist`;
+  p.settle(true);
+  assert.equal(AC.replyTake('s3'), null);
+  assert.deepEqual(clone(KIT.tapsOf(msg).taps).map(t => t.button), ['go-for-it']);
+  assert.equal(KIT.tapWords(msg), 'Also book the dentist', 'the words beside the taps');
+  assert.equal(KIT.tapWords(sent[0] || 'Tapped Done · Workout\n[WIZARD_TAPS_V1]{"taps":[]}[/WIZARD_TAPS_V1]'), '', 'a taps-only message has no words');
+  assert.equal(sent.length, 0, 'never sent on its own');
 });
 
 test('taps: Stop on the thread (live.js cancelSend) drops taps still waiting; they never go and the pick comes back off', async () => {
@@ -241,6 +280,27 @@ const rewriteRows = (reporter, extra = [], gap = 120) => [{ role: 'user', timest
   { id: 4449732, role: 'assistant', timestamp: 2, content: `Original report.\n${BAR}` }, ...(reporter ? [reporter] : []),
   { id: 4449734, role: 'assistant', timestamp: 2 + gap, content: `Rewritten report.\n${BAR}` }, ...extra];
 const drawn = (AC, tn, picks = new Map()) => AC.replyHtml(tn.a.btext, tn.a.buttons, md, picks);
+test('parity (issue 2334): main and routed threads hold a pick while another group is open, send all on the last one, and a typed send takes them', () => {
+  const msgs = new Set(), typed = new Set(), notes = new Set();
+  for (const [kind, [sid, agent]] of Object.entries(ROUTES)) {
+    const { KIT, AC } = world(), sent = [];
+    const ctx = { sid, send: async t => { sent.push(t); return {}; } };
+    const [tn] = KIT.parseRows(rows(REPLY).map(r => ({ ...r, session_id: sid, ...(agent ? { agent } : {}) })));
+    const tap = onScreen('41', ['Ship desks', 'Workout']);
+    AC.replyTap(tap('Ship desks', 'go-for-it', 'Go for it'), ctx);
+    assert.equal(sent.length, 0, `${kind}: one of two picked, nothing sent`);
+    notes.add(/<p class="ch-rb-wait"[^>]*>([^<]*)</.exec(AC.replyHtml(tn.a.btext, tn.a.buttons, md, AC.replyPicks([tn], sid)))?.[1]);
+    const p = AC.replyTake(sid); typed.add(JSON.stringify(KIT.tapsOf(p.text).taps.map(({ thread, ...t }) => t))); p.settle(false);
+    AC.replyTap(tap('Workout', 'done', 'Done'), ctx);
+    assert.equal(sent.length, 1, `${kind}: the last group sends`);
+    assert.equal(KIT.tapsOf(sent[0]).taps.every(t => t.thread === sid), true, kind);
+    msgs.add(JSON.stringify(KIT.tapsOf(sent[0]).taps.map(({ thread, ...t }) => t)));
+  }
+  assert.deepEqual([...notes], ['1 of 2 answered · sends when all are answered, or with your next message'], 'the same note for every runtime kind');
+  assert.equal(typed.size, 1, 'a typed send takes the same picks for every runtime kind');
+  assert.equal(msgs.size, 1, 'the same form message for every runtime kind');
+});
+
 test('reporter rewrite: one text and one set of buttons, from the rewrite, whatever shape the reporter row has', () => {
   const { KIT, AC } = world();
   // No reporter row at all (a history that drops it): only the same-name guard can tell, within one turn.

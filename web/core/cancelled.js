@@ -218,7 +218,7 @@
   }
 
   addEventListener('beforeunload', e => { if (sessionWeb.size) { e.preventDefault(); e.returnValue = ''; } });
-  setInterval(() => { for (const id of sessionWeb.keys()) retrySave(id, true); }, 5000);
+  (window.WizCore?.tick?.every || ((ms, fn) => setInterval(fn, ms)))(5000, () => { for (const id of sessionWeb.keys()) retrySave(id, true); }, { hidden: true }); // shared tick (issue 2331)
   window.WosOutbox?.onChange(repaint);
   loadWeb().then(repaint).catch(() => {});
   window.WosCancelled = { KEEP_FROM_MS, keepWeb, retainWeb: (blob, ms, text = '') => keepWeb(blob, ms, true, text), html, act, repaint, list: all, deleteAll, transcribe, retrySave, _texts: texts };

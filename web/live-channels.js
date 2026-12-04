@@ -248,7 +248,11 @@ window.WizCore.liveParts.channels = function () {
    * the day (racing sends get the same one), so the box alone decides where the day starts. state(id) is the days this
    * device knows (kept on the device, so an offline reload still opens Daily) and reads again every `every`. */
   const CHANNEL_DAILY_CACHE = 'wos.chats.daily.v1';
-  function channelDaily({ req, emit, now = () => Date.now(), storage = null, every = 60e3, keepMax = 60 } = {}) {
+  function channelDaily({ req, emit, ticks = () => 0, now = () => Date.now(), storage = null, every = 60e3, keepMax = 60 } = {}) {
+    // A poll that read what the store already holds emits nothing (wizard-ux issue 2331: every 15-30 s these reads
+    // repainted the whole shell and woke the orb). True when the store's own fields moved during the read, or anything
+    // else repainted meanwhile (ticks: the live list's emit count), so a repaint is never skipped for a change.
+    const quietRead = (fields, ticks) => { const sig = () => { try { return JSON.stringify(fields()); } catch (_) { return null; } }, was = sig(), t = ticks(); return () => { const now = sig(); return was === null || now === null || now !== was || ticks() !== t; }; };
     const span = ms => (globalThis.WosPoll?.changes?.live?.() ? Math.max(ms, 300e3) : ms); // wizard-ux issue 2332
     const ID = /^[a-z0-9-]{1,48}$/, DAYRX = /^\d{4}-\d{2}-\d{2}$/, SID = /^[A-Za-z0-9_.:-]{1,200}$/;
     const str = (v, n) => typeof v === 'string' ? v.slice(0, n) : '';
@@ -288,10 +292,11 @@ window.WizCore.liveParts.channels = function () {
       if (!ID.test(id)) return Promise.resolve(null);
       const s = entry(id); if (s.busy) return s.busy;
       s.at = now();
+      const changed = quietRead(() => [s.days, s.today, s.next, s.end, s.ok, s.gone], ticks);
       s.busy = (async () => {
         try { const j = await (await req(`/wizard/v1/channels/${encodeURIComponent(id)}/days`, { cache: 'no-store' })).json(); merge(s, j || {}, false); s.ok = true; s.gone = false; save(); }
         catch (e) { if (e?.status === 404) { s.gone = true; s.days = []; s.today = null; s.next = null; save(); } }
-        finally { s.busy = null; tell(); }
+        finally { s.busy = null; if (changed()) tell(); }
         return s;
       })();
       return s.busy;
@@ -339,7 +344,11 @@ window.WizCore.liveParts.channels = function () {
    * GET /wizard/v1/agent-inbox?state=running,stale answers; reading state() keeps it fresh every `every`. A 404 (a box with
    * WIZARD_AGENT_INBOX=0, or an older box) is an empty list, asked again after `every`. Chats reads it for the Running
    * view. */
-  function agentInbox({ req, emit, now = () => Date.now(), every = 30e3 } = {}) {
+  function agentInbox({ req, emit, ticks = () => 0, now = () => Date.now(), every = 30e3 } = {}) {
+    // A poll that read what the store already holds emits nothing (wizard-ux issue 2331: every 15-30 s these reads
+    // repainted the whole shell and woke the orb). True when the store's own fields moved during the read, or anything
+    // else repainted meanwhile (ticks: the live list's emit count), so a repaint is never skipped for a change.
+    const quietRead = (fields, ticks) => { const sig = () => { try { return JSON.stringify(fields()); } catch (_) { return null; } }, was = sig(), t = ticks(); return () => { const now = sig(); return was === null || now === null || now !== was || ticks() !== t; }; };
     const span = ms => (globalThis.WosPoll?.changes?.live?.() ? Math.max(ms, 300e3) : ms); // wizard-ux issue 2332
     const SID = /^[A-Za-z0-9_.:-]{1,200}$/, RID = /^inbox_[a-f0-9]{24}$/, AID = /^[a-z][a-z0-9-]{0,40}$/;
     const str = (v, n) => typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, n) : '';
@@ -353,6 +362,7 @@ window.WizCore.liveParts.channels = function () {
     function read() {
       if (s.busy) return s.busy;
       s.at = now();
+      const changed = quietRead(() => [s.records, [...s.stay], s.privateDefault, s.ok, s.gone], ticks);
       s.busy = (async () => {
         try {
           const j = await (await req('/wizard/v1/agent-inbox?state=running,stale&limit=200', { cache: 'no-store' })).json();
@@ -362,7 +372,7 @@ window.WizCore.liveParts.channels = function () {
           s.privateDefault = typeof j?.private_default === 'string' && AID.test(j.private_default) && j.private_default !== 'hermes' ? j.private_default : '';
           s.ok = true; s.gone = false;
         } catch (e) { if (e?.status === 404) { s.records = []; s.stay = new Set(); s.privateDefault = ''; s.ok = true; s.gone = true; } }
-        finally { s.busy = null; tell(); }
+        finally { s.busy = null; if (changed()) tell(); }
         return s;
       })();
       return s.busy;
@@ -439,13 +449,14 @@ window.WizCore.liveParts.channels = function () {
     function readAlerts() {
       if (al.busy) return al.busy;
       al.at = now();
+      const changed = quietRead(() => [al.records, al.ok, al.gone], ticks);
       al.busy = (async () => {
         try {
           const j = await (await req('/wizard/v1/agent-inbox?kind=alert&state=new,surfaced&limit=50', { cache: 'no-store' })).json();
           al.records = (Array.isArray(j?.records) ? j.records : []).map(alertRec).filter(r => r && r.kind === 'alert').sort((a, b) => b.updatedAt - a.updatedAt || (a.id < b.id ? -1 : 1));
           al.ok = true; al.gone = false;
         } catch (e) { if (e?.status === 404) { al.records = []; al.ok = true; al.gone = true; } }
-        finally { al.busy = null; tell(); }
+        finally { al.busy = null; if (changed()) tell(); }
         return al;
       })();
       return al.busy;
@@ -463,13 +474,14 @@ window.WizCore.liveParts.channels = function () {
     function readNeeds() {
       if (nd.busy) return nd.busy;
       nd.at = now();
+      const changed = quietRead(() => [nd.records, nd.ok, nd.gone], ticks);
       nd.busy = (async () => {
         try {
           const j = await (await req('/wizard/v1/agent-inbox?state=new&kind=needs_you&limit=50', { cache: 'no-store' })).json();
           nd.records = (Array.isArray(j?.records) ? j.records : []).map(alertRec).filter(r => r && r.kind === 'needs_you' && r.thread && (!r.state || r.state === 'new')).sort((a, b) => b.updatedAt - a.updatedAt || (a.id < b.id ? -1 : 1));
           nd.ok = true; nd.gone = false;
         } catch (e) { if (e?.status === 404) { nd.records = []; nd.ok = true; nd.gone = true; } }
-        finally { nd.busy = null; tell(); }
+        finally { nd.busy = null; if (changed()) tell(); }
         return nd;
       })();
       return nd.busy;
@@ -524,7 +536,11 @@ window.WizCore.liveParts.channels = function () {
    * GET /wizard/v1/sent every `every` while something asks for it; a 404 (WIZARD_AGENT_INBOX=0 on the box, or an older box) is an
    * empty log with `gone`. correct(id, should_reply) posts the owner's correction and puts the row the box answers with
    * in place, so the row changes on that frame. Chats reads it for the Sent tab. */
-  function sentLog({ req, emit, now = () => Date.now(), every = 15e3 } = {}) {
+  function sentLog({ req, emit, ticks = () => 0, now = () => Date.now(), every = 15e3 } = {}) {
+    // A poll that read what the store already holds emits nothing (wizard-ux issue 2331: every 15-30 s these reads
+    // repainted the whole shell and woke the orb). True when the store's own fields moved during the read, or anything
+    // else repainted meanwhile (ticks: the live list's emit count), so a repaint is never skipped for a change.
+    const quietRead = (fields, ticks) => { const sig = () => { try { return JSON.stringify(fields()); } catch (_) { return null; } }, was = sig(), t = ticks(); return () => { const now = sig(); return was === null || now === null || now !== was || ticks() !== t; }; };
     const span = ms => (globalThis.WosPoll?.changes?.live?.() ? Math.max(ms, 300e3) : ms); // wizard-ux issue 2332
     const ID = /^sent_[a-f0-9]{24}$/, SID = /^[A-Za-z0-9_.:-]{1,200}$/, RID = /^inbox_[a-f0-9]{24}$/;
     const ROUTES = new Set(['dump', 'agent', 'command', 'reminder', 'thread']), BY = new Set(['owner_words', 'model', 'correction', 'fallback']);
@@ -566,6 +582,7 @@ window.WizCore.liveParts.channels = function () {
       if (s.busy) return s.busy;
       s.at = now();
       const started = s.at;
+      const changed = quietRead(() => [s.rows, s.next, s.deep, s.typed, s.ahead, s.ok, s.gone], ticks);
       s.busy = (async () => {
         try {
           const j = await (await req('/wizard/v1/sent?limit=100', { cache: 'no-store' })).json();
@@ -580,7 +597,7 @@ window.WizCore.liveParts.channels = function () {
           s.typed = typedOf(j?.typed_routing);
           s.ok = true; s.gone = false;
         } catch (e) { if (e?.status === 404) { s.rows = []; s.next = null; s.deep = false; s.ok = true; s.gone = true; s.typed = null; s.ahead = null; } }
-        finally { s.busy = null; tell(); }
+        finally { s.busy = null; if (changed()) tell(); }
         return s;
       })();
       return s.busy;

@@ -105,7 +105,9 @@ window.WizCore.skinHostParts.host = function ({ backClaims, BOOT_GUESS_MS, bootG
       // A package view is mounted and the markup is the same as last time: leave the DOM alone, so the view is not
       // detached and re-attached (which restarts its motion and looks like a reload). When only the live resource
       // readings changed, update just that block in place.
-      if (el.querySelector?.(sel)?.childNodes?.length && homeHtml.has(el)) {
+      // Also without a mount (wizard-ux issue 2331): the same markup writes nothing, and a change only in the live
+      // readings (resources, clock) patches just those, instead of rebuilding Home on every live repaint.
+      if (homeHtml.has(el) && (el.querySelector?.(sel)?.childNodes?.length || el.firstElementChild)) {
         const prev = homeHtml.get(el);
         if (prev === html) { if (layers().some(l => l.on.home.size)) emit('home', Object.freeze({})); return; }
         const LIVE = ['[data-home-resources]', '.home-time', '.home-date', '.constellation'];
@@ -113,7 +115,9 @@ window.WizCore.skinHostParts.host = function ({ backClaims, BOOT_GUESS_MS, bootG
           t.innerHTML = h; const inner = LIVE.map(q => { const r = t.content.querySelector(q), v = r ? r.innerHTML : null; if (r) r.innerHTML = ''; return v; }); return [t.innerHTML, inner]; };
         const a = parts(prev), b = parts(html), live = LIVE.map(q => el.querySelector(q));
         if (a && b && a[0] === b[0] && b[1].every((v, i) => (v == null) === !live[i])) {
-          b[1].forEach((v, i) => { if (live[i] && live[i].innerHTML !== v) live[i].innerHTML = v; }); homeHtml.set(el, html);
+          // The resources block paints itself (core/resources.js paint(), its own readings and "30s ago"); a Home repaint
+          // copying its own older text over it was a DOM change on every live repaint (wizard-ux issue 2331).
+          b[1].forEach((v, i) => { if (live[i] && live[i].innerHTML !== v && !(i === 0 && window.WosResources)) live[i].innerHTML = v; }); homeHtml.set(el, html);
           if (layers().some(l => l.on.home.size)) emit('home', Object.freeze({}));
           return;
         }
