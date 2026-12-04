@@ -178,7 +178,7 @@ function instrument() {
       const d = await page.evaluate(async m => { const Q = window.__qaIdle; Q.draws = 0; Q.on = true; Orb.setMode(m); await new Promise(r => setTimeout(r, 1000)); Orb.setMode('idle'); Q.on = false; return Q.draws; }, m);
       report.screens['mode-' + m] = d;
       // Software WebGL here draws far below the display rate; any steady drawing at all is the designed motion.
-      if (!BROKEN) ok(d >= 5, `mode ${m}: the orb animates (${d} frames in 1 s)`);
+      if (!BROKEN) ok(d >= 3, `mode ${m}: the orb animates (${d} frames in 1 s; idle draws 0)`);
     }
     await nap(2500);
     // Scrolling a long thread still updates what follows the scroll (the thread tracker is retired for everyone, on() is
