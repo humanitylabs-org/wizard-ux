@@ -154,6 +154,33 @@ async function drag(p, x, y, dx, dy, { hold = 0, steps = 8 } = {}) {
   await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await c.detach();
 }
+// Issue 2372, also as QA_STAGE=search (no assertions, for a parent build's picture): Search with its own bar along the
+// bottom, opened from its home-screen icon.
+async function searchBar(b, skin, extra, r, strict) {
+  // 7. Search with its own bar along the bottom (issue 2372): the app keeps the whole screen, the orb floats above the
+  // bar, and every part of the bar (the field and its Go button) still takes a tap.
+  const ctx3 = await context(b, { skin, entry: { writes: [], routes: [], created: [], runs: [], rows: [], routed: {} }, extra });
+  const s3 = await ctx3.newPage(), errs3 = []; s3.on('pageerror', e => errs3.push(String(e)));
+  await s3.goto(`${ORIGIN}${PREFIX}index.html?app-session=${SEARCH.id}`, { waitUntil: 'commit' });
+  await s3.locator('#singleApp iframe.appframe').first().waitFor({ timeout: 30000 });
+  await s3.waitForSelector('#singleApp > .wapp-orb', { timeout: 15000 });
+  await nap(2500);
+  r.search = await s3.evaluate(() => {
+    const f = document.querySelector('#singleApp > iframe'), fr = f.getBoundingClientRect(), o = document.querySelector('#singleApp > .wapp-orb').getBoundingClientRect();
+    const doc = f.contentDocument, bar = doc.getElementById('bar').getBoundingClientRect();
+    // Every control in the bar: what a finger on its centre and on its right end lands on in the page.
+    const hits = ['q', 'go'].flatMap(id => { const c = doc.getElementById(id).getBoundingClientRect();
+      return [[c.left + c.width / 2, c.top + c.height / 2], [c.right - 4, c.top + c.height / 2]].map(([x, y]) => ({ id, top: document.elementFromPoint(fr.left + x, fr.top + y) === f, own: doc.elementFromPoint(x, y)?.id })); });
+    return { frameBottom: Math.round(fr.bottom), h: innerHeight, orbBottom: Math.round(o.bottom), barTop: Math.round(fr.top + bar.top), hits };
+  });
+  await shot(s3, `${skin}-10-search`);
+  if (strict) assert.ok(r.search.frameBottom >= r.search.h - 1, `${skin}: Search runs the full height ${JSON.stringify(r.search)}`);
+  if (strict) assert.ok(r.search.orbBottom <= r.search.barTop, `${skin}: the orb floats above Search's own bar ${JSON.stringify(r.search)}`);
+  if (strict) assert.ok(r.search.hits.every(h => h.top && h.own === h.id), `${skin}: every control in Search's bar takes a tap ${JSON.stringify(r.search.hits)}`);
+  if (strict) assert.deepEqual(errs3, [], `${skin}: Search, no page errors`);
+  await ctx3.close();
+  return r.search;
+}
 async function full(b) {
   const report = {};
   for (const skin of (process.env.QA_SKINS || 'nebula,grove').split(',')) {
@@ -338,28 +365,7 @@ async function full(b) {
     await shot(q, `${skin}-9-standalone-sent`);
     assert.deepEqual(errs, [], `${skin}: standalone, no page errors`);
     await ctx2.close();
-    // 7. Search with its own bar along the bottom (issue 2372): the app keeps the whole screen, the orb floats above the
-    // bar, and every part of the bar (the field and its Go button) still takes a tap.
-    const ctx3 = await context(b, { skin, entry: { writes: [], routes: [], created: [], runs: [], rows: [], routed: {} }, extra });
-    const s3 = await ctx3.newPage(), errs3 = []; s3.on('pageerror', e => errs3.push(String(e)));
-    await s3.goto(`${ORIGIN}${PREFIX}index.html?app-session=${SEARCH.id}`, { waitUntil: 'commit' });
-    await s3.locator('#singleApp iframe.appframe').first().waitFor({ timeout: 30000 });
-    await s3.waitForSelector('#singleApp > .wapp-orb', { timeout: 15000 });
-    await nap(2500);
-    r.search = await s3.evaluate(() => {
-      const f = document.querySelector('#singleApp > iframe'), fr = f.getBoundingClientRect(), o = document.querySelector('#singleApp > .wapp-orb').getBoundingClientRect();
-      const doc = f.contentDocument, bar = doc.getElementById('bar').getBoundingClientRect();
-      // Every control in the bar: what a finger on its centre and on its right end lands on in the page.
-      const hits = ['q', 'go'].flatMap(id => { const c = doc.getElementById(id).getBoundingClientRect();
-        return [[c.left + c.width / 2, c.top + c.height / 2], [c.right - 4, c.top + c.height / 2]].map(([x, y]) => ({ id, top: document.elementFromPoint(fr.left + x, fr.top + y) === f, own: doc.elementFromPoint(x, y)?.id })); });
-      return { frameBottom: Math.round(fr.bottom), h: innerHeight, orbBottom: Math.round(o.bottom), barTop: Math.round(fr.top + bar.top), hits };
-    });
-    await shot(s3, `${skin}-10-search`);
-    assert.ok(r.search.frameBottom >= r.search.h - 1, `${skin}: Search runs the full height ${JSON.stringify(r.search)}`);
-    assert.ok(r.search.orbBottom <= r.search.barTop, `${skin}: the orb floats above Search's own bar ${JSON.stringify(r.search)}`);
-    assert.ok(r.search.hits.every(h => h.top && h.own === h.id), `${skin}: every control in Search's bar takes a tap ${JSON.stringify(r.search.hits)}`);
-    assert.deepEqual(errs3, [], `${skin}: Search, no page errors`);
-    await ctx3.close();
+    await searchBar(b, skin, extra, r, true);
   }
   console.log(JSON.stringify(report, null, 1));
   console.log('ok: orb in every app (issue 2273)');
@@ -369,6 +375,7 @@ async function full(b) {
   const b = await chromium.launch({ headless: true, args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
   try {
     if (STAGE === 'baseline') return await baseline(b);
+    if (STAGE === 'search') { for (const skin of (process.env.QA_SKINS || 'nebula').split(',')) console.log(JSON.stringify(await searchBar(b, skin, [], {}, false))); return; }
     await full(b);
   } finally { await b.close(); }
 })().catch(e => { console.error(e); process.exit(1); });
