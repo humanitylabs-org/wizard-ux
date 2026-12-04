@@ -168,6 +168,11 @@ async function boot(browser, skin, entry) {
         for (const c of S.on.cards) { A.equal(c.open, 'Open', c.id + ': Open'); A.ok(c.time, c.id + ': a time'); A.ok(c.title, c.id + ': a title'); A.ok(c.radius >= 16, c.id + ': rounded'); A.ok(c.box.left >= 8 && c.box.right <= VW - 8, c.id + ': inside the screen'); }
         A.ok(S.on.pbar && S.on.pbar.hit, 'the Inbox / Sent / Archived bar is on screen and not covered ' + JSON.stringify(S.on.pbar));
         A.ok(S.on.plus && S.on.plus.hit, 'the new-chat + is on screen and not covered ' + JSON.stringify(S.on.plus));
+        // Scrolled to the end, the last card clears the bar (nothing is left under it).
+        await page.evaluate(() => { const s = [...document.querySelectorAll('.ch-list > .ch-scroll')].find(n => n.getClientRects().length); if (s) s.scrollTop = s.scrollHeight; }); await nap(500);
+        S.end = await view(); await shot('2b-on-end');
+        const last = S.end.cards.at(-1); A.ok(last && S.end.pbar && last.box.bottom <= S.end.pbar.box.top + 2, 'the last card scrolls clear of the bottom bar ' + JSON.stringify({ last: last?.box, bar: S.end.pbar?.box }));
+        await page.evaluate(() => { const s = [...document.querySelectorAll('.ch-list > .ch-scroll')].find(n => n.getClientRects().length); if (s) s.scrollTop = 0; }); await nap(300);
         // The list scrolls vertically, never sideways.
         A.equal(await page.evaluate(() => { const s = [...document.querySelectorAll('.ch-list > .ch-scroll')].find(n => n.getClientRects().length); return s ? s.scrollWidth > s.clientWidth + 1 : true; }), false, 'no sideways scroll');
         // 3. Show less, then open again.
