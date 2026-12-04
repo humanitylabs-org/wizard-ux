@@ -487,7 +487,9 @@
     if (desktop) document.querySelector('[data-slot="bar-start"]')?.append(button); else host.mount(button);
     const paint = () => {
       const route = host.route(), current = state.items.find(v => v.id === state.active);
-      button.hidden = !W.visible || (!desktop && !(route.view === 'list' || (route.view === 'desk' && route.desk === 0)));
+      // Each value only when it changes: this runs on every shell repaint (wizard-ux issue 2331).
+      const hide = !W.visible || (!desktop && !(route.view === 'list' || (route.view === 'desk' && route.desk === 0)));
+      if (button.hidden !== hide) button.hidden = hide;
       if (!desktop) {
         const head = route.view === 'list' ? [...document.querySelectorAll('[data-part="list"] .ch-top')].find(n => n.getClientRects().length) : null;
         button.classList.toggle('in-chats', !!head);
@@ -495,9 +497,10 @@
         else if (!head && button.parentNode !== document.getElementById('device')) host.mount(button);
       }
       document.documentElement.toggleAttribute('data-workspace-control', !button.hidden && !desktop);
-      button.title = `Wizard: ${current?.name || 'This Wizard'}`;
-      button.setAttribute('aria-label', `Wizard: ${current?.name || 'This Wizard'}. Switch Wizard`);
-      button.setAttribute('aria-busy', String(!!pending));
+      const attr = (k, v) => { if (button.getAttribute?.(k) !== v) button.setAttribute(k, v); };
+      attr('title', `Wizard: ${current?.name || 'This Wizard'}`);
+      attr('aria-label', `Wizard: ${current?.name || 'This Wizard'}. Switch Wizard`);
+      attr('aria-busy', String(!!pending));
       // One Wizard hides the switcher, so its menu goes; the Add a Wizard sheet stays (that is how a second one is added).
       if (!W.visible && overlay?.menu) close();
     };

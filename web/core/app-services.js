@@ -56,7 +56,9 @@
     if (!inFront(st)) { st.frontSince = 0; return false; }
     st.frontSince ||= now; return now - st.frontSince >= VAULT_STEADY_MS;
   }
-  setInterval(() => { for (const st of frames.values()) steadyFront(st); }, 250);
+  // On the shell's shared 1 s tick (wizard-ux issue 2331; was its own 250 ms timer): whenInFront still checks every 150 ms
+  // while a fingerprint prompt waits, so this only keeps frontSince warm.
+  (window.WizCore?.tick?.every || ((ms, fn) => setInterval(fn, ms)))(1000, () => { for (const st of frames.values()) steadyFront(st); });
   function whenInFront(st, alive) {
     if (steadyFront(st)) return Promise.resolve();
     return new Promise((resolve, reject) => {
@@ -853,7 +855,7 @@
       st.looking = on;
     }
   }
-  setInterval(() => { freshTick(); lookTick(); }, 1000);
+  (window.WizCore?.tick?.every || ((ms, fn) => setInterval(fn, ms)))(1000, () => { freshTick(); lookTick(); }); // the shared 1 s tick, visible only (issue 2331)
   // A hidden page may never tick (mobile browsers suspend timers): the look ends as it hides, and coming back is a new one.
   document.addEventListener('visibilitychange', () => { if (document.hidden) for (const st of frames.values()) st.looking = false; else lookTick(); });
   // The whole page coming back already gives every app frame its own real visibilitychange: count that as the read.

@@ -238,7 +238,8 @@ window.WizCore.chatsParts.done = function ({ attOf, ch, CH, CHAN_PREFS_KEY, chan
   // Placed with no transition on the pills and ↓ Latest: a moving one reads its old place (reduced motion still gives
   // every element a .01ms transition), so a pill stacked by a stale box sat on ↓ Latest after the draft shrank (issue 2248).
   function paintJump(el, nb) {
-    const still = [...(el?.querySelectorAll?.('[data-chjump], [data-chlatest]') || [])];
+    // Only a pill on screen can slide; a hidden one gets no style writes on every repaint (wizard-ux issue 2331).
+    const still = [...(el?.querySelectorAll?.('[data-chjump], [data-chlatest]') || [])].filter(n => !n.hidden);
     for (const n of still) n.style.setProperty('transition', 'none');
     try { paintJumpNow(el, nb); } finally { for (const n of still) { void n.offsetHeight; n.style.removeProperty('transition'); } }
   }

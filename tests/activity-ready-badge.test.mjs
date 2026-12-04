@@ -84,7 +84,7 @@ function shellCtx(h, extra = {}) {
 const appSrc = withAppParts(read('web/app.js')), deskSrc = withDesktopParts(read('web/desktop/desktop.js'));
 test('issue 1504: the shells read the one count (orb badge, desk marks, phone Home card, desktop Home line)', () => {
   const h = harness(robert());
-  const phone = shellCtx(h), ph = runRecording(block(appSrc, '  function renderHome() {', '  setInterval(() =>') + '\nglobalThis.home = renderHome;', phone.scope);
+  const phone = shellCtx(h), ph = runRecording(block(appSrc, '  function renderHome() {', '  // The clock on the shell') + '\nglobalThis.home = renderHome;', phone.scope);
   const card = createDocument(); card.body.innerHTML = ph.home();
   assert.equal(card.querySelector('[data-act="ready"]').getAttribute('aria-label'), 'Ready, 6 ready', 'phone Home Ready card = Activity Ready');
   const moons = runRecording(block(appSrc, '  function renderMoons() {', '  function paintOrbBadge()') + '\nglobalThis.moons = renderMoons;', { ...phone.scope, $: () => ({ offsetWidth: 44 }), paintOrbBadge: () => {} });
@@ -119,7 +119,7 @@ test('issue 1517: desktop Home line, its card, the status bar and the phone Read
   const doc = createDocument(); doc.body.innerHTML = d.home(0);
   assert.match(doc.querySelector('.home-line b').textContent, /^4 need you$/, 'the amber Activity rows, opened or not');
   assert.deepEqual(doc.querySelector('.home-card').querySelectorAll('[data-thread]').map(b => b.dataset.thread).sort(), ['g1', 'g2', 'y1', 'y2', 'y3', 'y4'], 'Needs you · Unread = Activity Ready');
-  const ph = runRecording(block(appSrc, '  function renderHome() {', '  setInterval(() =>') + '\nglobalThis.home = renderHome;', shellCtx(h).scope);
+  const ph = runRecording(block(appSrc, '  function renderHome() {', '  // The clock on the shell') + '\nglobalThis.home = renderHome;', shellCtx(h).scope);
   const card = createDocument(); card.body.innerHTML = ph.home();
   assert.match(card.querySelector('[data-act="ready"]').getAttribute('style'), /--c:var\(--amber\)/, 'phone Ready card is amber while Activity has needs');
   for (const id of ['y1', 'y2', 'y3', 'y4']) h.markDone(id);

@@ -182,6 +182,10 @@ window.WizCore.chatsParts.send = function ({ AGS, applyLayout, ch, chanDraftKey,
     if (carryText) { if (later) typed = joinWords(typed, carryText); else if (text || files.length) text = `${text}\n\n${carryText}`.trim(); }
     if (!text && !files.length && !audio) { sealed?.putBack(); return; }
     const isNew = sid === '__new__';
+    // Reply-button picks waiting in this thread for the reply's other groups (core/action-cards.js, issue 2334) go in
+    // this same message, above the words, so the agent never gets them separately.
+    const picks = !isNew && !later ? globalThis.WosActionCards?.replyTake?.(sid) || null : null;
+    const sendText = picks ? `${picks.text}\n\n${text}`.trim() : text;
     // opts.space: the Space a send from elsewhere files into (a channel's box, wizard-ux issue 1258).
     const spaceKey = isNew && typeof opts.space === 'string' ? opts.space : isNew && !opts.away && focusOf(w)?.kind === 'space' ? focusOf(w).key : '';
     // A Notifications Reply: the item rides with the message (framed at delivery), never in his words.
@@ -230,13 +234,15 @@ window.WizCore.chatsParts.send = function ({ AGS, applyLayout, ch, chanDraftKey,
     // Saved on the phone; the outbox delivers it (and retries) from here.
     let it;
     try {
-      it = await OUTBOX.enqueue({ captureId: opts.captureId, custodyId: opts.custodyId, sealKey: sealed?.key, kind: isNew ? 'new' : 'reply', sessionId: isNew ? '' : sid, steerRunId, text, audio, typed: later ? typed : '',
+      it = await OUTBOX.enqueue({ captureId: opts.captureId, custodyId: opts.custodyId, sealKey: sealed?.key, kind: isNew ? 'new' : 'reply', sessionId: isNew ? '' : sid, steerRunId, text: sendText, audio, typed: later ? typed : '',
         instructions, files: files.map(f => ({ id: f.id, name: f.name, mime: f.mime, bytes: f.bytes })), ...(reply ? { reply } : {}), wid: here ? wid : '', how, source: 'chat', space: false, ...(nm ? { model: nm.model, provider: nm.provider } : {}), ...(AGID ? { agent: AGID } : {}),
         ...(typedDump ? { dump: true, typedDump: true } : {}) });
+      picks?.settle(true);
       trackerSeen?.commit(); // synchronize Seen only once the message/steer has durable custody
       if (!isNew && reply && typeof needsReplied === 'function') needsReplied(wid, sid, reply); // Reply on the Needs you message clears it (issue 1331)
     } catch (e) {
       trackerSeen?.cancel(); // a failed save must put the green rows back with the draft
+      picks?.settle(false); // and the reply-button picks back as waiting
       // Not saved anywhere: the words (and files) go back into that thread's composer, and James back into the
       // thread if the window is still on the list he was sent to.
       if (hold) LIVE.releaseSend?.(hold);

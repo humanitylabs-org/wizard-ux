@@ -418,9 +418,10 @@
   // Troubleshoot from any button while nothing of the Wizard answers (outside the phone app): unfold what to check.
   addEventListener('wizreachexplain', () => window.WizReach?.open());
   addEventListener('resize', () => { lastHtml = ''; render(); });
-  setInterval(() => {
+  // On the shell's shared 1 s tick (wizard-ux issue 2331; was its own 1.2 s timer).
+  (window.WizCore?.tick?.every || ((ms, fn) => setInterval(fn, ms)))(1200, () => {
     if (document.hidden || !document.getElementById('wxBanners')) return;
     render();
     if ((net === 'offline' || net === 'reconnecting') && Date.now() - verifiedAt >= 5000) verifyWizard();
-  }, 1200);
+  });
 })();

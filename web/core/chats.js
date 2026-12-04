@@ -628,7 +628,7 @@ window.WizCore.chats = function createChats(H) {
     if (!on) SEL.since = 0; else if (!SEL.since) SEL.since = Date.now();
     clearTimeout(selT); selT = setTimeout(flushHeld, 250);
   });
-  setInterval(flushHeld, 10000); // bounded recovery for lost touch/selection-end or an external sheet close
+  (window.WizCore?.tick?.every || ((ms, fn) => setInterval(fn, ms)))(10000, flushHeld, { hidden: true }); // bounded recovery for lost touch/selection-end or an external sheet close (shared tick, issue 2331)
   const PAGE = 60;
   focusLate({ PAGE });
   trackerLate({ PAGE });
@@ -636,7 +636,7 @@ window.WizCore.chats = function createChats(H) {
   const { closeStream, keepLoadedImages, syncStream, threadState, bindLate: streamLate } = window.WizCore.chatsParts.stream({ agentName, agentRec, ago, elOf: (...a) => elOf(...a), esc, isWorking, LIVE, md, renderThreadLive, snoozeLast, stiKind, W });
   listpaintLate({ closeStream });
   /* Painting a thread; core/chats-threadpaint.js. */
-  const { renderThread, bindLate: threadpaintLate } = window.WizCore.chatsParts.threadpaint({ ACT, actionLabel, agentName, agentRec, AGS, approvalHtml, attachTray, BOOM, canMarkDone, ch, chanNeeds, chanTitle, clearReading, clip, CLIP_SVG, dailyHtml, dailyName, dailyWatch, draftKey: (...a) => draftKey(...a), esc, growTa, H, hasContent, inboxHeadHtml, INC, jumpPillsHtml, keepLoadedImages, keptSheet, KIT, LIVE, loadDraft, MARK_DONE_SVG, md, needsAsk, needsMark, needsShown, newChatHtml, noteIcon, noteMoreHtml, noteQuiet, noteCardsHead, noteRouteHtml, noteStackHtml, noteTactsHtml, notifOf, OUTBOX, PAGE, quickLinksHtml, rebuildAround, replyBubble, replyStd, restoreSheet, rowOf, scrollBox, showBoomMessage, skelThread, STI, stiBadge, stiKind, syncDocumentThread, syncStream, threadActions, threadState, timeTag, turnAt, turnHtml, watchTracker, winAgent, winTitle });
+  const { renderThread, bindLate: threadpaintLate } = window.WizCore.chatsParts.threadpaint({ ACT, actionLabel, agentName, agentRec, AGS, approvalHtml, attachTray, BOOM, canMarkDone, ch, chanNeeds, chanTitle, clearReading, clip, CLIP_SVG, dailyHtml, dailyName, dailyWatch, draftKey: (...a) => draftKey(...a), esc, growTa, H, hasContent, inboxHeadHtml, INC, jumpPillsHtml, keepLoadedImages, keptSheet, KIT, LIVE, loadDraft, MARK_DONE_SVG, md, needsAsk, needsMark, needsShown, newChatHtml, noteIcon, noteMoreHtml, noteQuiet, noteCardsHead, noteRouteHtml, noteStackHtml, noteTactsHtml, notifOf, OUTBOX, PAGE, quickLinksHtml, rebuildAround, replyBubble, replyStd, restoreSheet, rowOf, scrollBox, showBoomMessage, skelThread, STI, stiKind, syncDocumentThread, syncStream, threadActions, threadState, timeTag, turnAt, turnHtml, watchTracker, winAgent, winTitle });
   /* ---- drafts: one per thread (and one for a new chat), kept across reloads ---- */
   // An agent's new chat keeps its own slot ('agentnew:<id>'), so it never shows in (or takes) the main Drafts.
   const draftKey = w => w.thread === '__new__' ? (winAgent(w) ? 'agentnew:' + winAgent(w) : 'new') : (!w.thread && typeof chanDraftKey === 'function' && chanDraftKey(w)) || 'direct:' + w.thread;
@@ -740,11 +740,20 @@ window.WizCore.chats = function createChats(H) {
   let pickFor = '';
   /* Fitting a long label into its button, picked files; core/chats-fitlabel.js. */
   const { fitLabel } = window.WizCore.chatsParts.fitlabel({ addFiles, chatVars, picker, W });
+  // A webfont that finishes loading changes the text's size without changing its font declaration: measure again then.
+  let fontsLoaded = 0;
+  try { document.fonts?.addEventListener?.('loadingdone', () => { fontsLoaded++; }); } catch (_) {}
   function growTa(ta) {
     if (!ta) return;
+    // The same text, width, placeholder and font as the last measure: its height is already right. Measuring again
+    // (height auto, then back) was two DOM changes on every repaint of an unchanged thread (wizard-ux issue 2331).
+    const cs = ta.clientWidth && typeof getComputedStyle === 'function' ? getComputedStyle(ta) : null;
+    const key = cs && ta.getClientRects().length ? [ta.value, ta.clientWidth, ta.placeholder, cs.font, cs.lineHeight, cs.paddingTop, cs.paddingBottom, fontsLoaded].join('\u0001') : '';
+    if (key && ta._growKey === key && ta.style.height && ta.style.height !== 'auto') { fitLabel(ta); return; }
     const top = ta.scrollTop; // collapsing to 'auto' to measure clamps the scroll; keep the owner's view
     ta.style.height = 'auto';
     if (ta.getClientRects().length && ta.clientWidth) ta.style.height = Math.min(Math.max(42, ta.scrollHeight + 2), 140) + 'px';
+    ta._growKey = key;
     fitLabel(ta);
     if (ta.scrollTop !== top) ta.scrollTop = top;
   }

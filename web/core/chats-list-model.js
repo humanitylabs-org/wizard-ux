@@ -345,8 +345,10 @@ function sentNoAnswer(r) {
   if (r.corrected && r.corrected.shouldReply === false) return true;
   if (/^no_reply:/.test(String((Array.isArray(r.rules) && r.rules[0]) || ''))) return true;
   const t = String(r.text || '').trim();
-  return !t || TAPS.test(t) || ackOnly(t);
+  return !t || (TAPS.test(t) && !wordsBesideTaps(t)) || ackOnly(t);
 }
+// A tap message that also carries typed words (wizard-ux issue 2334: waiting picks ride with a typed send) wants an answer.
+const wordsBesideTaps = t => !!t.replace(/\[WIZARD_TAPS_V1\][\s\S]*?\[\/WIZARD_TAPS_V1\]/g, '').split('\n').filter(l => l.trim() && !/^Tapped .+ · .+$/.test(l.trim())).length;
 const reminderSet = r => r?.route === 'reminder' || r?.wouldRoute === 'reminder' || REMIND.test(String(r?.text || ''));
 /* Attention votes move the thread (wizard-ux issue 2182, on for everyone): vote(s) is where the owner's
  * vote on the thread's last agent reply puts it ('inbox' / 'sent', '' for none). It wins over the rest of the rule

@@ -200,14 +200,18 @@ void main(){
   // launcher and recording changes can all change whether the icon is actually visible.
   if (canvas.id === 'orb' && typeof MutationObserver !== 'undefined') {
     const host = canvas.parentElement;
+    // wizard-ux issue 2331: a write of the value already there (classList.remove of an absent class, the same
+    // attribute again) is still a mutation record. Only a value that really changed wakes the orb; at rest the
+    // in-app orb stays still instead of drawing 1.6 s at full rate after every unchanged list poll.
+    const changed = r => r.type !== 'attributes' || !r.target?.getAttribute || r.oldValue !== r.target.getAttribute(r.attributeName);
     const iconChanges = new MutationObserver(records => {
-      if (records.some(r => r.type === 'childList' || r.attributeName !== 'style' || r.target !== host)) wake();
+      if (records.some(r => (r.type === 'childList' || r.attributeName !== 'style' || r.target !== host) && changed(r))) wake();
     });
-    iconChanges.observe(host, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'hidden', 'style'] });
-    const appearanceChanges = new MutationObserver(wake);
-    appearanceChanges.observe(document.documentElement, { attributes: true, attributeFilter: ['data-skin', 'data-layout', 'data-shell', 'data-tweaks', 'class', 'style'] });
+    iconChanges.observe(host, { childList: true, subtree: true, attributes: true, attributeOldValue: true, attributeFilter: ['class', 'hidden', 'style'] });
+    const appearanceChanges = new MutationObserver(records => { if (!records?.length || records.some(changed)) wake(); });
+    appearanceChanges.observe(document.documentElement, { attributes: true, attributeOldValue: true, attributeFilter: ['data-skin', 'data-layout', 'data-shell', 'data-tweaks', 'class', 'style'] });
     const device = canvas.closest?.('.device');
-    if (device) appearanceChanges.observe(device, { attributes: true, attributeFilter: ['data-voice', 'data-sheet', 'class'] });
+    if (device) appearanceChanges.observe(device, { attributes: true, attributeOldValue: true, attributeFilter: ['data-voice', 'data-sheet', 'class'] });
   }
 
   function showFallback() {
@@ -264,6 +268,8 @@ void main(){
   const api = {
     get webgl() { return ok; },
     setMode(m) {
+      // The mode it already shows: nothing to repaint, no wake (wizard-ux issue 2331).
+      if (m === mode && canvas.parentElement.dataset.mode === m) return;
       mode = m; target = MODES[m] || MODES.idle;
       // Next to the page's own picture, so a page in a subfolder (web/assist/) keeps a picture that exists.
       // Issue 2351: at rest the picture is a still of this orb's own resting frame (tools/render-orb-still.cjs).

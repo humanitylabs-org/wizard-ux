@@ -1,7 +1,8 @@
 'use strict';
 // wizard-ux issue 1488 in a real browser: phone 412x915, Nebula and Grove. A routed agent's thread (Philosopher)
-// whose last send failed shows "Needs retry · <model>" and the red Error mark in the header. Tap Dismiss while the
-// Agent Service refuses the save (409, as main-only services did): the card and the header mark go on the same
+// whose last send failed shows "Needs retry · <model>" (the header draws no status tile since wizard-ux issue 2330; a
+// row's failed chat has no mark either). Tap Dismiss while the
+// Agent Service refuses the save (409, as main-only services did): the card (and any header mark) go on the same
 // frame, no "Couldn't dismiss" toast, and after a reload the card stays gone. Synthetic transport only (no box).
 // QA_EXPECT=broken (with QA_WEB=<main>/web) asserts the old behaviour instead, as the baseline.
 const assert = require('node:assert/strict');
@@ -79,7 +80,7 @@ const row = { id: 'qa-p1', title: 'On virtue', source: 'wizard-mobile', status: 
         await open();
         const before = await state();
         assert.equal(before.card, true, `${skin}: the Needs retry card shows`);
-        assert.equal(before.mark, true, `${skin}: the header shows the Error mark`);
+        assert.equal(before.mark, false, `${skin}: the header has no status tile (issue 2330)`);
         await page.screenshot({ path: path.join(out, `${skin}-1-card${broken ? '-before' : ''}.png`) });
         // Tap Dismiss and read the very next frame.
         const next = await page.evaluate(() => new Promise(resolve => {

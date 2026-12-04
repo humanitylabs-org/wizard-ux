@@ -445,6 +445,6 @@
       return { state: 'behind', title: `${OS} update ready`, line: s.mode === 'auto' ? `${s.latest} · ${autoWhen()}` : s.latest, action: 'apply', label: 'Update now', disabled: false };
     },
   };
-  setInterval(render, 1000);
+  (window.WizCore?.tick?.every || ((ms, fn) => setInterval(fn, ms)))(1000, render); // the shared 1 s tick, visible only (wizard-ux issue 2331); visibilitychange repaints on return
   document.addEventListener('visibilitychange', () => { if (!document.hidden && (updating() || flow())) U()?.load(true).finally(render); });
 })();
