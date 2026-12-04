@@ -217,3 +217,20 @@ test('a failed discard stays put and a pending discard cannot steal later naviga
   h.click(event, 'test'); h.w.thread = 'another-thread'; h.c.readNav++; resolve(true); await new Promise(r => setImmediate(r));
   assert.equal(h.w.thread, 'another-thread'); assert.deepEqual(h.opened, []);
 });
+
+// Issue 2436: Retry all is offered only for what it would really send. A failed message over six hours old needs the
+// owner's own Retry (consent), so it never makes Settings offer Retry all; a fresh failed one does.
+test('a late failed message is not bulk-retryable; its own Retry still is', async t => {
+  const f = await fixture(t, row({ state: 'failed', error: 'Synthetic refusal' }));
+  const it = f.api.get('late-voice');
+  assert.equal(it.state, 'failed');
+  assert.equal(f.api.bulkRetry(it), false, 'Retry all would not send it, so it does not count');
+  assert.equal(f.api.canRetry(it), true, 'its own Retry stays');
+  assert.equal(f.api.whyNoRetry(it), '', 'a retryable row needs no reason');
+  assert.equal(f.api.retryAll(), 0); assert.equal(f.api.get('late-voice').state, 'failed', 'bulk Retry leaves it untouched');
+});
+test('a fresh failed message is bulk-retryable and Retry all queues it', async t => {
+  const f = await fixture(t, row({ state: 'failed', error: 'Synthetic refusal' }), recorded + 60000);
+  assert.equal(f.api.bulkRetry('late-voice'), true);
+  assert.equal(f.api.retryAll(), 1);
+});
