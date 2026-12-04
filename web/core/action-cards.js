@@ -442,9 +442,10 @@
     b.taps = [...b.taps.filter(t => !(t.message === msg && t.group === group)), tap];
     b.send = ctx.send; b.repaint = ctx.repaint; b.toast = ctx.toast;
     // Nothing else in this reply is waiting for an answer: send on this frame (issue 2149). The pick paints first.
-    if (!rbOthersOpen(box, sid)) { const sent = rbFlush(sid); ctx.repaint?.(); void sent; return true; }
-    // The rest of this reply was skipped with Send N of M (issue 2413, switch on): a later answer goes as its own message.
+    // The rest of this reply was skipped with Send N of M (issue 2413, switch on): a later answer goes at once as its own
+    // message, only this reply's (another reply's waiting picks in the thread keep waiting).
     if (rbSomeOn() && rbSkipped.includes(rbKey(sid, msg, ''))) { const sent = rbFlush(sid, [msg]); ctx.repaint?.(); void sent; return true; }
+    if (!rbOthersOpen(box, sid)) { const sent = rbFlush(sid); ctx.repaint?.(); void sent; return true; }
     // Another group is still open (issue 2334): the tap only selects. No timer, no Working hold, nothing sent; kept.
     rbSave(); ctx.repaint?.();
     return true;

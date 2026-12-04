@@ -8,6 +8,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import { withLiveParts } from './fixtures/live-parts.mjs';
 
 const read = p => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 const GROUP = (group, ...labels) => `[WIZARD_BUTTONS_V1]${JSON.stringify({ group, buttons: labels.map(l => ({ id: l.toLowerCase().replace(/[^a-z0-9]+/g, '-'), label: l })) })}[/WIZARD_BUTTONS_V1]`;
@@ -117,4 +118,59 @@ test('switch on: a one-group reply never shows the button; the switch is listed,
   const m = JSON.parse(read('web/tweaks/wizard/reply-send-some/manifest.json')), cat = JSON.parse(read('web/tweaks/catalog.json'));
   assert.equal(m.id, SWITCH); assert.deepEqual(m.issues, ['humanitylabs-org/wizard-ux#2413']);
   assert.ok(cat.tweaks.includes(SWITCH)); assert.ok(!cat.defaults.includes(SWITCH));
+});
+
+test('switch on: the last open group of a skipped reply sends only that reply, never another reply\'s waiting pick', () => {
+  const A = world(SWITCH), sent = [];
+  const ctx = { sid: 's5', send: async text => { sent.push(text); return { id: 'ob' }; } };
+  const tap = onScreen('41', ['Desk', 'Digest']), other = onScreen('77', ['A', 'B']);
+  A.AC.replyTap(other('A', 'x', 'X'), ctx);
+  A.AC.replyTap(tap('Desk', 'grid', 'Grid'), ctx);
+  A.AC.replyTap(tap.send(), ctx);
+  tap.picked('Desk'); // drawn picked from the history now
+  A.AC.replyTap(tap('Digest', 'off', 'Off'), ctx); // the last open group of the skipped reply
+  assert.equal(sent.length, 2);
+  assert.deepEqual(tapsOf(A.KIT, sent[1]), ['Digest=off'], 'the other reply\'s pick is not swept along');
+  assert.deepEqual(JSON.parse(JSON.stringify(A.AC.replyTake('s5').taps.map(t => `${t.group}=${t.button}`))), ['A=x'], 'it still waits');
+});
+
+// Agent chat parity (AGENTS.md; wizard-agent-service qa/agent-parity/features.json "chat-reply-buttons"): main and the
+// routed kinds (host-profile, container, restricted) draw the same Send N of M, send the same message through their own
+// thread (core/chats-bind.js hands the thread's own agent to sendChat for this button exactly as for a reply button),
+// keep the same groups open and preview the sent message the same way.
+const ROUTES = { main: ['wizard_1793157258294_34b4a71ae61a', ''], 'host-profile': ['20261028_101500_ab12cd', 'qa-host-profile'],
+  container: ['agent-research:20261028_101501_ef34', 'agent-research'], restricted: ['restricted.vault_20261028-101502', 'restricted.vault'] };
+function listNormalizer() {
+  const live = withLiveParts(read('web/live.js')), a = live.indexOf('  const READY_OR_ATTENTION'), b = live.indexOf('  /* ---- thread-seen');
+  assert.ok(a > 0 && b > a, 'live.js normalizer block found');
+  const context = modelContext({});
+  vm.runInContext(`${live.slice(a, b)}\nthis.normalize = normalize;`, context);
+  return context.normalize;
+}
+test('parity: main and routed threads (host-profile, container, restricted) get the same Send N of M, message, open groups and preview', () => {
+  const normalize = listNormalizer(), buttons = new Set(), msgs = new Set(), opened = new Set(), previews = new Set();
+  for (const [kind, [sid, agent]] of Object.entries(ROUTES)) {
+    const A = world(SWITCH), sent = [];
+    const ctx = { sid, send: async t => { sent.push(t); return {}; } };
+    const [tn] = A.KIT.parseRows(rows(REPLY).map(r => ({ ...r, session_id: sid, ...(agent ? { agent } : {}) })));
+    const tap = onScreen('41', ['Desk', 'Digest', 'Map']);
+    A.AC.replyTap(tap('Desk', 'grid', 'Grid'), ctx);
+    const html = A.AC.replyHtml(tn.a.btext, tn.a.buttons, md, A.AC.replyPicks([tn], sid));
+    buttons.add(/<button type="button" class="ch-rb-send"[^>]*>[^<]*<\/button>/.exec(html)?.[0]);
+    A.AC.replyTap(tap.send(), ctx);
+    assert.equal(sent.length, 1, kind);
+    assert.ok(A.KIT.tapsOf(sent[0]).taps.every(t => t.thread === sid), `${kind}: its own thread`);
+    msgs.add(JSON.stringify(A.KIT.tapsOf(sent[0]).taps.map(({ thread, ...t }) => t)));
+    const after = A.AC.replyHtml(tn.a.btext, tn.a.buttons, md, A.AC.replyPicks([tn], sid));
+    opened.add(after.slice(after.indexOf('data-rb-group="Digest"')));
+    A.AC.replyTap(tap('Map', 'no', 'No'), ctx);
+    assert.equal(sent.length, 2, `${kind}: a later answer goes at once`);
+    const row = normalize({ id: sid, title: 'Synthetic', status: 'completed', ...(agent ? { agent } : {}), latest_message: { role: 'user', content: sent[0], timestamp: 3 } });
+    assert.equal(row.agent, agent, `${kind}: row keeps its agent`);
+    previews.add(row.preview);
+  }
+  assert.deepEqual([...buttons], ['<button type="button" class="ch-rb-send" data-rb-send="41" data-morph-key="rbs:41">Send 1 of 3</button>']);
+  assert.equal(msgs.size, 1, 'the same message for every runtime kind');
+  assert.equal(opened.size, 1, 'the same open groups for every runtime kind');
+  assert.deepEqual([...previews], ['Tapped Grid · Desk']);
 });
