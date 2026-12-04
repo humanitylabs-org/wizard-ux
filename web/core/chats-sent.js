@@ -16,7 +16,31 @@ window.WizCore.pillBar = window.WizCore.pillBar || (() => {
     const pill = ([k, text]) => `<button type="button" role="tab" class="ch-ppill${k === cur ? ' on' : ''}" data-chpill="${esc(k)}" aria-selected="${k === cur}">${esc(text)}</button>`;
     return `<div class="ch-pdock" data-morph-key="${esc(key)}"><nav class="ch-pbar" role="tablist" aria-label="${esc(label)}" data-pbar-view="${esc(cur)}">${items.map(pill).join('')}</nav></div>`;
   }
-  return Object.freeze({ html });
+  /* Centred between the left edge and the + (wizard-ux issue 2348; the phone only): the gap from the screen's left edge
+   * to the bar equals the gap from the bar to the list's +. Written as --ch-pbar-right on the dock (core/phone-sections.css
+   * keeps the bar right-anchored there): a whole pixel, so the bar's own pixels are exactly as before, only shifted (the
+   * gaps differ by at most 1 px). Too wide to centre: today's place, 8 px left of the +. Measured from layout offsets (a
+   * pressed +'s scale doesn't count), after each paint and whenever the +, the bar or the list changes size; written only
+   * when it changes. */
+  let ro = null;
+  const seen = new WeakSet();
+  function place(el) {
+    const list = el?.matches?.('.ch-list') ? el : el?.querySelector?.('.ch-list.ch-pills');
+    const dock = list?.querySelector?.(':scope > .ch-pdock'), bar = dock?.querySelector?.(':scope > .ch-pbar'), fab = list?.querySelector?.(':scope > .ch-fab');
+    if (!dock || !bar || document.documentElement.dataset.shell === 'desktop') return null;
+    const st = dock.style, was = st.getPropertyValue('--ch-pbar-right');
+    if (!fab || !fab.offsetWidth || !dock.offsetWidth || fab.offsetParent !== dock.offsetParent) { if (was) st.removeProperty('--ch-pbar-right'); return null; }
+    const dw = dock.offsetWidth, end = dock.offsetLeft + dw - fab.offsetLeft, bw = bar.getBoundingClientRect().width || bar.offsetWidth;
+    const right = Math.max(Math.round(end + 8), Math.round((dw + end - bw) / 2));
+    if (was !== right + 'px') st.setProperty('--ch-pbar-right', right + 'px');
+    for (const n of [fab, bar, list]) if (!seen.has(n) && typeof ResizeObserver === 'function') {
+      seen.add(n);
+      ro = ro || new ResizeObserver(es => { new Set(es.map(e => e.target.closest?.('.ch-list'))).forEach(l => { if (l?.isConnected) place(l); }); });
+      ro.observe(n);
+    }
+    return right;
+  }
+  return Object.freeze({ html, place });
 })();
 /* One top row that fits one line (wizard-ux issue 2163, switch wizard/phone-chat-bar, off by default; the phone only).
  * Miguel's overflow rule, in this order, at any width, never a second row and never a sideways scroll:

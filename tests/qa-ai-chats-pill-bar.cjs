@@ -1,12 +1,12 @@
 'use strict';
 // AI chats pill bar (wizard-ux issue 2235, on for everyone since its switch wizard/ai-chats-pill-bar went; phone and desktop), in a real
 // Chromium: the whole phone shell from web/ on a fake origin (Playwright routes, no port), every write refused.
-// On: Inbox · Sent · Archived float bottom right beside the new-chat button, on its row, in one opaque rounded container (plain
+// On: Inbox · Sent · Archived float at the bottom centred between the left edge and the new-chat button, on its row, in one opaque rounded container (plain
 // words, the selected pill flush with its left edge), the list fades under it, a tap and a sideways swipe on the list
 // both switch lists with the pill in sync, rows have no swipe (long press still opens their sheet), the title has no
 // ▾, Sent shows Working and Done, Inbox no Working section. Desktop (MODE=desk): the AI apps pane, below.
-// Show-and-tell changes (James, 2 Dec 2026): no window title bar above the list, the bar slim and right-aligned beside
-// the +, Archived switches exactly like Inbox ⇄ Sent (no slide).
+// Show-and-tell changes (James, 2 Dec 2026): no window title bar above the list, the bar slim (centred left of the +, issue 2348),
+// Archived switches exactly like Inbox ⇄ Sent (no slide).
 // Env: QA_PLAYWRIGHT or NODE_PATH (playwright), QA_WEB (web/ folder, default ./web), MODE=on|desk, SKIN, W, H,
 // ALSO (comma-separated other switches to turn on), OUT (screenshots dir).
 const { createRequire } = require('node:module');
@@ -187,8 +187,9 @@ const fail = [], ok = (c, m, d) => { if (!c) fail.push(m); console.log((c ? 'ok 
         ok(pi?.sel && pi.on && !ps.sel && !pa.sel, 'Inbox is the selected pill');
         ok(A.bar && Math.abs(pi.box.l - A.bar.l) <= 1 && Math.abs(pi.box.h - A.bar.h) <= 1, 'the selected pill lines up with the container (left edge, full height)', { pill: pi?.box, bar: A.bar });
         ok(A.bar && A.fab && Math.abs((A.bar.t + A.bar.b) / 2 - (A.fab.t + A.fab.b) / 2) <= 2 && A.bar.r < A.fab.l, 'bar and new-chat button on one row, bar left of it', { bar: A.bar, fab: A.fab });
-        // James at show-and-tell (2 Dec 2026): slimmer, right-aligned hugging the +, and no agent title bar above the list.
-        ok(A.bar && A.fab && A.fab.l - A.bar.r >= 4 && A.fab.l - A.bar.r <= 12 && A.bar.l > 40, 'the bar is right-aligned, hugging the + (not from the left edge)', { bar: A.bar, fab: A.fab });
+        // James at show-and-tell (2 Dec 2026): slimmer, and no agent title bar above the list. Centred between the left
+        // edge and the + (wizard-ux issue 2348, James, 2 Dec 2026: "space it in between the plus sign and the left edge").
+        ok(A.bar && A.fab && Math.abs(A.bar.l - (A.fab.l - A.bar.r)) <= 2 && A.bar.l >= 12, 'the bar is centred between the left edge and the + (equal gaps, ±2 px)', { left: A.bar?.l, right: A.fab && A.bar ? A.fab.l - A.bar.r : null, bar: A.bar, fab: A.fab });
         ok(A.bar && A.bar.h <= 38 && pi && parseFloat(pi.font) <= 13.5, 'the bar is slim: at most 38 px tall, words at most 13.5 px', { h: A.bar?.h, font: pi?.font });
         ok(!A.wbar, 'no window title bar (agent name, ×) above the list; the list header is the only header', A.wbar);
         ok(A.fab && A.dock && A.fab.b <= A.dock.t && A.dock.t - A.fab.b <= 20, 'the new-chat button keeps its place above the bottom bar (not pushed up)', { fab: A.fab, dock: A.dock });
@@ -250,10 +251,10 @@ const fail = [], ok = (c, m, d) => { if (!c) fail.push(m); console.log((c ? 'ok 
         await page.evaluate(() => __wos.onBack()); await nap(1300); const B = await look();
         ok(B.bar && B.pills.find(p => p.sel)?.k === 'inbox', 'Back to the list: the bar is back on Inbox', B.pills);
         ok(!B.wbar, 'Back to the list: no window bar again', B.wbar);
-        // Full screen (the corner-orb layout moves and lifts the +): the bar still hugs it, on its row.
+        // Full screen (the corner-orb layout moves and lifts the +): the bar is still centred left of it, on its row.
         await page.evaluate(() => __wos.setFull(__wos.desks[__wos.idx].focus, true)); await nap(1200); const F = await look(); await shot('7-full');
         const corner = await page.evaluate(() => document.querySelector('.device')?.classList.contains('orb-corner'));
-        ok(corner && F.bar && F.fab && F.fab.l - F.bar.r >= 4 && F.fab.l - F.bar.r <= 12 && Math.abs((F.bar.t + F.bar.b) / 2 - (F.fab.t + F.fab.b) / 2) <= 2, 'full screen (corner orb): the bar still hugs the + on its row', { corner, bar: F.bar, fab: F.fab });
+        ok(corner && F.bar && F.fab && Math.abs(F.bar.l - (F.fab.l - F.bar.r)) <= 2 && Math.abs((F.bar.t + F.bar.b) / 2 - (F.fab.t + F.fab.b) / 2) <= 2, 'full screen (corner orb): the bar is centred left of the + on its row', { corner, bar: F.bar, fab: F.fab });
         await page.evaluate(() => __wos.setFull(__wos.desks[__wos.idx].focus, false)); await nap(900);
       }
     }

@@ -231,6 +231,33 @@ test('desktop: the chats pane defaults to 384 px; the owner\'s own width wins', 
   assert.equal(sizesWith({ on: true, sized: { side: 220 } }), 320, 'never narrower than the bar needs (320)');
 });
 
+// owner-correction: humanitylabs-org/wizard-ux#2348 · 2026-12-02 · "Now it's pushed too far to the right, please kind of space it in between the plus sign and the left edge. Like, make it look nicely positioned in between there. You're like forcing it hard to one edge or the other."
+// wizard-ux issue 2348: the phone bar's right edge is placed (--ch-pbar-right, a whole pixel, by WizCore.pillBar.place) so its two gaps match; the desktop is untouched.
+test('the phone bar is centred between the left edge and the +: place() writes a whole-pixel right, once', () => {
+  const run = (shell, fabLeft, barW = 205.21875, fabW = 54) => {
+    const props = {}, writes = [], parent = {};
+    const style = { getPropertyValue: k => props[k] || '', setProperty: (k, v) => { props[k] = v; writes.push(v); }, removeProperty: k => { delete props[k]; } };
+    const bar = { getBoundingClientRect: () => ({ width: barW }), offsetWidth: Math.round(barW), closest: () => list };
+    const dock = { offsetLeft: 0, offsetWidth: 390, offsetParent: parent, style, querySelector: q => q === ':scope > .ch-pbar' ? bar : null };
+    const fab = { offsetLeft: fabLeft, offsetWidth: fabW, offsetParent: parent, closest: () => list };
+    const list = { matches: q => q === '.ch-list', isConnected: true, querySelector: q => q === ':scope > .ch-pdock' ? dock : q === ':scope > .ch-fab' ? fab : null, closest: () => list };
+    const ctx = { document: { documentElement: { dataset: { shell } } }, window: { WizCore: {} }, console };
+    ctx.window.window = ctx.window; vm.createContext(ctx); vm.runInContext(src, ctx);
+    const P = ctx.window.WizCore.pillBar, right = P.place(list);
+    P.place(list);
+    return { right, props, writes, left: 390 - right - barW, gap: right - (390 - fabLeft) };
+  };
+  const a = run('phone', 322); // a 52 px + at 16 px from the right of a 390 px phone (the + starts 68 px from the right)
+  assert.ok(Number.isInteger(a.right) && Math.abs(a.left - a.gap) <= 1, `equal gaps: ${a.left} and ${a.gap}`);
+  assert.equal(a.props['--ch-pbar-right'], a.right + 'px'); assert.equal(a.writes.length, 1, 'written only when it changes');
+  const n = run('phone', 292 - 30, 205.21875); // a 360-ish case: still equal
+  assert.ok(Math.abs(n.left - n.gap) <= 1);
+  const wide = run('phone', 322, 310); // too wide to centre (gaps under 8 px): today's place, 8 px left of the +
+  assert.equal(wide.right, 68 + 8);
+  assert.equal(run('desktop', 322).right, null, 'the desktop is untouched');
+  // The CSS that reads --ch-pbar-right and the call after each paint run in Chromium: tests/qa-ai-chats-pill-bar.cjs.
+});
+
 // wizard-ux issue 2349: a tag's list names the tag once; its title row carries back, the name and the ▾ (no "‹ Tag" row).
 test('a tag\'s title row leads with back and names the tag once', () => {
   const f = part();
