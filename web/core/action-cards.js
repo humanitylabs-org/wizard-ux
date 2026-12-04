@@ -210,12 +210,11 @@
       for (const t of ok) rbLocal.set(rbKey(sid, t.message, t.group), { button: t.button, label: t.label, at: t.at });
     }
   } catch (_) {}
-  /* Send N of M (wizard-ux issue 2413, switch wizard/reply-send-some, off): while picks of a reply with several groups
-   * wait, a button under its last row sends the picks made so far as that one message (rbSendSome). The reply is then
-   * marked on this device (RB_SOME_STORE, kept like the waiting picks): its unanswered groups stay open and a later
-   * answer goes at once as its own message. Switch off: no button and no mark, so issue 2334's form is untouched. */
-  const RB_SOME = 'wizard/reply-send-some', RB_SOME_STORE = 'wos.reply-sent-some.v1';
-  const rbSomeOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(RB_SOME); } catch (_) { return false; } };
+  /* Send N of M (wizard-ux issue 2413, on for everyone): while picks of a reply with several groups wait, a button
+   * under its last row sends the picks made so far as that one message (rbSendSome). The reply is then marked on
+   * this device (RB_SOME_STORE, kept like the waiting picks): its unanswered groups stay open and a later answer
+   * there goes at once as its own message. */
+  const RB_SOME_STORE = 'wos.reply-sent-some.v1';
   let rbSkipped = [];
   try { const v = JSON.parse(localStorage.getItem(RB_SOME_STORE) || '[]'); rbSkipped = Array.isArray(v) ? v.filter(k => typeof k === 'string') : []; } catch (_) {}
   const rbSkip = keys => { rbSkipped = [...rbSkipped.filter(k => !keys.includes(k)), ...keys].slice(-200); try { localStorage.setItem(RB_SOME_STORE, JSON.stringify(rbSkipped)); } catch (_) {} };
@@ -378,9 +377,8 @@
     for (const g of groups) if (!placed.has(g)) h += row(g);
     return h + rbFormNote(groups, picks);
   }
-  // Send N of M (issue 2413): drawn while this reply's picks wait for its other groups, with the switch on.
+  // Send N of M (issue 2413): drawn while this reply's picks wait for its other groups.
   function rbSomeHtml(groups, picks) {
-    if (!rbSomeOn()) return '';
     const sid = picks?.sid || '', form = (groups || []).filter(g => !g.buttons?.some(b => b.act));
     if (!sid || form.length < 2) return '';
     const waiting = rbBatch.get(sid)?.taps || [], waits = g => waiting.some(t => t.group === g.group && [g.msg, ...(Array.isArray(g.also) ? g.also : [])].includes(t.message));
@@ -442,21 +440,21 @@
     b.taps = [...b.taps.filter(t => !(t.message === msg && t.group === group)), tap];
     b.send = ctx.send; b.repaint = ctx.repaint; b.toast = ctx.toast;
     // Nothing else in this reply is waiting for an answer: send on this frame (issue 2149). The pick paints first.
-    // The rest of this reply was skipped with Send N of M (issue 2413, switch on): a later answer goes at once as its own
+    // The rest of this reply was skipped with Send N of M (issue 2413): a later answer goes at once as its own
     // message, only this reply's (another reply's waiting picks in the thread keep waiting).
-    if (rbSomeOn() && rbSkipped.includes(rbKey(sid, msg, ''))) { const sent = rbFlush(sid, [msg]); ctx.repaint?.(); void sent; return true; }
+    if (rbSkipped.includes(rbKey(sid, msg, ''))) { const sent = rbFlush(sid, [msg]); ctx.repaint?.(); void sent; return true; }
     if (!rbOthersOpen(box, sid)) { const sent = rbFlush(sid); ctx.repaint?.(); void sent; return true; }
     // Another group is still open (issue 2334): the tap only selects. No timer, no Working hold, nothing sent; kept.
     rbSave(); ctx.repaint?.();
     return true;
   }
-  // Send N of M (issue 2413, switch wizard/reply-send-some): the picks of this reply made so far go as its one message,
-  // through the same flush as an all-answered reply; its open groups stay open, and the reply is marked so a later answer
-  // there goes at once. The button is a reply button for core/chats-bind.js, so ctx is the same.
+  // Send N of M (issue 2413): the picks of this reply made so far go as its one message, through the same flush as
+  // an all-answered reply; its open groups stay open, and the reply is marked so a later answer there goes at once.
+  // The button is a reply button for core/chats-bind.js, so ctx is the same.
   function rbSendSome(btn, ctx) {
     const sid = String(ctx.sid || ''), scope = btn?.closest?.('.msg') || btn?.parentNode;
     if (!sid || sid === '__new__') return false;
-    if (btn.disabled || !rbSomeOn() || typeof ctx.send !== 'function') { ctx.repaint?.(); return true; }
+    if (btn.disabled || typeof ctx.send !== 'function') { ctx.repaint?.(); return true; }
     let msgs = []; try { msgs = [...new Set([...(scope?.querySelectorAll?.('.ch-rb[data-rb-msg]') || [])].map(n => n.dataset.rbMsg))]; } catch (_) {}
     if (!msgs.length) msgs = [String(btn.dataset.rbSend || '')];
     const b = rbBatch.get(sid); if (!b?.taps.some(t => msgs.includes(t.message))) { ctx.repaint?.(); return true; }
