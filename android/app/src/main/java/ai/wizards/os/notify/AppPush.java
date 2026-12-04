@@ -151,6 +151,7 @@ public final class AppPush {
         private volatile HttpURLConnection open;
         private volatile String lineOrigin; // the Wizard the line is open to
         private ConnectivityManager.NetworkCallback net;
+        private Network netNow; // the default network the callback last reported (null: none yet, or lost)
 
         @Override public IBinder onBind(Intent i) { return null; }
 
@@ -191,7 +192,18 @@ public final class AppPush {
             ConnectivityManager cm = getSystemService(ConnectivityManager.class);
             if (cm != null && net == null) {
                 net = new ConnectivityManager.NetworkCallback() {
-                    @Override public void onAvailable(Network n) { wake(); } // back online: reconnect now, not after the backoff
+                    @Override public void onAvailable(Network n) { // back online: reconnect now, not after the backoff
+                        Network was = netNow;
+                        netNow = n;
+                        // Wi-Fi to mobile or back: the line on the old network is dead; with a 12-minute read timeout
+                        // (issue 2333) it must not wait to find out.
+                        if (AppPushPolicy.redial(was, n)) redial(); else wake();
+                    }
+                    @Override public void onLost(Network n) {
+                        if (!n.equals(netNow)) return;
+                        netNow = null;
+                        redial(); // the 30 s reads cover the gap until a network is back
+                    }
                 };
                 try { cm.registerDefaultNetworkCallback(net); } catch (RuntimeException e) { net = null; }
             }
@@ -282,7 +294,7 @@ public final class AppPush {
             wake();
             ConnectivityManager cm = getSystemService(ConnectivityManager.class);
             if (cm != null && net != null) try { cm.unregisterNetworkCallback(net); } catch (RuntimeException ignored) { }
-            net = null;
+            net = null; netNow = null;
             if (reads != null) reads.shutdown();
             super.onDestroy();
         }

@@ -8,7 +8,9 @@ public class AppNotifyJob extends JobService {
     @Override
     public boolean onStartJob(JobParameters params) {
         new Thread(() -> {
-            try { AppNotify.pollOnce(getApplicationContext()); } finally { jobFinished(params, false); }
+            // In front nothing is posted and the push line (when up) reads each new item at once: no read here (issue 2333).
+            try { if (ai.wizards.os.device.FrontPause.reads(ai.wizards.os.device.AppState.front())) AppNotify.pollOnce(getApplicationContext()); }
+            finally { jobFinished(params, false); }
         }, "wizard-app-notify-job").start();
         return true;
     }

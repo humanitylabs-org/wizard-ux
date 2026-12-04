@@ -11,14 +11,15 @@ import java.io.File;
 
 /**
  * Notices a blocked UI thread while WizardOS is in front (wizard-ux#1762: "WizardOS isn't responding" with no stack in
- * the diagnostics). A background thread asks the main thread to answer once a second; when it hasn't answered for
+ * the diagnostics). A background thread asks the main thread to answer every 2 s (wizard-ux issue 2333: once a second
+ * was one more 1 Hz wake-up while the app is open; 2 s still catches a 4 s stall); when it hasn't answered for
  * {@link #STALL_MS} (before Android's 5 s ANR) the main thread's stack is saved to {@link HangLog}, once per stall, and
  * the stall's real length is written when it ends. Uptime clock, so a sleeping phone never counts as a hang.
  * Also records a WebView page process that stopped responding (kind "webview"), so page JS and native can be told apart.
  */
 public final class HangWatch {
     static final String TAG = "WizardHang";
-    static final long STALL_MS = 4000, TICK_MS = 1000;
+    static final long STALL_MS = 4000, TICK_MS = 2000;
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private static HangLog log;
     private static HandlerThread thread;

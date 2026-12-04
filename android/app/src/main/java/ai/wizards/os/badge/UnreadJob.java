@@ -7,7 +7,9 @@ import android.app.job.JobService;
 public class UnreadJob extends JobService {
     @Override public boolean onStartJob(JobParameters params) {
         new Thread(() -> {
-            try { UnreadBadges.pollNow(getApplicationContext()); } finally { jobFinished(params, false); }
+            // In front the badge rests (wizard-ux issue 2333); leaving the app reads it at once.
+            try { if (ai.wizards.os.device.FrontPause.reads(ai.wizards.os.device.AppState.front())) UnreadBadges.pollNow(getApplicationContext()); }
+            finally { jobFinished(params, false); }
         }, "wizard-unread-job").start();
         return true;
     }
