@@ -885,12 +885,14 @@
     }
     if (!BC || !db) { await fn(); return true; } // nothing to arbitrate with: this page sends as it always did
     let got = { ours: false, owner: '' };
+    // Answer "alive" from before the lease commits: another page can read our lease before this page hears its own
+    // transaction complete, and must not take a fresh claim for a dead one (pages retry the same item at once, 2438).
+    holding.add(id);
     try {
       got = await lease(id, true);
       if (!got.ours && got.owner && !(await alive(got.owner, id))) got = await lease(id, true, got.owner);
     } catch (_) { got = { ours: false }; }
-    if (!got.ours) return false; // held by a live page, or the claim could not be written: never send unclaimed
-    holding.add(id);
+    if (!got.ours) { holding.delete(id); return false; } // held by a live page, or the claim could not be written: never send unclaimed
     try { await fn(); return true; }
     finally { holding.delete(id); await lease(id, false).catch(() => {}); }
   }
