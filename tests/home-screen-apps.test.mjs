@@ -303,8 +303,9 @@ test('Desks overview hold-and-release offers Add to home screen; drag keeps reor
 });
 
 
-// A home-screen app window is WizardOS in front: it has its own orb, so the floating orb hides over it (James, 3 Dec,
-// wizard-ux#2371; it stayed over it since 24 Oct, so two orbs showed and the app's orb stepped aside).
+// owner-correction: humanitylabs-org/wizard-ux#2371 · 2026-12-03 · "We want the floating orb to disappear when any WizardOS app is open, so it uses the built-in one. The floating orb only appears when you are outside of WizardOS."
+// A home-screen app window is WizardOS in front: it has its own orb, so the floating orb hides over it (it stayed over
+// it since 24 Oct, so two orbs showed and the app's orb stepped aside).
 test('Pinned home-screen apps hide the floating orb: every WizardOS window reports itself in front', async () => {
   // the real AppState.front and MainActivity.onStart/onStop, run
   class AppSessionActivity {} class MainActivity {}
