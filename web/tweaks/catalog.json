@@ -57,7 +57,8 @@
     "wizard/phone-bar-big",
     "wizard/agent-build-previews",
     "wizard/private-agent-ahead",
-    "wizard/messenger-default"
+    "wizard/messenger-default",
+    "wizard/status-marks"
   ],
   "defaults": [
     "wizard/update-hold-open"

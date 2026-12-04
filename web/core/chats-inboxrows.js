@@ -301,7 +301,33 @@ window.WizCore.chatsParts.inboxrows = function ({ actMark, actNeeds, actUnread, 
     return { av: subj && ibAvOn() ? ibSubjectAv(subj) : ibSig(ag), from: f ? (f.label || name) : ibAgentFrom(ag), ti: '' };
   }
   function ibFace(s) { return ibTagFace(ibTags(s)[0]?.name, rowAgent(s), ibSubjOf(s)); }
+  /* Status marks (wizard-ux issue 2354, switch wizard/status-marks, off by default; the Inbox and Sent screens James
+   * approved, supplied by Robert): one mark per row, right of the time. Inbox: an amber dot when it needs him, a green
+   * dot for a finished unread result, else none, never a spinner. Sent › Working: a lavender open arc that turns (12 px,
+   * 1.67 px stroke, round caps, about 288 degrees), with an amber dot centred inside when it also needs him, or a green
+   * one when a result is ready to read; Sent › Done: amber, green or none. Amber wins over green. Bold title = unread,
+   * never a second dot. Only the mark changes: which list a row is in is untouched. Look: the switch's tweak.css. */
+  const SM_ID = 'wizard/status-marks';
+  const smOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(SM_ID); } catch (_) { return false; } };
+  try { let was = smOn(); window.addEventListener?.('wos:experience', () => { const on = smOn(); if (on !== was) { was = on; ibRepaintAll(); } }); } catch (_) {}
+  // The row's one mark: `working` only for a row Sent draws under Working; amber (needs) wins over green (unread).
+  const smMark = ({ working = false, needs = false, unread = false }) => working ? (needs ? 'working-needs' : unread ? 'working-new' : 'working') : needs ? 'needs' : unread ? 'new' : '';
+  // A running chat's own facts (the list's needs / unread rules leave a running chat out): it asks him something he has
+  // not answered since (an ask older than his newest message is being worked on), or the agent wrote since he last read it.
+  const smAnswered = s => Date.parse(s.lastUserAt || '') > Date.parse(s.lastAssistantAt || s.previewAt || '');
+  const smRunNeeds = s => !!s && !s.archived && !smAnswered(s) && (['waiting_for_approval', 'unknown'].includes(s.status) || attOf(s)?.state === 'needs_you');
+  const smRunUnread = s => { try { return !!s && !s.archived && !!LIVE.isNew?.(s); } catch (_) { return false; } };
+  const SM_LABEL = { working: 'Working', 'working-needs': 'Working · needs you', 'working-new': 'Working · a result is ready', needs: 'Needs you', new: 'Unread' };
+  // The open arc (pathLength 100: 80 drawn, 20 open = 288 degrees), the inner dot centred in it.
+  const smArc = inner => `<svg class="ch-sm-arc" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false"><circle class="ch-sm-track" cx="6" cy="6" r="5.165" pathLength="100"/>${inner ? `<circle class="ch-sm-in ch-sm-${inner}" cx="6" cy="6" r="2.25"/>` : ''}</svg>`;
+  function smMarkHtml(m) {
+    if (!SM_LABEL[m]) return '';
+    const inner = m === 'working-needs' ? 'needs' : m === 'working-new' ? 'new' : '';
+    const body = m.startsWith('working') ? `<i class="ch-sm-w" role="img" aria-label="${SM_LABEL[m]}">${smArc(inner)}</i>` : `<i class="ch-chan-dot ch-sm-dot${m === 'new' ? ' new' : ''}" role="img" aria-label="${SM_LABEL[m]}"></i>`;
+    return `<span class="ch-ib-mk ch-sm" data-mark="${m}">${body}</span>`;
+  }
   function ibMark(m) {
+    if (smOn()) return smMarkHtml(m);
     return m === 'working' ? '<span class="ch-ib-mk"><i class="ch-spin" role="img" aria-label="Working"></i></span>'
       : m === 'needs' ? '<span class="ch-ib-mk"><i class="ch-chan-dot" role="img" aria-label="Needs you"></i></span>'
       : m === 'new' ? '<span class="ch-ib-mk"><i class="ch-chan-dot new" role="img" aria-label="Unread"></i></span>' : '';
@@ -353,11 +379,16 @@ window.WizCore.chatsParts.inboxrows = function ({ actMark, actNeeds, actUnread, 
   function ibThreadRow(s, pin, sent = null, run = false, att = null, tag = null) {
     // An Inbox row has no working mark (wizard-ux issue 1829): a run he started is in Sent › Working, one the agent
     // started is in Inbox › Working (`run`).
-    const m0 = actMark(s), m = sent?.working || run ? 'working' : m0 === 'working' ? (actNeeds(s) ? 'needs' : actUnread(s) ? 'new' : '') : m0, f0 = ibFace(s), unread = m === 'new';
+    // Status marks (issue 2354, switch wizard/status-marks): the arc only in Sent › Working, with amber or green inside it;
+    // anywhere else a running chat (Inbox › Working, an Inbox ask whose helper runs) draws amber, green or none. A running
+    // chat with a result to read has the bold title.
+    const sm = smOn(), m0 = actMark(s), m = sm ? (sent?.working ? smMark({ working: true, needs: smRunNeeds(s), unread: smRunUnread(s) }) : isWorking(s) ? smMark({ needs: smRunNeeds(s), unread: smRunUnread(s) }) : smMark({ needs: actNeeds(s), unread: actUnread(s) }))
+      : sent?.working || run ? 'working' : m0 === 'working' ? (actNeeds(s) ? 'needs' : actUnread(s) ? 'new' : '') : m0, f0 = ibFace(s), unread = m === 'new' || m === 'working-new';
+    const needsCls = m === 'needs' || m === 'working-needs';
     // Tinted tag icons (issue 2324): a tag's own list names that tag, so its circle and colour are that tag's too.
     const ft = tag?.name ? ibTagFace(tag.name, rowAgent(s)) : null;
     const f = tag ? (ft?.ti ? { av: ft.av, from: tag.from || ft.from, ti: ft.ti } : { av: f0.av, from: tag.from || f0.from, ti: f0.ti }) : f0;
-    return ibRow({ key: `row:${esc(s.id)}`, wrap: `${pin ? ' pinned' : ''}${sent ? ' ch-st-wrap' : ''}${att ? ' ch-at-wrap' : ''}`, cls: `${unread ? ' unread' : ''}${m === 'needs' ? ' needs' : ''}${sent ? ' ch-st-row' : ''}`, open: `data-chopen="${esc(s.id)}"${sent ? ` data-chsentthread="${esc(sent.key)}"` : ''} aria-haspopup="dialog" aria-keyshortcuts="Shift+F10"`, tip: 'Open thread · hold or open the context menu for actions',
+    return ibRow({ key: `row:${esc(s.id)}`, wrap: `${pin ? ' pinned' : ''}${sent ? ' ch-st-wrap' : ''}${att ? ' ch-at-wrap' : ''}`, cls: `${unread ? ' unread' : ''}${needsCls ? ' needs' : ''}${sent ? ' ch-st-row' : ''}`, open: `data-chopen="${esc(s.id)}"${sent ? ` data-chsentthread="${esc(sent.key)}"` : ''} aria-haspopup="dialog" aria-keyshortcuts="Shift+F10"`, tip: 'Open thread · hold or open the context menu for actions',
       av: f.av, from: esc(f.from) + (tag?.word ? `<span class="ch-ib-st" data-tag-place="${esc(tag.word)}">${esc(tag.word)}</span>` : ''), pin, time: esc(ago(LIVE.cardAt(s))), title: (att ? `<span class="ch-at-rk" aria-label="Number ${att.rank}:">${att.rank}</span>` : '') + esc(s.title || 'New chat'), mark: ibMark(m),
       // A saved, unsent draft says "✎ Draft" ahead of the title (wizard-ux issues 1445, 1604), as every Chats row does.
       lead: typeof draftTag === 'function' ? draftTag(s) : '',
