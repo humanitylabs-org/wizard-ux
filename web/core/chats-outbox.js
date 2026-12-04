@@ -124,7 +124,7 @@ window.WizCore.chatsParts.outbox = function ({ ch, CH, CHECK_SVG, elOf, esc, H, 
     const RB = globalThis.WosActionCards?.tapLinesHtml ? globalThis.WosActionCards : null, taps = RB && p.text ? KIT.tapsOf?.(p.text)?.taps || [] : [];
     // Words typed beside waiting picks (issue 2334) show under the Tapped line, in the same pending message.
     const tapWords = taps.length && KIT.tapWords ? KIT.tapWords(p.text) : '';
-    if (taps.length) return `<div class="msg u pending ${p.state} ch-taps-pending" data-ob="${esc(p.id)}"><div class="ch-renamed ch-taps" data-rb-taps>${RB.tapLinesHtml(taps)}</div>${tapWords ? `<div class="bub">${md(tapWords)}</div>` : ''}<div class="pmeta">${pendingState(p, s)}</div></div>`;
+    if (taps.length) return `<div class="msg u pending ${p.state} ch-taps-pending" data-ob="${esc(p.id)}"><div class="ch-renamed ch-taps" data-rb-taps>${RB.tapLinesHtml(taps)}</div>${tapWords || files.length ? `<div class="bub">${userMedia(c || { media: [] }, files, [])}${tapWords ? md(tapWords) : ''}</div>` : ''}<div class="pmeta">${pendingState(p, s)}</div></div>`;
     return `<div class="msg u pending ${p.state}${p.steered ? ' steer' : ''}${p.reply ? ' has-rq' : ''}" data-ob="${esc(p.id)}"><div class="bub">${replyCard(KIT.reply.clean(p.reply))}${voice}${userMedia(c || { media: [] }, files, [])}${words ? md(words) : ''}</div><div class="pmeta">${pendingState(p, s)}</div></div>`;
   }
   // A thread that is still on its way: this device has an unsent/unconfirmed message for it, or the list shows its
