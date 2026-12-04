@@ -66,11 +66,6 @@ window.WizCore.chatsParts.events = function ({ attOf, ch, CH, deferredOf, H, hol
     let wasHead = !!window.WizCore?.headActsOn?.();
     new MutationObserver(() => { const on = !!window.WizCore?.headActsOn?.(); if (on === wasHead) return; wasHead = on; for (const id of Object.keys(CH)) if (W[id]?.thread) renderThreadNow(W[id]); })
       .observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] });
-    // Open chat header like the Chats title bar (wizard-ux issue 2330): an open chat swaps its status tile for the row's
-    // mark, and back, the moment the switch flips.
-    let wasTtb = !!window.WizCore?.threadTitleBarOn?.();
-    new MutationObserver(() => { const on = !!window.WizCore?.threadTitleBarOn?.(); if (on === wasTtb) return; wasTtb = on; for (const id of Object.keys(CH)) if (W[id]?.thread) renderThreadNow(W[id]); })
-      .observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] });
   }
   // A pin changed here, on another tab, or on another device (pulled through the shared preferences).
   // The device refused to store drafts (storage full): say so, the words stay in the box on screen (issue 1444).

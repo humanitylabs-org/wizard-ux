@@ -202,7 +202,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Now playing**: Bars on a playing app's icon; tap to pause. Desktop: Option+P.
 - **One quiet phone notification**: Android: no Ready line.
 - **One-tap Snooze · bottom of Ready**: Snooze parks a thread at the bottom of Ready.
-- **Open chat header like the Chats title bar**: Chat header like the list's.
 - **Preview apps your agent builds**: Agent-built apps preview beside their chat.
 - **Private agent ready ahead**: Private agent builds behind Welcome.
 - **Private first setup**: New installs start private with Tinfoil.
@@ -229,6 +228,7 @@ Switches that are ordinary settings or views, not tester switches:
 - **Open the holding app**: Update banner opens it. Where: Settings › Try new features › Open the holding app.
 
 No longer switches (owners and old chats may still name them):
+- **Chat header**: on for all.
 - **Messenger in Recent**: on for all.
 - **Tag icons**: on for all.
 - **Orb sees what you watch**: on for all.
