@@ -11,6 +11,7 @@
 //   d-needs      finished, needs him (he sent into it)           Inbox and Sent › Done: amber dot
 //   d-read       finished and read (he sent into it)             Sent › Done: no mark (Inbox: no mark)
 //   i-both       finished, needs him and unread (mixed)          Inbox: amber dot (amber wins)
+//   r-<agent>-*  routed host-profile / container / restricted chats: the main agent's marks for the same states
 // QA_SWITCH=on (default): the marks above, one per row, Inbox never a spinner, the arc an open (not closed) ring that
 // turns, no second unread dot, bold title = unread. QA_SWITCH=off: today's marks (recorded, not asserted beyond "the
 // list draws"). Screenshots: QA_OUT/<shell>-<skin>-<on|off>-{inbox,sent}.png.
@@ -35,15 +36,28 @@ const T = {
   'd-read': { title: 'Grocery order for Saturday', at: now - 90 * M, attention: fyi('Ordered.'), msgs: [['user', 'Order groceries', 0], ['assistant', 'Ordered.', 30]] },
   'i-both': { title: 'Dentist slot for Thursday', at: now - 30 * M, attention: needs('9:00 or 14:00?'), msgs: [['assistant', '9:00 or 14:00?', 0]], unseen: true },
 };
+// Agent parity (main vs routed): three routed agents (host-profile, container, restricted), each with a running chat that
+// asks him, a finished unread one and a finished read one, served by their own ?agent= list. Their rows join the phone's
+// and the AI apps pane's Inbox: amber, green or none, never the arc (a routed agent has no Sent).
+const AGENTS = [{ id: 'hermes', label: 'Wizard', harness: 'hermes', privacy: 'standard', is_default: true, status: 'running', appearance: { glyph: 'a', hue: 260 } }]
+  .concat([['host', 'Host ops'], ['container', 'Box'], ['restricted', 'Locked']].map(([id, label]) => ({ id, label, harness: 'hermes', privacy: 'standard', status: 'running', appearance: { glyph: id[0], hue: 120 } })));
+const ROUTED = Object.fromEntries(['host', 'container', 'restricted'].map(a => [a, {
+  [`r-${a}-run`]: { title: `${a} run`, at: now - 5 * M, status: 'running', attention: needs('Go ahead?'), msgs: [['user', 'Start', 0], ['assistant', 'Go ahead?', 20]], unseen: true },
+  [`r-${a}-new`]: { title: `${a} result`, at: now - 25 * M, attention: fyi('Done.'), msgs: [['user', 'Do it', 0], ['assistant', 'Done.', 20]], unseen: true },
+  [`r-${a}-read`]: { title: `${a} old`, at: now - 95 * M, attention: fyi('Ok.'), msgs: [['user', 'Hi', 0], ['assistant', 'Ok.', 20]] },
+}]));
+const routedOf = id => { for (const [a, t] of Object.entries(ROUTED)) if (t[id]) return [a, t[id]]; return null; };
 const sid = c => 'sent_' + c.repeat(24);
 const SENT = ['s-run', 's-run-needs', 's-run-new', 's-run-both', 'd-new', 'd-needs', 'd-read'].map((t, i) => ({ id: sid('abcdef0'[i]), at: T[t].at, source: 'typed', text: T[t].msgs[0][1], route: 'agent', decided_by: 'owner_words', rules_matched: ['typed'], tags: [], urgent: false, thread_id: t, record_id: null, state: T[t].status === 'running' ? 'running' : 'done', wants_reply: true }));
 const raw = (id, s) => ({ id, title: s.title, runtime: 'direct', status: s.status || 'completed', updated_at: iso(s.at), updatedAt: iso(s.at), last_active: s.at / 1000,
   message_count: s.msgs.length, messageCount: s.msgs.length, preview: s.msgs.at(-1)?.[1] || '', preview_role: s.msgs.at(-1)?.[0], ...(s.msgs.some(m => m[0] === 'assistant') ? { last_assistant_at: iso(s.at) } : {}),
   ...(s.attention ? { wizard_attention: s.attention } : {}) });
-const SEEN = () => ({ state: { initializedAt: 1, threads: Object.fromEntries(Object.entries(T).map(([id, s]) => [`direct:${id}`, { updatedAt: iso(s.at), assistantActivityAt: iso(s.unseen ? s.at - M : s.at), seenAt: s.unseen ? 0 : now }])) } });
+const seenRec = s => ({ updatedAt: iso(s.at), assistantActivityAt: iso(s.unseen ? s.at - M : s.at), seenAt: s.unseen ? 0 : now });
+const SEEN = () => ({ state: { initializedAt: 1, threads: Object.fromEntries(Object.entries(T).map(([id, s]) => [`direct:${id}`, seenRec(s)])
+  .concat(Object.entries(ROUTED).flatMap(([a, t]) => Object.entries(t).map(([id, s]) => [`agent/${a}/direct:${id}`, seenRec(s)])))) } });
 // What each row must show with the switch on (null: the row is not in that list).
 const WANT = {
-  inbox: { 'd-new': 'new', 'd-needs': 'needs', 'i-both': 'needs', 'd-read': '' },
+  inbox: { 'd-new': 'new', 'd-needs': 'needs', 'i-both': 'needs', 'd-read': '', ...Object.fromEntries(Object.keys(ROUTED).flatMap(a => [[`r-${a}-new`, 'new'], [`r-${a}-read`, '']])) },
   sent: { 's-run': 'working', 's-run-needs': 'working-needs', 's-run-new': 'working-new', 's-run-both': 'working-needs', 'd-new': 'new', 'd-needs': 'needs', 'd-read': '' },
 };
 const report = { origin, web, switch: SW ? 'on' : 'off', cases: [] };
@@ -80,6 +94,7 @@ const report = { origin, web, switch: SW ? 'on' : 'off', cases: [] };
             if (fs.existsSync(abs) && fs.statSync(abs).isFile()) return r.fulfill({ path: abs });
             return r.fulfill({ status: 404, body: 'No synthetic static asset' });
           }
+          if (p === '/wizard/v1/agents') return r.fulfill({ json: { agents: AGENTS } });
           if (p === '/wizard/v1/sent') return r.fulfill({ json: { rows: SENT, next: null, check: null } });
           if (p === '/wizard/v1/agent-inbox') return r.fulfill({ json: { records: [], check: null } });
           if (p === '/wizard/thread-seen') return r.fulfill({ json: SEEN() });
@@ -88,10 +103,14 @@ const report = { origin, web, switch: SW ? 'on' : 'off', cases: [] };
           if (p === '/wizard/v1/channels') return r.fulfill({ json: { schema: 'wizard.channels/1', sort: 'az', channels: [] } });
           if (p === '/wizard/v1/channels/read') return r.fulfill({ json: { at: {} } });
           if (p === '/wizard/hermes/api/sessions' && u.searchParams.has('channel')) return r.fulfill({ json: { object: 'list', data: [], offset: 0, limit: 100, has_more: false, snapshot: 'snap', window: 'channel', channel: u.searchParams.get('channel'), order: 'recent' } });
-          if (p === '/wizard/hermes/api/sessions') return r.fulfill({ json: { data: Object.entries(T).map(([id, s]) => raw(id, s)), has_more: false } });
+          if (p === '/wizard/hermes/api/sessions') {
+            const ag = u.searchParams.get('agent') || '';
+            if (ag && ag !== 'hermes') return r.fulfill({ json: { data: Object.entries(ROUTED[ag] || {}).map(([id, s]) => raw(id, s)), has_more: false } });
+            return r.fulfill({ json: { data: Object.entries(T).map(([id, s]) => raw(id, s)), has_more: false } });
+          }
           const m = /^\/wizard\/hermes\/api\/sessions\/([^/]+)(\/messages)?$/.exec(p);
           if (m) {
-            const id = decodeURIComponent(m[1]), s = T[id]; if (!s) return r.fulfill({ status: 404, json: { error: 'missing' } });
+            const id = decodeURIComponent(m[1]), s = T[id] || routedOf(id)?.[1]; if (!s) return r.fulfill({ status: 404, json: { error: 'missing' } });
             const t0 = s.at / 1000 - 600;
             return r.fulfill({ json: m[2] ? { messages: s.msgs.map(([role, content, dt]) => ({ role, content, timestamp: t0 + dt })) } : { session: raw(id, s) } });
           }
@@ -118,7 +137,7 @@ const report = { origin, web, switch: SW ? 'on' : 'off', cases: [] };
             const spins = wrap ? [...wrap.querySelectorAll('.ch-spin, .ch-sm-arc')].filter(n => n.getClientRects().length) : [];
             const arc = wrap?.querySelector('.ch-sm-arc circle.ch-sm-track');
             const t = wrap?.querySelector('.ch-ib-t'), arcSvg = wrap?.querySelector('svg.ch-sm-arc');
-            o[b.dataset.chopen] = { sec, mark: mk?.dataset.mark ?? (spins.length ? 'working' : dots.length ? (dots[0].classList.contains('new') ? 'new' : 'needs') : ''), dots: dots.length, spins: spins.length,
+            o[b.dataset.chopen] = { sec, agent: b.closest('[data-agent]')?.dataset.agent || '', mark: mk?.dataset.mark ?? (spins.length ? 'working' : dots.length ? (dots[0].classList.contains('new') ? 'new' : 'needs') : ''), dots: dots.length, spins: spins.length,
               label: mk?.querySelector('[aria-label]')?.getAttribute('aria-label') || '', weight: t ? Number(getComputedStyle(t).fontWeight) : 0,
               arc: arc ? { dash: getComputedStyle(arc).strokeDasharray, cap: getComputedStyle(arc).strokeLinecap, sw: getComputedStyle(arc).strokeWidth, size: parseFloat(getComputedStyle(arcSvg).width), anim: getComputedStyle(arcSvg).animationName } : null,
               inner: wrap?.querySelector('.ch-sm-arc .ch-sm-in') ? getComputedStyle(wrap.querySelector('.ch-sm-arc .ch-sm-in')).fill : '',
@@ -150,7 +169,17 @@ const report = { origin, web, switch: SW ? 'on' : 'off', cases: [] };
               assert.equal(!!got.inner, m !== 'working', `${id}: inner dot only for the two variants`);
             }
             if (m === 'new' || m === 'working-new') assert.ok(got.weight >= 600, `${id}: unread title is bold ${got.weight}`);
+            if (m === 'needs' || m === 'working-needs') assert.ok(got.weight >= 600, `${id}: a row that needs him has the bold title ${got.weight}`);
             if (m === '') assert.ok(got.weight < 600, `${id}: a read row's title is not bold ${got.weight}`);
+          }
+          // Agent parity: a routed agent's running chat that asks him wears the main agent's mark for the same state where
+          // it is listed (Sent › Working: the arc with amber inside; an Inbox: amber, never the arc), and is listed.
+          entry.routedRun = Object.keys(ROUTED).map(a => [a, entry.inbox[`r-${a}-run`]?.mark ?? null, entry.sent[`r-${a}-run`]?.mark ?? null]);
+          for (const a of Object.keys(ROUTED)) {
+            const i = entry.inbox[`r-${a}-run`], st = entry.sent[`r-${a}-run`];
+            assert.ok(i || st, `routed ${a}: its running chat is listed`);
+            if (st) assert.equal(st.mark, entry.sent['s-run-needs'].mark, `routed ${a} in Sent: the main agent's mark ${JSON.stringify(st)}`);
+            if (i) assert.equal(i.mark, 'needs', `routed ${a} in Inbox: amber, no arc ${JSON.stringify(i)}`);
           }
           for (const [id, r] of Object.entries(entry.inbox)) assert.ok(!r.mark.startsWith('working') && !r.spins, `Inbox shows no spinner (${id})`);
           assert.deepEqual([...new Set(Object.values(entry.sent).map(r => r.sec))].sort(), ['sentProcessed', 'sentWorking'], 'Sent keeps Working and Done');

@@ -113,6 +113,9 @@ test('switch on, Inbox: amber, green or none, never the arc or a spinner; amber 
   assert.deepEqual(marks(i), { dNew: 'new', dNeeds: 'needs', dRead: '', ibBoth: 'needs' });
   for (const [id, r] of Object.entries(i)) assert.doesNotMatch(r.html, /ch-sm-arc|ch-spin/, id);
   assert.match(i.dNew.cls, /\bunread\b/);
+  // A mixed row (needs him and unread) is bold through its needs class (slim-chat-rows.css: .unread and .needs titles are
+  // bold), so the amber mark alone wins and the time keeps its quiet colour, as in the approved screens.
+  assert.match(i.ibBoth.cls, /\bneeds\b/); assert.match(i.dNeeds.cls, /\bneeds\b/);
 });
 
 test('switch on: a routed agent\'s Inbox › Working (host-profile, container, restricted) shows no spinner, only amber / green / none', () => {
