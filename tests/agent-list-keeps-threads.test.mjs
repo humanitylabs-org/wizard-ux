@@ -12,7 +12,7 @@ const body = src.slice(src.indexOf('    async refreshAgents('), src.indexOf('   
 function store(fail) {
   const L = { agentSessions: {}, agentStatus: {}, windows: {}, seen: null, emit() {} };
   const A = { ready: true, others: () => [{ id: 'private' }] };
-  const c = { L, AG: () => A, AGENT_OF: new Map(), AGENT_POLL: new Map(), FULL_EVERY: 180000, LIST_SUPPORT: new Map(), AGENT_SEEN: { threads: {} }, AGENT_SEEN_KEY: 'k', Date, Object, Promise,
+  const c = { L, AG: () => A, AGENT_OF: new Map(), AGENT_POLL: new Map(), FULL_EVERY: 180000, RETRY_MS: [2000, 5000, 10000], LIST_SUPPORT: new Map(), AGENT_SEEN: { threads: {} }, AGENT_SEEN_KEY: 'k', Date, Object, Promise,
     keyOf: s => s.id, seenKeyOf: s => s.id, applyLocal() {}, addSynthetic() {}, merge: () => null, readLocal: () => null,
     later: a => a, writeLocal() {}, putSeen: async () => ({}), localStorage: { setItem() {} }, window: {},
     fetchSessions: async () => { if (fail.now) { const e = new Error('read failed'); e.status = fail.status; throw e; } return { sessions: [{ id: 't1' }] }; } };
@@ -29,6 +29,8 @@ test('a failed refresh keeps the agent threads already shown, marked Not up to d
   assert.equal(L.agentStatus.private.error, 'offline', 'sync bar says Not up to date');
   assert.equal(L.agentStatus.private.at, loadedAt, 'last updated keeps the real last read');
   assert.deepEqual(L.agentSessions.private.map(s => s.id), ['t1']);
+  assert.equal(L.agentStatus.private.fails, 1, 'failures in a row are counted, so one is retried quietly (wizard-os issue 1337)');
+  await L.refreshAgents({}); assert.equal(L.agentStatus.private.fails, 2);
   fail.now = false; await L.refreshAgents({});
   assert.deepEqual(L.agentStatus.private.error, '');
 });

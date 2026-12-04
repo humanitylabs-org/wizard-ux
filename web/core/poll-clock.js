@@ -154,6 +154,8 @@
       onState(fn) { if (typeof fn === 'function') stateSubs.add(fn); return () => stateSubs.delete(fn); },
       // live: the box answers the change number, so readers may poll slowly. unknown/absent: keep their own cadence.
       live: () => feed.state === 'live',
+      // When the box last answered the change number (0: never). Chats counts a quiet answer as "still current".
+      at: () => feed.at,
       state: () => feed.state,
     }),
     debug: () => ({ feed: { ...feed }, timers: recs.size, armed: [...recs.values()].filter(r => r.t).length, offset: OFFSET, log: log.slice() }),

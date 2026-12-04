@@ -85,7 +85,7 @@ const rows = () => [
         // (unchanged, appears later) never counts as this notice's height.
         down = true;
         await page.evaluate(() => WizLive.refresh());
-        await page.locator(list + ' .ch-sync.off').waitFor({ timeout: 15000 });
+        await page.locator(list + ' .ch-sync.off').waitFor({ timeout: 30000 }); // after the quiet retries (wizard-os issue 1337)
         await page.waitForTimeout(600);
         const off = await geo(); entry.offline = off;
         const s = off.sync, a = off.act;
