@@ -7,6 +7,8 @@
 //   (checked against the Inbox, Sent and Archived views); 3. search "trip" keeps compact rows, the tag line above the
 //   title and the word at its right; 4. the slim rows' tag-to-title gap is 1 px (3 before), nothing clipped;
 //   5. Back from the tag goes to Inbox and Wizard stays open; an agent's list from the menu is still that agent's feed.
+//   6. (wizard-ux issue 2349) the tag is named once above the rows: one row holds the back chevron, the tag's title and
+//   its ▾; that back goes to Inbox, the ▾ switches tag (🔎 Research, again named once), and Inbox's header has no back.
 //   A live skin change keeps it right. Shots and report.json go to QA_OUT. QA_ALSO=a,b turns other switches on from the
 //   start.
 const assert = require('node:assert/strict');
@@ -58,6 +60,8 @@ const report = { origin, web, viewport: [VW, VH], cases: [] };
     for (const skin of SKINS) {
       const stem = `tags-${skin}`, entry = { stem, errors: [], refused: [], writes: [], steps: {} }; report.cases.push(entry);
       const threads = fresh(), box = boxFresh();
+      // The second skin's box has two Wizards, as James's does: the Wizard switcher (layers icon) sits in the list's title row.
+      const twoWizards = skin !== SKINS[0];
       const context = await browser.newContext({ viewport: { width: VW, height: VH }, isMobile: true, hasTouch: true, serviceWorkers: 'block', userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' });
       try {
         await context.routeWebSocket('**/*', w => w.close());
@@ -97,7 +101,7 @@ const report = { origin, web, viewport: [VW, VH], cases: [] };
           if (p === '/wizard/v1/agent-inbox') return r.fulfill({ json: { records: u.searchParams.get('kind') === 'needs_you' ? box.records.filter(x => x.state === 'new') : [], check: null, stay: [] } });
           if (p === '/wizard/thread-seen') return r.fulfill({ json: { state: { initializedAt: 1, threads: Object.fromEntries(Object.entries(threads).filter(([k]) => k !== 'qa-new').map(([k, s]) => [`direct:${k}`, k === 'qa-sent' ? { updatedAt: iso(s.at), messageCount: s.msgs.length, status: 'completed', seenAt: s.at + 60e3 } : { updatedAt: iso(s.at), assistantActivityAt: iso(s.at), seenAt: s.at + 60e3 }])) } } });
           if (p === '/wizard/v1/pages/wizard-look/look.json') return r.fulfill({ status: 404, json: { error: 'not_here' } });
-          if (p === '/wizard/v1/ui-preferences') return r.fulfill({ json: { migrations: { 'launcher-seed-v1': true, 'launcher.v1': true }, spaces: [], pinnedChats: [] } });
+          if (p === '/wizard/v1/ui-preferences') return r.fulfill({ json: { migrations: { 'launcher-seed-v1': true, 'launcher.v1': true }, spaces: [], pinnedChats: [], ...(twoWizards ? { savedWizards: [{ id: 'remote-a', name: 'Archimedes', url: 'https://archimedes.test/' }] } : {}) } });
           if (p === '/wizard/v1/setup') return r.fulfill({ json: { first_run: false, seen: true } });
           if (p === '/wizard/v1/channels') return r.fulfill({ json: { schema: 'wizard.channels/1', sort: 'az', migratedAt: iso(now - D), channels: CHANNELS.map(c => ({ ...c, count: Object.values(threads).filter(t => t.channel === c.id).length })), tags: true } });
           if (p === '/wizard/v1/channels/read') return r.fulfill({ json: { schema: 'wizard.channel-reads/1', at: {} } });
@@ -181,6 +185,16 @@ const report = { origin, web, viewport: [VW, VH], cases: [] };
             }) };
         });
         const listHtml = () => page.evaluate(() => [...document.querySelectorAll('.ch-list')].find(n => n.getClientRects().length)?.outerHTML || '');
+        // 6. The header over the rows (wizard-ux issue 2349): how many visible rows name the view, and where back sits.
+        const header = name => page.evaluate(name => {
+          const seen = n => !!n && n.getClientRects().length > 0 && getComputedStyle(n).display !== 'none' && getComputedStyle(n).visibility !== 'hidden';
+          const L = [...document.querySelectorAll('.ch-list')].find(seen), first = L?.querySelector('.ch-scroll');
+          const top = first ? first.getBoundingClientRect().top : Infinity;
+          const named = [...(L?.querySelectorAll('h2, b, span, button') || [])].filter(n => seen(n) && n.getBoundingClientRect().bottom <= top + 1 && n.children.length === 0 && n.textContent.trim() === name);
+          const r = n => { const b = n.getBoundingClientRect(); return { t: +b.top.toFixed(1), b: +b.bottom.toFixed(1), l: +b.left.toFixed(1), w: +b.width.toFixed(1), h: +b.height.toFixed(1) }; };
+          const t = L?.querySelector('[data-chfeedtitle], .ch-tbar'), back = [...(L?.querySelectorAll('[data-chchanback]') || [])].filter(seen);
+          return { names: named.length, oldRow: seen(L?.querySelector('.ch-chan-h')), title: t && seen(t) ? r(t) : null, backs: back.map(r), backInTitle: back.length === 1 && !!t?.contains(back[0]), pick: seen(t?.querySelector('[data-chswitch]')), ws: seen(L?.querySelector('.wz-workspaces-control')) ? r(L.querySelector('.wz-workspaces-control')) : null, html: (t?.outerHTML || '').slice(0, 700) };
+        }, name);
         const gapOf = L => L.rows.filter(r => r.from && r.title).map(r => +(r.title.t - r.from.b).toFixed(2));
         const search = async q => {
           if (!await page.locator('.ch-list [data-chsearch]').filter({ visible: true }).count()) await page.evaluate(() => [...document.querySelectorAll('[data-chtbsearch]')].find(n => n.getClientRects().length)?.click());
@@ -214,6 +228,28 @@ const report = { origin, web, viewport: [VW, VH], cases: [] };
           fs.writeFileSync(path.join(out, `on-${skin}-tag.html`), await listHtml());
           assert.ok(!S.onTag.feed && S.onTag.tagSec, 'on: the tag is a list of chats, not the feed ' + JSON.stringify(S.onTag));
           assert.match(S.onTag.title, /Trip/, 'the title is the tag name');
+          // 6. The tag is named once; back, the title and its ▾ are one row (wizard-ux issue 2349).
+          S.tagHead = await header('Trip');
+          assert.equal(S.tagHead.names, 1, 'the tag is named once above the rows ' + JSON.stringify(S.tagHead));
+          assert.ok(!S.tagHead.oldRow, 'no second "‹ Trip" row under the title ' + JSON.stringify(S.tagHead));
+          assert.ok(S.tagHead.backInTitle && S.tagHead.pick, 'back and the ▾ sit in the title row ' + JSON.stringify(S.tagHead));
+          assert.ok(S.tagHead.backs[0].w >= 44 && S.tagHead.backs[0].h >= 44, 'back is a 44 px target ' + JSON.stringify(S.tagHead));
+          if (S.tagHead.ws) assert.ok(S.tagHead.backs[0].l < 20 && S.tagHead.ws.l > VW / 2 && Math.abs(S.tagHead.ws.t - S.tagHead.backs[0].t) < 20, 'back leads the row, the Wizard switcher at its end ' + JSON.stringify(S.tagHead));
+          await tapAt('.ch-list [data-chfeedtitle] [data-chchanback]'); await nap(700);
+          S.tagBack = { view: await curView(), url: page.url() };
+          assert.equal(S.tagBack.view, 'inbox', 'the title row\'s back goes to Inbox ' + JSON.stringify(S.tagBack));
+          assert.ok(page.url().startsWith(origin + prefix), 'Wizard is still open');
+          S.inboxHead = await header('Inbox'); await shot('after-inbox-head');
+          assert.equal(S.inboxHead.backs.length, 0, 'the plain Inbox header has no back ' + JSON.stringify(S.inboxHead));
+          entry.twoWizards = twoWizards; if (twoWizards) assert.ok(S.tagHead.ws && S.inboxHead.ws, 'the Wizard switcher shows with two Wizards ' + JSON.stringify({ tag: S.tagHead, inbox: S.inboxHead }));
+          await view('#trip'); await nap(700);
+          await tapAt('.ch-list [data-chfeedtitle] [data-chswitch]'); await nap(500);
+          if (await page.locator('#chatsSwitch [data-csview="#research"]').filter({ visible: true }).count()) await tapAt('#chatsSwitch [data-csview="#research"]');
+          await nap(800);
+          S.tagSwitch = { view: await curView(), head: await header('Research') }; await shot('after-tag-switch');
+          assert.equal(S.tagSwitch.view, '#research', 'the ▾ switches to another tag ' + JSON.stringify(S.tagSwitch));
+          assert.ok(S.tagSwitch.head.names === 1 && !S.tagSwitch.head.oldRow && S.tagSwitch.head.backInTitle, 'that tag is named once too ' + JSON.stringify(S.tagSwitch));
+          await view('#trip'); await nap(700);
           assert.deepEqual(S.onTag.rows.map(r => r.id), TRIP, 'every Trip chat, Inbox, Sent and Archived, newest first ' + JSON.stringify(S.onTag.rows.map(r => r.id)));
           const inb = S.onInbox.rows[0];
           for (const r of S.onTag.rows) {

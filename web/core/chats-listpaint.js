@@ -161,10 +161,12 @@ window.WizCore.chatsParts.listpaint = function ({ actAllAgents, activityBody, ar
     // and the top tabs' spot); headRest: what the list shows over its rows (a tag's header, the filter count).
     const headMenu = side ? (runView ? runningHead() : sentView ? '' : chanHead(w, feed)) : csw && feed ? '' : ((tbTab && (!tbFind || siTb)) || (arcList && !csw) ? '' : `<div class="ch-top${tbTab ? ' ch-tbar-find' : ''}${tgh && tbTab ? ' ch-tgh-find' : ''}"><label class="ch-search${filtered ? ' has-chips' : ''}">${searchIn}${tbTab ? '' : fbtn}</label>${tgh && tbTab && !aiRow ? fbtn : ''}${AGID ? '' : (window.WosBell?.html?.() || '')}</div>`)
       + (topOn && sentTabs && !runView && !aiRow ? TOP_AT : ''); // the top tabs go under the search field, over the Tags sort (wizard-ux issue 2081)
-    const feedT = !side && csw && feed ? switcher.feedTitle(w, feed) : ''; // (a tag's own title: not the menu, it stays put)
+    // A tag's list names the tag once (wizard-ux issue 2349): its title row carries the back chevron, no "‹ Tag" row under it.
+    const tagOne = tagList && !side && csw;
+    const feedT = !side && csw && feed ? switcher.feedTitle(w, feed, tagOne) : ''; // (a tag's own title: not the menu, it stays put)
     // (with the pill bar Archived is a sibling of Inbox and Sent, not a deeper feed: its title is the only header, no
     // "‹ Archived" back row under it; wizard-ux issue 2235, James, 2 Dec 2026)
-    const headRest = (chanOn && pillView !== 'archived' ? chanHead(w, feed) : '')
+    const headRest = (chanOn && pillView !== 'archived' && !tagOne ? chanHead(w, feed) : '')
       // Switching Focus (agent/Space) never pushes the list down with a count line (James, 25 Oct 2026); only a status filter says how many matched.
       + (F && LIVE.ok ? `<div class="ch-count">${hitCount()} ${hitCount() === 1 ? 'chat' : 'chats'}${coachLine()}</div>` : '');
     const head = feedT + headMenu + headRest;
