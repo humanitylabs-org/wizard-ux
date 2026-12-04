@@ -129,10 +129,11 @@
       // The Agent Service restarts now and then (a deploy, follow-main): for a few seconds Caddy answers 502 or the
       // connection drops. That is a blip, not a failed take (wizard-ux#2429: two dictations went to Cancelled
       // recordings on one restart). Retry a gateway answer (502/503/504) or a network error before any answer with
-      // waits growing from 0.5 s to 2 s for up to TRANSCRIBE_RETRY_MS; a refusal (4xx, other 5xx) or the caller's abort fails at once.
+      // waits of 1, 2, 3, then 4 s for up to TRANSCRIBE_RETRY_MS (about 7 tries, so a few takes
+      // in a long outage stay under write-guard.js's 20 writes a minute); a refusal (4xx, other 5xx) or the caller's abort fails at once.
       const until = Date.now() + C.TRANSCRIBE_RETRY_MS;
       let r, j;
-      for (let wait = 500; ; wait = Math.min(wait * 2, 2000)) {
+      for (let wait = 1000; ; wait = Math.min(wait + 1000, 4000)) {
         let blip;
         try {
           r = await send(); j = await r.json().catch(() => ({}));

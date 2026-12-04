@@ -11,7 +11,7 @@ const read = f => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
 // The real config.js against a box whose transcriber answers from `answers` in turn (the last one repeats).
-async function config(answers, budget = 2000) {
+async function config(answers, budget = 5000) {
   const hits = [];
   const ctx = {
     console, Date, Intl, performance, FormData, AbortController, setTimeout, clearTimeout, CustomEvent: class {},
@@ -55,19 +55,19 @@ test('502, 502, then 200: the words are inserted once and the audio is never kep
 });
 
 test('503, 504 and a dropped connection are retried too', async () => {
-  const { C, hits } = await config([503, 'drop', 504, 'ok'], 5000);
+  const { C, hits } = await config([503, 'drop', 504, 'ok'], 8000);
   assert.equal((await C.transcribe(audio())).text, 'ok');
   assert.equal(hits.length, 4);
 });
 
 test('502 for longer than the budget still keeps the audio and shows the existing toast', async () => {
-  const { C, hits } = await config([502], 1200);
+  const { C, hits } = await config([502], 2500);
   const d = dictation(C), t0 = Date.now();
   await d.take('take-2');
   assert.deepEqual(d.log, ['retained']);
   assert.equal(d.field.value, '');
   assert.match(d.toasts[0], /Cancelled recordings/);
-  assert.ok(hits.length > 1 && Date.now() - t0 < 3000, `${hits.length} tries in ${Date.now() - t0} ms`);
+  assert.ok(hits.length > 1 && Date.now() - t0 < 5000, `${hits.length} tries in ${Date.now() - t0} ms`);
 });
 
 test('a refusal (4xx) or another 5xx fails at once, with its status', async () => {
