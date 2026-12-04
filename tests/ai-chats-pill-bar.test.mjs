@@ -231,8 +231,8 @@ test('desktop: the chats pane defaults to 384 px; the owner\'s own width wins', 
   assert.equal(sizesWith({ on: true, sized: { side: 220 } }), 320, 'never narrower than the bar needs (320)');
 });
 
-// wizard-ux issue 2348 (James, 2 Dec 2026: "space it in between the plus sign and the left edge"): the phone bar's right
-// edge is placed (--ch-pbar-right, a whole pixel, by WizCore.pillBar.place) so its two gaps match; the desktop is untouched.
+// owner-correction: humanitylabs-org/wizard-ux#2348 · 2026-12-02 · "Now it's pushed too far to the right, please kind of space it in between the plus sign and the left edge. Like, make it look nicely positioned in between there. You're like forcing it hard to one edge or the other."
+// wizard-ux issue 2348: the phone bar's right edge is placed (--ch-pbar-right, a whole pixel, by WizCore.pillBar.place) so its two gaps match; the desktop is untouched.
 test('the phone bar is centred between the left edge and the +: place() writes a whole-pixel right, once', () => {
   const run = (shell, fabLeft, barW = 205.21875, fabW = 54) => {
     const props = {}, writes = [], parent = {};
