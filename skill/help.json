@@ -367,7 +367,7 @@
       "where": "Settings › Try new features › Short answer first"
     },
     "miguel/now-playing": {
-      "help": "Bars on a playing app's icon; tap to pause. Desktop: Option+P.",
+      "help": "Bars on a playing app's icon; tap to pause.",
       "where": "Settings › Try new features › Now playing"
     },
     "miguel/calm-offline": {
@@ -419,7 +419,7 @@
       "where": "Settings › Try new features › Chats sized like TG style"
     },
     "wizard/chat-avatars": {
-      "help": "Each chat shows an emoji for its subject.",
+      "help": "Each chat shows a subject emoji.",
       "where": "Settings › Try new features › Subject avatars in Chats"
     },
     "wizard/matched-chats": {
@@ -441,6 +441,10 @@
     "wizard/chats-messenger-view": {
       "help": "Desktop: Chats left, Messenger right.",
       "where": "Settings › Appearance › Shell view › Chats + Messenger"
+    },
+    "wizard/inbox-cards": {
+      "help": "Cards, summaries open.",
+      "where": "Settings › Try new features › Inbox as catch-up cards"
     },
     "wizard/status-marks": {
       "help": "One clear mark per chat row.",
@@ -471,7 +475,7 @@
       "where": "Settings › Try new features › Big phone bar icons"
     },
     "miguel/machines-home": {
-      "help": "A slim status strip on Home; the rest in Settings › System.",
+      "help": "A slim status strip on Home.",
       "where": "Settings › Try new features › Machines on Home"
     },
     "wizard/agent-build-previews": {

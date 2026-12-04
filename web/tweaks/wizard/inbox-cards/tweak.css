@@ -1,0 +1,68 @@
+/* Inbox as catch-up cards (wizard-ux issue 2380; the design James approved to try, supplied by Robert): the cards drawn
+ * by web/core/chats-inboxrows.js ibcRow / ibcBody. A greeting and Show less on top, then rounded opaque cards 12 px
+ * apart: the tinted tag circle (44 px), the coloured tag name with the time and mark at the right, the title (wraps),
+ * the summary (up to five lines) and the Open button under it. A card swiped follows the finger over Archive (right,
+ * the accent wash) or Keep unread (left, the warning wash). Folded: the greeting and the top card centred, one line of
+ * summary, the other cards' edges peeking under it, "Show all N" below. Tokens only, every skin. */
+/* The Inbox section's own panel goes: the cards sit on the list's background. */
+html[data-tweaks~="wizard/inbox-cards"]:root .ch-list .ch-sec.ch-ib > .ch-sec-b:has(> .ch-ibc-list, > .ch-ibc-head) { background: none; border-radius: 0; overflow: visible; }
+html[data-tweaks~="wizard/inbox-cards"] .ch-list .ch-ibc-list { display: flex; flex-direction: column; gap: 12px; padding: 4px 8px 20px; }
+html[data-tweaks~="wizard/inbox-cards"] .ch-list .ch-ibc-head { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 4px 4px 0; }
+html[data-tweaks~="wizard/inbox-cards"] .ch-list .ch-ibc-hi { flex: 1; min-width: 0; font: 500 1.375rem / 1.25 var(--wz-font-ui, inherit); color: var(--wz-text); letter-spacing: -0.01em; overflow-wrap: anywhere; }
+html[data-tweaks~="wizard/inbox-cards"] .ch-list .ch-ibc-fold { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 4px 0 10px; border: 0; background: none; font: 500 0.9375rem / 1.2 var(--wz-font-ui, inherit); color: var(--wz-accent); cursor: pointer; }
+html[data-tweaks~="wizard/inbox-cards"] .ch-list .ch-ibc-fold .ch-ibc-ic { width: 16px; height: 16px; }
+/* With Attention triage on too: its top 3 and the rest are cards in the same column. */
+html[data-tweaks~="wizard/inbox-cards"] .ch-list .ch-ibc-list :is(.ch-at-top, .ch-at-rest) { display: flex; flex-direction: column; gap: 12px; }
+/* One card: its slot holds the swipe words under it. */
+html[data-tweaks~="wizard/inbox-cards"] .ch-list .ch-ibc-slot { position: relative; border-radius: 22px; }
+html[data-tweaks~="wizard/inbox-cards"] .ch-list .ch-ibc-under { position: absolute; inset: 0; display: none; align-items: center; justify-content: space-between; border-radius: 22px; overflow: hidden; pointer-events: none; }
+html[data-tweaks~="wizard/inbox-cards"] .ch-list .ch-ibc-slot:is(.is-right, .is-left) > .ch-ibc-under { display: flex; }
+html[data-tweaks~="wizard/inbox-cards"] .ch-list .ch-ibc-u { display: none; flex-direction: column; align-items: center; justify-content: center; gap: 6px; width: 132px; height: 100%; font: 600 0.8125rem / 1.2 var(--wz-font-ui, inherit); }
+html[data-tweaks~="wizard/inbox-cards"] .ch-list .ch-ibc-u .ch-ibc-ic { width: 22px; height: 22px; }
+html[data-tweaks~="wizard/inbox-cards"] .ch-list .ch-ibc-slot.is-right > .ch-ibc-under { background: color-mix(in srgb, var(--wz-accent) 24%, var(--wz-base)); }
+html[data-tweaks~="wizard/inbox-cards"] .ch-list .ch-ibc-slot.is-right .ch-ibc-u-arch { display: flex; color: var(--wz-accent); }
+html[data-tweaks~="wizard/inbox-cards"] .ch-list .ch-ibc-slot.is-left > .ch-ibc-under { justify-content: flex-end; background: color-mix(in srgb, var(--wz-warning, var(--wz-accent)) 22%, var(--wz-base)); }
+html[data-tweaks~="wizard/inbox-cards"] .ch-list .ch-ibc-slot.is-left .ch-ibc-u-keep { display: flex; color: var(--wz-warning, var(--wz-accent)); }
+html[data-tweaks~="wizard/inbox-cards"] .ch-list .ch-ibc-slot.is-past > .ch-ibc-under .ch-ibc-u { font-weight: 700; }
+/* The card itself (opaque: the surface over the base, so nothing shows through). */
+html[data-tweaks~="wizard/inbox-cards"]:root .ch-list .ch-ib-wrap.ch-ibc { position: relative; display: flex; flex-direction: column; align-items: stretch; border: 1px solid color-mix(in srgb, var(--wz-border) 90%, transparent); border-radius: 22px; background: linear-gradient(var(--wz-surface-raised), var(--wz-surface-raised)), var(--wz-base); box-shadow: none; overflow: hidden; touch-action: pan-y; transform: translateX(var(--ibc-dx, 0px)); transition: transform .18s ease-out; }
+html[data-tweaks~="wizard/inbox-cards"]:root .ch-list .ch-ib-wrap.ch-ibc.is-swiping { transition: none; }
+html[data-tweaks~="wizard/inbox-cards"]:root .ch-list .ch-ib-wrap.ch-ibc + .ch-ib-wrap, html[data-tweaks~="wizard/inbox-cards"]:root .ch-list .ch-ibc-slot + .ch-ibc-slot > .ch-ib-wrap { box-shadow: none; }
+html[data-tweaks~="wizard/inbox-cards"]:root .ch-list .ch-ib-wrap.ch-ibc::before { content: none; }
+html[data-tweaks~="wizard/inbox-cards"]:root .ch-list .ch-ib-wrap.ch-ibc > .ch-row.ch-ib-row { flex: none; min-height: 0; align-items: flex-start; gap: 14px; padding: 16px 16px 6px; border-radius: 0; background: transparent; }
+html[data-tweaks~="wizard/inbox-cards"]:root .ch-list .ch-ib-wrap.ch-ibc:not(:has(.ch-ibc-acts)) > .ch-row.ch-ib-row { padding-bottom: 16px; }
+html[data-tweaks~="wizard/inbox-cards"]:root .ch-list .ch-ib-wrap.ch-ibc > .ch-row.ch-ib-row:is(:hover, :active) { background: color-mix(in srgb, var(--wz-text) 4%, transparent); }
+html[data-tweaks~="wizard/inbox-cards"]:root .ch-list .ch-ibc .ch-ib-av { width: 44px; height: 44px; font-size: 1.25rem; }
+html[data-tweaks~="wizard/inbox-cards"]:root .ch-list .ch-ibc .ch-ib-av svg, html[data-tweaks~="wizard/inbox-cards"]:root .ch-list .ch-ibc .ch-ib-av .ag-sig { width: 24px; height: 24px; }
+html[data-tweaks~="wizard/inbox-cards"]:root .ch-list .ch-ibc .ch-ib-bd { gap: 2px; }
+html[data-tweaks~="wizard/inbox-cards"]:root .ch-list .ch-ibc .ch-ib-l1 { gap: 8px; min-height: 20px; }
+html[data-tweaks~="wizard/inbox-cards"]:root .ch-list .ch-ibc .ch-ib-from { font: 500 0.875rem / 1.3 var(--wz-font-ui, inherit); }
+html[data-tweaks~="wizard/inbox-cards"]:root .ch-list .ch-ibc .ch-ib-meta { flex: none; display: inline-flex; align-items: center; gap: 6px; margin-left: auto; }
+html[data-tweaks~="wizard/inbox-cards"]:root .ch-list .ch-ibc .ch-ib-meta time { font: 400 0.8125rem / 1.3 var(--wz-font-ui, inherit); font-variant-numeric: tabular-nums; color: var(--wz-text-muted); }
+html[data-tweaks~="wizard/inbox-cards"]:root .ch-list .ch-ibc .ch-ib-mk .ch-chan-dot { width: 8px; height: 8px; }
+html[data-tweaks~="wizard/inbox-cards"]:root .ch-list .ch-ibc .ch-ib-l2 { display: block; }
+html[data-tweaks~="wizard/inbox-cards"]:root .ch-list .ch-ibc .ch-ib-t { display: inline; white-space: normal; overflow: visible; font: 650 1.0625rem / 1.35 var(--wz-font-ui, inherit); color: var(--wz-text); overflow-wrap: anywhere; }
+html[data-tweaks~="wizard/inbox-cards"]:root .ch-list .ch-ibc .ch-ib-lead { margin-right: 6px; font: 400 1rem / 1.35 var(--wz-font-ui, inherit); color: var(--wz-text-secondary); }
+html[data-tweaks~="wizard/inbox-cards"]:root .ch-list .ch-ibc .ch-ibc-sum { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden; margin-top: 2px; font: 400 0.9375rem / 1.45 var(--wz-font-ui, inherit); color: var(--wz-text-secondary); overflow-wrap: anywhere; }
+html[data-tweaks~="wizard/inbox-cards"]:root .ch-list .ch-ibc .ch-ibc-sum .ch-al-mk { display: inline-flex; vertical-align: -2px; margin-right: 4px; }
+html[data-tweaks~="wizard/inbox-cards"]:root .ch-list .ch-ibc .ch-ibc-sum .ch-al-mk svg { width: 14px; height: 14px; }
+html[data-tweaks~="wizard/inbox-cards"]:root .ch-list .ch-ibc .ch-ibc-sum .ch-acard-chips { display: none; }
+/* The card's buttons, under the words (lined up with the title). */
+html[data-tweaks~="wizard/inbox-cards"]:root .ch-list .ch-ibc-acts { display: flex; flex-wrap: wrap; gap: 4px 18px; padding: 0 16px 10px 74px; }
+html[data-tweaks~="wizard/inbox-cards"]:root .ch-list .ch-ibc-act { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 2px; border: 0; background: none; font: 500 0.9375rem / 1.2 var(--wz-font-ui, inherit); color: var(--wz-accent); cursor: pointer; }
+html[data-tweaks~="wizard/inbox-cards"]:root .ch-list .ch-ibc-act:focus-visible, html[data-tweaks~="wizard/inbox-cards"] .ch-list .ch-ibc-fold:focus-visible, html[data-tweaks~="wizard/inbox-cards"] .ch-list .ch-ibc-deck:focus-visible { outline: 2px solid var(--wz-accent); outline-offset: 2px; border-radius: 10px; }
+/* Folded: the greeting and the deck in the middle of the list. */
+html[data-tweaks~="wizard/inbox-cards"] .ch-list .ch-ibc-list.is-folded { min-height: 58vh; justify-content: center; gap: 16px; }
+html[data-tweaks~="wizard/inbox-cards"] .ch-list .ch-ibc-head.is-folded { justify-content: center; text-align: center; }
+html[data-tweaks~="wizard/inbox-cards"] .ch-list .ch-ibc-head.is-folded .ch-ibc-hi { flex: none; }
+html[data-tweaks~="wizard/inbox-cards"] .ch-list .ch-ibc-deck { position: relative; isolation: isolate; display: flex; flex-direction: column; align-items: stretch; width: 100%; padding: 0 0 4px; border: 0; background: none; text-align: left; cursor: pointer; color: inherit; font: inherit; }
+html[data-tweaks~="wizard/inbox-cards"] .ch-list .ch-ibc-deck.is-two { padding-top: 0; }
+html[data-tweaks~="wizard/inbox-cards"]:root .ch-list .ch-ibc-deck .ch-ib-wrap.ch-ibc-top { position: relative; z-index: 3; transform: none; }
+html[data-tweaks~="wizard/inbox-cards"]:root .ch-list .ch-ibc-deck .ch-ibc-top > .ch-ib-row { display: flex; align-items: center; gap: 14px; padding: 14px 16px; }
+html[data-tweaks~="wizard/inbox-cards"]:root .ch-list .ch-ibc-deck .ch-ibc-top .ch-ib-t { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+html[data-tweaks~="wizard/inbox-cards"]:root .ch-list .ch-ibc-deck .ch-ibc-top .ch-ibc-sum { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+html[data-tweaks~="wizard/inbox-cards"] .ch-list .ch-ibc-edge { position: relative; z-index: 2; display: block; height: 10px; margin: -4px 10px 0; border: 1px solid color-mix(in srgb, var(--wz-border) 90%, transparent); border-top: 0; border-radius: 0 0 20px 20px; background: linear-gradient(var(--wz-surface-raised), var(--wz-surface-raised)), var(--wz-base); }
+html[data-tweaks~="wizard/inbox-cards"] .ch-list .ch-ibc-edge.two { z-index: 1; margin: -4px 22px 0; }
+html[data-tweaks~="wizard/inbox-cards"] .ch-list .ch-ibc-more { display: inline-flex; align-self: center; align-items: center; gap: 6px; min-height: 44px; margin-top: 6px; font: 500 0.9375rem / 1.2 var(--wz-font-ui, inherit); color: var(--wz-accent); }
+html[data-tweaks~="wizard/inbox-cards"] .ch-list .ch-ibc-more .ch-ibc-ic { width: 16px; height: 16px; transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) { html[data-tweaks~="wizard/inbox-cards"]:root .ch-list .ch-ib-wrap.ch-ibc { transition: none; } }

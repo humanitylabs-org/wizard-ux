@@ -196,13 +196,14 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Dock position and pinned chats**: Desktop: dock edge, pinned chats. Where: Settings › Appearance › Dock position.
 - **Double-tap Chats for Inbox**: Back to Inbox, at the top.
 - **Hide the bottom bar in an open chat**: Chat fills the phone.
+- **Inbox as catch-up cards**: Cards, summaries open.
 - **Inbox: the 3 things that matter now**: Hourly ping, urgent only between.
 - **Links wait for a tap**: Desktop: links wait on a card.
-- **Machines on Home**: A slim status strip on Home; the rest in Settings › System.
+- **Machines on Home**: A slim status strip on Home.
 - **Message menu on long-press**: Hold a message: Copy, Share, Reply.
 - **Messenger on every new Wizard**: New Wizards get Messenger.
 - **No agent name on chats when you have one agent**: One agent: chats show no agent name.
-- **Now playing**: Bars on a playing app's icon; tap to pause. Desktop: Option+P.
+- **Now playing**: Bars on a playing app's icon; tap to pause.
 - **One quiet phone notification**: Android: no Ready line.
 - **One-tap Snooze · bottom of Ready**: Snooze parks a thread at Ready's bottom.
 - **Preview apps your agent builds**: Agent-built apps preview by their chat.
@@ -217,7 +218,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Short answer first**: One-line answer first; tap for all.
 - **Short app names in the bar**: Bar: short names.
 - **Smart inbox: only what needs you**: Inbox: only what blocks you.
-- **Subject avatars in Chats**: Each chat shows an emoji for its subject.
+- **Subject avatars in Chats**: Each chat shows a subject emoji.
 - **Summary or full reply**: Summary card or full reply, never both.
 - **Tags only once you add one**: Tags tab once you add a tag.
 - **Tell the team about failed updates**: A failed update files a bug.
