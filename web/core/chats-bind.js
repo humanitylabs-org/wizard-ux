@@ -61,7 +61,7 @@ window.WizCore.chatsParts.bind = function ({ activityClick, actSetOrder, AGS, al
     const act = e.target.closest('[data-action-card] [data-act]'); if (act) { window.WosActionCards?.tap?.(act, (i, t) => toast(i, t, 3200)); return true; }
     // A button inside a reply (wizard-ux issue 1889, core/action-cards.js replyTap): picked on this frame, sent as one
     // owner message a few seconds after the last tap, through this thread's own send path (never the composer).
-    const rbt = e.target.closest('.ch-rb [data-rb]');
+    const rbt = e.target.closest('.ch-rb [data-rb], [data-rb-send]'); // [data-rb-send]: Send N of M (issue 2413)
     if (rbt && w.thread && w.thread !== '__new__') {
       // The thread's own agent, the way rowOf scopes it: the window's agent when it lists this id, else the id's owner.
       const wa = winAgent(W[owner(id)] || w), sid = w.thread, how = 'tapping a button in a reply';

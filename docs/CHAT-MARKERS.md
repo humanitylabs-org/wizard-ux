@@ -89,6 +89,11 @@ normal text and puts one line per ask where the buttons belong:
   The thread draws the taps as a quiet machine line (typed words beside them as the owner's bubble). Once sent, the
   picked state is read back from the thread's history, so a reload and every other device show it; a group can be
   changed until the agent has replied after its tap. Buttons with an `action` (issue 1973) still act on tap.
+- Send N of M (wizard-ux issue 2413, switch `wizard/reply-send-some`, off): while picks of a reply with several groups
+  wait, a `Send N of M` button sits under its last row. It sends that reply's picks so far as the same one message
+  (Tapped lines + one `[WIZARD_TAPS_V1]` line); its unanswered groups stay open, and the reply is marked skipped on
+  that device, so a later answer there goes at once as its own message. Switch off: no button, the form above as is.
 - Copy, the Chats list preview and any client that can't draw them: the labels as text (`[Go for it]
   [Drop this]`), so the owner can type one.
-- Tests: `tests/reply-buttons.test.mjs`; browser: `tests/qa-chat-reply-buttons.cjs`, `tests/qa-reply-buttons-form.cjs`.
+- Tests: `tests/reply-buttons.test.mjs`; browser: `tests/qa-chat-reply-buttons.cjs`, `tests/qa-reply-buttons-form.cjs`,
+  `tests/qa-reply-send-some.cjs` (Send N of M: `tests/reply-send-some.test.mjs`).
