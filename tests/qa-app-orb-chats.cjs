@@ -166,7 +166,12 @@ async function searchBar(b, skin, extra, r, strict, boundary = false) {
   // 7. Search with its own bar along the bottom (issue 2372): the app keeps the whole screen, the orb floats above the
   // bar, and every part of the bar (the field and its Go button) still takes a tap.
   const ctx3 = await context(b, { skin, entry: { writes: [], routes: [], created: [], runs: [], rows: [], routed: {} }, extra, boundary });
-  const s3 = await ctx3.newPage(), errs3 = []; s3.on('pageerror', e => errs3.push(String(e)));
+  const s3 = await ctx3.newPage(), errs3 = []; s3.on('pageerror', e => {
+    // Playwright's own serviceWorkers: 'block' script reads navigator.serviceWorker in every frame, which a sandboxed
+    // frame refuses (the same on origin/main): not the page's error.
+    if (boundary && /Failed to read the 'serviceWorker' property/.test(String(e))) return;
+    errs3.push(String(e));
+  });
   await s3.goto(`${ORIGIN}${PREFIX}index.html?app-session=${SEARCH.id}`, { waitUntil: 'commit' });
   await s3.locator('#singleApp iframe.appframe').first().waitFor({ timeout: 30000 });
   await s3.waitForSelector('#singleApp > .wapp-orb', { timeout: 15000 });
@@ -189,6 +194,7 @@ async function searchBar(b, skin, extra, r, strict, boundary = false) {
   if (strict) assert.ok(r.search.orbBottom <= r.search.barTop, `${skin}: the orb floats above Search's own bar ${JSON.stringify(r.search)}`);
   if (strict) assert.ok(r.search.hits.every(h => h.top && h.own === h.id), `${skin}: every control in Search's bar takes a tap ${JSON.stringify(r.search.hits)}`);
   if (strict) assert.deepEqual(errs3, [], `${skin}: Search, no page errors`);
+  r.search.errors = errs3;
   await ctx3.close();
   return r.search;
 }
