@@ -34,6 +34,7 @@ test('one or two failed reads in a row are retried quietly; the third, or 45 s o
   assert.equal(calmStatus({ ok: false, error: 'access', fails: 1, failSince: NOW }).error, 'access', 'a lost sign-in shows at once');
   assert.equal(calmStatus({ ok: true, error: '', at: NOW }).retrying, undefined, 'healthy stays healthy');
   assert.equal(calmStatus({ ok: false, error: 'offline', at: NOW }).error, 'offline', 'an agent whose status is error is not retried: it shows as not reachable');
+  assert.equal(calmStatus({ ok: true, error: 'offline', fails: 1, failSince: NOW, held: true }).error, 'offline', 'a list that answers 404 is held back, not retried: no quiet');
 });
 
 test('on a box with the change number, a quiet answer keeps an idle list current', () => {
@@ -51,4 +52,11 @@ test('on a box with the change number, a quiet answer keeps an idle list current
   assert.equal(off.freshAt(), NOW - 70000, 'a box without the change number polls every 15 s: the last read counts');
   const none = run(NOW, undefined).L; none.at = NOW - 70000;
   assert.equal(none.freshAt(), NOW - 70000);
+});
+
+test('pull to refresh repaints the list when its read settles (the Up to date flash, or the row again)', () => {
+  const pull = readFileSync(new URL('../web/core/chats-pull.js', import.meta.url), 'utf8');
+  const line = pull.split('\n').find(l => l.includes("c.ptrState = st.error || st.retrying ? '' : 'done';"));
+  assert.ok(line, 'the settle line');
+  assert.match(line.split('//')[0], /repaintList\(wid\);/, 'repaintList runs (it is not inside a comment)');
 });

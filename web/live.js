@@ -193,7 +193,7 @@
    * A failed read is retried after RETRY_MS; the row says Not up to date only once the list is really stuck: STUCK_FAILS
    * failures in a row, or reads failing for STUCK_MS. Access errors (403) and agents known to be down are never held back. */
   const RETRY_MS = [2000, 5000, 10000], STUCK_FAILS = 3, STUCK_MS = 45e3;
-  const calmStatus = st => st.error === 'offline' && st.fails > 0 && st.fails < STUCK_FAILS && Date.now() - (st.failSince || 0) < STUCK_MS ? { ...st, error: '', retrying: true } : st;
+  const calmStatus = st => st.error === 'offline' && !st.held && st.fails > 0 && st.fails < STUCK_FAILS && Date.now() - (st.failSince || 0) < STUCK_MS ? { ...st, error: '', retrying: true } : st;
   /* work: moved to live-work.js (wizard-ux issue 1665), called once here */
   const { AG, AGENT_OF, AGENT_SEEN, AGENT_SEEN_KEY, AGENT_WAIT, aq, ARCH_KEY, archiveAfterDays, byOldest, byPriority, cardAt, chatLayout, DAY, fetchDispositions, fetchSeen, groupSwitch, groupWork, inWorking, isDeferred, isErr, LAYOUT_KEY, needsApproval, otherAgent, prefOps, putPrefs, putSeen, readyRank, rq, sectionTime, snoozeLast, STALE_AFTER, bindLate: workLate } = window.WizCore.liveParts.work({ J, req });
   seenLate({ otherAgent, putSeen });
@@ -878,9 +878,12 @@
             this.agentSessions[id] = this.agentSessions[id] || [];
             // Failures in a row, so one missed read stays quiet while it is read again soon (wizard-os issue 1337).
             const fails = prev?.error ? (prev.fails || 0) + 1 : 1, failSince = (prev?.error && prev.failSince) || failAt;
-            this.agentStatus[id] = prev?.ok && error !== 'access' ? { ok: true, error, at: prev.at, fails, failSince } : { ok: false, error, at: failAt, fails, failSince };
-            const wait = error === 'offline' && e.status !== 404 && RETRY_MS[fails - 1];
-            if (wait) globalThis.setTimeout?.(() => { if (!document.hidden && this.agentStatus[id]?.error) this.refreshAgents(this.deferred, id).catch?.(() => {}); }, wait);
+            // A list that answers 404 is held back for FULL_EVERY (below), not retried: it is not quiet (held).
+            const held = e.status === 404;
+            this.agentStatus[id] = prev?.ok && error !== 'access' ? { ok: true, error, at: prev.at, fails, failSince, held } : { ok: false, error, at: failAt, fails, failSince, held };
+            const wait = error === 'offline' && !held && RETRY_MS[fails - 1];
+            // The retry runs outside L.refresh, so it repaints itself: its third failure is what shows Not up to date.
+            if (wait) globalThis.setTimeout?.(() => { if (!document.hidden && this.agentStatus[id]?.error) Promise.resolve(this.refreshAgents(this.deferred, id)).catch(() => {}).then(() => this.emit()); }, wait);
             // No list there (404): back off instead of re-asking on every poll; the retry tries the list shape again.
             if (e.status === 404) { p.holdUntil = Date.now() + FULL_EVERY; p.holdStatus = a.status || ''; LIST_SUPPORT.delete(id); }
           } finally { if (p.read === mine) p.read = null; }
