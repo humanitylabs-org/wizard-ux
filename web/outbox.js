@@ -1017,7 +1017,7 @@
     retry(id) { return queueRetry(items.get(id), ['failed', 'waiting', 'empty', 'held'], true); },
     lateLabel,
     // Issue 2436: one check for "Retry all would take this item", so a view offers Retry all only when it does something.
-    bulkRetry(it) { const x = typeof it === 'string' ? items.get(it) : it; return eligible(x, ['failed', 'waiting']) && !lostAudio(x); },
+    bulkRetry(it) { const x = typeof it === 'string' ? items.get(it) : it; return eligible(x, ['failed', 'waiting']) && !lostAudio(x) && !lateMessage(x); }, // a >6h-old one needs its own Retry (owner consent)
     retryAll(agent) { let n = 0; for (const it of items.values()) if ((agent === undefined || (it.agent || '') === agent) && api.bulkRetry(it) && queueRetry(it, ['failed', 'waiting'])) n++; return n; },
     // Why a listed item gets no Retry now, in plain words ('' when it can be retried, or held/unconfirmed say it themselves).
     whyNoRetry(it) {
