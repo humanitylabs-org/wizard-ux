@@ -60,7 +60,7 @@ function device(box, { mix = {}, recipe = null, channel = 'latest', defaultsOff 
   const E = window.WosExperience;
   if (box) sync = L.create({ req: box.req, store: { getItem: k => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, v) }, exp: E,
     skin: { chosen: null, current: 'obsidian', desktopBackdrop: { id: 'living' }, has: () => true, set() {} },
-    later: (f, ms) => { const t = { f, ms }; timers.push(t); return t; }, cancel: t => { const i = timers.indexOf(t); if (i >= 0) timers.splice(i, 1); } });
+    later: (f, ms) => { const t = { f, ms }; timers.push(t); return t; }, cancel: t => { const i = timers.indexOf(t); if (i >= 0) timers.splice(i, 1); }, pace: null });
   const flush = async () => { while (timers.length) { await timers.shift().f(); await tick(); } };
   const saved = () => JSON.parse(storage.get('wos.skin-tweaks.v1'));
   const running = () => Array.from(active).filter(id => !builtinDefaults(catalog).includes(id)).sort();
