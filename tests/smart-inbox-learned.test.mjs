@@ -66,13 +66,13 @@ test('issue 2340: the Smart inbox rule follows what it learned for a finished do
 
 // The shell half: WizCore.attentionVotes.learned on the box's vote list (the box's title / said fields, else the
 // shell's own list row and Sent log).
-function shell({ smart = true, list = [], sessions = {}, sent = [] } = {}) {
+function shell({ smart = true, list = [], sessions = {}, sent = [], agents = {} } = {}) {
   const ctx = vm.createContext({ console, setTimeout, clearTimeout, Promise, Map, Set, WeakSet, Date, JSON, Math, Number, String, Array, Object, Infinity, Symbol, Error, RegExp, encodeURIComponent, decodeURIComponent, URL });
   const tweaks = smart ? 'wizard/smart-inbox' : '';
   ctx.window = ctx; ctx.globalThis = ctx;
   ctx.document = { documentElement: { dataset: { tweaks } }, querySelectorAll: () => [], fonts: null };
   ctx.fetch = async u => ({ ok: true, status: 200, json: async () => (String(u) === '/wizard/v1/attention-votes' ? { votes: list } : { votes: [] }) });
-  ctx.WizLive = { emit() {}, agentOf: () => '', session: id => sessions[id] || null, sessions: Object.values(sessions), sentLog: { state: () => ({ ok: true, rows: sent }) } };
+  ctx.WizLive = { emit() {}, agentOf: id => agents[id] || '', ownerOf: s => s?.agent || '', session: id => sessions[id] || null, sessionFor: (id, a) => (sessions[id] && (sessions[id].agent || '') === a ? sessions[id] : null), sessions: Object.values(sessions), sentLog: { state: () => ({ ok: true, rows: sent }) } };
   vm.runInContext(read('web/core/chats-list-model.js'), ctx);
   vm.runInContext(read('web/core/chats-threadacts.js'), ctx);
   return ctx;
@@ -99,4 +99,15 @@ test('issue 2340: the shell learns from the box\'s vote list on every device; Sm
   const e = shell({ smart: false, list: [{ thread_id: 'qa-lisbon', turn: 'm1', vote: 'not_needed', at: 10, said: 'What is the weather in Lisbon tomorrow?' }] });
   e.WizCore.attentionVotes.learned(porto, said); await nap(20);
   assert.equal(e.WizCore.attentionVotes.learned(porto, said), '');
+});
+
+test('issue 2340: votes teach only their own agent\'s threads, also when a main and a routed thread share an id', async () => {
+  // The routed agent ops voted Didn't need me on its weather thread; the main agent has a thread with the same id.
+  const c = shell({ agents: { 'qa-twin': 'ops' }, list: [{ agent: 'ops', thread_id: 'qa-twin', turn: 'm1', vote: 'not_needed', at: 10, said: 'What is the weather in Lisbon tomorrow?' }] });
+  const A = c.WizCore.attentionVotes, said = { text: 'What is the weather in Porto tomorrow?' };
+  A.learned({ id: 'x', agent: 'ops' }, said); await nap(20);
+  assert.equal(A.learned({ id: 'qa-porto-ops', agent: 'ops', title: 'Porto' }, said), 'sent', 'the same agent learns');
+  assert.equal(A.learned({ id: 'qa-porto', title: 'Porto' }, said), '', 'the main agent does not learn from a routed agent\'s vote');
+  assert.equal(A.learned({ id: 'qa-twin', title: 'Porto' }, said), '', 'nor does the main thread that shares the voted id');
+  assert.equal(A.learned({ id: 'qa-twin', agent: 'ops', title: 'Porto' }, said), '', 'the voted thread itself: its own vote is vote(s)');
 });

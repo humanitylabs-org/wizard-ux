@@ -147,8 +147,8 @@ window.WizCore.attentionVotes = (() => {
           if (String(v.agent || '') !== agentOf(sid)) continue; // another agent's thread of the same id
           by.set(sid, new Map([[String(turn), { vote: v.vote, at: voteAt(v, turn) }]]));
           // Issue 2340: what the voted thread was (the box's title and his words in it), for the learning below.
-          const meta = { title: typeof v.title === 'string' ? v.title : '', said: typeof v.said === 'string' ? v.said : '' };
-          const had = META.get(sid); if (!had || had.title !== meta.title || had.said !== meta.said) { META.set(sid, meta); if (META.size > 600) META.delete(META.keys().next().value); VER++; }
+          const meta = { agent: String(v.agent || ''), title: typeof v.title === 'string' ? v.title : '', said: typeof v.said === 'string' ? v.said : '' };
+          const had = META.get(sid); if (!had || had.agent !== meta.agent || had.title !== meta.title || had.said !== meta.said) { META.set(sid, meta); if (META.size > 600) META.delete(META.keys().next().value); VER++; }
         }
         let moved = false;
         // A thread the box lists gets its newest vote; one it no longer lists (taken back anywhere) gets none.
@@ -194,9 +194,10 @@ window.WizCore.attentionVotes = (() => {
       let best = null, at = -1;
       for (const [turn, v] of t.votes) { const w = t.when.get(turn) ?? Infinity; if (w > at) { at = w; best = v; } }
       if (!best || !M?.learnKind) continue;
-      let row = null; try { row = window.WizLive?.session?.(sid) || null; } catch (_) {}
-      const meta = META.get(sid) || {};
-      votes.push({ thread: sid, vote: best, kind: M.learnKind({ id: sid, agent: agentOf(sid), source: row?.source || '', said: meta.said || said.get(`${agentOf(sid)}\n${sid}`)?.text || '', title: meta.title || row?.title || '' }) });
+      // The voted thread's agent: the box's list names it (a vote read on open is this id's own agent).
+      const meta = META.get(sid) || {}, agent = typeof meta.agent === 'string' ? meta.agent : agentOf(sid);
+      let row = null; try { row = window.WizLive?.sessionFor?.(sid, agent) || window.WizLive?.session?.(sid) || null; } catch (_) {}
+      votes.push({ thread: sid, vote: best, kind: M.learnKind({ id: sid, agent, source: row?.source || '', said: meta.said || said.get(`${agent}\n${sid}`)?.text || '', title: meta.title || row?.title || '' }) });
     }
     learnCache.key = key; learnCache.votes = votes; learnCache.memo = new Map();
     return learnCache;
@@ -206,9 +207,12 @@ window.WizCore.attentionVotes = (() => {
     const M = window.WizChatsListModel; if (!M?.learnedPlace) return '';
     void readList(false);
     const c = learnVotes(); if (!c.votes.length) return '';
-    const said = last?.text || '', mk = `${s.id}\n${s.title || ''}\n${said}`;
+    // The row's own agent (a main and a routed thread may share an id: WizLive.ownerOf reads the row, not the id).
+    let agent = ''; try { agent = typeof window.WizLive?.ownerOf === 'function' ? String(window.WizLive.ownerOf(s) || '') : agentOf(s.id); } catch (_) { agent = agentOf(s.id); }
+    if (agent === 'hermes') agent = '';
+    const said = last?.text || '', mk = `${agent}\n${s.id}\n${s.title || ''}\n${said}`;
     if (c.memo.has(mk)) return c.memo.get(mk);
-    const out = M.learnedPlace(M.learnKind({ id: s.id, agent: agentOf(s.id), source: s.source || '', said, title: s.title || '' }), c.votes, s.id);
+    const out = M.learnedPlace(M.learnKind({ id: s.id, agent, source: s.source || '', said, title: s.title || '' }), c.votes.filter(v => !(v.thread === s.id && v.kind.agent === agent)), '');
     if (c.memo.size > 2000) c.memo.clear();
     c.memo.set(mk, out);
     return out;
