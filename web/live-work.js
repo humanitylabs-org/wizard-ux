@@ -258,7 +258,13 @@ window.WizCore.liveParts.work = function ({ J, req }) {
     window.dispatchEvent(new Event('wos:prefs'));
     return prefsOff ? Promise.resolve(true) : syncOps();
   };
-  pullPrefs(); setInterval(pullPrefs, 30000);
+  // wizard-ux issue 2332: shared choices are read when the box says they changed (its change number, core/poll-clock.js)
+  // and every 5 min on the shared beat; a box without it every 2 min. Never while hidden; showing the page pulls (below).
+  const PREFS_CLOCK = globalThis.WosPoll; let prefsPulledAt = Date.now();
+  const pullPrefsNow = () => { prefsPulledAt = Date.now(); return pullPrefs(); };
+  pullPrefs(); setInterval(() => { if (!PREFS_CLOCK?.changes.live()) pullPrefsNow(); }, 120e3);
+  PREFS_CLOCK?.onTick(() => { if (!document.hidden && PREFS_CLOCK.changes.live() && Date.now() - prefsPulledAt >= 290e3) pullPrefsNow(); });
+  PREFS_CLOCK?.changes.on('preferences', () => { if (!document.hidden) pullPrefsNow(); });
   if (queuedOps().length) syncOps();
   // A phone coming back to the foreground fires visibilitychange/pageshow, rarely focus: pull then too, so pins and
   // other shared choices made on another device show at once instead of up to 30s later.

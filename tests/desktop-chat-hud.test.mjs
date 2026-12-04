@@ -95,7 +95,7 @@ test('render keeps the HUD above every desk and Home; the open HUD counts as vis
   assert.equal(JSON.stringify(visible(false, { id: 'h', open: true })), '["a1","h"]'); assert.equal(JSON.stringify(visible(true, { id: 'h', open: true })), '["h"]', 'over Home too');
   assert.equal(JSON.stringify(visible(false, { id: 'h', open: false })), '["a1"]');
   let tick = null; const loaded = [];
-  vm.runInNewContext(lineOf("setInterval(() => { if (document.hidden) return; for (const id of [...ws[cur].wins").trim(), { setInterval: f => { tick = f; }, document: { hidden: false }, ws: [{ wins: [] }], cur: 0, hud: { id: 'h', open: true }, twin: {}, twinShown: () => false, W: { h: { app: 'chats', thread: 't1' } }, CHATS: { isHosted: () => false, loadThread: w => loaded.push(w.thread) } });
+  vm.runInNewContext(lineOf("const pollOpen = () => { if (document.hidden) return; for (const id of [...ws[cur].wins").trim() + '\n' + lineOf('setInterval(pollOpen, 4000)').trim(), { globalThis: {}, setInterval: f => { tick = f; }, document: { hidden: false }, ws: [{ wins: [] }], cur: 0, hud: { id: 'h', open: true }, twin: {}, twinShown: () => false, W: { h: { app: 'chats', thread: 't1' } }, CHATS: { isHosted: () => false, loadThread: w => loaded.push(w.thread) } });
   tick(); assert.deepEqual(loaded, ['t1'], 'the open HUD keeps polling');
   const d = createDocument(); d.body.innerHTML = '<div class="hud-layer"></div>';
   const c = cascade(d.querySelector('.hud-layer'), css);

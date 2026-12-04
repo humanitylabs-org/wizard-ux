@@ -184,6 +184,11 @@
   // 10 minutes (wizard-os issue 648), enough to arm a Snooze set on another device.
   const HIDDEN_EVERY=10*60000;let readAt=0;
   const due=()=>{if(document.hidden&&DEV()&&Date.now()-readAt<HIDDEN_EVERY)return false;readAt=Date.now();return true};
-  function start(){if(poll)return;readAt=Date.now();void fresh();poll=setInterval(()=>{if(due())void fresh(true)},15000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)void fresh()});addEventListener('focus',()=>void fresh())}
+  // wizard-ux issue 2332: visible, every 15 s; on a box with the change number (core/poll-clock.js) when schedules change
+  // and every 5 min on the shared beat. Hidden, no interval runs at all: on the phone one timer reads every 10 min, so a
+  // Snooze set on another device still gets its native watch (wizard-ux issue 1468).
+  const P=globalThis.WosPoll,feedLive=()=>!!P?.changes.live();let hiddenT=0;
+  const hiddenRead=()=>{clearTimeout(hiddenT);hiddenT=0;if(!document.hidden||!DEV())return;hiddenT=setTimeout(()=>{hiddenT=0;if(!document.hidden)return;readAt=Date.now();void fresh(true);hiddenRead()},HIDDEN_EVERY)};
+  function start(){if(poll)return;readAt=Date.now();void fresh();poll=setInterval(()=>{if(!feedLive()&&due())void fresh(true)},15000);P?.onTick(()=>{if(!document.hidden&&feedLive()&&Date.now()-readAt>=290e3&&due())void fresh(true)});P?.changes.on('schedules',()=>{if(due())void fresh(true)});document.addEventListener('visibilitychange',()=>{if(document.hidden)hiddenRead();else{clearTimeout(hiddenT);hiddenT=0;void fresh()}});addEventListener('focus',()=>void fresh())}
   window.WosBoomerang={someday,start,refresh,open,close,back,banner,handle,dueFor,nextFor,forSession,focusFor,focusedOn,_returnLabel:returnLabel,_preset:preset,isOpen:()=>Boolean(sheet),_wallToUtc:wallToUtc,_addWallDays:addWallDays,_addWallMonths:addWallMonths,_daysInMonth:daysInMonth,_fromJob:fromJob,onChange(fn){listeners.add(fn);return()=>listeners.delete(fn)}};start();
 })();

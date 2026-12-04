@@ -334,6 +334,12 @@
   if (!/\/agents\//.test(location.pathname)) {
     A.load().then(() => A.loadBindings());
     A.loadOptions().catch(() => {});
-    setInterval(() => { if (!document.hidden) A.load(true).then(() => A.loadBindings(true)); }, 30e3);
+    // wizard-ux issue 2332: agents and app bindings rarely change: read when the box says they changed (its change
+    // number, core/poll-clock.js) and every 5 min on the shared beat; a box without it every 2 min. Never while hidden.
+    const P = globalThis.WosPoll; let readAt = Date.now();
+    const reload = () => { readAt = Date.now(); A.load(true).then(() => A.loadBindings(true)); };
+    setInterval(() => { if (!document.hidden && !P?.changes.live()) reload(); }, 120e3);
+    P?.onTick(() => { if (!document.hidden && P.changes.live() && Date.now() - readAt >= 290e3) reload(); });
+    P?.changes.on('agents', () => { if (!document.hidden) reload(); });
   }
 })();

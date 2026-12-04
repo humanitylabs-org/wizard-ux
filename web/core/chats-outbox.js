@@ -173,8 +173,12 @@ window.WizCore.chatsParts.outbox = function ({ ch, CH, CHECK_SVG, elOf, esc, H, 
     // The Agent Service omits status for settled historical sessions. A local in-flight override is live.
     const quiet = s && (!s.status || ['completed', 'cancelled', 'failed', 'interrupted'].includes(s.status))
       && Number.isSafeInteger(s.messageCount) && !LIVE.busy(w.thread) && !c.err && !pendingFor(w).length;
-    const age = isWorking(s) ? 3500 : quiet ? 60000 : 15000;
-    const fresh = c.loadedFor === w.thread && Date.now() - c.at < age && c.readRevision === revision && turnsCurrent(c, s);
+    // wizard-ux issue 2332: a quiet thread's safety re-read leaves on the shell's shared beat (core/poll-clock.js) with the
+    // other slow reads, every 5 min when the box answers the change number (any change re-reads at once, above).
+    const P = globalThis.WosPoll;
+    const age = isWorking(s) ? 3500 : quiet ? (P?.changes.live() ? 300e3 : 60000) : 15000;
+    const aged = Date.now() - c.at >= age && (!quiet || !P || P.beat());
+    const fresh = c.loadedFor === w.thread && !aged && c.readRevision === revision && turnsCurrent(c, s);
     // Status changes (Stopping…, Deferred, Archived) re-render the header even between message reads.
     const hk = s ? [s.status, !!s.archived, !!s.deferred, s.runId, s.backgroundResult?.id || '', s.backgroundResult?.reason || ''].join('|') : '';
     // Speed: a thread not yet read this page paints its last on-device copy at once (no skeleton);

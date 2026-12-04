@@ -448,14 +448,17 @@
     if (polling) return;
     polling = true;
     setTimeout(() => check(true), 1500);
-    setInterval(() => { if (!document.hidden) check(false); }, 60e3); // one tiny text file a minute
+    // One tiny text file every 2 minutes, on the shell's shared clock with the other slow reads (wizard-ux issue 2332).
+    setInterval(() => { if (!document.hidden) check(false); }, 120e3);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) { check(false); refreshReason(); } else maybeQuiet(); });
     if (H.autoApply) {
       for (const n of ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart', 'input', 'compositionstart'])
         document.addEventListener(n, touched, { capture: true, passive: true });
       // A hidden window keeps noticing releases (the same tiny file, at most once a minute) so it is current before anyone
       // comes back to it; a visible one is looked at every 30 s for having gone quiet.
-      setInterval(() => { if (document.hidden) check(false).then(maybeQuiet, () => {}); else maybeQuiet(); }, 30e3);
+      // The desktop shell only (autoApply): the one timer the shared clock (core/poll-clock.js) keeps running while hidden.
+      const quiet = () => { if (document.hidden) check(false).then(maybeQuiet, () => {}); else maybeQuiet(); };
+      setInterval(globalThis.WosPoll ? globalThis.WosPoll.awake(quiet) : quiet, 30e3);
     }
     addEventListener('wos-native-resume', () => { check(false); refreshReason(); });
     addEventListener('wizard-voice-state', refreshReason);

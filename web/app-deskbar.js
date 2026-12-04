@@ -75,11 +75,13 @@ window.WizCore.appParts.deskbar = function ({ $, $$, ago, APP, applyLayout, appV
     appVars.desks.forEach((_, i) => applyLayout(i));
   });
   // Open threads poll a little faster than the session list while Archimedes works.
-  // On the shell's shared tick, visible only (wizard-ux issue 2331).
-  (window.WizCore?.tick?.every || ((ms, fn) => setInterval(fn, ms)))(4000, () => {
+  // On the shell's shared tick, visible only (wizard-ux issue 2331), and on the 30 s beat (core/poll-clock.js, wizard-ux
+  // issue 2332): the only time a quiet thread's safety re-read may go out.
+  const pollOpen = () => {
     if (document.hidden) return;
     for (const id of appVars.desks[appVars.idx].wins) { const w = appVars.W[id]; if ((w?.app === 'chats' || CHATS.isHosted(id)) && w.thread && w.thread !== '__new__') loadThread(w); }
-  });
+  };
+  (window.WizCore?.tick?.every || ((ms, fn) => setInterval(fn, ms)))(4000, pollOpen); globalThis.WosPoll?.onTick(pollOpen);
 
   /* ---------------- toast ---------------- */
   /* ↻ (window-refresh adapter): refresh the window in place, the same contract as desktop ⌥R. Chats refetches its

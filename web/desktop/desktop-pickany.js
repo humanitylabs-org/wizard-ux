@@ -340,7 +340,9 @@ window.WizCore.desktopParts.pickany = function ({ $, C, chanPost, CHATS, chatsUp
     for (const id of Object.keys(desktopVars.W)) if ((desktopVars.W[id].app === 'chats' || CHATS.isHosted(id)) && desktopVars.W[id].thread === it.sessionId) setTimeout(() => desktopVars.W[id] && CHATS.loadThread(desktopVars.W[id], true), 1500);
   });
   // Open threads poll a little faster while Archimedes works.
-  setInterval(() => { if (document.hidden) return; for (const id of [...desktopVars.ws[desktopVars.cur].wins, ...(desktopVars.hud?.open ? [desktopVars.hud.id] : []), ...[twin.left].filter(twinShown)]) { const w = desktopVars.W[id]; if ((w?.app === 'chats' || CHATS.isHosted(id)) && w.thread && w.thread !== '__new__') CHATS.loadThread(w); } }, 4000);
+  // Also on the shared 30 s beat (core/poll-clock.js): the only time a quiet thread's safety re-read may go out.
+  const pollOpen = () => { if (document.hidden) return; for (const id of [...desktopVars.ws[desktopVars.cur].wins, ...(desktopVars.hud?.open ? [desktopVars.hud.id] : []), ...[twin.left].filter(twinShown)]) { const w = desktopVars.W[id]; if ((w?.app === 'chats' || CHATS.isHosted(id)) && w.thread && w.thread !== '__new__') CHATS.loadThread(w); } };
+  setInterval(pollOpen, 4000); globalThis.WosPoll?.onTick(pollOpen);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { LIVE?.refresh(); CHATS.markVisibleThreadsSeen(); } });
   return { dumpTake, log, onKey, bindLate: v => { if ('LINKS' in v) LINKS = v.LINKS; } };
 };

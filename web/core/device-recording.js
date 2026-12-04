@@ -52,7 +52,8 @@
     }
     if (!status.id && !w?.V?.native) stopPolling();
   }
-  function startPolling() { if (!polling) polling = setInterval(refresh, 300); }
+  // A recording's status keeps being read while the app is in the background (wizard-ux issue 2332): only while one runs.
+  function startPolling() { if (!polling) polling = setInterval(globalThis.WosPoll ? globalThis.WosPoll.awake(refresh) : refresh, 300); }
   function stopPolling() { clearInterval(polling); polling = 0; }
 
   async function readTake(id, expected) {

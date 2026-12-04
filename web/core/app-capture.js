@@ -1802,10 +1802,12 @@
       loanNote(L, { outcome });
       if (back.receipt || back.gone) { loanSettled(L, true); return back.receipt || null; }
       L.returnPending = true; changed();
-      L.retry = setInterval(async () => {
+      // A loan return keeps retrying while the app is in the background (wizard-ux issue 2332).
+      const retry = async () => {
         if (L.retrying) return; L.retrying = true;
         try { const b = await loanReturn(L, outcome); if (b.receipt || b.gone) loanSettled(L, true); } finally { L.retrying = false; }
-      }, 2000);
+      };
+      L.retry = setInterval(globalThis.WosPoll ? globalThis.WosPoll.awake(retry) : retry, 2000);
       return null;
     })();
   }

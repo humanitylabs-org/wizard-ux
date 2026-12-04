@@ -266,7 +266,8 @@
       if (!threadWindow.thread) { if (!el.contains(document.activeElement) && !chats.holdList?.(wid)) chats.renderChatList(threadWindow, el); }
       else chats.loadThread(threadWindow);
     });
-    setInterval(() => { if (!document.hidden && chatsEl() && threadWindow.thread && threadWindow.thread !== '__new__') chats.loadThread(threadWindow); }, 4000);
+    const pollOpen = () => { if (!document.hidden && chatsEl() && threadWindow.thread && threadWindow.thread !== '__new__') chats.loadThread(threadWindow); };
+    setInterval(pollOpen, 4000); globalThis.WosPoll?.onTick(pollOpen); // the beat: a quiet thread's safety re-read (wizard-ux issue 2332)
     // The list itself: read now and whenever the window comes back to the front (the phone shell's boot does the same).
     void Promise.resolve(window.WizLive?.refresh?.()).catch(() => {});
     document.addEventListener('visibilitychange', () => { if (!document.hidden && chatsEl()) { void Promise.resolve(window.WizLive?.refresh?.()).catch(() => {}); chats?.markVisibleThreadsSeen?.(); } });

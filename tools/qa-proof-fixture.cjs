@@ -84,6 +84,9 @@ for(const method of ['GET','HEAD'])fixture.responses[method+' /wizard/v1/private
 // Saved background results are discovered for everyone (wizard-agent-service issue 14): this catalogue is an older
 // Service without the route, so Chats shows no Continue panel and stays as it was.
 for(const method of ['GET','HEAD'])fixture.responses[method+' /wizard/background-results']={status:404,body:JSON.stringify({error:'not_found'})};
+// The change number (wizard-ux issue 2332, Agent Service GET /wizard/v1/changes): this catalogue is an older Service
+// without it, so the shell keeps its own read cadence (core/poll-clock.js `absent`).
+for(const method of ['GET','HEAD'])fixture.responses[method+' /wizard/v1/changes']={status:404,body:JSON.stringify({error:'not_found'})};
 for(const method of ['GET','HEAD'])fixture.responses[method+' /favicon.ico']={status:204,body:'',contentType:'image/x-icon'};
 // CSS is typed separately: discovery must not apply a JSON object as a stylesheet.
 for(const method of ['GET','HEAD','OPTIONS'])fixture.responses[method+' /wizard/v1/my-skin']={status:200,body:'',contentType:'text/css'};

@@ -959,6 +959,18 @@
         }
       ]
     },
+    "/wizard/v1/changes": {
+      "status": "catalogued",
+      "source": "web/core/poll-clock.js",
+      "kind": "read",
+      "examples": [
+        {
+          "method": "GET",
+          "path": "/wizard/v1/changes"
+        }
+      ],
+      "note": "The change number (wizard-ux issue 2332): this catalogue is an older box without it (404), so the shell keeps its own read cadence."
+    },
     "/wizard/thread-dispositions": {
       "status": "catalogued",
       "source": "web/live.js",

@@ -1097,6 +1097,13 @@
       ],
       "note": "Slim pin page (issue 1584): a pinned app session builds its host from the shell's own files"
     },
+    "core/poll-clock.js": {
+      "loadedBy": [
+        "phone",
+        "desktop"
+      ],
+      "note": "One clock for background reads (issue 2332): hidden gate, shared beat, the box's change number"
+    },
     "core/skin-frame.js": {
       "loadedBy": [
         "phone",
@@ -1887,6 +1894,7 @@
     "core/phone-sections.css",
     "core/photos-relay.js",
     "core/polish.css",
+    "core/poll-clock.js",
     "core/privacy.css",
     "core/privacy.js",
     "core/private-route.css",

@@ -390,7 +390,17 @@
     }
     // Windows and composers open and close between polls: repaint the note where it belongs now.
     if (restart) try { window.WosOutbox?.paintNotice?.(); } catch (_) {}
-    restartTimer = setTimeout(restartPoll, restart ? 5000 : 30000);
+    // wizard-ux issue 2332: hidden, nothing is asked and nothing is scheduled (showing the page polls again). With no
+    // restart waiting, the box's health is read on the shell's shared clock (core/poll-clock.js), with the other slow
+    // reads: every 30 s, or every 2 minutes when the box's change number tells this watch a hold started (its `restart`
+    // part, below). While a restart waits, every 5 s as before.
+    if (globalThis.document?.hidden) return;
+    let next = 5000;
+    if (!restart) {
+      const every = globalThis.WosPoll?.changes?.live?.() ? 120e3 : 30e3, until = globalThis.WosPoll?.until?.(every);
+      next = typeof until === 'number' ? (until < 5000 ? until + every : until) : every;
+    }
+    restartTimer = setTimeout(restartPoll, next);
   }
   async function restartChoose(choice) {
     if (!restart || restartAsk) return false;
@@ -465,7 +475,9 @@
       if (el.innerHTML !== html) el.innerHTML = html;
     }
   }
-  globalThis.document?.addEventListener?.('visibilitychange', () => { if (!document.hidden) void restartPoll(); });
+  // Hidden: the next health read is not kept waiting either (wizard-ux issue 2332); showing the page reads at once.
+  globalThis.document?.addEventListener?.('visibilitychange', () => { if (!document.hidden) void restartPoll(); else if (!restart) { clearTimeout(restartTimer); restartTimer = 0; } });
+  globalThis.WosPoll?.changes?.on?.('restart', () => { if (!document.hidden) void restartPoll(); });
   // Every page load watches (a reload, the phone, a second device, a PWA cold start), no switch to wait for. Only a
   // page watches: without a document (a bare script context) there is nothing to show the note on.
   if (globalThis.document) void restartPoll();
