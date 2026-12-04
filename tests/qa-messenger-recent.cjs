@@ -4,7 +4,7 @@
 // (nothing in Recent yet). The issue's acceptance:
 //  open Messenger, tap its slot again: Messenger is the last Recent row with no ×;
 //  pick Notes into the slot, tap the slot again: Messenger is still the last Recent row; tap it: Messenger is back;
-//  the Apps menu shows it last in Recent as well and a tap there opens Messenger;
+//  the Apps menu leaves it out while Messenger is in its slot (wizard-ux issue 2463);
 //  QA_STAGE=baseline: assertion-free about the row, for a QA_WEB of origin/main before the change (no Messenger row there).
 // Usage: QA_PLAYWRIGHT=<module> [QA_STAGE=candidate|baseline] [QA_SKIN=nebula] [QA_WEB=<web dir>] [QA_OUT=dir] [QA_WIDTH=412]
 //        node tests/qa-messenger-recent.cjs
@@ -129,19 +129,17 @@ const stub = name => `<!doctype html><meta name="viewport" content="width=device
     ({ m, p } = await step('4-apps-menu'));
     report.shots.apps = await shot('4-apps-menu');
     if (ON) {
+      // Messenger is back in its slot, so the Apps menu leaves it out of Recent (wizard-ux issue 2463; the way back
+      // from the Apps menu while Messenger is off the bar: tests/qa-recent-other-slot.cjs).
       assert.equal(m.target, 'apps');
-      assert.equal(last(m)?.id, 'messenger', '1. the Apps menu shows Messenger last in Recent ' + JSON.stringify(m));
-      assert.equal(m.recent.filter(r => r.id === 'messenger').length, 1, '3. once');
-      await page.locator('#appsPanel .ap-row[data-aprow="messenger"] button[data-apopen]').last().click(); await nap(1400);
-      p = await P(); report.steps['5-apps-tap-messenger'] = p;
-      assert.equal(p.current, 'slot', '4. a tap in the Apps menu opens Messenger (its slot) ' + JSON.stringify(p));
+      assert.ok(!m.recent.some(r => r.id === 'messenger'), '2463. the Apps menu has no Messenger row while Messenger is in its slot ' + JSON.stringify(m));
     }
     // Recent keeps four apps at most besides the Messenger row; a Favorite Messenger shows once, under Pinned.
     await page.evaluate(() => { localStorage.setItem('wos.recent', JSON.stringify(['notes', 'music', 'calendar', 'app-x', 'app-y'])); });
     await page.evaluate(() => window.WizCore.appsPanel.close());
     await tap(tile('apps')); if (!(await menu())) await tap(tile('apps'));
     ({ m } = await step('6-apps-menu-full'));
-    if (ON) assert.ok(m.recent.filter(r => r.id !== 'messenger').length <= 4 && last(m).id === 'messenger', '2. not counted against the four ' + JSON.stringify(m));
+    if (ON) assert.ok(m.recent.length <= 4 && !m.recent.some(r => r.id === 'messenger'), '2. four at most; no Messenger row while it is in its slot (2463) ' + JSON.stringify(m));
     await page.locator('#appsPanel .ap-row[data-aprow="messenger"] button[data-apopen]').last().click({ button: 'right' }).catch(() => {});
     await nap(500);
     const pinBtn = page.locator('.ctx-menu button, [role="menuitem"]').filter({ hasText: /^Pin$/ });

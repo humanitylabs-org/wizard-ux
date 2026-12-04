@@ -76,3 +76,35 @@ test('no default slot app (no Messenger installed): nothing extra; no switch is 
   const cat = JSON.parse(await readFile(new URL('../web/tweaks/catalog.json', import.meta.url), 'utf8'));
   assert.ok(!JSON.stringify(cat).includes('wizard/messenger-recent'), 'not in Try new features');
 });
+
+// owner-correction: humanitylabs-org/wizard-ux#2463 · 2026-12-04 · "Messenger shouldn't appear in this list, why would the user want to open messenger here when it is already open in another tab?"
+// wizard-ux issue 2463: a slot's menu never lists, in Recent, the app showing in the other bar slot; the Messenger row
+// still ends Recent whenever Messenger is not on the bar.
+test('the app in the other bar slot is not in Recent: Apps menu without Messenger, Messenger menu without Notes', () => {
+  let h = harness({ recent: ['notes', 'music', 'messenger'], front: 'notes' }); bar(h);
+  h.A.openFor('apps', 'tap');
+  assert.deepEqual(recent(h), ['x:notes', 'x:music'], '1. no Messenger row anywhere in the Apps menu\'s Recent');
+  assert.match(html(h), /class="ap-row ap-cur" data-aprow="notes"/, '3. the Apps slot keeps its own app marked');
+  h.A.close(); h.A.openFor('slot', 'tap');
+  assert.deepEqual(recent(h), ['x:music', 'messenger'], '1. no Notes row in the Messenger slot\'s menu');
+  assert.match(html(h), /class="ap-row ap-home ap-cur" data-aprow="messenger"/, '3. the slot keeps Messenger marked');
+});
+
+test('Messenger off the bar (Notes picked into its slot): Messenger ends the Apps menu\'s Recent and a tap opens it', () => {
+  const h = harness({ recent: ['notes', 'music', 'messenger'], front: 'music' }); bar(h, { slot: 'notes' });
+  h.A.openFor('apps', 'tap');
+  assert.deepEqual(recent(h), ['x:music', 'messenger'], '2. the #2325 row is back; Notes (in the other slot) is not');
+  assert.doesNotMatch(html(h), /data-apx="messenger"/, 'no × on it');
+  h.click({ apopen: 'messenger' }); assert.deepEqual(h.opened, ['tap:messenger']);
+  h.A.openFor('slot', 'tap');
+  assert.deepEqual(recent(h), ['x:notes', 'messenger'], 'the slot\'s menu: its own Notes (current), no Music');
+  assert.match(html(h), /class="ap-row ap-cur" data-aprow="notes"/);
+});
+
+test('Pinned, search and View all apps still list the other slot\'s app', () => {
+  const h = harness({ recent: ['notes', 'music'], favs: ['messenger'], front: 'notes' }); bar(h);
+  h.A.openFor('apps', 'tap');
+  assert.deepEqual(h.rows().slice(0, 2), ['h:Pinned', 'messenger'], '4. Pinned unchanged');
+  h.q('mess'); assert.deepEqual(h.rows(), ['messenger'], '4. search unchanged');
+  h.q(''); h.click({ apall: '' }); assert.ok(h.rows().includes('messenger'), '4. All apps unchanged');
+});
