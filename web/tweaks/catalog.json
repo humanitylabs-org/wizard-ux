@@ -55,7 +55,8 @@
     "wizard/phone-quiet-push",
     "wizard/image-zoom",
     "wizard/phone-bar-big",
-    "wizard/agent-build-previews"
+    "wizard/agent-build-previews",
+    "wizard/thread-title-bar"
   ],
   "defaults": [
     "wizard/update-hold-open"
