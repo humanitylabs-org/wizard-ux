@@ -55,7 +55,8 @@ window.WizCore.chatsParts.pull = function ({ ch, chanUser, chatVars, draftKey, H
     const agent = winAgent(H.win(wid));
     Promise.resolve(LIVE.refresh()).catch(() => {}).then(() => {
       const st = LIVE.statusFor ? LIVE.statusFor(agent) : { error: LIVE.error };
-      c.ptrState = st.error ? '' : 'done'; repaintList(wid);
+      // A failed pull never flashes Up to date, also while its read is retried quietly (wizard-os issue 1337).
+      c.ptrState = st.error || st.retrying ? '' : 'done'; repaintList(wid);
       if (c.ptrState) c.ptrT = setTimeout(() => { c.ptrState = ''; repaintList(wid); }, 1600);
     });
   }
