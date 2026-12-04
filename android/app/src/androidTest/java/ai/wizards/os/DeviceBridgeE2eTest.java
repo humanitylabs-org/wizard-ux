@@ -59,12 +59,17 @@ public class DeviceBridgeE2eTest {
         CommRouteScenario.run();
     }
 
-    /** notifications#34 (switch wizard/phone-quiet-push): one quiet line instead of "Ready for app notifications". */
+    /** wizard-ux#2333: reply, badge and app-notification loops rest while WizardOS is in front; the background is unchanged. */
+    @Test public void nativeLoopsRestInFrontAndTheBackgroundStillNotifies() throws Exception {
+        FrontPauseScenario.run();
+    }
+
     /** wizard-ux#2317: the floating orb is never an invisible window that still catches taps. */
     @Test public void orbIsAlwaysVisiblyDrawnWhileItTakesTouches() throws Exception {
         ai.wizards.os.everywhere.OrbVisibleScenario.run();
     }
 
+    /** notifications#34 (switch wizard/phone-quiet-push): one quiet line instead of "Ready for app notifications". */
     @Test public void quietPushShowsOneLineInsteadOfTheReadyLine() throws Exception {
         QuietPushScenario.run();
     }

@@ -1,6 +1,7 @@
 package ai.wizards.os.notify;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
@@ -73,13 +74,16 @@ public class AppPushPolicyTest {
 
     @Test
     public void urlAndBackoff() {
-        assertEquals("https://box.example/notifications/api/phone/inbox", AppPushPolicy.url("https://box.example/"));
+        assertEquals("https://box.example/notifications/api/phone/inbox?ping=240", AppPushPolicy.url("https://box.example/"));
         assertEquals(1000L, AppPushPolicy.backoffMs(0));
         assertEquals(2000L, AppPushPolicy.backoffMs(1));
         assertEquals(60_000L, AppPushPolicy.backoffMs(6));
         assertEquals(60_000L, AppPushPolicy.backoffMs(50));
         assertTrue("an old Notifications without the line is asked rarely", AppPushPolicy.MISSING_RETRY_MS >= 10 * 60_000L);
-        assertTrue("three missed 50 s pings", AppPushPolicy.READ_TIMEOUT_MS >= 150_000);
+        // wizard-ux issue 2333: the box pings every 4 minutes (not 50 s: 72 radio wake-ups an hour), three missed = dead.
+        assertTrue("ping at least 240 s", AppPushPolicy.PING_S >= 240);
+        assertEquals("timeout three pings", 3L * AppPushPolicy.PING_S * 1000, AppPushPolicy.READ_TIMEOUT_MS);
+        assertTrue("about 12 minutes", AppPushPolicy.READ_TIMEOUT_MS >= 700_000 && AppPushPolicy.READ_TIMEOUT_MS <= 900_000);
     }
 
     @Test
@@ -88,7 +92,7 @@ public class AppPushPolicyTest {
         List<String> origins = new CopyOnWriteArrayList<>(); // what the phone asked for (Accept)
         String origin = serve((head, o) -> {
             for (String l : head.split("\n")) if (l.toLowerCase().startsWith("accept:")) origins.add(l.substring(7).trim());
-            assertTrue(head, head.startsWith("GET " + AppPushPolicy.PATH + " "));
+            assertTrue(head, head.startsWith("GET " + AppPushPolicy.PATH + "?ping=240 "));
             o.write(("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream; charset=utf-8\r\nConnection: close\r\n\r\n"
                     + "retry: 5000\n\nevent: hello\ndata: {\"type\":\"hello\",\"v\":1}\n\n: ping\n\n").getBytes(StandardCharsets.UTF_8));
             o.flush();
@@ -124,5 +128,14 @@ public class AppPushPolicyTest {
         }
         AtomicBoolean on = new AtomicBoolean(false);
         AppPushPolicy.listen(AppPushPolicy.url(origin), on::get, why -> fail("no read"), "Origin", origin); // switched off: no throw
+    }
+
+    /* wizard-ux issue 2333: with a 12-minute timeout a line on a network that went away must not wait it out. */
+    @Test
+    public void aChangedOrLostNetworkRedialsAtOnce() {
+        assertFalse("the first network reported is the line's own", AppPushPolicy.redial(null, "wifi"));
+        assertFalse("the same network again", AppPushPolicy.redial("wifi", "wifi"));
+        assertTrue("Wi-Fi to mobile", AppPushPolicy.redial("wifi", "mobile"));
+        assertTrue("lost", AppPushPolicy.redial("wifi", null));
     }
 }

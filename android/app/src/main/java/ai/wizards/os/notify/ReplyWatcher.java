@@ -123,14 +123,20 @@ public final class ReplyWatcher {
         return n;
     }
 
-    /** WizardOS came to the front: the thread is right there, so drop notifications for it. */
+    /** WizardOS came to the front: the shell streams the same runs and nothing may be posted, so the poll rests
+     *  (wizard-ux issue 2333). The backstop job stays scheduled; {@link #appBack} restarts the poll. */
     public static void appFront(Context c) {
-        kick(c.getApplicationContext());
+        synchronized (LOCK) { if (loop != null) loop.removeCallbacksAndMessages(null); }
     }
 
+    /** WizardOS left the screen: read every watch once now with front rules (a reply that came while the app was in
+     *  front was on screen: it is settled without a notification), then poll on as in the background. */
+    public static void appBack(Context c) { start(c.getApplicationContext(), ai.wizards.os.device.FrontPause.CATCH_UP_MS, true); }
+
     /** Start (or keep) the in-process poll and make sure the backstop job is scheduled. */
-    public static void kick(Context c) {
-        Context app = c.getApplicationContext();
+    public static void kick(Context c) { start(c.getApplicationContext(), 3000, false); }
+
+    private static void start(Context app, long first, boolean catchUp) {
         if (count(app) == 0) { cancelJob(app); return; }
         synchronized (LOCK) {
             if (loop == null) {
@@ -140,12 +146,15 @@ public final class ReplyWatcher {
             }
             loop.removeCallbacksAndMessages(null);
             loop.postDelayed(new Runnable() {
+                boolean quiet = catchUp;
                 @Override public void run() {
-                    pollOnce(app);
+                    if (!ai.wizards.os.device.FrontPause.reads(AppState.front())) return; // in front: rests until appBack
+                    pollOnce(app, quiet);
+                    quiet = false;
                     long wait = soonest(app);
                     if (wait >= 0) loop.postDelayed(this, ReplyPolicy.nextDelay(wait));
                 }
-            }, 3000);
+            }, first);
         }
         scheduleJob(app);
     }
@@ -155,9 +164,10 @@ public final class ReplyWatcher {
 
     private static long lastPoll(String s, String r) { synchronized (LAST) { Long t = LAST.get(s + "\n" + r); return t == null ? 0 : t; } }
 
-    private static long waitOf(JSONObject w, long now, boolean front) {
+    /** catchUp: read it now whatever its last read was (only a Snooze before its return time still waits). */
+    private static long waitOf(JSONObject w, long now, boolean catchUp) {
         String s = w.optString("s"), r = w.optString("r");
-        return ReplyPolicy.waitMs(boomerang(r), w.optBoolean("asked"), w.optLong("at"), w.optLong("due"), lastPoll(s, r), now, front);
+        return ReplyPolicy.waitMs(boomerang(r), w.optBoolean("asked"), w.optLong("at"), w.optLong("due"), catchUp ? 0 : lastPoll(s, r), now);
     }
 
     /** Ms until the next watch wants a read; -1 when nothing is watched. */
@@ -165,11 +175,10 @@ public final class ReplyWatcher {
         JSONArray a;
         synchronized (LOCK) { a = list(c); }
         long now = System.currentTimeMillis(), best = -1;
-        boolean front = AppState.front();
         for (int i = 0; i < a.length(); i++) {
             JSONObject w = a.optJSONObject(i);
             if (w == null) continue;
-            long t = waitOf(w, now, front);
+            long t = waitOf(w, now, false);
             if (best < 0 || t < best) best = t;
         }
         return best;
@@ -197,19 +206,22 @@ public final class ReplyWatcher {
     }
 
     /** One pass over every watched run. Network: call off the main thread. */
-    static void pollOnce(Context c) {
+    static void pollOnce(Context c) { pollOnce(c, false); }
+
+    /** quiet: the catch-up right after WizardOS left the screen; every watch is read and nothing is posted, as what
+     *  settled meanwhile was on screen (the same rule the front reads applied before wizard-ux issue 2333). */
+    static void pollOnce(Context c, boolean quiet) {
         JSONArray a;
         synchronized (LOCK) { a = list(c); }
         if (a.length() == 0) return;
         String origin = AppState.origin(c);
         long now = System.currentTimeMillis();
-        boolean front = AppState.front();
         for (int i = 0; i < a.length(); i++) {
             JSONObject w = a.optJSONObject(i);
             if (w == null) continue;
             String s = w.optString("s"), r = w.optString("r");
             if (now - w.optLong("at") > (boomerang(r) ? BOOMERANG_MAX_AGE : MAX_AGE)) { drop(c, s, r); continue; }
-            if (waitOf(w, now, front) > 1000) continue; // not due yet: no network read, no wake-up
+            if (waitOf(w, now, quiet) > 1000) continue; // not due yet: no network read, no wake-up
             synchronized (LAST) { LAST.put(s + "\n" + r, now); }
             JSONObject run;
             try {
@@ -222,12 +234,12 @@ public final class ReplyWatcher {
             String title = w.optString("t");
             if ("waiting_for_approval".equals(st) && !w.optBoolean("asked")) {
                 mark(c, s, r);
-                if (!AppState.front()) post(c, s, title.isEmpty() ? "Waiting on you" : title, ai.wizards.os.device.WizardIdentity.approvalText(ai.wizards.os.device.WizardIdentity.name(c)));
+                if (!quiet && !AppState.front()) post(c, s, title.isEmpty() ? "Waiting on you" : title, ai.wizards.os.device.WizardIdentity.approvalText(ai.wizards.os.device.WizardIdentity.name(c)));
             } else if (ReplyPolicy.settled(st)) {
                 drop(c, s, r);
                 String text = "completed".equals(st) ? ReplyPolicy.excerpt(run.optString("output", "")) : ReplyPolicy.ended(st);
-                if (!AppState.front()) post(c, s, title.isEmpty() ? ai.wizards.os.device.WizardIdentity.replyTitle(ai.wizards.os.device.WizardIdentity.name(c)) : title, text.isEmpty() ? "Reply ready" : text);
-                Log.i(TAG, "settled " + s + " " + st + " front=" + AppState.front());
+                if (!quiet && !AppState.front()) post(c, s, title.isEmpty() ? ai.wizards.os.device.WizardIdentity.replyTitle(ai.wizards.os.device.WizardIdentity.name(c)) : title, text.isEmpty() ? "Reply ready" : text);
+                Log.i(TAG, "settled " + s + " " + st + " front=" + AppState.front() + " quiet=" + quiet);
             }
         }
     }

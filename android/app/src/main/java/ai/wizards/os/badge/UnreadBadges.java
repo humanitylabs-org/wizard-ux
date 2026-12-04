@@ -42,6 +42,7 @@ public final class UnreadBadges {
     private static final Set<Object> holders = Collections.newSetFromMap(new IdentityHashMap<>());
     private static Handler loop;
     private static Runnable tick;
+    private static volatile boolean leaving; // the next tick is the read right after the app left the screen
 
     private UnreadBadges() {}
 
@@ -151,12 +152,20 @@ public final class UnreadBadges {
         }, "wizard-unread-reshow").start();
     }
 
-    /** The app is on screen or the Everywhere service lives: keep a light in-process poll going. */
+    /**
+     * The app is on screen or the Everywhere service lives: keep a light in-process poll going. While WizardOS itself is
+     * on screen the poll rests (wizard-ux issue 2333: the shell shows the same count and the home-screen icon is hidden
+     * behind it); the app leaving the screen reads once at once, so the icon is current, and the loop goes on while a
+     * holder (the Everywhere service) remains.
+     */
     public static void hold(Context context, Object owner, boolean on) {
         Context c = context.getApplicationContext();
+        boolean front = AppState.front();
         synchronized (LOCK) {
             if (on) holders.add(owner); else holders.remove(owner);
-            if (holders.isEmpty()) {
+            boolean catchUp = !on && !front; // the app just left the screen: one read now, with or without a holder
+            if (catchUp) leaving = true;
+            if (holders.isEmpty() && !catchUp) {
                 if (loop != null) loop.removeCallbacksAndMessages(null);
                 return;
             }
@@ -167,11 +176,16 @@ public final class UnreadBadges {
             }
             if (tick == null) tick = new Runnable() {
                 @Override public void run() {
+                    long next = ai.wizards.os.device.FrontPause.next(AppState.front(), LOOP_MS);
+                    if (next < 0) return; // in front: rests until the app leaves (DeviceBridge.onStop holds off)
+                    boolean left = leaving;
+                    leaving = false;
                     try {
                         PowerManager pm = c.getSystemService(PowerManager.class);
-                        if (pm == null || pm.isInteractive()) pollNow(c);
+                        // Leaving reads even when the screen just went off: the count may have changed in the app.
+                        if (left || pm == null || pm.isInteractive()) pollNow(c);
                     } catch (RuntimeException e) { Log.w(TAG, "tick: " + e); }
-                    synchronized (LOCK) { if (!holders.isEmpty()) loop.postDelayed(this, LOOP_MS); }
+                    synchronized (LOCK) { if (!holders.isEmpty()) loop.postDelayed(this, next); }
                 }
             };
             loop.removeCallbacks(tick);

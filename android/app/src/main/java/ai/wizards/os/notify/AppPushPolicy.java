@@ -12,8 +12,9 @@ import java.nio.charset.StandardCharsets;
  * Java half, so the JVM tests run the exact stream reader the phone runs ({@link AppPush} does the Android part).
  *
  * The box's Notifications app serves one wake-up line, {@code GET /notifications/api/phone/inbox} (Server-Sent
- * Events): {@code hello} on connect, {@code inbox {id, time}} the moment an item is published, {@code : ping} every
- * 50 s while quiet. It carries no words: each hello or inbox only asks the phone to run its existing reader
+ * Events): {@code hello} on connect, {@code inbox {id, time}} the moment an item is published, {@code : ping} while
+ * quiet, every {@link #PING_S} s as the phone asks ({@code ?ping=}; a box from before that pings every 50 s). It
+ * carries no words: each hello or inbox only asks the phone to run its existing reader
  * ({@link AppNotify#pollOnce}) once, so the per-app channels, Off and quiet items and the no-replay watermark stay
  * exactly as they are. Nothing goes through Google: the connection is the phone's own, over the owner's Tailscale.
  */
@@ -21,15 +22,29 @@ public final class AppPushPolicy {
     private AppPushPolicy() {}
 
     public static final String PATH = "/notifications/api/phone/inbox";
-    /** The box pings every 50 s; three missed pings mean the line is dead (Wi-Fi changed, box restarted). */
-    public static final int READ_TIMEOUT_MS = 150_000;
+    /**
+     * How often the phone asks the box to ping a quiet line (wizard-ux issue 2333). It was 50 s: about 72 radio wake-ups
+     * an hour, screen off included, only to learn the line still lives. The line runs inside the owner's Tailscale
+     * tunnel, which keeps its own path open, and a changed or lost network redials at once (AppPush's network
+     * callback), so the ping only has to catch a box that went away silently.
+     */
+    public static final int PING_S = 240;
+    /** Three missed pings mean the line is dead (box restarted or unplugged without closing it). */
+    public static final int READ_TIMEOUT_MS = 3 * PING_S * 1000;
     public static final int CONNECT_TIMEOUT_MS = 10_000;
     /** A Notifications without the line (older version, 404) is asked again this much later; the 30 s reads go on. */
     public static final long MISSING_RETRY_MS = 15 * 60_000L;
 
-    /** What the phone listens to on this Wizard. */
+    /** What the phone listens to on this Wizard, asking for a ping every {@link #PING_S} s. */
     public static String url(String origin) {
-        return (origin == null ? "" : origin.replaceAll("/+$", "")) + PATH;
+        return (origin == null ? "" : origin.replaceAll("/+$", "")) + PATH + "?ping=" + PING_S;
+    }
+
+    /** The phone's default network changed from {@code was} to {@code now} (either may be null: none yet / lost):
+     *  a line opened on the old one is dead or about to be, so it is redialled at once instead of waiting out the
+     *  read timeout. The first network the callback reports (was == null) is the one the line already uses. */
+    public static boolean redial(Object was, Object now) {
+        return was != null && !was.equals(now);
     }
 
     /** Wait before reconnect attempt n (0 = the first retry): 1 s, 2 s, 4 s … at most a minute. */

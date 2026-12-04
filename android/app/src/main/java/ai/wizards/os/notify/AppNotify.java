@@ -37,7 +37,8 @@ import ai.wizards.os.device.Http;
  * item as its own Android notification, on a channel per app named after it, so Android settings can mute one app
  * and keep the others. A tap opens the item's link on this Wizard, or the app. Rules: {@link AppNotifyPolicy}.
  *
- * Delivery is a read every 30 s while the app process lives, plus a 15-minute JobScheduler backstop after a kill.
+ * Delivery is a read every 30 s while the app process lives and WizardOS is not on screen (wizard-ux issue 2333: in
+ * front it rests and leaving reads once at once), plus a 15-minute JobScheduler backstop after a kill.
  * On top of that, {@link AppPush} keeps a line to the box open and reads at once on each new item, also while the
  * phone is locked (issue 1618, on for everyone). While WizardOS is on screen nothing is posted
  * (the shell shows it), but the watermark still moves, so nothing seen there is posted later.
@@ -87,7 +88,13 @@ public final class AppNotify {
     }
 
     /** Start (or keep) the in-process read and the backstop job. */
-    public static void kick(Context c) {
+    public static void kick(Context c) { start(c, false); }
+
+    /** WizardOS left the screen (wizard-ux issue 2333): the read rested while it was in front, so read once now with
+     *  front rules (what came meanwhile was on screen: the watermark moves, nothing is posted), then every 30 s. */
+    public static void appBack(Context c) { start(c, true); }
+
+    private static void start(Context c, boolean catchUp) {
         Context app = c.getApplicationContext();
         AppPush.ensure(app); // box-to-phone push (issue 1618)
         synchronized (LOCK) {
@@ -98,10 +105,14 @@ public final class AppNotify {
             }
             loop.removeCallbacksAndMessages(null);
             loop.post(new Runnable() {
+                boolean quiet = catchUp;
                 @Override public void run() {
-                    if (!AppPush.listening()) pollOnce(app); // the push line reads at once; no need to ask every 30 s
-
-                    loop.postDelayed(this, LOOP_MS);
+                    // In front the shell shows it and nothing is posted: rest until appBack (issue 2333).
+                    long next = ai.wizards.os.device.FrontPause.next(AppState.front(), LOOP_MS);
+                    if (next < 0) return;
+                    if (!AppPush.listening()) pollOnce(app, quiet); // the push line reads at once; no need to ask every 30 s
+                    quiet = false;
+                    loop.postDelayed(this, next);
                 }
             });
         }
@@ -128,7 +139,10 @@ public final class AppNotify {
     private static final Object POLL = new Object();
 
     /** One read of the Notifications app. Network: call off the main thread. */
-    static void pollOnce(Context c) {
+    static void pollOnce(Context c) { pollOnce(c, false); }
+
+    /** quiet: read and move the watermark without posting (the catch-up after WizardOS left the screen). */
+    static void pollOnce(Context c, boolean quiet) {
         // Without permission to post (Android 13+, not granted yet) nothing is read or consumed, so it shows once allowed.
         if (!canNotify(c)) return;
         synchronized (POLL) {
@@ -161,7 +175,7 @@ public final class AppNotify {
                 for (int i = 0; i < a.length(); i++) posted.add(a.optString(i));
             } catch (JSONException ignored) { }
             AppNotifyPolicy.Pass pass = AppNotifyPolicy.pass(items, routes, since, posted, phone);
-            boolean show = !AppState.front();
+            boolean show = !quiet && !AppState.front();
             JSONObject names = names(c);
             for (AppNotifyPolicy.Note n : pass.post) {
                 posted.add(n.id);
