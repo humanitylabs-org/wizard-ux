@@ -84,11 +84,12 @@
   }
   /* Lift: a control that stays on the screen while the app scrolls (fixed or sticky, or in a part of the app that
    * doesn't scroll) and sits under the orb's resting spot moves the orb up, clear above it. Read from the app's own
-   * page (same-origin frames; a sandboxed one can't be read, and the orb keeps its spot). The app reads the space the
-   * orb takes above the bottom edge as --wos-orb-inset. */
+   * page (same-origin frames); a sandboxed app (browser boundary) works it out itself and tells the shell
+   * (WizBrowserBoundary.orbSpot / orbLift). A same-origin app reads the space the orb takes above the bottom edge as
+   * --wos-orb-inset. */
   const TAPPABLE = 'a[href],button,input:not([type="hidden"]),select,textarea,label,summary,[role="button"],[role="link"],[role="tab"],[role="menuitem"],[role="switch"],[role="checkbox"],[role="radio"],[role="slider"],[role="textbox"],[role="searchbox"],[role="combobox"],[contenteditable=""],[contenteditable="true"],[onclick],[tabindex]:not([tabindex="-1"])';
   const ORB_GAP = 8;
-  let orbLift = 0, liftT = 0, liftDoc = null, liftObs = null, liftInset = '';
+  let orbLift = 0, liftT = 0, liftDoc = null, liftObs = null, liftInset = '', orbBB = null;
   function staysPut(el, w, doc) {
     for (let n = el; n && n.nodeType === 1; n = n.parentElement) {
       const cs = w.getComputedStyle(n);
@@ -103,10 +104,18 @@
     if (!appOrb?.isConnected || !frame?.isConnected) return;
     let w = null, doc = null;
     try { w = frame.contentWindow; doc = frame.contentDocument; } catch (_) { w = doc = null; }
-    const fr = frame.getBoundingClientRect(), o = appOrb.getBoundingClientRect();
-    const rest = { left: o.left, right: o.right, top: o.top + orbLift, bottom: o.bottom + orbLift };
+    // Where the orb rests: its layout box (the lift is a translate, so a lift still under way doesn't move it).
+    const fr = frame.getBoundingClientRect(), wr = win.getBoundingClientRect();
+    const o = { left: wr.left + appOrb.offsetLeft, top: wr.top + appOrb.offsetTop, width: appOrb.offsetWidth, height: appOrb.offsetHeight };
+    const rest = { left: o.left, right: o.left + o.width, top: o.top, bottom: o.top + o.height };
     let lift = 0;
-    if (doc?.documentElement && w && o.width) {
+    const BB = window.WizBrowserBoundary;
+    if (!doc?.documentElement && BB?.orbSpot && o.width) {
+      // A sandboxed app (browser boundary): the app itself says how far up the orb must move (core/browser-boundary-client.js).
+      if (!orbBB) orbBB = BB.onOrbLift?.(f => { if (f === frame) liftSoon(0); }) || (() => {});
+      BB.orbSpot(frame, { x: rest.left - fr.left, y: rest.top - fr.top, w: rest.right - rest.left, h: rest.bottom - rest.top });
+      lift = Math.min(Math.max(0, rest.top - fr.top - 120), BB.orbLift?.(frame) || 0);
+    } else if (doc?.documentElement && w && o.width) {
       const max = Math.max(0, rest.top - fr.top - 120);
       for (let round = 0; round < 4; round++) {
         let top = Infinity;
@@ -245,6 +254,7 @@
   function unavailable(text = 'This app is no longer installed on this Wizard.') {
     chats?.forget(wid);
     checkpoint(); detach?.(); detach = null; frame?.remove(); frame = null; loaded = false;
+    orbGL?.sleep?.(true); orbGL = null; appOrb = null; // the orb goes with the app: no render loop left behind
     win.replaceChildren(); const view = document.createElement('div'); view.className = 'single-unavailable';
     const title = document.createElement('h2'); title.textContent = 'App unavailable';
     const body = document.createElement('p'); body.textContent = text + ' Use your device Home to return to Wizard.';

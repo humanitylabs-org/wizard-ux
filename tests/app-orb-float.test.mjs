@@ -45,9 +45,10 @@ async function pinnedApp(page, { orbState = 'idle' } = {}) {
       get innerHTML() { return this.html || ''; },
       getBoundingClientRect() {
         if (this === frame) return { left: 0, top: 44, right: W, bottom: H, width: W, height: H - 44 };
-        // The orb: 52 px, 16 px from the right, 8 px from the bottom, plus its lift.
-        const b = H - 8 - lift(); return { left: W - 68, right: W - 16, top: b - 52, bottom: b, width: 52, height: 52 };
-      } };
+        return { left: 0, top: 0, right: W, bottom: H, width: W, height: H }; // the app's window, the whole screen
+      },
+      // The orb's layout box rests 52 px, 16 px from the right, 8 px from the bottom (its lift is a translate on top).
+      offsetLeft: W - 68, offsetTop: H - 8 - 52, offsetWidth: 52, offsetHeight: 52 };
     return e;
   }
   const device = el('div'), win = { vars: {} };

@@ -43,7 +43,7 @@ const BASE = [row('qa-chat-1', 'Weekend plans', now - 20 * 6e4, 'A walk by the r
 const AGENTS = [{ id: 'hermes', label: 'Archimedes', harness: 'hermes', privacy: 'standard', is_default: true, status: 'running', appearance: { glyph: 'a', hue: 260 }, model: { provider: 'openai-codex', model: 'synthetic-hotkeys' } }];
 for (const [id, label] of [['host', 'Host ops'], ['container', 'Box'], ['restricted', 'Locked']]) AGENTS.push({ id, label, harness: 'hermes', privacy: 'standard', status: 'running', appearance: { glyph: id[0], hue: 120 }, model: { provider: 'openai-codex', model: 'synthetic-hotkeys' } });
 
-async function context(b, { skin, entry, phone = true, extra = [] }) {
+async function context(b, { skin, entry, phone = true, extra = [], boundary = false }) {
   const ctx = await b.newContext({ viewport: { width: +(process.env.QA_WIDTH || 390), height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2, serviceWorkers: 'block', permissions: ['microphone'],
     userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' });
   await ctx.routeWebSocket('**/*', w => w.close());
@@ -95,7 +95,13 @@ async function context(b, { skin, entry, phone = true, extra = [] }) {
     if (p === '/wizard/hermes/api/sessions') return json({ object: 'list', data: u.searchParams.get('agent') ? (entry.routed[u.searchParams.get('agent')] || []) : entry.rows, has_more: false });
     if (p.startsWith(PREFIX)) {
       const rel = decodeURIComponent(p.slice(PREFIX.length)) || 'index.html', f = path.resolve(web, rel);
-      if (f.startsWith(web + path.sep) && fs.existsSync(f) && fs.statSync(f).isFile()) return r.fulfill({ status: 200, contentType: TYPES[path.extname(f)] || 'application/octet-stream', body: fs.readFileSync(f) });
+      if (f.startsWith(web + path.sep) && fs.existsSync(f) && fs.statSync(f).isFile()) {
+        let body = fs.readFileSync(f);
+        // The browser owner boundary on (a box that ran `wam browser-boundary on`): the shell page carries a token, so
+        // app frames are sandboxed and the shell can't read them.
+        if (boundary && rel === 'index.html') body = String(body).replace('<meta name="wizard-shell-token" content="off">', '<meta name="wizard-shell-token" content="' + 'a'.repeat(64) + '">');
+        return r.fulfill({ status: 200, contentType: TYPES[path.extname(f)] || 'application/octet-stream', body });
+      }
       return r.fulfill({ status: 404, body: '' });
     }
     return json(ownerRead(p));
@@ -156,24 +162,29 @@ async function drag(p, x, y, dx, dy, { hold = 0, steps = 8 } = {}) {
 }
 // Issue 2372, also as QA_STAGE=search (no assertions, for a parent build's picture): Search with its own bar along the
 // bottom, opened from its home-screen icon.
-async function searchBar(b, skin, extra, r, strict) {
+async function searchBar(b, skin, extra, r, strict, boundary = false) {
   // 7. Search with its own bar along the bottom (issue 2372): the app keeps the whole screen, the orb floats above the
   // bar, and every part of the bar (the field and its Go button) still takes a tap.
-  const ctx3 = await context(b, { skin, entry: { writes: [], routes: [], created: [], runs: [], rows: [], routed: {} }, extra });
+  const ctx3 = await context(b, { skin, entry: { writes: [], routes: [], created: [], runs: [], rows: [], routed: {} }, extra, boundary });
   const s3 = await ctx3.newPage(), errs3 = []; s3.on('pageerror', e => errs3.push(String(e)));
   await s3.goto(`${ORIGIN}${PREFIX}index.html?app-session=${SEARCH.id}`, { waitUntil: 'commit' });
   await s3.locator('#singleApp iframe.appframe').first().waitFor({ timeout: 30000 });
   await s3.waitForSelector('#singleApp > .wapp-orb', { timeout: 15000 });
   await nap(2500);
-  r.search = await s3.evaluate(() => {
+  // The app's own bar, read from inside its frame (also a sandboxed one, which the shell page itself can't read).
+  const inApp = await s3.frames().find(fr => fr.url().includes(SEARCH.url)).evaluate(() => ['bar', 'q', 'go'].map(id => { const c = document.getElementById(id).getBoundingClientRect(); return { id, left: c.left, top: c.top, right: c.right, bottom: c.bottom }; }));
+  const hitsIn = await s3.frames().find(fr => fr.url().includes(SEARCH.url)).evaluate(pts => pts.map(([id, x, y]) => ({ id, own: document.elementFromPoint(x, y)?.id })),
+    inApp.filter(c => c.id !== 'bar').flatMap(c => [[c.id, (c.left + c.right) / 2, (c.top + c.bottom) / 2], [c.id, c.right - 4, (c.top + c.bottom) / 2]]));
+  r.search = await s3.evaluate(([inApp, hitsIn]) => {
     const f = document.querySelector('#singleApp > iframe'), fr = f.getBoundingClientRect(), o = document.querySelector('#singleApp > .wapp-orb').getBoundingClientRect();
-    const doc = f.contentDocument, bar = doc.getElementById('bar').getBoundingClientRect();
+    const bar = inApp.find(c => c.id === 'bar');
     // Every control in the bar: what a finger on its centre and on its right end lands on in the page.
-    const hits = ['q', 'go'].flatMap(id => { const c = doc.getElementById(id).getBoundingClientRect();
-      return [[c.left + c.width / 2, c.top + c.height / 2], [c.right - 4, c.top + c.height / 2]].map(([x, y]) => ({ id, top: document.elementFromPoint(fr.left + x, fr.top + y) === f, own: doc.elementFromPoint(x, y)?.id })); });
-    return { frameBottom: Math.round(fr.bottom), h: innerHeight, orbBottom: Math.round(o.bottom), barTop: Math.round(fr.top + bar.top), hits };
-  });
-  await shot(s3, `${skin}-10-search`);
+    const hits = inApp.filter(c => c.id !== 'bar').flatMap(c => [[c.id, (c.left + c.right) / 2, (c.top + c.bottom) / 2], [c.id, c.right - 4, (c.top + c.bottom) / 2]])
+      .map(([id, x, y], i) => ({ id, top: document.elementFromPoint(fr.left + x, fr.top + y) === f, own: hitsIn[i].own }));
+    return { sandboxed: f.hasAttribute('sandbox'), frameBottom: Math.round(fr.bottom), h: innerHeight, orbBottom: Math.round(o.bottom), barTop: Math.round(fr.top + bar.top), hits };
+  }, [inApp, hitsIn]);
+  await shot(s3, `${skin}-10-search${boundary ? '-boundary' : ''}`);
+  if (strict) assert.equal(r.search.sandboxed, boundary, `${skin}: the app frame is sandboxed only with the boundary on`);
   if (strict) assert.ok(r.search.frameBottom >= r.search.h - 1, `${skin}: Search runs the full height ${JSON.stringify(r.search)}`);
   if (strict) assert.ok(r.search.orbBottom <= r.search.barTop, `${skin}: the orb floats above Search's own bar ${JSON.stringify(r.search)}`);
   if (strict) assert.ok(r.search.hits.every(h => h.top && h.own === h.id), `${skin}: every control in Search's bar takes a tap ${JSON.stringify(r.search.hits)}`);
@@ -366,6 +377,9 @@ async function full(b) {
     assert.deepEqual(errs, [], `${skin}: standalone, no page errors`);
     await ctx2.close();
     await searchBar(b, skin, extra, r, true);
+    r.searchPlain = r.search;
+    // The same with the browser owner boundary on: the app itself tells the shell where its bar is.
+    await searchBar(b, skin, extra, r, true, true);
   }
   console.log(JSON.stringify(report, null, 1));
   console.log('ok: orb in every app (issue 2273)');
@@ -375,7 +389,7 @@ async function full(b) {
   const b = await chromium.launch({ headless: true, args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
   try {
     if (STAGE === 'baseline') return await baseline(b);
-    if (STAGE === 'search') { for (const skin of (process.env.QA_SKINS || 'nebula').split(',')) console.log(JSON.stringify(await searchBar(b, skin, [], {}, false))); return; }
+    if (STAGE === 'search') { for (const skin of (process.env.QA_SKINS || 'nebula').split(',')) for (const boundary of [false, true]) console.log(JSON.stringify(await searchBar(b, skin, [], {}, false, boundary))); return; }
     await full(b);
   } finally { await b.close(); }
 })().catch(e => { console.error(e); process.exit(1); });

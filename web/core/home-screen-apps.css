@@ -75,7 +75,7 @@ html:root[data-app-session] #singleApp:has(> .wapp-head) > iframe:not(#_) { inse
  * controls there (--wapp-orb-lift, set by single-app-session.js). The orb is the shell's own (web/orb.js on the canvas,
  * the still picture of the same orb without WebGL), tinted by the skin like the dock's. The app's chats panel and a
  * thread over the app start under the status bar. */
-html:root[data-app-session] #singleApp > .wapp-orb { position:absolute; right:16px; bottom:calc(8px + env(safe-area-inset-bottom, 0px) + var(--wapp-orb-lift, 0px)); z-index:5; width:52px; height:52px; padding:0; border:0; border-radius:50%; background:transparent; cursor:pointer; overflow:visible; -webkit-tap-highlight-color:transparent; transition:bottom var(--wz-motion-medium, 240ms) var(--wz-ease, ease); }
+html:root[data-app-session] #singleApp > .wapp-orb { position:absolute; right:16px; bottom:calc(8px + env(safe-area-inset-bottom, 0px)); translate:0 calc(0px - var(--wapp-orb-lift, 0px)); z-index:5; width:52px; height:52px; padding:0; border:0; border-radius:50%; background:transparent; cursor:pointer; overflow:visible; -webkit-tap-highlight-color:transparent; transition:translate var(--wz-motion-medium, 240ms) var(--wz-ease, ease); }
 html:root[data-app-session] #singleApp > .wapp-orb > .wapp-orb-gl { position:absolute; inset:-18px; width:88px; height:88px; pointer-events:none; filter:var(--sk-orb); }
 html:root[data-app-session] #singleApp > .wapp-orb > .wapp-orb-pic { position:absolute; inset:4px; width:44px; height:44px; border-radius:50%; pointer-events:none; filter:var(--sk-orb); }
 html:root[data-app-session] #singleApp > .wapp-orb > [hidden] { display:none; }
