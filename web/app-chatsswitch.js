@@ -137,6 +137,7 @@ window.WizCore.appParts.chatsswitch = function ({ $, appVars, CHATS, CHATS_APP, 
   $('#dock').addEventListener('pointerdown', e => {
     if (csState.open && !csTile(e)) csClose(); // a tap on the bar while the sheet is up closes it
     const b = csTile(e); if (!b || !csOn()) return;
+    if (e.isPrimary !== false) csDownAt(e); // (the double tap's timing, wizard-ux issue 2373)
     // The Chats tile's own gestures (hold, flip): the bar scrub (app-scrub.js) never starts from it.
     e.stopPropagation(); clearTimeout(csFinger?.t);
     csFinger = { id: e.pointerId, x: e.clientX, y: e.clientY, at: Date.now(), held: false, t: setTimeout(() => { if (!csFinger || csFinger.moved) return; csFinger.held = true; csQuiet = Date.now() + 900; if (!csState.open) csOpen('hold'); csState.hold = true; }, 350) };
@@ -176,9 +177,44 @@ window.WizCore.appParts.chatsswitch = function ({ $, appVars, CHATS, CHATS_APP, 
   $('#dock').addEventListener('click', e => {
     const b = csTile(e); if (!b || !csOn()) return;
     if (Date.now() < csQuiet) { e.stopPropagation(); return; }
+    if (csDouble()) { e.stopPropagation(); csInbox(); return; } // the second tap of a double tap (wizard-ux issue 2373)
     if (csState.open || Date.now() - csState.closedAt < 400) { e.stopPropagation(); csClose(); return; }
     if (P()?.current?.() === 'chats') { e.stopPropagation(); csOpen('tap'); }
   }, true);
+
+  /* ---- double-tap Chats: back to Inbox (wizard-ux issue 2373, switch wizard/chats-double-tap, off by default; James,
+   * 3 Dec 2026: "if I'm on chats and I have selected another filter, can we make it so double tapping the chats button
+   * returns to the inbox?") ----
+   * A second tap on the tile within CS_DBL_MS of the first: the menu the first tap opened closes and, in the same
+   * handler, the list shows Inbox (a search or filter cleared) scrolled to the top; from another section the first tap
+   * went to Chats as always and the second lands on Inbox. An open chat stays open (only the menu closes). Single taps,
+   * the hold and the flip are as before. Off: csDouble() is always false and nothing here runs. */
+  const CS_DBL = 'wizard/chats-double-tap', CS_DBL_MS = 350;
+  // The two taps are timed by their finger-down times (the event's own time stamp), so a phone busy painting the menu
+  // the first tap opened still sees a quick second tap as one.
+  var csDown = { at: -1e9, gap: 1e9, pair: false };
+  function csDoubleOn() { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(CS_DBL); } catch (_) { return false; } }
+  function csDownAt(e) {
+    const t = Number(e.timeStamp) || (typeof performance !== 'undefined' ? performance.now() : Date.now());
+    csDown = csDown.pair ? { at: t, gap: 1e9, pair: false } : { at: t, gap: t - csDown.at, pair: false }; // (a third tap starts a new pair)
+  }
+  function csDouble() {
+    if (!csDoubleOn() || csDown.pair || !(csDown.gap >= 0 && csDown.gap < CS_DBL_MS)) return false;
+    csDown.pair = true; return true;
+  }
+  function csInbox() {
+    csClose();
+    if (P()?.current?.() !== 'chats') P()?.go?.('chats');
+    const w = csWin(); if (!w || w.thread) return false; // an open chat: not touched
+    const c = CHATS.ch?.(w.id), was = S().view(w);
+    if (c && (c.q || c.filter || c.tsearch || c.sheet)) { c.tsearch = false; c.sheet = false; CHATS.clearAll?.(w); }
+    if (was !== 'inbox') { csNote(was); if (S().go(w, 'inbox')) csNote('inbox'); }
+    if (c) { c.listPlace = null; c.listPending = null; }
+    const at = `.win[data-win="${String(w.id).replace(/["\\]/g, '\\$&')}"]`;
+    const up = () => { const sc = document.querySelector(`${at} .ch-list > .ch-scroll`) || document.querySelector(`${at} .ch-scroll`); if (sc && sc.scrollTop) sc.scrollTop = 0; };
+    up(); requestAnimationFrame(up); // (and once more after a repaint that would put the old place back)
+    vib(8); return true;
+  }
 
   /* ---- the tile's flip and the bar's steps ---- */
   function csFlip() {
