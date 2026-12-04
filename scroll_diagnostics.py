@@ -47,7 +47,8 @@ def _frames(v):
 # Every kind the phone's HangLog writes (android HangLog.KINDS; tools/test_scroll_diagnostics.py keeps the two equal).
 # Wizard-messenger issue 598: "touch" was missing, so every phone report holding one was refused and no restart reason
 # reached the box.
-HANG_KINDS = ('main', 'webview', 'touch', 'renderer', 'silent')
+# Wizard-ux issue 2464: "load", a home-screen app window whose page never painted (reloaded once, then Reload offered).
+HANG_KINDS = ('main', 'webview', 'touch', 'renderer', 'silent', 'load')
 
 
 def _hangs(v):

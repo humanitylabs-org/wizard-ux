@@ -29,7 +29,7 @@ async function pinnedApp(page, { orbState = 'idle' } = {}) {
   const box = 'https://box.example', search = '?app-session=wisdom';
   const pw = {}, pctx = vm.createContext({ window: pw, document: { documentElement: { setAttribute() {} } }, location: { origin: box, search }, URL, URLSearchParams, Object, Proxy, Reflect });
   vm.runInContext(read('web/core/home-screen-policy.js'), pctx);
-  let frame = null, orb = null; const timers = [], created = [], modes = [], evs = {};
+  let frame = null, orb = null; const timers = [], created = [], modes = [], evs = {}, observers = [], delays = [];
   const lift = () => +(win.vars['--wapp-orb-lift'] || '0px').replace('px', '');
   function el(tag) {
     const e = { tag, dataset: {}, attrs: {}, vars: {}, children: [], events: {}, parentNode: null, hidden: false,
@@ -60,8 +60,8 @@ async function pinnedApp(page, { orbState = 'idle' } = {}) {
     Orb: { create: (canvas, pic, opts) => { created.push({ canvas, pic, opts }); return { setMode: m => modes.push(m), setRestingMotion() {}, sleep() {} }; } } };
   const store = new Map();
   const ctx = vm.createContext({ window, document, localStorage: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem() {} },
-    location: { origin: box, href: box + '/wizard-os-home/' + search, search }, URL, URLSearchParams, MutationObserver: class { observe() {} disconnect() {} },
-    history: { state: null, replaceState() {} }, addEventListener: (type, fn) => (evs[type] ||= []).push(fn), setInterval() {}, setTimeout: (fn, ms) => { timers.push(fn); return timers.length; }, console });
+    location: { origin: box, href: box + '/wizard-os-home/' + search, search }, URL, URLSearchParams, MutationObserver: class { constructor(fn) { observers.push(fn); } observe() {} disconnect() {} },
+    history: { state: null, replaceState() {} }, addEventListener: (type, fn) => (evs[type] ||= []).push(fn), setInterval() {}, setTimeout: (fn, ms) => { timers.push(fn); delays.push(ms); return timers.length; }, console });
   vm.runInContext(read('web/core/single-app-session.js'), ctx); await new Promise(setImmediate);
   const single = device.children.find(c => c.id === 'singleApp');
   orb = single.children.find(c => c.className === 'wapp-orb');
@@ -69,7 +69,7 @@ async function pinnedApp(page, { orbState = 'idle' } = {}) {
   const settle = async () => { for (let i = 0; i < 6 && timers.length; i++) { await new Promise(setImmediate); for (const f of timers.splice(0)) f(); } };
   await settle();
   const resize = async () => { for (const fn of evs.resize || []) fn(); await settle(); };
-  return { orb, created, modes, lift, settle, page, resize };
+  return { orb, created, modes, lift, settle, page, resize, observers, delays, timers, document };
 }
 
 test('the in-app orb is the shell\'s own orb, with the still picture of the same orb as its fallback', async () => {
@@ -124,4 +124,23 @@ test('at the end of a list, a small control of the last row under the orb makes 
   row.doc.scrollingElement = { scrollHeight: 4000, clientHeight: 800, scrollTop: 3200 };
   const b = await pinnedApp(row);
   assert.equal(b.orb.classes.has('aside'), false, 'a row that is tappable beside the orb keeps it in place');
+});
+
+test('a page that keeps changing is looked at again at most once a second, never for the orb\'s own write (issue 2464)', async () => {
+  // Wisdom's home (large, image-heavy) changes many times a second while it loads; each look reads the page's layout.
+  const a = await pinnedApp(appPage([]));
+  const watch = a.observers.at(-1), root = a.page.doc.documentElement;
+  assert.ok(watch, 'the app page is watched');
+  a.delays.length = 0;
+  watch([{ type: 'attributes', target: root, attributeName: 'style' }]); // the orb's own --wos-orb-inset
+  assert.equal(a.timers.length, 0, 'its own write starts no new look');
+  watch([{ type: 'childList', target: root }]);
+  assert.equal(a.timers.length, 1, 'a change of the app does');
+  assert.ok(a.delays[0] >= 600, `not sooner than a second after the last look (${a.delays[0]} ms)`);
+  for (let i = 0; i < 50; i++) watch([{ type: 'childList', target: root }]);
+  assert.equal(a.timers.length, 1, 'a burst of changes waits for that one look');
+  await a.settle();
+  a.document.hidden = true; a.delays.length = 0;
+  watch([{ type: 'childList', target: root }]);
+  assert.equal(a.timers.length, 0, 'nothing while the window is hidden');
 });

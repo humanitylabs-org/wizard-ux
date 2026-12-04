@@ -250,9 +250,9 @@
     }
     return { lift, aside };
   }
-  let orbSpot = null, orbSent = '', orbT = 0, orbWatch = null;
+  let orbSpot = null, orbSent = '', orbT = 0, orbWatch = null, orbAt = 0;
   function orbLift() {
-    orbT = 0;
+    orbT = 0; orbAt = Date.now();
     if (!orbSpot || !channel) return;
     const { lift, aside } = orbClear(document, globalThis, orbSpot, innerWidth, innerHeight), now = lift + (aside ? '/aside' : '');
     if (now !== orbSent) { orbSent = now; send({ op: 'orb.lift', px: lift, aside }); }
@@ -261,7 +261,8 @@
   function orbWatching(on) {
     if (on && !orbWatch) {
       try {
-        orbWatch = new MutationObserver(() => orbSoon(300));
+        // A page that keeps changing is looked at again at most once a second (wizard-ux issue 2464), not while hidden.
+        orbWatch = new MutationObserver(() => { if (!document.hidden) orbSoon(Math.max(300, orbAt + 1000 - Date.now())); });
         orbWatch.observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style', 'hidden'] });
       } catch (_) { orbWatch = null; }
       addEventListener('scroll', onOrbMove, { capture: true, passive: true }); addEventListener('resize', onOrbMove);
@@ -271,6 +272,7 @@
     }
   }
   function onOrbMove() { orbSoon(200); }
+  try { document.addEventListener('visibilitychange', () => { if (!document.hidden) orbSoon(0); }); } catch (_) {}
   addEventListener('message', e => {
     const d = e.data;
     if (e.source !== parent || e.origin !== SHELL || !d || typeof d !== 'object' || d.type !== TYPE || d.version !== VERSION) return;

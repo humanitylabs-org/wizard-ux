@@ -27,7 +27,7 @@ const inTime = (p, ms) => Promise.race([p, nap(ms).then(() => 'TIMEOUT')]);
     const ctx = await b.newContext({ viewport: { width: 412, height: 892 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2, serviceWorkers: process.env.QA_SW ? 'allow' : 'block' });
     await ctx.routeWebSocket('**/*', w => w.close());
     await ctx.addInitScript(() => {
-      if (window !== top) return;
+      if (window !== top || location.protocol === 'about:') return;
       for (const [k, v] of Object.entries({ 'wux.shell': 'phone', 'wos.shell': 'phone', 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.tour.done': '1', 'wos.welcome.v1': 'done' })) localStorage.setItem(k, v);
       window.__long = []; try { new PerformanceObserver(l => { for (const e of l.getEntries()) window.__long.push(Math.round(e.duration)); }).observe({ entryTypes: ['longtask'] }); } catch (_) {}
     });
@@ -53,7 +53,8 @@ const inTime = (p, ms) => Promise.race([p, nap(ms).then(() => 'TIMEOUT')]);
       return json({});
     });
     const pg = await ctx.newPage(), errs = [];
-    pg.on('pageerror', e => errs.push(e.message));
+    // Playwright's serviceWorkers:'block' throws this in sandboxed frames on every build (not the app, not the orb).
+    pg.on('pageerror', e => { if (!/serviceWorker.*sandboxed/.test(e.message)) errs.push(e.message); });
     if (process.env.QA_READ) {
       await pg.goto(`${ORIGIN}/wisdom/`); await pg.waitForSelector('.wb-home');
       const data = await pg.evaluate(async () => (await fetch('api/wisdom')).json());
@@ -79,6 +80,9 @@ const inTime = (p, ms) => Promise.race([p, nap(ms).then(() => 'TIMEOUT')]);
     const long = { n: r.long.length, sum: r.long.reduce((a, x) => a + x, 0), max: Math.max(0, ...r.long) };
     console.log(JSON.stringify({ lat, long, head: r.head, orb: r.orb, frame: r.frame }));
     assert.ok(Math.max(...settled) < 1000, `the page answers within 1 s once loaded: ${settled.join(',')}`);
+    // Never busy for long stretches: no single task of 1 s or more, and busy for under a third of the 12 s.
+    assert.ok(long.max < 1000, `no long freeze of the main thread (longest task ${long.max} ms)`);
+    assert.ok(long.sum < 4000, `the main thread is mostly free (${long.sum} ms busy in ${long.n} long tasks over 12 s)`);
     assert.ok(r.head?.shown && r.title === 'Wisdom', `the window has the Wisdom header ${JSON.stringify(r.head)}`);
     assert.ok(r.orb?.shown && r.orb.w >= 40, `the in-app orb is drawn ${JSON.stringify(r.orb)}`);
     assert.ok(r.frame && r.frame.top >= r.head.bottom - 1, 'Wisdom sits under its header');

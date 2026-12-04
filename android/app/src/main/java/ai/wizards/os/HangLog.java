@@ -30,9 +30,10 @@ public final class HangLog {
      * was missing there, so every phone report bounced). "main": the UI thread blocked; "webview": the page process
      * stopped answering; "touch": the page ignored taps (reported only since wizard-messenger issue 620, never rebuilt);
      * "renderer": the page process crashed or Android
-     * ended it and the page was rebuilt; "silent": the page ran no script after a tap and was rebuilt.
+     * ended it and the page was rebuilt; "silent": the page ran no script after a tap and was rebuilt; "load"
+     * (wizard-ux issue 2464): a home-screen app window's page never painted, so it was loaded again or Reload offered.
      */
-    public static final String[] KINDS = {"main", "webview", "touch", "renderer", "silent"};
+    public static final String[] KINDS = {"main", "webview", "touch", "renderer", "silent", "load"};
     static final int FRAMES = 40, FRAME_MAX = 200;
 
     public static final class Hang {

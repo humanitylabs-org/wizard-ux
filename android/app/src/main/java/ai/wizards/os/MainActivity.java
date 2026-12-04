@@ -431,6 +431,7 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
         web = new SelectionWebView(this); // its own text-selection menu in chats (SelectionWebView)
         web.setBackgroundColor(Color.rgb(5, 3, 12));
         root.addView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        if (pinShot != null) pinShot.bringToFront(); // and under a pinned window's cover (wizard-ux issue 2464)
         if (reach != null) reach.toFront(); // a rebuilt WebView goes under the connection screen
         if (recovery != null) recovery.toFront(); // and under recovery mode's card
         WebSettings s = web.getSettings();
@@ -1366,6 +1367,7 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
         main.postDelayed(tailnetCheck, keepGuide ? 0 : ReachPolicy.NET_SETTLE_MS);
         // wizard-ux issue 1959: the box answered and the pinned page has painted, so the cover (placeholder or last
         // screen) leaves at most COVER_AFTER_PAGE_MS from now, whether or not the app ever says it has loaded.
+        main.removeCallbacks(pinStall);
         if (pinPageAt == 0) {
             pinPageAt = android.os.SystemClock.uptimeMillis();
             if (pinShot != null) { main.removeCallbacks(pinShotGiveUp); main.postDelayed(pinShotGiveUp, PinInstantPolicy.COVER_AFTER_PAGE_MS); }
@@ -1426,6 +1428,66 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
     private java.util.concurrent.FutureTask<Object[]> pinLabelLoad;
     private long pinCreateAt = 0, pinFirstDrawAt = 0, pinShotDrawnAt = 0, pinCoverDrawnAt = 0;
 
+    /** wizard-ux issue 2464: the pinned icon's picture and name, kept for a loading screen that replaces a last screen. */
+    private java.util.concurrent.FutureTask<Object[]> pinLabelLater;
+    /** Stall marks passed with nothing painted (0: none yet). */
+    private int pinStalls = 0;
+    /** wizard-ux issue 2464: a pinned window whose page hasn't painted STALL_MS after the tap never keeps the app's last
+     *  screen up as if it were live: the loading screen shows instead and offers Reload, and the stall is saved (kind
+     *  "load") and sent. Still nothing RELOAD_AFTER_MS later: the page loads again once, fresh. */
+    private final Runnable pinStall = new Runnable() {
+        @Override public void run() {
+            main.removeCallbacks(this);
+            if (!(MainActivity.this instanceof AppSessionActivity) || isFinishing() || isDestroyed() || web == null) return;
+            PinInstantPolicy.Stall next = PinInstantPolicy.stall(pagePainted || pinLanded, reach != null && reach.isShowing(), pinStalls);
+            if (next == PinInstantPolicy.Stall.NONE) return;
+            if (!resumed) { main.postDelayed(this, 1_000L); return; } // acted on once the window is in front again
+            String app = HomeScreenShortcuts.appId(MainActivity.this, getIntent());
+            long waited = android.os.SystemClock.uptimeMillis() - pinCreateAt;
+            android.util.Log.w("WizardOSPinInstant", "open " + app + ": nothing painted " + waited + " ms after the tap (" + next + ")");
+            HangWatch.pageRebuilt(MainActivity.this, "load", waited, PinInstantPolicy.stallWhy(app, pinShotIsPicture, reachHealthStatus, mainFailed, next));
+            pinStalls++;
+            pinShotLoading();
+            pinOfferReload();
+            if (next == PinInstantPolicy.Stall.RELOAD) recoverPage(false);
+            else main.postDelayed(this, PinInstantPolicy.RELOAD_AFTER_MS);
+        }
+    };
+
+    /** The cover becomes the loading screen (icon, name, progress line): an old last screen never stays up as if live. */
+    private void pinShotLoading() {
+        if (pinShot != null && !pinShotIsPicture) return;
+        Object[] label = null;
+        try { if (pinLabelLater != null) label = pinLabelLater.get(50, java.util.concurrent.TimeUnit.MILLISECONDS); } catch (Exception slow) { /* the app id as its name */ }
+        View cover = pinPlaceholder(label);
+        cover.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        View old = pinShot;
+        pinShot = cover;
+        pinShotIsPicture = false;
+        root.addView(cover, root.indexOfChild(web) + 1, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        if (old != null) root.removeView(old);
+        if (reach != null) reach.toFront();
+        if (recovery != null) recovery.toFront();
+        main.removeCallbacks(pinShotGiveUp);
+        main.postDelayed(pinShotGiveUp, PinInstantPolicy.SHOT_MAX_MS);
+    }
+
+    /** The loading screen's Reload: the page loads again, fresh. */
+    private void pinOfferReload() {
+        View b = pinShot == null ? null : pinShot.findViewWithTag(PIN_RELOAD);
+        if (b == null) return;
+        pinShot.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO); // Reload is reachable by TalkBack
+        b.setVisibility(View.VISIBLE);
+        b.setOnClickListener(v -> {
+            android.util.Log.i("WizardOSPinInstant", "Reload tapped");
+            main.removeCallbacks(pinStall); // the owner reloaded: no second, automatic one
+            recoverPage(false);
+        });
+    }
+    static final String PIN_RELOAD = "pin-reload";
+    boolean pinReloadOffered() { View b = pinShot == null ? null : pinShot.findViewWithTag(PIN_RELOAD); return b != null && b.getVisibility() == View.VISIBLE; }
+    int pinStalls() { return pinStalls; }
+
     void pinShotStart() {
         pinCreateAt = android.os.SystemClock.uptimeMillis();
         final String origin = ai.wizards.os.device.AppState.origin(this), app = HomeScreenShortcuts.appId(this, getIntent());
@@ -1466,7 +1528,10 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
                 catch (Exception none) { /* the app id stays as its name */ }
             }, "pin-label-wait").start();
         }
+        pinLabelLater = pinLabelLoad;
         pinLabelLoad = null;
+        pinStalls = 0;
+        main.postDelayed(pinStall, PinInstantPolicy.STALL_MS); // wizard-ux issue 2464
         if (pinShot != null) {
             pinShot.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
             root.addView(pinShot, root.indexOfChild(web) + 1, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -1527,6 +1592,17 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
         android.widget.LinearLayout.LayoutParams ll = new android.widget.LinearLayout.LayoutParams(Math.round(96 * dp), Math.round(4 * dp));
         ll.topMargin = Math.round(18 * dp);
         col.addView(line, ll);
+        // wizard-ux issue 2464: offered when the page still hasn't loaded after one fresh try (pinStall).
+        android.widget.Button reload = new android.widget.Button(this);
+        reload.setText("Reload");
+        reload.setTag(PIN_RELOAD);
+        reload.setAllCaps(false);
+        reload.setTextColor(look.text);
+        reload.setBackgroundTintList(android.content.res.ColorStateList.valueOf(WizardLook.withAlpha(look.text, 0.14f)));
+        reload.setVisibility(View.GONE);
+        android.widget.LinearLayout.LayoutParams rl = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        rl.topMargin = Math.round(22 * dp);
+        col.addView(reload, rl);
         cover.addView(col, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, android.view.Gravity.CENTER));
         return cover;
     }
