@@ -42,6 +42,7 @@
   const DOWS = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
 
   const C = {
+    TRANSCRIBE_RETRY_MS: 20000, // how long one take rides out an Agent Service restart before it counts as failed
     get raw() { return B; },
     get live() { return live; },
     // Only canonical -> sibling preview is folded. Daily -> preview and preview ->
@@ -105,7 +106,7 @@
       }
       if (!url) throw Object.assign(new Error('Voice is not set up on this Wizard'), { code: 'no_voice' });
       const t0 = performance.now();
-      let r;
+      let send;
       if (B.bootstrap) {
         const type = (blob.type || 'audio/webm').split(';')[0];
         const ext = type.includes('mp4') ? 'm4a' : type.includes('ogg') ? 'ogg' : type.includes('wav') ? 'wav' : 'webm';
@@ -117,16 +118,38 @@
           catch { throw new Error('Recording could not be read from device storage'); }
           if (!body.byteLength && blob.size) throw new Error('Recording could not be read from device storage');
         }
-        r = await fetch(url, { method: 'POST', signal, credentials: 'same-origin', headers: { 'Content-Type': type, 'X-Wizard-Filename': `voice.${ext}` }, body });
+        send = () => fetch(url, { method: 'POST', signal, credentials: 'same-origin', headers: { 'Content-Type': type, 'X-Wizard-Filename': `voice.${ext}` }, body });
       } else {
         const fd = new FormData();
         const ext = blob.type.includes('mp4') ? 'm4a' : blob.type.includes('ogg') ? 'ogg' : 'webm';
         fd.append('file', blob, `voice.${ext}`); fd.append('language', language || 'en');
         if (prompt) fd.append('prompt', prompt);
-        r = await fetch(url, { method: 'POST', signal, body: fd });
+        send = () => fetch(url, { method: 'POST', signal, body: fd });
       }
-      const j = await r.json().catch(() => ({}));
-      if (!r.ok) throw Object.assign(new Error(j.error || ('HTTP ' + r.status)), { status: r.status });
+      // The Agent Service restarts now and then (a deploy, follow-main): for a few seconds Caddy answers 502 or the
+      // connection drops. That is a blip, not a failed take (wizard-ux#2429: two dictations went to Cancelled
+      // recordings on one restart). Retry a gateway answer (502/503/504) or a network error before any answer with
+      // waits growing from 0.5 s to 2 s for up to TRANSCRIBE_RETRY_MS; a refusal (4xx, other 5xx) or the caller's abort fails at once.
+      const until = Date.now() + C.TRANSCRIBE_RETRY_MS;
+      let r, j;
+      for (let wait = 500; ; wait = Math.min(wait * 2, 2000)) {
+        let blip;
+        try {
+          r = await send(); j = await r.json().catch(() => ({}));
+          if (r.ok) break;
+          blip = [502, 503, 504].includes(r.status) && Object.assign(new Error(j.error || ('HTTP ' + r.status)), { status: r.status });
+          if (!blip) throw Object.assign(new Error(j.error || ('HTTP ' + r.status)), { status: r.status });
+        } catch (e) {
+          if (e.status || signal?.aborted || e?.name === 'AbortError') throw e;
+          blip = e; // fetch rejected before any answer: the service or the network is away
+        }
+        if (Date.now() + wait > until) throw blip;
+        await new Promise((resolve, reject) => {
+          const done = () => { clearTimeout(t); reject(signal.reason || Object.assign(new Error('Aborted'), { name: 'AbortError' })); };
+          const t = setTimeout(() => { signal?.removeEventListener?.('abort', done); resolve(); }, wait);
+          signal?.addEventListener?.('abort', done, { once: true });
+        });
+      }
       return { text: String(j.text || '').trim(), ms: j.ms ?? Math.round(performance.now() - t0), model: j.model || '' };
     },
     /* Spoken names the transcriber should spell right: the agent, the owner, the apps, the owner's words. */
