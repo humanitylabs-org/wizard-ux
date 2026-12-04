@@ -21,9 +21,19 @@
 
   /* ---- the Messenger slot ---- */
   function pinned(APP) { try { const v = localStorage.getItem(SLOT_KEY) || ''; return APP[v] && APP[v].url ? APP[v].id : ''; } catch (_) { return ''; } }
+  /* Messenger, else an installed app that provides messaging, else a chat-named app. Never Chats or an agent's chats, and
+   * never a connection or system app (wizard-ux issue 2366: "ChatGPT" matched "chat" on every stock box without
+   * Messenger): the box says so (type external, provides ai-connection); an old cached list without provides is caught
+   * by the AI connections' names. No app at all: '' (the tile reads Messenger and its menu offers to get it). */
+  const AI_LINK = /chatgpt|claude|tinfoil|openai|anthropic|gemini/i;
+  const provides = (x, n) => Array.isArray(x.provides) && x.provides.includes(n);
+  const slotFit = (x, chatsId) => !!x && !!x.url && x.kind === 'wizard' && x.id !== chatsId && !x.agent;
+  const notMessaging = x => x.type === 'external' || x.category === 'system' || x.system === true || provides(x, 'ai-connection') ||
+    AI_LINK.test(x.id) || AI_LINK.test(x.name || '');
   function defaultSlot(APP, APPS, chatsId) {
     if (APP.messenger?.url) return APP.messenger.id;
-    const a = APPS.find(x => x && x.url && x.kind === 'wizard' && x.id !== chatsId && !x.agent && (CHATTY.test(x.id) || CHATTY.test(x.name || '')));
+    const ok = APPS.filter(x => slotFit(x, chatsId) && !notMessaging(x));
+    const a = ok.find(x => provides(x, 'messaging')) || ok.find(x => CHATTY.test(x.id) || CHATTY.test(x.name || ''));
     return a ? a.id : '';
   }
   const slotId = (APP, APPS, chatsId) => pinned(APP) || defaultSlot(APP, APPS, chatsId);

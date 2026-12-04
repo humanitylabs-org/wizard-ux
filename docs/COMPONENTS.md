@@ -52,7 +52,7 @@ Back: `WizEscapeBack`, `WosBack`; `WizChatsHost.registerBack`/back.push share re
 | Chats | `WizCore` (`chats.js`); desktop `keepThreadOpen`; `WizConfig.chatAfterAction`; Archive/Snooze→`archiveOrder`, `leaveFinishedThread`; `WizLive.messages`/`firstMessages`/`readyRank`; `setFocus`/`migrateChatsFocus`; `--wos-note-quiet`; Esc→`CHATS.clearFilter(id::list)`; `inboxIds`, `attentionTriage` |
 | Chats list model | `WizChatsListModel` (`chats-list-model.js`): `executionStatus`/`isListWorking`; `workingSort`; stalled waits Ready, `background` stays Working; running helper keeps failed Working; `WizLive.workingOrder`; `activityList`, `placeOf`/`learnedPlace`; Ready's `orderBar`; `sentThreads` no strays |
 | Pane placement | `WizCore.panes` (`pane-layout.js`): Classic split/cols; tiled/centre/pair/full geometry/focus/ratios/dock (<1100px bar); AI keys/Back; local |
-| Phone bar | `WizCore.phoneBar` (`phone-bar.js`): phone+narrow desk bar, `point` |
+| Phone bar | `WizCore.phoneBar` (`phone-bar.js`): the bar, `point`, `defaultSlot` |
 | Desktop lifecycle | `WizDesktop.host` (`core/desktop-host.js`): snapshots, retained frames/readiness/tools, open/focus/close, onChange, panes; chats(id), settings, placements() |
 | Chat time | `WizCore.ago` (`core.js`): hours <24h, then owner day |
 | Chat state | `WizLive`: `cardAt`, rename/read fence, `chanStore`/`chanDaily`/`agentInbox`/`peekSession`; `WizCore.chats` dispose |
