@@ -350,8 +350,9 @@
     if (!v || v.sid !== sid || v.agent !== agent) {
       v?.io.disconnect();
       v = { nb, sid, agent, active, nodes: new Map() };
-      v.io = new IntersectionObserver(entries => { for (const e of entries) { const n = v.nodes.get(e.target); if (n) { n.intersects = e.isIntersecting; if (!e.isIntersecting) n.since = 0; } } }, { threshold: [0, .4, 1] });
+      v.io = new IntersectionObserver(entries => { for (const e of entries) { const n = v.nodes.get(e.target); if (n) { n.intersects = e.isIntersecting; if (!e.isIntersecting) n.since = 0; } } soon(); }, { threshold: [0, .4, 1] });
       views.set(nb, v);
+      soon();
     }
     v.active = active;
     const groups = groupsOf(threads.get(key(sid, agent))?.items || []).filter(g => g.kind === 'done' && g.members.every(i => i.state === 'done'));
@@ -368,7 +369,13 @@
     }
     for (const node of v.nodes.keys()) if (!wanted.has(node)) { v.io.unobserve(node); v.nodes.delete(node); }
   }
+  /* wizard-ux issue 2331: checked when something can have changed (an IntersectionObserver entry, a scroll, a resize,
+   * focus or the page coming back, a repaint) and every 200 ms only while a reply is being dwelt on, instead of a 200 ms
+   * loop that ran all day with nothing to check. */
+  let checkT = 0;
+  function soon(ms = 0) { if (checkT || !views.size) return; checkT = setTimeout(() => { checkT = 0; checkViews(); }, ms); }
   function checkViews() {
+    let dwelling = false;
     for (const [nb, v] of views) {
       if (!nb.isConnected || !on()) { v.io.disconnect(); views.delete(nb); continue; }
       // Streamed/final bubbles may acquire their anchor after the last render or ledger read.
@@ -390,6 +397,7 @@
           && node.contains(hit) && (!rstrip || y > rstrip.bottom);
         if (!visible) { n.since = 0; n.attempted = false; continue; }
         if (!n.since) n.since = Date.now();
+        if (!n.attempted) dwelling = true;
         if (!n.attempted && Date.now() - n.since >= 1000) {
           n.attempted = true;
           const current = groupsOf(threads.get(key(v.sid, v.agent))?.items || []).find(g => g.id === n.group.id);
@@ -397,11 +405,12 @@
         }
       }
     }
+    if (dwelling) soon(200); // a reply on screen: keep checking until its 1 s dwell is done or it leaves
   }
-  const resetDwell = () => { for (const v of views.values()) for (const n of v.nodes.values()) n.since = 0; };
+  const resetDwell = () => { for (const v of views.values()) for (const n of v.nodes.values()) n.since = 0; soon(); };
   document.addEventListener('visibilitychange', resetDwell);
   window.addEventListener('blur', resetDwell);
-  setInterval(checkViews, 200);
+  for (const [t, type] of [[window, 'focus'], [window, 'resize'], [document, 'scroll'], [document, 'click']]) t.addEventListener(type, () => soon(100), { capture: true, passive: true });
 
   /* ---------- taps ---------- */
   const anchorOf = i => ({ message_id: i.message_id || null, at: i.at || 0 });
@@ -571,5 +580,5 @@
   document.addEventListener('pointerdown', e => { if (opened && !e.target.closest?.('[data-tt-strip]')) close(); }, true);
   // The host writes data-tweaks once the package is mounted (a toggle, a sync from the other device, a reload).
   try { new MutationObserver(syncEnabled).observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] }); } catch (_) { /* no observer: the toggle event above still repaints */ }
-  setInterval(() => { if (on() && !document.hidden) loadCounts(); }, 15000);
+  (window.WizCore?.tick?.every || ((ms, fn) => setInterval(fn, ms)))(15000, () => { if (on() && !document.hidden) loadCounts(); }); // the shared tick (wizard-ux issue 2331)
 })();

@@ -314,6 +314,9 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
     const troot = el.firstElementChild;
     const morphed = !!keepTa && troot?.dataset.part === 'thread' && troot.contains(keepTa) && !!window.WosMorph?.morph(troot, threadHTML, {
       keep: (n, f) => { if (n !== keepTa) return false; const ph = f.getAttribute('placeholder'); if (ph !== null && n.placeholder !== ph) n.placeholder = ph; return true; },
+      // Set after painting (the thread's measured --ch-over-compose, the jump pills' place and label key): an unchanged
+      // repaint leaves them, instead of removing them for the next step to put back (wizard-ux issue 2331).
+      own: (n, a) => (a === 'style' && n.classList.contains('ch-thread')) || ((a === 'style' || a === 'data-sig') && n.matches('[data-chjump], [data-chlatest]')),
     });
     if (!morphed) {
       if (!(keepTa && hadFocus && rebuildAround(el, threadHTML, keepTa))) {
@@ -324,8 +327,8 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
     }
     for (const detail of el.querySelectorAll('[data-run-original]')) if (detail.open !== openContexts.has(detail.dataset.runOriginal)) detail.open = openContexts.has(detail.dataset.runOriginal);
     if (!morphed) keepImgs(el);
-    el.dataset.draftFor = dkey; c.draft = draft; c.draftFor = dkey;
-    el.dataset.notificationId = NV?.id || '';
+    if (el.dataset.draftFor !== dkey) el.dataset.draftFor = dkey; c.draft = draft; c.draftFor = dkey;
+    if (el.dataset.notificationId !== (NV?.id || '')) el.dataset.notificationId = NV?.id || '';
     syncDocumentThread();
     const nb = el.querySelector('.ch-msgs');
     PW?.position(w, el, nb, { turns, working, notification: NV?.id, notificationScroll });

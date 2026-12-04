@@ -9,6 +9,7 @@
  * morph(oldRoot, html, opts) -> true when it patched oldRoot in place (false: caller should fall back to innerHTML).
  *   html's first element must be the same tag and data-part as oldRoot.
  *   opts.keep(node, fresh) -> true leaves that live node and its subtree exactly as is (e.g. a focused composer field).
+ *   opts.own(node, attr) -> true keeps a live attribute the markup leaves out (one the page sets after painting).
  * Keys: data-chopen, data-sec, data-morph-key, id. Keyed children are matched by key (rows can reorder);
  * unkeyed ones by position and tag. Form fields keep their live value. Every agent kind's Chats uses the same path.
  */
@@ -18,14 +19,17 @@
   const keyOf = n => { if (n.nodeType !== 1) return null; for (const k of KEYS) { const v = n.getAttribute(k); if (v !== null && v !== '') return k + '=' + v; } return null; };
   const alike = (a, b) => a.nodeType === b.nodeType && a.nodeName === b.nodeName && keyOf(a) === keyOf(b);
 
-  function syncAttrs(o, f) {
-    for (const a of [...o.attributes]) if (!f.hasAttribute(a.name)) o.removeAttribute(a.name);
+  // opts.own(node, name) -> true: the page sets that attribute after painting (a measured style, a cache key), so the
+  // markup leaving it out never removes it; removing it only for the page to put it back is a DOM change on every
+  // repaint of an unchanged view (wizard-ux issue 2331).
+  function syncAttrs(o, f, own) {
+    for (const a of [...o.attributes]) if (!f.hasAttribute(a.name) && !(own && own(o, a.name))) o.removeAttribute(a.name);
     for (const a of f.attributes) if (o.getAttribute(a.name) !== a.value) o.setAttribute(a.name, a.value);
   }
   function patch(o, f, opts) {
     if (o.nodeType !== 1) { if (o.nodeValue !== f.nodeValue) o.nodeValue = f.nodeValue; return; }
     if (opts.keep && opts.keep(o, f)) return;
-    syncAttrs(o, f);
+    syncAttrs(o, f, opts.own);
     // A field's live value is the owner's: the attribute/default text is only the first paint's value.
     if (o.nodeName === 'TEXTAREA' || o.nodeName === 'INPUT' || o.nodeName === 'SELECT') return;
     kids(o, f, opts);

@@ -152,7 +152,7 @@
     if (due) lastNet = Date.now();
     scan(due).catch(e => note('scan-error', String(e?.message || e).slice(0, 80)));
   }
-  setInterval(tick, TICK);
+  (window.WizCore?.tick?.every || ((ms, fn) => setInterval(fn, ms)))(TICK, tick, { hidden: true }); // the shared tick (wizard-ux issue 2331); it scanned while hidden before too
   setTimeout(() => { lastNet = Date.now(); scan(true).catch(() => {}); }, 1200);
   document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - lastNet > 20e3) { lastNet = Date.now(); scan(true).catch(() => {}); } });
   window.WizAppVersions = Object.freeze({

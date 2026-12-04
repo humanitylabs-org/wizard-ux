@@ -56,8 +56,10 @@ window.WizCore.appParts.deskbar = function ({ $, $$, ago, APP, applyLayout, appV
     const N = window.WizCore.workspaceNav, n = appVars.desks[appVars.idx] ? N.deskCount(appVars.desks[appVars.idx], appVars.W, winApp) : 0;
     /* Four-section bar (wizard-ux issue 1950; on for everyone since wizard-ux#1929): no number on the orb at all; the Chats and
      * Messenger tiles carry the counts, in every skin. */
-    if (window.WizCore.phoneSections?.on?.()) { $('#orbBadge').textContent = ''; $('#orbBadge').hidden = true; return; }
-    $('#orbBadge').textContent = n ? N.fmt(n, N.deskMore?.(appVars.desks[appVars.idx], appVars.W, winApp)) : ''; $('#orbBadge').hidden = !n;
+    // Written only when it changes: the same text or hidden again is still a DOM change on every live tick (issue 2331).
+    const b = $('#orbBadge'), paint = (text, hide) => { if (b.textContent !== text) b.textContent = text; if (b.hidden !== hide) b.hidden = hide; };
+    if (window.WizCore.phoneSections?.on?.()) return paint('', true);
+    paint(n ? N.fmt(n, N.deskMore?.(appVars.desks[appVars.idx], appVars.W, winApp)) : '', !n);
   }
   addEventListener('wizard:app-counts', () => { renderDots(); paintOrbBadge(); });
   // One place reacts to live changes: reads anywhere, new replies, finished runs.
@@ -73,10 +75,11 @@ window.WizCore.appParts.deskbar = function ({ $, $$, ago, APP, applyLayout, appV
     appVars.desks.forEach((_, i) => applyLayout(i));
   });
   // Open threads poll a little faster than the session list while Archimedes works.
-  setInterval(() => {
+  // On the shell's shared tick, visible only (wizard-ux issue 2331).
+  (window.WizCore?.tick?.every || ((ms, fn) => setInterval(fn, ms)))(4000, () => {
     if (document.hidden) return;
     for (const id of appVars.desks[appVars.idx].wins) { const w = appVars.W[id]; if ((w?.app === 'chats' || CHATS.isHosted(id)) && w.thread && w.thread !== '__new__') loadThread(w); }
-  }, 4000);
+  });
 
   /* ---------------- toast ---------------- */
   /* ↻ (window-refresh adapter): refresh the window in place, the same contract as desktop ⌥R. Chats refetches its
@@ -125,10 +128,12 @@ window.WizCore.appParts.deskbar = function ({ $, $$, ago, APP, applyLayout, appV
     const dictating = V.kind === 'dictation' && V.state !== 'idle';
     device.classList.toggle('field-dictation', !!field || dictating);
     device.classList.toggle('dictation-recording', dictating);
-    $('#dictationStatus').textContent = dictating && V.state === 'think' ? 'Transcribing…' : '';
+    const status = dictating && V.state === 'think' ? 'Transcribing…' : '', ds = $('#dictationStatus');
+    if (ds.textContent !== status) ds.textContent = status;
     if (V.state === 'idle') Orb.setMode(field ? 'type' : 'idle');
     else if (dictating && V.state === 'listen') Orb.setMode('typing');
-    $('#orbWrap').setAttribute('aria-label', dictating ? 'Stop dictation and insert text' : field ? 'Dictate into focused text field' : 'Talk to Wizard');
+    const orbLabel = dictating ? 'Stop dictation and insert text' : field ? 'Dictate into focused text field' : 'Talk to Wizard';
+    if ($('#orbWrap').getAttribute?.('aria-label') !== orbLabel) $('#orbWrap').setAttribute('aria-label', orbLabel);
     const w = appVars.W[appVars.desks[appVars.idx]?.focus];
     const corner = !!appVars.desks[appVars.idx]?.full && (w?.app === 'chats' || !!field || dictating);
     device.classList.toggle('orb-corner', corner);

@@ -175,7 +175,7 @@
     },
     setTitlebarLabel(el, label = '') {
       if (!el) return;
-      el.dataset.titleLabel = label;
+      if (el.dataset.titleLabel !== label) el.dataset.titleLabel = label;
       const html = A.titleContent(el.dataset.agentTitlebar, el.dataset.iconClass, el.dataset.titleClass, label);
       if (el.innerHTML !== html) el.innerHTML = html;
     },
