@@ -232,7 +232,7 @@ test('desktop: the chats pane defaults to 384 px; the owner\'s own width wins', 
 });
 
 // wizard-ux issue 2349: a tag's list names the tag once; its title row carries back, the name and the ▾ (no "‹ Tag" row).
-test('a tag\'s title row leads with back and names the tag once; the list paint draws no second "‹ Tag" row for it', () => {
+test('a tag\'s title row leads with back and names the tag once', () => {
   const f = part();
   const html = f.p.switcher.feedTitle(f.W.main, { id: 'trip', name: 'Trip' }, true);
   assert.match(html, /<h2 class="ch-tbar-t"><button[^>]*data-chchanback[^>]*aria-label="Back"/, 'back leads the title, inside it');
@@ -240,8 +240,5 @@ test('a tag\'s title row leads with back and names the tag once; the list paint 
   assert.equal(html.match(/>Trip</g)?.length, 1, 'the name once');
   assert.doesNotMatch(f.p.switcher.feedTitle(f.W.main, { id: 'trip', name: 'Trip' }), /data-chchanback/, 'without back asked: as before');
   assert.doesNotMatch(f.p.switcher.feedTitle(f.W.main, { archivedFeed: true }, false), /data-chchanback/, 'Archived: as before');
-  const paint = readFileSync(new URL('../web/core/chats-listpaint.js', import.meta.url), 'utf8');
-  assert.match(paint, /const tagOne = tagList && !side && csw;/);
-  assert.match(paint, /switcher\.feedTitle\(w, feed, tagOne\)/);
-  assert.match(paint, /pillView !== 'archived' && !tagOne \? chanHead\(w, feed\)/, 'no chanHead row under a tag\'s title');
+  // (that the list paint draws no "‹ Tag" row under it is checked in Chromium: tests/qa-tag-lists.cjs step 6)
 });
