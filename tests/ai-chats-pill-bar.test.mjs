@@ -255,9 +255,5 @@ test('the phone bar is centred between the left edge and the +: place() writes a
   const wide = run('phone', 322, 310); // too wide to centre (gaps under 8 px): today's place, 8 px left of the +
   assert.equal(wide.right, 68 + 8);
   assert.equal(run('desktop', 322).right, null, 'the desktop is untouched');
-  const css = readFileSync(new URL('../web/core/phone-sections.css', import.meta.url), 'utf8');
-  const rule = css.match(/\.ch-list\.ch-pills > \.ch-pdock > \.ch-pbar \{([^}]*)\}/)[1];
-  assert.match(rule, /left: auto; right: var\(--ch-pbar-right, 78px\);/); assert.match(rule, /max-width: calc\(100% - 94px\)/);
-  const listpaint = readFileSync(new URL('../web/core/chats-listpaint.js', import.meta.url), 'utf8');
-  assert.match(listpaint, /WizCore\?\.pillBar\?\.place\?\.\(el\)/, 'placed after each list paint');
+  // The CSS that reads --ch-pbar-right and the call after each paint run in Chromium: tests/qa-ai-chats-pill-bar.cjs.
 });
