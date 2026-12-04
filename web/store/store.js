@@ -113,10 +113,30 @@ import {nudgeDue, nudgeHtml, nudgeStatus, personalApp, providerWord, withStandar
       refresh();
     }
   }
-  async function load(force=false) {
-    $('refresh').disabled=true;
-    const [idx, inst, registry, upd] = await Promise.allSettled([allApps(force), get('api/apps/installed'), get('wizard/v1/installed-apps'), osUpdating()]);
-    $('refresh').disabled=false;
+  /* Refresh shows it registered in the same frame (Checking…, busy) and, when a tapped refresh still ends incomplete,
+   * the banner says plainly what didn't answer and when, never "Refresh" again; a second failure in a row points to the
+   * Troubleshooter (wizard-ux#2369). A complete read starts the count over. */
+  const WHO = { shell: 'the Wizard Agent Service', wam: 'the App Manager', runtipi: 'Runtipi, which runs your apps', data: 'the App Store’s data service' };
+  function checking(on) {
+    S.loading = Math.max(0, (S.loading || 0) + (on ? 1 : -1));
+    const b = $('refresh'), busy = S.loading > 0;
+    b.disabled = busy; b.textContent = busy ? 'Checking…' : 'Refresh';
+    if (busy) b.setAttribute('aria-busy', 'true'); else b.removeAttribute('aria-busy');
+  }
+  function incompleteWords() {
+    if (S.checkingAgain) return 'Checking again…';
+    if (!S.refreshFails) return 'Installed status is incomplete. Refresh before requesting a release change.';
+    const who = [...new Set(S.missing || [])].map(k => WHO[k]).filter(Boolean);
+    const time = new Date(S.triedAt || Date.now()).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    const said = `Still can’t read which apps are running (${who.length ? who.join(' and ') : 'part of your Wizard'} didn’t answer). Tried at ${time}.`;
+    return S.refreshFails > 1 ? `${said} Open the Troubleshooter from your apps to find out why.` : said;
+  }
+  async function load(force=false, tapped=false) {
+    checking(true);
+    if (tapped && !S.complete && S.loaded) { S.checkingAgain = true; paint(); }
+    let idx, inst, registry, upd;
+    try { [idx, inst, registry, upd] = await Promise.allSettled([allApps(force), get('api/apps/installed'), get('wizard/v1/installed-apps'), osUpdating()]); }
+    finally { checking(false); S.checkingAgain = false; }
     sawUpdate(upd.status === 'fulfilled' ? upd.value : null);
     // Keep the raw catalog: merged rows drop per-repository details, so an outage must reuse the last raw read.
     const catalog=idx.status==='fulfilled'?(S.catalog=idx.value):(S.catalog||{apps:S.apps,sources:S.sources});
@@ -131,6 +151,8 @@ import {nudgeDue, nudgeHtml, nudgeStatus, personalApp, providerWord, withStandar
     const proved=new Map(S.apps.map(a=>[a,resolveInstalled(a,snapshot,runtipi)]));
     S.apps=mergeConflicts(S.apps,a=>proved.get(a)).sort(compareApps);
     S.complete=snapshot.complete===true && Array.isArray(snapshot.wam) && Array.isArray(snapshot.shell) && inst.status==='fulfilled' && Array.isArray(inst.value.installed);
+    S.missing=[...(registry.status==='fulfilled' ? (Array.isArray(snapshot.unavailable) ? snapshot.unavailable : []) : ['data']), ...(inst.status==='fulfilled' && Array.isArray(inst.value.installed) ? [] : ['runtipi'])];
+    if (S.complete) S.refreshFails = 0; else if (tapped && !S.updating) { S.refreshFails = (S.refreshFails || 0) + 1; S.triedAt = Date.now(); }
     // A removal whose data on this device could not be deleted then: try again, only while the app is still gone.
     if (S.complete) for (const id of pendingForgets()) if (readback(id) === 'gone') forgetRemoved(id, {retry: true});
     for (const a of S.apps) {
@@ -236,7 +258,7 @@ import {nudgeDue, nudgeHtml, nudgeStatus, personalApp, providerWord, withStandar
     $('browse-status').textContent = S.error || 'Loading the App Index…';
     const stale=S.sources.filter(s=>s.stale);
     $('source-status').hidden=!stale.length && S.complete && !S.updating;
-    $('source-status').textContent=S.updating ? UPDATING : [...stale.map(s=>`${txt(s.name,60)} unavailable — showing last valid data where available.`),...(!S.complete && S.loaded?['Installed status is incomplete. Refresh before requesting a release change.']:[])].join(' ');
+    $('source-status').textContent=S.updating ? UPDATING : [...stale.map(s=>`${txt(s.name,60)} unavailable — showing last valid data where available.`),...(!S.complete && S.loaded?[incompleteWords()]:[])].join(' ');
   }
 
   function showList(title, list, sub = '') {
@@ -772,7 +794,7 @@ import {nudgeDue, nudgeHtml, nudgeStatus, personalApp, providerWord, withStandar
     if (e.key === 'Escape' && pop()) { e.preventDefault(); e.stopPropagation(); }
   });
   $('q').addEventListener('input', () => search($('q').value));
-  $('refresh').addEventListener('click',()=>load(true));
+  $('refresh').addEventListener('click',()=>load(true,true));
   $('sources').addEventListener('click',openSources);
   const shellChanged=()=>{
     if(!S.loaded) return;
