@@ -4,7 +4,9 @@
 // inbox."). A routed agent's finished readable reply (the Philosopher, the Private agent) and an automatic transcription
 // result (the producer's origin stamp, or the Meetings subject until every box stamps it) are Inbox, also when no Sent
 // row names the thread (his ask reached the agent through main). Only his own Didn't need me on that thread keeps it in
-// Sent, and that vote holds over the agent's later replies; votes learned from other threads never move it out. Runs the
+// Sent; votes learned from other threads never move it out. The noise half: his vote sticks to any thread over the
+// agent's later replies (a later needs you, failure or approval still reaches him), an fyi progress note on a thread he
+// sent into is Sent, and a check ask on a thread he voted Didn't need me stays in Sent. Runs the
 // real list model (WizChatsListModel.placeOf), the real Chats ready + Sent parts (WizCore.inboxIds, sentBody) and the
 // real WizCore.attentionVotes.keptVote (core/chats-threadacts.js).
 import test from 'node:test';
@@ -65,6 +67,34 @@ test('the rest of the rule is unchanged: blockers in Inbox (F6), a [SILENT] run 
   assert.equal(M.placeOf(reply({ id: 'sec', attention: fyi }), null, { needs, smart: false }), 'inbox', 'off: no triage');
   assert.equal(M.wantedResult({ agent: 'philosopher' }), true);
   assert.equal(M.wantedResult({ agent: '' }), false);
+});
+
+// Noise (the issue's rules 2, 7 and 8): his vote sticks to the thread, an fyi progress note on a thread he sent into is
+// Sent, and a check ask on a thread he voted Didn't need me stays in Sent. Blockers still reach him.
+const row = (o = {}) => ({ id: 'sent_' + 'b'.repeat(24), thread: 'x', at: 1, state: 'done', route: 'agent', rules: ['task_verb'], text: 'Fix the tag list double header', ...o });
+test('James: an fyi progress note on a thread he sent into is Sent (F8); the delivery is Inbox (F7)', () => {
+  const tell = [row({ text: 'fix the Home widget freeze, tell me when it\'s done', rules: ['task_verb'] })];
+  assert.equal(P(reply({ id: 'x', attention: { state: 'done', ask: 'Fixed and running on your box.' } }), tell), 'inbox', 'F7: done');
+  assert.equal(P(reply({ id: 'x', attention: { state: 'fyi', ask: 'Hasn\'t been started yet, waiting in the builder\'s queue.' } }), [row()]), 'sent', 'F8: not started, queued');
+  assert.equal(P(reply({ id: 'x', attention: { state: 'fyi', ask: 'Attach menu order is now part of the bigger photo-attach job.' } }), [row({ text: 'Put Photo first in the attach menu' })]), 'sent', 'folded into other work');
+  assert.equal(P(reply({ id: 'x', attention: { state: 'fyi', ask: 'Right-click now opens the clip in a new tab.' } }), [row({ text: 'I need to right click a clip and open a new tab' })]), 'inbox', 'an fyi that delivers (issue 1977)');
+  assert.equal(P(reply({ id: 'x', attention: { state: 'fyi', ask: 'The Mac app build is still running.' } }), [row({ text: 'is the mac app ready?', rules: ['short_question'] })]), 'inbox', 'his question answered, whatever it says');
+  assert.equal(M.progressNote({ attention: { state: 'done', ask: 'Queued and then finished.' } }), false, 'only an fyi');
+});
+
+test('James: his vote sticks to the thread over the agent\'s later turns (F2, F9); a later blocker still reaches him (F6)', () => {
+  const check = reply({ id: 'jump', title: 'Jump pill over message box', attention: { state: 'check', ask: 'Say if it reads well.' } });
+  assert.equal(P(check, [row({ thread: 'jump' })]), 'inbox', 'a check ask, no vote');
+  assert.equal(P(check, [row({ thread: 'jump' })], { kept: () => 'sent' }), 'sent', 'F9: an earlier Didn\'t need me holds for a new check ask');
+  const notice = reply({ id: 'sec', title: 'Security patch window', attention: fyi });
+  assert.equal(P(notice, null, { kept: () => 'inbox' }), 'inbox', 'an earlier Should\'ve notified me holds on a main-agent notice');
+  const tag = reply({ id: 'tag', attention: { state: 'done', ask: 'Fixed.' } });
+  assert.equal(P(tag, [row({ thread: 'tag' })], { kept: () => 'sent' }), 'sent', 'an answer to his words, voted Didn\'t need me');
+  assert.equal(P(reply({ id: 'tag', attention: { state: 'needs_you', ask: 'Which header?' } }), [row({ thread: 'tag' })], { kept: () => 'sent' }), 'inbox', 'F6: a later needs you');
+  assert.equal(P(reply({ id: 'tag', status: 'failed' }), [row({ thread: 'tag' })], { kept: () => 'sent' }), 'inbox', 'a failed run');
+  assert.equal(P(tag, [row({ thread: 'tag', state: 'failed' })], { kept: () => 'sent' }), 'inbox', 'his send failed');
+  assert.equal(P(reply({ id: 'tag', status: 'waiting_for_approval' }), [row({ thread: 'tag' })], { kept: () => 'sent' }), 'inbox', 'an approval');
+  assert.equal(P(tag, [row({ thread: 'tag' })], { kept: () => 'inbox', working: () => true }), 'sent', 'a run going is Working');
 });
 
 // The real Chats ready + Sent parts over one fake box: the Philosopher's thread is in Inbox and not in Sent.

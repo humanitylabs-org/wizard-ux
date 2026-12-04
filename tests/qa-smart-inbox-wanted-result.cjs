@@ -9,6 +9,12 @@
 //   qa-call        main, 📞 call summary (status line subject Meetings), no Sent row, fyi      → Inbox
 //   qa-sec         main, agent-started fyi notice, no Sent row                                 → Sent
 //   qa-ask         main, "send this to the philosopher", answered done                         → Inbox
+//   qa-home        main, "fix the Home widget freeze, tell me when it's done", answered done   → Inbox
+//   qa-tag         main, his send, fyi "hasn't been started yet…", his Didn't need me lapsed   → Sent
+//   qa-attach      main, his send, fyi "now part of the bigger photo-attach job"               → Sent
+//   qa-jump        main, check ask, his Didn't need me on an older turn                       → Sent
+//   qa-block       main, needs you, his Didn't need me on an older turn                       → Inbox
+//   qa-notice      main, agent-started fyi, his Should've notified me on an older turn        → Inbox
 // A main-agent Didn't need me on a thread titled like the Philosopher's (learning) never moves his threads out.
 // QA_WEB=<main checkout>/web: the same box on the old shell (the bug: the Philosopher, Private and call threads in Sent).
 const assert = require('node:assert/strict');
@@ -31,6 +37,12 @@ const T = {
     'qa-sec': { title: 'Security patch window', at: now - 8 * M, answer: 'Patch window tonight at 2am.', attention: att('fyi', 'Patch window tonight.') },
     'qa-ask': { title: 'Philosopher request', at: now - 30 * M, answer: 'Sent it to the Philosopher.', attention: att('done', 'Sent it to the Philosopher.') },
     'qa-old-cold': { title: 'AI Cold War perspective', at: now - 300 * M, answer: 'Queued.', attention: att('fyi', 'Queued.') },
+    'qa-home': { title: 'Home widget freeze', at: now - 9 * M, answer: 'Fixed and running on your box.', attention: att('done', 'Fixed and running on your box.') },
+    'qa-tag': { title: 'Tag list double header', at: now - 10 * M, answer: "Hasn't been started yet, waiting in the builder's normal queue.", attention: att('fyi', "Hasn't been started yet, waiting in the builder's normal queue.") },
+    'qa-attach': { title: 'Attach menu order', at: now - 11 * M, answer: 'This is now part of the bigger photo-attach job.', attention: att('fyi', 'Now part of the bigger photo-attach job.') },
+    'qa-jump': { title: 'Jump pill over message box', at: now - 12 * M, answer: 'Moved the pill up. Say if it reads well.', attention: att('check', 'Say if it reads well.') },
+    'qa-block': { title: 'Calendar access', at: now - 13 * M, answer: 'Which calendar should I use?', attention: att('needs_you', 'Which calendar should I use?') },
+    'qa-notice': { title: 'Backup report', at: now - 14 * M, answer: 'Backup finished, 4.2 GB.', attention: att('fyi', 'Backup finished, 4.2 GB.') },
   },
   philosopher: {
     'qa-phil-cold': { title: 'AI Cold War perspective', at: now - 3 * M, answer: 'Here are my thoughts on the AI Cold War.', attention: att('fyi', 'Some thoughts.') },
@@ -45,9 +57,21 @@ const VOTES = [
   { thread_id: 'qa-phil-squid', turn: 'm-old', vote: 'needed', at: now - 20 * M, agent: 'philosopher' },
   { thread_id: 'qa-phil-quiet', turn: 'm-old', vote: 'not_needed', at: now - 20 * M, agent: 'philosopher' },
   { thread_id: 'qa-old-cold', turn: 'm-old', vote: 'not_needed', at: now - 200 * M, title: 'AI Cold War perspective', said: 'AI Cold War perspective' },
+  { thread_id: 'qa-tag', turn: 'm-old', vote: 'not_needed', at: now - 20 * M },
+  { thread_id: 'qa-jump', turn: 'm-old', vote: 'not_needed', at: now - 20 * M },
+  { thread_id: 'qa-block', turn: 'm-old', vote: 'not_needed', at: now - 20 * M },
+  { thread_id: 'qa-notice', turn: 'm-old', vote: 'needed', at: now - 20 * M },
 ];
-const SENT = [{ id: 'sent_' + 'a'.repeat(24), at: now - 31 * M, source: 'orb', text: 'Send this to the philosopher and have him message me in a thread with his thoughts', route: 'agent', decided_by: 'owner_words', rules_matched: ['task_verb'], tags: [], urgent: false, thread_id: 'qa-ask', record_id: null, state: 'done', wants_reply: true }];
-const WANT = { inbox: ['qa-ask', 'qa-call', 'qa-phil-cold', 'qa-phil-squid', 'qa-priv'], sent: ['qa-old-cold', 'qa-phil-quiet', 'qa-sec'] };
+const mine = (c, at, thread, text, state = 'done') => ({ id: 'sent_' + c.repeat(24), at, source: 'orb', text, route: 'agent', decided_by: 'owner_words', rules_matched: ['task_verb'], tags: [], urgent: false, thread_id: thread, record_id: null, state, wants_reply: true });
+const SENT = [
+  mine('a', now - 31 * M, 'qa-ask', 'Send this to the philosopher and have him message me in a thread with his thoughts'),
+  mine('b', now - 40 * M, 'qa-home', "Fix the Home widget freeze, tell me when it's done"),
+  mine('c', now - 41 * M, 'qa-tag', 'Fix the double header on the tag list'),
+  mine('d', now - 42 * M, 'qa-attach', 'Put Photo first in the attach menu'),
+  mine('e', now - 43 * M, 'qa-jump', 'Move the jump pill above the message box', 'needs_you'),
+  mine('f', now - 44 * M, 'qa-block', 'Set up calendar access', 'needs_you'),
+];
+const WANT = { inbox: ['qa-ask', 'qa-block', 'qa-call', 'qa-home', 'qa-notice', 'qa-phil-cold', 'qa-phil-squid', 'qa-priv'], sent: ['qa-attach', 'qa-jump', 'qa-old-cold', 'qa-phil-quiet', 'qa-sec', 'qa-tag'] };
 const raw = (id, t, agent) => ({ id, title: t.title, runtime: 'direct', status: 'completed', updated_at: iso(t.at), updatedAt: iso(t.at), last_active: t.at / 1000, message_count: 2, messageCount: 2,
   preview: t.answer, preview_role: 'assistant', last_assistant_at: iso(t.at), wizard_attention: t.attention, ...(agent !== 'hermes' ? { agent } : {}) });
 (async () => {

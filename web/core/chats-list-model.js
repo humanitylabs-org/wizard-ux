@@ -417,6 +417,11 @@ function learnedPlace(kind, votes, self = '') {
  * status line; the status line's `subject: 'Meetings'` until every box stamps it; never title words). Its agent writes
  * only because he asked, directly or through main, so no Sent row names its thread. Pure. */
 const TRANSCRIPTION = 'transcription';
+/* A progress note, not a delivery (wizard-ux issue 2377; James, 3 Dec 2026: "You're hiding the most important messages
+ * from me and inundating me with noise."): an fyi status line that only says the work is queued, not started, still
+ * going, or folded into other work. Pure. */
+const PROGRESS = /\b(?:not (?:been |yet )?started|(?:hasn['’]?t|has not|haven['’]?t|have not|isn['’]?t|is not) (?:been |yet )?(?:started|picked up|begun)|not started yet|(?:waiting|queued|sits|sitting|parked) (?:in|on) (?:the|its|a|their)\b[^.]{0,40}\bqueue|in (?:the|its|a) (?:builder['’]?s? )?(?:normal )?queue|queued|folded into|(?:now |is )?part of the (?:bigger|larger|wider)|merged into the|rolled into|still (?:running|working|in progress|building|being built)|in progress|will (?:start|pick (?:it|this) up)|picked up next|next in line)\b/i;
+const progressNote = s => s?.attention?.state === 'fyi' && PROGRESS.test(String(s.attention.ask || ''));
 const otherAgentRow = s => typeof s?.agent === 'string' && !!s.agent && s.agent !== 'hermes';
 const transcriptionRow = s => s?.origin === TRANSCRIPTION || s?.attention?.origin === TRANSCRIPTION || String(s?.attention?.subject || '').trim() === 'Meetings';
 const wantedResult = s => otherAgentRow(s) || transcriptionRow(s);
@@ -424,15 +429,20 @@ function smartPlace(s, rows, { needs, working, pinned = () => false, vote = () =
   if (inboxFailed(s) || ['waiting_for_approval', 'unknown'].includes(s?.status)) return 'inbox';
   if (working(s) && !helperAsk(s, needs)) return 'sent';
   const voted = vote(s); if (voted === 'inbox' || voted === 'sent') return voted;
+  const last = Array.isArray(rows) && rows.length ? newestRow(rows) : null;
+  // Issue 2377: his vote sticks to the thread (kept: his newest vote on it, which does not lapse when the agent writes
+  // again). Should've notified me keeps it in Inbox; Didn't need me keeps it in Sent, check asks and progress notes too,
+  // until he votes the other way. A later needs you, his send failing, a failed run or an approval is still Inbox.
+  const held = kept(s);
+  if (held === 'inbox') return 'inbox';
+  if (held === 'sent' && s?.attention?.state !== 'needs_you' && last?.state !== 'failed') return 'sent';
   if (needs(s)) return 'inbox';
   // Issue 1977: a check ask waits on his judgment: Inbox (green, not amber; still in catch me up).
   if (s?.attention?.state === 'check' && !silentReply(s)) return 'inbox';
-  const last = Array.isArray(rows) && rows.length ? newestRow(rows) : null;
   if (last?.state === 'failed') return 'inbox';
-  // Issue 2377: a result he wants (a routed agent's reply, a transcription result) is Inbox; only his own Didn't need me on
-  // this thread keeps it in Sent, and that vote holds over the agent's later replies (kept: his newest vote, no lapse).
-  // Before the learning, so votes on other threads never move it out.
-  if (readableReply(s) && wantedResult(s)) return kept(s) === 'sent' ? 'sent' : 'inbox';
+  // Issue 2377: a result he wants (a routed agent's reply, a transcription result) is Inbox, whether or not a Sent row
+  // names its thread. Before the learning, so votes on other threads never move it out.
+  if (readableReply(s) && wantedResult(s)) return 'inbox';
   // Issue 2340: what his votes on threads of the same kind taught (a finished readable reply only).
   if (readableReply(s)) { const taught = learned(s, last); if (taught === 'inbox' || taught === 'sent') return taught; }
   if (last && ['done', 'needs_you'].includes(last.state) && !sentNoAnswer(last) && sentAsked(last)) return 'inbox';
@@ -443,7 +453,10 @@ function smartPlace(s, rows, { needs, working, pinned = () => false, vote = () =
   if (reminderFired(s, last) || (ownerDelivery(s, pinned) && readableAt(s) - (Number(last.at) || 0) > FIRED_AFTER)) return 'inbox';
   // Issue 1977: his words reached the agent and it answered: Inbox, unless they wanted no answer or only set a reminder.
   if (sentNoAnswer(last) || reminderSet(last) || ['dump', 'command'].includes(last.route)) return 'sent';
-  return 'inbox';
+  // Issue 2377: only when the answer delivers; an fyi progress note ("hasn't been started yet", "waiting in the builder's
+  // queue", "now part of the bigger photo-attach job") is Sent. An fyi that delivers ("Right-click now opens the clip in
+  // a new tab", issue 1977) stays Inbox, and so does what he asked or requested (sentAsked, above).
+  return progressNote(s) ? 'sent' : 'inbox';
 }
 function placeOf(s, rows, { needs = () => false, working = () => false, smart = false, pinned = () => false, vote = () => '', learned = () => '', kept = () => '' } = {}) {
   if (smart) return smartPlace(s, rows, { needs, working, pinned, vote, learned, kept });
@@ -594,5 +607,5 @@ const unreadThreads = (rows, isNew, notes) => new Set((rows || []).filter(s => i
 const unreadCount = rows => new Set((rows || []).filter(r => r.unread).map(r => r.id)).size;
 root.WizChatsListModel = Object.freeze({ STATES, stateOf, stateGroups, WORKING_SORTS, workingOrderOf, workingAt, workingSort, READY_SORTS, sortOf, PRIORITY_TIP, rankOf, readySort, executionStatus, isListWorking,
   readyGroups, NOTES_PROJECT, NO_PROJECT, projectOf, titleInProject, projectGroups, GROUP_MODES, groupMode, readyFlat,
-  readyStep, visibleIds, inboxWants, inboxReplied, placeOf, wantedResult, learnWords, learnKind, sameKind, learnedPlace, SMART_INBOX, smartInboxOn, sentAsked, sentRequested, sentIndex, sentShown, sentKey, sentThreads, sentRest, ACTIVITY_SORTS, activitySortOf, activityMark, activitySort, activityGroups, activityList, unreadCount, unreadThreads, compareTime, deferred, sessionRow, sessionList, sessionRank, orderSessions, notificationRow, sortNotes, mixedRows, subjectGroups, priorityGroups });
+  readyStep, visibleIds, inboxWants, inboxReplied, placeOf, wantedResult, progressNote, learnWords, learnKind, sameKind, learnedPlace, SMART_INBOX, smartInboxOn, sentAsked, sentRequested, sentIndex, sentShown, sentKey, sentThreads, sentRest, ACTIVITY_SORTS, activitySortOf, activityMark, activitySort, activityGroups, activityList, unreadCount, unreadThreads, compareTime, deferred, sessionRow, sessionList, sessionRank, orderSessions, notificationRow, sortNotes, mixedRows, subjectGroups, priorityGroups });
 })(globalThis);
