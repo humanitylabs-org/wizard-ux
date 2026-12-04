@@ -196,9 +196,10 @@
   // Not installed yet: install it the way the Store does (same endpoint, same release check), then sign in.
   async function install(id) {
     // The list this device holds may be old: read the box's first, so an installed app is never installed again.
-    const fresh = window.WizCore?.refreshApps?.(); if (fresh) await fresh;
+    // Only a list read just now counts: a failed read keeps the device's cached list, which may hold a removed app.
+    const fresh = window.WizCore?.refreshApps?.(), read = fresh ? await fresh : false;
     if (isInstalled(id)) return;
-    if (pageless(id)) throw noPage(id);
+    if (read === true && pageless(id)) throw noPage(id);
     const base = new URL('./', document.baseURI);
     const [installRelease, apps] = await Promise.all([
       import(new URL('store/store-install.js', base).href).then(m => m.installRelease, () => async (r) => { // shells before store-install.js
