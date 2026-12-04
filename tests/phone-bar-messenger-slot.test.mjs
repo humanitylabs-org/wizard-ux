@@ -8,6 +8,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import { harness } from './fixtures/apps-panel.mjs';
 
 const barSrc = readFileSync(new URL('../web/core/phone-bar.js', import.meta.url), 'utf8');
 function bar(pin = '') {
@@ -58,18 +59,48 @@ test('an app the owner put in the slot stays there, an AI connection too (their 
   assert.equal(P.slotId(APP, APPS, 'wizard'), 'wizard-chatgpt');
 });
 
-test('the desktop\'s Chats + Messenger panel takes the phone bar\'s rule', () => {
-  const src = readFileSync(new URL('../web/desktop/desktop-twin.js', import.meta.url), 'utf8');
-  const twin = src.slice(src.indexOf('function twinSlot()'), src.indexOf('const twinEl'));
-  assert.match(twin, /phoneBar[\s\S]*defaultSlot\(APP, APPS/, 'twinSlot asks core/phone-bar.js defaultSlot');
+// The desktop's Chats + Messenger panel (desktop/desktop-twin.js twinSlot), run with core/phone-bar.js loaded first as
+// desktop.html does.
+const twinSrc = readFileSync(new URL('../web/desktop/desktop-twin.js', import.meta.url), 'utf8');
+function twinSlot(apps, pin = '') {
+  const html = { dataset: { tweaks: '' }, toggleAttribute() {} };
+  const document = { documentElement: html, activeElement: null, getElementById: () => null, createElement: () => ({}), querySelector: () => null };
+  const ctx = { window: { WizCore: {} }, document, MutationObserver: class { observe() {} }, localStorage: { getItem: k => k === 'wos.phone.slot.v1' ? pin : null }, setTimeout: () => 0, queueMicrotask: () => {}, JSON, Object, String, Math, Array };
+  vm.createContext(ctx); vm.runInContext(barSrc, ctx); vm.runInContext(twinSrc, ctx);
+  const { APP, APPS } = list(apps);
+  const part = ctx.window.WizCore.desktopParts.twin({ $$: () => [], APP, APPS, appOf: () => null, CHATS: {}, desktopVars: { W: {} }, esc: String, ico: () => '', mountWin: () => ({}), render() {}, save() {},
+    stage: { style: { setProperty() {}, removeProperty() {} }, querySelector: () => null, appendChild: n => n, addEventListener() {} }, toast() {}, twin: { left: null, right: null, open: { left: false, right: false }, full: '' }, twinOn: () => true, uid: () => 'w1', winTitle: () => '' });
+  return part.twinSlot()?.id || null;
+}
+test('the desktop\'s Chats + Messenger panel takes the phone bar\'s rule: never ChatGPT', () => {
+  assert.equal(twinSlot([CHATS, ai('wizard-chatgpt', 'ChatGPT'), ai('wizard-claude', 'Claude'), app('notes', 'Notes')]), null);
+  assert.equal(twinSlot([CHATS, ai('wizard-chatgpt', 'ChatGPT'), app('wizard-signal', 'Signal')]), 'wizard-signal');
+  assert.equal(twinSlot([CHATS, ai('wizard-chatgpt', 'ChatGPT'), app('messenger', 'Messenger')]), 'messenger');
+  assert.equal(twinSlot([CHATS, app('notes', 'Notes')], 'notes'), 'notes', 'the owner\'s pin');
 });
 
-test('the empty slot\'s menu offers Messenger first (Get, the App Store\'s own install)', () => {
-  const src = readFileSync(new URL('../web/app-appspanel.js', import.meta.url), 'utf8');
-  const offer = src.slice(src.indexOf('function apSlotOffer()'), src.indexOf('function apHtml()'));
-  assert.match(offer, /apState\.target !== 'slot'/, 'only in the Messenger slot\'s menu');
-  assert.match(offer, /r\.id === 'messenger'/, 'the Messenger listing');
-  assert.match(offer, /apSlotHome\(\)/, 'only while no app fills the slot');
-  assert.match(offer, /apGetBtn\(x\)/, 'with Get');
-  assert.match(src, /return apSlotOffer\(\) \+ apHead\(/, 'above Pinned');
+// The empty slot's menu (web/app-appspanel.js in node:vm, tests/fixtures/apps-panel.mjs): Messenger is offered first.
+const nap = () => new Promise(r => setTimeout(r, 0));
+const listing = [['messenger', 'Messenger', 'humanitylabs-org/wizard-messenger'], ['photos', 'Photos', 'humanitylabs-org/wizard-photos']]
+  .map(([id, name, repo]) => ({ id, name, type: 'service', has_view: true, repo, commit: 'a'.repeat(40), source: 'index', category: 'app' }));
+async function slotMenu({ installed, slot }) {
+  const h = harness({ fetch: async () => ({ ok: true, json: async () => ({ apps: listing, next_offset: null }) }), without: installed ? [] : ['messenger'] });
+  h.ctx.window.WizCore.phoneBar = { defaultSlot: () => slot, point() {} };
+  h.ctx.window.WizCore.phoneSections.slotId = () => slot;
+  h.ctx.window.WizCore.installs = { start() {}, list: () => [] };
+  h.A.openFor('slot', 'tap'); await nap(); await nap(); await nap();
+  return h;
+}
+test('the empty slot\'s menu starts with Get Messenger; with Messenger in the slot it does not', async () => {
+  const h = await slotMenu({ installed: false, slot: '' });
+  const rows = h.rows();
+  assert.deepEqual(rows.slice(0, 3), ['h:Get Messenger', 'messenger', 'h:Pinned'], JSON.stringify(rows));
+  assert.match(h.panel.querySelector('[data-apbody]').innerHTML, /data-apget-app="messenger" data-state="get"[^>]*>Get</);
+  assert.ok(!rows.includes('photos'), 'only Messenger is offered here');
+  const k = await slotMenu({ installed: true, slot: 'messenger' });
+  assert.ok(!k.rows().includes('h:Get Messenger'), JSON.stringify(k.rows()));
+  // The Apps slot's menu never offers it.
+  const a = await slotMenu({ installed: false, slot: '' });
+  a.A.close?.(); a.A.openFor('apps', 'tap'); await nap();
+  assert.ok(!a.rows().includes('h:Get Messenger'), JSON.stringify(a.rows()));
 });
