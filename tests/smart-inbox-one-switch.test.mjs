@@ -3,30 +3,28 @@
 // move; Smart inbox stays off by default and Attention triage stays its own switch.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { switches } from '../tools/build-agent-manual.mjs';
 
-const read = p => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
-const catalog = JSON.parse(read('web/tweaks/catalog.json'));
-const smart = JSON.parse(read('web/tweaks/wizard/smart-inbox/manifest.json'));
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
 
-test('one switch: smart-inbox in the catalog, attention-votes gone', () => {
-  assert.ok(catalog.tweaks.includes('wizard/smart-inbox'));
-  assert.ok(!catalog.tweaks.includes('wizard/attention-votes'));
-  assert.ok(!existsSync(new URL('../web/tweaks/wizard/attention-votes', import.meta.url)), 'no tweak folder');
-  assert.ok(catalog.tweaks.includes('wizard/attention-triage'), 'attention triage stays its own switch');
+test('Try new features lists one Smart inbox switch (off by default) that says what the vote does; no attention-votes', () => {
+  const all = switches(ROOT), byId = new Map(all.map(s => [s.id, s]));
+  assert.ok(!byId.has('wizard/attention-votes'), 'no separate vote switch');
+  const smart = byId.get('wizard/smart-inbox');
+  assert.equal(smart?.kind, 'switch', 'a Try new features switch, not a built-in setting (off unless turned on)');
+  assert.equal(smart.name, 'Smart inbox: only what needs you');
+  assert.match(smart.description, /Didn't need me under a chat in Inbox takes it to Sent/);
+  assert.match(smart.description, /off, the tap only records your vote and moves nothing/);
+  assert.equal(byId.get('wizard/attention-triage')?.kind, 'switch', 'attention triage stays its own switch, off');
+  assert.equal(all.filter(s => /smart inbox/i.test(s.name)).length, 1, 'one Smart inbox row');
 });
 
+// static-rule: the manifest's issues list is data the Tracker reads to find this switch's items, no code renders it
 test('smart-inbox lists the folded vote issues (plus its own)', () => {
+  const smart = JSON.parse(readFileSync(new URL('../web/tweaks/wizard/smart-inbox/manifest.json', import.meta.url), 'utf8'));
   for (const i of ['humanitylabs-org/wizard-ux#1883', 'humanitylabs-org/wizard-ux#2112', 'humanitylabs-org/wizard-agent-service#746',
     'humanitylabs-org/wizard-ux#2182', 'humanitylabs-org/wizard-ux#2183']) assert.ok(smart.issues.includes(i), i);
   assert.equal(new Set(smart.issues).size, smart.issues.length, 'no duplicates');
-  assert.match(smart.description, /Didn't need me/);
-  assert.match(smart.description, /Should've notified me/);
-});
-
-test('smart-inbox and attention-triage stay off by default', () => {
-  for (const k of ['defaults', 'promotedDefaults']) {
-    const list = catalog[k];
-    if (Array.isArray(list)) { assert.ok(!list.includes('wizard/smart-inbox'), k); assert.ok(!list.includes('wizard/attention-triage'), k); }
-  }
 });
