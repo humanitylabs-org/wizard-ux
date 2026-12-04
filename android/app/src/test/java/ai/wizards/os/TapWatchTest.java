@@ -53,6 +53,12 @@ public class TapWatchTest {
         assertFalse(TapWatch.parse("\"{broken\"").deaf());
     }
 
+    @Test public void aDeafPageIsReportedInWordsTheBoxKeeps() {
+        // Wizard-messenger issue 620: the report's first reason line passes the phone's own frame filter unchanged.
+        assertEquals(ReachPolicy.DEAF_REPORTED, HangLog.frame(ReachPolicy.DEAF_REPORTED));
+        assertTrue(TapWatch.RESET.contains("streak=0"));
+    }
+
     @Test public void theHealthCheckIsAskedInsideTheShellMount() {
         // An owner edge may forward only /wizard-os-home/ to the shell (James's answered the root /shell-health with 404).
         assertEquals("/wizard-os-home/shell-health", PinInstantPolicy.HEALTH_PATH);

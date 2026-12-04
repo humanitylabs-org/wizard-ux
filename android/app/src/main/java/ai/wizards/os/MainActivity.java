@@ -1267,19 +1267,26 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
     };
 
     /** The page answered the check after a tap: when it never received several taps, or several in a row went
-     *  nowhere, it is ended and built again (rebuildAfterHang: safe mode when it happens again within HANG_AGAIN_MS). */
+     *  nowhere, that is reported to the box (kind "touch", with what was under each tap). Wizard-messenger issue 620:
+     *  the page is never rebuilt for it. A page that answers script is alive, and this rule restarted the phone app
+     *  on Reply (603) and Forward to Wizard (620); a page that stops running script is still rebuilt (touchProbe). */
     private void deafCheck(WebView w, String answer) {
         TapWatch.Answer a = TapWatch.parse(answer);
         if (!a.deaf() || !resumed || !pagePainted || w != web || jsDialog) return;
-        android.util.Log.w("WizardOSReach", "the page ignored taps (never received " + a.missed + " over " + a.span + " ms, "
-                + a.frames + " on app frames, " + a.streak + " in a row went nowhere): rebuilding the page " + a.what);
-        HangWatch.deafPage(this, a.what, Math.max(a.span, 1));
         pageTaps.clear();
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) { rebuildPage(); return; }
-        android.webkit.WebViewRenderProcess p = w.getWebViewRenderProcess();
-        if (p == null) { rebuildPage(); return; }
-        rebuildAfterHang(p);
+        try { w.evaluateJavascript(TapWatch.RESET, null); } catch (RuntimeException gone) { /* a page being replaced */ }
+        long now = android.os.SystemClock.uptimeMillis();
+        if (lastDeafReport != 0 && now - lastDeafReport < ReachPolicy.DEAF_REPORT_EVERY_MS) return;
+        lastDeafReport = now;
+        android.util.Log.w("WizardOSReach", "the page ignored taps (never received " + a.missed + " over " + a.span + " ms, "
+                + a.frames + " on app frames, " + a.streak + " in a row went nowhere): reported, not rebuilt " + a.what);
+        java.util.List<String> why = new java.util.ArrayList<>();
+        why.add(ReachPolicy.DEAF_REPORTED);
+        why.add(this instanceof AppSessionActivity ? "app window" : "main window");
+        why.addAll(a.what);
+        HangWatch.deafPage(this, why, Math.max(a.span, 1));
     }
+    private long lastDeafReport = 0;
 
     private final Runnable reachRetry = new Runnable() {
         @Override

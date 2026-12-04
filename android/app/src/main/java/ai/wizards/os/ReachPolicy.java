@@ -174,7 +174,8 @@ final class ReachPolicy {
      * did anything until he swiped the app away. The app now also asks the page, after each tap, what became of the
      * recent taps (TapWatch): a tap the app handed to the page that the page never received (and that didn't land on an
      * app's own frame, which has its own document), or a tap the page received that went nowhere (no click reached a
-     * visible target and nothing on the page changed). Several in a row is a deaf page: the same rebuild as a hang. */
+     * visible target and nothing on the page changed). Several in a row is a deaf page. Wizard-messenger issue 620: it is
+     * reported to the box (kind "touch"), never rebuilt; the page still runs script, so it is alive. */
 
     /** Taps the page never received, within DEAF_WINDOW_MS... */
     static final int DEAF_TAPS = 3;
@@ -186,6 +187,10 @@ final class ReachPolicy {
     static final long DEAF_SETTLE_MS = 300L;
     /** Taps in a row that reached the page and went nowhere (TapWatch's own count, within its 20 s window). */
     static final int DEAD_TAPS = 4;
+    /** A deaf page is reported at most this often (its taps are counted afresh after each report). */
+    static final long DEAF_REPORT_EVERY_MS = 60_000L;
+    /** The first reason line of a deaf-page report: it was reported only, the page was not rebuilt. */
+    static final String DEAF_REPORTED = "ignored taps reported, page not rebuilt";
 
     /** What the page's answer about recent taps means. `missed`: taps it never received, the first `missedSpanMs`
      *  apart from the last; `deadStreak`: taps in a row that went nowhere. */

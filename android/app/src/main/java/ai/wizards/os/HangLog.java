@@ -28,7 +28,8 @@ public final class HangLog {
      * Every kind this log writes. The box (scroll_diagnostics.py HANG_KINDS) takes exactly these, and refuses a report
      * with any other; tools/test_scroll_diagnostics.py checks the two lists match (wizard-messenger issue 598: "touch"
      * was missing there, so every phone report bounced). "main": the UI thread blocked; "webview": the page process
-     * stopped answering; "touch": the page ignored taps and was rebuilt; "renderer": the page process crashed or Android
+     * stopped answering; "touch": the page ignored taps (reported only since wizard-messenger issue 620, never rebuilt);
+     * "renderer": the page process crashed or Android
      * ended it and the page was rebuilt; "silent": the page ran no script after a tap and was rebuilt.
      */
     public static final String[] KINDS = {"main", "webview", "touch", "renderer", "silent"};

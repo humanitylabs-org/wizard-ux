@@ -42,8 +42,10 @@ import static org.junit.Assert.*;
  * runs the same way (it polls the box every second) while it ignores every tap, two ways:
  *  - a see-through layer over the whole page takes every tap (taps reach the page and go nowhere);
  *  - a native layer takes the WebView's touches before the page (taps never reach the page).
- * The app must rebuild the page by itself (TapWatch), with no can't-reach screen, within DEAF_LIMIT_MS of the first tap
- * that did nothing, and the fresh page must take a tap again. Run by {@link DeviceBridgeE2eTest}.
+ * Wizard-messenger issue 620: the app reports such a page to the box (its diagnostics report carries a "touch" entry with
+ * what was under the taps) within DEAF_LIMIT_MS of the first tap that did nothing, and never rebuilds it: a page that
+ * runs script is alive, and the rebuild restarted the phone app on Reply and Forward to Wizard. No can't-reach screen,
+ * and once the cover is gone the same page takes a tap. Run by {@link DeviceBridgeE2eTest}.
  */
 final class DeafShellScenario {
     private static final String TAG = "WizardDeafShellQa";
@@ -86,37 +88,59 @@ final class DeafShellScenario {
         if (nativeLayer) InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> a.webForQa().setOnTouchListener((v, e) -> true));
         else js(a, "(() => { const o = document.createElement('div'); o.id = 'qaDeafLayer'; o.style.cssText = 'position:fixed;inset:0;z-index:2147483647;opacity:0'; document.body.append(o); return 1; })()");
         int loads = box.count("GET /wizard-os-home/ ");
+        int reports = box.reports.size();
         int w = device.getDisplayWidth(), h = device.getDisplayHeight();
         int[][] spots = { { w / 2, h / 2 }, { w / 3, h / 3 }, { 2 * w / 3, h / 2 }, { w / 2, 2 * h / 3 }, { w / 3, h / 2 }, { w / 2, h / 3 }, { 2 * w / 3, 2 * h / 3 }, { w / 3, 2 * h / 3 } };
         long t0 = SystemClock.uptimeMillis();
-        boolean rebuilt = false, cantReach = false;
+        boolean reported = false, cantReach = false;
         int taps = 0;
-        while (!rebuilt && SystemClock.uptimeMillis() - t0 < DEAF_LIMIT_MS + 15_000) {
+        while (!reported && SystemClock.uptimeMillis() - t0 < DEAF_LIMIT_MS + 15_000) {
             if (taps < spots.length && SystemClock.uptimeMillis() - t0 >= 700L * taps) { device.click(spots[taps][0], spots[taps][1]); taps++; }
-            if (device.findObject(By.textStartsWith("Can't reach your Wizard")) != null
-                    || device.findObject(By.textStartsWith("Can’t reach your Wizard")) != null
-                    || device.findObject(By.textContains("isn’t answering")) != null) cantReach = true;
-            rebuilt = box.count("GET /wizard-os-home/ ") > loads || box.count("GET /wizard-os-home/?safe=1") > 0;
-            if (!rebuilt) SystemClock.sleep(100);
+            if (cantReach(device)) cantReach = true;
+            for (int i = reports; i < box.reports.size() && !reported; i++) reported = box.reports.get(i).contains("\"kind\":\"touch\"");
+            if (!reported) SystemClock.sleep(100);
         }
         long took = SystemClock.uptimeMillis() - t0;
-        Log.i(TAG, name + ": a shell that ignored taps was loaded again " + took + " ms after the first tap (" + taps + " taps); the box saw " + box.tail());
-        assertTrue(name + ": the app rebuilt the page that ignored taps", rebuilt);
+        // The page is left alone: watch a while longer for a rebuild that must not come.
+        long w0 = SystemClock.uptimeMillis();
+        while (SystemClock.uptimeMillis() - w0 < 6_000) { if (cantReach(device)) cantReach = true; SystemClock.sleep(200); }
+        Log.i(TAG, name + ": a shell that ignored taps was reported " + took + " ms after the first tap (" + taps + " taps); the box saw " + box.tail());
+        assertTrue(name + ": the app reported the page that ignored taps to the box (kind touch)", reported);
+        assertTrue(name + ": reported within " + DEAF_LIMIT_MS + " ms of the first tap (took " + took + ")", took <= DEAF_LIMIT_MS);
+        assertEquals(name + ": the page that still runs is never rebuilt", loads, box.count("GET /wizard-os-home/ "));
+        assertEquals(name + ": never safe mode", 0, box.count("GET /wizard-os-home/?safe=1"));
         assertFalse(name + ": the box answers, so never the can't-reach screen", cantReach);
-        assertTrue(name + ": rebuilt within " + DEAF_LIMIT_MS + " ms of the first tap (took " + took + ")", took <= DEAF_LIMIT_MS);
-        assertEquals(name + ": one rebuild after a fresh start is a normal one, not safe mode", 0, box.count("GET /wizard-os-home/?safe=1"));
+        String report = "";
+        for (int i = reports; i < box.reports.size(); i++) if (box.reports.get(i).contains("\"kind\":\"touch\"")) report = box.reports.get(i);
+        assertTrue(name + ": the report says it was reported, not rebuilt: " + report, report.contains(ReachPolicy.DEAF_REPORTED));
+        // The same page, its cover gone, takes a tap: it was alive all along.
+        if (nativeLayer) InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> a.webForQa().setOnTouchListener(null));
+        else js(a, "(() => { document.getElementById('qaDeafLayer').remove(); return 1; })()");
         MainActivity b = waitShell(30_000);
-        assertNotNull(name + ": the shell is back", b);
-        // The fresh page takes taps again: its button counts a real tap.
+        assertNotNull(name + ": the shell is still there", b);
+        assertTrue(name + ": the same page as before", b == a);
         SystemClock.sleep(1_000);
+        String before = js(b, "document.getElementById('n').textContent");
         JSONObject at = new JSONObject(str(js(b, "(() => { const r = document.getElementById('b').getBoundingClientRect(); return JSON.stringify({ x: r.left + r.width / 2, y: r.top + r.height / 2, r: devicePixelRatio }); })()")));
         int[] loc = new int[2];
         InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> b.webForQa().getLocationOnScreen(loc));
         device.click(loc[0] + (int) Math.round(at.getDouble("x") * at.getDouble("r")), loc[1] + (int) Math.round(at.getDouble("y") * at.getDouble("r")));
         SystemClock.sleep(800);
         String count = js(b, "document.getElementById('n').textContent");
-        Log.i(TAG, name + ": after the rebuild the button counted " + count);
-        assertEquals(name + ": after the rebuild a tap works again", "\"1\"", count);
+        Log.i(TAG, name + ": with the cover gone the button counted " + before + " -> " + count);
+        assertEquals(name + ": with the cover gone a tap works on the same page", "\"" + (Integer.parseInt(unq(before)) + 1) + "\"", count);
+    }
+
+    private static boolean cantReach(UiDevice device) {
+        return device.findObject(By.textStartsWith("Can't reach your Wizard")) != null
+                || device.findObject(By.textStartsWith("Can’t reach your Wizard")) != null
+                || device.findObject(By.textContains("isn’t answering")) != null;
+    }
+
+    /** evaluateJavascript's string literal, unquoted ("0" when there is none). */
+    private static String unq(String v) {
+        if (v == null || !v.startsWith("\"")) return "0";
+        try { return new JSONArray("[" + v + "]").getString(0); } catch (Exception e) { return "0"; }
     }
 
     /** The resumed main window once its page runs (also after a rebuild: a new page). */
@@ -166,6 +190,8 @@ final class DeafShellScenario {
     private static final class Box implements AutoCloseable {
         final ServerSocket socket = new ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"));
         final List<String> seen = new CopyOnWriteArrayList<>();
+        /** The bodies of the phone's diagnostics reports (POST /wizard-os-home/api/diagnostics/scroll-capture). */
+        final List<String> reports = new CopyOnWriteArrayList<>();
         volatile boolean running = true;
 
         Box() throws IOException {
@@ -191,7 +217,9 @@ final class DeafShellScenario {
                 String request = line(in); if (request == null) return;
                 String h; int length = 0;
                 while ((h = line(in)) != null && !h.isEmpty()) if (h.toLowerCase(Locale.ROOT).startsWith("content-length:")) length = Integer.parseInt(h.substring(15).trim());
-                for (int i = 0; i < length && in.read() >= 0; i++) { /* the body */ }
+                ByteArrayOutputStream body0 = new ByteArrayOutputStream();
+                for (int i = 0, ch; i < length && (ch = in.read()) >= 0; i++) body0.write(ch);
+                if (request.startsWith("POST /wizard-os-home/api/diagnostics/scroll-capture")) reports.add(body0.toString("UTF-8"));
                 seen.add(request);
                 String path = request.split(" ").length > 1 ? request.split(" ")[1].split("\\?")[0] : "/";
                 String type = "application/json", out;
