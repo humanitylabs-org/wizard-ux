@@ -136,3 +136,5 @@ Settings in both shells (moved from COMPONENTS.md): Look/New skin shell filter (
 Skin, scenery and tweaks (moved from COMPONENTS.md): desktop keys (`desktop/desktop.js`, `layouts/ai-apps/desktop.js`): ⌥←/→ pass, E/Z Archive/Snooze, Z Back. `WosExperience` (`experience.js`): retry; stable lock; bundle own offs; filed_by; pick-one `choices`/`choose` (manifest `choice` = the spot a switch takes over, catalog `choices`; switch wizard/switch-choices, ux#2269; `WosLookSync` keeps one member on, newest wins; `tests/switch-choices.test.mjs` fails on an undeclared clash).
 
 Long screenshot, text selection (moved from COMPONENTS.md): The pinned thread composer sits above the bottom strip: no orb column, re-measures on resume / dock animation end (`qa-orb-doc-scroll-composer.cjs`)
+
+Phone bar (moved from COMPONENTS.md): short names (`WizCore.tightName`, wizard-ux issue 2363, switch wizard/app-short-names).

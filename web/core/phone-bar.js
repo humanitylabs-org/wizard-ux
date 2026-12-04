@@ -43,6 +43,7 @@
     const Sg = window.WizSigil; if (!Sg || !a) return '';
     const s = Sg.of(a.sigil || a); return `<span class="dsg" style="--c:${a.sgc || s.color}">${a.sgh || Sg.html(a.sigil || a)}</span>`;
   }
+  const tight = a => (typeof window.WizCore.tightName === 'function' ? window.WizCore.tightName(a) : '') || a.name;
   /* What each tile shows. `slotApp` the Messenger slot's app (or null), `isPinned` the owner put it there, `appsApp` the
    * app in the Apps slot (or null), `badge(id)` an app's waiting count, `named` AI / Humans (wizard-ux issue 2163,
    * switch wizard/phone-chat-bar: the bar names the list you are on). */
@@ -52,8 +53,9 @@
       home: { label: 'Home', icon: '<span class="dsg"><i class="sgi sg-home" aria-hidden="true"></i></span>', badge: '' },
       chats: { label: 'Chats', icon: sigil(chats.sgc ? chats : CHATS_APP), badge: badge(CHATS_APP.id) || '' },
       // A pinned app other than the default shows its own icon and name and no Messenger badge.
-      slot: { label: slotApp ? slotApp.name : 'Messenger', icon: slotApp ? sigil(slotApp) : `<span class="dsg sec-empty">${PLUS}</span>`, badge: slotApp && !isPinned ? badge(slotApp.id) || '' : '' },
-      apps: { label: appsApp ? appsApp.name : 'Apps', icon: appsApp ? sigil(appsApp) : `<span class="dsg sec-grid">${GRID}</span>`, badge: '' },
+      // (the tile's words: its short name where the app has one and wizard/app-short-names is on; `full` is still what it is called)
+      slot: { label: slotApp ? tight(slotApp) : 'Messenger', full: slotApp ? slotApp.name : 'Messenger', icon: slotApp ? sigil(slotApp) : `<span class="dsg sec-empty">${PLUS}</span>`, badge: slotApp && !isPinned ? badge(slotApp.id) || '' : '' },
+      apps: { label: appsApp ? tight(appsApp) : 'Apps', full: appsApp ? appsApp.name : 'Apps', icon: appsApp ? sigil(appsApp) : `<span class="dsg sec-grid">${GRID}</span>`, badge: '' },
       ...(named ? { bar: { chats: ['AI', 'AI chats'], ...(isPinned ? {} : { slot: ['Humans', 'Human chats'] }) } } : {}),
     };
   }
@@ -63,7 +65,7 @@
     const named = t.bar || {}, lit = menu || here;
     // (AI / Humans: the long words shown instead where the bar is wide; aria names the long one)
     const nm = n => named[n] ? `<span class="sec-nm sec-two"><span class="sec-short">${esc(named[n][0])}</span><span class="sec-long">${esc(named[n][1])}</span></span>` : `<span class="sec-nm">${esc(t[n].label)}</span>`;
-    const tile = n => `<button class="sec-tile${n === lit ? ' on' : ''}${n === menu ? ' sec-menu' : ''}" type="button" data-sec="${n}" aria-label="${esc(named[n] ? named[n][1] : t[n].label)}${t[n].badge ? `, ${esc(t[n].badge)} waiting` : ''}"${menu && n !== 'home' ? ` aria-expanded="${n === menu}"` : ''}${n === here ? ' aria-current="page"' : ''}>${t[n].icon}${nm(n)}${t[n].badge ? `<b class="sec-bg">${esc(t[n].badge)}</b>` : ''}</button>`;
+    const tile = n => `<button class="sec-tile${n === lit ? ' on' : ''}${n === menu ? ' sec-menu' : ''}" type="button" data-sec="${n}" aria-label="${esc(named[n] ? named[n][1] : t[n].full || t[n].label)}${t[n].badge ? `, ${esc(t[n].badge)} waiting` : ''}"${menu && n !== 'home' ? ` aria-expanded="${n === menu}"` : ''}${n === here ? ' aria-current="page"' : ''}>${t[n].icon}${nm(n)}${t[n].badge ? `<b class="sec-bg">${esc(t[n].badge)}</b>` : ''}</button>`;
     return { left: tile('home') + tile('chats'), right: tile('slot') + tile('apps') };
   }
   // The tiles in place (`morph`): a tile keeps its element when only its state changed (lit, a menu open), so a finger
@@ -253,6 +255,8 @@
 
     for (const t of ['wizard:app-counts', 'wizard:apps', 'wos:prefs']) on(window, t, () => { painted = ''; paint(); });
     on(window, 'resize', () => paint());
+    // A switch flipped (short names, wizard-ux issue 2363; AI / Humans): the tiles' words follow at once.
+    if (typeof MutationObserver === 'function') { const mo = new MutationObserver(() => { painted = ''; paint(); }); mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] }); offs.push(() => mo.disconnect()); }
     // The AI apps view unmounted (another layout picked): its bar, the menus' layer and every listener here go.
     function dispose() {
       if (gone) return; window.WizCore.appsPanel?.close?.(); if (menuFor === 'chats') window.WizCore.chatsSwitcher?.close?.();

@@ -74,8 +74,14 @@
   const PALETTE = [['#6b46ff', '#c04dff'], ['#3fe0ff', '#3f6bff'], ['#ff5ccf', '#5c3bff'], ['#4ff0b0', '#2f8cff'], ['#ffbe55', '#ff6b86'], ['#ff8a5c', '#ff5ccf']];
   const hue = id => { let h = 0; for (const c of String(id)) h = (h * 31 + c.codePointAt(0)) >>> 0; return PALETTE[h % PALETTE.length]; };
   const APP_TYPES = new Set(['view', 'service', 'agent', 'external']), APP_CATEGORIES = new Set(['agent', 'interface', 'app', 'system']);
+  // The installed app's short name (wizard.md short_name, carried by apps.json and the Agent Service; wizard-ux issue
+  // 2363): one line of 1-20 characters, else none. Only the bar's tight tiles show it (WizCore.tightName, below).
+  const shortOf = a => {
+    const v = a?.short_name; if (typeof v !== 'string' || /[\u0000-\u001f\u007f]/.test(v)) return '';
+    const t = v.replace(/\s+/g, ' ').trim(); return t && [...t].length <= 20 ? t : '';
+  };
   const toTile = (a, trusted = false) => ({
-    id: String(a.id), kind: 'wizard', name: String(a.name || a.id), icon: a.icon || String(a.name || a.id).trim().charAt(0).toUpperCase(),
+    id: String(a.id), kind: 'wizard', name: String(a.name || a.id), ...(shortOf(a) ? { shortName: shortOf(a) } : {}), icon: a.icon || String(a.name || a.id).trim().charAt(0).toUpperCase(),
     g: Array.isArray(a.colors) && a.colors.length === 2 ? a.colors : hue(a.id),
     originalUrl: a.url || '',
     view: a.source === 'apps.json' && ['original', 'overlay', 'own'].includes(a.view?.mode) &&
@@ -109,6 +115,12 @@
   // never turn a stale or mistaken page declaration into a launcher tile, search result or deep-link target.
   const SHELL_HIDDEN = new Set(['wizard-agent-service', 'wizard-connection-router']);
   let REMOTE = (() => { try { return (JSON.parse(localStorage.getItem(REMOTE_KEY) || '[]') || []).filter(a => !SHELL_HIDDEN.has(a?.id)).map(toTile); } catch (e) { return []; } })();
+  // The name for a tight spot (the bottom bar's tabs): the app's short name while the switch wizard/app-short-names is on
+  // (wizard-ux issue 2363), else its name. Titles, Settings and app lists keep `name`.
+  window.WizCore.tightName = a => {
+    let on = false; try { on = (document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/app-short-names'); } catch (_) {}
+    return (on && a?.shortName) || a?.name || '';
+  };
   // The installed app's own home-screen declaration (or null), for shell code that has no registry handle.
   window.WizCore.appHomeScreen = id => REMOTE.find(a => a.id === id)?.homeScreen || null;
   // The repo an installed app came from ('' when the box's list does not say), read by core/browser-boundary.js.
