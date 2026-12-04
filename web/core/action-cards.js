@@ -220,6 +220,16 @@
   // The mark is the route's own (issue 2455): main and a routed agent can share one thread id (live.js sessionFor),
   // so a routed thread's mark carries its agent; main's keeps the form already saved on devices.
   const rbSkipKey = (sid, msg, agent) => rbKey(sid, msg, '') + (agent ? String(agent) : '');
+  // The route a Chats window's thread is in: the owner of the row that window actually shows (live.js sessionFor /
+  // ownerOf), '' for main. Never the id-only agentOf: once a routed list loads, it names the routed agent for a main
+  // thread that shares the id. LIVE is window.WizLive; agent is the window's own agent ('' for a main window).
+  function rbRoute(LIVE, sid, agent) {
+    try {
+      const row = (agent && LIVE?.sessionFor ? LIVE.sessionFor(sid, agent) : null) || LIVE?.session?.(sid) || null;
+      if (row && LIVE?.ownerOf) return String(LIVE.ownerOf(row) || '');
+    } catch (_) {}
+    return String(agent || '');
+  }
   const rbSkip = keys => { rbSkipped = [...rbSkipped.filter(k => !keys.includes(k)), ...keys].slice(-200); try { localStorage.setItem(RB_SOME_STORE, JSON.stringify(rbSkipped)); } catch (_) {} };
   const KIT = () => window.WosChat || null;
   const tapsOfText = s => KIT()?.tapsOf ? KIT().tapsOf(s).taps : [];
@@ -494,6 +504,6 @@
   }
   // Leaving the page sends nothing (issue 2334): waiting picks stay picked on this device until the reply is answered.
   window.WosActionCards = Object.freeze({ SCHEMA, html, paint, tap, keys: keysOf, normalize: norm, _cards: cards,
-    replyHtml: rbHtml, replyPicks: rbPicks, replyTap: rbTap, replyFlush: rbFlush, replyMessage: rbMessage, tapLinesHtml: rbLinesHtml, replyWaitHtml: rbWaitHtml, replyCancel: rbCancel, replyTake: rbTake,
+    replyHtml: rbHtml, replyPicks: rbPicks, replyTap: rbTap, replyRoute: rbRoute, replyFlush: rbFlush, replyMessage: rbMessage, tapLinesHtml: rbLinesHtml, replyWaitHtml: rbWaitHtml, replyCancel: rbCancel, replyTake: rbTake,
     actionsRead: raRead, _actions: raThreads });
 })();

@@ -182,3 +182,34 @@ test('Send N of M in a main thread never makes a routed thread with the same thr
   B.AC.replyTap(m2('Desk', 'grid', 'Grid'), { ...main, sid: 'other' });
   assert.equal(mainSent.length, 2, 'a routed skip never leaks into main either');
 });
+
+// wizard-ux issue 2455: core/chats-bind.js takes the route from the row its window shows (replyRoute over the real
+// live.js session/sessionFor/ownerOf), never from the id-only agentOf, which names the routed agent for a main thread
+// sharing its id once the routed list has loaded.
+function liveRows() {
+  const live = read('web/live.js'), a = live.indexOf('    session(id) {'), b = live.indexOf('    chatUrl(id)');
+  assert.ok(a > 0 && b > a, 'live.js session/sessionFor/ownerOf found');
+  const ctx = vm.createContext({ DETAIL: new Map(), SPACE_ROWS: new Map(), otherAgent: x => !!x && x !== 'hermes' });
+  const main = { id: 'shared', title: 'Main' }, routed = { id: 'shared', title: 'Routed', agent: 'pi' }, only = { id: 'pi-only', title: 'Pi' };
+  const L = vm.runInContext(`({ sessions: [], agentSessions: {}, chanStore: null,\n${live.slice(a, b)}\n agentOf: () => 'pi' })`, ctx);
+  L.sessions = [main]; L.agentSessions = { pi: [routed, only] };
+  return L;
+}
+test('chats-bind scopes the tap by the row its window shows: main stays main for a shared id, routed stays routed', () => {
+  const L = liveRows(), A = world(), mainSent = [], routedSent = [];
+  assert.equal(L.agentOf('shared'), 'pi', 'the id-only lookup names the routed agent');
+  assert.equal(A.AC.replyRoute(L, 'shared', ''), '', 'a main window on the shared id: main');
+  assert.equal(A.AC.replyRoute(L, 'shared', 'pi'), 'pi', 'the routed window: routed');
+  assert.equal(A.AC.replyRoute(L, 'pi-only', ''), 'pi', 'a routed thread opened from a main list: its own agent');
+  assert.equal(A.AC.replyRoute(null, 'x', ''), '');
+  const bind = read('web/core/chats-bind.js');
+  assert.match(bind, /replyRoute\(LIVE, sid, wa\)[^]*?replyTap\?\.\(rbt, \{ sid, agent: route,/, 'chats-bind hands that route to replyTap');
+  const main = { sid: 'shared', agent: A.AC.replyRoute(L, 'shared', ''), send: async t => { mainSent.push(t); return {}; } };
+  const routed = { sid: 'shared', agent: A.AC.replyRoute(L, 'shared', 'pi'), send: async t => { routedSent.push(t); return {}; } };
+  for (const [first, firstSent, second, secondSent] of [[main, mainSent, routed, routedSent], [routed, routedSent, main, mainSent]]) {
+    const X = world(), a = onScreen('41', ['Desk', 'Digest', 'Map']), b = onScreen('41', ['Desk', 'Digest', 'Map']), n = secondSent.length;
+    X.AC.replyTap(a('Desk', 'grid', 'Grid'), first); X.AC.replyTap(a.send(), first);
+    X.AC.replyTap(b('Desk', 'list', 'List'), second);
+    assert.equal(secondSent.length, n, `Send N of M in ${first.agent || 'main'} leaves ${second.agent || 'main'}'s reply waiting`);
+  }
+});
