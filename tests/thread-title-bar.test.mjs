@@ -33,7 +33,7 @@ const normalize = (() => {
 const isWorkingSrc = line(read('web/core/chats-setup.js'), '  const WORKING_ST = ') + '\n' + line(read('web/core/chats-setup.js'), '  const isWorking = ');
 // One header, as the thread paint draws it, for the box row `raw`: the real normalizer, the real isWorking
 // (threadState's working), the real status marks (chats-status.js attOf / stiKind) and the real chanNeeds.
-function header(raw, { isNew = false, NV = null } = {}) {
+function header(raw, { isNew = false, NV = null, privTag = '' } = {}) {
   const ctx = vm.createContext({ document: { documentElement: { dataset: { tweaks: 'wizard/archive-hold' } } } });
   ctx.window = ctx; ctx.globalThis = ctx;
   vm.runInContext(read('web/core/chats-threadacts.js') + '\n' + read('web/core/chats-status.js'), ctx);
@@ -41,7 +41,7 @@ function header(raw, { isNew = false, NV = null } = {}) {
   const st = ctx.WizCore.chatsParts.status({ agentName: x => x || 'Wizard', agentRec: x => x, AGS: () => null, esc, H: {}, handledNow: () => false, isWorking: ctx.isWorking });
   st.bindLate({ snoozeLast: () => false });
   const s = normalize(raw);
-  Object.assign(ctx, { s, isNew, NV, working: ctx.isWorking(s), w: { thread: s?.id }, esc, sub: '', DL: null, AC: null, NQ: false, privTag: '', chip: '', incognitoAction: '', hacts: '',
+  Object.assign(ctx, { s, isNew, NV, working: ctx.isWorking(s), w: { thread: s?.id }, esc, sub: '', DL: null, AC: null, NQ: false, privTag, chip: '', incognitoAction: '', hacts: '',
     attOf: st.attOf, stiKind: st.stiKind, winTitle: () => s?.title || 'New chat', noteIcon: () => '', timeTag: () => '', chanTitle: x => x, dailyName: () => '' });
   vm.runInContext(`${needsStmt}\n${markStmt}\nthis.out = \`${headLine}\`;`, ctx);
   return ctx.out;
@@ -118,4 +118,22 @@ test('the header wears the title bar look for everyone', () => {
   assert.match(head.background?.value || '', /var\(--wz-base/, 'an opaque skin background');
   for (const b of [back, hact]) { assert.equal(b.width?.value, '40px'); assert.equal(b.height?.value, '40px'); assert.equal(b['border-radius']?.value, '50%'); }
   assert.equal(mk.flex?.value, '0 0 auto', 'the mark never shrinks');
+});
+
+// owner-correction: humanitylabs-org/wizard-ux#2441 · 2026-12-04 · "Can we right-align Needs you?"
+test('the mark sits at the right end of the title area, next to the header buttons, for any title', () => {
+  const sheet = read('web/core/chats.css') + '\n' + read('web/core/chats-title-bar.css');
+  const d = createDocument(); d.documentElement.setAttribute('data-tweaks', 'wizard/archive-hold');
+  d.body.innerHTML = '<div class="ch-thread"><div class="ch-head"><button class="ch-back" data-chback></button><div class="ti"><button type="button" class="ti-b" data-chrename><b>T</b></button><span class="ch-head-mk ch-post-st needs"><i class="ch-chan-dot"></i>Needs you</span></div><span class="ch-hacts"><button class="ch-hact" data-chact="done"></button></span></div></div>';
+  const mk = cascade(d.querySelector('.ch-head-mk'), sheet), ti = cascade(d.querySelector('.ti'), sheet), tb = cascade(d.querySelector('.ti-b'), sheet);
+  assert.equal(ti.flex?.value, '1 1 auto', 'the title area fills the header up to the buttons');
+  assert.equal(mk['margin-left']?.value, 'auto', 'the mark is pushed to the title area\'s right end');
+  assert.equal(mk.flex?.value, '0 0 auto', 'the mark never shrinks; the title ends in an ellipsis instead');
+  assert.equal(mk['white-space']?.value, 'nowrap', 'Needs you stays on one line');
+  assert.equal(tb.flex?.value, '0 1 auto', 'the Rename button keeps only the title\'s width, so its tap area never covers the mark');
+  // A private agent's chat: the Private badge stays by the title and the mark is still the last thing before the buttons.
+  const priv = '<span class="ch-privtag" data-wiz-private="">Private</span>';
+  const h = header(S('p', { wizard_attention: { state: 'needs_you', ask: 'x' } }), { privTag: priv });
+  assert.ok(h.indexOf('Dentist slot</b></button>' + priv) >= 0, 'the Private badge follows the title');
+  assert.match(h, /<span class="ch-head-mk ch-post-st needs">.*?Needs you<\/span><\/div>/, 'the mark is the title area\'s last item');
 });
