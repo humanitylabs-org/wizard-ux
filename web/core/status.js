@@ -46,7 +46,7 @@
   const AUTO_OPEN_MS = 60e3;
   let autoDone = false, autoAt = 0, autoProbe = null, autoProbeAt = 0;
   function autoTroubleshoot() {
-    if (autoDone || autoProbe || document.hidden || captureBusy() || fatalOpen || downFor() < AUTO_OPEN_MS) return;
+    if (autoDone || autoProbe || document.hidden || captureBusy() || fatalOpen || osUpdating() || downFor() < AUTO_OPEN_MS) return;
     if (autoAt && Date.now() - autoAt < AUTO_AGAIN_MS) { autoDone = true; return; }
     // Only as a window inside the shell: never leave the shell for the bare page by itself.
     if (typeof window.WizOpenApp !== 'function' || !window.WizReach?.open) return;
@@ -135,6 +135,12 @@
     b.classList.toggle('open', netOpen); b.querySelector('[data-wxmore]')?.setAttribute('aria-expanded', String(netOpen));
   }
   const LIVE = () => window.WizLive || null;
+  // WizardOS is updating itself (core/os-updates.js reads the App Manager): runtipi, the apps and the Agent Service
+  // restart, so an app page or a read can fail for a minute. Say so over every screen, in place of the connection pill
+  // and the Troubleshooter pop-up, which would read as "broken" (wizard-ux#2367).
+  const UPDATING = 'Your Wizard is updating. Back in a minute.';
+  const osUpdating = () => { try { return window.WosUpdates?.updating === true; } catch (_) { return false; } };
+  addEventListener('wos:os-update', () => render());
 
   /* ---------- connection state ---------- */
   function setNet(n) {
@@ -148,7 +154,11 @@
     }
     net = n; log('net:' + n);
     const down = n === 'offline' || n === 'reconnecting';
-    if (down && !downSince) { downSince = Date.now(); downHidden = 0; armGrace(); }
+    if (down && !downSince) {
+      downSince = Date.now(); downHidden = 0; armGrace();
+      // An outage may be a WizardOS update this page hasn't heard about yet (Automatic, another device): ask now.
+      try { window.WosUpdates?.load?.(true); } catch (_) {}
+    }
     if (!down) { downSince = 0; downHidden = 0; netAlerted = false; autoDone = false; clearTimeout(graceT); graceT = 0; offDismissed = false; if (offOpen) recovered(); }
     render();
   }
@@ -215,7 +225,9 @@
     // upload, device storage or admission while chat reads work. Chats keeps its
     // delivery card and Retry; only failed connection evidence raises this banner.
     if (!(net === 'offline' || net === 'reconnecting')) netOpen = false;
-    if ((net === 'offline' || net === 'reconnecting') && alerted()) {
+    const updating = osUpdating();
+    if (updating) parts.push(`<div class="wx-banner upd" role="status" data-wxupd><span class="wx-spin" aria-hidden="true"></span><span class="wx-m">${esc(UPDATING)}</span></div>`);
+    else if ((net === 'offline' || net === 'reconnecting') && alerted()) {
       if (captureBusy()) captureChanged();
       autoTroubleshoot();
       // Tucked away: one small pill that says what still works. Tapping it brings the checks back; its Troubleshoot
