@@ -255,6 +255,17 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
     const id = apSlotHome(), a = id && APP[id];
     return a && apUsable(a) && apFits(a) && !favs.some(x => x && x.id === a.id) ? a : null;
   }
+  /* The Messenger slot with no app for it (wizard-ux issue 2366: no Messenger and no messaging app installed; the tile
+   * reads Messenger): its menu starts by offering Messenger, Get as in All apps' Available (the App Store's own
+   * install). Once it is there it fills the slot by itself (defaultSlot); the row stays, as Open, until the menu closes. */
+  function apSlotOffer() {
+    if (apState.target !== 'slot' || apState.edit) return '';
+    const x = (apStore.list || []).find(r => r.id === 'messenger' || r.host === 'messenger');
+    if (apSlotHome() && !(x && apGets[x.id])) return '';
+    apStoreLoad(false);
+    if (!x || apMatch(x) === 'other') return '';
+    return apHead('Get Messenger') + `<div class="ap-list" role="list"><div class="ap-row ap-avail ap-offer" data-aprow="${esc(x.id)}"><span class="ap-open ap-still">${ico('span', 'ap-ic', { id: x.host, name: x.name })}<span class="ap-nm">${esc(x.name)}</span></span>${apGetBtn(x)}</div></div>`;
+  }
   function apHtml() {
     const q = apQ.value.trim();
     if (q) {
@@ -286,7 +297,7 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
     const open = apOpenIds(), favSet = new Set(apFavs());
     const xB = a => `<button class="ap-ib ap-x" type="button" data-apx="${esc(a.id)}" aria-label="${open.has(a.id) ? `Close ${esc(a.name)}` : `Remove ${esc(a.name)} from Recent`}">${AP_I.x}</button>`;
     const recBody = rec.length || home ? apHead('Recent') + `<div class="ap-list" role="list">${rec.map(a => apRow(a, `${favSet.has(a.id) ? '' : pinB(a)}${xB(a)}`)).join('')}${home ? apRow(home, pinB(home), ' ap-home') : ''}</div>` : '';
-    return apHead(`<span class="ap-pinmark">${AP_I.pin}</span>Pinned`, favs.length || apState.edit ? editBtn : '') + favBody + recBody;
+    return apSlotOffer() + apHead(`<span class="ap-pinmark">${AP_I.pin}</span>Pinned`, favs.length || apState.edit ? editBtn : '') + favBody + recBody;
   }
   function apPaint() {
     if (!apState.open) return;
@@ -334,7 +345,7 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
   phoneBack?.watch?.(() => apState.open, () => { apClose(); return 'apps-panel'; }, 'apps-panel');
   apScrim.addEventListener('click', () => apClose());
   window.addEventListener?.('resize', () => { if (apState.open) apPoint(); }); // a turned phone: the tile moved
-  window.addEventListener?.('wizard:installs', () => { if (apState.open && apState.view === 'all') apPaint(); }); // a tracked Get moved on
+  window.addEventListener?.('wizard:installs', () => { if (apState.open && (apState.view === 'all' || apState.target === 'slot')) apPaint(); }); // a tracked Get moved on (All apps, or the slot's Messenger offer)
   // A tap on the bar while the panel is up closes it (the Apps tile itself toggles it, see appsPanelOpen).
   $('#dock').addEventListener('pointerdown', e => { if (apState.open && !e.target.closest?.(`.sec-tile[data-sec="${apState.target === 'slot' ? 'slot' : 'apps'}"]`)) apClose(); }, true);
   apEl.querySelector('[data-apform]').addEventListener('submit', e => {

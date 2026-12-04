@@ -35,6 +35,9 @@ window.WizCore.desktopParts.twin = function ({ $$, APP, APPS, appOf, CHATS, desk
     let pinned = ''; try { pinned = localStorage.getItem(TWIN_SLOT_KEY) || ''; } catch (_) {}
     if (pinned && APP[pinned]?.url && APP[pinned].kind !== 'chats') return APP[pinned];
     if (APP.messenger?.url) return APP.messenger;
+    // The phone bar's own rule (core/phone-bar.js defaultSlot: never an AI connection app, wizard-ux issue 2366).
+    const P = window.WizCore?.phoneBar;
+    if (P?.defaultSlot) { const id = P.defaultSlot(APP, APPS, APP.wizard?.id || 'wizard'); return id ? APP[id] || null : null; }
     return APPS.find(a => a && a.url && a.kind === 'wizard' && !a.agent && (TWIN_CHATTY.test(a.id) || TWIN_CHATTY.test(a.name || ''))) || null;
   }
   const twinEl = id => id ? stage.querySelector(`.win[data-win="${id}"]`) : null;

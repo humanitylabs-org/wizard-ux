@@ -16,7 +16,7 @@ export function el() {
   return e;
 }
 
-export function harness({ sections = true, current = 'apps', front = 'notes', recent = ['notes', 'music', 'calendar', 'podcasts', 'maps', 'messenger'], favs = null, hidden = null, extra = [], live = null, local = new Map(), tweaks = '', fetch = undefined } = {}) {
+export function harness({ sections = true, current = 'apps', front = 'notes', recent = ['notes', 'music', 'calendar', 'podcasts', 'maps', 'messenger'], favs = null, hidden = null, extra = [], without = [], live = null, local = new Map(), tweaks = '', fetch = undefined } = {}) {
   const store = new Map([['recent', recent]]), puts = [], opened = [], toasts = [], closed = [];
   if (favs) local.set('wos.apps.favorites.v1', JSON.stringify(favs));
   if (hidden) local.set('wos.apps.recentHidden.v1', JSON.stringify(hidden));
@@ -25,6 +25,7 @@ export function harness({ sections = true, current = 'apps', front = 'notes', re
   APP.wizard = { id: 'wizard', name: 'Chats', kind: 'chats' }; APP['app-store'] = { id: 'app-store', name: 'App Store', url: '/s/', kind: 'wizard' }; APP.agents = { id: 'agents', name: 'Agents', kind: 'wizard' };
   APP.android = { id: 'android', name: 'Android thing', kind: 'native' };
   for (const a of extra) APP[a.id] = a;
+  for (const id of without) delete APP[id]; // (not installed here)
   const root = { getAttribute: k => k === 'data-tweaks' && tweaks ? tweaks : null }; // the panel itself needs no switch (wizard/apps-panel went)
   const desks = [{ id: 'home', home: true, wins: [] }, { id: 'da', wins: ['w1'], focus: 'w1' }];
   const appVars = { desks, W: { w1: { id: 'w1', app: 'frame', appId: front } }, idx: 1, sheet: null };
