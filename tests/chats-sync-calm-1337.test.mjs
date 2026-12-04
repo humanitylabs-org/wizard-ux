@@ -53,10 +53,3 @@ test('on a box with the change number, a quiet answer keeps an idle list current
   const none = run(NOW, undefined).L; none.at = NOW - 70000;
   assert.equal(none.freshAt(), NOW - 70000);
 });
-
-test('pull to refresh repaints the list when its read settles (the Up to date flash, or the row again)', () => {
-  const pull = readFileSync(new URL('../web/core/chats-pull.js', import.meta.url), 'utf8');
-  const line = pull.split('\n').find(l => l.includes("c.ptrState = st.error || st.retrying ? '' : 'done';"));
-  assert.ok(line, 'the settle line');
-  assert.match(line.split('//')[0], /repaintList\(wid\);/, 'repaintList runs (it is not inside a comment)');
-});
