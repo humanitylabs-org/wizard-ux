@@ -362,7 +362,55 @@ const OWN_RUN = ['submitting', 'queued', 'running', 'stopping'];
 const ownRun = s => OWN_RUN.includes(s?.status) || (!!s?.runId && OWN_RUN.includes(s?.lastRunStatus));
 const openAsk = (s, needs) => !!needs(s) || (s?.attention?.state === 'check' && !silentReply(s));
 const helperAsk = (s, needs) => !!s && !ownRun(s) && openAsk(s, needs);
-function smartPlace(s, rows, { needs, working, pinned = () => false, vote = () => '' }) {
+/* Learned from his votes (wizard-ux issue 2340; James, 2 Dec 2026: "mine doesn't seem to be learning from 'didn't need
+ * me', still get a bunch of the same mistakes"). vote(s) above only moves the voted thread itself. learned(s, last) is
+ * where his votes on OTHER threads of the same kind put this one: 'sent' (Didn't need me), 'inbox' (Should've notified
+ * me) or ''. smartPlace asks it only for a finished readable reply (done / fyi, not [SILENT]) after the needs you, check,
+ * failed, approval and working branches, so those always stay where they are; it wins over the answer-to-his-words and
+ * delivery-he-set-up branches. The kind: the agent, the scheduled job (a Hermes cron thread's job id), else his words
+ * (his newest send in the thread) or the thread's title sharing most of their content words. */
+const LEARN_STOP = new Set(('the and for are but not you your yours with what whats this that these those from have has had was were will would '
+  + 'could should can cant don dont does did doing done about into onto over under than then them they their there here when where which while '
+  + 'who whom why how its it\'s our ours out all any some just also very really please pls thanks thank now new get got '
+  + 'make made let tell give send show find look need needs want wants like know been being more most much many one two me my mine him his her').split(' '));
+/** The content words of one text: lower case, 3+ letters or digits, no common words, at most 24. Pure. */
+function learnWords(text) {
+  const out = new Set();
+  const t = String(text || '').replace(/\[WIZARD_TAPS_V1\][\s\S]*?\[\/WIZARD_TAPS_V1\]/g, ' ').toLowerCase();
+  for (const w of t.match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu) || []) {
+    const k = w.replace(/['’](s|d|ll|re|ve|t)$/u, '').replace(/['’-]+$/u, '');
+    if (k.length >= 3 && !LEARN_STOP.has(k)) out.add(k);
+    if (out.size >= 24) break;
+  }
+  return out;
+}
+/** A Hermes cron thread's job: `cron_<job>_<YYYYMMDD>_<HHMMSS>` → '<job>'; '' for any other thread. Pure. */
+const cronJob = id => { const m = /^cron_(.+?)(?:_\d{8}_\d{6})?$/.exec(String(id || '')); return m ? m[1] : ''; };
+/** What kind of thread this is for the learning: { agent, job, said, title } (said / title as word sets). Pure. */
+function learnKind({ id = '', agent = '', source = '', said = '', title = '' } = {}) {
+  const job = cronJob(id);
+  return { agent: String(agent || ''), job: job ? 'cron:' + job : source === 'cron' ? 'cron:' : '', said: learnWords(said), title: learnWords(title) };
+}
+// Two word sets ask the same thing: at least 2 content words shared, and at least half of the smaller set.
+const wordsMatch = (a, b) => { if (!a?.size || !b?.size) return false; let n = 0; for (const w of a) if (b.has(w)) n++; return n >= 2 && n * 2 >= Math.min(a.size, b.size); };
+/** Whether two kinds are the same kind of thread. Pure. */
+function sameKind(a, b) {
+  if (!a || !b || a.agent !== b.agent) return false;
+  if (a.job || b.job) return !!a.job && a.job === b.job && a.job !== 'cron:';
+  return wordsMatch(a.said, b.said) || wordsMatch(a.title, b.title);
+}
+/* Where his votes on other threads of the same kind put this one. `kind` this thread's learnKind, `votes` the examples
+ * [{ thread, vote: 'not_needed' | 'needed', kind }], `self` this thread's id (its own vote is vote(s), issue 2182).
+ * A Should've notified me counts double (a missed thread is the costly mistake); a tie decides nothing. Pure. */
+function learnedPlace(kind, votes, self = '') {
+  let score = 0;
+  for (const v of votes || []) {
+    if (!v || v.thread === self || !sameKind(kind, v.kind)) continue;
+    if (v.vote === 'not_needed') score += 1; else if (v.vote === 'needed') score -= 2;
+  }
+  return score > 0 ? 'sent' : score < 0 ? 'inbox' : '';
+}
+function smartPlace(s, rows, { needs, working, pinned = () => false, vote = () => '', learned = () => '' }) {
   if (inboxFailed(s) || ['waiting_for_approval', 'unknown'].includes(s?.status)) return 'inbox';
   if (working(s) && !helperAsk(s, needs)) return 'sent';
   const voted = vote(s); if (voted === 'inbox' || voted === 'sent') return voted;
@@ -371,6 +419,8 @@ function smartPlace(s, rows, { needs, working, pinned = () => false, vote = () =
   if (s?.attention?.state === 'check' && !silentReply(s)) return 'inbox';
   const last = Array.isArray(rows) && rows.length ? newestRow(rows) : null;
   if (last?.state === 'failed') return 'inbox';
+  // Issue 2340: what his votes on threads of the same kind taught (a finished readable reply only).
+  if (readableReply(s)) { const taught = learned(s, last); if (taught === 'inbox' || taught === 'sent') return taught; }
   if (last && ['done', 'needs_you'].includes(last.state) && !sentNoAnswer(last) && sentAsked(last)) return 'inbox';
   // Issue 1927: what he set up is delivered (only a readable done / fyi reply).
   if (!readableReply(s)) return 'sent';
@@ -381,8 +431,8 @@ function smartPlace(s, rows, { needs, working, pinned = () => false, vote = () =
   if (sentNoAnswer(last) || reminderSet(last) || ['dump', 'command'].includes(last.route)) return 'sent';
   return 'inbox';
 }
-function placeOf(s, rows, { needs = () => false, working = () => false, smart = false, pinned = () => false, vote = () => '' } = {}) {
-  if (smart) return smartPlace(s, rows, { needs, working, pinned, vote });
+function placeOf(s, rows, { needs = () => false, working = () => false, smart = false, pinned = () => false, vote = () => '', learned = () => '' } = {}) {
+  if (smart) return smartPlace(s, rows, { needs, working, pinned, vote, learned });
   return 'inbox'; // issue 1962: no triage with Smart inbox off
 }
 /** Sent rows by the thread they ran in: Map thread id → rows. Pure. */
@@ -461,7 +511,7 @@ function activityGroups(groups, { needs, unread, at }, { order = 'newest', inbox
   // Inbox or Sent (issue 1829): a thread placeOf puts in Sent is not in Inbox (a run he started is in Sent › Working).
   // place = { sent: sentIndex(Sent rows), quiet(s), held(s) }, from the shell; without it no thread has a Sent row.
   const workIds = new Set((groups.working || []).map(s => s?.id));
-  const placeFacts = { needs, quiet: s => !!(place?.quiet || inbox?.quiet)?.(s), working: s => workIds.has(s?.id), smart: !!place?.smart, pinned: s => !!place?.pinned?.(s), vote: s => place?.vote?.(s) || '' }; // smart: issue 1883; pinned: 1927; vote: 2182
+  const placeFacts = { needs, quiet: s => !!(place?.quiet || inbox?.quiet)?.(s), working: s => workIds.has(s?.id), smart: !!place?.smart, pinned: s => !!place?.pinned?.(s), vote: s => place?.vote?.(s) || '', learned: (s, last) => place?.learned?.(s, last) || '' }; // smart: issue 1883; pinned: 1927; vote: 2182; learned: 2340
   const inInbox = s => placeOf(s, place?.sent?.get?.(s.id), placeFacts) === 'inbox';
   const held = s => !!place?.held?.(s);
   // Working on top, then Inbox (issue 1810): a running thread placeOf keeps out of Sent (no Sent row names it: one the
@@ -530,5 +580,5 @@ const unreadThreads = (rows, isNew, notes) => new Set((rows || []).filter(s => i
 const unreadCount = rows => new Set((rows || []).filter(r => r.unread).map(r => r.id)).size;
 root.WizChatsListModel = Object.freeze({ STATES, stateOf, stateGroups, WORKING_SORTS, workingOrderOf, workingAt, workingSort, READY_SORTS, sortOf, PRIORITY_TIP, rankOf, readySort, executionStatus, isListWorking,
   readyGroups, NOTES_PROJECT, NO_PROJECT, projectOf, titleInProject, projectGroups, GROUP_MODES, groupMode, readyFlat,
-  readyStep, visibleIds, inboxWants, inboxReplied, placeOf, SMART_INBOX, smartInboxOn, sentAsked, sentRequested, sentIndex, sentShown, sentKey, sentThreads, sentRest, ACTIVITY_SORTS, activitySortOf, activityMark, activitySort, activityGroups, activityList, unreadCount, unreadThreads, compareTime, deferred, sessionRow, sessionList, sessionRank, orderSessions, notificationRow, sortNotes, mixedRows, subjectGroups, priorityGroups });
+  readyStep, visibleIds, inboxWants, inboxReplied, placeOf, learnWords, learnKind, sameKind, learnedPlace, SMART_INBOX, smartInboxOn, sentAsked, sentRequested, sentIndex, sentShown, sentKey, sentThreads, sentRest, ACTIVITY_SORTS, activitySortOf, activityMark, activitySort, activityGroups, activityList, unreadCount, unreadThreads, compareTime, deferred, sessionRow, sessionList, sessionRank, orderSessions, notificationRow, sortNotes, mixedRows, subjectGroups, priorityGroups });
 })(globalThis);

@@ -66,6 +66,9 @@ window.WizCore.attentionVotes = (() => {
   // `mine` is this device's own taps by sequence number: a read that started before a tap can't undo it when it lands.
   const T = new Map();
   let SEQ = 0;
+  // Issue 2340: thread -> { title, said } from the box's vote list, and a version the learning's cache follows.
+  const META = new Map();
+  let VER = 0;
   const of = sid => { let t = T.get(sid); if (!t) { T.set(sid, t = { at: 0, read: null, votes: new Map(), when: new Map(), busy: new Set(), err: new Map(), mine: new Map() }); if (T.size > 500) T.delete(T.keys().next().value); } return t; };
   const atOf = v => { const n = Number(v); return Number.isFinite(n) && n > 0 ? n : 0; };
   // The vote's time from the box; a vote saved without one (a box older than wizard-agent-service issue 746's `at`) is
@@ -79,6 +82,7 @@ window.WizCore.attentionVotes = (() => {
     for (const [turn, m] of t.mine) { if (m.seq < seq && !t.busy.has(turn)) continue; if (m.vote) { votes.set(turn, m.vote); when.set(turn, t.when.get(turn) ?? Infinity); } else { votes.delete(turn); when.delete(turn); } }
     const same = votes.size === t.votes.size && [...votes].every(([k, v]) => t.votes.get(k) === v);
     t.votes = votes; t.when = when;
+    if (!same) VER++; // issue 2340: the learning reads every thread's votes again
     return !same;
   }
   const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -104,7 +108,7 @@ window.WizCore.attentionVotes = (() => {
       if (!p?.smart) return 'inbox';
       if (W.inboxIds?.()?.has(s.id)) return 'inbox';
       // Archived or snoozed threads are in no tab: the rule itself says where it would be.
-      if ((s.archived || s.deferred) && M?.placeOf) return M.placeOf(s, p.sent?.get?.(s.id), { needs: x => x?.attention?.state === 'needs_you', smart: true, pinned: p.pinned, vote: p.vote }) === 'inbox' ? 'inbox' : 'sent';
+      if ((s.archived || s.deferred) && M?.placeOf) return M.placeOf(s, p.sent?.get?.(s.id), { needs: x => x?.attention?.state === 'needs_you', smart: true, pinned: p.pinned, vote: p.vote, learned: p.learned }) === 'inbox' ? 'inbox' : 'sent';
       return 'sent';
     } catch (_) { return 'inbox'; }
   }
@@ -142,6 +146,9 @@ window.WizCore.attentionVotes = (() => {
           if (!sid || turn == null || !LABEL[v?.vote] || by.has(sid)) continue;
           if (String(v.agent || '') !== agentOf(sid)) continue; // another agent's thread of the same id
           by.set(sid, new Map([[String(turn), { vote: v.vote, at: voteAt(v, turn) }]]));
+          // Issue 2340: what the voted thread was (the box's title and his words in it), for the learning below.
+          const meta = { agent: String(v.agent || ''), title: typeof v.title === 'string' ? v.title : '', said: typeof v.said === 'string' ? v.said : '' };
+          const had = META.get(sid); if (!had || had.agent !== meta.agent || had.title !== meta.title || had.said !== meta.said) { META.set(sid, meta); if (META.size > 600) META.delete(META.keys().next().value); VER++; }
         }
         let moved = false;
         // A thread the box lists gets its newest vote; one it no longer lists (taken back anywhere) gets none.
@@ -166,6 +173,49 @@ window.WizCore.attentionVotes = (() => {
     for (const [turn, vote] of t.votes) { const w = t.when.get(turn) ?? Infinity; if (w > at) { at = w; best = vote; } }
     if (!best || agentAt(s) > at) return '';
     return best === 'not_needed' ? 'sent' : 'inbox';
+  }
+  /* Learned from his votes (wizard-ux issue 2340): where his votes on OTHER threads of the same kind put this one, for
+   * the Smart inbox rule (WizChatsListModel.placeOf's `learned` fact, from inboxPlace; it asks only for a finished
+   * done / fyi reply). Every thread's newest vote is an example (the box's list, this device's taps at once); what that
+   * thread was comes from the box (title and his words when he voted, wizard-agent-service), else the shell's own list
+   * row and Sent log. 'sent', 'inbox' or ''. */
+  const learnCache = { key: '', votes: [], memo: new Map() };
+  function learnVotes() {
+    const sentState = (() => { try { return window.WizLive?.sentLog?.state?.(); } catch (_) { return null; } })();
+    const sentRows = sentState?.ok && Array.isArray(sentState.rows) ? sentState.rows : [];
+    const key = `${VER}|${sentRows.length}|${sentRows[0]?.id || ''}|${window.WizLive?.sessions?.length || 0}`;
+    if (learnCache.key === key) return learnCache;
+    const M = window.WizChatsListModel, said = new Map();
+    // By agent and thread: a privately routed send names its agent (issue 2254), '' the main agent's.
+    for (const r of sentRows) { const k = `${r?.agent || ''}\n${r?.thread}`; if (r?.thread && (Number(r.at) || 0) >= (said.get(k)?.at || 0)) said.set(k, { at: Number(r.at) || 0, text: r.text || '' }); }
+    const votes = [];
+    for (const [sid, t] of T) {
+      if (!t.votes.size) continue;
+      let best = null, at = -1;
+      for (const [turn, v] of t.votes) { const w = t.when.get(turn) ?? Infinity; if (w > at) { at = w; best = v; } }
+      if (!best || !M?.learnKind) continue;
+      // The voted thread's agent: the box's list names it (a vote read on open is this id's own agent).
+      const meta = META.get(sid) || {}, agent = typeof meta.agent === 'string' ? meta.agent : agentOf(sid);
+      let row = null; try { row = window.WizLive?.sessionFor?.(sid, agent) || window.WizLive?.session?.(sid) || null; } catch (_) {}
+      votes.push({ thread: sid, vote: best, kind: M.learnKind({ id: sid, agent, source: row?.source || '', said: meta.said || said.get(`${agent}\n${sid}`)?.text || '', title: meta.title || row?.title || '' }) });
+    }
+    learnCache.key = key; learnCache.votes = votes; learnCache.memo = new Map();
+    return learnCache;
+  }
+  function learned(s, last) {
+    if (!s?.id || !smartOn()) return '';
+    const M = window.WizChatsListModel; if (!M?.learnedPlace) return '';
+    void readList(false);
+    const c = learnVotes(); if (!c.votes.length) return '';
+    // The row's own agent (a main and a routed thread may share an id: WizLive.ownerOf reads the row, not the id).
+    let agent = ''; try { agent = typeof window.WizLive?.ownerOf === 'function' ? String(window.WizLive.ownerOf(s) || '') : agentOf(s.id); } catch (_) { agent = agentOf(s.id); }
+    if (agent === 'hermes') agent = '';
+    const said = last?.text || '', mk = `${agent}\n${s.id}\n${s.title || ''}\n${said}`;
+    if (c.memo.has(mk)) return c.memo.get(mk);
+    const out = M.learnedPlace(M.learnKind({ id: s.id, agent, source: s.source || '', said, title: s.title || '' }), c.votes.filter(v => !(v.thread === s.id && v.kind.agent === agent)), '');
+    if (c.memo.size > 2000) c.memo.clear();
+    c.memo.set(mk, out);
+    return out;
   }
   function inner(sid, turn, place) {
     const t = of(sid), noted = t.votes.has(turn), err = (t.err.get(turn) || 0) > Date.now();
@@ -232,6 +282,7 @@ window.WizCore.attentionVotes = (() => {
     t.busy.add(turn); t.err.delete(turn);
     const hadAt = t.when.get(turn);
     if (had) { t.votes.delete(turn); t.when.delete(turn); } else { t.votes.set(turn, vote); t.when.set(turn, Infinity); } // the box's time once saved
+    VER++;
     t.mine.set(turn, { vote: had ? null : vote, seq: ++SEQ });
     paint(sid); if (smartOn()) tell(); // issue 2182: the lists move it on the tap
     let ok = false;
@@ -250,6 +301,7 @@ window.WizCore.attentionVotes = (() => {
     { const m = t.mine.get(turn); if (m) m.seq = ++SEQ; }
     if (!ok) {
       if (had) { t.votes.set(turn, had); t.when.set(turn, hadAt ?? Infinity); } else { t.votes.delete(turn); t.when.delete(turn); }
+      VER++;
       if (smartOn()) tell();
       t.mine.delete(turn); // the box still holds what it held: the next read is the truth again
       t.err.set(turn, Date.now() + ERR_MS);
@@ -271,7 +323,7 @@ window.WizCore.attentionVotes = (() => {
     return voteFor(btn.dataset.chvoteIn === 'sent' ? 'sent' : 'inbox') === 'not_needed';
   }
   const voted = (sid, turn) => !!T.get(sid)?.votes.has(turn);
-  return { on, html, tap, leaves, voted, read, readList, placeVote, paint, fit, turnOf, placeOf, LABEL, MOVED, _state: T, _list: LS };
+  return { on, html, tap, leaves, voted, read, readList, placeVote, learned, paint, fit, turnOf, placeOf, LABEL, MOVED, _state: T, _list: LS };
 })();
 window.WizCore.chatsParts.threadacts = function ({ isWorking, LIVE, WORKING_ST }) {
   /* Thread actions: Snooze / Archive on a settled thread with an answer (Close & file retired with Helm).
