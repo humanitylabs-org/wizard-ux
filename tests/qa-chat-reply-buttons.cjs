@@ -5,8 +5,8 @@
 // Phone 412x915 and desktop 1440x900 (Classic), Nebula.
 //   A reply with two button groups shows them where their lines sit, between the text; a tap
 //     marks the pick on its frame and shows pressed; one tap in each group goes as ONE run naming both, sent at once
-//     when the last open group is answered (issue 2149: a single-group reply sends within 300 ms of the tap; while
-//     another group is open the tap shows as a pending Tapped line); the thread shows the taps as machine lines, never as an owner bubble or marker text; a change before the
+//     when the last open group is answered (issue 2149: a single-group reply sends within 300 ms of the tap; issue 2334:
+//     while another group is open the tap only selects, nothing is sent and the thread is not under Working); the thread shows the taps as machine lines, never as an owner bubble or marker text; a change before the
 //     agent answers sends the new pick; once the agent answered the picks are locked; a reload and a second device show
 //     the same picks; routed threads (host profile, container, restricted) send the same way to their own agent.
 //   QA_EXPECT=broken (QA_WEB=<an older worktree>/web) records a build before the buttons (the marker as raw text).
@@ -87,6 +87,7 @@ async function boot(browser, box, shell, entry) {
     if (!['GET', 'HEAD'].includes(method)) {
       if (method === 'PUT' && p === '/wizard/thread-seen') return r.fulfill({ json: { ok: true, state: q.postDataJSON() } });
       if (p === '/wizard/v1/ui-preferences') return r.fulfill({ json: { migrations: { 'launcher-seed-v1': true } } });
+      if (method === 'POST' && p === '/wizard/v1/phone/reply-notes') return r.fulfill({ json: { ok: true } }); // the shell's own reply bookkeeping
       entry.refused.push({ method, path: p, reason: 'unexpected-write' }); return r.fulfill({ status: 405, json: { error: 'Synthetic fixture refuses this write' } });
     }
     if (p === prefix + 'installed-apps.json') return r.fulfill({ json: { apps: [] } });
@@ -177,8 +178,10 @@ const reopen = async (page, phone, sid) => { await openThread(page, phone, sid);
           await groupBtn(page, 'Typed messages go quiet', 'Decline').click();
           assert.equal(await page.locator('.ch-thread .ch-rb.picked .ch-rb-ask').filter({ visible: true }).innerText(), 'Typed messages go quiet', 'picked keeps its caption');
           assert.equal((await picks(page))['Typed messages go quiet'], 'Approve|✓ Decline*');
-          await until(() => box.runs.length >= 1, 8000, 'the asks tap');
-          assert.match(box.runs[0].body.input, /^Tapped Decline · Typed messages go quiet\n/);
+          await nap(1500); assert.equal(box.runs.length, 0, 'issue 2334: the other ask is open again, so the pick only selects');
+          await groupBtn(page, 'Smart inbox switch', 'Approve').click();
+          await until(() => box.runs.length >= 1, 8000, 'the asks taps');
+          assert.match(box.runs[0].body.input, /^Tapped Decline · Typed messages go quiet\nTapped Approve · Smart inbox switch\n/);
           box.runs.length = 0;
         }
         if (EXPECT !== 'broken' && SWITCH === 'off') assert.match(entry.asksText, /Smart inbox switch: \[Approve\] \[Decline\][\s\S]*Typed messages go quiet: \[Approve\] \[Decline\]/, 'off: the fallback names each ask');
@@ -220,18 +223,20 @@ const reopen = async (page, phone, sid) => { await openThread(page, phone, sid);
         await page.mouse.up();
         assert.ok(entry.pressed.active && entry.pressed.look !== restLook, 'a visible pressed state: ' + JSON.stringify({ restLook, ...entry.pressed }));
         const frame1 = await picks(page);
-        // Another group in this reply is still open: the tap waits a moment for it, but shows on its way at once
-        // (the Tapped line as pending, the thread under Working) and nothing looks idle.
+        // Another group in this reply is still open (issue 2334): the tap only selects. Nothing is on its way, so no
+        // pending Tapped line, no busy button and no Working; the reply says how many are answered.
         entry.waiting = await page.evaluate(() => ({ line: [...document.querySelectorAll('.ch-thread .ch-taps-pending')].filter(n => n.getClientRects().length).map(n => n.innerText).join(' / '),
           busy: [...document.querySelectorAll('.ch-thread .ch-rb-btn[aria-busy="true"]')].filter(n => n.getClientRects().length).map(n => n.textContent.trim()),
           status: window.WizLive?.session?.('qa-rb')?.status || '',
           oldTimer: [...document.querySelectorAll('.ch-thread details.steps.live')].filter(n => n.getClientRects().length).map(n => n.innerText.trim()) }));
         assert.deepEqual(entry.waiting.oldTimer, [], 'no live Working line timed from the older turn while the tap waits: ' + JSON.stringify(entry.waiting));
-        assert.match(entry.waiting.status, /^(submitting|queued|running|working)$/, 'the thread is under Working from the tap (live.js holdSend): ' + JSON.stringify(entry.waiting));
+        assert.doesNotMatch(entry.waiting.status, /^(submitting|queued|running|working)$/, 'nothing sent, so not under Working: ' + JSON.stringify(entry.waiting));
         await page.screenshot({ path: path.join(out, stem + '-waiting.png') });
-        assert.match(entry.waiting.line, /Tapped Go for it · Ship desks/, 'the tap shows as on its way on its frame: ' + JSON.stringify(entry.waiting));
-        assert.deepEqual(entry.waiting.busy, ['✓ Go for it'], 'the picked button is busy while it waits');
-        assert.equal(box.runs.length, 0, 'still waiting for the other open group');
+        assert.equal(entry.waiting.line, '', 'no pending Tapped line: nothing is on its way: ' + JSON.stringify(entry.waiting));
+        assert.deepEqual(entry.waiting.busy, [], 'the picked button is not busy');
+        entry.waiting.note = (await page.locator('.ch-thread .ch-rb-wait').filter({ visible: true }).allInnerTexts()).join(' / ');
+        assert.match(entry.waiting.note, /^1 of 2 answered/, 'the reply says how many are answered: ' + JSON.stringify(entry.waiting));
+        await nap(1500); assert.equal(box.runs.length, 0, 'still waiting for the other open group, with no timer');
         const t2 = Date.now();
         await groupBtn(page, 'Workout', 'Done').click();
         entry.afterTaps = await picks(page);
