@@ -1,11 +1,11 @@
 'use strict';
-// Send N of M under a reply's buttons (wizard-ux issue 2413, switch wizard/reply-send-some, off) in a real browser, on a
-// disposable synthetic box (nothing real is read or written; the box answers POST /wizard/hermes/v1/runs like Hermes).
-//   QA_SWITCH=on: a reply with three button groups and one pick shows "Send 1 of 3" under its last row. Tapping it sends
-//   ONE owner message with that one tap (Tapped line + one [WIZARD_TAPS_V1] line); the other two groups stay tappable,
-//   the button is gone, a reload keeps it that way, and a later answer goes as its own message at once.
-//   QA_SWITCH=off: no button, the picks wait for every group exactly as issue 2334 made them (one message, three taps).
-// QA_EXPECT=broken (QA_WEB=<main>/web) records today's build: no Send button with the switch asked for.
+// Send N of M under a reply's buttons (wizard-ux issue 2413, on for everyone; switch wizard/reply-send-some removed)
+// in a real browser, on a disposable synthetic box (nothing real is read or written; the box answers
+// POST /wizard/hermes/v1/runs like Hermes).
+//   A reply with three button groups and one pick shows "Send 1 of 3" under its last row. Tapping it sends ONE owner
+//   message with that one tap (Tapped line + one [WIZARD_TAPS_V1] line); the other two groups stay tappable, the
+//   button is gone, a reload keeps it that way, and a later answer goes as its own message at once.
+// QA_STAGE=baseline with QA_WEB=<a tree from before the change>/web: the old form (issue 2334), unchanged.
 // Phone 412x915 and desktop 1440x900 (Classic). Screens in QA_OUT.
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
@@ -13,7 +13,7 @@ const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const repo = path.resolve(__dirname, '..'), origin = process.env.QA_ORIGIN || 'https://reply-send-some.test', prefix = '/wizard-os-home/';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'reply-send-some-evidence');
-const SWITCH = process.env.QA_SWITCH || 'on', EXPECT = process.env.QA_EXPECT || 'fixed', SHELLS = (process.env.QA_SHELLS || 'phone,desktop').split(',');
+const STAGE = process.env.QA_STAGE === 'baseline' ? 'baseline' : 'candidate', SHELLS = (process.env.QA_SHELLS || 'phone,desktop').split(',');
 const SKIN = process.env.QA_SKIN || 'nebula', GAP_MS = Number(process.env.QA_GAP_MS || 30000);
 fs.mkdirSync(out, { recursive: true });
 const now = Date.now(), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms));
@@ -22,7 +22,7 @@ const THREE = `Three things to decide.\n\n1. Desk layout\n${GROUP('Desk layout',
 const TWO = `Two quick ones.\n${GROUP('Lunch', ['pizza', 'Pizza'], ['salad', 'Salad'])}\n${GROUP('Gym', ['am', 'Morning'], ['pm', 'Evening'])}`;
 const ONE = `Just one.\n${GROUP('Ship it', ['go', 'Go'], ['wait', 'Wait'])}`;
 const AGENTS = [{ id: 'hermes', label: 'Wizard QA', harness: 'hermes', privacy: 'standard', is_default: true, status: 'running', appearance: { glyph: 'w', hue: 260 }, model: { provider: 'anthropic', model: 'claude-opus-4' } }];
-const report = { origin, web, expect: EXPECT, switch: SWITCH, cases: [] };
+const report = { origin, web, stage: STAGE, cases: [] };
 
 function makeBox() {
   const t0 = now / 1000;
@@ -43,17 +43,17 @@ async function boot(browser, box, shell, entry) {
   const phone = shell === 'phone';
   const context = await browser.newContext({ viewport: phone ? { width: 412, height: 915 } : { width: 1440, height: 900 }, isMobile: phone, hasTouch: phone, serviceWorkers: 'block', ...(phone ? { userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' } : {}) });
   await context.routeWebSocket('**/*', w => w.close());
-  await context.addInitScript(({ shell, on, skin }) => {
+  await context.addInitScript(({ shell, skin }) => {
     if (window !== top) return;
     for (const [k, v] of Object.entries({ 'wos.shell': shell, 'wux.shell': shell, 'wos.desktop-view.v1': 'classic', 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.welcome.v1': 'done', 'wos.skin': skin,
-      'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix: on ? { 'wizard/reply-send-some': true } : {} }) })) if (localStorage.getItem(k) === null || k === 'wos.skin-tweaks.v1') localStorage.setItem(k, v);
+      'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix: {} }) })) if (localStorage.getItem(k) === null || k === 'wos.skin-tweaks.v1') localStorage.setItem(k, v);
     // When the tap happened and when its run left, in the page's own clock (issue 2149: tap-to-send time).
     window.__rbT = { taps: [], runs: [] };
     addEventListener('click', e => { if (e.target?.closest?.('.ch-rb [data-rb]')) __rbT.taps.push(performance.now()); }, true);
     window.__rbT.saves = [];
     let ob; Object.defineProperty(window, 'WosOutbox', { configurable: true, get: () => ob, set(v) { ob = v; const e0 = v?.enqueue; if (typeof e0 === 'function') v.enqueue = function (o) { if (/\[WIZARD_TAPS_V1\]/.test(String(o?.text || ''))) __rbT.saves.push(performance.now()); return e0.apply(this, arguments); }; } });
     const f0 = window.fetch; window.fetch = function (u, o) { if (/\/v1\/runs(\?|\/[^/]+\/steer|$)/.test(String(u?.url || u)) && String(o?.method || '').toUpperCase() === 'POST') __rbT.runs.push(performance.now()); return f0.apply(this, arguments); };
-  }, { shell, on: SWITCH === 'on', skin: SKIN });
+  }, { shell, skin: SKIN });
   await context.route('**/*', async r => {
     const q = r.request(), u = new URL(q.url()), method = q.method(), p = u.pathname;
     if (u.origin !== origin) { entry.refused.push({ method, url: q.url(), reason: 'external' }); return r.abort(); }
@@ -122,20 +122,18 @@ const reload = async (page, phone, sid) => {
 };
 
 const sendSome = page => page.locator('.ch-thread [data-rb-send]').filter({ visible: true });
-const tweaksOn = page => page.evaluate(() => (document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/reply-send-some'));
 
 (async () => {
   const browser = await chromium.launch();
   try {
     for (const shell of SHELLS) {
-      const phone = shell === 'phone', stem = `${shell}-switch-${SWITCH}${EXPECT === 'broken' ? '-main' : ''}`;
+      const phone = shell === 'phone', stem = `${shell}-${STAGE}`;
       const entry = { stem, errors: [], refused: [] }; report.cases.push(entry);
       const box = makeBox();
       let ctx;
       try {
         ctx = await boot(browser, box, shell, entry);
         const { page } = ctx;
-        entry.switchOn = await tweaksOn(page);
         await openThread(page, phone, 'qa-three');
         await groupBtn(page, 'Desk layout', 'Grid').click();
         assert.equal((await picks(page))['Desk layout'], '✓ Grid*|List', 'the tap selects on its frame');
@@ -145,10 +143,9 @@ const tweaksOn = page => page.evaluate(() => (document.documentElement.dataset.t
         entry.note = await page.locator('.ch-thread .ch-rb-wait').filter({ visible: true }).allInnerTexts();
         await groupBtn(page, 'Dark map', 'Yes').scrollIntoViewIfNeeded();
         await page.screenshot({ path: path.join(out, stem + '-one-of-three.png') });
-        if (EXPECT === 'broken' || SWITCH === 'off') {
+        if (STAGE === 'baseline') {
           assert.equal(entry.buttons.length, 0, 'no Send N of M button: ' + JSON.stringify(entry.buttons));
-          if (EXPECT === 'broken') { entry.pass = true; continue; }
-          // Switch off: issue 2334's form, unchanged: the other two picks send ONE message with all three taps.
+          // Issue 2334's form, unchanged: the other two picks send ONE message with all three taps.
           await groupBtn(page, 'Morning digest', 'Keep it').click(); await nap(800);
           assert.equal(box.runs.length, 0, 'two of three send nothing');
           await groupBtn(page, 'Dark map', 'No').click();
@@ -157,7 +154,6 @@ const tweaksOn = page => page.evaluate(() => (document.documentElement.dataset.t
           assert.equal(entry.errors.length, 0, 'browser errors: ' + entry.errors.join('; '));
           entry.pass = true; continue;
         }
-        assert.ok(entry.switchOn, 'the switch is on');
         assert.deepEqual(entry.buttons, ['Send 1 of 3']);
         // The button sits under the reply's last row.
         entry.placed = await page.evaluate(() => { const b = [...document.querySelectorAll('.ch-thread [data-rb-send]')].find(n => n.getClientRects().length), rows = [...b.closest('.msg').querySelectorAll('.ch-rb')];
@@ -207,10 +203,10 @@ const tweaksOn = page => page.evaluate(() => (document.documentElement.dataset.t
         assert.equal(entry.refused.filter(x => x.reason === 'unexpected-write').length, 0, 'no unexpected writes: ' + JSON.stringify(entry.refused));
         entry.pass = true;
       } catch (e) { entry.failure = e.stack; const pages = ctx?.context.pages() || []; if (pages[0]) await pages[0].screenshot({ path: path.join(out, stem + '-failure.png') }).catch(() => {}); }
-      finally { entry.runs = box.runs.map(r => r.body.input ?? r.body.text); fs.writeFileSync(path.join(out, `report-${SWITCH}-${EXPECT}.json`), JSON.stringify(report, null, 2)); await ctx?.context.close(); }
+      finally { entry.runs = box.runs.map(r => r.body.input ?? r.body.text); fs.writeFileSync(path.join(out, `report-${STAGE}.json`), JSON.stringify(report, null, 2)); await ctx?.context.close(); }
     }
   } finally { await browser.close(); }
   const failed = report.cases.filter(c => !c.pass);
-  console.log(JSON.stringify({ expect: EXPECT, switch: SWITCH, cases: report.cases.length, passed: report.cases.length - failed.length, failed: failed.map(c => c.stem + ': ' + String(c.failure).split('\n').slice(0, 2).join(' | ')) }));
+  console.log(JSON.stringify({ stage: STAGE, cases: report.cases.length, passed: report.cases.length - failed.length, failed: failed.map(c => c.stem + ': ' + String(c.failure).split('\n').slice(0, 2).join(' | ')) }));
   if (failed.length) process.exitCode = 1;
 })().catch(e => { console.error(e); process.exitCode = 1; });

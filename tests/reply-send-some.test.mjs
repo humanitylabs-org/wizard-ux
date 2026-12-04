@@ -1,7 +1,7 @@
-// Send N of M under a reply's buttons (wizard-ux issue 2413, switch wizard/reply-send-some, off). With the switch on, a
-// reply with several button groups and some picks waiting shows "Send N of M" right under its last row; tapping it
+// Send N of M under a reply's buttons (wizard-ux issue 2413, on for everyone; switch wizard/reply-send-some removed).
+// A reply with several button groups and some picks waiting shows "Send N of M" right under its last row; tapping it
 // sends the picks so far as ONE owner message (Tapped lines + one [WIZARD_TAPS_V1] line), the open groups stay open,
-// and a later answer there goes at once as its own message. Switch off: issue 2334's form, unchanged.
+// and a later answer there goes at once as its own message.
 // Runs the real chat-kit.js and action-cards.js.
 import { modelContext } from './fixtures/chats-list-model.mjs';
 import { test } from 'node:test';
@@ -15,11 +15,10 @@ const GROUP = (group, ...labels) => `[WIZARD_BUTTONS_V1]${JSON.stringify({ group
 const REPLY = `Three things.\n${GROUP('Desk', 'Grid', 'List')}\nMiddle words.\n${GROUP('Digest', 'Keep', 'Off')}\n${GROUP('Map', 'Yes', 'No')}\nThat's all.`;
 const rows = content => [{ role: 'user', timestamp: 1, content: 'What is up?' }, { id: 41, role: 'assistant', timestamp: 2, content }];
 const md = s => `<p>${s.replace(/\n+/g, ' ')}</p>`;
-const SWITCH = 'wizard/reply-send-some';
 const storage = (m = new Map()) => ({ getItem: k => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k), _m: m });
 
-function world(tweaks, localStorage = storage()) {
-  const docEl = { dataset: { tweaks } };
+function world(localStorage = storage()) {
+  const docEl = { dataset: {} };
   const ctx = { URL, Intl, Date, JSON, Promise, Map, Set, navigator: {}, setTimeout, clearTimeout, CSS: { escape: s => String(s) },
     location: { origin: 'https://box.example', href: 'https://box.example/wizard-os-home/' },
     document: { documentElement: docEl, activeElement: null, visibilityState: 'visible', addEventListener() {}, querySelector() { return null; }, querySelectorAll: () => [] },
@@ -45,8 +44,8 @@ function onScreen(msg, groups) {
 const tapsOf = (KIT, s) => JSON.parse(JSON.stringify(KIT.tapsOf(s).taps)).map(t => `${t.group}=${t.button}`);
 const draw = (A, sid) => { const [tn] = A.KIT.parseRows(rows(REPLY)); return A.AC.replyHtml(tn.a.btext, tn.a.buttons, md, A.AC.replyPicks([tn], sid)); };
 
-test('switch on: three groups, one pick shows "Send 1 of 3" right under the last row; tapping it sends ONE message with that tap', async () => {
-  const A = world(SWITCH), sent = [], painted = [];
+test('three groups, one pick shows "Send 1 of 3" right under the last row; tapping it sends ONE message with that tap', async () => {
+  const A = world(), sent = [], painted = [];
   const ctx = { sid: 's1', send: async text => { sent.push(text); return { id: 'ob' }; }, repaint: () => painted.push(1) };
   assert.doesNotMatch(draw(A, 's1'), /data-rb-send/, 'nothing picked: no button');
   const tap = onScreen('41', ['Desk', 'Digest', 'Map']);
@@ -75,8 +74,8 @@ test('switch on: three groups, one pick shows "Send 1 of 3" right under the last
   assert.ok(painted.length >= 4);
 });
 
-test('switch on: skipped survives a reload; a later answer with two groups still open sends at once; other replies keep waiting', () => {
-  const store = storage(), A = world(SWITCH, store), sent = [];
+test('skipped survives a reload; a later answer with two groups still open sends at once; other replies keep waiting', () => {
+  const store = storage(), A = world(store), sent = [];
   const ctx = { sid: 's2', send: async text => { sent.push(text); return { id: 'ob' }; } };
   const tap = onScreen('41', ['Desk', 'Digest', 'Map']), other = onScreen('77', ['A', 'B']);
   A.AC.replyTap(other('A', 'x', 'X'), ctx); // another reply in the same thread, waiting for B
@@ -84,7 +83,7 @@ test('switch on: skipped survives a reload; a later answer with two groups still
   A.AC.replyTap(tap.send(), ctx);
   assert.equal(sent.length, 1);
   assert.deepEqual(tapsOf(A.KIT, sent[0]), ['Desk=list'], 'only this reply\'s picks go');
-  const B = world(SWITCH, store); // reload on the same device
+  const B = world(store); // reload on the same device
   assert.equal(B.AC.replyTake('s2')?.taps.length, 1, 'the other reply\'s pick still waits');
   const again = onScreen('41', ['Desk', 'Digest', 'Map']); again.picked('Desk');
   B.AC.replyTap(again('Digest', 'keep', 'Keep'), ctx);
@@ -92,36 +91,16 @@ test('switch on: skipped survives a reload; a later answer with two groups still
   assert.deepEqual(tapsOf(B.KIT, sent[1]), ['Digest=keep']);
 });
 
-test('switch off: no button, and the reply keeps waiting for every group (issue 2334 unchanged)', () => {
-  const A = world(''), sent = [];
-  const ctx = { sid: 's3', send: async text => { sent.push(text); return { id: 'ob' }; } };
-  const tap = onScreen('41', ['Desk', 'Digest', 'Map']);
-  A.AC.replyTap(tap('Desk', 'grid', 'Grid'), ctx);
-  const html = draw(A, 's3');
-  assert.doesNotMatch(html, /data-rb-send|ch-rb-send|Send 1 of 3/);
-  assert.match(html, /1 of 3 answered · sends when all are answered, or with your next message/);
-  assert.equal(A.AC.replyTap(tap.send(), ctx), true, 'a stale button from before the switch went off');
-  assert.equal(sent.length, 0, 'sends nothing with the switch off');
-  A.AC.replyTap(tap('Digest', 'off', 'Off'), ctx);
-  assert.equal(sent.length, 0);
-  A.AC.replyTap(tap('Map', 'yes', 'Yes'), ctx);
-  assert.equal(sent.length, 1);
-  assert.deepEqual(tapsOf(A.KIT, sent[0]), ['Desk=grid', 'Digest=off', 'Map=yes']);
-});
-
-test('switch on: a one-group reply never shows the button; the switch is listed, linked and off by default', () => {
-  const A = world(SWITCH), sent = [];
+test('a one-group reply never shows the button', () => {
+  const A = world(), sent = [];
   const [tn] = A.KIT.parseRows(rows(`One.\n${GROUP('Ship', 'Go')}`));
   A.AC.replyTap(onScreen(tn.a.buttons[0].msg, ['Ship'])('Ship', 'go', 'Go'), { sid: 's4', send: async t => (sent.push(t), {}) });
   assert.equal(sent.length, 1);
   assert.doesNotMatch(A.AC.replyHtml(tn.a.btext, tn.a.buttons, md, A.AC.replyPicks([tn], 's4')), /data-rb-send/);
-  const m = JSON.parse(read('web/tweaks/wizard/reply-send-some/manifest.json')), cat = JSON.parse(read('web/tweaks/catalog.json'));
-  assert.equal(m.id, SWITCH); assert.deepEqual(m.issues, ['humanitylabs-org/wizard-ux#2413']);
-  assert.ok(cat.tweaks.includes(SWITCH)); assert.ok(!cat.defaults.includes(SWITCH));
 });
 
-test('switch on: the last open group of a skipped reply sends only that reply, never another reply\'s waiting pick', () => {
-  const A = world(SWITCH), sent = [];
+test('the last open group of a skipped reply sends only that reply, never another reply\'s waiting pick', () => {
+  const A = world(), sent = [];
   const ctx = { sid: 's5', send: async text => { sent.push(text); return { id: 'ob' }; } };
   const tap = onScreen('41', ['Desk', 'Digest']), other = onScreen('77', ['A', 'B']);
   A.AC.replyTap(other('A', 'x', 'X'), ctx);
@@ -150,7 +129,7 @@ function listNormalizer() {
 test('parity: main and routed threads (host-profile, container, restricted) get the same Send N of M, message, open groups and preview', () => {
   const normalize = listNormalizer(), buttons = new Set(), msgs = new Set(), opened = new Set(), previews = new Set();
   for (const [kind, [sid, agent]] of Object.entries(ROUTES)) {
-    const A = world(SWITCH), sent = [];
+    const A = world(), sent = [];
     const ctx = { sid, send: async t => { sent.push(t); return {}; } };
     const [tn] = A.KIT.parseRows(rows(REPLY).map(r => ({ ...r, session_id: sid, ...(agent ? { agent } : {}) })));
     const tap = onScreen('41', ['Desk', 'Digest', 'Map']);
