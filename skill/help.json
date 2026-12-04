@@ -442,6 +442,10 @@
       "help": "Desktop: Chats left, Messenger right.",
       "where": "Settings › Appearance › Shell view › Chats + Messenger"
     },
+    "wizard/status-marks": {
+      "help": "One clear mark per chat row.",
+      "where": "Settings › Try new features › Clear status marks in Chats"
+    },
     "wizard/working-in-sent": {
       "help": "A working chat waits in Sent, not Inbox.",
       "where": "Settings › Try new features › Working chats wait in Sent"
