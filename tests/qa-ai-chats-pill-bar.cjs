@@ -90,7 +90,7 @@ const fail = [], ok = (c, m, d) => { if (!c) fail.push(m); console.log((c ? 'ok 
     const shot = async n => { if (OUT) { await nap(300); await page.screenshot({ path: path.join(OUT, `${MODE}-${desk ? 1440 : W}-${SKIN}${process.env.ALSO ? '-also' : ''}-${n}.png`) }); } };
     if (desk) {
       // The desktop's AI apps view (James, 1 Dec 2026, the issue's scope addition): the chats pane at 384 px with Inbox ·
-      // Sent · Archived and the sidebar's + on one row at its foot, the cog in the pane header, no ▾ dropdown.
+      // Sent · Archived and the sidebar's + on one row at its foot, no cog in the pane header (issue 2359), no ▾ dropdown.
       await page.goto(origin + prefix + 'desktop.html');
       await page.waitForFunction(() => window.WosExperience?.state.tweaks.length && !window.WosExperience.state.busy && window.__wux, null, { timeout: 30000 });
       await page.evaluate(() => window.__wux.openChatsList()); await nap(2500);
@@ -123,7 +123,7 @@ const fail = [], ok = (c, m, d) => { if (!c) fail.push(m); console.log((c ? 'ok 
         const m = /^rgba?\(([^)]+)\)$/.exec(A.bg), alpha = m ? (m[1].split(',')[3] === undefined ? 1 : +m[1].split(',')[3]) : 0;
         ok(alpha === 1, 'bar background alpha 1', A.bg);
         ok(/gradient/.test(A.fade), 'the list fades behind the bar', A.fade);
-        ok(/aad-sh/.test(A.cogIn) && A.cogSeen && A.footH <= 50, 'the cog is in the pane header; the foot strip is gone (only the +)', { cogIn: A.cogIn, footH: A.footH });
+        ok(!A.cogSeen && A.footH <= 50, 'no cog in the pane (Settings is in the box name\'s menu, wizard-ux issue 2359); the foot strip is gone (only the +)', { cogIn: A.cogIn, footH: A.footH });
         ok(A.pick && /^Inbox/.test(A.title), 'the title names Inbox and keeps its ▾ (the desktop\'s way to a tag)', A.title);
         ok(!A.secs.includes('Working') && !A.ids.includes('t-run'), 'Inbox has no Working section (it is in Sent)', A.secs);
         const clip = A.bar ? { x: A.bar.l + A.bar.h / 2, y: A.bar.t + 1, width: A.bar.w - A.bar.h, height: A.bar.h - 2 } : null;

@@ -120,7 +120,7 @@ test('desktop: a sidebar (open apps, All apps, the Archive / Working / Ready sec
   assert.equal(w.html.dataset.aadSide, 'open', 'open from 680 px up');
   assert.ok(w.html.attrs['data-settings-over'] === '', 'Settings opens over the page (a centred panel), never beside the chat');
   // the sidebar: wordmark · 🔍 · ◫; Apps grid (badged first, All apps last); the sections (round 5: Ready open)
-  assert.deepEqual(w.q('.aad-sh').children.filter(c => !c.hidden).map(c => c.className.split(' ').pop()), ['aad-ws', 'aad-find', 'aad-set', 'aad-tog'], 'round 7: the workspace switcher in place of the name; round 16: no ⌂ (Home = ✕, Esc, ⌥`); the cog in the header (wizard-ux issue 2235)');
+  assert.deepEqual(w.q('.aad-sh').children.filter(c => !c.hidden).map(c => c.className.split(' ').pop()), ['aad-ws', 'aad-find', 'aad-tog', 'aad-shmore'], 'round 7: the workspace switcher in place of the name; round 16: no ⌂ (Home = ✕, Esc, ⌥`); the fuel ring by the name and no cog (wizard-ux issue 2359; the ⋯ shows only when the row must fold)');
   assert.equal(w.q('.aad-homeb'), null, 'round 16: the left sidebar is the chats only'); assert.equal(w.q('.aad-pins'), null, 'round 16: no pinned row on the left');
   assert.equal(w.q('.aad-sh .aad-wsn').textContent, 'Miguel');
   assert.equal(w.q('.aad-sh .aad-wsd'), null, 'round 8: the name is text only (and a small chevron), no disc');
@@ -144,9 +144,9 @@ test('desktop: a sidebar (open apps, All apps, the Archive / Working / Ready sec
   assert.equal(w.q('.aad-tog .aad-count'), null, 'round 18 item 4a: no Ready count on ◫ any more');
   // (wizard-ux issue 2235, the AI chats pill bar: the cog and the fuel gauge sit in the header, the foot keeps only the +)
   assert.deepEqual(w.q('.aad-foot').children.map(b => [b.className, b.getAttribute('aria-label'), b.textContent]), [['aad-new', 'New chat', '']], 'the foot: the + alone');
-  assert.ok(w.q('.aad-sh .aad-set') && w.q('.aad-sh .aad-fuel'), 'the cog and the fuel gauge in the header');
+  assert.ok(!w.q('.aad-sh .aad-set') && w.q('.aad-sh .aad-fuel'), 'the fuel gauge in the header, the cog gone from it (wizard-ux issue 2359: Settings is in the name\'s menu)');
   w.q('.aad-new').dispatchEvent(new FakePointerEvent('click')); assert.equal(w.st.newChats, 1);
-  w.q('.aad-set').dispatchEvent(new FakePointerEvent('click')); assert.deepEqual(w.st.settings, ['']);
+  w.q('.aad-ws').dispatchEvent(new FakePointerEvent('click')); w.q('.aad-wset').dispatchEvent(new FakePointerEvent('click')); assert.deepEqual(w.st.settings, [''], 'Settings from the name\'s menu');
   assert.equal(w.html.dataset.vcSheet, undefined, 'New chat closed the picker'); w.q('.aad-vall').dispatchEvent(new FakePointerEvent('click'));
   w.q('.vc-pick .vc-app[data-app="movies"]').dispatchEvent(new FakePointerEvent('click')); assert.equal(w.st.opened.at(-1), 'movies', 'a pick opens it');
   assert.equal(w.html.dataset.vcSheet, undefined, 'a pick closes the picker');
@@ -851,7 +851,7 @@ test('round 5 + 7 desktop: no home button in the top row (round 7), the switcher
   assert.equal(w.qa('.aad-home').length, 0, 'round 7: the top row has no home button (Home = its tab, +, ⌥1)');
   assert.equal(w.qa('.aad-tname, .aad-viewall').length, 0, 'the name in the top row and View all are gone');
   assert.deepEqual(w.q('.aad-top').children.map(e => e.className), ['aad-ctop', 'aad-ptop'], 'round 15: no tab strip; the docked chat\'s title and the app panel\'s header');
-  assert.deepEqual(w.q('.aad-sh').children.map(e => e.className.split(' ').at(-1)), ['aad-ws', 'aad-find', 'aad-search', 'aad-cancel', 'aad-fuel', 'aad-set', 'aad-tog'], 'round 7: the switcher is the sidebar header; round 16: no ⌂; the gauge and the cog in it (wizard-ux issue 2235)');
+  assert.deepEqual(w.q('.aad-sh').children.map(e => e.className.split(' ').at(-1)), ['aad-ws', 'aad-fuel', 'aad-find', 'aad-search', 'aad-cancel', 'aad-tog', 'aad-shmore'], 'round 7: the switcher is the sidebar header; round 16: no ⌂; the gauge in it (wizard-ux issue 2235), as a ring by the name, no cog, and ⋯ for the icons that must fold (issue 2359)');
   assert.match(w.q('.aad-orbbtn').getAttribute('aria-label'), /drag up for a new chat to type in/);
   const css = read('web/layouts/ai-apps/desktop.css'), js = noComments(read('web/layouts/ai-apps/desktop.js'));
   assert.ok(!/\.aad-home\b|\btHome\b/.test(css + js) && !/aad-tname|aad-viewall/.test(css), 'and no styles or code left for them');
@@ -1150,6 +1150,13 @@ test('the Settings cog carries the System count (WosBell.attention through api.d
       assert.equal(c.getAttribute('aria-label'), 'Settings, 3 new from Wizard');
     }
     assert.equal(typeof watch, 'function', shell + ': it follows changes');
+    if (shell === 'desktop') {
+      // (wizard-ux issue 2359: the cog left the header row; the name's menu carries Settings and its count, in both menus)
+      w.q('.aad-ws').dispatchEvent(new FakePointerEvent('click'));
+      assert.equal(w.q('.aad-wset .aad-wsetn')?.textContent, '3', 'desktop: the count on Settings in the name\'s menu');
+      w.q('.aad-ws').dispatchEvent(new FakePointerEvent('click'));
+      assert.deepEqual(w.q('.aad-ws').wizMenuMore().map(m => [m.label, m.hint, m.count]), [['Settings', '⌥S', '3']], 'desktop: and in the Wizards switcher');
+    }
     watch(null);
     for (const c of cogs) { const n = c.querySelector('.' + (shell === 'phone' ? 'aa' : 'aad') + '-setn'); assert.ok(n.hidden && n.textContent === '', shell + ': none, no number'); assert.equal(c.getAttribute('aria-label'), 'Settings'); }
     if (typeof off === 'function') off();
@@ -2376,7 +2383,7 @@ test('round 21: hold-⌥ chips per state: a keycap on each visible target, 1–9
   assert.equal(guides.length, 1); assert.deepEqual(guides[0][1], { only: true }, 'only the view\'s chips');
   const raw = () => guides[0][0](), chips = () => raw().map(c => `${c.key}@${String(c.el.className || '').split(' ').filter(x => x !== 'aad-ib' && x !== 'aad-ico')[0]}`);
   const open = chips();
-  for (const want of ['Space@aad-orbbtn', 'H@aad-wsn', 'O@aad-wsc', 'L@aad-tog', 'K@aad-find', 'N@aad-new', 'S@aad-set', 'A@aad-vti', 'T@aad-tidy-i']) assert.ok(open.includes(want), `open: ${want} in ${open}`);
+  for (const want of ['Space@aad-orbbtn', 'H@aad-wsn', 'O@aad-wsc', 'L@aad-tog', 'K@aad-find', 'N@aad-new', 'S@aad-ws', 'A@aad-vti', 'T@aad-tidy-i']) assert.ok(open.includes(want), `open: ${want} in ${open}`);
   const marked = raw().filter(c => c.el.dataset?.chopen);
   assert.ok(marked.length >= 1 && marked.every(c => ['↓', '↑'].includes(c.key) && c.at === 'inside-l'), 'the ↓ / ↑ keycaps sit inside the shared list\'s rows (issue 1966)');
   assert.ok(!open.some(c => /@aad-(rtog|rnew|rfind|rset)/.test(c)), 'the rail\'s twins are not shown while the sidebar is open');

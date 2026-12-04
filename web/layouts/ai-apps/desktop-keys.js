@@ -131,7 +131,7 @@ export function keysPart({ aadVars, allOpenNow, anim, api, appKeyOf, applySizes,
     if (focusOn()) { put(hBack, 'H'); midH(); return out; }
     const open = root.dataset.aadSide === 'open';
     if (open) { put(wsName, 'H', 'below'); put(wsBtn.querySelector('.aad-wsc'), 'O', 'right'); }
-    put(open ? togBtn : rTog, swapped() ? 'R' : 'L'); put(open ? findBtn : rFind, 'K'); put(open ? newBtn : rNew, 'N'); put(open ? setBtn : rSet, 'S');
+    put(open ? togBtn : rTog, swapped() ? 'R' : 'L'); put(open ? findBtn : rFind, 'K'); put(open ? newBtn : rNew, 'N'); put(open ? wsBtn : rSet, 'S');   // (Settings is in the name's menu, issue 2359)
     const ids = readyIds(), cur = curChat(), nx = ids.length ? readyStep(ids, ids.includes(cur) ? cur : null, 1) : null, pv = ids.length > 2 && ids.includes(cur) ? readyStep(ids, cur, -1) : null;
     if (open) {
       // ↓ / ↑ on the very rows ⌥↓ / ⌥↑ open (the drawn Ready, in its order)

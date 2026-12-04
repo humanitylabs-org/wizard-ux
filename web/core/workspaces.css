@@ -22,6 +22,11 @@ html[data-shell="phone"] .wz-workspaces-control.in-chats { position:static; flex
 .wz-workspaces-check { width:16px; color:var(--wz-accent); }
 .wz-workspaces-heading { margin:8px 12px 4px; color:var(--wz-text-muted); font-size:var(--wz-text-sm); letter-spacing:.06em; }
 .wz-workspaces-add { border-top:1px solid var(--wz-border); border-radius:0; color:var(--wz-accent) !important; }
+/* An item the opening button adds (the desktop box name's Settings, wizard-ux issue 2359): plain text, its key on the right. */
+.wz-workspaces-more { color:var(--wz-text) !important; }
+.wz-workspaces-count { margin-left:auto; display:grid; place-items:center; min-width:18px; height:18px; padding:0 5px; box-sizing:border-box; border-radius:9px; color:color-mix(in srgb, black 88%, var(--amber, var(--wz-accent))); background:var(--amber, var(--wz-accent)); font:800 .625rem/1 var(--wz-font-ui); }
+.wz-workspaces-kbd { margin-left:auto; color:var(--wz-text-muted); font:500 .75rem/1 var(--wz-font-ui); }
+.wz-workspaces-count + .wz-workspaces-kbd { margin-left:8px; }
 .wz-workspaces-why { margin:8px 12px; color:var(--wz-text-secondary); }
 .wz-workspaces-panel.is-sheet { top:50%; left:50%; transform:translate(-50%,-50%); padding:24px; width:min(420px, calc(100vw - 24px)); max-height:calc(100dvh - 24px); }
 .wz-workspaces-panel h2 { font-size:var(--wz-text-heading); margin:0 0 12px; }
