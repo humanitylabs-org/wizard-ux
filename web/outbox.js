@@ -9,6 +9,9 @@
   const BACKOFF = [2000, 5000, 15000, 30000, 60000, 120000], AUTO_TRIES = BACKOFF.length;
   // Agent Service allows 180 seconds of STT; leave time for upload/response transit.
   const TRANSCRIBE_TIMEOUT_MS = 195000;
+  // Wizard refusing a take's transcription with the same named error this many tries in a row is a refusal, not a
+  // blip (wizard-ux issue 2435: 502 transcript_seam_unresolved re-uploaded 6 MB every minute or two for 35+ minutes).
+  const STT_REFUSED_TRIES = 3;
   const LATE_MESSAGE_MS = 6 * 60 * 60 * 1000;
   const COUNT_CAP = /^Too many attachments including the recording\b/;
   const countReadmits = new Set(); // re-admitted on this load; persisted before the first pump so it happens once
@@ -263,7 +266,7 @@
     }
     // Older builds exhausted durable retries. Revive only identifiable transport
     // failures with delivery authority; an ambiguous steer remains unconfirmed.
-    if (it.state === 'failed' && !transcriptionTimedOut(it) && !it.audioUnreadable && eligible(it, ['failed']) &&
+    if (it.state === 'failed' && !transcriptionTimedOut(it) && !it.audioUnreadable && !it.sttRefused && eligible(it, ['failed']) &&
         (/Couldn[’']t reach Wizard|Wizard was unavailable|Request timed out|HTTP (408|425|429)\b/.test(it.error || '') ||
          [408, 425, 429].includes(it.errorStatus) || it.errorStatus >= 500)) {
       it.state = 'waiting'; it.nextAt = 0;
@@ -385,7 +388,18 @@
   async function transcribe(it, serverCopy) {
     const audio = await readAudio(it, serverCopy);
     try { return (await bounded(signal => window.WizConfig.transcribe(audio, { prompt: window.WizConfig.voicePrompt(), signal }), TRANSCRIBE_TIMEOUT_MS)).text; }
-    catch (e) { throw new HttpError(e.status || 0, e.message); }
+    catch (e) { throw Object.assign(new HttpError(e.status || 0, e.message), { stt: true }); }
+  }
+  /* A 5xx whose body names an error came from Wizard itself (the gateway answers a restart with no body, which
+   * config.js shows as "HTTP 502"). The same named answer STT_REFUSED_TRIES times in a row, outside a known Agent
+   * Service restart, stops the take as Not sent. A blip in between (a drop, a bare gateway 502, a write-guard 429)
+   * neither counts nor resets; a different named answer starts the count again. */
+  function sttRefused(it, e) {
+    const named = !!e.stt && e.status >= 500 && !!e.message && !/^HTTP \d+$/.test(e.message);
+    if (!named || window.WizReach?.restart?.()) return false;
+    const key = `${e.status} ${e.message}`.slice(0, 200);
+    it.sttRefusals = it.sttRefusal === key ? (it.sttRefusals || 0) + 1 : 1; it.sttRefusal = key;
+    return it.sttRefusals >= STT_REFUSED_TRIES;
   }
   async function uploadAudio(it) {
     const ext = /wav/.test(it.audioType) ? 'wav' : /mp4|m4a/.test(it.audioType) ? 'm4a' : /ogg/.test(it.audioType) ? 'ogg' : /aac/.test(it.audioType) ? 'aac' : 'webm';
@@ -569,6 +583,7 @@
     halt(it);
     if (!it.text && it.audio) {
       const text = String(await transcribe(it) || '').trim(), typed = String(it.typed || '').trim();
+      delete it.sttRefusal; delete it.sttRefusals;
       halt(it);
       if (!text && !typed) { it.state = 'empty'; it.error = 'No speech in that recording · original recording kept'; await put(it); return; }
       it.text = [typed, text].filter(Boolean).join('\n\n').slice(0, 64000); await put(it);
@@ -757,7 +772,7 @@
     // A new attempt drops the previous attempt's timeout evidence: recovery must never read a stale 408 as this
     // attempt's timeout after a reload mid-retry. Other rejections (agent_files_disabled) stay readable to deliver().
     if (transcriptionTimedOut(it)) it.error = '';
-    it.state = 'sending'; it.errorStatus = 0; await put(it);
+    it.state = 'sending'; it.errorStatus = 0; delete it.sttRefused; await put(it);
     try { await deliver(it); }
     catch (e) {
       admitting.delete(it.id);
@@ -772,6 +787,10 @@
       if (transcriptionTimedOut(it, e)) { it.state = 'failed'; it.nextAt = 0; it.error = 'Transcription timed out · original recording kept. Retry when ready.'; }
       // The device lost this recording's bytes: no network retry can fix that, so stop and say so plainly.
       else if (e.localAudio) { it.state = 'failed'; it.nextAt = 0; it.audioUnreadable = true; }
+      // Wizard keeps refusing this take's words the same way: stop uploading it and say why; Retry is one more try.
+      else if (sttRefused(it, e)) {
+        Object.assign(it, { state: 'failed', nextAt: 0, sttRefused: true, error: `Couldn’t get its words (${String(e.message).slice(0, 80)}, ${it.sttRefusals} tries) · recording kept. Retry when ready.` });
+      }
       // During a known Agent Service restart (wizard-ux issue 1362) the outage lasts seconds: try again soon, with
       // the same Idempotency-Key (it.id), so the message lands once the service is back instead of minutes later.
       else if (transient(e)) { it.state = 'waiting'; const wait = BACKOFF[Math.min(it.attempts - 1, BACKOFF.length - 1)]; it.nextAt = now() + (window.WizReach?.restart?.() ? Math.min(3000, wait) : wait); }
@@ -1068,7 +1087,23 @@
     canRetry(it) { const x = typeof it === 'string' ? items.get(it) : it; return eligible(x, ['failed', 'waiting', 'empty', 'held']) && (x.state !== 'held' || x.lateHeld === true) && !lostAudio(x); },
     retry(id) { return queueRetry(items.get(id), ['failed', 'waiting', 'empty', 'held'], true); },
     lateLabel,
-    retryAll(agent) { let n = 0; for (const it of items.values()) if ((agent === undefined || (it.agent || '') === agent) && queueRetry(it, ['failed', 'waiting'])) n++; return n; },
+    // Issue 2436: one check for "Retry all would take this item", so a view offers Retry all only when it does something.
+    bulkRetry(it) { const x = typeof it === 'string' ? items.get(it) : it; return eligible(x, ['failed', 'waiting']) && !lostAudio(x) && !lateMessage(x); }, // a >6h-old one needs its own Retry (owner consent)
+    retryAll(agent) { let n = 0; for (const it of items.values()) if ((agent === undefined || (it.agent || '') === agent) && api.bulkRetry(it) && queueRetry(it, ['failed', 'waiting'])) n++; return n; },
+    // Why a listed item gets no Retry now, in plain words ('' when it can be retried, or held/unconfirmed say it themselves).
+    whyNoRetry(it) {
+      if (typeof it === 'string') it = items.get(it);
+      if (!it || api.canRetry(it) || ['held', 'unconfirmed', 'empty'].includes(it.state) || quarantine.has(it.id)) return '';
+      const soon = t => { const s = Math.max(1, Math.round((t - now()) / 1000)); return s < 60 ? `in ${s} s` : `in ${Math.round(s / 60)} min`; };
+      if (it.state === 'sending') return 'Already sending · awaiting receipt';
+      if (it.state === 'queued') return (it.nextAt || 0) > now() ? `In line to send · next try ${soon(it.nextAt)}` : 'In line to send · awaiting receipt';
+      if (it.cancelled || it.cancelRequested) return 'Stopping · not retried';
+      if (it.steerDispatch === 'started') return 'May already have reached the run · not retried';
+      if (lostAudio(it)) return 'Recording no longer readable on this device · not retried';
+      if (it.intent === 'command' && it.deliveryRequested !== true) return 'Command kept · not queued';
+      return 'Not retried from this device';
+    },
+    nextTry(it) { const t = it?.state === 'waiting' && (it.nextAt || 0) - now(); if (!(t > 0)) return ''; const s = Math.max(1, Math.round(t / 1000)); return s < 60 ? `next try in ${s} s` : `next try in ${Math.round(s / 60)} min`; },
     retryFeedback(n) { return n ? `Queued ${n === true || n === 1 ? 'retry' : n + ' retries'} · originals kept until confirmed` : 'Nothing eligible to retry · originals kept'; },
     unsent() { return [...items.values()].filter(it => !['dictation', 'capture'].includes(it.kind) && it.state !== 'sent').sort((a, b) => a.createdAt - b.createdAt); },
     // A held-orb take is a system command, never a chat message (James, 23 Oct 2026): it shows in no thread and in
