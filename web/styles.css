@@ -581,7 +581,7 @@ body {
 .orb-wrap { width: var(--orb); height: var(--orb); flex: 0 0 var(--orb); margin-top: 6px; }
 /* Voice labels touch the orb's top edge inside its dock, never float over chat.
  * Status is non-interactive; the general target appears only during a hold. */
-#device > :is(#voiceDestination, #generalVoice, #dictationStatus) { position: absolute; z-index: 150; bottom: calc(var(--safe-b) + var(--dock-h) - 18px); left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px); min-height: 0; height: 18px; padding: 0 6px; border: 1px solid var(--line-2); border-radius: 9px; background: var(--bg); color: var(--ink); font-size: 10px; line-height: 16px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+#device > :is(#voiceDestination, #generalVoice, #dictationStatus) { position: absolute; z-index: 150; bottom: calc(var(--safe-b) + var(--dock-h) - 18px); left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px); min-height: 0; height: 18px; padding: 0 6px; border: 1px solid var(--line-2); border-radius: 9px; background: var(--bg); color: var(--ink); font-size: .625rem; line-height: 16px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
 #device :is(#voiceDestination, #generalVoice)[hidden] { display: none !important; }
 #device > #generalVoice.hold-target { border-color: var(--violet); }
 #device > #generalVoice.selected { background: var(--violet); color: white; }
