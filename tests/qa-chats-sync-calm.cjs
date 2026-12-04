@@ -80,7 +80,7 @@ const report = { web, expect: broken ? 'broken' : 'fixed', moments: {} };
     async function watch(name, secs, until, repaint = false) {
       const seen = new Set(), t0 = Date.now(); let notUpAt = null;
       while (Date.now() - t0 < secs * 1000) {
-        if (repaint) await page.evaluate(() => __wos.renderChats()); // the owner opens or scrolls Chats: it is drawn again
+        if (repaint) await page.evaluate(() => WizLive.emit()); // anything on screen changes (a timer, another app): Chats is drawn again
         const t = await bar(); if (t) seen.add(t);
         if (/Not up to date/.test(t) && notUpAt === null) { notUpAt = Math.round((Date.now() - t0) / 1000); await page.screenshot({ path: path.join(out, name + '-notice.png') }); }
         if (until && await until(t)) break;
