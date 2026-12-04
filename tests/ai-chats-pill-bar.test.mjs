@@ -230,3 +230,18 @@ test('desktop: the chats pane defaults to 384 px; the owner\'s own width wins', 
   assert.equal(sizesWith({ on: true, width: 1150 }), 368, 'a narrow window still caps it (a third of the width)');
   assert.equal(sizesWith({ on: true, sized: { side: 220 } }), 320, 'never narrower than the bar needs (320)');
 });
+
+// wizard-ux issue 2349: a tag's list names the tag once; its title row carries back, the name and the ▾ (no "‹ Tag" row).
+test('a tag\'s title row leads with back and names the tag once; the list paint draws no second "‹ Tag" row for it', () => {
+  const f = part();
+  const html = f.p.switcher.feedTitle(f.W.main, { id: 'trip', name: 'Trip' }, true);
+  assert.match(html, /<h2 class="ch-tbar-t"><button[^>]*data-chchanback[^>]*aria-label="Back"/, 'back leads the title, inside it');
+  assert.match(html, /data-chswitch/, 'the ▾ stays');
+  assert.equal(html.match(/>Trip</g)?.length, 1, 'the name once');
+  assert.doesNotMatch(f.p.switcher.feedTitle(f.W.main, { id: 'trip', name: 'Trip' }), /data-chchanback/, 'without back asked: as before');
+  assert.doesNotMatch(f.p.switcher.feedTitle(f.W.main, { archivedFeed: true }, false), /data-chchanback/, 'Archived: as before');
+  const paint = readFileSync(new URL('../web/core/chats-listpaint.js', import.meta.url), 'utf8');
+  assert.match(paint, /const tagOne = tagList && !side && csw;/);
+  assert.match(paint, /switcher\.feedTitle\(w, feed, tagOne\)/);
+  assert.match(paint, /pillView !== 'archived' && !tagOne \? chanHead\(w, feed\)/, 'no chanHead row under a tag\'s title');
+});
