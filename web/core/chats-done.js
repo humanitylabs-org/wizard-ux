@@ -331,5 +331,5 @@ window.WizCore.chatsParts.done = function ({ attOf, ch, CH, CHAN_PREFS_KEY, chan
   }
   const chanArchived = id => !!chanPrefs().archived[id];
   function setChanPrefs(p) { try { localStorage.setItem(CHAN_PREFS_KEY, JSON.stringify(p)); } catch (_) {} }
-  return { canMarkDone, chanArchived, chanNeeds, chanPrefs, handledNow, jumpGo, jumpOpened, jumpPillsHtml, MARK_DONE_SVG, markDone, needsAsk, needsLand, needsShown, needsMark, needsReplied, paintFeedJump, paintJump, replyStd, setChanPrefs, bindLate: v => { if ('chanUser' in v) chanUser = v.chanUser; if ('PW' in v) PW = v.PW; if ('threadAct' in v) threadAct = v.threadAct; if ('sendChat' in v) sendChat = v.sendChat; } };
+  return { canMarkDone, chanArchived, chanNeeds, chanPrefs, handledNow, jumpGo, jumpBand, jumpOpened, jumpPillsHtml, MARK_DONE_SVG, markDone, needsAsk, needsLand, needsShown, needsMark, needsReplied, paintFeedJump, paintJump, replyStd, setChanPrefs, bindLate: v => { if ('chanUser' in v) chanUser = v.chanUser; if ('PW' in v) PW = v.PW; if ('threadAct' in v) threadAct = v.threadAct; if ('sendChat' in v) sendChat = v.sendChat; } };
 };

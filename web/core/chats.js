@@ -216,7 +216,7 @@ window.WizCore.chats = function createChats(H) {
   const chanExpanded = new Set(), chanMore = new Set();
   let chanArchOpen = false;
   /* Mark done and Needs you; core/chats-done.js. */
-  const { canMarkDone, chanArchived, chanNeeds, chanPrefs, handledNow, jumpGo, jumpOpened, jumpPillsHtml, MARK_DONE_SVG, markDone, needsAsk, needsLand, needsShown, needsMark, needsReplied, paintFeedJump, paintJump, replyStd, setChanPrefs, bindLate: doneLate } = window.WizCore.chatsParts.done({ attOf: (...a) => attOf(...a), ch, CH, CHAN_PREFS_KEY, chanSeenPaint, chanStore: (...a) => chanStore(...a), chanStorePrefs, elOf: (...a) => elOf(...a), esc, isWorking, LIVE, owner: (...a) => owner(...a), paintListsNow, renderThreadNow, rowOf: (...a) => rowOf(...a), scrollBox, threadOnScreen, threadViewportTop, toast, vib, W });
+  const { canMarkDone, chanArchived, chanNeeds, chanPrefs, handledNow, jumpBand, jumpGo, jumpOpened, jumpPillsHtml, MARK_DONE_SVG, markDone, needsAsk, needsLand, needsShown, needsMark, needsReplied, paintFeedJump, paintJump, replyStd, setChanPrefs, bindLate: doneLate } = window.WizCore.chatsParts.done({ attOf: (...a) => attOf(...a), ch, CH, CHAN_PREFS_KEY, chanSeenPaint, chanStore: (...a) => chanStore(...a), chanStorePrefs, elOf: (...a) => elOf(...a), esc, isWorking, LIVE, owner: (...a) => owner(...a), paintListsNow, renderThreadNow, rowOf: (...a) => rowOf(...a), scrollBox, threadOnScreen, threadViewportTop, toast, vib, W });
   /* Phase 2 (wizard-ux issue 1261; wizard-agent-service issue 440, docs/chats-channels.md): with the switch on and the
    * box's channel store answering (GET /wizard/v1/channels is 200; 404 while its WIZARD_CHANNEL_STORE is off or on an
    * older service), the channels, their sort, pins and archive are the box's, the same on every device (this also
@@ -777,7 +777,7 @@ window.WizCore.chats = function createChats(H) {
     const el = elOf(wid); if (el) delete el.dataset.draftFor;
   }
   // Models, Errors actions, composer mic, work receipts, reading position, Files (core/chat-power.js).
-  const PW = window.WosChatPower ? window.WosChatPower({ CH, ch, toast, H, md, KIT, MIC_SVG, WORKING_ST, isWorking, scrollBox, threadOnScreen, threadViewportTop, elOf, owner, vib, renderChats, renderThreadNow, renderThreadLive, openChat, refreshCompose, saveDraft, closeRowSheet, leaveAfterSend, takeComposer, continueInAgent, winAgent, chanOpen, paintJump, chanSpaceOf, spaceMember, chanOwnPost, chanBox: wid => (W[wid] && chanDraftKey(W[wid])) || '', chanModel: wid => chanModel(W[wid]), setChanModel }) : null;
+  const PW = window.WosChatPower ? window.WosChatPower({ CH, ch, toast, H, md, KIT, MIC_SVG, WORKING_ST, isWorking, scrollBox, threadOnScreen, threadViewportTop, elOf, owner, vib, renderChats, renderThreadNow, renderThreadLive, openChat, refreshCompose, saveDraft, closeRowSheet, leaveAfterSend, takeComposer, continueInAgent, winAgent, chanOpen, paintJump, chanSpaceOf, spaceMember, chanOwnPost, chanBox: wid => (W[wid] && chanDraftKey(W[wid])) || '', chanModel: wid => chanModel(W[wid]), setChanModel, jumpBand }) : null;
   listpaintLate({ PW });
   threadpaintLate({ PW });
   focusLate({ PW });

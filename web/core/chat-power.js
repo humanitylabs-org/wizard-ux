@@ -153,8 +153,17 @@ window.WosChatPower = function chatPower(A) {
     paintLatest(el, nb);
     return done;
   }
+  /* ↓ Latest shows only while the newest message starts below what he sees (James, 4 Dec 2026, issue 2444: "It only
+   * appears if I am reading an older post. So it stops at the start of the latest."). Once its first line is in the
+   * thread's visible band (A.jumpBand: under the header, above the message box, both scroll modes) or above it, it
+   * hides however far the end still is; a new message landing below starts off screen and shows it again. */
+  function latestStarted(nb) {
+    const band = A.jumpBand?.(nb), all = band ? nb.querySelectorAll('.msg.a, .msg.u') : [];
+    for (let i = all.length - 1; i >= 0; i--) { const r = all[i].getBoundingClientRect(); if (r.height) return r.top < band.bottom - 1; }
+    return false;
+  }
   function paintLatest(el, nb) {
-    const b = el.querySelector('[data-chlatest]'), hidden = bottomGap(nb) < 160;
+    const b = el.querySelector('[data-chlatest]'), hidden = bottomGap(nb) < 160 || latestStarted(nb);
     if (b && onScreen(nb) && b.hidden !== hidden) b.hidden = hidden;
     A.paintJump?.(el, nb); // the jump-to-Needs-you pills (wizard-ux issue 1359) follow every scroll and repaint
   }
