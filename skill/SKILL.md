@@ -212,7 +212,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Repair the agent's Wizard connection**: Failing app tools: `wizard link` restores the token.
 - **Reply buttons on the folded reply**: Quick replies under a folded reply.
 - **Send and go**: On desktop, sending opens a fresh chat.
-- **Send some answers**: Send 1 of 3 sends picks so far.
 - **Settings pages and Home cards**: Plain Settings pages; Home has pinned cards.
 - **Share feature counts**: Sends features tried, thumbs and a random box id.
 - **Short answer first**: One-line answer first; tap for all.
@@ -234,6 +233,7 @@ Switches that are ordinary settings or views, not tester switches:
 - **Open the holding app**: Update banner opens it. Where: Settings › Try new features › Open the holding app.
 
 No longer switches (owners and old chats may still name them):
+- **Send some answers**: on for all.
 - **Chat header**: on for all.
 - **Messenger in Recent**: on for all.
 - **Tag icons**: on for all.

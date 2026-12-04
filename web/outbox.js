@@ -1071,7 +1071,23 @@
     canRetry(it) { const x = typeof it === 'string' ? items.get(it) : it; return eligible(x, ['failed', 'waiting', 'empty', 'held']) && (x.state !== 'held' || x.lateHeld === true) && !lostAudio(x); },
     retry(id) { return queueRetry(items.get(id), ['failed', 'waiting', 'empty', 'held'], true); },
     lateLabel,
-    retryAll(agent) { let n = 0; for (const it of items.values()) if ((agent === undefined || (it.agent || '') === agent) && queueRetry(it, ['failed', 'waiting'])) n++; return n; },
+    // Issue 2436: one check for "Retry all would take this item", so a view offers Retry all only when it does something.
+    bulkRetry(it) { const x = typeof it === 'string' ? items.get(it) : it; return eligible(x, ['failed', 'waiting']) && !lostAudio(x) && !lateMessage(x); }, // a >6h-old one needs its own Retry (owner consent)
+    retryAll(agent) { let n = 0; for (const it of items.values()) if ((agent === undefined || (it.agent || '') === agent) && api.bulkRetry(it) && queueRetry(it, ['failed', 'waiting'])) n++; return n; },
+    // Why a listed item gets no Retry now, in plain words ('' when it can be retried, or held/unconfirmed say it themselves).
+    whyNoRetry(it) {
+      if (typeof it === 'string') it = items.get(it);
+      if (!it || api.canRetry(it) || ['held', 'unconfirmed', 'empty'].includes(it.state) || quarantine.has(it.id)) return '';
+      const soon = t => { const s = Math.max(1, Math.round((t - now()) / 1000)); return s < 60 ? `in ${s} s` : `in ${Math.round(s / 60)} min`; };
+      if (it.state === 'sending') return 'Already sending · awaiting receipt';
+      if (it.state === 'queued') return (it.nextAt || 0) > now() ? `In line to send · next try ${soon(it.nextAt)}` : 'In line to send · awaiting receipt';
+      if (it.cancelled || it.cancelRequested) return 'Stopping · not retried';
+      if (it.steerDispatch === 'started') return 'May already have reached the run · not retried';
+      if (lostAudio(it)) return 'Recording no longer readable on this device · not retried';
+      if (it.intent === 'command' && it.deliveryRequested !== true) return 'Command kept · not queued';
+      return 'Not retried from this device';
+    },
+    nextTry(it) { const t = it?.state === 'waiting' && (it.nextAt || 0) - now(); if (!(t > 0)) return ''; const s = Math.max(1, Math.round(t / 1000)); return s < 60 ? `next try in ${s} s` : `next try in ${Math.round(s / 60)} min`; },
     retryFeedback(n) { return n ? `Queued ${n === true || n === 1 ? 'retry' : n + ' retries'} · originals kept until confirmed` : 'Nothing eligible to retry · originals kept'; },
     unsent() { return [...items.values()].filter(it => !['dictation', 'capture'].includes(it.kind) && it.state !== 'sent').sort((a, b) => a.createdAt - b.createdAt); },
     // A held-orb take is a system command, never a chat message (James, 23 Oct 2026): it shows in no thread and in
