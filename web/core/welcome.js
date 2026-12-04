@@ -186,8 +186,20 @@
   const seenPending = () => { try { return localStorage.getItem(SEEN_PENDING) === '1'; } catch (e) { return false; } };
 
   const isInstalled = id => !!H.app(id)?.url;
+  /* Installed on the box but with no page at this address (wizard-ux#2361): the box lists it with url "" (the shell
+   * keeps those in WizCore.backendApps), e.g. a box with no Tailscale of its own opened through another machine's
+   * address (wizard-app-manager#1278). Installing it again can't help; say what is wrong and where to look. */
+  const listed = id => H.app(id) || (window.WizCore?.backendApps?.() || []).find(a => a?.id === id) || null;
+  const pageless = id => { const a = !isInstalled(id) && listed(id); return !!a && (a.status == null || a.status === 'running'); };
+  const LOOK = 'On the box, wam doctor says what is missing (usually that the box needs its own Tailscale).';
+  const noPage = id => Error(`${PROVIDERS.find(p => p.app === id)?.name || 'This app'} is installed, but its page can\u2019t open at this address yet. ${LOOK}`);
   // Not installed yet: install it the way the Store does (same endpoint, same release check), then sign in.
   async function install(id) {
+    // The list this device holds may be old: read the box's first, so an installed app is never installed again.
+    // Only a list read just now counts: a failed read keeps the device's cached list, which may hold a removed app.
+    const fresh = window.WizCore?.refreshApps?.(), read = fresh ? await fresh : false;
+    if (isInstalled(id)) return;
+    if (read === true && pageless(id)) throw noPage(id);
     const base = new URL('./', document.baseURI);
     const [installRelease, apps] = await Promise.all([
       import(new URL('store/store-install.js', base).href).then(m => m.installRelease, () => async (r) => { // shells before store-install.js
@@ -204,8 +216,11 @@
       (async () => {
         const out = [];
         for (let offset = 0, i = 0; offset != null && i < 10; i++) {
-          const r = await fetch(new URL(`store-data/wizard/v1/index/search?limit=100&offset=${offset}`, base), { credentials: 'same-origin', cache: 'no-store' });
-          if (!r.ok) throw Error('The App Store is unavailable.');
+          // 404: this address has no Store route (wizard-ux#2361); anything else is a passing outage.
+          const r = await fetch(new URL(`store-data/wizard/v1/index/search?limit=100&offset=${offset}`, base), { credentials: 'same-origin', cache: 'no-store' })
+            .catch(() => ({ ok: false, status: 0 }));
+          if (r.status === 404) throw Error(`The App Store can\u2019t be reached at this address. ${LOOK}`);
+          if (!r.ok) throw Error('The App Store is unavailable right now. Try again in a moment.');
           const j = await r.json(); out.push(...(j.apps || [])); offset = j.next_offset;
         }
         return out;
@@ -219,7 +234,7 @@
     if (!a) throw Error(all.length ? 'This app has two App Store listings right now. Install it from the Store, or pick another for now.' : 'This AI app is not in the App Store yet.');
     await installRelease({ ...a, operation: 'install' }, { base });
     for (let i = 0; i < 30 && !isInstalled(id); i++) { await window.WizCore?.refreshApps?.(); if (!isInstalled(id)) await new Promise(r => setTimeout(r, 2000)); }
-    if (!isInstalled(id)) throw Error('Installed. It is still starting; try again in a moment.');
+    if (!isInstalled(id)) throw pageless(id) ? noPage(id) : Error('Installed. It is still starting; try again in a moment.');
   }
   const signinUrl = u => { try { const x = new URL(u, location.href); x.searchParams.set('connect', '1'); return x.href; } catch (e) { return u; } };
   const agent = () => { try { return window.WizConfig?.agent?.() || 'Wizard'; } catch (e) { return 'Wizard'; } };

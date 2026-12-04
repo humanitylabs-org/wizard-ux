@@ -332,3 +332,35 @@ test('Welcome: a readiness reply for an earlier provider choice is ignored', asy
   assert.equal(title(d), 'Sign in to ChatGPT');
   assert.doesNotMatch(d.html(), /is connected/);
 });
+
+test('Welcome: an app installed with no page here is not installed again; a missing Store route says where to look (wizard-ux#2361)', async () => {
+  // The box lists Claude as running with url "" (no page at this address): the shell keeps it in WizCore.backendApps.
+  const box = fakeBox(), base = box.fetch; let store = 404;
+  box.fetch = (u, i) => String(u).includes('store-data') ? (box.calls.push('GET store-data'), Promise.resolve({ ok: store < 300, status: store, json: async () => ({ apps: [] }) })) : base(u, i);
+  const d = device(box, { apps: {} });
+  let refreshed = 0;
+  d.ctx.WizCore = { refreshApps: async () => { refreshed++; return true; }, backendApps: () => [{ id: 'wizard-claude', url: '', status: 'running' }] };
+  await d.boot();
+  d.press('provider', { app: 'wizard-claude' }); await d.advance(10);
+  assert.ok(refreshed >= 1, 'the box\'s app list is read first');
+  assert.ok(!box.calls.some(c => c.includes('store-data')), 'the Store is not asked to install it again');
+  assert.match(d.html(), /role="alert">Claude is installed, but its page can’t open at this address yet\. On the box, wam doctor says what is missing/);
+  assert.doesNotMatch(d.html(), /App Store is unavailable/);
+
+  // The box's list can't be read just now: the cached entry may be an app removed since, so the Store is asked.
+  d.ctx.WizCore.refreshApps = async () => false;
+  d.press('provider', { app: 'wizard-claude' }); await d.advance(10);
+  assert.ok(box.calls.some(c => c.includes('store-data')), 'a stale cached entry never blocks a reinstall');
+  d.ctx.WizCore.refreshApps = async () => true;
+
+  // Not installed, and this address has no Store route (404): the message says so and where to look.
+  d.ctx.WizCore.backendApps = () => [];
+  d.press('provider', { app: 'wizard-chatgpt' }); await d.advance(10);
+  assert.match(d.html(), /role="alert">The App Store can’t be reached at this address\. On the box, wam doctor says what is missing/);
+  // The Store down for a moment (503) or unreachable: try again.
+  store = 503; d.press('provider', { app: 'wizard-chatgpt' }); await d.advance(10);
+  assert.match(d.html(), /role="alert">The App Store is unavailable right now\. Try again in a moment\./);
+  box.fetch = (u, i) => String(u).includes('store-data') ? Promise.reject(new TypeError('Failed to fetch')) : base(u, i);
+  d.press('provider', { app: 'wizard-chatgpt' }); await d.advance(10);
+  assert.match(d.html(), /role="alert">The App Store is unavailable right now\. Try again in a moment\./);
+});
