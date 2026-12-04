@@ -126,6 +126,34 @@ test('the host: choices are box-wide prefs; the package marks the view on while 
   assert.match(withLiveParts(read('web/live.js')), /replySummary: \['wos\.chats\.replySummary\.v1'/, 'live.js caches the box-wide choice');
 });
 
+test('a tweak reload (any switch flip) never tells the box off and on again; switching the view off still does, once (wizard-os#1323)', async () => {
+  // Each flip in Try new features (or from the Tracker) reloads every tweak. The teardown used to PUT replySummary
+  // on:false and the re-run on:true: two ui-preferences writes per flip, and twelve flips a minute tripped the write guard.
+  const f = fixture({ shell: 'desktop' }), puts = [];
+  let box = { replySummary: { on: true, start: 'collapsed', length: 'sentences' } };
+  f.ctx.window.WizLive = { putPrefs: p => { puts.push(JSON.parse(JSON.stringify(p))); box = { ...box, ...p }; return Promise.resolve(true); } };
+  f.ctx.window.WosSettings = { register: () => () => {}, tweakOptions: () => () => {} };
+  const orig = f.ctx.fetch;
+  f.ctx.fetch = async (u, o) => String(u).includes('/wizard/v1/ui-preferences') ? { ok: true, json: async () => JSON.parse(JSON.stringify(box)) } : orig(u, o);
+  const load = ids => f.host.loadTweaks(ids, f.slots, { teamAuthors: ['miguel', 'wizard'] });
+  const settle = () => new Promise(r => setTimeout(r, 30));
+  await load(['miguel/reply-summary']); await settle();
+  assert.equal(puts.length, 0, 'the box already has the view on');
+  for (let i = 0; i < 12; i++) { await load(['miguel/reply-summary']); await settle(); }
+  assert.deepEqual(puts, [], 'twelve reloads: no ui-preferences write');
+  assert.equal(box.replySummary.on, true);
+  await load([]); await settle();
+  assert.deepEqual(puts, [{ replySummary: { on: false, start: 'collapsed', length: 'sentences' } }], 'switched off: the box hears off once');
+  await load(['miguel/reply-summary']); await settle();
+  assert.equal(puts.length, 2); assert.equal(puts[1].replySummary.on, true, 'switched on again: the box hears on once');
+  // A layout import still pending holds the panel too; that hold is not a tweak reload and must not swallow the off.
+  f.host._test.setImporter(() => new Promise(() => {}));
+  void f.host._test.loadLayout('ai-apps');
+  await load([]); await settle();
+  assert.equal(puts.length, 3); assert.equal(puts[2].replySummary.on, false, 'switched off while a layout loads: the box hears off once');
+  await f.clear();
+});
+
 test('Look lists a tweak\'s own options under its switch only while it is on; other rows are unchanged', () => {
   const settings = read('web/core/settings.js');
   assert.match(settings, /t\.on && tweakOpts\.has\(t\.id\) \? `<div class="tw-opts" data-tweak-opts=/);

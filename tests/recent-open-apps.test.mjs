@@ -60,11 +60,11 @@ test('every app that comes to the front goes to the top of Recent: a chat link, 
   const before = p.history(); p.go(0); p.go(1); assert.deepEqual(p.history(), before, 'Home and Chats change nothing');
 });
 
-test('Recent lists every open app, newest first, a pinned one too (with its × and no second pin); Messenger stays last', () => {
+test('Recent lists every open app, newest first, a pinned one too (with its × and no second pin); never Messenger while it shows in its slot', () => {
   const p = phone({ recent: ['maps'], favs: ['tasks'] });
   p.open('calendar'); p.open('tasks');
   const rows = p.recentRows();
-  assert.deepEqual(rows, ['x:tasks', 'x:calendar', 'x:maps', 'messenger'], 'open apps first by use, Messenger the last row without × (issue 2325)');
+  assert.deepEqual(rows, ['x:tasks', 'x:calendar', 'x:maps'], 'open apps first by use; Messenger is in its slot, so no row for it (issue 2463)');
   assert.deepEqual(p.rows().slice(0, 2), ['h:Pinned', 'tasks'], 'Tasks is under Pinned as well');
   const html = p.panel.querySelector('[data-apbody]').innerHTML;
   assert.match(html, /data-apx="tasks" aria-label="Close App tasks"/, 'an open app\'s × says Close');
@@ -75,14 +75,14 @@ test('Recent lists every open app, newest first, a pinned one too (with its × a
 test('× on an open app closes it (its window and desk are gone) and removes the row; opening it again lists it again', () => {
   const p = phone({ recent: [] });
   p.open('tasks'); p.go(0); p.open('calendar');
-  assert.deepEqual(p.recentRows(), ['x:calendar', 'x:tasks', 'messenger']);
+  assert.deepEqual(p.recentRows(), ['x:calendar', 'x:tasks']);
   p.click({ apx: 'tasks' });
   assert.ok(!p.openIds().includes('tasks'), 'Tasks is closed: no window of it on any desk, so Back can never land on it');
   assert.deepEqual(p.closed.map(c => c[1]), [true], 'the shell\'s own window close, once');
-  assert.deepEqual(p.rows().slice(p.rows().indexOf('h:Recent') + 1), ['x:calendar', 'messenger'], 'its row went with the same tap (the menu stays up)');
+  assert.deepEqual(p.rows().slice(p.rows().indexOf('h:Recent') + 1), ['x:calendar'], 'its row went with the same tap (the menu stays up)');
   assert.ok(p.A.isOpen());
   p.go(0); p.open('tasks');
-  assert.deepEqual(p.recentRows(), ['x:tasks', 'x:calendar', 'messenger'], 'opened again: on Recent, not hidden for good');
+  assert.deepEqual(p.recentRows(), ['x:tasks', 'x:calendar'], 'opened again: on Recent, not hidden for good');
   assert.ok(!p.hiddenNow().includes('tasks'));
 });
 
@@ -91,7 +91,7 @@ test('6 pinned and 6 taken off, then 4 other apps used: Recent shows those 4, ne
   const p = phone({ recent: [...hidden, ...pinned], favs: pinned, hidden });
   for (const id of ['u1', 'u2', 'u3', 'u4']) { p.go(0); p.open(id); }
   assert.ok(p.openIds().filter(id => id.startsWith('u')).length < 4, 'only the last two apps stay loaded (the others closed)');
-  assert.deepEqual(p.recentRows(), ['x:u4', 'x:u3', 'x:u2', 'x:u1', 'messenger']);
+  assert.deepEqual(p.recentRows(), ['x:u4', 'x:u3', 'x:u2', 'x:u1']);
   // Many more pinned and taken-off apps than the old 8: the history is long enough and filtered before it is cut.
   const q = phone({ recent: [...MORE.slice(0, 13), 'notes', 'music'], favs: MORE.slice(0, 7), hidden: MORE.slice(7, 13) });
   assert.deepEqual(q.recentRows().slice(0, 2), ['x:notes', 'x:music']);

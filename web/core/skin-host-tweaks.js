@@ -10,6 +10,9 @@
 window.WizCore = window.WizCore || {};
 window.WizCore.skinHostParts = window.WizCore.skinHostParts || {};
 window.WizCore.skinHostParts.tweaks = function ({ fault, guard, inboxThreads, interceptors, isDoc, layoutOf, loadTweaksNow, makeApi, overlays, panelSync, REPLY_LENGTHS, replySummary, safeTweakId, setLayout, skinHostVars, snoozeLast, summaryUsers, tweaks, tweakUrl }) {
+  // The reply summary went unused during a tweak reload (wizard-os#1323); tweakReloads counts only loadTweaks runs, not
+  // the layout's panel holds, so a deferred off is always sent when the last reload ends.
+  let summaryOffLater = false, tweakReloads = 0;
   const expected = new Set(), preCss = new Map();   // ids still loading; id -> <link> added ahead of the package
   function tweakCss(id) {
     if (!isDoc) return null;
@@ -66,7 +69,10 @@ window.WizCore.skinHostParts.tweaks = function ({ fault, guard, inboxThreads, in
       api.replies = Object.freeze({ lengths: REPLY_LENGTHS, summary: () => replySummary.get(),
         set(patch = {}) { if (!a.dead) replySummary.set({ ...(patch.start ? { start: patch.start } : {}), ...(patch.length ? { length: patch.length } : {}) }); },
         use() { if (a.dead || summaryUsers.has(a.id)) return; summaryUsers.add(a.id); void replySummary.on(true);
-          a.offs.add(() => { if (summaryUsers.delete(a.id) && !summaryUsers.size) void replySummary.on(false); }); } });
+          // A tweak reload disposes and re-runs every tweak: telling the box off and then on again on each one sent two
+          // ui-preferences writes per switch flip and tripped the write guard (wizard-os#1323). During a reload the off
+          // waits until it settles and goes out only if no tweak took the view up again (see loadTweaks).
+          a.offs.add(() => { if (summaryUsers.delete(a.id) && !summaryUsers.size) { if (tweakReloads > 0) summaryOffLater = true; else void replySummary.on(false); } }); } });
       // Borrow a built-in layout through the same host; disposal invalidates the handle.
       api.layout = Object.freeze({ foundation(id) {
         if (a.dead) return () => {};
@@ -338,8 +344,12 @@ window.WizCore.skinHostParts.tweaks = function ({ fault, guard, inboxThreads, in
    * must not drop for that blink (Miguel lost every running Orbs app to it): the panel turns off only once the load
    * has settled and no layout claims it again. */
   async function loadTweaks(...args) {
-    skinHostVars.panelHold++;
-    try { return await loadTweaksNow(...args); } finally { skinHostVars.panelHold--; panelSync(); }
+    skinHostVars.panelHold++; tweakReloads++;
+    try { return await loadTweaksNow(...args); } finally {
+      skinHostVars.panelHold--; tweakReloads--; panelSync();
+      // The reply summary's last user went away during the reload: the box hears off only if none came back.
+      if (summaryOffLater && !tweakReloads) { summaryOffLater = false; if (!summaryUsers.size) void replySummary.on(false); }
+    }
   }
   return { bounded, cssReady, expected, loadTweaks, paintTweaks, preCss, tweakApi, tweakCss };
 };

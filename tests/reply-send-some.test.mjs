@@ -153,3 +153,83 @@ test('parity: main and routed threads (host-profile, container, restricted) get 
   assert.equal(opened.size, 1, 'the same open groups for every runtime kind');
   assert.deepEqual([...previews], ['Tapped Grid · Desk']);
 });
+
+// wizard-ux issue 2455: the skipped mark is the route's own. A main thread and a routed thread can share one thread id
+// (live.js sessionFor) and a message id; Send N of M in one must never make a tap in the other go at once.
+test('Send N of M in a main thread never makes a routed thread with the same thread and message ids send at once', () => {
+  const store = storage(), A = world(store), mainSent = [], routedSent = [];
+  const main = { sid: 'shared', agent: '', send: async t => { mainSent.push(t); return {}; } };
+  const routed = { sid: 'shared', agent: 'qa-host-profile', send: async t => { routedSent.push(t); return {}; } };
+  const inMain = onScreen('41', ['Desk', 'Digest', 'Map']), inRouted = onScreen('41', ['Desk', 'Digest', 'Map']);
+  A.AC.replyTap(inMain('Desk', 'grid', 'Grid'), main);
+  A.AC.replyTap(inMain.send(), main);
+  assert.equal(mainSent.length, 1, 'Send 1 of 3 in main');
+  A.AC.replyTap(inRouted('Desk', 'list', 'List'), routed);
+  assert.equal(routedSent.length, 0, 'the routed reply still waits for its other groups');
+  A.AC.replyTap(inRouted('Digest', 'keep', 'Keep'), routed);
+  assert.equal(routedSent.length, 0, 'still waiting');
+  A.AC.replyTap(inRouted('Map', 'yes', 'Yes'), routed);
+  assert.equal(routedSent.length, 1, 'all answered: one message');
+  assert.deepEqual(tapsOf(A.KIT, routedSent[0]), ['Desk=list', 'Digest=keep', 'Map=yes']);
+  // The main thread's own mark still holds, also after a reload; the routed one's Send N of M marks only itself.
+  const B = world(store), again = onScreen('41', ['Desk', 'Digest', 'Map']); again.picked('Desk');
+  B.AC.replyTap(again('Digest', 'off', 'Off'), main);
+  assert.equal(mainSent.length, 2, 'main: the skipped reply\'s later answer goes at once');
+  const r2 = onScreen('41', ['Desk', 'Digest', 'Map']);
+  B.AC.replyTap(r2('Desk', 'grid', 'Grid'), { ...routed, sid: 'other' });
+  B.AC.replyTap(r2.send(), { ...routed, sid: 'other' });
+  const m2 = onScreen('41', ['Desk', 'Digest', 'Map']);
+  B.AC.replyTap(m2('Desk', 'grid', 'Grid'), { ...main, sid: 'other' });
+  assert.equal(mainSent.length, 2, 'a routed skip never leaks into main either');
+});
+
+// wizard-ux issue 2455, through the real core/chats-bind.js click handler (its other parts left out) and the real
+// live.js session/sessionFor/ownerOf: the mark follows the agent the window sends the reply's taps to.
+function liveRows(pinned) {
+  const live = read('web/live.js'), a = live.indexOf('    session(id) {'), b = live.indexOf('    chatUrl(id)');
+  assert.ok(a > 0 && b > a, 'live.js session/sessionFor/ownerOf found');
+  const ctx = vm.createContext({ DETAIL: new Map(), SPACE_ROWS: new Map(), otherAgent: x => !!x && x !== 'hermes' });
+  const L = vm.runInContext(`({ sessions: [], agentSessions: {}, chanStore: null,\n${live.slice(a, b)}\n })`, ctx);
+  L.sessions = [{ id: 'shared', title: 'Main' }]; L.agentSessions = { pi: [{ id: 'shared', title: 'Routed', agent: 'pi' }] };
+  L.agentOf = () => pinned; // live.js's id-only pin: '' until the routed list has loaded, then the routed agent
+  return L;
+}
+function bindClick(L, AC, sent) {
+  const ctx = { Date, Map, Set, JSON, Promise, setTimeout, clearTimeout, addEventListener() {},
+    document: { addEventListener() {}, hidden: false, querySelector: () => null, querySelectorAll: () => [] }, WosActionCards: AC };
+  ctx.window = ctx; vm.createContext(ctx); vm.runInContext(read('web/core/chats-bind.js'), ctx);
+  const W = { main: { id: 'main', thread: 'shared' }, routed: { id: 'routed', thread: 'shared', agent: 'pi' } };
+  const deps = { W, LIVE: L, H: { win: id => W[id] }, owner: id => id, winAgent: w => w?.agent || '', toast() {}, renderThreadNow() {},
+    sendChat: (id, text, how, x, o) => { sent.push({ id, agent: o.agent || '' }); return Promise.resolve({}); } };
+  const parts = ctx.WizCore.chatsParts.bind(new Proxy(deps, { has: () => true, get: (t, k) => t[k] }));
+  return (win, btn) => parts.click({ target: { closest: q => (q === '.ch-rb [data-rb], [data-rb-send]' ? btn : null) } }, win);
+}
+test('chats-bind: a main window and a routed window on one thread id keep their own Send N of M marks', () => {
+  for (const [first, second] of [['main', 'routed'], ['routed', 'main']]) {
+    const X = world(), sent = [], click = bindClick(liveRows(''), X.AC, sent);
+    const a = onScreen('41', ['Desk', 'Digest', 'Map']), b = onScreen('41', ['Desk', 'Digest', 'Map']);
+    assert.equal(click(first, a('Desk', 'grid', 'Grid')), true);
+    assert.equal(click(first, a.send()), true);
+    assert.deepEqual(sent.map(x => x.agent), [first === 'main' ? '' : 'pi'], `Send 1 of 3 in the ${first} window, to its own agent`);
+    assert.equal(click(second, b('Desk', 'list', 'List')), true);
+    assert.equal(sent.length, 1, `the ${second} window's reply still waits for its other groups`);
+    a.picked('Desk');
+    click(first, a('Digest', 'off', 'Off'));
+    assert.equal(sent.length, 2, `the ${first} window's own skipped reply still sends a later answer at once`);
+  }
+});
+test('chats-bind: once the shared id is pinned to the routed agent, a main window sending there shares that route\'s mark', () => {
+  // The desktop Inbox row: a main window whose taps go to the routed agent (agentOf) is in that route, so the mark
+  // set there is its own; never the main row's scope, which would make the routed reply's tap go at once.
+  const X = world(), sent = [], click = bindClick(liveRows('pi'), X.AC, sent);
+  const inRouted = onScreen('41', ['Desk', 'Digest', 'Map']), inInbox = onScreen('41', ['Desk', 'Digest', 'Map']);
+  click('routed', inRouted('Desk', 'grid', 'Grid')); click('routed', inRouted.send());
+  inInbox.picked('Desk');
+  click('main', inInbox('Digest', 'keep', 'Keep'));
+  assert.deepEqual(sent.map(x => x.agent), ['pi', 'pi'], 'the same route: its later answer goes at once, to pi');
+  const Y = world(), sent2 = [], click2 = bindClick(liveRows('pi'), Y.AC, sent2), m = onScreen('41', ['Desk', 'Digest', 'Map']);
+  click2('main', m('Desk', 'grid', 'Grid')); click2('main', m.send());
+  const r = onScreen('41', ['Desk', 'Digest', 'Map']); r.picked('Desk');
+  click2('routed', r('Digest', 'off', 'Off'));
+  assert.deepEqual(sent2.map(x => x.agent), ['pi', 'pi'], 'and the other way round');
+});

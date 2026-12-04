@@ -73,13 +73,14 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
     out.delete(CHATS_APP.id); return out;
   }
   // Recent's rows, newest first: every open app (a pinned one too, so it can be closed), then closed recent apps that are
-  // neither pinned nor taken off, up to four rows. `skip`: the Messenger slot's own app, which has its own last row (2325).
-  function apRecentRows(skip = '') {
+  // neither pinned nor taken off, up to four rows. `skip`: the Messenger slot's own app, which has its own last row (2325),
+  // and the app showing in the other bar slot (issue 2463).
+  function apRecentRows(...skip) {
     const open = apOpenIds(), hid = apHidden(), fav = new Set(apFavs()), ok = apOk(), list = apHistory();
     for (const id of open) if (!list.includes(id)) list.push(id); // open before this phone kept its history
     const out = [];
     for (const id of list) {
-      if (id === skip || id === 'app-store' || !apUsable(APP[id], ok)) continue;
+      if (skip.includes(id) || id === 'app-store' || !apUsable(APP[id], ok)) continue;
       if (open.has(id) || (!hid.has(id) && !fav.has(id) && out.length < AP_REC)) out.push(id);
     }
     return out;
@@ -251,9 +252,17 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
    * way (the slot's menu puts the default back). */
   // (never a row of its own in Recent, open or not: its last row, or Pinned when it is pinned)
   const apSlotHome = () => window.WizCore.phoneBar?.defaultSlot?.(APP, APPS, CHATS_APP.id) || '';
-  function apHomeApp(favs) {
+  function apHomeApp(favs, other = '') {
     const id = apSlotHome(), a = id && APP[id];
-    return a && apUsable(a) && apFits(a) && !favs.some(x => x && x.id === a.id) ? a : null;
+    return a && a.id !== other && apUsable(a) && apFits(a) && !favs.some(x => x && x.id === a.id) ? a : null;
+  }
+  /* The app showing in the other bar slot (wizard-ux issue 2463; James, 4 Dec 2026: "why would the user want to open
+   * messenger here when it is already open in another tab?"): the Apps menu leaves out the Messenger slot's app, the
+   * Messenger slot's menu the app in front in the Apps section; Recent never lists it (the Messenger row neither). The
+   * menu's own slot keeps its app, marked current. */
+  function apOtherSlot() {
+    const id = apHolds(apState.target === 'slot' ? 'apps' : 'slot'), a = id && APP[id];
+    return a && a.id !== apState.cur ? a.id : '';
   }
   /* The Messenger slot with no app for it (wizard-ux issue 2366: no Messenger and no messaging app installed; the tile
    * reads Messenger): its menu starts by offering Messenger, Get as in All apps' Available (the App Store's own
@@ -280,8 +289,8 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
       return `${apHead(`<button class="ap-ib ap-back" type="button" data-apback aria-label="Back">${AP_I.back}</button>Pin apps`, '<button class="ap-tb" type="button" data-apdone>Done</button>')}
         <div class="ap-list" role="list">${apAll().map(a => apRow(a, apStar(a))).join('')}</div>`;
     }
-    const favs = apFavs().map(id => APP[id]).filter(a => apState.edit || apFits(a)), home = apHomeApp(favs);
-    const rec = apRecentRows(apSlotHome()).map(id => APP[id]).filter(apFits);
+    const other = apOtherSlot(), favs = apFavs().map(id => APP[id]).filter(a => apState.edit || apFits(a)), home = apHomeApp(favs, other);
+    const rec = apRecentRows(apSlotHome(), other).map(id => APP[id]).filter(apFits);
     const editBtn = apState.edit ? '<button class="ap-tb" type="button" data-apdone>Done</button>'
       : `<button class="ap-tb" type="button" data-apedit aria-label="Edit pinned apps">${AP_I.pencil}<span>Edit</span></button>`;
     const favRows = favs.map(a => apState.edit

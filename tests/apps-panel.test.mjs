@@ -25,10 +25,11 @@ test('Pinned then Recent: four recent apps that are not pinned, newest first; ×
   assert.deepEqual(h.A.favorites(), ['calendar', 'music'], 'in the owner\'s order; an app not installed here is skipped');
   assert.deepEqual(h.A.recent(), ['notes', 'podcasts', 'maps', 'messenger']);
   assert.equal(h.api.appsPanelOpen(), true); assert.equal(h.A.isOpen(), true);
-  assert.deepEqual(h.rows(), ['h:Pinned', 'calendar', 'music', 'h:Recent', 'x:notes', 'x:podcasts', 'x:maps', 'x:messenger']);
+  // Messenger shows in the Messenger slot, so the Apps menu leaves it out of Recent (wizard-ux issue 2463).
+  assert.deepEqual(h.rows(), ['h:Pinned', 'calendar', 'music', 'h:Recent', 'x:notes', 'x:podcasts', 'x:maps']);
   // The × on Notes: off Recent (the next one moves up) and off this device's list, saved for the other devices.
   h.click({ apx: 'notes' });
-  assert.deepEqual(h.rows().slice(3), ['h:Recent', 'x:podcasts', 'x:maps', 'x:messenger']);
+  assert.deepEqual(h.rows().slice(3), ['h:Recent', 'x:podcasts', 'x:maps']);
   assert.deepEqual(h.puts.at(-1), { op: 'add', key: 'appRecentHidden', item: 'notes' }); assert.deepEqual(JSON.parse(h.local.get('wos.apps.recentHidden.v1')), ['notes']); assert.ok(!h.store.get('recent').includes('notes'));
   // Edit, minus on Calendar; Add favorites, star Notes: the order is kept and saved each time.
   h.click({ apedit: '' }); h.click({ apminus: 'calendar' }); assert.deepEqual(h.puts.at(-1), { op: 'remove', key: 'appFavorites', item: 'calendar' }); assert.deepEqual(JSON.parse(h.local.get('wos.apps.favorites.v1')), ['gone-app', 'music']);
