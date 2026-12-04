@@ -9,7 +9,7 @@ import { randomUUID } from 'node:crypto';
 // voice note was uploaded to /wizard/voice/transcribe three times within 40 ms, because each page pumped its own copy
 // and a page that loaded mid-attempt turned the item's `sending` back into `waiting`. Exactly one attempt per item may
 // be in flight across every open page; another page takes over only once the sending page is gone.
-const source = readFileSync(new URL('../web/outbox.js', import.meta.url), 'utf8');
+const OUTBOX_JS = readFileSync(new URL('../web/outbox.js', import.meta.url), 'utf8');
 const sessionId = 'wizard_philosopher';
 
 // One origin's Web Locks, shared by every page (navigator.locks semantics: exclusive, ifAvailable, released when the
@@ -62,7 +62,7 @@ function page(origin, rows, locks, transcribe, store = null) {
     WosModels: { snapshot: (_, route) => route, resolveRoute: async route => route },
     WizConfig: { transcribe, voicePrompt: () => '' },
   };
-  ctx.window = ctx; vm.runInNewContext(source, ctx);
+  ctx.window = ctx; vm.runInNewContext(OUTBOX_JS, ctx);
   return { api: ctx.WosOutbox, close() { for (const t of timers) clearTimeout(t); locks?.drop(me); } };
 }
 async function until(fn, ms = 4000) {
@@ -88,6 +88,8 @@ function failingTake(id = 'wos-take-2437') {
     audio: new Blob(['x'.repeat(64)], { type: 'audio/aac' }), audioType: 'audio/aac', audioFile: { id: 'drop_voice', name: 'v.aac', mime: 'audio/aac', bytes: 64 },
     instructions: '', source: 'chat', title: '', agent: '', wid: '', how: '', nativeIds: [], pendingBlobs: {}, meetingEventId: '', steerRunId: '' };
 }
+// What the shared device store holds for the take right now.
+const state = rows => rows.get('wos-take-2437').state;
 function stt() {
   const s = { live: 0, peak: 0, total: 0, gate: null };
   s.fn = () => { s.live++; s.total++; s.peak = Math.max(s.peak, s.live);
@@ -105,7 +107,8 @@ test('three open pages send one failing voice note one attempt at a time, never 
   await late.api.load(); await late.api.pump();
   await new Promise(r => setTimeout(r, 400));
   assert.equal(s.peak, 1, 'one transcription in flight at a time across every page');
-  assert.equal(rows.get('wos-take-2437').state === 'sending' || rows.get('wos-take-2437').state === 'waiting', true);
+  const left = state(rows);
+  assert.ok(['sending', 'waiting'].includes(left), left);
 });
 
 test('the late page leaves the sending state alone while its owner is alive', async t => {
@@ -115,7 +118,7 @@ test('the late page leaves the sending state alone while its owner is alive', as
   const home = page(f.origin, rows, locks, s.fn); t.after(home.close);
   await home.api.load(); await home.api.pump();
   assert.equal(s.total, 1);
-  assert.equal(rows.get('wos-take-2437').state, 'sending', 'the late page did not rewrite the in-flight attempt to waiting');
+  assert.equal(state(rows), 'sending', 'the late page did not rewrite the in-flight attempt to waiting');
 });
 
 test('another page takes over once the sending page is gone, and its next try follows the shared backoff', async t => {
