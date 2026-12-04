@@ -130,9 +130,16 @@
    * done and closes, back to where the owner was: no name, no Pick a skin, no Say hello. Only boot opens it this way. */
   let reconnect = false;
   const RECONNECT_WORDS = () => `Your AI isn\u2019t connected. Reconnect it so ${agent()} can answer.`;
-  // Get set up (wizard-ux issue 1837, on for everyone): bringing what your old AI knows (the Importer) is not a first-run
-  // step; it lives on Setup's optional Get set up list, so only AI sign-in stays a required step.
-  const order = () => solo ? ['private'] : (asked ? ['name'] : []).concat(['ai'], offered ? ['private'] : [], ['look'], ['hello']);
+  /* Bring what your old AI knows (Jan, 4 Dec 2026; also Mac setup's step, try-wizard): an optional step before Say
+   * hello. It shows the Importer app's own screen inside the card (one Importer, two ways in; it stays on Setup's Get
+   * set up list too), installed through the Store's install path when the box doesn't have it yet. Not now skips it;
+   * Continue once something came in. The Importer says which screen shows (postMessage, the screen's name only), so
+   * Continue waits while it reads or imports. */
+  const IMPORTER = 'importer';
+  let bringOpen = false, bringView = '', bringIn = 0, bringError = '';
+  // In the Mac window, Mac setup (try-wizard) already offered it, with what it found on the Mac: never twice.
+  const macWindow = () => { try { return document.documentElement.dataset.nativeChrome === 'mac'; } catch (e) { return false; } };
+  const order = () => solo ? ['private'] : (asked ? ['name'] : []).concat(['ai'], offered ? ['private'] : [], ['look'], macWindow() ? [] : ['bring'], ['hello']);
   const signing = () => step === 'ai' || step === 'private'; // a provider's sign-in page can show in either step
   const nextStep = () => { const all = order(), i = all.indexOf(step); return all[Math.min(all.length - 1, i + 1)] || 'hello'; };
   const prevStep = () => { const all = order(), i = all.indexOf(step); return i > 0 ? all[i - 1] : step; };
@@ -237,6 +244,8 @@
     if (!isInstalled(id)) throw pageless(id) ? noPage(id) : Error('Installed. It is still starting; try again in a moment.');
   }
   const signinUrl = u => { try { const x = new URL(u, location.href); x.searchParams.set('connect', '1'); return x.href; } catch (e) { return u; } };
+  // The Importer drops its own title inside the card, which already says what the step is.
+  const embedUrl = u => { try { const x = new URL(u, location.href); x.searchParams.set('embedded', '1'); return x.href; } catch (e) { return u; } };
   const agent = () => { try { return window.WizConfig?.agent?.() || 'Wizard'; } catch (e) { return 'Wizard'; } };
   // Browser owner boundary (wizard-os#133, box switch): the provider sign-in and the Importer are app pages, so they run
   // sandboxed (opaque origin) like any app window; the attribute must be in the markup so the first load is sandboxed.
@@ -361,6 +370,40 @@
       ${readyLine()}<button type="button" class="wl-primary" data-wl="next">Continue</button>`;
   }
 
+  function paintBring() {
+    const busy = bringView === 'scanning' || bringView === 'importing', done = bringIn > 0 || bringView === 'done';
+    if (bringOpen && isInstalled(IMPORTER)) {
+      const u = embedUrl(H.app(IMPORTER).url);
+      return `${brand()}${dots()}<header class="wl-head wl-row"><button type="button" class="wl-back" data-wl="back" aria-label="Back">‹</button><h2 tabindex="-1">Bring what your old AI knows</h2></header>
+        <div class="wl-frame wl-embed"><iframe src="${esc(u)}"${sbx(u, IMPORTER)} allow="geolocation 'none'" title="Importer"></iframe></div>
+        <button type="button" class="${done ? 'wl-primary' : 'wl-skip'}" data-wl="bring-next"${busy ? ' disabled' : ''}>${done ? 'Continue' : 'Not now'}</button>`;
+    }
+    return `${brand()}${dots()}<header class="wl-head"><h2 tabindex="-1">Bring what your old AI knows</h2><p>Optional. Used ChatGPT, Claude or another agent? ${esc(agent())} keeps what it knew as history it can look up. Nothing is saved until you approve it.</p></header>
+      ${readyLine()}${bringError ? `<p class="wl-status err" role="alert">${esc(bringError)}</p>` : ''}
+      <button type="button" class="wl-primary" data-wl="bring"${installing === IMPORTER ? ' disabled' : ''}>${installing === IMPORTER ? 'Getting the Importer ready\u2026' : done ? 'Bring more' : 'Bring my AI'}</button>
+      <button type="button" class="${done ? 'wl-primary' : 'wl-skip'}" data-wl="bring-next">${done ? 'Continue' : 'Not now'}</button>${done ? '' : '<p class="wl-later">You can do this later in Setup.</p>'}`;
+  }
+  // Bring my AI: open the Importer, installing it first when the box doesn't have it.
+  function bringStart() {
+    bringError = '';
+    if (isInstalled(IMPORTER)) { bringOpen = true; log('bring:open'); paint(); return; }
+    installing = IMPORTER; paint(false);
+    const mine = el;
+    install(IMPORTER).then(() => { if (el !== mine || installing !== IMPORTER) return; installing = ''; if (step === 'bring') { bringOpen = true; log('bring:installed'); paint(); } },
+      err => { if (el !== mine || installing !== IMPORTER) return; installing = ''; log('bring:install-failed');
+        bringError = /AI app is not in the App Store/.test(err?.message || '') ? 'The Importer isn\u2019t in the App Store right now. Try again later from Setup.' : (err?.message || 'The Importer didn\u2019t install. Try again.'); paint(false); });
+  }
+  function onImporter(e) {
+    const fr = el?.querySelector('.wl-embed iframe');
+    if (!fr || e.source !== fr.contentWindow || e.data?.source !== 'wizard-importer') return;
+    const view = String(e.data.view || ''), n = Number(e.data.imported) || 0;
+    if (view === bringView && n === bringIn) return;
+    bringView = view; bringIn = Math.max(bringIn, n);
+    const b = el.querySelector('[data-wl="bring-next"]'); if (!b) return;
+    const busy = view === 'scanning' || view === 'importing', done = bringIn > 0 || view === 'done';
+    b.disabled = busy; b.className = done ? 'wl-primary' : 'wl-skip'; b.textContent = done ? 'Continue' : 'Not now';
+  }
+
   function paintHello() {
     const mic = !!H?.dictate;
     return `${brand()}${dots()}<header class="wl-head"><h2 tabindex="-1">Say hello</h2><p>${mic ? `Type or speak your first message to ${esc(agent())}.` : `Send your first message to ${esc(agent())}.`}</p></header>
@@ -444,9 +487,9 @@
   function paint(focus = true) {
     if (!el) return;
     const card = el.querySelector('.wl-card');
-    card.classList.toggle('wide', signing() && !!provider);
+    card.classList.toggle('wide', (signing() && !!provider) || (step === 'bring' && bringOpen));
     el.classList.toggle('wl-peek', step === 'look');
-    card.innerHTML = step === 'name' ? paintName() : step === 'ai' ? paintAI() : step === 'private' ? paintOffer() : step === 'look' ? paintLook() : paintHello();
+    card.innerHTML = step === 'name' ? paintName() : step === 'ai' ? paintAI() : step === 'private' ? paintOffer() : step === 'look' ? paintLook() : step === 'bring' ? paintBring() : paintHello();
     if (card.querySelector('[data-wl-ready]')) readyWatch();
     // Escape inside the provider's own page (same origin) still steps back; a cross-origin page keeps the Back button.
     const fr = card.querySelector('.wl-frame iframe');
@@ -457,7 +500,7 @@
       // The page is an installed app's own page, so it is attached as that app's window (core/app-services.js): its
       // calls to its own backend, saved settings and IndexedDB go through the shell as in any app window. Without that
       // an opaque sign-in page's fetch goes out with Origin null and no cookie, and signing in never finishes.
-      const id = provider, url = H?.app?.(id)?.url, here = () => !!el && fr.isConnected && card.contains(fr);
+      const id = step === 'bring' ? IMPORTER : provider, url = H?.app?.(id)?.url, here = () => !!el && fr.isConnected && card.contains(fr);
       const offApp = url && window.WizAppServices?.attach?.(fr, { appId: id, path: url, isFront: here, isVisible: here, back: () => { if (!here()) return false; back(); return true; } });
       const detach = B.attach(fr), stop = B.onInput((f, ev) => { if (f === fr && fr.isConnected && ev.kind === 'key' && ev.type === 'keydown' && ev.key === 'Escape') back(); });
       frameOff = () => { stop(); if (typeof offApp === 'function') offApp(); detach(); };
@@ -513,6 +556,7 @@
     if (at === 'look' && offered) at = 'private';
     asked = !reconnect && !solo && unnamed(); after = at; saving = false; nameError = ''; prefill = agent();
     step = asked ? 'name' : at; provider = null; connected = false; sending = false; installing = ''; installError = ''; sendError = '';
+    bringOpen = false; bringView = ''; bringIn = 0; bringError = '';
     el = document.createElement('div');
     el.className = 'wl-overlay'; el.id = 'wosWelcome';
     el.innerHTML = `<div class="wl-card" role="dialog" aria-modal="true" aria-label="${reconnect ? 'Reconnect your AI' : solo ? 'Private AI' : 'Welcome'}"></div>`;
@@ -523,6 +567,7 @@
     // The mic never takes focus from the box: the shell's dictation writes into the focused field.
     el.addEventListener('mousedown', e => { if (e.target.closest?.('.wl-mic')) e.preventDefault(); });
     el.addEventListener('submit', onSubmit);
+    addEventListener('message', onImporter);
     el.addEventListener('keydown', e => {
       if (e.key === 'Enter' && !e.shiftKey && e.target.matches('textarea')) { e.preventDefault(); el.querySelector('form')?.requestSubmit(); }
       if (e.key === 'Tab') { // keep focus inside the card
@@ -543,6 +588,7 @@
     micDrop(); voiceMsg = { text: '', err: false };
     frameOff(); frameOff = () => {};
     if (!el) return;
+    removeEventListener('message', onImporter);
     el.remove(); el = null;
     document.documentElement.classList.remove('wl-open');
     try { window.WizardPwaInstall?.hold(false); } catch (e) {}
@@ -566,7 +612,10 @@
     else if (act === 'skip-ai' && step === 'ai') { skipped = !linked.size; log('ai:skipped'); step = nextStep(); provider = null; paint(); }
     else if (act === 'offer' && step === 'private') answer(t.dataset.offer);
     else if (act === 'why') window.WosPrivacy?.open?.('why');
+    else if (act === 'back' && step === 'bring') { if (bringView !== 'importing') { bringOpen = false; paint(); } }
     else if (act === 'back') { clearTimeout(pollT); provider = null; paint(); }
+    else if (act === 'bring' && step === 'bring') bringStart();
+    else if (act === 'bring-next' && step === 'bring') { log(bringIn > 0 || bringView === 'done' ? 'bring:done' : 'bring:skipped'); bringOpen = false; step = nextStep(); paint(); }
     else if (act === 'store') { close(); H.openStore?.(); }
     else if (act === 'palette') { window.WosSkin?.set(t.dataset.id); paint(false); }
     else if (act === 'next') { step = nextStep(); log('step:' + step); paint(); }
@@ -597,6 +646,8 @@
     if (saving) return 'welcome'; // the name is being saved; it settles in a moment
     if (signing() && provider) { clearTimeout(pollT); provider = null; paint(); return 'welcome'; }
     if (step === 'private' && !solo) { step = prevStep(); paint(); return 'welcome'; }
+    if (step === 'bring' && bringOpen) { if (bringView !== 'importing' && bringView !== 'scanning') { bringOpen = false; paint(); } return 'welcome'; }
+    if (step === 'bring') { step = prevStep(); paint(); return 'welcome'; }
     if (step === 'hello') { micDrop(); voiceMsg = { text: '', err: false }; step = prevStep(); paint(); return 'welcome'; }
     if (asked && step === after && !saving) { clearTimeout(pollT); step = 'name'; paint(); return 'welcome'; } // back to the name
     close(); log('back:close'); return 'welcome';

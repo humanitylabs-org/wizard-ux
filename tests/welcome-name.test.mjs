@@ -75,14 +75,14 @@ test('Name your Wizard: first step, only while the agent has the default name', 
   assert.match(d.html(), /<input type="text" maxlength="40" value="Wizard"/)
   assert.match(d.html(), />Continue</)
   assert.match(d.html(), /data-wl="skip-name"[^>]*>Skip this step</)
-  assert.equal((d.html().match(/<i class/g) || []).length, 4, 'four dots: name, AI, colour, hello')
+  assert.equal((d.html().match(/<i class/g) || []).length, 5, 'five dots: name, AI, colour, bring what your old AI knows, hello')
 
   const named = device(fakeBox({ name: 'Oscar' }))
   await named.boot()
   assert.ok(named.W.active)
   assert.doesNotMatch(named.html(), /Name your Wizard/)
   assert.match(named.html(), /Connect your AI<\/h2><p>Sign in with the AI you already pay for/)
-  assert.equal((named.html().match(/<i class/g) || []).length, 3)
+  assert.equal((named.html().match(/<i class/g) || []).length, 4) // AI, skin, bring, hello
 })
 
 test('Name your Wizard: never asked when the settings are not live (offline or cached)', async () => {

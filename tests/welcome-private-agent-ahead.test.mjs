@@ -82,11 +82,14 @@ async function connectTinfoil(box, d, made) {
   assert.ok(await until(() => title(d.html()) === 'Pick a skin'), 'the Welcome goes on once the private agent is written')
 }
 
+// Pick a skin → (Bring what your old AI knows: Not now) → Say hello.
+const toHello = d => { d.press('next'); if (/Bring what your old AI knows/.test(d.html())) d.press('bring-next') }
+
 test('switch on: the Welcome goes on while the private agent builds, says when it is ready, and Send waits for it', async () => {
   const box = fakeBox({ pf: OFF }), d = device(box, { tweaks: 'wizard/private-agent-ahead' })
   await connectTinfoil(box, d, { private_agent_ready: false })
   assert.match(d.html(), /role="status" data-wl-ready>Your private agent is getting ready\. Carry on: your first message waits for it\./)
-  d.press('next')
+  toHello(d)
   assert.equal(title(d.html()), 'Say hello')
   assert.match(d.html(), /Your private agent is getting ready/)
   d.textarea.value = 'Hi there'
@@ -108,7 +111,7 @@ test('switch on: the line turns to "ready" in place, without a repaint', async (
   assert.ok(await until(() => d.line.textContent === 'Your private agent is ready.'))
   assert.equal(d.line.className, 'wl-status ok')
   assert.equal(d.html(), before, 'the card is not repainted (words typed in the box stay)')
-  d.press('next')
+  toHello(d)
   assert.match(d.html(), /wl-status ok" role="status" data-wl-ready>Your private agent is ready\./)
   d.submit()
   assert.ok(await until(() => d.sent.length === 1))
@@ -117,7 +120,7 @@ test('switch on: the line turns to "ready" in place, without a repaint', async (
 test('switch on: a read that fails while the agent builds never counts as ready', async () => {
   const box = fakeBox({ pf: OFF }), d = device(box, { tweaks: 'wizard/private-agent-ahead' })
   await connectTinfoil(box, d, { private_agent_ready: false })
-  d.press('next')
+  toHello(d)
   const real = box.fetch
   box.fetch = async (url, init) => (String(url).endsWith('/wizard/v1/private-first') ? { ok: false, status: 502, json: async () => ({}) } : real(url, init))
   d.submit()
@@ -132,7 +135,7 @@ test('switch on: a read that fails while the agent builds never counts as ready'
 test('switch on: a failed build stops the wait, and Send goes as before', async () => {
   const box = fakeBox({ pf: OFF }), d = device(box, { tweaks: 'wizard/private-agent-ahead' })
   await connectTinfoil(box, d, { private_agent_ready: false })
-  d.press('next')
+  toHello(d)
   d.submit()
   assert.ok(await until(() => /Waiting for your private agent/.test(d.html())))
   box.pf = { ...box.pf, private_agent_error: 'install_missing' }
@@ -159,7 +162,7 @@ test('switch off (no build named): no line, Send goes at once and the sign-in is
   box.pf = { ...box.pf, private_agent: 'private', standard_on: false }
   assert.ok(await until(() => title(d.html()) === 'Pick a skin'))
   assert.doesNotMatch(d.html(), /data-wl-ready|private agent is/)
-  d.press('next')
+  toHello(d)
   assert.doesNotMatch(d.html(), /data-wl-ready|private agent is/)
   d.submit()
   assert.ok(await until(() => d.sent.length === 1))

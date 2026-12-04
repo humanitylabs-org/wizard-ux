@@ -28,6 +28,7 @@ async function atHello(v, opts = {}) {
   await d.boot(v ? { ...d.hooks, ...v.hooks } : d.hooks);
   d.ctx.WizConfig.has = cap => cap === 'voice'; // this box has a transcriber (bootstrap capabilities.voice)
   d.press('next');
+  if (title(d) === 'Bring what your old AI knows') d.press('bring-next'); // the optional step before Say hello: Not now
   assert.equal(title(d), 'Say hello');
   return { d, sent };
 }
@@ -104,7 +105,7 @@ test('Back while listening cancels the take, so it never types into a box that i
   d.press('mic'); await d.advance(500);
   d.W.back();
   assert.equal(v.cancels, 1);
-  assert.equal(title(d), 'Pick a skin');
+  assert.equal(title(d), 'Bring what your old AI knows'); // the step before Say hello
 });
 
 test('both shells hand Welcome their own dictation (no second recorder in Welcome)', async () => {

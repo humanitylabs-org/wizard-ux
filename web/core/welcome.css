@@ -71,3 +71,6 @@ html[data-skin="obsidian"] .wl-mic.on{color:black}
 .wl-head p.wl-lead{color:var(--ink);font-weight:600}
 .wl-offer-more{display:flex;justify-content:center;gap:8px;margin-top:6px}
 .wl-offer-more .wl-skip{margin:0}
+/* Bring what your old AI knows: the Importer in the card; the line under Not now */
+.wl-later{margin:2px 0 0;text-align:center;color:var(--ink-3);font-size:var(--wz-text-sm)}
+.wl-embed+.wl-primary{margin-top:16px}

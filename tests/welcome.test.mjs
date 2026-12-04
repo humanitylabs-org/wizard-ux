@@ -79,16 +79,17 @@ test('Reconnect: a device that saved "ai" on an existing Wizard never reopens Pi
   tile.W.open(); assert.equal(title(tile), 'Connect your AI'); assert.match(tile.html(), /wl-dots/);
 });
 
-test('Welcome: three steps only (AI, skin, hello), no uppercase eyebrows or em dashes in what it shows', async () => {
+test('Welcome: four steps only (AI, skin, bring what your old AI knows, hello), no uppercase eyebrows or em dashes in what it shows', async () => {
   const box = fakeBox(), d = device(box, { skins: skins() });
   await d.boot();
   const seen = [title(d)], copy = [d.html()];
-  assert.equal((d.html().match(/<i class/g) || []).length, 3, 'three dots');
+  assert.equal((d.html().match(/<i class/g) || []).length, 4, 'four dots');
   box.providers = [{ slug: 'anthropic', authenticated: true }];
   d.press('provider', { app: 'wizard-claude' }); await d.advance(3000 + 1200);
   seen.push(title(d)); copy.push(d.html());
   d.press('next'); seen.push(title(d)); copy.push(d.html());
-  assert.deepEqual(seen, ['Connect your AI', 'Pick a skin', 'Say hello']);
+  d.press('bring-next'); seen.push(title(d)); copy.push(d.html());
+  assert.deepEqual(seen, ['Connect your AI', 'Pick a skin', 'Bring what your old AI knows', 'Say hello']);
   for (const h of copy) { assert.doesNotMatch(h, /—/); assert.doesNotMatch(h, /STEP \d/i); }
   assert.doesNotMatch(read('web/core/welcome.css'), /text-transform:\s*uppercase/);
 });
@@ -97,7 +98,8 @@ test('Welcome: same first run on every install (a fresh box starts at the skin);
   const box = fakeBox({ signedIn: true, firstRun: true }), d = device(box, { skins: skins() });
   await d.boot();
   assert.ok(d.W.active); assert.equal(title(d), 'Pick a skin');
-  d.press('next'); assert.equal(title(d), 'Say hello');
+  d.press('next'); assert.equal(title(d), 'Bring what your old AI knows');
+  d.press('bring-next'); assert.equal(title(d), 'Say hello');
   await d.submit('Hello there'); await flush();
   assert.ok(!d.W.active);
   assert.equal(d.store.get('wos.welcome.v1'), 'done');
@@ -166,8 +168,9 @@ test('Welcome: Back peels the sign-in, then steps back; the shells\' Back asks t
   assert.equal(d.W.back(), 'welcome'); assert.equal(title(d), 'Connect your AI', 'Back leaves the sign-in page');
   box.providers = [{ slug: 'openai-codex', authenticated: true }];
   d.press('provider', { app: 'wizard-chatgpt' }); await d.advance(4200);
-  d.press('next'); assert.equal(title(d), 'Say hello');
-  d.W.back(); assert.equal(title(d), 'Pick a skin', 'Say hello steps back to the skin');
+  d.press('next'); d.press('bring-next'); assert.equal(title(d), 'Say hello');
+  d.W.back(); assert.equal(title(d), 'Bring what your old AI knows', 'Say hello steps back to the step before it');
+  d.W.back(); assert.equal(title(d), 'Pick a skin');
   d.W.back(); assert.ok(!d.W.active, 'at the start Back closes it');
 
   // The one Back catalog both shells install (web/core/escape-back.js): an open Welcome takes the press.

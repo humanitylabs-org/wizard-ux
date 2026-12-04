@@ -1,6 +1,7 @@
-// Bring your AI (wizard-ux #898) left the first run with Get set up (wizard-ux issue 1837, on for everyone): bringing
-// what your old AI knows is a row on Setup's optional list, so the Welcome never asks for it, Importer or not. Runs the real
-// web/core/welcome.js and web/core/config.js against a fake Agent Service (harness from welcome-name.test.mjs).
+// Bring what your old AI knows (Jan, 4 Dec 2026): an optional Welcome step before Say hello that shows the Importer
+// app's own screen (installed on tap when the box doesn't have it). Not now skips it; Continue once something came in.
+// It stays on Setup's Get set up list too. Runs the real web/core/welcome.js and web/core/config.js against a fake
+// Agent Service (harness from welcome-name.test.mjs).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -33,7 +34,8 @@ function fakeBox({ name = 'Wizard', authenticated = false, failPut = false, live
 
 // A small DOM: the overlay keeps its handlers and the card keeps its HTML, so a test can read the copy and press buttons.
 function device(box, { pointer = 'fine' } = {}) {
-  const handlers = {}, store = new Map()
+  const handlers = {}, store = new Map(), win = {}
+  const frame = { contentWindow: { importer: true } }, nextBtn = { disabled: false, className: '', textContent: '' }
   const input = { value: '', disabled: false, focus() {}, select() {} }
   const card = { _html: '', classList: { toggle() {} }, focus() {},
     set innerHTML(h) { card._html = h; const m = /<input[^>]*value="([^"]*)"/.exec(h); if (m) input.value = m[1].replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&') },
@@ -41,7 +43,8 @@ function device(box, { pointer = 'fine' } = {}) {
     querySelector: s => (/input/.test(s) && /<input/.test(card._html) ? input : /h2/.test(s) ? { focus() {} } : null) }
   const overlay = { className: '', id: '', classList: { add() {}, remove() {}, toggle() {} }, set innerHTML(h) {}, get innerHTML() { return '' },
     addEventListener: (t, f) => { handlers[t] = f }, remove() { overlay.removed = true },
-    querySelector: s => (s === '.wl-card' ? card : /input/.test(s) && /<input/.test(card._html) ? input : s === 'form' ? { requestSubmit() { handlers.submit({ preventDefault() {} }) } } : null),
+    querySelector: s => (s === '.wl-card' ? card : /input/.test(s) && /<input/.test(card._html) ? input : s === 'form' ? { requestSubmit() { handlers.submit({ preventDefault() {} }) } }
+      : s === '.wl-embed iframe' && /<iframe/.test(card._html) ? frame : s === '[data-wl="bring-next"]' && /bring-next/.test(card._html) ? nextBtn : null),
     querySelectorAll: () => [] }
   const doc = { createElement: () => overlay, body: { appendChild() {} }, documentElement: { classList: { add() {}, remove() {} } }, baseURI: 'https://box.test/wizard-os-home/', activeElement: null, addEventListener() {}, hidden: false }
   const ctx = {
@@ -50,7 +53,7 @@ function device(box, { pointer = 'fine' } = {}) {
     setTimeout: (f, ms) => setTimeout(f, Math.min(ms || 0, 5)), clearTimeout,
     AbortController, AbortSignal, requestAnimationFrame: f => setTimeout(f, 0), matchMedia: () => ({ matches: pointer === 'fine' }),
     localStorage: { getItem: k => store.has(k) ? store.get(k) : null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) },
-    addEventListener() {}, removeEventListener() {}, dispatchEvent() {},
+    addEventListener: (t, f) => { win[t] = f }, removeEventListener: (t, f) => { if (win[t] === f) delete win[t] }, dispatchEvent() {},
     document: doc, location: { href: 'https://box.test/wizard-os-home/desktop.html', origin: 'https://box.test' },
     Intl, navigator: { userAgent: 'test' },
   }
@@ -62,39 +65,96 @@ function device(box, { pointer = 'fine' } = {}) {
   const press = act => handlers.click({ target: { closest: s => (s === '[data-wl]' ? { dataset: { wl: act } } : null) } })
   const submit = () => handlers.submit({ preventDefault() {} })
   const boot = async (apps = {}) => { W.boot({ app: id => apps[id] || null, deeplinked: () => false, busy: () => false, send: async () => ({ sessionId: 's1' }) }); await wait() }
-  return { W, ctx, card, input, press, submit, boot, html: () => card._html }
+  const fromImporter = (data, source = frame.contentWindow) => win.message?.({ source, data })
+  return { W, ctx, card, input, press, submit, boot, html: () => card._html, fromImporter, nextBtn }
 }
 
 const IMPORTER = { importer: { id: 'importer', url: '/importer/' } }
 const withSkins = d => { d.ctx.WosSkin = { list: [{ id: 'nebula', name: 'Nebula', t: {} }], current: 'nebula', set() {} }; return d }
+const dots = h => (h.match(/class="wl-dots"[^]*?<\/div>/)[0].match(/<i /g) || []).length
 
-test('without the Importer app the Welcome is unchanged: Pick a skin, then Say hello', async () => {
+test('after Pick a skin the Welcome offers to bring what the old AI knew; Not now goes on to Say hello', async () => {
   const d = withSkins(device(fakeBox({ name: 'Ana', authenticated: true })))
-  await d.boot()
+  await d.boot(IMPORTER)
   assert.match(d.html(), /Pick a skin/)
-  assert.equal((d.html().match(/<i class=/g) || []).length >= 3, true)
+  assert.equal(dots(d.html()), 4) // skin, bring, hello (+ AI before)
   d.press('next')
+  assert.match(d.html(), /Bring what your old AI knows/)
+  assert.match(d.html(), /Ana keeps what it knew as history it can look up\. Nothing is saved until you approve it\./)
+  assert.match(d.html(), /data-wl="bring">Bring my AI</)
+  assert.match(d.html(), /class="wl-skip" data-wl="bring-next">Not now</)
+  assert.match(d.html(), /You can do this later in Setup\./)
+  d.press('bring-next')
   assert.match(d.html(), /Say hello/)
-  assert.doesNotMatch(d.html(), /Bring your AI/)
-})
-
-// owner-facing: Get set up (wizard-ux issue 1837) moves the import out of the first run, for everyone.
-test('with the Importer app the import is not a first-run step: AI sign-in, skin, then Say hello', async () => {
-  const d = withSkins(device(fakeBox({ name: 'Ana', authenticated: true })))
-  await d.boot(IMPORTER)
-  const dots = h => (h.match(/class="wl-dots"[^]*?<\/div>/)[0].match(/<i /g) || []).length
-  assert.equal(dots(d.html()), 3) // AI, skin, hello
-  d.press('next')
-  assert.match(d.html(), /Say hello/)
-  assert.doesNotMatch(d.html(), /Bring your AI|Bring my AI/)
   assert.equal(d.W.back(), 'welcome')
-  assert.match(d.html(), /Pick a skin/) // Back from Say hello returns to the skins
+  assert.match(d.html(), /Bring what your old AI knows/) // Back from Say hello returns to this step
+  assert.equal(d.W.back(), 'welcome')
+  assert.match(d.html(), /Pick a skin/)
 })
 
-test('opening the Welcome at the old Bring your AI step shows Say hello, never the Importer', async () => {
+test('Bring my AI shows the Importer\'s own screen in the card; Back closes it, the step stays', async () => {
   const d = withSkins(device(fakeBox({ name: 'Ana', authenticated: true })))
   await d.boot(IMPORTER)
-  d.W.close(); d.W.open('bring')
-  assert.doesNotMatch(d.html(), /Bring your AI|Importer|<iframe/)
+  d.press('next'); d.press('bring')
+  assert.match(d.html(), /<iframe src="https:\/\/box\.test\/importer\/\?embedded=1"[^>]*title="Importer"/)
+  assert.match(d.html(), /class="wl-frame wl-embed"/)
+  assert.match(d.html(), /data-wl="bring-next">Not now</)
+  assert.equal(d.W.back(), 'welcome')
+  assert.doesNotMatch(d.html(), /<iframe/)
+  assert.match(d.html(), /Bring my AI/)
+})
+
+test('Continue waits while the Importer reads or imports, and turns primary once something came in', async () => {
+  const d = withSkins(device(fakeBox({ name: 'Ana', authenticated: true })))
+  await d.boot(IMPORTER)
+  d.press('next'); d.press('bring')
+  d.fromImporter({ source: 'wizard-importer', view: 'scanning', imported: 0 })
+  assert.equal(d.nextBtn.disabled, true)
+  assert.equal(d.W.back(), 'welcome')
+  assert.match(d.html(), /<iframe/) // Back never leaves a running scan
+  d.fromImporter({ source: 'wizard-importer', view: 'importing', imported: 0 })
+  assert.equal(d.nextBtn.disabled, true)
+  d.fromImporter({ source: 'wizard-importer', view: 'done', imported: 1 })
+  assert.deepEqual([d.nextBtn.disabled, d.nextBtn.className, d.nextBtn.textContent], [false, 'wl-primary', 'Continue'])
+  // A message from any other page changes nothing.
+  d.fromImporter({ source: 'wizard-importer', view: 'scanning', imported: 0 }, { other: true })
+  assert.equal(d.nextBtn.disabled, false)
+  d.fromImporter({ source: 'wizard-importer', view: 'home', imported: 1 })
+  assert.equal(d.W.back(), 'welcome') // the Importer's Done goes back: the step says Continue now
+  assert.match(d.html(), /data-wl="bring">Bring more</)
+  assert.match(d.html(), /class="wl-primary" data-wl="bring-next">Continue</)
+  d.press('bring-next')
+  assert.match(d.html(), /Say hello/)
+  assert.ok(d.W.log.includes('bring:done'))
+})
+
+test('without the Importer, Bring my AI installs it first; a Store without it says so plainly and Not now still works', async () => {
+  const d = withSkins(device(fakeBox({ name: 'Ana', authenticated: true })))
+  await d.boot({})
+  d.press('next')
+  assert.match(d.html(), /Bring what your old AI knows/)
+  d.press('bring')
+  assert.match(d.html(), /Getting the Importer ready/)
+  await wait(40)
+  assert.match(d.html(), /The Importer isn\u2019t in the App Store right now\. Try again later from Setup\./)
+  assert.doesNotMatch(d.html(), /AI app/)
+  d.press('bring-next')
+  assert.match(d.html(), /Say hello/)
+})
+
+test('Reconnect your AI never offers it', async () => {
+  const d = withSkins(device(fakeBox({ name: 'Ana', authenticated: false })))
+  d.ctx.fetch = async (u, i) => String(u).endsWith('/wizard/v1/setup') ? { ok: true, status: 200, json: async () => ({ first_run: false }) } : fakeBox({ name: 'Ana' }).fetch(u, i)
+  await d.boot(IMPORTER)
+  assert.match(d.html(), /Reconnect your AI/)
+  assert.doesNotMatch(d.html(), /Bring/)
+})
+
+test('in the Mac window it never shows: Mac setup already offered it with what it found on the Mac', async () => {
+  const d = withSkins(device(fakeBox({ name: 'Ana', authenticated: true })))
+  d.ctx.document.documentElement.dataset = { nativeChrome: 'mac' }
+  await d.boot(IMPORTER)
+  assert.equal(dots(d.html()), 3)
+  d.press('next')
   assert.match(d.html(), /Say hello/)
 })
