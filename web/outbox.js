@@ -746,6 +746,53 @@
   // it (the composer, a voice take, Welcome, Share). The message stays saved and goes once the update is over.
   const osUpdating = () => { try { return !!window.WosUpdateFlow?.paused; } catch (_) { return false; } };
   const heldForUpdate = new Set();   // app voice input (retryConversation) held while WizardOS updates
+  /* One attempt per item across every open page (wizard-ux issue 2437). Chats, Home and app pages each load this file
+   * over the same device store; each used to pump its own copy, so one failing voice note went to transcription three
+   * times within 40 ms. An attempt now claims its item with an exclusive Web Lock (released by the browser when its
+   * page goes away, so another page takes over only then), or a short localStorage lease where Web Locks are missing.
+   * Under the claim the page first adopts the stored copy, so it follows what another page already did (sent, next
+   * retry time) instead of replaying its own stale one. */
+  const LOCKS = (() => { try { return typeof navigator !== 'undefined' && typeof navigator.locks?.request === 'function' ? navigator.locks : null; } catch (_) { return null; } })();
+  const LEASE = 'wos.outbox.lease.', LEASE_MS = 20000, BUSY_MS = 5000, pageId = 'p' + now().toString(36) + Math.random().toString(36).slice(2);
+  const busyElsewhere = new Map(), watching = new Set(), leases = new Set();
+  const busy = it => (busyElsewhere.get(it.id) || 0) > now();
+  async function adopt(it, owned) {
+    await (writes.get(it.id) || Promise.resolve()).catch(() => {});
+    if (!db || quarantine.has(it.id) || items.get(it.id) !== it) return;
+    let x; try { x = await tx('readonly', s => s.get(it.id)); } catch (_) { return; }
+    if (!x || (x.updatedAt || 0) <= (it.updatedAt || 0) || items.get(it.id) !== it) return;
+    for (const k of Object.keys(it)) if (!(k in x) && k !== 'durable' && k !== 'storageError') delete it[k];
+    Object.assign(it, x, { durable: true, storageError: '' });
+    if (owned) { // whoever wrote it is gone (we hold the claim): the same recovery a reload does
+      if (it.steerDispatch === 'started' && it.state !== 'sent') { it.state = 'unconfirmed'; it.error = unconfirmed; }
+      else if (it.state === 'sending') it.state = 'waiting';
+    }
+    emit();
+  }
+  function leaseRead(id) { try { return JSON.parse(localStorage.getItem(LEASE + id) || 'null'); } catch (_) { return null; } }
+  function leaseWrite(id) { try { localStorage.setItem(LEASE + id, JSON.stringify({ owner: pageId, until: now() + LEASE_MS })); } catch (_) {} }
+  async function claim(id, fn) {
+    if (LOCKS) {
+      let ran = false;
+      await LOCKS.request('wos-outbox:' + id, { mode: 'exclusive', ifAvailable: true }, async lock => { if (lock) { ran = true; await fn(); } });
+      if (!ran && !watching.has(id)) { // wake the moment the other page lets go (finished, or closed mid-attempt)
+        watching.add(id);
+        Promise.resolve(LOCKS.request('wos-outbox:' + id, { mode: 'exclusive' }, () => {})).catch(() => {})
+          .finally(() => { watching.delete(id); busyElsewhere.delete(id); schedule(0); });
+      }
+      return ran;
+    }
+    const cur = leaseRead(id);
+    if (cur && cur.owner !== pageId && cur.until > now()) return false;
+    leaseWrite(id); const mine = leaseRead(id);
+    if (mine && mine.owner !== pageId) return false;
+    leases.add(id); let beat = 0;
+    const renew = () => { leaseWrite(id); beat = setTimeout(renew, LEASE_MS / 3); };
+    beat = setTimeout(renew, LEASE_MS / 3);
+    try { await fn(); return true; }
+    finally { clearTimeout(beat); leases.delete(id); try { if (leaseRead(id)?.owner === pageId) localStorage.removeItem(LEASE + id); } catch (_) {} }
+  }
+  addEventListener('pagehide', () => { for (const id of leases) try { if (leaseRead(id)?.owner === pageId) localStorage.removeItem(LEASE + id); } catch (_) {} });
   async function pump() {
     if (pumping) return; pumping = true;
     try {
@@ -753,10 +800,17 @@
       for (const it of items.values()) if (it.storageError || !it.durable) await put(it);
       for (;;) {
         if (osUpdating()) break;
-        const due = [...items.values()].filter(it => eligible(it, ['queued', 'waiting']) && (it.nextAt || 0) <= now()).sort((a, b) => a.createdAt - b.createdAt)[0];
+        const due = [...items.values()].filter(it => eligible(it, ['queued', 'waiting']) && (it.nextAt || 0) <= now() && !busy(it)).sort((a, b) => a.createdAt - b.createdAt)[0];
         if (!due) break;
-        if (await holdLate(due)) continue;
-        await attempt(due);
+        const claimed = await claim(due.id, async () => {
+          busyElsewhere.delete(due.id);
+          await adopt(due, true);
+          if (items.get(due.id) !== due || !eligible(due, ['queued', 'waiting']) || (due.nextAt || 0) > now()) return;
+          if (await holdLate(due)) return;
+          await attempt(due);
+        });
+        // Another page is sending it right now: show what it wrote, and leave the attempt to that page.
+        if (!claimed) { busyElsewhere.set(due.id, now() + BUSY_MS); await adopt(due, false); }
       }
       // A send a graceful restart still holds is kept until the restart is over (live.js pendOver; wizard-ux issue 1362).
       for (const it of [...items.values()]) if (it.state === 'sent' && !it.compact && it.durable && now() - it.sentAt > 10 * 60e3 && !(it.restartPending && window.WizReach?.restart?.())) await del(it.id);
@@ -765,9 +819,10 @@
   function schedule(ms) {
     clearTimeout(timer);
     if (ms == null) {
-      const next = [...items.values()].filter(it => eligible(it, ['waiting'])).map(it => it.nextAt || 0);
+      // An item another page is sending waits for that page (busyElsewhere), never a tight loop here.
+      const next = [...items.values()].filter(it => eligible(it, ['waiting', 'queued']))
+        .map(it => Math.max(it.state === 'queued' ? now() : it.nextAt || 0, busyElsewhere.get(it.id) || 0));
       if (!recovered || [...items.values()].some(it => it.storageError || !it.durable)) next.push(now() + 5000);
-      if ([...items.values()].some(it => eligible(it, ['queued']))) next.push(now());
       if (!next.length) return;
       ms = Math.max(0, Math.min(...next) - now());
       if (osUpdating()) ms = Math.max(ms, 5000);   // held while WizardOS updates; look again (and on wos:sending-paused)
