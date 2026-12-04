@@ -23,6 +23,13 @@ export function serviceOrigin(v = process.env.WIZARD_STORE_SERVICE_ORIGIN) {
   return typeof v === 'string' && /^http:\/\/(127\.0\.0\.1|localhost):\d{1,5}$/.test(v) ? v : 'http://127.0.0.1:8923';
 }
 const SERVICE = serviceOrigin();
+// With the browser boundary on (`wam browser-boundary on`, every new box), the Agent Service answers an owner read on
+// loopback only with the shell token (wizard-ux#2368). The App Manager keeps it at <its home>/browser-boundary/shell-token,
+// the same home this adapter reads apps.json from. Read on every call: turning the boundary on/off or a new token needs no
+// restart. No (valid) token file: no header, exactly as before.
+export function shellToken(file = process.env.WIZARD_SHELL_TOKEN_FILE || join(homedir(), '.wizard-os/browser-boundary/shell-token')) {
+  try { const t = readFileSync(file, 'utf8').trim(); return /^[a-f0-9]{64}$/.test(t) ? t : ''; } catch (_) { return ''; }
+}
 const LOGO_HOST = /^https:\/\/raw\.githubusercontent\.com\/[\w.-]+\/[\w.-]+\/[0-9a-f]{7,40}\/[\w./-]{1,120}\.(png|jpe?g|webp|gif|svg)$/i;
 // Every emitted value is rebuilt from a validated scalar: an allowed key holding an object never leaks through.
 const str = (v, max, re) => typeof v === 'string' && v.length <= max && (!re || re.test(v)) ? v : undefined;
@@ -67,7 +74,7 @@ export function shellMetadata(doc) {
     status:str(a.status,24,/^[a-z_-]+$/), system:a.system === true,
   }));
 }
-export function createStoreDataRoutes({ fetchImpl = fetch, index = withPrivateCatalog(createIndexProxy(), undefined, { betaRead: createBetaSource() }), readApps = () => readWizardApps(APPS), readWam = () => JSON.parse(readFileSync(APPS,'utf8')), readRuntipi = runtipi, overview, service = SERVICE, routerOwner = createRouterOwnerRoutes(), appLogos } = {}) {
+export function createStoreDataRoutes({ fetchImpl = fetch, index = withPrivateCatalog(createIndexProxy(), undefined, { betaRead: createBetaSource() }), readApps = () => readWizardApps(APPS), readWam = () => JSON.parse(readFileSync(APPS,'utf8')), readRuntipi = runtipi, overview, service = SERVICE, readShellToken = shellToken, routerOwner = createRouterOwnerRoutes(), appLogos } = {}) {
   // Installed list straight from Runtipi, reduced to validated scalars (used by the Store and the System overview).
   const installedList = async () => {
     const auth=readRuntipi();
@@ -75,7 +82,9 @@ export function createStoreDataRoutes({ fetchImpl = fetch, index = withPrivateCa
     if (!r.ok) throw new Error('app_data_unavailable');
     return installedMetadata(await r.json());
   };
-  const serviceJson = async (p) => { const r=await fetchImpl(service+p,{redirect:'error',signal:AbortSignal.timeout(8000)}); if (!r.ok) throw new Error('service'); return JSON.parse((await readCapped(r,2*1024*1024)).toString('utf8')); };
+  const serviceJson = async (p) => {
+    const token = readShellToken();
+    const r=await fetchImpl(service+p,{headers:token?{'X-Wizard-Shell-Token':token}:{},redirect:'error',signal:AbortSignal.timeout(8000)}); if (!r.ok) throw new Error('service'); return JSON.parse((await readCapped(r,2*1024*1024)).toString('utf8')); };
   const getOverview = overview || (async () => buildOverview(await gatherSources({ fetchJson: serviceJson, readInstalled: installedList })));
   let ovCache = null;
   const logos = new Map();

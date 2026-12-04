@@ -2,7 +2,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import { createStoreDataRoutes, PREFIX, installedMetadata, serviceOrigin } from '../tools/store-data-origin.mjs';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createStoreDataRoutes, PREFIX, installedMetadata, serviceOrigin, shellToken } from '../tools/store-data-origin.mjs';
 test('installed metadata is an allowlist (nested generated credentials never emitted)',()=>{
   const result=installedMetadata({installed:[{info:{id:'transcriber',name:'Transcriber',form_fields:[{password:'secret'}]},app:{status:'running',version:1,config:{password:'secret'},userConfig:{secret:'secret'}},metadata:{latestVersion:2,password:'secret'},config:'secret'}]});
   assert.deepEqual(result,{installed:[{info:{id:'transcriber',name:'Transcriber'},app:{status:'running',version:1},metadata:{latestVersion:2}}]});
@@ -50,4 +53,46 @@ test('Store reads the shell app list from the configured loopback Agent Service'
   finally { s.closeAllConnections(); await new Promise(r=>s.close(r)); }
   assert.equal(res.status,200); assert.equal(j.complete,true); assert.deepEqual(j.unavailable,[]);
   assert.ok(seen.includes('http://127.0.0.1:8798/wizard/v1/apps'));
+});
+
+// wizard-ux#2368: with the browser boundary on, the Agent Service refuses a loopback read without the shell token, and
+// the Store sat on "Installed status is incomplete" on every new box. A stand-in Agent Service with the boundary's rule.
+test('with the browser boundary on, installed-apps is complete (shell token sent from the App Manager\'s file)', async () => {
+  const token = 'a'.repeat(64), dir = mkdtempSync(join(tmpdir(), 'store-data-2368-')), file = join(dir, 'shell-token');
+  writeFileSync(file, token + '\n');
+  const as = http.createServer((req, res) => {
+    const ok = req.headers['x-wizard-shell-token'] === token;
+    res.writeHead(ok ? 200 : 401, { 'content-type': 'application/json' });
+    res.end(JSON.stringify(ok ? { apps: [{ id: 'files', url: '/files/', status: 'running' }] } : { error: 'shell_token_required', check: 'browser_boundary' }));
+  });
+  await new Promise(r => as.listen(0, '127.0.0.1', r));
+  const service = `http://127.0.0.1:${as.address().port}`;
+  const ask = async (readShellToken) => {
+    const s = http.createServer(createStoreDataRoutes({ service, readShellToken, readWam: () => ({ apps: [{ id: 'files' }] }), readRuntipi: () => ({ base: 'http://fixture', token: 't' }) }));
+    await new Promise(r => s.listen(0, '127.0.0.1', r));
+    try { return await (await fetch(`http://127.0.0.1:${s.address().port}${PREFIX}wizard/v1/installed-apps`)).json(); }
+    finally { s.closeAllConnections(); await new Promise(r => s.close(r)); }
+  };
+  try {
+    const on = await ask(() => shellToken(file));
+    assert.equal(on.complete, true); assert.deepEqual(on.unavailable, []);
+    assert.deepEqual(on.shell, [{ id: 'files', url: '/files/', status: 'running', system: false }]);
+    // Without the token the boundary refuses it: that is the bug's state, reported as incomplete (not hidden).
+    const none = await ask(() => shellToken(join(dir, 'missing')));
+    assert.equal(none.complete, false); assert.deepEqual(none.unavailable, ['shell']);
+  } finally { as.closeAllConnections(); await new Promise(r => as.close(r)); }
+});
+
+test('shell token: only a 64-hex token is sent; no file sends no header (boundary off unchanged)', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'store-data-2368-'));
+  writeFileSync(join(dir, 'bad'), 'not a token');
+  assert.equal(shellToken(join(dir, 'bad')), '');
+  assert.equal(shellToken(join(dir, 'missing')), '');
+  const headers = [];
+  const handler = createStoreDataRoutes({ service: 'http://127.0.0.1:8798', readShellToken: () => '', readWam: () => ({ apps: [] }), readRuntipi: () => ({ base: 'http://fixture', token: 't' }),
+    fetchImpl: async (url, init) => { headers.push(init?.headers || {}); return new Response(JSON.stringify({ apps: [] })); } });
+  const s = http.createServer(handler); await new Promise(r => s.listen(0, '127.0.0.1', r));
+  try { assert.equal((await (await fetch(`http://127.0.0.1:${s.address().port}${PREFIX}wizard/v1/installed-apps`)).json()).complete, true); }
+  finally { s.closeAllConnections(); await new Promise(r => s.close(r)); }
+  assert.ok(headers.length && headers.every(h => !Object.keys(h).some(k => k.toLowerCase() === 'x-wizard-shell-token')));
 });
