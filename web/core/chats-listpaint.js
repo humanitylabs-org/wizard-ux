@@ -136,7 +136,7 @@ window.WizCore.chatsParts.listpaint = function ({ actAllAgents, activityBody, ar
     // Sends a graceful restart holds get their own Saved heading, never counted as Working (wizard-ux issue 1362).
     const heldRow = s => !!globalThis.WizReach?.restartHeld?.(s);
     if (groups.working?.some(heldRow)) { groups.saved = groups.working.filter(heldRow); groups.working = groups.working.filter(s => !heldRow(s)); }
-    // SEARCH_RELEVANCE (chat-search.js): coverage → relevance × bounded recency; Archive/pins are neutral.
+    // Search hits list newest first by the row's card clock (chat-search.js rank, wizard-ux issue 2446); Archive/pins are neutral.
     const ranked = n ? BS.rank(hit, n, LIVE.cardAt, snips) : [];
     // Where each hit is, Inbox, Sent or Archived, as the tag lists say it (wizard-ux issue 2236; the Inbox's own rule).
     const tlIds = n && typeof ibPlaceWord === 'function' ? (window.WizCore?.inboxIds?.() || new Set()) : null;

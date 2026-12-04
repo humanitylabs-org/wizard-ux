@@ -9,31 +9,32 @@ const { rank, rankDetails, bodyEvidence, relevance, SEARCH_RELEVANCE: B } = wind
 const HOUR = 3600000, NOW = Date.parse('2026-10-31T12:00:00Z');
 const row = (id, title = '', hours = 0, more = {}) => ({ id, title, activityAt: new Date(NOW - hours * HOUR).toISOString(), ...more });
 const sorted = (rows, q = 'usage', hits) => Array.from(rank(rows, q, s => s.activityAt, hits, NOW), s => s.id);
-test('rare query word has more IDF weight than common query word in the same coverage tier', () => {
-  const rows = [row('common','usage'),row('rare','cloud'),...Array.from({length:8},(_,i)=>row('c'+i,'usage'))];
-  assert.equal(sorted(rows,'cloud usage')[0],'rare');
-  const d=rankDetails(rows,'cloud usage',s=>s.activityAt,null,NOW)[0]; assert.ok(d.idf.cloud>d.idf.usage);
+// owner-correction: humanitylabs-org/wizard-ux#2446 · 2026-12-04 · "Please display search results in most recent threads first, descending order. This order is random and impossible to find the threads I'm looking for."
+test('results are newest first for any query: dates never go up down the list', () => {
+  const rows=[row('t1','Miguel sync',72),row('m9','Call Miguel',600),row('s7','Miguel invoice',648),row('today','YouTube ads access',2,{searchSnippet:'forward this to Miguel or Oscar'}),row('f6','',672,{preview:'miguel'}),row('w2','Plan with Miguel',768)];
+  for (const q of ['miguel','miguel oscar','call','ads access','']) {
+    const at=rankDetails(rows,q,s=>s.activityAt,null,NOW).map(d=>d.at);
+    assert.ok(at.every((t,i)=>!i||at[i-1]>=t),q);
+  }
+  assert.deepEqual(sorted(rows,'miguel'),['today','t1','m9','s7','f6','w2']);
 });
-test('all words across fields/messages always beat partial coverage, regardless of age', () => {
-  const rows=[row('partial','cloud',0),row('all','usage',1000)];
+test('a body-only hit from today sits above a title hit from last week (also partial, phrase and dense hits)', () => {
+  assert.deepEqual(sorted([row('title','Usage burn audit',168,{archived:true}),row('body','New unrelated',1,{searchSnippet:'one usage mention'})]),['body','title']);
   const hits=new Map([['all',{query:'cloud usage',body:bodyEvidence(['cloud here','usage elsewhere'],'cloud usage') }]]);
-  assert.deepEqual(sorted(rows,'cloud usage',hits),['all','partial']);
+  assert.deepEqual(sorted([row('all','usage',1000),row('partial','cloud',0)],'cloud usage',hits),['partial','all']);
+  assert.deepEqual(sorted([row('phrase','cloud usage',5),row('reverse','usage cloud',1)],'cloud usage'),['reverse','phrase']);
+  assert.deepEqual(sorted([row('prefix','Usage audit',3),row('substring','preusage',2),row('preview','',1,{preview:'usage'})]),['preview','substring','prefix']);
 });
-test('single incidental body mention goes after a topical title, even a very old Archive title', () => {
-  assert.deepEqual(sorted([row('body','New unrelated',0,{searchSnippet:'one usage mention'}),row('title','Usage burn audit',1000,{archived:true})]),['title','body']);
+test('rows that arrive later (server, body scan) slot into their date place, not appended', () => {
+  const rows=[row('a','usage',1),row('c','usage',30)];
+  assert.deepEqual(sorted(rows),['a','c']);
+  const hits=new Map([['b',{query:'usage',body:bodyEvidence(['usage'],'usage')}]]);
+  assert.deepEqual(sorted([...rows,row('b','',10,{searchSnippet:'usage'})],'usage',hits),['a','b','c']);
 });
-test('title word-prefix 8 > substring 5 > preview 3; archived and pinned get no extra weight', () => {
+test('relevance details are still computed (IDF, density cap) for matching, not order', () => {
+  const rows = [row('common','usage'),row('rare','cloud'),...Array.from({length:8},(_,i)=>row('c'+i,'usage'))];
+  const d=rankDetails(rows,'cloud usage',s=>s.activityAt,null,NOW)[0]; assert.ok(d.idf.cloud>d.idf.usage);
   assert.equal(B.titlePrefix,8); assert.equal(B.titleSubstring,5); assert.equal(B.preview,3);
-  assert.deepEqual(sorted([row('preview','',0,{preview:'usage'}),row('substring','preusage'),row('prefix','Usage audit')]),['prefix','substring','preview']);
-  assert.deepEqual(sorted([row('a','usage',0,{archived:true}),row('b','usage',0,{pinned:true})]),['a','b']);
-});
-test('adjacent phrase in title or snippet gets a bonus, not reversed words', () => {
-  assert.deepEqual(sorted([row('reverse','usage cloud'),row('phrase','cloud usage')],'cloud usage'),['phrase','reverse']);
-  assert.deepEqual(sorted([row('reverse','',0,{searchSnippet:'usage cloud'}),row('phrase','',0,{searchSnippet:'cloud usage'})],'cloud usage'),['phrase','reverse']);
-});
-test('body density counts distinct positions across messages, is log scaled and capped', () => {
-  const hits=new Map([['many',{query:'usage',body:bodyEvidence(['usage usage','usage'],'usage')}],['one',{query:'usage',body:bodyEvidence(['usage'],'usage')}]]);
-  assert.deepEqual(sorted([row('one'),row('many')],'usage',hits),['many','one']);
   const a=relevance({},'usage',{query:'usage',body:bodyEvidence(['usage '.repeat(B.densityCap)],'usage')});
   const b=relevance({},'usage',{query:'usage',body:bodyEvidence(['usage '.repeat(1000)],'usage')});
   assert.equal(a.fields[0].weight,b.fields[0].weight); assert.equal(a.strong,true);
