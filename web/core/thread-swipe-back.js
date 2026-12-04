@@ -25,8 +25,9 @@ import { engages, commits, COMMIT_PX } from './swipe-intent.js';
   function setup(api) {
     let sw = null;
     const thread = () => { const r = api.part('thread'); return r && r.querySelector('[data-part="thread"]'); };
-    // (an alert card has its own swipe right: Done; wizard-ux issue 2214, cards only exist with wizard/alert-cards on)
-    const skip = t => !t || !t.closest || t.closest('pre, table, [data-part="composer"], .ms-track, input, textarea, [contenteditable="true"], .ch-acard');
+    // (an alert card has its own swipe right: Done; wizard-ux issue 2214, cards only exist with wizard/alert-cards on;
+    // a catch-up card its own right and left: Archive, Keep unread; issue 2380, only with wizard/inbox-cards on)
+    const skip = t => !t || !t.closest || t.closest('pre, table, [data-part="composer"], .ms-track, input, textarea, [contenteditable="true"], .ch-acard, .ch-ibc');
     const reset = th => { if (!th) return; th.style.transition = 'transform .18s ease-out, opacity .18s ease-out'; th.style.transform = ''; th.style.opacity = ''; };
     const calm = () => { try { return !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } };
     // The one settle (page swipe and view steps): the arriving view starts 48 px off on `side` (-1 left, 1 right) at

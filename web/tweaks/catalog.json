@@ -60,7 +60,8 @@
     "wizard/messenger-default",
     "wizard/status-marks",
     "wizard/app-short-names",
-    "wizard/chats-double-tap"
+    "wizard/chats-double-tap",
+    "wizard/inbox-cards"
   ],
   "defaults": [
     "wizard/update-hold-open"
