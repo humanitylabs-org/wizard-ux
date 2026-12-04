@@ -57,7 +57,6 @@
     "wizard/phone-bar-big",
     "wizard/agent-build-previews",
     "wizard/private-agent-ahead",
-    "wizard/messenger-recent",
     "wizard/thread-title-bar"
   ],
   "defaults": [

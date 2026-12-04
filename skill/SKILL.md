@@ -198,7 +198,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Links wait for a tap**: Desktop: links wait on a card.
 - **Machines on Home**: A slim status strip on Home; Settings › System holds the rest.
 - **Message menu on long-press**: Hold a message: Copy, Share, Reply.
-- **Messenger always in Recent**: Phone.
 - **No agent name on chats when you have one agent**: One agent: chats show no agent name.
 - **Now playing**: Bars on a playing app's icon; tap to pause. Desktop: Option+P.
 - **One quiet phone notification**: Android: no Ready line.
@@ -230,6 +229,7 @@ Switches that are ordinary settings or views, not tester switches:
 - **Open the holding app**: Update banner opens it. Where: Settings › Try new features › Open the holding app.
 
 No longer switches (owners and old chats may still name them):
+- **Messenger in Recent**: on for all.
 - **Tag icons**: on for all.
 - **Orb sees what you watch**: on for all.
 - **App header**: on for all.

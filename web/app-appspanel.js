@@ -202,14 +202,12 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
   // The Messenger slot's menu lists only what the slot can hold: an app with a screen of its own (never Chats or an
   // agent's chats, which live in the Chats section), as Pin an app here did.
   const apFits = a => !!a && (apState.target !== 'slot' || (!!a.url && a.kind === 'wizard' && a.id !== CHATS_APP.id && !a.agent));
-  /* Messenger always at the bottom of Recent (wizard-ux issue 2325, switch wizard/messenger-recent; James, 2 Dec 2026:
+  /* Messenger always at the bottom of Recent (wizard-ux issue 2325, on for everyone; James, 2 Dec 2026:
    * "let's make it really easy for the user to switch back to Messenger"): the Messenger slot's own app (core/phone-bar.js
    * defaultSlot, Messenger on a normal install) is always Recent's last row in both slots' menus, with no × and outside
    * Recent's four (when it is also a recent app it moves there, once), unless Pinned shows it. A pick goes the usual
    * way (the slot's menu puts the default back). */
-  const apHomeOn = () => { try { return (document.documentElement.getAttribute('data-tweaks') || '').split(' ').includes('wizard/messenger-recent'); } catch (_) { return false; } };
   function apHomeApp(favs) {
-    if (!apHomeOn()) return null;
     const id = window.WizCore.phoneBar?.defaultSlot?.(APP, APPS, CHATS_APP.id) || '', a = id && APP[id];
     return a && apUsable(a) && apFits(a) && !favs.some(x => x && x.id === a.id) ? a : null;
   }
