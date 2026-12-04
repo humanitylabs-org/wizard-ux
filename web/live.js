@@ -294,7 +294,9 @@
     if (now - h.at > HOLD_DAYS * DAY) { holdEnd(k); return; }
     // His own send (from any device), or the run now waits for his approval: back with no tag.
     if (Math.max(holdMs(s.lastUserAt), holdMs(pend?.at)) > h.at || needsApproval(s)) { holdEnd(k); return; }
-    if (now - h.at < HOLD_MS) { s.archived = true; return; }
+    // A row from the list this device stored (no fresh read yet, or every read refused) says nothing new about the box:
+    // it stays archived, never ends the hold (wizard-ux issue 2427).
+    if (now - h.at < HOLD_MS || (typeof STORED_ROWS !== 'undefined' && STORED_ROWS.has(s))) { s.archived = true; return; }
     if (s.archived) return;
     const agentAt = Math.max(holdMs(s.lastAssistantAt), s.previewRole === 'assistant' ? holdMs(s.previewAt) : 0);
     if (agentAt <= h.at) { holdEnd(k); return; } // nothing new: restored on another device
@@ -536,6 +538,21 @@
       localStorage.setItem(SNAP_KEY, JSON.stringify({ schema: 1, at: store.at || Date.now(), sessions: rows, deferred: store.deferred || {} }));
       store.snapAt = Date.now();
     } catch (e) { try { localStorage.removeItem(SNAP_KEY); } catch (_) {} }
+  }
+  // Rows painted from the stored list, not from a read of the box (holdApply).
+  const STORED_ROWS = new WeakSet();
+  /* What the owner just did to a chat (Archive, Restore, Snooze, a rename) and the box accepted, also in the stored list,
+   * at once (wizard-ux issue 2427). writeSnap only runs after a list read that worked: while every read is refused
+   * (a proxy 414, offline) an archived chat came back, un-archived, each time the app opened again. */
+  function patchSnap(store, s, fields) {
+    if (!s?.id || (s.agent && otherAgent(s.agent))) return;
+    try {
+      const v = readSnap(), row = v?.sessions.find(x => x && x.id === s.id); if (!row) return;
+      for (const k of fields) { if (s[k] === undefined) delete row[k]; else row[k] = clipDeep(s[k]); }
+      const key = seenKeyOf(s), d = store.deferred?.[key];
+      v.deferred = v.deferred || {}; if (d) v.deferred[key] = d; else delete v.deferred[key];
+      localStorage.setItem(SNAP_KEY, JSON.stringify(v));
+    } catch (_) {}
   }
 
   /* A Space is an explicit membership list, not an archive window. Read only its
@@ -1274,7 +1291,7 @@
       const entry = { patch }; OVER.set(id, entry); Object.assign(s, patch); this.emit();
       // Safety: a write that never answers must not pin the thread out of its list (or block the next tap) forever; after capMs it counts as failed and the thread is restored (Close & file polls for up to 10 minutes, so it gets 11).
       let stall; const cap = new Promise((_, no) => { stall = setTimeout(() => no(new Error('write timed out')), capMs); });
-      try { await Promise.race([write(s), cap]); clearTimeout(stall); entry.settled = Date.now(); this.emit(); setTimeout(() => this.refresh(), 50); return true; }
+      try { await Promise.race([write(s), cap]); clearTimeout(stall); entry.settled = Date.now(); if (typeof patchSnap === 'function') patchSnap(this, s, ['archived', 'deferred', 'deferredAt', 'restoredAt']); this.emit(); setTimeout(() => this.refresh(), 50); return true; }
       catch (e) {
         clearTimeout(stall); if (OVER.get(id) === entry) OVER.delete(id);
         const c = this.session(id);
@@ -1375,7 +1392,7 @@
         if (!r.ok) { let msg = ''; try { msg = (await r.json())?.error?.message || ''; } catch (e) {} throw Object.assign(new Error(msg || 'rename failed'), { status: r.status }); }
         entry.settled = ++titleRead;
         confirmTitle(this, id, entry);
-        writeSnap(this);
+        writeSnap(this); if (typeof patchSnap === 'function') patchSnap(this, s, ['title']);
         setTimeout(() => this.refresh(), 50); return true;
       } catch (e) {
         if (RENAMES.get(key) === entry) {
@@ -1446,7 +1463,7 @@
   // Wizard (in its desk, or another tab) writes the same key when a chat is opened.
   addEventListener('storage', e => { if (e.key === SEEN_KEY || e.key === SEEN_BASE) { L.seen = merge(L.seen, readLocal()); L.emit(); } });
   // Open on the last snapshot (see SNAP_KEY). at stays 0, so the connection banner never counts it as a live read.
-  { const snap = readSnap(); if (snap && snap.sessions.length) { L.sessions = snap.sessions; L.deferred = snap.deferred || {}; for (const s of L.sessions) applyLocal(s); L.ok = true; L.cached = true; L.cachedAt = snap.at; } }
+  { const snap = readSnap(); if (snap && snap.sessions.length) { L.sessions = snap.sessions; L.deferred = snap.deferred || {}; for (const s of L.sessions) { STORED_ROWS.add(s); applyLocal(s); } L.ok = true; L.cached = true; L.cachedAt = snap.at; } }
   document.addEventListener('visibilitychange', () => { if (document.hidden) writeSnap(L); });
   addEventListener('pagehide', () => writeSnap(L));
   document.addEventListener('visibilitychange', () => { if (!document.hidden) L.refresh(); });
