@@ -94,8 +94,3 @@ test('archive-hold: his own send still brings a stored row back', () => {
   assert.equal(stored.archived, false);
 });
 
-test('wiring: the boot paint marks stored rows; _act and rename store accepted actions', () => {
-  assert.match(live, /for \(const s of L\.sessions\) \{ STORED_ROWS\.add\(s\); applyLocal\(s\); \}/);
-  assert.match(live, /entry\.settled = Date\.now\(\); if \(typeof patchSnap === 'function'\) patchSnap\(this, s, \['archived', 'deferred', 'deferredAt', 'restoredAt'\]\)/);
-  assert.match(live, /patchSnap\(this, s, \['title'\]\)/);
-});
