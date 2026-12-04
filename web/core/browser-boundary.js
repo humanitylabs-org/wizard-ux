@@ -19,8 +19,9 @@
  *  - field.focus: the app says (a boolean, nothing else) whether a text field has focus, so the shell's dictation
  *    (core/focused-field.js) can offer the orb for a sandboxed app; fieldState(frame) and onField(fn) expose it.
  *  - orb.spot / orb.lift (wizard-ux issue 2372): orbSpot(frame, box) tells the app where the shell's orb rests over its
- *    window (a box in the window's own coordinates); the app answers how far up (px, a number, nothing else) the orb
- *    must move to leave its own controls there tappable, again whenever that changes. orbLift(frame) and onOrbLift(fn).
+ *    window (a box in the window's own coordinates); the app answers how far up (px) the orb must move to leave its own
+ *    controls there tappable and whether it steps aside at the end of a list (a number and a yes/no, nothing else),
+ *    again whenever that changes. orbLift(frame), orbAside(frame) and onOrbLift(fn).
  *  - input: a click in the app (to focus its window), the window losing focus, Esc, bare ⌥ (the keys guide) and the
  *    ⌥ codes named by keys(codes) and by the running layout's layoutKeys(codes), never plain typing; the app holds exactly those back from its own page. The shell
  *    cannot tell a real key from a made-up one, so keys(codes) must only name keys that move around the owner's own
@@ -280,7 +281,7 @@
     st.channel = newChannel(); st.ready = false; st.backPending = false; st.inflight = 0; st.netInflight = 0; st.appKeys = [];
     // A new document: whatever field it had focused is gone, and old dictation seals no longer match (gen).
     st.gen = (st.gen || 0) + 1; if (st.field) { st.field = false; fieldChanged(); }
-    if (st.orbLift) { st.orbLift = 0; orbChanged(st.frame); } // a new document says again where its controls are
+    if (st.orbLift || st.orbAside) { st.orbLift = 0; st.orbAside = false; orbChanged(st.frame); } // a new document says it again
     themedWin(st.frame)?.classList.remove('wz-themed');
     // Whatever the old document put in its window (title-bar tools) goes with it; the client sends it again.
     for (const fn of [...resetListeners]) { try { fn(st.frame); } catch (_) {} }
@@ -430,8 +431,8 @@
     }
     if (d.op === 'orb.lift') {
       // Only a number of pixels, kept within the window; only while the shell has an orb over this window.
-      const px = st.orbSpot && Number.isFinite(d.px) ? Math.max(0, Math.min(Math.round(d.px), 4000)) : 0;
-      if (px !== (st.orbLift || 0)) { st.orbLift = px; orbChanged(st.frame); }
+      const px = st.orbSpot && Number.isFinite(d.px) ? Math.max(0, Math.min(Math.round(d.px), 4000)) : 0, aside = !!st.orbSpot && d.aside === true;
+      if (px !== (st.orbLift || 0) || aside !== !!st.orbAside) { st.orbLift = px; st.orbAside = aside; orbChanged(st.frame); }
       return;
     }
     if (d.op === 'input') { input(st, d); return; }
@@ -871,11 +872,12 @@
       const st = sessions.get(frame); if (!connected(st)) return false;
       const b = orbBox(box), was = st.orbSpot;
       if (b === was || (b && was && b.x === was.x && b.y === was.y && b.w === was.w && b.h === was.h)) return true;
-      st.orbSpot = b; if (!b && st.orbLift) { st.orbLift = 0; orbChanged(frame); }
+      st.orbSpot = b; if (!b && (st.orbLift || st.orbAside)) { st.orbLift = 0; st.orbAside = false; orbChanged(frame); }
       if (st.ready) send(st, 'orb.spot', { box: b });
       return true;
     },
     orbLift(frame) { const st = sessions.get(frame); return connected(st) && st.orbSpot ? st.orbLift || 0 : 0; },
+    orbAside(frame) { const st = sessions.get(frame); return connected(st) && !!st.orbSpot && st.orbAside === true; },
     onOrbLift(fn) { if (typeof fn !== 'function') return () => {}; orbListeners.add(fn); return () => orbListeners.delete(fn); },
     // Desktop keys: which ⌥ codes the shell takes (the app then keeps them from its page), and the input it forwards.
     keys(codes) { baseKeys = codeList(codes); claimNow(); },

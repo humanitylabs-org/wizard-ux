@@ -20,7 +20,9 @@ const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'te
 const CAL = { id: 'qa-calendar', name: 'Calendar', url: '/qa-calendar/' }, NOTES = { id: 'qa-notes', name: 'Notes', url: '/qa-notes/' };
 // Issue 2372: a made-up Search with its own search bar along the bottom of the screen (as James's Search).
 const SEARCH = { id: 'qa-search', name: 'Search', url: '/qa-search/' };
-const APPS = [CAL, NOTES, SEARCH].map(a => ({ ...a, kind: 'app', source: 'apps.json' }));
+// A long settings-like page that scrolls, with a small switch at the right end of every row (the tester's case).
+const LIST = { id: 'qa-list', name: 'Settings list', url: '/qa-list/' };
+const APPS = [CAL, NOTES, SEARCH, LIST].map(a => ({ ...a, kind: 'app', source: 'apps.json' }));
 // A made-up app with its own primary button at the bottom right (like Recorder's record button).
 const page = name => `<!doctype html><html><head><meta name=viewport content="width=device-width,initial-scale=1"><title>${name}</title>
 <link rel=stylesheet href="/wizard-os-home/kit/wizard-tokens.css"><link rel=stylesheet href="/wizard-os-home/kit/wizard-ui.css">
@@ -34,6 +36,10 @@ const searchPage = () => `<!doctype html><html><head><meta name=viewport content
 form{display:flex;gap:8px;padding:8px 12px 12px}form input{flex:1;min-width:0;height:44px}form button{width:56px;height:44px}</style></head><body>
 <div id="results">${Array.from({ length: 30 }, (_, i) => `<p><a href="#r${i}">Made-up result ${i + 1}</a></p>`).join('')}</div>
 <form id="bar" onsubmit="return false"><input id="q" placeholder="Search privately"><button id="go">Go</button></form></body></html>`;
+const listPage = () => `<!doctype html><html><head><meta name=viewport content="width=device-width,initial-scale=1"><title>Settings list</title>
+<script src="/wizard-os-home/core/app-client.js"></script><style>body{margin:0;font:16px sans-serif;color:#ddd;background:#111}.row{display:flex;align-items:center;height:56px;padding:0 16px;border-bottom:1px solid #333}
+.row span{flex:1}.row button{width:44px;height:28px;border-radius:14px}</style></head><body>
+${Array.from({ length: 30 }, (_, i) => `<div class="row"><span>Made-up setting ${i + 1}</span><button id="sw${i}" role="switch" aria-checked="false" onclick="this.setAttribute('aria-checked', this.getAttribute('aria-checked') === 'true' ? 'false' : 'true')">·</button></div>`).join('')}</body></html>`;
 const now = Date.now(), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms));
 const waitFor = async (ok, ms) => { const end = Date.now() + ms; while (!ok() && Date.now() < end) await nap(150); };
 const SAID = 'Add a dentist appointment next Tuesday at nine';
@@ -58,9 +64,9 @@ async function context(b, { skin, entry, phone = true, extra = [], boundary = fa
     const q = r.request(), u = new URL(q.url()), method = q.method(), p = u.pathname;
     if (u.origin !== ORIGIN) return r.abort();
     const json = body => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
-    for (const a of [CAL, NOTES, SEARCH]) if (p.startsWith(a.url)) {
+    for (const a of [CAL, NOTES, SEARCH, LIST]) if (p.startsWith(a.url)) {
       if (p.slice(a.url.length).startsWith('api/')) return json({});
-      return r.fulfill({ status: 200, contentType: 'text/html', body: a === SEARCH ? searchPage() : page(a.name) });
+      return r.fulfill({ status: 200, contentType: 'text/html', body: a === SEARCH ? searchPage() : a === LIST ? listPage() : page(a.name) });
     }
     if (!['GET', 'HEAD'].includes(method)) {
       const body = (() => { try { return q.postDataJSON() || {}; } catch (_) { return {}; } })();
@@ -197,6 +203,40 @@ async function searchBar(b, skin, extra, r, strict, boundary = false) {
   r.search.errors = errs3;
   await ctx3.close();
   return r.search;
+}
+// Issue 2372: a page that scrolls, with a small switch at the right of every row. Scrolled to its end, the last switch
+// would sit under the orb: the orb steps aside and the switch takes a real tap; scrolled back up, the orb is there again.
+async function listEnd(b, skin, extra, r, strict, boundary = false) {
+  const ctx = await context(b, { skin, entry: { writes: [], routes: [], created: [], runs: [], rows: [], routed: {} }, extra, boundary });
+  const q = await ctx.newPage(), errs = [];
+  q.on('pageerror', e => { if (!(boundary && /Failed to read the 'serviceWorker' property/.test(String(e)))) errs.push(String(e)); });
+  await q.goto(`${ORIGIN}${PREFIX}index.html?app-session=${LIST.id}`, { waitUntil: 'commit' });
+  await q.locator('#singleApp iframe.appframe').first().waitFor({ timeout: 30000 });
+  await q.waitForSelector('#singleApp > .wapp-orb', { timeout: 15000 });
+  await nap(2000);
+  const app = () => q.frames().find(fr => fr.url().includes(LIST.url));
+  const orb = () => q.evaluate(() => { const o = document.querySelector('#singleApp > .wapp-orb'), b = o.getBoundingClientRect(), cs = getComputedStyle(o);
+    return { aside: o.classList.contains('aside'), shown: +cs.opacity > .5 && cs.pointerEvents !== 'none', x: Math.round(b.left), y: Math.round(b.top), bottom: Math.round(b.bottom) }; });
+  await app().evaluate(() => scrollTo(0, document.scrollingElement.scrollHeight)); await nap(900);
+  const last = await app().evaluate(() => { const e = document.getElementById('sw29').getBoundingClientRect(); return { x: (e.left + e.right) / 2, y: (e.top + e.bottom) / 2 }; });
+  const fr = await q.evaluate(() => { const b = document.querySelector('#singleApp > iframe').getBoundingClientRect(); return { x: b.left, y: b.top }; });
+  r.listEnd = { orb: await orb(), last: { x: Math.round(fr.x + last.x), y: Math.round(fr.y + last.y) } };
+  await q.touchscreen.tap(fr.x + last.x, fr.y + last.y); await nap(700);
+  r.listEnd.lastToggled = await app().evaluate(() => document.getElementById('sw29').getAttribute('aria-checked'));
+  r.listEnd.recording = await q.evaluate(() => document.querySelector('#singleApp > .wapp-orb')?.dataset.state || '');
+  await shot(q, `${skin}-11-list-end${boundary ? '-boundary' : ''}`);
+  await app().evaluate(() => scrollBy(0, -300)); await nap(900);
+  r.listEnd.scrolledBack = await orb();
+  if (strict) {
+    assert.ok(r.listEnd.orb.aside && !r.listEnd.orb.shown, `${skin}: at the end of the list the orb steps aside ${JSON.stringify(r.listEnd)}`);
+    assert.equal(r.listEnd.lastToggled, 'true', `${skin}: the last row's switch takes the tap ${JSON.stringify(r.listEnd)}`);
+    assert.equal(r.listEnd.recording, 'idle', `${skin}: the tap never reached the orb`);
+    assert.ok(!r.listEnd.scrolledBack.aside && r.listEnd.scrolledBack.shown, `${skin}: scrolled back up, the orb is there again ${JSON.stringify(r.listEnd)}`);
+    assert.deepEqual(errs, [], `${skin}: settings list, no page errors`);
+  }
+  r.listEnd.errors = errs;
+  await ctx.close();
+  return r.listEnd;
 }
 async function full(b) {
   const report = {};
@@ -386,6 +426,10 @@ async function full(b) {
     r.searchPlain = r.search;
     // The same with the browser owner boundary on: the app itself tells the shell where its bar is.
     await searchBar(b, skin, extra, r, true, true);
+    r.searchBoundary = r.search;
+    await listEnd(b, skin, extra, r, true);
+    r.listPlain = r.listEnd;
+    await listEnd(b, skin, extra, r, true, true);
   }
   console.log(JSON.stringify(report, null, 1));
   console.log('ok: orb in every app (issue 2273)');
@@ -395,7 +439,7 @@ async function full(b) {
   const b = await chromium.launch({ headless: true, args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
   try {
     if (STAGE === 'baseline') return await baseline(b);
-    if (STAGE === 'search') { for (const skin of (process.env.QA_SKINS || 'nebula').split(',')) for (const boundary of [false, true]) console.log(JSON.stringify(await searchBar(b, skin, [], {}, false, boundary))); return; }
+    if (STAGE === 'search') { for (const skin of (process.env.QA_SKINS || 'nebula').split(',')) for (const boundary of [false, true]) { console.log(JSON.stringify(await searchBar(b, skin, [], {}, false, boundary))); console.log(JSON.stringify(await listEnd(b, skin, [], {}, false, boundary))); } return; }
     await full(b);
   } finally { await b.close(); }
 })().catch(e => { console.error(e); process.exit(1); });

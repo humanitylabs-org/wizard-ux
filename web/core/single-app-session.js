@@ -44,7 +44,8 @@
    * own icon.
    * wizard-ux issue 2372: the orb floats over the app (no strip under it: the app keeps the whole screen) and is the
    * shell's own orb (web/orb.js), not a CSS drawing. It never leaves an app control untappable: liftOrb() moves it up
-   * clear of a control that stays put on the screen under its spot. */
+   * clear of a control that stays put on the screen under its spot, and steps aside at the end of a list whose last
+   * control it would cover. */
   let appOrb = null, orbHost = false, orbGL = null;
   const orbFacts = () => !chatsMode && frame?.isConnected && frame.parentNode === win ? { wid, app: app?.id || id, name: policy.displayName(app || { id, name: '' }), el: win, bar: head, body: win } : null;
   const orbCtx = () => ({ ...orbFacts(), toast, paint: syncAppOrb,
@@ -87,18 +88,49 @@
    * page (same-origin frames); a sandboxed app (browser boundary) works it out itself and tells the shell
    * (WizBrowserBoundary.orbSpot / orbLift). A same-origin app reads the space the orb takes above the bottom edge as
    * --wos-orb-inset. */
-  const TAPPABLE = 'a[href],button,input:not([type="hidden"]),select,textarea,label,summary,[role="button"],[role="link"],[role="tab"],[role="menuitem"],[role="switch"],[role="checkbox"],[role="radio"],[role="slider"],[role="textbox"],[role="searchbox"],[role="combobox"],[contenteditable=""],[contenteditable="true"],[onclick],[tabindex]:not([tabindex="-1"])';
-  const ORB_GAP = 8;
-  let orbLift = 0, liftT = 0, liftDoc = null, liftObs = null, liftInset = '', orbBB = null;
-  function staysPut(el, w, doc) {
-    for (let n = el; n && n.nodeType === 1; n = n.parentElement) {
-      const cs = w.getComputedStyle(n);
-      if (cs.position === 'fixed' || cs.position === 'sticky') return true;
-      if (n !== el && /(auto|scroll|overlay)/.test(cs.overflowY) && n.scrollHeight > n.clientHeight + 1) return false;
+  /* The orb's spot over an app page (wizard-ux issue 2372), in the page's own coordinates: box = where it rests.
+   * A control that stays on the screen while the page scrolls (fixed or sticky, or in a part that doesn't scroll) under
+   * it moves the orb up, clear above it (lift, px). A control in a list scrolled to its end, whose middle is under the
+   * orb or that has no finger-wide part left beside it, can't be scrolled out from under it: the orb steps aside
+   * (aside) until the list scrolls back. The same in core/single-app-session.js and core/browser-boundary-client.js. */
+  const ORB_TAPPABLE = 'a[href],button,input:not([type="hidden"]),select,textarea,label,summary,[role="button"],[role="link"],[role="tab"],[role="menuitem"],[role="switch"],[role="checkbox"],[role="radio"],[role="slider"],[role="textbox"],[role="searchbox"],[role="combobox"],[contenteditable=""],[contenteditable="true"],[onclick],[tabindex]:not([tabindex="-1"])';
+  function orbClear(doc, w, box, vw, vh) {
+    const scrolls = n => n && n.scrollHeight > n.clientHeight + 1, atEnd = n => n.scrollTop + n.clientHeight >= n.scrollHeight - 2;
+    const kind = el => {
+      for (let n = el; n && n.nodeType === 1; n = n.parentElement) {
+        const cs = w.getComputedStyle(n);
+        if (cs.position === 'fixed' || cs.position === 'sticky') return 'stays';
+        if (n !== el && /(auto|scroll|overlay)/.test(cs.overflowY) && scrolls(n)) return atEnd(n) ? 'end' : 'moves';
+      }
+      const se = doc.scrollingElement;
+      return scrolls(se) ? (atEnd(se) ? 'end' : 'moves') : 'stays';
+    };
+    const max = Math.max(0, box.y - 120);
+    let lift = 0, aside = false;
+    for (let round = 0; round < 4; round++) {
+      const O = { left: box.x, right: box.x + box.w, top: box.y - lift, bottom: box.y - lift + box.h };
+      let top = Infinity; aside = false;
+      for (const fx of [.15, .5, .85]) for (const fy of [.15, .5, .85]) {
+        const x = O.left + box.w * fx, y = O.top + box.h * fy;
+        if (x < 0 || y < 0 || x > vw || y > vh) continue;
+        let el = null; try { el = doc.elementFromPoint(x, y)?.closest?.(ORB_TAPPABLE); } catch (_) { el = null; }
+        const k = el ? kind(el) : 'moves';
+        if (k === 'moves') continue;
+        const r = el.getBoundingClientRect();
+        if (!r.width || !r.height) continue;
+        if (k === 'stays') { top = Math.min(top, r.top); continue; }
+        const b = Math.min(r.bottom, vh), cx = (r.left + r.right) / 2, cy = (r.top + b) / 2;
+        const free = Math.max(O.left - r.left, r.right - O.right) >= 32 || Math.max(O.top - r.top, b - O.bottom) >= 24;
+        if ((cx >= O.left && cx <= O.right && cy >= O.top && cy <= O.bottom) || !free) aside = true;
+      }
+      if (top === Infinity) break;
+      const next = Math.min(max, Math.ceil(box.y + box.h - top + 8));
+      if (next <= lift) break;
+      lift = next;
     }
-    const se = doc.scrollingElement;
-    return !(se && se.scrollHeight > se.clientHeight + 1);
+    return { lift, aside };
   }
+  let orbLift = 0, orbAside = false, liftT = 0, liftDoc = null, liftObs = null, liftInset = '', orbBB = null;
   function liftOrb() {
     liftT = 0;
     if (!appOrb?.isConnected || !frame?.isConnected) return;
@@ -108,32 +140,17 @@
     const fr = frame.getBoundingClientRect(), wr = win.getBoundingClientRect();
     const o = { left: wr.left + appOrb.offsetLeft, top: wr.top + appOrb.offsetTop, width: appOrb.offsetWidth, height: appOrb.offsetHeight };
     const rest = { left: o.left, right: o.left + o.width, top: o.top, bottom: o.top + o.height };
-    let lift = 0;
-    const BB = window.WizBrowserBoundary;
+    let lift = 0, aside = false;
+    const BB = window.WizBrowserBoundary, box = { x: rest.left - fr.left, y: rest.top - fr.top, w: rest.right - rest.left, h: rest.bottom - rest.top };
     if (!doc?.documentElement && BB?.orbSpot && o.width) {
-      // A sandboxed app (browser boundary): the app itself says how far up the orb must move (core/browser-boundary-client.js).
+      // A sandboxed app (browser boundary): the app itself works it out and tells the shell (core/browser-boundary-client.js).
       if (!orbBB) orbBB = BB.onOrbLift?.(f => { if (f === frame) liftSoon(0); }) || (() => {});
-      BB.orbSpot(frame, { x: rest.left - fr.left, y: rest.top - fr.top, w: rest.right - rest.left, h: rest.bottom - rest.top });
-      lift = Math.min(Math.max(0, rest.top - fr.top - 120), BB.orbLift?.(frame) || 0);
+      BB.orbSpot(frame, box);
+      lift = Math.min(Math.max(0, box.y - 120), BB.orbLift?.(frame) || 0); aside = BB.orbAside?.(frame) === true;
     } else if (doc?.documentElement && w && o.width) {
-      const max = Math.max(0, rest.top - fr.top - 120);
-      for (let round = 0; round < 4; round++) {
-        let top = Infinity;
-        const y0 = rest.top - lift, y1 = rest.bottom - lift;
-        for (const fx of [.15, .5, .85]) for (const fy of [.15, .5, .85]) {
-          const x = rest.left + (rest.right - rest.left) * fx - fr.left, y = y0 + (y1 - y0) * fy - fr.top;
-          if (x < 0 || y < 0 || x > fr.width || y > fr.height) continue;
-          let el = null; try { el = doc.elementFromPoint(x, y)?.closest?.(TAPPABLE); } catch (_) { el = null; }
-          if (!el || !staysPut(el, w, doc)) continue;
-          const r = el.getBoundingClientRect();
-          if (r.width && r.height) top = Math.min(top, fr.top + r.top);
-        }
-        if (top === Infinity) break;
-        const next = Math.min(max, Math.ceil(rest.bottom - top + ORB_GAP));
-        if (next <= lift) break;
-        lift = next;
-      }
+      ({ lift, aside } = orbClear(doc, w, box, fr.width, fr.height));
     }
+    if (aside !== orbAside) { orbAside = aside; appOrb.classList.toggle('aside', aside); }
     if (lift !== orbLift) { orbLift = lift; win.style.setProperty('--wapp-orb-lift', lift + 'px'); }
     const inset = Math.max(0, Math.round(fr.bottom - (rest.top - lift))) + 'px';
     if (doc?.documentElement && inset !== liftInset) { liftInset = inset; try { doc.documentElement.style.setProperty('--wos-orb-inset', inset); } catch (_) {} }

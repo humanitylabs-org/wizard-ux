@@ -43,8 +43,9 @@
  * IndexedDB is kept by the shell (`idb.load`, `idb.commit`, `idb.drop`, `idb.list`); `notice` `idb` (onIdb) says another
  * window of the app changed a database.
  * The shell's orb (`orb.spot`, wizard-ux issue 2372): the shell says where its orb rests over this window; this page
- * answers `orb.lift`, how many px up the orb must move so none of its own controls that stay on the screen sit under
- * it (only that number), and again whenever its page changes it.
+ * answers `orb.lift`: how many px up the orb must move so none of its own controls that stay on the screen sit under
+ * it, and whether it should step aside at the end of a list (a number and a yes/no, nothing else), again whenever its
+ * page changes them.
  * Links (`link.open`): app-client.js hands a tapped link that leaves this window (a new tab, another site, a page
  * outside `home`, the window's app path from the hello, or window.open) to the shell, which opens it as for a
  * same-origin app; only right after a real tap here.
@@ -207,41 +208,54 @@
     if (e.isTrusted && winFocus && typeof document.hasFocus === 'function' && !document.hasFocus()) { try { winFocus.call(globalThis); } catch (_) {} }
     if (channel) send({ op: 'input', kind: 'pointer' });
   }, true);
-  /* The shell's orb over this window (wizard-ux issue 2372; the same rule as core/single-app-session.js liftOrb for a
-   * same-origin app): a control that stays on the screen while the page scrolls (fixed or sticky, or in a part of the
-   * page that doesn't scroll) under the orb's spot moves the orb up, clear above it. */
+  /* The orb's spot over an app page (wizard-ux issue 2372), in the page's own coordinates: box = where it rests.
+   * A control that stays on the screen while the page scrolls (fixed or sticky, or in a part that doesn't scroll) under
+   * it moves the orb up, clear above it (lift, px). A control in a list scrolled to its end, whose middle is under the
+   * orb or that has no finger-wide part left beside it, can't be scrolled out from under it: the orb steps aside
+   * (aside) until the list scrolls back. The same in core/single-app-session.js and core/browser-boundary-client.js. */
   const ORB_TAPPABLE = 'a[href],button,input:not([type="hidden"]),select,textarea,label,summary,[role="button"],[role="link"],[role="tab"],[role="menuitem"],[role="switch"],[role="checkbox"],[role="radio"],[role="slider"],[role="textbox"],[role="searchbox"],[role="combobox"],[contenteditable=""],[contenteditable="true"],[onclick],[tabindex]:not([tabindex="-1"])';
-  let orbSpot = null, orbSent = -1, orbT = 0, orbWatch = null;
-  function orbStays(el) {
-    for (let n = el; n && n.nodeType === 1; n = n.parentElement) {
-      const cs = getComputedStyle(n);
-      if (cs.position === 'fixed' || cs.position === 'sticky') return true;
-      if (n !== el && /(auto|scroll|overlay)/.test(cs.overflowY) && n.scrollHeight > n.clientHeight + 1) return false;
-    }
-    const se = document.scrollingElement;
-    return !(se && se.scrollHeight > se.clientHeight + 1);
-  }
-  function orbLift() {
-    orbT = 0;
-    if (!orbSpot || !channel) return;
-    const b = orbSpot, max = Math.max(0, b.y - 120);
-    let lift = 0;
+  function orbClear(doc, w, box, vw, vh) {
+    const scrolls = n => n && n.scrollHeight > n.clientHeight + 1, atEnd = n => n.scrollTop + n.clientHeight >= n.scrollHeight - 2;
+    const kind = el => {
+      for (let n = el; n && n.nodeType === 1; n = n.parentElement) {
+        const cs = w.getComputedStyle(n);
+        if (cs.position === 'fixed' || cs.position === 'sticky') return 'stays';
+        if (n !== el && /(auto|scroll|overlay)/.test(cs.overflowY) && scrolls(n)) return atEnd(n) ? 'end' : 'moves';
+      }
+      const se = doc.scrollingElement;
+      return scrolls(se) ? (atEnd(se) ? 'end' : 'moves') : 'stays';
+    };
+    const max = Math.max(0, box.y - 120);
+    let lift = 0, aside = false;
     for (let round = 0; round < 4; round++) {
-      let top = Infinity;
+      const O = { left: box.x, right: box.x + box.w, top: box.y - lift, bottom: box.y - lift + box.h };
+      let top = Infinity; aside = false;
       for (const fx of [.15, .5, .85]) for (const fy of [.15, .5, .85]) {
-        const x = b.x + b.w * fx, y = b.y - lift + b.h * fy;
-        if (x < 0 || y < 0 || x > innerWidth || y > innerHeight) continue;
-        let el = null; try { el = document.elementFromPoint(x, y)?.closest?.(ORB_TAPPABLE); } catch (_) { el = null; }
-        if (!el || !orbStays(el)) continue;
+        const x = O.left + box.w * fx, y = O.top + box.h * fy;
+        if (x < 0 || y < 0 || x > vw || y > vh) continue;
+        let el = null; try { el = doc.elementFromPoint(x, y)?.closest?.(ORB_TAPPABLE); } catch (_) { el = null; }
+        const k = el ? kind(el) : 'moves';
+        if (k === 'moves') continue;
         const r = el.getBoundingClientRect();
-        if (r.width && r.height) top = Math.min(top, r.top);
+        if (!r.width || !r.height) continue;
+        if (k === 'stays') { top = Math.min(top, r.top); continue; }
+        const b = Math.min(r.bottom, vh), cx = (r.left + r.right) / 2, cy = (r.top + b) / 2;
+        const free = Math.max(O.left - r.left, r.right - O.right) >= 32 || Math.max(O.top - r.top, b - O.bottom) >= 24;
+        if ((cx >= O.left && cx <= O.right && cy >= O.top && cy <= O.bottom) || !free) aside = true;
       }
       if (top === Infinity) break;
-      const next = Math.min(max, Math.ceil(b.y + b.h - top + 8));
+      const next = Math.min(max, Math.ceil(box.y + box.h - top + 8));
       if (next <= lift) break;
       lift = next;
     }
-    if (lift !== orbSent) { orbSent = lift; send({ op: 'orb.lift', px: lift }); }
+    return { lift, aside };
+  }
+  let orbSpot = null, orbSent = '', orbT = 0, orbWatch = null;
+  function orbLift() {
+    orbT = 0;
+    if (!orbSpot || !channel) return;
+    const { lift, aside } = orbClear(document, globalThis, orbSpot, innerWidth, innerHeight), now = lift + (aside ? '/aside' : '');
+    if (now !== orbSent) { orbSent = now; send({ op: 'orb.lift', px: lift, aside }); }
   }
   const orbSoon = (ms = 250) => { if (orbSpot && !orbT) orbT = setTimeout(orbLift, ms); };
   function orbWatching(on) {
@@ -266,7 +280,7 @@
       // again on the new channel. Only a new document (pagehide) drops them.
       for (const id of [...seals.keys()]) release(id);
       home = typeof d.home === 'string' && d.home.length <= 512 && /^\/(?:(?!\.\.?\/)[^/?#\\]+\/)+$/.test(d.home) && !/%(?:2f|5c|2e|25)/i.test(d.home) ? d.home : '';
-      channel = d.channel; appSent = ''; orbSent = -1; send({ op: 'ready' }); setKeys(d.keys, d.app); reportField(true);
+      channel = d.channel; appSent = ''; orbSent = ''; send({ op: 'ready' }); setKeys(d.keys, d.app); reportField(true);
       // The backend calls the shell had taken on the old channel and not answered yet (`took`, ids only).
       const took = Array.isArray(d.took) ? new Set(d.took.slice(0, 256).filter(x => typeof x === 'string')) : null;
       for (const [id, wait] of requests) {
@@ -297,7 +311,7 @@
     if (d.op === 'keys') { setKeys(d.keys, d.app); return; }
     if (d.op === 'orb.spot') {
       const b = d.box, ok = b && typeof b === 'object' && ['x', 'y', 'w', 'h'].every(k => Number.isFinite(b[k])) && b.w > 0 && b.h > 0;
-      orbSpot = ok ? { x: b.x, y: b.y, w: b.w, h: b.h } : null; orbSent = -1; orbWatching(!!orbSpot);
+      orbSpot = ok ? { x: b.x, y: b.y, w: b.w, h: b.h } : null; orbSent = ''; orbWatching(!!orbSpot);
       if (orbSpot) orbSoon(0);
       return;
     }

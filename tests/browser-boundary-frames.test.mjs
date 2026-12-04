@@ -1224,7 +1224,8 @@ test('orb over a sandboxed app: the app answers how far up the orb moves, only a
   await tick(); await tick(); await tick();
   assert.equal(sh.B.orbLift(f.el), 740 + 52 - 744 + 8, 'the orb ends 8 px above the bar');
   const msg = f.sent.filter(m => m.data.op === 'orb.lift').at(-1).data;
-  assert.deepEqual(Object.keys(msg).sort(), ['channel', 'op', 'px', 'type', 'version'], 'nothing but the number crosses');
+  assert.deepEqual(Object.keys(msg).sort(), ['aside', 'channel', 'op', 'px', 'type', 'version'], 'nothing but the number and a yes/no crosses');
+  assert.equal(msg.aside, false); assert.equal(sh.B.orbAside(f.el), false);
   // A reload: a new document says it again on the new channel (the shell sends the spot again on ready).
   f.load(); assert.equal(sh.B.orbLift(f.el), 0);
   await tick(); await tick(); await tick();
@@ -1235,6 +1236,13 @@ test('orb over a sandboxed app: the app answers how far up the orb moves, only a
   await tick(); await tick(); await tick();
   assert.equal(sh.B.orbLift(f.el), 0);
   assert.ok(seen.includes(56) && seen.at(-1) === 0, JSON.stringify(seen));
+  // The page scrolled to the end of a list whose last row's switch sits under the orb: the orb steps aside.
+  const sw = { nodeType: 1, parentElement: null, closest() { return this; }, getBoundingClientRect: () => ({ top: 744, bottom: 784, left: 348, right: 396, width: 48, height: 40 }) };
+  Object.assign(f.a.document, { scrollingElement: { scrollHeight: 3000, clientHeight: 800, scrollTop: 2200 }, elementFromPoint: (x, y) => (x >= 348 && y >= 744 && y <= 784 ? sw : null) });
+  sh.B.orbSpot(f.el, { x: 344, y: 742, w: 52, h: 52 });
+  await tick(); await tick(); await tick();
+  assert.equal(sh.B.orbAside(f.el), true);
+  assert.equal(sh.B.orbLift(f.el), 0);
   // A made-up answer is only ever a number within the window; with no orb over the window it counts for nothing.
   sh.ev.fire('message', { source: f.a, origin: 'null', data: { type: 'wizard:boundary', version: 1, channel: f.sent.at(-1).data.channel, op: 'orb.lift', px: 'all' } });
   assert.equal(sh.B.orbLift(f.el), 0);
