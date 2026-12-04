@@ -32,6 +32,36 @@ final class PinInstantPolicy {
     /** wizard-ux issue 1959: once the pinned page has painted (the box answered), the cover leaves at most this much
      *  later, whether or not the app ever says it has loaded (its frame's load waits for every file it asks for). */
     static final long COVER_AFTER_PAGE_MS = 2_000L;
+    /** wizard-ux issue 2464: a pinned window with nothing painted this long after the tap is stuck or slow, never live.
+     *  The saved last screen gives way to the loading screen (an old picture that looks like the app takes no taps),
+     *  the loading screen offers Reload, and the stall is saved as a hang (kind "load") and sent. */
+    static final long STALL_MS = 8_000L;
+    /** ...and still nothing painted this much later (20 s from the tap): the page is loaded again once, fresh. A slow
+     *  cold load (field report 1 of issue 1830: 13 s right after a deploy) still lands before it. */
+    static final long RELOAD_AFTER_MS = 12_000L;
+
+    enum Stall { NONE, OFFER, RELOAD }
+
+    /** What a pinned window does at its stall marks: nothing once its page painted or a connection screen is up
+     *  (Connecting or Can't reach already says what is going on); the first mark shows loading and offers Reload, the
+     *  second reloads once. */
+    static Stall stall(boolean painted, boolean screenUp, int marks) {
+        if (painted || screenUp || marks > 1) return Stall.NONE;
+        return marks == 0 ? Stall.OFFER : Stall.RELOAD;
+    }
+
+    /** The saved reasons of a stalled pinned window (HangLog frames: short words, never content). */
+    static java.util.List<String> stallWhy(String app, boolean picture, int health, boolean failed, Stall what) {
+        java.util.List<String> why = new java.util.ArrayList<>();
+        why.add("app window never finished loading");
+        why.add("app " + (app == null || app.isEmpty() ? "unknown" : app.replaceAll("[^A-Za-z0-9._-]", "")));
+        why.add(picture ? "last screen was up" : "placeholder was up");
+        why.add(health == 0 ? "box not asked" : "box answered " + health);
+        why.add(failed ? "load failed" : "load did not fail");
+        why.add(what == Stall.RELOAD ? "reloaded once" : "Reload offered");
+        return why;
+    }
+
     /** An app page that answered with a redirect (Recorder: its address answers with live/) goes straight to the WebView for this
      *  long, with no phone-side read first (the WebView can't take a redirect from the phone). */
     static final long REDIRECT_KEEP_MS = 24 * 3_600_000L;

@@ -48,6 +48,9 @@ import static org.junit.Assert.*;
  *  2. Five more opens with the pinned page held back 4 s by the box: the last screen is on screen at once (time to the
  *     window's first frame with it, median logged), no Connecting, then the live app; the box is asked only whether the
  *     app's page changed (no script, stylesheet or shell file).
+ *  2b. (wizard-ux issue 2464) The pinned page never comes (the box holds it 60 s): by 9 s the last screen has given
+ *     way to the loading screen with Reload, and the stall is saved as a hang (kind "load"); Reload brings the app.
+ *     Held once more: the window loads it again by itself at 20 s and the app shows.
  *  3. The app is updated on the box: the next open shows the new version.
  *  3b. (wizard-ux issue 1959) The app's address is a redirect and its frame never finishes loading (a picture the box
  *     holds 15 s), so the pinned page never says the app has loaded: the cover still leaves within 2 s of the pinned
@@ -162,6 +165,44 @@ final class PinInstantScenario {
             }
             List<Long> sorted = new ArrayList<>(toShot); Collections.sort(sorted);
             Log.i(TAG, "last screen on screen after " + toShot + " ms, median " + sorted.get(2) + " ms (5 cold opens, page held back 4 s)");
+
+            // 2b. the pinned page never comes (wizard-ux issue 2464): loading with Reload, a saved trace, then the app
+            close(c);
+            box.clear(); box.pageDelayMs = 0; box.holdPages = 1;
+            long stuck = open(c);
+            Activity as = waitResumed(10000);
+            assertTrue("stuck: the last screen was on screen first", waitShotDrawn(as, stuck, 5000) >= 0);
+            SystemClock.sleep(Math.max(0, PinInstantPolicy.STALL_MS + 1500 - (SystemClock.uptimeMillis() - stuck)));
+            boolean[] st = new boolean[3];
+            InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> { MainActivity m = (MainActivity) as;
+                st[0] = m.pinPlaceholderShowing(); st[1] = m.pinReloadOffered(); st[2] = m.reachOfflineShowing(); });
+            assertTrue("stuck: the old last screen gave way to the loading screen", st[0]);
+            assertTrue("stuck: the loading screen offers Reload", st[1]);
+            assertFalse("stuck: no Can't reach (the box answers)", st[2]);
+            HangLog.Hang trace = null;
+            for (HangLog.Hang h : HangWatch.log(c).hangs()) if ("load".equals(h.kind) && h.frames.contains("app " + APP)) trace = h;
+            assertNotNull("stuck: the stall is saved as a hang of kind load", trace);
+            Log.i(TAG, "stuck page: saved " + trace.ms + " ms " + trace.frames);
+            shot(device, c, "stuck-reload");
+            UiObject2 reload = find(device, By.text("Reload"), 3000);
+            assertNotNull("stuck: Reload is on the screen", reload);
+            reload.click();
+            assertNotNull("stuck: Reload brings the app", find(device, By.textStartsWith("Pinned app v1"), 20000));
+            Log.i(TAG, "stuck page: the app after Reload at " + (SystemClock.uptimeMillis() - stuck) + " ms");
+            device.pressHome();
+            SystemClock.sleep(1200);
+            // held once more and left alone: the window loads it again by itself
+            close(c);
+            box.clear(); box.holdPages = 1;
+            long alone = open(c);
+            waitResumed(10000);
+            assertNotNull("stuck, left alone: the app after the window's own reload", find(device, By.textStartsWith("Pinned app v1"), 35000));
+            long took = SystemClock.uptimeMillis() - alone;
+            Log.i(TAG, "stuck page left alone: the app at " + took + " ms; box saw " + box.files());
+            assertTrue("stuck, left alone: it came from the reload at 20 s (" + took + " ms)", took >= PinInstantPolicy.STALL_MS + PinInstantPolicy.RELOAD_AFTER_MS - 500);
+            box.holdPages = 0;
+            device.pressHome();
+            SystemClock.sleep(1200);
 
             // 3. the app is updated on the box: the next open shows it
             box.version = 2;
@@ -374,6 +415,8 @@ final class PinInstantScenario {
         final List<String> seen = new CopyOnWriteArrayList<>();
         volatile boolean running = true;
         volatile long pageDelayMs = 0;
+        /** wizard-ux issue 2464: this many next pinned-page requests are held 60 s (a page that never comes). */
+        volatile int holdPages = 0;
         volatile int version = 1;
         /** wizard-ux issue 1959: the pinned page frames /qa-pin/start, a redirect to /qa-pin/; the app page asks for a
          *  picture the box holds this long (its frame's load waits for it). */
@@ -405,7 +448,10 @@ final class PinInstantScenario {
                 String status = "200 OK", type = "text/html", out, etag = null, cache = "no-cache", location = null;
                 int v = version;
                 if (path.startsWith("/wizard-os-home/?app-session=" + APP)) {
-                    if (pageDelayMs > 0) SystemClock.sleep(pageDelayMs);
+                    boolean hold;
+                    synchronized (this) { hold = holdPages > 0; if (hold) holdPages--; }
+                    if (hold) SystemClock.sleep(60000);
+                    else if (pageDelayMs > 0) SystemClock.sleep(pageDelayMs);
                     cache = "no-store";
                     out = "<!doctype html><meta charset='utf-8'><meta name='wos-release' content='abcdef012345'>"
                         + "<meta name='viewport' content='width=device-width,initial-scale=1'><body style='margin:0;background:#05030c'>"

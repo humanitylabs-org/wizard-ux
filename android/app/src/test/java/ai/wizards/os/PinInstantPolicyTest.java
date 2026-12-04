@@ -165,4 +165,23 @@ public class PinInstantPolicyTest {
         assertEquals("open wisdom: tap 0, last screen 80 ms, page 400 ms, app ready 700 ms, cover left 700 ms (app shown)",
                 PinInstantPolicy.timingLine("wisdom", true, 1_000L, 1_080L, 1_400L, 1_700L, 1_700L, "app shown"));
     }
+
+    /** wizard-ux issue 2464: Wisdom's window showed its old last screen over a page that never loaded, taking no taps,
+     *  with nothing saved. A pinned window with nothing painted shows loading and offers Reload within a few seconds,
+     *  reloads once by itself later, and says why. */
+    @Test
+    public void aWindowThatNeverLoadsShowsLoadingOffersReloadReloadsOnceAndLeavesATrace() {
+        assertTrue(PinInstantPolicy.STALL_MS <= 8_000L);
+        assertTrue("a 13 s cold load still lands first", PinInstantPolicy.STALL_MS + PinInstantPolicy.RELOAD_AFTER_MS > 15_000L);
+        assertEquals(PinInstantPolicy.Stall.OFFER, PinInstantPolicy.stall(false, false, 0));
+        assertEquals(PinInstantPolicy.Stall.RELOAD, PinInstantPolicy.stall(false, false, 1));
+        assertEquals("one automatic reload only", PinInstantPolicy.Stall.NONE, PinInstantPolicy.stall(false, false, 2));
+        assertEquals(PinInstantPolicy.Stall.NONE, PinInstantPolicy.stall(true, false, 0));   // it painted: nothing to do
+        assertEquals(PinInstantPolicy.Stall.NONE, PinInstantPolicy.stall(false, true, 0));   // Can't reach already says so
+        assertEquals(java.util.Arrays.asList("app window never finished loading", "app wisdom", "last screen was up",
+                "box answered 200", "load did not fail", "Reload offered"),
+                PinInstantPolicy.stallWhy("wisdom", true, 200, false, PinInstantPolicy.Stall.OFFER));
+        for (String w : PinInstantPolicy.stallWhy("we<ird/../app", false, -1, true, PinInstantPolicy.Stall.RELOAD)) assertEquals(w, HangLog.frame(w));
+        assertTrue(java.util.Arrays.asList(HangLog.KINDS).contains("load"));
+    }
 }

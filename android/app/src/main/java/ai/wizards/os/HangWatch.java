@@ -117,7 +117,7 @@ public final class HangWatch {
         ScrollCaptureDiagnostics.hang(c);
     }
 
-    /** Wizard-messenger issue 598: the app rebuilt its page (`kind` "renderer" or "silent", see HangLog.KINDS). Saved
+    /** Wizard-messenger issue 598: the app rebuilt its page (`kind` "renderer", "silent" or "load", see HangLog.KINDS). Saved
      *  like a hang with its short reasons (never content) and sent at once, so a restart is explained on the box. */
     public static void pageRebuilt(Context c, String kind, long ms, java.util.List<String> why) {
         HangLog l = log(c);

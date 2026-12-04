@@ -134,8 +134,9 @@
     return { lift, aside };
   }
   let orbLift = 0, orbAside = false, liftT = 0, liftDoc = null, liftObs = null, liftInset = '', orbBB = null;
+  let liftAt = 0, liftOwnStyle = null;
   function liftOrb() {
-    liftT = 0;
+    liftT = 0; liftAt = Date.now();
     if (!appOrb?.isConnected || !frame?.isConnected) return;
     let w = null, doc = null;
     try { w = frame.contentWindow; doc = frame.contentDocument; } catch (_) { w = doc = null; }
@@ -156,22 +157,32 @@
     if (aside !== orbAside) { orbAside = aside; appOrb.classList.toggle('aside', aside); }
     if (lift !== orbLift) { orbLift = lift; win.style.setProperty('--wapp-orb-lift', lift + 'px'); }
     const inset = Math.max(0, Math.round(fr.bottom - (rest.top - lift))) + 'px';
-    if (doc?.documentElement && inset !== liftInset) { liftInset = inset; try { doc.documentElement.style.setProperty('--wos-orb-inset', inset); } catch (_) {} }
+    if (doc?.documentElement && inset !== liftInset) { liftInset = inset; try { doc.documentElement.style.setProperty('--wos-orb-inset', inset); liftOwnStyle = doc.documentElement.getAttribute('style'); } catch (_) {} }
     watchLift(doc);
   }
   const liftSoon = (ms = 250) => { if (!liftT) liftT = setTimeout(liftOrb, ms); };
+  // A page that keeps changing (Wisdom's image-heavy home, wizard-ux issue 2464) is looked at again at most once a
+  // second, never for the orb's own --wos-orb-inset write (the root's style still exactly as that write left it; an
+  // app's own change of it is looked at), and not while the window is hidden.
+  const ORB_CALM_MS = 1000;
+  const liftChanged = recs => {
+    const root = liftDoc?.documentElement;
+    if (document.hidden) return;
+    if (recs.every(r => r.type === 'attributes' && r.target === root && r.attributeName === 'style') && root?.getAttribute?.('style') === liftOwnStyle) return;
+    liftSoon(Math.max(300, liftAt + ORB_CALM_MS - Date.now()));
+  };
   function watchLift(doc) {
     if (doc === liftDoc) return;
     liftObs?.disconnect(); liftObs = null; liftDoc = doc; liftInset = '';
     if (!doc?.documentElement) return;
     try {
-      liftObs = new MutationObserver(() => liftSoon(300));
+      liftObs = new MutationObserver(liftChanged);
       liftObs.observe(doc.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style', 'hidden'] });
       doc.addEventListener('scroll', () => liftSoon(200), { capture: true, passive: true });
       doc.defaultView?.addEventListener('resize', () => liftSoon(200));
     } catch (_) {}
   }
-  try { addEventListener('resize', () => liftSoon(200)); } catch (_) {}
+  try { addEventListener('resize', () => liftSoon(200)); document.addEventListener('visibilitychange', () => { if (!document.hidden) liftSoon(0); }); } catch (_) {}
   function syncAppOrb() {
     const AC = window.WosAppChats;
     if (AC && !orbHost) { orbHost = true; AC.attach({ wins: () => { const f = orbFacts(); return f ? [f] : []; }, front: () => (chats?.isHosted(wid) ? null : orbFacts()),
