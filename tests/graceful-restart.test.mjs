@@ -60,7 +60,7 @@ test('no restart waiting: one health read at load, no restart state, every label
   const h = reach({ health: () => ok({ status: 'ok' }) });
   await h.settle(); await h.settle();
   assert.deepEqual(h.calls.map(c => c[0]), ['/wizard/health']);
-  assert.equal(h.timers.at(-1), 120000); // only every 2 min while nothing restarts (wizard-ux issue 2332: health is a rare read)
+  assert.equal(h.timers.at(-1), 30000); // only every 30 s while nothing restarts
   assert.equal(h.api.restart(), null);
   assert.notEqual(h.api.label('send'), 'Saved · sends after Wizard restarts');
   h.api.paintRestart(h.hosts);
@@ -114,7 +114,7 @@ test('a failing read with no hold seen first is never called a restart', async (
   const h = reach({ health: () => { throw new Error('down'); } });
   await h.settle(); await h.settle();
   assert.equal(h.api.restart(), null);
-  assert.equal(h.timers.at(-1), 120000);
+  assert.equal(h.timers.at(-1), 30000);
 });
 
 test('overdue: the owner sees what still runs and chooses Wait longer or Restart now through the gate', async () => {

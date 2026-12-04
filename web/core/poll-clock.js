@@ -10,7 +10,8 @@
  *    30 s and a 60 s poller send their requests together, in one burst. onTick(fn) is the 30 s beat for slow reads;
  *    beat() is true while its subscribers run.
  * 3. Change number (Agent Service GET /wizard/v1/changes, docs/changes.md there). One long-poll, re-asked on the beat,
- *    answers as soon as a part (sessions, seen, inbox, schedules, preferences, workspaces, agents, channels) changed;
+ *    answers as soon as a part (sessions, seen, inbox, schedules, preferences, workspaces, agents, channels, restart)
+ *    changed;
  *    on(part, fn) runs fn then. A box without the route (404) is `absent`: readers keep their own cadence.
  * Short timeouts (setTimeout) are never touched: sends, debounces and animations behave as before. */
 (() => {
@@ -70,7 +71,7 @@
   W.setInterval(tick, TICK);
 
   /* ---- 3: the change number ---- */
-  const PARTS = ['sessions', 'seen', 'inbox', 'schedules', 'preferences', 'workspaces', 'agents', 'channels'];
+  const PARTS = ['sessions', 'seen', 'inbox', 'schedules', 'preferences', 'workspaces', 'agents', 'channels', 'restart'];
   const feed = { state: 'unknown', rev: '', parts: null, at: 0, fails: 0 };
   const subs = new Map(), stateSubs = new Set();
   let running = false, ctrl = null, wakeSleep = null, started = false;

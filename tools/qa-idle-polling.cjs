@@ -29,7 +29,7 @@ const box = { rows: [{ ...fx.row, last_active: NOW, wizard_last_assistant_at: NO
 const ws = { rev: 1, state: { desks: [] } };
 const crypto = require('node:crypto'), h16 = x => crypto.createHash('sha256').update(JSON.stringify(x)).digest('hex').slice(0, 16);
 function changes() {
-  const parts = { sessions: h16([box.rows, box.msgs]), seen: h16('-'), inbox: h16('-'), schedules: h16('-'), preferences: h16('-'), workspaces: h16(ws.rev), agents: h16('-'), channels: h16('-') };
+  const parts = { sessions: h16([box.rows, box.msgs]), seen: h16('-'), inbox: h16('-'), schedules: h16('-'), preferences: h16('-'), workspaces: h16(ws.rev), agents: h16('-'), channels: h16('-'), restart: h16('-') };
   return { rev: h16(parts), parts };
 }
 const reqs = []; let t0 = Date.now();
