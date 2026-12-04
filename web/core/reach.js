@@ -475,7 +475,8 @@
       if (el.innerHTML !== html) el.innerHTML = html;
     }
   }
-  globalThis.document?.addEventListener?.('visibilitychange', () => { if (!document.hidden) void restartPoll(); });
+  // Hidden: the next health read is not kept waiting either (wizard-ux issue 2332); showing the page reads at once.
+  globalThis.document?.addEventListener?.('visibilitychange', () => { if (!document.hidden) void restartPoll(); else if (!restart) { clearTimeout(restartTimer); restartTimer = 0; } });
   globalThis.WosPoll?.changes?.on?.('restart', () => { if (!document.hidden) void restartPoll(); });
   // Every page load watches (a reload, the phone, a second device, a PWA cold start), no switch to wait for. Only a
   // page watches: without a document (a bare script context) there is nothing to show the note on.
