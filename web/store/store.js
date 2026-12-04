@@ -4,7 +4,7 @@
  * through the shell's canonical hook (window.__wizardCloseOverlay); standalone it guards its own history. */
 import {resolveInstalled, releaseState, preferredRelease, compareApps, isUserApp, architectureReason, mergeConflicts, storeKind, hostAppId} from './store-status.js';
 import {routerNeeds, hasNeeds, pending} from './store-router.js';
-import {installRelease, followInstall, runningInstall} from './store-install.js';
+import {installRelease, followInstall, runningInstall, ownerRequest} from './store-install.js';
 import {removalPlan, removeInstalledApp, canRemove, confirmView, forgetRemoved, pendingForgets} from './store-remove.js';
 import {githubStatus, githubStart, githubSignOut, githubSheet, normalizeStatus, shouldPoll} from './store-github.js';
 await window.WosAppSetup.ready;
@@ -80,10 +80,38 @@ import {nudgeDue, nudgeHtml, nudgeStatus, personalApp, providerWord, withStandar
     }
     throw Error('catalog_limit');
   }
+  /* While WizardOS updates itself (App Manager `_updates` says installing), runtipi, the shell and the apps restart, so
+   * the installed snapshot is briefly incomplete: say Wizard is updating instead of "incomplete" / "Status unavailable",
+   * offer no Get, Update or Remove, and read everything again by itself once it finishes (wizard-ux#2367). */
+  const UPDATING = 'Your Wizard is updating. Back in a minute.';
+  const UPDATE_POLL = 4000, UPDATE_GIVE_UP = 30 * 60e3;
+  // true / false from the App Manager; null when it can't be read (an older App Manager, or one that is restarting).
+  async function osUpdating() {
+    try {
+      const r = await ownerRequest('store-install/_updates');
+      if (!r.ok) return null;
+      const d = await r.json().catch(() => null);
+      return d && typeof d === 'object' && 'installing' in d ? d.installing === true : null;
+    } catch (_) { return null; }
+  }
+  function sawUpdate(now) {
+    if (now === true) { S.updating = true; S.updatingSeen = Date.now(); }
+    // Unreadable mid-update (the App Manager restarts too): keep saying so for a while, never "incomplete".
+    else if (now === false || !S.updating || Date.now() - S.updatingSeen > UPDATE_GIVE_UP) S.updating = false;
+    clearTimeout(S.updateT); S.updateT = 0;
+    if (S.updating) S.updateT = setTimeout(watchUpdate, UPDATE_POLL);
+  }
+  async function watchUpdate() {
+    S.updateT = 0;
+    if (document.hidden) { S.updateT = setTimeout(watchUpdate, UPDATE_POLL); return; }
+    const was = S.updating; sawUpdate(await osUpdating());
+    if (was && !S.updating) load(true);   // finished: read the catalog and the installed apps again
+  }
   async function load(force=false) {
     $('refresh').disabled=true;
-    const [idx, inst, registry] = await Promise.allSettled([allApps(force), get('api/apps/installed'), get('wizard/v1/installed-apps')]);
+    const [idx, inst, registry, upd] = await Promise.allSettled([allApps(force), get('api/apps/installed'), get('wizard/v1/installed-apps'), osUpdating()]);
     $('refresh').disabled=false;
+    sawUpdate(upd.status === 'fulfilled' ? upd.value : null);
     // Keep the raw catalog: merged rows drop per-repository details, so an outage must reuse the last raw read.
     const catalog=idx.status==='fulfilled'?(S.catalog=idx.value):(S.catalog||{apps:S.apps,sources:S.sources});
     S.error=idx.status==='fulfilled'?'':'The App Index isn’t reachable right now.'; S.sources=catalog.sources;
@@ -177,6 +205,8 @@ import {nudgeDue, nudgeHtml, nudgeStatus, personalApp, providerWord, withStandar
     if (S.removing?.has(a.id)) return `<span class="get wait ${cls}" aria-live="polite">Removing…</span>`;
     // A source conflict is shown by the "Source conflict" badge beside the name; nothing here pretends to resolve it.
     if(state==='conflict') return '';
+    // WizardOS is updating: an app that opens still opens; nothing else is offered until it finishes (wizard-ux#2367).
+    if (S.updating && !(isInstalled(a) && canOpen(a))) return `<span class="get wait ${cls}" data-updating role="status" aria-label="${esc(UPDATING)}">Updating…</span>`;
     if(state==='unknown') return `<span class="get wait ${cls}" aria-label="Status unavailable">Status unavailable</span>`;
     if(['get','switch','update'].includes(state) && architectureReason(a,S.architecture)) return `<span class="get wait ${cls}" title="${esc(architectureReason(a,S.architecture))}">${S.architecture ? 'Not compatible' : 'Compatibility unavailable'}</span>`;
     if(state==='switch' || state==='update') return `<button class="get upd ${cls}" data-get="${esc(key(a))}">${state==='update'?'Update':'Switch release'}</button>`;
@@ -199,8 +229,8 @@ import {nudgeDue, nudgeHtml, nudgeStatus, personalApp, providerWord, withStandar
     $('browse-status').hidden = S.loaded && !S.error;
     $('browse-status').textContent = S.error || 'Loading the App Index…';
     const stale=S.sources.filter(s=>s.stale);
-    $('source-status').hidden=!stale.length && S.complete;
-    $('source-status').textContent=[...stale.map(s=>`${txt(s.name,60)} unavailable — showing last valid data where available.`),...(!S.complete && S.loaded?['Installed status is incomplete. Refresh before requesting a release change.']:[])].join(' ');
+    $('source-status').hidden=!stale.length && S.complete && !S.updating;
+    $('source-status').textContent=S.updating ? UPDATING : [...stale.map(s=>`${txt(s.name,60)} unavailable — showing last valid data where available.`),...(!S.complete && S.loaded?['Installed status is incomplete. Refresh before requesting a release change.']:[])].join(' ');
   }
 
   function showList(title, list, sub = '') {
@@ -219,7 +249,7 @@ import {nudgeDue, nudgeHtml, nudgeStatus, personalApp, providerWord, withStandar
     showList('Results', hits, `${hits.length} for “${S.q}”`);
   }
 
-  const removable = a => isInstalled(a) && !S.busy.has(a.id) && canRemove(S.installed.get(key(a)), S.complete);
+  const removable = a => !S.updating && isInstalled(a) && !S.busy.has(a.id) && canRemove(S.installed.get(key(a)), S.complete);
   // Same-ID listings from different repositories: say which exist and which one is installed. No fake resolve action:
   // replacing an installed app with another repository is not available from the Store yet.
   function sourcesSection(a) {
@@ -384,7 +414,7 @@ import {nudgeDue, nudgeHtml, nudgeStatus, personalApp, providerWord, withStandar
   }
   function installBuild(entry) {
     const {build, sha256} = entry.build, st = buildState(entry.build, entry);
-    if (!['new','update'].includes(st)) return;
+    if (S.updating || !['new','update'].includes(st)) return;
     entry.operation = st === 'new' ? 'install' : 'update'; entry.busy = true; showLinkSheet();
     const name = entry.info?.name || build;
     if (framed && entry.operation === 'install') try { parent.postMessage({ type: 'wizard:app-installing', id: build, job: build, name, view: true }, location.origin); } catch (_) {}
@@ -607,7 +637,7 @@ import {nudgeDue, nudgeHtml, nudgeStatus, personalApp, providerWord, withStandar
     try { const r = await fetch('/wizard/v1/apps/' + encodeURIComponent(id) + '/agents', { credentials: 'same-origin', cache: 'no-store' }); return r.ok ? await r.json() : null; } catch (_) { return null; }
   }
   async function install(a, options = {}) {
-    if (!a || architectureReason(a,S.architecture) || S.busy.has(a.id) || S.removing.has(a.id) || !['get','update','switch'].includes(status(a))) return;
+    if (!a || S.updating || architectureReason(a,S.architecture) || S.busy.has(a.id) || S.removing.has(a.id) || !['get','update','switch'].includes(status(a))) return;
     const operation = status(a)==='get'?'install':status(a);
     if(a.install_link && S.link) S.link.error='';
     S.busy.add(a.id); S.busyAt.set(a.id, Date.now());
@@ -711,7 +741,7 @@ import {nudgeDue, nudgeHtml, nudgeStatus, personalApp, providerWord, withStandar
     const rc = e.target.closest('[data-remove-confirm]'); if (rc) { e.stopPropagation(); if (!rc.disabled) confirmRemove(); return; }
     const g = e.target.closest('[data-get]');
     if (g) { e.stopPropagation(); const base=find(g.dataset.get); if(!base) return; const a=selected(base), state=status(a);
-      if(!['get','switch','update'].includes(state)) return;
+      if(S.updating || !['get','switch','update'].includes(state)) return;
       install(a); return; }
 
     const pn = e.target.closest('[data-pn-setup],[data-pn-standard],[data-pn-why]');

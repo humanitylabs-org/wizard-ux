@@ -93,7 +93,18 @@
   // ({ref, at}, optional): whatever keeps the box on main reported in recently; App Managers without it never send it.
   const unpinned = () => st?.unpinned === true;
   const followsMain = () => unpinned() && !!st?.follows_main;
-  function changed() { try { window.WosSettings?.refresh(); } catch (_) {} try { popup(); } catch (_) {} }
+  let saidUpdating = false;
+  function changed() {
+    try { window.WosSettings?.refresh(); } catch (_) {} try { popup(); } catch (_) {}
+    // Only when it starts or stops updating: the shell banner (core/status.js) repaints then.
+    const u = updating(); if (u !== saidUpdating) { saidUpdating = u; try { window.dispatchEvent(new Event('wos:os-update')); } catch (_) {} }
+  }
+  // WizardOS is installing right now (not the Mac, whose core/os-update-flow.js has its own panel): the shell banner
+  // says so over every screen (core/status.js, wizard-ux#2367). The App Manager restarts during the update too, so the
+  // last answer stands while it can't be read, for at most 30 minutes after the last one that said installing.
+  let okAt = 0;
+  const UPDATING_FOR = 30 * 60e3;
+  const updating = () => !mac() && st?.installing === true && Date.now() - okAt < UPDATING_FOR;
   // A status check that brings nothing new must not redraw Settings: a redraw resets its scroll, and a Mac's Wizard
   // checks every few seconds while it updates (core/os-update-flow.js).
   let lastSig = '';
@@ -415,7 +426,7 @@
 
   // A valid App Manager answer becomes the status (load, and Check for updates).
   function accept(d) {
-    st = d; off = false; issue = '';
+    st = d; off = false; issue = ''; okAt = Date.now();
     // core/experience.js: For everyone keeps feature switches off; tell it the channel this box is on.
     // Persist first: experience.js is deferred and reads wos.channel.v1 when it starts, so the channel holds even
     // if this answer lands before its wos:channel listener exists.
@@ -523,7 +534,7 @@
     // The update's Hermes restart is waiting for the agent's running work (App Manager `draining`): say so, and the
     // latest time it goes ahead, so a long wait doesn't look like nothing is happening. Old App Managers: as before.
     if (st.draining === true) return { state: 'building', title: `Updating ${OS()}…`, line: drainLine(), action: 'apply', label: auto ? 'Install now' : 'Install', disabled: true };
-    if (st.installing) return { state: 'building', title: `Updating ${OS()}…`, line: st.quick === true ? takes : `${takes} · Wizard reconnects by itself`, action: 'apply', label: auto ? 'Install now' : 'Install', disabled: true };
+    if (st.installing) return { state: 'building', title: `Updating ${OS()}…`, line: st.quick === true ? takes : `${takes} · Apps restart; Wizard reconnects by itself`, action: 'apply', label: auto ? 'Install now' : 'Install', disabled: true };
     if (st.unpinned || !st.update_available) return null;
     // "Update when it finishes" is waiting for Wizard's work (core/os-update-flow.js): Options asks again.
     if (st.when_idle && window.WosUpdateFlow) return { state: 'waiting', title: `${OS()} update waiting`, line: 'Updates when Wizard finishes', action: 'waitopts', label: 'Options', disabled: !!busy };
@@ -626,7 +637,7 @@
   // What the App Manager said to an apply. `waiting`: Wizard is working on something the update would stop. Never a
   // silent no-op or "Already up to date": the flow's sheet names the work, or a plain line does.
   function applied(d, ctx = shellCtx()) {
-    if (d?.started) { const quick = d.quick === true || (d.quick !== false && st?.quick === true); st = { ...st, installing: true, quick }; ctx?.toast?.('↻', `Updating ${OS()} · takes ${quick ? 'about 2 minutes' : '10–20 minutes'}`, 3200); return; }
+    if (d?.started) { const quick = d.quick === true || (d.quick !== false && st?.quick === true); st = { ...st, installing: true, quick }; okAt = Date.now(); ctx?.toast?.('↻', `Updating ${OS()} · takes ${quick ? 'about 2 minutes' : '10–20 minutes'}`, 3200); return; }
     if (d?.waiting) {
       if (valid(d)) st = d;
       if (window.WosUpdateFlow?.waiting) { window.WosUpdateFlow.waiting(st?.latest, d); return; }
@@ -693,7 +704,7 @@
     if (k && k !== store.get() && typeof setInterval === 'function') { popTimer = setInterval(popup, 1000); popTimer?.unref?.(); }
   }
   window.WosUpdates = { html, act, load, card, cardHtml, popup, popKey, ownsReload, homeInView, appRows, loadApps, post, changed, apply, applied,
-    get state() { return st; }, get issue() { return issue; }, set state(d) { if (valid(d)) { st = d; at = Date.now(); } } };
+    get state() { return st; }, get issue() { return issue; }, get updating() { return updating(); }, set state(d) { if (valid(d)) { st = d; at = okAt = Date.now(); } } };
   // Turning a switch on or off repaints Settings (wizard/os-update-waits and the other update switches).
   try { window.addEventListener?.('wos:tweak-choice', () => changed()); } catch (_) {}
   window.WosSettings?.register({ id: 'updates', aliases: ['updates'], available: () => true, html: () => html(), act: (ctx, el) => act(el, ctx) });

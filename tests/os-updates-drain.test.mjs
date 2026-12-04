@@ -60,12 +60,12 @@ test('once the wait ends the card goes back to the normal Updating line', async 
   assert.match(U.card().line, /^Waiting for your agent/);
   set({ ...STATUS, draining: false, drain_started_at: null, drain_deadline_at: null });
   await U.load(true); await tick();
-  assert.equal(U.card().line, 'Takes 10–20 minutes · Wizard reconnects by itself');
+  assert.equal(U.card().line, 'Takes 10–20 minutes · Apps restart; Wizard reconnects by itself');
 });
 
 test('an App Manager from before this keeps today’s text', async () => {
   const { U } = await load({ ...STATUS }, clock);
-  assert.deepEqual(U.card(), { state: 'building', title: 'Updating WizardOS…', line: 'Takes 10–20 minutes · Wizard reconnects by itself', action: 'apply', label: 'Install', disabled: true });
+  assert.deepEqual(U.card(), { state: 'building', title: 'Updating WizardOS…', line: 'Takes 10–20 minutes · Apps restart; Wizard reconnects by itself', action: 'apply', label: 'Install', disabled: true });
   const quick = await load({ ...STATUS, quick: true }, clock);
   assert.equal(quick.U.card().line, 'Takes about 2 minutes');
 });
