@@ -178,19 +178,38 @@
   /* ---- Tap-to-answer buttons inside a reply (wizard-ux issue 1889, on for everyone) ----
    * The agent writes [WIZARD_BUTTONS_V1]{"group","buttons":[{"id","label"}]} lines (core/chat-kit.js buttonGroups);
    * the reply draws each group's buttons where its line sits. A tap marks the button picked on the tap frame (the
-   * group's others dim) and joins this thread's batch. When no other group of that reply is still open the batch goes
-   * on the tap frame (issue 2149: no fixed wait); while one is, RB_BATCH_MS after the last tap. The batch goes as ONE ordinary
+   * group's others dim) and joins this thread's waiting picks. The rows of one reply are one form (issue 2334): while
+   * another group of that reply is still open a tap only selects, with no timer, nothing sent and no Working hold (the
+   * owner can leave or reload: the waiting picks are kept on this device per thread, like a draft, RB_STORE). The tap
+   * that answers the last open group sends every waiting pick on the tap frame (issue 2149), as ONE ordinary
    * owner message through the thread's own send path (the outbox: retries, routed agents, steering a running reply),
    * readable "Tapped Done · Workout" lines plus [WIZARD_TAPS_V1]{"taps":[{thread,message,group,button,label}]}. The
    * thread draws that message as a machine line (core/chats-attach.js). What is picked is read back from the thread's
    * own history (so a reload and every other device see it) plus this device's taps not landed yet; a group can be
-   * changed until the agent has replied after its tap. A waiting tap already shows as on its way: the pending Tapped
-   * line (replyWaitHtml, drawn by core/chats-threadpaint.js), its button busy, the thread held under Working. */
-  const RB_BATCH_MS = 1000, RB_MAX_WAIT_MS = 10000, RB_LOCAL_MS = 10 * 60e3;
+   * changed until the agent has replied after its tap. A typed send in the thread takes the waiting picks along, above
+   * its words (replyTake, core/chats-send.js). Once handed to the outbox a tap shows as on its way: the pending Tapped
+   * line (replyWaitHtml, drawn by core/chats-threadpaint.js) and its button busy. */
+  const RB_LOCAL_MS = 10 * 60e3, RB_STORE = 'wos.reply-picks.v1';
   const rbLocal = new Map(); // `${thread}\n${message}\n${group}` -> { button, label, at } (tapped here, not in the history yet)
-  const rbBatch = new Map(); // thread -> { taps: [], t, first, send, hold }
+  const rbBatch = new Map(); // thread -> { taps: [], send, repaint, toast }: picks made, not sent yet (issue 2334)
   const rbSending = new Map(); // thread -> taps handed to the outbox, until it has saved them
   const rbKey = (sid, msg, group) => `${sid}\n${msg}\n${group}`;
+  // The waiting picks on this device, per thread (issue 2334): a reload or a crash keeps them, like a typed draft.
+  function rbSave() {
+    const all = {};
+    for (const [sid, b] of rbBatch) if (b.taps.length) all[sid] = b.taps.map(({ thread, message, group, button, label, at }) => ({ thread, message, group, button, label, at }));
+    try { if (Object.keys(all).length) localStorage.setItem(RB_STORE, JSON.stringify(all)); else localStorage.removeItem(RB_STORE); } catch (_) {}
+  }
+  try {
+    const all = JSON.parse(localStorage.getItem(RB_STORE) || '{}') || {};
+    for (const [sid, taps] of Object.entries(all)) {
+      const ok = (Array.isArray(taps) ? taps : []).filter(t => t && typeof t.message === 'string' && typeof t.group === 'string' && typeof t.button === 'string' && typeof t.label === 'string')
+        .map(t => ({ thread: sid, message: t.message, group: t.group, button: t.button, label: t.label, at: Number(t.at) || Date.now() }));
+      if (!ok.length) continue;
+      rbBatch.set(sid, { taps: ok });
+      for (const t of ok) rbLocal.set(rbKey(sid, t.message, t.group), { button: t.button, label: t.label, at: t.at });
+    }
+  } catch (_) {}
   const KIT = () => window.WosChat || null;
   const tapsOfText = s => KIT()?.tapsOf ? KIT().tapsOf(s).taps : [];
   // Thread `sid`'s picks: `${message}\n${group}` -> { button, label, at, locked }. A tap in a turn the agent has answered
@@ -206,6 +225,8 @@
     for (const [k, v] of rbLocal) {
       const [s, msg, group] = k.split('\n'); if (s !== String(sid)) continue;
       const h = out.get(`${msg}\n${group}`), waiting = rbBatch.get(s)?.taps.some(t => t.message === msg && t.group === group);
+      // A waiting pick whose group was answered and replied to since (another device sent one): the history wins.
+      if (waiting && h?.locked) { const b = rbBatch.get(s); b.taps = b.taps.filter(t => !(t.message === msg && t.group === group)); if (!b.taps.length) rbBatch.delete(s); rbSave(); rbLocal.delete(k); continue; }
       if (!waiting && (now - v.at > RB_LOCAL_MS || h?.button === v.button)) { rbLocal.delete(k); continue; } // landed (or stale): history says it
       out.set(`${msg}\n${group}`, { button: v.button, label: v.label, at: v.at, locked: false, local: true });
     }
@@ -300,8 +321,9 @@
     ctx.repaint?.(); raPaint();
     return true;
   }
-  // This thread's taps not yet saved by the outbox: waiting in the batch, or handed over and being saved (issue 2149).
-  const rbWaiting = sid => [...(rbBatch.get(String(sid || ''))?.taps || []), ...(rbSending.get(String(sid || '')) || [])];
+  // This thread's taps handed to the outbox and being saved (issue 2149). Picks still waiting for the reply's other
+  // groups are not on their way (issue 2334): nothing has been sent.
+  const rbWaiting = sid => [...(rbSending.get(String(sid || '')) || [])];
   const rbOnWay = (sid, g, button) => rbWaiting(sid).some(t => t.button === button && t.group === g.group && [g.msg, ...(Array.isArray(g.also) ? g.also : [])].includes(t.message));
   // Groups of the tapped reply still open: on screen in the same message, not picked, not waiting, not an action row.
   function rbOthersOpen(box, sid) {
@@ -342,7 +364,16 @@
     }
     flush();
     for (const g of groups) if (!placed.has(g)) h += rbGroupHtml(g, picks);
-    return h;
+    return h + rbFormNote(groups, picks);
+  }
+  // Under a reply whose picks wait for its other groups (issue 2334): how many are answered, and when they go.
+  function rbFormNote(groups, picks) {
+    const sid = picks?.sid || '', form = (groups || []).filter(g => !g.buttons?.some(b => b.act));
+    if (!sid || form.length < 2) return '';
+    const waiting = rbBatch.get(sid)?.taps || [], waits = g => waiting.some(t => t.group === g.group && [g.msg, ...(Array.isArray(g.also) ? g.also : [])].includes(t.message));
+    if (!form.some(waits)) return '';
+    const n = form.filter(g => rbPick(g, picks)).length;
+    return n < form.length ? `<p class="ch-rb-wait" role="status" data-morph-key="rbw:${esc(form[0].msg)}">${n} of ${form.length} answered · sends when all are answered, or with your next message</p>` : '';
   }
   // The thread's tap message: one quiet line per tap (core/chats-attach.js turnHtml and the outbox's pending copy).
   const rbLinesHtml = taps => taps.map(t => `<span class="ch-rb-tap">${esc(KIT()?.tapLine ? KIT().tapLine(t) : `Tapped ${t.label} · ${t.group}`)}</span>`).join('');
@@ -351,14 +382,13 @@
     return `${lines}\n[WIZARD_TAPS_V1]${JSON.stringify({ taps: taps.map(({ thread, message, group, button, label }) => ({ thread, message, group, button, label })) })}[/WIZARD_TAPS_V1]`;
   }
   async function rbFlush(sid) {
-    const b = rbBatch.get(sid); if (!b) return; clearTimeout(b.t); rbBatch.delete(sid);
-    if (!b.taps.length) { window.WizLive?.releaseSend?.(b.hold); return; }
+    const b = rbBatch.get(sid); if (!b) return; rbBatch.delete(sid); rbSave();
+    if (!b.taps.length || typeof b.send !== 'function') return;
     let ok = false;
     rbSending.set(sid, [...(rbSending.get(sid) || []), ...b.taps]);
     try { ok = !!(await b.send(rbMessage(b.taps))); } catch (_) { ok = false; }
     const still = (rbSending.get(sid) || []).filter(t => !b.taps.includes(t));
     if (still.length) rbSending.set(sid, still); else rbSending.delete(sid);
-    try { window.WizLive?.releaseSend?.(b.hold); } catch (_) {} // the send's own hold (or its outbox item) has taken over
     if (!ok) { // nothing was saved: the buttons show what the agent really has
       for (const t of b.taps) { const k = rbKey(sid, t.message, t.group); if (rbLocal.get(k)?.at === t.at) rbLocal.delete(k); }
       b.toast?.('!', 'Couldn’t send that tap · try again');
@@ -383,27 +413,40 @@
     if (!b) rbBatch.set(sid, b = { taps: [], t: 0, first: at });
     b.taps = [...b.taps.filter(t => !(t.message === msg && t.group === group)), tap];
     b.send = ctx.send; b.repaint = ctx.repaint; b.toast = ctx.toast;
-    clearTimeout(b.t);
     // Nothing else in this reply is waiting for an answer: send on this frame (issue 2149). The pick paints first.
     if (!rbOthersOpen(box, sid)) { const sent = rbFlush(sid); ctx.repaint?.(); void sent; return true; }
-    // Another group is still open: wait a moment for it, the thread already under Working (live.js holdSend).
-    if (!b.hold) try { b.hold = window.WizLive?.holdSend?.(sid) || null; } catch (_) {}
-    b.t = setTimeout(() => void rbFlush(sid), Math.max(0, Math.min(RB_BATCH_MS, b.first + RB_MAX_WAIT_MS - at)));
-    ctx.repaint?.();
+    // Another group is still open (issue 2334): the tap only selects. No timer, no Working hold, nothing sent; kept.
+    rbSave(); ctx.repaint?.();
     return true;
+  }
+  // A typed send in thread `sid` (core/chats-send.js) takes its waiting picks along, above the words, in the same
+  // message (issue 2334). Returns null when none wait, else { text, settle(saved) }: settle(false) (the send was not
+  // saved) puts the picks back as waiting.
+  function rbTake(sid) {
+    sid = String(sid || ''); const b = rbBatch.get(sid); if (!b?.taps.length) return null;
+    rbBatch.delete(sid); rbSave();
+    rbSending.set(sid, [...(rbSending.get(sid) || []), ...b.taps]);
+    let open = true;
+    return { text: rbMessage(b.taps), taps: b.taps.slice(), settle(saved) {
+      if (!open) return; open = false;
+      const still = (rbSending.get(sid) || []).filter(t => !b.taps.includes(t));
+      if (still.length) rbSending.set(sid, still); else rbSending.delete(sid);
+      if (saved) return;
+      const now = rbBatch.get(sid), keep = now ? now.taps : [];
+      rbBatch.set(sid, { ...b, ...(now || {}), taps: [...b.taps.filter(t => !keep.some(x => x.message === t.message && x.group === t.group)), ...keep] }); rbSave();
+    } };
   }
   // Stop on the thread (live.js cancelSend) while taps wait in the batch: they never go, and the buttons show what the
   // agent really has. Taps already handed to the outbox are withdrawn there. Returns true when taps were dropped.
   function rbCancel(sid) {
     sid = String(sid || ''); const b = rbBatch.get(sid); if (!b) return false;
-    clearTimeout(b.t); rbBatch.delete(sid);
+    rbBatch.delete(sid); rbSave();
     for (const t of b.taps) { const k = rbKey(sid, t.message, t.group); if (rbLocal.get(k)?.at === t.at) rbLocal.delete(k); }
     try { b.repaint?.(); } catch (_) {}
     return b.taps.length > 0;
   }
-  // Leaving the page sends what is waiting at once (the outbox keeps it if the network is gone).
-  try { window.addEventListener('pagehide', () => { for (const sid of [...rbBatch.keys()]) void rbFlush(sid); }); } catch (_) {}
+  // Leaving the page sends nothing (issue 2334): waiting picks stay picked on this device until the reply is answered.
   window.WosActionCards = Object.freeze({ SCHEMA, html, paint, tap, keys: keysOf, normalize: norm, _cards: cards,
-    replyHtml: rbHtml, replyPicks: rbPicks, replyTap: rbTap, replyFlush: rbFlush, replyMessage: rbMessage, tapLinesHtml: rbLinesHtml, replyWaitHtml: rbWaitHtml, replyCancel: rbCancel,
+    replyHtml: rbHtml, replyPicks: rbPicks, replyTap: rbTap, replyFlush: rbFlush, replyMessage: rbMessage, tapLinesHtml: rbLinesHtml, replyWaitHtml: rbWaitHtml, replyCancel: rbCancel, replyTake: rbTake,
     actionsRead: raRead, _actions: raThreads });
 })();

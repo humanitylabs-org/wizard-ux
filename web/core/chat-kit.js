@@ -107,6 +107,9 @@
     return { taps, text: taps.length || src.includes('[WIZARD_TAPS_V1]') ? src.replace(/\n*[ \t]*\[WIZARD_TAPS_V1\](?:[\s\S]*?\[\/WIZARD_TAPS_V1\]|[\s\S]*$)[ \t]*\n*/g, '\n').trim() : src };
   }
   const tapLine = t => `Tapped ${t.label} · ${t.group}`;
+  // The words typed beside the taps in one message (wizard-ux issue 2334: waiting picks ride with a typed send): the
+  // text without the marker and the Tapped lines ('' for a taps-only message).
+  const tapWords = s => tapsOf(s).text.split('\n').filter(l => !/^Tapped .+ · .+$/.test(l.trim())).join('\n').trim();
   // [WIZARD_CHOICES_V1]{"choices":["Get on top of my inbox","Find a job",…]}[/WIZARD_CHOICES_V1], on its own line: tap-to-pick
   // replies under the answer (wizard-agent-service issue 650, on for everyone; the agent writes it on a first
   // chat, wizard-guide "First chat: five choices"). Plain one-line texts, 1-80 characters, at most 5, first marker only.
@@ -1562,5 +1565,5 @@
     return action && (choices.length || it.kind === 'clarify') ? { kind: it.kind || 'approval', requestId: str(it.prompt_id, it.request_id, it.id) || undefined, generation: canonical ? it.execution_generation : undefined, action, choices, ...closes } : null;
   }
 
-  window.WosChat = { K, reply, esc, homePath, isHomeUrl, parseRows, helm, imagesOf, chipFiles, tweakIds, actionIds, choiceList, buttonGroups, buttonsText, tapsOf, tapLine, RB_TOKEN, md, inline, time, drafts, copyText, copyRich, copyParts, richParts, selectionParts, bindSharePress, sharePayload, shareText, shareAssistantText, shareFile, saveFile, download: save, viewer, normalizeApproval, friendlyChoice, choiceReceipt };
+  window.WosChat = { K, reply, esc, homePath, isHomeUrl, parseRows, helm, imagesOf, chipFiles, tweakIds, actionIds, choiceList, buttonGroups, buttonsText, tapsOf, tapLine, tapWords, RB_TOKEN, md, inline, time, drafts, copyText, copyRich, copyParts, richParts, selectionParts, bindSharePress, sharePayload, shareText, shareAssistantText, shareFile, saveFile, download: save, viewer, normalizeApproval, friendlyChoice, choiceReceipt };
 })();
