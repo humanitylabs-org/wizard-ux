@@ -371,7 +371,7 @@
       "where": "Settings › Try new features › Now playing"
     },
     "miguel/calm-offline": {
-      "help": "Offline card: one path, one next step, Check again.",
+      "help": "Offline card: one next step, Check again.",
       "where": "Settings › Try new features › Calm offline card"
     },
     "wizard/failure-reason": {
@@ -383,7 +383,7 @@
       "where": "Settings › Try new features › Tell the team about failed updates"
     },
     "wizard/link-token-repair": {
-      "help": "Failing app tools: `wizard link` restores the token.",
+      "help": "Failing tools: `wizard link` fixes the token.",
       "where": "Settings › Try new features › Repair the agent's Wizard connection"
     },
     "wizard/unified-inbox": {
@@ -507,7 +507,7 @@
       "where": "Settings › Try new features › Check for updates"
     },
     "wizard/feature-groups": {
-      "help": "Sections, jump bar, pick-one rows, own menu item.",
+      "help": "Sections, jump bar, pick-one rows.",
       "where": "Settings › Try new features › Tidier Try new features"
     },
     "wizard/reply-card-buttons": {
@@ -538,8 +538,12 @@
       "help": "Apps bar at the bottom on any width.",
       "where": "Settings › Try new features › Bottom app bar on desktop"
     },
+    "wizard/two-sidebars": {
+      "help": "Chats left, Apps right (wide).",
+      "where": "Settings › Try new features › Chats left, Apps right"
+    },
     "wizard/try-feature-counts": {
-      "help": "Sends features tried, thumbs and a random box id.",
+      "help": "Shares tried switches, thumbs, a random id.",
       "where": "Settings › Try new features › Share feature counts"
     },
     "wizard/human-handoff": {

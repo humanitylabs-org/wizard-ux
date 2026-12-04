@@ -1,0 +1,16 @@
+{
+  "id": "wizard/two-sidebars",
+  "name": "Chats left, Apps right",
+  "version": "1.0.0",
+  "author": "wizard",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "desktop",
+  "issues": [
+    "humanitylabs-org/wizard-os#1341"
+  ],
+  "filed_by": "Wizard team",
+  "description": "On the wide AI apps desktop (1100 px and wider), the layout from before the Apps column moved left: Chats on the left (open), the open chat and the app side by side in the centre, and Apps on the right as an icon strip that slides out with names on hover and stays open with its pin. The Chats sidebar's bar at the bottom reads Inbox, Tags, Working and Sent. A narrower window and the phone don't change."
+}

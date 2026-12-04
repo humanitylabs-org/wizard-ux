@@ -23,7 +23,8 @@
   const doc = document, root = doc.documentElement;
   const X = () => window.__wux || null;
   // on: the desktop shell and the AI apps view (the one view with an Apps column)
-  const on = () => { try { return root.dataset.shell === 'desktop' && root.dataset.layout === 'ai-apps' && !!X()?.arrange; } catch (_) { return false; } };
+  // (Chats left, Apps right, wizard-os issue 1341, switch wizard/two-sidebars: the view's wide layout of before, no rail)
+  const on = () => { try { return root.dataset.shell === 'desktop' && root.dataset.layout === 'ai-apps' && !(root.dataset.tweaks || '').split(' ').includes('wizard/two-sidebars') && !!X()?.arrange; } catch (_) { return false; } };
   const read = () => { try { const v = JSON.parse(localStorage.getItem(KEY) || 'null'); return v && typeof v === 'object' ? v : {}; } catch (_) { return {}; } };
   const write = v => { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (_) {} };
   let state = read();   // { alock: 'left' | 'right' | null, alast: 'left' | 'right', aad2: a split was made here, chats: AI chats' side of a split, tip: true once shown }
@@ -327,7 +328,7 @@
     if (on() && !restored) { restored = true; if (['left', 'right'].includes(state.chats) && !chatsSide()) { root.dataset.appRailChats = state.chats; settling = Date.now() + 5000; relayout(); } }
     under(); soon();
   }
-  new MutationObserver(wire).observe(root, { attributes: true, attributeFilter: ['data-shell', 'data-layout', 'data-skin'] });
+  new MutationObserver(wire).observe(root, { attributes: true, attributeFilter: ['data-shell', 'data-layout', 'data-skin', 'data-tweaks'] });
   try { window.WizCore?.panes?.subscribe?.(soon); } catch (_) {}
   // (the desktop and the view come up after this file: the app list arriving and the view's first layout wire it up, so a
   // split kept from before a reload comes back once they are there)
