@@ -198,6 +198,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Links wait for a tap**: Desktop: links wait on a card.
 - **Machines on Home**: A slim status strip on Home; Settings › System holds the rest.
 - **Message menu on long-press**: Hold a message: Copy, Share, Reply.
+- **Messenger on every new Wizard**: New Wizards get Messenger.
 - **No agent name on chats when you have one agent**: One agent: chats show no agent name.
 - **Now playing**: Bars on a playing app's icon; tap to pause. Desktop: Option+P.
 - **One quiet phone notification**: Android: no Ready line.
