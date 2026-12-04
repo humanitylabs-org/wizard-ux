@@ -102,7 +102,8 @@ html:root .wapp-chats-badge:not(#_) {
 html:root .wapp-chats-badge[hidden]:not(#_) { display: none; }
 /* The right edge: a thin strip over the app that takes the swipe in (taps a few px from the edge stay the app's). */
 html:root .wapp-chats-edge:not(#_) { position: absolute; top: 0; right: 0; bottom: 0; width: 14px; z-index: 4; touch-action: pan-y; }
-html:root .win.full .wapp-chats-edge:not(#_) { display: none; }
+/* A full-screen desk window has no strip; an app's own home-screen window (#singleApp, also .win.full) keeps it (wizard-ux#2371). */
+html:root .win.full:not(#singleApp) .wapp-chats-edge:not(#_) { display: none; }
 /* The panel slides over the app from the right; fully opaque (standing rule, 28 Oct 2026). */
 html:root .wapp-chats-panel:not(#_) {
   position: absolute; inset: 0; z-index: 7; display: flex; flex-direction: column; min-height: 0;
