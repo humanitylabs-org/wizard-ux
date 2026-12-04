@@ -1,3 +1,4 @@
+// owner-correction: humanitylabs-org/wizard-ux#2350 · 2026-12-02 · "Recents should show all of the recent apps that are open so the user can close them and manage which apps are open on their phone."
 // wizard-ux issue 2350: the phone apps menu's Recent lists recently used and open apps, and × closes an open one. The
 // real Apps menu (web/app-appspanel.js, tests/fixtures/apps-panel.mjs) and the real phone sections (web/app-sections.js
 // with core/phone-bar.js) run together in one node:vm context, so a desk coming to the front goes through the same
@@ -109,4 +110,15 @@ test('an app taken off Recent and switched to through a bar slot is back on Rece
   p.ctx.window.WizCore.phoneSections.pin('calendar'); p.go(0); p.local.set('wos.apps.recentHidden.v1', JSON.stringify(['calendar']));
   p.ctx.window.WizCore.phoneSections.go('slot');
   assert.deepEqual(p.hiddenNow(), []);
+});
+
+test('× on an app with two windows closes both and keeps it off Recent, even when one of them comes to the front meanwhile', () => {
+  const p = phone({ recent: [] });
+  const a = p.open('tasks', { url: '/tasks/a' }); p.go(0); const b = p.open('tasks', { url: '/tasks/b' });
+  assert.equal(p.recentRows()[0], 'x:tasks');
+  p.closed.length = 0; p.click({ apx: 'tasks' });
+  assert.deepEqual(p.closed.map(c => c[0]).sort(), [a, b], 'both Tasks windows closed');
+  assert.ok(!p.openIds().includes('tasks'));
+  assert.ok(!p.history().includes('tasks') && p.hiddenNow().includes('tasks'));
+  assert.ok(!p.rows().includes('x:tasks'), 'its row is gone');
 });

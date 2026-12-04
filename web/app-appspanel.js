@@ -95,10 +95,11 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
   function apDropRecent(id) {
     vib(6);
     const wins = apOpenIds().has(id) && typeof closeWin === 'function' ? Object.keys(appVars.W || {}).filter(wid => APP[apWinApp(appVars.W[wid])]?.id === id) : [];
+    // Closed first: closing one of several windows may bring another of them to the front (apFronted) for a moment.
+    for (const wid of wins) closeWin(wid, true);
     apWrite(AP_HID, 'appRecentHidden', [...apRead(AP_HID), id], { op: 'add', item: id });
     store.set('recent', store.get('recent', []).filter(x => x !== id)); // this device's own list too
-    apPaint(); // the row goes in this frame
-    if (wins.length) { for (const wid of wins) closeWin(wid, true); apPaint(); }
+    apPaint(); // the row goes with this same tap
   }
   // Opened again (from here or any other tile): it is a recent app again on every device.
   function apOpened(id) {
