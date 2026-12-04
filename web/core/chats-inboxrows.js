@@ -621,14 +621,15 @@ window.WizCore.chatsParts.inboxrows = function ({ actMark, actNeeds, actUnread, 
     const empty = fresh ? '<div class="ch-empty ch-act-empty"><b>No chats yet</b><span>Tap + to start one, or tap the orb and talk.</span><button type="button" class="ch-fclear" data-chnew data-chemptynew>New chat</button></div>'
       : '<div class="ch-empty ch-ib-empty"><b>Nothing needs you</b><span>Replies and asks land here. What you sent is in Sent.</span></div>';
     const archived = noArchive ? [] : g.archive;
-    // Catch-up cards (wizard-ux issue 2380, switch wizard/inbox-cards): the Inbox tab's own list (not under Attention
-    // triage, which draws its ranked list) as cards under the greeting; Working, Snoozed and Archived stay rows.
-    const cards = ibTitled && !att && ibcOn();
+    // Catch-up cards (wizard-ux issue 2380, switch wizard/inbox-cards): the Inbox tab's own list as cards under the
+    // greeting; with Attention triage on too, its ranked list (top 3 with their place, N more waiting, the quiet feed) is
+    // drawn as cards the same way. Working, Snoozed and Archived stay rows.
+    const cards = ibTitled && ibcOn();
     if (cards) { try { ibcSwipe(elOf(w.id), w); } catch (_) {} }
     const readyInner = cards ? () => ibcBody(c, inbox, row, () => page('ready', inbox)) : () => page('ready', inbox);
     const none = () => (cards ? ibcBody(c, [], row) : '') + empty;
     if (att) return (work.length ? sec('working', 'Working', work.length, () => work.map(s => ibThreadRow(s, 0, null, true)).join(''), chatVars.secOpen.working !== false, false) : '')
-      + (att.list.length || att.feed.length ? sec('ready', 'Inbox', inboxN, () => (att.list.length ? '' : empty) + attBody(c, att, row), chatVars.secOpen.ready !== false) : drafts ? '' : empty)
+      + (att.list.length || att.feed.length ? sec('ready', 'Inbox', inboxN, () => cards ? (att.list.length ? ibcBody(c, att.list, row, () => attBody(c, att, row)) : none() + attBody(c, att, row)) : (att.list.length ? '' : empty) + attBody(c, att, row), chatVars.secOpen.ready !== false) : drafts ? '' : cards ? none() : empty)
       + (snoozed.length ? sec('snoozed', 'Snoozed', snoozed.length, () => page('snoozed', snoozed), !!chatVars.secOpen.snoozed) : '')
       + (archived.length ? sec('archived', 'Archived', archived.length, () => archived.slice(0, 200).map(s => ibThreadRow(s, 0)).join(''), !!chatVars.secOpen.archived) : '');
     if (!work.length && !inbox.length && !snoozed.length && !archived.length) return drafts ? '' : none();

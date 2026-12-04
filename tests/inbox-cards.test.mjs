@@ -28,7 +28,7 @@ const sessions = () => [
 const NOTE = { id: 'n1', title: 'App updates need a look', message: 'Two apps have updates waiting for your OK.', at: NOW - 0.5 * H, read: false };
 const groups = rows => ({ working: [], ready: rows.filter(s => !s.archived), deferred: [], archive: rows.filter(s => s.archived) });
 
-function box({ tweaks = '' } = {}) {
+function box({ tweaks = '', triage = false } = {}) {
   const rows = sessions(), calls = [];
   const LIVE = { workGroups: groups, cardAt: s => iso(s.at), quietReply: () => false, agentInbox: { needs: () => [], records: () => [] }, onChange() {}, session: id => rows.find(s => s.id === id) || null, isNew: s => !!s.fresh };
   const ctx = vm.createContext({ console, Date, Promise, String, Number, Set, Map, Array, Object, JSON, setTimeout, clearTimeout });
@@ -36,6 +36,8 @@ function box({ tweaks = '' } = {}) {
   ctx.document = { documentElement: { dataset: { tweaks, shell: 'phone' } } };
   ctx.WizConfig = { owner: () => 'Robert Example', dayParts: () => ({ h: 9 }) };
   ctx.WizChatsListModel = M; ctx.WizCore = { chatsParts: {}, activityReady: () => 0 };
+  // Attention triage (its own switch): the box's ranked list, here the Inbox items in reverse.
+  if (triage) ctx.WizCore.attentionTriage = { on: () => true, TOP: 3, plan: inbox => ({ list: [...inbox].reverse().map(x => ({ ...x, att: { why: 'why ' + x.id } })), feed: [] }) };
   vm.runInContext(read('web/core/chats-inboxrows.js'), ctx);
   const CH = { main: { tbar: 'inbox' }, 'host-ops': { tbar: 'inbox' }, box: { tbar: 'inbox' }, locked: { tbar: 'inbox' } }, chatVars = { readyOrder: 'newest', secOpen: {}, lp: null };
   const W = Object.fromEntries(Object.keys(CH).map(id => [id, { id, thread: null }]));
@@ -145,4 +147,21 @@ test('switch turned off after the cards were drawn: a swipe runs nothing, the In
   assert.deepEqual(J(f.calls), [], 'no action from a swipe with the switch off');
   const h = f.inbox();
   assert.doesNotMatch(h, /ch-ibc|data-ibc/); assert.deepEqual(order(h), ['rel', 'n1', 'ask', 'ferry']);
+});
+
+test('with Attention triage on too: its ranked list is drawn as the cards (place and why), not silently left as rows', () => {
+  const f = box({ tweaks: ID + ' wizard/attention-triage', triage: true }), h = f.inbox();
+  assert.match(h, /Good morning, Robert/);
+  assert.deepEqual(order(h), ['ferry', 'ask', 'n1'], 'the top 3 in the box\'s rank order');
+  assert.equal(cardsOf(h).length, 3, 'each is a card');
+  assert.match(h, /<div class="ch-at-top" data-att-top><div class="ch-ibc-slot"/, 'the top 3 are cards');
+  assert.match(cardsOf(h)[0], /<span class="ch-at-rk" aria-label="Number 1:">1<\/span>T ferry/, 'with their place');
+  assert.match(cardsOf(h)[0], /<span class="ch-ibc-sum">why ferry<\/span>/, 'and the box\'s why as the summary');
+  assert.match(h, /data-chattmore aria-expanded="false"><span>1 more waiting<\/span>/, 'N more waiting stays');
+  f.CH.main.attMore = true;
+  assert.deepEqual(order(f.inbox()), ['ferry', 'ask', 'n1', 'rel'], 'opened, the rest are cards too');
+  f.CH.main.ibcFold = true;
+  assert.match(f.inbox(), /class="ch-ibc-deck is-deep" data-ibcfold="open"[^>]*aria-label="Show all 4 cards"/, 'Show less folds the ranked cards too');
+  const off = box({ tweaks: 'wizard/attention-triage', triage: true }).inbox();
+  assert.doesNotMatch(off, /ch-ibc/, 'Attention triage alone: unchanged');
 });

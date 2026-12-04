@@ -11,6 +11,8 @@ html[data-tweaks~="wizard/inbox-cards"] .ch-list .ch-ibc-head { display: flex; a
 html[data-tweaks~="wizard/inbox-cards"] .ch-list .ch-ibc-hi { flex: 1; min-width: 0; font: 500 1.375rem / 1.25 var(--wz-font-ui, inherit); color: var(--wz-text); letter-spacing: -0.01em; overflow-wrap: anywhere; }
 html[data-tweaks~="wizard/inbox-cards"] .ch-list .ch-ibc-fold { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 4px 0 10px; border: 0; background: none; font: 500 0.9375rem / 1.2 var(--wz-font-ui, inherit); color: var(--wz-accent); cursor: pointer; }
 html[data-tweaks~="wizard/inbox-cards"] .ch-list .ch-ibc-fold .ch-ibc-ic { width: 16px; height: 16px; }
+/* With Attention triage on too: its top 3 and the rest are cards in the same column. */
+html[data-tweaks~="wizard/inbox-cards"] .ch-list .ch-ibc-list :is(.ch-at-top, .ch-at-rest) { display: flex; flex-direction: column; gap: 12px; }
 /* One card: its slot holds the swipe words under it. */
 html[data-tweaks~="wizard/inbox-cards"] .ch-list .ch-ibc-slot { position: relative; border-radius: 22px; }
 html[data-tweaks~="wizard/inbox-cards"] .ch-list .ch-ibc-under { position: absolute; inset: 0; display: none; align-items: center; justify-content: space-between; border-radius: 22px; overflow: hidden; pointer-events: none; }
