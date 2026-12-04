@@ -1,0 +1,16 @@
+{
+  "id": "wizard/reply-send-some",
+  "name": "Send some answers",
+  "version": "1.0.0",
+  "author": "wizard",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "chats",
+  "issues": [
+    "humanitylabs-org/wizard-ux#2413"
+  ],
+  "filed_by": "James",
+  "description": "When an agent asks several questions with reply buttons in one reply, a small Send 1 of 3 button appears under the last row after your first pick. It sends the answers you have picked so far and leaves the other questions open to answer later."
+}

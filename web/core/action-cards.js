@@ -210,6 +210,15 @@
       for (const t of ok) rbLocal.set(rbKey(sid, t.message, t.group), { button: t.button, label: t.label, at: t.at });
     }
   } catch (_) {}
+  /* Send N of M (wizard-ux issue 2413, switch wizard/reply-send-some, off): while picks of a reply with several groups
+   * wait, a button under its last row sends the picks made so far as that one message (rbSendSome). The reply is then
+   * marked on this device (RB_SOME_STORE, kept like the waiting picks): its unanswered groups stay open and a later
+   * answer goes at once as its own message. Switch off: no button and no mark, so issue 2334's form is untouched. */
+  const RB_SOME = 'wizard/reply-send-some', RB_SOME_STORE = 'wos.reply-sent-some.v1';
+  const rbSomeOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(RB_SOME); } catch (_) { return false; } };
+  let rbSkipped = [];
+  try { const v = JSON.parse(localStorage.getItem(RB_SOME_STORE) || '[]'); rbSkipped = Array.isArray(v) ? v.filter(k => typeof k === 'string') : []; } catch (_) {}
+  const rbSkip = keys => { rbSkipped = [...rbSkipped.filter(k => !keys.includes(k)), ...keys].slice(-200); try { localStorage.setItem(RB_SOME_STORE, JSON.stringify(rbSkipped)); } catch (_) {} };
   const KIT = () => window.WosChat || null;
   const tapsOfText = s => KIT()?.tapsOf ? KIT().tapsOf(s).taps : [];
   // Thread `sid`'s picks: `${message}\n${group}` -> { button, label, at, locked }. A tap in a turn the agent has answered
@@ -356,15 +365,28 @@
   // piece goes through the thread's own markdown (`mdOf`, the same media hook), groups not placed follow the text.
   function rbHtml(btext, groups, mdOf, picks) {
     const tok = KIT()?.RB_TOKEN, placed = new Set(); let h = '', buf = [];
+    // Send N of M (issue 2413, switch on) goes right under the reply's last form row, wherever that row sits.
+    const some = rbSomeHtml(groups, picks), left = new Set(some ? (groups || []).filter(g => !g.buttons?.some(b => b.act)) : []);
+    const row = g => { let r = rbGroupHtml(g, picks); if (left.delete(g) && !left.size) r += some; return r; };
     const flush = () => { const s = buf.join('\n').trim(); if (s) h += mdOf(s); buf = []; };
     for (const line of String(btext || '').split('\n')) {
       const m = tok && tok.exec(line.trim()), g = m ? groups[Number(m[1])] : null;
       if (!g || g.placed === false) { if (!m) buf.push(line); continue; }
-      flush(); h += rbGroupHtml(g, picks); placed.add(g);
+      flush(); h += row(g); placed.add(g);
     }
     flush();
-    for (const g of groups) if (!placed.has(g)) h += rbGroupHtml(g, picks);
+    for (const g of groups) if (!placed.has(g)) h += row(g);
     return h + rbFormNote(groups, picks);
+  }
+  // Send N of M (issue 2413): drawn while this reply's picks wait for its other groups, with the switch on.
+  function rbSomeHtml(groups, picks) {
+    if (!rbSomeOn()) return '';
+    const sid = picks?.sid || '', form = (groups || []).filter(g => !g.buttons?.some(b => b.act));
+    if (!sid || form.length < 2) return '';
+    const waiting = rbBatch.get(sid)?.taps || [], waits = g => waiting.some(t => t.group === g.group && [g.msg, ...(Array.isArray(g.also) ? g.also : [])].includes(t.message));
+    if (!form.some(waits)) return '';
+    const n = form.filter(g => rbPick(g, picks)).length;
+    return n && n < form.length ? `<button type="button" class="ch-rb-send" data-rb-send="${esc(form[0].msg)}" data-morph-key="rbs:${esc(form[0].msg)}">Send ${n} of ${form.length}</button>` : '';
   }
   // Under a reply whose picks wait for its other groups (issue 2334): how many are answered, and when they go.
   function rbFormNote(groups, picks) {
@@ -381,8 +403,13 @@
     const lines = taps.map(t => (KIT()?.tapLine ? KIT().tapLine(t) : `Tapped ${t.label} · ${t.group}`)).join('\n');
     return `${lines}\n[WIZARD_TAPS_V1]${JSON.stringify({ taps: taps.map(({ thread, message, group, button, label }) => ({ thread, message, group, button, label })) })}[/WIZARD_TAPS_V1]`;
   }
-  async function rbFlush(sid) {
-    const b = rbBatch.get(sid); if (!b) return; rbBatch.delete(sid); rbSave();
+  async function rbFlush(sid, only) {
+    let b = rbBatch.get(sid); if (!b) return;
+    if (only) { // just these messages' picks (Send N of M, issue 2413); the thread's other waiting picks keep waiting
+      const take = b.taps.filter(t => only.includes(t.message)), rest = b.taps.filter(t => !only.includes(t.message));
+      if (rest.length) { rbBatch.set(sid, { ...b, taps: rest }); b = { ...b, taps: take }; } else rbBatch.delete(sid);
+    } else rbBatch.delete(sid);
+    rbSave();
     if (!b.taps.length || typeof b.send !== 'function') return;
     let ok = false;
     rbSending.set(sid, [...(rbSending.get(sid) || []), ...b.taps]);
@@ -398,6 +425,7 @@
   // A tap on a reply button (core/chats-bind.js). ctx: { sid, send(text) -> promise of the outbox item (null = not
   // saved), repaint(), toast }. Returns true when it was a reply button.
   function rbTap(btn, ctx = {}) {
+    if (btn?.dataset?.rbSend !== undefined) return rbSendSome(btn, ctx);
     const box = btn?.closest?.('.ch-rb'), id = btn?.dataset?.rb, sid = String(ctx.sid || '');
     if (!box || !id || !sid || sid === '__new__') return false;
     if (btn.disabled || typeof ctx.send !== 'function') { ctx.repaint?.(); return true; }
@@ -415,8 +443,25 @@
     b.send = ctx.send; b.repaint = ctx.repaint; b.toast = ctx.toast;
     // Nothing else in this reply is waiting for an answer: send on this frame (issue 2149). The pick paints first.
     if (!rbOthersOpen(box, sid)) { const sent = rbFlush(sid); ctx.repaint?.(); void sent; return true; }
+    // The rest of this reply was skipped with Send N of M (issue 2413, switch on): a later answer goes as its own message.
+    if (rbSomeOn() && rbSkipped.includes(rbKey(sid, msg, ''))) { const sent = rbFlush(sid, [msg]); ctx.repaint?.(); void sent; return true; }
     // Another group is still open (issue 2334): the tap only selects. No timer, no Working hold, nothing sent; kept.
     rbSave(); ctx.repaint?.();
+    return true;
+  }
+  // Send N of M (issue 2413, switch wizard/reply-send-some): the picks of this reply made so far go as its one message,
+  // through the same flush as an all-answered reply; its open groups stay open, and the reply is marked so a later answer
+  // there goes at once. The button is a reply button for core/chats-bind.js, so ctx is the same.
+  function rbSendSome(btn, ctx) {
+    const sid = String(ctx.sid || ''), scope = btn?.closest?.('.msg') || btn?.parentNode;
+    if (!sid || sid === '__new__') return false;
+    if (btn.disabled || !rbSomeOn() || typeof ctx.send !== 'function') { ctx.repaint?.(); return true; }
+    let msgs = []; try { msgs = [...new Set([...(scope?.querySelectorAll?.('.ch-rb[data-rb-msg]') || [])].map(n => n.dataset.rbMsg))]; } catch (_) {}
+    if (!msgs.length) msgs = [String(btn.dataset.rbSend || '')];
+    const b = rbBatch.get(sid); if (!b?.taps.some(t => msgs.includes(t.message))) { ctx.repaint?.(); return true; }
+    rbSkip(msgs.map(m => rbKey(sid, m, '')));
+    b.send = ctx.send; b.repaint = ctx.repaint; b.toast = ctx.toast;
+    const sent = rbFlush(sid, msgs); ctx.repaint?.(); void sent;
     return true;
   }
   // A typed send in thread `sid` (core/chats-send.js) takes its waiting picks along, above the words, in the same

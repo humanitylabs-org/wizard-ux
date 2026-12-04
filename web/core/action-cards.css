@@ -57,6 +57,10 @@ html:root .msg.a .ch-rb.ch-rb-acts .ch-rb-spin { margin-left: 2px; }
 html:root .msg.a .ch-rb.ch-rb-acts .ch-rb-line { flex: 0 0 100%; margin: 0; font-size: .82em; line-height: 1.35; color: var(--wz-text-muted, var(--ink-3)); overflow-wrap: anywhere; }
 /* A reply's picks waiting for its other groups (wizard-ux issue 2334): how many are answered and when they go. */
 html:root .msg.a .ch-rb-wait { margin: 6px 0 0; font-size: .82em; line-height: 1.35; color: var(--wz-text-muted, var(--ink-3)); overflow-wrap: anywhere; }
+/* Send N of M (wizard-ux issue 2413, switch wizard/reply-send-some, off): under the reply's last row, sends the picks so far. */
+html:root .msg.a .ch-rb-send { display: inline-flex; align-items: center; min-height: 32px; margin: 6px 0 0; padding: 4px 12px; border: 1px solid var(--wz-accent); border-radius: 999px; background: none; color: var(--wz-accent); font: inherit; font-size: .88em; font-weight: 600; cursor: pointer; }
+html:root .msg.a .ch-rb-send:not(:disabled):active { transform: scale(.96); }
+html:root .msg.a .ch-rb-send:focus-visible { outline: 2px solid var(--wz-accent); outline-offset: 2px; }
 html:root .msg.a .ch-rb.ch-rb-acts .ch-rb-err { flex: 0 0 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0; font-size: .82em; line-height: 1.35; color: var(--wz-danger, var(--wz-text)); overflow-wrap: anywhere; }
 html:root .msg.a .ch-rb.ch-rb-acts .ch-rb-retry { min-height: 32px; padding: 4px 12px; border: 1px solid var(--wz-border); border-radius: 10px; background: var(--wz-surface-raised, var(--wz-surface)); color: var(--wz-text); font: inherit; font-weight: 600; cursor: pointer; }
 html:root .msg.a .ch-rb.ch-rb-acts .ch-rb-retry:focus-visible { outline: 2px solid var(--wz-accent); outline-offset: 2px; }
