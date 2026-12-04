@@ -228,15 +228,21 @@
       wakeWait?.();
       if (st.base && lastLocal && !same(now(), lastLocal)) schedule();
     }
+    // wizard-ux issue 2332: nothing is read while the page is hidden (showing it wakes this loop). On a box with the change
+    // number (core/poll-clock.js) there is no long-poll of its own: the box says when the desks changed (wake), and the
+    // shared beat reads every 5 minutes.
+    const feedLive = () => !!globalThis.WosPoll?.changes?.live?.();
+    let readAt = 0;
     async function loop() {
       let fails = 0;
       while (alive) {
+        if (document.hidden) { await pause(3600e3); continue; }
         if (off()) { await pause(5000); continue; }
         const controller = new AbortController(), baseline = st;
         poll = controller;
         const deadline = setTimeout(() => controller.abort(), 35000);
         try {
-          const wait = document.hidden || !st.base || ok !== true ? 0 : 25; // answer at once until in sync, then long-poll
+          const wait = !st.base || ok !== true || feedLive() ? 0 : 25; // answer at once until in sync, then long-poll
           const { status, j } = await req('GET', `?since=${st.base ? st.rev : -1}&wait=${wait}`, undefined, controller.signal);
           if (!alive || controller.woken || off()) continue;
           if (status !== 200 || !j || !Array.isArray(j.state?.desks)) throw new Error('state ' + status);
@@ -245,8 +251,8 @@
           if (!busy && st === baseline) {
             if (j.rev !== st.rev || !st.base || !same(j.state, st.base)) arrive(j); else take(j);
           }
-          if (ok !== true) { ok = true; } emit(); fails = 0;
-          if (document.hidden) await pause(15000);
+          if (ok !== true) { ok = true; } emit(); fails = 0; readAt = Date.now();
+          if (feedLive() && !document.hidden) await pause(3600e3);
         } catch (e) {
           if (!alive) break;
           if (controller.woken) continue;
@@ -271,6 +277,11 @@
     addEventListener('pagehide', flush);
     for (const type of ['pageshow', 'focus', 'online']) addEventListener(type, wake);
     for (const type of ['visibilitychange', 'resume']) document.addEventListener?.(type, wake);
+    // Going hidden ends a long-poll in flight (the loop then waits for the page to show again).
+    const hide = () => { if (!document.hidden) return; if (poll) { poll.woken = true; poll.abort(); } wakeWait?.(); };
+    document.addEventListener?.('visibilitychange', hide);
+    const unFeed = globalThis.WosPoll?.changes?.on?.('workspaces', wake);
+    const unTick = globalThis.WosPoll?.onTick?.(() => { if (feedLive() && Date.now() - readAt >= 290e3) wake(); });
     const start = setTimeout(loop, 300);
     if (st.base && lastLocal && !same(now(), lastLocal)) setTimeout(schedule, 0); // offline edits from before a reload
     const api = {
@@ -279,6 +290,7 @@
         window.removeEventListener?.('pagehide', flush);
         for (const type of ['pageshow', 'focus', 'online']) window.removeEventListener?.(type, wake);
         for (const type of ['visibilitychange', 'resume']) document.removeEventListener?.(type, wake);
+        document.removeEventListener?.('visibilitychange', hide); unFeed?.(); unTick?.();
       },
       get on() { return !off(); }, get absent() { return absent; }, get ok() { return ok; }, get closed() { return closed; }, get info() { return info; }, get name() { return name; }, get rev() { return st.rev; },
     };

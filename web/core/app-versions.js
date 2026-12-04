@@ -18,19 +18,23 @@
   const FEED = new URL('../store-data/wizard/v1/installed-apps', document.currentScript.src).href;
   const POLL = 120e3, FRESH = 15e3, TICK = 3000;
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  let revs = null, at = 0, inflight = null, off = false;
+  let revs = null, at = 0, tried = 0, inflight = null, off = false;
   const hist = [];                 // recent feed readings [{ at, revs }], to date documents that loaded between checks
   const base = new WeakMap();      // app document -> revision live when it loaded
   const reloading = new WeakMap(); // frame -> the document being replaced (skip until it is gone)
   const strips = new Map();        // frame -> { el, rev, armed }
   const dismissed = new WeakMap(); // frame -> revision whose strip was closed with ×
+  const unrevised = new WeakSet(); // app documents whose app had no revision in the last feed read
   const log = [];
   const note = (...a) => { log.push([Date.now(), ...a]); if (log.length > 60) log.shift(); };
 
   function fetchRevs(force) {
     if (off) return Promise.resolve(revs);
-    if (!force && revs && Date.now() - at < FRESH) return Promise.resolve(revs);
+    // Only a forced read goes to the network once there is a reading (wizard-ux issue 2332: the 3 s local scan re-read the
+    // feed every 15 s here, so the promised 2-minute cadence never applied). scan() forces it for a new document.
+    if (!force && (revs || Date.now() - tried < POLL)) return Promise.resolve(revs);
     if (inflight) return inflight;
+    tried = Date.now();
     inflight = (async () => {
       try {
         const r = await fetch(FEED, { cache: 'no-store', credentials: 'same-origin' });
@@ -127,7 +131,9 @@
     try {
       let list = S.update.frames();
       // A document seen for the first time takes the revision live now: fetch one if ours is stale.
-      const fresh = list.some(f => { const d = docOf(f.frame); return d && !base.has(d) && reloading.get(f.frame) !== d; });
+      // A document whose app the feed has no revision for stays unknown until the next 2-minute read: it never forces a read
+      // (wizard-ux issue 2332: such a frame made this read the feed every 15 s instead of every 2 minutes).
+      const fresh = list.some(f => { const d = docOf(f.frame); return d && !base.has(d) && !unrevised.has(d) && reloading.get(f.frame) !== d; });
       const r = await fetchRevs(net || (fresh && Date.now() - at > FRESH)); if (!r) return;
       list = S.update.frames();
       for (const s of [...strips.keys()]) if (!list.some(f => f.frame === s)) clearStrip(s);
@@ -135,7 +141,7 @@
         const doc = docOf(f.frame); if (!doc) continue;
         if (reloading.get(f.frame) === doc) continue;
         reloading.delete(f.frame);
-        const now = r.get(f.appId); if (!now) continue;
+        const now = r.get(f.appId); if (!now) { unrevised.add(doc); continue; }
         if (!base.has(doc)) base.set(doc, loadedRev(doc, f.appId, now));
         if (base.get(doc) === now) { clearStrip(f.frame); continue; }
         const s = strips.get(f.frame);
@@ -147,12 +153,19 @@
     } finally { scanning = false; }
   }
   let lastNet = 0;
+  // The 2-minute feed read leaves on the shell's shared beat (core/poll-clock.js, wizard-ux issue 2332), with the other slow
+  // reads; the 3 s local scan never reads the network on its own then.
+  const P = globalThis.WosPoll;
   function tick() {
-    const due = !document.hidden && Date.now() - lastNet > POLL;
+    const due = !P && !document.hidden && Date.now() - lastNet > POLL;
     if (due) lastNet = Date.now();
     scan(due).catch(e => note('scan-error', String(e?.message || e).slice(0, 80)));
   }
   setInterval(tick, TICK);
+  P?.onTick(() => {
+    if (document.hidden || Date.now() - lastNet < POLL - 5000) return;
+    lastNet = Date.now(); scan(true).catch(e => note('scan-error', String(e?.message || e).slice(0, 80)));
+  });
   setTimeout(() => { lastNet = Date.now(); scan(true).catch(() => {}); }, 1200);
   document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - lastNet > 20e3) { lastNet = Date.now(); scan(true).catch(() => {}); } });
   window.WizAppVersions = Object.freeze({

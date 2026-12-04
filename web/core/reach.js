@@ -390,7 +390,13 @@
     }
     // Windows and composers open and close between polls: repaint the note where it belongs now.
     if (restart) try { window.WosOutbox?.paintNotice?.(); } catch (_) {}
-    restartTimer = setTimeout(restartPoll, restart ? 5000 : 30000);
+    // wizard-ux issue 2332: hidden, nothing is asked and nothing is scheduled (showing the page polls again). With no
+    // restart waiting, the box's health is read every 2 minutes on the shell's shared clock (core/poll-clock.js), so it
+    // leaves with the other slow reads; while a restart waits, every 5 s as before.
+    if (globalThis.document?.hidden) return;
+    let next = 5000;
+    if (!restart) { const until = globalThis.WosPoll?.until?.(120e3); next = typeof until === 'number' ? (until < 5000 ? until + 120e3 : until) : 120e3; }
+    restartTimer = setTimeout(restartPoll, next);
   }
   async function restartChoose(choice) {
     if (!restart || restartAsk) return false;

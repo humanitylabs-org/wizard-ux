@@ -1399,7 +1399,11 @@
   document.addEventListener('visibilitychange', () => { if (document.hidden) writeSnap(L); });
   addEventListener('pagehide', () => writeSnap(L));
   document.addEventListener('visibilitychange', () => { if (!document.hidden) L.refresh(); });
-  setInterval(() => { if (!document.hidden) L.refresh(); }, 15000);
+  // wizard-ux issue 2332: a box that answers the change number (core/poll-clock.js) has the list read when something it
+  // shows changed (within ~2 s) and on the 2-minute safety beat; any other box every 15 s, as before. Never while hidden.
+  const LIST_CLOCK = globalThis.WosPoll;
+  setInterval(() => { if (!document.hidden && !LIST_CLOCK?.changes.live()) L.refresh(); }, 15000);
+  LIST_CLOCK?.onTick(() => { if (!document.hidden && LIST_CLOCK.changes.live() && Date.now() - (L.at || 0) >= 110e3) L.refresh(); });
   // outbox.js loads after this file: follow it once every script has run.
   /* streams: moved to live-streams.js (wizard-ux issue 1665), called once here */
   const { applyStopMarks, pendingFor, STOP_MARK_MS, STOP_MARKS, withdrawSends } = window.WizCore.liveParts.streams({ AG, iso, L, otherAgent, PEND, PEND_MAX, RELEASED, req, syncPending, unPend });
@@ -1569,6 +1573,16 @@
   L.agentInbox = agentInbox({ req, emit: () => L.emit() });
   L.sentLog = sentLog({ req, emit: () => L.emit() }); // the Sent tab (wizard-ux issue 1778)
   try { addEventListener('focus', () => { L.chanStore.fresh(); L.chanReads.fresh(); }); document.addEventListener('visibilitychange', () => { if (!document.hidden) { L.chanStore.fresh(); L.chanReads.fresh(); } }); } catch (e) {}
+  // The change number moved (wizard-ux issue 2332): the lazy reads of the parts that moved go stale now, and one list
+  // read repaints everything in the same burst.
+  // A read already in flight started before the change: read once more after it.
+  LIST_CLOCK?.changes.on(['sessions', 'seen', 'inbox', 'channels'], parts => {
+    if (parts.includes('inbox')) { L.agentInbox.fresh(); L.sentLog.fresh(); }
+    if (parts.includes('channels')) { L.chanStore.fresh(); L.chanReads.fresh(); }
+    if (parts.includes('sessions') || parts.includes('channels')) L.chanDaily.fresh();
+    if (document.hidden) return;
+    if (L.loading) L.loading.finally(() => { if (!document.hidden) L.refresh(); }); else L.refresh();
+  });
 
   window.WizLive = L;
   window.__wizLiveInternals = { hasNew, recordFor, merge, fingerprint, normalize };

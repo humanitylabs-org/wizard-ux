@@ -52,11 +52,13 @@
         s.sid = result.session_id; s.history = result.history_search; s.base = route + '/' + s.sid;
         if (!alive(wid, s)) { void destroyRemote(s); return; }
         s.starting = false; s.working = false;
-        s.lease = setInterval(async () => {
+        // The box ends an unrenewed lease: it keeps renewing while the app is in the background (wizard-ux issue 2332).
+        const renew = async () => {
           if (!win(wid) || !elOf(wid)?.querySelector('[data-incog-thread]')) { close(wid, true); return; }
           try { await request(s, '/lease', 'POST', {}); }
           catch { if (alive(wid, s)) { close(wid, true); paint(wid); toast('!', 'Incognito ended · temporary chat discarded', 3000); } }
-        }, 20_000);
+        };
+        s.lease = setInterval(globalThis.WosPoll ? globalThis.WosPoll.awake(renew) : renew, 20_000);
       } catch { if (alive(wid, s)) { s.starting = false; s.working = false; s.error = 'Incognito couldn’t start. Nothing was sent. Close this chat and try again.'; } }
       if (alive(wid, s)) paint(wid);
     }
