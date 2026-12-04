@@ -63,9 +63,12 @@ window.WizCore.chatsParts.listpaint = function ({ actAllAgents, activityBody, ar
     // view's chats pane draws it, at its foot beside the sidebar's own +)
     let deskShell = false; try { deskShell = document.documentElement.dataset.shell === 'desktop'; } catch (_) {}
     const pillOn = !side && (deskShell ? pane : !pane) && csw && typeof topTabs === 'function' && !!topTabs.pillOn?.();
+    // Chats left, Apps right (wizard-os issue 1341, switch wizard/two-sidebars): the desktop pane's bar is Inbox · Tags ·
+    // Working · Sent, so the Tags page is a destination there again.
+    const pillTwo = pillOn && deskShell && !!topTabs.two?.();
     const botOn = !side && !pane && !pillOn && typeof topTabs === 'function' && !!topTabs.bottomOn?.();
     // (the AI chats pill bar has no Tags tab either, whichever other tab switches are on: wizard-ux issue 2235)
-    if (csw && (pillOn || (!topOn && !aiOn)) && !feed && chatVars.chanView === 'channels') chatVars.chanView = 'activity';
+    if (csw && !pillTwo && (pillOn || (!topOn && !aiOn)) && !feed && chatVars.chanView === 'channels') chatVars.chanView = 'activity';
     // Its Archived view is a list of archived chats (wizard-ux issue 1998), not the Archived tag's message feed.
     // TG style list header (wizard-ux issue 2082, switch wizard/tg-list-header, off by default): Catch me up and the
     // Archived chats button sit in the title bar, the search field is always there under it, full width, with the filter
@@ -94,7 +97,7 @@ window.WizCore.chatsParts.listpaint = function ({ actAllAgents, activityBody, ar
     // AI chats pill bar (wizard-ux issue 2235, on for everyone; the phone, the desktop's AI apps pane): the main agent's Inbox,
     // Sent and Archived draw the floating bar of the three on the new-chat button's row (core/chats-sent.js topTabs.pills).
     // (On the desktop the title keeps its ▾: it is the desktop's only way to a tag; the phone has the Chats slot menu.)
-    const pillView = !pillOn || runView ? '' : sentView ? 'sent' : feed ? (feed.archivedFeed ? 'archived' : '') : sentTabs && chatVars.chanView !== 'channels' ? 'inbox' : '';
+    const pillView = !pillOn || runView ? '' : sentView ? (pillTwo && topTabs.working?.(w) ? 'working' : 'sent') : feed ? (feed.archivedFeed ? 'archived' : '') : sentTabs && chatVars.chanView !== 'channels' ? 'inbox' : pillTwo && sentTabs ? 'tags' : '';
     // The title bar (wizard-ux issue 1836): the tab's name over the list, search and
     // filter as icons; the bodies read c.tbar (no Inbox section row) and leave the Inbox count in c.inboxN.
     const tbTab = !runView && sentTabs && typeof titleBarTab === 'function' ? titleBarTab(w) : '';
@@ -151,10 +154,10 @@ window.WizCore.chatsParts.listpaint = function ({ actAllAgents, activityBody, ar
     c.more = c.more || {};
     const chip = (k, label) => `<span class="ch-chip ${k}" data-chchip="${k}"><i class="ch-fdot ${k === 'status' ? c.filter : 'subject'}"></i>${esc(label)}<button type="button" data-chchipx="${k}" aria-label="Remove filter ${esc(label)}">✕</button></span>`;
     const chips = (F ? chip('status', F.label) : '');
-    const siTb = siOn && !!tbTab && tbTab !== 'sent' && !aiRow; // (AI chats draws its own row: its search icon opens the field under it)
+    const siTb = siOn && !!tbTab && tbTab !== 'sent' && tbTab !== 'working' && !aiRow; // (AI chats draws its own row: its search icon opens the field under it)
     const ph = filtered ? 'Search within' : (tgh || siTb) && tbTab ? 'Search' : 'Search chats and messages'; // (TG style's own word, wizard-ux issue 2082)
     // With the title bar the search field opens under it only while searching or filtering, without its own filter button.
-    const tbFind = !!tbTab && tbTab !== 'sent' && (siTb ? !!(c.tsearch || c.q || c.focus || F || c.sheet) : ((tgh && !aiRow) || !!(c.tsearch || c.q || c.focus || F)));
+    const tbFind = !!tbTab && tbTab !== 'sent' && tbTab !== 'working' && (siTb ? !!(c.tsearch || c.q || c.focus || F || c.sheet) : ((tgh && !aiRow) || !!(c.tsearch || c.q || c.focus || F)));
     const searchIn = `<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>${chips}<input data-chsearch placeholder="${ph}" aria-label="Search chats and messages" value="${esc(c.q)}" enterkeyhint="search" spellcheck="false">${c.q ? '<button type="button" class="ch-sclear" data-chsclear aria-label="Clear search">×</button>' : ''}`;
     const fbtn = `<button type="button" class="ch-fbtn${filtered ? ' on' : ''}" data-chfbtn aria-label="Filter chats" aria-expanded="${c.sheet ? 'true' : 'false'}"><svg viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/></svg></button>`;
     // headMenu: the part of the list's top menu under its title bar or AI chats row (the search field while it is open,
@@ -285,7 +288,7 @@ window.WizCore.chatsParts.listpaint = function ({ actAllAgents, activityBody, ar
     const topRow = topOn && sentTabs && !runView && !aiRow ? topTabs(w, c.inboxN) : ''; // wizard-ux issue 2081
     // The list's top menu: the AI chats row (Inbox · Sent · Tags, Catch me up, search, filter) or the title bar, then the
     // search field while it is open and the top tabs.
-    const menu = aiRow ? topTabs.aiRow(w, { n: c.inboxN, searching: tbFind, filtered: !!F, sheet: !!c.sheet, catchup: tbTab === 'inbox' && !n }) : tbTab ? titleBar(tbTab, { n: c.inboxN, tools: tbTab !== 'sent', searching: tbFind, filtered: !!F, sheet: !!c.sheet, pick: csw && (!pillView || deskShell), tg: tgh, catchup: tgh && tbTab === 'inbox' && !n, archive: tgh && tgArch && !fmOn, once: tbOnce, find: siTb && tgh, field: siTb && tbFind ? `<label class="ch-search ch-tbar-field${filtered ? ' has-chips' : ''}">${searchIn}</label>` : '' }) : '';
+    const menu = aiRow ? topTabs.aiRow(w, { n: c.inboxN, searching: tbFind, filtered: !!F, sheet: !!c.sheet, catchup: tbTab === 'inbox' && !n }) : tbTab ? titleBar(tbTab, { n: c.inboxN, tools: tbTab !== 'sent' && tbTab !== 'working', searching: tbFind, filtered: !!F, sheet: !!c.sheet, pick: csw && (!pillView || deskShell), tg: tgh, catchup: tgh && tbTab === 'inbox' && !n, archive: tgh && tgArch && !fmOn, once: tbOnce, find: siTb && tgh, field: siTb && tbFind ? `<label class="ch-search ch-tbar-field${filtered ? ' has-chips' : ''}">${searchIn}</label>` : '' }) : '';
     const menuUnder = sentView ? topRow : headMenu.replace(TOP_AT, () => topRow);
     /* Menu at the bottom (wizard-ux issue 2247, fixing issue 2220's switch wizard/phone-bottom-tabs, the phone only; Miguel:
      * "It's supposed to be literally the exact same thing just at the bottom"). On, the main agent's list draws that same

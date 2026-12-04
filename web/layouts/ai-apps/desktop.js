@@ -85,7 +85,7 @@ import { headfitPart } from './desktop-headfit.js';
 import { homePart } from './desktop-home.js';
 import { keysPart } from './desktop-keys.js';
 import { modesPart } from './desktop-modes.js';
-import { panesPart } from './desktop-panes.js';
+import { panesPart, twoSides } from './desktop-panes.js';
 import { readyPart } from './desktop-ready.js';
 import { sectionsPart } from './desktop-sections.js';
 import { sidebarPart } from './desktop-sidebar.js';
@@ -217,7 +217,8 @@ export default function desktop(api) {
    * right split"): the same one-app-at-a-time layout, AI chats its first item, but the column stays the strip on the
    * left (never the app bar). desktop/desktop-apprail.js owns its split view: with AI chats as one side of a split it
    * marks html[data-app-rail-chats] (left | right) and the view is its own chats-plus-app layout, chats on that side. */
-  const railWide = () => !oneBar();
+  // (Chats left, Apps right, wizard-os issue 1341, switch wizard/two-sidebars: the wide layout of before, no one-app rail)
+  const railWide = () => !oneBar() && !twoSides(root);
   const railChats = () => { const v = root.dataset.appRailChats; return railWide() && (v === 'left' || v === 'right') ? v : null; };
   const railOne = () => railWide() && !railChats();
   const one = () => oneBar() || railOne();
@@ -734,7 +735,11 @@ export default function desktop(api) {
   // (the AI chats pill bar, wizard-ux issue 2235: the cog and the gauge stay in the header after a repaint)
   const pillCheck = () => placeFoot();
   api.listen(globalThis, 'wos:experience', pillCheck);
-  const swapMo = globalThis.MutationObserver ? new MutationObserver(() => { barCheck(); swapCheck(); twinCheck(); pillCheck(); }) : null; swapMo?.observe(root, { attributes: true, attributeFilter: ['data-tweaks'] });
+  // (Chats left, Apps right, wizard-os issue 1341: the switch flipped, the wide layout changes at once, no reload)
+  let twoWas = twoSides(root);
+  const twoCheck = () => { if (twoSides(root) === twoWas) return; twoWas = twoSides(root); paintVt(true); paintTop(); paintSwap(); applySizes(); retileSoon(); };
+  api.listen(globalThis, 'wos:experience', twoCheck);
+  const swapMo = globalThis.MutationObserver ? new MutationObserver(() => { barCheck(); swapCheck(); twinCheck(); twoCheck(); pillCheck(); }) : null; swapMo?.observe(root, { attributes: true, attributeFilter: ['data-tweaks'] });
   api.listen(globalThis, 'resize', paintSwap);
   paintSwap();
   globalThis.dispatchEvent?.(new Event('resize'));
@@ -755,7 +760,7 @@ export default function desktop(api) {
     closeMenu(); closeWs(); offRws?.(); globalThis.WizWorkspaces?.close?.(); closeTidy(); closeAll(); closeFly(); offSearch?.(); offPeek?.(); ro?.disconnect(); stackRo?.disconnect(); animOff?.(); doneLoading(); toastOff?.(); tidyOff?.();
     scene.remove(); chrome.dispose(); unmountCss(); css.remove(); releaseSettings?.();
     offHost?.();
-    for (const k of ['aiApps', 'aiFront', 'aadSide', 'aadTabs', 'aadHome', 'aadNew', 'aadAll', 'aadVoice', 'aadSplit', 'aadChat', 'aadWide', 'aadLoading', 'aadFocus', 'aadOne', 'aadPhoneBar']) delete root.dataset[k];
+    for (const k of ['aiApps', 'aiFront', 'aadSide', 'aadTabs', 'aadHome', 'aadNew', 'aadAll', 'aadVoice', 'aadSplit', 'aadChat', 'aadWide', 'aadLoading', 'aadFocus', 'aadOne', 'aadPhoneBar', 'aadAppsPinned']) delete root.dataset[k];
     for (const w of wsps()) { delete w.dataset.aadRole; delete w.dataset.aadAnim; delete w.dataset.aadOmitted; delete w.dataset.aadModeHidden; delete w.dataset.aadStack; }
     delete root.dataset.aadResizing; for (const v of Object.values(SIZE_VARS)) root.style.removeProperty(v);
     globalThis.dispatchEvent?.(new Event('resize'));

@@ -8,6 +8,7 @@
  * same modules. The body below keeps desktop.js's indentation so `git log -L` and patches port over. */
 import { CHATS } from '../apps/chrome.js';
 import { relMoves, vtMove } from './parts.js';
+import { twoSides } from './desktop-panes.js';
 export function tabsPart({ aadVars, api, applySizes, appName, appTile, badgeText, behindThread, closeAll, closeMenu, desks, el, FEED, flip, focusLeave, goApp, goHome, host, icon, metaOf, one, oneBar = one, oneBack, oneSplit, openAppMenu, orbBox, paneFrame, panelWindow, pTools, retileSoon, railWide = () => !oneBar(), root, setPins, shownDesks, top, vChats, vChatsN, vOne, vtList, vtTabs }) {
   let closeChat, here, hidePanel, markMedia, paintPhoneBar, paintTop, setWide; // late-bound: desktop.js declares these after the call, see bindLate
   // the tab in front: the panel's desk (or the app desk in front before its panel is placed)
@@ -149,11 +150,35 @@ export function tabsPart({ aadVars, api, applySizes, appName, appTile, badgeText
   api.listen(vtList, 'pointerup', () => dragEnd(true));
   api.listen(vtList, 'pointercancel', () => dragEnd(false));
   api.listen(vtList, 'lostpointercapture', () => { if (drag?.on) dragEnd(true); });
+  /* Chats left, Apps right (wizard-os issue 1341, switch wizard/two-sidebars, off by default): the Apps column on the
+   * right edge is collapsed to its icon strip and slides out on hover (desktop.css › Chats left, Apps right); the pin in
+   * its header keeps it open, taking its room in the layout (html[data-aad-apps-pinned], kept on this device), and a
+   * second tap collapses it at once, even under the pointer (.aad-vt-rest until the pointer leaves). Off, or the
+   * narrower window's bar: no pin and no mark. */
+  let appsPinned = api.storage.get('appsPinned') === true;
+  const appsPin = el('button', 'aad-ib aad-vtpin', { type: 'button', 'aria-controls': 'aad-vt' }); appsPin.append(icon('side'));
+  function paintAppsPin(bar) {
+    const on = !bar && twoSides(root), held = on && appsPinned, col = vtList.parentNode, head = col?.querySelector?.(':scope > .aad-vth');
+    if (held !== (root.dataset.aadAppsPinned !== undefined)) { if (held) root.dataset.aadAppsPinned = ''; else delete root.dataset.aadAppsPinned; applySizes(); }
+    if (on && head && appsPin.parentNode !== head) head.append(appsPin); else if (!on && appsPin.parentNode) appsPin.remove();
+    if (!on) col?.classList?.remove('aad-vt-rest');
+    const t = held ? 'Collapse Apps' : 'Keep Apps open';
+    if (appsPin.title !== t) { appsPin.title = t; appsPin.setAttribute('aria-label', t); }
+    appsPin.setAttribute('aria-pressed', String(held));
+  }
+  api.listen(appsPin, 'click', e => {
+    e.stopPropagation(); appsPinned = !appsPinned; api.storage.set('appsPinned', appsPinned);
+    const col = vtList.parentNode;
+    if (!appsPinned && col) { col.classList.add('aad-vt-rest'); if (!restWatch) restWatch = api.listen(col, 'pointerleave', () => col.classList.remove('aad-vt-rest')) || true; }
+    paintVt(true); retileSoon();
+  });
+  let restWatch = null;
   function paintVt(force = false) {
     /* The Apps column on the left (wizard-ux issues 2237, 2282 and 2293): the collapsed strip, slid out on hover, in a
      * wide window; the narrower window's app bar (ONE) in a narrow one. No fold button: hover is the way open. */
     const bar = oneBar(), mode = bar ? 'bar' : 'open';
     if (root.dataset.aadTabs !== mode) { root.dataset.aadTabs = mode; applySizes(); }
+    paintAppsPin(bar);
     paintOneChats();
     if (typeof paintPhoneBar === 'function') paintPhoneBar(); // (the phone's bar instead, wizard-ux issue 2238: desktop-phonebar.js)
     const { pinned, others } = vtTabs();

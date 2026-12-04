@@ -257,10 +257,19 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
    * sidebar's own + (core/chats-listpaint.js `pane`, layouts/ai-apps/desktop.js). The Desks view keeps today's list. */
   const PILLS = [['inbox', 'Inbox'], ['sent', 'Sent'], ['archived', 'Archived']];
   topTabs.pillOn = () => { try { const r = document.documentElement; return r.dataset.shell !== 'desktop' || r.dataset.layout === 'ai-apps'; } catch (_) { return false; } };
-  // The bar for `view` ('inbox' | 'sent' | 'archived'), or '' (the Desks view, another view).
+  /* Chats left, Apps right (wizard-os issue 1341, switch wizard/two-sidebars, off by default; the desktop's AI apps view
+   * only): the chats pane's bar at its foot reads Inbox · Tags · Working · Sent. Tags is the tags list (chanView
+   * 'channels'), Working the Sent list's Working section alone (ch().sentWorking), Sent the whole Sent list. Archived
+   * stays in the title's ▾ and the filter menu. Off, or the phone: Inbox · Sent · Archived as before. */
+  const TWO_SIDES = 'wizard/two-sidebars', PILLS_TWO = [['inbox', 'Inbox'], ['tags', 'Tags'], ['working', 'Working'], ['sent', 'Sent']];
+  // (the wide window only: below 1100 px, or with the bottom app bar, the view is the app bar layout, html[data-aad-tabs="bar"])
+  topTabs.two = () => { try { const r = document.documentElement; return r.dataset.shell === 'desktop' && r.dataset.layout === 'ai-apps' && r.dataset.aadTabs !== 'bar' && (r.dataset.tweaks || '').split(' ').includes(TWO_SIDES); } catch (_) { return false; } };
+  // Sent showing its Working section alone (the Working pill)
+  topTabs.working = w => !!w && !!ch(w.id).sentWorking && sentOpen(w) && topTabs.two();
+  // The bar for `view` ('inbox' | 'sent' | 'archived'; with the switch also 'tags' | 'working'), or '' (the Desks view, another view).
   topTabs.pills = function (view) {
     if (!topTabs.pillOn()) return '';
-    return window.WizCore.pillBar.html({ items: PILLS, cur: view, label: 'AI chats lists' });
+    return window.WizCore.pillBar.html({ items: topTabs.two() ? PILLS_TWO : PILLS, cur: view, label: 'AI chats lists' });
   };
   // After each paint of a list (core/chats-listpaint.js) and on every resize: its AI chats row fits one line.
   topTabs.fit = el => { if (topTabs.phone()) window.WizCore.rowFit.fit(el?.querySelector?.('.ch-list > .ch-aic')); };
@@ -376,8 +385,11 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
    * issue 2179; James, 30 Nov 2026: "now I can't find that thread in my inbox or sent box"). sentClick's
    * [data-chtgarch] opens the Archived list. */
   const ST_ARCH = '<p class="ch-st-arch" data-part="sent-archived">Archived chats aren’t listed here. <button type="button" class="ch-st-arch-b" data-chtgarch>Open Archived</button></p>';
+  let stWorkOnly = false; // (the Working pill, wizard-os issue 1341: sentBody sets it while Working is the view)
   function stBody(st) {
     const groups = stGroups(st);
+    // (the Working pill, wizard-os issue 1341: only what is still being worked on)
+    if (typeof stWorkOnly !== 'undefined' && stWorkOnly) { const wk = groups.filter(g => g.working); return wk.length ? `<section class="ch-sec ch-act ch-ib ch-sr ch-st open" data-sec="sentWorking"><div class="ch-sec-b">${wk.map(stRow).join('')}</div></section>` : '<div class="ch-empty">Nothing is being worked on right now. What you sent that is done is in Sent.</div>'; }
     const more = '<button type="button" class="ch-more" data-chsentmore>Show older</button>';
     if (!groups.length) return (st.rows.length ? '<div class="ch-empty">Nothing here now. What you sent that needs you is in Inbox.</div>' : '<div class="ch-empty">Nothing sent yet. What you say to the orb, start in a new chat or reply in a thread shows here.</div>') + (olderShows(st, groups) ? more : '') + ST_ARCH;
     const sec = (k, label, list) => {
@@ -436,7 +448,8 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
     const st = LIVE.sentLog?.state();
     if (!st?.ok) return '<div class="ch-empty">Checking what you sent…</div>';
     if (st.gone) return '<div class="ch-empty">Your Wizard keeps no Sent log yet.</div>';
-    return stBody(st);
+    stWorkOnly = topTabs.working(w);
+    try { return stBody(st); } finally { stWorkOnly = false; }
   }
   function sentGo(w, tab) {
     if (!w) return false;
@@ -509,10 +522,10 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
    * desktop panel, a full Chats window) is a title bar naming the bottom tab, Inbox (with its count pill), Tags or Sent,
    * then the search and filter icons; the search field opens under it only while searching or filtering. Inbox has no
    * section row (fold + sort): the sort is in the filter sheet. */
-  const TB_TITLE = { inbox: 'Inbox', tags: 'Tags', sent: 'Sent' };
+  const TB_TITLE = { inbox: 'Inbox', tags: 'Tags', sent: 'Sent', working: 'Working' };
   // The tab this list's title bar names, or '' (not the main agent's tabbed list).
   function titleBarTab(w) {
-    return sentTabsOn(w) ? sentTab(w) : ''; // the AI apps sidebar pane too (wizard-ux issue 1966), as its tabs
+    return sentTabsOn(w) ? (topTabs.working(w) ? 'working' : sentTab(w)) : ''; // the AI apps sidebar pane too (wizard-ux issue 1966), as its tabs; Working: wizard-os issue 1341
   }
   const TB_FIND_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>';
   const TB_FILT_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg>';
@@ -619,10 +632,13 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
     if (!w || typeof key !== 'string') return false;
     const o = W[owner(w.id)] || w;
     if (w.thread && typeof chatsBack === 'function') chatsBack(w);
-    if (key === 'inbox' || key === 'sent') {
+    // (Tags and Working: the pills of Chats left, Apps right, wizard-os issue 1341)
+    const two = (key === 'tags' || key === 'working') && topTabs.two();
+    if (key === 'inbox' || key === 'sent' || two) {
       if (o.chan) { const prev = o.chan.prev || null; o.chan = null; setFocus(w, prev); }
-      if (key === 'sent') return sentGo(w, 'sent');
-      ch(w.id).sent = false; return sentGo(w, 'inbox');
+      ch(w.id).sentWorking = key === 'working';
+      if (key === 'sent' || key === 'working') return sentGo(w, 'sent');
+      ch(w.id).sent = false; return sentGo(w, key === 'tags' ? 'tags' : 'inbox');
     }
     const id = key === 'archived' ? '__archived__' : key.startsWith('#') ? key.slice(1) : '';
     if (!id) return false;

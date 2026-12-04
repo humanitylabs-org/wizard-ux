@@ -1,0 +1,24 @@
+/* Chats left, Apps right (wizard-os issue 1341, switch wizard/two-sidebars). layouts/ai-apps/desktop-panes.js lays the
+ * wide AI apps view out as before the Apps column moved left: the chats sidebar on the left, the chat and the app panel
+ * in the centre, the Apps column on the right edge with only its icon strip's room (COLS.tabsStrip, 56 px): every app's icon (favourites and open apps), no words. The column
+ * keeps its full width inside and is cut to the strip, so its icons are the same pixels; hovering it (or the keyboard in
+ * it, a drag, its right-click menu) widens it leftwards over the content to its own width with every name, and nothing
+ * else moves. Its pin (desktop-tabs.js) keeps it open: html[data-aad-apps-pinned], laid out as the old open column, and
+ * none of this applies. .aad-vt-rest: just un-pinned, collapsed even under the pointer until it leaves. */
+html[data-tweaks~="wizard/two-sidebars"][data-shell="desktop"][data-layout="ai-apps"][data-aad-dock-edge="end"][data-aad-tabs="open"]:not([data-aad-apps-pinned]) .aad-vt { left: auto; right: var(--aad-pane-dock-right); transition: width 160ms ease; background: linear-gradient(var(--aad-panel), var(--aad-panel)), var(--aad-canvas); }
+html[data-tweaks~="wizard/two-sidebars"][data-shell="desktop"][data-layout="ai-apps"][data-aad-dock-edge="end"][data-aad-tabs="open"]:not([data-aad-apps-pinned]) .aad-vt > :is(.aad-vth, .aad-vone, .aad-vtl, .aad-vtf) { flex-shrink: 0; width: var(--aad-tabs-px, 200px); min-width: var(--aad-tabs-px, 200px); }
+html[data-tweaks~="wizard/two-sidebars"][data-shell="desktop"][data-layout="ai-apps"][data-aad-dock-edge="end"][data-aad-tabs="open"]:not([data-aad-apps-pinned]) .aad-vt:not(.aad-vt-rest):hover,
+html[data-tweaks~="wizard/two-sidebars"][data-shell="desktop"][data-layout="ai-apps"][data-aad-dock-edge="end"][data-aad-tabs="open"]:not([data-aad-apps-pinned]) .aad-vt:not(.aad-vt-rest):has(:focus-visible),
+html[data-tweaks~="wizard/two-sidebars"][data-shell="desktop"][data-layout="ai-apps"][data-aad-dock-edge="end"][data-aad-tabs="open"]:not([data-aad-apps-pinned]) .aad-vt:has(.is-drag),
+html[data-tweaks~="wizard/two-sidebars"][data-shell="desktop"][data-layout="ai-apps"][data-aad-dock-edge="end"][data-aad-tabs="open"]:not([data-aad-apps-pinned]):has(.aad-appmenu) .aad-vt { width: var(--aad-tabs-px, 200px); z-index: 6; box-shadow: -1px 0 0 var(--aad-line), -12px 0 32px color-mix(in srgb, black 18%, transparent); }
+html[data-tweaks~="wizard/two-sidebars"][data-shell="desktop"][data-layout="ai-apps"][data-aad-dock-edge="end"][data-aad-tabs="open"]:not([data-aad-apps-pinned]):not(:has(.aad-appmenu)) .aad-vt:is(.aad-vt-rest, :not(:hover):not(:has(:focus-visible)):not(:has(.is-drag))) :is(.aad-vth > *, .aad-vtn, .aad-vtst, .aad-vtb, .aad-vtx, .aad-vtsep, .aad-vtnone, .aad-vtf) { opacity: 0; }
+html[data-tweaks~="wizard/two-sidebars"][data-shell="desktop"][data-layout="ai-apps"][data-aad-dock-edge="end"][data-aad-tabs="open"]:not([data-aad-apps-pinned]):not(:has(.aad-appmenu)) .aad-vt:is(.aad-vt-rest, :not(:hover):not(:has(:focus-visible)):not(:has(.is-drag))) .aad-vtab { width: 40px; }
+html[data-tweaks~="wizard/two-sidebars"][data-shell="desktop"][data-layout="ai-apps"][data-aad-dock-edge="end"][data-aad-tabs="open"]:not([data-aad-apps-pinned]) .aad-grip[data-grip="tabs"] { display: none !important; }
+/* the pin: lit while Apps is kept open */
+html[data-tweaks~="wizard/two-sidebars"][data-shell="desktop"][data-layout="ai-apps"] .aad-vth > .aad-vtpin[aria-pressed="true"] { color: var(--wz-accent, var(--aad-ink)); }
+html[data-tweaks~="wizard/two-sidebars"][data-shell="desktop"][data-layout="ai-apps"] .aad-vth > .aad-vtpin[hidden] { display: none; }
+/* the chats pane's bar holds four words (Inbox · Tags · Working · Sent, core/chats-sent.js): tighter pills, so none clips
+ * in a 384 px pane, tighter still in the narrower pane of a window just over 1100 px (320 px at least) */
+html[data-tweaks~="wizard/two-sidebars"][data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-pbar > .ch-ppill { padding: 0 10px; font-size: .875rem; }
+@container (max-width: 379px) { html[data-tweaks~="wizard/two-sidebars"][data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-pbar > .ch-ppill { padding: 0 7px; font-size: .8125rem; } }
+@container (max-width: 339px) { html[data-tweaks~="wizard/two-sidebars"][data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-pbar > .ch-ppill { padding: 0 5px; } }

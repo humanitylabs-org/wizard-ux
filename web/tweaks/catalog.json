@@ -19,6 +19,7 @@
     "wizard/link-token-repair",
     "wizard/private-first-setup",
     "wizard/desktop-bottom-bar",
+    "wizard/two-sidebars",
     "wizard/try-feature-counts",
     "wizard/smart-inbox",
     "wizard/reply-card-buttons",

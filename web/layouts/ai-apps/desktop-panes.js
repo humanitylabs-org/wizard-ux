@@ -12,7 +12,16 @@ import { svgIcon } from './parts.js';
  * right after it. Hovering slides the whole column out over the content (desktop.css › The Apps column on the left),
  * so nothing is laid out again. */
 export function appsStrip(root) {
-  return root.dataset.aadTabs === 'open';
+  return root.dataset.aadTabs === 'open' && !(twoSides(root) && root.dataset.aadAppsPinned !== undefined);
+}
+/** Chats left, Apps right (wizard-os issue 1341, switch wizard/two-sidebars, off by default): in a wide window the view
+ * goes back to its layout from before the Apps column moved left (wizard-ux issue 2237): the chats sidebar on the left,
+ * the open chat and the app panel side by side in the centre, and the Apps column on the right edge, collapsed to its
+ * icon strip (it slides out over the content on hover; its header's pin keeps it open: html[data-aad-apps-pinned],
+ * layouts/ai-apps/desktop-tabs.js). The narrower window's app bar and the phone are untouched. */
+export const TWO_SIDES = 'wizard/two-sidebars';
+export function twoSides(root) {
+  try { return (root.dataset.tweaks || '').split(' ').includes(TWO_SIDES); } catch (_) { return false; }
 }
 export function panesPart({ aadVars, api, COLS, doc, flip, one, oneBar = one, ONE, panes, paneVars, RAIL, railChats = () => null, railOne = () => false, root }) {
   let vw; // late-bound: desktop.js declares these after the call, see bindLate
@@ -21,8 +30,11 @@ export function panesPart({ aadVars, api, COLS, doc, flip, one, oneBar = one, ON
   /* (the Apps column on the left in a wide window, wizard-ux issue 2297: one app at a time too, but its split view keeps
    * the second app (desktop/desktop-apprail.js); with AI chats as one side of the split, the chats sidebar sits on
    * that side, whatever Swap sides saved) */
+  const two = () => twoSides(root) && !oneBar();
   const paneModel = () => {
     const m = panes.get();
+    // (Chats left, Apps right, wizard-os issue 1341: the chats on the left, the chat and one app panel in the centre)
+    if (two()) return { ...m, side: 'start', slots: m.slots.filter(s0 => s0 !== 'app2'), app2: null };
     if (railOne()) { const two = !!m.app2 && m.slots.includes('app2'); return { ...m, mode: 'tiled', ratio: null, weights: {}, slots: two ? ['chats', 'app', 'app2'] : ['chats', 'app'], app2: two ? m.app2 : null }; }
     if (one()) return { ...m, mode: 'tiled', ratio: null, weights: {}, slots: ['chats', 'app'], app2: null };
     const cs = railChats(); return cs ? { ...m, side: cs === 'right' ? 'end' : 'start', slots: m.slots.filter(s0 => s0 !== 'app2'), app2: null } : m;
@@ -37,7 +49,8 @@ export function panesPart({ aadVars, api, COLS, doc, flip, one, oneBar = one, ON
     // app bar (ONE) is that dock at ONE.bar, ONE.barH thick; the saved wide-window edge is left as it is.
     // (the dock's saved edge: the left one when the sides are swapped, wizard-ux issue 1526; otherwise the right edge)
     /* The Apps column on the left (wizard-ux issue 2265): always the start edge, the chats sidebar after it. */
-    const bar = oneBar(), edge = bar ? ONE.bar : 'start';
+    // (Chats left, Apps right, wizard-os issue 1341: the right edge again)
+    const bar = oneBar(), edge = bar ? ONE.bar : two() ? 'end' : 'start';
     const sm = root.dataset.aadSide;
     const sideWidth = focus || sm === 'none' ? 0 : sm === 'open' ? s.side[0] : sm === 'full' ? vw() : RAIL;
     const dockWidth = focus ? 0 : bar ? ONE.barH : appsStrip(root) ? COLS.tabsStrip : s.tabs[0];
