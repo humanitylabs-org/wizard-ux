@@ -67,6 +67,20 @@ test('empty, repeated and odd input are deterministic and regex-safe', () => {
   assert.deepEqual(sorted([row('a','[x]'),row('b','λ')],'[x]'),['a','b']);
   assert.deepEqual(sorted([row('a','usage',1),row('b','usage')],''),['b','a']);
 });
+test('main and routed agents (host profile, container, restricted) list their search hits newest first alike', () => {
+  // Agent chat parity (AGENTS.md): the same real list renderer, scoped to each agent's own window.
+  for (const [agent, kind] of [['', 'main'], ['host-ops', 'host'], ['box', 'container'], ['locked', 'restricted']]) {
+    const own = (id, title, hours, more = {}) => ({ ...row(id, title, hours, more), agent: agent || 'hermes', section: 'ready' });
+    const rows = [own('t1', 'Miguel sync', 72), own('m9', 'Call Miguel', 600), own('today', 'YouTube ads access', 1, { searchSnippet: 'forward the note to Miguel' }), own('w2', 'Plan with Miguel', 768, { archived: true })];
+    const f = listFixture({ query: 'miguel', inputRows: rows }), asked = [];
+    Object.assign(f.ctx, { winAgent: () => agent, agentName: a => a, agentRec: a => ({ label: a, privacy: kind === 'restricted' ? 'private' : 'standard' }) });
+    f.ctx.LIVE.searchRows = a => { asked.push(a); return rows; };
+    const q = f.ctx.window.WizCore.chatSearch.query; f.ctx.window.WizCore.chatSearch.query = (...a) => { asked.push(a[3]); return q(...a); };
+    const ids = [...f.render().matchAll(/data-chopen="([^"]+)"/g)].map(m => m[1]);
+    assert.deepEqual(ids, ['today', 't1', 'm9', 'w2'], kind);
+    assert.ok(asked.length && asked.every(a => a === agent), kind + ' searched its own scope ' + JSON.stringify(asked));
+  }
+});
 test('real list renderer mixes pinned/archived matches, labels status and pages once', () => {
   const rows = Array.from({ length: 55 }, (_, i) => row('r' + i, 'match', i, { section: i === 1 ? 'archive' : 'ready' }));
   const f = listFixture({ query: 'match', inputRows: rows, pinned: ['r54'] });
