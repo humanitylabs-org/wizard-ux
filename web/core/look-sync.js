@@ -94,13 +94,27 @@
     return { ...doc, tweaks };
   }
 
-  function create({ req, store, exp, skin, active = () => true, now = () => Date.now(), later = (f, ms) => setTimeout(f, ms), cancel = t => clearTimeout(t), on = () => {} }) {
+  // Its own pace (wizard-os issue 1317): one look.json write per 4 s and at most 10 a minute, stale-save retries included,
+  // so an owner tapping through colours or switches never trips the shell's write guard (20 a minute, core/write-guard.js).
+  // Choices made meanwhile stay worn here and go out together in the next write; a lone choice still saves at once.
+  const PACE = { gap: 4000, perMinute: 10 };
+  function create({ req, store, exp, skin, active = () => true, now = () => Date.now(), later = (f, ms) => setTimeout(f, ms), cancel = t => clearTimeout(t), on = () => {}, pace = PACE, paceClock = () => Date.now() }) {
     const load = () => {
       try {
         const m = JSON.parse(store.getItem(META));
         if (isObj(m)) return { version: typeof m.version === 'string' ? m.version : null, synced: m.synced === true, pending: parse({ version: 1, ...(isObj(m.pending) ? m.pending : {}) }) || empty() };
       } catch (_) {}
       return { version: null, synced: false, pending: empty() };
+    };
+    let writes = []; // when this device last wrote look.json (paceClock ms), newest last
+    // How long until the next write is within the pace (0 = now). A retry onto another device's newer save (409) skips
+    // the gap but still counts toward the minute.
+    const hold = (retry = false) => {
+      if (!pace) return 0;
+      const t = paceClock(); writes = writes.filter(w => t - w < 60000);
+      const gap = writes.length && !retry ? writes[writes.length - 1] + pace.gap - t : 0;
+      const full = writes.length >= pace.perMinute ? writes[writes.length - pace.perMinute] + 60000 - t : 0;
+      return Math.max(0, gap, full);
     };
     let meta = load(), busy = false, again = false, timer = 0, refresh = 0, fails = 0, off = false, applying = false, last = 'idle', boxDoc = null, known = null;
     const live = id => !known || known.has(id); // retired ids an old device still stores are no choice: never seeded, never counted
@@ -174,6 +188,7 @@
     }
     async function put(doc, version) {
       const text = JSON.stringify({ ...doc, updated: new Date(now()).toISOString() }, null, 1) + '\n';
+      writes.push(paceClock());
       const r = await req(PATH, { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, version }) });
       const j = await r.json().catch(() => null);
       if (r.ok && typeof j?.version === 'string') return { ok: true, version: j.version };
@@ -217,6 +232,7 @@
       if (off) return;
       if (busy) { again = true; return; }
       busy = true; cancel(timer); timer = 0; last = 'syncing';
+      let paced = 0;
       try {
         if (!known) try { known = new Set(await exp.tweakIds()); } catch (_) { /* catalog unreadable now: count every id */ }
         let { doc, version } = await get();
@@ -234,6 +250,11 @@
           const sharedDefaults = merge(defaults, { defaults: pending.defaults }).defaults;
           if (sharedDefaults) want = { ...(want || doc || empty()), defaults: sharedDefaults };
           if (want) want = oneEach(want);
+          if (want && !same(want, doc) && (paced = hold(tries > 0)) > 0) {
+            // Too soon after this device's last write: keep the choices queued (and worn) and send them together later.
+            if (doc) { boxDoc = doc; adopt(merge(doc, meta.pending)); }
+            save(); last = 'ok'; break;
+          }
           if (want && !same(want, doc)) {
             const w = await put(want, version);
             if (!w.ok) { doc = w.doc; version = w.version; continue; } // another device saved first: merge onto theirs
@@ -246,6 +267,7 @@
         }
         if (last !== 'ok') throw new Error('look busy'); // four other saves in a row: try again later
         fails = 0;
+        if (paced > 0 && !again) timer = later(sync, paced);
       } catch (e) {
         if (e?.absent) { off = true; last = 'local'; }
         else { last = 'offline'; fails++; timer = later(sync, Math.min(60000, 2000 * 2 ** Math.min(fails, 5))); }
@@ -254,7 +276,7 @@
         if (again) { again = false; schedule(); }
       }
     }
-    function schedule(ms = 600) { if (off) return; cancel(timer); timer = later(sync, ms); }
+    function schedule(ms = 600) { if (off) return; cancel(timer); timer = later(sync, Math.max(ms, hold())); }
     function tweakChoice(id, value) {
       if (applying || !ID.test(String(id))) return;
       const group = groupFor(id);

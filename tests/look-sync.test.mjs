@@ -116,7 +116,8 @@ function device(box, { mix = {}, skin = null, views = [], meta = null, clock, kn
     set(id) { d.skin = id; sync.skinChoice(id); }, // the real WosSkin.set raises wos:skin, which reaches skinChoice
   };
   sync = L.create({ req: box.req, store: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) }, exp, skin: S,
-    now: clock || (() => Date.now()), later: (f, ms) => { const t = { f, ms }; timers.push(t); return t; }, cancel: t => { const i = timers.indexOf(t); if (i >= 0) timers.splice(i, 1); } });
+    now: clock || (() => Date.now()), later: (f, ms) => { const t = { f, ms }; timers.push(t); return t; }, cancel: t => { const i = timers.indexOf(t); if (i >= 0) timers.splice(i, 1); },
+    pace: null }); // merge cases flush timers without moving a clock; the write pace has its own test (look-sync-pace.test.mjs)
   d.pickBackdrop = bg => { d.backdrop = clone(bg); sync.backdropChoice(bg); };
   d.sync = sync;
   d.saved = () => JSON.parse(store.get('wos.look-sync.v1') || 'null');

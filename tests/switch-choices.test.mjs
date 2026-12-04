@@ -171,7 +171,7 @@ function lookDevice(doc, groups) {
     get choices() { return groups.map(g => ({ id: g[0], members: g.slice(1).map(id => ({ id })) })); } };
   const store = new Map();
   d.sync = L.create({ req, store: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) }, exp, skin: { chosen: null, current: 'nebula', has: () => true, set() {} },
-    later: (f, ms) => { const t = { f, ms }; d.timers.push(t); return t; }, cancel: t => { const i = d.timers.indexOf(t); if (i >= 0) d.timers.splice(i, 1); } });
+    later: (f, ms) => { const t = { f, ms }; d.timers.push(t); return t; }, cancel: t => { const i = d.timers.indexOf(t); if (i >= 0) d.timers.splice(i, 1); }, pace: null });
   d.flush = async () => { while (d.timers.length) { await d.timers.shift().f(); for (let i = 0; i < 8; i++) await new Promise(r => setImmediate(r)); } };
   d.box = () => JSON.parse(box.text); d.puts = () => box.puts;
   return d;

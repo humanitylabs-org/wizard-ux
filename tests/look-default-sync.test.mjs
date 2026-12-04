@@ -38,6 +38,7 @@ function client(b, { defaults = {}, colour = null, mix = {}, active = () => true
     store: { getItem: k => store.get(k), setItem: (k,v) => store.set(k,v) },
     skin: { get chosen() { return state.colour; }, get current() { return state.colour || 'nebula'; }, has: id => ['nebula', 'obsidian', 'landscapes'].includes(id), set: id => { state.colour = id; } },
     later: (f, ms) => { const t = { f, ms }; timers.add(t); return t; }, cancel: t => timers.delete(t),
+    pace: null, // these cases sync back to back to check the merge; the write pace has its own test (look-sync.test.mjs)
   });
   return { c, state, store, timers, async step(ms) { const t = [...timers].find(t => t.ms === ms); assert.ok(t, `timer ${ms} exists`); timers.delete(t); await t.f(); await tick(); } };
 }
