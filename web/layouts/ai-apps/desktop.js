@@ -521,7 +521,7 @@ export default function desktop(api) {
     return b;
   }
   // (the Wizards switcher, core/workspaces.js, adds the same item when it opens from the name)
-  wsBtn.wizMenuMore = () => [{ label: 'Settings', hint: '⌥S', run: () => settings() }];
+  wsBtn.wizMenuMore = () => { const n = setBtn.querySelector?.('.aad-setn'); return [{ label: 'Settings', hint: '⌥S', count: n && !n.hidden ? n.textContent : '', run: () => settings() }]; };
   function openWs() {
     if (wsPop) return; closeMenu();
     api.workspaces?.refresh();

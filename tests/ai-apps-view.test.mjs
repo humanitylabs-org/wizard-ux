@@ -1150,6 +1150,13 @@ test('the Settings cog carries the System count (WosBell.attention through api.d
       assert.equal(c.getAttribute('aria-label'), 'Settings, 3 new from Wizard');
     }
     assert.equal(typeof watch, 'function', shell + ': it follows changes');
+    if (shell === 'desktop') {
+      // (wizard-ux issue 2359: the cog left the header row; the name's menu carries Settings and its count, in both menus)
+      w.q('.aad-ws').dispatchEvent(new FakePointerEvent('click'));
+      assert.equal(w.q('.aad-wset .aad-wsetn')?.textContent, '3', 'desktop: the count on Settings in the name\'s menu');
+      w.q('.aad-ws').dispatchEvent(new FakePointerEvent('click'));
+      assert.deepEqual(w.q('.aad-ws').wizMenuMore().map(m => [m.label, m.hint, m.count]), [['Settings', '⌥S', '3']], 'desktop: and in the Wizards switcher');
+    }
     watch(null);
     for (const c of cogs) { const n = c.querySelector('.' + (shell === 'phone' ? 'aa' : 'aad') + '-setn'); assert.ok(n.hidden && n.textContent === '', shell + ': none, no number'); assert.equal(c.getAttribute('aria-label'), 'Settings'); }
     if (typeof off === 'function') off();
