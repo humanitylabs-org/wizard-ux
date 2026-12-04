@@ -151,3 +151,20 @@ test('keptVote: his newest vote on the thread, not lapsing when the agent writes
   const off = mk(''); off.keptVote({ id: 'ph1' }); await nap(10);
   assert.equal(off.keptVote({ id: 'ph1' }), '', 'Smart inbox off');
 });
+
+test('the box\'s list rows keep the transcription stamp through normalisation (row and status line), so the rule sees it', () => {
+  const ctx = { console, Date, Map, Set, URL, JSON, structuredClone, document: { documentElement: { dataset: {} }, addEventListener() {} }, localStorage: { getItem: () => null, setItem() {} } };
+  ctx.window = ctx; ctx.globalThis = ctx; ctx.addEventListener = () => {};
+  modelContext(ctx);
+  vm.runInContext(read('web/live-seen.js'), ctx);
+  const norm = ctx.WizCore.liveParts.seen({}).normalize;
+  assert.equal(typeof norm, 'function', 'live-seen exposes normalize');
+  const base = { id: 'call1', title: '📞 Steve Witty', status: 'completed', message_count: 2, last_assistant_at: iso(5e6), latest_message: { role: 'assistant', content: 'Call summary: three follow-ups.', timestamp: 5e3 } };
+  const line = norm({ ...base, wizard_attention: { state: 'fyi', ask: 'Call summary is ready.', origin: 'transcription' } });
+  assert.equal(line.attention.origin, 'transcription', 'status-line stamp kept');
+  assert.equal(P(line), 'inbox', 'a stamped call summary is Inbox');
+  const row = norm({ ...base, origin: 'transcription', wizard_attention: { state: 'fyi', ask: 'Call summary is ready.' } });
+  assert.equal(row.origin, 'transcription', 'row stamp kept');
+  assert.equal(P(row), 'inbox');
+  assert.equal(P(norm({ ...base, wizard_attention: { state: 'fyi', ask: 'Call summary is ready.', origin: 'other' } })), 'sent', 'another stamp is nothing');
+});
