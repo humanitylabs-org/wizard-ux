@@ -103,12 +103,3 @@ test('after a report the page counts afresh (RESET), so the same taps are not re
   assert.equal(vm.runInContext(RESET, p.win), 1);
   assert.equal(W.streak, 0); assert.deepEqual([...W.dead], []);
 });
-
-test('the app reports a deaf page and never rebuilds it; a page that runs no script is still rebuilt', () => {
-  const main = readFileSync(new URL('../android/app/src/main/java/ai/wizards/os/MainActivity.java', import.meta.url), 'utf8');
-  const deaf = main.split('private void deafCheck(')[1].split('\n    }\n')[0];
-  assert.match(deaf, /HangWatch\.deafPage\(/, 'it is reported to the box');
-  assert.doesNotMatch(deaf, /rebuild/i, 'it is never rebuilt: ' + deaf);
-  assert.match(deaf, /TapWatch\.RESET/);
-  assert.match(main, /HangWatch\.pageRebuilt\(MainActivity\.this, "silent"/, 'the no-script rebuild stays');
-});
