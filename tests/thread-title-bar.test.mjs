@@ -118,4 +118,9 @@ test('the header wears the title bar look for everyone', () => {
   assert.match(head.background?.value || '', /var\(--wz-base/, 'an opaque skin background');
   for (const b of [back, hact]) { assert.equal(b.width?.value, '40px'); assert.equal(b.height?.value, '40px'); assert.equal(b['border-radius']?.value, '50%'); }
   assert.equal(mk.flex?.value, '0 0 auto', 'the mark never shrinks');
+  assert.equal(mk['margin-left']?.value, 'auto', 'the mark sits at the title area\'s right end, next to the buttons (wizard-ux issue 2441)');
+  assert.equal(mk['white-space']?.value, 'nowrap', 'Needs you stays on one line');
+  const tb = cascade(d.querySelector('.ti-b'), sheet), ti = cascade(d.querySelector('.ti'), sheet);
+  assert.equal(ti.flex?.value, '1 1 auto', 'the title area fills the header up to the buttons');
+  assert.equal(tb.flex?.value, '0 1 auto', 'the Rename button keeps only the title\'s width, so its tap area never covers the mark');
 });

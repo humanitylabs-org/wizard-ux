@@ -25,7 +25,8 @@ html:root .ch-sec.ch-tb-main { margin-top: 0; }
  * option A, 2 Dec 2026): the open chat's header wears the list's title bar above: 56px tall, the same title type, Back and
  * the header buttons (Archive / Snooze while wizard/header-actions is on) as the same round 40px icons, no rule under it and
  * an opaque background, in the skin's tokens. The header draws no status tile (core/chats-threadpaint.js); the row's mark
- * (.ch-head-mk) sits right after the title and never shrinks, the title ends in an ellipsis instead.
+ * (.ch-head-mk) sits at the right end of the title area, just left of the header buttons, and never shrinks (wizard-ux issue
+ * 2441, James, 4 Dec 2026: "Can we right-align Needs you?"); the title ends in an ellipsis instead.
  * :not(#_) outranks the skins' own header rules (Obsidian, Landscapes), which this replaces. */
 html:root .ch-thread > .ch-head:not(#_) {
   min-height: 56px; box-sizing: border-box; gap: 4px; padding: 0 8px 0 4px; border-bottom: 0; background: var(--wz-base, var(--bg));
@@ -46,8 +47,9 @@ html:root .ch-thread > .ch-head .ti :is(.ti-b > b, .ti > b):not(#_) {
 }
 html:root .ch-thread:not(.ch-notif-thread) > .ch-head .ti :is(.ti-b > b, .ti > b):not(#_) { color: var(--wz-text, var(--ink)); }
 html:root .ch-thread > .ch-head .ti > :not(.ti-b, b):not(#_) { flex: 0 0 auto; }
-/* the row's mark: the amber dot + Needs you (the feed's .ch-post-st.needs), or the spinner */
-html:root .ch-thread > .ch-head .ch-head-mk:not(#_) { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; font: 600 0.8125rem / 1 var(--wz-font-ui, inherit); }
+/* the row's mark: the amber dot + Needs you (the feed's .ch-post-st.needs), or the spinner; margin-left: auto pins it to the
+ * title area's right end however long the title is, while the rename button keeps only the title's width */
+html:root .ch-thread > .ch-head .ch-head-mk:not(#_) { flex: 0 0 auto; margin-left: auto; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; font: 600 0.8125rem / 1 var(--wz-font-ui, inherit); }
 html:root .ch-thread > .ch-head .ch-head-mk .ch-spin:not(#_) { display: inline-block; width: 12px; height: 12px; box-sizing: border-box; }
 /* Archive / Snooze in the header (wizard/header-actions): the title bar's round buttons, at the right */
 html:root .ch-thread > .ch-head .ch-hacts:not(#_) { flex: 0 0 auto; display: flex; align-items: center; gap: 2px; margin-left: auto; }
