@@ -124,6 +124,15 @@ test('a chat whose message list is itself focusable: the orb lifts only clear of
   assert.equal(a.orb.classes.has('aside'), false, 'and it stays shown');
 });
 
+test('the same chat while it loads or holds too few messages to scroll: the orb still stays down (issue 2476)', async () => {
+  const chat = appPage([
+    { top: 0, bottom: 742, left: 0, right: W, position: 'static', scroll: { h: 742, ch: 742, top: 0 } },
+    { top: 750, bottom: 794, left: W - 56, right: W - 12, position: 'static' },
+  ]);
+  const a = await pinnedApp(chat);
+  assert.ok(a.lift() < 60, `one step only (lift ${a.lift()})`);
+});
+
 test('a text box under the orb that scrolls its own text still lifts the orb clear (issue 2476)', async () => {
   // The composer's text box with a long message typed: it scrolls its own text but stays where it is.
   const a = await pinnedApp(appPage([{ top: 700, bottom: 788, left: 12, right: W - 12, position: 'static', tag: 'TEXTAREA', scroll: { h: 300, ch: 88, top: 0 } }]));

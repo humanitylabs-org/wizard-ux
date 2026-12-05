@@ -221,9 +221,10 @@
       for (let n = el; n && n.nodeType === 1; n = n.parentElement) {
         const cs = w.getComputedStyle(n);
         if (cs.position === 'fixed' || cs.position === 'sticky') return 'stays';
-        // A list that scrolls and is itself focusable (Messenger's chat, role=log tabindex=0, wizard-ux issue 2476):
-        // what sits under the orb is its content, which scrolls away. A text box scrolling its own text stays a control.
-        if (n === el && !ORB_FIELD.test(el.tagName || '') && !el.isContentEditable && /(auto|scroll|overlay)/.test(cs.overflowY) && scrolls(el)) return 'moves';
+        // A list that is itself focusable (Messenger's chat, role=log tabindex=0, wizard-ux issue 2476): what sits under
+        // the orb is its content, which scrolls away, also while it is still too short to scroll or loading. A text box
+        // scrolling its own text stays a control.
+        if (n === el && !ORB_FIELD.test(el.tagName || '') && !el.isContentEditable && /(auto|scroll|overlay)/.test(cs.overflowY)) return 'moves';
         if (n !== el && /(auto|scroll|overlay)/.test(cs.overflowY) && scrolls(n)) return atEnd(n) ? 'end' : 'moves';
       }
       const se = doc.scrollingElement;
