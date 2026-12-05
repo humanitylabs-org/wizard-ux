@@ -107,6 +107,10 @@ for (const doc of [false, true]) {
     assert.equal(h.top(), 4900 - 500, '(5) ↓ Latest jumps to the end');
     h.api.reflow(h.nb); assert.equal(h.latest.hidden, true, 'at the end it hides');
   });
+  test(`a bottom place survives layout-only changes such as the keyboard (${mode})`, () => {
+    const h = harness(doc); h.api.capture(h.nb); h.api.reflow(h.nb);
+    h.sc.clientHeight = 300; h.api.reflow(h.nb); assert.equal(h.top(), 1700);
+  });
   // owner-correction: humanitylabs-org/wizard-ux#2479 · 2026-12-05 · "it scrolls me all the way to the bottom of the response instead of just keeping my viewport at the top of the response until I manually scroll"
   // The band top is at 100 px and a message at content y sits at the band top when scrollTop is y.
   for (const [kind, chunks] of [['streamed', 10], ['all at once', 1]])
@@ -129,10 +133,6 @@ for (const doc of [false, true]) {
     const h = harness(doc); h.msgs.push(1000, { y: 1900, u: true }); h.api.capture(h.nb); h.api.reflow(h.nb);
     h.grow(600); h.api.follow('win'); assert.equal(h.top(), 2100);
     h.tick(2000); h.grow(100); h.api.reflow(h.nb); assert.equal(h.top(), 2200, 'growth with no reply yet keeps the end');
-  });
-  test(`a bottom place survives layout-only changes such as the keyboard (${mode})`, () => {
-    const h = harness(doc); h.api.capture(h.nb); h.api.reflow(h.nb);
-    h.sc.clientHeight = 300; h.api.reflow(h.nb); assert.equal(h.top(), 1700);
   });
 }
 // The real Incognito component (incognito-chat.js) on a fake element whose one message box has a scroll place.
