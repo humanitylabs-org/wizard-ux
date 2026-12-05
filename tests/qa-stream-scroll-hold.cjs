@@ -86,10 +86,12 @@ const expectBroken = process.env.QA_EXPECT === 'broken';
         if (!ai) await page.evaluate(phone => phone ? __wos.openSheet('inbox') : __wux.openChatsList(), phone);
         await page.evaluate(() => document.fonts.ready); await nap(600);
         const vis = sel => page.locator(sel).filter({ visible: true }).first();
-        if (ai) await page.getByText('Working', { exact: true }).filter({ visible: true }).first().click(); // the Working fold starts closed
-        // A thread whose run is working sits under Sent (the Inbox holds replies waiting for him).
-        if (!ai && !await vis(`[data-chopen="${sid}"]`).count()) await page.getByText('Sent', { exact: true }).filter({ visible: true }).first().click();
-        await vis(ai ? `.aad-rw[data-sid="${sid}"] .aad-row` : `[data-chopen="${sid}"]`).click();
+        // A thread whose run is working sits under Sent (the Inbox holds replies waiting for him). AI apps: the same
+        // chats list, partly under the Apps rail, so the taps go to the elements themselves.
+        const tapText = t => page.evaluate(t => [...document.querySelectorAll('button, [role=tab], a')].find(b => b.textContent.trim() === t && b.getClientRects().length)?.click(), t);
+        if (!await vis(`[data-chopen="${sid}"]`).count()) await tapText('Sent');
+        await page.waitForFunction(sid => [...document.querySelectorAll(`[data-chopen="${sid}"]`)].some(n => n.getClientRects().length), sid, { timeout: 15000 });
+        await page.evaluate(sid => [...document.querySelectorAll(`[data-chopen="${sid}"]`)].find(n => n.getClientRects().length).click(), sid);
         await page.waitForFunction(sid => window.__qaES.some(s => !s.closed && s.url.includes('run-' + sid) && (sid === 'qa-w1' || s.url.includes('agent=claude'))), sid, { timeout: 15000 });
         // The thread on screen: its scroller (box or document), the header bottom, and the streaming bubble.
         const probe = () => page.evaluate(() => {
