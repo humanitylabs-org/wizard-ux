@@ -18,10 +18,12 @@ function appPage(controls) {
   const insets = {};
   const root = { nodeType: 1, parentElement: null, styleText: '', getAttribute(k) { return k === 'style' ? this.styleText : null; }, style: { setProperty: (k, v) => { insets[k] = v; root.styleText = `${k}: ${v}`; } } };
   const body = { nodeType: 1, parentElement: root };
-  const nodes = controls.map(c => ({ nodeType: 1, parentElement: body, c, closest() { return this; }, getBoundingClientRect: () => ({ ...c, width: c.right - c.left, height: c.bottom - c.top }) }));
+  // A control with `scroll` ({ h, ch, top }) is itself a list that scrolls (overflow-y auto), e.g. a focusable chat log.
+  const nodes = controls.map(c => ({ nodeType: 1, parentElement: body, c, closest() { return this; }, getBoundingClientRect: () => ({ ...c, width: c.right - c.left, height: c.bottom - c.top }),
+    scrollHeight: c.scroll?.h, clientHeight: c.scroll?.ch, scrollTop: c.scroll?.top }));
   const doc = { documentElement: root, scrollingElement: { scrollHeight: 800, clientHeight: 800 }, addEventListener() {}, defaultView: { addEventListener() {} },
     elementFromPoint: (x, y) => nodes.find(n => x >= n.c.left && x <= n.c.right && y >= n.c.top && y <= n.c.bottom) || null };
-  const win = { getComputedStyle: n => ({ position: n.c?.position || 'static', overflowY: 'visible' }) };
+  const win = { getComputedStyle: n => ({ position: n.c?.position || 'static', overflowY: n.c?.scroll ? 'auto' : 'visible' }) };
   return { doc, win, insets, nodes };
 }
 
@@ -107,6 +109,24 @@ test('a fixed button of the app under the orb lifts it; a row in a list that scr
   const scrolled = await pinnedApp(list);
   assert.equal(scrolled.lift(), 0);
   assert.equal(scrolled.orb.classes.has('aside'), false);
+});
+
+test('a chat whose message list is itself focusable: the orb lifts only clear of the composer, never over the messages (issue 2476)', async () => {
+  // Messenger's chat (frame coordinates): the message log (role=log tabindex=0, it scrolls itself, at its end) from
+  // under the header down to the composer, and the composer's buttons in a part that doesn't scroll.
+  const chat = appPage([
+    { top: 0, bottom: 742, left: 0, right: W, position: 'static', scroll: { h: 2729, ch: 742, top: 1987 } },
+    { top: 750, bottom: 794, left: W - 56, right: W - 12, position: 'static' },
+  ]);
+  const a = await pinnedApp(chat);
+  assert.ok(H - 8 - a.lift() <= 44 + 750, `clear above the composer's button (orb bottom ${H - 8 - a.lift()})`);
+  assert.ok(a.lift() < 60, `one step only, not up the message list (lift ${a.lift()})`);
+  assert.equal(a.orb.classes.has('aside'), false, 'and it stays shown');
+});
+
+test('a part of the page that stays and is taller than half the screen never lifts the orb into it (issue 2476)', async () => {
+  const a = await pinnedApp(appPage([{ top: 0, bottom: 800, left: 0, right: W, position: 'static' }]));
+  assert.equal(a.lift(), 0);
 });
 
 test('at the end of a list, a small control of the last row under the orb makes it step aside; a full-width row does not', async () => {

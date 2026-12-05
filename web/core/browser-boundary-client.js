@@ -217,6 +217,9 @@
   function orbClear(doc, w, box, vw, vh) {
     const scrolls = n => n && n.scrollHeight > n.clientHeight + 1, atEnd = n => n.scrollTop + n.clientHeight >= n.scrollHeight - 2;
     const kind = el => {
+      // A list that scrolls and is itself focusable (Messenger's chat, role=log tabindex=0, wizard-ux issue 2476): what
+      // sits under the orb is its content, which scrolls away, not a control to clear.
+      if (/(auto|scroll|overlay)/.test(w.getComputedStyle(el).overflowY) && scrolls(el)) return 'moves';
       for (let n = el; n && n.nodeType === 1; n = n.parentElement) {
         const cs = w.getComputedStyle(n);
         if (cs.position === 'fixed' || cs.position === 'sticky') return 'stays';
@@ -238,7 +241,8 @@
         if (k === 'moves') continue;
         const r = el.getBoundingClientRect();
         if (!r.width || !r.height) continue;
-        if (k === 'stays') { top = Math.min(top, r.top); continue; }
+        // Taller than half the screen: a part of the page, not a control the orb could clear (issue 2476).
+        if (k === 'stays') { if (r.height <= vh / 2) top = Math.min(top, r.top); continue; }
         const b = Math.min(r.bottom, vh), cx = (r.left + r.right) / 2, cy = (r.top + b) / 2;
         const free = Math.max(O.left - r.left, r.right - O.right) >= 32 || Math.max(O.top - r.top, b - O.bottom) >= 24;
         if ((cx >= O.left && cx <= O.right && cy >= O.top && cy <= O.bottom) || !free) aside = true;
