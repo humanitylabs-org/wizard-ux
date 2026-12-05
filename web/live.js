@@ -10,6 +10,8 @@
   /* ---- network ---- */
   const J = { 'Content-Type': 'application/json' };
   const THREAD_ROWS_MAX = 50000; // threadRows' ceiling: 100 pages of 500
+  // messages(): the pages of a recently read chat, so a re-read starts near its end (wizard-agent-service issue 761).
+  const HISTORY_PAGES = new Map(), HISTORY_TAIL_MS = 60000;
   async function req(path, init = {}) {
     if (!init.signal && (!init.method || init.method === 'GET') && /^\/wizard\/hermes\/api\/sessions\/[^/?]+(?:\/messages\?|\?view=detail)/.test(path)) {
       if (globalThis.AbortSignal?.timeout) init = { ...init, signal: AbortSignal.timeout(12000) };
@@ -1130,15 +1132,29 @@
       // Optional detail must not delay current answers; cold links discover first.
       const knownScope = this.agentOf(id) || (this.listTrusted?.() && this.sessions.some(s => s.id === id && !s.optimistic));
       if (!knownScope && (!this.session(id) || this.session(id).detailNeeded)) await this.sessionInfo(id);
-      const rows = [], signal = globalThis.AbortSignal?.timeout?.(12000);
-      for (let offset = 0; offset < 5000; offset += 500) {
-        const p = await (await req(`/wizard/hermes/api/sessions/${encodeURIComponent(id)}/messages?order=oldest&limit=500&offset=${offset}&include_compacted=true&view=wizard${aq(id, '&')}`, { signal })).json();
+      const signal = globalThis.AbortSignal?.timeout?.(12000), scope = aq(id, '&');
+      // wizard-agent-service issue 761 (round 15): a Working chat is re-read every 3.5 s, and each re-read fetched every
+      // page from the start, so a 2,000-row chat cost Hermes and the Agent Service four full pages a re-read when only
+      // the end can grow. Within HISTORY_TAIL_MS of the last full read, the pages before the last two are kept and the
+      // read starts there. The page it starts on must still begin with the same row, or everything is read again
+      // (rows removed or reordered before it). Every HISTORY_TAIL_MS the whole chat is read again as before.
+      const kept = HISTORY_PAGES.get(id), now = Date.now();
+      let from = kept && kept.scope === scope && now - kept.at < HISTORY_TAIL_MS && kept.pages.length > 2 ? kept.pages.length - 2 : 0;
+      let pages = from ? kept.pages.slice(0, from) : [];
+      for (let offset = from * 500; offset < 5000; offset += 500) {
+        const p = await (await req(`/wizard/hermes/api/sessions/${encodeURIComponent(id)}/messages?order=oldest&limit=500&offset=${offset}&include_compacted=true&view=wizard${scope}`, { signal })).json();
         const page = p.data || p.messages || p.items || [];
-        rows.push(...page);
+        if (from && pages.length === from && JSON.stringify(page[0] ?? null) !== JSON.stringify(kept.pages[from][0] ?? null)) {
+          from = 0; pages = []; offset = -500; continue; // the start moved: read the whole chat again
+        }
+        pages.push(page);
         const n = Number(p.pagination?.returned ?? page.length);
         if (!isFinite(n) || n < 500 || !page.length) break;
       }
-      return rows;
+      HISTORY_PAGES.delete(id);
+      HISTORY_PAGES.set(id, { scope, pages, at: from ? kept.at : now });
+      while (HISTORY_PAGES.size > 8) HISTORY_PAGES.delete(HISTORY_PAGES.keys().next().value);
+      return pages.flat();
     },
     /* The first page of one thread's history (oldest first): the Channels feed's post is its first owner message.
      * The caller names the row's own agent ('' = main): a main and a routed thread can share one id. */
@@ -1629,7 +1645,7 @@
   L.savedMessages = id => { const c = keepable(id) && TC.get(id); return c && Array.isArray(c.rows) ? { rows: c.rows, at: c.at || 0 } : null; };
   // A thread the server answered 404 for is gone: drop its memory and IndexedDB copy so a reopen can't repaint it.
   L.forgetMessages = async id => {
-    if (!id) return; TC.delete(id);
+    if (!id) return; TC.delete(id); HISTORY_PAGES.delete(id);
     const db = await tcOpen(); if (!db) return;
     try { db.transaction('t', 'readwrite').objectStore('t').delete(id); } catch (e) {}
   };
