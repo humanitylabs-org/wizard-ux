@@ -12,12 +12,12 @@ const source = readFileSync(new URL('../web/core/chat-power.js', import.meta.url
 function harness(doc = false, live = { status: 'running' }) {
   const state = { lid: 'reply', posFor: 'thread', show: 120 }, w = { id: 'win', thread: 'thread' }, latest = { hidden: true };
   let top = 1500, height = 2000, now = 10_000;
-  const msgs = []; // the thread's messages by where each starts in the content (issue 2444); none: only the end decides
+  const msgs = []; // the thread's messages by where each starts in the content (issue 2444): a number is a reply, { y, u: true } his own; none: only the end decides
   const sc = { get scrollHeight() { return height; }, clientHeight: 500, get scrollTop() { return top; }, set scrollTop(n) { top = n; } };
   const host = { dataset: { chats: 'win' }, querySelector: s => s === '[data-chlatest]' ? latest : null, addEventListener() {}, removeEventListener() {} };
   const row = { complete: true, dataset: { morphKey: 'row' }, getBoundingClientRect: () => ({ top: 1700 - top, height: 150 }) };
   const first = { getBoundingClientRect: () => ({ top: 100 - top }) }, last = { getBoundingClientRect: () => ({ bottom: 100 - top + height }) };
-  const nb = { isConnected: true, addEventListener() {}, removeEventListener() {}, children: [], querySelector: () => null, firstElementChild: first, lastElementChild: last, querySelectorAll: s => s === '.msg.a, .msg.u' ? msgs.map(y => ({ getBoundingClientRect: () => ({ top: 100 + y - top, height: 40 }) })) : [row],
+  const nb = { isConnected: true, addEventListener() {}, removeEventListener() {}, children: [], querySelector: () => null, firstElementChild: first, lastElementChild: last, querySelectorAll: s => s === '.msg.a, .msg.u' ? msgs.map(m => ({ classList: { contains: k => k === (m.u ? 'u' : 'a') }, getBoundingClientRect: () => ({ top: 100 + (m.y ?? m) - top, height: 40 }) })) : [row],
     closest: s => s === '[data-incog-thread]' ? null : s === '[data-chats]' ? host : { querySelector: () => ({ getBoundingClientRect: () => ({ bottom: 100 }) }) },
     getBoundingClientRect: () => ({ top: 100 }) };
   if (!doc) Object.defineProperties(nb, { scrollTop: { get: () => sc.scrollTop, set: n => { sc.scrollTop = n; } }, scrollHeight: { get: () => sc.scrollHeight }, clientHeight: { get: () => sc.clientHeight } });
@@ -106,6 +106,29 @@ for (const doc of [false, true]) {
     h.api.follow('win', false);
     assert.equal(h.top(), 4900 - 500, '(5) ↓ Latest jumps to the end');
     h.api.reflow(h.nb); assert.equal(h.latest.hidden, true, 'at the end it hides');
+  });
+  // owner-correction: humanitylabs-org/wizard-ux#2479 · 2026-12-05 · "it scrolls me all the way to the bottom of the response instead of just keeping my viewport at the top of the response until I manually scroll"
+  // The band top is at 100 px and a message at content y sits at the band top when scrollTop is y.
+  for (const [kind, chunks] of [['streamed', 10], ['all at once', 1]])
+  test(`a long reply arriving (${kind}) is followed only until its first line reaches the top of the band (${mode})`, () => {
+    const h = harness(doc); h.msgs.push({ y: 1700, u: true }, 1800); // his message, then the reply; he is at the bottom (1500)
+    h.api.capture(h.nb); h.api.reflow(h.nb);
+    for (let i = 0; i < chunks; i++) { h.grow(1200 / chunks); h.api.reflow(h.nb); assert.ok(h.top() <= 1800, `chunk ${i} went past the reply's first line`); }
+    assert.equal(h.top(), 1800, "the reply's first line is at the top of the band");
+    assert.equal(h.api.RP.read('thread').atBottom, false, 'the saved place is on the reply, not the bottom');
+    h.grow(800); h.api.reflow(h.nb); h.api.reflow(h.nb); assert.equal(h.top(), 1800, 'the rest of the reply grows below without moving him');
+    h.sc.clientHeight = 420; h.api.reflow(h.nb); assert.equal(h.top(), 1800, 'a layout change does not move him either');
+    h.sc.scrollTop = 2600; h.api.capture(h.nb); h.grow(100); h.api.reflow(h.nb); assert.equal(h.top(), 2600, 'he scrolls on himself and stays where he put it');
+  });
+  test(`a short reply arriving at the bottom shows in full at the end (${mode})`, () => {
+    const h = harness(doc); h.msgs.push({ y: 1700, u: true }, 1800); h.api.capture(h.nb); h.api.reflow(h.nb);
+    h.grow(200); h.api.reflow(h.nb); assert.equal(h.top(), 1700, 'at the end');
+    assert.equal(h.api.RP.read('thread').atBottom, true);
+  });
+  test(`his own send still goes to the bottom when his message is the newest (${mode})`, () => {
+    const h = harness(doc); h.msgs.push(1000, { y: 1900, u: true }); h.api.capture(h.nb); h.api.reflow(h.nb);
+    h.grow(600); h.api.follow('win'); assert.equal(h.top(), 2100);
+    h.tick(2000); h.grow(100); h.api.reflow(h.nb); assert.equal(h.top(), 2200, 'growth with no reply yet keeps the end');
   });
   test(`a bottom place survives layout-only changes such as the keyboard (${mode})`, () => {
     const h = harness(doc); h.api.capture(h.nb); h.api.reflow(h.nb);

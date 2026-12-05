@@ -2,7 +2,7 @@
 // wizard-ux issue 1546 in a real browser: a reader who scrolls up while a long reply streams in is never pulled back
 // to the bottom. The words he is reading stay put on every chunk, repaint and layout change, and ↓ Latest shows only
 // while the streaming reply starts below him (issue 2444: inside the latest reply it stays hidden); a
-// reader still at the bottom keeps following the stream. A main (Archimedes) thread filed in a channel and a routed
+// reader still at the bottom keeps following the stream until the reply's first line reaches the top (issue 2479). A main (Archimedes) thread filed in a channel and a routed
 // (Claude) thread; phone 412x915 (browser and the
 // APK's WizardOS-DocScroll document scroll) and desktop 1440x900 (Classic and AI apps), Nebula + Grove.
 // Synthetic transport only (EventSource is faked so the test pushes each chunk); writes are answered in memory.
@@ -87,6 +87,8 @@ const expectBroken = process.env.QA_EXPECT === 'broken';
         await page.evaluate(() => document.fonts.ready); await nap(600);
         const vis = sel => page.locator(sel).filter({ visible: true }).first();
         if (ai) await page.getByText('Working', { exact: true }).filter({ visible: true }).first().click(); // the Working fold starts closed
+        // A thread whose run is working sits under Sent (the Inbox holds replies waiting for him).
+        if (!ai && !await vis(`[data-chopen="${sid}"]`).count()) await page.getByText('Sent', { exact: true }).filter({ visible: true }).first().click();
         await vis(ai ? `.aad-rw[data-sid="${sid}"] .aad-row` : `[data-chopen="${sid}"]`).click();
         await page.waitForFunction(sid => window.__qaES.some(s => !s.closed && s.url.includes('run-' + sid) && (sid === 'qa-w1' || s.url.includes('agent=claude'))), sid, { timeout: 15000 });
         // The thread on screen: its scroller (box or document), the header bottom, and the streaming bubble.
@@ -112,7 +114,8 @@ const expectBroken = process.env.QA_EXPECT === 'broken';
         for (const w of words(40)) { await page.evaluate(t => __qaPush(t), w); await nap(25); }
         await nap(400);
         entry.follow = await probe();
-        entry.followOk = entry.follow.gap < 80;
+        // Issue 2479: following stops once the reply's first line reaches the top of the band (a reply taller than it).
+        entry.followOk = entry.follow.gap < 80 || (entry.follow.liveTop - entry.follow.top >= 0 && entry.follow.liveTop - entry.follow.top <= 40);
         // 2. Scroll up a screen with the wheel (desktop) or a drag/scroll (phone), then keep streaming.
         const st = entry.follow;
         if (phone) { // a real finger drag down the thread (scrolls up), in small steps

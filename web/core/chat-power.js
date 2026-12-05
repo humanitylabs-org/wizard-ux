@@ -70,7 +70,11 @@ window.WosChatPower = function chatPower(A) {
   };
   const bottomGap = nb => { const s = scrollBox(nb); return s.scrollHeight - s.scrollTop - s.clientHeight; };
   // The thread's own content extent, the same in box and document scrolling (the composer and chrome are outside it).
-  const contentH = nb => { const a = nb.firstElementChild, b = nb.lastElementChild; return a && b ? b.getBoundingClientRect().bottom - a.getBoundingClientRect().top : 0; };
+  // A sticky or fixed row at the end (AI apps' thread actions, .ch-tacts) stays on screen, so it never shows growth: the
+  // extent ends at the last row that scrolls (issue 2479: in AI apps no reply growth was seen at all).
+  const pinnedRow = e => /^(sticky|fixed)$/.test(globalThis.getComputedStyle?.(e)?.position || '');
+  const contentH = nb => { const a = nb.firstElementChild; let b = nb.lastElementChild; while (b && b !== a && pinnedRow(b)) b = b.previousElementSibling;
+    return a && b ? b.getBoundingClientRect().bottom - a.getBoundingClientRect().top : 0; };
   const PIN_MS = 1500; // his own send shows his message once, then the reply streams in below without moving him
   function anchorOf(nb) {
     if (!onScreen(nb)) return null;
@@ -111,7 +115,7 @@ window.WosChatPower = function chatPower(A) {
     // place stayed the opening bottom one, and the next chunk that grew no line pulled him back down (issue 1546).
     if (!w?.thread || w.thread === '__new__' || c.lid == null || c.posFor !== w.thread || settling(c)) return;
     RP.save(c.eyeRec = { sessionId: w.thread, messageId: c.lid, anchor: anchorOf(nb), shown: c.show,
-      scrollTop: scrollBox(nb).scrollTop, savedAt: Date.now(), atBottom: bottomGap(nb) < 80,
+      scrollTop: scrollBox(nb).scrollTop, savedAt: Date.now(), atBottom: c.replyHeld !== w.thread && bottomGap(nb) < 80,
       working: !!A.isWorking?.(LIVE.session?.(w.thread)) });
     c.seenH = contentH(nb); // what the reader has seen; growth past this never pulls him down
   }
@@ -121,7 +125,7 @@ window.WosChatPower = function chatPower(A) {
   // thread then Back pinned the parent to the bottom).
   function follow(wid, pin = true, sid = '') {
     const w = H.win(wid); if (!w?.thread || w.thread === '__new__' || (sid && w.thread !== sid)) return;
-    const c = ch(wid); c.pinUntil = pin ? Date.now() + PIN_MS : 0; c.pinFor = w.thread; c.eyeRec = null;
+    const c = ch(wid); c.pinUntil = pin ? Date.now() + PIN_MS : 0; c.pinFor = w.thread; c.eyeRec = null; c.replyHeld = '';
     RP.save({ ...RP.read(w.thread), sessionId: w.thread, messageId: c.lid || '', anchor: null,
       scrollTop: 0, atBottom: true, savedAt: Date.now(), working: !!A.isWorking?.(LIVE.session?.(w.thread)) });
     const nb = A.elOf?.(wid)?.querySelector('.ch-msgs'); if (nb) { endSettle(c); restore(nb, RP.read(w.thread)); c.seenH = contentH(nb); }
@@ -137,12 +141,37 @@ window.WosChatPower = function chatPower(A) {
   const endBefore = (c, nb, h) => bottomGap(nb) - (h - (c.seenH ?? h)) < 80;
   const following = (c, nb, place, h) => !!place?.atBottom && !place.landed && endBefore(c, nb, h);
   const pinned = (c, w) => Date.now() < (c.pinUntil || 0) && c.pinFor === w?.thread;
+  /* Following a reply stops at its first line (James, 5 Dec 2026, issue 2479: "keeping my viewport at the top of the
+   * response until I manually scroll"). The reply is the first assistant message after his last own message; growth
+   * moves a bottom place down only until that message's top reaches the top of the visible band (A.jumpBand, both
+   * scroll modes). c.replyHeld then makes capture() save the spot as a reading place (not the bottom, also within
+   * 80 px of the end), so the rest of the reply grows below and nothing moves until he scrolls (his own scroll, his
+   * send and ↓ Latest clear it). A reply shorter than the band
+   * still ends at the bottom. His own message last (his send) or no reply yet: the end is followed as before. */
+  function newReply(nb) {
+    const all = nb.querySelectorAll('.msg.a, .msg.u');
+    let r = null;
+    for (let i = all.length - 1; i >= 0; i--) {
+      if (all[i].classList?.contains('u')) break;
+      if (all[i].getBoundingClientRect().height) r = all[i];
+    }
+    return r;
+  }
+  function followGrowth(c, w, nb, place) {
+    const band = A.jumpBand?.(nb), r = band && newReply(nb);
+    if (!r) return restore(nb, place);
+    const s = scrollBox(nb), stop = s.scrollTop + r.getBoundingClientRect().top - band.top;
+    // It fits, or he was already past its first line (he went to the end himself, e.g. ↓ Latest): the end, as before.
+    if (stop >= s.scrollHeight - s.clientHeight || stop < s.scrollTop - 1) return restore(nb, place);
+    moveTo(nb, stop); c.replyHeld = w?.thread || '';
+    return 'held';
+  }
   function hold(nb, place) {
     const el = nb.closest('[data-chats]'), w = el && H.win(el.dataset.chats), c = w && ch(w.id);
     if (!c || !onScreen(nb)) return restore(nb, place);
     const h = contentH(nb), grew = h > (c.seenH ?? h) + 1;
     let done = true;
-    if (grew && following(c, nb, place, h)) { done = restore(nb, place); capture(nb); }
+    if (grew && following(c, nb, place, h)) { done = !!followGrowth(c, w, nb, place); capture(nb); }
     else if (!grew || pinned(c, w)) done = restore(nb, place);
     else {
       // The eye-line record is only trusted when it was captured on this screen (just before the repaint).
@@ -189,7 +218,7 @@ window.WosChatPower = function chatPower(A) {
     if (sid === '__new__' || !o.turns) { restore(nb, { atBottom: true }); return true; }
     c.lid = latestId(o.turns);
     if (c.posFor !== sid) {
-      c.posFor = sid; c.posLid = c.lid; c.readerMoved = false;
+      c.posFor = sid; c.posLid = c.lid; c.readerMoved = false; c.replyHeld = '';
       c.posCached = !(c.loadedFor === sid && c.loadedNav === c.readNav);
       // Every return to a thread (Back from a linked thread, Back to the list and open it again, switching threads and
       // coming back) restores the place he was reading mid-thread, also when a new reply landed there while he was away
@@ -265,7 +294,9 @@ window.WosChatPower = function chatPower(A) {
     const h = contentH(nb), grew = h > (c.seenH ?? h) + 1;
     // A landing (landAt) is anchored on its message, so growth below cannot move it: it is kept also while working (Codex P2).
     const p = RP.read(sid);
-    if (!grew || !A.isWorking?.(LIVE.session?.(sid)) || p?.landed || following(c, nb, p, h)) restore(nb, p);
+    // A reply held at its first line ends the opening settle, so the next pass saves that spot instead of the bottom.
+    if (grew && !p?.landed && following(c, nb, p, h)) { if (followGrowth(c, H.win(nb.closest('[data-chats]')?.dataset.chats), nb, p) === 'held') endSettle(c); capture(nb); }
+    else if (!grew || !A.isWorking?.(LIVE.session?.(sid)) || p?.landed) restore(nb, p);
     c.seenH = contentH(nb);
     const el = nb.closest('[data-chats]'); if (el) paintLatest(el, nb);
   }
@@ -300,7 +331,7 @@ window.WosChatPower = function chatPower(A) {
     const el = nb.closest('[data-chats]'), w = H.win(el.dataset.chats); if (!w?.thread) return;
     const c = ch(w.id), sc = scrollBox(nb), own = placed.has(sc) && Math.abs(sc.scrollTop - placed.get(sc)) < 1;
     placed.delete(sc);
-    if (!own && !settling(c)) { c.readerMoved = true; c.placeUserAt = Date.now(); c.pinUntil = 0; }
+    if (!own && !settling(c)) { c.readerMoved = true; c.placeUserAt = Date.now(); c.pinUntil = 0; c.replyHeld = ''; }
     capture(nb); paintLatest(el, nb);
   }
   // Pick from what's already in Wizard Files (#23), next to the paperclip.
