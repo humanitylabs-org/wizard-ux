@@ -459,7 +459,9 @@ async function full(b) {
   console.log(JSON.stringify(report, null, 1));
   console.log('ok: orb in every app (issue 2273)');
 }
-(async () => {
+// tests/qa-app-orb-recording-bar.cjs reuses the made-up box and apps.
+module.exports = { context, CAL, ORIGIN, PREFIX, BASE, nap, waitFor, tags };
+if (require.main === module) (async () => {
   if (out) fs.mkdirSync(out, { recursive: true });
   const b = await chromium.launch({ headless: true, args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
   try {

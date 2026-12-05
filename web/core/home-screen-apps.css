@@ -84,6 +84,27 @@ html:root[data-app-session] #singleApp > .wapp-orb.aside { opacity:0; scale:.4; 
 html:root[data-app-session] #singleApp > .wapp-orb:is([data-state="listen"], [data-state="busy"]) > .wapp-orb-pic { animation:wappOrbSpin 5s linear infinite; }
 @keyframes wappOrbSpin { to { transform:rotate(360deg); } }
 html:root[data-app-session] #singleApp:has(> .hosted-thread) > .wapp-orb { display:none; }
+/* The recording bar (wizard-podcasts#42): while the app's orb records, the main orb's bar along the bottom, beside the
+ * orb: round Cancel and Pause (as the dock's arc buttons), the "tap the orb to send" line and a timer. It rises with
+ * the orb, and the orb never steps aside while it records (it is the Send). */
+html:root[data-app-session] #singleApp > .wapp-orb:not([data-state="idle"]).aside { opacity:1; scale:1; pointer-events:auto; }
+html:root[data-app-session] #singleApp > .wapp-rec { position:absolute; left:12px; right:80px; bottom:calc(8px + env(safe-area-inset-bottom, 0px)); translate:0 calc(0px - var(--wapp-orb-lift, 0px)); z-index:5; height:52px; box-sizing:border-box; display:flex; align-items:center; gap:8px; padding:0 14px 0 4px; border-radius:26px; background:linear-gradient(var(--wz-surface-raised, transparent), var(--wz-surface-raised, transparent)), var(--wz-base, var(--base, black)); border:1px solid var(--wz-border, transparent); box-shadow:0 10px 30px color-mix(in srgb, black 45%, transparent); color:var(--wz-text, var(--ink)); font:500 var(--wz-text-sm, 0.8125rem)/1.2 var(--wz-font-ui, inherit); transition:translate var(--wz-motion-medium, 240ms) var(--wz-ease, ease); }
+html:root[data-app-session] #singleApp > .wapp-rec > .wapp-rec-b { flex:none; width:44px; height:44px; padding:0; display:grid; place-items:center; border-radius:50%; background:var(--wz-surface, transparent); border:1px solid var(--wz-border, transparent); color:var(--wz-text, var(--ink)); cursor:pointer; -webkit-tap-highlight-color:transparent; }
+html:root[data-app-session] #singleApp > .wapp-rec > .wapp-rec-b:active { background:var(--wz-accent-soft, var(--wz-surface-raised, transparent)); }
+html:root[data-app-session] #singleApp > .wapp-rec > .wapp-rec-b:disabled { opacity:.5; }
+html:root[data-app-session] #singleApp > .wapp-rec > .wapp-rec-cancel { color:var(--wz-danger, var(--ink)); }
+html:root[data-app-session] #singleApp > .wapp-rec > .wapp-rec-b svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; }
+html:root[data-app-session] #singleApp > .wapp-rec .i-play, html:root[data-app-session] #singleApp > .wapp-rec[data-state="paused"] .i-pause { display:none; }
+html:root[data-app-session] #singleApp > .wapp-rec[data-state="paused"] .i-play { display:block; }
+html:root[data-app-session] #singleApp > .wapp-rec[data-state="paused"] > .wapp-rec-pause { background:color-mix(in srgb, var(--wz-warning, var(--amber)) 18%, transparent); border-color:color-mix(in srgb, var(--wz-warning, var(--amber)) 50%, transparent); color:var(--wz-warning, var(--amber)); }
+html:root[data-app-session] #singleApp > .wapp-rec > .wapp-rec-say { flex:1; min-width:0; display:flex; flex-direction:column; white-space:nowrap; }
+html:root[data-app-session] #singleApp > .wapp-rec > .wapp-rec-say > * { overflow:hidden; text-overflow:ellipsis; }
+html:root[data-app-session] #singleApp > .wapp-rec > .wapp-rec-say > b { font-weight:700; }
+html:root[data-app-session] #singleApp > .wapp-rec > .wapp-rec-say > small { font-size:.6875rem; color:var(--wz-text-secondary, var(--ink-2)); }
+html:root[data-app-session] #singleApp > .wapp-rec > .wapp-rec-time { flex:none; font-variant-numeric:tabular-nums; color:var(--wz-text-secondary, var(--ink-2)); }
+html:root[data-app-session] #singleApp > .wapp-rec > .wapp-rec-time::before { content:""; display:inline-block; width:6px; height:6px; margin-right:5px; border-radius:50%; background:var(--wz-danger, currentColor); vertical-align:middle; }
+html:root[data-app-session] #singleApp > .wapp-rec[data-state="paused"] > .wapp-rec-time::before { background:var(--wz-warning, var(--amber)); }
+html:root[data-app-session] #singleApp:has(> .hosted-thread) > .wapp-rec { display:none; }
 html:root[data-app-session] #singleApp > .wapp-chats-panel { top:var(--single-cut, 0px); z-index:8; }
 /* The right edge takes the swipe for the app's chats down to the bottom of the screen (issue 2372; the window here is
  * .win.full, whose own rule hides the edge in a full-screen phone window). */

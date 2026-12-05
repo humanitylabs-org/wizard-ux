@@ -49,7 +49,7 @@
    * shell's own orb (web/orb.js), not a CSS drawing. It never leaves an app control untappable: liftOrb() moves it up
    * clear of a control that stays put on the screen under its spot, and steps aside at the end of a list whose last
    * control it would cover. */
-  let appOrb = null, orbHost = false, orbGL = null;
+  let appOrb = null, orbHost = false, orbGL = null, recBar = null, recTick = 0;
   const orbFacts = () => !chatsMode && frame?.isConnected && frame.parentNode === win ? { wid, app: app?.id || id, name: policy.displayName(app || { id, name: '' }), el: win, bar: head, body: win } : null;
   const orbCtx = () => ({ ...orbFacts(), toast, paint: syncAppOrb,
     openThread: sid => chats?.openHosted(wid, frame, sid) === true || slimThread(sid),
@@ -74,7 +74,7 @@
       document.head.appendChild(s);
     });
   }
-  const ORB_MODE = { idle: 'idle', listen: 'listen', busy: 'think' };
+  const ORB_MODE = { idle: 'idle', listen: 'listen', paused: 'paused', busy: 'think' };
   function drawOrb(btn) {
     const canvas = btn.querySelector('canvas'), pic = btn.querySelector('img');
     loadOrbLib().then(ok => {
@@ -192,7 +192,7 @@
     const AC = window.WosAppChats;
     if (AC && !orbHost) { orbHost = true; AC.attach({ wins: () => { const f = orbFacts(); return f ? [f] : []; }, front: () => (chats?.isHosted(wid) ? null : orbFacts()),
       openThread: (_, sid) => orbCtx().openThread(sid), newChat: () => orbCtx().newChat(), appOfWin: w => (w === wid && !chatsMode ? app?.id || id : '') }); }
-    if (!AC || !orbFacts()) { orbGL?.sleep?.(true); orbGL = null; appOrb?.remove(); appOrb = null; win.classList?.remove?.('has-app-orb'); return; }
+    if (!AC || !orbFacts()) { orbGL?.sleep?.(true); orbGL = null; appOrb?.remove(); appOrb = null; win.classList?.remove?.('has-app-orb'); if (AC) syncRecBar(AC, 'idle'); return; }
     if (!appOrb || appOrb.parentNode !== win) {
       orbGL?.sleep?.(true); orbGL = null;
       appOrb = document.createElement('button'); appOrb.type = 'button'; appOrb.className = 'wapp-orb';
@@ -205,10 +205,42 @@
     const st = AC.orbState?.() || 'idle', name = orbFacts().name;
     appOrb.dataset.state = st;
     orbGL?.setMode(ORB_MODE[st] || 'idle');
-    appOrb.setAttribute('aria-label', st === 'listen' ? `Listening · tap to send to ${name}` : st === 'busy' ? 'Sending…' : `Talk to ${name}`);
+    appOrb.setAttribute('aria-label', st === 'listen' ? `Listening · tap to send to ${name}` : st === 'paused' ? `Paused · tap to send to ${name}` : st === 'busy' ? 'Sending…' : `Talk to ${name}`);
     win.classList.add('has-app-orb');
+    syncRecBar(AC, st);
     AC.refresh?.();
   }
+  /* The recording bar (wizard-podcasts#42): while the app's orb records, the main orb's bar along the bottom, with
+   * the same round Cancel and Pause buttons and its "tap the orb to send" line plus a timer. The orb itself sends. */
+  const mmss = n => `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`;
+  function syncRecBar(AC, st) {
+    // Busy is the take starting (no bar yet) or a Pause / Cancel / send under way (the bar stays, its buttons off).
+    const on = !!appOrb && (st === 'listen' || st === 'paused' || (st === 'busy' && !!recBar));
+    if (!on) { recBar?.remove(); recBar = null; stopRecTick(); return; }
+    if (!recBar || recBar.parentNode !== win) {
+      recBar?.remove();
+      recBar = document.createElement('div'); recBar.className = 'wapp-rec'; recBar.setAttribute('role', 'group'); recBar.setAttribute('aria-label', 'Recording');
+      recBar.innerHTML = '<button type="button" class="wapp-rec-b wapp-rec-cancel" data-wapp-rec="cancel" aria-label="Cancel recording"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>'
+        + '<button type="button" class="wapp-rec-b wapp-rec-pause" data-wapp-rec="pause" aria-label="Pause recording"><svg viewBox="0 0 24 24" class="i-pause" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg><svg viewBox="0 0 24 24" class="i-play" aria-hidden="true"><path d="M7 5l12 7-12 7z"/></svg></button>'
+        + '<span class="wapp-rec-say" role="status" aria-live="polite"><b></b><small>Tap the orb to send</small></span><time class="wapp-rec-time"></time>';
+      recBar.addEventListener('click', e => {
+        const act = e.target.closest?.('[data-wapp-rec]')?.dataset.wappRec, A = window.WosAppChats;
+        if (act === 'cancel') A?.orbCancel?.(orbCtx()); else if (act === 'pause') A?.orbPause?.(orbCtx());
+      });
+      win.append(recBar);
+    }
+    const paused = st === 'paused', busy = st === 'busy';
+    recBar.dataset.state = st;
+    const say = busy ? 'One moment…' : paused ? 'Paused' : 'Listening', sayEl = recBar.querySelector('.wapp-rec-say > b');
+    if (sayEl.textContent !== say) sayEl.textContent = say;
+    const pb = recBar.querySelector('[data-wapp-rec="pause"]'); pb.setAttribute('aria-label', paused ? 'Resume recording' : 'Pause recording');
+    for (const b of recBar.querySelectorAll('button')) b.disabled = busy;
+    const tick = () => { const t = recBar?.querySelector('.wapp-rec-time'), v = mmss(window.WosAppChats?.orbElapsed?.() || 0); if (t && t.textContent !== v) t.textContent = v; };
+    tick();
+    if (st === 'listen' && !recTick) recTick = setInterval(tick, 1000);
+    else if (st !== 'listen') stopRecTick();
+  }
+  function stopRecTick() { if (recTick) { clearInterval(recTick); recTick = 0; } }
   try { addEventListener('wos:app-chats-ready', () => syncAppOrb()); } catch (_) {} // core/app-chats.js comes after this page's first paint
   const read = () => { const durable = policy.presentationRoute?.(); if (durable !== undefined) return durable; try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch (_) { return null; } };
   function toast(icon, text) { const el = document.getElementById('toast'); el.textContent = text; el.classList.add('show'); setTimeout(() => el.classList.remove('show'), 1400); }
@@ -289,7 +321,7 @@
   function unavailable(text = 'This app is no longer installed on this Wizard.') {
     chats?.forget(wid);
     checkpoint(); detach?.(); detach = null; frame?.remove(); frame = null; loaded = false;
-    orbGL?.sleep?.(true); orbGL = null; appOrb = null; // the orb goes with the app: no render loop left behind
+    stopRecTick(); recBar = null; orbGL?.sleep?.(true); orbGL = null; appOrb = null; // the orb goes with the app: no render loop left behind
     win.replaceChildren(); const view = document.createElement('div'); view.className = 'single-unavailable';
     const title = document.createElement('h2'); title.textContent = 'App unavailable';
     const body = document.createElement('p'); body.textContent = text + ' Use your device Home to return to Wizard.';
