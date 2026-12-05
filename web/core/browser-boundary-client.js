@@ -214,15 +214,16 @@
    * orb or that has no finger-wide part left beside it, can't be scrolled out from under it: the orb steps aside
    * (aside) until the list scrolls back. The same in core/single-app-session.js and core/browser-boundary-client.js. */
   const ORB_TAPPABLE = 'a[href],button,input:not([type="hidden"]),select,textarea,label,summary,[role="button"],[role="link"],[role="tab"],[role="menuitem"],[role="switch"],[role="checkbox"],[role="radio"],[role="slider"],[role="textbox"],[role="searchbox"],[role="combobox"],[contenteditable=""],[contenteditable="true"],[onclick],[tabindex]:not([tabindex="-1"])';
+  const ORB_FIELD = /^(INPUT|TEXTAREA|SELECT)$/;
   function orbClear(doc, w, box, vw, vh) {
     const scrolls = n => n && n.scrollHeight > n.clientHeight + 1, atEnd = n => n.scrollTop + n.clientHeight >= n.scrollHeight - 2;
     const kind = el => {
-      // A list that scrolls and is itself focusable (Messenger's chat, role=log tabindex=0, wizard-ux issue 2476): what
-      // sits under the orb is its content, which scrolls away, not a control to clear.
-      if (/(auto|scroll|overlay)/.test(w.getComputedStyle(el).overflowY) && scrolls(el)) return 'moves';
       for (let n = el; n && n.nodeType === 1; n = n.parentElement) {
         const cs = w.getComputedStyle(n);
         if (cs.position === 'fixed' || cs.position === 'sticky') return 'stays';
+        // A list that scrolls and is itself focusable (Messenger's chat, role=log tabindex=0, wizard-ux issue 2476):
+        // what sits under the orb is its content, which scrolls away. A text box scrolling its own text stays a control.
+        if (n === el && !ORB_FIELD.test(el.tagName || '') && !el.isContentEditable && /(auto|scroll|overlay)/.test(cs.overflowY) && scrolls(el)) return 'moves';
         if (n !== el && /(auto|scroll|overlay)/.test(cs.overflowY) && scrolls(n)) return atEnd(n) ? 'end' : 'moves';
       }
       const se = doc.scrollingElement;
@@ -241,8 +242,7 @@
         if (k === 'moves') continue;
         const r = el.getBoundingClientRect();
         if (!r.width || !r.height) continue;
-        // Taller than half the screen: a part of the page, not a control the orb could clear (issue 2476).
-        if (k === 'stays') { if (r.height <= vh / 2) top = Math.min(top, r.top); continue; }
+        if (k === 'stays') { top = Math.min(top, r.top); continue; }
         const b = Math.min(r.bottom, vh), cx = (r.left + r.right) / 2, cy = (r.top + b) / 2;
         const free = Math.max(O.left - r.left, r.right - O.right) >= 32 || Math.max(O.top - r.top, b - O.bottom) >= 24;
         if ((cx >= O.left && cx <= O.right && cy >= O.top && cy <= O.bottom) || !free) aside = true;

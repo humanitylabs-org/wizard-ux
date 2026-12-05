@@ -106,6 +106,9 @@ const MESSAGES = Array.from({ length: 60 }, (_, i) => ({
     const up = await look('scrolled-up'); check(up, 'scrolled up');
     await fl.locator('.u-timeline').evaluate(t => { t.scrollTop = t.scrollHeight; });
     const down = await look('scrolled-down'); check(down, 'scrolled back down');
+    // A long message typed: the composer grows and scrolls its own text; the orb still sits just clear above it.
+    await fl.locator('.u-compose-row textarea').first().fill(Array.from({ length: 14 }, (_, i) => `Line ${i + 1} of a long reply`).join('\n'));
+    const typed = await look('long-message'); check(typed, 'long message typed');
     assert.deepEqual(errs, [], 'no page errors');
     console.log('qa-messenger-pinned-orb: ok');
   } finally { await b.close(); }

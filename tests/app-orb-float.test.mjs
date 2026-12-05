@@ -20,7 +20,7 @@ function appPage(controls) {
   const body = { nodeType: 1, parentElement: root };
   // A control with `scroll` ({ h, ch, top }) is itself a list that scrolls (overflow-y auto), e.g. a focusable chat log.
   const nodes = controls.map(c => ({ nodeType: 1, parentElement: body, c, closest() { return this; }, getBoundingClientRect: () => ({ ...c, width: c.right - c.left, height: c.bottom - c.top }),
-    scrollHeight: c.scroll?.h, clientHeight: c.scroll?.ch, scrollTop: c.scroll?.top }));
+    tagName: c.tag || 'DIV', scrollHeight: c.scroll?.h, clientHeight: c.scroll?.ch, scrollTop: c.scroll?.top }));
   const doc = { documentElement: root, scrollingElement: { scrollHeight: 800, clientHeight: 800 }, addEventListener() {}, defaultView: { addEventListener() {} },
     elementFromPoint: (x, y) => nodes.find(n => x >= n.c.left && x <= n.c.right && y >= n.c.top && y <= n.c.bottom) || null };
   const win = { getComputedStyle: n => ({ position: n.c?.position || 'static', overflowY: n.c?.scroll ? 'auto' : 'visible' }) };
@@ -124,9 +124,10 @@ test('a chat whose message list is itself focusable: the orb lifts only clear of
   assert.equal(a.orb.classes.has('aside'), false, 'and it stays shown');
 });
 
-test('a part of the page that stays and is taller than half the screen never lifts the orb into it (issue 2476)', async () => {
-  const a = await pinnedApp(appPage([{ top: 0, bottom: 800, left: 0, right: W, position: 'static' }]));
-  assert.equal(a.lift(), 0);
+test('a text box under the orb that scrolls its own text still lifts the orb clear (issue 2476)', async () => {
+  // The composer's text box with a long message typed: it scrolls its own text but stays where it is.
+  const a = await pinnedApp(appPage([{ top: 700, bottom: 788, left: 12, right: W - 12, position: 'static', tag: 'TEXTAREA', scroll: { h: 300, ch: 88, top: 0 } }]));
+  assert.ok(H - 8 - a.lift() <= 44 + 700, `clear above the text box (orb bottom ${H - 8 - a.lift()})`);
 });
 
 test('at the end of a list, a small control of the last row under the orb makes it step aside; a full-width row does not', async () => {
