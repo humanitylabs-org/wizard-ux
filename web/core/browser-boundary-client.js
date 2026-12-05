@@ -214,12 +214,17 @@
    * orb or that has no finger-wide part left beside it, can't be scrolled out from under it: the orb steps aside
    * (aside) until the list scrolls back. The same in core/single-app-session.js and core/browser-boundary-client.js. */
   const ORB_TAPPABLE = 'a[href],button,input:not([type="hidden"]),select,textarea,label,summary,[role="button"],[role="link"],[role="tab"],[role="menuitem"],[role="switch"],[role="checkbox"],[role="radio"],[role="slider"],[role="textbox"],[role="searchbox"],[role="combobox"],[contenteditable=""],[contenteditable="true"],[onclick],[tabindex]:not([tabindex="-1"])';
+  const ORB_FIELD = /^(INPUT|TEXTAREA|SELECT)$/;
   function orbClear(doc, w, box, vw, vh) {
     const scrolls = n => n && n.scrollHeight > n.clientHeight + 1, atEnd = n => n.scrollTop + n.clientHeight >= n.scrollHeight - 2;
     const kind = el => {
       for (let n = el; n && n.nodeType === 1; n = n.parentElement) {
         const cs = w.getComputedStyle(n);
         if (cs.position === 'fixed' || cs.position === 'sticky') return 'stays';
+        // A list that is itself focusable (Messenger's chat, role=log tabindex=0, wizard-ux issue 2476): what sits under
+        // the orb is its content, which scrolls away, also while it is still too short to scroll or loading. A text box
+        // scrolling its own text stays a control.
+        if (n === el && !ORB_FIELD.test(el.tagName || '') && !el.isContentEditable && /(auto|scroll|overlay)/.test(cs.overflowY)) return 'moves';
         if (n !== el && /(auto|scroll|overlay)/.test(cs.overflowY) && scrolls(n)) return atEnd(n) ? 'end' : 'moves';
       }
       const se = doc.scrollingElement;
