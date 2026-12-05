@@ -9,7 +9,7 @@ import vm from 'node:vm';
 
 const src = fs.readFileSync(new URL('../web/core/app-chats.js', import.meta.url), 'utf8');
 
-function load({ sessions = [], unread = [] } = {}) {
+function load({ sessions = [], unread = [], extra = {} } = {}) {
   const store = new Map(), events = [];
   const root = { dataset: { tweaks: '' } };
   const live = { sessions, visibleUnread: rows => rows.filter(s => unread.includes(s.id)), onChange() {} };
@@ -18,7 +18,7 @@ function load({ sessions = [], unread = [] } = {}) {
     document: { documentElement: root, readyState: 'complete', addEventListener() {} },
     addEventListener() {}, dispatchEvent: e => events.push(e.type), Event: class { constructor(type) { this.type = type; } },
     requestAnimationFrame: () => 1, setTimeout: () => 0, MutationObserver: class { observe() {} },
-    WizLive: live, innerWidth: 390, innerHeight: 844,
+    WizLive: live, innerWidth: 390, innerHeight: 844, ...extra,
   };
   win.window = win;
   vm.runInNewContext(src, win);
@@ -68,4 +68,43 @@ test('the long press offers AI chats first, then the other agents', () => {
   assert.deepEqual(JSON.parse(JSON.stringify(api.routeTargets().map(t => [t.label, t.agent]))), [['AI chats', ''], ['Ops', 'ops']]);
   api.attach({ wins: () => [], front: () => null });
   assert.equal(api.holdHere(), false, 'not in front of an app: the hold is unchanged');
+});
+
+
+// wizard-podcasts#42: a take from an app's own orb (an app opened from its home-screen icon) can be paused, resumed,
+// cancelled (nothing sent, the recording thrown away) and sent while paused, as the main orb's recording bar allows.
+test('the app orb take pauses, resumes, cancels without sending, and sends while paused', async () => {
+  const calls = [], sent = [];
+  let n = 0;
+  const WizAppCapture = {
+    start: async owner => { const id = 'rec-' + (++n); calls.push('start:' + owner); return {
+      pause: async () => calls.push('pause:' + id), resume: async () => calls.push('resume:' + id),
+      cancel: async () => calls.push('cancel:' + id), stop: async () => { calls.push('stop:' + id); return { id, blob: { size: 10 } }; } }; },
+    ack: async (owner, id) => calls.push('ack:' + id),
+  };
+  const WosOutbox = { enqueue: async it => { sent.push(it); return { sessionId: 'wizard_sess_' + sent.length, durable: true }; } };
+  const { api, store } = load({ extra: { WizAppCapture, WosOutbox } });
+  const toasts = [], opened = [];
+  const ctx = { app: 'wizard-podcasts', name: 'Podcasts', wid: 'single-app', paint() {}, toast: (i, t) => toasts.push(t), openThread: sid => opened.push(sid), newChat: () => calls.push('typed') };
+  assert.equal(api.orbState(), 'idle');
+  assert.equal(await api.orbTap(ctx), 'started');
+  assert.equal(api.orbState(), 'listen');
+  assert.equal(await api.orbPause(ctx), 'paused', 'Pause holds the take');
+  assert.equal(await api.orbPause(ctx), 'listen', 'a second tap carries on');
+  assert.equal(await api.orbCancel(ctx), 'cancelled');
+  assert.equal(api.orbState(), 'idle', 'cancel ends the take');
+  assert.deepEqual(sent, [], 'cancel sends nothing');
+  assert.equal(store.size, 0, 'no chat is tagged to the app');
+  assert.ok(toasts.some(t => /cancelled/i.test(t)), 'it says so');
+  assert.deepEqual(calls, ['start:wizard-app-orb', 'pause:rec-1', 'resume:rec-1', 'cancel:rec-1'], 'the recording itself is discarded, never stopped');
+  // A new take, paused, then the orb: it sends what was recorded.
+  assert.equal(await api.orbTap(ctx), 'started');
+  assert.equal(await api.orbPause(ctx), 'paused');
+  assert.equal(await api.orbTap(ctx), 'sent', 'the orb sends a paused take');
+  assert.equal(sent.length, 1);
+  assert.equal(api.appOf('wizard_sess_1'), 'wizard-podcasts');
+  assert.deepEqual(opened, ['wizard_sess_1']);
+  assert.equal(api.orbState(), 'idle');
+  assert.equal(await api.orbPause(ctx), 'idle', 'Pause with no take does nothing');
+  assert.equal(await api.orbCancel(ctx), 'idle', 'Cancel with no take does nothing');
 });

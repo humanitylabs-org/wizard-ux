@@ -223,18 +223,20 @@
    * chat opens over the app, where its reply arrives. No microphone: a typed New chat for the app opens instead. */
   const ORB_OWNER = 'wizard-app-orb';
   let take = null;
-  const orbState = () => take ? (take.busy ? 'busy' : 'listen') : 'idle';
+  const orbState = () => take ? (take.busy ? 'busy' : take.paused ? 'paused' : 'listen') : 'idle';
+  // Seconds recorded so far (paused time left out), for the recording bar's timer.
+  const orbElapsed = () => take?.session ? Math.max(0, Math.floor((take.acc + (take.paused || take.busy ? 0 : Date.now() - take.t0)) / 1000)) : 0;
   async function orbTap(ctx) {
     if (!ctx?.app) return 'off';
     const cap = window.WizAppCapture, OB = window.WosOutbox, say = (i, t) => { try { ctx.toast?.(i, t); } catch (_) {} };
     if (take?.busy) return 'busy';
     if (!take) {
       if (!cap || !OB) { ctx.newChat?.(); return 'typed'; }
-      take = { busy: true, ctx }; ctx.paint?.();
-      try { take.session = await cap.start(ORB_OWNER, { kind: 'audio', meta: { appId: ctx.app, appChat: true } }); take.busy = false; ctx.paint?.(); return 'started'; }
+      take = { busy: true, ctx, paused: false, acc: 0, t0: 0 }; ctx.paint?.();
+      try { take.session = await cap.start(ORB_OWNER, { kind: 'audio', meta: { appId: ctx.app, appChat: true } }); take.busy = false; take.t0 = Date.now(); ctx.paint?.(); return 'started'; }
       catch (e) { take = null; ctx.paint?.(); say('!', String(e?.message || 'The microphone didn’t start') + ' · type instead'); ctx.newChat?.(); return 'typed'; }
     }
-    const t = take; t.busy = true; ctx.paint?.();
+    const t = take; if (!t.paused) t.acc += Date.now() - t.t0; t.busy = true; ctx.paint?.();
     let row = null;
     try {
       row = await t.session.stop();
@@ -252,6 +254,27 @@
     } catch (e) {
       take = null; ctx.paint?.(); say('!', String(e?.message || 'Recording kept · try again')); return 'failed';
     }
+  }
+  /* The recording bar's Pause and Cancel (wizard-podcasts#42: the main orb's bar has them; a take from an app's own
+   * orb needs the same way out). Pause holds the microphone and a second tap carries on; the orb still sends, also
+   * while paused. Cancel throws the take away: nothing is sent and nothing is kept on this device. */
+  async function orbPause(ctx) {
+    const t = take; if (!t?.session || t.busy) return orbState();
+    const was = t.paused; t.busy = true; ctx?.paint?.();
+    try {
+      if (was) { await t.session.resume(); t.paused = false; t.t0 = Date.now(); }
+      else { await t.session.pause(); t.acc += Date.now() - t.t0; t.paused = true; }
+    } catch (e) { try { ctx?.toast?.('!', String(e?.message || 'Couldn’t pause · tap the orb to send')); } catch (_) {} }
+    finally { t.busy = false; ctx?.paint?.(); }
+    return orbState();
+  }
+  async function orbCancel(ctx) {
+    const t = take; if (!t?.session || t.busy) return orbState();
+    t.busy = true; ctx?.paint?.();
+    try { await t.session.cancel(); } catch (_) {}
+    take = null; ctx?.paint?.();
+    try { ctx?.toast?.('✕', 'Recording cancelled · nothing sent'); } catch (_) {}
+    return 'cancelled';
   }
 
   /* ---- attach a host; keep painted ---- */
@@ -271,7 +294,7 @@
   }
   hook(); if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', hook, { once: true }); setTimeout(hook, 0); setTimeout(hook, 2000);
   const api = Object.freeze({ tag, appOf, sessions, unread, attach, refresh: schedule, open, close: () => close(), isOpen: () => !!panel, openWid: () => panel?.wid || '', tapButton,
-    holdHere, routeOpen, routeMove, routeRelease, routeClose, routeTargets, orbTap, orbState });
+    holdHere, routeOpen, routeMove, routeRelease, routeClose, routeTargets, orbTap, orbState, orbPause, orbCancel, orbElapsed });
   window.WosAppChats = api;
   try { window.dispatchEvent(new Event('wos:app-chats-ready')); } catch (_) {}
 })();
