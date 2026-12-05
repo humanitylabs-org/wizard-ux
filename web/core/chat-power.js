@@ -142,17 +142,18 @@ window.WosChatPower = function chatPower(A) {
   const following = (c, nb, place, h) => !!place?.atBottom && !place.landed && endBefore(c, nb, h);
   const pinned = (c, w) => Date.now() < (c.pinUntil || 0) && c.pinFor === w?.thread;
   /* Following a reply stops at its first line (James, 5 Dec 2026, issue 2479: "keeping my viewport at the top of the
-   * response until I manually scroll"). The reply is the first assistant message after his last own message; growth
+   * response until I manually scroll"). The reply is the first assistant message after his last own turn; growth
    * moves a bottom place down only until that message's top reaches the top of the visible band (A.jumpBand, both
    * scroll modes). c.replyHeld then makes capture() save the spot as a reading place (not the bottom, also within
    * 80 px of the end), so the rest of the reply grows below and nothing moves until he scrolls (his own scroll, his
    * send and ↓ Latest clear it). A reply shorter than the band
    * still ends at the bottom. His own message last (his send) or no reply yet: the end is followed as before. */
   function newReply(nb) {
-    const all = nb.querySelectorAll('.msg.a, .msg.u');
+    // His turn is a bubble (.msg.u) or, for a reply-button tap without words, a taps row (.ch-taps; Codex P2).
+    const all = nb.querySelectorAll('.msg.a, .msg.u, .ch-taps');
     let r = null;
     for (let i = all.length - 1; i >= 0; i--) {
-      if (all[i].classList?.contains('u')) break;
+      if (!all[i].classList?.contains('a')) break;
       if (all[i].getBoundingClientRect().height) r = all[i];
     }
     return r;
