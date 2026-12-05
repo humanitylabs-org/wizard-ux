@@ -38,6 +38,7 @@ const expectBroken = process.env.QA_EXPECT === 'broken';
   const browser = await chromium.launch(), report = [];
   try {
     for (const shell of cases) for (const skin of skins) for (const sid of sids) for (const kind of kinds) {
+      let answer = ''; // the finished reply the transcript read returns once the run completes
       const phone = shell.startsWith('phone'), ai = shell === 'ai-apps', stem = `${shell}-${skin}-${sid === 'qa-w1' ? 'main' : 'routed'}-${kind}`, entry = { stem, kind, errors: [] }; report.push(entry);
       const ua = 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' + (shell === 'phone-doc' ? ' WizardOS-DocScroll' : '');
       const context = await browser.newContext({ viewport: phone ? { width: 412, height: 915 } : { width: 1440, height: 900 }, isMobile: phone, hasTouch: phone, serviceWorkers: 'block', ...(phone ? { userAgent: ua } : {}) });
@@ -53,7 +54,7 @@ const expectBroken = process.env.QA_EXPECT === 'broken';
           let seq = 0;
           window.EventSource = class { constructor(url) { this.url = url; this.on = {}; open.push(this); setTimeout(() => this.onopen?.(), 0); }
             addEventListener(n, f) { (this.on[n] ||= []).push(f); } removeEventListener() {} close() { this.closed = true; } };
-          window.__qaPush = delta => { const data = JSON.stringify({ event: 'message.delta', delta, seq: ++seq, session_id: sid, run_id: 'run-' + sid });
+          window.__qaPush = (delta, event = 'message.delta') => { const data = JSON.stringify({ event, delta, seq: ++seq, session_id: sid, run_id: 'run-' + sid });
             for (const s of open) if (!s.closed) s.onmessage?.({ data, type: 'message', lastEventId: String(seq) }); };
         }, { shell, skin, mix, spaces: SPACES, ai, sid });
         const prefs = { migrations: { 'launcher-seed-v1': true }, spaces: structuredClone(SPACES) };
@@ -71,11 +72,12 @@ const expectBroken = process.env.QA_EXPECT === 'broken';
           if (p === '/wizard/v1/ui-preferences') return r.fulfill({ json: prefs });
           if (p === '/wizard/v1/agents') return r.fulfill({ json: { agents: AGENTS } });
           const run = /^\/wizard\/hermes\/v1\/runs\/run-(qa-[wc]1)$/.exec(p);
-          if (run) return r.fulfill({ json: { run_id: 'run-' + run[1], session_id: run[1], status: 'running' } });
-          if (p === '/wizard/hermes/api/sessions') return r.fulfill({ json: { data: u.searchParams.get('agent') === 'claude' ? CLAUDE : u.searchParams.get('agent') ? [] : ROWS, has_more: false } });
+          if (run) return r.fulfill({ json: { run_id: 'run-' + run[1], session_id: run[1], status: answer ? 'completed' : 'running' } });
+          const done = x => answer && x.id === sid ? { ...x, status: 'completed', wizard_run_id: undefined, wizard_assigned_at: undefined } : x; // the run finished
+          if (p === '/wizard/hermes/api/sessions') return r.fulfill({ json: { data: (u.searchParams.get('agent') === 'claude' ? CLAUDE : u.searchParams.get('agent') ? [] : ROWS).map(done), has_more: false } });
           const m = /^\/wizard\/hermes\/api\/sessions\/([^/]+)(\/messages)?$/.exec(p);
           if (m) { const s = [...ROWS, ...CLAUDE].find(x => x.id === decodeURIComponent(m[1])); if (!s) return r.fulfill({ status: 404, json: {} });
-            return r.fulfill({ json: m[2] ? { messages: ['qa-w1', 'qa-c1'].includes(s.id) ? HISTORY : [{ role: 'user', content: 'Ask', timestamp: now / 1000 - 600 }, { role: 'assistant', content: s.preview, timestamp: now / 1000 - 590 }] } : { session: s } }); }
+            return r.fulfill({ json: m[2] ? { messages: ['qa-w1', 'qa-c1'].includes(s.id) ? [...HISTORY, ...(answer ? [{ role: 'assistant', content: answer, timestamp: Date.now() / 1000 }] : [])] : [{ role: 'user', content: 'Ask', timestamp: now / 1000 - 600 }, { role: 'assistant', content: s.preview, timestamp: now / 1000 - 590 }] } : { session: done(s) } }); }
           return r.fulfill({ json: ownerRead(p) });
         });
         const page = await context.newPage(); page.on('pageerror', e => entry.errors.push(e.message)); if (process.env.QA_DEBUG) page.on('console', m => console.log('PAGE', m.text()));
@@ -97,7 +99,7 @@ const expectBroken = process.env.QA_EXPECT === 'broken';
         const probe = () => page.evaluate(() => {
           const nb = [...document.querySelectorAll('.ch-msgs')].find(n => n.getClientRects().length && n.querySelector('[data-morph-key]'));
           const doc = !!nb.closest('.wos-doc-thread') || (document.scrollingElement.scrollHeight > innerHeight + 4 && nb.scrollHeight <= nb.clientHeight + 1);
-          const sc = doc ? document.scrollingElement : nb, live = nb.querySelector('[data-streaming]');
+          const sc = doc ? document.scrollingElement : nb, live = nb.querySelector('[data-streaming]') || [...nb.querySelectorAll('.msg.a')].pop();
           const paras = live ? [...live.querySelectorAll('p')] : [];
           const top = doc ? nb.closest('.ch-thread').querySelector('.ch-head').getBoundingClientRect().bottom : nb.getBoundingClientRect().top;
           const bottom = doc ? innerHeight : nb.getBoundingClientRect().bottom;
@@ -105,33 +107,40 @@ const expectBroken = process.env.QA_EXPECT === 'broken';
           const latest = [...document.querySelectorAll('[data-chlatest]')].find(b => b.closest('[data-chats]')?.contains(nb));
           return { doc, scrollTop: Math.round(sc.scrollTop), gap: Math.round(sc.scrollHeight - sc.scrollTop - sc.clientHeight), paras: paras.length,
             eye: eye ? eye.textContent.slice(0, 14) : '', eyeTop: eye ? Math.round(eye.getBoundingClientRect().top) : null, latest: latest ? !latest.hidden : null, top: Math.round(top), bottom: Math.round(bottom),
-            liveTop: live ? Math.round((live.closest('.msg') || live).getBoundingClientRect().top) : null };
+            liveTop: live ? Math.round((live.closest('.msg') || live).getBoundingClientRect().top) : null, streaming: !!nb.querySelector('[data-streaming]'), steps: nb.querySelectorAll('.steps').length };
         });
         // He is at the bottom of the open thread (his message, the agent working). The reply arrives.
         const line = i => `Paragraph ${i + 1}: the launch needs a date, a venue and a short list of people to invite before we can print anything at all.`;
-        await page.evaluate(t => __qaPush(t), 'Here is the plan.');
+        let text = 'Here is the plan.';
+        await page.evaluate(t => __qaPush(t), text);
         await page.waitForFunction(() => document.querySelector('[data-streaming]'), null, { timeout: 15000 });
         await nap(3500); // past the opening settle
         entry.start = await probe();
-        if (kind === 'once') await page.evaluate(t => __qaPush(t), Array.from({ length: 40 }, (_, i) => '\n\n' + line(i)).join(''));
-        else if (kind === 'short') await page.evaluate(t => __qaPush(t), ' It is short.');
-        else for (let i = 0; i < 40; i++) { for (const w of ('\n\n' + line(i)).split(/(?= )/)) { await page.evaluate(t => __qaPush(t), w); await nap(8); } }
+        const more = kind === 'short' ? ' It is short.' : Array.from({ length: 40 }, (_, i) => '\n\n' + line(i)).join('');
+        text += more;
+        if (kind === 'stream') for (let i = 0; i < 40; i++) { for (const w of ('\n\n' + line(i)).split(/(?= )/)) { await page.evaluate(t => __qaPush(t), w); await nap(8); } }
+        else await page.evaluate(t => __qaPush(t), more);
         await nap(900);
         entry.end = await probe();
         await page.screenshot({ path: path.join(out, `${stem}.png`) });
         // A layout-only change afterwards (keyboard, rotation) does not move him either.
         await page.setViewportSize(phone ? { width: 412, height: 880 } : { width: 1440, height: 860 }); await nap(800);
         entry.resize = await probe();
+        // The run finishes: the working row above the reply goes and the saved reply replaces the stream (tester, first
+        // try of the fix: the reply then jumped 36 px up under the header).
+        answer = text; for (let i = 0; i < 6; i++) { await page.evaluate(() => window.WizLive?.refresh?.()); await nap(400); } await nap(1500);
+        entry.done = await probe();
         const e = entry.end, off = e.liveTop - e.top;
         if (kind === 'short') entry.ok = e.gap < 80 && off >= -1;
-        else entry.ok = e.gap > 200 && off >= 0 && off <= 40 && Math.abs(entry.resize.liveTop - e.liveTop) <= 2;
-        if (!expectBroken) assert.ok(entry.ok, `${stem}: ${kind === 'short' ? 'a short reply should show in full at the end' : "the reply's first line should stop 0-40 px under the band top"}: ${JSON.stringify(entry.end)} resize ${JSON.stringify(entry.resize)}`);
+        else entry.ok = e.gap > 200 && off >= 0 && off <= 40 && Math.abs(entry.resize.liveTop - e.liveTop) <= 2 && entry.done.liveTop - entry.done.top >= 0 && entry.done.liveTop - entry.done.top <= 40;
+        if (kind === 'short') entry.ok = entry.ok && entry.done.gap < 80;
+        if (!expectBroken) assert.ok(entry.ok, `${stem}: ${kind === 'short' ? 'a short reply should show in full at the end' : "the reply's first line should stop 0-40 px under the band top"}: ${JSON.stringify(entry.end)} resize ${JSON.stringify(entry.resize)} done ${JSON.stringify(entry.done)}`);
         assert.deepEqual(entry.errors, []);
       } finally { await context.close(); }
     }
     if (expectBroken) assert.ok(report.some(e => !e.ok), 'baseline: expected the long reply to run to its end');
   } finally {
     await browser.close(); fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 2));
-    for (const e of report) console.log(e.stem, e.ok ? 'OK' : 'BROKEN', 'end', JSON.stringify(e.end), 'resize', JSON.stringify(e.resize));
+    for (const e of report) console.log(e.stem, e.ok ? 'OK' : 'BROKEN', 'end', JSON.stringify(e.end), 'resize', JSON.stringify(e.resize), 'done', JSON.stringify(e.done));
   }
 })().catch(e => { console.error(e); process.exit(1); });

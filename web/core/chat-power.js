@@ -170,6 +170,13 @@ window.WosChatPower = function chatPower(A) {
   function hold(nb, place) {
     const el = nb.closest('[data-chats]'), w = el && H.win(el.dataset.chats), c = w && ch(w.id);
     if (!c || !onScreen(nb)) return restore(nb, place);
+    // A reply held at its first line keeps that line at the band top through every repaint: rows above it can still
+    // change (the Working row goes and the saved reply replaces the stream when the run ends; tester on issue 2479).
+    if (c.replyHeld === w.thread) {
+      const band = A.jumpBand?.(nb), r = band && newReply(nb);
+      if (r) { moveTo(nb, scrollBox(nb).scrollTop + r.getBoundingClientRect().top - band.top); capture(nb); paintLatest(el, nb); return true; }
+      c.replyHeld = '';
+    }
     const h = contentH(nb), grew = h > (c.seenH ?? h) + 1;
     let done = true;
     if (grew && following(c, nb, place, h)) { done = !!followGrowth(c, w, nb, place); capture(nb); }

@@ -124,7 +124,9 @@ for (const doc of [false, true]) {
     assert.equal(h.api.RP.read('thread').atBottom, false, 'the saved place is on the reply, not the bottom');
     h.grow(800); h.api.reflow(h.nb); h.api.reflow(h.nb); assert.equal(h.top(), 1800, 'the rest of the reply grows below without moving him');
     h.sc.clientHeight = 420; h.api.reflow(h.nb); assert.equal(h.top(), 1800, 'a layout change does not move him either');
-    h.sc.scrollTop = 2600; h.api.capture(h.nb); h.grow(100); h.api.reflow(h.nb); assert.equal(h.top(), 2600, 'he scrolls on himself and stays where he put it');
+    h.msgs[2] = 1764; h.grow(-36); h.api.reflow(h.nb); // the run ends: the 36 px Working row above the reply goes
+    assert.equal(h.top(), 1764, "the reply's first line stays at the top when a row above it goes");
+    h.sc.scrollTop = 2600; h.state.replyHeld = ''; h.api.capture(h.nb); /* his own scroll (onScroll) lets go of the hold */ h.grow(100); h.api.reflow(h.nb); assert.equal(h.top(), 2600, 'he scrolls on himself and stays where he put it');
   });
   for (const route of ['main', 'host-profile', 'container', 'restricted'])
   test(`a short reply arriving at the bottom shows in full at the end (${mode}, ${route})`, () => {
