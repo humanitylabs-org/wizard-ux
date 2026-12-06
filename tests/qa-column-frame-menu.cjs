@@ -95,6 +95,10 @@ async function tryPick(page, r, label) {
     await page.screenshot({ path: path.join(out, 'column-attach-menu.png') });
     // The shell still knows the column is the focused window (⌥ keys, Esc go to it).
     r.focusedCol = await page.evaluate(s => !!document.activeElement?.closest?.(s), R);
+    // A press on the shell's own left column (empty list space, nothing focusable) still takes the keyboard there.
+    const L = '#twinLayer > .win.twin[data-twin="left"]', lb = await page.locator(L).boundingBox();
+    await page.mouse.click(lb.x + lb.width / 2, lb.y + lb.height - 160); await nap(300);
+    r.leftFocused = await page.evaluate(s => !!document.activeElement?.closest?.(s), L);
   } finally { await browser.close(); r.errors = entry?.errors; r.refused = entry?.refused; fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify(r, null, 2)); console.log(JSON.stringify(r, null, 1)); }
   assert.equal(r.FileMenuOpen, true, 'the paperclip opens the Attach menu in the right column');
   if (broken) { assert.deepEqual(r.FilePicks, [], 'baseline: File never opens the picker'); return; }
@@ -102,5 +106,6 @@ async function tryPick(page, r, label) {
   assert.deepEqual(r['Photo or videoPicks'], ['image/*,video/*'], 'Photo or video opens the photo picker once');
   assert.equal(r.FileMenuAfter, 0, 'the menu closes after the pick');
   assert.equal(r.focusedCol, true, 'the column stays the focused window');
+  assert.equal(r.leftFocused, true, 'a press on the left Chats column still moves the keyboard there');
   assert.deepEqual(r.errors, [], 'no page errors');
 })().catch(e => { console.error(e); process.exit(1); });
