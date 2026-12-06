@@ -90,6 +90,10 @@ html:root[data-app-session] #singleApp > .wapp-orb > [hidden] { display:none; }
 html:root[data-app-session] #singleApp > .wapp-orb.aside { opacity:0; scale:.4; pointer-events:none; }
 html:root[data-app-session] #singleApp > .wapp-orb:is([data-state="listen"], [data-state="busy"]) > .wapp-orb-pic { animation:wappOrbSpin 5s linear infinite; }
 @keyframes wappOrbSpin { to { transform:rotate(360deg); } }
+/* A text field in the app has focus (wizard-ux issue 2496): the orb dictates into it. It never steps aside then, and its
+ * still picture (no WebGL) turns blue like the canvas's type mode. */
+html:root[data-app-session] #singleApp > .wapp-orb.dictation.aside { opacity:1; scale:1; pointer-events:auto; }
+html:root[data-app-session] #singleApp > .wapp-orb.dictation > .wapp-orb-pic { filter:var(--sk-orb) hue-rotate(-45deg) saturate(1.2); }
 html:root[data-app-session] #singleApp:has(> .hosted-thread) > .wapp-orb { display:none; }
 /* The recording bar (wizard-podcasts#42): while the app's orb records, the main orb's bar along the bottom, beside the
  * orb: round Cancel and Pause (as the dock's arc buttons), the "tap the orb to send" line and a timer. It rises with

@@ -75,6 +75,9 @@
     });
   }
   const ORB_MODE = { idle: 'idle', listen: 'listen', paused: 'paused', busy: 'think' };
+  // Dictating: the main orb's blue modes (type at rest over a focused field, typing while it records).
+  const DICT_MODE = { idle: 'type', listen: 'typing', paused: 'paused', busy: 'think' };
+  let orbMode = 'idle';
   function drawOrb(btn) {
     const canvas = btn.querySelector('canvas'), pic = btn.querySelector('img');
     loadOrbLib().then(ok => {
@@ -82,7 +85,7 @@
       try {
         orbGL = window.Orb.create(canvas, pic, { R: .5 });
         orbGL.setRestingMotion?.(false); // still at rest, like the phone's dock orb; live while listening or sending
-        orbGL.setMode(ORB_MODE[btn.dataset.state] || 'idle');
+        orbGL.setMode(orbMode);
       } catch (e) { console.warn('app orb', e); }
     });
   }
@@ -197,15 +200,33 @@
       orbGL?.sleep?.(true); orbGL = null;
       appOrb = document.createElement('button'); appOrb.type = 'button'; appOrb.className = 'wapp-orb';
       appOrb.innerHTML = '<canvas class="wapp-orb-gl" aria-hidden="true" hidden></canvas><img class="wapp-orb-pic" src="orb-still.png" alt="" aria-hidden="true">';
-      appOrb.addEventListener('click', () => AC.orbTap(orbCtx()));
+      // A text field in the app has focus (or a dictation is under way): the tap dictates into it, never to the agent,
+      // and the field keeps its focus (and keyboard) through the tap, as on the main orb (app-orbswipe.js). The field is
+      // sealed as the finger lands: in an installed web PWA this page is itself a frame (web/install.js) and the tap
+      // still moves focus off the field before the click.
+      appOrb.addEventListener('pointerdown', e => {
+        if (!appOrb?.classList.contains('dictation')) return;
+        e.preventDefault();
+        if (!dict && (window.WosAppChats?.orbState?.() || 'idle') === 'idle') { armed?.release(); armed = appFields()?.capture() || null; }
+      });
+      // A touch still sends a mousedown inside a frame (the installed PWA): it must not take the field's focus either.
+      appOrb.addEventListener('mousedown', e => { if (armed || appOrb?.classList.contains('dictation')) e.preventDefault(); });
+      appOrb.addEventListener('click', () => {
+        const seal = armed; armed = null;
+        if (dict) dictTap();
+        else if (AC.orbState?.() === 'idle' && (seal || appFields()?.refresh())) dictTap(seal);
+        else { seal?.release(); AC.orbTap(orbCtx()); }
+      });
       win.append(appOrb);
       drawOrb(appOrb);
       liftSoon(0);
     }
-    const st = AC.orbState?.() || 'idle', name = orbFacts().name;
-    appOrb.dataset.state = st;
-    orbGL?.setMode(ORB_MODE[st] || 'idle');
-    appOrb.setAttribute('aria-label', st === 'listen' ? `Listening · tap to send to ${name}` : st === 'paused' ? `Paused · tap to send to ${name}` : st === 'busy' ? 'Sending…' : `Talk to ${name}`);
+    const agent = AC.orbState?.() || 'idle', name = orbFacts().name, F = appFields();
+    const typing = !!dict || (agent === 'idle' && !!F?.current), st = dict ? dictState() : agent;
+    appOrb.dataset.state = st; appOrb.classList.toggle('dictation', typing);
+    orbMode = (typing ? DICT_MODE : ORB_MODE)[st] || 'idle'; orbGL?.setMode(orbMode);
+    appOrb.setAttribute('aria-label', typing ? (st === 'idle' ? 'Dictate into focused text field' : st === 'busy' ? 'Transcribing…' : 'Stop dictation and insert text')
+      : st === 'listen' ? `Listening · tap to send to ${name}` : st === 'paused' ? `Paused · tap to send to ${name}` : st === 'busy' ? 'Sending…' : `Talk to ${name}`);
     win.classList.add('has-app-orb');
     syncRecBar(AC, st);
     AC.refresh?.();
@@ -222,25 +243,105 @@
       recBar = document.createElement('div'); recBar.className = 'wapp-rec'; recBar.setAttribute('role', 'group'); recBar.setAttribute('aria-label', 'Recording');
       recBar.innerHTML = '<button type="button" class="wapp-rec-b wapp-rec-cancel" data-wapp-rec="cancel" aria-label="Cancel recording"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>'
         + '<button type="button" class="wapp-rec-b wapp-rec-pause" data-wapp-rec="pause" aria-label="Pause recording"><svg viewBox="0 0 24 24" class="i-pause" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg><svg viewBox="0 0 24 24" class="i-play" aria-hidden="true"><path d="M7 5l12 7-12 7z"/></svg></button>'
-        + '<span class="wapp-rec-say" role="status" aria-live="polite"><b></b><small>Tap the orb to send</small></span><time class="wapp-rec-time"></time>';
+        + '<span class="wapp-rec-say" role="status" aria-live="polite"><b></b><small></small></span><time class="wapp-rec-time"></time>';
       recBar.addEventListener('click', e => {
         const act = e.target.closest?.('[data-wapp-rec]')?.dataset.wappRec, A = window.WosAppChats;
+        if (dict) { if (act === 'cancel') dictCancel(); else if (act === 'pause') dictPause(); return; }
         if (act === 'cancel') A?.orbCancel?.(orbCtx()); else if (act === 'pause') A?.orbPause?.(orbCtx());
       });
       win.append(recBar);
     }
     const paused = st === 'paused', busy = st === 'busy';
     recBar.dataset.state = st;
-    const say = busy ? 'One moment…' : paused ? 'Paused' : 'Listening', sayEl = recBar.querySelector('.wapp-rec-say > b');
+    const say = busy ? (dict ? 'Transcribing…' : 'One moment…') : paused ? 'Paused' : dict ? 'Dictating' : 'Listening', sayEl = recBar.querySelector('.wapp-rec-say > b');
     if (sayEl.textContent !== say) sayEl.textContent = say;
+    const how = dict ? 'Tap the orb to insert' : 'Tap the orb to send', howEl = recBar.querySelector('.wapp-rec-say > small');
+    if (howEl.textContent !== how) howEl.textContent = how;
     const pb = recBar.querySelector('[data-wapp-rec="pause"]'); pb.setAttribute('aria-label', paused ? 'Resume recording' : 'Pause recording');
     for (const b of recBar.querySelectorAll('button')) b.disabled = busy;
-    const tick = () => { const t = recBar?.querySelector('.wapp-rec-time'), v = mmss(window.WosAppChats?.orbElapsed?.() || 0); if (t && t.textContent !== v) t.textContent = v; };
+    const tick = () => { const t = recBar?.querySelector('.wapp-rec-time'), v = mmss((dict ? dictElapsed() : window.WosAppChats?.orbElapsed?.()) || 0); if (t && t.textContent !== v) t.textContent = v; };
     tick();
     if (st === 'listen' && !recTick) recTick = setInterval(tick, 1000);
     else if (st !== 'listen') stopRecTick();
   }
   function stopRecTick() { if (recTick) { clearInterval(recTick); recTick = 0; } }
+  /* Dictation into the app's own text field (wizard-ux issue 2496, a bug: on for everyone). The main phone shell's orb
+   * turns blue (type mode) while a text field in an app has focus and a tap dictates into that field; an app opened from
+   * its own home-screen icon (an installed app, as Messenger) had only the agent orb, so a tap there sent a voice
+   * message to the agent instead. The same shared focused-field rule (core/focused-field.js: plain input/textarea or
+   * contenteditable, not password/readonly/disabled/data-no-dictation; a sandboxed app frame reports its field through
+   * WizBrowserBoundary) now drives this orb: type mode while a field has focus, a tap records with the shared microphone,
+   * the box's transcriber turns it into words, and they go in at the caret. Nothing goes to the agent. The field gone
+   * by then: the words are copied instead. Blurred: the orb is the agent's again. */
+  const DICT_OWNER = 'wizard-app-dictation';
+  let fields = null, dict = null, armed = null;
+  function appFields() {
+    if (fields || chatsMode || !window.WizCore?.focusedField) return fields;
+    fields = window.WizCore.focusedField.create({
+      frames: () => (frame?.isConnected && frame.parentNode === win ? [frame] : []),
+      admit: (c, el) => !chats?.isHosted(wid) && !!el.getClientRects?.().length,
+      controls: el => !!el?.closest?.('.wapp-orb, .wapp-rec'),
+      onChange: () => syncAppOrb() });
+    bindFields();
+    return fields;
+  }
+  function bindFields() { try { if (fields && frame?.contentDocument) { fields.bind(frame.contentDocument); fields.refresh(); } } catch (_) {} }
+  const dictState = () => dict.busy ? 'busy' : dict.paused ? 'paused' : 'listen';
+  const dictElapsed = () => dict?.session ? Math.max(0, Math.floor((dict.acc + (dict.paused || dict.busy ? 0 : Date.now() - dict.t0)) / 1000)) : 0;
+  function dictEnd(d) { try { d.seal?.release(); } catch (_) {} if (dict === d) dict = null; try { fields?.refresh(); } catch (_) {} syncAppOrb(); }
+  async function dictTap(sealed = null) {
+    const cap = window.WizAppCapture, cfg = window.WizConfig;
+    if (dict?.busy) { sealed?.release(); return; }
+    if (!dict) {
+      const seal = sealed || fields?.capture(); if (!seal) { syncAppOrb(); return; }
+      if (!cap) { seal.release(); toast('!', 'The microphone isn’t available here'); return; }
+      const d = dict = { seal, busy: true, paused: false, acc: 0, t0: 0 }; syncAppOrb();
+      try { d.session = await cap.start(DICT_OWNER, { kind: 'audio', meta: { appId: app?.id || id, dictation: true } }); d.busy = false; d.t0 = Date.now(); syncAppOrb(); }
+      catch (e) { toast('!', String(e?.message || 'The microphone didn’t start')); dictEnd(d); }
+      return;
+    }
+    const d = dict; if (!d.paused) d.acc += Date.now() - d.t0; d.busy = true; syncAppOrb();
+    let row = null;
+    try {
+      row = await d.session.stop();
+      if (!row?.blob?.size || d.acc < 450) { toast('◌', 'No speech detected · nothing inserted'); if (row?.id) await cap.ack(DICT_OWNER, row.id).catch(() => {}); return; }
+      // Bounded like the main orb's dictation (WosOutbox.TRANSCRIBE_TIMEOUT_MS): a transcriber that never answers
+      // ends in the catch below (recording kept), never in a busy orb.
+      const abort = new AbortController(); let timer = 0;
+      const heard = await Promise.race([cfg.transcribe(row.blob, { prompt: cfg.voicePrompt?.() || '', language: 'en', signal: abort.signal }),
+        new Promise((_, no) => { timer = setTimeout(() => { abort.abort(); no(new Error('Transcription timed out')); }, window.WosOutbox?.TRANSCRIBE_TIMEOUT_MS || 195000); })])
+        .finally(() => clearTimeout(timer));
+      const text = String(heard?.text || '').trim();
+      let keep = true;
+      if (!text) toast('◌', 'No speech detected · nothing inserted');
+      else if (!(await fields.insert(d.seal, text))) {
+        // The field went while it transcribed: the words are copied, and recording and words are kept on this device
+        // (the main orb's Cancelled list), so nothing is lost when the clipboard refuses.
+        let copied = false; try { await navigator.clipboard.writeText(text); copied = true; } catch (_) {}
+        try { keep = !!(await window.WosCancelled?.retainWeb?.(row.blob, d.acc, text)); } catch (_) { keep = false; }
+        toast('⧉', copied ? 'The text field closed · your words are copied' : keep ? 'The text field closed · your words are kept' : text);
+      }
+      if (keep) await cap.ack(DICT_OWNER, row.id).catch(() => {});
+    } catch (e) {
+      // Transcription failed: the recording is kept on this device (the main orb's Cancelled list), never sent.
+      let kept = false; try { kept = !!row?.blob && !!(await window.WosCancelled?.retainWeb?.(row.blob, d.acc)); } catch (_) {}
+      if (kept && row?.id) await cap.ack(DICT_OWNER, row.id).catch(() => {});
+      toast('!', String(e?.message || 'Couldn’t transcribe') + (kept || row ? ' · recording kept' : ''));
+    } finally { dictEnd(d); }
+  }
+  async function dictPause() {
+    const d = dict; if (!d?.session || d.busy) return;
+    d.busy = true; syncAppOrb();
+    try { if (d.paused) { await d.session.resume(); d.paused = false; d.t0 = Date.now(); } else { await d.session.pause(); d.acc += Date.now() - d.t0; d.paused = true; } }
+    catch (e) { toast('!', String(e?.message || 'Couldn’t pause · tap the orb to insert')); }
+    finally { d.busy = false; syncAppOrb(); }
+  }
+  async function dictCancel() {
+    const d = dict; if (!d?.session || d.busy) return;
+    d.busy = true; syncAppOrb();
+    try { await d.session.cancel(); } catch (_) {}
+    toast('✕', 'Dictation cancelled · nothing inserted'); dictEnd(d);
+  }
   try { addEventListener('wos:app-chats-ready', () => syncAppOrb()); } catch (_) {} // core/app-chats.js comes after this page's first paint
   const read = () => { const durable = policy.presentationRoute?.(); if (durable !== undefined) return durable; try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch (_) { return null; } };
   function toast(icon, text) { const el = document.getElementById('toast'); el.textContent = text; el.classList.add('show'); setTimeout(() => el.classList.remove('show'), 1400); }
@@ -571,6 +672,7 @@
         frame.contentWindow.WizardApp?.ready?.();
         if (policy.presentationFailed) { try { frame.contentWindow.dispatchEvent(new frame.contentWindow.CustomEvent('wizard:presentation-save-failed')); } catch (_) {} }
         safeInsets(); checkpoint(); liftSoon(0); // the orb steps clear of the app's own bottom controls (issue 2372)
+        if (typeof bindFields === 'function') bindFields(); // its text fields turn the orb to dictation (issue 2496)
         if (links) window.WizLinks.guardFrame(frame.contentWindow,app.url,links);
         const w = frame.contentWindow;
         if (w.__wosSessionHistory !== w.document) {
