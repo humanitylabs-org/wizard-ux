@@ -284,11 +284,18 @@
     return !!String((a.isContentEditable ? a.textContent : a.value) || '').trim();
   }
   const inAppFrame = () => document.activeElement?.tagName === 'IFRAME';
+  /* Just brought back (wizard-ux#2496): a host that opts in (resume: an app's own window, core/single-app-session.js)
+   * counts the first few seconds after it comes back to the front as quiet even with its app's frame focused: the
+   * person has only just opened it, so the new build is what they see, not a page from before it. Still never while a
+   * field has text in it, and never past a hold. */
+  const RESUME_MS = 4000;
+  let resumedAt = 0;
+  const justResumed = () => !!H?.resume && !document.hidden && Date.now() - resumedAt < RESUME_MS && lastInput <= resumedAt;
   function quietReady() {
     if (!pending || !H?.autoApply || going || checking || rescuing || armed || !printNow) return false;
     // WizardOS is updating (core/os-update-flow.js): the interface may be mid-swap; it reloads itself when done.
     if (window.WosUpdateFlow?.updating) return false;
-    if (!document.hidden && (Date.now() - lastInput < QUIET_IDLE_MS || typing() || inAppFrame())) return false;
+    if (!document.hidden && (typing() || (!justResumed() && (Date.now() - lastInput < QUIET_IDLE_MS || inAppFrame())))) return false;
     const p = plan(); if (p.host || !p.ok || p.keeps) return false;
     try { if (H.quietHold?.()) return false; } catch (_) { return false; }
     try { const last = JSON.parse(sessionStorage.getItem(QUIET_KEY) || 'null'); if (last?.v === printNow && Date.now() - last.at < QUIET_RETRY_MS) return false; } catch (_) {}
@@ -308,7 +315,7 @@
         try { H?.beforeReload?.(); } catch (_) {}
         window.WizAppReadingPosition?.flush();
         const committed = plan();
-        if (!ok(committed) || typing() || (!document.hidden && inAppFrame())) { going = false; render(); return false; }
+        if (!ok(committed) || typing() || (!document.hidden && inAppFrame() && !justResumed())) { going = false; render(); return false; }
         // The once-per-build cooldown starts only when the reload is committed: a stand-down above retries later.
         try { sessionStorage.setItem(QUIET_KEY, JSON.stringify({ v: printNow, at: Date.now() })); } catch (_) {}
         window.WizAppServices?.update.commitReload?.(committed);
@@ -461,6 +468,13 @@
       setInterval(globalThis.WosPoll ? globalThis.WosPoll.awake(quiet) : quiet, 30e3);
     }
     addEventListener('wos-native-resume', () => { check(false); refreshReason(); });
+    if (H.resume) {
+      // Back in front (an Android window re-opened from its icon, or the tab shown again): look now, and a new build
+      // found within RESUME_MS loads at once. Hidden: a pending build loads while nobody looks (maybeQuiet above).
+      const back = () => { if (document.hidden) return; resumedAt = Date.now(); check(true).then(() => maybeQuiet(), () => {}); };
+      addEventListener('wos-native-resume', back);
+      document.addEventListener('visibilitychange', back);
+    }
     addEventListener('wizard-voice-state', refreshReason);
     window.WosOutbox?.onChange?.(() => { Promise.resolve().then(refreshReason); });
     addEventListener('wizard:app-holds', () => { if (armed) maybeFire(); if (pending) render(); });
@@ -468,6 +482,8 @@
   }
   window.WizWebUpdate = Object.freeze({
     init, check, back, reload, busy, render, plan, reloadStatus, rescue, rescueHtml,
+    // A host that opts into quiet updates: load a pending build now if nobody would lose anything (see quietReady).
+    quiet: () => maybeQuiet(),
     get armed() { return !!armed; },
     get pending() { return pending; },
     get version() { return printNow; },

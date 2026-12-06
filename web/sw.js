@@ -20,7 +20,46 @@ self.addEventListener('activate', event => event.waitUntil((async () => {
   // Own prefix only: never touch another app's caches on this origin.
   for (const name of await caches.keys()) if (name.startsWith(PREFIX) && name !== CACHE && name !== NEXT) await caches.delete(name);
   await self.clients.claim();
+  await refreshAppWindows();
 })()));
+
+/* App windows left on an old build (wizard-ux#2496). An app's own window (Android's home-screen window, an installed web
+ * PWA) never reloads by itself, and before this release its page never looked for a new Wizard either: James's
+ * Messenger window kept the build from before the dictation-orb fix. Each app window that keeps itself current
+ * (core/single-app-session.js) answers this worker's question and is left to do it. One that does not answer is a page
+ * from before: it is reloaded on the same address, but only while it is hidden (nobody is looking, as when Android
+ * itself closes a background window; its route is saved every 750 ms) and only when no app microphone is in use (the
+ * shared recorder's lock, core/app-capture.js). Asked when this worker takes over and at most once a minute after. */
+const APP_WINDOW = /[?&]app-session=/, MIC = 'wizard-app-capture-v1';
+const keepsItself = new Set();
+let windowsAt = 0;
+function keepsCurrent(client) {
+  return new Promise(done => {
+    let channel = null; try { channel = new MessageChannel(); } catch (_) { done(false); return; }
+    const end = keeps => { clearTimeout(timer); try { channel.port1.close(); } catch (_) {} done(keeps); };
+    const timer = setTimeout(() => end(false), 2000);
+    channel.port1.onmessage = e => end(e.data?.keeps === true);
+    try { client.postMessage({ type: 'wos-pin-current?' }, [channel.port2]); } catch (_) { end(false); }
+  });
+}
+async function micInUse() {
+  try {
+    const q = await self.navigator.locks?.query?.();
+    return !q || [...(q.held || []), ...(q.pending || [])].some(l => String(l.name || '').startsWith(MIC + ':microphone'));
+  } catch (_) { return true; }
+}
+async function refreshAppWindows() {
+  windowsAt = Date.now();
+  let list = [];
+  try { list = await self.clients.matchAll({ type: 'window' }); } catch (_) { return; }
+  for (const c of list) {
+    let u = null; try { u = new URL(c.url); } catch (_) { continue; }
+    if (!u.pathname.startsWith(SCOPE) || !APP_WINDOW.test(u.search) || keepsItself.has(c.id)) continue;
+    if (await keepsCurrent(c)) { keepsItself.add(c.id); continue; }
+    if (c.visibilityState !== 'hidden' || await micInUse()) continue;
+    try { await c.navigate(c.url); } catch (_) {}
+  }
+}
 
 // Pages are cached without their query (?thread=…), so a deep link still opens offline.
 const pageKey = url => { const u = new URL(url); u.search = ''; u.hash = ''; return u.href; };
@@ -122,6 +161,7 @@ self.addEventListener('message', event => {
 
 self.addEventListener('fetch', event => {
   const req = event.request;
+  if (Date.now() - windowsAt > 60e3) { windowsAt = Date.now(); event.waitUntil(refreshAppWindows().catch(() => {})); }
   if (self.WizOfflineWorker?.handles(req)) return; // pin/shared assets already have one respondWith owner
   if (req.method !== 'GET' || req.headers.has('range')) return;
   const u = new URL(req.url);
