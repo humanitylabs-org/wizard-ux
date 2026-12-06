@@ -17,8 +17,9 @@ export default function setup(api) {
     const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true');
     const p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); p.setAttribute('d', BELL); s.append(p); return s;
   };
-  const titleOf = it => it.title || String(it.message || '').split('\n').find(l => l.trim()) || 'Notification';
-  const plain = t => String(t || '').replace(/\[([^\]\n]+)\]\((https?:[^\s)]+)\)/g, '$1').replace(/[*`#>]/g, '').replace(/\s+/g, ' ').trim();
+  const titleOf = it => it.title || String(it.message || '').split('\n').find(l => plain(l)) || 'Notification';
+  // A picture line (`MEDIA:/abs/path`, wizard-ux issue 2492) never shows in a one-line preview.
+  const plain = t => String(t || '').replace(/^[ \t]*MEDIA:[^\n]*$/gm, '').replace(/\[([^\]\n]+)\]\((https?:[^\s)]+)\)/g, '$1').replace(/[*`#>]/g, '').replace(/\s+/g, ' ').trim();
   const ago = sec => {
     const m = Math.max(0, Math.round((Date.now() / 1000 - sec) / 60));
     return m < 1 ? 'now' : m < 60 ? m + 'm' : m < 1440 ? Math.round(m / 60) + 'h' : Math.round(m / 1440) + 'd';

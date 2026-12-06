@@ -43,7 +43,8 @@ window.WizCore.chatsParts.notes = function ({ ago, clip, esc, LIVE, stiKind, wit
     return window.WizChatsListModel.priorityGroups(list, awake, sesRank).map(g => { const r = g.rank, n = window.WizChatsListModel.unreadThreads(g.rows, s => LIVE.isNew(s), g.notes);
       return `<div class="ch-subj ch-pri" data-pri="${r}" data-morph-key="${esc(sec === 'ready' ? `pri:${r}` : `pri:${sec}:${r}`)}"><span>${PRI_LABEL[r] || 'Other'}</span><small>${n || ''}</small></div>` + withNotes(g.rows, g.notes, rowFn); }).join('');
   }
-  const notePlain = t => String(t || '').replace(/\[([^\]\n]+)\]\((https?:[^\s)]+)\)/g, '$1').replace(/[*`#>]/g, '').replace(/\s+/g, ' ').trim();
+  // A notification's picture lines (`MEDIA:/abs/path`, wizard-ux issue 2492) never show in a one-line preview.
+  const notePlain = t => String(t || '').replace(/^[ \t]*MEDIA:[^\n]*$/gm, '').replace(/\[([^\]\n]+)\]\((https?:[^\s)]+)\)/g, '$1').replace(/[*`#>]/g, '').replace(/\s+/g, ' ').trim();
   // An app's item (Settings › Notifications set to Chats) wears that app's own mark as its avatar; Notifications keeps the bell.
   // The app's sigil carries its own colour (--c) on the glyph (wizard-ux issue 2221): a sigil paints with var(--c),
   // which only an icon tile (.sgt) sets, so a bare glyph in a row's avatar painted nothing, a blank circle.
@@ -57,7 +58,7 @@ window.WizCore.chatsParts.notes = function ({ ago, clip, esc, LIVE, stiKind, wit
       return h.includes(' style="') ? h.replace(' style="', ` style="--c:${c};`) : h.replace(/^<i /, `<i style="--c:${c}" `);
     } catch (e) { return window.WosBell?.icon || ''; }
   }
-  const noteTitle = it => notePlain(it.title) || notePlain(String(it.message || '').split('\n').find(l => l.trim())) || 'Notification';
+  const noteTitle = it => notePlain(it.title) || notePlain(String(it.message || '').split('\n').find(l => notePlain(l))) || 'Notification';
   const NOTE_BELL = '<span class="ch-al-mk" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0"/></svg></span>';
   // The unread / needs-you dot where a thread row has it (core/chats-daily.js actRowMark's markup).
   function noteInd(it) {
