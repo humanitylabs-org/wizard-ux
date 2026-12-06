@@ -41,14 +41,19 @@ const rows = [{ id: 'sent_' + 'a'.repeat(24), at: 2, text: 'Book the train', rou
   { id: 'sent_' + 'b'.repeat(24), at: 1, text: 'Plan the garden', route: 'agent', state: 'done', thread: 't-done', tags: [], rules: [] }];
 const secs = html => [...html.matchAll(/data-sec="(\w+)"/g)].map(m => m[1]);
 
-test('off, the phone and the Desks view: Inbox · Sent · Archived as before', () => {
-  for (const o of [{ shell: 'desktop', layout: 'ai-apps' }, { tweaks: ID }, { tweaks: ID, shell: 'desktop', layout: 'desks' }]) {
+test('off, the Desks view: Inbox · Sent · Archived as before; the phone: Inbox · Sent (issue 2483)', () => {
+  for (const o of [{ shell: 'desktop', layout: 'ai-apps' }, { tweaks: ID, shell: 'desktop', layout: 'desks' }]) {
     const f = part(o);
     assert.equal(f.p.topTabs.two(), false, JSON.stringify(o));
     const html = f.p.topTabs.pills('inbox');
     if (o.layout === 'desks') { assert.equal(html, '', 'Desks: no bar'); continue; }
     assert.deepEqual(pills(html).map(p => p[2]), ['Inbox', 'Sent', 'Archived'], JSON.stringify(o));
   }
+  // The phone's Inbox and Sent tabs (wizard-ux issue 2483, on for everyone): Archived is a fold under Sent, not a pill,
+  // whatever the two-sidebars tweak says.
+  const phone = part({ tweaks: ID });
+  assert.equal(phone.p.topTabs.two(), false);
+  assert.deepEqual(pills(phone.p.topTabs.pills('inbox')).map(p => p[2]), ['Inbox', 'Sent']);
   const f = part({ shell: 'desktop', layout: 'ai-apps', rows });
   assert.equal(tap(f, 'tags'), true); assert.equal(f.chatVars.chanView, 'activity', 'off: no Tags step');
   tap(f, 'sent'); assert.equal(f.p.titleBarTab(f.W.main), 'sent'); assert.deepEqual(secs(f.p.sentBody(f.W.main)), ['sentWorking', 'sentProcessed']);

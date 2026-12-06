@@ -88,9 +88,8 @@ const marks = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v.ma
 
 test('switch on, Sent: the six states, one mark each, amber wins, Working / Done kept', () => {
   const s = box({ tweaks: ID }).sentList();
-  assert.deepEqual(marks(s), { run: 'working', runNeeds: 'working-needs', runNew: 'working-new', runBoth: 'working-needs', runAnswered: 'working', dNew: 'new', dNeeds: 'needs', dRead: '' });
-  for (const id of ['run', 'runNeeds', 'runNew', 'runBoth', 'runAnswered']) assert.equal(s[id].sec, 'sentWorking', id);
-  for (const id of ['dNew', 'dNeeds', 'dRead']) assert.equal(s[id].sec, 'sentProcessed', id);
+  assert.deepEqual(marks(s), { run: 'working', runNeeds: 'working-needs', runNew: 'working-new', runBoth: 'working-needs', runAnswered: 'working' });
+  for (const id of ['run', 'runNeeds', 'runNew', 'runBoth', 'runAnswered']) assert.equal(s[id].sec, 'sentAll', id);
   for (const [id, r] of Object.entries(s)) {
     assert.ok((r.html.match(/class="ch-ib-mk/g) || []).length <= 1, id + ': one mark');
     assert.doesNotMatch(r.html, /ch-spin/, id + ': never the old closed ring');
@@ -103,8 +102,8 @@ test('switch on, Sent: the six states, one mark each, amber wins, Working / Done
   assert.match(s.runNew.html, /class="ch-sm-in ch-sm-new"/);
   assert.match(s.run.html, /aria-label="Working"/); assert.match(s.runNeeds.html, /aria-label="Working · needs you"/); assert.match(s.runNew.html, /aria-label="Working · a result is ready"/);
   // Bold title = unread: the unread class on the running chat with a result too; a read row is not bold.
-  assert.match(s.runNew.cls, /\bunread\b/); assert.match(s.dNew.cls, /\bunread\b/);
-  assert.doesNotMatch(s.dRead.cls, /\bunread\b|\bneeds\b/); assert.doesNotMatch(s.run.cls, /\bunread\b|\bneeds\b/);
+  assert.match(s.runNew.cls, /\bunread\b/);
+  assert.doesNotMatch(s.run.cls, /\bunread\b|\bneeds\b/);
   assert.match(s.runBoth.cls, /\bneeds\b/);
 });
 
@@ -133,7 +132,7 @@ test('switch on: a routed agent\'s Inbox › Working (host-profile, container, r
 test('switch off: today\'s marks and markup, and the lists hold the same rows as with it on', () => {
   const off = box({ tweaks: '' }), on = box({ tweaks: ID });
   const s = off.sentList(), i = off.inbox();
-  assert.deepEqual(marks(s), { run: 'working', runNeeds: 'working', runNew: 'working', runBoth: 'working', runAnswered: 'working', dNew: 'new', dNeeds: 'needs', dRead: '' });
+  assert.deepEqual(marks(s), { run: 'working', runNeeds: 'working', runNew: 'working', runBoth: 'working', runAnswered: 'working' });
   assert.deepEqual(marks(i), { dNew: 'new', dNeeds: 'needs', dRead: '', ibBoth: 'needs' });
   for (const r of [...Object.values(s), ...Object.values(i)]) assert.doesNotMatch(r.html, /ch-sm|data-mark/);
   assert.equal(off.ib.ibMark('working'), '<span class="ch-ib-mk"><i class="ch-spin" role="img" aria-label="Working"></i></span>');

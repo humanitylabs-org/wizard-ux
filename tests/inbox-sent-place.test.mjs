@@ -44,7 +44,7 @@ const groups = rows => ({ working: rows.filter(s => s.status === 'running'), err
 const SMART = 'wizard/smart-inbox';
 function shell({ tweaks = SMART, threads = THREADS(), sent = SENT() } = {}) {
   const listeners = [];
-  const ctx = { console, Date, Map, Set, structuredClone, document: { documentElement: { dataset: { tweaks } }, addEventListener() {} }, localStorage: { getItem: () => null, setItem() {} } };
+  const ctx = { console, Date, Map, Set, structuredClone, document: { documentElement: { dataset: { tweaks, shell: 'desktop' } }, addEventListener() {} }, localStorage: { getItem: () => null, setItem() {} } };
   ctx.window = ctx; ctx.globalThis = ctx; ctx.addEventListener = () => {}; ctx.WizCore = { chatsParts: {} };
   modelContext(ctx);
   const st = { ok: true, gone: false, rows: sent, next: null };

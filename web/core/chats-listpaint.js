@@ -66,7 +66,7 @@ window.WizCore.chatsParts.listpaint = function ({ actAllAgents, activityBody, ar
     // Chats left, Apps right (wizard-os issue 1341, switch wizard/two-sidebars): the desktop pane's bar is Inbox · Tags ·
     // Working · Sent, so the Tags page is a destination there again.
     const pillTwo = pillOn && deskShell && !!topTabs.two?.();
-    // Inbox and Sent (wizard-ux issue 2483, switch wizard/inbox-sent-tabs, off; the phone's main list): two tabs, search
+    // Inbox and Sent (wizard-ux issue 2483, on for everyone; the phone's main list, never the desktop): two tabs, search
     // and filter on Sent too, the urgent alert strip and the new-chat bubble (core/chats-sent.js topTabs.ist).
     const ist = pillOn && !deskShell && !!topTabs.ist?.();
     const ist0 = !side && !pane && !deskShell && csw && !!topTabs.ist?.(); // (also over a tag's list)

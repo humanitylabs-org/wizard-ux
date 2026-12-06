@@ -198,7 +198,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Double-tap Chats for Inbox**: Back to Inbox, at the top.
 - **Filled phone bar**: Phone.
 - **Hide the bottom bar in an open chat**: Chat fills the phone.
-- **Inbox and Sent tabs**: Phone: two list tabs.
 - **Inbox as catch-up cards**: Cards, summaries open.
 - **Inbox: the 3 things that matter now**: Hourly ping, urgent only between.
 - **Links wait for a tap**: Desktop: links wait on a card.
@@ -255,6 +254,7 @@ No longer switches (owners and old chats may still name them):
 - **Links in Apps**: on for all: a phone chat link opens in Apps; Back returns to the chat.
 - **Reply shortcuts**: on for all.
 - **Didn't need me tap**: on for all: a vote chip under a chat's last reply.
+- **Inbox and Sent tabs**: on for all.
 - **One menu on the bar**: on for all: Messenger, Apps and AI chats share one menu.
 - **Menu points at its slot**: on for all.
 - **Load apps when their desk is shown**: on for all.

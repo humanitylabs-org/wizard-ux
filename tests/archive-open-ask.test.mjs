@@ -174,7 +174,7 @@ test('Sent says archived chats are under Archived, with the way there, also when
   // The real Sent part (core/chats-sent.js) drawing its list, and its click on the line's button.
   const went = [];
   const window = { WizCore: { chatsSwitcher: { on: () => true } }, WizChatsListModel: { sentThreads: () => [], isListWorking: () => false } };
-  const ctx = { window, document: { documentElement: { dataset: { tweaks: '' } } }, localStorage: { getItem: () => null, setItem() {} }, console };
+  const ctx = { window, document: { documentElement: { dataset: { tweaks: '', shell: 'desktop' } } }, localStorage: { getItem: () => null, setItem() {} }, console };
   vm.createContext(ctx);
   vm.runInContext(read('web/core/chats-sent.js'), ctx);
   const C = {}, W = { w1: { id: 'w1', thread: null } };
