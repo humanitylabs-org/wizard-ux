@@ -175,10 +175,10 @@ test('the title names the view with a ▾ in the phone shell; the ▾ opens the 
   assert.equal(chats({ shellOn: false }).sp.switcher.on(c.w), false, 'desktop (no phone part): the tabs stay');
 });
 
-test('the sheet lists Inbox, Sent, Archived, the other agents and the tags, each most recently active first', () => {
+test('the sheet lists Inbox, Sent, the other agents and the tags, each most recently active first (Archived is Sent\'s own fold, issue 2483)', () => {
   const c = chats(), v = JSON.parse(JSON.stringify(c.sp.switcher.views(c.w)));
   assert.equal(v.cur, 'inbox');
-  assert.deepEqual(v.base.map(b => b.key), ['inbox', 'sent', 'archived']);
+  assert.deepEqual(v.base.map(b => b.key), ['inbox', 'sent']);
   assert.deepEqual(v.grid.map(g => g.key), ['#@agent:claude', '#trip', '#philosopher'], 'the other agents first (wizard-ux#2170), then the tags by last activity; the main agent not among them');
   assert.equal(v.grid.find(g => g.key === '#philosopher').emoji, '🧠');
 });

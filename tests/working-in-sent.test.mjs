@@ -130,8 +130,8 @@ test('switch on with Smart inbox on: Sent is as Smart inbox draws it (running ch
 // The AI chats pill bar (wizard-ux issue 2235, on for everyone) on the phone and the desktop's AI apps view: the main
 // list keeps Working in Sent (its second section is Done); the routed agents' lists (host-profile, container,
 // restricted) keep Working in their own Inbox and have no Sent; the Desks view is unchanged.
-for (const [where, opts] of [['the phone', { shell: 'phone' }], ['the desktop AI apps view', { shell: 'desktop', layout: 'ai-apps' }]]) test(`pill bar on ${where}: main list moves Working to Sent (Working, Done); routed lists and Desks keep it`, () => {
-  const f = box(opts);
+test('pill bar on the desktop AI apps view: main list moves Working to Sent (Working, Done); routed lists and Desks keep it', () => {
+  const f = box({ shell: 'desktop', layout: 'ai-apps' });
   assert.deepEqual(f.inbox().out, { done1: 'ready', read1: 'ready' }, 'main: Inbox holds only what is done');
   const s = f.sentList();
   assert.deepEqual(s.out, { mine: 'sentWorking', agent: 'sentWorking', done1: 'sentProcessed' });
@@ -144,4 +144,20 @@ for (const [where, opts] of [['the phone', { shell: 'phone' }], ['the desktop AI
   const desks = box({ shell: 'desktop', layout: 'desks' });
   assert.equal(desks.inbox().out.mine, 'working', 'the Desks view: as today');
   assert.match(desks.sentList().html, /<span>Processed<\/span>/, 'the Desks view: Sent as today');
+});
+
+// The phone's Inbox and Sent tabs (wizard-ux issue 2483, on for everyone): Sent is one flat card, working chats first,
+// with no Working/Done headings at all (the running chat still carries the spinner).
+test('pill bar on the phone (issue 2483\'s flat Sent): main list moves Working to Sent, with no Working/Done headings', () => {
+  const f = box({ shell: 'phone' });
+  assert.deepEqual(f.inbox().out, { done1: 'ready', read1: 'ready' }, 'main: Inbox holds only what is done');
+  const s = f.sentList();
+  assert.deepEqual(s.out, { mine: 'sentAll', agent: 'sentAll' }, 'one flat card; done1 stays Inbox-only (one list per chat, issue 2483)');
+  assert.doesNotMatch(s.html, /<span>Working<\/span>|<span>Done<\/span>|<span>Processed<\/span>/, 'no section headings');
+  for (const id of ['mine', 'agent']) assert.match(s.html, new RegExp(`data-chopen="${id}"[\\s\\S]*?ch-spin`), id + ' keeps the spinner');
+  for (const id of ['host-ops', 'box', 'locked']) {
+    const i = f.inbox(f.W[id]);
+    assert.equal(i.out.mine, 'working', id + ' keeps Working in its own list');
+    assert.equal(i.out.agent, 'working', id);
+  }
 });

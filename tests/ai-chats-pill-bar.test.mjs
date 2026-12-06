@@ -36,13 +36,13 @@ function part({ tweaks = '', shell = 'phone', layout = '', rows = [] } = {}) {
 const pills = html => [...html.matchAll(/data-chpill="(\w+)" aria-selected="(\w+)">([^<]*)</g)].map(m => [m[1], m[2] === 'true', m[3]]);
 const target = (attrs) => ({ closest: q => { const k = q.replace(/[[\]]/g, ''); return k in attrs ? { dataset: attrs[k].dataset || {}, getAttribute: a => attrs[k][a] ?? null } : null; } });
 
-test('on, the phone: Inbox · Sent · Archived as plain words in one bar, the view in front selected', () => {
+test('on, the phone: Inbox and Sent as plain words in one bar, the view in front selected (Inbox and Sent tabs, issue 2483)', () => {
   const f = part();
   assert.equal(f.p.topTabs.pillOn(), true);
-  for (const v of ['inbox', 'sent', 'archived']) {
+  for (const v of ['inbox', 'sent']) {
     const html = f.p.topTabs.pills(v);
     assert.match(html, /^<div class="ch-pdock" data-morph-key="pdock"><nav class="ch-pbar" role="tablist" aria-label="AI chats lists"/);
-    assert.deepEqual(pills(html), [['inbox', v === 'inbox', 'Inbox'], ['sent', v === 'sent', 'Sent'], ['archived', v === 'archived', 'Archived']], v);
+    assert.deepEqual(pills(html), [['inbox', v === 'inbox', 'Inbox'], ['sent', v === 'sent', 'Sent']], v);
     assert.doesNotMatch(html, /<svg|<img|<i\b/, 'words only: no icons, no counts');
   }
   assert.equal(f.p.topTabs.pills('tags'), '', 'a tag or an agent feed has no bar');
@@ -61,12 +61,12 @@ test('a pill tap is the switcher step: Sent, Archived, back to Inbox; the one in
   assert.equal(f.opened.length, n, 'tapping the selected pill changes nothing');
 });
 
-test('Sent shows Working then Done; the title and Archived\'s title have no ▾', () => {
+test('Sent shows Working then Done on the desktop\'s Desks view; the phone draws Inbox and Sent (issue 2483) flat; titles have no ▾', () => {
   const rows = [{ id: 'sent_' + 'a'.repeat(24), at: 2, text: 'Book the train', route: 'agent', state: 'running', thread: 't-run', tags: [], rules: [] },
     { id: 'sent_' + 'b'.repeat(24), at: 1, text: 'Plan the garden', route: 'agent', state: 'done', thread: 't-done', tags: [], rules: [] }];
   const on = part({ rows }), off = part({ shell: 'desktop', layout: 'desks', rows });
   const secs = html => [...html.matchAll(/<section[^>]*data-sec="(\w+)"><button[^>]*><span>([^<]+)</g)].map(m => m[2]);
-  assert.deepEqual(secs(on.p.sentBody(on.W.main)), ['Working', 'Done']);
+  assert.deepEqual(secs(on.p.sentBody(on.W.main)), [], 'the phone\'s Inbox and Sent tabs draw no Working/Done heading');
   assert.deepEqual(secs(off.p.sentBody(off.W.main)), ['Working', 'Processed'], 'the desktop\'s Desks view: as before');
   assert.doesNotMatch(on.p.titleBar('inbox', { n: 3, pick: false }), /data-chswitch/);
   assert.doesNotMatch(on.p.switcher.feedTitle(on.W.main, { archivedFeed: true }), /data-chswitch/, 'Archived: a plain title');

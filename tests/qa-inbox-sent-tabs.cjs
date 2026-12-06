@@ -1,10 +1,10 @@
 'use strict';
-// AI chats list on the phone as two tabs, Inbox and Sent (wizard-ux issue 2483, switch wizard/inbox-sent-tabs, off by
-// default), in a real browser on a disposable synthetic box (every write answered locally, nothing leaves the page).
-// Phone 393x852 and 320x700 (QA_SIZES), Nebula and Light (QA_SKINS). Threads (Smart inbox off):
+// AI chats list on the phone as two tabs, Inbox and Sent (wizard-ux issue 2483, on for everyone since its switch
+// wizard/inbox-sent-tabs went), in a real browser on a disposable synthetic box (every write answered locally,
+// nothing leaves the page). Phone 393x852 and 320x700 (QA_SIZES), Nebula and Light (QA_SKINS). Threads (Smart inbox off):
 //   i-needs   finished, asks him (WizardOS tag)          Inbox
 //   i-new     finished, unread result (Home tag)          Inbox
-//   i-read    finished, read, he sent into it             Inbox only (today: Inbox AND Sent › Done)
+//   i-read    finished, read, he sent into it             Inbox only
 //   i-long    finished, unread, a very long title         Inbox (ellipsis before the time)
 //   s-run     running, he sent into it                    Sent, first, with the turning arc
 //   s-run2    running, the agent started it               Sent, with the arc
@@ -12,15 +12,13 @@
 //   a snoozed alert (read)                                Inbox's folded "Snoozed 1" row
 //   a sent-only command (no thread)                       Sent, finished, no mark
 //   one urgent alert record (agent inbox, kind alert)     the thin strip under the top bar on both tabs
-// QA_SWITCH=on (default) asserts the issue's "Done when"; QA_SWITCH=off records today's list (the Before shots) and
-// asserts it still draws as today (three pills, Sent's Working / Done headings). Shots and report.json in QA_OUT.
+// Asserts the issue's "Done when". Shots and report.json in QA_OUT.
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
 const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const repo = path.resolve(__dirname, '..'), origin = process.env.QA_ORIGIN || 'https://inbox-sent-tabs-2483.test', prefix = '/wizard-os-home/';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'inbox-sent-tabs-evidence');
-const SW = (process.env.QA_SWITCH || 'on') === 'on', ID = 'wizard/inbox-sent-tabs';
 const SKINS = (process.env.QA_SKINS || 'nebula,obsidian-light').split(',').filter(Boolean);
 const SIZES = (process.env.QA_SIZES || '393x852,320x700').split(',').map(s => s.split('x').map(Number));
 const ALERT = process.env.QA_ALERT !== '0';
@@ -54,7 +52,7 @@ const raw = (id, s) => ({ id, title: s.title, runtime: 'direct', status: s.statu
   ...(s.channel ? { channel: s.channel, tags: [s.channel] } : { tags: [] }) });
 const seenRec = s => ({ updatedAt: iso(s.at), assistantActivityAt: iso(s.unseen ? s.at - M : s.at), seenAt: s.unseen ? 0 : now, messageCount: s.msgs.length, status: s.status || 'completed' });
 const SEEN = () => ({ state: { initializedAt: 1, threads: Object.fromEntries(Object.entries(T).map(([id, s]) => [`direct:${id}`, seenRec(s)])) } });
-const report = { origin, web, switch: SW ? 'on' : 'off', cases: [] };
+const report = { origin, web, cases: [] };
 
 // What a person sees: the top bar, the strip, every row and which list it is in, the folds and the bottom bar.
 const VIEW_JS = () => {
@@ -92,7 +90,7 @@ async function boot(browser, skin, [vw, vh], entry) {
   const context = await browser.newContext({ viewport: { width: vw, height: vh }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, serviceWorkers: 'block', colorScheme: skin.includes('light') ? 'light' : 'dark', userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' });
   await context.routeWebSocket('**/*', w => w.close());
   // Smart inbox off in Nebula (a finished chat he sent into is Inbox's), on in Light (Inbox holds only what blocks him).
-  const mix = { ...(SW ? { [ID]: true } : {}), ...(entry.smart ? { 'wizard/smart-inbox': true } : {}) };
+  const mix = { ...(entry.smart ? { 'wizard/smart-inbox': true } : {}) };
   await context.addInitScript(({ skin, mix }) => {
     if (window !== top || sessionStorage.getItem('qaBoot')) return; sessionStorage.setItem('qaBoot', '1');
     for (const [k, v] of Object.entries({ 'wos.shell': 'phone', 'wux.shell': 'phone', 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.tour.done': '1', 'wos.welcome.v1': 'done', 'wos.voiceTipSeen': 'true', 'wos.skin': skin,
@@ -161,30 +159,19 @@ async function boot(browser, skin, [vw, vh], entry) {
   const browser = await chromium.launch();
   try {
     for (const size of SIZES) for (const skin of SKINS) {
-      const stem = `${size.join('x')}-${skin}-${SW ? 'on' : 'off'}`, entry = { stem, smart: skin.includes('light'), errors: [], steps: {} }; report.cases.push(entry);
+      const stem = `${size.join('x')}-${skin}`, entry = { stem, smart: skin.includes('light'), errors: [], steps: {} }; report.cases.push(entry);
       const { context, page, writes } = await boot(browser, skin, size, entry);
       const shot = async name => { await page.evaluate(() => document.fonts.ready); await nap(350); await page.screenshot({ path: path.join(out, `${stem}-${name}.png`) }); };
       try {
         const A = assert, S = entry.steps, view = () => page.evaluate(VIEW_JS), [VW] = size;
         const vis = sel => page.locator(sel).filter({ visible: true }).first();
         const tap = async sel => { await vis(sel).scrollIntoViewIfNeeded(); const b = await vis(sel).boundingBox(); await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2); await nap(900); };
-        entry.tweakOn = await page.evaluate(id => (document.documentElement.dataset.tweaks || '').split(' ').includes(id), ID);
-        A.equal(entry.tweakOn, SW, 'switch worn as asked');
         await page.evaluate(() => __wos.openSheet('inbox'));
         await vis('[data-chopen="i-needs"]').waitFor({ timeout: 20000 });
         await page.waitForFunction(() => window.WizLive?.sentLog?.state?.().ok && window.WizLive?.agentInbox?.alerts, null, { timeout: 15000 }); await nap(1500);
         S.inbox = await view(); await shot('1-inbox');
         await tap('[data-chpill="sent"]'); await vis('[data-chopen="s-run"]').waitFor({ timeout: 8000 }).catch(() => {}); await nap(700);
         S.sent = await view(); await shot('2-sent');
-        if (!SW) {
-          A.deepEqual(S.inbox.pills.map(p => p.k), ['inbox', 'sent', 'archived'], 'off: today\u2019s three pills');
-          A.ok(S.sent.secHeads.some(h => /^Working/.test(h)) && S.sent.secHeads.some(h => /^Done/.test(h)), 'off: Sent keeps Working and Done ' + JSON.stringify(S.sent.secHeads));
-          if (!entry.smart) A.ok(S.sent.rows.some(r => r.id === 'i-read') && S.inbox.rows.some(r => r.id === 'i-read'), 'off: a read chat he sent into is in both lists, as today');
-          A.ok(!S.inbox.strip && !S.sent.strip, 'off: no alert strip');
-          await tap('[data-chpill="archived"]'); S.arch = await view(); await shot('3-archived');
-          A.equal(entry.errors.length, 0, 'browser errors: ' + entry.errors.join('; '));
-          entry.pass = true; continue;
-        }
         const ids = v => v.rows.map(r => r.id), sr0 = x => x.sent.rows;
         // 1. Two equal tabs, no label cut, clear of the +, centred between the left edge and the +.
         for (const [k, v] of [['inbox', S.inbox], ['sent', S.sent]]) {
@@ -198,7 +185,9 @@ async function boot(browser, skin, [vw, vh], entry) {
           // New chat: round, 52 px, pale face, dark ink, a bubble with a pen (no plus).
           A.ok(Math.abs(v.fab.box.w - 52) <= 0.5 && Math.abs(v.fab.box.h - 52) <= 0.5, `${k}: 52 px + ${JSON.stringify(v.fab.box)}`);
           A.ok(!/M12 5v14M5 12h14/.test(v.fab.path), `${k}: the + is a chat bubble with a pen, not a plus`);
-          A.equal(v.fab.bg, 'rgb(229, 220, 255)', `${k}: pale face`); A.equal(v.fab.ink, 'rgb(23, 18, 31)', `${k}: dark ink`);
+          // Chrome may report a color(srgb ...) function (core/inbox-sent-tabs.css) instead of rgb(); accept either.
+          A.match(v.fab.bg, /^(rgb\(229, 220, 255\)|color\(srgb 0\.898[0-9]* 0\.862[0-9]* 1\))$/, `${k}: pale face ${v.fab.bg}`);
+          A.match(v.fab.ink, /^(rgb\(23, 18, 31\)|color\(srgb 0\.090[0-9]* 0\.070[0-9]* 0\.121[0-9]*\))$/, `${k}: dark ink ${v.fab.ink}`);
           // One top bar: the title, search and filter; no agent title row over it.
           A.ok(v.tbar, `${k}: the top bar`); A.equal(v.agentBar, false, `${k}: no agent title row above the list`);
           A.ok(v.tbar.buttons.includes('Search chats') && v.tbar.buttons.includes('Filter and sort'), `${k}: search and filter at the top right ${JSON.stringify(v.tbar.buttons)}`);
@@ -262,8 +251,8 @@ async function boot(browser, skin, [vw, vh], entry) {
       } catch (e) { entry.failure = e.stack; await page.screenshot({ path: path.join(out, stem + '-failure.png') }).catch(() => {}); }
       finally { await context.close(); }
     }
-  } finally { await browser.close(); fs.writeFileSync(path.join(out, `report-${SW ? 'on' : 'off'}.json`), JSON.stringify(report, null, 2)); }
+  } finally { await browser.close(); fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 2)); }
   const failed = report.cases.filter(c => !c.pass);
-  console.log(JSON.stringify({ switch: report.switch, cases: report.cases.length, passed: report.cases.length - failed.length, failed: failed.map(c => c.stem + ': ' + String(c.failure).split('\n').slice(0, 2).join(' ')) }));
+  console.log(JSON.stringify({ cases: report.cases.length, passed: report.cases.length - failed.length, failed: failed.map(c => c.stem + ': ' + String(c.failure).split('\n').slice(0, 2).join(' ')) }));
   if (failed.length || !report.cases.length) process.exitCode = 1;
 })().catch(e => { console.error(e); process.exitCode = 1; });

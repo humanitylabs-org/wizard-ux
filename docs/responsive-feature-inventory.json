@@ -1868,6 +1868,7 @@
     "core/home-screen-apps.js",
     "core/home-screen-policy.js",
     "core/idle-tick.js",
+    "core/inbox-sent-tabs.css",
     "core/incognito-chat.js",
     "core/launcher-defaults.js",
     "core/launcher.js",

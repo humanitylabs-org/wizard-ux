@@ -59,7 +59,7 @@ const groups = rows => ({ working: rows.filter(s => s.status === 'running'), err
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 function shell({ tweaks = `${SW}`, threads = THREADS(), sent = SENT() } = {}) {
-  const ctx = { console, Date, Map, Set, structuredClone, document: { documentElement: { dataset: { tweaks } }, addEventListener() {} }, localStorage: { getItem: () => null, setItem() {} } };
+  const ctx = { console, Date, Map, Set, structuredClone, document: { documentElement: { dataset: { tweaks, shell: 'desktop' } }, addEventListener() {} }, localStorage: { getItem: () => null, setItem() {} } };
   ctx.window = ctx; ctx.globalThis = ctx; ctx.addEventListener = () => {}; ctx.WizCore = { chatsParts: {} };
   modelContext(ctx);
   const st = { ok: true, gone: false, rows: sent, next: null };

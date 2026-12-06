@@ -62,8 +62,7 @@
     "wizard/status-marks",
     "wizard/app-short-names",
     "wizard/chats-double-tap",
-    "wizard/inbox-cards",
-    "wizard/inbox-sent-tabs"
+    "wizard/inbox-cards"
   ],
   "defaults": [
     "wizard/update-hold-open"

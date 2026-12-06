@@ -275,13 +275,13 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
       return view === 'archived' ? h.replace('aria-selected="true"', 'aria-selected="false"') : h; }
     return window.WizCore.pillBar.html({ items: topTabs.two() ? PILLS_TWO : PILLS, cur: view, label: 'AI chats lists' });
   };
-  /* Inbox and Sent (wizard-ux issue 2483, switch wizard/inbox-sent-tabs, off by default; the phone's main AI chats list
-   * only): the pill bar holds two equal tabs, Inbox and Sent; a chat Inbox holds is not in Sent too; Sent is one flat
-   * list (working chats first) ending in a folded "Archived N" row, the only way to the Archived list; the title bar
-   * has search and filter on both tabs; an urgent alert waiting shows as one thin strip under it (alertStrip). The look
-   * is the package's tweak.css. Off: nothing here runs. */
-  const IST = 'wizard/inbox-sent-tabs', PILLS_IST = [['inbox', 'Inbox'], ['sent', 'Sent']];
-  topTabs.ist = () => { try { const r = document.documentElement; return r.dataset.shell !== 'desktop' && (r.dataset.tweaks || '').split(' ').includes(IST); } catch (_) { return false; } };
+  /* Inbox and Sent (wizard-ux issue 2483, on for everyone since its switch wizard/inbox-sent-tabs went; the phone's
+   * main AI chats list only, never the desktop): the pill bar holds two equal tabs, Inbox and Sent; a chat Inbox holds
+   * is not in Sent too; Sent is one flat list (working chats first) ending in a folded "Archived N" row, the only way
+   * to the Archived list; the title bar has search and filter on both tabs; an urgent alert waiting shows as one thin
+   * strip under it (alertStrip). The look is core/inbox-sent-tabs.css. */
+  const PILLS_IST = [['inbox', 'Inbox'], ['sent', 'Sent']];
+  topTabs.ist = () => { try { return document.documentElement.dataset.shell !== 'desktop'; } catch (_) { return false; } };
   // How many of the main list's chats are archived: the box's title index (every row, its archived mark) under the live rows.
   function istArchivedN() {
     const m = new Map();
