@@ -244,6 +244,17 @@ async function boot(browser, skin, [vw, vh], entry) {
         }
         await tap('[data-chfold="archived"]'); S.arch = await view(); await shot('5-archived');
         A.ok(ids(S.arch).includes('a-old1') && ids(S.arch).includes('a-old2'), 'Archived row opens the archived list ' + JSON.stringify(ids(S.arch)));
+        A.deepEqual(S.arch.pills.map(p => p.k), ['inbox', 'sent'], 'Archived keeps the two tabs');
+        // Back from Archived (opened from Sent) returns to Sent; so does a swipe to the right.
+        await page.evaluate(() => history.back()); await nap(1000); S.back = await view();
+        A.equal(S.back.tbar?.title, 'Sent', 'Back from Archived: Sent ' + JSON.stringify(S.back.tbar)); A.ok(ids(S.back).includes('s-run'));
+        await tap('[data-chfold="archived"]');
+        const cdp = await context.newCDPSession(page), y = Math.round(size[1] / 3);
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 40, y }] });
+        for (let i = 1; i <= 10; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 40 + i * 22, y }] }); await nap(16); }
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await nap(1200);
+        S.swiped = await view(); await shot('6-swiped-back');
+        A.equal(S.swiped.tbar?.title, 'Sent', 'a swipe right on Archived goes back to Sent ' + JSON.stringify(S.swiped.tbar));
         A.equal(entry.errors.length, 0, 'browser errors: ' + entry.errors.join('; '));
         entry.writes = writes.filter(w => !/ui-preferences|thread-seen|channels\/read/.test(w.path));
         A.deepEqual(entry.writes, [], 'looking around wrote nothing');

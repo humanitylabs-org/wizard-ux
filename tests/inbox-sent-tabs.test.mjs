@@ -12,11 +12,11 @@ const sent = readFileSync(new URL('../web/core/chats-sent.js', import.meta.url),
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 // The real pill bar, Sent body, Archived row and alert strip in one context; `on` puts the switch on the page.
-function part({ on, rows = [], alerts = [], shell = 'phone' } = {}) {
+function part({ on, rows = [], alerts = [], shell = 'phone', pd = '' } = {}) {
   const document = { documentElement: { dataset: { shell, tweaks: on ? 'wizard/inbox-sent-tabs' : '' } } };
   const ctx = { document, window: { WizCore: {} }, esc, clip: (s, n) => String(s).slice(0, n), chatVars: { secOpen: {} },
     olderShows: () => false, stGroups: st => st.groups, stRow: g => `<a data-k="${g.key}"${g.working ? ' data-w' : ''}></a>`,
-    LIVE: { searchRows: () => rows, sessionsFor: () => rows.filter(r => !r.old), agentInbox: { alerts: a => alerts.filter(r => r.agent === a) } } };
+    LIVE: { searchRows: () => rows, sessionsFor: () => rows.filter(r => !r.old), agentInbox: { privateDefault: () => pd, alerts: a => alerts.filter(r => r.agent === a) } } };
   ctx.window.document = document;
   vm.createContext(ctx);
   vm.runInContext(`${between(sent, 'window.WizCore.pillBar = window.WizCore.pillBar || (() => {', '/* One top row')}
@@ -35,10 +35,11 @@ const ROWS = [{ id: 'a1', archived: true }, { id: 'a2', archived: true }, { id: 
 
 test('switch on: the bar is Inbox and Sent only, Sent stays lit on the Archived list; off: the three pills as today', () => {
   const on = part({ on: true }), off = part({ on: false });
-  const pills = html => [...html.matchAll(/data-chpill="([a-z]+)" aria-selected="(true|false)"/g)].map(m => m[1] + (m[2] === 'true' ? '*' : ''));
+  const pills = html => [...html.matchAll(/class="ch-ppill( on)?" data-chpill="([a-z]+)" aria-selected="(true|false)"/g)].map(m => m[2] + (m[3] === 'true' ? '*' : m[1] ? '+' : ''));
   assert.deepEqual(pills(on.topTabs.pills('inbox')), ['inbox*', 'sent']);
   assert.deepEqual(pills(on.topTabs.pills('sent')), ['inbox', 'sent*']);
-  assert.deepEqual(pills(on.topTabs.pills('archived')), ['inbox', 'sent*'], 'Archived is under Sent');
+  // Archived is under Sent: Sent is lit (+) but not the selected tab, so its tap and a swipe back both go to Sent.
+  assert.deepEqual(pills(on.topTabs.pills('archived')), ['inbox', 'sent+'], 'Archived is under Sent');
   assert.deepEqual(pills(off.topTabs.pills('archived')), ['inbox', 'sent', 'archived*']);
   assert.deepEqual(pills(off.topTabs.pills('inbox')), ['inbox*', 'sent', 'archived']);
   // The desktop's AI apps pane never takes it.
@@ -77,4 +78,7 @@ test('the urgent alert strip: only while an alert waits for the main agent; it n
   assert.equal((one.match(/<svg/g) || []).length, 2, 'warning icon and chevron');
   const many = part({ on: true, alerts: [at('a', 'Front door'), at('b', 'More alerts today', { collapsed: true, extra: 3 })] }).topTabs.alertStrip();
   assert.match(many, /5 urgent alerts · Front door/, 'a collapsed record counts what it holds');
+  // A box whose default agent is private: its alert records keep that agent's id and still make the strip, newest first.
+  const priv = part({ on: true, pd: 'private', alerts: [{ ...at('p', 'Private alert'), agent: 'private', updatedAt: 9 }, { ...at('m', 'Main alert'), updatedAt: 5 }] }).topTabs.alertStrip();
+  assert.match(priv, /2 urgent alerts · Private alert/);
 });
