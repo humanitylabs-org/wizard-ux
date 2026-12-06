@@ -34,7 +34,8 @@ window.WizCore.chatsParts.status = function ({ agentName, agentRec, AGS, esc, H,
   // the same raised hand / tick as its row, so a thread that needs him says so while he reads it).
   function stiKind(s) {
 
-    const working = isWorking(s), needs = ['waiting_for_approval', 'unknown', 'failed', 'interrupted'].includes(s.status);
+    // An active same-thread follow-up keeps the thread Working after its turn ended (wizard-ux issue 2482).
+    const working = isWorking(s) || !!globalThis.WizChatsListModel?.followUpWorking?.(s), needs = ['waiting_for_approval', 'unknown', 'failed', 'interrupted'].includes(s.status);
     // Personal Snooze lowers effective priority, not just list position. Keep the underlying
     // attention/status intact so Restore (or a newer reply) recovers it, including approvals/errors.
     if (snoozeLast() && deferredOf(s) && !working) return 'deferred';
