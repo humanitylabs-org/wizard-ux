@@ -60,6 +60,10 @@ html:root:not([data-shell="desktop"]) .device:not(.immersive) .win.app-frame > .
   min-width: 44px; height: 44px; border-radius: 22px; color: var(--ink-2, var(--wz-text-secondary)); background: transparent;
 }
 html:root:not([data-shell="desktop"]) .device:not(.immersive) .win.app-frame > .wbar > .wtools > .wtool svg:not(#_) { width: 20px; height: 20px; stroke-width: 2; }
+/* 1b. An app that draws its own header asks for it (WizardApp.titlebar.set({own: true}); wizard-messenger issue 640,
+ *    behind Messenger's own switch): the shell's header steps aside over that window and the app's page starts at the
+ *    window's top. A list of buttons or null from the app brings the header back. */
+html:root:not([data-shell="desktop"]) .device:not(.immersive) .win.app-frame:has(iframe[data-app-head]) > .wbar:not(#_) { display: none; }
 /* 2. An app opened from its own home-screen icon gets the phone window's header (single-app-session.js draws .wapp-head):
  *    right under the status bar, the app's name at the top left in 700 20px/28px, its own buttons on the right as 44 px
  *    targets, then the app. */
@@ -69,6 +73,9 @@ html:root[data-app-session] #singleApp > .wbar.wapp-head > .wtools:not(#_) { dis
 html:root[data-app-session] #singleApp > .wbar.wapp-head > .wtools > .wtool:not(#_) { min-width:44px; height:44px; border-radius:22px; color:var(--ink-2, var(--wz-text-secondary)); background:transparent; }
 html:root[data-app-session] #singleApp > .wbar.wapp-head > .wtools > .wtool svg:not(#_) { width:20px; height:20px; stroke-width:2; }
 html:root[data-app-session] #singleApp:has(> .wapp-head) > iframe:not(#_) { inset:calc(var(--single-cut, 0px) + 44px) 0 0; height:calc(100% - var(--single-cut, 0px) - 44px); }
+/* The same from its own home-screen icon (1b): no header, the app from right under the status bar. */
+html:root[data-app-session] #singleApp:has(> iframe[data-app-head]) > .wbar.wapp-head:not(#_) { display:none; }
+html:root[data-app-session] #singleApp:has(> .wapp-head) > iframe[data-app-head]:not(#_) { inset:var(--single-cut, 0px) 0 0; height:calc(100% - var(--single-cut, 0px)); }
 /* Orb in every app (wizard-ux issue 2273, on for everyone; core/app-chats.js, drawn by single-app-session.js): an app
  * opened from its own home-screen icon gets its orb at the bottom right, in the same spot in every app. It floats over
  * the app (wizard-ux issue 2372: no strip under the app, which keeps the whole screen) and lifts clear of the app's own

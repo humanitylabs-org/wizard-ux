@@ -58,6 +58,7 @@ window.WizCore.chatsParts.rows = function ({ actRowMark, agentLabelOf, ago, AGS,
   /* Agent inbox: Running view, Open / Send to inbox, sweep card, alert feedback; core/chats-running.js. */
   const { alertFeedback, alertsHtml, INBOX_SVG, inboxCanSend, inboxHeadHtml, inboxMove, runningBack, runningBody, runningGo, runningHead, runningOn, runningOpen, runningRow, runningSideGo, sweepAnswer, sweepHtml, sweepLater, sweepYesToAll } = window.WizCore.chatsParts.running({ ago, ch, CH, chanStore, clip, esc, H, KIT, LIVE, paintListsNow, PIN, renderThreadNow, rerenderList, STI, storeAgent, toast, W, winAgent });
   feedLate({ alertsHtml });
+  window.WizCore.alertsNowHtml = alertsHtml; // (the Alerts tag's "Alerts now" card for its chat list: wizard-ux issue 2483)
   channelsLate({ runningBack });
   /* Ready has three orders (James, 10 Oct 2026): Newest (pure recency, labels don't move rows), Priority
    * (needs you, then test this, then the rest) and By subject (the roundup, kept live). */
