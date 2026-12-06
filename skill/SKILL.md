@@ -207,6 +207,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **No agent name on chats when you have one agent**: One agent: no name.
 - **Now playing**: Bars on a playing app's icon; tap to pause.
 - **One quiet phone notification**: Android: no Ready line.
+- **One Stop button**: Running chat: Stop only in the box.
 - **One-tap Snooze · bottom of Ready**: Snooze parks a thread at Ready's bottom.
 - **Plain plus on New chat**: The plain +.
 - **Preview apps your agent builds**: Agent-built apps preview by their chat.
@@ -280,7 +281,7 @@ No longer switches (owners and old chats may still name them):
 - **Backup health in Resources**: on for all: Home › Resources › Health.
 - **Ask before sharing feature counts**: on for all: Share feature counts stays off until you tap Share on a prompt naming what is sent; it opens on your first thumb.
 - **Add an app: search the App Store too**: on for all: on the AI apps desktop, typing in Add an app (the Apps column's +, or ⌥A) also lists App Store apps you lack, each with Get.
-- **Result reader**: on for all: a private model reads how each finished background task ended and files it in the inbox (waiting on you, a result, or a quiet note).
+- **Result reader**: on for all: a private model files how each finished background task ended in the inbox.
 - **Install sheet recommends private AI**: on for all: installing a personal-data app with no private agent shows Private AI recommended (Set up private AI, Use Claude for now, Why it matters).
 - **Agent access under the browser boundary**: on for all: with the browser boundary on, Connected accounts' Agent access screen shows which agents may use each account app, and a tap there changes it.
 - **Channels in Chats**: on for all: Chats has Inbox (what needs you), Tags (your channels) and Sent. Open a tag to see its chats as posts with a reply line.

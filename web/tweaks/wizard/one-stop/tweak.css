@@ -1,0 +1,3 @@
+/* One Stop button (wizard-os issue 1381): the red square is the running chat's one Stop (core/chats-threadpaint.js).
+ * A watcher-only Stop (data-chstop="watch") looks exactly like the run's. */
+html[data-tweaks~="wizard/one-stop"] .ch-compose .ch-stop[data-chstop="watch"] { touch-action: manipulation; }
