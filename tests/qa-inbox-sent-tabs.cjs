@@ -185,7 +185,9 @@ async function boot(browser, skin, [vw, vh], entry) {
           // New chat: round, 52 px, pale face, dark ink, a bubble with a pen (no plus).
           A.ok(Math.abs(v.fab.box.w - 52) <= 0.5 && Math.abs(v.fab.box.h - 52) <= 0.5, `${k}: 52 px + ${JSON.stringify(v.fab.box)}`);
           A.ok(!/M12 5v14M5 12h14/.test(v.fab.path), `${k}: the + is a chat bubble with a pen, not a plus`);
-          A.equal(v.fab.bg, 'rgb(229, 220, 255)', `${k}: pale face`); A.equal(v.fab.ink, 'rgb(23, 18, 31)', `${k}: dark ink`);
+          // Chrome may report a color(srgb ...) function (core/inbox-sent-tabs.css) instead of rgb(); accept either.
+          A.match(v.fab.bg, /^(rgb\(229, 220, 255\)|color\(srgb 0\.898[0-9]* 0\.862[0-9]* 1\))$/, `${k}: pale face ${v.fab.bg}`);
+          A.match(v.fab.ink, /^(rgb\(23, 18, 31\)|color\(srgb 0\.090[0-9]* 0\.070[0-9]* 0\.121[0-9]*\))$/, `${k}: dark ink ${v.fab.ink}`);
           // One top bar: the title, search and filter; no agent title row over it.
           A.ok(v.tbar, `${k}: the top bar`); A.equal(v.agentBar, false, `${k}: no agent title row above the list`);
           A.ok(v.tbar.buttons.includes('Search chats') && v.tbar.buttons.includes('Filter and sort'), `${k}: search and filter at the top right ${JSON.stringify(v.tbar.buttons)}`);
