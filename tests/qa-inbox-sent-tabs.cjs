@@ -22,8 +22,6 @@ const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_O
 const SKINS = (process.env.QA_SKINS || 'nebula,obsidian-light').split(',').filter(Boolean);
 const SIZES = (process.env.QA_SIZES || '393x852,320x700').split(',').map(s => s.split('x').map(Number));
 const ALERT = process.env.QA_ALERT !== '0';
-// QA_PLUS=1: switch wizard/new-chat-plus on (wizard-ux issue 2502): the same button draws a plain centred plus.
-const PLUS = process.env.QA_PLUS === '1';
 fs.mkdirSync(out, { recursive: true });
 const now = Date.now(), sec = Math.floor(now / 1000), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms)), M = 60e3, D = 864e5;
 const CHANNELS = [
@@ -92,7 +90,7 @@ async function boot(browser, skin, [vw, vh], entry) {
   const context = await browser.newContext({ viewport: { width: vw, height: vh }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, serviceWorkers: 'block', colorScheme: skin.includes('light') ? 'light' : 'dark', userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' });
   await context.routeWebSocket('**/*', w => w.close());
   // Smart inbox off in Nebula (a finished chat he sent into is Inbox's), on in Light (Inbox holds only what blocks him).
-  const mix = { ...(entry.smart ? { 'wizard/smart-inbox': true } : {}), ...(PLUS ? { 'wizard/new-chat-plus': true } : {}) };
+  const mix = { ...(entry.smart ? { 'wizard/smart-inbox': true } : {}) };
   await context.addInitScript(({ skin, mix }) => {
     if (window !== top || sessionStorage.getItem('qaBoot')) return; sessionStorage.setItem('qaBoot', '1');
     for (const [k, v] of Object.entries({ 'wos.shell': 'phone', 'wux.shell': 'phone', 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.tour.done': '1', 'wos.welcome.v1': 'done', 'wos.voiceTipSeen': 'true', 'wos.skin': skin,
@@ -172,12 +170,9 @@ async function boot(browser, skin, [vw, vh], entry) {
         await vis('[data-chopen="i-needs"]').waitFor({ timeout: 20000 });
         await page.waitForFunction(() => window.WizLive?.sentLog?.state?.().ok && window.WizLive?.agentInbox?.alerts, null, { timeout: 15000 }); await nap(1500);
         S.inbox = await view(); await shot('1-inbox');
-        // The switch flips while the list is open (the Tracker's Try it): the open list redraws its New chat button at once.
+        // New chat button: always the plain plus (wizard-ux issue 2502, on for everyone).
         const fabPath = () => page.evaluate(() => [...document.querySelectorAll('.ch-list > .ch-fab')].find(n => n.getClientRects().length)?.querySelector('svg')?.innerHTML || '');
-        const flip = on => page.evaluate(on => { const h = document.documentElement, t = (h.dataset.tweaks || '').split(' ').filter(x => x && x !== 'wizard/new-chat-plus'); h.dataset.tweaks = (on ? t.concat('wizard/new-chat-plus') : t).join(' '); }, on);
-        await flip(!PLUS); await nap(500); S.flipped = await fabPath();
-        A.equal(/^<path d="M12 5v14M5 12h14"><\/path>$/.test(S.flipped), !PLUS, 'flipping the switch redraws the button at once ' + S.flipped);
-        await flip(PLUS); await nap(500); A.equal(/ch-fab-pen/.test(await fabPath()), !PLUS, 'flipping it back restores the button');
+        A.ok(/^<path d="M12 5v14M5 12h14"><\/path>$/.test(await fabPath()), 'the New chat button draws a plain centred plus ' + (await fabPath()));
         await tap('[data-chpill="sent"]'); await vis('[data-chopen="s-run"]').waitFor({ timeout: 8000 }).catch(() => {}); await nap(700);
         S.sent = await view(); await shot('2-sent');
         const ids = v => v.rows.map(r => r.id), sr0 = x => x.sent.rows;
@@ -190,10 +185,9 @@ async function boot(browser, skin, [vw, vh], entry) {
           A.ok(v.fab && v.bar.box.right <= v.fab.box.left - 4, `${k}: the bar never touches the + ${JSON.stringify([v.bar.box, v.fab?.box])}`);
           if (VW >= 393) { A.ok(Math.abs(v.bar.box.w - 224) <= 1 && Math.abs(v.bar.box.h - 36) <= 1, `${k}: bar 224 x 36 ${JSON.stringify(v.bar.box)}`); A.ok(Math.abs(a.box.w - 112) <= 1, `${k}: 112 px tabs`); }
           A.ok(Math.abs(v.bar.box.left - (v.fab.box.left - v.bar.box.right)) <= 1.5, `${k}: centred between the edge and the + ${v.bar.box.left} vs ${v.fab.box.left - v.bar.box.right}`);
-          // New chat: round, 52 px, pale face, dark ink, a bubble with a pen (no plus).
+          // New chat: round, 52 px, pale face, dark ink, a plain centred plus.
           A.ok(Math.abs(v.fab.box.w - 52) <= 0.5 && Math.abs(v.fab.box.h - 52) <= 0.5, `${k}: 52 px + ${JSON.stringify(v.fab.box)}`);
-          if (PLUS) A.ok(/^<path d="M12 5v14M5 12h14"><\/path>$/.test(v.fab.path), `${k}: switch on, a plain plus with no bubble or pen ${v.fab.path}`);
-          else A.ok(!/M12 5v14M5 12h14/.test(v.fab.path), `${k}: the + is a chat bubble with a pen, not a plus`);
+          A.ok(/^<path d="M12 5v14M5 12h14"><\/path>$/.test(v.fab.path), `${k}: plain plus, no bubble or pen ${v.fab.path}`);
           // Chrome may report a color(srgb ...) function (core/inbox-sent-tabs.css) instead of rgb(); accept either.
           A.match(v.fab.bg, /^(rgb\(229, 220, 255\)|color\(srgb 0\.898[0-9]* 0\.862[0-9]* 1\))$/, `${k}: pale face ${v.fab.bg}`);
           A.match(v.fab.ink, /^(rgb\(23, 18, 31\)|color\(srgb 0\.090[0-9]* 0\.070[0-9]* 0\.121[0-9]*\))$/, `${k}: dark ink ${v.fab.ink}`);
