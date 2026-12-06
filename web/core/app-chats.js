@@ -233,7 +233,8 @@
     if (!take) {
       if (!cap || !OB) { ctx.newChat?.(); return 'typed'; }
       take = { busy: true, ctx, paused: false, acc: 0, t0: 0 }; ctx.paint?.();
-      try { take.session = await cap.start(ORB_OWNER, { kind: 'audio', meta: { appId: ctx.app, appChat: true } }); take.busy = false; take.t0 = Date.now(); ctx.paint?.(); return 'started'; }
+      // While Recorder records a meeting, this short take borrows its microphone (wizard-ux#2498).
+      try { take.session = await cap.start(ORB_OWNER, { kind: 'audio', borrow: 'meeting', maxMs: 5 * 60000, meta: { appId: ctx.app, appChat: true } }); take.busy = false; take.t0 = Date.now(); ctx.paint?.(); return 'started'; }
       catch (e) { take = null; ctx.paint?.(); say('!', String(e?.message || 'The microphone didn’t start') + ' · type instead'); ctx.newChat?.(); return 'typed'; }
     }
     const t = take; if (!t.paused) t.acc += Date.now() - t.t0; t.busy = true; ctx.paint?.();

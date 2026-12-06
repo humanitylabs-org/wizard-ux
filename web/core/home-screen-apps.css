@@ -95,6 +95,9 @@ html:root[data-app-session] #singleApp > .wapp-orb:is([data-state="listen"], [da
 html:root[data-app-session] #singleApp > .wapp-orb.dictation.aside { opacity:1; scale:1; pointer-events:auto; }
 html:root[data-app-session] #singleApp > .wapp-orb.dictation > .wapp-orb-pic { filter:var(--sk-orb) hue-rotate(-45deg) saturate(1.2); }
 html:root[data-app-session] #singleApp:has(> .hosted-thread) > .wapp-orb { display:none; }
+/* An app's own window loads a new Wizard by itself (wizard-ux issue 2496, core/single-app-session.js): no update banner
+ * over the app. */
+html:root[data-app-session] #dvWeb { display:none; }
 /* The recording bar (wizard-podcasts#42): while the app's orb records, the main orb's bar along the bottom, beside the
  * orb: round Cancel and Pause (as the dock's arc buttons), the "tap the orb to send" line and a timer. It rises with
  * the orb, and the orb never steps aside while it records (it is the Send). */
