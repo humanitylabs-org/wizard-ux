@@ -201,9 +201,22 @@
       appOrb = document.createElement('button'); appOrb.type = 'button'; appOrb.className = 'wapp-orb';
       appOrb.innerHTML = '<canvas class="wapp-orb-gl" aria-hidden="true" hidden></canvas><img class="wapp-orb-pic" src="orb-still.png" alt="" aria-hidden="true">';
       // A text field in the app has focus (or a dictation is under way): the tap dictates into it, never to the agent,
-      // and the field keeps its focus (and keyboard) through the tap, as on the main orb (app-orbswipe.js).
-      appOrb.addEventListener('pointerdown', e => { if (appOrb?.classList.contains('dictation')) e.preventDefault(); });
-      appOrb.addEventListener('click', () => { if (dict || (AC.orbState?.() === 'idle' && appFields()?.refresh())) dictTap(); else AC.orbTap(orbCtx()); });
+      // and the field keeps its focus (and keyboard) through the tap, as on the main orb (app-orbswipe.js). The field is
+      // sealed as the finger lands: in an installed web PWA this page is itself a frame (web/install.js) and the tap
+      // still moves focus off the field before the click.
+      appOrb.addEventListener('pointerdown', e => {
+        if (!appOrb?.classList.contains('dictation')) return;
+        e.preventDefault();
+        if (!dict && (window.WosAppChats?.orbState?.() || 'idle') === 'idle') { armed?.release(); armed = appFields()?.capture() || null; }
+      });
+      // A touch still sends a mousedown inside a frame (the installed PWA): it must not take the field's focus either.
+      appOrb.addEventListener('mousedown', e => { if (armed || appOrb?.classList.contains('dictation')) e.preventDefault(); });
+      appOrb.addEventListener('click', () => {
+        const seal = armed; armed = null;
+        if (dict) dictTap();
+        else if (AC.orbState?.() === 'idle' && (seal || appFields()?.refresh())) dictTap(seal);
+        else { seal?.release(); AC.orbTap(orbCtx()); }
+      });
       win.append(appOrb);
       drawOrb(appOrb);
       liftSoon(0);
@@ -261,7 +274,7 @@
    * the box's transcriber turns it into words, and they go in at the caret. Nothing goes to the agent. The field gone
    * by then: the words are copied instead. Blurred: the orb is the agent's again. */
   const DICT_OWNER = 'wizard-app-dictation';
-  let fields = null, dict = null;
+  let fields = null, dict = null, armed = null;
   function appFields() {
     if (fields || chatsMode || !window.WizCore?.focusedField) return fields;
     fields = window.WizCore.focusedField.create({
@@ -276,11 +289,11 @@
   const dictState = () => dict.busy ? 'busy' : dict.paused ? 'paused' : 'listen';
   const dictElapsed = () => dict?.session ? Math.max(0, Math.floor((dict.acc + (dict.paused || dict.busy ? 0 : Date.now() - dict.t0)) / 1000)) : 0;
   function dictEnd(d) { try { d.seal?.release(); } catch (_) {} if (dict === d) dict = null; try { fields?.refresh(); } catch (_) {} syncAppOrb(); }
-  async function dictTap() {
+  async function dictTap(sealed = null) {
     const cap = window.WizAppCapture, cfg = window.WizConfig;
-    if (dict?.busy) return;
+    if (dict?.busy) { sealed?.release(); return; }
     if (!dict) {
-      const seal = fields?.capture(); if (!seal) { syncAppOrb(); return; }
+      const seal = sealed || fields?.capture(); if (!seal) { syncAppOrb(); return; }
       if (!cap) { seal.release(); toast('!', 'The microphone isn’t available here'); return; }
       const d = dict = { seal, busy: true, paused: false, acc: 0, t0: 0 }; syncAppOrb();
       try { d.session = await cap.start(DICT_OWNER, { kind: 'audio', meta: { appId: app?.id || id, dictation: true } }); d.busy = false; d.t0 = Date.now(); syncAppOrb(); }

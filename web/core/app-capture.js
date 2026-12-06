@@ -17,7 +17,11 @@
     registerProcessor('wizard-capture-pcm',CapturePCM);
     return;
   }
-  if (W.WizAppCapture || W.parent !== W) return; // Hosted frames never own a second resource.
+  // An installed web PWA opens its app through the box's own install page (web/install.js), which is only a same-origin
+  // frame around the one-app page: that page is the shell there and owns the resource (wizard-ux#2496: with no owner,
+  // its orb could neither dictate into a field nor record). Any other framer (another origin, an app frame) never is.
+  const installHost = () => { try { const P = W.parent; return P === W.top && P !== W && W.frameElement?.id === 'session' && /^\/wizard-os-home\/install\/[^/]+\/$/.test(P.location.pathname) && !!P.document.body?.dataset.appId && !P.WizAppCapture; } catch (_) { return false; } };
+  if (W.WizAppCapture || (W.parent !== W && !installHost())) return; // Hosted frames never own a second resource.
   const WORKLET_URL = W.document?.currentScript?.src || Array.from(W.document?.scripts || []).find(s => /\/app-capture\.js(?:[?#]|$)/.test(s.src))?.src;
   const DB_NAME = 'wizard-app-capture-v1', LOCK = DB_NAME + ':microphone';
   const MAX_CHUNK = 1024 * 1024, DEFAULT_LIMIT = 512 * 1024 * 1024;
