@@ -182,13 +182,14 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Archive and Snooze at the top**: In an open chat's top right.
 - **Archive stays archived**: Back on your send or an agent post.
 - **Big phone bar icons**: Phone.
-- **Bottom app bar on desktop**: Apps bar at the bottom on any width.
+- **Bigger tag pictures in Agents**: Phone: 48 px.
+- **Bottom app bar on desktop**: Any width.
 - **Calm offline card**: Offline card: one next step, Check again.
 - **Centred top dock**: Desktop: dock top centre.
 - **Chat tabs at the bottom**: Phone.
 - **Chats + Messenger view**: Desktop: Chats left, Messenger right. Where: Settings › Appearance › Shell view › Chats + Messenger.
 - **Chats and Messenger as a matched pair**: Both chat apps share one look.
-- **Chats left, Apps right**: Chats left, Apps right (wide).
+- **Chats left, Apps right**: Wide.
 - **Chats on its own home-screen icon**: Chats gets its own phone icon.
 - **Chats sized like TG style**: TG sizes and bubbles.
 - **Check for updates**: Looks for a WizardOS update now.
@@ -203,7 +204,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Machines on Home**: A slim status strip on Home.
 - **Message menu on long-press**: Hold a message: Copy, Share, Reply.
 - **Messenger on every new Wizard**: New Wizards get Messenger.
-- **No agent name on chats when you have one agent**: One agent: chats show no agent name.
+- **No agent name on chats when you have one agent**: One agent: no name.
 - **Now playing**: Bars on a playing app's icon; tap to pause.
 - **One quiet phone notification**: Android: no Ready line.
 - **One-tap Snooze · bottom of Ready**: Snooze parks a thread at Ready's bottom.
