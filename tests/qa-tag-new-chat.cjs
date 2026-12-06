@@ -6,6 +6,7 @@
 // 2. Tapping it opens a blank new chat; its first message saves the chat and adds the Trip tag to it (PUT
 //    /wizard/v1/channels/tags), and the chat then shows in the Trip list.
 // 3. Inbox and Sent keep their button as before (same place, same look).
+// Main versus routed: a host-profile, a container and a restricted agent's tag do the same, each chat with its own agent.
 // QA_EXPECT=broken (with QA_WEB=<main's web>) proves the tag list has no button before the fix. Shots + report.json to QA_OUT.
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
@@ -17,16 +18,21 @@ const SKINS = (process.env.QA_SKINS || 'nebula,obsidian-light').split(','), EXPE
 const VW = Number(process.env.QA_W || 412), VH = Number(process.env.QA_H || 844);
 fs.mkdirSync(out, { recursive: true });
 const now = Date.now(), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms)), M = 60e3, D = 864e5;
+// Main plus one routed agent of each runtime kind (host-profile, container, restricted: wizard-agent-service
+// qa/agent-parity), each with a tag of its own: its button starts the chat with that agent and files it in that tag.
+const ROUTED = [['host-ops', 'Host ops', 'host-profile'], ['box', 'Box', 'container'], ['locked', 'Locked', 'restricted']];
 const CHANNELS = [
+  ...ROUTED.map(([id, label], i) => ({ id: 'tag-' + id, agent: id, name: label + ' notes', order: 2 + i, createdAt: iso(now - 8e8), archived: false, pinned: false })),
   { id: 'trip', agent: 'hermes', name: '✈️ Trip', order: 0, createdAt: iso(now - 8e8), archived: false, pinned: false },
   { id: 'research', agent: 'hermes', name: '🔎 Research', order: 1, createdAt: iso(now - 8e8), archived: false, pinned: false },
 ];
 const AGENTS = [
   { id: 'hermes', label: 'Wizard', harness: 'hermes', privacy: 'standard', is_default: true, status: 'running', appearance: { glyph: 'a', hue: 260 } },
-  { id: 'claude', label: 'Claude', harness: 'claude', privacy: 'standard', status: 'running', appearance: { glyph: 'c', hue: 20 } },
+  ...ROUTED.map(([id, label], i) => ({ id, label, harness: 'hermes', privacy: 'standard', status: 'running', appearance: { glyph: id[0], hue: 40 + 90 * i }, model: { model: 'qa-' + id, provider: 'fixture', allowed_models: ['qa-' + id] } })),
 ];
 const LONG = 'Compare three standing desks under 600 euros with a motor, memory presets and a wide top for two screens';
 const fresh = () => ({
+  ...Object.fromEntries(ROUTED.map(([id, label, kind], i) => ['qa-' + kind, { agent: id, channel: 'tag-' + id, title: label + ' check', at: now - (2 + i) * D, msgs: [['user', 'Check the ' + kind + ' run', 0], ['assistant', 'All fine on ' + kind + '.', 60]] }])),
   'qa-new': { title: 'Weather for the trip tomorrow', at: now - 20 * M, channel: 'trip', msgs: [['user', 'Tell me the weather in Lisbon tomorrow', 0], ['assistant', 'Sunny, 18 °C.', 30]] },
   'qa-long': { title: LONG, at: now - 25 * M, channel: 'research', msgs: [['user', 'Find me a standing desk', 0], ['assistant', 'Here are three.', 30]] },
   'qa-read': { title: 'Garden plan', at: now - 3 * D, msgs: [['user', 'Plan the garden beds', 0], ['assistant', 'Tomatoes by the wall.', 60]] },
@@ -40,8 +46,7 @@ const fresh = () => ({
 const raw = (sid, s) => ({ id: sid, title: s.title, runtime: 'direct', status: s.status || 'completed', updated_at: iso(s.at), updatedAt: iso(s.at), last_active: s.at / 1000, message_count: s.msgs.length, messageCount: s.msgs.length,
   preview: s.msgs.at(-1)?.[1] || '', latest_message: { role: s.msgs.at(-1)?.[0], content: s.msgs.at(-1)?.[1], timestamp: s.at / 1000 }, startedAt: iso(s.at - 6e5), archived: !!s.archived,
   ...(s.msgs.some(m => m[0] === 'assistant') ? { last_assistant_at: iso(s.at) } : {}), ...(s.attention ? { wizard_attention: s.attention } : {}),
-  ...(s.channel ? { channel: s.channel, tags: [s.channel] } : { tags: [] }) });
-const CLAUDE = { title: 'Claude essay', at: now - 40 * M, msgs: [['user', 'Draft an essay', 0], ['assistant', 'Here is a draft.', 60]] };
+  ...(s.channel ? { channel: s.channel, tags: [s.channel] } : { tags: [] }), ...(s.agent ? { agent: s.agent } : {}) });
 const SENT = () => ({ rows: [{ id: 'sent_' + 'c'.repeat(24), at: now - 3 * D, source: 'orb', text: 'Plan the garden beds', route: 'agent', decided_by: 'model', state: 'done', thread_id: 'qa-read', tags: [] },
   { id: 'sent_' + 'e'.repeat(24), at: now - 2 * 3600e3, source: 'orb', text: 'Book a hotel for the trip', route: 'agent', decided_by: 'model', state: 'done', thread_id: 'qa-sent', tags: ['trip'] },
   { id: 'sent_' + 'd'.repeat(24), at: now - 25 * M, source: 'orb', text: 'Find me a standing desk', route: 'agent', decided_by: 'model', state: 'done', thread_id: 'qa-long', tags: ['research'] }], next: null, check: null });
@@ -75,7 +80,7 @@ const report = { origin, web, viewport: [VW, VH], cases: [] };
           if (!['GET', 'HEAD'].includes(method)) {
             entry.writes.push({ method, path: p, body: q.postData() || '' });
             // A new chat: the box saves it, starts its run, and the tag is added to it (live-channels.js tag).
-            if (method === 'POST' && p === '/wizard/hermes/api/sessions') { const b = q.postDataJSON() || {}; (entry.created = entry.created || []).push(b.id); return r.fulfill({ json: { session: { id: b.id, model: 'fixture-model', provider: 'fixture' } } }); }
+            if (method === 'POST' && p === '/wizard/hermes/api/sessions') { const b = q.postDataJSON() || {}; (entry.created = entry.created || []).push(b.id); (entry.createdBy = entry.createdBy || []).push([b.id, u.searchParams.get('agent') || 'hermes']); return r.fulfill({ json: { session: { id: b.id, model: 'fixture-model', provider: 'fixture' } } }); }
             if (method === 'POST' && /\/v1\/runs$/.test(p)) { (entry.runs = entry.runs || []).push(q.postData() || ''); return r.fulfill({ json: { run_id: 'run-qa-' + entry.runs.length } }); }
             if (method === 'POST' && p === '/wizard/v1/phone/reply-notes') return r.fulfill({ json: { ok: true } });
             if (method === 'PUT' && p === '/wizard/v1/channels/tags') { const b = q.postDataJSON() || {}; (entry.tagged = entry.tagged || []).push(b); return r.fulfill({ json: { sessionId: b.sessionId, tags: b.add ? [b.add] : [] } }); }
@@ -109,21 +114,20 @@ const report = { origin, web, viewport: [VW, VH], cases: [] };
           if (p === '/wizard/v1/channels/read') return r.fulfill({ json: { schema: 'wizard.channel-reads/1', at: {} } });
           if (p === '/wizard/v1/channels/tags') { const t = threads[u.searchParams.get('sessionId')]; return r.fulfill({ json: { sessionId: u.searchParams.get('sessionId'), tags: t?.channel ? [t.channel] : [] } }); }
           if (p === '/wizard/v1/boomerangs') return r.fulfill({ json: { reminders: [] } });
+          const ag = u.searchParams.get('agent') || '', mine = s => (s.agent || '') === (ag === 'hermes' ? '' : ag);
           if (p === '/wizard/hermes/api/sessions' && u.searchParams.has('channel')) {
-            const id = u.searchParams.get('channel'), data = Object.entries(threads).filter(([, s]) => s.channel === id).map(([k, s]) => ({ ...raw(k, s), listVersion: 1, agent: '', createdAt: iso(s.at) }));
+            const id = u.searchParams.get('channel'), data = Object.entries(threads).filter(([, s]) => s.channel === id && mine(s)).map(([k, s]) => ({ ...raw(k, s), listVersion: 1, agent: s.agent || '', createdAt: iso(s.at) }));
             return r.fulfill({ json: { object: 'list', data, offset: 0, limit: 100, has_more: false, snapshot: 'snap', window: 'channel', channel: id, order: 'oldest', channel_total: data.length, view: 'list', list_version: 1 } });
           }
           if (p === '/wizard/hermes/api/sessions') {
-            const ag = u.searchParams.get('agent') || '';
-            if (ag && ag !== 'hermes') return r.fulfill({ json: { data: [raw('qa-claude', CLAUDE)], has_more: false } });
-            const all = Object.entries(threads).filter(([, s]) => !s.feedOnly);
+            const all = Object.entries(threads).filter(([, s]) => !s.feedOnly && mine(s));
             return r.fulfill({ json: { data: all.map(([k, s]) => raw(k, s)), has_more: false } });
           }
           const m = /^\/wizard\/hermes\/api\/sessions\/([^/]+)(\/messages)?$/.exec(p);
           if (m) {
             const sid = decodeURIComponent(m[1]);
             if (sid === 'qa-bg') return r.fulfill({ json: m[2] ? { messages: [{ role: 'user', content: 'Renew the parking permit', timestamp: now / 1000 - 3 * 3600 }, { role: 'assistant', content: 'The council site asked for a login; I stopped there.', timestamp: now / 1000 - 1800 }] } : { session: { ...raw('qa-bg', { title: 'Renew the parking permit', at: now - 30 * M, msgs: [['user', 'x', 0], ['assistant', 'y', 1]] }), hidden: true } } });
-            const s = sid === 'qa-claude' ? CLAUDE : threads[sid]; if (!s) return r.fulfill({ status: 404, json: { error: 'missing' } });
+            const s = threads[sid]; if (!s || !mine(s)) return r.fulfill({ status: 404, json: { error: 'missing' } });
             const t0 = s.at / 1000 - 600;
             return r.fulfill({ json: m[2] ? { messages: s.msgs.map(([role, content, dt]) => ({ role, content, timestamp: t0 + dt })) } : { session: raw(sid, s) } });
           }
@@ -266,6 +270,32 @@ const report = { origin, web, viewport: [VW, VH], cases: [] };
           S.back = { view: await curView(), rows: (await look()).rows.map(r => r.id) }; await shot('back-in-tag');
           assert.equal(S.back.view, '#trip', 'Back from the new chat returns to the Trip list ' + JSON.stringify(S.back));
           assert.ok(S.back.rows.includes(S.sent.created[0]), 'the new chat is in the Trip list ' + JSON.stringify(S.back));
+          // Main versus routed: each routed agent's tag (host-profile, container, restricted) has the same button, and its new
+          // chat is that agent's own chat, filed in that tag.
+          S.routed = [];
+          for (const [id, label, kind] of ROUTED) {
+            const r = { id, kind }; S.routed.push(r);
+            await view('#tag-' + id); await nap(900);
+            r.look = await look(); await shot('routed-' + kind);
+            assert.ok(r.look.fabs === 1 && Math.abs(r.look.fab.r - a.r) <= 1 && r.look.box && r.look.fab.b <= r.look.box.t - 8, kind + ': the routed tag has the button above its box ' + JSON.stringify(r.look));
+            assert.ok(r.look.rows.some(x => x.id === 'qa-' + kind), kind + ': the tag lists its agent\'s chat ' + JSON.stringify(r.look.rows));
+            const n0 = (entry.created || []).length, t0 = (entry.tagged || []).length;
+            await tapAt('.ch-list .ch-tagfab .ch-fab'); await nap(900);
+            const box = page.locator('.ch-thread .ch-compose textarea').filter({ visible: true }).first();
+            r.blank = await box.inputValue();
+            await box.click(); await box.fill('Check the ' + kind + ' notes'); await nap(200);
+            await page.locator('.ch-thread .ch-compose [data-chsend], .ch-thread .ch-compose button[type="submit"]').filter({ visible: true }).first().click();
+            for (let i = 0; i < 30 && (entry.tagged || []).length === t0; i++) await nap(300);
+            await nap(700);
+            r.created = (entry.createdBy || []).slice(n0); r.tagged = (entry.tagged || []).slice(t0);
+            assert.equal(r.blank, '', kind + ': a blank new chat');
+            assert.deepEqual(r.created.map(c => c[1]), [id], kind + ': the chat is saved with the tag\'s own agent ' + JSON.stringify(r));
+            assert.deepEqual(r.tagged.map(t => [t.sessionId, t.add, t.agent]), [[r.created[0][0], 'tag-' + id, id]], kind + ': that agent\'s chat carries the tag ' + JSON.stringify(r));
+            await tapAt('.ch-thread [data-chback]'); await nap(1200);
+            r.back = { view: await curView(), rows: (await look()).rows.map(x => x.id) };
+            assert.equal(r.back.view, '#tag-' + id, kind + ': Back returns to the tag ' + JSON.stringify(r.back));
+            assert.ok(r.back.rows.includes(r.created[0][0]), kind + ': the new chat is in the tag ' + JSON.stringify(r.back));
+          }
           // 3. Inbox keeps its button.
           await view('inbox'); await nap(700);
           S.inbox2 = await look();
