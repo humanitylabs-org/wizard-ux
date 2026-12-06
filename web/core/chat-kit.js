@@ -534,7 +534,7 @@
   /* Notification pictures (wizard-ux issue 2492): a job's or app's notification body may end a picture with a
    * `MEDIA:/abs/path.png` line, like an agent reply does. Chat replies get that line turned into an attachment by the
    * Agent Service; a notification body never goes through it, so here each such line becomes a thumbnail served by the
-   * Notifications app (`/notifications/media/<absolute path>`, allowlisted and image-only there) that opens in the
+   * Notifications app's media route (the absolute path after it; allowlisted and image-only there) that opens in the
    * picture viewer below. A non-image line, or a picture that does not load, reads "Picture unavailable". */
   const NOTE_MEDIA = /^[ \t]*MEDIA:[ \t]*(\S[^\n]*?)[ \t]*$/;
   const NOTE_PIC = /^\/[^\n\0]{1,1000}\.(?:png|jpe?g|gif|webp)$/i;
