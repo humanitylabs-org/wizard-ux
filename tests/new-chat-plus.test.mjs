@@ -39,3 +39,20 @@ test('no document: the switch reads as off', () => {
   vm.runInContext(`${between(paint, '    const plusOn = ', '\n')}\n${between(paint, '    const penFab = ', '\n')}\nthis.out = penFab(BTN);`, ctx);
   assert.match(ctx.out, /ch-fab-pen/);
 });
+
+// Agent parity: the main agent's list and routed agents' lists (host-profile, container, restricted) draw their New chat
+// button through the same real line (with "New chat with <agent>"), so the switch acts the same on every kind.
+test('agent parity: main, host-profile, container and restricted lists all get the plain plus with the switch on, and the bubble off', () => {
+  const AGENTS = { '': 'Wizard', 'hp-ops': 'Ops (host profile)', 'box-dev': 'Dev box (container)', 'locked-1': 'Locked (restricted)' };
+  const esc = v => String(v ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  for (const [AGID, name] of Object.entries(AGENTS)) for (const on of [false, true]) {
+    const ctx = { document: { documentElement: { dataset: { tweaks: on ? 'wizard/new-chat-plus' : '' } } }, feed: null, AGID, esc, agentName: () => name };
+    vm.createContext(ctx);
+    vm.runInContext(`${between(paint, '    const fab = feed ? ', '\n')}\n${between(paint, '    const plusOn = ', '\n')}\n${between(paint, '    const penFab = ', '\n')}\nthis.out = penFab(fab);`, ctx);
+    const kind = AGID || 'main';
+    assert.match(ctx.out, AGID ? new RegExp(`aria-label="New chat with ${esc(name).replace(/[()]/g, '\\$&')}"`) : /aria-label="New chat"/, `${kind}: label unchanged`);
+    assert.match(ctx.out, /class="ch-fab" data-chnew data-chfab/, `${kind}: same button and tap hooks`);
+    if (on) { assert.match(ctx.out, /<path d="M12 5v14M5 12h14"\/>/, `${kind}: plain plus`); assert.doesNotMatch(ctx.out, /ch-fab-bub|ch-fab-pen/, `${kind}: no bubble or pen`); }
+    else { assert.match(ctx.out, /ch-fab-pen/, `${kind}: switch off keeps the bubble with a pen`); assert.doesNotMatch(ctx.out, /M12 5v14M5 12h14/, `${kind}: off, no plus`); }
+  }
+});
