@@ -280,6 +280,13 @@
   }
   function typing() {
     const a = focused();
+    // A sandboxed app frame (browser boundary) can't be read from here: its own report (WizBrowserBoundary.fieldState,
+    // the same one the orb's dictation reads) says whether a text field has focus there, and a focused field may hold
+    // typed words, so it counts as typing (wizard-ux#2496: a reload on coming back emptied a sandboxed app's box).
+    if (a?.tagName === 'IFRAME') {
+      try { const B = window.WizBrowserBoundary; if (B?.enabled === true && B.owns?.(a)) return !!B.fieldState?.(a)?.focused; } catch (_) { return true; }
+      return false;
+    }
     if (!a || !(a.isContentEditable || /^(INPUT|TEXTAREA)$/.test(a.tagName || ''))) return false;
     return !!String((a.isContentEditable ? a.textContent : a.value) || '').trim();
   }

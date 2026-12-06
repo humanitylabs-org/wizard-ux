@@ -10,7 +10,8 @@
 //      seconds, and its orb then turns blue over a focused field;
 //   2. the same through the installed web PWA's install page (the one-app page in its frame);
 //   3. the same with text typed in the app's field: the window stays as it is (nothing typed is lost);
-//   4. the same while the app holds back updates for unsaved work (WizardApp.update.hold): it stays; once released and
+//   4. with the browser boundary on (the app frame sandboxed): the same update, and the same typed-text guard;
+//   5. the same while the app holds back updates for unsaved work (WizardApp.update.hold): it stays; once released and
 //      the window is hidden, it loads the new build.
 // QA_EXPECT=broken (QA_WEB_FROM=<a parent build's web dir>) asserts the parent keeps the old page (the reported bug).
 // The browser here never really hides a page, so the test drives document.hidden itself, as Android does when the
@@ -43,16 +44,16 @@ const setHidden = async (q, hidden) => q.evaluate(h => {
   if (!h) { const res = w => { w.dispatchEvent(new Event('wos-native-resume')); for (let i = 0; i < w.frames.length; i++) { try { res(w.frames[i]); } catch (_) {} } }; res(window); }
 }, hidden);
 
-async function run(b, { pwa = false, typed = '', held = false }) {
-  const tag = `${pwa ? 'pwa' : 'android'}${typed ? '-typed' : ''}${held ? '-held' : ''}`;
+async function run(b, { pwa = false, typed = '', held = false, boundary = false }) {
+  const tag = `${pwa ? 'pwa' : 'android'}${boundary ? '-boundary' : ''}${typed ? '-typed' : ''}${held ? '-held' : ''}`;
   point(A);
   const e = { writes: [], routes: [], created: [], runs: [], rows: BASE.slice(), routed: {} };
-  const ctx = await context(b, { skin: 'nebula', entry: e });
+  const ctx = await context(b, { skin: 'nebula', entry: e, boundary });
   await ctx.addInitScript(VIS);
   await ctx.route(`${ORIGIN}${PREFIX}install/**`, r => r.fulfill({ status: 200, contentType: 'text/html', body: INSTALL.replace(/\{\{APP_ID\}\}/g, SEARCH.id).replace(/\{\{APP_NAME\}\}/g, SEARCH.name)
     .replace(/\{\{APP_BASE\}\}/g, `${PREFIX}install/${SEARCH.id}/`).replace(/\{\{APP_ICON\}\}/g, `${PREFIX}icon.png`) }));
   const q = await ctx.newPage(), errs = [];
-  q.on('pageerror', x => errs.push(String(x)));
+  q.on('pageerror', x => { if (!(boundary && /Failed to read the 'serviceWorker' property/.test(String(x)))) errs.push(String(x)); });
   await q.setViewportSize({ width: 412, height: 892 });
   await q.goto(pwa ? `${ORIGIN}${PREFIX}install/${SEARCH.id}/?launch=1` : `${ORIGIN}${PREFIX}index.html?app-session=${SEARCH.id}`, { waitUntil: 'commit' });
   const host = async () => {
@@ -69,7 +70,8 @@ async function run(b, { pwa = false, typed = '', held = false }) {
   await nap(3500);
   await h.evaluate(() => { window.__qaBuildA = 1; localStorage.setItem('wos.app-chats.tip.v1', '1'); });
   const app = () => q.frames().find(f => { try { return new URL(f.url()).pathname.startsWith(SEARCH.url); } catch (_) { return false; } });
-  if (typed) { await app().locator('#q').tap(); await app().locator('#q').fill(typed); }
+  if (boundary) assert.equal(await h.evaluate(() => document.querySelector('#singleApp > iframe').hasAttribute('sandbox')), true, `${tag}: the app frame is sandboxed`);
+  if (typed) { await app().locator('#q').tap(); await app().locator('#q').fill(typed); await nap(500); }
   // The app holds back updates for unsaved work (WizardApp.update.hold): the window must keep it.
   if (held) { await app().evaluate(() => { window.__qaHold = window.WizardApp.update.hold('Unsaved made-up note'); }); await nap(300); }
   // The box moves to build B while the window is open; the window goes to the background and comes back.
@@ -114,7 +116,11 @@ async function run(b, { pwa = false, typed = '', held = false }) {
   try {
     await run(b, {});
     await run(b, { pwa: true });
-    if (!broken) { await run(b, { typed: 'half a sentence' }); await run(b, { held: true }); }
+    if (!broken) {
+      await run(b, { typed: 'half a sentence' }); await run(b, { held: true });
+      // The browser boundary on (sandboxed app frames, unreadable from the window): same update, same guard.
+      await run(b, { boundary: true }); await run(b, { boundary: true, typed: 'half a thought' });
+    }
     console.log(broken ? 'ok: the parent build keeps an open app window on its old page (wizard-ux#2496)' : 'ok: an open app window loads a new Wizard when it comes back to the front (wizard-ux#2496)');
   } finally { await b.close(); fs.rmSync(root, { recursive: true, force: true }); }
 })().catch(e => { console.error(e); process.exit(1); });
