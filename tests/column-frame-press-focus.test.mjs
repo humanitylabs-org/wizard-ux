@@ -1,0 +1,45 @@
+// A press inside an app in a Chats + Messenger column must not take the keyboard out of that app (wizard-messenger
+// issue 645): the shell's focus call from desktop-frames.js passes { scroll: false }, and twinFocus used to ignore it,
+// moving focus to the column's <section>, which blurred the frame and closed the app's open Attach menu before the
+// click landed. Browser proof (1600x950, dials pinned both, both picks): tests/qa-column-frame-menu.cjs.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+
+const src = fs.readFileSync(new URL('../web/desktop/desktop-twin.js', import.meta.url), 'utf8');
+
+function load() {
+  const ctx = { MutationObserver: class { observe() {} }, window: {}, document: { documentElement: { dataset: { pinned: 'both' } } }, localStorage: { getItem: () => null } };
+  ctx.globalThis = ctx; vm.createContext(ctx); vm.runInContext(src, ctx);
+  const twin = { left: 'w-chats', right: 'w-msg', open: { left: true, right: true }, fold: { left: false, right: false } };
+  const calls = { focusInside: [], render: 0 };
+  const noop = () => {};
+  const t = ctx.window.WizCore.desktopParts.twin({ $$: () => [], APP: {}, APPS: [], appOf: noop, CHATS: {}, desktopVars: { W: {} }, esc: String, ico: () => '', mountWin: noop, render: () => { calls.render++; }, save: noop, stage: { addEventListener: noop }, toast: noop, twin, twinOn: () => true, twinSides: () => ['left', 'right'], uid: () => 'x', winTitle: () => '' });
+  t.bindLate({ focusInside: id => calls.focusInside.push(id), framePage: noop, openApp: noop, syncChatsPane: noop });
+  return { t, twin, calls };
+}
+
+test('a press inside a column app (scroll: false) leaves the keyboard in the app', () => {
+  const { t, calls } = load();
+  assert.equal(t.twinFocus('w-msg', { scroll: false }), true, 'still the column window');
+  assert.deepEqual(calls.focusInside, [], 'focus is not moved to the column, so the frame keeps it');
+});
+
+test('focusing a column on purpose still moves the keyboard into it', () => {
+  const { t, calls } = load();
+  assert.equal(t.twinFocus('w-msg'), true);
+  assert.deepEqual(calls.focusInside, ['w-msg']);
+});
+
+test('a folded column still unfolds on a press without stealing focus', () => {
+  const { t, twin, calls } = load();
+  twin.fold.right = true;
+  t.twinFocus('w-msg', { scroll: false });
+  assert.equal(twin.fold.right, false); assert.equal(calls.render, 1); assert.deepEqual(calls.focusInside, []);
+});
+
+test('focusWin hands its scroll option on to the column', () => {
+  const resize = fs.readFileSync(new URL('../web/desktop/desktop-resize.js', import.meta.url), 'utf8');
+  assert.match(resize, /if \(twinFocus\(id, \{ scroll \}\)\) return;/);
+});
