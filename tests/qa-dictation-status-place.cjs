@@ -86,8 +86,8 @@ const look = page => page.evaluate(() => {
 const hit = (a, b) => a.l < b.r - 0.5 && b.l < a.r - 0.5 && a.t < b.b - 0.5 && b.t < a.b - 0.5;
 
 async function openMessenger(page) {
-  await page.waitForFunction(() => [...document.querySelectorAll('.sec-tile')].some(b => /Messenger/.test(b.textContent)));
-  await page.locator('.sec-tile', { hasText: 'Messenger' }).first().tap();
+  await page.waitForFunction(() => [...document.querySelectorAll('.sec-tile')].some(b => /Messages/.test(b.textContent)));
+  await page.locator('.sec-tile', { hasText: 'Messages' }).first().tap();
   await page.waitForFunction(() => document.querySelector('#track .win iframe.appframe')?.contentDocument?.getElementById('ta'), null, { timeout: 10000 });
   await nap(600);
 }

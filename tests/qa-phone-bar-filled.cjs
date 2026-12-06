@@ -1,15 +1,14 @@
 'use strict';
-// Filled phone bar (wizard-ux issue 2484, switch wizard/phone-bar-filled, off by default), in a real browser on a
-// disposable synthetic box (every write is refused or answered by the fixture). A phone (393 x 852 by default) with 14
-// chats, 3 waiting on the main agent, Messenger installed (the third slot's default), the AI chats list in front.
-// Measured with the switch on, then flipped off live in the same page:
-// 1. the bar is 76 px tall (66 off), the safe area added below it (QA_IOS=1: an iPhone in James's skins, 88 px, 78 off);
+// Filled phone bar (wizard-ux issue 2484, on for everyone since 6 Dec 2026), in a real browser on a disposable
+// synthetic box (every write is refused or answered by the fixture). A phone (393 x 852 by default) with 14 chats, 3
+// waiting on the main agent, Messenger installed (the third slot's default), the AI chats list in front. Measured:
+// 1. the bar is 76 px tall, the safe area added below it (QA_IOS=1: an iPhone in James's skins, 88 px);
 // 2. the four icons are filled (no outline), one colour: resting #8F8CA3, the selected one #C4B5FD, the only lit one;
 // 3. the labels read Home, Agents, Messages, Apps, none cut; the selected one is the only white label;
 // 4. the badge sits at the Agents bubble's top right, a two-digit count touches neither the orb nor the label, 0 hides it;
-// 5. the pill bar and the + float 10 px higher than off, nothing overlaps the bar, keyboard open and closed;
+// 5. the pill bar and the + float above the bar, nothing overlaps it, keyboard open and closed;
 // 6. a pinned app in the third slot keeps its own icon and name (QA_PIN=1);
-// 7. switch off: today's bar (66 px, Chats, Messenger, outline icons).
+// 7. the orb shows a plain white mic instead of the app mark.
 // Usage: QA_PLAYWRIGHT=<module> [QA_W=393] [QA_H=852] [QA_SKIN=nebula] [QA_PIN=1] [QA_SAFE=34] [QA_IOS=1] [QA_COUNT=3]
 //        [QA_WEB=<web dir>] [QA_OUT=dir] node tests/qa-phone-bar-filled.cjs
 const assert = require('node:assert/strict');
@@ -19,9 +18,8 @@ const fs = require('node:fs'), path = require('node:path');
 const repo = path.resolve(__dirname, '..'), origin = 'https://phone-bar-filled-2484.test', prefix = '/wizard-os-home/';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'phone-bar-filled-evidence');
 const SKIN = process.env.QA_SKIN || 'nebula', PIN = process.env.QA_PIN === '1', SAFE = +(process.env.QA_SAFE || 0);
-const IOS = process.env.QA_IOS === '1', BAR = IOS ? 88 : 76, BAR_OFF = IOS ? 78 : 66;
+const IOS = process.env.QA_IOS === '1', BAR = IOS ? 88 : 76;
 const W = +(process.env.QA_W || 393), H = +(process.env.QA_H || 852), COUNT = +(process.env.QA_COUNT ?? 3);
-const ID = 'wizard/phone-bar-filled';
 fs.mkdirSync(out, { recursive: true });
 const nap = ms => new Promise(r => setTimeout(r, ms));
 const tag = `${SKIN}-${W}${PIN ? '-pin' : ''}${SAFE ? '-safe' : ''}${IOS ? '-ios' : ''}-n${COUNT}`;
@@ -37,13 +35,12 @@ const sessions = Array.from({ length: 14 }, (_, i) => ({ id: 'qa-s' + i, title: 
   let page;
   try {
     await context.routeWebSocket('**/*', w => w.close());
-    await context.addInitScript(({ id, skin, apps, pin }) => {
+    await context.addInitScript(({ skin, apps, pin }) => {
       if (window !== top) return;
       if (sessionStorage.getItem('qaBoot')) return; sessionStorage.setItem('qaBoot', '1');
       for (const [k, v] of Object.entries({ 'wos.shell': 'phone', 'wux.shell': 'phone', 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.tour.done': '1', 'wos.welcome.v1': 'done', 'wos.voiceTipSeen': 'true', 'wos.skin': skin,
-        'wux.apps.v1': JSON.stringify(apps.map(([id, name]) => ({ id, name, url: `/${id}/`, source: 'apps.json', kind: 'wizard' }))), 'wos.phone.slot.v1': pin ? 'wizard-calendar' : '',
-        'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix: { [id]: true } }) })) localStorage.setItem(k, v);
-    }, { id: ID, skin: SKIN, apps: APPS, pin: PIN });
+        'wux.apps.v1': JSON.stringify(apps.map(([id, name]) => ({ id, name, url: `/${id}/`, source: 'apps.json', kind: 'wizard' }))), 'wos.phone.slot.v1': pin ? 'wizard-calendar' : '' })) localStorage.setItem(k, v);
+    }, { skin: SKIN, apps: APPS, pin: PIN });
     await context.route('**/*', async r => {
       const q = r.request(), u = new URL(q.url()), method = q.method(), p = u.pathname;
       if (u.origin !== origin) { entry.refused.push({ method, url: q.url(), reason: 'external' }); return r.abort(); }
@@ -86,7 +83,6 @@ const sessions = Array.from({ length: 14 }, (_, i) => ({ id: 'qa-s' + i, title: 
     // the main agent's waiting count, as the box's counts would give it (wizard:app-counts repaints the bar)
     const setCount = n => page.evaluate(n => { const A = window.WizCore.apps('mobile').APP; window.WizCore.workspaceNav.setCount((A.wizard || { id: 'wizard' }).id, n); }, n);
     await setCount(COUNT); await nap(600);
-    const isOn = () => page.evaluate(id => (document.documentElement.dataset.tweaks || '').split(' ').includes(id), ID);
     const shot = async name => {
       await page.evaluate(() => document.fonts.ready); await nap(400);
       await page.screenshot({ path: path.join(out, `${tag}-${name}.png`) });
@@ -121,7 +117,7 @@ const sessions = Array.from({ length: 14 }, (_, i) => ({ id: 'qa-s' + i, title: 
     const near = (a, b, d = .6) => Math.abs(a - b) <= d;
     const checkOn = (b, where, here) => {
       const top = b.dock.t;
-      // 1. 76 px over the safe area, which sits below it
+      // 1. 76/88 px over the safe area, which sits below it
       assert.ok(near(b.dock.h, BAR + b.safe, .2), `${where} 1. the bar is ${BAR} px + the safe area ${b.dock.h} (safe ${b.safe})`);
       assert.ok(near(b.dock.b, b.vh, .2), `${where} 1. the bar ends at the screen's bottom`);
       // 3. labels
@@ -161,53 +157,30 @@ const sessions = Array.from({ length: 14 }, (_, i) => ({ id: 'qa-s' + i, title: 
         assert.ok(a.badge.b <= a.name.t, `${where} 4. the badge clear of the label`);
         assert.match(a.badge.ring, /0px 0px 0px 1.5px/, `${where} 4. the badge keeps its dark ring`);
       }
-      // 7. the orb's white mic
+      // 7. the orb's white mic is checked separately by orbMark()
     };
-    assert.equal(await isOn(), true, 'the switch is on');
     await setCount(COUNT); await nap(300);
     const on = report.steps.on = await bar(); await shot('on');
-    checkOn(on, 'on', 'chats');
+    checkOn(on, 'the bar', 'chats');
     const mic = report.mic = await orbMark();
     assert.ok(mic && mic.shown && mic.mask && mic.bg === 'rgb(255, 255, 255)' && mic.kids === 0, '7. a white mic in the orb, no app mark ' + JSON.stringify(mic));
     // the others selected in turn (a tap on each; the slot and Apps open their menu or app)
     for (const sec of ['home', 'apps', 'slot']) {
       await page.locator(`#dock .sec-tile[data-sec="${sec}"]`).click(); await nap(1100);
       await page.keyboard.press('Escape').catch(() => {}); await setCount(COUNT); await nap(300);
-      const st = report.steps['on-' + sec] = await bar();
+      const st = report.steps[sec] = await bar();
       const here = st.tiles.find(t => t.on)?.sec;
       if (sec === 'home') assert.equal(here, 'home', 'Home is the selected place after a tap');
-      if (here) checkOn(st, 'on, ' + sec + ' tapped', here);
+      if (here) checkOn(st, sec + ' tapped', here);
     }
     await page.locator('#dock .sec-tile[data-sec="chats"]').click(); await nap(1200);
-    // 2 (pill bar and +): 10 px higher than off, the same gaps, nothing over the bar; keyboard open (the page shrinks)
+    // 2 (pill bar and +): above the bar with its gaps kept, nothing over the bar; keyboard open (the page shrinks)
     const riders = b => ({ pill: b.pills[0], fab: b.fab[0], top: b.dock.t });
-    const ron = report.riders = { on: riders(await bar()) };
+    report.riders = riders(await bar());
     await page.setViewportSize({ width: W, height: H - 330 }); await nap(900);
     const kb = report.steps.keyboard = await bar(); await shot('keyboard');
-    report.riders.keyboard = riders(kb);
+    report.ridersKeyboard = riders(kb);
     for (const x of [...kb.pills, ...kb.fab]) assert.ok(x.b <= kb.dock.t + .5, 'keyboard open: nothing over the bar ' + JSON.stringify({ x, dock: kb.dock }));
-    await page.setViewportSize({ width: W, height: H }); await nap(900);
-    await page.evaluate(id => window.WosExperience.toggle(id), ID); await nap(1400);
-    assert.equal(await isOn(), false, 'flipped off live');
-    const off = report.steps.off = await bar(); await shot('off');
-    report.riders.off = riders(off);
-    assert.ok(near(off.dock.h, BAR_OFF + off.safe, .2), `off: today's ${BAR_OFF} px bar`);
-    assert.deepEqual(off.tiles.map(t => t.label), ['Home', 'Chats', PIN ? 'Calendar' : 'Messenger', 'Apps'], 'off: today\'s names');
-    assert.ok(off.tiles.every(t => !t.shapes.some(x => /url\(/.test(x.fill))), 'off: no filled shapes');
-    const mOff = report.micOff = await orbMark();
-    assert.ok(!mOff || mOff.after === 'none' || mOff.after === 'normal', 'off: no mic in the orb ' + JSON.stringify(mOff));
-    for (const k of ['pill', 'fab']) {
-      const a = ron.on[k], z = report.riders.off[k];
-      assert.ok(a && z, `2. the ${k} is there on and off`);
-      assert.ok(near(z.b - a.b, 10, .6), `2. the ${k} sits 10 px higher: ${z.b} -> ${a.b}`);
-      assert.ok(near(ron.on.top - a.b, z.b < 1e9 ? report.riders.off.top - z.b : 0, .6), `2. the ${k} keeps its gap to the bar`);
-      assert.ok(a.b <= ron.on.top + .5, `2. the ${k} is above the bar`);
-    }
-    report.compare = { dock: `${off.dock.h} -> ${on.dock.h}`, orbTop: `${off.orb.t} -> ${on.orb.t}`, iconTop: on.tiles.map((t, i) => `${t.label} ${off.tiles[i].icon.t} -> ${t.svg && t.svg.t}`), baseline: `${off.tiles[0].base} -> ${on.tiles[0].base}` };
-    await page.evaluate(id => window.WosExperience.toggle(id), ID); await nap(1400);
-    assert.equal(await isOn(), true, 'flipped back on live');
-    await setCount(COUNT); await nap(300);
-    checkOn(await bar(), 'on again', 'chats');
     assert.deepEqual(entry.errors, [], 'no page errors');
     report.ok = true;
   } catch (e) { report.ok = false; report.error = String(e.stack || e); }

@@ -1970,6 +1970,7 @@
     "live-work.js",
     "live.js",
     "manifest.webmanifest",
-    "outbox.js"
+    "outbox.js",
+    "phone-bar-filled-extras.css"
   ]
 }
