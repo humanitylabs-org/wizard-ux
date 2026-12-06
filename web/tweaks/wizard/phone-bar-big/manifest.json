@@ -8,7 +8,6 @@
     "layout"
   ],
   "area": "phone",
-  "choice": "phone-bar-look",
   "shells": [
     "phone"
   ],
@@ -16,5 +15,5 @@
     "humanitylabs-org/wizard-os#1223"
   ],
   "filed_by": "Miguel",
-  "description": "On the phone, the icons and names in the bottom bar (Home, Chats, the app in the slot, Apps) grow to fill the bar instead of sitting small in empty space: about 36 px icons and 13 px names on a usual phone, a little smaller on a narrow one. A long app name wraps onto a second line instead of being cut. The bar keeps its height and the orb stays where it is."
+  "description": "On the phone, the icons and names in the bottom bar (Home, Agents, the app in the slot, Apps) grow to fill the bar instead of sitting small in empty space: about 36 px icons and 13 px names on a usual phone, a little smaller on a narrow one. A long app name wraps onto a second line instead of being cut. The bar keeps its height and the orb stays where it is."
 }

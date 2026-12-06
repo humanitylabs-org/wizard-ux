@@ -161,7 +161,7 @@ const report = { origin, web, messenger: msgRoot, switch: SWITCH, steps: {} };
     await page.frameLocator('.desk iframe').first().locator('.u-person', { hasText: 'Ana Silva' }).first().waitFor({ timeout: 20000 }); await nap(1500);
     const H = report.steps.humans = await front(), BH = report.steps.barHumans = await bar(); await shot('2-humans');
     if (!SWITCH) {
-      assert.deepEqual(BA.tiles.map(t => t.label), ['Home', 'Chats', 'Messenger', 'Apps'], 'off: today\'s bar ' + JSON.stringify(BA.tiles));
+      assert.deepEqual(BA.tiles.map(t => t.label), ['Home', 'Agents', 'Messages', 'Apps'], 'off: today\'s bar ' + JSON.stringify(BA.tiles));
       assert.ok(A.wbar && A.x && H.wbar && H.x, 'off: both windows keep their title bar and X ' + JSON.stringify({ A: A.wbar, H: H.wbar }));
       assert.ok(H.titles.includes('Human chats') || !H.attrs.humanChats, 'off: Messenger as today ' + JSON.stringify(H));
       assert.ok(!H.attrs.phoneBar, 'off: Messenger sees no phone bar');
@@ -268,7 +268,7 @@ const report = { origin, web, messenger: msgRoot, switch: SWITCH, steps: {} };
       if (!ALSO.length) assert.ok(!AO.row, 'flipped off live: AI chats drops the fitted row without a tap ' + JSON.stringify(AO.row));
       else assert.ok(AO.wbar, 'flipped off live with ' + ALSO + ': the window bar is back ' + JSON.stringify(AO.wbar));
       await tap('slot'); const HO = report.steps.offHumans = await front(), BO = await bar();
-      assert.deepEqual(BO.tiles.map(t => t.label), ['Home', 'Chats', 'Messenger', 'Apps'], 'flipped off: today\'s bar');
+      assert.deepEqual(BO.tiles.map(t => t.label), ['Home', 'Agents', 'Messages', 'Apps'], 'flipped off: today\'s bar');
       if (!ALSO.length) assert.ok(AO.wbar && AO.x && HO.wbar && HO.x && !HO.attrs.phoneBar, 'flipped off: window bars and X back, Messenger as today ' + JSON.stringify({ AO: AO.wbar, HO: HO.wbar, attrs: HO.attrs }));
       else assert.ok(AO.wbar && HO.wbar && !HO.attrs.phoneBar, 'flipped off with ' + ALSO + ': window bars back, Messenger leaves the phone bar mode ' + JSON.stringify({ AO: AO.wbar, HO: HO.wbar, attrs: HO.attrs }));
     }

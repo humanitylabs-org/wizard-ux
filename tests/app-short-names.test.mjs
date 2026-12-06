@@ -48,24 +48,24 @@ test('the app list keeps a valid short name and drops a malformed one, never the
   }
 });
 
-test('switch on: the bar says Tracker, its spoken name stays WizardOS Tracker; no short name keeps the name', () => {
-  const { APP, PB } = page(APPS, `wizard/phone-bar-big ${SW}`);
+test('short names: the bar says Tracker, its spoken name stays WizardOS Tracker; no short name keeps the name', () => {
+  const { APP, PB } = page(APPS, SW);
   const CHATS_APP = { id: 'wizard', name: 'Chats' };
   const { left, right } = PB.html(PB.tiles({ CHATS_APP, slotApp: APP['wizardos-tracker'], isPinned: true, appsApp: APP['youtube-music'] }), {});
-  assert.deepEqual(words(left + right), ['Home', 'Chats', 'Tracker', 'YouTube Music Library']);
+  assert.deepEqual(words(left + right), ['Home', 'Agents', 'Tracker', 'YouTube Music Library']);
   assert.match(right, /data-sec="slot" aria-label="WizardOS Tracker"/);
-  // Messenger, Home and Chats as they were
+  // Messenger not pinned: the slot is still Messages; Home and Agents as they were
   const m = PB.html(PB.tiles({ CHATS_APP, slotApp: APP.messenger, appsApp: APP['wizardos-tracker'] }), {});
-  assert.deepEqual(words(m.left + m.right), ['Home', 'Chats', 'Messenger', 'Tracker']);
+  assert.deepEqual(words(m.left + m.right), ['Home', 'Agents', 'Messages', 'Tracker']);
   assert.match(m.right, /data-sec="apps" aria-label="WizardOS Tracker"/);
 });
 
-test('switch off: the bar is today\'s, markup for markup', () => {
-  const on = page(APPS, SW), off = page(APPS, 'wizard/phone-bar-big');
+test('switch off: the short name goes, the filled bar stays, markup for markup', () => {
+  const on = page(APPS, SW), off = page(APPS, '');
   const CHATS_APP = { id: 'wizard', name: 'Chats' };
   const draw = p => JSON.parse(JSON.stringify(p.PB.html(p.PB.tiles({ CHATS_APP, slotApp: p.APP['wizardos-tracker'], isPinned: true, appsApp: p.APP.notes || p.APP.messenger }), { here: 'slot' })));
   const o = draw(off);
-  assert.deepEqual(words(o.left + o.right), ['Home', 'Chats', 'WizardOS Tracker', 'Messenger']);
+  assert.deepEqual(words(o.left + o.right), ['Home', 'Agents', 'WizardOS Tracker', 'Messenger']);
   // today's markup: the same tiles with the full name, whatever short names the apps declare
   const plain = page(APPS.map(({ short_name, ...a }) => a), SW);
   assert.deepEqual(draw(plain), o);
