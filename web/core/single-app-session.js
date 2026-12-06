@@ -305,13 +305,23 @@
     try {
       row = await d.session.stop();
       if (!row?.blob?.size || d.acc < 450) { toast('◌', 'No speech detected · nothing inserted'); if (row?.id) await cap.ack(DICT_OWNER, row.id).catch(() => {}); return; }
-      const text = String((await cfg.transcribe(row.blob, { prompt: cfg.voicePrompt?.() || '', language: 'en' }))?.text || '').trim();
+      // Bounded like the main orb's dictation (WosOutbox.TRANSCRIBE_TIMEOUT_MS): a transcriber that never answers
+      // ends in the catch below (recording kept), never in a busy orb.
+      const abort = new AbortController(); let timer = 0;
+      const heard = await Promise.race([cfg.transcribe(row.blob, { prompt: cfg.voicePrompt?.() || '', language: 'en', signal: abort.signal }),
+        new Promise((_, no) => { timer = setTimeout(() => { abort.abort(); no(new Error('Transcription timed out')); }, window.WosOutbox?.TRANSCRIBE_TIMEOUT_MS || 195000); })])
+        .finally(() => clearTimeout(timer));
+      const text = String(heard?.text || '').trim();
+      let keep = true;
       if (!text) toast('◌', 'No speech detected · nothing inserted');
       else if (!(await fields.insert(d.seal, text))) {
+        // The field went while it transcribed: the words are copied, and recording and words are kept on this device
+        // (the main orb's Cancelled list), so nothing is lost when the clipboard refuses.
         let copied = false; try { await navigator.clipboard.writeText(text); copied = true; } catch (_) {}
-        toast('⧉', copied ? 'The text field closed · your words are copied' : text);
+        try { keep = !!(await window.WosCancelled?.retainWeb?.(row.blob, d.acc, text)); } catch (_) { keep = false; }
+        toast('⧉', copied ? 'The text field closed · your words are copied' : keep ? 'The text field closed · your words are kept' : text);
       }
-      await cap.ack(DICT_OWNER, row.id).catch(() => {});
+      if (keep) await cap.ack(DICT_OWNER, row.id).catch(() => {});
     } catch (e) {
       // Transcription failed: the recording is kept on this device (the main orb's Cancelled list), never sent.
       let kept = false; try { kept = !!row?.blob && !!(await window.WosCancelled?.retainWeb?.(row.blob, d.acc)); } catch (_) {}
