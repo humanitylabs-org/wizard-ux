@@ -90,7 +90,7 @@
   const sourceOfNote = it => { const k = sysKind(it); return k && !needsYou(it) ? 'system:' + k.kind : 'notifications'; };
   const badgedSystem = () => LV.notes.filter(i => unreadNote(i) && sysOf(sourceOfNote(i)) && route(sourceOfNote(i)) === 'badge');
   const recentSystem = () => LV.notes.filter(i => sysKind(i)).sort((a, b) => b.time - a.time).slice(0, 8)
-    .map(i => ({ title: i.title || sysKind(i).name, text: String(i.message || '').slice(0, 160), time: i.time, fresh: unreadNote(i), needs: needsYou(i) }));
+    .map(i => ({ title: i.title || sysKind(i).name, text: String(i.message || '').replace(/^[ \t]*MEDIA:[^\n]*$/gm, '').trim().slice(0, 160), time: i.time, fresh: unreadNote(i), needs: needsYou(i) }));
   /* The box copy: read every 30 s at most (and at once after a pick); a pick made while Notifications is down is kept
    * pending and sent on the next sync. GET/POST /notifications/api/routes only. */
   const ROUTES_URL = '/notifications/api/routes';

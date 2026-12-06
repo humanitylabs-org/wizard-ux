@@ -513,7 +513,7 @@ window.WizCore.chatsParts.inboxrows = function ({ actMark, actNeeds, actUnread, 
    * the folded count work as before. A snoozed (read) alert is a read row, still with the bell. */
   const IB_BELL = '<span class="ch-al-mk" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0"/></svg></span>';
   // (the alert's title as Chats' own alert rows read it: core/chats-notes.js noteTitle)
-  const ibNoteTitle = it => notePlain(it.title) || notePlain(String(it.message || '').split('\n').find(l => l.trim())) || 'Notification';
+  const ibNoteTitle = it => notePlain(it.title) || notePlain(String(it.message || '').split('\n').find(l => notePlain(l))) || 'Notification';
   function ibNoteRow(it) {
     const later = !!it.read, n = it.group ? it.items.length : 0, from = noteSrcName(it);
     // Alerts as equal cards (wizard-ux issue 2214, switch wizard/alert-cards): a group reads "5 alerts from Oscar".

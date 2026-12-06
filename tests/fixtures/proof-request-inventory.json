@@ -662,6 +662,12 @@
       "kind": "write-or-stream",
       "note": "Not reached by qa-instant-ui-taps, qa-offline-popup or qa-search-archive-routed (panel, write, stream or other app is not opened). Refused and collected, never answered, if a flow reaches it."
     },
+    "/notifications/media": {
+      "status": "not-exercised",
+      "source": "web/core/chat-kit.js",
+      "kind": "read",
+      "note": "A notification picture (a MEDIA: line in its body, wizard-ux issue 2492). None of the proof flows open a notification with a picture; tests/qa-notification-media.cjs covers it with its own synthetic route. Refused and collected if a flow reaches it."
+    },
     "/notifications/api/count": {
       "status": "catalogued",
       "source": "web/core/notif-bell.js",

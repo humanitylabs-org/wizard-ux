@@ -22,12 +22,12 @@ window.WizCore.skinHostParts.rows = function ({ isDoc }) {
    * (host.inboxList), as Ready rows. New = unread (Snooze, Archive), snoozed = read (Restore, Archive), the actions the
    * inbox's handler takes; open = the notification as a chat (its Badge | Chats picker above it). */
   const NOTE_ID = 'notif:', NOTE_ID_OPEN = 'open', NOTE_ACTS = Object.freeze(['snooze', 'restore', 'done']);
-  const notePlain = t => String(t || '').replace(/\[([^\]\n]+)\]\((https?:[^\s)]+)\)/g, '$1').replace(/[*`#>]/g, '').replace(/\s+/g, ' ').trim();
+  const notePlain = t => String(t || '').replace(/^[ \t]*MEDIA:[^\n]*$/gm, '').replace(/\[([^\]\n]+)\]\((https?:[^\s)]+)\)/g, '$1').replace(/[*`#>]/g, '').replace(/\s+/g, ' ').trim();
   /* One row per app (Miguel, 3 Nov 2026: a noisy app is one row, not 50; the same rule as Chats' own list): two or more
    * waiting items from one app (or Wizard's own alerts) fold into one row named for the app with its count, opening the
    * newest (Chats lists the rest under it). Priority 4+ never folds. A fold's Snooze / Archive / Restore cover it all. */
   const NOTE_FOLD = new Map();   // row id → every item id it stands for
-  const noteTitle = it => (notePlain(it.title) || notePlain(String(it.message || '').split('\n').find(l => l.trim())) || 'Notification');
+  const noteTitle = it => (notePlain(it.title) || notePlain(String(it.message || '').split('\n').find(l => notePlain(l))) || 'Notification');
   function noteRows() {
     NOTE_FOLD.clear();
     if (!isDoc || !inboxList()) return [];

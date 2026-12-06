@@ -531,6 +531,42 @@
   }
   const md = (src, renderMedia) => blocks(String(src || '').replace(/\r\n?/g, '\n').replace(/\t/g, '    ').split('\n'), 0, renderMedia);
 
+  /* Notification pictures (wizard-ux issue 2492): a job's or app's notification body may end a picture with a
+   * `MEDIA:/abs/path.png` line, like an agent reply does. Chat replies get that line turned into an attachment by the
+   * Agent Service; a notification body never goes through it, so here each such line becomes a thumbnail served by the
+   * Notifications app's media route (the absolute path after it; allowlisted and image-only there) that opens in the
+   * picture viewer below. A non-image line, or a picture that does not load, reads "Picture unavailable". */
+  const NOTE_MEDIA = /^[ \t]*MEDIA:[ \t]*(\S[^\n]*?)[ \t]*$/;
+  const NOTE_PIC = /^\/[^\n\0]{1,1000}\.(?:png|jpe?g|gif|webp)$/i;
+  const noteMediaUrl = p => '/notifications/media' + p.split('/').map(encodeURIComponent).join('/');
+  const NOTE_MEDIA_X = '<p class="nmedia-x">Picture unavailable</p>';
+  function notePic(p) {
+    if (!NOTE_PIC.test(p)) return NOTE_MEDIA_X;
+    const url = noteMediaUrl(p), name = p.slice(p.lastIndexOf('/') + 1);
+    return `<div class="mgrid n1 nmedia"><button type="button" class="mimg" data-nmedia="${esc(url)}" data-nmedia-name="${esc(name)}" aria-label="Open picture"><img src="${esc(url)}" alt="Picture" loading="lazy" decoding="async" data-nmedia-img></button></div>`;
+  }
+  const noteMedia = {
+    // Plain text (an alert's original body, never markdown): escaped words, each picture line as its picture.
+    text: src => String(src || '').replace(/\r\n?/g, '\n').split('\n').map(l => { const m = l.match(NOTE_MEDIA); return m ? notePic(m[1]) : esc(l); }).join('\n'),
+    // The words without the picture lines, for one-line previews and titles.
+    strip: t => String(t || '').replace(/\r\n?/g, '\n').split('\n').filter(l => !NOTE_MEDIA.test(l)).join('\n'),
+    md(src) {
+      const pics = [], lines = String(src || '').replace(/\r\n?/g, '\n').split('\n');
+      // Each picture line is its own block (blank lines around it), so the words around it stay their own paragraphs.
+      const body = lines.map(l => { const m = l.match(NOTE_MEDIA); return m ? `\n\u0005${pics.push(m[1]) - 1}\u0005\n` : l; }).join('\n');
+      if (!pics.length) return md(src);
+      const pic = (_, n) => notePic(pics[+n]);
+      // Inside a list or a quote the line has no paragraph of its own; it still shows there.
+      return md(body).replace(/<p>\u0005(\d+)\u0005<\/p>/g, pic).replace(/\u0005(\d+)\u0005/g, pic);
+    },
+    open(btn) { return viewer.open([{ url: btn.dataset.nmedia, name: btn.dataset.nmediaName || 'Picture', kind: 'image', mime: '' }]); },
+  };
+  // A picture the Notifications app can't serve (deleted, outside its roots): the plain line, never a broken image.
+  if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') document.addEventListener('error', e => {
+    const img = e.target; if (!img || img.tagName !== 'IMG' || !img.hasAttribute('data-nmedia-img')) return;
+    const box = img.closest('.nmedia'); if (box) box.outerHTML = NOTE_MEDIA_X;
+  }, true);
+
   /* ================= Local time (the owner's zone, WizConfig.timeZone) ================= */
   const TZ = () => (window.WizConfig && window.WizConfig.timeZone && window.WizConfig.timeZone()) || 'UTC';
   // Formatters are built per zone on first use, never at load: the settings zone (bootstrap) can land
@@ -1565,5 +1601,5 @@
     return action && (choices.length || it.kind === 'clarify') ? { kind: it.kind || 'approval', requestId: str(it.prompt_id, it.request_id, it.id) || undefined, generation: canonical ? it.execution_generation : undefined, action, choices, ...closes } : null;
   }
 
-  window.WosChat = { K, reply, esc, homePath, isHomeUrl, parseRows, helm, imagesOf, chipFiles, tweakIds, actionIds, choiceList, buttonGroups, buttonsText, tapsOf, tapLine, tapWords, RB_TOKEN, md, inline, time, drafts, copyText, copyRich, copyParts, richParts, selectionParts, bindSharePress, sharePayload, shareText, shareAssistantText, shareFile, saveFile, download: save, viewer, normalizeApproval, friendlyChoice, choiceReceipt };
+  window.WosChat = { K, reply, esc, homePath, isHomeUrl, parseRows, helm, imagesOf, chipFiles, tweakIds, actionIds, choiceList, buttonGroups, buttonsText, tapsOf, tapLine, tapWords, RB_TOKEN, md, noteMedia, inline, time, drafts, copyText, copyRich, copyParts, richParts, selectionParts, bindSharePress, sharePayload, shareText, shareAssistantText, shareFile, saveFile, download: save, viewer, normalizeApproval, friendlyChoice, choiceReceipt };
 })();
