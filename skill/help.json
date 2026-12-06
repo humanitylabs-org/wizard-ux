@@ -146,7 +146,7 @@
       }
     },
     "notifications-in-chats": {
-      "help": "Notifications › Notifications in Chats: alerts from Notifications and from apps with an inbox show as yellow threads in Chats (Open, Done, Snooze, Resolve this). On for everyone; switch off to keep them out.",
+      "help": "Notifications in Chats: alerts from Notifications and apps with an inbox show as yellow threads in Chats (Open, Done, Snooze, Resolve this). Off keeps them out.",
       "controls": {}
     },
     "chats-default": {
@@ -445,6 +445,10 @@
     "wizard/inbox-cards": {
       "help": "Cards, summaries open.",
       "where": "Settings › Try new features › Inbox as catch-up cards"
+    },
+    "wizard/inbox-sent-tabs": {
+      "help": "Phone: two list tabs.",
+      "where": "Settings › Try new features › Inbox and Sent tabs"
     },
     "wizard/status-marks": {
       "help": "One clear mark per chat row.",
