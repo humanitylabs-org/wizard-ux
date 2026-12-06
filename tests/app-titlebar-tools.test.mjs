@@ -116,6 +116,21 @@ test('an app may draw its own header: {own: true} asks the phone to hide its hea
 });
 test('the phone hides its header only over a window that asked; the desktop keeps its title bar',()=>{
  const css=readFileSync(new URL('../web/core/home-screen-apps.css',import.meta.url),'utf8');
- assert.match(css,/html:root:not\(\[data-shell="desktop"\]\) \.device:not\(\.immersive\) \.win\.app-frame:has\(iframe\[data-app-head\]\) > \.wbar:not\(#_\) \{ display: none; \}/);
- assert.match(css,/#singleApp:has\(> iframe\[data-app-head\]\) > \.wbar\.wapp-head:not\(#_\) \{ display:none; \}/);
+ const shown=(shell,asked)=>{
+  const d=createDocument(); if(shell) d.documentElement.setAttribute('data-shell',shell);
+  d.body.innerHTML='<div class="device"><article class="win app-frame"><header class="wbar"><span class="wt">Messenger</span></header><div class="wbody"><iframe></iframe></div></article></div>';
+  if(asked) d.querySelector('iframe').setAttribute('data-app-head','');
+  return cascade(d.querySelector('.wbar'),css).display?.value;
+ };
+ assert.equal(shown('',true),'none','phone: the header steps aside for the app that asked');
+ assert.notEqual(shown('',false),'none','phone: every other app keeps it');
+ assert.notEqual(shown('desktop',true),'none','desktop: the title bar stays');
+ const single=asked=>{
+  const d=createDocument(); d.documentElement.setAttribute('data-app-session','');
+  d.body.innerHTML='<div id="device"><div id="singleApp" class="win full"><header class="wbar wapp-head"><span class="wt">Messenger</span></header><iframe></iframe></div></div>';
+  if(asked) d.querySelector('iframe').setAttribute('data-app-head','');
+  return {head:cascade(d.querySelector('.wapp-head'),css).display?.value,inset:cascade(d.querySelector('iframe'),css).inset?.value};
+ };
+ assert.equal(single(true).head,'none','home-screen icon: no header'); assert.equal(single(true).inset,'var(--single-cut, 0px) 0 0','the app starts under the status bar');
+ assert.notEqual(single(false).head,'none'); assert.match(single(false).inset,/44px/);
 });
