@@ -296,7 +296,8 @@
       const seal = sealed || fields?.capture(); if (!seal) { syncAppOrb(); return; }
       if (!cap) { seal.release(); toast('!', 'The microphone isn’t available here'); return; }
       const d = dict = { seal, busy: true, paused: false, acc: 0, t0: 0 }; syncAppOrb();
-      try { d.session = await cap.start(DICT_OWNER, { kind: 'audio', meta: { appId: app?.id || id, dictation: true } }); d.busy = false; d.t0 = Date.now(); syncAppOrb(); }
+      // While Recorder records a meeting, this short take borrows its microphone (wizard-ux#2498).
+      try { d.session = await cap.start(DICT_OWNER, { kind: 'audio', borrow: 'meeting', maxMs: 5 * 60000, meta: { appId: app?.id || id, dictation: true } }); d.busy = false; d.t0 = Date.now(); syncAppOrb(); }
       catch (e) { toast('!', String(e?.message || 'The microphone didn’t start')); dictEnd(d); }
       return;
     }

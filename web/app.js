@@ -675,9 +675,11 @@
     }
     const shared = window.WizAppCapture?.getState?.();
     let meetingLoan=null;
-    if (shared?.active || shared?.recording || shared?.hold) {
+    // A meeting recording for another Wizard window (on the phone, Recorder in its own window): borrow it too (ux#2498).
+    const here = shared?.active || shared?.recording || shared?.hold, elsewhere = here ? null : window.WizAppCapture?.meetingElsewhere?.();
+    if (here || elsewhere) {
       V.admitting=true;V.admitCancelled=false;V.admitSend=false;V.admitReply=opt.replyTo||null;
-      try {meetingLoan=await window.WosOrbHandoff.begin();}
+      try {const m=elsewhere?await elsewhere:null;if(here||m)meetingLoan=await window.WosOrbHandoff.begin(m);}
       catch(e){restoreReply();toast('🎙',esc(e.message),3000);return 'busy';}
       finally{V.admitting=false;V.admitReply=null;}
       if(V.admitCancelled){await window.WosOrbHandoff.end(meetingLoan,{status:'cancelled'});return;}
