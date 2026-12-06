@@ -41,7 +41,7 @@ function fixture({ opaque = false, blocked = true } = {}) {
 }
 test('first iframe pointerdown focuses synchronously through host without stealing app focus', () => {
   const f = fixture(); f.doc.fire('pointerdown');
-  assert.deepEqual(f.focused, [{ id: 'fixture', scroll: false }]);
+  assert.deepEqual(f.focused, [{ id: 'fixture', scroll: false, frame: true }]);
 });
 test('desktop chords reach the owning dispatcher past app window capture stopPropagation', () => {
   const f = fixture(); const e = f.key();

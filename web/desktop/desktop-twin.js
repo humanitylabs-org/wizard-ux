@@ -117,10 +117,13 @@ window.WizCore.desktopParts.twin = function ({ $$, APP, APPS, appOf, CHATS, desk
     if (!opts.setupChecked && again && window.WosAppSetup) { window.WosAppSetup.gate(a, () => again({ ...opts, setupChecked: true })); return true; }
     twinOpen('right', { path: opts.path || '' }); return true;
   }
-  function twinFocus(id) {
+  // { frame: true }: a press inside the column's own app frame (desktop-frames.js, desktop-boundarykeys.js) marks it
+  // focused without taking the keyboard out of the frame; moving it blurred the frame and closed the app's open menu
+  // (wizard-messenger issue 645). Every other press still moves the keyboard into the column.
+  function twinFocus(id, { frame = false } = {}) {
     const side = twinSideOf(id); if (!side) return false;
     if (!twin.open[side] || (dials() && twin.fold?.[side])) { twin.open[side] = true; if (twin.fold) twin.fold[side] = false; save(); render(); }
-    focusInside(id); return true;
+    if (!frame) focusInside(id); return true;
   }
   // Esc / Back with the keyboard in a column: full width ends first (back to the columns, the chat still open), then
   // the open chat goes back to its list.

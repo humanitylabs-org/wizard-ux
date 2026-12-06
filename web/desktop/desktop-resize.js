@@ -46,9 +46,9 @@ window.WizCore.desktopParts.resize = function ({ APP, appAt, appOf, C, CHATS, cl
     const n = d.wins.length, v = splitOf(d, n) + (d.wins[0] === f.id ? dir : -dir) * 0.08;
     d.split = Math.round(clampN(v, SPLIT[0], SPLIT[1]) * 100) / 100; save(); layout();
   }
-  function focusWin(id, { scroll = true } = {}) {
+  function focusWin(id, { scroll = true, frame = false } = {}) {
     if (desktopVars.hud?.id === id) { hudFocus(); return; }
-    if (twinFocus(id)) return;   // a twin panel's window (wizard/chats-messenger-view)
+    if (twinFocus(id, { frame })) return;   // a twin panel's window (wizard/chats-messenger-view)
     if (globalThis.WosSkinHost?.panelMode) { if (panelHas(id)) { desktopVars.panelFrontId = id; if (scroll) focusInside(id); CHATS.markVisibleThreadsSeen(); } return; } // no desks: only the panels' windows
     const t = wsOf(id); if (t < 0) return;
     const fromHome = desktopVars.homeOpen, switched = t !== desktopVars.cur;

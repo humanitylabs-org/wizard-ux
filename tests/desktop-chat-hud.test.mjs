@@ -117,7 +117,7 @@ test('keys, voice and chat actions follow the keyboard into the HUD; desk routes
   assert.equal(front(true).id, 'h'); assert.equal(front(false).id, 'a1'); assert.equal(front(false, { homeOpen: true }), null);
   const run = (marker, id) => { const c = runRecording(`${block(js, marker)}\nthis.f = ${/function (\w+)/.exec(marker)[1]};`, { hud: { id: 'h' }, canLeave: () => true, globalThis: {} }); c.f(id); return c.calls.map(x => x[0]); };
   assert.deepEqual(run('function closeWin(id, internal = false) {', 'h'), ['hudClose']);
-  assert.deepEqual(run('function focusWin(id, { scroll = true } = {}) {', 'h'), ['hudFocus']);
+  assert.deepEqual(run('function focusWin(id, { scroll = true, frame = false } = {}) {', 'h'), ['hudFocus']);
   const find = runRecording(`${block(js, 'function findWin(fn) {')}\nthis.findWin = findWin;`, { W: { h: { id: 'h', app: 'chats' }, c2: { id: 'c2', app: 'chats' } }, hud: { id: 'h' }, ws: [{ wins: [] }], cur: 0, globalThis: {}, Object }).findWin;
   assert.equal(find(w => w.app === 'chats').id, 'c2', 'the heads-up chat is never reused as a desk window');
   assert.doesNotMatch(js, /function toNewChat/);
