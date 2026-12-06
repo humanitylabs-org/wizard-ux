@@ -22,12 +22,12 @@ const list = apps => { const APP = {}; for (const a of apps) APP[a.id] = a; retu
 const CHATS = { id: 'wizard', kind: 'chats', name: 'Chats' };
 const slotLabel = (P, apps) => { const { APP, APPS } = list(apps), id = P.slotId(APP, APPS, 'wizard'); return P.tiles({ CHATS_APP: CHATS, slotApp: id ? APP[id] : null }).slot.label; };
 
-test('a stock box without Messenger: ChatGPT, Claude and Tinfoil never fill the slot; it reads Messenger', () => {
+test('a stock box without Messenger: ChatGPT, Claude and Tinfoil never fill the slot; it reads Messages', () => {
   const P = bar();
   const apps = [CHATS, ai('wizard-chatgpt', 'ChatGPT'), ai('wizard-claude', 'Claude'), ai('wizard-tinfoil', 'Tinfoil'), app('notes', 'Notes')];
   const { APP, APPS } = list(apps);
   assert.equal(P.defaultSlot(APP, APPS, 'wizard'), '');
-  assert.equal(slotLabel(P, apps), 'Messenger');
+  assert.equal(slotLabel(P, apps), 'Messages');
 });
 
 test('an old cached list (no provides, no type) still keeps the AI connections out by name', () => {

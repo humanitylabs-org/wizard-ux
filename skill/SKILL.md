@@ -196,7 +196,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Desktop keys refresh**: ⌥ keys on chat columns.
 - **Dock position and pinned chats**: Desktop: dock edge, pinned chats. Where: Settings › Appearance › Dock position.
 - **Double-tap Chats for Inbox**: Back to Inbox, at the top.
-- **Filled phone bar**: Phone.
 - **Hide the bottom bar in an open chat**: Chat fills the phone.
 - **Inbox as catch-up cards**: Cards, summaries open.
 - **Inbox: the 3 things that matter now**: Hourly ping, urgent only between.
@@ -235,6 +234,7 @@ Switches that are ordinary settings or views, not tester switches:
 - **Open the holding app**: Update banner opens it. Where: Settings › Try new features › Open the holding app.
 
 No longer switches (owners and old chats may still name them):
+- **Filled phone bar**: on for all.
 - **Send some answers**: on for all.
 - **Chat header**: on for all.
 - **Messenger in Recent**: on for all.

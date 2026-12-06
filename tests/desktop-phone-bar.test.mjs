@@ -34,16 +34,16 @@ test('the tiles: Home and Chats left of the orb, the Messenger slot and Apps rig
   const { left, right } = PB.html(t, { here: 'apps' });
   assert.deepEqual([...left.matchAll(/data-sec="(\w+)"/g)].map(m => m[1]), ['home', 'chats']);
   assert.deepEqual([...right.matchAll(/data-sec="(\w+)"/g)].map(m => m[1]), ['slot', 'apps']);
-  assert.deepEqual([...(left + right).matchAll(/<span class="sec-nm">([^<]+)</g)].map(m => m[1]), ['Home', 'Chats', 'Messenger', 'Notes']);
+  assert.deepEqual([...(left + right).matchAll(/<span class="sec-nm">([^<]+)</g)].map(m => m[1]), ['Home', 'Agents', 'Messages', 'Notes']);
   assert.match(right, /class="sec-tile on" type="button" data-sec="apps" aria-label="Notes" aria-current="page"/);
-  assert.match(left, /aria-label="Chats, 4 waiting"/); assert.match(right, /aria-label="Messenger, 2 waiting"/);
+  assert.match(left, /aria-label="Agents, 4 waiting"/); assert.match(right, /aria-label="Messages, 2 waiting"/);
   // a menu open: that tile is the lit one, and says so
   const m = PB.html(t, { here: 'apps', menu: 'slot' });
   assert.match(m.right, /class="sec-tile on sec-menu" type="button" data-sec="slot"[^>]*aria-expanded="true"/);
   assert.match(m.right, /class="sec-tile" type="button" data-sec="apps"[^>]*aria-expanded="false" aria-current="page"/);
   // nothing in the slots yet: the phone's empty Messenger and Apps
   const e = PB.html(PB.tiles({ CHATS_APP }), {});
-  assert.match(e.right, /sec-empty/); assert.match(e.right, /sec-grid/); assert.match(e.right, /aria-label="Apps"/);
+  assert.match(e.right, /data-pbf="slot"/); assert.match(e.right, /data-pbf="apps"/); assert.match(e.right, /aria-label="Apps"/);
   // a pinned app keeps no Messenger badge; AI / Humans (wizard/phone-chat-bar) names the two lists
   const p = PB.html(PB.tiles({ CHATS_APP, slotApp: app('notes', 'Notes'), isPinned: true, badge: () => '7', named: true }), {});
   assert.doesNotMatch(p.right, /waiting/); assert.match(p.left, /sec-short">AI<.*sec-long">AI chats</);

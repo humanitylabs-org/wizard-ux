@@ -1,8 +1,12 @@
 /* Phone bar (wizard-ux issue 1533, on for everyone, was switch wizard/phone-nav): on the phone's own dock in James's
  * five skins (Miguel's and Robert's skins draw their own docks), a 72 px orb (66 px at 360 px or less) whose edge is its one thin ring, no spinning arcs and no
  * orbiting dots; 32 px icons in 44 px buttons (the orb carries no count: core/phone-sections.css hides it). The shell hides the
- * desks that don't fit (app-desks.js phoneNavFit) and marks iPhone (data-phone-nav-ios), where the bar is 78 px. */
-html:root:is([data-skin="nebula"], [data-skin="grove"], [data-skin="tide"], [data-skin="ember"], [data-skin="signal"]):not([data-shell="desktop"])[data-phone-nav-ios] { --dock-h: 78px; }
+ * desks that don't fit (app-desks.js phoneNavFit) and marks iPhone (data-phone-nav-ios), where the bar is 88 px. */
+/* The filled bar (wizard-ux#2484, on for everyone since 6 Dec 2026) makes the bar 10 px taller: 76 px (66 before),
+ * 88 px on an iPhone in James's five skins (78 before). The safe area stays below it (the dock is --dock-h + --safe-b
+ * tall), and everything that reads --dock-h (the AI chats pill bar and +, sheets, toasts) rises with it and keeps its gap. */
+html:root:not([data-shell="desktop"]) { --dock-h: 76px; }
+html:root:is([data-skin="nebula"], [data-skin="grove"], [data-skin="tide"], [data-skin="ember"], [data-skin="signal"]):not([data-shell="desktop"])[data-phone-nav-ios] { --dock-h: 88px; }
 html:root:is([data-skin="nebula"], [data-skin="grove"], [data-skin="tide"], [data-skin="ember"], [data-skin="signal"]):not([data-shell="desktop"])[data-phone-nav-ios] #device:not(.orb-corner) #dock { padding-bottom: calc(28px + var(--safe-b)); }
 html:root:is([data-skin="nebula"], [data-skin="grove"], [data-skin="tide"], [data-skin="ember"], [data-skin="signal"]):not([data-shell="desktop"]) #device:not(.orb-corner) #dock { --orb: 72px; }
 @media (max-width: 360px) {

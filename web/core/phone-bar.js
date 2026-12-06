@@ -15,17 +15,12 @@
   const SLOT_KEY = 'wos.phone.slot.v1';
   const CHATTY = /messeng|messag|chat|signal|telegram|whatsapp|imessage|sms/i;
   const escHtml = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-  const svg = p => `<svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
-  const GRID = svg('<rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/>');
-  const PLUS = svg('<path d="M12 6v12M6 12h12"/>');
-  /* Filled bar (wizard-ux issue 2484, switch wizard/phone-bar-filled, off by default; Robert picked the set on 2-6 Dec
-   * 2026): Home is the Wizard hat with its doorway (brand/wizard-mark-*.png), Agents a round speech bubble, Messages a square one, Apps three rounded
-   * squares with a small hat. Filled, no outline, in the tile's own colour (its switch's tweak.css sets it) with a light
-   * sheen: 15% lighter at the top, 9% darker at the bottom, about 24 degrees off horizontal. Each shape is drawn at its
-   * ink size in a 24 px box, the tops where the four read as one row (the hat's at 1.65, the bubbles' at 2.95, the
-   * grid's at .65). */
-  const FILLED = 'wizard/phone-bar-filled';
-  const filledOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(FILLED); } catch (_) { return false; } };
+  /* The filled bar (wizard-ux issue 2484, on for everyone since 6 Dec 2026; Robert picked the set on 2-6 Dec 2026):
+   * Home is the Wizard hat with its doorway, Agents a round speech bubble, Messages a square one, Apps three rounded
+   * squares with a small hat. Filled, no outline, in the tile's own colour (core/phone-sections.css sets it) with a
+   * light sheen: 15% lighter at the top, 9% darker at the bottom, about 24 degrees off horizontal. Each shape is drawn
+   * at its ink size in a 24 px box, the tops where the four read as one row (the hat's at 1.65, the bubbles' at 2.95,
+   * the grid's at .65). An app pinned into the Messenger slot, or one open in Apps, keeps its own icon and name. */
   const HAT = 'M3.35 23.95L9.18 8.54C10.05 6.4 10.18 3.55 8.93 2.36C8.69 2.08 8.86 1.65 9.43 1.65C11.54 1.77 13.28 4.5 15.02 8.31L20.65 23.95H14.15V20.19C14.15 19.36 13.03 19 12.09 18.46C11.14 19 10.05 19.36 10.05 20.19V23.95z';
   const SHAPES = {
     home: `<path d="${HAT}"/>`,
@@ -66,17 +61,15 @@
    * app in the Apps slot (or null), `badge(id)` an app's waiting count, `named` AI / Humans (wizard-ux issue 2163,
    * switch wizard/phone-chat-bar: the bar names the list you are on). */
   function tiles({ CHATS_APP, slotApp = null, isPinned = false, appsApp = null, badge = () => '', named = false }) {
-    const A = window.WosAgents, chats = { ...CHATS_APP, sgc: A?.colour?.(A.get(A.defaultId())) || '' };
-    // (filled: the four shapes and the names Agents and Messages; an app the owner pinned, or one open in Apps, keeps its own)
-    const f = filledOn(), own = slotApp && isPinned;
+    // An app the owner pinned into the Messenger slot, or has open in Apps, keeps its own icon and name.
+    const own = slotApp && isPinned;
     return {
-      home: { label: 'Home', icon: f ? filled('home') : '<span class="dsg"><i class="sgi sg-home" aria-hidden="true"></i></span>', badge: '' },
-      chats: { label: f ? 'Agents' : 'Chats', icon: f ? filled('chats') : sigil(chats.sgc ? chats : CHATS_APP), badge: badge(CHATS_APP.id) || '' },
-      // A pinned app other than the default shows its own icon and name and no Messenger badge.
+      home: { label: 'Home', icon: filled('home'), badge: '' },
+      chats: { label: 'Agents', icon: filled('chats'), badge: badge(CHATS_APP.id) || '' },
       // (the tile's words: its short name where the app has one and wizard/app-short-names is on; `full` is still what it is called)
-      slot: f && !own ? { label: 'Messages', full: 'Messages', icon: filled('slot'), badge: slotApp ? badge(slotApp.id) || '' : '' }
-        : { label: slotApp ? tight(slotApp) : 'Messenger', full: slotApp ? slotApp.name : 'Messenger', icon: slotApp ? sigil(slotApp) : `<span class="dsg sec-empty">${PLUS}</span>`, badge: slotApp && !isPinned ? badge(slotApp.id) || '' : '' },
-      apps: { label: appsApp ? tight(appsApp) : 'Apps', full: appsApp ? appsApp.name : 'Apps', icon: appsApp ? sigil(appsApp) : f ? filled('apps') : `<span class="dsg sec-grid">${GRID}</span>`, badge: '' },
+      slot: !own ? { label: 'Messages', full: 'Messages', icon: filled('slot'), badge: slotApp ? badge(slotApp.id) || '' : '' }
+        : { label: tight(slotApp), full: slotApp.name, icon: sigil(slotApp), badge: '' },
+      apps: { label: appsApp ? tight(appsApp) : 'Apps', full: appsApp ? appsApp.name : 'Apps', icon: appsApp ? sigil(appsApp) : filled('apps'), badge: '' },
       ...(named ? { bar: { chats: ['AI', 'AI chats'], ...(isPinned ? {} : { slot: ['Humans', 'Human chats'] }) } } : {}),
     };
   }
