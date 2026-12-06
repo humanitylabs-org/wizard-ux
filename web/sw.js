@@ -20,7 +20,27 @@ self.addEventListener('activate', event => event.waitUntil((async () => {
   // Own prefix only: never touch another app's caches on this origin.
   for (const name of await caches.keys()) if (name.startsWith(PREFIX) && name !== CACHE && name !== NEXT) await caches.delete(name);
   await self.clients.claim();
+  await nudgeAppWindows();
 })()));
+
+/* App windows (wizard-ux#2496). An app's own window (Android's home-screen window, an installed web PWA) never reloads
+ * by itself; since this release its page looks for a new Wizard when it comes back to the front or goes to the
+ * background (core/single-app-session.js, core/web-update.js). When this worker takes over, and at most every five
+ * minutes after, it also tells each app window to look now, so a window sitting in the background picks up the release with
+ * its own guards (recording, dictation, app holds, typed text). Never a reload from here: only the page knows what
+ * would be lost. */
+const APP_WINDOW = /[?&]app-session=/;
+let windowsAt = 0;
+async function nudgeAppWindows() {
+  windowsAt = Date.now();
+  let list = [];
+  try { list = await self.clients.matchAll({ type: 'window' }); } catch (_) { return; }
+  for (const c of list) {
+    let u = null; try { u = new URL(c.url); } catch (_) { continue; }
+    if (!u.pathname.startsWith(SCOPE) || !APP_WINDOW.test(u.search)) continue;
+    try { c.postMessage({ type: 'wos-pin-check' }); } catch (_) {}
+  }
+}
 
 // Pages are cached without their query (?thread=…), so a deep link still opens offline.
 const pageKey = url => { const u = new URL(url); u.search = ''; u.hash = ''; return u.href; };
@@ -122,6 +142,7 @@ self.addEventListener('message', event => {
 
 self.addEventListener('fetch', event => {
   const req = event.request;
+  if (Date.now() - windowsAt > 300e3) { windowsAt = Date.now(); event.waitUntil(nudgeAppWindows().catch(() => {})); }
   if (self.WizOfflineWorker?.handles(req)) return; // pin/shared assets already have one respondWith owner
   if (req.method !== 'GET' || req.headers.has('range')) return;
   const u = new URL(req.url);

@@ -705,4 +705,32 @@
   addEventListener('pagehide', checkpoint); addEventListener('beforeunload', checkpoint);
   document.addEventListener('visibilitychange', () => { if (document.hidden) checkpoint(); });
   setInterval(checkpoint, 750);
+  /* A new Wizard reaches this window too (wizard-ux issue 2496, a bug: on for everyone). An app's own window (Android's
+   * home-screen window, re-opened from its icon without reloading, or an installed web PWA) used to keep the page it
+   * first opened for as long as it lived: the main Wizard noticed a new build and offered Update, this window never
+   * did, so a fix (the blue dictation orb) never reached it. Now it looks for a new build whenever it comes back to the
+   * front and loads it at once (core/web-update.js resume), or loads it while hidden, both only when nothing would be
+   * lost: no recording, dictation or agent take in flight, no app hold, no text being typed. No banner here: the app
+   * keeps the whole screen. The service worker (sw.js) also tells every app window to look when a release takes over. */
+  let keeping = false;
+  function keepCurrent() {
+    const U = window.WizWebUpdate;
+    if (keeping || !U?.init) return;
+    keeping = true;
+    U.init({ shell: 'app-session', autoApply: true, resume: true, log() {},
+      mount: () => document.body,
+      busy: () => !!dict || (window.WosAppChats?.orbState?.() || 'idle') !== 'idle',
+      beforeReload: checkpoint, toast });
+  }
+  try {
+    // The service worker took over (a new release) or saw traffic: look now; a hidden window loads it if nothing is lost.
+    navigator.serviceWorker?.addEventListener('message', e => {
+      if (e.data?.type !== 'wos-pin-check' || !keeping) return;
+      window.WizWebUpdate.check(true).then(() => window.WizWebUpdate.quiet?.(), () => {});
+    });
+    navigator.serviceWorker?.startMessages?.();
+  } catch (_) {}
+  if (slim) window.WizPinDoc.arrived().then(keepCurrent);
+  else if (document.readyState === 'complete') setTimeout(keepCurrent, 0);
+  else addEventListener('load', () => setTimeout(keepCurrent, 0), { once: true });
 })();
