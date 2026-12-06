@@ -1,0 +1,16 @@
+{
+  "id": "wizard/new-chat-plus",
+  "name": "Plain plus on New chat",
+  "version": "1.0.0",
+  "author": "wizard",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "chats",
+  "issues": [
+    "humanitylabs-org/wizard-ux#2502"
+  ],
+  "filed_by": "Wizard team",
+  "description": "On the phone's Agents list, the round New chat button at the lower right shows a plain plus again instead of the chat bubble with a pen. Its size, colour, place and what a tap does stay the same, and the Agents icon in the phone bar keeps its bubble. Turning it off brings the bubble with a pen back."
+}

@@ -183,18 +183,18 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Archive stays archived**: Back on your send or an agent post.
 - **Big phone bar icons**: Phone.
 - **Bottom app bar on desktop**: Apps bar at the bottom on any width.
-- **Calm offline card**: Offline card: one next step, Check again.
+- **Calm offline card**: One next step, Check again.
 - **Centred top dock**: Desktop: dock top centre.
 - **Chat tabs at the bottom**: Phone.
 - **Chats + Messenger view**: Desktop: Chats left, Messenger right. Where: Settings › Appearance › Shell view › Chats + Messenger.
 - **Chats and Messenger as a matched pair**: Both chat apps share one look.
-- **Chats left, Apps right**: Chats left, Apps right (wide).
+- **Chats left, Apps right**: On wide screens.
 - **Chats on its own home-screen icon**: Chats gets its own phone icon.
 - **Chats sized like TG style**: TG sizes and bubbles.
 - **Check for updates**: Looks for a WizardOS update now.
 - **Clear status marks in Chats**: One clear mark per chat row.
 - **Desktop keys refresh**: ⌥ keys on chat columns.
-- **Dock position and pinned chats**: Desktop: dock edge, pinned chats. Where: Settings › Appearance › Dock position.
+- **Dock position and pinned chats**: Dock edge, pinned chats. Where: Settings › Appearance › Dock position.
 - **Double-tap Chats for Inbox**: Back to Inbox, at the top.
 - **Hide the bottom bar in an open chat**: Chat fills the phone.
 - **Inbox as catch-up cards**: Cards, summaries open.
@@ -207,6 +207,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Now playing**: Bars on a playing app's icon; tap to pause.
 - **One quiet phone notification**: Android: no Ready line.
 - **One-tap Snooze · bottom of Ready**: Snooze parks a thread at Ready's bottom.
+- **Plain plus on New chat**: The plain +.
 - **Preview apps your agent builds**: Agent-built apps preview by their chat.
 - **Private agent ready ahead**: Private agent builds behind Welcome.
 - **Private first setup**: New installs start private with Tinfoil.

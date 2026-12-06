@@ -270,7 +270,9 @@ window.WizCore.chatsParts.listpaint = function ({ actAllAgents, activityBody, ar
     const fabAt0 = pillView && feed ? '<button type="button" class="ch-fab" data-chnew data-chfab aria-label="New chat"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>' : fab;
     // (Inbox and Sent, wizard-ux issue 2483: the new-chat button draws the phone bar's Agents bubble (core/phone-bar.js) with a
     // pen in it, never a plus)
-    const penFab = h => h.replace('<path d="M12 5v14M5 12h14"/>', '<g class="ch-fab-bub"><circle cx="12.9" cy="11.9" r="8.95"/><path d="M5.3 16.6Q4.6 20.6 2.15 22.65Q6.4 22.2 8.9 19.7z"/></g><path class="ch-fab-pen" d="m14.3 7.9 1.9 1.9M9 15.9l.6-2.5 5.4-5.4a1.3 1.3 0 0 1 1.9 1.9l-5.4 5.4z"/>');
+    // Plain plus on New chat (wizard-ux issue 2502, switch wizard/new-chat-plus): the same button keeps its plain plus.
+    const plusOn = (() => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/new-chat-plus'); } catch (_) { return false; } })();
+    const penFab = h => plusOn ? h : h.replace('<path d="M12 5v14M5 12h14"/>', '<g class="ch-fab-bub"><circle cx="12.9" cy="11.9" r="8.95"/><path d="M5.3 16.6Q4.6 20.6 2.15 22.65Q6.4 22.2 8.9 19.7z"/></g><path class="ch-fab-pen" d="m14.3 7.9 1.9 1.9M9 15.9l.6-2.5 5.4-5.4a1.3 1.3 0 0 1 1.9 1.9l-5.4 5.4z"/>');
     const fabAt = ist && pillView ? penFab(fabAt0) : fabAt0;
     // A tag's list on the phone (wizard-ux issue 2494) keeps Inbox's new-chat button too, right above the tag's message
     // box (only where the tag takes new chats). Its tap is the list's New chat: the list's Focus is the tag, so the new

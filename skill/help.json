@@ -371,7 +371,7 @@
       "where": "Settings › Try new features › Now playing"
     },
     "miguel/calm-offline": {
-      "help": "Offline card: one next step, Check again.",
+      "help": "One next step, Check again.",
       "where": "Settings › Try new features › Calm offline card"
     },
     "wizard/failure-reason": {
@@ -427,7 +427,7 @@
       "where": "Settings › Try new features › Chats and Messenger as a matched pair"
     },
     "wizard/desktop-dials": {
-      "help": "Desktop: dock edge, pinned chats.",
+      "help": "Dock edge, pinned chats.",
       "where": "Settings › Appearance › Dock position"
     },
     "wizard/desktop-keys-refresh": {
@@ -539,7 +539,7 @@
       "where": "Settings › Try new features › Bottom app bar on desktop"
     },
     "wizard/two-sidebars": {
-      "help": "Chats left, Apps right (wide).",
+      "help": "On wide screens.",
       "where": "Settings › Try new features › Chats left, Apps right"
     },
     "wizard/try-feature-counts": {
@@ -574,6 +574,11 @@
     "wizard/chats-double-tap": {
       "help": "Back to Inbox, at the top.",
       "where": "Settings › Try new features › Double-tap Chats for Inbox"
+    }
+,
+    "wizard/new-chat-plus": {
+      "help": "The plain +.",
+      "where": "Settings › Try new features › Plain plus on New chat"
     }
   },
   "screenOrder": [

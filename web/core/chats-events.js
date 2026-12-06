@@ -44,6 +44,12 @@ window.WizCore.chatsParts.events = function ({ attOf, ch, CH, deferredOf, H, hol
     let wasSp = spOn();
     new MutationObserver(() => { const on = spOn(); if (on === wasSp) return; wasSp = on; for (const id of Object.keys(CH)) if (W[id] && !W[id].thread) renderChats(W[id]); })
       .observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] });
+    // Plain plus on New chat (wizard-ux issue 2502, switch wizard/new-chat-plus): every list redraws its New chat button
+    // the moment the switch flips.
+    const npOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/new-chat-plus'); } catch (_) { return false; } };
+    let wasNp = npOn();
+    new MutationObserver(() => { const on = npOn(); if (on === wasNp) return; wasNp = on; for (const id of Object.keys(CH)) if (W[id] && !W[id].thread) renderChats(W[id]); })
+      .observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] });
     // AI and Humans in the phone bar (wizard-ux issue 2163, switch wizard/phone-chat-bar): every list takes or drops the
     // one fitted row the moment the switch flips (or the shell changes).
     const pbOn = () => !!window.WizCore?.rowFit?.on?.();
