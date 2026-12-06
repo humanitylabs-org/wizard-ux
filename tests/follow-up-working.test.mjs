@@ -14,6 +14,16 @@ const M = modelContext({}).WizChatsListModel;
 const watcher = { active: true, count: 1, names: ['R2 verification'] };
 // The issue's thread: the immediate turn is over and its status line said done.
 const watched = { id: 't', status: 'completed', attention: { state: 'done', ask: 'A silent watcher reports back here' }, followUp: watcher };
+// Main and routed threads (host-profile, container, restricted) follow one rule from their own row.
+const KINDS = [['main', ''], ['host-profile', 'philosopher'], ['container', 'builder-box'], ['restricted', 'private-1']];
+
+for (const [kind, agent] of KINDS) test(`${kind}: an active follow-up keeps that agent's finished chat Working, a cleared one does not`, () => {
+  const row = { ...watched, agent };
+  assert.equal(M.isListWorking(row), true);
+  assert.equal(M.placeOf(row, [], { smart: true, working: s => M.isListWorking(s), needs: s => s.attention?.state === 'needs_you' }), 'sent');
+  assert.equal(M.isListWorking({ ...row, followUp: null }), false);
+  assert.equal(M.isListWorking({ ...row, attention: { state: 'check', ask: 'Is this what you meant?' } }), false);
+});
 
 test('an active follow-up keeps a finished chat Working', () => {
   assert.equal(M.isListWorking(watched), true);
@@ -28,6 +38,7 @@ test('an active follow-up keeps a finished chat Working', () => {
 test('a chat that waits on the owner shows that, not Working', () => {
   for (const s of [
     { ...watched, attention: { state: 'needs_you', ask: 'Retry the upload or keep it local?' } },
+    { ...watched, attention: { state: 'check', ask: 'Is this the layout you meant?' } },
     { ...watched, status: 'waiting_for_approval' },
     { ...watched, status: 'unknown' },
   ]) assert.equal(M.isListWorking(s), false, JSON.stringify(s));
@@ -50,6 +61,7 @@ test('the row icon and the open thread read Working: one mark, no Done tick', ()
   assert.equal(c.stiKind(watched), 'working');
   assert.equal(c.stiKind({ ...watched, followUp: null }), 'done', 'settled: its own status again');
   assert.equal(c.stiKind({ ...watched, attention: { state: 'needs_you', ask: 'Decide' } }), 'needs', 'a blocked result needs him');
+  assert.equal(c.stiKind({ ...watched, attention: { state: 'check', ask: 'Is this it?' } }), 'check', 'his call shows as Your call');
   // The open thread's header mark follows the same rule (core/chats-threadpaint.js).
   const paint = readFileSync(new URL('../web/core/chats-threadpaint.js', import.meta.url), 'utf8');
   const head = paint.slice(paint.indexOf('const headMark = '), paint.indexOf('\n', paint.indexOf('const headMark = ')));

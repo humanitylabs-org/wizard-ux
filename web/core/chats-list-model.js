@@ -117,12 +117,12 @@ function executionStatus(status, runId, runStatus) {
 }
 /** An active same-thread follow-up (Agent Service thread-bound watcher, `followUp` on the row) still owes the owner
  * a result, so the chat stays Working after the turn that set it up ended, whatever that turn's status line said
- * (wizard-ux issue 2482). Not while the thread waits on him (needs you, an approval, a recovery): that shows as
- * itself. A completed, failed or stopped watcher leaves the row, and Working with it. */
+ * (wizard-ux issue 2482). Not while the thread waits on him (needs you, your call, an approval, a recovery): that
+ * shows as itself. A completed, failed or stopped watcher leaves the row, and Working with it. */
 function followUpWorking(s) {
   if (!s || s.archived || s.followUp?.active !== true || !(Number(s.followUp.count) > 0)) return false;
   // A chat he snoozed stays snoozed; the follow-up's result brings it back on its own (a new turn).
-  return !['waiting_for_approval', 'unknown'].includes(s.status) && s.attention?.state !== 'needs_you' && !deferred(s);
+  return !['waiting_for_approval', 'unknown'].includes(s.status) && !['needs_you', 'check'].includes(s.attention?.state) && !deferred(s);
 }
 /** List lifecycle only: real run/queue, background helper or an owed follow-up, never tracker items.
  * Runtime controls must still use their own run predicate (isRunWorking), not helper or follow-up liveness. */
