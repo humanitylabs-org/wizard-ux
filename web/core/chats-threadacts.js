@@ -12,6 +12,10 @@ window.WizCore.chatsParts = window.WizCore.chatsParts || {};
  * for icon buttons at the right end of the chat's header, one fixed spot like TG style. The same data-chact buttons, so
  * every tap, key and skin API keeps working. The AI apps desktop shows them in its own top row (desktop-keys.js). */
 window.WizCore.HEAD_ACTS = ['snooze', 'done', 'restore'];
+/* One Stop (wizard-os issue 1381, switch wizard/one-stop, off by default): while an open chat runs (its run, or a
+ * follow-up watcher keeping it Working), the row under the last reply drops its Stop (Stop watching) and the red square
+ * in the message box is the one Stop. It stops the run and the watcher (chats-threadpaint.js, chats-bind.js). */
+window.WizCore.oneStopOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(/\s+/).includes('wizard/one-stop'); } catch (_) { return false; } };
 window.WizCore.headActsOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(/\s+/).includes('wizard/header-actions'); } catch (_) { return false; } };
 /* Open chat header like the Chats title bar (wizard-ux issue 2330, on for everyone since James's yes, 4 Dec 2026; he
  * picked option A, 2 Dec 2026): the header has no coloured status tile and shows the chat's status the way its row

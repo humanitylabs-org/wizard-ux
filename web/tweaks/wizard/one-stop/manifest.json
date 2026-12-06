@@ -1,0 +1,16 @@
+{
+  "id": "wizard/one-stop",
+  "name": "One Stop button",
+  "version": "1.0.0",
+  "author": "wizard",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "chats",
+  "issues": [
+    "humanitylabs-org/wizard-os#1381"
+  ],
+  "filed_by": "Wizard team",
+  "description": "While a chat runs, the red square in the message box is its only Stop: the row under the last reply no longer shows its own Stop pill (Stop watching). The red square stops the run and any follow-up watcher, and a chat kept running only by a watcher gets the red square too."
+}
