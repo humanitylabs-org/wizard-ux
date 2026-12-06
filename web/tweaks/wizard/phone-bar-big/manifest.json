@@ -8,6 +8,7 @@
     "layout"
   ],
   "area": "phone",
+  "choice": "phone-bar-look",
   "shells": [
     "phone"
   ],
