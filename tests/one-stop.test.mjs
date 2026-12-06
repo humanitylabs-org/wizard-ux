@@ -71,12 +71,13 @@ test('the row under the last reply: no Stop pill while the chat runs with the sw
 
 // The red square's click line, with a stub LIVE.
 const click = bind.split('\n').find(l => l.includes("if (e.target.closest('[data-chstop]'))"));
-function tap(on, s, chstop) {
-  const calls = [], w = { id: 'w1', thread: 't1' };
+function tap(on, s, chstop, { win = '', routed = null } = {}) {
+  const calls = [], w = { id: 'w1', thread: 't1', agent: win };
   const ctx = vm.createContext({ calls, w });
   ctx.WizCore = { oneStopOn: () => on };
   Object.assign(ctx, {
-    LIVE: { session: () => s, cancelSend() {}, ownerOf: x => x.agent || '', stopWatching: async (id, owner) => { calls.push(['stopWatching', id, owner]); return true; } },
+    winAgent: x => x.agent || '',
+    LIVE: { session: () => s, sessionFor: (id, a) => (routed && routed.agent === a ? routed : null), cancelSend() {}, ownerOf: x => x.agent || '', stopWatching: async (id, owner) => { calls.push(['stopWatching', id, owner]); return true; } },
     stopTapped: () => calls.push(['tapped']), stopPendingSend: (ww, sid, run) => calls.push(['stopPendingSend', sid, run]),
     toast: (...a) => calls.push(['toast', a[1]]), renderThreadNow() {},
   });
@@ -92,6 +93,13 @@ test('red square: switch on stops the run and the watcher; a watcher-only square
     assert.deepEqual(tap(true, s, ''), [['tapped'], ['stopWatching', 't1', agent], ['stopPendingSend', 't1', 'r9']], `${agent}: on: the run and its watcher (owner scope kept)`);
     assert.deepEqual(tap(true, { id: 't1', agent, followUp: watcher }, 'watch'), [['tapped'], ['toast', 'Stopping…'], ['stopWatching', 't1', agent]], `${agent}: watcher only: never a cancelSend`);
     assert.deepEqual(tap(true, { id: 't1', runId: 'r9', agent }, ''), [['tapped'], ['stopPendingSend', 't1', 'r9']], `${agent}: no watcher: the run only`);
+  }
+  // Same thread id on main and a routed agent: the routed window's red square stops the routed watcher, never main's
+  // watcher or main's run.
+  for (const [agent] of KINDS.slice(1)) {
+    const main = { id: 't1', runId: 'r-main', agent: '' }, routed = { id: 't1', agent, followUp: watcher };
+    assert.deepEqual(tap(true, main, 'watch', { win: agent, routed }), [['tapped'], ['toast', 'Stopping…'], ['stopWatching', 't1', agent]], `${agent}: the routed watcher, by the window's agent`);
+    assert.deepEqual(tap(true, { ...main, followUp: watcher }, '', { win: '', routed }), [['tapped'], ['stopWatching', 't1', ''], ['stopPendingSend', 't1', 'r-main']], `${agent}: the main window stops main's own`);
   }
 });
 
