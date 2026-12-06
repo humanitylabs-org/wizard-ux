@@ -560,7 +560,7 @@
     open(btn) { return viewer.open([{ url: btn.dataset.nmedia, name: btn.dataset.nmediaName || 'Picture', kind: 'image', mime: '' }]); },
   };
   // A picture the Notifications app can't serve (deleted, outside its roots): the plain line, never a broken image.
-  if (typeof document !== 'undefined') document.addEventListener('error', e => {
+  if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') document.addEventListener('error', e => {
     const img = e.target; if (!img || img.tagName !== 'IMG' || !img.hasAttribute('data-nmedia-img')) return;
     const box = img.closest('.nmedia'); if (box) box.outerHTML = NOTE_MEDIA_X;
   }, true);
