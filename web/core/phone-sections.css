@@ -314,17 +314,6 @@ html:root .sec-tile > .dsg.pbf-ic > svg { display: block; width: 24px; height: 2
 html:root .sec-tile > .dsg.pbf-ic[data-pbf="chats"] { translate: 2px 0; }
 html:root .sec-tile[data-sec="chats"]:has(> .pbf-ic) > .sec-bg { left: calc(50% + 8px); }
 
-/* the orb's white mic */
-html:root:not([data-shell="desktop"]):not([data-layout="two-orb"]) .device:not(.orb-corner) .dock .orb-app {
-  display: grid; place-items: center; position: absolute; inset: 0; z-index: 2; pointer-events: none; opacity: .96; mix-blend-mode: normal; transition: opacity 160ms; }
-html:root:not([data-shell="desktop"]):not([data-layout="two-orb"]) .device:not(.orb-corner) .dock .orb-app > * { display: none !important; }
-html:root:not([data-shell="desktop"]):not([data-layout="two-orb"]) .device:not(.orb-corner) .dock .orb-app::after {
-  content: ""; width: 38%; aspect-ratio: 1; background: white; filter: drop-shadow(0 0 3px color(srgb .0784 .0392 .1569 / .55)) drop-shadow(0 1px 1.5px color(srgb 0 0 0 / .45));
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='8.6' y='2' width='6.8' height='12.4' rx='3.4'/%3E%3Cpath d='M5.6 10.9a6.4 6.4 0 0 0 12.8 0M12 17.3v3.9' fill='none' stroke='%23000' stroke-width='2.1' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='8.6' y='2' width='6.8' height='12.4' rx='3.4'/%3E%3Cpath d='M5.6 10.9a6.4 6.4 0 0 0 12.8 0M12 17.3v3.9' fill='none' stroke='%23000' stroke-width='2.1' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat; }
-html:root:not([data-shell="desktop"]):not([data-layout="two-orb"]) .device:not(.orb-corner):is([data-voice="listen"], [data-voice="paused"], [data-voice="command"]) .dock .orb-app,
-html:root:not([data-shell="desktop"]):not([data-layout="two-orb"]) .device:not(.orb-corner)[data-sheet="launcher"] .dock .orb-app { opacity: 0; }
-
 /* Full screen with a visible Exit (wizard-ux issue 2300; James, AXM call 1 Dec 2026: "Oh, that's a full screen. I guess that
  * makes sense. It just needs to be restyled."). The phone only. Full screen itself (web/app.js syncImmersive, the
  * two-finger spread in web/app-pinch.js) is unchanged; this draws a way out you can see:
