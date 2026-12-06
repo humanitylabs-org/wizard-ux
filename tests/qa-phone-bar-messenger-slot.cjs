@@ -107,10 +107,10 @@ const report = { origin, web, case: CASE, width: W, steps: {} };
     report.steps.bar = { labels: bar, slot };
     await shot('bar');
     if (CASE === 'other') {
-      assert.deepEqual(bar, ['Home', 'Chats', 'WhatsApp', 'Apps'], '3. a real messaging app fills the slot ' + JSON.stringify(bar));
+      assert.deepEqual(bar, ['Home', 'Agents', 'Messages', 'Apps'], '3. a real messaging app fills the slot, unpinned so it still reads Messages ' + JSON.stringify(bar));
       assert.equal(slot.def, 'wizard-whatsapp');
     } else {
-      assert.deepEqual(bar, ['Home', 'Chats', 'Messenger', 'Apps'], '1. the slot reads Messenger, not an AI connection app ' + JSON.stringify(bar));
+      assert.deepEqual(bar, ['Home', 'Agents', 'Messages', 'Apps'], '1. the slot reads Messages, not an AI connection app ' + JSON.stringify(bar));
       assert.equal(slot.def, '', '1. no app fills the slot');
       // 2. A tap on Messenger offers to install it.
       await page.locator('#dock .sec-tile[data-sec="slot"]').click();
@@ -129,7 +129,7 @@ const report = { origin, web, case: CASE, width: W, steps: {} };
       report.steps.after = { labels: after, slot: s2 };
       await shot('after');
       assert.equal(s2.def, 'messenger', '2. Messenger fills the slot once installed');
-      assert.equal(after[2], 'Messenger');
+      assert.equal(after[2], 'Messages', 'unpinned: still the generic Messages label');
     }
     report.steps.errors = entry.errors;
     assert.deepEqual(entry.errors, [], 'no page errors');

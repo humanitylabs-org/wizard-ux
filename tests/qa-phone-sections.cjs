@@ -121,8 +121,8 @@ const measure = page => page.evaluate(() => {
           // 1) The bar: four tiles around today's orb.
           await page.evaluate(() => { WizCore.workspaceNav.setCount('wizard', 12); WizCore.workspaceNav.setCount('messenger', 3); }); await nap(300);
           steps.bar = await measure(page); steps.home = await state(page); await shot('home');
-          assert.deepEqual(steps.bar.order, ['home', 'chats', 'slot', 'apps'], 'Home, Chats | orb | Messenger, Apps');
-          assert.deepEqual(steps.home.tiles.map(t => t.label), ['Home', 'Chats', 'Messenger', 'Apps'], 'labels');
+          assert.deepEqual(steps.bar.order, ['home', 'chats', 'slot', 'apps'], 'Home, Agents | orb | Messages, Apps');
+          assert.deepEqual(steps.home.tiles.map(t => t.label), ['Home', 'Agents', 'Messages', 'Apps'], 'labels');
           const orbX = await center('#orbWrap'); const xs = steps.bar.tiles.map(t => t.x + t.w / 2);
           assert.ok(xs[0] < xs[1] && xs[1] < orbX.x && orbX.x < xs[2] && xs[2] < xs[3], 'two tiles each side of the orb');
           for (const t of steps.bar.tiles) { assert.ok(t.w >= 44 && t.h >= 44, `${t.sec}: a 44 px target (${t.w}x${t.h})`); assert.ok(!t.cut, `${t.sec}: its label fits`); }
@@ -194,7 +194,7 @@ const measure = page => page.evaluate(() => {
           await shot('pinned');
           await tap('slot'); if (!(await panelOpen())) await tap('slot'); await page.click('#appsPanel [data-apall]'); await nap(400); await page.click('#appsPanel [data-apopen="messenger"]'); await nap(1200);
           steps.reset = await state(page);
-          assert.equal(steps.reset.tiles[2].label, 'Messenger'); assert.equal(steps.reset.tiles[2].badge, '3', 'Messenger badge back');
+          assert.equal(steps.reset.tiles[2].label, 'Messages', 'unpinned: the generic Messages label, not Messenger'); assert.equal(steps.reset.tiles[2].badge, '3', 'Messenger badge back');
           assert.ok(puts.some(b => b.phoneSlot === ''), 'the reset is saved to the box');
           // 11) Chats keeps its place; Back: thread -> list -> Home, then stays on Home.
           await page.evaluate(id => __wos.openWizardThread(id), THREAD.id); await nap(1200);
