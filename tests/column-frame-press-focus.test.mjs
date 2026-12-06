@@ -40,6 +40,12 @@ test('a folded column still unfolds on a press without stealing focus', () => {
 });
 
 test('focusWin hands its scroll option on to the column', () => {
-  const resize = fs.readFileSync(new URL('../web/desktop/desktop-resize.js', import.meta.url), 'utf8');
-  assert.match(resize, /if \(twinFocus\(id, \{ scroll \}\)\) return;/);
+  const ctx = { addEventListener() {}, WizDesktop: { attach: () => ({}) }, document: { documentElement: { dataset: {} }, addEventListener() {} }, localStorage: { getItem: () => null } };
+  ctx.window = ctx;
+  ctx.globalThis = ctx; vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(new URL('../web/desktop/desktop-resize.js', import.meta.url), 'utf8'), ctx);
+  const seen = [];
+  const r = ctx.window.WizCore.desktopParts.resize({ C: { panes: {} }, desktopVars: { W: {}, ws: [], cur: 0 }, twinFocus: (id, opts) => { seen.push([id, opts?.scroll]); return true; } });
+  r.focusWin('w-msg', { scroll: false }); r.focusWin('w-msg');
+  assert.deepEqual(seen, [['w-msg', false], ['w-msg', true]]);
 });
