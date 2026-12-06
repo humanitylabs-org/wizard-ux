@@ -115,9 +115,22 @@ function executionStatus(status, runId, runStatus) {
   if (['waiting_for_approval', 'unknown', 'stopping'].includes(status)) return status;
   return runId && ['submitting', 'queued', 'running', 'stopping'].includes(runStatus) ? runStatus : status;
 }
-/** List lifecycle only: real run/queue or background helper, never tracker items.
- * Runtime controls must still use their own run predicate, not helper liveness. */
+/** An active same-thread follow-up (Agent Service thread-bound watcher, `followUp` on the row) still owes the owner
+ * a result, so the chat stays Working after the turn that set it up ended, whatever that turn's status line said
+ * (wizard-ux issue 2482). Not while the thread waits on him (needs you, your call, an approval, a recovery): that
+ * shows as itself. A completed, failed or stopped watcher leaves the row, and Working with it. */
+function followUpWorking(s) {
+  if (!s || s.archived || s.followUp?.active !== true || !(Number(s.followUp.count) > 0)) return false;
+  // A chat he snoozed stays snoozed; the follow-up's result brings it back on its own (a new turn).
+  return !['waiting_for_approval', 'unknown'].includes(s.status) && !['needs_you', 'check'].includes(s.attention?.state) && !deferred(s);
+}
+/** List lifecycle only: real run/queue, background helper or an owed follow-up, never tracker items.
+ * Runtime controls must still use their own run predicate (isRunWorking), not helper or follow-up liveness. */
 function isListWorking(s) {
+  return isRunWorking(s) || followUpWorking(s);
+}
+/** isListWorking without the follow-up: a run, queue or background helper actually going on this box now. */
+function isRunWorking(s) {
   if (!s || s.archived) return false;
   if (s.background) return true;
   const working = ['submitting', 'queued', 'running', 'stopping'];
@@ -605,7 +618,7 @@ const visibleIds = (rows, order, mode) => readyFlat(rows, order, mode).map(r => 
 /** The one unread tally for raw threads (+ notification rows): every Ready-side number is this, never the list length. */
 const unreadThreads = (rows, isNew, notes) => new Set((rows || []).filter(s => isNew(s)).map(s => s.id)).size + (notes || []).filter(n => !n.read).length;
 const unreadCount = rows => new Set((rows || []).filter(r => r.unread).map(r => r.id)).size;
-root.WizChatsListModel = Object.freeze({ STATES, stateOf, stateGroups, WORKING_SORTS, workingOrderOf, workingAt, workingSort, READY_SORTS, sortOf, PRIORITY_TIP, rankOf, readySort, executionStatus, isListWorking,
+root.WizChatsListModel = Object.freeze({ STATES, stateOf, stateGroups, WORKING_SORTS, workingOrderOf, workingAt, workingSort, READY_SORTS, sortOf, PRIORITY_TIP, rankOf, readySort, executionStatus, isListWorking, isRunWorking, followUpWorking,
   readyGroups, NOTES_PROJECT, NO_PROJECT, projectOf, titleInProject, projectGroups, GROUP_MODES, groupMode, readyFlat,
   readyStep, visibleIds, inboxWants, inboxReplied, placeOf, wantedResult, progressNote, learnWords, learnKind, sameKind, learnedPlace, SMART_INBOX, smartInboxOn, sentAsked, sentRequested, sentIndex, sentShown, sentKey, sentThreads, sentRest, ACTIVITY_SORTS, activitySortOf, activityMark, activitySort, activityGroups, activityList, unreadCount, unreadThreads, compareTime, deferred, sessionRow, sessionList, sessionRank, orderSessions, notificationRow, sortNotes, mixedRows, subjectGroups, priorityGroups });
 })(globalThis);

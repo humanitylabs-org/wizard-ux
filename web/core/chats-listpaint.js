@@ -268,8 +268,9 @@ window.WizCore.chatsParts.listpaint = function ({ actAllAgents, activityBody, ar
     const fab = feed ? (typeof chanComposer === 'function' ? chanComposer(w, feed) : '') : `<button type="button" class="ch-fab" data-chnew data-chfab aria-label="${AGID ? esc(`New chat with ${agentName(AGID)}`) : 'New chat'}"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>`;
     // The AI chats pill bar (wizard-ux issue 2235): Archived keeps the main list's New chat beside the bar.
     const fabAt0 = pillView && feed ? '<button type="button" class="ch-fab" data-chnew data-chfab aria-label="New chat"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>' : fab;
-    // (Inbox and Sent, wizard-ux issue 2483: the new-chat button draws a chat bubble with a pen, never a plus)
-    const fabAt = ist && pillView ? fabAt0.replace('<path d="M12 5v14M5 12h14"/>', '<path class="ch-fab-bub" d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/><path class="ch-fab-pen" d="m13.6 7.6 2.8 2.8M9 15.2l.5-2.6 5.3-5.3a1.4 1.4 0 0 1 2 2l-5.3 5.3z"/>') : fabAt0;
+    // (Inbox and Sent, wizard-ux issue 2483: the new-chat button draws the phone bar's Agents bubble (core/phone-bar.js) with a
+    // pen in it, never a plus)
+    const fabAt = ist && pillView ? fabAt0.replace('<path d="M12 5v14M5 12h14"/>', '<g class="ch-fab-bub"><circle cx="12.9" cy="11.9" r="8.95"/><path d="M5.3 16.6Q4.6 20.6 2.15 22.65Q6.4 22.2 8.9 19.7z"/></g><path class="ch-fab-pen" d="m14.3 7.9 1.9 1.9M9 15.9l.6-2.5 5.4-5.4a1.3 1.3 0 0 1 1.9 1.9l-5.4 5.4z"/>') : fabAt0;
     // Opened on the stored snapshot: say so, with a spinner, until the first fresh read lands (live.js SNAP_KEY).
     // Never let an old list pass for the latest (James, 21 Oct 2026): a failed or hung read, or a list older than a
     // minute, says when it was last updated; a pull-to-refresh shows its own progress and an "Up to date" flash.
