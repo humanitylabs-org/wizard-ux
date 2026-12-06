@@ -879,6 +879,7 @@
     emit(s,'state',{recording:true,paused:s.phase==='paused',hasSystemAudio:false}); changed();
     return {...marker};
   }
+  const NATIVE_LOAN = Symbol('nativeLoan');
   function deviceAdapter(d) {
     const parse = text => { try { return JSON.parse(text); } catch (_) { return null; } };
     async function read(id) {
@@ -900,7 +901,9 @@
         if (opts.systemAudio) throw fail('system_audio_unavailable', 'This native recorder does not capture computer audio.');
         let a = parse(d.recActive());
         if (a?.id && a.id !== previous?.nativeId) throw fail('busy', 'Microphone held by Wizard voice', { appId: 'wizard-voice' });
-        const id = previous?.nativeId || d.recStart(opts.kind || 'app');
+        // A take lent the meeting's microphone (NATIVE_LOAN, set only by the shell's loan, never by an app) starts on
+        // the meeting's loan; any other start stays the ordinary one, which a recording meeting refuses.
+        const id = previous?.nativeId || (opts[NATIVE_LOAN] ? d.recStartBorrowed(opts.kind || 'app', opts[NATIVE_LOAN]) : d.recStart(opts.kind || 'app'));
         // No page-mic permission probe on the phone (ux#2106): any page mic puts a Bluetooth speaker in call mode and
         // the WebView leaves it there. The phone asks for the permission itself and says why a start was refused.
         let why = ''; if (!id) try { why = String(d.recStartWhy?.() || ''); } catch (_) {}
@@ -1438,7 +1441,11 @@
   }
   async function ack(appId, id) {
     validate(appId, {});
-    if (typeof loanTakes !== 'undefined' && loanTakes.get(id) === appId) { loanTakes.delete(id); return; } // a borrowed take lives in memory only
+    if (typeof loanTakes !== 'undefined' && loanTakes.get(id) === appId) { // a borrowed take lives in memory only
+      loanTakes.delete(id); const nid = loanNative.get(id); loanNative.delete(id);
+      if (nid) try { W.WizardOSDevice?.recDone?.(nid); } catch (_) {}
+      return;
+    }
     const memory = memoryTakes.get(id);
     if (memory) {
       const s = memory.session;
@@ -1711,6 +1718,7 @@
    * the transcript shows the gap. No meeting recording: the take starts exactly as without the opt-in. */
   const LOAN_DEFAULT_MS = 60000, LOAN_MAX_MS = 5 * 60000, LOAN_GRACE_MS = 5000;
   const loanTakes = new Map(); // id -> appId: stopped borrowed takes until the app acknowledges them
+  const loanNative = new Map(); // id -> the phone's take id, released (recDone) when the app acknowledges it
   const loanName = appId => { const n = String(appId || '').replace(/^wizard-/, '').replace(/[-_.]+/g, ' ').trim() || 'An app'; return n[0].toUpperCase() + n.slice(1); };
   const loanWait = ms => new Promise(resolve => setTimeout(resolve, ms));
   async function lendOrStart(appId, opts = {}) {
@@ -1747,7 +1755,8 @@
     if (nativeMeeting && (typeof d?.recHandoffVersion !== 'function' || !(d.recHandoffVersion() >= 1) || typeof d.recHandoffBegin !== 'function' || typeof d.recHandoffEnd !== 'function'))
       throw fail('handoff_unavailable', 'Update the Wizard app on this phone to use the microphone while Recorder records.');
     if (!m.s?.row.pcm && !nativeMeeting) return null; // a meeting recorder that cannot hand off keeps today's answer
-    if (!navigator.mediaDevices?.getUserMedia || !W.MediaRecorder) throw fail('handoff_unavailable', 'This browser cannot record a borrowed take.');
+    const nativeTake = nativeMeeting && typeof d.recStartBorrowed === 'function' && typeof d.recStop === 'function' && typeof d.recRead === 'function';
+    if (!nativeTake && (!navigator.mediaDevices?.getUserMedia || !W.MediaRecorder)) throw fail('handoff_unavailable', 'This browser cannot record a borrowed take.');
     if (opts.preparedId) discardPrepared(appId, opts.preparedId);
     const maxMs = Math.min(opts.maxMs || LOAN_DEFAULT_MS, LOAN_MAX_MS);
     const L = appLoan = { id: 'app-' + crypto.randomUUID(), appId, meetingId: m.meetingId, captureId: m.captureId, s: m.s || null, native: !!m.native,
@@ -1768,6 +1777,17 @@
       }
       L.lent = true; loanNote(L, { status: 'paused' });
       if (L.ended) throw L.error || fail('cancelled', 'Capture was cancelled.');
+      if (nativeTake) {
+        // The phone app records only natively (ux#2106: a page mic puts a Bluetooth speaker in call mode): the take
+        // starts on the meeting's loan (recStartBorrowed), as the shell's own orb does (wizard-ux#2498).
+        const eng = await deviceAdapter(d).start({ kind: 'audio', [NATIVE_LOAN]: L.id }, { level: v => { for (const cb of L.levels) safeCall(cb, v); } });
+        L.engine = eng; L.mime = 'audio/aac';
+        if (L.ended) throw L.error || fail('cancelled', 'Capture was cancelled.');
+        L.recStartedAt = Date.now(); L.phase = 'recording';
+        L.maxTimer = setTimeout(() => { void loanStop(L).catch(() => {}); }, maxMs);
+        loanEmit(L, 'state', { recording: true, paused: false, micLoan: true }); changed();
+        return loanSession(L);
+      }
       L.stream = await navigator.mediaDevices.getUserMedia({ audio: micAudio(opts.audio) });
       if (L.ended) throw L.error || fail('cancelled', 'Capture was cancelled.');
       if (await externalMic()) throw fail('external_mic', EXTERNAL_MIC);
@@ -1814,6 +1834,7 @@
   }
   function loanQuiet(L) {
     clearTimeout(L.maxTimer); clearInterval(L.meter);
+    if (L.engine && !L.engineDone && !L.stopPromise) { L.engineDone = true; L.engine.detach?.(); void L.engine.cancel().catch(() => {}); }
     try { if (L.rec && L.rec.state !== 'inactive') L.rec.stop(); } catch (_) {}
     L.stream?.getTracks().forEach(t => t.stop()); void L.ctx?.close?.().catch(() => {});
     for (const cb of L.levels) safeCall(cb, 0);
@@ -1866,11 +1887,15 @@
       L.phase = 'stopping'; L.stopAt = Date.now(); changed();
       const rec = L.rec;
       if (rec && rec.state !== 'inactive') await bounded(new Promise(resolve => { rec.addEventListener('stop', resolve, { once: true }); try { rec.stop(); } catch (_) { resolve(); } }), 4000, 'stop_timeout').catch(() => {});
+      if (L.engine && !L.engineDone) { // the native take: closing its file gives the meeting its microphone back
+        L.engineDone = true;
+        try { const out = await L.engine.stop(); if (out?.blob?.size) { L.chunks = [out.blob]; L.nativeId = L.engine.nativeId; } } catch (e) { L.error ||= e; }
+      }
       const blob = new Blob(L.chunks, { type: L.mime }), outcome = blob.size ? 'captured' : 'failed';
       await loanEnd(L, outcome); // the meeting has its mic back before the app hears the take
       L.phase = blob.size ? 'stopped' : 'error'; changed();
       if (!blob.size) throw L.error || fail('empty_take', 'Nothing was recorded.');
-      loanTakes.set(L.id, L.appId);
+      loanTakes.set(L.id, L.appId); if (L.nativeId) loanNative.set(L.id, L.nativeId);
       setTimeout(() => loanTakes.delete(L.id), 10 * 60000); // an app that never acknowledges does not pin memory
       return { id: L.id, blob, mime: L.mime, startedAt: L.recStartedAt, durationMs: L.stopAt - L.recStartedAt,
         meta: { ...L.meta, micLoan: { meetingId: L.meetingId, id: L.id } }, streamChunks: [], durable: false };
@@ -1878,7 +1903,9 @@
   }
   function loanCancel(L) {
     L.cancelled = true; L.chunks = []; loanTakes.delete(L.id);
-    return loanEnd(L, 'cancelled').then(() => undefined);
+    // A native take is cancelled before the loan ends: the phone hands the microphone back only once it has stopped.
+    const native = L.engine && !L.engineDone ? (L.engineDone = true, L.engine.cancel().catch(() => {})) : null;
+    return Promise.resolve(native).then(() => loanEnd(L, 'cancelled')).then(() => undefined);
   }
   function loanSession(L) {
     const info = () => ({ phase: L.phase, inputStopped: !!L.ended || L.phase === 'stopping', error: L.error?.code || null, warning: null, native: null,

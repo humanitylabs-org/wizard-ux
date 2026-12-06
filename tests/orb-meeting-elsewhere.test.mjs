@@ -126,7 +126,7 @@ test('no meeting anywhere: the orb starts exactly as before', async () => {
 
 // --- An app's own window (home-screen icon / app link): its agent orb, its dictation orb and its Chats composer mic --
 const loanBlock = section(capture, '  /* An app borrows the meeting', '  // Host-only adapter seam.');
-function lend(opts) {
+function lend(opts, phone = false) {
   const N = { begin: 0, end: 0 };
   const device = { recHandoffVersion: () => 1, recHandoffBegin: (id, mid) => { N.begin++; return JSON.stringify({ id, meetingId: mid, status: 'paused', open: true }); },
     recHandoffEnd: id => { N.end++; return JSON.stringify({ id, open: false, status: 'recording' }); } };
@@ -138,14 +138,20 @@ function lend(opts) {
     stop() { this.state = 'inactive'; this.ondataavailable?.({ data: { size: 900 } }); for (const fn of this.l.stop || []) fn(); this.onstop?.(); } }
   const track = { stop() {}, addEventListener() {} };
   const ctx = { W: { WizardOSDevice: device, MediaRecorder }, globalThis: {}, active: null, appLoan: null, MEETING_APP: 'mizel', EXTERNAL_MIC: 'x', crypto: { randomUUID: () => 'r1-0000-0000-0000-000000000000' },
-    navigator: { mediaDevices: { getUserMedia: async () => ({ getTracks: () => [track], getAudioTracks: () => [track] }) } }, Blob: class { constructor(parts, o) { this.size = parts.reduce((n, p) => n + p.size, 0); this.type = o?.type; } },
+    navigator: { mediaDevices: { getUserMedia: async () => ({ getTracks: () => [track], getAudioTracks: () => [track] }) } }, Blob: class { constructor(parts, o) { this.size = parts.reduce((n, p) => n + (p.size ?? p.byteLength ?? 0), 0); this.type = o?.type; } },
     fail, safeCall: (fn, ...a) => { try { fn?.(...a); } catch (_) {} }, changed() {}, micAudio: a => a || {}, externalMic: async () => false, validate: (a, o) => ({ ...(o.meta || {}) }), discardPrepared() {},
     start: async () => { throw fail('busy', 'A meeting is recording. Pause or stop it first.', { appId: 'mizel' }); },
     meetingBridge: () => ({ status: async () => ({ recording: true, meetingId: 'recorder-window' }) }), bounded: p => p,
     beginVoiceBorrow: async () => { throw Error('not this page'); }, endVoiceBorrow: async () => { throw Error('not this page'); }, softStore: (s, fn) => fn(), put: async () => {},
     setTimeout: (fn, ms) => setTimeout(fn, Math.min(ms, 20)), clearTimeout, setInterval, clearInterval, Promise, JSON, Math, Date, String, Number, Object, Map, Set, Error };
-  vm.createContext(ctx); vm.runInContext(loanBlock + '\nthis.lendOrStart = lendOrStart;', ctx);
-  return { go: () => ctx.lendOrStart('owner', opts), N };
+  if (phone) Object.assign(device, { recActive: () => JSON.stringify(N.take ? { id: N.take } : null), recLevel: () => 40,
+    recStart: () => { N.plain = (N.plain || 0) + 1; return ''; }, recStartBorrowed: (kind, ev) => { N.borrowed = [kind, ev]; N.take = 'native-1'; return N.take; },
+    recStop: id => { N.take = null; N.stopped = id; return JSON.stringify({ id, ms: 1500, bytes: 4 }); }, recClaim: () => 'null',
+    recRead: () => JSON.stringify({ b64: Buffer.from('aacd').toString('base64'), next: -1 }), recCancel: id => { N.take = null; N.cancelled = id; }, recDone: id => { N.done = id; } });
+  Object.assign(ctx, { atob: b => Buffer.from(b, 'base64').toString('binary'), Uint8Array, setInterval: (fn, ms) => setInterval(fn, Math.max(ms, 20)), clearInterval,
+    navigator: phone ? { mediaDevices: { getUserMedia: async () => { N.pageMic = true; throw Error('page mic on the phone'); } } } : ctx.navigator });
+  vm.createContext(ctx); vm.runInContext(section(capture, '  const NATIVE_LOAN = Symbol', '  const MEETING_PCM_MS') + loanBlock + '\nthis.lendOrStart = lendOrStart;', ctx);
+  return { go: () => ctx.lendOrStart('owner', opts), N, ctx };
 }
 for (const [where, file, owner] of [['agent orb in an app\'s own window', 'core/app-chats.js', 'ORB_OWNER'], ['dictation orb in an app\'s own window', 'core/single-app-session.js', 'DICT_OWNER'],
   ['composer mic in a Chats window', 'core/chats-view.js', 'owner']]) {
@@ -159,3 +165,16 @@ for (const [where, file, owner] of [['agent orb in an app\'s own window', 'core/
     const row = await s.stop(); assert.ok(row.blob.size > 0); assert.equal(h.N.end, 1, 'the meeting has its microphone back');
   });
 }
+
+test('on the phone a borrowed app-window take records natively on the meeting\'s loan, never with the page mic', async () => {
+  const h = lend({ kind: 'audio', borrow: 'meeting', maxMs: 5 * 60000 }, true);
+  const s = await h.go();
+  assert.equal(s.meetingLoan, true); assert.equal(h.N.begin, 1);
+  assert.deepEqual(h.N.borrowed, ['audio', 'app-r1-0000-0000-0000-000000000000'], 'recStartBorrowed with the loan id');
+  assert.equal(h.N.plain, undefined, 'never the ordinary start'); assert.equal(h.N.pageMic, undefined, 'never the page microphone (ux#2106)');
+  const row = await s.stop();
+  assert.equal(h.N.stopped, 'native-1'); assert.ok(row.blob.size > 0); assert.equal(row.mime, 'audio/aac'); assert.equal(h.N.end, 1, 'the meeting has its microphone back');
+  // Cancel: the native take stops first, then the loan ends.
+  const c = lend({ kind: 'audio', borrow: 'meeting', maxMs: 60000 }, true); const t = await c.go();
+  await t.cancel(); assert.equal(c.N.cancelled, 'native-1'); assert.equal(c.N.end, 1);
+});

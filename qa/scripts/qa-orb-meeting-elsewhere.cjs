@@ -42,6 +42,9 @@ function otherWindowMeeting() {
     d.recCancel = id => { plainCancel(id); giveBack('cancelled'); };
   };
   install(); Object.defineProperty(window, '__qaInstallMeeting', { value: install });
+  // The phone app never opens the page microphone (ux#2106): count any attempt.
+  window.__qaPageMic = 0; const gum = navigator.mediaDevices?.getUserMedia?.bind(navigator.mediaDevices);
+  if (gum) navigator.mediaDevices.getUserMedia = c => { window.__qaPageMic++; return gum(c); };
 }
 
 (async () => {
@@ -111,7 +114,8 @@ function otherWindowMeeting() {
       await p.locator('.wapp-orb').click();
       await p.waitForFunction(() => window.__qaMeeting.paused === true && document.querySelector('.wapp-orb')?.dataset.state === 'listen', null, { timeout: 6000 }).catch(() => {});
       const st = await p.evaluate(() => ({ state: document.querySelector('.wapp-orb')?.dataset.state, paused: window.__qaMeeting.paused, calls: window.__qaMeeting.calls.slice(), toast: document.querySelector('#toast')?.textContent || '' }));
-      ok(st.state === 'listen' && st.paused && !/meeting is recording|held by|another window/i.test(st.toast), 'app window ' + kind + ': records by borrowing the meeting', st);
+      st.pageMic = await p.evaluate(() => window.__qaPageMic);
+      ok(st.state === 'listen' && st.paused && st.calls.includes('borrowed:audio') && st.pageMic === 0 && !/meeting is recording|held by|another window/i.test(st.toast), 'app window ' + kind + ': records natively on the meeting\'s loan (no page mic)', st);
       await p.waitForTimeout(700);
       await p.locator('.wapp-orb').click();
       await p.waitForFunction(() => window.__qaMeeting.paused === false && document.querySelector('.wapp-orb')?.dataset.state === 'idle', null, { timeout: 8000 }).catch(() => {});
@@ -119,7 +123,8 @@ function otherWindowMeeting() {
       if (kind === 'agent orb') for (let i = 0; i < 40 && !f.writes.some(w => /\/v1\/runs$/.test(w.path)); i++) await p.waitForTimeout(250);
       const done = kind === 'dictation orb' ? await frame.locator('#a').inputValue() : f.writes.filter(w => /\/v1\/runs$/.test(w.path)).length;
       end.toast = await p.evaluate(() => document.querySelector('#toast')?.textContent || ''); end.writes = f.writes.map(w => w.path);
-      ok(end.paused === false && end.state === 'idle' && (kind === 'dictation orb' ? /spoken words/.test(done) : done >= 1), 'app window ' + kind + ': the words arrive and the meeting records again', { ...end, done });
+      end.released = await p.evaluate(() => window.__qaNativeStore().calls.filter(c => c[0] === 'done').length); // the phone's copy released once delivered
+      ok(end.paused === false && end.state === 'idle' && end.released >= 1 && (kind === 'dictation orb' ? /spoken words/.test(done) : done >= 1), 'app window ' + kind + ': the words arrive and the meeting records again', { ...end, done });
       await f.context.close();
     }
     // No meeting: the orb starts as before, with no loan.
