@@ -62,7 +62,8 @@
     "wizard/status-marks",
     "wizard/app-short-names",
     "wizard/chats-double-tap",
-    "wizard/inbox-cards"
+    "wizard/inbox-cards",
+    "wizard/phone-bar-filled"
   ],
   "defaults": [
     "wizard/update-hold-open"
@@ -97,5 +98,11 @@
       "wizard/settings-home"
     ]
   },
-  "choices": {}
+  "choices": {
+    "phone-bar-look": {
+      "name": "Phone bar icons",
+      "hint": "How the icons and names in the phone's bottom bar look",
+      "area": "phone"
+    }
+  }
 }

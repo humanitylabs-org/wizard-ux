@@ -1,0 +1,51 @@
+/* Filled phone bar (wizard-ux issue 2484, off by default; Robert picked the icons on 2 and 3 Dec 2026, the sizes,
+ * height and names on 5 and 6 Dec). core/phone-bar.js draws the four filled shapes and the names Home, Agents, Messages,
+ * Apps while this switch is on (an app pinned into the third slot, or open in Apps, keeps its own icon and name); this
+ * file gives them their one colour and, on the phone only, makes the bar 10 px taller:
+ * 1. --dock-h 76 px (66 today; 88 on an iPhone in James's five skins, 78 today). The safe area stays below it (the dock is
+ *    --dock-h + --safe-b tall), and everything that reads --dock-h (the AI chats pill bar and +, sheets, toasts) rises
+ *    10 px with it and keeps its gap.
+ * 2. The tiles fill the bar's height and place their parts from its top edge (393 x 852 phone: the bar's top at y 776,
+ *    the 24 px icon box at 790.35, so the hat's ink starts at 792, the bubbles' at 793.3, the grid's at 791; the
+ *    labels' baseline at 827.2). The orb sits 1 px higher than centred, 6 px above today.
+ * 3. Icons: #8F8CA3 resting, #C4B5FD on the selected place, full strength (the sheen is in the shape's own gradient);
+ *    the labels keep today's look (the selected one white, the others dimmed). Agents sits 2 px right of its column's
+ *    centre, and its count badge moves with it.
+ * 4. The orb shows a plain white mic (capsule, U cradle, short stem, no base) instead of the app mark. */
+html[data-tweaks~="wizard/phone-bar-filled"]:root:not([data-shell="desktop"]) { --dock-h: 76px; }
+html[data-tweaks~="wizard/phone-bar-filled"]:root:is([data-skin="nebula"], [data-skin="grove"], [data-skin="tide"], [data-skin="ember"], [data-skin="signal"]):not([data-shell="desktop"])[data-phone-nav-ios] { --dock-h: 88px; }
+
+/* 2. the tiles, from the bar's top edge */
+html[data-tweaks~="wizard/phone-bar-filled"]:not([data-shell="desktop"]) #dock[data-sections] > .sec-side { align-self: stretch; align-items: stretch; margin-top: 0; }
+html[data-tweaks~="wizard/phone-bar-filled"]:not([data-shell="desktop"]) #dock[data-sections] > .sec-side > .sec-tile { justify-content: flex-start; min-height: 0; padding: 13.4px 2px 0; gap: 0; }
+html[data-tweaks~="wizard/phone-bar-filled"]:not([data-shell="desktop"]) #dock[data-sections] > .sec-side > .sec-tile > .sec-nm { margin-top: 3.85px; }
+html[data-tweaks~="wizard/phone-bar-filled"]:not([data-shell="desktop"]) #dock[data-sections] > .sec-side > .sec-tile:not(#_) > .dsg:not(.pbf-ic) { margin-block: 1px; }
+/* (the badge: on the Agents bubble's top right, 7.9 px under the bar's top; a wide count on a narrow phone slides left
+ * so it never touches the orb. The tile is a size container, so 100cqi + 4px is its width (inside its 2 px sides), and the orb's edge is a tile width
+ * less half the orb from the tile's centre: wizard-ux#1946's even spacing.) */
+html[data-tweaks~="wizard/phone-bar-filled"]:not([data-shell="desktop"]) #dock[data-sections] > .sec-side > .sec-tile[data-sec="chats"] { container-type: inline-size; }
+html[data-tweaks~="wizard/phone-bar-filled"]:not([data-shell="desktop"]) #dock[data-sections] > .sec-side > .sec-tile[data-sec="chats"] > .sec-bg { top: 7.9px; translate: min(0px, calc(100cqi + 4px - var(--orb, 44px) / 2 - 9px - 100%)) 0; }
+html[data-tweaks~="wizard/phone-bar-filled"]:not([data-shell="desktop"]) #device:not(.orb-corner) #dock[data-sections] > #orbWrap { translate: 0 -1px; }
+
+/* 3. one colour, filled (both shells: the desktop's bar draws the same tiles) */
+html[data-tweaks~="wizard/phone-bar-filled"] .sec-tile > .dsg.pbf-ic { flex: none; width: 24px; height: 24px; color: #8F8CA3; opacity: 1; background: none; border: 0; box-shadow: none; }
+html[data-tweaks~="wizard/phone-bar-filled"] .sec-tile.on > .dsg.pbf-ic { color: #C4B5FD; }
+html[data-tweaks~="wizard/phone-bar-filled"] .sec-tile:not(.on) > .dsg.pbf-ic { opacity: 1; }
+/* (on the phone the lit bar's resting look, wizard-ux issue 2233, dims and greys the others: these keep their colour; the
+ * selected one keeps its glow) */
+html[data-tweaks~="wizard/phone-bar-filled"]:not([data-shell="desktop"]) #dock .sec-tile:not(.on):not(#_) > .dsg.pbf-ic { opacity: 1; filter: none; color: #8F8CA3; }
+html[data-tweaks~="wizard/phone-bar-filled"]:not([data-shell="desktop"]) #dock .sec-tile.on:not(#_) > .dsg.pbf-ic { color: #C4B5FD; }
+html[data-tweaks~="wizard/phone-bar-filled"] .sec-tile > .dsg.pbf-ic > svg { display: block; width: 24px; height: 24px; overflow: visible; stroke: none; }
+html[data-tweaks~="wizard/phone-bar-filled"] .sec-tile > .dsg.pbf-ic[data-pbf="chats"] { translate: 2px 0; }
+html[data-tweaks~="wizard/phone-bar-filled"] .sec-tile[data-sec="chats"]:has(> .pbf-ic) > .sec-bg { left: calc(50% + 8px); }
+
+/* 4. the orb's white mic */
+html[data-tweaks~="wizard/phone-bar-filled"]:not([data-shell="desktop"]):not([data-layout="two-orb"]) .device:not(.orb-corner) .dock .orb-app {
+  display: grid; place-items: center; position: absolute; inset: 0; z-index: 2; pointer-events: none; opacity: .96; mix-blend-mode: normal; transition: opacity 160ms; }
+html[data-tweaks~="wizard/phone-bar-filled"]:not([data-shell="desktop"]):not([data-layout="two-orb"]) .device:not(.orb-corner) .dock .orb-app > * { display: none !important; }
+html[data-tweaks~="wizard/phone-bar-filled"]:not([data-shell="desktop"]):not([data-layout="two-orb"]) .device:not(.orb-corner) .dock .orb-app::after {
+  content: ""; width: 38%; aspect-ratio: 1; background: #fff; filter: drop-shadow(0 0 3px rgba(20, 10, 40, .55)) drop-shadow(0 1px 1.5px rgba(0, 0, 0, .45));
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='8.6' y='2' width='6.8' height='12.4' rx='3.4'/%3E%3Cpath d='M5.6 10.9a6.4 6.4 0 0 0 12.8 0M12 17.3v3.9' fill='none' stroke='%23000' stroke-width='2.1' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='8.6' y='2' width='6.8' height='12.4' rx='3.4'/%3E%3Cpath d='M5.6 10.9a6.4 6.4 0 0 0 12.8 0M12 17.3v3.9' fill='none' stroke='%23000' stroke-width='2.1' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat; }
+html[data-tweaks~="wizard/phone-bar-filled"]:not([data-shell="desktop"]):not([data-layout="two-orb"]) .device:not(.orb-corner):is([data-voice="listen"], [data-voice="paused"], [data-voice="command"]) .dock .orb-app,
+html[data-tweaks~="wizard/phone-bar-filled"]:not([data-shell="desktop"]):not([data-layout="two-orb"]) .device:not(.orb-corner)[data-sheet="launcher"] .dock .orb-app { opacity: 0; }

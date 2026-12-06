@@ -33,7 +33,7 @@
       "when": "only when this Wizard reports it"
     },
     "storage": {
-      "help": "Storage & backups: disk space and backups, from the apps that handle them.",
+      "help": "Storage & backups: disk space and backups, from their apps.",
       "when": "only when an installed app adds something here"
     },
     "appearance": {
@@ -86,7 +86,7 @@
     "backup-status": { "help": "Backup status." },
     "home-cards": { "help": "Which cards are on Home." },
     "disk-encryption": {
-      "help": "Disk: one line saying whether this Wizard's disk is encrypted (e.g. unlocks with the box's security chip, or protected by FileVault on a Mac).",
+      "help": "Disk: one line saying whether this Wizard's disk is encrypted (e.g. by the box's security chip, or by FileVault on a Mac).",
       "controls": {
         "Disk": null,
         "Disk encryption": "the line written by the box itself"
@@ -473,6 +473,10 @@
     "wizard/phone-bar-big": {
       "help": "Phone.",
       "where": "Settings › Try new features › Big phone bar icons"
+    },
+    "wizard/phone-bar-filled": {
+      "help": "Phone.",
+      "where": "Settings › Try new features › Filled phone bar"
     },
     "miguel/machines-home": {
       "help": "A slim status strip on Home.",

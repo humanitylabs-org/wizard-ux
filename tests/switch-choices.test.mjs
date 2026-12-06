@@ -40,7 +40,8 @@ test('the switch ships off, linked to its issue, in Settings; the old switch mig
 
 // static-rule: a manifest `choice` names a catalog group with two shipped members (an inventory of the groups)
 test('the groups, each member naming its group in its manifest', () => {
-  const want = {};
+  // (Big phone bar icons and the filled bar, wizard-ux issue 2484, both size the phone bar's tiles: pick one)
+  const want = { 'phone-bar-look': ['wizard/phone-bar-big', 'wizard/phone-bar-filled'] };
   assert.deepEqual(Object.keys(catalog.choices), Object.keys(want));
   for (const [g, ids] of Object.entries(want)) {
     assert.ok(catalog.choices[g].name && catalog.choices[g].hint, g + ' has a name and a hint');
