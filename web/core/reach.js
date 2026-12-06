@@ -436,7 +436,7 @@
   function restartRunning() {
     try {
       const L = window.WizLive, rows = L?.unified?.() || [], model = window.WizChatsListModel;
-      const busy = s => !RESTART_SAVED.includes(s.status) && !restartHeld(s) && ((model?.isListWorking ? model.isListWorking(s) : RESTART_BUSY.includes(s.status))
+      const busy = s => !RESTART_SAVED.includes(s.status) && !restartHeld(s) && ((model?.isRunWorking ? model.isRunWorking(s) : model?.isListWorking ? model.isListWorking(s) : RESTART_BUSY.includes(s.status))
         || (!!s.runId && RESTART_BUSY.includes(s.lastRunStatus)) || !!L?.pendingRun?.(s.id));
       return rows.filter(s => s && !s.archived && !s.hidden && busy(s)).map(s => String(s.title || 'Untitled chat'));
     } catch (_) { return []; }
