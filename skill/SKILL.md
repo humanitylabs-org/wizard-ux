@@ -184,7 +184,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Big phone bar icons**: Phone.
 - **Bigger tag pictures in Agents**: Phone: 48 px.
 - **Bottom app bar on desktop**: Any width.
-- **Calm offline card**: Offline card: one next step, Check again.
+- **Calm offline card**: One next step, Check again.
 - **Centred top dock**: Desktop: dock top centre.
 - **Chat tabs at the bottom**: Phone.
 - **Chats + Messenger view**: Desktop: Chats left, Messenger right. Where: Settings › Appearance › Shell view › Chats + Messenger.
@@ -195,7 +195,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Check for updates**: Looks for a WizardOS update now.
 - **Clear status marks in Chats**: One clear mark per chat row.
 - **Desktop keys refresh**: ⌥ keys on chat columns.
-- **Dock position and pinned chats**: Desktop: dock edge, pinned chats. Where: Settings › Appearance › Dock position.
+- **Dock position and pinned chats**: Dock edge, pinned chats. Where: Settings › Appearance › Dock position.
 - **Double-tap Chats for Inbox**: Back to Inbox, at the top.
 - **Hide the bottom bar in an open chat**: Chat fills the phone.
 - **Inbox as catch-up cards**: Cards, summaries open.
@@ -209,6 +209,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **One quiet phone notification**: Android: no Ready line.
 - **One Stop button**: Running chat: Stop only in the box.
 - **One-tap Snooze · bottom of Ready**: Snooze parks a thread at Ready's bottom.
+- **Plain plus on New chat**: The plain +.
 - **Preview apps your agent builds**: Agent-built apps preview by their chat.
 - **Private agent ready ahead**: Private agent builds behind Welcome.
 - **Private first setup**: New installs start private with Tinfoil.
