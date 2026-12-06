@@ -50,7 +50,7 @@ test('agent parity: main, host-profile, container and restricted lists all get t
     vm.createContext(ctx);
     vm.runInContext(`${between(paint, '    const fab = feed ? ', '\n')}\n${between(paint, '    const plusOn = ', '\n')}\n${between(paint, '    const penFab = ', '\n')}\nthis.out = penFab(fab);`, ctx);
     const kind = AGID || 'main';
-    assert.match(ctx.out, AGID ? new RegExp(`aria-label="New chat with ${esc(name).replace(/[()]/g, '\\$&')}"`) : /aria-label="New chat"/, `${kind}: label unchanged`);
+    assert.ok(ctx.out.includes(AGID ? `aria-label="New chat with ${esc(name)}"` : 'aria-label="New chat"'), `${kind}: label unchanged`);
     assert.match(ctx.out, /class="ch-fab" data-chnew data-chfab/, `${kind}: same button and tap hooks`);
     if (on) { assert.match(ctx.out, /<path d="M12 5v14M5 12h14"\/>/, `${kind}: plain plus`); assert.doesNotMatch(ctx.out, /ch-fab-bub|ch-fab-pen/, `${kind}: no bubble or pen`); }
     else { assert.match(ctx.out, /ch-fab-pen/, `${kind}: switch off keeps the bubble with a pen`); assert.doesNotMatch(ctx.out, /M12 5v14M5 12h14/, `${kind}: off, no plus`); }
