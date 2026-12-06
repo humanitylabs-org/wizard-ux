@@ -17,7 +17,7 @@ function fixture(id='morning-report') {
  const location=new URL('https://wizard.example/wizard-os-home/'), posted=[];
  const win=new El('article'), bar=new El('header'); bar.className='wbar'; win.append(bar);
  const child={location:new URL('/'+id+'/',location),document:{},addEventListener(){},postMessage:(m)=>posted.push(m)};
- const frame={tagName:'IFRAME',src:child.location.href,isConnected:true,contentWindow:child,hasAttribute:()=>false,addEventListener(){},removeEventListener(){},closest:s=>s==='.win'?win:null};
+ const frame={tagName:'IFRAME',src:child.location.href,isConnected:true,contentWindow:child,hasAttribute:()=>false,own:false,toggleAttribute(k,on){if(k==='data-app-head')this.own=!!on;},addEventListener(){},removeEventListener(){},closest:s=>s==='.win'?win:null};
  const app={id,kind:'wizard',url:'/'+id+'/'};
  const window={WizCore:{apps:()=>({APPS:[app]}),workspaceNav:{setCount(){}}},dispatchEvent(){}};
  vm.runInNewContext(source,{window,location,URL,addEventListener(){},setInterval(){},setTimeout,clearTimeout,document:{hidden:false,readyState:'loading',addEventListener(){},createElement:t=>new El(t)},CustomEvent:class{},navigator:{},JSON});
@@ -104,4 +104,33 @@ test('phone icon tools keep a 44px tap target over the slim skin bars',()=>{
  assert.equal(cascade(search,css,{pseudo:'::after'}).background,undefined,'no dot without one');
  const desk=page('desktop').querySelector('.wtools > *');
  assert.notEqual(cascade(desk,css)['min-width']?.value,'44px','the desktop bar keeps its compact tools');
+});
+test('an app may draw its own header: {own: true} asks the phone to hide its header over that window (wizard-messenger issue 640)',()=>{
+ const f=fixture(); assert.equal(f.service.titlebar.set(tools),true); assert.equal(f.frame.own,false);
+ assert.equal(f.service.titlebar.set({own:true}),true); assert.equal(f.frame.own,true,'the frame carries data-app-head');
+ assert.equal(box(f),undefined,'no buttons are left in the hidden header');
+ f.service.titlebar.set(tools); assert.equal(f.frame.own,false,'a list of buttons brings the header back'); assert.equal(box(f).children.length,4);
+ f.service.titlebar.set({own:true}); f.service.titlebar.set(null); assert.equal(f.frame.own,false,'null brings it back');
+ const g=fixture(); g.service.titlebar.set({own:true}); g.detach(); assert.equal(g.frame.own,false,'closing the window clears it');
+ for(const bad of [{own:false},{own:true,tools:[]},{own:'yes'},{}]) assert.throws(()=>fixture().service.titlebar.set(bad),'only exactly {own: true} is taken');
+});
+test('the phone hides its header only over a window that asked; the desktop keeps its title bar',()=>{
+ const css=readFileSync(new URL('../web/core/home-screen-apps.css',import.meta.url),'utf8');
+ const shown=(shell,asked)=>{
+  const d=createDocument(); if(shell) d.documentElement.setAttribute('data-shell',shell);
+  d.body.innerHTML='<div class="device"><article class="win app-frame"><header class="wbar"><span class="wt">Messenger</span></header><div class="wbody"><iframe></iframe></div></article></div>';
+  if(asked) d.querySelector('iframe').setAttribute('data-app-head','');
+  return cascade(d.querySelector('.wbar'),css).display?.value;
+ };
+ assert.equal(shown('',true),'none','phone: the header steps aside for the app that asked');
+ assert.notEqual(shown('',false),'none','phone: every other app keeps it');
+ assert.notEqual(shown('desktop',true),'none','desktop: the title bar stays');
+ const single=asked=>{
+  const d=createDocument(); d.documentElement.setAttribute('data-app-session','');
+  d.body.innerHTML='<div id="device"><div id="singleApp" class="win full"><header class="wbar wapp-head"><span class="wt">Messenger</span></header><iframe></iframe></div></div>';
+  if(asked) d.querySelector('iframe').setAttribute('data-app-head','');
+  return {head:cascade(d.querySelector('.wapp-head'),css).display?.value,inset:cascade(d.querySelector('iframe'),css).inset?.value};
+ };
+ assert.equal(single(true).head,'none','home-screen icon: no header'); assert.equal(single(true).inset,'var(--single-cut, 0px) 0 0','the app starts under the status bar');
+ assert.notEqual(single(false).head,'none'); assert.match(single(false).inset,/44px/);
 });
