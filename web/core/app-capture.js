@@ -745,12 +745,55 @@
     if (!phoneMic()) return asked ?? { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
     return asked && typeof asked === 'object' ? { ...asked, ...PLAIN_MIC, channelCount: asked.channelCount ?? PLAIN_MIC.channelCount } : { ...PLAIN_MIC };
   }
-  function beginVoiceBorrow(eventId) {
+  function beginVoiceBorrow(eventId, opts = {}) {
     const s=active;
     if (s?.borrowWork) return Promise.reject(fail('busy','A microphone handoff is already changing.'));
-    const work=beginVoiceBorrowImpl(eventId);
+    const work=s ? beginVoiceBorrowImpl(eventId) : borrowElsewhere(eventId, opts?.meetingId);
     if(s) { s.borrowWork=work; work.finally(()=>{if(s.borrowWork===work)s.borrowWork=null;}).catch(()=>{}); }
     return work;
+  }
+  /* A meeting recording for another Wizard window (wizard-ux#2498). On the phone every app opens in its own Android
+   * window (wizard-os#650), so Recorder's meeting runs in the Android meeting service for Recorder's window while this
+   * page (Chats, another app) never started it. The orb borrows it straight from the service, like an app's borrowed
+   * take does (DeviceBridge handoff ABI v1): recHandoffBegin pauses it, the orb's native take starts with
+   * recStartBorrowed, and the service gives the microphone back once the take is in custody (or cancelled).
+   * meetingElsewhere(): null when this page owns the meeting or has no meeting service (no wait on a desktop), else a
+   * promise of { meetingId, captureId, native } or null (no meeting records; the service did not answer in 1.5 s). */
+  let elsewhereLoan = null;
+  function meetingElsewhere() {
+    const d = W.WizardOSDevice;
+    if (active || typeof d?.recHandoffBegin !== 'function') return null;
+    let b = null; try { b = meetingBridge(); } catch (_) { return null; }
+    if (!b?.status) return null;
+    return bounded(Promise.resolve().then(() => b.status()), 1500, 'native_status').then(st =>
+      st?.recording === true && typeof st.meetingId === 'string' && st.meetingId ? { meetingId: st.meetingId, captureId: 'native-' + st.meetingId, native: true } : null, () => null);
+  }
+  async function borrowElsewhere(eventId, meetingId) {
+    if (typeof eventId !== 'string' || !/^[A-Za-z0-9_-]{8,100}$/.test(eventId)) throw fail('invalid_id','Invalid handoff id.');
+    if (appLoan) throw fail('mic_borrowed', loanName(appLoan.appId) + ' is using the meeting\u2019s microphone. Try again in a moment.', { appId: appLoan.appId });
+    if (!meetingId) meetingId = (await meetingElsewhere())?.meetingId;
+    if (!meetingId) throw fail('handoff_unavailable', 'This recorder cannot hand off its microphone.');
+    const d = W.WizardOSDevice;
+    if (typeof d?.recHandoffVersion !== 'function' || !(d.recHandoffVersion() >= 1) || typeof d.recStartBorrowed !== 'function' || typeof d.recHandoffEnd !== 'function')
+      throw fail('handoff_unavailable', 'Update the Wizard app on this phone to use the microphone while Recorder records.');
+    const receipt = JSON.parse(d.recHandoffBegin(eventId, meetingId) || 'null');
+    if (receipt?.status !== 'paused' || receipt.open !== true || receipt.id !== eventId || receipt.meetingId !== meetingId)
+      throw fail('handoff_unavailable', 'Recorder did not hand over the microphone. Try again in a moment.');
+    receipt.micReleased = true; // ABI v1 begin returns only after the meeting's capture joined and released the mic
+    elsewhereLoan = { id: eventId, meetingId }; changed();
+    return { ...receipt };
+  }
+  // Hand the borrowed microphone back (the service also does it itself when the take reaches custody). A take recovered
+  // after a reload has no page record: the service's receipt for that id still settles it.
+  async function returnElsewhere(eventId) {
+    const mine = elsewhereLoan?.id === eventId, d = W.WizardOSDevice;
+    if (mine) { elsewhereLoan = null; changed(); }
+    for (let i = 0; i < (mine ? 10 : 1); i++) {
+      let r = null; try { r = typeof d?.recHandoffEnd === 'function' ? JSON.parse(d.recHandoffEnd(eventId) || 'null') : null; } catch (_) {}
+      if (r?.id === eventId && r.open === false) return { ...r, endedAt: Date.now() };
+      if (mine) await new Promise(res => setTimeout(res, 150)); // a cancelled take is still closing its file
+    }
+    throw fail(mine ? 'handoff_unavailable' : 'stale_handoff', mine ? 'Native microphone return was not confirmed.' : 'This microphone loan is not active.');
   }
   async function beginVoiceBorrowImpl(eventId) {
     const s = active;
@@ -812,6 +855,7 @@
   }
   async function endVoiceBorrowImpl(eventId, detail={}) {
     const s=active;
+    if (!s || (s.borrow?.id !== eventId && elsewhereLoan?.id === eventId)) return returnElsewhere(eventId);
     if (!s || s.borrow?.id!==eventId || !s.borrow.micReleased) throw fail('stale_handoff','This microphone loan is not active.');
     const b=s.borrow, marker=s.row.meta.handoffs.find(x=>x.id===eventId);
     Object.assign(marker,{status:detail.status==='cancelled'?'cancelled':'captured',voiceTakeId:String(detail.voiceTakeId||''),endedAt:Date.now()});
@@ -1851,7 +1895,7 @@
   // Host-only adapter seam. Apps get only the frozen facade via app-services;
   // never expose configureNative through RPC or allow arbitrary bridge eval.
   W.WizAppCapture = Object.freeze({ version: 1, start: lendOrStart, attach, settle, pending, ack, prepare, discardPrepared, capabilities, getState: state,
-    beginVoiceBorrow, endVoiceBorrow, reloadCheck, reconcileReload, pageAudioFree, cancelReloadRecovery, prepareReload, closeApp, staleTakes, rescueTake,
+    beginVoiceBorrow, endVoiceBorrow, meetingElsewhere, reloadCheck, reconcileReload, pageAudioFree, cancelReloadRecovery, prepareReload, closeApp, staleTakes, rescueTake,
     current(appId) { validate(appId,{}); const r=active?.row.appId===appId ? active.row : [...recoveryLive].map(id=>ownedRows.get(id)).find(r=>r?.appId===appId);
       const live = active?.row.id === r?.id;
       return r ? {id:r.id,appId:r.appId,active:live,recording:live && active.phase === 'recording' && !!active.engine && !active.inputStopped,
