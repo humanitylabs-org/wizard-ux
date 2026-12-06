@@ -40,15 +40,18 @@
       }catch(e){failed(row,0,e?.message);/* original journal remains retryable; never re-send the message */}
     }}finally{syncing=false;}
   }
-  async function begin() {
+  // elsewhere: a meeting recording for another Wizard window (WizAppCapture.meetingElsewhere, wizard-ux#2498).
+  async function begin(elsewhere) {
     if(busy)throw Error('A microphone handoff is already starting');busy=true;
     const s=window.WizAppCapture.getState(), id='orb-'+crypto.randomUUID();let loan;
+    // Not this page's meeting: the Android meeting service lends it, and the orb's take is native (recStartBorrowed).
+    const m=!s.active&&elsewhere?.meetingId?elsewhere:null, meetingId=m?m.meetingId:s.meetingId, captureId=m?m.captureId:s.id;
     try {
-      if(!s.meetingId)throw Error('Microphone held by another app');
-      update(id,{meetingId:s.meetingId,captureId:s.id,status:'reserving',pausedAt:Date.now()});
-      loan=await window.WizAppCapture.beginVoiceBorrow(id);
+      if(!meetingId)throw Error('Microphone held by another app');
+      update(id,{meetingId,captureId,status:'reserving',pausedAt:Date.now()});
+      loan=await window.WizAppCapture.beginVoiceBorrow(id,{meetingId});
       update(id,{...loan,voiceTakeId:undefined,status:'paused'});
-      return {...loan,native:s.native,captureId:s.id};
+      return {...loan,native:s.active?s.native:true,captureId};
     }catch(e){if(loan)await window.WizAppCapture.endVoiceBorrow(id,{status:'cancelled'}).catch(()=>{});throw e;}
     finally{busy=false;}
   }

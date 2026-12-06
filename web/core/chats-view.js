@@ -238,7 +238,8 @@
           await send(saved, wid, sid); return 'sent';
         }
         const route = chats().modelRoute(wid, sid), session = window.WizLive?.session(sid);
-        take.session = await resource.start(owner, {kind:'audio', meta:{appId, sessionId:sid, route, runId:chats().isWorking(session) ? session.runId || '' : ''}});
+        // While Recorder records a meeting, this short take borrows its microphone (wizard-ux#2498).
+        take.session = await resource.start(owner, {kind:'audio', borrow:'meeting', maxMs:5 * 60000, meta:{appId, sessionId:sid, route, runId:chats().isWorking(session) ? session.runId || '' : ''}});
         return 'started';
       })().catch(e => {
         if (!take?.session) take = null;
