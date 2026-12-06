@@ -9,7 +9,9 @@
 //      to the background and comes back (visibilitychange + Android's wos-native-resume): it is on build B within a few
 //      seconds, and its orb then turns blue over a focused field;
 //   2. the same through the installed web PWA's install page (the one-app page in its frame);
-//   3. the same with text typed in the app's field: the window stays as it is (nothing typed is lost).
+//   3. the same with text typed in the app's field: the window stays as it is (nothing typed is lost);
+//   4. the same while the app holds back updates for unsaved work (WizardApp.update.hold): it stays; once released and
+//      the window is hidden, it loads the new build.
 // QA_EXPECT=broken (QA_WEB_FROM=<a parent build's web dir>) asserts the parent keeps the old page (the reported bug).
 // The browser here never really hides a page, so the test drives document.hidden itself, as Android does when the
 // window goes to the background.
@@ -41,8 +43,8 @@ const setHidden = async (q, hidden) => q.evaluate(h => {
   if (!h) { const res = w => { w.dispatchEvent(new Event('wos-native-resume')); for (let i = 0; i < w.frames.length; i++) { try { res(w.frames[i]); } catch (_) {} } }; res(window); }
 }, hidden);
 
-async function run(b, { pwa = false, typed = '' }) {
-  const tag = `${pwa ? 'pwa' : 'android'}${typed ? '-typed' : ''}`;
+async function run(b, { pwa = false, typed = '', held = false }) {
+  const tag = `${pwa ? 'pwa' : 'android'}${typed ? '-typed' : ''}${held ? '-held' : ''}`;
   point(A);
   const e = { writes: [], routes: [], created: [], runs: [], rows: BASE.slice(), routed: {} };
   const ctx = await context(b, { skin: 'nebula', entry: e });
@@ -68,6 +70,8 @@ async function run(b, { pwa = false, typed = '' }) {
   await h.evaluate(() => { window.__qaBuildA = 1; localStorage.setItem('wos.app-chats.tip.v1', '1'); });
   const app = () => q.frames().find(f => { try { return new URL(f.url()).pathname.startsWith(SEARCH.url); } catch (_) { return false; } });
   if (typed) { await app().locator('#q').tap(); await app().locator('#q').fill(typed); }
+  // The app holds back updates for unsaved work (WizardApp.update.hold): the window must keep it.
+  if (held) { await app().evaluate(() => { window.__qaHold = window.WizardApp.update.hold('Unsaved made-up note'); }); await nap(300); }
   // The box moves to build B while the window is open; the window goes to the background and comes back.
   point(B);
   await setHidden(q, true); await nap(400); await setHidden(q, false);
@@ -82,6 +86,15 @@ async function run(b, { pwa = false, typed = '' }) {
   if (typed) {
     assert.equal(reloaded, false, `${tag}: text typed in the app's field: the window stays as it is`);
     assert.equal(await app().locator('#q').inputValue(), typed, `${tag}: the typed text is still there`);
+  } else if (held) {
+    assert.equal(reloaded, false, `${tag}: an app hold keeps the window as it is`);
+    // Released: hidden again, the window loads the new build (nothing is lost any more).
+    await app().evaluate(() => window.__qaHold?.release?.()); await nap(300);
+    await setHidden(q, true);
+    let later = false; const until = Date.now() + 9000;
+    while (Date.now() < until) { try { const cur = await host(); if (!(await cur.evaluate(() => window.__qaBuildA === 1))) { later = true; break; } } catch (_) {} await nap(300); }
+    console.log(tag, 'after the hold is released and the window is hidden, reloaded:', later);
+    assert.equal(later, true, `${tag}: released and hidden, the window loads the new build`);
   } else {
     assert.equal(reloaded, true, `${tag}: back in front, the window loads the new build`);
     // The new build's page works as before: a focused field turns its orb to dictation.
@@ -101,7 +114,7 @@ async function run(b, { pwa = false, typed = '' }) {
   try {
     await run(b, {});
     await run(b, { pwa: true });
-    if (!broken) await run(b, { typed: 'half a sentence' });
+    if (!broken) { await run(b, { typed: 'half a sentence' }); await run(b, { held: true }); }
     console.log(broken ? 'ok: the parent build keeps an open app window on its old page (wizard-ux#2496)' : 'ok: an open app window loads a new Wizard when it comes back to the front (wizard-ux#2496)');
   } finally { await b.close(); fs.rmSync(root, { recursive: true, force: true }); }
 })().catch(e => { console.error(e); process.exit(1); });

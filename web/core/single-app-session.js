@@ -710,8 +710,7 @@
    * did, so a fix (the blue dictation orb) never reached it. Now it looks for a new build whenever it comes back to the
    * front and loads it at once (core/web-update.js resume), or loads it while hidden, both only when nothing would be
    * lost: no recording, dictation or agent take in flight, no app hold, no text being typed. No banner here: the app
-   * keeps the whole screen. The service worker (sw.js) also asks every app window whether it keeps itself current;
-   * this one says yes and looks at once. */
+   * keeps the whole screen. The service worker (sw.js) also tells every app window to look when a release takes over. */
   let keeping = false;
   function keepCurrent() {
     const U = window.WizWebUpdate;
@@ -723,10 +722,10 @@
       beforeReload: checkpoint, toast });
   }
   try {
+    // The service worker took over (a new release) or saw traffic: look now; a hidden window loads it if nothing is lost.
     navigator.serviceWorker?.addEventListener('message', e => {
-      if (e.data?.type !== 'wos-pin-current?') return;
-      try { e.ports?.[0]?.postMessage({ type: 'wos-pin-current', keeps: true }); } catch (_) {}
-      if (keeping) window.WizWebUpdate.check(true).then(() => window.WizWebUpdate.quiet?.(), () => {});
+      if (e.data?.type !== 'wos-pin-check' || !keeping) return;
+      window.WizWebUpdate.check(true).then(() => window.WizWebUpdate.quiet?.(), () => {});
     });
     navigator.serviceWorker?.startMessages?.();
   } catch (_) {}
