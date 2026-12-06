@@ -430,7 +430,17 @@
     const st = frames.get(frame); if (!st?.orb || !valid(st, st.doc)) return false;
     try { st.frame.contentWindow.postMessage({ type: 'wizard:app:orb', version: VERSION }, ORIGIN); return true; } catch (_) { return false; }
   }
-  function setTools(st, list, base) { st.tools = cleanTools(st, list, base); const shown = paintTools(st); window.dispatchEvent(new CustomEvent('wizard:app-tools')); return shown; }
+  /* An app that draws its own header (wizard-messenger issue 640: Messenger's list in AI chats' look, behind Messenger's
+   * own switch) passes {own: true} instead of a list: the phone then hides its header over that window while asked
+   * (core/home-screen-apps.css, iframe[data-app-head]); any later list or null brings it back, and so does a reload of
+   * the app. The desktop keeps its title bar. No app asks unless its own switch is on, so nothing changes otherwise. */
+  const ownHead = list => !!list && typeof list === 'object' && !Array.isArray(list) && list.own === true && Object.keys(list).length === 1;
+  function setTools(st, list, base) {
+    const own = ownHead(list);
+    st.tools = own ? [] : cleanTools(st, list, base);
+    st.frame.toggleAttribute?.('data-app-head', own);
+    const shown = paintTools(st); window.dispatchEvent(new CustomEvent('wizard:app-tools')); return shown;
+  }
   // What the phone's approval sheet gets: the catalog's name for the app (never the page's) and only the needed fields.
   function identityParams(app, method, args) {
     const params = { requester: String(app.name || app.id).replace(/[\p{Cc}\p{Cf}]/gu, '').trim().slice(0, 80) };
