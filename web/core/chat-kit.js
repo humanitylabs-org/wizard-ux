@@ -540,7 +540,14 @@
   const NOTE_PIC = /^\/[^\n\0]{1,1000}\.(?:png|jpe?g|gif|webp)$/i;
   const noteMediaUrl = p => '/notifications/media' + p.split('/').map(encodeURIComponent).join('/');
   const NOTE_MEDIA_X = '<p class="nmedia-x">Picture unavailable</p>';
+  function notePic(p) {
+    if (!NOTE_PIC.test(p)) return NOTE_MEDIA_X;
+    const url = noteMediaUrl(p), name = p.slice(p.lastIndexOf('/') + 1);
+    return `<div class="mgrid n1 nmedia"><button type="button" class="mimg" data-nmedia="${esc(url)}" data-nmedia-name="${esc(name)}" aria-label="Open picture"><img src="${esc(url)}" alt="Picture" loading="lazy" decoding="async" data-nmedia-img></button></div>`;
+  }
   const noteMedia = {
+    // Plain text (an alert's original body, never markdown): escaped words, each picture line as its picture.
+    text: src => String(src || '').replace(/\r\n?/g, '\n').split('\n').map(l => { const m = l.match(NOTE_MEDIA); return m ? notePic(m[1]) : esc(l); }).join('\n'),
     // The words without the picture lines, for one-line previews and titles.
     strip: t => String(t || '').replace(/\r\n?/g, '\n').split('\n').filter(l => !NOTE_MEDIA.test(l)).join('\n'),
     md(src) {
@@ -548,12 +555,7 @@
       // Each picture line is its own block (blank lines around it), so the words around it stay their own paragraphs.
       const body = lines.map(l => { const m = l.match(NOTE_MEDIA); return m ? `\n\u0005${pics.push(m[1]) - 1}\u0005\n` : l; }).join('\n');
       if (!pics.length) return md(src);
-      const pic = (_, n) => {
-        const p = pics[+n];
-        if (!NOTE_PIC.test(p)) return NOTE_MEDIA_X;
-        const url = noteMediaUrl(p), name = p.slice(p.lastIndexOf('/') + 1);
-        return `<div class="mgrid n1 nmedia"><button type="button" class="mimg" data-nmedia="${esc(url)}" data-nmedia-name="${esc(name)}" aria-label="Open picture"><img src="${esc(url)}" alt="Picture" loading="lazy" decoding="async" data-nmedia-img></button></div>`;
-      };
+      const pic = (_, n) => notePic(pics[+n]);
       // Inside a list or a quote the line has no paragraph of its own; it still shows there.
       return md(body).replace(/<p>\u0005(\d+)\u0005<\/p>/g, pic).replace(/\u0005(\d+)\u0005/g, pic);
     },

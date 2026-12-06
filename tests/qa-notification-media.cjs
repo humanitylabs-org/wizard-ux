@@ -18,10 +18,10 @@ const QUIET = process.env.QA_QUIET === '1'; // the quiet stack (alert cards on) 
 fs.mkdirSync(out, { recursive: true });
 const PNG = fs.readFileSync(path.join(repo, 'icon.png'));
 const sec = Math.floor(Date.now() / 1000), nap = ms => new Promise(r => setTimeout(r, ms));
-const PIC = '/home/owner/.hermes/cache/images/ai-events-week-2026-12-07.png';
+const PIC = '/srv/wizard/.hermes/cache/images/ai-events-week-2026-12-07.png';
 const notesFresh = () => [
   { id: 'qa-pic', title: 'Thailand AI events — Sunday weekly', message: `**Thailand AI events this week**\n\nThree meetups in Bangkok, one in Chiang Mai.\n\nMEDIA:${PIC}\n\nFull list in the calendar.`, time: sec - 5 * 60, source: 'cron', priority: 3, read: false, archived: false },
-  { id: 'qa-gone', title: 'Old chart', message: 'Last week\'s chart:\nMEDIA:/home/owner/.hermes/cache/images/deleted.png\nMEDIA:/home/owner/report.pdf', time: sec - 50 * 60, source: 'cron', priority: 3, read: !QUIET, archived: false },
+  { id: 'qa-gone', title: 'Old chart', message: 'Last week\'s chart:\nMEDIA:/srv/wizard/.hermes/cache/images/deleted.png\nMEDIA:/srv/wizard/report.pdf', time: sec - 50 * 60, source: 'cron', priority: 3, read: !QUIET, archived: false },
 ];
 const report = { origin, web, expect: BROKEN ? 'broken' : 'fixed', quiet: QUIET, cases: [] };
 (async () => {
