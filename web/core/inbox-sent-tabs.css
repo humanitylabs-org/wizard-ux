@@ -9,7 +9,9 @@
  * 4. One page colour down to the phone bar: the fade behind the pill bar ends in the list's own colour, not the panel's.
  * 5. The new-chat button: a round 52 px pale face with dark ink: the phone bar's Agents bubble with a pale pen in it.
  * The Alerts tag's list (the strip's tap) starts with the alerts still waiting (core/chats-running.js "Alerts now").
- * 6. Tag icons keep their shapes; their tints are blues and purples, so amber and green mean status only. */
+ * 6. Tag icons keep their shapes; their tints are blues and purples, so amber and green mean status only.
+ * 7. A tag's list (wizard-ux issue 2494): that same button at the same right edge, 16 px above the tag's message box
+ *    (.ch-tagfab is a zero-height row right over the box), and room under the last row so it scrolls clear of it. */
 html:root:not([data-shell="desktop"]) .ch-list.ch-ist > .ch-pdock {
   background: linear-gradient(to bottom, transparent 0, color-mix(in srgb, var(--wz-base, var(--bg, black)) 82%, transparent) 46%, var(--wz-base, var(--bg, black)) 78%);
 }
@@ -29,13 +31,13 @@ html:root:not([data-shell="desktop"]) .ch-list.ch-ist > .ch-alstrip svg { flex: 
 html:root:not([data-shell="desktop"]) .ch-list.ch-ist > .ch-alstrip .ch-alstrip-t { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 html:root:not([data-shell="desktop"]) .ch-list.ch-ist > .ch-alstrip:active { background: color-mix(in srgb, color(srgb 1.0000 0.7451 0.3333) 20%, transparent); }
 html:root:not([data-shell="desktop"]) .ch-list.ch-ist > .ch-alstrip:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
-html:root:not([data-shell="desktop"]) .ch-list.ch-ist > .ch-fab:not(#_) {
+html:root:not([data-shell="desktop"]) .ch-list.ch-ist > .ch-fab:not(#_), html:root:not([data-shell="desktop"]) .ch-list > .ch-tagfab > .ch-fab:not(#_) {
   width: 52px; height: 52px; border-radius: 50%; background: color(srgb 0.8980 0.8627 1.0000); color: color(srgb 0.0902 0.0706 0.1216);
   box-shadow: 0 6px 18px color-mix(in srgb, black 30%, transparent);
 }
-html:root:not([data-shell="desktop"]) .ch-list.ch-ist > .ch-fab:not(#_) svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-html:root:not([data-shell="desktop"]) .ch-list.ch-ist > .ch-fab:not(#_) .ch-fab-bub { fill: currentColor; stroke: none; }
-html:root:not([data-shell="desktop"]) .ch-list.ch-ist > .ch-fab:not(#_) .ch-fab-pen { stroke: color(srgb 0.8980 0.8627 1.0000); }
+html:root:not([data-shell="desktop"]) .ch-list.ch-ist > .ch-fab:not(#_) svg, html:root:not([data-shell="desktop"]) .ch-list > .ch-tagfab > .ch-fab:not(#_) svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+html:root:not([data-shell="desktop"]) .ch-list.ch-ist > .ch-fab:not(#_) .ch-fab-bub, html:root:not([data-shell="desktop"]) .ch-list > .ch-tagfab > .ch-fab:not(#_) .ch-fab-bub { fill: currentColor; stroke: none; }
+html:root:not([data-shell="desktop"]) .ch-list.ch-ist > .ch-fab:not(#_) .ch-fab-pen, html:root:not([data-shell="desktop"]) .ch-list > .ch-tagfab > .ch-fab:not(#_) .ch-fab-pen { stroke: color(srgb 0.8980 0.8627 1.0000); }
 html:root:not([data-shell="desktop"]) .ch-ti { --ch-ti: color(srgb 0.7098 0.6510 0.9020); }
 html:root:not([data-shell="desktop"]) .ch-ti-0 { --ch-ti: color(srgb 0.7882 0.6392 0.8314); }
 html:root:not([data-shell="desktop"]) .ch-ti-1 { --ch-ti: color(srgb 0.5765 0.7176 0.8627); }
@@ -46,3 +48,6 @@ html:root:not([data-shell="desktop"]) .ch-ti-5 { --ch-ti: color(srgb 0.5608 0.62
 html:root:not([data-shell="desktop"]) .ch-ti-6 { --ch-ti: color(srgb 0.7686 0.6980 0.9333); }
 html:root:not([data-shell="desktop"]) .ch-ti-danger { --ch-ti: color(srgb 0.7882 0.6392 0.8314); --ch-ti-ink: light-dark(color-mix(in srgb, color(srgb 0.7882 0.6392 0.8314) 45%, var(--wz-text)), color(srgb 0.7882 0.6392 0.8314)); }
 html:root:not([data-shell="desktop"]) .ch-list .ch-ist-alerts > .appr.ch-alerts { margin: 12px 12px 8px; }
+html:root:not([data-shell="desktop"]) .ch-list > .ch-tagfab { position: relative; flex: none; height: 0; z-index: 5; }
+html:root:not([data-shell="desktop"]) .ch-list > .ch-tagfab > .ch-fab:not(#_):not(#_) { right: 16px; bottom: 16px; margin: 0; }
+html:root:not([data-shell="desktop"]) :is(#device, body) .ch-list:has(> .ch-tagfab) > .ch-scroll:not(#_) { padding-bottom: 84px; }
