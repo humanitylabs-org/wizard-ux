@@ -1,0 +1,45 @@
+/* AI chats: Inbox and Sent tabs (wizard-ux issue 2483), the phone's main AI chats list. Markup: web/core/chats-sent.js
+ * (topTabs.ist) and web/core/chats-listpaint.js (.ch-list.ch-ist).
+ * 1. The pill bar: Inbox and Sent, two equal 112 px tabs in a 224 x 36 px bar (narrower only when the screen is), still
+ *    centred between the left edge and the new-chat button by WizCore.pillBar.place.
+ * 2. The title bar: the title, 6 px, then the Inbox count as a plain grey number (no amber pill), never wrapping.
+ * 3. The urgent alert strip: 33 px, full width, right under the top bar; text 1.5 px above centre (3 px bottom padding);
+ *    a light skin keeps the amber wash with dark amber words (the pale #ffd590 can't be read on white).
+ * 4. One page colour down to the phone bar: the fade behind the pill bar ends in the list's own colour, not the panel's.
+ * 5. The new-chat button: a round 52 px pale face with dark ink, a chat bubble with a pen.
+ * The Alerts tag's list (the strip's tap) starts with the alerts still waiting (core/chats-running.js "Alerts now").
+ * 6. Tag icons keep their shapes; their tints are blues and purples, so amber and green mean status only. */
+html[data-tweaks~="wizard/inbox-sent-tabs"]:not([data-shell="desktop"]) .ch-list.ch-ist > .ch-pdock {
+  background: linear-gradient(to bottom, transparent 0, color-mix(in srgb, var(--wz-base, var(--bg, black)) 82%, transparent) 46%, var(--wz-base, var(--bg, black)) 78%);
+}
+html[data-tweaks~="wizard/inbox-sent-tabs"]:not([data-shell="desktop"]) .ch-list.ch-ist > .ch-pdock > .ch-pbar { width: 224px; max-width: calc(100% - 94px); }
+html[data-tweaks~="wizard/inbox-sent-tabs"]:not([data-shell="desktop"]) .ch-list.ch-ist > .ch-pdock > .ch-pbar > .ch-ppill { flex: 1 1 0; width: 0; padding: 0 8px; text-align: center; }
+html[data-tweaks~="wizard/inbox-sent-tabs"]:not([data-shell="desktop"]) .ch-list.ch-ist > .ch-tbar .ch-tbar-t { gap: 6px; }
+html[data-tweaks~="wizard/inbox-sent-tabs"]:not([data-shell="desktop"]) .ch-list.ch-ist > .ch-tbar .ch-tbar-n {
+  min-width: 0; height: auto; padding: 0; border-radius: 0; display: inline; background: none; white-space: nowrap;
+  color: var(--wz-text-secondary, var(--ink-2)); font: 500 1rem / 1.2 var(--wz-font-ui, inherit); font-variant-numeric: tabular-nums;
+}
+html[data-tweaks~="wizard/inbox-sent-tabs"]:not([data-shell="desktop"]) .ch-list.ch-ist > .ch-alstrip {
+  flex: none; display: flex; align-items: center; gap: 8px; width: 100%; height: 33px; margin: 0; padding: 0 14px 3px 16px; box-sizing: border-box;
+  border: 0; border-radius: 0; background: color-mix(in srgb, #ffbe55 12%, transparent); color: #ffd590; color: light-dark(#7a4f00, #ffd590); font: 500 .8125rem / 1 var(--wz-font-ui, inherit);
+  text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+html[data-tweaks~="wizard/inbox-sent-tabs"]:not([data-shell="desktop"]) .ch-list.ch-ist > .ch-alstrip svg { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+html[data-tweaks~="wizard/inbox-sent-tabs"]:not([data-shell="desktop"]) .ch-list.ch-ist > .ch-alstrip .ch-alstrip-t { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+html[data-tweaks~="wizard/inbox-sent-tabs"]:not([data-shell="desktop"]) .ch-list.ch-ist > .ch-alstrip:active { background: color-mix(in srgb, #ffbe55 20%, transparent); }
+html[data-tweaks~="wizard/inbox-sent-tabs"]:not([data-shell="desktop"]) .ch-list.ch-ist > .ch-alstrip:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+html[data-tweaks~="wizard/inbox-sent-tabs"]:not([data-shell="desktop"]) .ch-list.ch-ist > .ch-fab:not(#_) {
+  width: 52px; height: 52px; border-radius: 50%; background: rgb(229 220 255); color: rgb(23 18 31);
+  box-shadow: 0 6px 18px color-mix(in srgb, black 30%, transparent);
+}
+html[data-tweaks~="wizard/inbox-sent-tabs"]:not([data-shell="desktop"]) .ch-list.ch-ist > .ch-fab:not(#_) svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+html[data-tweaks~="wizard/inbox-sent-tabs"]:not([data-shell="desktop"]) .ch-ti { --ch-ti: #B5A6E6; }
+html[data-tweaks~="wizard/inbox-sent-tabs"]:not([data-shell="desktop"]) .ch-ti-0 { --ch-ti: #C9A3D4; }
+html[data-tweaks~="wizard/inbox-sent-tabs"]:not([data-shell="desktop"]) .ch-ti-1 { --ch-ti: #93B7DC; }
+html[data-tweaks~="wizard/inbox-sent-tabs"]:not([data-shell="desktop"]) .ch-ti-2 { --ch-ti: #9DA8E4; }
+html[data-tweaks~="wizard/inbox-sent-tabs"]:not([data-shell="desktop"]) .ch-ti-3 { --ch-ti: #B5A6E6; }
+html[data-tweaks~="wizard/inbox-sent-tabs"]:not([data-shell="desktop"]) .ch-ti-4 { --ch-ti: #A3C2EC; }
+html[data-tweaks~="wizard/inbox-sent-tabs"]:not([data-shell="desktop"]) .ch-ti-5 { --ch-ti: #8FA0E0; }
+html[data-tweaks~="wizard/inbox-sent-tabs"]:not([data-shell="desktop"]) .ch-ti-6 { --ch-ti: #C4B2EE; }
+html[data-tweaks~="wizard/inbox-sent-tabs"]:not([data-shell="desktop"]) .ch-ti-danger { --ch-ti: #C9A3D4; --ch-ti-ink: light-dark(color-mix(in srgb, #C9A3D4 45%, var(--wz-text)), #C9A3D4); }
+html[data-tweaks~="wizard/inbox-sent-tabs"]:not([data-shell="desktop"]) .ch-list .ch-ist-alerts > .appr.ch-alerts { margin: 12px 12px 8px; }

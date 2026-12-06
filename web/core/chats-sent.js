@@ -269,8 +269,48 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
   // The bar for `view` ('inbox' | 'sent' | 'archived'; with the switch also 'tags' | 'working'), or '' (the Desks view, another view).
   topTabs.pills = function (view) {
     if (!topTabs.pillOn()) return '';
+    // (Inbox and Sent, wizard-ux issue 2483: two tabs; the Archived list is under Sent, so Sent stays lit there)
+    if (topTabs.ist?.()) return window.WizCore.pillBar.html({ items: PILLS_IST, cur: view === 'archived' ? 'sent' : view, label: 'AI chats lists' });
     return window.WizCore.pillBar.html({ items: topTabs.two() ? PILLS_TWO : PILLS, cur: view, label: 'AI chats lists' });
   };
+  /* Inbox and Sent (wizard-ux issue 2483, switch wizard/inbox-sent-tabs, off by default; the phone's main AI chats list
+   * only): the pill bar holds two equal tabs, Inbox and Sent; a chat Inbox holds is not in Sent too; Sent is one flat
+   * list (working chats first) ending in a folded "Archived N" row, the only way to the Archived list; the title bar
+   * has search and filter on both tabs; an urgent alert waiting shows as one thin strip under it (alertStrip). The look
+   * is the package's tweak.css. Off: nothing here runs. */
+  const IST = 'wizard/inbox-sent-tabs', PILLS_IST = [['inbox', 'Inbox'], ['sent', 'Sent']];
+  topTabs.ist = () => { try { const r = document.documentElement; return r.dataset.shell !== 'desktop' && (r.dataset.tweaks || '').split(' ').includes(IST); } catch (_) { return false; } };
+  // How many of the main list's chats are archived: the box's title index (every row, its archived mark) under the live rows.
+  function istArchivedN() {
+    const m = new Map();
+    try {
+      for (const s of (LIVE.searchRows ? LIVE.searchRows('') : []) || []) if (s && !s.hidden && s.archived) m.set(s.id, 1);
+      for (const s of (LIVE.sessionsFor ? LIVE.sessionsFor('') : LIVE.sessions) || []) if (s && !s.hidden) { if (s.archived) m.set(s.id, 1); else m.delete(s.id); }
+    } catch (_) {}
+    return m.size;
+  }
+  // Sent's last row: "Archived N", drawn like Inbox's Snoozed fold; a tap opens the Archived list (sentClick
+  // [data-chtgarch]). None at zero.
+  function istArchFold() {
+    const n = istArchivedN(); if (!n) return '';
+    return `<section class="ch-sec ch-act ch-ist-fold" data-sec="sentArchived"><button type="button" class="ch-sec-h" data-chtgarch data-chfold="archived" aria-label="Archived, ${n} ${n === 1 ? 'chat' : 'chats'}"><span>Archived</span><small>${n}</small><i aria-hidden="true"></i></button></section>`;
+  }
+  /* The urgent alert strip: the box's alert records still waiting for the main agent (LIVE.agentInbox.alerts, the same
+   * ones the Alerts tag's "Alerts now" card lists), newest first; a tap opens the Alerts tag (sentClick
+   * [data-chalstrip]). '' while none waits. */
+  const IST_WARN = '<svg class="ch-alstrip-i" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>';
+  const IST_CHEV = '<svg class="ch-alstrip-c" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>';
+  topTabs.alertStrip = function () {
+    let list = []; try { list = LIVE.agentInbox?.alerts?.('hermes') || []; } catch (_) {}
+    if (!list.length) return '';
+    const n = list.reduce((a, r) => a + 1 + (r.collapsed ? r.extra || 0 : 0), 0), t = list[0].title || 'Urgent alert';
+    const text = n > 1 ? `${n} urgent alerts · ${t}` : t;
+    return `<button type="button" class="ch-alstrip" data-chalstrip data-morph-key="alstrip" aria-label="${esc(`Urgent alert: ${text}. Open alerts`)}">${IST_WARN}<span class="ch-alstrip-t">${esc(clip(text, 120))}</span>${IST_CHEV}</button>`;
+  };
+  // The Alerts tag of the main agent (the box's channel of kind alerts), or null.
+  function istAlertsChan() {
+    try { return (LIVE.chanStore?.state?.()?.channels || []).find(c => c && c.kind === 'alerts' && !c.archived && (!c.agent || c.agent === 'hermes')) || null; } catch (_) { return null; }
+  }
   // After each paint of a list (core/chats-listpaint.js) and on every resize: its AI chats row fits one line.
   topTabs.fit = el => { if (topTabs.phone()) window.WizCore.rowFit.fit(el?.querySelector?.('.ch-list > .ch-aic')); };
   const SENT_BUSY = new Set(); // rows with a correction on its way
@@ -347,7 +387,10 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
     const M = window.WizChatsListModel; if (!M?.sentThreads) return [];
     // Smart inbox off (wizard-ux issue 1962): nothing is routed out of Inbox, so Sent keeps every thread he sent into,
     // also one Inbox shows (a thread can be in both). On: a thread Inbox shows is not here.
-    const ids = smartOn() ? window.WizCore?.inboxIds?.(LIVE) || null : null;
+    let ids = smartOn() || !!topTabs.ist?.() ? window.WizCore?.inboxIds?.(LIVE) || null : null;
+    // (Inbox and Sent, wizard-ux issue 2483: one list per chat. A chat still working is in Sent: Inbox draws no
+    // Working section, wizard-ux issue 2123, so its Working rows leave the Inbox ids here.)
+    if (ids && !smartOn()) ids = new Set([...ids].filter(id => { const s = LIVE.session?.(id); return !(s && M.isListWorking?.(s)); }));
     const facts = { session: (id, agent) => (agent ? LIVE.sessionFor?.(id, agent) : LIVE.session?.(id)) || null, working: s => !!M.isListWorking?.(s), at: s => Date.parse(LIVE.cardAt?.(s) || '') || 0, main: s => !LIVE.ownerOf?.(s), owner: s => LIVE.ownerOf?.(s) || '' };
     const groups = M.sentThreads(st.rows, ids, facts);
     // Working chats wait in Sent (wizard-ux issue 2123, switch wizard/working-in-sent): Inbox draws no Working section
@@ -391,12 +434,15 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
     // (the Working pill, wizard-os issue 1341: only what is still being worked on)
     if (typeof stWorkOnly !== 'undefined' && stWorkOnly) { const wk = groups.filter(g => g.working); return wk.length ? `<section class="ch-sec ch-act ch-ib ch-sr ch-st open" data-sec="sentWorking"><div class="ch-sec-b">${wk.map(stRow).join('')}</div></section>` : '<div class="ch-empty">Nothing is being worked on right now. What you sent that is done is in Sent.</div>'; }
     const more = '<button type="button" class="ch-more" data-chsentmore>Show older</button>';
-    if (!groups.length) return (st.rows.length ? '<div class="ch-empty">Nothing here now. What you sent that needs you is in Inbox.</div>' : '<div class="ch-empty">Nothing sent yet. What you say to the orb, start in a new chat or reply in a thread shows here.</div>') + (olderShows(st, groups) ? more : '') + ST_ARCH;
+    if (!groups.length) return (st.rows.length ? '<div class="ch-empty">Nothing here now. What you sent that needs you is in Inbox.</div>' : '<div class="ch-empty">Nothing sent yet. What you say to the orb, start in a new chat or reply in a thread shows here.</div>') + (olderShows(st, groups) ? more : '') + (!!topTabs.ist?.() ? istArchFold() : ST_ARCH);
     const sec = (k, label, list) => {
       if (!list.length) return '';
       const open = chatVars.secOpen?.[k] !== false;
       return `<section class="ch-sec ch-act ch-ib ch-sr ch-st${open ? ' open' : ''}" data-sec="${k}"><button class="ch-sec-h" data-sectoggle="${k}" aria-expanded="${open}"><span>${label}</span><small>${list.length}</small><i aria-hidden="true"></i></button>${open ? `<div class="ch-sec-b">${list.map(stRow).join('')}</div>` : ''}</section>`;
     };
+    // Inbox and Sent (wizard-ux issue 2483): one flat card, the working chats first, then the folded Archived row.
+    if (topTabs.ist?.()) { const flat = groups.filter(g => g.working).concat(groups.filter(g => !g.working));
+      return `<section class="ch-sec ch-act ch-ib ch-sr ch-st ch-tb-main ch-ist-flat open" data-sec="sentAll"><div class="ch-sec-b">${flat.map(stRow).join('')}</div></section>` + (olderShows(st, groups) ? more : '') + istArchFold(); }
     // No typed-routing line above the lists (wizard-ux issue 2266; James, 1 Dec 2026: "Remove this block of paragraph
     // text at the top of Sent. I don't know what this is."): the box keeps learning, Sent starts with its sections.
     return sec('sentWorking', 'Working', groups.filter(g => g.working)) + sec('sentProcessed', topTabs.pillOn() ? 'Done' : 'Processed', groups.filter(g => !g.working))
@@ -463,6 +509,8 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
   }
   // Back from Sent: Inbox (channelBack calls this first, so phone Back and desktop Esc both land there).
   function sentBack(w) {
+    // (Inbox and Sent, wizard-ux issue 2483: the Archived list is opened from Sent's last row, so Back returns to Sent)
+    if (w && !w.thread && !ch(w.id).sent && !!topTabs.ist?.() && csView(w) === 'archived') return csGo(w, 'sent');
     if (!w || w.thread || !ch(w.id).sent) return false;
     const was = sentOpen(w); ch(w.id).sent = false;
     if (!was) return false;
@@ -502,7 +550,9 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
     if (!w || w.thread) return false;
     // The AI chats pill bar (wizard-ux issue 2235): Inbox, Sent or Archived, the switcher's own step (a tag or Archived
     // left open closes first).
-    const pl = e.target.closest('[data-chpill]'); if (pl) { if (pl.getAttribute('aria-selected') !== 'true') csGo(w, pl.dataset.chpill); return true; }
+    const pl = e.target.closest('[data-chpill]'); if (pl) { if (pl.getAttribute('aria-selected') !== 'true' || (!!topTabs.ist?.() && csView(w) === 'archived')) csGo(w, pl.dataset.chpill); return true; }
+    // The urgent alert strip (wizard-ux issue 2483): the alerts, as the Alerts tag shows them today.
+    if (e.target.closest('[data-chalstrip]')) { const a = istAlertsChan(); if (a) csGo(w, '#' + a.id); else toast('!', 'Your Wizard has no Alerts tag to open', 2400); return true; }
     const t = e.target.closest('[data-chtab]'); if (t) { sentGo(w, t.dataset.chtab); return true; }
     // The title's ▾ (wizard-ux#1957): the shell's switcher sheet (on the desktop a popover under this title, for this
     // window: wizard-ux#2097).
@@ -625,7 +675,8 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
       grid.push({ key: '#' + CHAN_AGENT + a.id, kind: 'agent', sigil: AGS?.()?.sigil?.(agentRec(a.id)) || '', label: typeof agentName === 'function' ? agentName(a.id) : a.label || a.id, unread: (chanUnreadN?.(mine) || 0) > 0 || csNeeds(mine), at: latest(mine) });
     }
     grid.sort((a, b) => Number(b.kind === 'agent') - Number(a.kind === 'agent') || b.at - a.at || a.label.localeCompare(b.label, undefined, { sensitivity: 'base' }));
-    return { cur: csView(w), base: [{ key: 'inbox', label: 'Inbox' }, { key: 'sent', label: 'Sent' }, { key: 'archived', label: 'Archived' }], grid };
+    // (Inbox and Sent, wizard-ux issue 2483: Archived is only Sent's last row)
+    return { cur: csView(w), base: [{ key: 'inbox', label: 'Inbox' }, { key: 'sent', label: 'Sent' }].concat(!!topTabs.ist?.() ? [] : [{ key: 'archived', label: 'Archived' }]), grid };
   }
   // Show a view in the main list; false when it is gone (a tag deleted on another device).
   function csGo(w, key) {
