@@ -109,7 +109,7 @@
   // checks every few seconds while it updates (core/os-update-flow.js).
   let lastSig = '';
   function changedIfNew() {
-    const sig = JSON.stringify([st, issue, off]);
+    const sig = JSON.stringify([st, issue, off, why, ts, fin > Date.now()]);
     if (sig === lastSig) { try { popup(); } catch (_) {} return; }
     lastSig = sig; changed();
   }
@@ -446,14 +446,102 @@
         const limit = ctl ? setTimeout(() => ctl.abort(), 20e3) : 0;
         const r = await fetch(API, { credentials: 'same-origin', cache: 'no-store', ...(ctl ? { signal: ctl.signal } : {}) })
           .finally(() => { if (limit) clearTimeout(limit); });
-        const d = r.ok ? await r.json().catch(() => null) : null;
+        // A refusal carries the App Manager's reason ({"error": "owner only"}, "store installs need Tailscale …").
+        const d = await r.json().catch(() => null);
+        const denied = r.status === 401 || r.status === 403;
         if (asked < freshAt) { /* asked before a Check for updates answered: older than what is shown */ }
-        else if (valid(d)) accept(d);
-        else { off = true; issue = r.status === 404 ? 'Update controls are not available on this Wizard.' : r.status === 401 || r.status === 403 ? 'Sign in as this Wizard’s owner to manage server updates.' : 'Could not check server updates.'; }
-      } catch (_) { if (asked >= freshAt) { off = true; issue = 'Could not reach server updates.'; } }
+        else if (r.ok && valid(d)) { accept(d); ts = null; why = ''; fin = 0; }
+        else {
+          off = true; why = !r.ok && typeof d?.error === 'string' ? d.error.slice(0, 300) : '';
+          issue = r.status === 404 ? 'Update controls are not available on this Wizard.' : denied ? 'Sign in as this Wizard’s owner to manage server updates.' : 'Could not check server updates.';
+          if (denied) tsAfterRefusal();
+        }
+      } catch (_) { if (asked >= freshAt) { off = true; issue = 'Could not reach server updates.'; why = ''; } }
       at = Date.now(); inflight = null; changedIfNew(); return st;
     })();
     return inflight;
+  }
+  /* ---- Signed out of Tailscale (wizard-ux#2518) ----
+   * The App Manager refuses `_updates` (401/403) on a Wizard with no Tailscale sign-in: it can't tell who the owner
+   * is ("store installs need Tailscale (no owner login known)"), so Try again can never work. Ask the Agent Service's
+   * Phone Setup status once (the same endpoint and reading as Settings › Phones & devices, core/phone-connect.js);
+   * when it says the Wizard is signed out, the section offers that sign-in right here: a plain link to Tailscale's
+   * page (target _blank, like Phones & devices, so the Mac window hands it to the browser), or Phone Setup's own
+   * start when Tailscale is off. While it waits it looks every 3 s, only while the section is on screen; once
+   * signed in it loads the server section and the Apps list by itself, and keeps trying for up to a minute while the
+   * App Manager still refuses right after the sign-in (wizard-app-manager#1392). Any other refusal keeps today's
+   * words plus the App Manager's reason. */
+  let ts = null, why = '', fin = 0, tsTimer = 0, tsBusy = false, tsStarting = false;
+  const TS_OUT = ['signin', 'off'], TS_IN = ['https', 'serving', 'phone_seen'], TS_POLL = 3e3, FINISH = 60e3;
+  const phoneSetup = () => { const P = window.WizPhoneConnect; return typeof P?.serviceApi === 'function' && typeof P.norm === 'function' ? P : null; };
+  function tsAfterRefusal() {
+    if (fin > Date.now()) { tsSchedule(5e3, () => load(true)); return; }   // just signed in: the App Manager catches up
+    if (fin) { fin = 0; ts = null; return; }                                // a minute is up: the reason, and Try again
+    if (!ts) void tsCheck();
+  }
+  async function tsCheck() {
+    const P = phoneSetup(); if (!P || tsBusy) return;
+    tsBusy = true;
+    let r = null; try { r = await P.serviceApi()('status'); } catch (_) {}
+    tsBusy = false;
+    tsTake(r);
+  }
+  // One Phone Setup answer (a status read, or the start's own answer) moves the section on.
+  function tsTake(r) {
+    const P = phoneSetup(); if (!P) return;
+    const v = r?.kind === 'ok' ? P.norm(r.data) : null;
+    // Tailscale missing or its helper broken: a sign-in can't help, so the reason shows instead.
+    if (v && TS_OUT.includes(v.step) && !(v.step === 'off' && v.error)) {
+      // A link we already opened stays "waiting"; a new link (the old one expired) starts over.
+      const waiting = !!ts?.waiting && (!v.signin || v.signin === ts.signin);
+      ts = { step: v.step, signin: v.step === 'signin' ? v.signin : '', device: v.device, waiting };
+      if (tsStarting && ts.signin) { tsStarting = false; tsOpen(ts.signin); ts.waiting = true; }
+      changedIfNew(); tsSchedule(TS_POLL, tsCheck); return;
+    }
+    if (ts && v && TS_IN.includes(v.step)) {          // it signed in: load the section by itself
+      ts = null; tsStarting = false; fin = Date.now() + FINISH; off = false; changedIfNew();
+      void load(true); void loadApps(true); return;
+    }
+    if (ts && v && !TS_IN.includes(v.step)) { ts = null; tsStarting = false; changedIfNew(); return; }   // Tailscale broke: the reason shows
+    if (ts && !v) tsSchedule(TS_POLL, tsCheck);       // no answer this time: keep what is shown and look again
+  }
+  // Only while About & updates is on screen and the page is visible; opening Settings again starts it from html().
+  const onScreen = () => typeof document?.querySelectorAll === 'function' && [...document.querySelectorAll('[data-osu-group]')].some(n => n.getClientRects?.().length) && document.visibilityState !== 'hidden';
+  function tsSchedule(ms, fn) {
+    clearTimeout(tsTimer); tsTimer = 0;
+    if (typeof setTimeout !== 'function') return;
+    tsTimer = setTimeout(() => { tsTimer = 0; if (onScreen()) void fn(); }, ms);
+    tsTimer?.unref?.();
+  }
+  function tsOpen(url) {
+    try { const a = document.createElement('a'); a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer'; document.body.appendChild(a); a.click(); a.remove(); } catch (_) {}
+  }
+  async function tsStart(ctx) {
+    const P = phoneSetup(); if (!P || tsStarting) return;
+    tsStarting = true; changed(); ctx?.haptic?.(8);
+    let r = null; try { r = await P.serviceApi()('start'); } catch (_) {}
+    if (r?.kind !== 'ok') { tsStarting = false; ctx?.toast?.('!', 'Couldn’t start Tailscale. Try again.', 2600); changed(); return; }
+    tsTake(r);   // the start answers with the new state (its sign-in link), like WizPhoneConnect's own start
+    setTimeout(() => { if (tsStarting) { tsStarting = false; changed(); } }, 15e3);
+  }
+  // The App Manager's reason in plain words (wam store_install.check_request); anything else as it said it.
+  function plainWhy(w) {
+    const s = String(w || '').trim(); if (!s) return '';
+    if (/need[s]? Tailscale|no owner login/i.test(s)) return `this Wizard isn’t signed in to Tailscale, so it can’t tell who its owner is (${s}).`;
+    if (/^owner only$|only the box owner/i.test(s)) return `this device isn’t signed in as this Wizard’s owner (${s}).`;
+    if (/^wrong origin$/i.test(s)) return `this address isn’t set up for update changes yet (${s}).`;
+    if (/refused from this Wizard itself/i.test(s)) return 'changes can’t come from this Wizard itself, only from your own devices.';
+    return s.replace(/\.?$/, '.');
+  }
+  const tsLink = (label, cls) => `<a class="st-wide wz-button ${cls}" data-osu="ts-signin" href="${esc(ts.signin)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>`;
+  function tsHtml() {
+    if (fin > Date.now()) return `<div class="st-group" data-osu-group><h4>${OS()} (server)</h4><p class="st-note" role="status" data-osu-tailscale="finishing">Finishing setup…</p><p class="st-hint">Signed in to Tailscale. Wizard is getting its update controls ready.</p>${appsHtml()}</div>`;
+    let go;
+    if (tsStarting) go = `<button type="button" class="st-wide wz-button primary" data-osu="ts-start" disabled aria-busy="true">Starting Tailscale…</button>`;
+    else if (ts.signin && ts.waiting) go = `<p class="st-note" role="status">Waiting for the sign-in in your browser…</p>${tsLink('Open the sign-in page again', 'secondary')}`;
+    else if (ts.signin) go = tsLink('Sign in to Tailscale', 'primary');
+    else go = `<button type="button" class="st-wide wz-button primary" data-osu="ts-start">Sign in to Tailscale</button>`;
+    return `<div class="st-group" data-osu-group><h4>${OS()} (server)</h4><p class="st-note" role="status" data-osu-tailscale="${ts.waiting ? 'waiting' : 'out'}"><b>This Wizard is signed out of Tailscale.</b></p><p class="st-hint">Sign in to manage updates and reach Wizard from your phone. Approve the device called <b>${esc(ts.device)}</b>.</p>${go}${appsHtml()}</div>`;
   }
   async function post(body) {
     const r = await fetch(API, { method: 'POST', credentials: 'same-origin', cache: 'no-store',
@@ -564,7 +652,9 @@
     // The Apps list reads its own source, so it shows even when the server update controls can't be reached.
     if (!st || issue) {
       if (!off && !inflight) load();
-      return `<div class="st-group" data-osu-group><h4>${OS()} (server)</h4><p class="st-note" role="status">${esc(issue || 'Checking server updates…')}</p>${issue ? `${quietHead()}${st?.installing ? `<p class="st-note" role="status" data-osu-last-progress>Last checked: Updating ${esc(OS())}… Connection lost; latest progress unverified.</p>` : ''}<p class="st-hint">The current server version and update preference could not be verified.${st ? ' The information above was previously verified, not a live update.' : ' No update preference was changed by this check.'}</p><button type="button" class="st-wide wz-button secondary" data-osu="retry" ${inflight ? 'disabled aria-busy="true"' : ''}>${inflight ? 'Checking…' : 'Try again'}</button>` : ''}${appsHtml()}</div>`;
+      if (issue && (ts || fin > Date.now())) { if (!tsTimer && !tsBusy && !inflight) tsSchedule(TS_POLL, fin > Date.now() ? () => load(true) : tsCheck); return tsHtml(); }
+      const reason = issue && why ? `<p class="st-hint" data-osu-why>Reason: ${esc(plainWhy(why))}</p>` : '';
+      return `<div class="st-group" data-osu-group><h4>${OS()} (server)</h4><p class="st-note" role="status">${esc(issue || 'Checking server updates…')}</p>${reason}${issue ? `${quietHead()}${st?.installing ? `<p class="st-note" role="status" data-osu-last-progress>Last checked: Updating ${esc(OS())}… Connection lost; latest progress unverified.</p>` : ''}<p class="st-hint">The current server version and update preference could not be verified.${st ? ' The information above was previously verified, not a live update.' : ' No update preference was changed by this check.'}</p><button type="button" class="st-wide wz-button secondary" data-osu="retry" ${inflight ? 'disabled aria-busy="true"' : ''}>${inflight ? 'Checking…' : 'Try again'}</button>` : ''}${appsHtml()}</div>`;
     }
     if (Date.now() - at > FRESH) load();
     // Not on a release: one plain line in place of controls that would do nothing (wizard-ux#2296).
@@ -605,6 +695,9 @@
     if (what === 'rescue-save' || what === 'rescue-discard' || what === 'rescue-open') { void window.WizWebUpdate?.rescue?.(what.slice(7)); return true; }
     if (what === 'reload') { ctx?.haptic?.(8); reload(); return true; }
     if (what === 'retry') { if (!inflight) { off = false; void load(true); ctx?.render?.(); } return true; }
+    // The sign-in link leaves on its own (a plain target=_blank link); then it waits for the sign-in.
+    if (what === 'ts-signin') { if (ts) { ts.waiting = true; setTimeout(() => { changed(); tsSchedule(TS_POLL, tsCheck); }, 50); } return true; }
+    if (what === 'ts-start') { void tsStart(ctx); return true; }
     if (what.startsWith('app-')) return appTap(what, ctx);   // the Apps list works even without the server controls
     if (what === 'check') { void checkNow(ctx); return true; }
     if (busy || !st || issue) return true;
