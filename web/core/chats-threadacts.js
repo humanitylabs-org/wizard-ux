@@ -150,9 +150,10 @@ window.WizCore.attentionVotes = (() => {
           if (!sid || turn == null || !LABEL[v?.vote] || by.has(sid)) continue;
           if (String(v.agent || '') !== agentOf(sid)) continue; // another agent's thread of the same id
           by.set(sid, new Map([[String(turn), { vote: v.vote, at: voteAt(v, turn) }]]));
-          // Issue 2340: what the voted thread was (the box's title and his words in it), for the learning below.
-          const meta = { agent: String(v.agent || ''), title: typeof v.title === 'string' ? v.title : '', said: typeof v.said === 'string' ? v.said : '' };
-          const had = META.get(sid); if (!had || had.agent !== meta.agent || had.title !== meta.title || had.said !== meta.said) { META.set(sid, meta); if (META.size > 600) META.delete(META.keys().next().value); VER++; }
+          // Issue 2340: what the voted thread was (the box's title and his words in it), for the learning below; issue
+          // 2524: and the reply he voted on (the status line's ask when he voted).
+          const meta = { agent: String(v.agent || ''), title: typeof v.title === 'string' ? v.title : '', said: typeof v.said === 'string' ? v.said : '', ask: typeof v.ask === 'string' ? v.ask : '' };
+          const had = META.get(sid); if (!had || had.agent !== meta.agent || had.title !== meta.title || had.said !== meta.said || had.ask !== meta.ask) { META.set(sid, meta); if (META.size > 600) META.delete(META.keys().next().value); VER++; }
         }
         let moved = false;
         // A thread the box lists gets its newest vote; one it no longer lists (taken back anywhere) gets none.
@@ -195,6 +196,8 @@ window.WizCore.attentionVotes = (() => {
    * thread was comes from the box (title and his words when he voted, wizard-agent-service), else the shell's own list
    * row and Sent log. 'sent', 'inbox' or ''. */
   const learnCache = { key: '', votes: [], memo: new Map() };
+  // The reply a list row shows (issue 2524): its status line's ask, else the agent's preview.
+  const replyOf = r => String(r?.attention?.ask || (r?.previewRole === 'assistant' ? r?.preview || '' : ''));
   function learnVotes() {
     const sentState = (() => { try { return window.WizLive?.sentLog?.state?.(); } catch (_) { return null; } })();
     const sentRows = sentState?.ok && Array.isArray(sentState.rows) ? sentState.rows : [];
@@ -212,7 +215,7 @@ window.WizCore.attentionVotes = (() => {
       // The voted thread's agent: the box's list names it (a vote read on open is this id's own agent).
       const meta = META.get(sid) || {}, agent = typeof meta.agent === 'string' ? meta.agent : agentOf(sid);
       let row = null; try { row = window.WizLive?.sessionFor?.(sid, agent) || window.WizLive?.session?.(sid) || null; } catch (_) {}
-      votes.push({ thread: sid, vote: best, kind: M.learnKind({ id: sid, agent, source: row?.source || '', said: meta.said || said.get(`${agent}\n${sid}`)?.text || '', title: meta.title || row?.title || '' }) });
+      votes.push({ thread: sid, vote: best, kind: M.learnKind({ id: sid, agent, source: row?.source || '', said: meta.said || said.get(`${agent}\n${sid}`)?.text || '', title: meta.title || row?.title || '', reply: meta.ask || replyOf(row) }) });
     }
     learnCache.key = key; learnCache.votes = votes; learnCache.memo = new Map();
     return learnCache;
@@ -225,9 +228,9 @@ window.WizCore.attentionVotes = (() => {
     // The row's own agent (a main and a routed thread may share an id: WizLive.ownerOf reads the row, not the id).
     let agent = ''; try { agent = typeof window.WizLive?.ownerOf === 'function' ? String(window.WizLive.ownerOf(s) || '') : agentOf(s.id); } catch (_) { agent = agentOf(s.id); }
     if (agent === 'hermes') agent = '';
-    const said = last?.text || '', mk = `${agent}\n${s.id}\n${s.title || ''}\n${said}`;
+    const said = last?.text || '', reply = replyOf(s), mk = `${agent}\n${s.id}\n${s.title || ''}\n${said}\n${reply}`;
     if (c.memo.has(mk)) return c.memo.get(mk);
-    const out = M.learnedPlace(M.learnKind({ id: s.id, agent, source: s.source || '', said, title: s.title || '' }), c.votes.filter(v => !(v.thread === s.id && v.kind.agent === agent)), '');
+    const out = M.learnedPlace(M.learnKind({ id: s.id, agent, source: s.source || '', said, title: s.title || '', reply }), c.votes.filter(v => !(v.thread === s.id && v.kind.agent === agent)), '');
     if (c.memo.size > 2000) c.memo.clear();
     c.memo.set(mk, out);
     return out;
