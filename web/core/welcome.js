@@ -679,10 +679,38 @@
     if (el || acted || h.busy?.() || !offerDue()) { log('deeplink:no-offer'); return; }
     log('deeplink:offer'); open('private');
   }
+  /* One onboarding on two devices (try-wizard issue 342): a Wizard on a Mac is set up by the Mac's own setup, whose
+   * state lives on the Wizard. While it runs, that setup page is also on this Wizard's private address under
+   * /wizard-setup/, so a phone (or another browser) paired mid-setup opens it there, at the step the Mac is on, and
+   * either device can finish it: never a second onboarding of its own here. Anything else at that path (every other
+   * Wizard) is no answer and the Welcome below runs as before. The Mac's own window never asks (it shows that page). */
+  const MAC_SETUP = '/wizard-setup/', MAC_SETUP_KIND = 'wizard-mac-setup/1';
+  async function macSetupRunning() {
+    if (macWindow()) return false;
+    try {
+      const r = await fetch(MAC_SETUP + 'api/state', { credentials: 'same-origin', cache: 'no-store', signal: tsig(3000) });
+      const j = r.ok ? await r.json() : null;
+      return !!j && j.setup === MAC_SETUP_KIND && j.done === false;
+    } catch (e) { return false; }
+  }
+  // Whether the box already has a chat (the main agent's list; a failed read is no answer: false).
+  async function hasChats() {
+    try {
+      const r = await fetch('/wizard/hermes/api/sessions?limit=1&offset=0&include_children=false', { credentials: 'same-origin', cache: 'no-store', signal: tsig(4000) });
+      const j = r.ok ? await r.json() : null;
+      const list = Array.isArray(j?.data) ? j.data : Array.isArray(j?.sessions) ? j.sessions : Array.isArray(j?.items) ? j.items : [];
+      return list.length > 0;
+    } catch (e) { return false; }
+  }
   function boot(h) {
     if (booted || !h) return; booted = true; H = h;
     try { addEventListener('pointerdown', act, true); addEventListener('keydown', act, true); } catch (e) {}
     setTimeout(async () => {
+      // Like the rest of boot: an owner who tapped, typed or is talking meanwhile is never pulled away (next launch goes).
+      if (typeof macSetupRunning === 'function' && await macSetupRunning()) {
+        if (acted || h.busy?.()) { log('boot:mac-setup:busy'); return; }
+        log('boot:mac-setup'); try { location.replace(MAC_SETUP); } catch (e) {} return;
+      }
       if (seenPending()) markSeen();
       if (h.deeplinked?.()) { log('deeplink'); if (typeof deepOffer === 'function') deepOffer(h); return; }
       let [ok, setup] = await Promise.all([aiReady(), setupState(), Promise.race([Promise.resolve(window.WizCore?.appsLoaded?.()).catch(() => {}), new Promise(r => setTimeout(r, 5000))]),
@@ -701,6 +729,15 @@
       // again, whatever this browser remembers); this device having finished counts only when the box gives no answer.
       const existing = typeof setup?.first_run === 'boolean' ? !setup.first_run : state === 'done';
       if (ok === false) return open('ai', { reconnect: existing });
+      // A Wizard that already has a chat is not new (try-wizard issue 342): the Mac's own setup made its first chat, or
+      // another device said hello. Opening here never starts a second onboarding (no name, no Pick a skin, no Say hello:
+      // a second welcome chat); only the private AI offer, while the box still has it open, then the box hears the first
+      // run is seen so no other device starts one either.
+      if (ok === true && state !== 'done' && !existing && setup?.first_run === true && await hasChats()) {
+        log('boot:has-chats'); write('done'); markSeen();
+        if (!acted && !h.busy?.() && offerDue()) open('private');
+        return;
+      }
       if (ok === true && state !== 'done' && !existing && (state === 'ai' || setup?.first_run === true)) return open('look');
     }, 0);
   }

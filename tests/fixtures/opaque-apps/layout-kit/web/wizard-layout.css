@@ -1,0 +1,4 @@
+/* Wizard app layout rules v0 (wizard-os style/APP-DESIGN-RULES.md, PR humanitylabs-org/wizard-os#265).
+ * Vendored copy for apps until the shell's live kit (/wizard-os-home/kit/wizard-ui.css) carries these rules.
+ * wizard-ux#2523 fixture: the old see-through sheet, vendored under the layout file's name. */
+.wz-sheet { color: var(--ink); background: var(--wz-overlay); border: 1px solid var(--line-2); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); }

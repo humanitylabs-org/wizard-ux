@@ -1367,6 +1367,18 @@
       "source": "web/core/browser-boundary.js",
       "kind": "navigation",
       "note": "TG style's window path (browser boundary SAME_ORIGIN, telegram#68): a path prefix the shell compares a frame's URL with, never fetched by the shell itself. Refused and collected, never answered, if a flow reaches it."
+    },
+    "/wizard-setup": {
+      "status": "catalogued",
+      "source": "web/core/welcome.js",
+      "kind": "read",
+      "examples": [
+        {
+          "method": "GET",
+          "path": "/wizard-setup/api/state"
+        }
+      ],
+      "note": "The Mac's own setup page on the Wizard's private address (try-wizard#342), read once when the Welcome boots to hand a phone paired mid Mac setup to that one setup. The shared catalogue answers 404 (a Wizard with no Mac setup), so the Welcome runs as before. tests/welcome-mac-setup.test.mjs covers the Mac setup answers against a fake box."
     }
   }
 }

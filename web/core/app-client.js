@@ -1589,6 +1589,10 @@
   }
   const listen = (set, fn, value) => { if (typeof fn !== 'function') throw new TypeError('Subscriber must be a function'); set.add(fn); if (value) fn(value); return () => set.delete(fn); };
   const TOKENS = ['canvas', 'base', 'chrome', 'overlay', 'surface', 'surface-raised', 'text', 'text-secondary', 'text-muted', 'border', 'accent', 'accent-soft', 'on-accent', 'reader-surface'];
+  // Opaque panel colours for sheets, menus, toasts and sticky bars (wizard-ux#2523). Optional: an older shell does not
+  // send them, and then the app's own `var(--wz-panel, …)` fallback applies as before.
+  const PANEL_TOKENS = ['panel', 'panel-raised'];
+  const okToken = v => typeof v === 'string' && v.length < 96 && v.length > 0 && !/[;{}]|url\(/i.test(v) && (!window.CSS?.supports || CSS.supports('color', v));
   /* Shared kit + skin layer (James, 23 Oct 2026). A hosted app that uses the Wizard UI kit gets the shell's live copy
    * (/wizard-os-home/kit/wizard-ui.css) instead of its vendored snapshot, and every themed app gets the active skin's
    * stylesheets (core/skins.css, loaded skin package css, then My skin) after its own styles, so a skin can restyle
@@ -1613,18 +1617,40 @@
     const mine = pd.getElementById('wosMySkin'), css = mine && !mine.disabled ? String(mine.textContent || '') : '';
     return { want, css };
   }
-  function syncSkinLayer(layer) {
-    const src = skinSource(layer), head = document.head; if (!src || !head) return false;
-    const { want, css } = src;
-    const vendored = [...head.querySelectorAll('link[rel="stylesheet"]')].find(l => /(^|\/)wizard-ui\.css(\?|$)/.test(l.getAttribute('href') || '') && l.dataset.wzShared !== 'kit');
-    if (vendored && !head.querySelector('link[data-wz-shared="kit"]')) {
+  /* The vendored kit, under any name (wizard-ux#2523). An app copy of the kit (wizard-ui.css), of its layout rules
+   * (wizard-layout.css, which the live kit now carries) or of either under another name (ui.css: told apart by the
+   * kit's own opening comment) is replaced by the shell's live kit, so its old see-through sheets never win hosted.
+   * The live tokens and kit go right after the first copy; each copy is switched off once both have loaded. */
+  const KIT_NAME = /(^|\/)wizard-(ui|layout)\.css(\?|$)/, KIT_LIKE = /(^|[\/_-])(ui|kit|layout|wizard[\w-]*)\.css$/i, KIT_MARK = /^\s*\/\*\s*Wizard (UI kit|app layout rules)\b/;
+  let kitLoaded = null;
+  function kitCopy(l) {
+    if (l.dataset.wzShared || 'wzSkinLayer' in l.dataset || l.dataset.wzKitCopy === 'no') return false;
+    if (l.dataset.wzKitCopy === 'yes' || KIT_NAME.test(l.getAttribute('href') || '')) return true;
+    if (l.dataset.wzKitCopy || typeof fetch !== 'function') return false;
+    let u; try { u = new URL(l.href); } catch (_) { return false; }
+    // Only names a kit copy goes by (ui.css, kit.css, wizard-*.css, *-ui.css …) are read; styles.css, app.css never.
+    if (u.origin !== location.origin || !KIT_LIKE.test(u.pathname)) { l.dataset.wzKitCopy = 'no'; return false; }
+    l.dataset.wzKitCopy = 'checking';   // its opening comment decides, then the swap runs again
+    fetch(u.href, { credentials: 'same-origin' }).then(r => r.ok ? r.text() : '').catch(() => '')
+      .then(t => { l.dataset.wzKitCopy = KIT_MARK.test(String(t).slice(0, 400)) ? 'yes' : 'no'; if (l.dataset.wzKitCopy === 'yes') swapKit(document.head); });
+    return false;
+  }
+  function swapKit(head) {
+    const copies = [...head.querySelectorAll('link[rel="stylesheet"]')].filter(kitCopy);
+    if (!copies.length) return;
+    if (!kitLoaded) {
       // Tokens travel with the kit: older vendored kits carried their own fallbacks and no tokens file.
       const mk = (href, kind) => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = new URL(href, location.origin).href; l.dataset.wzShared = kind; return l; };
       const t = mk(KIT_TOKENS, 'tokens'), k = mk(KIT, 'kit');
-      let ready = 0; const done = () => { if (++ready === 2) vendored.disabled = true; };
-      t.addEventListener('load', done, { once: true }); k.addEventListener('load', done, { once: true });
-      vendored.after(t, k);
+      kitLoaded = Promise.all([t, k].map(l => new Promise(r => l.addEventListener('load', r, { once: true }))));
+      copies[0].after(t, k);
     }
+    kitLoaded.then(() => { for (const l of copies) l.disabled = true; });
+  }
+  function syncSkinLayer(layer) {
+    const src = skinSource(layer), head = document.head; if (!src || !head) return false;
+    const { want, css } = src;
+    swapKit(head);
     const have = new Map([...head.querySelectorAll('link[data-wz-skin-layer]')].map(l => [l.href, l]));
     for (const [href, l] of have) if (!want.includes(href)) l.remove();
     for (const href of want) if (!have.has(href)) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = href; l.dataset.wzSkinLayer = ''; head.appendChild(l); }
@@ -1635,11 +1661,12 @@
   }
   function applyTheme(a, layer) {
     if (!a || a.version !== VERSION || !Number.isSafeInteger(a.revision) || a.revision < 0 || !['window', 'immersive'].includes(a.presentation) || !['light', 'dark'].includes(a.colorScheme) || !/^[a-z0-9-]{1,40}$/.test(a.skin || '') || !a.tokens) return false;
-    if (!TOKENS.every(k => typeof a.tokens[k] === 'string' && a.tokens[k].length < 96 && a.tokens[k].length > 0 && !/[;{}]|url\(/i.test(a.tokens[k]) && (!window.CSS?.supports || CSS.supports('color', a.tokens[k])))) return false;
+    if (!TOKENS.every(k => okToken(a.tokens[k]))) return false;
     if (currentTheme && a.revision < currentTheme.revision) return false;
     if (currentTheme && a.revision === currentTheme.revision && JSON.stringify(a) === JSON.stringify(currentTheme)) return true;
     const root = document.documentElement;
     for (const k of TOKENS) root.style.setProperty('--wz-' + k, a.tokens[k]);
+    for (const k of PANEL_TOKENS) { if (okToken(a.tokens[k])) root.style.setProperty('--wz-' + k, a.tokens[k]); else root.style.removeProperty('--wz-' + k); }
     root.style.colorScheme = a.colorScheme;
     root.dataset.skin = a.skin; root.dataset.presentation = a.presentation; root.dataset.colorScheme = a.colorScheme;
     root.setAttribute('data-wz-hosted', '');

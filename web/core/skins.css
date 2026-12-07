@@ -92,6 +92,10 @@ html[data-shell="desktop"][data-image-background]:not([data-wizard-backgrounds])
   background: var(--wz-panel, var(--wz-base, var(--bg)));
   color: var(--wz-text, var(--ink));
 }
+/* Hosted apps load this file too (the skin layer) but not base.css, so --glass-2 is missing there and the rule below
+ * would drop the whole background: an app's own .sheet turned transparent (wizard-ux#2523). No tint there instead, over
+ * the opaque --wz-panel the shell sends. Zero specificity: an app or skin that defines --glass-2 keeps its own. */
+:where(html[data-wz-hosted]) { --glass-2: transparent; }
 :where(html:not([data-skin="nebula"])) :is(.sheet, .wmenu, .pk-card, .ov-card, .dv-sheet, .ch-sheet-b, .ch-fcard, .wx-fcard, .ls-panel) { background: linear-gradient(var(--glass-2), var(--glass-2)), var(--wz-panel, var(--wz-base, var(--bg, #05030c))); color: var(--ink); }
 :where(html:not([data-skin="nebula"])) .ov-card.ov-home { background: linear-gradient(var(--glass-2), var(--glass-2)), var(--wz-panel, var(--wz-base, var(--bg, #05030c))); }
 :where(html:not([data-skin="nebula"])) :is(.desk-label, .timer, .transcript, .toast, .scrub .sc-label, .dv-update, .ch-pill, .wx-banner) { background: linear-gradient(var(--sk-tour), var(--sk-tour)), var(--wz-panel, var(--wz-base, var(--bg))); color: var(--ink); }

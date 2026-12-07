@@ -1,0 +1,4 @@
+/* wizard-ux#2523: an app that writes its sheet as var(--wz-panel, var(--wz-surface…)) and ships no kit tokens. Hosted,
+ * the shell sends --wz-surface as ~6% ink, so this sheet is only opaque when the shell also sends --wz-panel. */
+:root { --wz-surface: #14121c; }
+.pick-sheet { position: fixed; bottom: 0; background: var(--wz-panel, var(--wz-surface)); color: var(--wz-text, #fff); }
