@@ -49,6 +49,9 @@ test('issue 2524: every builder-filing reply is one form; a delivery, an answer 
   assert.equal(M.replyForm('Photo Save fix is now on your phone.'), '', 'a delivery on his phone');
   assert.equal(M.replyForm('Sunny, 18 °C, light wind from the north.'), '', 'an answer');
   assert.equal(M.replyForm(''), null, 'no reply text: unknown');
+  // A reply that says both: filed, then delivered, is a delivery (past-tense forms too).
+  assert.equal(M.replyForm('Filed the bug for the builder yesterday; it went live on your phone today.'), '', 'filed, then went live');
+  assert.equal(M.replyForm('Sent to the builder this morning and it has shipped to your phone.'), '', 'filed, then shipped');
   // A promise about something else reaching his phone is not a filing.
   assert.equal(M.replyForm('Your flight is booked; I\'ll tell you when the check-in opens on your phone.'), '', 'a flight check-in');
 });
@@ -97,12 +100,12 @@ test('issue 2524: the "live on your phone" delivery that answers his words stays
 });
 
 // The shell half: WizCore.attentionVotes.learned with the box's vote list (its `ask`), else the shell's own list rows.
-function shell({ list = [], sessions = {} } = {}) {
+function shell({ list = [], sessions = {}, agents = {} } = {}) {
   const ctx = vm.createContext({ console, setTimeout, clearTimeout, Promise, Map, Set, WeakSet, Date, JSON, Math, Number, String, Array, Object, Infinity, Symbol, Error, RegExp, encodeURIComponent, decodeURIComponent, URL });
   ctx.window = ctx; ctx.globalThis = ctx;
   ctx.document = { documentElement: { dataset: { tweaks: 'wizard/smart-inbox' } }, querySelectorAll: () => [], fonts: null };
   ctx.fetch = async u => ({ ok: true, status: 200, json: async () => (String(u) === '/wizard/v1/attention-votes' ? { votes: list } : { votes: [] }) });
-  ctx.WizLive = { emit() {}, agentOf: () => '', ownerOf: s => s?.agent || '', session: id => sessions[id] || null, sessionFor: id => sessions[id] || null, sessions: Object.values(sessions), sentLog: { state: () => ({ ok: true, rows: [] }) } };
+  ctx.WizLive = { emit() {}, agentOf: id => agents[id] || '', ownerOf: s => s?.agent || '', session: id => sessions[id] || null, sessionFor: id => sessions[id] || null, sessions: Object.values(sessions), sentLog: { state: () => ({ ok: true, rows: [] }) } };
   vm.runInContext(read('web/core/chats-list-model.js'), ctx);
   vm.runInContext(read('web/core/chats-threadacts.js'), ctx);
   return ctx;
@@ -122,4 +125,28 @@ test('issue 2524: the shell learns the filing form from the box\'s ask, or from 
   const d = shell({ list: votes.map(({ ask, ...v }) => v), sessions: { 'qa-swipe': { id: 'qa-swipe', previewRole: 'assistant', preview: ASKS[0] }, 'qa-photo': { id: 'qa-photo', attention: { state: 'fyi', ask: ASKS[1] } } } });
   d.WizCore.attentionVotes.learned(next, { text: WORDS[2] }); await nap(20);
   assert.equal(d.WizCore.attentionVotes.learned(next, { text: WORDS[2] }), 'sent', 'from the shell\'s own rows');
+});
+
+// Agent chat parity (AGENTS.md): the learning is per agent. The main agent's filing votes never teach a routed agent's
+// threads (host-profile, container, restricted), a routed agent's filing votes teach only its own threads, and a
+// routed agent's reply is a result he wants (Inbox) whatever any vote taught.
+test('issue 2524: main versus routed threads (host-profile, container, restricted)', async () => {
+  const filing = (id, agent, ask) => ({ id, agent, title: 'Filing', previewRole: 'assistant', preview: ask, attention: { state: 'fyi', ask } });
+  const mainVotes = [{ thread_id: 'qa-swipe', turn: 'm1', vote: 'not_needed', at: 10, ask: ASKS[0] }, { thread_id: 'qa-photo', turn: 'm2', vote: 'not_needed', at: 9, ask: ASKS[1] }];
+  const c = shell({ list: mainVotes });
+  const A = c.WizCore.attentionVotes;
+  A.learned(filing('qa-main', '', ASKS[2]), null); await nap(20);
+  assert.equal(A.learned(filing('qa-main', '', ASKS[2]), null), 'sent', 'main learns from main');
+  for (const agent of ['ops-host', 'box-container', 'locked-restricted']) assert.equal(A.learned(filing('qa-' + agent, agent, ASKS[2]), null), '', `${agent}: main votes teach nothing`);
+  // A routed agent's own filing votes teach that agent only.
+  const r = shell({ agents: { 'qa-r1': 'ops-host' }, list: [{ agent: 'ops-host', thread_id: 'qa-r1', turn: 'x', vote: 'not_needed', at: 10, ask: ASKS[0] }] });
+  r.WizCore.attentionVotes.learned(filing('qa-r2', 'ops-host', ASKS[3]), null); await nap(20);
+  assert.equal(r.WizCore.attentionVotes.learned(filing('qa-r2', 'ops-host', ASKS[3]), null), 'sent', 'the routed agent learns from its own votes');
+  assert.equal(r.WizCore.attentionVotes.learned(filing('qa-m2', '', ASKS[3]), null), '', 'the main agent does not learn from a routed agent');
+  assert.equal(r.WizCore.attentionVotes.learned(filing('qa-c2', 'box-container', ASKS[3]), null), '', 'nor does another routed agent');
+  // Placement: a routed agent's filing reply stays Inbox (wanted result) even when learning says Sent.
+  const needs = s => s.attention?.state === 'needs_you';
+  const base = { messageCount: 2, lastAssistantAt: iso(5e6), previewAt: iso(5e6), status: 'completed' };
+  for (const agent of ['ops-host', 'box-container', 'locked-restricted']) assert.equal(M.placeOf({ ...base, ...filing('qa-p', agent, ASKS[2]) }, null, { needs, smart: true, learned: () => 'sent' }), 'inbox', agent);
+  assert.equal(M.placeOf({ ...base, ...filing('qa-p', '', ASKS[2]) }, null, { needs, smart: true, learned: () => 'sent' }), 'sent', 'main');
 });
