@@ -28,8 +28,33 @@ import { engages, commits, COMMIT_PX } from './swipe-intent.js';
     // (an alert card has its own swipe right: Done; wizard-ux issue 2214, cards only exist with wizard/alert-cards on;
     // a catch-up card its own right and left: Archive, Keep unread; issue 2380, only with wizard/inbox-cards on)
     const skip = t => !t || !t.closest || t.closest('pre, table, [data-part="composer"], .ms-track, input, textarea, [contenteditable="true"], .ch-acard, .ch-ibc');
-    const reset = th => { if (!th) return; th.style.transition = 'transform .18s ease-out, opacity .18s ease-out'; th.style.transform = ''; th.style.opacity = ''; };
     const calm = () => { try { return !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } };
+    // The Android app's document-scrolled thread (core/chats.css `wos-doc-thread`) pins its top bar, message box and
+    // pills to the screen with position: fixed, inside the thread. A transform on the thread makes it their box, so mid-swipe
+    // the top bar jumped to the thread's top and the message box to its bottom, both off screen (wizard-ux issue 2522;
+    // James, 7 Dec 2026: the whole chat should move as one page). There each of the thread's own pieces moves by
+    // `translate` (it adds to a piece's own transform and keeps a pinned bar pinned) and the thread only fades (opacity
+    // makes no box for them), so the top bar, messages and message box follow the finger together.
+    const pinned = th => !!th && !!th.closest && !!th.closest('.wos-doc-thread') && !!globalThis.document?.documentElement?.classList.contains('wos-doc-scroll');
+    const shift = (th, x) => {
+      const kids = pinned(th) ? Array.from(th.children) : null;
+      if (!kids) { th.style.transform = x ? `translateX(${x}px)` : ''; return; }
+      th.style.transform = '';
+      for (const k of kids) { k.style.transition = 'none'; k.style.translate = x ? `${x}px` : ''; }
+    };
+    // The open chat where the finger holds it.
+    const hold = s => { shift(s.th, Math.max(0, Math.min(s.dx, 140)) * .5); s.th.style.opacity = String(1 - Math.max(0, Math.min(s.dx, 160)) / 500); };
+    // Every piece back in place at once (a committed Back: the next view slides in instead).
+    const clear = th => { th.style.transform = ''; th.style.opacity = ''; if (th.children) for (const k of th.children) if (k.style.translate) { k.style.translate = ''; k.style.transition = ''; } };
+    const reset = th => {
+      if (!th) return; th.style.transition = 'transform .18s ease-out, opacity .18s ease-out'; th.style.transform = ''; th.style.opacity = '';
+      // Pinned pieces ease back the same way, through a short animation, so no inline transition outlives the swipe.
+      if (th.children) for (const k of th.children) {
+        const from = k.style.translate; if (!from) continue;
+        k.style.translate = ''; k.style.transition = '';
+        if (!calm()) try { k.animate?.([{ translate: from }, { translate: '0px' }], { duration: 180, easing: 'ease-out' }); } catch (e) {}
+      }
+    };
     // The one settle (page swipe and view steps): the arriving view starts 48 px off on `side` (-1 left, 1 right) at
     // 0.4 opacity and eases into place. Transform and opacity only, so no layout runs during it.
     const slideIn = (node, side) => {
@@ -146,7 +171,7 @@ import { engages, commits, COMMIT_PX } from './swipe-intent.js';
         const s = sw;
         api.frame(() => {
           if (!s.on || s.done) return;
-          s.th.style.transform = `translateX(${s.dir * Math.max(0, Math.min(s.dx, s.mode === 'page' ? 160 : 140)) * .5}px)`; s.th.style.opacity = String(1 - Math.max(0, Math.min(s.dx, 160)) / 500);
+          if (s.mode === 'thread') hold(s); else { s.th.style.transform = `translateX(${s.dir * Math.max(0, Math.min(s.dx, s.mode === 'page' ? 160 : 140)) * .5}px)`; s.th.style.opacity = String(1 - Math.max(0, Math.min(s.dx, 160)) / 500); }
           if (s.mode === 'page' || s.mode === 'pills') preview(s, s.dx > COMMIT_PX);
         });
       }, { passive: true });
@@ -181,7 +206,7 @@ import { engages, commits, COMMIT_PX } from './swipe-intent.js';
           s.th.style.transition = 'none';
           const n0 = steps, moved = api.nav.back();
           // Its own offset goes in the same task as the slide starts, so no frame shows it easing back.
-          const left = () => { if (steps === n0) return false; s.th.style.transform = ''; s.th.style.opacity = ''; return true; };
+          const left = () => { if (steps === n0) return false; clear(s.th); return true; };
           if (!left()) { if (!moved) reset(s.th); else api.frame(() => { if (!left()) reset(s.th); }); }
           return;
         }
@@ -211,7 +236,12 @@ import { engages, commits, COMMIT_PX } from './swipe-intent.js';
       add(el, true);
     };
     ensure();
-    api.on('render', p => { ensure(); ensurePane(p); step(p); });
+    api.on('render', p => {
+      ensure(); ensurePane(p); step(p);
+      // A repaint mid-swipe (a live update can land while the finger rests) keeps the open chat where the finger put it,
+      // also when it painted a new thread node or new pieces.
+      if (sw && sw.on && !sw.done && sw.mode === 'thread' && p && p.part === 'thread') { const th = thread(); if (th) { th.style.transition = 'none'; sw.th = th; hold(sw); } }
+    });
     api.on('route', ensure);
     return () => { if (sw) { reset(sw.th); if (sw.mode === 'page') preview(sw, false); } sw = null; };
   }
