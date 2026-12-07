@@ -42,6 +42,8 @@ import { engages, commits, COMMIT_PX } from './swipe-intent.js';
       th.style.transform = '';
       for (const k of kids) { k.style.transition = 'none'; k.style.translate = x ? `${x}px` : ''; }
     };
+    // The open chat where the finger holds it.
+    const hold = s => { shift(s.th, Math.max(0, Math.min(s.dx, 140)) * .5); s.th.style.opacity = String(1 - Math.max(0, Math.min(s.dx, 160)) / 500); };
     // Every piece back in place at once (a committed Back: the next view slides in instead).
     const clear = th => { th.style.transform = ''; th.style.opacity = ''; if (th.children) for (const k of th.children) if (k.style.translate) { k.style.translate = ''; k.style.transition = ''; } };
     const reset = th => {
@@ -169,8 +171,7 @@ import { engages, commits, COMMIT_PX } from './swipe-intent.js';
         const s = sw;
         api.frame(() => {
           if (!s.on || s.done) return;
-          if (s.mode === 'thread') shift(s.th, Math.max(0, Math.min(s.dx, 140)) * .5); else s.th.style.transform = `translateX(${s.dir * Math.max(0, Math.min(s.dx, s.mode === 'page' ? 160 : 140)) * .5}px)`;
-          s.th.style.opacity = String(1 - Math.max(0, Math.min(s.dx, 160)) / 500);
+          if (s.mode === 'thread') hold(s); else { s.th.style.transform = `translateX(${s.dir * Math.max(0, Math.min(s.dx, s.mode === 'page' ? 160 : 140)) * .5}px)`; s.th.style.opacity = String(1 - Math.max(0, Math.min(s.dx, 160)) / 500); }
           if (s.mode === 'page' || s.mode === 'pills') preview(s, s.dx > COMMIT_PX);
         });
       }, { passive: true });
@@ -235,7 +236,12 @@ import { engages, commits, COMMIT_PX } from './swipe-intent.js';
       add(el, true);
     };
     ensure();
-    api.on('render', p => { ensure(); ensurePane(p); step(p); });
+    api.on('render', p => {
+      ensure(); ensurePane(p); step(p);
+      // A repaint mid-swipe (a live update can land while the finger rests) keeps the open chat where the finger put it,
+      // also when it painted a new thread node or new pieces.
+      if (sw && sw.on && !sw.done && sw.mode === 'thread' && p && p.part === 'thread') { const th = thread(); if (th) { th.style.transition = 'none'; sw.th = th; hold(sw); } }
+    });
     api.on('route', ensure);
     return () => { if (sw) { reset(sw.th); if (sw.mode === 'page') preview(sw, false); } sw = null; };
   }

@@ -14,10 +14,17 @@ const ORIGIN = 'http://wizard-2522.test';
 const fails = [], ok = (c, m, x) => { console.log((c ? 'ok   ' : 'FAIL ') + m + (x === undefined ? '' : ' ' + JSON.stringify(x).slice(0, 300))); if (!c) fails.push(m); };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const now = Date.now() / 1000;
-const rows = () => Array.from({ length: 40 }, (_, i) => ({ id: i + 1, session_id: 'qa_2522', role: i % 2 ? 'assistant' : 'user', content: `Message ${i + 1}. ` + 'Some words to fill the line. '.repeat(i % 2 ? 6 : 1), timestamp: now - 4000 + i * 60 }));
+const rows = (sid = 'qa_2522') => Array.from({ length: 40 }, (_, i) => ({ id: i + 1, session_id: sid, role: i % 2 ? 'assistant' : 'user', content: `Message ${i + 1}. ` + 'Some words to fill the line. '.repeat(i % 2 ? 6 : 1), timestamp: now - 4000 + i * 60 }));
 const sess = { id: 'qa_2522', agent: 'hermes', runtime: 'hermes', source: 'wizard-mobile', title: 'QA whole page swipe', status: 'completed', archived: false, hidden: false, message_count: 40,
   started_at: now - 5000, last_active: now - 60, wizard_last_user_at: now - 120, wizard_last_assistant_at: now - 60, wizard_activity_at: now - 60, wizard_run_id: '',
   latest_message: { role: 'assistant', content: 'Message 40.', timestamp: now - 60 }, last_user_message: { role: 'user', content: 'Message 39.', timestamp: now - 120 } };
+// A routed agent's thread (Claude) too: the gesture reads no agent field, and both must move as one page.
+const AGENTS = [
+  { id: 'hermes', label: 'Archimedes', harness: 'hermes', privacy: 'standard', is_default: true, status: 'running', appearance: { glyph: 'a', hue: 260 } },
+  { id: 'claude', label: 'Claude', harness: 'claude', privacy: 'standard', status: 'running', appearance: { glyph: 'c', hue: 20 } },
+];
+const routed = { ...sess, id: 'qa_2522c', agent: 'claude', runtime: 'direct', title: 'QA routed whole page swipe' };
+const KINDS = (process.env.QA_KINDS || 'main,routed').split(',');
 const TYPES = { '.js': 'application/javascript', '.mjs': 'application/javascript', '.css': 'text/css', '.html': 'text/html', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.md': 'text/markdown' };
 async function route(r) {
   const q = r.request(), u = new URL(q.url()), m = q.method();
@@ -32,9 +39,15 @@ async function route(r) {
     return json(200, { ok: true });
   }
   if (!u.pathname.startsWith('/wizard/')) return r.fulfill({ status: 404, body: '' });
-  if (u.pathname === '/wizard/hermes/api/sessions') { const p = ownerRead(u.pathname); p.data = (u.searchParams.get('offset') || '0') === '0' ? [sess].concat(p.data || []) : (p.data || []); return json(200, p); }
-  if (u.pathname === '/wizard/hermes/api/sessions/qa_2522/messages') { const d = rows(); return json(200, { object: 'list', data: d, pagination: { limit: 500, offset: 0, returned: d.length } }); }
-  if (u.pathname === '/wizard/hermes/api/sessions/qa_2522') return json(200, { session: sess });
+  if (u.pathname === '/wizard/v1/agents') return json(200, { agents: AGENTS });
+  if (u.pathname === '/wizard/hermes/api/sessions') {
+    const agent = u.searchParams.get('agent') || '', first = (u.searchParams.get('offset') || '0') === '0';
+    if (agent === 'claude') return json(200, { data: first ? [routed] : [], has_more: false });
+    if (agent) return json(200, { data: [], has_more: false });
+    const p = ownerRead(u.pathname); p.data = first ? [sess].concat(p.data || []) : (p.data || []); return json(200, p);
+  }
+  const mm = u.pathname.match(/^\/wizard\/hermes\/api\/sessions\/(qa_2522c?)(\/messages)?$/);
+  if (mm) { const d = rows(mm[1]); return json(200, mm[2] ? { object: 'list', data: d, pagination: { limit: 500, offset: 0, returned: d.length } } : { session: mm[1] === 'qa_2522' ? sess : routed }); }
   if (u.pathname === '/wizard/v1/bootstrap') return json(200, { bootstrap: 1, settings: {}, capabilities: {}, endpoints: {} });
   return json(200, ownerRead(u.pathname));
 }
@@ -42,9 +55,10 @@ async function route(r) {
 const look = p => p.evaluate(() => {
   const th = [...document.querySelectorAll('[data-part="thread"]')].find(n => n.getClientRects().length);
   if (!th) return null;
+  const agent = th.classList.contains('agent');
   const box = sel => { const n = th.querySelector(sel); if (!n) return null; const r = n.getBoundingClientRect(); return { l: Math.round(r.left), t: Math.round(r.top), b: Math.round(r.bottom), h: Math.round(r.height) }; };
   const vis = [...th.querySelectorAll('.ch-msgs .msg')].map(n => n.getBoundingClientRect()).find(r => r.top > 80 && r.bottom < innerHeight - 120);
-  return { doc: document.documentElement.classList.contains('wos-doc-scroll'), H: innerHeight, head: box('.ch-head'), compose: box('.ch-compose'), msg: vis ? { l: Math.round(vis.left), t: Math.round(vis.top) } : null, op: +getComputedStyle(th).opacity };
+  return { doc: document.documentElement.classList.contains('wos-doc-scroll'), H: innerHeight, head: box('.ch-head'), compose: box('.ch-compose'), msg: vis ? { l: Math.round(vis.left), t: Math.round(vis.top) } : null, op: +getComputedStyle(th).opacity, agent };
 });
 (async () => {
   const b = await chromium.launch();
@@ -58,43 +72,52 @@ const look = p => p.evaluate(() => {
   await p.goto(ORIGIN + '/wizard-os-home/?myskin=off', { waitUntil: 'domcontentloaded' });
   await p.waitForFunction(() => window.__wos?.live?.session?.('qa_2522'), null, { timeout: 90000 }).catch(() => {});
   await sleep(1500);
-  await p.evaluate(() => window.__wos.openWizardThread('qa_2522'));
-  await p.waitForFunction(() => document.querySelectorAll('[data-part="thread"] .ch-msgs .msg').length > 20, null, { timeout: 20000 }).catch(() => {});
-  await sleep(1500);
-  // Read a little way up the chat, as a person does: the chat's bottom edge is then below the screen.
-  await p.evaluate(() => { (document.scrollingElement || document.documentElement).scrollBy(0, -700); document.querySelector('[data-part="thread"] .ch-msgs')?.scrollBy?.(0, -700); });
-  await sleep(600);
-  const rest = await look(p);
-  console.log('at rest', JSON.stringify(rest));
-  if (!rest || !rest.head || !rest.compose) { console.log('FAIL could not open the chat'); process.exit(1); }
-  if (DOC && !rest.doc) { console.log('FAIL the Android document-scrolled thread did not engage'); process.exit(1); }
-  // Hold a slow drag right from the middle of the screen, without letting go.
-  const y = Math.round(rest.H / 2), x0 = 120;
-  await touch('touchStart', x0, y);
-  for (let i = 1; i <= 12; i++) { await touch('touchMove', x0 + i * 10, y + 1); await sleep(16); }
-  await sleep(250);
-  const mid = await look(p);
-  console.log('mid-swipe', JSON.stringify(mid));
-  if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await p.screenshot({ path: path.join(SHOTS, `mid-swipe${DOC ? '' : '-tab'}.png`) }); }
-  const dx = mid.msg && rest.msg ? mid.msg.l - rest.msg.l : null;
-  ok(dx > 20, 'the messages follow the finger', { dx });
-  ok(mid.head && mid.head.b > 0 && mid.head.t >= -2 && Math.abs(mid.head.t - rest.head.t) <= 2, 'the top bar stays at the top of the screen mid-swipe', { rest: rest.head, mid: mid.head });
-  ok(mid.compose && mid.compose.t < mid.H && Math.abs(mid.compose.b - rest.compose.b) <= 2, 'the message box stays at the bottom of the screen mid-swipe', { rest: rest.compose, mid: mid.compose });
-  ok(mid.head && dx !== null && Math.abs((mid.head.l - rest.head.l) - dx) <= 2, 'the top bar moves with the messages', { head: mid.head.l - rest.head.l, dx });
-  ok(mid.compose && dx !== null && Math.abs((mid.compose.l - rest.compose.l) - dx) <= 2, 'the message box moves with the messages', { compose: mid.compose.l - rest.compose.l, dx });
-  // Let go short of Back: everything is back in place.
-  await touch('touchMove', x0 + 30, y + 1); await sleep(30); await touch('touchEnd'); await sleep(700);
-  const back = await look(p);
-  ok(back && back.head.l === rest.head.l && back.compose.l === rest.compose.l && back.head.t === rest.head.t && back.compose.b === rest.compose.b && back.op === 1, 'a short drag puts the whole chat back', back);
-  // A full swipe goes back to the list.
-  await touch('touchStart', x0, y);
-  for (let i = 1; i <= 10; i++) { await touch('touchMove', x0 + i * 22, y + 1); await sleep(16); }
-  const late = await look(p);
-  ok(late && late.head && late.head.t >= -2 && late.compose && late.compose.t < late.H, 'a committing swipe keeps both bars on screen', late);
-  await touch('touchEnd'); await sleep(900);
-  const after = await p.evaluate(() => ({ thread: [...document.querySelectorAll('[data-part="thread"]')].some(n => n.getClientRects().length), list: !!document.querySelector('[data-chopen]'), url: location.pathname }));
-  ok(!after.thread && after.list && after.url.includes('/wizard-os-home/'), 'a full swipe goes back to the Chats list, in Wizard', after);
-  if (SHOTS) await p.screenshot({ path: path.join(SHOTS, `after-back${DOC ? '' : '-tab'}.png`) });
+  for (const kind of KINDS) {
+    const sid = kind === 'routed' ? 'qa_2522c' : 'qa_2522', K = kind + ': ';
+    await p.waitForFunction(id => window.__wos?.live?.session?.(id), sid, { timeout: 30000 }).catch(() => {});
+    await p.evaluate(id => window.__wos.openWizardThread(id), sid);
+    await p.waitForFunction(() => [...document.querySelectorAll('[data-part="thread"]')].some(n => n.getClientRects().length && n.querySelectorAll('.ch-msgs .msg').length > 20), null, { timeout: 20000 }).catch(() => {});
+    await sleep(1500);
+    // Read a little way up the chat, as a person does: the chat's bottom edge is then below the screen.
+    await p.evaluate(() => { (document.scrollingElement || document.documentElement).scrollBy(0, -700); [...document.querySelectorAll('[data-part="thread"] .ch-msgs')].find(n => n.getClientRects().length)?.scrollBy?.(0, -700); });
+    await sleep(600);
+    const rest = await look(p);
+    console.log(K + 'at rest', JSON.stringify(rest));
+    if (!rest || !rest.head || !rest.compose) { ok(false, K + 'the chat opened'); continue; }
+    ok(kind !== 'routed' || rest.agent, K + 'it is the routed agent\'s thread', rest.agent);
+    if (DOC && !rest.doc) { ok(false, K + 'the Android document-scrolled thread engaged'); continue; }
+    // Hold a slow drag right from the middle of the screen, without letting go.
+    const y = Math.round(rest.H / 2), x0 = 120;
+    await touch('touchStart', x0, y);
+    for (let i = 1; i <= 12; i++) { await touch('touchMove', x0 + i * 10, y + 1); await sleep(16); }
+    await sleep(250);
+    const mid = await look(p);
+    console.log(K + 'mid-swipe', JSON.stringify(mid));
+    if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await p.screenshot({ path: path.join(SHOTS, `mid-swipe-${kind}${DOC ? '' : '-tab'}.png`) }); }
+    const dx = mid.msg && rest.msg ? mid.msg.l - rest.msg.l : null;
+    ok(dx > 20, K + 'the messages follow the finger', { dx });
+    ok(mid.head && mid.head.b > 0 && mid.head.t >= -2 && Math.abs(mid.head.t - rest.head.t) <= 2, K + 'the top bar stays at the top of the screen mid-swipe', { rest: rest.head, mid: mid.head });
+    ok(mid.compose && mid.compose.t < mid.H && Math.abs(mid.compose.b - rest.compose.b) <= 2, K + 'the message box stays at the bottom of the screen mid-swipe', { rest: rest.compose, mid: mid.compose });
+    ok(mid.head && dx !== null && Math.abs((mid.head.l - rest.head.l) - dx) <= 2, K + 'the top bar moves with the messages', { head: mid.head.l - rest.head.l, dx });
+    ok(mid.compose && dx !== null && Math.abs((mid.compose.l - rest.compose.l) - dx) <= 2, K + 'the message box moves with the messages', { compose: mid.compose.l - rest.compose.l, dx });
+    // A live update while the finger rests (a streamed reply, a reach change) waits for the release, so nothing moves.
+    const painted = await p.evaluate(() => { let n = 0; const th = [...document.querySelectorAll('[data-part="thread"]')].find(x => x.getClientRects().length); const mo = new MutationObserver(() => { n++; }); mo.observe(th, { subtree: true, childList: true, attributes: true }); dispatchEvent(new Event('wizreachchange')); return new Promise(r => setTimeout(() => { mo.disconnect(); r(n); }, 400)); });
+    const rep = await look(p);
+    ok(rep && rep.head.l === mid.head.l && rep.compose.l === mid.compose.l && rep.msg && rep.msg.l === mid.msg.l && rep.head.t === mid.head.t && rep.compose.b === mid.compose.b, K + 'a live update mid-swipe leaves every piece where the finger put it', { painted, rep });
+    // Let go short of Back: everything is back in place.
+    await touch('touchMove', x0 + 30, y + 1); await sleep(30); await touch('touchEnd'); await sleep(700);
+    const back = await look(p);
+    ok(back && back.head.l === rest.head.l && back.compose.l === rest.compose.l && back.head.t === rest.head.t && back.compose.b === rest.compose.b && back.op === 1, K + 'a short drag puts the whole chat back', back);
+    // A full swipe goes back to the list.
+    await touch('touchStart', x0, y);
+    for (let i = 1; i <= 10; i++) { await touch('touchMove', x0 + i * 22, y + 1); await sleep(16); }
+    const late = await look(p);
+    ok(late && late.head && late.head.t >= -2 && late.compose && late.compose.t < late.H, K + 'a committing swipe keeps both bars on screen', late);
+    await touch('touchEnd'); await sleep(900);
+    const after = await p.evaluate(() => ({ thread: [...document.querySelectorAll('[data-part="thread"]')].some(n => n.getClientRects().length), list: !!document.querySelector('[data-chopen]'), url: location.pathname }));
+    ok(!after.thread && after.list && after.url.includes('/wizard-os-home/'), K + 'a full swipe goes back to the Chats list, in Wizard', after);
+    if (SHOTS) await p.screenshot({ path: path.join(SHOTS, `after-back-${kind}${DOC ? '' : '-tab'}.png`) });
+  }
   ok(!errs.length, 'no page errors', errs.slice(0, 3));
   await b.close();
   console.log(fails.length ? `${fails.length} failed` : 'all passed'); process.exit(fails.length ? 1 : 0);
