@@ -325,8 +325,7 @@
       return;
     }
     if (id === 'quote') {
-      const q = words.split('\n').map(l => '> ' + l).join('\n') + '\n\n';
-      clear(); if (!host()?.chats?.insertText(c.wid, q)) toast('!', 'Open the thread to quote', 1600);
+      clear(); addToReply(c.wid, quoteOf(words) + '\n\n'); // at the bottom like the Quote pill (wizard-ux#2527)
       return;
     }
     if (id === 'lookup') {
@@ -346,19 +345,12 @@
 
   /* ---- Reply shortcuts: write into the reply box, never send (issue 2186) ---- */
   const quoteOf = w => w.split('\n').map(l => (l.trim() ? '> ' + l : '>')).join('\n');
-  const taOf = wid => { try { return document.querySelector(`[data-chats="${CSS.escape(String(wid))}"] .ch-compose textarea`); } catch (e) { return null; } };
-  // After whatever is already in the box (a blank line between blocks), the caret left at the end, ready to type more.
+  // After whatever is already in the box (two empty lines above it), never at the caret (wizard-ux#2527): the host
+  // writes at the end of the reply box itself, so a phone keyboard holding its own caret can't move it.
   function addToReply(wid, block) {
-    const C = host()?.chats, ta = taOf(wid);
-    if (!C?.insertText) { toast('!', 'Open the thread to quote', 1600); return false; }
-    // A thread whose reply box this page can't reach (an embedded chat view): its own insert places it, no Undo.
-    if (!ta) { const ok = !!C.insertText(wid, block); toast(ok ? '✓' : '!', ok ? 'Added to your reply' : 'Open the thread to quote', 1600); return ok; }
-    const v = ta.value, sep = !v.trim() ? '' : v.endsWith('\n\n') ? '' : v.endsWith('\n') ? '\n' : '\n\n', text = sep + block;
-    try { ta.setSelectionRange(v.length, v.length); } catch (e) {}
-    const at = ta.value.length;
-    if (!C.insertText(wid, text)) { toast('!', 'Open the thread to quote', 1600); return false; }
-    try { const n = ta.value.length; ta.setSelectionRange(n, n); } catch (e) {}
-    undoToast({ wid, at, text });
+    const u = wid ? host()?.chats?.appendText?.(wid, block) : null;
+    if (!u) { toast('!', 'Open the thread to quote', 1600); return false; }
+    undoToast({ wid, ...u });
     return true;
   }
   let lastAdd = null;
@@ -375,10 +367,11 @@
   }
   // Takes out exactly that insert: where it went, or (the owner typed above it since) its last copy; nothing else.
   function undo(u = lastAdd) {
-    const ta = u && taOf(u.wid); if (!ta) return false;
+    const ta = !u ? null : u.field?.isConnected ? u.field : document.querySelector(`[data-chats="${CSS.escape(String(u.wid))}"] .ch-compose textarea`); // redrawn since
+    if (!ta) return false;
     const v = ta.value, i = v.slice(u.at, u.at + u.text.length) === u.text ? u.at : v.lastIndexOf(u.text);
     if (i < 0) return false;
-    ta.setRangeText('', i, i + u.text.length, 'end');
+    ta.setRangeText(u.removed || '', i, i + u.text.length, 'end'); // the draft's own trailing line breaks come back too
     ta.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'deleteContentBackward' })); // draft, size and Send follow
     if (lastAdd === u) lastAdd = null;
     return true;

@@ -17,7 +17,7 @@ Back: `WizEscapeBack`, `WosBack`; `WizChatsHost.registerBack`/back.push share re
 | Owner signatures | `WizardApp.identity.*`→`wizardDevicePort` |
 | Agent chat | `WizardApp.nav.openThread(sessionId, {reply})`, `nav.openContextDraft` |
 | App identity/root | `WizardAppIdentity` (`web/core/app-identity.js`), loaded by SDK |
-| Composer input | `WizardApp.composer.bind` (Chats' `web/core/composer-input.js`) |
+| Composer input | `WizardApp.composer.bind`, append (`web/core/composer-input.js`) |
 | File chip before send | `WizardApp.attachChip.node` (Chats' tray, `core/attach-chip.js`) |
 | Photo/video viewer | `WizardApp.media.view(items, i)`=`WosChat.viewer` (zoom); Mac: `.wz-clear-chrome` |
 | Same-app companion | `WizardApp.shell.openCompanion`→`WizCompanionPane` (`web/core/companion-pane.js`); [API](shared-app-services-host.md) |

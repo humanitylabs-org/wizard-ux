@@ -42,6 +42,18 @@
     return true;
   }
 
+  // A block added to the reply (wizard-ux#2527): always after everything already in the box, never at the caret.
+  // A draft keeps exactly two empty lines above it (its trailing whitespace evened out); an empty box gets none.
+  // The caret ends after the block. Returns { at, text, removed } so an Undo can put back exactly what was there.
+  function appendText(field, block) {
+    if (!field || !block) return null;
+    const v = field.value, at = v.replace(/\s+$/, '').length, text = (at ? '\n\n\n' : '') + String(block).replace(/\r\n?/g, '\n'), removed = v.slice(at);
+    field.setRangeText(text, at, v.length, 'end');
+    const n = field.value.length; try { field.setSelectionRange(n, n); } catch (_) {}
+    field.dispatchEvent(new ((field.ownerDocument || document).defaultView || window).InputEvent('input', { bubbles: true, inputType: 'insertFromPaste', data: text }));
+    return { at, text, removed };
+  }
+
   // A Ctrl/Cmd+Enter or hardware-keyboard Enter that should send.
   function isSendKey(e) {
     return e.key === 'Enter' && !e.isComposing && e.keyCode !== 229 && !e.shiftKey
@@ -97,5 +109,5 @@
     return () => { for (const [t, fn] of on) root.removeEventListener(t, fn); };
   }
 
-  window.WizComposerInput = Object.freeze({ bind, insertText, isSendKey, emptyPasteNotice: EMPTY_PASTE });
+  window.WizComposerInput = Object.freeze({ bind, insertText, appendText, isSendKey, emptyPasteNotice: EMPTY_PASTE });
 })();
