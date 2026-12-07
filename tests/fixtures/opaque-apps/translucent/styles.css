@@ -1,0 +1,2 @@
+/* A deliberately see-through sheet: the shell's 72% overlay with backdrop blur. The check must fail it. */
+.pick-sheet { background: rgba(28, 19, 58, .72); backdrop-filter: blur(20px); color: #fff; }

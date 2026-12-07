@@ -26,7 +26,8 @@ test('owner correction is an existing instruction, not an unresolved opacity dec
   // docs/OPAQUE_OVERLAYS.md records Miguel's order (keep his skins, base defaults only, never force opacity); what
   // it orders is run here: the real skins.css cascaded on each panel the fallback covers.
   // Base defaults only: the opaque backing reaches skins that do not style the panel, never Nebula (its own look) ...
-  assert.match(panel('grove')?.value || '', /^linear-gradient\(var\(--glass-2\), var\(--glass-2\)\), var\(--wz-panel/);
+  // (The tint falls back to none where --glass-2 is missing: hosted apps, wizard-ux#2523.)
+  assert.match(panel('grove')?.value || '', /^linear-gradient\(var\(--glass-2, transparent\), var\(--glass-2, transparent\)\), var\(--wz-panel/);
   assert.match(panel('')?.value || '', /var\(--wz-panel/, 'the base look');
   assert.equal(panel('nebula'), undefined);
   assert.ok(FALLBACK.split('\n').length > 5, 'the fallback rules');

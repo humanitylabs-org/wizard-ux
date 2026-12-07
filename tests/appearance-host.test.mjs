@@ -71,3 +71,29 @@ test('the Welcome Bring your AI frame (.wl-embed) takes the skin when it shows a
   events.get('message')({ origin:'https://box.test', source:stranger.contentWindow, data:{ type:'wizard:appearance:ready', version:1 } });
   assert.equal(messages.length, n);
 });
+
+// wizard-ux#2523: hosted apps get an opaque panel colour for sheets, menus, toasts and sticky bars, derived from the
+// skin base like kit/wizard-tokens.css, so `var(--wz-panel, …)` resolves solid when hosted.
+test('the appearance context carries opaque --wz-panel and --wz-panel-raised derived from the skin base', () => {
+  const run = (props, createElement) => {
+    const events = new Map(), messages = [];
+    const f = { src:'https://box.test/apps/habits/', isConnected:true, contentDocument:{}, closest:s => s === '.win' ? { classList:{ add() {}, remove() {} } } : null,
+      contentWindow:{ location:{ origin:'https://box.test', pathname:'/apps/habits/' }, postMessage:m => messages.push(m) } };
+    const document = { documentElement:{ dataset:{ skin:'nebula' } }, readyState:'loading', querySelectorAll:() => [f], addEventListener:(n, fn) => events.set('doc:' + n, fn), createElement };
+    const window = { WizCore:{ apps:() => ({ APPS:[{ url:f.src }] }) } };
+    vm.runInNewContext(source, { window, WizCore:window.WizCore, document, URL, location:{ origin:'https://box.test' },
+      getComputedStyle:() => ({ colorScheme:'dark', getPropertyValue:k => props[k] || '' }), addEventListener:(n, fn) => events.set(n, fn), queueMicrotask });
+    events.get('message')({ origin:'https://box.test', source:f.contentWindow, data:{ type:'wizard:appearance:ready', version:1 } });
+    return messages.at(-1).appearance.tokens;
+  };
+  const plain = run({ '--bg':'#05030c', '--ink':'#f3efff' });
+  assert.equal(plain.panel, 'color-mix(in srgb, #f3efff 10%, #05030c)', 'the kit recipe: 10% ink over the skin base');
+  assert.equal(plain['panel-raised'], 'color-mix(in srgb, #f3efff 14%, #05030c)');
+  assert.equal(plain.canvas, 'transparent', 'the canvas stays the window glass');
+  // With a canvas the colour is resolved to one solid rgb(); a see-through skin base loses its alpha first.
+  const asked = [], px = { 'rgba(5,3,12,.5)':[5, 3, 12, 128], 'color-mix(in srgb, #f3efff 10%, rgb(5 3 12))':[29, 27, 36, 255], 'color-mix(in srgb, #f3efff 14%, rgb(5 3 12))':[38, 36, 45, 255] };
+  const canvas = () => ({ getContext:() => { let fill = ''; return { set fillStyle(v) { asked.push(v); if (px[v] || /^#/.test(v)) fill = v; }, get fillStyle() { return fill; }, clearRect() {}, fillRect() {}, getImageData:() => ({ data:px[fill] || [0, 0, 0, 255] }) }; } });
+  const solid = run({ '--bg':'rgba(5,3,12,.5)', '--ink':'#f3efff' }, canvas);
+  assert.equal(solid.panel, 'rgb(29 27 36)'); assert.equal(solid['panel-raised'], 'rgb(38 36 45)');
+  assert.ok(asked.includes('color-mix(in srgb, #f3efff 10%, rgb(5 3 12))'), 'mixed over the base with its alpha dropped');
+});

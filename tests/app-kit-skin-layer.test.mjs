@@ -28,29 +28,66 @@ test('kit is look-only and names the real chat', () => {
 
 // The app client's real skin layer (web/core/app-client.js skinSource + syncSkinLayer) in an app page framed by a
 // mini-dom shell page.
-function framedApp() {
+function framedApp(vendored = '<link rel="stylesheet" href="vendor/wizard-ui.css">', globals = {}) {
   const shell = scoped(createDocument({ url: 'https://box.test/wizard-os-home/' })), page = scoped(createDocument({ url: 'https://box.test/wizard-music/' }));
   shell.head.innerHTML = '<link rel="stylesheet" href="/wizard-os-home/styles.css"><link rel="stylesheet" href="/wizard-os-home/core/skins.css?v=3"><link rel="stylesheet" data-skin-pkg="grove" href="/wizard-os-home/skins/grove/skin.css"><link rel="stylesheet" data-skin-pkg="old" disabled href="/wizard-os-home/skins/old/skin.css"><style id="wosMySkin">.wz-btn{color:red}</style>';
   for (const l of shell.head.querySelectorAll('link')) l.href = 'https://box.test' + l.getAttribute('href');
-  page.head.innerHTML = '<link rel="stylesheet" href="vendor/wizard-ui.css"><style class="own">.app{}</style>';
+  page.head.innerHTML = vendored + '<style class="own">.app{}</style>';
+  for (const l of page.head.querySelectorAll('link')) l.href = new URL(l.getAttribute('href'), 'https://box.test/wizard-music/').href;
   const cut = between(client, "  const KIT = '/wizard-os-home/kit/wizard-ui.css'", '  function applyTheme(a, layer) {');
-  const ctx = runRecording(`${cut}\nthis.syncSkinLayer = syncSkinLayer;`, { document: page, parent: { document: shell }, location: new URL('https://box.test/wizard-music/'), opaque: false, URL });
+  const ctx = runRecording(`${cut}\nthis.syncSkinLayer = syncSkinLayer;`, { document: page, parent: { document: shell }, location: new URL('https://box.test/wizard-music/'), opaque: false, URL, fetch: undefined, ...globals });
   const heads = () => page.head.children.map(n => n.dataset.wzShared ? `${n.dataset.wzShared}:${new URL(n.href).pathname}` : n.localName === 'style' ? (n.dataset.wzMySkin !== undefined ? `mine:${n.textContent}` : 'own') : 'wzSkinLayer' in n.dataset ? `layer:${new URL(n.href).pathname}` : `vendored${n.disabled ? ':off' : ''}`);
   return { shell, page, ctx, heads };
 }
-test('hosted apps swap the vendored kit and layer the active skin after their own styles', () => {
+const settle = () => new Promise(r => setTimeout(r, 0));
+const loadShared = a => { for (const l of a.page.head.querySelectorAll('[data-wz-shared]')) for (const h of l.listeners.load || []) h.f(); };
+test('hosted apps swap the vendored kit and layer the active skin after their own styles', async () => {
   const a = framedApp();
   assert.equal(a.ctx.syncSkinLayer(), true);
   assert.deepEqual(a.heads(), ['vendored', 'tokens:/wizard-os-home/kit/wizard-tokens.css', 'kit:/wizard-os-home/kit/wizard-ui.css', 'own', 'layer:/wizard-os-home/core/skins.css', 'layer:/wizard-os-home/skins/grove/skin.css', 'mine:.wz-btn{color:red}'],
     'the shared kit beside the vendored one; core/skins.css, enabled skin packages, then My skin, after the app\'s own styles (a disabled package is not mirrored)');
-  for (const l of a.page.head.querySelectorAll('[data-wz-shared]')) for (const h of l.listeners.load || []) h.f();
+  loadShared(a); await settle();
   assert.equal(a.heads()[0], 'vendored:off', 'the vendored copy goes once the shared kit and tokens load');
   a.shell.querySelector('[data-skin-pkg="grove"]').setAttribute('disabled', ''); a.shell.getElementById('wosMySkin').remove();
   a.ctx.syncSkinLayer(); assert.deepEqual(a.heads().slice(3), ['own', 'layer:/wizard-os-home/core/skins.css'], 'a skin change follows: gone package and My skin leave');
   // Every appearance push re-syncs the layer (applyTheme, framed).
-  const synced = [], apply = runRecording(`${block(client, '  function applyTheme(a, layer) {')}\nthis.applyTheme = applyTheme;`, { VERSION: 1, TOKENS: ['bg'], framed: true, currentTheme: null, syncSkinLayer: l => synced.push(l), document: { documentElement: { style: { setProperty() {} }, dataset: {}, setAttribute() {} } }, window: {}, themes: [], notify() {}, dispatchEvent() {}, CustomEvent: class {} });
+  const synced = [], apply = runRecording(`${block(client, '  function applyTheme(a, layer) {')}\nthis.applyTheme = applyTheme;`, { VERSION: 1, TOKENS: ['bg'], PANEL_TOKENS: [], okToken: v => typeof v === 'string', framed: true, currentTheme: null, syncSkinLayer: l => synced.push(l), document: { documentElement: { style: { setProperty() {}, removeProperty() {} }, dataset: {}, setAttribute() {} } }, window: {}, themes: [], notify() {}, dispatchEvent() {}, CustomEvent: class {} });
   for (const revision of [1, 2]) assert.equal(apply.applyTheme({ version: 1, revision, presentation: 'window', colorScheme: 'dark', skin: 'grove', tokens: { bg: '#000' } }, { n: revision }), true);
   assert.deepEqual(synced.map(l => l.n), [1, 2]);
+});
+
+// wizard-ux#2523: the kit is swapped whatever the app named its copy. Money, SimpleFIN and the account pages vendor the
+// kit's layout rules as wizard-layout.css, Google vendors the kit itself as ui.css; their old see-through sheets won.
+test('hosted apps swap every vendored copy of the kit, under any name, and keep their own styles', async () => {
+  const a = framedApp('<link rel="stylesheet" href="wizard-ui.css"><link rel="stylesheet" href="wizard-layout.css"><link rel="stylesheet" href="styles.css">');
+  a.ctx.syncSkinLayer(); loadShared(a); await settle();
+  assert.deepEqual(a.heads().slice(0, 5), ['vendored:off', 'tokens:/wizard-os-home/kit/wizard-tokens.css', 'kit:/wizard-os-home/kit/wizard-ui.css', 'vendored:off', 'vendored'],
+    'the live kit goes after the first copy; wizard-ui.css and wizard-layout.css go off, the app\'s styles.css stays');
+  const only = framedApp('<link rel="stylesheet" href="wizard-layout.css"><link rel="stylesheet" href="styles.css">');
+  only.ctx.syncSkinLayer(); loadShared(only); await settle();
+  assert.deepEqual(only.heads().slice(0, 4), ['vendored:off', 'tokens:/wizard-os-home/kit/wizard-tokens.css', 'kit:/wizard-os-home/kit/wizard-ui.css', 'vendored'], 'a kit vendored only as wizard-layout.css is swapped too');
+  const files = { '/wizard-music/ui.css': '/* Wizard UI kit for generated apps (style/ canonical source, v1).\n */\n.wz-sheet{}', '/wizard-music/styles.css': '/* Music */\n.wz-sheet{background:red}', '/elsewhere.css': '/* Wizard UI kit */' };
+  const fetched = [], fetch = async u => { fetched.push(new URL(u).pathname); return { ok: true, text: async () => files[new URL(u).pathname] || '' }; };
+  const named = framedApp('<link rel="stylesheet" href="ui.css"><link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="https://cdn.test/elsewhere.css">', { fetch });
+  named.ctx.syncSkinLayer(); await settle();
+  assert.deepEqual(fetched.sort(), ['/wizard-music/styles.css', '/wizard-music/ui.css'], 'only same-origin sheets are read, once each');
+  loadShared(named); await settle();
+  assert.deepEqual(named.heads().slice(0, 5), ['vendored:off', 'tokens:/wizard-os-home/kit/wizard-tokens.css', 'kit:/wizard-os-home/kit/wizard-ui.css', 'vendored', 'vendored'],
+    'ui.css that opens with the kit\'s own comment is the kit; styles.css and another origin\'s sheet stay');
+  named.ctx.syncSkinLayer(); await settle(); assert.equal(fetched.length, 2, 'a later appearance push reads nothing again');
+  assert.equal(named.page.head.querySelectorAll('[data-wz-shared="kit"]').length, 1, 'one live kit');
+});
+
+// wizard-ux#2523: the opaque panel colours ride with the theme; an older shell that does not send them leaves the app's
+// own fallback in place.
+test('the app client applies the opaque panel tokens when the shell sends them', () => {
+  const set = new Map(), apply = runRecording(`${between(client, "  const PANEL_TOKENS", "  const KIT = ")}\n${block(client, '  function applyTheme(a, layer) {')}\nthis.applyTheme = applyTheme;`, { VERSION: 1, TOKENS: ['bg'], framed: false, currentTheme: null, document: { documentElement: { style: { setProperty: (k, v) => set.set(k, v), removeProperty: k => set.delete(k) }, dataset: {}, setAttribute() {} } }, window: {}, themes: [], notify() {}, dispatchEvent() {}, CustomEvent: class {} });
+  const theme = (revision, tokens) => apply.applyTheme({ version: 1, revision, presentation: 'window', colorScheme: 'dark', skin: 'nebula', tokens: { bg: '#000', ...tokens } });
+  assert.equal(theme(1, { panel: 'rgb(20 17 28)', 'panel-raised': 'rgb(38 35 46)' }), true);
+  assert.equal(set.get('--wz-panel'), 'rgb(20 17 28)'); assert.equal(set.get('--wz-panel-raised'), 'rgb(38 35 46)');
+  assert.equal(theme(2, {}), true, 'a theme without panel tokens (an older shell) still applies');
+  assert.equal(set.has('--wz-panel'), false, 'and leaves the app\'s own --wz-panel fallback');
+  assert.equal(theme(3, { panel: 'red;}x{', 'panel-raised': 'url(x)' }), true); assert.equal(set.has('--wz-panel'), false, 'a bad panel value is never applied');
 });
 
 // App design rules v0 (wizard-os#265, style/APP-DESIGN-RULES.md): the window is the page, one sheet that closes five ways.
