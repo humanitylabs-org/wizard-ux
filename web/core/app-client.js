@@ -1272,12 +1272,18 @@
     if (u.protocol === 'blob:') return fetch(u.href).then(r => r.blob()).then(placeholderBlob => ({ placeholderBlob }), () => ({}));
     return Promise.resolve(/^https?:$/.test(u.protocol) && u.origin === location.origin ? { placeholder: u.href } : {});
   }
+  // The original's own address (`download`, ux#2519), when the picture shown is a copy: only this host's http(s) one.
+  function ownDownload(it) {
+    if (typeof it?.download !== 'string' || !it.download) return {};
+    let u; try { u = new URL(it.download, location.href); } catch (_) { return {}; }
+    return /^https?:$/.test(u.protocol) && u.origin === location.origin ? { download: u.href } : {};
+  }
   function shellMedia(items, index) {
     if (!Array.isArray(items)) return false;
     let any = false;
     const list = items.slice(0, 500).map(it => {
       let u; try { u = new URL(String(it?.url || ''), location.href); } catch (_) { return {}; }
-      const o = { kind: it?.kind === 'video' ? 'video' : 'image', name: String(it?.name || '').slice(0, 200), ...(it?.mime ? { mime: String(it.mime).slice(0, 100) } : {}) };
+      const o = { kind: it?.kind === 'video' ? 'video' : 'image', name: String(it?.name || '').slice(0, 200), ...(it?.mime ? { mime: String(it.mime).slice(0, 100) } : {}), ...ownDownload(it) };
       if (u.protocol === 'blob:') { any = true; return Promise.all([fetch(u.href).then(r => r.blob()), stand(it)]).then(([blob, ph]) => ({ ...o, ...ph, blob }), () => ({})); }
       if (!/^https?:$/.test(u.protocol) || u.origin !== location.origin) return {};
       any = true; return stand(it).then(ph => ({ ...o, ...ph, url: u.href }));

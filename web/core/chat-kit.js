@@ -1082,9 +1082,45 @@
   // Ask as soon as the page (and its bridge) has loaded, so the first Save tap anywhere, the viewer's or a file card's
   // ⤓, already knows the answer.
   if (macShell()) window.addEventListener?.('DOMContentLoaded', () => macSaver(), { once: true });
+  // Any Android app, also one older than 0.8.4: there Save never opens the share sheet (ux#2519, James: "save" is popping
+  // up a share sheet). Share is the one thing that opens it.
+  const androidApp = () => /WizardOS-Android\//.test(navigator.userAgent || '');
+  // The Android app's Save port (0.10.112+, ux#2519): bytes the shell holds go straight into Downloads. The app answers
+  // only the shell's own main frame (MainActivity.installSavePort); like the Downloads port, the shell takes it into this
+  // closure and removes it from window, so a same-origin hosted iframe does not find it through parent.*.
+  const SAVE_MAX = 64 * 1024 * 1024; // downloads/SaveToDownloads.MAX_BYTES
+  const savePort = (() => {
+    try {
+      if (window.top !== window) return null;
+      const p = window.wizardSavePort;
+      if (!p || typeof p.postMessage !== 'function') return null;
+      const post = p.postMessage.bind(p), on = typeof p.addEventListener === 'function' ? p.addEventListener.bind(p) : null;
+      try { delete window.wizardSavePort; } catch (_) {}
+      if ('wizardSavePort' in window) { try { Object.defineProperty(window, 'wizardSavePort', { value: undefined, configurable: true, writable: false }); } catch (_) {} }
+      return { post, listen: fn => { if (on) on('message', fn); else p.onmessage = fn; } };
+    } catch (_) { return null; }
+  })();
+  const savesAsked = new Map(); let saveSeq = 0, saveListening = false;
+  function portSave(file, data) {
+    if (!saveListening) {
+      saveListening = true;
+      savePort.listen(ev => {
+        let m; try { m = JSON.parse(typeof ev === 'string' ? ev : ev?.data); } catch (_) { return; }
+        const ask = m && m.v === 1 && savesAsked.get(m.id); if (!ask) return;
+        savesAsked.delete(m.id); clearTimeout(ask.timer); ask.resolve(String(m.result || 'failed'));
+      });
+    }
+    return new Promise(resolve => {
+      const id = 's' + (++saveSeq);
+      savesAsked.set(id, { resolve, timer: setTimeout(() => { savesAsked.delete(id); resolve('failed'); }, 60000) });
+      savePort.post(['save1', id, encodeURIComponent(file.name || 'wizard-file'), encodeURIComponent(file.type || ''), data].join('\n'));
+    });
+  }
   async function saveFile(item) {
     const n = native(), href = String(item.download || item.url || '');
-    if (appDownloads() && !(n && typeof n.saveFile === 'function') && !/^(blob|data):/i.test(href)) { download(href, item.name); return 'downloading'; }
+    // A real address (an app's `download` original included) goes to Android's download manager, also on an app with
+    // the Save port: big files never cross the bridge as text.
+    if (appDownloads() && !/^(blob|data):/i.test(href)) { download(href, item.name); return 'downloading'; }
     // A Mac app without files.save (0.8.2 and older, wizard-agent-service issue 586) drops a download that starts after
     // the fetch, so this Wizard's own file is downloaded from the tap itself, before any wait, where every Mac app keeps
     // it. That is also the path while app.info has not answered yet: only a known files.save fetches first.
@@ -1092,7 +1128,16 @@
     if (own) { download(own, item.name); return 'downloading'; }
     const mac = macSaver();
     const file = await asFile(item);
+    if (savePort) {
+      // The Android app (0.10.112+) writes the bytes into Downloads itself. Too big for the port: say so before reading.
+      if (file.size > SAVE_MAX) throw new Error('too big to save here');
+      const r = await portSave(file, await b64(file));
+      if (r === 'saved-downloads') return r;
+      if (r === 'unsupported') return 'unsupported'; // this phone's Android (9) can't write into Downloads this way
+      throw new Error('not saved');
+    }
     if (n && typeof n.saveFile === 'function') { n.saveFile(await b64(file), file.name, file.type); return 'saved'; }
+    if (n && androidApp()) return 'update-app'; // an Android app without the Save port: never the share sheet (ux#2519)
     if (n) { const r = await shareFileOpen(item, { direct: true }); return r === 'opened' ? 'shared' : r; } // old app: the share sheet saves
     const saver = await mac;
     if (saver) {
@@ -1331,7 +1376,7 @@
   }
   // This Wizard's own address (http/https on this origin): the browser can fetch it as a download by itself.
   const ownAddress = href => { try { const u = new URL(String(href), location.href); return /^https?:$/.test(u.protocol) && u.origin === location.origin ? u.href : ''; } catch (_) { return ''; } };
-  const saidSaved = { saved: 'Saved', 'saved-downloads': 'Saved to Downloads', shared: 'Choose where to save', cancelled: 'Not saved', downloading: 'Saving to Downloads' };
+  const saidSaved = { saved: 'Saved', 'saved-downloads': 'Saved to Downloads', shared: 'Choose where to save', cancelled: 'Not saved', downloading: 'Saving to Downloads', 'update-app': 'Update the Wizard app to save this here' };
   // `failed`: the bytes could already not be read (Share tried first), so no second wait for the same read.
   async function saveNow(it, failed) {
     try { if (failed) throw failed; return await saveFile(it); } catch (e) {
@@ -1348,7 +1393,7 @@
     const done = working('save', 'Saving…');
     try {
       const r = await saveNow(it);
-      K.notify(r === 'unsupported' ? '!' : '⤓', saidSaved[r] || 'Saving isn’t available here');
+      K.notify(r === 'unsupported' || r === 'update-app' ? '!' : '⤓', saidSaved[r] || 'Saving isn’t available here');
       done(r === 'saved' || r === 'saved-downloads' || r === 'downloading' ? 'Saved ✓' : r === 'cancelled' ? 'Not saved' : r === 'shared' ? '' : 'Can’t save');
     } catch (_) { K.notify('!', 'Couldn’t save this file'); done('Couldn’t save'); }
   });

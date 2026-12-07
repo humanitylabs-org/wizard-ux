@@ -285,6 +285,44 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
         } catch (java.util.concurrent.RejectedExecutionException ignored) { } // the activity is going away
     }
 
+    /**
+     * Save port (wizard-ux issue 2519, web/core/chat-kit.js saveFile): bytes the shell holds (a blob:/data: picture in the
+     * viewer) go straight into Downloads, never the share sheet. The Downloads port's admission rules
+     * (DownloadsCallerPolicy.admit: this WebView, the main frame, the Wizard's own origin, the shell on top), so a hosted
+     * iframe can't fill Downloads. Rules and tests: downloads/SavePortPolicy. Without WEB_MESSAGE_LISTENER it is absent.
+     */
+    private void installSavePort(WebView target) {
+        if (!androidx.webkit.WebViewFeature.isFeatureSupported(androidx.webkit.WebViewFeature.WEB_MESSAGE_LISTENER)) return;
+        java.util.Set<String> origins = new java.util.HashSet<>();
+        origins.add(ai.wizards.os.device.AppState.primaryOrigin(this));
+        try {
+            androidx.webkit.WebViewCompat.addWebMessageListener(target, ai.wizards.os.downloads.SavePortPolicy.NAME, origins,
+                    (view, message, sourceOrigin, isMainFrame, reply) -> onSaveMessage(target, view, message, sourceOrigin, isMainFrame, reply));
+        } catch (RuntimeException e) {
+            android.util.Log.w("WizardDownloads", "addWebMessageListener failed: no save port", e);
+        }
+    }
+
+    private void onSaveMessage(WebView target, WebView view, androidx.webkit.WebMessageCompat message, Uri sourceOrigin,
+                               boolean isMainFrame, androidx.webkit.JavaScriptReplyProxy reply) {
+        final String primary = DownloadsCallerPolicy.normalizeOrigin(ai.wizards.os.device.AppState.primaryOrigin(this));
+        final String source = sourceOrigin == null ? null
+                : DownloadsCallerPolicy.originOf(sourceOrigin.getScheme(), sourceOrigin.getHost(), sourceOrigin.getPort());
+        if (DownloadsCallerPolicy.admit(true, view == target && web == target, isMainFrame, primary, source,
+                web == null ? null : web.getUrl()) != DownloadsCallerPolicy.Verdict.ALLOW) return; // no answer, no action
+        final String data = message != null && message.getType() == androidx.webkit.WebMessageCompat.TYPE_STRING ? message.getData() : null;
+        final ai.wizards.os.downloads.SavePortPolicy.Request req = ai.wizards.os.downloads.SavePortPolicy.parse(data);
+        if (req == null) return;
+        final long epoch = downloadsEpoch;
+        try {
+            downloadsIo.execute(() -> { // the write runs off the UI thread; the answer is re-checked before it is posted
+                final String out = ai.wizards.os.downloads.SavePortPolicy.reply(req.id,
+                        ai.wizards.os.downloads.SaveToDownloads.save(MainActivity.this, req.b64, req.name, req.mime));
+                main.post(() -> postDownloadsReply(reply, out, target, epoch, primary));
+            });
+        } catch (java.util.concurrent.RejectedExecutionException ignored) { } // the activity is going away
+    }
+
     private void postDownloadsReply(androidx.webkit.JavaScriptReplyProxy reply, String out, WebView target, long epoch, String primary) {
         if (!DownloadsCallerPolicy.stillCurrent(epoch, downloadsEpoch, web == target, primary, web == null ? null : web.getUrl())) return;
         try { reply.postMessage(out); } catch (RuntimeException ignored) { }
@@ -455,6 +493,7 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
         }
         installScreenPort(web);
         installDownloadsPort(web);
+        installSavePort(web);
         if (!(this instanceof AppSessionActivity)) HomeScreenShortcuts.attach(this, web);
         if (photos != null) photos.detach();
         photos = ai.wizards.os.photos.PhotosBridge.install(this, web); // status/settings only; no media or credentials
