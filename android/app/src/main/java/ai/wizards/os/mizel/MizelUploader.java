@@ -143,6 +143,7 @@ public final class MizelUploader {
                         catch (IOException e) { code = 0; }
                         if ((code >= 200 && code < 300) || MizelPolicy.permanent(code)) {
                             store.stopSent(id, System.currentTimeMillis()); changed = true;
+                            DueSendJob.watch(app); // send it to its agent from here once ready (Recorder issue 51)
                             Log.i(MizelHub.TAG, "stop sent " + id + " " + body + " http=" + code);
                         } else {
                             long d = store.stopFailed(id, System.currentTimeMillis());

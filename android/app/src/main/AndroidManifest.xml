@@ -277,6 +277,12 @@
             android:name=".mizel.MizelUploadJob"
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
+        <!-- Finished recordings due for the Private agent, sent with WizardOS closed (wizard-recorder#51). -->
+        <service
+            android:name=".mizel.DueSendJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
         <!-- Box-to-phone push for app notifications (wizard-ux issue 1618, on for everyone):
              one connection to the owner's own Wizard over Tailscale, no Google. -->
         <service
