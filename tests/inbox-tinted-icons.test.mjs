@@ -195,7 +195,7 @@ test('issue 2515 switch on: HS globe, AXM skull, Mail envelope, a never-seen emo
   for (const [id, e] of [['hs', '🌏'], ['axm', '💀'], ['mail', '📧'], ['idea', '🦄'], ['octo', '🐙']]) assert.equal(avOf(off[id].body).inner, e, `off: ${id} keeps ${e} (unchanged)`);
   assert.deepEqual(['hs', 'axm', 'mail', 'idea', 'octo', 'd1', 'alerts'].map(id => ic(on, id)), ['globe', 'skull', 'mail', 'tag', 'tag', 'calendar', 'triangle-alert']);
   for (const id of Object.keys(off)) {
-    assert.ok(!EMOJI.test(avOf(on[id].body).inner.replace(/<[^>]+>/g, '')), `${id}: no emoji in the circle`);
+    assert.ok(!EMOJI.test(avOf(on[id].body).inner), `${id}: no emoji in the circle`);
     assert.equal(on[id].cls, off[id].cls, `${id}: the same colour class (tint hash, danger, sizes)`);
     assert.equal(avOf(on[id].body).cls, avOf(off[id].body).cls, `${id}: the same circle`);
     assert.equal(fromOf(on[id].body), fromOf(off[id].body), `${id}: the same sender line`);
