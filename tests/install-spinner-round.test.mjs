@@ -72,8 +72,10 @@ test('collapsed to its icon strip, the row shows the ring only, not the start of
   c.w.html.setAttribute('data-aad-dock-edge', 'start'); c.w.html.setAttribute('data-aad-tabs', 'open');
   const r = c.row('wizardos-tracker'), name = r.querySelector('.aad-vtn'), word = r.querySelector('.aad-vtst');
   assert.equal(word.textContent, 'Installing…');
-  assert.equal(c.style(name)('opacity'), '0'); assert.equal(c.style(word)('opacity'), '0', 'no cut-off "In" beside the ring');
+  // (the words read --aad-vt-out, which the column sets to 1 while slid out: wizard-os issue 1415)
+  const seen = (n, opts) => c.style(n, opts)('opacity').replace('var(--aad-vt-out, 0)', c.style(r.closest('.aad-vt'), opts)('--aad-vt-out') || '0');
+  assert.equal(seen(name), '0'); assert.equal(seen(word), '0', 'no cut-off "In" beside the ring');
   assert.notEqual(c.style(r.querySelector('.aad-vtspin'))('opacity'), '0', 'the ring shows');
   assert.ok(r.closest('.aad-vt'), 'in the Apps column');
-  assert.equal(c.style(word, { states: [':hover'] })('opacity'), '', 'hovered (slid out): the words show');
+  assert.equal(seen(word, { states: [':hover'] }), '1', 'hovered (slid out): the words show');
 });
