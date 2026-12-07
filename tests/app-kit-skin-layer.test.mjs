@@ -66,16 +66,21 @@ test('hosted apps swap every vendored copy of the kit, under any name, and keep 
   const only = framedApp('<link rel="stylesheet" href="wizard-layout.css"><link rel="stylesheet" href="styles.css">');
   only.ctx.syncSkinLayer(); loadShared(only); await settle();
   assert.deepEqual(only.heads().slice(0, 4), ['vendored:off', 'tokens:/wizard-os-home/kit/wizard-tokens.css', 'kit:/wizard-os-home/kit/wizard-ui.css', 'vendored'], 'a kit vendored only as wizard-layout.css is swapped too');
-  const files = { '/wizard-music/ui.css': '/* Wizard UI kit for generated apps (style/ canonical source, v1).\n */\n.wz-sheet{}', '/wizard-music/styles.css': '/* Music */\n.wz-sheet{background:red}', '/elsewhere.css': '/* Wizard UI kit */' };
+  const files = { '/wizard-music/ui.css': '/* Wizard UI kit for generated apps (style/ canonical source, v1).\n */\n.wz-sheet{}', '/wizard-music/styles.css': '/* Wizard UI kit */', '/wizard-music/music-ui.css': '/* Music */\n.wz-sheet{background:red}', '/elsewhere.css': '/* Wizard UI kit */' };
   const fetched = [], fetch = async u => { fetched.push(new URL(u).pathname); return { ok: true, text: async () => files[new URL(u).pathname] || '' }; };
-  const named = framedApp('<link rel="stylesheet" href="ui.css"><link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="https://cdn.test/elsewhere.css">', { fetch });
+  const named = framedApp('<link rel="stylesheet" href="ui.css"><link rel="stylesheet" href="music-ui.css"><link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="https://cdn.test/elsewhere.css">', { fetch });
   named.ctx.syncSkinLayer(); await settle();
-  assert.deepEqual(fetched.sort(), ['/wizard-music/styles.css', '/wizard-music/ui.css'], 'only same-origin sheets are read, once each');
+  assert.deepEqual(fetched.sort(), ['/wizard-music/music-ui.css', '/wizard-music/ui.css'], 'only same-origin sheets named like a kit copy are read (never styles.css), once each');
   loadShared(named); await settle();
-  assert.deepEqual(named.heads().slice(0, 5), ['vendored:off', 'tokens:/wizard-os-home/kit/wizard-tokens.css', 'kit:/wizard-os-home/kit/wizard-ui.css', 'vendored', 'vendored'],
-    'ui.css that opens with the kit\'s own comment is the kit; styles.css and another origin\'s sheet stay');
+  assert.deepEqual(named.heads().slice(0, 6), ['vendored:off', 'tokens:/wizard-os-home/kit/wizard-tokens.css', 'kit:/wizard-os-home/kit/wizard-ui.css', 'vendored', 'vendored', 'vendored'],
+    'ui.css that opens with the kit\'s own comment is the kit; music-ui.css (the app\'s own), styles.css and another origin\'s sheet stay');
   named.ctx.syncSkinLayer(); await settle(); assert.equal(fetched.length, 2, 'a later appearance push reads nothing again');
   assert.equal(named.page.head.querySelectorAll('[data-wz-shared="kit"]').length, 1, 'one live kit');
+  // wizard-layout.css goes off hosted only because the live kit carries every rule of the vendored layout file (v0, as
+  // Money, SimpleFIN and the account pages vendor it): the app keeps its layout.
+  for (const sel of ['.wz-app', '.wz-scroll', '.wz-grid', '.wz-prose', '.wz-pill', '.wz-pill.ok', '.wz-pill.warn', '.wz-pill.off', '.wz-sheet', '.wz-sheet::backdrop', '.wz-sheet-x', '.wz-sheet-grip', '.wz-sheet > h2'])
+    assert.ok(kitRules.some(r => r.selectors.includes(sel)) || kit.includes(sel + ' {'), `the live kit carries ${sel}`);
+  assert.match(kit, /container: wz-app \/ inline-size/); assert.match(kit, /@container wz-app \(min-width: 600px\)/); assert.match(kit, /@keyframes wz-sheet-up/);
 });
 
 // wizard-ux#2523: the opaque panel colours ride with the theme; an older shell that does not send them leaves the app's

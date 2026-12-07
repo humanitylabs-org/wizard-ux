@@ -1621,14 +1621,15 @@
    * (wizard-layout.css, which the live kit now carries) or of either under another name (ui.css: told apart by the
    * kit's own opening comment) is replaced by the shell's live kit, so its old see-through sheets never win hosted.
    * The live tokens and kit go right after the first copy; each copy is switched off once both have loaded. */
-  const KIT_NAME = /(^|\/)wizard-(ui|layout)\.css(\?|$)/, KIT_MARK = /^\s*\/\*\s*Wizard (UI kit|app layout rules)\b/;
+  const KIT_NAME = /(^|\/)wizard-(ui|layout)\.css(\?|$)/, KIT_LIKE = /(^|[\/_-])(ui|kit|layout|wizard[\w-]*)\.css$/i, KIT_MARK = /^\s*\/\*\s*Wizard (UI kit|app layout rules)\b/;
   let kitLoaded = null;
   function kitCopy(l) {
     if (l.dataset.wzShared || 'wzSkinLayer' in l.dataset || l.dataset.wzKitCopy === 'no') return false;
     if (l.dataset.wzKitCopy === 'yes' || KIT_NAME.test(l.getAttribute('href') || '')) return true;
     if (l.dataset.wzKitCopy || typeof fetch !== 'function') return false;
     let u; try { u = new URL(l.href); } catch (_) { return false; }
-    if (u.origin !== location.origin || !/\.css$/.test(u.pathname)) { l.dataset.wzKitCopy = 'no'; return false; }
+    // Only names a kit copy goes by (ui.css, kit.css, wizard-*.css, *-ui.css …) are read; styles.css, app.css never.
+    if (u.origin !== location.origin || !KIT_LIKE.test(u.pathname)) { l.dataset.wzKitCopy = 'no'; return false; }
     l.dataset.wzKitCopy = 'checking';   // its opening comment decides, then the swap runs again
     fetch(u.href, { credentials: 'same-origin' }).then(r => r.ok ? r.text() : '').catch(() => '')
       .then(t => { l.dataset.wzKitCopy = KIT_MARK.test(String(t).slice(0, 400)) ? 'yes' : 'no'; if (l.dataset.wzKitCopy === 'yes') swapKit(document.head); });
