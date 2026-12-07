@@ -383,9 +383,11 @@
     if (lastAdd === u) lastAdd = null;
     return true;
   }
+  // A shortcut's block ends in a blank line like the Quote pill's, so the caret lands on a fresh line (issue 2520).
+  const shortcutBlock = (w, text) => quoteOf(w) + '\n\n' + text + '\n\n';
   function chipBlock(c, chip) {
     const rich = richOf(c.range, window.WosChat || host()?.chat), w = rich?.text || c.text;
-    return quoteOf(w) + '\n\n' + chip.text;
+    return shortcutBlock(w, chip.text);
   }
   // A pill: the Quote pill is the plain quote (a blank line under it to type into), placed like every other pill.
   function runChip(id, quote = false) {
@@ -635,7 +637,7 @@
       else { const chip = { id: newChipId(), label, text }; chipOps([{ op: 'add', key: 'replyShortcuts', item: chip }]);
         // Opened from + over selected words: use it on them now.
         const p = pending; pending = null;
-        if (p && Date.now() - p.at < 30 * 60e3) addToReply(p.wid, quoteOf(p.words) + '\n\n' + text); }
+        if (p && Date.now() - p.at < 30 * 60e3) addToReply(p.wid, shortcutBlock(p.words, text)); }
       form = null; repaint(x);
       return true;
     }

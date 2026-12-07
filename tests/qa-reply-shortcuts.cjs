@@ -40,7 +40,7 @@ const routedThreads = (process.env.QA_ROUTED || 'qa-h1,qa-k1,qa-x1').split(',').
 // The box: ui-preferences with the Agent Service's reply-shortcut operations (wizard-agent-service server/ui-preferences.mjs),
 // and two installed apps: Notes takes saved words (wizard.saved-text/1), Music does not.
 function makeBox({ saver = true } = {}) {
-  const box = { prefs: { migrations: { 'launcher-seed-v1': '2026-11-01T00:00:00.000Z' } }, saved: [], sends: [], patches: [] };
+  const box = { prefs: { migrations: { 'launcher-seed-v1': '2026-11-01T00:00:00.000Z' } }, saved: [], sends: [], sendBodies: [], patches: [] };
   const move = (list, o) => { const m = list.find(c => c.id === o.item); if (!m) return list; const rest = list.filter(c => c !== m), ix = id => rest.findIndex(c => c.id === id);
     const f = (o.items || []).find(x => ix(x) >= 0), p = (o.after || []).find(x => ix(x) >= 0), at = f ? ix(f) : p ? ix(p) + 1 : rest.length; return [...rest.slice(0, at), m, ...rest.slice(at)]; };
   box.apply = ops => {
@@ -90,7 +90,7 @@ async function device(browser, box, { shell, skin, entry, w, h }) {
     }
     if (p.startsWith('/music/') || p.startsWith('/notes/') || p.startsWith('/wizard-search/')) return r.fulfill({ status: 404, json: { error: 'not_found' } });
     if (!['GET', 'HEAD'].includes(method)) {
-      if (/\/wizard\/hermes\/|\/v1\/runs|\/messages/.test(p)) box.sends.push(method + ' ' + p);
+      if (/\/wizard\/hermes\/|\/v1\/runs|\/messages/.test(p)) { box.sends.push(method + ' ' + p); box.sendBodies.push(q.postData() || ''); }
       entry.writes.push(method + ' ' + p);
       if (method === 'PUT' && p === '/wizard/thread-seen') { const next = q.postDataJSON(); seen = next?.threads ? next : seen; return r.fulfill({ json: { ok: true, state: seen } }); }
       return r.fulfill({ json: { ok: true } });
@@ -159,6 +159,7 @@ const H = {
           h: Math.round(b.getBoundingClientRect().height), otherH: o ? Math.round(o.getBoundingClientRect().height) : 0, icon: (r => r && r.width > 10 && r.height > 10)(b.querySelector('svg')?.getBoundingClientRect()) }; })(),
       rowScrolls: row ? row.scrollWidth > row.clientWidth && getComputedStyle(row).overflowX === 'auto' : false };
   }),
+  caret: page => page.evaluate(() => [...document.querySelectorAll('.ch-compose textarea')].filter(t => t.getClientRects().length).map(t => t.selectionStart).pop() ?? null),
   composer: (page, sid) => page.evaluate(() => [...document.querySelectorAll('.ch-compose textarea')].filter(t => t.getClientRects().length).map(t => t.value).pop() ?? null),
   async tapIn(page, phone, sel) {
     const b = page.locator(sel).filter({ visible: true }).first();
@@ -208,8 +209,11 @@ const H = {
         if (full) {
           // 3. Expand, then a second selection + Clarify: two quote blocks with their lines, nothing sent; Undo removes only the last.
           await H.tapIn(page, phone, '.selmenu [data-smchip="expand"]');
-          const one = '> holds the 14th for us\n\nExpand on this.';
-          assert.equal(await H.composer(page), one, `${stem}: Expand quotes the words with its line`);
+          // Each shortcut block ends in a blank line, the caret under it, ready to type (wizard-ux#2520).
+          const one = '> holds the 14th for us\n\nExpand on this.\n\n';
+          assert.equal(await H.composer(page), one, `${stem}: Expand quotes the words with its line and a blank line under it`);
+          assert.equal(await H.caret(page), one.length, `${stem}: the caret sits after the blank line`);
+          await page.screenshot({ path: path.join(out, `${stem}-one-shortcut.png`) });
           const t1 = await H.toast(page); entry.got.toast = t1;
           assert.ok(t1?.text.includes('Added to your reply') && t1.undo, `${stem}: the toast says Added to your reply · Undo (${JSON.stringify(t1)})`);
           assert.equal((await H.menu(page)).open, false, `${stem}: the menu closes`);
@@ -218,15 +222,16 @@ const H = {
           assert.equal((await H.menu(page)).open, true, `${stem}: scrolling the shortcuts row keeps the menu`);
           await page.evaluate(() => { document.querySelector('.selmenu .sm-chips').scrollLeft = 0; }); await nap(150);
           await H.tapIn(page, phone, '.selmenu [data-smchip="clarify"]');
-          const two = one + '\n\n> the caterer confirmed sixty guests\n\nWhat do you mean here? Plain words, no internal references.';
-          assert.equal(await H.composer(page), two, `${stem}: Clarify adds a second block under the first`);
+          const two = one + '> the caterer confirmed sixty guests\n\nWhat do you mean here? Plain words, no internal references.\n\n';
+          assert.equal(await H.composer(page), two, `${stem}: Clarify adds a second block under the first, one blank line between`);
+          assert.equal(await H.caret(page), two.length, `${stem}: the caret sits after the second block's blank line`);
           await page.screenshot({ path: path.join(out, `${stem}-two-quotes.png`) });
           await page.locator('#toast [data-smundo]').click(); await nap(300);
-          assert.equal(await H.composer(page), one, `${stem}: Undo removes only the last insert`);
+          assert.equal(await H.composer(page), one, `${stem}: Undo removes only the last insert, its line breaks too`);
           assert.deepEqual(box.sends, [], `${stem}: nothing was sent`);
           // Plain Quote still quotes, with no line.
           await H.select(page, 'until Friday noon'); await H.tapIn(page, phone, '.selmenu .sm-pill[data-sm="quote"]');
-          assert.ok((await H.composer(page)).endsWith('\n\n> until Friday noon\n\n'), `${stem}: Quote is the plain quote`);
+          assert.equal(await H.composer(page), one + '> until Friday noon\n\n', `${stem}: Quote is the plain quote, one blank line after the shortcut's`);
           // 2. Outside a thread: the top row only. A reader's text (the media viewer's document page, .mviewer .mv-doc,
           // selectable outside any thread) stands in for Notes or a reader.
           await page.evaluate(() => { const d = document.createElement('div'); d.className = 'mviewer qa-reader'; d.style.cssText = 'position:fixed;left:0;right:0;top:300px;z-index:250;padding:16px;background:#111'; d.innerHTML = '<div class="mv-doc"><p>A reader page with words to select outside any chat.</p></div>'; document.body.append(d); });
@@ -283,7 +288,7 @@ const H = {
           await page.locator('[data-chipform] [data-chiptext]').fill('Is this deadline firm?');
           await H.tapIn(page, phone, '[data-chipform] [data-chipsave]');
           await H.closeSettings(page, phone);
-          assert.equal(await H.composer(page), '> until Friday noon\n\nIs this deadline firm?', `${stem}: + adds the shortcut and uses it on those words`);
+          assert.equal(await H.composer(page), '> until Friday noon\n\nIs this deadline firm?\n\n', `${stem}: + adds the shortcut and uses it on those words`);
           assert.equal(box.prefs.replyShortcuts.at(-1).label, 'Deadline');
           // Routed threads: the same row, writing into that thread's own reply box (agent parity).
           for (const sid of routedThreads) {
@@ -292,7 +297,7 @@ const H = {
             const rm = await H.menu(page); entry.got[sid] = rm.tools;
             assert.ok(rm.two && rm.chips.includes('evidence') && rm.tools.includes('save'), `${stem} ${sid}: two rows, Save (${rm.tools}) (${rm.chips})`);
             await H.tapIn(page, phone, '.selmenu [data-smchip="evidence"]');
-            assert.equal(await H.composer(page), '> holds the 14th for us\n\nHow solid is this? Strongest evidence, real numbers, and whether it has serious pedigree.', `${stem} ${sid}: Evidence into this thread's reply box`);
+            assert.equal(await H.composer(page), '> holds the 14th for us\n\nHow solid is this? Strongest evidence, real numbers, and whether it has serious pedigree.\n\n', `${stem} ${sid}: Evidence into this thread's reply box`);
             await H.select(page, 'sixty guests');
             const sm = await H.menu(page); assert.ok(sm.tools.includes('save'), `${stem} ${sid}: Save on the next selection (${JSON.stringify(sm)})`);
             await H.tapIn(page, phone, '.selmenu [data-sm="save"]');
@@ -300,6 +305,19 @@ const H = {
             assert.match(s2.body.source.url, new RegExp(`[?]session=${sid}&agent=${{ 'qa-h1': 'host', 'qa-k1': 'container', 'qa-x1': 'restricted' }[sid]}$`), `${stem} ${sid}: the link names the thread and its agent`);
           }
           assert.deepEqual(box.sends, [], `${stem}: nothing was ever sent`);
+          // Sending a draft that ends in the shortcut's blank line sends no trailing whitespace (wizard-ux#2520).
+          await H.openThread(page, phone, 'qa-m1');
+          await page.locator('.ch-compose textarea').filter({ visible: true }).first().fill('');
+          await H.select(page, 'holds the 14th for us');
+          await page.evaluate(() => { document.querySelector('.selmenu .sm-chips').scrollLeft = 0; }); await nap(150);
+          await H.tapIn(page, phone, '.selmenu [data-smchip="expand"]');
+          assert.equal(await H.composer(page), one, `${stem}: Expand again into an empty box`);
+          await H.tapIn(page, phone, '.ch-compose .ch-send'); await nap(600);
+          const sent = box.sendBodies.map(b => { try { return JSON.parse(b); } catch (e) { return b; } });
+          const texts = []; (function walk(v) { if (typeof v === 'string') { if (v.includes('Expand on this.')) texts.push(v); } else if (v && typeof v === 'object') Object.values(v).forEach(walk); })(sent);
+          entry.got.sent = texts;
+          assert.ok(texts.length && texts.every(t => t === t.trimEnd() && t.endsWith('Expand on this.')), `${stem}: the sent words end at the shortcut's line, no trailing whitespace (${JSON.stringify(texts)})`);
+          box.sends.length = 0;
           // 4. Edit on one device, reload on another: the same list (and Reset to defaults from there).
           if (name === cases[0]) {
             Object.assign(shared.prefs, JSON.parse(JSON.stringify(box.prefs)));
