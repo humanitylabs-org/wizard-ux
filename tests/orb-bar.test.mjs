@@ -102,7 +102,7 @@ test('a bar with a date picker in its row (Morning Report: ‹ date › PDF) is 
  * through the cascade (tests/fixtures/mini-css.mjs) on markup carrying exactly the marks the real code set. */
 const orbWiring = between(host, '  let frameInset = 0, frameOrb = null;', '  // an app fills its page after it loads');
 const insetApi = block(host, 'inset(px, orb = null, place = null) {');
-function wiredFrame({ shell = 'phone', vw = 390, frame = R(0, 56, 390, 788), kids = null } = {}) {
+function wiredFrame({ shell = 'phone', vw = 390, frame = R(0, 56, 390, 788), kids = null, sealed = false, boundary } = {}) {
   const tabs = ['Review', 'Spending', 'Net worth', 'Accounts'].map((t, i) => new B('button', { role: 'tab', 'aria-label': t }, R(8 + i * 94, 740, 94, 44)));
   const bar = new B('nav', { role: 'tablist' }, R(0, 735, 390, 53), tabs), d = pageWith(kids || [bar]), observed = [];
   const html = d.documentElement; html.clientHeight = 788;
@@ -112,13 +112,13 @@ function wiredFrame({ shell = 'phone', vw = 390, frame = R(0, 56, 390, 788), kid
   d.defaultView.MutationObserver = class { constructor(fn) { this.fn = fn; } observe(n, o) { observed.push([n, o]); } };
   d.defaultView.CSSStyleSheet = class { replaceSync(t) { this.text = t; } };
   const win = { classList: { toggle() {}, contains: () => false } };
-  const f = { contentDocument: d, isConnected: true, closest: s => (s === '.win' ? win : null),
+  const f = { contentDocument: sealed ? null : d, isConnected: true, closest: s => (s === '.win' ? win : null),
     getBoundingClientRect: () => ({ ...frame, x: frame.left, y: frame.top, right: frame.left + frame.width, bottom: frame.top + frame.height }) };
   const ctx = { isDoc: true, innerWidth: vw, setTimeout, clearTimeout, getComputedStyle: () => ({ visibility: 'visible' }),
     document: { documentElement: { dataset: { shell } }, querySelectorAll: sel => (sel === '.win iframe' ? [f] : []) },
-    live: () => true, guard: (a, where, fn) => fn, a: { offs: new Set() } };
+    live: () => true, guard: (a, where, fn) => fn, a: { offs: new Set() }, window: { WizBrowserBoundary: boundary } };
   runRecording(orbWiring + '\nglobalThis.apps = { ' + insetApi + ' };', ctx);
-  return { d, bar, tabs, observed, apps: ctx.apps, html };
+  return { d, bar, tabs, observed, apps: ctx.apps, html, f };
 }
 // the marked page as markup (attributes only), for the cascade
 // the sheet the real inset adopts into the app, cascaded over a page of the given markup and <html> classes
@@ -173,6 +173,34 @@ test('the shell wiring: no orb centred over the frame (off-centre, none, desktop
     assert.equal(c.css(nav, 'height'), 'auto', name);
     assert.equal(c.css(nav, 'content', '::after'), '', name + ': no slot');
   }
+});
+
+// wizard-ux issue 2536 (James, 7 Dec 2026): on the desktop a big orb sat at the bottom centre on Messenger's message box.
+// With the browser boundary on (the installer turns it on for boxes) an app runs sealed: the shell can't read its page, so
+// it never found a free spot and left the orb on the app's controls. Now it asks the app (orb.spot), as the phone does,
+// and the orb rests just above whatever the app says sits under it, same size; never above 120 px from the frame's top.
+test('a sealed app under the desktop orb: the app says how far up, the orb rests just above its controls, same size', () => {
+  const asked = [], hears = []; let lift = 0;
+  const boundary = { orbSpot: (fr, box) => { asked.push(box); return true; }, orbLift: () => lift, onOrbLift: fn => { hears.push(fn); return () => {}; } };
+  const w = wiredFrame({ shell: 'desktop', vw: 1440, frame: R(56, 48, 1384, 852), sealed: true, boundary }), places = [];
+  w.apps.inset(84, () => ({ x: 748, y: 860, d: 60 }), s => places.push(s));
+  assert.deepEqual({ ...asked.at(-1) }, { x: 662, y: 782, w: 60, h: 68 }, 'the app is told where the orb rests in its own window (8 px more below it)');
+  assert.equal(places.at(-1), null, 'nothing of the app under it yet: the orb keeps its own spot');
+  lift = 61; hears[0](w.f);
+  assert.deepEqual({ ...places.at(-1) }, { x: 748, y: 799, d: 60 }, 'the app\'s message box is under it: the orb moves up clear of it, same size');
+  lift = 5000; hears[0](w.f);
+  assert.deepEqual({ ...places.at(-1) }, { x: 748, y: 198, d: 60 }, 'never higher than 120 px from the frame\'s top');
+  lift = 0; hears[0](w.f);
+  assert.equal(places.at(-1), null, 'the controls went: back to its own spot');
+  assert.equal(hears.length, 1, 'one listener for every frame');
+  // the narrow window's bar orb sits below the app: nothing is asked, and an earlier question is withdrawn
+  const below = wiredFrame({ shell: 'desktop', vw: 900, frame: R(0, 48, 900, 688), sealed: true, boundary }), p2 = [];
+  below.apps.inset(84, () => ({ x: 450, y: 768, d: 44 }), s => p2.push(s));
+  assert.equal(asked.at(-1), null); assert.equal(p2.at(-1), null);
+  // no boundary in this shell (a frame from another origin): left alone
+  const plain = wiredFrame({ shell: 'desktop', vw: 1440, frame: R(56, 48, 1384, 852), sealed: true }), p3 = [];
+  plain.apps.inset(84, () => ({ x: 748, y: 860, d: 60 }), s => p3.push(s));
+  assert.equal(p3.at(-1), null);
 });
 
 test('the views hand over the dock orb: its untransformed spot goes to the shell, and the app\'s spot moves it', async () => {
