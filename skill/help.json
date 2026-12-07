@@ -583,11 +583,6 @@
       "help": "Back to Inbox, at the top.",
       "where": "Settings › Try new features › Double-tap Chats for Inbox"
     }
-,
-    "wizard/new-chat-plus": {
-      "help": "The plain +.",
-      "where": "Settings › Try new features › Plain plus on New chat"
-    }
   },
   "screenOrder": [
     "view:home",
@@ -836,6 +831,7 @@
     "One UI icon count": "on for all: the Android Messenger icon, widget and Unread notification show the exact unread count (999+ max) in a One UI-style badge.",
     "Instant home-screen apps": "on for all: Android home-screen app icons open at once on their last screen, without Connecting.",
     "Instant phone notifications": "on for all: Android app notifications arrive within seconds, even locked.",
-    "Phone recovery mode": "on for all: Android, after a frozen start."
+    "Phone recovery mode": "on for all: Android, after a frozen start.",
+    "Plain plus on New chat": "on for all."
   }
 }

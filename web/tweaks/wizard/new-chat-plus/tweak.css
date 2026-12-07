@@ -1,4 +1,0 @@
-/* Plain plus on New chat (wizard-ux issue 2502): no look of its own; the button keeps its size, colour and place
- * (web/core/inbox-sent-tabs.css) and web/core/chats-listpaint.js draws the plus in it. */
-/* The plus keeps the weight it had before the bubble (2.2, core/desktop-chats.css), so it reads as the mockup's plus. */
-html[data-tweaks~="wizard/new-chat-plus"]:not([data-shell="desktop"]) :is(.ch-list.ch-ist > .ch-fab, .ch-list > .ch-tagfab > .ch-fab):not(#_):not(#_) svg { stroke-width: 2.2; }

@@ -64,8 +64,7 @@
     "wizard/chats-double-tap",
     "wizard/inbox-cards",
     "wizard/one-stop",
-    "wizard/tag-pictures-48",
-    "wizard/new-chat-plus"
+    "wizard/tag-pictures-48"
   ],
   "defaults": [
     "wizard/update-hold-open"

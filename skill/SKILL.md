@@ -209,7 +209,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **One quiet phone notification**: Android: no Ready line.
 - **One Stop button**: Running chat: Stop only in the box.
 - **One-tap Snooze · bottom of Ready**: Snooze parks a thread at Ready's bottom.
-- **Plain plus on New chat**: The plain +.
 - **Preview apps your agent builds**: Agent-built apps preview by their chat.
 - **Private agent ready ahead**: Private agent builds behind Welcome.
 - **Private first setup**: New installs start private with Tinfoil.
@@ -296,6 +295,7 @@ No longer switches (owners and old chats may still name them):
 - **Instant home-screen apps**: on for all: Android home-screen app icons open at once on their last screen, without Connecting.
 - **Instant phone notifications**: on for all: Android app notifications arrive within seconds, even locked.
 - **Phone recovery mode**: on for all: Android, after a frozen start.
+- **Plain plus on New chat**: on for all.
 
 ## How do I…
 
