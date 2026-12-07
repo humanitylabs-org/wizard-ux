@@ -90,10 +90,10 @@ test('the appearance context carries opaque --wz-panel and --wz-panel-raised der
   assert.equal(plain.panel, 'color-mix(in srgb, #f3efff 10%, #05030c)', 'the kit recipe: 10% ink over the skin base');
   assert.equal(plain['panel-raised'], 'color-mix(in srgb, #f3efff 14%, #05030c)');
   assert.equal(plain.canvas, 'transparent', 'the canvas stays the window glass');
-  // With a canvas the colour is resolved to one solid rgb(); a see-through skin base loses its alpha first.
-  const asked = [], px = { 'rgba(5,3,12,.5)':[5, 3, 12, 128], 'color-mix(in srgb, #f3efff 10%, rgb(5 3 12))':[29, 27, 36, 255], 'color-mix(in srgb, #f3efff 14%, rgb(5 3 12))':[38, 36, 45, 255] };
-  const canvas = () => ({ getContext:() => { let fill = ''; return { set fillStyle(v) { asked.push(v); if (px[v] || /^#/.test(v)) fill = v; }, get fillStyle() { return fill; }, clearRect() {}, fillRect() {}, getImageData:() => ({ data:px[fill] || [0, 0, 0, 255] }) }; } });
+  // With a canvas the colour is resolved to one solid colour; a see-through skin base loses its alpha first.
+  const asked = [], px = v => /^rgba\(5,3,12/.test(v) ? [5, 3, 12, 128] : / 10%, /.test(v) ? [29, 27, 36, 255] : / 14%, /.test(v) ? [38, 36, 45, 255] : null;
+  const canvas = () => ({ getContext:() => { let fill = ''; return { set fillStyle(v) { asked.push(v); if (px(v) || /^(black|white)$/.test(v)) fill = v; }, get fillStyle() { return fill; }, clearRect() {}, fillRect() {}, getImageData:() => ({ data:px(fill) || [0, 0, 0, 255] }) }; } });
   const solid = run({ '--bg':'rgba(5,3,12,.5)', '--ink':'#f3efff' }, canvas);
-  assert.equal(solid.panel, 'rgb(29 27 36)'); assert.equal(solid['panel-raised'], 'rgb(38 36 45)');
-  assert.ok(asked.includes('color-mix(in srgb, #f3efff 10%, rgb(5 3 12))'), 'mixed over the base with its alpha dropped');
+  assert.equal(solid.panel, 'color(srgb 0.1137 0.1059 0.1412)'); assert.equal(solid['panel-raised'], 'color(srgb 0.149 0.1412 0.1765)');
+  assert.ok(asked.includes('color-mix(in srgb, #f3efff 10%, color(srgb 0.0196 0.0118 0.0471))'), 'mixed over the base with its alpha dropped');
 });

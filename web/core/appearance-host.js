@@ -73,15 +73,16 @@
     } };
     return tokensCache;
   }
-  // `pct`% ink over the skin base, as one solid rgb(): a see-through base (a skin may paint a translucent --bg) loses its
-  // alpha, an unreadable one falls back to the default base. Without a canvas (tests) the color-mix itself is sent.
+  // `pct`% ink over the skin base, as one solid colour: a see-through base (a skin may paint a translucent --bg) loses
+  // its alpha, an invisible one falls back to black or white. Without a canvas (tests) the color-mix itself is sent.
   function panel(ink, bg, light, pct) {
-    const mix = base => `color-mix(in srgb, ${ink} ${pct}%, ${base})`, fallback = light ? '#f6f3ec' : '#05030c';
+    const mix = base => `color-mix(in srgb, ${ink} ${pct}%, ${base})`, fallback = light ? 'white' : 'black';
     let x = null; try { x = document.createElement('canvas').getContext('2d', { willReadFrequently: true }); } catch (e) {}
     if (!x) return mix(bg);
     const px = c => { x.clearRect(0, 0, 1, 1); x.fillStyle = fallback; x.fillStyle = c; x.fillRect(0, 0, 1, 1); return x.getImageData(0, 0, 1, 1).data; };
-    const b = px(bg), base = b[3] === 0 ? fallback : `rgb(${b[0]} ${b[1]} ${b[2]})`, [r, g, bl] = px(mix(base));
-    return `rgb(${r} ${g} ${bl})`;
+    const srgb = d => `color(srgb ${[0, 1, 2].map(i => +(d[i] / 255).toFixed(4)).join(' ')})`;
+    const b = px(bg);
+    return srgb(px(mix(b[3] === 0 ? fallback : srgb(b))));
   }
   // Distraction-free (swipe down on the orb) hides the title bar of a sole or full-screen window, so the host presents
   // that window edge to edge too: apps hide their own in-app headers the same way they do in full screen (James, 20 Oct).
