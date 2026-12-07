@@ -1,6 +1,6 @@
 # Shared components
 
-Back: `WizEscapeBack`, `WosBack`; `WizChatsHost.registerBack`/back.push share recency. `WosSkinHost` boots AI apps (`wos.desktop-view.v1`, `html[data-layout]`, `data-chats-owner`, `chatsClaimed()`); ownList skips legacy lists. `WizAppServices.back` keeps root apps; unowned frames yield.
+Back: `WizEscapeBack`,`WosBack`; `WizChatsHost.registerBack`/back.push share recency. `WosSkinHost` boots AI apps (`wos.desktop-view.v1`, `html[data-layout]`, `data-chats-owner`, `chatsClaimed()`); ownList skips legacy lists. `WizAppServices.back` keeps root apps; unowned frames yield.
 
 [Contracts](component-contract-details.md). [Style guide](https://github.com/humanitylabs-org/wizard-os/blob/main/style/APP-DESIGN-RULES.md). [Reuse gate](app-reuse-gate.md).
 
@@ -17,7 +17,7 @@ Back: `WizEscapeBack`, `WosBack`; `WizChatsHost.registerBack`/back.push share re
 | Owner signatures | `WizardApp.identity.*`→`wizardDevicePort` |
 | Agent chat | `WizardApp.nav.openThread(sessionId, {reply})`, `nav.openContextDraft` |
 | App identity/root | `WizardAppIdentity` (`web/core/app-identity.js`), loaded by SDK |
-| Composer input | `WizardApp.composer.bind` (Chats' `web/core/composer-input.js`) |
+| Composer input | `WizardApp.composer.bind`; `WizComposerInput.appendText` (`web/core/composer-input.js`) |
 | File chip before send | `WizardApp.attachChip.node` (Chats' tray, `core/attach-chip.js`) |
 | Photo/video viewer | `WizardApp.media.view(items, i)`=`WosChat.viewer` (zoom); Mac: `.wz-clear-chrome` |
 | Same-app companion | `WizardApp.shell.openCompanion`→`WizCompanionPane` (`web/core/companion-pane.js`); [API](shared-app-services-host.md) |
@@ -126,7 +126,7 @@ Back: `WizEscapeBack`, `WosBack`; `WizChatsHost.registerBack`/back.push share re
 
 ## Plumbing (single owner; files in `web/core/` unless noted)
 
-`WizCompanionPane`,`WizardApp`,`WizAppCapture`,`WizComposerInput`,`WizAttachChip`,`WosSkinFrame`,`WosDevice`,`WizAppServices` (`app-services.js`; stopped), `WizCore` (`core.js`,`bridge.js`), `WizCore.tick` (`idle-tick.js`), `WizConfig`,`WosWriteGuard` (write loops), `WosPoll` (`poll-clock.js`: hidden gate, shared beat, change number), `WizReach`,`WizAndroidRelay`,`WizBackgroundAudio` (`background-audio`, rate), `WizHomeScreenPolicy`/`WizPinDoc` (`home-screen-policy.js`), `WosOwnViews`,`WosBell`,`WosResources`,`WosUsage`,`WizPhotosRelay`,`WosMusic`,`WizDeviceLegacy` (`voice-legacy.js`), openers `WizAppOpen`,`WizCanOpen`,`WizOpenApp`,`WizOpenAgentChats` (`app.js`), `WosBoundView` (+peek card), `WosLazyFrames`,`WosWorkspaceSync`,`WosMedia`,`WizWorkspaces` ([contract](workspaces.md)), `WizShellBoundary`,`WizBrowserBoundary` ([details](component-contract-details.md)), `WizBoundaryClient`.
+`WizCompanionPane`,`WizardApp`,`WizAppCapture`,`WizAttachChip`,`WosSkinFrame`,`WosDevice`,`WizAppServices` (`app-services.js`; stopped), `WizCore` (`core.js`,`bridge.js`), `WizCore.tick` (`idle-tick.js`), `WizConfig`,`WosWriteGuard` (write loops), `WosPoll` (`poll-clock.js`: hidden gate, shared beat, change number), `WizReach`,`WizAndroidRelay`,`WizBackgroundAudio` (`background-audio`, rate), `WizHomeScreenPolicy`/`WizPinDoc` (`home-screen-policy.js`), `WosOwnViews`,`WosBell`,`WosResources`,`WosUsage`,`WizPhotosRelay`,`WosMusic`,`WizDeviceLegacy` (`voice-legacy.js`), openers `WizAppOpen`,`WizCanOpen`,`WizOpenApp`,`WizOpenAgentChats` (`app.js`), `WosBoundView` (+peek card), `WosLazyFrames`,`WosWorkspaceSync`,`WosMedia`,`WizWorkspaces` ([contract](workspaces.md)), `WizShellBoundary`,`WizBrowserBoundary` ([details](component-contract-details.md)), `WizBoundaryClient`.
 
 AI usage: EXTEND `WosResources`/`WosUsage`: extra, `signedIn` ([details](component-contract-details.md)).
 

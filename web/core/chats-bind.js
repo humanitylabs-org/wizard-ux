@@ -450,6 +450,13 @@ window.WizCore.chatsParts.bind = function ({ activityClick, actSetOrder, AGS, al
     ta.setSelectionRange(a + text.length, a + text.length); typedInto(id, ta); growTa(ta); syncSend(ta.form, ch(id));
     return true;
   }
+  /* A reply shortcut's block (wizard-ux#2527): after everything in the reply box, never at the caret, on every thread kind. */
+  function appendText(id, block) {
+    const ta = elOf(id)?.querySelector('.ch-compose textarea'); if (!ta || !block || !window.WizComposerInput?.appendText) return null;
+    ta.focus();
+    const u = window.WizComposerInput.appendText(ta, block); // its input event saves the draft, sizes the box, wakes Send
+    return u && { ...u, field: ta };
+  }
   const forget = id => { INC?.close(id, true); const c = CH[id]; if (c) { closeStream(c); for (const t of [c.retryT, c.sentTimer, c.ptrT, listSaveT[id]]) clearTimeout(t); delete listSaveT[id]; } closeHosted(id); clearReading(id); delete CH[id]; };
   function justPressed() { return chatVars.lpHeld !== null || Date.now() < chatVars.lpUntil; }
   // A list must not re-render under an open actions sheet or a finger mid-press.
@@ -476,5 +483,5 @@ window.WizCore.chatsParts.bind = function ({ activityClick, actSetOrder, AGS, al
     ];
     return owners.map(([name, active, back]) => stack.watch(active, () => { back(); after?.(); }, name));
   }
-  return { bind, click, closeFilterSheet, closeOverlay, elOf, forget, holdList, idOf, insertText, justPressed, markVisibleThreadsSeen, registerBack, bindLate: v => { if ('PW' in v) PW = v.PW; } };
+  return { appendText, bind, click, closeFilterSheet, closeOverlay, elOf, forget, holdList, idOf, insertText, justPressed, markVisibleThreadsSeen, registerBack, bindLate: v => { if ('PW' in v) PW = v.PW; } };
 };
