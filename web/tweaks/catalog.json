@@ -31,6 +31,7 @@
     "wizard/chat-avatars",
     "wizard/single-agent-names",
     "wizard/header-actions",
+    "wizard/app-frame",
     "wizard/alert-cards",
     "wizard/tg-sizing",
     "wizard/chats-messenger-view",

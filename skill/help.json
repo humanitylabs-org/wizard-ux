@@ -348,7 +348,7 @@
       "where": "Settings › Try new features › Settings pages and Home cards"
     },
     "wizard/home-widgets": {
-      "help": "Pin any app's card or widgets to Home.",
+      "help": "Pin app cards or widgets to Home.",
       "where": "Settings › Try new features › App cards and widgets on Home"
     },
     "wizard/mac-style-notifications": {
@@ -359,7 +359,7 @@
       "where": "Settings › Try new features › Send and go"
     },
     "miguel/snooze-someday": {
-      "help": "Snooze parks a thread at Ready's bottom.",
+      "help": "Snooze parks it at Ready's bottom.",
       "where": "Settings › Try new features › One-tap Snooze · bottom of Ready"
     },
     "miguel/machines-home": {
@@ -402,12 +402,16 @@
       "help": "Back on your send or an agent post.",
       "where": "Settings › Try new features › Archive stays archived"
     },
+    "wizard/app-frame": {
+      "help": "Every app's header.",
+      "where": "Settings › Try new features › One app frame"
+    },
     "wizard/header-actions": {
       "help": "In an open chat's top right.",
       "where": "Settings › Try new features › Archive and Snooze at the top"
     },
     "wizard/alert-cards": {
-      "help": "One open at a time; Done opens the next.",
+      "help": "One at a time; Done opens the next.",
       "where": "Settings › Try new features › Alerts as equal cards"
     },
     "wizard/message-menu": {
@@ -487,7 +491,7 @@
       "where": "Settings › Try new features › Machines on Home"
     },
     "wizard/agent-build-previews": {
-      "help": "Agent-built apps preview by their chat.",
+      "help": "Agent-built apps preview in chat.",
       "where": "Settings › Try new features › Preview apps your agent builds"
     },
     "wizard/phone-bottom-tabs": {
@@ -523,7 +527,7 @@
       "where": "Settings › Try new features › Reply buttons on the folded reply"
     },
     "wizard/reply-card-swap": {
-      "help": "Summary card or full reply, never both.",
+      "help": "Summary card or full reply.",
       "where": "Settings › Try new features › Summary or full reply"
     },
     "wizard/messenger-default": {

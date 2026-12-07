@@ -218,14 +218,18 @@ html:root:not([data-shell="desktop"]) .ap-panel[data-ptr]::after {
  * 4. No agent title bar above the list (same day: "get rid of this ... extra title bar at the top. Saying inbox or sent
  *    at the top I think is clear enough"): the Chats window's bar goes while it shows a list with the pill bar; an open
  *    chat keeps it.
+ * 5. An app's own tabs in the one app frame (wizard-ux issue 2544, switch wizard/app-frame; core/app-services.js
+ *    paintTabs) are this same bar in the same place in the app's window (.wapp-tabs); its widths are the switch's CSS.
  * On for everyone since its switch wizard/ai-chats-pill-bar went (James, show-and-tell, 2 Dec 2026). The desktop's AI
  * apps half is in layouts/ai-apps/desktop.css.
  */
-html:root:not([data-shell="desktop"]) .ch-list.ch-pills > .ch-pdock {
+html:root:not([data-shell="desktop"]) .ch-list.ch-pills > .ch-pdock,
+html:root:not([data-shell="desktop"]) .win > .ch-pdock.wapp-tabs {
   position: absolute; left: 0; right: 0; bottom: 0; z-index: 4; height: 96px; pointer-events: none;
   background: linear-gradient(to bottom, transparent 0, color-mix(in srgb, var(--wz-panel, var(--wz-base, black)) 82%, transparent) 46%, var(--wz-panel, var(--wz-base, black)) 78%);
 }
-html:root:not([data-shell="desktop"]) .ch-list.ch-pills > .ch-pdock > .ch-pbar {
+html:root:not([data-shell="desktop"]) .ch-list.ch-pills > .ch-pdock > .ch-pbar,
+html:root:not([data-shell="desktop"]) .win > .ch-pdock.wapp-tabs > .ch-pbar {
   position: absolute; left: auto; right: var(--ch-pbar-right, 78px); bottom: 25px; display: flex; align-items: stretch; height: 36px; max-width: calc(100% - 94px);
   box-sizing: border-box; margin: 0; padding: 0; border-radius: 18px; overflow: hidden; pointer-events: auto;
   background-color: var(--wz-base, black);

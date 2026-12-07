@@ -4,6 +4,10 @@
 
 One owner per capability: [gate](app-reuse-gate.md).
 
+`WosSkinHost` boots AI apps (`wos.desktop-view.v1`, `html[data-layout]`, `data-chats-owner`, `chatsClaimed()`).
+
+App frame (wizard-ux#2544, switch `wizard/app-frame`): `WizardApp.titlebar.set` tools land in two fixed places (Search, one action or More); `WizardApp.tabs.set([{ id, label, count?, on?, menu? }], onTab)` puts the app's tabs in Agents' bar (`.ch-pdock.wapp-tabs`); the app is told by `html[data-wz-frame]`.
+
 | Text/media | `WosChat.viewer` zoom/keys/seek; Chats `mediaBlock`; reply action cards `WosActionCards` (`action-cards.js` + `action-cards.css`, wizard-os spec/APP_ACTIONS.md) | per-app approve UI in chat |
 
 | Search | `WizCore.chatSearch` (`web/core/chat-search.js`); matches by coverage, lists newest first; flat paged hits | duplicate ranking |

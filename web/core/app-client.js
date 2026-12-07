@@ -14,7 +14,7 @@
   const ORIGIN = location.origin, VERSION = 1, overlays = [], handlers = [], themes = new Set(), updates = new Set();
   let service = null, transportReady = false, currentTheme = null, updateAvailable = null, rootWatcher = null, guarded = false, exitUntil = 0, requestId = 0;
   const requests = new Map(), companionMessages = new Set(), keepCallbacks = new Map();
-  let toolHandler = null, orbHandler = null;
+  let toolHandler = null, orbHandler = null, tabHandler = null;
   const guardPush = history.pushState.bind(history);
   let guardBase = null, standaloneIsRoot = null;
   let conversation = null, commandHandler = null;
@@ -1252,7 +1252,13 @@
   const boundaryHooks = () => ({ onNet: d => netNotice(d), onIdb: n => idbNotice(n), onBack: back, onHome: home, onTheme: applyTheme, onTool: boundaryTool, onUpdate: v => { updateAvailable = v; notify(updates, v); }, onRefresh: r => refreshNow(r), onShare: () => pullShares(),
     onCapture: d => boundaryCapture.notice(d), onReady: () => { boundaryCapture.hello(); if (boundaryStorage && window.WizBoundaryClient) boundaryStorage.ready(window.WizBoundaryClient); }, keys: () => keyList(document), press: key => keyPress(key) });
   // A title-bar tap under the boundary arrives through the boundary client, not as a wizard:app:tool message.
-  function boundaryTool(d) { if (!toolHandler || typeof d?.id !== 'string') return; try { toolHandler({ id: d.id, value: typeof d.value === 'string' ? d.value : undefined }); } catch (err) { console.warn('WizardApp tool', err); } }
+  function boundaryTool(d) { if (typeof d?.id !== 'string' || tabTool(d)) return; if (!toolHandler) return; try { toolHandler({ id: d.id, value: typeof d.value === 'string' ? d.value : undefined }); } catch (err) { console.warn('WizardApp tool', err); } }
+  // A tap on one of the app's tabs in Wizard's frame (wizard-ux issue 2544): the tool `--tab`, the tab's id as its value.
+  function tabTool(d) {
+    if (d.id !== '--tab') return false;
+    if (tabHandler && typeof d.value === 'string') { try { tabHandler({ id: d.value }); } catch (err) { console.warn('WizardApp tab', err); } }
+    return true;
+  }
   /* The photo viewer and navigation under the boundary (WizardApp.media.view, WizardApp.nav.*): the shell can't be
    * reached from this window, so each call goes to it as a request (app-services.js mediaView, navBack, threadOpen,
    * contextDraft, on the same rules as for a same-origin app). These calls answer at once, as they always have, so the
@@ -1670,6 +1676,9 @@
     root.style.colorScheme = a.colorScheme;
     root.dataset.skin = a.skin; root.dataset.presentation = a.presentation; root.dataset.colorScheme = a.colorScheme;
     root.setAttribute('data-wz-hosted', '');
+    // One app frame (wizard-ux issue 2544, Wizard's switch wizard/app-frame): Wizard draws this app's only header and its
+    // tabs (WizardApp.titlebar, WizardApp.tabs), so the app hides its own (its CSS reads html[data-wz-frame]).
+    if (a.frame === true) root.dataset.wzFrame = ''; else delete root.dataset.wzFrame;
     if (framed) { try { syncSkinLayer(layer); } catch (e) { console.warn('WizardApp skin layer', e); } }
     currentTheme = Object.freeze({ ...a, tokens: Object.freeze({ ...a.tokens }) });
     notify(themes, currentTheme);
@@ -1700,6 +1709,7 @@
     }
     if (d.type === 'wizard:appearance' && applyTheme(d.appearance)) parent.postMessage({ type: 'wizard:appearance:ack', version: VERSION, revision: currentTheme.revision }, ORIGIN);
     if (d.type === 'wizard:app:orb' && d.version === VERSION && orbHandler) { try { orbHandler(); } catch (err) { console.warn('WizardApp orb', err); } }
+    if (d.type === 'wizard:app:tool' && d.version === VERSION && typeof d.id === 'string' && tabTool(d)) return;
     if (d.type === 'wizard:app:tool' && d.version === VERSION && toolHandler && typeof d.id === 'string') { try { toolHandler({ id: d.id, value: typeof d.value === 'string' ? d.value : undefined }); } catch (err) { console.warn('WizardApp tool', err); } }
     if (d.type === 'wizard:app:update' && d.version === VERSION) { updateAvailable = d.available; notify(updates, updateAvailable); }
     if (d.type === 'wizard:app:share' && d.version === VERSION) pullShares();
@@ -1956,6 +1966,10 @@
       receive: receiveShares, targets: shareTargets, check: () => pullShares() }),
     titlebar: Object.freeze({ set: (tools, onTool) => { toolHandler = typeof onTool === 'function' ? onTool : null; return service ? Promise.resolve(service.titlebar.set(tools)) : transportReady ? request('titlebar.set', { tools }).then(v => v === true, () => false) : Promise.resolve(false); },
       shown: () => { try { return !!service?.titlebar.shown(); } catch (_) { return false; } } }),
+    /* The app's own tabs in Wizard's frame (wizard-ux issue 2544, Wizard's switch wizard/app-frame): set([{ id, label,
+     * count?, on?, menu? }], onTab) resolves true while Wizard draws them in its one tab bar above the phone bar (the app
+     * then hides its own); onTab({ id }) on a tap. null takes them away. An older Wizard resolves false. */
+    tabs: Object.freeze({ set: (tabs, onTab) => { tabHandler = typeof onTab === 'function' ? onTab : null; return service?.tabs ? Promise.resolve(service.tabs.set(tabs)).then(v => v === true, () => false) : transportReady ? request('tabs.set', { tabs }).then(v => v === true, () => false) : Promise.resolve(false); } }),
     /* The agent orb as this app's main button: claim({ icon, label }, onTap) puts the icon on a host agent orb in this
      * app's colour while the app is in front; tap runs onTap. Resolves true when the host shows it (the app then hides
      * its own button), false when there is no orb to claim. No shell view draws one since the Two orbs layout went
