@@ -345,7 +345,7 @@
   },
   "switches": {
     "wizard/settings-home": {
-      "help": "Plain Settings pages; Home has pinned cards.",
+      "help": "Plain Settings pages, pinned cards.",
       "where": "Settings › Try new features › Settings pages and Home cards"
     },
     "wizard/home-widgets": {
@@ -367,7 +367,7 @@
       "where": "Settings › Try new features › Short answer first"
     },
     "miguel/now-playing": {
-      "help": "Bars on a playing app's icon; tap to pause.",
+      "help": "Playing app's icon: bars; tap pauses.",
       "where": "Settings › Try new features › Now playing"
     },
     "miguel/calm-offline": {
@@ -383,14 +383,14 @@
       "where": "Settings › Try new features › Tell the team about failed updates"
     },
     "wizard/link-token-repair": {
-      "help": "Failing tools: `wizard link` fixes the token.",
+      "help": "`wizard link` fixes failing tools.",
       "where": "Settings › Try new features › Repair the agent's Wizard connection"
     },
     "wizard/unified-inbox": {
       "where": "Settings › Chats & app screens › Notifications › Notifications in Chats (on for everyone)"
     },
     "miguel/ai-apps": {
-      "help": "AI apps view: chats left, chat centred, apps right.",
+      "help": "Chats left, chat centre, apps right.",
       "where": "desktop: Settings › Appearance › Shell view › AI apps (Desks is the other choice)",
       "when": "desktop only"
     },
@@ -455,7 +455,7 @@
       "where": "Settings › Try new features › Clear status marks in Chats"
     },
     "wizard/working-in-sent": {
-      "help": "A working chat waits in Sent, not Inbox.",
+      "help": "Working chats wait in Sent.",
       "where": "Settings › Try new features › Working chats wait in Sent"
     },
     "wizard/link-peek": {
@@ -538,6 +538,10 @@
       "help": "Importer step: Welcome, Mac setup.",
       "where": "Settings › Try new features › Old AI in Welcome"
     },
+    "wizard/tag-icon-fallback": {
+      "help": "No emoji in row circles.",
+      "where": "Settings › Try new features › Icons for every tag"
+    },
     "wizard/smart-inbox": {
       "help": "Inbox: only what blocks you.",
       "where": "Settings › Try new features › Smart inbox: only what needs you"
@@ -551,7 +555,7 @@
       "where": "Settings › Try new features › Chats left, Apps right"
     },
     "wizard/try-feature-counts": {
-      "help": "Shares tried switches, thumbs, a random id.",
+      "help": "Shares tried switches, thumbs, an id.",
       "where": "Settings › Try new features › Share feature counts"
     },
     "wizard/human-handoff": {
