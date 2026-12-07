@@ -24,10 +24,14 @@ import org.json.JSONObject;
 public final class DueSend {
     private DueSend() {}
 
-    /** Recorder's due list on this Wizard: the same list the Recorder screen, the Ready extension and its inbox read. */
-    public static final String DUE = "/meetings/live/deliveries/due";
-    public static final String CLAIM = "/meetings/live/deliveries/claim";
-    public static final String RESULT = "/meetings/live/deliveries/result";
+    /**
+     * Where Recorder's screen runs, so this reads the same due list the screen uses: the phone's Recorder screen
+     * ({@code MeetingRecorderService.LIVE_PATH}, a host live service on older boxes) first, then the Recorder app's own
+     * address on a store install ({@code /mizel/live/}, where the shell's Ready extension and Recorder's inbox read it).
+     * The first that answers a due list is used for the claim and the result too.
+     */
+    public static final String[] LIVE_BASES = { "/mizel-live/", "/mizel/live/" };
+    public static final String DUE = "deliveries/due", CLAIM = "deliveries/claim", RESULT = "deliveries/result";
     /** After a failed try, wait this long before the next automatic one (the same as the screen and the extension). */
     public static final long RETRY_MS = 5 * 60_000L;
     /** Another device holds the lease this long. */
@@ -74,27 +78,33 @@ public final class DueSend {
     /** Result of one pass: how many were sent, and whether anything is still due. */
     public static final class Pass {
         public int sent, failed;
-        public boolean waiting, recorder = true;
+        public boolean waiting, recorder;
+        /** The live base that answered (one of LIVE_BASES), or null. */
+        public String base;
     }
 
-    /** One pass over Recorder's due list. Never throws: an absent Recorder or box is {@code recorder=false}. */
+    /** One pass over Recorder's due list. Never throws: no Recorder (or no box) is {@code recorder=false}. */
     public static Pass pump(Net net, long now, SecureRandom rnd) {
         Pass pass = new Pass();
-        JSONArray due;
-        try { due = net.json("GET", DUE, null).optJSONArray("due"); }
-        catch (IOException e) { pass.recorder = false; return pass; }
+        JSONArray due = null;
+        for (String b : LIVE_BASES) {
+            try { due = net.json("GET", b + DUE, null).optJSONArray("due"); }
+            catch (IOException e) { due = null; }
+            if (due != null) { pass.base = b; break; }   // a page or error that is not Recorder's due list: try the next
+        }
         if (due == null) return pass;
+        pass.recorder = true;
         pass.waiting = due.length() > 0;
         for (Due d : toTry(due, now)) {
-            try { send(net, d, rnd); pass.sent++; }
+            try { send(net, pass.base, d, rnd); pass.sent++; }
             catch (IOException | JSONException e) { pass.failed++; }
         }
         return pass;
     }
 
     /** Claim, open the thread, start the run, report: the screen's deviceDeliver. */
-    static void send(Net net, Due d, SecureRandom rnd) throws IOException, JSONException {
-        JSONObject c = net.json("POST", CLAIM, new JSONObject().put("meetingId", d.meetingId).put("agent", d.agent)
+    static void send(Net net, String base, Due d, SecureRandom rnd) throws IOException, JSONException {
+        JSONObject c = net.json("POST", base + CLAIM, new JSONObject().put("meetingId", d.meetingId).put("agent", d.agent)
                 .put("manual", false).put("agentLabel", agentLabel(d.agent)));
         String sendId = c.optString("sendId", ""), agent = c.optString("agent", d.agent);
         if (sendId.isEmpty()) throw new Failure(502, "no claim", "");
@@ -116,10 +126,10 @@ public final class DueSend {
             JSONObject run = net.json("POST", "/wizard/hermes/v1/runs" + q,
                     new JSONObject().put("session_id", id).put("input", c.optString("text", "")).put("agent", agent),
                     "Idempotency-Key", sendId);
-            net.json("POST", RESULT, new JSONObject().put("sendId", sendId).put("threadId", id)
+            net.json("POST", base + RESULT, new JSONObject().put("sendId", sendId).put("threadId", id)
                     .put("runId", run.optString("run_id", run.optString("id", ""))));
         } catch (IOException | JSONException e) {
-            try { net.json("POST", RESULT, new JSONObject().put("sendId", sendId).put("error", reason(e))); } catch (IOException | JSONException ignored) { }
+            try { net.json("POST", base + RESULT, new JSONObject().put("sendId", sendId).put("error", reason(e))); } catch (IOException | JSONException ignored) { }
             throw e;
         }
     }

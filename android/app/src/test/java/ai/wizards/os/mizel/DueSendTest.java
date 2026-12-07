@@ -24,15 +24,18 @@ public class DueSendTest {
         final List<String[]> headers = new ArrayList<>();
         JSONArray due = new JSONArray();
         int claimStatus = 200, runStatus = 200, recorderStatus = 200, takenTitles = 0;
+        /** Where this box's Recorder screen runs; the other base answers like a shell page (not a due list). */
+        String live = "/mizel/live/";
 
         @Override public JSONObject json(String method, String path, JSONObject body, String... h) throws IOException {
             calls.add(method + " " + path); bodies.add(body); headers.add(h);
             try {
-                if (path.equals(DueSend.DUE)) {
-                    if (recorderStatus != 200) throw new DueSend.Failure(recorderStatus, "HTTP " + recorderStatus, "");
+                if (path.endsWith(DueSend.DUE)) {
+                    if (recorderStatus != 200 || !path.startsWith(live)) throw new DueSend.Failure(recorderStatus == 200 ? 200 : recorderStatus, "not JSON", "<!doctype html>");
                     return new JSONObject().put("due", due);
                 }
-                if (path.equals(DueSend.CLAIM)) {
+                if (!path.startsWith("/wizard/") && !path.startsWith(live)) throw new DueSend.Failure(404, "HTTP 404", "");
+                if (path.endsWith(DueSend.CLAIM)) {
                     if (claimStatus != 200) throw new DueSend.Failure(claimStatus, "HTTP " + claimStatus, "{\"error\":\"Another device is sending it\"}");
                     return new JSONObject().put("sendId", "send_1").put("agent", body.getString("agent"))
                             .put("title", "Recorder · Weekly sync → Private agent").put("text", "transcript");
@@ -45,7 +48,7 @@ public class DueSendTest {
                     if (runStatus != 200) throw new DueSend.Failure(runStatus, "HTTP " + runStatus, "{\"error\":{\"message\":\"Private agent is down\"}}");
                     return new JSONObject().put("run_id", "run_1");
                 }
-                if (path.equals(DueSend.RESULT)) return new JSONObject().put("send", new JSONObject().put("status", body.has("error") ? "failed" : "sent"));
+                if (path.endsWith(DueSend.RESULT)) return new JSONObject().put("send", new JSONObject().put("status", body.has("error") ? "failed" : "sent"));
             } catch (org.json.JSONException e) { throw new IOException(e); }
             throw new DueSend.Failure(404, "HTTP 404", "");
         }
@@ -61,9 +64,11 @@ public class DueSendTest {
         box.due.put(item("mt_a", false, null));
         DueSend.Pass p = DueSend.pump(box, NOW, new SecureRandom());
         assertEquals(1, p.sent);
-        assertEquals(java.util.Arrays.asList("GET " + DueSend.DUE, "POST " + DueSend.CLAIM, "POST /wizard/hermes/api/sessions?agent=private",
-                "POST /wizard/hermes/v1/runs?agent=private", "POST " + DueSend.RESULT), box.calls);
-        JSONObject claim = box.bodies.get(1), session = box.bodies.get(2), run = box.bodies.get(3), result = box.bodies.get(4);
+        assertEquals("the phone's screen path answers no due list on a store install: the app's own address does",
+                java.util.Arrays.asList("GET /mizel-live/deliveries/due", "GET /mizel/live/deliveries/due", "POST /mizel/live/deliveries/claim",
+                "POST /wizard/hermes/api/sessions?agent=private", "POST /wizard/hermes/v1/runs?agent=private", "POST /mizel/live/deliveries/result"), box.calls);
+        assertEquals("/mizel/live/", p.base);
+        JSONObject claim = box.bodies.get(2), session = box.bodies.get(3), run = box.bodies.get(4), result = box.bodies.get(5);
         assertEquals("mt_a", claim.getString("meetingId"));
         assertFalse("an automatic send, not a tap", claim.getBoolean("manual"));
         assertEquals("Private agent", claim.getString("agentLabel"));
@@ -71,8 +76,8 @@ public class DueSendTest {
         assertEquals("private", session.getString("agent"));
         assertEquals(session.getString("id"), run.getString("session_id"));
         assertEquals("transcript", run.getString("input"));
-        assertEquals("Idempotency-Key", box.headers.get(3)[0]);
-        assertEquals("send_1", box.headers.get(3)[1]);
+        assertEquals("Idempotency-Key", box.headers.get(4)[0]);
+        assertEquals("send_1", box.headers.get(4)[1]);
         assertEquals(session.getString("id"), result.getString("threadId"));
         assertEquals("run_1", result.getString("runId"));
     }
@@ -85,7 +90,7 @@ public class DueSendTest {
         DueSend.Pass p = DueSend.pump(box, failedAt + 60_000L, new SecureRandom());
         assertEquals(0, p.sent);
         assertTrue("still waiting", p.waiting);
-        assertEquals(java.util.Arrays.asList("GET " + DueSend.DUE), box.calls);
+        assertEquals(java.util.Arrays.asList("GET /mizel-live/deliveries/due", "GET /mizel/live/deliveries/due"), box.calls);
         assertEquals("after five minutes it is tried again", 1, DueSend.toTry(box.due, failedAt + DueSend.RETRY_MS + 1).size());
     }
 
@@ -95,7 +100,7 @@ public class DueSendTest {
         box.due.put(item("mt_a", false, null));
         DueSend.Pass p = DueSend.pump(box, NOW, new SecureRandom());
         assertEquals(0, p.sent);
-        assertEquals(java.util.Arrays.asList("GET " + DueSend.DUE, "POST " + DueSend.CLAIM), box.calls);
+        assertEquals(java.util.Arrays.asList("GET /mizel-live/deliveries/due", "GET /mizel/live/deliveries/due", "POST /mizel/live/deliveries/claim"), box.calls);
     }
 
     @Test public void anAgentThatIsDownIsReportedSoTheServerKeepsItDue() throws Exception {
@@ -105,7 +110,7 @@ public class DueSendTest {
         DueSend.Pass p = DueSend.pump(box, NOW, new SecureRandom());
         assertEquals(0, p.sent);
         assertEquals(1, p.failed);
-        assertEquals("POST " + DueSend.RESULT, box.calls.get(box.calls.size() - 1));
+        assertEquals("POST /mizel/live/deliveries/result", box.calls.get(box.calls.size() - 1));
         assertTrue(box.bodies.get(box.bodies.size() - 1).getString("error").length() > 0);
     }
 
@@ -114,7 +119,7 @@ public class DueSendTest {
         box.takenTitles = 1;
         box.due.put(item("mt_a", false, null));
         assertEquals(1, DueSend.pump(box, NOW, new SecureRandom()).sent);
-        assertTrue(box.bodies.get(3).getString("title").startsWith("Recorder · Weekly sync → Private agent · "));
+        assertTrue(box.bodies.get(4).getString("title").startsWith("Recorder · Weekly sync → Private agent · "));
     }
 
     @Test public void noRecorderOnThisWizardIsQuiet() throws Exception {
@@ -123,6 +128,17 @@ public class DueSendTest {
         DueSend.Pass p = DueSend.pump(box, NOW, new SecureRandom());
         assertFalse(p.recorder);
         assertFalse(p.waiting);
-        assertEquals(1, box.calls.size());
+        assertEquals(2, box.calls.size());
+    }
+
+    @Test public void aBoxWhoseScreenRunsAsAHostServiceUsesThatList() throws Exception {
+        Box box = new Box();
+        box.live = "/mizel-live/";
+        box.due.put(item("mt_a", false, null));
+        DueSend.Pass p = DueSend.pump(box, NOW, new SecureRandom());
+        assertEquals(1, p.sent);
+        assertEquals("/mizel-live/", p.base);
+        assertEquals("POST /mizel-live/deliveries/claim", box.calls.get(1));
+        assertEquals("POST /mizel-live/deliveries/result", box.calls.get(box.calls.size() - 1));
     }
 }

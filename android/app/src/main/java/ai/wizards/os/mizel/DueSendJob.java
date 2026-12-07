@@ -32,14 +32,14 @@ import ai.wizards.os.device.Http;
 public class DueSendJob extends JobService {
     static final String TAG = "WizardDueSend";
     static final int JOB_ID = 0x4d5a03;
-    static final long MIN_GAP_MS = 25_000L;
+    static final long MIN_GAP_MS = 25_000L, IDLE_GAP_MS = 2 * 60_000L, NO_RECORDER_GAP_MS = 15 * 60_000L;
     static final long EVERY_MS = 60_000L;
     static final long WATCH_MS = 60 * 60_000L;
     static final long AUTO_WATCH_MS = 2 * 60 * 60_000L;
     private static final String PREFS = "wizard_due_send";
     private static final ExecutorService ONE = Executors.newSingleThreadExecutor();
     private static final AtomicBoolean RUNNING = new AtomicBoolean(false);
-    private static volatile long last;
+    private static volatile long last, nextGap = MIN_GAP_MS;
 
     private static SharedPreferences prefs(Context c) { return c.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE); }
 
@@ -61,10 +61,13 @@ public class DueSendJob extends JobService {
         } catch (RuntimeException e) { Log.w(TAG, "could not schedule", e); }
     }
 
-    /** One pass off the caller's thread, unless one ran moments ago or is running. */
+    /** One pass off the caller's thread, unless one ran moments ago or is running. The gap grows when nothing is due
+     *  ({@link #IDLE_GAP_MS}) or this Wizard has no Recorder ({@link #NO_RECORDER_GAP_MS}), unless a watch is on. */
     public static void kick(Context c) {
         final Context app = c.getApplicationContext();
-        if (System.currentTimeMillis() - last < MIN_GAP_MS || !RUNNING.compareAndSet(false, true)) return;
+        long now = System.currentTimeMillis();
+        long gap = now < prefs(app).getLong("watchUntil", 0) ? MIN_GAP_MS : nextGap;
+        if (now - last < gap || !RUNNING.compareAndSet(false, true)) return;
         try { ONE.execute(() -> { try { runOnce(app); } finally { RUNNING.set(false); } }); }
         catch (RuntimeException e) { RUNNING.set(false); }
     }
@@ -83,6 +86,7 @@ public class DueSendJob extends JobService {
             }, System.currentTimeMillis(), new SecureRandom());
             if (p.sent > 0 || p.failed > 0) Log.i(TAG, "sent " + p.sent + ", failed " + p.failed);
             boolean waiting = p.recorder && p.waiting && p.sent == 0;
+            nextGap = !p.recorder ? NO_RECORDER_GAP_MS : p.waiting ? MIN_GAP_MS : IDLE_GAP_MS;
             // Something is due that this phone didn't record (made on a desktop, say): watch it too, once per AUTO_WATCH_MS.
             SharedPreferences sp = prefs(c);
             long now = System.currentTimeMillis();
@@ -110,5 +114,5 @@ public class DueSendJob extends JobService {
     }
 
     @Override
-    public boolean onStopJob(JobParameters params) { return true; }
+    public boolean onStopJob(JobParameters params) { return false; } // the pass finishes on its own and schedules the next
 }
