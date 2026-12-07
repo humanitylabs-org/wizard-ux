@@ -429,7 +429,9 @@
     if (!el) {
       el = document.createElement('div'); el.id = 'dvWeb'; el.className = 'dv-update web'; el.setAttribute('role', 'status');
       el.dataset.shell = H.shell || '';
-      const at = H.mount?.() || document.body; H.prepend ? at.prepend(el) : at.appendChild(el);
+      // WosNotify.place: in the notification stack with wizard/mac-style-notifications on, else here (wizard-ux#2528)
+      const at = H.mount?.() || document.body;
+      if (!window.WosNotify?.place?.(el, at, { first: !!H.prepend })) { if (H.prepend) at.prepend(el); else at.appendChild(el); }
       el.addEventListener('click', e => {
         const rescueButton = e.target.closest('[data-web-rescue]'); if (rescueButton) { void rescue(rescueButton.dataset.webRescue); return; }
         if (e.target.closest('[data-web="go"]')) { reload('tap'); return; }

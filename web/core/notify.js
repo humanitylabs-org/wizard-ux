@@ -11,9 +11,10 @@
  *   ms        closes by itself after ms; omitted = stays until closed
  *   run       an action; returning 'keep' leaves the card open
  * WosNotify.close(id), WosNotify.clear()
+ * WosNotify.place(el, at, { first, moved }): how the shell's own banners go on the page (below)
  *
  * Behind the switch wizard/mac-style-notifications (core/core-features.json, off by default), read from <html
- * data-tweaks> like every switch: while it is on, the shell's existing notices join the same stack (`dock`) and Wizard
+ * data-tweaks> like every switch: while it is on, the shell's existing notices join the same stack (`place`) and Wizard
  * for Mac's update bar becomes a card (`claimMac`). Off, WosNotify stays loaded but nothing moves, nothing restyles and
  * the Mac app keeps its bar.
  */
@@ -22,6 +23,7 @@
   if (window.WosNotify) return;
   const SWITCH = 'wizard/mac-style-notifications';
   const MAX = 3;
+  const MAC_ID = 'wizard-for-mac';   // Wizard for Mac's update notice (claimMac below)
   const live = new Map();
   let stack = null;
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -92,46 +94,50 @@
     el.addEventListener('click', e => tap(n, e));
     live.set(id, n); paint(n);
     host().prepend(el);
-    // At most three: the oldest plain notice goes first; one waiting for an answer goes only when nothing else can.
-    while (live.size > MAX) {
-      const older = [...live.keys()].filter(k => k !== id);
-      close(older.find(k => !live.get(k).opts.actions?.length) ?? older[0]);
+    // At most three cards, docked banners included: the oldest plain notice goes first. One waiting for an answer goes
+    // only when WosNotify's own cards alone are over three; docked banners and the Wizard for Mac card never go (they
+    // wait for an answer their own code or the app takes; closing them here would lose it).
+    for (;;) {
+      const older = [...live.keys()].filter(k => k !== id && k !== MAC_ID);
+      const plain = older.find(k => !live.get(k).opts.actions?.length);
+      if (plain && live.size + dockedShown() > MAX) close(plain);
+      else if (older.length && live.size > MAX) close(older[0]);
+      else break;
     }
     return handle(id);
   }
 
   /* ---- The shell's existing notices join the stack (switch on) ----
-   * The update banners (.dv-update: WizardOS ready/updating/result #dvOsu, "Wizard update ready" #dvWeb, the phone
-   * app's own update #dvUpdate) and the Home update pop-up (.osu-pop) keep their code, ids, buttons and click handlers;
-   * while the switch is on, the moment one is put on the page it moves into this stack (class wz-nx-dock) and
-   * core/notify.css draws it as a card. Switched off, each goes back where its own code put it. */
-  const DOCK = '.dv-update, .osu-pop';
-  const home = new WeakMap();   // a docked notice → where its own code put it { parent, next }
-  let bodyWatch = null, docked = new Set();
-  function dock(el) {
-    // isConnected: an observer batch can name a notice its own code already took away again (added and removed in one
-    // go, e.g. web-update.js removing #dvWeb when the Home pop-up carries the reload); never bring that one back.
-    if (!el?.matches?.(DOCK) || !el.isConnected || el.parentElement === stack) return;
-    home.set(el, { parent: el.parentNode, next: el.nextSibling });
-    el.classList.add('wz-nx-dock');
-    host().prepend(el); docked.add(el);
+   * The update banners (.dv-update: WizardOS ready/updating/result #dvOsu in core/os-update-flow.js, "Wizard update
+   * ready" #dvWeb in core/web-update.js, the phone app's own update #dvUpdate in device.js) and the Home update pop-up
+   * (.osu-pop, core/os-updates.js) keep their code, ids, buttons and click handlers. Each one's own code puts it on the
+   * page through WosNotify.place(el, at, { first, moved }) instead of at.append(el): with the switch on it goes into
+   * this stack (class wz-nx-dock, drawn as a card by core/notify.css), with it off exactly where its code put it before.
+   * Only the code that makes and removes a banner places it, so nothing here ever brings back a banner its code took
+   * away (no observer guessing after the fact). Turning the switch moves each one still on the page; `moved` lets its
+   * code redo its own placement (the Home pop-up's measured bottom). */
+  const placed = new Map();   // a placed notice → { at, first, moved }
+  function put(el, h) {
+    const on = isOn();
+    el.classList.toggle('wz-nx-dock', on);
+    if (on) { if (el.parentElement !== host()) stack.prepend(el); }
+    else if (el.parentNode !== h.at) { if (h.first) h.at.prepend(el); else h.at.appendChild(el); }
+    try { h.moved?.(on); } catch (_) {}
   }
-  function undock(el) {
-    el.classList.remove('wz-nx-dock');
-    if (el.parentElement !== stack) return;
-    const h = home.get(el); home.delete(el);
-    if (h?.parent?.isConnected) h.parent.insertBefore(el, h.next?.parentNode === h.parent ? h.next : null); else el.remove();
+  function place(el, at, { first = false, moved = null } = {}) {
+    if (!el || !at) return false;
+    for (const k of [...placed.keys()]) if (!k.isConnected && k !== el) placed.delete(k);   // removed by its own code
+    const h = { at, first, moved };
+    placed.set(el, h); put(el, h);
+    return true;
   }
-  function dockAll(on) {
-    if (on && !bodyWatch && document.body && typeof MutationObserver === 'function') {
-      document.querySelectorAll(DOCK).forEach(dock);
-      bodyWatch = new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) { dock(n); n.querySelectorAll?.(DOCK).forEach(dock); } });
-      bodyWatch.observe(document.body, { childList: true, subtree: true });
-    } else if (!on && bodyWatch) {
-      bodyWatch.disconnect(); bodyWatch = null;
-      const was = docked; docked = new Set(); was.forEach(undock);
-    }
+  const docked = el => !!el && el.parentElement === stack && el.classList.contains('wz-nx-dock');
+  function dockAll() {
+    // Moved only while still on the page: one its own code removed is forgotten, never put back.
+    for (const [el, h] of [...placed]) { if (el.isConnected) put(el, h); else placed.delete(el); }
   }
+  // The banners shown right now that are in the stack (they wait for an answer: never closed to make room).
+  const dockedShown = () => [...placed.keys()].filter(el => el.isConnected && docked(el) && !el.hidden).length;
 
   /* ---- Wizard for Mac's update bar as a card (try-wizard#335: `updates.notices`) ----
    * Inside Wizard for Mac the page claims the bar's notice; the app then hides its full-width bar and sends the same
@@ -139,7 +145,6 @@
    * own (`updates.action` / `updates.later`, with all the app's guards); its × calls `updates.dismiss`. An app that
    * doesn't know `updates.notices` answers nothing (or no status), and its bar stays. Switched off, the page hands the
    * bar back (`updates.notices {on:false}`). */
-  const MAC_ID = 'wizard-for-mac';
   const MAC_ICON = { checking: '⟳', current: '✓', installed: '✓', available: '↓', downloading: '↓', verifying: '↓',
     ready: '↑', 'guest-pending': '↑', installing: '⟳', stopping: '⟳', activating: '⟳', 'guest-activating': '⟳',
     recovering: '⟳', failed: '!', 'host-recovery': '!', busy: '…', manual: '↓' };
@@ -182,14 +187,15 @@
     const on = isOn();
     if (on === wasOn) return;
     wasOn = on;
-    dockAll(on);
+    dockAll();
     claimMac(on);
   }
   function start() {
     sync();
     try { new MutationObserver(sync).observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] }); } catch (_) {}
   }
-  window.WosNotify = { show, close, clear: () => [...live.keys()].forEach(close), get on() { return isOn(); } };
+  // clear() leaves the Wizard for Mac card: only the app's own next status (or its ×, which tells the app) closes it.
+  window.WosNotify = { show, close, place, clear: () => [...live.keys()].filter(k => k !== MAC_ID).forEach(close), get on() { return isOn(); } };
   // After load: the bridge, the body and the boot's switch list are all there by then.
   if (document.readyState === 'complete') setTimeout(start, 0); else window.addEventListener('load', () => setTimeout(start, 0), { once: true });
 })();

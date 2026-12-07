@@ -399,7 +399,9 @@
     if (!t || (updHidden && updHidden === u.versionCode && (u.state === 'available' || u.state === 'ready'))) { if (el) el.hidden = true; return; }
     if (!el) {
       el = document.createElement('div'); el.id = 'dvUpdate'; el.className = 'dv-update'; el.setAttribute('role', 'status');
-      ($('#device') || document.body).appendChild(el);
+      // WosNotify.place: in the notification stack with wizard/mac-style-notifications on, else here (wizard-ux#2528)
+      const at = $('#device') || document.body;
+      if (!window.WosNotify?.place?.(el, at)) at.appendChild(el);
       el.addEventListener('click', e => {
         if (e.target.closest('[data-upd="later"]')) { updHidden = upd?.versionCode || 1; renderUpdate(); return; }
         // Only Install now starts installation; reading the banner is not consent.

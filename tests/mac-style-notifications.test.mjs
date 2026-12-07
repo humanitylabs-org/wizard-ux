@@ -10,6 +10,7 @@ import vm from 'node:vm';
 import { createDocument } from './fixtures/mini-dom.mjs';
 import { parseCss, styleOf } from './fixtures/mini-css.mjs';
 import { coreFeatures } from './fixtures/core-features.mjs';
+import { between } from './fixtures/source-slice.mjs';
 
 const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const SRC = read('web/core/notify.js');
@@ -40,8 +41,7 @@ function page({ on = false, mac = null } = {}) {
     win, doc, calls, N: win.WosNotify,
     stack: () => doc.querySelector('.wz-notify'),
     cards: () => doc.querySelectorAll('.wz-nx:not(.out)'),
-    // the browser's MutationObserver, delivered: nodes added under body, or <html data-tweaks> changed
-    added: n => { for (const o of [...observers]) if (o.opts.childList) o.cb([{ addedNodes: [n] }]); },
+    // the browser's MutationObserver, delivered: <html data-tweaks> changed
     tweaks: v => { doc.documentElement.dataset.tweaks = v; for (const o of [...observers]) if (o.opts.attributes) o.cb([{ attributeName: 'data-tweaks' }]); },
     emit: (t, detail) => (winListeners[t] || []).forEach(f => f({ detail })),
   };
@@ -97,31 +97,55 @@ test('WosNotify: ms closes it by itself; a run returning keep leaves it open, an
   await nap(300); assert.equal(p.doc.querySelectorAll('.wz-nx').length, 0, 'gone from the page after its slide-out');
 });
 
-test('switch on: a banner added to the top bar or the device moves into the stack, and its buttons still reach its own handler', async () => {
+test('switch on: a banner its own code places goes into the stack, and its buttons still reach its own handler', async () => {
   const p = page({ on: true }); await nap(5);
+  const bar = p.doc.querySelector('#bar .bar-r'), device = p.doc.getElementById('device');
   const { el, got } = banner(p.doc);
-  p.doc.querySelector('#bar .bar-r').prepend(el); p.added(el);
+  assert.equal(p.N.place(el, bar, { first: true }), true);
   assert.equal(el.parentElement, p.stack()); assert.ok(el.classList.contains('wz-nx-dock'));
   for (const b of el.querySelectorAll('button')) b.click();
   assert.deepEqual(got, ['Later', 'Update now', 'Details', '×']);
-  const web = banner(p.doc, 'dvWeb');
-  const wrap = p.doc.createElement('section'); wrap.append(web.el); p.doc.getElementById('device').append(wrap); p.added(wrap);
-  assert.equal(web.el.parentElement, p.stack(), 'found inside an added subtree too');
-  // added and removed again by its own code before the observer runs (web-update.js when the Home pop-up carries the
-  // reload): it stays gone, never brought back as a second card
-  const gone = banner(p.doc, 'dvUpdate'); p.doc.getElementById('device').append(gone.el); gone.el.remove(); p.added(gone.el);
+  const web = banner(p.doc, 'dvWeb'); p.N.place(web.el, device);
+  assert.deepEqual(p.stack().children.map(c => c.id), ['dvWeb', 'dvOsu'], 'newest on top');
+  // placed and removed again by its own code in one go (web-update.js when the Home pop-up carries the reload): it
+  // stays gone, also when the switch is turned later, never brought back as a second card
+  const gone = banner(p.doc, 'dvUpdate'); p.N.place(gone.el, device); gone.el.remove();
+  p.tweaks('wizard/other'); p.tweaks(ID);
   assert.equal(gone.el.parentElement, null); assert.equal(p.stack().querySelectorAll('.dv-update').length, 2);
-  // already on the page before the switch came on: docked when it does
-  const q = page(); await nap(5);
-  const pop = q.doc.createElement('div'); pop.className = 'osu-pop'; q.doc.body.append(pop);
-  q.tweaks(ID);
-  assert.equal(pop.parentElement, q.stack());
-  // switched off again: each goes back where its own code put it
+  // switched off: each goes back where its own code put it (first in the top bar, at the end of the device)
+  let moved = [];
+  const pop = p.doc.createElement('div'); pop.className = 'osu-pop'; p.N.place(pop, p.doc.body, { moved: on => moved.push(on) });
+  assert.equal(pop.parentElement, p.stack()); assert.deepEqual(moved, [true], 'its own code is told where it went');
   p.tweaks('wizard/other');
-  assert.equal(el.parentElement, p.doc.querySelector('#bar .bar-r')); assert.equal(p.doc.querySelector('#bar .bar-r').firstElementChild, el);
-  assert.equal(web.el.parentElement, wrap); assert.ok(!el.classList.contains('wz-nx-dock'));
-  const later = banner(p.doc, 'dvUpdate'); p.doc.getElementById('device').append(later.el); p.added(later.el);
-  assert.equal(later.el.parentElement, p.doc.getElementById('device'), 'off: nothing docks');
+  assert.equal(el.parentElement, bar); assert.equal(bar.firstElementChild, el);
+  assert.equal(web.el.parentElement, device); assert.equal(pop.parentElement, p.doc.body);
+  assert.ok(!el.classList.contains('wz-nx-dock')); assert.deepEqual(moved, [true, false]);
+  // switched on again: back in the stack
+  p.tweaks(ID); assert.equal(el.parentElement, p.stack()); assert.equal(pop.parentElement, p.stack());
+});
+
+test('the real banners place themselves: #dvUpdate (device.js), #dvOsu (os-update-flow.js), #dvWeb (web-update.js), the Home pop-up (os-updates.js)', () => {
+  // Each banner's own code calls WosNotify.place where it used to append, with a fallback when WosNotify is absent:
+  // those lines, cut out of the real files, run with the switch on, off, and without WosNotify; off and without, each
+  // lands where it always did.
+  const slices = {
+    'web/device.js': ["const at = $('#device')", "\n      el.addEventListener", '#device'],
+    'web/core/os-update-flow.js': ["const at = shell === 'desktop'", "\n      el.addEventListener", '#bar .bar-r'],
+    'web/core/web-update.js': ['const at = H.mount?.()', "\n      el.addEventListener", '#device'],
+    'web/core/os-updates.js': ['if (!window.WosNotify?.place?.(popEl', '\n      }', 'body'],
+  };
+  for (const [file, [from, to, home]] of Object.entries(slices)) {
+    const code = between(read(file), from, to);
+    for (const on of [true, false, null]) {
+      const p = page({ on: !!on });
+      const doc = p.doc, el = doc.createElement('div'), popEl = el;
+      el.className = 'dv-update';
+      const env = { window: on === null ? {} : p.win, document: doc, el, popEl, shell: 'desktop', H: { mount: () => doc.getElementById('device'), prepend: true }, place: () => {}, $: s => doc.querySelector(s) };
+      vm.runInNewContext(code, env);
+      if (on) assert.equal(el.parentElement, p.stack(), `${file} on: in the stack`);
+      else assert.equal(el.parentElement, doc.querySelector(home), `${file} ${on === null ? 'without WosNotify' : 'off'}: where it always went`);
+    }
+  }
 });
 
 const NOTICE = { text: 'Update 0.8.51 available — ready to restart', state: 'ready', button: 'Update and restart', buttonEnabled: true, later: true, laterEnabled: true };
@@ -168,8 +192,9 @@ test('switch on, an older Mac app (no answer, or no status): nothing shows and i
 test('switch off: no docking, no updates.notices call, and the toasts keep today\'s rules', async () => {
   const p = page({ mac: () => ({ installed: '0.8.50', notice: NOTICE }) }); await nap(10);
   assert.deepEqual(p.calls, [], 'the Mac app keeps its bar');
-  const { el } = banner(p.doc); p.doc.querySelector('#bar .bar-r').prepend(el); p.added(el);
-  assert.equal(el.parentElement, p.doc.querySelector('#bar .bar-r')); assert.equal(p.stack(), null);
+  const { el } = banner(p.doc); p.N.place(el, p.doc.querySelector('#bar .bar-r'), { first: true });
+  assert.equal(el.parentElement, p.doc.querySelector('#bar .bar-r')); assert.equal(p.stack(), null, 'off: nothing docks, no stack');
+  assert.ok(!el.classList.contains('wz-nx-dock'));
   p.emit('wizard:app-update', { installed: '0.8.50', notice: NOTICE });
   assert.equal(p.cards().length, 0);
   // the cascade: every toast property is main's with the switch off, and Wizard's material with it on
@@ -199,11 +224,10 @@ test('switch off: no docking, no updates.notices call, and the toasts keep today
   }
 });
 
-test('the docked banners outrank their own placement (!important only against inline placement), and only inside the stack with the switch on', () => {
+test('the docked banners outrank their own placement with no !important, and only inside the stack with the switch on', () => {
   const notify = parseCss(read('web/core/notify.css')), own = parseCss(read('web/core/update-banner.css'));
-  // !important only where an inline style must lose: the Home pop-up's inline bottom (os-updates.js place())
   const marks = notify.flatMap(r => Object.entries(r.decls).filter(([, d]) => d.important).map(([k]) => k));
-  assert.deepEqual(marks, ['inset'], 'the only !important undoes an inline placement');
+  assert.deepEqual(marks, [], 'no !important: the Home pop-up drops its own inline bottom while docked');
   const d = createDocument(); d.documentElement.setAttribute('data-shell', 'desktop'); d.documentElement.setAttribute('data-tweaks', ID);
   d.body.innerHTML = '<div class="wz-notify"><div id="dvWeb" class="dv-update web wz-nx-dock" data-shell="desktop"><div class="dv-wtop"><span class="dv-um">Wizard update ready</span><button data-web="go">Update</button></div></div></div>'
     + '<div id="bar"><div class="bar-r"><div id="dvOsu" class="dv-update" data-shell="desktop"><span class="dv-um">x</span></div></div></div>';
