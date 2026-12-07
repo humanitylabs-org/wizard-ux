@@ -58,6 +58,20 @@ test('brief: every state is one short line and its button; the rest is under Mor
   assert.match(serving, /<details class="pc-more">[\s\S]*Get Tailscale/);
 });
 
+test('brief: a Wizard that stopped answering is one line and Try again, the advice under More', async () => {
+  const PC = load();
+  let up = true;
+  const pc = PC.create({ brief: true, active: () => false, api: async () => (up ? { kind: 'ok', data: STATES.serving } : { kind: 'neterr' }) });
+  const el = element();
+  pc.attach(el); pc.refresh(); await tick(); await tick();
+  up = false;
+  pc.refresh(); await tick(); await tick(); pc.refresh(); await tick(); await tick();
+  assert.equal(pc.lost, true);
+  assert.ok(shownWords(el.innerHTML) <= 10, el.innerHTML);
+  assert.match(el.innerHTML, /data-pc="retry"/);
+  assert.match(el.innerHTML, /<details class="pc-more">[\s\S]*Tailscale is on/);
+});
+
 test('without brief the wording is unchanged', async () => {
   const PC = load();
   assert.match(await render(PC, STATES.off), /Your Wizard joins <b>Tailscale<\/b>[\s\S]*Connect a device/);
