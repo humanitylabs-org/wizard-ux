@@ -39,10 +39,29 @@ public final class CallHold {
      * The pause decision for a pause the player made by itself. True keeps the person's intention to play (the call
      * caused it); false is a real pause (an unplug or another app taking the audio outside any call).
      */
-    public static boolean callCaused(int reason, int mode, long now, long callEndedAt) {
+    public static boolean callCaused(int reason, int mode, long now, long callEndedAt, boolean callOn) {
         if (reason != REASON_FOCUS_LOSS && reason != REASON_NOISY) return false;
-        if (telephony(mode) || voip(mode)) return true;
+        if (telephony(mode)) return true;
+        // A voice-chat mode alone is not a call: Wizard's own web mic sets it too. Another app taking the focus in it is
+        // a call; a speaker or headset going away in it is only the call's while a call is really on (issue 2508).
+        if (voip(mode)) return reason == REASON_FOCUS_LOSS || callOn;
         return callEndedAt > 0 && now >= callEndedAt && now - callEndedAt <= SETTLE_MS;
+    }
+
+    /** Outputs music can play on besides the phone itself (AudioDeviceInfo.TYPE_*); never a call-only one such as SCO. */
+    public static final int TYPE_WIRED_HEADSET = 3, TYPE_WIRED_HEADPHONES = 4, TYPE_BLUETOOTH_A2DP = 8, TYPE_USB_HEADSET = 22,
+            TYPE_HEARING_AID = 23, TYPE_BLE_HEADSET = 26, TYPE_BLE_SPEAKER = 27, TYPE_BLE_BROADCAST = 30;
+    public static boolean mediaOutput(int type) {
+        return type == TYPE_WIRED_HEADSET || type == TYPE_WIRED_HEADPHONES || type == TYPE_BLUETOOTH_A2DP || type == TYPE_USB_HEADSET
+                || type == TYPE_HEARING_AID || type == TYPE_BLE_HEADSET || type == TYPE_BLE_SPEAKER || type == TYPE_BLE_BROADCAST;
+    }
+    /**
+     * A speaker or headset went away (switched off, out of range, unplugged): pause for real when the sound would now
+     * come out of the phone itself and no call is on (issue 2508). This also covers phones that never send "becoming
+     * noisy". During a call earphones may drop their music profile for the call: that stays the call's (issue 1976).
+     */
+    public static boolean outputGone(boolean mediaRemoved, boolean otherOutputLeft, boolean inCall, int mode, boolean focusTaken) {
+        return mediaRemoved && !otherOutputLeft && !inCall && !call(mode, focusTaken);
     }
     /** At a call's start: the real-looking pause just before it was the call ringing, so the intention comes back. */
     public static boolean ringPause(long pausedAt, long callStartAt) { return ringPause(REASON_FOCUS_LOSS, pausedAt, callStartAt); }
@@ -91,6 +110,16 @@ public final class CallHold {
     public void realPause(int reason, long now, int generation, String item) {
         if (reason != REASON_FOCUS_LOSS && reason != REASON_NOISY) { pausedAt = 0; return; }
         pausedAt = now; pausedReason = reason; pausedGeneration = generation; pausedItem = item; }
+    /**
+     * The player paused itself (focus loss or "becoming noisy"). True: a call caused it, keep the intention to play.
+     * False: a real pause, remembered in case a call starts right after; in a voice-chat mode with no call on (Wizard's
+     * own mic) it is never taken for a ring, so a later mode change cannot bring the song back (issue 2508).
+     */
+    public boolean paused(int reason, int mode, long now, boolean callOn, int generation, String item) {
+        if (callCaused(reason, mode, now, callEndedAt, callOn)) return true;
+        if (voip(mode)) pausedAt = 0; else realPause(reason, now, generation, item);
+        return false;
+    }
     /** At a call's start: whether the pause just before it was the ringing (same item, nothing touched since). */
     public boolean ringTookIt(long now, int generation, String item) {
         boolean took = ringPause(pausedReason, pausedAt, now) && pausedGeneration == generation && pausedItem != null && pausedItem.equals(item);
