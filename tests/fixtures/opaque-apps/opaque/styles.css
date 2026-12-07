@@ -1,0 +1,6 @@
+/* An opaque sheet with a translucent tint over a solid panel: the check must pass it. */
+.pick-sheet { background: linear-gradient(rgba(28, 19, 58, .72), rgba(28, 19, 58, .72)), #10131c; color: #fff; }
+.list { background: transparent; }
+/* An app's own .sheet: the shell's skin layer (core/skins.css) also styles .sheet outside Nebula; hosted, it must stay
+ * opaque (wizard-ux#2523: it lost its whole background because apps have no --glass-2). */
+.sheet { background: #10131c; color: #fff; }

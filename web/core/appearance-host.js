@@ -66,8 +66,23 @@
       border: read(s, 'line-2', 'rgba(205,190,255,.24)'),
       accent, 'accent-soft': `color-mix(in srgb, ${accent} 16%, transparent)`, 'on-accent': light ? '#fffdf8' : bg,
       'reader-surface': 'transparent',
+      // Floating text panels (sheets, menus, toasts, sticky bars) are fully opaque in every skin (James, 28 Oct 2026;
+      // wizard-ux#2523). canvas and surface* are see-through when hosted, so apps get a solid panel colour derived from
+      // the skin base, the same recipe as kit/wizard-tokens.css: `var(--wz-panel, …)` resolves solid when hosted.
+      panel: panel(ink, bg, light, 10), 'panel-raised': panel(ink, bg, light, 14),
     } };
     return tokensCache;
+  }
+  // `pct`% ink over the skin base, as one solid colour: a see-through base (a skin may paint a translucent --bg) loses
+  // its alpha, an invisible one falls back to black or white. Without a canvas (tests) the color-mix itself is sent.
+  function panel(ink, bg, light, pct) {
+    const mix = base => `color-mix(in srgb, ${ink} ${pct}%, ${base})`, fallback = light ? 'white' : 'black';
+    let x = null; try { x = document.createElement('canvas').getContext('2d', { willReadFrequently: true }); } catch (e) {}
+    if (!x) return mix(bg);
+    const px = c => { x.clearRect(0, 0, 1, 1); x.fillStyle = fallback; x.fillStyle = c; x.fillRect(0, 0, 1, 1); return x.getImageData(0, 0, 1, 1).data; };
+    const srgb = d => `color(srgb ${[0, 1, 2].map(i => +(d[i] / 255).toFixed(4)).join(' ')})`;
+    const b = px(bg);
+    return srgb(px(mix(b[3] === 0 ? fallback : srgb(b))));
   }
   // Distraction-free (swipe down on the orb) hides the title bar of a sole or full-screen window, so the host presents
   // that window edge to edge too: apps hide their own in-app headers the same way they do in full screen (James, 20 Oct).
