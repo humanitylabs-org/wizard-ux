@@ -13,11 +13,11 @@ html:root .ch-list .ch-ib-wrap.ch-ib-slim .ch-ib-av.ch-ib-subj { font-size: 1.18
  * the row's top/bottom padding shrinks from 9 to 6 px so 48 + 12 still makes 60. The glyph, the agent sigil and the
  * subject emoji grow by the same 48/38 (24 -> 30.3 px). The text and the hairline divider start 12 px after the
  * circle: 8 list inset + 12 padding + 48 + 12 = x 80 (the divider is drawn from the row's own left edge: 72 px). */
-html:root:not([data-shell="desktop"]) .ch-list .ch-ib-wrap.ch-ib-slim.ch-ib-slim > .ch-row.ch-ib-row { padding-top: 6px; padding-bottom: 6px; }
-html:root:not([data-shell="desktop"]) .ch-list .ch-ib-wrap.ch-ib-slim .ch-ib-av { width: 48px; height: 48px; font-size: 1.5rem; }
-html:root:not([data-shell="desktop"]) .ch-list .ch-ib-wrap.ch-ib-slim .ch-ib-av.ch-ib-subj { font-size: 1.5rem; }
-html:root:not([data-shell="desktop"]) .ch-list .ch-ib-wrap.ch-ib-slim .ch-ib-av > :is(svg, .ag-sig) { width: calc(24px * 48 / 38); height: calc(24px * 48 / 38); font-size: calc(0.75rem * 48 / 38); }
-html:root:not([data-shell="desktop"]) .ch-list .ch-ib-wrap + .ch-ib-wrap.ch-ib-slim::before { left: 72px; }
+html:root:not([data-shell="desktop"]) .ch-list .ch-ib-wrap.ch-ib-slim.ch-ib-slim > .ch-row.ch-ib-row:not(#_) { padding-top: 6px; padding-bottom: 6px; }
+html:root:not([data-shell="desktop"]) .ch-list .ch-ib-wrap.ch-ib-slim .ch-ib-av:not(#_) { width: 48px; height: 48px; font-size: 1.5rem; }
+html:root:not([data-shell="desktop"]) .ch-list .ch-ib-wrap.ch-ib-slim .ch-ib-av.ch-ib-subj:not(#_) { font-size: 1.5rem; }
+html:root:not([data-shell="desktop"]) .ch-list .ch-ib-wrap.ch-ib-slim .ch-ib-av > :is(svg, .ag-sig):not(#_) { width: calc(24px * 48 / 38); height: calc(24px * 48 / 38); font-size: calc(0.75rem * 48 / 38); }
+html:root:not([data-shell="desktop"]) .ch-list .ch-ib-wrap + .ch-ib-wrap.ch-ib-slim:not(#_)::before { left: 72px; }
 /* The tag line and the title a couple of pixels closer (wizard-ux issue 2236: 3 px -> 1 px). */
 html:root .ch-list .ch-ib-wrap.ch-ib-slim.ch-ib-slim .ch-ib-bd { gap: 1px; }
 html:root .ch-list .ch-ib-wrap.ch-ib-slim .ch-ib-l1, html:root .ch-list .ch-ib-wrap.ch-ib-slim .ch-ib-l2 { gap: 8px; }
