@@ -404,7 +404,7 @@ const cronJob = id => { const m = /^cron_(.+?)(?:_\d{8}_\d{6})?$/.exec(String(id
  * says the work went to the builder (filed / sent / handed / with the builder), is queued or still going, or that he'll
  * hear once it is on his phone or box; '' otherwise; null with no reply text. A delivery ("is live on your phone") is never one. `reply` is the
  * status line's ask, else the reply's preview. Pure. */
-const HANDOFF = /\b(?:(?:filed|sent|handed|passed|gone|went|queued|logged|raised|reported|given|added)\b[^.;!?]{0,30}\b(?:to|for|with)\s+(?:the\s+)?builder|(?:is|are|it['’]?s|now|sits|still)\s+with\s+the\s+builder|(?:i['’]ll|i will|we['’]ll|you['’]ll|you will)\b[^.;!?]{0,60}\b(?:when|once|as soon as)\b[^.;!?]{0,60}\b(?:on|reaches|lands on|in)\s+your\s+(?:phone|box|wizard|mac|ipad))/i;
+const HANDOFF = /\b(?:(?:filed|sent|handed|passed|gone|went|queued|logged|raised|reported|given|added)\b[^.;!?]{0,30}\b(?:to|for|with)\s+(?:the\s+)?builder|(?:is|are|it['’]?s|now|sits|still)\s+with\s+the\s+builder|(?:i['’]ll|i will|we['’]ll|you['’]ll|you will)\b[^.;!?]{0,60}\b(?:when|once|as soon as)\s+(?:the\s+)?(?:fix|it|it['’]s|this|that|change|update|feature)\b[^.;!?]{0,25}\b(?:on|reaches|lands on|in)\s+your\s+(?:phone|box|wizard|mac|ipad))/i;
 const DELIVERED = /\b(?:is|are|it['’]?s|now)\s+(?:now\s+)?(?:live|out|shipped|deployed|installed)\b|\bis\s+(?:now\s+)?on\s+your\s+(?:phone|box|wizard)\b/i;
 // "when / once the fix is on your phone" is a promise, not a delivery.
 const LATER = /\b(?:when|once|as soon as|after|until)\b[^.;!?]*/gi;

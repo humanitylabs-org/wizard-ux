@@ -49,6 +49,8 @@ test('issue 2524: every builder-filing reply is one form; a delivery, an answer 
   assert.equal(M.replyForm('Photo Save fix is now on your phone.'), '', 'a delivery on his phone');
   assert.equal(M.replyForm('Sunny, 18 °C, light wind from the north.'), '', 'an answer');
   assert.equal(M.replyForm(''), null, 'no reply text: unknown');
+  // A promise about something else reaching his phone is not a filing.
+  assert.equal(M.replyForm('Your flight is booked; I\'ll tell you when the check-in opens on your phone.'), '', 'a flight check-in');
 });
 
 test('issue 2524: after 2 Didn\'t need me votes on two filings, each of the other real asks places Sent', () => {
