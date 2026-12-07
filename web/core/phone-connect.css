@@ -44,10 +44,10 @@
 .pc .pc-again { margin-top: 14px; }
 .pc .pc-banner { margin: 0 0 10px; padding: 10px 12px; border-radius: 12px; background: var(--pc-surface); font-size: 14px; }
 .pc .pc-wall .pc-note { margin: 0; }
-.pc .pc-more { margin-top: 10px; color: var(--pc-muted); font-size: 13px; }
+.pc .pc-more { margin-top: 10px; color: var(--pc-muted); font-size: var(--wz-text-sm, 0.8125rem); }
 .pc .pc-more summary { cursor: pointer; width: max-content; }
 .pc .pc-more[open] summary { margin-bottom: 8px; }
-.pc .pc-more .pc-note { font-size: 13px; }
+.pc .pc-more .pc-note { font-size: var(--wz-text-sm, 0.8125rem); }
 @media (max-width: 460px) { .pc .pc-pair { flex-direction: column; align-items: flex-start; } }
 
 /* Domain layout only; buttons, cards and rows are the shared kit above. */
