@@ -293,6 +293,8 @@
   const CORE_FILES = Object.freeze({
     'wizard/unified-inbox': Object.freeze({ 'tweak.js': 'core/unified-inbox.js', 'tweak.css': 'core/unified-inbox.css' }),
     'miguel/ai-apps': Object.freeze({}),   // a view: the desktop wears layouts/ai-apps itself (setStandardLayout)
+    // core/notify.js reads the switch from <html data-tweaks>; this entry only lets the loader count it as on (wizard-ux#2528).
+    'wizard/mac-style-notifications': Object.freeze({ 'tweak.js': 'core/mac-style-notifications.js' }),
   });
   const coreFeature = id => Object.hasOwn(CORE_FILES, id);
   const tweakUrl = (id, file) => { const path = !coreFeature(id) ? `tweaks/${id}/${file}` : file === 'manifest.json' ? 'core/core-features.json' : CORE_FILES[id][file]; return path ? stamp(new URL(path, document.baseURI).href) : ''; };

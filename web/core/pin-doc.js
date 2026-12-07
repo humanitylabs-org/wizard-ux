@@ -59,7 +59,7 @@
     ['x', 'core/os-updates.js'], ['x', 'kit/wizard-sheet.js'], ['x', 'core/os-update-flow.js'], ['x', 'core/box-source.js'],
     ['x', 'core/disk-status.js'], ['x', 'core/schedules.js'], ['x', 'core/own-views.js'], ['x', 'core/screen-text.js'],
     ['x', 'core/screen-capture.js'], ['x', 'core/sel-menu.js'], ['x', 'core/lookup-pop.js'], ['e', 'core/links.js'],
-    ['e', 'core/downloads.js'], ['e', 'core/bridge.js'], ['c', 'core/workspaces.css'], ['x', 'core/workspaces.js'],
+    ['e', 'core/downloads.js'], ['e', 'core/bridge.js'], ['c', 'core/workspaces.css'], ['c', 'core/notify.css'], ['x', 'core/notify.js'], ['x', 'core/workspaces.js'],
     ['x', 'core/focused-field.js'], ['x', 'core/android-relay.js'], ['x', 'core/background-audio-legacy.js'],
     ['x', 'core/background-audio.js'], ['x', 'core/media-watch.js'], ['s', 'orb.js'], ['x', 'core/voice-legacy.js'],
     ['x', 'core/app-voice.js'], ['x', 'core/tour.js'], ['x', 'core/commands.js'], ['x', 'core/features.js'],
