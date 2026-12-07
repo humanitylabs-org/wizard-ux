@@ -81,6 +81,8 @@ for(const p of ['/wizard/v1/agent-inbox?state=running,stale&limit=200','/wizard/
 // Standard first is on for everyone (wizard-ux issue 1800): the Welcome reads the box's private first answer once an AI
 // is signed in. This catalogue is an older Service without that route, so the private AI offer never opens here.
 for(const method of ['GET','HEAD'])fixture.responses[method+' /wizard/v1/private-first']={status:404,body:JSON.stringify({error:'not_found'})};
+// A Wizard with no Mac setup running (try-wizard#342): the Welcome's look at /wizard-setup/ gets no answer.
+for(const method of ['GET','HEAD'])fixture.responses[method+' /wizard-setup/api/state']={status:404,body:JSON.stringify({error:'not_found'})};
 // Saved background results are discovered for everyone (wizard-agent-service issue 14): this catalogue is an older
 // Service without the route, so Chats shows no Continue panel and stays as it was.
 for(const method of ['GET','HEAD'])fixture.responses[method+' /wizard/background-results']={status:404,body:JSON.stringify({error:'not_found'})};
