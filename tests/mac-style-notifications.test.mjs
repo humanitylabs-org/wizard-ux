@@ -107,6 +107,10 @@ test('switch on: a banner added to the top bar or the device moves into the stac
   const web = banner(p.doc, 'dvWeb');
   const wrap = p.doc.createElement('section'); wrap.append(web.el); p.doc.getElementById('device').append(wrap); p.added(wrap);
   assert.equal(web.el.parentElement, p.stack(), 'found inside an added subtree too');
+  // added and removed again by its own code before the observer runs (web-update.js when the Home pop-up carries the
+  // reload): it stays gone, never brought back as a second card
+  const gone = banner(p.doc, 'dvUpdate'); p.doc.getElementById('device').append(gone.el); gone.el.remove(); p.added(gone.el);
+  assert.equal(gone.el.parentElement, null); assert.equal(p.stack().querySelectorAll('.dv-update').length, 2);
   // already on the page before the switch came on: docked when it does
   const q = page(); await nap(5);
   const pop = q.doc.createElement('div'); pop.className = 'osu-pop'; q.doc.body.append(pop);

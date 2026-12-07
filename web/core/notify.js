@@ -109,7 +109,9 @@
   const home = new WeakMap();   // a docked notice → where its own code put it { parent, next }
   let bodyWatch = null, docked = new Set();
   function dock(el) {
-    if (!el?.matches?.(DOCK) || el.parentElement === stack) return;
+    // isConnected: an observer batch can name a notice its own code already took away again (added and removed in one
+    // go, e.g. web-update.js removing #dvWeb when the Home pop-up carries the reload); never bring that one back.
+    if (!el?.matches?.(DOCK) || !el.isConnected || el.parentElement === stack) return;
     home.set(el, { parent: el.parentNode, next: el.nextSibling });
     el.classList.add('wz-nx-dock');
     host().prepend(el); docked.add(el);
