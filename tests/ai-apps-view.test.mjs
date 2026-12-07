@@ -2420,9 +2420,11 @@ test('round 21: hold-⌥ chips per state: a keycap on each visible target, 1–9
   const badge = w.q('.aad-vtb'), chip = node('b', 'kh-chip', w.html.children[0]);
   // (the Apps column on the left shows its counts slid out, on hover: wizard-ux issue 2237)
   const hov = (n, k) => cascade(n, DESK_CSS, { states: [':hover'] })[k]?.value ?? '';
-  const op0 = hov(badge, 'opacity');
+  // (slid out, the column's words read --aad-vt-out: 1, wizard-os issue 1415)
+  const slid = v => { const m = /^calc\(var\(--aad-vt-out, 0\) \* ([\d.]+)\)$/.exec(v); return m ? m[1] : v === 'var(--aad-vt-out, 0)' ? '1' : v; };
+  const op0 = slid(hov(badge, 'opacity'));
   w.html.classList.add('key-hints-on');
-  assert.equal(hov(badge, 'opacity'), '.35', 'count badges step back while ⌥ is held'); assert.notEqual(op0, '.35');
+  assert.equal(slid(hov(badge, 'opacity')), '.35', 'count badges step back while ⌥ is held'); assert.notEqual(op0, '.35');
   assert.deepEqual([on(chip, 'background'), on(chip, 'border-bottom-width')], ['var(--aad-canvas)', '2px'], 'hints are keycaps (skin tokens), unlike the round amber count badges');
 });
 
