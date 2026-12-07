@@ -91,9 +91,10 @@
   // 1205, on for everyone) sits under a title bar like any window, so its app hides its own title (.wz-head) there too.
   const presentation = f => f.closest(IMMERSIVE) && !f.closest('.win.has-app-head') ? 'immersive' : 'window';
   // One app frame (wizard-ux issue 2544, switch wizard/app-frame, off by default): the shell draws the app's only header
-  // (and its tabs), so the app is told to draw none of its own (app-client.js: html[data-wz-frame]). Off: no field.
+  // (and its tabs), so the app is told to draw none of its own (app-client.js: html[data-wz-frame]). Off, or a window
+  // shown edge to edge (immersive: the shell draws no header there): no field, and the app keeps its own.
   const appFrame = () => window.WizAppServices?.frame?.() === true;
-  function context(f) { const t = tokens(); return { version: VERSION, revision, skin: t.skin, family: window.WosSkin?.familyOf?.(t.skin) || 'wizard', colorScheme: t.colorScheme, presentation: presentation(f), tokens: t.tokens, ...(appFrame() ? { frame: true } : {}) }; }
+  function context(f) { const t = tokens(), p = presentation(f); return { version: VERSION, revision, skin: t.skin, family: window.WosSkin?.familyOf?.(t.skin) || 'wizard', colorScheme: t.colorScheme, presentation: p, tokens: t.tokens, ...(p === 'window' && appFrame() ? { frame: true } : {}) }; }
 
   function send(f, force) {
     const st = frames.get(f); if (!st || !f.contentWindow) return;
