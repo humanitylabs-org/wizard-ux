@@ -193,7 +193,7 @@
   "web/store/store-status.js:wizard-music": 4,
   "web/styles.css:Mizel": 2,
   "web/styles.css:mizel": 3,
-  "android/app/src/main/java/ai/wizards/os/mizel/DueSend.java:mizel": 1,
+  "android/app/src/main/java/ai/wizards/os/mizel/DueSend.java:mizel": 4,
   "android/app/src/main/java/ai/wizards/os/mizel/DueSend.java:wizard-recorder": 2,
   "android/app/src/main/java/ai/wizards/os/mizel/DueSendJob.java:mizel": 1,
   "android/app/src/main/java/ai/wizards/os/mizel/DueSendJob.java:Mizel": 1,
