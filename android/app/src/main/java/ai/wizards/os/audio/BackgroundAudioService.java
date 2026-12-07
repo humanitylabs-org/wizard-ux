@@ -3,6 +3,8 @@ package ai.wizards.os.audio;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
+import android.media.AudioDeviceCallback;
+import android.media.AudioDeviceInfo;
 import android.media.AudioManager;
 import android.net.Uri;
 import android.os.Handler;
@@ -115,6 +117,43 @@ public final class BackgroundAudioService extends MediaSessionService {
         main.removeCallbacks(modePoll);
         if(userWant || calls.holding() || calls.inCall()) main.postDelayed(modePoll, 1000);
     }
+    // A speaker or headset going away pauses for real, also where Android sends no "becoming noisy" (issue 2508).
+    private final AudioDeviceCallback outputs = new AudioDeviceCallback() {
+        @Override public void onAudioDevicesAdded(AudioDeviceInfo[] added) { main.removeCallbacks(noteRoute); main.postDelayed(noteRoute, 500); }
+        @Override public void onAudioDevicesRemoved(AudioDeviceInfo[] removed) { outputsRemoved(removed); }
+    };
+    // Where music plays now (Android 13+): only losing that output pauses, not an idle speaker left connected.
+    private Set<Integer> mediaRoute;
+    private final Runnable noteRoute = this::noteRoute;
+    private void noteRoute() {
+        if(destroyed || audio==null || Build.VERSION.SDK_INT<33) return;
+        try {
+            Set<Integer> ids=new HashSet<>();
+            android.media.AudioAttributes music=new android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                .setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC).build();
+            for(AudioDeviceInfo d : audio.getAudioDevicesForAttributes(music)) ids.add(d.getId());
+            mediaRoute=ids;
+        } catch(RuntimeException e) { mediaRoute=null; }
+    }
+    private void outputsRemoved(AudioDeviceInfo[] removed) {
+        if(destroyed || player==null || audio==null || removed==null) return;
+        boolean media=false, left=false;
+        Set<Integer> route=mediaRoute;
+        for(AudioDeviceInfo d : removed) if(d.isSink() && CallHold.mediaOutput(d.getType()) && (route==null || route.contains(d.getId()))) media=true;
+        noteRoute();
+        if(!media) return;
+        try { for(AudioDeviceInfo d : audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS)) if(CallHold.mediaOutput(d.getType())) left=true; }
+        catch(RuntimeException e) { return; }
+        int mode=audioMode();
+        boolean gone=CallHold.outputGone(true, left, calls.inCall(), mode, focusTaken());
+        Log.i("WizardAudio","output removed left="+left+" mode="+mode+" inCall="+calls.inCall()+" want="+userWant+" held="+calls.holding()+" pause="+gone);
+        if(!gone || (!userWant && !calls.holding())) return;
+        // A hold waiting to resume (a pause misread as a call's) is dropped: the output it was for is gone. Like a noisy
+        // pause it stays the ring's if a call starts within a few seconds (earphones leaving music for the call).
+        main.removeCallbacks(callOver); calls.release(false, generation, currentItem());
+        calls.paused(CallHold.REASON_NOISY, mode, SystemClock.elapsedRealtime(), false, generation, currentItem());
+        userWant=false; syncIntent();
+    }
     private String refillKey = UUID.randomUUID().toString();
     @Override public void onCreate() {
         super.onCreate(); live = this; origin = AppState.origin(this);
@@ -128,6 +167,7 @@ public final class BackgroundAudioService extends MediaSessionService {
             catch(RuntimeException e) { modeListener=null; }
         }
         calls.mode(audioMode(), false, SystemClock.elapsedRealtime());
+        if(audio!=null) { try { audio.registerAudioDeviceCallback(outputs, main); } catch(RuntimeException ignored) { } }
         player.addListener(new Player.Listener() {
             @Override public void onEvents(Player p, Player.Events events) { transportActive=userWant && p.getMediaItemCount()>0; long d=p.getDuration(); if(d!=C.TIME_UNSET && d>0) lastDurationMs=d; }
             @Override public void onMediaItemTransition(@Nullable MediaItem item, int reason) {
@@ -141,7 +181,7 @@ public final class BackgroundAudioService extends MediaSessionService {
             @Override public void onPlayWhenReadyChanged(boolean ready,int reason) {
                 if(ready || (reason!=Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_BECOMING_NOISY && reason!=Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS)) return;
                 long now=SystemClock.elapsedRealtime(); int mode=audioMode();
-                if(CallHold.callCaused(reason, mode, now, calls.callEndedAt())) {
+                if(calls.paused(reason, mode, now, calls.inCall() || focusTaken(), generation, currentItem())) {
                     // A call took the audio (or the earphones switched profile for it): not the person's pause.
                     Log.i("WizardAudio","call pause reason="+reason+" mode="+mode);
                     if(CallHold.telephony(mode) || CallHold.voip(mode)) onMode(mode,true);
@@ -152,14 +192,15 @@ public final class BackgroundAudioService extends MediaSessionService {
                     }
                     return;
                 }
-                userWant=false; transportActive=false; calls.realPause(reason, now, generation, currentItem());
+                Log.i("WizardAudio","real pause reason="+reason+" mode="+mode);
+                userWant=false; transportActive=false;
             }
             @Override public void onPlaybackSuppressionReasonChanged(int reason) {
                 // A ring or call took the focus for a while: in a voice-chat mode that makes it a call.
                 if(reason==Player.PLAYBACK_SUPPRESSION_REASON_TRANSIENT_AUDIO_FOCUS_LOSS) onMode(audioMode(),true);
             }
             @Override public void onIsPlayingChanged(boolean playing) {
-                if (playing) { failure=null; reportPlayed(); if(resumedFromCall) { resumedFromCall=false; saveProgress(false); } progressTick(); } else saveProgress(false);
+                if (playing) { failure=null; noteRoute(); reportPlayed(); if(resumedFromCall) { resumedFromCall=false; saveProgress(false); } progressTick(); } else saveProgress(false);
             }
             @Override public void onPlaybackStateChanged(int state) { if (state == Player.STATE_ENDED) { saveProgress(true); if(station==null) requestPlaying(false); else { advanceAfterRefill = true; maybeRefill(); } } }
             @Override public void onPlayerError(@NonNull PlaybackException e) {
@@ -214,6 +255,7 @@ public final class BackgroundAudioService extends MediaSessionService {
     @Override public void onDestroy() {
 
         destroyed = true; live = null; main.removeCallbacksAndMessages(null); saveReports();
+        if(audio!=null) { try { audio.unregisterAudioDeviceCallback(outputs); } catch(RuntimeException ignored) { } }
         if(audio!=null && modeListener!=null && Build.VERSION.SDK_INT>=31) { try { audio.removeOnModeChangedListener(modeListener); } catch(RuntimeException ignored) { } }
         if (session != null) session.release(); if (player != null) player.release(); net.shutdownNow(); artwork.shutdownNow(); super.onDestroy();
     }
