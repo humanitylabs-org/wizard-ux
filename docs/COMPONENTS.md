@@ -1,6 +1,6 @@
 # Shared components
 
-Back: `WizEscapeBack`, `WosBack`; `WizChatsHost.registerBack`/back.push share recency. `WosSkinHost` boots AI apps (`wos.desktop-view.v1`, `html[data-layout]`, `data-chats-owner`, `chatsClaimed()`); ownList excludes legacy lists. `WizAppServices.back` keeps root apps; unowned frames yield.
+Back: `WizEscapeBack`, `WosBack`; `WizChatsHost.registerBack`/back.push share recency. `WosSkinHost` boots AI apps (`wos.desktop-view.v1`, `html[data-layout]`, `data-chats-owner`, `chatsClaimed()`); ownList skips legacy lists. `WizAppServices.back` keeps root apps; unowned frames yield.
 
 [Contracts](component-contract-details.md). [Style guide](https://github.com/humanitylabs-org/wizard-os/blob/main/style/APP-DESIGN-RULES.md). [Reuse gate](app-reuse-gate.md).
 
@@ -19,12 +19,12 @@ Back: `WizEscapeBack`, `WosBack`; `WizChatsHost.registerBack`/back.push share re
 | App identity/root | `WizardAppIdentity` (`web/core/app-identity.js`), loaded by SDK |
 | Composer input | `WizardApp.composer.bind` (Chats' `web/core/composer-input.js`) |
 | File chip before send | `WizardApp.attachChip.node` (Chats' tray, `core/attach-chip.js`) |
-| Photo/video viewer | `WizardApp.media.view(items, i)` = `WosChat.viewer` (zoom); Mac buttons: `.wz-clear-chrome` |
+| Photo/video viewer | `WizardApp.media.view(items, i)`=`WosChat.viewer` (zoom); Mac: `.wz-clear-chrome` |
 | Same-app companion | `WizardApp.shell.openCompanion`→`WizCompanionPane` (`web/core/companion-pane.js`); [API](shared-app-services-host.md) |
-| Back in app; leave on dismiss | `WizardApp.back.register/push`, `nav.back/onHome`; `WizOpenApp(id,path)` validates repair app URL + origin |
-| Skin/tokens/mode | `WizardApp.theme.get/onChange`, `--wz-*` (`--wz-owner-message`); pop-ups: opaque `--wz-panel(-raised)`, kit swapped by name/header; check `tools/app-opaque-check.cjs`; fresh: `view.onRefresh` |
+| Back in app; leave on dismiss | `WizardApp.back.register/push`, `nav.back/onHome`; `WizOpenApp(id,path)` checks repair URL+origin |
+| Skin/tokens/mode | `WizardApp.theme.get/onChange`, `--wz-*` (`--wz-owner-message`); popup `--wz-panel`; fresh `view.onRefresh` |
 | Native Android skin | `WizardLook` (`android/app/src/main/java/ai/wizards/os/WizardLook.java`): saved roles, Nebula fallback |
-| Connect | `ReachScreen/ReachPolicy/TailscaleGuide/TapWatch` (retry/VPN/deaf), `ConnectActivity/ServerSettings`; web `WizReach` (help/check/direct/sandbox, pill) |
+| Connect | `ReachScreen/ReachPolicy/TailscaleGuide/TapWatch` (retry/VPN/deaf), `ConnectActivity/ServerSettings`; web `WizReach` (help/check/direct/sandbox/pill) |
 | Switch/edit Wizards | `WizardSwitch` via `WizardOSNative.switchWizard`, from `WizWorkspaces` (+move/restore/extras) |
 | Refuse an Android Wizard switch mid-work | `ServerSwitchGuard` (`android/app/src/main/java/ai/wizards/os/ServerSwitchGuard.java`) |
 | Transcribe audio | `WizardApp.voice.transcribe(blob, {language})` → `{text}`/`{unavailable:true}`; verified frame, 25 MB; `WizConfig.transcribe` (rechecks) |
