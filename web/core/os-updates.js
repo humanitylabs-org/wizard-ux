@@ -472,7 +472,7 @@
    * App Manager still refuses right after the sign-in (wizard-app-manager#1392). Any other refusal keeps today's
    * words plus the App Manager's reason. */
   let ts = null, why = '', fin = 0, tsTimer = 0, tsBusy = false, tsStarting = false;
-  const TS_OUT = ['signin', 'off'], TS_POLL = 3e3, FINISH = 60e3;
+  const TS_OUT = ['signin', 'off'], TS_IN = ['https', 'serving', 'phone_seen'], TS_POLL = 3e3, FINISH = 60e3;
   const phoneSetup = () => { const P = window.WizPhoneConnect; return typeof P?.serviceApi === 'function' && typeof P.norm === 'function' ? P : null; };
   function tsAfterRefusal() {
     if (fin > Date.now()) { tsSchedule(5e3, () => load(true)); return; }   // just signed in: the App Manager catches up
@@ -484,6 +484,11 @@
     tsBusy = true;
     let r = null; try { r = await P.serviceApi()('status'); } catch (_) {}
     tsBusy = false;
+    tsTake(r);
+  }
+  // One Phone Setup answer (a status read, or the start's own answer) moves the section on.
+  function tsTake(r) {
+    const P = phoneSetup(); if (!P) return;
     const v = r?.kind === 'ok' ? P.norm(r.data) : null;
     // Tailscale missing or its helper broken: a sign-in can't help, so the reason shows instead.
     if (v && TS_OUT.includes(v.step) && !(v.step === 'off' && v.error)) {
@@ -493,10 +498,11 @@
       if (tsStarting && ts.signin) { tsStarting = false; tsOpen(ts.signin); ts.waiting = true; }
       changedIfNew(); tsSchedule(TS_POLL, tsCheck); return;
     }
-    if (ts && v && v.step !== 'unavailable') {        // it signed in: load the section by itself
+    if (ts && v && TS_IN.includes(v.step)) {          // it signed in: load the section by itself
       ts = null; tsStarting = false; fin = Date.now() + FINISH; off = false; changedIfNew();
       void load(true); void loadApps(true); return;
     }
+    if (ts && v && !TS_IN.includes(v.step)) { ts = null; tsStarting = false; changedIfNew(); return; }   // Tailscale broke: the reason shows
     if (ts && !v) tsSchedule(TS_POLL, tsCheck);       // no answer this time: keep what is shown and look again
   }
   // Only while About & updates is on screen and the page is visible; opening Settings again starts it from html().
@@ -515,7 +521,7 @@
     tsStarting = true; changed(); ctx?.haptic?.(8);
     let r = null; try { r = await P.serviceApi()('start'); } catch (_) {}
     if (r?.kind !== 'ok') { tsStarting = false; ctx?.toast?.('!', 'Couldn’t start Tailscale. Try again.', 2600); changed(); return; }
-    void tsCheck();
+    tsTake(r);   // the start answers with the new state (its sign-in link), like WizPhoneConnect's own start
     setTimeout(() => { if (tsStarting) { tsStarting = false; changed(); } }, 15e3);
   }
   // The App Manager's reason in plain words (wam store_install.check_request); anything else as it said it.

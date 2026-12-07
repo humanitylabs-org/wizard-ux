@@ -88,3 +88,27 @@ test('Tailscale off (no link yet): Sign in to Tailscale runs Phone Setup’s sta
   await settle();
   assert.ok(calls.some(c => c.url === '/wizard/v1/setup/phone/start' && c.method === 'POST'));
 });
+
+test('the start’s own answer opens the sign-in, even when the next status read fails', async () => {
+  const box = { updates: [403, NO_OWNER], phone: [200, { step: 'off', this_device: 'wizard-mac' }] };
+  const { U } = await load(box);
+  box.phone = [200, { step: 'signin', auth_url: SIGNIN, this_device: 'wizard-mac' }];   // what start answers
+  U.act(btn('ts-start'), {});
+  await settle();
+  box.phone = [502, {}];   // later status reads fail
+  const h = U.html();
+  assert.match(h, /Waiting for the sign-in in your browser…/);
+  assert.match(h, />Open the sign-in page again<\/a>/);
+  assert.doesNotMatch(h, /Starting Tailscale…/);
+});
+
+test('a Tailscale error after the sign-in link is not taken for a sign-in', async () => {
+  const box = { updates: [403, NO_OWNER], phone: [200, { step: 'signin', auth_url: SIGNIN, this_device: 'wizard-mac' }] };
+  const { U } = await load(box);
+  box.phone = [200, { step: 'off', error: 'helper_error' }];
+  await new Promise(r => setTimeout(r, 3400)); await settle();
+  const h = U.html();
+  assert.doesNotMatch(h, /Finishing setup|Signed in to Tailscale|signed out of Tailscale/);
+  assert.match(h, /Reason: this Wizard isn’t signed in to Tailscale, so it can’t tell who its owner is/);
+  assert.match(h, /data-osu="retry"/);
+});
