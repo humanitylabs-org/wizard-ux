@@ -46,13 +46,15 @@ test('brief: every state is one short line and its button; the rest is under Mor
     assert.ok(shownWords(html) <= 10, `${name} shows ${shownWords(html)} words: ${html}`);
   }
   const off = await render(PC, STATES.off, { brief: true });
-  assert.match(off, /data-pc="start"[^>]*>Connect</, 'one Connect button');
+  assert.match(off, /data-pc="start"[^>]*>Connect a device</, 'one Connect button');
   assert.match(off, /<details class="pc-more"><summary>More<\/summary>[\s\S]*free private network/, 'the Tailscale explanation is kept under More');
   const signin = await render(PC, STATES.signin, { brief: true });
   assert.match(signin, /data-kind="signin"/);
-  assert.match(signin, /<details class="pc-more">[\s\S]*Copy the Tailscale link/, 'the copy-link fallback is under More');
+  assert.match(signin, /data-pc="copy" data-text="https:\/\/login\.tailscale\.com\/a\/abc"/, 'the sign-in link stays as a copy row');
+  assert.match(signin, /<details class="pc-more">[\s\S]*separate from any Tailscale app/, 'the explanation is under More');
   const serving = await render(PC, STATES.serving, { brief: true });
   assert.match(serving, /class="pc-qr" data-qr="wizard:\/\/connect\?origin=/, 'the connect QR stays in view');
+  assert.match(serving, /pc-copy-t[^>]*>bob\.tail1\.ts\.net</, 'the address stays as a copy row');
   assert.match(serving, /<details class="pc-more">[\s\S]*Get Tailscale/);
 });
 

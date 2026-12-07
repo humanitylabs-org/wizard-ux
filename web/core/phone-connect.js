@@ -215,7 +215,7 @@
       if (o.brief && o.layout !== 'phone') {
         return `<div class="pc-pair"><div class="pc-qr" data-qr="${esc(payload)}" role="img" aria-label="QR code to connect your device to ${esc(shown(v.origin))}"><canvas></canvas></div>`
           + `<div class="pc-side">${note(phone ? `Scan with the Wizard app on <b>${esc(phone.name)}</b>.` : 'Scan with the Wizard app.')}${wait}</div></div>`
-          + more(note(tell) + copyRow(v.origin, 'Copy your Wizard’s address', shown(v.origin)) + get);
+          + copyRow(v.origin, 'Copy your Wizard’s address', shown(v.origin)) + more(note(tell) + get);
       }
       if (o.layout === 'phone') {
         return note('On the device you want to connect, open the Wizard app and enter this address, or open it in the browser.')
@@ -260,7 +260,7 @@
       const errLine = err ? `<p class="pc-note err" role="alert">${esc(err)}</p>` : '';
       if (S.starting) return h + spin('Starting Tailscale…');
       if (v.step === 'off' && o.brief) {
-        return h + errLine + `<div class="pc-act">${btn('start', err ? 'Try again' : 'Connect')}</div>`
+        return h + errLine + `<div class="pc-act">${btn('start', err ? 'Try again' : 'Connect a device')}</div>`
           + more(note('Your Wizard joins <b>Tailscale</b>, a free private network, as its own device. Sign in to the same Tailscale account on your device, and it can reach Wizard from anywhere. Nothing is opened to the internet.'));
       }
       if (v.step === 'off') {
@@ -269,11 +269,11 @@
       }
       if (v.step === 'signin' && o.brief) {
         const again = S.opened[v.signin];
-        // A browser that didn't open is the one thing to act on: its copy-link row stays in view then.
+        // The link stays in view as a copy row (no words); a browser that didn't open says so above it.
         return h + note(`Sign in to Tailscale, then approve <b>${esc(v.device)}</b>.`)
           + errLine + `<div class="pc-act">${v.signin ? btn('open', again ? 'Open again' : 'Sign in to Tailscale', again ? 'secondary' : 'primary', 'data-kind="signin"') : btn('start', 'Open the sign-in page')}${spin('Waiting…')}</div>`
-          + (v.signin && S.openFailed ? manual(v.signin) : '')
-          + more(note(`That’s your Wizard joining your private network as the new device <b>${esc(v.device)}</b>; it’s separate from any Tailscale app on this computer.`) + (v.signin && !S.openFailed ? manual(v.signin) : ''));
+          + (v.signin ? (S.openFailed ? manual(v.signin) : copyRow(v.signin, 'Copy the Tailscale link')) : '')
+          + more(note(`That’s your Wizard joining your private network as the new device <b>${esc(v.device)}</b>; it’s separate from any Tailscale app on this computer. Nothing opened? Copy the link above into your browser.`));
       }
       if (v.step === 'signin') {
         const again = S.opened[v.signin];
@@ -285,8 +285,8 @@
         const again = S.opened[v.https];
         return h + note('Turn on HTTPS in Tailscale.')
           + errLine + (v.https ? `<div class="pc-act">${btn('open', again ? 'Open again' : 'Turn on HTTPS', again ? 'secondary' : 'primary', 'data-kind="https"')}${spin('Waiting…')}</div>`
-            + (S.openFailed ? manual(v.https) : '')
-            + more(note('Your Tailscale network needs HTTPS certificates turned on, so your device gets a secure address.') + (S.openFailed ? '' : manual(v.https)))
+            + (S.openFailed ? manual(v.https) : copyRow(v.https, 'Copy the Tailscale link'))
+            + more(note('Your Tailscale network needs HTTPS certificates turned on, so your device gets a secure address. Nothing opened? Copy the link above into your browser.'))
             : `<div class="pc-act">${spin('Setting up the secure address…')}</div>`);
       }
       if (v.step === 'https') {
