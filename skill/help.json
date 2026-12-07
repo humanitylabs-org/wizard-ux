@@ -535,7 +535,7 @@
       "where": "Settings › Try new features › Private first setup"
     },
     "wizard/bring-old-ai-onboarding": {
-      "help": "Importer step before Say hello.",
+      "help": "Importer step: Welcome, Mac setup.",
       "where": "Settings › Try new features › Old AI in Welcome"
     },
     "wizard/smart-inbox": {

@@ -9,8 +9,9 @@
   ],
   "area": "settings",
   "issues": [
-    "humanitylabs-org/wizard-ux#2510"
+    "humanitylabs-org/wizard-ux#2510",
+    "humanitylabs-org/try-wizard#316"
   ],
   "filed_by": "Jan",
-  "description": "The Welcome gets one optional step before Say hello, Bring what your old AI knows: the Importer's own screen inside the card (installed first when the box doesn't have it), Not now to skip it and Continue once something came in. Not in the Mac window, whose setup already offers it. Read by the Welcome (core/welcome.js); off, the Welcome is unchanged."
+  "description": "The Welcome gets one optional step before Say hello, Bring what your old AI knows: the Importer's own screen inside the card (installed first when the box doesn't have it), Not now to skip it and Continue once something came in. Not in the Mac window: the same switch turns on Mac setup's own step after Waking (try-wizard issue 316), which also lists Hermes and Claude Code found on that Mac. Read by the Welcome (core/welcome.js) and the Mac setup server; off, both are unchanged."
 }
