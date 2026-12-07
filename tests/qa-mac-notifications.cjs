@@ -17,6 +17,7 @@ const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_O
 const BROKEN = process.env.QA_EXPECT === 'broken';
 const ID = 'wizard/mac-style-notifications';
 const nap = ms => new Promise(r => setTimeout(r, ms));
+const PW = +process.env.QA_PHONE_W || 390;   // phone width (412 for the show-and-tell shots)
 const NOTICE = { text: 'Update 0.8.51 available — ready to restart', state: 'ready', button: 'Update and restart', buttonEnabled: true, later: true, laterEnabled: true };
 
 // In-page: put the shell's notices on the page the way their own code does (same ids, classes, markup, parents,
@@ -60,7 +61,7 @@ function measure() {
     for (const shell of ['desktop', 'phone']) for (const on of [false, true]) {
       const desk = shell === 'desktop';
       const context = await browser.newContext(desk ? { viewport: { width: 1280, height: 800 }, serviceWorkers: 'block' }
-        : { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
+        : { viewport: { width: PW, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
       try {
         await context.routeWebSocket('**/*', s => s.close());
         await context.addInitScript(({ desk, on, ID, NOTICE }) => {
@@ -123,7 +124,7 @@ function measure() {
             assert.ok(calls.includes('updates.action') && calls.includes('updates.dismiss'), `Mac buttons: ${calls}`);
             assert.equal(await page.evaluate(() => !!document.querySelector('.wz-nx[data-id="wizard-for-mac"]')), false, '× closes the card');
           } else {
-            assert.ok(m.stack.l === 8 && m.stack.r === 382, `phone: full width ${JSON.stringify(m.stack)}`);
+            assert.ok(m.stack.l === 8 && m.stack.r === PW - 8, `phone: full width ${JSON.stringify(m.stack)}`);
             assert.ok(m.stack.t < 80, 'phone: at the top');
           }
           // the banners' own buttons still reach their own handlers, × included
@@ -136,7 +137,7 @@ function measure() {
           await page.evaluate(desk => { const t = document.getElementById('toast'); t.textContent = 'Copied'; t.classList.add(desk ? 'on' : 'show'); }, desk); await nap(500);
           const t = await page.evaluate(() => { const b = document.getElementById('toast').getBoundingClientRect(); return { l: Math.round(b.left), r: Math.round(b.right), t: Math.round(b.top) }; });
           if (desk) assert.ok(t.r >= 1265 && t.r <= 1275 && t.t <= 14, `desktop toast top right ${JSON.stringify(t)}`);
-          else assert.ok(t.l === 8 && t.r === 382 && t.t < 80, `phone toast banner ${JSON.stringify(t)}`);
+          else assert.ok(t.l === 8 && t.r === PW - 8 && t.t < 80, `phone toast banner ${JSON.stringify(t)}`);
           c.toast = t;
           if (out) await page.screenshot({ path: path.join(out, `${shell}-on-toast.png`) });
         } else {
@@ -144,7 +145,7 @@ function measure() {
           assert.ok(!m.calls.includes('updates.notices:true'), 'off: the Mac app keeps its bar');
           await page.evaluate(desk => { const t = document.getElementById('toast'); t.textContent = 'Copied'; t.classList.add(desk ? 'on' : 'show'); }, desk); await nap(500);
           const t = await page.evaluate(() => { const b = document.getElementById('toast').getBoundingClientRect(); return { l: Math.round(b.left), r: Math.round(b.right), t: Math.round(b.top), mid: Math.round((b.left + b.right) / 2) }; });
-          assert.ok(Math.abs(t.mid - (desk ? 640 : 195)) <= 2, `off: the toast stays centred ${JSON.stringify(t)}`);
+          assert.ok(Math.abs(t.mid - (desk ? 640 : PW / 2)) <= 2, `off: the toast stays centred ${JSON.stringify(t)}`);
           c.toast = t;
         }
         assert.deepEqual(errors, [], `page errors: ${errors.join('; ')}`);
