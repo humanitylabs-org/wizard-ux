@@ -34,6 +34,8 @@ function addNotices(shell) {
   listen(osu); if (shell === 'desktop' && bar) bar.prepend(osu); else document.body.appendChild(osu);
   const pop = document.createElement('div'); pop.className = 'osu-pop'; pop.setAttribute('role', 'status'); pop.dataset.shell = shell;
   pop.innerHTML = '<div class="osu-pop-tx"><b>WizardOS 0.3.669 is ready</b><span>Restart to finish updating. Your chats and apps stay as they are.</span></div><button type="button" class="osu-pop-go" data-osu="go">Restart</button><button type="button" class="osu-pop-x" data-osu-dismiss aria-label="Dismiss">×</button>';
+  // its own code keeps it above the phone's dock with an inline bottom (core/os-updates.js place())
+  if (shell !== 'desktop') pop.style.bottom = '88px';
   listen(pop); document.body.appendChild(pop);
   window.WosNotify?.show({ id: 'qa-importer', icon: '✓', title: 'Importer', body: 'Brought in 162 chats and 85 skills from Hermes.' });
 }
@@ -111,6 +113,9 @@ function measure() {
         if (on && !BROKEN) {
           assert.deepEqual(m.docked, [true, true, true], `${shell}: every banner is in the stack`);
           assert.deepEqual(m.clipped, [], `${shell}: no clipped text ${JSON.stringify(m.clipped)}`);
+          const H = desk ? 800 : 844;
+          for (const k of m.cards) assert.ok(k.t >= 0 && k.b <= H, `${shell}: ${k.id} fully on screen ${JSON.stringify(k)}`);
+          for (let i = 1; i < m.cards.length; i++) assert.ok(m.cards[i].t >= m.cards[i - 1].b, `${shell}: ${m.cards[i].id} does not overlap ${m.cards[i - 1].id}`);
           if (desk) {
             assert.ok(m.stack.r >= 1265 && m.stack.r <= 1275 && m.stack.t <= 14 && m.stack.w <= 340, `desktop: top right, 340 wide ${JSON.stringify(m.stack)}`);
             for (const k of m.cards) assert.ok(k.l > 80 || k.t > 28, `desktop: ${k.id} clear of the window buttons`);

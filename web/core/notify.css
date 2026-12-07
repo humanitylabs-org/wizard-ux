@@ -82,7 +82,7 @@ html:not([data-shell="desktop"]):not([data-app-session])[data-tweaks~="wizard/ma
 /* ---------- switch on: the shell's update banners, docked in the stack (core/notify.js `dock`) ----------
  * Their own rules place them in the top bar (desktop) or under the status bar (phone) by id and data-shell. In the
  * stack they are cards like .wz-nx: the line on top, the buttons in a row under it, × in the corner. The ids in :is()
- * outrank those placement rules, so no !important is needed. */
+ * outrank those placement rules, so !important is needed only against an inline placement (below). */
 html[data-tweaks~="wizard/mac-style-notifications"] .wz-notify > :is(#dvOsu, #dvWeb, #dvUpdate, .osu-pop).wz-nx-dock {
   position: relative; inset: auto; transform: none; margin: 0; z-index: auto; width: auto; max-width: none; height: auto; min-height: 0; pointer-events: auto;
   display: flex; flex-flow: row wrap; align-items: center; gap: 8px 10px; padding: 11px 12px;
@@ -90,6 +90,9 @@ html[data-tweaks~="wizard/mac-style-notifications"] .wz-notify > :is(#dvOsu, #dv
   -webkit-backdrop-filter: blur(28px) saturate(170%); backdrop-filter: blur(28px) saturate(170%);
   color: var(--wz-nx-ink); font: var(--wz-text-sm, .8125rem)/1.35 var(--wz-nx-font); text-align: left; animation: wz-nx-in-r 280ms cubic-bezier(.2, .8, .2, 1); }
 html[data-tweaks~="wizard/mac-style-notifications"] .wz-notify > :is(#dvOsu, #dvWeb, #dvUpdate, .osu-pop).wz-nx-dock[hidden] { display: none; }
+/* The one narrow exception: the Home pop-up's own code places it above the phone's dock with an inline `bottom`
+ * (core/os-updates.js place()), which an inline style wins over any rule; in the stack it must not move the card. */
+html[data-tweaks~="wizard/mac-style-notifications"] .wz-notify > :is(#dvOsu, #dvWeb, #dvUpdate, .osu-pop).wz-nx-dock { inset: auto !important; }
 html:not([data-shell="desktop"])[data-tweaks~="wizard/mac-style-notifications"] .wz-notify > :is(#dvOsu, #dvWeb, #dvUpdate, .osu-pop).wz-nx-dock {
   border-radius: 22px; padding: 12px 14px; animation-name: wz-nx-in-d; }
 /* #dvWeb keeps its top row and Details list in one column. */

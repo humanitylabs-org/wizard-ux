@@ -195,9 +195,11 @@ test('switch off: no docking, no updates.notices call, and the toasts keep today
   }
 });
 
-test('the docked banners outrank their own placement without !important, and only inside the stack with the switch on', () => {
+test('the docked banners outrank their own placement (!important only against inline placement), and only inside the stack with the switch on', () => {
   const notify = parseCss(read('web/core/notify.css')), own = parseCss(read('web/core/update-banner.css'));
-  assert.deepEqual(notify.filter(r => Object.values(r.decls).some(d => d.important)).map(r => r.selector), [], 'no !important marks');
+  // !important only where an inline style must lose: the Home pop-up's inline bottom (os-updates.js place())
+  const marks = notify.flatMap(r => Object.entries(r.decls).filter(([, d]) => d.important).map(([k]) => k));
+  assert.deepEqual(marks, ['inset'], 'the only !important undoes an inline placement');
   const d = createDocument(); d.documentElement.setAttribute('data-shell', 'desktop'); d.documentElement.setAttribute('data-tweaks', ID);
   d.body.innerHTML = '<div class="wz-notify"><div id="dvWeb" class="dv-update web wz-nx-dock" data-shell="desktop"><div class="dv-wtop"><span class="dv-um">Wizard update ready</span><button data-web="go">Update</button></div></div></div>'
     + '<div id="bar"><div class="bar-r"><div id="dvOsu" class="dv-update" data-shell="desktop"><span class="dv-um">x</span></div></div></div>';
