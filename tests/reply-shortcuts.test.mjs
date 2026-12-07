@@ -92,6 +92,7 @@ test('edit on one device, reload on another: the same list; Reset to defaults fr
   assert.deepEqual(J(labels(menuOn(phone).chips())), DEFAULTS, 'the phone shows the reset list after its next pull');
 });
 
+// owner-correction: humanitylabs-org/wizard-ux#2545 · 2026-12-07 · "just have them be short phrases that basically say the word the user selected"
 test('a list never edited is not stored; the shell shows the defaults with their exact lines', async () => {
   const box = sharedBox({}), dev = liveDevice(box); await tick();
   const S = menuOn(dev);
