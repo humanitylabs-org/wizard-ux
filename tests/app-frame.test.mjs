@@ -46,6 +46,8 @@ test('switch on: Search takes the left place and the one action the right place,
   const f = fixture(); assert.equal(f.service.titlebar.set([NEW, SEARCH]), true);
   assert.deepEqual(slotOf(box(f)), { compose: 'action', search: 'search' });
   assert.equal(box(f).classList.contains('wtools-frame'), true); assert.equal(box(f).classList.contains('has-action'), true);
+  // Search wears Agents' magnifier (a circle r 7 at 11,11 and a short handle), so its ink matches Agents' Search.
+  assert.equal(box(f).children.find(c => c.dataset.tool === 'search')._html, '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11a7 7 0 1 0 14 0a7 7 0 1 0-14 0M20 20l-3.5-3.5"/></svg>');
   const g = fixture(); g.service.titlebar.set([SEARCH]); // Search alone: the right place stays empty
   assert.deepEqual(slotOf(box(g)), { search: 'search' }); assert.equal(box(g).classList.contains('has-action'), false);
 });

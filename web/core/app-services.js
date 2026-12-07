@@ -380,6 +380,9 @@
    * themselves are drawn by the switch's tweak.css (data-slot). Off: the row stays as the app gave it. */
   const appFrame = () => { try { return (document.documentElement.dataset.tweaks || '').split(/\s+/).includes('wizard/app-frame'); } catch (_) { return false; } };
   const isSearch = x => x.kind === 'button' && (x.icon === 'search' || x.id === 'search');
+  // In the frame Search is Agents' own magnifier (core/chats-sent.js TB_FIND_SVG: a circle r 7 at 11,11 and a short
+  // handle), so its ink does not change size when switching between Agents and an app.
+  const FRAME_ICONS = { search: 'M4 11a7 7 0 1 0 14 0a7 7 0 1 0-14 0M20 20l-3.5-3.5' };
   function frameSlots(tools) {
     // A place holds one icon: a lone action with no icon (a word, a picker) goes under More too.
     const search = tools.find(isSearch) || null, rest = tools.filter(x => x !== search);
@@ -426,7 +429,7 @@
       } else {
         el = document.createElement(x.kind === 'link' ? 'a' : 'button'); el.className = 'wtool';
         if (x.kind === 'link') { el.href = x.href; el.target = '_blank'; el.rel = 'noopener'; } else el.type = 'button';
-        if (x.icon) { el.classList.add('wtool-ic'); el.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${TOOL_ICONS[x.icon]}"/></svg>`; }
+        if (x.icon) { el.classList.add('wtool-ic'); el.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${(slots && FRAME_ICONS[x.icon]) || TOOL_ICONS[x.icon]}"/></svg>`; }
         else el.textContent = x.text || x.label;
         if (x.dot) el.classList.add('wtool-dot');
         if (x.disabled) { if (x.kind === 'link') el.setAttribute('aria-disabled', 'true'); else el.disabled = true; }
