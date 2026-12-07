@@ -143,6 +143,7 @@ public final class AppNotify {
 
     /** quiet: read and move the watermark without posting (the catch-up after WizardOS left the screen). */
     static void pollOnce(Context c, boolean quiet) {
+        ai.wizards.os.mizel.DueSendJob.kick(c); // each wake-up of the line to the box also sends due recordings (Recorder issue 51)
         // Without permission to post (Android 13+, not granted yet) nothing is read or consumed, so it shows once allowed.
         if (!canNotify(c)) return;
         synchronized (POLL) {
