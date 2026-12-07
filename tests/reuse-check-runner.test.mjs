@@ -84,20 +84,34 @@ function runOpaque(file, { noBase = false } = {}) {
     const base = appRepo(dir, file);
     const steps = {};
     const ctx = { steps, github: { event: { pull_request: { base: { sha: noBase ? '' : base }, head: { sha: 'h' } } } } };
+    const ran = [];
     for (const s of opaque.steps) {
-      if (!s.run) continue; // checkouts, setup-node and the evidence upload start no program here
-      if (s.if != null && !expr(s.if, ctx)) continue;
+      // failure() is a status function: the evidence upload runs only after a failed step, never on these green runs
+      if (s.if != null && (/failure\(\)/.test(s.if) || !expr(s.if, ctx))) continue;
+      if (!s.run) { ran.push(`uses ${s.uses}${s.with?.path ? ` -> ${s.with.path}` : ''}`); continue; }
       assert.equal(s.secrets, undefined, s.name);
       const out = join(dir, 'out'); writeFileSync(out, '');
       const r = runStep(workflow, s, { ctx, cwd: join(dir, s['working-directory'] || ''), env: { PATH: `${dir}:/usr/bin:/bin`, GITHUB_OUTPUT: out } });
       assert.equal(r.status, 0, r.stderr);
       if (s.id) steps[s.id] = { outputs: Object.fromEntries(readFileSync(out, 'utf8').trim().split('\n').filter(Boolean).map(l => l.split('='))) };
+      ran.push(...readFileSync(join(dir, 'ran'), 'utf8').trim().split('\n').filter(Boolean));
+      writeFileSync(join(dir, 'ran'), '');
     }
-    return readFileSync(join(dir, 'ran'), 'utf8').trim().split('\n').filter(Boolean);
+    return ran;
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }
 
+const READ_APP = 'uses actions/checkout@v4 -> app';
 const CHECK = 'node wizard-shared/tools/app-opaque-check.cjs app --shell wizard-shared --shots opaque-evidence';
+// Every step in order when the check runs: the trusted shell, Node, Playwright and Chromium, then the check.
+const FULL = [
+  READ_APP,
+  'uses actions/checkout@v4 -> wizard-shared',
+  'uses actions/setup-node@v4',
+  'npm install --no-save --package-lock=false playwright@1.64.1',
+  'npx playwright install --only-shell chromium',
+  CHECK,
+];
 
 // static-rule: the job's checkouts (parsed YAML) are config; its run steps are executed in the tests below
 test('opaque pop-ups job reads the app and the trusted check from wizard-ux main, without credentials', () => {
@@ -110,17 +124,13 @@ test('opaque pop-ups job reads the app and the trusted check from wizard-ux main
 });
 
 test('a PR that changes a stylesheet or page runs the opacity check', () => {
-  for (const file of ['static/ui.css', 'web/index.html', 'public/page.HTM']) {
-    const ran = runOpaque(file);
-    assert.equal(ran.at(-1), CHECK, file);
-    assert.ok(ran.slice(0, -1).every(l => /^np[mx] /.test(l)), ran.join('\n'));
-  }
+  for (const file of ['static/ui.css', 'web/index.html', 'public/page.HTM']) assert.deepEqual(runOpaque(file), FULL, file);
 });
 
 test('a PR that changes no stylesheet or page skips the check', () => {
-  assert.deepEqual(runOpaque('server/app.js'), []);
+  assert.deepEqual(runOpaque('server/app.js'), [READ_APP]);
 });
 
 test('with no base commit known the check runs anyway', () => {
-  assert.equal(runOpaque('server/app.js', { noBase: true }).at(-1), CHECK);
+  assert.deepEqual(runOpaque('server/app.js', { noBase: true }), FULL);
 });
