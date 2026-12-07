@@ -119,12 +119,28 @@ public final class BackgroundAudioService extends MediaSessionService {
     }
     // A speaker or headset going away pauses for real, also where Android sends no "becoming noisy" (issue 2508).
     private final AudioDeviceCallback outputs = new AudioDeviceCallback() {
+        @Override public void onAudioDevicesAdded(AudioDeviceInfo[] added) { main.removeCallbacks(noteRoute); main.postDelayed(noteRoute, 500); }
         @Override public void onAudioDevicesRemoved(AudioDeviceInfo[] removed) { outputsRemoved(removed); }
     };
+    // Where music plays now (Android 13+): only losing that output pauses, not an idle speaker left connected.
+    private Set<Integer> mediaRoute;
+    private final Runnable noteRoute = this::noteRoute;
+    private void noteRoute() {
+        if(destroyed || audio==null || Build.VERSION.SDK_INT<33) return;
+        try {
+            Set<Integer> ids=new HashSet<>();
+            android.media.AudioAttributes music=new android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                .setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC).build();
+            for(AudioDeviceInfo d : audio.getAudioDevicesForAttributes(music)) ids.add(d.getId());
+            mediaRoute=ids;
+        } catch(RuntimeException e) { mediaRoute=null; }
+    }
     private void outputsRemoved(AudioDeviceInfo[] removed) {
         if(destroyed || player==null || audio==null || removed==null) return;
         boolean media=false, left=false;
-        for(AudioDeviceInfo d : removed) if(d.isSink() && CallHold.mediaOutput(d.getType())) media=true;
+        Set<Integer> route=mediaRoute;
+        for(AudioDeviceInfo d : removed) if(d.isSink() && CallHold.mediaOutput(d.getType()) && (route==null || route.contains(d.getId()))) media=true;
+        noteRoute();
         if(!media) return;
         try { for(AudioDeviceInfo d : audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS)) if(CallHold.mediaOutput(d.getType())) left=true; }
         catch(RuntimeException e) { return; }
@@ -132,8 +148,10 @@ public final class BackgroundAudioService extends MediaSessionService {
         boolean gone=CallHold.outputGone(true, left, calls.inCall(), mode, focusTaken());
         Log.i("WizardAudio","output removed left="+left+" mode="+mode+" inCall="+calls.inCall()+" want="+userWant+" held="+calls.holding()+" pause="+gone);
         if(!gone || (!userWant && !calls.holding())) return;
-        // A hold waiting to resume (a pause misread as a call's) is dropped: the output it was for is gone.
-        main.removeCallbacks(callOver); calls.release(false, generation, currentItem()); calls.personActed();
+        // A hold waiting to resume (a pause misread as a call's) is dropped: the output it was for is gone. Like a noisy
+        // pause it stays the ring's if a call starts within a few seconds (earphones leaving music for the call).
+        main.removeCallbacks(callOver); calls.release(false, generation, currentItem());
+        calls.paused(CallHold.REASON_NOISY, mode, SystemClock.elapsedRealtime(), false, generation, currentItem());
         userWant=false; syncIntent();
     }
     private String refillKey = UUID.randomUUID().toString();
@@ -182,7 +200,7 @@ public final class BackgroundAudioService extends MediaSessionService {
                 if(reason==Player.PLAYBACK_SUPPRESSION_REASON_TRANSIENT_AUDIO_FOCUS_LOSS) onMode(audioMode(),true);
             }
             @Override public void onIsPlayingChanged(boolean playing) {
-                if (playing) { failure=null; reportPlayed(); if(resumedFromCall) { resumedFromCall=false; saveProgress(false); } progressTick(); } else saveProgress(false);
+                if (playing) { failure=null; noteRoute(); reportPlayed(); if(resumedFromCall) { resumedFromCall=false; saveProgress(false); } progressTick(); } else saveProgress(false);
             }
             @Override public void onPlaybackStateChanged(int state) { if (state == Player.STATE_ENDED) { saveProgress(true); if(station==null) requestPlaying(false); else { advanceAfterRefill = true; maybeRefill(); } } }
             @Override public void onPlayerError(@NonNull PlaybackException e) {

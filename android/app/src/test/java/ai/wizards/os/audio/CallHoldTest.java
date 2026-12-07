@@ -142,7 +142,7 @@ public class CallHoldTest {
         assertFalse("loaded another episode during the call", c.release(true, 4, "ep:2"));
     }
 
-    // Issue 2508: a speaker switched off is not a call. James: "It should pause ... and stay paused until the person presses play."
+    // owner-correction: humanitylabs-org/wizard-ux#2508 · 2026-12-07 · "It should pause, the way every phone music player does when headphones or a speaker disconnect, and stay paused until the person presses play."
     @Test public void noisyPauseInNormalModeWithNoRecentCallIsARealPauseNeverResumed() {
         CallHold c = new CallHold();
         c.mode(MODE_NORMAL, false, 1_000);
