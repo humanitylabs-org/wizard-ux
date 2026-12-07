@@ -12,16 +12,22 @@ const read = p => readFileSync(new URL(p, import.meta.url), 'utf8');
 const kit = read('../web/core/chat-kit.js');
 const OLD_APP = 'Mozilla/5.0 (Linux; Android 15; SM-S938B; wv) Chrome/131.0 Mobile Safari/537.36 WizardOS-Android/0.10.111';
 
-function kitWorld({ ua = '', nativeApi = null } = {}) {
+// The Android app's Save port (window.wizardSavePort, MainActivity.installSavePort): answers like the app does.
+function savePort(answer = 'saved-downloads') {
+  const posts = [], fns = [];
+  return { posts, postMessage(m) { posts.push(m); const id = String(m).split('\n')[1]; queueMicrotask(() => fns.forEach(f => f({ data: JSON.stringify({ v: 1, id, result: answer }) }))); }, addEventListener(t, f) { if (t === 'message') fns.push(f); } };
+}
+function kitWorld({ ua = '', nativeApi = null, port = null, framed = false, size = 3 } = {}) {
   const clicks = [], fetches = [];
   const document = { createElement: tag => ({ tag, addEventListener() {}, click() { clicks.push({ href: this.href, download: this.download }); }, remove() {} }), body: { appendChild() {} }, addEventListener() {} };
-  const window = { WizardOSNative: nativeApi }; window.top = window;
-  class File { constructor(parts, name, o) { this.parts = parts; this.name = name; this.type = o.type; this.size = 3; } }
+  const window = { WizardOSNative: nativeApi }; window.top = framed ? {} : window;
+  if (port) window.wizardSavePort = port;
+  class File { constructor(parts, name, o) { this.parts = parts; this.name = name; this.type = o.type; this.size = parts?.[0]?.size ?? 3; } }
   class FileReader { readAsDataURL() { this.result = 'data:image/jpeg;base64,QUJD'; this.onload(); } }
   class U extends URL { static createObjectURL() { return 'blob:https://box.test/made'; } static revokeObjectURL() {} }
   runRecording(kit, { window, document, navigator: { userAgent: ua }, location: new URL('https://box.test/wizard-os-home/'), URL: U, File, FileReader, AbortController, setTimeout: () => 0, clearTimeout() {}, console,
-    fetch: async url => { fetches.push(url); return { ok: true, status: 200, headers: { get: () => null }, blob: async () => ({ type: 'image/jpeg', size: 3 }) }; } });
-  return { KIT: window.WosChat, clicks, fetches };
+    fetch: async url => { fetches.push(url); return { ok: true, status: 200, headers: { get: () => null }, blob: async () => ({ type: 'image/jpeg', size }) }; } });
+  return { KIT: window.WosChat, clicks, fetches, window };
 }
 const photo = { name: 'IMG_2519.jpg', mime: 'image/jpeg', kind: 'image', url: 'blob:https://box.test/view-copy' };
 
@@ -43,19 +49,30 @@ test('Save with the original as download goes to the Android download manager, a
   assert.deepEqual(shared, []);
 });
 
-test('the Android app with saveFile writes a blob: picture into Downloads itself', async () => {
-  const saved = [], shared = [];
-  const w = kitWorld({ ua: OLD_APP.replace('0.10.111', '0.10.112'), nativeApi: { shareFile: (...a) => shared.push(a), saveFile: (...a) => { saved.push(a); return 'saved-downloads'; } } });
+test('the Android app with the Save port writes a blob: picture into Downloads itself', async () => {
+  const shared = [], port = savePort();
+  const app = OLD_APP.replace('0.10.111', '0.10.112');
+  const w = kitWorld({ ua: app, nativeApi: { shareFile: (...a) => shared.push(a) }, port });
+  assert.equal('wizardSavePort' in w.window, false, 'the shell keeps the port to itself: a same-origin iframe finds no parent.wizardSavePort');
   assert.equal(await w.KIT.saveFile(photo), 'saved-downloads');
-  assert.deepEqual(saved, [['QUJD', 'IMG_2519.jpg', 'image/jpeg']]);
+  assert.deepEqual(port.posts, ['save1\ns1\nIMG_2519.jpg\nimage%2Fjpeg\nQUJD']);
   assert.deepEqual(shared, []);
-  // a real address still goes to the download manager, never through the bridge as text
-  const v = kitWorld({ ua: OLD_APP.replace('0.10.111', '0.10.112'), nativeApi: { saveFile: (...a) => { saved.push(a); return 'saved-downloads'; } } });
+  // a real address still goes to the download manager, never through the port as text
+  const p2 = savePort(), v = kitWorld({ ua: app, port: p2 });
   assert.equal(await v.KIT.saveFile({ ...photo, url: '/wizard/attachments/abc' }), 'downloading');
-  assert.equal(saved.length, 1);
-  // the app could not write it: the viewer says it could not save
-  const f = kitWorld({ ua: OLD_APP, nativeApi: { saveFile: () => 'failed' } });
-  await assert.rejects(f.KIT.saveFile(photo), /not saved/);
+  assert.deepEqual(p2.posts, []);
+  // the app could not write it: the viewer says it could not save; Android 9 says saving isn't available
+  await assert.rejects(kitWorld({ ua: app, port: savePort('failed') }).KIT.saveFile(photo), /not saved/);
+  assert.equal(await kitWorld({ ua: app, port: savePort('unsupported') }).KIT.saveFile(photo), 'unsupported');
+  // an app's own frame never takes the port (the app answers only the shell's main frame anyway)
+  const framed = kitWorld({ ua: app, port: savePort(), framed: true });
+  assert.equal('wizardSavePort' in framed.window, true);
+});
+
+test('a picture too big for the Save port fails before its bytes are read', async () => {
+  const port = savePort(), w = kitWorld({ ua: OLD_APP, port, size: 65 * 1024 * 1024 });
+  await assert.rejects(w.KIT.saveFile(photo), /too big/);
+  assert.deepEqual(port.posts, [], 'nothing crosses to the app');
 });
 
 test('desktop browser Save is unchanged: the bytes are read and saved under their name', async () => {

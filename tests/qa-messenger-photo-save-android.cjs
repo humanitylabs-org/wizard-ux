@@ -3,7 +3,7 @@
 // The real pinned page (index.html?app-session=messenger) with Messenger's real front end (its static/ folder) and a
 // made-up API, at phone size, with the Android app's user agent and a stand-in WizardOSNative bridge:
 //   QA_NATIVE=old  (default) the bridge 0.10.111 has: shareFile only, no saveFile;
-//   QA_NATIVE=new  the bridge with saveFile (bytes written to Downloads by the app).
+//   QA_NATIVE=new  0.10.112+: also the Save port (window.wizardSavePort; bytes written to Downloads by the app).
 // A photo is opened in Wizard's viewer, then Save (the bar button) and Save in the viewer's long-press menu are
 // tapped, then Share. It records every share-sheet call, every DownloadManager hand-off (a download the WebView
 // sees) and every saveFile call, and the notice the viewer shows.
@@ -48,8 +48,20 @@ const MESSAGES = [text(1, 'Look at this'), text(2, 'From the trip'), PHOTO];
       // The Android app's bridge (MainActivity's WizardOSNative), recorded in the top window.
       const log = (...a) => { try { (top.__qaNative = top.__qaNative || []).push(a); } catch (_) {} };
       const bridge = { shareFile: (b64, name, mime) => log('shareFile', name, mime, b64.length), shareText: (t) => log('shareText', t), haptic() {}, selection() {} };
-      if (native === 'new') bridge.saveFile = (b64, name, mime) => { log('saveFile', name, mime, Math.floor(b64.length * 3 / 4)); return 'saved-downloads'; };
       window.WizardOSNative = bridge;
+      // 0.10.112+: the Save port, answered only for the shell's main frame (MainActivity.installSavePort).
+      if (native === 'new') {
+        const fns = [];
+        window.wizardSavePort = {
+          postMessage(m) {
+            const [, id, name, mime, b64] = String(m).split('\n');
+            if (window !== top) return; // the app answers only the main frame
+            log('saveFile', decodeURIComponent(name), decodeURIComponent(mime), Math.floor(b64.length * 3 / 4) - (b64.endsWith('==') ? 2 : b64.endsWith('=') ? 1 : 0));
+            setTimeout(() => fns.forEach(f => f({ data: JSON.stringify({ v: 1, id, result: 'saved-downloads' }) })), 50);
+          },
+          addEventListener(t, f) { if (t === 'message') fns.push(f); },
+        };
+      }
     }, NATIVE);
     const served = [];
     await ctx.route('**/*', async r => {
