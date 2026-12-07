@@ -344,7 +344,7 @@
     if (!Array.isArray(list) || list.length > 6) throw fault('Use up to 6 title-bar tools');
     const str = (v, n) => typeof v === 'string' ? v.slice(0, n) : '';
     return list.map(x => {
-      if (!x || !/^[a-z0-9-]{1,32}$/.test(x.id || '') || !['button', 'select', 'link'].includes(x.kind)) throw fault('Invalid title-bar tool');
+      if (!x || !/^[a-z0-9-]{1,32}$/.test(x.id || '') || x.id === TAB_TOOL || !['button', 'select', 'link'].includes(x.kind)) throw fault('Invalid title-bar tool');
       const o = { id: x.id, kind: x.kind, label: str(x.label, 60) || x.id, text: str(x.text, 16), icon: TOOL_ICONS[x.icon] ? x.icon : '', disabled: x.disabled === true, dot: x.dot === true };
       if (x.kind === 'select') {
         if (!Array.isArray(x.options) || x.options.length > 500) throw fault('Invalid picker options');
@@ -387,7 +387,7 @@
     // A place holds one icon: a lone action with no icon (a word, a picker) goes under More too.
     const search = tools.find(isSearch) || null, rest = tools.filter(x => x !== search);
     const action = rest.length === 1 && rest[0].icon && rest[0].kind !== 'select' ? rest[0] : null;
-    return { search, action, more: action ? [] : rest.filter(x => x.kind !== 'select') };
+    return { search, action, more: action ? [] : rest };
   }
   // The switch flips live: every app's actions move into (or out of) the fixed places at once.
   let framedNow = null;
@@ -400,7 +400,10 @@
   } catch (_) {}
   function moreMenu(box, anchor) {
     const held = toolSlots.get(box), tools = held?.owner?.tools || [];
-    const items = frameSlots(tools).more.map(x => ({ label: x.label, action: () => { if (x.kind === 'link') { const a = box.querySelector(`a[data-tool="${CSS.escape(x.id)}"]`); a?.click(); } else dispatchTool(box, x.id); } }));
+    // A picker lists its choices (the current one marked); a link opens as its own row would; a button is its tap.
+    const items = frameSlots(tools).more.filter(x => !x.disabled).flatMap(x => x.kind === 'select'
+      ? x.options.map(o => ({ label: `${x.label}: ${o.label}${o.value === x.value ? ' ✓' : ''}`, action: () => dispatchTool(box, x.id, o.value) }))
+      : [{ label: x.label, action: () => { if (x.kind === 'link') { const a = box.querySelector(`a[data-tool="${CSS.escape(x.id)}"]`); a?.click(); } else dispatchTool(box, x.id); } }]);
     if (!items.length || !window.WosContextMenu?.open) return false;
     window.WosContextMenu.open({ anchor, label: 'More', items });
     return true;
@@ -496,7 +499,7 @@
    * label, count?, on?, menu? }]) hands them to Wizard, which draws them in the one shared bar Agents' Inbox · Sent use
    * (core/phone-sections.css .ch-pdock/.ch-pbar: the same 36 px bar, the same place above the phone bar, worked out
    * once by the shell, never by the app). A tap comes back on the title-bar channel as the tool `--tab` with the tab's id
-   * as its value (app-client.js hands it to the tabs callback; an app's own tool ids never start with `-`). Resolves true while Wizard shows them: only with the switch on, on the phone, in a
+   * as its value (app-client.js hands it to the tabs callback; cleanTools refuses `--tab` as an app's own tool id). Resolves true while Wizard shows them: only with the switch on, on the phone, in a
    * window or on the app's own icon; otherwise false and the app keeps its own. null takes them away. */
   const TAB_TOOL = '--tab';
   function cleanTabs(list) {
@@ -1383,6 +1386,7 @@
   const expectLoad = frame => { const st = frames.get(frame); if (st) st.navExpect = true; };
   window.WizAppServices = Object.freeze({ expectLoad, fresh: Object.freeze({ tick: freshTick, tool: freshTool, look: lookTick }), voiceCommand, runVoiceCommand, authorized: frame => { const st = frames.get(frame); return valid(st, st?.doc); }, version: VERSION, claimShare, attach, connect, back, home, guardBack, ownsThreadLink, appsClosed, trackOpenApps,
     titlebar: Object.freeze({ render: renderTools }),
+    frame: appFrame, // wizard/app-frame on (wizard-ux issue 2544); core/appearance-host.js tells apps through it
     orb: Object.freeze({ of: orbOf, tap: orbTap, presenter(fn) { orbShown = typeof fn === 'function' ? fn : () => false; } }),
     voiceInput: Object.freeze({ pin: pinConversation, deliver: deliverConversation }),
     conversation: Object.freeze({ pin: pinConversation, deliver: deliverConversation }),

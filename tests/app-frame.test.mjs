@@ -61,6 +61,13 @@ test('switch on: more than one other action share one More button, which lists t
   const g = fixture(); g.service.titlebar.set([{ id: 'hide', kind: 'button', text: 'Hide Agent', label: 'Hide Agent' }]); // a word only: under More
   assert.deepEqual(slotOf(box(g)), { __more: 'action' });
 });
+test('switch on: a picker is never lost: More lists its choices and a pick goes back as the tool\'s value', () => {
+  const f = fixture(); f.service.titlebar.set([SEARCH, { id: 'date', kind: 'select', label: 'Report date', value: 'mon', options: [{ value: 'mon', label: 'Mon' }, { value: 'tue', label: 'Tue' }] }]);
+  const b = box(f); assert.deepEqual(slotOf(b), { search: 'search', __more: 'action' });
+  tap(b, '__more'); assert.deepEqual(f.menus[0].items.map(i => i.label), ['Report date: Mon ✓', 'Report date: Tue']);
+  f.menus[0].items[1].action(); assert.equal(f.posted.at(-1).id, 'date'); assert.equal(f.posted.at(-1).value, 'tue');
+  assert.throws(() => f.service.titlebar.set([{ id: '--tab', kind: 'button', icon: 'search', label: 'x' }])); // the tabs' reserved id
+});
 test('switch on: an app may not draw its own header; the shell keeps its one header over the window', () => {
   const f = fixture(); assert.equal(f.service.titlebar.set({ own: true }), false); assert.equal(f.frame.own, false);
   const g = fixture({ on: false }); assert.equal(g.service.titlebar.set({ own: true }), true); assert.equal(g.frame.own, true);

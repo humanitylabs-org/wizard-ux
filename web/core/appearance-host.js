@@ -92,7 +92,7 @@
   const presentation = f => f.closest(IMMERSIVE) && !f.closest('.win.has-app-head') ? 'immersive' : 'window';
   // One app frame (wizard-ux issue 2544, switch wizard/app-frame, off by default): the shell draws the app's only header
   // (and its tabs), so the app is told to draw none of its own (app-client.js: html[data-wz-frame]). Off: no field.
-  const appFrame = () => { try { return (document.documentElement.dataset.tweaks || '').split(/\s+/).includes('wizard/app-frame'); } catch (e) { return false; } };
+  const appFrame = () => window.WizAppServices?.frame?.() === true;
   function context(f) { const t = tokens(); return { version: VERSION, revision, skin: t.skin, family: window.WosSkin?.familyOf?.(t.skin) || 'wizard', colorScheme: t.colorScheme, presentation: presentation(f), tokens: t.tokens, ...(appFrame() ? { frame: true } : {}) }; }
 
   function send(f, force) {
