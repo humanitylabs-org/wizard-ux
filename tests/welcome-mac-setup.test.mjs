@@ -5,7 +5,7 @@
 // real web/core/welcome.js on the shared harness.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { fakeBox, device } from './fixtures/welcome-harness.mjs'
+import { fakeBox, device, PF } from './fixtures/welcome-harness.mjs'
 
 // A box whose /wizard-setup/api/state answers like the Mac setup page (or not at all: macSetup null).
 function boxWithMacSetup(macSetup, opts = {}) {
@@ -70,4 +70,46 @@ test('an owner already busy (talking) is never pulled away to the setup', async 
   await d.boot()
   await d.advance(1000)
   assert.equal(d.ctx.location.replaced, undefined)
+})
+
+// A box that already has a chat (the Mac setup's first chat), still in its first run: the Mac setup is done and its
+// page is off the private address (404 there), or the phone pairs later.
+function boxWithAChat(opts) {
+  const box = boxWithMacSetup(null, { signedIn: true, ...opts }), inner = box.fetch
+  box.fetch = async (url, init = {}) => {
+    if (/\/wizard\/hermes\/api\/sessions\?/.test(String(url))) {
+      box.calls.push('GET sessions')
+      return { ok: true, status: 200, json: async () => ({ data: [{ id: 'wizard_first', title: 'Meet Merlin' }] }) }
+    }
+    return inner(url, init)
+  }
+  return box
+}
+
+test('a phone paired after Mac setup opens into its chats: no Pick a skin, no Say hello, the box hears seen', async () => {
+  const box = boxWithAChat()
+  let sent = 0
+  const d = phone(box, { send: async () => { sent++; return { sessionId: 's2' } } })
+  await d.boot()
+  await d.advance(1000)
+  assert.equal(d.doc.overlay ?? null, null, 'no Welcome card')
+  assert.doesNotMatch(d.html(), /Name your|Pick a skin|Say hello/)
+  assert.equal(sent, 0, 'no second welcome chat')
+  assert.ok(box.calls.some(c => c.startsWith('POST /wizard/v1/setup/seen')), 'no other device starts a Welcome either')
+})
+
+test('a Wizard with a chat whose private AI offer is still open shows only that offer', async () => {
+  const d = phone(boxWithAChat({ pf: { ...PF, offer: null } }))
+  await d.boot()
+  await d.advance(1000)
+  assert.match(d.html(), /Want a fully private AI\?/)
+  assert.doesNotMatch(d.html(), /Name your|Pick a skin|Say hello/)
+})
+
+test('a fresh Wizard with no chat yet keeps its Welcome', async () => {
+  const d = phone(boxWithMacSetup(null, { signedIn: true }))
+  await d.boot()
+  await d.advance(1000)
+  assert.ok(d.doc.overlay, 'the Welcome opens')
+  assert.match(d.html(), /Pick a skin|Say hello/)
 })
