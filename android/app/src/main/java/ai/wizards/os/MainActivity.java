@@ -2672,6 +2672,12 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
             } catch (Exception e) { android.util.Log.w("WizardOS", "file share failed", e); }
         }
 
+        /** Save of bytes the page holds (a blob:/data: picture, ux#2519): straight into Downloads, never the share sheet. */
+        @JavascriptInterface
+        public String saveFile(String b64, String name, String mime) {
+            return ai.wizards.os.downloads.SaveToDownloads.save(MainActivity.this, b64, name, mime);
+        }
+
         /** The page's selection state for SelectionWebView: 1 press on text, 2 press in a field, 3 own selection, 0 none. */
         @JavascriptInterface
         public void selection(int state) { WebView w = web; if (w instanceof SelectionWebView) ((SelectionWebView) w).selectionState(state); }

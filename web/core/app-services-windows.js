@@ -24,7 +24,12 @@ window.WizCore.servicesParts.windows = function ({ apps, changed, fault, frames,
       // A picture's quick stand-in (the copy the app already shows) passes the same address check as the picture,
       // so the viewer can show it at once while the original loads (ux#1509).
       const ph = kind === 'image' && (it?.placeholderBlob != null || (typeof it?.placeholder === 'string' && it.placeholder)) ? url(it.placeholderBlob != null ? { blob: it.placeholderBlob } : { url: it.placeholder }, true) : null;
-      clean.push({ url: href, kind, name: String(it?.name || '').slice(0, 200), mime: String(it?.mime || (kind === 'video' ? 'video/mp4' : 'image/jpeg')).slice(0, 100), ...(ph && ph !== href ? { placeholder: ph } : {}) });
+      // The original's own address (`download`), when the app shows a copy (Messenger's 1600 px view copy as a blob:):
+      // Save keeps the original, and the Android app hands it to its download manager (ux#2519). Same address check
+      // as the picture, and only an http(s) address: never bytes or a blob.
+      const dl = typeof it?.download === 'string' && it.download && it.download.length <= 8192 ? url({ url: it.download }, true) : null;
+      const down = dl && /^https?:/i.test(dl) ? { download: dl } : {};
+      clean.push({ url: href, kind, name: String(it?.name || '').slice(0, 200), mime: String(it?.mime || (kind === 'video' ? 'video/mp4' : 'image/jpeg')).slice(0, 100), ...(ph && ph !== href ? { placeholder: ph } : {}), ...down });
     }
     return clean.length ? window.WosChat.viewer.open(clean, Math.max(0, Math.min(clean.length - 1, i))) === true : false;
   }
