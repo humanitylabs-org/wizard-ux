@@ -8,6 +8,16 @@ html:root .ch-list .ch-ib-wrap + .ch-ib-wrap.ch-ib-slim::before { content: ""; p
 html:root .ch-list .ch-ib-wrap.ch-ib-slim .ch-ib-av { width: 38px; height: 38px; font-size: 1.1875rem; }
 html:root .ch-list .ch-ib-wrap.ch-ib-slim .ch-ib-av svg, html:root .ch-list .ch-ib-wrap.ch-ib-slim .ch-ib-av .ag-sig { width: 24px; height: 24px; font-size: 0.75rem; }
 html:root .ch-list .ch-ib-wrap.ch-ib-slim .ch-ib-av.ch-ib-subj { font-size: 1.1875rem; }
+/* Bigger tag pictures in the phone Agents list (wizard-ux issue 2501; on for everyone since James's yes, 7 Dec 2026):
+ * on the phone only (desktop keeps the 38 px circle above), the circle grows to 48 px (x 20..68 in a 393 px list) and
+ * the row's top/bottom padding shrinks from 9 to 6 px so 48 + 12 still makes 60. The glyph, the agent sigil and the
+ * subject emoji grow by the same 48/38 (24 -> 30.3 px). The text and the hairline divider start 12 px after the
+ * circle: 8 list inset + 12 padding + 48 + 12 = x 80 (the divider is drawn from the row's own left edge: 72 px). */
+html:root:not([data-shell="desktop"]) .ch-list .ch-ib-wrap.ch-ib-slim.ch-ib-slim > .ch-row.ch-ib-row:not(#_) { padding-top: 6px; padding-bottom: 6px; }
+html:root:not([data-shell="desktop"]) .ch-list .ch-ib-wrap.ch-ib-slim .ch-ib-av:not(#_) { width: 48px; height: 48px; font-size: 1.5rem; }
+html:root:not([data-shell="desktop"]) .ch-list .ch-ib-wrap.ch-ib-slim .ch-ib-av.ch-ib-subj:not(#_) { font-size: 1.5rem; }
+html:root:not([data-shell="desktop"]) .ch-list .ch-ib-wrap.ch-ib-slim .ch-ib-av > :is(svg, .ag-sig):not(#_) { width: calc(24px * 48 / 38); height: calc(24px * 48 / 38); font-size: calc(0.75rem * 48 / 38); }
+html:root:not([data-shell="desktop"]) .ch-list .ch-ib-wrap + .ch-ib-wrap.ch-ib-slim:not(#_)::before { left: 72px; }
 /* The tag line and the title a couple of pixels closer (wizard-ux issue 2236: 3 px -> 1 px). */
 html:root .ch-list .ch-ib-wrap.ch-ib-slim.ch-ib-slim .ch-ib-bd { gap: 1px; }
 html:root .ch-list .ch-ib-wrap.ch-ib-slim .ch-ib-l1, html:root .ch-list .ch-ib-wrap.ch-ib-slim .ch-ib-l2 { gap: 8px; }

@@ -182,7 +182,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Archive and Snooze at the top**: In an open chat's top right.
 - **Archive stays archived**: Back on your send or an agent post.
 - **Big phone bar icons**: Phone.
-- **Bigger tag pictures in Agents**: Phone: 48 px.
 - **Bottom app bar on desktop**: Any width.
 - **Calm offline card**: One next step, Check again.
 - **Centred top dock**: Desktop: dock top centre.
