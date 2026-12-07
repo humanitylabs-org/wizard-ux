@@ -133,5 +133,3 @@ jobs:
       - run: npm install --no-save --package-lock=false playwright@1.64.1
       - run: npx playwright install --only-shell chromium
       - run: npm run test:opaque-overlays
-      # wizard-ux#2523: the app opaque pop-ups check (run by the shared app PR gate) fails see-through, passes opaque.
-      - run: node tests/qa-app-opaque-check.cjs
