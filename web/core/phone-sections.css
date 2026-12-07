@@ -305,6 +305,9 @@ html:root:not([data-shell="desktop"]) #dock[data-sections] > .sec-side > .sec-ti
  * less half the orb from the tile's centre: wizard-ux#1946's even spacing.) */
 html:root:not([data-shell="desktop"]) #dock[data-sections] > .sec-side > .sec-tile[data-sec="chats"] { container-type: inline-size; }
 html:root:not([data-shell="desktop"]) #dock[data-sections] > .sec-side > .sec-tile[data-sec="chats"] > .sec-bg { top: 7.9px; translate: min(0px, calc(100cqi + 4px - var(--orb, 44px) / 2 - 9px - 100%)) 0; }
+/* (the Messages badge at the same height, on its bubble's top right: both bubbles' ink starts 17.3 px under the bar's
+ * top, so one line carries both counts; wizard-ux#2538, Robert: "it should be even with the other badge") */
+html:root:not([data-shell="desktop"]) #dock[data-sections] > .sec-side > .sec-tile[data-sec="slot"] > .sec-bg { top: 7.9px; }
 html:root:not([data-shell="desktop"]) #device:not(.orb-corner) #dock[data-sections] > #orbWrap { translate: 0 -1px; }
 
 /* one colour, filled (both shells: the desktop's bar draws the same tiles) */
