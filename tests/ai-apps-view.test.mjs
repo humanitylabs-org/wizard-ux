@@ -999,6 +999,13 @@ test('round 6: the orb moves to the spot it is given (an app\'s row) and back; i
   assert.deepEqual(dmoved(), [undefined, undefined]);
   dplace({ x: 900, y: 700, d: 40 }); assert.equal(d.html.dataset.vcOrb, 'row');
   assert.deepEqual(dmoved(), MOVE, 'the desktop orb moves the same way');
+  // a sealed app's end-of-list control under it (wizard-ux issue 2536): it steps aside where it rests, not while it records
+  const dseen = () => { const c = cascade(d.q('.aad-orb'), DESK_CSS); return [c.opacity?.value, c.visibility?.value]; };
+  assert.deepEqual(dseen(), [undefined, undefined]);
+  dplace({ x: 900, y: 700, d: 40, aside: true }); assert.equal(d.html.dataset.vcOrb, 'aside');
+  assert.deepEqual(dseen(), ['0', 'hidden'], 'stepped aside');
+  d.q('.aad-orb').dataset.mode = 'listen'; assert.deepEqual(dseen(), [undefined, undefined], 'a take keeps it'); d.q('.aad-orb').dataset.mode = 'idle';
+  dplace(null); assert.deepEqual(dseen(), [undefined, undefined], 'back');
 });
 
 test('round 6: the composer\'s orb slot is read from the grid\'s real tracks (one line, or words over the controls)', async () => {

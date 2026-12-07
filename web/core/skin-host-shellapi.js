@@ -24,8 +24,8 @@ window.WizCore.skinHostParts.shellapi = function ({ appLogo, chatArchiveOrders, 
       if (r.width > bw) { best = f; bw = r.width; }
     }
     const fs = best ? frameSpots.get(best) || null : null, br = fs ? best.getBoundingClientRect() : null;
-    const spot = fs ? { x: Math.round(br.left + fs.fx), y: Math.round(br.top + fs.fy), d: fs.d } : null;
-    if (spot === placed || (spot && placed && spot.x === placed.x && spot.y === placed.y && spot.d === placed.d)) return; placed = spot;
+    const spot = fs ? { x: Math.round(br.left + fs.fx), y: Math.round(br.top + fs.fy), d: fs.d, ...(fs.aside ? { aside: true } : {}) } : null;
+    if (spot === placed || (spot && placed && spot.x === placed.x && spot.y === placed.y && spot.d === placed.d && !!spot.aside === !!placed.aside)) return; placed = spot;
     for (const fn of [...insetPlaces.values()]) { try { fn(spot); } catch (_) {} }
   }
   function insetSync() {
