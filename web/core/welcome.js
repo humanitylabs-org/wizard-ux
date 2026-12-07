@@ -697,7 +697,11 @@
     if (booted || !h) return; booted = true; H = h;
     try { addEventListener('pointerdown', act, true); addEventListener('keydown', act, true); } catch (e) {}
     setTimeout(async () => {
-      if (typeof macSetupRunning === 'function' && await macSetupRunning()) { log('boot:mac-setup'); try { location.replace(MAC_SETUP); } catch (e) {} return; }
+      // Like the rest of boot: an owner who tapped, typed or is talking meanwhile is never pulled away (next launch goes).
+      if (typeof macSetupRunning === 'function' && await macSetupRunning()) {
+        if (acted || h.busy?.()) { log('boot:mac-setup:busy'); return; }
+        log('boot:mac-setup'); try { location.replace(MAC_SETUP); } catch (e) {} return;
+      }
       if (seenPending()) markSeen();
       if (h.deeplinked?.()) { log('deeplink'); if (typeof deepOffer === 'function') deepOffer(h); return; }
       let [ok, setup] = await Promise.all([aiReady(), setupState(), Promise.race([Promise.resolve(window.WizCore?.appsLoaded?.()).catch(() => {}), new Promise(r => setTimeout(r, 5000))]),

@@ -64,3 +64,10 @@ test("the Mac's own window never asks (it is showing that setup page itself)", a
   assert.equal(d.ctx.location.replaced, undefined)
   assert.ok(!box.calls.includes('GET /wizard-setup/api/state'))
 })
+
+test('an owner already busy (talking) is never pulled away to the setup', async () => {
+  const d = phone(boxWithMacSetup({ setup: 'wizard-mac-setup/1', done: false }, { signedIn: true }), { busy: () => true })
+  await d.boot()
+  await d.advance(1000)
+  assert.equal(d.ctx.location.replaced, undefined)
+})
