@@ -450,10 +450,6 @@
       "help": "Running chat: Stop only in the box.",
       "where": "Settings › Try new features › One Stop button"
     },
-    "wizard/tag-pictures-48": {
-      "help": "Phone: 48 px.",
-      "where": "Settings › Try new features › Bigger tag pictures in Agents"
-    },
     "wizard/status-marks": {
       "help": "One clear mark per chat row.",
       "where": "Settings › Try new features › Clear status marks in Chats"

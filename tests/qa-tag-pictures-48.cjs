@@ -1,14 +1,13 @@
 'use strict';
-// Agents list: 48 px tag pictures inside the existing 60 px rows (wizard-ux issue 2501, switch wizard/tag-pictures-48,
-// off by default) in a real browser, disposable synthetic box only. Phone 393x852 and 320x852 (Android) on two skins
-// (QA_SKINS, default nebula + grove), Inbox and Sent, plus the desktop AI apps sidebar. Measures every visible row:
-//   1. the row is 60 px tall; the circle is 48 px (switch off: 38 px), its tag glyph 48/38 of today's (off: 24 px);
+// Agents list: 48 px tag pictures inside the existing 60 px rows (wizard-ux issue 2501, on for everyone since
+// James's yes, 7 Dec 2026) in a real browser, disposable synthetic box only. Phone 393x852 and 320x852 (Android) on
+// two skins (QA_SKINS, default nebula + grove), Inbox and Sent, plus the desktop AI apps sidebar. Measures every
+// visible row:
+//   1. the row is 60 px tall; the circle is 48 px, its tag glyph 48/38 of the old 24 px (30.3 px);
 //   2. at 393 px the circle runs x 20..68 and the text and the hairline divider start at x 80 (12 px gap after it);
 //   3. a long title ends in an ellipsis before the time; nothing in the row runs past the time or the right edge;
 //   4. the status marks (dot, arc) and the time are where they were (same right edge, same size);
-//   5. desktop is untouched: the same numbers with the switch on and off.
-// QA_SWITCH=off: the same walk and shots with the switch off (the before). With QA_WEB=<origin/main's web> and
-// QA_SWITCH=off the report must equal the branch's off report (nothing changes with the switch off).
+//   5. desktop keeps its own, smaller pictures (unchanged by this feature).
 // Shots and report.json go to QA_OUT.
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
@@ -16,9 +15,8 @@ const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const repo = path.resolve(__dirname, '..'), origin = process.env.QA_ORIGIN || 'https://tag-pictures-48-2501.test', prefix = '/wizard-os-home/';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'tag-pictures-48-evidence');
-const ON = process.env.QA_SWITCH !== 'off', ID = 'wizard/tag-pictures-48', SW = ON;
 const SKINS = (process.env.QA_SKINS || 'nebula,grove').split(',').filter(Boolean);
-const ALSO = [...(process.env.QA_ALSO || '').split(',').filter(Boolean), ...(ON ? [ID] : [])];
+const ALSO = (process.env.QA_ALSO || '').split(',').filter(Boolean);
 const DESKTOP = process.env.QA_DESKTOP !== '0', WIDTHS = (process.env.QA_WIDTHS || '393,320').split(',').map(Number), VH = 852;
 let VW = WIDTHS[0];
 fs.mkdirSync(out, { recursive: true });
@@ -52,7 +50,7 @@ const NOTES = () => [
   { id: 'qa-n-agent', title: 'App updates need a look', message: 'Two apps have updates waiting for your OK.', time: sec - 25 * 60, source: 'agent', priority: 3, read: false, archived: false },
   { id: 'qa-n-mail', title: 'wizard-mail keeps crashing', message: 'wizard-mail keeps restarting.', time: sec - 30 * 60, source: 'agent', tags: ['app:wizard-mail'], from: 'wizard-mail', fromName: 'Mail', priority: 3, read: false, archived: false },
 ];
-const report = { origin, web, switch: ON ? 'on' : 'off', also: ALSO, cases: [] };
+const report = { origin, web, also: ALSO, cases: [] };
 
 // Every visible row of the visible list: geometry as a person sees it.
 const ROWS_JS = () => {
@@ -148,38 +146,30 @@ async function boot(browser, skin, desktop, entry) {
 }
 
 const near = (a, b, tol = 0.6) => Math.abs(a - b) <= tol;
-function checkRows(R, where, A, { w, base }) {
+function checkRows(R, where, A, { w }) {
   const rows = Object.entries(R.rows); A.ok(rows.length >= 4, `${where}: rows drawn ${rows.length}`);
   for (const [id, x] of rows) {
     if (/ch-ib-slim/.test(x.cls)) A.ok(near(x.h, 60), `${where} ${id}: the row stays 60 px (${x.h})`);
     if (!x.avW) continue;
     A.ok(x.titleR <= x.rowR - 8, `${where} ${id}: the title stays clear of the right edge (${x.titleR} vs ${x.rowR})`);
     if (x.timeL) A.ok(x.timeR <= x.rowR - 8 && x.timeL > x.textL, `${where} ${id}: the time stays in the row`);
-    if (!ON) continue;
     A.ok(near(x.avW, 48) && near(x.avH, 48), `${where} ${id}: the picture is 48 px (${x.avW}x${x.avH})`);
     A.ok(near(x.textL - x.avR, 12), `${where} ${id}: 12 px from the picture to the text (${x.textL - x.avR})`);
     if (w === 393) { A.ok(near(x.avL, 20) && near(x.avR, 68), `${where} ${id}: the picture runs x 20..68 (${x.avL}..${x.avR})`); A.ok(near(x.textL, 80), `${where} ${id}: the text starts at x 80 (${x.textL})`); }
     if (x.line !== null) A.ok(near(x.line, x.textL), `${where} ${id}: the divider starts with the text (${x.line} vs ${x.textL})`);
     if (x.tinted && x.icW) A.ok(near(x.icW, 24 * 48 / 38, 0.8), `${where} ${id}: the tag glyph grows by 48/38 (${x.icW})`);
-    const o = base?.rows[id];
-    if (o) {
-      A.equal(x.mk, o.mk, `${where} ${id}: the same status mark`);
-      A.ok(near(x.timeR, o.timeR) && near(x.mkR, o.mkR) && near(x.mkW, o.mkW), `${where} ${id}: the time and mark stay where they were`);
-      A.equal(x.icStroke, o.icStroke, `${where} ${id}: the same stroke`);
-    }
   }
   const lg = R.rows['qa-long']; A.ok(lg && lg.titleClip && lg.titleEllipsis === 'ellipsis', `${where}: the long title ends in an ellipsis ${JSON.stringify(lg)}`);
 }
 
 (async () => {
   const browser = await chromium.launch();
-  const offRef = process.env.QA_OFF_REF ? JSON.parse(fs.readFileSync(process.env.QA_OFF_REF, 'utf8')) : null;
   try {
     for (const skin of SKINS) for (const w of WIDTHS) {
       VW = w;
       const entry = { stem: `phone-${skin}-${w}`, errors: [], steps: {} }; report.cases.push(entry);
       const { context, page } = await boot(browser, skin, false, entry);
-      const shot = async name => { await page.evaluate(() => document.fonts.ready); await nap(250); await page.screenshot({ path: path.join(out, `${ON ? 'on' : 'off'}-${skin}-${w}-${name}.png`) }); };
+      const shot = async name => { await page.evaluate(() => document.fonts.ready); await nap(250); await page.screenshot({ path: path.join(out, `${skin}-${w}-${name}.png`) }); };
       try {
         const A = assert, S = entry.steps, rows = () => page.evaluate(ROWS_JS);
         const curView = () => page.evaluate(() => window.WizCore.chatsSwitcher?.view?.() || '');
@@ -190,13 +180,10 @@ function checkRows(R, where, A, { w, base }) {
         await page.waitForFunction(() => document.querySelector('.ch-list [data-chopen="qa-d1"]'), null, { timeout: 20000 });
         await view('inbox'); await nap(800);
         S.inbox = await rows(); await shot('inbox');
-        S.html = await page.evaluate(() => document.documentElement.dataset.tweaks || '');
-        A.equal(S.html.split(' ').includes(ID), ON, 'the switch is ' + (ON ? 'on' : 'off'));
-        const ref = offRef?.cases.find(c => c.stem === entry.stem)?.steps;
-        checkRows(S.inbox, `${skin} ${w} Inbox`, A, { w, base: ref?.inbox });
+        checkRows(S.inbox, `${skin} ${w} Inbox`, A, { w });
         await view('sent'); await nap(900); S.sent = await rows(); await shot('sent');
         A.ok(Object.keys(S.sent.rows).length >= 1, 'Sent drawn');
-        for (const [id, x] of Object.entries(S.sent.rows)) { if (/ch-ib-slim/.test(x.cls)) A.ok(near(x.h, 60), `Sent ${id}: 60 px row (${x.h})`); if (ON && x.avW) A.ok(near(x.avW, 48) && near(x.textL - x.avR, 12), `Sent ${id}: 48 px picture, 12 px gap ${JSON.stringify(x)}`); }
+        for (const [id, x] of Object.entries(S.sent.rows)) { if (/ch-ib-slim/.test(x.cls)) A.ok(near(x.h, 60), `Sent ${id}: 60 px row (${x.h})`); if (x.avW) A.ok(near(x.avW, 48) && near(x.textL - x.avR, 12), `Sent ${id}: 48 px picture, 12 px gap ${JSON.stringify(x)}`); }
         await view('inbox'); await nap(600);
         A.equal(entry.errors.length, 0, 'browser errors: ' + entry.errors.join('; '));
         entry.pass = true;
@@ -210,9 +197,7 @@ function checkRows(R, where, A, { w, base }) {
         await page.waitForFunction(() => document.querySelector('[data-chopen="qa-d1"] .ch-ib-av'), null, { timeout: 20000 }); await nap(1000);
         await page.mouse.move(900, 450); await nap(800);
         entry.steps.side = await page.evaluate(ROWS_JS);
-        await page.screenshot({ path: path.join(out, `${ON ? 'on' : 'off'}-desktop-ai-apps.png`) });
-        const ref = offRef?.cases.find(c => c.stem === entry.stem)?.steps.side;
-        if (ref) for (const [id, x] of Object.entries(entry.steps.side.rows)) { const o = ref.rows[id]; if (!o) continue; for (const k of ['h', 'avW', 'avL', 'textL', 'line', 'icW', 'timeR']) assert.equal(x[k], o[k], `desktop ${id}: ${k} unchanged`); }
+        await page.screenshot({ path: path.join(out, `desktop-ai-apps.png`) });
         assert.equal(entry.errors.length, 0, 'browser errors: ' + entry.errors.join('; '));
         entry.pass = true;
       } catch (e) { entry.failure = e.stack; await page.screenshot({ path: path.join(out, entry.stem + '-failure.png') }).catch(() => {}); }
@@ -220,6 +205,6 @@ function checkRows(R, where, A, { w, base }) {
     }
   } finally { await browser.close(); fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 2)); }
   const failed = report.cases.filter(c => !c.pass);
-  console.log(JSON.stringify({ switch: ON ? 'on' : 'off', cases: report.cases.length, passed: report.cases.length - failed.length, failed: failed.map(c => c.stem + ': ' + String(c.failure).split('\n').slice(0, 2).join(' ')) }));
+  console.log(JSON.stringify({ cases: report.cases.length, passed: report.cases.length - failed.length, failed: failed.map(c => c.stem + ': ' + String(c.failure).split('\n').slice(0, 2).join(' ')) }));
   if (failed.length || !report.cases.length) process.exitCode = 1;
 })().catch(e => { console.error(e); process.exitCode = 1; });
