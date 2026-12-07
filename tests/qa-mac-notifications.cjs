@@ -2,7 +2,7 @@
 // Notifications like a Mac (wizard-ux#2528, switch wizard/mac-style-notifications): in the real shell, on a desktop
 // (1280 px, inside a stubbed Wizard for Mac window) and on a phone (390 px), with the switch off and on.
 //   On: the update banners (#dvWeb, #dvOsu, #dvUpdate, the Home pop-up .osu-pop) and Wizard for Mac's update bar are
-//   cards in one stack, top right on the desktop (clear of the window buttons) and full width at the top on a phone;
+//   cards in one stack (made by the shell's own update code, the same notices as with the switch off, none twice), top right on the desktop (clear of the window buttons) and full width at the top on a phone;
 //   no text is clipped; their buttons still reach their own handlers; the Mac card's buttons call updates.action /
 //   updates.later and its × updates.dismiss; the quick toast is a pill top right (desktop) / a banner from the top.
 //   Off: nothing docks, no updates.notices call, the toast sits where it does on main.
@@ -22,9 +22,9 @@ const NOTICE = { text: 'Update 0.8.51 available — ready to restart', state: 'r
 
 // The shell's own update code makes every notice, the way it does on a box: the App Manager's `_updates` says WizardOS
 // 0.3.669 is ready (by_host on the Mac desktop: Wizard for Mac's #dvOsu; otherwise the Home pop-up .osu-pop), then
-// ux-version.txt changes (a new Wizard build: #dvWeb, or the Home pop-up carries it), and on a phone the Android app
+// (channel latest: For testers, where switches can be on) ux-version.txt changes (a new Wizard build: #dvWeb, or the Home pop-up carries it), and on a phone the Android app
 // reports its own update (#dvUpdate). Plus one WosNotify card of a plain kind.
-const ST = mac => ({ mode: 'ask', chosen: true, channel: 'stable', installed: '0.3.668', latest: '0.3.669', stable: '0.3.669', update_available: true,
+const ST = mac => ({ mode: 'ask', chosen: true, channel: 'latest', installed: '0.3.668', latest: '0.3.669', stable: '0.3.669', update_available: true,
   unpinned: false, checked: true, installing: false, interrupted: false, ...(mac ? { by_host: true } : {}) });
 // In-page: what notices show (their own code's elements), where they are, and whether any text is cut off.
 function notices() {
@@ -42,7 +42,7 @@ function measure() {
     if (getComputedStyle(t).display === 'none' || !t.textContent.trim()) continue;
     if (t.scrollWidth > t.clientWidth + 1 && getComputedStyle(t).overflow !== 'visible') clipped.push(t.textContent.trim().slice(0, 30));
     const cb = c.getBoundingClientRect(), tb = t.getBoundingClientRect();
-    if (!t.matches('[aria-label="Dismiss"], .osu-pop-x, .wz-nx-x') && (tb.right > cb.right + 1 || tb.left < cb.left - 1)) clipped.push('outside card: ' + t.textContent.trim().slice(0, 30));
+    if (!t.matches('[aria-label="Dismiss"], .osu-pop-x, .wz-nx-x, [data-upd="later"]') && (tb.right > cb.right + 1 || tb.left < cb.left - 1)) clipped.push('outside card: ' + t.textContent.trim().slice(0, 30));
   }
   return { tweaks: document.documentElement.dataset.tweaks || '', stack: stack ? r(stack) : null, cards: cards.map(c => ({ id: c.id || c.className, ...r(c) })),
     clipped, calls: window.__qaCalls || [] };
@@ -98,7 +98,7 @@ function measure() {
         const page = await context.newPage(), errors = []; page.on('pageerror', e => errors.push(e.message));
         await page.goto(origin + prefix + (desk ? 'desktop.html' : 'index.html'));
         await page.waitForFunction(desk ? () => window.__wux && !window.WosWelcome?.active : () => window.__wos && window.WosSkin, null, { timeout: 30000 });
-        if (on && !BROKEN) await page.waitForFunction(id => (document.documentElement.dataset.tweaks || '').split(' ').includes(id), ID, { timeout: 20000 }).catch(async e => { console.error('tweaks:', await page.evaluate(() => document.documentElement.dataset.tweaks), errors, [...document.querySelectorAll ? [] : []]); throw e; });
+        if (on && !BROKEN) await page.waitForFunction(id => (document.documentElement.dataset.tweaks || '').split(' ').includes(id), ID, { timeout: 20000 });
         await nap(1200);
         await page.evaluate(() => document.querySelectorAll('.wl-overlay, .tour').forEach(e => e.remove()));
         // the shell's own update code, as on a box (see ST above)

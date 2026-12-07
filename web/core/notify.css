@@ -96,12 +96,12 @@ html:not([data-shell="desktop"])[data-tweaks~="wizard/mac-style-notifications"] 
 /* #dvWeb keeps its top row and Details list in one column. */
 html[data-tweaks~="wizard/mac-style-notifications"] .wz-notify > :is(#dvWeb).wz-nx-dock { flex-direction: column; align-items: stretch; }
 html[data-tweaks~="wizard/mac-style-notifications"] .wz-notify > :is(#dvWeb).wz-nx-dock .dv-wtop { display: flex; flex-flow: row wrap; align-items: center; gap: 8px 10px; min-width: 0; }
-/* The app tile: the banner's own mark, or a Wizard ↑ when it has none. */
+/* The app tile: the banner's own mark (#dvUpdate's ↻, #dvWeb's), or a Wizard ↑ when it has none. */
 html[data-tweaks~="wizard/mac-style-notifications"] .wz-notify > :is(#dvOsu, #dvWeb, #dvUpdate, .osu-pop).wz-nx-dock .dv-ui,
-html[data-tweaks~="wizard/mac-style-notifications"] .wz-notify > :is(#dvOsu, #dvUpdate, .osu-pop).wz-nx-dock::before,
+html[data-tweaks~="wizard/mac-style-notifications"] .wz-notify > :is(#dvOsu, .osu-pop).wz-nx-dock::before,
 html[data-tweaks~="wizard/mac-style-notifications"] .wz-notify > :is(#dvWeb).wz-nx-dock .dv-wtop:not(:has(.dv-ui))::before {
   flex: none; width: 32px; height: 32px; border-radius: 8px; display: grid; place-items: center; font-size: var(--wz-text-lg, 1rem); color: white; background: var(--wz-nx-tile); }
-html[data-tweaks~="wizard/mac-style-notifications"] .wz-notify > :is(#dvOsu, #dvUpdate, .osu-pop).wz-nx-dock::before,
+html[data-tweaks~="wizard/mac-style-notifications"] .wz-notify > :is(#dvOsu, .osu-pop).wz-nx-dock::before,
 html[data-tweaks~="wizard/mac-style-notifications"] .wz-notify > :is(#dvWeb).wz-nx-dock .dv-wtop:not(:has(.dv-ui))::before { content: "↑"; }
 html[data-tweaks~="wizard/mac-style-notifications"] .wz-notify > :is(#dvOsu).wz-nx-dock.osu-pill-busy::before { content: ""; }
 html[data-tweaks~="wizard/mac-style-notifications"] .wz-notify > :is(#dvOsu).wz-nx-dock .osu-ring { position: absolute; left: 21px; top: 21px; width: 14px; height: 14px; border-color: white; border-right-color: transparent; }
