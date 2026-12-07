@@ -4,7 +4,7 @@
 // Runs the real phone shell as the Android app does (WizardOS-DocScroll: the page itself scrolls and the bars are
 // pinned), with the shell served from QA_WEB_DIR/web and every /wizard/* read answered here (no box, no writes out).
 // Usage: [QA_WEB_DIR=<tree>] node qa/scripts/qa-thread-swipe-whole-page.cjs   (a tree of main before the fix fails the bar checks)
-// QA_DOC=0 runs a plain browser tab (no document scroll) for the same checks; QA_SHOTS=<dir> saves mid-swipe shots.
+// QA_KINDS=main,claude,host,container,restricted (the default) picks the threads. QA_DOC=0 runs a plain browser tab (no document scroll) for the same checks; QA_SHOTS=<dir> saves mid-swipe shots.
 const { chromium } = require('../../tools/qa-playwright.cjs');
 const fs = require('fs'), path = require('path');
 const WEB = path.resolve(process.env.QA_WEB_DIR || path.join(__dirname, '..', '..'), 'web');
@@ -18,13 +18,13 @@ const rows = (sid = 'qa_2522') => Array.from({ length: 40 }, (_, i) => ({ id: i 
 const sess = { id: 'qa_2522', agent: 'hermes', runtime: 'hermes', source: 'wizard-mobile', title: 'QA whole page swipe', status: 'completed', archived: false, hidden: false, message_count: 40,
   started_at: now - 5000, last_active: now - 60, wizard_last_user_at: now - 120, wizard_last_assistant_at: now - 60, wizard_activity_at: now - 60, wizard_run_id: '',
   latest_message: { role: 'assistant', content: 'Message 40.', timestamp: now - 60 }, last_user_message: { role: 'user', content: 'Message 39.', timestamp: now - 120 } };
-// A routed agent's thread (Claude) too: the gesture reads no agent field, and both must move as one page.
-const AGENTS = [
-  { id: 'hermes', label: 'Archimedes', harness: 'hermes', privacy: 'standard', is_default: true, status: 'running', appearance: { glyph: 'a', hue: 260 } },
-  { id: 'claude', label: 'Claude', harness: 'claude', privacy: 'standard', status: 'running', appearance: { glyph: 'c', hue: 20 } },
-];
-const routed = { ...sess, id: 'qa_2522c', agent: 'claude', runtime: 'direct', title: 'QA routed whole page swipe' };
-const KINDS = (process.env.QA_KINDS || 'main,routed').split(',');
+// Routed agents' threads too (agent parity: a Claude agent, a host profile, a container and a restricted agent): the
+// gesture reads no agent field, and every one must move as one page.
+const ROUTED = [['claude', 'Claude', 'claude'], ['host', 'Host ops', 'hermes'], ['container', 'Box', 'hermes'], ['restricted', 'Locked', 'hermes']];
+const AGENTS = [{ id: 'hermes', label: 'Archimedes', harness: 'hermes', privacy: 'standard', is_default: true, status: 'running', appearance: { glyph: 'a', hue: 260 } }]
+  .concat(ROUTED.map(([id, label, harness]) => ({ id, label, harness, privacy: 'standard', status: 'running', appearance: { glyph: id[0], hue: 20 } })));
+const routedSess = Object.fromEntries(ROUTED.map(([id, label]) => ['qa_2522_' + id, { ...sess, id: 'qa_2522_' + id, agent: id, runtime: 'direct', title: 'QA ' + label + ' whole page swipe' }]));
+const KINDS = (process.env.QA_KINDS || 'main,' + ROUTED.map(r => r[0]).join(',')).split(',');
 const TYPES = { '.js': 'application/javascript', '.mjs': 'application/javascript', '.css': 'text/css', '.html': 'text/html', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.md': 'text/markdown' };
 async function route(r) {
   const q = r.request(), u = new URL(q.url()), m = q.method();
@@ -42,12 +42,11 @@ async function route(r) {
   if (u.pathname === '/wizard/v1/agents') return json(200, { agents: AGENTS });
   if (u.pathname === '/wizard/hermes/api/sessions') {
     const agent = u.searchParams.get('agent') || '', first = (u.searchParams.get('offset') || '0') === '0';
-    if (agent === 'claude') return json(200, { data: first ? [routed] : [], has_more: false });
-    if (agent) return json(200, { data: [], has_more: false });
+    if (agent) return json(200, { data: first && routedSess['qa_2522_' + agent] ? [routedSess['qa_2522_' + agent]] : [], has_more: false });
     const p = ownerRead(u.pathname); p.data = first ? [sess].concat(p.data || []) : (p.data || []); return json(200, p);
   }
-  const mm = u.pathname.match(/^\/wizard\/hermes\/api\/sessions\/(qa_2522c?)(\/messages)?$/);
-  if (mm) { const d = rows(mm[1]); return json(200, mm[2] ? { object: 'list', data: d, pagination: { limit: 500, offset: 0, returned: d.length } } : { session: mm[1] === 'qa_2522' ? sess : routed }); }
+  const mm = u.pathname.match(/^\/wizard\/hermes\/api\/sessions\/(qa_2522(?:_[a-z]+)?)(\/messages)?$/);
+  if (mm && (mm[1] === 'qa_2522' || routedSess[mm[1]])) { const d = rows(mm[1]); return json(200, mm[2] ? { object: 'list', data: d, pagination: { limit: 500, offset: 0, returned: d.length } } : { session: mm[1] === 'qa_2522' ? sess : routedSess[mm[1]] }); }
   if (u.pathname === '/wizard/v1/bootstrap') return json(200, { bootstrap: 1, settings: {}, capabilities: {}, endpoints: {} });
   return json(200, ownerRead(u.pathname));
 }
@@ -73,7 +72,7 @@ const look = p => p.evaluate(() => {
   await p.waitForFunction(() => window.__wos?.live?.session?.('qa_2522'), null, { timeout: 90000 }).catch(() => {});
   await sleep(1500);
   for (const kind of KINDS) {
-    const sid = kind === 'routed' ? 'qa_2522c' : 'qa_2522', K = kind + ': ';
+    const sid = kind === 'main' ? 'qa_2522' : 'qa_2522_' + kind, K = kind + ': ';
     await p.waitForFunction(id => window.__wos?.live?.session?.(id), sid, { timeout: 30000 }).catch(() => {});
     await p.evaluate(id => window.__wos.openWizardThread(id), sid);
     await p.waitForFunction(() => [...document.querySelectorAll('[data-part="thread"]')].some(n => n.getClientRects().length && n.querySelectorAll('.ch-msgs .msg').length > 20), null, { timeout: 20000 }).catch(() => {});
@@ -84,7 +83,7 @@ const look = p => p.evaluate(() => {
     const rest = await look(p);
     console.log(K + 'at rest', JSON.stringify(rest));
     if (!rest || !rest.head || !rest.compose) { ok(false, K + 'the chat opened'); continue; }
-    ok(kind !== 'routed' || rest.agent, K + 'it is the routed agent\'s thread', rest.agent);
+    ok(kind === 'main' || rest.agent, K + 'it is the routed agent\'s thread', rest.agent);
     if (DOC && !rest.doc) { ok(false, K + 'the Android document-scrolled thread engaged'); continue; }
     // Hold a slow drag right from the middle of the screen, without letting go.
     const y = Math.round(rest.H / 2), x0 = 120;
