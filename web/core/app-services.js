@@ -380,9 +380,22 @@
    * themselves are drawn by the switch's tweak.css (data-slot). Off: the row stays as the app gave it. */
   const appFrame = () => { try { return (document.documentElement.dataset.tweaks || '').split(/\s+/).includes('wizard/app-frame'); } catch (_) { return false; } };
   const isSearch = x => x.kind === 'button' && (x.icon === 'search' || x.id === 'search');
-  // In the frame Search is Agents' own magnifier (core/chats-sent.js TB_FIND_SVG: a circle r 7 at 11,11 and a short
-  // handle), so its ink does not change size when switching between Agents and an app.
-  const FRAME_ICONS = { search: 'M4 11a7 7 0 1 0 14 0a7 7 0 1 0-14 0M20 20l-3.5-3.5' };
+  /* The frame's icons are one set drawn to one ink box: Agents' header glyphs (core/chats-sent.js TB_FIND_SVG, TB_FILT_SVG,
+   * TB_MORE_SVG) fill 4..20 of the 24 grid, about 15 px of ink at 20 px with a 1.5 px line, so every glyph the frame can
+   * draw fills that same box with that same line, whichever app gave it and whichever place it sits in: Search is Agents'
+   * magnifier, More Agents' three dots (pulled into the box), New message a lone pencil with the magnifier's ink (the boxed pencil drew 17.5 px
+   * with twice the ink), and a glyph drawn bigger on the 24 grid is scaled into the box (`k`) with its line kept. A glyph
+   * not listed here (prev, next, qr) already fits the box. tests/app-frame.test.mjs measures every one. */
+  const FRAME_ICONS = { search: { d: 'M4 11a7 7 0 1 0 14 0a7 7 0 1 0-14 0M20 20l-3.5-3.5' },
+    more: { d: 'M4 12a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0M10.5 12a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0M17 12a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0' },
+    compose: { d: 'M4 20l1-4.5L15.7 4.8a2.1 2.1 0 0 1 3 0l.5.5a2.1 2.1 0 0 1 0 3L8.5 19zM13.8 6.7l3.5 3.5' },
+    settings: { d: TOOL_ICONS.settings, k: 0.72 } };
+  const FRAME_LINE = 1.8; // in 24-grid units at 20 px: Agents' 1.5 px line
+  function frameGlyph(name) {
+    const g = FRAME_ICONS[name] || { d: TOOL_ICONS[name] };
+    const fit = g.k ? ` transform="translate(12 12) scale(${g.k}) translate(-12 -12)" stroke-width="${+(FRAME_LINE / g.k).toFixed(2)}"` : '';
+    return `<svg viewBox="0 0 24 24" aria-hidden="true"><path${fit} d="${g.d}"/></svg>`;
+  }
   function frameSlots(tools) {
     // A place holds one icon: a lone action with no icon (a word, a picker) goes under More too.
     const search = tools.find(isSearch) || null, rest = tools.filter(x => x !== search);
@@ -432,7 +445,7 @@
       } else {
         el = document.createElement(x.kind === 'link' ? 'a' : 'button'); el.className = 'wtool';
         if (x.kind === 'link') { el.href = x.href; el.target = '_blank'; el.rel = 'noopener'; } else el.type = 'button';
-        if (x.icon) { el.classList.add('wtool-ic'); el.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${(slots && FRAME_ICONS[x.icon]) || TOOL_ICONS[x.icon]}"/></svg>`; }
+        if (x.icon) { el.classList.add('wtool-ic'); el.innerHTML = slots ? frameGlyph(x.icon) : `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${TOOL_ICONS[x.icon]}"/></svg>`; }
         else el.textContent = x.text || x.label;
         if (x.dot) el.classList.add('wtool-dot');
         if (x.disabled) { if (x.kind === 'link') el.setAttribute('aria-disabled', 'true'); else el.disabled = true; }
@@ -447,7 +460,7 @@
     }
     if (slots?.more.length) {
       const m = document.createElement('button'); m.type = 'button'; m.className = 'wtool wtool-ic wtool-more';
-      m.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${TOOL_ICONS.more}"/></svg>`;
+      m.innerHTML = frameGlyph('more');
       if (slots.more.some(x => x.dot)) m.classList.add('wtool-dot');
       m.dataset.tool = '__more'; m.dataset.wact = 'tool'; m.dataset.slot = 'action'; m.setAttribute('aria-label', 'More'); m.title = 'More'; m.setAttribute('aria-haspopup', 'menu');
       box.append(m);
@@ -536,14 +549,9 @@
     placeTabs(dock);
     return true;
   }
-  // The same rectangle as Agents' Inbox · Sent bar: its right edge where Agents' list put it (WizCore.pillBar.place,
-  // --ch-pbar-right on its dock), else worked out the same way (centred between the left edge and the + spot).
-  function placeTabs(dock) {
-    const bar = dock?.firstChild; if (!bar || !dock.isConnected) return;
-    let right = document.querySelector('.ch-list.ch-pills > .ch-pdock')?.style.getPropertyValue('--ch-pbar-right') || '';
-    if (!right) { const dw = dock.offsetWidth, bw = bar.getBoundingClientRect().width, end = 70; if (dw && bw) right = Math.max(Math.round(end + 8), Math.round((dw + end - bw) / 2)) + 'px'; }
-    if (right && dock.style.getPropertyValue('--ch-pbar-right') !== right) dock.style.setProperty('--ch-pbar-right', right);
-  }
+  // The same rectangle as Agents' Inbox · Sent bar: one placement shared with it (core/chats-sent.js pillBar.placeLike),
+  // which also places it again whenever the bar or its words change size.
+  const placeTabs = dock => window.WizCore?.pillBar?.placeLike?.(dock);
   addEventListener('resize', () => { for (const d of document.querySelectorAll('.win > .wapp-tabs')) placeTabs(d); });
   function tabTap(st, id) {
     if (!st.tabs?.some(t => t.id === id)) return false;

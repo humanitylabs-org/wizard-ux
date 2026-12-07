@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
 import { withServicesParts } from './fixtures/app-services-parts.mjs';
+import { ink } from './fixtures/svg-ink.mjs';
 const source = withServicesParts(readFileSync(new URL('../web/core/app-services.js', import.meta.url), 'utf8'));
 class El {
   constructor(tag) { this.tagName = tag.toUpperCase(); this.children = []; this.dataset = {}; this.attrs = {}; this.listeners = {}; this.hidden = false; this.textContent = ''; this.className = ''; this.style = { p: {}, getPropertyValue: k => this.style.p[k] || '', setProperty: (k, v) => { this.style.p[k] = v; } };
@@ -93,4 +94,33 @@ test('tabs stay the app\'s own with the switch off or on the desktop', () => {
   for (const opts of [{ on: false }, { shell: 'desktop' }]) {
     const f = fixture(opts); assert.equal(f.service.tabs.set(TABS), false); assert.equal(f.win.children.some(c => c.className === 'ch-pdock wapp-tabs'), false);
   }
+});
+// Every glyph the frame can draw is one set: the same ink box as Agents' own header glyphs (its magnifier, filter and
+// More fill 4..20 of the 24 grid: about 15 px of ink at 20 px) and the same 1.5 px line, so the icon beside Search, or
+// the one that replaces it when the app changes, never looks bigger, smaller or bolder (tester receipts on issue 2544:
+// Search 17 vs 15 px, then the boxed New message 17.5 px with twice the magnifier's ink).
+const AGENTS = { search: 'M4 11a7 7 0 1 0 14 0a7 7 0 1 0-14 0M20 20l-3.5-3.5', filter: 'M4 6h16M7 12h10M10 18h4' };
+const px = u => u * 20 / 24; // the frame draws every glyph at 20 px (tweak.css)
+function drawn(html) {
+  const d = /<path[^>]* d="([^"]+)"/.exec(html)[1], k = Number(/scale\(([\d.]+)\)/.exec(html)?.[1] || 1), sw = Number(/stroke-width="([\d.]+)"/.exec(html)?.[1] || 1.8);
+  return { ...ink(d, { k, line: sw * k }), line: sw * k };
+}
+test('switch on: every glyph the frame draws has Agents\' ink box and line, and New message has the magnifier\'s ink', () => {
+  const ref = ink(AGENTS.search), refSize = px(Math.max(ref.w, ref.h));
+  assert.ok(Math.abs(refSize - px(ink(AGENTS.filter).w)) < 0.01); // Agents' own pair: the box the frame matches
+  const glyphs = {};
+  for (const icon of ['search', 'compose', 'settings', 'qr', 'more', 'prev', 'next']) {
+    const f = fixture(), tools = icon === 'search' ? [SEARCH] : [SEARCH, { id: 'x', kind: 'button', icon, label: icon }];
+    f.service.titlebar.set(tools);
+    glyphs[icon] = drawn(box(f).children.find(c => c.dataset.slot === (icon === 'search' ? 'search' : 'action'))._html);
+  }
+  const g = fixture(); g.service.titlebar.set([SEARCH, NEW, { id: 'q', kind: 'button', icon: 'qr', label: 'QR' }]); // More's own button
+  glyphs.moreButton = drawn(box(g).children.find(c => c.dataset.tool === '__more')._html);
+  for (const [name, x] of Object.entries(glyphs)) {
+    assert.ok(Math.abs(x.line - 1.8) < 0.02, `${name}: a ${x.line} line, not Agents' 1.8`);
+    const size = px(Math.max(x.w, x.h));
+    if (name === 'prev' || name === 'next') assert.ok(size <= refSize + 0.01, `${name}: ${size.toFixed(1)} px`); // a chevron is narrow by nature, never bigger
+    else assert.ok(Math.abs(size - refSize) <= 0.6, `${name}: ${size.toFixed(1)} px of ink beside Agents' ${refSize.toFixed(1)} px`);
+  }
+  assert.ok(Math.abs(glyphs.compose.length / ref.length - 1) < 0.15, `New message draws ${(glyphs.compose.length / ref.length).toFixed(2)}x the magnifier's line`);
 });

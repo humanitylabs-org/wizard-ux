@@ -22,25 +22,40 @@ window.WizCore.pillBar = window.WizCore.pillBar || (() => {
    * gaps differ by at most 1 px). Too wide to centre: today's place, 8 px left of the +. Measured from layout offsets (a
    * pressed +'s scale doesn't count), after each paint and whenever the +, the bar or the list changes size; written only
    * when it changes. */
-  let ro = null;
-  const seen = new WeakSet();
-  function place(el) {
-    const list = el?.matches?.('.ch-list') ? el : el?.querySelector?.('.ch-list.ch-pills');
-    const dock = list?.querySelector?.(':scope > .ch-pdock'), bar = dock?.querySelector?.(':scope > .ch-pbar'), fab = list?.querySelector?.(':scope > .ch-fab');
-    if (!dock || !bar || document.documentElement.dataset.shell === 'desktop') return null;
-    const st = dock.style, was = st.getPropertyValue('--ch-pbar-right');
-    if (!fab || !fab.offsetWidth || !dock.offsetWidth || fab.offsetParent !== dock.offsetParent) { if (was) st.removeProperty('--ch-pbar-right'); return null; }
-    const dw = dock.offsetWidth, end = dock.offsetLeft + dw - fab.offsetLeft, bw = bar.getBoundingClientRect().width || bar.offsetWidth;
+  let ro = null, lastEnd = null;
+  const seen = new WeakSet(), owners = new WeakMap();
+  // The one placement both bars use: `end` is the + spot's distance from the dock's right edge. Re-placed whenever a
+  // watched node changes size (`again` says how).
+  function fit(dock, bar, end, watch, again) {
+    const st = dock.style, dw = dock.offsetWidth, bw = bar.getBoundingClientRect().width || bar.offsetWidth;
+    if (!dw) return null;
     const right = Math.max(Math.round(end + 8), Math.round((dw + end - bw) / 2));
-    if (was !== right + 'px') st.setProperty('--ch-pbar-right', right + 'px');
-    for (const n of [fab, bar, list]) if (!seen.has(n) && typeof ResizeObserver === 'function') {
-      seen.add(n);
-      ro = ro || new ResizeObserver(es => { new Set(es.map(e => e.target.closest?.('.ch-list'))).forEach(l => { if (l?.isConnected) place(l); }); });
+    if (st.getPropertyValue('--ch-pbar-right') !== right + 'px') st.setProperty('--ch-pbar-right', right + 'px');
+    for (const n of watch) if (!seen.has(n) && typeof ResizeObserver === 'function') {
+      seen.add(n); owners.set(n, again);
+      ro = ro || new ResizeObserver(es => { new Set(es.map(e => owners.get(e.target))).forEach(f => f?.()); });
       ro.observe(n);
     }
     return right;
   }
-  return Object.freeze({ html, place });
+  function place(el) {
+    const list = el?.matches?.('.ch-list') ? el : el?.querySelector?.('.ch-list.ch-pills');
+    const dock = list?.querySelector?.(':scope > .ch-pdock'), bar = dock?.querySelector?.(':scope > .ch-pbar'), fab = list?.querySelector?.(':scope > .ch-fab');
+    if (!dock || !bar || document.documentElement.dataset.shell === 'desktop') return null;
+    if (!fab || !fab.offsetWidth || !dock.offsetWidth || fab.offsetParent !== dock.offsetParent) { if (dock.style.getPropertyValue('--ch-pbar-right')) dock.style.removeProperty('--ch-pbar-right'); return null; }
+    lastEnd = dock.offsetLeft + dock.offsetWidth - fab.offsetLeft;
+    return fit(dock, bar, lastEnd, [fab, bar, list], () => { if (list.isConnected) place(list); });
+  }
+  /* Another window's bar in the same rectangle (an app's own tabs in the one app frame, wizard-ux issue 2544): placed
+   * against the + spot Agents' list measured last, else where the phone's + sits (16 px in, 52 px wide:
+   * core/desktop-chats.css), and placed again whenever it or its words change size. */
+  const PHONE_FAB_END = 16 + 52;
+  function placeLike(dock) {
+    const bar = dock?.querySelector?.(':scope > .ch-pbar');
+    if (!bar || !dock.isConnected || document.documentElement.dataset.shell === 'desktop') return null;
+    return fit(dock, bar, lastEnd ?? PHONE_FAB_END, [dock, bar], () => { if (dock.isConnected) placeLike(dock); });
+  }
+  return Object.freeze({ html, place, placeLike });
 })();
 /* One top row that fits one line (wizard-ux issue 2163, switch wizard/phone-chat-bar, off by default; the phone only).
  * Miguel's overflow rule, in this order, at any width, never a second row and never a sideways scroll:

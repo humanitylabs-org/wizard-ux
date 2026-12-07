@@ -13,14 +13,15 @@ class El {
     this.classList = { s: new Set(), add: (...c) => c.forEach(x => this.classList.s.add(x)), remove: (...c) => c.forEach(x => this.classList.s.delete(x)), contains: c => this.classList.s.has(c) }; }
   append(...k) { for (const c of k) { c.parentNode = this; this.children.push(c); } }
   insertBefore(c, ref) { c.parentNode = this; const i = ref ? this.children.indexOf(ref) : -1; if (i < 0) this.children.push(c); else this.children.splice(i, 0, c); }
-  replaceChildren() { this.children = []; } remove() { const p = this.parentNode; if (p) p.children.splice(p.children.indexOf(this), 1); }
+  get firstChild() { return this.children[0] || null; } insertAdjacentHTML() {}
+  replaceChildren(...k) { this.children = []; this.append(...k); } remove() { const p = this.parentNode; if (p) p.children.splice(p.children.indexOf(this), 1); }
   setAttribute(k, v) { this.attrs[k] = v; } addEventListener(e, f) { (this.listeners[e] ||= []).push(f); }
   querySelector(sel) { if (sel === ':scope > .wtools') return this.children.find(c => c.className === 'wtools') || null; if (sel === ':scope > .wbar') return this.children.find(c => c.className === 'wbar') || null; return null; }
   matches() { return false; } closest() { return null; } set innerHTML(v) { this._html = v; }
 }
 
 // A sandboxed app frame: its window can be addressed but never read (opaque origin).
-function fixture({ id = 'morning-report', src, ready = true, boundary = true, win: extra = {}, front = () => true, catalog, attach: att = {}, app: appOver = {} } = {}) {
+function fixture({ id = 'morning-report', src, ready = true, boundary = true, win: extra = {}, front = () => true, catalog, attach: att = {}, app: appOver = {}, root } = {}) {
   const location = new URL('https://wizard.example/wizard-os-home/'), counts = {}, taps = [], legacy = [];
   const win = new El('article'), bar = new El('header'); bar.className = 'wbar'; win.append(bar);
   const child = { get location() { throw new Error('SecurityError'); }, get document() { throw new Error('SecurityError'); }, postMessage: m => legacy.push(m) };
@@ -47,9 +48,9 @@ function fixture({ id = 'morning-report', src, ready = true, boundary = true, wi
   if (extra.WizCore) window.WizCore = { ...extra.WizCore, apps: () => ({ APPS: [app] }) };
   const globalOn = {};
   vm.runInNewContext(source, { window, location, URL, MutationObserver, Blob, Headers, AbortController, addEventListener: (t, fn) => { (globalOn[t] ||= []).push(fn); }, removeEventListener: (t, fn) => { globalOn[t] = (globalOn[t] || []).filter(x => x !== fn); }, setInterval() {}, setTimeout, clearTimeout,
-    document: { hidden: false, readyState: 'loading', addEventListener() {}, createElement: t => new El(t) }, CustomEvent: class {}, navigator: {}, JSON });
+    document: { hidden: false, readyState: 'loading', addEventListener() {}, createElement: t => new El(t), ...(root ? { documentElement: root, querySelectorAll: () => [] } : {}) }, CustomEvent: class {}, navigator: {}, JSON });
   const detach = window.WizAppServices.attach(frame, { appId: id, path: app.url, isVisible: front, ...att });
-  return { B, frame, bar, notices, emit: (t, detail) => { for (const fn of globalOn[t] || []) fn({ detail }); }, fire: t => { for (const fn of on[t] || []) fn({}); }, counts, taps, legacy, detach, shared, heard, sheets, services: window.WizAppServices, call: (m, a) => B.served(frame, m, a), reset: () => { for (const fn of B.resets) fn(frame); },
+  return { B, frame, bar, win, notices, emit: (t, detail) => { for (const fn of globalOn[t] || []) fn({ detail }); }, fire: t => { for (const fn of on[t] || []) fn({}); }, counts, taps, legacy, detach, shared, heard, sheets, services: window.WizAppServices, call: (m, a) => B.served(frame, m, a), reset: () => { for (const fn of B.resets) fn(frame); },
     load: () => { for (const fn of loads) fn({}); }, setSrc: () => { for (const o of [...observers]) o.fn([]); } };
 }
 const box = f => f.bar.children.find(c => c.className === 'wtools');
@@ -1073,4 +1074,18 @@ test('media.view: stand-in bytes never use up the pictures\' own blob quota (Cod
     assert.equal(got.items.length, 100, 'every picture opens');
     assert.equal(got.items[got.i].name, 'own 49', 'the tapped picture stays the one shown');
   } finally { URL.createObjectURL = create; }
+});
+
+// One app frame (wizard-ux issue 2544, switch wizard/app-frame): a sandboxed app hands its tabs to Wizard over the
+// boundary channel, and a tap on one goes back over that channel only, as the reserved tool `--tab` with the tab's id.
+test('switch on: a sandboxed app\'s tabs go to Wizard\'s tab bar and a tap goes back over the boundary as --tab', () => {
+  const f = fixture({ root: { dataset: { shell: 'phone', tweaks: 'wizard/app-frame' } } });
+  assert.equal(f.call('tabs.set', { tabs: [{ id: 'all', label: 'All', on: true }, { id: 'unread', label: 'Unread', count: 2 }] }), true);
+  const dock = f.win.children.find(c => c.className === 'ch-pdock wapp-tabs'), pills = dock.firstChild.children;
+  assert.deepEqual(pills.map(p => p.dataset.tab), ['all', 'unread']);
+  for (const fn of dock.firstChild.listeners.click) fn({ stopPropagation() {}, target: { closest: () => pills[1] } });
+  assert.deepEqual(f.taps.map(t => [t.f === f.frame, t.tid, t.value]), [[true, '--tab', 'unread']]);
+  assert.equal(f.legacy.length, 0, 'nothing is posted to an opaque window with the shell origin');
+  const off = fixture({ root: { dataset: { shell: 'phone', tweaks: '' } } }); // switch off: the app keeps its own tabs
+  assert.equal(off.call('tabs.set', { tabs: [{ id: 'all', label: 'All' }] }), false);
 });

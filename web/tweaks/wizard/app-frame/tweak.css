@@ -12,9 +12,7 @@ html[data-tweaks~="wizard/app-frame"] {
 }
 /* 1. Phone: an app window and an app on its own home-screen icon. */
 html[data-tweaks~="wizard/app-frame"]:root:not([data-shell="desktop"]) .device:not(.immersive) .win.app-frame > .wbar:not(#_),
-html[data-tweaks~="wizard/app-frame"]:root:not([data-shell="desktop"]) .device:not(.immersive) .win.app-frame:has(iframe[data-app-head]) > .wbar:not(#_),
-html[data-tweaks~="wizard/app-frame"]:root[data-app-session] #singleApp > .wbar.wapp-head:not(#_),
-html[data-tweaks~="wizard/app-frame"]:root[data-app-session] #singleApp:has(> iframe[data-app-head]) > .wbar.wapp-head:not(#_) {
+html[data-tweaks~="wizard/app-frame"]:root[data-app-session] #singleApp > .wbar.wapp-head:not(#_) {
   position: relative; display: flex; align-items: center; gap: 0; box-sizing: border-box;
   height: var(--wos-frame-h); min-height: var(--wos-frame-h); flex: 0 0 var(--wos-frame-h);
   padding: 6px calc(var(--wos-frame-end) + 2 * var(--wos-frame-slot) + var(--wos-frame-gap) + 8px) 2px 16px;
@@ -48,7 +46,7 @@ html[data-tweaks~="wizard/app-frame"]:root:not([data-shell="desktop"]) :is(.win.
 html[data-tweaks~="wizard/app-frame"]:root:not([data-shell="desktop"]) :is(.win.app-frame, #singleApp) > .wbar:has(> .wtools.has-action) > .wapp-chats:not(#_) { display: none; }
 html[data-tweaks~="wizard/app-frame"]:root:not([data-shell="desktop"]) :is(.win.app-frame, #singleApp) > .wbar .wtool:active:not(#_),
 html[data-tweaks~="wizard/app-frame"]:root:not([data-shell="desktop"]) :is(.win.app-frame, #singleApp) > .wbar > .wapp-chats:active:not(#_) { background: color-mix(in srgb, var(--wz-text, var(--ink)) 11%, transparent); color: var(--wz-text, var(--ink)); }
-/* the app starts under the 56 px header on its own home-screen icon (also when it asked for its own header) */
+/* the app starts under the 56 px header on its own home-screen icon (an app's own header is refused while this is on) */
 html[data-tweaks~="wizard/app-frame"]:root[data-app-session] #singleApp:has(> .wapp-head) > iframe:not(#_) {
   inset: calc(var(--single-cut, 0px) + var(--wos-frame-h)) 0 0; height: calc(100% - var(--single-cut, 0px) - var(--wos-frame-h));
 }
