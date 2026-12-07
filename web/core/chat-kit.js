@@ -1270,7 +1270,7 @@
       }
       if (g.held) return;
       if (V.s > 1.02 || g.pan) { V.x = g.pan ? g.x0 : g.x0 + dx; V.y = g.y0 + dy; clampPan(); paint(); }
-      else { V.g.dx = dx; V.g.dy = dy; const img = stage.querySelector('img'); if (img) { img.style.transition = 'none'; img.style.transform = Math.abs(dx) > Math.abs(dy) ? `translate(${dx}px, ${V.y}px)` : `translateY(${V.y + Math.max(0, dy)}px)`; el.style.setProperty('--fade', String(Math.max(.35, 1 - Math.max(0, dy) / 400))); } }
+      else { V.g.dx = dx; V.g.dy = dy; const img = stage.querySelector('img'); if (img) { img.style.transition = 'none'; img.style.transform = Math.abs(dx) > Math.abs(dy) ? `translate(${atEnd(dx < 0 ? 1 : -1) ? dx / 3 : dx}px, ${V.y}px)` : `translateY(${V.y + Math.max(0, dy)}px)`; el.style.setProperty('--fade', String(Math.max(.35, 1 - Math.max(0, dy) / 400))); } }
     });
     const up = e => {
       if (e.button !== 0 || !V.ptr.has(e.pointerId)) return;
@@ -1296,7 +1296,7 @@
       if (!g.moved && !g.ink && !g.multi && !g.pan && !V.ptr.size && e.button === 0 && e.isPrimary !== false && V.s <= 1.02 && elapsed >= 0 && elapsed < 300 && Math.abs(e.clientX - g.sx) + Math.abs(e.clientY - g.sy) <= 8 && V.items[V.i]?.kind === 'image' && !photoContains(e.clientX, e.clientY)) return viewer.close();
       if (g.pan || V.s > 1.02 || g.multi) { if (V.long) fling(g.vy); paint(); return; }
       const dx = g.dx || 0, dy = g.dy || 0;
-      if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) && V.items.length > 1) { go(dx < 0 ? 1 : -1); eatGestureClick(e); return; }
+      if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) && V.items.length > 1) { eatGestureClick(e); if (atEnd(dx < 0 ? 1 : -1)) paint(); else go(dx < 0 ? 1 : -1); return; } // at the first/last item it springs back
       if (dy > 110 && dy > Math.abs(dx)) { viewer.close(); return; }
       paint();
     };
@@ -1500,7 +1500,9 @@
     z.querySelector('[data-mv="zfit"]').textContent = Math.round(V.s * 100) + '%';
     z.querySelector('[data-mv="zout"]').disabled = V.s <= 1.02; z.querySelector('[data-mv="zin"]').disabled = V.s >= maxZoom() - .01;
   }
-  function go(d) { if (V.items.length < 2) return; V.i = (V.i + d + V.items.length) % V.items.length; show(); }
+  // The set has ends (ux#2548): past the last item (or before the first) there is nothing, it never wraps around.
+  const atEnd = d => d > 0 ? V.i >= V.items.length - 1 : V.i <= 0;
+  function go(d) { if (V.items.length < 2 || atEnd(d)) return; V.i += d; show(); }
   const sizeLabel = b => b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : b >= 1024 ? Math.round(b / 1024) + ' KB' : b ? b + ' B' : '';
   function show() {
     const el = build(), it = V.items[V.i]; if (!it) return;
@@ -1515,6 +1517,7 @@
     el.querySelector('.mv-ti b').textContent = it.name || (it.kind === 'image' ? 'Photo' : 'File');
     el.querySelector('.mv-ti small').textContent = V.items.length > 1 ? `${V.i + 1} of ${V.items.length}` : sizeLabel(it.bytes);
     el.querySelector('[data-mv="prev"]').hidden = el.querySelector('[data-mv="next"]').hidden = V.items.length < 2;
+    el.querySelector('[data-mv="prev"]').disabled = atEnd(-1); el.querySelector('[data-mv="next"]').disabled = atEnd(1);
     el.querySelector('[data-mv="copy"]').hidden = true;
     zoomBar();
     if (it.kind === 'image') picture(stage, it);
@@ -1579,7 +1582,7 @@
   }
   function ahead() {
     if (V.items.length < 2 || typeof Image !== 'function') return;
-    V.ahead = [-1, 1].map(d => V.items[(V.i + d + V.items.length) % V.items.length]).filter(x => x?.kind === 'image' && x !== V.items[V.i]).map(x => {
+    V.ahead = [-1, 1].map(d => V.items[V.i + d]).filter(x => x?.kind === 'image' && x !== V.items[V.i]).map(x => {
       const im = new Image(); im.src = x.url; return im;
     });
   }
