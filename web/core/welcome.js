@@ -679,10 +679,25 @@
     if (el || acted || h.busy?.() || !offerDue()) { log('deeplink:no-offer'); return; }
     log('deeplink:offer'); open('private');
   }
+  /* One onboarding on two devices (try-wizard issue 342): a Wizard on a Mac is set up by the Mac's own setup, whose
+   * state lives on the Wizard. While it runs, that setup page is also on this Wizard's private address under
+   * /wizard-setup/, so a phone (or another browser) paired mid-setup opens it there, at the step the Mac is on, and
+   * either device can finish it: never a second onboarding of its own here. Anything else at that path (every other
+   * Wizard) is no answer and the Welcome below runs as before. The Mac's own window never asks (it shows that page). */
+  const MAC_SETUP = '/wizard-setup/', MAC_SETUP_KIND = 'wizard-mac-setup/1';
+  async function macSetupRunning() {
+    if (macWindow()) return false;
+    try {
+      const r = await fetch(MAC_SETUP + 'api/state', { credentials: 'same-origin', cache: 'no-store', signal: tsig(3000) });
+      const j = r.ok ? await r.json() : null;
+      return !!j && j.setup === MAC_SETUP_KIND && j.done === false;
+    } catch (e) { return false; }
+  }
   function boot(h) {
     if (booted || !h) return; booted = true; H = h;
     try { addEventListener('pointerdown', act, true); addEventListener('keydown', act, true); } catch (e) {}
     setTimeout(async () => {
+      if (typeof macSetupRunning === 'function' && await macSetupRunning()) { log('boot:mac-setup'); try { location.replace(MAC_SETUP); } catch (e) {} return; }
       if (seenPending()) markSeen();
       if (h.deeplinked?.()) { log('deeplink'); if (typeof deepOffer === 'function') deepOffer(h); return; }
       let [ok, setup] = await Promise.all([aiReady(), setupState(), Promise.race([Promise.resolve(window.WizCore?.appsLoaded?.()).catch(() => {}), new Promise(r => setTimeout(r, 5000))]),
