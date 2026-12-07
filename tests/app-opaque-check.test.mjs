@@ -27,11 +27,13 @@ test('pop-ups are found by name, role and sticky/fixed paint; scrims, controls a
     rule('.toolbar', 'position: sticky; top: 0px;'),                     // sticky but paints nothing
     rule('.sheet-scrim', 'position: fixed; background: rgba(0, 0, 0, 0.5);'),
     rule('.wb-sheet', 'position: fixed; inset: 0px; background: rgba(0, 0, 0, 0.6);'),   // full-window layer
+    rule('.wb-sheet', 'align-items: center;'),                           // ...in a later rule that paints nothing
     rule('.row-menu', 'background: none;'),                              // a button in the markup
     rule('.tg-toast.ok', 'background: var(--tg-primary);'),              // colour set by the app's script
     rule('#app .day', 'background: var(--panel);'), rule('.day', 'position: sticky; background: var(--panel);'), rule(':root', '--panel: #000;'),
+    rule('.undo-bar', 'position: fixed; bottom: 0px;'), rule('.undo-bar', 'background: var(--wz-overlay);'),   // split over two rules
   ], new Set(['row-menu']));
-  assert.deepEqual(found.map(c => c.selector).sort(), ['#app .day', '.day', '.pick-sheet', '.topbar', '[role="menu"]']);
+  assert.deepEqual(found.map(c => c.selector).sort(), ['#app .day', '.day', '.pick-sheet', '.topbar', '.undo-bar', '[role="menu"]']);
   assert.equal(found.find(c => c.selector === '#app .day').declared, true, 'the context variant of a sticky element is checked too');
   assert.match(check.markup(found.find(c => c.selector === '#app .day').chain, 0), /^<div id="app" data-wz-probe-wrap><section class="day" data-wz-probe="0">/);
 });
@@ -45,6 +47,10 @@ test('app pages are the .html files that link a stylesheet the repo holds, outsi
   writeFileSync(path.join(dir, 'web/inner.html'), '<link rel="stylesheet" href="/static/app.css">');
   writeFileSync(path.join(dir, 'tests/page.html'), '<link rel="stylesheet" href="../web/wizard-ui.css">');
   writeFileSync(path.join(dir, 'web/empty.html'), '<p>no styles</p>');
+  mkdirSync(path.join(dir, 'pages'));
+  for (let i = 0; i < 25; i++) writeFileSync(path.join(dir, `pages/p${String(i).padStart(2, '0')}.html`), '<link rel="stylesheet" href="/static/app.css">');
+  assert.equal(check.appPages(dir).filter(p => p.file.startsWith('pages/')).length, 25, 'every page is checked, not the first 20');
+  for (let i = 0; i < 25; i++) writeFileSync(path.join(dir, `pages/p${String(i).padStart(2, '0')}.html`), '');
   assert.deepEqual(check.appPages(dir), [
     { file: 'web/index.html', sheets: [{ url: '/app/web/wizard-ui.css', local: true }, { url: '/wizard-os-home/kit/wizard-tokens.css', local: false }] },
     { file: 'web/inner.html', sheets: [{ url: '/app/static/app.css', local: true }] },

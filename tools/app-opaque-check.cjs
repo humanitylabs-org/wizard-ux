@@ -78,16 +78,27 @@ function candidates(rules, controls = null) {
   const defined = new Set(rules.flatMap(r => [...r.style.matchAll(/(?:^|;)\s*(--[\w-]+)\s*:/g)].map(m => m[1])));
   const runtime = style => [...style.matchAll(/(?:^|;)\s*(?:background|background-color|background-image)\s*:([^;]*)/g)]
     .some(m => [...m[1].matchAll(/var\(\s*(--[\w-]+)\s*\)/g)].some(v => !defined.has(v[1]) && !v[1].startsWith('--wz-')));
+  const selectors = r => r.selector.split(/,(?![^()]*\))/);
+  const floatsIn = style => /(^|;)\s*position\s*:\s*(sticky|fixed)/.test(style);
+  // An element made sticky or fixed by one rule and painted by another (`.topbar { position: sticky }` then
+  // `.topbar { background: … }`) floats in both: positioning is gathered per element first.
+  // A layer that covers the whole window (inset: 0) is a scrim or a viewer; the card inside it is the panel.
+  const covers = style => /(^|;)\s*inset\s*:\s*0(px)?\s*(;|$)/.test(style) && /(^|;)\s*position\s*:\s*(fixed|absolute)/.test(style);
+  const floating = new Set(), covering = new Set(), lastOf = sel => { const chain = parseSelector(sel); return chain && JSON.stringify(chain[chain.length - 1]); };
+  for (const r of rules) for (const sel of selectors(r)) {
+    const key = lastOf(sel); if (!key) continue;
+    if (floatsIn(r.style)) floating.add(key);
+    if (covers(r.style)) covering.add(key);
+  }
   for (const pass of [1, 2]) for (const r of rules) {
     const paints = /(^|;)\s*(background|background-color|background-image|backdrop-filter|-webkit-backdrop-filter)\s*:/.test(r.style);
     if (paints && runtime(r.style)) continue;
-    const floats = /(^|;)\s*position\s*:\s*(sticky|fixed)/.test(r.style);
-    for (const sel of r.selector.split(/,(?![^()]*\))/)) {
+    for (const sel of selectors(r)) {
       const chain = parseSelector(sel); if (!chain) continue;
       const last = chain[chain.length - 1];
+      const floats = floatsIn(r.style) || (paints && floating.has(JSON.stringify(last)));
       if (!(isPanel(last) ? paints || floats : paints && floats) && !(paints && pass === 2 && lasts.has(JSON.stringify(last)))) continue;
-      // A layer that covers the whole window (inset: 0) is a scrim or a viewer; the card inside it is the panel.
-      if (/(^|;)\s*inset\s*:\s*0(px)?\s*(;|$)/.test(r.style) && /(^|;)\s*position\s*:\s*(fixed|absolute)/.test(r.style)) continue;
+      if (covering.has(JSON.stringify(last))) continue;
       if (controls && last.classes.some(n => controls.has(n)) && !last.attrs.some(([k]) => k === 'role')) continue;
       if ([...last.classes, last.id].some(n => n && NOT_PANEL.test(n))) continue;
       const key = JSON.stringify(chain);
@@ -139,7 +150,7 @@ function linkHrefs(html) {
 }
 function appPages(root) {
   const pages = [], walk = (dir, depth) => {
-    if (depth > 6 || pages.length >= 20) return;
+    if (depth > 6) return;   // every page is checked: a pop-up on a page left out would pass unseen
     for (const e of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
       if (e.name.startsWith('.') && e.name !== '.') continue;
       const p = path.join(dir, e.name);
