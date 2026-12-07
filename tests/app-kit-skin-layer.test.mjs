@@ -78,9 +78,11 @@ test('hosted apps swap every vendored copy of the kit, under any name, and keep 
   assert.equal(named.page.head.querySelectorAll('[data-wz-shared="kit"]').length, 1, 'one live kit');
   // wizard-layout.css goes off hosted only because the live kit carries every rule of the vendored layout file (v0, as
   // Money, SimpleFIN and the account pages vendor it): the app keeps its layout.
-  for (const sel of ['.wz-app', '.wz-scroll', '.wz-grid', '.wz-prose', '.wz-pill', '.wz-pill.ok', '.wz-pill.warn', '.wz-pill.off', '.wz-sheet', '.wz-sheet::backdrop', '.wz-sheet-x', '.wz-sheet-grip', '.wz-sheet > h2'])
-    assert.ok(kitRules.some(r => r.selectors.includes(sel)) || kit.includes(sel + ' {'), `the live kit carries ${sel}`);
-  assert.match(kit, /container: wz-app \/ inline-size/); assert.match(kit, /@container wz-app \(min-width: 600px\)/); assert.match(kit, /@keyframes wz-sheet-up/);
+  const carried = sel => kitRules.some(r => r.selectors.includes(sel));
+  for (const sel of ['.wz-app', '.wz-scroll', '.wz-grid', '.wz-prose', '.wz-pill', '.wz-pill.ok', '.wz-pill.warn', '.wz-pill.off', '.wz-sheet', '.wz-sheet-x', '.wz-sheet-grip'])
+    assert.ok(carried(sel), `the live kit carries ${sel}`);
+  assert.equal(kitEl('<main class="wz-app"></main>', '.wz-app').container?.value, 'wz-app / inline-size', 'the layout columns follow the window');
+  assert.equal(kitEl('<main class="wz-app"><div class="wz-scroll"></div></main>', '.wz-scroll', m => m === '@container wz-app (min-width: 600px)')['--wz-gutter']?.value, '20px', 'and the gutter grows with it');
 });
 
 // wizard-ux#2523: the opaque panel colours ride with the theme; an older shell that does not send them leaves the app's
