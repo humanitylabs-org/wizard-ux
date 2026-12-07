@@ -38,7 +38,7 @@ test('fails on main: a 403 with a Phone Setup sign-in link offers Sign in to Tai
   assert.ok(calls.some(c => c.url === '/wizard/v1/setup/phone' && c.method === 'GET'), 'asks Phone Setup once');
   assert.match(h, /<b>This Wizard is signed out of Tailscale\.<\/b>/);
   assert.match(h, /Sign in to manage updates and reach Wizard from your phone\. Approve the device called <b>wizard-mac<\/b>\./);
-  assert.match(h, new RegExp(`<a class="st-wide wz-button primary" data-osu="ts-signin" href="${SIGNIN.replace(/\./g, '\\.')}" target="_blank" rel="noopener noreferrer">Sign in to Tailscale</a>`));
+  assert.ok(h.includes(`<a class="st-wide wz-button primary" data-osu="ts-signin" href="${SIGNIN}" target="_blank" rel="noopener noreferrer">Sign in to Tailscale</a>`), h);
   assert.doesNotMatch(h, /data-osu="retry"|Try again|could not be verified/);
   // Tapped: the link leaves on its own, and the section waits for the sign-in.
   assert.equal(U.act(btn('ts-signin'), {}), true);
