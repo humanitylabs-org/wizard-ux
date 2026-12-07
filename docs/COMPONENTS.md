@@ -1,6 +1,6 @@
 # Shared components
 
-Back: `WizEscapeBack`,`WosBack`; `WizChatsHost.registerBack`/back.push share recency. `WosSkinHost` boots AI apps (`wos.desktop-view.v1`, `html[data-layout]`, `data-chats-owner`, `chatsClaimed()`); ownList skips legacy lists. `WizAppServices.back` keeps root apps; unowned frames yield.
+Back: `WizEscapeBack`,`WosBack`; `WizChatsHost.registerBack`/back.push share recency. `WosSkinHost` boots AI apps; ownList skips legacy lists. `WizAppServices.back` keeps root apps; unowned frames yield.
 
 [Contracts](component-contract-details.md). [Style guide](https://github.com/humanitylabs-org/wizard-os/blob/main/style/APP-DESIGN-RULES.md). [Reuse gate](app-reuse-gate.md).
 
@@ -32,7 +32,7 @@ Back: `WizEscapeBack`,`WosBack`; `WizChatsHost.registerBack`/back.push share rec
 | Receive shares | `WizardApp.share.receive({accepts, targets, receive})/targets/check` (`docs/SHARE-SHEET.md`) |
 | Mic, camera, screen capture | `WizardApp.capture.start/settle/pending / ack`, `WizardApp.voiceInput.register` |
 | Duck Music; orb app button | `WizardApp.audio.duck(on)`; `.orb.claim/release` (unused) |
-| Tools | `WizardApp.titlebar.set` (`{own}` head); `WizAppServices.titlebar.render` |
+| Tools, tabs | `WizardApp.titlebar.set` (`{own}` head), `WizardApp.tabs.set` (frame); `WizAppServices.titlebar.render` |
 | Fingerprint app secret | `WizardApp.vault` (`VaultBridge`, `VaultSlots`); `WizAppServices` focus/legacy |
 | Offline replica, durable edits | `WizOffline.create` (`core/offline-kit.js`) |
 | Draft holds/keep (1.5s) | `WizardApp.update.hold` |

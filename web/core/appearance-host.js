@@ -90,7 +90,10 @@
   // A full window that carries the shell's own app header (.has-app-head: a home-screen app icon under wizard-os issue
   // 1205, on for everyone) sits under a title bar like any window, so its app hides its own title (.wz-head) there too.
   const presentation = f => f.closest(IMMERSIVE) && !f.closest('.win.has-app-head') ? 'immersive' : 'window';
-  function context(f) { const t = tokens(); return { version: VERSION, revision, skin: t.skin, family: window.WosSkin?.familyOf?.(t.skin) || 'wizard', colorScheme: t.colorScheme, presentation: presentation(f), tokens: t.tokens }; }
+  // One app frame (wizard-ux issue 2544, switch wizard/app-frame, off by default): the shell draws the app's only header
+  // (and its tabs), so the app is told to draw none of its own (app-client.js: html[data-wz-frame]). Off: no field.
+  const appFrame = () => { try { return (document.documentElement.dataset.tweaks || '').split(/\s+/).includes('wizard/app-frame'); } catch (e) { return false; } };
+  function context(f) { const t = tokens(); return { version: VERSION, revision, skin: t.skin, family: window.WosSkin?.familyOf?.(t.skin) || 'wizard', colorScheme: t.colorScheme, presentation: presentation(f), tokens: t.tokens, ...(appFrame() ? { frame: true } : {}) }; }
 
   function send(f, force) {
     const st = frames.get(f); if (!st || !f.contentWindow) return;
@@ -169,7 +172,7 @@
 
   function mount() {
     const root = document.documentElement;
-    new MutationObserver(() => queue(true)).observe(root, { attributes: true, attributeFilter: ['style', 'class', 'data-skin'] });
+    new MutationObserver(() => queue(true)).observe(root, { attributes: true, attributeFilter: ['style', 'class', 'data-skin', 'data-tweaks'] });
     // Full screen / immersive changes the presentation: watch window classes only while themed frames exist.
     new MutationObserver(() => queue(false)).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class', 'data-n'] });
     try { matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => queue(true)); } catch (e) {}

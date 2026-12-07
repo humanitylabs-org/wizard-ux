@@ -176,8 +176,8 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Agent does Google setup**: You sign in on your phone.
 - **AI and Humans bar**: Phone: no titles.
 - **AI chats**: A one-row Chats header.
-- **Alerts as equal cards**: One open at a time; Done opens the next.
-- **App cards and widgets on Home**: Pin any app's card or widgets to Home.
+- **Alerts as equal cards**: One at a time; Done opens the next.
+- **App cards and widgets on Home**: Pin app cards or widgets to Home.
 - **Approved Hermes on update**: Agent engine follows.
 - **Archive and Snooze at the top**: In an open chat's top right.
 - **Archive stays archived**: Back on your send or an agent post.
@@ -207,10 +207,11 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **No agent name on chats when you have one agent**: One agent: no name.
 - **Now playing**: Playing app's icon: bars; tap pauses.
 - **Old AI in Welcome**: Importer step: Welcome, Mac setup.
+- **One app frame**: Every app's header.
 - **One quiet phone notification**: Android: no Ready line.
 - **One Stop button**: Running chat: Stop only in the box.
-- **One-tap Snooze · bottom of Ready**: Snooze parks a thread at Ready's bottom.
-- **Preview apps your agent builds**: Agent-built apps preview by their chat.
+- **One-tap Snooze · bottom of Ready**: Snooze parks it at Ready's bottom.
+- **Preview apps your agent builds**: Agent-built apps preview in chat.
 - **Private agent ready ahead**: Private agent builds behind Welcome.
 - **Private first setup**: New installs start private with Tinfoil.
 - **Repair the agent's Wizard connection**: `wizard link` fixes failing tools.
@@ -222,7 +223,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Short app names in the bar**: Bar: short names.
 - **Smart inbox: only what needs you**: Inbox: only what blocks you.
 - **Subject avatars in Chats**: Each chat shows a subject emoji.
-- **Summary or full reply**: Summary card or full reply, never both.
+- **Summary or full reply**: Summary card or full reply.
 - **Tags only once you add one**: Tags tab once you add a tag.
 - **Tell the team about failed updates**: A failed update files a bug.
 - **Tidier Try new features**: Sections, jump bar, pick-one rows.

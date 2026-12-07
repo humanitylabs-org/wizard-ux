@@ -31,7 +31,7 @@
  *    browser's transient user activation (a real click or key in the frame activates the shell too), so a page that
  *    only posts messages cannot press them at all.
  *  - service.request: the bounded app services the shell answers under the boundary: `ready`; the ones that act
- *    only on the app's own window, `badge.set` and `titlebar.set`; sharing out (`share.text`, `share.file`), which
+ *    only on the app's own window, `badge.set`, `titlebar.set` and `tabs.set`; sharing out (`share.text`, `share.file`), which
  *    also needs the browser's transient user activation in that focused, visible frame and always opens the shell's own share
  *    sheet, where the owner picks (the shell's confirm); `share.wizard` (the same tap, then the shell's own Send to
  *    <agent> sheet, where the owner reads the text and sends or cancels); `voice.transcribe` (the box's transcriber,
@@ -102,7 +102,7 @@
   try { if (window.top !== window) return; } catch (_) { return; }
   const VERSION = 1, TYPE = 'wizard:boundary', ASK_MS = 1200, SANDBOX = 'allow-scripts allow-forms allow-downloads';
   const sessions = new Map(), pending = new Map(), fieldListeners = new Set(), inputListeners = new Set(), orbListeners = new Set();
-  const resetListeners = new Set(), SERVED = ['badge.set', 'titlebar.set', 'share.text', 'share.file', 'share.wizard', 'voice.transcribe', 'update.hold', 'update.release',
+  const resetListeners = new Set(), SERVED = ['badge.set', 'titlebar.set', 'tabs.set', 'share.text', 'share.file', 'share.wizard', 'voice.transcribe', 'update.hold', 'update.release',
     'share.receive', 'share.targets', 'share.pending', 'share.ack', 'audio.duck', 'vault.has', 'vault.seal', 'vault.open', 'vault.forget',
     'identity.info', 'identity.sign', 'identity.nip44_encrypt', 'identity.nip44_decrypt',
     'capture.sync', 'capture.prepare', 'capture.release', 'capture.start', 'capture.call', 'capture.settle', 'capture.pending', 'capture.ack', 'capture.confirm',

@@ -1,0 +1,75 @@
+/* One app frame (wizard-ux issue 2544): every app sits in the frame Agents' list already wears (core/chats-title-bar.css
+ * .ch-tbar), drawn by Wizard, so switching apps moves nothing but the name and the buttons.
+ * Phone: one 56 px header (6 px above, 2 px below, 16 px to the name), the name in 600 1.125rem/1.2, and two fixed 40 px
+ * places at the right, 2 px apart and 8 px from the edge: Search always left, the app's one other action (or More)
+ * right (core/app-services.js marks them data-slot). With no action of its own the right place takes the app's chats
+ * button; otherwise that button steps aside (the right-edge swipe still opens the app's chats). An app's own header
+ * is refused while this is on (app-services.js setTools), so the name shows once.
+ * Desktop: the window's title bar keeps its size, and its actions take the same two fixed places at its right end, before
+ * the window buttons, so Search sits still when another app comes into the pane. */
+html[data-tweaks~="wizard/app-frame"] {
+  --wos-frame-h: 56px; --wos-frame-slot: 40px; --wos-frame-gap: 2px; --wos-frame-end: 8px;
+}
+/* 1. Phone: an app window and an app on its own home-screen icon. */
+html[data-tweaks~="wizard/app-frame"]:root:not([data-shell="desktop"]) .device:not(.immersive) .win.app-frame > .wbar:not(#_),
+html[data-tweaks~="wizard/app-frame"]:root:not([data-shell="desktop"]) .device:not(.immersive) .win.app-frame:has(iframe[data-app-head]) > .wbar:not(#_),
+html[data-tweaks~="wizard/app-frame"]:root[data-app-session] #singleApp > .wbar.wapp-head:not(#_),
+html[data-tweaks~="wizard/app-frame"]:root[data-app-session] #singleApp:has(> iframe[data-app-head]) > .wbar.wapp-head:not(#_) {
+  position: relative; display: flex; align-items: center; gap: 0; box-sizing: border-box;
+  height: var(--wos-frame-h); min-height: var(--wos-frame-h); flex: 0 0 var(--wos-frame-h);
+  padding: 6px calc(var(--wos-frame-end) + 2 * var(--wos-frame-slot) + var(--wos-frame-gap) + 8px) 2px 16px;
+}
+html[data-tweaks~="wizard/app-frame"]:root[data-app-session] #singleApp > .wbar.wapp-head:not(#_) { position: absolute; }
+html[data-tweaks~="wizard/app-frame"]:root:not([data-shell="desktop"]) .device:not(.immersive) .win.app-frame > .wbar > :is(.wt, .t):not(#_),
+html[data-tweaks~="wizard/app-frame"]:root[data-app-session] #singleApp > .wbar.wapp-head > .wt:not(#_) {
+  flex: 1 1 auto; min-width: 0; margin: 0; padding: 0; font: 600 1.125rem/1.2 var(--wz-font-ui, inherit); letter-spacing: 0;
+}
+/* the two places: fixed boxes measured from the right edge, whatever the app gives */
+html[data-tweaks~="wizard/app-frame"]:root:not([data-shell="desktop"]) :is(.win.app-frame, #singleApp) > .wbar > .wtools:not(#_) {
+  position: absolute; top: 10px; right: var(--wos-frame-end); display: block; width: calc(2 * var(--wos-frame-slot) + var(--wos-frame-gap));
+  height: var(--wos-frame-slot); margin: 0; pointer-events: none;
+}
+html[data-tweaks~="wizard/app-frame"]:root:not([data-shell="desktop"]) :is(.win.app-frame, #singleApp) > .wbar > .wtools > .wtool:not(#_),
+html[data-tweaks~="wizard/app-frame"]:root:not([data-shell="desktop"]) :is(.win.app-frame, #singleApp) > .wbar > .wapp-chats:not(#_) {
+  position: absolute; top: 0; display: grid; place-items: center; box-sizing: border-box;
+  width: var(--wos-frame-slot); min-width: var(--wos-frame-slot); height: var(--wos-frame-slot); margin: 0; padding: 0;
+  border: 0; border-radius: 50%; background: none; color: var(--wz-text-secondary, var(--ink-2)); pointer-events: auto;
+}
+html[data-tweaks~="wizard/app-frame"]:root:not([data-shell="desktop"]) :is(.win.app-frame, #singleApp) > .wbar > .wtools > .wtool[data-slot="search"]:not(#_) { left: 0; }
+html[data-tweaks~="wizard/app-frame"]:root:not([data-shell="desktop"]) :is(.win.app-frame, #singleApp) > .wbar > .wtools > .wtool[data-slot="action"]:not(#_) { right: 0; }
+html[data-tweaks~="wizard/app-frame"]:root:not([data-shell="desktop"]) :is(.win.app-frame, #singleApp) > .wbar > .wtools > .wtool:not([data-slot]):not(#_) { display: none; }
+html[data-tweaks~="wizard/app-frame"]:root:not([data-shell="desktop"]) :is(.win.app-frame, #singleApp) > .wbar > .wtools > .wtool svg:not(#_) {
+  width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
+}
+/* the app's chats button: the right place when the app leaves it empty. Its bubble is sparse, so it draws at 21 px to
+ * carry the same ink as a 20 px Search beside it (issue 2544: optical size, not one forced box). */
+html[data-tweaks~="wizard/app-frame"]:root:not([data-shell="desktop"]) :is(.win.app-frame, #singleApp) > .wbar > .wapp-chats:not(#_) { top: 10px; right: var(--wos-frame-end); }
+html[data-tweaks~="wizard/app-frame"]:root:not([data-shell="desktop"]) :is(.win.app-frame, #singleApp) > .wbar > .wapp-chats svg:not(#_) { width: 21px; height: 21px; stroke-width: 1.8; }
+html[data-tweaks~="wizard/app-frame"]:root:not([data-shell="desktop"]) :is(.win.app-frame, #singleApp) > .wbar:has(> .wtools.has-action) > .wapp-chats:not(#_) { display: none; }
+html[data-tweaks~="wizard/app-frame"]:root:not([data-shell="desktop"]) :is(.win.app-frame, #singleApp) > .wbar .wtool:active:not(#_),
+html[data-tweaks~="wizard/app-frame"]:root:not([data-shell="desktop"]) :is(.win.app-frame, #singleApp) > .wbar > .wapp-chats:active:not(#_) { background: color-mix(in srgb, var(--wz-text, var(--ink)) 11%, transparent); color: var(--wz-text, var(--ink)); }
+/* the app starts under the 56 px header on its own home-screen icon (also when it asked for its own header) */
+html[data-tweaks~="wizard/app-frame"]:root[data-app-session] #singleApp:has(> .wapp-head) > iframe:not(#_) {
+  inset: calc(var(--single-cut, 0px) + var(--wos-frame-h)) 0 0; height: calc(100% - var(--single-cut, 0px) - var(--wos-frame-h));
+}
+/* 2. An app's own tabs (WizardApp.tabs, core/app-services.js paintTabs): Agents' Inbox · Sent bar (core/phone-sections.css
+ *    draws the bar and its place for both), at least as wide as Agents' 224 px, the right edge where Agents' is; the tabs
+ *    share it by their words, a count after the word and a small chevron on a tab that opens a menu. */
+html[data-tweaks~="wizard/app-frame"]:root:not([data-shell="desktop"]) .win > .ch-pdock.wapp-tabs { z-index: 6; }
+html[data-tweaks~="wizard/app-frame"]:root:not([data-shell="desktop"]) .win > .ch-pdock.wapp-tabs > .ch-pbar { min-width: 224px; }
+html[data-tweaks~="wizard/app-frame"]:root:not([data-shell="desktop"]) .win > .ch-pdock.wapp-tabs > .ch-pbar > .ch-ppill {
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px; flex: 1 1 auto; padding: 0 12px;
+}
+html[data-tweaks~="wizard/app-frame"] .wapp-tabs .wapp-tab-n { font-variant-numeric: tabular-nums; }
+html[data-tweaks~="wizard/app-frame"] .wapp-tabs .wapp-tab-chev { flex: none; width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+/* 3. Desktop: the header keeps its size and its name where it is; the app's actions take two fixed places at its right
+ *    end (22 px in a window's title bar, 30 px in the AI apps view's app header), Search left, the one action (or More)
+ *    right, so neither moves when another app comes into the pane. Any box app-services.js renders them into. */
+html[data-tweaks~="wizard/app-frame"][data-shell="desktop"] .wtools-frame:not(#_) {
+  --wos-frame-dslot: 22px; display: grid; grid-template-columns: var(--wos-frame-dslot) var(--wos-frame-dslot); gap: 2px; flex: 0 0 auto; margin-left: auto;
+}
+html[data-tweaks~="wizard/app-frame"][data-shell="desktop"][data-layout="ai-apps"] .aad-ptools.wtools-frame:not(#_) { --wos-frame-dslot: 30px; gap: 4px; }
+html[data-tweaks~="wizard/app-frame"][data-shell="desktop"] .wtools-frame > .wtool:not(#_) { grid-row: 1; width: var(--wos-frame-dslot); min-width: var(--wos-frame-dslot); padding: 0; }
+html[data-tweaks~="wizard/app-frame"][data-shell="desktop"] .wtools-frame > .wtool[data-slot="search"]:not(#_) { grid-column: 1; }
+html[data-tweaks~="wizard/app-frame"][data-shell="desktop"] .wtools-frame > .wtool[data-slot="action"]:not(#_) { grid-column: 2; }
+html[data-tweaks~="wizard/app-frame"][data-shell="desktop"] .wtools-frame > .wtool:not([data-slot]):not(#_) { display: none; }

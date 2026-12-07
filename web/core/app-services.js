@@ -4,7 +4,7 @@
   'use strict';
   if (window.WizAppServices) return;
   const VERSION = 1, ORIGIN = location.origin, frames = new Map();
-  const OPS = new Set(['ready', 'share.text', 'share.file', 'share.wizard', 'voice.transcribe', 'share.receive', 'share.targets', 'share.pending', 'share.ack', 'capture.pending', 'capture.ack', 'update.hold', 'update.release', 'badge.set', 'titlebar.set', 'orb.set', 'audio.duck', 'identity.info', 'identity.sign', 'identity.nip44_encrypt', 'identity.nip44_decrypt', 'shell.openCompanion', 'shell.closeCompanion', 'shell.postCompanion', 'shell.focusApp']);
+  const OPS = new Set(['ready', 'share.text', 'share.file', 'share.wizard', 'voice.transcribe', 'share.receive', 'share.targets', 'share.pending', 'share.ack', 'capture.pending', 'capture.ack', 'update.hold', 'update.release', 'badge.set', 'titlebar.set', 'tabs.set', 'orb.set', 'audio.duck', 'identity.info', 'identity.sign', 'identity.nip44_encrypt', 'identity.nip44_decrypt', 'shell.openCompanion', 'shell.closeCompanion', 'shell.postCompanion', 'shell.focusApp']);
   let registry, available = null, serial = 0, rootArm = null;
   // Share receiving (docs/SHARE-SHEET.md): the share sheet hands its per-app ops here once, at shell load, before
   // any app frame exists; they are never on a global, so a frame reaches only its own app id's items.
@@ -123,7 +123,7 @@
   const live = (st, doc) => valid(st, doc) || boundaryLive(st);
   function from(source) { return [...frames.values()].find(st => st.frame.contentWindow === source); }
   const changed = () => window.dispatchEvent(new CustomEvent('wizard:app-holds'));
-  function reset(st) { window.WizBackgroundAudio?.duck?.(st, false); window.WizCompanionPane?.detach(st.frame); if (st.tools) setTools(st, null); if (st.orb) setOrb(st, null); for (const [token, pin] of conversationPins) if (pin.st === st) conversationPins.delete(token); for (const off of st.captureOffs || []) { try { off(); } catch (_) {} } st.captureOffs?.clear(); st.holds.clear(); st.drafts?.clear(); st.messageHolds?.clear(); st.requests?.clear(); wsCloseAll(st); mediaRevoke(st); st.client = null; st.doc = null; st.pendingBack = null; changed(); }
+  function reset(st) { window.WizBackgroundAudio?.duck?.(st, false); window.WizCompanionPane?.detach(st.frame); if (st.tools) setTools(st, null); if (st.tabs) setTabs(st, null); if (st.orb) setOrb(st, null); for (const [token, pin] of conversationPins) if (pin.st === st) conversationPins.delete(token); for (const off of st.captureOffs || []) { try { off(); } catch (_) {} } st.captureOffs?.clear(); st.holds.clear(); st.drafts?.clear(); st.messageHolds?.clear(); st.requests?.clear(); wsCloseAll(st); mediaRevoke(st); st.client = null; st.doc = null; st.pendingBack = null; changed(); }
   function reconcile() {
     for (const st of frames.values()) {
       if (st.tools && st.frame.isConnected && !barOf(st)?.querySelector(':scope > .wtools')) paintTools(st);
@@ -335,6 +335,7 @@
   const TOOL_ICONS = { prev: 'm15 5-7 7 7 7', next: 'm9 5 7 7-7 7',
     search: 'M10.5 18a7.5 7.5 0 1 0 0-15 7.5 7.5 0 0 0 0 15zM16 16l5 5',
     more: 'M5 12h.5M11.75 12h.5M18.5 12h.5',   // ⋯ (wizard-os issue 1205: an app's other actions behind one button)
+    compose: 'M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7M18.4 2.6a2.1 2.1 0 0 1 3 3L12 15l-4 1 1-4z', // New message (wizard-ux issue 2544)
     qr: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2M14 18v2M18 18h2v2h-2z',
     settings: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z' };
   const barOf = st => st.frame.closest('.win')?.querySelector(':scope > .wbar') || null;
@@ -372,18 +373,50 @@
   // Both desktop renderers use the same validated model and verified-document
   // dispatch. A layout-owned slot is not a clone of Classic's titlebar.
   const toolSlots = new WeakMap();
+  /* One app frame (wizard-ux issue 2544, switch wizard/app-frame, off by default): the header's actions sit in two
+   * fixed places at its right, so switching apps never moves them. Search (the tool with the search icon) always takes
+   * the left place, the app's one other action (with an icon) the right place; more than one other action, or one with
+   * only a word, share one ⋯ More button there (core/context-menu.js lists them). An app with only Search leaves the right place empty. The places
+   * themselves are drawn by the switch's tweak.css (data-slot). Off: the row stays as the app gave it. */
+  const appFrame = () => { try { return (document.documentElement.dataset.tweaks || '').split(/\s+/).includes('wizard/app-frame'); } catch (_) { return false; } };
+  const isSearch = x => x.kind === 'button' && (x.icon === 'search' || x.id === 'search');
+  function frameSlots(tools) {
+    // A place holds one icon: a lone action with no icon (a word, a picker) goes under More too.
+    const search = tools.find(isSearch) || null, rest = tools.filter(x => x !== search);
+    const action = rest.length === 1 && rest[0].icon && rest[0].kind !== 'select' ? rest[0] : null;
+    return { search, action, more: action ? [] : rest.filter(x => x.kind !== 'select') };
+  }
+  // The switch flips live: every app's actions move into (or out of) the fixed places at once.
+  let framedNow = null;
+  try {
+    new MutationObserver(() => {
+      const on = appFrame(); if (on === framedNow) return; framedNow = on;
+      for (const st of frames.values()) { if (st.tools) paintTools(st); if (st.tabs) paintTabs(st); }
+      window.dispatchEvent(new CustomEvent('wizard:app-tools'));
+    }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] });
+  } catch (_) {}
+  function moreMenu(box, anchor) {
+    const held = toolSlots.get(box), tools = held?.owner?.tools || [];
+    const items = frameSlots(tools).more.map(x => ({ label: x.label, action: () => { if (x.kind === 'link') { const a = box.querySelector(`a[data-tool="${CSS.escape(x.id)}"]`); a?.click(); } else dispatchTool(box, x.id); } }));
+    if (!items.length || !window.WosContextMenu?.open) return false;
+    window.WosContextMenu.open({ anchor, label: 'More', items });
+    return true;
+  }
   function renderTools(frame, box) {
     const st = frames.get(frame), owner = st && live(st, st.doc) ? st : null;
     if (!toolSlots.has(box)) {
       toolSlots.set(box, { owner: null, key: '' });
       // Own the gesture: a tap here is never a title-bar double tap, a drag or a window action.
       for (const ev of ['pointerdown', 'dblclick']) box.addEventListener(ev, e => e.stopPropagation());
-      box.addEventListener('click', e => { e.stopPropagation(); const b = e.target.closest('button[data-tool]'); if (b && !b.disabled) dispatchTool(box, b.dataset.tool); });
+      box.addEventListener('click', e => { e.stopPropagation(); const b = e.target.closest('button[data-tool]'); if (b && !b.disabled) { if (b.dataset.tool === '__more') moreMenu(box, b); else dispatchTool(box, b.dataset.tool); } });
       box.addEventListener('change', e => { const s = e.target.closest('select[data-tool]'); if (s) dispatchTool(box, s.dataset.tool, s.value); });
     }
-    const state = toolSlots.get(box), tools = owner?.tools || [], key = JSON.stringify(tools);
+    const framed = appFrame(), state = toolSlots.get(box), tools = owner?.tools || [], key = JSON.stringify(tools) + framed;
     if (state.owner === owner && state.doc === owner?.doc && state.key === key) return !!tools.length;
     state.owner = owner; state.doc = owner?.doc; state.key = key; box.replaceChildren();
+    const slots = framed ? frameSlots(tools) : null;
+    box.classList[framed ? 'add' : 'remove']('wtools-frame');
+    box.classList[slots && (slots.action || slots.more.length) ? 'add' : 'remove']('has-action');
     for (const x of tools) {
       let el;
       if (x.kind === 'select') {
@@ -399,7 +432,19 @@
         if (x.disabled) { if (x.kind === 'link') el.setAttribute('aria-disabled', 'true'); else el.disabled = true; }
       }
       el.dataset.tool = x.id; el.dataset.wact = 'tool'; el.setAttribute('aria-label', x.label); el.title = x.label;
+      if (slots) {
+        if (x === slots.search) el.dataset.slot = 'search';
+        else if (x === slots.action) el.dataset.slot = 'action';
+        else el.hidden = true; // under More (a link stays in the row, hidden, so More can follow it)
+      }
       box.append(el);
+    }
+    if (slots?.more.length) {
+      const m = document.createElement('button'); m.type = 'button'; m.className = 'wtool wtool-ic wtool-more';
+      m.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${TOOL_ICONS.more}"/></svg>`;
+      if (slots.more.some(x => x.dot)) m.classList.add('wtool-dot');
+      m.dataset.tool = '__more'; m.dataset.wact = 'tool'; m.dataset.slot = 'action'; m.setAttribute('aria-label', 'More'); m.title = 'More'; m.setAttribute('aria-haspopup', 'menu');
+      box.append(m);
     }
     return !!tools.length;
   }
@@ -436,10 +481,72 @@
    * the app. The desktop keeps its title bar. No app asks unless its own switch is on, so nothing changes otherwise. */
   const ownHead = list => !!list && typeof list === 'object' && !Array.isArray(list) && list.own === true && Object.keys(list).length === 1;
   function setTools(st, list, base) {
+    // One app frame (wizard-ux issue 2544, switch wizard/app-frame, off by default): the shell's header is the only one,
+    // so an app's own header is refused (false) and the app keeps the shell's above it.
+    if (ownHead(list) && appFrame()) { st.tools = []; st.frame.toggleAttribute?.('data-app-head', false); paintTools(st); window.dispatchEvent(new CustomEvent('wizard:app-tools')); return false; }
     const own = ownHead(list);
     st.tools = own ? [] : cleanTools(st, list, base);
     st.frame.toggleAttribute?.('data-app-head', own);
     const shown = paintTools(st); window.dispatchEvent(new CustomEvent('wizard:app-tools')); return shown;
+  }
+  /* An app's own tabs in the one app frame (wizard-ux issue 2544, switch wizard/app-frame): WizardApp.tabs.set([{ id,
+   * label, count?, on?, menu? }]) hands them to Wizard, which draws them in the one shared bar Agents' Inbox · Sent use
+   * (core/phone-sections.css .ch-pdock/.ch-pbar: the same 36 px bar, the same place above the phone bar, worked out
+   * once by the shell, never by the app). A tap comes back on the title-bar channel as the tool `--tab` with the tab's id
+   * as its value (app-client.js hands it to the tabs callback; an app's own tool ids never start with `-`). Resolves true while Wizard shows them: only with the switch on, on the phone, in a
+   * window or on the app's own icon; otherwise false and the app keeps its own. null takes them away. */
+  const TAB_TOOL = '--tab';
+  function cleanTabs(list) {
+    if (list == null) return null;
+    if (!Array.isArray(list) || list.length > 5) throw fault('Use up to 5 tabs');
+    return list.map(x => {
+      if (!x || !/^[a-z0-9-]{1,24}$/.test(x.id || '')) throw fault('Invalid tab');
+      const label = typeof x.label === 'string' ? x.label.replace(/[\x00-\x1f]/g, '').slice(0, 24) : '';
+      const n = Number.isSafeInteger(x.count) && x.count >= 0 ? Math.min(x.count, 9999) : null;
+      return { id: x.id, label: label || x.id, count: n, on: x.on === true, menu: x.menu === true };
+    });
+  }
+  const phoneFrame = () => appFrame() && document.documentElement.dataset.shell !== 'desktop';
+  function paintTabs(st) {
+    const win = st.frame.closest('.win'); if (!win) return false;
+    let dock = win.querySelector(':scope > .wapp-tabs');
+    if (!st.tabs?.length || !phoneFrame()) { dock?.remove(); win.classList.remove('has-app-tabs'); return false; }
+    if (!dock) {
+      dock = document.createElement('div'); dock.className = 'ch-pdock wapp-tabs';
+      const bar = document.createElement('nav'); bar.className = 'ch-pbar'; bar.setAttribute('role', 'tablist'); dock.append(bar);
+      bar.addEventListener('click', e => { e.stopPropagation(); const b = e.target.closest('button[data-tab]'); const cur = frames.get(st.frame) === st ? st : null; if (b && cur) tabTap(cur, b.dataset.tab); });
+      win.append(dock);
+    }
+    const bar = dock.firstChild; bar.setAttribute('aria-label', `${apps().find(a => a.id === st.appId)?.name || st.appId} tabs`);
+    bar.replaceChildren(...st.tabs.map(t => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'ch-ppill' + (t.on ? ' on' : ''); b.dataset.tab = t.id;
+      b.setAttribute('role', t.menu ? 'button' : 'tab'); if (!t.menu) b.setAttribute('aria-selected', String(t.on)); else b.setAttribute('aria-haspopup', 'menu');
+      const w = document.createElement('span'); w.className = 'wapp-tab-t'; w.textContent = t.label; b.append(w);
+      if (t.count != null) { const c = document.createElement('span'); c.className = 'wapp-tab-n'; c.textContent = String(t.count); b.append(c); }
+      if (t.menu) { b.insertAdjacentHTML('beforeend', '<svg class="wapp-tab-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 14 5-5 5 5"/></svg>'); }
+      return b;
+    }));
+    win.classList.add('has-app-tabs');
+    placeTabs(dock);
+    return true;
+  }
+  // The same rectangle as Agents' Inbox · Sent bar: its right edge where Agents' list put it (WizCore.pillBar.place,
+  // --ch-pbar-right on its dock), else worked out the same way (centred between the left edge and the + spot).
+  function placeTabs(dock) {
+    const bar = dock?.firstChild; if (!bar || !dock.isConnected) return;
+    let right = document.querySelector('.ch-list.ch-pills > .ch-pdock')?.style.getPropertyValue('--ch-pbar-right') || '';
+    if (!right) { const dw = dock.offsetWidth, bw = bar.getBoundingClientRect().width, end = 70; if (dw && bw) right = Math.max(Math.round(end + 8), Math.round((dw + end - bw) / 2)) + 'px'; }
+    if (right && dock.style.getPropertyValue('--ch-pbar-right') !== right) dock.style.setProperty('--ch-pbar-right', right);
+  }
+  addEventListener('resize', () => { for (const d of document.querySelectorAll('.win > .wapp-tabs')) placeTabs(d); });
+  function tabTap(st, id) {
+    if (!st.tabs?.some(t => t.id === id)) return false;
+    if (!valid(st, st.doc)) return window.WizBrowserBoundary?.tool?.(st.frame, TAB_TOOL, id);
+    try { st.frame.contentWindow.postMessage({ type: 'wizard:app:tool', version: VERSION, id: TAB_TOOL, value: id }, ORIGIN); return true; } catch (_) { return false; }
+  }
+  function setTabs(st, list) {
+    st.tabs = cleanTabs(list);
+    return paintTabs(st);
   }
   // What the phone's approval sheet gets: the catalog's name for the app (never the page's) and only the needed fields.
   function identityParams(app, method, args) {
@@ -682,6 +789,7 @@
       orb: Object.freeze({ set(spec) { check(); return setOrb(st, spec); }, shown() { check(); return orbShown(st.frame); } }),
       // Lower Wizard Music while this app plays a short sound; duck(false) restores it. Resolves true when ducked.
       audio: Object.freeze({ duck(on) { check(); return window.WizBackgroundAudio?.duck ? window.WizBackgroundAudio.duck(st, !!on) : Promise.resolve(false); } }),
+      tabs: Object.freeze({ set(list) { check(); return setTabs(st, list); } }),
       titlebar: Object.freeze({ set(list) { check(); return setTools(st, list); },
         shown() { check(); const b = barOf(st)?.querySelector(':scope > .wtools'); return !!b && b.getClientRects().length > 0 && b.offsetHeight > 0; } }),
       view: Object.freeze({ isVisible() { check(); return !document.hidden && st.isVisible?.() === true; } }),
@@ -927,6 +1035,7 @@
       if (d.op === 'capture.ack') value = await svc.capture.ack(d.args?.id);
       if (d.op === 'update.hold') { const h = svc.update.hold(d.args?.reason, typeof d.args?.keepId === 'string' ? {keep: () => keepMessage(st, d.args.keepId)} : {}), id = uid(); st.messageHolds ||= new Map(); st.messageHolds.set(id, h); value = id; }
       if (d.op === 'badge.set') value = svc.badge.set(d.args?.n, { more: d.args?.more === true });
+      if (d.op === 'tabs.set') value = svc.tabs.set(d.args?.tabs);
       if (d.op === 'audio.duck') value = await svc.audio.duck(d.args?.on === true);
       if (d.op.startsWith('vault.')) { try { value = await svc.vault[d.op.slice(6)](d.op === 'vault.seal' ? d.args?.secret : d.args?.title, d.args?.title); } catch (err) { reply(null, 'vault:' + (err.code || 'failed')); return; } }
       if (d.op === 'titlebar.set') value = svc.titlebar.set(d.args?.tools);
@@ -1138,6 +1247,7 @@
       if (!boundaryLive(st)) throw fault('App window not verified');
       if (method === 'badge.set') { setBadge(st.appId, args?.n, args?.more === true); st.badged = true; return true; }
       if (method === 'agents.read' || method === 'agents.set') return agentAccess(st, method, args, ctx);
+      if (method === 'tabs.set') return setTabs(st, args?.tabs);
       if (method === 'titlebar.set') {
         // The page's own address, only as the base for relative links (each link must still stay inside the app).
         let base = null; try { if (typeof args?.base === 'string' && args.base.length <= 2048) { const u = new URL(args.base); if (within(u, st.url)) base = u.href; } } catch (_) {}
@@ -1252,6 +1362,7 @@
     window.WizBrowserBoundary.onReset(frame => {
       const st = frames.get(frame); if (!st) return;
       if (st.tools) setTools(st, null);
+      if (st.tabs) setTabs(st, null);
       window.WizBackgroundAudio?.duck?.(st, false); // the old document's duck ends with it
       captureForget(st, window.WizBrowserBoundary.gen(frame)); // its recording events and preparations end; the recorder keeps going
       for (const c of st.netCalls?.values() || []) c.abort(); // the old document's backend calls stop; no page gets their answers
