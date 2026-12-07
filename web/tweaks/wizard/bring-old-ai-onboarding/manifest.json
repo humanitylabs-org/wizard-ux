@@ -1,0 +1,16 @@
+{
+  "id": "wizard/bring-old-ai-onboarding",
+  "name": "Old AI in Welcome",
+  "version": "1.0.0",
+  "author": "wizard",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "settings",
+  "issues": [
+    "humanitylabs-org/wizard-ux#2510"
+  ],
+  "filed_by": "Jan",
+  "description": "The Welcome gets one optional step before Say hello, Bring what your old AI knows: the Importer's own screen inside the card (installed first when the box doesn't have it), Not now to skip it and Continue once something came in. Not in the Mac window, whose setup already offers it. Read by the Welcome (core/welcome.js); off, the Welcome is unchanged."
+}
