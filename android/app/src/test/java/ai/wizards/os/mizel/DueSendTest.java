@@ -23,7 +23,7 @@ public class DueSendTest {
         final List<JSONObject> bodies = new ArrayList<>();
         final List<String[]> headers = new ArrayList<>();
         JSONArray due = new JSONArray();
-        int claimStatus = 200, runStatus = 200, recorderStatus = 200, takenTitles = 0;
+        int claimStatus = 200, runStatus = 200, recorderStatus = 200, takenTitles = 0, resultFails = 0;
         /** Where this box's Recorder screen runs; the other base answers like a shell page (not a due list). */
         String live = "/mizel/live/";
 
@@ -48,14 +48,17 @@ public class DueSendTest {
                     if (runStatus != 200) throw new DueSend.Failure(runStatus, "HTTP " + runStatus, "{\"error\":{\"message\":\"Private agent is down\"}}");
                     return new JSONObject().put("run_id", "run_1");
                 }
+                if (path.endsWith(DueSend.RESULT) && resultFails-- > 0) throw new DueSend.Failure(502, "HTTP 502", "");
                 if (path.endsWith(DueSend.RESULT)) return new JSONObject().put("send", new JSONObject().put("status", body.has("error") ? "failed" : "sent"));
             } catch (org.json.JSONException e) { throw new IOException(e); }
             throw new DueSend.Failure(404, "HTTP 404", "");
         }
     }
 
-    static JSONObject item(String id, boolean sending, String failedAt) throws Exception {
-        return new JSONObject().put("meetingId", id).put("agent", "private").put("at", "2026-12-07T02:51:00.000Z")
+    static JSONObject item(String id, boolean sending, String failedAt) throws Exception { return item(id, "private", sending, failedAt); }
+
+    static JSONObject item(String id, String agent, boolean sending, String failedAt) throws Exception {
+        return new JSONObject().put("meetingId", id).put("agent", agent).put("at", "2026-12-07T02:51:00.000Z")
                 .put("failedAt", failedAt == null ? JSONObject.NULL : failedAt).put("error", JSONObject.NULL).put("sending", sending);
     }
 
@@ -140,5 +143,30 @@ public class DueSendTest {
         assertEquals("/mizel-live/", p.base);
         assertEquals("POST /mizel-live/deliveries/claim", box.calls.get(1));
         assertEquals("POST /mizel-live/deliveries/result", box.calls.get(box.calls.size() - 1));
+    }
+
+    @Test public void aRunTheAgentAcceptedIsNeverReportedAsFailed() throws Exception {
+        Box box = new Box();
+        box.resultFails = 1;
+        box.due.put(item("mt_a", false, null));
+        DueSend.Pass p = DueSend.pump(box, NOW, new SecureRandom());
+        assertEquals(1, p.sent);
+        for (int i = 0; i < box.calls.size(); i++) {
+            if (box.calls.get(i).endsWith(DueSend.RESULT)) assertFalse("never an error after the run was accepted", box.bodies.get(i).has("error"));
+        }
+        assertEquals("the success report is tried again", 2, box.calls.stream().filter(c -> c.endsWith(DueSend.RESULT)).count());
+    }
+
+    @Test public void theMainAgentAndARoutedAgentTakeTheSameStepsEachToItsOwnAgent() throws Exception {
+        for (String agent : new String[] { "hermes", "private" }) {
+            Box box = new Box();
+            box.due.put(item("mt_" + agent, agent, false, null));
+            assertEquals(1, DueSend.pump(box, NOW, new SecureRandom()).sent);
+            assertEquals("POST /wizard/hermes/api/sessions?agent=" + agent, box.calls.get(3));
+            assertEquals("POST /wizard/hermes/v1/runs?agent=" + agent, box.calls.get(4));
+            assertEquals(agent, box.bodies.get(3).getString("agent"));
+            assertEquals(agent, box.bodies.get(4).getString("agent"));
+            assertEquals(agent.equals("private") ? "Private agent" : agent, box.bodies.get(2).getString("agentLabel"));
+        }
     }
 }

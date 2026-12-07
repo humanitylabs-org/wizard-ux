@@ -108,6 +108,8 @@ public final class DueSend {
                 .put("manual", false).put("agentLabel", agentLabel(d.agent)));
         String sendId = c.optString("sendId", ""), agent = c.optString("agent", d.agent);
         if (sendId.isEmpty()) throw new Failure(502, "no claim", "");
+        JSONObject run;
+        String threadId;
         try {
             String q = "?agent=" + URLEncoder.encode(agent, "UTF-8");
             String id = "wizard_" + System.currentTimeMillis() + "_" + hex(rnd, 6);
@@ -123,15 +125,18 @@ public final class DueSend {
                     if (!why.matches("(?is).*(invalid_title|already in use).*") || i == titles.length - 1) throw e;
                 }
             }
-            JSONObject run = net.json("POST", "/wizard/hermes/v1/runs" + q,
+            run = net.json("POST", "/wizard/hermes/v1/runs" + q,
                     new JSONObject().put("session_id", id).put("input", c.optString("text", "")).put("agent", agent),
                     "Idempotency-Key", sendId);
-            net.json("POST", base + RESULT, new JSONObject().put("sendId", sendId).put("threadId", id)
-                    .put("runId", run.optString("run_id", run.optString("id", ""))));
+            threadId = id;
         } catch (IOException | JSONException e) {
             try { net.json("POST", base + RESULT, new JSONObject().put("sendId", sendId).put("error", reason(e))); } catch (IOException | JSONException ignored) { }
             throw e;
         }
+        // The agent has it now: only ever report success (an error here would leave it due and send it twice).
+        JSONObject ok = new JSONObject().put("sendId", sendId).put("threadId", threadId).put("runId", run.optString("run_id", run.optString("id", "")));
+        try { net.json("POST", base + RESULT, ok); }
+        catch (IOException first) { net.json("POST", base + RESULT, ok); }
     }
 
     static String reason(Exception e) {
