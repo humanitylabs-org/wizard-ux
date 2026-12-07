@@ -45,3 +45,18 @@ html:is([data-skin="obsidian-light"], [data-skin="sepia"], [data-color-scheme="l
   --wz-owner-message: color-mix(in srgb, var(--violet) 22%, var(--bg));
   --wz-owner-message-edge: color-mix(in srgb, var(--violet) 40%, var(--bg));
 }
+
+/* The Mac window's red/yellow/green buttons (wizard-ux#2512). Wizard for Mac is full-size-content, so the buttons draw
+ * over the page's top-left corner, like a notch. This is the one reserved area: --wz-chrome-left is where the buttons
+ * end (x), --wz-chrome-top where they end (y), in page pixels after zoom. The Mac app reports them as
+ * --wz-titlebar-left / --wz-titlebar-top (0 in macOS full screen, where the buttons are hidden, try-wizard#319); when
+ * it does not say, 96 px (the strip its drag view gives the buttons) and the 28 pt title bar scaled with zoom (28 / 80).
+ * Everywhere else both are 0, so the phone, Android and browser shells are unchanged.
+ * Every layer that covers the whole window puts .wz-clear-chrome on its top row, so nothing the owner can click or read
+ * sits under the buttons; set --wz-own-left to the row's own left padding. Guard: tests/qa-mac-chrome-clear.cjs. */
+html { --wz-chrome-left: 0px; --wz-chrome-top: 0px; }
+html[data-native-chrome="mac"] {
+  --wz-chrome-left: var(--wz-titlebar-left, 96px);
+  --wz-chrome-top: var(--wz-titlebar-top, calc(var(--wz-titlebar-left, 80px) * 0.35));
+}
+html[data-native-chrome="mac"] .wz-clear-chrome { padding-left: max(var(--wz-own-left, 0px), var(--wz-chrome-left)); }

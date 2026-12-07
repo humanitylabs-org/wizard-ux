@@ -8,7 +8,7 @@ html[data-tweaks~="wizard/centre-dock"][data-shell="desktop"][data-desk-view="ch
 html[data-tweaks~="wizard/centre-dock"][data-shell="desktop"][data-desk-view="chats-messenger"] #bar .bar-r { grid-column: 3; grid-row: 1; }
 /* Wizard for Mac keeps room for the window buttons on the left (the bar's left padding), which would put the centre
  * column right of the window's centre: the dock steps back by half that room, centred on the window again. */
-html[data-tweaks~="wizard/centre-dock"][data-shell="desktop"][data-desk-view="chats-messenger"][data-native-chrome="mac"] #bar .bar-l { translate: calc((max(8px, var(--wz-titlebar-left, 96px)) - 8px) / -2) 0; }
+html[data-tweaks~="wizard/centre-dock"][data-shell="desktop"][data-desk-view="chats-messenger"][data-native-chrome="mac"] #bar .bar-l { translate: calc((max(8px, var(--wz-chrome-left)) - 8px) / -2) 0; }
 /* A narrow window (the bar is one scrolling row): time and date first, then the dock, the buttons at the end. */
 @media (max-width: 700px) {
   html[data-tweaks~="wizard/centre-dock"][data-shell="desktop"][data-desk-view="chats-messenger"] #bar .bar-c { order: -1; flex: 0 0 auto; }

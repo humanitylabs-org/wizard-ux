@@ -459,7 +459,7 @@ a.fchip { color: inherit; text-decoration: none; }
 /* It appears in one frame, without a fade-in (wizard-messenger issue 348: the fade read as lag). */
 .mviewer { transition: none; }
 .mviewer[hidden] { display: none; }
-.mv-top { flex: 0 0 auto; display: flex; align-items: center; gap: 6px; padding: calc(var(--sb, 0px) + var(--safe-t, 0px) + 8px) 10px 6px 6px; }
+.mv-top { flex: 0 0 auto; display: flex; align-items: center; gap: 6px; padding: calc(var(--sb, 0px) + var(--safe-t, 0px) + 8px) 10px 6px 6px; --wz-own-left: 6px; }
 .mv-x { width: 40px; height: 40px; border-radius: 50%; font-size: 28px; line-height: 1; color: var(--ink); background: rgba(205, 190, 255, .1); }
 .mv-ti { min-width: 0; display: flex; flex-direction: column; }
 .mv-ti b { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

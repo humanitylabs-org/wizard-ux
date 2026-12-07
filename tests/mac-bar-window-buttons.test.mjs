@@ -47,19 +47,19 @@ function page(attrs, body) {
 
 test('inside the Mac app the desktop bar reserves the native window-button area', () => {
   const css = read('web/desktop/desktop.css');
-  // The Mac app measures the buttons into --wz-titlebar-left; without it, 96px matches the area
-  // WizardDragView leaves to the window buttons (p.x < 96). 8px is the bar's normal edge padding.
+  // The shell's one reserved area (base.css --wz-chrome-left): the Mac app measures the buttons into --wz-titlebar-left;
+  // without it, 96px matches the area WizardDragView leaves to the window buttons (p.x < 96). 8px is the bar's edge.
   const mac = page({ 'data-shell': 'desktop', 'data-native-chrome': 'mac' }, '<header class="bar" id="bar"><div class="ws-list"></div></header>');
-  assert.equal(styleOf(mac.querySelector('.bar'), css, 'padding-left'), 'max(8px, var(--wz-titlebar-left, 96px))');
+  assert.equal(styleOf(mac.querySelector('.bar'), css, 'padding-left'), 'max(8px, var(--wz-chrome-left))');
   assert.equal(styleOf(mac.querySelector('.ws-list'), css, 'overflow-x'), 'auto');
   const web = page({ 'data-shell': 'desktop' }, '<header class="bar" id="bar"><div class="ws-list"></div></header>');
-  assert.doesNotMatch(styleOf(web.querySelector('.bar'), css, 'padding-left'), /titlebar/, 'a browser keeps the normal edge');
+  assert.doesNotMatch(styleOf(web.querySelector('.bar'), css, 'padding-left'), /titlebar|chrome/, 'a browser keeps the normal edge');
 });
 
 // static-rule: every use of the measured inset in desktop.css is scoped to the Mac app (a lint over the whole file)
 test('the measured inset only ever applies inside the Mac app', () => {
   const css = read('web/desktop/desktop.css');
-  const uses = css.split('\n').filter(l => l.includes('--wz-titlebar-left') && !l.trim().startsWith('*') && !l.trim().startsWith('/*'));
+  const uses = css.split('\n').filter(l => /--wz-(titlebar|chrome)-left/.test(l) && !l.trim().startsWith('*') && !l.trim().startsWith('/*'));
   assert.ok(uses.length >= 1);
   for (const l of uses) assert.match(l, /^html\[data-native-chrome="mac"\] /);
 });
@@ -68,16 +68,17 @@ test('inside the Mac app the AI apps sidebar keeps its header and rail below the
   const css = read('web/layouts/ai-apps/desktop.css');
   const body = '<div class="aad-sh"></div><nav class="aad-rail"></nav><div class="aad-ctop"></div>';
   const mac = page({ 'data-shell': 'desktop', 'data-layout': 'ai-apps', 'data-native-chrome': 'mac' }, body);
-  // the 28pt title bar, scaled like the measured inset (page zoom); 0 when the app reports 0 (full screen)
-  assert.equal(styleOf(mac.documentElement, css, '--aad-mac-top'), 'calc(var(--wz-titlebar-left, 80px) * 0.35)');
+  // the shell's reserved top (base.css: the app's --wz-titlebar-top, or the 28pt title bar scaled like the measured
+  // inset); 0 when the app reports 0 (full screen)
+  assert.equal(styleOf(mac.documentElement, css, '--aad-mac-top'), 'var(--wz-chrome-top)');
   assert.equal(styleOf(mac.querySelector('.aad-sh'), css, 'margin-top'), 'var(--aad-mac-top)');
   assert.equal(styleOf(mac.querySelector('.aad-rail'), css, 'padding-top'), 'calc(8px + var(--aad-mac-top))');
-  assert.match(styleOf(mac.querySelector('.aad-ctop'), css, 'padding-left'), /^max\(20px, calc\(var\(--wz-titlebar-left, 96px\)/);
+  assert.match(styleOf(mac.querySelector('.aad-ctop'), css, 'padding-left'), /^max\(20px, calc\(var\(--wz-chrome-left\)/);
   // never outside the Mac app
   const web = page({ 'data-shell': 'desktop', 'data-layout': 'ai-apps' }, body);
   assert.equal(styleOf(web.documentElement, css, '--aad-mac-top'), '');
   for (const sel of ['.aad-sh', '.aad-rail', '.aad-ctop']) for (const prop of ['margin-top', 'padding-top', 'padding-left'])
-    assert.doesNotMatch(styleOf(web.querySelector(sel), css, prop), /aad-mac-top|wz-titlebar-left/, sel + ' ' + prop);
+    assert.doesNotMatch(styleOf(web.querySelector(sel), css, prop), /aad-mac-top|wz-titlebar-left|wz-chrome-left/, sel + ' ' + prop);
 });
 
 test('inside the Mac app the chat and app panel header buttons get click-through spots in #bar (wizard-os#548)', async () => {
@@ -140,3 +141,20 @@ test('inside the Mac app the chat and app panel header buttons get click-through
   assert.ok(deskBar.querySelector('.aad-mac-holes').querySelectorAll('i').length >= 3, 'a new route repaints the spots');
   off(); assert.equal(deskBar.querySelector('.aad-mac-holes'), null, 'leaving the layout removes them');
 });
+
+// wizard-ux#2512: one reserved area for the window buttons, in base.css, that every full-window layer keeps clear of.
+test('the shell reserves the window-button area once: 0 outside the Mac app, the app\'s measure inside it', () => {
+  const css = read('web/core/base.css');
+  const web = page({ 'data-shell': 'desktop' }, '<div class="mv-top wz-clear-chrome"></div>');
+  assert.equal(styleOf(web.documentElement, css, '--wz-chrome-left'), '0px');
+  assert.equal(styleOf(web.documentElement, css, '--wz-chrome-top'), '0px');
+  assert.equal(styleOf(web.querySelector('.wz-clear-chrome'), css, 'padding-left'), '', 'a browser or phone keeps its own padding');
+  const mac = page({ 'data-shell': 'desktop', 'data-native-chrome': 'mac' }, '<div class="mv-top wz-clear-chrome"></div>');
+  // the app's measure (0 in full screen); 96px / the 28pt bar scaled with zoom when it does not say (today's fallbacks)
+  assert.equal(styleOf(mac.documentElement, css, '--wz-chrome-left'), 'var(--wz-titlebar-left, 96px)');
+  assert.equal(styleOf(mac.documentElement, css, '--wz-chrome-top'), 'var(--wz-titlebar-top, calc(var(--wz-titlebar-left, 80px) * 0.35))');
+  assert.equal(styleOf(mac.querySelector('.wz-clear-chrome'), css, 'padding-left'), 'max(var(--wz-own-left, 0px), var(--wz-chrome-left))');
+});
+
+// The media viewer itself (its × and file name clear of the buttons at every zoom, back in the corner in full screen) is
+// checked in a real browser with every other full-window layer: tests/qa-mac-chrome-clear.cjs (npm run test:opaque-overlays).
