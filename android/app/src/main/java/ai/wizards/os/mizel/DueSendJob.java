@@ -28,6 +28,14 @@ import ai.wizards.os.device.Http;
  *    job, every minute for {@link #WATCH_MS} (Android runs it in Doze's maintenance windows too), so a recording
  *    goes out within about two minutes of becoming ready with the phone in a pocket.
  * While WizardOS is on screen the shell's Ready extension sends them; the server's lease keeps the two apart.
+ *
+ * The rest of the issue lives in Recorder itself (humanitylabs-org/wizard-recorder#55): a recording still unsent after
+ * 10 minutes (a phone that never woke, a send that keeps failing) gets ONE notification from Recorder's live service
+ * through the Notifications app, "Meeting ready to send to Private agent", which this app already shows (AppNotify,
+ * channel per app) and whose tap opens Recorder at ?send=<id> to send it at once. A recording made on a desktop with
+ * no Wizard window open is sent from here: every pass reads the whole due list, whichever device recorded it.
+ * Where the screen runs: see {@link DueSend#LIVE_BASES} (a box with a host /mizel-live/ service has no live service
+ * in its Recorder app, as on the box this issue came from, so there only the host one answers a due list).
  */
 public class DueSendJob extends JobService {
     static final String TAG = "WizardDueSend";
