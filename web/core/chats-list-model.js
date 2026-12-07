@@ -399,10 +399,26 @@ function learnWords(text) {
 }
 /** A Hermes cron thread's job: `cron_<job>_<YYYYMMDD>_<HHMMSS>` → '<job>'; '' for any other thread. Pure. */
 const cronJob = id => { const m = /^cron_(.+?)(?:_\d{8}_\d{6})?$/.exec(String(id || '')); return m ? m[1] : ''; };
-/** What kind of thread this is for the learning: { agent, job, said, title } (said / title as word sets). Pure. */
-function learnKind({ id = '', agent = '', source = '', said = '', title = '' } = {}) {
+/* What kind of reply it is (wizard-ux issue 2524; James, 7 Dec 2026: "I have clicked \"didn't need me\" for dozens of
+ * these \"I filed this for the builder\" responses, and you never learn from my feedback"): 'handoff' when the reply only
+ * says the work went to the builder (filed / sent / handed / with the builder), is queued or still going, or that he'll
+ * hear once it is on his phone or box; '' otherwise; null with no reply text. A delivery ("is live on your phone") is never one. `reply` is the
+ * status line's ask, else the reply's preview. Pure. */
+const HANDOFF = /\b(?:(?:filed|sent|handed|passed|gone|went|queued|logged|raised|reported|given|added)\b[^.;!?]{0,30}\b(?:to|for|with)\s+(?:the\s+)?builder|(?:is|are|it['’]?s|now|sits|still)\s+with\s+the\s+builder|(?:i['’]ll|i will|we['’]ll|you['’]ll|you will)\b[^.;!?]{0,60}\b(?:when|once|as soon as)\s+(?:the\s+)?(?:fix|it|it['’]s|this|that|change|update|feature)\b[^.;!?]{0,25}\b(?:on|reaches|lands on|in)\s+your\s+(?:phone|box|wizard|mac|ipad))/i;
+const DELIVERED = /\b(?:is|are|it['’]?s|now|went|gone|has gone|has been|have been|was|were|got)\s+(?:now\s+)?(?:live|out|shipped|deployed|installed|released)\b|\bis\s+(?:now\s+)?on\s+your\s+(?:phone|box|wizard)\b|\b(?:live|shipped|deployed|landed|arrived|installed)\s+(?:on|to)\s+your\s+(?:phone|box|wizard|mac|ipad)\b/i;
+// "when / once the fix is on your phone" is a promise, not a delivery.
+const LATER = /\b(?:when|once|as soon as|after|until)\b[^.;!?]*/gi;
+function replyForm(reply) {
+  const t = String(reply || '').trim().slice(0, 400);
+  if (!t) return null; // no reply text: its form is unknown
+  if (DELIVERED.test(t.replace(LATER, ' '))) return '';
+  return HANDOFF.test(t) || PROGRESS.test(t) ? 'handoff' : '';
+}
+/** What kind of thread this is for the learning: { agent, job, said, title, form } (said / title as word sets, form
+ * the reply's kind from replyForm). Pure. */
+function learnKind({ id = '', agent = '', source = '', said = '', title = '', reply = '' } = {}) {
   const job = cronJob(id);
-  return { agent: String(agent || ''), job: job ? 'cron:' + job : source === 'cron' ? 'cron:' : '', said: learnWords(said), title: learnWords(title) };
+  return { agent: String(agent || ''), job: job ? 'cron:' + job : source === 'cron' ? 'cron:' : '', said: learnWords(said), title: learnWords(title), form: replyForm(reply) };
 }
 // Two word sets ask the same thing: at least 2 content words shared, and at least half of the smaller set.
 const wordsMatch = (a, b) => { if (!a?.size || !b?.size) return false; let n = 0; for (const w of a) if (b.has(w)) n++; return n >= 2 && n * 2 >= Math.min(a.size, b.size); };
@@ -410,6 +426,10 @@ const wordsMatch = (a, b) => { if (!a?.size || !b?.size) return false; let n = 0
 function sameKind(a, b) {
   if (!a || !b || a.agent !== b.agent) return false;
   if (a.job || b.job) return !!a.job && a.job === b.job && a.job !== 'cron:';
+  // Issue 2524: two replies of the same form (a builder filing on any topic) are the same kind; a filing and a reply
+  // known not to be one (the delivery "is live on your phone", an answer) never are, whatever their words.
+  if (a.form && a.form === b.form) return true;
+  if (a.form != null && b.form != null && a.form !== b.form) return false;
   return wordsMatch(a.said, b.said) || wordsMatch(a.title, b.title);
 }
 /* Where his votes on other threads of the same kind put this one. `kind` this thread's learnKind, `votes` the examples
@@ -434,7 +454,8 @@ const TRANSCRIPTION = 'transcription';
  * from me and inundating me with noise."): an fyi status line that only says the work is queued, not started, still
  * going, or folded into other work. Pure. */
 const PROGRESS = /\b(?:not (?:been |yet )?started|(?:hasn['’]?t|has not|haven['’]?t|have not|isn['’]?t|is not) (?:been |yet )?(?:started|picked up|begun)|not started yet|(?:waiting|queued|sits|sitting|parked) (?:in|on) (?:the|its|a|their)\b[^.]{0,40}\bqueue|in (?:the|its|a) (?:builder['’]?s? )?(?:normal )?queue|queued|folded into|(?:now |is )?part of the (?:bigger|larger|wider)|merged into the|rolled into|still (?:running|working|in progress|building|being built)|in progress|will (?:start|pick (?:it|this) up)|picked up next|next in line)\b/i;
-const progressNote = s => s?.attention?.state === 'fyi' && PROGRESS.test(String(s.attention.ask || ''));
+// Issue 2524: also a handoff (filed / sent / handed to the builder, "I'll say when it's on your phone": replyForm).
+const progressNote = s => s?.attention?.state === 'fyi' && replyForm(s.attention.ask) === 'handoff';
 const otherAgentRow = s => typeof s?.agent === 'string' && !!s.agent && s.agent !== 'hermes';
 const transcriptionRow = s => s?.origin === TRANSCRIPTION || s?.attention?.origin === TRANSCRIPTION || String(s?.attention?.subject || '').trim() === 'Meetings';
 const wantedResult = s => otherAgentRow(s) || transcriptionRow(s);
@@ -620,5 +641,5 @@ const unreadThreads = (rows, isNew, notes) => new Set((rows || []).filter(s => i
 const unreadCount = rows => new Set((rows || []).filter(r => r.unread).map(r => r.id)).size;
 root.WizChatsListModel = Object.freeze({ STATES, stateOf, stateGroups, WORKING_SORTS, workingOrderOf, workingAt, workingSort, READY_SORTS, sortOf, PRIORITY_TIP, rankOf, readySort, executionStatus, isListWorking, isRunWorking, followUpWorking,
   readyGroups, NOTES_PROJECT, NO_PROJECT, projectOf, titleInProject, projectGroups, GROUP_MODES, groupMode, readyFlat,
-  readyStep, visibleIds, inboxWants, inboxReplied, placeOf, wantedResult, progressNote, learnWords, learnKind, sameKind, learnedPlace, SMART_INBOX, smartInboxOn, sentAsked, sentRequested, sentIndex, sentShown, sentKey, sentThreads, sentRest, ACTIVITY_SORTS, activitySortOf, activityMark, activitySort, activityGroups, activityList, unreadCount, unreadThreads, compareTime, deferred, sessionRow, sessionList, sessionRank, orderSessions, notificationRow, sortNotes, mixedRows, subjectGroups, priorityGroups });
+  readyStep, visibleIds, inboxWants, inboxReplied, placeOf, wantedResult, progressNote, replyForm, learnWords, learnKind, sameKind, learnedPlace, SMART_INBOX, smartInboxOn, sentAsked, sentRequested, sentIndex, sentShown, sentKey, sentThreads, sentRest, ACTIVITY_SORTS, activitySortOf, activityMark, activitySort, activityGroups, activityList, unreadCount, unreadThreads, compareTime, deferred, sessionRow, sessionList, sessionRank, orderSessions, notificationRow, sortNotes, mixedRows, subjectGroups, priorityGroups });
 })(globalThis);

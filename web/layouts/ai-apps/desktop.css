@@ -356,6 +356,9 @@ html[data-shell="desktop"][data-layout="ai-apps"][data-vc-orb] .aad-orb { transl
 html[data-shell="desktop"][data-layout="ai-apps"] .aad-mic { position: absolute; inset: 0; z-index: 1; display: grid; place-items: center; pointer-events: none; color: white; transition: opacity 150ms ease; }
 html[data-shell="desktop"][data-layout="ai-apps"] .aad-mic-i { width: 40%; height: 40%; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 1px 2px color-mix(in srgb, black 55%, transparent)); }
 html[data-shell="desktop"][data-layout="ai-apps"] .aad-orb[data-mode]:not([data-mode="idle"]) .aad-mic { opacity: 0; }
+/* A sealed app's control at the end of its list under the orb (wizard-ux issue 2536): the orb steps aside while it
+ * rests there (never while it records) and comes back once the list scrolls; view chrome sets data-vc-orb="aside". */
+html[data-shell="desktop"][data-layout="ai-apps"][data-vc-orb="aside"] .aad-orb:not([data-mode]:not([data-mode="idle"])) { opacity: 0; visibility: hidden; }
 
 @keyframes aad-spin { to { transform: rotate(360deg); } }
 @keyframes aad-pop { from { opacity: 0; transform: scale(.97); } }

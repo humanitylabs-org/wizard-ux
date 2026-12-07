@@ -153,14 +153,39 @@
   /* The orb bar and the room the orb takes in app windows: core/skin-host-orbbar.js (moved verbatim, wizard-ux issue 1665). */
   const { bottomBar, clearEnd, CONTROLS, fitTabs, floatsOver, frameSpots, hasEntry, INSET_CSS, insetFonts, insetHolders, insetOrbs, insetPlaces, insetSheets, insetWatch, isTabBar, mainScroller, orbEnd, orbTabs, setAttr, shownIn, unmark, WOS_MARKED } = window.WizCore.skinHostParts.orbbar({  });
   layoutLate({ insetPlaces });
+  /* A sealed app frame (browser boundary on: the shell can't read its page) under the view's floating orb (wizard-ux
+   * issue 2536: the desktop orb sat on Messenger's message box). The app itself says how far up the orb must move so
+   * none of its controls sit under it (the phone's orb.spot / orb.lift, issue 2372); the orb then rests just above them,
+   * same size, through the same place() a readable app's spot takes (or steps aside, place({ aside })). Never higher than
+   * 120 px from the frame's top. */
+  let sealedLift = null;
+  function sealedSpot(f, fi) {
+    const BB = window.WizBrowserBoundary;
+    if (!BB?.orbSpot) { frameSpots.delete(f); return; }
+    if (!sealedLift) sealedLift = BB.onOrbLift?.(fr => { if (frameInset && fr?.isConnected) insetFrame(fr); }) || (() => {});
+    let o = null; try { o = fi ? frameOrb?.() : null; } catch (_) { o = null; }
+    const r = f.getBoundingClientRect(), top = o ? o.y - o.d / 2 - r.top : 0;
+    // only an orb that rests over this frame (not beside it, not in a bar below it)
+    const over = !!o && o.d > 0 && r.width > 0 && o.x >= r.left && o.x <= r.right && top >= 0 && top < r.height;
+    let spot = null;
+    // (the box asked about runs 8 px below the orb, so its glow stays off the app's row too)
+    if (over && BB.orbSpot(f, { x: o.x - o.d / 2 - r.left, y: top, w: o.d, h: o.d + 8 })) {
+      const lift = Math.min(Math.max(0, top - 120), BB.orbLift?.(f) || 0);
+      if (lift > 0) spot = Object.freeze({ fx: o.x - r.left, fy: o.y - lift - r.top, d: o.d });
+      // a control at the end of a list the app can't scroll out from under it: the orb steps aside (as the phone's)
+      else if (BB.orbAside?.(f) === true) spot = Object.freeze({ fx: o.x - r.left, fy: o.y - r.top, d: o.d, aside: true });
+    } else if (!over) BB.orbSpot(f, null);
+    frameSpots.set(f, spot);
+    placeSync();
+  }
   function insetFrame(f) {
     // (round 7) a desktop app panel beside the orb's column (AI apps: the app on the right, the orb in the chat): no orb
     // over it, so no room kept for one (no lift, no band)
     let fi = frameInset;
     // (no room for an orb that is not over the frame: beside a document, or below it in a desktop app bar)
     if (fi && document.documentElement.dataset.shell === 'desktop') { try { const o = frameOrb?.(), r = f.getBoundingClientRect(); if (o && r.width && (isDoc && (o.x < r.left || o.x > r.right) || o.y - o.d / 2 >= r.bottom - 1)) fi = 0; } catch (_) {} }
-    let d = null; try { d = f.contentDocument; } catch (_) { return; }
-    if (!d?.documentElement) return;
+    let d = null; try { d = f.contentDocument; } catch (_) { d = null; }
+    if (!d?.documentElement) { sealedSpot(f, fi); return; }
     d.documentElement.style.setProperty('--wos-inset-b', fi + 'px');
     // an app re-draws its bar (a tab picked, a list loaded): look again once it settles (one watcher per document)
     if (fi && d.body && !insetWatch.has(d) && d.defaultView?.MutationObserver) {
