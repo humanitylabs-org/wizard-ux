@@ -324,7 +324,9 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
       keep: (n, f) => { if (n !== keepTa) return false; const ph = f.getAttribute('placeholder'); if (ph !== null && n.placeholder !== ph) n.placeholder = ph; return true; },
       // Set after painting (the thread's measured --ch-over-compose, the jump pills' place and label key): an unchanged
       // repaint leaves them, instead of removing them for the next step to put back (wizard-ux issue 2331).
-      own: (n, a) => (a === 'style' && n.classList.contains('ch-thread')) || ((a === 'style' || a === 'data-sig') && n.matches('[data-chjump], [data-chlatest]')),
+      // A back swipe in the Android app's document-scrolled chat moves each of the thread's pieces (core/thread-swipe-back.js,
+      // wizard-ux issue 2522): a repaint while the finger rests keeps them where the finger put them.
+      own: (n, a) => (a === 'style' && (n.classList.contains('ch-thread') || (!!n.style?.translate && !!n.parentElement?.classList.contains('ch-thread')))) || ((a === 'style' || a === 'data-sig') && n.matches('[data-chjump], [data-chlatest]')),
     });
     if (!morphed) {
       if (!(keepTa && hadFocus && rebuildAround(el, threadHTML, keepTa))) {
