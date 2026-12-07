@@ -33,10 +33,13 @@ function fixture({ on = true, shell = 'phone' } = {}) {
   const app = { id: 'messenger', name: 'Messenger', kind: 'wizard', url: '/messenger/' };
   const root = { dataset: { shell, ...(on ? { tweaks: 'wizard/other wizard/app-frame' } : { tweaks: 'wizard/other' }) } };
   const window = { WizCore: { apps: () => ({ APPS: [app] }), workspaceNav: { setCount() {} } }, dispatchEvent() {}, WosContextMenu: { open: o => menus.push(o) } };
-  vm.runInNewContext(source, { window, location, URL, CSS: { escape: s => s }, addEventListener() {}, setInterval() {}, setTimeout, clearTimeout, document: { hidden: false, readyState: 'loading', documentElement: root, addEventListener() {}, querySelector: () => null, querySelectorAll: () => [], createElement: t => new El(t) }, CustomEvent: class {}, navigator: {}, JSON });
+  const watchers = [];
+  class MutationObserver { constructor(fn) { this.fn = fn; } observe(el) { if (el === root) watchers.push(this.fn); } disconnect() {} }
+  vm.runInNewContext(source, { window, location, URL, MutationObserver, CSS: { escape: s => s }, addEventListener() {}, setInterval() {}, setTimeout, clearTimeout, document: { hidden: false, readyState: 'loading', documentElement: root, addEventListener() {}, querySelector: () => null, querySelectorAll: () => [], createElement: t => new El(t) }, CustomEvent: class {}, navigator: {}, JSON });
   window.WizAppServices.attach(frame, { appId: app.id, path: app.url, isVisible: () => true });
   const service = window.WizAppServices.connect(child, {});
-  return { win, bar, posted, menus, service, frame };
+  const flip = on => { root.dataset.tweaks = on ? 'wizard/app-frame' : ''; for (const fn of watchers) fn([]); };
+  return { win, bar, posted, menus, service, frame, flip };
 }
 const box = f => f.bar.children.find(c => c.className === 'wtools');
 const slotOf = b => Object.fromEntries(b.children.filter(c => !c.hidden).map(c => [c.dataset.tool, c.dataset.slot || '']));
@@ -123,4 +126,10 @@ test('switch on: every glyph the frame draws has Agents\' ink box and line, and 
     else assert.ok(Math.abs(size - refSize) <= 0.6, `${name}: ${size.toFixed(1)} px of ink beside Agents' ${refSize.toFixed(1)} px`);
   }
   assert.ok(Math.abs(glyphs.compose.length / ref.length - 1) < 0.15, `New message draws ${(glyphs.compose.length / ref.length).toFixed(2)}x the magnifier's line`);
+});
+test('the switch flipping while an app shows its own header: on takes that header away, off gives it back', () => {
+  const f = fixture({ on: false }); assert.equal(f.service.titlebar.set({ own: true }), true); assert.equal(f.frame.own, true);
+  f.flip(true); assert.equal(f.frame.own, false); // the shell's one header shows over the window
+  f.flip(false); assert.equal(f.frame.own, true); // the app's own header, as it asked
+  f.service.titlebar.set([SEARCH]); f.flip(true); f.flip(false); assert.equal(f.frame.own, false); // a later list ends the request
 });

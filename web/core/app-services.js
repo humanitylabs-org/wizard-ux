@@ -407,7 +407,8 @@
   try {
     new MutationObserver(() => {
       const on = appFrame(); if (on === framedNow) return; framedNow = on;
-      for (const st of frames.values()) { if (st.tools) paintTools(st); if (st.tabs) paintTabs(st); }
+      // An app that asked for its own header loses it while the frame is on and gets it back when it goes off.
+      for (const st of frames.values()) { if (st.ownHead) st.frame.toggleAttribute?.('data-app-head', !on); if (st.tools) paintTools(st); if (st.tabs) paintTabs(st); }
       window.dispatchEvent(new CustomEvent('wizard:app-tools'));
     }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] });
   } catch (_) {}
@@ -502,8 +503,8 @@
   function setTools(st, list, base) {
     // One app frame (wizard-ux issue 2544, switch wizard/app-frame, off by default): the shell's header is the only one,
     // so an app's own header is refused (false) and the app keeps the shell's above it.
-    if (ownHead(list) && appFrame()) { st.tools = []; st.frame.toggleAttribute?.('data-app-head', false); paintTools(st); window.dispatchEvent(new CustomEvent('wizard:app-tools')); return false; }
-    const own = ownHead(list);
+    const own = ownHead(list); st.ownHead = own;
+    if (own && appFrame()) { st.tools = []; st.frame.toggleAttribute?.('data-app-head', false); paintTools(st); window.dispatchEvent(new CustomEvent('wizard:app-tools')); return false; }
     st.tools = own ? [] : cleanTools(st, list, base);
     st.frame.toggleAttribute?.('data-app-head', own);
     const shown = paintTools(st); window.dispatchEvent(new CustomEvent('wizard:app-tools')); return shown;
