@@ -1042,13 +1042,13 @@ html[data-shell="desktop"][data-layout="ai-apps"] .aad-chan .ch-chan.cur > .ch-c
 /* Wizard for Mac (wizard-os#543): the window's red/yellow/green buttons sit over the top-left of the full-size web view,
  * which here is the sidebar header. Keep a band the height of the Mac title bar above the sidebar's header and the
  * folded rail, and start the chat title beside the rail after the buttons. The Mac app reports where the buttons end
- * as --wz-titlebar-left (80 px at 100% zoom, more when zoomed out, 0 in full screen where they are hidden); the 28 pt
- * title bar scales with it (28 / 80), so the band follows zoom and goes in full screen; 28 px when the app does not
- * say. Plain browsers and phones are untouched. */
-html[data-shell="desktop"][data-layout="ai-apps"][data-native-chrome="mac"] { --aad-mac-top: calc(var(--wz-titlebar-left, 80px) * 0.35); }
+ * as --wz-titlebar-left (80 px at 100% zoom, more when zoomed out, 0 in full screen where they are hidden); the band is
+ * the shell's one reserved area (web/core/base.css, wizard-ux#2512): --wz-chrome-top (the app's --wz-titlebar-top, or
+ * the 28 pt title bar scaled with zoom, 28 / 80) and --wz-chrome-left. Plain browsers and phones are untouched. */
+html[data-shell="desktop"][data-layout="ai-apps"][data-native-chrome="mac"] { --aad-mac-top: var(--wz-chrome-top); }
 html[data-shell="desktop"][data-layout="ai-apps"][data-native-chrome="mac"] .aad-sh { margin-top: var(--aad-mac-top); }
 html[data-shell="desktop"][data-layout="ai-apps"][data-native-chrome="mac"] .aad-rail { padding-top: calc(8px + var(--aad-mac-top)); }
-html[data-shell="desktop"][data-layout="ai-apps"][data-native-chrome="mac"] .aad-ctop { padding-left: max(20px, calc(var(--wz-titlebar-left, 96px) - var(--aad-side) + 8px)); }
+html[data-shell="desktop"][data-layout="ai-apps"][data-native-chrome="mac"] .aad-ctop { padding-left: max(20px, calc(var(--wz-chrome-left) - var(--aad-side) + 8px)); }
 html[data-shell="desktop"][data-layout="ai-apps"][data-native-chrome="mac"][data-aad-focus] .aad-hback { top: calc(12px + var(--aad-mac-top)); }
 /* Wizard for Mac (wizard-os#548): empty click-through stand-ins in #bar for the chat's and app panel's header buttons, so
  * the Mac app's title-bar drag strip leaves those spots to the page (desktop.js macHoles). Never seen, never hit. */

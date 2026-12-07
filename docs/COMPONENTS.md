@@ -19,7 +19,7 @@ Back: `WizEscapeBack`, `WosBack`; `WizChatsHost.registerBack`/back.push share re
 | App identity/root | `WizardAppIdentity` (`web/core/app-identity.js`), loaded by SDK |
 | Composer input | `WizardApp.composer.bind` (Chats' `web/core/composer-input.js`) |
 | File chip before send | `WizardApp.attachChip.node` (Chats' tray, `core/attach-chip.js`) |
-| Photo/video viewer | `WizardApp.media.view(items, i)` = `WosChat.viewer` (zoom) |
+| Photo/video viewer | `WizardApp.media.view(items, i)` = `WosChat.viewer` (zoom); Mac buttons: `.wz-clear-chrome` |
 | Same-app companion | `WizardApp.shell.openCompanion`→`WizCompanionPane` (`web/core/companion-pane.js`); [API](shared-app-services-host.md) |
 | Back in app; leave on dismiss | `WizardApp.back.register/push`, `nav.back/onHome`; `WizOpenApp(id,path)` validates repair app URL + origin |
 | Skin/tokens/mode | `WizardApp.theme.get/onChange`, `--wz-*` (`--wz-owner-message`); fresh: `view.onRefresh` |
@@ -126,7 +126,7 @@ Back: `WizEscapeBack`, `WosBack`; `WizChatsHost.registerBack`/back.push share re
 
 ## Plumbing (single owner; files in `web/core/` unless noted)
 
-`WizCompanionPane`, `WizardApp`, `WizAppCapture`, `WizComposerInput`, `WizAttachChip`, `WosSkinFrame`, `WosDevice`, `WizAppServices` (`app-services.js`; stopped), `WizCore` (`core.js`, `bridge.js`), `WizCore.tick` (`idle-tick.js`), `WizConfig`, `WosWriteGuard` (write loops), `WosPoll` (`poll-clock.js`: hidden gate, shared beat, change number), `WizReach`, `WizAndroidRelay`, `WizBackgroundAudio` (`background-audio`, rate), `WizHomeScreenPolicy`/`WizPinDoc` (`home-screen-policy.js`), `WosOwnViews`,`WosShareSheet`,`WosBell`,`WosResources`,`WosUsage`,`WizPhotosRelay`,`WosMusic`, `WizDeviceLegacy` (`voice-legacy.js`), openers `WizAppOpen`, `WizCanOpen`, `WizOpenApp`, `WizOpenAgentChats` (`app.js`), `WosBoundView` (+peek card), `WosLazyFrames`, `WosWorkspaceSync`, `WosMedia`, `WizWorkspaces` ([contract](workspaces.md)), `WizShellBoundary`, `WizBrowserBoundary` ([details](component-contract-details.md)), `WizBoundaryClient`.
+`WizCompanionPane`,`WizardApp`,`WizAppCapture`,`WizComposerInput`,`WizAttachChip`,`WosSkinFrame`,`WosDevice`,`WizAppServices` (`app-services.js`; stopped), `WizCore` (`core.js`,`bridge.js`), `WizCore.tick` (`idle-tick.js`), `WizConfig`,`WosWriteGuard` (write loops), `WosPoll` (`poll-clock.js`: hidden gate, shared beat, change number), `WizReach`,`WizAndroidRelay`,`WizBackgroundAudio` (`background-audio`, rate), `WizHomeScreenPolicy`/`WizPinDoc` (`home-screen-policy.js`), `WosOwnViews`,`WosBell`,`WosResources`,`WosUsage`,`WizPhotosRelay`,`WosMusic`,`WizDeviceLegacy` (`voice-legacy.js`), openers `WizAppOpen`,`WizCanOpen`,`WizOpenApp`,`WizOpenAgentChats` (`app.js`), `WosBoundView` (+peek card), `WosLazyFrames`,`WosWorkspaceSync`,`WosMedia`,`WizWorkspaces` ([contract](workspaces.md)), `WizShellBoundary`,`WizBrowserBoundary` ([details](component-contract-details.md)), `WizBoundaryClient`.
 
 AI usage: EXTEND `WosResources`/`WosUsage`: extra, `signedIn` ([details](component-contract-details.md)).
 
