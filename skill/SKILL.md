@@ -205,7 +205,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Messenger on every new Wizard**: New Wizards get Messenger.
 - **No agent name on chats when you have one agent**: One agent: no name.
 - **Now playing**: Bars on a playing app's icon; tap to pause.
-- **Old AI in Welcome**: Importer step before Say hello.
+- **Old AI in Welcome**: Importer step: Welcome, Mac setup.
 - **One quiet phone notification**: Android: no Ready line.
 - **One Stop button**: Running chat: Stop only in the box.
 - **One-tap Snooze · bottom of Ready**: Snooze parks a thread at Ready's bottom.
