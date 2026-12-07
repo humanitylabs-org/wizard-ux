@@ -73,3 +73,6 @@ html[data-skin="obsidian"] .wl-mic.on{color:black}
 .wl-offer-more .wl-skip{margin:0}
 /* Bring what your old AI knows (switch wizard/bring-old-ai-onboarding): the Importer in the card */
 .wl-embed+.wl-primary{margin-top:16px}
+/* The Importer's screen takes the room the issue's line leaves, so Not now / Continue stay on screen without scrolling. */
+.wl-frame.wl-embed{height:max(180px,min(440px,calc(100dvh - 400px)))}
+@media (max-width:600px){.wl-frame.wl-embed{height:max(180px,calc(92dvh - 400px))}}

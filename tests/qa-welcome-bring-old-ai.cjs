@@ -46,7 +46,7 @@ const BOUNDARY = `<!doctype html><html data-tweaks="${SWITCH}"><head><meta chars
   window.WosSkin = { list: [{ id: 'nebula', name: 'Nebula', t: {} }], current: 'nebula', set() {} };</script>
 <script src="/wizard-os-home/core/app-services-windows.js"></script><script src="/wizard-os-home/core/app-services-boundary.js"></script><script src="/wizard-os-home/core/app-services.js"></script>
 <script src="/wizard-os-home/core/welcome.js"></script></head>
-<body><script>window.WosWelcome.boot({ app: id => APPS.find(a => a.id === id) || null, deeplinked: () => true });</script></body></html>`;
+<body><script>window.WosWelcome.boot({ app: id => APPS.find(a => a.id === id) || null, deeplinked: () => false, busy: () => false });</script></body></html>`;
 let installed = true, installs = 0;
 const json = (res, code, body) => { res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(body)); };
 const server = http.createServer((req, res) => {
@@ -100,7 +100,9 @@ const check = (ok, what) => { (ok ? notes : fails).push(what); console.log((ok ?
     page.on('pageerror', e => notes.push(`pageerror: ${e.message}`));
     await page.goto(base + '/wizard-os-home/');
     await page.waitForFunction(() => window.WosWelcome?.active, null, { timeout: 20000 });
-    if (on) await page.waitForFunction(sw => (document.documentElement.dataset.tweaks || '').split(' ').includes(sw), SWITCH, { timeout: 10000 }).catch(() => {});
+    await page.waitForFunction(() => /Pick a skin/.test(document.querySelector('.wl-card h2')?.textContent || ''), null, { timeout: 15000 })
+      .catch(async () => console.log('welcome opened at: ' + await page.evaluate(() => document.querySelector('.wl-card')?.innerText.slice(0, 300))));
+    if (on) await page.waitForFunction(sw => (document.documentElement.dataset.tweaks || '').split(' ').includes(sw), SWITCH, { timeout: 30000 }).catch(() => {});
     return { ctx, page };
   }
   const state = page => page.evaluate(() => {
@@ -141,6 +143,13 @@ const check = (ok, what) => { (ok ? notes : fails).push(what); console.log((ok ?
       check(!!s.frame && /\/importer\/\?embedded=1$/.test(s.frame.src) && s.frame.allow === "geolocation 'none'" && s.frame.label && !s.frame.title,
         `on: the Importer's own screen is in the card (${JSON.stringify(s.frame)})`);
       check(s.next && s.next.text === 'Not now' && !s.next.disabled && !s.next.primary, `on: Not now shows (${JSON.stringify(s.next)})`);
+      for (const h of [860, 667]) { // the button is on screen without scrolling, on a tall and a short phone
+        await page.setViewportSize({ width: 412, height: h }); await page.waitForTimeout(200);
+        const r = await page.evaluate(() => { const b = document.querySelector('.wl-card [data-wl="bring-next"]').getBoundingClientRect(), f = document.querySelector('.wl-card iframe').getBoundingClientRect();
+          const c = document.querySelector('.wl-card'); return { top: b.top, bottom: b.bottom, vh: innerHeight, frame: Math.round(f.height), scrolled: c.scrollTop }; });
+        check(r.top >= 0 && r.bottom <= r.vh && r.scrolled === 0 && r.frame >= 180, `on: at 412x${h} Not now is on screen (${JSON.stringify(r)})`);
+      }
+      await page.setViewportSize({ width: 412, height: 860 }); await page.waitForTimeout(200);
       // Not now skips to Say hello; Back returns to the step.
       await page.locator('.wl-card [data-wl="bring-next"]').click(); await page.waitForTimeout(200);
       const skipped = (await state(page)).title;
@@ -218,7 +227,8 @@ const check = (ok, what) => { (ok ? notes : fails).push(what); console.log((ok ?
       page.on('pageerror', e => notes.push(`pageerror: ${e.message}`));
       await page.goto(base + '/boundary');
       const on = await page.evaluate(() => !!window.WizBrowserBoundary?.enabled);
-      await page.evaluate(() => window.WosWelcome.open('look'));
+      // The Welcome opens by itself on this brand-new Wizard (boot reads the box first, as on a real one).
+      await page.waitForFunction(() => window.WosWelcome?.active && /Pick a skin/.test(document.querySelector('.wl-card h2')?.textContent || ''), null, { timeout: 15000 }).catch(() => {});
       if (process.env.QA_DEBUG) console.log(await page.evaluate(() => document.querySelector('.wl-card')?.innerHTML.slice(0, 800)));
       await page.locator('.wl-card [data-wl="next"]').click();
       await until(page, () => document.querySelector('.wl-card iframe'));
