@@ -20,12 +20,18 @@
    * squares with a small hat. Filled, no outline, in the tile's own colour (core/phone-sections.css sets it) with a
    * light sheen: 15% lighter at the top, 9% darker at the bottom, about 24 degrees off horizontal. Each shape is drawn
    * at its ink size in a 24 px box, the tops where the four read as one row (the hat's at 1.65, the bubbles' at 2.95,
-   * the grid's at .65). An app pinned into the Messenger slot, or one open in Apps, keeps its own icon and name. */
+   * the grid's at .65). An app pinned into the Messenger slot, or one open in Apps, keeps its own icon and name.
+   * The two bubbles are Lucide's own silhouettes (wizard-ux issue 2514), not a body and a tail drawn apart: Agents is
+   * message-circle (M7.9 20A9 9 0 1 0 4 16.1L2 22Z), Messages message-square (M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1
+   * 2-2h14a2 2 0 0 1 2 2z), each filled plus its 2 px round stroke. That stroke is written into the outline (the circle's
+   * radius and the square's corners one px larger, the tail's tip rounded with a 1 px radius), so the bar stays fill
+   * only, and the whole is scaled to the ink it had: Agents by 19.7/21 to 19.7 px at 2.15,2.95, Messages by 18.7/20 to
+   * 18.7 px at 2.65,2.95 (tests/phone-bar-filled.test.mjs checks both against the stroked Lucide originals). */
   const HAT = 'M3.35 23.95L9.18 8.54C10.05 6.4 10.18 3.55 8.93 2.36C8.69 2.08 8.86 1.65 9.43 1.65C11.54 1.77 13.28 4.5 15.02 8.31L20.65 23.95H14.15V20.19C14.15 19.36 13.03 19 12.09 18.46C11.14 19 10.05 19.36 10.05 20.19V23.95z';
   const SHAPES = {
     home: `<path d="${HAT}"/>`,
-    chats: '<circle cx="12.9" cy="11.9" r="8.95"/><path d="M5.3 16.6Q4.6 20.6 2.15 22.65Q6.4 22.2 8.9 19.7z"/>',
-    slot: '<rect x="2.65" y="2.95" width="18.7" height="15.2" rx="4.6"/><path d="M4.6 16.6Q4.4 20 3.4 21.65Q7.2 21 10.2 17.6z"/>',
+    chats: '<path d="M8.546 20.852A9.381 9.381 0 1 0 3.948 16.254L2.2 21.411A.938 .938 0 0 0 3.389 22.6Z"/>',
+    slot: '<path d="M21.35 15.105A2.805 2.805 0 0 1 18.545 17.91H7.712L4.246 21.376A.935 .935 0 0 1 2.65 20.715V5.755A2.805 2.805 0 0 1 5.455 2.95H18.545A2.805 2.805 0 0 1 21.35 5.755Z"/>',
     apps: `<rect x="2" y="2.35" width="8.6" height="8.6" rx="2.4"/><rect x="2" y="13.75" width="8.6" height="8.6" rx="2.4"/><rect x="13.4" y="13.75" width="8.6" height="8.6" rx="2.4"/><path transform="translate(12.157 -.112) scale(.4619)" d="${HAT}"/>`,
   };
   const filled = n => `<span class="dsg pbf-ic" data-pbf="${n}"><svg viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="pbf-${n}" gradientUnits="userSpaceOnUse" x1="6.65" y1="0" x2="17.35" y2="24">` +
