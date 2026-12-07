@@ -76,21 +76,39 @@
   function items() { return [...ITEMS.slice(0, 2), SAVE_ITEM, ...ITEMS.slice(2)]; }
   const order = ids => { const at = id => DEFAULT.indexOf(id); return ids.slice().sort((a, b) => at(a) - at(b)); };
   const CHIPS_KEY = 'wos.selmenu.chips.v1', SAVE_KEY = 'wos.selmenu.saveTo.v1', SAVERS_KEY = 'wos.selmenu.savers.v1';
+  // Each default is a short phrase saying its own word (James, 8 Dec 2026, wizard-ux#2545).
   const DEFAULT_CHIPS = Object.freeze([
+    { id: 'expand', label: 'Expand', text: 'Expand on this.' },
+    { id: 'clarify', label: 'Clarify', text: 'Please clarify.' },
+    { id: 'explain', label: 'Explain', text: 'Explain this.' },
+    { id: 'simplify', label: 'Simplify', text: 'Say this more simply.' },
+    { id: 'example', label: 'Example', text: 'Give me an example.' },
+  ].map(c => Object.freeze(c)));
+  // Earlier defaults: the six (wizard-ux#2327) and the seven with Counter before it. A list still exactly one of them was
+  // never edited, so it becomes the new defaults (shown at once here, and on the box by item operations after a pull,
+  // live-work.js); any other list is the owner's and stays as it is.
+  const OLD_SIX = [
     { id: 'expand', label: 'Expand', text: 'Expand on this.' },
     { id: 'clarify', label: 'Clarify', text: 'What do you mean here? Plain words, no internal references.' },
     { id: 'simplify', label: 'Simplify', text: 'Say this more simply.' },
     { id: 'evidence', label: 'Evidence', text: 'How solid is this? Strongest evidence, real numbers, and whether it has serious pedigree.' },
     { id: 'source', label: 'Source', text: 'Whose idea is this: a named thinker’s words, an existing framework, or your synthesis?' },
     { id: 'example', label: 'Example', text: 'Give me a concrete example.' },
-  ].map(c => Object.freeze(c)));
-  // Counter left the defaults (James, 2 Dec 2026, wizard-ux#2327). A list still exactly the old seven was never edited:
-  // it loses Counter too (shown at once here, and taken off the box by one item operation after a pull, live-work.js);
-  // any other list is the owner's and stays as it is.
-  const OLD_COUNTER = { id: 'counter', label: 'Counter', text: 'What’s the strongest counterpoint?' };
-  const untouchedOld = v => Array.isArray(v) && v.length === DEFAULT_CHIPS.length + 1
-    && [...DEFAULT_CHIPS, OLD_COUNTER].every((c, i) => v[i] && v[i].id === c.id && v[i].label === c.label && v[i].text === c.text);
-  const retiredChipOps = v => untouchedOld(v) ? [{ op: 'remove', key: 'replyShortcuts', item: OLD_COUNTER.id }] : [];
+  ];
+  const OLD_LISTS = [OLD_SIX, [...OLD_SIX, { id: 'counter', label: 'Counter', text: 'What’s the strongest counterpoint?' }]];
+  const sameList = (v, list) => v.length === list.length && list.every((c, i) => v[i] && v[i].id === c.id && v[i].label === c.label && v[i].text === c.text);
+  const untouchedOld = v => Array.isArray(v) && OLD_LISTS.some(list => sameList(v, list));
+  // The old list into the new one by item operations (sent together), so an edit another device makes meanwhile stays.
+  const retiredChipOps = v => {
+    if (!untouchedOld(v)) return [];
+    const keep = new Set(DEFAULT_CHIPS.map(c => c.id)), ops = v.filter(c => !keep.has(c.id)).map(c => ({ op: 'remove', key: 'replyShortcuts', item: c.id }));
+    DEFAULT_CHIPS.forEach((c, i) => {
+      const had = v.find(o => o.id === c.id);
+      if (!had) ops.push({ op: 'add', key: 'replyShortcuts', item: { ...c } }, { op: 'move', key: 'replyShortcuts', item: c.id, items: DEFAULT_CHIPS.slice(i + 1).map(n => n.id), after: DEFAULT_CHIPS.slice(0, i).reverse().map(n => n.id) });
+      else if (had.label !== c.label || had.text !== c.text) ops.push({ op: 'set', key: chipKey(c.id), item: { label: c.label, text: c.text } });
+    });
+    return ops;
+  };
   const CHIP_ID = /^[a-z0-9][a-z0-9-]{0,39}$/, CTRL = /[\u0000-\u001f\u007f]/;
   const okText = (v, n) => typeof v === 'string' && v.trim().length > 0 && v.length <= n && !CTRL.test(v);
   const okChip = c => !!c && typeof c === 'object' && typeof c.id === 'string' && CHIP_ID.test(c.id) && okText(c.label, 24) && okText(c.text, 500);
@@ -98,9 +116,9 @@
   function chips() {
     try {
       let v = JSON.parse(localStorage.getItem(CHIPS_KEY) || 'null');
-      // The untouched old seven: the cache itself becomes the six, so the next edit (on a box without shared
-      // preferences too) starts from the six and Counter never comes back. A box's own list replaces it on the next pull.
-      if (untouchedOld(v)) { v = v.slice(0, -1); try { localStorage.setItem(CHIPS_KEY, JSON.stringify(v)); } catch (e) {} }
+      // An untouched old list: the cache itself becomes the new defaults, so the next edit (on a box without shared
+      // preferences too) starts from them and the old ones never come back. A box's own list replaces it on the next pull.
+      if (untouchedOld(v)) { v = DEFAULT_CHIPS.map(c => ({ ...c })); try { localStorage.setItem(CHIPS_KEY, JSON.stringify(v)); } catch (e) {} }
       if (Array.isArray(v)) return v.filter(okChip).map(c => ({ id: c.id, label: c.label, text: c.text }));
     } catch (e) {}
     return DEFAULT_CHIPS.map(c => ({ ...c }));

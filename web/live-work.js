@@ -126,8 +126,8 @@ window.WizCore.liveParts.work = function ({ J, req }) {
       const j = await r.json();
       if (!j || prefsPending || rev !== prefsRevision) return;
       acceptPrefs(j);
-      // Reply shortcuts' retired default (wizard-ux#2327): the box's list still the untouched old seven loses Counter,
-      // by one item operation on the box's own list, so an edit made on another device is never overwritten.
+      // Reply shortcuts' retired defaults (wizard-ux issues 2327 and 2545): the box's list still an untouched old default list
+      // becomes the new defaults by item operations on the box's own list, so an edit made on another device is kept.
       if (!queuedOps().some(o => opField(o) === 'replyShortcuts')) { const ops = window.WosSelMenu?.retiredChipOps?.(j.replyShortcuts) || []; if (ops.length) prefOps(ops); }
     } catch (e) { /* Older/offline service: retain this device's cached choice, never reset it. */ }
   };
