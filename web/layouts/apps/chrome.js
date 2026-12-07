@@ -93,8 +93,11 @@ export function viewChrome(api, { openIds, goOpen = null, inset = null, orb = nu
   const home = () => { const o = rawSpot?.(); return o ? { x: o.x - moved.dx, y: o.y - moved.dy, d: o.d } : null; };
   function placeOrb() {
     const want = ownSpot || appSpot, h = want ? home() : null;
-    const t = want && h && h.d > 0 ? { dx: Math.round(want.x - h.x), dy: Math.round(want.y - h.y), k: Math.round(Math.min(1, want.d / h.d) * 1000) / 1000 } : { dx: 0, dy: 0, k: 1 };
-    const at = want ? (ownSpot ? 'composer' : 'row') : '';
+    // (an app's spot can also say aside: a control the orb would cover that can't be scrolled out from under it; the
+    // orb stays put and the view's CSS hides it there, html[data-vc-orb="aside"], wizard-ux issue 2536)
+    const aside = !ownSpot && appSpot?.aside === true;
+    const t = want && !aside && h && h.d > 0 ? { dx: Math.round(want.x - h.x), dy: Math.round(want.y - h.y), k: Math.round(Math.min(1, want.d / h.d) * 1000) / 1000 } : { dx: 0, dy: 0, k: 1 };
+    const at = want ? (ownSpot ? 'composer' : aside ? 'aside' : 'row') : '';
     if (t.dx === moved.dx && t.dy === moved.dy && t.k === moved.k && (root.dataset.vcOrb || '') === at) return;
     moved = t;
     if (at) { root.style.setProperty('--vc-orb-dx', t.dx + 'px'); root.style.setProperty('--vc-orb-dy', t.dy + 'px'); root.style.setProperty('--vc-orb-k', String(t.k)); root.dataset.vcOrb = at; }

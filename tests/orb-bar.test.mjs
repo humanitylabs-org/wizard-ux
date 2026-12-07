@@ -190,7 +190,9 @@ test('a sealed app under the desktop orb: the app says how far up, the orb rests
   assert.deepEqual({ ...places.at(-1) }, { x: 748, y: 799, d: 60 }, 'the app\'s message box is under it: the orb moves up clear of it, same size');
   lift = 5000; hears[0](w.f);
   assert.deepEqual({ ...places.at(-1) }, { x: 748, y: 198, d: 60 }, 'never higher than 120 px from the frame\'s top');
-  lift = 0; hears[0](w.f);
+  lift = 0; let aside = true; boundary.orbAside = () => aside; hears[0](w.f);
+  assert.deepEqual({ ...places.at(-1) }, { x: 748, y: 860, d: 60, aside: true }, 'a control at the end of a list it can\'t leave: the orb steps aside where it is');
+  aside = false; hears[0](w.f);
   assert.equal(places.at(-1), null, 'the controls went: back to its own spot');
   assert.equal(hears.length, 1, 'one listener for every frame');
   // the narrow window's bar orb sits below the app: nothing is asked, and an earlier question is withdrawn
@@ -228,6 +230,10 @@ test('the views hand over the dock orb: its untransformed spot goes to the shell
     assert.deepEqual(p.got.orb(), { x: 195, y: 806, d: 66 }, 'the bars still go around the orb\'s own spot');
     p.got.place(null);
     assert.equal(p.st['--vc-orb-dx'], undefined); assert.equal(p.root.dataset.vcOrb, undefined, 'back to its fixed spot');
+    // a sealed app's control the orb can't be lifted off (wizard-ux issue 2536): it stays put and steps aside
+    p.got.place({ x: 195, y: 806, d: 66, aside: true });
+    assert.equal(p.root.dataset.vcOrb, 'aside'); assert.equal(p.st['--vc-orb-dx'], '0px'); assert.equal(p.st['--vc-orb-k'], '1');
+    p.got.place(null); assert.equal(p.root.dataset.vcOrb, undefined);
     const desk = run('desktop');
     assert.equal(desk.got.px, FLOAT_INSET.desktop); assert.equal(desk.got.orb, null, 'no dock orb on the desktop: the lift');
     const own = run('desktop', { orb: () => ({ x: 864, y: 780, d: 60 }) });

@@ -156,7 +156,8 @@
   /* A sealed app frame (browser boundary on: the shell can't read its page) under the view's floating orb (wizard-ux
    * issue 2536: the desktop orb sat on Messenger's message box). The app itself says how far up the orb must move so
    * none of its controls sit under it (the phone's orb.spot / orb.lift, issue 2372); the orb then rests just above them,
-   * same size, through the same place() a readable app's spot takes. Never higher than 120 px from the frame's top. */
+   * same size, through the same place() a readable app's spot takes (or steps aside, place({ aside })). Never higher than
+   * 120 px from the frame's top. */
   let sealedLift = null;
   function sealedSpot(f, fi) {
     const BB = window.WizBrowserBoundary;
@@ -171,6 +172,8 @@
     if (over && BB.orbSpot(f, { x: o.x - o.d / 2 - r.left, y: top, w: o.d, h: o.d + 8 })) {
       const lift = Math.min(Math.max(0, top - 120), BB.orbLift?.(f) || 0);
       if (lift > 0) spot = Object.freeze({ fx: o.x - r.left, fy: o.y - lift - r.top, d: o.d });
+      // a control at the end of a list the app can't scroll out from under it: the orb steps aside (as the phone's)
+      else if (BB.orbAside?.(f) === true) spot = Object.freeze({ fx: o.x - r.left, fy: o.y - r.top, d: o.d, aside: true });
     } else if (!over) BB.orbSpot(f, null);
     frameSpots.set(f, spot);
     placeSync();
