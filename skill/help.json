@@ -351,6 +351,10 @@
       "help": "Pin any app's card or widgets to Home.",
       "where": "Settings › Try new features › App cards and widgets on Home"
     },
+    "wizard/mac-style-notifications": {
+      "help": "Notices as macOS cards top right; iOS banners on phones.",
+      "where": "Settings › Try new features › Notifications like a Mac"
+    },
     "miguel/send-and-go": {
       "where": "Settings › Try new features › Send and go"
     },
@@ -386,6 +390,7 @@
       "where": "Settings › Try new features › Repair the agent's Wizard connection"
     },
     "wizard/unified-inbox": {
+      "help": "Chats is the inbox: Notifications’ alerts and app inbox feeds are yellow threads in Chats, labelled with their app (several from one app fold into one row), with Open, Done, Snooze and Resolve this; done ones under Archive.",
       "where": "Settings › Chats & app screens › Notifications › Notifications in Chats (on for everyone)"
     },
     "miguel/ai-apps": {

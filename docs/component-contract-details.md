@@ -120,6 +120,7 @@ One owner per capability: [gate](app-reuse-gate.md).
 AI usage: EXTEND `WosResources`/`WosUsage` for extra usage; an unknown cap or spend shows as text, never zero or unlimited (`tests/claude-extra-usage.test.mjs`).
 
 AI usage (from COMPONENTS.md): Claude extra is the OAuth prepaid balance, never inferred (`tests/claude-extra-usage.test.mjs`).
+AI usage (from COMPONENTS.md): EXTEND `WosResources`/`WosUsage`: extra, `signedIn`.
 
 Devices: `WizPhoneConnect`, #677 + #648, shared kit. Setup/Mac reuse; +16px tinted Setup action, step-2 green check/Show again, final Done.
 

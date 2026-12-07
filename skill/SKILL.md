@@ -205,6 +205,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Message menu on long-press**: Hold a message: Copy, Share, Reply.
 - **Messenger on every new Wizard**: New Wizards get Messenger.
 - **No agent name on chats when you have one agent**: One agent: no name.
+- **Notifications like a Mac**: Notices as macOS cards top right; iOS banners on phones.
 - **Now playing**: Playing app's icon: bars; tap pauses.
 - **Old AI in Welcome**: Importer step: Welcome, Mac setup.
 - **One quiet phone notification**: Android: no Ready line.
@@ -232,7 +233,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Zoom in on pictures**: Zoom buttons.
 
 Switches that are ordinary settings or views, not tester switches:
-- **Notifications in Chats**: Chats is the inbox: Notifications’ alerts and every app with an inbox feed are yellow threads in Chats, labelled with their app; several from one app fold into one row. They open in the chat window with Open, Done, Snooze and Resolve this (the rest from that app listed under, with Done all); done ones under Archive. Where: Settings › Chats & app screens › Notifications › Notifications in Chats (on for everyone).
+- **Notifications in Chats**: Chats is the inbox: Notifications’ alerts and app inbox feeds are yellow threads in Chats, labelled with their app (several from one app fold into one row), with Open, Done, Snooze and Resolve this; done ones under Archive. Where: Settings › Chats & app screens › Notifications › Notifications in Chats (on for everyone).
 - **Different shell view - AI apps**: Chats left, chat centre, apps right. Where: desktop: Settings › Appearance › Shell view › AI apps (Desks is the other choice). (desktop only).
 - **Open the holding app**: Update banner opens it. Where: Settings › Try new features › Open the holding app.
 

@@ -28,5 +28,21 @@
     "shells": [
       "desktop"
     ]
+  },
+  "wizard/mac-style-notifications": {
+    "id": "wizard/mac-style-notifications",
+    "name": "Notifications like a Mac",
+    "version": "1.0.0",
+    "author": "wizard",
+    "apiVersion": 1,
+    "capabilities": [
+      "layout"
+    ],
+    "default": false,
+    "area": "desktop",
+    "description": "Every notice in one place with one look: macOS-style cards at the top right on a desktop and in Wizard for Mac (newest on top, at most three, buttons in a row, × on hover), iOS-style banners from the top on a phone. The update banners, the Home update pop-up, Wizard for Mac’s update bar and the quick “Copied” toast all use it. Off: they look and sit as before.",
+    "issues": [
+      "humanitylabs-org/wizard-ux#2528"
+    ]
   }
 }

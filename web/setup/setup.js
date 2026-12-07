@@ -13,6 +13,9 @@
  * onboarding show. QR codes are drawn locally from vendor/qrcode.js (MIT, see provenance.json); no address leaves the device. */
 (() => {
   'use strict';
+  // Switch wizard/mac-style-notifications (wizard-ux#2528): the toast takes Wizard's notification look when the shell
+  // wears the switch (its list of worn switches, localStorage wos.tweaks.expect, as core/pin-doc.js reads it).
+  try { if (JSON.parse(localStorage.getItem('wos.tweaks.expect') || '[]').includes('wizard/mac-style-notifications')) document.documentElement.dataset.tweaks = 'wizard/mac-style-notifications'; } catch (_) {}
   const API = '/wizard/v1/setup';
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

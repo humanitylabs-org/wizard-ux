@@ -1230,6 +1230,20 @@
       ],
       "note": "Phone gesture tour (Talk, Hide) and the desktop first-message guide (WosTour.desk) share one module and one done flag."
     },
+    "core/notify.js": {
+      "loadedBy": [
+        "phone",
+        "desktop"
+      ],
+      "note": "Notifications in the style of the device (wizard-ux#2528): WosNotify; docks the update banners and hands Wizard for Mac's update bar to a card only while wizard/mac-style-notifications is on."
+    },
+    "core/mac-style-notifications.js": {
+      "loadedBy": [
+        "phone",
+        "desktop"
+      ],
+      "note": "wizard/mac-style-notifications (wizard-ux#2528): built into the shell, imported by the skin host's loader (core/core-features.json), never a script tag."
+    },
     "core/unified-inbox.js": {
       "loadedBy": [
         "phone",
@@ -1882,6 +1896,8 @@
     "core/mic.js",
     "core/my-skin.js",
     "core/notif-bell.js",
+    "core/notify.css",
+    "core/notify.js",
     "core/os-update-flow.js",
     "core/os-updates.js",
     "core/own-views.css",

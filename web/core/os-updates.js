@@ -763,6 +763,8 @@
   // Phone: sit just above the dock (measured, so any skin's pill or orb stays clear); desktop: bottom right (CSS).
   function place() {
     if (!popEl || window.__wux) return;
+    // In the notification stack (wizard/mac-style-notifications) the stack places it: no measured bottom.
+    if (popEl.classList?.contains?.('wz-nx-dock')) { popEl.style.bottom = ''; return; }
     const dock = document.querySelector('#dock, .dock'), r = dock?.getBoundingClientRect?.();
     const vh = window.innerHeight || 0, top = r && r.height ? Math.min(r.top, vh) : vh - 140;
     popEl.style.bottom = Math.max(16, vh - top + 12) + 'px';
@@ -783,7 +785,9 @@
           if (e.target.closest('[data-osu]')) act(e.target, popCtx(), e);
           popup();
         });
-        document.body.appendChild(popEl);
+        // WosNotify.place: in the notification stack with wizard/mac-style-notifications on, else here (wizard-ux#2528);
+        // a move (the switch turned) measures its place again.
+        if (!window.WosNotify?.place?.(popEl, document.body, { moved: place })) document.body.appendChild(popEl);
       }
       const armed = c.state === 'reload' && window.WizWebUpdate?.armed;
       const html = `<div class="osu-pop-tx"><b>${esc(c.title)}</b><span>${esc(c.line)}</span></div><button type="button" class="osu-pop-go" data-osu="${c.action}" ${c.disabled ? 'disabled' : ''}>${esc(c.label)}</button><button type="button" class="osu-pop-x" data-osu-dismiss aria-label="Dismiss">×</button>${c.state === 'reload' ? window.WizWebUpdate?.rescueHtml?.('osu') || '' : ''}`;
