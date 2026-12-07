@@ -1,0 +1,131 @@
+/* Wizard notifications (core/notify.js, wizard-ux#2528): macOS-style cards at the top right on desktop and in the Mac
+ * window, iOS-style banners from the top on phones. Translucent on purpose, like the system's own.
+ * The card material and the stack are drawn only for cards WosNotify shows. Everything that restyles what the shell
+ * already has (the docked update banners, the quick toast) is behind the switch wizard/mac-style-notifications on
+ * <html data-tweaks>: switched off, the shell looks exactly as before. */
+
+:root {
+  --wz-nx-bg: color-mix(in srgb, var(--wz-panel, var(--wz-base, black)) 72%, transparent);
+  --wz-nx-line: color-mix(in srgb, white 14%, transparent);
+  --wz-nx-ink: var(--wz-text, var(--ink, white));
+  --wz-nx-ink-2: color-mix(in srgb, var(--wz-nx-ink) 78%, transparent);
+  --wz-nx-ink-3: color-mix(in srgb, var(--wz-nx-ink) 55%, transparent);
+  --wz-nx-accent: var(--wz-accent, var(--violet-2, mediumpurple));
+  --wz-nx-shadow: 0 10px 28px color-mix(in srgb, black 38%, transparent), inset 0 .5px 0 color-mix(in srgb, white 8%, transparent);
+  --wz-nx-tile: linear-gradient(160deg, var(--wz-nx-accent), color-mix(in srgb, var(--wz-nx-accent) 60%, black));
+  --wz-nx-font: var(--wz-font-ui, -apple-system, system-ui, sans-serif);
+}
+
+/* ---------- the stack ---------- */
+.wz-notify { position: fixed; z-index: 310; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+/* Top right on desktop and in the Mac window: clear of the window buttons at the top left (wizard-ux#2512). */
+html[data-shell="desktop"] .wz-notify { top: 10px; right: 10px; width: min(340px, calc(100vw - 20px)); }
+html:not([data-shell="desktop"]) .wz-notify { top: calc(var(--safe-t, 0px) + 8px); left: 8px; right: 8px; align-items: stretch; }
+
+.wz-nx { position: relative; pointer-events: auto; display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 1px 10px; padding: 11px 12px;
+  border-radius: 16px; background: var(--wz-nx-bg); border: .5px solid var(--wz-nx-line); box-shadow: var(--wz-nx-shadow);
+  -webkit-backdrop-filter: blur(28px) saturate(170%); backdrop-filter: blur(28px) saturate(170%);
+  color: var(--wz-nx-ink); font: var(--wz-text-sm, .8125rem)/1.35 var(--wz-nx-font); text-align: left; }
+html[data-shell="desktop"] .wz-nx { animation: wz-nx-in-r 280ms cubic-bezier(.2, .8, .2, 1); }
+html:not([data-shell="desktop"]) .wz-nx { border-radius: 22px; padding: 12px 14px; animation: wz-nx-in-d 300ms cubic-bezier(.2, .8, .2, 1); }
+html[data-shell="desktop"] .wz-nx.out { animation: wz-nx-out-r 220ms ease-in forwards; }
+html:not([data-shell="desktop"]) .wz-nx.out { animation: wz-nx-out-u 220ms ease-in forwards; }
+.wz-nx.tap { cursor: pointer; }
+@keyframes wz-nx-in-r { from { transform: translateX(calc(100% + 16px)); } }
+@keyframes wz-nx-out-r { to { transform: translateX(calc(100% + 16px)); opacity: 0; } }
+@keyframes wz-nx-in-d { from { transform: translateY(calc(-100% - 16px)); } }
+@keyframes wz-nx-out-u { to { transform: translateY(calc(-100% - 16px)); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .wz-nx, .wz-nx.out { animation-duration: 1ms; } }
+
+.wz-nx-ico { grid-row: span 4; width: 32px; height: 32px; border-radius: 8px; display: grid; place-items: center; font-size: var(--wz-text-lg, 1rem); color: white;
+  background: var(--wz-nx-tile); }
+.wz-nx-ico svg { width: 18px; height: 18px; }
+.wz-nx-top { display: flex; gap: 6px; align-items: baseline; min-width: 0; }
+.wz-nx-top b { font-weight: 650; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wz-nx-top small { margin-left: auto; color: var(--wz-nx-ink-3); font-size: .6875rem; white-space: nowrap; }
+.wz-nx-body { color: var(--wz-nx-ink-2); overflow-wrap: anywhere; }
+.wz-nx-meter { height: 4px; border-radius: 3px; margin-top: 7px; overflow: hidden; background: color-mix(in srgb, white 12%, transparent); }
+.wz-nx-meter i { display: block; height: 100%; border-radius: 3px; background: var(--wz-nx-accent); transition: width 400ms; }
+.wz-nx-meter.busy i { animation: wz-nx-busy 1.3s ease-in-out infinite; }
+@keyframes wz-nx-busy { 0% { transform: translateX(-100%); } 100% { transform: translateX(290%); } }
+.wz-nx-acts { display: flex; gap: 6px; margin-top: 8px; }
+.wz-nx-acts button { flex: 1; min-height: 28px; padding: 4px 8px; border: 0; border-radius: 8px; cursor: pointer;
+  font: 600 .78rem/1.2 var(--wz-nx-font); color: var(--wz-nx-ink); background: color-mix(in srgb, white 12%, transparent); }
+.wz-nx-acts button.p { background: var(--wz-nx-accent); color: var(--wz-on-accent, white); }
+.wz-nx-acts button:disabled { opacity: .45; cursor: default; }
+/* × in the corner: shown on hover on desktop, always on a phone (no hover there). */
+.wz-nx-x { position: absolute; left: -7px; top: -7px; width: 20px; height: 20px; border-radius: 50%; padding: 0; cursor: pointer;
+  border: .5px solid var(--wz-nx-line); background: var(--wz-panel, var(--wz-base, black)); color: var(--wz-nx-ink-2);
+  font: var(--wz-text-sm, .8125rem)/1.4 var(--wz-nx-font); text-align: center; opacity: 0; transition: opacity 120ms; }
+.wz-nx:hover .wz-nx-x, .wz-nx:focus-within .wz-nx-x { opacity: 1; }
+html:not([data-shell="desktop"]) .wz-nx-x { opacity: 1; }
+
+/* ---------- switch on: the shell's quick toast ("Copied", "Saved ✓", Undo) in the same material ----------
+ * Desktop: a pill top right (under the cards' corner while any card shows, it moves to the bottom right). Phone: a
+ * banner from the top. Its markup, API and timings are unchanged. With the phone's Settings sheet open it keeps its
+ * place at the sheet's foot (wizard-ux#2439). */
+html[data-shell="desktop"][data-tweaks~="wizard/mac-style-notifications"] #toast.toast { left: auto; right: 10px; top: 10px; transform: translateX(calc(100% + 16px));
+  padding: 8px 14px 8px 10px; border-radius: 12px; background: var(--wz-nx-bg); border: .5px solid var(--wz-nx-line); box-shadow: var(--wz-nx-shadow);
+  -webkit-backdrop-filter: blur(28px) saturate(170%); backdrop-filter: blur(28px) saturate(170%); color: var(--wz-nx-ink); z-index: 320;
+  transition: transform 260ms cubic-bezier(.2, .8, .2, 1), opacity 200ms; }
+html[data-shell="desktop"][data-tweaks~="wizard/mac-style-notifications"] #toast.toast.on { transform: none; }
+html[data-shell="desktop"][data-tweaks~="wizard/mac-style-notifications"]:has(.wz-notify > :not([hidden])) #toast.toast { top: auto; bottom: 18px; }
+
+html:not([data-shell="desktop"]):not([data-app-session])[data-tweaks~="wizard/mac-style-notifications"] #device:not(:has(> #settings.open)) > #toast.toast {
+  left: 8px; right: 8px; width: auto; max-width: none; top: calc(var(--safe-t, 0px) + 8px); transform: translateY(calc(-100% - 24px));
+  justify-content: flex-start; padding: 12px 14px; border-radius: 22px;
+  background: var(--wz-nx-bg); border: .5px solid var(--wz-nx-line); box-shadow: var(--wz-nx-shadow);
+  -webkit-backdrop-filter: blur(28px) saturate(170%); backdrop-filter: blur(28px) saturate(170%); color: var(--wz-nx-ink); font-size: var(--wz-text-md, .875rem); z-index: 75;
+  transition: opacity 200ms, transform 300ms cubic-bezier(.2, .8, .2, 1); }
+html:not([data-shell="desktop"]):not([data-app-session])[data-tweaks~="wizard/mac-style-notifications"] #device:not(:has(> #settings.open)) > #toast.toast.show { transform: none; }
+
+/* ---------- switch on: the shell's update banners, docked in the stack (core/notify.js `dock`) ----------
+ * Their own rules place them in the top bar (desktop) or under the status bar (phone) by id and data-shell. In the
+ * stack they are cards like .wz-nx: the line on top, the buttons in a row under it, × in the corner. The ids in :is()
+ * outrank those placement rules, so no !important is needed; the Home pop-up's own code drops its inline `bottom` while
+ * it is in the stack (core/os-updates.js place()). */
+html[data-tweaks~="wizard/mac-style-notifications"] .wz-notify > :is(#dvOsu, #dvWeb, #dvUpdate, .osu-pop).wz-nx-dock {
+  position: relative; inset: auto; transform: none; margin: 0; z-index: auto; width: auto; max-width: none; height: auto; min-height: 0; pointer-events: auto;
+  display: flex; flex-flow: row wrap; align-items: center; gap: 8px 10px; padding: 11px 12px;
+  border-radius: 16px; background: var(--wz-nx-bg); border: .5px solid var(--wz-nx-line); box-shadow: var(--wz-nx-shadow);
+  -webkit-backdrop-filter: blur(28px) saturate(170%); backdrop-filter: blur(28px) saturate(170%);
+  color: var(--wz-nx-ink); font: var(--wz-text-sm, .8125rem)/1.35 var(--wz-nx-font); text-align: left; animation: wz-nx-in-r 280ms cubic-bezier(.2, .8, .2, 1); }
+html[data-tweaks~="wizard/mac-style-notifications"] .wz-notify > :is(#dvOsu, #dvWeb, #dvUpdate, .osu-pop).wz-nx-dock[hidden] { display: none; }
+html:not([data-shell="desktop"])[data-tweaks~="wizard/mac-style-notifications"] .wz-notify > :is(#dvOsu, #dvWeb, #dvUpdate, .osu-pop).wz-nx-dock {
+  border-radius: 22px; padding: 12px 14px; animation-name: wz-nx-in-d; }
+/* #dvWeb keeps its top row and Details list in one column. */
+html[data-tweaks~="wizard/mac-style-notifications"] .wz-notify > :is(#dvWeb).wz-nx-dock { flex-direction: column; align-items: stretch; }
+html[data-tweaks~="wizard/mac-style-notifications"] .wz-notify > :is(#dvWeb).wz-nx-dock .dv-wtop { display: flex; flex-flow: row wrap; align-items: center; gap: 8px 10px; min-width: 0; }
+/* The app tile: the banner's own mark (#dvUpdate's ↻, #dvWeb's), or a Wizard ↑ when it has none. */
+html[data-tweaks~="wizard/mac-style-notifications"] .wz-notify > :is(#dvOsu, #dvWeb, #dvUpdate, .osu-pop).wz-nx-dock .dv-ui,
+html[data-tweaks~="wizard/mac-style-notifications"] .wz-notify > :is(#dvOsu, .osu-pop).wz-nx-dock::before,
+html[data-tweaks~="wizard/mac-style-notifications"] .wz-notify > :is(#dvWeb).wz-nx-dock .dv-wtop:not(:has(.dv-ui))::before {
+  flex: none; width: 32px; height: 32px; border-radius: 8px; display: grid; place-items: center; font-size: var(--wz-text-lg, 1rem); color: white; background: var(--wz-nx-tile); }
+html[data-tweaks~="wizard/mac-style-notifications"] .wz-notify > :is(#dvOsu, .osu-pop).wz-nx-dock::before,
+html[data-tweaks~="wizard/mac-style-notifications"] .wz-notify > :is(#dvWeb).wz-nx-dock .dv-wtop:not(:has(.dv-ui))::before { content: "↑"; }
+html[data-tweaks~="wizard/mac-style-notifications"] .wz-notify > :is(#dvOsu).wz-nx-dock.osu-pill-busy::before { content: ""; }
+html[data-tweaks~="wizard/mac-style-notifications"] .wz-notify > :is(#dvOsu).wz-nx-dock .osu-ring { position: absolute; left: 21px; top: 21px; width: 14px; height: 14px; border-color: white; border-right-color: transparent; }
+/* The line takes the rest of the first row and wraps instead of ellipsing. */
+html[data-tweaks~="wizard/mac-style-notifications"] .wz-notify > :is(#dvOsu, #dvWeb, #dvUpdate, .osu-pop).wz-nx-dock :is(.dv-um, .osu-pop-tx) {
+  flex: 1 1 calc(100% - 52px); min-width: 0; white-space: normal; overflow: visible; text-overflow: clip; font-weight: 600; color: var(--wz-nx-ink); }
+html[data-tweaks~="wizard/mac-style-notifications"] .wz-notify > :is(.osu-pop).wz-nx-dock .osu-pop-tx b { font-size: var(--wz-text-sm, .8125rem); font-weight: 650; }
+html[data-tweaks~="wizard/mac-style-notifications"] .wz-notify > :is(.osu-pop).wz-nx-dock .osu-pop-tx span { font-size: var(--wz-text-sm, .8125rem); font-weight: 400; color: var(--wz-nx-ink-2); -webkit-line-clamp: 3; }
+/* Buttons: a row under the line, like a macOS notification's actions; the first one after the line starts the row. */
+html[data-tweaks~="wizard/mac-style-notifications"] .wz-notify > :is(#dvOsu, #dvWeb, #dvUpdate, .osu-pop).wz-nx-dock button:not(.dv-wr):not([aria-label="Dismiss"]):not(.osu-pop-x):not([data-upd="later"]) {
+  flex: 1 1 0; height: auto; min-height: 28px; padding: 4px 8px; border: 0; border-radius: 8px; cursor: pointer;
+  font: 600 .78rem/1.2 var(--wz-nx-font); color: var(--wz-on-accent, white); background: var(--wz-nx-accent); }
+html[data-tweaks~="wizard/mac-style-notifications"] .wz-notify > :is(#dvOsu, #dvWeb, #dvUpdate, .osu-pop).wz-nx-dock :is(button.later, button.dv-wt, button.armed):not(.dv-wr):not([aria-label="Dismiss"]):not(.osu-pop-x):not([data-upd="later"]) {
+  color: var(--wz-nx-ink); background: color-mix(in srgb, white 12%, transparent); }
+html[data-tweaks~="wizard/mac-style-notifications"] .wz-notify > :is(#dvOsu, #dvWeb, #dvUpdate, .osu-pop).wz-nx-dock button:disabled { opacity: .45; cursor: default; }
+html[data-tweaks~="wizard/mac-style-notifications"] .wz-notify > :is(#dvOsu, #dvWeb, #dvUpdate, .osu-pop).wz-nx-dock :is(.dv-um, .osu-pop-tx) + button,
+html[data-tweaks~="wizard/mac-style-notifications"] .wz-notify > :is(#dvOsu, #dvWeb, #dvUpdate, .osu-pop).wz-nx-dock .dv-um + .wdl-bar + button { margin-left: 42px; }
+/* × (Dismiss; #dvUpdate's Later ×): the corner close of a macOS notification, shown on hover; always shown on a phone. */
+html[data-tweaks~="wizard/mac-style-notifications"] .wz-notify > :is(#dvOsu, #dvWeb, #dvUpdate, .osu-pop).wz-nx-dock :is([aria-label="Dismiss"], .osu-pop-x, [data-upd="later"]) {
+  position: absolute; left: -7px; top: -7px; width: 20px; height: 20px; min-height: 0; padding: 0; border-radius: 50%;
+  border: .5px solid var(--wz-nx-line); background: var(--wz-panel, var(--wz-base, black)); color: var(--wz-nx-ink-2);
+  font: var(--wz-text-sm, .8125rem)/1.4 var(--wz-nx-font); text-align: center; opacity: 0; transition: opacity 120ms; }
+html[data-tweaks~="wizard/mac-style-notifications"] .wz-notify > :is(#dvOsu, #dvWeb, #dvUpdate, .osu-pop).wz-nx-dock:is(:hover, :focus-within) :is([aria-label="Dismiss"], .osu-pop-x, [data-upd="later"]) { opacity: 1; }
+html:not([data-shell="desktop"])[data-tweaks~="wizard/mac-style-notifications"] .wz-notify > :is(#dvOsu, #dvWeb, #dvUpdate, .osu-pop).wz-nx-dock :is([aria-label="Dismiss"], .osu-pop-x, [data-upd="later"]) { opacity: 1; }
+/* Progress: the banner's bar along its bottom edge becomes a meter under the line. */
+html[data-tweaks~="wizard/mac-style-notifications"] .wz-notify > :is(#dvOsu).wz-nx-dock .osu-bar { position: static; flex: 1 1 calc(100% - 52px); margin-left: 42px; height: 4px; border-radius: 3px; }
+html[data-tweaks~="wizard/mac-style-notifications"] .wz-notify > :is(#dvWeb).wz-nx-dock .dv-wl { position: static; width: auto; max-height: 40vh; flex: 1 1 100%; border-top-color: var(--wz-nx-line); }

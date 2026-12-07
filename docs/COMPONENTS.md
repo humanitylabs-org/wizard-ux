@@ -83,6 +83,7 @@ Back: `WizEscapeBack`,`WosBack`; `WizChatsHost.registerBack`/back.push share rec
 | Brand hat | `WizBrand` |
 | Links: outside→panel (Android; `links.panel:false`)/browser/`links.reader`; sheet/win/hold; `data-wizard-browse`=original | `WizLinks` (`links.js`; `openIn*`/`follow`/`popup` shell) |
 | Downloads: “Downloaded · Open” banner + recent sheet (Android; inert without `wizardDownloadsPort`); Settings → Phone → Downloads | `WosDownloads` (`downloads.js`, `downloads.css`); native `downloads/*.java` (docs/android-downloads-port.md) |
+| Notices (top-right cards, phone banners) | `WosNotify` (`notify.js`) |
 | Selection actions/chips, Look up | `WosSelMenu`, `WosLookup` (`lookup-pop.js`) |
 | Share sheet (text/url/image/file), cached People recency, Agents, pending handoffs | `WosShareSheet` (`share-sheet.js`), via `WosChat.sharePayload`/`shareFile`; hold → tray: `bindSharePress` |
 | Agent screen context | `WizScreen` |
@@ -128,5 +129,4 @@ Back: `WizEscapeBack`,`WosBack`; `WizChatsHost.registerBack`/back.push share rec
 
 `WizCompanionPane`,`WizardApp`,`WizAppCapture`,`WizAttachChip`,`WosSkinFrame`,`WosDevice`,`WizAppServices` (`app-services.js`; stopped), `WizCore` (`core.js`,`bridge.js`), `WizCore.tick` (`idle-tick.js`), `WizConfig`,`WosWriteGuard` (write loops), `WosPoll` (`poll-clock.js`: hidden gate, shared beat, change number), `WizReach`,`WizAndroidRelay`,`WizBackgroundAudio` (`background-audio`, rate), `WizHomeScreenPolicy`/`WizPinDoc` (`home-screen-policy.js`), `WosOwnViews`,`WosBell`,`WosResources`,`WosUsage`,`WizPhotosRelay`,`WosMusic`,`WizDeviceLegacy` (`voice-legacy.js`), openers `WizAppOpen`,`WizCanOpen`,`WizOpenApp`,`WizOpenAgentChats` (`app.js`), `WosBoundView` (+peek card), `WosLazyFrames`,`WosWorkspaceSync`,`WosMedia`,`WizWorkspaces` ([contract](workspaces.md)), `WizShellBoundary`,`WizBrowserBoundary` ([details](component-contract-details.md)), `WizBoundaryClient`.
 
-AI usage: EXTEND `WosResources`/`WosUsage`: extra, `signedIn` ([details](component-contract-details.md)).
 

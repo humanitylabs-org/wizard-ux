@@ -27,13 +27,16 @@ const AGENT_OF = { 'qa-m1': 'Archimedes', 'qa-h1': 'Host ops', 'qa-k1': 'Box', '
 const t0 = now / 1000 - 400;
 const ANSWER = 'The venue holds the 14th for us until Friday noon, and the caterer confirmed sixty guests.';
 const MSGS = [{ id: 11, role: 'user', content: 'Where are we with the venue?', timestamp: t0 }, { id: 12, role: 'assistant', content: ANSWER, timestamp: t0 + 10 }];
-const DEFAULT_LABELS = ['Expand', 'Clarify', 'Simplify', 'Evidence', 'Source', 'Example'];
+const DEFAULT_LABELS = ['Expand', 'Clarify', 'Explain', 'Simplify', 'Example'];
 // The top-row Quote icon from before #2186; the Quote pill shows it with no word (wizard-ux#2327).
 const QUOTE_PATH = 'M5 18h14M5 6h4M5 12h8M15 6l4 6-4 6';
-// A box whose list is still the seven defaults from before Counter left them (wizard-ux#2327), never edited.
+// Boxes whose list is still an old default list, never edited: the seven from before Counter left them (wizard-ux#2327)
+// and the six from before the short phrases (wizard-ux#2545).
 const OLD7 = [['expand', 'Expand', 'Expand on this.'], ['clarify', 'Clarify', 'What do you mean here? Plain words, no internal references.'], ['simplify', 'Simplify', 'Say this more simply.'],
   ['evidence', 'Evidence', 'How solid is this? Strongest evidence, real numbers, and whether it has serious pedigree.'], ['source', 'Source', 'Whose idea is this: a named thinker’s words, an existing framework, or your synthesis?'],
   ['example', 'Example', 'Give me a concrete example.'], ['counter', 'Counter', 'What’s the strongest counterpoint?']].map(([id, label, text]) => ({ id, label, text }));
+const NEW5 = [['expand', 'Expand', 'Expand on this.'], ['clarify', 'Clarify', 'Please clarify.'], ['explain', 'Explain', 'Explain this.'], ['simplify', 'Simplify', 'Say this more simply.'],
+  ['example', 'Example', 'Give me an example.']].map(([id, label, text]) => ({ id, label, text }));
 const cases = (process.env.QA_CASES || 'phone360,phone412,desktop').split(','), skins = (process.env.QA_SKINS || 'nebula,obsidian-light').split(',');
 const routedThreads = (process.env.QA_ROUTED || 'qa-h1,qa-k1,qa-x1').split(',').filter(Boolean);
 
@@ -201,7 +204,7 @@ const H = {
         assert.ok(m.opaque, `${stem}: fully opaque (${m.bg})`);
         assert.ok(m.topOverflow <= 0 && m.toolsInside, `${stem}: the top row fits with no sideways overflow (${m.topOverflow})`);
         assert.deepEqual(m.tools, ['copy', 'share', 'save', 'lookup', 'search', 'all'], `${stem}: the tools act at once, Save among them, Quote not (${m.tools})`);
-        assert.deepEqual(m.chips, ['quote', 'expand', 'clarify', 'simplify', 'evidence', 'source', 'example', '+'], `${stem}: Quote, the six shortcuts (no Counter), + (${m.chips})`);
+        assert.deepEqual(m.chips, ['quote', 'expand', 'clarify', 'explain', 'simplify', 'example', '+'], `${stem}: Quote, the five shortcuts, + (${m.chips})`);
         // The Quote pill is the old Quote icon, no word; named Quote for screen readers and the tooltip; as tall as the others.
         assert.ok(m.quote && m.quote.text === '' && m.quote.aria === 'Quote' && m.quote.title === 'Quote' && m.quote.path === QUOTE_PATH && m.quote.icon, `${stem}: the Quote pill is the icon (${JSON.stringify(m.quote)})`);
         assert.ok(m.quote.h === m.quote.otherH && m.quote.h >= 34, `${stem}: the Quote pill keeps the pill height (${m.quote.h} vs ${m.quote.otherH})`);
@@ -245,7 +248,7 @@ const H = {
           await page.evaluate(() => { document.querySelector('.selmenu .sm-chips').scrollLeft = 0; }); await nap(150);
           await H.tapIn(page, phone, '.selmenu [data-smchip="clarify"]');
           // Two empty lines between blocks too (wizard-ux#2527): the first block's own trailing blank line is evened out.
-          const two = one.trimEnd() + '\n\n\n' + '> the caterer confirmed sixty guests\n\nWhat do you mean here? Plain words, no internal references.\n\n';
+          const two = one.trimEnd() + '\n\n\n' + '> the caterer confirmed sixty guests\n\nPlease clarify.\n\n';
           assert.equal(await H.composer(page), two, `${stem}: Clarify adds a second block under the first, two empty lines between`);
           assert.equal(await H.caret(page), two.length, `${stem}: the caret sits after the second block's blank line`);
           await page.screenshot({ path: path.join(out, `${stem}-two-quotes.png`) });
@@ -277,7 +280,7 @@ const H = {
           await H.tapIn(page, phone, '[data-chipup="example"]');
           await H.tapIn(page, phone, '[data-chipdel="simplify"]');
           await nap(800);
-          const want = ['More', 'Clarify', 'Evidence', 'Example', 'Source', 'Why'];
+          const want = ['More', 'Clarify', 'Explain', 'Example', 'Why'];
           assert.deepEqual(await H.chipList(page), want, `${stem}: the edited list`);
           assert.deepEqual(box.prefs.replyShortcuts?.map(c => c.label), want, `${stem}: the box holds the same list (${JSON.stringify(box.prefs.replyShortcuts)})`);
           assert.ok(box.patches.every(ops => ops[0].op === 'seed' && ops.length === 2), `${stem}: one item operation per edit (${JSON.stringify(box.patches.map(o => o.map(x => x.op)))})`);
@@ -318,9 +321,9 @@ const H = {
             await H.openThread(page, phone, sid);
             await H.select(page, 'holds the 14th for us');
             const rm = await H.menu(page); entry.got[sid] = rm.tools;
-            assert.ok(rm.two && rm.chips.includes('evidence') && rm.tools.includes('save'), `${stem} ${sid}: two rows, Save (${rm.tools}) (${rm.chips})`);
-            await H.tapIn(page, phone, '.selmenu [data-smchip="evidence"]');
-            assert.equal(await H.composer(page), '> holds the 14th for us\n\nHow solid is this? Strongest evidence, real numbers, and whether it has serious pedigree.\n\n', `${stem} ${sid}: Evidence into this thread's reply box`);
+            assert.ok(rm.two && rm.chips.includes('explain') && rm.tools.includes('save'), `${stem} ${sid}: two rows, Save (${rm.tools}) (${rm.chips})`);
+            await H.tapIn(page, phone, '.selmenu [data-smchip="explain"]');
+            assert.equal(await H.composer(page), '> holds the 14th for us\n\nExplain this.\n\n', `${stem} ${sid}: Explain into this thread's reply box`);
             await H.select(page, 'sixty guests');
             const sm = await H.menu(page); assert.ok(sm.tools.includes('save'), `${stem} ${sid}: Save on the next selection (${JSON.stringify(sm)})`);
             await H.tapIn(page, phone, '.selmenu [data-sm="save"]');
@@ -362,9 +365,9 @@ const H = {
         assert.deepEqual(entry.errors, [], `${stem}: no page errors`);
       } finally { await context.close(); }
     }
-    // A box still holding the untouched old seven: the menu shows six, and the box loses Counter (wizard-ux#2327);
-    // a box whose list was edited keeps Counter.
-    for (const [what, list, after] of [['old-seven', OLD7, OLD7.slice(0, 6)], ['edited', [...OLD7, { id: 'c-why', label: 'Why', text: 'Why?' }], null]]) {
+    // A box still holding an untouched old list (the seven or the six): the menu and the box get the new five
+    // (wizard-ux#2327, #2545); a box whose list was edited keeps it.
+    for (const [what, list, after] of [['old-seven', OLD7, NEW5], ['old-six', OLD7.slice(0, 6), NEW5], ['edited', [...OLD7, { id: 'c-why', label: 'Why', text: 'Why?' }], null]]) {
       const entry = { stem: 'on-' + what, errors: [], writes: [], got: {} }; report.push(entry);
       const box = makeBox(); box.prefs.replyShortcuts = JSON.parse(JSON.stringify(list));
       const { context, page, phone } = await device(browser, box, { shell: 'phone', skin: skins[0], entry, w: 360, h: 860 });
@@ -374,7 +377,7 @@ const H = {
         const m = await H.menu(page); entry.got.labels = m.labels; entry.got.box = box.prefs.replyShortcuts.map(c => c.label);
         assert.deepEqual(m.labels, ['[Quote]', ...(after || list).map(c => c.label), '+'], `${what}: the menu (${m.labels})`);
         assert.deepEqual(box.prefs.replyShortcuts, after || list, `${what}: the box's list (${entry.got.box})`);
-        if (after) await page.screenshot({ path: path.join(out, `on-old-seven-menu.png`) });
+        if (after) await page.screenshot({ path: path.join(out, `on-${what}-menu.png`) });
         entry.ok = true;
       } finally { await context.close(); }
     }

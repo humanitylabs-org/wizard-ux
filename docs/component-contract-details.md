@@ -124,6 +124,7 @@ App frame (wizard-ux#2544, switch `wizard/app-frame`): `WizardApp.titlebar.set` 
 AI usage: EXTEND `WosResources`/`WosUsage` for extra usage; an unknown cap or spend shows as text, never zero or unlimited (`tests/claude-extra-usage.test.mjs`).
 
 AI usage (from COMPONENTS.md): Claude extra is the OAuth prepaid balance, never inferred (`tests/claude-extra-usage.test.mjs`).
+AI usage (from COMPONENTS.md): EXTEND `WosResources`/`WosUsage`: extra, `signedIn`.
 
 Devices: `WizPhoneConnect`, #677 + #648, shared kit. Setup/Mac reuse; +16px tinted Setup action, step-2 green check/Show again, final Done.
 
