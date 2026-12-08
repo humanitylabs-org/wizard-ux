@@ -177,6 +177,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **AI Chats**: A one-row Chats header.
 - **Alerts as equal cards**: One at a time; Done opens the next.
 - **App cards and widgets on Home**: Pin app cards or widgets to Home.
+- **App chats: own quick actions**: Each app's own actions in its new chats.
 - **Archive and Snooze at the top**: In an open chat's top right.
 - **Big phone bar icons**: Phone.
 - **Bottom app bar on desktop**: Any width.
@@ -285,7 +286,7 @@ No longer switches (owners and old chats may still name them):
 - **Ask before sharing feature counts**: on for all: Share feature counts stays off until you tap Share on a prompt naming what is sent; it opens on your first thumb.
 - **Add an app: search the App Store too**: on for all: on the AI apps desktop, typing in Add an app (the Apps column's +, or ⌥A) also lists App Store apps you lack, each with Get.
 - **Result reader**: on for all: a private model files how each finished background task ended in the inbox.
-- **Install sheet recommends private AI**: on for all: installing a personal-data app with no private agent shows Private AI recommended (Set up private AI, Use Claude for now, Why it matters).
+- **Install sheet recommends private AI**: on for all: installing a personal-data app with no private agent recommends private AI.
 - **Agent access under the browser boundary**: on for all: Connected accounts' Agent access shows and changes which agents use each account app.
 - **Channels in Chats**: on for all: Chats has Inbox (what needs you), Tags (your channels) and Sent. Open a tag to see its chats as posts with a reply line.
 - **Why a reply failed**: on for all: Chats › Errors and the thread name why a reply failed, with Choose another model first when Retry can't work.
