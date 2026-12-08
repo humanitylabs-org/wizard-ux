@@ -212,6 +212,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Private first setup**: New installs start private with Tinfoil.
 - **Repair the agent's Wizard connection**: `wizard link` fixes failing tools.
 - **Reply buttons on the folded reply**: Quick replies under a folded reply.
+- **Search Try new features**: Search field on this page.
 - **Send and go**: On desktop, sending opens a fresh chat.
 - **Settings pages and Home cards**: Plain Settings pages, pinned cards.
 - **Share feature counts**: Shares tried switches, thumbs, an id.

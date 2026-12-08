@@ -514,6 +514,10 @@
       "help": "Sections, jump bar, pick-one rows.",
       "where": "Settings › Try new features › Tidier Try new features"
     },
+    "wizard/try-features-search": {
+      "help": "Search field on this page.",
+      "where": "Settings › Try new features › Search Try new features"
+    },
     "wizard/reply-card-buttons": {
       "help": "Quick replies under a folded reply.",
       "where": "Settings › Try new features › Reply buttons on the folded reply"
