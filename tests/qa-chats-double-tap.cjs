@@ -4,8 +4,11 @@
 // archived chat, a Sent log and a long Inbox. As a person does it:
 //   pick Sent, double-tap Chats: Inbox, scrolled to the top, no menu left open (and none drawn in the frame of the tap);
 //   pick a tag, Archived, or a search: double-tap: Inbox (the search gone); scroll Inbox down, double-tap: the top;
-//   from Home with Sent left open: double-tap Chats opens Chats on Inbox; an open chat is not touched by a double tap;
-//   a single tap still opens the Chats menu and the next tap closes it; Back from Inbox goes Home and never leaves.
+//   from Home with Sent left open: double-tap Chats opens Chats on Inbox; from an open chat: the chat closes onto Inbox
+//   (wizard-ux issue 2564); with the Chats menu open: Inbox, no menu; a single tap still opens the Chats menu and the
+//   next tap closes it; a hold still opens the menu and a sideways swipe still flips; Back from Inbox goes Home.
+// Taps come at a phone's pace (wizard-ux issue 2564): 160 ms quick, 300 ms and 420 ms relaxed finger-down to finger-down
+// (Android allows 300 ms from finger-up to finger-down), each finger down 40-100 ms. QA_CPU=6 slows the page like a phone.
 // Shots and report.json go to QA_OUT.
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
@@ -114,6 +117,7 @@ const FILL = () => Object.fromEntries(Array.from({ length: 30 }, (_, i) => ['qa-
         await page.waitForFunction(() => document.querySelector('.sec-tile'));
         await nap(900);
         const cdp = await context.newCDPSession(page);
+        if (Number(process.env.QA_CPU) > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: Number(process.env.QA_CPU) });
         const shot = async name => { await page.evaluate(() => document.fonts.ready); await nap(250); await page.screenshot({ path: path.join(out, `${stem}-${name}.png`) }); };
         const center = sel => page.evaluate(s => { const r = document.querySelector(s).getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }; }, sel);
         const touch = async (pts, holdMs = 40, stepMs = 16) => {
@@ -148,19 +152,21 @@ const FILL = () => Object.fromEntries(Array.from({ length: 30 }, (_, i) => ['qa-
         const S = entry.steps;
         const tile = '.sec-tile[data-sec="chats"]';
         // Two taps 120 ms apart on the Chats tile; `during` what the screen shows right after the second tap's events ran.
-        const dbl = async () => {
+        const PACES = [[160, 40], [300, 90], [420, 100]];
+        const dbl = async (pace = PACES[(S.gaps || []).length % PACES.length]) => {
           // (a finger's two taps carry their own times, 40 ms down and 160 ms apart, even when the page is busy painting
           // after the first: the touch events say when they happened, as a phone's do)
           const p = await center(tile), t0 = Date.now() / 1000;
           await page.evaluate(() => { window.__downs = []; if (!window.__downsOn) { window.__downsOn = true; addEventListener('pointerdown', e => window.__downs.push(Math.round(e.timeStamp)), true); } });
           const at = (type, t) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: p.x, y: p.y }], timestamp: t0 + t });
-          await at('touchStart', 0); await at('touchEnd', 0.04); await at('touchStart', 0.16); await at('touchEnd', 0.2);
+          const G = Number(process.env.QA_GAP || pace[0]) / 1000, U = Number(process.env.QA_UP || pace[1]) / 1000;
+          await at('touchStart', 0); await at('touchEnd', U); await at('touchStart', G); await at('touchEnd', G + U);
           S.gaps = [...(S.gaps || []), await page.evaluate(() => window.__downs.length === 2 ? window.__downs[1] - window.__downs[0] : -1)];
           const during = await page.evaluate(() => ({ open: WizCore.chatsSwitcher.isOpen(), view: WizCore.chatsSwitcher.view() }));
           await nap(900); return { during, after: await look() };
         };
         const top = () => page.evaluate(() => { const l = [...document.querySelectorAll('.ch-list')].find(n => n.getClientRects().length); return Math.round(l?.querySelector(':scope > .ch-scroll')?.scrollTop ?? -1); });
-        const pick = async key => { await tapAt(tile); if (!(await look()).open) await tapAt(tile); await tapAt(`#chatsSwitch [data-csview="${key}"]`); await nap(500); };
+        const pick = async key => { if (key === 'archived') { await page.evaluate(() => WizCore.chatsSwitcher.pick('archived')); await nap(700); return; } await tapAt(tile); if (!(await look()).open) await tapAt(tile); await tapAt(`#chatsSwitch [data-csview="${key}"]`); await nap(500); };
         const scrollDown = async () => { await page.evaluate(() => { const l = [...document.querySelectorAll('.ch-list')].find(n => n.getClientRects().length); const sc = l.querySelector(':scope > .ch-scroll'); sc.scrollTop = 900; sc.dispatchEvent(new Event('scroll')); }); await nap(400); return top(); };
         await tapAt(tile); await nap(900);
         await page.waitForFunction(() => document.querySelector('.ch-list [data-chopen="qa-new"]'), null, { timeout: 15000 });
@@ -202,15 +208,28 @@ const FILL = () => Object.fromEntries(Array.from({ length: 30 }, (_, i) => ['qa-
         // 4. A single tap still opens the menu; the next tap (later) closes it.
         await tapAt(tile); S.single = await look(); assert.ok(S.single.open, 'a single tap on Chats opens its menu'); await shot('7-single-tap-menu');
         await tapAt(tile); S.single2 = await look(); assert.ok(!S.single2.open && S.single2.view === 'inbox', 'the next tap closes it');
-        // 5. An open chat is not touched by a double tap.
-        await tapAt('.ch-list [data-chopen="qa-read"]'); await nap(900);
-        S.thread = await page.evaluate(() => !!document.querySelector('.ch-thread, [data-thread]') && !!Object.values(window.__wos?.W || {}).length);
-        const inThread = () => page.evaluate(() => { const w = [...document.querySelectorAll('.win[data-win]')].find(n => n.getClientRects().length && n.querySelector('.ch-msgs, .ch-thread, .msgs')); return !!w; });
-        S.threadOpen = await inThread();
-        S.threadDbl = await dbl(); S.threadAfter = await inThread(); await shot('8-thread-double-tapped');
-        assert.equal(S.threadDbl.after.open, false, 'no menu left over an open chat');
-        if (S.threadOpen) assert.equal(S.threadAfter, true, 'the open chat stays open');
-        await page.evaluate(() => __wos.onBack()); await nap(700);
+        // 4. A hold still opens the menu (let go on the tile: no change); a sideways swipe still flips Inbox <-> Sent.
+        { const p = await center(tile); await touch([p], 700); await nap(300); }
+        S.held = await look(); await nap(600); S.heldAfter = await look();
+        assert.ok(!S.heldAfter.open && S.heldAfter.view === 'inbox', 'a hold let go on the tile changes nothing ' + JSON.stringify([S.heldAfter.open, S.heldAfter.view]));
+        await sideways(tile, -90); S.flip = await look(); assert.equal(S.flip.view, 'sent', 'the sideways swipe flips to Sent');
+        await sideways(tile, 90); S.flipBack = await look(); assert.equal(S.flipBack.view, 'inbox', 'and back');
+        // 1(d). The Chats menu open: a double tap closes it and shows Inbox.
+        await pick('#philosopher'); await tapAt(tile); S.menuUp = await look(); assert.ok(S.menuUp.open, 'the Chats menu is up'); await shot('8a-menu-open');
+        S.menuDbl = await dbl(); await shot('8b-menu-double-tapped');
+        assert.ok(!S.menuDbl.after.open && S.menuDbl.after.view === 'inbox', 'menu open -> double tap -> Inbox ' + JSON.stringify([S.menuDbl.after.open, S.menuDbl.after.view]));
+        // 1(c). An open chat (opened from a tag): a double tap closes it and lands on Inbox at the top (wizard-ux issue 2564).
+        const inThread = () => page.evaluate(() => Object.values(window.__wos?.wins || {}).some(w => w.app === 'chats' && w.thread));
+        await scrollDown(); await pick('#philosopher');
+        await tapAt('.ch-list [data-chopen="qa-phil"]'); await nap(900);
+        S.threadOpen = await inThread(); assert.equal(S.threadOpen, true, 'a chat is open'); await shot('8c-chat-open');
+        S.threadDbl = await dbl(); S.threadAfter = await inThread(); S.threadTop = await top(); await shot('8d-chat-double-tapped');
+        assert.equal(S.threadDbl.after.open, false, 'no menu left over the chat');
+        assert.ok(!S.threadAfter && S.threadDbl.after.view === 'inbox' && S.threadDbl.after.section === 'chats' && /^Inbox\b/.test(S.threadDbl.after.title), 'open chat -> double tap -> Inbox ' + JSON.stringify([S.threadAfter, S.threadDbl.after.view, S.threadDbl.after.title]));
+        assert.equal(S.threadTop, 0, 'Inbox at the top after an open chat');
+        // 1(c) on Inbox itself: a chat opened from Inbox closes onto Inbox.
+        await tapAt('.ch-list [data-chopen="qa-read"]'); await nap(900); assert.equal(await inThread(), true);
+        S.threadDbl2 = await dbl(); assert.ok(!(await inThread()) && S.threadDbl2.after.view === 'inbox', 'a chat from Inbox -> double tap -> Inbox');
         // Back: from Inbox to Home, and Back at Home stays.
         S.backList = await look();
         await page.evaluate(() => __wos.onBack()); await nap(700); S.back1 = await look();
