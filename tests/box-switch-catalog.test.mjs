@@ -1,7 +1,8 @@
 // Box-side feature switches read by wizard-app-manager (wam/feature_switches.py) can only be turned on when this
 // shell's catalog lists them: `set_switch` refuses any id that is not a catalog tweak. Keep each one listed, off by
-// default, with a manifest whose id matches. wizard-ux#974: wizard/link-token-repair was missing, so the agent's
-// gateway-token repair (wizard-app-manager#497) could never be turned on.
+// default, with a manifest whose id matches. wizard-ux#974: wizard/link-token-repair was once missing, so the
+// agent's gateway-token repair (wizard-app-manager#497) could never be turned on; wizard-ux#2052 later dropped that
+// switch for good (wizard-app-manager#1433 made the repair run for everyone, with no switch left to list here).
 // Runs the real Settings › Look switch list (web/core/experience.js on a fresh device, tests/fixtures/w1-experience.mjs):
 // the switch is one of this release's tweak ids, installed with its own manifest, offered as an off, non-built-in,
 // non-view row, not running, and turning it on runs it.
