@@ -74,6 +74,11 @@ public class DeviceBridgeE2eTest {
         QuietPushScenario.run();
     }
 
+    /** wizard-ux#2609 (on for everyone): the first run's welcome, Wizard's own scanner, the address form and the Mac page. */
+    @Test public void firstRunWelcomeScannerAddressAndMacPage() throws Exception {
+        FirstRunScenario.run();
+    }
+
     @Test public void genericPackagesAndLegacyCompatibility() throws Exception {
         Context c = InstrumentationRegistry.getInstrumentation().getTargetContext();
         UiDevice device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation());
