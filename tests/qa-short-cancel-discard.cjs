@@ -125,6 +125,21 @@ async function record(p, kind, ms) {
       ok(busy && now.length === want && after.length === want, `web dictation: cancel while transcribing at ${ms / 1000} s keeps ${want}`, JSON.stringify({ busy, now, after, errs: errs.slice(0, 3) }));
       await ctx.close();
     }
+    /* ---- a dictation that borrowed a running meeting's mic: its original belongs to the meeting, kept at any length ---- */
+    {
+      const { ctx, p, errs } = await boot(b);
+      await open(p);
+      await record(p, 'dictation', 5000);
+      const ended = await p.evaluate(() => { window.__qaEnded = []; window.WosOrbHandoff = { ...(window.WosOrbHandoff || {}), end: async (loan, d) => { window.__qaEnded.push(d); } }; window.__wos.V.meetingLoan = { id: 'qa-meeting-loan' }; return true; });
+      await p.evaluate(() => window.__wos.finishVoice());
+      const busy = await p.waitForFunction(() => !!window.__wos.V.dictationOp, null, { timeout: 8000 }).then(() => true, () => false);
+      await p.evaluate(() => window.__wos.cancelVoice());
+      await sleep(2500);
+      const now = await listed(p);
+      const returned = await p.evaluate(() => window.__qaEnded.length);
+      ok(ended && busy && returned === 1 && now.length >= 1, 'meeting-loan dictation cancelled at 5 s keeps the meeting original', JSON.stringify({ busy, returned, now, errs: errs.slice(0, 3) }));
+      await ctx.close();
+    }
     /* ---- phone: a take Android already closed (mic lost), then Cancel ---- */
     for (const [ms, want] of [[5000, 0], [25000, 1]]) {
       const { ctx, p, errs } = await boot(b, { native: true });

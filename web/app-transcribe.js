@@ -26,9 +26,9 @@ window.WizCore.appParts.transcribe = function ({ FIELDS, OUTBOX, recDone, setVoi
   }
   window.__wosDictationLanded = id => landed(id);
   const inserting = new Map(); // take id -> its insert still answering (a sandboxed app field answers later)
-  async function transcribeDictation(blobs, nid, captureId = null) {
+  async function transcribeDictation(blobs, nid, captureId = null, meeting = false) {
     const epoch = V.captureEpoch, target = V.field, ms = V.acc, take = nid || captureId || '';
-    const op = V.dictationOp = { blobs, ms, nid, captureId, epoch, abort: new AbortController() };
+    const op = V.dictationOp = { blobs, ms, nid, captureId, meeting, epoch, abort: new AbortController() };
     const live = () => V.captureEpoch === epoch && !V.cancelled && V.dictationOp === op;
     let timer;
     try {

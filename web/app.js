@@ -842,7 +842,9 @@
     if (dictationOp) {
       dictationOp.abort.abort();
       const { nid, captureId: heldId } = dictationOp;
-      if (dictationOp.ms >= (window.WosCancelled?.KEEP_FROM_MS || 20000)) window.WosCancelled.retainWeb(new Blob(dictationOp.blobs, { type: dictationOp.blobs[0]?.type }), dictationOp.ms).then(kept => { if (kept) { recDone(nid); if (heldId) OUTBOX.remove(heldId); } });
+      // A take that borrowed a meeting's mic is the meeting's audio too (its voiceTakeId points here): kept at any length.
+      if (dictationOp.meeting) window.WosCancelled.retainWeb(new Blob(dictationOp.blobs, { type: dictationOp.blobs[0]?.type }), dictationOp.ms).then(kept => { if (kept) recDone(nid); });
+      else if (dictationOp.ms >= (window.WosCancelled?.KEEP_FROM_MS || 20000)) window.WosCancelled.retainWeb(new Blob(dictationOp.blobs, { type: dictationOp.blobs[0]?.type }), dictationOp.ms).then(kept => { if (kept) { recDone(nid); if (heldId) OUTBOX.remove(heldId); } });
       else { if (nid) { try { DEV()?.recCancel?.(nid); } catch (e) {} recDone(nid); } if (heldId) OUTBOX.remove(heldId); }
     }
     V.cancelled = true; if (V.replyTo) { replyTake(null); V.replyTo = null; }
@@ -903,7 +905,7 @@
     const size = blobs.reduce((n, b) => n + b.size, 0);
     stopStream(); V.rec = null; orbLevel(0);
     if (V.cancelled) { recDone(nid); dropHold(); unseal(); return; }
-    if (V.kind === 'dictation') { const id = V.custodyCapture; V.custodyCapture = null; if (id) await OUTBOX.transition(id, 'held', 'Dictation recording · original kept'); if(V.meetingLoan){const held=await OUTBOX.retainDictation(new Blob(blobs,{type:blob.type}),id);if(!held.durable){setVoice('paused');toast('!','Save failed · recording retained here');return;}await returnMeeting({status:'local',voiceTakeId:nid||held.id});} return transcribeDictation(blobs, nid, id).finally(restoreReply); }
+    if (V.kind === 'dictation') { const id = V.custodyCapture, meeting = !!V.meetingLoan; V.custodyCapture = null; if (id) await OUTBOX.transition(id, 'held', 'Dictation recording · original kept'); if(V.meetingLoan){const held=await OUTBOX.retainDictation(new Blob(blobs,{type:blob.type}),id);if(!held.durable){setVoice('paused');toast('!','Save failed · recording retained here');return;}await returnMeeting({status:'local',voiceTakeId:nid||held.id});} return transcribeDictation(blobs, nid, id, meeting).finally(restoreReply); }
     if (!nid && !V.meetingLoan && (V.acc < 450 || size < 1200)) { recDone(nid); dropHold(); unseal(); V.replyTo = null; replyTake(null); setVoice('idle'); txHide(); toast('◌', V.kind === 'command' ? 'Hold, speak, release' : 'Didn’t catch that'); tourEv('nospeech'); restoreReply();return; }
     // A voice reply from a thread's composer goes to that thread, as recorded: no routing, no commands,
     // straight into the durable outbox (which transcribes it and keeps the recording as a voice note).
