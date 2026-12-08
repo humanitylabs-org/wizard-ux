@@ -282,7 +282,8 @@ html:is([data-skin^="obsidian"], [data-skin^="landscapes"]) .pal-app.pal-sys.sel
 
 .win .desk-scroll{height:100%;overflow:auto;padding:12px}
 
-@media(max-width:700px){#bar{display:flex;gap:8px;overflow-x:auto}.bar-l,.bar-r{flex:0 0 auto}.bar-r{margin-left:auto}.bar-c #clock{display:none}}
+/* The clock steps aside, and its empty group takes no gap, so an update pill has the room (wizard-ux#2614). */
+@media(max-width:700px){#bar{display:flex;gap:8px;overflow-x:auto}.bar-l,.bar-r{flex:0 0 auto}.bar-r{margin-left:auto}.bar-c{display:contents}.bar-c #clock{display:none}}
 
 /* Reserve room for the approved recording controls instead of covering the thread header. */
 
