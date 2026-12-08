@@ -1739,12 +1739,16 @@ test('round 15: pins (defaults if installed, the owner\'s order, pin / unpin), a
   // the setting: Off stops it
   // round 18: the foot's 'Tidy: 24h' line expands in place into the sentence
   assert.equal(w.q('.aad-tidy-w').textContent, 'Tidy: 24h');
+  // (the collapsed strip's mini clock, wizard-ux issue 2620: the same setting, shortened)
+  assert.equal(w.q('.aad-tidy-m .aad-tidy-s').textContent, '24h');
   w.q('.aad-tidy').dispatchEvent(new FakePointerEvent('click'));
   const sent = w.q('.aad-vtf .aad-tidyx .aad-tidys');
   assert.equal(sent.textContent, 'Tidy up: close apps you haven\'t used in Off12 hours24 hours1 week. Pinned apps always stay open.');
   const sel = sent.querySelector('select'); assert.equal(sel.value, '24h');
   sel.value = 'off'; sel.dispatchEvent(new FakePointerEvent('change')); assert.equal(store.tidy, 'off');
-  assert.match(w.q('.aad-tidy-w').textContent, /Tidy: Off/);
+  assert.match(w.q('.aad-tidy-w').textContent, /Tidy: Off/); assert.equal(w.q('.aad-tidy-s').textContent, 'Off');
+  sel.value = 'week'; sel.dispatchEvent(new FakePointerEvent('change'));
+  assert.deepEqual([w.q('.aad-tidy-w').textContent, w.q('.aad-tidy-s').textContent], ['Tidy: 1 week', '1wk']);
 });
 
 test('round 15 desktop: the open apps as vertical tabs on the right (1:1 with the desks), the app panel docked left of them; ✕ = the stock close', async () => {
