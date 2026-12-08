@@ -1,3 +1,4 @@
+// 
 // One Stop button (wizard-os issue 1381, on for everyone, switch wizard/one-stop removed): while a chat runs, the red
 // square in the message box is its only Stop. The row under the last reply drops its Stop pill (Stop watching), the
 // red square stops the run and the follow-up watcher, and a chat kept Working only by a watcher gets the red square too.
