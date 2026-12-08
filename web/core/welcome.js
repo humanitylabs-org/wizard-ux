@@ -785,7 +785,7 @@
       // opens a Wizard with a chat takes this same path instead, so none starts a second onboarding.
       // A phone that joins a Wizard already set up (Miguel, 8 Dec) gets no onboarding at all, whatever the box's first
       // run says: no Welcome, no private AI offer (the Mac has it); it opens straight into the existing first chat.
-      const joining = typeof phoneShell === 'function' && phoneShell() && state !== 'done';
+      const joining = phoneShell() && state !== 'done';
       if (ok === true && state !== 'done' && ((!existing && setup?.first_run === true) || joining) && await hasChats()) {
         log('boot:has-chats'); write('done');
         const sid = firstChat() || chatId;
