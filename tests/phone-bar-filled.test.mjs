@@ -8,9 +8,9 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
 const barSrc = readFileSync(new URL('../web/core/phone-bar.js', import.meta.url), 'utf8');
-function core({ pin = '' } = {}) {
+function core({ pin = '', tweaks = '' } = {}) {
   const local = new Map(pin ? [['wos.phone.slot.v1', pin]] : []);
-  const ctx = { window: { WizCore: {} }, document: { documentElement: { dataset: {} } }, localStorage: { getItem: k => local.has(k) ? local.get(k) : null, setItem: (k, v) => local.set(k, String(v)) }, JSON, Object, String };
+  const ctx = { window: { WizCore: {} }, document: { documentElement: { dataset: tweaks ? { tweaks } : {} } }, localStorage: { getItem: k => local.has(k) ? local.get(k) : null, setItem: (k, v) => local.set(k, String(v)) }, JSON, Object, String };
   ctx.window.window = ctx.window; vm.createContext(ctx); vm.runInContext(barSrc, ctx);
   return ctx.window.WizCore.phoneBar;
 }
@@ -32,6 +32,25 @@ test('filled shapes and the names Home, Agents, Messages, Apps; the count stays 
   assert.match(m.right, /aria-label="Messages, 2 waiting"/);
   // no Messenger installed: still Messages (its menu offers to get it)
   assert.deepEqual(names(PB.html(PB.tiles({ CHATS_APP }), {})), ['Home', 'Agents', 'Messages', 'Apps']);
+});
+
+// owner-correction: humanitylabs-org/wizard-ux#2586 · 2026-12-08 · "Rename it to \"AI chats\" in the main navigation"
+test('AI chats in the bar (wizard/ai-chats-label, wizard-ux issue 2586): the chats tile reads AI chats, badge unchanged; off: Agents', () => {
+  const tiles = PB => PB.html(PB.tiles({ CHATS_APP, slotApp: app('messenger', 'Messenger'), badge: id => ({ wizard: '12', messenger: '2' })[id] || '' }), { here: 'chats' });
+  const on = tiles(core({ tweaks: 'wizard/phone-bar-big wizard/ai-chats-label' }));
+  assert.deepEqual(names(on), ['Home', 'AI chats', 'Messages', 'Apps']);
+  assert.match(on.left, /aria-label="AI chats, 12 waiting"[^>]*aria-current="page"/);
+  assert.match(on.left, /<b class="sec-bg">12<\/b>/);
+  assert.deepEqual(shapes(on), ['home', 'chats', 'slot', 'apps']);
+  // off (and another switch alone): today's Agents, same badge
+  const off = tiles(core({ tweaks: 'wizard/phone-bar-big' }));
+  assert.deepEqual(names(off), ['Home', 'Agents', 'Messages', 'Apps']);
+  assert.match(off.left, /aria-label="Agents, 12 waiting"/);
+  assert.equal(on.left.replace(/AI chats/g, 'Agents'), off.left, 'only the words change');
+  assert.equal(on.right, off.right);
+  // with AI and Humans on as well, that switch's own AI / AI chats words show as before
+  const PB = core({ tweaks: 'wizard/ai-chats-label' });
+  assert.match(PB.html(PB.tiles({ CHATS_APP, named: true }), {}).left, /sec-short">AI<.*sec-long">AI chats</);
 });
 
 test('an app pinned into the third slot, or open in Apps, keeps its own icon and name', () => {

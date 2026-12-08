@@ -71,7 +71,7 @@
     const own = slotApp && isPinned;
     return {
       home: { label: 'Home', icon: filled('home'), badge: '' },
-      chats: { label: 'Agents', icon: filled('chats'), badge: badge(CHATS_APP.id) || '' },
+      chats: { label: aiChatsOn() ? 'AI chats' : 'Agents', icon: filled('chats'), badge: badge(CHATS_APP.id) || '' },
       // (the tile's words: its short name where the app has one; `full` is still what it is called)
       slot: !own ? { label: 'Messages', full: 'Messages', icon: filled('slot'), badge: slotApp ? badge(slotApp.id) || '' : '' }
         : { label: tight(slotApp), full: slotApp.name, icon: sigil(slotApp), badge: '' },
@@ -103,6 +103,11 @@
       if (b.innerHTML !== n.innerHTML) b.innerHTML = n.innerHTML;
     });
   }
+  /* The chats tile's name (wizard-ux issue 2586, switch wizard/ai-chats-label, off by default; James, 8 Dec 2026):
+   * "AI chats" instead of "Agents" on both bars (the phone's and the desktop's narrower window), badge unchanged. The
+   * Agents app (agent setup, models, permissions) keeps its name. */
+  const AI_CHATS_LABEL = 'wizard/ai-chats-label';
+  const aiChatsOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(AI_CHATS_LABEL); } catch (_) { return false; } };
   const chatBarOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/phone-chat-bar'); } catch (_) { return false; } };
 
   /* ---- the desktop: the same bar in the AI apps view's narrower window ----
