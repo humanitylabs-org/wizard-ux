@@ -9,7 +9,7 @@
 'use strict';
 window.WizCore = window.WizCore || {};
 window.WizCore.desktopParts = window.WizCore.desktopParts || {};
-window.WizCore.desktopParts.resize = function ({ APP, appAt, appOf, C, CHATS, closeWin, desktopVars, esc, focused, hudHasFocus, ico, IS_MAC, LIVE, mainChats, MOD, newWin, OUTBOX, panelHas, panelWins, render, save, shownBeside, stage, store, toast, twinBar, twinFocus, twinHas, twinNew, twinOpenApp, twinShown, twinThread, winTitle, wsOf, keysV2 = () => false }) {
+window.WizCore.desktopParts.resize = function ({ APP, appAt, appOf, C, CHATS, closeWin, desktopVars, esc, focused, hudHasFocus, ico, IS_MAC, LIVE, mainChats, MOD, newWin, OUTBOX, panelHas, panelWins, render, save, shownBeside, stage, store, toast, twinBar, twinFocus, twinHas, twinNew, twinOpenApp, twinShown, twinThread, winTitle, wsOf, keysV2 = () => false, cmView = () => false }) {
   let clampN, closePalette, closeSettings, closeUsage, goHome, goWs, hostSettings, hudBar, hudFocus, layout, leaveHome, listW, log, paintBar, paintFocus, PANEL_BACK, panelBar, panelSnap, reloadable, setEl, syncChatsPane, toggleKeys; // late-bound: desktop.js declares these after the call, see bindLate
   function noteSpot() {
     if (desktopVars.spotQ) return; desktopVars.spotQ = true;
@@ -180,7 +180,14 @@ window.WizCore.desktopParts.resize = function ({ APP, appAt, appOf, C, CHATS, cl
     const a = appAt(url);
     if (a && !setupChecked && window.WosAppSetup)
       return window.WosAppSetup.gate(a, () => openAppLink(url, title, true));
-    const go = desk => !!newWin({ app: 'frame', appId: a ? a.id : 'link', url, title: a ? a.name : title }, Number.isInteger(desk) && desktopVars.ws[desk] ? { ws: desk } : {});
+    const go = desk => {
+      // The Chats + Messenger view keeps one window per app (wizard-ux issue 2551): a link to an app already open goes
+      // to that app's desk and opens the linked page there, never a second copy on another desk.
+      const ex = a && !Number.isInteger(desk) && cmView() && findWin(w => w.app === 'frame' && w.appId === a.id);
+      const at = ex && (() => { try { const u = new URL(url, location.href); return u.origin === location.origin ? u.pathname + u.search + u.hash : ''; } catch (_) { return ''; } })();
+      if (at) { focusWin(ex.id); framePage(ex, at); return true; }
+      return !!newWin({ app: 'frame', appId: a ? a.id : 'link', url, title: a ? a.name : title }, Number.isInteger(desk) && desktopVars.ws[desk] ? { ws: desk } : {});
+    };
     const r = window.WosSkinHost?.routeOpen?.('link', { url, title: String(title || ''), app: a ? a.id : '' }, go); if (r) return true;
     return go();
   }
