@@ -1,0 +1,28 @@
+/* Smaller chat bubbles in the phone bar (wizard-ux issue 2633). The filled bar (core/phone-bar.js, wizard-ux#2484) draws
+ * AI chats as a round speech bubble and Messages as a square one (wizard-ux#2514's shapes). Both are wide, dense shapes,
+ * so at the same nominal size they read heavier than the tall, narrow Home hat and the app icons an app brings into the
+ * Messages or Apps slot. With this on, only those two bubbles are scaled down, about their own ink centre, so they keep
+ * their shape, their column centre (AI chats keeps its 2 px nudge) and their vertical middle:
+ * - the same scale whether the place is selected or resting (the rule doesn't look at .on);
+ * - only the drawn svg is scaled: the 24 px icon box, the tile, its tap area, the label, the bar, the orb and the safe
+ *   area keep their geometry, so nothing around the icons moves;
+ * - Home, Apps and every app-supplied icon (a .dsg without data-pbf, or Apps' grid) are not touched;
+ * - the AI chats count badge moves in by as much as the bubble's top right corner did, so it overlaps the smaller bubble
+ *   the way it overlapped the bigger one (its clamp clear of the orb, core/phone-sections.css, still applies).
+ * Both shells: the desktop's narrow AI apps window draws the same bar. */
+html[data-tweaks~="wizard/phone-bar-bubbles-small"] {
+  --pbs-chats: .78;
+  --pbs-slot: .84;
+}
+/* AI chats: ink 19.7 px from (2.15, 2.95) in its 24 px box, centre (12, 12.8); Messages: 18.7 px from (2.65, 2.95),
+ * centre (12, 12.3) */
+html[data-tweaks~="wizard/phone-bar-bubbles-small"] .sec-tile > .dsg.pbf-ic[data-pbf="chats"] > svg { scale: var(--pbs-chats); transform-origin: 12px 12.8px; }
+html[data-tweaks~="wizard/phone-bar-bubbles-small"] .sec-tile > .dsg.pbf-ic[data-pbf="slot"] > svg { scale: var(--pbs-slot); transform-origin: 12px 12.3px; }
+/* the badge: it moves in by as much as the bubble's right edge did, (1 - scale) x 9.85 px (half the bubble's ink); its
+ * height stays 7.9 px under the bar's top, even with the Messages badge (wizard-ux#2538) */
+html[data-tweaks~="wizard/phone-bar-bubbles-small"] .sec-tile[data-sec="chats"]:has(> .pbf-ic) > .sec-bg { margin-left: calc((var(--pbs-chats) - 1) * 9.85px); }
+/* (on the phone a wide count on a narrow phone already slides left to stay clear of the orb, core/phone-sections.css:
+ * the badge takes whichever of the two moves is larger, never both added up) */
+html[data-tweaks~="wizard/phone-bar-bubbles-small"]:not([data-shell="desktop"]) #dock[data-sections] > .sec-side > .sec-tile[data-sec="chats"]:has(> .pbf-ic) > .sec-bg {
+  margin-left: 0; translate: min(calc((var(--pbs-chats) - 1) * 9.85px), calc(100cqi + 4px - var(--orb, 44px) / 2 - 9px - 100%)) 0;
+}
