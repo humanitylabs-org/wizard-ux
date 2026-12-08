@@ -53,6 +53,11 @@ test('switch on: View all apps lists installed apps only (App Store a row), no A
   assert.ok(!/Available|data-apget|ap-avail|>Get</.test(html), 'no discovery section or Get');
   assert.match(foot(h).innerHTML, /data-apall aria-current="page">View all apps/, 'the row stays, View all apps marked as the page you are on');
   assert.ok(reads >= 1, 'the store listing is still read ahead for the Messenger slot offer');
+  // Searching: the row stays, and View all apps clears the search and shows the list.
+  h.click({ apback: '' }); h.q('zzz');
+  assert.match(body(h), /No app matches/); assert.equal(foot(h).hidden, false);
+  h.click({ apall: '' });
+  assert.match(body(h), />Installed</); assert.equal(h.panel.querySelector('[data-apq]').value, '');
 });
 
 test('switch on: App Store opens through the normal path in the Apps slot (direct, not the panel); its row does the same', () => {

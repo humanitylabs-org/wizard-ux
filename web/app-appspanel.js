@@ -381,7 +381,7 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
     if (Date.now() - apLongAt < 600) return; // the long-press menu just opened from this finger
     const d = t.dataset;
     if ('apstore' in d) { apPick('app-store'); return; }
-    if ('apall' in d) { apState.view = 'all'; apState.add = false; apState.edit = false; apPaint(); apBody.scrollTop = 0; return; }
+    if ('apall' in d) { apState.view = 'all'; apState.add = false; apState.edit = false; apQ.value = ''; apPaint(); apBody.scrollTop = 0; return; } // (the bottom row stays up while searching)
     if ('apback' in d) { apState.view = 'home'; apState.add = false; apPaint(); return; }
     if ('apedit' in d) { apState.edit = true; apPaint(); return; }
     if ('apdone' in d) { if (apState.add) { apState.add = false; apState.view = 'home'; apState.edit = true; } else apState.edit = false; apQ.value = ''; apPaint(); return; }
