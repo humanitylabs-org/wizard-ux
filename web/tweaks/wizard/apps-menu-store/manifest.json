@@ -1,0 +1,16 @@
+{
+  "id": "wizard/apps-menu-store",
+  "name": "App Store button in the Apps menu",
+  "version": "1.0.0",
+  "author": "wizard",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "phone",
+  "issues": [
+    "humanitylabs-org/wizard-ux#2631"
+  ],
+  "filed_by": "Wizard team",
+  "description": "The Apps menu ends in one row: View all apps on the left lists only the apps installed on this Wizard, and App Store on the right opens the App Store like any app, in the slot whose menu you opened (a window on the desktop) instead of the slide-up panel."
+}

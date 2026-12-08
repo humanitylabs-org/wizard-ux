@@ -318,5 +318,13 @@
     return true;
   }
 
-  window.WizCore.phoneBar = Object.freeze({ SLOT_KEY, pinned, defaultSlot, slotId, sigil, tiles, html, put, desktop, point, order });
+  /* ---- hold cards within thumb reach (wizard-ux issue 2630, switch wizard/hold-cards-thumb, off by default) ----
+   * The phone's hold cards put their most used rows last, right above the icon the thumb holds: the Chats menu draws
+   * Inbox · Sent · Archived under Folders (app-chatsswitch.js), the Apps menu opens on Recent (app-appspanel.js). The
+   * desktop's narrow-window bar keeps its menus as they are. */
+  function thumb() {
+    try { const r = document.documentElement; return r.dataset.shell !== 'desktop' && (r.dataset.tweaks || '').split(' ').includes('wizard/hold-cards-thumb'); } catch (_) { return false; }
+  }
+
+  window.WizCore.phoneBar = Object.freeze({ SLOT_KEY, pinned, defaultSlot, slotId, sigil, tiles, html, put, desktop, point, thumb, order });
 })();

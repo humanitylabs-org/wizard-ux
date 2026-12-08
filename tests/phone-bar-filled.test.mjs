@@ -149,3 +149,21 @@ test('the chats tile and Messages are the stroked Lucide message-circle and mess
     assert.ok(Math.abs(bb[2] - bb[0] - c.ink) < 0.12 && Math.abs(bb[3] - bb[1] - c.ink) < 0.12, `${n} ink ${c.ink} px: ${bb}`);
   }
 });
+
+/* Smaller chat bubbles (wizard-ux issue 2633, switch wizard/phone-bar-bubbles-small, off by default): its tweak.css
+ * scales only the two bubbles' svgs about their own ink centre (AI chats 12px 12.8px, Messages 12px 12.3px). Here the real shapes are drawn and their ink
+ * measured on a 0.05 px grid, so a reshaped bubble that would drift off centre under the switch fails. The browser run,
+ * switch off vs on at 320, 393 and 412 px in two skins, is tests/qa-phone-bar-bubbles-small.cjs. */
+test('smaller bubbles switch: the same markup, scaled about the bubbles\' own ink centres', () => {
+  const draw = PB => { const m = PB.html(PB.tiles({ CHATS_APP, slotApp: app('messenger', 'Messenger') }), {}); return m.left + m.right; };
+  const all = draw(core({ tweaks: 'wizard/phone-bar-bubbles-small' }));
+  assert.equal(all, draw(core()), 'the bar\'s markup is the same with the switch on: the scale is all in its css');
+  const want = { chats: { cx: 12, cy: 12.8, half: 9.85 }, slot: { cx: 12, cy: 12.3, half: 9.35 } };
+  for (const [n, w] of Object.entries(want)) {
+    const P = flatten(all.match(new RegExp(`data-pbf="${n}".*?<path d="([^"]+)"`))[1]);
+    const bb = [1e9, 1e9, -1e9, -1e9];
+    for (let x = 0.025; x < 24; x += 0.05) for (let y = 0.025; y < 24; y += 0.05) if (inside(P, [x, y])) { bb[0] = Math.min(bb[0], x); bb[1] = Math.min(bb[1], y); bb[2] = Math.max(bb[2], x); bb[3] = Math.max(bb[3], y); }
+    const got = { cx: (bb[0] + bb[2]) / 2, cy: (bb[1] + bb[3]) / 2, half: (bb[2] - bb[0]) / 2 };
+    for (const k of ['cx', 'cy', 'half']) assert.ok(Math.abs(got[k] - w[k]) < .06, `${n} ink ${k} ${got[k]} (the switch uses ${w[k]})`);
+  }
+});

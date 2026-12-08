@@ -30,6 +30,13 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
   function apOn() {
     try { return !!apBar()?.on?.(); } catch (_) { return false; }
   }
+  /* View all apps and App Store (wizard-ux issue 2631, switch wizard/apps-menu-store, off by default): the menu ends in
+   * one fixed row, View all apps on the left (installed apps only, no Available or Get) and an App Store text button on
+   * the right that opens the Store the normal way, in the slot whose menu this is (a window on the desktop), never the
+   * panel (issue 2234); a pick of the App Store's own row here does the same. Off: View all apps ends Pinned as before. */
+  function apStoreRow() {
+    try { return (document.documentElement.getAttribute('data-tweaks') || '').split(' ').includes('wizard/apps-menu-store'); } catch (_) { return false; }
+  }
   /* ---- the lists ---- */
   // An agent's chats are the tile `agent:<id>` (core/apps.js); the box's ui-preferences take app ids without a colon,
   // so the lists store it as `agent.<id>` and read it back (ux#1989: a starred agent never stuck).
@@ -218,10 +225,10 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
   apEl.className = 'ap-panel'; apEl.id = 'appsPanel'; apEl.setAttribute('role', 'dialog'); apEl.setAttribute('aria-label', 'Apps'); apEl.hidden = true;
   apEl.innerHTML = `<form class="ap-top" data-apform role="search">
       <label class="ap-q">${AP_I.search}<input type="search" data-apq placeholder="Search apps" aria-label="Search apps" autocomplete="off" spellcheck="false" enterkeyhint="go"></label>
-    </form><div class="ap-body" data-apbody></div>`;
+    </form><div class="ap-body" data-apbody></div><div class="ap-foot" data-apfoot hidden></div>`;
   apScrim.hidden = true;
   device.append(apScrim, apEl);
-  const apQ = apEl.querySelector('[data-apq]'), apBody = apEl.querySelector('[data-apbody]');
+  const apQ = apEl.querySelector('[data-apq]'), apBody = apEl.querySelector('[data-apbody]'), apFoot = apEl.querySelector('[data-apfoot]');
   // view: 'home' (Favorites + Recent) or 'all'; edit: Favorites edit mode; add: All apps with stars (Add favorites).
   // target: the slot it picks for ('apps', or 'slot' = the Messenger slot, issue 2232); hold: opened by a long
   // press whose finger is still down (letting go picks).
@@ -283,7 +290,7 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
     }
     if (apState.view === 'all' && !apState.add) {
       return `${apHead(`<button class="ap-ib ap-back" type="button" data-apback aria-label="Back">${AP_I.back}</button>All apps`)}${apHead('Installed')}
-        <div class="ap-list" role="list">${apAll().filter(a => apFits(a) && !apGetting(a.id)).map(a => apRow(a)).join('')}</div>${apAvailHtml()}`;
+        <div class="ap-list" role="list">${apAll().filter(a => apFits(a) && !apGetting(a.id)).map(a => apRow(a)).join('')}</div>${apStoreRow() ? '' : apAvailHtml()}`;
     }
     if (apState.view === 'all') { // Pin apps: every app with its pin
       return `${apHead(`<button class="ap-ib ap-back" type="button" data-apback aria-label="Back">${AP_I.back}</button>Pin apps`, '<button class="ap-tb" type="button" data-apdone>Done</button>')}
@@ -298,7 +305,7 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
       : apRow(a)).join('');
     const add = `<button class="ap-add" type="button" data-apadd>${AP_I.pin}<span>Pin apps</span></button>`;
     // A text-only View all apps row ends Pinned (not while editing).
-    const all = !apState.edit ? '<button class="ap-viewall" type="button" data-apall>View all apps</button>' : '';
+    const all = !apState.edit && !apStoreRow() ? '<button class="ap-viewall" type="button" data-apall>View all apps</button>' : '';
     const favBody = favs.length ? `<div class="ap-list" role="list" data-apfavs>${favRows}</div>${apState.edit ? add : ''}${all}`
       : `<p class="ap-empty">Pin apps to keep them here</p>${add}${all}`;
     const pinB = a => `<button class="ap-ib ap-pin" type="button" data-appin="${esc(a.id)}" aria-label="Pin ${esc(a.name)}">${AP_I.pin}</button>`;
@@ -308,9 +315,16 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
     const recBody = rec.length || home ? apHead('Recent') + `<div class="ap-list" role="list">${rec.map(a => apRow(a, `${favSet.has(a.id) ? '' : pinB(a)}${xB(a)}`)).join('')}${home ? apRow(home, pinB(home), ' ap-home') : ''}</div>` : '';
     return apSlotOffer() + apHead(`<span class="ap-pinmark">${AP_I.pin}</span>Pinned`, favs.length || apState.edit ? editBtn : '') + favBody + recBody;
   }
+  // The fixed bottom row (issue 2631): not while editing Pinned or pinning apps, nor where there is no App Store.
+  function apFootHtml() {
+    if (!apStoreRow() || apState.edit || apState.add) return '';
+    const st = APP['app-store'] && apFits(APP['app-store']) ? '<button class="ap-storeb" type="button" data-apstore>App Store</button>' : '';
+    return `<button class="ap-viewall" type="button" data-apall${apState.view === 'all' ? ' aria-current="page"' : ''}>View all apps</button>${st}`;
+  }
   function apPaint() {
     if (!apState.open) return;
     apBody.innerHTML = apHtml();
+    const foot = apFootHtml(); apFoot.innerHTML = foot; apFoot.hidden = !foot;
     apEl.classList.toggle('ap-tall', apState.view === 'all' && !apQ.value.trim());
     apEl.dataset.view = apState.view; apEl.classList.toggle('ap-editmode', apState.edit);
   }
@@ -331,7 +345,9 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
     apEl.dataset.target = target;
     apBar()?.menu?.(target, true);
     apStoreLoad(false); // All apps' Available list, read ahead
-    apQ.value = ''; apEl.hidden = false; apScrim.hidden = false; apPaint(); apBody.scrollTop = 0;
+    // Hold cards within thumb reach (wizard-ux issue 2630, switch wizard/hold-cards-thumb, off): the phone's card opens
+    // on its end, Recent, right above the slot the thumb is on, also when Pinned and Recent are taller than the card.
+    apQ.value = ''; apEl.hidden = false; apScrim.hidden = false; apPaint(); apBody.scrollTop = window.WizCore.phoneBar?.thumb?.() ? apBody.scrollHeight : 0;
     device.classList.add('ap-panel-up'); apPoint();
     requestAnimationFrame(() => { apEl.classList.add('open'); apScrim.classList.add('open'); });
     vib(6); return true;
@@ -349,7 +365,7 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
     const target = apState.target; apClose(); apOpened(a.id);
     // The Messenger slot's menu: the app goes in that slot.
     if (target === 'slot' && apBar()?.pin) { apBar().pin(a.id); return; }
-    tapOpen(a, null, false);
+    tapOpen(a, null, false, a.id === 'app-store' && apStoreRow()); // switch on (issue 2631): the App Store in this slot, not the panel
   }
   phoneBack?.watch?.(() => apState.open, () => { apClose(); return 'apps-panel'; }, 'apps-panel');
   apScrim.addEventListener('click', () => apClose());
@@ -366,7 +382,8 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
     const t = e.target.closest?.('button,[data-apdrag]'); if (!t) return;
     if (Date.now() - apLongAt < 600) return; // the long-press menu just opened from this finger
     const d = t.dataset;
-    if ('apall' in d) { apState.view = 'all'; apState.add = false; apState.edit = false; apPaint(); apBody.scrollTop = 0; return; }
+    if ('apstore' in d) { apPick('app-store'); return; }
+    if ('apall' in d) { apState.view = 'all'; apState.add = false; apState.edit = false; apQ.value = ''; apPaint(); apBody.scrollTop = 0; return; } // (the bottom row stays up while searching)
     if ('apback' in d) { apState.view = 'home'; apState.add = false; apPaint(); return; }
     if ('apedit' in d) { apState.edit = true; apPaint(); return; }
     if ('apdone' in d) { if (apState.add) { apState.add = false; apState.view = 'home'; apState.edit = true; } else apState.edit = false; apQ.value = ''; apPaint(); return; }
@@ -468,10 +485,11 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
     clearTimeout(apHoldT); apHoldT = 0; apHoldFrom = null;
     if (!apState.open || !apState.hold) return false;
     // Let go on a control: it acts as a tap (a row picks; All apps and the like leave the menu open, now waiting for a
-    // tap); on the search field: it takes the typing; anywhere else: the menu closes, nothing changes.
+    // tap); on the search field: it takes the typing; anywhere else: the menu closes, nothing changes. Within thumb
+    // reach (wizard-ux issue 2630, switch wizard/hold-cards-thumb): anywhere else the card stays, waiting for a tap.
     apState.hold = false; apMark(null);
     const h = e.type === 'pointerup' ? apHot(e.clientX, e.clientY) : null;
-    if (h?.tagName === 'INPUT') h.focus(); else if (h) h.click(); else apClose();
+    if (h?.tagName === 'INPUT') h.focus(); else if (h) h.click(); else if (!window.WizCore.phoneBar?.thumb?.()) apClose();
     return true;
   }
 
