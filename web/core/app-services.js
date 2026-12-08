@@ -4,7 +4,7 @@
   'use strict';
   if (window.WizAppServices) return;
   const VERSION = 1, ORIGIN = location.origin, frames = new Map();
-  const OPS = new Set(['ready', 'share.text', 'share.file', 'share.wizard', 'voice.transcribe', 'share.receive', 'share.targets', 'share.pending', 'share.ack', 'capture.pending', 'capture.ack', 'update.hold', 'update.release', 'badge.set', 'titlebar.set', 'tabs.set', 'orb.set', 'audio.duck', 'identity.info', 'identity.sign', 'identity.nip44_encrypt', 'identity.nip44_decrypt', 'shell.openCompanion', 'shell.closeCompanion', 'shell.postCompanion', 'shell.focusApp']);
+  const OPS = new Set(['ready', 'share.text', 'share.file', 'share.wizard', 'voice.transcribe', 'share.receive', 'share.targets', 'share.pending', 'share.ack', 'capture.pending', 'capture.ack', 'update.hold', 'update.release', 'badge.set', 'titlebar.set', 'tabs.set', 'chat.actions', 'orb.set', 'audio.duck', 'identity.info', 'identity.sign', 'identity.nip44_encrypt', 'identity.nip44_decrypt', 'shell.openCompanion', 'shell.closeCompanion', 'shell.postCompanion', 'shell.focusApp']);
   let registry, available = null, serial = 0, rootArm = null;
   // Share receiving (docs/SHARE-SHEET.md): the share sheet hands its per-app ops here once, at shell load, before
   // any app frame exists; they are never on a global, so a frame reaches only its own app id's items.
@@ -123,7 +123,7 @@
   const live = (st, doc) => valid(st, doc) || boundaryLive(st);
   function from(source) { return [...frames.values()].find(st => st.frame.contentWindow === source); }
   const changed = () => window.dispatchEvent(new CustomEvent('wizard:app-holds'));
-  function reset(st) { window.WizBackgroundAudio?.duck?.(st, false); window.WizCompanionPane?.detach(st.frame); if (st.tools) setTools(st, null); if (st.tabs) setTabs(st, null); if (st.orb) setOrb(st, null); for (const [token, pin] of conversationPins) if (pin.st === st) conversationPins.delete(token); for (const off of st.captureOffs || []) { try { off(); } catch (_) {} } st.captureOffs?.clear(); st.holds.clear(); st.drafts?.clear(); st.messageHolds?.clear(); st.requests?.clear(); wsCloseAll(st); mediaRevoke(st); st.client = null; st.doc = null; st.pendingBack = null; changed(); }
+  function reset(st) { window.WizBackgroundAudio?.duck?.(st, false); window.WizCompanionPane?.detach(st.frame); if (st.tools) setTools(st, null); if (st.tabs) setTabs(st, null); if (st.orb) setOrb(st, null); dropChatActions(st); for (const [token, pin] of conversationPins) if (pin.st === st) conversationPins.delete(token); for (const off of st.captureOffs || []) { try { off(); } catch (_) {} } st.captureOffs?.clear(); st.holds.clear(); st.drafts?.clear(); st.messageHolds?.clear(); st.requests?.clear(); wsCloseAll(st); mediaRevoke(st); st.client = null; st.doc = null; st.pendingBack = null; changed(); }
   function reconcile() {
     for (const st of frames.values()) {
       if (st.tools && st.frame.isConnected && !barOf(st)?.querySelector(':scope > .wtools')) paintTools(st);
@@ -476,6 +476,28 @@
     if (!valid(st, held.doc)) return window.WizBrowserBoundary.tool(st.frame, id, value);
     try { st.frame.contentWindow.postMessage({ type: 'wizard:app:tool', version: VERSION, id, value }, ORIGIN); return true; } catch (_) { return false; }
   }
+  /* An app's quick actions for a new chat over its window (wizard-ux issue 2629, switch wizard/app-chat-actions, off by
+   * default): WizardApp.chat.setActions([{ label, prompt }]) hands Wizard up to 4, in order; core/chats-status.js draws
+   * them (and nothing else) on a new, empty chat opened over that app, and a tap sends the prompt there. Kept per app id
+   * while the declaring page lives; null or [] takes them away. Resolves true while the switch is on. */
+  const chatActs = new Map(); // appId -> { st, list }
+  const chatActionsOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(/\s+/).includes('wizard/app-chat-actions'); } catch (_) { return false; } };
+  // An open new chat over the app draws the row again (core/chats.js), so it always shows what the app declares now.
+  const chatActsChanged = appId => { try { window.dispatchEvent(new CustomEvent('wizard:app-chat-actions', { detail: { appId } })); } catch (_) {} };
+  function setChatActions(st, list) {
+    if (list == null || (Array.isArray(list) && !list.length)) { if (chatActs.delete(st.appId)) chatActsChanged(st.appId); return chatActionsOn(); }
+    if (!Array.isArray(list) || list.length > 4) throw fault('Use up to 4 chat actions');
+    const clean = list.map(x => {
+      const label = typeof x?.label === 'string' ? x.label.replace(/[\x00-\x1f\x7f]/g, ' ').replace(/\s+/g, ' ').trim() : '';
+      const prompt = typeof x?.prompt === 'string' ? x.prompt.replace(/[\x00-\x08\x0b-\x1f\x7f]/g, '').trim() : '';
+      if (!label || [...label].length > 40 || !prompt || prompt.length > 2000) throw fault('Invalid chat action');
+      return Object.freeze({ label, prompt });
+    });
+    chatActs.set(st.appId, { st, list: Object.freeze(clean) }); chatActsChanged(st.appId);
+    return chatActionsOn();
+  }
+  const dropChatActions = st => { if (chatActs.get(st.appId)?.st === st) { chatActs.delete(st.appId); chatActsChanged(st.appId); } };
+  const chatActions = appId => (typeof appId === 'string' && chatActs.get(appId)?.list) || [];
   /* App orb claims: one fixed icon set, a short label, the app's own registry colour. The shell decides when it shows. */
   const ORB_ICONS = new Set(['plus', 'mic', 'record', 'stop', 'send', 'search', 'edit']);
   let orbShown = () => false;
@@ -805,6 +827,7 @@
       // Lower Wizard Music while this app plays a short sound; duck(false) restores it. Resolves true when ducked.
       audio: Object.freeze({ duck(on) { check(); return window.WizBackgroundAudio?.duck ? window.WizBackgroundAudio.duck(st, !!on) : Promise.resolve(false); } }),
       tabs: Object.freeze({ set(list) { check(); return setTabs(st, list); } }),
+      chat: Object.freeze({ setActions(list) { check(); return setChatActions(st, list); } }),
       titlebar: Object.freeze({ set(list) { check(); return setTools(st, list); },
         shown() { check(); const b = barOf(st)?.querySelector(':scope > .wtools'); return !!b && b.getClientRects().length > 0 && b.offsetHeight > 0; } }),
       view: Object.freeze({ isVisible() { check(); return !document.hidden && st.isVisible?.() === true; } }),
@@ -1051,6 +1074,7 @@
       if (d.op === 'update.hold') { const h = svc.update.hold(d.args?.reason, typeof d.args?.keepId === 'string' ? {keep: () => keepMessage(st, d.args.keepId)} : {}), id = uid(); st.messageHolds ||= new Map(); st.messageHolds.set(id, h); value = id; }
       if (d.op === 'badge.set') value = svc.badge.set(d.args?.n, { more: d.args?.more === true });
       if (d.op === 'tabs.set') value = svc.tabs.set(d.args?.tabs);
+      if (d.op === 'chat.actions') value = svc.chat.setActions(d.args?.actions);
       if (d.op === 'audio.duck') value = await svc.audio.duck(d.args?.on === true);
       if (d.op.startsWith('vault.')) { try { value = await svc.vault[d.op.slice(6)](d.op === 'vault.seal' ? d.args?.secret : d.args?.title, d.args?.title); } catch (err) { reply(null, 'vault:' + (err.code || 'failed')); return; } }
       if (d.op === 'titlebar.set') value = svc.titlebar.set(d.args?.tools);
@@ -1263,6 +1287,7 @@
       if (method === 'badge.set') { setBadge(st.appId, args?.n, args?.more === true); st.badged = true; return true; }
       if (method === 'agents.read' || method === 'agents.set') return agentAccess(st, method, args, ctx);
       if (method === 'tabs.set') return setTabs(st, args?.tabs);
+      if (method === 'chat.actions') return setChatActions(st, args?.actions);
       if (method === 'titlebar.set') {
         // The page's own address, only as the base for relative links (each link must still stay inside the app).
         let base = null; try { if (typeof args?.base === 'string' && args.base.length <= 2048) { const u = new URL(args.base); if (within(u, st.url)) base = u.href; } } catch (_) {}
@@ -1378,6 +1403,7 @@
       const st = frames.get(frame); if (!st) return;
       if (st.tools) setTools(st, null);
       if (st.tabs) setTabs(st, null);
+      dropChatActions(st); // the old document's chat actions go with it (its client sends them again)
       window.WizBackgroundAudio?.duck?.(st, false); // the old document's duck ends with it
       captureForget(st, window.WizBrowserBoundary.gen(frame)); // its recording events and preparations end; the recorder keeps going
       for (const c of st.netCalls?.values() || []) c.abort(); // the old document's backend calls stop; no page gets their answers
@@ -1395,6 +1421,7 @@
   const expectLoad = frame => { const st = frames.get(frame); if (st) st.navExpect = true; };
   window.WizAppServices = Object.freeze({ expectLoad, fresh: Object.freeze({ tick: freshTick, tool: freshTool, look: lookTick }), voiceCommand, runVoiceCommand, authorized: frame => { const st = frames.get(frame); return valid(st, st?.doc); }, version: VERSION, claimShare, attach, connect, back, home, guardBack, ownsThreadLink, appsClosed, trackOpenApps,
     titlebar: Object.freeze({ render: renderTools }),
+    chatActions, // an app's quick actions for its new chats (wizard-ux issue 2629, switch wizard/app-chat-actions)
     frame: appFrame, // wizard/app-frame on (wizard-ux issue 2544); core/appearance-host.js tells apps through it
     orb: Object.freeze({ of: orbOf, tap: orbTap, presenter(fn) { orbShown = typeof fn === 'function' ? fn : () => false; } }),
     voiceInput: Object.freeze({ pin: pinConversation, deliver: deliverConversation }),
