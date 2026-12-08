@@ -142,6 +142,6 @@ Skin, scenery and tweaks (moved from COMPONENTS.md): desktop keys (`desktop/desk
 
 Long screenshot, text selection (moved from COMPONENTS.md): The pinned thread composer sits above the bottom strip: no orb column, re-measures on resume / dock animation end (`qa-orb-doc-scroll-composer.cjs`)
 
-Phone bar (moved from COMPONENTS.md): short names (`WizCore.tightName`, wizard-ux issue 2363, switch wizard/app-short-names).
+Phone bar (moved from COMPONENTS.md): short names (`WizCore.tightName`, wizard-ux issue 2363, on for everyone).
 
 Plumbing (moved from COMPONENTS.md): `WizBrowserBoundary` (keys/layout/wz-keys/svc/skin/link/own-tab/same-origin/orb).

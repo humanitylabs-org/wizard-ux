@@ -1,7 +1,8 @@
 // wizard-ux issue 2363: an app's short name (wizard.md short_name, carried by apps.json and the Agent Service's
-// GET /wizard/v1/apps) is what the bottom bar's tiles say while the switch wizard/app-short-names is on, so
-// "WizardOS Tracker" reads "Tracker" instead of "WizardOS Tr…". Runs the real core/apps.js and core/phone-bar.js in
-// node:vm against a fake page. The browser run is tests/qa-app-short-names.cjs.
+// GET /wizard/v1/apps) is what the bottom bar's tiles say, so "WizardOS Tracker" reads "Tracker" instead of
+// "WizardOS Tr…". On for everyone (wizard-os#1274); apps without a short name keep their name, cut with … as
+// before. Runs the real core/apps.js and core/phone-bar.js in node:vm against a fake page. The browser run is
+// tests/qa-app-short-names.cjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -9,11 +10,10 @@ import vm from 'node:vm';
 
 const appsSrc = readFileSync(new URL('../web/core/apps.js', import.meta.url), 'utf8');
 const barSrc = readFileSync(new URL('../web/core/phone-bar.js', import.meta.url), 'utf8');
-const SW = 'wizard/app-short-names';
 
-function page(apps, tweaks = '') {
+function page(apps) {
   const store = new Map([['wux.apps.v1', JSON.stringify(apps.map(a => ({ url: `/${a.id}/`, source: 'apps.json', kind: 'wizard', ...a })))]]);
-  const root = { dataset: { tweaks } };
+  const root = { dataset: {} };
   const win = {
     WizCore: {}, location: { origin: 'http://x', pathname: '/' }, document: { readyState: 'loading', documentElement: root },
     addEventListener() {}, removeEventListener() {}, dispatchEvent() { return true; },
@@ -49,7 +49,7 @@ test('the app list keeps a valid short name and drops a malformed one, never the
 });
 
 test('short names: the bar says Tracker, its spoken name stays WizardOS Tracker; no short name keeps the name', () => {
-  const { APP, PB } = page(APPS, SW);
+  const { APP, PB } = page(APPS);
   const CHATS_APP = { id: 'wizard', name: 'Chats' };
   const { left, right } = PB.html(PB.tiles({ CHATS_APP, slotApp: APP['wizardos-tracker'], isPinned: true, appsApp: APP['youtube-music'] }), {});
   assert.deepEqual(words(left + right), ['Home', 'Agents', 'Tracker', 'YouTube Music Library']);
@@ -58,19 +58,4 @@ test('short names: the bar says Tracker, its spoken name stays WizardOS Tracker;
   const m = PB.html(PB.tiles({ CHATS_APP, slotApp: APP.messenger, appsApp: APP['wizardos-tracker'] }), {});
   assert.deepEqual(words(m.left + m.right), ['Home', 'Agents', 'Messages', 'Tracker']);
   assert.match(m.right, /data-sec="apps" aria-label="WizardOS Tracker"/);
-});
-
-test('switch off: the short name goes, the filled bar stays, markup for markup', () => {
-  const on = page(APPS, SW), off = page(APPS, '');
-  const CHATS_APP = { id: 'wizard', name: 'Chats' };
-  const draw = p => JSON.parse(JSON.stringify(p.PB.html(p.PB.tiles({ CHATS_APP, slotApp: p.APP['wizardos-tracker'], isPinned: true, appsApp: p.APP.notes || p.APP.messenger }), { here: 'slot' })));
-  const o = draw(off);
-  assert.deepEqual(words(o.left + o.right), ['Home', 'Agents', 'WizardOS Tracker', 'Messenger']);
-  // today's markup: the same tiles with the full name, whatever short names the apps declare
-  const plain = page(APPS.map(({ short_name, ...a }) => a), SW);
-  assert.deepEqual(draw(plain), o);
-  assert.notDeepEqual(draw(on), o);
-  // flipping the page's switch changes the words at the next paint
-  on.root.dataset.tweaks = '';
-  assert.deepEqual(draw(on), o);
 });
