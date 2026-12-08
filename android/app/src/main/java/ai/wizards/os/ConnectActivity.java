@@ -48,7 +48,12 @@ public final class ConnectActivity extends Activity {
     /* The quiet first half minute after a scan or Connect (TailscaleGuide.grace): the tailnet is still coming up, so a
      * failed check means "try again in a moment", shown as Connecting… with a spinner, never the Can't reach guide. */
     private long connectingSince;
-    private final Runnable connectRetry = () -> { if (connectingSince != 0 && !checking) connect(); };
+    private String connectingOrigin; // the address the attempt started with: a retry never follows a changed one
+    private final Runnable connectRetry = () -> {
+        if (connectingSince == 0 || checking || connectingOrigin == null) return;
+        if (!connectingOrigin.equals(ServerOrigin.parse(address.getText().toString(), BuildConfig.DEBUG))) { stopConnecting(); return; }
+        connect();
+    };
     /* First run only: the welcome (FirstRunView) over the form. "I have a Wizard" scans and connects; "I don't have one
      * yet" says where to get Wizard. The form below is only for "Enter address instead" and for Change Wizard. */
     private static final int SCAN = 0xc0de;
@@ -305,7 +310,13 @@ public final class ConnectActivity extends Activity {
         if (origin == null) say("That QR isn't a Wizard address. Scan the QR in Setup, not the Tailscale sign-in one.", true);
         else { address.setText(origin); say("Check the address, then tap Connect.", false); }
     }
-    @Override protected void onNewIntent(Intent intent) { super.onNewIntent(intent); setIntent(intent); if (!checking) { if (intent.getData() != null && firstRun != null) { root.removeView(firstRun.view()); firstRun = null; } prefill(intent); } }
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent); setIntent(intent);
+        if (checking) return;
+        if (connectingSince != 0) { stopConnecting(); say("", false); } // a new link ends the attempt between retries: nothing connects unasked
+        if (intent.getData() != null && firstRun != null) { root.removeView(firstRun.view()); firstRun = null; }
+        prefill(intent);
+    }
     @Override protected void onSaveInstanceState(Bundle out) { out.putString("address", address.getText().toString());
         out.putBoolean("fromChoices", fromChoices);
         if (firstRun != null) out.putString("choices", firstRun.noWizardShown() ? "none" : "pick");
@@ -320,7 +331,7 @@ public final class ConnectActivity extends Activity {
         if (text == null) { say("", false); return; }
         String origin = ServerOrigin.parse(text, BuildConfig.DEBUG); // same rule as a typed address (debug: loopback fakes)
         if (origin == null) say("That code isn't a Wizard address. Scan the one in Wizard › Settings › Phones\u00a0&\u00a0devices on your Mac.", true);
-        else if (auto) { address.setText(origin); connectingSince = 0; connect(); } // a fresh scan, a fresh grace
+        else if (auto) { address.setText(origin); stopConnecting(); connect(); } // a fresh scan, a fresh grace
         else { address.setText(origin); say("Scanned. Check the address, then tap Connect.", false); }
     }
     private void connect() {
@@ -332,7 +343,7 @@ public final class ConnectActivity extends Activity {
         if (TailscaleGuide.applies(origin) && net[0] && !net[1]) { say("", false); guideMissing = null; showGuide(origin); return; }
         final int attempt = ++generation;
         checking = true; busy(true);
-        if (connectingSince == 0) connectingSince = android.os.SystemClock.elapsedRealtime();
+        if (connectingSince == 0 || !origin.equals(connectingOrigin)) { connectingSince = android.os.SystemClock.elapsedRealtime(); connectingOrigin = origin; }
         boolean retrying = TailscaleGuide.applies(origin) && TailscaleGuide.grace(connectingSince, android.os.SystemClock.elapsedRealtime(), net[1]);
         say(retrying ? TailscaleGuide.CONNECTING : "Checking your Wizard…", false); spinning(retrying);
         InputMethodManager keyboard = getSystemService(InputMethodManager.class); if (keyboard != null) keyboard.hideSoftInputFromWindow(address.getWindowToken(), 0);
@@ -375,7 +386,7 @@ public final class ConnectActivity extends Activity {
         startActivity(home); finish();
     }
     private void stopConnecting() {
-        connectingSince = 0; main.removeCallbacks(connectRetry); spinning(false);
+        connectingSince = 0; connectingOrigin = null; main.removeCallbacks(connectRetry); spinning(false);
         if (checking) { generation++; checking = false; }
         busy(false);
     }
@@ -392,7 +403,7 @@ public final class ConnectActivity extends Activity {
             InputMethodManager keyboard = getSystemService(InputMethodManager.class); if (keyboard != null) keyboard.hideSoftInputFromWindow(address.getWindowToken(), 0);
             showChoices(true); return;
         }
-        if (checking) { generation++; checking = false; busy(false); say("", false); }
+        if (checking || connectingSince != 0) { stopConnecting(); say("", false); }
         if (!ServerSettings.origin(this).isEmpty()) returnToWizard();
         // Unconfigured root stays open. Camera/keyboard Back are consumed by their own nested surfaces first.
     }

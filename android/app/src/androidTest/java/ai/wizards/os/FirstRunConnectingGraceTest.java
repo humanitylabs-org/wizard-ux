@@ -68,4 +68,35 @@ public class FirstRunConnectingGraceTest {
             c.getSharedPreferences("wizard_server", Context.MODE_PRIVATE).edit().clear().commit();
         }
     }
+
+    /** Back inside the grace ends the attempt: no retry fires later, nothing connects unasked (Codex P1). */
+    @Test public void backInsideTheGraceEndsTheAttempt() throws Exception {
+        Context c = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        UiDevice device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation());
+        c.getSharedPreferences("wizard_server", Context.MODE_PRIVATE).edit().clear().commit();
+        File vpn = new File(c.getFilesDir(), "qa_vpn.txt");
+        Files.write(vpn.toPath(), "on".getBytes(StandardCharsets.UTF_8));
+        String origin = "https://wizard-grace.tail0000.ts.net:8796";
+        Instrumentation.ActivityMonitor scanned = InstrumentationRegistry.getInstrumentation().addMonitor(ScanActivity.class.getName(),
+                new Instrumentation.ActivityResult(Activity.RESULT_OK, new Intent().putExtra(ScanActivity.EXTRA_TEXT, origin)), true);
+        try {
+            c.startActivity(new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+            UiObject2 have = device.wait(Until.findObject(By.text("I have a Wizard")), 30000);
+            assertNotNull("the welcome", have);
+            have.click();
+            assertNotNull("Connecting…", device.wait(Until.findObject(By.text(TailscaleGuide.CONNECTING)), 8000));
+            device.pressBack();
+            assertNotNull("the welcome's button is back", device.wait(Until.findObject(By.text("I have a Wizard")), 5000));
+            Thread.sleep(TailscaleGuide.GRACE_RETRY_MS * 3); // past several retries that must not fire
+            assertFalse("no Connecting… after Back", device.hasObject(By.text(TailscaleGuide.CONNECTING)));
+            assertFalse("no guide after Back", device.hasObject(By.textContains(GUIDE)));
+            assertTrue("still the welcome", device.hasObject(By.text("I have a Wizard")));
+            assertEquals("no Wizard saved", "", c.getSharedPreferences("wizard_server", Context.MODE_PRIVATE).getString("origin", ""));
+        } finally {
+            InstrumentationRegistry.getInstrumentation().removeMonitor(scanned);
+            //noinspection ResultOfMethodCallIgnored
+            vpn.delete();
+            c.getSharedPreferences("wizard_server", Context.MODE_PRIVATE).edit().clear().commit();
+        }
+    }
 }
