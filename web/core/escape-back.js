@@ -64,6 +64,7 @@
     h.chats().registerBack?.(stack, h.afterChat);
     add('status', () => W.WizCore?.status?.state?.fatal || W.WizCore?.status?.state?.offline === 'open', () => W.WizCore.status.back());
     add('device', () => W.WosDevice?.sheet, () => W.WosDevice.back());
+    add('phone-banner', () => W.WizPhoneBanner?.isOpen, () => W.WizPhoneBanner.back());
     add('update-list', () => W.WizWebUpdate?._state?.()?.listOpen, () => W.WizWebUpdate.back());
     add('resources', () => W.WosResources?.state?.panel, () => W.WosResources.back());
     stack.watch(() => W.WosUpdateFlow?.panelOpen, () => W.WosUpdateFlow.back(), 'os-update', true);

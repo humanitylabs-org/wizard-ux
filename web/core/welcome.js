@@ -729,15 +729,27 @@
     try { const href = location.pathname + '?session=' + encodeURIComponent(sid); if (window.WizCore?.deeplink?.route?.(href)) { log('boot:first-chat'); return true; } } catch (e) {}
     return false;
   }
-  // Whether the box already has a chat (the main agent's list; a failed read is no answer: false).
-  async function hasChats() {
+  // The box's newest chat on the main agent's list: its id, '' for none, null when the read failed (no answer).
+  async function newestChat(ms = 4000) {
     try {
-      const r = await fetch('/wizard/hermes/api/sessions?limit=1&offset=0&include_children=false', { credentials: 'same-origin', cache: 'no-store', signal: tsig(4000) });
-      const j = r.ok ? await r.json() : null;
+      const r = await fetch('/wizard/hermes/api/sessions?limit=1&offset=0&include_children=false', { credentials: 'same-origin', cache: 'no-store', signal: tsig(ms) });
+      if (!r.ok) return null;
+      const j = await r.json();
       const list = Array.isArray(j?.data) ? j.data : Array.isArray(j?.sessions) ? j.sessions : Array.isArray(j?.items) ? j.items : [];
-      return list.length > 0;
-    } catch (e) { return false; }
+      const id = list[0]?.id;
+      return list.length ? (typeof id === 'string' ? id : '?') : '';
+    } catch (e) { return null; }
   }
+  // Whether the box already has a chat (a failed read is retried once, then no answer: false).
+  let chatId = '';
+  async function hasChats() {
+    let id = await newestChat();
+    if (id === null) id = await newestChat(8000);   // a phone's first visit over the tailnet can be slow
+    chatId = id && id !== '?' && /^[\w.:-]{1,200}$/.test(id) ? id : '';
+    return !!id;
+  }
+  // The phone shell (index.html): a phone joining a Wizard that is already set up gets no onboarding at all.
+  const phoneShell = () => { try { return document.documentElement.dataset?.shell === 'phone' || document.documentElement.getAttribute?.('data-shell') === 'phone'; } catch (e) { return false; } };
   function boot(h) {
     if (booted || !h) return; booted = true; H = h;
     try { addEventListener('pointerdown', act, true); addEventListener('keydown', act, true); } catch (e) {}
@@ -771,11 +783,14 @@
       // Mac setup done (try-wizard issue 342): open its one first chat; the box's first run is never marked seen here,
       // which took the private AI offer away from the Mac too (try-wizard PR 346, reverted by PR 352). Every device that
       // opens a Wizard with a chat takes this same path instead, so none starts a second onboarding.
-      if (ok === true && state !== 'done' && !existing && setup?.first_run === true && await hasChats()) {
+      // A phone that joins a Wizard already set up (Miguel, 8 Dec) gets no onboarding at all, whatever the box's first
+      // run says: no Welcome, no private AI offer (the Mac has it); it opens straight into the existing first chat.
+      const joining = typeof phoneShell === 'function' && phoneShell() && state !== 'done';
+      if (ok === true && state !== 'done' && ((!existing && setup?.first_run === true) || joining) && await hasChats()) {
         log('boot:has-chats'); write('done');
-        const sid = firstChat();
+        const sid = firstChat() || chatId;
         if (sid && !acted && !h.busy?.()) openFirstChat(sid);
-        if (!acted && !h.busy?.() && offerDue()) open('private');
+        if (!joining && !acted && !h.busy?.() && offerDue()) open('private');
         return;
       }
       if (ok === true && state !== 'done' && !existing && (state === 'ai' || setup?.first_run === true)) return open('look');

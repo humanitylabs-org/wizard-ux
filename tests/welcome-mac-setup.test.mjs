@@ -225,3 +225,28 @@ test('the offer stays while nobody has answered it', async () => {
   await d.advance(10000)
   assert.match(d.html(), /Want a fully private AI\?/)
 })
+
+// ── Miguel, 8 Dec: the phone comes after setup (the chat's Get Wizard on your phone banner) ──
+
+test('a phone joining a set-up Wizard opens straight into its chat: no Welcome, no private AI offer', async () => {
+  for (const firstRun of [true, false]) {
+    const d = phone(boxWithAChat({ firstRun, pf: { ...PF, offer: null } }))
+    d.doc.documentElement.dataset = { shell: 'phone' }
+    const routed = []
+    d.ctx.WizCore = { deeplink: { route: href => { routed.push(href); return true } } }
+    await d.boot()
+    await d.advance(1000)
+    assert.equal(d.doc.overlay ?? null, null, `no Welcome card (first run ${firstRun})`)
+    assert.doesNotMatch(d.html(), /Want a fully private AI\?|Name your|Pick a skin|Say hello/)
+    assert.equal(routed.length, 1, `opened the chat (first run ${firstRun})`)
+    assert.match(routed[0], /\?session=wizard_first$/)
+  }
+})
+
+test('a phone on a brand-new Wizard (no chat yet) keeps its Welcome', async () => {
+  const d = phone(boxWithMacSetup(null, { signedIn: true }))
+  d.doc.documentElement.dataset = { shell: 'phone' }
+  await d.boot()
+  await d.advance(1000)
+  assert.ok(d.doc.overlay, 'the Welcome opens')
+})
