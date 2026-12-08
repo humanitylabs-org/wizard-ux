@@ -671,11 +671,11 @@
   stepsLate({ log });
 
   /* ---------------- toast ---------------- */
-  // A finger on the toast pauses its timer, and a mouse drag or swipe puts it away (wizard-ux issue 2596, switch
-  // wizard/swipe-away, off by default; the shared gesture in core/swipe-away.js). Off, the timer runs as always.
+  // A finger on the toast pauses its timer, and a mouse drag or swipe puts it away (wizard-ux issue 2596; the shared
+  // gesture in core/swipe-away.js).
   const SWIPE = window.WizCore?.swipeAway, toastT = SWIPE?.timer() || (() => { let t = 0; return { set: (f, ms) => { clearTimeout(t); t = setTimeout(f, ms); }, clear: () => clearTimeout(t), hold() {} }; })();
   function toast(icon, text, ms = 2000) { const t = $('#toast'); t.classList.remove('got-it'); t.innerHTML = `<span>${window.WizBrand.icon(esc(icon))}</span><span>${esc(text)}</span>`; t.classList.add('on'); toastT.set(() => t.classList.remove('on'), ms); }
-  { const t = $('#toast'); if (t) SWIPE?.(t, { y: 'edge', enabled: SWIPE.on, onHold: on => toastT.hold(on), onDismiss: () => { toastT.clear(); t.classList.remove('on'); } }); }
+  { const t = $('#toast'); if (t) SWIPE?.(t, { y: 'edge', onHold: on => toastT.hold(on), onDismiss: () => { toastT.clear(); t.classList.remove('on'); } }); }
   /* The native bridge for Wizard for Mac, deep links, boot and workspace sync; desktop/desktop-boot.js. */
   const { LINKS } = window.WizCore.desktopParts.boot({ $$, APP, appAt, appOf, APPS, ask, C, chanPost, CHATS, closeCurrent, closeDesktop, closePalette, closeSettings, closeWin, commandSnapshot, commandText, commandVoice, desktopBack, desktopHost, desktopVars, dictate, escapeBack, feedCarry, feedOpen, feedOpened, fields, findApp, findWin, focused, focusedDesk, focusInside, focusWin, framePage, freshDesk, goHome, goWs, hudClose, hudDock, hudKey, hudOn, ico, keyHints, leaveHome, listW, listWin, LIVE, localCommand, log, mainChats, mainStd, MOD, moveDesk, moveWin, newChat, newDesktop, newWin, openAgentChats, openApp, openAppLink, openChatsList, openFiles, openPalette, openPicker, openSearch, openSettings, openThread, openUsage, orbTap, OUTBOX, pal, palToggle, paneClicks, panelAppW, panelBack, panelChat, panelClose, panelDock, panelKind, panelListW, panelMode, panelQuit, panelRunning, panelSlot, panelWin, panelWins, recordReply, render, save, setEl, setListW, sideMain, stage, stepThread, syncChatsPane, talk, talkNew, toast, toggleKeys, twin, twinHide, twinOpen, uid, usageEl, viewContext, VOICE, winEl, winTitle });
   framesLate({ LINKS });

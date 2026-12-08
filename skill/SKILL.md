@@ -217,7 +217,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Smart inbox: only what needs you**: Inbox: only what blocks you.
 - **Subject avatars in Chats**: Each chat shows a subject emoji.
 - **Summary or full reply**: Summary card or full reply.
-- **Swipe pop-ups away**: Undo and toasts.
 - **Tags only once you add one**: Tags tab once you add a tag.
 - **Tell the team about failed updates**: A failed update files a bug.
 - **Tidier Try new features**: Sections, jump bar, pick-one rows.
@@ -300,6 +299,7 @@ No longer switches (owners and old chats may still name them):
 - **Instant phone notifications**: on for all: Android app notifications arrive within seconds, even locked.
 - **Phone recovery mode**: on for all: Android, after a frozen start.
 - **Plain plus on New chat**: on for all.
+- **Swipe pop-ups away**: on for all.
 
 ## How do I…
 

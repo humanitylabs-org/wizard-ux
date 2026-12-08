@@ -1,4 +1,4 @@
-// Swipe a pop-up away (wizard-ux issue 2596, switch wizard/swipe-away): the shared gesture in web/core/swipe-away.js,
+// Swipe a pop-up away (wizard-ux issue 2596; on for everyone): the shared gesture in web/core/swipe-away.js,
 // run for real in a vm with a small fake element and clock. The Downloads banner and sheet keep their own tests
 // (tests/downloads.test.mjs, which now loads this module too); the browser proof with real touches and a real mouse is
 // tests/qa-swipe-away.cjs.
@@ -10,9 +10,9 @@ import vm from 'node:vm';
 
 const SRC = readFileSync(new URL('../web/core/swipe-away.js', import.meta.url), 'utf8');
 
-function load({ tweaks = 'wizard/swipe-away', shell = 'phone', innerHeight = 900 } = {}) {
+function load({ shell = 'phone', innerHeight = 900 } = {}) {
   let now = 1000; const timers = new Map(); let seq = 0;
-  const html = { dataset: { tweaks, shell } };
+  const html = { dataset: { shell } };
   const wl = {};
   const window = { innerWidth: 412, innerHeight, addEventListener: (k, f) => { (wl[k] ||= new Set()).add(f); }, removeEventListener: (k, f) => { wl[k]?.delete(f); },
     fire: (k, ev) => [...(wl[k] || [])].forEach(f => f({ type: k, pointerId: 1, ...ev })), listening: k => (wl[k]?.size || 0) };
@@ -43,7 +43,7 @@ function drag(e, tick, x, y, dx, dy, { steps = 10, ms = 16, type = 'pointerup' }
 test('a long sideways drag follows the finger, flies out and dismisses once; the click that ends it is swallowed', () => {
   const { S, tick } = load(); const e = el(); let gone = 0, clicks = 0;
   e.addEventListener('click', () => { clicks++; });
-  S(e, { y: 'none', enabled: S.on, onDismiss: () => { gone++; } });
+  S(e, { y: 'none', onDismiss: () => { gone++; } });
   e.fire('pointerdown', { clientX: 100, clientY: 820 });
   tick(16); e.fire('pointermove', { clientX: 160, clientY: 822 });
   assert.equal(e.style.translate, '60px 0px', 'on the frame of the move it is under the finger (y locked: none)');
@@ -90,25 +90,19 @@ test('directions: up only for a pop-up in the top half, never down toward the ph
   assert.equal(gone, 2, 'desktop, bottom right: down puts it away');
 });
 
-test('switch off (or a script\'s synthetic press): nothing moves, no hold, no swallowed click', () => {
-  const { S, tick } = load({ tweaks: 'wizard/other' }); const e = el(); let gone = 0, held = 0, clicks = 0, pressed = 0;
-  e.addEventListener('click', () => { clicks++; });
-  S(e, { y: 'up', enabled: S.on, onDismiss: () => { gone++; }, onHold: () => { held++; }, onPress: () => { pressed++; } });
-  assert.equal(S.on(), false);
-  drag(e, tick, 100, 800, 200, 0); e.fire('click');
-  assert.deepEqual([gone, held, clicks, e.style.translate], [0, 0, 1, undefined]);
-  assert.equal(pressed, 1, 'onPress sees every press (Downloads stops its banner timer on any press)');
-  const r = load(); const f = el(); r.S(f, { onDismiss: () => { gone++; } });
-  drag(f, r.tick, 100, 800, 200, 0, { steps: 4 }); f.fire('pointerdown', { isTrusted: false, clientX: 0, clientY: 0 });
+test('only a real (trusted) press starts a drag; a script\'s own dispatch is ignored', () => {
+  const { S, tick } = load(); const e = el(); let gone = 0;
+  S(e, { onDismiss: () => { gone++; } });
+  drag(e, tick, 100, 800, 200, 0, { steps: 4 }); e.fire('pointerdown', { isTrusted: false, clientX: 0, clientY: 0 });
   assert.equal(gone, 1, 'trusted drag works');
-  const g = el(); r.S(g, { onDismiss: () => { gone++; } });
+  const g = el(); S(g, { onDismiss: () => { gone++; } });
   g.fire('pointerdown', { isTrusted: false, clientX: 100, clientY: 800 }); g.fire('pointermove', { clientX: 300, clientY: 800 }); g.fire('pointerup', { clientX: 300, clientY: 800 });
   assert.equal(gone, 1, 'a synthetic press is ignored');
 });
 
 test('a finger on it pauses its timer; lifting resumes what was left (at least 1.2 s); a swipe only hides', () => {
   const { S, run } = load(); const e = el(); const t = S.timer(); let hidden = 0;
-  S(e, { enabled: S.on, onHold: on => t.hold(on), onDismiss: () => { t.clear(); } });
+  S(e, { onHold: on => t.hold(on), onDismiss: () => { t.clear(); } });
   t.set(() => { hidden++; }, 5000);
   run(1000); e.fire('pointerdown', { clientX: 100, clientY: 800 });
   run(10000); assert.equal(hidden, 0, 'held for 10 s: still there');
@@ -136,7 +130,7 @@ test('transform mode and a drag class (the Downloads banner) keep Downloads\' ow
 
 test('a press released outside the pop-up before it became a drag still ends the hold (its timer resumes)', () => {
   const { S, run, window } = load(); const e = el(); const t = S.timer(); let hidden = 0;
-  S(e, { enabled: S.on, onHold: on => t.hold(on) });
+  S(e, { onHold: on => t.hold(on) });
   t.set(() => { hidden++; }, 2000);
   e.fire('pointerdown', { clientX: 100, clientY: 800 });
   assert.equal(window.listening('pointerup'), 1, 'a press listens for its release anywhere');
