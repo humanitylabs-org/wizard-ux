@@ -498,10 +498,6 @@
       "help": "Phone: no titles.",
       "where": "Settings › Try new features › AI and Humans bar"
     },
-    "wizard/scan-to-add-wizard": {
-      "help": "Add a Wizard leads with Scan QR code.",
-      "where": "Settings › Try new features › Scan to add a Wizard"
-    },
     "wizard/os-check-updates": {
       "help": "Looks for a WizardOS update now.",
       "where": "Settings › Try new features › Check for updates"
@@ -767,6 +763,7 @@
     "Messenger in Recent": "on for all.",
     "Tag icons": "on for all.",
     "Icons for every tag": "on for all.",
+    "Scan to add a Wizard": "on for all: Add a Wizard leads with Scan QR code.",
     "Folders instead of tags": "on for all.",
     "Orb sees what you watch": "on for all.",
     "App header": "on for all.",

@@ -209,7 +209,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Preview apps your agent builds**: Agent-built apps preview in chat.
 - **Private first setup**: New installs start private with Tinfoil.
 - **Reply buttons on the folded reply**: Quick replies under a folded reply.
-- **Scan to add a Wizard**: Add a Wizard leads with Scan QR code.
 - **Search Try new features**: Search field on this page.
 - **Send and go**: On desktop, sending opens a fresh chat.
 - **Settings pages and Home cards**: Plain Settings pages, pinned cards.
@@ -243,6 +242,7 @@ No longer switches (owners and old chats may still name them):
 - **Messenger in Recent**: on for all.
 - **Tag icons**: on for all.
 - **Icons for every tag**: on for all.
+- **Scan to add a Wizard**: on for all: Add a Wizard leads with Scan QR code.
 - **Folders instead of tags**: on for all.
 - **Orb sees what you watch**: on for all.
 - **App header**: on for all.
