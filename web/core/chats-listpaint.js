@@ -348,7 +348,7 @@ window.WizCore.chatsParts.listpaint = function ({ actAllAgents, activityBody, ar
       else if (c.listPending !== place) holdListPlace(w, el, place, fresh ? 8000 : 3000);
     }
     PW?.paint(w.id, el);
-    window.WizCore?.chatsUndo?.painted?.(w.id, el); // an archive's Undo keeps its row's slot (wizard-ux issue 2595)
+    window.WizCore?.chatsUndo?.painted?.(w.id, el); // an archive's Undo stays docked above this window's tabs (wizard-ux issue 2625)
     if (typeof topTabs === 'function') topTabs.fit?.(el); // the phone bar switch: the AI chats row fits one line (wizard-ux issue 2163)
     if (typeof topTabs === 'function') topTabs.bottomLift?.(el); // the menu at the bottom: New chat sits over it (wizard-ux issue 2247)
     window.WizCore?.pillBar?.place?.(el); // the AI chats pill bar centred between the left edge and the + (wizard-ux issue 2348)
