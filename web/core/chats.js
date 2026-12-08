@@ -247,7 +247,9 @@ window.WizCore.chats = function createChats(H) {
   function chanStoreSpaces(proj) {
     const st = chanStore(); if (!st) return null;
     const S = LIVE.chanStore, tick = LIVE.ticks || 0;
-    if (chanStoreMemo && chanStoreMemo.rev === st.rev && chanStoreMemo.proj === proj && chanStoreMemo.tick === tick) return chanStoreMemo;
+    // Folders (wizard-ux issue 2585, switch wizard/chat-folders): a chat is in its first tag only (the store's primary).
+    const fold = !!st.tags && chanFolders();
+    if (chanStoreMemo && chanStoreMemo.rev === st.rev && chanStoreMemo.proj === proj && chanStoreMemo.tick === tick && chanStoreMemo.fold === fold) return chanStoreMemo;
     // Tags on (wizard-agent-service issue 608, on for everyone): a chat is in every channel it carries as a tag
     // (its row's `tags`), so `where` holds a set of channel ids per chat.
     const byId = new Map(st.channels.map(c => [c.id, c])), where = new Map(), one = id => new Set(id ? [id] : []);
@@ -256,14 +258,16 @@ window.WizCore.chats = function createChats(H) {
     for (const list of [LIVE.sessions || [], ...Object.values(LIVE.agentSessions || {}), S.rows?.() || []]) for (const s of list) {
       if (!s) continue;
       const k = storeAgent(rowAgent(s)) + '|' + s.id;
-      if (st.tags && Array.isArray(s.tags)) where.set(k, new Set(s.tags)); else if (typeof s.channel === 'string') where.set(k, one(s.channel));
+      if (st.tags && Array.isArray(s.tags)) where.set(k, fold ? one(s.tags[0]) : new Set(s.tags)); else if (typeof s.channel === 'string') where.set(k, one(s.channel));
     }
-    for (const [k, to] of S.moves?.() || []) where.set(k, one(to));
-    if (st.tags) for (const [k, cid, on] of S.tagEdits?.() || []) { const set = where.get(k) || new Set(); if (on) set.add(cid); else set.delete(cid); where.set(k, set); }
+    // A move (folders, wizard-ux issue 2585) is the store's: the new primary replaces the old one and, with Tags on,
+    // the chat's other tags stay (so turning folders off shows them again at once); to null drops them all.
+    for (const [k, to] of S.moves?.() || []) where.set(k, st.tags && !fold && to ? new Set([to, ...[...(where.get(k) || [])].slice(1)]) : one(to));
+    if (st.tags && !fold) for (const [k, cid, on] of S.tagEdits?.() || []) { const set = where.get(k) || new Set(); if (on) set.add(cid); else set.delete(cid); where.set(k, set); }
     const threads = new Map(st.channels.map(c => [c.id, []]));
     for (const [k, set] of where) for (const cid of set) { const c = cid && byId.get(cid), i = k.indexOf('|'); if (c && k.slice(0, i) === c.agent) threads.get(cid).push(k.slice(i + 1)); }
     const list = st.channels.map(c => ({ id: c.id, name: c.name, ...(c.agent === 'hermes' ? {} : { agent: c.agent }), threads: threads.get(c.id), createdAt: c.createdAt, ...(c.kind ? { kind: c.kind } : {}) }));
-    chanStoreMemo = { rev: st.rev, proj, tick, list, sets: new Map(list.map(s => [s.id, new Set(s.threads)])) };
+    chanStoreMemo = { rev: st.rev, proj, tick, fold, list, sets: new Map(list.map(s => [s.id, new Set(s.threads)])) };
     return chanStoreMemo;
   }
   // Filing on the store: true/false as spaceMember answers, null = the store is off (Spaces as before). The chat goes
@@ -273,13 +277,16 @@ window.WizCore.chats = function createChats(H) {
     const c = st.channels.find(x => x.id === key); if (!c) return false;
     const a = agent === undefined ? c.agent : storeAgent(agent);
     if (a !== c.agent || (!add && !spaceContains(key, sid))) return false;
-    // Tags on: add or remove this one tag; the chat keeps its others (wizard-agent-service issue 608).
-    if (st.tags && LIVE.chanStore.tag) LIVE.chanStore.tag(sid, key, add, a);
+    // Tags on: add or remove this one tag; the chat keeps its others (wizard-agent-service issue 608). Folders: the
+    // store's atomic move, so the chat leaves its folder for this one (wizard-ux issue 2585).
+    if (st.tags && LIVE.chanStore.tag && !chanFolders()) LIVE.chanStore.tag(sid, key, add, a);
     else LIVE.chanStore.move(sid, add ? key : null, a);
     return true;
   }
   // Tags on (wizard-agent-service issue 608, on for everyone): the box's channel list says so.
   function chanTags() { return !!chanStore()?.tags; }
+  // Folders (wizard-ux issue 2585, switch wizard/chat-folders, off by default): with Tags on, one folder per chat.
+  function chanFolders() { return chanTags() && !!window.WizCore?.chatFolders?.on?.(); }
   // The row a window shows for this id, by its own agent (a main and a routed thread can share an id).
   const chanRowAgent = (wid, sid) => { const r = rowOf(wid, sid); return r && r.id === sid ? rowAgent(r) : undefined; };
   // A channel's feed: the live rows plus the channel's own list from the store (newest posts of the last 30 days).
@@ -538,8 +545,8 @@ window.WizCore.chats = function createChats(H) {
       ${nid ? '' : `<button type="button" data-rsrename>${RENAME_SVG}Rename</button>
       ${PIN.on?.() !== false ? `<button type="button" data-part="pin-action" data-rspin>${PIN_SVG}${typeof ibPinWord === 'function' ? ibPinWord(PIN.shown ? PIN.shown(sid, s) : PIN.has(sid)) : PIN.has(sid) ? 'Unpin' : 'Pin'}</button>` : ''}
       ${typeof inboxCanSend === 'function' && inboxCanSend(wid, s) ? `<button type="button" data-rsinbox>${INBOX_SVG}Send to inbox</button>` : ''}
-      <button type="button" data-rsspacepicker>${PIN_SVG}${typeof chanTags === 'function' && chanTags() ? 'Tags…' : SPACE.ch ? 'Move to channel…' : spacesOf(sid).length ? `Move to ${SPACE.one}…` : `Add to a ${SPACE.one}…`}</button>
-      ${spacesOf(sid).map(space => `<button type="button" data-rsspace="${esc(space.id)}" data-add="false">${PIN_SVG}${typeof chanTags === 'function' && chanTags() ? 'Remove tag' : `Remove from ${SPACE.ch ? 'channel' : SPACE.one}`} · ${esc(space.name)}</button>`).join('')}
+      <button type="button" data-rsspacepicker>${PIN_SVG}${typeof chanFolders === 'function' && chanFolders() ? 'Move to folder…' : typeof chanTags === 'function' && chanTags() ? 'Tags…' : SPACE.ch ? 'Move to channel…' : spacesOf(sid).length ? `Move to ${SPACE.one}…` : `Add to a ${SPACE.one}…`}</button>
+      ${spacesOf(sid).map(space => `<button type="button" data-rsspace="${esc(space.id)}" data-add="false">${PIN_SVG}${typeof chanFolders === 'function' && chanFolders() ? 'Remove from folder' : typeof chanTags === 'function' && chanTags() ? 'Remove tag' : `Remove from ${SPACE.ch ? 'channel' : SPACE.one}`} · ${esc(space.name)}</button>`).join('')}
       ${topicOn() ? `<button type="button" data-rsemo><span class="ch-sheet-emoji">${TOPIC.get(`thread:${sid}`, [subjectOf(s), s.title, s.preview].filter(Boolean).join(' '))}</span>Choose emoji</button>` : ''}`}
       ${acts.map(a => `<button type="button" data-rsact="${a}">${(nid ? NOTE_ACT : ACT)[a].icon}${nid ? NOTE_ACT[a].label + (grp && grp.length > 1 ? ` all ${grp.length}` : '') : actionLabel(s, a)}</button>`).join('')}
       ${acts.length ? '' : `<p class="ch-sheet-n">${isWorking(s) || ['waiting_for_approval', 'unknown'].includes(s.status) ? `${window.WizConfig.agent()} is still on this one.` : 'Nothing to file yet.'}</p>`}</div></div>`);

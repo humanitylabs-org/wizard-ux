@@ -94,6 +94,8 @@ window.WizCore.tagIcons = (() => {
     'search': '<path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/>',
     'lock-keyhole': '<circle cx="12" cy="16" r="1"/><rect x="3" y="10" width="18" height="12" rx="2"/><path d="M7 10V7a5 5 0 0 1 10 0v3"/>',
     'skull': '<path d="m12.5 17-.5-1-.5 1h1z"/><path d="M15 22a1 1 0 0 0 1-1v-1a2 2 0 0 0 1.56-3.25 8 8 0 1 0-11.12 0A2 2 0 0 0 8 20v1a1 1 0 0 0 1 1z"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="12" r="1"/>',
+    // Folders (wizard-ux issue 2585, switch wizard/chat-folders): the folder outline stands in for the tag outline.
+    'folder': '<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
     'tag': '<path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r=".5" fill="currentColor"/>',
     'wand-sparkles': '<path d="m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72"/><path d="m14 7 3 3"/><path d="M5 6v4"/><path d="M19 14v4"/><path d="M10 2v2"/><path d="M7 8H3"/><path d="M21 16h-4"/><path d="M11 3H9"/>',
   };
@@ -101,7 +103,7 @@ window.WizCore.tagIcons = (() => {
   // Issue 2515: the other globes, envelopes and skulls owners pick; anything else is the tag outline.
   const TI_MORE = { '🌎': 'globe', '🌏': 'globe', '📧': 'mail', '📩': 'mail', '💌': 'mail', '📪': 'mail', '📫': 'mail', '📬': 'mail', '📭': 'mail', '📮': 'mail', '💀': 'skull', '☠': 'skull' };
   const key = e => String(e || '').replace(/[\uFE0E\uFE0F]/gu, '');
-  const name = e => { const k = key(e); return (Object.hasOwn(TI_EMOJI, k) && TI_EMOJI[k]) || (k.trim() ? (Object.hasOwn(TI_MORE, k) && TI_MORE[k]) || 'tag' : ''); };
+  const name = e => { const k = key(e); return (Object.hasOwn(TI_EMOJI, k) && TI_EMOJI[k]) || (k.trim() ? (Object.hasOwn(TI_MORE, k) && TI_MORE[k]) || (window.WizCore?.chatFolders?.on?.() ? 'folder' : 'tag') : ''); };
   const icon = e => { const n = name(e); return n ? `<svg class="ch-ti-ic" data-icon="${n}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${TI_SVG[n]}</svg>` : ''; };
   const TINTS = 7;
   const tint = n => { let h = 0; for (const c of String(n || '').trim().toLowerCase()) h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h) % TINTS; };
@@ -685,7 +687,7 @@ window.WizCore.chatsParts.inboxrows = function ({ actMark, actNeeds, actUnread, 
     const mine = (rows || []).filter(s => s && !s.hidden && typeof s.id === 'string' && (typeof inChannel !== 'function' || inChannel(feed, s)));
     const list = ibModel().activitySort(mine, 'newest', { at: chanAt });
     const label = (feed?.general ? 'General' : (chanFace(feed?.name || '').label || feed?.name || '')), ids = ibInboxIds();
-    if (!list.length) return `<div class="ch-empty ch-ib-empty"><b>No chats in ${esc(label)}</b><span>Chats you tag ${esc(label)} land here.</span></div>`;
+    if (!list.length) return `<div class="ch-empty ch-ib-empty"><b>No chats in ${esc(label)}</b><span>${window.WizCore?.chatFolders?.on?.() ? 'Chats you move to' : 'Chats you tag'} ${esc(label)} land here.</span></div>`;
     return `<section class="ch-sec ch-act ch-ib ch-tb-main ch-ib-tag open" data-sec="tag-view"><div class="ch-sec-b">${list.map(s => ibThreadRow(s, 0, null, false, null, { from: label, word: ibPlaceWord(s, ids), name: feed?.general ? '' : feed?.name || '' })).join('')}</div></section>`;
   }
   function inboxRowsClick(e, w) {

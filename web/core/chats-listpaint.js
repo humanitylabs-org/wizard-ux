@@ -277,7 +277,7 @@ window.WizCore.chatsParts.listpaint = function ({ actAllAgents, activityBody, ar
     // A tag's list on the phone (wizard-ux issue 2494) keeps Inbox's new-chat button too, right above the tag's message
     // box (only where the tag takes new chats). Its tap is the list's New chat: the list's Focus is the tag, so the new
     // chat is filed in it on its first message (core/chats-send.js spaceKey).
-    const tagFab = ist0 && tagList && fab ? `<div class="ch-tagfab">${`<button type="button" class="ch-fab" data-chnew data-chfab aria-label="${esc(`New chat in ${feed.name || 'this tag'}`)}"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>`}</div>` : '';
+    const tagFab = ist0 && tagList && fab ? `<div class="ch-tagfab">${`<button type="button" class="ch-fab" data-chnew data-chfab aria-label="${esc(`New chat in ${feed.name || (window.WizCore?.chatFolders?.on?.() ? 'this folder' : 'this tag')}`)}"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>`}</div>` : '';
     // Opened on the stored snapshot: say so, with a spinner, until the first fresh read lands (live.js SNAP_KEY).
     // Never let an old list pass for the latest (James, 21 Oct 2026): a failed or hung read, or a list older than a
     // minute, says when it was last updated; a pull-to-refresh shows its own progress and an "Up to date" flash.

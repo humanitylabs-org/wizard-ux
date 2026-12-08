@@ -10,6 +10,12 @@
 'use strict';
 window.WizCore = window.WizCore || {};
 window.WizCore.chatsParts = window.WizCore.chatsParts || {};
+/* Folders (wizard-ux issue 2585, switch wizard/chat-folders, off by default; James, 8 Dec 2026): Chats' tags read
+ * "folder" and a chat sits in one folder, its first tag (core/chats.js chanFolders). on(): the switch is on; every
+ * caller reads it as `window.WizCore?.chatFolders?.on?.()` and keeps its tag word while it is off. */
+window.WizCore.chatFolders = window.WizCore.chatFolders || Object.freeze({
+  on() { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/chat-folders'); } catch (_) { return false; } },
+});
 window.WizCore.chatsParts.chanui = function ({ agentName, agentRec, ago, AGS, ch, CH, CHAN_CLAMP, CHAN_DAY, CHAN_GENERAL, CHAN_TEXT_MAX, CHAN_VIEW_KEY, chanActs, chanAgentsSec, chanArchived, chanAt, chanCarry, chanChanged, chanDraftMark, chanElsewhere, chanExpanded, chanFace, chanGenAgent, chanMore, chanNeeds, channelBack, channelsFor, channelsLate, chanNewCount, chanOpen, chanPostOrder, chanPrefEdit, chanPrefs, chanPruned, chanReadAt, chanReadFeed, chanReadKey, chanReadPaint, chanReadTo, chanStore, chanTarget, chanTitle, chanUnread, chanUnreadN, chatsBack, chatVars, closeRowSheet, doneLate, esc, focusAgentId, focusAgents, focusedAgent, focusOf, growTa, H, inChannel, isWorking, jumpGo, KIT, LIVE, MARK_DONE_SVG, norm, openChannel, openChat, openEmojiSheet, OUTBOX, owner, paintFeedJump, paintListsNow, PIN_SVG, renderChatList, rerenderList, rowAgent, rowDraft, sentTabsOn, spaceAgent, spaceContains, spaces, toast, toTurns, track, vib, viewContext, W, winAgent }) {
   let ACT, elOf, holdList, mediaOfFile, openSpacePicker, orderBar, RENAME_SVG; // late-bound: chats.js declares these after the call, see bindLate
   /* A channel's line in the list; core/chats-chanline.js. */
@@ -31,7 +37,7 @@ window.WizCore.chatsParts.chanui = function ({ agentName, agentRec, ago, AGS, ch
     // + New channel (wizard-ux issue 1308): the list's last row after General, in the accent colour; it opens the
     // existing name form (openSpacePicker naming) for the agent this list shows.
     const tags = !!chanStore()?.tags; // Tags on (wizard-agent-service issue 608, on for everyone)
-    const add = chanNewAgent(w) ? `<button type="button" class="ch-chan-add" data-chchannew aria-haspopup="dialog"><span class="ch-chan-hash" aria-hidden="true">+</span><b>${tags ? 'New tag' : 'New channel'}</b></button>` : '';
+    const add = chanNewAgent(w) ? `<button type="button" class="ch-chan-add" data-chchannew aria-haspopup="dialog"><span class="ch-chan-hash" aria-hidden="true">+</span><b>${tags ? (window.WizCore?.chatFolders?.on?.() ? 'New folder' : 'New tag') : 'New channel'}</b></button>` : '';
     // Archived is a tag view: one line after General that opens every archived chat of this list's agent.
     const aAg = focusedAgent(focusOf(w)), archN = tags ? rows.filter(s => s.archived && !s.hidden && (!aAg || rowAgent(s) === aAg)).length : 0;
     const archLine = tags ? `<div class="ch-chan${cur === '__archived__' ? ' cur' : ''}" data-morph-key="chan:__archived__"><div class="ch-chan-r"><button type="button" class="ch-chan-open" data-chchan="__archived__" title="Open your archived chats"><span class="ch-chan-hash ch-chan-emo" aria-hidden="true">🗄️</span><b>Archived</b>${archN ? `<small class="ch-chan-n-all">${archN}</small>` : ''}</button></div></div>` : '';
@@ -87,7 +93,7 @@ window.WizCore.chatsParts.chanui = function ({ agentName, agentRec, ago, AGS, ch
     closeRowSheet();
     el.insertAdjacentHTML('beforeend', `<div class="ch-sheet" role="dialog" aria-label="What goes in ${esc(chanTitle(sp.name))}"><div class="ch-sheet-b ch-rename ch-covers">
       <div class="ch-sheet-t">What goes in ${esc(chanTitle(sp.name))}</div>
-      <p class="ch-covers-help">Chats about any of these get this tag by themselves. One per line; <code>kind: report</code> matches questions, lookups and reports.</p>
+      <p class="ch-covers-help">Chats about any of these ${window.WizCore?.chatFolders?.on?.() ? 'go into this folder' : 'get this tag'} by themselves. One per line; <code>kind: report</code> matches questions, lookups and reports.</p>
       <textarea name="covers" rows="7" aria-label="What this channel covers" placeholder="Loading…" disabled></textarea>
       <div class="ch-rename-b"><button type="button" data-rncancel>Cancel</button><button type="button" class="go" data-chcvsave disabled>Save</button></div></div></div>`);
     chatVars.rowSheet = { wid, chan: cid, covers: [] };
@@ -95,7 +101,7 @@ window.WizCore.chatsParts.chanui = function ({ agentName, agentRec, ago, AGS, ch
       const ta = el.querySelector('.ch-covers textarea'), go = el.querySelector('[data-chcvsave]'); if (!ta || chatVars.rowSheet?.chan !== cid) return;
       if (!d) { ta.placeholder = 'Not available right now'; return; }
       chatVars.rowSheet.covers = d.covers; ta.value = d.covers.join('\n'); ta.placeholder = 'clips\npodcast\nkind: report'; ta.disabled = false; if (go) go.disabled = false;
-      const learned = d.learned.length ? `<p class="ch-covers-help">Learned from your tags: ${esc(d.learned.slice(-6).join(', '))}</p>` : '';
+      const learned = d.learned.length ? `<p class="ch-covers-help">Learned from your ${window.WizCore?.chatFolders?.on?.() ? 'folders' : 'tags'}: ${esc(d.learned.slice(-6).join(', '))}</p>` : '';
       if (learned) ta.insertAdjacentHTML('afterend', learned);
       ta.focus();
     });
@@ -105,7 +111,7 @@ window.WizCore.chatsParts.chanui = function ({ agentName, agentRec, ago, AGS, ch
     const list = [...new Set(ta.value.split(/\n|,/u).map(x => x.replace(/\s+/g, ' ').trim()).filter(Boolean))];
     if (list.length > 40 || list.some(x => x.length > 60)) { toast('!', 'At most 40 lines of up to 60 letters', 2200); return; }
     closeRowSheet();
-    LIVE.chanStore.editCovers(cid, before, list).then(r => toast(r.ok ? '🏷️' : '!', r.ok ? 'Saved: new chats are tagged by this list' : 'Not saved: check the lines', 1800));
+    LIVE.chanStore.editCovers(cid, before, list).then(r => toast(r.ok ? '🏷️' : '!', r.ok ? `Saved: new chats are ${window.WizCore?.chatFolders?.on?.() ? 'filed' : 'tagged'} by this list` : 'Not saved: check the lines', 1800));
   }
   /* Mark channel read (issue 1317, with Mark done): the channel's read point moves to now (issue 1316) and its posts'
    * green New reply words clear (LIVE.markSeen of the posts that have one). Amber Needs you is cleared only per thread. */

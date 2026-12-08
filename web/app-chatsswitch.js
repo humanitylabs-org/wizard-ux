@@ -40,7 +40,7 @@ function csSheetHtml(S, w, esc, n, top = false) {
     + `<span class="cs-ic" aria-hidden="true">${t.kind === 'agent' ? t.sigil : esc(t.emoji || '#')}</span><span class="cs-nm">${esc(t.label)}</span>${t.unread ? '<i class="cs-dot" aria-hidden="true"></i>' : ''}</button>`;
   const big = b => `<button type="button" class="cs-big${cur(b.key)}" role="menuitem" data-csview="${b.key}"${b.key === v.cur ? ' aria-current="true"' : ''} aria-label="${b.label}${b.key === 'inbox' && n ? `, ${esc(n)} waiting` : ''}">`
     + `<svg viewBox="0 0 24 24" aria-hidden="true">${CS_SVG[b.key]}</svg><span>${b.label}</span>${b.key === 'inbox' && n ? `<b class="cs-n">${esc(n)}</b>` : ''}</button>`;
-  const grid = v.grid.length ? `<div class="cs-grid" role="group" aria-label="Tags and agents">${v.grid.map(tile).join('')}</div>` : '';
+  const grid = v.grid.length ? `<div class="cs-grid" role="group" aria-label="${window.WizCore?.chatFolders?.on?.() ? 'Folders' : 'Tags'} and agents">${v.grid.map(tile).join('')}</div>` : '';
   const base = `<div class="cs-base" role="group" aria-label="Inbox, Sent and Archived">${v.base.map(big).join('')}</div>`;
   return top ? base + grid : grid + base;
 }
@@ -53,7 +53,7 @@ function csPanelHtml(S, w, esc, n) {
     + `<span class="ap-ic cs-api" aria-hidden="true">${icon}</span><span class="ap-nm">${esc(label)}</span>${tail}</button></div>`;
   const base = v.base.map(b => row(b.key, b.label, `<svg viewBox="0 0 24 24">${CS_SVG[b.key]}</svg>`, b.key === 'inbox' && n ? `<b class="cs-apn">${esc(n)}</b>` : ''));
   const list = (kind, head) => { const g = v.grid.filter(t => t.kind === kind); return g.length ? `<div class="ap-h"><span class="ap-ht">${head}</span></div><div class="ap-list" role="group" aria-label="${head}">${g.map(t => row(t.key, t.label, t.kind === 'agent' ? t.sigil : esc(t.emoji || '#'), t.unread ? '<i class="cs-apdot" aria-hidden="true"></i>' : '')).join('')}</div>` : ''; };
-  return `<div class="ap-body" data-csbody><div class="ap-list" role="group" aria-label="Inbox, Sent and Archived">${base.join('')}</div>${list('tag', 'Tags')}${list('agent', 'Agents')}</div>`;
+  return `<div class="ap-body" data-csbody><div class="ap-list" role="group" aria-label="Inbox, Sent and Archived">${base.join('')}</div>${list('tag', window.WizCore?.chatFolders?.on?.() ? 'Folders' : 'Tags')}${list('agent', 'Agents')}</div>`;
 }
 window.WizCore.appParts.chatsswitch = function ({ $, appVars, CHATS, CHATS_APP, device, esc, mainChats, phoneBack, vib }) {
   const CS_KEY = 'wos.chats.switcher.v1';
