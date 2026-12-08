@@ -420,6 +420,10 @@
             android:name=".apps.AppsUpdateJob"
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
+        <!-- Connect › Scan: Wizard's own full-screen scanner (ScanActivity), dark like a camera app. -->
+        <activity
+            android:name=".ScanActivity"
+            android:exported="false" />
         <!-- Connect › Scan QR code: zxing's CaptureActivity is declared sensorLandscape in the library, so the camera
              opened sideways (James 24 Oct 2026). Follow the phone's orientation instead. -->
         <activity

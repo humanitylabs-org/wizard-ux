@@ -72,8 +72,9 @@ adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActi
 [ -n "$state" ] || fail "neither Connect nor a WizardOSReach offline/reached log within 45s"
 if [ "$state" = connect ]; then
   grep -q "$PKG/ai.wizards.os.ConnectActivity" "$OUT/resumed.txt" || fail "Connect is not the resumed activity"
-  grep -q 'Connect to your Wizard' "$OUT/ui.xml" || fail "Connect screen title is not on screen (see ui.xml)"
-  grep -q 'Scan QR code' "$OUT/ui.xml" || fail "Connect screen has no Scan QR code button"
+  grep -q 'Welcome to Wizard' "$OUT/ui.xml" || fail "First-run welcome is not on screen (see ui.xml)"
+  grep -q 'I have a Wizard' "$OUT/ui.xml" || fail "First-run welcome has no I have a Wizard button"
+  grep -q "I don't have one yet" "$OUT/ui.xml" || grep -q "I don&apos;t have one yet" "$OUT/ui.xml" || fail "First-run welcome has no I don't have one yet button"
   echo "native Connect screen is showing"
   echo "SMOKE OK: installed, launched, alive, no crash; no origin -> Connect" | tee "$OUT/result.txt"
   exit 0
