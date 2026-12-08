@@ -33,7 +33,7 @@
 /* Desktop: lives in the top bar beside the mic, like the voice pill: one line, covers no window or composer.
  * Details (several threads) drops a list under the bar. */
 #dvWeb[data-shell="desktop"] { position: relative; left: auto; right: auto; top: auto; z-index: auto; flex-direction: row; align-items: center; gap: 0;
-  height: 26px; min-width: 0; flex-shrink: 1; max-width: min(520px, var(--dv-room, 520px)); padding: 0 3px 0 10px; border-radius: 8px; font-size: 12px;
+  height: 26px; min-width: 0; flex-shrink: 1; max-width: min(520px, var(--dv-room, 520px)); padding: 0 3px 0 10px; border-radius: 8px; font-size: .75rem;
   background: var(--wz-panel, var(--wz-base, var(--bg))); border: 1px solid var(--wz-border, var(--line-2)); box-shadow: none; }
 #dvWeb[data-shell="desktop"] .dv-wtop { gap: 6px; min-width: 0; flex: 1; }
 /* Narrow windows (wizard-ux#2614): the pill takes the room the bar has free (desktop.css lets .bar-r shrink), never a
