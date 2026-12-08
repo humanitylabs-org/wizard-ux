@@ -227,7 +227,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Zoom in on pictures**: Zoom buttons.
 
 Switches that are ordinary settings or views, not tester switches:
-- **Notifications in Chats**: Chats is the inbox: Notifications’ alerts and app inbox feeds are yellow threads in Chats, labelled with their app (several from one app fold into one row), with Open, Done, Snooze and Resolve this; done ones under Archive. Where: Settings › Chats & app screens › Notifications › Notifications in Chats (on for everyone).
+- **Notifications in Chats**: Chats is the inbox: Notifications’ alerts and app inbox feeds are yellow threads in Chats, labelled with their app (one row per app), with Open, Done, Snooze and Resolve this; done ones under Archive. Where: Settings › Chats & app screens › Notifications › Notifications in Chats (on for everyone).
 - **Different shell view - AI apps**: Chats left, chat centre, apps right. Where: desktop: Settings › Appearance › Shell view › AI apps (Desks is the other choice). (desktop only).
 - **Open the holding app**: Update banner opens it. Where: Settings › Try new features › Open the holding app.
 

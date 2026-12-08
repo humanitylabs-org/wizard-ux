@@ -382,7 +382,7 @@
       "where": "Settings › Try new features › Tell the team about failed updates"
     },
     "wizard/unified-inbox": {
-      "help": "Chats is the inbox: Notifications’ alerts and app inbox feeds are yellow threads in Chats, labelled with their app (several from one app fold into one row), with Open, Done, Snooze and Resolve this; done ones under Archive.",
+      "help": "Chats is the inbox: Notifications’ alerts and app inbox feeds are yellow threads in Chats, labelled with their app (one row per app), with Open, Done, Snooze and Resolve this; done ones under Archive.",
       "where": "Settings › Chats & app screens › Notifications › Notifications in Chats (on for everyone)"
     },
     "miguel/ai-apps": {
