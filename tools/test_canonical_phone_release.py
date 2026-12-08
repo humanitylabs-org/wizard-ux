@@ -179,7 +179,7 @@ class PhoneReleaseTests(unittest.TestCase):
                     (d / 'wizard-os-0.10.14.apk').write_bytes(self.apk.read_bytes() if good_bytes else b'tampered')
                     release.write_json(d / 'phone.json', phone)
                 return unittest.mock.Mock(returncode=1 if argv[:3] == ['gh', 'release', 'view'] else 0)
-            states = iter([draft_state, dict(draft_state, isDraft=False, isPrerelease=True)])
+            states = iter([draft_state, dict(draft_state, isDraft=False, isPrerelease=False)])
             with patch.object(release.subprocess, 'run', side_effect=fake_run), \
                     patch.object(release, 'text', side_effect=lambda *a, **k: release.json.dumps(next(states))):
                 try:
@@ -194,16 +194,16 @@ class PhoneReleaseTests(unittest.TestCase):
         self.assertNotIn('--latest', create)
         self.assertEqual(calls[-1][:3], ['gh', 'release', 'edit'])
         self.assertIn('--draft=false', calls[-1])
-        self.assertIn('--prerelease', calls[-1])
-        self.assertIn('--latest=false', calls[-1])
+        self.assertIn('--prerelease=false', calls[-1])
+        self.assertIn('--latest', calls[-1])
         captured = []
         with self.assertRaisesRegex(ValueError, 'bytes readback'):
             go(False, captured)
         self.assertTrue(any(c[:3] == ['gh', 'release', 'create'] for c in captured))
         self.assertFalse(any(c[:3] == ['gh', 'release', 'edit'] for c in captured), 'never published after a failed readback')
 
-    def test_tester_lane_publishes_a_prerelease_never_latest(self):
-        # wizard-os#720: the CI build is a prerelease that boxes (releases/latest) ignore.
+    def test_one_release_line_publishes_the_latest_release(self):
+        # Miguel, 8 Dec 2026: no tester lane for Android; the CI build is the latest release at once.
         phone = self.metadata()
         out = Path(self.temp.name)
         (out / 'wizard-os-0.10.14.apk').write_bytes(self.apk.read_bytes())
@@ -218,7 +218,7 @@ class PhoneReleaseTests(unittest.TestCase):
                 (d / 'wizard-os-0.10.14.apk').write_bytes(self.apk.read_bytes())
                 release.write_json(d / 'phone.json', phone)
             return unittest.mock.Mock(returncode=1 if argv[:3] == ['gh', 'release', 'view'] else 0)
-        for published, ok in [(dict(draft_state, isDraft=False, isPrerelease=True), True), (dict(draft_state, isDraft=False, isPrerelease=False), False)]:
+        for published, ok in [(dict(draft_state, isDraft=False, isPrerelease=False), True), (dict(draft_state, isDraft=False, isPrerelease=True), False)]:
             calls.clear()
             states = iter([draft_state, published])
             import shutil
@@ -232,9 +232,9 @@ class PhoneReleaseTests(unittest.TestCase):
                         release.draft(out, phone, publish=True)
             edit = calls[-1]
             self.assertEqual(edit[:3], ['gh', 'release', 'edit'])
-            self.assertIn('--prerelease', edit)
-            self.assertIn('--latest=false', edit)
-            self.assertNotIn('--latest', edit)
+            self.assertIn('--prerelease=false', edit)
+            self.assertIn('--latest', edit)
+            self.assertNotIn('--latest=false', edit)
 
     def test_soak_picks_the_newest_tester_build_72h_old(self):
         # wizard-os#720: the train, not a person, makes a tester build public: the newest one 72h+ old above public.
@@ -245,18 +245,21 @@ class PhoneReleaseTests(unittest.TestCase):
             return dict(tag_name=tag, prerelease=pre, draft=draft, published_at=when)
         rels = [rel('android-v0.10.13', 200, pre=False), rel('android-v0.10.14', 100), rel('android-v0.10.15', 80),
                 rel('android-v0.10.16', 10), rel('android-v0.10.9', 500), rel('v0.8.1', 300), rel('android-v0.10.17', None, draft=True)]
-        pick, why = release.soaked(rels, 'android-v0.10.13', now)
+        pick, why = release.soaked(rels, 'android-v0.10.13', now, need=72)
         self.assertEqual(pick['tag_name'], 'android-v0.10.15')
         self.assertIn('80.0h', why)
-        pick, why = release.soaked(rels, 'android-v0.10.15', now)
+        pick, why = release.soaked(rels, 'android-v0.10.15', now, need=72)
         self.assertIsNone(pick)
         self.assertTrue(why.startswith('WAITING: android-v0.10.16 is 10.0h old'), why)
-        pick, why = release.soaked(rels, 'android-v0.10.16', now)
+        pick, why = release.soaked(rels, 'android-v0.10.16', now, need=72)
         self.assertIsNone(pick)
         self.assertTrue(why.startswith('nothing to promote'), why)
         # Version order is numeric (0.10.9 < 0.10.13), and exactly 72h is due.
-        pick, _ = release.soaked([rel('android-v0.10.9', 72), rel('android-v0.10.10', 71)], 'android-v0.10.8', now)
+        pick, _ = release.soaked([rel('android-v0.10.9', 72), rel('android-v0.10.10', 71)], 'android-v0.10.8', now, need=72)
         self.assertEqual(pick['tag_name'], 'android-v0.10.9')
+        # One release line (8 Dec 2026): no soak, so the newest leftover tester build is due at once.
+        pick, _ = release.soaked(rels, 'android-v0.10.13', now)
+        self.assertEqual(pick['tag_name'], 'android-v0.10.16')
 
     def promote_fixture(self, *, tester=None, public='android-v0.10.13', public_code=77, apk_bytes=None, phone_edit=None,
                         audit_cert=None, hours=100, blocked=0, blocker_error=False, check=False):
@@ -322,7 +325,7 @@ class PhoneReleaseTests(unittest.TestCase):
         self.assertTrue(any('search/issues' in c for c in calls), 'promotion checks for release-blocker issues')
 
     def test_promote_waits_holds_and_checks_without_changing_anything(self):
-        for label, kw in [('already public', dict(public='android-v0.10.14')), ('not soaked', dict(hours=71)),
+        for label, kw in [('already public', dict(public='android-v0.10.14')),
                           ('release-blocker open', dict(blocked=1)), ('check only', dict(check=True))]:
             import shutil
             shutil.rmtree(Path(self.temp.name) / 'promote', ignore_errors=True)
@@ -358,7 +361,9 @@ class PhoneReleaseTests(unittest.TestCase):
         wf = (root / '.github/workflows/phone-promote.yml').read_text()
         self.assertIn("    if: github.ref == 'refs/heads/main'\n", wf)
         self.assertNotIn('WOS_RELEASE_LANES', wf)
-        self.assertIn("    - cron: '17 */6 * * *'\n", wf)
+        # One release line (8 Dec 2026): manual only, no schedule.
+        self.assertNotIn('schedule:', wf)
+        self.assertIn('workflow_dispatch:', wf)
         self.assertNotIn('push:', wf)
         self.assertNotIn('secrets.', wf)
         self.assertNotRegex(wf, r'(?m)^\s+environment:')
@@ -368,7 +373,7 @@ class PhoneReleaseTests(unittest.TestCase):
             self.assertRegex(use, r'@[0-9a-f]{40}$')
         self.assertFalse((root / 'android/public-release.json').exists(), 'no human approval file (Miguel, 21 Nov)')
         self.assertNotIn('public-release', (root / '.github/CODEOWNERS').read_text())
-        self.assertEqual(release.SOAK_HOURS, 72)
+        self.assertEqual(release.SOAK_HOURS, 0)
         _, jobs = self.ci_workflow_jobs()
         # wizard-os#720 switch-default: lanes are on for everyone, no repository variable.
         self.assertNotIn('WOS_RELEASE_LANES', jobs['publish'])
