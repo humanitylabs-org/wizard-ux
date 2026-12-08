@@ -101,9 +101,19 @@
   /* ---- the panel over the app ---- */
   const ago = t => { if (!t) return ''; const s = Math.max(0, (Date.now() - t) / 1000); return s < 60 ? 'now' : s < 3600 ? Math.round(s / 60) + 'm' : s < 86400 ? Math.round(s / 3600) + 'h' : Math.round(s / 86400) + 'd'; };
   function winOf(wid) { try { return (host?.wins?.() || []).find(w => w.wid === wid) || null; } catch (_) { return null; } }
+  // App chats list (wizard-ux issue 2584, switch wizard/app-chats-list, off by default): the app's chats are the AI chats
+  // list itself over the app, filtered to this app (core/chats.js openHosted appList): the same rows, header, New chat
+  // and skins; a row opens its thread there and Back returns to the list. Off: the panel below, as before.
+  const listOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/app-chats-list'); } catch (_) { return false; } };
+  const listShown = wid => { try { return !!host?.listOpen?.(wid); } catch (_) { return false; } };
   function open(wid, opts = {}) {
     if (!host) return false;
     const w = winOf(wid); if (!w?.app || !w.el) return false;
+    if (listOn() && typeof host.openList === 'function') {
+      close(true); seenTip();
+      let ok = false; try { ok = !!host.openList(wid, w.app, opts.sid || null); } catch (e) { console.error(e); }
+      if (ok) return true;
+    }
     if (opts.sid) { close(true); return !!host.openThread?.(wid, opts.sid); }
     if (panel?.wid === wid) return true;
     close(true);
@@ -166,6 +176,7 @@
   // The header button: the newest unread reply straight away, else the panel.
   function tapButton(wid) {
     const w = winOf(wid); if (!w?.app) return false;
+    if (listOn() && listShown(wid)) { try { return !!host.closeList?.(wid); } catch (_) { return false; } }
     const un = unread(w.app); if (un.length) return open(wid, { sid: un[0].id });
     return panel?.wid === wid ? close() : open(wid);
   }

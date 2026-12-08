@@ -26,6 +26,7 @@
     "wizard/archive-hold",
     "wizard/feature-groups",
     "wizard/try-features-search",
+    "wizard/app-chats-list",
     "wizard/chat-avatars",
     "wizard/single-agent-names",
     "wizard/header-actions",

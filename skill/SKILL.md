@@ -177,6 +177,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **AI chats**: A one-row Chats header.
 - **Alerts as equal cards**: One at a time; Done opens the next.
 - **App cards and widgets on Home**: Pin app cards or widgets to Home.
+- **App chats are AI chats**: An app's chats are AI chats, only its own.
 - **Archive and Snooze at the top**: In an open chat's top right.
 - **Archive stays archived**: Back on your send or an agent post.
 - **Big phone bar icons**: Phone.

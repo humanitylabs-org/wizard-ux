@@ -184,9 +184,13 @@ window.WizCore.chats = function createChats(H) {
   // Apps admitted to open the standard thread over their window: every installed Wizard app (WizLauncher.hasHostedThread,
   // the same policy app-services.js checks; wizard-ux issue 1838).
   // Wisdom (James, 22 Oct 2026): Ask AI is the real Chats thread, never an app-built chat.
+  // App chats list (wizard-ux issue 2584, switch wizard/app-chats-list): opts.appList opens this same list over the app,
+  // filtered to that app's chats (core/app-chats.js tags them); sid null = the list, else that thread with the list under it.
   function openHosted(wid, frame, sid, opts = {}) {
     const w = W[wid];
     if (!w || !window.WizLauncher?.hasHostedThread(w.appId) || !frame?.isConnected || frame.closest('[data-win]')?.dataset.win !== wid) return false;
+    const appList = typeof opts.appList === 'string' && /^[A-Za-z0-9._-]{1,80}$/.test(opts.appList) ? opts.appList : '';
+    if (!sid && !appList) return false;
     // Refuse replacement while any hosted thread is open; the app is not front.
     if (opts.draft && hosted.has(wid)) return false;
     if (!prepThread(sid, opts)) return false;
@@ -200,7 +204,9 @@ window.WizCore.chats = function createChats(H) {
     Object.defineProperty(w, 'thread', { value: null, writable: true, configurable: true, enumerable: false });
     const entry = { frame, layer, container, oldPosition, previous, w };
     hosted.set(wid, entry);
+    if (appList) layer.classList.add('app-chats-list');
     frame.inert = true; frame.style.visibility = 'hidden'; container.append(layer);
+    if (appList) { const c = ch(wid); c.appList = appList; c.q = ''; c.filter = null; if (!sid) { renderChats(w); applyLayout(deskOf(wid)); return true; } }
     openChat(wid, sid);
     if (opts.draft) requestAnimationFrame(() => { if (hosted.get(wid) === entry) layer.querySelector('.ch-compose textarea')?.focus({preventScroll:true}); });
     return true;
@@ -722,7 +728,7 @@ window.WizCore.chats = function createChats(H) {
     if (W[wid]) renderThreadNow(W[wid]);
     toast('◇', `New private chat on ${o.name}`, 1600);
   }
-  function chatsBack(w) { if (INC?.active(w.id)) { if (INC.close(w.id)) { const c = ch(w.id); c.readNav = (c.readNav || 0) + 1; c.trail = []; c.files = []; c.draft = ''; c.draftFor = ''; w.thread = null; save(); renderChats(w); applyLayout(deskOf(w.id)); } return; } if (closeHosted(w.id)) return; if (w.thread) saveDraft(w.id); if (w.daily) delete w.daily; const c = ch(w.id); if (c.carry) { c.carry = null; c.newModel = null; } c.readNav = (c.readNav || 0) + 1; c.files = []; c.draft = ''; c.draftFor = ''; c.trail = []; w.thread = null; save(); renderChats(w); applyLayout(deskOf(w.id)); }
+  function chatsBack(w) { if (INC?.active(w.id)) { if (INC.close(w.id)) { const c = ch(w.id); c.readNav = (c.readNav || 0) + 1; c.trail = []; c.files = []; c.draft = ''; c.draftFor = ''; w.thread = null; save(); renderChats(w); applyLayout(deskOf(w.id)); } return; } if (!(w.thread && ch(w.id).appList && isHosted(w.id)) && closeHosted(w.id)) return; if (w.thread) saveDraft(w.id); if (w.daily) delete w.daily; const c = ch(w.id); if (c.carry) { c.carry = null; c.newModel = null; } c.readNav = (c.readNav || 0) + 1; c.files = []; c.draft = ''; c.draftFor = ''; c.trail = []; w.thread = null; save(); renderChats(w); applyLayout(deskOf(w.id)); }
   /* One step back from a thread: to the thread it was opened from (trail), else to the list. */
   function threadBack(w) {
     const c = ch(w.id), prev = (c.trail || []).pop();

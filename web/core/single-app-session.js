@@ -50,6 +50,34 @@
    * clear of a control that stays put on the screen under its spot, and steps aside at the end of a list whose last
    * control it would cover. */
   let appOrb = null, orbHost = false, orbGL = null, recBar = null, recTick = 0;
+  // The app's chats list (wizard-ux issue 2584, switch wizard/app-chats-list) repaints on live changes as Chats' own list
+  // does here (chatsMount): this page has no shell loop that repaints a list over the app.
+  let appListOn = false;
+  // Its views (Inbox, Sent, Archived, tags) switch as Chats' own do on this page (chatsMode below): the same switcher.
+  function loadSwitcher(on) {
+    return new Promise(done => {
+      if (window.WizCore.appParts?.chatsswitchDesk) return done();
+      const s = document.createElement('script'), release = document.querySelector('meta[name="wos-release"]')?.content || '';
+      const u = new URL('app-chatsswitch.js', document.baseURI); if (release) u.searchParams.set('v', release);
+      s.src = u.href; s.onload = s.onerror = () => done(); document.head.appendChild(s);
+    }).then(() => {
+      const make = window.WizCore.appParts?.chatsswitchDesk;
+      if (make && !window.WizCore.chatsSwitcher) window.WizCore.chatsSwitcher = make({ on });
+    });
+  }
+  function appListLive() {
+    if (!appListOn) void loadSwitcher(() => !!chats?.isHosted(wid) && !!chats.ch(wid).appList).then(() => {
+      const el = win.querySelector(':scope > .hosted-thread.app-chats-list');
+      if (el && chats?.isHosted(wid) && !threadWindow.thread) chats.renderChatList(threadWindow, el);
+    });
+    void Promise.resolve(window.WizLive?.refresh?.()).catch(() => {});
+    if (appListOn || !window.WizLive?.onChange) return;
+    appListOn = true;
+    window.WizLive.onChange(() => {
+      const el = win.querySelector(':scope > .hosted-thread.app-chats-list');
+      if (el && chats?.isHosted(wid) && !threadWindow.thread && !el.contains(document.activeElement) && !chats.holdList?.(wid)) chats.renderChatList(threadWindow, el);
+    });
+  }
   const orbFacts = () => !chatsMode && frame?.isConnected && frame.parentNode === win ? { wid, app: app?.id || id, name: policy.displayName(app || { id, name: '' }), el: win, bar: head, body: win } : null;
   const orbCtx = () => ({ ...orbFacts(), toast, paint: syncAppOrb,
     openThread: sid => chats?.openHosted(wid, frame, sid) === true || slimThread(sid),
@@ -194,7 +222,11 @@
   function syncAppOrb() {
     const AC = window.WosAppChats;
     if (AC && !orbHost) { orbHost = true; AC.attach({ wins: () => { const f = orbFacts(); return f ? [f] : []; }, front: () => (chats?.isHosted(wid) ? null : orbFacts()),
-      openThread: (_, sid) => orbCtx().openThread(sid), newChat: () => orbCtx().newChat(), appOfWin: w => (w === wid && !chatsMode ? app?.id || id : '') }); }
+      openThread: (_, sid) => orbCtx().openThread(sid), newChat: () => orbCtx().newChat(), appOfWin: w => (w === wid && !chatsMode ? app?.id || id : ''),
+      // App chats list (wizard-ux issue 2584, switch wizard/app-chats-list): the AI chats list over the app, only its chats.
+      openList: (_, appId, sid) => { if (!frame?.isConnected || chats?.openHosted(wid, frame, sid, { appList: appId }) !== true) return false; appListLive(); return true; },
+      listOpen: () => !!chats?.isHosted(wid) && !!chats.ch(wid).appList,
+      closeList: () => !!chats?.closeHosted(wid) }); }
     if (!AC || !orbFacts()) { orbGL?.sleep?.(true); orbGL = null; appOrb?.remove(); appOrb = null; win.classList?.remove?.('has-app-orb'); if (AC) syncRecBar(AC, 'idle'); return; }
     if (!appOrb || appOrb.parentNode !== win) {
       orbGL?.sleep?.(true); orbGL = null;
@@ -556,15 +588,7 @@
     win.innerHTML = `<div class="single-unavailable" role="status">${chatsSwitch() ? 'Loading Chats…' : 'Loading app…'}</div>`;
     // The list's title ▾ opens its views (Inbox, Sent, Archived, tags, agents) the way the phone's Chats does, as the
     // popover the desktop uses (app-chatsswitch.js; the phone's own sheet rises from the bar this window doesn't have).
-    const switcher = new Promise(done => {
-      if (window.WizCore.appParts?.chatsswitchDesk) return done();
-      const s = document.createElement('script'), release = document.querySelector('meta[name="wos-release"]')?.content || '';
-      const u = new URL('app-chatsswitch.js', document.baseURI); if (release) u.searchParams.set('v', release);
-      s.src = u.href; s.onload = s.onerror = () => done(); document.head.appendChild(s);
-    }).then(() => {
-      const make = window.WizCore.appParts?.chatsswitchDesk;
-      if (make && !window.WizCore.chatsSwitcher) window.WizCore.chatsSwitcher = make({ on: () => chatsShown() });
-    });
+    const switcher = loadSwitcher(() => chatsShown());
     // The slim pin page brings the Chats host with its later scripts: Chats needs it at once.
     const go = () => { hostChats(); chatsMount(); };
     Promise.all([slim && !chats ? window.WizPinDoc.extras() : null, switcher]).then(go, go).then(() => {

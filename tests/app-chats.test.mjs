@@ -108,3 +108,35 @@ test('the app orb take pauses, resumes, cancels without sending, and sends while
   assert.equal(await api.orbPause(ctx), 'idle', 'Pause with no take does nothing');
   assert.equal(await api.orbCancel(ctx), 'idle', 'Cancel with no take does nothing');
 });
+
+// App chats list (wizard-ux issue 2584, switch wizard/app-chats-list, off by default): on, the chats button and swipe open
+// the AI chats list over the app (the host's openList, core/chats.js openHosted appList) instead of the panel; a waiting
+// reply opens in that list; the button again closes it. Off: the host's list is never asked for (the panel, as before).
+test('switch wizard/app-chats-list: the app\'s chats open as the AI chats list over the app; off, the panel', () => {
+  const t = Date.parse('2026-12-01T10:00:00Z');
+  for (const on of [false, true]) {
+    const { api, root } = load({ sessions: [row('cal-1', t), row('cal-2', t + 1e3)], unread: [] });
+    root.dataset.tweaks = on ? 'wizard/other wizard/app-chats-list' : 'wizard/other';
+    api.tag('cal-1', 'wizard-calendar'); api.tag('cal-2', 'wizard-calendar');
+    const calls = [], shown = { v: false };
+    const el = { append() {}, querySelector: () => null };
+    api.attach({ wins: () => [{ wid: 'w1', app: 'wizard-calendar', name: 'Calendar', el }], front: () => null,
+      openList: (wid, app, sid) => { calls.push(['openList', wid, app, sid]); shown.v = true; return true; },
+      listOpen: () => shown.v, closeList: wid => { calls.push(['closeList', wid]); shown.v = false; return true; },
+      openThread: (wid, sid) => { calls.push(['openThread', wid, sid]); return true; } });
+    if (!on) {
+      // (the panel needs a DOM: here only that the list is never asked for)
+      try { api.open('w1'); } catch (_) {}
+      assert.deepEqual(calls, [], 'off: never the AI chats list');
+      continue;
+    }
+    assert.equal(api.tapButton('w1'), true);
+    assert.deepEqual(calls.at(-1), ['openList', 'w1', 'wizard-calendar', null], 'the button opens the list over the app');
+    assert.equal(api.isOpen(), false, 'no panel of its own');
+    assert.equal(api.tapButton('w1'), true);
+    assert.deepEqual(calls.at(-1), ['closeList', 'w1'], 'the button again closes it');
+    assert.equal(api.open('w1', { sid: 'cal-2' }), true);
+    assert.deepEqual(calls.at(-1), ['openList', 'w1', 'wizard-calendar', 'cal-2'], 'a reply opens with the list under it');
+    assert.equal(calls.some(c => c[0] === 'openThread'), false, 'never a bare thread with no list under it');
+  }
+});
