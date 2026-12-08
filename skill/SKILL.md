@@ -197,7 +197,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Dock position and pinned chats**: Dock edge, pinned chats. Where: Settings › Appearance › Dock position.
 - **Double-tap Chats for Inbox**: Back to Inbox, at the top.
 - **Hide the bottom bar in an open chat**: Chat fills the phone.
-- **Icons for every tag**: No emoji in row circles.
 - **Inbox as catch-up cards**: Cards, summaries open.
 - **Inbox: the 3 things that matter now**: Hourly ping, urgent only between.
 - **Links wait for a tap**: Desktop: links wait on a card.
@@ -244,6 +243,7 @@ No longer switches (owners and old chats may still name them):
 - **Chat header**: on for all.
 - **Messenger in Recent**: on for all.
 - **Tag icons**: on for all.
+- **Icons for every tag**: on for all.
 - **Orb sees what you watch**: on for all.
 - **App header**: on for all.
 - **Choose what buzzes your phone**: on for all.

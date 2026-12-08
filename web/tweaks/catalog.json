@@ -19,7 +19,6 @@
     "wizard/link-token-repair",
     "wizard/private-first-setup",
     "wizard/bring-old-ai-onboarding",
-    "wizard/tag-icon-fallback",
     "wizard/desktop-bottom-bar",
     "wizard/two-sidebars",
     "wizard/try-feature-counts",

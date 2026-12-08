@@ -16,9 +16,9 @@
  * core/slim-chat-rows.css), picked by a hash of the tag's bare name, so a tag has the same colour in every row and on every device;
  * ⚠️ and 🚨 take the skin's danger colour instead. tagIcons.icon(emoji) → the svg or '', .name(emoji) → the icon's
  * name or '', .tint(name) → 0..6, .danger(emoji). Pure: the rows (below) read it.
- * Outline icons for every tag (wizard-ux issue 2515, switch wizard/tag-icon-fallback, off): .name(emoji, true) and
- * .icon(emoji, true) also know the globe, envelope and skull variants owners use (TI_MORE) and give every other emoji
- * the neutral tag outline, so a row's circle never shows a raw emoji. Off (no second argument) is the map above. */
+ * Outline icons for every tag (wizard-ux issue 2515, on for everyone since James's yes, 8 Dec 2026): .name(emoji) and
+ * .icon(emoji) also know the globe, envelope and skull variants owners use (TI_MORE) and give every other emoji
+ * the neutral tag outline, so a row's circle never shows a raw emoji. */
 window.WizCore = window.WizCore || {};
 window.WizCore.tagIcons = (() => {
   const TI_SVG = {
@@ -98,11 +98,11 @@ window.WizCore.tagIcons = (() => {
     'wand-sparkles': '<path d="m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72"/><path d="m14 7 3 3"/><path d="M5 6v4"/><path d="M19 14v4"/><path d="M10 2v2"/><path d="M7 8H3"/><path d="M21 16h-4"/><path d="M11 3H9"/>',
   };
   const TI_EMOJI = { '💬': 'message-circle', '🚀': 'rocket', '📌': 'pin', '💡': 'lightbulb', '🛠': 'wrench', '📅': 'calendar', '🎯': 'target', '📚': 'book-open', '🎨': 'palette', '🎵': 'music', '💰': 'wallet', '🏠': 'house', '✈': 'plane', '❤': 'heart', '🌱': 'sprout', '⭐': 'star', '🔥': 'flame', '🧪': 'flask-conical', '📝': 'notebook-pen', '🤖': 'bot', '👥': 'users', '🎉': 'party-popper', '⚙': 'settings', '🌍': 'globe', '🧾': 'receipt', '🎙': 'mic', '🩺': 'stethoscope', '🧘': 'flower-2', '🏋': 'dumbbell', '⚽': 'trophy', '🍳': 'cooking-pot', '☕': 'coffee', '🛒': 'cart', '📦': 'package', '👪': 'users-round', '💼': 'briefcase', '🐛': 'bug', '🔬': 'microscope', '📷': 'camera', '🎬': 'clapperboard', '🎮': 'gamepad-2', '🐶': 'dog', '🐱': 'cat', '🚗': 'car', '🎁': 'gift', '📰': 'newspaper', '⚖': 'scale', '📈': 'trending-up', '📊': 'chart-column', '🔒': 'lock', '✉': 'mail', '📞': 'phone', '☀': 'sun', '🙏': 'hand-heart', '#⃣': 'hash', '⚠': 'triangle-alert', '🚨': 'siren', '🔔': 'bell', '📨': 'send', '🛵': 'bike', '🏢': 'building-2', '🛂': 'id-card', '💾': 'hard-drive', '🎓': 'graduation-cap', '🛍': 'bag', '🍜': 'soup', '📋': 'clipboard-list', '📱': 'smartphone', '🎤': 'mic-vocal', '🔎': 'search', '🌐': 'globe', '🔐': 'lock-keyhole', '🧙': 'wand-sparkles' };
-  // Issue 2515 (switch on only): the other globes, envelopes and skulls owners pick; anything else is the tag outline.
+  // Issue 2515: the other globes, envelopes and skulls owners pick; anything else is the tag outline.
   const TI_MORE = { '🌎': 'globe', '🌏': 'globe', '📧': 'mail', '📩': 'mail', '💌': 'mail', '📪': 'mail', '📫': 'mail', '📬': 'mail', '📭': 'mail', '📮': 'mail', '💀': 'skull', '☠': 'skull' };
   const key = e => String(e || '').replace(/[\uFE0E\uFE0F]/gu, '');
-  const name = (e, all = false) => { const k = key(e); return (Object.hasOwn(TI_EMOJI, k) && TI_EMOJI[k]) || (all && k.trim() ? (Object.hasOwn(TI_MORE, k) && TI_MORE[k]) || 'tag' : ''); };
-  const icon = (e, all = false) => { const n = name(e, all); return n ? `<svg class="ch-ti-ic" data-icon="${n}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${TI_SVG[n]}</svg>` : ''; };
+  const name = e => { const k = key(e); return (Object.hasOwn(TI_EMOJI, k) && TI_EMOJI[k]) || (k.trim() ? (Object.hasOwn(TI_MORE, k) && TI_MORE[k]) || 'tag' : ''); };
+  const icon = e => { const n = name(e); return n ? `<svg class="ch-ti-ic" data-icon="${n}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${TI_SVG[n]}</svg>` : ''; };
   const TINTS = 7;
   const tint = n => { let h = 0; for (const c of String(n || '').trim().toLowerCase()) h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h) % TINTS; };
   const danger = e => ['⚠', '🚨'].includes(key(e));
@@ -285,25 +285,24 @@ window.WizCore.chatsParts.inboxrows = function ({ actMark, actNeeds, actUnread, 
   }
   function ibSubjectAv(x) {
     const tint = ibHash(x.id || x.title || '') % IB_AV_TINTS, e = ibSubjectEmoji(x);
-    // Tinted tag icons (issue 2324): the subject emoji goes through the same icon map, keeping its tint (issue 2515's
-    // switch on: every emoji gets an outline, the tag outline when none matches).
-    const ic = window.WizCore.tagIcons?.icon?.(e, ibFbOn()) || '';
+    // Tinted tag icons (issue 2324): the subject emoji goes through the same icon map, keeping its tint (issue 2515:
+    // every emoji gets an outline, the tag outline when none matches).
+    const ic = window.WizCore.tagIcons?.icon?.(e) || '';
     return `<span class="ch-ib-av ch-ib-subj" data-tint="${tint}" aria-hidden="true" data-chat-avatar>${ic || esc(e)}</span>`;
   }
   const ibSubjOf = s => s ? { id: s.id, title: s.title, subject: s.attention?.subject, preview: s.preview } : null;
-  /* Outline icons for every tag (wizard-ux issue 2515, switch wizard/tag-icon-fallback, off): a row's circle never shows a
-   * raw emoji; tagIcons (above) gives the missing globe, envelope and skull outlines and the tag outline for the rest. */
-  const IB_FB_ID = 'wizard/tag-icon-fallback';
-  const ibFbOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(IB_FB_ID); } catch (_) { return false; } };
-  // The list repaints when either switch flips (wos:experience fires once data-tweaks holds the new choice).
-  try { let was = `${ibAvOn()}${ibFbOn()}`; window.addEventListener?.('wos:experience', () => { const on = `${ibAvOn()}${ibFbOn()}`; if (on !== was) { was = on; ibRepaintAll(); } }); } catch (_) {}
+  /* Outline icons for every tag (wizard-ux issue 2515, on for everyone since James's yes, 8 Dec 2026): a row's circle
+   * never shows a raw emoji; tagIcons (above) gives the missing globe, envelope and skull outlines and the tag
+   * outline for the rest. */
+  // The list repaints when the chat-avatars switch flips (wos:experience fires once data-tweaks holds the new choice).
+  try { let was = ibAvOn(); window.addEventListener?.('wos:experience', () => { const on = ibAvOn(); if (on !== was) { was = on; ibRepaintAll(); } }); } catch (_) {}
   /* Tinted tag icons (wizard-ux issue 2324, on for everyone since James's yes, 3 Dec 2026): a tag's circle is its
    * line icon (WizCore.tagIcons above) in the tag's colour on a faint wash of it, and the sender line is that colour.
    * The colour rides on the row as `ch-ti ch-ti-<0..6>` (or `ch-ti-danger`), the tints are in core/slim-chat-rows.css. */
   // The row's colour class for a colour key (a tag's bare name, an alert's source), danger for a warning emoji.
   const ibTiCls = (k, e = '') => { const T = window.WizCore.tagIcons; return !T ? '' : T.danger(e) ? ' ch-ti ch-ti-danger' : ` ch-ti ch-ti-${T.tint(k)}`; };
-  // The tinted circle: the emoji's icon, else the emoji itself on the wash (issue 2515's switch on: always an icon).
-  const ibTiAv = e => { const all = ibFbOn(), n = window.WizCore.tagIcons?.name?.(e, all) || ''; return `<span class="ch-ib-av ch-ib-ti" aria-hidden="true" data-tag-icon="${n ? esc(n) : 'emoji'}">${n ? window.WizCore.tagIcons.icon(e, all) : esc(e)}</span>`; };
+  // The tinted circle: the emoji's icon, else the tag outline (issue 2515: always an icon, never a raw emoji).
+  const ibTiAv = e => { const n = window.WizCore.tagIcons?.name?.(e) || ''; return `<span class="ch-ib-av ch-ib-ti" aria-hidden="true" data-tag-icon="${n ? esc(n) : 'emoji'}">${n ? window.WizCore.tagIcons.icon(e) : esc(e)}</span>`; };
   // The avatar and sender line for a tag name, else the agent (Sent rows name their first tag the same way: issue 1814).
   // `subj` (switch wizard/chat-avatars on): the chat's subject avatar replaces the agent's icon.
   // `ti`: the row's colour class for a tag ('' for the agent).
