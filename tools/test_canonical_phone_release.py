@@ -180,7 +180,7 @@ class PhoneReleaseTests(unittest.TestCase):
                     release.write_json(d / 'phone.json', phone)
                 return unittest.mock.Mock(returncode=1 if argv[:3] == ['gh', 'release', 'view'] else 0)
             states = iter([draft_state, dict(draft_state, isDraft=False, isPrerelease=False)])
-            with patch.object(release.subprocess, 'run', side_effect=fake_run), \
+            with patch.object(release.subprocess, 'run', side_effect=fake_run), patch.object(release, 'blockers', return_value=[]), \
                     patch.object(release, 'text', side_effect=lambda *a, **k: release.json.dumps(next(states))):
                 try:
                     release.draft(out, phone, publish=True)
@@ -223,7 +223,7 @@ class PhoneReleaseTests(unittest.TestCase):
             states = iter([draft_state, published])
             import shutil
             shutil.rmtree(out / 'draft-readback', ignore_errors=True)
-            with patch.object(release.subprocess, 'run', side_effect=fake_run), \
+            with patch.object(release.subprocess, 'run', side_effect=fake_run), patch.object(release, 'blockers', return_value=[]), \
                     patch.object(release, 'text', side_effect=lambda *a, **k: release.json.dumps(next(states))):
                 if ok:
                     release.draft(out, phone, publish=True)
@@ -235,6 +235,33 @@ class PhoneReleaseTests(unittest.TestCase):
             self.assertIn('--prerelease=false', edit)
             self.assertIn('--latest', edit)
             self.assertNotIn('--latest=false', edit)
+
+    def test_an_open_release_blocker_keeps_a_new_build_a_prerelease(self):
+        # Codex P1 on ux#2591: the release-blocker hold still stops a build reaching everyone.
+        phone = self.metadata()
+        out = Path(self.temp.name)
+        (out / 'wizard-os-0.10.14.apk').write_bytes(self.apk.read_bytes())
+        draft_state = dict(url='u', isDraft=True, targetCommitish=phone['source_commit'], assets=[{'name': 'wizard-os-0.10.14.apk'}, {'name': 'phone.json'}])
+        calls = []
+
+        def fake_run(argv, **kw):
+            argv = list(map(str, argv))
+            calls.append(argv)
+            if argv[:3] == ['gh', 'release', 'download']:
+                d = Path(argv[argv.index('--dir') + 1])
+                (d / 'wizard-os-0.10.14.apk').write_bytes(self.apk.read_bytes())
+                release.write_json(d / 'phone.json', phone)
+            return unittest.mock.Mock(returncode=1 if argv[:3] == ['gh', 'release', 'view'] else 0)
+        states = iter([draft_state, dict(draft_state, isDraft=False, isPrerelease=True)])
+        with patch.object(release.subprocess, 'run', side_effect=fake_run), \
+                patch.object(release, 'blockers', return_value=['https://github.com/x/y/issues/1']), \
+                patch.object(release, 'text', side_effect=lambda *a, **k: release.json.dumps(next(states))):
+            release.draft(out, phone, publish=True)
+        self.assertIn('--prerelease', calls[-1])
+        self.assertIn('--latest=false', calls[-1])
+        self.assertNotIn('--prerelease=false', calls[-1])
+        src = Path(release.__file__).read_text()
+        self.assertLess(src.index('held = blockers()'), src.index("'--draft=false', '--prerelease=false', '--latest'"))
 
     def test_soak_picks_the_newest_tester_build_72h_old(self):
         # wizard-os#720: the train, not a person, makes a tester build public: the newest one 72h+ old above public.
