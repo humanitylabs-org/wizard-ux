@@ -216,7 +216,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Settings pages and Home cards**: Plain Settings pages, pinned cards.
 - **Share feature counts**: Shares tried switches, thumbs, an id.
 - **Short answer first**: One-line answer first; tap for all.
-- **Short app names in the bar**: Bar: short names.
 - **Smart inbox: only what needs you**: Inbox: only what blocks you.
 - **Subject avatars in Chats**: Each chat shows a subject emoji.
 - **Summary or full reply**: Summary card or full reply.
@@ -284,6 +283,7 @@ No longer switches (owners and old chats may still name them):
 - **Agent access under the browser boundary**: on for all: with the browser boundary on, Connected accounts' Agent access screen shows which agents may use each account app, and a tap there changes it.
 - **Channels in Chats**: on for all: Chats has Inbox (what needs you), Tags (your channels) and Sent. Open a tag to see its chats as posts with a reply line.
 - **Why a reply failed**: on for all: Chats › Errors and the thread name why a reply failed, with Choose another model first when Retry can't work.
+- **Short app names in the bar**: on for all: an app with a short name shows it in the bottom bar's tight tiles.
 - **Thread tracker**: retired: Needs you now shows in the thread itself, on the reply that needs the owner (with Mark done), and in Inbox; Reply works on any message.
 - **Stop write loops**: on for all: an identical save within 10 s is not resent, and over 20 saves a minute to one place pauses.
 - **Apps in Updates**: on for all: Settings › About & updates › Apps.

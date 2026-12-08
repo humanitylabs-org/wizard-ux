@@ -72,7 +72,7 @@
     return {
       home: { label: 'Home', icon: filled('home'), badge: '' },
       chats: { label: 'Agents', icon: filled('chats'), badge: badge(CHATS_APP.id) || '' },
-      // (the tile's words: its short name where the app has one and wizard/app-short-names is on; `full` is still what it is called)
+      // (the tile's words: its short name where the app has one, on for all; `full` is still what it is called)
       slot: !own ? { label: 'Messages', full: 'Messages', icon: filled('slot'), badge: slotApp ? badge(slotApp.id) || '' : '' }
         : { label: tight(slotApp), full: slotApp.name, icon: sigil(slotApp), badge: '' },
       apps: { label: appsApp ? tight(appsApp) : 'Apps', full: appsApp ? appsApp.name : 'Apps', icon: appsApp ? sigil(appsApp) : filled('apps'), badge: '' },

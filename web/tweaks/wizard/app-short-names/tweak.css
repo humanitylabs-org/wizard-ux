@@ -1,2 +1,0 @@
-/* Short app names in the bar (wizard-ux issue 2363): the words change in web/core/phone-bar.js; no look changes. */
-html[data-tweaks~="wizard/app-short-names"] #dock .sec-tile .sec-nm { text-overflow: ellipsis; }
