@@ -7,7 +7,7 @@ html[data-app-session] #singleApp { position:absolute; inset:0; display:block; p
 html[data-app-session] #singleApp iframe { position:absolute; inset:var(--single-cut, 0px) 0 0; width:100%; height:calc(100% - var(--single-cut, 0px)); border:0; background:var(--bg,#05030c); }
 /* The shared Chats overlay replaces the child visually, not the pinned task or its reader state. */
 html[data-app-session] #singleApp .hosted-thread { inset:var(--single-cut, 0px) 0 0 !important; }
-/* An app's chats list (wizard-ux issue 2584, switch wizard/app-chats-list) sits under the app's header, as in a phone window. */
+/* An app's chats list (wizard-ux issue 2584) sits under the app's header, as in a phone window. */
 html:root[data-app-session] #singleApp:has(> .wapp-head) > .hosted-thread.app-chats-list:not(#_) { inset:calc(var(--single-cut, 0px) + 44px) 0 0 !important; }
 /* Chats on its own home-screen icon (humanitylabs-org/wizard-os#1103, switch wizard/chats-home-icon): only drawn while
  * the switch is on. Full screen below Android's visible status bar and camera cutout, like an app's frame. */
@@ -125,7 +125,6 @@ html:root[data-app-session] #singleApp > .wapp-rec > .wapp-rec-time { flex:none;
 html:root[data-app-session] #singleApp > .wapp-rec > .wapp-rec-time::before { content:""; display:inline-block; width:6px; height:6px; margin-right:5px; border-radius:50%; background:var(--wz-danger, currentColor); vertical-align:middle; }
 html:root[data-app-session] #singleApp > .wapp-rec[data-state="paused"] > .wapp-rec-time::before { background:var(--wz-warning, var(--amber)); }
 html:root[data-app-session] #singleApp:has(> .hosted-thread) > .wapp-rec { display:none; }
-html:root[data-app-session] #singleApp > .wapp-chats-panel { top:var(--single-cut, 0px); z-index:8; }
 /* The right edge takes the swipe for the app's chats down to the bottom of the screen (issue 2372; the window here is
  * .win.full, whose own rule hides the edge in a full-screen phone window). */
 html:root[data-app-session] #singleApp > .wapp-chats-edge:not(#_) { display:block; top:var(--single-cut, 0px); bottom:0; }
@@ -149,37 +148,6 @@ html:root .wapp-chats-badge[hidden]:not(#_) { display: none; }
 html:root .wapp-chats-edge:not(#_) { position: absolute; top: 0; right: 0; bottom: 0; width: 14px; z-index: 4; touch-action: pan-y; }
 /* A full-screen desk window has no strip; an app's own home-screen window (#singleApp, also .win.full) keeps it (wizard-ux#2371). */
 html:root .win.full:not(#singleApp) .wapp-chats-edge:not(#_) { display: none; }
-/* The panel slides over the app from the right; fully opaque (standing rule, 28 Oct 2026). */
-html:root .wapp-chats-panel:not(#_) {
-  position: absolute; inset: 0; z-index: 7; display: flex; flex-direction: column; min-height: 0;
-  background: var(--wz-base, var(--base, black)); color: var(--wz-text, var(--ink)); font-family: var(--wz-font-ui, inherit);
-  transform: translateX(100%); transition: transform var(--wz-motion-medium, 240ms) var(--wz-ease, ease); box-shadow: -12px 0 32px color-mix(in srgb, black 28%, transparent);
-  touch-action: pan-y;
-}
-html:root .wapp-chats-panel.open:not(#_) { transform: none; }
-/* A phone window reaches the top of the glass and pads its own header below the status bar (skin-frame.css); the
- * panel covers the whole window, so it takes the same top padding: its header starts where the app's header does,
- * never under the clock and battery (wizard-ux#2582). #singleApp moves the panel down with --single-cut instead. */
-html:root:not([data-shell="desktop"]) .win:not(#singleApp) > .wapp-chats-panel:not(#_) { padding-top: inherit; }
-html:root .wapp-chats-head:not(#_) { display: flex; align-items: center; gap: 4px; height: 52px; flex: 0 0 52px; padding: 0 6px 0 16px; box-sizing: border-box; border-bottom: 1px solid var(--wz-border, transparent); }
-html:root .wapp-chats-title:not(#_) { flex: 1 1 auto; min-width: 0; font: 700 var(--wz-text-lg, 1.125rem)/1.3 var(--wz-font-ui, inherit); color: var(--wz-text-heading, var(--wz-text)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-html:root .wapp-chats-head button:not(#_) {
-  display: inline-flex; align-items: center; gap: 6px; min-width: 44px; height: 44px; padding: 0 10px; border: 0; border-radius: 22px;
-  background: transparent; color: var(--wz-text-secondary, var(--ink-2)); font: 600 var(--wz-text-sm, 0.875rem)/1 var(--wz-font-ui, inherit); cursor: pointer; justify-content: center;
-}
-html:root .wapp-chats-head .wapp-chats-new:not(#_) { background: var(--wz-accent-soft, var(--wz-surface, transparent)); color: var(--wz-text, var(--ink)); }
-html:root .wapp-chats-head svg:not(#_) { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
-html:root .wapp-chats-list:not(#_) { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 6px 0 24px; overscroll-behavior: contain; touch-action: pan-y; }
-html:root .wapp-chats-row:not(#_) {
-  position: relative; display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; width: 100%; box-sizing: border-box; padding: 12px 28px 12px 16px;
-  border: 0; border-bottom: 1px solid var(--wz-border, transparent); background: transparent; color: inherit; text-align: left; cursor: pointer; font-family: var(--wz-font-ui, inherit);
-}
-html:root .wapp-chats-row-t:not(#_) { font: 600 var(--wz-text-md, 1rem)/1.35 var(--wz-font-ui, inherit); color: var(--wz-text, var(--ink)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-html:root .wapp-chats-row time:not(#_) { font: 400 var(--wz-text-sm, 0.8125rem)/1.35 var(--wz-font-ui, inherit); color: var(--wz-text-muted, var(--ink-3)); }
-html:root .wapp-chats-row-p:not(#_) { grid-column: 1 / -1; font: 400 var(--wz-text-sm, 0.875rem)/1.4 var(--wz-font-ui, inherit); color: var(--wz-text-secondary, var(--ink-2)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-html:root .wapp-chats-row.new .wapp-chats-row-t:not(#_) { font-weight: 700; }
-html:root .wapp-chats-dot:not(#_) { position: absolute; right: 12px; top: 50%; width: 8px; height: 8px; margin-top: -4px; border-radius: 4px; background: var(--wz-accent, blueviolet); }
-html:root .wapp-chats-empty:not(#_) { margin: 24px 16px; color: var(--wz-text-secondary, var(--ink-2)); font: 400 var(--wz-text-md, 0.9375rem)/1.5 var(--wz-font-ui, inherit); }
 /* The one-time tip, at the right edge it points at, just under the header (clear of the app's own bottom buttons).
  * Floating panels that carry text are fully opaque (standing rule, 28 Oct 2026): the raised tint over the base colour. */
 html:root .wapp-chats-tip:not(#_) {

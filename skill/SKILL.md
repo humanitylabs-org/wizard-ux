@@ -178,7 +178,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **AI chats in the bottom bar**: Bar tab reads AI chats.
 - **Alerts as equal cards**: One at a time; Done opens the next.
 - **App cards and widgets on Home**: Pin app cards or widgets to Home.
-- **App chats are AI chats**: AI chats list, filtered.
 - **Archive and Snooze at the top**: In an open chat's top right.
 - **Big phone bar icons**: Phone.
 - **Bottom app bar on desktop**: Any width.
