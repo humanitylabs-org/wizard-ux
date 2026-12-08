@@ -106,6 +106,33 @@ public final class RecordingStore {
         forget(id);
     }
 
+    /**
+     * The owner pressed Cancel on a take that already closed (mic lost, the notification's Stop): the same rule as a
+     * live Cancel ({@link CancelPolicy}, wizard-ux#2577). A short take is discarded for good, a long one goes to
+     * Cancelled recordings, and neither is offered by recording recovery again. A take the web outbox already holds
+     * is the outbox's to finish ({@link #delete}); so is a take of unknown length (kept, never guessed short).
+     */
+    public synchronized void cancel(String id) {
+        File a = audio(id);
+        if (a.isFile()) {
+            String cid = custody.adopt(a, "app");
+            JSONObject e = custody.entry(cid);
+            long ms = spokenMs(read(id), a);
+            if (ms < 0 || e != null && "handed".equals(e.optString("state"))) { delete(id); return; }
+            custody.cancel(a, "app", ms);
+            if (a.isFile() && !custody.settled(cid, a)) return;
+        }
+        forget(id);
+    }
+
+    /** How long the owner spoke, or -1 when nobody can tell (then {@link #delete} keeps it, as before). */
+    private static long spokenMs(JSONObject o, File a) {
+        if (o == null) return -1;
+        if (o.optLong("ms") > 0) return o.optLong("ms");
+        long start = o.optLong("startedAt"), end = o.optLong("stoppedAt", a.lastModified());
+        return start > 0 && end >= start ? end - start : -1;
+    }
+
     /** Drops this adapter's metadata only; CaptureJournal alone decides about the audio. */
     private void forget(String id) {
         claimedHere.remove(id);

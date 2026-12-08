@@ -7,8 +7,12 @@ import java.util.List;
 public final class CancelPolicy {
     private CancelPolicy() { }
 
-    /** A cancel after this much talking is kept for recovery; anything shorter is a deliberate "never mind". */
-    public static final long KEEP_FROM_MS = 15_000;
+    /**
+     * A cancel after this much talking is kept for recovery; anything shorter is a deliberate "never mind" (James,
+     * 8 Dec 2026, wizard-ux#2577). Every recorder uses this one number: the web shell's is web/core/cancelled.js
+     * KEEP_FROM_MS, and CancelPolicyTest fails when the two differ.
+     */
+    public static final long KEEP_FROM_MS = 20_000;
     /** At most this many kept takes, newest first. */
     public static final int MAX_KEPT = 10;
     /** Kept takes go away after a week. */

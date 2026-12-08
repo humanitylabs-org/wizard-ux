@@ -49,6 +49,56 @@ public class RecordingStoreTest {
         assertFalse(st.audio(id).exists());
     }
 
+    /* ---- wizard-ux#2577: Cancel on a take that already closed (mic lost) follows the same 20 s rule ---- */
+
+    @Test
+    public void aShortClosedTakeCancelledIsGoneForGood() throws Exception {
+        File rec = tmp.newFolder("rec");
+        RecordingStore st = new RecordingStore(rec);
+        String id = st.create("auto");
+        fill(st.audio(id), 60_000);
+        st.set(id, "state", "stopped");
+        st.set(id, "ms", 5_000L);
+        st.cancel(id);
+        assertFalse(st.audio(id).exists());
+        assertTrue(st.pending(null).isEmpty());
+        assertTrue(new RecordingStore(rec).pending(null).isEmpty()); // not offered again after a restart
+        JSONObject e = CaptureJournal.at(rec.getParentFile()).entry(id);
+        if (e != null) { // a finished entry whose audio is gone may already be dropped from the index
+            assertEquals("discarded", e.getString("state"));
+            assertEquals("USER_DISCARD", e.getString("releaseReason"));
+        }
+        File kept = new File(rec.getParentFile(), "cancelled");
+        assertTrue(!kept.isDirectory() || kept.list().length == 0);
+    }
+
+    @Test
+    public void aLongClosedTakeCancelledIsKeptOnce() throws Exception {
+        File rec = tmp.newFolder("rec");
+        RecordingStore st = new RecordingStore(rec);
+        String id = st.create("auto");
+        fill(st.audio(id), 300_000);
+        st.set(id, "state", "stopped");
+        st.set(id, "ms", 25_000L);
+        st.cancel(id);
+        assertFalse(st.audio(id).exists());
+        assertTrue(st.pending(null).isEmpty());
+        assertEquals("kept", CaptureJournal.at(rec.getParentFile()).entry(id).getString("state"));
+        File[] kept = new File(rec.getParentFile(), "cancelled").listFiles((d, n) -> n.endsWith(".aac"));
+        assertEquals(1, kept.length);
+    }
+
+    @Test
+    public void anUnknownLengthCancelIsKept() throws Exception {
+        File rec = tmp.newFolder("rec");
+        RecordingStore st = new RecordingStore(rec);
+        String id = st.create("auto");
+        fill(st.audio(id), 60_000);
+        Files.delete(new File(rec, id + ".json").toPath()); // metadata lost: never guess "short"
+        st.cancel(id);
+        assertEquals("kept", CaptureJournal.at(rec.getParentFile()).entry(id).getString("state"));
+    }
+
     @Test
     public void emptyTakesAreNotOffered() throws Exception {
         RecordingStore st = new RecordingStore(tmp.newFolder("rec"));
