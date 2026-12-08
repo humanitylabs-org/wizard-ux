@@ -7,10 +7,11 @@ import { FakePointerEvent, deskWorld, layout, settle } from './fixtures/ai-apps-
 
 const STORE = [{ id: 'wizard-atlas', name: 'Atlas', summary: 'World maps and directions' }, { id: 'wizard-podcasts', name: 'Podcasts', summary: 'Listen to your shows' }, { id: 'money-copy', name: 'Money', summary: 'Already installed under another id' }];
 
-async function picker({ fail = false } = {}) {
+async function picker({ fail = false, money = { id: 'money', name: 'Money' } } = {}) {
   const { w } = deskWorld();
   const reads = [], got = [];
-  w.api.apps.kinds = () => ({ apps: [{ id: 'mail', name: 'Mail' }, { id: 'money', name: 'Money' }, { id: 'maps-notes', name: 'Map notes' }] });
+  w.api.apps.kinds = () => ({ apps: [{ id: 'mail', name: 'Mail' }, money, { id: 'maps-notes', name: 'Map notes' }] });
+  if (money.fullName) { const list = w.api.apps.list; w.api.apps.list = () => list().map(a => a.id === money.id ? { ...a, ...money } : a); }
   w.api.apps.openAny = id => { w.st.opened.push('any:' + id); return true; };
   w.api.apps.store = () => { reads.push(1); return fail ? Promise.reject(new Error('down')) : Promise.resolve(STORE.map(a => ({ ...a }))); };
   w.api.apps.get = id => { got.push(id); return true; };
@@ -47,4 +48,11 @@ test('the Store unreachable says so while searching; the installed list still wo
   assert.deepEqual(p.storeRows(), []);
   assert.equal(p.w.q('.vc-pick .vc-store-wait')?.textContent, 'The App Store can’t be reached right now.');
   assert.deepEqual(p.w.qa('.vc-pick .vc-app[data-app]').map(b => b.dataset.app), ['maps-notes']);
+});
+
+test('short names in lists (ux#2621): an installed app shown by its short name still keeps its Store listing out', async () => {
+  const p = await picker({ money: { id: 'money', name: 'Cash', fullName: 'Money' } });
+  await p.type('money');
+  assert.deepEqual(p.w.qa('.vc-pick .vc-app[data-app]').map(b => b.dataset.app), ['money'], 'found by its full name');
+  assert.deepEqual(p.storeRows(), [], 'its Store listing under another id is not offered again');
 });

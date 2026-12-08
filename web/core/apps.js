@@ -118,6 +118,13 @@
   // The name for a tight spot (the bottom bar's tabs): the app's short name when it has one (wizard-ux issue 2363,
   // on for everyone), else its name. Titles, Settings and app lists keep `name`.
   window.WizCore.tightName = a => a?.shortName || a?.name || '';
+  // The name app lists and navigation show (wizard-ux issue 2621, switch wizard/app-list-short-names, off by default):
+  // with the switch on, the app's own declared short name when it has one, else its name; off, always its name. Only
+  // the label changes: ids, routes, titles, search (it still matches the full name) and spoken names stay as they are.
+  window.WizCore.listName = a => {
+    let on = false; try { on = (document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/app-list-short-names'); } catch (e) {}
+    return (on && a?.shortName) || a?.name || '';
+  };
   // The installed app's own home-screen declaration (or null), for shell code that has no registry handle.
   window.WizCore.appHomeScreen = id => REMOTE.find(a => a.id === id)?.homeScreen || null;
   // The repo an installed app came from ('' when the box's list does not say), read by core/browser-boundary.js.
@@ -554,4 +561,14 @@
   // and leaked listeners until Android killed the app (26 Oct 2026).
   const REGISTRIES = new Map();
   window.WizCore.apps = shell => { if (!REGISTRIES.has(shell)) REGISTRIES.set(shell, registry(shell)); return REGISTRIES.get(shell); };
+  // Short names in app lists (ux#2621): the switch can land after the lists' first paint (tweaks load late) or be
+  // flipped later, so a change of what listName says tells every app list to paint again, as a new app list does.
+  try {
+    const shortNow = () => window.WizCore.listName({ name: 'a', shortName: 'b' }) === 'b';
+    let was = shortNow();
+    new MutationObserver(() => {
+      const now = shortNow(); if (now === was) return; was = now;
+      for (const [shell, r] of REGISTRIES) window.dispatchEvent(new CustomEvent('wizard:apps', { detail: { shell, count: r.APPS.length } }));
+    }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] });
+  } catch (_) {}
 })();

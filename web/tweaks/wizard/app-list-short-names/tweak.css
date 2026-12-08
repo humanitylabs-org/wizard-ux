@@ -1,0 +1,2 @@
+/* Short app names in app lists (wizard-ux issue 2621): only labels change, drawn by core through WizCore.listName
+ * (web/core/apps.js). Nothing in the shell's look changes. */

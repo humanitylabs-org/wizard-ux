@@ -65,7 +65,7 @@ window.WizCore.appParts.orbswipe = function ({ $, APP, APPS, appVars, atPickerEn
   const appGlyph = a => window.WizCore.workspaceNav.icon({ wins: ['_'], focus: '_' }, { _: {} }, () => a);
   const orbSwitcherHost = {
     apps: () => [{ id: 'home', name: 'Home', html: deskSigil(HOME) }].concat(APPS.filter(a => a.kind !== 'native' && a.kind !== 'view' && !window.WizCore.isMaintenanceApp(a))
-      .map(a => ({ id: a.id, name: a.name, html: appGlyph(a) }))),
+      .map(a => ({ id: a.id, name: (window.WizCore?.listName?.(a) || a.name), html: appGlyph(a) }))),
     // Exactly one entry per desktop, in strip order (including empty desktops). All app ids
     // on a split desktop suppress duplicate outer pins, not just its focused window's id.
     openItems: () => appVars.desks.map((d, i) => {

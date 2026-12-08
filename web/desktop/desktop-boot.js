@@ -87,7 +87,7 @@ window.WizCore.desktopParts.boot = function ({ $$, APP, appAt, appOf, APPS, ask,
   fields();
   // The picker's Apps (no agents, connectors or test copies): the owner's quick apps first, then by name, system apps last.
   function pickerApps() { const AK = window.WosAppKinds, quick = window.WizLauncher?.get('desktopQuick') || [], rank = a => quick.includes(a.id) ? quick.indexOf(a.id) : AK?.isSystem?.(a) ? 2000 : 1000;
-    return (AK ? AK.kinds(APPS, APP).apps : APPS.filter(a => a.url && !a.agent)).slice().sort((x, y) => rank(x) - rank(y) || x.name.localeCompare(y.name)).map(a => ({ id: a.id, name: a.name, icon: ico('span', 'ic', a), system: !!AK?.isSystem?.(a), dev: !!AK?.inDev?.(a), connector: !!AK?.isConnector?.(a), agent: !!a.agent || a.kind === 'chats' })); }
+    return (AK ? AK.kinds(APPS, APP).apps : APPS.filter(a => a.url && !a.agent)).slice().sort((x, y) => rank(x) - rank(y) || (window.WizCore?.listName?.(x) || x.name).localeCompare(window.WizCore?.listName?.(y) || y.name)).map(a => ({ id: a.id, name: (window.WizCore?.listName?.(a) || a.name), fullName: a.name, icon: ico('span', 'ic', a), system: !!AK?.isSystem?.(a), dev: !!AK?.inDev?.(a), connector: !!AK?.isConnector?.(a), agent: !!a.agent || a.kind === 'chats' })); }
   window.__wux = {
     get links() { return LINKS; },
     shell: 'desktop', get ws() { return desktopVars.ws; }, get voiceState() { return VOICE.state; },
@@ -254,7 +254,7 @@ window.WizCore.desktopParts.boot = function ({ $$, APP, appAt, appOf, APPS, ask,
     openAnyApp: (id, open) => !!window.WosAppKinds?.openRow?.(APPS, APP, id, globalThis.WosSkinHost?.panelMode ? x => openApp(APP[x]) !== false : open),   // the Orb: in its panel
     // The Apps view: one entry per desk (the app in front on it; a Chats desk is 'wizard'), and opening an app on a desk
     // of its own (the current desk when it is empty, else a fresh one), never tiled beside another app.
-    deskApps: () => desktopVars.ws.map((d, i) => { const w = d.wins.length ? desktopVars.W[d.focus] || desktopVars.W[d.wins[0]] : null; if (!w) return null; const a = appOf(w); return { desk: i, id: w.app === 'chats' && !w.agent ? 'wizard' : w.appId || a?.id || w.app || '', name: w.app === 'chats' && !w.agent ? 'Chats' : a?.name || winTitle(w) }; }).filter(Boolean),
+    deskApps: () => desktopVars.ws.map((d, i) => { const w = d.wins.length ? desktopVars.W[d.focus] || desktopVars.W[d.wins[0]] : null; if (!w) return null; const a = appOf(w); return { desk: i, id: w.app === 'chats' && !w.agent ? 'wizard' : w.appId || a?.id || w.app || '', name: w.app === 'chats' && !w.agent ? 'Chats' : (a && (window.WizCore?.listName?.(a) || a.name)) || winTitle(w) }; }).filter(Boolean),
     openAppDesk: (id, place = null) => { const a = APP[id]; if (!a) return false; const at = desktopVars.ws.findIndex(d => d.wins.some(x => desktopVars.W[x] && (id === 'wizard' ? desktopVars.W[x].app === 'chats' && !desktopVars.W[x].agent : desktopVars.W[x].appId === id))); if (at >= 0) { goWs(at); return true; }
       if (desktopVars.ws[desktopVars.cur].wins.length) { desktopVars.ws.push(freshDesk()); const desk = desktopVars.ws.length - 1; return (place ? place(desk) : openApp(a, { ws: desk })) !== false; } return (place ? place(desktopVars.cur) : openApp(a)) !== false; },
     // A layout placing the shell's opens (apps.routeOpens): the app's window (the one in front first) at one of its own

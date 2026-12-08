@@ -51,7 +51,7 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
     return new Set([...K.apps, ...K.dev, ...K.agents].filter(a => a && APP[a.id] === a && a.id !== 'agents' && a.kind !== 'native').map(a => a.id));
   }
   const apUsable = (a, ok = apOk()) => !!a && ok.has(a.id);
-  const apAll = () => { const ok = apOk(); return APPS.filter(a => apUsable(a, ok)).sort((x, y) => (x.name || '').localeCompare(y.name || '', undefined, { sensitivity: 'base' })); };
+  const apAll = () => { const ok = apOk(); return APPS.filter(a => apUsable(a, ok)).sort((x, y) => (window.WizCore?.listName?.(x) || x.name || '').localeCompare(window.WizCore?.listName?.(y) || y.name || '', undefined, { sensitivity: 'base' })); };
   const apFavs = () => { const ok = apOk(); return [...new Set(apRead(AP_FAV).map(id => APP[id]?.id))].filter(id => id && apUsable(APP[id], ok)); };
   const apHidden = () => new Set(apRead(AP_HID));
   /* Recent (wizard-ux issue 2350; James, 2 Dec 2026: "Recents should show all of the recent apps that are open so the user
@@ -234,7 +234,7 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
     const P = apBar();
     return target === 'slot' ? P?.slotId?.() || '' : apFront();
   }
-  const apRow = (a, tail = '', cls = '') => `<div class="ap-row${cls}${apState.cur && a.id === apState.cur ? ' ap-cur' : ''}" data-aprow="${esc(a.id)}"><button class="ap-open" type="button" data-apopen="${esc(a.id)}"${apState.cur && a.id === apState.cur ? ' aria-current="true"' : ''}>${ico('span', 'ap-ic', a)}<span class="ap-nm">${esc(a.name)}</span></button>${tail}</div>`;
+  const apRow = (a, tail = '', cls = '') => `<div class="ap-row${cls}${apState.cur && a.id === apState.cur ? ' ap-cur' : ''}" data-aprow="${esc(a.id)}"><button class="ap-open" type="button" data-apopen="${esc(a.id)}"${apState.cur && a.id === apState.cur ? ' aria-current="true"' : ''}>${ico('span', 'ap-ic', a)}<span class="ap-nm">${esc((window.WizCore?.listName?.(a) || a.name))}</span></button>${tail}</div>`;
   const apHead = (text, btn = '') => `<div class="ap-h"><span class="ap-ht">${text}</span>${btn}</div>`;
   const apStar = a => { const on = apIsFav(a.id); return `<button class="ap-star${on ? ' on' : ''} ap-starpin" type="button" data-apstar="${esc(a.id)}" aria-pressed="${on}" aria-label="${on ? 'Unpin ' : 'Pin '}${esc(a.name)}">${AP_I.pin}</button>`; };
   function apMatches(q) {
@@ -294,7 +294,7 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
     const editBtn = apState.edit ? '<button class="ap-tb" type="button" data-apdone>Done</button>'
       : `<button class="ap-tb" type="button" data-apedit aria-label="Edit pinned apps">${AP_I.pencil}<span>Edit</span></button>`;
     const favRows = favs.map(a => apState.edit
-      ? `<div class="ap-row ap-editing" data-aprow="${esc(a.id)}"><button class="ap-ib ap-minus" type="button" data-apminus="${esc(a.id)}" aria-label="Unpin ${esc(a.name)}">${AP_I.minus}</button><span class="ap-open ap-still">${ico('span', 'ap-ic', a)}<span class="ap-nm">${esc(a.name)}</span></span><span class="ap-ib ap-drag" data-apdrag="${esc(a.id)}" role="button" aria-label="Drag ${esc(a.name)} to reorder">${AP_I.drag}</span></div>`
+      ? `<div class="ap-row ap-editing" data-aprow="${esc(a.id)}"><button class="ap-ib ap-minus" type="button" data-apminus="${esc(a.id)}" aria-label="Unpin ${esc(a.name)}">${AP_I.minus}</button><span class="ap-open ap-still">${ico('span', 'ap-ic', a)}<span class="ap-nm">${esc((window.WizCore?.listName?.(a) || a.name))}</span></span><span class="ap-ib ap-drag" data-apdrag="${esc(a.id)}" role="button" aria-label="Drag ${esc(a.name)} to reorder">${AP_I.drag}</span></div>`
       : apRow(a)).join('');
     const add = `<button class="ap-add" type="button" data-apadd>${AP_I.pin}<span>Pin apps</span></button>`;
     // A text-only View all apps row ends Pinned (not while editing).
