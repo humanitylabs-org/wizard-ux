@@ -17,7 +17,7 @@ const fs = require('node:fs'), path = require('node:path');
 const root = path.resolve(process.env.QA_WEB || path.join(__dirname, '../web')), origin = 'https://update-pill-2614.test', prefix = '/wizard-os-home/';
 const out = process.env.QA_OUT || '', REPORT = process.env.QA_REPORT === '1';
 const SKINS = (process.env.QA_SKINS || 'nebula,grove').split(',').filter(Boolean);
-const WIDTHS = [360, 480, 500, 640, 900, 1440];
+const WIDTHS = (process.env.QA_WIDTHS || "360,480,500,640,900,1200,1440").split(",").map(Number);
 if (out) fs.mkdirSync(out, { recursive: true });
 const type = f => f.endsWith('.js') || f.endsWith('.mjs') ? 'text/javascript' : f.endsWith('.css') ? 'text/css' : f.endsWith('.html') ? 'text/html' : f.endsWith('.json') ? 'application/json' : f.endsWith('.svg') ? 'image/svg+xml' : 'application/octet-stream';
 const osStatus = { mode: 'ask', chosen: true, channel: 'latest', installed: '0.3.242', latest: '0.3.243', stable: '0.3.240', update_available: true, unpinned: false, checked: true,
@@ -155,7 +155,7 @@ const reason = pg => pg.evaluate(() => {
               }
             } catch (e) { failed++; console.error('FAIL', e.message); }
           }
-          if (out && (w === 500 || w === 1440 || w === 360)) {
+          if (out && [360, 500, 1200, 1440].includes(w)) {
             const b = await pg.locator('#bar').boundingBox();
             await pg.screenshot({ path: path.join(out, `${skin}-${w}-${mode}-${s}.png`), clip: { x: 0, y: 0, width: w, height: s === 'ready' ? Math.ceil(b.height + 4) : 96 } });
           }

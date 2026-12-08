@@ -23,9 +23,7 @@
   // Room for the pills (margins and gaps taken off): the bar's inside less its left and centre groups and the other
   // buttons on the right.
   function room(bar, right, list) {
-    // The bar's own items; a group drawn as display: contents (the centre on a narrow window) counts by its children.
-    const s = getComputedStyle(bar), cols = [...bar.children].flatMap(c => getComputedStyle(c).display === 'contents' ? [...c.children] : [c])
-      .filter(c => shown(c) && getComputedStyle(c).position !== 'absolute');
+    const s = getComputedStyle(bar), cols = [...bar.children].filter(c => shown(c) && getComputedStyle(c).position !== 'absolute');
     let free = bar.clientWidth - px(s.paddingLeft) - px(s.paddingRight) - px(s.columnGap) * Math.max(0, cols.length - 1);
     // The left group can be a stretched grid column: what it holds counts, not its width.
     for (const c of cols) if (c !== right) free -= c.classList.contains('bar-l') ? used(c) : outer(c);
