@@ -163,8 +163,8 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
     } catch (_) { return false; }
   }
   // A tab's button with `hidden` added while tagsHidden says so (only ever the Tags tab).
-  // The Tags tab's name: "Folders" with wizard/chat-folders on (wizard-ux issue 2585).
-  const tagsWord = () => window.WizCore?.chatFolders?.on?.() ? 'Folders' : 'Tags';
+  // The Tags tab's name is "Folders" (wizard-ux issue 2585, on for everyone).
+  const tagsWord = () => 'Folders';
   const tagsHide = (k, html, hide) => k === 'tags' && hide ? html.replace('<button ', '<button hidden ') : html;
   function sentBar(w) {
     const cur = sentTab(w), noTags = tagsHidden(w), tab = (k, label) => tagsHide(k, `<button type="button" role="tab" data-chtab="${k}" aria-selected="${cur === k}"${cur === k ? ' class="on"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${TAB_SVG[k]}</svg><span>${label}</span></button>`, noTags);
@@ -573,7 +573,7 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
     // left open closes first).
     const pl = e.target.closest('[data-chpill]'); if (pl) { if (pl.getAttribute('aria-selected') !== 'true') csGo(w, pl.dataset.chpill); return true; }
     // The urgent alert strip (wizard-ux issue 2483): the alerts, as the Alerts tag shows them today.
-    if (e.target.closest('[data-chalstrip]')) { const a = istAlertsChan(); if (a) csGo(w, '#' + a.id); else toast('!', `Your Wizard has no Alerts ${window.WizCore?.chatFolders?.on?.() ? 'folder' : 'tag'} to open`, 2400); return true; }
+    if (e.target.closest('[data-chalstrip]')) { const a = istAlertsChan(); if (a) csGo(w, '#' + a.id); else toast('!', 'Your Wizard has no Alerts folder to open', 2400); return true; }
     const t = e.target.closest('[data-chtab]'); if (t) { sentGo(w, t.dataset.chtab); return true; }
     // The title's ▾ (wizard-ux#1957): the shell's switcher sheet (on the desktop a popover under this title, for this
     // window: wizard-ux#2097).

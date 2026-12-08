@@ -1,9 +1,8 @@
 'use strict';
-// Folders (wizard-ux issue 2585, switch wizard/chat-folders, off by default; James, 8 Dec 2026: "Chat tags become
-// folders, and a chat sits in exactly one folder"). Real Chromium, disposable synthetic box only (a fake Agent Service
-// with Tags on: GET /wizard/v1/channels says `tags: true`, PUT membership and PUT tags behave as the store does: a move
-// replaces the chat's primary tag and keeps its others, a move to null drops them all). Phone 412x915 (Android) and
-// desktop 1440x960, Nebula. As a person does it:
+// Folders (wizard-ux issue 2585, on for everyone; James, 8 Dec 2026: "Chat tags become folders, and a chat sits in
+// exactly one folder"). Real Chromium, disposable synthetic box only (a fake Agent Service with Tags on:
+// GET /wizard/v1/channels says `tags: true`, PUT membership behaves as the store does: a move replaces the chat's
+// primary tag, a move to null drops it). Phone 412x915 (Android) and desktop 1440x960, Nebula. As a person does it:
 //   1. the Chats menu (phone: the Chats tile; desktop: the title's ▾) lists the folders under "Folders";
 //   2. a chat that carries two tags (Trip first, then Research) shows in Trip only: Research's list leaves it out;
 //   3. its hold menu says "Move to folder…" and "Remove from folder · ✈️ Trip"; the picker is titled "Move to folder",
@@ -12,15 +11,13 @@
 //   4. choosing Research moves it (one PUT membership, never PUT tags), the sheet closes, the toast says "Moved to";
 //      Research's list now has it and Trip's list doesn't;
 //   5. nowhere in what was shown is the word "tag" or "tags" (text, aria-labels, titles, placeholders).
-// QA_SWITCH=off: the same box with the switch off is today's Tags (the picker "Tags", both tags ticked, the chat in
-// both lists), the Before shots. Shots and report.json go to QA_OUT. QA_SHELLS=phone,desktop picks the shells.
+// Shots and report.json go to QA_OUT. QA_SHELLS=phone,desktop picks the shells.
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
 const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const repo = path.resolve(__dirname, '..'), origin = process.env.QA_ORIGIN || 'https://chat-folders-2585.test', prefix = '/wizard-os-home/';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'chat-folders-evidence');
-const ON = (process.env.QA_SWITCH || 'on') !== 'off', ID = 'wizard/chat-folders';
 const SHELLS = (process.env.QA_SHELLS || 'phone,desktop').split(',').filter(Boolean);
 fs.mkdirSync(out, { recursive: true });
 const now = Date.now(), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms)), M = 60e3, D = 864e5;
@@ -38,7 +35,7 @@ const fresh = () => ({
 const raw = (sid, s) => ({ id: sid, title: s.title, runtime: 'direct', status: 'completed', updated_at: iso(s.at), updatedAt: iso(s.at), last_active: s.at / 1000, message_count: s.msgs.length, messageCount: s.msgs.length,
   preview: s.msgs.at(-1)[1], latest_message: { role: s.msgs.at(-1)[0], content: s.msgs.at(-1)[1], timestamp: s.at / 1000 }, startedAt: iso(s.at - 6e5), archived: false, last_assistant_at: iso(s.at),
   ...(s.tags[0] ? { channel: s.tags[0] } : {}), tags: s.tags.slice() });
-const report = { origin, web, switchOn: ON, cases: [] };
+const report = { origin, web, cases: [] };
 // Every word a person can read or hear: text, aria-label, title, placeholder.
 const WORDS = () => {
   const seen = n => !!n && n.getClientRects().length > 0 && getComputedStyle(n).visibility !== 'hidden';
@@ -54,19 +51,18 @@ const TAGWORD = /\btag(s|ged)?\b/i;
   const browser = await chromium.launch();
   try {
     for (const shell of SHELLS) {
-      const phone = shell === 'phone', stem = `${shell}-folders-${ON ? 'on' : 'off'}`;
+      const phone = shell === 'phone', stem = `${shell}-folders`;
       const entry = { stem, errors: [], refused: [], writes: [], steps: {}, tagWords: [] }; report.cases.push(entry);
       const threads = fresh();
       const context = await browser.newContext({ viewport: phone ? { width: 412, height: 915 } : { width: 1440, height: 960 }, isMobile: phone, hasTouch: phone, serviceWorkers: 'block',
         ...(phone ? { userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' } : {}) });
       try {
         await context.routeWebSocket('**/*', w => w.close());
-        await context.addInitScript(({ shell, mix }) => {
+        await context.addInitScript(({ shell }) => {
           if (window !== top) return;
           if (sessionStorage.getItem('qaBoot')) return; sessionStorage.setItem('qaBoot', '1');
-          for (const [k, v] of Object.entries({ 'wos.shell': shell, 'wux.shell': shell, 'wos.desktop-view.v1': 'classic', 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.tour.done': '1', 'wos.welcome.v1': 'done', 'wos.voiceTipSeen': 'true', 'wos.skin': 'nebula',
-            'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix }) })) localStorage.setItem(k, v);
-        }, { shell, mix: ON ? { [ID]: true } : {} });
+          for (const [k, v] of Object.entries({ 'wos.shell': shell, 'wux.shell': shell, 'wos.desktop-view.v1': 'classic', 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.tour.done': '1', 'wos.welcome.v1': 'done', 'wos.voiceTipSeen': 'true', 'wos.skin': 'nebula' })) localStorage.setItem(k, v);
+        }, { shell });
         await context.route('**/*', async r => {
           const q = r.request(), u = new URL(q.url()), method = q.method(), p = u.pathname;
           if (u.origin !== origin) { entry.refused.push({ method, url: q.url(), reason: 'external' }); return r.abort(); }
@@ -77,16 +73,11 @@ const TAGWORD = /\btag(s|ged)?\b/i;
             if (method === 'PUT' && p === '/wizard/thread-seen') return r.fulfill({ json: { ok: true, state: b } });
             if (method === 'PUT' && p === '/wizard/v1/channels/read') return r.fulfill({ json: { schema: 'wizard.channel-reads/1', at: {} } });
             if (p === '/wizard/v1/ui-preferences' && ['PUT', 'PATCH'].includes(method)) return r.fulfill({ json: { ...(b || {}) } });
-            // The store's move: the new primary replaces the old one, the chat's other tags stay; null drops them all.
+            // The store's move: the new primary replaces the old one; null drops it.
             if (method === 'PUT' && p === '/wizard/v1/channels/membership') {
               const s = threads[b.sessionId]; if (!s) return r.fulfill({ status: 404, json: { error: 'not_found' } });
-              s.tags = b.channelId ? [b.channelId, ...s.tags.slice(1).filter(x => x !== b.channelId)] : [];
+              s.tags = b.channelId ? [b.channelId] : [];
               return r.fulfill({ json: { sessionId: b.sessionId, agent: 'hermes', channel: b.channelId || null } });
-            }
-            if (method === 'PUT' && p === '/wizard/v1/channels/tags') {
-              const s = threads[b.sessionId]; if (!s) return r.fulfill({ status: 404, json: { error: 'not_found' } });
-              if (b.add && !s.tags.includes(b.add)) s.tags.push(b.add); if (b.remove) s.tags = s.tags.filter(x => x !== b.remove);
-              return r.fulfill({ json: { sessionId: b.sessionId, agent: 'hermes', channel: s.tags[0] || null, tags: s.tags } });
             }
             if (method === 'POST' && p === '/wizard/v1/channel-emoji') return r.fulfill({ status: 503, json: { error: 'channel_emoji_unavailable' } });
             entry.refused.push({ method, path: p, reason: 'unexpected-write' }); return r.fulfill({ status: 405, json: { error: 'Synthetic fixture refuses this write' } });
@@ -129,8 +120,6 @@ const TAGWORD = /\btag(s|ged)?\b/i;
         await page.addStyleTag({ content: '#wosWelcome{display:none!important}' });
         await nap(900);
         const S = entry.steps;
-        S.tweakOn = (await page.evaluate(() => document.documentElement.dataset.tweaks || '')).split(' ').includes(ID);
-        assert.equal(S.tweakOn, ON, 'the switch is ' + (ON ? 'on' : 'off'));
         const shot = async name => { await page.evaluate(() => document.fonts.ready); await nap(300); await page.screenshot({ path: path.join(out, `${stem}-${name}.png`) }); };
         const scan = async where => { const w = await page.evaluate(WORDS); const bad = [...new Set(w.filter(x => TAGWORD.test(x)))]; if (bad.length) entry.tagWords.push({ where, words: bad }); return bad; };
         const center = sel => page.evaluate(s => { const n = [...document.querySelectorAll(s)].find(x => x.getClientRects().length); n?.scrollIntoView?.({ block: 'nearest' }); const r = n.getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }; }, sel);
@@ -164,61 +153,53 @@ const TAGWORD = /\btag(s|ged)?\b/i;
         S.menu = await page.evaluate(() => { const m = document.getElementById('chatsSwitch'); return { text: m?.innerText.replace(/\s+/g, ' ').trim() || '', views: [...(m?.querySelectorAll('[data-csview]') || [])].map(b => b.dataset.csview) }; });
         await scan('menu'); await shot('1-menu');
         assert.ok(S.menu.views.includes('#trip') && S.menu.views.includes('#research'), 'both folders are in the menu ' + JSON.stringify(S.menu));
-        if (phone) assert.match(S.menu.text, ON ? /\bFolders\b/ : /\bTags\b/, 'the menu names them ' + S.menu.text);
+        if (phone) assert.match(S.menu.text, /\bFolders\b/, 'the menu names them ' + S.menu.text);
         await page.evaluate(() => window.WizCore.chatsSwitcher.close()); await nap(400);
         // 2. A chat with two tags sits in its first only.
         await view('#trip'); S.trip = await ids(); await scan('trip list'); await shot('2-trip');
         await view('#research'); S.research = await ids(); await scan('research list');
         assert.ok(S.trip.includes('qa-both') && S.trip.includes('qa-trip'), 'Trip lists its chats ' + JSON.stringify(S.trip));
         assert.ok(S.research.includes('qa-research'), 'Research lists its chat ' + JSON.stringify(S.research));
-        assert.equal(S.research.includes('qa-both'), !ON, (ON ? 'one folder: the chat whose first tag is Trip is not in Research ' : 'off: the chat carries both tags ') + JSON.stringify(S.research));
+        assert.equal(S.research.includes('qa-both'), false, 'one folder: the chat whose first tag is Trip is not in Research ' + JSON.stringify(S.research));
         // 3. Its menu and the picker.
         await view('#trip');
         await hold('.ch-list .ch-row[data-chopen="qa-both"]');
         S.sheet = await page.evaluate(() => [...document.querySelectorAll('.ch-sheet button')].filter(n => n.getClientRects().length).map(n => n.innerText.trim()).filter(Boolean));
         await scan('chat menu'); await shot('3-chat-menu');
-        if (ON) {
-          assert.ok(S.sheet.includes('Move to folder…'), 'the chat menu moves it ' + JSON.stringify(S.sheet));
-          assert.ok(S.sheet.includes('Remove from folder · ✈️ Trip') && !S.sheet.some(x => /Research/.test(x)), 'one folder to remove it from ' + JSON.stringify(S.sheet));
-        } else assert.ok(S.sheet.includes('Tags…'), 'off: today\'s Tags… ' + JSON.stringify(S.sheet));
+        assert.ok(S.sheet.includes('Move to folder…'), 'the chat menu moves it ' + JSON.stringify(S.sheet));
+        assert.ok(S.sheet.includes('Remove from folder · ✈️ Trip') && !S.sheet.some(x => /Research/.test(x)), 'one folder to remove it from ' + JSON.stringify(S.sheet));
         await tapAt('.ch-sheet [data-rsspacepicker]'); await page.locator('.ch-space-picker').filter({ visible: true }).first().waitFor();
         S.picker = await page.evaluate(() => { const p = document.querySelector('.ch-space-picker'); return { title: p.querySelector('header b')?.textContent.trim(), ticked: [...p.querySelectorAll('[data-spspace][aria-pressed="true"]')].map(b => b.dataset.spspace), rows: [...p.querySelectorAll('.ch-fopt')].map(b => b.innerText.replace(/\s+/g, ' ').trim()), add: p.querySelector('[data-spnew]')?.textContent.trim() || '' }; });
         await scan('picker'); await shot('4-picker');
-        if (ON) {
-          assert.equal(S.picker.title, 'Move to folder');
-          assert.deepEqual(S.picker.ticked, ['trip'], 'one folder ticked');
-          assert.equal(S.picker.add, '+ New folder');
-          await tapAt('.ch-space-picker [data-spnew]'); await nap(300);
-          S.form = await page.evaluate(() => { const f = document.querySelector('.ch-space-form'); return { label: f?.querySelector('label')?.textContent.trim(), ph: f?.querySelector('input')?.placeholder }; });
-          await scan('new folder form'); await shot('5-new-folder');
-          assert.deepEqual(S.form, { label: 'New folder', ph: 'Folder name' });
-          await page.keyboard.press('Escape'); await nap(300);
-          // (desktop: Esc may close the whole picker; open it again the way a person would)
-          if (!(await page.locator('.ch-space-picker').filter({ visible: true }).count())) {
-            await hold('.ch-list .ch-row[data-chopen="qa-both"]');
-            await tapAt('.ch-sheet [data-rsspacepicker]'); await page.locator('.ch-space-picker').filter({ visible: true }).first().waitFor();
-          }
-          // 4. Research: a move, the sheet closes.
-          await tapAt('.ch-space-picker [data-spspace="research"]'); await nap(900);
-          S.toast = await page.evaluate(() => [...document.querySelectorAll('.toast, [role="status"]')].map(n => n.textContent.trim()).filter(Boolean).join(' | '));
-          S.pickerOpen = await page.locator('.ch-space-picker').filter({ visible: true }).count();
-          assert.equal(S.pickerOpen, 0, 'the sheet closes after a move');
-          S.moveWrites = entry.writes.filter(w => /\/channels\/(membership|tags)$/.test(w.path)).map(w => ({ path: w.path, body: w.body }));
-          assert.deepEqual(S.moveWrites, [{ path: '/wizard/v1/channels/membership', body: { sessionId: 'qa-both', channelId: 'research', agent: 'hermes' } }], 'one move, no tag edit');
-          await nap(600);
-          S.tripAfter = await ids(); await shot('6-moved');
-          await view('#research'); S.researchAfter = await ids(); await scan('research after move');
-          assert.ok(S.researchAfter.includes('qa-both'), 'the chat is in Research now ' + JSON.stringify(S.researchAfter));
-          await view('#trip'); await nap(600); S.tripAfter = await ids();
-          assert.ok(!S.tripAfter.includes('qa-both') && S.tripAfter.includes('qa-trip'), 'and no longer in Trip ' + JSON.stringify(S.tripAfter));
-          // A list read later (the box says tags [research]) keeps it in one folder.
-          assert.deepEqual(threads['qa-both'].tags, ['research'], 'the box has it in Research only');
-          assert.deepEqual(entry.tagWords, [], 'no "tag" wording: ' + JSON.stringify(entry.tagWords));
-        } else {
-          assert.equal(S.picker.title, 'Tags');
-          assert.deepEqual(S.picker.ticked.sort(), ['research', 'trip'], 'off: both tags ticked');
-          await page.keyboard.press('Escape'); await nap(300);
+        assert.equal(S.picker.title, 'Move to folder');
+        assert.deepEqual(S.picker.ticked, ['trip'], 'one folder ticked');
+        assert.equal(S.picker.add, '+ New folder');
+        await tapAt('.ch-space-picker [data-spnew]'); await nap(300);
+        S.form = await page.evaluate(() => { const f = document.querySelector('.ch-space-form'); return { label: f?.querySelector('label')?.textContent.trim(), ph: f?.querySelector('input')?.placeholder }; });
+        await scan('new folder form'); await shot('5-new-folder');
+        assert.deepEqual(S.form, { label: 'New folder', ph: 'Folder name' });
+        await page.keyboard.press('Escape'); await nap(300);
+        // (desktop: Esc may close the whole picker; open it again the way a person would)
+        if (!(await page.locator('.ch-space-picker').filter({ visible: true }).count())) {
+          await hold('.ch-list .ch-row[data-chopen="qa-both"]');
+          await tapAt('.ch-sheet [data-rsspacepicker]'); await page.locator('.ch-space-picker').filter({ visible: true }).first().waitFor();
         }
+        // 4. Research: a move, the sheet closes.
+        await tapAt('.ch-space-picker [data-spspace="research"]'); await nap(900);
+        S.toast = await page.evaluate(() => [...document.querySelectorAll('.toast, [role="status"]')].map(n => n.textContent.trim()).filter(Boolean).join(' | '));
+        S.pickerOpen = await page.locator('.ch-space-picker').filter({ visible: true }).count();
+        assert.equal(S.pickerOpen, 0, 'the sheet closes after a move');
+        S.moveWrites = entry.writes.filter(w => /\/channels\/(membership|tags)$/.test(w.path)).map(w => ({ path: w.path, body: w.body }));
+        assert.deepEqual(S.moveWrites, [{ path: '/wizard/v1/channels/membership', body: { sessionId: 'qa-both', channelId: 'research', agent: 'hermes' } }], 'one move, no tag edit');
+        await nap(600);
+        S.tripAfter = await ids(); await shot('6-moved');
+        await view('#research'); S.researchAfter = await ids(); await scan('research after move');
+        assert.ok(S.researchAfter.includes('qa-both'), 'the chat is in Research now ' + JSON.stringify(S.researchAfter));
+        await view('#trip'); await nap(600); S.tripAfter = await ids();
+        assert.ok(!S.tripAfter.includes('qa-both') && S.tripAfter.includes('qa-trip'), 'and no longer in Trip ' + JSON.stringify(S.tripAfter));
+        // A list read later (the box says tags [research]) keeps it in one folder.
+        assert.deepEqual(threads['qa-both'].tags, ['research'], 'the box has it in Research only');
+        assert.deepEqual(entry.tagWords, [], 'no "tag" wording: ' + JSON.stringify(entry.tagWords));
         assert.equal(entry.errors.length, 0, 'browser errors: ' + entry.errors.join('; '));
         assert.equal(entry.refused.filter(x => x.reason === 'unexpected-write').length, 0, 'unexpected writes: ' + JSON.stringify(entry.refused));
         entry.pass = true;
@@ -227,6 +208,6 @@ const TAGWORD = /\btag(s|ged)?\b/i;
     }
   } finally { await browser.close(); }
   const failed = report.cases.filter(c => !c.pass);
-  console.log(JSON.stringify({ switchOn: ON, cases: report.cases.length, passed: report.cases.length - failed.length, failed: failed.map(c => c.stem + ': ' + String(c.failure).split('\n').slice(0, 2).join(' ')), tagWords: report.cases.map(c => c.tagWords) }));
+  console.log(JSON.stringify({ cases: report.cases.length, passed: report.cases.length - failed.length, failed: failed.map(c => c.stem + ': ' + String(c.failure).split('\n').slice(0, 2).join(' ')), tagWords: report.cases.map(c => c.tagWords) }));
   if (failed.length || !report.cases.length) process.exitCode = 1;
 })().catch(e => { console.error(e); process.exitCode = 1; });

@@ -43,15 +43,15 @@ test('switch off: no row anywhere, the bottom tabs stay', () => {
   assert.equal(part({ tweaks: 'wizard/top-tabsx wizard/smart-inbox' }).p.topTabs.on(), false, 'only the exact id turns it on');
 });
 
-test('switch on: Inbox · Sent · Tags, words and counts, no icons; the counts follow the tab', () => {
+test('switch on: Inbox · Sent · Folders, words and counts, no icons; the counts follow the tab', () => {
   const f = part({ tweaks: 'wizard/desktop-chats ' + ID, rows: [send('a', { state: 'running', tags: ['trip'] }), send('b')], ready: 9, tags: [{ id: 'trip', fresh: 2 }, { id: 'work', fresh: 0 }] });
   assert.equal(f.p.topTabs.on(), true);
   const html = f.p.topTabs(f.W.main, 7);
   assert.doesNotMatch(html, /<svg/, 'no icons');
   assert.doesNotMatch(html, /Notifications/, 'notifications stay in Inbox');
   assert.match(html, /^<nav class="ch-toptabs" role="tablist" aria-label="Chats"/);
-  assert.deepEqual(f.tabs(f.W.main), [{ k: 'inbox', on: true, word: 'Inbox', n: '7' }, { k: 'sent', on: false, word: 'Sent', n: '1' }, { k: 'tags', on: false, word: 'Tags', n: '1' }],
-    'Inbox = the list\'s own count, Sent = one thread still Working, Tags = one tag with something new');
+  assert.deepEqual(f.tabs(f.W.main), [{ k: 'inbox', on: true, word: 'Inbox', n: '7' }, { k: 'sent', on: false, word: 'Sent', n: '1' }, { k: 'tags', on: false, word: 'Folders', n: '1' }],
+    'Inbox = the list\'s own count, Sent = one thread still Working, Folders = one folder with something new');
   assert.equal(f.click(f.W.main, 'sent'), true); assert.equal(f.p.sentOpen(f.W.main), true, 'the same tap opens Sent');
   assert.deepEqual(f.tabs(f.W.main).map(t => [t.k, t.on, t.n]), [['inbox', false, '9'], ['sent', true, '1'], ['tags', false, '1']], 'away from Inbox its count is the badge\'s number');
   assert.equal(f.click(f.W.main, 'tags'), true); assert.equal(f.chatVars.chanView, 'channels', 'Tags = the Channels view, as today');

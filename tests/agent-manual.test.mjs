@@ -80,8 +80,8 @@ test('the manual names the Chats tabs the shell draws (wizard-ux issue 1437: "wh
   vm.runInContext(read('web/core/chats-sent.js'), ctx);
   const p = ctx.window.WizCore.chatsParts.sent({ ch: () => ({}), chatVars: { chanView: 'activity' }, LIVE: { sentLog: {} }, winAgent: () => '', chanSide: () => false, chanElsewhere: () => false, esc: String });
   const tabs = [...p.sentBar({ id: 'main' }).matchAll(/<span>([^<]+)<\/span>/g)].map(m => m[1]);
-  assert.deepEqual(tabs, ['Inbox', 'Tags', 'Sent']);
+  assert.deepEqual(tabs, ['Inbox', 'Folders', 'Sent']);
   const answer = JSON.parse(read('skill/help.json')).howTo['Turn on Channels?'];
   for (const t of tabs) assert.ok(answer.includes(t), `"Turn on Channels?" names the ${t} tab`);
-  assert.match(answer, /tap Tags/);
+  assert.match(answer, /tap Folders/);
 });

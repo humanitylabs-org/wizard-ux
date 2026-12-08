@@ -203,7 +203,7 @@ test('one menu on the bar: the Chats menu is the apps menu panel, tap waits, hol
   const html = h.sheet.innerHTML, keys = [...html.matchAll(/class="ap-open" role="menuitem" data-csview="([^"]+)"/g)].map(m => m[1]);
   assert.deepEqual(keys, ['inbox', 'sent', 'archived', '#philosopher', '#@agent:claude'], 'Inbox, Sent, Archived, then the tags and agents');
   assert.match(html, /class="ap-row ap-cur"><button type="button" class="ap-open" role="menuitem" data-csview="inbox"/, 'the view showing is marked');
-  assert.match(html, /<span class="ap-ht">Tags<\/span>/); assert.match(html, /class="cs-apn">6</, 'Inbox keeps its count');
+  assert.match(html, /<span class="ap-ht">Folders<\/span>/); assert.match(html, /class="cs-apn">6</, 'Inbox keeps its count');
   assert.doesNotMatch(html, /cs-grid|cs-big/, 'no grid sheet');
   assert.deepEqual(menus, ['chats:true']);
   fire(h.tile, 'click'); assert.equal(h.S.isOpen(), false); assert.deepEqual(menus, ['chats:true', 'chats:false']);

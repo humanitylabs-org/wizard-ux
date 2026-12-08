@@ -131,18 +131,15 @@ test('a new channel gets its id from the box', async () => {
 const src = withParts(readFileSync(new URL('../web/core/chats.js', import.meta.url), 'utf8'))
 const cut = (a, b) => { const i = src.indexOf(a); assert.ok(i >= 0, a); return src.slice(i, src.indexOf(b, i)) }
 const code = cut("  const SPACE = { one: 'Space'", '  /* A Space open in front') + withParts(cut('  /* Channels view (wizard-ux issue 1254)', '  function clearAll(w)'))
-// Folders (wizard-ux issue 2585): the switch reader chats-chanui.js defines at its top, run as it is.
-const chanui = readFileSync(new URL('../web/core/chats-chanui.js', import.meta.url), 'utf8')
-const FOLDERS = 'window.WizCore = window.WizCore || {};\n' + chanui.slice(chanui.indexOf('window.WizCore.chatFolders ='), chanui.indexOf('\n});\n', chanui.indexOf('window.WizCore.chatFolders =')) + 4)
 const H = 3600e3, NOW = Date.now() // (relative: the feed keeps its last 30 days by the real clock, so a fixed day aged out)
 const AG = { t1: '', t2: '', h1: 'host', k1: 'container', r1: 'restricted' }
 
-async function shell({ on = true, folders = false, off = false, tags = false, autoTags = false, channels = START(), members = {}, rows = [], agentRows = {}, projection = [], local = {} } = {}) {
+async function shell({ on = true, off = false, tags = false, autoTags = false, channels = START(), members = {}, rows = [], agentRows = {}, projection = [], local = {} } = {}) {
   const box = channelBox({ channels, members, off, tags, autoTags }), dev = channelDevice(box), wins = { w: { id: 'w', thread: null, focus: null } }
   await dev.pull()
   const store = new Map(Object.entries({ 'wos.chats.spaces.v1': JSON.stringify(projection), ...local })), toasts = [], prefOps = []
   const env = {
-    document: { documentElement: { dataset: { tweaks: [on ? 'wizard/chat-channels' : '', folders ? 'wizard/chat-folders' : ''].join(' ').trim() } } },
+    document: { documentElement: { dataset: { tweaks: on ? 'wizard/chat-channels' : '' } } },
     localStorage: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)) }, requestAnimationFrame: () => {},
     W: new Proxy({}, { get: (_, id) => wins[id] }), owner: id => id, save() {}, elOf: () => null, ch: id => (env._c[id] = env._c[id] || {}), _c: {},
     esc: s => String(s ?? ''), toast: (...a) => toasts.push(a[1]), norm: s => String(s).toLowerCase().trim(),
@@ -158,7 +155,6 @@ async function shell({ on = true, folders = false, off = false, tags = false, au
     closeRowSheet() { env.rowSheet = null; }, vib() {}, rowSheet: null, toTurns: () => [], KIT: { viewer: { open() {} } },
   }
   vm.createContext(env); modelContext(env)
-  vm.runInContext(FOLDERS, env) // the real WizCore.chatFolders (core/chats-chanui.js, wizard-ux issue 2585)
   vm.runInContext(code + ';this.api={fileInGeneral,chanTags,spaces,spaceContains,spaceMember,fileInSpace,spacesOf,chanPrefs,channelsFor,channelOf,channelClick,channelSheetClick,openChannelSheet,chanFeedRows,inChannel,chanArchived,chanStore,chanCarry};', env)
   const click = attrs => ({ target: { closest: sel => { const k = sel.slice(1, -1); return k in attrs ? { dataset: { [k.replace(/^data-/, '').replace(/-./g, m => m[1].toUpperCase())]: attrs[k] } } : null; } } })
   return { ...env.api, env, box, dev, wins, w: wins.w, store, toasts, prefOps, click }
@@ -256,40 +252,20 @@ test('store off (404): Spaces exactly as in phase 1', async () => {
   }
 })
 
-// ---- Tags (wizard-agent-service issue 608, on for everyone): the box says tags: true ----
-test('tags on: a chat is in every channel it carries; its row\'s tags decide, main and routed apart', async () => {
-  const s = await shell({ tags: true, rows: [row('t1', '', { channel: 'launch', tags: ['launch', 'voice'] }), row('t2', '', { channel: 'voice' })],
+// ---- Tags (wizard-agent-service issue 608, on for everyone) and Folders (wizard-ux issue 2585, on for everyone):
+// with Tags on, a chat sits in its first tag only (its folder), main and routed apart ----
+test('tags on: a chat with several tags sits in its first one only, main and routed apart', async () => {
+  const s = await shell({ tags: true, rows: [row('t1', '', { channel: 'launch', tags: ['launch', 'voice'] }), row('t2', '', { channel: 'voice', tags: ['voice'] })],
     agentRows: { host: [row('h1', 'host', { channel: 'host-ops', tags: ['host-ops'] })], restricted: [row('t1', 'restricted', { channel: 'locked', tags: ['locked'] })] } })
   assert.equal(s.chanTags(), true)
-  assert.equal(s.spaceContains('launch', 't1'), true); assert.equal(s.spaceContains('voice', 't1'), true, 'the second tag')
-  assert.deepEqual(s.spacesOf('t1').map(x => x.id).sort(), ['launch', 'voice'])
-  assert.equal(s.inChannel({ id: 'voice', agent: 'hermes' }, s.env.LIVE.sessions[0]), true)
-  assert.equal(s.inChannel({ id: 'voice', agent: 'hermes' }, s.env.LIVE.agentSessions.restricted[0]), false, 'a routed chat sharing the id stays in its own tags')
+  assert.equal(s.spaceContains('launch', 't1'), true); assert.equal(s.spaceContains('voice', 't1'), false, 'never its second tag')
+  assert.deepEqual(s.spacesOf('t1').map(x => x.id), ['launch'])
+  assert.equal(s.inChannel({ id: 'voice', agent: 'hermes' }, s.env.LIVE.sessions[0]), false, 'the Voice folder leaves it out')
+  assert.equal(s.inChannel({ id: 'voice', agent: 'hermes' }, s.env.LIVE.sessions[1]), true)
+  assert.equal(s.inChannel({ id: 'host-ops', agent: 'host' }, s.env.LIVE.agentSessions.host[0]), true, 'a routed chat keeps its own folder')
   assert.equal(s.inChannel({ id: 'locked', agent: 'restricted' }, s.env.LIVE.agentSessions.restricted[0]), true)
   assert.equal(s.inChannel({ archivedFeed: true, agentFeed: true, agent: 'hermes', id: '__archived__' }, { ...s.env.LIVE.sessions[0], archived: true }), true, 'Archived lists archived chats')
   assert.equal(s.inChannel({ archivedFeed: true, agentFeed: true, agent: 'hermes', id: '__archived__' }, s.env.LIVE.sessions[0]), false)
-})
-
-test('tags on: choosing a tag adds it (PUT tags), choosing it again removes it; the chat keeps its other tags', async () => {
-  const s = await shell({ tags: true, members: { 'hermes|t1': 'launch' }, rows: [row('t1', '', { channel: 'launch', tags: ['launch'] })],
-    agentRows: { host: [row('h1', 'host', { channel: 'host-ops', tags: ['host-ops'] })] } })
-  assert.equal(s.fileInSpace('voice', 't1', ''), true)
-  assert.equal(s.spaceContains('voice', 't1'), true, 'shown at once'); assert.equal(s.spaceContains('launch', 't1'), true, 'still in its first tag')
-  await settle()
-  assert.ok(s.box.log.some(l => l === 'PUT /wizard/v1/channels/tags {"sessionId":"t1","agent":"hermes","add":"voice"}'), s.box.log.join('\n'))
-  assert.ok(!s.box.log.some(l => l.startsWith('PUT /wizard/v1/channels/membership')), 'never a move')
-  assert.deepEqual(s.box.tagged['hermes|t1'], ['voice']); assert.equal(s.box.members['hermes|t1'], 'launch')
-  assert.equal(s.fileInSpace('launch', 't1', ''), true)
-  await settle()
-  assert.equal(s.box.members['hermes|t1'], 'voice', 'removing the first tag leaves the other one')
-  assert.ok(s.toasts.includes('Tagged Voice') && s.toasts.includes('Removed Launch'), s.toasts.join(','))
-  // A routed chat takes its own agent's tag, with its own agent.
-  assert.equal(s.fileInSpace('box', 'h1', 'host'), false, 'never another agent\'s channel')
-  s.env.LIVE.agentSessions.host.push(row('h2', 'host'))
-  await settle()
-  assert.equal(s.fileInGeneral('t1', ''), true)
-  await settle()
-  assert.ok(s.box.log.some(l => l.includes('"remove":"voice"')), 'No tags removes every tag')
 })
 
 test('tags on: a tag\'s own feed lists chats whose first tag is another one', async () => {
@@ -308,37 +284,8 @@ test('tags off: the same box without tags keeps one channel per chat and moves',
   assert.ok(!s.box.log.some(l => l.includes('/channels/tags')))
 })
 
-// ---- Folders (wizard-ux issue 2585, switch wizard/chat-folders, off by default; James, 8 Dec 2026: "a chat sits in
-// exactly one folder") ----
-test('folders on: a chat with several tags sits in its first one only, main and routed apart', async () => {
-  const s = await shell({ tags: true, folders: true, rows: [row('t1', '', { channel: 'launch', tags: ['launch', 'voice'] }), row('t2', '', { channel: 'voice', tags: ['voice'] })],
-    agentRows: { host: [row('h1', 'host', { channel: 'host-ops', tags: ['host-ops'] })], restricted: [row('t1', 'restricted', { channel: 'locked', tags: ['locked'] })] } })
-  assert.equal(s.chanTags(), true, 'the box still has Tags on')
-  assert.equal(s.spaceContains('launch', 't1'), true); assert.equal(s.spaceContains('voice', 't1'), false, 'never its second tag')
-  assert.deepEqual(s.spacesOf('t1').map(x => x.id), ['launch'])
-  assert.equal(s.inChannel({ id: 'voice', agent: 'hermes' }, s.env.LIVE.sessions[0]), false, 'the Voice folder leaves it out')
-  assert.equal(s.inChannel({ id: 'voice', agent: 'hermes' }, s.env.LIVE.sessions[1]), true)
-  assert.equal(s.inChannel({ id: 'host-ops', agent: 'host' }, s.env.LIVE.agentSessions.host[0]), true, 'a routed chat keeps its own folder')
-  assert.equal(s.inChannel({ id: 'locked', agent: 'restricted' }, s.env.LIVE.agentSessions.restricted[0]), true)
-  // The switch flips off: the same chat is in both tags again at once (nothing was deleted).
-  s.env.document.documentElement.dataset.tweaks = 'wizard/chat-channels'
-  assert.equal(s.spaceContains('voice', 't1'), true, 'off: every tag, as before')
-})
-
-test('folders: a chat moved while on keeps its other tags once the switch is off again, also before the move settles', async () => {
-  const s = await shell({ tags: true, folders: true, members: { 'hermes|t1': 'launch' }, rows: [row('t1', '', { channel: 'launch', tags: ['launch', 'voice', 'alerts'] })] })
-  s.box.tagged['hermes|t1'] = ['voice', 'alerts']
-  assert.equal(s.fileInSpace('voice', 't1', ''), true)
-  assert.deepEqual(s.spacesOf('t1').map(x => x.id), ['voice'], 'on: one folder')
-  s.env.document.documentElement.dataset.tweaks = 'wizard/chat-channels' // off while the move is still fresh
-  assert.deepEqual(s.spacesOf('t1').map(x => x.id).sort(), ['alerts', 'voice'], 'off at once: the old primary left, the other tags show')
-  s.env.LIVE.sessions[0] = { ...s.env.LIVE.sessions[0], channel: 'voice', tags: ['voice', 'alerts'] } // the box's fresh row
-  s.env.LIVE.ticks; await settle()
-  assert.deepEqual(s.spacesOf('t1').map(x => x.id).sort(), ['alerts', 'voice'], 'and after the fresh row')
-})
-
-test('folders on: choosing a folder moves the chat (one PUT membership, never PUT tags); No folder takes it out', async () => {
-  const s = await shell({ tags: true, folders: true, members: { 'hermes|t1': 'launch' }, rows: [row('t1', '', { channel: 'launch', tags: ['launch'] })],
+test('folders: choosing a folder moves the chat (one PUT membership, never PUT tags); No folder takes it out', async () => {
+  const s = await shell({ tags: true, members: { 'hermes|t1': 'launch' }, rows: [row('t1', '', { channel: 'launch', tags: ['launch'] })],
     agentRows: { host: [row('h1', 'host', { channel: 'host-ops', tags: ['host-ops'] })] } })
   assert.equal(s.fileInSpace('voice', 't1', ''), true)
   assert.equal(s.spaceContains('voice', 't1'), true, 'shown at once'); assert.equal(s.spaceContains('launch', 't1'), false, 'out of its old folder at once')
@@ -356,7 +303,7 @@ test('folders on: choosing a folder moves the chat (one PUT membership, never PU
 })
 
 test('folders on a box without Tags: nothing changes (one channel per chat, channel words)', async () => {
-  const s = await shell({ folders: true, rows: [row('t1', '', { channel: 'launch', tags: ['launch', 'voice'] })] })
+  const s = await shell({ rows: [row('t1', '', { channel: 'launch', tags: ['launch', 'voice'] })] })
   assert.equal(s.chanTags(), false)
   s.fileInSpace('voice', 't1', ''); await settle()
   assert.ok(s.toasts.includes('Moved to Voice'))
@@ -432,13 +379,13 @@ test('auto tags on: the channel sheet offers What goes here…, shows the covers
   assert.ok(t.html.at(-1).includes('What goes in') && t.html.at(-1).includes('Launch'), t.html.at(-1))
   await settle()
   assert.equal(t.ta.value, 'launch\nkind: report'); assert.equal(t.ta.disabled, false); assert.equal(t.go.disabled, false)
-  assert.ok(t.html.some(h => h.includes('Learned from your tags: Launch plan')))
+  assert.ok(t.html.some(h => h.includes('Learned from your folders: Launch plan')))
   t.ta.value = 'launch\npress release, launch\n\n  kind: report '
   assert.equal(s.channelSheetClick(at('data-chcvsave', { '.ch-covers': t.sheet })), true)
   await settle()
   assert.deepEqual(s.box.covers.launch.covers, ['launch', 'kind: report', 'press release'])
   assert.deepEqual(s.box.log.filter(l => l.startsWith('PUT')).map(l => JSON.parse(l.slice(l.indexOf('{')))), [{ id: 'launch', add: 'press release' }], 'only the new line is sent')
-  assert.ok(s.toasts.includes('Saved: new chats are tagged by this list'), s.toasts.join(','))
+  assert.ok(s.toasts.includes('Saved: new chats are filed by this list'), s.toasts.join(','))
 })
 
 test('auto tags off: the channel sheet has no What goes here…', async () => {
