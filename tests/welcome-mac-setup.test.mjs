@@ -86,7 +86,7 @@ function boxWithAChat(opts) {
   return box
 }
 
-test('a phone paired after Mac setup opens into its chats: no Pick a skin, no Say hello, the box hears seen', async () => {
+test('a phone paired after Mac setup opens into its chats: no Pick a skin, no Say hello, first run left as it is', async () => {
   const box = boxWithAChat()
   let sent = 0
   const d = phone(box, { send: async () => { sent++; return { sessionId: 's2' } } })
@@ -95,7 +95,8 @@ test('a phone paired after Mac setup opens into its chats: no Pick a skin, no Sa
   assert.equal(d.doc.overlay ?? null, null, 'no Welcome card')
   assert.doesNotMatch(d.html(), /Name your|Pick a skin|Say hello/)
   assert.equal(sent, 0, 'no second welcome chat')
-  assert.ok(box.calls.some(c => c.startsWith('POST /wizard/v1/setup/seen')), 'no other device starts a Welcome either')
+  // try-wizard #346 (reverted in #352) marked the first run seen, which took the private AI offer away from the Mac.
+  assert.ok(!box.calls.some(c => c.startsWith('POST /wizard/v1/setup/seen')), 'the box keeps its first run (the Mac still gets its offer)')
 })
 
 test('a Wizard with a chat whose private AI offer is still open shows only that offer', async () => {
@@ -112,4 +113,73 @@ test('a fresh Wizard with no chat yet keeps its Welcome', async () => {
   await d.advance(1000)
   assert.ok(d.doc.overlay, 'the Welcome opens')
   assert.match(d.html(), /Pick a skin|Say hello/)
+})
+
+// ── try-wizard issue 342, Oscar's redo (sprint mode, 8 Dec) ──
+
+// A box whose Mac setup is done: /wizard-setup/api/state stays on the private address and only says where to go.
+function boxDoneWithFirstChat(opts) {
+  const box = fakeBox({ signedIn: true, ...opts }), inner = box.fetch
+  box.fetch = async (url, init = {}) => {
+    const u = String(url)
+    if (u.endsWith('/wizard-setup/api/state')) { box.calls.push('GET /wizard-setup/api/state'); return { ok: true, status: 200, json: async () => ({ setup: 'wizard-mac-setup/1', done: true, firstSessionId: 'wizard_first', target: '/wizard-os-home/?session=wizard_first' }) } }
+    if (/\/wizard\/hermes\/api\/sessions\?/.test(u)) { box.calls.push('GET sessions'); return { ok: true, status: 200, json: async () => ({ data: [{ id: 'wizard_first', title: 'Meet Merlin' }] }) } }
+    return inner(url, init)
+  }
+  return box
+}
+
+test('a phone paired after Mac setup opens straight into the one first chat', async () => {
+  const d = phone(boxDoneWithFirstChat())
+  const routed = []
+  d.ctx.WizCore = { deeplink: { route: href => { routed.push(href); return true } } }
+  await d.boot()
+  await d.advance(1000)
+  assert.equal(d.ctx.location.replaced, undefined, 'never sent to the setup page')
+  assert.equal(routed.length, 1)
+  assert.match(routed[0], /\?session=wizard_first$/)
+  assert.doesNotMatch(d.html(), /Name your|Pick a skin|Say hello/)
+})
+
+test('a phone that just left an unreachable setup page keeps today\'s Welcome instead of bouncing back (no stuck screen)', async () => {
+  const d = phone(boxWithMacSetup({ setup: 'wizard-mac-setup/1', done: false, step: '2' }, { signedIn: true }))
+  const ss = new Map([['wizard.mac-setup-left-at', String(Date.now())]])
+  d.ctx.sessionStorage = { getItem: k => ss.get(k) ?? null, setItem: (k, v) => ss.set(k, String(v)) }
+  await d.boot()
+  await d.advance(1000)
+  assert.equal(d.ctx.location.replaced, undefined, 'not sent back to the setup page')
+  assert.ok(d.doc.overlay, 'the Welcome opens as before this change')
+  assert.ok(d.log().includes('boot:mac-setup:left'))
+})
+
+test('a setup page that hangs is no answer: the phone keeps its Welcome', async () => {
+  const box = fakeBox({ signedIn: true }), inner = box.fetch
+  box.fetch = async (url, init = {}) => {
+    if (String(url).endsWith('/wizard-setup/api/state')) throw new Error('timed out')
+    return inner(url, init)
+  }
+  const d = phone(box)
+  await d.boot()
+  await d.advance(1000)
+  assert.equal(d.ctx.location.replaced, undefined)
+  assert.ok(d.doc.overlay, 'the Welcome opens')
+})
+
+test('the private AI offer over the first chat closes by itself once the other device answered it', async () => {
+  const pf = { ...PF, offer: null }
+  const d = phone(boxWithAChat({ pf }))
+  await d.boot()
+  await d.advance(1000)
+  assert.match(d.html(), /Want a fully private AI\?/)
+  pf.offer = 'later'   // answered on the Mac
+  await d.advance(4000)
+  assert.equal(d.doc.overlay ?? null, null, 'closed on this device too')
+  assert.ok(d.log().includes('offer:answered-elsewhere'))
+})
+
+test('the offer stays while nobody has answered it', async () => {
+  const d = phone(boxWithAChat({ pf: { ...PF, offer: null } }))
+  await d.boot()
+  await d.advance(10000)
+  assert.match(d.html(), /Want a fully private AI\?/)
 })

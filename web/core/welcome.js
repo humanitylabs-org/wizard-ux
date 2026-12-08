@@ -343,6 +343,22 @@
     // Later and No thanks: the box remembers when it can; the Welcome goes on either way.
     offerDone();
   }
+  /* One onboarding on two devices (try-wizard issue 342): after a Mac setup both the Mac and the phone open on the first
+   * chat with this offer over it. Answered on one (Set up, Later or No thanks: the box keeps the answer), the other
+   * closes by itself within a few seconds. */
+  let offerT = 0;
+  function offerFollow() {
+    clearTimeout(offerT);
+    if (!el || !solo || step !== 'private') return;
+    const mine = el;
+    offerT = setTimeout(async () => {
+      if (el !== mine || step !== 'private' || provider || offerBusy || installing) return offerFollow();
+      const s = await pfRead();
+      if (el !== mine || step !== 'private' || provider || offerBusy || installing) return offerFollow();
+      if (s && (s.offer || s.private_agent)) { log('offer:answered-elsewhere'); close(); try { window.WosSettings?.refresh?.(); } catch (e) {} return; }
+      offerFollow();
+    }, POLL_MS);
+  }
   function offerDone() { if (solo) { close(); log('offer:closed'); try { window.WosSettings?.refresh?.(); } catch (e) {} return; } step = nextStep(); provider = null; paint(); }
 
   // Private first's Connect your AI: Tinfoil, then "Optional: a second agent" with Claude and ChatGPT. Once the private
@@ -588,7 +604,7 @@
       }
       e.stopPropagation(); // the shell's own shortcuts wait until the welcome is done (desktop onKey also stands down)
     });
-    paint(); poll(); log('open:' + at + (asked ? ':name' : '') + (reconnect ? ':reconnect' : '') + (offered ? ':offer' : ''));
+    paint(); poll(); offerFollow(); log('open:' + at + (asked ? ':name' : '') + (reconnect ? ':reconnect' : '') + (offered ? ':offer' : ''));
     // Opened from Settings or the Setup tile: read the private first answer if boot did not, then repaint Connect your AI.
     if (!pf && (at === 'ai' || solo)) { const mine = el; pfRead().then(s => { if (!s || el !== mine) return;
       if (!solo && !offered && order().indexOf(step) <= order().indexOf('ai') && offerDue()) offered = true; // still before the offer
@@ -596,7 +612,7 @@
   }
 
   function close() {
-    clearTimeout(pollT); clearTimeout(readyT);
+    clearTimeout(pollT); clearTimeout(readyT); clearTimeout(offerT);
     micDrop(); voiceMsg = { text: '', err: false };
     frameOff(); frameOff = () => {};
     if (!el) return;
@@ -685,13 +701,29 @@
    * either device can finish it: never a second onboarding of its own here. Anything else at that path (every other
    * Wizard) is no answer and the Welcome below runs as before. The Mac's own window never asks (it shows that page). */
   const MAC_SETUP = '/wizard-setup/', MAC_SETUP_KIND = 'wizard-mac-setup/1';
-  async function macSetupRunning() {
-    if (macWindow()) return false;
+  // The setup page notes when the phone left it (gone from the address, or not answering): for a while this device
+  // then keeps today's behaviour (its own Welcome) instead of being sent back to a page that can't be reached.
+  const LEFT_KEY = 'wizard.mac-setup-left-at', LEFT_MS = 10 * 60 * 1000;
+  const leftSetup = () => { try { const t = Number(sessionStorage.getItem(LEFT_KEY) || 0); return t > 0 && Date.now() - t < LEFT_MS; } catch (e) { return false; } };
+  let macSetup = null; // the Mac setup's answer (done: its first chat), read once at boot
+  async function macSetupState() {
+    if (macWindow()) return null;
     try {
       const r = await fetch(MAC_SETUP + 'api/state', { credentials: 'same-origin', cache: 'no-store', signal: tsig(3000) });
       const j = r.ok ? await r.json() : null;
-      return !!j && j.setup === MAC_SETUP_KIND && j.done === false;
-    } catch (e) { return false; }
+      return j && j.setup === MAC_SETUP_KIND ? j : null;
+    } catch (e) { return null; }
+  }
+  async function macSetupRunning() {
+    macSetup = await macSetupState();
+    if (macSetup?.done === false && leftSetup()) { log('boot:mac-setup:left'); return false; }
+    return macSetup?.done === false;
+  }
+  // Mac setup done (try-wizard issue 342): its one first chat, which this device opens straight into once.
+  const firstChat = () => (macSetup?.done === true && typeof macSetup.firstSessionId === 'string' && /^[\w.:-]{1,200}$/.test(macSetup.firstSessionId) ? macSetup.firstSessionId : '');
+  function openFirstChat(sid) {
+    try { const href = location.pathname + '?session=' + encodeURIComponent(sid); if (window.WizCore?.deeplink?.route?.(href)) { log('boot:first-chat'); return true; } } catch (e) {}
+    return false;
   }
   // Whether the box already has a chat (the main agent's list; a failed read is no answer: false).
   async function hasChats() {
@@ -733,8 +765,13 @@
       // another device said hello. Opening here never starts a second onboarding (no name, no Pick a skin, no Say hello:
       // a second welcome chat); only the private AI offer, while the box still has it open, then the box hears the first
       // run is seen so no other device starts one either.
+      // Mac setup done (try-wizard issue 342): open its one first chat; the box's first run is never marked seen here,
+      // which took the private AI offer away from the Mac too (try-wizard #346, reverted in #352). Every device that
+      // opens a Wizard with a chat takes this same path instead, so none starts a second onboarding.
       if (ok === true && state !== 'done' && !existing && setup?.first_run === true && await hasChats()) {
-        log('boot:has-chats'); write('done'); markSeen();
+        log('boot:has-chats'); write('done');
+        const sid = firstChat();
+        if (sid && !acted && !h.busy?.()) openFirstChat(sid);
         if (!acted && !h.busy?.() && offerDue()) open('private');
         return;
       }
