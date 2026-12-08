@@ -18,7 +18,7 @@ const ID = 'wizard/feature-groups', HOME = 'wizard/settings-home', WIDGETS = 'wi
 function harness({ on = true, home = true, widgets = false, channel = 'latest' } = {}) {
   const tweaks = [
     { id: 'wizard/smart-inbox', name: 'Smart inbox', author: 'wizard', area: 'chats', on: true },
-    { id: 'wizard/archive-hold', name: 'Archive stays archived', author: 'wizard', area: 'chats', on: false },
+    { id: 'wizard/image-zoom', name: 'Zoom in on pictures', author: 'wizard', area: 'chats', on: false },
     { id: HOME, name: 'Settings pages and Home cards', author: 'wizard', area: 'settings', on: home || widgets },
     { id: WIDGETS, name: 'App cards and widgets on Home', author: 'wizard', area: 'home', on: widgets },
     { id: ID, name: 'Tidier Try new features', author: 'wizard', area: 'settings', on },
@@ -64,7 +64,7 @@ test('switch on: the page holds the whole list (one tap from the menu) and Updat
   const h = harness();
   const page = h.open('try-features');
   assert.match(page, /data-try-features/);
-  for (const n of ['Smart inbox', 'Archive stays archived', 'Settings pages and Home cards', 'Tidier Try new features']) assert.ok(page.includes(n), n);
+  for (const n of ['Smart inbox', 'Zoom in on pictures', 'Settings pages and Home cards', 'Tidier Try new features']) assert.ok(page.includes(n), n);
   assert.match(page, /data-st-pin="try-features" aria-pressed="false">Pin to Home/);
   const updates = h.open('updates');
   assert.match(updates, /update card/);

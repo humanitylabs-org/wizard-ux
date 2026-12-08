@@ -43,7 +43,7 @@ function box({ smart = false, inbox = [], fail = false, votes = {}, agents = {},
     if (method === 'DELETE') { t.delete(u.searchParams.get('turn')); ats.delete(sid + '\n' + u.searchParams.get('turn')); return { ok: true, status: 200, json: async () => ({}) }; }
     return { ok: true, status: 200, json: async () => ({ votes: [...t].map(([turn, vote]) => ({ turn, vote })) }) };
   };
-  const document = { documentElement: { dataset: { tweaks: `wizard/archive-hold${smart ? ' wizard/smart-inbox' : ''}` } }, querySelectorAll: () => buttons };
+  const document = { documentElement: { dataset: { tweaks: `wizard/image-zoom${smart ? ' wizard/smart-inbox' : ''}` } }, querySelectorAll: () => buttons };
   const ctx = vm.createContext({ document, fetch, setTimeout, clearTimeout, URL, JSON, Map, Set, Date, Promise, console });
   ctx.window = ctx; ctx.globalThis = ctx;
   const emits = [];

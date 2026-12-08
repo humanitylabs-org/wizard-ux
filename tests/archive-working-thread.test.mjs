@@ -1,6 +1,7 @@
 // wizard-ux issue 1997: inside a thread that is still working (its run going, or a helper finishing it) the owner can
-// Snooze or Archive it, not only Stop it. Archive never cancels the run and says the thread comes back when it's done;
-// an approval wait keeps its approval card as the only control. Runs the real thread actions
+// Snooze or Archive it, not only Stop it. Archive never cancels the run; the toast says plain Archived (issue 2063, on
+// for everyone: Archive always holds, never comes back on its own). An approval wait keeps its approval card as the
+// only control. Runs the real thread actions
 // (core/chats-threadacts.js), the real working predicates (core/chats-setup.js, core/chats-list-model.js) and the real
 // Archive tap (core/chats-rowacts.js) for main, host-profile, container and restricted rows.
 // Browser proof: qa/scripts/qa-archive-working-thread.cjs (phone 412 px and desktop).
@@ -56,13 +57,11 @@ test('approval waits, quiet watcher checks and archived threads keep their own c
   }
 });
 
-test('Archive on a working thread never stops it and says it comes back when it is done', async () => {
+test('Archive on a working thread never stops it and the toast says plain Archived', async () => {
   const T = threadacts();
   for (const kind of kinds) {
-    // The promise needs the Agent Service's bootstrap capability; an older service (no capability) gets plain Archived.
-    for (const [s, words, returns] of [[row(kind, { status: 'running', runId: 'r1' }), 'Archived · comes back when it’s done', true],
-      [row(kind, { status: 'running', runId: 'r1' }), 'Archived', false], [row(kind, { status: 'completed' }), 'Archived', true]]) {
-      const log = [], window = { WizCore: {}, WizConfig: { has: cap => cap === 'archive_returns_with_reply' && returns } };
+    for (const s of [row(kind, { status: 'running', runId: 'r1' }), row(kind, { status: 'completed' })]) {
+      const log = [], window = { WizCore: {} };
       vm.runInNewContext(read('core/chats-rowacts.js'), { window });
       const W = { w1: { id: 'w1', thread: s.id } };
       const LIVE = { archive: id => (log.push('archive:' + id), Promise.resolve(true)), stop: () => log.push('stop'), cancel: () => log.push('cancel') };
@@ -71,7 +70,7 @@ test('Archive on a working thread never stops it and says it comes back when it 
         openRowSheet() {}, LIVE, owner: w => w, paintListsNow() {}, rowOf: () => s, threadBack() {}, toast: (i, t) => log.push('toast:' + t), vib() {}, W, workingNow: T.workingNow });
       part.bindLate({ renderChats() {} });
       await part.threadAct('w1', s.id, 'done');
-      assert.deepEqual(log, ['leave', 'toast:' + words, 'archive:' + s.id], `${kind} ${s.status} capability ${returns}`);
+      assert.deepEqual(log, ['leave', 'toast:Archived', 'archive:' + s.id], `${kind} ${s.status}`);
     }
   }
 });

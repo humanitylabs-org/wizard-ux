@@ -399,9 +399,9 @@ window.WizCore.chatsParts.inboxrows = function ({ actMark, actNeeds, actUnread, 
   const ibcIc = k => `<svg class="ch-ibc-ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${IBC_SVG[k]}</svg>`;
   // A card's Open button: `attrs` the open path the row's own tap takes (a chat, a waiting task's thread, an alert).
   const ibcOpen = (attrs, title) => `<button type="button" class="ch-ibc-act" ${attrs} aria-label="Open ${esc(clip(String(title || ''), 80))}">${ibcIc('open')}<span>Open</span></button>`;
-  function ibcRow({ key, wrap, cls, open, tip, av, from, pin, meta, title, line, cur, lead, ti, act, card, desc }) {
+  function ibcRow({ key, wrap, cls, open, tip, av, from, pin, meta, title, line, cur, lead, ti, act, card, desc, sub = '' }) {
     const body = `${av}<span class="ch-ib-bd"><span class="ch-ib-l1"><span class="ch-ib-from">${pin ? IB_PIN_MARK : ''}${from}</span>${meta}</span>`
-      + `<span class="ch-ib-l2">${lead ? `<span class="ch-ib-lead">${lead}</span>` : ''}<b class="ch-ib-t">${title}</b></span>${line ? `<span class="ch-ibc-sum">${line}</span>` : ''}</span>`;
+      + `<span class="ch-ib-l2">${lead ? `<span class="ch-ib-lead">${lead}</span>` : ''}<b class="ch-ib-t">${title}</b></span>${sub || line ? `<span class="ch-ibc-sum">${sub}${sub && line ? ' · ' : ''}${line}</span>` : ''}</span>`;
     const cardCls = `ch-ib-wrap ch-ibc${wrap}${ti}${from === '' ? ' ch-ib-solo' : ''}`;
     // The folded deck's top card: words only (the deck is one button).
     if (ibCard === 'deck') return `<span class="${cardCls} ch-ibc-top"><span class="ch-ib-row${cls}">${body}</span></span>`;
@@ -474,14 +474,16 @@ window.WizCore.chatsParts.inboxrows = function ({ actMark, actNeeds, actUnread, 
     if (kind === 'rec') { if (a === 'archive') ibRecArchive(id); else toast('●', 'Kept in Inbox', 1600); }
   }
   // `lead`: what the title starts with on its line (a saved, unsent draft's "✎ Draft", issues 1445, 1604).
+  // `sub`: a short visible line under the title (the "Back: <agent> wrote" tag, issue 2063); shown on both the
+  // plain slim row and the card layout, unlike `line` which plain rows only use as the tooltip/aria-description.
   // `ti`: the tag's colour classes (tinted tag icons, issue 2324; '' for an untagged row).
   // `act` / `card`: the card's own buttons and its swipe target (catch-up cards, below; only drawn while ibCard is set).
-  function ibRow({ key, wrap = '', cls = '', open, tip, av, from, pin = 0, time, title, mark, line, cur = false, lead = '', ti = '', act = '', card = '' }) {
+  function ibRow({ key, wrap = '', cls = '', open, tip, av, from, pin = 0, time, title, mark, line, cur = false, lead = '', ti = '', act = '', card = '', sub = '' }) {
     const solo = from === '', desc = ibPlain(line), meta = `<span class="ch-ib-meta"><time>${time}</time>${mark}</span>`;
-    if (ibCard) return ibcRow({ key, wrap, cls, open, tip, av, from, pin, meta, title, line, cur, lead, ti, act, card, desc });
+    if (ibCard) return ibcRow({ key, wrap, cls, open, tip, av, from, pin, meta, title, line, cur, lead, ti, act, card, desc, sub });
     return `<div class="ch-row-wrap ch-ib-wrap ch-ib-slim${wrap}${ti}${solo ? ' ch-ib-solo' : ''}${ibTgOn() ? ' ch-ib-tg' : ''}${cur ? ' cur' : ''}" data-morph-key="${key}"><button type="button" data-part="thread-row" class="ch-row ch-ib-row${cls}" ${open}${cur ? ' aria-current="page"' : ''} title="${desc ? `${desc} · ` : ''}${tip}"${desc ? ` aria-description="${desc}"` : ''}>${av}`
       + `<span class="ch-ib-bd">${solo ? '' : `<span class="ch-ib-l1"><span class="ch-ib-from">${pin ? IB_PIN_MARK : ''}${from}</span>${meta}</span>`}`
-      + `<span class="ch-ib-l2">${solo && pin ? IB_PIN_MARK : ''}${lead ? `<span class="ch-ib-lead">${lead}</span>` : ''}<b class="ch-ib-t">${title}</b>${solo ? meta : ''}</span></span></button></div>`;
+      + `<span class="ch-ib-l2">${solo && pin ? IB_PIN_MARK : ''}${lead ? `<span class="ch-ib-lead">${lead}</span>` : ''}<b class="ch-ib-t">${title}</b>${solo ? meta : ''}</span>${sub ? `<span class="ch-ib-sub">${sub}</span>` : ''}</span></button></div>`;
   }
   // `sent`: the row as Sent draws it (wizard-ux issue 1880): the same row, with its Sent key
   // for the actions sheet's sends and the spinner while it runs.
@@ -506,9 +508,11 @@ window.WizCore.chatsParts.inboxrows = function ({ actMark, actNeeds, actUnread, 
       av: f.av, from: esc(f.from) + (tag?.word ? `<span class="ch-ib-st" data-tag-place="${esc(tag.word)}">${esc(tag.word)}</span>` : ''), pin, time: esc(ago(LIVE.cardAt(s))), title: (att ? `<span class="ch-at-rk" aria-label="Number ${att.rank}:">${att.rank}</span>` : '') + esc(s.title || 'New chat'), mark: ibMark(m),
       // A saved, unsent draft says "✎ Draft" ahead of the title (wizard-ux issues 1445, 1604), as every Chats row does.
       lead: typeof draftTag === 'function' ? draftTag(s) : '',
-      // Archive like TG style (wizard-ux issue 2063, switch wizard/archive-hold): a chat the agent brought back from the
-      // archive by writing in it says so until he opens it.
-      line: (LIVE.archiveBack?.(s) ? `<em class="ch-ib-back" data-archive-back>Back: ${esc(f.from || agentName(rowAgent(s) === (AGS()?.defaultId?.() || 'hermes') ? '' : rowAgent(s)) || 'Wizard')} wrote</em> ` : '') + esc(clip((att?.why) || ibLine(s), ibCard ? 280 : 160)),
+      // Archive like TG style (wizard-ux issue 2063, on for everyone): a chat the agent brought back from the
+      // archive by writing in it says so until he opens it. `sub`: a visible line (not only the tooltip), so it
+      // still shows on the plain slim row (wizard-ux issue 2225 made slim rows the only row, on for everyone).
+      sub: LIVE.archiveBack?.(s) ? `<em class="ch-ib-back" data-archive-back>Back: ${esc(f.from || agentName(rowAgent(s) === (AGS()?.defaultId?.() || 'hermes') ? '' : rowAgent(s)) || 'Wizard')} wrote</em>` : '',
+      line: esc(clip((att?.why) || ibLine(s), ibCard ? 280 : 160)),
       cur: !!chatVars.rowCur && chatVars.rowCur === s.id, ti: f.ti || '',
       act: ibCard ? ibcOpen(`data-chrunopen="${esc(s.id)}"`, s.title || 'New chat') : '', card: ibCard ? `data-ibc="thread" data-ibc-id="${esc(s.id)}"` : '' });
   }
