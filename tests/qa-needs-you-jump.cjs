@@ -24,6 +24,7 @@ const shape = s => ({ id: s.id, title: s.title, runtime: 'direct', status: s.sta
 const ROWS = [
   { id: 'qa-w1', title: 'Press notes', status: 'running', at: now - 20 * 6e4, preview: 'Drafting…' },
   { id: 'qa-y1', title: 'Launch checklist', at: now - 390e3, attention: { state: 'needs_you', ask: 'Pick a date' }, preview: 'Which date works?' },
+  { id: 'qa-o1', title: 'Mentor call', at: now - 390e3, attention: { state: 'needs_you', ask: 'Pick a date' }, preview: 'Which date works?' },
   { id: 'qa-g1', title: 'Weekend plans', at: now - 390e3, preview: 'Here is a plan.' },
   { id: 'qa-r1', title: 'Voice keys', at: now - 2 * 36e5 },
   { id: 'qa-r2', title: 'Store listing', at: now - 2 * 864e5 },
@@ -39,15 +40,19 @@ const ROUTED = {
 };
 for (const [id, label] of [['host', 'Host ops'], ['container', 'Box'], ['restricted', 'Locked']]) AGENTS.push({ id, label, harness: 'hermes', privacy: 'standard', status: 'running', appearance: { glyph: id[0], hue: 120 }, model: { provider: 'anthropic', model: 'claude-opus-4' } });
 const ALL = [...ROWS, ...Object.values(ROUTED).flat()];
-// mixed = amber + green (Mark done drops amber); green = unread replies only; amber = top and bottom pill
-const SCEN = { 'qa-y1': 'mixed', 'qa-g1': 'green', 'qa-c1': 'amber', 'qa-h1': 'mixed', 'qa-k1': 'green', 'qa-x1': 'mixed' };
+// mixed = amber + green (Mark done drops amber); green = unread replies only; amber = top and bottom pill;
+// own = issue 2617: the Needs you reply is the newest and taller than the screen (no pill for the reply being read)
+const SCEN = { 'qa-o1': 'own', 'qa-y1': 'mixed', 'qa-g1': 'green', 'qa-c1': 'amber', 'qa-h1': 'mixed', 'qa-k1': 'green', 'qa-x1': 'mixed' };
 const para = n => Array.from({ length: n }, (_, i) => `Paragraph ${i + 1}: the launch needs a date, a venue and a short list of people to invite before we can print anything.`).join('\n\n');
 const LONG = [];
 for (let i = 0; i < 8; i++) LONG.push({ role: 'user', content: 'Step ' + (i + 1) + '?', timestamp: now / 1000 - 9000 + i * 600 }, { role: 'assistant', content: para(4), timestamp: now / 1000 - 8990 + i * 600 });
 LONG.push({ role: 'user', content: 'What do you need from me?', timestamp: now / 1000 - 400 }, { role: 'assistant', content: 'Which date works?\n\n' + para(14), timestamp: now / 1000 - 390 });
+// Issue 2617: mixed and amber threads end with a long message of the owner's, so the whole Needs you reply (line and
+// bubble) can scroll above the header; only then does it count as above.
+const LONG_AFTER = [...LONG, { role: 'user', content: 'Thinking about it.\n\n' + para(14), timestamp: now / 1000 - 300 }];
 const repAt = i => iso((now / 1000 - 8990 + i * 600) * 1000); // reply i of LONG (0..7), then the asking one
 // Read through reply 5: replies 6 and 7 are green on open (the asking reply counts once, as amber).
-const SEEN = { initializedAt: 1, threads: Object.fromEntries([['qa-y1', ''], ['qa-g1', ''], ['qa-h1', 'agent/host/'], ['qa-k1', 'agent/container/'], ['qa-x1', 'agent/restricted/']].map(([id, k]) => [k + 'direct:' + id, { messageCount: 2, status: 'completed', updatedAt: repAt(5), assistantActivityAt: repAt(5), seenAt: now - 864e5 }]).concat(['direct:qa-r1', 'direct:qa-r2', 'agent/claude/direct:qa-c1'].map(id => [id, { messageCount: 2, status: 'completed', updatedAt: iso(now), assistantActivityAt: iso(now), seenAt: now }]))) };
+const SEEN = { initializedAt: 1, threads: Object.fromEntries([['qa-y1', ''], ['qa-o1', ''], ['qa-g1', ''], ['qa-h1', 'agent/host/'], ['qa-k1', 'agent/container/'], ['qa-x1', 'agent/restricted/']].map(([id, k]) => [k + 'direct:' + id, { messageCount: 2, status: 'completed', updatedAt: repAt(5), assistantActivityAt: repAt(5), seenAt: now - 864e5 }]).concat(['direct:qa-r1', 'direct:qa-r2', 'agent/claude/direct:qa-c1'].map(id => [id, { messageCount: 2, status: 'completed', updatedAt: iso(now), assistantActivityAt: iso(now), seenAt: now }]))) };
 const cases = (process.env.QA_CASES || 'phone,phone-doc,classic,ai-apps,ai-narrow').split(','), expectBroken = process.env.QA_EXPECT === 'broken';
 (async () => {
   const browser = await chromium.launch(), report = [];
@@ -87,7 +92,7 @@ const cases = (process.env.QA_CASES || 'phone,phone-doc,classic,ai-apps,ai-narro
           if (p === '/wizard/hermes/api/sessions') return r.fulfill({ json: { data: ROUTED[u.searchParams.get('agent')] || ROWS, has_more: false } });
           const m = /^\/wizard\/hermes\/api\/sessions\/([^/]+)(\/messages)?$/.exec(p);
           if (m) { const s = ALL.find(x => x.id === decodeURIComponent(m[1])); if (!s) return r.fulfill({ status: 404, json: {} });
-            return r.fulfill({ json: m[2] ? { messages: SCEN[s.id] ? LONG : [{ role: 'user', content: 'Ask for ' + s.title, timestamp: now / 1000 - 600 }, { role: 'assistant', content: s.preview, timestamp: now / 1000 - 590 }] } : { session: s } }); }
+            return r.fulfill({ json: m[2] ? { messages: SCEN[s.id] ? (['mixed', 'amber'].includes(SCEN[s.id]) ? LONG_AFTER : LONG) : [{ role: 'user', content: 'Ask for ' + s.title, timestamp: now / 1000 - 600 }, { role: 'assistant', content: s.preview, timestamp: now / 1000 - 590 }] } : { session: s } }); }
           return r.fulfill({ json: ownerRead(p) });
         });
         const page = await context.newPage(); page.on('pageerror', e => entry.errors.push(e.message));
@@ -129,7 +134,22 @@ const cases = (process.env.QA_CASES || 'phone,phone-doc,classic,ai-apps,ai-narro
           entry.steps.push({ name: what + ': ↓ pill vs ↓ Latest', got: r }); if (r.both) { assert.equal(r.overlap, false, `${stem}: ${what}: ↓ pill overlaps ↓ Latest`); assert.equal(r.latestHit, true, `${stem}: ${what}: a tap on ↓ Latest hits the pill`); }
           assert.deepEqual(r.actOver, [], `${stem}: ${what}: ↓ pill or ↓ Latest sits on the action row`); assert.deepEqual(r.actCut, [], `${stem}: ${what}: an action is cut off by the column edge`); assert.deepEqual(r.actMiss, [], `${stem}: ${what}: a tap on an action hits something else`); return r; };
         if (expectBroken) { await toBottom(); await nap(400); entry.ok = !!(await pills()).up; continue; }
-        if (SCEN[sid] === 'green') {
+        // Issue 2617: scroll into the middle of the Needs you reply (its line above the header, its bubble on screen).
+        const intoNeeds = () => page.evaluate(() => { const line = [...document.querySelectorAll('.ch-msgs [data-needs-line]')].find(n => n.getClientRects().length), msg = line.closest('.msg') || line.nextElementSibling;
+          const nb = line.closest('.ch-msgs'), own = nb.scrollHeight > nb.clientHeight + 1, sc = own ? nb : document.scrollingElement, head = line.closest('.ch-thread').querySelector('.ch-head').getBoundingClientRect();
+          const top = Math.max(head.bottom, own ? nb.getBoundingClientRect().top : 0); sc.scrollTop += line.getBoundingClientRect().top - top + 300;
+          const l = line.getBoundingClientRect(), m = msg.getBoundingClientRect(); return { lineAbove: l.bottom < top, msgOnScreen: m.top < top && m.bottom > top + 100 }; });
+        if (SCEN[sid] === 'own') {
+          // The reply being read is never counted; the unread replies before it still are, and a tap lands on them.
+          await step('opened on the line', { up: '↑ 2 New', down: '' });
+          const into = await intoNeeds(); entry.steps.push({ name: 'inside the Needs you reply', got: into });
+          assert.deepEqual(into, { lineAbove: true, msgOnScreen: true }, `${stem}: scrolled into the reply`);
+          await page.screenshot({ path: path.join(out, `${stem}-inside-reply.png`) });
+          await step('inside the Needs you reply', { up: '↑ 2 New', down: '' });
+          await toBottom(); await step('end of the reply', { up: '↑ 2 New', down: '' });
+          await tapUp(); await under(`.ch-msgs .msg.a[data-morph-key="a${Date.parse(repAt(7))}"]`, 'the tap lands on the nearer unread reply');
+          await step('after one tap', { up: '↑ 1 New', down: '' });
+        } else if (SCEN[sid] === 'green') {
           // Green only: lands on the newest reply (read), the two older unread replies above.
           await step('opened', { up: '↑ 2 New', down: '' });
           await tapUp(); await under(`.ch-msgs .msg.a[data-morph-key="a${Date.parse(repAt(7))}"]`, 'first tap lands on the nearer reply');
@@ -140,15 +160,16 @@ const cases = (process.env.QA_CASES || 'phone,phone-doc,classic,ai-apps,ai-narro
         } else if (SCEN[sid] === 'mixed') {
           // Amber + green: amber goes first; Mark done drops the amber count at once.
           await step('opened on the line', { up: '↑ 2 New', down: '' });
+          const into = await intoNeeds(); assert.equal(into.msgOnScreen, true, `${stem}: inside the reply`);
+          await step('inside the Needs you reply', { up: '↑ 2 New', down: '' }); // issue 2617
           await toBottom(); await step('scrolled to the end', { up: '↑ 1 Needs you 2 New', down: '' });
           await page.screenshot({ path: path.join(out, `${stem}-pill.png`) });
           await tapUp(); await under('.ch-msgs [data-needs-line]', 'the tap lands on the amber line');
           await step('amber first', { up: '↑ 2 New', down: '' });
           await toBottom(); await step('end again', { up: '↑ 1 Needs you 2 New', down: '' });
-          // Mark done in the thread's action row: the pill updates on the next frame.
-          const after = await page.evaluate(() => new Promise(res => { const b = [...document.querySelectorAll('.ch-tacts [data-chmarkdone]')].find(n => n.getClientRects().length); b.click();
-            requestAnimationFrame(() => { const p = [...document.querySelectorAll('[data-chjump="up"]')].find(n => !n.hidden && n.getClientRects().length); res(p ? [...p.children].map(c => c.textContent.trim()).join(' ') : ''); }); }));
-          entry.steps.push({ name: 'Mark done (next frame)', got: after }); assert.equal(after, '↑ 2 New', `${stem}: Mark done drops the amber count at once`);
+          // Amber stays until Mark done: after a tap and a scroll back it is counted again. (Mark done now finishes the thread
+          // and archives it, wizard-ux issue 2166: tests/qa-mark-done-archives.cjs.)
+          await toTop(); await step('top: the reply is below', { up: '', down: '↓ 1 Needs you 2 New' });
         } else {
           // Routed agent: amber only, plus the bottom pill when the line is below.
           await step('opened on the line', { up: '', down: '' });

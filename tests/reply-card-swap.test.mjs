@@ -102,7 +102,8 @@ test('setSummaryOpen swaps the card and the full reply', () => {
 
 test('the hidden card is not a Needs you target; CSS hides it and draws the end row; toggles repaint', () => {
   const done = read('web/core/chats-done.js');
-  assert.ok(done.includes("add(n.hidden && n.matches?.('.ch-rcard-swap') ? n.closest('.msg') || n : n, 'needs')") && done.includes("cardOrMsg(elOf(w.id)?.querySelector('.ch-msgs [data-needs-line]'))"));
+  // the pill counting a hidden card as its open reply runs for real in tests/needs-you-jump.test.mjs (issue 2617)
+  assert.ok(done.includes("cardOrMsg(elOf(w.id)?.querySelector('.ch-msgs [data-needs-line]'))"));
   const css = read('web/core/chats.css');
   assert.ok(css.includes('.msg.a .ch-rcard[hidden] { display: none; }') && css.includes('.msg.a .ch-rend {'));
   assert.ok(read('web/core/chats-events.js').includes("t.includes('wizard/reply-card-swap')"));
