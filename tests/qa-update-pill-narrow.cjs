@@ -106,7 +106,7 @@ const measure = (pg, id) => pg.evaluate(id => {
   }
   return { fit: el.dataset.fit || '', pill: Math.round(r.width), appName, nameCovered, label: umShown ? um.clientWidth : 0, full, shown, hidden: !umShown, title: [el.getAttribute('title'), el.getAttribute('aria-label'), go?.getAttribute('title'), go?.getAttribute('aria-label')].filter(Boolean).join(' | '),
     button: go?.textContent.trim() || null, buttonIn: !!g && g.left >= -0.5 && g.right <= vw + 0.5 && g.top >= -0.5 && g.width > 0,
-    hitOk: !!hit && (hit === go || go.contains(hit)), overlaps, offscreen, barScroll: bar.scrollWidth - bar.clientWidth, barH: Math.round(bar.getBoundingClientRect().height), pillH: Math.round(r.height) };
+    hitOk: !!hit && (hit === go || go.contains(hit)), hitWhat: hit ? (hit.id || String(hit.className)).slice(0, 60) : null, overlaps, offscreen, barScroll: bar.scrollWidth - bar.clientWidth, barH: Math.round(bar.getBoundingClientRect().height), pillH: Math.round(r.height) };
 }, id);
 
 function judge(m, what, { mayStepAside = false } = {}) {
@@ -136,8 +136,11 @@ const paint = async (pg, kind) => {
     const update = Object.assign(Object.create(Object.getPrototypeOf(u)), u, { reloadPlan: () => plan, busy: () => true, keepDrafts: () => new Promise(() => {}) });
     Object.defineProperty(window, 'WizAppServices', { configurable: true, value: Object.assign(Object.create(Object.getPrototypeOf(S)), S, { update }) });
   }, kind);
-  if (await pg.evaluate(() => window.WizWebUpdate.armed)) await pg.locator('#dvWeb [data-web="go"]').click();   // Cancel first
-  await pg.locator('#dvWeb [data-web="go"]').click();
+  // (a DOM click: with both pills in a very narrow window the ready web pill may have stepped aside)
+  const go = pg.locator('#dvWeb [data-web="go"]');
+  const tap = async () => { if (await go.isVisible()) await go.click(); else await go.evaluate(b => b.click()); };
+  if (await pg.evaluate(() => window.WizWebUpdate.armed)) await tap();   // Cancel first
+  await tap();
   // The arming toast says it for 2 s; let it go so it is not what the checks find over the button.
   if (kind === 'armed') { await pg.waitForFunction(() => window.WizWebUpdate.armed, null, { timeout: 3000 }); await pg.waitForTimeout(2300); }
   else await pg.waitForFunction(() => /Getting ready/.test(document.querySelector('#dvWeb [data-web="go"]')?.textContent || ''), null, { timeout: 1500 });
@@ -168,15 +171,17 @@ const reason = pg => pg.evaluate(() => {
         if (mode === 'both') await pg.waitForFunction(() => !!document.getElementById('dvWeb'), null, { timeout: 15000 });
         await pg.waitForTimeout(400);
         const ids = mode === 'web' ? ['dvWeb'] : mode === 'os' ? ['dvOsu'] : ['dvWeb', 'dvOsu'];
-        const states = mode === 'web' ? ['ready', 'armed', 'checking'] : ['ready'];
+        // (#dvWeb's waiting states alone and beside the WizardOS pill: a pending reload's Cancel must stay in reach)
+        const states = mode === 'os' ? ['ready'] : ['ready', 'armed', 'checking'];
         for (const s of states) {
-          if (s !== 'ready') { await paint(pg, s); await pg.waitForTimeout(100); }
+          if (s !== 'ready') { await paint(pg, s); await pg.waitForTimeout(400); }   // (the bar re-fits a frame after the button's words change)
           for (const id of ids) {
             const m = await measure(pg, id), what = `${view}${crowd ? ' crowded' : ''} ${skin} ${w}px ${mode} #${id} ${s}`;
             if (s !== 'ready') m.reason = await reason(pg);
             results.push({ what, ...m });
             if (!REPORT) try {
-              judge(m, what, { mayStepAside: mode === 'both' && id === 'dvWeb' && w < 420 });
+              // Both pills under 420 px: one steps aside, "Wizard update ready" unless Update waits on it (then the other).
+              judge(m, what, { mayStepAside: mode === 'both' && w < 420 && (id === 'dvWeb') === (s === 'ready') });
               if (s !== 'ready') {
                 assert.ok(m.reason && m.reason.inWindow, `${what}: the reason why it waits is inside the window ${JSON.stringify(m.reason)}`);
                 assert.ok(m.reason.lines <= 2, `${what}: the reason reads on one or two lines ${JSON.stringify(m.reason)}`);

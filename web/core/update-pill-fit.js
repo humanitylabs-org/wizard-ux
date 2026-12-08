@@ -79,10 +79,13 @@
     // Still no room (a window a few hundred px wide): every pill its button only, then in one word.
     if (over(bar, right)) for (const el of list) if (!tight.has(el) && mainButton(el) && el.querySelector('.dv-um')) { tight.add(el); mark(el, 'tight', 'card'); }
     if (over(bar, right)) for (const el of tight) { const go = mainButton(el); go.dataset.short = short(go.textContent.trim()); mark(el, 'short'); }
-    // Both pills in a window that narrow: the WizardOS one stays; "Wizard update ready" waits (the desktop loads a new
-    // interface by itself once nobody is using it, and the pill comes back as soon as there is room).
+    // Both pills in a window that narrow: one steps aside until there is room. Usually "Wizard update ready" (the desktop
+    // loads a new interface by itself once nobody is using it); but once Update was tapped and waits (Cancel, Getting
+    // ready…), a reload is pending and its Cancel must stay in reach, so the WizardOS pill steps aside instead.
     const web = list.find(el => el.id === 'dvWeb');
-    if (list.length > 1 && web && over(bar, right)) mark(web, 'away');
+    const waiting = !!web && (!!window.WizWebUpdate?.armed || !!web.querySelector('.wos-reload-detail'));
+    const aside = waiting ? list.find(el => el !== web) : web;
+    if (list.length > 1 && aside && over(bar, right)) mark(aside, 'away');
     // A bar still too full even for one button (a narrow Classic bar with its desks, voice and status buttons): the pill
     // leaves the bar's row and sits just under it, on the right, rather than over the bar's other buttons.
     // There it has the window's width, so it says it in full again.
