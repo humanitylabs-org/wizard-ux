@@ -11,7 +11,8 @@
 // 3. Home, Apps and the two app icons are pixel-identical to the switch off (same PNG bytes);
 // 4. selected and resting AI chats / Messages have the same ink box (a tap on Home, then on the bubble's place);
 // 5. tap targets (tiles), icon boxes, column centres, labels, bar height, orb and the safe area are unchanged;
-// 6. the AI chats badge still sits on the smaller bubble's top right, a two-digit count touches neither orb nor label.
+// 6. the AI chats badge still sits on the smaller bubble's top right, covering no more of it than before, and a
+//    two-digit count touches neither orb nor label.
 // With the switch off the bar is the one main draws (QA_WEB=<main's web dir> + QA_REF=<report> compares both).
 // Usage: QA_PLAYWRIGHT=<module> [QA_W=393] [QA_SKIN=nebula] [QA_COUNT=12] [QA_WEB=<web dir>] [QA_OUT=dir]
 //        node tests/qa-phone-bar-bubbles-small.cjs
@@ -192,6 +193,9 @@ async function run(browser, on, pin) {
         const co = off.geometry.tiles.find(t => t.sec === 'chats'), oi = io.chats;
         // the same overlap of the bubble's top right corner as before (within a px)
         report.badge = { off: { intoInkX: +(oi.l + oi.w - co.badge.l).toFixed(2), belowInkTop: +(co.badge.b - oi.t).toFixed(2) }, on: { intoInkX: +(ci.l + ci.w - c.badge.l).toFixed(2), belowInkTop: +(c.badge.b - ci.t).toFixed(2) } };
+        // it covers no more of the smaller bubble than it did of the bigger one (a share of the ink's width and height)
+        const share = (b, i) => ((i.l + i.w - b.l) / i.w) * ((b.b - i.t) / i.h);
+        assert.ok(share(c.badge, ci) <= share(co.badge, oi) + .03, `6. the badge covers no more of the bubble ${share(co.badge, oi)} -> ${share(c.badge, ci)}`);
       }
     }
     // 2. one optical family: each bubble's optical size (square root of its ink area) inside the range of Home, the Apps

@@ -151,8 +151,7 @@ test('the chats tile and Messages are the stroked Lucide message-circle and mess
 });
 
 /* Smaller chat bubbles (wizard-ux issue 2633, switch wizard/phone-bar-bubbles-small, off by default): its tweak.css
- * scales only the two bubbles' svgs about their own ink centre (AI chats 12px 12.8px, Messages 12px 12.3px) and moves the
- * AI chats badge in by (1 - scale) x 9.85 px, half the round bubble's ink. Here the real shapes are drawn and their ink
+ * scales only the two bubbles' svgs about their own ink centre (AI chats 12px 12.8px, Messages 12px 12.3px). Here the real shapes are drawn and their ink
  * measured on a 0.05 px grid, so a reshaped bubble that would drift off centre under the switch fails. The browser run,
  * switch off vs on at 320, 393 and 412 px in two skins, is tests/qa-phone-bar-bubbles-small.cjs. */
 test('smaller bubbles switch: the same markup, scaled about the bubbles\' own ink centres', () => {
