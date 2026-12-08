@@ -74,6 +74,11 @@ public class DeviceBridgeE2eTest {
         QuietPushScenario.run();
     }
 
+    /** wizard-ux#2609 (on for everyone): the first run's welcome, Wizard's own scanner, the address form and the Mac page. */
+    @Test public void firstRunWelcomeScannerAddressAndMacPage() throws Exception {
+        FirstRunScenario.run();
+    }
+
     @Test public void genericPackagesAndLegacyCompatibility() throws Exception {
         Context c = InstrumentationRegistry.getInstrumentation().getTargetContext();
         UiDevice device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation());
@@ -182,12 +187,14 @@ public class DeviceBridgeE2eTest {
     }
 
     /** CI emulators raise "Pixel Launcher isn't responding" over the app; tap Wait and keep looking. */
-    /** A fresh install opens on the first-run choices (#2604): "I have a Wizard" opens the scanner, Back lands on the form. */
+    /** A fresh install opens on the welcome (#2609): "I have a Wizard" opens the scanner, "Enter address instead" the form. */
     private static void pastFirstRunChoices(Context c, UiDevice device) throws Exception {
         androidx.test.uiautomator.UiObject2 have = waitPastSystemDialogs(device, By.text("I have a Wizard"), 30000);
         if (have == null) return;
         InstrumentationRegistry.getInstrumentation().getUiAutomation().grantRuntimePermission(c.getPackageName(), "android.permission.CAMERA");
-        have.click(); Thread.sleep(1800); device.pressBack();
+        have.click();
+        androidx.test.uiautomator.UiObject2 manual = waitPastSystemDialogs(device, By.text("Enter address instead"), 15000);
+        if (manual != null) manual.click();
     }
 
     private static androidx.test.uiautomator.UiObject2 waitPastSystemDialogs(UiDevice device, androidx.test.uiautomator.BySelector target, long ms) {

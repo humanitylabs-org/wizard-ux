@@ -35,10 +35,10 @@ test('Change Wizard uses shared settings and only invokes native navigation', ()
 });
 
 // static-rule: AndroidManifest.xml is declarative config: the attribute is the behaviour Android applies
-test('QR scanner follows the phone orientation (zxing CaptureActivity is landscape by default)', () => {
+test('QR scanner is Wizard\'s own ScanActivity: private and follows the phone orientation (wizard-ux#2609)', () => {
   const m = manifest();
-  const a = m.find(e => e.tag === 'activity' && e.attrs['android:name'] === 'com.journeyapps.barcodescanner.CaptureActivity');
-  assert.ok(a, 'CaptureActivity is declared');
-  assert.equal(a.attrs['android:screenOrientation'], 'fullSensor');
-  assert.equal(a.attrs['tools:replace'], 'screenOrientation');
+  const a = m.find(e => e.tag === 'activity' && e.attrs['android:name'] === '.ScanActivity');
+  assert.ok(a, 'ScanActivity is declared');
+  assert.equal(a.attrs['android:exported'], 'false');
+  assert.equal(a.attrs['android:screenOrientation'], undefined, 'no orientation lock: the camera turns with the phone');
 });

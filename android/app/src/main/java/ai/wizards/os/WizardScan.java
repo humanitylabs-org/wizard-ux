@@ -5,7 +5,7 @@ import org.json.JSONObject;
 
 /**
  * Add a Wizard › Scan QR code (wizard-ux#2599): the shell asks the app to scan (WizardOSNative.scanWizardQr), the app
- * opens the same zxing scanner Connect uses and hands the page only what Connect would accept: a Wizard address
+ * opens the same scanner Connect uses (ScanActivity) and hands the page only what Connect would accept: a Wizard address
  * checked with ServerOrigin.parse, "not-wizard" or "cancelled". The raw QR text never reaches the page.
  */
 public final class WizardScan {

@@ -136,7 +136,7 @@ def main():
         (out / 'fresh-launch.txt').write_text(launch())
         await_value(foreground, lambda v: APP + '/.ConnectActivity' in v)
         xml = capture('fresh-connect')
-        require('Connect to your Wizard' in xml, 'Fresh generic release did not show Connect')
+        require('Welcome to Wizard' in xml, 'Fresh generic release did not show the first-run welcome')
         no_crash('fresh-connect')
         receipt.update(ok=True, fresh_connect=True, fresh_no_crash=True)
     finally:

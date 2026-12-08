@@ -1,6 +1,6 @@
 # Android: connect to an owner's Wizard
 
-The generic `ai.wizards.os` APK has no server or photo-server default. First launch opens **Connect to your Wizard**. Open Setup on the owner's Mac/box, enable phone access, sign in to the same Tailscale account on the phone, then scan the Wizard QR or paste the HTTPS box address. Camera permission is requested by the QR scanner only; pasting needs no camera permission.
+The generic `ai.wizards.os` APK has no server or photo-server default. First launch opens the welcome (**Welcome to Wizard**: *I have a Wizard* / *I don't have one yet*). *I have a Wizard* opens Wizard's own scanner (`ScanActivity`); a scanned Wizard address connects at once, Back returns to the welcome, and *Enter address instead* opens the form (**Enter your Wizard's address**). *I don't have one yet* shows **Get Wizard on your Mac** (aiwizards.com/downloads, Copy, Send the link to myself). The code is on the Mac in Wizard › Settings › Phones & devices. Camera permission is requested by the scanner only; typing the address needs no camera permission. Change Wizard (already connected) opens the form directly; its Scan QR code and the shell's Add a Wizard › Scan QR code use the same `ScanActivity`.
 
 ## Pairing contract
 
