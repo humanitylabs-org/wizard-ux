@@ -194,7 +194,12 @@ public class DeviceBridgeE2eTest {
         InstrumentationRegistry.getInstrumentation().getUiAutomation().grantRuntimePermission(c.getPackageName(), "android.permission.CAMERA");
         have.click();
         androidx.test.uiautomator.UiObject2 manual = waitPastSystemDialogs(device, By.text("Enter address instead"), 15000);
-        if (manual != null) manual.click();
+        if (manual == null) return;
+        manual.click();
+        // The welcome fades out and the keyboard comes up: let the form settle before the caller types into it.
+        waitPastSystemDialogs(device, By.text("Enter your Wizard's address"), 15000);
+        device.wait(Until.gone(By.text("Welcome to Wizard")), 5000);
+        Thread.sleep(800);
     }
 
     private static androidx.test.uiautomator.UiObject2 waitPastSystemDialogs(UiDevice device, androidx.test.uiautomator.BySelector target, long ms) {
