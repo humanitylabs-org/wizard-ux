@@ -204,6 +204,8 @@ window.WizCore.chats = function createChats(H) {
     hosted.set(wid, entry);
     frame.inert = true; frame.style.visibility = 'hidden'; container.append(layer);
     openChat(wid, sid);
+    // the shell's orb follows: a take now goes to this thread, not the app (app-desks.js paintOrbApp, wizard-ux issue 2580)
+    try { document.dispatchEvent(new CustomEvent('wizard:hosted-thread', { detail: { wid, open: true } })); } catch (_) {}
     if (opts.draft) requestAnimationFrame(() => { if (hosted.get(wid) === entry) layer.querySelector('.ch-compose textarea')?.focus({preventScroll:true}); });
     return true;
   }

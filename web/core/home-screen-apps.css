@@ -86,6 +86,10 @@ html:root[data-app-session] #singleApp > .wapp-orb { position:absolute; right:16
 html:root[data-app-session] #singleApp > .wapp-orb > .wapp-orb-gl { position:absolute; inset:-18px; width:88px; height:88px; pointer-events:none; filter:var(--sk-orb); }
 html:root[data-app-session] #singleApp > .wapp-orb > .wapp-orb-pic { position:absolute; inset:4px; width:44px; height:44px; border-radius:50%; pointer-events:none; filter:var(--sk-orb); }
 html:root[data-app-session] #singleApp > .wapp-orb > [hidden] { display:none; }
+/* the app's own white icon in the orb's centre at rest (wizard-ux issue 2580); it gives way to the live orb */
+html:root[data-app-session] #singleApp > .wapp-orb > .wapp-orb-app { position:absolute; inset:0; display:grid; place-items:center; pointer-events:none; transition:opacity 160ms; }
+html:root[data-app-session] #singleApp > .wapp-orb > .wapp-orb-app > * { width:40%; height:40%; filter:drop-shadow(0 1px 2px color-mix(in srgb, black 55%, transparent)); }
+html:root[data-app-session] #singleApp > .wapp-orb:is(:not([data-state="idle"]), .dictation) > .wapp-orb-app { opacity:0; }
 /* At the end of a list whose last control it would cover, the orb steps aside until the list scrolls back. */
 html:root[data-app-session] #singleApp > .wapp-orb.aside { opacity:0; scale:.4; pointer-events:none; }
 html:root[data-app-session] #singleApp > .wapp-orb:is([data-state="listen"], [data-state="busy"]) > .wapp-orb-pic { animation:wappOrbSpin 5s linear infinite; }
