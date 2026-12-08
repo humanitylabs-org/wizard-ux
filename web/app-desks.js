@@ -84,9 +84,18 @@ window.WizCore.appParts.desks = function ({ $, appVars, CHATS, deskName, esc, HO
     const wrap = $('#orbWrap'); if (!wrap || !appVars.desks[appVars.idx]) return;
     let el = document.getElementById('orbApp');
     if (!el) { el = document.createElement('span'); el.id = 'orbApp'; el.className = 'orb-app'; el.hidden = true; el.setAttribute('aria-hidden', 'true'); wrap.appendChild(el); }
-    const app = orbTarget(), h = app ? deskSigil(appVars.idx) : '';
+    const app = orbTarget(), rest = app ? '' : orbRest(), h = app ? deskSigil(appVars.idx) : rest ? window.WizCore.phoneBar.orbShape(rest) : '';
     if (h !== orbAppHtml) { orbAppHtml = h; el.innerHTML = h; if (h) window.WizSigil.orb(el); }
     if (app) el.setAttribute('data-orb-app', app); else el.removeAttribute?.('data-orb-app');
+    if (rest) el.setAttribute('data-orb-rest', rest); else el.removeAttribute?.('data-orb-rest');
+  }
+  /* At rest on Home or in AI chats the orb is the mic (#2580). Switch wizard/orb-home-chats-icon (off by default,
+   * wizard-ux issue 2642): it wears the lit tile's own icon instead (Home's hat, AI chats' bubble: the bar's shape in
+   * white, core/phone-bar.js orbShape); a tap still talks to Wizard. 'home' / 'chats', or '' (the mic). */
+  function orbRest() {
+    if (!(document.documentElement?.dataset?.tweaks || '').split(/\s+/).includes('wizard/orb-home-chats-icon')) return '';
+    const S = window.WizCore?.phoneSections; if (!S?.on?.()) return '';
+    const here = S.current?.(); return here === 'home' || here === 'chats' ? here : '';
   }
   function renderDots() {
     window.WosBell?.paint?.();

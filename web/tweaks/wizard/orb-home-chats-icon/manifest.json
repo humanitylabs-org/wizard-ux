@@ -1,0 +1,19 @@
+{
+  "id": "wizard/orb-home-chats-icon",
+  "name": "Orb shows Home and AI chats icons",
+  "version": "1.0.0",
+  "author": "wizard",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "phone",
+  "shells": [
+    "phone"
+  ],
+  "issues": [
+    "humanitylabs-org/wizard-ux#2642"
+  ],
+  "filed_by": "Wizard team",
+  "description": "On the phone, at rest on Home or in AI chats, the orb's centre shows the lit tile's icon (Home's hat, AI chats' bubble) instead of the white mic, so the orb always mirrors the active bar item. A tap still talks to Wizard."
+}
