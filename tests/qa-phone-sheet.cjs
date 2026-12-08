@@ -13,7 +13,7 @@ const fs = require('node:fs'), path = require('node:path'), assert = require('no
 const repo = path.resolve(__dirname, '..'), prefix = '/wizard-os-home/', origin = 'https://phone-sheet.test';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'phone-sheet-evidence');
 const SKINS = (process.env.QA_SKINS || 'nebula,grove,tide,ember,signal,novairecito,sepia,obsidian,obsidian-light,landscapes,landscapes-light').split(',');
-const WIZARD = 'https://wizard-5.tail6adf1a.ts.net:8796';
+const WIZARD = 'https://wizard.example-tailnet.ts.net:8796'; // synthetic, like TailscaleGuideTest; never an owner's tailnet
 fs.mkdirSync(out, { recursive: true });
 const report = { web, cases: [] };
 const nap = ms => new Promise(r => setTimeout(r, ms));
