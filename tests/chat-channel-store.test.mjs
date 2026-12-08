@@ -325,6 +325,18 @@ test('folders on: a chat with several tags sits in its first one only, main and 
   assert.equal(s.spaceContains('voice', 't1'), true, 'off: every tag, as before')
 })
 
+test('folders: a chat moved while on keeps its other tags once the switch is off again, also before the move settles', async () => {
+  const s = await shell({ tags: true, folders: true, members: { 'hermes|t1': 'launch' }, rows: [row('t1', '', { channel: 'launch', tags: ['launch', 'voice', 'alerts'] })] })
+  s.box.tagged['hermes|t1'] = ['voice', 'alerts']
+  assert.equal(s.fileInSpace('voice', 't1', ''), true)
+  assert.deepEqual(s.spacesOf('t1').map(x => x.id), ['voice'], 'on: one folder')
+  s.env.document.documentElement.dataset.tweaks = 'wizard/chat-channels' // off while the move is still fresh
+  assert.deepEqual(s.spacesOf('t1').map(x => x.id).sort(), ['alerts', 'voice'], 'off at once: the old primary left, the other tags show')
+  s.env.LIVE.sessions[0] = { ...s.env.LIVE.sessions[0], channel: 'voice', tags: ['voice', 'alerts'] } // the box's fresh row
+  s.env.LIVE.ticks; await settle()
+  assert.deepEqual(s.spacesOf('t1').map(x => x.id).sort(), ['alerts', 'voice'], 'and after the fresh row')
+})
+
 test('folders on: choosing a folder moves the chat (one PUT membership, never PUT tags); No folder takes it out', async () => {
   const s = await shell({ tags: true, folders: true, members: { 'hermes|t1': 'launch' }, rows: [row('t1', '', { channel: 'launch', tags: ['launch'] })],
     agentRows: { host: [row('h1', 'host', { channel: 'host-ops', tags: ['host-ops'] })] } })

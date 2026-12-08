@@ -254,7 +254,9 @@ window.WizCore.chats = function createChats(H) {
       const k = storeAgent(rowAgent(s)) + '|' + s.id;
       if (st.tags && Array.isArray(s.tags)) where.set(k, fold ? one(s.tags[0]) : new Set(s.tags)); else if (typeof s.channel === 'string') where.set(k, one(s.channel));
     }
-    for (const [k, to] of S.moves?.() || []) where.set(k, one(to));
+    // A move (folders, wizard-ux issue 2585) is the store's: the new primary replaces the old one and, with Tags on,
+    // the chat's other tags stay (so turning folders off shows them again at once); to null drops them all.
+    for (const [k, to] of S.moves?.() || []) where.set(k, st.tags && !fold && to ? new Set([to, ...[...(where.get(k) || [])].slice(1)]) : one(to));
     if (st.tags && !fold) for (const [k, cid, on] of S.tagEdits?.() || []) { const set = where.get(k) || new Set(); if (on) set.add(cid); else set.delete(cid); where.set(k, set); }
     const threads = new Map(st.channels.map(c => [c.id, []]));
     for (const [k, set] of where) for (const cid of set) { const c = cid && byId.get(cid), i = k.indexOf('|'); if (c && k.slice(0, i) === c.agent) threads.get(cid).push(k.slice(i + 1)); }
