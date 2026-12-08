@@ -278,36 +278,37 @@ async function full(b) {
     r.badge = await p.evaluate(() => { const b = document.querySelector('.win.app-frame [data-wact="appchats"] .wapp-chats-badge'); return b && !b.hidden ? b.textContent : ''; });
     r.unread = await p.evaluate(id => window.WosAppChats.unread(id).map(s => s.id), CAL.id);
     await shot(p, `${skin}-2-calendar-badge`);
-    // 4. The right-edge swipe opens Calendar's chats over the app; the list has Calendar's chat only.
+    // 4. The right-edge swipe opens the AI chats list itself over Calendar; it holds Calendar's chat only.
     await drag(p, +(process.env.QA_WIDTH || 390) - 2, 420, -160, 4);
     await nap(700);
-    r.panel = await p.evaluate(() => { const el = document.querySelector('.wapp-chats-panel.open'); if (!el) return null; const cs = getComputedStyle(el), r = el.getBoundingClientRect();
-      return { title: el.querySelector('.wapp-chats-title')?.textContent, rows: [...el.querySelectorAll('[data-appchats-sid]')].map(b => b.dataset.appchatsSid), bg: cs.backgroundColor, x: Math.round(r.left), w: Math.round(r.width) }; });
-    assert.ok(r.panel, `${skin}: the right-edge swipe opens the panel`);
-    assert.equal(r.panel.title, 'Calendar chats');
-    assert.deepEqual(r.panel.rows, [calSid], `${skin}: Calendar's chats list only Calendar's chat`);
-    assert.ok(!/rgba\([^)]*, 0(\.\d+)?\)/.test(r.panel.bg) && r.panel.bg !== 'transparent', `${skin}: the panel is opaque (${r.panel.bg})`);
-    assert.equal(r.panel.x, 0, `${skin}: the panel covers the app`);
+    r.list = await p.evaluate(() => { const el = document.querySelector('.win.app-frame .hosted-thread.app-chats-list'); if (!el) return null; const cs = getComputedStyle(el), r = el.getBoundingClientRect();
+      return { rows: [...el.querySelectorAll('[data-chopen]')].map(b => b.dataset.chopen), bg: cs.backgroundColor, x: Math.round(r.left), w: Math.round(r.width) }; });
+    assert.ok(r.list, `${skin}: the right-edge swipe opens the AI chats list over the app`);
+    assert.deepEqual(r.list.rows, [calSid], `${skin}: Calendar's chats list only Calendar's chat`);
+    assert.ok(!/rgba\([^)]*, 0(\.\d+)?\)/.test(r.list.bg) && r.list.bg !== 'transparent', `${skin}: the list is opaque (${r.list.bg})`);
+    assert.equal(r.list.x, 0, `${skin}: the list covers the app`);
     await shot(p, `${skin}-3-calendar-panel`);
     // Swipe back closes it.
     await drag(p, 60, 500, 220, 6); await nap(600);
-    assert.equal(await p.evaluate(() => !!document.querySelector('.wapp-chats-panel')), false, `${skin}: a swipe back closes the panel`);
-    // The header button opens it too (straight to the reply when one is waiting); X closes; Back closes.
+    assert.equal(await p.evaluate(() => !!document.querySelector('.hosted-thread')), false, `${skin}: a swipe back closes the list`);
+    // The header button opens it too (straight to the reply when one is waiting, with the list under it); X closes; Back steps to the list, then closes.
     if (r.unread.length) {
       await p.locator('.win.app-frame [data-wact="appchats"]').first().tap(); await nap(1200);
       r.badgeTap = await p.evaluate(sid => ({ hosted: !!document.querySelector('.hosted-thread'), thread: Object.values(window.__wos?.windows?.() || {}).length, text: document.querySelector('.hosted-thread')?.innerText.slice(0, 200) || '' }), calSid);
       assert.ok(r.badgeTap.hosted, `${skin}: a tap on the badged button opens the reply over the app`);
       await shot(p, `${skin}-4-calendar-reply`);
       await p.evaluate(() => window.__wosNativeBack?.() ?? history.back()); await nap(800);
-      assert.equal(await p.evaluate(() => !!document.querySelector('.hosted-thread')), false, `${skin}: Back leaves the reply, back in Calendar`);
+      assert.ok(await p.evaluate(() => !!document.querySelector('.hosted-thread.app-chats-list')), `${skin}: Back from the reply lands on Calendar's list, not the app yet`);
+      await p.evaluate(() => window.__wosNativeBack?.() ?? history.back()); await nap(800);
+      assert.equal(await p.evaluate(() => !!document.querySelector('.hosted-thread')), false, `${skin}: Back again leaves the list, back in Calendar`);
     }
     await p.locator('.win.app-frame [data-wact="appchats"]').first().tap(); await nap(700);
-    assert.ok(await p.evaluate(() => !!document.querySelector('.wapp-chats-panel.open')), `${skin}: the header button opens the panel`);
-    await p.locator('.wapp-chats-panel [data-appchats="close"]').tap(); await nap(500);
-    assert.equal(await p.evaluate(() => !!document.querySelector('.wapp-chats-panel')), false, `${skin}: X closes the panel`);
+    assert.ok(await p.evaluate(() => !!document.querySelector('.hosted-thread.app-chats-list')), `${skin}: the header button opens the list`);
+    await p.locator('.win.app-frame [data-wact="appchats"]').first().tap(); await nap(500);
+    assert.equal(await p.evaluate(() => !!document.querySelector('.hosted-thread')), false, `${skin}: the button again closes it`);
     await p.locator('.win.app-frame [data-wact="appchats"]').first().tap(); await nap(600);
     await p.evaluate(() => window.__wosNativeBack?.()); await nap(600);
-    assert.equal(await p.evaluate(() => !!document.querySelector('.wapp-chats-panel')), false, `${skin}: Back closes the panel`);
+    assert.equal(await p.evaluate(() => !!document.querySelector('.hosted-thread')), false, `${skin}: Back closes the list`);
     // 2. A long press routes elsewhere: slide onto AI chats, let go, talk, tap to send. Not Calendar's.
     const routeTake = async (target, said, shotName) => {
       const orb = await rect(p, '#orbWrap'), ox = orb.x + orb.w / 2, oy = orb.y + orb.h / 2;
@@ -364,7 +365,7 @@ async function full(b) {
     assert.ok(r.notesList.includes(notesSid) && !r.calList.includes(notesSid), `${skin}: each app lists its own chats`);
     await p.locator('.win.app-frame:not(.leaving) [data-wact="appchats"]').last().tap(); await nap(700);
     await shot(p, `${skin}-6-notes-panel`);
-    await p.evaluate(() => window.WosAppChats.close()); await nap(400);
+    await p.locator('.win.app-frame:not(.leaving) [data-wact="appchats"]').last().tap(); await nap(400);
     // 3. AI chats' Inbox still lists every chat, Calendar's included.
     await p.evaluate(() => __wos.openApp(WizCore.apps('mobile').APP.wizard)); await nap(2000);
     r.aiChats = await p.evaluate(ids => ids.map(id => !!document.querySelector(`[data-chopen="${id}"]`)), [calSid, notesSid, aiSid]);
@@ -410,12 +411,12 @@ async function full(b) {
     await nap(1200);
     r.standaloneNoButton = (await standalone()).orb;
     assert.ok(r.standaloneNoButton.bottom <= 24 && r.standaloneNoButton.right <= 24, `${skin}: with nothing under it the orb rests bottom right ${JSON.stringify(r.standaloneNoButton)}`);
-    // A swipe in from the right edge near the bottom of the screen opens the app's chats.
+    // A swipe in from the right edge near the bottom of the screen opens the app's chats, as the AI chats list itself.
     await drag(q, s2.w - 5, s2.h - 30, -140, 0);
     await nap(600);
-    r.standaloneEdgeSwipe = await q.evaluate(() => !!document.querySelector('#singleApp > .wapp-chats-panel.open'));
+    r.standaloneEdgeSwipe = await q.evaluate(() => !!document.querySelector('#singleApp > .hosted-thread.app-chats-list'));
     assert.ok(r.standaloneEdgeSwipe, `${skin}: a swipe in from the right edge at the bottom opens the app's chats`);
-    await q.evaluate(() => window.WosAppChats?.close?.()); await nap(600);
+    await q.locator('#singleApp [data-wact="appchats"]').first().tap(); await nap(600);
     await q.locator('#singleApp > .wapp-orb').tap(); await nap(1800);
     r.standaloneState = await q.evaluate(() => document.querySelector('#singleApp > .wapp-orb')?.dataset.state);
     await q.locator('#singleApp > .wapp-orb').tap(); await waitFor(() => e2.created.length > 0, 12000); await nap(1500);
@@ -429,22 +430,22 @@ async function full(b) {
     assert.equal(await q.evaluate(() => !!document.querySelector('#singleApp .hosted-thread')), false, `${skin}: back closes the new chat`);
     await q.evaluate(() => window.WizLive?.refresh?.()); await nap(1500);
     r.standaloneBadge = await q.evaluate(() => { const b = document.querySelector('#singleApp [data-wact="appchats"] .wapp-chats-badge'); return b && !b.hidden ? b.textContent : ''; });
-    await q.evaluate(() => window.WosAppChats.close()); await nap(300);
     await q.locator('#singleApp [data-wact="appchats"]').first().tap(); await nap(1200);
-    // A reply not read yet: the button opens it straight away (as in a window); back, and the next tap opens the list.
+    // A reply not read yet: the button opens it straight away (as in a window), with the list under it; the thread's
+    // own back arrow leaves the thread but keeps the list over the app (wizard-ux issue 2584), so it shows at once.
     r.standaloneUnreadOpened = await q.evaluate(() => { const t = document.querySelector('#singleApp .hosted-thread'); return t ? (t.dataset.draftFor || 'thread') : ''; });
     assert.equal(r.standaloneBadge, '1', `${skin}: standalone, the chats button shows the reply waiting`);
     assert.match(r.standaloneUnreadOpened, new RegExp(e2.created[0].id), `${skin}: standalone, the button opens that reply straight away`);
-    if (r.standaloneUnreadOpened) { await q.touchscreen.tap(22, 27); await nap(900); await q.locator('#singleApp [data-wact="appchats"]').first().tap(); await nap(900); }
-    r.standaloneButton = await q.evaluate(() => { const el = document.querySelector('.wapp-chats-panel.open'); return el ? { title: el.querySelector('.wapp-chats-title')?.textContent, rows: [...el.querySelectorAll('[data-appchats-sid]')].map(b => b.dataset.appchatsSid) } : null; });
-    assert.equal(r.standaloneButton?.title, 'Calendar chats', `${skin}: standalone, the chats button opens Calendar's chats ${JSON.stringify(r.standaloneButton)}`);
+    if (r.standaloneUnreadOpened) { await q.touchscreen.tap(22, 27); await nap(900); }
+    r.standaloneButton = await q.evaluate(() => { const el = document.querySelector('#singleApp .hosted-thread.app-chats-list'); return el ? { rows: [...el.querySelectorAll('[data-chopen]')].map(b => b.dataset.chopen) } : null; });
+    assert.ok(r.standaloneButton, `${skin}: standalone, Back from the reply leaves Calendar's list over the app ${JSON.stringify(r.standaloneButton)}`);
     assert.ok(r.standaloneButton.rows.includes(e2.created[0].id), `${skin}: standalone, the list has the chat just made ${JSON.stringify(r)}`);
     await shot(q, `${skin}-10-standalone-chats`);
-    await q.evaluate(() => window.WosAppChats.close()); await nap(500);
+    await q.locator('#singleApp [data-wact="appchats"]').first().tap(); await nap(500);
     await drag(q, +(process.env.QA_WIDTH || 390) - 2, 420, -160, 4); await nap(800);
-    r.standaloneSwipe = await q.evaluate(() => document.querySelector('.wapp-chats-panel.open .wapp-chats-title')?.textContent || '');
-    assert.equal(r.standaloneSwipe, 'Calendar chats', `${skin}: standalone, the right-edge swipe opens Calendar's chats`);
-    await q.evaluate(() => window.WosAppChats.close()); await nap(300);
+    r.standaloneSwipe = await q.evaluate(() => !!document.querySelector('#singleApp .hosted-thread.app-chats-list'));
+    assert.ok(r.standaloneSwipe, `${skin}: standalone, the right-edge swipe opens Calendar's chats`);
+    await q.locator('#singleApp [data-wact="appchats"]').first().tap(); await nap(300);
     assert.deepEqual(errs, [], `${skin}: standalone, no page errors`);
     await ctx2.close();
     await searchBar(b, skin, extra, r, true);
