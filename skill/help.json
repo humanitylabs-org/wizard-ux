@@ -459,7 +459,7 @@
       "where": "Settings › Try new features › Tags only once you add one"
     },
     "wizard/swipe-away": {
-      "help": "Undo, toasts, banners.",
+      "help": "Undo and toasts.",
       "where": "Settings › Try new features › Swipe pop-ups away"
     },
     "wizard/ai-chats": {
