@@ -192,8 +192,8 @@ window.WizCore.chatsParts.done = function ({ attOf, ch, CH, CHAN_PREFS_KEY, chan
   function jumpMarks(wid, nb, band) {
     const c = ch(wid), w = W[wid], out = { up: [], down: [] }, now = Date.now(); c.jumpSeen = c.jumpSeen || new Set();
     const skip = c.jumpTo && now < c.jumpTo.until ? c.jumpTo.n : null, live = !jumpFeed(nb) && threadOnScreen(nb);
-    const add = (n, kind, key) => {
-      const r = n.getBoundingClientRect(); if (!r.height) return;
+    const add = (n, kind, key, r = n.getBoundingClientRect()) => {
+      if (!r.height) return;
       if (n === skip) { if (r.bottom > band.top + 1 && r.top < band.bottom - 1) c.jumpTo = null; else return; } // reached: counts normally again
       if (r.bottom <= band.top + 1) out.up.push({ n, kind, y: r.top });
       else if (r.top >= band.bottom - 1) out.down.push({ n, kind, y: r.top });
@@ -202,7 +202,16 @@ window.WizCore.chatsParts.done = function ({ attOf, ch, CH, CHAN_PREFS_KEY, chan
     // A feed counts posts, never messages: each marked post once (amber over green), on screen = not counted.
     if (jumpFeed(nb)) { nb.querySelectorAll('.ch-post[data-chmark]').forEach(n => add(n, n.dataset.chmark === 'needs' ? 'needs' : 'new')); return out; }
     // a hidden reply card (wizard/reply-card-swap, telegram issue 80) counts as its open reply
-    nb.querySelectorAll('[data-needs-line]').forEach(n => add(n.hidden && n.matches?.('.ch-rcard-swap') ? n.closest('.msg') || n : n, 'needs'));
+    // Issue 2617: an amber marker is its whole message (the line and the reply under it, or the reply holding its card),
+    // so it counts as above or below only once all of it is; while any part is on screen it is being read.
+    nb.querySelectorAll('[data-needs-line]').forEach(n => {
+      const at = n.hidden && n.matches?.('.ch-rcard-swap') ? n.closest('.msg') || n : n;
+      const msg = at.closest?.('.msg') || (at.nextElementSibling?.matches?.('.msg') ? at.nextElementSibling : null);
+      const a = at.getBoundingClientRect(), b = msg && msg !== at ? msg.getBoundingClientRect() : null;
+      if (!a.height) return; // a line not drawn is not counted (as before)
+      const top = b?.height ? Math.min(a.top, b.top) : a.top, bottom = b?.height ? Math.max(a.bottom, b.bottom) : a.bottom;
+      add(at, 'needs', undefined, { top, bottom, height: bottom - top });
+    });
     if (w && c.jumpFor === w.thread && !Number.isNaN(c.jumpSince ?? NaN)) {
       nb.querySelectorAll('.msg.a[data-morph-key^="a"]').forEach(n => {
         const key = n.dataset.morphKey, at = +key.slice(1);

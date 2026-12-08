@@ -1373,6 +1373,12 @@
         }
       ],
       "note": "The Mac's own setup page on the Wizard's private address (try-wizard#342), read once when the Welcome boots to hand a phone paired mid Mac setup to that one setup. The shared catalogue answers 404 (a Wizard with no Mac setup), so the Welcome runs as before. tests/welcome-mac-setup.test.mjs covers the Mac setup answers against a fake box."
+    },
+    "/wizard/mac-setup/phone": {
+      "status": "not-exercised",
+      "source": "web/core/phone-banner.js",
+      "kind": "read+write",
+      "note": "The Mac setup page's Phone Setup, asked only when the Agent Service can't start Phone Setup on this box (a fresh Mac before its Tailscale sign-in). The proof flows' Service answers, so this is never reached; tests/phone-banner.test.mjs covers it against a fake box."
     }
   }
 }
