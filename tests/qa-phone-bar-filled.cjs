@@ -2,7 +2,8 @@
 // Filled phone bar (wizard-ux issue 2484, on for everyone since 6 Dec 2026), in a real browser on a disposable
 // synthetic box (every write is refused or answered by the fixture). A phone (393 x 852 by default) with 14 chats, 3
 // waiting on the main agent, Messenger installed (the third slot's default), the AI chats list in front. Measured:
-// 1. the bar is 76 px tall, the safe area added below it (QA_IOS=1: an iPhone in James's skins, 88 px);
+// 1. the bar is a 60 px row plus max(10 px, the safe area) below it (70 px with no inset, 60 + 34 with a 34 px one;
+//    QA_IOS=1: an iPhone in James's skins, the same), labels at most 6 px above the safe area / 16 px above the edge;
 // 2. the four icons are filled (no outline), one colour: resting #8F8CA3, the selected one #C4B5FD, the only lit one;
 // 3. the labels read Home, AI chats, Messages, Apps, none cut; the selected one is the only white label;
 // 4. the badge sits at the AI chats bubble's top right, a two-digit count touches neither the orb nor the label, 0 hides it;
@@ -18,7 +19,8 @@ const fs = require('node:fs'), path = require('node:path');
 const repo = path.resolve(__dirname, '..'), origin = 'https://phone-bar-filled-2484.test', prefix = '/wizard-os-home/';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'phone-bar-filled-evidence');
 const SKIN = process.env.QA_SKIN || 'nebula', PIN = process.env.QA_PIN === '1', SAFE = +(process.env.QA_SAFE || 0);
-const IOS = process.env.QA_IOS === '1', BAR = IOS ? 88 : 76;
+// wizard-ux#2634: the bar is its 60 px row plus max(10 px, the safe area) below it, iPhone or not (no dead band)
+const IOS = process.env.QA_IOS === '1', ROW = 60, BAR = ROW + Math.max(10, SAFE) - SAFE;
 const W = +(process.env.QA_W || 393), H = +(process.env.QA_H || 852), COUNT = +(process.env.QA_COUNT ?? 3);
 fs.mkdirSync(out, { recursive: true });
 const nap = ms => new Promise(r => setTimeout(r, ms));
@@ -115,9 +117,11 @@ const sessions = Array.from({ length: 14 }, (_, i) => ({ id: 'qa-s' + i, title: 
     const orbMark = () => page.evaluate(() => { const a = document.querySelector('#orbApp'); if (!a) return null; const cs = getComputedStyle(a, '::after'), r = a.getBoundingClientRect(); return { shown: getComputedStyle(a).display !== 'none' && r.width > 0, after: cs.content, mask: /svg/.test(cs.maskImage || cs.webkitMaskImage || ''), bg: cs.backgroundColor, kids: [...a.children].filter(k => getComputedStyle(k).display !== 'none').length }; });
     const NAMES = ['Home', 'AI Chats', PIN ? 'Calendar' : 'Messages', 'Apps'];
     const near = (a, b, d = .6) => Math.abs(a - b) <= d;
+    // the bar's icon colours are written as color(srgb r g b); read either form as rgb(R, G, B)
+    const rgb = c => { const m = /^color\(srgb ([\d.]+) ([\d.]+) ([\d.]+)\)$/.exec(c); return m ? `rgb(${m.slice(1).map(v => Math.round(v * 255)).join(', ')})` : c; };
     const checkOn = (b, where, here) => {
       const top = b.dock.t;
-      // 1. 76/88 px over the safe area, which sits below it
+      // 1. the row over max(10 px, the safe area); the band under the labels is the safe area plus a small clearance (wizard-ux#2634)
       assert.ok(near(b.dock.h, BAR + b.safe, .2), `${where} 1. the bar is ${BAR} px + the safe area ${b.dock.h} (safe ${b.safe})`);
       assert.ok(near(b.dock.b, b.vh, .2), `${where} 1. the bar ends at the screen's bottom`);
       // 3. labels
@@ -127,10 +131,12 @@ const sessions = Array.from({ length: 14 }, (_, i) => ({ id: 'qa-s' + i, title: 
         assert.ok(t.name.l >= t.tile.l - .5 && t.name.r <= t.tile.r + .5, `${where} 3. ${t.label} inside its tile ` + JSON.stringify(t.name));
         assert.ok(t.name.b <= top + BAR + .5, `${where} 1. ${t.label} inside the ${BAR} px, above the safe area`);
         assert.ok(near(t.base, top + 51.2, .6), `${where} 1. ${t.label} baseline 51.2 px under the bar's top ` + (t.base - top));
+        const band = b.dock.b - b.safe - t.name.b;
+        assert.ok(band >= 4 && band <= (b.safe >= 10 ? 6 : 16), `${where} 1. ${t.label}: ${band.toFixed(1)} px between the label and the safe area (no dead band)`);
         if (PIN && t.sec === 'slot') { assert.ok(t.sigil || !t.ink, `${where} 6. the pinned app keeps its own icon`); continue; }
         // 2. filled, one colour
         assert.ok(t.shapes.length && t.shapes.every(x => x.stroke === 'none' && /url\(/.test(x.fill)), `${where} 2. ${t.label} filled, no outline ` + JSON.stringify(t.shapes));
-        assert.equal(t.colour, t.on ? 'rgb(196, 181, 253)' : 'rgb(143, 140, 163)', `${where} 2. ${t.label} colour`);
+        assert.equal(rgb(t.colour), t.on ? 'rgb(196, 181, 253)' : 'rgb(143, 140, 163)', `${where} 2. ${t.label} colour`);
         assert.equal(t.iconOpacity, '1', `${where} 2. ${t.label} at full strength`);
       }
       // 2. the ink sizes and tops (the hat, the two bubbles, the grid)
