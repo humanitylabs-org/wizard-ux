@@ -55,7 +55,9 @@ window.WizCore.chatsParts.rowacts = function ({ ACT, actRestore, actUndo, attOf,
     // Mark done's archive (issue 2166): its Undo also takes the done mark back (a 4th argument { undo }), so Needs you
     // returns. Read from arguments: tests pin this function's three-parameter head.
     const doneUndo = typeof opt.undo === 'function' ? opt.undo : null;
-    if (!(a === 'done' && typeof actUndo === 'function' && actUndo(msg[1], () => { try { doneUndo?.(); } catch (_) {} return actRestore(sid, archiving); })))
+    // The Undo takes the row's own slot in the list while that row is on screen (wizard-ux issue 2595, core/chats-undo.js).
+    const rowSel = `[data-chopen="${globalThis.CSS?.escape ? CSS.escape(sid) : sid}"]`;
+    if (!(a === 'done' && typeof actUndo === 'function' && actUndo(msg[1], () => { try { doneUndo?.(); } catch (_) {} return actRestore(sid, archiving); }, { sel: rowSel, title: s.title || '', wid })))
       toast(msg[0], msg[1], 1600);
     // Same frame as the tap (James, 7 Nov 2026, reported again): LIVE patches its list synchronously and only then awaits
     // the write, so start it, paint every list now (open sheet / swipe / long-press holds must not defer it), reconcile after.
@@ -108,12 +110,14 @@ window.WizCore.chatsParts.rowacts = function ({ ACT, actRestore, actUndo, attOf,
     ids = ids && ids.length ? ids : [nid];
     // The Notifications app has read / archived, not a separate done or flag state.
     // Archive marks the alert read and takes it out of Ready; Snooze marks it read and keeps it (the snoozed tail).
+    // Where its Undo goes (wizard-ux issue 2595): the alert row's slot, read before the row leaves the list.
+    const place = a === 'done' ? window.WizCore?.chatsUndo?.place?.(`[data-chnotif="${globalThis.CSS?.escape ? CSS.escape(nid) : nid}"]`) : null;
     const write = window.WosBell.mark(ids, a === 'unread' ? { read: false } : a === 'snooze' ? { read: true } : { read: true, archived: true });
     paintListsNow(); // mark() patches its items synchronously; the list follows on this frame, not on the 60 ms watcher
     const ok = await write;
     const many = ids.length > 1 ? `${ids.length} ` : '';
     // Archive offers Undo with Channels on (issue 1336): the alerts come back unarchived, still read.
-    if (ok && a === 'done' && typeof actUndo === 'function' && actUndo(many ? `${ids.length} done` : 'Done', () => { void window.WosBell.mark(ids, { archived: false }); paintListsNow(); })) return;
+    if (ok && a === 'done' && typeof actUndo === 'function' && actUndo(many ? `${ids.length} done` : 'Done', () => { void window.WosBell.mark(ids, { archived: false }); paintListsNow(); }, { place, title: many ? '' : it.title || '' })) return;
     toast(ok ? '✓' : '!', ok ? (a === 'unread' ? `${many}Marked unread` : a === 'snooze' ? `${many}Snoozed` : many ? `${ids.length} done` : 'Done') : 'Couldn’t save · restored', ok ? 1600 : 3200);
   }
   return { NOTE_ACT, noteRowAct, ROW_MENU, rowMenu, threadAct, bindLate: v => { if ('renderChats' in v) renderChats = v.renderChats; } };
