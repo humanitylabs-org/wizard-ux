@@ -116,7 +116,7 @@ Back: `WizEscapeBack`,`WosBack`; `WizChatsHost.registerBack`/back.push share rec
 | Motion | `WizardMotion` (`web/motion/wizard-motion.js`) |
 | Tour/help, responsive Done, skip/exit; desktop `WosTour.desk` | `WosTour` (`tour.js`) |
 | Install prompt; `hold(on, owner?)` during tours/overlays | `WizardPwaInstall` (`web/pwa-install.js`) |
-| First run (Welcome, Setup), tour | `WosWelcome` (`welcome.js`, +reconnect); `WosSetupLaunch`; checklist `setup/setup.js`+get-set-up; phone: `WizPhoneConnect` (`phone-connect.js`+brief), `WizPhoneBanner` (`phone-banner.js`: Service Phone Setup, or the Mac setup page via the window door before Tailscale) |
+| First run (Welcome, Setup), tour | `WosWelcome` (`welcome.js`, +reconnect); `WosSetupLaunch`; checklist `setup/setup.js`+get-set-up; phone: `WizPhoneConnect` (`phone-connect.js`+brief), `WizPhoneBanner` (`phone-banner.js`, Mac setup fallback) |
 
 ## App voice/audio
 
