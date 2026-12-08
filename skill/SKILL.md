@@ -194,6 +194,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Dock position and pinned chats**: Dock edge, pinned chats. Where: Settings › Appearance › Dock position.
 - **Full collapsed Apps sidebar**: Wide.
 - **Hide the bottom bar in an open chat**: Chat fills the phone.
+- **Hold cards within thumb reach**: Main rows at the bottom.
 - **Inbox as catch-up cards**: Cards, summaries open.
 - **Inbox: the 3 things that matter now**: Hourly ping, urgent only between.
 - **Links wait for a tap**: Desktop: links wait on a card.
@@ -201,7 +202,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Message menu on long-press**: Hold a message: Copy, Share, Reply.
 - **Messenger on every new Wizard**: New Wizards get Messenger.
 - **No agent name on chats when you have one agent**: One agent: no name.
-- **Notifications like a Mac**: macOS cards top right; iOS banners on phones.
+- **Notifications like a Mac**: macOS cards top right; iOS banners.
 - **Now playing**: Playing app's icon: bars; tap pauses.
 - **Old AI in Welcome**: Importer step: Welcome, Mac setup.
 - **One app frame**: Every app's header.
@@ -227,7 +228,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Zoom in on pictures**: Zoom buttons.
 
 Switches that are ordinary settings or views, not tester switches:
-- **Notifications in Chats**: Chats is the inbox: alerts and app feeds are yellow threads by app (Open, Done, Snooze, Resolve this); done ones in Archive. Where: Settings › Chats & app screens › Notifications › Notifications in Chats (on for everyone).
+- **Notifications in Chats**: Alerts, app feeds: yellow threads by app (Open, Done, Snooze, Resolve this), done in Archive. Where: Settings › Chats & app screens › Notifications › Notifications in Chats (on for everyone).
 - **Different shell view - AI apps**: Chats left, chat centre, apps right. Where: desktop: Settings › Appearance › Shell view › AI apps (Desks is the other choice). (desktop only).
 - **Open the holding app**: Update banner opens it. Where: Settings › Try new features › Open the holding app.
 

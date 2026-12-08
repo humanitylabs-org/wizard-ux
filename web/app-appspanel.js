@@ -331,7 +331,9 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
     apEl.dataset.target = target;
     apBar()?.menu?.(target, true);
     apStoreLoad(false); // All apps' Available list, read ahead
-    apQ.value = ''; apEl.hidden = false; apScrim.hidden = false; apPaint(); apBody.scrollTop = 0;
+    // Hold cards within thumb reach (wizard-ux issue 2630, switch wizard/hold-cards-thumb, off): the phone's card opens
+    // on its end, Recent, right above the slot the thumb is on, also when Pinned and Recent are taller than the card.
+    apQ.value = ''; apEl.hidden = false; apScrim.hidden = false; apPaint(); apBody.scrollTop = window.WizCore.phoneBar?.thumb?.() ? apBody.scrollHeight : 0;
     device.classList.add('ap-panel-up'); apPoint();
     requestAnimationFrame(() => { apEl.classList.add('open'); apScrim.classList.add('open'); });
     vib(6); return true;
