@@ -184,7 +184,7 @@ window.WizCore.chats = function createChats(H) {
   // Apps admitted to open the standard thread over their window: every installed Wizard app (WizLauncher.hasHostedThread,
   // the same policy app-services.js checks; wizard-ux issue 1838).
   // Wisdom (James, 22 Oct 2026): Ask AI is the real Chats thread, never an app-built chat.
-  // App chats list (wizard-ux issue 2584, switch wizard/app-chats-list): opts.appList opens this same list over the app,
+  // App chats list (wizard-ux issue 2584): opts.appList opens this same list over the app,
   // filtered to that app's chats (core/app-chats.js tags them); sid null = the list, else that thread with the list under it.
   function openHosted(wid, frame, sid, opts = {}) {
     const w = W[wid];

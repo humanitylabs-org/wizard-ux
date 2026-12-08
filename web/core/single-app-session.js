@@ -50,7 +50,7 @@
    * clear of a control that stays put on the screen under its spot, and steps aside at the end of a list whose last
    * control it would cover. */
   let appOrb = null, orbHost = false, orbGL = null, recBar = null, recTick = 0;
-  // The app's chats list (wizard-ux issue 2584, switch wizard/app-chats-list) repaints on live changes as Chats' own list
+  // The app's chats list (wizard-ux issue 2584) repaints on live changes as Chats' own list
   // does here (chatsMount): this page has no shell loop that repaints a list over the app.
   let appListOn = false;
   // Its views (Inbox, Sent, Archived, tags) switch as Chats' own do on this page (chatsMode below): the same switcher.
@@ -231,7 +231,7 @@
     const AC = window.WosAppChats;
     if (AC && !orbHost) { orbHost = true; AC.attach({ wins: () => { const f = orbFacts(); return f ? [f] : []; }, front: () => (chats?.isHosted(wid) ? null : orbFacts()),
       openThread: (_, sid, opts) => orbCtx().openThread(sid, opts), newChat: (_, opts) => orbCtx().newChat(opts), appOfWin: w => (w === wid && !chatsMode ? app?.id || id : ''),
-      // App chats list (wizard-ux issue 2584, switch wizard/app-chats-list): the AI chats list over the app, only its chats.
+      // App chats list (wizard-ux issue 2584): the AI chats list over the app, only its chats.
       openList: (_, appId, sid) => { if (!frame?.isConnected || chats?.openHosted(wid, frame, sid, { appList: appId }) !== true) return false; appListLive(); return true; },
       listOpen: () => !!chats?.isHosted(wid) && !!chats.ch(wid).appList,
       closeList: () => !!chats?.closeHosted(wid) }); }
@@ -505,7 +505,6 @@
     if (window.WizLinks?.backMenu?.()) return 'link-menu';
     if (links?.back()) return 'link';
     if (replyVoice?.back()) return 'recording';
-    if (window.WosAppChats?.isOpen?.()) { window.WosAppChats.close(); return 'app-chats'; } // the app's chats panel (issue 2273)
     if (chats?.isHosted(wid) && !threadWindow.thread && chats.ch?.(wid)?.appList) { // an app's chats list (issue 2584): as Chats' list
       if (window.WizCore.chatsSwitcher?.isOpen?.()) { window.WizCore.chatsSwitcher.close(); return 'switcher'; }
       if (chats.closeOverlay?.()) return 'chat-overlay';
