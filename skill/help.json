@@ -506,6 +506,10 @@
       "help": "Search field on this page.",
       "where": "Settings › Try new features › Search Try new features"
     },
+    "wizard/app-list-short-names": {
+      "help": "Apps' own short names.",
+      "where": "Settings › Try new features › Short app names in app lists"
+    },
     "wizard/reply-card-buttons": {
       "help": "Quick replies under a folded reply.",
       "where": "Settings › Try new features › Reply buttons on the folded reply"
@@ -802,7 +806,7 @@
     "Add an app: search the App Store too": "on for all: on the AI apps desktop, typing in Add an app (the Apps column's +, or ⌥A) also lists App Store apps you lack, each with Get.",
     "Result reader": "on for all: a private model files how each finished background task ended in the inbox.",
     "Install sheet recommends private AI": "on for all: installing a personal-data app with no private agent shows Private AI recommended (Set up private AI, Use Claude for now, Why it matters).",
-    "Agent access under the browser boundary": "on for all: with the browser boundary on, Connected accounts' Agent access screen shows which agents may use each account app, and a tap there changes it.",
+    "Agent access under the browser boundary": "on for all: Connected accounts' Agent access shows and changes which agents use each account app.",
     "Channels in Chats": "on for all: Chats has Inbox (what needs you), Tags (your channels) and Sent. Open a tag to see its chats as posts with a reply line.",
     "Why a reply failed": "on for all: Chats › Errors and the thread name why a reply failed, with Choose another model first when Retry can't work.",
     "Thread tracker": "retired: Needs you now shows in the thread itself, on the reply that needs the owner (with Mark done), and in Inbox; Reply works on any message.",

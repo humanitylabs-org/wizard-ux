@@ -45,8 +45,9 @@ export function realApps(list, kinds) {
   if (kinds && Array.isArray(kinds.apps)) { const ok = new Set(kinds.apps.filter(a => a && a.id && !a.system).map(a => a.id)); return (list || []).filter(a => ok.has(a.id)); }
   return (list || []).filter(a => a && !a.agent && !a.connector && !a.dev && !a.system);
 }
-/** The sheet's one search field: a case-insensitive match on the name (and a Store app's summary). */
-export const matches = (a, q) => { const n = String(q || '').trim().toLowerCase(); return !n || String(a.name || '').toLowerCase().includes(n) || String(a.summary || '').toLowerCase().includes(n); };
+/** The sheet's one search field: a case-insensitive match on the name, the full name when the list shows a short one
+ * (ux#2621), and a Store app's summary. */
+export const matches = (a, q) => { const n = String(q || '').trim().toLowerCase(); return !n || [a.name, a.fullName, a.summary].some(v => String(v || '').toLowerCase().includes(n)); };
 /** Room the floating orb takes at the bottom of an app window (px), per shell: hosted apps scroll their last item
  * clear of it (api.apps.inset). The phone's dock orb sits in its row (dock height + safe area, ~92 px); the desktop
  * Apps orb is 60 px over an 8 px margin. */

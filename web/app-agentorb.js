@@ -74,7 +74,7 @@ window.WizCore.appParts.agentorb = function ({ $, agentInfo, APP, appAt, APPS, a
     /* Layouts on the phone (skin layout API; the Orb and Apps views that used most of it went in issue 1338): the apps (the same rows and kinds as the
      * desktop's), opening one (its desk, or a new one), what is running (the app on each desk, one per app: the Orbs
      * satellites), the Home desk's section and the dock orb's box. */
-    apps: () => { const AK = window.WosAppKinds; return (AK ? AK.kinds(APPS, APP).apps : APPS.filter(a => a.url && !a.agent)).slice().sort((x, y) => x.name.localeCompare(y.name)).map(a => ({ id: a.id, name: a.name, icon: ico('span', 'ic', a), system: !!AK?.isSystem?.(a), dev: !!AK?.inDev?.(a), connector: !!AK?.isConnector?.(a), agent: !!a.agent || a.kind === 'chats' })); },
+    apps: () => { const AK = window.WosAppKinds; return (AK ? AK.kinds(APPS, APP).apps : APPS.filter(a => a.url && !a.agent)).slice().sort((x, y) => (window.WizCore?.listName?.(x) || x.name).localeCompare(window.WizCore?.listName?.(y) || y.name)).map(a => ({ id: a.id, name: (window.WizCore?.listName?.(a) || a.name), fullName: a.name, icon: ico('span', 'ic', a), system: !!AK?.isSystem?.(a), dev: !!AK?.inDev?.(a), connector: !!AK?.isConnector?.(a), agent: !!a.agent || a.kind === 'chats' })); },
     openApp: id => !!APP[id] && openApp(APP[id]) !== false,
     // The Orb and Apps views' app sheet: every app by kind (core/app-kinds.js rows) and opening any of them
     appKinds: () => window.WosAppKinds?.rows ? window.WosAppKinds.rows(APPS, APP, a => ico('span', 'ic', a)) : null,
@@ -93,7 +93,7 @@ window.WizCore.appParts.agentorb = function ({ $, agentInfo, APP, appAt, APPS, a
       if (u.origin !== location.origin || appAt(rel)?.id !== id) return false;
       const mine = x => x?.app === 'frame' && x.appId === id && !x.from, w = mine(appVars.W[appVars.desks[appVars.idx].focus]) ? appVars.W[appVars.desks[appVars.idx].focus] : Object.values(appVars.W).find(x => mine(x) && deskOf(x.id) >= 0); if (!w) return false;
       return framePage(w, rel); },
-    phoneDesks: () => appVars.desks.map((d, i) => { if (d.home || !d.wins.length) return null; const w = appVars.W[d.focus] || appVars.W[d.wins[0]]; if (!w) return null; const a = winApp(w); return { desk: i, id: w.appId || a.id || '', name: a.name || w.title || '' }; }).filter(Boolean),
+    phoneDesks: () => appVars.desks.map((d, i) => { if (d.home || !d.wins.length) return null; const w = appVars.W[d.focus] || appVars.W[d.wins[0]]; if (!w) return null; const a = winApp(w); return { desk: i, id: w.appId || a.id || '', name: (window.WizCore?.listName?.(a) || a.name) || w.title || '' }; }).filter(Boolean),
     // An app's mark exactly as the dock draws it (its logo or sigil, its colour): the Apps view's icons.
     phoneMark: id => { const a = id === CHATS_APP.id ? { app: 'chats' } : APP[id] ? { app: 'frame', appId: id } : null; return a ? window.WizCore.workspaceNav.icon({ wins: ['m'], focus: 'm' }, { m: a }, winApp) : ''; },
     /* The AI apps view (layouts/ai-apps): its drawer's chats (Working, Ready; the rest for its search), each with the

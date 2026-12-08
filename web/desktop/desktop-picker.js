@@ -17,7 +17,7 @@ window.WizCore.desktopParts.picker = function ({ APPS, C, clip, desktopVars, esc
   const pickRank = a => a.kind === 'chats' ? 0 : SYS_APPS.includes(a.id) ? 3 : 1;
   function pickBuild(q) {
     const list = norm(q) ? searchApps(q) : APPS.slice().sort((a, b) => pickRank(a) - pickRank(b) || SYS_APPS.indexOf(a.id) - SYS_APPS.indexOf(b.id));
-    return list.filter(a => a.kind !== 'native' && a.id !== 'agents' && !C.isMaintenanceApp(a)).map(a => ({ kind: 'app', app: a, name: a.name, sub: a.desc, run: o => openApp(a, o) }));
+    return list.filter(a => a.kind !== 'native' && a.id !== 'agents' && !C.isMaintenanceApp(a)).map(a => ({ kind: 'app', app: a, name: (window.WizCore?.listName?.(a) || a.name), sub: a.desc, run: o => openApp(a, o) }));
   }
   function pickRender() {
     desktopVars.palItems = pickBuild(palIn.value); desktopVars.palSel = Math.min(desktopVars.palSel, Math.max(0, desktopVars.palItems.length - 1));

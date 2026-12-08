@@ -48,7 +48,7 @@
   /* The kinds as plain rows for layouts (the Orb and Apps views' app sheet, both shells): { apps, wiz, agents, conns,
    * dev }, system apps first, the main agent left out (it is Chats); ico(a) draws the shell's own mark. */
   function rows(APPS, APP, ico) {
-    const K = kinds(APPS, APP), row = a => ({ id: a.id, name: a.name, icon: ico(a), system: isSystem(a) });
+    const K = kinds(APPS, APP), row = a => ({ id: a.id, name: window.WizCore?.listName?.(a) || a.name, fullName: a.name, icon: ico(a), system: isSystem(a) });
     const agents = K.agents.filter(a => a.id !== MAIN_CHATS).map(row);
     if (K.builder) agents.push({ ...row(K.builder), name: 'Build agents' });
     return { apps: sysFirst(K.apps.filter(a => a.id !== MAIN_CHATS)).map(row), wiz: sysFirst(K.wiz).map(row), agents, conns: sysFirst(K.conns).map(row), dev: K.dev.map(row) };
