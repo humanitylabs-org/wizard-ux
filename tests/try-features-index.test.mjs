@@ -19,7 +19,7 @@ function harness({ on }) {
     { id: 'wizard/skins-look-only', name: 'Skins are look only', author: 'wizard', area: 'settings', on: true },
     { id: 'miguel/archive-top', name: 'Archive on top', author: 'miguel', area: 'chats', on: false },
     { id: 'wizard/smart-inbox', name: 'Smart inbox', author: 'wizard', area: 'chats', on: true },
-    { id: 'wizard/archive-hold', name: 'Archive stays archived', author: 'wizard', area: 'chats', on: false },
+    { id: 'wizard/image-zoom', name: 'Zoom in on pictures', author: 'wizard', area: 'chats', on: false },
     { id: 'miguel/send-and-go', name: 'Send and go', author: 'miguel', area: 'desktop', on: true },
     { id: 'wizard/update-bug-reports', name: 'Tell the team about failed updates', author: 'wizard', area: 'behind-the-scenes', on: false },
     { id: GROUPS, name: 'Tidier Try new features', author: 'wizard', area: 'settings', on },

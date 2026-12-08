@@ -53,7 +53,7 @@ test('a write that never answers cannot pin a thread out of its list', async () 
   const timers = [];
   const src = cut(live, '    busy(id) {', '    // Stop exactly the watcher');
   const s = { id: 's1', archived: false };
-  const ctx = { OVER: new Map(), timers, hasNew: () => false, setTimeout: (fn, ms) => (timers.push([ms, fn]), timers.length), clearTimeout() {} };
+  const ctx = { OVER: new Map(), timers, hasNew: () => false, setTimeout: (fn, ms) => (timers.push([ms, fn]), timers.length), clearTimeout() {}, holdStart() {}, holdEnd() {} };
   const L = vm.runInNewContext(`({ session: () => S, emit() {}, refresh() {}, seenOf() {},\n${src} })`, Object.assign(ctx, { S: s }));
   const p = L._act('s1', { archived: true }, () => new Promise(() => {}), 60000);
   assert.equal(s.archived, true, 'out of the list at once');

@@ -114,7 +114,7 @@ test('Done (markHandled) and Archive call the dismiss for a saved-result thread'
   const src = withLiveParts(read('web/live.js'));
   const done = block(src, '    markHandled(ids) {'), archive = between(src, '    archive(id, { file = false } = {}) {', '    // Stop exactly the watcher').trim().replace(/,$/, '');
   const called = [];
-  const ctx = { Date, Array, Object, isFinite, Promise, JSON, readRestored: () => ({}), writeRestored() {}, req: async () => ({}), aq: () => '', J: {}, commandId: () => 'c', fetch: async () => ({ ok: true, status: 200 }),
+  const ctx = { Date, Array, Object, isFinite, Promise, JSON, readRestored: () => ({}), writeRestored() {}, req: async () => ({}), aq: () => '', J: {}, commandId: () => 'c', fetch: async () => ({ ok: true, status: 200 }), holdStart() {}, holdEnd() {}, setTimeout, titleScope: s => s?.id,
     merge: (a, b) => a || b, readLocal: () => null, seenKeyOf: s => s.id, seenRecord: (r, s, ts) => ({ seenAt: ts }), handledRev: () => '2026-11-24T00:00:00Z', writeLocal() {}, putSeen: async () => null, hasNew: () => false,
     savedResultAsk: s => !!s?.backgroundResult };
   vm.createContext(ctx);

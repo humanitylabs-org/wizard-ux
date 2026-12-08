@@ -1,25 +1,26 @@
 'use strict';
-// Chats Archive works like TG style (wizard-ux issue 2063, switch wizard/archive-hold, off by default).
+// Chats Archive works like TG style (wizard-ux issue 2063, on for everyone).
 // One click archives a settled and a working chat; both stay archived while the box's list still answers with the old
 // state (~15 s), 60 s later and after the working run finishes (the Agent Service un-archives it with its reply). A
 // chat comes back only when the owner sends in it (no tag) or the agent starts a new message there itself (a
 // "Back: <agent> wrote" tag on the row until he opens it).
 // Synthetic origin only: every owner endpoint is a fixture, nothing leaves this browser.
-// Usage: QA_PLAYWRIGHT=<module> [QA_TREE=<checkout>] [QA_SWITCH=on|off] [QA_ONLY=phone|desktop] [QA_OUT=dir]
+// Usage: QA_PLAYWRIGHT=<module> [QA_TREE=<checkout>] [QA_STAGE=baseline] [QA_ONLY=phone|desktop] [QA_OUT=dir]
 //        [QA_LAG=15000] [QA_HOLD_CHECK=62000] node tests/qa-archive-hold.cjs
-// QA_SWITCH=off (or QA_TREE at origin/main) is the baseline: the same steps must show today's behaviour there.
+// QA_STAGE=baseline only records what a build shows, with no assertions, so it also runs against a parent build
+// (QA_TREE=<that build's checkout>; there the hold was behind the switch, so it shows today's older behaviour).
 const fs = require('node:fs'), path = require('node:path');
 const { chromium } = require(process.env.QA_PLAYWRIGHT || '../tools/qa-playwright.cjs');
 const TREE = path.resolve(process.env.QA_TREE || path.join(__dirname, '..'));
 const OUT = process.env.QA_OUT || path.join(process.env.TMPDIR || '/tmp', 'archive-hold-2063');
-const SWITCH = (process.env.QA_SWITCH || 'on') === 'on';
+const BASELINE = process.env.QA_STAGE === 'baseline';
 const LAG = Number(process.env.QA_LAG || 15000), HOLD_CHECK = Number(process.env.QA_HOLD_CHECK || 62000);
 const origin = 'https://archive-hold-2063.test', prefix = '/wizard-os-home/';
 fs.mkdirSync(OUT, { recursive: true });
 const mime = f => /\.m?js$/.test(f) ? 'text/javascript' : f.endsWith('.css') ? 'text/css' : f.endsWith('.svg') ? 'image/svg+xml' : f.endsWith('.json') ? 'application/json' : f.endsWith('.png') ? 'image/png' : 'text/html';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const results = [], failures = [];
-const check = (ok, name, detail) => { results.push({ ok: !!ok, name, detail }); console.log(ok ? 'PASS' : 'FAIL', name, ok || detail === undefined ? '' : JSON.stringify(detail)); if (!ok) failures.push(name); };
+const check = (ok, name, detail) => { results.push({ ok: !!ok, name, detail }); console.log(ok ? 'PASS' : 'FAIL', name, ok || detail === undefined ? '' : JSON.stringify(detail)); if (!ok && !BASELINE) failures.push(name); };
 const SETTLED = 'qa-hold-settled', WORKING = 'qa-hold-working', LONG = 'qa-hold-long', SENDS = 'qa-hold-owner';
 
 function mkServer() {
@@ -71,14 +72,12 @@ async function open(browser, desktop) {
     if (u.pathname === '/wizard/v1/setup') return r.fulfill({ json: { first_run: false, seen: true } });
     return r.fulfill({ json: {} });
   });
-  const mix = SWITCH ? { 'wizard/archive-hold': true } : {};
-  await ctx.addInitScript(({ desktop, mix }) => {
+  await ctx.addInitScript(({ desktop }) => {
     if (window !== top) return;
     if (sessionStorage.getItem('qaBoot')) return; sessionStorage.setItem('qaBoot', '1');
-    for (const [k, v] of Object.entries({ 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.tour.done': '1', 'wos.welcome.v1': 'done', 'wos.voiceTipSeen': 'true', 'wos.skin': 'nebula', 'wos.shell': desktop ? 'desktop' : 'phone',
-      'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix }) })) localStorage.setItem(k, v);
+    for (const [k, v] of Object.entries({ 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.tour.done': '1', 'wos.welcome.v1': 'done', 'wos.voiceTipSeen': 'true', 'wos.skin': 'nebula', 'wos.shell': desktop ? 'desktop' : 'phone' })) localStorage.setItem(k, v);
     if (desktop) localStorage.setItem('wos.desktop-view.v1', 'ai-apps');
-  }, { desktop, mix });
+  }, { desktop });
   const page = await ctx.newPage(); page.setDefaultTimeout(15000);
   page.on('pageerror', e => server.errors.push(e.message));
   await page.goto(origin + prefix + (desktop ? 'desktop.html' : 'index.html?phone'), { waitUntil: 'load' });
@@ -109,7 +108,7 @@ async function archiveByMenu(page, desktop, sid) {
 }
 
 async function scenario(browser, desktop) {
-  const shell = desktop ? 'desktop' : 'phone', label = `${shell}/${SWITCH ? 'on' : 'off'}`, shot = n => page.screenshot({ path: path.join(OUT, `${shell}-${SWITCH ? 'on' : 'off'}-${n}.png`) });
+  const shell = desktop ? 'desktop' : 'phone', label = shell, shot = n => page.screenshot({ path: path.join(OUT, `${shell}-${n}.png`) });
   const { ctx, page, server } = await open(browser, desktop);
   try {
     await page.waitForFunction(ids => ids.every(id => window.__rows(id).length), [SETTLED, WORKING, LONG], { timeout: 20000 });
@@ -139,7 +138,7 @@ async function scenario(browser, desktop) {
     await refresh(page); await sleep(1200);
     check(await shown(page, SETTLED) === 0 && await shown(page, WORKING) === 0, `${label}: both still archived ${Math.round((Date.now() - t0) / 1000)} s later`, { settled: await shown(page, SETTLED), working: await shown(page, WORKING) });
     await sleep(1500);
-    check(SWITCH ? server.truth(server.get(WORKING)) === true : server.truth(server.get(WORKING)) === false, `${label}: the box ${SWITCH ? 'holds the working chat archived again (his other devices follow)' : 'keeps it re-opened (switch off)'}`, server.get(WORKING).hist.slice(-3));
+    check(server.truth(server.get(WORKING)) === true, `${label}: the box holds the working chat archived again (his other devices follow)`, server.get(WORKING).hist.slice(-3));
     // A longer run, archived now, finishing after the 60 s hold (the box re-opens it with its reply).
     await archiveByMenu(page, desktop, LONG); await sleep(250);
     check(await shown(page, LONG) === 0, `${label}: long-running chat leaves the list at once`);
@@ -163,8 +162,8 @@ async function scenario(browser, desktop) {
     await shot('3-agent-back');
     const tag = await tagOf(page, SETTLED);
     check(await shown(page, SETTLED) === 1, `${label}: an agent-started message brings the chat back`);
-    check(SWITCH ? /^Back: .+ wrote$/.test(tag) : tag === '', `${label}: its row says "${SWITCH ? 'Back: <agent> wrote' : '(no tag, switch off)'}"`, tag);
-    if (SWITCH) {
+    check(/^Back: .+ wrote$/.test(tag), `${label}: its row says "Back: <agent> wrote"`, tag);
+    {
       await page.evaluate(sid => { const a = window.__wux || window.__wos; a.openThread ? a.openThread(sid) : a.openWizardThread(sid); }, SETTLED);
       await sleep(1200);
       await page.evaluate(() => { const a = window.__wux || window.__wos; if (a.onBack) a.onBack(); else a.escStep?.(); }); await sleep(800);
@@ -183,7 +182,7 @@ async function scenario(browser, desktop) {
     const only = process.env.QA_ONLY;
     await Promise.all([only !== 'desktop' && scenario(browser, false), only !== 'phone' && scenario(browser, true)].filter(Boolean));
   } finally { await browser.close(); }
-  fs.writeFileSync(path.join(OUT, `results-${SWITCH ? 'on' : 'off'}.json`), JSON.stringify({ tree: TREE, results }, null, 2));
+  fs.writeFileSync(path.join(OUT, `results${BASELINE ? '-baseline' : ''}.json`), JSON.stringify({ tree: TREE, results }, null, 2));
   console.log(`${results.filter(r => r.ok).length} passed, ${failures.length} failed`);
   process.exitCode = failures.length ? 1 : 0;
 })().catch(e => { console.error(e); process.exitCode = 2; });

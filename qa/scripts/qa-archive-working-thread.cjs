@@ -1,7 +1,8 @@
 // QA: Archive and Snooze while a thread is still working (wizard-ux issue 1997). Inside a thread whose run is still
 // going (spinner in the header, Stop in the composer), and one whose helper is still finishing it, the action row
-// offers Snooze and Archive. Archive moves the thread to Archive, never cancels the run, and the toast says it comes
-// back when it's done. An approval wait keeps its approval UI and offers no Archive.
+// offers Snooze and Archive. Archive moves the thread to Archive, never cancels the run, and the toast says plain
+// "Archived" (issue 2063, on for everyone: Archive always holds, a reply never un-archives it on its own). An
+// approval wait keeps its approval UI and offers no Archive.
 //
 // Offline: the shell comes from QA_WEB_DIR/web (default: this checkout) and every /wizard/* read is answered here, so
 // it needs no box. Every write is recorded, none reaches a Wizard.
@@ -79,7 +80,7 @@ async function route(r) {
   const rm = u.pathname.match(/\/wizard\/hermes\/v1\/runs\/([^/]+)$/);
   if (rm) { const id = Object.keys(FIX).find(k => FIX[k].run === rm[1]); return json(200, { run_id: rm[1], session_id: id, status: id ? FIX[id].status : 'completed', ...(id === 'qa_1997_appr' ? { approval: { id: 'qa_appr', command: 'rm -rf build', description: 'Delete the build folder', timestamp: now - 30 } } : {}) }); }
   if (/\/events$/.test(u.pathname)) return r.fulfill({ status: 204, body: '' });
-  if (u.pathname === '/wizard/v1/bootstrap') return json(200, { bootstrap: 1, settings: {}, capabilities: { archive_returns_with_reply: true }, endpoints: {} });
+  if (u.pathname === '/wizard/v1/bootstrap') return json(200, { bootstrap: 1, settings: {}, capabilities: {}, endpoints: {} });
   return json(200, ownerRead(u.pathname));
 }
 
@@ -116,9 +117,9 @@ async function route(r) {
     else {
       ok(a1.includes('done') && a1.includes('snooze'), `${tag} 1 Archive and Snooze show while working`, a1);
       const w = await wid();
-      const toast = p.waitForFunction(() => /comes back when it.s done/i.test(document.body.innerText), null, { timeout: 4000 }).then(() => true).catch(() => false);
+      const toast = p.waitForFunction(() => /\bArchived\b/i.test(document.body.innerText), null, { timeout: 4000 }).then(() => true).catch(() => false);
       await p.locator(`[data-chats="${w}"] [data-chact="done"]`).first().click();
-      ok(await toast, `${tag} 1 toast says it comes back when it's done`);
+      ok(await toast, `${tag} 1 toast says Archived`);
       await sleep(900);
       await p.screenshot({ path: path.join(OUT, `${tag}-1b-after-archive.png`) });
       ok(writes.some(x => x.m === 'PATCH' && x.p.endsWith('/qa_1997_run') && JSON.parse(x.body).archived === true), `${tag} 1 archive written`, writes.map(x => x.m + ' ' + x.p));
@@ -169,11 +170,12 @@ async function route(r) {
       for (const t of [500, 3000, 6000]) { await sleep(t === 500 ? 500 : 2500); await p.evaluate(() => __qa.live.refresh()); await sleep(400); seen.push(await where()); }
       await p.screenshot({ path: path.join(OUT, `${tag}-5-composer-archived.png`) });
       ok(seen.every(x => x.groups.includes('archive') && !x.groups.includes('working') && !x.listed), `${tag} 5 composer send archived seconds later: out of Working on this device through list reads`, seen);
-      // The reply lands: the box un-archives the chat and lists it again. This device shows it back out of Archive.
+      // The reply lands: issue 2063 (on for everyone) keeps it archived on this device; it never leaves Archive on
+      // its own (the client holds it for 60 s, then writes archived again on the box if the reply was this run's).
       ARCH.delete(sid); if (FIX[sid]) FIX[sid].status = 'completed';
       await p.evaluate(() => __qa.live.refresh()); await sleep(600);
       const back = await where();
-      ok(!back.groups.includes('archive') && !back.synthetic && !back.archived, `${tag} 5 when the box brings it back, it leaves Archive on this device too`, back);
+      ok(back.groups.includes('archive') && !back.synthetic && back.archived, `${tag} 5 the visible reply keeps it archived (Archive holds)`, back);
       LIST_NEW = false;
     }
   } catch (e) { ok(false, 'run', String(e)); }
