@@ -54,7 +54,9 @@ test('brief: every state is one short line and its button; the rest is under Mor
   assert.match(signin, /<details class="pc-more">[\s\S]*separate from any Tailscale app/, 'the explanation is under More');
   const serving = await render(PC, STATES.serving, { brief: true });
   assert.match(serving, /class="pc-qr" data-qr="wizard:\/\/connect\?origin=/, 'the connect QR stays in view');
-  assert.match(serving, /pc-copy-t[^>]*>bob\.tail1\.ts\.net</, 'the address stays as a copy row');
+  assert.equal((serving.match(/class="pc-qr"/g) || []).length, 1, 'one QR code only');
+  assert.match(serving, /<details class="pc-more">[\s\S]*pc-copy-t[^>]*>bob\.tail1\.ts\.net</, 'the address + Copy sit under More (Miguel, 8 Dec)');
+  assert.ok(!/pc-copy[\s\S]*<details class="pc-more">/.test(serving), 'no copy row above More');
   assert.match(serving, /<details class="pc-more">[\s\S]*Get Tailscale/);
 });
 

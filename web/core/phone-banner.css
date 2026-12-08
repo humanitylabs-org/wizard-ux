@@ -7,16 +7,22 @@
 .pb-banner .pb-open:hover { color: var(--wz-accent, #b99bff); }
 .pb-x { width: 30px; height: 30px; border-radius: 50%; font-size: 18px; line-height: 1; color: var(--wz-text-muted, #8d85b0); }
 .pb-x:hover { background: color-mix(in srgb, currentColor 14%, transparent); }
-.pb-scrim { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; background: rgba(5, 3, 12, .55); }
-.pb-sheet { width: min(520px, calc(100vw - 32px)); max-height: calc(100vh - 48px); overflow: auto; box-sizing: border-box; padding: 20px 22px 22px;
-  border-radius: 20px; background: var(--wz-surface, #15102a); color: var(--wz-text, #f3efff); border: 1px solid var(--wz-border, rgba(205, 190, 255, .24));
+/* The sheet is a solid panel (Miguel, 8 Dec: the chat showed through it and the words overlapped). --wz-surface is a
+ * 6% tint over nothing, so the panel is the skin's base (--bg, opaque in every skin, dark or light) with a little ink
+ * mixed in; the shell's --wz-panel is that same mix. The scrim blurs what's behind, so a busy chat never competes
+ * with the QR. z-index 1000: above the windows, the top bar and the update pills. */
+.pb-scrim { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; isolation: isolate;
+  background: color-mix(in srgb, var(--bg, #05030c) 60%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+.pb-sheet { position: relative; width: min(520px, calc(100vw - 32px)); max-height: calc(100vh - 48px); overflow: auto; box-sizing: border-box; padding: 20px 22px 22px;
+  border-radius: 20px; color: var(--wz-text, var(--ink, #f3efff)); border: 1px solid var(--wz-border, var(--line-2, rgba(205, 190, 255, .24)));
+  background: var(--wz-panel, color-mix(in srgb, var(--ink, #f3efff) 8%, var(--bg, #05030c)));
   box-shadow: 0 24px 64px rgba(0, 0, 0, .45); }
-.pb-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
+.pb-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
 .pb-head h3 { margin: 0; font-size: 20px; }
 .pb-head .pb-x { background: none; border: 0; cursor: pointer; }
-.pb-step { margin: 16px 0 8px; font-size: 13px; font-weight: 650; letter-spacing: .02em; color: var(--wz-text-secondary, #b9b0d8); }
-.pb-apps { display: flex; align-items: center; gap: 16px; }
-.pb-qr { flex: none; padding: 8px; border-radius: 12px; background: #fff; line-height: 0; }
-.pb-qr canvas { image-rendering: pixelated; }
 .pb-note { margin: 0; font-size: 15px; line-height: 1.5; }
 .pb-muted { color: var(--wz-text-muted, #8d85b0); font-size: 13px; }
+/* One small line under the connect step: where the app comes from. */
+.pb-get { margin: 14px 0 0; font-size: 13px; line-height: 1.5; color: var(--wz-text-muted, #8d85b0); }
+.pb-get a { color: var(--wz-accent, #b99bff); text-decoration: none; }
+.pb-get a:hover { text-decoration: underline; }

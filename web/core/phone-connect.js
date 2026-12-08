@@ -213,9 +213,10 @@
       const payload = connectPayload(v.origin);
       if (!payload) return spin('Getting your Wizard’s address…');
       if (o.brief && o.layout !== 'phone') {
+        // One code and one line (Miguel, 8 Dec): the address + Copy sit under More, with the longer words.
         return `<div class="pc-pair"><div class="pc-qr" data-qr="${esc(payload)}" role="img" aria-label="QR code to connect your device to ${esc(shown(v.origin))}"><canvas></canvas></div>`
           + `<div class="pc-side">${note(phone ? `Scan with the Wizard app on <b>${esc(phone.name)}</b>.` : 'Scan with the Wizard app.')}${wait}</div></div>`
-          + copyRow(v.origin, 'Copy your Wizard’s address', shown(v.origin)) + more(note(tell) + get);
+          + more(note(tell) + copyRow(v.origin, 'Copy your Wizard’s address', shown(v.origin)) + get);
       }
       if (o.layout === 'phone') {
         return note('On the device you want to connect, open the Wizard app and enter this address, or open it in the browser.')
