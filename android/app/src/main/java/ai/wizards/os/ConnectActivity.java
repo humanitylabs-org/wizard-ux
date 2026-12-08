@@ -199,9 +199,16 @@ public final class ConnectActivity extends Activity {
     private void noWizardScreen() {
         choices.removeAllViews();
         choiceHeader("Get Wizard on your Mac");
-        TextView m = label("Wizard runs on your Mac for now. On your Mac, go to", 16, look.text2, false); m.setGravity(Gravity.CENTER_HORIZONTAL);
-        choices.addView(m, margins(0, 0, dp(12)));
-        TextView url = label("aiwizards.com/downloads", 20, look.text, true); url.setGravity(Gravity.CENTER_HORIZONTAL);
+        // Why a computer (James, 8 Dec 2026), then where to go: two short lines.
+        TextView m = label("Wizard is your own self-hosted AI, cloud, messenger and app manager, so it runs on your computer (Mac for now).", 16, look.text2, false);
+        m.setGravity(Gravity.CENTER_HORIZONTAL);
+        choices.addView(m, margins(0, 0, dp(16)));
+        String where = "On your Mac, go to aiwizards.com/downloads";
+        android.text.SpannableString sp = new android.text.SpannableString(where);
+        int at = where.indexOf("aiwizards.com");
+        sp.setSpan(new android.text.style.StyleSpan(Typeface.BOLD), at, where.length(), 0);
+        sp.setSpan(new android.text.style.ForegroundColorSpan(look.text), at, where.length(), 0);
+        TextView url = label("", 17, look.text2, false); url.setText(sp); url.setGravity(Gravity.CENTER_HORIZONTAL);
         url.setTextIsSelectable(true);
         url.setOnLongClickListener(v -> {
             android.content.ClipboardManager cb = getSystemService(android.content.ClipboardManager.class);

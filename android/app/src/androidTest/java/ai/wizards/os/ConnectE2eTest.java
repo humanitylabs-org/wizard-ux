@@ -45,7 +45,7 @@ public class ConnectE2eTest {
             start(MainActivity.class);
             visible("I have a Wizard"); shot("connect-fresh");
             device.pressBack(); visible("I have a Wizard"); foreground();
-            device.findObject(By.text("I don't have one yet")).click(); visible("aiwizards.com/downloads");
+            device.findObject(By.text("I don't have one yet")).click(); visible("On your Mac, go to aiwizards.com/downloads");
             device.pressBack(); visible("I have a Wizard");
             // The actual QR scanner is a nested native activity: cancelling returns to Connect, not the launcher.
             InstrumentationRegistry.getInstrumentation().getUiAutomation().grantRuntimePermission(c.getPackageName(), "android.permission.CAMERA");
