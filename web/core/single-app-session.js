@@ -497,6 +497,12 @@
     if (links?.back()) return 'link';
     if (replyVoice?.back()) return 'recording';
     if (window.WosAppChats?.isOpen?.()) { window.WosAppChats.close(); return 'app-chats'; } // the app's chats panel (issue 2273)
+    if (chats?.isHosted(wid) && !threadWindow.thread && chats.ch(wid).appList) { // an app's chats list (issue 2584): as Chats' list
+      if (window.WizCore.chatsSwitcher?.isOpen?.()) { window.WizCore.chatsSwitcher.close(); return 'switcher'; }
+      if (chats.closeOverlay?.()) return 'chat-overlay';
+      if (chats.hasFilter?.(threadWindow) || chats.ch(wid).q) { const did = chats.clearFilter(threadWindow); if (did) return did === 'search' ? 'search' : 'filter'; }
+      if (chats.channelBack?.(threadWindow)) return 'channel';
+    }
     if (chats?.isHosted(wid)) { if (chats.closeOverlay()) return 'chat-overlay'; if (chats.beforeLeave(wid)) chats.threadBack(threadWindow); return 'thread'; }
     if (chatsMode) return chatsBack();
     if (!frame || !loaded) return 'root';

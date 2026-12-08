@@ -25,7 +25,7 @@ const listFacts = (p, sel) => p.evaluate(sel => {
   return { listClass: list?.className || '', rows: [...root.querySelectorAll('[data-chopen]')].map(b => b.dataset.chopen),
     head: root.querySelector('.ch-tbar-t > span')?.textContent || '', count: root.querySelector('.ch-tbar-n')?.textContent || '', headButtons: [...root.querySelectorAll('.ch-tbar .ch-tbar-b')].map(b => b.getAttribute('aria-label')),
     newChat: !!root.querySelector('[data-chnew]'), pills: [...root.querySelectorAll('[data-chpill]')].map(b => b.dataset.chpill),
-    rowLook: cs ? { cls: first.className.replace(/\bunread\b/, '').trim(), h: Math.round(first.getBoundingClientRect().height), font: tcs.fontSize + ' ' + tcs.fontWeight, color: tcs.color, bg: cs.backgroundColor } : null,
+    rowLook: cs ? { cls: first.className.replace(/\bunread\b/, '').trim(), h: Math.round(first.getBoundingClientRect().height), font: tcs ? tcs.fontSize + ' ' + tcs.fontWeight : '', color: tcs ? tcs.color : '', bg: cs.backgroundColor } : null,
     unreadDots: root.querySelectorAll('[data-chopen] .ch-chan-dot.new').length, thread: !!root.querySelector('.ch-thread') };
 }, sel);
 const HOST = '.win.app-frame .hosted-thread';
@@ -63,6 +63,29 @@ async function phone(b, skin) {
   r.sent = await listFacts(p, HOST);
   assert.equal(r.sent.rows.some(id => !['cal-1', 'cal-2'].includes(id)), false, `${skin}: Sent shows no other app's chat ${JSON.stringify(r.sent.rows)}`);
   await p.locator(`${HOST} [data-chpill="inbox"]`).tap(); await nap(900);
+  // 3b. Search inside it finds only Calendar's chats (never another app's or a plain AI chat with the words).
+  await p.locator(`${HOST} [data-chtbsearch]`).tap(); await nap(500);
+  r.search = {};
+  for (const q of ['Weekend', 'Shopping', 'Lunch']) {
+    await p.locator(`${HOST} input[type="search"], ${HOST} .ch-search input`).first().fill(q); await nap(1200);
+    r.search[q] = (await listFacts(p, HOST)).rows;
+  }
+  assert.ok(!r.search.Weekend.includes('qa-chat-1') && !r.search.Shopping.includes('notes-1') && r.search.Lunch.includes('cal-2'), `${skin}: search stays in Calendar's chats ${JSON.stringify(r.search)}`);
+  await back(p); await nap(500); if ((await listFacts(p, HOST))?.rows.length !== 2) { await back(p); await nap(600); }
+  assert.deepEqual([...(await listFacts(p, HOST))?.rows || []].sort(), ['cal-1', 'cal-2'], `${skin}: Back from search is Calendar's list`);
+  // 3c. The title's views menu (when the list has one) switches this list's view, over the app, still only Calendar's.
+  r.menu = await p.evaluate(sel => !!document.querySelector(sel + ' [data-chswitch]'), HOST);
+  if (r.menu) {
+    await p.locator(`${HOST} [data-chswitch]`).first().tap(); await nap(700);
+    const pick = await p.evaluate(() => [...document.querySelectorAll('[data-csview]')].map(b => b.dataset.csview));
+    r.menuViews = pick;
+    if (pick.includes('archived')) { await p.locator('[data-csview="archived"]').first().tap(); await nap(900); }
+    else await p.evaluate(() => window.__wosNativeBack());
+    r.afterMenu = await listFacts(p, HOST);
+    assert.ok(r.afterMenu && !r.afterMenu.rows.some(id => !['cal-1', 'cal-2'].includes(id)), `${skin}: the views menu keeps Calendar's list over the app ${JSON.stringify(r.afterMenu)}`);
+    while ((await listFacts(p, HOST))?.head !== 'Inbox' && await p.evaluate(sel => !!document.querySelector(sel), HOST)) { await back(p); await nap(600); }
+    if (!(await p.evaluate(sel => !!document.querySelector(sel), HOST))) { await p.locator('.win.app-frame [data-wact="appchats"]').first().tap(); await nap(1000); }
+  }
   // 4. A row opens its thread there; Back returns to the list; Back again leaves it, back in Calendar.
   await p.locator(`${HOST} [data-chopen="cal-2"]`).tap(); await nap(1200);
   r.row = await p.evaluate(sel => ({ thread: !!document.querySelector(sel + ' .ch-thread'), title: document.querySelector(sel + ' .ch-head .ti')?.textContent || '' }), HOST);
