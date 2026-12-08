@@ -132,7 +132,7 @@
 
   /* ---- long press: where this take goes instead of the open app ---- */
   function routeTargets() {
-    const out = [{ id: 'ai-chats', label: 'AI chats', agent: '' }];
+    const out = [{ id: 'ai-chats', label: 'AI Chats', agent: '' }];
     try { for (const a of host?.agents?.() || []) if (a?.id && a.label) out.push({ id: 'agent:' + a.id, label: a.label, agent: a.id }); } catch (_) {}
     return out.slice(0, 5);
   }

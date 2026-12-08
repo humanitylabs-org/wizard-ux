@@ -12,5 +12,5 @@
     "humanitylabs-org/wizard-ux#2147"
   ],
   "filed_by": "Miguel",
-  "description": "On the desktop, Settings › Appearance gets two choices instead of the three Shell views: Dock position (top, bottom, left or right; or right-click the dock › Move to…, or drag it to an edge) and Pinned chats (none, AI chats on the left, Messenger on the right, or both). A pinned chat is a column beside your apps and leaves the dock; ⌥L / ⌥R fold a side to a thin rail. AI apps, Desks and Chats + Messenger become one-tap starting points."
+  "description": "On the desktop, Settings › Appearance gets two choices instead of the three Shell views: Dock position (top, bottom, left or right; or right-click the dock › Move to…, or drag it to an edge) and Pinned chats (none, AI Chats on the left, Messenger on the right, or both). A pinned chat is a column beside your apps and leaves the dock; ⌥L / ⌥R fold a side to a thin rail. AI apps, Desks and Chats + Messenger become one-tap starting points."
 }

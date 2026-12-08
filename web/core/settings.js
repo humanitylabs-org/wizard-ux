@@ -341,7 +341,7 @@
   /* Two dials instead of the Shell views (wizard-ux issue 2147, switch wizard/desktop-dials): Dock position and Pinned
    * chats, each one tap, and the old views as one-tap starting points. Desktop only (WosExperience.dials is null elsewhere). */
   const DOCK_NAMES = { top: 'Top', bottom: 'Bottom', left: 'Left', right: 'Right' };
-  const PIN_NAMES = { none: 'None', ai: 'AI chats on the left', messenger: 'Messenger on the right', both: 'Both' };
+  const PIN_NAMES = { none: 'None', ai: 'AI Chats on the left', messenger: 'Messenger on the right', both: 'Both' };
   function dialsHtml(d) {
     const radio = (attr, val, on, label) => `<button type="button" class="st-row wz-row" ${attr}="${esc(val)}" role="radio" aria-checked="${on}"><span class="st-tx"><b>${esc(label)}</b></span><span aria-hidden="true">${on ? '●' : '○'}</span></button>`;
     const preset = d.presets.find(p => p.dock === d.dock && p.pinned === d.pinned);

@@ -219,7 +219,7 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
    * row of controls sits under it (this header; Messenger draws its own twin row when it sees this switch on the shell
    * page, wizard-messenger static/unified.js). The window side is core/twin-chats.js. Off: nothing changes. */
   const TWIN_CHATS = 'wizard/twin-chats';
-  topTabs.aiTitle = 'AI chats';
+  topTabs.aiTitle = 'AI Chats';
   // On for this list: the switch, and the main agent's own list (never a routed agent's: they keep today's list).
   topTabs.aiMain = w => topTabs.ai() && sentTabsOn(w);
   // The row: `n` Inbox's count, `searching` the field is open, `filtered` a filter is set, `sheet` the filter menu is open,
@@ -241,7 +241,7 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
     // The AI chats pill bar (wizard-ux issue 2235) holds the tabs, so this row keeps only Catch me up, search and filter
     // (no tabs here, so .ch-aic-tabs is not drawn). The menu at the bottom (wizard-ux issue 2247) keeps this row whole.
     const bt = topTabs.pillOn();
-    return `<div class="ch-top ch-aic${bt ? ' ch-aic-notabs' : ''}" data-morph-key="tbar">${bt ? '' : `<nav class="ch-aic-tabs" data-morph-key="aic-tabs" role="tablist" aria-label="AI chats">${tabs}</nav>`}`
+    return `<div class="ch-top ch-aic${bt ? ' ch-aic-notabs' : ''}" data-morph-key="tbar">${bt ? '' : `<nav class="ch-aic-tabs" data-morph-key="aic-tabs" role="tablist" aria-label="AI Chats">${tabs}</nav>`}`
       + `<button type="button" class="ch-aic-cu" data-morph-key="aic-cu" data-chtgcatchup aria-label="Catch me up" title="Everything waiting on you across your apps, fresh each time"${fit(1)}${hid(catchup)}>${TB_SPARK_SVG}<span>Catch me up</span></button>`
       + `<button type="button" class="ch-tbar-b ch-aic-b${searching ? ' on' : ''}" data-morph-key="aic-find" data-chtbsearch aria-label="Search chats" aria-pressed="${searching}"${hid(tools)}>${TB_FIND_SVG}</button>`
       + `<button type="button" class="ch-tbar-b ch-aic-b ch-fbtn${filtered ? ' on' : ''}" data-morph-key="aic-filt" data-chfbtn aria-label="Filter and sort" aria-expanded="${sheet ? 'true' : 'false'}"${hid(tools)}>${TB_FILT_SVG}</button>`
@@ -288,9 +288,9 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
     if (!topTabs.pillOn()) return '';
     // (Inbox and Sent, wizard-ux issue 2483: two tabs. The Archived list is under Sent: Sent stays lit there but is not the
     // selected tab, so a tap on it or a swipe back (core/thread-swipe-back.js: no selected pill = the feed's Back) is Sent.)
-    if (topTabs.ist?.()) { const h = window.WizCore.pillBar.html({ items: PILLS_IST, cur: view === 'archived' ? 'sent' : view, label: 'AI chats lists' });
+    if (topTabs.ist?.()) { const h = window.WizCore.pillBar.html({ items: PILLS_IST, cur: view === 'archived' ? 'sent' : view, label: 'AI Chats lists' });
       return view === 'archived' ? h.replace('aria-selected="true"', 'aria-selected="false"') : h; }
-    return window.WizCore.pillBar.html({ items: topTabs.two() ? PILLS_TWO.map(([k, l]) => [k, k === 'tags' ? tagsWord() : l]) : PILLS, cur: view, label: 'AI chats lists' });
+    return window.WizCore.pillBar.html({ items: topTabs.two() ? PILLS_TWO.map(([k, l]) => [k, k === 'tags' ? tagsWord() : l]) : PILLS, cur: view, label: 'AI Chats lists' });
   };
   /* Inbox and Sent (wizard-ux issue 2483, on for everyone since its switch wizard/inbox-sent-tabs went; the phone's
    * main AI chats list only, never the desktop): the pill bar holds two equal tabs, Inbox and Sent; a chat Inbox holds

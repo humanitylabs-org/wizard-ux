@@ -113,7 +113,7 @@ const sessions = Array.from({ length: 14 }, (_, i) => ({ id: 'qa-s' + i, title: 
       return { dock, safe, tiles, orb: q(wrap), pills, fab, vh: innerHeight };
     });
     const orbMark = () => page.evaluate(() => { const a = document.querySelector('#orbApp'); if (!a) return null; const cs = getComputedStyle(a, '::after'), r = a.getBoundingClientRect(); return { shown: getComputedStyle(a).display !== 'none' && r.width > 0, after: cs.content, mask: /svg/.test(cs.maskImage || cs.webkitMaskImage || ''), bg: cs.backgroundColor, kids: [...a.children].filter(k => getComputedStyle(k).display !== 'none').length }; });
-    const NAMES = ['Home', 'AI chats', PIN ? 'Calendar' : 'Messages', 'Apps'];
+    const NAMES = ['Home', 'AI Chats', PIN ? 'Calendar' : 'Messages', 'Apps'];
     const near = (a, b, d = .6) => Math.abs(a - b) <= d;
     const checkOn = (b, where, here) => {
       const top = b.dock.t;

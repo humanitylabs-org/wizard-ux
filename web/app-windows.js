@@ -28,7 +28,7 @@ window.WizCore.appParts.windows = function ({ $, $$, agentApp, agentWin, APP, ap
   try { new MutationObserver(twinMark).observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] }); } catch (_) {}
   function winTitle(w) {
     if (!w) return '';
-    if (twinApp(w) && twinOn()) return 'Human chats';
+    if (twinApp(w) && twinOn()) return 'Human Chats';
     if (w.app === 'chats' && !w.thread) { const title = CHATS.listTitle?.(w); if (title) return title; }
     if (agentWin(w) && !w.thread) return `${agentApp(w).name} · Chats`;
     if (w.app === 'chats') return w.thread === '__new__' ? 'New chat' : w.thread ? (LIVE?.session(w.thread)?.title || OUTBOX?.forThread(w.thread)[0]?.title || 'Thread') : 'Chats';

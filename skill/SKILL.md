@@ -174,7 +174,7 @@ Phone: things only the Android app can do: Wizard Everywhere (floating orb), sid
 Settings › Try new features lists unfinished features A to Z, each 'by <author>'. Only on the For testers channel; on For everyone they stay hidden, off. The same switches are in the WizardOS Tracker app (Try it). Choices follow the owner to every device.
 
 - **AI and Humans bar**: Phone: no titles.
-- **AI chats**: A one-row Chats header.
+- **AI Chats**: A one-row Chats header.
 - **Alerts as equal cards**: One at a time; Done opens the next.
 - **App cards and widgets on Home**: Pin app cards or widgets to Home.
 - **Archive and Snooze at the top**: In an open chat's top right.
@@ -209,7 +209,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Preview apps your agent builds**: Agent-built apps preview in chat.
 - **Private first setup**: New installs start private with Tinfoil.
 - **Reply buttons on the folded reply**: Quick replies under a folded reply.
-- **Scan to add a Wizard**: Add a Wizard leads with Scan QR code.
 - **Search Try new features**: Search field on this page.
 - **Send and go**: On desktop, sending opens a fresh chat.
 - **Settings pages and Home cards**: Plain Settings pages, pinned cards.
@@ -242,6 +241,7 @@ No longer switches (owners and old chats may still name them):
 - **Messenger in Recent**: on for all.
 - **Tag icons**: on for all.
 - **Icons for every tag**: on for all.
+- **Scan to add a Wizard**: on for all: Add a Wizard leads with Scan QR code.
 - **Folders instead of tags**: on for all.
 - **Orb sees what you watch**: on for all.
 - **App header**: on for all.
@@ -259,7 +259,7 @@ No longer switches (owners and old chats may still name them):
 - **Reply shortcuts**: on for all.
 - **Didn't need me tap**: on for all: a vote chip under a chat's last reply.
 - **Inbox and Sent tabs**: on for all.
-- **One menu on the bar**: on for all: Messenger, Apps and AI chats share one menu.
+- **One menu on the bar**: on for all: Messenger, Apps and AI Chats share one menu.
 - **Menu points at its slot**: on for all.
 - **Load apps when their desk is shown**: on for all.
 - **Back to the thread you came from**: on for all: desktop ‹ <thread> goes back up a link.

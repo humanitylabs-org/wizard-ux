@@ -115,14 +115,14 @@ const sessions = Array.from({ length: 14 }, (_, i) => ({ id: 'qa-s' + i, title: 
         // 2. independent counts, 0 hides
         assert.equal(A.badge ? A.badge.text : '', a ? String(a) : '', `${where} 2. the AI chats count`);
         assert.equal(M.badge ? M.badge.text : '', m ? String(m) : '', `${where} 2. the Messages count`);
-        for (const [nm, t] of [['AI chats', A], ['Messages', M]]) {
+        for (const [nm, t] of [['AI Chats', A], ['Messages', M]]) {
           if (!t.badge) continue;
           const g = t.badge;
           assert.ok(near(g.textBox.cx, g.cx, .75) && near(g.textBox.cy, g.cy, 1.5), `${where} 2. ${nm} count centred in its badge ` + JSON.stringify(g));
           assert.ok(g.l >= (t.ink.l + t.ink.r) / 2 && g.l <= t.ink.r && g.b <= (t.ink.t + t.ink.b) / 2 + 2, `${where} 2. ${nm} badge at its bubble's top right ` + JSON.stringify({ g, ink: t.ink }));
           assert.ok(g.b <= t.name.t, `${where} 2. ${nm} badge clear of the label`);
           assert.ok(g.t >= b.dock.t, `${where} 2. ${nm} badge inside the bar`);
-          if (nm === 'AI chats') assert.ok(g.r <= b.orb.l - 1, `${where} 2. AI chats badge clear of the orb`);
+          if (nm === 'AI Chats') assert.ok(g.r <= b.orb.l - 1, `${where} 2. AI chats badge clear of the orb`);
           else assert.ok(g.l >= b.orb.r + 1 && g.r <= M.tile.r + .5, `${where} 2. Messages badge clear of the orb and inside its tile`);
         }
         // 1. one vertical line
