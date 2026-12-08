@@ -302,7 +302,7 @@ test('folders: choosing a folder moves the chat (one PUT membership, never PUT t
   assert.equal(s.fileInGeneral('t1', ''), false); assert.ok(s.toasts.includes('Not in a folder'))
 })
 
-test('folders on a box without Tags: nothing changes (one channel per chat, channel words)', async () => {
+test('a box without Tags: nothing changes (one channel per chat, channel words)', async () => {
   const s = await shell({ rows: [row('t1', '', { channel: 'launch', tags: ['launch', 'voice'] })] })
   assert.equal(s.chanTags(), false)
   s.fileInSpace('voice', 't1', ''); await settle()
