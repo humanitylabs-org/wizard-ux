@@ -4,8 +4,8 @@
 // waiting on the main agent, Messenger installed (the third slot's default), the AI chats list in front. Measured:
 // 1. the bar is 76 px tall, the safe area added below it (QA_IOS=1: an iPhone in James's skins, 88 px);
 // 2. the four icons are filled (no outline), one colour: resting #8F8CA3, the selected one #C4B5FD, the only lit one;
-// 3. the labels read Home, Agents, Messages, Apps, none cut; the selected one is the only white label;
-// 4. the badge sits at the Agents bubble's top right, a two-digit count touches neither the orb nor the label, 0 hides it;
+// 3. the labels read Home, AI chats, Messages, Apps, none cut; the selected one is the only white label;
+// 4. the badge sits at the AI chats bubble's top right, a two-digit count touches neither the orb nor the label, 0 hides it;
 // 5. the pill bar and the + float above the bar, nothing overlaps it, keyboard open and closed;
 // 6. a pinned app in the third slot keeps its own icon and name (QA_PIN=1);
 // 7. the orb shows a plain white mic instead of the app mark.
@@ -113,7 +113,7 @@ const sessions = Array.from({ length: 14 }, (_, i) => ({ id: 'qa-s' + i, title: 
       return { dock, safe, tiles, orb: q(wrap), pills, fab, vh: innerHeight };
     });
     const orbMark = () => page.evaluate(() => { const a = document.querySelector('#orbApp'); if (!a) return null; const cs = getComputedStyle(a, '::after'), r = a.getBoundingClientRect(); return { shown: getComputedStyle(a).display !== 'none' && r.width > 0, after: cs.content, mask: /svg/.test(cs.maskImage || cs.webkitMaskImage || ''), bg: cs.backgroundColor, kids: [...a.children].filter(k => getComputedStyle(k).display !== 'none').length }; });
-    const NAMES = ['Home', 'Agents', PIN ? 'Calendar' : 'Messages', 'Apps'];
+    const NAMES = ['Home', 'AI chats', PIN ? 'Calendar' : 'Messages', 'Apps'];
     const near = (a, b, d = .6) => Math.abs(a - b) <= d;
     const checkOn = (b, where, here) => {
       const top = b.dock.t;
@@ -147,7 +147,7 @@ const sessions = Array.from({ length: 14 }, (_, i) => ({ id: 'qa-s' + i, title: 
       const lit = b.tiles.filter(t => t.on);
       assert.deepEqual(lit.map(t => t.sec), [here], `${where} 5. one selected place`);
       assert.ok(b.tiles.filter(t => !t.on).every(t => t.nameColour !== lit[0].nameColour || +t.nameOpacity < 1), `${where} 5. the only white label`);
-      // 4. the badge on the Agents bubble, clear of the orb and the label; 0 hides it
+      // 4. the badge on the AI chats bubble, clear of the orb and the label; 0 hides it
       const a = b.tiles.find(t => t.sec === 'chats');
       if (!COUNT) assert.equal(a.badge, null, `${where} 4. a count of 0 hides the badge`);
       else {
