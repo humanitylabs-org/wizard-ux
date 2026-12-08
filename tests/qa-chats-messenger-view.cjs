@@ -161,6 +161,11 @@ async function caseView(page, W, H, report, start) {
   assert.deepEqual(r.musicAgain, { cur: r.musicAgain.desk, desk: r.musicAgain.desk, desks, shown: ['music'] }, 'opening Music again goes to its desk, no new desk: ' + JSON.stringify(r.musicAgain));
   await page.evaluate(() => window.__wux.openApp(window.WizCore.apps('desktop').APP.notes)); await nap(900);
   assert.deepEqual(await deskApps(), ['notes'], 'and Notes again goes back to its desk');
+  // the same link again, from Music's desk: to Notes' desk and that page, never a second Notes on a new desk
+  await page.evaluate(() => window.__wux.openApp(window.WizCore.apps('desktop').APP.music)); await nap(700);
+  await link.click(); await nap(1200);
+  r.linkAgain = { desks: await page.evaluate(() => window.__wux.ws.length), shown: await deskApps(), notes: await page.evaluate(() => Object.values(window.__wux.wins).filter(w => w.appId === 'notes').length) };
+  assert.deepEqual(r.linkAgain, { desks, shown: ['notes'], notes: 1 }, 'a link to an open app goes to its desk: ' + JSON.stringify(r.linkAgain));
   const notes = page.locator('#stage > .wsp .win[data-app="frame"], #stage > .wsp .win').filter({ has: page.locator('iframe[src*="/notes/"]') }).first();
   await notes.waitFor({ timeout: 8000 });
   let nb = await notes.boundingBox(); r.linkApp = { x: Math.round(nb.x - stage.x), w: Math.round(nb.width) };

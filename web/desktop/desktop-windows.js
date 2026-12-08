@@ -56,8 +56,8 @@ window.WizCore.desktopParts.windows = function ({ agentApp, agentWin, appOf, C, 
     if (obj.app === 'chats' && !obj.agent && !obj.chatsProvider) obj = { ...obj, chatsProvider: CHATS.views.defaultId() };
     if (globalThis.WosSkinHost?.panelMode) return panelOpen(obj);
     leaveHome();
-    const t = Number.isInteger(opts.ws) && desktopVars.ws[opts.ws] ? opts.ws : cmView() && !opts.fresh ? ownDesk() : desktopVars.cur;
     const id = uid(); desktopVars.W[id] = { id, ...obj };
+    const t = Number.isInteger(opts.ws) && desktopVars.ws[opts.ws] ? opts.ws : cmView() && !opts.fresh && !desktopVars.twinAside?.(id) ? ownDesk() : desktopVars.cur;
     const d = desktopVars.ws[t];
     // New windows go next to the focused one, like a tiling WM.
     const at = d.focus ? d.wins.indexOf(d.focus) + 1 : d.wins.length;
@@ -68,7 +68,8 @@ window.WizCore.desktopParts.windows = function ({ agentApp, agentWin, appOf, C, 
   }
   /* The Chats + Messenger view shows one app in the centre (wizard-ux issue 2551): a new window never tiles beside another.
    * It takes the current desk when that shows nothing, else the first desk that shows nothing, else a new desk at the
-   * end (a desk holding only pinned windows, which step aside into the columns, shows nothing). */
+   * end (a desk holding only pinned windows, which step aside into the columns, shows nothing). A window that itself
+   * steps aside stays where it was put: it shows in a column, never in the centre. */
   function ownDesk() {
     const aside = desktopVars.twinAside, bare = d => d.wins.every(id => typeof aside === 'function' && aside(id));
     if (bare(desktopVars.ws[desktopVars.cur])) return desktopVars.cur;

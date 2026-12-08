@@ -69,3 +69,11 @@ test('a desk given, a fresh open and every other view tile as before', () => {
   assert.equal(off.desktopVars.ws.length, 1, 'another view: no new desk');
   assert.deepEqual(off.shown(), ['music', 'notes'], 'another view: tiled beside the focused window, as before');
 });
+
+test('a window that steps aside into a column stays where it was put: the shell does not leave the app in front', () => {
+  const w = world({ aside: ['w1'] });
+  w.open('chats');
+  assert.equal(w.desktopVars.ws.length, 1, 'no new desk');
+  assert.deepEqual(w.went, [], 'no desk switch');
+  assert.deepEqual(w.shown(), ['music'], 'Music still alone in the centre');
+});
