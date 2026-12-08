@@ -16,7 +16,7 @@ const gptOut = { id: 'codex', name: 'ChatGPT', status: 'unavailable', limits: []
 
 function boot() {
   const events = [];
-  const ctx = { document: { documentElement: { dataset: { tweaks: 'wizard/failure-reason' } }, addEventListener() {}, querySelectorAll: () => [] },
+  const ctx = { document: { documentElement: { dataset: { tweaks: '' } }, addEventListener() {}, querySelectorAll: () => [] },
     localStorage: { getItem: () => null, setItem() {} }, setTimeout, clearTimeout, console, Set, Map,
     CustomEvent: class { constructor(type, o) { this.type = type; this.detail = o?.detail; } }, fetch: () => new Promise(() => {}) };
   ctx.window = ctx; ctx.addEventListener = () => {}; ctx.dispatchEvent = e => { events.push(e); return true; };

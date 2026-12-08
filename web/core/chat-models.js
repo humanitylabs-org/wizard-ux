@@ -64,10 +64,10 @@
   /* Miguel's skins (Dark, Light, Landscapes) carry his model UX: the private Tinfoil slot, its setup row and the bottom
    * switch. James's skins keep the stock compact menu, so none of this shows there (team rule: taste lives in your skin). */
   const ours = () => typeof document !== 'undefined' && (document.documentElement.dataset.tweaks || '').split(' ').includes('miguel/model-pills');
-  /* Failure reason (wizard-ux#166, off by default behind the wizard/failure-reason tweak): when the Agent Service names
-   * why the last run failed (wizard_last_run_error), the Errors row and the thread say it plainly instead of
-   * "Error: <your message>", and the ways out are ordered by what can work. A sign-out with a connection app keeps
-   * its own Sign in panel (s.reconnect wins). */
+  /* Failure reason (wizard-ux#166; on for everyone since issue 2050): when the Agent Service names why the last run
+   * failed (wizard_last_run_error), the Errors row and the thread say it plainly instead of "Error: <your message>",
+   * and the ways out are ordered by what can work. A sign-out with a connection app keeps its own Sign in panel
+   * (s.reconnect wins). */
   /* Connector models (wizard-ux#1201; on for everyone since issue 1561, Tinfoil becomes the main provider): the compact
    * menu's short list comes from the connected AI connectors, each giving only its few main models, never its whole
    * catalogue. A connector's models show only while it is connected (the thread's current model always shows). With
@@ -84,8 +84,6 @@
     const f = /^(glm|kimi|deepseek)(?:-|$)/.exec(m)?.[1];
     return f ? `tinfoil:${f}` : undefined;
   };
-  const REASON_TWEAK = 'wizard/failure-reason';
-  const reasonOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(REASON_TWEAK); } catch (_) { return false; } };
   const PROVIDER_NAMES = [[/codex|chatgpt|openai/i, 'ChatGPT'], [/claude|anthropic/i, 'Claude'], [/tinfoil/i, 'Tinfoil'], [/gemini|google/i, 'Gemini'], [/openrouter/i, 'OpenRouter']];
   const providerName = p => (PROVIDER_NAMES.find(([re]) => re.test(String(p || ''))) || [])[1] || '';
   const REASONS = {
@@ -100,9 +98,8 @@
     unknown: P => ({ line: `${P || 'The AI provider'} couldn’t answer`,
       body: 'Tap Retry, or choose another model.' }),
   };
-  // `named`: the caller shows the named reason whatever the tweak says (Smart inbox's failed Inbox row: wizard-ux issue 1883).
-  function runError(s, named = false) {
-    if (!(named === true || reasonOn()) || !s || reconnect(s) || !['failed', 'interrupted'].includes(s.status)) return null;
+  function runError(s) {
+    if (!s || reconnect(s) || !['failed', 'interrupted'].includes(s.status)) return null;
     const e = s.runError, make = e && REASONS[e.code];
     if (!make) return null;
     // Issue 1799: a sign-in failure whose subscription reads signed in again is a plain failed send (Retry).
@@ -115,7 +112,7 @@
   function smartFail(s) {
     try { if (!(document.documentElement.dataset.tweaks || '').split(' ').includes(SMART_INBOX)) return null; } catch (_) { return null; }
     if (!s || !['failed', 'interrupted'].includes(s.status)) return null;
-    return { ...(runError(s, true) || { line: 'Didn’t finish · open it to retry' }), smart: true };
+    return { ...(runError(s) || { line: 'Didn’t finish · open it to retry' }), smart: true };
   }
   /* Issue 1799: the Agent Service's stored sign-in diagnosis (s.reconnect, from the failed run) counts only while that
    * subscription isn't read as signed in right now. The live reading (WosUsage, what Home shows) decides; before it
