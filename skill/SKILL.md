@@ -210,7 +210,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **One-tap Snooze · bottom of Ready**: Snooze parks it at Ready's bottom.
 - **Preview apps your agent builds**: Agent-built apps preview in chat.
 - **Private first setup**: New installs start private with Tinfoil.
-- **Repair the agent's Wizard connection**: `wizard link` fixes failing tools.
 - **Reply buttons on the folded reply**: Quick replies under a folded reply.
 - **Send and go**: On desktop, sending opens a fresh chat.
 - **Settings pages and Home cards**: Plain Settings pages, pinned cards.
@@ -232,6 +231,7 @@ Switches that are ordinary settings or views, not tester switches:
 - **Open the holding app**: Update banner opens it. Where: Settings › Try new features › Open the holding app.
 
 No longer switches (owners and old chats may still name them):
+- **Repair the agent's Wizard connection**: on for all: `wizard link` always restores a missing or stale gateway token, and `wizard doctor` always checks it.
 - **Bar: short names**: on for all.
 - **Agent does Google setup**: on for all.
 - **Filled phone bar**: on for all.
