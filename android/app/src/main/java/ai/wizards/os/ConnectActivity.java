@@ -45,6 +45,10 @@ public final class ConnectActivity extends Activity {
     private boolean resumed, guideChecking;
     private final android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
     private final Runnable guideTick = this::checkGuide;
+    /* The quiet first half minute after a scan or Connect (TailscaleGuide.grace): the tailnet is still coming up, so a
+     * failed check means "try again in a moment", shown as Connecting… with a spinner, never the Can't reach guide. */
+    private long connectingSince;
+    private final Runnable connectRetry = () -> { if (connectingSince != 0 && !checking) connect(); };
     /* First run only: the welcome (FirstRunView) over the form. "I have a Wizard" scans and connects; "I don't have one
      * yet" says where to get Wizard. The form below is only for "Enter address instead" and for Change Wizard. */
     private static final int SCAN = 0xc0de;
@@ -53,6 +57,12 @@ public final class ConnectActivity extends Activity {
     private TextView backButton, title, lead;
     private View scanLabel, typeLabel;
     private TextView note;
+    private android.widget.ProgressBar spinner;
+    /** The Connecting… spinner (grace after a scan): next to the status in the form, above it on the welcome. */
+    private void spinning(boolean on) {
+        if (spinner != null) spinner.setVisibility(on ? View.VISIBLE : View.GONE);
+        if (firstRun != null) firstRun.spinning(on);
+    }
     private int[] bars = new int[4];
 
     @Override public void onCreate(Bundle state) {
@@ -140,9 +150,17 @@ public final class ConnectActivity extends Activity {
         if (android.os.Build.VERSION.SDK_INT >= 29) { address.setTextCursorDrawable(null); }
         body.addView(address, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)));
 
+        // The status line, with the Connecting… spinner beside it while the phone keeps trying (TailscaleGuide.grace).
         status = label("", 13, look.text2, false); status.setVisibility(View.GONE);
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        body.addView(status, margins(dp(10), 0, 0));
+        spinner = new android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleSmall);
+        spinner.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(look.accent)); spinner.setVisibility(View.GONE);
+        spinner.setContentDescription("Connecting");
+        LinearLayout statusRow = new LinearLayout(this); statusRow.setOrientation(LinearLayout.HORIZONTAL); statusRow.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams spinLp = new LinearLayout.LayoutParams(dp(18), dp(18)); spinLp.rightMargin = dp(8);
+        statusRow.addView(spinner, spinLp);
+        statusRow.addView(status, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        body.addView(statusRow, margins(dp(10), 0, 0));
 
         View spacer = new View(this); body.addView(spacer, new LinearLayout.LayoutParams(1, 0, 1));
 
@@ -302,7 +320,7 @@ public final class ConnectActivity extends Activity {
         if (text == null) { say("", false); return; }
         String origin = ServerOrigin.parse(text, BuildConfig.DEBUG); // same rule as a typed address (debug: loopback fakes)
         if (origin == null) say("That code isn't a Wizard address. Scan the one in Wizard › Settings › Phones\u00a0&\u00a0devices on your Mac.", true);
-        else if (auto) { address.setText(origin); connect(); }
+        else if (auto) { address.setText(origin); connectingSince = 0; connect(); } // a fresh scan, a fresh grace
         else { address.setText(origin); say("Scanned. Check the address, then tap Connect.", false); }
     }
     private void connect() {
@@ -314,7 +332,9 @@ public final class ConnectActivity extends Activity {
         if (TailscaleGuide.applies(origin) && net[0] && !net[1]) { say("", false); guideMissing = null; showGuide(origin); return; }
         final int attempt = ++generation;
         checking = true; busy(true);
-        say("Checking your Wizard…", false);
+        if (connectingSince == 0) connectingSince = android.os.SystemClock.elapsedRealtime();
+        boolean retrying = TailscaleGuide.applies(origin) && TailscaleGuide.grace(connectingSince, android.os.SystemClock.elapsedRealtime(), net[1]);
+        say(retrying ? TailscaleGuide.CONNECTING : "Checking your Wizard…", false); spinning(retrying);
         InputMethodManager keyboard = getSystemService(InputMethodManager.class); if (keyboard != null) keyboard.hideSoftInputFromWindow(address.getWindowToken(), 0);
         new Thread(() -> {
             String error = null;
@@ -326,7 +346,14 @@ public final class ConnectActivity extends Activity {
             final String failure = error;
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed() || generation != attempt) return;
-                checking = false; busy(false);
+                checking = false;
+                if (failure != null && TailscaleGuide.applies(origin) && TailscaleGuide.grace(connectingSince, android.os.SystemClock.elapsedRealtime(), ReachScreen.net(this)[1])) {
+                    // Still inside the grace: keep the Connecting… spinner and try again in a moment (busy stays on).
+                    say(TailscaleGuide.CONNECTING, false); spinning(true);
+                    main.removeCallbacks(connectRetry); main.postDelayed(connectRetry, TailscaleGuide.GRACE_RETRY_MS);
+                    return;
+                }
+                busy(false); spinning(false);
                 if (failure != null && TailscaleGuide.applies(origin)) { say("", false); showGuide(origin); return; }
                 if (failure != null) { say(failure, true); return; }
                 if (!ServerSettings.save(this, origin)) { say(ServerSwitchGuard.say(ServerSwitchGuard.blocker(this)), true); return; }
@@ -347,15 +374,20 @@ public final class ConnectActivity extends Activity {
         if (install != null) home.setData(android.net.Uri.parse(ServerSettings.origin(this) + install));
         startActivity(home); finish();
     }
+    private void stopConnecting() {
+        connectingSince = 0; main.removeCallbacks(connectRetry); spinning(false);
+        if (checking) { generation++; checking = false; }
+        busy(false);
+    }
     private void back() {
         if (guideOrigin != null) { hideGuide(); return; }
         if (firstRun != null) {
-            if (checking) { generation++; checking = false; busy(false); say("", false); }
+            if (checking || connectingSince != 0) { stopConnecting(); say("", false); }
             else if (firstRun.noWizardShown()) firstRun.showWelcome(true);
             return;
         }
         if (manualFromWelcome && ServerSettings.origin(this).isEmpty()) {
-            if (checking) { generation++; checking = false; busy(false); }
+            stopConnecting();
             say("", false);
             InputMethodManager keyboard = getSystemService(InputMethodManager.class); if (keyboard != null) keyboard.hideSoftInputFromWindow(address.getWindowToken(), 0);
             showChoices(true); return;
@@ -368,7 +400,7 @@ public final class ConnectActivity extends Activity {
 
     /* ---------- Tailscale guide: checks again every few seconds and on return (from Tailscale or Google Play) ---------- */
     private void showGuide(String origin) {
-        guideOrigin = origin;
+        guideOrigin = origin; connectingSince = 0; main.removeCallbacks(connectRetry); spinning(false);
         if (guide == null) {
             guide = new TailscaleGuideView(this, new TailscaleGuideView.Palette(look.base, look.text, look.text2, look.muted, look.accent,
                     look.accent, look.onAccent(), look.surface(), look.border), this::hideGuide);
@@ -414,5 +446,5 @@ public final class ConnectActivity extends Activity {
     }
     @Override protected void onResume() { super.onResume(); resumed = true; if (guideOrigin != null) main.postDelayed(guideTick, 300); }
     @Override protected void onPause() { resumed = false; main.removeCallbacks(guideTick); super.onPause(); }
-    @Override protected void onDestroy() { generation++; main.removeCallbacks(guideTick); super.onDestroy(); }
+    @Override protected void onDestroy() { generation++; main.removeCallbacks(guideTick); main.removeCallbacks(connectRetry); super.onDestroy(); }
 }
