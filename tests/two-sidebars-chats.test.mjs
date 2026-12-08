@@ -62,7 +62,7 @@ test('off, the Desks view: Inbox · Sent · Archived as before; the phone: Inbox
 test('on, the AI apps desktop: Inbox · Tags · Working · Sent, the view in front selected', () => {
   const f = part({ tweaks: ID, shell: 'desktop', layout: 'ai-apps' });
   assert.equal(f.p.topTabs.two(), true);
-  for (const v of ['inbox', 'tags', 'working', 'sent']) assert.deepEqual(pills(f.p.topTabs.pills(v)), [['inbox', v === 'inbox', 'Inbox'], ['tags', v === 'tags', 'Tags'], ['working', v === 'working', 'Working'], ['sent', v === 'sent', 'Sent']], v);
+  for (const v of ['inbox', 'tags', 'working', 'sent']) assert.deepEqual(pills(f.p.topTabs.pills(v)), [['inbox', v === 'inbox', 'Inbox'], ['tags', v === 'tags', 'Folders'], ['working', v === 'working', 'Working'], ['sent', v === 'sent', 'Sent']], v);
 });
 
 test('on: each pill shows its list (Tags the tags, Working only what is still worked on, Sent all of it)', () => {
