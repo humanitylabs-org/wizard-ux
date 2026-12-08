@@ -13,12 +13,14 @@ const SRC = readFileSync(new URL('../web/core/swipe-away.js', import.meta.url), 
 function load({ tweaks = 'wizard/swipe-away', shell = 'phone', innerHeight = 900 } = {}) {
   let now = 1000; const timers = new Map(); let seq = 0;
   const html = { dataset: { tweaks, shell } };
-  const window = { innerWidth: 412, innerHeight };
+  const wl = {};
+  const window = { innerWidth: 412, innerHeight, addEventListener: (k, f) => { (wl[k] ||= new Set()).add(f); }, removeEventListener: (k, f) => { wl[k]?.delete(f); },
+    fire: (k, ev) => [...(wl[k] || [])].forEach(f => f({ type: k, pointerId: 1, ...ev })), listening: k => (wl[k]?.size || 0) };
   const ctx = { window, document: { documentElement: html }, performance: { now: () => now },
     setTimeout: (f, ms) => { timers.set(++seq, { f, at: now + ms }); return seq; }, clearTimeout: id => { timers.delete(id); }, Date, Math, Object, String };
   vm.runInNewContext(SRC, ctx);
   const run = ms => { now += ms; for (const [id, t] of [...timers].sort((a, b) => a[1].at - b[1].at)) if (t.at <= now && timers.has(id)) { timers.delete(id); t.f(); } };
-  return { S: window.WizCore.swipeAway, html, run, tick: ms => { now += ms; } };
+  return { S: window.WizCore.swipeAway, html, run, window, tick: ms => { now += ms; } };
 }
 function el({ top = 800, height = 48 } = {}) {
   const ls = {}; const cls = new Set();
@@ -130,4 +132,16 @@ test('transform mode and a drag class (the Downloads banner) keep Downloads\' ow
   tick(500); e.fire('pointerup', { clientX: 100, clientY: 760 });
   assert.equal(gone, 0); assert.equal(e.style.transform, ''); assert.equal(e.classList.contains('wdl-dragging'), false);
   assert.equal(wasDrag(), true, 'the release of a drag is reported once to its own click handler'); assert.equal(wasDrag(), false);
+});
+
+test('a press released outside the pop-up before it became a drag still ends the hold (its timer resumes)', () => {
+  const { S, run, window } = load(); const e = el(); const t = S.timer(); let hidden = 0;
+  S(e, { enabled: S.on, onHold: on => t.hold(on) });
+  t.set(() => { hidden++; }, 2000);
+  e.fire('pointerdown', { clientX: 100, clientY: 800 });
+  assert.equal(window.listening('pointerup'), 1, 'a press listens for its release anywhere');
+  run(5000); assert.equal(hidden, 0, 'held');
+  window.fire('pointerup', { clientX: 400, clientY: 300 });          // the mouse slid off and was released elsewhere
+  assert.equal(window.listening('pointerup'), 0, 'and stops listening once it ends');
+  run(2100); assert.equal(hidden, 1, 'the timer resumed and ran out');
 });

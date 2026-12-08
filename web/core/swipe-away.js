@@ -62,6 +62,9 @@
       if (!ok(enabled) || !trusted(e) || (e.button || 0) !== 0) { g = null; return; }
       clearTimeout(settle);
       g = { id: e.pointerId, x: e.clientX, y: e.clientY, t: clock(), on: false, dx: 0, dy: 0, v: vert() };
+      // A release anywhere ends the press, also one outside the pop-up before the drag captured the pointer (a mouse
+      // that slid off it): otherwise its paused timer would never resume.
+      try { window.addEventListener('pointerup', end, true); window.addEventListener('pointercancel', end, true); } catch (_) {}
       try { onHold?.(true); } catch (_) {}
     });
     el.addEventListener('pointermove', e => {
@@ -77,8 +80,9 @@
       g.dy = g.v === 'up' ? Math.min(0, dy) : g.v === 'down' ? Math.max(0, dy) : 0;
       paint(g.dx, g.dy);                                   // on the frame of the move: it is under the finger
     });
-    const end = e => {
+    function end(e) {
       if (!g || (e && e.pointerId !== g.id)) return;
+      try { window.removeEventListener('pointerup', end, true); window.removeEventListener('pointercancel', end, true); } catch (_) {}
       const was = g; g = null;
       if (!was.on) { try { onHold?.(false); } catch (_) {} return; }   // a tap: its buttons get the click as always
       dragged = true; if (dragClass) el.classList.remove(dragClass);
@@ -97,7 +101,7 @@
         try { onHold?.(false); } catch (_) {}
       }
       if (eatClick) setTimeout(() => { dragged = false; }, 400);
-    };
+    }
     el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
     const wasDrag = () => { const d = dragged; dragged = false; return d; };
     if (eatClick) el.addEventListener('click', e => { if (wasDrag()) { e.stopImmediatePropagation(); e.stopPropagation(); e.preventDefault(); } }, true);
