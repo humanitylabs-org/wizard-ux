@@ -165,16 +165,58 @@ test('a setup page that hangs is no answer: the phone keeps its Welcome', async 
   assert.ok(d.doc.overlay, 'the Welcome opens')
 })
 
-test('the private AI offer over the first chat closes by itself once the other device answered it', async () => {
-  const pf = { ...PF, offer: null }
-  const d = phone(boxWithAChat({ pf }))
-  await d.boot()
-  await d.advance(1000)
+// Two devices on one fake Agent Service (its private-first answers are written by POST, as wizard-agent-service does).
+function sharedBox(pf) {
+  const box = boxWithAChat({ pf }), inner = box.fetch
+  box.pfState = { ...pf }; box.offers = []
+  box.fetch = async (url, init = {}) => {
+    if (String(url).endsWith('/wizard/v1/private-first')) {
+      if ((init.method || 'GET') === 'POST') { const { offer } = JSON.parse(init.body); box.offers.push(offer); box.pfState = { ...box.pfState, offer } }
+      return { ok: true, status: 200, json: async () => JSON.parse(JSON.stringify(box.pfState)) }
+    }
+    return inner(url, init)
+  }
+  return box
+}
+
+test('the offer is answered once: the Mac answers Later, the phone (stale, same offer open) closes by itself', async () => {
+  const box = sharedBox({ ...PF, offer: null })
+  const mac = phone(box), ph = phone(box)
+  await mac.boot(); await ph.boot()
+  await mac.advance(1000); await ph.advance(1000)
+  assert.match(mac.html(), /Want a fully private AI\?/)
+  assert.match(ph.html(), /Want a fully private AI\?/)
+  mac.press('offer', { offer: 'later' })
+  await mac.advance(1000)
+  await ph.advance(4000)
+  assert.deepEqual(box.offers, ['later'], 'one answer written')
+  assert.equal(ph.doc.overlay ?? null, null, 'the phone closed its copy')
+  assert.ok(ph.log().includes('offer:answered-elsewhere'))
+})
+
+test('both devices answer at the same moment: each answer lands once, neither device is left with the offer', async () => {
+  const box = sharedBox({ ...PF, offer: null })
+  const mac = phone(box), ph = phone(box)
+  await mac.boot(); await ph.boot()
+  await mac.advance(1000); await ph.advance(1000)
+  mac.press('offer', { offer: 'declined' }); ph.press('offer', { offer: 'later' })
+  await mac.advance(5000); await ph.advance(5000)
+  assert.deepEqual([...box.offers].sort(), ['declined', 'later'], 'each device wrote its own answer once, nothing more')
+  assert.equal(mac.doc.overlay ?? null, null, 'the Mac is not left with the offer')
+  assert.equal(ph.doc.overlay ?? null, null, 'the phone is not left with the offer')
+})
+
+test('a resumed Later offer (Settings › Finish setting up) stays open while the answer is unchanged', async () => {
+  const box = sharedBox({ ...PF, offer: 'later' })
+  const d = phone(box)
+  await d.boot(); await d.advance(1000)
+  assert.equal(d.doc.overlay ?? null, null, 'Later: no offer at boot')
+  d.W.open('private')   // what Settings › Privacy › Finish setting up private AI does
+  await d.advance(0)
   assert.match(d.html(), /Want a fully private AI\?/)
-  pf.offer = 'later'   // answered on the Mac
-  await d.advance(4000)
-  assert.equal(d.doc.overlay ?? null, null, 'closed on this device too')
-  assert.ok(d.log().includes('offer:answered-elsewhere'))
+  await d.advance(10000)
+  assert.match(d.html(), /Want a fully private AI\?/, 'unchanged Later is not an answer from elsewhere')
+  assert.ok(!d.log().includes('offer:answered-elsewhere'))
 })
 
 test('the offer stays while nobody has answered it', async () => {

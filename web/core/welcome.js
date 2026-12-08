@@ -346,17 +346,22 @@
   /* One onboarding on two devices (try-wizard issue 342): after a Mac setup both the Mac and the phone open on the first
    * chat with this offer over it. Answered on one (Set up, Later or No thanks: the box keeps the answer), the other
    * closes by itself within a few seconds. */
-  let offerT = 0;
-  function offerFollow() {
+  let offerT = 0, offerSeen = null;
+  const offerKey = s => (s ? String(s.offer || '') + '|' + (s.private_agent ? 'agent' : '') : null);
+  function offerFollow(first = true) {
     clearTimeout(offerT);
     if (!el || !solo || step !== 'private') return;
+    // What the box said when this offer opened (a resumed Later is still Later): only a change is another device's answer.
+    if (first) offerSeen = offerKey(pf);
     const mine = el;
     offerT = setTimeout(async () => {
-      if (el !== mine || step !== 'private' || provider || offerBusy || installing) return offerFollow();
+      if (el !== mine || step !== 'private' || provider || offerBusy || installing) return offerFollow(false);
       const s = await pfRead();
-      if (el !== mine || step !== 'private' || provider || offerBusy || installing) return offerFollow();
-      if (s && (s.offer || s.private_agent)) { log('offer:answered-elsewhere'); close(); try { window.WosSettings?.refresh?.(); } catch (e) {} return; }
-      offerFollow();
+      if (el !== mine || step !== 'private' || provider || offerBusy || installing) return offerFollow(false);
+      const now = offerKey(s);
+      if (offerSeen === null && now !== null) offerSeen = now;
+      else if (now !== null && now !== offerSeen && (s.offer || s.private_agent)) { log('offer:answered-elsewhere'); close(); try { window.WosSettings?.refresh?.(); } catch (e) {} return; }
+      offerFollow(false);
     }, POLL_MS);
   }
   function offerDone() { if (solo) { close(); log('offer:closed'); try { window.WosSettings?.refresh?.(); } catch (e) {} return; } step = nextStep(); provider = null; paint(); }
