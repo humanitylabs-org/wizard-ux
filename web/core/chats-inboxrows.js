@@ -504,7 +504,7 @@ window.WizCore.chatsParts.inboxrows = function ({ actMark, actNeeds, actUnread, 
       av: f.av, from: esc(f.from) + (tag?.word ? `<span class="ch-ib-st" data-tag-place="${esc(tag.word)}">${esc(tag.word)}</span>` : ''), pin, time: esc(ago(LIVE.cardAt(s))), title: (att ? `<span class="ch-at-rk" aria-label="Number ${att.rank}:">${att.rank}</span>` : '') + esc(s.title || 'New chat'), mark: ibMark(m),
       // A saved, unsent draft says "✎ Draft" ahead of the title (wizard-ux issues 1445, 1604), as every Chats row does.
       lead: typeof draftTag === 'function' ? draftTag(s) : '',
-      // Archive like TG style (wizard-ux issue 2063, switch wizard/archive-hold): a chat the agent brought back from the
+      // Archive like TG style (wizard-ux issue 2063, on for everyone): a chat the agent brought back from the
       // archive by writing in it says so until he opens it.
       line: (LIVE.archiveBack?.(s) ? `<em class="ch-ib-back" data-archive-back>Back: ${esc(f.from || agentName(rowAgent(s) === (AGS()?.defaultId?.() || 'hermes') ? '' : rowAgent(s)) || 'Wizard')} wrote</em> ` : '') + esc(clip((att?.why) || ibLine(s), ibCard ? 280 : 160)),
       cur: !!chatVars.rowCur && chatVars.rowCur === s.id, ti: f.ti || '',

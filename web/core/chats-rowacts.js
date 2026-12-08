@@ -45,11 +45,10 @@ window.WizCore.chatsParts.rowacts = function ({ ACT, actRestore, actUndo, attOf,
     // Archive of the open thread: desktop opens the next chat in the drawn list, the phone returns to the chats list
     // (James, 7 Nov 2026); Snooze lands the same way through the same helper.
     // Archive on a thread still working (wizard-ux issue 1997) never stops its run; the reply brings it back to Inbox.
-    // The toast promises that only when this box's Agent Service says it does (bootstrap capability), else plain Archived.
-    const archivingWork = a === 'done' && typeof workingNow === 'function' && !!workingNow(s) && !!window.WizConfig?.has?.('archive_returns_with_reply') && !LIVE.archiveHolds?.(); // issue 2063: held archived
+    // The toast says plain Archived (issue 2063, on for everyone: Archive always holds, never comes back on its own).
     if (a === 'done' && w?.thread === sid) leaveFinishedThread(w, sid);
     else if (!keepThreadOpen() && a !== 'restore' && w && w.thread === sid) threadBack(w);
-    const msg = { done: ['✓', archivingWork ? 'Archived · comes back when it’s done' : followUpActive(s) ? 'Archived · still watching' : 'Archived'], file: ['▤', 'Filing…'], restore: ['↺', 'Restored to Work'] }[a];
+    const msg = { done: ['✓', followUpActive(s) ? 'Archived · still watching' : 'Archived'], file: ['▤', 'Filing…'], restore: ['↺', 'Restored to Work'] }[a];
     // With Channels on, an archive offers Undo for about five seconds (issue 1336), in place of the plain toast. Undo
     // waits for the archive's own write to settle (a restore while it is in flight is refused as busy), then restores.
     let archiving = null;

@@ -1,8 +1,8 @@
 // An archived chat stays archived when every list read is refused (wizard-ux issue 2427).
 // The real web/live.js code in a vm: patchSnap (an accepted Archive / Restore / Snooze also lands in the list this
 // device stored, which writeSnap only rewrites after a read that worked) and holdApply (a stored row never ends the
-// wizard/archive-hold hold). The browser proof on a box whose proxy refuses list reads (414) is
-// tests/qa-archive-stays-2427.cjs (phone + desktop, switch on and off, reopening the app).
+// archive hold, on for everyone since #2063). The browser proof on a box whose proxy refuses list reads (414) is
+// tests/qa-archive-stays-2427.cjs (phone + desktop, reopening the app).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -60,20 +60,19 @@ function holdHarness() {
   const store = {}, clock = { now: Date.parse('2026-12-04T10:00:00Z') };
   const ctx = vm.createContext({
     Date: class extends Date { static now() { return clock.now; } },
-    document: { documentElement: { dataset: { tweaks: 'wizard/archive-hold' } } },
     localStorage: { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = String(v); } },
     PEND: new Map(), WORKING: new Set(['submitting', 'queued', 'running', 'stopping']), inWorking: () => false,
     needsApproval: s => ['waiting_for_approval', 'unknown'].includes(s.status), titleScope: s => `${s.agent || 'hermes'}:${s.id}`,
     DAY: 864e5, J: {}, aq: () => '', req: () => Promise.resolve({ ok: true }), STORED_ROWS: new WeakSet(),
     setTimeout: fn => fn(), isFinite, JSON, Math, Object, Map,
   });
-  vm.runInContext(cut(live, '  const ARCHIVE_HOLD =', '  const STOPPING = new Map();') + '\nthis.H = { holdStart, holdApply, HOLD };', ctx);
+  vm.runInContext(cut(live, '  const HOLD_KEY =', '  const STOPPING = new Map();') + '\nthis.H = { holdStart, holdApply, HOLD };', ctx);
   const iso = ms => new Date(ms).toISOString(), t0 = clock.now;
   const row = (fields = {}) => ({ id: 's1', status: 'completed', runId: 'run-1', archived: false, lastUserAt: iso(t0 - 600e3), lastAssistantAt: iso(t0 - 500e3), ...fields });
   return { ctx, H: ctx.H, clock, row, iso };
 }
 
-test('archive-hold: a stored (not freshly read) row keeps the chat archived and the hold alive past 60 s', () => {
+test('a stored (not freshly read) row keeps the chat archived and the hold alive past 60 s', () => {
   const t = holdHarness();
   t.H.holdStart({ id: 's1', status: 'completed', runId: 'run-1' });
   t.clock.now += 5 * 60e3;
@@ -86,7 +85,7 @@ test('archive-hold: a stored (not freshly read) row keeps the chat archived and 
   assert.equal(t.H.HOLD['hermes:s1'], undefined);
 });
 
-test('archive-hold: his own send still brings a stored row back', () => {
+test('his own send still brings a stored row back', () => {
   const t = holdHarness();
   t.H.holdStart({ id: 's1', status: 'completed', runId: 'run-1' });
   t.clock.now += 5 * 60e3;

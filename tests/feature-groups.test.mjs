@@ -19,7 +19,7 @@ function harness({ on, channel = 'latest', appFails = false }) {
     { id: 'wizard/skins-look-only', name: 'Skins are look only', author: 'wizard', area: 'settings', on: true },
     { id: 'miguel/archive-top', name: 'Archive on top', author: 'miguel', area: 'chats', on: false },
     { id: 'wizard/smart-inbox', name: 'Smart inbox', author: 'wizard', area: 'chats', on: false },
-    { id: 'wizard/archive-hold', name: 'Archive stays archived', author: 'wizard', area: 'chats', on: false },
+    { id: 'wizard/image-zoom', name: 'Zoom in on pictures', author: 'wizard', area: 'chats', on: false },
     { id: 'miguel/send-and-go', name: 'Send and go', author: 'miguel', area: 'desktop', on: false },
     { id: 'miguel/calm-offline', name: 'Calm offline card', author: 'miguel', area: 'phone', on: false },
     { id: 'wizard/update-bug-reports', name: 'Tell the team about failed updates', author: 'wizard', area: 'behind-the-scenes', on: false },
@@ -89,7 +89,7 @@ test('switch on: Chats, Phone, Desktop, Settings, the apps by name, Behind the s
   const g = groups(h.page());
   assert.deepEqual(g.map(x => x.title), ['Chats', 'Phone', 'Desktop', 'Settings', 'Calendar', 'Messenger', 'Behind the scenes']);
   assert.deepEqual(g.map(x => x.key), ['chats', 'phone', 'desktop', 'settings', 'app:wizard-calendar', 'app:messenger', 'behind-the-scenes']);
-  assert.deepEqual(g[0].names, ['Archive on top', 'Archive stays archived', 'Smart inbox']);
+  assert.deepEqual(g[0].names, ['Archive on top', 'Smart inbox', 'Zoom in on pictures']);
   assert.deepEqual(g[3].names, ['Skins are look only', 'Tidier Try new features']);
   assert.deepEqual(g[4].names, ['Drag events', 'Week numbers'], 'an app\'s switches under its display name, A to Z');
   assert.deepEqual(g[5].names, ['Photo groups'], 'app name from the App Manager\'s app list when the switch has none');

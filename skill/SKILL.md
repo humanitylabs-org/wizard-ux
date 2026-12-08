@@ -178,7 +178,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Alerts as equal cards**: One at a time; Done opens the next.
 - **App cards and widgets on Home**: Pin app cards or widgets to Home.
 - **Archive and Snooze at the top**: In an open chat's top right.
-- **Archive stays archived**: Back on your send or an agent post.
 - **Big phone bar icons**: Phone.
 - **Bottom app bar on desktop**: Any width.
 - **Calm offline card**: One next step, Check again.
@@ -233,6 +232,7 @@ Switches that are ordinary settings or views, not tester switches:
 - **Open the holding app**: Update banner opens it. Where: Settings › Try new features › Open the holding app.
 
 No longer switches (owners and old chats may still name them):
+- **Archive stays archived**: on for all: Archive holds, a reply never un-archives it.
 - **Agent does Google setup**: on for all.
 - **Filled phone bar**: on for all.
 - **Send some answers**: on for all.

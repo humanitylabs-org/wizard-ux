@@ -154,7 +154,7 @@ test('the archive PATCH names its source in the X-Wizard-Archive-Source header, 
   const archive = between(src, '    archive(id, { file = false } = {}) {', '    // Stop exactly the watcher').trim().replace(/,$/, '');
   const restore = between(src, '    restore(id, { source = \'\' } = {}) {', '\n    },\n') + '\n    }';
   const sent = [];
-  const ctx = { Promise, JSON, Date, setTimeout, readRestored: () => ({}), writeRestored() {}, aq: () => '', J: { 'Content-Type': 'application/json' }, hasNew: () => false, titleScope: s => s.id,
+  const ctx = { Promise, JSON, Date, setTimeout, readRestored: () => ({}), writeRestored() {}, aq: () => '', J: { 'Content-Type': 'application/json' }, hasNew: () => false, titleScope: s => s.id, holdStart() {}, holdEnd() {},
     req: async (url, o) => { sent.push({ url, method: o.method, headers: o.headers, body: JSON.parse(o.body) }); return {}; } };
   vm.createContext(ctx);
   vm.runInContext(`this.LIVE = { session(id) { return { id, title: 'T' } }, seenOf() {}, markSeen() {}, emit() {}, refresh() {}, async _act(id, patch, write) { await write(this.session(id)); return true; }, ${archive}, ${restore} };`, ctx);
