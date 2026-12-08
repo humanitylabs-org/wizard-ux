@@ -136,12 +136,12 @@ window.WizCore.appParts.agentorb = function ({ $, agentInfo, APP, appAt, APPS, a
   const appWin = id => { const w = appVars.W[id]; return w?.app === 'frame' && w.appId && !w.from && !w.workflow ? w : null; };
   const appWinFacts = id => { const w = appWin(id), el = w && deskOf(id) >= 0 && track.querySelector(`.win[data-win="${id}"]`);
     return el ? { wid: id, app: w.appId, name: APP[w.appId]?.name || winApp(w).name || w.appId, el, bar: el.querySelector(':scope > .wbar'), body: el.querySelector(':scope > .wbody') } : null; };
-  const hostedOver = (wid, sid) => { const fr = track.querySelector(`.win[data-win="${wid}"] iframe.appframe`); if (fr && CHATS.openHosted(wid, fr, sid)) return true; if (sid === '__new__') return false; openWizardThread(sid); return true; };
+  const hostedOver = (wid, sid, opts) => { const fr = track.querySelector(`.win[data-win="${wid}"] iframe.appframe`); if (fr && CHATS.openHosted(wid, fr, sid, opts)) return true; if (sid === '__new__') return false; openWizardThread(sid); return true; };
   window.WosAppChats?.attach({
     wins: () => Object.keys(appVars.W).map(appWinFacts).filter(Boolean),
     front: () => { const fr = frontAppFrame(), id = fr && appVars.desks[appVars.idx]?.focus; return id ? appWinFacts(id) : null; },
-    openThread: (wid, sid) => hostedOver(wid, sid),
-    newChat: wid => hostedOver(wid, '__new__'),
+    openThread: (wid, sid, opts) => hostedOver(wid, sid, opts),
+    newChat: (wid, opts) => hostedOver(wid, '__new__', opts),
     watchBack: (isOpen, close, name) => phoneBack?.watch?.(isOpen, close, name),
     agents: () => { const AG = window.WosAgents; return (AG?.visible?.() || AG?.list || []).filter(a => a && AG.isOther?.(a.id)).map(a => ({ id: a.id, label: a.label || a.id })); },
     appOfWin: wid => appWin(wid)?.appId || '',

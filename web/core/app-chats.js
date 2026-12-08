@@ -4,7 +4,7 @@
  *  - a long press opens a small row of targets above the orb (AI chats, other agents): slide onto one, let go, talk;
  *  - the app's chats, newest first, open in a panel over the app from a chats button in the app header's rightmost slot
  *    (the slot wizard-os#1205 keeps for it) or a swipe in from the right edge; swipe back, X or Back closes it. A row
- *    opens the real thread over the app (Chats' hosted thread), New chat a typed one;
+ *    opens the real thread over the app (Chats' hosted thread), New chat a typed one; Back from either is this list again;
  *  - a chat of the app with an unread reply lights a badge on that button; a tap on it opens the newest such reply;
  *  - the first app opened shows a one-line tip for the swipe, once;
  *  - an app opened from its own home-screen icon gets the orb bottom right (core/single-app-session.js).
@@ -124,7 +124,8 @@
     panel = { wid, app: w.app, name: w.name, el };
     bindPanel(panel);
     renderPanel();
-    requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('open')));
+    // Back out of a chat opened from this list (wizard-ux issue 2583): the list is just there again, no slide in.
+    if (opts.back) el.classList.add('open'); else requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('open')));
     seenTip();
     return true;
   }
@@ -157,9 +158,12 @@
     p.el.addEventListener('click', e => {
       const act = e.target.closest('[data-appchats]')?.dataset.appchats;
       if (act === 'close') return close();
-      if (act === 'new') { const wid = p.wid; close(true); host?.newChat?.(wid); return; }
+      // A chat opened from this list comes back to it: Back (or the chat's back arrow) unwinds one layer, chat → this
+      // list → the app, never straight to the app (wizard-ux issue 2583).
+      const wid = p.wid, onBack = () => { open(wid, { back: true }); };
+      if (act === 'new') { close(true); host?.newChat?.(wid, { onBack }); return; }
       const sid = e.target.closest('[data-appchats-sid]')?.dataset.appchatsSid;
-      if (sid) { const wid = p.wid; close(true); host?.openThread?.(wid, sid); }
+      if (sid) { close(true); host?.openThread?.(wid, sid, { onBack }); }
     });
     // Swipe back (left to right) closes it, as it came in.
     let g = null;

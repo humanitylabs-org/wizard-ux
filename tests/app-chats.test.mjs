@@ -140,3 +140,52 @@ test('switch wizard/app-chats-list: the app\'s chats open as the AI chats list o
     assert.equal(calls.some(c => c[0] === 'openThread'), false, 'never a bare thread with no list under it');
   }
 });
+
+// owner-correction: humanitylabs-org/wizard-ux#2583 · 2026-12-08 · "back unwinds exactly one layer: chat → that app's chats list → (back again) the app"
+// A chat opened from an app's chats list comes back to that list: the row and New chat hand the host an onBack that
+// lays the list over the app again at once (core/chats.js runs it when Back or the chat's back arrow leaves the chat).
+// A chat opened another way (the badge's newest reply) has none: Back from it lands on the app. Browser run on the
+// phone shell (boundary off and on) and an app's own home-screen window: tests/qa-app-chats-back.cjs.
+test('Back from a chat opened from an app\'s chats list lands on that list, then on the app', async () => {
+  const { createDocument } = await import('./fixtures/mini-dom.mjs');
+  const doc = createDocument();
+  const el = doc.createElement('div'); doc.body.append(el);
+  const proto = Object.getPrototypeOf(el); // the small DOM has no replaceChildren
+  if (!proto.replaceChildren) proto.replaceChildren = function (...ns) { for (const n of [...this.childNodes]) n.remove(); this.append(...ns); };
+  const t = Date.parse('2026-12-08T07:00:00Z');
+  const { api } = load({ sessions: [row('cal-1', t)], extra: { document: doc } });
+  api.tag('cal-1', 'wizard-movies');
+  const opened = [];
+  const host = { wins: () => [{ wid: 'w1', app: 'wizard-movies', name: 'Movies', el }], front: () => null,
+    openThread: (wid, sid, opts) => { opened.push({ wid, sid, onBack: opts?.onBack }); return true; },
+    newChat: (wid, opts) => { opened.push({ wid, sid: '__new__', onBack: opts?.onBack }); return true; } };
+  api.attach(host);
+  const panel = () => el.querySelector('.wapp-chats-panel');
+  assert.equal(api.open('w1'), true);
+  assert.equal(panel().querySelector('.wapp-chats-title').textContent, 'Movies chats');
+  panel().querySelector('[data-appchats-sid="cal-1"]').click();
+  assert.equal(api.isOpen(), false, 'the list closes for the chat');
+  assert.equal(panel(), null);
+  assert.deepEqual(opened.map(o => [o.wid, o.sid, typeof o.onBack]), [['w1', 'cal-1', 'function']]);
+  // Back out of the chat: Movies chats again, shown at once (no slide in), its row still there.
+  opened[0].onBack();
+  assert.equal(api.isOpen(), true, 'Back from the chat lands on the app\'s chats list');
+  assert.equal(api.openWid(), 'w1');
+  assert.ok(panel().classList.contains('open'), 'the list is there at once');
+  assert.ok(panel().querySelector('[data-appchats-sid="cal-1"]'), 'with the app\'s chats');
+  // Back again: the list closes, the app is what is left.
+  api.close();
+  assert.equal(api.isOpen(), false, 'Back again lands on the app');
+  // New chat from the list comes back to the list too.
+  api.open('w1');
+  panel().querySelector('[data-appchats="new"]').click();
+  assert.equal(opened[1].sid, '__new__');
+  opened[1].onBack();
+  assert.equal(api.isOpen(), true, 'Back from a New chat lands on the list');
+  api.close();
+  // A chat opened straight away (the badge's reply), not from the list: no way back to a list it never came from.
+  api.open('w1', { sid: 'cal-1' });
+  assert.equal(opened[2].sid, 'cal-1');
+  assert.equal(opened[2].onBack, undefined, 'a chat not opened from the list goes back to the app');
+  assert.equal(api.isOpen(), false);
+});
