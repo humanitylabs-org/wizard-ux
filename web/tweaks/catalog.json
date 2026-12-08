@@ -58,8 +58,7 @@
     "wizard/agent-build-previews",
     "wizard/messenger-default",
     "wizard/status-marks",
-    "wizard/inbox-cards",
-    "wizard/one-stop"
+    "wizard/inbox-cards"
   ],
   "defaults": [
     "wizard/update-hold-open"

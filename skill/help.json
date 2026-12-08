@@ -446,10 +446,6 @@
       "help": "Cards, summaries open.",
       "where": "Settings › Try new features › Inbox as catch-up cards"
     },
-    "wizard/one-stop": {
-      "help": "Running chat: Stop only in the box.",
-      "where": "Settings › Try new features › One Stop button"
-    },
     "wizard/status-marks": {
       "help": "One clear mark per chat row.",
       "where": "Settings › Try new features › Clear status marks in Chats"

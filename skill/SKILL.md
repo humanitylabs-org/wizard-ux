@@ -206,7 +206,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Old AI in Welcome**: Importer step: Welcome, Mac setup.
 - **One app frame**: Every app's header.
 - **One quiet phone notification**: Android: no Ready line.
-- **One Stop button**: Running chat: Stop only in the box.
 - **One-tap Snooze · bottom of Ready**: Snooze parks it at Ready's bottom.
 - **Preview apps your agent builds**: Agent-built apps preview in chat.
 - **Private first setup**: New installs start private with Tinfoil.
