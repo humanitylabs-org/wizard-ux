@@ -593,7 +593,7 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
    * desktop panel, a full Chats window) is a title bar naming the bottom tab, Inbox (with its count pill), Tags or Sent,
    * then the search and filter icons; the search field opens under it only while searching or filtering. Inbox has no
    * section row (fold + sort): the sort is in the filter sheet. */
-  const TB_TITLE = { inbox: 'Inbox', tags: 'Tags', sent: 'Sent', working: 'Working' };
+  const TB_TITLE = { inbox: 'Inbox', tags: 'Folders', sent: 'Sent', working: 'Working' };
   // The tab this list's title bar names, or '' (not the main agent's tabbed list).
   function titleBarTab(w) {
     return sentTabsOn(w) ? (topTabs.working(w) ? 'working' : sentTab(w)) : ''; // the AI apps sidebar pane too (wizard-ux issue 1966), as its tabs; Working: wizard-os issue 1341
