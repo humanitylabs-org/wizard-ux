@@ -127,13 +127,6 @@ window.WizCore.chatsParts.setup = function ({ AGS, attOf, ch, chanStoreMove, cha
   // again changes nothing. Removing stays its own row-sheet action.
   function fileInSpace(key, sid, agent) {
     const from = spacesOf(sid), name = spaces().find(x => x.id === key)?.name || (SPACE.ch ? 'channel' : SPACE.one);
-    // Tags on (wizard-agent-service issue 608): choosing a tag adds it, choosing one the chat has removes it; the chat
-    // keeps its other tags. Folders (wizard-ux issue 2585, switch wizard/chat-folders): a move, as channels below.
-    if (typeof chanTags === 'function' && chanTags() && !window.WizCore?.chatFolders?.on?.()) {
-      const had = from.some(x => x.id === key);
-      if (!spaceMember(key, sid, !had, agent)) return false;
-      toast('✓', `${had ? 'Removed' : 'Tagged'} ${name}`, 1600); return true;
-    }
     if (from.length === 1 && from[0].id === key) { toast('✓', `Already in ${name}`, 1600); return false; }
     if (!spaceMember(key, sid, true, agent)) return false;
     toast('✓', `${from.length ? 'Moved to' : 'Added to'} ${name}`, 2000); return true;
@@ -142,10 +135,10 @@ window.WizCore.chatsParts.setup = function ({ AGS, attOf, ch, chanStoreMove, cha
   // atomic move to null). Already in General changes nothing.
   function fileInGeneral(sid, agent) {
     const from = spacesOf(sid);
-    const tags = typeof chanTags === 'function' && chanTags(), fold = tags && !!window.WizCore?.chatFolders?.on?.(); // (folders: wizard-ux issue 2585)
-    if (!from.length) { toast('✓', fold ? 'Not in a folder' : tags ? 'No tags yet' : 'Already in General', 1600); return false; }
+    const tags = typeof chanTags === 'function' && chanTags(); // (folders: wizard-ux issue 2585, on for everyone)
+    if (!from.length) { toast('✓', tags ? 'Not in a folder' : 'Already in General', 1600); return false; }
     let ok = false; for (const s of from) ok = spaceMember(s.id, sid, false, agent) || ok;
-    if (ok) toast('✓', fold ? 'Taken out of its folder' : tags ? 'Tags removed' : 'Moved to General', 2000); return ok;
+    if (ok) toast('✓', tags ? 'Taken out of its folder' : 'Moved to General', 2000); return ok;
   }
   return { agoText, BOOM, byStatus, fileInGeneral, fileInSpace, focusedAgent, INC, isWorking, KIT, matchFilters, md, paintPins, PIN, PIN_SVG, PINS_KEY, pinsOn, SEC_OPEN_KEY, SECTIONS_DAY, SECTIONS_STATUS, setFilter, SPACE, spaceAgent, spaceContains, spaceMember, spaces, SPACES_KEY, spacesOf, STALE_LIST, STATUS, statusEntries, subjectOf, subjects, TOPIC, topicOn, toTurns, visibleSpaces, WORKING_ST, bindLate: v => { if ('renderChats' in v) renderChats = v.renderChats; if ('snoozeLast' in v) snoozeLast = v.snoozeLast; } };
 };

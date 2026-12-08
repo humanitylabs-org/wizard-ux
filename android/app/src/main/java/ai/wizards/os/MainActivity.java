@@ -1940,6 +1940,9 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
     @Override
     protected void onActivityResult(int code, int result, Intent data) {
         super.onActivityResult(code, result, data);
+        // Add a Wizard › Scan QR code (wizard-ux#2599): only a checked Wizard address or a reason goes to the page.
+        com.google.zxing.integration.android.IntentResult qr = com.google.zxing.integration.android.IntentIntegrator.parseActivityResult(code, result, data);
+        if (qr != null) { if (web != null) web.evaluateJavascript(WizardScan.script(qr.getContents()), null); return; }
         if (code != REQ_FILE || pendingFiles == null) return;
         // The camera wrote into our file (straight camera, or Camera picked from the picker): hand that photo over.
         java.io.File photo = pendingPhoto;
@@ -2408,6 +2411,18 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
         public String knownWizards() {
             if (MainActivity.this instanceof AppSessionActivity || !onShell()) return "[]";
             return ServerSettings.known(MainActivity.this);
+        }
+        /**
+         * Add a Wizard › Scan QR code (wizard-ux#2599): the same camera scanner Connect uses, from the shell, without
+         * leaving the current Wizard. Answers "started" (the page gets a wos-wizard-scan event, WizardScan) or "refused".
+         */
+        @JavascriptInterface
+        public String scanWizardQr() {
+            if (MainActivity.this instanceof AppSessionActivity || !onShell()) return "refused";
+            runOnUiThread(() -> new com.google.zxing.integration.android.IntentIntegrator(MainActivity.this)
+                    .setDesiredBarcodeFormats(com.google.zxing.integration.android.IntentIntegrator.QR_CODE)
+                    .setPrompt("Scan the Wizard QR in Setup").setBeepEnabled(false).setOrientationLocked(false).initiateScan());
+            return "started";
         }
         /** The current Wizard's shell names itself, so the next Wizard can list this one by name. */
         @JavascriptInterface

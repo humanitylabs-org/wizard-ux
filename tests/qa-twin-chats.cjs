@@ -170,13 +170,13 @@ async function run(browser, shell) {
       const xish = b => /^(Close|Hide)\b/.test(b) && !/sidebar/.test(b); // (AI apps' ◫ "Close sidebar" folds the sidebar: not an X)
       assert.ok(!A.btns.some(xish) && !H.btns.some(xish), '1. no X (nor Hide) ' + JSON.stringify({ A: A.btns, H: H.btns }));
       // 2. One title per screen, the same place, size and weight.
-      assert.deepEqual(titles(A), ['AI chats'], '2. AI chats: one title ' + JSON.stringify(A.titles));
-      assert.deepEqual(titles(H), ['Human chats'], '2. Human chats: one title, no "Messenger" over it ' + JSON.stringify(H.titles));
+      assert.deepEqual(titles(A), ['AI Chats'], '2. AI chats: one title ' + JSON.stringify(A.titles));
+      assert.deepEqual(titles(H), ['Human Chats'], '2. Human chats: one title, no "Messenger" over it ' + JSON.stringify(H.titles));
       const [ta, th] = [A.titles[0], H.titles[0]];
       // (where under its own bar: the desktop places the two windows side by side)
       assert.ok(Math.abs((ta.t - A.bar.t) - (th.t - H.bar.t)) <= 1 && Math.abs((ta.l - A.bar.l) - (th.l - H.bar.l)) <= 1 && ta.size === th.size && String(ta.weight) === String(th.weight), '2. both titles in the same place and style ' + JSON.stringify({ ta, th }));
       // 3. All the controls on one row under the title, the list right after it.
-      for (const [n, x] of [['AI chats', A], ['Human chats', H]]) {
+      for (const [n, x] of [['AI Chats', A], ['Human Chats', H]]) {
         assert.ok(x.row && x.rowCtl.length >= 4, `3. ${n}: a row of controls ` + JSON.stringify(x));
         assert.ok(x.rowCtl.every(c => c.t >= x.row.t - 1 && c.b <= x.row.b + 1 && c.r <= x.row.r + 1 && c.l >= x.row.l - 1), `3. ${n}: every control on the one row ` + JSON.stringify(x.rowCtl));
         for (let i = 1; i < x.rowCtl.length; i++) assert.ok(x.rowCtl[i].l >= x.rowCtl[i - 1].r - 1, `3. ${n}: no control hides another (every word whole) ` + JSON.stringify(x.rowCtl));
@@ -196,14 +196,14 @@ async function run(browser, shell) {
       if (phone) { await page.evaluate(() => __wos.openSheet('inbox')); await nap(1500); }
       const FA = entry.flippedAi = await page.evaluate(header, 'ai'); await shot('4-ai-chats-off');
       if (shell !== 'aiapps') assert.ok(FA.btns.some(b => /^Close\b/.test(b)), 'flipped off: AI chats has its X back ' + JSON.stringify(FA.btns));
-      if (BASE === 'plain') assert.ok(!FA.row?.aic && !FA.titles.some(t => t.text === 'AI chats'), 'flipped off (nothing else on): today\'s Chats header and name are back ' + JSON.stringify(FA));
+      if (BASE === 'plain') assert.ok(!FA.row?.aic && !FA.titles.some(t => t.text === 'AI Chats'), 'flipped off (nothing else on): today\'s Chats header and name are back ' + JSON.stringify(FA));
       // And on again, live: both twins come back without a reload.
       await page.evaluate(id => window.WosExperience.toggle(id), ID); await nap(2000);
       const NA = entry.againAi = await page.evaluate(header, 'ai');
-      assert.ok(NA.row?.aic && titles(NA).join() === 'AI chats' && !NA.btns.some(b => /^(Close|Hide)\b/.test(b) && !/sidebar/.test(b)), 'on again: AI chats\' twin header is back at once ' + JSON.stringify(NA));
+      assert.ok(NA.row?.aic && titles(NA).join() === 'AI Chats' && !NA.btns.some(b => /^(Close|Hide)\b/.test(b) && !/sidebar/.test(b)), 'on again: AI chats\' twin header is back at once ' + JSON.stringify(NA));
       if (phone) { await page.locator('text=Messenger').filter({ visible: true }).last().click(); await nap(1500); }
       const NH = entry.againHuman = await page.evaluate(header, 'messenger');
-      assert.ok(NH.inner.twin && titles(NH).join() === 'Human chats', 'on again: Human chats\' twin header is back at once ' + JSON.stringify(NH));
+      assert.ok(NH.inner.twin && titles(NH).join() === 'Human Chats', 'on again: Human chats\' twin header is back at once ' + JSON.stringify(NH));
     }
     entry.pass = true;
     assert.deepEqual(entry.errors, [], 'page errors');

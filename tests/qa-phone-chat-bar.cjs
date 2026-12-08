@@ -5,7 +5,7 @@
 // Phone 412x915, then 360, 320 and 280 px wide.
 // QA_SWITCH=on: 1. the bar reads Home · AI · (orb) · Humans · Apps; the tile in front has a filled accent pill behind its
 // icon, the accent colour and a bold label, the others are muted; tapping AI / Humans switches lists in place (the frame
-// is not reloaded). 2./3. neither list has a window title bar, a title ("AI chats", "Human chats", "Messenger", the
+// is not reloaded). 2./3. neither list has a window title bar, a title ("AI Chats", "Human Chats", "Messenger", the
 // agent's name) or an X. 4. one row at the top with only the controls, the list right under it. 5. both rows are twins:
 // the same top, height, side padding and control order (tabs, the app's own action, search, filter, ⋯). 6. at every
 // width the row is one line with no sideways scroll; words shrink to icons first, then controls move into ⋯ in the
@@ -161,7 +161,7 @@ const report = { origin, web, messenger: msgRoot, switch: SWITCH, steps: {} };
     await page.frameLocator('.desk iframe').first().locator('.u-person', { hasText: 'Ana Silva' }).first().waitFor({ timeout: 20000 }); await nap(1500);
     const H = report.steps.humans = await front(), BH = report.steps.barHumans = await bar(); await shot('2-humans');
     if (!SWITCH) {
-      assert.deepEqual(BA.tiles.map(t => t.label), ['Home', 'AI chats', 'Messages', 'Apps'], 'off: today\'s bar ' + JSON.stringify(BA.tiles));
+      assert.deepEqual(BA.tiles.map(t => t.label), ['Home', 'AI Chats', 'Messages', 'Apps'], 'off: today\'s bar ' + JSON.stringify(BA.tiles));
       assert.ok(A.wbar && A.x && H.wbar && H.x, 'off: both windows keep their title bar and X ' + JSON.stringify({ A: A.wbar, H: H.wbar }));
       assert.ok(H.titles.includes('Human chats') || !H.attrs.humanChats, 'off: Messenger as today ' + JSON.stringify(H));
       assert.ok(!H.attrs.phoneBar, 'off: Messenger sees no phone bar');
@@ -175,7 +175,7 @@ const report = { origin, web, messenger: msgRoot, switch: SWITCH, steps: {} };
         assert.ok(on.weight >= 700 && on.color === b.accent && on.pill !== 'rgba(0, 0, 0, 0)', '1. in front: bold, accent, a filled pill ' + JSON.stringify({ on, accent: b.accent }));
         assert.ok(off.every(t => t.weight < 700 && t.opacity < 0.7 && t.pill === 'rgba(0, 0, 0, 0)'), '1. the others are muted ' + JSON.stringify(off));
       }
-      assert.deepEqual(BA.tiles.filter(t => t.sec === 'chats' || t.sec === 'slot').map(t => t.aria.split(',')[0]), ['AI chats', 'Human chats'], '1. screen readers hear the long names');
+      assert.deepEqual(BA.tiles.filter(t => t.sec === 'chats' || t.sec === 'slot').map(t => t.aria.split(',')[0]), ['AI Chats', 'Human Chats'], '1. screen readers hear the long names');
       // 2./3. No window bar, no title, no X.
       for (const [S, n] of [[A, 'AI'], [H, 'Humans']]) {
         assert.equal(S.wbar, null, `2. ${n}: no window title bar ` + JSON.stringify(S.wbar));
@@ -250,7 +250,7 @@ const report = { origin, web, messenger: msgRoot, switch: SWITCH, steps: {} };
       // Where there is room (a tablet-wide phone shell) the bar spells them out.
       await page.setViewportSize({ width: 720, height: 1000 }); await nap(800);
       const BW = report.steps.barWide = await bar(); await shot('9-wide-bar');
-      assert.deepEqual(BW.tiles.filter(t => t.sec === 'chats' || t.sec === 'slot').map(t => t.label), ['AI chats', 'Human chats'], '1. wide: AI chats · Human chats ' + JSON.stringify(BW.tiles));
+      assert.deepEqual(BW.tiles.filter(t => t.sec === 'chats' || t.sec === 'slot').map(t => t.label), ['AI Chats', 'Human Chats'], '1. wide: AI chats · Human chats ' + JSON.stringify(BW.tiles));
       // An open chat keeps its own header with Back (the window bar was never its way back), and Back returns to the list.
       await page.setViewportSize({ width: 412, height: 915 }); await nap(600);
       await tap('chats');
@@ -268,7 +268,7 @@ const report = { origin, web, messenger: msgRoot, switch: SWITCH, steps: {} };
       if (!ALSO.length) assert.ok(!AO.row, 'flipped off live: AI chats drops the fitted row without a tap ' + JSON.stringify(AO.row));
       else assert.ok(AO.wbar, 'flipped off live with ' + ALSO + ': the window bar is back ' + JSON.stringify(AO.wbar));
       await tap('slot'); const HO = report.steps.offHumans = await front(), BO = await bar();
-      assert.deepEqual(BO.tiles.map(t => t.label), ['Home', 'AI chats', 'Messages', 'Apps'], 'flipped off: today\'s bar');
+      assert.deepEqual(BO.tiles.map(t => t.label), ['Home', 'AI Chats', 'Messages', 'Apps'], 'flipped off: today\'s bar');
       if (!ALSO.length) assert.ok(AO.wbar && AO.x && HO.wbar && HO.x && !HO.attrs.phoneBar, 'flipped off: window bars and X back, Messenger as today ' + JSON.stringify({ AO: AO.wbar, HO: HO.wbar, attrs: HO.attrs }));
       else assert.ok(AO.wbar && HO.wbar && !HO.attrs.phoneBar, 'flipped off with ' + ALSO + ': window bars back, Messenger leaves the phone bar mode ' + JSON.stringify({ AO: AO.wbar, HO: HO.wbar, attrs: HO.attrs }));
     }

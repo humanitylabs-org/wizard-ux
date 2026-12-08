@@ -93,7 +93,7 @@ export function splitPart({ aadVars, anim, api, applySizes, appName, appTile, ch
     if (aadVars.pane) { pName.textContent = appName(aadVars.pane.id); pIcon.replaceChildren(appTile(aadVars.pane.id, 'aad-tile is-xs')); pX.setAttribute('aria-label', `Hide ${appName(aadVars.pane.id)} (Esc), it keeps running`); }
     // Twin chats (wizard-ux issue 2160, switch wizard/twin-chats): Messenger's pane is headed Human chats, AI chats' twin.
     const twin = !!aadVars.pane && /^(wizard-)?messenger$/.test(aadVars.pane.id || '') && (globalThis.document?.documentElement?.dataset?.tweaks || '').split(' ').includes('wizard/twin-chats');
-    pTop.toggleAttribute?.('data-twin', twin); if (twin) pName.textContent = 'Human chats';
+    pTop.toggleAttribute?.('data-twin', twin); if (twin) pName.textContent = 'Human Chats';
     paintTools();
     if (aadVars.loadId && aadVars.pane?.id === aadVars.loadId) waitLoaded(); else if (aadVars.loadId && !aadVars.want) doneLoading();
   }

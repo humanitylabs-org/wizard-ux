@@ -163,8 +163,8 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
     } catch (_) { return false; }
   }
   // A tab's button with `hidden` added while tagsHidden says so (only ever the Tags tab).
-  // The Tags tab's name: "Folders" with wizard/chat-folders on (wizard-ux issue 2585).
-  const tagsWord = () => window.WizCore?.chatFolders?.on?.() ? 'Folders' : 'Tags';
+  // The Tags tab's name is "Folders" (wizard-ux issue 2585, on for everyone).
+  const tagsWord = () => 'Folders';
   const tagsHide = (k, html, hide) => k === 'tags' && hide ? html.replace('<button ', '<button hidden ') : html;
   function sentBar(w) {
     const cur = sentTab(w), noTags = tagsHidden(w), tab = (k, label) => tagsHide(k, `<button type="button" role="tab" data-chtab="${k}" aria-selected="${cur === k}"${cur === k ? ' class="on"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${TAB_SVG[k]}</svg><span>${label}</span></button>`, noTags);
@@ -219,7 +219,7 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
    * row of controls sits under it (this header; Messenger draws its own twin row when it sees this switch on the shell
    * page, wizard-messenger static/unified.js). The window side is core/twin-chats.js. Off: nothing changes. */
   const TWIN_CHATS = 'wizard/twin-chats';
-  topTabs.aiTitle = 'AI chats';
+  topTabs.aiTitle = 'AI Chats';
   // On for this list: the switch, and the main agent's own list (never a routed agent's: they keep today's list).
   topTabs.aiMain = w => topTabs.ai() && sentTabsOn(w);
   // The row: `n` Inbox's count, `searching` the field is open, `filtered` a filter is set, `sheet` the filter menu is open,
@@ -241,7 +241,7 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
     // The AI chats pill bar (wizard-ux issue 2235) holds the tabs, so this row keeps only Catch me up, search and filter
     // (no tabs here, so .ch-aic-tabs is not drawn). The menu at the bottom (wizard-ux issue 2247) keeps this row whole.
     const bt = topTabs.pillOn();
-    return `<div class="ch-top ch-aic${bt ? ' ch-aic-notabs' : ''}" data-morph-key="tbar">${bt ? '' : `<nav class="ch-aic-tabs" data-morph-key="aic-tabs" role="tablist" aria-label="AI chats">${tabs}</nav>`}`
+    return `<div class="ch-top ch-aic${bt ? ' ch-aic-notabs' : ''}" data-morph-key="tbar">${bt ? '' : `<nav class="ch-aic-tabs" data-morph-key="aic-tabs" role="tablist" aria-label="AI Chats">${tabs}</nav>`}`
       + `<button type="button" class="ch-aic-cu" data-morph-key="aic-cu" data-chtgcatchup aria-label="Catch me up" title="Everything waiting on you across your apps, fresh each time"${fit(1)}${hid(catchup)}>${TB_SPARK_SVG}<span>Catch me up</span></button>`
       + `<button type="button" class="ch-tbar-b ch-aic-b${searching ? ' on' : ''}" data-morph-key="aic-find" data-chtbsearch aria-label="Search chats" aria-pressed="${searching}"${hid(tools)}>${TB_FIND_SVG}</button>`
       + `<button type="button" class="ch-tbar-b ch-aic-b ch-fbtn${filtered ? ' on' : ''}" data-morph-key="aic-filt" data-chfbtn aria-label="Filter and sort" aria-expanded="${sheet ? 'true' : 'false'}"${hid(tools)}>${TB_FILT_SVG}</button>`
@@ -275,10 +275,10 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
   const PILLS = [['inbox', 'Inbox'], ['sent', 'Sent'], ['archived', 'Archived']];
   topTabs.pillOn = () => { try { const r = document.documentElement; return r.dataset.shell !== 'desktop' || r.dataset.layout === 'ai-apps'; } catch (_) { return false; } };
   /* Chats left, Apps right (wizard-os issue 1341, switch wizard/two-sidebars, off by default; the desktop's AI apps view
-   * only): the chats pane's bar at its foot reads Inbox · Tags · Working · Sent. Tags is the tags list (chanView
+   * only): the chats pane's bar at its foot reads Inbox · Folders · Working · Sent. Folders is the folders list (chanView
    * 'channels'), Working the Sent list's Working section alone (ch().sentWorking), Sent the whole Sent list. Archived
    * stays in the title's ▾ and the filter menu. Off, or the phone: Inbox · Sent · Archived as before. */
-  const TWO_SIDES = 'wizard/two-sidebars', PILLS_TWO = [['inbox', 'Inbox'], ['tags', 'Tags'], ['working', 'Working'], ['sent', 'Sent']];
+  const TWO_SIDES = 'wizard/two-sidebars', PILLS_TWO = [['inbox', 'Inbox'], ['tags', 'Folders'], ['working', 'Working'], ['sent', 'Sent']];
   // (the wide window only: below 1100 px, or with the bottom app bar, the view is the app bar layout, html[data-aad-tabs="bar"])
   topTabs.two = () => { try { const r = document.documentElement; return r.dataset.shell === 'desktop' && r.dataset.layout === 'ai-apps' && r.dataset.aadTabs !== 'bar' && (r.dataset.tweaks || '').split(' ').includes(TWO_SIDES); } catch (_) { return false; } };
   // Sent showing its Working section alone (the Working pill)
@@ -288,9 +288,9 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
     if (!topTabs.pillOn()) return '';
     // (Inbox and Sent, wizard-ux issue 2483: two tabs. The Archived list is under Sent: Sent stays lit there but is not the
     // selected tab, so a tap on it or a swipe back (core/thread-swipe-back.js: no selected pill = the feed's Back) is Sent.)
-    if (topTabs.ist?.()) { const h = window.WizCore.pillBar.html({ items: PILLS_IST, cur: view === 'archived' ? 'sent' : view, label: 'AI chats lists' });
+    if (topTabs.ist?.()) { const h = window.WizCore.pillBar.html({ items: PILLS_IST, cur: view === 'archived' ? 'sent' : view, label: 'AI Chats lists' });
       return view === 'archived' ? h.replace('aria-selected="true"', 'aria-selected="false"') : h; }
-    return window.WizCore.pillBar.html({ items: topTabs.two() ? PILLS_TWO.map(([k, l]) => [k, k === 'tags' ? tagsWord() : l]) : PILLS, cur: view, label: 'AI chats lists' });
+    return window.WizCore.pillBar.html({ items: topTabs.two() ? PILLS_TWO.map(([k, l]) => [k, k === 'tags' ? tagsWord() : l]) : PILLS, cur: view, label: 'AI Chats lists' });
   };
   /* Inbox and Sent (wizard-ux issue 2483, on for everyone since its switch wizard/inbox-sent-tabs went; the phone's
    * main AI chats list only, never the desktop): the pill bar holds two equal tabs, Inbox and Sent; a chat Inbox holds
@@ -573,7 +573,7 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
     // left open closes first).
     const pl = e.target.closest('[data-chpill]'); if (pl) { if (pl.getAttribute('aria-selected') !== 'true') csGo(w, pl.dataset.chpill); return true; }
     // The urgent alert strip (wizard-ux issue 2483): the alerts, as the Alerts tag shows them today.
-    if (e.target.closest('[data-chalstrip]')) { const a = istAlertsChan(); if (a) csGo(w, '#' + a.id); else toast('!', `Your Wizard has no Alerts ${window.WizCore?.chatFolders?.on?.() ? 'folder' : 'tag'} to open`, 2400); return true; }
+    if (e.target.closest('[data-chalstrip]')) { const a = istAlertsChan(); if (a) csGo(w, '#' + a.id); else toast('!', 'Your Wizard has no Alerts folder to open', 2400); return true; }
     const t = e.target.closest('[data-chtab]'); if (t) { sentGo(w, t.dataset.chtab); return true; }
     // The title's ▾ (wizard-ux#1957): the shell's switcher sheet (on the desktop a popover under this title, for this
     // window: wizard-ux#2097).
@@ -593,7 +593,7 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
    * desktop panel, a full Chats window) is a title bar naming the bottom tab, Inbox (with its count pill), Tags or Sent,
    * then the search and filter icons; the search field opens under it only while searching or filtering. Inbox has no
    * section row (fold + sort): the sort is in the filter sheet. */
-  const TB_TITLE = { inbox: 'Inbox', tags: 'Tags', sent: 'Sent', working: 'Working' };
+  const TB_TITLE = { inbox: 'Inbox', tags: 'Folders', sent: 'Sent', working: 'Working' };
   // The tab this list's title bar names, or '' (not the main agent's tabbed list).
   function titleBarTab(w) {
     return sentTabsOn(w) ? (topTabs.working(w) ? 'working' : sentTab(w)) : ''; // the AI apps sidebar pane too (wizard-ux issue 1966), as its tabs; Working: wizard-os issue 1341

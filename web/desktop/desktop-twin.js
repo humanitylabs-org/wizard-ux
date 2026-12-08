@@ -145,7 +145,7 @@ window.WizCore.desktopParts.twin = function ({ $$, APP, APPS, appOf, CHATS, desk
     const v2 = (typeof keysV2 === 'function' && !!keysV2()), side = twinSideOf(w.id), full = twin.full === side, key = v2 ? (side === 'left' ? '⇧I' : '⇧M') : side === 'left' ? 'L' : 'R';
     const fold = dials() ? `<button data-wact="twin-fold" title="${twinFolds()[side] ? 'Open' : 'Fold'} (⌥${key})" aria-label="${twinFolds()[side] ? 'Open the column' : 'Fold to a rail'}" aria-keyshortcuts="Alt+${key.replace('⇧', 'Shift+')}" aria-pressed="${!!twinFolds()[side]}">${TWIN_FOLD_ICON}</button>` : '';
     const fk = v2 ? ' (⌥F)' : '', fka = v2 ? ' aria-keyshortcuts="Alt+F"' : '';
-    return `<div class="wbar twin-bar"${v2 ? ` title="${side === 'left' ? 'AI chats (⌥I)' : 'Human chats (⌥M)'}"` : ''}>${w.app === 'chats' ? window.WosAgents.titlebar(w.agent || '', 'ic', 't') : `${ico('span', 'ic', a)}<span class="t">${esc(winTitle(w))}</span>`}${fold}
+    return `<div class="wbar twin-bar"${v2 ? ` title="${side === 'left' ? 'AI Chats (⌥I)' : 'Human Chats (⌥M)'}"` : ''}>${w.app === 'chats' ? window.WosAgents.titlebar(w.agent || '', 'ic', 't') : `${ico('span', 'ic', a)}<span class="t">${esc(winTitle(w))}</span>`}${fold}
       <button data-wact="twin-full" title="${full ? 'Back to the column (Esc)' : 'Full width'}${fk}" aria-label="${full ? 'Back to the column' : 'Full width'}"${fka} aria-pressed="${full}">${full ? TWIN_SHRINK_ICON : TWIN_FULL_ICON}</button></div>`;
   }
   /* Column widths: phone width to start, each widened by dragging its inner edge, kept on this device. The desk between

@@ -1,7 +1,7 @@
 'use strict';
 // AI chats in the bottom bar (wizard-ux issue 2586, on for everyone since 8 Dec 2026), in a real browser on
 // a disposable synthetic box (every write is refused or answered by the fixture). Runs the shell as served:
-//   phone 412, 360 and 320 px: the bar reads Home · AI chats · Messages · Apps, the words whole (not cut), the chats
+//   phone 412, 360 and 320 px, in Nebula and Grove: the bar reads Home · AI Chats · Messages · Apps (capital C, issue 2605), the words whole (not cut), the chats
 //   tile's spoken name "AI chats, 6 waiting" and its count badge (6 unseen chats); the Agents app is still called Agents;
 //   desktop 800 px (the AI apps view's narrower window draws the same bar): AI chats there too, badge unchanged.
 // Shots (412 px phone, the 800 px desktop) and report.json go to QA_OUT.
@@ -12,7 +12,8 @@ const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const repo = path.resolve(__dirname, '..'), origin = 'https://ai-chats-label-2586.test', prefix = '/wizard-os-home/';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'ai-chats-label-evidence');
-const WORD = 'AI chats';
+const WORD = 'AI Chats';   // (wizard-ux issue 2605: capital C)
+const SKINS = (process.env.QA_SKINS || 'nebula,grove').split(',');
 fs.mkdirSync(out, { recursive: true });
 const nap = ms => new Promise(r => setTimeout(r, ms));
 const APPS = [['messenger', 'Messenger'], ['notes', 'Notes']];
@@ -21,19 +22,19 @@ const now = Math.floor(Date.now() / 1000);
 const sessions = Array.from({ length: 6 }, (_, i) => ({ id: 'qa-s' + i, title: `Chat number ${i + 1}`, source: 'webui', started_at: now - i * 3600, last_active: now - i * 3600, message_count: 2, preview: `Last words ${i + 1}` }));
 const report = { web, cases: [] };
 
-async function boot(browser, { w, h, shell }) {
+async function boot(browser, { w, h, shell, skin = 'nebula' }) {
   const phone = shell === 'phone';
   const context = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: phone ? 2 : 1, isMobile: phone, hasTouch: phone, serviceWorkers: 'block', reducedMotion: 'reduce' });
   const errors = [];
   await context.routeWebSocket('**/*', x => x.close());
-  await context.addInitScript(({ shell, apps }) => {
+  await context.addInitScript(({ shell, apps, skin }) => {
     if (window !== top) return;
     if (sessionStorage.getItem('qaBoot')) return; sessionStorage.setItem('qaBoot', '1');
-    const base = { 'wos.shell': shell, 'wux.shell': shell, 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.tour.done': '1', 'wos.welcome.v1': 'done', 'wos.voiceTipSeen': 'true', 'wos.skin': 'nebula',
+    const base = { 'wos.shell': shell, 'wux.shell': shell, 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.tour.done': '1', 'wos.welcome.v1': 'done', 'wos.voiceTipSeen': 'true', 'wos.skin': skin,
       'wux.apps.v1': JSON.stringify(apps.map(([i, name]) => ({ id: i, name, url: `/${i}/`, source: 'apps.json', kind: 'wizard' }))) };
     if (shell === 'desktop') base['wos.desktop-view.v1'] = 'ai-apps';
     for (const [k, v] of Object.entries(base)) localStorage.setItem(k, v);
-  }, { shell, apps: APPS });
+  }, { shell, apps: APPS, skin });
   await context.route('**/*', async r => {
     const q = r.request(), u = new URL(q.url()), method = q.method(), p = u.pathname;
     if (u.origin !== origin) return r.abort();
@@ -89,35 +90,37 @@ function check(tiles, where, { count = '6' } = {}) {
 (async () => {
   const browser = await chromium.launch();
   try {
+    for (const skin of SKINS) {
     for (const w of [412, 360, 320]) {
-      const { context, page, errors } = await boot(browser, { w, h: 915, shell: 'phone' });
+      const { context, page, errors } = await boot(browser, { w, h: 915, shell: 'phone', skin });
       await page.locator('#dock .sec-tile[data-sec="chats"]').click(); await nap(800);
       await nap(1500);
       const tiles = await bar(page, '#dock .sec-tile');
       const agentsApp = await page.evaluate(() => window.WizCore.apps('mobile').APP.agents?.name || '');
-      report.cases.push({ where: `phone ${w}`, tiles, agentsApp, errors });
-      check(tiles, `phone ${w}`);
+      report.cases.push({ where: `phone ${w} ${skin}`, tiles, agentsApp, errors });
+      check(tiles, `phone ${w} ${skin}`);
       assert.equal(agentsApp, 'Agents', `phone ${w}: the Agents app keeps its name`);
       if (w === 412) {
         await page.evaluate(() => document.fonts.ready); await nap(300);
-        await page.screenshot({ path: path.join(out, 'phone-412-on.png') });
+        await page.screenshot({ path: path.join(out, `phone-412-${skin}.png`) });
       }
       assert.deepEqual(errors, [], `phone ${w}: no page errors`);
       await context.close();
     }
     {
-      const { context, page, errors } = await boot(browser, { w: 800, h: 760, shell: 'desktop' });
+      const { context, page, errors } = await boot(browser, { w: 800, h: 760, shell: 'desktop', skin });
       await nap(1500);
       const tiles = await bar(page, '.aad-vt .sec-tile');
-      report.cases.push({ where: 'desktop 800', tiles, errors });
-      check(tiles, 'desktop 800');
-      await page.screenshot({ path: path.join(out, 'desktop-800-on.png') });
+      report.cases.push({ where: `desktop 800 ${skin}`, tiles, errors });
+      check(tiles, `desktop 800 ${skin}`);
+      await page.screenshot({ path: path.join(out, `desktop-800-${skin}.png`) });
       assert.deepEqual(errors, [], 'desktop 800: no page errors');
       await context.close();
+    }
     }
   } finally {
     await browser.close();
     fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 1));
   }
-  console.log(`ok: the bar's chats tab reads ${WORD}, wizard-ux issue 2586`);
+  console.log(`ok: the bar's chats tab reads ${WORD} in ${SKINS.join(' and ')}, wizard-ux issues 2586 and 2605`);
 })().catch(e => { console.error(e); fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 1)); process.exit(1); });

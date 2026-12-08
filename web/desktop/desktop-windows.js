@@ -26,7 +26,7 @@ window.WizCore.desktopParts.windows = function ({ agentApp, agentWin, appOf, C, 
   } catch (_) {}
   function winTitle(w) {
     if (!w) return '';
-    if (twinApp(w) && twinOn()) return 'Human chats';
+    if (twinApp(w) && twinOn()) return 'Human Chats';
     if (w.app === 'chats' && !w.thread) { const title = CHATS.listTitle?.(w); if (title) return title; }
     if (w.app === 'chats') {
       if (w.thread === '__new__') return 'New chat';

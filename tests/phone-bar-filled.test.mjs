@@ -22,41 +22,52 @@ const shapes = m => [...(m.left + m.right).matchAll(/data-pbf="(\w+)"/g)].map(x 
 test('filled shapes and the names Home, AI chats, Messages, Apps; the count stays on the chats tile', () => {
   const PB = core();
   const m = PB.html(PB.tiles({ CHATS_APP, slotApp: app('messenger', 'Messenger'), badge: id => ({ wizard: '12', messenger: '2' })[id] || '' }), { here: 'chats' });
-  assert.deepEqual(names(m), ['Home', 'AI chats', 'Messages', 'Apps']);
+  assert.deepEqual(names(m), ['Home', 'AI Chats', 'Messages', 'Apps']);
   assert.deepEqual(shapes(m), ['home', 'chats', 'slot', 'apps']);
   // filled, no outline: every shape takes its tile's sheen, none is stroked; no app sigil or per-app colour
   for (const n of ['home', 'chats', 'slot', 'apps']) assert.match(m.left + m.right, new RegExp(`<linearGradient id="pbf-${n}"[^>]*>.*?currentColor 85%, white.*?currentColor 91%, black.*?<g fill="url\\(#pbf-${n}\\)" stroke="none">`));
   assert.doesNotMatch(m.left + m.right, /sgi|--c:|sec-empty|sec-grid/);
-  assert.match(m.left, /aria-label="AI chats, 12 waiting"[^>]*aria-current="page"/);
+  assert.match(m.left, /aria-label="AI Chats, 12 waiting"[^>]*aria-current="page"/);
   assert.match(m.left, /<b class="sec-bg">12<\/b>/);
   assert.match(m.right, /aria-label="Messages, 2 waiting"/);
   // no Messenger installed: still Messages (its menu offers to get it)
-  assert.deepEqual(names(PB.html(PB.tiles({ CHATS_APP }), {})), ['Home', 'AI chats', 'Messages', 'Apps']);
+  assert.deepEqual(names(PB.html(PB.tiles({ CHATS_APP }), {})), ['Home', 'AI Chats', 'Messages', 'Apps']);
 });
 
 // owner-correction: humanitylabs-org/wizard-ux#2586 · 2026-12-08 · "Rename it to \"AI chats\" in the main navigation"
 test('AI chats in the bar (wizard-ux issue 2586, on for everyone since 8 Dec 2026): the chats tile reads AI chats, badge unchanged', () => {
   const tiles = PB => PB.html(PB.tiles({ CHATS_APP, slotApp: app('messenger', 'Messenger'), badge: id => ({ wizard: '12', messenger: '2' })[id] || '' }), { here: 'chats' });
   const on = tiles(core({ tweaks: 'wizard/phone-bar-big' }));
-  assert.deepEqual(names(on), ['Home', 'AI chats', 'Messages', 'Apps']);
-  assert.match(on.left, /aria-label="AI chats, 12 waiting"[^>]*aria-current="page"/);
+  assert.deepEqual(names(on), ['Home', 'AI Chats', 'Messages', 'Apps']);
+  assert.match(on.left, /aria-label="AI Chats, 12 waiting"[^>]*aria-current="page"/);
   assert.match(on.left, /<b class="sec-bg">12<\/b>/);
   assert.deepEqual(shapes(on), ['home', 'chats', 'slot', 'apps']);
   // no tweaks at all: still AI chats, same badge (there is no off path any more)
   const bare = tiles(core());
-  assert.deepEqual(names(bare), ['Home', 'AI chats', 'Messages', 'Apps']);
-  assert.match(bare.left, /aria-label="AI chats, 12 waiting"/);
+  assert.deepEqual(names(bare), ['Home', 'AI Chats', 'Messages', 'Apps']);
+  assert.match(bare.left, /aria-label="AI Chats, 12 waiting"/);
   assert.equal(on.left, bare.left);
   assert.equal(on.right, bare.right);
   // with AI and Humans on as well, that switch's own AI / AI chats words show as before
   const PB = core();
-  assert.match(PB.html(PB.tiles({ CHATS_APP, named: true }), {}).left, /sec-short">AI<.*sec-long">AI chats</);
+  assert.match(PB.html(PB.tiles({ CHATS_APP, named: true }), {}).left, /sec-short">AI<.*sec-long">AI Chats</);
+});
+
+// owner-correction: humanitylabs-org/wizard-ux#2605 · 2026-12-08 · "Capitalize C in Chats"
+test('AI Chats with a capital C (wizard-ux issue 2605): the tile, its spoken name and the wide AI / Humans words', () => {
+  const PB = core();
+  const m = PB.html(PB.tiles({ CHATS_APP, slotApp: app('messenger', 'Messenger'), badge: id => (id === 'wizard' ? '3' : '') }), {});
+  assert.equal(names(m)[1], 'AI Chats');
+  assert.match(m.left, /aria-label="AI Chats, 3 waiting"/);
+  const wide = PB.html(PB.tiles({ CHATS_APP, slotApp: app('messenger', 'Messenger'), named: true }), {});
+  assert.deepEqual([...(wide.left + wide.right).matchAll(/sec-long">([^<]+)</g)].map(x => x[1]), ['AI Chats', 'Human Chats']);
+  assert.doesNotMatch(m.left + m.right + wide.left + wide.right, /AI chats|Human chats/);
 });
 
 test('an app pinned into the third slot, or open in Apps, keeps its own icon and name', () => {
   const PB = core({ pin: 'notes' });
   const m = PB.html(PB.tiles({ CHATS_APP, slotApp: app('notes', 'Notes'), isPinned: true, appsApp: app('wizard-calendar', 'Calendar'), badge: () => '3' }), {});
-  assert.deepEqual(names(m), ['Home', 'AI chats', 'Notes', 'Calendar']);
+  assert.deepEqual(names(m), ['Home', 'AI Chats', 'Notes', 'Calendar']);
   assert.deepEqual(shapes(m), ['home', 'chats']);
   assert.doesNotMatch(m.right, /waiting/, 'a pinned app carries no Messages count');
 });
@@ -64,15 +75,15 @@ test('an app pinned into the third slot, or open in Apps, keeps its own icon and
 test('with AI and Humans (wizard/phone-chat-bar): its names win, the icons are still the filled ones', () => {
   const PB = core();
   const m = PB.html(PB.tiles({ CHATS_APP, slotApp: app('messenger', 'Messenger'), named: true }), {});
-  assert.match(m.left, /sec-short">AI<.*sec-long">AI chats</);
-  assert.match(m.right, /sec-short">Humans<.*sec-long">Human chats</);
+  assert.match(m.left, /sec-short">AI<.*sec-long">AI Chats</);
+  assert.match(m.right, /sec-short">Humans<.*sec-long">Human Chats</);
   assert.deepEqual(shapes(m), ['home', 'chats', 'slot', 'apps']);
 });
 
 test('no page at all, as in a worker: still filled', () => {
   const ctx = { window: { WizCore: {} }, JSON, Object, String }; ctx.window.window = ctx.window; vm.createContext(ctx); vm.runInContext(barSrc, ctx);
   const W = ctx.window.WizCore.phoneBar;
-  assert.deepEqual(names(W.html(W.tiles({ CHATS_APP }), {})), ['Home', 'AI chats', 'Messages', 'Apps']);
+  assert.deepEqual(names(W.html(W.tiles({ CHATS_APP }), {})), ['Home', 'AI Chats', 'Messages', 'Apps']);
 });
 
 /* The two bubbles (wizard-ux issue 2514): the chats tile's shape is Lucide's message-circle and Messages its message-square, each filled

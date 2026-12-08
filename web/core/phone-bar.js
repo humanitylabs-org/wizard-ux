@@ -71,12 +71,12 @@
     const own = slotApp && isPinned;
     return {
       home: { label: 'Home', icon: filled('home'), badge: '' },
-      chats: { label: 'AI chats', icon: filled('chats'), badge: badge(CHATS_APP.id) || '' },
+      chats: { label: 'AI Chats', icon: filled('chats'), badge: badge(CHATS_APP.id) || '' },
       // (the tile's words: its short name where the app has one; `full` is still what it is called)
       slot: !own ? { label: 'Messages', full: 'Messages', icon: filled('slot'), badge: slotApp ? badge(slotApp.id) || '' : '' }
         : { label: tight(slotApp), full: slotApp.name, icon: sigil(slotApp), badge: '' },
       apps: { label: appsApp ? tight(appsApp) : 'Apps', full: appsApp ? appsApp.name : 'Apps', icon: appsApp ? sigil(appsApp) : filled('apps'), badge: '' },
-      ...(named ? { bar: { chats: ['AI', 'AI chats'], ...(isPinned ? {} : { slot: ['Humans', 'Human chats'] }) } } : {}),
+      ...(named ? { bar: { chats: ['AI', 'AI Chats'], ...(isPinned ? {} : { slot: ['Humans', 'Human Chats'] }) } } : {}),
     };
   }
   /* The tiles' markup: `here` the section in front, `menu` the tile whose menu is open (it is the lit one then).
