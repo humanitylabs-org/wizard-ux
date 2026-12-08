@@ -75,7 +75,6 @@ function rowacts(sessions) {
   const LIVE = {
     archive: (sid, o) => { calls.push(['archive', sid, o?.source || '']); return Promise.resolve(true); },
     restore: (sid, o) => { calls.push(['restore', sid, o?.source || '']); return Promise.resolve(true); },
-    archiveHolds: () => false,
   };
   const ATT = { needs_you: 1, check: 1, done: 1, fyi: 1 };
   const part = window.WizCore.chatsParts.rowacts({

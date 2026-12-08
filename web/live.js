@@ -1325,9 +1325,8 @@
     _archivedNew(id, on) { if (!on) { ARCHIVED_NEW.delete(id); return; } for (const k of ARCHIVED_NEW) if (PEND.get(k)?.kind !== 'new') ARCHIVED_NEW.delete(k); ARCHIVED_NEW.add(id); if (ARCHIVED_NEW.size > 50) ARCHIVED_NEW.delete(ARCHIVED_NEW.values().next().value); },
     /* ---- thread actions ---- */
     busy(id) { const o = OVER.get(id); return !!o && !o.settled; },
-    // Archive like TG style (wizard-ux issue 2063, on for everyone): whether Archive holds (the toast no
-    // longer promises it comes back when done), and whether this chat came back because the agent wrote in it.
-    archiveHolds: () => true,
+    // Archive like TG style (wizard-ux issue 2063, on for everyone): whether this chat came back because the
+    // agent wrote in it.
     archiveBack(s) { return !!s && !s.archived && !!BACK[titleScope(s)]; },
     async _act(id, patch, write, capMs = 60000) {
       const s = this.session(id); if (!s || this.busy(id)) return false;

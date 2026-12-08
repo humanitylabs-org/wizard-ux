@@ -163,3 +163,28 @@ test('Restore ends the hold only once its write worked; a failed Restore keeps i
     else { assert.equal(t.H.HOLD['hermes:s1']?.run, 'run-w1', 'a failed Restore keeps the hold'); assert.equal(s.archived, true, 'and the chat where it was'); }
   }
 });
+
+// The "Back: <agent> wrote" tag (core/chats-inboxrows.js) must show on the row itself, not only in its tooltip:
+// plain Chats rows are slim (wizard-ux issue 2225, on for everyone) and never draw a preview line.
+test('the "Back: <agent> wrote" tag is a visible element on the plain slim row, not only the tooltip', () => {
+  const ctx = vm.createContext({ console, Date, Promise, String, Number, Set, Map, Array, Object, JSON, setTimeout });
+  ctx.window = ctx; ctx.globalThis = ctx;
+  ctx.document = { documentElement: { dataset: { tweaks: '' } } };
+  ctx.WizChatsListModel = { isListWorking: () => false };
+  ctx.WizCore = { chatsParts: {} };
+  vm.runInContext(read('web/core/chats-inboxrows.js'), ctx);
+  const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  const s = { id: 's1', title: 'Weather', status: 'completed', archived: false, agent: '' };
+  const LIVE = { quietReply: () => false, cardAt: () => 'now', workGroups: () => ({}), archiveBack: x => x.id === 's1' };
+  const api = ctx.WizCore.chatsParts.inboxrows({
+    actMark: () => '', actNeeds: () => false, actUnread: () => false,
+    AGS: () => ({ sigil: () => '', defaultId: () => 'hermes' }), agentName: id => id || 'Wizard', agentRec: id => ({ id }),
+    ago: () => 'now', attOf: () => null, chanAt: () => 0, chanFace: () => ({ emoji: '💬', label: '', own: false }),
+    chanStore: () => ({ channels: [] }), chatVars: { readyOrder: 'newest', secOpen: {}, rowCur: '' }, ch: () => ({}), clip: (v, n) => String(v).slice(0, n), elOf: () => null, esc,
+    isWorking: () => false, LIVE, noteAt: () => 0, noteRow: () => '', renderChatList: () => {}, rowAgent: () => 'hermes',
+    spacesOf: () => [], threadAct: () => {}, toast: () => {}, W: {}, winAgent: () => '',
+  });
+  const html = api.ibThreadRow(s, 0);
+  assert.match(html, /data-archive-back/, 'the tag is a real element on the row');
+  assert.match(html, /class="ch-ib-sub"[^>]*>.*data-archive-back/, 'drawn in its own visible line, not only the title attribute');
+});
