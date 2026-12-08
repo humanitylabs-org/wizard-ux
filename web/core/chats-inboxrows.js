@@ -399,7 +399,7 @@ window.WizCore.chatsParts.inboxrows = function ({ actMark, actNeeds, actUnread, 
   const ibcOpen = (attrs, title) => `<button type="button" class="ch-ibc-act" ${attrs} aria-label="Open ${esc(clip(String(title || ''), 80))}">${ibcIc('open')}<span>Open</span></button>`;
   function ibcRow({ key, wrap, cls, open, tip, av, from, pin, meta, title, line, cur, lead, ti, act, card, desc, sub = '' }) {
     const body = `${av}<span class="ch-ib-bd"><span class="ch-ib-l1"><span class="ch-ib-from">${pin ? IB_PIN_MARK : ''}${from}</span>${meta}</span>`
-      + `<span class="ch-ib-l2">${lead ? `<span class="ch-ib-lead">${lead}</span>` : ''}<b class="ch-ib-t">${title}</b></span>${sub || line ? `<span class="ch-ibc-sum">${sub}${line}</span>` : ''}</span>`;
+      + `<span class="ch-ib-l2">${lead ? `<span class="ch-ib-lead">${lead}</span>` : ''}<b class="ch-ib-t">${title}</b></span>${sub || line ? `<span class="ch-ibc-sum">${sub}${sub && line ? ' · ' : ''}${line}</span>` : ''}</span>`;
     const cardCls = `ch-ib-wrap ch-ibc${wrap}${ti}${from === '' ? ' ch-ib-solo' : ''}`;
     // The folded deck's top card: words only (the deck is one button).
     if (ibCard === 'deck') return `<span class="${cardCls} ch-ibc-top"><span class="ch-ib-row${cls}">${body}</span></span>`;
