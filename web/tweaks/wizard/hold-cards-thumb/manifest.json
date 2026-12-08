@@ -12,5 +12,5 @@
     "humanitylabs-org/wizard-ux#2630"
   ],
   "filed_by": "Wizard team",
-  "description": "The phone's hold cards put their most used rows right above the icon you hold: the AI chats card shows Folders on top and Inbox and Sent at its bottom, and the Messages and Apps card opens on Recent. Taps, holds, slide-to-pick and the desktop stay the same."
+  "description": "The phone's hold cards put their most used rows right above the icon you hold: the AI chats card shows Folders on top and Inbox and Sent at its bottom, and the Messages and Apps card opens on Recent. A held card stays open when you let go on nothing, until you tap a row, outside it or its icon; slide-to-pick and the desktop stay the same."
 }
