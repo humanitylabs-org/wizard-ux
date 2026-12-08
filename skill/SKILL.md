@@ -203,7 +203,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Message menu on long-press**: Hold a message: Copy, Share, Reply.
 - **Messenger on every new Wizard**: New Wizards get Messenger.
 - **No agent name on chats when you have one agent**: One agent: no name.
-- **Notifications like a Mac**: Notices as macOS cards top right; iOS banners on phones.
+- **Notifications like a Mac**: macOS cards top right; iOS banners on phones.
 - **Now playing**: Playing app's icon: bars; tap pauses.
 - **Old AI in Welcome**: Importer step: Welcome, Mac setup.
 - **One app frame**: Every app's header.
@@ -220,6 +220,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Smart inbox: only what needs you**: Inbox: only what blocks you.
 - **Subject avatars in Chats**: Each chat shows a subject emoji.
 - **Summary or full reply**: Summary card or full reply.
+- **Swipe pop-ups away**: Undo, toasts, banners.
 - **Tags only once you add one**: Tags tab once you add a tag.
 - **Tell the team about failed updates**: A failed update files a bug.
 - **Tidier Try new features**: Sections, jump bar, pick-one rows.
@@ -228,7 +229,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Zoom in on pictures**: Zoom buttons.
 
 Switches that are ordinary settings or views, not tester switches:
-- **Notifications in Chats**: Chats is the inbox: alerts and app feeds are yellow threads labelled with their app (Open, Done, Snooze, Resolve this); done ones in Archive. Where: Settings › Chats & app screens › Notifications › Notifications in Chats (on for everyone).
+- **Notifications in Chats**: Chats is the inbox: alerts and app feeds are yellow threads by app (Open, Done, Snooze, Resolve this); done ones in Archive. Where: Settings › Chats & app screens › Notifications › Notifications in Chats (on for everyone).
 - **Different shell view - AI apps**: Chats left, chat centre, apps right. Where: desktop: Settings › Appearance › Shell view › AI apps (Desks is the other choice). (desktop only).
 - **Open the holding app**: Update banner opens it. Where: Settings › Try new features › Open the holding app.
 

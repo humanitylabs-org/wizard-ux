@@ -82,7 +82,8 @@ Back: `WizEscapeBack`,`WosBack`; `WizChatsHost.registerBack`/back.push share rec
 | App tiles | `WosAppKinds` |
 | Brand hat | `WizBrand` |
 | Links: outside→panel (Android; `links.panel:false`)/browser/`links.reader`; sheet/win/hold; `data-wizard-browse`=original | `WizLinks` (`links.js`; `openIn*`/`follow`/`popup` shell) |
-| Downloads: “Downloaded · Open” banner + recent sheet (Android; inert without `wizardDownloadsPort`); Settings → Phone → Downloads | `WosDownloads` (`downloads.js`, `downloads.css`); native `downloads/*.java` (docs/android-downloads-port.md) |
+| Downloads: “Downloaded · Open” banner + recent sheet | `WosDownloads` (`downloads.js`, `downloads.css`) |
+| Swipe a pop-up away (Undo, toast, notices, Downloads) | `WizCore.swipeAway` (`swipe-away.js`) |
 | Notices (top-right cards, phone banners) | `WosNotify` (`notify.js`) |
 | Selection actions/chips, Look up | `WosSelMenu`, `WosLookup` (`lookup-pop.js`) |
 | Share sheet (text/url/image/file), cached People recency, Agents, pending handoffs | `WosShareSheet` (`share-sheet.js`), via `WosChat.sharePayload`/`shareFile`; hold → tray: `bindSharePress` |

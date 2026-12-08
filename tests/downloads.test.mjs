@@ -9,6 +9,8 @@ import { createDocument } from './fixtures/mini-dom.mjs';
 import { cascade } from './fixtures/mini-css.mjs';
 
 const src = readFileSync(new URL('../web/core/downloads.js', import.meta.url), 'utf8');
+// The swipe gesture is the shared one (core/swipe-away.js, wizard-ux issue 2596); both shells load it before downloads.js.
+const swipeSrc = readFileSync(new URL('../web/core/swipe-away.js', import.meta.url), 'utf8');
 const css = readFileSync(new URL('../web/core/downloads.css', import.meta.url), 'utf8');
 
 // Buttons and rows as the browser would build them from the markup, so a test can click the REAL element (or tamper with it).
@@ -76,6 +78,7 @@ function load({ bridge = true, items = [], failOpen = null, legacy = false, grow
   const MARK = 'window.WosDownloads = Object.freeze({';
   assert.ok(src.includes(MARK), 'harness anchor missing');
   const probe = 'window.__t = { show, hide, open, banner, hideBanner, bannerOpen: () => !!bannerEl, back, isOpen: () => !!sheet, _fmtSize: fmtSize, available: () => !!native() };';
+  vm.runInNewContext(swipeSrc, ctx);
   vm.runInNewContext(src.replace(MARK, probe + '\n  ' + MARK), ctx);
   const W = window.__t; delete window.__t;
   if (port) ports.set(window, port);

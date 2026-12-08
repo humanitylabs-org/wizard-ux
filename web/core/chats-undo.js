@@ -12,15 +12,23 @@ window.WizCore.chatsParts.undo = function ({ esc, LIVE, paintListsNow, toast, vi
    * quickly"): about five seconds, from any surface that archives a thread (row menus, swipe, the thread's own button,
    * the AI apps sidebar); Undo restores it where it was. Opaque, above the shell's own toast. */
   const ACT_UNDO_MS = 5000;
-  let actUndoEl = null, actUndoT = 0;
+  /* A sideways swipe puts it away at once (wizard-ux issue 2596, switch wizard/swipe-away, off by default; the shared
+   * gesture in core/swipe-away.js): the archive stands, and a finger resting on it pauses its five seconds. Never up
+   * or down: below it is the tab bar and the dock. */
+  const SWIPE = window.WizCore?.swipeAway || null;
+  const actUndoT = SWIPE?.timer() || (() => { let t = 0; return { set: (f, ms) => { clearTimeout(t); t = setTimeout(f, ms); }, clear: () => clearTimeout(t), hold() {} }; })();
+  let actUndoEl = null;
   function actUndo(label, undo) {
     if (typeof document.createElement !== 'function' || !document.body) return false;
-    clearTimeout(actUndoT); actUndoEl?.remove();
+    actUndoT.clear(); actUndoEl?.remove();
     const el = document.createElement('div'); el.className = 'ch-undo'; el.setAttribute('role', 'status');
     el.innerHTML = `<span>${esc(label)}</span><button type="button" data-chundo>Undo</button>`;
-    el.querySelector('[data-chundo]').addEventListener('click', () => { clearTimeout(actUndoT); el.remove(); if (actUndoEl === el) actUndoEl = null; vib(8); undo(); });
+    const drop = () => { el.remove(); if (actUndoEl === el) actUndoEl = null; };
+    el.querySelector('[data-chundo]').addEventListener('click', () => { actUndoT.clear(); drop(); vib(8); undo(); });
+    SWIPE?.(el, { x: true, y: 'none', enabled: SWIPE.on, onHold: on => actUndoT.hold(on),
+      onDismiss: () => { if (actUndoEl === el) actUndoT.clear(); el.style.pointerEvents = 'none'; setTimeout(drop, 160); } });
     document.body.append(el); actUndoEl = el;
-    actUndoT = setTimeout(() => { el.remove(); if (actUndoEl === el) actUndoEl = null; }, ACT_UNDO_MS);
+    actUndoT.set(drop, ACT_UNDO_MS);
     return true;
   }
   // Undo of a thread's archive: after that archive's write settled (pending: its promise), the restore, then every list.
