@@ -24,8 +24,10 @@
       else {
         try {
           const r = await fetch(u, { credentials: 'same-origin', cache: 'no-store' });
-          if (!r.ok) throw new Error('HTTP ' + r.status);
-          const v = await r.json();
+          // The Agent Service answers 503 with its reading when the engine is down ({ ready: false, name }): that is a
+          // reading too (wizard-ux issue 2592), not a failed read.
+          const v = await r.json().catch(() => null);
+          if (!v || (!r.ok && typeof v.ready !== 'boolean')) throw new Error('HTTP ' + r.status);
           st = { ready: v.ready === true, provider: typeof v.provider === 'string' ? v.provider : '', name: typeof v.name === 'string' && v.name ? v.name : 'Voice unavailable', model: typeof v.model === 'string' ? v.model : '', attested: v.attested === true };
         } catch (e) { st = { ready: false, provider: '', name: 'Voice unavailable', model: '', attested: false, err: true }; }
       }

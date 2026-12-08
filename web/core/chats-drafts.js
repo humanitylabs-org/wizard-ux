@@ -92,6 +92,7 @@ window.WizCore.chatsParts.drafts = function ({ ago, ch, CH, chatsBack, clip, elO
   function workLabel(s) {
     if (s?.status === 'queued' && s.queueReason === 'provider_access') return 'AI could not start';
     if (globalThis.WizReach?.restartHeld?.(s)) return 'Saved · sends after Wizard restarts'; // wizard-ux issue 1362
+    if (s.pend === 'waiting' && s.pendVoice) return 'Waiting for voice'; // issue 2592: the box's voice is down, not the connection
     if (s.pend && PEND_LABEL[s.pend]) return PEND_LABEL[s.pend];
     return s.status === 'stopping' ? 'Stopping…' : window.WosWork?.helperLabel(s.helperStatus) || (s.waitingOn === 'helper' ? 'Waiting on a helper' : 'Working');
   }
@@ -130,7 +131,7 @@ window.WizCore.chatsParts.drafts = function ({ ago, ch, CH, chatsBack, clip, elO
       return left > 0 ? `<div class="ch-pill sent" style="animation-delay:${left - 1500}ms" role="status">${CHECK_SVG}<span>Sent</span></div>` : '';
     }
     c.sentUntil = 0;
-    const failed = items.filter(it => ['failed', 'empty'].includes(it.state)), waiting = items.filter(it => it.state === 'waiting');
+    const failed = items.filter(it => ['failed', 'empty'].includes(it.state)), voiceWaits = items.filter(it => OUTBOX?.voiceWait?.(it)), waiting = items.filter(it => it.state === 'waiting' && !voiceWaits.includes(it));
     const one = items.length === 1 ? items[0] : null;
     const name = it => { const s = it.kind === 'reply' && it.sessionId ? LIVE.session(it.sessionId) : null; return s?.title || (it.kind === 'new' ? 'New chat' : 'thread'); };
     const open = one && one.kind === 'reply' && one.sessionId ? ` data-chopen="${esc(one.sessionId)}"` : '';
@@ -159,6 +160,11 @@ window.WizCore.chatsParts.drafts = function ({ ago, ch, CH, chatsBack, clip, elO
       label = esc(reachLabel('send', waiting.length));
       btns = one ? `<button type="button" class="pbtn" data-obretry="${esc(one.id)}">Retry now</button>` : `<button type="button" class="pbtn" data-obretryall>Retry now</button>`;
       btns += troubleshoot;
+    } else if (voiceWaits.length) {
+      // Only voice notes wait, for the box's voice (issue 2592): Wizard is reachable, so no Reconnecting, no Troubleshooter.
+      cls = ' wait';
+      label = voiceWaits.length > 1 ? `${voiceWaits.length} voice notes waiting for voice` : 'Waiting for voice';
+      btns = one ? `<button type="button" class="pbtn" data-obretry="${esc(one.id)}">Retry now</button>` : `<button type="button" class="pbtn" data-obretryall>Retry now</button>`;
     } else {
       label = one ? `Sending · ${esc(clip(name(one), 34))}` : `Sending ${items.length} messages`;
     }
