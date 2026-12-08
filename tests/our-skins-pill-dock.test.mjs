@@ -6,6 +6,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { withoutApprovedOrbIcon } from './approved-orb-icon-css.mjs';
 import { withShellParts } from './fixtures/shell-parts.mjs';
 import { phoneDock } from './fixtures/phone-dock-harness.mjs';
+import { block, runRecording } from './fixtures/source-slice.mjs';
 const web = new URL('../web/', import.meta.url);
 const read = p => withShellParts(readFileSync(new URL(p, web), 'utf8'));
 
@@ -52,4 +53,18 @@ test('pill dock and #orbApp rules stay skin-scoped, never core; approved owner s
     const src = withoutApprovedOrbIcon(read(f.includes('/') || f === 'styles.css' ? f : `core/${f}`));
     assert.ok(!src.includes('.orb-app'), `${f} must not style .orb-app (skin-only)`);
   }
+});
+
+test('the orb follows a tap on another window of the same desk (focusWin, wizard-ux#2580)', () => {
+  const d = phoneDock({ idx: 2, apps: [2] }), V = d.ctx.appVars;
+  V.desks[2].wins = ['w2', 'c2']; V.W.c2 = { app: 'chats', thread: 't' };
+  d.render(); const el = d.els.orbApp;
+  assert.equal(el.innerHTML, '<span class="dsg">2</span>', 'the app in front: its icon');
+  const overview = read('app-overview.js');
+  const ctx = { appVars: V, deskOf: id => V.desks.findIndex(x => x.wins.includes(id)), renderDots: d.render, applyLayout() {}, save() {}, window: {} };
+  runRecording(block(overview, '  function focusWin(id) {') + '\nthis.focusWin = focusWin;', ctx);
+  ctx.focusWin('c2');
+  assert.equal(el.innerHTML, '', 'the chat beside it in front: the mic');
+  ctx.focusWin('w2');
+  assert.equal(el.innerHTML, '<span class="dsg">2</span>', 'the app again: its icon');
 });
