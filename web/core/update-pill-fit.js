@@ -119,5 +119,4 @@
     schedule();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true }); else start();
-  window.WizUpdatePillFit = Object.freeze({ fit: schedule, MIN, _short: short });
 })();

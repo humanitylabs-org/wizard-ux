@@ -7,30 +7,17 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 
 const src = fs.readFileSync(new URL('../web/core/update-pill-fit.js', import.meta.url), 'utf8');
-function load({ bar = null } = {}) {
+
+test('no top bar (the phone shell): nothing to watch, no error', () => {
   const frames = [];
   const window = {
-    document: { readyState: 'complete', getElementById: () => bar, querySelectorAll: () => [], addEventListener() {} },
+    document: { readyState: 'complete', getElementById: () => null, querySelectorAll: () => [], addEventListener() {} },
     addEventListener() {}, requestAnimationFrame: f => frames.push(f),
   };
   window.window = window;
   vm.runInNewContext(src, window);
-  return { api: window.WizUpdatePillFit, frames };
-}
-
-test('a button in one word', () => {
-  const { api } = load();
-  assert.equal(api._short('Update now'), 'Update');
-  assert.equal(api._short('Update'), 'Update');
-  assert.equal(api._short('Cancel'), 'Cancel');
-  assert.equal(api._short('Getting ready…'), 'Wait…');
-});
-
-test('no top bar (the phone shell): nothing to watch, no error', () => {
-  const { api, frames } = load();
-  assert.equal(api.MIN, 80);
-  api.fit();
   for (const f of frames) f();
+  assert.equal(frames.length, 0);
 });
 
 // The AI apps view's top row (layouts/ai-apps/desktop-barkeep.js): the bar's start is kept as wide as the words drawn

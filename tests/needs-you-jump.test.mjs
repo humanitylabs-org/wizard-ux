@@ -235,3 +235,33 @@ test('the ↓ pill follows the message box as the draft grows and shrinks', () =
   f.api.paintJump(el, null); assert.equal(observed.length, 1, 'one observer per message box');
   form.isConnected = false; observed[0].cb(); assert.equal(observed[0].off, true, 'a replaced box is let go');
 });
+
+// Issue 2617: an amber marker is its whole message (the line and the reply under it, or the reply holding its card).
+// While any part of it is on screen it is being read and counts in neither pill; above only once all of it is above.
+test('a Needs you reply being read is not counted; it is above only once line and bubble both are', () => {
+  const f = harness(); f.threadOnScreen = () => true;
+  const box = (top, h) => ({ top, bottom: top + h, height: h });
+  const at = (lineTop, msgH, card = false) => {
+    const m = { matches: q => q === '.msg', getBoundingClientRect: () => box(lineTop + 40, msgH) }; m.closest = q => (q === '.msg' ? m : null);
+    const line = card ? { closest: q => (q === '.msg' ? m : null), getBoundingClientRect: () => box(lineTop + 40, 60) }
+      : { closest: () => null, nextElementSibling: m, getBoundingClientRect: () => box(lineTop, 40) };
+    return line;
+  };
+  const marks = lines => {
+    const nb = { classList: { contains: () => false }, querySelectorAll: q => (q === '[data-needs-line]' ? lines : []) };
+    const m = f.api.jumpMarks('w1', nb, { top: 100, bottom: 800 });
+    return { up: m.up.map(x => x.kind).join(','), down: m.down.map(x => x.kind).join(',') };
+  };
+  assert.deepEqual(marks([at(-300, 2000)]), { up: '', down: '' }, 'line above the header, its long bubble on screen: being read');
+  assert.deepEqual(marks([at(-300, 2000, true)]), { up: '', down: '' }, 'a reply card inside its reply counts as that reply');
+  // a hidden summary card (wizard/reply-card-swap, telegram issue 80) counts as its open reply
+  const open = (top, h) => { const m = { matches: q => q === '.msg', getBoundingClientRect: () => box(top, h) }; m.closest = q => (q === '.msg' ? m : null);
+    return { hidden: true, matches: q => q === '.ch-rcard-swap', closest: q => (q === '.msg' ? m : null), getBoundingClientRect: () => box(0, 0) }; };
+  assert.deepEqual(marks([open(-300, 2000)]), { up: '', down: '' }, 'hidden card, its open reply on screen');
+  assert.deepEqual(marks([open(-2600, 2000)]), { up: 'needs', down: '' }, 'hidden card, its open reply above');
+  assert.deepEqual(marks([at(-2600, 2000)]), { up: 'needs', down: '' }, 'the whole message above: ↑ Needs you again');
+  assert.deepEqual(marks([at(900, 2000)]), { up: '', down: 'needs' }, 'all of it below: ↓ Needs you');
+  assert.deepEqual(marks([at(-5000, 2000), at(-300, 2000)]), { up: 'needs', down: '' }, 'an earlier one above still counts, the one being read does not');
+  const target = f.api.jumpMarks('w1', { classList: { contains: () => false }, querySelectorAll: q => (q === '[data-needs-line]' ? [at(-5000, 2000), at(-300, 2000)] : []) }, { top: 100, bottom: 800 }).up[0];
+  assert.equal(target.y, -5000, 'the tap lands on the earlier line, not the one being read');
+});
