@@ -108,7 +108,10 @@ async function run(browser, { slot, inApps }) {
     assert.equal(tr.lines, 1, '1. on one line');
     // 2.
     assert.equal(label(messenger, 'slot').label, 'Messenger', '2. Messenger reads Messenger');
-    for (const sec of ['home', 'chats']) assert.ok(label(tracker, sec).label, `2. ${sec} has a label`);
+    assert.equal(label(tracker, 'home').label, 'Home', '2. Home reads Home');
+    assert.equal(label(tracker, 'chats').label, 'Agents', '2. Chats reads Agents');
+    assert.equal(label(messenger, 'home').label, 'Home', '2. Home reads Home');
+    assert.equal(label(messenger, 'chats').label, 'Agents', '2. Chats reads Agents');
     // 3.
     const lg = label(tracker, 'apps');
     assert.equal(lg.label, 'YouTube Music Library', '3. no short name: the full name'); assert.ok(!lg.whole && lg.ellipsis === 'ellipsis' && lg.lines === 1, '3. still cut with … on one line ' + JSON.stringify(lg));
