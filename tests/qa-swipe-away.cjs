@@ -6,7 +6,7 @@
 //     1. archive a chat from the list: the Undo follows a sideways swipe and is gone at once on release (> 90 px); the
 //        chat stays archived (no restore sent) and the next tap on Sent opens Sent;
 //     2. a short drag (< 30 px) springs back; tapping Undo still restores;
-//     3. a finger held on the Undo keeps it past its 5 s timer; it goes on its own after the finger lifts;
+//     3. a finger held on the Undo keeps it past its 8 s timer; it goes on its own after the finger lifts;
 //     4. the shell toast swipes away sideways and up, and a held finger keeps it past its timer;
 //     5. a WosNotify banner swipes away (up or sideways), never calls its onClose, and a held finger keeps it;
 //   phone, switch off: the same swipe leaves the Undo, the toast and the banner where they were (today's behaviour);
@@ -95,7 +95,8 @@ const raw = (id, title, at, text) => ({ id, title, runtime: 'direct', status: 'c
         await pg.evaluate(() => __wos.openSheet('inbox'));
         await pg.waitForFunction(() => [...document.querySelectorAll('[data-sid="qa-a"], [data-chsid="qa-a"], [data-id="qa-a"]')].some(n => n.getClientRects().length) || document.querySelector('.ch-list'), null, { timeout: 15000 });
         await nap(500);
-        const archive = sid => pg.evaluate(sid => { const wid = Object.keys(__wos.wins).find(k => __wos.wins[k].app === 'chats') || null; return __wos.threadAct(wid, sid, 'done'); }, sid);
+        // Archive from the list: the row's menu › Archive (the Undo then sits in the row's slot, wizard-ux#2595).
+        const archive = async sid => { await pg.locator(`.ch-list [data-chopen="${sid}"]`).first().dispatchEvent('contextmenu'); await pg.locator('[data-rsact="done"]').first().click(); };
         await archive('qa-a');
         await pg.waitForSelector('.ch-undo', { timeout: 5000 }); await nap(200);
         const u0 = await box('.ch-undo'); await shot('undo');
@@ -120,11 +121,11 @@ const raw = (id, title, at, text) => ({ id, title, runtime: 'direct', status: 'c
           check(patches.some(x => x.id === 'qa-b' && x.archived === false) && !(await box('.ch-undo')), 'tapping Undo still restores the chat', patches);
           // 3. a held finger keeps it past its 5 s timer
           await archive('qa-c'); await pg.waitForSelector('.ch-undo', { timeout: 5000 }); await nap(200);
-          const u3 = await box('.ch-undo'); await press(u3.x + 30, u3.cy, 6200);
-          check(!!(await box('.ch-undo')), 'a finger held on the Undo keeps it past its 5 s timer');
-          // The hold paused the timer: what was left (about 4.8 s) runs from the lift.
-          await nap(5600);
-          check(!(await box('.ch-undo')), 'after the finger lifts it still goes on its own (the rest of its 5 s)');
+          const u3 = await box('.ch-undo'); await press(u3.x + 30, u3.cy, 9000);
+          check(!!(await box('.ch-undo')), 'a finger held on the Undo keeps it past its 8 s timer');
+          // The hold paused the timer: what was left (about 7.8 s) runs from the lift.
+          await nap(8600);
+          check(!(await box('.ch-undo')), 'after the finger lifts it still goes on its own (the rest of its 8 s)');
         } else {
           check(!!(await box('.ch-undo')) && (!mid || Math.abs(mid.x - u0.x) < 2), 'switch off: the Undo stays put under a swipe', { from: u0.x, mid: mid?.x });
         }
