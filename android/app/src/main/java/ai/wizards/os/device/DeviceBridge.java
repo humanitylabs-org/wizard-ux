@@ -287,7 +287,11 @@ public final class DeviceBridge implements RecorderService.Listener {
     }
 
     @JavascriptInterface
-    public void recCancel(String id) { RecorderService.cancel(activity, id); }
+    public void recCancel(String id) {
+        // A take that already closed (mic lost, notification Stop) gets the same cancel rule as a live one (wizard-ux#2577).
+        if (id != null && id.equals(RecorderService.active())) RecorderService.cancel(activity, id);
+        else if (id != null) RecordingStore.get(activity).cancel(id);
+    }
 
     /** Claims a stopped/recovered take for this page and describes it. */
     @JavascriptInterface

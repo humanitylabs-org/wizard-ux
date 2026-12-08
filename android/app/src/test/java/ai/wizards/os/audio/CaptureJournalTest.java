@@ -98,7 +98,7 @@ public class CaptureJournalTest {
     @Test public void explicitLongCancelIsKeptAtThePolicyBoundary() throws Exception {
         File root = tmp.newFolder(), f = audio(root, "take.aac");
         byte[] bytes = Files.readAllBytes(f.toPath()); CaptureJournal j = journal(root, f);
-        assertTrue(j.cancel(f, "app", 15_000)); kept(j, "take", bytes);
+        assertTrue(j.cancel(f, "app", ai.wizards.os.recording.CancelPolicy.KEEP_FROM_MS)); kept(j, "take", bytes);
     }
 
     @Test public void meetingPruneRequiresAckAndReadyDeadline() throws Exception {

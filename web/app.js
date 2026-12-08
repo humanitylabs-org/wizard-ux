@@ -837,7 +837,14 @@
     V.captureEpoch = (V.captureEpoch || 0) + 1;
     V.field?.release(); V.field = null;
     const dictationOp = V.dictationOp; V.dictationOp = null;
-    if (dictationOp) { dictationOp.abort.abort(); window.WosCancelled.retainWeb(new Blob(dictationOp.blobs, { type: dictationOp.blobs[0]?.type }), dictationOp.ms).then(kept => { if (kept) recDone(dictationOp.nid); }); }
+    // One cancel rule for every recorder (James, 8 Dec 2026, wizard-ux#2577): a dictation cancelled while it is still
+    // being transcribed is kept only from 20 s on (once: its held copy goes); a shorter one is gone, phone copy too.
+    if (dictationOp) {
+      dictationOp.abort.abort();
+      const { nid, captureId: heldId } = dictationOp;
+      if (dictationOp.ms >= (window.WosCancelled?.KEEP_FROM_MS || 20000)) window.WosCancelled.retainWeb(new Blob(dictationOp.blobs, { type: dictationOp.blobs[0]?.type }), dictationOp.ms).then(kept => { if (kept) { recDone(nid); if (heldId) OUTBOX.remove(heldId); } });
+      else { if (nid) { try { DEV()?.recCancel?.(nid); } catch (e) {} recDone(nid); } if (heldId) OUTBOX.remove(heldId); }
+    }
     V.cancelled = true; if (V.replyTo) { replyTake(null); V.replyTo = null; }
     unseal();
     // A long take cancelled by accident is kept (Settings → Cancelled recordings, James 11 Oct); a quick one is gone.
@@ -847,7 +854,9 @@
     // A take Android already closed (keepInterrupted) can't be recCancelled: a short one is let go, a long one stays in
     // the phone's recordings, where recording recovery offers it again.
     const closedNative = !!V.native && V.nativeStopped === V.native;
-    if (closedNative) { if (!long) recDone(V.native); V.native = null; }
+    // A short one is the owner's "never mind": recCancel lets the phone's recorder apply its cancel rule (newer apps drop
+    // it), where recDone alone would move it to Cancelled recordings (wizard-ux#2577).
+    if (closedNative) { if (!long) { try { DEV()?.recCancel?.(V.native); } catch (e) {} recDone(V.native); } V.native = null; }
     const nativeKeeps = !!V.native && typeof DEV()?.cancelledList === 'function';
     if (V.native) { try { if (!nativeTakeAppOwned(V.native)) DEV().recCancel(V.native); } catch (e) {} V.native = null; }
     const rec = V.rec, mime = V.mime || rec?.mimeType || 'audio/webm';
