@@ -8,7 +8,7 @@
   if (window.WizPhoneBanner || typeof document === 'undefined') return;
   const KEY = 'wizard.phone-banner.dismissed';
   const ANDROID = 'https://github.com/humanitylabs-org/wizard-ux/releases/latest';
-    const dismissed = () => { try { return localStorage.getItem(KEY) === '1'; } catch (e) { return false; } };
+  const dismissed = () => { try { return localStorage.getItem(KEY) === '1'; } catch (e) { return false; } };
   let pc = null, bar = null, sheet = null, timer = 0;
 
   // A phone has opened this Wizard: the Agent Service says phone_seen (the phone shell marks it, markPhoneSeen below).
