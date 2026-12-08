@@ -8,7 +8,8 @@
  * Nothing here adds up neighbours' widths: it only reads whether the layout ran out of room.
  * Words: a pill whose own label the layout left under MIN px would read "W..", so it is marked data-fit~="tight"
  * (button only; the button's title and aria-label name the whole message). Still no room with only buttons: the
- * buttons say it in one word (short); both pills still too wide: "Wizard update ready" steps aside (away). A pill
+ * buttons say it in one word (short); both pills still too wide: "Wizard update ready" steps aside (away); a bar too
+ * full even for one button: the pill sits just under the bar, on the right (below). A pill
  * docked in the notification stack (core/notify.js) is not in the bar and is left alone. */
 (() => {
   'use strict';
@@ -17,14 +18,14 @@
   // The button the pill is for (Update, Update now, Cancel, Getting ready…); none for a pill with only × or a spinner.
   const mainButton = el => [...el.querySelectorAll(':scope > button, :scope > .dv-wtop > button')].filter(b => !b.classList.contains('later')).pop() || null;
   const shown = el => !!el && el.getClientRects().length > 0;
-  // The layout ran out of room: the bar scrolls sideways, its right group sticks out of the bar, or something in that
+  // The layout ran out of room (a pill under the bar, data-fit~="below", is out of its row): the bar scrolls sideways, its right group sticks out of the bar, or something in that
   // group sticks out of it (a full grid track overflows towards its start, so both edges count) or out of its pill.
   function over(bar, right) {
     if (bar.scrollWidth > bar.clientWidth + 0.5) return true;
     const b = bar.getBoundingClientRect(), s = getComputedStyle(bar), r = right.getBoundingClientRect();
     if (r.left < b.left + (parseFloat(s.paddingLeft) || 0) - 0.5 || r.right > b.right - (parseFloat(s.paddingRight) || 0) + 0.5) return true;
     return [...right.children].some(k => {
-      if (!shown(k) || getComputedStyle(k).position === 'absolute') return false;
+      if (!shown(k) || ['absolute', 'fixed'].includes(getComputedStyle(k).position)) return false;
       const x = k.getBoundingClientRect();
       // (a pill squeezed narrower than its own buttons counts too: they would spill onto its neighbours)
       return x.width > 0 && (x.left < r.left - 0.5 || x.right > r.right + 0.5 || (k.classList.contains('dv-update') && k.scrollWidth > k.clientWidth + 0.5));
@@ -45,7 +46,8 @@
   const short = t => /…$/.test(t) && /\s/.test(t) ? 'Wait…' : t.split(/\s+/)[0];
   // The label the layout gave this pill is too short to read, and its words do not fit in it.
   const cut = el => { const um = el.querySelector('.dv-um'); return !!um && shown(um) && um.scrollWidth > um.clientWidth + 0.5 && um.clientWidth < MIN && !!mainButton(el); };
-  // data-fit holds the steps taken: tight (button only), short (one-word button), away (stepped aside), card (the
+  // data-fit holds the steps taken: tight (button only), short (one-word button), away (stepped aside), below (under
+  // the bar), card (the
   // reason why Update waits drawn under the bar).
   const mark = (el, ...steps) => { el.dataset.fit = [...new Set([...(el.dataset.fit || '').split(' ').filter(Boolean), ...steps])].join(' '); };
   function reset(el) { delete el.dataset.fit; el.querySelectorAll('[data-short]').forEach(b => delete b.dataset.short); }
@@ -69,6 +71,11 @@
       if (!more.length) break;
       for (const el of more) { tight.add(el); mark(el, 'tight', 'card'); }
     }
+    // Two pills cut at once: the room one of them freed may now hold the other's words; give them back where they fit.
+    if (tight.size > 1) for (const el of [...tight].reverse()) {
+      el.dataset.fit = el.dataset.fit.split(' ').filter(s => s !== 'tight').join(' ');
+      if (cut(el) || over(bar, right)) mark(el, 'tight'); else tight.delete(el);
+    }
     // Still no room (a window a few hundred px wide): every pill its button only, then in one word.
     if (over(bar, right)) for (const el of list) if (!tight.has(el) && mainButton(el) && el.querySelector('.dv-um')) { tight.add(el); mark(el, 'tight', 'card'); }
     if (over(bar, right)) for (const el of tight) { const go = mainButton(el); go.dataset.short = short(go.textContent.trim()); mark(el, 'short'); }
@@ -76,6 +83,16 @@
     // interface by itself once nobody is using it, and the pill comes back as soon as there is room).
     const web = list.find(el => el.id === 'dvWeb');
     if (list.length > 1 && web && over(bar, right)) mark(web, 'away');
+    // A bar still too full even for one button (a narrow Classic bar with its desks, voice and status buttons): the pill
+    // leaves the bar's row and sits just under it, on the right, rather than over the bar's other buttons.
+    // There it has the window's width, so it says it in full again.
+    if (over(bar, right)) for (const el of list) {
+      if ((el.dataset.fit || '').split(' ').includes('away')) continue;
+      el.dataset.fit = el.dataset.fit.split(' ').filter(s => s !== 'tight' && s !== 'short').join(' ');
+      el.querySelectorAll('[data-short]').forEach(b => delete b.dataset.short);
+      tight.delete(el); mark(el, 'below');
+      if (cut(el)) { tight.add(el); mark(el, 'tight'); }
+    }
     for (const el of list) name(el, tight.has(el));
   }
   let queued = false, sized = null;

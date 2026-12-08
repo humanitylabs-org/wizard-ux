@@ -46,6 +46,10 @@
 /* A window too narrow even for that: the button in one word (data-short, e.g. "Update now" -> "Update"). */
 #bar .dv-update[data-fit~="short"] { padding: 0 2px; margin-right: 0; }
 #bar .dv-update[data-fit~="away"] { display: none; }
+/* A bar too full even for the button (a narrow Classic bar): the pill sits just under the bar, on the right, over
+ * nothing in the bar; the reason card, when Update waits, goes under it. */
+#bar .bar-r > .dv-update[data-fit~="below"] { position: fixed; top: calc(var(--bar-h, 34px) + 6px); right: 8px; max-width: calc(100vw - 16px); margin: 0; z-index: 1; }
+#bar #dvWeb[data-fit~="below"][data-fit~="card"] .wos-reload-detail { top: calc(var(--bar-h, 34px) + 38px); }
 /* Tight, or a narrow window whose bar clips what grows out of it, while Update waits (armed Cancel, Getting ready…):
  * the pill stays one line and the reason why drops under the bar as a card, inside the window (data-fit~="card"). */
 #bar #dvWeb[data-fit~="card"]:has(.wos-reload-detail) { height: 26px; min-height: 26px; flex-direction: row; align-items: center; padding: 0 3px 0 10px; border-radius: 8px; }

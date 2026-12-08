@@ -27,7 +27,7 @@ const osStatus = { mode: 'ask', chosen: true, channel: 'latest', installed: '0.3
   installing: false, interrupted: false, failed: false, failure_reason: null, retry_target: null, superseded: null, by_host: true, host_pending: null, host_headsup: null,
   receipt: 'pinned', host_update: null, quick: false, waits_for_work: true, impact: { impact: 'service', interrupts: 'os' }, waiting_for: [], when_idle: null };
 
-async function boot(browser, { skin, w, os, view }) {
+async function boot(browser, { skin, w, os, view, crowd }) {
   const ctx = await browser.newContext({ viewport: { width: w, height: 800 }, serviceWorkers: 'block' });
   await ctx.routeWebSocket('**/*', ws => ws.close());
   await ctx.addInitScript(({ skin, view }) => {
@@ -55,6 +55,8 @@ async function boot(browser, { skin, w, os, view }) {
   await pg.waitForFunction(() => window.__wux && window.WizWebUpdate && window.WosUpdateFlow);
   await pg.evaluate(() => document.getElementById('wosWelcome')?.remove());
   await pg.addStyleTag({ content: '#wosWelcome{display:none!important}' });
+  // A fuller Classic bar (more desks or voice buttons, a busy status): 64 px more on the right than this synthetic box.
+  if (crowd) await pg.addStyleTag({ content: '#status::after{content:"";display:inline-block;width:64px}' });
   // The AI apps view (the desktop's default) with an app open: its name is drawn in the top row, under the bar.
   if (view === 'ai-apps') {
     await pg.waitForFunction(() => document.documentElement.dataset.aiApps === 'desktop' && !window.WosWelcome?.active, null, { timeout: 15000 });
@@ -87,7 +89,8 @@ const measure = (pg, id) => pg.evaluate(id => {
   }
   const hit = g ? document.elementFromPoint(g.left + g.width / 2, g.top + g.height / 2) : null;
   const overlaps = g ? [...bar.querySelectorAll('button, a, [role="button"], .status, #clock')].filter(o => o !== go && !el.contains(o) && !o.contains(el) && o.getClientRects().length)
-    .filter(o => { const b = o.getBoundingClientRect(); return b.width && b.height && b.left < g.right - 0.5 && b.right > g.left + 0.5 && b.top < g.bottom - 0.5 && b.bottom > g.top + 0.5; })
+    // (the whole pill, not only its button: a pill over the desk switcher's + would take that click)
+    .filter(o => { const b = o.getBoundingClientRect(); return b.width && b.height && b.left < r.right - 0.5 && b.right > r.left + 0.5 && b.top < r.bottom - 0.5 && b.bottom > r.top + 0.5; })
     .map(o => o.className || o.id || o.tagName) : [];
   const vw = document.documentElement.clientWidth;
   const offscreen = [...bar.querySelectorAll('.bar-l > *, .bar-r > *')].filter(o => o.getClientRects().length).filter(o => { const b = o.getBoundingClientRect(); return b.width && (b.left < -0.5 || b.right > vw + 0.5); }).map(o => o.id || o.className || o.tagName);
@@ -115,7 +118,7 @@ function judge(m, what, { mayStepAside = false } = {}) {
   else assert.ok(m.shown >= Math.min(8, m.full.length), `${what}: the label shows at least 8 characters, or is hidden ${JSON.stringify(m)}`);
   assert.ok(m.buttonIn, `${what}: ${m.button} is fully on screen ${JSON.stringify(m)}`);
   assert.ok(m.hitOk, `${what}: ${m.button} is what a click at its centre reaches ${JSON.stringify(m)}`);
-  assert.deepEqual(m.overlaps, [], `${what}: nothing in the bar overlaps ${m.button}`);
+  assert.deepEqual(m.overlaps, [], `${what}: nothing in the bar overlaps the pill or ${m.button}`);
   assert.deepEqual(m.offscreen, [], `${what}: nothing in the bar is pushed off screen`);
   assert.ok(m.barScroll <= 0, `${what}: the bar does not scroll sideways ${JSON.stringify(m)}`);
   assert.ok(!m.nameCovered, `${what}: the pill leaves the open app's name (${m.appName}) in view ${JSON.stringify(m)}`);
@@ -152,8 +155,12 @@ const reason = pg => pg.evaluate(() => {
   const browser = await chromium.launch({ headless: true }); const results = [];
   let failed = 0;
   try {
-    for (const view of VIEWS) for (const skin of SKINS) for (const w of WIDTHS) for (const mode of ['web', 'os', 'both']) {
-      const { ctx, pg, errors, state } = await boot(browser, { skin, w, os: mode !== 'web', view });
+    const runs = [];
+    for (const view of VIEWS) for (const skin of SKINS) for (const w of WIDTHS) runs.push({ view, skin, w, crowd: false });
+    // (a Classic bar with more on it: the pill has no room left in the bar's row at all)
+    if (VIEWS.includes('classic')) for (const skin of SKINS) for (const w of WIDTHS.filter(n => n <= 480)) runs.push({ view: 'classic', skin, w, crowd: true });
+    for (const { view, skin, w, crowd } of runs) for (const mode of ['web', 'os', 'both']) {
+      const { ctx, pg, errors, state } = await boot(browser, { skin, w, os: mode !== 'web', view, crowd });
       try {
         if (mode !== 'os') { await pg.evaluate(() => window.WizWebUpdate.check(true)); state.version = 'abc0002'; await pg.evaluate(() => window.WizWebUpdate.check(true)); }
         if (mode !== 'web') await pg.waitForFunction(() => !!document.getElementById('dvOsu'), null, { timeout: 15000 });
@@ -165,7 +172,7 @@ const reason = pg => pg.evaluate(() => {
         for (const s of states) {
           if (s !== 'ready') { await paint(pg, s); await pg.waitForTimeout(100); }
           for (const id of ids) {
-            const m = await measure(pg, id), what = `${view} ${skin} ${w}px ${mode} #${id} ${s}`;
+            const m = await measure(pg, id), what = `${view}${crowd ? ' crowded' : ''} ${skin} ${w}px ${mode} #${id} ${s}`;
             if (s !== 'ready') m.reason = await reason(pg);
             results.push({ what, ...m });
             if (!REPORT) try {
@@ -178,7 +185,7 @@ const reason = pg => pg.evaluate(() => {
           }
           if (out && [360, 500, 1200, 1440].includes(w)) {
             const b = await pg.locator('#bar').boundingBox();
-            await pg.screenshot({ path: path.join(out, `${view}-${skin}-${w}-${mode}-${s}.png`), clip: { x: 0, y: 0, width: w, height: s === 'ready' ? Math.ceil(b.height + 4) : 96 } });
+            await pg.screenshot({ path: path.join(out, `${view}${crowd ? '-crowded' : ''}-${skin}-${w}-${mode}-${s}.png`), clip: { x: 0, y: 0, width: w, height: s === 'ready' ? Math.ceil(b.height + 4) : 96 } });
           }
         }
         if (!REPORT) try { assert.deepEqual(errors, [], `${view} ${skin} ${w} ${mode}: page errors`); } catch (e) { failed++; console.error('FAIL', e.message); }
