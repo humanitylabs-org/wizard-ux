@@ -1,22 +1,21 @@
 'use strict';
-// wizard-ux#2599 (switch wizard/scan-to-add-wizard): in the Android app, Add a Wizard leads with Scan QR code and the
-// typed address sits under it; a scanned Wizard joins the switcher next to the current one, a non-Wizard QR adds
-// nothing. Real phone and desktop shells on a synthetic origin; the Android bridge is a fake WizardOSNative whose
-// scanWizardQr answers the way the app does (a wos-wizard-scan event, android WizardScan). Switch off, or no app
-// scanner (desktop browser), keeps today's typed sheet. QA_OUT=<dir> keeps phone screenshots (before = off, after = on).
+// wizard-ux#2599: in the Android app, Add a Wizard leads with Scan QR code and the typed address sits under it; a
+// scanned Wizard joins the switcher next to the current one, a non-Wizard QR adds nothing. Real phone and desktop
+// shells on a synthetic origin; the Android bridge is a fake WizardOSNative whose scanWizardQr answers the way the
+// app does (a wos-wizard-scan event, android WizardScan). No app scanner (desktop browser) keeps today's typed
+// sheet. QA_OUT=<dir> keeps phone screenshots (before = no scanner, after = scanner).
 const {chromium}=require('../tools/qa-playwright.cjs');
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
-const root=path.resolve(process.env.QA_WEB||path.join(__dirname,'../web')),origin='https://studio.test',prefix='/wizard-os-home/',SW='wizard/scan-to-add-wizard';
+const root=path.resolve(process.env.QA_WEB||path.join(__dirname,'../web')),origin='https://studio.test',prefix='/wizard-os-home/';
 const out=process.env.QA_OUT||'';if(out)fs.mkdirSync(out,{recursive:true});
 const type=f=>f.endsWith('.js')||f.endsWith('.mjs')?'text/javascript':f.endsWith('.css')?'text/css':f.endsWith('.html')?'text/html':f.endsWith('.json')?'application/json':f.endsWith('.svg')?'image/svg+xml':'application/octet-stream';
-async function open(browser,{shell='phone',on=true,app=true}){
+async function open(browser,{shell='phone',app=true}){
  const phone=shell==='phone';
  const ctx=await browser.newContext({viewport:phone?{width:412,height:915}:{width:1280,height:800},isMobile:phone,hasTouch:phone,serviceWorkers:'block'});
  await ctx.routeWebSocket('**/*',ws=>ws.close());
- await ctx.addInitScript(({shell,on,app,SW})=>{
+ await ctx.addInitScript(({shell,app})=>{
   if(window!==window.top)return;
   for(const[k,val]of Object.entries({'wos.shell':shell,'wos.coached':'true','wos.tour.v1':'true','wos.welcome.v1':'done','wos.desktop-view.v1':'classic'}))localStorage.setItem(k,val);
-  localStorage.setItem('wos.skin-tweaks.v1',JSON.stringify({version:1,preset:'none',off:{},mix:on?{[SW]:true}:{}}));
   if(!app)return;
   // The owner had this phone on the Mac once and removed it from the list since (the app still knows its name).
   localStorage.setItem('wos.workspaces.auto.v1',JSON.stringify(['https://mac.example.ts.net']));
@@ -28,7 +27,7 @@ async function open(browser,{shell='phone',on=true,app=true}){
    switchWizard:o=>{window.__scan.switched.push(o);return 'started';},
    scanWizardQr:()=>{window.__scan.started++;const t=window.__scan.next,o=t==null?null:parse(t);
     setTimeout(()=>window.dispatchEvent(new CustomEvent('wos-wizard-scan',{detail:t==null?{ok:false,why:'cancelled'}:o?{ok:true,origin:o}:{ok:false,why:'not-wizard'}})),50);return 'started';}};
- },{shell,on,app,SW});
+ },{shell,app});
  const errors=[],box={savedWizards:[],launcher:{},migrations:{'launcher-seed-v1':'2026-11-01T00:00:00Z'}};
  await ctx.route('**/*',async r=>{
   const q=r.request(),u=new URL(q.url()),p=u.pathname;
@@ -50,7 +49,6 @@ async function open(browser,{shell='phone',on=true,app=true}){
  await pg.goto(origin+prefix+(phone?'':'desktop.html'));
  await pg.waitForFunction(()=>window.WizWorkspaces);
  await pg.evaluate(()=>document.getElementById('wosWelcome')?.remove());
- if(on)await pg.waitForFunction(SW=>(document.documentElement.dataset.tweaks||'').split(' ').includes(SW),SW);
  await pg.waitForTimeout(1200);
  return {ctx,pg,errors};
 }
@@ -66,10 +64,10 @@ const items=pg=>pg.evaluate(()=>window.WizWorkspaces.snapshot().items.map(v=>v.n
 (async()=>{
  const browser=await chromium.launch({headless:true});
  try{
-  // 1. Switch on, Android app: Scan QR code first, the typed address under it.
+  // 1. Android app: Scan QR code first, the typed address under it.
   let {ctx,pg,errors}=await open(browser,{});
   await pg.evaluate(()=>window.WizWorkspaces.add());await pg.waitForSelector('.wz-workspaces-panel.is-sheet');
-  let s=await sheet(pg);console.log(JSON.stringify({step:'on',s}));
+  let s=await sheet(pg);console.log(JSON.stringify({step:'app',s}));
   assert.equal(s.first,'scan','first control is Scan QR code');
   assert.equal(s.or,'Or enter its address');
   assert.ok(s.urlTop>s.scanTop,'typed address sits below the scan row');
@@ -102,15 +100,15 @@ const items=pg=>pg.evaluate(()=>window.WizWorkspaces.snapshot().items.map(v=>v.n
   await pg.evaluate(()=>{window.WizWorkspaces.switchFailed();window.WizWorkspaces.add();});await pg.waitForSelector('[data-workspaces-scan]');
   await pg.click('[data-workspaces-scan]');await pg.waitForFunction(()=>document.querySelector('.wz-workspaces-panel.is-sheet h2')?.textContent==='Already in your Wizards');
   assert.equal((await items(pg)).filter(v=>v.includes('mac.example')).length,1,'no duplicate');
-  assert.deepEqual(errors,[],'page errors (on)');await ctx.close();
-  // 4. Switch off, same app: today's typed sheet, no scan row.
-  ({ctx,pg,errors}=await open(browser,{on:false}));
+  assert.deepEqual(errors,[],'page errors (app)');await ctx.close();
+  // 4. Phone browser with no app scanner: today's typed sheet, no scan row.
+  ({ctx,pg,errors}=await open(browser,{app:false}));
   await pg.evaluate(()=>window.WizWorkspaces.add());await pg.waitForSelector('.wz-workspaces-panel.is-sheet');
-  s=await sheet(pg);console.log(JSON.stringify({step:'off',s}));
+  s=await sheet(pg);console.log(JSON.stringify({step:'no-scanner',s}));
   assert.equal(s.first,'url');assert.equal(s.or,'');assert.deepEqual(s.order,['url','name','Cancel','Add a Wizard']);
   if(out)await pg.screenshot({path:path.join(out,'add-wizard-scan-before.png')});
-  assert.equal(await pg.evaluate(()=>window.__scan.started),0);assert.deepEqual(errors,[],'page errors (off)');await ctx.close();
-  // 5. Switch on, desktop browser without the app's scanner: today's typed sheet.
+  assert.equal(await pg.evaluate(()=>window.__scan?.started??0),0);assert.deepEqual(errors,[],'page errors (no scanner)');await ctx.close();
+  // 5. Desktop browser without the app's scanner: today's typed sheet.
   ({ctx,pg,errors}=await open(browser,{shell:'desktop',app:false}));
   await pg.evaluate(()=>window.WizWorkspaces.add());await pg.waitForSelector('.wz-workspaces-panel.is-sheet');
   s=await sheet(pg);console.log(JSON.stringify({step:'desktop',s}));
