@@ -95,4 +95,19 @@ public class TailscaleGuideTest {
         assertFalse(TailscaleGuide.missingFrom("net::ERR_CONNECTION_TIMED_OUT"));
         assertFalse(TailscaleGuide.missingFrom(null)); // the give-up mark: the load hung, so the name resolved
     }
+
+    @Test
+    public void theFirstHalfMinuteAfterAScanKeepsTryingInsteadOfTheGuide() {
+        // Miguel's phone, 8 Dec 2026: the tailnet took 20–30 s to come up after the scan and the phone looked
+        // disconnected meanwhile. Inside the grace, with Tailscale on, a failed check means try again in a moment.
+        long t0 = 1_000_000L;
+        assertTrue(TailscaleGuide.grace(t0, t0 + 1_000, true));
+        assertTrue(TailscaleGuide.grace(t0, t0 + TailscaleGuide.GRACE_MS - 1, true));
+        assertFalse("the grace is over: the guide", TailscaleGuide.grace(t0, t0 + TailscaleGuide.GRACE_MS, true));
+        assertFalse("Tailscale off: the guide at once (Get/Open Tailscale is the fix)", TailscaleGuide.grace(t0, t0 + 1_000, false));
+        assertFalse("no attempt started", TailscaleGuide.grace(0, t0, true));
+        assertEquals(30_000L, TailscaleGuide.GRACE_MS);
+        assertTrue("retries well inside the grace", TailscaleGuide.GRACE_RETRY_MS < TailscaleGuide.GRACE_MS / 4);
+        assertEquals("Connecting… this can take up to 30 s.", TailscaleGuide.CONNECTING);
+    }
 }

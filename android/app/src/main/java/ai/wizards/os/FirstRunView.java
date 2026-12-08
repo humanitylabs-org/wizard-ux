@@ -35,6 +35,7 @@ final class FirstRunView {
     private View page;
     private boolean noWizard;
     private TextView status, primary;
+    private android.widget.ProgressBar spinner;
     private int[] pad = new int[4];
 
     FirstRunView(Activity activity, WizardLook look, android.graphics.drawable.Drawable background, Host host) {
@@ -66,6 +67,8 @@ final class FirstRunView {
         primary.setEnabled(!on); primary.setAlpha(on ? 0.6f : 1f);
         primary.setText(on ? "Connecting…" : "I have a Wizard");
     }
+    /** The spinner over the status line while the phone keeps trying after a scan (TailscaleGuide.grace). */
+    void spinning(boolean on) { if (spinner != null) spinner.setVisibility(on ? View.VISIBLE : View.INVISIBLE); }
 
     /* ---------- pages ---------- */
     private View welcome() {
@@ -81,9 +84,13 @@ final class FirstRunView {
         TextView sub = text("Your own private AI, on your own computer.", 16, look.text2, null); sub.setGravity(Gravity.CENTER);
         col.addView(sub, lp(dp(10), 0));
         col.addView(new View(a), new LinearLayout.LayoutParams(1, 0, 1.25f));
+        spinner = new android.widget.ProgressBar(a, null, android.R.attr.progressBarStyleSmall);
+        spinner.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(look.accent)); spinner.setVisibility(View.INVISIBLE);
+        spinner.setContentDescription("Connecting");
+        col.addView(spinner, centred(28, dp(12), 0));
         status = text("", 14, look.text2, null); status.setGravity(Gravity.CENTER); status.setVisibility(View.INVISIBLE);
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        col.addView(status, lp(dp(12), dp(14)));
+        col.addView(status, lp(dp(8), dp(14)));
         primary = button("I have a Wizard", true); primary.setOnClickListener(v -> host.scan());
         TextView second = button("I don't have one yet", false); second.setOnClickListener(v -> showNoWizard(true));
         pair(col, primary, second, shortScreen, 0);
