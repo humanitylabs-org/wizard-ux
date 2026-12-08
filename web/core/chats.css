@@ -1059,8 +1059,6 @@ html:root .ch-undo { display: flex; align-items: center; gap: 12px; min-height: 
 html:root .ch-undo:is(.ch-undo-free, .ch-undo-dock) { left: 50%; transform: translateX(-50%); box-shadow: 0 8px 24px color-mix(in srgb, var(--ink, var(--wz-text)) 18%, transparent); }
 html:root .ch-undo-free { position: fixed; bottom: calc(env(safe-area-inset-bottom, 0px) + 88px); z-index: 2147483000; max-width: calc(100vw - 32px); }
 html:root .ch-undo-dock { position: absolute; z-index: 40; width: max-content; }
-html:root .ch-undo-row { box-sizing: border-box; width: 100%; height: 44px; min-height: 0; justify-content: space-between; border-width: 0 0 1px; border-radius: 0; color: var(--ink-2, var(--wz-text-secondary)); }
-html:root .ch-undo-row:last-child { border-bottom-width: 0; }
 html:root .ch-undo span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 html:root .ch-undo button { flex: none; min-height: 36px; padding: 0 12px; border: 0; border-radius: 8px; background: transparent; color: var(--wz-accent, var(--violet-2)); font: inherit; font-weight: 600; cursor: pointer; }
 html:root .ch-undo button:hover { background: color-mix(in srgb, var(--wz-accent, var(--violet-2)) 12%, transparent); }
