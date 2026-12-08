@@ -11,6 +11,6 @@
   "issues": [
     "humanitylabs-org/wizard-ux#2629"
   ],
-  "filed_by": "Robert",
+  "filed_by": "Wizard team",
   "description": "A new chat opened inside an app no longer shows AI chats' Catch me up, What's waiting on me and Plan my day. It shows the quick actions that app offers, in its order, and a tap sends one in that app's chat; an app that offers none shows no row at all. New chats in AI chats keep their links."
 }
