@@ -58,11 +58,8 @@
     pc.attach(sheet.querySelector('.pb-pc'));
     pc.refresh();
     drawQr();
-    addEventListener('keydown', onKey, true);
   }
-  function onKey(e) { if (e.key === 'Escape' && sheet) { if (!pc.back()) closeSheet(); e.stopPropagation(); e.preventDefault(); } }
   function closeSheet() {
-    removeEventListener('keydown', onKey, true);
     sheet?.remove(); sheet = null; pc.attach(null);
     render();
   }
@@ -111,6 +108,8 @@
     timer = setInterval(tick, 60000);
     addEventListener('resize', () => { if (bar) bar.style.top = topPx() + 'px'; });
   }
-  window.WizPhoneBanner = { open: () => { if (pc) openSheet(); }, get shown() { return !!bar; } };
+  // Escape / Back (the shared owner list in escape-back.js): first the component's connect-another flow, then the sheet.
+  window.WizPhoneBanner = { open: () => { if (pc) openSheet(); }, get shown() { return !!bar; }, get isOpen() { return !!sheet; },
+    back() { if (!sheet) return false; if (!pc.back()) closeSheet(); return true; } };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();
