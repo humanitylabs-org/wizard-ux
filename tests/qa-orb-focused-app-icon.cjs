@@ -5,7 +5,7 @@
 // QA_PLAYWRIGHT=<dir>/node_modules/playwright QA_OUT=<dir> [QA_SKINS=nebula,obsidian] [QA_SHELLS=phone,desktop] node tests/qa-orb-focused-app-icon.cjs
 const { chromium } = require('../tools/qa-playwright.cjs');
 const fs = require('node:fs'), path = require('node:path'), http = require('node:http'), assert = require('node:assert/strict');
-const ROOT = path.resolve(__dirname, '..'), OUT = process.env.QA_OUT || path.join(ROOT, 'qa-orb-focused-app'), WEB = process.env.QA_WEB || path.join(ROOT, 'web');
+const ROOT = path.resolve(__dirname, '..'), OUT = process.env.QA_OUT || path.join(require('node:os').tmpdir(), 'qa-orb-focused-app'), WEB = process.env.QA_WEB || path.join(ROOT, 'web');
 const SKINS = (process.env.QA_SKINS || 'nebula,obsidian').split(','), SHELLS = (process.env.QA_SHELLS || 'phone,desktop,session').split(',');
 // boxes run the browser boundary on (sealed app frames); the desktop also at 900 px, where the orb sits in the app bar
 const SEALED = (process.env.QA_SEALED || 'on').split(',').map(x => x === 'on'), DESK_W = (process.env.QA_DESK_W || '1440,900').split(',').map(Number);
