@@ -19,7 +19,9 @@
 window.WizCore = window.WizCore || {};
 window.WizCore.appParts = window.WizCore.appParts || {};
 window.WizCore.appParts.sections = function ({ $, APP, APPS, appVars, appsPanelHold, appsPanelHoldEnd, appsPanelHoldMove, appsPanelOn, appsPanelOpen, appsPanelToggled, appsStep, appsStepping, CHATS_APP, closeSheets, closeWin, esc, goDesk, HOME, launcher, LIVE, mainChats, openApp, openSheet, renderDots, renderLauncher, save, store, syncDesks, toast, vib, winApp }) {
+  // The sections in bar order (core/phone-bar.js order(): Home · Apps | Messages · AI chats with wizard/phone-bar-order)
   const SEC_ORDER = ['home', 'chats', 'slot', 'apps'];
+  const secOrder = () => window.WizCore.phoneBar?.order?.() || SEC_ORDER;
   // Always on in the phone shell; the desktop shell has its own bar.
   function secOn() {
     try { return document.documentElement.dataset.shell !== 'desktop'; } catch (_) { return false; }
@@ -71,7 +73,7 @@ window.WizCore.appParts.sections = function ({ $, APP, APPS, appVars, appsPanelH
     return { home: secD()[HOME], chats, slot, apps: apps[0] || null, prev: apps[1] || null };
   }
   function sectionOfDesk(d, s = secAll()) {
-    for (let k = 0, x = d; x && k < 4; k++, x = secParentOf(x)) for (const name of SEC_ORDER) if (s[name] && s[name] === x) return name;
+    for (let k = 0, x = d; x && k < 4; k++, x = secParentOf(x)) for (const name of secOrder()) if (s[name] && s[name] === x) return name;
     return '';
   }
   const secCurrent = () => sectionOfDesk(secD()[appVars.idx]);
@@ -95,7 +97,7 @@ window.WizCore.appParts.sections = function ({ $, APP, APPS, appVars, appsPanelH
       for (const id of secState.apps.splice(2)) { const d = secD().find(x => x.id === id); if (d && d !== to && secD()[appVars.idx] !== d) [...d.wins].forEach(w => closeWin(w, true)); }
       secKeep(); s = secAll();
       const order = [], add = d => { if (!d || order.includes(d)) return; order.push(d); for (const x of secD()) if (!order.includes(x) && secParentOf(x) === d) add(x); };
-      for (const name of SEC_ORDER) add(s[name]);
+      for (const name of secOrder()) add(s[name]);
       for (const d of secD()) if (!order.includes(d)) order.push(d); // the app a flip goes back to and any older desk, out of the way
       if (order.some((d, i) => secD()[i] !== d)) {
         const cur = secD()[appVars.idx]; appVars.desks = order; appVars.idx = Math.max(0, order.indexOf(cur)); syncDesks(); save();
@@ -111,7 +113,7 @@ window.WizCore.appParts.sections = function ({ $, APP, APPS, appVars, appsPanelH
   function sectionsStops() {
     if (!secReady || !secOn()) return null;
     const s = secAll();
-    return SEC_ORDER.map(n => s[n]).filter(Boolean).map(d => secD().indexOf(d)).filter(i => i >= 0);
+    return secOrder().map(n => s[n]).filter(Boolean).map(d => secD().indexOf(d)).filter(i => i >= 0);
   }
 
   /* ---- going to a section ---- */
@@ -145,7 +147,7 @@ window.WizCore.appParts.sections = function ({ $, APP, APPS, appVars, appsPanelH
   function sectionsSwipe(step) {
     if (!secReady || !secOn()) return false;
     window.WizCore.secTapUntil = 0; // a swipe slides, even right after a tap opened a section (secOpen)
-    const k = SEC_ORDER.indexOf(secCurrent() || 'home'), n = SEC_ORDER[k + step];
+    const o = secOrder(), k = o.indexOf(secCurrent() || 'home'), n = o[k + step];
     if (!n) { goDesk(appVars.idx); return true; } // past the end: stay (Back never exits, neither does a swipe)
     if (n === 'apps' && !secAll().apps) { goDesk(appVars.idx); secSelector(); return true; }
     secGo(n, 'swipe'); return true;

@@ -88,10 +88,9 @@
     // (AI / Humans: the long words shown instead where the bar is wide; aria names the long one)
     const nm = n => named[n] ? `<span class="sec-nm sec-two"><span class="sec-short">${esc(named[n][0])}</span><span class="sec-long">${esc(named[n][1])}</span></span>` : `<span class="sec-nm">${esc(t[n].label)}</span>`;
     const tile = n => `<button class="sec-tile${n === lit ? ' on' : ''}${n === menu ? ' sec-menu' : ''}" type="button" data-sec="${n}" aria-label="${esc(named[n] ? named[n][1] : t[n].full || t[n].label)}${t[n].badge ? `, ${esc(t[n].badge)} waiting` : ''}"${menu && n !== 'home' ? ` aria-expanded="${n === menu}"` : ''}${n === here ? ' aria-current="page"' : ''}>${t[n].icon}${nm(n)}${t[n].badge ? `<b class="sec-bg">${esc(t[n].badge)}</b>` : ''}</button>`;
-    if (orderOn()) return { left: tile('home') + tile('apps'), right: tile('slot') + tile('chats') };
-    return { left: tile('home') + tile('chats'), right: tile('slot') + tile('apps') };
+    const [a, b, c, d] = order();
+    return { left: tile(a) + tile(b), right: tile(c) + tile(d) };
   }
-  const orderOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/phone-bar-order'); } catch (_) { return false; } };
   // The tiles in place (`morph`): a tile keeps its element when only its state changed (lit, a menu open), so a finger
   // held on it (its pointer capture) is not lost by a repaint.
   function put(box, markup, morph = false) {
@@ -108,6 +107,10 @@
     });
   }
   const chatBarOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/phone-chat-bar'); } catch (_) { return false; } };
+  // The tiles in bar order, left to right, the orb between the second and third: also the phone's section order (sideways
+  // swipes, the bar scrub's stops, the desks' order: app-sections.js), so a swipe lands on the tile next to this one.
+  const orderOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/phone-bar-order'); } catch (_) { return false; } };
+  const order = () => (orderOn() ? ['home', 'apps', 'slot', 'chats'] : ['home', 'chats', 'slot', 'apps']);
 
   /* ---- the desktop: the same bar in the AI apps view's narrower window ----
    * `o` (layouts/ai-apps/desktop-phonebar.js): bar (the app bar's element), gap (the orb's spot in it), orb, on() (the
@@ -315,5 +318,5 @@
     return true;
   }
 
-  window.WizCore.phoneBar = Object.freeze({ SLOT_KEY, pinned, defaultSlot, slotId, sigil, tiles, html, put, desktop, point });
+  window.WizCore.phoneBar = Object.freeze({ SLOT_KEY, pinned, defaultSlot, slotId, sigil, tiles, html, put, desktop, point, order });
 })();

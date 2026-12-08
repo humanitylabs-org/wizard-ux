@@ -9,7 +9,8 @@
 // 3. the Apps menu opens from the left above its tile with its pointer at the Apps icon; the Messages hold menu and the
 //    AI chats hold menu open on the right with their pointer at their own icon; a held Apps tile opens its menu too;
 // 4. an app opened from the Apps menu keeps the same order (the app's own icon and name in the Apps slot);
-// 5. QA_SWITCH=off: the old order Home, AI chats, orb, Messages, Apps, the Apps menu at the right (nothing changes).
+// 5. a sideways drag of the orb steps through the places in the bar's order;
+// 6. QA_SWITCH=off: the old order Home, AI chats, orb, Messages, Apps, the Apps menu at the right (nothing changes).
 // Usage: QA_PLAYWRIGHT=<module> [QA_W=412] [QA_H=915] [QA_SWITCH=on|off] [QA_SKIN=nebula] [QA_WEB=<web dir>]
 //        [QA_OUT=dir] node tests/qa-phone-bar-order.cjs
 const assert = require('node:assert/strict');
@@ -163,6 +164,17 @@ const sessions = Array.from({ length: 14 }, (_, i) => ({ id: 'qa-s' + i, title: 
     b = report.steps.app = await bar(); check(b, 'an app open', 'apps');
     assert.equal(b.tiles.find(t => t.sec === 'apps').label, 'Notes', '4. the Apps slot shows the open app');
     await shot('5-app-open');
+    // 5. a sideways drag of the orb steps rightwards along the bar, in the bar's order
+    // (the orb's sideways drag: a finger on the orb pulled 70 px left steps one place right)
+    const swipe = async dir => { const o = await center('#orbWrap'), z = o.x - dir * 70;
+      await touch('touchStart', [o]); for (let k = 1; k <= 8; k++) { await touch('touchMove', [{ x: o.x + (z - o.x) * k / 8, y: o.y }]); await nap(16); } await touch('touchEnd', []); await nap(1200); };
+    const here = () => page.evaluate(() => window.WizCore.phoneSections.current());
+    await tap(tile('home')); if (await menu('#appsPanel')) await tap('#apScrim');
+    const walk = report.steps.swipes = [await here()];
+    for (let i = 0; i < 4; i++) { await swipe(1); walk.push(await here()); }
+    // (the drag scrubs, so a step may pass a place; it only ever moves rightwards along the bar and ends at its right end)
+    const along = WANT.filter(k => k !== 'ORB'), at = walk.map(k => along.indexOf(k));
+    assert.ok(at.every((v, i) => v >= 0 && (!i || v >= at[i - 1])) && at[at.length - 1] === 3, '5. drags walk the bar left to right ' + JSON.stringify(walk));
     assert.deepEqual(entry.errors, [], 'no page errors');
     report.ok = true;
   } catch (e) { report.ok = false; report.error = String(e.stack || e); if (page) await page.screenshot({ path: path.join(out, `${tag}-fail.png`) }).catch(() => {}); }
