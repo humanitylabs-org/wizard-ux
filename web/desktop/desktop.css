@@ -282,7 +282,13 @@ html:is([data-skin^="obsidian"], [data-skin^="landscapes"]) .pal-app.pal-sys.sel
 
 .win .desk-scroll{height:100%;overflow:auto;padding:12px}
 
-@media(max-width:700px){#bar{display:flex;gap:8px;overflow-x:auto}.bar-l,.bar-r{flex:0 0 auto}.bar-r{margin-left:auto}.bar-c #clock{display:none}}
+/* Narrow window: the clock steps aside; the centre group, then empty, takes no gap; the right group is what gives way
+ * (its update pill shrinks, core/update-pill-fit.js), so nothing scrolls off (wizard-ux#2614). */
+@media(max-width:700px){#bar{display:flex;gap:8px;overflow-x:auto}.bar-l,.bar-r{flex:0 0 auto}.bar-r{margin-left:auto}#bar>.bar-r{flex:0 1 auto;min-width:0}.bar-c:not(:has(> .bar-center:not(:empty), > .voice-pill:not([hidden]))){display:none}.bar-c #clock{display:none}}
+/* A bar too full for its update pills at their own width (core/update-pill-fit.js sets data-pill-squeeze): the left
+ * group keeps what it holds, the right group takes the rest and its pill shrinks into it (wizard-ux#2614). */
+#bar[data-pill-squeeze]{grid-template-columns:minmax(max-content,1fr) auto minmax(0,max-content)}
+#bar[data-pill-squeeze]>.bar-r{min-width:0}
 
 /* Reserve room for the approved recording controls instead of covering the thread header. */
 

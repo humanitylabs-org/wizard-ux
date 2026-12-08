@@ -36,6 +36,30 @@
   height: 26px; min-width: 0; flex-shrink: 1; max-width: min(calc(50vw - 150px), 520px); padding: 0 3px 0 10px; border-radius: 8px; font-size: 12px;
   background: var(--wz-panel, var(--wz-base, var(--bg))); border: 1px solid var(--wz-border, var(--line-2)); box-shadow: none; }
 #dvWeb[data-shell="desktop"] .dv-wtop { gap: 6px; min-width: 0; flex: 1; }
+/* Narrow windows (wizard-ux#2614): in the top bar the pill's width comes from the bar's layout, never from a share of
+ * the window: it is the one thing in the bar that shrinks (core/update-pill-fit.js lets the bar's grid give way to it
+ * when the bar is full, data-pill-squeeze). When its words would show under ~80 px it is marked data-fit="tight": only
+ * the main button shows, which names the whole message (title, aria-label). Never a label cut to "W..". */
+#bar .bar-r > .dv-update[data-shell="desktop"] { max-width: 520px; flex: 0 1 auto; min-width: 0; }
+#bar .dv-update[data-fit~="tight"] :is(.dv-um, .dv-ui, button.later) { display: none; }
+#bar .bar-r > .dv-update[data-fit~="tight"] { padding-left: 3px; flex-shrink: 0; }
+/* A window too narrow even for that: the button in one word (data-short, e.g. "Update now" -> "Update"). */
+#bar .dv-update[data-fit~="short"] { padding: 0 2px; margin-right: 0; }
+#bar .dv-update[data-fit~="away"] { display: none; }
+/* A bar too full even for the button (a narrow Classic bar): the pill sits just under the bar, on the right, over
+ * nothing in the bar; the reason card, when Update waits, goes under it. */
+#bar .bar-r > .dv-update[data-fit~="below"] { position: fixed; top: calc(var(--bar-h, 34px) + 6px); right: 8px; max-width: calc(100vw - 16px); margin: 0; z-index: 1; }
+#bar #dvWeb[data-fit~="below"][data-fit~="card"] .wos-reload-detail { top: calc(var(--bar-h, 34px) + 38px); }
+/* Tight, or a narrow window whose bar clips what grows out of it, while Update waits (armed Cancel, Getting ready…):
+ * the pill stays one line and the reason why drops under the bar as a card, inside the window (data-fit~="card"). */
+#bar #dvWeb[data-fit~="card"]:has(.wos-reload-detail) { height: 26px; min-height: 26px; flex-direction: row; align-items: center; padding: 0 3px 0 10px; border-radius: 8px; }
+#bar #dvWeb[data-fit~="card"][data-fit~="tight"]:has(.wos-reload-detail) { padding-left: 3px; }
+#bar:has(#dvWeb[data-fit~="card"] .wos-reload-detail) .bar-r { align-self: center; align-items: center; padding-top: 0; }
+#bar #dvWeb[data-fit~="card"] .wos-reload-detail { position: fixed; top: calc(var(--bar-h, 34px) + 6px); right: 12px; width: min(340px, calc(100vw - 24px)); padding: 8px 12px;
+  border: 1px solid var(--wz-border, var(--line-2)); border-radius: 12px; background: linear-gradient(var(--wz-panel, transparent), var(--wz-panel, transparent)), var(--bg); box-shadow: var(--wz-shadow, none); }
+#bar #dvWeb[data-fit~="card"] .wos-reload-reason { margin: 0; }
+#bar .dv-update[data-fit~="short"] button[data-short] { font-size: 0; padding: 0 6px; }
+#bar .dv-update[data-fit~="short"] button[data-short]::after { content: attr(data-short); font-size: .71875rem; }
 #dvWeb[data-shell="desktop"] .dv-ui { font-size: 12px; }
 #dvWeb[data-shell="desktop"] .dv-wtop > button { height: 20px; padding: 0 9px; font-size: 11.5px; line-height: 18px; cursor: pointer; }
 #dvWeb[data-shell="desktop"] .dv-wl { position: absolute; top: calc(100% + 8px); right: 0; width: 340px; max-height: 50vh; margin: 0; padding: 2px 12px;

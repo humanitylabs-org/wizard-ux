@@ -41,6 +41,9 @@ html[data-shell="desktop"][data-layout="ai-apps"] #bar {
   -webkit-backdrop-filter: none !important; backdrop-filter: none !important; pointer-events: none;
 }
 html[data-shell="desktop"][data-layout="ai-apps"] #bar > * > * { pointer-events: auto; }
+/* the top row's chat title or app name keeps its room: the stock bar's start is that wide (desktop-barkeep.js), so the
+ * bar's notices (update pills) get only the rest and never cover it (wizard-ux issue 2614) */
+html[data-shell="desktop"][data-layout="ai-apps"] #bar > .bar-l { min-width: var(--bar-keep, 0px); }
 html[data-shell="desktop"][data-layout="ai-apps"] #bar :is(#logo, #wsList, #clock, #searchBtn, #micBtn, #status, #settingsBtn, #keysBtn, #generalVoice, #commandBtn, #dictateBtn, .ws-add) { display: none !important; }
 /* the network Home's own bar pieces: its Wizard picker is the workspace switcher here; its machine / network / backup
  * buttons live on the Home this view does not show (its warnings stay in Settings); the AI fuel gauge stays */

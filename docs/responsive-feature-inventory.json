@@ -29,6 +29,10 @@
       ],
       "note": "Direct entrypoint import"
     },
+    "core/update-pill-fit.js": {
+      "loadedBy": ["desktop"],
+      "note": "Desktop top bar only (wizard-ux#2614): lets the bar's layout shrink the update pills (#dvWeb, #dvOsu) and shows only their button when the words would be cut to a few letters. The phone has no top bar; its update strip is full width."
+    },
     "core/pane-layout.js": {
       "loadedBy": ["desktop"],
       "note": "Pure pane placement and device-local API; Classic columns and AI apps geometry. Desktop only: the phone has no pane consumer, so it no longer downloads it."
@@ -1340,6 +1344,11 @@
     }
   },
   "exceptions": {
+    "core/update-pill-fit.js": {
+      "shell": "desktop",
+      "classification": "adapter",
+      "reason": "Fits the desktop top bar's update pills to the room the bar has free (wizard-ux#2614). The phone shows the same banners as a full-width strip under the status bar, so it has nothing to fit."
+    },
     "core/pane-layout.js": {
       "shell": "desktop",
       "classification": "adapter",
