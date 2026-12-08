@@ -226,12 +226,12 @@
   }
   // a side's header: show another app (or AI chats) beside it (the open apps, the last used first), and the locks
   function headerMenu(anchor, x0, y0, id) {
-    const x = X(), sp = split(), lock = sp?.lock || null, a = appFor(id), name = id === CHATS ? 'AI chats' : a?.name || id, acts = [];
+    const x = X(), sp = split(), lock = sp?.lock || null, a = appFor(id), name = id === CHATS ? 'AI Chats' : a?.name || id, acts = [];
     if (!sp) {
       const here = aSides().left, seen = new Set([here]), others = here === CHATS ? [] : [CHATS];
       seen.add(CHATS);
       for (const e of x.ws.slice().reverse()) for (const k of e?.wins || []) { const o = idOf(x.wins[k]); if (o && !seen.has(o)) { seen.add(o); others.push(o); } }
-      for (const o of others.slice(0, 6)) acts.push({ label: `Open in split view with ${o === CHATS ? 'AI chats' : appFor(o)?.name || o}`, action: after(() => openSplit(o)) });
+      for (const o of others.slice(0, 6)) acts.push({ label: `Open in split view with ${o === CHATS ? 'AI Chats' : appFor(o)?.name || o}`, action: after(() => openSplit(o)) });
       if (!others.length) acts.push({ label: 'Open in split view: right-click an app in the Apps column', action: () => { doc.querySelector('.aad-vt .aad-vtab')?.focus(); } });
     }
     if (sp) for (const side of ['left', 'right']) acts.push({ label: lock === side ? `Unlock ${side}` : `Lock ${side}`, action: after(() => setLock(side)) });

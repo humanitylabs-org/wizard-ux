@@ -1,6 +1,6 @@
 {
   "id": "wizard/ai-chats",
-  "name": "AI chats",
+  "name": "AI Chats",
   "version": "1.0.0",
   "author": "wizard",
   "apiVersion": 1,
@@ -12,5 +12,5 @@
     "humanitylabs-org/wizard-ux#2146"
   ],
   "filed_by": "Miguel",
-  "description": "Chats is called AI chats, the twin of Messenger's Human chats, and its header shrinks to one row: Inbox, Sent and Tags, Catch me up, a search icon and the filter button, then your chats straight away. No Inbox dropdown and no search bar until you tap the magnifying glass; Archived chats and the sort are in the filter button's menu. The new chat button is a plus in Messenger's shape and colour."
+  "description": "Chats is called AI Chats, the twin of Messenger's Human Chats, and its header shrinks to one row: Inbox, Sent and Tags, Catch me up, a search icon and the filter button, then your chats straight away. No Inbox dropdown and no search bar until you tap the magnifying glass; Archived chats and the sort are in the filter button's menu. The new chat button is a plus in Messenger's shape and colour."
 }

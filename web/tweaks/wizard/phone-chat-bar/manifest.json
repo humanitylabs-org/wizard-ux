@@ -12,5 +12,5 @@
     "humanitylabs-org/wizard-ux#2163"
   ],
   "filed_by": "Miguel",
-  "description": "On the phone, the bottom bar's two chat entries read AI and Humans, and the one you are on is unmistakable (a filled accent pill, accent colour, bold). AI chats and Human chats lose their title bar and the X: each list has only one row of controls at the top, the same height and order in both, then the chats. When a row is too narrow, words shrink to icons first, then the least needed controls move into ⋯ (with a dot when one of them has a count), never a second row or a sideways scroll."
+  "description": "On the phone, the bottom bar's two chat entries read AI and Humans, and the one you are on is unmistakable (a filled accent pill, accent colour, bold). AI Chats and Human Chats lose their title bar and the X: each list has only one row of controls at the top, the same height and order in both, then the chats. When a row is too narrow, words shrink to icons first, then the least needed controls move into ⋯ (with a dot when one of them has a count), never a second row or a sideways scroll."
 }

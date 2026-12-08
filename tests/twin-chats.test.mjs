@@ -58,20 +58,20 @@ test('on its own it draws AI chats\' one-row header; off (or another id) it does
 test('phone: Messenger\'s window is Human chats only while the switch is on; the two windows are marked, no other', () => {
   const on = phone(ID), off = phone('wizard/ai-chats');
   const m = { id: 'w1', app: 'frame', appId: 'messenger' }, n = { id: 'w2', app: 'frame', appId: 'notes' };
-  assert.equal(on.winTitle(m), 'Human chats');
-  assert.equal(on.winTitle({ ...m, appId: 'wizard-messenger' }), 'Human chats');
+  assert.equal(on.winTitle(m), 'Human Chats');
+  assert.equal(on.winTitle({ ...m, appId: 'wizard-messenger' }), 'Human Chats');
   assert.equal(off.winTitle(m), 'Messenger', 'off: unchanged');
   assert.equal(on.winTitle(n), 'Notes', 'another app keeps its name');
   assert.equal(on.makeWin(m).dataset.twin, 'human');
   assert.equal(on.makeWin({ id: 'w3', app: 'chats' }).dataset.twin, 'ai', 'the main agent\'s Chats');
   assert.equal(on.makeWin({ id: 'w4', app: 'chats', agent: 'ops' }).dataset.twin, undefined, 'another agent\'s Chats is not a twin');
   assert.equal(on.makeWin(n).dataset.twin, undefined);
-  assert.match(on.makeWin(m).innerHTML, /<span class="wt">Human chats<\/span>/, 'the bar says Human chats');
+  assert.match(on.makeWin(m).innerHTML, /<span class="wt">Human Chats<\/span>/, 'the bar says Human chats');
   assert.match(off.makeWin(m).innerHTML, /<span class="wt">Messenger<\/span>/);
 });
 
 test('desktop: Messenger\'s window is Human chats only while the switch is on', () => {
-  assert.equal(desktop(ID).winTitle({ app: 'frame', appId: 'messenger' }), 'Human chats');
+  assert.equal(desktop(ID).winTitle({ app: 'frame', appId: 'messenger' }), 'Human Chats');
   assert.equal(desktop('').winTitle({ app: 'frame', appId: 'messenger' }), 'Messenger');
   assert.equal(desktop(ID).winTitle({ app: 'frame', appId: 'notes' }), 'Notes');
 });
