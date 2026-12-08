@@ -352,7 +352,7 @@
       "where": "Settings › Try new features › App cards and widgets on Home"
     },
     "wizard/mac-style-notifications": {
-      "help": "macOS cards top right; iOS banners on phones.",
+      "help": "macOS cards top right; iOS banners.",
       "where": "Settings › Try new features › Notifications like a Mac"
     },
     "miguel/send-and-go": {
@@ -382,7 +382,7 @@
       "where": "Settings › Try new features › Tell the team about failed updates"
     },
     "wizard/unified-inbox": {
-      "help": "Chats is the inbox: alerts and app feeds are yellow threads by app (Open, Done, Snooze, Resolve this); done ones in Archive.",
+      "help": "Alerts, app feeds: yellow threads by app (Open, Done, Snooze, Resolve this), done in Archive.",
       "where": "Settings › Chats & app screens › Notifications › Notifications in Chats (on for everyone)"
     },
     "miguel/ai-apps": {
@@ -513,6 +513,10 @@
     "wizard/app-list-short-names": {
       "help": "Apps' own short names.",
       "where": "Settings › Try new features › Short app names in app lists"
+    },
+    "wizard/hold-cards-thumb": {
+      "help": "Main rows lowest.",
+      "where": "Settings › Try new features › Hold cards within thumb reach"
     },
     "wizard/apps-menu-store": {
       "help": "All apps + App Store row.",
