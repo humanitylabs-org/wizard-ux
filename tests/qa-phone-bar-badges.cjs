@@ -1,10 +1,10 @@
 'use strict';
-// Phone bar badges at one height (wizard-ux issue 2538): the Messages unread badge sits as high as the Agents badge.
+// Phone bar badges at one height (wizard-ux issue 2538): the Messages unread badge sits as high as the AI chats badge.
 // A real browser on a disposable synthetic box (the filled bar's fixture, tests/qa-phone-bar-filled.cjs), at 393 and
-// 320 px wide (QA_W). For counts 0, 1 and 2-digit on both tiles and each of Agents / Messages / Home selected, measured:
-// 1. the Agents and Messages badge centres share one vertical line within 1 px (selected and resting);
+// 320 px wide (QA_W). For counts 0, 1 and 2-digit on both tiles and each of AI chats / Messages / Home selected, measured:
+// 1. the AI chats and Messages badge centres share one vertical line within 1 px (selected and resting);
 // 2. each count is centred in its badge, the badge at its bubble's top right, clear of the orb and the label, the
-//    Agents and Messages counts independent, 0 hides a badge;
+//    AI chats and Messages counts independent, 0 hides a badge;
 // 3. Home, the orb, Apps, the bar's height and every tile's box (tap target) are where they are with no badges.
 // Usage: QA_PLAYWRIGHT=<module> [QA_W=393] [QA_H=852] [QA_SKIN=nebula] [QA_WEB=<web dir>] [QA_OUT=dir]
 //        node tests/qa-phone-bar-badges.cjs
@@ -108,27 +108,27 @@ const sessions = Array.from({ length: 14 }, (_, i) => ({ id: 'qa-s' + i, title: 
       assert.equal(here, sec, `a tap on ${sec} selects it`);
       for (const [a, m] of [[0, 0], [1, 0], [0, 1], [3, 7], [12, 4], [2, 37], [12, 99]]) {
         await setCount('wizard', a); await setCount('messenger', m); await nap(250);
-        const b = await bar(), where = `${W} px, ${here || 'nothing'} selected, Agents ${a} Messages ${m}:`;
+        const b = await bar(), where = `${W} px, ${here || 'nothing'} selected, AI chats ${a} Messages ${m}:`;
         const A = b.tiles.chats, M = b.tiles.slot;
         const c = { here, agents: a, messages: m, agentsBadge: A.badge, messagesBadge: M.badge };
         report.cases.push(c);
         // 2. independent counts, 0 hides
-        assert.equal(A.badge ? A.badge.text : '', a ? String(a) : '', `${where} 2. the Agents count`);
+        assert.equal(A.badge ? A.badge.text : '', a ? String(a) : '', `${where} 2. the AI chats count`);
         assert.equal(M.badge ? M.badge.text : '', m ? String(m) : '', `${where} 2. the Messages count`);
-        for (const [nm, t] of [['Agents', A], ['Messages', M]]) {
+        for (const [nm, t] of [['AI chats', A], ['Messages', M]]) {
           if (!t.badge) continue;
           const g = t.badge;
           assert.ok(near(g.textBox.cx, g.cx, .75) && near(g.textBox.cy, g.cy, 1.5), `${where} 2. ${nm} count centred in its badge ` + JSON.stringify(g));
           assert.ok(g.l >= (t.ink.l + t.ink.r) / 2 && g.l <= t.ink.r && g.b <= (t.ink.t + t.ink.b) / 2 + 2, `${where} 2. ${nm} badge at its bubble's top right ` + JSON.stringify({ g, ink: t.ink }));
           assert.ok(g.b <= t.name.t, `${where} 2. ${nm} badge clear of the label`);
           assert.ok(g.t >= b.dock.t, `${where} 2. ${nm} badge inside the bar`);
-          if (nm === 'Agents') assert.ok(g.r <= b.orb.l - 1, `${where} 2. Agents badge clear of the orb`);
+          if (nm === 'AI chats') assert.ok(g.r <= b.orb.l - 1, `${where} 2. AI chats badge clear of the orb`);
           else assert.ok(g.l >= b.orb.r + 1 && g.r <= M.tile.r + .5, `${where} 2. Messages badge clear of the orb and inside its tile`);
         }
         // 1. one vertical line
         if (A.badge && M.badge) {
           c.dy = +(M.badge.cy - A.badge.cy).toFixed(2);
-          assert.ok(Math.abs(c.dy) <= 1, `${where} 1. badge centres ${A.badge.cy} (Agents) vs ${M.badge.cy} (Messages)`);
+          assert.ok(Math.abs(c.dy) <= 1, `${where} 1. badge centres ${A.badge.cy} (AI chats) vs ${M.badge.cy} (Messages)`);
         }
         // 3. nothing else moved
         same(fixed(b), fixed(bare), where);

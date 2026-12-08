@@ -52,10 +52,10 @@ test('short names: the bar says Tracker, its spoken name stays WizardOS Tracker;
   const { APP, PB } = page(APPS);
   const CHATS_APP = { id: 'wizard', name: 'Chats' };
   const { left, right } = PB.html(PB.tiles({ CHATS_APP, slotApp: APP['wizardos-tracker'], isPinned: true, appsApp: APP['youtube-music'] }), {});
-  assert.deepEqual(words(left + right), ['Home', 'Agents', 'Tracker', 'YouTube Music Library']);
+  assert.deepEqual(words(left + right), ['Home', 'AI chats', 'Tracker', 'YouTube Music Library']);
   assert.match(right, /data-sec="slot" aria-label="WizardOS Tracker"/);
-  // Messenger not pinned: the slot is still Messages; Home and Agents as they were
+  // Messenger not pinned: the slot is still Messages; Home and AI chats as they were
   const m = PB.html(PB.tiles({ CHATS_APP, slotApp: APP.messenger, appsApp: APP['wizardos-tracker'] }), {});
-  assert.deepEqual(words(m.left + m.right), ['Home', 'Agents', 'Messages', 'Tracker']);
+  assert.deepEqual(words(m.left + m.right), ['Home', 'AI chats', 'Messages', 'Tracker']);
   assert.match(m.right, /data-sec="apps" aria-label="WizardOS Tracker"/);
 });

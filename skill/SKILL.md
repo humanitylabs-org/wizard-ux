@@ -175,7 +175,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 
 - **AI and Humans bar**: Phone: no titles.
 - **AI chats**: A one-row Chats header.
-- **AI chats in the bottom bar**: Bar tab reads AI chats.
 - **Alerts as equal cards**: One at a time; Done opens the next.
 - **App cards and widgets on Home**: Pin app cards or widgets to Home.
 - **Archive and Snooze at the top**: In an open chat's top right.
@@ -233,6 +232,7 @@ Switches that are ordinary settings or views, not tester switches:
 - **Open the holding app**: Update banner opens it. Where: Settings › Try new features › Open the holding app.
 
 No longer switches (owners and old chats may still name them):
+- **Bar tab reads AI chats**: on for all.
 - **Archive stays archived**: on for all: Archive holds, a reply never un-archives it.
 - **Repair the agent's Wizard connection**: on for all: `wizard link` always restores a missing or stale gateway token, and `wizard doctor` always checks it.
 - **Bar: short names**: on for all.

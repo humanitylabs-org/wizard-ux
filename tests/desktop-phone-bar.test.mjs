@@ -34,9 +34,9 @@ test('the tiles: Home and Chats left of the orb, the Messenger slot and Apps rig
   const { left, right } = PB.html(t, { here: 'apps' });
   assert.deepEqual([...left.matchAll(/data-sec="(\w+)"/g)].map(m => m[1]), ['home', 'chats']);
   assert.deepEqual([...right.matchAll(/data-sec="(\w+)"/g)].map(m => m[1]), ['slot', 'apps']);
-  assert.deepEqual([...(left + right).matchAll(/<span class="sec-nm">([^<]+)</g)].map(m => m[1]), ['Home', 'Agents', 'Messages', 'Notes']);
+  assert.deepEqual([...(left + right).matchAll(/<span class="sec-nm">([^<]+)</g)].map(m => m[1]), ['Home', 'AI chats', 'Messages', 'Notes']);
   assert.match(right, /class="sec-tile on" type="button" data-sec="apps" aria-label="Notes" aria-current="page"/);
-  assert.match(left, /aria-label="Agents, 4 waiting"/); assert.match(right, /aria-label="Messages, 2 waiting"/);
+  assert.match(left, /aria-label="AI chats, 4 waiting"/); assert.match(right, /aria-label="Messages, 2 waiting"/);
   // a menu open: that tile is the lit one, and says so
   const m = PB.html(t, { here: 'apps', menu: 'slot' });
   assert.match(m.right, /class="sec-tile on sec-menu" type="button" data-sec="slot"[^>]*aria-expanded="true"/);
