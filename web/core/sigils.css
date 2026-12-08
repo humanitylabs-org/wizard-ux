@@ -53,22 +53,22 @@
 /* Exactly 12% wider than the source hat at each fixed height (1394×1876 source). */
 .sgi.sg-hat, .sgi.sg-hat-private { -webkit-mask-size: 56.59224% 68%; mask-size: 56.59224% 68%; }
 :is(.wbar .ic, .wic, .app-chip i, .pal-it .ic, .ag-sig.xs, .ch-agent.thread .ag-sig).sgt > :is(.sg-hat, .sg-hat-private) { -webkit-mask-size: 66.57910% 80%; mask-size: 66.57910% 80%; }
-.sg-hat { --sg: url("/wizard-os-home/brand/wizard-mark-white.png"); }
-.sg-hat-private { --sg: url("/wizard-os-home/brand/wizard-mark-private.png"); }
+.sg-hat { --sg: url("/wizard-os-home/brand/ui/wizard-mark-white.png"); }
+.sg-hat-private { --sg: url("/wizard-os-home/brand/ui/wizard-mark-private.png"); }
 /* Cached app-icon classes also fall back to the Wizard artwork, never the retired portrait. */
-.sg-hermes { --sg: url("/wizard-os-home/brand/wizard-mark-white.png"); }
+.sg-hermes { --sg: url("/wizard-os-home/brand/ui/wizard-mark-white.png"); }
 /* Agents (the app): two hats layered (tools/sigils/agent_hats.py). The private agent's green hat stands
  * behind, the main agent's purple hat in front at the main hat's exact ink height; never a keyhole.
  * Both masks share one canvas, so one mask size keeps them registered; each layer is lit like any glyph. */
-.sg-agents { --sg: url("/wizard-os-home/brand/wizard-mark-agents-front.png"); }
+.sg-agents { --sg: url("/wizard-os-home/brand/ui/wizard-mark-agents-front.png"); }
 .sgi.sg-agents { position: relative; background: none; -webkit-mask: none; mask: none; }
 .sgi.sg-agents::before, .sgi.sg-agents::after {
   content: ""; position: absolute; inset: 0;
   background: linear-gradient(168deg, color-mix(in oklab, var(--hc) 42%, #fff) 0%, var(--hc) 46%, color-mix(in oklab, var(--hc) 80%, #1a0f2e) 100%);
   -webkit-mask: var(--hm) center / auto 62% no-repeat; mask: var(--hm) center / auto 62% no-repeat;
 }
-.sgi.sg-agents::before { --hc: hsl(160 72% 62%); --hm: url("/wizard-os-home/brand/wizard-mark-agents-back.png"); }
-.sgi.sg-agents::after { --hc: color(srgb 0.47843137 0.36078431 1); --hm: url("/wizard-os-home/brand/wizard-mark-agents-front.png"); }   /* brand ultraviolet, same as Wizard (Robert, 30 Oct 2026) */
+.sgi.sg-agents::before { --hc: color(srgb 0.3464 0.8936 0.7112); --hm: url("/wizard-os-home/brand/ui/wizard-mark-agents-back.png"); }
+.sgi.sg-agents::after { --hc: color(srgb 0.47843137 0.36078431 1); --hm: url("/wizard-os-home/brand/ui/wizard-mark-agents-front.png"); }   /* brand ultraviolet, same as Wizard (Robert, 30 Oct 2026) */
 /* Every hat 12% wider, like the Wizard tile (Robert, 30 Oct 2026): the two-hat canvas is 1.1588:1, so 62% tall = 80.5% wide. */
 .sgi.sg-agents::before, .sgi.sg-agents::after { -webkit-mask-size: 80.5% 62%; mask-size: 80.5% 62%; }
 /* Optical size for tiny tiles (24 px and under: window bars, phone window icons, Home chips, ⌘K rows, xs agent
@@ -137,7 +137,7 @@
 .sgi.sgb-claude { --sgb: url("/wizard-os-home/brand/apps/claude.svg"); }
 .sgi.sgb-chatgpt { --sgb: url("/wizard-os-home/brand/apps/chatgpt.svg"); }
 .sgi.sgb-tinfoil { --sgb: url("/wizard-os-home/brand/apps/tinfoil.svg"); }
-.sgi.sgb-hermes { --sgb: url("/wizard-os-home/brand/wizard-mark-white.png"); }
+.sgi.sgb-hermes { --sgb: url("/wizard-os-home/brand/ui/wizard-mark-white.png"); }
 .sgi.sgb-google { --sgb: url("/wizard-os-home/brand/apps/google.svg"); }
 .sgi.sgb-youtube-music { --sgb: url("/wizard-os-home/brand/apps/youtube-music.svg"); }
 .sgi:is(.sgb-cloudflare, .sgb-claude) { background: var(--sgb) center / contain no-repeat; }
