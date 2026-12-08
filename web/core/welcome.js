@@ -763,8 +763,7 @@
       if (ok === false) return open('ai', { reconnect: existing });
       // A Wizard that already has a chat is not new (try-wizard issue 342): the Mac's own setup made its first chat, or
       // another device said hello. Opening here never starts a second onboarding (no name, no Pick a skin, no Say hello:
-      // a second welcome chat); only the private AI offer, while the box still has it open, then the box hears the first
-      // run is seen so no other device starts one either.
+      // a second welcome chat); only the private AI offer, while the box still has it open.
       // Mac setup done (try-wizard issue 342): open its one first chat; the box's first run is never marked seen here,
       // which took the private AI offer away from the Mac too (try-wizard #346, reverted in #352). Every device that
       // opens a Wizard with a chat takes this same path instead, so none starts a second onboarding.
