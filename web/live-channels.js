@@ -17,9 +17,6 @@ window.WizCore.liveParts.channels = function () {
    * followed by a fresh read; a read that started before a later edit is dropped, so a slow answer never undoes a tap.
    * Membership is keyed by the thread's agent plus its id ('hermes' = main), as the store keys it. */
   const CHANNELS_URL = '/wizard/v1/channels', CHANNEL_MEMBERSHIP_URL = '/wizard/v1/channels/membership', CHANNELS_CACHE = 'wos.chats.channels.v1';
-  // Tags (wizard-agent-service issue 608, on for everyone): with the box's Tags on (`tags: true` on the list) a
-  // chat carries several channels; PUT {sessionId, agent, add|remove} adds or removes one.
-  const CHANNEL_TAGS_URL = '/wizard/v1/channels/tags';
   // Automatic tags (wizard-agent-service issue 702, on for everyone; switch wizard/auto-tags removed): on a box with them
   // (`autoTags: true` on the list) each channel has a covers list, read and replaced through GET/PUT covers.
   const CHANNEL_COVERS_URL = '/wizard/v1/channels/covers';
@@ -35,7 +32,7 @@ window.WizCore.liveParts.channels = function () {
     const store = storage || (() => { try { return globalThis.localStorage || null; } catch (_) { return null; } })();
     let doc = null; try { doc = clean(JSON.parse(store?.getItem(CHANNELS_CACHE) || 'null')); } catch (_) {}
     let rev = doc ? 1 : 0, off = false, readAt = 0, reading = null, edits = 0, pending = 0, writes = Promise.resolve();
-    const MOVES = new Map(), FEEDS = new Map(), TAGS = new Map(); // TAGS: agent|id -> Map(channel id -> {on, at})
+    const MOVES = new Map(), FEEDS = new Map();
     const bump = () => { rev++; try { emit(); } catch (_) {} };
     const keep = d => { doc = d; try { if (d) store?.setItem(CHANNELS_CACHE, JSON.stringify(d)); else store?.removeItem?.(CHANNELS_CACHE); } catch (_) {} bump(); };
     function pull() {
@@ -48,7 +45,7 @@ window.WizCore.liveParts.channels = function () {
           if (!d || pending || at !== edits) return; // an edit made since this read began is newer than its answer
           if (JSON.stringify(d) !== JSON.stringify(doc)) keep(d);
         } catch (e) {
-          if (e?.status === 404) { const had = !!doc || !off; off = true; MOVES.clear(); FEEDS.clear(); TAGS.clear(); if (had) keep(null); }
+          if (e?.status === 404) { const had = !!doc || !off; off = true; MOVES.clear(); FEEDS.clear(); if (had) keep(null); }
           // Offline or busy: the list this device last read stays.
         } finally { reading = null; }
       })();
@@ -106,23 +103,13 @@ window.WizCore.liveParts.channels = function () {
     // and kept over list reads for a while, so a list read before the move landed never moves the chat back.
     function move(sessionId, channelId, agent = '') {
       const k = agentKey(agent) + '|' + sessionId, mark = { to: channelId || '', at: now() };
-      MOVES.set(k, mark); TAGS.delete(k); bump();
+      MOVES.set(k, mark); bump();
       return send(CHANNEL_MEMBERSHIP_URL, 'PUT', { sessionId, channelId: channelId || null, agent: agentKey(agent) }).then(r => {
         if (!r.ok && MOVES.get(k) === mark) { MOVES.delete(k); bump(); }
         return r;
       });
     }
     function moves() { const t = now(), out = []; for (const [k, m] of MOVES) { if (t - m.at > moveKeep) MOVES.delete(k); else out.push([k, m.to]); } return out; }
-    // Tags on: add or remove one tag (PUT tags), shown at once and kept over list reads for a while like a move.
-    function tag(sessionId, channelId, on, agent = '') {
-      const k = agentKey(agent) + '|' + sessionId, mark = { on: !!on, at: now() };
-      if (!TAGS.has(k)) TAGS.set(k, new Map());
-      TAGS.get(k).set(channelId, mark); bump();
-      return send(CHANNEL_TAGS_URL, 'PUT', { sessionId, agent: agentKey(agent), [on ? 'add' : 'remove']: channelId }).then(r => {
-        if (!r.ok && TAGS.get(k)?.get(channelId) === mark) { TAGS.get(k).delete(channelId); bump(); }
-        return r;
-      });
-    }
     // Auto tags on: a channel's covers ({covers, learned, not}) or null (switch off, older box, offline).
     async function covers(id) {
       if (off || !doc?.autoTags || !ID.test(id)) return null;
@@ -139,12 +126,6 @@ window.WizCore.liveParts.channels = function () {
       let last = { ok: true, body: null };
       for (const op of ops) { const r = await send(CHANNEL_COVERS_URL, 'PUT', { id, ...op }); if (!r.ok) return r; last = r; }
       return last;
-    }
-    // [[agent|id, channel id, on]] still inside moveKeep.
-    function tagEdits() {
-      const t = now(), out = [];
-      for (const [k, m] of TAGS) { for (const [c, e] of m) { if (t - e.at > moveKeep) m.delete(c); else out.push([k, c, e.on]); } if (!m.size) TAGS.delete(k); }
-      return out;
     }
     /* One channel's threads (view=list&channel=<id>, oldest first) on its agent's route: the newest feedMax of them,
      * read once per open and every `every` while shown. A 404 means the channel is gone: the list is read again. */
@@ -189,7 +170,7 @@ window.WizCore.liveParts.channels = function () {
     }
     // A window coming back to the front reads again at once (another device may have pinned or sorted meanwhile).
     const fresh = () => { readAt = 0; for (const f of FEEDS.values()) f.at = 0; };
-    return { state, pull, patch, create, move, moves, tag, tagEdits, covers, editCovers, feed, rows, find, fresh, get off() { return off; } };
+    return { state, pull, patch, create, move, moves, covers, editCovers, feed, rows, find, fresh, get off() { return off; } };
   }
   /* ---- end channel store ---- */
   /* ---- channel reads (wizard-agent-service issue 471) ----

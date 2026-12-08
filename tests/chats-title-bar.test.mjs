@@ -52,7 +52,7 @@ test('the bar: the tab title, the Inbox count pill, search and filter icons; Sen
   assert.ok(!/All chats/.test(inbox));
   assert.ok(!/ch-tbar-n/.test(p.titleBar('inbox', { n: 0 })), 'an empty Inbox has no pill');
   const tags = p.titleBar('tags', { n: 16 });
-  assert.match(tags, /<span>Tags<\/span><\/h2>/, 'the count is Inbox\'s only');
+  assert.match(tags, /<span>Folders<\/span><\/h2>/, 'the count is Inbox\'s only');
   const sent = p.titleBar('sent', { tools: false });
   assert.match(sent, /<span>Sent<\/span>/);
   assert.ok(!/data-chtbsearch|data-chfbtn/.test(sent), 'Sent\'s log has no search or filter');

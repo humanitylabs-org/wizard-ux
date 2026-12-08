@@ -38,12 +38,6 @@ window.WizCore.chatsParts.events = function ({ attOf, ch, CH, deferredOf, H, hol
     let wasTa = taOn();
     new MutationObserver(() => { const on = taOn(); if (on === wasTa) return; wasTa = on; for (const id of Object.keys(CH)) if (W[id] && !W[id].thread) renderChats(W[id]); })
       .observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] });
-    // Folders instead of tags (wizard-ux issue 2585, switch wizard/chat-folders): every list repaints its words and
-    // folders the moment the switch flips.
-    const cfOn = () => !!window.WizCore?.chatFolders?.on?.();
-    let wasCf = cfOn();
-    new MutationObserver(() => { const on = cfOn(); if (on === wasCf) return; wasCf = on; for (const id of Object.keys(CH)) if (W[id] && !W[id].thread) renderChats(W[id]); })
-      .observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] });
     // Search behind a small icon (wizard-os issue 1113, switch wizard/search-icon): every list hides or shows its search
     // row at once.
     const spOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/search-icon'); } catch (_) { return false; } };

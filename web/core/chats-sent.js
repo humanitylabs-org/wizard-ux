@@ -163,8 +163,8 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
     } catch (_) { return false; }
   }
   // A tab's button with `hidden` added while tagsHidden says so (only ever the Tags tab).
-  // The Tags tab's name: "Folders" with wizard/chat-folders on (wizard-ux issue 2585).
-  const tagsWord = () => window.WizCore?.chatFolders?.on?.() ? 'Folders' : 'Tags';
+  // The Tags tab's name is "Folders" (wizard-ux issue 2585, on for everyone).
+  const tagsWord = () => 'Folders';
   const tagsHide = (k, html, hide) => k === 'tags' && hide ? html.replace('<button ', '<button hidden ') : html;
   function sentBar(w) {
     const cur = sentTab(w), noTags = tagsHidden(w), tab = (k, label) => tagsHide(k, `<button type="button" role="tab" data-chtab="${k}" aria-selected="${cur === k}"${cur === k ? ' class="on"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${TAB_SVG[k]}</svg><span>${label}</span></button>`, noTags);
@@ -275,10 +275,10 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
   const PILLS = [['inbox', 'Inbox'], ['sent', 'Sent'], ['archived', 'Archived']];
   topTabs.pillOn = () => { try { const r = document.documentElement; return r.dataset.shell !== 'desktop' || r.dataset.layout === 'ai-apps'; } catch (_) { return false; } };
   /* Chats left, Apps right (wizard-os issue 1341, switch wizard/two-sidebars, off by default; the desktop's AI apps view
-   * only): the chats pane's bar at its foot reads Inbox · Tags · Working · Sent. Tags is the tags list (chanView
+   * only): the chats pane's bar at its foot reads Inbox · Folders · Working · Sent. Folders is the folders list (chanView
    * 'channels'), Working the Sent list's Working section alone (ch().sentWorking), Sent the whole Sent list. Archived
    * stays in the title's ▾ and the filter menu. Off, or the phone: Inbox · Sent · Archived as before. */
-  const TWO_SIDES = 'wizard/two-sidebars', PILLS_TWO = [['inbox', 'Inbox'], ['tags', 'Tags'], ['working', 'Working'], ['sent', 'Sent']];
+  const TWO_SIDES = 'wizard/two-sidebars', PILLS_TWO = [['inbox', 'Inbox'], ['tags', 'Folders'], ['working', 'Working'], ['sent', 'Sent']];
   // (the wide window only: below 1100 px, or with the bottom app bar, the view is the app bar layout, html[data-aad-tabs="bar"])
   topTabs.two = () => { try { const r = document.documentElement; return r.dataset.shell === 'desktop' && r.dataset.layout === 'ai-apps' && r.dataset.aadTabs !== 'bar' && (r.dataset.tweaks || '').split(' ').includes(TWO_SIDES); } catch (_) { return false; } };
   // Sent showing its Working section alone (the Working pill)
@@ -573,7 +573,7 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
     // left open closes first).
     const pl = e.target.closest('[data-chpill]'); if (pl) { if (pl.getAttribute('aria-selected') !== 'true') csGo(w, pl.dataset.chpill); return true; }
     // The urgent alert strip (wizard-ux issue 2483): the alerts, as the Alerts tag shows them today.
-    if (e.target.closest('[data-chalstrip]')) { const a = istAlertsChan(); if (a) csGo(w, '#' + a.id); else toast('!', `Your Wizard has no Alerts ${window.WizCore?.chatFolders?.on?.() ? 'folder' : 'tag'} to open`, 2400); return true; }
+    if (e.target.closest('[data-chalstrip]')) { const a = istAlertsChan(); if (a) csGo(w, '#' + a.id); else toast('!', 'Your Wizard has no Alerts folder to open', 2400); return true; }
     const t = e.target.closest('[data-chtab]'); if (t) { sentGo(w, t.dataset.chtab); return true; }
     // The title's ▾ (wizard-ux#1957): the shell's switcher sheet (on the desktop a popover under this title, for this
     // window: wizard-ux#2097).
@@ -593,7 +593,7 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
    * desktop panel, a full Chats window) is a title bar naming the bottom tab, Inbox (with its count pill), Tags or Sent,
    * then the search and filter icons; the search field opens under it only while searching or filtering. Inbox has no
    * section row (fold + sort): the sort is in the filter sheet. */
-  const TB_TITLE = { inbox: 'Inbox', tags: 'Tags', sent: 'Sent', working: 'Working' };
+  const TB_TITLE = { inbox: 'Inbox', tags: 'Folders', sent: 'Sent', working: 'Working' };
   // The tab this list's title bar names, or '' (not the main agent's tabbed list).
   function titleBarTab(w) {
     return sentTabsOn(w) ? (topTabs.working(w) ? 'working' : sentTab(w)) : ''; // the AI apps sidebar pane too (wizard-ux issue 1966), as its tabs; Working: wizard-os issue 1341

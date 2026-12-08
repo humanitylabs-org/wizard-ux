@@ -67,7 +67,7 @@ const avOf = body => { const m = /<span class="ch-ib-av([^"]*)"([^>]*)>([\s\S]*?
 const fromOf = body => (/<span class="ch-ib-from">([\s\S]*?)<\/span><span class="ch-ib-meta">/.exec(body) || [])[1];
 const tintOf = cls => (/\bch-ti-(\d|danger)\b/.exec(cls) || [])[1];
 
-test('emoji → icon map: every channel emoji and auto emoji has an outline icon; a never-seen emoji gets the tag outline', () => {
+test('emoji → icon map: every channel emoji and auto emoji has an outline icon; a never-seen emoji gets the folder outline', () => {
   const ctx = load(), T = ctx.WizCore.tagIcons;
   for (const e of [...ctx.WizCore.CHANNEL_EMOJI, ...ctx.WizCore.CHANNEL_AUTO_EMOJI.map(([x]) => x), '#️⃣', '⚠️', '🚨', '🔔']) {
     const svg = T.icon(e);
@@ -80,23 +80,13 @@ test('emoji → icon map: every channel emoji and auto emoji has an outline icon
   for (const [e, n] of Object.entries(want)) assert.equal(T.name(e), n, e);
   // Every mapped emoji keeps its own icon (the globe/mail/skull map does not shadow 2324's own mapping).
   for (const e of ['🌍', '🌐', '✉️', '📨']) assert.equal(T.name(e), want[e] || T.name(e), e);
-  for (const e of ['🦄', '🐙', '👍🏽', '🏳️‍🌈', 'x', 'toString', '__proto__']) assert.equal(T.name(e), 'tag', `${e}: the neutral tag outline`);
+  for (const e of ['🦄', '🐙', '👍🏽', '🏳️‍🌈', 'x', 'toString', '__proto__']) assert.equal(T.name(e), 'folder', `${e}: the neutral folder outline`);
   for (const e of ['', ' ', null, undefined]) { assert.equal(T.name(e), '', 'no emoji, no icon'); assert.equal(T.icon(e), ''); }
-  for (const n of ['globe', 'mail', 'skull', 'tag'])
-    assert.match(T.icon({ globe: '🌏', mail: '📧', skull: '💀', tag: '🦄' }[n]), new RegExp(`^<svg class="ch-ti-ic" data-icon="${n}" viewBox="0 0 24 24" fill="none" stroke="currentColor"[^>]*aria-hidden="true">(<(path|circle|rect) [^<>]*\\/>)+<\\/svg>$`), n);
+  for (const n of ['globe', 'mail', 'skull', 'folder'])
+    assert.match(T.icon({ globe: '🌏', mail: '📧', skull: '💀', folder: '🦄' }[n]), new RegExp(`^<svg class="ch-ti-ic" data-icon="${n}" viewBox="0 0 24 24" fill="none" stroke="currentColor"[^>]*aria-hidden="true">(<(path|circle|rect) [^<>]*\/>)+<\/svg>$`), n);
   assert.ok(T.danger('⚠️') && T.danger('🚨') && !T.danger('📅'));
 });
 
-test('folders on (wizard-ux issue 2585, switch wizard/chat-folders): a never-seen emoji gets the folder outline; off, the tag outline', () => {
-  const ctx = load(), T = ctx.WizCore.tagIcons, chanui = read('web/core/chats-chanui.js'), at = chanui.indexOf('window.WizCore.chatFolders =');
-  ctx.document = { documentElement: { dataset: { tweaks: '' } } };
-  vm.runInContext(chanui.slice(at, chanui.indexOf('\n});\n', at) + 4), ctx); // the real switch reader
-  assert.equal(T.name('🦄'), 'tag', 'off: as before');
-  ctx.document.documentElement.dataset.tweaks = 'wizard/smart-inbox wizard/chat-folders';
-  for (const e of ['🦄', '🐙', 'x']) assert.equal(T.name(e), 'folder', e);
-  assert.match(T.icon('🦄'), /^<svg class="ch-ti-ic" data-icon="folder" [^>]*aria-hidden="true"><path d="[^"]+"\/><\/svg>$/);
-  assert.equal(T.name('📅'), 'calendar', 'a mapped emoji keeps its own icon'); assert.equal(T.name(''), '', 'no emoji, no icon');
-});
 test('name → tint hash: one of seven, stable across runs, case and spaces do not matter', () => {
   const a = load().WizCore.tagIcons, b = load().WizCore.tagIcons;
   const names = ['Daily', 'WizardOS Launch', 'Content', 'Alerts', 'Ideas', 'Money', 'Home', 'Trip', 'Health', ''];
@@ -128,11 +118,11 @@ test('no switch: the catalog no longer offers wizard/inbox-tinted-icons or wizar
   assert.ok(!window.WosExperience.state.tweaks.some(t => t.id === 'wizard/tag-icon-fallback'), 'not offered as a switch');
 });
 
-test('no switch: the rows show the tag icons with nothing turned on, and an unmapped emoji gets the tag outline', () => {
+test('no switch: the rows show the tag icons with nothing turned on, and an unmapped emoji gets the folder outline', () => {
   const notes = [{ id: 'n1', title: 'App updates need a look', message: 'Two apps', time: NOW / 1000 - 60, priority: 3 }];
   const r = wraps(part('', { notes }).draw());
   assert.match(avOf(r.d1.body).inner, /data-icon="calendar"/); assert.match(avOf(r.launch.body).inner, /data-icon="rocket"/);
-  assert.match(avOf(r.idea.body).inner, /data-icon="tag"/); assert.match(avOf(r.plain.body).inner, /ag-sig/);
+  assert.match(avOf(r.idea.body).inner, /data-icon="folder"/); assert.match(avOf(r.plain.body).inner, /ag-sig/);
   assert.match(avOf(r.n1.body).inner, /data-icon="bell"/);
 });
 
@@ -149,7 +139,7 @@ test('a tag\'s line icon in its colour, the same colour for the same tag, danger
   assert.notEqual(tintOf(r.d1.cls), tintOf(r.launch.cls), 'Daily and WizardOS Launch differ');
   assert.equal(tintOf(r.launch.cls), tintOf(r.old.cls), 'the archived row has its tag\'s colour too');
   assert.equal(tintOf(r.alerts.cls), 'danger'); assert.equal(tintOf(r.siren.cls), 'danger');
-  assert.equal(ic('idea'), 'tag', 'an unmapped emoji gets the neutral tag outline, never the raw emoji'); assert.match(avOf(r.idea.body).attrs, /data-tag-icon="tag"/);
+  assert.equal(ic('idea'), 'folder', 'an unmapped emoji gets the neutral folder outline, never the raw emoji'); assert.match(avOf(r.idea.body).attrs, /data-tag-icon="folder"/);
   assert.match(avOf(r.plain.body).inner, /ag-sig">hermes/, 'an untagged chat keeps the agent sigil'); assert.doesNotMatch(r.plain.cls, /ch-ti/);
 });
 
@@ -197,10 +187,10 @@ test('agent parity: a routed agent\'s tagged rows (host-profile, container, rest
 
 // Outline icons for every tag (wizard-ux issue 2515, on for everyone since James's yes, 8 Dec 2026): a row's circle
 // never shows a raw emoji — the other globes, envelopes and skulls get their outlines, anything else the tag outline.
-test('issue 2515: HS globe, AXM skull, Mail envelope, a never-seen emoji the tag outline; colours and titles unchanged', () => {
+test('issue 2515: HS globe, AXM skull, Mail envelope, a never-seen emoji the folder outline; colours and titles unchanged', () => {
   const on = drawMore(part(''));
   const ic = id => (/data-icon="([^"]+)"/.exec(avOf(on[id].body).inner) || [])[1];
-  assert.deepEqual(['hs', 'axm', 'mail', 'idea', 'octo', 'd1', 'alerts'].map(ic), ['globe', 'skull', 'mail', 'tag', 'tag', 'calendar', 'triangle-alert']);
+  assert.deepEqual(['hs', 'axm', 'mail', 'idea', 'octo', 'd1', 'alerts'].map(ic), ['globe', 'skull', 'mail', 'folder', 'folder', 'calendar', 'triangle-alert']);
   for (const id of Object.keys(on)) assert.ok(!EMOJI.test(avOf(on[id].body).inner), `${id}: no emoji in the circle`);
   assert.equal(tintOf(on.alerts.cls), 'danger');
   assert.match(on.typed.body, /<b class="ch-ib-t">🐙 Octopus plans 🦄<\/b>/, 'emoji typed in a title stay');
@@ -214,7 +204,7 @@ test('issue 2515: Sent-style, Archived and a tag\'s list draw the same circle; s
   const arch = wraps(p.api.archivedRowsBody({ id: 'w' }, [row('hs', 'Old HS notes', { archived: true })]));
   assert.equal(avOf(arch.hs.body).inner, avOf(inbox.hs.body).inner);
   const av = drawMore(part('wizard/chat-avatars'), [row('typed', '🐙 Octopus plans')]);
-  assert.match(avOf(av.typed.body).inner, /data-icon="tag"/, 'subject avatar: the 🐙 subject is the tag outline'); assert.match(avOf(av.typed.body).attrs, /data-tint="\d"/);
+  assert.match(avOf(av.typed.body).inner, /data-icon="folder"/, 'subject avatar: the 🐙 subject is the folder outline'); assert.match(avOf(av.typed.body).attrs, /data-tint="\d"/);
 });
 
 test('issue 2515: routed rows (host-profile, container, restricted) get the same outlines as the main agent\'s', () => {

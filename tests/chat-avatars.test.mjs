@@ -64,7 +64,7 @@ test('switch off (the catalog default): every untagged row keeps the agent icon,
   assert.doesNotMatch(html, /data-chat-avatar|ch-ib-subj|data-tint/);
   for (const id of ['whoop', 'amex', 'sniper', 'wos', 'plain', 'lead', 'picked']) assert.match(avOf(r[id]).inner, /<span class="ag-sig">hermes<\/span>/, id);
   assert.match(avOf(r.host).inner, /ag-sig">host-ops/);
-  assert.match(avOf(r.tagged).inner, /data-icon="tag"/, 'a tag emoji with no icon of its own gets the tag outline (issue 2515)');
+  assert.match(avOf(r.tagged).inner, /data-icon="folder"/, 'a tag emoji with no icon of its own gets the folder outline (issue 2515)');
 });
 
 test('switch on: subject emoji per chat, same mapping as TG style, a chat bubble when nothing matches', () => {
@@ -79,7 +79,7 @@ test('switch on: subject emoji per chat, same mapping as TG style, a chat bubble
     assert.equal(emo[id].cls, 'ch-ib-subj', id + ': the subject disc, not the agent icon');
     assert.match(emo[id].attrs, /data-tint="[0-6]"/, id + ': one of the seven tints');
   }
-  assert.match(emo.tagged.inner, /data-icon="tag"/, 'a chat with its own tag emoji and no icon gets the tag outline (issue 2515)');
+  assert.match(emo.tagged.inner, /data-icon="folder"/, 'a chat with its own tag emoji and no icon gets the folder outline (issue 2515)');
   assert.ok(new Set(Object.values(emo).filter(x => x.cls === 'ch-ib-subj').map(x => x.attrs)).size >= 4, 'not one colour for all');
   assert.doesNotMatch(Object.values(r).join(''), /ag-sig/, 'no agent icon left on any thread row');
 });
