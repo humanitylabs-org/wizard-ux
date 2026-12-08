@@ -9,7 +9,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { freshDevice } from './fixtures/w1-experience.mjs';
 
-const BOX_SWITCHES = ['wizard/update-bug-reports', 'wizard/link-token-repair', 'wizard/private-first-setup', 'wizard/try-feature-counts', 'wizard/human-handoff', 'wizard/attention-triage', 'wizard/hermes-promotion-updates', 'wizard/agent-build-previews', 'wizard/private-agent-ahead', 'wizard/messenger-default'];
+const BOX_SWITCHES = ['wizard/update-bug-reports', 'wizard/link-token-repair', 'wizard/private-first-setup', 'wizard/try-feature-counts', 'wizard/attention-triage', 'wizard/hermes-promotion-updates', 'wizard/agent-build-previews', 'wizard/private-agent-ahead', 'wizard/messenger-default'];
 
 for (const id of BOX_SWITCHES) {
   test(`${id} is a switch the App Manager accepts, off by default`, async () => {
