@@ -36,6 +36,7 @@ window.WizCore.chatsParts.hosted = function ({ hosted, LIVE, saveDraft }) {
     hosted.delete(wid); entry.layer.remove(); entry.frame.inert = false; entry.frame.style.visibility = '';
     entry.container.style.position = entry.oldPosition;
     if (entry.previous) Object.defineProperty(entry.w, 'thread', entry.previous); else delete entry.w.thread;
+    try { document.dispatchEvent(new CustomEvent('wizard:hosted-thread', { detail: { wid, open: false } })); } catch (_) {} // the orb follows (app-desks.js)
     return true;
   }
   const isHosted = wid => hosted.has(wid);

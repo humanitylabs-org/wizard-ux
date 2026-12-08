@@ -19,7 +19,26 @@ test('core mirrors the current desk icon into a hidden #orbApp', () => {
   assert.equal(el.innerHTML, '<span class="dsg">2</span>', 'it shows the current desk');
   d.ctx.appVars.idx = 3; d.render();
   assert.equal(el.innerHTML, '<span class="dsg">3</span>', 'and follows the desk in view');
+  assert.equal(el.attrs['data-orb-app'], 'app3', 'naming the app a tap talks to');
   assert.equal(d.els.orbWrap.kids.length, 1, 'made once');
+});
+
+test('the orb wears the icon of the app a tap talks to, and is the mic on Home, in a chat or over a hosted chat (wizard-ux#2580)', () => {
+  const d = phoneDock({ idx: 2, apps: [2] });
+  d.render(); const el = d.els.orbApp;
+  assert.equal(el.innerHTML, '<span class="dsg">2</span>', 'an app in front: its icon');
+  d.ctx.appVars.idx = 0; d.render();
+  assert.equal(el.innerHTML, '', 'Home: empty, so the mic shows');
+  d.ctx.appVars.idx = 3; d.render();
+  assert.equal(el.innerHTML, '', 'a desk with no app in front: the mic');
+  d.ctx.appVars.idx = 2; d.ctx.appVars.W.w2 = { app: 'chats', thread: 't' }; d.render();
+  assert.equal(el.innerHTML, '', 'a chat in front: the mic');
+  d.ctx.appVars.W.w2 = { app: 'frame', appId: 'app2' }; d.ctx.CHATS.isHosted = id => id === 'w2'; d.render();
+  assert.equal(el.innerHTML, '', 'a chat hosted over the app: the take goes to the chat, so the mic');
+  d.ctx.CHATS.isHosted = () => false; d.ctx.appVars.W.w2 = { app: 'frame', appId: 'app2', from: { sid: 's1' } }; d.render();
+  assert.equal(el.innerHTML, '', 'a page opened from a thread (a review of that thread): the mic');
+  d.ctx.winApp = w => ({ id: w.appId, receives_voice_input: true }); d.render();
+  assert.equal(el.innerHTML, '<span class="dsg">2</span>', 'unless the app takes voice itself: its icon');
 });
 
 test('pill dock and #orbApp rules stay skin-scoped, never core; approved owner skins may show #orbApp', () => {

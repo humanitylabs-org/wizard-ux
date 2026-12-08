@@ -6,15 +6,18 @@
  *
  * 1. the bar is 10 px taller on an iPhone in James's five skins too (88 px, was 78; the generic 76 px bump for
  *    every other phone lives in core/phone-nav.css, which names no skin);
- * 2. the orb shows a plain white mic (capsule, U cradle, short stem, no base) instead of the open app's mark
- *    (#orbApp, app-desks.js), on every skin, matching the issue's ask. The desktop keeps its own app mark (this
- *    never touches [data-shell="desktop"]). */
+ * 2. the orb shows a plain white mic (capsule, U cradle, short stem, no base) on Home, in a chat or the Chats list,
+ *    on every skin; with an app in front it wears that app's white mark instead (#orbApp, filled by app-desks.js
+ *    paintOrbApp only while a tap talks to that app; wizard-ux#2580, James, 8 Dec 2026: "whatever app is in focus is
+ *    the icon that appears in the center of the orb"). The desktop keeps its own app mark (this never touches
+ *    [data-shell="desktop"]). */
 html:root:is([data-skin="nebula"], [data-skin="grove"], [data-skin="tide"], [data-skin="ember"], [data-skin="signal"]):not([data-shell="desktop"])[data-phone-nav-ios] { --dock-h: 88px; }
 
 html:root:not([data-shell="desktop"]):not([data-layout="two-orb"]) .device:not(.orb-corner) .dock .orb-app {
   display: grid; place-items: center; position: absolute; inset: 0; z-index: 2; pointer-events: none; opacity: .96; mix-blend-mode: normal; transition: opacity 160ms; }
-html:root:not([data-shell="desktop"]):not([data-layout="two-orb"]) .device:not(.orb-corner) .dock .orb-app > * { display: none !important; }
-html:root:not([data-shell="desktop"]):not([data-layout="two-orb"]) .device:not(.orb-corner) .dock .orb-app::after {
+html:root:not([data-shell="desktop"]):not([data-layout="two-orb"]) .device:not(.orb-corner) .dock .orb-app:not(:empty) .dsg { display: grid; place-items: center; width: 46%; height: 46%; background: none; border: 0; box-shadow: none; }
+html:root:not([data-shell="desktop"]):not([data-layout="two-orb"]) .device:not(.orb-corner) .dock .orb-app :is(.dn, .dbg) { display: none; }
+html:root:not([data-shell="desktop"]):not([data-layout="two-orb"]) .device:not(.orb-corner) .dock .orb-app:empty::after {
   content: ""; width: 38%; aspect-ratio: 1; background: white; filter: drop-shadow(0 0 3px color(srgb .0784 .0392 .1569 / .55)) drop-shadow(0 1px 1.5px color(srgb 0 0 0 / .45));
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='8.6' y='2' width='6.8' height='12.4' rx='3.4'/%3E%3Cpath d='M5.6 10.9a6.4 6.4 0 0 0 12.8 0M12 17.3v3.9' fill='none' stroke='%23000' stroke-width='2.1' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='8.6' y='2' width='6.8' height='12.4' rx='3.4'/%3E%3Cpath d='M5.6 10.9a6.4 6.4 0 0 0 12.8 0M12 17.3v3.9' fill='none' stroke='%23000' stroke-width='2.1' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat; }
