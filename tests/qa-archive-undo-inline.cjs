@@ -1,0 +1,165 @@
+'use strict';
+// The archive Undo covers nothing (wizard-ux issue 2595; James, 8 Dec 2026: "it blocks the inbox and sent tabs, so I
+// can't navigate those until that disappears"). Real browser, synthetic box only (every write answered here, no other
+// origin, service workers blocked). Phone 412x915 in two skins; the desktop with a Chats window.
+//   1. Phone, archive from the row menu: the Undo is a row of the list in that chat's slot (between the same
+//      neighbours, at most 44 px tall, says the chat's title), and every tab's centre hits that tab.
+//   2. Undo from that row brings the chat back between the same neighbours.
+//   3. Archive, then tap Sent at once: Sent opens on that first tap and the Undo goes.
+//   4. Archive from inside the thread: back on the list the Undo is in the slot, the tabs hit.
+//   5. The Undo still works 5 s after the archive, and is gone by 9 s.
+//   7. Phone, a chat with no row on screen (a background job's thread): the Undo docks inside the Chats window right
+//      above the tab bar, overlapping no tab; its Undo restores it.
+//   6. Desktop (Classic and AI apps): archive from the open thread: the Undo is in the list's slot, or docked inside
+//      the Chats window above its bottom edge, never over a tab.
+// Usage: QA_PLAYWRIGHT=<module> [QA_TREE=<checkout>] [QA_OUT=dir] [QA_SKINS=nebula,obsidian-light] node tests/qa-archive-undo-inline.cjs
+// Negative control: QA_EXPECT=broken QA_TREE=<a checkout of main before the fix> fails 1, 3, 4, 6 and 7.
+const assert = require('node:assert/strict');
+const fs = require('node:fs'), path = require('node:path');
+const { chromium } = require('../tools/qa-playwright.cjs'); // (it honours QA_PLAYWRIGHT)
+const TREE = path.resolve(process.env.QA_TREE || path.join(__dirname, '..'));
+const OUT = process.env.QA_OUT || path.join(process.env.TMPDIR || '/tmp', 'archive-undo-inline');
+const BROKEN = process.env.QA_EXPECT === 'broken';
+const origin = 'https://archive-undo-2595.test', prefix = '/wizard-os-home/';
+fs.mkdirSync(OUT, { recursive: true });
+const mime = f => f.endsWith('.js') || f.endsWith('.mjs') ? 'text/javascript' : f.endsWith('.css') ? 'text/css' : f.endsWith('.svg') ? 'image/svg+xml' : f.endsWith('.json') ? 'application/json' : f.endsWith('.png') ? 'image/png' : 'text/html';
+const now = Date.now() / 1000, sleep = ms => new Promise(r => setTimeout(r, ms));
+const mkRow = (id, title, age) => ({ id, title, source: 'wizard-mobile', status: 'completed', archived: false, hidden: false, message_count: 2, started_at: now - age - 60, last_active: now - age, wizard_last_user_at: now - age - 30, wizard_last_assistant_at: now - age, preview: 'Synthetic reply for ' + title });
+const results = [], failures = [];
+// Records each check; outside QA_EXPECT=broken a failed one also stops its scenario (the harness line records why).
+const assertSeen = (ok, name, detail) => { results.push({ ok: !!ok, name, detail }); console.log(ok ? 'PASS' : 'FAIL', name, ok || detail === undefined ? '' : JSON.stringify(detail)); if (!ok) failures.push(name); if (!BROKEN) assert.ok(ok, name); };
+
+async function open(browser, { desktop, skin, view = 'classic' }) {
+  const ctx = await browser.newContext(desktop ? { viewport: { width: 1440, height: 960 }, serviceWorkers: 'block' } : { viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
+  const rows = [mkRow('qa-a', 'Alpha plan', 30), mkRow('qa-b', 'Archive me', 60), mkRow('qa-c', 'Keep two', 240), { ...mkRow('qa-h', 'Background job', 90), hidden: true }], errors = [];
+  await ctx.routeWebSocket('**/*', w => w.close());
+  await ctx.route('**/*', async r => {
+    const q = r.request(), u = new URL(q.url()), m = q.method();
+    if (u.origin !== origin || u.pathname.includes('/v1/runs')) return r.abort();
+    if (u.pathname.startsWith(prefix)) {
+      const rel = decodeURIComponent(u.pathname.slice(prefix.length) || (desktop ? 'desktop.html' : 'index.html')), abs = path.resolve(TREE, 'web', rel);
+      if (!abs.startsWith(path.join(TREE, 'web') + path.sep) || !fs.existsSync(abs) || !fs.statSync(abs).isFile()) return r.fulfill({ status: 404, body: 'missing' });
+      return r.fulfill({ body: fs.readFileSync(abs), contentType: mime(rel) });
+    }
+    const sp = u.pathname.match(/^\/wizard\/hermes\/api\/sessions\/([^/]+)$/);
+    if (m === 'PATCH' && sp) { const b = JSON.parse(q.postData() || '{}'), row = rows.find(x => x.id === decodeURIComponent(sp[1])); if (row && 'archived' in b) row.archived = !!b.archived; return r.fulfill({ json: { ok: true } }); }
+    if (m !== 'GET' && m !== 'HEAD') return r.fulfill({ json: { ok: true, state: { initializedAt: 1, threads: {} } } });
+    if (u.pathname === '/wizard/hermes/api/sessions') return r.fulfill({ json: { object: 'list', data: JSON.parse(JSON.stringify(rows)), has_more: false, limit: 100, offset: 0, snapshot: 'qa-' + rows.map(x => x.id + x.archived).join() } });
+    const msgs = u.pathname.match(/^\/wizard\/hermes\/api\/sessions\/([^/]+)\/messages$/);
+    if (msgs) return r.fulfill({ json: { object: 'list', has_more: false, data: [{ id: 1, session_id: msgs[1], role: 'user', content: 'Synthetic question', timestamp: now - 90 }, { id: 2, session_id: msgs[1], role: 'assistant', content: 'Synthetic answer', timestamp: now - 60 }] } });
+    if (sp) return r.fulfill({ json: { session: rows.find(x => x.id === decodeURIComponent(sp[1])) || {} } });
+    if (u.pathname === '/wizard/thread-seen') return r.fulfill({ json: { state: { initializedAt: 1, threads: {} } } });
+    if (u.pathname === '/wizard/v1/ui-preferences') return r.fulfill({ json: { spaces: [], pinnedChats: [], migrations: { 'launcher.v1': true, 'launcher-seed-v1': true } } });
+    if (u.pathname === '/wizard/v1/boomerangs') return r.fulfill({ json: { reminders: [] } });
+    if (u.pathname === '/wizard/hermes/api/model/options') return r.fulfill({ json: { provider: 'fixture', providers: [{ slug: 'fixture', authenticated: true, models: [] }] } });
+    if (u.pathname === '/wizard/v1/setup') return r.fulfill({ json: { first_run: false, seen: true } });
+    return r.fulfill({ json: {} });
+  });
+  await ctx.addInitScript(({ desktop, skin, view }) => {
+    if (window !== top) return;
+    for (const [k, v] of Object.entries({ 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.tour.done': '1', 'wos.welcome.v1': 'done', 'wos.voiceTipSeen': 'true', 'wos.skin': skin, 'wos.shell': desktop ? 'desktop' : 'phone' })) localStorage.setItem(k, v);
+    if (desktop) localStorage.setItem('wos.desktop-view.v1', view);
+  }, { desktop, skin, view });
+  const page = await ctx.newPage(); page.setDefaultTimeout(15000);
+  page.on('pageerror', e => errors.push(e.message));
+  await page.goto(origin + prefix + (desktop ? 'desktop.html' : ''), { waitUntil: 'load' });
+  await page.waitForFunction(() => window.WizLive?.ok && window.WizLive.session?.('qa-b'));
+  return { ctx, page, rows, errors };
+}
+async function showList(page) {
+  await page.evaluate(() => {
+    document.getElementById('wosWelcome')?.remove();
+    const a = window.__wux || window.__wos, w = Object.values(a.wins || {}).find(w => w.app === 'chats');
+    if (!a.desks) { if (w?.thread) a.chats?.threadBack?.(w); return; } // the desktop: its Chats window is open
+    if (w) { a.goDesk(a.desks.findIndex(d => d.wins.includes(w.id))); a.focusWin(w.id); if (w.thread) a.chats.threadBack?.(w); a.chats.renderChats(w); }
+    else a.openApp(WizCore.apps('mobile').APPS.find(x => x.id === 'wizard'));
+  });
+  await page.waitForSelector('.ch-list [data-chopen="qa-b"]'); await sleep(600);
+  await page.evaluate(() => document.getElementById('wosWelcome')?.remove());
+}
+// What a person sees: the Undo's place, the list's order around it, and whether each tab's centre is that tab.
+const look = page => page.evaluate(() => {
+  const vis = n => { const r = n.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+  const u = [...document.querySelectorAll('.ch-undo')].find(vis) || null, ur = u?.getBoundingClientRect();
+  const tabs = [...document.querySelectorAll('[data-chpill], [data-chtab]')].filter(vis).map(b => { const r = b.getBoundingClientRect(), hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return { tab: b.dataset.chpill || b.dataset.chtab, ok: !!hit && (hit === b || b.contains(hit)) }; });
+  const list = document.querySelector('.ch-list:not(.ch-side)'), order = list ? [...list.querySelectorAll('[data-chopen], .ch-undo')].filter(vis).map(n => n.matches('.ch-undo') ? 'UNDO' : n.dataset.chopen).filter((v, i, a) => a.indexOf(v) === i) : [];
+  const win = u?.closest('.win'), wr = win?.getBoundingClientRect();
+  const bars = [...document.querySelectorAll('.ch-pdock .ch-pbar, .ch-tabbar')].filter(vis).map(b => b.getBoundingClientRect()), over = !!ur && bars.some(b => ur.bottom > b.top && ur.top < b.bottom && ur.right > b.left && ur.left < b.right);
+  return { undo: u ? { text: u.textContent.trim(), h: Math.round(ur.height), inList: !!u.closest('.ch-list'), inWin: !!win, within: wr ? ur.top >= wr.top && ur.bottom <= wr.bottom && ur.left >= wr.left && ur.right <= wr.right : false, bg: getComputedStyle(u).backgroundImage !== 'none' || !/rgba\(0, 0, 0, 0\)|transparent/.test(getComputedStyle(u).backgroundColor), role: u.getAttribute('role'), over } : null, tabs, order };
+});
+async function archiveFromMenu(page) {
+  await page.locator('.ch-list [data-chopen="qa-b"]').first().dispatchEvent('contextmenu');
+  await page.locator('[data-rsact="done"]').first().click(); await sleep(250);
+}
+
+// owner-correction: humanitylabs-org/wizard-ux#2595 · 2026-12-08 · "the problem is right now it blocks the inbox and sent tabs, so I can't navigate those until that disappears"
+async function phone(browser, skin) {
+  const L = `phone/${skin}`, { ctx, page, errors } = await open(browser, { desktop: false, skin });
+  try {
+    await showList(page);
+    await archiveFromMenu(page);
+    let v = await look(page);
+    await page.screenshot({ path: path.join(OUT, `${L.replace('/', '-')}-1-archived.png`) });
+    assertSeen(v.undo && v.undo.inList && v.order.join() === 'qa-a,UNDO,qa-c', `${L}: 1 Undo is a row in the archived chat's slot`, v);
+    assertSeen(v.undo && v.undo.h <= 44 && /Archived/.test(v.undo.text) && /Archive me/.test(v.undo.text) && v.undo.role === 'status' && v.undo.bg, `${L}: 1 the row is <= 44 px, opaque, says Archived and the title, role=status`, v.undo);
+    assertSeen(v.tabs.length >= 2 && v.tabs.every(t => t.ok), `${L}: 1 every tab's centre hits that tab`, v.tabs);
+    await page.locator('.ch-undo [data-chundo]').click(); await sleep(1200);
+    v = await look(page);
+    assertSeen(!v.undo && v.order.join() === 'qa-a,qa-b,qa-c', `${L}: 2 Undo restores the chat between the same neighbours`, v);
+    await archiveFromMenu(page);
+    const t0 = Date.now(); await page.locator('[data-chpill="sent"], [data-chtab="sent"]').first().click({ timeout: 1000 }); const took = Date.now() - t0;
+    await sleep(300);
+    const sent = await page.evaluate(() => !!document.querySelector('[data-chpill="sent"][aria-selected="true"], [data-chtab="sent"][aria-selected="true"]'));
+    v = await look(page);
+    assertSeen(sent && took < 1000 && !v.undo, `${L}: 3 Sent opens on the first tap right after an archive, the Undo goes`, { sent, took, undo: v.undo });
+    await page.screenshot({ path: path.join(OUT, `${L.replace('/', '-')}-3-sent.png`) });
+    await page.locator('[data-chpill="inbox"], [data-chtab="inbox"]').first().click(); await sleep(600);
+    await page.evaluate(() => (window.WizLive).restore('qa-b', { source: 'undo' })); await sleep(900); // back in Inbox for 4
+    await page.evaluate(() => { const a = window.__wux || window.__wos; a.openThread ? a.openThread('qa-b') : a.openWizardThread('qa-b'); });
+    await page.waitForSelector('[data-chact="done"]:visible'); await sleep(500);
+    await page.locator('[data-chact="done"]:visible').first().click(); await sleep(700);
+    v = await look(page);
+    await page.screenshot({ path: path.join(OUT, `${L.replace('/', '-')}-4-from-thread.png`) });
+    assertSeen(v.undo && v.undo.inList && v.order.join() === 'qa-a,UNDO,qa-c' && v.tabs.every(t => t.ok), `${L}: 4 archived inside the thread: back on the list the Undo is in the slot, tabs hit`, v);
+    await sleep(4400);
+    assertSeen(!!(await look(page)).undo, `${L}: 5 Undo still offered 5 s after the archive`);
+    await sleep(4000);
+    assertSeen(!(await look(page)).undo, `${L}: 5 Undo gone by 9 s`);
+    // 7. A chat with no row in the list (a background job's thread): the Undo docks above the tab bar, never on it.
+    await page.evaluate(() => { const a = window.__wux || window.__wos; a.openThread ? a.openThread('qa-h') : a.openWizardThread('qa-h'); });
+    await page.waitForSelector('[data-chact="done"]:visible'); await sleep(500);
+    await page.locator('[data-chact="done"]:visible').first().click(); await sleep(700);
+    v = await look(page);
+    await page.screenshot({ path: path.join(OUT, `${L.replace('/', '-')}-7-docked.png`) });
+    assertSeen(v.undo && !v.undo.inList && v.undo.inWin && v.undo.within && !v.undo.over && v.tabs.length >= 2 && v.tabs.every(t => t.ok), `${L}: 7 no row on screen: docked in the Chats window above the tab bar, tabs hit`, v);
+    await page.locator('.ch-undo [data-chundo]').click(); await sleep(1200);
+    assertSeen(await page.evaluate(() => !window.WizLive.session('qa-h')?.archived), `${L}: 7 its Undo restores the chat`);
+    assertSeen(errors.length === 0, `${L}: no page errors`, errors);
+  } catch (e) { if (e.code !== 'ERR_ASSERTION') assertSeen(false, `${L}: harness`, String(e.stack || e).split('\n').slice(0, 4).join(' | ')); try { await page.screenshot({ path: path.join(OUT, `${L.replace('/', '-')}-error.png`) }); } catch {} }
+  finally { await ctx.close(); }
+}
+async function desktop(browser, skin, view) {
+  const L = `desktop-${view}/${skin}`, { ctx, page, errors } = await open(browser, { desktop: true, skin, view });
+  try {
+    if (view === 'classic') await showList(page); else { await page.evaluate(() => document.getElementById('wosWelcome')?.remove()); await page.waitForSelector('.aad-rw[data-sid="qa-b"], [data-chopen="qa-b"]'); }
+    await page.evaluate(() => { const a = window.__wux || window.__wos; a.openThread ? a.openThread('qa-b') : a.openWizardThread('qa-b'); });
+    await page.waitForSelector('[data-chact="done"]:visible'); await sleep(500);
+    await page.locator('[data-chact="done"]:visible').first().click(); await sleep(700);
+    const v = await look(page);
+    await page.screenshot({ path: path.join(OUT, `${L.replace('/', '-')}-6-thread.png`) });
+    assertSeen(v.undo && (v.undo.inList || (v.undo.inWin && v.undo.within)), `${L}: 6 the Undo sits in the list or inside the Chats window above its bottom edge`, v.undo);
+    assertSeen(v.tabs.every(t => t.ok), `${L}: 6 every tab's centre hits that tab`, v.tabs);
+    assertSeen(errors.length === 0, `${L}: no page errors`, errors);
+  } catch (e) { if (e.code !== 'ERR_ASSERTION') assertSeen(false, `${L}: harness`, String(e.stack || e).split('\n').slice(0, 4).join(' | ')); try { await page.screenshot({ path: path.join(OUT, `${L.replace('/', '-')}-error.png`) }); } catch {} }
+  finally { await ctx.close(); }
+}
+(async () => {
+  const browser = await chromium.launch({ executablePath: process.env.QA_CHROME || undefined, args: ['--no-sandbox'] });
+  try {
+    const skins = (process.env.QA_SKINS || 'nebula,obsidian-light').split(',');
+    for (const skin of skins) { if (process.env.QA_ONLY !== 'desktop') await phone(browser, skin); if (process.env.QA_ONLY !== 'phone') for (const view of ['classic', 'ai-apps']) await desktop(browser, skin, view); }
+  } finally { await browser.close(); }
+  fs.writeFileSync(path.join(OUT, 'results.json'), JSON.stringify({ tree: TREE, results }, null, 2));
+  console.log(`${results.filter(r => r.ok).length} passed, ${failures.length} failed`);
+  process.exitCode = failures.length ? 1 : 0;
+})().catch(e => { console.error(e); process.exitCode = 2; });

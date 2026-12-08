@@ -96,9 +96,9 @@ const opaque = c => { const m = /rgba?\(([^)]+)\)/.exec(c); if (!m) return false
           const b = await bar(page);
           assert.equal(b.tabs, 'bar'); assert.equal(b.pb, true);
           assert.deepEqual(b.tiles.map(t => t.sec), ['home', 'chats', 'slot', 'apps']);
-          assert.deepEqual(b.tiles.map(t => t.label), ['Home', 'Agents', 'Messages', 'Apps']);
+          assert.deepEqual(b.tiles.map(t => t.label), ['Home', 'AI chats', 'Messages', 'Apps']);
           assert.ok(b.tiles.every(t => t.labelShown && t.w >= 44 && t.h >= 44), 'labels on screen, 44 px targets ' + JSON.stringify(b.tiles));
-          assert.ok(b.tiles[1].x < b.orbX && b.orbX < b.tiles[2].x, 'the orb between Agents and Messages');
+          assert.ok(b.tiles[1].x < b.orbX && b.orbX < b.tiles[2].x, 'the orb between AI chats and Messages');
           const pitch = b.tiles.map((t, i, a) => i ? t.x - a[i - 1].x : null).slice(1); assert.ok(Math.abs(pitch[0] - pitch[2]) <= 1, 'even pitch ' + pitch);
           assert.ok(Math.abs((b.tiles[1].x + b.tiles[2].x) / 2 - b.orbX) <= 2, 'mirrored around the orb');
           assert.equal(b.rows, 0, 'no app rows, Chats row or All apps'); assert.equal(lit(b), 'home');
