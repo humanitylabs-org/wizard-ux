@@ -71,7 +71,10 @@
   /* The app a Notifications item is about (Miguel, 4 Nov 2026: the agent's group held Sniper scans, backups and sales):
    * its sender tags it `app:<id>` (the cron relay's CRON_JOB_APPS, notify's `app`). It is then listed under that app
    * (its name, its mark) and goes where that app's notifications go; one that needs the owner keeps following
-   * Notifications' own choice, like System notices. An app that is not installed (yet) leaves it the agent's own. */
+   * Notifications' own choice, like System notices. An app this device does not know leaves it the agent's own; a
+   * saved choice for that app on the box (Settings › Notifications lists only installed apps) is knowing it, so an app
+   * missing from this device's app list still keeps its own items (wizard-ux issue 2553: Messenger = Badge piled 45
+   * Messenger messages into Chats as "45 alerts from Oscar"). */
   const APP_TAG = /^app:([a-z0-9][a-z0-9-]{0,63})$/;
   function appInstalled(id) {
     if (!id || id === 'notifications' || id === 'wizard') return false;
@@ -83,8 +86,10 @@
     if (!it || it.app) return '';
     const tag = (Array.isArray(it.tags) ? it.tags : []).map(t => APP_TAG.exec(String(t))?.[1]).find(Boolean);
     const id = tag || (typeof it.from === 'string' && APPID.test(it.from) ? it.from : '');
-    return appInstalled(id) ? id : '';
+    return appInstalled(id) || (id && id !== 'notifications' && id !== 'wizard' && own(id) !== undefined) ? id : '';
   }
+  // An app this device's list does not name yet still reads as a name ('messenger' -> 'Messenger').
+  const fromNameOf = id => { const n = appName(id); return n === id ? id.charAt(0).toUpperCase() + id.slice(1).replace(/-/g, ' ') : n; };
   const LV = { notes: [], snapshot: null, seen: new Set(), sync: { at: 0, pending: {}, busy: false } };
   const unreadNote = i => !i.read && !i.archived && !LV.seen.has(i.id);
   const sourceOfNote = it => { const k = sysKind(it); return k && !needsYou(it) ? 'system:' + k.kind : 'notifications'; };
@@ -308,7 +313,7 @@
   const cleanItem = i => Object.freeze({ id: str(i.id, 128), title: str(i.title, 300), message: str(i.message, 8000), details: String(i.details || i.message || ''), time: Number(i.time) || 0, source: str(i.source, 40), priority: Number(i.priority) || 3, link: str(i.link, 2000), read: !!i.read, archived: !!i.archived,
     ...(Array.isArray(i.tags) ? { tags: Object.freeze(i.tags.slice(0, 8).map(t => str(t, 40))) } : {}),
     ...(i.app ? { app: str(i.app, 64), appName: str(i.appName, 80), key: str(i.key, 200), open: str(i.open, 500) } : {}),
-    ...(() => { const f = fromOf(i); return f ? { from: f, fromName: str(appName(f), 80) } : {}; })() });
+    ...(() => { const f = fromOf(i); return f ? { from: f, fromName: str(fromNameOf(f), 80) } : {}; })() });
 
   /* App inbox feeds (WizardOS inbox feed v1): an installed app that serves GET /<app>/api/inbox → { inbox: 1, items }
    * lists what needs the owner now (what its badge counts), one item per thing. Read only for apps set to Chats (and
