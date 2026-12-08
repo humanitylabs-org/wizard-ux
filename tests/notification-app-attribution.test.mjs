@@ -72,6 +72,18 @@ test('each tagged item follows its app\'s own route; needs-you follows Notificat
   assert.ok(got.f1 && got.o1 && got.h1, 'needs-you, the agent\'s own and not-installed stay in Chats as Notifications');
 });
 
+// wizard-ux issue 2553: Messenger = Badge on the box, yet this device's app list lacked Messenger, so all 45 of its
+// messages piled into Chats as "45 alerts from Oscar". A saved choice for the app means the box knows it.
+test('an app missing from this device\'s list but with a saved choice keeps its items and follows that choice', async () => {
+  const B = await ready(boot({ routes: { ...ROUTES, 'second-hand': 'badge' } })), got = byId(B);
+  assert.equal(got.h1, undefined, 'Second Hand set to Badge: its item leaves Chats');
+  assert.equal(B.routeIdOf({ ...NOTES[3], from: 'second-hand' }), 'second-hand');
+  const w = boot({ routes: { ...ROUTES, 'second-hand': 'chats' } }), C = await ready(w), h = byId(C).h1;
+  assert.equal(h.from, 'second-hand', 'set to Chats: listed under the app');
+  assert.equal(h.fromName, 'Second hand', 'named after the app, never the agent');
+  assert.equal(byId(C).o1.from, undefined, 'the agent\'s own stay the agent\'s');
+});
+
 test('carried-only installed apps remain configurable after Off, even without a feed', async () => {
   const B = await ready(boot());
   assert.ok(B.routes().some(r => r.id === 'sniper'));
