@@ -87,6 +87,16 @@ test('emoji → icon map: every channel emoji and auto emoji has an outline icon
   assert.ok(T.danger('⚠️') && T.danger('🚨') && !T.danger('📅'));
 });
 
+test('folders on (wizard-ux issue 2585, switch wizard/chat-folders): a never-seen emoji gets the folder outline; off, the tag outline', () => {
+  const ctx = load(), T = ctx.WizCore.tagIcons, chanui = read('web/core/chats-chanui.js'), at = chanui.indexOf('window.WizCore.chatFolders =');
+  ctx.document = { documentElement: { dataset: { tweaks: '' } } };
+  vm.runInContext(chanui.slice(at, chanui.indexOf('\n});\n', at) + 4), ctx); // the real switch reader
+  assert.equal(T.name('🦄'), 'tag', 'off: as before');
+  ctx.document.documentElement.dataset.tweaks = 'wizard/smart-inbox wizard/chat-folders';
+  for (const e of ['🦄', '🐙', 'x']) assert.equal(T.name(e), 'folder', e);
+  assert.match(T.icon('🦄'), /^<svg class="ch-ti-ic" data-icon="folder" [^>]*aria-hidden="true"><path d="[^"]+"\/><\/svg>$/);
+  assert.equal(T.name('📅'), 'calendar', 'a mapped emoji keeps its own icon'); assert.equal(T.name(''), '', 'no emoji, no icon');
+});
 test('name → tint hash: one of seven, stable across runs, case and spaces do not matter', () => {
   const a = load().WizCore.tagIcons, b = load().WizCore.tagIcons;
   const names = ['Daily', 'WizardOS Launch', 'Content', 'Alerts', 'Ideas', 'Money', 'Home', 'Trip', 'Health', ''];

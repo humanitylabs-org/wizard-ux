@@ -163,10 +163,12 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
     } catch (_) { return false; }
   }
   // A tab's button with `hidden` added while tagsHidden says so (only ever the Tags tab).
+  // The Tags tab's name: "Folders" with wizard/chat-folders on (wizard-ux issue 2585).
+  const tagsWord = () => window.WizCore?.chatFolders?.on?.() ? 'Folders' : 'Tags';
   const tagsHide = (k, html, hide) => k === 'tags' && hide ? html.replace('<button ', '<button hidden ') : html;
   function sentBar(w) {
     const cur = sentTab(w), noTags = tagsHidden(w), tab = (k, label) => tagsHide(k, `<button type="button" role="tab" data-chtab="${k}" aria-selected="${cur === k}"${cur === k ? ' class="on"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${TAB_SVG[k]}</svg><span>${label}</span></button>`, noTags);
-    return `<nav class="ch-tabbar" role="tablist" aria-label="Chats" data-morph-key="tabbar">${tab('inbox', 'Inbox')}${tab('tags', 'Tags')}${tab('sent', 'Sent')}</nav>`;
+    return `<nav class="ch-tabbar" role="tablist" aria-label="Chats" data-morph-key="tabbar">${tab('inbox', 'Inbox')}${tab('tags', tagsWord())}${tab('sent', 'Sent')}</nav>`;
   }
   /* Tabs across the top (wizard-ux issue 2081, switch wizard/top-tabs, off by default; Miguel: "Chats should show Inbox /
    * Sent / Tags the same way [as TG style's folders]: plain word plus count, no icon, same size and position"). The same
@@ -187,7 +189,7 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
     if (!topTabsOn() || !sentTabsOn(w)) return '';
     const cur = sentTab(w), n = topCounts(w, inboxN), noTags = tagsHidden(w);
     const tab = (k, label) => tagsHide(k, `<button type="button" role="tab" class="ch-ttab" data-chtab="${k}" aria-selected="${cur === k}"${n[k] ? ` aria-label="${label}, ${n[k]}"` : ''}><span>${label}</span>${n[k] ? `<i aria-hidden="true">${n[k]}</i>` : ''}</button>`, noTags);
-    return `<nav class="ch-toptabs" role="tablist" aria-label="Chats" data-morph-key="toptabs">${tab('inbox', 'Inbox')}${tab('sent', 'Sent')}${tab('tags', 'Tags')}</nav>`;
+    return `<nav class="ch-toptabs" role="tablist" aria-label="Chats" data-morph-key="toptabs">${tab('inbox', 'Inbox')}${tab('sent', 'Sent')}${tab('tags', tagsWord())}</nav>`;
   }
   topTabs.on = topTabsOn;
   /* Inbox once (wizard-ux issue 2121, switch wizard/inbox-once, off by default, in no bundle): with the top tabs on, the
@@ -235,7 +237,7 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
     const ph = topTabs.phone(), fit = (n, label = true) => ph ? ` data-fit="${n}"${label ? ' data-fit-label' : ''}` : '';
     const tabP = ph ? tab : null;
     const tabFit = (k, label, n) => tab(k, label).replace('<button ', `<button${fit(n)} `).replace('<span>', `<svg viewBox="0 0 24 24" aria-hidden="true">${TAB_SVG[k]}</svg><span>`);
-    const tabs = tabP ? tabFit('inbox', 'Inbox', 4) + tabFit('sent', 'Sent', 3) + tabFit('tags', 'Tags', 2) : tab('inbox', 'Inbox') + tab('sent', 'Sent') + tab('tags', 'Tags');
+    const tabs = tabP ? tabFit('inbox', 'Inbox', 4) + tabFit('sent', 'Sent', 3) + tabFit('tags', tagsWord(), 2) : tab('inbox', 'Inbox') + tab('sent', 'Sent') + tab('tags', tagsWord());
     // The AI chats pill bar (wizard-ux issue 2235) holds the tabs, so this row keeps only Catch me up, search and filter
     // (no tabs here, so .ch-aic-tabs is not drawn). The menu at the bottom (wizard-ux issue 2247) keeps this row whole.
     const bt = topTabs.pillOn();
@@ -288,7 +290,7 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
     // selected tab, so a tap on it or a swipe back (core/thread-swipe-back.js: no selected pill = the feed's Back) is Sent.)
     if (topTabs.ist?.()) { const h = window.WizCore.pillBar.html({ items: PILLS_IST, cur: view === 'archived' ? 'sent' : view, label: 'AI chats lists' });
       return view === 'archived' ? h.replace('aria-selected="true"', 'aria-selected="false"') : h; }
-    return window.WizCore.pillBar.html({ items: topTabs.two() ? PILLS_TWO : PILLS, cur: view, label: 'AI chats lists' });
+    return window.WizCore.pillBar.html({ items: topTabs.two() ? PILLS_TWO.map(([k, l]) => [k, k === 'tags' ? tagsWord() : l]) : PILLS, cur: view, label: 'AI chats lists' });
   };
   /* Inbox and Sent (wizard-ux issue 2483, on for everyone since its switch wizard/inbox-sent-tabs went; the phone's
    * main AI chats list only, never the desktop): the pill bar holds two equal tabs, Inbox and Sent; a chat Inbox holds
@@ -570,7 +572,7 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
     // left open closes first).
     const pl = e.target.closest('[data-chpill]'); if (pl) { if (pl.getAttribute('aria-selected') !== 'true') csGo(w, pl.dataset.chpill); return true; }
     // The urgent alert strip (wizard-ux issue 2483): the alerts, as the Alerts tag shows them today.
-    if (e.target.closest('[data-chalstrip]')) { const a = istAlertsChan(); if (a) csGo(w, '#' + a.id); else toast('!', 'Your Wizard has no Alerts tag to open', 2400); return true; }
+    if (e.target.closest('[data-chalstrip]')) { const a = istAlertsChan(); if (a) csGo(w, '#' + a.id); else toast('!', `Your Wizard has no Alerts ${window.WizCore?.chatFolders?.on?.() ? 'folder' : 'tag'} to open`, 2400); return true; }
     const t = e.target.closest('[data-chtab]'); if (t) { sentGo(w, t.dataset.chtab); return true; }
     // The title's ▾ (wizard-ux#1957): the shell's switcher sheet (on the desktop a popover under this title, for this
     // window: wizard-ux#2097).
@@ -610,7 +612,7 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
   const TB_ARCH_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v3H4z"/><path d="M5 10v9h14v-9"/><path d="M10 14h4"/></svg>';
   // `once`: Inbox once (wizard-ux issue 2121): the title is "Chats" with no count, the tab row under it names the view.
   function titleBar(tab, { n = 0, tools = true, searching = false, filtered = false, sheet = false, pick = false, tg = false, catchup = false, archive = false, once = false, find = false, field = '' } = {}) {
-    const t = once ? 'Chats' : TB_TITLE[tab] || 'Inbox', count = !once && tab === 'inbox' && n ? `<small class="ch-tbar-n" aria-label="${n} in ${t}">${n}</small>` : '';
+    const t = once ? 'Chats' : (tab === 'tags' ? tagsWord() : TB_TITLE[tab]) || 'Inbox', count = !once && tab === 'inbox' && n ? `<small class="ch-tbar-n" aria-label="${n} in ${t}">${n}</small>` : '';
     const head = `<div class="ch-top ch-tbar${tg ? ' ch-tgh' : ''}${once ? ' ch-tbar-once' : ''}" data-morph-key="tbar"><h2 class="ch-tbar-t">${pick ? csTitle(`<span>${t}</span>`, t, count) : `<span>${t}</span>${count}`}</h2>`;
     // Search behind a small icon (wizard-os issue 1113, `field`): the open search field takes the header's right side,
     // in place of its buttons, with the filter button beside it.

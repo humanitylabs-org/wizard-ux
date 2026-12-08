@@ -131,15 +131,18 @@ test('a new channel gets its id from the box', async () => {
 const src = withParts(readFileSync(new URL('../web/core/chats.js', import.meta.url), 'utf8'))
 const cut = (a, b) => { const i = src.indexOf(a); assert.ok(i >= 0, a); return src.slice(i, src.indexOf(b, i)) }
 const code = cut("  const SPACE = { one: 'Space'", '  /* A Space open in front') + withParts(cut('  /* Channels view (wizard-ux issue 1254)', '  function clearAll(w)'))
+// Folders (wizard-ux issue 2585): the switch reader chats-chanui.js defines at its top, run as it is.
+const chanui = readFileSync(new URL('../web/core/chats-chanui.js', import.meta.url), 'utf8')
+const FOLDERS = 'window.WizCore = window.WizCore || {};\n' + chanui.slice(chanui.indexOf('window.WizCore.chatFolders ='), chanui.indexOf('\n});\n', chanui.indexOf('window.WizCore.chatFolders =')) + 4)
 const H = 3600e3, NOW = Date.now() // (relative: the feed keeps its last 30 days by the real clock, so a fixed day aged out)
 const AG = { t1: '', t2: '', h1: 'host', k1: 'container', r1: 'restricted' }
 
-async function shell({ on = true, off = false, tags = false, autoTags = false, channels = START(), members = {}, rows = [], agentRows = {}, projection = [], local = {} } = {}) {
+async function shell({ on = true, folders = false, off = false, tags = false, autoTags = false, channels = START(), members = {}, rows = [], agentRows = {}, projection = [], local = {} } = {}) {
   const box = channelBox({ channels, members, off, tags, autoTags }), dev = channelDevice(box), wins = { w: { id: 'w', thread: null, focus: null } }
   await dev.pull()
   const store = new Map(Object.entries({ 'wos.chats.spaces.v1': JSON.stringify(projection), ...local })), toasts = [], prefOps = []
   const env = {
-    document: { documentElement: { dataset: { tweaks: on ? 'wizard/chat-channels' : '' } } },
+    document: { documentElement: { dataset: { tweaks: [on ? 'wizard/chat-channels' : '', folders ? 'wizard/chat-folders' : ''].join(' ').trim() } } },
     localStorage: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)) }, requestAnimationFrame: () => {},
     W: new Proxy({}, { get: (_, id) => wins[id] }), owner: id => id, save() {}, elOf: () => null, ch: id => (env._c[id] = env._c[id] || {}), _c: {},
     esc: s => String(s ?? ''), toast: (...a) => toasts.push(a[1]), norm: s => String(s).toLowerCase().trim(),
@@ -155,6 +158,7 @@ async function shell({ on = true, off = false, tags = false, autoTags = false, c
     closeRowSheet() { env.rowSheet = null; }, vib() {}, rowSheet: null, toTurns: () => [], KIT: { viewer: { open() {} } },
   }
   vm.createContext(env); modelContext(env)
+  vm.runInContext(FOLDERS, env) // the real WizCore.chatFolders (core/chats-chanui.js, wizard-ux issue 2585)
   vm.runInContext(code + ';this.api={fileInGeneral,chanTags,spaces,spaceContains,spaceMember,fileInSpace,spacesOf,chanPrefs,channelsFor,channelOf,channelClick,channelSheetClick,openChannelSheet,chanFeedRows,inChannel,chanArchived,chanStore,chanCarry};', env)
   const click = attrs => ({ target: { closest: sel => { const k = sel.slice(1, -1); return k in attrs ? { dataset: { [k.replace(/^data-/, '').replace(/-./g, m => m[1].toUpperCase())]: attrs[k] } } : null; } } })
   return { ...env.api, env, box, dev, wins, w: wins.w, store, toasts, prefOps, click }
@@ -302,6 +306,49 @@ test('tags off: the same box without tags keeps one channel per chat and moves',
   s.fileInSpace('voice', 't1', ''); await settle()
   assert.ok(s.box.log.some(l => l.startsWith('PUT /wizard/v1/channels/membership')), 'a move, as before')
   assert.ok(!s.box.log.some(l => l.includes('/channels/tags')))
+})
+
+// ---- Folders (wizard-ux issue 2585, switch wizard/chat-folders, off by default; James, 8 Dec 2026: "a chat sits in
+// exactly one folder") ----
+test('folders on: a chat with several tags sits in its first one only, main and routed apart', async () => {
+  const s = await shell({ tags: true, folders: true, rows: [row('t1', '', { channel: 'launch', tags: ['launch', 'voice'] }), row('t2', '', { channel: 'voice', tags: ['voice'] })],
+    agentRows: { host: [row('h1', 'host', { channel: 'host-ops', tags: ['host-ops'] })], restricted: [row('t1', 'restricted', { channel: 'locked', tags: ['locked'] })] } })
+  assert.equal(s.chanTags(), true, 'the box still has Tags on')
+  assert.equal(s.spaceContains('launch', 't1'), true); assert.equal(s.spaceContains('voice', 't1'), false, 'never its second tag')
+  assert.deepEqual(s.spacesOf('t1').map(x => x.id), ['launch'])
+  assert.equal(s.inChannel({ id: 'voice', agent: 'hermes' }, s.env.LIVE.sessions[0]), false, 'the Voice folder leaves it out')
+  assert.equal(s.inChannel({ id: 'voice', agent: 'hermes' }, s.env.LIVE.sessions[1]), true)
+  assert.equal(s.inChannel({ id: 'host-ops', agent: 'host' }, s.env.LIVE.agentSessions.host[0]), true, 'a routed chat keeps its own folder')
+  assert.equal(s.inChannel({ id: 'locked', agent: 'restricted' }, s.env.LIVE.agentSessions.restricted[0]), true)
+  // The switch flips off: the same chat is in both tags again at once (nothing was deleted).
+  s.env.document.documentElement.dataset.tweaks = 'wizard/chat-channels'
+  assert.equal(s.spaceContains('voice', 't1'), true, 'off: every tag, as before')
+})
+
+test('folders on: choosing a folder moves the chat (one PUT membership, never PUT tags); No folder takes it out', async () => {
+  const s = await shell({ tags: true, folders: true, members: { 'hermes|t1': 'launch' }, rows: [row('t1', '', { channel: 'launch', tags: ['launch'] })],
+    agentRows: { host: [row('h1', 'host', { channel: 'host-ops', tags: ['host-ops'] })] } })
+  assert.equal(s.fileInSpace('voice', 't1', ''), true)
+  assert.equal(s.spaceContains('voice', 't1'), true, 'shown at once'); assert.equal(s.spaceContains('launch', 't1'), false, 'out of its old folder at once')
+  await settle()
+  assert.ok(s.box.log.some(l => l === 'PUT /wizard/v1/channels/membership {"sessionId":"t1","channelId":"voice","agent":"hermes"}'), s.box.log.join('\n'))
+  assert.ok(!s.box.log.some(l => l.includes('/channels/tags')), 'never a second tag')
+  assert.equal(s.box.members['hermes|t1'], 'voice')
+  assert.equal(s.fileInSpace('voice', 't1', ''), false, 'its own folder again changes nothing')
+  assert.ok(s.toasts.includes('Moved to Voice') && s.toasts.includes('Already in Voice'), s.toasts.join(','))
+  assert.equal(s.fileInSpace('box', 'h1', 'host'), false, 'never another agent\'s folder')
+  assert.equal(s.fileInGeneral('t1', ''), true); await settle()
+  assert.ok(s.box.log.some(l => l === 'PUT /wizard/v1/channels/membership {"sessionId":"t1","channelId":null,"agent":"hermes"}'), s.box.log.join('\n'))
+  assert.ok(s.toasts.includes('Taken out of its folder'), s.toasts.join(','))
+  assert.equal(s.fileInGeneral('t1', ''), false); assert.ok(s.toasts.includes('Not in a folder'))
+})
+
+test('folders on a box without Tags: nothing changes (one channel per chat, channel words)', async () => {
+  const s = await shell({ folders: true, rows: [row('t1', '', { channel: 'launch', tags: ['launch', 'voice'] })] })
+  assert.equal(s.chanTags(), false)
+  s.fileInSpace('voice', 't1', ''); await settle()
+  assert.ok(s.toasts.includes('Moved to Voice'))
+  assert.equal(s.fileInGeneral('t1', ''), true); assert.ok(s.toasts.includes('Moved to General'), s.toasts.join(','))
 })
 
 // ---- What goes here (wizard-agent-service issue 702, on for everyone): a channel's covers ----
