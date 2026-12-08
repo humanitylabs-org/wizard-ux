@@ -72,9 +72,9 @@ const mixOn = mix => Object.keys(mix).filter(id => mix[id] === true).sort();
 // The tester's old state: shared switches with Send and go plus two more on; the own skin worn here turned Calm offline card
 // and Reply summary on, Send and go and the built-in default off. Before, the skin decided what it saved a choice for
 // and the owner's other switches ran too (#1529).
-const OLD_MIX = { 'miguel/send-and-go': true, 'wizard/failure-reason': true, 'wizard/link-token-repair': true };
+const OLD_MIX = { 'miguel/send-and-go': true, 'wizard/update-bug-reports': true, 'wizard/link-token-repair': true };
 const OLD_RECIPE = { 'miguel/calm-offline': true, 'miguel/reply-summary': true, 'miguel/send-and-go': false, [builtin]: false };
-const RAN_BEFORE = ['miguel/calm-offline', 'miguel/reply-summary', 'wizard/failure-reason', 'wizard/link-token-repair'];
+const RAN_BEFORE = ['miguel/calm-offline', 'miguel/reply-summary', 'wizard/link-token-repair', 'wizard/update-bug-reports'];
 
 test('the old switch is gone: not in the catalog, not offered, and its stored value is cleared', async () => {
   assert.ok(!catalog.tweaks.includes(OLD) && !catalog.defaults.includes(OLD));

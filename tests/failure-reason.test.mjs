@@ -1,6 +1,6 @@
 // Regression (wizard-ux#166): an expired ChatGPT subscription showed "Error: <your message>" in Chats > Errors and
 // Hermes' generic "Your request was not processed." in the thread. When the Agent Service names the reason
-// (wizard_last_run_error), the off-by-default wizard/failure-reason tweak says it plainly and orders the ways out.
+// (wizard_last_run_error), it is said plainly and the ways out are ordered (on for everyone since issue 2050).
 // Run: node --test tests/failure-reason.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -10,15 +10,13 @@ import { modelContext } from './fixtures/chats-list-model.mjs';
 import { withLiveParts } from './fixtures/live-parts.mjs'; // live.js parts moved out verbatim (issue 1665)
 import { withParts } from './fixtures/chats-parts.mjs';
 import { between, runRecording } from './fixtures/source-slice.mjs';
-import { lookBox } from './fixtures/r5A-experience.mjs';
 import { onSkin } from './fixtures/w5-css.mjs'; // chats.js parts moved out verbatim (issue 1665)
 
 const read = p => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
-const TWEAK = 'wizard/failure-reason';
 
-function models(tweaks = TWEAK) {
+function models() {
   const window = { WosAgents: { lock: () => '' } };
-  const document = { documentElement: { dataset: { tweaks } } };
+  const document = { documentElement: { dataset: { tweaks: '' } } };
   vm.runInContext(read('web/core/chat-models.js'), modelContext({ window, document, localStorage: { getItem: () => null, setItem() {} }, fetch: async () => ({}), console }));
   return window.WosModels;
 }
@@ -40,14 +38,8 @@ test('live.js keeps only known wizard_last_run_error codes, clipped', () => {
   // restricted) carry and render the same reason' below.
 });
 
-test('switched off (default): no reason, the old panel exactly', () => {
-  const M = models('');
-  assert.equal(M.runError(failed('provider_billing')), null);
-  const html = M.failureHtml({ s: failed('provider_billing'), busy: '', canRetry: true });
-  assert.match(html, /Needs retry/);
-  assert.deepEqual(buttons(html), ['Retry', 'Choose another model', 'Dismiss']);
-  assert.doesNotMatch(html, /data-chreason/);
-  assert.doesNotMatch(read('web/tweaks/catalog.json').split('"defaults"')[1], /failure-reason/);
+test('the switch is gone: not in the catalog, not in the tweaks directory', () => {
+  assert.doesNotMatch(read('web/tweaks/catalog.json'), /failure-reason/);
 });
 
 test('expired subscription: plain reason, Choose another model before Retry', () => {
@@ -105,27 +97,18 @@ function threadMsgs(M, s) {
 
 test('Errors row and thread use the reason in place of "Error: <message>" and the generic failed_turn bubble', async () => {
   const s = failed('provider_billing', { safeError: 'Your request was not processed.' });
-  const on = models(), off = models('');
-  const line = on.runError(s).line;
+  const M = models();
+  const line = M.runError(s).line;
   assert.match(line, /ChatGPT/);
-  // The row: the reason, not "Error: <your message>"; without the tweak, the old line.
-  assert.equal(rowPreview(on, s), line);
-  assert.equal(rowPreview(off, s), '<em class="att error">Error:</em> How is your day');
+  // The row: the reason, not "Error: <your message>".
+  assert.equal(rowPreview(M, s), line);
   // The thread: the reason quiets the generic failed_turn bubble and the duplicate "Reply not sent" notice.
-  const t = threadMsgs(on, s);
+  const t = threadMsgs(M, s);
   assert.deepEqual(t.quiet, [true]); assert.doesNotMatch(t.html, /failed_turn|Reply not sent/);
-  const o = threadMsgs(off, s);
-  assert.deepEqual(o.quiet, [false]); assert.match(o.html, /<b>Reply not sent<\/b><p>Your request was not processed\.<\/p>/);
-  // The switch: listed, its own id, its CSS scoped to it.
-  const tw = 'web/tweaks/wizard/failure-reason/';
-  // (its manifest id matches its folder: the repo-wide tweak lint, tests/fixtures/tweak-lint.mjs)
-  // The real Settings › Look switch list (core/experience.js) on the real catalog: listed, off.
-  const box = await lookBox(), row = box.row(TWEAK);
-  assert.ok(row, 'Settings › Look lists the switch'); assert.equal(row.on, false, 'off by default'); assert.ok(!box.active().includes(TWEAK));
-  const css = read(tw + 'tweak.css');
+  // The CSS (core/chat-power.css, always loaded): its class scoped styling.
+  const css = read('web/core/chat-power.css');
   const label = attrs => onSkin([css], '.ch-fail.reason .lb', { skin: '', attrs })['text-transform'];
-  assert.equal(label({ 'data-tweaks': 'wizard/desktop-chats wizard/failure-reason' }), 'none', 'the reason label, with the switch on');
-  assert.equal(label({ 'data-tweaks': 'wizard/desktop-chats' }), undefined, 'nothing without it');
+  assert.equal(label({}), 'none');
 });
 
 // Agent chat parity (AGENTS.md): the same failed run on the main agent and on a routed host-profile, container and
