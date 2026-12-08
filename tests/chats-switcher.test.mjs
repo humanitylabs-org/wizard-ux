@@ -235,21 +235,13 @@ test('menu-pointer: the Chats menu points at the Chats tile (tap and hold)', () 
   fire(h.tile, 'pointerup', { clientX: 50, clientY: 880 });
 });
 
-// Double-tap Chats for Inbox (wizard-ux issue 2373, switch wizard/chats-double-tap, off by default). Each tap is a finger
-// down and its click; `at` the finger-down time stamp. Browser proof: tests/qa-chats-double-tap.cjs.
+// Double-tap Chats for Inbox (wizard-ux issue 2373, on for everyone). Each tap is a finger down and its click; `at`
+// the finger-down time stamp. Browser proof: tests/qa-chats-double-tap.cjs.
 const tap = (h, at, t = h.tile) => { fire(t, 'pointerdown', { timeStamp: at, isPrimary: true }); fire(t, 'pointerup', { timeStamp: at + 40 }); return fire(t, 'click', { timeStamp: at + 45 }); };
-const DBL = 'wizard/chats-double-tap';
 
-test('2373 off: a double tap on Chats does what it did (the menu opens and closes, the view stays, the list keeps its place)', () => {
-  const h = shell(); h.setCur('sent');
-  tap(h, 1000); assert.equal(h.S.isOpen(), true, 'the first tap opens the menu');
-  tap(h, 1120); assert.equal(h.S.isOpen(), false, 'the second closes it');
-  assert.deepEqual(h.calls.go, [], 'no view change'); assert.equal(h.scroller.scrollTop, 900, 'the list keeps its place');
-});
-
-test('2373 on: from Sent, a tag or Archived a double tap shows Inbox at the top with no menu left open', () => {
+test('2373: from Sent, a tag or Archived a double tap shows Inbox at the top with no menu left open', () => {
   for (const from of ['sent', '#philosopher', 'archived']) {
-    const h = shell({ tweaks: DBL }); h.setCur(from);
+    const h = shell(); h.setCur(from);
     tap(h, 1000); assert.equal(h.S.isOpen(), true, 'a single tap still opens the menu');
     const r = tap(h, 1150);
     assert.equal(r.stopped, true); assert.equal(h.S.isOpen(), false, from + ': the menu is closed in the same tap');
@@ -258,42 +250,42 @@ test('2373 on: from Sent, a tag or Archived a double tap shows Inbox at the top 
   }
 });
 
-test('2373 on: on Inbox a double tap only scrolls to the top; a search or filter is cleared', () => {
-  const h = shell({ tweaks: DBL });
+test('2373: on Inbox a double tap only scrolls to the top; a search or filter is cleared', () => {
+  const h = shell();
   tap(h, 1000); tap(h, 1100);
   assert.deepEqual(h.calls.go, [], 'Inbox stays Inbox'); assert.equal(h.scroller.scrollTop, 0); assert.equal(h.S.isOpen(), false); assert.equal(h.calls.clear, 0, 'nothing else changes');
-  const q = shell({ tweaks: DBL, list: { q: 'garden', tsearch: true } });
+  const q = shell({ list: { q: 'garden', tsearch: true } });
   tap(q, 1000); tap(q, 1100);
   assert.equal(q.calls.clear, 1, 'the search goes'); assert.equal(q.chatState.q, ''); assert.equal(q.chatState.tsearch, false);
 });
 
-test('2373 on: from another section the first tap goes to Chats as before, the second lands on Inbox', () => {
-  const h = shell({ tweaks: DBL, current: 'home' }); h.setCur('sent');
+test('2373: from another section the first tap goes to Chats as before, the second lands on Inbox', () => {
+  const h = shell({ current: 'home' }); h.setCur('sent');
   assert.equal(tap(h, 1000).stopped, false, 'the first tap goes on to the sections bar (Chats opens)');
   h.setSection('chats'); // (app-sections.js went to Chats)
   tap(h, 1200);
   assert.deepEqual(h.calls.go, ['inbox']); assert.equal(h.S.isOpen(), false); assert.equal(h.scroller.scrollTop, 0);
 });
 
-test('2373 on: slow taps, an open chat and a third tap keep today\'s behaviour', () => {
-  const slow = shell({ tweaks: DBL }); slow.setCur('sent');
+test('2373: slow taps, an open chat and a third tap keep today\'s behaviour', () => {
+  const slow = shell(); slow.setCur('sent');
   tap(slow, 1000); tap(slow, 1500);
   assert.equal(slow.S.isOpen(), false, 'two slow taps: open, then close'); assert.deepEqual(slow.calls.go, []);
-  const th = shell({ tweaks: DBL, thread: 'qa-read' }); th.setCur('sent');
+  const th = shell({ thread: 'qa-read' }); th.setCur('sent');
   tap(th, 1000); tap(th, 1100);
   assert.equal(th.S.isOpen(), false, 'no menu left'); assert.deepEqual(th.calls.go, [], 'the open chat is not touched'); assert.equal(th.scroller.scrollTop, 900);
-  const three = shell({ tweaks: DBL }); three.setCur('sent');
+  const three = shell(); three.setCur('sent');
   tap(three, 1000); tap(three, 1100); assert.deepEqual(three.calls.go, ['inbox']);
   tap(three, 1200); assert.equal(three.calls.go.length, 1, 'a third quick tap starts a new pair, not a second jump');
 });
 
-test('2373 on: main versus routed agents (host-profile, container, restricted): an agent\'s list goes back to the main Inbox, an open chat of any agent is not touched', () => {
+test('2373: main versus routed agents (host-profile, container, restricted): an agent\'s list goes back to the main Inbox, an open chat of any agent is not touched', () => {
   for (const [agent, kind] of [['hermes', 'main'], ['host-ops', 'host-profile'], ['box', 'container'], ['locked', 'restricted']]) {
     const view = kind === 'main' ? 'sent' : '#@agent:' + agent;
-    const h = shell({ tweaks: DBL, views: ['inbox', 'sent', 'archived', '#@agent:host-ops', '#@agent:box', '#@agent:locked'] }); h.setCur(view);
+    const h = shell({ views: ['inbox', 'sent', 'archived', '#@agent:host-ops', '#@agent:box', '#@agent:locked'] }); h.setCur(view);
     tap(h, 1000); tap(h, 1100);
     assert.deepEqual(h.calls.go, ['inbox'], kind + ': its list -> the main Inbox'); assert.equal(h.scroller.scrollTop, 0, kind);
-    const t = shell({ tweaks: DBL, thread: { id: 'qa-' + agent, agent, kind } }); t.setCur(view);
+    const t = shell({ thread: { id: 'qa-' + agent, agent, kind } }); t.setCur(view);
     tap(t, 1000); tap(t, 1100);
     assert.deepEqual(t.calls.go, [], kind + ': its open chat stays'); assert.equal(t.S.isOpen(), false, kind + ': no menu left'); assert.equal(t.scroller.scrollTop, 900, kind);
   }

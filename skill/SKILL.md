@@ -173,7 +173,6 @@ Phone: things only the Android app can do: Wizard Everywhere (floating orb), sid
 
 Settings › Try new features lists unfinished features A to Z, each 'by <author>'. Only on the For testers channel; on For everyone they stay hidden, off. The same switches are in the WizardOS Tracker app (Try it). Choices follow the owner to every device.
 
-- **Agent does Google setup**: You sign in on your phone.
 - **AI and Humans bar**: Phone: no titles.
 - **AI chats**: A one-row Chats header.
 - **Alerts as equal cards**: One at a time; Done opens the next.
@@ -194,7 +193,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Clear status marks in Chats**: One clear mark per chat row.
 - **Desktop keys refresh**: ⌥ keys on chat columns.
 - **Dock position and pinned chats**: Dock edge, pinned chats. Where: Settings › Appearance › Dock position.
-- **Double-tap Chats for Inbox**: Back to Inbox, at the top.
 - **Hide the bottom bar in an open chat**: Chat fills the phone.
 - **Inbox as catch-up cards**: Cards, summaries open.
 - **Inbox: the 3 things that matter now**: Hourly ping, urgent only between.
@@ -237,6 +235,7 @@ Switches that are ordinary settings or views, not tester switches:
 - **Open the holding app**: Update banner opens it. Where: Settings › Try new features › Open the holding app.
 
 No longer switches (owners and old chats may still name them):
+- **Agent does Google setup**: on for all.
 - **Filled phone bar**: on for all.
 - **Send some answers**: on for all.
 - **Chat header**: on for all.

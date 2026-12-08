@@ -1,3 +1,0 @@
-/* Double-tap Chats for Inbox (wizard-ux issue 2373): no look of its own; the double tap lives in web/app-chatsswitch.js.
- * The tile answers taps at once (no browser double-tap zoom wait on it). */
-html[data-tweaks~="wizard/chats-double-tap"][data-shell="phone"] #dock .sec-tile[data-sec="chats"] { touch-action: manipulation; }

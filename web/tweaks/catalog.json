@@ -46,7 +46,6 @@
     "wizard/desktop-dials",
     "wizard/centre-dock",
     "wizard/phone-chat-bar",
-    "wizard/human-handoff",
     "wizard/settings-home",
     "wizard/attention-triage",
     "wizard/tags-when-added",
@@ -62,7 +61,6 @@
     "wizard/messenger-default",
     "wizard/status-marks",
     "wizard/app-short-names",
-    "wizard/chats-double-tap",
     "wizard/inbox-cards",
     "wizard/one-stop"
   ],
