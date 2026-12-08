@@ -382,7 +382,7 @@ window.WizCore.chats = function createChats(H) {
   focusLate({ chanHold, chanOwnPost });
   let secOpen = (() => { try { return { ...SEC_DEFAULT, ...JSON.parse(localStorage.getItem(SEC_OPEN_KEY) || '{}') }; } catch (e) { return { ...SEC_DEFAULT }; } })();
   /* Status marks, loading placeholders and the New chat face; core/chats-status.js. */
-  const { ATT, attOf, deferredOf, newChatHtml, quickLinksHtml, SEC_PAGE, skelRows, skelThread, STI, STI_LAB, STI_TIP, stiBadge, stiKind, bindLate: statusLate } = window.WizCore.chatsParts.status({ agentName: (...a) => agentName(...a), agentRec, AGS: (...a) => AGS(...a), esc, H, handledNow, isWorking });
+  const { ATT, attOf, deferredOf, newChatHtml, quickLinksHtml, SEC_PAGE, skelRows, skelThread, STI, STI_LAB, STI_TIP, stiBadge, stiKind, bindLate: statusLate } = window.WizCore.chatsParts.status({ agentName: (...a) => agentName(...a), agentRec, AGS: (...a) => AGS(...a), esc, H, handledNow, isHosted, isWorking });
   focusLate({ attOf, deferredOf });
   agentrowsLate({ deferredOf });
   chanreadLate({ deferredOf });

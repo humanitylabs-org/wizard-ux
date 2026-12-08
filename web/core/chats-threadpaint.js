@@ -288,7 +288,8 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
     const avote = !isNew && !NV && !DL && s && turns && !held && !['waiting_for_approval', 'unknown'].includes(s.status) ? globalThis.WizCore?.attentionVotes?.html({ s, turns, working, pending: pend.length }) || '' : '';
     // Quick links (wizard-ux issue 1965, on for everyone): only on the main agent's new, empty chat (the
     // built catch-up is the main agent's), never over a notification, the Daily view, a reply or a private carry.
-    const quick = isNew && !pend.length && !TAG && !NV && !DL && !rpl && !c.carry && !INC?.active?.(w.id) && typeof quickLinksHtml === 'function' ? quickLinksHtml() : '';
+    // A new chat over an app draws that app's own actions instead (issue 2629, switch wizard/app-chat-actions).
+    const quick = isNew && !pend.length && !NV && !DL && !rpl && !c.carry && !INC?.active?.(w.id) && typeof quickLinksHtml === 'function' ? quickLinksHtml(w, TAG) : '';
     // Its Mark done shows only where the thread draws Needs you (needsShown: not a check with Smart inbox on, issue 2316).
     // Mark done stands in for Archive (wizard-ux issues 2183 and 2166, on for everyone): on a settled thread's plain
     // Snooze · Archive row whose own Mark done shows, the row is Snooze · Mark done, and that Mark done always archives
