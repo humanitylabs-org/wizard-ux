@@ -239,7 +239,8 @@ export function viewChrome(api, { openIds, goOpen = null, inset = null, orb = nu
   // the App Store's matches for the search (apps you don't have yet), as one section
   function storeSection(out, have0) {
     // an app you already have under another Store id (a renamed Store listing) is not offered again
-    const have = new Set(have0.map(a => String(a?.name || '').trim().toLowerCase()).filter(Boolean));
+    // (by the full name: with short names in lists (ux#2621) the row's name may be the short one)
+    const have = new Set(have0.map(a => String(a?.fullName || a?.name || '').trim().toLowerCase()).filter(Boolean));
     const hits = store.filter(a => matches(a, q) && !have.has(String(a.name || '').trim().toLowerCase()));
     if (hits.length) { const g = el('div', 'vc-rows', { role: 'list', 'aria-label': 'In the App Store' }); g.append(...hits.map(getRow)); out.push(section('In the App Store', hits.length), g); }
   }
