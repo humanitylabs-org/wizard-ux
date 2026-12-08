@@ -115,12 +115,9 @@
   // never turn a stale or mistaken page declaration into a launcher tile, search result or deep-link target.
   const SHELL_HIDDEN = new Set(['wizard-agent-service', 'wizard-connection-router']);
   let REMOTE = (() => { try { return (JSON.parse(localStorage.getItem(REMOTE_KEY) || '[]') || []).filter(a => !SHELL_HIDDEN.has(a?.id)).map(toTile); } catch (e) { return []; } })();
-  // The name for a tight spot (the bottom bar's tabs): the app's short name while the switch wizard/app-short-names is on
-  // (wizard-ux issue 2363), else its name. Titles, Settings and app lists keep `name`.
-  window.WizCore.tightName = a => {
-    let on = false; try { on = (document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/app-short-names'); } catch (_) {}
-    return (on && a?.shortName) || a?.name || '';
-  };
+  // The name for a tight spot (the bottom bar's tabs): the app's short name when it has one (wizard-ux issue 2363,
+  // on for everyone), else its name. Titles, Settings and app lists keep `name`.
+  window.WizCore.tightName = a => a?.shortName || a?.name || '';
   // The installed app's own home-screen declaration (or null), for shell code that has no registry handle.
   window.WizCore.appHomeScreen = id => REMOTE.find(a => a.id === id)?.homeScreen || null;
   // The repo an installed app came from ('' when the box's list does not say), read by core/browser-boundary.js.

@@ -381,10 +381,6 @@
       "help": "A failed update files a bug.",
       "where": "Settings › Try new features › Tell the team about failed updates"
     },
-    "wizard/link-token-repair": {
-      "help": "`wizard link` fixes failing tools.",
-      "where": "Settings › Try new features › Repair the agent's Wizard connection"
-    },
     "wizard/unified-inbox": {
       "help": "Chats is the inbox: Notifications’ alerts and app inbox feeds are yellow threads in Chats, labelled with their app (several from one app fold into one row), with Open, Done, Snooze and Resolve this; done ones under Archive.",
       "where": "Settings › Chats & app screens › Notifications › Notifications in Chats (on for everyone)"
@@ -497,10 +493,6 @@
     "wizard/phone-quiet-push": {
       "help": "Android: no Ready line.",
       "where": "Settings › Try new features › One quiet phone notification"
-    },
-    "wizard/app-short-names": {
-      "help": "Bar: short names.",
-      "where": "Settings › Try new features › Short app names in the bar"
     },
     "wizard/phone-chat-bar": {
       "help": "Phone: no titles.",
@@ -756,6 +748,8 @@
     "Why would I want private AI?": "Claude and ChatGPT keep what you send on their servers; private AI runs in sealed hardware (Tinfoil) that nobody else, not even us, can see into. Settings › Privacy › Why it matters."
   },
   "retired": {
+    "Repair the agent's Wizard connection": "on for all: `wizard link` always restores a missing or stale gateway token, and `wizard doctor` always checks it.",
+    "Bar: short names": "on for all.",
     "Agent does Google setup": "on for all.",
     "Filled phone bar": "on for all.",
     "Send some answers": "on for all.",
