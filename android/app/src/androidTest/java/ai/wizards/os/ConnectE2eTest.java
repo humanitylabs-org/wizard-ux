@@ -43,10 +43,14 @@ public class ConnectE2eTest {
         c.getSharedPreferences("wizard_server", Context.MODE_PRIVATE).edit().clear().commit();
         try (FakeWizard fake = new FakeWizard(); FakeWizard other = new FakeWizard()) {
             start(MainActivity.class);
-            visible("Connect to your Wizard"); shot("connect-fresh");
-            device.pressBack(); visible("Connect to your Wizard"); foreground();
+            visible("I have a Wizard"); shot("connect-fresh");
+            device.pressBack(); visible("I have a Wizard"); foreground();
+            device.findObject(By.text("I don't have one yet")).click(); visible("aiwizards.com/downloads");
+            device.pressBack(); visible("I have a Wizard");
             // The actual QR scanner is a nested native activity: cancelling returns to Connect, not the launcher.
             InstrumentationRegistry.getInstrumentation().getUiAutomation().grantRuntimePermission(c.getPackageName(), "android.permission.CAMERA");
+            device.findObject(By.text("I have a Wizard")).click();
+            Thread.sleep(1800); device.pressBack(); visible("Connect to your Wizard"); foreground();
             device.findObject(By.text("Scan QR code")).click();
             Thread.sleep(1800); device.pressBack(); visible("Connect to your Wizard"); foreground();
             device.findObject(By.desc("Wizard address")).setText(fake.origin());
