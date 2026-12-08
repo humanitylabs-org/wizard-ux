@@ -193,7 +193,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Check for updates**: Looks for a WizardOS update now.
 - **Clear status marks in Chats**: One clear mark per chat row.
 - **Desktop keys refresh**: ⌥ keys on chat columns.
-- **Dock position and pinned chats**: Dock edge, pinned chats. Where: Settings › Appearance › Dock position.
+- **Dock position and pinned chats**: Dock edge, pins. Where: Settings › Appearance › Dock position.
 - **Full collapsed Apps sidebar**: Wide.
 - **Hide the bottom bar in an open chat**: Chat fills the phone.
 - **Inbox as catch-up cards**: Cards, summaries open.

@@ -423,7 +423,7 @@
       "where": "Settings › Try new features › Chats and Messenger as a matched pair"
     },
     "wizard/desktop-dials": {
-      "help": "Dock edge, pinned chats.",
+      "help": "Dock edge, pins.",
       "where": "Settings › Appearance › Dock position"
     },
     "wizard/desktop-keys-refresh": {
