@@ -32,7 +32,11 @@ export function columnPart({ api, desks, doc, el, feedBox, icon, shade, side, to
   vtAll.append(vtAllI, el('span', 'aad-vtn', { text: 'Add an app' }), el('span', 'aad-vtn aad-vtn-bar', { text: 'All apps', 'aria-hidden': 'true' }));
   const tidyBtn = el('button', 'aad-tidy', { type: 'button', 'aria-expanded': 'false' });
   const tidyW = el('span', 'aad-tidy-w');
-  tidyBtn.append(icon('snooze', 'aad-ico aad-tidy-i'), tidyW);
+  /* (wizard-ux issue 2620, switch wizard/apps-strip-full: the same button on the collapsed strip, a mini clock and the
+   * short time ('24h', '1wk'), beside the clock or under it; drawn only by that switch's tweak.css) */
+  const tidyS = el('span', 'aad-tidy-s'), tidyM = el('span', 'aad-tidy-m', { 'aria-hidden': 'true' });
+  tidyM.append(icon('snooze', 'aad-ico aad-tidy-mi'), tidyS);
+  tidyBtn.append(icon('snooze', 'aad-ico aad-tidy-i'), tidyW, tidyM);
   vtFoot.append(vtAll, tidyBtn);
   /* Narrower window (ONE): this column is the app bar (desktop.css, html[data-aad-dock-edge]) and Chats is its first
    * item, the one way back to the chats there (the left sidebar is gone); hidden while the window is wide (outside the
@@ -85,5 +89,5 @@ export function columnPart({ api, desks, doc, el, feedBox, icon, shade, side, to
   const chrome = viewChrome(api, { openIds: () => desks().map(d => d.id), orb: orbSpot });
   const near = (a, b) => a === b || (!!a && !!b && Math.abs(a.x - b.x) < .5 && Math.abs(a.y - b.y) < .5 && Math.abs(a.d - b.d) < .5);
   const orbAt = { done: false, slot: null, home: null };   // where placeOrb last put the orb (round 11)
-  return { chrome, cv, fb, hBack, hMid, near, orbAt, orbBox, orbBtn, paintOrbIdentity, pLoad, pLoadT, scene, tidyBtn, tidyW, toast, toastU, toastW, vChats, vChatsN, vOne, vtAll, vtFoot, vtList };
+  return { chrome, cv, fb, hBack, hMid, near, orbAt, orbBox, orbBtn, paintOrbIdentity, pLoad, pLoadT, scene, tidyBtn, tidyS, tidyW, toast, toastU, toastW, vChats, vChatsN, vOne, vtAll, vtFoot, vtList };
 }

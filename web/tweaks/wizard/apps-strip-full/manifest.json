@@ -1,0 +1,16 @@
+{
+  "id": "wizard/apps-strip-full",
+  "name": "Full collapsed Apps sidebar",
+  "version": "1.0.0",
+  "author": "wizard",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "desktop",
+  "issues": [
+    "humanitylabs-org/wizard-ux#2620"
+  ],
+  "filed_by": "Wizard team",
+  "description": "On the wide AI apps desktop the collapsed Apps sidebar keeps what the open one shows: the pinned apps, a divider, the other open apps, + Add an app at the bottom and a mini Tidy clock with its time (24h, 1wk). Hovering opens it as before. A narrower window and the phone don't change."
+}
