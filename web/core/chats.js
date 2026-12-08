@@ -492,18 +492,29 @@ window.WizCore.chats = function createChats(H) {
     if (nx) openChat(w.id, nx);
     else { ch(w.id).trail = []; chatsBack(w); }
   }
+  // The chats list drawn beside the open chat (wizard-ux issue 2626, James: "at a narrow view ... it should return to the
+  // list view"): what is on screen, not which shell runs. A layout that draws its own list says so (sessions.listBeside);
+  // otherwise a row of this window's own list has to be drawn. A narrow desktop window shows the list or the chat.
+  function listBeside(w) {
+    if (PHONE()) return false;
+    const own = window.WosSkinHost?.chatListBeside?.();
+    if (typeof own === 'boolean') return own;
+    const el = elOf(w.id + '::list') || elOf(w.id);
+    return [...(el?.querySelectorAll('.ch-list [data-chopen]') || [])].some(r => r.getClientRects().length > 0);
+  }
   // The one "I'm finished with this thread" landing, shared by Archive and Snooze (James, 8 Nov 2026), whatever the
   // After-actions setting. A thread opened from a link in another thread steps back to that thread, one level, where Back
-  // goes (James, 26 Nov 2026, issue 1902); with no link trail, desktop opens the next chat in the drawn list and the phone
-  // goes straight to the chats list. A 3rd argument 'list' (Didn't need me, wizard-ux issue 2246: "return me to the
+  // goes (James, 26 Nov 2026, issue 1902); with no link trail, the list beside the chat (a wide desktop window) opens the
+  // next chat in the drawn list, and one pane (the phone, a narrow desktop window: issue 2626) goes straight to the chats
+  // list. A 3rd argument 'list' (Didn't need me, wizard-ux issue 2246: "return me to the
   // previous screen") lands desktop on its list with no thread selected instead of the next chat. Read from arguments:
   // tests pin this function's two-parameter head.
   function leaveFinishedThread(w, sid) {
     if (!w || !sid || w.thread !== sid) return false;
     const trail = ch(w.id).trail || [], up = trail[trail.length - 1];
     if (up && up !== sid && LIVE.session(up)) { threadBack(w); return true; }
-    if (!PHONE() && arguments[2] !== 'list') archiveAdvance(w, sid);
-    else { ch(w.id).trail = []; chatsBack(w); }
+    if (arguments[2] !== 'list' && listBeside(w)) archiveAdvance(w, sid);
+    else { ch(w.id).trail = []; chatsBack(w); window.WosSkinHost?.chatListFront?.(); }
     return true;
   }
   // Repaint every chats list from the already-patched LIVE state on the tap's own frame. The holds that normally defer a

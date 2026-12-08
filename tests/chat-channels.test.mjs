@@ -2396,7 +2396,7 @@ test('issue 1336: Undo after an archive (about 5 s) restores; Activity shows eve
   let undone = 0;
   assert.equal(actFn(f, 'actUndo')('Archived', () => undone++), true);
   assert.equal(appended.length, 1); assert.match(appended[0].innerHTML, /<span>Archived<\/span><button type="button" data-chundo>Undo<\/button>/);
-  assert.equal(appended[0].attrs.role, 'status'); assert.equal(timers.at(-1)[1], 8000); // about 8 s since wizard-ux issue 2595 (it covers nothing now)
+  assert.equal(appended[0].attrs.role, 'status'); assert.equal(timers.at(-1)[1], 5000); // 5 s again since wizard-ux issue 2625 (a docked pill above the tabs)
   appended[0].btn.listeners.click(); assert.equal(undone, 1); assert.equal(appended[0].removed, 1);
   // Activity drops an old agent / Space Focus (the chips are gone); a channel's or agent's feed keeps it.
   f.w.focus = { kind: 'agent', key: 'host' };

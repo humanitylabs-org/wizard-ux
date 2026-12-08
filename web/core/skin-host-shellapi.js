@@ -9,7 +9,7 @@
 'use strict';
 window.WizCore = window.WizCore || {};
 window.WizCore.skinHostParts = window.WizCore.skinHostParts || {};
-window.WizCore.skinHostParts.shellapi = function ({ appLogo, chatArchiveOrders, chatListOwners, chatsClaimed, emptyHomes, escapeSurfaces, frameSpots, guard, insetFrame, insetHolders, insetOrbs, insetPlaces, isDoc, openRoutes, panelSync, skinHostVars, storeApps }) {
+window.WizCore.skinHostParts.shellapi = function ({ appLogo, chatArchiveOrders, chatListBesides, chatListOwners, chatsClaimed, emptyHomes, escapeSurfaces, frameSpots, guard, insetFrame, insetHolders, insetOrbs, insetPlaces, isDoc, openRoutes, panelSync, skinHostVars, storeApps }) {
   let activityRows, commandUis, homeScreenApp, inboxAct, keyGuides, keyHandlers, NOTE_ACTS, NOTE_ID, NOTE_ID_OPEN, noteAct, orbSwipeHolders, orbSwipeMap, orbTaps, overlays, panelHolders, readReadyOrder, readWorkingOrder, READY_ORDER_KEY, SESSION_ACTS, withNoteRows; // late-bound: skin-host.js declares these after the call, see bindLate
   /* Where the view's orb goes (round 6): the spot the app in front gave it (the end of its bottom row), else its own
    * fixed spot (null). The app in front = the widest app frame that is on screen (a desk still sliding in is not yet). */
@@ -97,6 +97,15 @@ window.WizCore.skinHostParts.shellapi = function ({ appLogo, chatArchiveOrders, 
           if (!live() || typeof fn !== 'function') return () => {};
           chatArchiveOrders.set(a, guard(a, 'sessions.archiveOrder', fn));
           const off = () => { chatArchiveOrders.delete(a); a.offs.delete(off); };
+          a.offs.add(off); return off;
+        },
+        // Is the layout's list drawn beside the open chat right now (true) or does it show the list or the chat (false)?
+        // Archive and Snooze on the open chat go back to the list in one pane (wizard-ux issue 2626); toList() then
+        // brings the layout's own list to the front.
+        listBeside(fn, toList) {
+          if (!live() || typeof fn !== 'function') return () => {};
+          chatListBesides.set(a, { beside: guard(a, 'sessions.listBeside', fn), toList: typeof toList === 'function' ? guard(a, 'sessions.listBeside', toList) : () => {} });
+          const off = () => { chatListBesides.delete(a); a.offs.delete(off); };
           a.offs.add(off); return off;
         },
         // Ready also holds the notifications Chats shows (round 5, Miguel: the unified inbox's items, an app set to Chats
