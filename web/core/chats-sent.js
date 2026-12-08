@@ -275,10 +275,10 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
   const PILLS = [['inbox', 'Inbox'], ['sent', 'Sent'], ['archived', 'Archived']];
   topTabs.pillOn = () => { try { const r = document.documentElement; return r.dataset.shell !== 'desktop' || r.dataset.layout === 'ai-apps'; } catch (_) { return false; } };
   /* Chats left, Apps right (wizard-os issue 1341, switch wizard/two-sidebars, off by default; the desktop's AI apps view
-   * only): the chats pane's bar at its foot reads Inbox · Tags · Working · Sent. Tags is the tags list (chanView
+   * only): the chats pane's bar at its foot reads Inbox · Folders · Working · Sent. Folders is the folders list (chanView
    * 'channels'), Working the Sent list's Working section alone (ch().sentWorking), Sent the whole Sent list. Archived
    * stays in the title's ▾ and the filter menu. Off, or the phone: Inbox · Sent · Archived as before. */
-  const TWO_SIDES = 'wizard/two-sidebars', PILLS_TWO = [['inbox', 'Inbox'], ['tags', 'Tags'], ['working', 'Working'], ['sent', 'Sent']];
+  const TWO_SIDES = 'wizard/two-sidebars', PILLS_TWO = [['inbox', 'Inbox'], ['tags', 'Folders'], ['working', 'Working'], ['sent', 'Sent']];
   // (the wide window only: below 1100 px, or with the bottom app bar, the view is the app bar layout, html[data-aad-tabs="bar"])
   topTabs.two = () => { try { const r = document.documentElement; return r.dataset.shell === 'desktop' && r.dataset.layout === 'ai-apps' && r.dataset.aadTabs !== 'bar' && (r.dataset.tweaks || '').split(' ').includes(TWO_SIDES); } catch (_) { return false; } };
   // Sent showing its Working section alone (the Working pill)

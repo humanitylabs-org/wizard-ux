@@ -280,8 +280,6 @@ window.WizCore.chats = function createChats(H) {
   }
   // Tags on (wizard-agent-service issue 608, on for everyone): the box's channel list says so.
   function chanTags() { return !!chanStore()?.tags; }
-  // Folders (wizard-ux issue 2585, on for everyone): with Tags on, one folder per chat.
-  function chanFolders() { return chanTags(); }
   // The row a window shows for this id, by its own agent (a main and a routed thread can share an id).
   const chanRowAgent = (wid, sid) => { const r = rowOf(wid, sid); return r && r.id === sid ? rowAgent(r) : undefined; };
   // A channel's feed: the live rows plus the channel's own list from the store (newest posts of the last 30 days).
