@@ -80,13 +80,16 @@
     };
   }
   /* The tiles' markup: `here` the section in front, `menu` the tile whose menu is open (it is the lit one then).
-   * Returns the two sides, Home and Chats left of the orb, the Messenger slot and Apps right of it. */
+   * Returns the two sides, Home and Chats left of the orb, the Messenger slot and Apps right of it. With the switch
+   * wizard/phone-bar-order (wizard-ux issue 2641; Robert and James, 7 Dec 2026: AI chats in the same bottom-right place
+   * everywhere, Messages beside it): Home and Apps left of the orb, Messages and AI chats right of it. */
   function html(t, { here = '', menu = '', esc = escHtml } = {}) {
     const named = t.bar || {}, lit = menu || here;
     // (AI / Humans: the long words shown instead where the bar is wide; aria names the long one)
     const nm = n => named[n] ? `<span class="sec-nm sec-two"><span class="sec-short">${esc(named[n][0])}</span><span class="sec-long">${esc(named[n][1])}</span></span>` : `<span class="sec-nm">${esc(t[n].label)}</span>`;
     const tile = n => `<button class="sec-tile${n === lit ? ' on' : ''}${n === menu ? ' sec-menu' : ''}" type="button" data-sec="${n}" aria-label="${esc(named[n] ? named[n][1] : t[n].full || t[n].label)}${t[n].badge ? `, ${esc(t[n].badge)} waiting` : ''}"${menu && n !== 'home' ? ` aria-expanded="${n === menu}"` : ''}${n === here ? ' aria-current="page"' : ''}>${t[n].icon}${nm(n)}${t[n].badge ? `<b class="sec-bg">${esc(t[n].badge)}</b>` : ''}</button>`;
-    return { left: tile('home') + tile('chats'), right: tile('slot') + tile('apps') };
+    const [a, b, c, d] = order();
+    return { left: tile(a) + tile(b), right: tile(c) + tile(d) };
   }
   // The tiles in place (`morph`): a tile keeps its element when only its state changed (lit, a menu open), so a finger
   // held on it (its pointer capture) is not lost by a repaint.
@@ -104,6 +107,10 @@
     });
   }
   const chatBarOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/phone-chat-bar'); } catch (_) { return false; } };
+  // The tiles in bar order, left to right, the orb between the second and third: also the phone's section order (sideways
+  // swipes, the bar scrub's stops, the desks' order: app-sections.js), so a swipe lands on the tile next to this one.
+  const orderOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/phone-bar-order'); } catch (_) { return false; } };
+  const order = () => (orderOn() ? ['home', 'apps', 'slot', 'chats'] : ['home', 'chats', 'slot', 'apps']);
 
   /* ---- the desktop: the same bar in the AI apps view's narrower window ----
    * `o` (layouts/ai-apps/desktop-phonebar.js): bar (the app bar's element), gap (the orb's spot in it), orb, on() (the
@@ -208,6 +215,8 @@
       if (m.left + m.right !== painted) { painted = m.left + m.right; put(L, m.left, true); put(R, m.right, true); }
       // the app menu right-aligned with the Apps tile (the phone's sits at the screen's right edge, over the same tile)
       const r = R.lastElementChild?.getBoundingClientRect?.(); if (r?.width) layer.style.setProperty('--pb-right', Math.max(6, Math.round(innerWidth - r.right)) + 'px');
+      // (Apps left of the orb, wizard/phone-bar-order: its menu left-aligned with Home, the bar's first tile)
+      const l = orderOn() && L.firstElementChild?.getBoundingClientRect?.(); if (l?.width) layer.style.setProperty('--pb-left', Math.max(6, Math.round(l.left)) + 'px');
     }
 
     /* ---- taps and holds (the phone's: app-sections.js and app-chatsswitch.js) ---- */
@@ -320,5 +329,5 @@
   /* A tile's own bar shape for the orb (wizard-ux issue 2642, switch wizard/orb-home-chats-icon: Home's hat, AI chats'
    * bubble at rest): the same path the lit tile draws, in plain white (the orb's treatment, no gradient). */
   const orbShape = n => !SHAPES[n] ? '' : `<span class="dsg pbf-ic" data-pbf="${n}"><svg viewBox="0 0 24 24" aria-hidden="true" data-orb-glyph=""><g fill="white" stroke="none">${SHAPES[n]}</g></svg></span>`;
-  window.WizCore.phoneBar = Object.freeze({ SLOT_KEY, pinned, defaultSlot, slotId, sigil, orbShape, tiles, html, put, desktop, point, thumb });
+  window.WizCore.phoneBar = Object.freeze({ SLOT_KEY, pinned, defaultSlot, slotId, sigil, orbShape, tiles, html, put, desktop, point, thumb, order });
 })();

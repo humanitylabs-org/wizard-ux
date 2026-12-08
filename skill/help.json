@@ -423,7 +423,7 @@
       "where": "Settings › Try new features › Chats and Messenger as a matched pair"
     },
     "wizard/desktop-dials": {
-      "help": "Dock edge, pinned chats.",
+      "help": "Dock edge, pins.",
       "where": "Settings › Appearance › Dock position"
     },
     "wizard/desktop-keys-refresh": {
@@ -470,12 +470,16 @@
       "help": "Phone.",
       "where": "Settings › Try new features › Big phone bar icons"
     },
+    "wizard/phone-bar-order": {
+      "help": "Phone.",
+      "where": "Settings › Try new features › Chats right of the orb"
+    },
     "wizard/phone-bar-bubbles-small": {
       "help": "Bar bubbles.",
       "where": "Settings › Try new features › Smaller chat bubbles in the phone bar"
     },
     "miguel/machines-home": {
-      "help": "A slim status strip on Home.",
+      "help": "Status strip on Home.",
       "where": "Settings › Try new features › Machines on Home"
     },
     "wizard/agent-build-previews": {
@@ -778,7 +782,7 @@
   "retired": {
     "Bar tab reads AI chats": "on for all.",
     "Archive stays archived": "on for all.",
-    "Repair the agent's Wizard connection": "on for all: `wizard link` restores a missing or stale gateway token; `wizard doctor` checks it.",
+    "Repair the agent's Wizard connection": "on for all: `wizard link` restores a stale token; `wizard doctor` checks it.",
     "Bar: short names": "on for all.",
     "Agent does Google setup": "on for all.",
     "Filled phone bar": "on for all.",
