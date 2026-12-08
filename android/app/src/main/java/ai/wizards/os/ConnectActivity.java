@@ -153,7 +153,9 @@ public final class ConnectActivity extends Activity {
         note.setGravity(Gravity.CENTER_HORIZONTAL);
         body.addView(note, margins(dp(8), dp(4), 0));
 
-        if (!switching && state == null && getIntent().getData() == null) showChoices();
+        if (state != null) fromChoices = state.getBoolean("fromChoices");
+        String screen = state == null ? (!switching && getIntent().getData() == null ? "pick" : null) : state.getString("choices");
+        if (screen != null) { showChoices(); if ("none".equals(screen)) noWizardScreen(); }
         setContentView(root);
         // After setContentView: the window's decor (and its insets controller) exists only from here.
         if (android.os.Build.VERSION.SDK_INT >= 30) {
@@ -190,14 +192,15 @@ public final class ConnectActivity extends Activity {
         choices.addView(b, sized(ViewGroup.LayoutParams.MATCH_PARENT, dp(54), 0, dp(12)));
         return b;
     }
+    private boolean noWizardShown;
     private void pickScreen() {
-        choices.removeAllViews();
+        choices.removeAllViews(); noWizardShown = false;
         choiceHeader("Welcome to Wizard");
         choiceButton("I have a Wizard", true).setOnClickListener(v -> { fromChoices = true; startScan(); });
         choiceButton("I don't have one yet", false).setOnClickListener(v -> noWizardScreen());
     }
     private void noWizardScreen() {
-        choices.removeAllViews();
+        choices.removeAllViews(); noWizardShown = true;
         choiceHeader("Get Wizard on your Mac");
         // Why a computer (James, 8 Dec 2026), then where to go: two short lines.
         TextView m = label("Wizard is your own self-hosted AI, cloud, messenger and app manager, so it runs on your computer (Mac for now).", 16, look.text2, false);
@@ -297,8 +300,10 @@ public final class ConnectActivity extends Activity {
         if (origin == null) say("That QR isn't a Wizard address. Scan the QR in Setup, not the Tailscale sign-in one.", true);
         else { address.setText(origin); say("Check the address, then tap Connect.", false); }
     }
-    @Override protected void onNewIntent(Intent intent) { super.onNewIntent(intent); setIntent(intent); if (!checking) prefill(intent); }
-    @Override protected void onSaveInstanceState(Bundle out) { out.putString("address", address.getText().toString()); super.onSaveInstanceState(out); }
+    @Override protected void onNewIntent(Intent intent) { super.onNewIntent(intent); setIntent(intent); if (!checking) { if (intent.getData() != null) hideChoices(); prefill(intent); } }
+    @Override protected void onSaveInstanceState(Bundle out) { out.putString("address", address.getText().toString());
+        out.putBoolean("fromChoices", fromChoices);
+        if (choices != null) out.putString("choices", noWizardShown ? "none" : "pick"); super.onSaveInstanceState(out); }
     @Override protected void onActivityResult(int request, int result, Intent data) {
         IntentResult qr = IntentIntegrator.parseActivityResult(request, result, data);
         if (qr == null) { super.onActivityResult(request, result, data); return; }
