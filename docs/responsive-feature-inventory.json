@@ -952,6 +952,13 @@
       ],
       "note": "Direct entrypoint import"
     },
+    "core/phone-banner.js": {
+      "loadedBy": [
+        "phone",
+        "desktop"
+      ],
+      "note": "Direct entrypoint import: the Get Wizard on your phone banner (wizard-ux#2569)"
+    },
     "core/phone-bar.js": {
       "loadedBy": [
         "phone",
@@ -1904,6 +1911,8 @@
     "core/own-views.js",
     "core/pages.css",
     "core/pages.js",
+    "core/phone-banner.css",
+    "core/phone-banner.js",
     "core/phone-bar.js",
     "core/phone-connect.css",
     "core/phone-connect.js",
