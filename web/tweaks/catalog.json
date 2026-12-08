@@ -28,6 +28,8 @@
     "wizard/try-features-search",
     "wizard/app-list-short-names",
     "wizard/hold-cards-thumb",
+    "wizard/apps-menu-store",
+    "wizard/app-chat-actions",
     "wizard/chat-avatars",
     "wizard/single-agent-names",
     "wizard/header-actions",
@@ -60,7 +62,8 @@
     "wizard/agent-build-previews",
     "wizard/messenger-default",
     "wizard/status-marks",
-    "wizard/inbox-cards"
+    "wizard/inbox-cards",
+    "wizard/phone-bar-bubbles-small"
   ],
   "defaults": [
     "wizard/update-hold-open"

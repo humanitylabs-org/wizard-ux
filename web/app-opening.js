@@ -37,10 +37,11 @@ window.WizCore.appParts.opening = function ({ closeSheets, openApp, save, store,
   // The Apps sheet stays up, its tapped icon spinning, until the app's window is about to show (or its setup sheet).
   function openingReady() { if (OPENING.sheet) { OPENING.sheet = false; closeSheets(); } }
   const isOpening = id => OPENING.id === id && Date.now() - OPENING.t < 10000;
-  // A tile tap (Apps sheet or New desk). fromSheet: the sheet closes first, then the app opens.
-  function tapOpen(a, el, fromSheet) {
+  // A tile tap (Apps sheet or New desk). fromSheet: the sheet closes first, then the app opens. direct: the App Store
+  // opens like any app, in a slot (the Apps menu's App Store button, issue 2631), not as the panel.
+  function tapOpen(a, el, fromSheet, direct) {
     if (!a) return;
-    if (a.id === 'app-store' && window.WizCore.storePanel?.open('apps')) return; // issue 2234: on the phone a panel, never a slot
+    if (a.id === 'app-store' && !direct && window.WizCore.storePanel?.open('apps')) return; // issue 2234: on the phone a panel, never a slot
     if (isOpening(a.id)) { vib(4); return; }
     const r = store.get('recent', []).filter(x => x !== a.id); r.unshift(a.id); store.set('recent', r.slice(0, 40)); // (the Apps menu filters before it limits, issue 2350)
     window.WizCore.appsPanelOpened?.(a.id); // back on Recent if it was taken off (app-appspanel.js)

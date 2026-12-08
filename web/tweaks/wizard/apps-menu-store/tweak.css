@@ -1,0 +1,14 @@
+/* View all apps and App Store in the Apps menu (wizard-ux issue 2631): the menu's fixed bottom row, drawn by
+ * web/app-appspanel.js only while this switch is on. View all apps on the left, App Store on the right, one line. */
+html[data-tweaks~="wizard/apps-menu-store"] .ap-panel > .ap-foot:not([hidden]) {
+  flex: none; display: flex; align-items: center; justify-content: space-between; gap: 4px;
+  padding: 2px 6px 6px; border-top: 1px solid color-mix(in srgb, var(--ap-line) 60%, transparent);
+}
+html[data-tweaks~="wizard/apps-menu-store"] .ap-panel > .ap-foot .ap-viewall { flex: 0 1 auto; width: auto; min-width: 0; margin: 0; white-space: nowrap; }
+html[data-tweaks~="wizard/apps-menu-store"] .ap-panel > .ap-foot .ap-viewall[aria-current] { color: var(--ap-ink); }
+html[data-tweaks~="wizard/apps-menu-store"] .ap-panel > .ap-foot .ap-storeb {
+  flex: none; display: flex; align-items: center; height: 44px; padding: 0 8px; margin: 0; border: 0; border-radius: 10px; background: none;
+  color: var(--wz-accent, var(--violet-2)); font: 600 .875rem/1.2 var(--wz-font-ui, var(--font, system-ui, sans-serif)); white-space: nowrap;
+  -webkit-tap-highlight-color: transparent;
+}
+html[data-tweaks~="wizard/apps-menu-store"] .ap-panel > .ap-foot :is(.ap-viewall, .ap-storeb):active { background: var(--ap-hover); }

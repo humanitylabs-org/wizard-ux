@@ -1,0 +1,2 @@
+/* App chats: the app's own quick actions (wizard-ux issue 2629): only which buttons a new app chat draws changes,
+ * decided by core (core/chats-status.js quickLinksHtml). Nothing in the shell's look changes. */
