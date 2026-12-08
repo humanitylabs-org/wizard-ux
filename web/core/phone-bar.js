@@ -80,14 +80,18 @@
     };
   }
   /* The tiles' markup: `here` the section in front, `menu` the tile whose menu is open (it is the lit one then).
-   * Returns the two sides, Home and Chats left of the orb, the Messenger slot and Apps right of it. */
+   * Returns the two sides, Home and Chats left of the orb, the Messenger slot and Apps right of it. With the switch
+   * wizard/phone-bar-order (wizard-ux issue 2641; Robert and James, 7 Dec 2026: AI chats in the same bottom-right place
+   * everywhere, Messages beside it): Home and Apps left of the orb, Messages and AI chats right of it. */
   function html(t, { here = '', menu = '', esc = escHtml } = {}) {
     const named = t.bar || {}, lit = menu || here;
     // (AI / Humans: the long words shown instead where the bar is wide; aria names the long one)
     const nm = n => named[n] ? `<span class="sec-nm sec-two"><span class="sec-short">${esc(named[n][0])}</span><span class="sec-long">${esc(named[n][1])}</span></span>` : `<span class="sec-nm">${esc(t[n].label)}</span>`;
     const tile = n => `<button class="sec-tile${n === lit ? ' on' : ''}${n === menu ? ' sec-menu' : ''}" type="button" data-sec="${n}" aria-label="${esc(named[n] ? named[n][1] : t[n].full || t[n].label)}${t[n].badge ? `, ${esc(t[n].badge)} waiting` : ''}"${menu && n !== 'home' ? ` aria-expanded="${n === menu}"` : ''}${n === here ? ' aria-current="page"' : ''}>${t[n].icon}${nm(n)}${t[n].badge ? `<b class="sec-bg">${esc(t[n].badge)}</b>` : ''}</button>`;
+    if (orderOn()) return { left: tile('home') + tile('apps'), right: tile('slot') + tile('chats') };
     return { left: tile('home') + tile('chats'), right: tile('slot') + tile('apps') };
   }
+  const orderOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/phone-bar-order'); } catch (_) { return false; } };
   // The tiles in place (`morph`): a tile keeps its element when only its state changed (lit, a menu open), so a finger
   // held on it (its pointer capture) is not lost by a repaint.
   function put(box, markup, morph = false) {
@@ -208,6 +212,8 @@
       if (m.left + m.right !== painted) { painted = m.left + m.right; put(L, m.left, true); put(R, m.right, true); }
       // the app menu right-aligned with the Apps tile (the phone's sits at the screen's right edge, over the same tile)
       const r = R.lastElementChild?.getBoundingClientRect?.(); if (r?.width) layer.style.setProperty('--pb-right', Math.max(6, Math.round(innerWidth - r.right)) + 'px');
+      // (Apps left of the orb, wizard/phone-bar-order: its menu left-aligned with Home, the bar's first tile)
+      const l = orderOn() && L.firstElementChild?.getBoundingClientRect?.(); if (l?.width) layer.style.setProperty('--pb-left', Math.max(6, Math.round(l.left)) + 'px');
     }
 
     /* ---- taps and holds (the phone's: app-sections.js and app-chatsswitch.js) ---- */

@@ -18,6 +18,11 @@ const fs = require('node:fs'), path = require('node:path'), assert = require('no
 const repo = path.resolve(__dirname, '..'), prefix = '/wizard-os-home/', origin = 'https://phone-bar-2238.test';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'desktop-phone-bar-evidence');
 const SKINS = (process.env.QA_SKINS || 'nebula,grove').split(',');
+// QA_ORDER=1: the switch wizard/phone-bar-order (wizard-ux issue 2641) on: Home · Apps · orb · Messages · AI chats, the
+// Apps menu left-aligned with the bar's first tile
+const ORDER = process.env.QA_ORDER === '1';
+const SECS = ORDER ? ['home', 'apps', 'slot', 'chats'] : ['home', 'chats', 'slot', 'apps'];
+const NAMES = ORDER ? ['Home', 'Apps', 'Messages', 'AI Chats'] : ['Home', 'AI Chats', 'Messages', 'Apps'];
 const APPS = [['messenger', 'Messenger'], ['notes', 'Notes'], ['wizard-music', 'Music']].map(([id, name]) => ({ id, name, url: `/${id}/`, source: 'apps.json', kind: 'wizard' }));
 fs.mkdirSync(out, { recursive: true });
 const report = { web, cases: [] };
@@ -31,7 +36,7 @@ async function boot(browser, skin) {
     if (window !== top) return;
     for (const [k, v] of Object.entries({ 'wux.apps.v1': apps, 'wos.shell': 'desktop', 'wux.shell': 'desktop', 'wos.desktop-view.v1': 'ai-apps', 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.welcome.v1': 'done', 'wos.skin': skin,
       'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix }) })) localStorage.setItem(k, v);
-  }, { skin, mix: {}, apps: JSON.stringify(APPS) });
+  }, { skin, mix: ORDER ? { 'wizard/phone-bar-order': true } : {}, apps: JSON.stringify(APPS) });
   await context.route('**/*', async r => {
     const q = r.request(), u = new URL(q.url());
     if (u.origin !== origin) return r.abort();
@@ -59,7 +64,7 @@ async function boot(browser, skin) {
 const bar = page => page.evaluate(() => {
   const vis = n => { if (!n || !n.getClientRects().length) return null; const b = n.getBoundingClientRect(), cs = getComputedStyle(n); return cs.visibility === 'hidden' || cs.display === 'none' || !b.width ? null : b; };
   const tiles = [...document.querySelectorAll('.aad-vt .sec-tile')].filter(vis).map(t => { const b = t.getBoundingClientRect(), nm = t.querySelector('.sec-nm'), nb = nm && vis(nm) ? nm.getBoundingClientRect() : null;
-    return { sec: t.dataset.sec, on: t.classList.contains('on'), label: nm ? nm.textContent : '', labelShown: !!nb && nb.width > 4 && nb.right <= b.right + 1 && nb.left >= b.left - 1, x: Math.round(b.x + b.width / 2), w: Math.round(b.width), h: Math.round(b.height) }; });
+    return { sec: t.dataset.sec, on: t.classList.contains('on'), label: nm ? nm.textContent : '', labelShown: !!nb && nb.width > 4 && nb.right <= b.right + 1 && nb.left >= b.left - 1, x: Math.round(b.x + b.width / 2), x0: Math.round(b.left), w: Math.round(b.width), h: Math.round(b.height) }; });
   const orb = vis(document.querySelector('.aad-orb')), vt = vis(document.querySelector('.aad-vt'));
   return { pb: document.documentElement.dataset.aadPhoneBar !== undefined, tabs: document.documentElement.dataset.aadTabs || '', one: document.documentElement.dataset.aadOne || '', tiles,
     orbX: orb ? Math.round(orb.x + orb.width / 2) : null, bar: vt ? { top: Math.round(vt.top), h: Math.round(vt.height), w: Math.round(vt.width) } : null,
@@ -95,10 +100,10 @@ const opaque = c => { const m = /rgba?\(([^)]+)\)/.exec(c); if (!m) return false
         await step('800: the phone\'s five positions, labelled, no app rows', async () => {
           const b = await bar(page);
           assert.equal(b.tabs, 'bar'); assert.equal(b.pb, true);
-          assert.deepEqual(b.tiles.map(t => t.sec), ['home', 'chats', 'slot', 'apps']);
-          assert.deepEqual(b.tiles.map(t => t.label), ['Home', 'AI Chats', 'Messages', 'Apps']);
+          assert.deepEqual(b.tiles.map(t => t.sec), SECS);
+          assert.deepEqual(b.tiles.map(t => t.label), NAMES);
           assert.ok(b.tiles.every(t => t.labelShown && t.w >= 44 && t.h >= 44), 'labels on screen, 44 px targets ' + JSON.stringify(b.tiles));
-          assert.ok(b.tiles[1].x < b.orbX && b.orbX < b.tiles[2].x, 'the orb between AI chats and Messages');
+          assert.ok(b.tiles[1].x < b.orbX && b.orbX < b.tiles[2].x, 'the orb between the second tile and Messages');
           const pitch = b.tiles.map((t, i, a) => i ? t.x - a[i - 1].x : null).slice(1); assert.ok(Math.abs(pitch[0] - pitch[2]) <= 1, 'even pitch ' + pitch);
           assert.ok(Math.abs((b.tiles[1].x + b.tiles[2].x) / 2 - b.orbX) <= 2, 'mirrored around the orb');
           assert.equal(b.rows, 0, 'no app rows, Chats row or All apps'); assert.equal(lit(b), 'home');
@@ -116,12 +121,13 @@ const opaque = c => { const m = /rgba?\(([^)]+)\)/.exec(c); if (!m) return false
           const p = await panel(page), b = await bar(page);
           assert.equal(p.open, true); assert.equal(p.target, 'apps'); assert.ok(p.box && p.box.bottom <= b.bar.top + 1, 'above the bar ' + JSON.stringify(p.box) + ' ' + b.bar.top);
           assert.ok(opaque(p.bg), 'opaque panel ' + p.bg); assert.equal(lit(b), 'apps', 'the tile whose menu is open is lit');
+          if (ORDER) assert.ok(Math.abs(p.box.left - b.tiles[0].x0) <= 2, 'the Apps menu left-aligned with Home ' + JSON.stringify({ box: p.box, home: b.tiles[0] }));
           await shot('4-apps-menu'); return p;
         });
         await step('a pick opens it in the Apps slot, named on the tile', async () => {
           await page.locator('#appsPanel [data-apall]').click(); await page.locator('#appsPanel [data-apopen="notes"]').click();
           await page.waitForFunction(() => [...document.querySelectorAll('#stage > .wsp[data-aad-role="app"] iframe')].some(f => f.src.includes('/notes/'))); await nap(500);
-          const b = await bar(page), p = await panel(page); assert.equal(p.open, false); assert.equal(lit(b), 'apps'); assert.equal(b.tiles[3].label, 'Notes');
+          const b = await bar(page), p = await panel(page); assert.equal(p.open, false); assert.equal(lit(b), 'apps'); assert.equal(b.tiles.find(t => t.sec === 'apps').label, 'Notes');
           await page.frameLocator('iframe[src*="/notes/"]').locator('input').fill('unsent in notes');
           await shot('5-notes'); return b;
         });
@@ -140,7 +146,7 @@ const opaque = c => { const m = /rgba?\(([^)]+)\)/.exec(c); if (!m) return false
           let b = await bar(page); assert.equal(b.one, 'chats'); assert.equal(lit(b), 'chats');
           await tile(page, 'chats').click(); await nap(400);
           const m = await page.evaluate(() => { const p = document.querySelector('#chatsSwitch'); const r = p && !p.hidden ? p.getBoundingClientRect() : null; return { open: WizCore.chatsSwitcher.isOpen(), box: r && { bottom: Math.round(r.bottom), left: Math.round(r.left), right: Math.round(r.right) }, views: [...document.querySelectorAll('#chatsSwitch [data-csview]')].map(x => x.dataset.csview), bg: p ? getComputedStyle(p).backgroundColor : '' }; });
-          b = await bar(page); const t = b.tiles[1];
+          b = await bar(page); const t = b.tiles.find(x => x.sec === 'chats');
           assert.equal(m.open, true); assert.ok(m.views.includes('inbox') && m.views.includes('sent') && m.views.includes('archived'), JSON.stringify(m.views));
           assert.ok(m.box.bottom <= b.bar.top + 8 && m.box.left <= t.x && t.x <= m.box.right, 'over the Chats tile ' + JSON.stringify(m.box) + ' tile ' + t.x);
           assert.ok(opaque(m.bg), 'opaque menu ' + m.bg);
@@ -152,7 +158,7 @@ const opaque = c => { const m = /rgba?\(([^)]+)\)/.exec(c); if (!m) return false
           // (Music on the menu's Recent: opened once from the menu's search)
           await tile(page, 'apps').click(); await nap(500); assert.equal(lit(await bar(page)), 'apps'); // (Notes, in the Apps slot)
           await tile(page, 'apps').click(); await nap(300); await page.locator('#appsPanel [data-apq]').fill('Music'); await page.keyboard.press('Enter'); await nap(700);
-          assert.equal(lit(await bar(page)), 'apps'); assert.equal((await bar(page)).tiles[3].label, 'Music');
+          assert.equal(lit(await bar(page)), 'apps'); assert.equal((await bar(page)).tiles.find(t => t.sec === 'apps').label, 'Music');
           const t = await tile(page, 'slot').boundingBox();
           await page.mouse.move(t.x + t.width / 2, t.y + t.height / 2); await page.mouse.down(); await nap(600);
           const p = await panel(page); assert.equal(p.open, true); assert.equal(p.target, 'slot');
@@ -160,7 +166,7 @@ const opaque = c => { const m = /rgba?\(([^)]+)\)/.exec(c); if (!m) return false
           const row = await page.locator('#appsPanel [data-apopen="wizard-music"]').boundingBox();
           await page.mouse.move(row.x + 40, row.y + row.height / 2, { steps: 6 }); await page.mouse.up(); await nap(800);
           const b = await bar(page);
-          assert.equal(b.tiles[2].label, 'Music'); assert.equal(lit(b), 'slot'); assert.deepEqual(b.frames, ['/wizard-music/']);
+          assert.equal(b.tiles.find(t => t.sec === 'slot').label, 'Music'); assert.equal(lit(b), 'slot'); assert.deepEqual(b.frames, ['/wizard-music/']);
           assert.equal(await page.evaluate(() => localStorage.getItem('wos.phone.slot.v1')), 'wizard-music');
           assert.ok(writes.some(w => w.includes('/wizard/v1/ui-preferences') && w.includes('"phoneSlot":"wizard-music"')), 'the pin is synced: ' + JSON.stringify(writes));
           await shot('8-music-in-slot'); return b;
@@ -178,7 +184,7 @@ const opaque = c => { const m = /rgba?\(([^)]+)\)/.exec(c); if (!m) return false
           await page.evaluate(() => WosExperience.chooseDesktopView('classic')); await page.waitForFunction(() => document.documentElement.dataset.aiApps !== 'desktop'); await nap(800);
           assert.equal(await page.locator('.pb-layer').count(), 0, 'disposed with the view');
           await page.evaluate(() => WosExperience.chooseDesktopView('ai-apps')); await page.waitForFunction(() => document.documentElement.dataset.aiApps === 'desktop'); await nap(1200);
-          const b = await bar(page); assert.deepEqual(b.tiles.map(t => t.sec), ['home', 'chats', 'slot', 'apps']);
+          const b = await bar(page); assert.deepEqual(b.tiles.map(t => t.sec), SECS);
           assert.equal(await page.locator('.pb-layer').count(), 1, 'one layer, not two');
           await tile(page, 'apps').click(); await nap(400); assert.equal((await panel(page)).open, true); await tile(page, 'apps').click(); await nap(300);
         });
