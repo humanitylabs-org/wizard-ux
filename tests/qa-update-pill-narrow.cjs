@@ -3,8 +3,8 @@
 // synthetic origin: the "Wizard update ready" pill (#dvWeb, core/web-update.js) comes from a new ux-version.txt, the
 // WizardOS pill (#dvOsu, core/os-update-flow.js) from a stood-in App Manager status (by_host: a Mac's VM). Every write
 // is refused. Widths 360/480/640/900/1440 (+ 500, the owner's report), both pills alone and together, and #dvWeb's
-// armed (Cancel) and checking (Getting ready…) states (their markup is painted with render()'s own words: reaching them
-// for real needs a live recorder). For each: the label is either readable (at least 8 characters, ordinary end
+// armed (Cancel) and checking (Getting ready…) states, reached by tapping Update while the reload plan is held (a
+// recording; a draft being kept), with the reason line render() adds. For each: the label is either readable (at least 8 characters, ordinary end
 // ellipsis) or hidden with only the button showing (the pill's title names the message); the button is fully on
 // screen and is what elementFromPoint finds at its centre; nothing in #bar overlaps it; the bar does not scroll.
 // Both pills under 420 px have no room for two buttons: there the web pill steps aside and the WizardOS one shows.
@@ -89,8 +89,8 @@ const measure = (pg, id) => pg.evaluate(id => {
 function judge(m, what, { mayStepAside = false } = {}) {
   assert.ok(m, `${what}: the pill is on the page`);
   // Both pills in a window too narrow for even their two buttons: "Wizard update ready" waits for room (data-fit=away).
-  if (mayStepAside && m.fit === 'away') { assert.equal(m.pillH, 0, `${what}: stepped aside`); return; }
-  assert.notEqual(m.fit, 'away', `${what}: the pill shows`);
+  if (mayStepAside && m.fit.split(' ').includes('away')) { assert.equal(m.pillH, 0, `${what}: stepped aside`); return; }
+  assert.ok(!m.fit.split(' ').includes('away'), `${what}: the pill shows`);
   if (m.hidden) assert.ok(m.title.includes(m.full), `${what}: a hidden label is named by the pill or its button (title, aria-label) ${JSON.stringify(m)}`);
   else assert.ok(m.shown >= Math.min(8, m.full.length), `${what}: the label shows at least 8 characters, or is hidden ${JSON.stringify(m)}`);
   assert.ok(m.buttonIn, `${what}: ${m.button} is fully on screen ${JSON.stringify(m)}`);
@@ -98,17 +98,34 @@ function judge(m, what, { mayStepAside = false } = {}) {
   assert.deepEqual(m.overlaps, [], `${what}: nothing in the bar overlaps ${m.button}`);
   assert.deepEqual(m.offscreen, [], `${what}: nothing in the bar is pushed off screen`);
   assert.ok(m.barScroll <= 0, `${what}: the bar does not scroll sideways ${JSON.stringify(m)}`);
-  assert.equal(m.pillH, 26, `${what}: one line, 26 px tall`);
+  if (m.hidden) assert.equal(m.pillH, 26, `${what}: only its button: one line, 26 px tall`);
 }
 
-// #dvWeb's armed and checking states, painted with render()'s own markup (only the button changes).
-const paint = (pg, kind) => pg.evaluate(kind => {
-  const el = document.getElementById('dvWeb'), top = el.querySelector('.dv-wtop');
-  top.querySelector('.dv-um').textContent = kind === 'armed' ? 'Updates after your recording' : 'Wizard update ready';
-  top.querySelectorAll('.dv-wt').forEach(b => kind === 'armed' && b.remove());
-  top.querySelector('[data-web="go"]').outerHTML = kind === 'armed' ? '<button data-web="go" class="armed" aria-pressed="true" title="Tap to cancel the wait">Cancel</button>'
-    : '<button data-web="go" disabled aria-busy="true">Getting ready…</button>';
-}, kind);
+// #dvWeb's armed and checking states, reached the real way: the reload plan says a recording holds it (tap Update ->
+// armed, "Cancel"), or an app holds a draft it can keep (tap Update -> "Getting ready…" while the draft is kept).
+const paint = async (pg, kind) => {
+  await pg.evaluate(kind => {
+    const S = window.WizAppServices, u = S.update;
+    const plan = kind === 'armed'
+      ? { ok: false, keeps: null, recording: true, capture: { waitForEnd: true, appId: 'recorder' }, blocking: [{ kind: 'capture', source: 'capture', appId: 'recorder', reason: 'recording' }] }
+      : { ok: false, keeps: null, recording: false, blocking: [{ kind: 'work', source: 'frame', appId: 'notes', reason: 'Draft', keepable: true }] };
+    const update = Object.assign(Object.create(Object.getPrototypeOf(u)), u, { reloadPlan: () => plan, busy: () => true, keepDrafts: () => new Promise(() => {}) });
+    Object.defineProperty(window, 'WizAppServices', { configurable: true, value: Object.assign(Object.create(Object.getPrototypeOf(S)), S, { update }) });
+  }, kind);
+  if (await pg.evaluate(() => window.WizWebUpdate.armed)) await pg.locator('#dvWeb [data-web="go"]').click();   // Cancel first
+  await pg.locator('#dvWeb [data-web="go"]').click();
+  // The arming toast says it for 2 s; let it go so it is not what the checks find over the button.
+  if (kind === 'armed') { await pg.waitForFunction(() => window.WizWebUpdate.armed, null, { timeout: 3000 }); await pg.waitForTimeout(2300); }
+  else await pg.waitForFunction(() => /Getting ready/.test(document.querySelector('#dvWeb [data-web="go"]')?.textContent || ''), null, { timeout: 1500 });
+};
+// The reason under a waiting pill: readable (one card, inside the window) and never on top of a bar button.
+const reason = pg => pg.evaluate(() => {
+  const d = document.querySelector('#dvWeb .wos-reload-detail'); if (!d) return null;
+  const r = d.getBoundingClientRect(), vw = document.documentElement.clientWidth, bar = document.getElementById('bar').getBoundingClientRect();
+  const p = d.querySelector('.wos-reload-reason');
+  return { left: Math.round(r.left), right: Math.round(r.right), top: Math.round(r.top), width: Math.round(r.width), inWindow: r.left >= -0.5 && r.right <= vw + 0.5,
+    belowBar: r.top >= bar.bottom - 0.5 || r.bottom <= bar.bottom + 0.5 && r.width >= 0, lines: Math.round(p.getBoundingClientRect().height / parseFloat(getComputedStyle(p).lineHeight || 16)), text: p.textContent };
+});
 
 (async () => {
   const browser = await chromium.launch({ headless: true }); const results = [];
@@ -125,15 +142,22 @@ const paint = (pg, kind) => pg.evaluate(kind => {
         const ids = mode === 'web' ? ['dvWeb'] : mode === 'os' ? ['dvOsu'] : ['dvWeb', 'dvOsu'];
         const states = mode === 'web' ? ['ready', 'armed', 'checking'] : ['ready'];
         for (const s of states) {
-          if (s !== 'ready') { await paint(pg, s); await pg.waitForTimeout(150); }
+          if (s !== 'ready') { await paint(pg, s); await pg.waitForTimeout(100); }
           for (const id of ids) {
             const m = await measure(pg, id), what = `${skin} ${w}px ${mode} #${id} ${s}`;
+            if (s !== 'ready') m.reason = await reason(pg);
             results.push({ what, ...m });
-            if (!REPORT) try { judge(m, what, { mayStepAside: mode === 'both' && id === 'dvWeb' && w < 420 }); } catch (e) { failed++; console.error('FAIL', e.message); }
+            if (!REPORT) try {
+              judge(m, what, { mayStepAside: mode === 'both' && id === 'dvWeb' && w < 420 });
+              if (s !== 'ready') {
+                assert.ok(m.reason && m.reason.inWindow, `${what}: the reason why it waits is inside the window ${JSON.stringify(m.reason)}`);
+                assert.ok(m.reason.lines <= 2, `${what}: the reason reads on one or two lines ${JSON.stringify(m.reason)}`);
+              }
+            } catch (e) { failed++; console.error('FAIL', e.message); }
           }
           if (out && (w === 500 || w === 1440 || w === 360)) {
             const b = await pg.locator('#bar').boundingBox();
-            await pg.screenshot({ path: path.join(out, `${skin}-${w}-${mode}-${s}.png`), clip: { x: 0, y: 0, width: w, height: Math.ceil(b.height + 4) } });
+            await pg.screenshot({ path: path.join(out, `${skin}-${w}-${mode}-${s}.png`), clip: { x: 0, y: 0, width: w, height: s === 'ready' ? Math.ceil(b.height + 4) : 96 } });
           }
         }
         if (!REPORT) try { assert.deepEqual(errors, [], `${skin} ${w} ${mode}: page errors`); } catch (e) { failed++; console.error('FAIL', e.message); }

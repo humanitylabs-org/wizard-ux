@@ -2,7 +2,7 @@
  * the WizardOS pill (#dvOsu, core/os-update-flow.js).
  * Width: the room the bar really has free (its width less everything else in it), not a share of the window; two
  * pills split it, the smaller keeping what it needs. Words: when that room leaves a pill's label under MIN px it
- * would read "W..", so the pill is marked data-fit="tight" (core/update-banner.css) and shows only its main button,
+ * would read "W..", so the pill is marked data-fit~="tight" (core/update-banner.css) and shows only its main button,
  * whose title and aria-label name the whole message. Re-measured whenever the window, the bar or a pill changes; a
  * pill docked in the notification stack (core/notify.js) is not in the bar and is left alone. */
 (() => {
@@ -58,14 +58,19 @@
   // One word for a button: "Update now" -> "Update"; a wait ("Getting ready…") -> "Wait…".
   const short = t => /…$/.test(t) && /\s/.test(t) ? 'Wait…' : t.split(/\s+/)[0];
   const cut = el => { const um = el.querySelector('.dv-um'); return !!um && shown(um) && um.scrollWidth > um.clientWidth + 0.5 && um.clientWidth < MIN && !!mainButton(el); };
+  // data-fit holds the steps taken: tight (button only), short (one-word button), away (stepped aside), card (the
+  // reason why Update waits drawn under the bar).
+  const mark = (el, ...steps) => { el.dataset.fit = [...new Set([...(el.dataset.fit || '').split(' ').filter(Boolean), ...steps])].join(' '); };
   function reset(el) { delete el.dataset.fit; el.style.removeProperty('--dv-room'); el.querySelectorAll('[data-short]').forEach(b => delete b.dataset.short); }
   function fit() {
     const bar = document.getElementById('bar'), right = bar?.querySelector('.bar-r'), list = pills();
     // A pill that left the bar (docked in the notification stack) keeps nothing of its fit.
     for (const el of document.querySelectorAll('.dv-update[data-fit], .dv-update[style*="--dv-room"]')) if (!list.includes(el)) { reset(el); name(el, false); }
     if (!right || !list.length) return;
-    // Each pill at its natural width, words shown.
-    for (const el of list) reset(el);
+    // Each pill at its natural width, words shown. Where the bar clips what grows out of it (a narrow window scrolls it
+    // sideways), the reason why Update waits is drawn as a card under the bar from the start.
+    const clips = getComputedStyle(bar).overflowY !== 'visible';
+    for (const el of list) { reset(el); if (clips) mark(el, 'card'); }
     const need = list.map(el => { const um = el.querySelector('.dv-um'); return outer(el) - px(getComputedStyle(el).marginLeft) - px(getComputedStyle(el).marginRight) + (um ? Math.max(0, um.scrollWidth - um.clientWidth) : 0); });
     const total = room(bar, right, list), tight = new Set();
     // Cap the pills to their shares; one whose words would be cut short shows its button only, and frees its room.
@@ -76,15 +81,15 @@
       open.forEach((i, k) => { if (need[i] > cap[k]) list[i].style.setProperty('--dv-room', Math.floor(cap[k]) + 'px'); else list[i].style.removeProperty('--dv-room'); });
       const more = open.filter(i => cut(list[i]));
       if (!more.length) break;
-      for (const i of more) { tight.add(i); list[i].dataset.fit = 'tight'; list[i].style.removeProperty('--dv-room'); }
+      for (const i of more) { tight.add(i); mark(list[i], 'tight', 'card'); list[i].style.removeProperty('--dv-room'); }
     }
     // Still too wide with only their buttons (a window a few hundred px wide): the buttons say it in one word.
     const width = () => list.reduce((n, el) => n + el.getBoundingClientRect().width, 0);
-    if (tight.size && width() > total + 0.5) for (const i of tight) { const go = mainButton(list[i]); go.dataset.short = short(go.textContent.trim()); list[i].dataset.fit = 'tight short'; }
+    if (tight.size && width() > total + 0.5) for (const i of tight) { const go = mainButton(list[i]); go.dataset.short = short(go.textContent.trim()); mark(list[i], 'short'); }
     // Both pills in a window that narrow: the WizardOS one stays; "Wizard update ready" waits (the desktop loads a new
     // interface by itself once nobody is using it, and the pill comes back as soon as there is room).
     const web = list.find(el => el.id === 'dvWeb');
-    if (list.length > 1 && web && width() > total + 0.5) web.dataset.fit = 'away';
+    if (list.length > 1 && web && width() > total + 0.5) mark(web, 'away');
     list.forEach((el, i) => name(el, tight.has(i)));
   }
   let queued = false, sized = null;

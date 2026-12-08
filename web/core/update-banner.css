@@ -36,14 +36,22 @@
   height: 26px; min-width: 0; flex-shrink: 1; max-width: min(520px, var(--dv-room, 520px)); padding: 0 3px 0 10px; border-radius: 8px; font-size: .75rem;
   background: var(--wz-panel, var(--wz-base, var(--bg))); border: 1px solid var(--wz-border, var(--line-2)); box-shadow: none; }
 #dvWeb[data-shell="desktop"] .dv-wtop { gap: 6px; min-width: 0; flex: 1; }
-/* Narrow windows (wizard-ux#2614): the pill takes the room the bar has free (desktop.css lets .bar-r shrink), never a
- * share of the viewport. When its words would show under ~80 px, core/update-pill-fit.js marks it data-fit="tight": only
+/* Narrow windows (wizard-ux#2614): the pill takes the room the bar has free (--dv-room, set by
+ * core/update-pill-fit.js), never a share of the viewport. When its words would show under ~80 px, core/update-pill-fit.js marks it data-fit="tight": only
  * the main button shows, which names the whole message (title, aria-label). Never a label cut to "W..". */
 #bar .dv-update[data-fit~="tight"] :is(.dv-um, .dv-ui, button.later) { display: none; }
 #bar .dv-update[data-fit~="tight"] { padding-left: 3px; flex-shrink: 0; }
 /* A window too narrow even for that: the button in one word (data-short, e.g. "Update now" -> "Update"). */
 #bar .dv-update[data-fit~="short"] { padding: 0 2px; margin-right: 0; }
-#bar .dv-update[data-fit="away"] { display: none; }
+#bar .dv-update[data-fit~="away"] { display: none; }
+/* Tight, or a narrow window whose bar clips what grows out of it, while Update waits (armed Cancel, Getting ready…):
+ * the pill stays one line and the reason why drops under the bar as a card, inside the window (data-fit~="card"). */
+#bar #dvWeb[data-fit~="card"]:has(.wos-reload-detail) { height: 26px; min-height: 26px; flex-direction: row; align-items: center; padding: 0 3px 0 10px; border-radius: 8px; }
+#bar #dvWeb[data-fit~="card"][data-fit~="tight"]:has(.wos-reload-detail) { padding-left: 3px; }
+#bar:has(#dvWeb[data-fit~="card"] .wos-reload-detail) .bar-r { align-self: center; align-items: center; padding-top: 0; }
+#bar #dvWeb[data-fit~="card"] .wos-reload-detail { position: fixed; top: calc(var(--bar-h, 34px) + 6px); right: 12px; width: min(340px, calc(100vw - 24px)); padding: 8px 12px;
+  border: 1px solid var(--wz-border, var(--line-2)); border-radius: 12px; background: linear-gradient(var(--wz-panel, transparent), var(--wz-panel, transparent)), var(--bg); box-shadow: var(--wz-shadow, none); }
+#bar #dvWeb[data-fit~="card"] .wos-reload-reason { margin: 0; }
 #bar .dv-update[data-fit~="short"] button[data-short] { font-size: 0; padding: 0 6px; }
 #bar .dv-update[data-fit~="short"] button[data-short]::after { content: attr(data-short); font-size: .71875rem; }
 #dvWeb[data-shell="desktop"] .dv-ui { font-size: 12px; }
