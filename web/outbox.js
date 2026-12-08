@@ -12,6 +12,7 @@
   // Wizard refusing a take's transcription with the same named error this many tries in a row is a refusal, not a
   // blip (wizard-ux issue 2435: 502 transcript_seam_unresolved re-uploaded 6 MB every minute or two for 35+ minutes).
   const STT_REFUSED_TRIES = 3;
+  const VOICE_WAIT_LABEL = 'Waiting for voice · sends when it’s ready'; // issue 2592: the box's voice is down, not the connection
   const LATE_MESSAGE_MS = 6 * 60 * 60 * 1000;
   const COUNT_CAP = /^Too many attachments including the recording\b/;
   const countReadmits = new Set(); // re-admitted on this load; persisted before the first pump so it happens once
@@ -401,6 +402,24 @@
     it.sttRefusals = it.sttRefusal === key ? (it.sttRefusals || 0) + 1 : 1; it.sttRefusal = key;
     return it.sttRefusals >= STT_REFUSED_TRIES;
   }
+  /* Voice is down on the box while Wizard itself answers (wizard-ux issue 2592: the Transcriber crash-looped,
+   * /wizard/voice/status said ready:false, /wizard/health said ok). A voice note then waits for voice, not for the
+   * connection: it never counts as a refusal (#2435), is not uploaded again until a status read says voice is back,
+   * and goes by itself once it is. A status read that fails proves nothing and keeps the connection path. */
+  let voiceHooked = false;
+  async function voiceDown() {
+    const vs = window.WizCore?.voiceStatus; if (!vs?.load) return false;
+    if (!voiceHooked && vs.onChange) {
+      voiceHooked = true;
+      vs.onChange(st => {
+        if (!st?.ready) return;
+        let n = 0; for (const it of items.values()) if (it.waitingFor === 'voice' && eligible(it, ['waiting'])) { it.nextAt = 0; n++; }
+        if (n) pump();
+      });
+    }
+    let st = null; try { st = await bounded(() => vs.load(), 5000); } catch (_) {}
+    return !!st && st.ready === false && !st.err;
+  }
   async function uploadAudio(it) {
     const ext = /wav/.test(it.audioType) ? 'wav' : /mp4|m4a/.test(it.audioType) ? 'm4a' : /ogg/.test(it.audioType) ? 'ogg' : /aac/.test(it.audioType) ? 'aac' : 'webm';
     const name = `wizard-voice-${new Date(it.createdAt).toISOString().replace(/[:.]/g, '-')}${it.nativeVia ? `-${it.nativeVia}-${it.nativeMs || 0}ms` : ''}.${ext}`;
@@ -582,8 +601,9 @@
     await keepAudio(it); // protect the original bytes before any STT, even on a healthy device
     halt(it);
     if (!it.text && it.audio) {
+      if (it.waitingFor === 'voice' && await voiceDown()) throw Object.assign(new HttpError(503, 'Voice isn’t ready'), { stt: true, voiceDown: true });
       const text = String(await transcribe(it) || '').trim(), typed = String(it.typed || '').trim();
-      delete it.sttRefusal; delete it.sttRefusals;
+      delete it.sttRefusal; delete it.sttRefusals; delete it.waitingFor;
       halt(it);
       if (!text && !typed) { it.state = 'empty'; it.error = 'No speech in that recording · original recording kept'; await put(it); return; }
       it.text = [typed, text].filter(Boolean).join('\n\n').slice(0, 64000); await put(it);
@@ -794,11 +814,15 @@
       // the item is held (not deleted) and the thread follows Wizard's own list.
       if (it.cancelRequested) { await finishCancel(it); return; } // one explicit Retry authorizes one attempt
       it.attempts = (it.attempts || 0) + 1; it.error = reason(e); it.errorStatus = e.status || 0; it.lastAttemptAt = now();
+      const voiceWait = !!e.stt && !transcriptionTimedOut(it, e) && (e.voiceDown || await voiceDown());
+      if (voiceWait) it.waitingFor = 'voice'; else delete it.waitingFor;
       // A finite STT deadline keeps the recording but releases the thread; automatic replay of the same body can
       // otherwise spend almost all its time in Sending. Other transport failures still retry from durable custody.
       if (transcriptionTimedOut(it, e)) { it.state = 'failed'; it.nextAt = 0; it.error = 'Transcription timed out · original recording kept. Retry when ready.'; }
       // The device lost this recording's bytes: no network retry can fix that, so stop and say so plainly.
       else if (e.localAudio) { it.state = 'failed'; it.nextAt = 0; it.audioUnreadable = true; }
+      // The box's voice is down (issue 2592): wait for voice, with the same backoff, and say so.
+      else if (voiceWait) { it.state = 'waiting'; it.error = VOICE_WAIT_LABEL; it.nextAt = now() + BACKOFF[Math.min(it.attempts - 1, BACKOFF.length - 1)]; }
       // Wizard keeps refusing this take's words the same way: stop uploading it and say why; Retry is one more try.
       else if (sttRefused(it, e)) {
         Object.assign(it, { state: 'failed', nextAt: 0, sttRefused: true, error: `Couldn’t get its words (${String(e.message).slice(0, 80)}, ${it.sttRefusals} tries) · recording kept. Retry when ready.` });
@@ -1197,6 +1221,8 @@
       if (it.intent === 'command' && it.deliveryRequested !== true) return 'Command kept · not queued';
       return 'Not retried from this device';
     },
+    // A waiting voice note whose transcription the box's voice can't take yet (issue 2592): its line, or ''.
+    voiceWait(it) { const x = typeof it === 'string' ? items.get(it) : it; return x?.state === 'waiting' && x.waitingFor === 'voice' ? VOICE_WAIT_LABEL : ''; },
     nextTry(it) { const t = it?.state === 'waiting' && (it.nextAt || 0) - now(); if (!(t > 0)) return ''; const s = Math.max(1, Math.round(t / 1000)); return s < 60 ? `next try in ${s} s` : `next try in ${Math.round(s / 60)} min`; },
     retryFeedback(n) { return n ? `Queued ${n === true || n === 1 ? 'retry' : n + ' retries'} · originals kept until confirmed` : 'Nothing eligible to retry · originals kept'; },
     unsent() { return [...items.values()].filter(it => !['dictation', 'capture'].includes(it.kind) && it.state !== 'sent').sort((a, b) => a.createdAt - b.createdAt); },

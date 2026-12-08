@@ -2,9 +2,10 @@
  * from the AXM weekly call, 30 Nov 2026, Robert agreed). Every app on the phone gets its own chats:
  *  - a plain tap on the orb in front of an app records a new chat for that app (the phone shell tags it here);
  *  - a long press opens a small row of targets above the orb (AI chats, other agents): slide onto one, let go, talk;
- *  - the app's chats, newest first, open in a panel over the app from a chats button in the app header's rightmost slot
- *    (the slot wizard-os#1205 keeps for it) or a swipe in from the right edge; swipe back, X or Back closes it. A row
- *    opens the real thread over the app (Chats' hosted thread), New chat a typed one; Back from either is this list again;
+ *  - the app's chats, newest first, open as the AI chats list itself over the app (wizard-ux issue 2584), from a chats
+ *    button in the app header's rightmost slot (the slot wizard-os#1205 keeps for it) or a swipe in from the right
+ *    edge; the button, X or Back closes it. A row opens the real thread over the app, New chat a typed one; Back from
+ *    either is this list again;
  *  - a chat of the app with an unread reply lights a badge on that button; a tap on it opens the newest such reply;
  *  - the first app opened shows a one-line tip for the swipe, once;
  *  - an app opened from its own home-screen icon gets the orb bottom right (core/single-app-session.js).
@@ -21,7 +22,7 @@
   const get = k => { try { return localStorage.getItem(k); } catch (_) { return null; } };
   const set = (k, v) => { try { localStorage.setItem(k, v); } catch (_) {} };
   const read = () => { try { const v = JSON.parse(get(KEY) || '{}'); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; } catch (_) { return {}; } };
-  let host = null, panel = null, route = null, tipEl = null, paintT = 0;
+  let host = null, route = null, tipEl = null, paintT = 0;
 
   /* ---- which chat belongs to which app ---- */
   function tag(sid, app) {
@@ -76,7 +77,6 @@
     paintT = 0;
     const wins = (() => { try { return host?.wins?.() || []; } catch (_) { return []; } })();
     for (const w of wins) try { paintWin(w); } catch (e) { console.error(e); }
-    if (panel) renderPanel();
     maybeTip(wins);
   }
   function schedule() { if (!paintT) paintT = requestAnimationFrame(paint); }
@@ -98,91 +98,23 @@
     edge.addEventListener('pointerup', end); edge.addEventListener('pointercancel', end);
   }
 
-  /* ---- the panel over the app ---- */
-  const ago = t => { if (!t) return ''; const s = Math.max(0, (Date.now() - t) / 1000); return s < 60 ? 'now' : s < 3600 ? Math.round(s / 60) + 'm' : s < 86400 ? Math.round(s / 3600) + 'h' : Math.round(s / 86400) + 'd'; };
+  /* ---- opening the app's chats: AI chats' own list, filtered to this app (wizard-ux issue 2584) ---- */
   function winOf(wid) { try { return (host?.wins?.() || []).find(w => w.wid === wid) || null; } catch (_) { return null; } }
-  // App chats list (wizard-ux issue 2584, switch wizard/app-chats-list, off by default): the app's chats are the AI chats
-  // list itself over the app, filtered to this app (core/chats.js openHosted appList): the same rows, header, New chat
-  // and skins; a row opens its thread there and Back returns to the list. Off: the panel below, as before.
-  const listOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/app-chats-list'); } catch (_) { return false; } };
+  // The app's chats are the AI chats list itself over the app, filtered to this app (core/chats.js openHosted
+  // appList): the same rows, header, New chat and skins; a row opens its thread there and Back returns to the list.
   const listShown = wid => { try { return !!host?.listOpen?.(wid); } catch (_) { return false; } };
   function open(wid, opts = {}) {
-    if (!host) return false;
+    if (!host || typeof host.openList !== 'function') return false;
     const w = winOf(wid); if (!w?.app || !w.el) return false;
-    if (listOn() && typeof host.openList === 'function') {
-      close(true); seenTip();
-      let ok = false; try { ok = !!host.openList(wid, w.app, opts.sid || null); } catch (e) { console.error(e); }
-      if (ok) return true;
-    }
-    if (opts.sid) { close(true); return !!host.openThread?.(wid, opts.sid); }
-    if (panel?.wid === wid) return true;
-    close(true);
-    const el = document.createElement('section'); el.className = 'wapp-chats-panel'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', `${w.name} chats`);
-    el.innerHTML = `<header class="wapp-chats-head"><span class="wapp-chats-title"></span><button type="button" class="wapp-chats-new" data-appchats="new">${svg('M12 5v14M5 12h14')}<span>New chat</span></button><button type="button" class="wapp-chats-x" data-appchats="close" aria-label="Close">${svg('M7 7l10 10M17 7 7 17')}</button></header><div class="wapp-chats-list" role="list"></div>`;
-    el.querySelector('.wapp-chats-title').textContent = `${w.name} chats`;
-    w.el.append(el);
-    panel = { wid, app: w.app, name: w.name, el };
-    bindPanel(panel);
-    renderPanel();
-    // Back out of a chat opened from this list (wizard-ux issue 2583): the list is just there again, no slide in.
-    if (opts.back) el.classList.add('open'); else requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('open')));
     seenTip();
-    return true;
+    try { return !!host.openList(wid, w.app, opts.sid || null); } catch (e) { console.error(e); return false; }
   }
-  function close(now) {
-    const p = panel; if (!p) return false; panel = null;
-    if (now) p.el.remove(); else { p.el.classList.remove('open'); setTimeout(() => p.el.remove(), 260); }
-    return true;
-  }
-  function renderPanel() {
-    const p = panel; if (!p) return;
-    const list = p.el.querySelector('.wapp-chats-list'), rows = sessions(p.app), un = new Set(unread(p.app).map(s => s.id));
-    const key = JSON.stringify(rows.map(s => [s.id, s.title, s.preview, atOf(s), un.has(s.id)]));
-    if (list.dataset.key === key) return; list.dataset.key = key;
-    list.replaceChildren();
-    if (!rows.length) {
-      const empty = document.createElement('p'); empty.className = 'wapp-chats-empty';
-      empty.textContent = `Tap the orb to ask about ${p.name}. Your chats with it show up here, newest first.`;
-      list.append(empty); return;
-    }
-    for (const s of rows) {
-      const b = document.createElement('button'); b.type = 'button'; b.className = 'wapp-chats-row' + (un.has(s.id) ? ' new' : ''); b.dataset.appchatsSid = s.id; b.setAttribute('role', 'listitem');
-      const t = document.createElement('span'); t.className = 'wapp-chats-row-t'; t.textContent = String(s.title || s.preview || 'New chat').slice(0, 120);
-      const pv = document.createElement('span'); pv.className = 'wapp-chats-row-p'; pv.textContent = String(s.preview || '').replace(/\s+/g, ' ').slice(0, 160);
-      const tm = document.createElement('time'); tm.textContent = ago(atOf(s) || read()[s.id]?.at);
-      b.append(t, tm, pv); if (un.has(s.id)) { const d = document.createElement('i'); d.className = 'wapp-chats-dot'; d.setAttribute('aria-label', 'New reply'); b.append(d); }
-      list.append(b);
-    }
-  }
-  function bindPanel(p) {
-    p.el.addEventListener('click', e => {
-      const act = e.target.closest('[data-appchats]')?.dataset.appchats;
-      if (act === 'close') return close();
-      // A chat opened from this list comes back to it: Back (or the chat's back arrow) unwinds one layer, chat → this
-      // list → the app, never straight to the app (wizard-ux issue 2583).
-      const wid = p.wid, onBack = () => { open(wid, { back: true }); };
-      if (act === 'new') { close(true); host?.newChat?.(wid, { onBack }); return; }
-      const sid = e.target.closest('[data-appchats-sid]')?.dataset.appchatsSid;
-      if (sid) { close(true); host?.openThread?.(wid, sid, { onBack }); }
-    });
-    // Swipe back (left to right) closes it, as it came in.
-    let g = null;
-    p.el.addEventListener('pointerdown', e => { if (e.isPrimary !== false) g = { id: e.pointerId, x: e.clientX, y: e.clientY }; });
-    p.el.addEventListener('pointermove', e => {
-      if (!g || e.pointerId !== g.id) return;
-      const dx = e.clientX - g.x, dy = e.clientY - g.y;
-      if (Math.abs(dy) > 30 && Math.abs(dy) > Math.abs(dx)) { g = null; return; }
-      if (dx > 60 && dx > Math.abs(dy) * 1.3) { g = null; close(); }
-    });
-    const end = e => { if (g && e.pointerId === g.id) g = null; };
-    p.el.addEventListener('pointerup', end); p.el.addEventListener('pointercancel', end);
-  }
-  // The header button: the newest unread reply straight away, else the panel.
+  // The header button: the newest unread reply straight away, else toggles the list.
   function tapButton(wid) {
     const w = winOf(wid); if (!w?.app) return false;
-    if (listOn() && listShown(wid)) { try { return !!host.closeList?.(wid); } catch (_) { return false; } }
+    if (listShown(wid)) { try { return !!host.closeList?.(wid); } catch (_) { return false; } }
     const un = unread(w.app); if (un.length) return open(wid, { sid: un[0].id });
-    return panel?.wid === wid ? close() : open(wid);
+    return open(wid);
   }
 
   /* ---- the one-time tip ---- */
@@ -296,12 +228,11 @@
   /* ---- attach a host; keep painted ---- */
   function attach(h) {
     host = h;
-    try { h.watchBack?.(() => !!panel, () => { close(); return 'app-chats'; }, 'app-chats'); } catch (_) {}
     schedule();
     return api;
   }
   window.addEventListener('wos:app-chats', schedule);
-  // A new chat started in an app's window (a typed one from the panel's New chat, or a hosted thread over the app) is
+  // A new chat started in an app's window (a typed one from New chat, or a hosted thread over the app) is
   // that app's chat; its sessionId is known when the outbox saves it.
   let hooked = false;
   function hook() {
@@ -309,7 +240,7 @@
     if (window.WizLive?.onChange && !window.WizLive.__appChats) { window.WizLive.__appChats = true; window.WizLive.onChange(schedule); }
   }
   hook(); if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', hook, { once: true }); setTimeout(hook, 0); setTimeout(hook, 2000);
-  const api = Object.freeze({ tag, appOf, sessions, unread, attach, refresh: schedule, open, close: () => close(), isOpen: () => !!panel, openWid: () => panel?.wid || '', tapButton,
+  const api = Object.freeze({ tag, appOf, sessions, unread, attach, refresh: schedule, open, tapButton,
     holdHere, routeOpen, routeMove, routeRelease, routeClose, routeTargets, orbTap, orbState, orbPause, orbCancel, orbElapsed });
   window.WosAppChats = api;
   try { window.dispatchEvent(new Event('wos:app-chats-ready')); } catch (_) {}

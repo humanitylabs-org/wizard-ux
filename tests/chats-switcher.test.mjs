@@ -332,7 +332,7 @@ test('2564: a quick tap whose finger-up comes in after the hold timer (a busy ph
   assert.deepEqual(hold.calls.go, ['archived'], 'hold, slide, let go: picks');
 });
 
-// App chats list (wizard-ux issue 2584, switch wizard/app-chats-list): the title menu of an app's chats list over its
+// App chats list (wizard-ux issue 2584): the title menu of an app's chats list over its
 // app (a hosted window with an app filter) switches that list's own view there, never the main Chats window's, and
 // never jumps to the Chats section. The main list's title keeps today's path.
 test('an app\'s chats list: its title menu switches its own view over the app, not main Chats', () => {

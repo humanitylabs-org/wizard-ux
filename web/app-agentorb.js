@@ -142,10 +142,9 @@ window.WizCore.appParts.agentorb = function ({ $, agentInfo, APP, appAt, APPS, a
     front: () => { const fr = frontAppFrame(), id = fr && appVars.desks[appVars.idx]?.focus; return id ? appWinFacts(id) : null; },
     openThread: (wid, sid, opts) => hostedOver(wid, sid, opts),
     newChat: (wid, opts) => hostedOver(wid, '__new__', opts),
-    watchBack: (isOpen, close, name) => phoneBack?.watch?.(isOpen, close, name),
     agents: () => { const AG = window.WosAgents; return (AG?.visible?.() || AG?.list || []).filter(a => a && AG.isOther?.(a.id)).map(a => ({ id: a.id, label: a.label || a.id })); },
     appOfWin: wid => appWin(wid)?.appId || '',
-    // App chats list (wizard-ux issue 2584, switch wizard/app-chats-list): the AI chats list over the app, only its chats.
+    // App chats list (wizard-ux issue 2584): the AI chats list over the app, only its chats.
     openList: (wid, app, sid) => { const fr = track.querySelector(`.win[data-win="${wid}"] iframe.appframe`); return !!fr && CHATS.openHosted(wid, fr, sid, { appList: app }) === true; },
     listOpen: wid => CHATS.isHosted(wid) && !!CHATS.ch(wid).appList,
     closeList: wid => CHATS.closeHosted(wid),
