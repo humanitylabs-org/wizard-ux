@@ -10,11 +10,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { El, deskWorld, layout } from './fixtures/ai-apps-world.mjs';
+import { El, FakePointerEvent, deskWorld, layout } from './fixtures/ai-apps-world.mjs';
 import { cascade, parseCss } from './fixtures/mini-css.mjs';
 
 const css = f => parseCss(readFileSync(new URL('../web/' + f, import.meta.url), 'utf8'));
-const SHEETS = [css('layouts/ai-apps/desktop.css'), css('tweaks/wizard/two-sidebars/tweak.css')];
+const SHEETS = [css('layouts/ai-apps/desktop.css'), css('tweaks/wizard/two-sidebars/tweak.css'), css('tweaks/wizard/apps-strip-full/tweak.css')];
 const WIDE = 'var(--aad-tabs-px, 200px)';
 
 // The real AI apps desktop view at 1440 px; `tweaks` is the root's data-tweaks.
@@ -32,14 +32,15 @@ async function desk(tweaks = '') {
 
 // What a person sees of the column in `states`: is it slid out, and how opaque is each of its words (the value with
 // --aad-vt-out as the column sets it: mini-css has no inheritance or var(), so this does those two steps).
-function look(w, states = []) {
+function look(w, states = [], extra = () => ({})) {
   const vt = w.q('.aad-vt'), c = cascade(vt, SHEETS, { states });
   const out = c['--aad-vt-out']?.value ?? '0';
   const seen = n => {
     const v = (cascade(n, SHEETS, { states }).opacity?.value ?? '1').replace(/var\(--aad-vt-out, 0\)/g, out);
-    const m = /^calc\(([\d.]+) \* ([\d.]+)\)$/.exec(v); return m ? Number(m[1]) * Number(m[2]) : Number(v);
+    const m = /^calc\(([\d.]+) \* ([\d.]+)\)$/.exec(v), d = /^calc\(([\d.]+) - ([\d.]+)\)$/.exec(v);
+    return m ? Number(m[1]) * Number(m[2]) : d ? Number(d[1]) - Number(d[2]) : Number(v);
   };
-  const words = { name: w.q('.aad-vt .aad-vtl .aad-vtn'), heading: w.q('.aad-vt .aad-vtt'), foot: w.q('.aad-vt .aad-vtf') };
+  const words = { name: w.q('.aad-vt .aad-vtl .aad-vtn'), heading: w.q('.aad-vt .aad-vtt'), foot: w.q('.aad-vt .aad-vtf'), ...extra(w) };
   for (const [k, n] of Object.entries(words)) assert.ok(n, 'the column draws its ' + k);
   return { wide: c.width?.value === WIDE, ...Object.fromEntries(Object.entries(words).map(([k, n]) => [k, seen(n)])) };
 }
@@ -65,4 +66,24 @@ test('Safari: no rule that hides the column\'s words depends on its hover next t
   const bad = SHEETS.flatMap(s => s.filter(r => 'opacity' in r.decls || 'width' in r.decls || 'max-width' in r.decls)
     .flatMap(r => r.selectors).map(sel => sel.replace(/,\s+/g, ',')).filter(sel => /\.aad-vt\b[^ ]*:hover[^ ]*\s+\S/.test(sel) && /:has\(/.test(sel)));
   assert.deepEqual(bad, []);
+});
+
+// Full collapsed Apps sidebar (wizard-ux issue 2620, switch wizard/apps-strip-full): collapsed, the strip keeps the
+// other open apps, the dividers, + and Tidy as a mini clock; slid out, the column's own words and no mini clock. Its
+// rules read --aad-vt-out too (the Safari test above covers its sheet). Browser proof: tests/qa-apps-strip-full.cjs.
+test('wizard/apps-strip-full: collapsed, the foot (+ and the mini clock) and the dividers show, no words; slid out, as before', async () => {
+  const w = await desk('wizard/apps-strip-full');
+  assert.deepEqual([w.html.dataset.aadDockEdge, w.html.dataset.aadTabs], ['start', 'open']);
+  const parts = x => ({ divider: x.q('.aad-vt .aad-vtsep'), mini: x.q('.aad-vt .aad-tidy-m'), tidyWord: x.q('.aad-vt .aad-tidy-w') });
+  assert.deepEqual(look(w, [], parts), { wide: false, name: 0, heading: 0, foot: 1, divider: 1, mini: 1, tidyWord: 0 }, 'collapsed');
+  const all = { wide: true, name: 1, heading: 1, foot: 1, divider: 1, mini: 0, tidyWord: 1 };
+  assert.deepEqual(look(w, [':hover'], parts), all, 'the pointer over it');
+  assert.deepEqual(look(w, [':focus-visible'], parts), all, 'the keyboard in it');
+  w.q('.aad-tidy').dispatchEvent(new FakePointerEvent('click'));
+  assert.ok(w.q('.aad-vtf .aad-tidyx'), 'the mini clock opens Tidy');
+  assert.deepEqual(look(w, [], parts), all, 'Tidy\'s chooser open: slid out');
+  // (the switch off: the strip as before, no foot, no dividers, no mini clock)
+  const off = await desk();
+  assert.deepEqual(look(off, [], x => ({ divider: x.q('.aad-vt .aad-vtsep') })), { wide: false, name: 0, heading: 0, foot: 0, divider: 0 }, 'switch off');
+  assert.equal(cascade(off.q('.aad-vt .aad-tidy-m'), SHEETS).display?.value, 'none', 'switch off: no mini clock');
 });

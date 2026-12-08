@@ -41,6 +41,14 @@ final class TailscaleGuide {
     static final String ABOUT3 = "It runs in the background as a VPN. You can leave it on.";
     static final String OTHER = "Use a different Wizard";
     static final String OPEN = "Open Tailscale", PLAY_HINT = "Opens Google Play.";
+    /* A freshly signed-in Tailscale takes a while to bring the tailnet up (DNS, the relay, the first direct path):
+     * Miguel's phone (8 Dec 2026) looked disconnected for 20–30 s after the scan before it connected. For that long
+     * the phone keeps trying quietly and says so; the guide ("Can't reach your Wizard") waits until it's over. */
+    static final long GRACE_MS = 30_000, GRACE_RETRY_MS = 2_500;
+    static final String CONNECTING = "Connecting… this can take up to 30 s.";
+
+    /** Still inside the quiet first half minute after a scan or Connect, with Tailscale on: keep trying, no guide. */
+    static boolean grace(long since, long now, boolean on) { return on && since > 0 && now - since < GRACE_MS; }
 
     /** CHECKING: the app is verifying this step now (its own spinner). Steps complete in order. */
     enum Step { DONE, CHECKING, NOW, TODO }
