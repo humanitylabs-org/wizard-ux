@@ -31,7 +31,7 @@
     },
     "core/update-pill-fit.js": {
       "loadedBy": ["desktop"],
-      "note": "Desktop top bar only (wizard-ux#2614): sizes the update pills (#dvWeb, #dvOsu) to the bar's free room and shows only their button when the words would be cut to a few letters. The phone has no top bar; its update strip is full width."
+      "note": "Desktop top bar only (wizard-ux#2614): lets the bar's layout shrink the update pills (#dvWeb, #dvOsu) and shows only their button when the words would be cut to a few letters. The phone has no top bar; its update strip is full width."
     },
     "core/pane-layout.js": {
       "loadedBy": ["desktop"],

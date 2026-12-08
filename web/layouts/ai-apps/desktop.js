@@ -76,6 +76,7 @@ import { ACTS, svgIcon, initial, KINDS, EMPTY, sectionsOpen, gridSlot, STATES, s
   TIDY_SHORT, tidySentence, readyGroups, projectGroups, GROUP_MODES, groupMode, readyFlat, readyStep, GROUP_ORDERS, groupOrder, railRows, railActive, railNext, shortTime, titleInProject, sharedList } from './parts.js';
 import { homeView } from './home.js';
 import { appmenuPart } from './desktop-appmenu.js';
+import { barkeepPart } from './desktop-barkeep.js';
 import { closingPart } from './desktop-closing.js';
 import { columnPart } from './desktop-column.js';
 import { escPart } from './desktop-esc.js';
@@ -367,6 +368,8 @@ export default function desktop(api) {
   };
   placeFoot();
   const headFit = headfitPart({ api, doc, el, icon, head, wsBtn, wsName, fuel, setBtn, scene });
+  // the top row's chat title and app name keep their room from the stock bar's notices (wizard-ux issue 2614)
+  const barKeep = barkeepPart({ api, doc, rows: [top, pTop, sTop, oneBack], root });
   const { applySizes, grip, retileSoon, setSize, SIZE_VARS, sizes, vw, bindLate: sizesLate } = sizesPart({ aadVars, api, COLS, el, FLIP_MS, host, paneWins, placePanes, RAIL, root, scene, SIDE, sideDefault: () => PILL_SIDE, sideMin: () => PILL_MIN, SIZE_LIMITS });
   panesLate({ vw });
 
@@ -749,7 +752,7 @@ export default function desktop(api) {
   return () => {
     offAppKeys?.();
     offFrameKeys?.();
-    headFit.off(); delete wsBtn.wizMenuMore;
+    headFit.off(); barKeep.off(); delete wsBtn.wizMenuMore;
     offPanes(); for (const v of paneVars) root.style.removeProperty(v);
     for (const k of ['aadPaneSide', 'aadDockEdge', 'aadPaneTiled', 'aadMode', 'aadAppSide']) delete root.dataset[k];
     swapMo?.disconnect();

@@ -1,46 +1,34 @@
 /* Desktop top-bar update pills fit the bar (wizard-ux#2614): "Wizard update ready" (#dvWeb, core/web-update.js) and
  * the WizardOS pill (#dvOsu, core/os-update-flow.js).
- * Width: the room the bar really has free (its width less everything else in it), not a share of the window; two
- * pills split it, the smaller keeping what it needs. Words: when that room leaves a pill's label under MIN px it
- * would read "W..", so the pill is marked data-fit~="tight" (core/update-banner.css) and shows only its main button,
- * whose title and aria-label name the whole message. Re-measured whenever the window, the bar or a pill changes; a
- * pill docked in the notification stack (core/notify.js) is not in the bar and is left alone. */
+ * Width: the bar's own layout sizes them (core/update-banner.css, desktop/desktop.css): in the bar the pill is the one
+ * thing that shrinks. A narrow window's bar is a row whose right group gives way; a wide window keeps its grid as it
+ * is, and only when that grid has no room for the pills at their own width is it marked data-pill-squeeze (the left
+ * group keeps what it holds, the right group takes the rest). What a layout draws under the bar's start keeps its room
+ * the same way, as the left group's min-width (--bar-keep: the AI apps view's top row, layouts/ai-apps/desktop-barkeep.js).
+ * Nothing here adds up neighbours' widths: it only reads whether the layout ran out of room.
+ * Words: a pill whose own label the layout left under MIN px would read "W..", so it is marked data-fit~="tight"
+ * (button only; the button's title and aria-label name the whole message). Still no room with only buttons: the
+ * buttons say it in one word (short); both pills still too wide: "Wizard update ready" steps aside (away). A pill
+ * docked in the notification stack (core/notify.js) is not in the bar and is left alone. */
 (() => {
   'use strict';
   const MIN = 80;   // px of label: about 12 characters at the pill's 12 px, well over the 8 a person can read
-  const SLACK = 4;  // px kept free so rounding never pushes the last bar button out
   const pills = () => [...document.querySelectorAll('#bar .bar-r > .dv-update[data-shell="desktop"]')];
   // The button the pill is for (Update, Update now, Cancel, Getting ready…); none for a pill with only × or a spinner.
   const mainButton = el => [...el.querySelectorAll(':scope > button, :scope > .dv-wtop > button')].filter(b => !b.classList.contains('later')).pop() || null;
-  const px = v => parseFloat(v) || 0;
   const shown = el => !!el && el.getClientRects().length > 0;
-  const outer = el => { const s = getComputedStyle(el); return el.getBoundingClientRect().width + px(s.marginLeft) + px(s.marginRight); };
-  // Width the boxes in `box` take side by side, gaps included (the box itself can be a stretched grid column).
-  function used(box, skip = []) {
-    const kids = [...box.children].filter(k => shown(k) && !skip.includes(k) && getComputedStyle(k).position !== 'absolute');
-    return kids.reduce((n, k) => n + outer(k), 0) + px(getComputedStyle(box).columnGap) * Math.max(0, kids.length - 1);
-  }
-  // Room for the pills (margins and gaps taken off): the bar's inside less its left and centre groups and the other
-  // buttons on the right.
-  function room(bar, right, list) {
-    const s = getComputedStyle(bar), cols = [...bar.children].filter(c => shown(c) && getComputedStyle(c).position !== 'absolute');
-    let free = bar.clientWidth - px(s.paddingLeft) - px(s.paddingRight) - px(s.columnGap) * Math.max(0, cols.length - 1);
-    // The left group can be a stretched grid column: what it holds counts, not its width.
-    for (const c of cols) if (c !== right) free -= c.classList.contains('bar-l') ? used(c) : outer(c);
-    const others = [...right.children].filter(k => shown(k) && !list.includes(k) && getComputedStyle(k).position !== 'absolute');
-    free -= used(right, list) + px(getComputedStyle(right).columnGap) * (others.length ? list.length : list.length - 1);
-    for (const p of list) { const m = getComputedStyle(p); free -= px(m.marginLeft) + px(m.marginRight); }
-    return Math.max(0, free - SLACK);
-  }
-  // Fair shares: each pill gets what it needs when that is under an equal share of what is left; the rest split it.
-  function shares(need, total) {
-    const cap = need.map(() => Infinity), open = need.map((_, i) => i);
-    let left = total;
-    for (;;) {
-      const share = left / open.length, small = open.filter(i => need[i] <= share);
-      if (!small.length || small.length === open.length) { if (!small.length) for (const i of open) cap[i] = share; return cap; }
-      for (const i of small) { left -= need[i]; open.splice(open.indexOf(i), 1); }
-    }
+  // The layout ran out of room: the bar scrolls sideways, its right group sticks out of the bar, or something in that
+  // group sticks out of it (a full grid track overflows towards its start, so both edges count) or out of its pill.
+  function over(bar, right) {
+    if (bar.scrollWidth > bar.clientWidth + 0.5) return true;
+    const b = bar.getBoundingClientRect(), s = getComputedStyle(bar), r = right.getBoundingClientRect();
+    if (r.left < b.left + (parseFloat(s.paddingLeft) || 0) - 0.5 || r.right > b.right - (parseFloat(s.paddingRight) || 0) + 0.5) return true;
+    return [...right.children].some(k => {
+      if (!shown(k) || getComputedStyle(k).position === 'absolute') return false;
+      const x = k.getBoundingClientRect();
+      // (a pill squeezed narrower than its own buttons counts too: they would spill onto its neighbours)
+      return x.width > 0 && (x.left < r.left - 0.5 || x.right > r.right + 0.5 || (k.classList.contains('dv-update') && k.scrollWidth > k.clientWidth + 0.5));
+    });
   }
   function name(el, tight) {
     const um = el.querySelector('.dv-um'), go = mainButton(el); if (!go) return;
@@ -55,55 +43,64 @@
   }
   // One word for a button: "Update now" -> "Update"; a wait ("Getting ready…") -> "Wait…".
   const short = t => /…$/.test(t) && /\s/.test(t) ? 'Wait…' : t.split(/\s+/)[0];
+  // The label the layout gave this pill is too short to read, and its words do not fit in it.
   const cut = el => { const um = el.querySelector('.dv-um'); return !!um && shown(um) && um.scrollWidth > um.clientWidth + 0.5 && um.clientWidth < MIN && !!mainButton(el); };
   // data-fit holds the steps taken: tight (button only), short (one-word button), away (stepped aside), card (the
   // reason why Update waits drawn under the bar).
   const mark = (el, ...steps) => { el.dataset.fit = [...new Set([...(el.dataset.fit || '').split(' ').filter(Boolean), ...steps])].join(' '); };
-  function reset(el) { delete el.dataset.fit; el.style.removeProperty('--dv-room'); el.querySelectorAll('[data-short]').forEach(b => delete b.dataset.short); }
+  function reset(el) { delete el.dataset.fit; el.querySelectorAll('[data-short]').forEach(b => delete b.dataset.short); }
   function fit() {
-    const bar = document.getElementById('bar'), right = bar?.querySelector('.bar-r'), list = pills();
+    const bar = document.getElementById('bar'), right = bar?.querySelector(':scope > .bar-r'), list = pills();
     // A pill that left the bar (docked in the notification stack) keeps nothing of its fit.
-    for (const el of document.querySelectorAll('.dv-update[data-fit], .dv-update[style*="--dv-room"]')) if (!list.includes(el)) { reset(el); name(el, false); }
-    if (!right || !list.length) return;
-    // Each pill at its natural width, words shown. Where the bar clips what grows out of it (a narrow window scrolls it
-    // sideways), the reason why Update waits is drawn as a card under the bar from the start.
-    const clips = getComputedStyle(bar).overflowY !== 'visible';
-    for (const el of list) { reset(el); if (clips) mark(el, 'card'); }
-    const need = list.map(el => { const um = el.querySelector('.dv-um'); return outer(el) - px(getComputedStyle(el).marginLeft) - px(getComputedStyle(el).marginRight) + (um ? Math.max(0, um.scrollWidth - um.clientWidth) : 0); });
-    const total = room(bar, right, list), tight = new Set();
-    // Cap the pills to their shares; one whose words would be cut short shows its button only, and frees its room.
-    for (let pass = 0; pass <= list.length; pass++) {
-      const open = list.map((_, i) => i).filter(i => !tight.has(i));
-      const freeNow = total - [...tight].reduce((n, i) => n + list[i].getBoundingClientRect().width, 0);
-      const cap = shares(open.map(i => need[i]), Math.max(0, freeNow));
-      open.forEach((i, k) => { if (need[i] > cap[k]) list[i].style.setProperty('--dv-room', Math.floor(cap[k]) + 'px'); else list[i].style.removeProperty('--dv-room'); });
-      const more = open.filter(i => cut(list[i]));
+    for (const el of document.querySelectorAll('.dv-update[data-fit]')) if (!list.includes(el)) { reset(el); name(el, false); }
+    if (!bar) return;
+    // Start from the bar as its layout draws it with every pill at its own width (all of this runs before a paint).
+    for (const el of list) reset(el);
+    if (bar.hasAttribute('data-pill-squeeze')) bar.removeAttribute('data-pill-squeeze');
+    if (!right || !list.length) { list.forEach(el => name(el, false)); return; }
+    if (getComputedStyle(bar).display === 'grid' && over(bar, right)) bar.setAttribute('data-pill-squeeze', '');
+    // Where the bar clips what grows out of it (a narrow window scrolls it sideways), the reason why Update waits is
+    // drawn as a card under the bar from the start.
+    if (getComputedStyle(bar).overflowY !== 'visible') for (const el of list) mark(el, 'card');
+    // A label the layout left too short: that pill shows its button only, which frees room for the other one.
+    const tight = new Set();
+    for (let pass = 0; pass < list.length; pass++) {
+      const more = list.filter(el => !tight.has(el) && cut(el));
       if (!more.length) break;
-      for (const i of more) { tight.add(i); mark(list[i], 'tight', 'card'); list[i].style.removeProperty('--dv-room'); }
+      for (const el of more) { tight.add(el); mark(el, 'tight', 'card'); }
     }
-    // Still too wide with only their buttons (a window a few hundred px wide): the buttons say it in one word.
-    const width = () => list.reduce((n, el) => n + el.getBoundingClientRect().width, 0);
-    if (tight.size && width() > total + 0.5) for (const i of tight) { const go = mainButton(list[i]); go.dataset.short = short(go.textContent.trim()); mark(list[i], 'short'); }
+    // Still no room (a window a few hundred px wide): every pill its button only, then in one word.
+    if (over(bar, right)) for (const el of list) if (!tight.has(el) && mainButton(el) && el.querySelector('.dv-um')) { tight.add(el); mark(el, 'tight', 'card'); }
+    if (over(bar, right)) for (const el of tight) { const go = mainButton(el); go.dataset.short = short(go.textContent.trim()); mark(el, 'short'); }
     // Both pills in a window that narrow: the WizardOS one stays; "Wizard update ready" waits (the desktop loads a new
     // interface by itself once nobody is using it, and the pill comes back as soon as there is room).
     const web = list.find(el => el.id === 'dvWeb');
-    if (list.length > 1 && web && width() > total + 0.5) mark(web, 'away');
-    list.forEach((el, i) => name(el, tight.has(i)));
+    if (list.length > 1 && web && over(bar, right)) mark(web, 'away');
+    for (const el of list) name(el, tight.has(el));
   }
   let queued = false, sized = null;
+  const watched = new WeakSet();
   function schedule() {
     if (queued) return; queued = true;
     // A pill's size also follows its neighbours (another pill, the voice pill); one pass settles it.
-    requestAnimationFrame(() => { queued = false; for (const el of pills()) sized?.observe(el); fit(); });
+    requestAnimationFrame(() => {
+      queued = false;
+      for (const el of pills()) if (sized && !watched.has(el)) { watched.add(el); sized.observe(el); }
+      fit();
+    });
   }
   function start() {
     const bar = document.getElementById('bar'); if (!bar) return;
-    // Pills come and go and repaint their words (childList/characterData); the bar's width follows the window.
+    // Pills come and go and repaint their words (childList/characterData); a layout's --bar-keep is on the bar's style.
     new MutationObserver(schedule).observe(bar, { childList: true, subtree: true, characterData: true });
-    if (window.ResizeObserver) { new ResizeObserver(schedule).observe(bar); sized = new ResizeObserver(schedule); }
+    new MutationObserver(schedule).observe(bar, { attributes: true, attributeFilter: ['style'] });
+    if (window.ResizeObserver) {
+      sized = new ResizeObserver(schedule); sized.observe(bar);
+      for (const g of bar.querySelectorAll(':scope > .bar-l, :scope > .bar-r')) sized.observe(g);
+    }
     addEventListener('resize', schedule);
     schedule();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true }); else start();
-  window.WizUpdatePillFit = Object.freeze({ fit: schedule, MIN, _shares: shares, _short: short });
+  window.WizUpdatePillFit = Object.freeze({ fit: schedule, MIN, _short: short });
 })();

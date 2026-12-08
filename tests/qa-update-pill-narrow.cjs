@@ -8,7 +8,9 @@
 // ellipsis) or hidden with only the button showing (the pill's title names the message); the button is fully on
 // screen and is what elementFromPoint finds at its centre; nothing in #bar overlaps it; the bar does not scroll.
 // Both pills under 420 px have no room for two buttons: there the web pill steps aside and the WizardOS one shows.
-// Usage: QA_PLAYWRIGHT=<module> [QA_WEB=<web dir>] [QA_SKINS=nebula,grove] [QA_OUT=dir] [QA_REPORT=1]
+// Both desktop views: Classic (search, mic, settings in the bar) and AI apps (the default) with an app open, whose name
+// in the top row (under the see-through bar) the pills must leave in view.
+// Usage: QA_PLAYWRIGHT=<module> [QA_WEB=<web dir>] [QA_SKINS=nebula,grove] [QA_VIEWS=classic,ai-apps] [QA_OUT=dir] [QA_REPORT=1]
 //        node tests/qa-update-pill-narrow.cjs
 // QA_REPORT=1 prints the measurements and never fails (used to show the bug on main).
 const assert = require('node:assert/strict');
@@ -17,6 +19,7 @@ const fs = require('node:fs'), path = require('node:path');
 const root = path.resolve(process.env.QA_WEB || path.join(__dirname, '../web')), origin = 'https://update-pill-2614.test', prefix = '/wizard-os-home/';
 const out = process.env.QA_OUT || '', REPORT = process.env.QA_REPORT === '1';
 const SKINS = (process.env.QA_SKINS || 'nebula,grove').split(',').filter(Boolean);
+const VIEWS = (process.env.QA_VIEWS || 'classic,ai-apps').split(',').filter(Boolean);
 const WIDTHS = (process.env.QA_WIDTHS || "360,480,500,640,900,1200,1440").split(",").map(Number);
 if (out) fs.mkdirSync(out, { recursive: true });
 const type = f => f.endsWith('.js') || f.endsWith('.mjs') ? 'text/javascript' : f.endsWith('.css') ? 'text/css' : f.endsWith('.html') ? 'text/html' : f.endsWith('.json') ? 'application/json' : f.endsWith('.svg') ? 'image/svg+xml' : 'application/octet-stream';
@@ -24,14 +27,14 @@ const osStatus = { mode: 'ask', chosen: true, channel: 'latest', installed: '0.3
   installing: false, interrupted: false, failed: false, failure_reason: null, retry_target: null, superseded: null, by_host: true, host_pending: null, host_headsup: null,
   receipt: 'pinned', host_update: null, quick: false, waits_for_work: true, impact: { impact: 'service', interrupts: 'os' }, waiting_for: [], when_idle: null };
 
-async function boot(browser, { skin, w, os }) {
+async function boot(browser, { skin, w, os, view }) {
   const ctx = await browser.newContext({ viewport: { width: w, height: 800 }, serviceWorkers: 'block' });
   await ctx.routeWebSocket('**/*', ws => ws.close());
-  await ctx.addInitScript(({ skin }) => {
+  await ctx.addInitScript(({ skin, view }) => {
     if (window !== window.top) return;
-    for (const [k, v] of Object.entries({ 'wos.shell': 'desktop', 'wux.shell': 'desktop', 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.tour.done': '1', 'wos.welcome.v1': 'done', 'wos.voiceTipSeen': 'true', 'wos.desktop-view.v1': 'classic', 'wos.skin': skin }))
+    for (const [k, v] of Object.entries({ 'wos.shell': 'desktop', 'wux.shell': 'desktop', 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.tour.done': '1', 'wos.welcome.v1': 'done', 'wos.voiceTipSeen': 'true', 'wos.desktop-view.v1': view, 'wos.skin': skin }))
       localStorage.setItem(k, v);
-  }, { skin });
+  }, { skin, view });
   const errors = [], state = { version: 'abc0001' };
   await ctx.route('**/*', async r => {
     const q = r.request(), u = new URL(q.url()), p = u.pathname;
@@ -40,6 +43,7 @@ async function boot(browser, { skin, w, os }) {
     if (p === prefix + 'store-install/_updates') return os ? r.fulfill({ json: osStatus }) : r.fulfill({ status: 404, json: { error: 'not in this test' } });
     if (p === prefix + 'ux-version.txt') return r.fulfill({ contentType: 'text/plain', body: state.version + '\n' });
     if (p === prefix + 'ux-changes.json') return r.fulfill({ status: 404, body: '' });
+    if (p === prefix + 'store/index.html') return r.fulfill({ contentType: 'text/html', body: '<!doctype html><title>app</title><p>Synthetic app</p>' });
     if (p.startsWith(prefix)) { const f = path.resolve(root, p.slice(prefix.length) || 'index.html'); if (f.startsWith(root + path.sep) && fs.existsSync(f) && fs.statSync(f).isFile()) return r.fulfill({ contentType: type(f), body: fs.readFileSync(f) }); return r.fulfill({ status: 404, body: '' }); }
     if (p === '/wizard/hermes/api/model/options') return r.fulfill({ status: 404, json: { error: 'not in this test' } });
     if (p === '/wizard/v1/ui-preferences') return r.fulfill({ json: { launcher: {}, migrations: { 'launcher-seed-v1': true } } });
@@ -51,6 +55,12 @@ async function boot(browser, { skin, w, os }) {
   await pg.waitForFunction(() => window.__wux && window.WizWebUpdate && window.WosUpdateFlow);
   await pg.evaluate(() => document.getElementById('wosWelcome')?.remove());
   await pg.addStyleTag({ content: '#wosWelcome{display:none!important}' });
+  // The AI apps view (the desktop's default) with an app open: its name is drawn in the top row, under the bar.
+  if (view === 'ai-apps') {
+    await pg.waitForFunction(() => document.documentElement.dataset.aiApps === 'desktop' && !window.WosWelcome?.active, null, { timeout: 15000 });
+    await pg.evaluate(() => __wux.openApp(WizCore.apps('desktop').APP['app-store']));
+    await pg.waitForFunction(() => { const n = document.querySelector('.aad-ptop:not([hidden]) .aad-ptn'); return n && n.textContent.trim() && n.getClientRects().length; }, null, { timeout: 15000 });
+  }
   return { ctx, pg, errors, state };
 }
 
@@ -81,7 +91,17 @@ const measure = (pg, id) => pg.evaluate(id => {
     .map(o => o.className || o.id || o.tagName) : [];
   const vw = document.documentElement.clientWidth;
   const offscreen = [...bar.querySelectorAll('.bar-l > *, .bar-r > *')].filter(o => o.getClientRects().length).filter(o => { const b = o.getBoundingClientRect(); return b.width && (b.left < -0.5 || b.right > vw + 0.5); }).map(o => o.id || o.className || o.tagName);
-  return { fit: el.dataset.fit || '', pill: Math.round(r.width), label: umShown ? um.clientWidth : 0, full, shown, hidden: !umShown, title: [el.getAttribute('title'), el.getAttribute('aria-label'), go?.getAttribute('title'), go?.getAttribute('aria-label')].filter(Boolean).join(' | '),
+  // The open app's name in the AI apps view's top row: where its words end, and whether this pill starts left of that.
+  let nameCovered = false, appName = null;
+  for (const n of document.querySelectorAll('.aad-ptop:not([hidden]) .aad-ptn, .aad-ctop .aad-tt')) {
+    if (!n.getClientRects().length || getComputedStyle(n).visibility !== 'visible' || !n.textContent.trim()) continue;
+    const rg = document.createRange(); rg.selectNodeContents(n); const ink = rg.getBoundingClientRect(), box = n.getBoundingClientRect();
+    const end = Math.min(ink.right, box.right), icon = n.parentElement.querySelector('.aad-pti')?.getBoundingClientRect();
+    const startX = icon && icon.width ? icon.left : box.left;
+    appName = n.textContent.trim();
+    if (r.width && r.height && r.left < end - 0.5 && r.right > startX + 0.5 && r.top < box.bottom && r.bottom > box.top) nameCovered = true;
+  }
+  return { fit: el.dataset.fit || '', pill: Math.round(r.width), appName, nameCovered, label: umShown ? um.clientWidth : 0, full, shown, hidden: !umShown, title: [el.getAttribute('title'), el.getAttribute('aria-label'), go?.getAttribute('title'), go?.getAttribute('aria-label')].filter(Boolean).join(' | '),
     button: go?.textContent.trim() || null, buttonIn: !!g && g.left >= -0.5 && g.right <= vw + 0.5 && g.top >= -0.5 && g.width > 0,
     hitOk: !!hit && (hit === go || go.contains(hit)), overlaps, offscreen, barScroll: bar.scrollWidth - bar.clientWidth, barH: Math.round(bar.getBoundingClientRect().height), pillH: Math.round(r.height) };
 }, id);
@@ -98,6 +118,7 @@ function judge(m, what, { mayStepAside = false } = {}) {
   assert.deepEqual(m.overlaps, [], `${what}: nothing in the bar overlaps ${m.button}`);
   assert.deepEqual(m.offscreen, [], `${what}: nothing in the bar is pushed off screen`);
   assert.ok(m.barScroll <= 0, `${what}: the bar does not scroll sideways ${JSON.stringify(m)}`);
+  assert.ok(!m.nameCovered, `${what}: the pill leaves the open app's name (${m.appName}) in view ${JSON.stringify(m)}`);
   if (m.hidden) assert.equal(m.pillH, 26, `${what}: only its button: one line, 26 px tall`);
 }
 
@@ -131,8 +152,8 @@ const reason = pg => pg.evaluate(() => {
   const browser = await chromium.launch({ headless: true }); const results = [];
   let failed = 0;
   try {
-    for (const skin of SKINS) for (const w of WIDTHS) for (const mode of ['web', 'os', 'both']) {
-      const { ctx, pg, errors, state } = await boot(browser, { skin, w, os: mode !== 'web' });
+    for (const view of VIEWS) for (const skin of SKINS) for (const w of WIDTHS) for (const mode of ['web', 'os', 'both']) {
+      const { ctx, pg, errors, state } = await boot(browser, { skin, w, os: mode !== 'web', view });
       try {
         if (mode !== 'os') { await pg.evaluate(() => window.WizWebUpdate.check(true)); state.version = 'abc0002'; await pg.evaluate(() => window.WizWebUpdate.check(true)); }
         if (mode !== 'web') await pg.waitForFunction(() => !!document.getElementById('dvOsu'), null, { timeout: 15000 });
@@ -144,7 +165,7 @@ const reason = pg => pg.evaluate(() => {
         for (const s of states) {
           if (s !== 'ready') { await paint(pg, s); await pg.waitForTimeout(100); }
           for (const id of ids) {
-            const m = await measure(pg, id), what = `${skin} ${w}px ${mode} #${id} ${s}`;
+            const m = await measure(pg, id), what = `${view} ${skin} ${w}px ${mode} #${id} ${s}`;
             if (s !== 'ready') m.reason = await reason(pg);
             results.push({ what, ...m });
             if (!REPORT) try {
@@ -157,10 +178,10 @@ const reason = pg => pg.evaluate(() => {
           }
           if (out && [360, 500, 1200, 1440].includes(w)) {
             const b = await pg.locator('#bar').boundingBox();
-            await pg.screenshot({ path: path.join(out, `${skin}-${w}-${mode}-${s}.png`), clip: { x: 0, y: 0, width: w, height: s === 'ready' ? Math.ceil(b.height + 4) : 96 } });
+            await pg.screenshot({ path: path.join(out, `${view}-${skin}-${w}-${mode}-${s}.png`), clip: { x: 0, y: 0, width: w, height: s === 'ready' ? Math.ceil(b.height + 4) : 96 } });
           }
         }
-        if (!REPORT) try { assert.deepEqual(errors, [], `${skin} ${w} ${mode}: page errors`); } catch (e) { failed++; console.error('FAIL', e.message); }
+        if (!REPORT) try { assert.deepEqual(errors, [], `${view} ${skin} ${w} ${mode}: page errors`); } catch (e) { failed++; console.error('FAIL', e.message); }
       } finally { await ctx.close(); }
     }
     for (const r of results) console.log(JSON.stringify(r));
