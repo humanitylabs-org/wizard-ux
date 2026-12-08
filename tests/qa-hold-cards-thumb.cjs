@@ -110,7 +110,9 @@ const TAGS = FOLDERS.map((name, i) => ({ id: 'f' + i, agent: 'hermes', name, ord
         lit: [...document.querySelectorAll('#dock .sec-tile.on')].map(b => b.dataset.sec), current: P.current(), slotId: P.slotId(), appsFront: front, view: window.WizCore.chatsSwitcher?.view?.() || '',
         both: vis(cs) && vis(ap), foot: !!card.querySelector('[data-csfoot]') };
     });
-    const step = async (name, extra) => { const s = await measure(); report.steps[name] = { ...s, ...(extra || {}) }; return s; };
+    // (a card is measured at rest: its opening slide has ended, on a busy host too)
+    const settle = () => page.waitForFunction(() => [...document.querySelectorAll('#chatsSwitch, #appsPanel')].every(el => el.hidden || el.getAnimations().every(a => a.playState !== 'running')), null, { timeout: 3000 }).catch(() => {});
+    const step = async (name, extra) => { await settle(); const s = await measure(); report.steps[name] = { ...s, ...(extra || {}) }; return s; };
     const placed = (s, sec, why) => {
       assert.ok(s.card && s.icon, why + ': a card is open ' + JSON.stringify(s));
       const cx = (s.icon.left + s.icon.right) / 2;
