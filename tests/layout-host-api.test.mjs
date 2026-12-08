@@ -57,12 +57,27 @@ function desk({ layout = null } = {}) {
   return { host, ctx, mounted, links, calls, adapter, ls, get api() { return api; } };
 }
 
+// Archive on the open chat in one pane (wizard-ux issue 2626): the layout drawing the list says whether it sits beside
+// the chat, and brings its list to the front when core lands a finished chat on the list. Only while it owns the list.
+test('sessions.listBeside: the list-owning layout answers; nobody else, and nothing after it is gone', async () => {
+  const D = desk(); D.adapter.ownsChatList = () => {};
+  D.host.attach(D.adapter); D.host.setLayout('ai-apps'); await settle();
+  let beside = true; const fronts = [];
+  D.api.sessions.listBeside(() => beside, () => fronts.push('list'));
+  assert.equal(D.host.chatListBeside(), null, 'a layout that does not draw the list has no say');
+  D.host.chatListFront(); assert.deepEqual(fronts, []);
+  D.api.sessions.ownList();
+  assert.equal(D.host.chatListBeside(), true); beside = false; assert.equal(D.host.chatListBeside(), false, 'read on every ask (a resize counts)');
+  D.host.chatListFront(); assert.deepEqual(fronts, ['list']);
+  D.host.setLayout('classic'); await settle();
+  assert.equal(D.host.chatListBeside(), null, 'gone with the layout'); D.host.chatListFront(); assert.deepEqual(fronts, ['list']);
+});
 test('the layout gets the shell\'s own threads, actions, apps and Home; nothing more; all dead after Classic', async () => {
   const D = desk();
   D.host.attach(D.adapter); D.host.setLayout('ai-apps'); await settle();
   const api = D.api; assert.ok(api, 'layout set up');
   assert.ok(Object.isFrozen(api) && Object.isFrozen(api.sessions) && Object.isFrozen(api.apps) && Object.isFrozen(api.desk) && Object.isFrozen(api.voice));
-  assert.deepEqual(Object.keys(api.sessions).sort(), ['act', 'archiveOrder', 'channelBack', 'channelFeed', 'channelFeedOpen', 'channelNew', 'channelPost', 'channelView', 'channels', 'chats', 'chatsView', 'list', 'newChat', 'open', 'openList', 'order', 'ownList', 'setOrder', 'setWorkingOrder', 'trail', 'trailBack', 'workingOrder']);
+  assert.deepEqual(Object.keys(api.sessions).sort(), ['act', 'archiveOrder', 'channelBack', 'channelFeed', 'channelFeedOpen', 'channelNew', 'channelPost', 'channelView', 'channels', 'chats', 'chatsView', 'list', 'listBeside', 'newChat', 'open', 'openList', 'order', 'ownList', 'setOrder', 'setWorkingOrder', 'trail', 'trailBack', 'workingOrder']);
   assert.deepEqual(Object.keys(api.apps).sort(), ['all', 'back', 'badgeText', 'badges', 'close', 'get', 'homeScreen', 'inset', 'kinds', 'list', 'logo', 'open', 'openAny', 'openDesk', 'openLink', 'path', 'routeOpens', 'search', 'store']);
   assert.deepEqual(Object.keys(api.desk).sort(), ['attention', 'classic', 'emptyHome', 'home', 'look', 'setting', 'settings']);
   assert.deepEqual(Object.keys(api.voice).sort(), ['ask', 'cancel', 'command', 'dictate', 'onCommand', 'onTap', 'reply', 'state', 'talk', 'tap']);

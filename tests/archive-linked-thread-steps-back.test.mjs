@@ -15,7 +15,7 @@ const acts = readFileSync(new URL('../web/core/chats-rowacts.js', import.meta.ur
 function shell({ phone, trail = [], open = 'b', ids = ['a', 'b', 'c'], gone = [] }) {
   const w = { id: 'qa', thread: open }, c = { trail: [...trail], trailDaily: trail.map(() => null), archiveOrder: ids }, listeners = {}, went = [];
   const rows = new Map([...ids, ...trail].filter(id => !gone.includes(id)).map(id => [id, { id, title: id }]));
-  const section = {}, dom = ids.map(id => ({ dataset: { chopen: id }, closest: () => section }));
+  const section = {}, dom = ids.map(id => ({ dataset: { chopen: id }, closest: () => section, getClientRects: () => [{}] }));
   const no = () => {};
   const ctx = vm.createContext({
     W: { qa: w }, CH: { qa: c }, ch: () => c, H: { keepThreadOpen: !phone, changed: no, threadShown: no }, INC: null,
