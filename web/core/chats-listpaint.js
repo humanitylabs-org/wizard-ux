@@ -117,7 +117,7 @@ window.WizCore.chatsParts.listpaint = function ({ actAllAgents, activityBody, ar
     const fids = F?.ids ? F.ids(AGID) : null;
     const space = focus?.kind === 'space' ? spaces().find(s => s.id === focus.key) : null;
     const members = space && LST.ok ? LIVE.spaceSessions?.(space.threads, { agent: spaceAgent(space) }) : null;
-    // An app's chats list (wizard-ux issue 2584, switch wizard/app-chats-list): this list over the app, only its chats.
+    // An app's chats list (wizard-ux issue 2584): this list over the app, only its chats.
     const appL = c.appList && window.WosAppChats ? c.appList : '', ofApp = s => !appL || window.WosAppChats.appOf(s.id) === appL;
     const all = (LST.ok ? (members ? members.rows : n && LIVE.searchRows ? LIVE.searchRows(AGID) : LIVE.sessionsFor ? LIVE.sessionsFor(AGID) : LIVE.sessions).filter(s => !s.hidden) : []).filter(s => (!F || (fids ? fids.has(s.id) : F.test(s))) && focusMatches(w, s) && ofApp(s));
     const filtered = !!(F || focus);

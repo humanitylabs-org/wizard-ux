@@ -237,7 +237,7 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
         // shows the live work row under the bubble from the tap, as a reply's turn does (wizard-ux issue 2150).
         // A new chat's first frame (still on its way to the box, no row yet) counts as Working already.
         + (pendWork ? pendWorkHtml(c, pend, s) : '')
-        + (pend.some(p => ['queued', 'sending', 'waiting'].includes(p.state)) && !working && !pendWork ? `<details class="steps live"><summary><i class="dots"><b></b><b></b><b></b></i> ${pend.some(p => p.state === 'waiting') ? 'Waiting for Wizard · will retry' : 'Sending'}</summary></details>` : '');
+        + (pend.some(p => ['queued', 'sending', 'waiting'].includes(p.state)) && !working && !pendWork ? `<details class="steps live"><summary><i class="dots"><b></b><b></b><b></b></i> ${pend.some(p => p.state === 'waiting') ? (pend.every(p => p.state !== 'waiting' || globalThis.WosOutbox?.voiceWait?.(p)) ? 'Waiting for voice · will send' : 'Waiting for Wizard · will retry') : 'Sending'}</summary></details>` : '');
     }
     // The Daily view (issue 1469): earlier days folded above the open day, an empty Today under it before today's first post.
     const DL = !NV && typeof dailyHtml === 'function' ? dailyHtml(w, c) : null;

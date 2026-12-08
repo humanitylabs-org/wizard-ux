@@ -1,16 +1,15 @@
 'use strict';
-// App chats are AI chats (wizard-ux issue 2584, switch wizard/app-chats-list, off by default). Real phone shell in
-// headless Chromium on the made-up box and apps of tests/qa-app-orb-chats.cjs (never a live API). In two skins at
-// phone size, with the switch on: an app's chats button opens the AI chats list itself over the app (the same list
-// element, rows, header, New chat and pill bar as AI chats, measured against AI chats' own rows), holding only that
-// app's chats; a waiting reply opens with the list under it; Back steps chat -> the app's list -> the app; a row
-// opens its thread there; New chat opens a new chat there; the button again closes the list; the same app opened from
-// its home-screen icon does the same. With the switch off: the old panel, untouched.
+// App chats are AI chats (wizard-ux issue 2584, on for everyone). Real phone shell in headless Chromium on the
+// made-up box and apps of tests/qa-app-orb-chats.cjs (never a live API). In two skins at phone size: an app's chats
+// button opens the AI chats list itself over the app (the same list element, rows, header, New chat and pill bar as
+// AI chats, measured against AI chats' own rows), holding only that app's chats; a waiting reply opens with the list
+// under it; Back steps chat -> the app's list -> the app; a row opens its thread there; New chat opens a new chat
+// there; the button again closes the list; the same app opened from its home-screen icon does the same.
 // QA_OUT=<dir> saves screenshots; QA_SKINS=nebula,grove picks skins; QA_WIDTH=412 the phone width; QA_WEB another build.
 const path = require('path'), fs = require('fs'), assert = require('assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
 const { context, shellPage, openApp, CAL, NOTES, ORIGIN, PREFIX, BASE, row, now, nap } = require('./qa-app-orb-chats.cjs');
-const out = process.env.QA_OUT || '', SWITCH = 'wizard/app-chats-list';
+const out = process.env.QA_OUT || '';
 const shot = async (p, name) => { if (out) await p.screenshot({ path: path.join(out, name + '.png') }); };
 // Two Calendar chats (one with a reply not read yet), one Notes chat, one plain AI chat.
 const ROWS = () => [...BASE, row('cal-1', 'Dentist on Tuesday', now - 5 * 6e4, 'Booked for 9:00.', { wizard_last_user_at: new Date(now - 6 * 6e4).toISOString(), wizard_last_assistant_at: new Date(now - 5 * 6e4).toISOString() }),
@@ -33,7 +32,7 @@ const back = p => p.evaluate(() => window.__wosNativeBack ? window.__wosNativeBa
 
 async function phone(b, skin) {
   const r = {}, entry = { writes: [], routes: [], created: [], runs: [], rows: ROWS(), routed: {} };
-  const ctx = await context(b, { skin, entry, extra: [SWITCH] });
+  const ctx = await context(b, { skin, entry });
   const { p, errors } = await shellPage(ctx);
   await seed(p);
   // AI chats' own list first: the measure the app's list must match.
@@ -45,7 +44,6 @@ async function phone(b, skin) {
   await p.locator('.win.app-frame [data-wact="appchats"]').first().tap(); await nap(1500);
   r.reply = await listFacts(p, HOST);
   assert.ok(r.reply?.thread, `${skin}: a waiting reply opens over the app ${JSON.stringify(r.reply)}`);
-  assert.equal(await p.evaluate(() => !!document.querySelector('.wapp-chats-panel')), false, `${skin}: no panel of its own`);
   await shot(p, `${skin}-2-reply`);
   // 2. Back: the app's list, the AI chats list itself, only Calendar's chats.
   await back(p); await nap(1200);
@@ -118,7 +116,7 @@ async function phone(b, skin) {
   assert.deepEqual(errors, [], `${skin}: no page errors`);
   await ctx.close();
   // 8. The same app opened from its own home-screen icon.
-  const ctx2 = await context(b, { skin, entry: { ...entry, rows: ROWS() }, extra: [SWITCH] });
+  const ctx2 = await context(b, { skin, entry: { ...entry, rows: ROWS() } });
   const s = await ctx2.newPage(), errs = []; s.on('pageerror', e => errs.push(String(e)));
   await s.goto(`${ORIGIN}${PREFIX}index.html?app-session=${CAL.id}`, { waitUntil: 'commit' });
   await s.locator('#singleApp iframe.appframe').first().waitFor({ timeout: 30000 });
@@ -137,7 +135,7 @@ async function phone(b, skin) {
   assert.deepEqual(errs, [], `${skin}: home-screen app, no page errors`);
   await ctx2.close();
   // The measure there: AI chats opened from its own home-screen icon draws its list the same way.
-  const ctx3 = await context(b, { skin, entry: { ...entry, rows: ROWS() }, extra: [SWITCH, 'wizard/chats-home-icon'] }); // (Chats' own icon is a switch)
+  const ctx3 = await context(b, { skin, entry: { ...entry, rows: ROWS() }, extra: ['wizard/chats-home-icon'] }); // (Chats' own icon is a switch)
   const c = await ctx3.newPage();
   await c.goto(`${ORIGIN}${PREFIX}index.html?app-session=wizard`, { waitUntil: 'commit' });
   await c.waitForSelector('#singleApp [data-chopen]', { timeout: 30000 }); await nap(1500);
@@ -147,27 +145,12 @@ async function phone(b, skin) {
   await ctx3.close();
   return r;
 }
-// Switch off: the old panel, as before.
-async function off(b, skin) {
-  const entry = { writes: [], routes: [], created: [], runs: [], rows: ROWS(), routed: {} };
-  const ctx = await context(b, { skin, entry });
-  const { p, errors } = await shellPage(ctx);
-  await seed(p); await p.evaluate(() => WizLive.markSeen?.('cal-1'));
-  await openApp(p, CAL);
-  await p.locator('.win.app-frame [data-wact="appchats"]').first().tap(); await nap(1000);
-  const r = await p.evaluate(() => ({ panel: [...document.querySelectorAll('.wapp-chats-panel [data-appchats-sid]')].map(b => b.dataset.appchatsSid), hosted: !!document.querySelector('.hosted-thread') }));
-  await shot(p, `${skin}-0-off-panel`);
-  assert.ok(!r.hosted && r.panel.includes('cal-1') && !r.panel.includes('notes-1'), `${skin}: switch off, the panel as before ${JSON.stringify(r)}`);
-  assert.deepEqual(errors, [], `${skin}: off, no page errors`);
-  await ctx.close();
-  return r;
-}
 (async () => {
   if (out) fs.mkdirSync(out, { recursive: true });
   const b = await chromium.launch({ headless: true });
   const report = {};
   try {
-    for (const skin of (process.env.QA_SKINS || 'nebula,grove').split(',')) report[skin] = { off: await off(b, skin), on: await phone(b, skin) };
+    for (const skin of (process.env.QA_SKINS || 'nebula,grove').split(',')) report[skin] = await phone(b, skin);
   } finally { await b.close(); }
   console.log(JSON.stringify(report, null, 1));
   console.log('ok: app chats are AI chats (issue 2584)');
