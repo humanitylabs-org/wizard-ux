@@ -168,7 +168,7 @@ function checkOn(R, where, A) {
   A.equal(d1.fromColor, d2.fromColor, `${where}: two Daily chats have the identical colour`); A.equal(d1.avBg, d2.avBg);
   A.equal(la.icon, 'rocket', `${where}: WizardOS Launch shows a rocket`); A.notEqual(la.fromColor, d1.fromColor, `${where}: in another colour`);
   A.equal(al.icon, 'triangle-alert'); A.equal(al.fromColor, R.danger, `${where}: Alerts is in the danger colour`); A.equal(al.iconColor, R.danger);
-  A.equal(id.icon, ''); A.equal(id.avText, '🦄', `${where}: 🦄 Ideas keeps 🦄`); A.ok(alphaOf(id.avBg) > 0 && alphaOf(id.avBg) < 0.5, `${where}: 🦄 on its tinted wash ${id.avBg}`);
+  A.equal(id.icon, 'tag', `${where}: an emoji with no icon of its own (🦄 Ideas) shows the neutral tag outline, never 🦄 (issue 2515)`); A.ok(alphaOf(id.avBg) > 0 && alphaOf(id.avBg) < 0.5, `${where}: 🦄 Ideas on its tinted wash ${id.avBg}`);
   for (const x of [d1, la, al, id]) {
     A.equal(x.avHidden, 'true', `${where}: the circle stays aria-hidden`);
     A.ok(contrast(x.fromColor, x.rowBg) >= 3, `${where}: the sender line reads on the row (${x.fromColor} on ${x.rowBg}: ${contrast(x.fromColor, x.rowBg).toFixed(2)})`);
