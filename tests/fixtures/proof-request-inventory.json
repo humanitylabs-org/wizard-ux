@@ -1057,6 +1057,12 @@
       "kind": "write-or-stream",
       "note": "Not reached by qa-instant-ui-taps, qa-offline-popup or qa-search-archive-routed (panel, write, stream or other app is not opened). Refused and collected, never answered, if a flow reaches it."
     },
+    "/wizard/mac-setup/phone": {
+      "status": "not-exercised",
+      "source": "web/core/phone-banner.js",
+      "kind": "read",
+      "note": "A fresh Mac's phone setup page, only before Tailscale sign-in; not reached by qa-instant-ui-taps, qa-offline-popup or qa-search-archive-routed. Refused and collected, never answered, if a flow reaches it."
+    },
     "/wizard/hermes/v1/capabilities": {
       "status": "not-exercised",
       "source": "web/live.js",
