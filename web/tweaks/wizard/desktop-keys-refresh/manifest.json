@@ -12,5 +12,5 @@
     "humanitylabs-org/wizard-ux#2227"
   ],
   "filed_by": "Miguel",
-  "description": "One hold-left-⌥ keys map built around the Chats + Messenger view: ⌥I is the AI chats column (again: search) and ⌥M the human chats column, ⌥[ ] step left to right across both columns and the desk, ⌥F makes a column full width, ⌥⇧I / ⌥⇧M fold a column (so ⌥L is always Dark / Light and ⌥R always Refresh), ⌥E archives and ⌥B snoozes the open chat. Holding left ⌥ puts a keycap on both columns' controls, and the dock's keycaps sit on the side facing the screen wherever the dock is."
+  "description": "One hold-left-⌥ keys map built around the Chats + Messenger view: ⌥I is the AI Chats column (again: search) and ⌥M the human chats column, ⌥[ ] step left to right across both columns and the desk, ⌥F makes a column full width, ⌥⇧I / ⌥⇧M fold a column (so ⌥L is always Dark / Light and ⌥R always Refresh), ⌥E archives and ⌥B snoozes the open chat. Holding left ⌥ puts a keycap on both columns' controls, and the dock's keycaps sit on the side facing the screen wherever the dock is."
 }

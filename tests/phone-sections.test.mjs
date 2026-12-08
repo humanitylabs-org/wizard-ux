@@ -148,14 +148,14 @@ test('phone-chat-bar on: the bar reads Home · AI · Humans · Apps, screen read
   const h = harness({ tweaks: 'wizard/phone-chat-bar', W, desks, idx: 2, wins });
   const html = tiles(h);
   assert.deepEqual(shown(html), ['Home', 'AI', 'Humans', 'Apps']);
-  assert.deepEqual(names(html).map(([, n]) => n), ['Home', 'AI chats', 'Human chats', 'Apps']);
-  assert.match(html, /<span class="sec-long">AI chats<\/span>/); assert.match(html, /<span class="sec-long">Human chats<\/span>/);
+  assert.deepEqual(names(html).map(([, n]) => n), ['Home', 'AI Chats', 'Human Chats', 'Apps']);
+  assert.match(html, /<span class="sec-long">AI Chats<\/span>/); assert.match(html, /<span class="sec-long">Human Chats<\/span>/);
   assert.deepEqual(wins.filter(w => w.hasAttribute('data-sec-win')).map(w => w.dataset.win), ['c', 'g'], 'Chats and Messenger only; Notes and the link from a thread keep their bar');
 });
 test('phone-chat-bar off: Home, AI chats, Messages, Apps, no window touched; an app pinned in the slot keeps its name and bar with phone-chat-bar on', () => {
   const { W, desks } = strip(), wins = ['c', 'n', 'm', 'g'].map(winEl);
   const off = harness({ W, desks, idx: 2, wins });
-  assert.deepEqual(shown(tiles(off)), ['Home', 'AI chats', 'Messages', 'Apps']);
+  assert.deepEqual(shown(tiles(off)), ['Home', 'AI Chats', 'Messages', 'Apps']);
   assert.ok(!tiles(off).includes('sec-two'));
   assert.equal(wins.filter(w => w.hasAttribute('data-sec-win')).length, 0);
   const s2 = strip(); s2.W.k.appId = 'calendar'; s2.desks.push({ id: 'dk', wins: ['k'], focus: 'k' });

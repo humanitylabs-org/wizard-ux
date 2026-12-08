@@ -331,7 +331,7 @@ async function full(b) {
     };
     const ai = await routeTake('ai-chats', 'Remind me to buy milk tomorrow', `${skin}-5-long-press-targets`);
     r.targets = ai.offered; r.routedListening = ai.listening;
-    assert.deepEqual(r.targets, ['AI chats', 'Host ops', 'Box', 'Locked'], `${skin}: AI chats first, then the other agents`);
+    assert.deepEqual(r.targets, ['AI Chats', 'Host ops', 'Box', 'Locked'], `${skin}: AI chats first, then the other agents`);
     assert.match(r.routedListening, /Talking to/, `${skin}: after the pick it records for AI chats (${r.routedListening})`);
     const aiSid = ai.made.id; r.aiSid = aiSid;
     assert.equal(ai.made.agent, '', `${skin}: AI chats is the main agent`);
