@@ -9,7 +9,7 @@
 'use strict';
 window.WizCore = window.WizCore || {};
 window.WizCore.desktopParts = window.WizCore.desktopParts || {};
-window.WizCore.desktopParts.windows = function ({ agentApp, agentWin, appOf, C, CHATS, desktopVars, freshDesk, LIVE, OUTBOX, panelDeskApp, panelHas, render, save, store, threadShown, toast, twinHas, uid, wsOf }) {
+window.WizCore.desktopParts.windows = function ({ agentApp, agentWin, appOf, C, CHATS, desktopVars, freshDesk, LIVE, OUTBOX, panelDeskApp, panelHas, render, save, store, threadShown, toast, twinHas, uid, wsOf, cmView = () => false }) {
   let closePalette, closeSettings, closeUsage, focusWin, goHome, goWs, hudClose, leaveHome, log, panelClose, panelDeskClose, panelOpen, removeDesktop, toggleKeys, twinHide, winEl; // late-bound: desktop.js declares these after the call, see bindLate
   /* Twin chats (wizard-ux issue 2160, switch wizard/twin-chats, off by default): Messenger's window is named Human chats,
    * the twin of AI chats, and its bar is the list's one title (Messenger then draws none under it). Live on a flip. */
@@ -56,8 +56,8 @@ window.WizCore.desktopParts.windows = function ({ agentApp, agentWin, appOf, C, 
     if (obj.app === 'chats' && !obj.agent && !obj.chatsProvider) obj = { ...obj, chatsProvider: CHATS.views.defaultId() };
     if (globalThis.WosSkinHost?.panelMode) return panelOpen(obj);
     leaveHome();
-    const t = Number.isInteger(opts.ws) && desktopVars.ws[opts.ws] ? opts.ws : desktopVars.cur;
     const id = uid(); desktopVars.W[id] = { id, ...obj };
+    const t = Number.isInteger(opts.ws) && desktopVars.ws[opts.ws] ? opts.ws : cmView() && !opts.fresh && !desktopVars.twinAside?.(id) ? ownDesk() : desktopVars.cur;
     const d = desktopVars.ws[t];
     // New windows go next to the focused one, like a tiling WM.
     const at = d.focus ? d.wins.indexOf(d.focus) + 1 : d.wins.length;
@@ -65,6 +65,16 @@ window.WizCore.desktopParts.windows = function ({ agentApp, agentWin, appOf, C, 
     save();
     if (t !== desktopVars.cur) goWs(t); else render();
     return desktopVars.W[id];
+  }
+  /* The Chats + Messenger view shows one app in the centre (wizard-ux issue 2551): a new window never tiles beside another.
+   * It takes the current desk when that shows nothing, else the first desk that shows nothing, else a new desk at the
+   * end (a desk holding only pinned windows, which step aside into the columns, shows nothing). A window that itself
+   * steps aside stays where it was put: it shows in a column, never in the centre. */
+  function ownDesk() {
+    const aside = desktopVars.twinAside, bare = d => d.wins.every(id => typeof aside === 'function' && aside(id));
+    if (bare(desktopVars.ws[desktopVars.cur])) return desktopVars.cur;
+    const i = desktopVars.ws.findIndex(bare); if (i >= 0) return i;
+    desktopVars.ws.push(freshDesk()); return desktopVars.ws.length - 1;
   }
   // A window may refuse to close (an in-progress recording or temporary chat asks first).
   function canLeave(id, checkOnly = false) {
