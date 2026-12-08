@@ -1,0 +1,16 @@
+{
+  "id": "wizard/scan-to-add-wizard",
+  "name": "Scan to add a Wizard",
+  "version": "1.0.0",
+  "author": "wizard",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "phone",
+  "issues": [
+    "humanitylabs-org/wizard-ux#2599"
+  ],
+  "filed_by": "James",
+  "description": "In the Android app, Add a Wizard leads with Scan QR code: point the phone at the QR in Setup on your other computer and that Wizard joins your switcher, while the one you're on stays connected. Typing its address is still there underneath. Browsers without the app's scanner keep the typed form."
+}

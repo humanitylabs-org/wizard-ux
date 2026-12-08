@@ -3,8 +3,8 @@
 // synthetic box only. Phone (QA_W x QA_H, default 412x844, Android), Nebula and a light skin. As a person does it:
 // 1. Chats ▾ → the tag ✈️ Trip: Inbox's new-chat button is there, same size, look and right edge as on Inbox, right above
 //    the tag's message box; it covers neither the box nor any row (the last row scrolls clear of it).
-// 2. Tapping it opens a blank new chat; its first message saves the chat and adds the Trip tag to it (PUT
-//    /wizard/v1/channels/tags), and the chat then shows in the Trip list.
+// 2. Tapping it opens a blank new chat; its first message saves the chat and files it in the Trip folder (PUT
+//    /wizard/v1/channels/membership), and the chat then shows in the Trip list.
 // 3. Inbox and Sent keep their button as before (same place, same look).
 // Main versus routed: a host-profile, a container and a restricted agent's tag do the same, each chat with its own agent.
 // QA_EXPECT=broken (with QA_WEB=<main's web>) proves the tag list has no button before the fix. Shots + report.json to QA_OUT.
@@ -79,11 +79,11 @@ const report = { origin, web, viewport: [VW, VH], cases: [] };
           if (p.includes('/v1/runs') && method === 'GET') return r.abort();
           if (!['GET', 'HEAD'].includes(method)) {
             entry.writes.push({ method, path: p, body: q.postData() || '' });
-            // A new chat: the box saves it, starts its run, and the tag is added to it (live-channels.js tag).
+            // A new chat: the box saves it, starts its run, and it is filed in the folder (live-channels.js move).
             if (method === 'POST' && p === '/wizard/hermes/api/sessions') { const b = q.postDataJSON() || {}; (entry.created = entry.created || []).push(b.id); (entry.createdBy = entry.createdBy || []).push([b.id, u.searchParams.get('agent') || 'hermes']); return r.fulfill({ json: { session: { id: b.id, model: 'fixture-model', provider: 'fixture' } } }); }
             if (method === 'POST' && /\/v1\/runs$/.test(p)) { (entry.runs = entry.runs || []).push(q.postData() || ''); return r.fulfill({ json: { run_id: 'run-qa-' + entry.runs.length } }); }
             if (method === 'POST' && p === '/wizard/v1/phone/reply-notes') return r.fulfill({ json: { ok: true } });
-            if (method === 'PUT' && p === '/wizard/v1/channels/tags') { const b = q.postDataJSON() || {}; (entry.tagged = entry.tagged || []).push(b); return r.fulfill({ json: { sessionId: b.sessionId, tags: b.add ? [b.add] : [] } }); }
+            if (method === 'PUT' && p === '/wizard/v1/channels/membership') { const b = q.postDataJSON() || {}; (entry.moved = entry.moved || []).push(b); const t = threads[b.sessionId]; if (t) t.channel = b.channelId || ''; return r.fulfill({ json: { sessionId: b.sessionId, agent: b.agent || 'hermes', channel: b.channelId || null } }); }
             if (method === 'PUT' && p === '/wizard/thread-seen') return r.fulfill({ json: { ok: true, state: q.postDataJSON() } });
             if (method === 'PUT' && p === '/wizard/v1/channels/read') return r.fulfill({ json: { schema: 'wizard.channel-reads/1', at: {} } });
             if (p === '/wizard/v1/ui-preferences' && ['PUT', 'PATCH'].includes(method)) return r.fulfill({ json: { ...(q.postDataJSON() || {}) } });
@@ -112,7 +112,6 @@ const report = { origin, web, viewport: [VW, VH], cases: [] };
           if (p === '/wizard/v1/setup') return r.fulfill({ json: { first_run: false, seen: true } });
           if (p === '/wizard/v1/channels') return r.fulfill({ json: { schema: 'wizard.channels/1', sort: 'az', migratedAt: iso(now - D), channels: CHANNELS.map(c => ({ ...c, count: Object.values(threads).filter(t => t.channel === c.id).length })), tags: true } });
           if (p === '/wizard/v1/channels/read') return r.fulfill({ json: { schema: 'wizard.channel-reads/1', at: {} } });
-          if (p === '/wizard/v1/channels/tags') { const t = threads[u.searchParams.get('sessionId')]; return r.fulfill({ json: { sessionId: u.searchParams.get('sessionId'), tags: t?.channel ? [t.channel] : [] } }); }
           if (p === '/wizard/v1/boomerangs') return r.fulfill({ json: { reminders: [] } });
           const ag = u.searchParams.get('agent') || '', mine = s => (s.agent || '') === (ag === 'hermes' ? '' : ag);
           if (p === '/wizard/hermes/api/sessions' && u.searchParams.has('channel')) {
@@ -259,11 +258,11 @@ const report = { origin, web, viewport: [VW, VH], cases: [] };
           const ta = page.locator('.ch-thread .ch-compose textarea').filter({ visible: true }).first();
           await ta.click(); await ta.fill('Plan the ferry day'); await nap(200);
           await page.locator('.ch-thread .ch-compose [data-chsend], .ch-thread .ch-compose button[type="submit"]').filter({ visible: true }).first().click();
-          await page.waitForFunction(() => true); for (let i = 0; i < 30 && !(entry.tagged || []).length; i++) await nap(300);
+          await page.waitForFunction(() => true); for (let i = 0; i < 30 && !(entry.moved || []).length; i++) await nap(300);
           await nap(900);
-          S.sent = { created: entry.created || [], tagged: entry.tagged || [], runs: (entry.runs || []).length };
+          S.sent = { created: entry.created || [], moved: entry.moved || [], runs: (entry.runs || []).length };
           assert.equal(S.sent.created.length, 1, 'the first message saves one new chat ' + JSON.stringify(S.sent));
-          assert.deepEqual(S.sent.tagged.map(t => [t.sessionId, t.add]), [[S.sent.created[0], 'trip']], 'that chat carries the Trip tag ' + JSON.stringify(S.sent));
+          assert.deepEqual(S.sent.moved.map(t => [t.sessionId, t.channelId]), [[S.sent.created[0], 'trip']], 'that chat is filed in Trip ' + JSON.stringify(S.sent));
           await shot('after-send');
           // Back from the new chat: the Trip list, and the chat is in it.
           await tapAt('.ch-thread [data-chback]'); await nap(1200);
@@ -279,18 +278,18 @@ const report = { origin, web, viewport: [VW, VH], cases: [] };
             r.look = await look(); await shot('routed-' + kind);
             assert.ok(r.look.fabs === 1 && Math.abs(r.look.fab.r - a.r) <= 1 && r.look.box && r.look.fab.b <= r.look.box.t - 8, kind + ': the routed tag has the button above its box ' + JSON.stringify(r.look));
             assert.ok(r.look.rows.some(x => x.id === 'qa-' + kind), kind + ': the tag lists its agent\'s chat ' + JSON.stringify(r.look.rows));
-            const n0 = (entry.created || []).length, t0 = (entry.tagged || []).length;
+            const n0 = (entry.created || []).length, t0 = (entry.moved || []).length;
             await tapAt('.ch-list .ch-tagfab .ch-fab'); await nap(900);
             const box = page.locator('.ch-thread .ch-compose textarea').filter({ visible: true }).first();
             r.blank = await box.inputValue();
             await box.click(); await box.fill('Check the ' + kind + ' notes'); await nap(200);
             await page.locator('.ch-thread .ch-compose [data-chsend], .ch-thread .ch-compose button[type="submit"]').filter({ visible: true }).first().click();
-            for (let i = 0; i < 30 && (entry.tagged || []).length === t0; i++) await nap(300);
+            for (let i = 0; i < 30 && (entry.moved || []).length === t0; i++) await nap(300);
             await nap(700);
-            r.created = (entry.createdBy || []).slice(n0); r.tagged = (entry.tagged || []).slice(t0);
+            r.created = (entry.createdBy || []).slice(n0); r.moved = (entry.moved || []).slice(t0);
             assert.equal(r.blank, '', kind + ': a blank new chat');
             assert.deepEqual(r.created.map(c => c[1]), [id], kind + ': the chat is saved with the tag\'s own agent ' + JSON.stringify(r));
-            assert.deepEqual(r.tagged.map(t => [t.sessionId, t.add, t.agent]), [[r.created[0][0], 'tag-' + id, id]], kind + ': that agent\'s chat carries the tag ' + JSON.stringify(r));
+            assert.deepEqual(r.moved.map(t => [t.sessionId, t.channelId, t.agent]), [[r.created[0][0], 'tag-' + id, id]], kind + ': that agent\'s chat is filed in the tag ' + JSON.stringify(r));
             await tapAt('.ch-thread [data-chback]'); await nap(1200);
             r.back = { view: await curView(), rows: (await look()).rows.map(x => x.id) };
             assert.equal(r.back.view, '#tag-' + id, kind + ': Back returns to the tag ' + JSON.stringify(r.back));

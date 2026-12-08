@@ -192,7 +192,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Clear status marks in Chats**: One clear mark per chat row.
 - **Desktop keys refresh**: ⌥ keys on chat columns.
 - **Dock position and pinned chats**: Dock edge, pinned chats. Where: Settings › Appearance › Dock position.
-- **Folders instead of tags**: Tags become folders.
 - **Hide the bottom bar in an open chat**: Chat fills the phone.
 - **Inbox as catch-up cards**: Cards, summaries open.
 - **Inbox: the 3 things that matter now**: Hourly ping, urgent only between.
@@ -210,6 +209,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Preview apps your agent builds**: Agent-built apps preview in chat.
 - **Private first setup**: New installs start private with Tinfoil.
 - **Reply buttons on the folded reply**: Quick replies under a folded reply.
+- **Scan to add a Wizard**: Add a Wizard leads with Scan QR code.
 - **Search Try new features**: Search field on this page.
 - **Send and go**: On desktop, sending opens a fresh chat.
 - **Settings pages and Home cards**: Plain Settings pages, pinned cards.
@@ -242,6 +242,7 @@ No longer switches (owners and old chats may still name them):
 - **Messenger in Recent**: on for all.
 - **Tag icons**: on for all.
 - **Icons for every tag**: on for all.
+- **Folders instead of tags**: on for all.
 - **Orb sees what you watch**: on for all.
 - **App header**: on for all.
 - **Choose what buzzes your phone**: on for all.
@@ -302,7 +303,7 @@ No longer switches (owners and old chats may still name them):
 ## How do I…
 
 - **Turn on a new feature (or get them first)?** Settings › About & updates › Channel › For testers (if not already), then Settings › Try new features › the feature's switch.
-- **Turn on Channels?** Nothing to turn on: in Chats tap Tags (Inbox · Tags · Sent); your channels and General are there. (Older boxes: Channels / Activity tabs at the top.)
+- **Turn on Channels?** Nothing to turn on: in Chats tap Folders (Inbox · Folders · Sent); your channels and General are there. (Older boxes: Channels / Activity tabs at the top.)
 - **Make Wizard update automatically?** Settings › About & updates › Updates › Automatic (installs overnight, never during a chat). For apps: Settings › About & updates › Apps › Automatic (checks and updates apps every hour).
 - **Is my Mac app (Wizard for Mac) up to date?** Wizard for Mac only: Settings › About & updates › Wizard for Mac shows its version; Check for updates, Update and restart (a ready one), Download (a full release).
 - **Update now?** When an update is ready, the card at the top of Settings shows Install (or Install now); tap it. 'Interface updated · Reload' just reloads the screen.
