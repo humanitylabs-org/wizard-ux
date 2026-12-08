@@ -100,7 +100,7 @@ public class NoteRecorderTest {
     }
     @Test public void emptyStopThenCancelDoesNotRecreateCustody() throws Exception {
         NoteRecorder.Take take = start(0, null);
-        assertNull(take.stop()); assertFalse(take.cancel(15000)); released();
+        assertNull(take.stop()); assertFalse(take.cancel(ai.wizards.os.recording.CancelPolicy.KEEP_FROM_MS)); released();
         assertFalse(file.exists());
         assertEquals("NOTHING_RECORDED", journal.entry("take").getString("releaseReason"));
     }
@@ -153,13 +153,13 @@ public class NoteRecorderTest {
     }
     @Test public void shortCancelDiscardsAndLongCancelKeeps() throws Exception {
         NoteRecorder.Take take = start(4096, null);
-        assertFalse(take.cancel(14999)); assertFalse(take.cancel(14999));
+        assertFalse(take.cancel(ai.wizards.os.recording.CancelPolicy.KEEP_FROM_MS - 1)); assertFalse(take.cancel(ai.wizards.os.recording.CancelPolicy.KEEP_FROM_MS - 1));
         released(); assertFalse(file.exists());
         assertEquals("USER_DISCARD", journal.entry("take").getString("releaseReason"));
     }
     @Test public void longCancelKeepsAtPolicyBoundary() throws Exception {
         NoteRecorder.Take take = start(4096, null);
-        assertTrue(take.cancel(15000)); assertTrue(take.cancel(15000));
+        assertTrue(take.cancel(ai.wizards.os.recording.CancelPolicy.KEEP_FROM_MS)); assertTrue(take.cancel(ai.wizards.os.recording.CancelPolicy.KEEP_FROM_MS));
         take.abandon(); released(); kept(); assertEquals(1, driver.releases);
     }
     @Test public void abandonKeepsRealAudioAndIsIdempotent() throws Exception {

@@ -198,7 +198,9 @@ window.WizCore.chats = function createChats(H) {
     if (getComputedStyle(container).position === 'static') container.style.position = 'relative';
     const previous = Object.getOwnPropertyDescriptor(w, 'thread');
     Object.defineProperty(w, 'thread', { value: null, writable: true, configurable: true, enumerable: false });
-    const entry = { frame, layer, container, oldPosition, previous, w };
+    // opts.onBack: where Back (or the thread's back arrow) out of this thread lands, when it was opened from a layer
+    // over the app that closed for it (an app's chats list, core/app-chats.js; wizard-ux issue 2583).
+    const entry = { frame, layer, container, oldPosition, previous, w, onBack: typeof opts.onBack === 'function' ? opts.onBack : null };
     hosted.set(wid, entry);
     frame.inert = true; frame.style.visibility = 'hidden'; container.append(layer);
     openChat(wid, sid);
@@ -724,7 +726,7 @@ window.WizCore.chats = function createChats(H) {
     if (W[wid]) renderThreadNow(W[wid]);
     toast('◇', `New private chat on ${o.name}`, 1600);
   }
-  function chatsBack(w) { if (INC?.active(w.id)) { if (INC.close(w.id)) { const c = ch(w.id); c.readNav = (c.readNav || 0) + 1; c.trail = []; c.files = []; c.draft = ''; c.draftFor = ''; w.thread = null; save(); renderChats(w); applyLayout(deskOf(w.id)); } return; } if (closeHosted(w.id)) return; if (w.thread) saveDraft(w.id); if (w.daily) delete w.daily; const c = ch(w.id); if (c.carry) { c.carry = null; c.newModel = null; } c.readNav = (c.readNav || 0) + 1; c.files = []; c.draft = ''; c.draftFor = ''; c.trail = []; w.thread = null; save(); renderChats(w); applyLayout(deskOf(w.id)); }
+  function chatsBack(w) { if (INC?.active(w.id)) { if (INC.close(w.id)) { const c = ch(w.id); c.readNav = (c.readNav || 0) + 1; c.trail = []; c.files = []; c.draft = ''; c.draftFor = ''; w.thread = null; save(); renderChats(w); applyLayout(deskOf(w.id)); } return; } { const e = closeHosted(w.id); if (e) { try { e.onBack?.(); } catch (err) { console.error(err); } return; } } if (w.thread) saveDraft(w.id); if (w.daily) delete w.daily; const c = ch(w.id); if (c.carry) { c.carry = null; c.newModel = null; } c.readNav = (c.readNav || 0) + 1; c.files = []; c.draft = ''; c.draftFor = ''; c.trail = []; w.thread = null; save(); renderChats(w); applyLayout(deskOf(w.id)); }
   /* One step back from a thread: to the thread it was opened from (trail), else to the list. */
   function threadBack(w) {
     const c = ch(w.id), prev = (c.trail || []).pop();

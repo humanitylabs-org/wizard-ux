@@ -52,8 +52,8 @@
   let appOrb = null, orbHost = false, orbGL = null, recBar = null, recTick = 0;
   const orbFacts = () => !chatsMode && frame?.isConnected && frame.parentNode === win ? { wid, app: app?.id || id, name: policy.displayName(app || { id, name: '' }), el: win, bar: head, body: win } : null;
   const orbCtx = () => ({ ...orbFacts(), toast, paint: syncAppOrb,
-    openThread: sid => chats?.openHosted(wid, frame, sid) === true || slimThread(sid),
-    newChat: () => chats?.openHosted(wid, frame, '__new__') === true || slimThread('__new__') });
+    openThread: (sid, opts) => chats?.openHosted(wid, frame, sid, opts) === true || slimThread(sid, opts),
+    newChat: opts => chats?.openHosted(wid, frame, '__new__', opts) === true || slimThread('__new__', opts) });
   /* The slim pin page never loads orb.js (core/pin-doc.js kind 's'). orb.js draws its main orb on #orb as it loads, so
    * a page without one gets a hidden stand-in put to sleep at once, as core/skin-host-boot.js does for the desktop. */
   let orbLib = null;
@@ -202,7 +202,7 @@
   function syncAppOrb() {
     const AC = window.WosAppChats;
     if (AC && !orbHost) { orbHost = true; AC.attach({ wins: () => { const f = orbFacts(); return f ? [f] : []; }, front: () => (chats?.isHosted(wid) ? null : orbFacts()),
-      openThread: (_, sid) => orbCtx().openThread(sid), newChat: () => orbCtx().newChat(), appOfWin: w => (w === wid && !chatsMode ? app?.id || id : '') }); }
+      openThread: (_, sid, opts) => orbCtx().openThread(sid, opts), newChat: (_, opts) => orbCtx().newChat(opts), appOfWin: w => (w === wid && !chatsMode ? app?.id || id : '') }); }
     if (!AC || !orbFacts()) { orbGL?.sleep?.(true); orbGL = null; appOrb?.remove(); appOrb = null; win.classList?.remove?.('has-app-orb'); if (AC) syncRecBar(AC, 'idle'); return; }
     if (!appOrb || appOrb.parentNode !== win) {
       orbGL?.sleep?.(true); orbGL = null;
