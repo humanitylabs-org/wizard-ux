@@ -20,9 +20,9 @@ window.WizCore.chatsParts.undo = function ({ esc, LIVE, paintListsNow, toast, vi
    * inside that Chats window right above its tab bar (else the window's bottom edge), and becomes the inline row once
    * the list shows its slot. opt: { sel, title, wid }: sel a selector of the row in a list; or opt.place, undoPlace(sel)
    * taken before the row left the list.
-   * A sideways swipe puts it away at once (wizard-ux issue 2596, switch wizard/swipe-away, off by default; the shared
-   * gesture in core/swipe-away.js): the archive stands, and a finger resting on it pauses its timer. Never up or down
-   * (the tab bar and the dock are there). */
+   * A sideways swipe puts it away at once (wizard-ux issue 2596; the shared gesture in core/swipe-away.js): the
+   * archive stands, and a finger resting on it pauses its timer. Never up or down (the tab bar and the dock are
+   * there). */
   const ACT_UNDO_MS = 8000;
   const SWIPE = window.WizCore?.swipeAway || null;
   // The attributes that name a row in every Chats list (the list's morph keeps them; core/dom-morph.js).
@@ -112,7 +112,7 @@ window.WizCore.chatsParts.undo = function ({ esc, LIVE, paintListsNow, toast, vi
     el.setAttribute('data-morph-key', 'ch-undo'); // (keyed: a list repaint never reuses it for a row of its own)
     el.innerHTML = `<span>${esc(opt.title ? `${label} · ${opt.title}` : label)}</span><button type="button" data-chundo>Undo</button>`;
     el.querySelector('[data-chundo]').addEventListener('click', () => { if (actUndoEl === el) drop(); else el.remove(); vib(8); undo(); });
-    SWIPE?.(el, { x: true, y: 'none', enabled: SWIPE.on, onHold: on => { if (actUndoEl === el) actUndoT.hold(on); },
+    SWIPE?.(el, { x: true, y: 'none', onHold: on => { if (actUndoEl === el) actUndoT.hold(on); },
       onDismiss: () => { if (actUndoEl === el) actUndoT.clear(); el.style.pointerEvents = 'none'; setTimeout(() => { if (actUndoEl === el) drop(); else el.remove(); }, 160); } });
     actUndoEl = el; cur = { place, wid: opt.wid || '', mode: '' };
     bindAway();

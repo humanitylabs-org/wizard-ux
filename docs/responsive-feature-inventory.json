@@ -1249,7 +1249,7 @@
         "phone",
         "desktop"
       ],
-      "note": "Swipe a pop-up away (wizard-ux#2596): WizCore.swipeAway, the Downloads banner and sheet gesture shared; the Undo, the toast and WosNotify cards use it only while wizard/swipe-away is on."
+      "note": "Swipe a pop-up away (wizard-ux#2596): WizCore.swipeAway, the Downloads banner and sheet gesture shared; the Undo, the toast and WosNotify cards use it too, on for everyone."
     },
     "core/notify.js": {
       "loadedBy": [
@@ -1980,6 +1980,7 @@
     "core/skins.js",
     "core/slim-chat-rows.css",
     "core/status.js",
+    "core/swipe-away.css",
     "core/swipe-away.js",
     "core/thread-swipe-back.js",
     "core/thread-tracker.css",
