@@ -91,8 +91,9 @@ test('repeated advance skips already archived rows; still-watching toast is unch
   await f.act('b'); assert.equal(f.w.thread, 'c');
   await f.act('c'); assert.equal(f.w.thread, null);
 });
-// James, 9 Dec 2026 (issue 2626): the rule follows what is on screen, not the shell. A desktop window too narrow for the
-// list beside the chat shows one pane: Archive there lands on the list like the phone; side by side it still advances.
+// The rule follows what is on screen, not the shell (issue 2626): a desktop window too narrow for the list beside the chat
+// shows one pane, and Archive there lands on the list like the phone; side by side it still advances.
+// owner-correction: humanitylabs-org/wizard-ux#2626 · 2026-12-08 · "when I have it at mobile width, where I only get to see one row, it should return to the list view."
 for (const after of ['stay', 'list']) test(`desktop, one pane: Archive on the open chat lands on the list (after=${after})`, async () => {
   const classic = fixture({ after, drawn: false }); await classic.act();
   assert.equal(classic.w.thread, null, 'Classic: no list row drawn, so the list, not the next chat');
@@ -111,4 +112,12 @@ test('desktop: resizing across the breakpoint changes the next Archive', async (
   await f.act(); assert.equal(f.w.thread, 'c', 'list beside the chat: the next chat');
   wide = false; await f.act('c'); assert.equal(f.w.thread, null, 'narrowed to one pane: the list');
   assert.deepEqual(f.fronts, [null]);
+});
+// A routed agent's chats (the window focused on one agent, its list drawn for that agent only): one pane lands on that
+// agent's list, focus kept; side by side the next chat comes from that agent's drawn rows, never the main list.
+test('routed agent window: one pane lands on that agent\'s list; side by side advances within its rows', async () => {
+  const narrow = fixture({ ids: ['p1', 'p2', 'p3'], open: 'p2', beside: false }); narrow.c.focus = { kind: 'agent', key: 'philosopher' };
+  await narrow.act('p2'); assert.equal(narrow.w.thread, null); assert.deepEqual(narrow.c.focus, { kind: 'agent', key: 'philosopher' }, 'still that agent\'s list');
+  const wide = fixture({ ids: ['p1', 'p2', 'p3'], open: 'p2', beside: true }); wide.c.focus = { kind: 'agent', key: 'philosopher' };
+  await wide.act('p2'); assert.equal(wide.w.thread, 'p3', 'the next of that agent\'s drawn rows');
 });
