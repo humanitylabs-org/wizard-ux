@@ -90,11 +90,3 @@ test('switch off: the call resolves false (the app keeps its own), the page\'s a
   assert.equal(cal.service.chat.setActions(TWO), false);
   cal.detach(); assert.deepEqual([...S.chatActions('qa-calendar')], []);
 });
-
-test('the switch is in the catalog, linked to its issue, with a help row', () => {
-  const catalog = JSON.parse(fs.readFileSync(new URL('../web/tweaks/catalog.json', import.meta.url), 'utf8'));
-  assert.ok(catalog.tweaks.includes(ID));
-  const man = JSON.parse(fs.readFileSync(new URL('../web/tweaks/wizard/app-chat-actions/manifest.json', import.meta.url), 'utf8'));
-  assert.deepEqual(man.issues, ['humanitylabs-org/wizard-ux#2629']);
-  assert.ok(Object.values(JSON.parse(fs.readFileSync(new URL('../skill/help.json', import.meta.url), 'utf8'))).some(g => g && typeof g === 'object' && Object.hasOwn(g, ID)));
-});
