@@ -566,10 +566,6 @@
       "where": "Settings › Try new features › Agent does Google setup",
       "help": "You sign in on your phone."
     },
-    "wizard/hermes-promotion-updates": {
-      "help": "Agent engine follows.",
-      "where": "Settings › Try new features › Approved Hermes on update"
-    },
     "wizard/update-hold-open": {
       "help": "Update banner opens it.",
       "where": "Settings › Try new features › Open the holding app"
