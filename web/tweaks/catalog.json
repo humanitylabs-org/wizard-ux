@@ -28,6 +28,7 @@
     "wizard/try-features-search",
     "wizard/app-list-short-names",
     "wizard/apps-menu-store",
+    "wizard/app-chat-actions",
     "wizard/chat-avatars",
     "wizard/single-agent-names",
     "wizard/header-actions",
