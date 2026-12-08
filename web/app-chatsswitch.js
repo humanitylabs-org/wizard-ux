@@ -182,24 +182,22 @@ window.WizCore.appParts.chatsswitch = function ({ $, appVars, CHATS, CHATS_APP, 
     if (P()?.current?.() === 'chats') { e.stopPropagation(); csOpen('tap'); }
   }, true);
 
-  /* ---- double-tap Chats: back to Inbox (wizard-ux issue 2373, switch wizard/chats-double-tap, off by default; James,
-   * 3 Dec 2026: "if I'm on chats and I have selected another filter, can we make it so double tapping the chats button
-   * returns to the inbox?") ----
+  /* ---- double-tap Chats: back to Inbox (wizard-ux issue 2373; James, 3 Dec 2026: "if I'm on chats and I have
+   * selected another filter, can we make it so double tapping the chats button returns to the inbox?") ----
    * A second tap on the tile within CS_DBL_MS of the first: the menu the first tap opened closes and, in the same
    * handler, the list shows Inbox (a search or filter cleared) scrolled to the top; from another section the first tap
    * went to Chats as always and the second lands on Inbox. An open chat stays open (only the menu closes). Single taps,
-   * the hold and the flip are as before. Off: csDouble() is always false and nothing here runs. */
-  const CS_DBL = 'wizard/chats-double-tap', CS_DBL_MS = 350;
+   * the hold and the flip are as before. */
+  const CS_DBL_MS = 350;
   // The two taps are timed by their finger-down times (the event's own time stamp), so a phone busy painting the menu
   // the first tap opened still sees a quick second tap as one.
   var csDown = { at: -1e9, gap: 1e9, pair: false };
-  function csDoubleOn() { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(CS_DBL); } catch (_) { return false; } }
   function csDownAt(e) {
     const t = Number(e.timeStamp) || (typeof performance !== 'undefined' ? performance.now() : Date.now());
     csDown = csDown.pair ? { at: t, gap: 1e9, pair: false } : { at: t, gap: t - csDown.at, pair: false }; // (a third tap starts a new pair)
   }
   function csDouble() {
-    if (!csDoubleOn() || csDown.pair || !(csDown.gap >= 0 && csDown.gap < CS_DBL_MS)) return false;
+    if (csDown.pair || !(csDown.gap >= 0 && csDown.gap < CS_DBL_MS)) return false;
     csDown.pair = true; return true;
   }
   function csInbox() {
