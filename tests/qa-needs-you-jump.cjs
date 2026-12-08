@@ -103,7 +103,7 @@ const cases = (process.env.QA_CASES || 'phone,phone-doc,classic,ai-apps,ai-narro
         else await page.evaluate(phone => phone ? __wos.openSheet('inbox') : __wux.openChatsList(), phone);
         await page.evaluate(() => document.fonts.ready); await nap(600);
         const vis = sel => page.locator(sel).filter({ visible: true }).first();
-        await vis(ai ? `.aad-rw[data-sid="${sid}"] .aad-row` : `[data-chopen="${sid}"]`).click();
+        await vis(`[data-chopen="${sid}"]`).click(); // AI apps lists chats in its own .ch-list too (its old .aad-rw rows are gone)
         await page.waitForFunction(() => [...document.querySelectorAll('.ch-msgs .msg.a')].filter(n => n.getClientRects().length).length >= 9, null, { timeout: 15000 });
         await nap(3600); // through the opening settle
         // The visible pills' words ('' when hidden) and the thread's scroll box.
