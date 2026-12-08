@@ -205,17 +205,15 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Old AI in Welcome**: Importer step: Welcome, Mac setup.
 - **One app frame**: Every app's header.
 - **One quiet phone notification**: Android: no Ready line.
-- **One Stop button**: Running chat: Stop only in the box.
 - **One-tap Snooze · bottom of Ready**: Snooze parks it at Ready's bottom.
 - **Preview apps your agent builds**: Agent-built apps preview in chat.
 - **Private first setup**: New installs start private with Tinfoil.
-- **Repair the agent's Wizard connection**: `wizard link` fixes failing tools.
 - **Reply buttons on the folded reply**: Quick replies under a folded reply.
+- **Search Try new features**: Search field on this page.
 - **Send and go**: On desktop, sending opens a fresh chat.
 - **Settings pages and Home cards**: Plain Settings pages, pinned cards.
 - **Share feature counts**: Shares tried switches, thumbs, an id.
 - **Short answer first**: One-line answer first; tap for all.
-- **Short app names in the bar**: Bar: short names.
 - **Smart inbox: only what needs you**: Inbox: only what blocks you.
 - **Subject avatars in Chats**: Each chat shows a subject emoji.
 - **Summary or full reply**: Summary card or full reply.
@@ -227,12 +225,14 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Zoom in on pictures**: Zoom buttons.
 
 Switches that are ordinary settings or views, not tester switches:
-- **Notifications in Chats**: Chats is the inbox: Notifications’ alerts and app inbox feeds are yellow threads in Chats, labelled with their app (several from one app fold into one row), with Open, Done, Snooze and Resolve this; done ones under Archive. Where: Settings › Chats & app screens › Notifications › Notifications in Chats (on for everyone).
+- **Notifications in Chats**: Chats is the inbox: Notifications’ alerts and app inbox feeds are yellow threads in Chats, labelled with their app (one row per app), with Open, Done, Snooze and Resolve this; done ones under Archive. Where: Settings › Chats & app screens › Notifications › Notifications in Chats (on for everyone).
 - **Different shell view - AI apps**: Chats left, chat centre, apps right. Where: desktop: Settings › Appearance › Shell view › AI apps (Desks is the other choice). (desktop only).
 - **Open the holding app**: Update banner opens it. Where: Settings › Try new features › Open the holding app.
 
 No longer switches (owners and old chats may still name them):
 - **Archive stays archived**: on for all: Archive holds, a reply never un-archives it.
+- **Repair the agent's Wizard connection**: on for all: `wizard link` always restores a missing or stale gateway token, and `wizard doctor` always checks it.
+- **Bar: short names**: on for all.
 - **Agent does Google setup**: on for all.
 - **Filled phone bar**: on for all.
 - **Send some answers**: on for all.

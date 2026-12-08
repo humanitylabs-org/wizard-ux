@@ -393,7 +393,12 @@
     const features = !testers ? '' : grouped ? groupedHtml([...rows, ...picks]) : ordered.map(t => t.html).join('');
     // For everyone, or the channel not read yet: a switch that is on keeps its options, without the switch itself.
     const opts = testers ? '' : list.filter(t => !t.view && t.on && tweakOpts.has(t.id)).map(t => `<div class="st-row static tw-row"><span class="st-tx"><b>${esc(t.name)}</b></span></div><div class="tw-opts" data-tweak-opts="${esc(t.id)}"></div>`).join('');
-    const tryNew = testers && features ? `<div class="tw-group" data-try-features><h4>Try new features</h4><p class="st-hint">Unfinished features you can switch on to try. The team can see which ones you use only if you allow it${moved ? ' in Settings › Privacy' : ''}.</p>${err}<div class="tw-list">${features}</div></div>` : '';
+    // Its own search field on top (wizard-ux issue 2565, switch wizard/try-features-search, off by default): tryFilter
+    // narrows the painted rows; off: no field and the markup as before.
+    const searching = !!(testers && features && typeof trySearchOn === 'function' && trySearchOn());
+    if (searching) tryAreas = new Map([...rows, ...picks].map(t => [t.id, areaTitle(t.area)]));
+    const finder = searching ? `<div class="st-search tw-search" role="search"><input type="search" data-try-search="" placeholder="Search features" aria-label="Search Try new features" autocomplete="off" spellcheck="false" value="${esc(tryQuery)}"></div>` : '';
+    const tryNew = testers && features ? `<div class="tw-group" data-try-features>${finder}<h4>Try new features</h4><p class="st-hint">Unfinished features you can switch on to try. The team can see which ones you use only if you allow it${moved ? ' in Settings › Privacy' : ''}.</p>${err}<div class="tw-list">${features}</div>${finder ? '<p class="st-search-none" role="status" data-try-none hidden></p>' : ''}</div>` : '';
     const optsHtml = opts ? `<div class="tw-group"><div class="tw-list">${opts}</div></div>` : '';
     if (part === 'try') return tryNew || optsHtml ? `${tryNew}${optsHtml}` : '';
     return `${viewPicker}${viewRows ? `<div class="tw-group"><h4>Views</h4>${err}<div class="tw-list">${viewRows}</div></div>` : ''}`;
@@ -475,6 +480,45 @@
     if (!tryVisit.sort) return items;
     const was = t => { if (!tryVisit.on.has(t.id)) tryVisit.on.set(t.id, !!t.on); return tryVisit.on.get(t.id); };
     return [...items.filter(t => !was(t)), ...items.filter(t => was(t))];
+  }
+  /* Search within Try new features (wizard-ux issue 2565, switch wizard/try-features-search, off by default; James, 8 Dec
+   * 2026: "search at the top of that section ... not having to go back to the main settings menu"). The field sits on top
+   * of the page; the text lasts one visit (the page's enter/leave hooks clear it) and never changes a switch. tryFilter
+   * narrows the rows already painted (each row's name, description, switch id and area or group name, every word, any
+   * case), hides groups and jump chips with nothing left, recounts the group headings and shows "No features match" when
+   * nothing does. It runs on each keystroke without a repaint, so the field keeps its focus, caret and IME word, and after
+   * every repaint (a flip), so the text, the list and the scroll stay. */
+  const TRY_SEARCH = 'wizard/try-features-search';
+  function trySearchOn() { try { return String(document.documentElement?.dataset?.tweaks || '').split(' ').includes(TRY_SEARCH); } catch (e) { return false; } }
+  let tryQuery = '', tryAreas = new Map(); // the text in the field this visit; switch id -> its area's name (one list too)
+  const areaTitle = area => (AREAS.find(([key]) => key === area) || BEHIND)[1];
+  function tryFilter(scope) {
+    const box = scope?.querySelector?.('[data-try-features]'); if (!box?.querySelector('[data-try-search]')) return;
+    const words = tryQuery.toLowerCase().split(/\s+/).filter(Boolean);
+    const rows = [...box.querySelectorAll('[data-tweak-toggle], [data-chat-tweak], [data-try-choice]')].filter(n => !n.closest('.tw-opts'));
+    const isOn = n => n.matches('[data-try-choice]') ? !!n.querySelector('[data-choice-pick]:not([data-choice-pick=""])[aria-checked="true"]') : n.getAttribute('aria-checked') === 'true';
+    let shown = 0;
+    for (const n of rows) {
+      const id = n.dataset.tweakToggle || n.dataset.chatTweak || (n.dataset.tryChoice ? 'choice:' + n.dataset.tryChoice : '');
+      const text = [id, ...[...n.querySelectorAll('[data-choice-pick]')].map(p => p.dataset.choicePick), ...[...n.querySelectorAll('b, small:not(.tw-by)')].map(s => s.textContent),
+        n.closest('[data-try-area]')?.getAttribute('aria-label') || '', tryAreas.get(id) || ''].join(' ').toLowerCase();
+      const hit = words.every(w => text.includes(w)); n.hidden = !hit; if (hit) shown++;
+      const opts = n.nextElementSibling; if (opts?.matches('.tw-opts')) opts.hidden = !hit;
+    }
+    for (const g of box.querySelectorAll('[data-try-area]')) {
+      const left = [...g.querySelectorAll('[data-tweak-toggle], [data-chat-tweak], [data-try-choice]')].filter(n => !n.closest('.tw-opts') && !n.hidden);
+      g.hidden = !left.length;
+      const count = g.querySelector('.tw-ix-h small'), off = left.filter(n => !isOn(n)).length;
+      if (count) count.textContent = ` · ${left.length}${off ? ` · ${off} off` : ''}`;
+      for (const chip of box.querySelectorAll('[data-try-jump]')) if (chip.dataset.tryJump === g.dataset.tryArea) chip.hidden = g.hidden;
+    }
+    const bar = box.querySelector('[data-try-jump-bar]'); if (bar) bar.hidden = !shown;
+    const none = box.querySelector('[data-try-none]');
+    if (none) { none.hidden = !!shown || !words.length; none.textContent = shown || !words.length ? '' : `No features match “${tryQuery.trim()}”`; }
+  }
+  function trySearchInput(ctx, el) {
+    if (!el.matches?.('[data-try-search]')) return;
+    tryQuery = String(el.value || ''); tryFilter(el.closest('[data-settings-feature]'));
   }
   let authorList = null;
   const tweakOpts = new Map(); // tweak id -> its options node (skin-host api.settings.section(.., 'look', node))
@@ -769,8 +813,9 @@
   // Try new features, its own page (wizard-ux issue 1190: skins are a look only, so no switch lives on Look).
   register({ id: 'try-features', page: 'try-features', aliases: ['try-new-features', 'feature-switches'],
     html: () => tweakRows(window.WosSkin, 'try'),
-    enter() { tryVisit = null; }, leave() { tryVisit = null; }, // off-first order is per visit (issue 2287)
-    painted(ctx, section) { for (const slot of section?.querySelectorAll?.('[data-tweak-opts]') || []) { const n = tweakOpts.get(slot.dataset.tweakOpts); if (n && n.parentNode !== slot) slot.append(n); } },
+    enter() { tryVisit = null; tryQuery = ''; }, leave() { tryVisit = null; tryQuery = ''; }, // off-first order and the search text are per visit (issues 2287, 2565)
+    painted(ctx, section) { for (const slot of section?.querySelectorAll?.('[data-tweak-opts]') || []) { const n = tweakOpts.get(slot.dataset.tweakOpts); if (n && n.parentNode !== slot) slot.append(n); } tryFilter(section); },
+    input: trySearchInput,
     deferRefresh: () => [...tweakOpts.values()].some(n => n.contains?.(document.activeElement) && document.activeElement?.matches?.('input, textarea')),
     act: (ctx, el) => tryJump(el) || settingAct(ctx, el) });
   // Window opacity: one slider for the glass behind every window (Chats and every app). Per device, like the skin.

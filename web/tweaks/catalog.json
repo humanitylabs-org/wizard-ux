@@ -15,7 +15,6 @@
     "miguel/now-playing",
     "miguel/calm-offline",
     "wizard/update-bug-reports",
-    "wizard/link-token-repair",
     "wizard/private-first-setup",
     "wizard/bring-old-ai-onboarding",
     "wizard/desktop-bottom-bar",
@@ -25,6 +24,7 @@
     "wizard/reply-card-buttons",
     "wizard/reply-card-swap",
     "wizard/feature-groups",
+    "wizard/try-features-search",
     "wizard/chat-avatars",
     "wizard/single-agent-names",
     "wizard/header-actions",
@@ -57,9 +57,7 @@
     "wizard/agent-build-previews",
     "wizard/messenger-default",
     "wizard/status-marks",
-    "wizard/app-short-names",
-    "wizard/inbox-cards",
-    "wizard/one-stop"
+    "wizard/inbox-cards"
   ],
   "defaults": [
     "wizard/update-hold-open"

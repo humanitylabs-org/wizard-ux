@@ -952,12 +952,26 @@
       ],
       "note": "Direct entrypoint import"
     },
+    "core/phone-banner.js": {
+      "loadedBy": [
+        "phone",
+        "desktop"
+      ],
+      "note": "Direct entrypoint import: the Get Wizard on your phone banner (wizard-ux#2569)"
+    },
     "core/phone-bar.js": {
       "loadedBy": [
         "phone",
         "desktop"
       ],
       "note": "Direct entrypoint import: the phone's bottom bar (tiles, Messenger slot), drawn by the phone and by the desktop's narrower window (wizard-ux issue 2238)"
+    },
+    "core/phone-banner.js": {
+      "loadedBy": [
+        "phone",
+        "desktop"
+      ],
+      "note": "Direct entrypoint import: the Get Wizard on your phone banner on the desktop; on the phone it marks that a phone opened this Wizard (wizard-ux PR 2569)"
     },
     "core/photos-relay.js": {
       "loadedBy": [
@@ -1904,6 +1918,8 @@
     "core/own-views.js",
     "core/pages.css",
     "core/pages.js",
+    "core/phone-banner.css",
+    "core/phone-banner.js",
     "core/phone-bar.js",
     "core/phone-connect.css",
     "core/phone-connect.js",

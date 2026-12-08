@@ -49,7 +49,7 @@ Back: `WizEscapeBack`,`WosBack`; `WizChatsHost.registerBack`/back.push share rec
 | Pages: list, viewer, editor, history, bridge | `WosPages` (`pages.js`) |
 | Action/attach menu | `WosContextMenu` (`context-menu.js`; open/attach) |
 | App setup | `WosAppSetup` (`app-setup.js`) |
-| Chats | `WizCore` (`chats.js`); desktop `keepThreadOpen`; `WizConfig.chatAfterAction`; Archive/Snooze→`archiveOrder`, `leaveFinishedThread`; `WizLive.messages`/`firstMessages`/`readyRank`; `setFocus`/`migrateChatsFocus`; `--wos-note-quiet`; Esc→`CHATS.clearFilter(id::list)`; `inboxIds`, `attentionTriage` |
+| Chats | `WizCore` (`chats.js`); desktop `keepThreadOpen`; `WizConfig.chatAfterAction`; Archive/Snooze→`archiveOrder`, `leaveFinishedThread`; `WizLive.messages`/`firstMessages`/`readyRank`; `setFocus`/`migrateChatsFocus`; `--wos-note-quiet`; Esc→`CHATS.clearFilter(id::list)`; `inboxIds`, `attentionTriage`; one Stop (`chats-threadacts.js`) |
 | Chats list model | `WizChatsListModel` (`chats-list-model.js`): `executionStatus`/`isListWorking`; `workingSort`; stalled waits Ready; `background`, failed helper, `followUpWorking`: Working; `WizLive.workingOrder`; `activityList`, `placeOf`/`learnedPlace`/`wantedResult`; Ready's `orderBar`; `sentThreads` no stray |
 | Pane placement | `WizCore.panes` (`pane-layout.js`): Classic split/cols; tiled/centre/pair/full geometry/focus/ratios/dock (<1100px bar); AI keys/Back |
 | Phone bar | `WizCore.phoneBar` (`phone-bar.js`): bar, `point`, `defaultSlot`; filled |
@@ -115,7 +115,7 @@ Back: `WizEscapeBack`,`WosBack`; `WizChatsHost.registerBack`/back.push share rec
 | Motion | `WizardMotion` (`web/motion/wizard-motion.js`) |
 | Tour/help, responsive Done, skip/exit; desktop `WosTour.desk` | `WosTour` (`tour.js`) |
 | Install prompt; `hold(on, owner?)` during tours/overlays | `WizardPwaInstall` (`web/pwa-install.js`) |
-| First run (Welcome, Setup), tour | `WosWelcome` (`welcome.js`, +reconnect); `WosSetupLaunch`; checklist `setup/setup.js`+get-set-up; phone: `WizPhoneConnect` (`phone-connect.js`+brief) |
+| First run (Welcome, Setup), tour | `WosWelcome` (`welcome.js`, +reconnect); `WosSetupLaunch`; checklist `setup/setup.js`+get-set-up; phone: `WizPhoneConnect` (`phone-connect.js`+brief), `WizPhoneBanner` |
 
 ## App voice/audio
 

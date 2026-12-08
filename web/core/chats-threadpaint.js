@@ -271,10 +271,10 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
     // Stop shows the moment a send is pending (Sending…/Starting…, upload, transcription), not only once the run
     // id arrives: before the run exists it withdraws the send (LIVE.cancelSend), after that it stops the run.
     const canStop = working && !held && s.status !== 'stopping' && (!!s.runId || s.pend !== undefined); // a send a restart holds is saved, not running (issue 1432)
-    // One Stop (wizard-os issue 1381, switch wizard/one-stop): a running chat's one Stop is the red square. A chat kept
-    // Working only by a follow-up watcher gets it too (data-chstop="watch": it stops the watcher), and the row under the
-    // last reply drops its Stop (Stop watching) for as long as the chat runs.
-    const oneStop = !isNew && !!s && !held && !!globalThis.WizCore?.oneStopOn?.() && (canStop || (s.followUp?.active === true && Number(s.followUp.count) > 0 && !!globalThis.WizChatsListModel?.isListWorking?.(s)));
+    // One Stop (wizard-os issue 1381, on for everyone, switch wizard/one-stop removed): a running chat's one Stop is
+    // the red square. A chat kept Working only by a follow-up watcher gets it too (data-chstop="watch": it stops the
+    // watcher), and the row under the last reply drops its Stop (Stop watching) for as long as the chat runs.
+    const oneStop = !isNew && !!s && !held && (canStop || (s.followUp?.active === true && Number(s.followUp.count) > 0 && !!globalThis.WizChatsListModel?.isListWorking?.(s)));
     const rpl = !(isNew && TAG) ? KIT.drafts.get(dkey).reply : null; // an app item (Notifications, Wisdom passage) waiting with this draft
     PW?.ensureModels();
     // The model lives in the message box, bottom-right (James 18 Oct 2026); the header keeps the whole width for the title.
