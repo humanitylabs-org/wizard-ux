@@ -16,7 +16,6 @@
     "miguel/calm-offline",
     "wizard/failure-reason",
     "wizard/update-bug-reports",
-    "wizard/link-token-repair",
     "wizard/private-first-setup",
     "wizard/bring-old-ai-onboarding",
     "wizard/desktop-bottom-bar",
