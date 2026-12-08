@@ -1,5 +1,5 @@
 // Filled phone bar (wizard-ux issue 2484, on for everyone since 6 Dec 2026): core/phone-bar.js, the one bar both
-// shells draw, always gives its four tiles filled shapes and the names Home, Agents, Messages, Apps. Runs the real
+// shells draw, always gives its four tiles filled shapes and the names Home, AI chats, Messages, Apps. Runs the real
 // file in node:vm against a fake page. The browser run, with the bar's height, sizes, colours and the orb's mic, is
 // tests/qa-phone-bar-filled.cjs.
 import test from 'node:test';
@@ -19,44 +19,44 @@ const CHATS_APP = { id: 'wizard', name: 'Chats' };
 const names = m => [...(m.left + m.right).matchAll(/<span class="sec-nm">([^<]+)</g)].map(x => x[1]);
 const shapes = m => [...(m.left + m.right).matchAll(/data-pbf="(\w+)"/g)].map(x => x[1]);
 
-test('filled shapes and the names Home, Agents, Messages, Apps; the count stays on Agents', () => {
+test('filled shapes and the names Home, AI chats, Messages, Apps; the count stays on the chats tile', () => {
   const PB = core();
   const m = PB.html(PB.tiles({ CHATS_APP, slotApp: app('messenger', 'Messenger'), badge: id => ({ wizard: '12', messenger: '2' })[id] || '' }), { here: 'chats' });
-  assert.deepEqual(names(m), ['Home', 'Agents', 'Messages', 'Apps']);
+  assert.deepEqual(names(m), ['Home', 'AI chats', 'Messages', 'Apps']);
   assert.deepEqual(shapes(m), ['home', 'chats', 'slot', 'apps']);
   // filled, no outline: every shape takes its tile's sheen, none is stroked; no app sigil or per-app colour
   for (const n of ['home', 'chats', 'slot', 'apps']) assert.match(m.left + m.right, new RegExp(`<linearGradient id="pbf-${n}"[^>]*>.*?currentColor 85%, white.*?currentColor 91%, black.*?<g fill="url\\(#pbf-${n}\\)" stroke="none">`));
   assert.doesNotMatch(m.left + m.right, /sgi|--c:|sec-empty|sec-grid/);
-  assert.match(m.left, /aria-label="Agents, 12 waiting"[^>]*aria-current="page"/);
+  assert.match(m.left, /aria-label="AI chats, 12 waiting"[^>]*aria-current="page"/);
   assert.match(m.left, /<b class="sec-bg">12<\/b>/);
   assert.match(m.right, /aria-label="Messages, 2 waiting"/);
   // no Messenger installed: still Messages (its menu offers to get it)
-  assert.deepEqual(names(PB.html(PB.tiles({ CHATS_APP }), {})), ['Home', 'Agents', 'Messages', 'Apps']);
+  assert.deepEqual(names(PB.html(PB.tiles({ CHATS_APP }), {})), ['Home', 'AI chats', 'Messages', 'Apps']);
 });
 
 // owner-correction: humanitylabs-org/wizard-ux#2586 · 2026-12-08 · "Rename it to \"AI chats\" in the main navigation"
-test('AI chats in the bar (wizard/ai-chats-label, wizard-ux issue 2586): the chats tile reads AI chats, badge unchanged; off: Agents', () => {
+test('AI chats in the bar (wizard-ux issue 2586, on for everyone since 8 Dec 2026): the chats tile reads AI chats, badge unchanged', () => {
   const tiles = PB => PB.html(PB.tiles({ CHATS_APP, slotApp: app('messenger', 'Messenger'), badge: id => ({ wizard: '12', messenger: '2' })[id] || '' }), { here: 'chats' });
-  const on = tiles(core({ tweaks: 'wizard/phone-bar-big wizard/ai-chats-label' }));
+  const on = tiles(core({ tweaks: 'wizard/phone-bar-big' }));
   assert.deepEqual(names(on), ['Home', 'AI chats', 'Messages', 'Apps']);
   assert.match(on.left, /aria-label="AI chats, 12 waiting"[^>]*aria-current="page"/);
   assert.match(on.left, /<b class="sec-bg">12<\/b>/);
   assert.deepEqual(shapes(on), ['home', 'chats', 'slot', 'apps']);
-  // off (and another switch alone): today's Agents, same badge
-  const off = tiles(core({ tweaks: 'wizard/phone-bar-big' }));
-  assert.deepEqual(names(off), ['Home', 'Agents', 'Messages', 'Apps']);
-  assert.match(off.left, /aria-label="Agents, 12 waiting"/);
-  assert.equal(on.left.replace(/AI chats/g, 'Agents'), off.left, 'only the words change');
-  assert.equal(on.right, off.right);
+  // no tweaks at all: still AI chats, same badge (there is no off path any more)
+  const bare = tiles(core());
+  assert.deepEqual(names(bare), ['Home', 'AI chats', 'Messages', 'Apps']);
+  assert.match(bare.left, /aria-label="AI chats, 12 waiting"/);
+  assert.equal(on.left, bare.left);
+  assert.equal(on.right, bare.right);
   // with AI and Humans on as well, that switch's own AI / AI chats words show as before
-  const PB = core({ tweaks: 'wizard/ai-chats-label' });
+  const PB = core();
   assert.match(PB.html(PB.tiles({ CHATS_APP, named: true }), {}).left, /sec-short">AI<.*sec-long">AI chats</);
 });
 
 test('an app pinned into the third slot, or open in Apps, keeps its own icon and name', () => {
   const PB = core({ pin: 'notes' });
   const m = PB.html(PB.tiles({ CHATS_APP, slotApp: app('notes', 'Notes'), isPinned: true, appsApp: app('wizard-calendar', 'Calendar'), badge: () => '3' }), {});
-  assert.deepEqual(names(m), ['Home', 'Agents', 'Notes', 'Calendar']);
+  assert.deepEqual(names(m), ['Home', 'AI chats', 'Notes', 'Calendar']);
   assert.deepEqual(shapes(m), ['home', 'chats']);
   assert.doesNotMatch(m.right, /waiting/, 'a pinned app carries no Messages count');
 });
@@ -72,10 +72,10 @@ test('with AI and Humans (wizard/phone-chat-bar): its names win, the icons are s
 test('no page at all, as in a worker: still filled', () => {
   const ctx = { window: { WizCore: {} }, JSON, Object, String }; ctx.window.window = ctx.window; vm.createContext(ctx); vm.runInContext(barSrc, ctx);
   const W = ctx.window.WizCore.phoneBar;
-  assert.deepEqual(names(W.html(W.tiles({ CHATS_APP }), {})), ['Home', 'Agents', 'Messages', 'Apps']);
+  assert.deepEqual(names(W.html(W.tiles({ CHATS_APP }), {})), ['Home', 'AI chats', 'Messages', 'Apps']);
 });
 
-/* The two bubbles (wizard-ux issue 2514): Agents is Lucide's message-circle and Messages its message-square, each filled
+/* The two bubbles (wizard-ux issue 2514): the chats tile's shape is Lucide's message-circle and Messages its message-square, each filled
  * plus its 2 px round stroke, as one silhouette (not a body and a separately drawn tail), scaled to the ink it had:
  * Agents 19.7 px at 2.15,2.95, Messages 18.7 px at 2.65,2.95. Checked point by point on a 0.05 px grid against the
  * stroked Lucide original, flattened here (M L H V A Z, absolute and relative). */
@@ -109,7 +109,7 @@ function flatten(d) {
 const inside = (P, [px, py]) => { let n = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [xi, yi] = P[i], [xj, yj] = P[j]; if ((yi > py) !== (yj > py) && px < (xj - xi) * (py - yi) / (yj - yi) + xi) n = !n; } return n; };
 const near = (P, [px, py], d) => P.some(([x1, y1], i) => { const [x2, y2] = P[(i + 1) % P.length], vx = x2 - x1, vy = y2 - y1, t = Math.max(0, Math.min(1, ((px - x1) * vx + (py - y1) * vy) / (vx * vx + vy * vy || 1))); return Math.hypot(px - x1 - t * vx, py - y1 - t * vy) <= d; });
 
-test('Agents and Messages are the stroked Lucide message-circle and message-square, at their 19.7 and 18.7 px ink', () => {
+test('the chats tile and Messages are the stroked Lucide message-circle and message-square, at their 19.7 and 18.7 px ink', () => {
   const PB = core();
   const m = PB.html(PB.tiles({ CHATS_APP, slotApp: app('messenger', 'Messenger') }), {});
   const all = m.left + m.right;
