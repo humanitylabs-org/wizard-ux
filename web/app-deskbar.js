@@ -103,14 +103,14 @@ window.WizCore.appParts.deskbar = function ({ $, $$, ago, APP, applyLayout, appV
     else { const fresh = makeWin(w); fresh.className = el.className; fresh.style.cssText = el.style.cssText; el.replaceWith(fresh); mountWin(w, fresh); applyLayout(deskOf(id)); }
     toast('↻', 'Refreshed', 900);
   }
-  // A finger on the toast pauses its timer, and a swipe sideways or up puts it away (wizard-ux issue 2596, switch
-  // wizard/swipe-away, off by default; the shared gesture in core/swipe-away.js). Off, the timer runs as always.
+  // A finger on the toast pauses its timer, and a swipe sideways or up puts it away (wizard-ux issue 2596; the
+  // shared gesture in core/swipe-away.js).
   const SWIPE = window.WizCore.swipeAway, toastT = SWIPE?.timer() || (() => { let t = 0; return { set: (f, ms) => { clearTimeout(t); t = setTimeout(f, ms); }, clear: () => clearTimeout(t), hold() {} }; })();
   function toast(icon, text, ms = 2200) {
     const t = $('#toast'); delete t.dataset.opening; t.classList.remove('got-it'); t.innerHTML = `<span class="ti">${window.WizBrand.icon(icon)}</span><span>${text}</span>`; t.classList.add('show');
     toastT.set(() => t.classList.remove('show'), ms);
   }
-  { const t = $('#toast'); if (t) SWIPE?.(t, { y: 'edge', enabled: SWIPE.on, onHold: on => toastT.hold(on), onDismiss: () => { toastT.clear(); t.classList.remove('show'); } }); }
+  { const t = $('#toast'); if (t) SWIPE?.(t, { y: 'edge', onHold: on => toastT.hold(on), onDismiss: () => { toastT.clear(); t.classList.remove('show'); } }); }
 
   /* ---------------- voice ---------------- */
   const V = { state: 'idle', kind: 'auto', route: store.get('routeV', 0) >= 2 ? store.get('route', 'auto') : (store.set('routeV', 2), store.set('route', 'auto'), 'auto'), rec: null, stream: null, chunks: [], parts: [], ac: null, an: null, t0: 0, acc: 0, raf: 0, sim: false, stopAsked: false, cancelled: false, simText: '' };

@@ -1,4 +1,0 @@
-/* Swipe pop-ups away (wizard-ux issue 2596): the pop-ups take the finger for themselves (no page pan, no text
- * selection under a mouse drag), and the desktop toast, which lets clicks through unless it has a button, can be held. */
-html[data-tweaks~="wizard/swipe-away"] :is(.ch-undo, #toast.toast, .wz-nx) { touch-action: none; -webkit-user-select: none; user-select: none; }
-html[data-tweaks~="wizard/swipe-away"] #toast.toast:is(.on, .show) { pointer-events: auto; cursor: grab; }

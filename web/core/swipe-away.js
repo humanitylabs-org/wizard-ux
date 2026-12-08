@@ -22,17 +22,15 @@
  *     app.js sheetDrag): opts.panel, opts.scrim, opts.handle(target), opts.enabled, opts.onDismiss, opts.onPress(e), opts.dragClass
  *   WizCore.swipeAway.timer() → { set(fn, ms), clear(), hold(on) }   an auto-hide timer a finger pauses; the release
  *     resumes it with what was left (at least 1.2 s, so it never vanishes under a lifting finger)
- *   WizCore.swipeAway.on()   the switch wizard/swipe-away (off by default) is on
  */
 (() => {
   'use strict';
   window.WizCore = window.WizCore || {};
   if (window.WizCore.swipeAway) return;
-  const SWITCH = 'wizard/swipe-away', SLOP = 8, MIN_LEFT = 1200;
+  const SLOP = 8, MIN_LEFT = 1200;
   const trusted = e => !!e && e.isTrusted === true;   // a real press; a script's dispatchEvent() is false
   const clock = () => { try { return performance.now(); } catch (_) { return Date.now(); } };
   const flung = (d, ms) => d > 90 || (d > 30 && d / (ms || 1) > 0.6);
-  const on = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(SWITCH); } catch (_) { return false; } };
   const desktop = () => { try { return document.documentElement.dataset.shell === 'desktop'; } catch (_) { return false; } };
   const ok = f => { try { return f(); } catch (_) { return false; } };
 
@@ -169,6 +167,6 @@
     };
   }
 
-  swipeAway.pull = pull; swipeAway.timer = timer; swipeAway.on = on; swipeAway.SWITCH = SWITCH;
+  swipeAway.pull = pull; swipeAway.timer = timer;
   window.WizCore.swipeAway = Object.freeze(swipeAway);
 })();

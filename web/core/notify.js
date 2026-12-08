@@ -93,9 +93,9 @@
     el.className = 'wz-nx'; el.dataset.id = id;
     const n = { id, el, opts: { ...opts }, timer: timer() };
     el.addEventListener('click', e => tap(n, e));
-    // Swipe it away, sideways or up (wizard-ux issue 2596, switch wizard/swipe-away, off by default; the shared gesture
-    // in core/swipe-away.js): it only closes, never runs an action or onClose (×); a finger on it pauses its timer.
-    SWIPE?.(el, { x: true, y: 'up', enabled: SWIPE.on, onHold: on => n.timer.hold(on), onDismiss: () => close(id) });
+    // Swipe it away, sideways or up (wizard-ux issue 2596; the shared gesture in core/swipe-away.js): it only closes,
+    // never runs an action or onClose (×); a finger on it pauses its timer.
+    SWIPE?.(el, { x: true, y: 'up', onHold: on => n.timer.hold(on), onDismiss: () => close(id) });
     live.set(id, n); paint(n);
     host().prepend(el);
     // At most three cards, docked banners included: the oldest plain notice goes first. One waiting for an answer goes
