@@ -93,8 +93,8 @@ window.WizCore.appParts.chatsswitch = function ({ $, appVars, CHATS, CHATS_APP, 
     csEl.style.setProperty('--ap-above', Math.round(dv.bottom - top + 4) + 'px');
   }
   function csPaint() { if (csState.open) { const t = csEl.querySelector('.ap-body')?.scrollTop || 0; csEl.innerHTML = csHtml(); csMark(csState.hot); const g = csEl.querySelector('.ap-body'); if (g) g.scrollTop = t; } }
-  // ctx.w: the list whose title opened it (chats-sent.js); an app's chats list over its app (wizard-ux issue 2584,
-  // switch wizard/app-chats-list) switches its own views there, never the main Chats window's.
+  // ctx.w: the list whose title opened it (chats-sent.js); an app's chats list over its app (wizard-ux issue 2584)
+  // switches its own views there, never the main Chats window's.
   function csOpen(how = 'tap', ctx = null) {
     if (!csReady || !csOn()) return false;
     const own = ctx?.w && !mainChats(ctx.w) && CHATS.isHosted?.(ctx.w.id) && CHATS.ch?.(ctx.w.id)?.appList ? ctx.w : null;
