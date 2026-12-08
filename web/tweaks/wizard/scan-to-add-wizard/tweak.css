@@ -1,0 +1,6 @@
+/* Scan to add a Wizard (humanitylabs-org/wizard-ux#2599): the Scan QR code row web/core/workspaces.js puts first in
+ * Add a Wizard, and the "Or enter its address" heading under it. */
+html[data-tweaks~="wizard/scan-to-add-wizard"] .wz-workspaces-scan { box-sizing:border-box; display:flex; width:100%; min-height:64px; align-items:center; gap:12px; margin-top:4px; padding:12px; border:1px solid var(--wz-border); border-radius:var(--wz-radius-tile, var(--wz-radius)); background:var(--wz-surface); text-align:left; }
+html[data-tweaks~="wizard/scan-to-add-wizard"] .wz-workspaces-scan:focus-visible { outline:2px solid var(--wz-accent); outline-offset:2px; }
+html[data-tweaks~="wizard/scan-to-add-wizard"] .wz-workspaces-scan-icon { display:grid; place-items:center; flex:none; width:36px; height:36px; border-radius:var(--wz-radius); background:var(--wz-accent); color:var(--wz-on-accent); font-style:normal; font-size:20px; }
+html[data-tweaks~="wizard/scan-to-add-wizard"] .wz-workspaces-or { margin:20px 0 0; }

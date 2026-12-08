@@ -502,6 +502,10 @@
       "help": "Bar tab reads AI chats.",
       "where": "Settings › Try new features › AI chats in the bottom bar"
     },
+    "wizard/scan-to-add-wizard": {
+      "help": "Add a Wizard leads with Scan QR code.",
+      "where": "Settings › Try new features › Scan to add a Wizard"
+    },
     "wizard/os-check-updates": {
       "help": "Looks for a WizardOS update now.",
       "where": "Settings › Try new features › Check for updates"
