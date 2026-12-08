@@ -413,13 +413,11 @@
     formSheet({ title: 'Add a Wizard', intro: 'Connect to a Wizard on another computer. Use its address on your private network, including http:// or https://. Keep Tailscale connected if that computer uses it.',
       fields: [{ label: 'Wizard address', name: 'url', type: 'url' }, { label: 'Name', name: 'name', type: 'text' }], button: 'Add a Wizard', run: v => mutate('add', v) });
   }
-  // Add a Wizard › Scan QR code (wizard-ux#2599, switch wizard/scan-to-add-wizard): in the Android app, the sheet leads
-  // with the app's own camera scanner (WizardOSNative.scanWizardQr, the one Connect uses); the typed address is the
-  // second way. The app hands back only a checked Wizard address ({ok, origin}) or why not ({why}). A browser without
-  // that scanner (desktop, an older app) keeps the typed sheet above.
-  const SCAN_SW = 'wizard/scan-to-add-wizard';
-  const scanOn = () => { try { return String(document.documentElement?.dataset?.tweaks || '').split(' ').includes(SCAN_SW); } catch (_) { return false; } };
-  const scanner = () => scanOn() && !native() && typeof droid()?.scanWizardQr === 'function';
+  // Add a Wizard › Scan QR code (wizard-ux#2599): in the Android app, the sheet leads with the app's own camera
+  // scanner (WizardOSNative.scanWizardQr, the one Connect uses); the typed address is the second way. The app hands
+  // back only a checked Wizard address ({ok, origin}) or why not ({why}). A browser without that scanner (desktop,
+  // an older app) keeps the typed sheet above.
+  const scanner = () => !native() && typeof droid()?.scanWizardQr === 'function';
   const NOT_A_WIZARD = 'That QR isn’t a Wizard address. Scan the QR in Setup › Use Wizard on your phone.';
   // The Wizard's own name when this phone has been on it (it named itself to the app), else its host name.
   function scannedName(url) {

@@ -21,6 +21,12 @@ html[data-shell="phone"] .wz-workspaces-control.in-chats { position:static; flex
 .wz-workspaces-dot[data-status="offline"] { background:var(--wz-danger); }
 .wz-workspaces-check { width:16px; color:var(--wz-accent); }
 .wz-workspaces-heading { margin:8px 12px 4px; color:var(--wz-text-muted); font-size:var(--wz-text-sm); letter-spacing:.06em; }
+/* Add a Wizard › Scan QR code (wizard-ux#2599): the Scan QR code row web/core/workspaces.js puts first, and the
+ * "Or enter its address" heading under it. */
+.wz-workspaces-scan { box-sizing:border-box; display:flex; width:100%; min-height:64px; align-items:center; gap:12px; margin-top:4px; padding:12px; border:1px solid var(--wz-border); border-radius:var(--wz-radius-tile, var(--wz-radius)); background:var(--wz-surface); text-align:left; }
+.wz-workspaces-scan:focus-visible { outline:2px solid var(--wz-accent); outline-offset:2px; }
+.wz-workspaces-scan-icon { display:grid; place-items:center; flex:none; width:36px; height:36px; border-radius:var(--wz-radius); background:var(--wz-accent); color:var(--wz-on-accent); font-style:normal; font-size:var(--wz-text-lg); }
+.wz-workspaces-or { margin:20px 0 0; }
 .wz-workspaces-add { border-top:1px solid var(--wz-border); border-radius:0; color:var(--wz-accent) !important; }
 /* An item the opening button adds (the desktop box name's Settings, wizard-ux issue 2359): plain text, its key on the right. */
 .wz-workspaces-more { color:var(--wz-text) !important; }
