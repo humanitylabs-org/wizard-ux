@@ -155,6 +155,10 @@ html:root .wapp-chats-panel:not(#_) {
   touch-action: pan-y;
 }
 html:root .wapp-chats-panel.open:not(#_) { transform: none; }
+/* A phone window reaches the top of the glass and pads its own header below the status bar (skin-frame.css); the
+ * panel covers the whole window, so it takes the same top padding: its header starts where the app's header does,
+ * never under the clock and battery (wizard-ux#2582). #singleApp moves the panel down with --single-cut instead. */
+html:root:not([data-shell="desktop"]) .win:not(#singleApp) > .wapp-chats-panel:not(#_) { padding-top: inherit; }
 html:root .wapp-chats-head:not(#_) { display: flex; align-items: center; gap: 4px; height: 52px; flex: 0 0 52px; padding: 0 6px 0 16px; box-sizing: border-box; border-bottom: 1px solid var(--wz-border, transparent); }
 html:root .wapp-chats-title:not(#_) { flex: 1 1 auto; min-width: 0; font: 700 var(--wz-text-lg, 1.125rem)/1.3 var(--wz-font-ui, inherit); color: var(--wz-text-heading, var(--wz-text)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 html:root .wapp-chats-head button:not(#_) {
