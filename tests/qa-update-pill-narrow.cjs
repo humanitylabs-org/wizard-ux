@@ -87,7 +87,11 @@ const measure = (pg, id) => pg.evaluate(id => {
       shown = lo; }
     probe.remove();
   }
+  // (the shell's passing toast, e.g. "◌ Getting ready" right after the tap, is not part of the bar: look past it)
+  const toasts = [...document.querySelectorAll('.toast')].filter(t => t.style.visibility !== 'hidden');
+  toasts.forEach(t => { t.style.visibility = 'hidden'; });
   const hit = g ? document.elementFromPoint(g.left + g.width / 2, g.top + g.height / 2) : null;
+  toasts.forEach(t => { t.style.visibility = ''; });
   const overlaps = g ? [...bar.querySelectorAll('button, a, [role="button"], .status, #clock')].filter(o => o !== go && !el.contains(o) && !o.contains(el) && o.getClientRects().length)
     // (the whole pill, not only its button: a pill over the desk switcher's + would take that click)
     .filter(o => { const b = o.getBoundingClientRect(); return b.width && b.height && b.left < r.right - 0.5 && b.right > r.left + 0.5 && b.top < r.bottom - 0.5 && b.bottom > r.top + 0.5; })
@@ -106,7 +110,7 @@ const measure = (pg, id) => pg.evaluate(id => {
   }
   return { fit: el.dataset.fit || '', pill: Math.round(r.width), appName, nameCovered, label: umShown ? um.clientWidth : 0, full, shown, hidden: !umShown, title: [el.getAttribute('title'), el.getAttribute('aria-label'), go?.getAttribute('title'), go?.getAttribute('aria-label')].filter(Boolean).join(' | '),
     button: go?.textContent.trim() || null, buttonIn: !!g && g.left >= -0.5 && g.right <= vw + 0.5 && g.top >= -0.5 && g.width > 0,
-    hitOk: !!hit && (hit === go || go.contains(hit)), hitWhat: hit ? (hit.id || String(hit.className)).slice(0, 60) : null, overlaps, offscreen, barScroll: bar.scrollWidth - bar.clientWidth, barH: Math.round(bar.getBoundingClientRect().height), pillH: Math.round(r.height) };
+    hitOk: !!hit && (hit === go || go.contains(hit)), hitWhat: hit && !(hit === go || go.contains(hit)) ? hit.outerHTML.slice(0, 80) : null, overlaps, offscreen, barScroll: bar.scrollWidth - bar.clientWidth, barH: Math.round(bar.getBoundingClientRect().height), pillH: Math.round(r.height) };
 }, id);
 
 function judge(m, what, { mayStepAside = false } = {}) {
