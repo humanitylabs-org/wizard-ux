@@ -288,7 +288,7 @@ test('2373: main versus routed agents (host-profile, container, restricted): an 
   }
 });
 
-// wizard-ux issue 2564 (James's phone: "double tap for inbox is not working for me").
+// owner-correction: humanitylabs-org/wizard-ux#2564 · 2026-12-08 · "So double tap for inbox is not working for me."
 test('2564: from an open chat a double tap closes it as Back does and shows Inbox at the top', () => {
   for (const from of ['inbox', 'sent', '#philosopher']) {
     const h = shell({ thread: 'qa-read' }); h.setCur(from);
