@@ -487,7 +487,7 @@ export default function desktop(api) {
     const list = api.workspaces?.list() || [], own = list[0] || { name: agentName() };
     // Twin chats (wizard-ux issue 2160, switch wizard/twin-chats): the sidebar is headed AI chats, Human chats' twin; the
     // button still opens the workspace switcher and says so.
-    wsName.textContent = (root.dataset?.tweaks || '').split(' ').includes('wizard/twin-chats') ? 'AI chats' : own.name;
+    wsName.textContent = (root.dataset?.tweaks || '').split(' ').includes('wizard/twin-chats') ? 'AI Chats' : own.name;
     wsBtn.setAttribute('aria-label', `Workspace: ${own.name}. Switch workspace or open Settings`); wsBtn.title = `Workspace: ${own.name} · Settings (⌥S)`;
     if (wsPop) paintWsPop(list);
   }

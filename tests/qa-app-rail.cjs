@@ -97,7 +97,7 @@ async function caseAad(page, r, skin) {
   assert.equal(await page.evaluate(() => 'appRail' in document.documentElement.dataset || (document.documentElement.dataset.tweaks || '').includes('wizard/app-rail')), false, 'no switch, no mark');
   r.chatsRow = await page.evaluate(() => { const c = document.querySelector('.aad-vt .aad-vchats'), t = document.querySelector('.aad-vt .aad-vtab'), b = c?.getBoundingClientRect(), ti = c?.querySelector('.aad-tile')?.getBoundingClientRect(), t0 = t?.querySelector('.aad-tile')?.getBoundingClientRect();
     return c && c.getClientRects().length ? { name: c.querySelector('.aad-vtn')?.textContent, label: c.getAttribute('aria-label'), above: b.bottom <= t.getBoundingClientRect().top, tile: [Math.round(ti.x), Math.round(ti.width), Math.round(ti.height)], appTile: [Math.round(t0.x), Math.round(t0.width), Math.round(t0.height)] } : null; });
-  assert.ok(r.chatsRow && r.chatsRow.name === 'AI chats' && r.chatsRow.above, 'AI chats is the top rail item: ' + JSON.stringify(r.chatsRow));
+  assert.ok(r.chatsRow && r.chatsRow.name === 'AI Chats' && r.chatsRow.above, 'AI chats is the top rail item: ' + JSON.stringify(r.chatsRow));
   assert.deepEqual(r.chatsRow.tile, r.chatsRow.appTile, 'AI chats: the same icon size and place as the app rows');
   // what the strip shows: AI chats and the favourites' icons only (no heading, names, open apps below the line, Add an app or Tidy)
   r.strip = await page.evaluate(() => { const vt = document.querySelector('.aad-vt'), b = vt.getBoundingClientRect(), vis = n => { if (!n || !n.getClientRects().length || n.getBoundingClientRect().left >= b.right) return false; for (let e = n; e && e !== vt; e = e.parentElement) { const cs = getComputedStyle(e); if (cs.visibility !== 'visible' || cs.opacity === '0' || cs.display === 'none') return false; } return true; };
@@ -192,7 +192,7 @@ async function caseAad(page, r, skin) {
   await page.locator('#stage > .wsp[data-aad-role="app"] .aad-px').click(); await nap(1500); await settle(page); a = await aadLook(page);
   alone(a, 'music', 'hiding the left');
   // 5. Robert's case: from AI chats, one right-click gives the chats-plus-app layout of before; Lock left keeps it.
-  await rowClick(page, 'wizard'); alone(await aadLook(page), 'wizard', 'AI chats');
+  await rowClick(page, 'wizard'); alone(await aadLook(page), 'wizard', 'AI Chats');
   await rowMenu(page, 'calendar', 'Open in split view'); a = await aadLook(page); r.robert = a;
   assert.deepEqual([a.state.left, a.state.right], ['wizard', 'calendar'], 'AI chats left, Calendar right: ' + JSON.stringify(a.state));
   assert.ok(a.side.x === MAIN.x && a.side.w >= 220 && a.app.w >= 360 && a.app.x + a.app.w === 1440, 'the chats-plus-app layout (sidebar, chat, the app panel at its width): ' + JSON.stringify([a.side, a.app]));

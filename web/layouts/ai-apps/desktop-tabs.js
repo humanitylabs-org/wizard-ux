@@ -241,7 +241,7 @@ export function tabsPart({ aadVars, api, applySizes, appName, appTile, badgeText
   function paintOneChats() {
     const rail = railWide(), on = one() || rail, front = on && (!aadVars.pane || (rail && !one())), n = on ? badgeText(CHATS) : '';
     if (vOne.hidden === on) vOne.hidden = !on;
-    const word = rail ? 'AI chats' : 'Chats', vn = vChats.querySelector?.('.aad-vtn');
+    const word = rail ? 'AI Chats' : 'Chats', vn = vChats.querySelector?.('.aad-vtn');
     if (vn && vn.textContent !== word) vn.textContent = word;
     if (vChats.title !== word) vChats.title = word;
     vChats.classList.toggle('is-on', front); vChats.setAttribute('aria-pressed', String(front));
@@ -262,7 +262,7 @@ export function tabsPart({ aadVars, api, applySizes, appName, appTile, badgeText
   // (the Apps column on the left, wizard-ux issue 2297: AI chats' own right-click menu, Open and the split view's entries)
   api.listen(vChats, 'contextmenu', e => {
     if (!railWide()) return;
-    e.preventDefault?.(); openAppMenu({ id: CHATS, name: 'AI chats', open: () => vChats.click?.() }, { x: e.clientX, y: e.clientY, el: vChats });
+    e.preventDefault?.(); openAppMenu({ id: CHATS, name: 'AI Chats', open: () => vChats.click?.() }, { x: e.clientX, y: e.clientY, el: vChats });
   });
   /** the app last in front, while its desk is still open (Back from the chats list goes there) */
   const oneApp = () => aadVars.oneLast && desks().some(d => d.desk === aadVars.oneLast.desk && d.id === aadVars.oneLast.id) ? aadVars.oneLast : null;

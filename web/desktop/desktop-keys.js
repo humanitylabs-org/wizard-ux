@@ -100,7 +100,7 @@ window.WizCore.desktopParts.keys = function ({ $, $$, C, CHATS, closedWins, clos
     // Speak keys carry a word, since their buttons don't say what they do. The lists above name each chip for
     // screen readers.
     // The keys refresh (wizard-ux issue 2227, switch wizard/desktop-keys-refresh) adds the two Chats + Messenger columns.
-    const COLS = [['M', 'Human chats', 'The Messenger column; again: its search'], ['E', 'Archive', 'The open chat'], ['B', 'Snooze', 'The open chat'], ['⇧I', 'Fold AI chats', ''], ['⇧M', 'Fold human chats', '']];
+    const COLS = [['M', 'Human Chats', 'The Messenger column; again: its search'], ['E', 'Archive', 'The open chat'], ['B', 'Snooze', 'The open chat'], ['⇧I', 'Fold AI Chats', ''], ['⇧M', 'Fold Human Chats', '']];
     const NAMES = Object.fromEntries([...SPEAK, ...TYPE, ...READY, ...GO, ...WIN, ...COLS].map(([k, n]) => [k, n]));
     // Where the dock sits (html[data-dock], switch wizard/desktop-dials): with the keys refresh on, a dock control's chip goes
     // on the side of it that faces the screen (top dock: below, bottom: above, left: right, right: left).

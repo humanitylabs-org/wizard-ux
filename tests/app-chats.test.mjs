@@ -66,7 +66,7 @@ test('the long press offers AI chats first, then the other agents', () => {
   const { api } = load();
   api.attach({ wins: () => [], front: () => ({ wid: 'w1', app: 'wizard-calendar', name: 'Calendar' }), agents: () => [{ id: 'ops', label: 'Ops' }] });
   assert.equal(api.holdHere(), true, 'in front of an app the hold is the target picker');
-  assert.deepEqual(JSON.parse(JSON.stringify(api.routeTargets().map(t => [t.label, t.agent]))), [['AI chats', ''], ['Ops', 'ops']]);
+  assert.deepEqual(JSON.parse(JSON.stringify(api.routeTargets().map(t => [t.label, t.agent]))), [['AI Chats', ''], ['Ops', 'ops']]);
   api.attach({ wins: () => [], front: () => null });
   assert.equal(api.holdHere(), false, 'not in front of an app: the hold is unchanged');
 });

@@ -41,7 +41,7 @@ test('on, the phone: Inbox and Sent as plain words in one bar, the view in front
   assert.equal(f.p.topTabs.pillOn(), true);
   for (const v of ['inbox', 'sent']) {
     const html = f.p.topTabs.pills(v);
-    assert.match(html, /^<div class="ch-pdock" data-morph-key="pdock"><nav class="ch-pbar" role="tablist" aria-label="AI chats lists"/);
+    assert.match(html, /^<div class="ch-pdock" data-morph-key="pdock"><nav class="ch-pbar" role="tablist" aria-label="AI Chats lists"/);
     assert.deepEqual(pills(html), [['inbox', v === 'inbox', 'Inbox'], ['sent', v === 'sent', 'Sent']], v);
     assert.doesNotMatch(html, /<svg|<img|<i\b/, 'words only: no icons, no counts');
   }

@@ -196,7 +196,7 @@ const report = { origin, web, cases: [] };
           await vis('.ch-list [data-chopen="qa-arch"]').waitFor({ timeout: 8000 }); await nap(700);
           entry.archived = await top(); await shot('4-archived');
           assert.ok(entry.archived.archView && entry.archived.rows.includes('qa-arch'), 'Archived chats opens the archived chats ' + JSON.stringify(entry.archived));
-          if (shell !== 'aiapps') assert.equal(entry.archived.title, 'AI chats', 'the window still says AI chats in Archived');
+          if (shell !== 'aiapps') assert.equal(entry.archived.title, 'AI Chats', 'the window still says AI chats in Archived');
           // (the AI apps sidebar shows Archived in the list itself since wizard-ux#2177: Esc there too)
           if (phone) await page.evaluate(() => __wos.onBack()); else await page.keyboard.press('Escape');
           await nap(900);
