@@ -48,14 +48,13 @@
     } catch (e) { pf = null; }
     return pf;
   }
-  /* Private agent ahead (wizard-agent-service issue 809, switch wizard/private-agent-ahead, off by default): Tinfoil's
-   * Connect no longer waits for the private agent's build, so the Welcome goes on at once while the Agent Service names
-   * the build in its state (`private_agent_ready` false while it builds, `private_agent_error` when it failed). The next
-   * steps say it is getting ready and then that it is ready, and Send waits for it instead of failing. An Agent
-   * Service with the switch off never names the build: nothing here runs. */
-  const PF_READY_WAIT_MS = 5 * 60 * 1000, AHEAD_SWITCH = 'wizard/private-agent-ahead', AHEAD_POLL_MS = 1000;
-  // With the switch on, the Tinfoil sign-in is checked every second, so the Welcome goes on as soon as Connect is done.
-  const aheadTweak = () => { try { return String(document.documentElement.getAttribute('data-tweaks') || '').split(' ').includes(AHEAD_SWITCH); } catch (e) { return false; } };
+  /* Private agent ahead (wizard-agent-service issue 809, on for everyone, switch wizard/private-agent-ahead
+   * removed): Tinfoil's Connect no longer waits for the private agent's build, so the Welcome goes on at once while
+   * the Agent Service names the build in its state (`private_agent_ready` false while it builds, `private_agent_error`
+   * when it failed). The next steps say it is getting ready and then that it is ready, and Send waits for it instead
+   * of failing. An Agent Service that never names the build (older main): nothing here runs. */
+  const PF_READY_WAIT_MS = 5 * 60 * 1000, AHEAD_POLL_MS = 1000;
+  // The Tinfoil sign-in is checked every second, so the Welcome goes on as soon as Connect is done.
   let pfBuildSeen = false, readyT = 0;
   const pfBuilding = () => !!pf?.private_agent && pf.private_agent_ready === false && !pf.private_agent_error;
   const readyWords = () => pfBuilding() ? ['', 'Your private agent is getting ready. Carry on: your first message waits for it.']
@@ -572,7 +571,7 @@
         return;
       }
       poll();
-    }, privateFirst() && chosen === PRIVATE && aheadTweak() ? AHEAD_POLL_MS : POLL_MS);
+    }, privateFirst() && chosen === PRIVATE ? AHEAD_POLL_MS : POLL_MS);
   }
 
   function open(at = 'ai', opts = {}) {
