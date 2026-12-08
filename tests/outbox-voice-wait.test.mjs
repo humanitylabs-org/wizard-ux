@@ -54,9 +54,9 @@ async function until(fn, tries = 600) {
 }
 // status(): [code, body] for /wizard/voice/status; voiceUp(): whether transcription answers with words.
 async function box(t, { status, voiceUp }) {
-  const calls = [];
+  const calls = [], runs = [];
   const server = createServer(async (req, res) => {
-    for await (const _ of req) {}
+    let body = ''; for await (const c of req) body += req.url.startsWith('/wizard/hermes/v1/runs') ? c : '';
     calls.push(req.url);
     const json = (s, v) => { res.writeHead(s, { 'Content-Type': 'application/json' }); res.end(v === undefined ? '' : JSON.stringify(v)); };
     if (req.url === '/wizard/v1/bootstrap') return json(200, BOOT);
@@ -64,19 +64,19 @@ async function box(t, { status, voiceUp }) {
     if (req.url === '/wizard/files/upload') return json(200, { file: { id: 'wf_take', filename: 'wizard-voice.m4a', mime: 'audio/mp4', bytes: 4 } });
     // What the Agent Service answers when its voice engine is down (server/service.mjs: transcription_failed).
     if (req.url === '/wizard/voice/transcribe') return voiceUp() ? json(200, { text: 'the words at last' }) : json(502, { error: 'transcription_failed' });
-    if (req.url.startsWith('/wizard/hermes/v1/runs')) return json(202, { run_id: 'wizardq_sent', status: 'running' });
+    if (req.url.startsWith('/wizard/hermes/v1/runs')) { runs.push(JSON.parse(body || '{}')); return json(202, { run_id: 'wizardq_sent', status: 'running' }); }
     json(404, { error: 'not_found' });
   });
   await new Promise(r => server.listen(0, '127.0.0.1', r));
   t.after(async () => { server.closeAllConnections(); await new Promise(r => server.close(r)); });
   const n = u => calls.filter(c => c === u).length;
-  return { origin: `http://127.0.0.1:${server.address().port}`, calls, stt: () => n('/wizard/voice/transcribe'), statusReads: () => n('/wizard/voice/status') };
+  return { origin: `http://127.0.0.1:${server.address().port}`, calls, runs, stt: () => n('/wizard/voice/transcribe'), statusReads: () => n('/wizard/voice/status') };
 }
-function take() {
+function take(extra = {}) {
   const id = 'wos-' + randomUUID();
   return [id, { id, kind: 'reply', sessionId, model: 'm', provider: 'p', intent: 'message', deliveryRequested: true, state: 'queued',
     attempts: 0, nextAt: 0, createdAt: Date.now(), updatedAt: Date.now(), audioType: 'audio/mp4',
-    audio: new Blob(['aaaa'], { type: 'audio/mp4' }), text: '', typed: '', files: [] }];
+    audio: new Blob(['aaaa'], { type: 'audio/mp4' }), text: '', typed: '', files: [], ...extra }];
 }
 async function attempts(page, id, n) { for (let i = 0; i < 80 && !((page.api.get(id)?.attempts || 0) >= n && page.api.get(id)?.state !== 'sending'); i++) { page.wake(); await new Promise(r => setTimeout(r, 20)); } }
 
@@ -94,10 +94,12 @@ function draw(OUTBOX, items) {
   return { bubble: ctx.state(items[0], null), pill: ctx.pill(items, { id: 'w' }) };
 }
 
-test('voice down, Wizard up: the note waits for voice (no Reconnecting, no Troubleshooter), uploads once, and sends by itself when voice is back', async t => {
+// The main agent's thread and a routed agent's thread (a synthetic, disposable one) wait and recover the same way.
+for (const [where, extra] of [['main thread', {}], ['routed agent thread', { agent: 'qa-routed-agent', sessionId: 'qa_routed_thread' }]])
+test(`${where}: voice down, Wizard up: the note waits for voice (no Reconnecting, no Troubleshooter), uploads once, and sends by itself when voice is back`, async t => {
   let up = false;
   const f = await box(t, { status: () => up ? UP : DOWN, voiceUp: () => up });
-  const rows = new Map([take()]); const [id] = [...rows.keys()];
+  const rows = new Map([take(extra)]); const [id] = [...rows.keys()];
   const page = client(f.origin, rows); t.after(page.close);
   await page.api.load();
   await attempts(page, id, 5);
@@ -119,6 +121,9 @@ test('voice down, Wizard up: the note waits for voice (no Reconnecting, no Troub
   const sent = await until(() => page.api.get(id)?.state === 'sent' && page.api.get(id));
   assert.equal(sent.text, 'the words at last');
   assert.equal(sent.waitingFor, undefined);
+  await until(() => f.runs.length);
+  assert.equal(f.runs[0].session_id, extra.sessionId || sessionId, 'sent into its own thread');
+  assert.equal(JSON.stringify(f.runs[0]).includes('qa-routed-agent'), !!extra.agent, 'routed to its own agent, the main one to none');
 });
 
 test('an unreadable voice status is no evidence: the connection wording stays', async t => {
