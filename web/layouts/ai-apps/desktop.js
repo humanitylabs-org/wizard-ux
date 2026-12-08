@@ -298,6 +298,9 @@ export default function desktop(api) {
   // narrow, folded to the rail, or full screen)
   const peekable = () => narrow() || folded || panes.get().mode === 'full';
   const sideWant = () => one() ? (pane ? 'none' : oneSplit() ? 'open' : oneList ? 'full' : 'none') : peek && peekable() ? 'over' : narrow() || folded ? 'rail' : 'open';
+  // Archive on the open chat: the next chat while the list (or its rail) is beside it; narrower than ONE.split the
+  // window shows the list or the chat, so it goes back to the list like the phone (wizard-ux issue 2626)
+  api.sessions.listBeside?.(() => !one() || oneSplit(), () => { if (one() && !pane && !oneSplit() && !oneList) { oneList = true; paintTop(); } });
   /** the sidebar again after a resize or a chat docking beside an app (or leaving): only when its mode changes */
   function syncSide() {
     if ((one() || !peekable()) && peek) { peek = false; offPeek?.(); offPeek = null; }

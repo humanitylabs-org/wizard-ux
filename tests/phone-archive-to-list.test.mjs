@@ -11,7 +11,7 @@ const src = withParts(readFileSync(new URL('../web/core/chats.js', import.meta.u
 const acts = readFileSync(new URL('../web/core/chats-rowacts.js', import.meta.url), 'utf8');
 
 function shell({ phone, stay, trail = [] }) {
-  const log = [], c = { trail }, ctx = { log, PHONE: () => phone, ch: () => c, chatsBack: w => log.push('list'), LIVE: { session: id => ({ id }) },
+  const log = [], c = { trail }, ctx = { log, window: {}, PHONE: () => phone, listBeside: () => !phone, ch: () => c, chatsBack: w => log.push('list'), LIVE: { session: id => ({ id }) },
     archiveAdvance: (w, sid) => log.push('next-chat'), keepThreadOpen: () => stay, threadBack: () => log.push('threadBack') };
   vm.createContext(ctx);
   vm.runInContext(`${between(src, '  function leaveFinishedThread(w, sid) {', '  // Repaint every chats list')}

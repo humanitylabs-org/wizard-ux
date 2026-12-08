@@ -13,7 +13,7 @@ const slice = (a, b) => { const i = src.indexOf(a), j = src.indexOf(b, i); asser
 function fixture({ desktop, after = 'stay', ids = ['a', 'b', 'c'], open = 'b', trail = [] }) {
   const w = { id: 'qa', thread: open }, c = { trail, archiveOrder: ids }, toasts = [], listeners = {}, opened = [];
   const rows = new Map([...ids, 'parent'].map(id => [id, { id, title: id }]));
-  const section = {}, dom = ids.map(id => ({ dataset: { chopen: id }, closest: () => section }));
+  const section = {}, dom = ids.map(id => ({ dataset: { chopen: id }, closest: () => section, getClientRects: () => [{}] }));
   const no = () => {};
   const ctx = vm.createContext({
     W: { qa: w }, CH: { qa: c }, ch: () => c, H: { keepThreadOpen: desktop, changed: no, threadShown: no }, INC: null,
