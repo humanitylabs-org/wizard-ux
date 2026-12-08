@@ -300,7 +300,7 @@ public final class ConnectActivity extends Activity {
         if (result == ScanActivity.RESULT_MANUAL) { if (auto) manualForm(); else address.requestFocus(); return; }
         String text = result == RESULT_OK && data != null ? data.getStringExtra(ScanActivity.EXTRA_TEXT) : null;
         if (text == null) { say("", false); return; }
-        String origin = ServerOrigin.parse(text);
+        String origin = ServerOrigin.parse(text, BuildConfig.DEBUG); // same rule as a typed address (debug: loopback fakes)
         if (origin == null) say("That code isn't a Wizard address. Scan the one in Wizard › Settings › Phones\u00a0&\u00a0devices on your Mac.", true);
         else if (auto) { address.setText(origin); connect(); }
         else { address.setText(origin); say("Scanned. Check the address, then tap Connect.", false); }
@@ -374,7 +374,7 @@ public final class ConnectActivity extends Activity {
                     look.accent, look.onAccent(), look.surface(), look.border), this::hideGuide);
             root.addView(guide.view(), new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
             root.requestApplyInsets(); // the root's listener pads the guide too
-        }
+        } else guide.view().bringToFront(); // over the welcome, which may have been added after the guide (a scan from it)
         boolean[] net = ReachScreen.net(this);
         guideOn = net[1];
         if (!net[1]) guideMissing = null;
