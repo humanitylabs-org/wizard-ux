@@ -53,6 +53,17 @@ test('AI chats in the bar (wizard-ux issue 2586, on for everyone since 8 Dec 202
   assert.match(PB.html(PB.tiles({ CHATS_APP, named: true }), {}).left, /sec-short">AI<.*sec-long">AI Chats</);
 });
 
+// owner-correction: humanitylabs-org/wizard-ux#2605 · 2026-12-08 · "Capitalize C in Chats"
+test('AI Chats with a capital C (wizard-ux issue 2605): the tile, its spoken name and the wide AI / Humans words', () => {
+  const PB = core();
+  const m = PB.html(PB.tiles({ CHATS_APP, slotApp: app('messenger', 'Messenger'), badge: id => (id === 'wizard' ? '3' : '') }), {});
+  assert.equal(names(m)[1], 'AI Chats');
+  assert.match(m.left, /aria-label="AI Chats, 3 waiting"/);
+  const wide = PB.html(PB.tiles({ CHATS_APP, slotApp: app('messenger', 'Messenger'), named: true }), {});
+  assert.deepEqual([...(wide.left + wide.right).matchAll(/sec-long">([^<]+)</g)].map(x => x[1]), ['AI Chats', 'Human Chats']);
+  assert.doesNotMatch(m.left + m.right + wide.left + wide.right, /AI chats|Human chats/);
+});
+
 test('an app pinned into the third slot, or open in Apps, keeps its own icon and name', () => {
   const PB = core({ pin: 'notes' });
   const m = PB.html(PB.tiles({ CHATS_APP, slotApp: app('notes', 'Notes'), isPinned: true, appsApp: app('wizard-calendar', 'Calendar'), badge: () => '3' }), {});
