@@ -192,6 +192,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Clear status marks in Chats**: One clear mark per chat row.
 - **Desktop keys refresh**: ⌥ keys on chat columns.
 - **Dock position and pinned chats**: Dock edge, pinned chats. Where: Settings › Appearance › Dock position.
+- **Full collapsed Apps sidebar**: Wide.
 - **Hide the bottom bar in an open chat**: Chat fills the phone.
 - **Inbox as catch-up cards**: Cards, summaries open.
 - **Inbox: the 3 things that matter now**: Hourly ping, urgent only between.
@@ -231,8 +232,8 @@ Switches that are ordinary settings or views, not tester switches:
 
 No longer switches (owners and old chats may still name them):
 - **Bar tab reads AI chats**: on for all.
-- **Archive stays archived**: on for all: Archive holds, a reply never un-archives it.
-- **Repair the agent's Wizard connection**: on for all: `wizard link` always restores a missing or stale gateway token, and `wizard doctor` always checks it.
+- **Archive stays archived**: on for all.
+- **Repair the agent's Wizard connection**: on for all: `wizard link` restores a missing or stale gateway token; `wizard doctor` checks it.
 - **Bar: short names**: on for all.
 - **Agent does Google setup**: on for all.
 - **Filled phone bar**: on for all.

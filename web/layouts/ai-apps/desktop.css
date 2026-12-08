@@ -642,6 +642,8 @@ html[data-shell="desktop"][data-layout="ai-apps"] .aad-tidy {
 html[data-shell="desktop"][data-layout="ai-apps"] .aad-tidy:hover, html[data-shell="desktop"][data-layout="ai-apps"] .aad-tidy[aria-expanded="true"] { color: var(--aad-ink); background: var(--aad-hover); }
 html[data-shell="desktop"][data-layout="ai-apps"] .aad-tidy-i { width: 16px; height: 16px; }
 html[data-shell="desktop"][data-layout="ai-apps"] .aad-tidy-w { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* (the collapsed strip's mini clock: drawn only by the switch wizard/apps-strip-full, wizard-ux issue 2620) */
+html[data-shell="desktop"][data-layout="ai-apps"] .aad-tidy-m { display: none; }
 
 
 /* ---------- the tidy toast: above the composer, centred in the main area ---------- */

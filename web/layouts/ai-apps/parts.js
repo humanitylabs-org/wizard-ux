@@ -215,6 +215,8 @@ export function tidyWords(n, key) {
 }
 /** Round 18: the short forms (the desktop column's foot 'Tidy: 24h', the phone Home's line). */
 export const TIDY_SHORT = Object.freeze({ off: 'Off', '12h': '12h', '24h': '24h', week: '1 week' });
+/** The collapsed Apps strip's mini clock (wizard-ux issue 2620, switch wizard/apps-strip-full): 'Off', '24h', '1wk'. */
+export const TIDY_MINI = Object.freeze({ off: 'Off', '12h': '12h', '24h': '24h', week: '1wk' });
 /** The phone Home's quiet line under +: "Unused apps close after 24h" (Off: they stay open). */
 export const tidyLine = key => key === 'off' ? 'Unused apps stay open' : `Unused apps close after ${TIDY_SHORT[key] || TIDY_SHORT[TIDY_DEFAULT]}`;
 /** Round 18 (Miguel, 3 Nov 2026: the setting reads as a sentence, desktop and phone alike): "Tidy up: close apps you
