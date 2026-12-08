@@ -360,7 +360,8 @@ window.WizCore.chatsParts.threadacts = function ({ isWorking, LIVE, WORKING_ST }
     if (['waiting_for_approval', 'unknown'].includes(s.status)) return [];
     if (s.deferred) return watching ? ['restore', 'snooze', 'stop_watch', 'done'] : ['restore', 'snooze', 'done'];
     // Still working (its run, or a helper finishing it): Snooze and Archive too, beside Stop (wizard-ux issue 1997).
-    // Archive never cancels the run; the Agent Service brings the thread back to Inbox with its visible reply.
+    // Archive never cancels the run; Archive holds it (issue 2063, on for everyone), so its own reply never brings
+    // it back to Inbox on its own.
     if (workingNow(s)) return watching ? ['snooze', 'stop_watch', 'done'] : ['snooze', 'done'];
     // A run James stopped (or one that died) before any answer still needs a way out: Done files it.
     if (turns && !turns.some(t => t.a || t.media.length)) return ['cancelled', 'failed', 'interrupted'].includes(s.status) ? (watching ? ['stop_watch', 'done'] : ['done']) : [];

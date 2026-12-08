@@ -61,6 +61,8 @@ export function columnPart({ api, desks, doc, el, feedBox, icon, shade, side, to
   function paintOrbIdentity(appId) {
     const a = appId && api.apps.list().find(a => a.id === appId), S = doc.defaultView?.WizSigil;
     const html = a && S ? (a.sgh || S.html(a.sigil || a)) : micMarkup;
+    // which app the orb wears (wizard-ux issue 2580: the app a tap talks to), for anything that reads the orb
+    if (a && S) micG.dataset.orbApp = a.id; else delete micG.dataset.orbApp;
     if (html === orbIdentityHtml) return;
     orbIdentityHtml = html; micG.innerHTML = html;
     if (a && S) { S.orb(micG); for (const glyph of micG.children) { glyph.style.width = '40%'; glyph.style.height = '40%'; } }

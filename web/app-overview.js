@@ -271,6 +271,8 @@ window.WizCore.appParts.overview = function ({ $, announce, APP, applyLayout, ap
   function focusWin(id) {
     const i = deskOf(id); if (i < 0 || appVars.desks[i].focus === id) return;
     appVars.desks[i].focus = id; applyLayout(i); save();
+    // the desk's mark and the orb's icon follow the window in front (a tap on the orb talks to it; wizard-ux issue 2580)
+    renderDots();
     // The app now in front is the newest recent app of the Apps menu (wizard-ux issue 2350; desk moves: app-sections.js).
     const fw = appVars.W[id]; globalThis.WizCore?.appsPanelFront?.(fw?.app === 'chats' ? (fw.agent ? 'agent:' + fw.agent : '') : fw?.appId || '');
     window.WosSkinHost?.changed();

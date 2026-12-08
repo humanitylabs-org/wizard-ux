@@ -219,6 +219,14 @@
     } catch (_) {}
   }
   try { addEventListener('resize', () => liftSoon(200)); document.addEventListener('visibilitychange', () => { if (!document.hidden) liftSoon(0); }); } catch (_) {}
+  /* The orb wears this app's white icon at rest, so it is clear a tap talks to this app (wizard-ux issue 2580, James,
+   * 8 Dec 2026: "whatever app is in focus is the icon that appears in the center of the orb", as the phone bar's orb
+   * and the desktop's); core/home-screen-apps.css hides it while the orb records, sends or dictates. */
+  function paintOrbApp(el, appId) {
+    const S = window.WizSigil, a = app || { id: appId };
+    if (!el || !S || el.dataset.orbApp === appId) return;
+    el.dataset.orbApp = appId; el.innerHTML = a.sgh || S.html(a.sigil || a); S.orb(el);
+  }
   function syncAppOrb() {
     const AC = window.WosAppChats;
     if (AC && !orbHost) { orbHost = true; AC.attach({ wins: () => { const f = orbFacts(); return f ? [f] : []; }, front: () => (chats?.isHosted(wid) ? null : orbFacts()),
@@ -231,7 +239,7 @@
     if (!appOrb || appOrb.parentNode !== win) {
       orbGL?.sleep?.(true); orbGL = null;
       appOrb = document.createElement('button'); appOrb.type = 'button'; appOrb.className = 'wapp-orb';
-      appOrb.innerHTML = '<canvas class="wapp-orb-gl" aria-hidden="true" hidden></canvas><img class="wapp-orb-pic" src="orb-still.png" alt="" aria-hidden="true">';
+      appOrb.innerHTML = '<canvas class="wapp-orb-gl" aria-hidden="true" hidden></canvas><img class="wapp-orb-pic" src="orb-still.png" alt="" aria-hidden="true"><span class="wapp-orb-app" aria-hidden="true"></span>';
       // A text field in the app has focus (or a dictation is under way): the tap dictates into it, never to the agent,
       // and the field keeps its focus (and keyboard) through the tap, as on the main orb (app-orbswipe.js). The field is
       // sealed as the finger lands: in an installed web PWA this page is itself a frame (web/install.js) and the tap
@@ -253,6 +261,7 @@
       drawOrb(appOrb);
       liftSoon(0);
     }
+    paintOrbApp(appOrb.querySelector('.wapp-orb-app'), orbFacts().app);
     const agent = AC.orbState?.() || 'idle', name = orbFacts().name, F = appFields();
     const typing = !!dict || (agent === 'idle' && !!F?.current), st = dict ? dictState() : agent;
     appOrb.dataset.state = st; appOrb.classList.toggle('dictation', typing);

@@ -15,7 +15,7 @@ const bind = read('web/core/chats-bind.js');
 const line = (src, marker) => { const i = src.indexOf(marker); assert.ok(i >= 0, marker); return src.slice(i, src.indexOf('\n', i)); };
 const KINDS = [['main', ''], ['host-ops', 'host-profile'], ['box', 'container'], ['locked', 'restricted']];
 function core(listWorking = () => false) {
-  const ctx = vm.createContext({ document: { documentElement: { dataset: { tweaks: 'wizard/archive-hold' } } } });
+  const ctx = vm.createContext({ document: { documentElement: { dataset: { tweaks: 'wizard/image-zoom' } } } });
   ctx.window = ctx;
   vm.runInContext(read('web/core/chats-threadacts.js'), ctx);
   ctx.WizChatsListModel = { isListWorking: listWorking };

@@ -65,14 +65,28 @@ window.WizCore.appParts.desks = function ({ $, appVars, CHATS, deskName, esc, HO
   // that app's colour; Home is a house; an empty desk is a faint ring; a desk with several windows carries a
   // small count. The current desk is the orb. Each is a thumb-sized button, so one tap jumps there.
   const deskSigil = i => window.WizCore.workspaceNav.icon(appVars.desks[i], appVars.W, winApp);
-  /* The current desk's app icon, kept inside the orb (#orbApp, hidden). Skins may show it so the orb reads as sitting
-   * on top of the app in view; nothing changes unless a skin unhides it. */
+  // a thread laid over the app in front, or taken off it (core/chats.js): the orb's icon follows
+  document.addEventListener('wizard:hosted-thread', () => paintOrbApp());
+  /* The app in front's icon, kept inside the orb (#orbApp, hidden unless styled; web/phone-bar-filled-extras.css shows
+   * it in every skin, white): filled with the app the orb talks to, empty (the mic) when it talks to Wizard. */
   let orbAppHtml = null;
+  /* The app a tap on the orb talks to, so the orb can wear its icon (wizard-ux issue 2580, James, 8 Dec 2026): the
+   * same rule as the take's routing (app.js sendSnap: in front of an app, a take is that app's, by its own voice input
+   * or as its new chat). Only the focused window of the desk in view, and only an app frame: never a chat hosted over
+   * it, never a page opened from a thread (that take is a review of the thread, unless the app takes voice itself).
+   * '' on Home, in a chat or the Chats list: the orb is the mic. */
+  function orbTarget() {
+    const d = appVars.desks[appVars.idx], id = d?.focus, w = id && appVars.W?.[id];
+    if (!w || d.home || w.app !== 'frame' || !w.appId || CHATS?.isHosted?.(id)) return '';
+    return !w.from || winApp(w)?.receives_voice_input === true ? w.appId : '';
+  }
   function paintOrbApp() {
     const wrap = $('#orbWrap'); if (!wrap || !appVars.desks[appVars.idx]) return;
     let el = document.getElementById('orbApp');
     if (!el) { el = document.createElement('span'); el.id = 'orbApp'; el.className = 'orb-app'; el.hidden = true; el.setAttribute('aria-hidden', 'true'); wrap.appendChild(el); }
-    const h = deskSigil(appVars.idx); if (h !== orbAppHtml) { orbAppHtml = h; el.innerHTML = h; window.WizSigil.orb(el); }
+    const app = orbTarget(), h = app ? deskSigil(appVars.idx) : '';
+    if (h !== orbAppHtml) { orbAppHtml = h; el.innerHTML = h; if (h) window.WizSigil.orb(el); }
+    if (app) el.setAttribute('data-orb-app', app); else el.removeAttribute?.('data-orb-app');
   }
   function renderDots() {
     window.WosBell?.paint?.();

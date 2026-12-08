@@ -1,4 +1,4 @@
-// Chats Archive works like TG style (wizard-ux issue 2063, switch wizard/archive-hold, off by default).
+// Chats Archive works like TG style (wizard-ux issue 2063, on for everyone).
 // The real hold rules (web/live.js holdStart / holdApply) in a vm with a fake clock; the browser proof on a lagging box
 // is tests/qa-archive-hold.cjs (phone + desktop, settled + working + long run, owner send, agent message, the tag).
 import { test } from 'node:test';
@@ -10,32 +10,23 @@ const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const live = read('web/live.js');
 const cut = (src, a, b) => { const i = src.indexOf(a), j = src.indexOf(b, i + 1); assert.ok(i >= 0 && j > i, a); return src.slice(i, j); };
 
-function harness({ on = true } = {}) {
+function harness() {
   const store = {}, writes = [], clock = { now: Date.parse('2026-11-28T10:00:00Z') };
   const ctx = vm.createContext({
     Date: class extends Date { static now() { return clock.now; } },
-    document: { documentElement: { dataset: { tweaks: on ? 'wizard/archive-hold' : '' } } },
     localStorage: { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = String(v); } },
     PEND: new Map(), WORKING: new Set(['submitting', 'queued', 'running', 'stopping']), inWorking: () => false,
     needsApproval: s => ['waiting_for_approval', 'unknown'].includes(s.status), titleScope: s => `${s.agent || 'hermes'}:${s.id}`,
     DAY: 864e5, J: {}, aq: () => '', req: (url, init) => { writes.push({ url, body: JSON.parse(init.body) }); return Promise.resolve({ ok: true }); },
     setTimeout: fn => fn(), isFinite, JSON, Math, Object, Map,
   });
-  vm.runInContext(cut(live, '  const ARCHIVE_HOLD =', '  const STOPPING = new Map();') + '\nthis.H = { holdStart, holdApply, holdOn, BACK, HOLD, holdEnd };', ctx);
+  vm.runInContext(cut(live, '  const HOLD_KEY =', '  const STOPPING = new Map();') + '\nthis.H = { holdStart, holdApply, BACK, HOLD, holdEnd };', ctx);
   const iso = ms => new Date(ms).toISOString();
   // A list row as the box answers it, run through the hold like applyLocal does.
   const t0 = clock.now; // his last send and the agent's last answer were before the archive
   const row = (fields = {}) => { const s = { id: 's1', status: 'completed', runId: 'run-1', archived: false, lastUserAt: iso(t0 - 600e3), lastAssistantAt: iso(t0 - 500e3), ...fields }; ctx.H.holdApply(s); return s; };
   return { ctx, H: ctx.H, clock, writes, store, row, iso, tick: ms => { clock.now += ms; } };
 }
-
-test('switch off: Archive holds nothing and the list decides, as today', () => {
-  const t = harness({ on: false });
-  t.H.holdStart({ id: 's1', status: 'completed', runId: 'run-1' });
-  assert.deepEqual(Object.keys(t.H.HOLD), []);
-  assert.equal(t.row({ archived: false }).archived, false, 'a lagging list puts it back, unchanged behaviour');
-  assert.deepEqual(t.writes, []);
-});
 
 test('a settled chat stays archived while the list lags, then follows the box', () => {
   const t = harness();
@@ -153,7 +144,7 @@ test('every agent kind: main, host-profile, container and restricted rows hold a
 });
 
 test('browser regression on a lagging box (phone + desktop)', { skip: !process.env.QA_PLAYWRIGHT }, () => {
-  const r = spawnSync(process.execPath, [new URL('./qa-archive-hold.cjs', import.meta.url).pathname], { encoding: 'utf8', env: { ...process.env, QA_SWITCH: 'on' } });
+  const r = spawnSync(process.execPath, [new URL('./qa-archive-hold.cjs', import.meta.url).pathname], { encoding: 'utf8', env: { ...process.env } });
   assert.equal(r.status, 0, r.stdout.slice(-3000));
 });
 
@@ -171,4 +162,29 @@ test('Restore ends the hold only once its write worked; a failed Restore keeps i
     if (works) assert.deepEqual(Object.keys(t.H.HOLD), [], 'Restore ended the hold');
     else { assert.equal(t.H.HOLD['hermes:s1']?.run, 'run-w1', 'a failed Restore keeps the hold'); assert.equal(s.archived, true, 'and the chat where it was'); }
   }
+});
+
+// The "Back: <agent> wrote" tag (core/chats-inboxrows.js) must show on the row itself, not only in its tooltip:
+// plain Chats rows are slim (wizard-ux issue 2225, on for everyone) and never draw a preview line.
+test('the "Back: <agent> wrote" tag is a visible element on the plain slim row, not only the tooltip', () => {
+  const ctx = vm.createContext({ console, Date, Promise, String, Number, Set, Map, Array, Object, JSON, setTimeout });
+  ctx.window = ctx; ctx.globalThis = ctx;
+  ctx.document = { documentElement: { dataset: { tweaks: '' } } };
+  ctx.WizChatsListModel = { isListWorking: () => false };
+  ctx.WizCore = { chatsParts: {} };
+  vm.runInContext(read('web/core/chats-inboxrows.js'), ctx);
+  const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  const s = { id: 's1', title: 'Weather', status: 'completed', archived: false, agent: '' };
+  const LIVE = { quietReply: () => false, cardAt: () => 'now', workGroups: () => ({}), archiveBack: x => x.id === 's1' };
+  const api = ctx.WizCore.chatsParts.inboxrows({
+    actMark: () => '', actNeeds: () => false, actUnread: () => false,
+    AGS: () => ({ sigil: () => '', defaultId: () => 'hermes' }), agentName: id => id || 'Wizard', agentRec: id => ({ id }),
+    ago: () => 'now', attOf: () => null, chanAt: () => 0, chanFace: () => ({ emoji: '💬', label: '', own: false }),
+    chanStore: () => ({ channels: [] }), chatVars: { readyOrder: 'newest', secOpen: {}, rowCur: '' }, ch: () => ({}), clip: (v, n) => String(v).slice(0, n), elOf: () => null, esc,
+    isWorking: () => false, LIVE, noteAt: () => 0, noteRow: () => '', renderChatList: () => {}, rowAgent: () => 'hermes',
+    spacesOf: () => [], threadAct: () => {}, toast: () => {}, W: {}, winAgent: () => '',
+  });
+  const html = api.ibThreadRow(s, 0);
+  assert.match(html, /data-archive-back/, 'the tag is a real element on the row');
+  assert.match(html, /class="ch-ib-sub"[^>]*>.*data-archive-back/, 'drawn in its own visible line, not only the title attribute');
 });

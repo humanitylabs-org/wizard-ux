@@ -19,7 +19,7 @@ function harness({ on, channel = 'latest', appFails = false }) {
     { id: 'wizard/skins-look-only', name: 'Skins are look only', author: 'wizard', area: 'settings', on: true },
     { id: 'miguel/archive-top', name: 'Archive on top', author: 'miguel', area: 'chats', on: true },
     { id: 'wizard/smart-inbox', name: 'Smart inbox', author: 'wizard', area: 'chats', on: false },
-    { id: 'wizard/archive-hold', name: 'Archive stays archived', author: 'wizard', area: 'chats', on: true },
+    { id: 'wizard/image-zoom', name: 'Zoom in on pictures', author: 'wizard', area: 'chats', on: true },
     { id: 'miguel/send-and-go', name: 'Send and go', author: 'miguel', area: 'desktop', on: true },
     { id: 'miguel/calm-offline', name: 'Calm offline card', author: 'miguel', area: 'phone', on: true },
     { id: 'wizard/update-bug-reports', name: 'Tell the team about failed updates', author: 'wizard', area: 'behind-the-scenes', on: false },
@@ -93,7 +93,7 @@ test('switch on: off first inside each group, app switches too; shell rows look 
   const g = groups(h.page());
   assert.deepEqual(g.map(x => x.title), ['Chats', 'Phone', 'Desktop', 'Settings', 'Calendar', 'Messenger']);
   for (const x of g) offThenOn(x.rows, x.title);
-  assert.deepEqual(g[0].rows.map(x => x.name), ['Smart inbox', 'Zed reply card', 'Archive on top', 'Archive stays archived', 'Automatic chat tags']);
+  assert.deepEqual(g[0].rows.map(x => x.name), ['Smart inbox', 'Zed reply card', 'Archive on top', 'Automatic chat tags', 'Zoom in on pictures']);
   assert.deepEqual(g[4].rows.map(x => x.name), ['Drag events', 'Week numbers'], 'Calendar: Drag events is off, Week numbers on');
   // Same row markup as with the switch off: only the order and the grouping differ.
   const off = harness({ on: false }), cut = html => html.match(/<button[^]*?<\/button>/g).filter(b => !b.includes(ID) && !b.includes('data-chat-tweak') && !b.includes('data-try-jump')).sort();
@@ -120,5 +120,5 @@ test('switch on: a flip on the open page moves no row; leaving and opening the p
   h.back();
   const next = groups(h.page());
   for (const x of next) offThenOn(x.rows, 'reopened ' + x.title);
-  assert.deepEqual(next[0].rows.map(x => x.name), ['Automatic chat tags', 'Zed reply card', 'Archive on top', 'Archive stays archived', 'Smart inbox']);
+  assert.deepEqual(next[0].rows.map(x => x.name), ['Automatic chat tags', 'Zed reply card', 'Archive on top', 'Smart inbox', 'Zoom in on pictures']);
 });
