@@ -1244,6 +1244,13 @@
       ],
       "note": "Phone gesture tour (Talk, Hide) and the desktop first-message guide (WosTour.desk) share one module and one done flag."
     },
+    "core/swipe-away.js": {
+      "loadedBy": [
+        "phone",
+        "desktop"
+      ],
+      "note": "Swipe a pop-up away (wizard-ux#2596): WizCore.swipeAway, the Downloads banner and sheet gesture shared; the Undo, the toast and WosNotify cards use it only while wizard/swipe-away is on."
+    },
     "core/notify.js": {
       "loadedBy": [
         "phone",
@@ -1973,6 +1980,7 @@
     "core/skins.js",
     "core/slim-chat-rows.css",
     "core/status.js",
+    "core/swipe-away.js",
     "core/thread-swipe-back.js",
     "core/thread-tracker.css",
     "core/thread-tracker.js",

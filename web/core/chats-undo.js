@@ -19,12 +19,17 @@ window.WizCore.chatsParts.undo = function ({ esc, LIVE, paintListsNow, toast, vi
    * tab, or with the next archive. With no row of it on screen (archived in a desktop thread window, an alert) it docks
    * inside that Chats window right above its tab bar (else the window's bottom edge), and becomes the inline row once
    * the list shows its slot. opt: { sel, title, wid }: sel a selector of the row in a list; or opt.place, undoPlace(sel)
-   * taken before the row left the list. */
+   * taken before the row left the list.
+   * A sideways swipe puts it away at once (wizard-ux issue 2596, switch wizard/swipe-away, off by default; the shared
+   * gesture in core/swipe-away.js): the archive stands, and a finger resting on it pauses its timer. Never up or down
+   * (the tab bar and the dock are there). */
   const ACT_UNDO_MS = 8000;
+  const SWIPE = window.WizCore?.swipeAway || null;
   // The attributes that name a row in every Chats list (the list's morph keeps them; core/dom-morph.js).
   const ROW_KEYS = ['data-chopen', 'data-chnotif', 'data-chibrecrow', 'data-chsent', 'data-chchan'], ROW_SEL = ROW_KEYS.map(a => `[${a}]`).join(',');
   const AWAY = `[data-chtab], [data-chpill], [data-chtgarch], ${ROW_SEL}`, BARS = '.ch-tabbar, .ch-pdock';
-  let actUndoEl = null, actUndoT = 0, cur = null, bound = false;
+  const actUndoT = SWIPE?.timer() || (() => { let t = 0; return { set: (f, ms) => { clearTimeout(t); t = setTimeout(f, ms); }, clear: () => clearTimeout(t), hold() {} }; })();
+  let actUndoEl = null, cur = null, bound = false;
   const shown = n => { if (!n || !n.isConnected) return false; const r = n.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(n).visibility !== 'hidden'; };
   const css = v => (typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(String(v)) : String(v).replace(/["\\]/g, '\\$&'));
   const keySel = n => { const k = n && ROW_KEYS.find(a => n.hasAttribute?.(a)); return k ? `[${k}="${css(n.getAttribute(k))}"]` : ''; };
@@ -49,7 +54,7 @@ window.WizCore.chatsParts.undo = function ({ esc, LIVE, paintListsNow, toast, vi
     };
     return { sel, wid: list?.closest('[data-chats]')?.dataset.chats || '', view: viewOf(list), prev: near('previousElementSibling'), next: near('nextElementSibling'), visible: shown(row) };
   }
-  function drop() { clearTimeout(actUndoT); actUndoEl?.remove(); actUndoEl = null; cur = null; }
+  function drop() { actUndoT.clear(); actUndoEl?.remove(); actUndoEl = null; cur = null; }
   // The inline row, in the painted list under `el`, between its old neighbours. False: that view or slot isn't there.
   function inline(el) {
     const p = cur?.place, list = el?.matches?.('.ch-list') ? el : el?.querySelector?.('.ch-list');
@@ -107,10 +112,12 @@ window.WizCore.chatsParts.undo = function ({ esc, LIVE, paintListsNow, toast, vi
     el.setAttribute('data-morph-key', 'ch-undo'); // (keyed: a list repaint never reuses it for a row of its own)
     el.innerHTML = `<span>${esc(opt.title ? `${label} · ${opt.title}` : label)}</span><button type="button" data-chundo>Undo</button>`;
     el.querySelector('[data-chundo]').addEventListener('click', () => { if (actUndoEl === el) drop(); else el.remove(); vib(8); undo(); });
+    SWIPE?.(el, { x: true, y: 'none', enabled: SWIPE.on, onHold: on => { if (actUndoEl === el) actUndoT.hold(on); },
+      onDismiss: () => { if (actUndoEl === el) actUndoT.clear(); el.style.pointerEvents = 'none'; setTimeout(() => { if (actUndoEl === el) drop(); else el.remove(); }, 160); } });
     actUndoEl = el; cur = { place, wid: opt.wid || '', mode: '' };
     bindAway();
     if (!(place?.visible && inline(hostOf(place.wid)))) dock();
-    actUndoT = setTimeout(() => { if (actUndoEl === el) drop(); else el.remove(); }, ACT_UNDO_MS);
+    actUndoT.set(() => { if (actUndoEl === el) drop(); else el.remove(); }, ACT_UNDO_MS);
     return true;
   }
   // Undo of a thread's archive: after that archive's write settled (pending: its promise), the restore, then every list.

@@ -145,3 +145,5 @@ Long screenshot, text selection (moved from COMPONENTS.md): The pinned thread co
 Phone bar (moved from COMPONENTS.md): short names (`WizCore.tightName`, wizard-ux issue 2363, on for everyone).
 
 Plumbing (moved from COMPONENTS.md): `WizBrowserBoundary` (keys/layout/wz-keys/svc/skin/link/own-tab/same-origin/orb).
+
+Downloads (moved from COMPONENTS.md): Android; inert without `wizardDownloadsPort`; Settings → Phone → Downloads; native `downloads/*.java` (docs/android-downloads-port.md).

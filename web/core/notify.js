@@ -28,6 +28,8 @@
   let stack = null;
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const glyph = i => { try { return window.WizBrand?.icon ? window.WizBrand.icon(esc(i)) : esc(i); } catch (_) { return esc(i); } };
+  const SWIPE = window.WizCore?.swipeAway || null;
+  const timer = () => SWIPE?.timer() || (() => { let t = 0; return { set: (f, ms) => { clearTimeout(t); t = setTimeout(f, ms); }, clear: () => clearTimeout(t), hold() {} }; })();
   const isOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(SWITCH); } catch (_) { return false; } };
 
   function host() {
@@ -42,7 +44,7 @@
 
   function close(id) {
     const n = live.get(id); if (!n) return;
-    live.delete(id); clearTimeout(n.timer);
+    live.delete(id); n.timer.clear();
     n.el.classList.add('out');
     setTimeout(() => n.el.remove(), 240);
   }
@@ -59,8 +61,7 @@
         ? `<div class="wz-nx-meter${busy ? ' busy' : ''}" role="progressbar" aria-label="${esc(o.title || 'Progress')}"${busy ? '' : ` aria-valuenow="${Math.round(p * 100)}" aria-valuemin="0" aria-valuemax="100"`}><i style="width:${busy ? 35 : p * 100}%"></i></div>` : '')
       + (o.actions?.length ? `<div class="wz-nx-acts">${o.actions.map((a, i) => `<button type="button" data-a="${i}"${a.primary ? ' class="p"' : ''}${a.disabled ? ' disabled' : ''}>${esc(a.label)}</button>`).join('')}</div>` : '');
     el.classList.toggle('tap', !!o.onClick);
-    clearTimeout(n.timer);
-    if (o.ms) n.timer = setTimeout(() => close(n.id), o.ms);
+    if (o.ms) n.timer.set(() => close(n.id), o.ms); else n.timer.clear();
   }
 
   // One click listener per card (its buttons are redrawn on every update): ×, an action, or the card itself.
@@ -90,8 +91,11 @@
     if (had) { had.opts = { ...opts }; paint(had); return handle(id); }
     const el = document.createElement('div');
     el.className = 'wz-nx'; el.dataset.id = id;
-    const n = { id, el, opts: { ...opts }, timer: 0 };
+    const n = { id, el, opts: { ...opts }, timer: timer() };
     el.addEventListener('click', e => tap(n, e));
+    // Swipe it away, sideways or up (wizard-ux issue 2596, switch wizard/swipe-away, off by default; the shared gesture
+    // in core/swipe-away.js): it only closes, never runs an action or onClose (×); a finger on it pauses its timer.
+    SWIPE?.(el, { x: true, y: 'up', enabled: SWIPE.on, onHold: on => n.timer.hold(on), onDismiss: () => close(id) });
     live.set(id, n); paint(n);
     host().prepend(el);
     // At most three cards, docked banners included: the oldest plain notice goes first. One waiting for an answer goes

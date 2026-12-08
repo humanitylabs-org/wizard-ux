@@ -352,7 +352,7 @@
       "where": "Settings › Try new features › App cards and widgets on Home"
     },
     "wizard/mac-style-notifications": {
-      "help": "Notices as macOS cards top right; iOS banners on phones.",
+      "help": "macOS cards top right; iOS banners on phones.",
       "where": "Settings › Try new features › Notifications like a Mac"
     },
     "miguel/send-and-go": {
@@ -382,7 +382,7 @@
       "where": "Settings › Try new features › Tell the team about failed updates"
     },
     "wizard/unified-inbox": {
-      "help": "Chats is the inbox: alerts and app feeds are yellow threads labelled with their app (Open, Done, Snooze, Resolve this); done ones in Archive.",
+      "help": "Chats is the inbox: alerts and app feeds are yellow threads by app (Open, Done, Snooze, Resolve this); done ones in Archive.",
       "where": "Settings › Chats & app screens › Notifications › Notifications in Chats (on for everyone)"
     },
     "miguel/ai-apps": {
@@ -457,6 +457,10 @@
     "wizard/tags-when-added": {
       "help": "Tags tab once you add a tag.",
       "where": "Settings › Try new features › Tags only once you add one"
+    },
+    "wizard/swipe-away": {
+      "help": "Undo and toasts.",
+      "where": "Settings › Try new features › Swipe pop-ups away"
     },
     "wizard/ai-chats": {
       "help": "A one-row Chats header.",
