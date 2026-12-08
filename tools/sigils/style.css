@@ -67,7 +67,7 @@
   background: linear-gradient(168deg, color-mix(in oklab, var(--hc) 42%, #fff) 0%, var(--hc) 46%, color-mix(in oklab, var(--hc) 80%, #1a0f2e) 100%);
   -webkit-mask: var(--hm) center / auto 62% no-repeat; mask: var(--hm) center / auto 62% no-repeat;
 }
-.sgi.sg-agents::before { --hc: hsl(160 72% 62%); --hm: url("/wizard-os-home/brand/ui/wizard-mark-agents-back.png"); }
+.sgi.sg-agents::before { --hc: color(srgb 0.3464 0.8936 0.7112); --hm: url("/wizard-os-home/brand/ui/wizard-mark-agents-back.png"); }
 .sgi.sg-agents::after { --hc: color(srgb 0.47843137 0.36078431 1); --hm: url("/wizard-os-home/brand/ui/wizard-mark-agents-front.png"); }   /* brand ultraviolet, same as Wizard (Robert, 30 Oct 2026) */
 /* Every hat 12% wider, like the Wizard tile (Robert, 30 Oct 2026): the two-hat canvas is 1.1588:1, so 62% tall = 80.5% wide. */
 .sgi.sg-agents::before, .sgi.sg-agents::after { -webkit-mask-size: 80.5% 62%; mask-size: 80.5% 62%; }
