@@ -837,7 +837,16 @@
     V.captureEpoch = (V.captureEpoch || 0) + 1;
     V.field?.release(); V.field = null;
     const dictationOp = V.dictationOp; V.dictationOp = null;
-    if (dictationOp) { dictationOp.abort.abort(); window.WosCancelled.retainWeb(new Blob(dictationOp.blobs, { type: dictationOp.blobs[0]?.type }), dictationOp.ms).then(kept => { if (kept) recDone(dictationOp.nid); }); }
+    // One cancel rule for every recorder (James, 8 Dec 2026, wizard-ux#2577): a dictation cancelled while it is still
+    // being transcribed is kept only from 20 s on (once: its held copy goes); a shorter one is gone, phone copy too.
+    if (dictationOp) {
+      dictationOp.abort.abort();
+      const { nid, captureId: heldId } = dictationOp;
+      // A take that borrowed a meeting's mic is the meeting's audio too (its voiceTakeId points here): kept at any length.
+      if (dictationOp.meeting) window.WosCancelled.retainWeb(new Blob(dictationOp.blobs, { type: dictationOp.blobs[0]?.type }), dictationOp.ms).then(kept => { if (kept) recDone(nid); });
+      else if (dictationOp.ms >= (window.WosCancelled?.KEEP_FROM_MS || 20000)) window.WosCancelled.retainWeb(new Blob(dictationOp.blobs, { type: dictationOp.blobs[0]?.type }), dictationOp.ms).then(kept => { if (kept) { recDone(nid); if (heldId) OUTBOX.remove(heldId); } });
+      else { if (nid) { try { DEV()?.recCancel?.(nid); } catch (e) {} recDone(nid); } if (heldId) OUTBOX.remove(heldId); }
+    }
     V.cancelled = true; if (V.replyTo) { replyTake(null); V.replyTo = null; }
     unseal();
     // A long take cancelled by accident is kept (Settings → Cancelled recordings, James 11 Oct); a quick one is gone.
@@ -847,7 +856,9 @@
     // A take Android already closed (keepInterrupted) can't be recCancelled: a short one is let go, a long one stays in
     // the phone's recordings, where recording recovery offers it again.
     const closedNative = !!V.native && V.nativeStopped === V.native;
-    if (closedNative) { if (!long) recDone(V.native); V.native = null; }
+    // A short one is the owner's "never mind": recCancel lets the phone's recorder apply its cancel rule (newer apps drop
+    // it), where recDone alone would move it to Cancelled recordings (wizard-ux#2577).
+    if (closedNative) { if (!long) { try { DEV()?.recCancel?.(V.native); } catch (e) {} recDone(V.native); } V.native = null; }
     const nativeKeeps = !!V.native && typeof DEV()?.cancelledList === 'function';
     if (V.native) { try { if (!nativeTakeAppOwned(V.native)) DEV().recCancel(V.native); } catch (e) {} V.native = null; }
     const rec = V.rec, mime = V.mime || rec?.mimeType || 'audio/webm';
@@ -894,7 +905,7 @@
     const size = blobs.reduce((n, b) => n + b.size, 0);
     stopStream(); V.rec = null; orbLevel(0);
     if (V.cancelled) { recDone(nid); dropHold(); unseal(); return; }
-    if (V.kind === 'dictation') { const id = V.custodyCapture; V.custodyCapture = null; if (id) await OUTBOX.transition(id, 'held', 'Dictation recording · original kept'); if(V.meetingLoan){const held=await OUTBOX.retainDictation(new Blob(blobs,{type:blob.type}),id);if(!held.durable){setVoice('paused');toast('!','Save failed · recording retained here');return;}await returnMeeting({status:'local',voiceTakeId:nid||held.id});} return transcribeDictation(blobs, nid, id).finally(restoreReply); }
+    if (V.kind === 'dictation') { const id = V.custodyCapture, meeting = !!V.meetingLoan; V.custodyCapture = null; if (id) await OUTBOX.transition(id, 'held', 'Dictation recording · original kept'); if(V.meetingLoan){const held=await OUTBOX.retainDictation(new Blob(blobs,{type:blob.type}),id);if(!held.durable){setVoice('paused');toast('!','Save failed · recording retained here');return;}await returnMeeting({status:'local',voiceTakeId:nid||held.id});} return transcribeDictation(blobs, nid, id, meeting).finally(restoreReply); }
     if (!nid && !V.meetingLoan && (V.acc < 450 || size < 1200)) { recDone(nid); dropHold(); unseal(); V.replyTo = null; replyTake(null); setVoice('idle'); txHide(); toast('◌', V.kind === 'command' ? 'Hold, speak, release' : 'Didn’t catch that'); tourEv('nospeech'); restoreReply();return; }
     // A voice reply from a thread's composer goes to that thread, as recorded: no routing, no commands,
     // straight into the durable outbox (which transcribes it and keeps the recording as a voice note).
