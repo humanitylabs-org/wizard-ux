@@ -506,6 +506,10 @@
       "help": "Search field on this page.",
       "where": "Settings › Try new features › Search Try new features"
     },
+    "wizard/app-chats-list": {
+      "help": "AI chats list, filtered.",
+      "where": "Settings › Try new features › App chats are AI chats"
+    },
     "wizard/reply-card-buttons": {
       "help": "Quick replies under a folded reply.",
       "where": "Settings › Try new features › Reply buttons on the folded reply"

@@ -37,7 +37,7 @@ function shell({ on = true, current = 'chats', recent = null, views = ['inbox', 
   let cur = 'inbox', hotAt = null;
   const w = { id: 'c', app: 'chats', thread };
   const S = { views: () => ({ cur, base: views.filter(k => !k.startsWith('#')).map(key => ({ key, label: key[0].toUpperCase() + key.slice(1) })), grid: views.filter(k => k.startsWith('#')).map(key => ({ key, kind: key.includes('@agent') ? 'agent' : 'tag', label: key, emoji: '#', sigil: '' })) }),
-    view: () => cur, go: (win, key) => { calls.go.push(key); cur = key; return true; } };
+    view: () => cur, go: (win, key) => { calls.go.push(key); (calls.goWin = calls.goWin || []).push(win.id); cur = key; return true; } };
   let section = current;
   const ctx = {
     window: { WizCore: { appParts: {}, workspaceNav: { label: () => '6' }, phoneSections: { on: () => on, current: () => section, sections: () => ({ chats: 'dc' }), go: n => { calls.sections.push(n); section = n; } } } },
@@ -49,7 +49,7 @@ function shell({ on = true, current = 'chats', recent = null, views = ['inbox', 
   ctx.window.window = ctx.window; vm.createContext(ctx);
   vm.runInContext(read('app-chatsswitch.js'), ctx);
   const back = [];
-  const api = ctx.window.WizCore.appParts.chatsswitch({ $: s => ({ '#dock': dock, '#orbWrap': orb })[s] || null, appVars: { desks: [{ id: 'dc', wins: ['c'] }], W: { c: w }, sheet: null }, CHATS: { switcher: S, ch: () => chatState, chatsBack: win => { calls.back = (calls.back || 0) + 1; if (leave) win.thread = null; }, clearAll: () => { calls.clear++; chatState.q = ''; chatState.filter = ''; } }, CHATS_APP: { id: 'wizard' },
+  const api = ctx.window.WizCore.appParts.chatsswitch({ $: s => ({ '#dock': dock, '#orbWrap': orb })[s] || null, appVars: { desks: [{ id: 'dc', wins: ['c'] }], W: { c: w }, sheet: null }, CHATS: { switcher: S, ch: id => (id === 'app' ? { appList: 'wizard-calendar' } : chatState), isHosted: id => id === 'app', chatsBack: win => { calls.back = (calls.back || 0) + 1; if (leave) win.thread = null; }, clearAll: () => { calls.clear++; chatState.q = ''; chatState.filter = ''; } }, CHATS_APP: { id: 'wizard' },
     device, esc: s => String(s), mainChats: x => x === w, phoneBack: { watch: (active, run, name) => back.push({ active, run, name }) }, vib: ms => calls.vib.push(ms) });
   const tile = { dataset: { sec: 'chats' }, setPointerCapture() {}, closest: s => s.includes('[data-sec="chats"]') ? tile : null, dock };
   const other = { dataset: { sec: 'home' }, closest: () => null, dock };
@@ -330,4 +330,21 @@ test('2564: a quick tap whose finger-up comes in after the hold timer (a busy ph
   fire(hold.tile, 'pointerdown', { timeStamp: 1000, isPrimary: true }); hold.runTimers(); hold.setHot('archived');
   fire(hold.tile, 'pointerup', { timeStamp: 1600, clientX: 200, clientY: 650 });
   assert.deepEqual(hold.calls.go, ['archived'], 'hold, slide, let go: picks');
+});
+
+// App chats list (wizard-ux issue 2584, switch wizard/app-chats-list): the title menu of an app's chats list over its
+// app (a hosted window with an app filter) switches that list's own view there, never the main Chats window's, and
+// never jumps to the Chats section. The main list's title keeps today's path.
+test('an app\'s chats list: its title menu switches its own view over the app, not main Chats', () => {
+  const h = shell({ current: 'home' });
+  const app = { id: 'app', app: 'frame', thread: null };
+  assert.equal(h.S.open('title', { w: app }), true);
+  assert.equal(h.S.pick('sent'), true);
+  assert.deepEqual(h.calls.goWin, ['app'], 'the app list\'s own window');
+  assert.deepEqual(h.calls.sections, [], 'no jump to the Chats section');
+  // The menu closed: the next pick is main Chats' again.
+  assert.equal(h.S.open('tap'), true);
+  h.S.pick('archived');
+  assert.deepEqual(h.calls.goWin, ['app', 'c'], 'then main Chats as before');
+  assert.deepEqual(h.calls.sections, ['chats']);
 });
