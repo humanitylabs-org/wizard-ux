@@ -26,7 +26,7 @@ test('every wizard/* switch names who filed it (filed_by), from the team list or
   assert.equal(manifest('wizard/matched-chats').filed_by, 'Miguel');
   assert.equal(manifest('wizard/thread-no-bar').filed_by, 'Miguel');
   assert.equal(manifest('wizard/attention-triage').filed_by, 'James');
-  assert.equal(manifest('wizard/failure-reason').filed_by, 'Wizard team');
+  assert.equal(manifest('wizard/image-zoom').filed_by, 'Wizard team');
 });
 
 test('team logins map to people: Oscar is Miguel\'s agent, Archimedes is James\'s, the builder is no person', () => {
@@ -47,10 +47,10 @@ test('Try new features: a row says by <filed_by>, and falls back to the id prefi
   const by = rows([
     { id: 'wizard/matched-chats', name: 'Matched', author: 'wizard', filedBy: 'Miguel', on: false },
     { id: 'wizard/attention-triage', name: 'Reply', author: 'wizard', filedBy: 'James', on: false },
-    { id: 'wizard/failure-reason', name: 'Failure', author: 'wizard', filedBy: 'Wizard team', on: false },
+    { id: 'wizard/image-zoom', name: 'Failure', author: 'wizard', filedBy: 'Wizard team', on: false },
     { id: 'wizard/older', name: 'Older', author: 'wizard', on: false },
     { id: 'miguel/send-and-go', name: 'Send', author: 'miguel', on: false }]);
-  assert.deepEqual(by, { 'wizard/matched-chats': 'by Miguel', 'wizard/attention-triage': 'by James', 'wizard/failure-reason': 'by Wizard team', 'wizard/older': 'by James', 'miguel/send-and-go': 'by Miguel' });
+  assert.deepEqual(by, { 'wizard/matched-chats': 'by Miguel', 'wizard/attention-triage': 'by James', 'wizard/image-zoom': 'by Wizard team', 'wizard/older': 'by James', 'miguel/send-and-go': 'by Miguel' });
 });
 
 test('the shell state carries each manifest\'s filed_by as filedBy (experience.js, run for real)', async () => {
@@ -64,6 +64,6 @@ test('the shell state carries each manifest\'s filed_by as filedBy (experience.j
   const by = Object.fromEntries(window.WosExperience.state.tweaks.map(t => [t.id, t.filedBy]));
   assert.equal(by['wizard/matched-chats'], 'Miguel');
   assert.equal(by['wizard/attention-triage'], 'James');
-  assert.equal(by['wizard/failure-reason'], 'Wizard team');
+  assert.equal(by['wizard/image-zoom'], 'Wizard team');
   assert.equal(by['miguel/send-and-go'], '', 'no filed_by: empty, so the row falls back to the author profile');
 });

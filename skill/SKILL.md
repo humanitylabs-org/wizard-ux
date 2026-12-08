@@ -209,7 +209,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **One Stop button**: Running chat: Stop only in the box.
 - **One-tap Snooze · bottom of Ready**: Snooze parks it at Ready's bottom.
 - **Preview apps your agent builds**: Agent-built apps preview in chat.
-- **Private agent ready ahead**: Private agent builds behind Welcome.
 - **Private first setup**: New installs start private with Tinfoil.
 - **Reply buttons on the folded reply**: Quick replies under a folded reply.
 - **Send and go**: On desktop, sending opens a fresh chat.
@@ -224,7 +223,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Tell the team about failed updates**: A failed update files a bug.
 - **Tidier Try new features**: Sections, jump bar, pick-one rows.
 - **Twin chats**: Twin chat headers, no X.
-- **Why a reply failed**: Failed replies say why.
 - **Working chats wait in Sent**: Working chats wait in Sent.
 - **Zoom in on pictures**: Zoom buttons.
 
@@ -285,6 +283,7 @@ No longer switches (owners and old chats may still name them):
 - **Install sheet recommends private AI**: on for all: installing a personal-data app with no private agent shows Private AI recommended (Set up private AI, Use Claude for now, Why it matters).
 - **Agent access under the browser boundary**: on for all: with the browser boundary on, Connected accounts' Agent access screen shows which agents may use each account app, and a tap there changes it.
 - **Channels in Chats**: on for all: Chats has Inbox (what needs you), Tags (your channels) and Sent. Open a tag to see its chats as posts with a reply line.
+- **Why a reply failed**: on for all: Chats › Errors and the thread name why a reply failed, with Choose another model first when Retry can't work.
 - **Thread tracker**: retired: Needs you now shows in the thread itself, on the reply that needs the owner (with Mark done), and in Inbox; Reply works on any message.
 - **Stop write loops**: on for all: an identical save within 10 s is not resent, and over 20 saves a minute to one place pauses.
 - **Apps in Updates**: on for all: Settings › About & updates › Apps.

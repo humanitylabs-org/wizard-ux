@@ -110,13 +110,13 @@ function experienceStub(tweaks, extra = {}) {
 test('colors and tweaks are separate: onboarding offers every color; Look offers tweak sets apart from color', async () => {
   // Onboarding lists every colour: covered by tests/welcome-every-skin.test.mjs 'Pick a skin: one flat grid of every skin in WosSkin.list order, including a skin in no family'.
   // A colour pick never swaps the tweak set: covered by tests/look-skin-colour-separation.test.mjs '${shell}: picking looks never changes the tweak mix (#801)'.
-  const E = experienceStub([tweak('miguel/send-and-go'), tweak('wizard/failure-reason', { on: true }), tweak('miguel/reply-summary')]);
+  const E = experienceStub([tweak('miguel/send-and-go'), tweak('wizard/update-bug-reports', { on: true }), tweak('miguel/reply-summary')]);
   const h = lookPage('phone', E); await tick(); h.view.focus('look');
   assert.doesNotMatch(h.html(), /<section data-settings-feature="look">[\s\S]*data-tweak-toggle=[\s\S]*?<\/section>/, 'no tweak on Look: skins are a look only (wizard-ux#1190)');
   h.view.focus('try-features');
   const html = h.html();
   assert.equal((html.match(/data-tweak-toggle="/g) || []).length, 3, 'a switch per tweak');
-  assert.match(html, /data-tweak-toggle="wizard\/failure-reason" role="switch" aria-checked="true"/);
+  assert.match(html, /data-tweak-toggle="wizard\/update-bug-reports" role="switch" aria-checked="true"/);
   assert.match(html, /data-tweak-toggle="miguel\/send-and-go" role="switch" aria-checked="false"/, 'everything else starts off');
   assert.doesNotMatch(html, /data-tweakauthor=|data-tweakpreset/, 'one flat list: no per-author quick button, no preset sets');
   assert.doesNotMatch(html, /data-skinpick=/, 'tweaks sit apart from colour, on their own page');

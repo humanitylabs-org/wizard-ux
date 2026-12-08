@@ -25,6 +25,11 @@
 .ch-fail-b button.ghost, .ch-err-b button.ghost, .ch-fail-b [data-chretrymodel] { background: rgba(205, 190, 255, .08); color: var(--ink); border: 1px solid var(--line-2); }
 .ch-err-b button.warn { color: #ffb4a0; border-color: rgba(255, 140, 110, .5); }
 .ch-fail-b button[disabled], .ch-err-b button[disabled] { opacity: .5; }
+/* A named failure reason (wizard-ux#166, core/chat-models.js runError; on for everyone since issue 2050). */
+.ch-fail.reason .lb { text-transform: none; letter-spacing: 0; font-size: var(--wz-text-md, 0.875rem); }
+.ch-fail.reason .ch-fail-why { margin-top: -4px; font-size: var(--wz-text-sm, 0.8125rem); opacity: .75; }
+.ch-fail.reason.model-first .ch-fail-b [data-chretrymodel] { background: var(--wz-accent); color: var(--wz-on-accent, var(--ink)); border: 0; }
+.ch-fail.reason.model-first .ch-fail-b [data-chretry] { background: color-mix(in srgb, var(--wz-accent) 8%, transparent); color: var(--ink); border: 1px solid var(--line-2); }
 /* Saved-result Needs you the Service adds (wizard-agent-service issue 469): amber, Continue + Dismiss. */
 .ch-fail.ch-bg-reason { background: color-mix(in srgb, var(--amber, var(--wz-accent)) 9%, transparent); border-color: color-mix(in srgb, var(--amber, var(--wz-accent)) 35%, transparent); }
 .ch-fail.ch-bg-reason .lb { color: var(--amber, var(--wz-accent)); }
