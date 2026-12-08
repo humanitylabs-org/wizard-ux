@@ -178,6 +178,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Alerts as equal cards**: One at a time; Done opens the next.
 - **App cards and widgets on Home**: Pin app cards or widgets to Home.
 - **App chats: own quick actions**: Each app's own actions in its new chats.
+- **App Store button in the Apps menu**: All apps + App Store row.
 - **Archive and Snooze at the top**: In an open chat's top right.
 - **Big phone bar icons**: Phone.
 - **Bottom app bar on desktop**: Any width.
@@ -252,22 +253,22 @@ No longer switches (owners and old chats may still name them):
 - **Full screen Exit capsule**: on for all.
 - **Orb in every app**: on for all.
 - **Pinned apps menu**: on for all: Pinned, View all apps, Get.
-- **App rail on the left**: on for all: desktop apps column on the left, hover for names.
+- **App rail on the left**: on for all: desktop apps column on the left.
 - **AI chats pill bar**: on for all: Inbox · Sent · Archived at the bottom by the +.
 - **Phone bar in a narrow window**: on for all.
 - **Tags open as chat lists**: on for all: a tag lists its chats, each marked Inbox, Sent or Archived.
-- **Lit phone bar**: on for all: bar names every slot, lit tab, no orb ring.
+- **Lit phone bar**: on for all: names every slot, lit tab.
 - **App Store as a panel**: on for all.
 - **Links in Apps**: on for all: a phone chat link opens in Apps; Back returns to the chat.
 - **Reply shortcuts**: on for all.
-- **Didn't need me tap**: on for all: a vote chip under a chat's last reply.
+- **Didn't need me tap**: on for all: a vote chip under the last reply.
 - **Inbox and Sent tabs**: on for all.
 - **One menu on the bar**: on for all: Messenger, Apps and AI Chats share one menu.
 - **Menu points at its slot**: on for all.
 - **Load apps when their desk is shown**: on for all.
 - **Back to the thread you came from**: on for all: desktop ‹ <thread> goes back up a link.
 - **Mark done finishes it**: on for all: archives when nothing else waits; tells the agent.
-- **Buttons that tick things off in apps**: on for all: a reply button can tick a step in an app, no agent reply.
+- **Buttons that tick things off in apps**: on for all: a reply button can tick an app step.
 - **Apps borrow the meeting mic**: on for all: apps use the mic while a meeting records.
 - **Automatic chat tags**: on for all: chats tagged by topic; a channel's What goes here… edits it.
 - **Slim chat rows**: on for all.
