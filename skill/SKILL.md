@@ -218,6 +218,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Share feature counts**: Shares tried switches, thumbs, an id.
 - **Short answer first**: One-line answer first; tap for all.
 - **Short app names in app lists**: Apps' own short names.
+- **Smaller chat bubbles in the phone bar**: Bar bubbles.
 - **Smart inbox: only what needs you**: Inbox: only what blocks you.
 - **Subject avatars in Chats**: Each chat shows a subject emoji.
 - **Summary or full reply**: Summary card or full reply.
@@ -285,7 +286,7 @@ No longer switches (owners and old chats may still name them):
 - **Five-choice first chat**: on for all: a first chat opens with five choices to tap.
 - **Backup health in Resources**: on for all: Home › Resources › Health.
 - **Ask before sharing feature counts**: on for all: Share feature counts stays off until you tap Share on a prompt naming what is sent; it opens on your first thumb.
-- **Add an app: search the App Store too**: on for all: on the AI apps desktop, typing in Add an app (the Apps column's +, or ⌥A) also lists App Store apps you lack, each with Get.
+- **Add an app: search the App Store too**: on for all: typing in Add an app on the AI apps desktop also lists App Store apps you lack.
 - **Result reader**: on for all: a private model files how each finished background task ended in the inbox.
 - **Install sheet recommends private AI**: on for all: installing a personal-data app with no private agent recommends private AI.
 - **Agent access under the browser boundary**: on for all: Connected accounts' Agent access shows and changes which agents use each account app.
@@ -298,7 +299,7 @@ No longer switches (owners and old chats may still name them):
 - **Wizard for Mac in About & updates**: on for all: in Wizard for Mac, About & updates has a Wizard for Mac group.
 - **Reply to Telegram and Slack chats**: on for all: reply in Chats to a chat started on Telegram or Slack; it goes through that app's own connection and shows there too.
 - **Models from your connectors**: removed: the model menu in Chats lists the models of every AI connection you connected.
-- **One UI icon count**: on for all: the Android Messenger icon, widget and Unread notification show the exact unread count (999+ max) in a One UI-style badge.
+- **One UI icon count**: on for all: the Android Messenger icon, widget and Unread notification show the exact unread count (999+ max).
 - **Instant home-screen apps**: on for all: Android home-screen app icons open at once on their last screen, without Connecting.
 - **Instant phone notifications**: on for all: Android app notifications arrive within seconds, even locked.
 - **Phone recovery mode**: on for all: Android, after a frozen start.

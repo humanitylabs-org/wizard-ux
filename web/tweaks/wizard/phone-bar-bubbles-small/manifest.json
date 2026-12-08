@@ -1,0 +1,16 @@
+{
+  "id": "wizard/phone-bar-bubbles-small",
+  "name": "Smaller chat bubbles in the phone bar",
+  "version": "1.0.0",
+  "author": "wizard",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "phone",
+  "issues": [
+    "humanitylabs-org/wizard-ux#2633"
+  ],
+  "filed_by": "Wizard team",
+  "description": "In the bottom bar, the AI chats and Messages speech bubbles get a little smaller, so they look the same size as Home and the app icons next to them instead of heavier. Their shapes, colours, places, names and tap areas stay; Home, Apps and every app's own icon are unchanged."
+}
