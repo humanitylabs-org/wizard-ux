@@ -157,6 +157,7 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: write
+      issues: read   # the release-blocker hold before publishing to everyone
     env:
       GH_TOKEN: ${{ github.token }}
     steps:

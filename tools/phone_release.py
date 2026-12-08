@@ -223,11 +223,18 @@ def draft(output, phone, publish=False):
     run(['gh', 'release', 'download', tag, '--repo', REPO, '--dir', verify])
     require(digest(verify / apk.name) == phone['sha256'] and json.loads((verify / 'phone.json').read_text()) == phone, 'Draft asset bytes readback failed')
     if publish:
-        # One release line (Miguel, 8 Dec 2026): published straight to everyone as the latest release.
-        run(['gh', 'release', 'edit', tag, '--repo', REPO, '--draft=false', '--prerelease=false', '--latest'])
+        # One release line (Miguel, 8 Dec 2026): published straight to everyone as the latest release, unless an org
+        # issue labelled release-blocker is open (fails closed): then it is a tester prerelease boxes ignore, and
+        # Actions > Phone promote makes it latest once the blocker is closed.
+        held = blockers()
+        if held:
+            print(f'HELD: {len(held)} open {BLOCKER_LABEL} issue(s): ' + ' '.join(held) + f'; {tag} stays a prerelease')
+            run(['gh', 'release', 'edit', tag, '--repo', REPO, '--draft=false', '--prerelease', '--latest=false'])
+        else:
+            run(['gh', 'release', 'edit', tag, '--repo', REPO, '--draft=false', '--prerelease=false', '--latest'])
         state = json.loads(text(['gh', 'release', 'view', tag, '--repo', REPO, '--json', 'url,isDraft,isPrerelease,targetCommitish,assets']))
         require(not state['isDraft'], 'Release publish readback failed')
-        require(not state.get('isPrerelease'), 'Release lane readback failed')
+        require(bool(state.get('isPrerelease')) == bool(held), 'Release lane readback failed')
     write_json(output / 'draft-release.json', state)
 
 
