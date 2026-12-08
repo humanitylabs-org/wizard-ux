@@ -52,9 +52,10 @@ async function boot(browser, { view, on, cm = false, width = 1440, height = 900 
       entry.refused.push(method + ' ' + p); return r.fulfill({ status: 405, json: { error: 'refused' } });
     }
     if (p === '/wizard/v1/bootstrap') return r.fulfill({ json: { bootstrap: 1, settings: { agent: { name: 'Wizard QA' } }, capabilities: {}, endpoints: { apps: '/wizard/v1/apps' } } });
-    if (p === '/wizard/v1/apps') return r.fulfill({ json: { apps: [{ id: 'messenger', name: 'Messenger', url: '/messenger/', source: 'apps.json', repo: 'humanitylabs-org/wizard-messenger' }, { id: 'notes', name: 'Notes', url: '/notes/', source: 'apps.json', repo: 'humanitylabs-org/wizard-notes' }] } });
+    if (p === '/wizard/v1/apps') return r.fulfill({ json: { apps: [{ id: 'messenger', name: 'Messenger', url: '/messenger/', source: 'apps.json', repo: 'humanitylabs-org/wizard-messenger' }, { id: 'notes', name: 'Notes', url: '/notes/', source: 'apps.json', repo: 'humanitylabs-org/wizard-notes' }, { id: 'music', name: 'Music', url: '/music/', source: 'apps.json', repo: 'humanitylabs-org/wizard-music' }] } });
     if (p.startsWith('/messenger/')) return r.fulfill({ body: MESSENGER, contentType: 'text/html' });
     if (p.startsWith('/notes/')) return r.fulfill({ body: NOTES, contentType: 'text/html' });
+    if (p.startsWith('/music/')) return r.fulfill({ body: NOTES.replace(/Notes/g, 'Music'), contentType: 'text/html' });
     if (p === prefix + 'installed-apps.json') return r.fulfill({ json: { apps: [] } });
     if (p.startsWith(prefix)) {
       const f = decodeURIComponent(p.slice(prefix.length) || 'index.html'), abs = path.resolve(web, f);
@@ -139,9 +140,27 @@ async function caseView(page, W, H, report, start) {
   assert.ok(!(await fr.locator('#list').isVisible()), 'Messenger at phone width: one column');
   await fr.locator('#back').click();
   // 4. A link in a reply opens the app in the middle, not in a column.
+  // One app in the middle (wizard-ux issue 2551): Music open on a desk, Home in front, then a link in a chat: the
+  // linked app gets a desk of its own, never tiled beside Music.
+  const deskApps = () => page.evaluate(() => [...document.querySelectorAll('#stage > .wsp .win')].filter(n => n.checkVisibility({ opacityProperty: true, visibilityProperty: true })).map(n => window.__wux.wins[n.dataset.win]?.appId || n.dataset.win));
+  const deskOf = id => page.evaluate(id => window.__wux.ws.findIndex(d => d.wins.some(w => window.__wux.wins[w]?.appId === id)), id);
+  await page.evaluate(() => window.__wux.openApp(window.WizCore.apps('desktop').APP.music)); await nap(900);
+  r.musicDesk = await deskApps();
+  assert.deepEqual(r.musicDesk, ['music'], 'Music alone in the middle: ' + JSON.stringify(r.musicDesk));
+  await page.evaluate(() => window.__wux.goHome()); await nap(600);
   await page.locator(`${L} .pane-list [data-chopen="qa-1"]`).first().click(); await nap(900);
   const link = page.locator(`${L} .pane-main .ch-msgs a`).filter({ hasText: 'today in Notes' }).first();
   await link.click(); await nap(1500);
+  r.linkDesk = await deskApps();
+  if (W === 1440) await page.screenshot({ path: path.join(out, `${start}-${W}-link.png`) });
+  assert.deepEqual(r.linkDesk, ['notes'], 'the linked app alone in the middle, not beside Music: ' + JSON.stringify(r.linkDesk));
+  assert.notEqual(await deskOf('notes'), await deskOf('music'), 'Notes and Music on different desks');
+  const desks = await page.evaluate(() => window.__wux.ws.length);
+  await page.evaluate(() => window.__wux.openApp(window.WizCore.apps('desktop').APP.music)); await nap(900);
+  r.musicAgain = { cur: await page.evaluate(() => window.__wux.cur), desk: await deskOf('music'), desks: await page.evaluate(() => window.__wux.ws.length), shown: await deskApps() };
+  assert.deepEqual(r.musicAgain, { cur: r.musicAgain.desk, desk: r.musicAgain.desk, desks, shown: ['music'] }, 'opening Music again goes to its desk, no new desk: ' + JSON.stringify(r.musicAgain));
+  await page.evaluate(() => window.__wux.openApp(window.WizCore.apps('desktop').APP.notes)); await nap(900);
+  assert.deepEqual(await deskApps(), ['notes'], 'and Notes again goes back to its desk');
   const notes = page.locator('#stage > .wsp .win[data-app="frame"], #stage > .wsp .win').filter({ has: page.locator('iframe[src*="/notes/"]') }).first();
   await notes.waitFor({ timeout: 8000 });
   let nb = await notes.boundingBox(); r.linkApp = { x: Math.round(nb.x - stage.x), w: Math.round(nb.width) };
@@ -211,6 +230,8 @@ async function caseView(page, W, H, report, start) {
   await pickView(page, start);
   assert.equal(await layerShown(page), false, 'back in ' + start + ': no columns');
   assert.equal(await page.evaluate(() => window.WosExperience.desktopView), start);
+  // (the apps opened in the view each kept their own desk: go to the one holding the desk's Chats)
+  if (start === 'classic') { await page.evaluate(() => window.__wux.goWs(window.__wux.ws.findIndex(d => d.wins.some(id => window.__wux.wins[id]?.app === 'chats')))); await nap(600); }
   if (start === 'classic') assert.equal(await deskChats(), 1, 'back in Desks: the desk\'s own Chats window is back');
   await asBefore(page, r, start + '-after');
   r.pass = true;

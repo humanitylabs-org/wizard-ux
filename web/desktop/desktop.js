@@ -259,7 +259,7 @@
     return APP[w.appId] || { name: w.title || w.url || 'App', icon: '◇', g: ['#444a60', '#22263a'], url: w.url };
   }
   /* Window titles, private agent names and opening a new window; desktop/desktop-windows.js. */
-  const { canLeave, closedWins, closeWin, newWin, rememberClosed, removeWin, reopenClosed, viewContext, winTitle, bindLate: windowsLate } = window.WizCore.desktopParts.windows({ agentApp, agentWin, appOf, C, CHATS, desktopVars, freshDesk, LIVE, OUTBOX, panelDeskApp, panelHas, render, save, store, threadShown, toast, twinHas, uid, wsOf });
+  const { canLeave, closedWins, closeWin, newWin, rememberClosed, removeWin, reopenClosed, viewContext, winTitle, bindLate: windowsLate } = window.WizCore.desktopParts.windows({ agentApp, agentWin, appOf, C, CHATS, desktopVars, freshDesk, LIVE, OUTBOX, panelDeskApp, panelHas, render, save, store, threadShown, toast, twinHas, uid, wsOf, cmView: twinOn });
   sideviewLate({ closeWin, newWin, viewContext, winTitle });
   /* The Chats + Messenger view (wizard/chats-messenger-view, wizard-ux issue 2119): Chats left, Messenger right; desktop/desktop-twin.js. */
   const { twinBack, twinBar, twinFocus, twinFold, twinFull, twinHide, twinMount, twinNew, twinOpen, twinOpenApp, twinSlot, twinThread, bindLate: twinLate } = window.WizCore.desktopParts.twin({ $$, APP, appOf, APPS, CHATS, desktopVars, esc, ico, keysV2, mountWin, render, save, stage, toast, twin, twinOn, twinSides, uid, winTitle });
