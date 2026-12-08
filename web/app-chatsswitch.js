@@ -181,6 +181,9 @@ window.WizCore.appParts.chatsswitch = function ({ $, appVars, CHATS, CHATS_APP, 
       csQuiet = Date.now() + 700; csState.hold = null;
       const lit = csState.hot, it = e.type === 'pointerup' ? csItemAt(e.clientX, e.clientY) : null;
       if (it) { csPick(it.dataset.csview); return; }
+      // Within thumb reach (wizard-ux issue 2630, switch wizard/hold-cards-thumb): let go on nothing, the card stays,
+      // waiting for a tap (a tap outside or on the tile closes it); a flick is still the flip.
+      if (!(flick && !lit) && f.opened && window.WizCore.phoneBar?.thumb?.()) { csEl.dataset.how = 'tap'; return; }
       csClose(); // let go on nothing, or back on the tile: no change
       // A quick sideways flick that a busy phone saw as a hold (its moves came in after the hold timer): still the flip.
       if (flick && !lit && Math.abs(dy) < 30 && Date.now() - f.at < 700) csSwipe(dx);

@@ -35,11 +35,11 @@ function chats({ thumb = false, views = ['inbox', 'sent', 'archived', '#work', '
   let cur = 'inbox';
   const S = { views: () => ({ cur, base: views.filter(k => !k.startsWith('#')).map(key => ({ key, label: key[0].toUpperCase() + key.slice(1) })), grid: views.filter(k => k.startsWith('#')).map(key => ({ key, kind: key.includes('@agent') ? 'agent' : 'tag', label: key.slice(1), emoji: '#', sigil: '' })) }),
     view: () => cur, go: (win, key) => { cur = key; return true; } };
-  const body = { scrollTop: 0, scrollHeight: 640 }, foot = {};
+  const body = { scrollTop: 0, scrollHeight: 640 }, foot = {}, timers = [];
   const ctx = {
     window: { WizCore: { appParts: {}, workspaceNav: { label: () => '' }, phoneBar: { thumb: () => thumb, point() {} }, phoneSections: { on: () => true, current: () => 'chats', sections: () => ({ chats: 'dc' }), go() {}, menu() {} } } },
     document: { documentElement: { dataset: { shell: 'phone', tweaks: '' } }, createElement: () => { const e = node(); made.push(e); return e; }, elementFromPoint: () => null },
-    localStorage: { getItem: () => null, setItem() {} }, setTimeout: () => 0, clearTimeout() {}, requestAnimationFrame: f => f(), MutationObserver: class { observe() {} }, addEventListener() {}, Date, Math, JSON, Object, Array, String, console,
+    localStorage: { getItem: () => null, setItem() {} }, setTimeout: f => timers.push(f), clearTimeout: id => { timers[id - 1] = null; }, requestAnimationFrame: f => f(), MutationObserver: class { observe() {} }, addEventListener() {}, Date, Math, JSON, Object, Array, String, console,
   };
   ctx.window.window = ctx.window; vm.createContext(ctx); vm.runInContext(read('app-chatsswitch.js'), ctx);
   ctx.window.WizCore.appParts.chatsswitch({ $: s => (s === '#dock' ? dock : null), appVars: { desks: [{ id: 'dc', wins: ['c'] }], W: { c: w }, sheet: null }, CHATS: { switcher: S, ch: () => ({}) }, CHATS_APP: { id: 'wizard' },
@@ -47,7 +47,11 @@ function chats({ thumb = false, views = ['inbox', 'sent', 'archived', '#work', '
   const sheet = made.find(e => e.id === 'chatsSwitch');
   sheet.querySelector = s => (s === '.ap-body' ? body : s === '[data-csfoot]' && sheet.innerHTML.includes('data-csfoot') ? foot : null);
   const order = () => [...sheet.innerHTML.matchAll(/data-csview="([^"]+)"|class="(ap-body|cs-foot)"/g)].map(m => m[1] || '[' + m[2] + ']');
-  return { open: () => ctx.window.WizCore.chatsSwitcher.open('hold'), sheet, body, order, order2: () => JSON.parse(JSON.stringify(ctx.window.WizCore.chatsSwitcher.order())) };
+  // A finger on the AI chats tile: down, held past the hold time, then lifted (on the tile: nothing under it).
+  const tile = { dataset: { sec: 'chats' }, setPointerCapture() {} }; tile.closest = s => (s.includes('[data-sec="chats"]') ? tile : null);
+  const fire = (type, init = {}) => { for (const l of dock.listeners[type] || []) l.f({ type, target: tile, pointerId: 1, clientX: 50, clientY: 880, timeStamp: 0, isPrimary: true, stopPropagation() {}, preventDefault() {}, ...init }); };
+  const holdAndLift = () => { fire('pointerdown', { timeStamp: 1000 }); timers.splice(0).forEach(f => f?.()); fire('pointerup', { timeStamp: 1900 }); };
+  return { open: () => ctx.window.WizCore.chatsSwitcher.open('hold'), isOpen: () => ctx.window.WizCore.chatsSwitcher.isOpen(), holdAndLift, sheet, body, order, order2: () => JSON.parse(JSON.stringify(ctx.window.WizCore.chatsSwitcher.order())) };
 }
 
 test('switch off: the AI chats card is today\'s (Inbox, Sent, Archived first, then Folders and Agents)', () => {
@@ -84,4 +88,24 @@ test('the Apps card opens on Recent with the switch on, at its top with it off; 
     h.q('no'); assert.equal(body.scrollTop, 0, 'a search still starts at the top');
   }
   assert.deepEqual(rows.true, rows.false, 'the card lists the same rows in the same order');
+});
+
+test('a hold opens the AI chats card; let go on nothing: on, it stays open (waiting for a tap); off, it closes as before', () => {
+  for (const on of [false, true]) {
+    const h = chats({ thumb: on });
+    h.holdAndLift();
+    assert.equal(h.isOpen(), on, on ? 'on: still open after the finger lifts' : 'off: closed as before');
+  }
+});
+
+test('a hold opens the Apps card; let go on nothing: on, it stays open; off, it closes; let go on a row picks either way', () => {
+  for (const on of [false, true]) {
+    const h = harness();
+    h.ctx.window.WizCore.phoneBar = { thumb: () => on, point() {} };
+    const timers = []; h.ctx.setTimeout = f => timers.push(f);
+    h.api.appsPanelHold({ clientX: 300, clientY: 880 }, 'slot'); timers.splice(0).forEach(f => f());
+    assert.equal(h.A.isOpen(), true, 'the hold opened it');
+    assert.equal(h.api.appsPanelHoldEnd({ type: 'pointerup', clientX: 300, clientY: 880 }), true, 'the card had the finger');
+    assert.equal(h.A.isOpen(), on, on ? 'on: stays open' : 'off: closed');
+  }
 });

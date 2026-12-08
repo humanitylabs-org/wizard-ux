@@ -470,10 +470,11 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
     clearTimeout(apHoldT); apHoldT = 0; apHoldFrom = null;
     if (!apState.open || !apState.hold) return false;
     // Let go on a control: it acts as a tap (a row picks; All apps and the like leave the menu open, now waiting for a
-    // tap); on the search field: it takes the typing; anywhere else: the menu closes, nothing changes.
+    // tap); on the search field: it takes the typing; anywhere else: the menu closes, nothing changes. Within thumb
+    // reach (wizard-ux issue 2630, switch wizard/hold-cards-thumb): anywhere else the card stays, waiting for a tap.
     apState.hold = false; apMark(null);
     const h = e.type === 'pointerup' ? apHot(e.clientX, e.clientY) : null;
-    if (h?.tagName === 'INPUT') h.focus(); else if (h) h.click(); else apClose();
+    if (h?.tagName === 'INPUT') h.focus(); else if (h) h.click(); else if (!window.WizCore.phoneBar?.thumb?.()) apClose();
     return true;
   }
 

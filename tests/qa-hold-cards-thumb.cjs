@@ -9,8 +9,8 @@
 //    off: Inbox, Sent first, as on main;
 // 3. Messages and Apps open the same card; on: its Recent rows are in view at the card's bottom; picking a Recent app by
 //    hold, slide and release changes only the held slot;
-// 4. a tap goes to the place; a hold opens the card and it stays after the finger lifts; slide-and-release picks; a tap
-//    outside or on the origin icon closes it; opening another card closes the first;
+// 4. a tap goes to the place; a hold opens the card and (on) it stays after the finger lifts on nothing (off: it
+//    closes, as on main); slide-and-release picks; a tap outside or on the origin icon closes it; one card at a time;
 // 5. a hold on Home or the orb opens no card; the desktop shell reads the switch as off (WizCore.phoneBar.thumb()).
 // Usage: QA_PLAYWRIGHT=<module> [QA_SKIN=nebula] [QA_WIDTH=393] [QA_HEIGHT=844] [QA_SWITCH=on] [QA_WEB=<web dir>] [QA_OUT=dir]
 //        node tests/qa-hold-cards-thumb.cjs
@@ -149,8 +149,14 @@ const TAGS = FOLDERS.map((name, i) => ({ id: 'f' + i, agent: 'hermes', name, ord
     // slide onto Sent and let go: Sent opens
     await slide(h, await rowAt('chatsSwitch', 'Sent')); await h.lift();
     s = await step('chats-slide-sent'); assert.equal(s.card, null, '4. letting go on a row closes it'); assert.equal(s.current, 'chats'); assert.equal(s.view, 'sent', '4. slide and release picks Sent');
-    // a hold then lift on the tile itself: the card closes, nothing changes
-    h = await hold('chats'); await h.lift(); s = await measure(); assert.equal(s.view, 'sent', 'let go on nothing: no change');
+    // a hold, then the finger lifts on the tile itself: on, the card stays open (off: it closes, as on main); nothing
+    // changes; a tap on the origin icon then closes it
+    h = await hold('chats'); await h.lift(); s = await step('chats-hold-release');
+    assert.equal(s.view, 'sent', 'let go on nothing: no change');
+    if (ON) {
+      assert.equal(s.card, 'chatsSwitch', '4. on: the card stays open after release'); await shot('1b-chats-released');
+      await tap(tile('chats')); s = await measure(); assert.equal(s.card, null, '4. a tap on the origin icon closes it'); assert.equal(s.view, 'sent');
+    } else assert.equal(s.card, null, 'off: closed on release, as on main');
     // a tap on Chats while on Chats opens the same card and it waits; a tap on the origin closes it
     await tap(tile('chats')); s = await step('chats-tap'); placed(s, 'chats', 'AI chats by tap');
     await nap(800); assert.ok((await measure()).card, '4. the card stays open');
@@ -179,9 +185,17 @@ const TAGS = FOLDERS.map((name, i) => ({ id: 'f' + i, agent: 'hermes', name, ord
     // Apps: hold opens the same card; a tap outside closes it
     h = await hold('apps'); s = await step('apps-hold'); placed(s, 'apps', 'Apps'); assert.equal(s.card, 'appsPanel', '3. the same card');
     await shot('3-apps-hold');
-    await h.lift(); s = await measure();
-    // (let go on the tile: closed, nothing changed) then the tap path for the outside tap
-    assert.equal(s.card, null);
+    await h.lift(); s = await step('apps-hold-release');
+    if (ON) {
+      // on: let go on nothing, the card stays; a tap outside closes it without changing anything
+      assert.equal(s.card, 'appsPanel', '4. on: the Apps card stays open after release');
+      await tap({ x: 20, y: 120 }); s = await measure(); assert.equal(s.card, null, '4. a tap outside closes it');
+      assert.equal(s.slotId, target.toLowerCase(), 'nothing changed'); assert.equal(s.current, 'slot', 'the place in front is unchanged');
+      // and the Messages card from Home: held, released on nothing, then its icon tapped: closed, still Home
+      await tap(tile('home')); h = await hold('slot'); await h.lift(); s = await measure(); assert.equal(s.card, 'appsPanel', '4. stays open');
+      await tap(tile('slot')); s = await step('slot-origin-tap'); assert.equal(s.card, null, '4. a tap on the origin icon closes it');
+      assert.equal(s.current, 'home', '4. the origin tap changes no place');
+    } else assert.equal(s.card, null, 'off: closed on release, as on main');
     await tap(tile('apps')); if (!(await measure()).card) await tap(tile('apps'));
     s = await measure(); assert.equal(s.card, 'appsPanel', 'tap opens the Apps card');
     await tap({ x: 20, y: 120 }); s = await measure(); assert.equal(s.card, null, '4. a tap outside closes it'); assert.equal(s.slotId, target.toLowerCase(), 'nothing changed');
