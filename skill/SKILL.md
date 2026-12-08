@@ -175,6 +175,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 
 - **AI and Humans bar**: Phone: no titles.
 - **AI chats**: A one-row Chats header.
+- **AI chats in the bottom bar**: Bar tab reads AI chats.
 - **Alerts as equal cards**: One at a time; Done opens the next.
 - **App cards and widgets on Home**: Pin app cards or widgets to Home.
 - **Archive and Snooze at the top**: In an open chat's top right.
