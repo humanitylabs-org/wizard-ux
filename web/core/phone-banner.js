@@ -7,21 +7,59 @@
   'use strict';
   if (window.WizPhoneBanner || typeof document === 'undefined') return;
   const KEY = 'wizard.phone-banner.dismissed';
-  const ANDROID = 'https://github.com/humanitylabs-org/wizard-ux/releases/latest';
+  const ANDROID = 'https://aiwizards.com/android';
+  // A Mac Wizard's guest has no private-access helper, so before its Tailscale sign-in the Agent Service answers
+  // Phone Setup 'unavailable' (it only answers 'serving' once `wam links` published the shell). The Mac's setup page
+  // drives the guest's own Tailscale (off -> signin -> https -> serving, the same view) and the Mac window's door
+  // relays it here (try-wizard local-proxy.conf). Fresh Mac, 8 Dec: no banner because of that 'unavailable'.
+  const MAC_SETUP_PHONE = '/wizard/mac-setup/phone';
   const dismissed = () => { try { return localStorage.getItem(KEY) === '1'; } catch (e) { return false; } };
   let pc = null, bar = null, sheet = null, timer = 0;
 
   // A phone has opened this Wizard: the Agent Service says phone_seen (the phone shell marks it, markPhoneSeen below).
   // Phones merely on the owner's Tailscale account don't count: the owner's phone is often there already.
   const phoneConnected = () => pc?.view?.step === 'phone_seen';
-  // Shown only on a definite answer: Phone Setup exists here and no phone has connected yet.
+  // Shown only on a definite answer: Phone Setup can be started here (also before the Tailscale sign-in: the sheet's
+  // first step is that sign-in) and no phone has connected yet.
   const wanted = () => !dismissed() && !!pc && pc.status === 'ok' && pc.available && !phoneConnected();
 
+  // The Agent Service's Phone Setup, and the Mac setup page's when the Service can't start it on this box. Once the Mac
+  // one answered with a real step it is used for status and start (it relays the Service's own answer once that has
+  // one); reset is always the Service's.
+  function phoneApi(WPC) {
+    const service = WPC.serviceApi(), mac = WPC.serviceApi(MAC_SETUP_PHONE);
+    const usable = r => r && r.kind === 'ok' && !!WPC.norm(r.data) && r.data.step !== 'unavailable';
+    let useMac = false;
+    return async action => {
+      if (action === 'reset') return service(action);
+      if (useMac) { const r = await mac(action); if (r.kind !== 'missing') return r; useMac = false; }
+      const r = await service(action);
+      const cannot = r.kind === 'missing' || (r.kind === 'ok' && r.data?.step === 'unavailable');
+      if (!cannot) return r;
+      const m = await mac(action === 'start' ? 'start' : 'status');
+      if (usable(m)) { useMac = true; return m; }
+      return r;
+    };
+  }
+
+  // Below the top bar and below a WizardOS update pill/banner at the top (.dv-update on the phone-width shell, an app
+  // window's .app-upd), never under it.
+  const ABOVE = '.dv-update, .app-upd';
   function topPx() {
     const b = document.getElementById('bar');
     const r = b && getComputedStyle(b).visibility !== 'hidden' ? b.getBoundingClientRect() : null;
-    return Math.round((r && r.height ? r.bottom : 0) + 8);
+    let top = (r && r.height ? r.bottom : 0) + 8;
+    const vh = (typeof innerHeight === 'number' && innerHeight) || 800;
+    for (const u of document.querySelectorAll?.(ABOVE) || []) {
+      if (bar && (u === bar || bar.contains?.(u))) continue;
+      const cs = getComputedStyle(u);
+      if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+      const q = u.getBoundingClientRect();
+      if (q && q.height && q.top < top + 44 && q.bottom < vh / 2) top = Math.max(top, q.bottom + 8);
+    }
+    return Math.round(top);
   }
+  function place() { if (bar) bar.style.top = topPx() + 'px'; }
   function render() {
     if (sheet) return;
     const show = wanted();
@@ -38,7 +76,7 @@
       });
       document.body.appendChild(bar);
     }
-    bar.style.top = topPx() + 'px';
+    place();
   }
 
   function openSheet() {
@@ -99,6 +137,7 @@
     if (document.documentElement.dataset.shell === 'phone') { setTimeout(markPhoneSeen, 4000); return; }
     if (typeof window.WizPhoneConnect?.create !== 'function') return;
     pc = window.WizPhoneConnect.create({
+      api: phoneApi(window.WizPhoneConnect),
       layout: 'desktop', brief: true, qrScript: 'setup/vendor/qrcode.js',
       active: () => !!sheet && document.visibilityState === 'visible',
       onChange: () => { if (sheet && phoneConnected()) setTimeout(() => { if (sheet && phoneConnected()) closeSheet(); }, 2500); render(); },
@@ -106,7 +145,8 @@
     const tick = () => { if (!dismissed() && !sheet) pc.refresh(); };
     setTimeout(tick, 3000);
     timer = setInterval(tick, 60000);
-    addEventListener('resize', () => { if (bar) bar.style.top = topPx() + 'px'; });
+    addEventListener('resize', place);
+    setInterval(place, 2000);   // an update pill that appears or goes later
   }
   // Escape / Back (the shared owner list in escape-back.js): first the component's connect-another flow, then the sheet.
   window.WizPhoneBanner = { open: () => { if (pc) openSheet(); }, get shown() { return !!bar; }, get isOpen() { return !!sheet; },
