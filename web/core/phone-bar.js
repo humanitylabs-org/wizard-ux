@@ -326,5 +326,8 @@
     try { const r = document.documentElement; return r.dataset.shell !== 'desktop' && (r.dataset.tweaks || '').split(' ').includes('wizard/hold-cards-thumb'); } catch (_) { return false; }
   }
 
-  window.WizCore.phoneBar = Object.freeze({ SLOT_KEY, pinned, defaultSlot, slotId, sigil, tiles, html, put, desktop, point, thumb, order });
+  /* A tile's own bar shape for the orb (wizard-ux issue 2642, switch wizard/orb-home-chats-icon: Home's hat, AI chats'
+   * bubble at rest): the same path the lit tile draws, in plain white (the orb's treatment, no gradient). */
+  const orbShape = n => !SHAPES[n] ? '' : `<span class="dsg pbf-ic" data-pbf="${n}"><svg viewBox="0 0 24 24" aria-hidden="true" data-orb-glyph=""><g fill="white" stroke="none">${SHAPES[n]}</g></svg></span>`;
+  window.WizCore.phoneBar = Object.freeze({ SLOT_KEY, pinned, defaultSlot, slotId, sigil, orbShape, tiles, html, put, desktop, point, thumb, order });
 })();

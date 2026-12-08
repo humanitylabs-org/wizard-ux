@@ -526,6 +526,10 @@
       "help": "All apps + App Store row.",
       "where": "Settings › Try new features › App Store button in the Apps menu"
     },
+    "wizard/orb-home-chats-icon": {
+      "help": "Orb wears Home or AI chats' icon.",
+      "where": "Settings › Try new features › Orb shows Home and AI chats icons"
+    },
     "wizard/app-chat-actions": {
       "help": "Each app's own actions in its new chats.",
       "where": "Settings › Try new features › App chats: own quick actions"
@@ -831,9 +835,9 @@
     "Result reader": "on for all: a private model files how each finished background task ended in the inbox.",
     "Install sheet recommends private AI": "on for all: installing a personal-data app with no private agent recommends private AI.",
     "Agent access under the browser boundary": "on for all: Connected accounts' Agent access shows and changes which agents use each account app.",
-    "Channels in Chats": "on for all: Chats has Inbox (what needs you), Tags (your channels) and Sent. Open a tag to see its chats as posts with a reply line.",
+    "Channels in Chats": "on for all: Chats has Inbox, Tags (your channels) and Sent; a tag shows its chats as posts.",
     "Why a reply failed": "on for all: Chats › Errors and the thread name why a reply failed, with Choose another model first when Retry can't work.",
-    "Thread tracker": "retired: Needs you now shows in the thread itself, on the reply that needs the owner (with Mark done), and in Inbox; Reply works on any message.",
+    "Thread tracker": "retired: Needs you now shows on the reply that needs the owner (Mark done) and in Inbox.",
     "Stop write loops": "on for all: an identical save within 10 s is not resent, and over 20 saves a minute to one place pauses.",
     "Apps in Updates": "on for all: Settings › About & updates › Apps.",
     "Shorter app updates": "on for all: an app update stops the app once, for seconds.",
