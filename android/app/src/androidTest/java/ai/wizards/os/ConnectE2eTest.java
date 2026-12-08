@@ -45,14 +45,20 @@ public class ConnectE2eTest {
             start(MainActivity.class);
             visible("I have a Wizard"); shot("connect-fresh");
             device.pressBack(); visible("I have a Wizard"); foreground();
-            device.findObject(By.text("I don't have one yet")).click(); visible("On your Mac, go to aiwizards.com/downloads");
+            device.findObject(By.text("I don't have one yet")).click(); visible("aiwizards.com/downloads"); shot("connect-no-wizard");
             device.pressBack(); visible("I have a Wizard");
-            // The actual QR scanner is a nested native activity: cancelling returns to Connect, not the launcher.
+            device.findObject(By.text("I don't have one yet")).click(); visible("aiwizards.com/downloads");
+            device.findObject(By.text("Back")).click(); visible("I have a Wizard");
+            // The scanner (ScanActivity) is nested: Back returns to the welcome, not the old form or the launcher.
             InstrumentationRegistry.getInstrumentation().getUiAutomation().grantRuntimePermission(c.getPackageName(), "android.permission.CAMERA");
-            device.findObject(By.text("I have a Wizard")).click();
-            Thread.sleep(1800); device.pressBack(); visible("Connect to your Wizard"); foreground();
-            device.findObject(By.text("Scan QR code")).click();
-            Thread.sleep(1800); device.pressBack(); visible("Connect to your Wizard"); foreground();
+            device.findObject(By.text("I have a Wizard")).click(); visible("Enter address instead"); shot("connect-scan");
+            device.pressBack(); visible("I have a Wizard"); foreground();
+            // Enter address instead: the form, and Back from it is the welcome again.
+            device.findObject(By.text("I have a Wizard")).click(); visible("Enter address instead");
+            device.findObject(By.text("Enter address instead")).click(); visible("Enter your Wizard's address");
+            device.pressBack(); if (device.hasObject(By.text("Enter your Wizard's address"))) device.pressBack(); visible("I have a Wizard");
+            device.findObject(By.text("I have a Wizard")).click(); visible("Enter address instead");
+            device.findObject(By.text("Enter address instead")).click(); visible("Enter your Wizard's address");
             device.findObject(By.desc("Wizard address")).setText(fake.origin());
             device.findObject(By.text("Connect")).click();
             visible("Fixture home"); foreground(); shot("connect-shell");

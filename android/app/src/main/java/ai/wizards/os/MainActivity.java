@@ -69,6 +69,7 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
     private static final int REQ_CAMERA = 45;
     private static final int REQ_APP_NOTIFY = 46;
     private static final int REQ_LOCATION = 47; // an app that declared location asked for it (AppLocation)
+    private static final int REQ_WIZARD_SCAN = 48; // Add a Wizard › Scan QR code: Connect's own scanner (ScanActivity)
     private static java.lang.ref.WeakReference<MainActivity> current = new java.lang.ref.WeakReference<>(null);
     private boolean everywhereSetup; // James is on Android's "Display over other apps" page
     private boolean sideSetupActive; // the user tapped Turn on and is in the system picker
@@ -1941,8 +1942,12 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
     protected void onActivityResult(int code, int result, Intent data) {
         super.onActivityResult(code, result, data);
         // Add a Wizard › Scan QR code (wizard-ux#2599): only a checked Wizard address or a reason goes to the page.
-        com.google.zxing.integration.android.IntentResult qr = com.google.zxing.integration.android.IntentIntegrator.parseActivityResult(code, result, data);
-        if (qr != null) { if (web != null) web.evaluateJavascript(WizardScan.script(qr.getContents()), null); return; }
+        // "Enter address instead" (RESULT_MANUAL) counts as cancelled: the sheet's own address fields are right below.
+        if (code == REQ_WIZARD_SCAN) {
+            String text = result == Activity.RESULT_OK && data != null ? data.getStringExtra(ScanActivity.EXTRA_TEXT) : null;
+            if (web != null) web.evaluateJavascript(WizardScan.script(text), null);
+            return;
+        }
         if (code != REQ_FILE || pendingFiles == null) return;
         // The camera wrote into our file (straight camera, or Camera picked from the picker): hand that photo over.
         java.io.File photo = pendingPhoto;
@@ -2413,15 +2418,13 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
             return ServerSettings.known(MainActivity.this);
         }
         /**
-         * Add a Wizard › Scan QR code (wizard-ux#2599): the same camera scanner Connect uses, from the shell, without
+         * Add a Wizard › Scan QR code (wizard-ux#2599): the same scanner Connect uses (ScanActivity), from the shell, without
          * leaving the current Wizard. Answers "started" (the page gets a wos-wizard-scan event, WizardScan) or "refused".
          */
         @JavascriptInterface
         public String scanWizardQr() {
             if (MainActivity.this instanceof AppSessionActivity || !onShell()) return "refused";
-            runOnUiThread(() -> new com.google.zxing.integration.android.IntentIntegrator(MainActivity.this)
-                    .setDesiredBarcodeFormats(com.google.zxing.integration.android.IntentIntegrator.QR_CODE)
-                    .setPrompt("Scan the Wizard QR in Setup").setBeepEnabled(false).setOrientationLocked(false).initiateScan());
+            runOnUiThread(() -> startActivityForResult(new Intent(MainActivity.this, ScanActivity.class), REQ_WIZARD_SCAN));
             return "started";
         }
         /** The current Wizard's shell names itself, so the next Wizard can list this one by name. */

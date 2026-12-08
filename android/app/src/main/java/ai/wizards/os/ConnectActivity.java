@@ -23,9 +23,6 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
-import com.google.zxing.integration.android.IntentIntegrator;
-import com.google.zxing.integration.android.IntentResult;
-
 /**
  * Native first-run / Change Wizard screen; no remote code runs until the owner confirms a checked address.
  * Dressed like the shell's Settings (st-title, st-group, st-row, st-note, st-wide in core/settings.css) in the
@@ -48,9 +45,15 @@ public final class ConnectActivity extends Activity {
     private boolean resumed, guideChecking;
     private final android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
     private final Runnable guideTick = this::checkGuide;
-    /* First run only: two choices over the form ("I have a Wizard" scans and connects; "I don't have one yet" says where to get it). */
-    private LinearLayout choices;
-    private boolean fromChoices;
+    /* First run only: the welcome (FirstRunView) over the form. "I have a Wizard" scans and connects; "I don't have one
+     * yet" says where to get Wizard. The form below is only for "Enter address instead" and for Change Wizard. */
+    private static final int SCAN = 0xc0de;
+    private FirstRunView firstRun;
+    private boolean fromChoices, manualFromWelcome;
+    private TextView backButton, title, lead;
+    private View scanLabel, typeLabel;
+    private TextView note;
+    private int[] bars = new int[4];
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -60,6 +63,9 @@ public final class ConnectActivity extends Activity {
         boolean switching = !ServerSettings.origin(this).isEmpty();
         if (switching && installPath(getIntent()) != null) { returnToWizard(); return; }
         getWindow().setStatusBarColor(Color.TRANSPARENT); getWindow().setNavigationBarColor(Color.TRANSPARENT);
+        // Edge to edge: the glow runs under the status and navigation bars; the insets listener below pads the content.
+        if (android.os.Build.VERSION.SDK_INT >= 30) getWindow().setDecorFitsSystemWindows(false);
+        if (android.os.Build.VERSION.SDK_INT >= 29) getWindow().setNavigationBarContrastEnforced(false);
 
         root = new FrameLayout(this);
         // The shell's .device glow: the accent rising softly from the bottom into the skin's base.
@@ -77,53 +83,53 @@ public final class ConnectActivity extends Activity {
                 int ime = in.getInsets(WindowInsets.Type.ime()).bottom;
                 scroll.setPadding(bars.left, bars.top, bars.right, Math.max(bars.bottom, ime));
                 if (guide != null) guide.view().setPadding(bars.left, bars.top, bars.right, bars.bottom);
-                if (choices != null) choices.setPadding(bars.left + dp(24), bars.top + dp(24), bars.right + dp(24), bars.bottom + dp(24));
+                this.bars = new int[]{ bars.left, bars.top, bars.right, bars.bottom };
+                if (firstRun != null) firstRun.insets(bars.left, bars.top, bars.right, bars.bottom);
                 return WindowInsets.CONSUMED;
             }
             scroll.setPadding(in.getSystemWindowInsetLeft(), in.getSystemWindowInsetTop(), in.getSystemWindowInsetRight(), in.getSystemWindowInsetBottom());
             if (guide != null) guide.view().setPadding(in.getSystemWindowInsetLeft(), in.getSystemWindowInsetTop(), in.getSystemWindowInsetRight(), in.getSystemWindowInsetBottom());
-            if (choices != null) choices.setPadding(in.getSystemWindowInsetLeft() + dp(24), in.getSystemWindowInsetTop() + dp(24), in.getSystemWindowInsetRight() + dp(24), in.getSystemWindowInsetBottom() + dp(24));
+            bars = new int[]{ in.getSystemWindowInsetLeft(), in.getSystemWindowInsetTop(), in.getSystemWindowInsetRight(), in.getSystemWindowInsetBottom() };
+            if (firstRun != null) firstRun.insets(bars[0], bars[1], bars[2], bars[3]);
             return in.consumeSystemWindowInsets();
         });
 
         // Header: back (when there is a Wizard to go back to) + title, like a Settings sub-page.
         LinearLayout head = new LinearLayout(this); head.setGravity(Gravity.CENTER_VERTICAL);
-        if (switching) {
-            TextView back = label("‹", 26, look.text, false); back.setGravity(Gravity.CENTER);
-            back.setBackground(round(look.surface(), look.border, 99)); back.setContentDescription("Back to your Wizard");
-            back.setOnClickListener(v -> back());
-            head.addView(back, new LinearLayout.LayoutParams(dp(40), dp(40)));
-        }
-        TextView title = label(switching ? "Change Wizard" : "Connect to your Wizard", 22, look.text, true);
+        TextView back = label("‹", 26, look.text, false); back.setGravity(Gravity.CENTER);
+        back.setBackground(round(look.surface(), look.border, 99)); back.setContentDescription(switching ? "Back to your Wizard" : "Back");
+        back.setOnClickListener(v -> back()); back.setVisibility(switching ? View.VISIBLE : View.GONE); backButton = back;
+        head.addView(back, new LinearLayout.LayoutParams(dp(40), dp(40)));
+        title = label(switching ? "Change Wizard" : "Connect to your Wizard", 22, look.text, true);
         title.setTypeface(look.square() ? labelFace : Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1); tl.leftMargin = switching ? dp(12) : dp(4);
+        LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1); tl.leftMargin = dp(12);
         head.addView(title, tl);
         body.addView(head);
 
         ImageView orb = new ImageView(this);
-        try (java.io.InputStream in = getAssets().open("assist/orb-still.png")) { Bitmap b = BitmapFactory.decodeStream(in); orb.setImageBitmap(b); } catch (Exception ignored) { }
+        try (java.io.InputStream in = getAssets().open("assist/orb-still-wide.png")) { Bitmap b = BitmapFactory.decodeStream(in); orb.setImageBitmap(b); } catch (Exception ignored) { }
         orb.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        LinearLayout.LayoutParams ol = new LinearLayout.LayoutParams(dp(96), dp(96)); ol.gravity = Gravity.CENTER_HORIZONTAL; ol.topMargin = dp(28); ol.bottomMargin = dp(8);
+        LinearLayout.LayoutParams ol = new LinearLayout.LayoutParams(dp(132), dp(132)); ol.gravity = Gravity.CENTER_HORIZONTAL; ol.topMargin = dp(10); ol.bottomMargin = dp(-10);
         body.addView(orb, ol);
-        TextView lead = label(switching ? "Point this phone at another Wizard, or this one again." : "Link this phone to your Wizard.", 15, look.text2, false);
+        lead = label(switching ? "Point this phone at another Wizard, or this one again." : "Link this phone to your Wizard.", 15, look.text2, false);
         lead.setGravity(Gravity.CENTER_HORIZONTAL);
         body.addView(lead, margins(dp(4), 0, dp(28)));
 
         // Scan: one Settings row.
-        body.addView(groupLabel("Scan"));
-        scan = row("▦", "Scan QR code", "On your computer, open Setup › Use Wizard on your phone");
+        scanLabel = groupLabel("Scan"); body.addView(scanLabel);
+        scan = row("▦", "Scan QR code", "On your Mac: Wizard › Settings › Phones\u00a0&\u00a0devices");
         scan.setOnClickListener(v -> { fromChoices = false; startScan(); });
         body.addView(scan, margins(0, 0, dp(16)));
         // The way back after a switch: the Wizard this phone was on before, one tap (an older Wizard's shell has no switcher).
         final String previous = switching ? ServerSettings.previous(this) : null;
         if (previous != null) {
-            View back = row("‹", "Back to your previous Wizard", previous.replace("https://", ""));
-            back.setOnClickListener(v -> { address.setText(previous); connect(); });
-            body.addView(back, margins(0, 0, dp(16)));
+            View previousRow = row("‹", "Back to your previous Wizard", previous.replace("https://", ""));
+            previousRow.setOnClickListener(v -> { address.setText(previous); connect(); });
+            body.addView(previousRow, margins(0, 0, dp(16)));
         }
 
         // Or type it.
-        body.addView(groupLabel("Or enter its address"));
+        typeLabel = groupLabel("Or enter its address"); body.addView(typeLabel);
         address = new EditText(this); address.setTextColor(look.text); address.setHintTextColor(look.muted);
         address.setHint("https://your-wizard.ts.net"); address.setSingleLine(true); address.setTextSize(15);
         address.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_URI);
@@ -149,13 +155,14 @@ public final class ConnectActivity extends Activity {
             body.addView(keep, sized(ViewGroup.LayoutParams.MATCH_PARENT, dp(48), dp(4), 0));
             address.setText(ServerSettings.origin(this));
         }
-        TextView note = label("A QR code only fills in the address. Your Wizard still asks you to sign in.", 12, look.muted, false);
+        note = label("A QR code only fills in the address. Your Wizard still asks you to sign in.", 12, look.muted, false);
         note.setGravity(Gravity.CENTER_HORIZONTAL);
         body.addView(note, margins(dp(8), dp(4), 0));
 
         if (state != null) fromChoices = state.getBoolean("fromChoices");
         String screen = state == null ? (!switching && getIntent().getData() == null ? "pick" : null) : state.getString("choices");
-        if (screen != null) { showChoices(); if ("none".equals(screen)) noWizardScreen(); }
+        if ("manual".equals(screen)) manualForm();
+        else if (screen != null) { showChoices(false); if ("none".equals(screen)) firstRun.showNoWizard(false); }
         setContentView(root);
         // After setContentView: the window's decor (and its insets controller) exists only from here.
         if (android.os.Build.VERSION.SDK_INT >= 30) {
@@ -167,64 +174,42 @@ public final class ConnectActivity extends Activity {
         if (android.os.Build.VERSION.SDK_INT >= 33) getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::back);
     }
 
-    /* ---------- First run: two choices ---------- */
-    private void showChoices() {
-        choices = new LinearLayout(this); choices.setOrientation(LinearLayout.VERTICAL); choices.setGravity(Gravity.CENTER);
-        choices.setBackground(root.getBackground().getConstantState().newDrawable().mutate()); choices.setClickable(true);
-        choices.setPadding(dp(24), dp(24), dp(24), dp(24));
-        root.addView(choices, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        pickScreen();
+    /* ---------- First run: welcome, scanner, or (Enter address instead) the form ---------- */
+    private void showChoices(boolean fade) {
+        if (firstRun != null) return;
+        manualForm(false);
+        firstRun = new FirstRunView(this, look, root.getBackground().getConstantState().newDrawable().mutate(), () -> { fromChoices = true; startScan(); });
+        firstRun.insets(bars[0], bars[1], bars[2], bars[3]);
+        firstRun.showWelcome(false);
+        root.addView(firstRun.view(), new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        if (fade) { firstRun.view().setAlpha(0f); firstRun.view().animate().alpha(1f).setDuration(220).start(); }
+        root.requestApplyInsets();
     }
-    private void choiceHeader(String title) {
-        ImageView orb = new ImageView(this);
-        try (java.io.InputStream in = getAssets().open("assist/orb-still.png")) { orb.setImageBitmap(BitmapFactory.decodeStream(in)); } catch (Exception ignored) { }
-        orb.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        LinearLayout.LayoutParams ol = new LinearLayout.LayoutParams(dp(96), dp(96)); ol.gravity = Gravity.CENTER_HORIZONTAL; ol.bottomMargin = dp(20);
-        choices.addView(orb, ol);
-        TextView t = label(title, 24, look.text, true); t.setGravity(Gravity.CENTER_HORIZONTAL);
-        if (look.square()) t.setTypeface(labelFace);
-        choices.addView(t, margins(0, 0, dp(32)));
+    private void hideChoices() {
+        if (firstRun == null) return;
+        View v = firstRun.view(); firstRun = null;
+        v.animate().alpha(0f).setDuration(200).withEndAction(() -> root.removeView(v)).start();
     }
-    private TextView choiceButton(String text, boolean primary) {
-        TextView b = label(text, 16, primary ? look.onAccent() : look.text, true); b.setGravity(Gravity.CENTER);
-        b.setBackground(primary ? round(look.accent, 0, 16) : round(look.surface(), look.border, 16));
-        b.setClickable(true); b.setFocusable(true);
-        choices.addView(b, sized(ViewGroup.LayoutParams.MATCH_PARENT, dp(54), 0, dp(12)));
-        return b;
+    /** "Enter address instead" from the first-run scanner: the form, titled for typing, with Back to the welcome. */
+    private void manualForm() { manualForm(true); hideChoices(); }
+    private void manualForm(boolean on) {
+        manualFromWelcome = on;
+        if (!ServerSettings.origin(this).isEmpty()) return;
+        backButton.setVisibility(on ? View.VISIBLE : View.GONE);
+        title.setText(on ? "Enter your Wizard's address" : "Connect to your Wizard");
+        lead.setText(on ? "Find it on your Mac in Wizard › Settings › Phones\u00a0&\u00a0devices." : "Link this phone to your Wizard.");
+        scanLabel.setVisibility(on ? View.GONE : View.VISIBLE); scan.setVisibility(on ? View.GONE : View.VISIBLE);
+        typeLabel.setVisibility(on ? View.GONE : View.VISIBLE); note.setVisibility(on ? View.GONE : View.VISIBLE);
+        if (on) address.postDelayed(() -> {
+            if (isFinishing() || !manualFromWelcome) return;
+            address.requestFocus();
+            if (android.os.Build.VERSION.SDK_INT >= 30 && getWindow().getInsetsController() != null) getWindow().getInsetsController().show(WindowInsets.Type.ime());
+            else { InputMethodManager keyboard = getSystemService(InputMethodManager.class); if (keyboard != null) keyboard.showSoftInput(address, InputMethodManager.SHOW_IMPLICIT); }
+        }, 250);
     }
-    private boolean noWizardShown;
-    private void pickScreen() {
-        choices.removeAllViews(); noWizardShown = false;
-        choiceHeader("Welcome to Wizard");
-        choiceButton("I have a Wizard", true).setOnClickListener(v -> { fromChoices = true; startScan(); });
-        choiceButton("I don't have one yet", false).setOnClickListener(v -> noWizardScreen());
-    }
-    private void noWizardScreen() {
-        choices.removeAllViews(); noWizardShown = true;
-        choiceHeader("Get Wizard on your Mac");
-        // Why a computer (James, 8 Dec 2026), then where to go: two short lines.
-        TextView m = label("Wizard is your own self-hosted AI, cloud, messenger and app manager, so it runs on your computer (Mac for now).", 16, look.text2, false);
-        m.setGravity(Gravity.CENTER_HORIZONTAL);
-        choices.addView(m, margins(0, 0, dp(16)));
-        String where = "On your Mac, go to aiwizards.com/downloads";
-        android.text.SpannableString sp = new android.text.SpannableString(where);
-        int at = where.indexOf("aiwizards.com");
-        sp.setSpan(new android.text.style.StyleSpan(Typeface.BOLD), at, where.length(), 0);
-        sp.setSpan(new android.text.style.ForegroundColorSpan(look.text), at, where.length(), 0);
-        TextView url = label("", 17, look.text2, false); url.setText(sp); url.setGravity(Gravity.CENTER_HORIZONTAL);
-        url.setTextIsSelectable(true);
-        url.setOnLongClickListener(v -> {
-            android.content.ClipboardManager cb = getSystemService(android.content.ClipboardManager.class);
-            if (cb != null) cb.setPrimaryClip(android.content.ClipData.newPlainText("Wizard downloads", "aiwizards.com/downloads"));
-            android.widget.Toast.makeText(this, "Copied", android.widget.Toast.LENGTH_SHORT).show(); return true;
-        });
-        choices.addView(url, margins(0, 0, dp(32)));
-        choiceButton("Back", false).setOnClickListener(v -> pickScreen());
-    }
-    private void hideChoices() { if (choices != null) { root.removeView(choices); choices = null; } }
     private void startScan() {
-        new IntentIntegrator(this).setDesiredBarcodeFormats(IntentIntegrator.QR_CODE)
-                .setPrompt("Scan the Wizard QR in Setup").setBeepEnabled(false).setOrientationLocked(false).initiateScan();
+        startActivityForResult(new Intent(this, ScanActivity.class), SCAN);
+        overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out);
     }
 
     /* ---------- Settings-styled pieces ---------- */
@@ -269,6 +254,7 @@ public final class ConnectActivity extends Activity {
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(w, h); p.topMargin = top; p.bottomMargin = bottom; return p;
     }
     private void say(String text, boolean problem) {
+        if (firstRun != null) firstRun.say(text, problem);
         status.setText(text); status.setVisibility(text.isEmpty() ? View.GONE : View.VISIBLE);
         status.setTextColor(problem ? look.text : look.text2);
         status.setPadding(problem ? dp(10) : dp(4), 0, dp(4), 0);
@@ -284,6 +270,7 @@ public final class ConnectActivity extends Activity {
     private void busy(boolean on) {
         connect.setEnabled(!on); scan.setEnabled(!on); address.setEnabled(!on);
         connect.setAlpha(on ? 0.5f : 1f); scan.setAlpha(on ? 0.5f : 1f);
+        if (firstRun != null) firstRun.busy(on);
     }
 
     private String installPath(Intent intent) {
@@ -300,18 +287,21 @@ public final class ConnectActivity extends Activity {
         if (origin == null) say("That QR isn't a Wizard address. Scan the QR in Setup, not the Tailscale sign-in one.", true);
         else { address.setText(origin); say("Check the address, then tap Connect.", false); }
     }
-    @Override protected void onNewIntent(Intent intent) { super.onNewIntent(intent); setIntent(intent); if (!checking) { if (intent.getData() != null) hideChoices(); prefill(intent); } }
+    @Override protected void onNewIntent(Intent intent) { super.onNewIntent(intent); setIntent(intent); if (!checking) { if (intent.getData() != null && firstRun != null) { root.removeView(firstRun.view()); firstRun = null; } prefill(intent); } }
     @Override protected void onSaveInstanceState(Bundle out) { out.putString("address", address.getText().toString());
         out.putBoolean("fromChoices", fromChoices);
-        if (choices != null) out.putString("choices", noWizardShown ? "none" : "pick"); super.onSaveInstanceState(out); }
+        if (firstRun != null) out.putString("choices", firstRun.noWizardShown() ? "none" : "pick");
+        else if (manualFromWelcome) out.putString("choices", "manual");
+        super.onSaveInstanceState(out); }
     @Override protected void onActivityResult(int request, int result, Intent data) {
-        IntentResult qr = IntentIntegrator.parseActivityResult(request, result, data);
-        if (qr == null) { super.onActivityResult(request, result, data); return; }
-        // From the first-run choice: any return lands on the connect form (scan again or type the address).
-        boolean auto = fromChoices; fromChoices = false; hideChoices();
-        if (qr.getContents() == null) { say("", false); return; }
-        String origin = ServerOrigin.parse(qr.getContents());
-        if (origin == null) say("That QR isn't a Wizard address. Scan the QR in Setup › Use Wizard on your phone.", true);
+        if (request != SCAN) { super.onActivityResult(request, result, data); return; }
+        // From the welcome: Back lands on the welcome again; a good code connects straight away.
+        boolean auto = fromChoices && firstRun != null; fromChoices = false;
+        if (result == ScanActivity.RESULT_MANUAL) { if (auto) manualForm(); else address.requestFocus(); return; }
+        String text = result == RESULT_OK && data != null ? data.getStringExtra(ScanActivity.EXTRA_TEXT) : null;
+        if (text == null) { say("", false); return; }
+        String origin = ServerOrigin.parse(text);
+        if (origin == null) say("That code isn't a Wizard address. Scan the one in Wizard › Settings › Phones\u00a0&\u00a0devices on your Mac.", true);
         else if (auto) { address.setText(origin); connect(); }
         else { address.setText(origin); say("Scanned. Check the address, then tap Connect.", false); }
     }
@@ -359,7 +349,17 @@ public final class ConnectActivity extends Activity {
     }
     private void back() {
         if (guideOrigin != null) { hideGuide(); return; }
-        if (choices != null) { if (choices.getChildCount() > 0 && !checking) pickScreen(); return; }
+        if (firstRun != null) {
+            if (checking) { generation++; checking = false; busy(false); say("", false); }
+            else if (firstRun.noWizardShown()) firstRun.showWelcome(true);
+            return;
+        }
+        if (manualFromWelcome && ServerSettings.origin(this).isEmpty()) {
+            if (checking) { generation++; checking = false; busy(false); }
+            say("", false);
+            InputMethodManager keyboard = getSystemService(InputMethodManager.class); if (keyboard != null) keyboard.hideSoftInputFromWindow(address.getWindowToken(), 0);
+            showChoices(true); return;
+        }
         if (checking) { generation++; checking = false; busy(false); say("", false); }
         if (!ServerSettings.origin(this).isEmpty()) returnToWizard();
         // Unconfigured root stays open. Camera/keyboard Back are consumed by their own nested surfaces first.
