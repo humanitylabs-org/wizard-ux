@@ -7,9 +7,10 @@ No live feed writes. The Thales path publishes draft-only.
 
 `ci` is the CI path (.github/workflows/phone-release.yml, ux#1400): the same metadata checks on an APK
 a Linux runner built and signed from main, then (with --publish) the shared android-v<version> release.
-Every CI release is a tester build (release lanes, wizard-os#720, on for everyone): a GitHub prerelease that boxes
-never mirror. `promote` (.github/workflows/phone-promote.yml, every 6h) makes the newest tester build that soaked 72h, while no
-release-blocker issue is open, the latest release, with the same bytes and no rebuild. No person approves it.
+One release line (Miguel, 8 Dec 2026: no For testers / For everyone split except WizardOS): every CI release is
+published as the latest release, which boxes mirror. `promote` (.github/workflows/phone-promote.yml, manual only now)
+makes a leftover tester prerelease the latest release with the same bytes and no rebuild, with no soak, while no
+release-blocker issue is open.
 """
 import argparse
 from datetime import datetime, timedelta, timezone  # noqa: F401  timedelta: tests
@@ -222,12 +223,11 @@ def draft(output, phone, publish=False):
     run(['gh', 'release', 'download', tag, '--repo', REPO, '--dir', verify])
     require(digest(verify / apk.name) == phone['sha256'] and json.loads((verify / 'phone.json').read_text()) == phone, 'Draft asset bytes readback failed')
     if publish:
-        # A tester build (release lanes, wizard-os#720) is a prerelease and never "latest", so boxes ignore it
-        # until the release train promotes it after its soak (promote below).
-        run(['gh', 'release', 'edit', tag, '--repo', REPO, '--draft=false', '--prerelease', '--latest=false'])
+        # One release line (Miguel, 8 Dec 2026): published straight to everyone as the latest release.
+        run(['gh', 'release', 'edit', tag, '--repo', REPO, '--draft=false', '--prerelease=false', '--latest'])
         state = json.loads(text(['gh', 'release', 'view', tag, '--repo', REPO, '--json', 'url,isDraft,isPrerelease,targetCommitish,assets']))
         require(not state['isDraft'], 'Release publish readback failed')
-        require(bool(state.get('isPrerelease')), 'Release lane readback failed')
+        require(not state.get('isPrerelease'), 'Release lane readback failed')
     write_json(output / 'draft-release.json', state)
 
 
@@ -271,7 +271,8 @@ def ci(args):
 # Promotion by the release train (wizard-os#720, Miguel 21 Nov 2026: no human approval step for releases). The same
 # rule as WizardOS For everyone (wizard-os tools/release_train.py promote-soaked): the newest tester build published
 # SOAK_HOURS or more ago that is newer than the public release, while no issue labelled release-blocker is open.
-SOAK_HOURS = 72
+# One release line (8 Dec 2026): no soak. Set back to 72 (and the publish edit to a prerelease) to split again.
+SOAK_HOURS = 0
 BLOCKER_LABEL = 'release-blocker'
 ORG = REPO.split('/')[0]
 TAG = re.compile(r'android-v(\d+)\.(\d+)\.(\d+)')
