@@ -1,6 +1,6 @@
 {
   "id": "wizard/apps-menu-store",
-  "name": "View all apps and App Store in the Apps menu",
+  "name": "App Store button in the Apps menu",
   "version": "1.0.0",
   "author": "wizard",
   "apiVersion": 1,
