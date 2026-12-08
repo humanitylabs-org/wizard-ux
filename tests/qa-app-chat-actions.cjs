@@ -65,6 +65,15 @@ async function phone(b, skin, { boundary = false } = {}) {
   r.cal = await quick(p, HOST);
   await shot(p, `${skin}${boundary ? '-boundary' : ''}-after-on`);
   assert.deepEqual(r.cal, ACTS.map(a => a.label), `${skin}: Calendar's new chat shows exactly its two actions ${JSON.stringify(r.cal)}`);
+  // 1b. The open new chat follows what Calendar declares now: taken away, the row goes; declared again, it is back.
+  if (!boundary) {
+    const say = list => p.evaluate(async list => { const f = [...document.querySelectorAll('iframe')].find(x => x.src.includes('/qa-calendar/')); return f.contentWindow.WizardApp.chat.setActions(list); }, list);
+    await say(null); await nap(600); r.cleared = await quick(p, HOST);
+    assert.equal(r.cleared, null, `${skin}: Calendar took its actions away, the open new chat drops the row ${JSON.stringify(r.cleared)}`);
+    await say(ACTS.slice(0, 1)); await nap(600); r.redeclared = await quick(p, HOST);
+    assert.deepEqual(r.redeclared, [ACTS[0].label], `${skin}: declared again, the open new chat shows it at once ${JSON.stringify(r.redeclared)}`);
+    await say(ACTS); await nap(600);
+  }
   await closeApp(p);
   // 2. Notes declares none: no row, no placeholder.
   await newChatIn(p, NOTES);

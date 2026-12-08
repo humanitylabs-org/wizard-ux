@@ -215,6 +215,11 @@ window.WizCore.chats = function createChats(H) {
     if (opts.draft) requestAnimationFrame(() => { if (hosted.get(wid) === entry) layer.querySelector('.ch-compose textarea')?.focus({preventScroll:true}); });
     return true;
   }
+  // An app's quick actions changed (wizard-ux issue 2629, switch wizard/app-chat-actions): its new chats open over it
+  // draw the row again, so they always offer what the app declares now (none once it takes them away).
+  globalThis.addEventListener?.('wizard:app-chat-actions', e => {
+    for (const { w } of hosted.values()) if (w.appId === e.detail?.appId && w.thread === '__new__') renderChats(w);
+  });
   /* What an app's thread brings along, closing it, per-window state; core/chats-hosted.js. */
   const { androidDocument, ch, CH, closeHosted, isHosted, prepThread, bindLate: hostedLate } = window.WizCore.chatsParts.hosted({ hosted, LIVE, saveDraft });
   shimsLate({ isHosted });

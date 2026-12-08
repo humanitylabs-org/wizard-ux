@@ -37,19 +37,22 @@ test('switch on: an app that declares none draws no row and no placeholder; anot
   assert.equal(status({ acts: {} }).quickLinksHtml(CAL, ''), '');
 });
 
-test('switch on: the main AI chat keeps the generic links; an agent\'s new chat keeps none', () => {
-  const S = status({ acts: { 'qa-calendar': TWO } });
-  assert.deepEqual(chips(S.quickLinksHtml(MAIN, '')), GENERIC);
-  assert.deepEqual(chips(S.quickLinksHtml(undefined)), GENERIC);
-  assert.equal(S.quickLinksHtml(MAIN, 'agent-x'), '');
-  // an app's chat with another agent still draws the app's own actions
-  assert.deepEqual(chips(S.quickLinksHtml(CAL, 'agent-x')), TWO.map(a => [a.label, a.prompt]));
+// Main versus routed threads: a routed agent's new chat (host-profile, container, restricted: its TAG) never had quick
+// links and gets no app actions either, over an app or not, switch on or off; only the main agent's new chat changes.
+const ROUTED = ['philosopher-host-profile', 'coder-container', 'private-restricted'];
+test('main versus routed: the main agent\'s new chat over an app draws the app\'s actions; a routed agent\'s draws none', () => {
+  for (const on of [true, false]) {
+    const S = status({ on, acts: { 'qa-calendar': TWO } });
+    assert.deepEqual(chips(S.quickLinksHtml(CAL, '')), on ? TWO.map(a => [a.label, a.prompt]) : GENERIC);
+    assert.deepEqual(chips(S.quickLinksHtml(MAIN, '')), GENERIC);
+    for (const tag of ROUTED) for (const w of [CAL, NOTES, MAIN]) assert.equal(S.quickLinksHtml(w, tag), '', `${tag} over ${w.appId}, switch ${on}`);
+  }
+  assert.deepEqual(chips(status().quickLinksHtml(undefined)), GENERIC);
 });
 
 test('switch off: nothing changes, every new chat (also over an app) draws the generic links as before', () => {
   const S = status({ on: false, acts: { 'qa-calendar': TWO } });
   for (const w of [CAL, NOTES, MAIN, undefined]) assert.deepEqual(chips(S.quickLinksHtml(w, '')), GENERIC);
-  assert.equal(S.quickLinksHtml(CAL, 'agent-x'), '');
 });
 
 // core/app-services.js: what an app declares, per app id, with the switch on and off.
@@ -58,9 +61,10 @@ function host(on = true) {
   const location = new URL('https://wizard.example/wizard-os-home/');
   const root = { dataset: { shell: 'phone', tweaks: on ? ID : '' } };
   const apps = [{ id: 'qa-calendar', name: 'Calendar', kind: 'wizard', url: '/qa-calendar/' }, { id: 'qa-notes', name: 'Notes', kind: 'wizard', url: '/qa-notes/' }];
-  const window = { WizCore: { apps: () => ({ APPS: apps }), workspaceNav: { setCount() {} } }, dispatchEvent() {} };
+  const events = [];
+  const window = { WizCore: { apps: () => ({ APPS: apps }), workspaceNav: { setCount() {} } }, dispatchEvent: e => { if (e.type === 'wizard:app-chat-actions') events.push(e.detail.appId); } };
   class MutationObserver { observe() {} disconnect() {} }
-  vm.runInNewContext(services, { window, location, URL, MutationObserver, CSS: { escape: s => s }, addEventListener() {}, setInterval() {}, setTimeout, clearTimeout, document: { hidden: false, readyState: 'loading', documentElement: root, addEventListener() {}, querySelector: () => null, querySelectorAll: () => [], createElement: () => ({}) }, CustomEvent: class {}, navigator: {}, JSON });
+  vm.runInNewContext(services, { window, location, URL, MutationObserver, CSS: { escape: s => s }, addEventListener() {}, setInterval() {}, setTimeout, clearTimeout, document: { hidden: false, readyState: 'loading', documentElement: root, addEventListener() {}, querySelector: () => null, querySelectorAll: () => [], createElement: () => ({}) }, CustomEvent: class { constructor(type, o) { this.type = type; this.detail = o?.detail; } }, navigator: {}, JSON });
   const S = window.WizAppServices;
   const open = app => {
     const child = { location: new URL(app.url, location), document: {}, addEventListener() {}, postMessage() {} };
@@ -69,11 +73,11 @@ function host(on = true) {
     const detach = S.attach(frame, { appId: app.id, path: app.url, isVisible: () => true });
     return { service: S.connect(child, {}), detach };
   };
-  return { S, cal: open(apps[0]), notes: open(apps[1]) };
+  return { S, events, cal: open(apps[0]), notes: open(apps[1]) };
 }
 
 test('an app declares up to 4 actions; Wizard keeps them under that app only, cleaned, and null or [] takes them away', () => {
-  const { S, cal, notes } = host();
+  const { S, events, cal, notes } = host();
   assert.equal(cal.service.chat.setActions([{ label: '  What’s\nnext ', prompt: ' What is next? ' }, TWO[1]]), true);
   assert.deepEqual(JSON.parse(JSON.stringify(S.chatActions('qa-calendar'))), [{ label: 'What’s next', prompt: 'What is next?' }, TWO[1]]);
   assert.deepEqual([...S.chatActions('qa-notes')], []);
@@ -83,10 +87,13 @@ test('an app declares up to 4 actions; Wizard keeps them under that app only, cl
   assert.deepEqual([...S.chatActions('qa-notes')], []);
   assert.equal(cal.service.chat.setActions(null), true); assert.deepEqual([...S.chatActions('qa-calendar')], []);
   cal.service.chat.setActions(TWO); cal.service.chat.setActions([]); assert.deepEqual([...S.chatActions('qa-calendar')], []);
+  // every change tells the open chats (core/chats.js redraws a new chat over that app); a refused list changes nothing
+  assert.deepEqual(events, ['qa-calendar', 'qa-calendar', 'qa-calendar', 'qa-calendar']);
 });
 
 test('switch off: the call resolves false (the app keeps its own), the page\'s actions go when its window goes', () => {
-  const { S, cal } = host(false);
+  const { S, events, cal } = host(false);
   assert.equal(cal.service.chat.setActions(TWO), false);
   cal.detach(); assert.deepEqual([...S.chatActions('qa-calendar')], []);
+  assert.deepEqual(events, ['qa-calendar', 'qa-calendar'], 'set, then gone with its window');
 });

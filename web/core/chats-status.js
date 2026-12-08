@@ -73,12 +73,12 @@ window.WizCore.chatsParts.status = function ({ agentName, agentRec, AGS, esc, H,
   /* An app's own quick actions (wizard-ux issue 2629, switch wizard/app-chat-actions, off by default): a new chat opened
    * over an app's window (its chats list's New chat, its orb, its home-screen icon) draws only the actions that app
    * declared (WizardApp.chat.setActions, core/app-services.js chatActions), in its order, or no row at all; never the
-   * links above. Every other new chat keeps them (with an agent's TAG: none, as before). */
+   * links above. Every other main-agent new chat keeps them; a routed agent's new chat (TAG) has none, as before. */
   const appActionsOn = () => (document.documentElement.dataset.tweaks || '').split(/\s+/).includes('wizard/app-chat-actions');
   function quickLinksHtml(w, TAG) {
+    if (TAG) return '';
     const app = w && appActionsOn() && isHosted?.(w.id) ? w.appId : '';
-    if (app) return quickRow(window.WizAppServices?.chatActions?.(app) || [], 'Quick actions');
-    return TAG ? '' : quickRow(QUICK_LINKS, 'Quick links');
+    return app ? quickRow(window.WizAppServices?.chatActions?.(app) || [], 'Quick actions') : quickRow(QUICK_LINKS, 'Quick links');
   }
   function skelThread() {
     return `<div class="ch-skel thread" role="status" aria-label="Loading thread…"><i class="ch-sk bub u" style="width:52%"></i><span class="ch-skel-a"><i class="ch-sk" style="width:92%"></i><i class="ch-sk" style="width:84%"></i><i class="ch-sk" style="width:58%"></i></span><i class="ch-sk bub u" style="width:36%"></i><span class="ch-skel-a"><i class="ch-sk" style="width:88%"></i><i class="ch-sk" style="width:64%"></i></span></div>`;

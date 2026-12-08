@@ -482,8 +482,10 @@
    * while the declaring page lives; null or [] takes them away. Resolves true while the switch is on. */
   const chatActs = new Map(); // appId -> { st, list }
   const chatActionsOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(/\s+/).includes('wizard/app-chat-actions'); } catch (_) { return false; } };
+  // An open new chat over the app draws the row again (core/chats.js), so it always shows what the app declares now.
+  const chatActsChanged = appId => { try { window.dispatchEvent(new CustomEvent('wizard:app-chat-actions', { detail: { appId } })); } catch (_) {} };
   function setChatActions(st, list) {
-    if (list == null || (Array.isArray(list) && !list.length)) { chatActs.delete(st.appId); return chatActionsOn(); }
+    if (list == null || (Array.isArray(list) && !list.length)) { if (chatActs.delete(st.appId)) chatActsChanged(st.appId); return chatActionsOn(); }
     if (!Array.isArray(list) || list.length > 4) throw fault('Use up to 4 chat actions');
     const clean = list.map(x => {
       const label = typeof x?.label === 'string' ? x.label.replace(/[\x00-\x1f\x7f]/g, ' ').replace(/\s+/g, ' ').trim() : '';
@@ -491,10 +493,10 @@
       if (!label || [...label].length > 40 || !prompt || prompt.length > 2000) throw fault('Invalid chat action');
       return Object.freeze({ label, prompt });
     });
-    chatActs.set(st.appId, { st, list: Object.freeze(clean) });
+    chatActs.set(st.appId, { st, list: Object.freeze(clean) }); chatActsChanged(st.appId);
     return chatActionsOn();
   }
-  const dropChatActions = st => { if (chatActs.get(st.appId)?.st === st) chatActs.delete(st.appId); };
+  const dropChatActions = st => { if (chatActs.get(st.appId)?.st === st) { chatActs.delete(st.appId); chatActsChanged(st.appId); } };
   const chatActions = appId => (typeof appId === 'string' && chatActs.get(appId)?.list) || [];
   /* App orb claims: one fixed icon set, a short label, the app's own registry colour. The shell decides when it shows. */
   const ORB_ICONS = new Set(['plus', 'mic', 'record', 'stop', 'send', 'search', 'edit']);
