@@ -99,3 +99,4 @@ test('the retired switch is gone from the catalog and its tweak folder', () => {
   assert.ok(!cat.tweaks.includes('wizard/one-stop'));
   assert.ok(!existsSync(new URL('../web/tweaks/wizard/one-stop', import.meta.url)));
 });
+
