@@ -30,7 +30,7 @@ window.WizCore.chatsParts.rows = function ({ actRowMark, agentLabelOf, ago, AGS,
     // 'Needs you:' line either: the tracker's dots carry the asks (James, 7 Nov 2026). Tracker off keeps the line.
     const inWorking = working || !!window.WizChatsListModel?.isListWorking(s); // a background helper is Working too
     const trackedAsk = inWorking && at && ['needs_you', 'check'].includes(at.state) && !!globalThis.WosThreadTracker?.onFor?.(LIVE.agentOf ? LIVE.agentOf(s.id) : ''); // main agent only
-    // The named failure reason (wizard/failure-reason tweak, core/chat-models.js runError) replaces "Error: <your message>".
+    // The named failure reason (core/chat-models.js runError; on for everyone) replaces "Error: <your message>".
     // (Smart inbox, wizard-ux issue 1883: a failed thread in Inbox says why, WosModels.smartFail.)
     const rerr = needs && !working ? window.WosModels?.smartFail?.(s) || window.WosModels?.runError?.(s) : null;
     // Issue 1799: the sign-in line and button only while that subscription still reads signed out (WosModels.reconnect).

@@ -158,7 +158,7 @@ test('a thread moves with no reload: needs you → tapped, done to Sent, done �
   const d = s.threads.find(x => x.id === 'done-agent'); d.status = 'failed'; delete d.attention;
   assert.ok(s.inbox().includes('done-agent') && !s.sentList().includes('done-agent'), 'failed: Inbox');
   assert.match(s.ib.ibThreadRow(d, 0), /Didn’t finish · open it to retry/, 'one line saying why');
-  // The real WosModels.smartFail: the named reason when the box gives one (no failure-reason tweak needed).
+  // The real WosModels.smartFail: the named reason runs unconditionally now (issue 2050).
   s.ctx.WosModels = models(SW);
   d.runError = { code: 'provider_quota', provider: 'anthropic', message: '' };
   assert.match(s.ib.ibThreadRow(d, 0), /Claude usage limit reached/, 'the named reason when the box knows it');
@@ -174,15 +174,14 @@ function models(tweaks) {
 }
 
 test('WosModels.smartFail: only with the switch on and only for a failed thread', () => {
-  const on = models(SW), off = models(''), reason = models('wizard/failure-reason');
+  const on = models(SW), off = models('');
   const f = { id: 'f', status: 'failed', provider: 'openai-codex', runError: { code: 'provider_billing', provider: 'openai-codex', message: '' } };
   assert.equal(on.smartFail(f).line, 'ChatGPT isn’t available: subscription ended');
   assert.equal(on.smartFail(f).smart, true);
   assert.equal(on.smartFail({ id: 'g', status: 'failed' }).line, 'Didn’t finish · open it to retry');
   assert.equal(on.smartFail({ id: 'h', status: 'completed' }), null, 'not failed');
   assert.equal(off.smartFail(f), null, 'switch off');
-  assert.equal(off.runError(f), null, 'switch off: runError still needs its own tweak');
-  assert.equal(reason.smartFail(f), null); assert.match(reason.runError(f).line, /subscription ended/, 'the failure-reason tweak is unchanged');
+  assert.match(off.runError(f).line, /subscription ended/, 'runError itself runs for everyone, with or without smart inbox');
 });
 
 test('switch off: placeOf and the lists are today\'s', () => {

@@ -191,7 +191,7 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
       }
       const from = Math.max(0, all.length - c.show), shown = all.slice(from);
       let day = '';
-      // A named failure reason (wizard/failure-reason tweak) is a notice in the failed panel, not a Wizard reply:
+      // A named failure reason (core/chat-models.js runError) is a notice in the failed panel, not a Wizard reply:
       // it hides Hermes' generic failed_turn bubble and the duplicate "Reply not sent" line.
       const runErr = !working && !!window.WosModels?.runError?.(s);
       // Reply-button taps on their way (core/action-cards.js, issue 2149): their pending Tapped line is the thread's sign of
