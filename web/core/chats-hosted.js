@@ -36,7 +36,7 @@ window.WizCore.chatsParts.hosted = function ({ hosted, LIVE, saveDraft }) {
     hosted.delete(wid); entry.layer.remove(); entry.frame.inert = false; entry.frame.style.visibility = '';
     entry.container.style.position = entry.oldPosition;
     if (entry.previous) Object.defineProperty(entry.w, 'thread', entry.previous); else delete entry.w.thread;
-    return true;
+    return entry; // truthy: it was open; its onBack is where a Back out of it lands (wizard-ux issue 2583)
   }
   const isHosted = wid => hosted.has(wid);
   const CH = {}; // per window: { q, turns, loadedFor, loading, pending, err, at, show, files }
