@@ -302,6 +302,7 @@ window.WizCore.chatsParts.inboxrows = function ({ actMark, actNeeds, actUnread, 
   // The row's colour class for a colour key (a tag's bare name, an alert's source), danger for a warning emoji.
   const ibTiCls = (k, e = '') => { const T = window.WizCore.tagIcons; return !T ? '' : T.danger(e) ? ' ch-ti ch-ti-danger' : ` ch-ti ch-ti-${T.tint(k)}`; };
   // The tinted circle: the emoji's icon, else the tag outline (issue 2515: always an icon, never a raw emoji).
+  // `esc(e)` only fires for a blank/no emoji (name('') === ''): tagIcons.name always gives one for any real emoji.
   const ibTiAv = e => { const n = window.WizCore.tagIcons?.name?.(e) || ''; return `<span class="ch-ib-av ch-ib-ti" aria-hidden="true" data-tag-icon="${n ? esc(n) : 'emoji'}">${n ? window.WizCore.tagIcons.icon(e) : esc(e)}</span>`; };
   // The avatar and sender line for a tag name, else the agent (Sent rows name their first tag the same way: issue 1814).
   // `subj` (switch wizard/chat-avatars on): the chat's subject avatar replaces the agent's icon.
