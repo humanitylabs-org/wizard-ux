@@ -32,12 +32,16 @@ function el(doc, tag = 'div') {
 
 // A shell page with the real phone-connect and phone-banner on it. `step` is what the box's Phone Setup answers
 // (a status number for an error); `shell` 'phone' is the phone shell; `protocol` its address.
-function page({ step = 'off', status = 200, shell = 'desktop', protocol = 'https:', framed = false, stored = {}, settings } = {}) {
+function page({ step = 'off', status = 200, shell = 'desktop', protocol = 'https:', framed = false, stored = {}, settings, mac = null, pills = [] } = {}) {
   const timers = [], intervals = [], requests = [], store = { ...stored }
   let answer = { step, status }
+  // `mac`: what the Mac window's door relays from the setup page's /api/phone (null: no such door, 404).
+  let macAnswer = mac
   const box = { settings: settings ? JSON.parse(JSON.stringify(settings)) : null }
   const doc = { readyState: 'complete', visibilityState: 'visible', addEventListener() {}, head: { appendChild() {} },
-    documentElement: { dataset: shell ? { shell } : {} }, getElementById: () => null }
+    documentElement: { dataset: shell ? { shell } : {} },
+    getElementById: id => id === 'bar' ? { getBoundingClientRect: () => ({ height: 40, top: 0, bottom: 40 }) } : null,
+    querySelectorAll: () => pills.map(r => ({ getBoundingClientRect: () => r })) }
   doc.body = { nodes: [], appendChild(n) { n.isConnected = true; doc.body.nodes.push(n); return n } }
   doc.createElement = tag => el(doc, tag)
   const s = {
@@ -50,6 +54,11 @@ function page({ step = 'off', status = 200, shell = 'desktop', protocol = 'https
     fetch: async (url, init = {}) => {
       const method = init.method || 'GET'
       requests.push(method + ' ' + url + (init.body && init.body !== '{}' ? ' ' + init.body : ''))
+      if (url === '/wizard/mac-setup/phone' || url === '/wizard/mac-setup/phone/start') {
+        if (!macAnswer) return { ok: false, status: 404, json: async () => ({}) }
+        if (method === 'POST' && macAnswer.step === 'off') macAnswer = { ...macAnswer, step: 'signin', signin_url: 'https://login.tailscale.com/a/abc123' }
+        return { ok: true, status: 200, json: async () => ({ ...macAnswer }) }
+      }
       if (url === '/wizard/v1/setup/phone') {
         if (answer.status !== 200) return { ok: false, status: answer.status, json: async () => ({}) }
         return { ok: true, status: 200, json: async () => ({ step: answer.step, phones: answer.step === 'phone_seen' ? [{ name: 'Pixel', os: 'android', online: true }] : [] }) }
@@ -69,6 +78,8 @@ function page({ step = 'off', status = 200, shell = 'desktop', protocol = 'https
   return {
     s, doc, store, requests, box,
     set step(v) { answer = { step: v, status: 200 } },
+    set mac(v) { macAnswer = v },
+    get macAnswer() { return macAnswer },
     // Runs the timers the page has set so far whose delay is at most `upTo` ms (the banner's first look, the phone mark).
     // Repeating checks (every minute) run too when `upTo` reaches them.
     async wait(upTo = 5000) {
@@ -96,7 +107,7 @@ test('no phone connected yet: the desktop shows the banner, which opens the phon
   assert.ok(p.sheet, 'sheet open')
   assert.equal(p.s.WizPhoneBanner.isOpen, true)
   assert.match(p.sheet.innerHTML, /Get the app/)
-  assert.match(p.sheet.innerHTML, /data-qr="https:\/\/github\.com\/humanitylabs-org\/wizard-ux\/releases\/latest"/, 'Android download QR')
+  assert.match(p.sheet.innerHTML, /data-qr="https:\/\/aiwizards\.com\/android"/, 'Android download QR')
   await settle()
   assert.match(p.sheet.querySelector('.pb-pc').innerHTML, /Connect a device/, 'the shared phone-connect renders inside')
 
@@ -192,4 +203,42 @@ test('the phone shell leaves an already recorded phone visit alone, and never ma
   const http = page({ shell: 'phone', protocol: 'http:', settings: { setup: {} } })
   await http.wait()
   assert.deepEqual(http.requests, [], 'a local (http) address is not the phone joining over its private address')
+})
+
+test('fresh Mac before the Tailscale sign-in: the Service says unavailable, the Mac setup page can start it: banner shows', async () => {
+  // 8 Dec, Try Wizard 0.8.71: the guest has no private-access helper, so the Agent Service answers 'unavailable'
+  // until `wam links` publishes the shell after the sign-in. The setup page (through the window's door) answers 'off'.
+  const p = page({ step: 'unavailable', mac: { step: 'off', this_device: 'wizard', phones: [] } })
+  await p.wait()
+  assert.ok(p.bar, 'banner shown before Tailscale is signed in')
+  assert.ok(p.requests.includes('GET /wizard/mac-setup/phone'))
+  p.bar.click('open')
+  await settle()
+  assert.match(p.sheet.querySelector('.pb-pc').innerHTML, /Connect a device/, 'first step: join Tailscale')
+  assert.match(p.sheet.innerHTML, /data-qr="https:\/\/aiwizards\.com\/android"/, 'Android link is aiwizards.com/android')
+  // Start goes to the setup page, which drives the guest's Tailscale: the sheet shows the sign-in.
+  const pcEl = p.sheet.querySelector('.pb-pc'); pcEl.contains = () => true
+  pcEl.listeners.forEach(fn => fn({ preventDefault() {}, target: { closest: () => ({ dataset: { pc: 'start' }, getAttribute: () => null }) } }))
+  await settle(); await p.wait(2000)
+  assert.ok(p.requests.includes('POST /wizard/mac-setup/phone/start'), JSON.stringify(p.requests))
+  assert.ok(!p.requests.includes('POST /wizard/v1/setup/phone/start'), 'not the Service, which cannot start it here')
+})
+
+test('Service unavailable and no Mac door (a dev box): still no banner', async () => {
+  const p = page({ step: 'unavailable', mac: null })
+  await p.wait()
+  assert.equal(p.bar, null)
+  const q = page({ step: 'unavailable', mac: { step: 'unavailable' } })
+  await q.wait()
+  assert.equal(q.bar, null)
+})
+
+test('the banner sits below a WizardOS update pill at the top, never under it', async () => {
+  const p = page({ step: 'off', pills: [{ height: 44, top: 40, bottom: 84 }] })
+  await p.wait()
+  assert.ok(p.bar)
+  assert.equal(p.bar.style.top, '92px')
+  const plain = page({ step: 'off' })
+  await plain.wait()
+  assert.equal(plain.bar.style.top, '48px', 'just under the top bar without a pill')
 })

@@ -1,5 +1,5 @@
 /* Get Wizard on your phone (web/core/phone-banner.js): a slim pill at the top, and its sheet. */
-.pb-banner { position: fixed; left: 50%; transform: translateX(-50%); z-index: 25; display: flex; align-items: center; gap: 2px;
+.pb-banner { position: fixed; left: 50%; transform: translateX(-50%); z-index: 61; display: flex; align-items: center; gap: 2px;
   padding: 0 4px 0 2px; border-radius: 999px; background: var(--wz-surface-raised, rgba(40, 30, 70, .92)); color: var(--wz-text, #f3efff);
   border: 1px solid var(--wz-border, rgba(205, 190, 255, .24)); box-shadow: 0 6px 24px rgba(0, 0, 0, .28); backdrop-filter: blur(12px); font-size: 14px; }
 .pb-banner button { background: none; border: 0; color: inherit; font: inherit; cursor: pointer; }
