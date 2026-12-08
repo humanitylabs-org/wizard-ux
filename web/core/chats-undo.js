@@ -47,7 +47,7 @@ window.WizCore.chatsParts.undo = function ({ esc, LIVE, paintListsNow, toast, vi
       }
       return null;
     };
-    return { wid: list?.closest('[data-chats]')?.dataset.chats || '', view: viewOf(list), prev: near('previousElementSibling'), next: near('nextElementSibling'), visible: shown(row) };
+    return { sel, wid: list?.closest('[data-chats]')?.dataset.chats || '', view: viewOf(list), prev: near('previousElementSibling'), next: near('nextElementSibling'), visible: shown(row) };
   }
   function drop() { clearTimeout(actUndoT); actUndoEl?.remove(); actUndoEl = null; cur = null; }
   // The inline row, in the painted list under `el`, between its old neighbours. False: that view or slot isn't there.
@@ -66,9 +66,8 @@ window.WizCore.chatsParts.undo = function ({ esc, LIVE, paintListsNow, toast, vi
   // no other window. No Chats window on screen: the old free place over the screen's bottom.
   function dock() {
     const el = actUndoEl, host = hostOf(cur.place?.wid || cur.wid), box = shown(host) ? host.closest('.win') || host : null;
-    el.className = 'ch-undo';
-    if (!box) { el.removeAttribute('style'); el.classList.add('ch-undo-free'); if (el.parentElement !== document.body) document.body.append(el); cur.mode = 'free'; return; }
-    el.classList.add('ch-undo-dock');
+    if (!box) { el.className = 'ch-undo ch-undo-free'; if (el.hasAttribute?.('style')) el.removeAttribute('style'); if (el.parentElement !== document.body) document.body.append(el); cur.mode = 'free'; return; }
+    el.className = 'ch-undo ch-undo-dock';
     const bar = [...host.querySelectorAll(BARS)].filter(shown).map(n => n.getBoundingClientRect().top).sort((a, b) => a - b)[0];
     const r = box.getBoundingClientRect(), edge = Math.min(r.bottom, bar ?? r.bottom), inBox = getComputedStyle(box).position !== 'static';
     // (a window that is no positioned box: fixed at the same spot, in the window's own left/right)
@@ -82,6 +81,8 @@ window.WizCore.chatsParts.undo = function ({ esc, LIVE, paintListsNow, toast, vi
   function undoPainted(wid, el) {
     if (!cur || !actUndoEl) return;
     const p = cur.place, mine = !!p && (!p.wid || p.wid === wid);
+    // The row is back (its archive failed and was put back, or it came back another way): nothing left to undo.
+    if (mine && el?.querySelector?.(`.ch-list ${p.sel}`)) { drop(); return; }
     if (cur.mode === 'inline') {
       if (!mine) return;
       const list = el?.querySelector?.('.ch-list');
@@ -103,7 +104,7 @@ window.WizCore.chatsParts.undo = function ({ esc, LIVE, paintListsNow, toast, vi
     drop();
     const place = opt.place || (opt.sel ? undoPlace(opt.sel) : null);
     const el = document.createElement('div'); el.className = 'ch-undo'; el.setAttribute('role', 'status');
-    el.dataset.morphKey = 'ch-undo'; // (keyed: a list repaint never reuses it for a row of its own)
+    el.setAttribute('data-morph-key', 'ch-undo'); // (keyed: a list repaint never reuses it for a row of its own)
     el.innerHTML = `<span>${esc(opt.title ? `${label} · ${opt.title}` : label)}</span><button type="button" data-chundo>Undo</button>`;
     el.querySelector('[data-chundo]').addEventListener('click', () => { if (actUndoEl === el) drop(); else el.remove(); vib(8); undo(); });
     actUndoEl = el; cur = { place, wid: opt.wid || '', mode: '' };
@@ -134,6 +135,7 @@ window.WizCore.chatsParts.undo = function ({ esc, LIVE, paintListsNow, toast, vi
    * own mark and the box's: reading a channel to the bottom on the desktop clears it on the phone. */
   const CHAN_READ_KEY = 'wos.chats.channel-read.v1', CHAN_READ_MAX = 300, CHAN_READ_MS = 2000, CHAN_READ_UP_MS = 30e3, chanActs = {};
   // core/chats-listpaint.js and the alerts' archive (core/chats-rowacts.js) read these here (that renderer is also run cut out of its file by tests).
-  Object.assign(window.WizCore.chatsUndo = window.WizCore.chatsUndo || {}, { painted: undoPainted, place: undoPlace });
+  const WC = window.WizCore = window.WizCore || {}; // (tests run this factory in a window without WizCore)
+  WC.chatsUndo = Object.assign(WC.chatsUndo || {}, { painted: undoPainted, place: undoPlace });
   return { actRestore, actUndo, undoPlace, CHAN_READ_KEY, CHAN_READ_MAX, CHAN_READ_MS, CHAN_READ_UP_MS, chanActs };
 };

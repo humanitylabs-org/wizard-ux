@@ -13,18 +13,21 @@
 //   6. Desktop (Classic and AI apps): archive from the open thread: the Undo is in the list's slot, or docked inside
 //      the Chats window above its bottom edge, never over a tab.
 // Usage: QA_PLAYWRIGHT=<module> [QA_TREE=<checkout>] [QA_OUT=dir] [QA_SKINS=nebula,obsidian-light] node tests/qa-archive-undo-inline.cjs
-// Negative control: QA_TREE=<a checkout of main before the fix> fails 1, 3, 4 and 6.
+// Negative control: QA_EXPECT=broken QA_TREE=<a checkout of main before the fix> fails 1, 3, 4, 6 and 7.
+const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path');
 const { chromium } = require(process.env.QA_PLAYWRIGHT || '../tools/qa-playwright.cjs');
 const TREE = path.resolve(process.env.QA_TREE || path.join(__dirname, '..'));
 const OUT = process.env.QA_OUT || path.join(process.env.TMPDIR || '/tmp', 'archive-undo-inline');
+const BROKEN = process.env.QA_EXPECT === 'broken';
 const origin = 'https://archive-undo-2595.test', prefix = '/wizard-os-home/';
 fs.mkdirSync(OUT, { recursive: true });
 const mime = f => f.endsWith('.js') || f.endsWith('.mjs') ? 'text/javascript' : f.endsWith('.css') ? 'text/css' : f.endsWith('.svg') ? 'image/svg+xml' : f.endsWith('.json') ? 'application/json' : f.endsWith('.png') ? 'image/png' : 'text/html';
 const now = Date.now() / 1000, sleep = ms => new Promise(r => setTimeout(r, ms));
 const mkRow = (id, title, age) => ({ id, title, source: 'wizard-mobile', status: 'completed', archived: false, hidden: false, message_count: 2, started_at: now - age - 60, last_active: now - age, wizard_last_user_at: now - age - 30, wizard_last_assistant_at: now - age, preview: 'Synthetic reply for ' + title });
 const results = [], failures = [];
-const check = (ok, name, detail) => { results.push({ ok: !!ok, name, detail }); console.log(ok ? 'PASS' : 'FAIL', name, ok || detail === undefined ? '' : JSON.stringify(detail)); if (!ok) failures.push(name); };
+// Records each check; outside QA_EXPECT=broken a failed one also stops its scenario (the harness line records why).
+const assertSeen = (ok, name, detail) => { results.push({ ok: !!ok, name, detail }); console.log(ok ? 'PASS' : 'FAIL', name, ok || detail === undefined ? '' : JSON.stringify(detail)); if (!ok) failures.push(name); if (!BROKEN) assert.ok(ok, name); };
 
 async function open(browser, { desktop, skin, view = 'classic' }) {
   const ctx = await browser.newContext(desktop ? { viewport: { width: 1440, height: 960 }, serviceWorkers: 'block' } : { viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
@@ -97,18 +100,18 @@ async function phone(browser, skin) {
     await archiveFromMenu(page);
     let v = await look(page);
     await page.screenshot({ path: path.join(OUT, `${L.replace('/', '-')}-1-archived.png`) });
-    check(v.undo && v.undo.inList && v.order.join() === 'qa-a,UNDO,qa-c', `${L}: 1 Undo is a row in the archived chat's slot`, v);
-    check(v.undo && v.undo.h <= 44 && /Archived/.test(v.undo.text) && /Archive me/.test(v.undo.text) && v.undo.role === 'status' && v.undo.bg, `${L}: 1 the row is <= 44 px, opaque, says Archived and the title, role=status`, v.undo);
-    check(v.tabs.length >= 2 && v.tabs.every(t => t.ok), `${L}: 1 every tab's centre hits that tab`, v.tabs);
+    assertSeen(v.undo && v.undo.inList && v.order.join() === 'qa-a,UNDO,qa-c', `${L}: 1 Undo is a row in the archived chat's slot`, v);
+    assertSeen(v.undo && v.undo.h <= 44 && /Archived/.test(v.undo.text) && /Archive me/.test(v.undo.text) && v.undo.role === 'status' && v.undo.bg, `${L}: 1 the row is <= 44 px, opaque, says Archived and the title, role=status`, v.undo);
+    assertSeen(v.tabs.length >= 2 && v.tabs.every(t => t.ok), `${L}: 1 every tab's centre hits that tab`, v.tabs);
     await page.locator('.ch-undo [data-chundo]').click(); await sleep(1200);
     v = await look(page);
-    check(!v.undo && v.order.join() === 'qa-a,qa-b,qa-c', `${L}: 2 Undo restores the chat between the same neighbours`, v);
+    assertSeen(!v.undo && v.order.join() === 'qa-a,qa-b,qa-c', `${L}: 2 Undo restores the chat between the same neighbours`, v);
     await archiveFromMenu(page);
     const t0 = Date.now(); await page.locator('[data-chpill="sent"], [data-chtab="sent"]').first().click({ timeout: 1000 }); const took = Date.now() - t0;
     await sleep(300);
     const sent = await page.evaluate(() => !!document.querySelector('[data-chpill="sent"][aria-selected="true"], [data-chtab="sent"][aria-selected="true"]'));
     v = await look(page);
-    check(sent && took < 1000 && !v.undo, `${L}: 3 Sent opens on the first tap right after an archive, the Undo goes`, { sent, took, undo: v.undo });
+    assertSeen(sent && took < 1000 && !v.undo, `${L}: 3 Sent opens on the first tap right after an archive, the Undo goes`, { sent, took, undo: v.undo });
     await page.screenshot({ path: path.join(OUT, `${L.replace('/', '-')}-3-sent.png`) });
     await page.locator('[data-chpill="inbox"], [data-chtab="inbox"]').first().click(); await sleep(600);
     await page.evaluate(() => (window.WizLive).restore('qa-b', { source: 'undo' })); await sleep(900); // back in Inbox for 4
@@ -117,22 +120,22 @@ async function phone(browser, skin) {
     await page.locator('[data-chact="done"]:visible').first().click(); await sleep(700);
     v = await look(page);
     await page.screenshot({ path: path.join(OUT, `${L.replace('/', '-')}-4-from-thread.png`) });
-    check(v.undo && v.undo.inList && v.order.join() === 'qa-a,UNDO,qa-c' && v.tabs.every(t => t.ok), `${L}: 4 archived inside the thread: back on the list the Undo is in the slot, tabs hit`, v);
+    assertSeen(v.undo && v.undo.inList && v.order.join() === 'qa-a,UNDO,qa-c' && v.tabs.every(t => t.ok), `${L}: 4 archived inside the thread: back on the list the Undo is in the slot, tabs hit`, v);
     await sleep(4400);
-    check(!!(await look(page)).undo, `${L}: 5 Undo still offered 5 s after the archive`);
+    assertSeen(!!(await look(page)).undo, `${L}: 5 Undo still offered 5 s after the archive`);
     await sleep(4000);
-    check(!(await look(page)).undo, `${L}: 5 Undo gone by 9 s`);
+    assertSeen(!(await look(page)).undo, `${L}: 5 Undo gone by 9 s`);
     // 7. A chat with no row in the list (a background job's thread): the Undo docks above the tab bar, never on it.
     await page.evaluate(() => { const a = window.__wux || window.__wos; a.openThread ? a.openThread('qa-h') : a.openWizardThread('qa-h'); });
     await page.waitForSelector('[data-chact="done"]:visible'); await sleep(500);
     await page.locator('[data-chact="done"]:visible').first().click(); await sleep(700);
     v = await look(page);
     await page.screenshot({ path: path.join(OUT, `${L.replace('/', '-')}-7-docked.png`) });
-    check(v.undo && !v.undo.inList && v.undo.inWin && v.undo.within && !v.undo.over && v.tabs.length >= 2 && v.tabs.every(t => t.ok), `${L}: 7 no row on screen: docked in the Chats window above the tab bar, tabs hit`, v);
+    assertSeen(v.undo && !v.undo.inList && v.undo.inWin && v.undo.within && !v.undo.over && v.tabs.length >= 2 && v.tabs.every(t => t.ok), `${L}: 7 no row on screen: docked in the Chats window above the tab bar, tabs hit`, v);
     await page.locator('.ch-undo [data-chundo]').click(); await sleep(1200);
-    check(await page.evaluate(() => !window.WizLive.session('qa-h')?.archived), `${L}: 7 its Undo restores the chat`);
-    check(errors.length === 0, `${L}: no page errors`, errors);
-  } catch (e) { check(false, `${L}: harness`, String(e.stack || e).split('\n').slice(0, 4).join(' | ')); try { await page.screenshot({ path: path.join(OUT, `${L.replace('/', '-')}-error.png`) }); } catch {} }
+    assertSeen(await page.evaluate(() => !window.WizLive.session('qa-h')?.archived), `${L}: 7 its Undo restores the chat`);
+    assertSeen(errors.length === 0, `${L}: no page errors`, errors);
+  } catch (e) { if (e.code !== 'ERR_ASSERTION') assertSeen(false, `${L}: harness`, String(e.stack || e).split('\n').slice(0, 4).join(' | ')); try { await page.screenshot({ path: path.join(OUT, `${L.replace('/', '-')}-error.png`) }); } catch {} }
   finally { await ctx.close(); }
 }
 async function desktop(browser, skin, view) {
@@ -144,10 +147,10 @@ async function desktop(browser, skin, view) {
     await page.locator('[data-chact="done"]:visible').first().click(); await sleep(700);
     const v = await look(page);
     await page.screenshot({ path: path.join(OUT, `${L.replace('/', '-')}-6-thread.png`) });
-    check(v.undo && (v.undo.inList || (v.undo.inWin && v.undo.within)), `${L}: 6 the Undo sits in the list or inside the Chats window above its bottom edge`, v.undo);
-    check(v.tabs.every(t => t.ok), `${L}: 6 every tab's centre hits that tab`, v.tabs);
-    check(errors.length === 0, `${L}: no page errors`, errors);
-  } catch (e) { check(false, `${L}: harness`, String(e.stack || e).split('\n').slice(0, 4).join(' | ')); try { await page.screenshot({ path: path.join(OUT, `${L.replace('/', '-')}-error.png`) }); } catch {} }
+    assertSeen(v.undo && (v.undo.inList || (v.undo.inWin && v.undo.within)), `${L}: 6 the Undo sits in the list or inside the Chats window above its bottom edge`, v.undo);
+    assertSeen(v.tabs.every(t => t.ok), `${L}: 6 every tab's centre hits that tab`, v.tabs);
+    assertSeen(errors.length === 0, `${L}: no page errors`, errors);
+  } catch (e) { if (e.code !== 'ERR_ASSERTION') assertSeen(false, `${L}: harness`, String(e.stack || e).split('\n').slice(0, 4).join(' | ')); try { await page.screenshot({ path: path.join(OUT, `${L.replace('/', '-')}-error.png`) }); } catch {} }
   finally { await ctx.close(); }
 }
 (async () => {
