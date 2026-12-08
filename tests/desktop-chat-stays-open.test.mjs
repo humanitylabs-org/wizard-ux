@@ -18,7 +18,7 @@ function fixture(desktopHost = true, afterAction = 'stay') {
   const context = { H, W: { chat: w }, CH: { chat: state }, CHATS: { isHosted: () => false, markVisibleThreadsSeen() {}, holdList: () => false, renderChatList() {}, loadThread() {} },
     window: { WizConfig: { chatAfterAction: () => afterAction }, addEventListener: (name, fn) => { listeners[name] = fn; } },
     LIVE: { onChange: fn => { listeners.live = fn; }, markUnread: async () => true, archive: async () => true, restore: async () => true },
-    PHONE: () => !desktopHost, hosted: new Map(), ch: () => state, owner: id => id, rowOf: () => row,
+    PHONE: () => !desktopHost, listBeside: () => desktopHost, hosted: new Map(), ch: () => state, owner: id => id, rowOf: () => row,
     ACT: { done: {}, file: {}, restore: {}, unread: {} }, vib() {}, closeRowSheet() {}, paintListsNow() {}, closeSwipe() {}, followUpActive: () => false,
     toast() {}, snoozeLast: () => false, renderChats() {}, save() {}, applyLayout() {}, deskOf: () => 0,
     threadBack: x => { backs.push(x.thread); x.thread = null; }, chatsBack: x => { backs.push('list:' + x.thread); x.thread = null; },
