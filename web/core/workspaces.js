@@ -382,7 +382,7 @@
     panel.querySelector('button')?.focus({ preventScroll: true });
   }
   // One small form sheet for Add a Wizard, Rename and Change address: the same layer, fields, error line and footer.
-  function formSheet({ title, intro, fields, button, run, focus = fields[0].name }) {
+  function formSheet({ title, intro, fields, button, run, focus = fields[0]?.name, cancel = null }) {
     const panel = layer(null, title, true), form = el('form'); form.noValidate = true;
     panel.append(el('h2', '', title), el('p', '', intro));
     const inputs = {};
@@ -392,18 +392,81 @@
       l.append(input); form.append(l); inputs[f.name] = input;
     }
     const error = el('p', 'wz-workspaces-error'); error.setAttribute('role', 'alert'); form.append(error);
-    const footer = el('div', 'wz-workspaces-footer'), cancel = el('button', '', 'Cancel'), save = el('button', '', button);
-    cancel.type = 'button'; save.type = 'submit'; cancel.addEventListener('click', close); footer.append(cancel, save); form.append(footer); panel.append(form);
+    const footer = el('div', 'wz-workspaces-footer'), back = el('button', '', cancel?.label || 'Cancel'), save = el('button', '', button);
+    const values = () => Object.fromEntries(Object.entries(inputs).map(([k, v]) => [k, v.value]));
+    back.type = 'button'; save.type = 'submit'; footer.append(back, save); form.append(footer); panel.append(form);
+    // The left button closes; a sheet may give it its own work first (Done in Wizard added saves a changed name).
+    back.addEventListener('click', async () => {
+      if (!cancel?.run) { close(); return; }
+      error.textContent = '';
+      try { await cancel.run(values()); close(); } catch (e) { error.textContent = e.message; }
+    });
     form.addEventListener('submit', async e => {
       e.preventDefault(); error.textContent = ''; save.disabled = true; save.setAttribute('aria-busy', 'true');
-      try { await run(Object.fromEntries(Object.entries(inputs).map(([k, v]) => [k, v.value]))); close(); }
+      try { await run(values()); close(); }
       catch (e) { error.textContent = e.message; save.disabled = false; save.removeAttribute('aria-busy'); }
     }); inputs[focus]?.focus();
     return panel;
   }
   function addSheet() {
+    if (scanner()) { scanSheet(); return; }
     formSheet({ title: 'Add a Wizard', intro: 'Connect to a Wizard on another computer. Use its address on your private network, including http:// or https://. Keep Tailscale connected if that computer uses it.',
       fields: [{ label: 'Wizard address', name: 'url', type: 'url' }, { label: 'Name', name: 'name', type: 'text' }], button: 'Add a Wizard', run: v => mutate('add', v) });
+  }
+  // Add a Wizard › Scan QR code (wizard-ux#2599, switch wizard/scan-to-add-wizard): in the Android app, the sheet leads
+  // with the app's own camera scanner (WizardOSNative.scanWizardQr, the one Connect uses); the typed address is the
+  // second way. The app hands back only a checked Wizard address ({ok, origin}) or why not ({why}). A browser without
+  // that scanner (desktop, an older app) keeps the typed sheet above.
+  const SCAN_SW = 'wizard/scan-to-add-wizard';
+  const scanOn = () => { try { return String(document.documentElement?.dataset?.tweaks || '').split(' ').includes(SCAN_SW); } catch (_) { return false; } };
+  const scanner = () => scanOn() && !native() && typeof droid()?.scanWizardQr === 'function';
+  const NOT_A_WIZARD = 'That QR isn’t a Wizard address. Scan the QR in Setup › Use Wizard on your phone.';
+  // The Wizard's own name when this phone has been on it (it named itself to the app), else its host name.
+  function scannedName(url) {
+    try {
+      const known = JSON.parse(droid()?.knownWizards?.() || '[]');
+      const hit = (Array.isArray(known) ? known : []).find(k => origin(address(k?.url)) === origin(url));
+      if (text(hit?.name, 60)) return text(hit.name, 60);
+    } catch (_) {}
+    return new URL(url).hostname.split('.')[0] || 'Wizard';
+  }
+  function scanSheet() {
+    const panel = formSheet({ title: 'Add a Wizard', intro: 'Add another of your Wizards to this phone. The one you’re on stays connected.',
+      fields: [{ label: 'Wizard address', name: 'url', type: 'url' }, { label: 'Name', name: 'name', type: 'text' }], button: 'Add a Wizard', run: v => mutate('add', v), focus: '' });
+    const form = panel.querySelector('form'), error = panel.querySelector('.wz-workspaces-error'), signal = overlay.abort.signal;
+    const scan = el('button', 'wz-workspaces-scan'); scan.type = 'button'; scan.dataset.workspacesScan = '';
+    const words = el('span', 'wz-workspaces-words'); words.append(el('b', '', 'Scan QR code'), el('small', '', 'On your other computer, open Setup › Use Wizard on your phone'));
+    scan.append(el('i', 'wz-workspaces-scan-icon', '▦'), words);
+    form.prepend(scan, el('h3', 'wz-workspaces-heading wz-workspaces-or', 'Or enter its address'));
+    scan.addEventListener('click', () => {
+      error.textContent = '';
+      let started = 'refused'; try { started = droid().scanWizardQr(); } catch (_) {}
+      if (started !== 'started') error.textContent = 'Couldn’t open the camera here. Enter its address below.';
+    }, { signal });
+    window.addEventListener('wos-wizard-scan', e => { void scanned(e.detail, error).catch(x => { error.textContent = x.message; }); }, { signal });
+    scan.focus({ preventScroll: true });
+  }
+  async function scanned(r, error) {
+    if (!r || r.ok !== true) { if (r?.why !== 'cancelled') error.textContent = NOT_A_WIZARD; return; }
+    const url = address(r.origin);
+    if (!url) { error.textContent = NOT_A_WIZARD; return; }
+    if (origin(url) === location.origin) { error.textContent = 'That’s the Wizard you’re on now.'; return; }
+    const had = state.items.find(v => v.url && origin(v.url) === origin(url));
+    if (!had) await mutate('add', { url, name: scannedName(url) });
+    const v = had || state.items.find(x => x.url && origin(x.url) === origin(url));
+    if (!v) throw new Error('Couldn’t add that Wizard. Please try again.');
+    addedSheet(v, !!had);
+  }
+  // Added (or already there): the name stays editable, and one tap switches to it.
+  function addedSheet(v, already) {
+    const here = state.items.find(x => x.id === state.active)?.name || 'This Wizard', named = editable(v);
+    const keep = async x => { const name = text(x.name); if (named && name && name !== v.name) await mutate('rename', { id: v.id, name }); };
+    formSheet({ title: already ? 'Already in your Wizards' : 'Wizard added',
+      intro: already ? `${v.name} is already in your switcher.` : `${v.name} is in your switcher now. ${here} stays connected.`,
+      fields: named ? [{ label: 'Name', name: 'name', type: 'text', value: v.name }] : [], focus: '',
+      button: 'Switch to it', cancel: { label: 'Done', run: keep },
+      run: async x => { await keep(x); await switchTo(v.id); } });
+    overlay?.panel.querySelector('button[type="submit"]')?.focus({ preventScroll: true });
   }
   // Settings › Connections › Wizards (wizard-ux#1670): every saved Wizard, with Rename, Change address and Remove.
   const find = id => state.items.find(v => v.id === id);

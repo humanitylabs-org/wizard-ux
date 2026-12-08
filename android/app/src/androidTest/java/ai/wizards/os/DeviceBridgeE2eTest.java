@@ -82,6 +82,7 @@ public class DeviceBridgeE2eTest {
         c.getSharedPreferences("wizard_server", Context.MODE_PRIVATE).edit().clear().commit();
         try (Fixture fixture = new Fixture()) {
             c.startActivity(new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+            pastFirstRunChoices(c, device);
             assertNotNull("Connect screen's address field never appeared", waitPastSystemDialogs(device, By.desc("Wizard address"), 30000));
             device.findObject(By.desc("Wizard address")).setText(fixture.origin());
             device.findObject(By.text("Connect")).click();
@@ -128,6 +129,7 @@ public class DeviceBridgeE2eTest {
         c.getSharedPreferences("wizard_browser_boundary", Context.MODE_PRIVATE).edit().clear().commit();
         try (Fixture fixture = new Fixture(true)) {
             c.startActivity(new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+            pastFirstRunChoices(c, device);
             assertNotNull("Connect screen's address field never appeared", waitPastSystemDialogs(device, By.desc("Wizard address"), 30000));
             device.findObject(By.desc("Wizard address")).setText(fixture.origin());
             device.findObject(By.text("Connect")).click();
@@ -180,6 +182,14 @@ public class DeviceBridgeE2eTest {
     }
 
     /** CI emulators raise "Pixel Launcher isn't responding" over the app; tap Wait and keep looking. */
+    /** A fresh install opens on the first-run choices (#2604): "I have a Wizard" opens the scanner, Back lands on the form. */
+    private static void pastFirstRunChoices(Context c, UiDevice device) throws Exception {
+        androidx.test.uiautomator.UiObject2 have = waitPastSystemDialogs(device, By.text("I have a Wizard"), 30000);
+        if (have == null) return;
+        InstrumentationRegistry.getInstrumentation().getUiAutomation().grantRuntimePermission(c.getPackageName(), "android.permission.CAMERA");
+        have.click(); Thread.sleep(1800); device.pressBack();
+    }
+
     private static androidx.test.uiautomator.UiObject2 waitPastSystemDialogs(UiDevice device, androidx.test.uiautomator.BySelector target, long ms) {
         long end = System.currentTimeMillis() + ms;
         while (System.currentTimeMillis() < end) {
@@ -274,6 +284,7 @@ public class DeviceBridgeE2eTest {
         reset(c);
         try (TokenFixture fixture = new TokenFixture()) {
             c.startActivity(new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+            pastFirstRunChoices(c, device);
             assertNotNull("Connect screen's address field never appeared", waitPastSystemDialogs(device, By.desc("Wizard address"), 30000));
             device.findObject(By.desc("Wizard address")).setText(fixture.origin());
             device.findObject(By.text("Connect")).click();
