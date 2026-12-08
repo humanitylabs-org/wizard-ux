@@ -84,33 +84,23 @@
     bar?.remove(); bar = null;
     sheet = document.createElement('div');
     sheet.className = 'pb-scrim';
+    // One QR only (Miguel, 8 Dec: two codes, "Get the app" and "Connect", confused him): the shared phone-connect draws
+    // the connect code; where the app comes from is one small line under it. The address + Copy sit under its "More".
     sheet.innerHTML = '<section class="pb-sheet" role="dialog" aria-modal="true" aria-labelledby="pb-title">'
       + '<div class="pb-head"><h3 id="pb-title">Get Wizard on your phone</h3><button type="button" class="pb-x" data-pb="close" aria-label="Close">\u00d7</button></div>'
-      + '<p class="pb-step">1 \u00b7 Get the app</p>'
-      + '<div class="pb-apps"><div class="pb-qr" data-qr="' + ANDROID + '"><canvas></canvas></div><p class="pb-note"><b>Android:</b> scan to download WizardOS, then open it.<br><span class="pb-muted">It also needs the Tailscale app, signed in to the same account. iPhone: coming soon.</span></p></div>'
-      + '<p class="pb-step">2 \u00b7 Connect</p><div class="pb-pc"></div></section>';
+      + '<div class="pb-pc"></div>'
+      + '<p class="pb-get">Don\u2019t have the app yet? Get it at <a href="' + ANDROID + '" target="_blank" rel="noopener noreferrer">aiwizards.com/android</a> (Android; iPhone coming soon). It needs the Tailscale app too, signed in to the same account.</p>'
+      + '</section>';
     sheet.addEventListener('click', e => {
       if (e.target === sheet || e.target.closest('[data-pb="close"]')) closeSheet();
     });
     document.body.appendChild(sheet);
     pc.attach(sheet.querySelector('.pb-pc'));
     pc.refresh();
-    drawQr();
   }
   function closeSheet() {
     sheet?.remove(); sheet = null; pc.attach(null);
     render();
-  }
-  function drawQr() {
-    const box = sheet?.querySelector('.pb-qr'); if (!box) return;
-    if (typeof window.qrcode !== 'function') {
-      const s = document.createElement('script'); s.src = 'setup/vendor/qrcode.js'; s.onload = () => drawQr(); document.head.appendChild(s); return;
-    }
-    const c = box.querySelector('canvas'), q = window.qrcode(0, 'M'); q.addData(box.dataset.qr); q.make();
-    const dpr = Math.max(1, Math.min(4, window.devicePixelRatio || 1)), n = q.getModuleCount(), cells = n + 4, cell = Math.max(1, Math.floor((120 * dpr) / cells)), px = cell * cells;
-    c.width = px; c.height = px; c.style.width = c.style.height = (px / dpr) + 'px';
-    const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, px, px); x.fillStyle = '#000';
-    for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (q.isDark(r, k)) x.fillRect((k + 2) * cell, (r + 2) * cell, cell, cell);
   }
 
   // On the phone shell over the Wizard's private (https) address: tell the Wizard a phone opened it, once, so the

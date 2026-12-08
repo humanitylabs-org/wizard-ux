@@ -106,8 +106,9 @@ test('no phone connected yet: the desktop shows the banner, which opens the phon
   assert.equal(p.bar, null, 'the banner gives way to the sheet')
   assert.ok(p.sheet, 'sheet open')
   assert.equal(p.s.WizPhoneBanner.isOpen, true)
-  assert.match(p.sheet.innerHTML, /Get the app/)
-  assert.match(p.sheet.innerHTML, /data-qr="https:\/\/aiwizards\.com\/android"/, 'Android download QR')
+  // One QR only (Miguel, 8 Dec): no "Get the app" download code; where the app comes from is one small line.
+  assert.ok(!/Get the app|pb-step|pb-qr/.test(p.sheet.innerHTML), 'no download QR, no numbered steps')
+  assert.match(p.sheet.innerHTML, /class="pb-get">Don’t have the app yet\? Get it at <a href="https:\/\/aiwizards\.com\/android"/, 'one line with the Android link')
   await settle()
   assert.match(p.sheet.querySelector('.pb-pc').innerHTML, /Connect a device/, 'the shared phone-connect renders inside')
 
@@ -215,7 +216,7 @@ test('fresh Mac before the Tailscale sign-in: the Service says unavailable, the 
   p.bar.click('open')
   await settle()
   assert.match(p.sheet.querySelector('.pb-pc').innerHTML, /Connect a device/, 'first step: join Tailscale')
-  assert.match(p.sheet.innerHTML, /data-qr="https:\/\/aiwizards\.com\/android"/, 'Android link is aiwizards.com/android')
+  assert.match(p.sheet.innerHTML, /href="https:\/\/aiwizards\.com\/android"/, 'Android link is aiwizards.com/android')
   // Start goes to the setup page, which drives the guest's Tailscale: the sheet shows the sign-in.
   const pcEl = p.sheet.querySelector('.pb-pc'); pcEl.contains = () => true
   pcEl.listeners.forEach(fn => fn({ preventDefault() {}, target: { closest: () => ({ dataset: { pc: 'start' }, getAttribute: () => null }) } }))
