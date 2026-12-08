@@ -16,7 +16,7 @@ const shot = async (p, name) => { if (out) await p.screenshot({ path: path.join(
 const ACTS = [{ label: 'What’s next today', prompt: 'What is next on my calendar today?' }, { label: 'Find a free hour', prompt: 'Find me a free hour this week' }];
 const GENERIC = ['Catch me up', 'What’s waiting on me', 'Plan my day'];
 // Calendar as a real app: it hands Wizard its actions once Wizard answers ready.
-const calPage = () => `<!doctype html><html><head><meta name=viewport content="width=device-width,initial-scale=1"><title>Calendar</title>
+const calPage = () => `<!doctype html><html><head><meta charset="utf-8"><meta name=viewport content="width=device-width,initial-scale=1"><title>Calendar</title>
 <link rel=stylesheet href="/wizard-os-home/kit/wizard-tokens.css"><link rel=stylesheet href="/wizard-os-home/kit/wizard-ui.css">
 <script src="/wizard-os-home/core/app-client.js"></script></head><body><main class="wz-app"><div class="wz-scroll"><ul class="wz-list">
 <li><button class="wz-row"><span class="wz-main"><b>Dentist, Tuesday 9:00</b><small>Made-up data</small></span></button></li></ul></div></main>
@@ -25,11 +25,13 @@ async function ctxFor(b, skin, on, opts = {}) {
   const entry = { writes: [], routes: [], created: [], runs: [], rows: [...BASE, row('cal-old', 'Dentist on Tuesday', now - 5 * 6e4, 'Booked for 9:00.')], routed: {} };
   const ctx = await context(b, { skin, entry, extra: on ? [ID] : [], boundary: !!opts.boundary });
   // (registered last, so it wins over the shared made-up Calendar page)
-  await ctx.route(u => new URL(u).pathname.startsWith(CAL.url) && !new URL(u).pathname.slice(CAL.url.length).startsWith('api/'), r => r.fulfill({ status: 200, contentType: 'text/html', body: calPage() }));
+  await ctx.route(u => new URL(u).pathname.startsWith(CAL.url) && !new URL(u).pathname.slice(CAL.url.length).startsWith('api/'), r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: calPage() }));
   return { ctx, entry };
 }
 const HOST = '.win.app-frame:not(.leaving) .hosted-thread';
 const quick = (p, sel) => p.evaluate(sel => { const r = document.querySelector(sel + ' .ch-thread .ch-quick'); return r ? [...r.querySelectorAll('button')].map(b => b.textContent) : null; }, sel);
+// A sandboxed made-up page can't read navigator.serviceWorker (the browser boundary's own, not this feature's).
+const real = errs => errs.filter(e => !/serviceWorker.*sandboxed/.test(e));
 const back = p => p.evaluate(() => window.__wosNativeBack ? window.__wosNativeBack() : history.back());
 // The app's chats button in its own window's header (its window may sit on a desk scrolled aside: a click, not a tap).
 const chatsButton = async (p, app) => { await p.evaluate(name => [...document.querySelectorAll('.win.app-frame:not(.leaving) [data-wact="appchats"]')].find(b => b.title === name + ' chats').click(), app.name); await nap(1200); };
@@ -51,7 +53,7 @@ async function phone(b, skin, { boundary = false } = {}) {
     r.off = await quick(p, HOST);
     await shot(p, `${skin}${boundary ? '-boundary' : ''}-before-off`);
     assert.deepEqual(r.off, GENERIC, `${skin}: switch off, Calendar's new chat keeps the generic links ${JSON.stringify(r.off)}`);
-    assert.deepEqual(errors, [], `${skin}: switch off, no page errors`);
+    assert.deepEqual(real(errors), [], `${skin}: switch off, no page errors`);
     await ctx.close();
   }
   const { ctx, entry } = await ctxFor(b, skin, true, { boundary });
@@ -100,7 +102,7 @@ async function phone(b, skin, { boundary = false } = {}) {
   r.ai = await p.evaluate(() => [...document.querySelectorAll('.win [data-chats]:not(.hosted-thread) .ch-quick button')].map(b => b.textContent));
   await shot(p, `${skin}${boundary ? '-boundary' : ''}-ai-chat`);
   assert.deepEqual(r.ai, GENERIC, `${skin}: a new AI chat keeps its links ${JSON.stringify(r.ai)}`);
-  assert.deepEqual(errors, [], `${skin}: no page errors`);
+  assert.deepEqual(real(errors), [], `${skin}: no page errors`);
   await ctx.close();
   return r;
 }
