@@ -15,7 +15,7 @@ const fs = require('node:fs'), path = require('node:path');
 const repo = path.resolve(__dirname, '..'), origin = 'https://phone-bar-badges-2538.test', prefix = '/wizard-os-home/';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'phone-bar-badges-evidence');
 const SKIN = process.env.QA_SKIN || 'nebula', PIN = process.env.QA_PIN === '1', SAFE = +(process.env.QA_SAFE || 0);
-const IOS = process.env.QA_IOS === '1', BAR = IOS ? 88 : 76;
+const IOS = process.env.QA_IOS === '1';
 const W = +(process.env.QA_W || 393), H = +(process.env.QA_H || 852), COUNT = +(process.env.QA_COUNT ?? 3);
 fs.mkdirSync(out, { recursive: true });
 const nap = ms => new Promise(r => setTimeout(r, ms));

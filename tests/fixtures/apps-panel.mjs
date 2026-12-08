@@ -47,7 +47,7 @@ export function harness({ sections = true, current = 'apps', front = 'notes', re
     ico: (t, c, a) => `<${t} class="${c}">${a.id}</${t}>`, LIVE: live || { prefOps: ops => puts.push(...JSON.parse(JSON.stringify(ops))) }, norm: s => String(s).toLowerCase(),
     openApp: a => { opened.push(a.id); appVars.W.w1.appId = a.id; }, openStoreKind: k => opened.push('store:' + k), phoneBack: { watch() {} },
     store: { get: (k, d) => store.has(k) ? JSON.parse(JSON.stringify(store.get(k))) : d, set: (k, v) => store.set(k, v) },
-    tapOpen: a => { opened.push('tap:' + a.id); store.set('recent', [a.id, ...(store.get('recent') || []).filter(x => x !== a.id)]); ctx.window.WizCore.appsPanelOpened(a.id); }, toast: (i, t) => toasts.push(t), vib() {},
+    tapOpen: (a, _el, _sheet, direct) => { opened.push('tap:' + a.id + (direct ? ':direct' : '')); store.set('recent', [a.id, ...(store.get('recent') || []).filter(x => x !== a.id)]); ctx.window.WizCore.appsPanelOpened(a.id); }, toast: (i, t) => toasts.push(t), vib() {},
   });
   const A = ctx.window.WizCore.appsPanel, clone = v => JSON.parse(JSON.stringify(v));
   const panel = made.find(e => e.id === 'appsPanel');

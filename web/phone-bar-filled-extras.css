@@ -4,14 +4,16 @@
  * .orb-app or [data-sheet="launcher"] (reserved for a skin to choose). Both rules below are genuinely always-on
  * (every skin, not a skin's own choice), so they live here instead, loaded right after core/phone-nav.css.
  *
- * 1. the bar is 10 px taller on an iPhone in James's five skins too (88 px, was 78; the generic 76 px bump for
- *    every other phone lives in core/phone-nav.css, which names no skin);
+ * 1. an iPhone in James's five skins gets the same bar as every other phone (wizard-ux#2634: its 60 px row plus
+ *    max(10 px, the safe area); was 88 px + the safe area, a 28 px dead band under the labels). core/phone-nav.css sets
+ *    it for every phone without naming a skin; these two rules only undo core's older iPhone-only 78 px / 28 px rules;
  * 2. the orb shows a plain white mic (capsule, U cradle, short stem, no base) on Home, in a chat or the Chats list,
  *    on every skin; with an app in front it wears that app's white mark instead (#orbApp, filled by app-desks.js
  *    paintOrbApp only while a tap talks to that app; wizard-ux#2580, James, 8 Dec 2026: "whatever app is in focus is
  *    the icon that appears in the center of the orb"). The desktop keeps its own app mark (this never touches
  *    [data-shell="desktop"]). */
-html:root:is([data-skin="nebula"], [data-skin="grove"], [data-skin="tide"], [data-skin="ember"], [data-skin="signal"]):not([data-shell="desktop"])[data-phone-nav-ios] { --dock-h: 88px; }
+html:root:is([data-skin="nebula"], [data-skin="grove"], [data-skin="tide"], [data-skin="ember"], [data-skin="signal"]):not([data-shell="desktop"])[data-phone-nav-ios] { --dock-h: calc(60px + max(10px, var(--safe-b, 0px)) - var(--safe-b, 0px)); }
+html:root:is([data-skin="nebula"], [data-skin="grove"], [data-skin="tide"], [data-skin="ember"], [data-skin="signal"]):not([data-shell="desktop"])[data-phone-nav-ios] #device:not(.orb-corner) #dock { padding-bottom: max(10px, var(--safe-b, 0px)); }
 
 html:root:not([data-shell="desktop"]):not([data-layout="two-orb"]) .device:not(.orb-corner) .dock .orb-app {
   display: grid; place-items: center; position: absolute; inset: 0; z-index: 2; pointer-events: none; opacity: .96; mix-blend-mode: normal; transition: opacity 160ms; }

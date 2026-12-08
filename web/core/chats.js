@@ -215,6 +215,11 @@ window.WizCore.chats = function createChats(H) {
     if (opts.draft) requestAnimationFrame(() => { if (hosted.get(wid) === entry) layer.querySelector('.ch-compose textarea')?.focus({preventScroll:true}); });
     return true;
   }
+  // An app's quick actions changed (wizard-ux issue 2629, switch wizard/app-chat-actions): its new chats open over it
+  // draw the row again, so they always offer what the app declares now (none once it takes them away).
+  globalThis.addEventListener?.('wizard:app-chat-actions', e => {
+    for (const { w } of hosted.values()) if (w.appId === e.detail?.appId && w.thread === '__new__') renderChats(w);
+  });
   /* What an app's thread brings along, closing it, per-window state; core/chats-hosted.js. */
   const { androidDocument, ch, CH, closeHosted, isHosted, prepThread, bindLate: hostedLate } = window.WizCore.chatsParts.hosted({ hosted, LIVE, saveDraft });
   shimsLate({ isHosted });
@@ -382,7 +387,7 @@ window.WizCore.chats = function createChats(H) {
   focusLate({ chanHold, chanOwnPost });
   let secOpen = (() => { try { return { ...SEC_DEFAULT, ...JSON.parse(localStorage.getItem(SEC_OPEN_KEY) || '{}') }; } catch (e) { return { ...SEC_DEFAULT }; } })();
   /* Status marks, loading placeholders and the New chat face; core/chats-status.js. */
-  const { ATT, attOf, deferredOf, newChatHtml, quickLinksHtml, SEC_PAGE, skelRows, skelThread, STI, STI_LAB, STI_TIP, stiBadge, stiKind, bindLate: statusLate } = window.WizCore.chatsParts.status({ agentName: (...a) => agentName(...a), agentRec, AGS: (...a) => AGS(...a), esc, H, handledNow, isWorking });
+  const { ATT, attOf, deferredOf, newChatHtml, quickLinksHtml, SEC_PAGE, skelRows, skelThread, STI, STI_LAB, STI_TIP, stiBadge, stiKind, bindLate: statusLate } = window.WizCore.chatsParts.status({ agentName: (...a) => agentName(...a), agentRec, AGS: (...a) => AGS(...a), esc, H, handledNow, isHosted, isWorking });
   focusLate({ attOf, deferredOf });
   agentrowsLate({ deferredOf });
   chanreadLate({ deferredOf });
