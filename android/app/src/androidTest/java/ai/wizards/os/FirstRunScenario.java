@@ -95,6 +95,9 @@ final class FirstRunScenario {
             Log.i(TAG, "first run ok");
         } finally {
             if (scanned != null) InstrumentationRegistry.getInstrumentation().removeMonitor(scanned);
+            // The fixture Wizard closes after this scenario: leave the phone with no Wizard and on the home screen.
+            device.pressHome();
+            c.getSharedPreferences("wizard_server", Context.MODE_PRIVATE).edit().clear().commit();
             device.setOrientationNatural();
             device.unfreezeRotation();
         }
