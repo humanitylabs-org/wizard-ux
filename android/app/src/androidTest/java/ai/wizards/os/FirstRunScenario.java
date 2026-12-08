@@ -1,5 +1,7 @@
 package ai.wizards.os;
 
+import android.app.Activity;
+import android.app.Instrumentation;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Rect;
@@ -23,17 +25,20 @@ import static org.junit.Assert.*;
  *  3. Enter address instead: the form titled "Enter your Wizard's address" with the keyboard up; Back is the welcome.
  *  4. I don't have one yet: Get Wizard on your Mac (aiwizards.com/downloads, Copy, Send the link to myself, Back);
  *     turned to landscape it stays on that page; its Back is the welcome, buttons side by side.
+ *  5. A good code connects straight away: the scanner's answer is stubbed with the test's localhost Wizard (the CI
+ *     emulator has no camera) and I have a Wizard lands in that Wizard's shell with no form in between.
  * Run by {@link DeviceBridgeE2eTest}. Screenshots go to logcat (tag FirstRunShot, base64 PNG in chunks).
  */
 final class FirstRunScenario {
     private static final String TAG = "WizardFirstRunQa";
 
-    static void run() throws Exception {
+    static void run(String origin) throws Exception {
         Context c = InstrumentationRegistry.getInstrumentation().getTargetContext();
         UiDevice device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation());
         c.getSharedPreferences("wizard_server", Context.MODE_PRIVATE).edit().clear().commit();
         InstrumentationRegistry.getInstrumentation().getUiAutomation().grantRuntimePermission(c.getPackageName(), "android.permission.CAMERA");
         device.setOrientationNatural();
+        Instrumentation.ActivityMonitor scanned = null;
         try {
             c.startActivity(new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
             // 1. The welcome, two choices stacked.
@@ -78,8 +83,21 @@ final class FirstRunScenario {
             h = have.getVisibleBounds(); n = none.getVisibleBounds();
             assertTrue("landscape: the two choices sit side by side " + h + " " + n, h.right <= n.left && Math.abs(h.centerY() - n.centerY()) < 8);
             shot(device, c, "welcome-landscape");
+
+            // 5. A scanned Wizard code connects straight from the welcome.
+            device.setOrientationNatural(); Thread.sleep(1200);
+            scanned = InstrumentationRegistry.getInstrumentation().addMonitor(ScanActivity.class.getName(),
+                    new Instrumentation.ActivityResult(Activity.RESULT_OK, new Intent().putExtra(ScanActivity.EXTRA_TEXT, origin)), true);
+            visible(device, "I have a Wizard", 15000).click();
+            visible(device, "Device bridge verified", 45000);
+            assertEquals("the scanner was asked once", 1, scanned.getHits());
+            assertEquals(origin, ServerSettings.origin(c));
             Log.i(TAG, "first run ok");
         } finally {
+            if (scanned != null) InstrumentationRegistry.getInstrumentation().removeMonitor(scanned);
+            // The fixture Wizard closes after this scenario: leave the phone with no Wizard and on the home screen.
+            device.pressHome();
+            c.getSharedPreferences("wizard_server", Context.MODE_PRIVATE).edit().clear().commit();
             device.setOrientationNatural();
             device.unfreezeRotation();
         }

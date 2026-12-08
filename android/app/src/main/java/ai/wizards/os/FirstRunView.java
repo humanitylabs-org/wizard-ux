@@ -73,7 +73,7 @@ final class FirstRunView {
         boolean shortScreen = a.getResources().getConfiguration().screenHeightDp < 520;
         col.addView(new View(a), new LinearLayout.LayoutParams(1, 0, 1));
         // The glowing orb (its soft glow is part of the image, so it sits a little larger than it looks).
-        View orb = orb(shortScreen ? 96 : 176);
+        View orb = orb();
         col.addView(orb, centred(shortScreen ? 96 : 176, 0, dp(shortScreen ? 0 : 4)));
         TextView h = text("Welcome to Wizard", shortScreen ? 26 : 30, look.text, heading); h.setGravity(Gravity.CENTER);
         h.setLetterSpacing(look.square() ? 0 : -0.01f);
@@ -99,7 +99,7 @@ final class FirstRunView {
         LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(dp(44), dp(44)); bl.gravity = Gravity.START;
         if (!shortScreen) col.addView(back, bl); // short screens: the Back button below is enough
         col.addView(new View(a), new LinearLayout.LayoutParams(1, 0, 1));
-        if (!shortScreen) col.addView(orb(120), centred(120, 0, dp(8)));
+        if (!shortScreen) col.addView(orb(), centred(120, 0, dp(8)));
         TextView h = text("Get Wizard on your Mac", shortScreen ? 24 : 28, look.text, heading); h.setGravity(Gravity.CENTER);
         col.addView(h, lp(0, 0));
         TextView why = text("Wizard is your own private AI, cloud, messenger and app manager. It runs on your computer, Mac for now.", 16, look.text2, null);
@@ -180,7 +180,7 @@ final class FirstRunView {
         s.addView(holder, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         return s;
     }
-    private ImageView orb(int size) {
+    private ImageView orb() { // sized by the caller's LayoutParams
         ImageView orb = new ImageView(a);
         try (java.io.InputStream in = a.getAssets().open("assist/orb-still-wide.png")) { orb.setImageBitmap(BitmapFactory.decodeStream(in)); } catch (Exception ignored) { }
         orb.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
