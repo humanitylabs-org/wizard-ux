@@ -24,6 +24,7 @@ test('core mirrors the current desk icon into a hidden #orbApp', () => {
   assert.equal(d.els.orbWrap.kids.length, 1, 'made once');
 });
 
+// owner-correction: humanitylabs-org/wizard-ux#2580 · 2026-12-08 · "Change it back so whatever app is in focus is the icon that appears in the center of the orb. So it's clear to the user which app the orb is going to route to."
 test('the orb wears the icon of the app a tap talks to, and is the mic on Home, in a chat or over a hosted chat (wizard-ux#2580)', () => {
   const d = phoneDock({ idx: 2, apps: [2] });
   d.render(); const el = d.els.orbApp;

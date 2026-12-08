@@ -1,5 +1,6 @@
 'use strict';
-// owner-correction: humanitylabs-org/wizard-ux#2580 · 2026-12-08 · "Change it back so whatever app is in focus is the icon that appears in the center of the orb. So it's clear to the user which app the orb is going to route to."
+// James, 8 Dec 2026 (wizard-ux#2580): the focused app's icon in the orb's centre; the guarded unit test is in
+// tests/our-skins-pill-dock.test.mjs.
 // Browser regression (read-only synthetic origin): on the phone and the desktop, in two skins, open an app and the
 // orb's centre shows that app's white glyph; open another app and it changes; go Home and it is the mic again.
 // QA_PLAYWRIGHT=<dir>/node_modules/playwright QA_OUT=<dir> [QA_SKINS=nebula,obsidian] [QA_SHELLS=phone,desktop] node tests/qa-orb-focused-app-icon.cjs
