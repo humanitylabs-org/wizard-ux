@@ -117,11 +117,13 @@ window.WizCore.chatsParts.listpaint = function ({ actAllAgents, activityBody, ar
     const fids = F?.ids ? F.ids(AGID) : null;
     const space = focus?.kind === 'space' ? spaces().find(s => s.id === focus.key) : null;
     const members = space && LST.ok ? LIVE.spaceSessions?.(space.threads, { agent: spaceAgent(space) }) : null;
-    const all = (LST.ok ? (members ? members.rows : n && LIVE.searchRows ? LIVE.searchRows(AGID) : LIVE.sessionsFor ? LIVE.sessionsFor(AGID) : LIVE.sessions).filter(s => !s.hidden) : []).filter(s => (!F || (fids ? fids.has(s.id) : F.test(s))) && focusMatches(w, s));
+    // An app's chats list (wizard-ux issue 2584, switch wizard/app-chats-list): this list over the app, only its chats.
+    const appL = c.appList && window.WosAppChats ? c.appList : '', ofApp = s => !appL || window.WosAppChats.appOf(s.id) === appL;
+    const all = (LST.ok ? (members ? members.rows : n && LIVE.searchRows ? LIVE.searchRows(AGID) : LIVE.sessionsFor ? LIVE.sessionsFor(AGID) : LIVE.sessions).filter(s => !s.hidden) : []).filter(s => (!F || (fids ? fids.has(s.id) : F.test(s))) && focusMatches(w, s) && ofApp(s));
     const filtered = !!(F || focus);
     // The default main-agent Focus is still the owner's inbox. Spaces and other agents are not.
     // Subscribe before the empty-list branch: notifications can be the only Ready rows.
-    const listNotes = !n && !F && !AGID && focus?.kind !== 'space' ? notes() : null;
+    const listNotes = !n && !F && !AGID && !(typeof appL !== 'undefined' && appL) && focus?.kind !== 'space' ? notes() : null; // (tests slice this line alone)
     const listNotesN = listNotes ? listNotes.awake.length + listNotes.later.length : 0;
     const titleHit = n ? all.filter(s => window.WizCore.chatSearch.relevance(s, n).coverage) : all;
     // Message bodies: searched lazily in the background (core/chat-search.js); hits stream in with a snippet.
@@ -135,7 +137,7 @@ window.WizCore.chatsParts.listpaint = function ({ actAllAgents, activityBody, ar
     const seen = new Set(titleHit.map(s => s.id));
     const hit = titleHit.concat(all.filter(s => !seen.has(s.id) && snips.has(s.id)));
     const hitIds = new Set(hit.map(s=>s.id));
-    for (const s of bs?.rows?.values() || []) if (!hitIds.has(s.id) && !s.hidden && (!F || (fids ? fids.has(s.id) : F.test(s))) && focusMatches(w, s)) { hit.push(s); hitIds.add(s.id); }
+    for (const s of bs?.rows?.values() || []) if (!hitIds.has(s.id) && !s.hidden && (!F || (fids ? fids.has(s.id) : F.test(s))) && focusMatches(w, s) && ofApp(s)) { hit.push(s); hitIds.add(s.id); }
     // Pinned live chats get one fixed section at the top (archived pins stay in Archive); search and filters still
     // decide which rows are eligible first.
     const split = n ? { pinned: [], rest: hit } : PIN.partition(hit, s => !s.archived && !(snoozeLast() && deferredOf(s))), pinnedRows = split.pinned;
@@ -154,7 +156,7 @@ window.WizCore.chatsParts.listpaint = function ({ actAllAgents, activityBody, ar
     // The pane sits beside the open thread: its row is marked current (as the sidebar's rows were). The Desks window's
     // list pane (id::list) sits beside its thread too, so it marks it the same way (wizard-ux issue 2126).
     chatVars.rowCur = (pane || /::list$/.test(String(w.id || ''))) && curThread ? String(curThread) : '';
-    const drafts = focus ? [] : newDrafts().filter(d => !n || norm(d.text).includes(n));
+    const drafts = focus || appL ? [] : newDrafts().filter(d => !n || norm(d.text).includes(n));
     c.more = c.more || {};
     const chip = (k, label) => `<span class="ch-chip ${k}" data-chchip="${k}"><i class="ch-fdot ${k === 'status' ? c.filter : 'subject'}"></i>${esc(label)}<button type="button" data-chchipx="${k}" aria-label="Remove filter ${esc(label)}">✕</button></span>`;
     const chips = (F ? chip('status', F.label) : '');
@@ -185,13 +187,13 @@ window.WizCore.chatsParts.listpaint = function ({ actAllAgents, activityBody, ar
     const draftSec = drafts.length ? `<section class="ch-sec open" data-sec="drafts"><div class="ch-sec-h static"><span>Drafts</span><small>${drafts.length}</small></div><div class="ch-sec-b">${drafts.map(d => draftRow(d, d.key === 'new' && curThread === '__new__')).join('')}</div></section>` : '';
     // Messages still on the phone (the window went back to the list on send), new chats and replies: shown until
     // Wizard takes them. Local recovery is independent of list/search/server availability.
-    const outNew = OUTBOX ? OUTBOX.unsent().filter(it => OUTBOX.isMessage(it) && (it.agent || '') === AGID && (it.kind === 'new' || it.kind === 'reply')) : [];
+    const outNew = OUTBOX ? OUTBOX.unsent().filter(it => OUTBOX.isMessage(it) && (it.agent || '') === AGID && (it.kind === 'new' || it.kind === 'reply') && (typeof appL === 'undefined' || !appL || window.WosAppChats.appOf(it.sessionId) === appL)) : [];
     // A message still leaving the phone already shows as its thread's "Sending…" row in Working; the pill is only
     // for trouble (offline / not sent) or a thread that isn't in the list.
     const pill = sendPill(outNew.filter(it => ['failed', 'waiting', 'unconfirmed'].includes(it.state) || (it.state === 'held' && it.lateHeld) || OUTBOX?.quarantined(it.id) || !LIVE.session(it.sessionId)), w);
     // Everything else still on the phone (orb commands and dictation, held takes, side-button takes): one row at the
     // top, the only Chats-side sign of something that could be lost. It replaces the old notifications panel's Unsent.
-    const others = !AGID && H.openUnsent && window.WosSettings?.unsentAll ? window.WosSettings.unsentAll({ outbox: OUTBOX }).filter(it => !(it.origin === 'app' && (it.kind === 'new' || it.kind === 'reply'))) : [];
+    const others = !AGID && !appL && H.openUnsent && window.WosSettings?.unsentAll ? window.WosSettings.unsentAll({ outbox: OUTBOX }).filter(it => !(it.origin === 'app' && (it.kind === 'new' || it.kind === 'reply'))) : [];
     const otherFail = others.filter(it => ['failed', 'empty', 'unconfirmed'].includes(it.state)).length;
     const unsentRow = others.length ? `<button type="button" class="ch-unsent${otherFail ? ' fail' : ''}" data-chunsent><span class="pip"></span><span class="tx"><b>${others.length === 1 ? '1 voice take' : others.length + ' voice takes'} ${otherFail ? 'not sent' : 'waiting to send'}</b><small>${esc(clip(others[others.length - 1].recoveryText || others[others.length - 1].text || 'Voice note', 60))}</small></span><span class="go">View</span></button>` : '';
     if (false) {}
@@ -201,15 +203,15 @@ window.WizCore.chatsParts.listpaint = function ({ actAllAgents, activityBody, ar
     // The switcher's Archived (wizard-ux issue 1998): the archived chats as thread rows, never a feed of their messages.
     // Every archived chat, not only the newest 50 the list window carries: the box's title index (WizLive.searchRows,
     // every row with its archived mark) under the live rows.
-    else if (arcList) { const m = new Map(); for (const s of (LIVE.searchRows ? LIVE.searchRows(AGID) : [])) if (s && !s.hidden) m.set(s.id, s); for (const s of all) m.set(s.id, s); body = archivedRowsBody(w, [...m.values()]); }
+    else if (arcList) { const m = new Map(); for (const s of (LIVE.searchRows ? LIVE.searchRows(AGID) : [])) if (s && !s.hidden && ofApp(s)) m.set(s.id, s); for (const s of all) m.set(s.id, s); body = archivedRowsBody(w, [...m.values()]); }
     // (the tag's own list from the box, chanFeedRows, asks for it the first time and adds the chats this device's window
     // doesn't hold; once it answered, older and archived members of the title index are known to be in the tag too)
-    else if (tagList && !n && !F) { const m = new Map(); for (const s of (LIVE.searchRows ? LIVE.searchRows(AGID) : [])) if (s && !s.hidden) m.set(s.id, s); for (const s of all) m.set(s.id, s); const rows = [...m.values()]; body = tagRowsBody(w, feed, typeof chanFeedRows === 'function' ? chanFeedRows(feed, rows) : rows);
+    else if (tagList && !n && !F) { const m = new Map(); for (const s of (LIVE.searchRows ? LIVE.searchRows(AGID) : [])) if (s && !s.hidden && ofApp(s)) m.set(s.id, s); for (const s of all) m.set(s.id, s); const rows = [...m.values()]; body = tagRowsBody(w, feed, (typeof chanFeedRows === 'function' ? chanFeedRows(feed, rows) : rows).filter(ofApp));
       // (Inbox and Sent, wizard-ux issue 2483: the urgent alert strip opens the Alerts tag; its list starts with the alerts
       // still waiting, the "Alerts now" card, and says nothing about chats when it holds none)
       const alNow = ist0 && typeof window.WizCore?.alertsNowHtml === 'function' ? window.WizCore.alertsNowHtml(feed) : '';
       if (alNow) body = `<div class="ch-ist-alerts">${alNow}</div>` + (body.startsWith('<div class="ch-empty') ? '' : body); }
-    else if (feed && !n && !F) { const live = new Set((LIVE.sessionsFor ? LIVE.sessionsFor(AGID) : LIVE.sessions).map(s => s.id)), mine = all.filter(s => live.has(s.id)); body = channelFeed(w, feed, typeof chanFeedRows === 'function' ? chanFeedRows(feed, mine) : mine); }
+    else if (feed && !n && !F) { const live = new Set((LIVE.sessionsFor ? LIVE.sessionsFor(AGID) : LIVE.sessions).map(s => s.id)), mine = all.filter(s => live.has(s.id)); body = channelFeed(w, feed, (typeof chanFeedRows === 'function' ? chanFeedRows(feed, mine) : mine).filter(ofApp)); }
     else if (chanOn && chatVars.chanView === 'channels' && !n && !F) body = channelsBody(w, all);
     // Activity as a short what-needs-me list (issue 1336): Working, Ready, Recent, then folded Snoozed and Archived.
     else if (chanOn && !side && !feed && !n && !F && typeof activityBody === 'function') body = draftSec + activityBody(w, all, listNotes, drafts.length, { noArchive: aiOn ? fmArch : csw || (tgh && tgArch) });

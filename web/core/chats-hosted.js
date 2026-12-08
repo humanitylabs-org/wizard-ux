@@ -31,7 +31,7 @@ window.WizCore.chatsParts.hosted = function ({ hosted, LIVE, saveDraft }) {
   }
   function closeHosted(wid) {
     const entry = hosted.get(wid); if (!entry) return false;
-    saveDraft(wid); const c = ch(wid); c.readNav = (c.readNav || 0) + 1;
+    saveDraft(wid); const c = ch(wid); c.readNav = (c.readNav || 0) + 1; c.appList = ''; // (an app's chats list, issue 2584)
     c.trail = []; c.loadedFor = ''; c.draftFor = '';
     hosted.delete(wid); entry.layer.remove(); entry.frame.inert = false; entry.frame.style.visibility = '';
     entry.container.style.position = entry.oldPosition;

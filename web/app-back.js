@@ -40,6 +40,12 @@ window.WizCore.appParts.back = function ({ $, $$, agentWin, appVars, CHATS, clos
     } }); if (transient) return transient;
 
     const d = appVars.desks[appVars.idx], f = appVars.W[d.focus];
+    // An app's chats list over its app (wizard-ux issue 2584, switch wizard/app-chats-list): Back steps through its search,
+    // filter and views as Chats' own list does below, then leaves it.
+    if (f && CHATS.isHosted(f.id) && !f.thread && CHATS.ch(f.id).appList) {
+      if (CHATS.hasFilter(f) || CHATS.ch(f.id).q) { const did = CHATS.clearFilter(f); if (did) return did === 'search' ? 'search' : 'filter'; }
+      if (CHATS.channelBack?.(f)) return 'channel';
+    }
     if (f && CHATS.isHosted(f.id)) return CHATS.threadBack(f);
     if (f) {
       // Opened from a link in Apps (wizard-ux issue 2197): the first Back lands where the link

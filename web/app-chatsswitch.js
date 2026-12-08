@@ -65,6 +65,7 @@ window.WizCore.appParts.chatsswitch = function ({ $, appVars, CHATS, CHATS_APP, 
   }
   // The main agent's Chats window (the Chats section's), or null before Chats was first opened.
   function csWin() {
+    if (csState?.w) return csState.w; // (an app's chats list over its app, wizard-ux issue 2584: its own window)
     const d = appVars.desks.find(x => x.id === P()?.sections?.().chats), W = appVars.W;
     return (d && d.wins.map(id => W[id]).find(mainChats)) || Object.values(W).find(mainChats) || null;
   }
@@ -92,8 +93,12 @@ window.WizCore.appParts.chatsswitch = function ({ $, appVars, CHATS, CHATS_APP, 
     csEl.style.setProperty('--ap-above', Math.round(dv.bottom - top + 4) + 'px');
   }
   function csPaint() { if (csState.open) { const t = csEl.querySelector('.ap-body')?.scrollTop || 0; csEl.innerHTML = csHtml(); csMark(csState.hot); const g = csEl.querySelector('.ap-body'); if (g) g.scrollTop = t; } }
-  function csOpen(how = 'tap') {
+  // ctx.w: the list whose title opened it (chats-sent.js); an app's chats list over its app (wizard-ux issue 2584,
+  // switch wizard/app-chats-list) switches its own views there, never the main Chats window's.
+  function csOpen(how = 'tap', ctx = null) {
     if (!csReady || !csOn()) return false;
+    const own = ctx?.w && !mainChats(ctx.w) && CHATS.isHosted?.(ctx.w.id) && CHATS.ch?.(ctx.w.id)?.appList ? ctx.w : null;
+    csState = { ...csState, w: own };
     csNote(csNow());
     csState = { ...csState, open: true, hot: '' };
     csEl.className = 'ap-panel cs-ap'; csPlace();
@@ -105,6 +110,7 @@ window.WizCore.appParts.chatsswitch = function ({ $, appVars, CHATS, CHATS_APP, 
     vib(how === 'hold' ? 14 : 6); return true;
   }
   function csClose() {
+    csState.w = null; // (an app's chats list's own window: only while its menu is up)
     if (!csState.open) return false;
     csState.open = false; csState.hot = ''; csState.closedAt = Date.now();
     csEl.classList.remove('open'); csScrim.classList.remove('open'); device.classList.remove('cs-up');
@@ -112,10 +118,10 @@ window.WizCore.appParts.chatsswitch = function ({ $, appVars, CHATS, CHATS_APP, 
   }
   // Show a view: the Chats section first (from another section), then the view; the sheet closes in the same frame.
   function csPick(key) {
-    csClose();
+    const own = csState.w; csClose(); csState.w = null;
     if (!key) return false;
-    if (P()?.current?.() !== 'chats') P()?.go?.('chats');
-    const w = csWin(); if (!w) return false;
+    if (!own && P()?.current?.() !== 'chats') P()?.go?.('chats');
+    const w = own || csWin(); if (!w) return false;
     const was = S().view(w); csNote(was);
     if (key === was && !w.thread) return true;
     const ok = S().go(w, key);
@@ -251,7 +257,7 @@ window.WizCore.appParts.chatsswitch = function ({ $, appVars, CHATS, CHATS_APP, 
   new MutationObserver(() => { if (!csOn()) csClose(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks', 'data-shell'] });
   csReady = true;
   // Chats' title ▾ opens the sheet through this; tests and QA read the rest.
-  window.WizCore.chatsSwitcher = Object.freeze({ on: csOn, open: how => csOpen(how), close: csClose, isOpen: () => csState.open, recent: csRecent, view: csNow, order: csOrder, flip: csFlip, step: csStep, stepper: csStepper, pick: csPick });
+  window.WizCore.chatsSwitcher = Object.freeze({ on: csOn, open: (how, ctx) => csOpen(how, ctx), close: csClose, isOpen: () => csState.open, recent: csRecent, view: csNow, order: csOrder, flip: csFlip, step: csStep, stepper: csStepper, pick: csPick });
   return { chatsStepper: csStepper };
 };
 

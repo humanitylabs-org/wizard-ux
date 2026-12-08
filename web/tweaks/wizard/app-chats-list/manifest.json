@@ -1,0 +1,16 @@
+{
+  "id": "wizard/app-chats-list",
+  "name": "App chats are AI chats",
+  "version": "1.0.0",
+  "author": "wizard",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "chats",
+  "issues": [
+    "humanitylabs-org/wizard-ux#2584"
+  ],
+  "filed_by": "James",
+  "description": "An app's chats button opens the AI chats list itself over the app, showing only that app's chats: the same rows, header, New chat and look as AI chats; a chat opens there and Back returns to the list."
+}

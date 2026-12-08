@@ -449,8 +449,9 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
    * [data-chtgarch] opens the Archived list. */
   const ST_ARCH = '<p class="ch-st-arch" data-part="sent-archived">Archived chats aren’t listed here. <button type="button" class="ch-st-arch-b" data-chtgarch>Open Archived</button></p>';
   let stWorkOnly = false; // (the Working pill, wizard-os issue 1341: sentBody sets it while Working is the view)
+  let stApp = ''; // (an app's chats list, wizard-ux issue 2584: sentBody sets it, Sent shows only that app's chats)
   function stBody(st) {
-    const groups = stGroups(st);
+    const app = typeof stApp !== 'undefined' && stApp, groups = stGroups(st).filter(g => !app || (!!g.thread && window.WosAppChats?.appOf(g.thread) === app));
     // (the Working pill, wizard-os issue 1341: only what is still being worked on)
     if (typeof stWorkOnly !== 'undefined' && stWorkOnly) { const wk = groups.filter(g => g.working); return wk.length ? `<section class="ch-sec ch-act ch-ib ch-sr ch-st open" data-sec="sentWorking"><div class="ch-sec-b">${wk.map(stRow).join('')}</div></section>` : '<div class="ch-empty">Nothing is being worked on right now. What you sent that is done is in Sent.</div>'; }
     const more = '<button type="button" class="ch-more" data-chsentmore>Show older</button>';
@@ -514,8 +515,8 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
     const st = LIVE.sentLog?.state();
     if (!st?.ok) return '<div class="ch-empty">Checking what you sent…</div>';
     if (st.gone) return '<div class="ch-empty">Your Wizard keeps no Sent log yet.</div>';
-    stWorkOnly = topTabs.working(w);
-    try { return stBody(st); } finally { stWorkOnly = false; }
+    stWorkOnly = topTabs.working(w); stApp = ch(w.id).appList || '';
+    try { return stBody(st); } finally { stWorkOnly = false; stApp = ''; }
   }
   function sentGo(w, tab) {
     if (!w) return false;
