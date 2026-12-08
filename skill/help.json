@@ -382,7 +382,7 @@
       "where": "Settings › Try new features › Tell the team about failed updates"
     },
     "wizard/unified-inbox": {
-      "help": "Chats is the inbox: Notifications’ alerts and app inbox feeds are yellow threads in Chats, labelled with their app (several from one app fold into one row), with Open, Done, Snooze and Resolve this; done ones under Archive.",
+      "help": "Chats is the inbox: Notifications’ alerts and app inbox feeds are yellow threads in Chats, labelled with their app (one row per app), with Open, Done, Snooze and Resolve this; done ones under Archive.",
       "where": "Settings › Chats & app screens › Notifications › Notifications in Chats (on for everyone)"
     },
     "miguel/ai-apps": {
@@ -509,6 +509,10 @@
     "wizard/feature-groups": {
       "help": "Sections, jump bar, pick-one rows.",
       "where": "Settings › Try new features › Tidier Try new features"
+    },
+    "wizard/try-features-search": {
+      "help": "Search field on this page.",
+      "where": "Settings › Try new features › Search Try new features"
     },
     "wizard/reply-card-buttons": {
       "help": "Quick replies under a folded reply.",
