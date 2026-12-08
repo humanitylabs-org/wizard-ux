@@ -374,7 +374,7 @@ public final class ConnectActivity extends Activity {
                     look.accent, look.onAccent(), look.surface(), look.border), this::hideGuide);
             root.addView(guide.view(), new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
             root.requestApplyInsets(); // the root's listener pads the guide too
-        }
+        } else guide.view().bringToFront(); // over the welcome, which may have been added after the guide (a scan from it)
         boolean[] net = ReachScreen.net(this);
         guideOn = net[1];
         if (!net[1]) guideMissing = null;

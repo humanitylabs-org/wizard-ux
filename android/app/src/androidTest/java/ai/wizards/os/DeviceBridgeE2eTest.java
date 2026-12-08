@@ -76,7 +76,7 @@ public class DeviceBridgeE2eTest {
 
     /** wizard-ux#2609 (on for everyone): the first run's welcome, Wizard's own scanner, the address form and the Mac page. */
     @Test public void firstRunWelcomeScannerAddressAndMacPage() throws Exception {
-        FirstRunScenario.run();
+        try (Fixture fixture = new Fixture()) { FirstRunScenario.run(fixture.origin()); }
     }
 
     @Test public void genericPackagesAndLegacyCompatibility() throws Exception {
