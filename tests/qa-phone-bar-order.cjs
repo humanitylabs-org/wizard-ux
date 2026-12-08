@@ -11,7 +11,7 @@
 // 4. an app opened from the Apps menu keeps the same order (the app's own icon and name in the Apps slot);
 // 5. a sideways drag of the orb steps through the places in the bar's order;
 // 6. QA_SWITCH=off: the old order Home, AI chats, orb, Messages, Apps, the Apps menu at the right (nothing changes).
-// Usage: QA_PLAYWRIGHT=<module> [QA_W=412] [QA_H=915] [QA_SWITCH=on|off] [QA_SKIN=nebula] [QA_WEB=<web dir>]
+// Usage: QA_PLAYWRIGHT=<module> [QA_W=412] [QA_H=915] [QA_SWITCH=on|off] [QA_EXTRA=<ids>] [QA_SKIN=nebula] [QA_WEB=<web dir>]
 //        [QA_OUT=dir] node tests/qa-phone-bar-order.cjs
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
@@ -21,6 +21,8 @@ const repo = path.resolve(__dirname, '..'), origin = 'https://phone-bar-order-26
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'phone-bar-order-evidence');
 const SKIN = process.env.QA_SKIN || 'nebula', ON = process.env.QA_SWITCH !== 'off', ID = 'wizard/phone-bar-order';
 const W = +(process.env.QA_W || 412), H = +(process.env.QA_H || 915);
+// QA_EXTRA: other switches on as well, comma separated (e.g. wizard/hold-cards-thumb,wizard/phone-bar-bubbles-small)
+const EXTRA = (process.env.QA_EXTRA || '').split(',').filter(Boolean);
 fs.mkdirSync(out, { recursive: true });
 const nap = ms => new Promise(r => setTimeout(r, ms));
 const tag = `${SKIN}-${W}-${ON ? 'on' : 'off'}`;
@@ -42,7 +44,7 @@ const sessions = Array.from({ length: 14 }, (_, i) => ({ id: 'qa-s' + i, title: 
       for (const [k, v] of Object.entries({ 'wos.shell': 'phone', 'wux.shell': 'phone', 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.tour.done': '1', 'wos.welcome.v1': 'done', 'wos.voiceTipSeen': 'true', 'wos.skin': skin, 'wos.channel.v1': 'latest',
         'wux.apps.v1': JSON.stringify(apps.map(([id, name]) => ({ id, name, url: `/${id}/`, source: 'apps.json', kind: 'wizard' }))), 'wos.phone.slot.v1': '',
         'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix }) })) localStorage.setItem(k, v);
-    }, { skin: SKIN, apps: APPS, mix: { [ID]: ON } });
+    }, { skin: SKIN, apps: APPS, mix: { [ID]: ON, ...Object.fromEntries(EXTRA.map(x => [x, true])) } });
     await context.route('**/*', async r => {
       const q = r.request(), u = new URL(q.url()), method = q.method(), p = u.pathname;
       if (u.origin !== origin) { entry.refused.push({ method, url: q.url(), reason: 'external' }); return r.abort(); }
@@ -84,6 +86,8 @@ const sessions = Array.from({ length: 14 }, (_, i) => ({ id: 'qa-s' + i, title: 
     const center = async sel => { const b = await page.locator(sel).first().boundingBox(); assert.ok(b, 'no box for ' + sel); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
     const touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(p => ({ x: Math.round(p.x), y: Math.round(p.y), id: 1 })) });
     const tap = async sel => { const c = await center(sel); await Promise.all([touch('touchStart', [c]), touch('touchEnd', [])]); await nap(1000); };
+    // a tap outside the menu: on the scrim near the screen's top corner, away from any menu
+    const outside = async () => { await Promise.all([touch('touchStart', [{ x: W / 2, y: 80 }]), touch('touchEnd', [])]); await nap(1000); };
     const hold = async (sec, ms = 700) => { const a = await center(tile(sec)); await touch('touchStart', [a]); await nap(ms); return async () => { await touch('touchEnd', []); await nap(900); }; };
     const setCounts = () => page.evaluate(() => { const A = window.WizCore.apps('mobile').APP; const N = window.WizCore.workspaceNav; N.setCount((A.wizard || { id: 'wizard' }).id, 3); N.setCount('messenger', 2); });
     const shot = async name => { await page.evaluate(() => document.fonts.ready); await nap(400); await page.screenshot({ path: path.join(out, `${tag}-${name}.png`) }); };
@@ -134,13 +138,13 @@ const sessions = Array.from({ length: 14 }, (_, i) => ({ id: 'qa-s' + i, title: 
     pointsAt(m, 'apps', '3. Apps menu');
     assert.deepEqual((await bar()).tiles.filter(t => t.on).map(t => t.sec), ['apps'], '3. Apps lit while its menu is open');
     await shot('2-apps-menu');
-    await tap('#apScrim'); assert.equal(await menu('#appsPanel'), null, '3. a tap outside closes it');
+    await outside(); assert.equal(await menu('#appsPanel'), null, '3. a tap outside closes it');
     // held Messages: its app menu, on the right
     let up = await hold('slot'); m = report.steps.slotMenu = await menu('#appsPanel');
     assert.ok(m && m.target === 'slot', '3. a held Messages opens its menu ' + JSON.stringify(m));
     assert.ok(m.r >= W - 12, '3. the Messages menu on the right ' + JSON.stringify(m)); pointsAt(m, 'slot', '3. Messages menu');
     await shot('3-slot-hold'); await up(); await page.keyboard.press('Escape').catch(() => {}); await nap(300);
-    if (await menu('#appsPanel')) { await tap('#apScrim'); }
+    if (await menu('#appsPanel')) { await outside(); }
     // held AI chats: the Chats menu, on the right
     await tap(tile('chats')); up = await hold('chats'); m = report.steps.chatsMenu = await menu('#chatsSwitch');
     assert.ok(m, '3. a held AI chats opens the Chats menu');
@@ -150,10 +154,10 @@ const sessions = Array.from({ length: 14 }, (_, i) => ({ id: 'qa-s' + i, title: 
     // held Apps: its menu
     up = await hold('apps'); m = await menu('#appsPanel'); assert.ok(m && m.target === 'apps', '3. a held Apps opens its menu ' + JSON.stringify(m));
     if (ON) assert.ok(m.l <= 12, '3. held: on the left'); await up();
-    if (await menu('#appsPanel')) await tap('#apScrim');
+    if (await menu('#appsPanel')) await outside();
     // each place in turn: the order never moves and the lit one follows
     for (const sec of ['home', 'slot', 'chats']) {
-      await tap(tile(sec)); if (await menu('#appsPanel')) await tap('#apScrim');
+      await tap(tile(sec)); if (await menu('#appsPanel')) await outside();
       await setCounts(); await nap(300);
       b = report.steps[sec] = await bar(); check(b, sec + ' tapped', sec);
     }
@@ -169,7 +173,7 @@ const sessions = Array.from({ length: 14 }, (_, i) => ({ id: 'qa-s' + i, title: 
     const swipe = async dir => { const o = await center('#orbWrap'), z = o.x - dir * 70;
       await touch('touchStart', [o]); for (let k = 1; k <= 8; k++) { await touch('touchMove', [{ x: o.x + (z - o.x) * k / 8, y: o.y }]); await nap(16); } await touch('touchEnd', []); await nap(1200); };
     const here = () => page.evaluate(() => window.WizCore.phoneSections.current());
-    await tap(tile('home')); if (await menu('#appsPanel')) await tap('#apScrim');
+    await tap(tile('home')); if (await menu('#appsPanel')) await outside();
     const walk = report.steps.swipes = [await here()];
     for (let i = 0; i < 4; i++) { await swipe(1); walk.push(await here()); }
     // (the drag scrubs, so a step may pass a place; it only ever moves rightwards along the bar and ends at its right end)
