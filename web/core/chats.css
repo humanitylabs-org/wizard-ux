@@ -1256,6 +1256,10 @@ html:root .ch-list .ch-ib-mk .ch-chan-dot { width: 10px; height: 10px; }
 html:root .ch-list .ch-ib-mk .ch-spin { display: inline-block; width: 12px; height: 12px; box-sizing: border-box; }
 html:root .ch-list .ch-ib-empty { display: flex; flex-direction: column; gap: 4px; align-items: center; text-align: center; padding: 32px 16px; color: var(--wz-text-muted); }
 html:root .ch-list .ch-ib-empty b { color: var(--wz-text); }
+/* Archive stays archived (wizard-ux issue 2063, on for everyone): the "Back: <agent> wrote" tag on a chat the agent
+ * brought back, as its own small line under the title (visible on the plain slim row, not only its tooltip). */
+html:root .ch-list .ch-ib-sub { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 400 0.75rem / 1.3 var(--wz-font-ui, inherit); color: var(--wz-text-muted); }
+html:root .ch-list .ch-ib-sub .ch-ib-back { font-style: normal; font-weight: 600; color: var(--wz-accent); }
 /* Sent as threads (wizard-ux issue 1880, on for everyone since 27 Nov 2026): Sent's rows are Inbox's own thread rows
  * (above), so only what Sent has of its own is here. Markup: core/chats-sent.js. */
 /* The thread's actions sheet in Sent: "Sent from you", each send's words with when and where it went. */

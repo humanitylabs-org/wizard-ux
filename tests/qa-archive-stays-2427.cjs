@@ -3,20 +3,19 @@
 // The phone's list read carries the device's snooze/restore records in its URL; on a well-used Wizard the proxy refuses
 // it with HTTP 414 (issue 2425). From then on every read fails and Chats shows the list this device stored (its
 // snapshot). Before the fix, a chat archived in such a session came back on the next app start or reload: the stored
-// list still had it un-archived, and with wizard/archive-hold on the hold also ended on that stale row after 60 s.
+// list still had it un-archived, and the archive hold (on for everyone) also ended on that stale row after 60 s.
 // Steps: one good read, then the box's 400 synthetic snooze records push every later read over the URL limit; the owner
 // reloads (relaunches the app), archives a chat (the box takes the write), reloads again after the hold window and
 // opens Chats once more: the chat must stay out of his list each time. Settled chats only; a second chat is archived
 // and restored to show Restore still holds through the same reloads.
 // Synthetic origin only: every owner endpoint is a fixture, nothing leaves this browser.
-// Usage: QA_PLAYWRIGHT=<module> [QA_TREE=<checkout>] [QA_SWITCH=on|off] [QA_ONLY=phone|desktop] [QA_OUT=dir]
+// Usage: QA_PLAYWRIGHT=<module> [QA_TREE=<checkout>] [QA_ONLY=phone|desktop] [QA_OUT=dir]
 //        [QA_HOLD_WAIT=62000] node tests/qa-archive-stays-2427.cjs
 // QA_TREE at origin/main is the baseline: the same steps show the chat coming back there.
 const fs = require('node:fs'), path = require('node:path');
 const { chromium } = require(process.env.QA_PLAYWRIGHT || '../tools/qa-playwright.cjs');
 const TREE = path.resolve(process.env.QA_TREE || path.join(__dirname, '..'));
 const OUT = process.env.QA_OUT || path.join(process.env.TMPDIR || '/tmp', 'archive-stays-2427');
-const SWITCH = (process.env.QA_SWITCH || 'on') === 'on';
 const HOLD_WAIT = Number(process.env.QA_HOLD_WAIT || 62000), URL_LIMIT = 8192;
 const origin = 'https://archive-stays-2427.test', prefix = '/wizard-os-home/';
 fs.mkdirSync(OUT, { recursive: true });
@@ -72,14 +71,12 @@ async function open(browser, desktop) {
     if (u.pathname === '/wizard/v1/setup') return r.fulfill({ json: { first_run: false, seen: true } });
     return r.fulfill({ json: {} });
   });
-  const mix = SWITCH ? { 'wizard/archive-hold': true } : {};
-  await ctx.addInitScript(({ desktop, mix }) => {
+  await ctx.addInitScript(({ desktop }) => {
     if (window !== top) return;
     if (sessionStorage.getItem('qaBoot')) return; sessionStorage.setItem('qaBoot', '1');
-    for (const [k, v] of Object.entries({ 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.tour.done': '1', 'wos.welcome.v1': 'done', 'wos.voiceTipSeen': 'true', 'wos.skin': 'nebula', 'wos.shell': desktop ? 'desktop' : 'phone',
-      'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix }) })) localStorage.setItem(k, v);
+    for (const [k, v] of Object.entries({ 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.tour.done': '1', 'wos.welcome.v1': 'done', 'wos.voiceTipSeen': 'true', 'wos.skin': 'nebula', 'wos.shell': desktop ? 'desktop' : 'phone' })) localStorage.setItem(k, v);
     if (desktop) localStorage.setItem('wos.desktop-view.v1', 'ai-apps');
-  }, { desktop, mix });
+  }, { desktop });
   const page = await ctx.newPage(); page.setDefaultTimeout(15000);
   page.on('pageerror', e => server.errors.push(e.message));
   const boot = async () => {
@@ -116,7 +113,7 @@ const relaunch = async (page, boot) => {
 };
 
 async function scenario(browser, desktop) {
-  const shell = desktop ? 'desktop' : 'phone', label = `${shell}/${SWITCH ? 'on' : 'off'}`, shot = n => page.screenshot({ path: path.join(OUT, `${shell}-${SWITCH ? 'on' : 'off'}-${n}.png`) });
+  const shell = desktop ? 'desktop' : 'phone', label = shell, shot = n => page.screenshot({ path: path.join(OUT, `${shell}-${n}.png`) });
   const { ctx, page, server, boot } = await open(browser, desktop);
   try {
     await boot();
@@ -160,7 +157,7 @@ async function scenario(browser, desktop) {
     const only = process.env.QA_ONLY;
     await Promise.all([only !== 'desktop' && scenario(browser, false), only !== 'phone' && scenario(browser, true)].filter(Boolean));
   } finally { await browser.close(); }
-  fs.writeFileSync(path.join(OUT, `results-${SWITCH ? 'on' : 'off'}.json`), JSON.stringify({ tree: TREE, results }, null, 2));
+  fs.writeFileSync(path.join(OUT, `results.json`), JSON.stringify({ tree: TREE, results }, null, 2));
   console.log(`${results.filter(r => r.ok).length} passed, ${failures.length} failed`);
   process.exitCode = failures.length ? 1 : 0;
 })().catch(e => { console.error(e); process.exitCode = 2; });

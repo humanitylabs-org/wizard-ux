@@ -390,10 +390,6 @@
       "where": "desktop: Settings › Appearance › Shell view › AI apps (Desks is the other choice)",
       "when": "desktop only"
     },
-    "wizard/archive-hold": {
-      "help": "Back on your send or an agent post.",
-      "where": "Settings › Try new features › Archive stays archived"
-    },
     "wizard/app-frame": {
       "help": "Every app's header.",
       "where": "Settings › Try new features › One app frame"
@@ -756,6 +752,7 @@
     "Why would I want private AI?": "Claude and ChatGPT keep what you send on their servers; private AI runs in sealed hardware (Tinfoil) that nobody else, not even us, can see into. Settings › Privacy › Why it matters."
   },
   "retired": {
+    "Archive stays archived": "on for all: Archive holds, a reply never un-archives it.",
     "Repair the agent's Wizard connection": "on for all: `wizard link` always restores a missing or stale gateway token, and `wizard doctor` always checks it.",
     "Bar: short names": "on for all.",
     "Agent does Google setup": "on for all.",
