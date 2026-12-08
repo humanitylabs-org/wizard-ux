@@ -189,18 +189,19 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Chats and Messenger as a matched pair**: Both chat apps share one look.
 - **Chats left, Apps right**: Wide.
 - **Chats on its own home-screen icon**: Chats gets its own phone icon.
+- **Chats right of the orb**: Phone.
 - **Chats sized like TG style**: TG sizes and bubbles.
 - **Check for updates**: Looks for a WizardOS update now.
 - **Clear status marks in Chats**: One clear mark per chat row.
 - **Desktop keys refresh**: ⌥ keys on chat columns.
-- **Dock position and pinned chats**: Dock edge, pinned chats. Where: Settings › Appearance › Dock position.
+- **Dock position and pinned chats**: Dock edge, pins. Where: Settings › Appearance › Dock position.
 - **Full collapsed Apps sidebar**: Wide.
 - **Hide the bottom bar in an open chat**: Chat fills the phone.
 - **Hold cards within thumb reach**: Main rows lowest.
 - **Inbox as catch-up cards**: Cards, summaries open.
 - **Inbox: the 3 things that matter now**: Hourly ping, urgent only between.
 - **Links wait for a tap**: Desktop: links wait on a card.
-- **Machines on Home**: A slim status strip on Home.
+- **Machines on Home**: Status strip on Home.
 - **Message menu on long-press**: Hold a message: Copy, Share, Reply.
 - **Messenger on every new Wizard**: New Wizards get Messenger.
 - **No agent name on chats when you have one agent**: One agent: no name.
@@ -238,7 +239,7 @@ Switches that are ordinary settings or views, not tester switches:
 No longer switches (owners and old chats may still name them):
 - **Bar tab reads AI chats**: on for all.
 - **Archive stays archived**: on for all.
-- **Repair the agent's Wizard connection**: on for all: `wizard link` restores a missing or stale gateway token; `wizard doctor` checks it.
+- **Repair the agent's Wizard connection**: on for all: `wizard link` restores a stale token; `wizard doctor` checks it.
 - **Bar: short names**: on for all.
 - **Agent does Google setup**: on for all.
 - **Filled phone bar**: on for all.
