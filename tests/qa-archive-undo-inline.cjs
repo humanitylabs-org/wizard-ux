@@ -16,7 +16,7 @@
 // Negative control: QA_EXPECT=broken QA_TREE=<a checkout of main before the fix> fails 1, 3, 4, 6 and 7.
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path');
-const { chromium } = require(process.env.QA_PLAYWRIGHT || '../tools/qa-playwright.cjs');
+const { chromium } = require('../tools/qa-playwright.cjs'); // (it honours QA_PLAYWRIGHT)
 const TREE = path.resolve(process.env.QA_TREE || path.join(__dirname, '..'));
 const OUT = process.env.QA_OUT || path.join(process.env.TMPDIR || '/tmp', 'archive-undo-inline');
 const BROKEN = process.env.QA_EXPECT === 'broken';
