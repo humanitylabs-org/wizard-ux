@@ -10,23 +10,132 @@
 //     4. the shell toast swipes away sideways and up, and a held finger keeps it past its timer;
 //     5. a WosNotify banner swipes away (up or sideways), never calls its onClose, and a held finger keeps it;
 //   desktop: a mouse drag dismisses the toast and a WosNotify card; the card's × still closes it.
+//   ai-desktop (wizard-ux issue 2658; QA_ENGINES=chromium,webkit, QA_WEBKIT=<pw_run.sh> for a WebKit without system
+//     libraries): the AI apps view at 1440 x 900, its tidy toast raised by the real tidy (an app unused for 3 days):
+//     its words are unselectable; a 120 px mouse drag across them moves it and it is hidden within 500 ms of release,
+//     with no words selected and no selection menu at any point; a press that does not move keeps it past its 8 s
+//     timer; Undo still reopens the app;
+//   ai-phone (393 px): the phone AI apps toast (.ah-toast, the layout's own CSS and toast part) goes with a real
+//     touch swipe the same way.
 // QA_OUT=<dir> saves screenshots. QA_WEB=<checkout>/web points at another build. QA_EXPECT=broken prints the
 // failures instead of failing (run against main to show the probe catches the missing gesture).
-const { chromium } = require('../tools/qa-playwright.cjs');
+const pw = require('../tools/qa-playwright.cjs'), { chromium } = pw;
 const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
 const fs = require('node:fs'), path = require('node:path'), assert = require('node:assert/strict');
 const web = path.resolve(process.env.QA_WEB || path.join(__dirname, '../web')), origin = 'https://swipe-away-2596.test', prefix = '/wizard-os-home/';
 const out = process.env.QA_OUT || ''; if (out) fs.mkdirSync(out, { recursive: true });
 const BROKEN = process.env.QA_EXPECT === 'broken';
-const CASES = (process.env.QA_CASES || 'phone,desktop').split(',');
+const CASES = (process.env.QA_CASES || 'phone,desktop,ai-desktop,ai-phone').split(',');
+const ENGINES = (process.env.QA_ENGINES || 'chromium').split(',');
 const nap = ms => new Promise(r => setTimeout(r, ms)), now = Date.now(), iso = t => new Date(t).toISOString(), M = 60e3;
 const fails = [];
 const raw = (id, title, at, text) => ({ id, title, runtime: 'direct', status: 'completed', updated_at: iso(at), updatedAt: iso(at), last_active: at / 1000, message_count: 2, messageCount: 2,
   preview: text, latest_message: { role: 'assistant', content: text, timestamp: at / 1000 }, last_assistant_at: iso(at), archived: false });
+// ---- the AI apps view's tidy toast (wizard-ux issue 2658) ----
+async function aiApps(name, engine) {
+  const phone = name === 'ai-phone', tag = `${name}/${engine}`;
+  const check = (c, what, extra) => { const line = `${tag}: ${what}${extra === undefined ? '' : ' ' + JSON.stringify(extra)}`; console.log((c ? 'ok   ' : 'FAIL ') + line); if (!c) { fails.push(line); if (!BROKEN) assert.ok(c, line); } };
+  const browser = await pw[engine].launch({ headless: true, ...(engine === 'webkit' && process.env.QA_WEBKIT ? { executablePath: process.env.QA_WEBKIT } : {}) });
+  try {
+    const ctx = await browser.newContext({ viewport: phone ? { width: 393, height: 852 } : { width: 1440, height: 900 }, isMobile: phone, hasTouch: phone, deviceScaleFactor: 1, serviceWorkers: 'block',
+      ...(phone ? { userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36' } : {}) });
+    await ctx.routeWebSocket('**/*', ws => ws.close());
+    await ctx.addInitScript(({ phone }) => {
+      if (window !== top) return;
+      for (const [k, v] of Object.entries({ 'wos.shell': phone ? 'phone' : 'desktop', 'wux.shell': phone ? 'phone' : 'desktop', 'wos.desktop-view.v1': 'ai-apps', 'wos.skin': 'nebula', 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.welcome.v1': 'done' })) localStorage.setItem(k, v);
+      // The next load finds every open app last used 3 days ago (Tidy: 24 h), none of them beside the chat.
+      if (sessionStorage.getItem('qa.age')) {
+        sessionStorage.removeItem('qa.age');
+        const K = 'wos.skin.layout:ai-apps.used', u = JSON.parse(localStorage.getItem(K) || '{}');
+        for (const k of Object.keys(u)) u[k] = Date.now() - 3 * 864e5;
+        localStorage.setItem(K, JSON.stringify(u)); localStorage.removeItem('wos.skin.layout:ai-apps.beside');
+      }
+    }, { phone });
+    await ctx.route('**/*', async r => {
+      const q = r.request(), u = new URL(q.url()), p = u.pathname; if (u.origin !== origin) return r.abort();
+      if (!['GET', 'HEAD'].includes(q.method())) return r.fulfill({ status: 405, json: { error: 'refused by test' } });
+      if (p.startsWith(prefix)) { const f = path.resolve(web, decodeURIComponent(p.slice(prefix.length)) || 'index.html'); if (f.startsWith(web + path.sep) && fs.existsSync(f) && fs.statSync(f).isFile()) return r.fulfill({ path: f }); return r.fulfill({ status: 404, body: 'none' }); }
+      if (p === '/wizard/v1/ui-preferences') return r.fulfill({ json: { migrations: { 'launcher-seed-v1': true } } });
+      if (p === '/wizard/hermes/api/sessions') return r.fulfill({ json: { data: [], has_more: false } });
+      return r.fulfill({ json: ownerRead(p) });
+    });
+    const pg = await ctx.newPage(); const errors = []; pg.on('pageerror', e => errors.push(e.message));
+    const shot = async n => { if (out) await pg.screenshot({ path: path.join(out, `${name}-${engine}-${n}.png`) }); };
+    const boot = () => pg.waitForFunction(phone => (window.__wux || window.__wos) && window.WosExperience?.state && !window.WosExperience.state.busy && (phone || document.documentElement.dataset.aiApps === 'desktop'), phone, { timeout: 30000 });
+    await pg.goto(origin + prefix + (phone ? 'index.html?phone' : 'desktop.html')); await boot();
+    await pg.addStyleTag({ content: '#wosWelcome{display:none!important}' });
+    const T = phone ? '.ah-toast' : '.aad-toast', W = T + '-w';
+    const st = () => pg.evaluate(T => { const t = document.querySelector(T), s = getSelection(), r = t?.getBoundingClientRect(); return { shown: !!t && !t.hidden && !!t.getClientRects().length, x: r ? Math.round(r.left) : 0, sel: String(s), collapsed: s.isCollapsed || !String(s).trim(), menu: !!window.WosSelMenu?.state?.open }; }, T);
+    const at = () => pg.evaluate(W => { const r = document.querySelector(W).getBoundingClientRect(); return { x: r.left + 6, y: r.top + r.height / 2 }; }, W);
+    let raise;
+    if (phone) {
+      // The phone shell does not wear the AI apps view today (desktop only, core/skin-host.js), so its toast is built
+      // here as layouts/ai-apps/layout.js builds it: the layout's own CSS and toast part, in the real phone page.
+      await pg.evaluate(async () => {
+        const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'layouts/ai-apps/layout.css'; document.head.append(css);
+        await new Promise(r => { css.onload = r; setTimeout(r, 3000); });
+        document.documentElement.dataset.layout = 'ai-apps';
+        const { tidyToastAway, tidyWords } = await import(new URL('layouts/ai-apps/parts.js', location.href).href);
+        const toast = document.createElement('div'); toast.className = 'ah-toast'; toast.setAttribute('role', 'status'); toast.hidden = true;
+        const w = document.createElement('span'); w.className = 'ah-toast-w'; const u = document.createElement('button'); u.className = 'ah-toast-u'; u.type = 'button'; u.textContent = 'Undo';
+        toast.append(w, u); (document.getElementById('device') || document.body).append(toast);
+        const after = (ms, f) => { const id = setTimeout(f, ms); return () => clearTimeout(id); };
+        const t = tidyToastAway ? tidyToastAway(toast, after) : { set: (f, ms) => after(ms, f) };
+        window.__qaRaise = () => { w.textContent = tidyWords(1, '24h'); toast.hidden = false; t.set(() => { toast.hidden = true; }, 8000); };
+      });
+      raise = async () => { await pg.evaluate(() => window.__qaRaise()); await nap(400); };
+    } else {
+      // The real tidy: an app opened, the chat in front, the next load finds it unused for 3 days and closes it.
+      raise = async () => {
+        await pg.evaluate(() => __wux.openApp(WizCore.apps('desktop').APP.troubleshooter)); await nap(1200);
+        await pg.evaluate(() => __wux.openThread('qa-none')); await nap(1500);
+        await pg.evaluate(() => sessionStorage.setItem('qa.age', '1'));
+        await pg.reload(); await boot(); await pg.addStyleTag({ content: '#wosWelcome{display:none!important}' });
+        await pg.waitForSelector(T + ':not([hidden])', { timeout: 20000 }); await nap(400);
+      };
+    }
+    await raise(); await shot('toast');
+    const us = await pg.evaluate(T => [...document.querySelectorAll(`${T}, ${T} *`)].map(n => getComputedStyle(n).userSelect || getComputedStyle(n).webkitUserSelect), T);
+    check(us.length && us.every(v => v === 'none'), 'the toast and its words have user-select: none', us);
+    // 1. a 120 px drag (mouse; a finger on the phone) across its words
+    const a = await at(), s0 = await st(); let mid = null; const during = [];
+    const touch = phone ? await ctx.newCDPSession(pg) : null, finger = (type, pts) => touch.send('Input.dispatchTouchEvent', { type, touchPoints: pts });
+    if (phone) await finger('touchStart', [{ x: a.x, y: a.y }]); else { await pg.mouse.move(a.x, a.y); await pg.mouse.down(); }
+    for (let i = 1; i <= 10; i++) {
+      if (phone) await finger('touchMove', [{ x: a.x + 12 * i, y: a.y }]); else await pg.mouse.move(a.x + 12 * i, a.y);
+      await nap(16); const s = await st(); during.push(s); if (i === 5) { mid = s; await shot('mid-drag'); }
+    }
+    if (phone) await finger('touchEnd', []); else await pg.mouse.up();
+    const t0 = Date.now(); let goneMs = Infinity;
+    while (Date.now() - t0 < 1000) { const s = await st(); during.push(s); if (!s.shown) { goneMs = Date.now() - t0; break; } await nap(20); }
+    check(mid && mid.x > s0.x + 30, 'the toast follows the drag', { from: s0.x, mid: mid?.x });
+    check(goneMs <= 500, 'a 120 px drag puts it away: hidden within 500 ms of release', { ms: goneMs });
+    await nap(600); during.push(await st());
+    check(during.every(s => s.collapsed), 'no words are selected at any point', during.filter(s => !s.collapsed)[0]);
+    check(during.every(s => !s.menu), 'the selection menu never opens', during.filter(s => s.menu)[0]);
+    // 2. a press that does not move keeps it past its 8 s timer, and it still goes after the release
+    await raise(); const h = await at();
+    if (phone) { await finger('touchStart', [{ x: h.x, y: h.y }]); await nap(9000); } else { await pg.mouse.move(h.x, h.y); await pg.mouse.down(); await nap(9000); }
+    check((await st()).shown, 'a press that does not move keeps it past its 8 s timer');
+    if (phone) await finger('touchEnd', []); else await pg.mouse.up();
+    await nap(400); check((await st()).shown, 'it is still there right after the release');
+    await nap(8800); check(!(await st()).shown, 'it goes on its own after the release (the rest of its 8 s)');
+    // 3. Undo still takes a click (desktop: the real Undo reopens the app it closed)
+    if (!phone) {
+      await raise();
+      const b = await pg.evaluate(() => { const r = document.querySelector('.aad-toast-u').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+      await pg.mouse.click(b.x, b.y); await nap(1200);
+      const back = await pg.evaluate(() => Object.values(JSON.parse(localStorage.getItem('wux.desk.wins') || '{}')).some(w => w.appId === 'troubleshooter'));
+      check(!(await st()).shown && back, 'Undo still works on click: the toast goes and the app is open again', { back });
+    }
+    check(!errors.length, 'no page errors', errors);
+    await ctx.close();
+  } finally { await browser.close(); }
+}
 (async () => {
   const browser = await chromium.launch({ headless: true });
   try {
-    for (const name of CASES) {
+    for (const name of CASES.filter(n => !n.startsWith('ai-'))) {
       const phone = name.startsWith('phone');
       const check = (c, what, extra) => { const line = `${name}: ${what}${extra === undefined ? '' : ' ' + JSON.stringify(extra)}`; console.log((c ? 'ok   ' : 'FAIL ') + line); if (!c) { fails.push(line); if (!BROKEN) assert.ok(c, line); } };
       const T = { 'qa-a': raw('qa-a', 'Garden plan', now - 3 * M, 'Tomatoes by the wall.'), 'qa-b': raw('qa-b', 'Pay the plumber', now - 9 * M, 'Paid.'), 'qa-c': raw('qa-c', 'Book the dentist', now - 20 * M, 'Tuesday works.') };
@@ -159,6 +268,7 @@ const raw = (id, title, at, text) => ({ id, title, runtime: 'direct', status: 'c
       check(!errors.length, 'no page errors', errors);
       await ctx.close();
     }
+    for (const name of CASES.filter(n => n.startsWith('ai-'))) for (const engine of name === 'ai-desktop' ? ENGINES : ['chromium']) await aiApps(name, engine);
   } finally { await browser.close(); }
   console.log(fails.length ? `${fails.length} failed` : 'all passed');
   if (fails.length && !BROKEN) process.exit(1);

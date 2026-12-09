@@ -72,7 +72,7 @@ import { viewChrome, openApps, realApps, matches, CHATS, MIC } from '../apps/chr
 import { glyphOf, colourOf } from '../orb/shared.js';
 import { HOLD_MS } from '../orb/keys.js';
 import { ACTS, svgIcon, initial, KINDS, EMPTY, sectionsOpen, gridSlot, STATES, stateOf, stateGroups, gaugeInto, fuelOf,
-  pinsFrom, togglePin, RAIL_WORDS, vtMove, relMoves, appLayers, shownIds, TIDY, TIDY_WORDS, TIDY_DEFAULT, tidyPlan, seedUsed, tidyWords,
+  pinsFrom, togglePin, RAIL_WORDS, vtMove, relMoves, appLayers, shownIds, TIDY, TIDY_WORDS, TIDY_DEFAULT, tidyPlan, seedUsed, tidyWords, tidyToastAway,
   TIDY_SHORT, TIDY_MINI, tidySentence, readyGroups, projectGroups, GROUP_MODES, groupMode, readyFlat, readyStep, GROUP_ORDERS, groupOrder, railRows, railActive, railNext, shortTime, titleInProject, sharedList } from './parts.js';
 import { homeView } from './home.js';
 import { appmenuPart } from './desktop-appmenu.js';
@@ -639,13 +639,13 @@ export default function desktop(api) {
     used = { ...used, [id]: now };
     if (now - usedAt > 60e3) { usedAt = now; api.storage.set('used', used); }
   }
-  let toastOff = null, undoIds = [];
+  const toastT = tidyToastAway(toast, api.after); let undoIds = [];
   function showToast(text, undo) {
     toastW.textContent = text; undoIds = undo || []; toastU.hidden = !undoIds.length; toast.hidden = false;
-    toastOff?.(); toastOff = api.after(8000, () => { toast.hidden = true; toastOff = null; });
+    toastT.set(() => { toast.hidden = true; }, 8000);
   }
   api.listen(toastU, 'click', () => {
-    toast.hidden = true; toastOff?.(); toastOff = null;
+    toast.hidden = true; toastT.clear();
     const ids = undoIds; undoIds = []; const now = Date.now();
     for (const id of ids) { used = { ...used, [id]: now }; api.apps.openDesk(id); }
     api.storage.set('used', used);
@@ -763,7 +763,7 @@ export default function desktop(api) {
     top.append(pTop); // release layout-owned chrome before restoring Classic Desks
     top.append(cTop); sTop.remove(); macHoles?.dispose();
     oneBack.remove(); disposePhoneBar();
-    closeMenu(); closeWs(); offRws?.(); globalThis.WizWorkspaces?.close?.(); closeTidy(); closeAll(); closeFly(); offSearch?.(); offPeek?.(); ro?.disconnect(); stackRo?.disconnect(); animOff?.(); doneLoading(); toastOff?.(); tidyOff?.();
+    closeMenu(); closeWs(); offRws?.(); globalThis.WizWorkspaces?.close?.(); closeTidy(); closeAll(); closeFly(); offSearch?.(); offPeek?.(); ro?.disconnect(); stackRo?.disconnect(); animOff?.(); doneLoading(); toastT.clear(); tidyOff?.();
     scene.remove(); chrome.dispose(); unmountCss(); css.remove(); releaseSettings?.();
     offHost?.();
     for (const k of ['aiApps', 'aiFront', 'aadSide', 'aadTabs', 'aadHome', 'aadNew', 'aadAll', 'aadVoice', 'aadSplit', 'aadChat', 'aadWide', 'aadLoading', 'aadFocus', 'aadOne', 'aadPhoneBar', 'aadAppsPinned']) delete root.dataset[k];

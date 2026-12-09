@@ -38,7 +38,7 @@ import { glyphOf, colourOf } from '../orb/shared.js';
 
 // one icon set and one row-menu order with the desktop sidebar (parts.js); the desktop has its own screen (desktop.js)
 import { ICON, ACTS, SVG, initial, SECTIONS, KINDS, EMPTY, sectionsOpen, gridSlot, gaugeInto, fuelOf,
-  pinsFrom, togglePin, appLayers, orderOpen, homeDrop, tidyPlan, seedUsed, tidyWords, TIDY, TIDY_DEFAULT, tidyLine, tidySentence,
+  pinsFrom, togglePin, appLayers, orderOpen, homeDrop, tidyPlan, seedUsed, tidyWords, tidyToastAway, TIDY, TIDY_DEFAULT, tidyLine, tidySentence,
   READY_SORTS, sortOf, PRIORITY_TIP, readySort } from './parts.js';
 import { homeView } from './home.js';
 
@@ -176,13 +176,13 @@ export default function setup(api) {
   const toast = el('div', 'ah-toast', { role: 'status' }); toast.hidden = true;
   const toastW = el('span', 'ah-toast-w'), toastU = el('button', 'ah-toast-u', { type: 'button', text: 'Undo' });
   toast.append(toastW, toastU); api.mount(toast);
-  let toastOff = null, undoIds = [];
+  const toastT = tidyToastAway(toast, api.after); let undoIds = [];
   function showToast(text, undo) {
     toastW.textContent = text; undoIds = undo || []; toastU.hidden = !undoIds.length; toast.hidden = false;
-    toastOff?.(); toastOff = api.after(8000, () => { toast.hidden = true; toastOff = null; });
+    toastT.set(() => { toast.hidden = true; }, 8000);
   }
   api.listen(toastU, 'click', () => {
-    toast.hidden = true; toastOff?.(); toastOff = null;
+    toast.hidden = true; toastT.clear();
     const ids = undoIds; undoIds = []; const now = Date.now();
     for (const id of ids) { used = { ...used, [id]: now }; api.apps.openDesk(id); }
     api.storage.set('used', used);
@@ -636,7 +636,7 @@ export default function setup(api) {
 
   return () => {
     closeMenu(); closeSheet(); closeDrawer();
-    top.remove(); layer.remove(); toast.remove(); closeTidySheet(); chrome.dispose(); tidyOff?.(); toastOff?.();
+    top.remove(); layer.remove(); toast.remove(); closeTidySheet(); chrome.dispose(); tidyOff?.(); toastT.clear();
     for (const k of ['aiApps', 'aiFront', 'aaDrawer', 'aiNew']) delete root.dataset[k];
     home.el.remove(); root.style.removeProperty('--ah-bottom');
   };
