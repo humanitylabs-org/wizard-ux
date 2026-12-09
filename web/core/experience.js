@@ -160,7 +160,7 @@
    * needed (James said no, 9 Dec 2026:
    * https://github.com/humanitylabs-org/wizard-ux/issues/2641#issuecomment-7546961693);
    * wizard-os issue 1103: wizard/chats-home-icon, Chats as its own Android home-screen icon, dropped
-   * (James said no, 9 Dec 2026; wizard-os#1491).;
+   * (James said no, 9 Dec 2026; wizard-os#1491);
    * wizard-ux issue 2380: wizard/inbox-cards, the alternate card Inbox, dropped as not needed (James said no,
    * session with Miguel, 9 Dec 2026: https://github.com/humanitylabs-org/wizard-ux/issues/2380#issuecomment-7546961031,
    * cleanup humanitylabs-org/wizard-ux#2669). */

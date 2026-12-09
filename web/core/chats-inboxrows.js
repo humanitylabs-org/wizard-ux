@@ -110,7 +110,7 @@ window.WizCore.tagIcons = (() => {
   return Object.freeze({ icon, name, tint, danger, TINTS, emoji: Object.freeze(Object.keys(TI_EMOJI)) });
 })();
 window.WizCore.chatsParts = window.WizCore.chatsParts || {};
-window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agentName, agentRec, ago, attOf, chanAt, chanFace, chanStore, chatVars, ch, clip, closeRowSheet, draftTag, elOf, esc, inChannel, isWorking, LIVE, noteAt, noteIcon, notePlain, noteRowAct, noteSrcName, PIN, renderChatList, rowAgent, sentTabsOn, spacesOf, threadAct, toast, W, winAgent }) {
+window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agentName, agentRec, ago, attOf, chanAt, chanFace, chanStore, chatVars, ch, clip, closeRowSheet, draftTag, elOf, esc, inChannel, isWorking, LIVE, noteAt, noteIcon, notePlain, noteSrcName, PIN, renderChatList, rowAgent, sentTabsOn, spacesOf, toast, W, winAgent }) {
   // Sent's thread rows (wizard-ux issues 1880, 1883) are the same rows (archive by swipe or hold, issue 2225).
   const ibModel = () => window.WizChatsListModel;
   const ibQuiet = s => !!LIVE.quietReply?.(s);
@@ -566,7 +566,6 @@ window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agen
     // Attention triage (issue 2195): "N more waiting" opens / closes the rest of the ranked list, the feed row the feed.
     const am = e.target.closest('[data-chattmore], [data-chattfeed]');
     if (am) { const c = ch(w.id), k = am.hasAttribute('data-chattmore') ? 'attMore' : 'attFeed'; c[k] = !c[k]; renderChatList(w, elOf(w.id)); return true; }
-    const no = e.target.closest('[data-ibcnote]'); if (no) { window.WosSkinHost?.inboxAct?.('open', no.dataset.ibcnote); return true; }
     // A waiting task's hold / swipe sheet (core/chats.js openRecSheet) archives its record.
     const rs2 = e.target.closest('[data-rsrec]');
     if (rs2 && chatVars.rowSheet?.rec) { const id = chatVars.rowSheet.rec; if (typeof closeRowSheet === 'function') closeRowSheet(); ibRecArchive(id); return true; }
