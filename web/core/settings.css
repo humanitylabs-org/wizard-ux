@@ -155,12 +155,12 @@ html:root [data-settings-version="mac"] .st-val { white-space: normal; text-alig
 /* Tweaks, separate from skin: one flat list, a switch per tweak, each with a small "by <author>" line. */
 .tw-group { margin-top: 20px; }
 .tw-row .tw-by, .tw-choice .tw-by { font-weight: 600; }
-/* Pick-one rows (wizard-ux issue 2269, wizard/switch-choices): the choices hang under their group's name. */
+/* Pick-one rows (wizard-ux issue 2269): the choices hang under their group's name. */
 .tw-choice [role="radiogroup"] { margin-left: 12px; padding-left: 4px; border-left: 2px solid var(--wz-border); }
-/* Try new features in groups (wizard-ux issue 2073, wizard/feature-groups): one small heading per area or app. */
+/* Try new features in groups (wizard-ux issue 2073): one small heading per area or app. */
 .tw-area + .tw-area { margin-top: 18px; }
 .tw-area h5 { margin: 0 4px 6px; font-size: var(--wz-text-sm); font-weight: 650; letter-spacing: .02em; color: var(--wz-text-muted); }
-/* Sections you can see and jump to (wizard-ux issue 2288, wizard/try-features-index): a pinned chip row, pinned headings under it. */
+/* Sections you can see and jump to (wizard-ux issue 2288): a pinned chip row, pinned headings under it. */
 .tw-jump { position: sticky; top: 0; z-index: 2; height: 48px; margin: 0 0 8px; background: linear-gradient(var(--wz-overlay), var(--wz-overlay)), var(--wz-base); }
 /* The scroller's own top padding: covered, so rows never show above the pinned chips. The chips fade out at the right
  * edge, so a row that runs on shows it scrolls sideways. */

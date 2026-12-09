@@ -7,21 +7,23 @@ const {chromium}=require('../tools/qa-playwright.cjs');
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const root=path.resolve(process.env.QA_WEB||path.join(__dirname,'../web')),origin='https://feature-groups.test',prefix='/wizard-os-home/';
 const out=process.env.QA_OUT||'';if(out)fs.mkdirSync(out,{recursive:true});
-const ON=false,ID='wizard/feature-groups',LOOK='wizard/skins-look-only';
+const LOOK='wizard/skins-look-only';
 const only=(process.env.QA_CASES||'phone,desktop').split(',');
 const ORDER=['Chats','Phone','Desktop','Settings'];
 const type=f=>f.endsWith('.js')||f.endsWith('.mjs')?'text/javascript':f.endsWith('.css')?'text/css':f.endsWith('.html')?'text/html':f.endsWith('.json')?'application/json':f.endsWith('.png')?'image/png':f.endsWith('.svg')?'image/svg+xml':'application/octet-stream';
 const catalog=JSON.parse(fs.readFileSync(path.join(root,'tweaks/catalog.json'),'utf8'));
-const areaOf=id=>{try{return JSON.parse(fs.readFileSync(path.join(root,'tweaks',id,'manifest.json'),'utf8')).area||'';}catch(e){return '';}};
+const coreFeatures=(()=>{try{return JSON.parse(fs.readFileSync(path.join(root,'core/core-features.json'),'utf8'));}catch(e){return {};}})();
+const manifestOf=id=>Object.hasOwn(coreFeatures,id)?coreFeatures[id]:JSON.parse(fs.readFileSync(path.join(root,'tweaks',id,'manifest.json'),'utf8'));
+const areaOf=id=>{try{return manifestOf(id).area||'';}catch(e){return '';}};
 const AREA={chats:'Chats',phone:'Phone',desktop:'Desktop',settings:'Settings','behind-the-scenes':'Behind the scenes'};
 (async()=>{
  const browser=await chromium.launch({headless:true});const report=[];
  try{
   for(const v of [{shell:'phone',w:412,h:892},{shell:'desktop',w:1366,h:860}].filter(v=>only.includes(v.shell))){
-   const phone=v.shell==='phone',label=`${v.shell}${ON?'':' (switch off)'}`;
+   const phone=v.shell==='phone',label=v.shell;
    const ctx=await browser.newContext({viewport:{width:v.w,height:v.h},isMobile:phone,hasTouch:phone,deviceScaleFactor:phone?2:1,serviceWorkers:'block'});
    await ctx.routeWebSocket('**/*',ws=>ws.close());
-   const mix={[LOOK]:true,...(ON?{[ID]:true}:{})};
+   const mix={[LOOK]:true};
    await ctx.addInitScript(({shell,mix})=>{if(window!==window.top)return;if(sessionStorage.getItem('qa.boot'))return;sessionStorage.setItem('qa.boot','1');const ls={'wos.shell':shell,'wos.channel.v1':'latest','wos.coached':'true','wos.tour.v1':'true','wos.welcome.v1':'done','wos.desktop-view.v1':'classic','wos.skin':'nebula','wos.skin-tweaks.v1':JSON.stringify({version:1,preset:'none',off:{},mix})};for(const[k,val]of Object.entries(ls))localStorage.setItem(k,val);},{shell:v.shell,mix});
    // The App Manager's one switch catalog: two apps with switches (Calendar, Messenger), one switch already on.
    const appSw=[{kind:'app',id:'wizard-calendar:drag-events',name:'Drag events',description:'Move an event by dragging it',app_name:'Calendar',on:false},
@@ -52,7 +54,6 @@ const AREA={chats:'Chats',phone:'Phone',desktop:'Desktop',settings:'Settings','b
    await pg.waitForFunction(()=>window.WosSettings&&(window.__wos||window.__wux)&&window.WosExperience);
    await pg.addStyleTag({content:'#wosWelcome{display:none!important}'});
    await pg.evaluate(()=>{if(window.WosWelcome?.active)window.WosWelcome.close?.();});
-   await pg.waitForFunction(([id,on])=>(document.documentElement.dataset.tweaks||'').split(' ').includes(id)===on,[ID,ON],{timeout:15000});
    await pg.waitForFunction(()=>(window.WosExperience.state.tweaks||[]).length>0,null,{timeout:15000});
    await pg.waitForFunction(()=>{const o=window.__wos?.openSettings||window.__wux?.openSettings;o();return !!document.querySelector('.st-inner .st-index nav');},null,{timeout:15000});
    await pg.locator('.st-index [data-st-page="try-features"]:visible').first().click();
@@ -63,7 +64,7 @@ const AREA={chats:'Chats',phone:'Phone',desktop:'Desktop',settings:'Settings','b
     return {groups,flat};});
    const by=await pg.evaluate(()=>{const box=[...document.querySelectorAll('[data-try-features]')].find(n=>n.getClientRects().length);return [...box.querySelectorAll('[data-tweak-toggle]')].map(b=>[b.dataset.tweakToggle,b.querySelector('.tw-by')?.textContent.trim()||'']);});
    if(out){await pg.evaluate(()=>{const b=[...document.querySelectorAll('[data-try-features]')].find(n=>n.getClientRects().length);b?.scrollIntoView({block:'start'});});await pg.waitForTimeout(200);await pg.screenshot({path:path.join(out,`try-by-${v.shell}.png`)});}
-   const want=([id])=>{const m=JSON.parse(fs.readFileSync(path.join(root,'tweaks',id,'manifest.json'),'utf8'));return m.filed_by?`by ${m.filed_by}`:id.startsWith('miguel/')?'by Miguel':'by James';};
+   const want=([id])=>{const m=manifestOf(id);return m.filed_by?`by ${m.filed_by}`:id.startsWith('miguel/')?'by Miguel':'by James';};
    assert.ok(by.length>20,`${label}: Try new features lists the switches`);
    for(const row of by)assert.equal(row[1],want(row),`${label}: ${row[0]} names who filed it`);
    assert.ok(by.some(r=>r[0].startsWith('wizard/')&&r[1]!=='by James'),`${label}: not every wizard/ switch says by James`);

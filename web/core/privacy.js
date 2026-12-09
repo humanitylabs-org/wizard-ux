@@ -253,7 +253,7 @@
   }
   try {
     window.WosSettings?.register?.({ id: 'private-mode', page: 'privacy', aliases: ['private-mode', 'privacy-check', 'private-ai'], html: pageHtml, act: () => false });
-    // Share feature counts with the team, below Private AI (wizard-ux issue 2053, switch wizard/feature-counts-privacy;
+    // Share feature counts with the team, below Private AI (wizard-ux issue 2053, on for everyone since 9 Dec 2026;
     // row, state and prompt are core/settings.js countsPrivacy).
     const fc = window.WosSettings?.countsPrivacy;
     if (fc) window.WosSettings?.register?.({ id: 'feature-counts', page: 'privacy', aliases: ['feature-counts', 'share-feature-counts'], html: fc.html, act: fc.act });
