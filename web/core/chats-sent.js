@@ -207,9 +207,6 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
   // AI and Humans in the phone bar (wizard-ux issue 2163, switch wizard/phone-chat-bar, off): on the phone the list has
   // no title bar (app-sections.js), so its header is this one row too, made to fit one line (topTabs.fit).
   topTabs.phone = () => window.WizCore.rowFit.on();
-  // Chat tabs at the bottom (wizard-ux issue 2270, switch wizard/phone-bottom-tabs, the phone only) draws it too: its row
-  // at the bottom is laid out like Human chats' (Messenger turns its own one row on with the same switch). Not on the
-  // phone any more: the AI chats pill bar (wizard-ux issue 2235, on for everyone) keeps its own tabs and the menu at the top.
   topTabs.ai = () => { try { const t = (document.documentElement.dataset.tweaks || '').split(' '); return t.includes(AI_CHATS) || t.includes(TWIN_CHATS) || topTabs.phone(); } catch (_) { return false; } };
   /* Twin chats (wizard-ux issue 2160; Miguel: "get rid of the X ... there should not be a thing that says messenger and
    * then under that human chats ... It should look like twins"). On, AI chats and Messenger's list read as twins: each
