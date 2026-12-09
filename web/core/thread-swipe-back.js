@@ -25,9 +25,8 @@ import { engages, commits, COMMIT_PX } from './swipe-intent.js';
   function setup(api) {
     let sw = null;
     const thread = () => { const r = api.part('thread'); return r && r.querySelector('[data-part="thread"]'); };
-    // (an alert card has its own swipe right: Done; wizard-ux issue 2214, always on;
-    // a catch-up card its own right and left: Archive, Keep unread; issue 2380, only with wizard/inbox-cards on)
-    const skip = t => !t || !t.closest || t.closest('pre, table, [data-part="composer"], .ms-track, input, textarea, [contenteditable="true"], .ch-acard, .ch-ibc');
+    // (an alert card has its own swipe right: Done; wizard-ux issue 2214, always on)
+    const skip = t => !t || !t.closest || t.closest('pre, table, [data-part="composer"], .ms-track, input, textarea, [contenteditable="true"], .ch-acard');
     const calm = () => { try { return !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } };
     // The Android app's document-scrolled thread (core/chats.css `wos-doc-thread`) pins its top bar, message box and
     // pills to the screen with position: fixed, inside the thread. A transform on the thread makes it their box, so mid-swipe

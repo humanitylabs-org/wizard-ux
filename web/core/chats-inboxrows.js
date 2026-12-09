@@ -110,7 +110,7 @@ window.WizCore.tagIcons = (() => {
   return Object.freeze({ icon, name, tint, danger, TINTS, emoji: Object.freeze(Object.keys(TI_EMOJI)) });
 })();
 window.WizCore.chatsParts = window.WizCore.chatsParts || {};
-window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agentName, agentRec, ago, attOf, chanAt, chanFace, chanStore, chatVars, ch, clip, closeRowSheet, draftTag, elOf, esc, inChannel, isWorking, LIVE, noteAt, noteIcon, notePlain, noteRowAct, noteSrcName, PIN, renderChatList, rowAgent, sentTabsOn, spacesOf, threadAct, toast, W, winAgent }) {
+window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agentName, agentRec, ago, attOf, chanAt, chanFace, chanStore, chatVars, ch, clip, closeRowSheet, draftTag, elOf, esc, inChannel, isWorking, LIVE, noteAt, noteIcon, notePlain, noteSrcName, PIN, renderChatList, rowAgent, sentTabsOn, spacesOf, toast, W, winAgent }) {
   // Sent's thread rows (wizard-ux issues 1880, 1883) are the same rows (archive by swipe or hold, issue 2225).
   const ibModel = () => window.WizChatsListModel;
   const ibQuiet = s => !!LIVE.quietReply?.(s);
@@ -360,112 +360,12 @@ window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agen
   // The preview line's words as plain attribute text (it comes in as escaped HTML: drop the tags, keep the escapes).
   // (a walk, not a regex: no < or > ever reaches the attribute, so it can never carry markup)
   const ibPlain = h => { let o = '', tag = false; for (const c of String(h || '')) { if (c === '<') tag = true; else if (c === '>') tag = false; else if (!tag) o += c === '"' ? '&quot;' : c; } return o.replace(/\s+/g, ' ').trim(); };
-  /* Catch-up cards (wizard-ux issue 2380, switch wizard/inbox-cards, off by default; James approved the design to try,
-   * supplied by Robert): the Inbox tab (under its title bar, both shells) draws the same items, in the same order and
-   * count, as quiet rounded cards under a greeting: the tag's tinted icon and its coloured name, the time and the mark,
-   * the title, the summary already open (what the row says: the ask while it waits on him, the failure's reason, else
-   * the agent's latest words) and an Open button. Show less folds them into one stacked deck (the newest card on top,
-   * the others' edges under it); a tap on the deck opens them again. Each card swipes on a touch screen: right is the
-   * item's own Archive (a chat's Archive, an alert's Done, a waiting task's Archive), left its Mark unread ("Keep
-   * unread"), only for that card. Folding and the switch only repaint: nothing is written. Answer buttons stay in the
-   * chat (the list holds a chat's latest line, not its buttons). Off: ibCard is never set, every row is as before.
-   * The look: the switch's tweak.css. */
-  const IBC_ID = 'wizard/inbox-cards';
-  const ibcOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(IBC_ID); } catch (_) { return false; } };
-  try { let was = ibcOn(); window.addEventListener?.('wos:experience', () => { const on = ibcOn(); if (on !== was) { was = on; ibRepaintAll(); } }); } catch (_) {}
-  // While the Inbox body draws its cards: true (cards), 'deck' (the folded deck's top card, no buttons inside), else false.
-  let ibCard = false;
-  const IBC_SVG = {
-    open: '<path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719"/>',
-    archive: '<rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/>',
-    mail: '<path d="m22 7-8.991 5.727a2 2 0 0 1-2.009 0L2 7"/><rect x="2" y="4" width="20" height="16" rx="2"/>',
-    chev: '<path d="m18 15-6-6-6 6"/>',
-  };
-  const ibcIc = k => `<svg class="ch-ibc-ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${IBC_SVG[k]}</svg>`;
-  // A card's Open button: `attrs` the open path the row's own tap takes (a chat, a waiting task's thread, an alert).
-  const ibcOpen = (attrs, title) => `<button type="button" class="ch-ibc-act" ${attrs} aria-label="Open ${esc(clip(String(title || ''), 80))}">${ibcIc('open')}<span>Open</span></button>`;
-  function ibcRow({ key, wrap, cls, open, tip, av, from, pin, meta, title, line, cur, lead, ti, act, card, desc, sub = '' }) {
-    const body = `${av}<span class="ch-ib-bd"><span class="ch-ib-l1"><span class="ch-ib-from">${pin ? IB_PIN_MARK : ''}${from}</span>${meta}</span>`
-      + `<span class="ch-ib-l2">${lead ? `<span class="ch-ib-lead">${lead}</span>` : ''}<b class="ch-ib-t">${title}</b></span>${sub || line ? `<span class="ch-ibc-sum">${sub}${sub && line ? ' · ' : ''}${line}</span>` : ''}</span>`;
-    const cardCls = `ch-ib-wrap ch-ibc${wrap}${ti}${from === '' ? ' ch-ib-solo' : ''}`;
-    // The folded deck's top card: words only (the deck is one button).
-    if (ibCard === 'deck') return `<span class="${cardCls} ch-ibc-top"><span class="ch-ib-row${cls}">${body}</span></span>`;
-    return `<div class="ch-ibc-slot" data-morph-key="${key}"><div class="ch-ibc-under" aria-hidden="true"><span class="ch-ibc-u ch-ibc-u-arch">${ibcIc('archive')}<span>Archive</span></span><span class="ch-ibc-u ch-ibc-u-keep">${ibcIc('mail')}<span>Keep unread</span></span></div>`
-      + `<div class="ch-row-wrap ${cardCls}${cur ? ' cur' : ''}" ${card}><button type="button" data-part="thread-row" class="ch-row ch-ib-row${cls}" ${open}${cur ? ' aria-current="page"' : ''} title="${desc ? `${desc} · ` : ''}${tip} · swipe right to archive, left to keep unread">${body}</button>`
-      + `${act ? `<div class="ch-ibc-acts">${act}</div>` : ''}</div></div>`;
-  }
-  // "Good morning, Robert": the time of day and the owner's first name, as the new chat's greeting (chats-status.js).
-  function ibcHi() {
-    let hr = new Date().getHours(), who = '';
-    try { hr = (window.WizConfig?.dayParts?.() || { h: hr }).h; } catch (_) {}
-    try { who = String(window.WizConfig?.owner?.() || '').trim().split(/\s+/)[0]; } catch (_) {}
-    return (hr < 5 ? 'Up late' : hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening') + (who ? `, ${who}` : '');
-  }
-  // The Inbox section's body: the greeting, then the cards (Show less) or the folded deck (a tap opens them again).
-  function ibcBody(c, list, row, pageCards) {
-    if (!list.length) return `<div class="ch-ibc-head"><b class="ch-ibc-hi">${esc(ibcHi())}</b></div>`;
-    if (c.ibcFold) {
-      let top = ''; ibCard = 'deck'; try { top = row(list[0]); } finally { ibCard = false; }
-      const n = list.length;
-      return `<div class="ch-ibc-list is-folded" data-ibc-list="folded"><div class="ch-ibc-head is-folded"><b class="ch-ibc-hi">${esc(ibcHi())}</b></div>`
-        + `<button type="button" class="ch-ibc-deck${n > 2 ? ' is-deep' : n > 1 ? ' is-two' : ''}" data-ibcfold="open" aria-expanded="false" aria-label="Show all ${n} card${n === 1 ? '' : 's'}">${top}${n > 1 ? '<span class="ch-ibc-edge" aria-hidden="true"></span>' : ''}${n > 2 ? '<span class="ch-ibc-edge two" aria-hidden="true"></span>' : ''}<span class="ch-ibc-more">Show all ${n}${ibcIc('chev')}</span></button></div>`;
-    }
-    let cards = ''; ibCard = true; try { cards = pageCards(); } finally { ibCard = false; }
-    return `<div class="ch-ibc-list" data-ibc-list="open"><div class="ch-ibc-head"><b class="ch-ibc-hi">${esc(ibcHi())}</b><button type="button" class="ch-ibc-fold" data-ibcfold="less" aria-expanded="true">Show less${ibcIc('chev')}</button></div>${cards}</div>`;
-  }
-  // A card swiped on a touch screen: it follows the finger over Archive (right) or Keep unread (left); let go past a
-  // third of its width and that item's own action runs. Bound once per Chats window (its container is stable).
-  function ibcSwipe(el, w) {
-    if (!el || el._ibcSwipe) return; el._ibcSwipe = true;
-    let g = null;
-    const reset = n => { n.style.removeProperty('--ibc-dx'); n.classList.remove('is-swiping', 'is-right', 'is-left', 'is-past'); n.parentElement?.classList.remove('is-right', 'is-left', 'is-past'); };
-    el.addEventListener('pointerdown', e => {
-      g = null;
-      if (e.pointerType !== 'touch' || !ibcOn()) return;
-      const n = e.target.closest?.('.ch-ibc[data-ibc]'); if (!n || e.target.closest('.ch-ibc-acts, a, textarea, input')) return;
-      g = { n, x: e.clientX, y: e.clientY, dx: 0, live: false, id: e.pointerId };
-    }, true);
-    el.addEventListener('pointermove', e => {
-      if (!g || e.pointerId !== g.id) return;
-      const dx = e.clientX - g.x, dy = e.clientY - g.y;
-      if (!g.live) {
-        if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { g = null; return; }
-        if (Math.abs(dx) < 12 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
-        g.live = true; g.n.classList.add('is-swiping');
-        // The card's swipe owns this finger: the row's long-press and its own sideways tug stop here.
-        const lp = chatVars.lp; if (lp) { clearTimeout(lp.t); try { lp.row.style.transform = ''; } catch (_) {} chatVars.lp = null; }
-      }
-      e.stopPropagation();
-      g.dx = dx; const past = Math.abs(dx) > g.n.offsetWidth / 3, slot = g.n.parentElement;
-      g.n.style.setProperty('--ibc-dx', dx + 'px');
-      for (const x of [g.n, slot]) { if (!x) continue; x.classList.toggle('is-right', dx > 0); x.classList.toggle('is-left', dx < 0); x.classList.toggle('is-past', past); }
-    }, true);
-    const end = e => {
-      if (!g || e.pointerId !== g.id) return; const s = g; g = null; if (!s.live) return;
-      e.stopPropagation(); el._ibcSwiped = Date.now();
-      if (e.type === 'pointerup' && Math.abs(s.dx) > s.n.offsetWidth / 3) { reset(s.n); ibcAct(w, s.n, s.dx > 0 ? 'archive' : 'unread'); return; }
-      reset(s.n);
-    };
-    el.addEventListener('pointerup', end, true); el.addEventListener('pointercancel', end, true);
-    // a swipe is not a tap: the click that ends it never opens the card
-    el.addEventListener('click', e => { if (Date.now() - (el._ibcSwiped || 0) < 500 && e.target.closest?.('.ch-ibc')) { e.stopPropagation(); e.preventDefault(); } }, true);
-  }
-  // The swiped card's own action, through the paths its row's sheet already takes. `w`: the Chats window it is in.
-  function ibcAct(w, n, a) {
-    const kind = n.dataset.ibc, id = n.dataset.ibcId;
-    if (!id) return;
-    if (kind === 'thread') { void threadAct(w.id, id, a === 'archive' ? 'done' : 'unread', { source: 'swipe' }); return; }
-    if (kind === 'note') { const ids = String(n.dataset.ibcIds || id).split(' ').filter(Boolean); void noteRowAct(id, a === 'archive' ? 'done' : 'unread', ids); return; }
-    if (kind === 'rec') { if (a === 'archive') ibRecArchive(id); else toast('●', 'Kept in Inbox', 1600); }
-  }
   // `lead`: what the title starts with on its line (a saved, unsent draft's "✎ Draft", issues 1445, 1604).
-  // `sub`: a short visible line under the title (the "Back: <agent> wrote" tag, issue 2063); shown on both the
-  // plain slim row and the card layout, unlike `line` which plain rows only use as the tooltip/aria-description.
+  // `sub`: a short visible line under the title (the "Back: <agent> wrote" tag, issue 2063); shown on the
+  // plain slim row, unlike `line` which is only used as the tooltip/aria-description.
   // `ti`: the tag's colour classes (tinted tag icons, issue 2324; '' for an untagged row).
-  // `act` / `card`: the card's own buttons and its swipe target (catch-up cards, below; only drawn while ibCard is set).
-  function ibRow({ key, wrap = '', cls = '', open, tip, av, from, pin = 0, time, title, mark, line, cur = false, lead = '', ti = '', act = '', card = '', sub = '' }) {
+  function ibRow({ key, wrap = '', cls = '', open, tip, av, from, pin = 0, time, title, mark, line, cur = false, lead = '', ti = '', sub = '' }) {
     const solo = from === '', desc = ibPlain(line), meta = `<span class="ch-ib-meta"><time>${time}</time>${mark}</span>`;
-    if (ibCard) return ibcRow({ key, wrap, cls, open, tip, av, from, pin, meta, title, line, cur, lead, ti, act, card, desc, sub });
     return `<div class="ch-row-wrap ch-ib-wrap ch-ib-slim${wrap}${ti}${solo ? ' ch-ib-solo' : ''}${ibTgOn() ? ' ch-ib-tg' : ''}${cur ? ' cur' : ''}" data-morph-key="${key}"><button type="button" data-part="thread-row" class="ch-row ch-ib-row${cls}" ${open}${cur ? ' aria-current="page"' : ''} title="${desc ? `${desc} · ` : ''}${tip}"${desc ? ` aria-description="${desc}"` : ''}>${av}`
       + `<span class="ch-ib-bd">${solo ? '' : `<span class="ch-ib-l1"><span class="ch-ib-from">${pin ? IB_PIN_MARK : ''}${from}</span>${meta}</span>`}`
       + `<span class="ch-ib-l2">${solo && pin ? IB_PIN_MARK : ''}${lead ? `<span class="ch-ib-lead">${lead}</span>` : ''}<b class="ch-ib-t">${title}</b>${solo ? meta : ''}</span>${sub ? `<span class="ch-ib-sub">${sub}</span>` : ''}</span></button></div>`;
@@ -496,16 +396,14 @@ window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agen
       // archive by writing in it says so until he opens it. `sub`: a visible line (not only the tooltip), so it
       // still shows on the plain slim row (wizard-ux issue 2225 made slim rows the only row, on for everyone).
       sub: LIVE.archiveBack?.(s) ? `<em class="ch-ib-back" data-archive-back>Back: ${esc(f.from || agentName(rowAgent(s) === (AGS()?.defaultId?.() || 'hermes') ? '' : rowAgent(s)) || 'Wizard')} wrote</em>` : '',
-      line: esc(clip((att?.why) || ibLine(s), ibCard ? 280 : 160)),
-      cur: !!chatVars.rowCur && chatVars.rowCur === s.id, ti: f.ti || '',
-      act: ibCard ? ibcOpen(`data-chrunopen="${esc(s.id)}"`, s.title || 'New chat') : '', card: ibCard ? `data-ibc="thread" data-ibc-id="${esc(s.id)}"` : '' });
+      line: esc(clip((att?.why) || ibLine(s), 160)),
+      cur: !!chatVars.rowCur && chatVars.rowCur === s.id, ti: f.ti || '' });
   }
   // `sent`: the row as Sent draws it (wizard-ux issue 2200: a vote moved its thread there), not marked as waiting.
   function ibRecRow(r, sent = false) {
     return ibRow({ key: sent ? `sent:${esc(r.thread)}` : `ibrec:${esc(r.id)}`, wrap: sent ? ' ch-st-wrap' : '', cls: sent ? ' ch-st-row' : ' needs', open: `data-chrunopen="${esc(r.thread)}"${!sent ? ` data-chibrecrow="${esc(r.id)}" aria-haspopup="dialog" aria-keyshortcuts="Shift+F10"` : ''}`, tip: !sent ? 'Open thread · hold or open the context menu to archive' : 'Open thread', av: ibSubjectAv({ id: r.thread, title: r.title, preview: r.ask }),
       from: esc(ibAgentFrom(r.agent)), time: esc(r.updatedAt ? ago(new Date(r.updatedAt).toISOString()) : ''),
-      title: esc(r.title || 'Background task'), mark: sent ? '' : ibMark('needs'), line: `${r.failed ? '<em class="att failed">Failed:</em> ' : ''}${esc(clip(r.ask || '', ibCard ? 280 : 160))}`,
-      act: ibCard && !sent ? ibcOpen(`data-chrunopen="${esc(r.thread)}"`, r.title || 'Background task') : '', card: ibCard && !sent ? `data-ibc="rec" data-ibc-id="${esc(r.id)}"` : '' });
+      title: esc(r.title || 'Background task'), mark: sent ? '' : ibMark('needs'), line: `${r.failed ? '<em class="att failed">Failed:</em> ' : ''}${esc(clip(r.ask || '', 160))}` });
   }
   /* Plain alert rows (wizard-ux issue 1941, on for everyone since James's yes, 27 Nov 2026: "they
    * should be normal threads in the inbox that are marked alerts"): a Chats alert (a Notifications item routed to Chats)
@@ -524,7 +422,7 @@ window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agen
     // alerts, the other titles as small chips on that same line (each once, ×N; never the newest one again).
     const pile = n > 0;
     const title = pile ? `${n} alerts from ${from}` : ibNoteTitle(it);
-    const line = pile ? ibNoteTitle(it) : (it.source === 'cron' ? 'Scheduled job · ' : '') + clip(notePlain(it.message), ibCard ? 280 : 160);
+    const line = pile ? ibNoteTitle(it) : (it.source === 'cron' ? 'Scheduled job · ' : '') + clip(notePlain(it.message), 160);
     const chips = pile && n > 2 ? (globalThis.WizCore.alertCards.chips?.(it.items.slice(1).map(ibNoteTitle)) || []).filter(c => c.t !== line).slice(0, 3) : [];
     const extra = chips.length ? `<span class="ch-acard-chips">${chips.map(c => `<span class="ch-acard-chip">${esc(clip(c.t, 40))}${c.n > 1 ? `<i> ×${c.n}</i>` : ''}</span>`).join('')}</span>` : '';
     const lbl = `Alert from ${n ? `${from}: ${n} waiting · newest ${ibNoteTitle(it)}` : `${from}: ${ibNoteTitle(it)}`}`;
@@ -536,8 +434,7 @@ window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agen
     return ibRow({ key: n ? `notifg:${esc(it.group)}:${later ? 'l' : 'a'}` : `notif:${esc(it.id)}`, wrap: ` ch-al-wrap${later ? ' later' : ''}${pile ? ` ch-acard-pile${n > 2 ? ' is-deep' : ''}` : ''}`, cls: ` ch-notif-row${m === 'new' ? ' unread' : ''}${m === 'needs' ? ' needs' : ''}`,
       open: `data-chnotif="${esc(it.id)}"${it.app ? ` data-chnotif-app="${esc(it.app)}"` : ''}${n ? ` data-chnotif-group="${esc(it.group)}"` : ''} aria-label="${esc(clip(lbl, 200))}" aria-haspopup="dialog" aria-keyshortcuts="Shift+F10"`,
       tip: `${n ? 'Open the newest · the rest are listed under it' : 'Open'} · hold or open the context menu for actions`, av, from: pile ? '' : `${tiBell ? '' : IB_BELL}${esc(clip(from, 40))}`, ti: tiBell ? ibTiCls(from) : '', time: esc(ago(new Date(noteAt(it)).toISOString())),
-      title: esc(clip(title, 160)), mark: ibMark(m), line: pile ? `${IB_BELL}${esc(clip(line, 160))}${extra}` : esc(line),
-      act: ibCard ? ibcOpen(`data-ibcnote="${esc(it.id)}"`, title) : '', card: ibCard ? `data-ibc="note" data-ibc-id="${esc(it.id)}" data-ibc-ids="${esc((n ? it.items.map(x => x.id) : [it.id]).join(' '))}"` : '' });
+      title: esc(clip(title, 160)), mark: ibMark(m), line: pile ? `${IB_BELL}${esc(clip(line, 160))}${extra}` : esc(line) });
   }
   /* Working chats wait in Sent (wizard-ux issue 2123, on for everyone since James's yes, 9 Dec 2026; Miguel: "while the
    * agent is working, the chat lives in Sent (with its spinner), and it comes back to Inbox when the reply is done. No
@@ -619,20 +516,14 @@ window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agen
     const empty = fresh ? '<div class="ch-empty ch-act-empty"><b>No chats yet</b><span>Tap + to start one, or tap the orb and talk.</span><button type="button" class="ch-fclear" data-chnew data-chemptynew>New chat</button></div>'
       : '<div class="ch-empty ch-ib-empty"><b>Nothing needs you</b><span>Replies and asks land here. What you sent is in Sent.</span></div>';
     const archived = noArchive ? [] : g.archive;
-    // Catch-up cards (wizard-ux issue 2380, switch wizard/inbox-cards): the Inbox tab's own list as cards under the
-    // greeting; with Attention triage on too, its ranked list (top 3 with their place, N more waiting, the quiet feed) is
-    // drawn as cards the same way. Working, Snoozed and Archived stay rows.
-    const cards = ibTitled && ibcOn();
-    if (cards) { try { ibcSwipe(elOf(w.id), w); } catch (_) {} }
-    const readyInner = cards ? () => ibcBody(c, inbox, row, () => page('ready', inbox)) : () => page('ready', inbox);
-    const none = () => (cards ? ibcBody(c, [], row) : '') + empty;
+    const readyInner = () => page('ready', inbox);
     if (att) return (work.length ? sec('working', 'Working', work.length, () => work.map(s => ibThreadRow(s, 0)).join(''), chatVars.secOpen.working !== false, false) : '')
-      + (att.list.length || att.feed.length ? sec('ready', 'Inbox', inboxN, () => cards ? (att.list.length ? ibcBody(c, att.list, row, () => attBody(c, att, row)) : none() + attBody(c, att, row)) : (att.list.length ? '' : empty) + attBody(c, att, row), chatVars.secOpen.ready !== false) : drafts ? '' : cards ? none() : empty)
+      + (att.list.length || att.feed.length ? sec('ready', 'Inbox', inboxN, () => (att.list.length ? '' : empty) + attBody(c, att, row), chatVars.secOpen.ready !== false) : drafts ? '' : empty)
       + (snoozed.length ? sec('snoozed', 'Snoozed', snoozed.length, () => page('snoozed', snoozed), !!chatVars.secOpen.snoozed) : '')
       + (archived.length ? sec('archived', 'Archived', archived.length, () => archived.slice(0, 200).map(s => ibThreadRow(s, 0)).join(''), !!chatVars.secOpen.archived) : '');
-    if (!work.length && !inbox.length && !snoozed.length && !archived.length) return drafts ? '' : none();
+    if (!work.length && !inbox.length && !snoozed.length && !archived.length) return drafts ? '' : empty;
     return (work.length ? sec('working', 'Working', work.length, () => work.map(s => ibThreadRow(s, 0)).join(''), chatVars.secOpen.working !== false, false) : '')
-      + (inbox.length ? sec('ready', 'Inbox', inboxN, readyInner, chatVars.secOpen.ready !== false) : drafts ? '' : none())
+      + (inbox.length ? sec('ready', 'Inbox', inboxN, readyInner, chatVars.secOpen.ready !== false) : drafts ? '' : empty)
       + (snoozed.length ? sec('snoozed', 'Snoozed', snoozed.length, () => page('snoozed', snoozed), !!chatVars.secOpen.snoozed) : '')
       + (archived.length ? sec('archived', 'Archived', archived.length, () => archived.slice(0, 200).map(s => ibThreadRow(s, 0)).join(''), !!chatVars.secOpen.archived) : '');
   }
@@ -675,11 +566,6 @@ window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agen
     // Attention triage (issue 2195): "N more waiting" opens / closes the rest of the ranked list, the feed row the feed.
     const am = e.target.closest('[data-chattmore], [data-chattfeed]');
     if (am) { const c = ch(w.id), k = am.hasAttribute('data-chattmore') ? 'attMore' : 'attFeed'; c[k] = !c[k]; renderChatList(w, elOf(w.id)); return true; }
-    // Catch-up cards (issue 2380): Show less folds them into the deck, a tap on the deck opens them again (this window,
-    // this visit: nothing is saved or written); an alert card's Open opens it as its row's tap does.
-    const fo = e.target.closest('[data-ibcfold]');
-    if (fo) { const c = ch(w.id); c.ibcFold = fo.dataset.ibcfold === 'less'; renderChatList(w, elOf(w.id)); try { elOf(w.id)?.querySelector(c.ibcFold ? '[data-ibcfold="open"]' : '[data-ibcfold="less"]')?.focus?.({ preventScroll: true }); } catch (_) {} return true; }
-    const no = e.target.closest('[data-ibcnote]'); if (no) { window.WosSkinHost?.inboxAct?.('open', no.dataset.ibcnote); return true; }
     // A waiting task's hold / swipe sheet (core/chats.js openRecSheet) archives its record.
     const rs2 = e.target.closest('[data-rsrec]');
     if (rs2 && chatVars.rowSheet?.rec) { const id = chatVars.rowSheet.rec; if (typeof closeRowSheet === 'function') closeRowSheet(); ibRecArchive(id); return true; }

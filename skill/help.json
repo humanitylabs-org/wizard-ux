@@ -411,10 +411,6 @@
       "help": "Desktop: Chats left, Messenger right.",
       "where": "Settings › Appearance › Shell view › Chats + Messenger"
     },
-    "wizard/inbox-cards": {
-      "help": "Cards, summaries open.",
-      "where": "Settings › Try new features › Inbox as catch-up cards"
-    },
     "wizard/ai-chats": {
       "help": "A one-row Chats header.",
       "where": "Settings › Try new features › AI Chats"
