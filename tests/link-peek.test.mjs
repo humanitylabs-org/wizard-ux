@@ -1,4 +1,4 @@
-// Links wait for a tap (wizard-ux issue 2131, switch wizard/link-peek): the view a reply links to waits on a card at the
+// Links wait for a tap (wizard-ux issue 2131; on for everyone): the view a reply links to waits on a card at the
 // right edge instead of opening beside the thread by itself. Runs the real web/core/bound-view.js in a vm.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -6,10 +6,10 @@ import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
 
 const src = readFileSync(new URL('../web/core/bound-view.js', import.meta.url), 'utf8');
-function setup({ on = true, holder, peek = true, href = '/reports/weekly/index.html', words = 'Weekly report', appAt = () => null } = {}) {
+function setup({ holder, peek = true, href = '/reports/weekly/index.html', words = 'Weekly report', appAt = () => null } = {}) {
   const opened = [], cards = [], hidden = [], asked = [];
   const ctx = { URL, location: { href: 'https://wizard.test/wizard-os-home/', origin: 'https://wizard.test' }, window: {},
-    document: { documentElement: { dataset: { tweaks: on ? 'wizard/unified-inbox wizard/link-peek' : 'wizard/unified-inbox' } } } };
+    document: { documentElement: { dataset: { tweaks: 'wizard/unified-inbox' } } } };
   ctx.window.WizCore = { deeplink: null };
   ctx.window.WosSkinHost = holder && { routeOpen: (k, d, go) => { asked.push([k, { ...d }]); return holder(k, d, go); } };
   vm.runInNewContext(src, ctx);
@@ -26,17 +26,12 @@ function setup({ on = true, holder, peek = true, href = '/reports/weekly/index.h
   return { B, el, w, opened, cards, hidden, asked, next(h, words2) { n++; link = { href: h, words: words2 }; } };
 }
 
-test('switch off: the view opens beside the thread by itself, exactly as before (no card)', () => {
-  const t = setup({ on: false }); t.B.shown('c1', t.el);
-  assert.deepEqual(t.opened, ['/reports/weekly/index.html']); assert.equal(t.cards.length, 0);
-});
-
-test('phone (no peek hook from its shell): unchanged with the switch on', () => {
+test('phone (no peek hook from its shell): the view still opens beside the thread by itself', () => {
   const t = setup({ peek: false }); t.B.shown('c1', t.el);
   assert.deepEqual(t.opened, ['/reports/weekly/index.html']);
 });
 
-test('switch on: nothing opens by itself; a card names the link by its own words', () => {
+test('desktop: nothing opens by itself; a card names the link by its own words', () => {
   const t = setup(); t.B.shown('c1', t.el); t.B.shown('c1', t.el);
   assert.deepEqual(t.opened, [], 'no view beside the thread');
   assert.equal(t.cards.length, 2); const c = t.cards[0];
@@ -82,22 +77,21 @@ test('the card hides when its thread has no link any more or is closed', () => {
   t.B.shown('c1', null); assert.deepEqual(t.hidden, ['c1']);
 });
 
-// The card itself (peekCard) on a tiny fake document: the hover preview keeps the browser boundary, and turning the
-// switch off removes the card once the root's tweaks list changes (Codex review on PR 2139).
-function cardDoc({ boundary, tweaks = 'wizard/link-peek' }) {
-  const made = [], observers = [];
+// The card itself (peekCard) on a tiny fake document: the hover preview keeps the browser boundary.
+function cardDoc({ boundary } = {}) {
+  const made = [];
   const node = tag => { const n = { tag, attrs: {}, children: [], firstChild: null, setAttribute(k, v) { this.attrs[k] = String(v); }, getAttribute(k) { return this.attrs[k]; },
     appendChild(c) { this.children.push(c); this.firstChild = this.children[0]; c.parent = this; }, remove() { this.removed = true; } };
     if (tag === 'aside') { n.box = node('div'); n.querySelector = sel => sel === '.lpk-pv' ? n.box : null; }
     made.push(n); return n; };
-  const root = { dataset: { tweaks } };
+  const root = { dataset: {} };
   const doc = { documentElement: root, body: node('body'), createElement: node, defaultView: {} };
   const ctx = { URL, location: { href: 'https://wizard.test/wizard-os-home/', origin: 'https://wizard.test' }, setTimeout,
-    MutationObserver: class { constructor(fn) { this.fn = fn; observers.push(this); } observe() {} }, document: doc,
+    MutationObserver: class { constructor() {} observe() {} }, document: doc,
     window: { WizCore: { deeplink: null, esc: v => String(v) }, ...(boundary ? { WizBrowserBoundary: { enabled: true, frameAttributes: (u) => u.startsWith('/wizard-os-home/') ? '' : 'sandbox="allow-scripts"' } } : {}) } };
   vm.runInNewContext(src, ctx);
   const P = ctx.window.WosBoundView.peekCard({ doc });
-  return { P, doc, root, made, flip: () => observers.forEach(o => o.fn()) };
+  return { P, doc, root, made };
 }
 test('hover preview: same-origin without the boundary; an app page under the boundary never gets the shell origin', () => {
   for (const [boundary, url, want] of [[false, '/reports/x/', 'allow-same-origin allow-scripts'], [true, '/reports/x/', 'allow-scripts'], [true, '/wizard-os-home/views/a.html', 'allow-same-origin allow-scripts']]) {
@@ -107,9 +101,4 @@ test('hover preview: same-origin without the boundary; an app page under the bou
     assert.equal(f.tag, 'iframe'); assert.equal(f.src, url); assert.equal(f.getAttribute('sandbox'), want, `${boundary} ${url}`);
     assert.match(f.getAttribute('allow'), /geolocation 'none'/);
   }
-});
-test('switch turned off: the card goes once the root no longer names it', () => {
-  const d = cardDoc({}); d.P.show('c1', { key: 'k', url: '/r/', app: '', title: 'R', open() {}, dismiss() {} });
-  const card = d.doc.body.children[0]; d.flip(); assert.ok(!card.removed, 'still on: stays');
-  d.root.dataset.tweaks = 'wizard/unified-inbox'; d.flip(); assert.ok(card.removed, 'off: gone'); assert.equal(d.P.current, null);
 });

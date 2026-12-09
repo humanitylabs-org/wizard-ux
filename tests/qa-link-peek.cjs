@@ -1,12 +1,12 @@
 'use strict';
-// wizard-ux issue 2131 in a real browser (desktop 1440x900, Classic and AI apps, Nebula): a reply that links to a page
-// on the box. Switch wizard/link-peek off: exactly as before (Classic opens the page beside the thread by itself, AI apps
-// opens nothing). On: nothing opens by itself and the chat column never moves; a card at the right edge names the link
-// (its words, "From this reply", Open, ×); hover shows a still preview of the page; Open opens it the way it opened
-// before (Classic: beside the thread with Review; AI apps: the right panel, as a tap does); × hides it for that reply,
-// also after the thread is opened again; a newer reply with another link replaces the card. Phone: no card.
-// Synthetic origin, every write answered locally. QA_SWITCH=off|on (default both), QA_VIEWS=classic,ai-apps,
-// QA_WEB=<main>/web runs the baseline (switch off only), QA_OUT=<dir> keeps the screenshots, QA_SHOTS=1 adds 412 px crops.
+// wizard-ux issue 2131 in a real browser (desktop 1440x900, Classic and AI apps, Nebula; on for everyone): a reply
+// that links to a page on the box. Nothing opens by itself and the chat column never moves; a card at the right edge
+// names the link (its words, "From this reply", Open, ×); hover shows a still preview of the page; Open opens it the
+// way it opened before (Classic: beside the thread with Review; AI apps: the right panel, as a tap does); × hides it
+// for that reply, also after the thread is opened again; a newer reply with another link replaces the card. Phone:
+// no card (its shell passes no peek hook).
+// Synthetic origin, every write answered locally. QA_VIEWS=classic,ai-apps, QA_WEB=<main>/web runs another build,
+// QA_OUT=<dir> keeps the screenshots, QA_SHOTS=1 adds 412 px crops.
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
 const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
@@ -14,7 +14,7 @@ const fs = require('node:fs'), path = require('node:path');
 const repo = path.resolve(__dirname, '..'), origin = 'https://link-peek.test', prefix = '/wizard-os-home/';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'link-peek-evidence');
 fs.mkdirSync(out, { recursive: true });
-const SW = (process.env.QA_SWITCH || 'off,on').split(','), VIEWS = (process.env.QA_VIEWS || 'classic,ai-apps').split(',');
+const VIEWS = (process.env.QA_VIEWS || 'classic,ai-apps').split(',');
 const SHOTS = process.env.QA_SHOTS === '1';
 const nap = ms => new Promise(r => setTimeout(r, ms)), iso = t => new Date(t).toISOString();
 const PAGE = n => `<!doctype html><title>${n}</title><body style="font:20px system-ui;margin:32px;background:#fff;color:#111"><h1>${n}</h1><p>Revenue up 4%. Three items need a look.</p></body>`;
@@ -22,8 +22,8 @@ const report = [];
 (async () => {
   const browser = await chromium.launch();
   try {
-    for (const sw of SW) for (const view of [...VIEWS, ...(sw === 'on' ? ['phone'] : [])]) {
-      const on = sw === 'on', phone = view === 'phone', stem = `${view}-${sw}`, entry = { stem, errors: [] }; report.push(entry);
+    for (const view of [...VIEWS, 'phone']) {
+      const phone = view === 'phone', stem = view, entry = { stem, errors: [] }; report.push(entry);
       const now = Date.now();
       const msgs = [{ role: 'user', content: 'Make the weekly report', timestamp: now / 1000 - 400 },
         { role: 'assistant', content: `Here is the weekly report, ready to read: [Weekly report](${origin}/reports/weekly/index.html).`, timestamp: now / 1000 - 390 }];
@@ -32,11 +32,10 @@ const report = [];
       const context = await browser.newContext({ viewport: phone ? { width: 412, height: 915 } : { width: 1440, height: 900 }, isMobile: phone, hasTouch: phone, serviceWorkers: 'block' });
       try {
         await context.routeWebSocket('**/*', w => w.close());
-        await context.addInitScript(({ view, on, phone }) => {
+        await context.addInitScript(({ view, phone }) => {
           if (window !== top) return;
-          for (const [k, v] of Object.entries({ 'wos.shell': phone ? 'phone' : 'desktop', ...(phone ? {} : { 'wos.desktop-view.v1': view }), 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.welcome.v1': 'done', 'wos.skin': 'nebula',
-            'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix: on ? { 'wizard/link-peek': true } : {} }) })) localStorage.setItem(k, v);
-        }, { view, on, phone });
+          for (const [k, v] of Object.entries({ 'wos.shell': phone ? 'phone' : 'desktop', ...(phone ? {} : { 'wos.desktop-view.v1': view }), 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.welcome.v1': 'done', 'wos.skin': 'nebula' })) localStorage.setItem(k, v);
+        }, { view, phone });
         await context.route('**/*', async r => {
           const q = r.request(), u = new URL(q.url()), p = u.pathname;
           if (u.origin !== origin) return r.abort();
@@ -63,7 +62,6 @@ const report = [];
         await page.waitForFunction(() => (window.__wux || window.__wos) && !window.WosWelcome?.active && window.WosExperience?.state.tweaks.length && !WosExperience.state.busy, null, { timeout: 30000 });
         await page.addStyleTag({ content: '#wosWelcome{display:none!important}' });
         await nap(600);
-        assert.equal((await page.evaluate(() => document.documentElement.dataset.tweaks || '')).split(' ').includes('wizard/link-peek'), on, `${stem}: switch ${sw}`);
         const vis = sel => page.locator(sel).filter({ visible: true }).first();
         const openThread = async id => {
           await page.evaluate(phone => phone ? __wos.openSheet('inbox') : __wux.openChatsList?.(), phone); await nap(500);
@@ -81,14 +79,8 @@ const report = [];
         entry.frames = await frames(); entry.card = await card();
         await page.screenshot({ path: path.join(out, `${stem}-1-opened.png`) });
         if (SHOTS && !phone) await page.screenshot({ path: path.join(out, `${stem}-1-right-412.png`), clip: { x: 1440 - 412, y: 0, width: 412, height: 900 } });
-        if (!on) {
-          // off: exactly as before
-          assert.equal(entry.card, null, `${stem}: no card with the switch off`);
-          assert.deepEqual(entry.frames, view === 'classic' ? ['/reports/weekly/index.html'] : [], `${stem}: Classic opens the page beside the thread by itself, AI apps opens nothing`);
-          continue;
-        }
         if (phone) { assert.equal(entry.card, null, 'phone: no card'); continue; }
-        // on: nothing opened by itself, the column did not move, the card names the link
+        // nothing opened by itself, the column did not move, the card names the link
         assert.deepEqual(entry.frames, [], `${stem}: nothing opens by itself`);
         assert.deepEqual(entry.columnAfter, entry.columnAtOpen, `${stem}: the chat column never moves`);
         assert.ok(entry.card, `${stem}: a card names the link`);
