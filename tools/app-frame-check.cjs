@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-/* App frame check for Wizard apps (wizard-ux#2544, the shell switch wizard/app-frame): in Wizard's one app frame the
+/* App frame check for Wizard apps (wizard-ux#2544, on for everyone): in Wizard's one app frame the
  * shell draws an app's only header (title, Search, one action) and its tabs; the app gives them through
  * WizardApp.titlebar and WizardApp.tabs and draws no header of its own. This hosts the app's page in the real phone
- * shell with the switch on (a stand-in box: every api/ call answers {}; nothing leaves the machine) and fails when the
+ * shell (a stand-in box: every api/ call answers {}; nothing leaves the machine) and fails when the
  * app overrides the frame:
  *   - it asks to draw its own header instead (WizardApp.titlebar.set({own: true}));
  *   - its own title shows again under Wizard's (its name as text in the top 80 px of its page);
@@ -52,7 +52,7 @@ const file = (route, root, rel) => {
         return;
       }
       localStorage.setItem('wos.coached', 'true'); localStorage.setItem('wos.tour.done', '1'); localStorage.setItem('wux.apps.v1', JSON.stringify([app]));
-      localStorage.setItem('wos.skin-tweaks.v1', JSON.stringify({ version: 1, preset: 'none', off: {}, mix: { 'wizard/app-frame': true } }));
+      localStorage.setItem('wos.skin-tweaks.v1', JSON.stringify({ version: 1, preset: 'none', off: {}, mix: {} }));
     }, APP);
     await ctx.route('https://frame.check/**', route => {
       const p = decodeURIComponent(new URL(route.request().url()).pathname), json = (b, s = 200) => route.fulfill({ status: s, contentType: 'application/json', body: JSON.stringify(b) });
@@ -97,7 +97,7 @@ const file = (route, root, rel) => {
       if (A.band) fails.push(`EMPTY BAND: an empty ${Math.round(A.band.h)} px band of the app's own at its top (<${A.band.tag} class="${A.band.cls}">); hide it under html[data-wz-frame]`);
     }
     if (opt('--shot')) await p.screenshot({ path: opt('--shot') });
-    console.log(`app frame check: ${NAME} (${path.relative(process.cwd(), page) || '.'}) hosted in the phone shell at ${width} px with wizard/app-frame on`);
+    console.log(`app frame check: ${NAME} (${path.relative(process.cwd(), page) || '.'}) hosted in the phone shell at ${width} px`);
     if (errs.length) console.log('page errors (not failures):', errs.slice(0, 3).join(' | '));
   } catch (e) { fails.push('check could not run: ' + e.message); }
   finally { await browser.close(); }

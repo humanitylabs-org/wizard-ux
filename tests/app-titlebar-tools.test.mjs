@@ -29,7 +29,7 @@ const tools=[{id:'older',kind:'button',icon:'prev',label:'Older report'},{id:'da
 const box=f=>f.bar.children.find(c=>c.className==='wtools');
 test('an app puts its own controls into its window bar',()=>{
  const f=fixture(); assert.equal(f.service.titlebar.set(tools),true);
- const b=box(f); assert.ok(b); assert.equal(b.children.length,4); assert.equal(f.bar.classList.contains('has-tools'),true);
+ const b=box(f); assert.ok(b); assert.equal(b.children.length,5,'four tools plus the shared More button (none has an icon-only action slot)'); assert.equal(f.bar.classList.contains('has-tools'),true);
  assert.equal(b.children[1].tagName,'SELECT'); assert.equal(b.children[1].children.length,2);
  assert.equal(b.children[2].disabled,true);
  assert.equal(b.children[3].href,'https://wizard.example/morning-report/api/reports/2026-10-21.pdf');
@@ -74,13 +74,15 @@ test('layout-owned slots share validated tools, preserve controls on no-op paint
 test('layout tools clear when a frame closes or the slot switches to no app',()=>{
  const f=fixture(),slot=new El('span'); f.service.titlebar.set(tools); f.titlebar.render(f.frame,slot);
  f.detach(); assert.equal(f.titlebar.render(f.frame,slot),false); assert.equal(slot.children.length,0);
- const g=fixture(); g.service.titlebar.set(tools); g.titlebar.render(g.frame,slot); assert.equal(slot.children.length,4);
+ const g=fixture(); g.service.titlebar.set(tools); g.titlebar.render(g.frame,slot); assert.equal(slot.children.length,5);
  assert.equal(g.titlebar.render(null,slot),false); assert.equal(slot.children.length,0);
 });
 test('search, QR and settings icons are shell-drawn, with an optional attention dot',()=>{
  const f=fixture(); f.service.titlebar.set([{id:'qr',kind:'button',icon:'qr',label:'My QR codes'},{id:'search',kind:'button',icon:'search',label:'Search'},{id:'settings',kind:'button',icon:'settings',label:'Settings',dot:true},{id:'odd',kind:'button',icon:'<svg>',label:'Odd'}]);
  const [qr,search,settings,odd]=box(f).children;
- for(const b of [qr,search,settings]){ assert.equal(b.classList.contains('wtool-ic'),true); assert.match(b._html,/^<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M[0-9a-zA-Z .-]+"\/><\/svg>$/); }
+ for(const b of [qr,search]){ assert.equal(b.classList.contains('wtool-ic'),true); assert.match(b._html,/^<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M[0-9a-zA-Z .-]+"\/><\/svg>$/); }
+ // settings is scaled into the frame's one ink box (issue 2544), so it carries a transform and a different stroke-width.
+ assert.equal(settings.classList.contains('wtool-ic'),true); assert.match(settings._html,/^<svg viewBox="0 0 24 24" aria-hidden="true"><path transform="[^"]+" stroke-width="[\d.]+" d="M[0-9a-zA-Z .-]+"\/><\/svg>$/);
  assert.equal(settings.classList.contains('wtool-dot'),true); assert.equal(search.classList.contains('wtool-dot'),false);
  assert.equal(odd._html,undefined); assert.equal(odd.textContent,'Odd');
  assert.equal(settings.attrs['aria-label'],'Settings');
@@ -105,32 +107,26 @@ test('phone icon tools keep a 44px tap target over the slim skin bars',()=>{
  const desk=page('desktop').querySelector('.wtools > *');
  assert.notEqual(cascade(desk,css)['min-width']?.value,'44px','the desktop bar keeps its compact tools');
 });
-test('an app may draw its own header: {own: true} asks the phone to hide its header over that window (wizard-messenger issue 640)',()=>{
+test('an app may not draw its own header: the shell keeps its one header over the window (wizard-messenger issue 640)',()=>{
  const f=fixture(); assert.equal(f.service.titlebar.set(tools),true); assert.equal(f.frame.own,false);
- assert.equal(f.service.titlebar.set({own:true}),true); assert.equal(f.frame.own,true,'the frame carries data-app-head');
- assert.equal(box(f),undefined,'no buttons are left in the hidden header');
- f.service.titlebar.set(tools); assert.equal(f.frame.own,false,'a list of buttons brings the header back'); assert.equal(box(f).children.length,4);
- f.service.titlebar.set({own:true}); f.service.titlebar.set(null); assert.equal(f.frame.own,false,'null brings it back');
- const g=fixture(); g.service.titlebar.set({own:true}); g.detach(); assert.equal(g.frame.own,false,'closing the window clears it');
+ assert.equal(f.service.titlebar.set({own:true}),false,'the frame refuses an own-header request'); assert.equal(f.frame.own,false);
+ assert.equal(box(f),undefined,'no buttons are left: the own-header request cleared the tools');
+ f.service.titlebar.set(tools); assert.equal(f.frame.own,false); assert.equal(box(f).children.length,5);
  for(const bad of [{own:false},{own:true,tools:[]},{own:'yes'},{}]) assert.throws(()=>fixture().service.titlebar.set(bad),'only exactly {own: true} is taken');
 });
-test('the phone hides its header only over a window that asked; the desktop keeps its title bar',()=>{
+test('the shell\'s header is never hidden any more: an app can no longer ask it to step aside (wizard-ux issue 2544)',()=>{
  const css=readFileSync(new URL('../web/core/home-screen-apps.css',import.meta.url),'utf8');
- const shown=(shell,asked)=>{
+ const shown=shell=>{
   const d=createDocument(); if(shell) d.documentElement.setAttribute('data-shell',shell);
   d.body.innerHTML='<div class="device"><article class="win app-frame"><header class="wbar"><span class="wt">Messenger</span></header><div class="wbody"><iframe></iframe></div></article></div>';
-  if(asked) d.querySelector('iframe').setAttribute('data-app-head','');
   return cascade(d.querySelector('.wbar'),css).display?.value;
  };
- assert.equal(shown('',true),'none','phone: the header steps aside for the app that asked');
- assert.notEqual(shown('',false),'none','phone: every other app keeps it');
- assert.notEqual(shown('desktop',true),'none','desktop: the title bar stays');
- const single=asked=>{
+ assert.notEqual(shown(''),'none','phone: the shell header always shows');
+ assert.notEqual(shown('desktop'),'none','desktop: the title bar always shows');
+ const single=()=>{
   const d=createDocument(); d.documentElement.setAttribute('data-app-session','');
   d.body.innerHTML='<div id="device"><div id="singleApp" class="win full"><header class="wbar wapp-head"><span class="wt">Messenger</span></header><iframe></iframe></div></div>';
-  if(asked) d.querySelector('iframe').setAttribute('data-app-head','');
   return {head:cascade(d.querySelector('.wapp-head'),css).display?.value,inset:cascade(d.querySelector('iframe'),css).inset?.value};
  };
- assert.equal(single(true).head,'none','home-screen icon: no header'); assert.equal(single(true).inset,'var(--single-cut, 0px) 0 0','the app starts under the status bar');
- assert.notEqual(single(false).head,'none'); assert.match(single(false).inset,/44px/);
+ assert.notEqual(single().head,'none','home-screen icon: the header always shows'); assert.match(single().inset,/44px/,'the app starts below the 44px header');
 });
