@@ -32,7 +32,6 @@
     "wizard/standalone-app-bottom-navigation",
     "wizard/home-double-tap-settings",
     "wizard/chat-avatars",
-    "wizard/single-agent-names",
     "wizard/header-actions",
     "wizard/app-frame",
     "wizard/alert-cards",
@@ -94,8 +93,7 @@
     "wizard/matched-chats": [
       "wizard/tg-sizing",
       "wizard/header-actions",
-      "wizard/chat-avatars",
-      "wizard/single-agent-names"
+      "wizard/chat-avatars"
     ],
     "wizard/home-widgets": [
       "wizard/settings-home"

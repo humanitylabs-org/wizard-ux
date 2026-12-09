@@ -84,7 +84,7 @@ test('Archived (switcher view and folded section) has no Restore or Archive butt
 });
 
 test('one agent: a row with no sender line has the title, then time and dot on the same line', () => {
-  const r = rowsOf(part({ tweaks: 'wizard/single-agent-names', agents: ['hermes'] }).inbox);
+  const r = rowsOf(part({ agents: ['hermes'] }).inbox);
   assert.match(r.read1.cls, / ch-ib-solo/);
   assert.match(r.read1.body, /<span class="ch-ib-bd"><span class="ch-ib-l2"><span class="ch-ib-pin"[^>]*>📌<\/span><b class="ch-ib-t">T read1<\/b><span class="ch-ib-meta"><time>9:41<\/time><\/span><\/span><\/span><\/button>$/);
   assert.match(r.needs1.body, /<b class="ch-ib-t">T needs1<\/b><span class="ch-ib-meta"><time>9:41<\/time><span class="ch-ib-mk"><i class="ch-chan-dot" role="img" aria-label="Needs you">/);
