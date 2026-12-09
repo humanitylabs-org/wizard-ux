@@ -181,7 +181,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **App chats: own quick actions**: Each app's own actions in its new chats.
 - **App Store button in the Apps menu**: All apps + App Store row.
 - **Archive and Snooze at the top**: In an open chat's top right.
-- **Big phone bar icons**: Phone.
 - **Bottom app bar on desktop**: Any width.
 - **Bottom bar in apps on their own icon**: Places, orb, AI Chats.
 - **Calm offline card**: One next step, Check again.
@@ -193,8 +192,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Chats on its own home-screen icon**: Chats gets its own phone icon.
 - **Chats right of the orb**: Phone.
 - **Chats sized like TG style**: TG sizes and bubbles.
-- **Clear status marks in Chats**: One clear mark per chat row.
-- **Desktop keys refresh**: ⌥ keys on chat columns.
 - **Dock position and pinned chats**: Dock edge, pins. Where: Settings › Appearance › Dock position.
 - **Double-tap Home for Settings**: Double-tap Home opens Settings.
 - **Full collapsed Apps sidebar**: Wide.
@@ -228,8 +225,11 @@ Switches that are ordinary settings or views, not tester switches:
 - **Different shell view - AI apps**: Chats left, chat centre, apps right. Where: desktop: Settings › Appearance › Shell view › AI apps (Desks is the other choice). (desktop only).
 
 No longer switches (owners and old chats may still name them):
+- **Big phone bar icons**: on for all.
+- **Desktop keys refresh**: on for all.
 - **Zoom buttons**: on for all.
 - **Preview apps your agent builds**: on for all.
+- **Clear status marks in Chats**: on for all.
 - **Subject avatars in Chats**: on for all.
 - **No agent name, one agent**: on for all.
 - **Reply buttons under a folded reply**: on for all.
