@@ -447,10 +447,6 @@
       "help": "Places, orb, AI Chats.",
       "where": "Settings › Try new features › Bottom bar in apps on their own icon"
     },
-    "wizard/home-double-tap-settings": {
-      "help": "Double-tap Home opens Settings.",
-      "where": "Settings › Try new features › Double-tap Home for Settings"
-    },
     "wizard/reply-card-swap": {
       "help": "Summary card or full reply.",
       "where": "Settings › Try new features › Summary or full reply"
