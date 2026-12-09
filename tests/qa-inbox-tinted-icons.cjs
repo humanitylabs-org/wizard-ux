@@ -6,7 +6,7 @@
 //      🚀 WizardOS Launch a rocket in another colour; two Daily chats have the identical colour; ⚠️ Alerts is the skin's
 //      danger colour; 🦄 Ideas (no icon for 🦄) keeps 🦄 on its tinted wash;
 //   2. Sent, Archived, the tag's own list and the desktop AI apps sidebar draw the same rows as Inbox;
-//   3. an untagged chat keeps the agent's sigil (QA_ALSO=wizard/chat-avatars: the icon for its subject emoji); a routed
+//   3. an untagged chat shows the icon for its subject emoji (wizard-ux issue 2078, on for everyone); a routed
 //      agent's (Claude's) tagged chat in the same Inbox gets the same icon and colour as the main agent's;
 //   4. an alert from the agent shows a bell in the tinted circle and no second bell before the name; an app's alert
 //      keeps the app's sigil;
@@ -173,8 +173,7 @@ function checkOn(R, where, A) {
     A.equal(x.avHidden, 'true', `${where}: the circle stays aria-hidden`);
     A.ok(contrast(x.fromColor, x.rowBg) >= 3, `${where}: the sender line reads on the row (${x.fromColor} on ${x.rowBg}: ${contrast(x.fromColor, x.rowBg).toFixed(2)})`);
   }
-  if (ALSO.includes('wizard/chat-avatars')) A.equal(pl.icon, 'heart', `${where}: with subject avatars the untagged WHOOP chat shows a heart outline`);
-  else A.ok(pl.sig && !pl.icon, `${where}: an untagged chat keeps the agent sigil ${JSON.stringify(pl)}`);
+  A.equal(pl.icon, 'heart', `${where}: the untagged WHOOP chat shows a heart outline (subject avatars, on for everyone)`);
 }
 
 (async () => {
@@ -216,7 +215,7 @@ function checkOn(R, where, A) {
         const rd = inb['qa-claude-d'], rp = inb['qa-claude-plain'];
         if (SW) {
           A.ok(rd && rd.icon === 'calendar' && rd.from === 'Daily' && rd.fromColor === inb['qa-d1'].fromColor && rd.avBg === inb['qa-d1'].avBg, 'routed: its Daily row has the main agent\'s calendar and colour ' + JSON.stringify(rd));
-          A.ok(rp && (ALSO.includes('wizard/chat-avatars') || !rp.icon) && !/\bch-ti\b/.test(rp.cls), 'routed: an untagged chat keeps its own avatar (with chat-avatars: its subject disc) ' + JSON.stringify(rp));
+          A.ok(rp && !/\bch-ti\b/.test(rp.cls), 'routed: an untagged chat gets its own subject disc too ' + JSON.stringify(rp));
         }
         // 5. A live skin change: the colours follow (the light skin darkens the ink, the dark one doesn't).
         const other = skin === 'obsidian-light' ? 'nebula' : 'obsidian-light';

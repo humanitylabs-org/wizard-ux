@@ -31,7 +31,6 @@
     "wizard/orb-home-chats-icon",
     "wizard/standalone-app-bottom-navigation",
     "wizard/home-double-tap-settings",
-    "wizard/chat-avatars",
     "wizard/header-actions",
     "wizard/app-frame",
     "wizard/alert-cards",
@@ -89,8 +88,7 @@
       "wizard/chats-messenger-view"
     ],
     "wizard/matched-chats": [
-      "wizard/header-actions",
-      "wizard/chat-avatars"
+      "wizard/header-actions"
     ],
     "wizard/home-widgets": [
       "wizard/settings-home"

@@ -13,7 +13,7 @@ import { fixture } from './fixtures/tweaks.mjs';
 
 const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const ID = 'wizard/matched-chats', KEY = 'wos.skin-tweaks.v1';
-const MEMBERS = ['wizard/header-actions', 'wizard/chat-avatars'];
+const MEMBERS = ['wizard/header-actions'];
 
 async function device(mix, { drop = [], skin = null } = {}) {
   const f = fixture(), requested = [];
@@ -51,14 +51,14 @@ test('switch off: none of them load (nothing changes)', async () => {
   // A member switched on by itself still loads alone, as before.
   const alone = await device({ 'wizard/header-actions': true });
   assert.ok(alone.requested.includes('wizard/header-actions'));
-  assert.ok(!alone.requested.includes('wizard/chat-avatars') && !alone.requested.includes(ID));
+  assert.ok(!alone.requested.includes(ID));
 });
 
-test('a member the release no longer ships is skipped, the rest still load', async () => {
-  const { E, requested } = await device({ [ID]: true }, { drop: ['wizard/chat-avatars'] });
+test('a member the release no longer ships is skipped, the pair still loads', async () => {
+  const { E, requested } = await device({ [ID]: true }, { drop: ['wizard/header-actions'] });
   assert.equal(E.state.error, '');
-  assert.ok(!requested.includes('wizard/chat-avatars'));
-  for (const id of MEMBERS.filter(x => x !== 'wizard/chat-avatars')) assert.ok(requested.includes(id), id);
+  assert.ok(!requested.includes('wizard/header-actions'));
+  assert.ok(requested.includes(ID));
 });
 
 test('flipping the switch live wears and drops the whole set', async () => {
@@ -94,16 +94,15 @@ test('issue 2117: a member switched off here stays off with the bundle on, and c
 
 test('issue 2117: an off from look.json (another device, the Tracker) stays off with the bundle on', async () => {
   const { E, requested } = await device({});
-  await E.adopt({ [ID]: true, 'wizard/chat-avatars': false });
+  await E.adopt({ [ID]: true, 'wizard/header-actions': false });
   assert.ok(requested.includes(ID));
-  assert.ok(!requested.includes('wizard/chat-avatars'), 'the shared off wins over the bundle');
-  for (const id of MEMBERS.filter(x => x !== 'wizard/chat-avatars')) assert.ok(requested.includes(id), id);
+  assert.ok(!requested.includes('wizard/header-actions'), 'the shared off wins over the bundle');
   // A plain adopt that only lists what is on (older look sync) leaves the off as it was.
   await E.adopt({ [ID]: true });
-  assert.ok(!requested.includes('wizard/chat-avatars'));
+  assert.ok(!requested.includes('wizard/header-actions'));
   // Turned on again elsewhere: it loads again.
-  await E.adopt({ [ID]: true, 'wizard/chat-avatars': true });
-  assert.ok(requested.includes('wizard/chat-avatars'));
+  await E.adopt({ [ID]: true, 'wizard/header-actions': true });
+  assert.ok(requested.includes('wizard/header-actions'));
 });
 
 test('issue 2117, skins are a look only (#1190): an off made while an own skin is worn is a shared off, never saved in the skin', async () => {

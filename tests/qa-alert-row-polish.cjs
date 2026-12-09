@@ -1,7 +1,7 @@
 'use strict';
 // Alert rows in the phone Inbox look like every other row (wizard-ux issue 2221, polish of switch wizard/alert-cards),
 // in a real browser, disposable synthetic box only. Phone 390x844, Nebula (QA_SKINS for more), switch on with the
-// switches Miguel's phone has on (QA_MIX, default wizard/header-actions,wizard/chat-avatars; QA_MIX=
+// switches Miguel's phone has on (QA_MIX, default wizard/header-actions; QA_MIX=
 // for none). Inbox: a 2-alert group from Morning Report and one alert from Mail between normal threads.
 //   1. both alert rows show a non-empty avatar (the app's sigil, painted, not a blank circle);
 //   2. no border box, no inset: the same x, width and background as a normal row;
@@ -18,7 +18,7 @@ const repo = path.resolve(__dirname, '..'), origin = process.env.QA_ORIGIN || 'h
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'alert-row-2221-evidence');
 const SKINS = (process.env.QA_SKINS || 'nebula').split(','), SW = process.env.QA_SWITCH !== 'off', ID = 'wizard/alert-cards';
 const BROKEN = process.env.QA_EXPECT === 'broken';
-const MIX = (process.env.QA_MIX ?? 'wizard/header-actions,wizard/chat-avatars').split(',').filter(Boolean);
+const MIX = (process.env.QA_MIX ?? 'wizard/header-actions').split(',').filter(Boolean);
 fs.mkdirSync(out, { recursive: true });
 const now = Date.now(), sec = Math.floor(now / 1000), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms)), M = 60e3;
 const THREADS = {
