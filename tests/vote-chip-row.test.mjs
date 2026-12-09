@@ -41,7 +41,7 @@ test('the vote is a chip at the left end of the row, never a line of its own', (
   const a = row({ avote: CHIP, ask: false });
   assert.deepEqual(a.order, ['chip', 'snooze', 'done']);
   assert.match(a.html, /^<div class="ch-tacts has-avote" data-part="thread-actions"><button type="button" class="ch-avote-b"/);
-  // Snooze and Archive in the header (wizard/header-actions): only the chip (and Mark done) under the reply.
+  // Snooze and Archive in the header (on for everyone since issue 2080): only the chip (and Mark done) under the reply.
   assert.deepEqual(row({ avote: CHIP, ask: false, head: ['snooze', 'done'] }).order, ['chip']);
   assert.deepEqual(row({ avote: CHIP, head: ['snooze', 'done'] }).order, ['chip', 'markdone']);
   // No row buttons at all: the row holds only the chip; an alert's row never gets one.

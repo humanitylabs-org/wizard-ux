@@ -15,7 +15,7 @@ const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const repo = path.resolve(__dirname, '..'), origin = process.env.QA_ORIGIN || 'https://vote-chip-2183.test', prefix = '/wizard-os-home/';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'vote-chip-evidence');
-const SHELLS = (process.env.QA_SHELLS || 'phone,classic,aiapps').split(','), SKINS = (process.env.QA_SKINS || 'nebula,obsidian-light,signal').split(','), MIX = 'all', SW = true, HEAD = true, VOTES = new Map(); // thread -> Map(turn -> vote), shared by every device of a case
+const SHELLS = (process.env.QA_SHELLS || 'phone,classic,aiapps').split(','), SKINS = (process.env.QA_SKINS || 'nebula,obsidian-light,signal').split(','), MIX = 'all', SW = true, VOTES = new Map(); // thread -> Map(turn -> vote), shared by every device of a case
 fs.mkdirSync(out, { recursive: true });
 const now = Date.now(), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms)), M = 60e3, D = 864e5;
 const REC = 'inbox_' + 'b'.repeat(24), TODAY = new Date(now).toISOString().slice(0, 10);
@@ -186,12 +186,12 @@ const report = { origin, web, mix: MIX, phoneWidth: PHONE_W, cases: [] }, EVENTS
           const last = r.kids.at(-1); assert.ok(last.x + last.w <= r.rowX + r.rowW + 1, name + ': nothing past the row end');
         }
         if (SW) {
-          assert.deepEqual(a.order, HEAD ? ['chip'] : ['chip', 'snooze', 'done'], 'Inbox row ' + JSON.stringify(a.order));
+          assert.deepEqual(a.order, ['chip'], 'Inbox row ' + JSON.stringify(a.order));
           assert.equal(chip(a).text, 'Didn’t need me'); assert.ok(iconOk(chip(a), /ic-off/), 'crossed-out bell ' + chip(a).icon);
           assert.equal(chip(d).text, 'Should’ve notified me'); assert.ok(iconOk(chip(d), /ic-on/), 'ringing bell ' + chip(d).icon);
           assert.equal(chip(c3).text, 'Should’ve notified me');
-          assert.deepEqual(b.order, HEAD ? ['chip', 'markdone'] : ['chip', 'snooze', 'markdone'], 'needs-you row ' + JSON.stringify(b.order));
-          assert.deepEqual(c3.order, HEAD ? ['chip', 'markdone'] : ['chip', 'snooze', 'markdone'], 'Sent Your call row ' + JSON.stringify(c3.order));
+          assert.deepEqual(b.order, ['chip', 'markdone'], 'needs-you row ' + JSON.stringify(b.order));
+          assert.deepEqual(c3.order, ['chip', 'markdone'], 'Sent Your call row ' + JSON.stringify(c3.order));
           for (const r of [a, b, c3, d]) {
             const k = chip(r); assert.equal(r.kids[0].k, 'chip', 'the chip is at the left end');
             assert.ok(!(k.cut && k.icon), 'the chip never cuts its words while its icon shows ' + JSON.stringify(k));
@@ -202,7 +202,6 @@ const report = { origin, web, mix: MIX, phoneWidth: PHONE_W, cases: [] }, EVENTS
             const sz = r.kids.find(x => x.k === 'snooze');
             if (sz) { if (phone) { assert.equal(sz.text, '', 'phone: Snooze is icon only'); assert.deepEqual([sz.w, sz.h], [38, 34]); assert.equal(sz.label, 'Snooze: bring this thread back later'); } else assert.equal(sz.text, 'Snooze', 'desktop keeps the label'); }
             const f = r.kids.at(-1); if (f.k !== 'chip') assert.ok(f.text === 'Archive' || f.text === 'Mark done', 'the finishing button keeps its words ' + f.text);
-            if (phone && !HEAD) assert.ok(gap(r.kids.slice(1)).every(g => g >= 6), 'at least 6 px between the right-hand buttons ' + JSON.stringify(gap(r.kids)));
           }
           if (phone) entry.longest = { chip: chip(c3).w, row: c3.rowW, icon: chip(c3).icon, gaps: gap(c3.kids) };
           if (!phone || PHONE_W >= 412) assert.match(chip(c3).icon, /ic-on/, 'room for the icon');
@@ -223,12 +222,12 @@ const report = { origin, web, mix: MIX, phoneWidth: PHONE_W, cases: [] }, EVENTS
           assert.ok(!entry.running || !entry.running.order.includes('chip'), 'no chip while running ' + JSON.stringify(entry.running?.order));
         } else {
           for (const r of [a, b, c3, d]) assert.ok(!r.order.includes('chip') && r.chips === 0, 'switch off: no chip');
-          assert.deepEqual(a.order, HEAD ? [] : ['snooze', 'done']);
+          assert.deepEqual(a.order, []);
           assert.deepEqual(b.order, ['snooze', 'markdone'], 'needs-you row ' + JSON.stringify(b.order));
           if (!phone) { const sz = a.kids.find(x => x.k === 'snooze'); assert.equal(sz.text, 'Snooze'); }
           const sz = b.kids.find(x => x.k === 'snooze'); assert.equal(sz.text, 'Snooze', 'votes off: Snooze keeps its label everywhere');
         }
-        if (HEAD) assert.deepEqual([...new Set(a.header)].sort(), ['done', 'snooze'], 'header holds Snooze and Archive ' + JSON.stringify(a.header));
+        assert.deepEqual([...new Set(a.header)].sort(), ['done', 'snooze'], 'header holds Snooze and Archive ' + JSON.stringify(a.header));
         // Mark done from the row: the ask is recorded done and the thread ends archived, also with a second ask waiting.
         {
           for (const [sid, words] of [['qa-two', 'Two desk layouts are ready'], ['qa-needs', 'Tuesday 10:00 or Thursday 16:00']]) {

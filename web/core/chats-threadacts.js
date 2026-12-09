@@ -16,8 +16,6 @@ window.WizCore.HEAD_ACTS = ['snooze', 'done', 'restore'];
 /* One Stop (wizard-os issue 1381, on for everyone, switch wizard/one-stop removed): while an open chat runs (its run,
  * or a follow-up watcher keeping it Working), the row under the last reply drops its Stop (Stop watching) and the red
  * square in the message box is the one Stop. It stops the run and the watcher (chats-threadpaint.js, chats-bind.js). */
-// On for everyone (issue 2080's switch is gone); kept so callers that ask still get an answer.
-window.WizCore.headActsOn = () => true;
 /* Open chat header like the Chats title bar (wizard-ux issue 2330, on for everyone since James's yes, 4 Dec 2026; he
  * picked option A, 2 Dec 2026): the header has no coloured status tile and shows the chat's status the way its row
  * does, right after the title: the spinner while it works, the amber dot and Needs you (Your call for a check) while it
