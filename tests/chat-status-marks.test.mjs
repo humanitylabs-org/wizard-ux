@@ -1,11 +1,11 @@
-// Clear status marks in Chats (wizard-ux issue 2354, switch wizard/status-marks, off by default; the Inbox and Sent
-// screens James approved). Runs the real list model, the real Inbox rows part (core/chats-inboxrows.js) and the real Sent
-// part (core/chats-sent.js) over one fake box on the phone (the AI chats pill bar: Working in Sent): every row shows at
-// most one mark. Inbox: amber (needs him), green (finished unread) or none, never the spinner. Sent: the open arc
-// (working), the arc with amber inside (working, needs him), the arc with green inside (working, a result to read), green,
-// amber, none; amber wins. Bold title = unread. Off: today's marks, byte for byte. A routed agent's list (host-profile,
-// container, restricted: its own Inbox › Working, no Sent) never shows the arc either. The switch's tweak.css draws the
-// arc as specified (12 px, 1.67 px round stroke, 288 degrees). Browser proof: tests/qa-chat-status-marks.cjs.
+// Clear status marks in Chats (wizard-ux issue 2354; on for everyone since James's yes, 9 Dec 2026, the switch
+// wizard/status-marks is gone). Runs the real list model, the real Inbox rows part (core/chats-inboxrows.js) and the
+// real Sent part (core/chats-sent.js) over one fake box on the phone (the AI chats pill bar: Working in Sent): every
+// row shows at most one mark. Inbox: amber (needs him), green (finished unread) or none, never the spinner. Sent: the
+// open arc (working), the arc with amber inside (working, needs him), the arc with green inside (working, a result
+// to read), green, amber, none; amber wins. Bold title = unread. A routed agent's list (host-profile, container,
+// restricted: its own Inbox › Working, no Sent) never shows the arc either. core/status-marks.css draws the arc as
+// specified (12 px, 1.67 px round stroke, 288 degrees). Browser proof: tests/qa-chat-status-marks.cjs.
 // Run: node --test tests/chat-status-marks.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -14,7 +14,6 @@ import { readFileSync } from 'node:fs';
 import { modelContext } from './fixtures/chats-list-model.mjs';
 
 const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
-const ID = 'wizard/status-marks';
 const M = modelContext({}).WizChatsListModel;
 const H = 3600e3, NOW = Date.now(), iso = t => new Date(t).toISOString();
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -38,13 +37,13 @@ const sentRows = rows => SENT_IDS.map((t, i) => ({ id: sid('0123456789'[i]), at:
 const working = s => s.status === 'running';
 const groups = rows => ({ working: rows.filter(working), ready: rows.filter(s => !working(s) && !s.archived && !s.deferred), deferred: [], archive: rows.filter(s => s.archived) });
 
-function box({ tweaks = '', shell = 'phone', layout = '' } = {}) {
+function box({ shell = 'phone', layout = '' } = {}) {
   const rows = sessions(), st = { ok: true, gone: false, rows: sentRows(rows), next: null };
   const LIVE = { workGroups: groups, cardAt: s => iso(s.at), quietReply: () => false, sentLog: { state: () => st, fresh() {}, read: async () => st },
     agentInbox: { needs: () => [], records: () => [] }, onChange() {}, session: id => rows.find(s => s.id === id) || null, sessionsFor: () => rows, isNew: s => !!s.fresh };
   const ctx = vm.createContext({ console, Date, Promise, String, Number, Set, Map, Array, Object, JSON, setTimeout });
   ctx.window = ctx; ctx.globalThis = ctx;
-  ctx.document = { documentElement: { dataset: { tweaks, shell, ...(layout ? { layout } : {}) } } };
+  ctx.document = { documentElement: { dataset: { shell, ...(layout ? { layout } : {}) } } };
   ctx.localStorage = { setItem() {} };
   ctx.WizChatsListModel = M; ctx.WizCore = { chatsParts: {}, activityReady: () => 0, inboxIds: () => new Set(rows.filter(s => !working(s)).map(s => s.id)) };
   vm.runInContext(read('web/core/chats-inboxrows.js'), ctx);
@@ -56,7 +55,7 @@ function box({ tweaks = '', shell = 'phone', layout = '' } = {}) {
   const needs = s => !working(s) && s.attention?.state === 'needs_you', unread = s => !working(s) && !!s.fresh;
   let sent;
   const ib = ctx.WizCore.chatsParts.inboxrows({
-    actMark: s => M.activityMark({ working: working(s), needs: needs(s), unread: unread(s) }), actNeeds: needs, actUnread: unread,
+    actNeeds: needs, actUnread: unread,
     AGS: () => ({ sigil: a => `<span class="ag-sig">${a.id}</span>`, defaultId: () => 'hermes' }), agentName: id => id || 'Wizard', agentRec: id => ({ id }),
     ago: t => t ? 'ago' : '', attOf: s => s.attention || null, chanAt: s => s.at, chanFace: n => ({ emoji: '💬', label: n, own: false }),
     chanStore: () => ({ channels: [] }), chatVars, ch: id => CH[id] || {}, clip: (s, n) => String(s).slice(0, n), elOf: () => null, esc,
@@ -66,15 +65,14 @@ function box({ tweaks = '', shell = 'phone', layout = '' } = {}) {
   sent = ctx.WizCore.chatsParts.sent({ ago: () => '3m', ch: id => CH[id], CH, CHAN_VIEW_KEY: 'k', chanElsewhere: () => false, chanSide: () => false, chatVars, clip: (s, n) => String(s).slice(0, n), esc, H: { win: id => W[id] },
     channelsFor: () => [], chanFace: c => ({ emoji: '#', label: c.name }), inChannel: () => false, chanNewCount: () => 0, chanGenAgent: () => '', chanAt: s => s.at,
     chanAgentsList: () => [], ibMark: ib.ibMark, ibRow: ib.ibRow, ibTagFace: ib.ibTagFace, ibThreadRow: ib.ibThreadRow, owner: id => id, LIVE, renderChatList() {}, rerenderList() {}, W, winAgent });
-  // Each drawn row: its section, its mark (data-mark, else today's mark read from its markup), its classes, its markup.
+  // Each drawn row: its section, its mark (data-mark), its classes, its markup.
   const parse = html => {
     const out = {};
     for (const sec of html.matchAll(/<section class="[^"]*" data-sec="(\w+)">([\s\S]*?)<\/section>/g)) {
       for (const r of sec[2].split('<div class="ch-row-wrap').slice(1)) {
         const id = /data-chopen="([^"]+)"/.exec(r)?.[1]; if (!id) continue;
         const dm = /class="ch-ib-mk[^"]*" data-mark="([^"]+)"/.exec(r)?.[1];
-        const today = /ch-spin/.test(r) ? 'working' : /ch-chan-dot new/.test(r) ? 'new' : /ch-chan-dot/.test(r) ? 'needs' : '';
-        out[id] = { sec: sec[1], mark: dm ?? today, cls: /class="ch-row ch-ib-row([^"]*)"/.exec(r)?.[1] || '', html: r };
+        out[id] = { sec: sec[1], mark: dm ?? '', cls: /class="ch-row ch-ib-row([^"]*)"/.exec(r)?.[1] || '', html: r };
       }
     }
     return out;
@@ -86,8 +84,8 @@ function box({ tweaks = '', shell = 'phone', layout = '' } = {}) {
 
 const marks = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v.mark]));
 
-test('switch on, Sent: the six states, one mark each, amber wins, Working / Done kept', () => {
-  const s = box({ tweaks: ID }).sentList();
+test('Sent: the six states, one mark each, amber wins, Working / Done kept', () => {
+  const s = box().sentList();
   assert.deepEqual(marks(s), { run: 'working', runNeeds: 'working-needs', runNew: 'working-new', runBoth: 'working-needs', runAnswered: 'working' });
   for (const id of ['run', 'runNeeds', 'runNew', 'runBoth', 'runAnswered']) assert.equal(s[id].sec, 'sentAll', id);
   for (const [id, r] of Object.entries(s)) {
@@ -107,8 +105,8 @@ test('switch on, Sent: the six states, one mark each, amber wins, Working / Done
   assert.match(s.runBoth.cls, /\bneeds\b/);
 });
 
-test('switch on, Inbox: amber, green or none, never the arc or a spinner; amber wins', () => {
-  const i = box({ tweaks: ID }).inbox();
+test('Inbox: amber, green or none, never the arc or a spinner; amber wins', () => {
+  const i = box().inbox();
   assert.deepEqual(marks(i), { dNew: 'new', dNeeds: 'needs', dRead: '', ibBoth: 'needs' });
   for (const [id, r] of Object.entries(i)) assert.doesNotMatch(r.html, /ch-sm-arc|ch-spin/, id);
   assert.match(i.dNew.cls, /\bunread\b/);
@@ -117,9 +115,9 @@ test('switch on, Inbox: amber, green or none, never the arc or a spinner; amber 
   assert.match(i.ibBoth.cls, /\bneeds\b/); assert.match(i.dNeeds.cls, /\bneeds\b/);
 });
 
-test('switch on: a routed agent\'s Inbox › Working (host-profile, container, restricted) shows no spinner, only amber / green / none', () => {
+test('a routed agent\'s Inbox › Working (host-profile, container, restricted) shows no spinner, only amber / green / none', () => {
   for (const shell of [{ shell: 'phone' }, { shell: 'desktop', layout: 'ai-apps' }]) {
-    const f = box({ tweaks: ID, ...shell });
+    const f = box(shell);
     for (const w of ['host-ops', 'box', 'locked']) {
       const i = f.inbox(f.W[w]);
       assert.equal(i.run.sec, 'working', w + ' keeps its Working section (list rules untouched)');
@@ -129,29 +127,27 @@ test('switch on: a routed agent\'s Inbox › Working (host-profile, container, r
   }
 });
 
-test('switch off: today\'s marks and markup, and the lists hold the same rows as with it on', () => {
-  const off = box({ tweaks: '' }), on = box({ tweaks: ID });
-  const s = off.sentList(), i = off.inbox();
-  assert.deepEqual(marks(s), { run: 'working', runNeeds: 'working', runNew: 'working', runBoth: 'working', runAnswered: 'working' });
-  assert.deepEqual(marks(i), { dNew: 'new', dNeeds: 'needs', dRead: '', ibBoth: 'needs' });
-  for (const r of [...Object.values(s), ...Object.values(i)]) assert.doesNotMatch(r.html, /ch-sm|data-mark/);
-  assert.equal(off.ib.ibMark('working'), '<span class="ch-ib-mk"><i class="ch-spin" role="img" aria-label="Working"></i></span>');
-  assert.equal(off.ib.ibMark('needs'), '<span class="ch-ib-mk"><i class="ch-chan-dot" role="img" aria-label="Needs you"></i></span>');
-  assert.equal(off.ib.ibMark('new'), '<span class="ch-ib-mk"><i class="ch-chan-dot new" role="img" aria-label="Unread"></i></span>');
-  assert.equal(off.ib.ibMark(''), '');
-  const where = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v.sec]));
-  assert.deepEqual(where(on.sentList()), where(s), 'Sent holds the same rows in the same sections');
-  assert.deepEqual(where(on.inbox()), where(i), 'Inbox holds the same rows');
-  assert.equal(box({ tweaks: ID + 'x' }).ib.ibMark('working'), off.ib.ibMark('working'), 'only the exact id turns it on');
+test('the arc markup centres its dot (geometry: tests/qa-chat-status-marks.cjs measures it in Chromium); scoped, no switch left', () => {
+  const svg = box().ib.ibMark('working-new');
+  assert.match(svg, /viewBox="0 0 12 12"[^>]*><circle class="ch-sm-track" cx="6" cy="6" r="5.165" pathLength="100"\/><circle class="ch-sm-in ch-sm-new" cx="6" cy="6" r="2.25"\/>/, 'the dot centred in the arc');
+  const css = read('web/core/status-marks.css');
+  for (const line of css.split('\n').filter(l => /\{/.test(l) && !/^\s*(@keyframes|@media|\/\*| \*)/.test(l) && !/^\s*to \{/.test(l))) assert.ok(line.trim().startsWith('html:root'), 'applies for everyone: ' + line);
+  const catalog = JSON.parse(read('web/tweaks/catalog.json'));
+  assert.ok(!catalog.tweaks.includes('wizard/status-marks'), 'the switch is gone');
 });
 
-test('the switch\'s look is scoped to it, the arc markup centres its dot (geometry: tests/qa-chat-status-marks.cjs measures it in Chromium); listed and linked', () => {
-  const css = read('web/tweaks/wizard/status-marks/tweak.css');
-  const sel = `html[data-tweaks~="${ID}"]`;
-  for (const line of css.split('\n').filter(l => /\{/.test(l) && !/^\s*(@keyframes|@media|\/\*| \*)/.test(l) && !/^\s*to \{/.test(l))) assert.ok(line.trim().startsWith(sel), 'scoped to the switch: ' + line);
-  const svg = box({ tweaks: ID }).ib.ibMark('working-new');
-  assert.match(svg, /viewBox="0 0 12 12"[^>]*><circle class="ch-sm-track" cx="6" cy="6" r="5.165" pathLength="100"\/><circle class="ch-sm-in ch-sm-new" cx="6" cy="6" r="2.25"\/>/, 'the dot centred in the arc');
-  const manifest = JSON.parse(read('web/tweaks/wizard/status-marks/manifest.json')), catalog = JSON.parse(read('web/tweaks/catalog.json'));
-  assert.equal(manifest.id, ID); assert.deepEqual(manifest.issues, ['humanitylabs-org/wizard-ux#2354']);
-  assert.ok(catalog.tweaks.includes(ID)); assert.ok(!catalog.defaults.includes(ID), 'off by default');
+test('a saved on/off for the removed switch is cleared from this device, other choices kept', async () => {
+  const storage = new Map([['wos.skin', 'obsidian'], ['wos.channel.v1', 'latest'],
+    ['wos.skin-tweaks.v1', JSON.stringify({ version: 1, off: {}, preset: 'none', mix: { 'wizard/status-marks': true, 'miguel/send-and-go': true }, defaultsMigrated: true, machinesHomeMoved: true, miguelLayoutMoved: true })]]);
+  let active = [];
+  const window = { WosSkin: { current: 'obsidian', families: [], familyOf: () => 'mizel' }, WosSkinHost: { personalState: { ready: false }, get tweakState() { return active; }, loadTweaks: async ids => { active = ids; } },
+    addEventListener() {}, dispatchEvent() {} };
+  vm.runInNewContext(read('web/core/experience.js'), { window, setTimeout, document: { baseURI: 'https://wizard.test/wizard-os-home/', addEventListener() {} }, Event, URL, AbortSignal, CustomEvent: class { constructor(t, o) { this.type = t; this.detail = o?.detail; } },
+    localStorage: { getItem: k => storage.get(k), setItem: (k, v) => storage.set(k, v) },
+    fetch: async url => ({ ok: true, json: async () => JSON.parse(read('web/' + url.pathname.split('/wizard-os-home/')[1])) }) });
+  await window.WosExperience.refresh();
+  const now = JSON.parse(storage.get('wos.skin-tweaks.v1'));
+  assert.equal(Object.hasOwn(now.mix, 'wizard/status-marks'), false); assert.equal(now.mix['miguel/send-and-go'], true, 'other choices kept');
+  assert.ok(!active.includes('wizard/status-marks'));
+  assert.ok(!window.WosExperience.state.tweaks.some(t => t.id === 'wizard/status-marks'), 'not offered as a switch');
 });

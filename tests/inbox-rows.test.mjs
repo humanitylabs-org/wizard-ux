@@ -164,11 +164,11 @@ test('renderer: Signal rows: round avatar, sender line with the time and dot, ti
   assert.deepEqual(r.map(x => x.pinned), [false, false, true, true, false, false, false, false, false]);
   const by = Object.fromEntries(r.map(x => [x.id, x.body]));
   assert.match(by.new1, /<span class="ch-ib-av ch-ib-ti"[^>]*data-tag-icon="plane"><svg class="ch-ti-ic" data-icon="plane"/, 'avatar: the tag\'s line icon (tinted tag icons, issue 2324)');
-  assert.match(by.new1, /<span class="ch-ib-from">Trip<\/span><span class="ch-ib-meta"><time>ago<\/time><span class="ch-ib-mk"><i class="ch-chan-dot new"/, 'sender line: the first tag, then the time and the unread dot');
+  assert.match(by.new1, /<span class="ch-ib-from">Trip<\/span><span class="ch-ib-meta"><time>ago<\/time><span class="ch-ib-mk ch-sm" data-mark="new"><i class="ch-chan-dot ch-sm-dot new"/, 'sender line: the first tag, then the time and the unread dot');
   assert.match(by.new1, /<span class="ch-ib-l2"><b class="ch-ib-t">T new1<\/b><\/span>/, 'the title alone on its line');
   assert.match(by.new1, / aria-description="Reply of new1"/, 'the latest agent message is the row\'s description');
   assert.match(by.y1, / aria-description="A or B\?"/, 'needs you: the ask');
-  assert.match(by.y1, /ch-chan-dot"/, 'needs you: amber');
+  assert.match(by.y1, /ch-chan-dot ch-sm-dot"/, 'needs you: amber');
   assert.match(by.read1, /ch-ib-av ch-ib-subj[^>]*data-tint="2"[^>]*><svg class="ch-ti-ic" data-icon="message-circle"/, 'no tag: its subject avatar, a chat bubble when nothing matches (issue 2078, on for everyone)');
   assert.match(by.bg9, / aria-description="Failed: Stalled: login"/);
   assert.doesNotMatch(html, /class="ch-ib-pv"|class="ch-ib-arch"/, 'no preview line, no row Archive button');
@@ -178,7 +178,7 @@ test('renderer: Signal rows: round avatar, sender line with the time and dot, ti
   assert.equal(shared.extra(rows), 1, 'the waiting task counts once');
   assert.match(html, /<section class="ch-sec ch-act ch-ib open" data-sec="ready">.*<span>Inbox<\/span><small>7<\/small>/s, 'the Inbox count is the Inbox row count (Working is not counted)');
   assert.match(html, /^<section class="ch-sec ch-act open" data-sec="working"><button class="ch-sec-h" data-sectoggle="working" aria-expanded="true"><span>Working<\/span><small>2<\/small>/, 'Working is the first section (issue 1810)');
-  assert.match(by.w0, /ch-ib-mk[^]*ch-spin|class="ch-ib-mk"[^>]*>[^]*working/, 'a Working row carries the spinner');
+  assert.doesNotMatch(by.w0, /ch-spin|ch-sm-arc/, 'a Working row never carries a spinner or arc (status marks, issue 2354): amber, green or none only');
   assert.doesNotMatch(html, /data-sec="recent"|T q1/, 'no Recent, no quiet reply');
 });
 

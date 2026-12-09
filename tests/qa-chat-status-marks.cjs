@@ -1,5 +1,5 @@
 'use strict';
-// Chats status marks (wizard-ux issue 2354, switch wizard/status-marks), in a real browser. Disposable synthetic
+// Chats status marks (wizard-ux issue 2354; on for everyone since James's yes, 9 Dec 2026), in a real browser. Disposable synthetic
 // transport only, every write refused or answered locally. Phone 412x915 (Android) and the AI apps desktop's chats pane
 // (1440x960), in Nebula (dark) and Light (obsidian-light). Threads (Smart inbox off, so a finished chat he sent into is
 // in Inbox and in Sent › Done):
@@ -12,9 +12,8 @@
 //   d-read       finished and read (he sent into it)             Sent › Done: no mark (Inbox: no mark)
 //   i-both       finished, needs him and unread (mixed)          Inbox: amber dot (amber wins)
 //   r-<agent>-*  routed host-profile / container / restricted chats: the main agent's marks for the same states
-// QA_SWITCH=on (default): the marks above, one per row, Inbox never a spinner, the arc an open (not closed) ring that
-// turns, no second unread dot, bold title = unread. QA_SWITCH=off: today's marks (recorded, not asserted beyond "the
-// list draws"). Screenshots: QA_OUT/<shell>-<skin>-<on|off>-{inbox,sent}.png.
+// The marks above, one per row, Inbox never a spinner, the arc an open (not closed) ring that turns, no second unread
+// dot, bold title = unread. Screenshots: QA_OUT/<shell>-<skin>-{inbox,sent}.png.
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
 const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
@@ -22,7 +21,6 @@ const fs = require('node:fs'), path = require('node:path');
 const repo = path.resolve(__dirname, '..'), origin = process.env.QA_ORIGIN || 'https://chat-status-marks-2354.test', prefix = '/wizard-os-home/';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'chat-status-marks-evidence');
 const SHELLS = (process.env.QA_SHELLS || 'phone,aiapps').split(','), SKINS = (process.env.QA_SKINS || 'nebula,obsidian-light').split(',');
-const SW = (process.env.QA_SWITCH || 'on') === 'on', ID = 'wizard/status-marks';
 fs.mkdirSync(out, { recursive: true });
 const now = Date.now(), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms)), M = 60e3;
 const needs = ask => ({ state: 'needs_you', ask }), fyi = ask => ({ state: 'fyi', ask });
@@ -60,23 +58,22 @@ const WANT = {
   inbox: { 'd-new': 'new', 'd-needs': 'needs', 'i-both': 'needs', 'd-read': '', ...Object.fromEntries(Object.keys(ROUTED).flatMap(a => [[`r-${a}-new`, 'new'], [`r-${a}-read`, '']])) },
   sent: { 's-run': 'working', 's-run-needs': 'working-needs', 's-run-new': 'working-new', 's-run-both': 'working-needs', 'd-new': 'new', 'd-needs': 'needs', 'd-read': '' },
 };
-const report = { origin, web, switch: SW ? 'on' : 'off', cases: [] };
+const report = { origin, web, cases: [] };
 (async () => {
   const browser = await chromium.launch();
   try {
     for (const shell of SHELLS) for (const skin of SKINS) {
-      const phone = shell === 'phone', stem = `${shell}-${skin}-${SW ? 'on' : 'off'}`;
+      const phone = shell === 'phone', stem = `${shell}-${skin}`;
       const entry = { stem, errors: [], refused: [], writes: [] }; report.cases.push(entry);
       const context = await browser.newContext({ viewport: phone ? { width: 412, height: 915 } : { width: 1440, height: 960 }, isMobile: phone, hasTouch: phone, serviceWorkers: 'block', colorScheme: skin.includes('light') ? 'light' : 'dark', ...(phone ? { userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' } : {}) });
       try {
         await context.routeWebSocket('**/*', w => w.close());
-        const mix = SW ? { [ID]: true } : {};
-        await context.addInitScript(({ shell, mix, skin }) => {
+        await context.addInitScript(({ shell, skin }) => {
           if (window !== top) return;
           if (sessionStorage.getItem('qaBoot')) return; sessionStorage.setItem('qaBoot', '1');
           for (const [k, v] of Object.entries({ 'wos.shell': shell === 'phone' ? 'phone' : 'desktop', 'wux.shell': shell === 'phone' ? 'phone' : 'desktop', 'wos.desktop-view.v1': shell === 'aiapps' ? 'ai-apps' : 'classic', 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.welcome.v1': 'done', 'wos.skin': skin,
-            'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix }) })) localStorage.setItem(k, v);
-        }, { shell, mix, skin });
+            'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix: {} }) })) localStorage.setItem(k, v);
+        }, { shell, skin });
         await context.route('**/*', async r => {
           const q = r.request(), u = new URL(q.url()), method = q.method(), p = u.pathname;
           if (u.origin !== origin) { entry.refused.push({ method, url: q.url(), reason: 'external' }); return r.abort(); }
@@ -123,8 +120,6 @@ const report = { origin, web, switch: SW ? 'on' : 'off', cases: [] };
         // (the mouse off the left edge: the AI apps view's Apps sidebar flies out on a hover there)
         if (shell === 'aiapps') { await page.mouse.move(900, 500); await page.waitForFunction(() => document.documentElement.dataset.layout === 'ai-apps', null, { timeout: 15000 }); await nap(2500); }
         else await page.evaluate(() => __wos.openSheet('inbox'));
-        entry.tweakOn = await page.evaluate(id => (document.documentElement.dataset.tweaks || '').split(' ').includes(id), ID);
-        assert.equal(entry.tweakOn, SW, 'switch worn as asked');
         const vis = sel => page.locator(sel).filter({ visible: true }).first();
         // Each visible row: its list section, its one mark, the title's weight and the arc's geometry.
         const rows = () => page.evaluate(() => {
@@ -152,8 +147,7 @@ const report = { origin, web, switch: SW ? 'on' : 'off', cases: [] };
         entry.inbox = await rows(); await shot('inbox');
         await go('sent'); await vis('[data-chopen="s-run"]').waitFor({ timeout: 8000 }).catch(() => {});
         await nap(600); entry.sent = await rows(); await shot('sent');
-        if (SW) {
-          for (const [list, want] of Object.entries(WANT)) for (const [id, m] of Object.entries(want)) {
+                  for (const [list, want] of Object.entries(WANT)) for (const [id, m] of Object.entries(want)) {
             const got = entry[list][id];
             assert.ok(got, `${list}: ${id} is listed ${JSON.stringify(entry[list])}`);
             assert.equal(got.mark, m, `${list}: ${id} shows ${m || 'no mark'} ${JSON.stringify(got)}`);
@@ -184,15 +178,14 @@ const report = { origin, web, switch: SW ? 'on' : 'off', cases: [] };
           for (const [id, r] of Object.entries(entry.inbox)) assert.ok(!r.mark.startsWith('working') && !r.spins, `Inbox shows no spinner (${id})`);
           assert.deepEqual([...new Set(Object.values(entry.sent).map(r => r.sec))].sort(), ['sentProcessed', 'sentWorking'], 'Sent keeps Working and Done');
           assert.ok(['s-run', 's-run-needs', 's-run-new', 's-run-both'].every(id => entry.sent[id].sec === 'sentWorking') && ['d-new', 'd-needs', 'd-read'].every(id => entry.sent[id].sec === 'sentProcessed'), 'Working / Done grouping ' + JSON.stringify(entry.sent));
-        } else assert.ok(Object.keys(entry.inbox).length && Object.keys(entry.sent).length, 'off: both lists draw');
         assert.equal(entry.errors.length, 0, 'browser errors: ' + entry.errors.join('; '));
         entry.pass = true;
       } catch (e) { entry.failure = e.stack; const pages = context.pages(); if (pages[0]) await pages[0].screenshot({ path: path.join(out, stem + '-failure.png') }).catch(() => {}); }
-      finally { fs.writeFileSync(path.join(out, `report-${SW ? 'on' : 'off'}.json`), JSON.stringify(report, null, 2)); await context.close(); }
+      finally { fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 2)); await context.close(); }
     }
   } finally { await browser.close(); }
   const failed = report.cases.filter(c => !c.pass);
-  console.log(JSON.stringify({ switch: SW ? 'on' : 'off', cases: report.cases.length, passed: report.cases.length - failed.length, failed: failed.map(c => c.stem + ': ' + String(c.failure).split('\n')[0]),
+  console.log(JSON.stringify({ cases: report.cases.length, passed: report.cases.length - failed.length, failed: failed.map(c => c.stem + ': ' + String(c.failure).split('\n')[0]),
     seen: report.cases.map(c => [c.stem, Object.fromEntries(Object.entries(c.inbox || {}).map(([k, v]) => [k, v.mark])), Object.fromEntries(Object.entries(c.sent || {}).map(([k, v]) => [k, `${v.sec}:${v.mark}`]))]) }, null, 1));
   if (failed.length || !report.cases.length) process.exitCode = 1;
 })().catch(e => { console.error(e); process.exitCode = 1; });
