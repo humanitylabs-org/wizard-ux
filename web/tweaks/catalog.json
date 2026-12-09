@@ -34,8 +34,7 @@
     "wizard/settings-home",
     "wizard/attention-triage",
     "wizard/home-widgets",
-    "wizard/phone-bottom-tabs",
-    "wizard/inbox-cards"
+    "wizard/phone-bottom-tabs"
   ],
   "defaults": [],
   "promotedDefaults": [],
