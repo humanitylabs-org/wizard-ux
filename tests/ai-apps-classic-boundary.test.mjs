@@ -5,7 +5,6 @@ import { withShellParts } from './fixtures/shell-parts.mjs';
 import { withWebParts } from './fixtures/web-parts.mjs';
 import { between, runRecording } from './fixtures/source-slice.mjs';
 import { fixture } from './fixtures/tweaks.mjs';
-import { El, world, layout } from './fixtures/ai-apps-world.mjs';
 const settle = () => new Promise(r => setTimeout(r, 15));
 const dir = new URL('../web/layouts/ai-apps/', import.meta.url);
 const allowed = JSON.parse(withShellParts(withWebParts(readFileSync(new URL('./fixtures/ai-apps-classic-selectors.json', import.meta.url), 'utf8'))));
@@ -50,10 +49,4 @@ test('phone Chats parts reach the layout as shared WizChatsHost surfaces through
   assert.ok(api, 'a layout API'); const got = api.phone.chats();
   assert.equal(got.length, 1); assert.equal(got[0], one, 'the shell\'s own surfaces'); assert.ok(Object.isFrozen(got));
   f.adapter.chatsSurfaces = () => 'nope'; assert.equal(api.phone.chats().length, 0, 'anything else: none');
-  // the phone layout places a shown notification's route through the shared WizChatsHost
-  const w = world({ route: { home: false, view: 'thread', thread: '__new__', desk: 1, app: 'chats' } });
-  const pw = new El('div'); pw.className = 'win app-chats'; const pt = new El('div'); pt.className = 'ch-thread ch-notif-thread'; pw.append(pt); w.device.append(pw);
-  const placed = [], real = globalThis.WizChatsHost; globalThis.WizChatsHost = { ...real, placeNotificationRoute: n => placed.push(n) };
-  try { (await layout()).default(w.api); w.emit('render'); } finally { globalThis.WizChatsHost = real; }
-  assert.ok(placed.length > 0 && placed.at(-1) === pt, 'the notification on screen, from api.phone.chats()');
 });

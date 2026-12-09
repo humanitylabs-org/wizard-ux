@@ -247,7 +247,6 @@ export function keysPart({ aadVars, allOpenNow, anim, api, appKeyOf, applySizes,
   function paintTop(r = api.route()) {
     if (noteOn() || r.view !== 'thread' || (r.thread && r.thread !== '__new__')) aadVars.noteWant = false;
     if (r.home || r.view !== 'thread' || r.thread !== '__new__' || !onMainChats(r)) aadVars.draftWant = false;
-    for (const w of chatWindows()) { const s = host.chats(w.id); if (onScreen(s?.notification)) s.placeNotificationRoute(); }
     const h = here(r);
     paintAgents();
     paintOrbIdentity(h.app);

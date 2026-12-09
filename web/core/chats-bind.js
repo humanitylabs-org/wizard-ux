@@ -250,8 +250,6 @@ window.WizCore.chatsParts.bind = function ({ activityClick, actSetOrder, AGS, al
     // The lift that ends a long-press can land on the sheet's backdrop (the row sat under it): keep the sheet open.
     if (chatVars.rowSheet && e.target.closest('.ch-sheet') && !e.target.closest('.ch-sheet-b')) { if (e.detail === 0 || chatVars.rowSheet.outsidePress) closeRowSheet(); return true; }
     if (e.target.closest('[data-boom-id]') && w.thread) { const el = elOf(id); void BOOM()?.handle(e.target, r => { if (!showBoomMessage(el, r.anchor_at)) toast('!', 'That message is no longer in this thread', 2200); }); return true; }
-    const ngo = e.target.closest('.ch-notif-more [data-chnotif-go]'); if (ngo && w.thread) { window.WosSkinHost?.inboxAct?.('open', ngo.dataset.chnotifGo); return true; }
-    const nda = e.target.closest('.ch-notif-more [data-chnotif-doneall]'); if (nda && w.thread) { void notifDoneAll(id, nda.dataset.chnotifDoneall); return true; }
     // Alerts as equal cards (wizard-ux issue 2214): open a card in place, Done with all, Have <agent> handle all.
     const acg = e.target.closest('.ch-acards [data-chnotif-go]'); if (acg && w.thread) { notifCardGo(id, acg.dataset.chnotifGo); return true; }
     const acd = e.target.closest('.ch-acards [data-chnotif-doneall]'); if (acd && w.thread) { void notifDoneAll(id, acd.dataset.chnotifDoneall); return true; }
