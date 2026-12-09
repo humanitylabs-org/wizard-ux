@@ -172,7 +172,8 @@ function pickPage() {
 }
 
 test('the keys guide is chips in place, no boxes: ↓ on the next Ready chat, F W R on window buttons, no H J K L (retired for ⌥L light), words only on Speak', () => {
-  const f = { id: 'a1', app: 'frame' }, g = keysGuide({ focused: () => f, ws: [{ id: 'd1', wins: ['a1'] }], W: { a1: f } });
+  const f = { id: 'a1', app: 'frame' }, g = keysGuide({ focused: () => f, ws: [{ id: 'd1', wins: ['a1'] }], W: { a1: f },
+    rect: n => n.id === 'searchBtn' ? { left: 300, right: 330, top: 0, bottom: 40 } : null });
   const win = g.add('<div class="win"><div class="wbar"><span class="t">Maps</span><button data-wact="mono"></button><button data-wact="close"></button><button data-wact="reload"></button></div><div class="wbody"></div></div>');
   g.ctx.winEl = () => win;
   const chips = g.show(false);
@@ -271,6 +272,7 @@ test('⌥] / ⌥[ walk this desk\'s windows left to right (Chats: list, then mes
   const ctx = {
     W, ws, CSS: { escape: s => s }, getComputedStyle: () => ({ visibility: 'visible' }),
     winEl: id => els[id], $$: () => [], listRows: id => [els[id].row], log: s => st.log.push(s),
+    twin: { left: null, right: null, full: '' }, twinShown: () => false,
     get document() { return { get activeElement() { return st.active; } }; },
     focused: () => W[ws[st.cur].focus], focusWin: id => { ws[st.cur].focus = id; },
     focusInside: id => { const w = W[id]; st.active = w.app === 'chats' && w.thread ? els[id].ta : { win: id, kind: 'win', closest: () => null }; },
@@ -310,11 +312,12 @@ test('⌥] / ⌥[ walk this desk\'s windows left to right (Chats: list, then mes
 test('⌥N opens a New chat on this desk beside the app in front, and holding ⌥ shows it there', () => {
   const k = desktopKeys(); k.key('KeyN');
   assert.deepEqual(k.calls.slice(-2), [['chanPost'], ['newChat']], 'a channel post first, else a plain New chat (no fresh copy)');
-  // guide: no Chats on this desk: N with its word on the app in front
+  // guide: no Chats on this desk: N a bare keycap on the app in front, its word in the aria-label
   const f = { id: 'a1', app: 'frame' }, g = keysGuide({ focused: () => f, ws: [{ id: 'd1', wins: ['a1'] }], W: { a1: f } });
   const win = g.add('<div class="win"><div class="wbody"></div></div>'); g.ctx.winEl = () => win;
   g.show(false);
-  assert.deepEqual(g.on('N', '.wbody').map(c => c.word), ['New chat']);
+  assert.deepEqual(g.on('N', '.wbody').map(c => c.word), ['']);
+  assert.deepEqual(g.on('N', '.wbody').map(c => c.label), ['⌥ N: New chat']);
   // a view that puts N on its own New chat button: N shows once, there
   g.ctx.window.WosSkinHost = { keyChips: () => [{ key: 'N', el: g.document.querySelector('#logo') }] };
   g.show(false); assert.deepEqual(g.on('N').map(c => c.on.id), ['logo']);
@@ -328,14 +331,18 @@ test('Omarchy-style keys: ⌥− / ⌥= resize, ⌥⇧W reopens, ⌥Z jumps back
   const p = desktopKeys({ pal: { hidden: false }, palMode: 'apps', settingsFocused: () => false }); p.key('KeyF');
   assert.deepEqual(p.names().filter(n => n === 'closePalette' || n === 'toggleMono'), ['closePalette', 'toggleMono']);
   const s = desktopKeys({ pal: { hidden: false }, palMode: 'search', settingsFocused: () => false }); s.key('KeyF'); assert.ok(!s.names().includes('toggleMono'), 'the search palette keeps them');
-  // guide: ⇧W Reopen under W, = − on the window's edge, Z Back on where it goes back to
+  // guide: ⇧W Reopen under W, = − on the window's edge, Z Back on where it goes back to (bare keycaps; the
+  // words now live only in the aria-label)
   const f = { id: 'a1', app: 'frame' };
   const g = keysGuide({ focused: () => f, ws: [{ id: 'd1', wins: ['a1', 'b1'] }], W: { a1: f }, closedWins: [{ w: { id: 'gone' } }], resizable: () => true, spotPrev: 'home', spotLive: () => true });
   const win = g.add('<div class="win"><div class="wbar"><button data-wact="close"></button></div><div class="wbody"></div></div>'); g.ctx.winEl = () => win;
   g.show(false);
-  assert.deepEqual(g.on('⇧W', '[data-wact="close"]').map(c => c.word), ['Reopen']);
-  assert.deepEqual(g.on('=', '.wbody').map(c => c.word), ['Wider']); assert.deepEqual(g.on('−', '.wbody').map(c => c.word), ['Narrower']);
-  assert.deepEqual(g.on('Z').map(c => [c.on.id, c.word]), [['logo', 'Back']]);
+  assert.deepEqual(g.on('⇧W', '[data-wact="close"]').map(c => c.word), ['']);
+  assert.deepEqual(g.on('⇧W', '[data-wact="close"]').map(c => c.label), ['⌥ ⇧W: Reopen closed window']);
+  assert.deepEqual(g.on('=', '.wbody').map(c => c.word), ['']); assert.deepEqual(g.on('−', '.wbody').map(c => c.word), ['']);
+  assert.deepEqual(g.on('=', '.wbody').map(c => c.label), ['⌥ =: Wider']); assert.deepEqual(g.on('−', '.wbody').map(c => c.label), ['⌥ −: Narrower']);
+  assert.deepEqual(g.on('Z').map(c => [c.on.id, c.word]), [['logo', '']]);
+  assert.deepEqual(g.on('Z').map(c => c.label), ['⌥ Z: Back to where you were']);
 });
 
 test('resize keeps the stock split until asked, and is kept per desk', () => {
@@ -356,10 +363,11 @@ test('⌥L flips Dark / Light within the same skin, shown on the Settings gear; 
   const set = [], fl = fn('function flipLight() {', { window: { WosSkin: { twin: () => skins.WosSkin.twin('obsidian'), set: id => set.push(id) } }, log() {} });
   fl.flipLight(); assert.deepEqual(set, ['obsidian-light']);
   for (const [a, b] of [['obsidian', 'obsidian-light'], ['obsidian-light', 'obsidian'], ['landscapes', 'landscapes-light'], ['landscapes-light', 'landscapes']]) assert.equal(skins.WosSkin.twin(a)?.id, b, a);
-  // the gear says where it goes
+  // the gear says where it goes; a bare keycap now, its Light/Dark word only in the aria-label
   for (const light of [true, false]) {
     const g = keysGuide(); g.ctx.window.WosSkin = { twin: () => ({ id: 'x', light }) };
-    g.show(false); assert.deepEqual(g.on('L', '#settingsBtn').map(c => c.word), [light ? 'Light' : 'Dark']);
+    g.show(false); assert.deepEqual(g.on('L', '#settingsBtn').map(c => c.word), ['']);
+    assert.deepEqual(g.on('L', '#settingsBtn').map(c => c.label), ['⌥ L: Dark / Light']);
   }
   // closed windows come back from the store after a reload (the last 12 whole entries)
   const kept = Array.from({ length: 14 }, (_, i) => ({ w: { id: 'w' + i } }));
@@ -367,69 +375,50 @@ test('⌥L flips Dark / Light within the same skin, shown on the Settings gear; 
   assert.deepEqual(closed.map(c => c.w.id), kept.slice(-12).map(c => c.w.id));
 });
 
-/* Desktop keys refresh (wizard-ux issue 2227, switch wizard/desktop-keys-refresh, off by default): one hold-left-⌥ map
- * around the Chats + Messenger view. Browser proof (4 dock edges x Desks / Chats + Messenger x 1280 / 1440 / 1920, every
- * key): tests/qa-desktop-keys-refresh.cjs. */
-const REFRESH = 'wizard/desktop-keys-refresh';
+/* Desktop keys refresh (wizard-ux issue 2227): one hold-left-⌥ map around the Chats + Messenger view, on for everyone.
+ * Browser proof (4 dock edges x Desks / Chats + Messenger x 1280 / 1440 / 1920, every key): tests/qa-desktop-keys-refresh.cjs. */
 const pickanySrc = readFileSync(new URL('../web/desktop/desktop-pickany.js', import.meta.url), 'utf8');
-const pinnedDoc = pinned => ({ activeElement: null, documentElement: { dataset: { pinned, tweaks: `wizard/desktop-dials wizard/chats-messenger-view ${REFRESH}` } } });
+const pinnedDoc = pinned => ({ activeElement: null, documentElement: { dataset: { pinned, tweaks: 'wizard/desktop-dials wizard/chats-messenger-view' } } });
 
-test('keys refresh: a tweak package listed in the catalog, linked to its issue, off by default', () => {
-  const catalog = JSON.parse(readFileSync(new URL('../web/tweaks/catalog.json', import.meta.url), 'utf8'));
-  assert.ok(catalog.tweaks.includes(REFRESH)); assert.ok(!catalog.defaults.includes(REFRESH));
-  const m = JSON.parse(readFileSync(new URL('../web/tweaks/wizard/desktop-keys-refresh/manifest.json', import.meta.url), 'utf8'));
-  assert.deepEqual([m.id, m.area, m.issues], [REFRESH, 'desktop', ['humanitylabs-org/wizard-ux#2227']]);
-  // the shell reads the switch itself (desktop.js keysV2), from html[data-tweaks]
-  const read = tweaks => vm.runInNewContext(`${lineOf('  const keysV2 = () =>').trim()}\nkeysV2();`, { document: { documentElement: { dataset: { tweaks } } } });
-  assert.equal(read(`wizard/desktop-dials ${REFRESH}`), true); assert.equal(read('wizard/desktop-dials'), false); assert.equal(read(undefined), false);
-});
-
-test('keys refresh off: every key as before (⌥L / ⌥R fold a pinned side, ⌥M ⌥E ⌥B do nothing)', () => {
-  const k = desktopKeys({ document: pinnedDoc('both') });
-  k.key('KeyL'); assert.deepEqual(k.calls.at(-1), ['twinFold', 'left'], 'dials: ⌥L folds the left side');
-  k.key('KeyR'); assert.deepEqual(k.calls.at(-1), ['twinFold', 'right']);
-  for (const code of ['KeyM', 'KeyE', 'KeyB']) { const o = desktopKeys(), e = o.key(code); assert.ok(!e.defaultPrevented, code); assert.ok(!o.names().some(n => /threadAct|openApp|twinFocus/.test(n)), code); }
-});
-
-test('keys refresh on: ⌥L is always Dark / Light and ⌥R always refresh; ⌥⇧I / ⌥⇧M fold the columns', () => {
+test('keys refresh: ⌥L is always Dark / Light and ⌥R always refresh; ⌥⇧I / ⌥⇧M fold the columns', () => {
   for (const pinned of ['both', 'ai', 'messenger', '']) {
-    const k = desktopKeys({ keysV2: () => true, document: pinnedDoc(pinned) });
+    const k = desktopKeys({ document: pinnedDoc(pinned) });
     k.key('KeyL'); assert.deepEqual(k.calls.at(-1), ['flipLight'], 'L ' + pinned);
     k.key('KeyR'); assert.deepEqual(k.calls.at(-1), ['reloadCurrent'], 'R ' + pinned);
   }
-  const folds = [], k = desktopKeys({ keysV2: () => true, document: pinnedDoc('both'), twinFold: side => { folds.push(side); return true; } });
+  const folds = [], k = desktopKeys({ document: pinnedDoc('both'), twinFold: side => { folds.push(side); return true; } });
   k.key('KeyI', { shiftKey: true }); k.key('KeyM', { shiftKey: true });
   assert.deepEqual(folds, ['left', 'right']);
-  const none = desktopKeys({ keysV2: () => true, document: pinnedDoc(''), twinFold: () => false }); none.key('KeyI', { shiftKey: true });
+  const none = desktopKeys({ document: pinnedDoc(''), twinFold: () => false }); none.key('KeyI', { shiftKey: true });
   assert.equal(none.names().at(-1), 'toast', 'no dials: a word, never another key');
 });
 
-test('keys refresh on: ⌥E archives and ⌥B snoozes the open chat; ⌥X still resolves', () => {
+test('keys refresh: ⌥E archives and ⌥B snoozes the open chat; ⌥X still resolves', () => {
   const w = { id: 'w1', app: 'chats', thread: 's1' };
   for (const [code, act] of [['KeyE', 'done'], ['KeyB', 'snooze'], ['KeyX', 'resolve']]) {
-    const k = desktopKeys({ keysV2: () => true, focused: () => w, mainChats: x => x?.app === 'chats', winEl: () => ({ querySelector: () => ({}) }), panelHas: () => false, twinOn: () => false });
+    const k = desktopKeys({ focused: () => w, mainChats: x => x?.app === 'chats', winEl: () => ({ querySelector: () => ({}) }), panelHas: () => false, twinOn: () => false });
     const e = k.key(code); assert.ok(e.defaultPrevented, code);
     assert.deepEqual(k.calls.find(c => c[0] === 'CHATS.threadAct').slice(1, 4), ['w1', 's1', act], code);
   }
   // on a Mac, in an editable text field ⌥E / ⌥B type é / ∫: the field keeps them (off the Mac, or not typing, they act)
   for (const [mac, field, acts] of [[true, true, false], [true, false, true], [false, true, true]]) {
-    const ta = { readOnly: false }, k = desktopKeys({ keysV2: () => true, IS_MAC: mac, textField: n => field && n === ta, keyField: () => ta, focused: () => w, mainChats: x => x?.app === 'chats', winEl: () => ({ querySelector: () => ({}) }), panelHas: () => false, twinOn: () => false });
+    const ta = { readOnly: false }, k = desktopKeys({ IS_MAC: mac, textField: n => field && n === ta, keyField: () => ta, focused: () => w, mainChats: x => x?.app === 'chats', winEl: () => ({ querySelector: () => ({}) }), panelHas: () => false, twinOn: () => false });
     const e = k.key('KeyE'); assert.equal(!!e.defaultPrevented, acts, JSON.stringify({ mac, field })); assert.equal(k.names().includes('CHATS.threadAct'), acts);
   }
   // the app selector lets them (and ⌥M) through like every window key: it steps aside, then the key acts
   for (const code of ['KeyE', 'KeyB', 'KeyM']) {
-    const k = desktopKeys({ keysV2: () => true, pal: { hidden: false }, palMode: 'apps', focused: () => w, mainChats: x => x?.app === 'chats', winEl: () => ({ querySelector: () => ({}) }), panelHas: () => false, twinOn: () => false, queueMicrotask() {} });
+    const k = desktopKeys({ pal: { hidden: false }, palMode: 'apps', focused: () => w, mainChats: x => x?.app === 'chats', winEl: () => ({ querySelector: () => ({}) }), panelHas: () => false, twinOn: () => false, queueMicrotask() {} });
     const e = k.key(code); assert.ok(e.defaultPrevented, code);
     assert.ok(k.names().includes(code === 'KeyM' ? 'humanColumnKey' : 'CHATS.threadAct'), code + ': ' + k.names());
   }
 });
 
-test('keys refresh on: ⌥M is the human chats column; outside the view it opens the Messenger slot app', () => {
-  const k = desktopKeys({ keysV2: () => true });
+test('keys refresh: ⌥M is the human chats column; outside the view it opens the Messenger slot app', () => {
+  const k = desktopKeys();
   const e = k.key('KeyM'); assert.ok(e.defaultPrevented); assert.equal(k.names().at(-1), 'humanColumnKey');
   // ⌥I goes to the AI chats column only while it is shown; else the chat list, as before
-  const i = desktopKeys({ keysV2: () => true, aiCol: () => ({ id: 'l1' }) }); i.key('KeyI'); assert.equal(i.names().at(-1), 'aiColumnKey');
-  const i0 = desktopKeys({ keysV2: () => true, aiCol: () => null }); i0.key('KeyI'); assert.equal(i0.names().at(-1), 'openChatsList');
+  const i = desktopKeys({ aiCol: () => ({ id: 'l1' }) }); i.key('KeyI'); assert.equal(i.names().at(-1), 'aiColumnKey');
+  const i0 = desktopKeys({ aiCol: () => null }); i0.key('KeyI'); assert.equal(i0.names().at(-1), 'openChatsList');
   // the real helpers (the part's own code, read here): ⌥M opens the Messenger slot app outside the view, the column in it
   const helper = block(pickanySrc, '  function humanColumnKey() {');
   const run = ctx => { const calls = []; runRecording(`${helper}\nthis.humanColumnKey = humanColumnKey;`, { calls, ...ctx }).humanColumnKey(); return calls.map(c => c[0]); };
@@ -437,10 +426,10 @@ test('keys refresh on: ⌥M is the human chats column; outside the view it opens
   assert.deepEqual(run({ humanCol: () => ({ id: 'r1' }), winEl: () => ({ querySelector: () => null }), focused: () => null, log() {} }), ['twinFocus']);
 });
 
-test('keys refresh on: the guide puts a dock chip on the side facing the screen and drops the words', () => {
-  const at = (dock, v2 = true) => {
-    const g = keysGuide({ keysV2: () => v2, rect: n => n.id === 'logo' ? { left: 700, right: 736, top: 400, bottom: 434, width: 36, height: 34, x: 700, y: 400 } : null });
-    g.document.documentElement.dataset.dock = dock; g.document.documentElement.dataset.tweaks = v2 ? REFRESH : '';
+test('keys refresh: the guide puts a dock chip on the side facing the screen and drops the words', () => {
+  const at = dock => {
+    const g = keysGuide({ rect: n => n.id === 'logo' ? { left: 700, right: 736, top: 400, bottom: 434, width: 36, height: 34, x: 700, y: 400 } : null });
+    g.document.documentElement.dataset.dock = dock;
     g.show(false);
     const c = g.document.querySelectorAll('#keyHints .kh-chip').find(n => n.target?.id === 'logo');
     return { x: parseInt(c.style.left), y: parseInt(c.style.top), words: g.document.querySelectorAll('#keyHints .kh-lab').length };
@@ -450,32 +439,29 @@ test('keys refresh on: the guide puts a dock chip on the side facing the screen 
   assert.deepEqual(at('bottom'), { x: 708, y: 381, words: 0 }, 'bottom dock: above');
   assert.deepEqual(at('left'), { x: 739, y: 409, words: 0 }, 'left dock: to its right');
   assert.deepEqual(at('right'), { x: 677, y: 409, words: 0 }, 'right dock: to its left');
-  assert.deepEqual({ ...at('left', false), words: 0 }, { x: 708, y: 437, words: 0 }, 'switch off: below, as before');
 });
 
-test('keys refresh on: the column title bars name ⌥⇧I / ⌥⇧M and ⌥F', () => {
+test('keys refresh: the column title bars name ⌥⇧I / ⌥⇧M and ⌥F', () => {
   const twinCode = readFileSync(new URL('../web/desktop/desktop-twin.js', import.meta.url), 'utf8');
-  const bar = v2 => {
+  const bar = () => {
     const html = { dataset: { tweaks: 'wizard/desktop-dials wizard/chats-messenger-view', deskView: 'chats-messenger', pinned: 'both' }, toggleAttribute() {} };
     const stage = { clientWidth: 1388, style: { setProperty() {}, removeProperty() {} }, querySelector: () => null, appendChild: n => n, addEventListener() {} };
     const ctx = { window: { WizCore: {} }, document: { documentElement: html, activeElement: null, getElementById: () => null, createElement: () => ({}), querySelector: () => null }, MutationObserver: class { observe() {} }, localStorage: { getItem: () => null, setItem() {} }, setTimeout: () => 0, requestAnimationFrame: () => 0 };
     vm.createContext(ctx); vm.runInContext(twinCode, ctx);
     const APP = { messenger: { id: 'messenger', kind: 'wizard', name: 'Messenger', url: '/messenger/' } }, twin = { left: null, right: 'r1', open: { left: false, right: true }, full: '', fold: { left: false, right: false } };
-    const part = ctx.window.WizCore.desktopParts.twin({ $$: () => [], APP, APPS: [APP.messenger], appOf: () => APP.messenger, CHATS: {}, desktopVars: { W: { r1: { id: 'r1', app: 'frame', appId: 'messenger' } } }, esc: String, ico: () => '', mountWin: () => ({}), render() {}, save() {}, stage, toast() {}, twin, twinOn: () => true, twinSides: () => ['left', 'right'], uid: () => 'x', winTitle: () => 'Messenger', keysV2: () => v2 });
+    const part = ctx.window.WizCore.desktopParts.twin({ $$: () => [], APP, APPS: [APP.messenger], appOf: () => APP.messenger, CHATS: {}, desktopVars: { W: { r1: { id: 'r1', app: 'frame', appId: 'messenger' } } }, esc: String, ico: () => '', mountWin: () => ({}), render() {}, save() {}, stage, toast() {}, twin, twinOn: () => true, twinSides: () => ['left', 'right'], uid: () => 'x', winTitle: () => 'Messenger' });
     return part.twinBar({ id: 'r1', app: 'frame', appId: 'messenger' }, APP.messenger);
   };
-  assert.match(bar(false), /aria-keyshortcuts="Alt\+R"/); assert.doesNotMatch(bar(false), /Alt\+F/);
-  assert.match(bar(true), /aria-keyshortcuts="Alt\+Shift\+M"/); assert.match(bar(true), /title="Fold \(⌥⇧M\)"/); assert.match(bar(true), /aria-keyshortcuts="Alt\+F"/);
+  assert.match(bar(), /aria-keyshortcuts="Alt\+Shift\+M"/); assert.match(bar(), /title="Fold \(⌥⇧M\)"/); assert.match(bar(), /aria-keyshortcuts="Alt\+F"/);
 });
 
-test('keys refresh on: ⌥[ ] step the AI chats column, this desk, then the human chats column, by screen position', () => {
+test('keys refresh: ⌥[ ] step the AI chats column, this desk, then the human chats column, by screen position', () => {
   const steps = readFileSync(new URL('../web/desktop/desktop-steps.js', import.meta.url), 'utf8');
   const code = block(steps, '  function deskStops(');
   const at = { l: 10, a: 500, b: 900, r: 1300 };
   const el = id => ({ id, hidden: false, classList: { contains: () => false }, getBoundingClientRect: () => ({ left: at[id], width: 100, top: 0, height: 100 }) });
-  const run = (v2, homeOpen = false) => runRecording(`${between(steps, '  const colStop = ', ';\n')};\nconst twoSides = () => false;\n${code}\nthis.deskStops = deskStops;`,
-    { keysV2: () => v2, twin: { left: 'l', right: 'r', full: '' }, twinShown: () => true, winEl: el, desktopVars: { homeOpen, cur: 0, ws: [{ wins: ['b', 'a'] }], W: {} } }).deskStops().map(s => String(s[0])).join(' ');
-  assert.equal(run(true), 'l a b r');
-  assert.equal(run(false), 'a b', 'off: the desk only, as before');
-  assert.equal(run(true, true), 'l r', 'Home in the middle: the two columns');
+  const run = homeOpen => runRecording(`${between(steps, '  const colStop = ', ';\n')};\nconst twoSides = () => false;\n${code}\nthis.deskStops = deskStops;`,
+    { twin: { left: 'l', right: 'r', full: '' }, twinShown: () => true, winEl: el, desktopVars: { homeOpen, cur: 0, ws: [{ wins: ['b', 'a'] }], W: {} } }).deskStops().map(s => String(s[0])).join(' ');
+  assert.equal(run(false), 'l a b r');
+  assert.equal(run(true), 'l r', 'Home in the middle: the two columns');
 });

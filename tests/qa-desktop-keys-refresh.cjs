@@ -1,13 +1,12 @@
 'use strict';
-// Desktop keys refresh (wizard-ux issue 2227, switch wizard/desktop-keys-refresh) in a real browser, on a synthetic box (no
+// Desktop keys refresh (wizard-ux issue 2227) in a real browser, on for everyone, on a synthetic box (no
 // owner reads or writes reach a real one) with a synthetic Messenger (buttons and a search marked data-wz-key) and Notes.
 // 1. The hold-left-⌥ guide: dock top / bottom / left / right x Desks / Chats + Messenger x 1280 / 1440 / 1920: no card,
 //    no two chips overlap, every chip and the legend on screen, the legend never over a window, dock chips on the side of
 //    the dock control that faces the screen, both columns' chips (I N ↓ on the left, M on the right, ⇧I ⇧M with the dials).
 // 2. The keys: ⌥I / ⌥M (and again), ⌥[ ] across the columns and the desk, ⌥F, ⌥⇧I / ⌥⇧M, ⌥L / ⌥R, ⌥E / ⌥B, ⌥↓, ⌥D, ⌥G.
-// 3. Switch off: the old meanings (⌥L folds with the dials, ⌥M nothing, no column chips).
 // Run: QA_PLAYWRIGHT=<playwright> QA_OUT=<dir> node tests/qa-desktop-keys-refresh.cjs   (QA_WEB=<web> another build;
-// QA_ONLY=guide|keys|off; QA_SHOTS=0 no screenshots)
+// QA_ONLY=guide|keys; QA_SHOTS=0 no screenshots)
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
 const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
@@ -15,7 +14,7 @@ const fs = require('node:fs'), path = require('node:path');
 const repo = path.resolve(__dirname, '..'), origin = 'https://desktop-keys-2227.test', prefix = '/wizard-os-home/';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'desktop-keys-refresh-evidence');
 fs.mkdirSync(out, { recursive: true });
-const SWITCH = 'wizard/desktop-keys-refresh', SHOTS = process.env.QA_SHOTS !== '0';
+const SHOTS = process.env.QA_SHOTS !== '0';
 const now = Date.now(), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms));
 const ROWS = [
   { id: 'qa-1', title: 'Launch checklist', at: now - 5 * 36e5, preview: 'Which date works?' },
@@ -29,11 +28,11 @@ body{margin:0;font:15px system-ui;background:#101018;color:#eee}header{display:f
 <button class="row">Anna</button><button class="row">Ben</button></body></html>`;
 const NOTES = '<!doctype html><html><head><title>Notes</title></head><body style="margin:0;font:15px system-ui;background:#fdf6e3"><h3>Notes</h3><button>Add</button></body></html>';
 
-async function boot(browser, { on = true, dials = { dock: 'top', pinned: 'both' }, width = 1440, height = 900, voice = true }) {
+async function boot(browser, { dials = { dock: 'top', pinned: 'both' }, width = 1440, height = 900, voice = true }) {
   const context = await browser.newContext({ viewport: { width, height }, serviceWorkers: 'block' });
   const entry = { errors: [], refused: [], posts: [] };
   await context.routeWebSocket('**/*', w => w.close());
-  const mix = { 'wizard/desktop-chats': true, 'wizard/desktop-dials': true, 'wizard/chats-messenger-view': true, ...(on ? { [SWITCH]: true } : {}),
+  const mix = { 'wizard/desktop-chats': true, 'wizard/desktop-dials': true, 'wizard/chats-messenger-view': true,
     ...Object.fromEntries((process.env.QA_EXTRA || '').split(',').filter(Boolean).map(id => [id, true])) }; // QA_EXTRA: other switches on too (e.g. wizard/centre-dock)
   await context.addInitScript(({ mix, dials }) => {
     if (window !== top) return;
@@ -220,26 +219,9 @@ async function caseKeys(browser, report) {
   } finally { r.errors = entry.errors; await context.close(); }
   assert.deepEqual(r.errors, [], 'keys: page errors');
 }
-async function caseOff(browser, report) {
-  const { context, page, entry } = await boot(browser, { on: false, dials: { dock: 'left', pinned: 'both' } });
-  const r = { case: 'off' }; report.push(r);
-  try {
-    await page.mouse.click(720, 300); await nap(200);
-    const g = await holdGuide(page, 'off-left-both.png'); r.inLeft = g.inLeft; r.inRight = g.inRight;
-    assert.deepEqual([g.inLeft.length, g.inRight.length], [0, 0], 'off: no column chips, as before');
-    r.m = await (async () => { await page.keyboard.press('Alt+KeyM'); await nap(500); return where(page); })();
-    assert.notEqual(r.m.col, 'right', 'off: ⌥M does nothing');
-    await page.keyboard.press('Alt+KeyL'); await nap(700); r.fold = await colState(page);
-    assert.ok(r.fold.left.fold, 'off: ⌥L still folds the left side with the dials');
-    r.titles = await page.evaluate(() => [...document.querySelectorAll('#twinLayer .wbar [data-wact]')].map(b => b.getAttribute('aria-keyshortcuts') || ''));
-    assert.ok(r.titles.includes('Alt+L') && !r.titles.includes('Alt+F'), 'off: title bars as before: ' + r.titles);
-  } finally { r.errors = entry.errors; await context.close(); }
-  assert.deepEqual(r.errors, [], 'off: page errors');
-}
 if (require.main === module) (async () => {
   const browser = await chromium.launch(), report = [], only = process.env.QA_ONLY || '';
   try {
-    if (!only || only === 'off') await caseOff(browser, report);
     if (!only || only === 'keys') await caseKeys(browser, report);
     if (!only || only === 'guide') await caseGuide(browser, report);
   } finally { await browser.close(); fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 2)); console.log(JSON.stringify(report.map(r => ({ ...r, chips: r.chips?.join(' ') })), null, 1)); }
