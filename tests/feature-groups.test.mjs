@@ -62,7 +62,7 @@ function harness({ channel = 'latest', appFails = false } = {}) {
     const ds = {}; for (const [k, v] of Object.entries(attrs)) ds[k.replace(/-([a-z])/g, (_, c) => c.toUpperCase())] = v;
     return { dataset: ds, disabled: false, getAttribute: a => a === 'aria-checked' ? String(attrs.checked === true) : null, setAttribute() {}, querySelector: () => null };
   } }); };
-  return { page, tap, fetched, toggled, cat, tweaks };
+  return { page, tap, fetched, toggled, cat, tweaks, root };
 }
 const tick = async () => { for (let i = 0; i < 10; i++) await new Promise(r => setTimeout(r, 0)); };
 const groups = html => [...html.matchAll(/<div class="tw-area[^"]*" data-try-area="([^"]+)"[^>]*><h5[^>]*>(?:<span>)?([^<]*)(?:<\/span><small>[^<]*<\/small>)?<\/h5>([^]*?)(?=<div class="tw-area|<\/div><\/div>$|$)/g)]
@@ -108,6 +108,14 @@ test('App Manager unreachable: the shell groups still show, with no app groups',
 test('For everyone: no Try new features list, grouped or not', async () => {
   const h = harness({ channel: 'stable' });
   assert.doesNotMatch(h.page(), /data-try-area|data-try-features/);
+});
+
+test('the mounted page redraws itself once the App Manager catalog read lands, with no new focus', async () => {
+  const h = harness();
+  const first = h.page(); // opens the page: the first read is still in flight, so no app rows yet
+  assert.doesNotMatch(first, /data-chat-tweak="wizard-calendar/, 'app rows not painted before the read answers');
+  await tick(); // the read answers; paintTweakCards repaints the mounted page on its own
+  assert.match(h.root.innerHTML, /data-chat-tweak="wizard-calendar:week-numbers"/, 'the open page now shows the app switches, without a new focus() call');
 });
 
 const AREAS = ['chats', 'phone', 'desktop', 'settings', 'behind-the-scenes'];

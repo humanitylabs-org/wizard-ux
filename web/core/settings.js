@@ -360,8 +360,7 @@
     const name = who => (authorList || []).find(a => a.id === who)?.name || who;
     // Release-wide features are ordinary settings on their own pages (settingRow below), never tweaks.
     // Share feature counts lives in Settings › Privacy, on for everyone (wizard-ux issue 2053, was wizard/feature-counts-privacy).
-    const moved = true;
-    const exp = s.tweaks.filter(t => !t.builtin && !(E.desktopViews?.length && t.layout) && !(moved && t.id === 'wizard/try-feature-counts'));
+    const exp = s.tweaks.filter(t => !t.builtin && !(E.desktopViews?.length && t.layout) && t.id !== 'wizard/try-feature-counts');
     const views = E.desktopViews || [];
     const viewPicker = E.dials ? dialsHtml(E.dials) : views.length ? `<div class="tw-group"><h4>Shell view</h4><p class="st-hint">On this desktop</p><div role="radiogroup" aria-label="Shell view">${views.map(v => `<button type="button" class="st-row wz-row" data-desktop-view="${esc(v.id)}" role="radio" aria-checked="${E.desktopView === v.id}"><span class="st-tx"><b>${esc(v.name)}</b></span><span aria-hidden="true">${E.desktopView === v.id ? '●' : '○'}</span></button>`).join('')}</div></div>` : '';
     // Views are chosen per type of device (desktop / phone): only the ones this one can wear, marked as such.
@@ -395,7 +394,7 @@
     const searching = !!(testers && features && typeof trySearchOn === 'function' && trySearchOn());
     if (searching) tryAreas = new Map([...rows, ...picks].map(t => [t.id, areaTitle(t.area)]));
     const finder = searching ? `<div class="st-search tw-search" role="search"><input type="search" data-try-search="" placeholder="Search features" aria-label="Search Try new features" autocomplete="off" spellcheck="false" value="${esc(tryQuery)}"></div>` : '';
-    const tryNew = testers && features ? `<div class="tw-group" data-try-features>${finder}<h4>Try new features</h4><p class="st-hint">Unfinished features you can switch on to try. The team can see which ones you use only if you allow it${moved ? ' in Settings › Privacy' : ''}.</p>${err}<div class="tw-list">${features}</div>${finder ? '<p class="st-search-none" role="status" data-try-none hidden></p>' : ''}</div>` : '';
+    const tryNew = testers && features ? `<div class="tw-group" data-try-features>${finder}<h4>Try new features</h4><p class="st-hint">Unfinished features you can switch on to try. The team can see which ones you use only if you allow it in Settings › Privacy.</p>${err}<div class="tw-list">${features}</div>${finder ? '<p class="st-search-none" role="status" data-try-none hidden></p>' : ''}</div>` : '';
     const optsHtml = opts ? `<div class="tw-group"><div class="tw-list">${opts}</div></div>` : '';
     if (part === 'try') return tryNew || optsHtml ? `${tryNew}${optsHtml}` : '';
     return `${viewPicker}${viewRows ? `<div class="tw-group"><h4>Views</h4>${err}<div class="tw-list">${viewRows}</div></div>` : ''}`;
@@ -613,7 +612,7 @@
     return `<div class="ch-tweak" data-chat-tweak-card="${esc(list.join(' '))}" role="group" aria-label="${list.length > 1 ? 'Tweaks' : 'Tweak'}"${rows ? '' : ' hidden'}>${rows}</div>`;
   }
   function paintTweakCards() {
-    if (typeof featureGroupsOn === 'function' && featureGroupsOn() && appSw.painted !== appSwKey()) { appSw.painted = appSwKey(); for (const m of mounts) m.render(); }
+    if (appSw.painted !== appSwKey()) { appSw.painted = appSwKey(); for (const m of mounts) m.render(); }
     for (const n of document.querySelectorAll?.('[data-chat-tweak-card]') || []) {
       const rows = tweakCardRows(cardIds(n.dataset.chatTweakCard)); if (n.__wosRows === rows) continue;
       const focused = n.contains(document.activeElement) ? document.activeElement.dataset?.chatTweak : '';
