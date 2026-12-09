@@ -550,10 +550,6 @@
       "help": "Summary card or full reply.",
       "where": "Settings › Try new features › Summary or full reply"
     },
-    "wizard/messenger-default": {
-      "help": "New Wizards get Messenger.",
-      "where": "Settings › Try new features › Messenger on every new Wizard"
-    },
     "wizard/private-first-setup": {
       "help": "New installs start private with Tinfoil.",
       "where": "Settings › Try new features › Private first setup"
