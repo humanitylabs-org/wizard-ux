@@ -8,7 +8,11 @@ import vm from 'node:vm';
 
 const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const catalog = JSON.parse(read('web/tweaks/catalog.json'));
-const ID = catalog.promotedDefaults.find(id => catalog.defaults.includes(id));
+// The fixture needs one id that is both a `default` and a `promotedDefault`; the production catalog may have none at
+// a given time (promotions are switch-default cleanups, same as this one), so the test promotes an existing switch
+// of its own for the fixture only (never written back to the real catalog.json).
+const ID = catalog.tweaks.find(id => id.startsWith('wizard/'));
+const fixtureCatalog = { ...catalog, defaults: [...(catalog.defaults || []), ID], promotedDefaults: [...(catalog.promotedDefaults || []), ID] };
 
 function box(saved, lookSync) {
   const storage = new Map([['wos.skin', 'obsidian'], ['wos.channel.v1', 'latest']]);
@@ -19,7 +23,10 @@ function box(saved, lookSync) {
     addEventListener() {}, dispatchEvent() {} };
   vm.runInNewContext(read('web/core/experience.js'), { window, setTimeout, document: { baseURI: 'https://wizard.test/wizard-os-home/', addEventListener() {} }, Event, URL, AbortSignal, CustomEvent: class { constructor(t, o) { this.type = t; this.detail = o?.detail; } },
     localStorage: { getItem: k => storage.get(k), setItem: (k, v) => storage.set(k, v) },
-    fetch: async url => ({ ok: true, json: async () => JSON.parse(read('web/' + url.pathname.split('/wizard-os-home/')[1])) }) });
+    fetch: async url => {
+      const p = url.pathname.split('/wizard-os-home/')[1];
+      return { ok: true, json: async () => p === 'tweaks/catalog.json' ? fixtureCatalog : JSON.parse(read('web/' + p)) };
+    } });
   return { E: window.WosExperience, saved: () => JSON.parse(storage.get('wos.skin-tweaks.v1')), active: () => Array.from(active) };
 }
 

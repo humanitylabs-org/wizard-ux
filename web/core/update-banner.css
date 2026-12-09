@@ -144,6 +144,9 @@
 .wos-reload-rescue button:last-child { background: transparent; color: var(--wz-text-secondary, var(--ink-2)); border: 1px solid var(--wz-border, var(--line-2)); }
 .wos-reload-rescue button:disabled { opacity: .65; }
 .osu-card:has(.wos-reload-rescue) { flex-wrap: wrap; }
+/* Open the app that holds an update (wizard-ux#2192): Open <app> is the way out, so it stays the filled accent pill. */
+.wos-reload-rescue.wos-reload-open button,
+.wos-reload-rescue.wos-reload-open button:last-child { background: var(--wz-accent, var(--violet)); color: var(--wz-on-accent, var(--bg)); border: 0; }
 /* The reason belongs to the banner, not a second rectangular panel. */
 .wos-reload-detail { background: transparent; color: var(--wz-text, var(--ink)); }
 .wos-reload-dot { display: inline-block; width: 5px; height: 5px; margin: 0 6px 2px 0; border-radius: 50%; background: var(--wz-accent, var(--violet)); }

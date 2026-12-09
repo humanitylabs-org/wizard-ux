@@ -224,13 +224,11 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Tell me when Hermes is behind**: Notice, Update to the tested Hermes.
 - **Tell the team about failed updates**: A failed update files a bug.
 - **Twin chats**: Twin chat headers, no X.
-- **Working chats wait in Sent**: Working chats wait in Sent.
 - **Zoom in on pictures**: Zoom buttons.
 
 Switches that are ordinary settings or views, not tester switches:
 - **Notifications in Chats**: Alerts, app feeds: yellow threads by app (Open, Done, Snooze, Resolve this), done in Archive. Where: Settings › Chats & app screens › Notifications › Notifications in Chats (on for everyone).
 - **Different shell view - AI apps**: Chats left, chat centre, apps right. Where: desktop: Settings › Appearance › Shell view › AI apps (Desks is the other choice). (desktop only).
-- **Open the holding app**: Update banner opens it. Where: Settings › Try new features › Open the holding app.
 
 No longer switches (owners and old chats may still name them):
 - **Subject avatars in Chats**: on for all.
@@ -277,6 +275,7 @@ No longer switches (owners and old chats may still name them):
 - **Automatic chat tags**: on for all: chats tagged by topic; a channel's What goes here… edits it.
 - **Slim chat rows**: on for all.
 - **Catch me up clears Sent**: on for all, any age.
+- **Open the holding app**: on for everyone: the update banner opens an app holding unsaved work.
 - **Archive on top**: removed: Archive is always the last Chats section.
 - **Side button opens the Agent chat**: removed: the side button starts a new Wizard chat.
 - **Phone media player**: on for all: Music and Podcasts play through the phone's lock-screen player.
@@ -296,6 +295,7 @@ No longer switches (owners and old chats may still name them):
 - **Channels in Chats**: on for all: Chats has Inbox, Tags (your channels) and Sent; a tag shows its chats as posts.
 - **Why a reply failed**: on for all: Chats › Errors and the thread say why a reply failed.
 - **Thread tracker**: retired: Needs you now shows on the reply that needs the owner (Mark done) and in Inbox.
+- **Working chats wait in Sent**: on for all: it waits in Sent › Working with its spinner; Inbox has no Working section.
 - **Check for updates**: on for all.
 - **One quiet phone notification**: on for all: Android: no Ready line, the push line's notification is the Messenger Unread line.
 - **Stop write loops**: on for all: an identical save within 10 s is not resent, and over 20 saves a minute to one place pauses.

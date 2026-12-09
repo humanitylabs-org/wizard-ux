@@ -39,7 +39,6 @@
     "wizard/thread-no-bar",
     "wizard/chats-home-icon",
     "wizard/message-menu",
-    "wizard/working-in-sent",
     "wizard/link-peek",
     "wizard/ai-chats",
     "wizard/twin-chats",
@@ -48,7 +47,6 @@
     "wizard/phone-chat-bar",
     "wizard/settings-home",
     "wizard/attention-triage",
-    "wizard/update-hold-open",
     "wizard/home-widgets",
     "wizard/phone-bottom-tabs",
     "wizard/desktop-keys-refresh",
@@ -61,12 +59,8 @@
     "wizard/phone-bar-bubbles-small",
     "wizard/hermes-behind-pin"
   ],
-  "defaults": [
-    "wizard/update-hold-open"
-  ],
-  "promotedDefaults": [
-    "wizard/update-hold-open"
-  ],
+  "defaults": [],
+  "promotedDefaults": [],
   "aliases": {
     "wizard/machines-home": "miguel/machines-home",
     "wizard/twin-panels": "wizard/chats-messenger-view"

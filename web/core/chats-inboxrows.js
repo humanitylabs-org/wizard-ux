@@ -548,17 +548,13 @@ window.WizCore.chatsParts.inboxrows = function ({ actMark, actNeeds, actUnread, 
       title: esc(clip(title, 160)), mark: `${n && !pile ? `<span class="ch-al-n" aria-label="${n} alerts">${n > 99 ? '99+' : n}</span>` : ''}${ibMark(m)}`, line: pile ? `${IB_BELL}${esc(clip(line, 160))}${extra}` : esc(line),
       act: ibCard ? ibcOpen(`data-ibcnote="${esc(it.id)}"`, title) : '', card: ibCard ? `data-ibc="note" data-ibc-id="${esc(it.id)}" data-ibc-ids="${esc((n ? it.items.map(x => x.id) : [it.id]).join(' '))}"` : '' });
   }
-  /* Working chats wait in Sent (wizard-ux issue 2123, switch wizard/working-in-sent, off by default; Miguel: "while the
+  /* Working chats wait in Sent (wizard-ux issue 2123, on for everyone since James's yes, 9 Dec 2026; Miguel: "while the
    * agent is working, the chat lives in Sent (with its spinner), and it comes back to Inbox when the reply is done. No
    * Working section in Inbox."). Only where Sent can hold them: the main agent's tabbed list (sentTabsOn) once the box's
    * Sent log has answered. A routed agent's list or a box with no Sent log keeps its Working section, so a running chat
-   * is always somewhere. Sent › Working lists them (core/chats-sent.js stGroups). Off: nothing changes. */
-  const WORK_IN_SENT = 'wizard/working-in-sent';
-  // The AI chats pill bar (wizard-ux issue 2235, on for everyone: the phone and the desktop's AI apps view) has Working
-  // in Sent too.
-  function workInSentOn() { try { const r = document.documentElement; return r.dataset.shell !== 'desktop' || r.dataset.layout === 'ai-apps' || (r.dataset.tweaks || '').split(' ').includes(WORK_IN_SENT); } catch (_) { return false; } }
+   * is always somewhere. Sent › Working lists them (core/chats-sent.js stGroups). */
   function workInSent(w) {
-    if (!workInSentOn() || typeof sentTabsOn !== 'function') return false;
+    if (typeof sentTabsOn !== 'function') return false;
     try { const st = LIVE.sentLog?.state?.(); return !!(st?.ok && !st.gone && sentTabsOn(w)); } catch (_) { return false; }
   }
   /* Attention triage (wizard-ux issue 2195, switch wizard/attention-triage, off by default, independent of Smart inbox;
@@ -611,7 +607,7 @@ window.WizCore.chatsParts.inboxrows = function ({ actMark, actNeeds, actUnread, 
     const att = ibAttPlan(w, inbox);
     const snoozed = L.activitySort(g.snoozed.map(v => ({ id: v.id, v, at: chanAt(v) })).concat((nt?.later || []).map(v => ({ id: 'notif:' + v.id, n: v, at: noteAt(v) }))), 'newest', { at: x => x.at });
     // Sends a graceful restart holds are not live work (wizard-ux issue 1362): not under Working.
-    // Working chats wait in Sent (wizard-ux issue 2123, switch wizard/working-in-sent): no Working section here.
+    // Working chats wait in Sent (wizard-ux issue 2123, on for everyone): no Working section here.
     const work = workInSent(w) ? [] : g.working.filter(s => !globalThis.WizReach?.restartHeld?.(s));
     const row = x => x.r ? ibRecRow(x.r) : x.n ? ibNoteRow(x.n) : ibThreadRow(x.s || x.v, x.pin);
     const SEC_PAGE = 50, page = (k, list) => { const shown = c.more?.[k] ? list : list.slice(0, SEC_PAGE); return shown.map(row).join('') + (list.length > shown.length ? `<button class="ch-more" data-secmore="${k}">Show all ${list.length}</button>` : ''); };
