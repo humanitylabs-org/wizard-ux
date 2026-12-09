@@ -151,6 +151,29 @@ test('popover contract: Wisdom endpoint shape, server-picked fast model, abort f
   assert.deepEqual(touched, [], 'nothing stored in the browser');
 });
 
+// Issue 885, chat parity: a lookup from a main, host-profile, container or restricted thread carries that thread's agent and
+// session, and the server-picked fallback answer (after a reset), the server's no-route reason and Retry behave the same.
+test('per agent kind: server-picked fallback answer, reset, plain no-route reason and Retry are the same for every thread', async () => {
+  for (const kind of ['main', 'host-profile', 'container', 'restricted']) {
+    const g = wisdom(), p = popDom({ fetch: g.fetch });
+    const body = () => p.doc.querySelector('.wos-lookup .lk-body').textContent;
+    const agent = kind === 'main' ? '' : `qa-${kind}`, session = `s-${kind}`;
+    p.L.open({ text: 'Timaeus', before: 'read the ', after: ' dialogue', agent, session, frame: `QA ${kind} · Title` });
+    const first = g.calls.at(-1);
+    assert.equal(first.body.agent, agent || undefined, kind); assert.equal(first.body.session, session, kind);
+    first.answer([{ type: 'delta', text: 'Half an ans' }, { type: 'reset' }, { type: 'done', model: 'gpt-5.4-mini', provider: 'chatgpt', text: 'A dialogue by Plato.' }]); await settleAll();
+    assert.equal(body(), 'A dialogue by Plato.', `${kind}: fallback answer shown`);
+    assert.equal(p.L.state.model, 'gpt-5.4-mini', kind);
+    p.L.open({ text: 'Critias', agent, session });
+    g.calls.at(-1).answer([], { ok: false, status: 503, json: { error: 'lookup_provider_failed', detail: 'Look up could not get an answer: Claude is signed out. Tap Retry to try again.' } }); await settleAll();
+    assert.equal(body().replace(/\s*Retry$/, ''), 'Look up could not get an answer: Claude is signed out. Tap Retry to try again.', `${kind}: reason shown`);
+    p.L.retry(); const again = g.calls.at(-1);
+    assert.equal(again.body.session, session, `${kind}: Retry asks again for the same thread`);
+    again.answer([{ type: 'done', model: 'claude-haiku-4-5', provider: 'claude', text: 'A dialogue about Atlantis.' }]); await settleAll();
+    assert.equal(body(), 'A dialogue about Atlantis.', `${kind}: Retry answered`);
+  }
+});
+
 test('popover is opaque, skinned by --wz-* tokens, selectable, and owns one Back layer', () => {
   const p = popDom({ fetch: async () => ({ ok: false, status: 500, json: async () => ({}) }) });
   p.L.open({ text: 'Timaeus' });
