@@ -1,39 +1,36 @@
 'use strict';
-// Check for updates in Settings › About & updates (humanitylabs-org/wizard-os#1111, switch wizard/os-check-updates).
+// Check for updates in Settings › About & updates (humanitylabs-org/wizard-os#1111, on for everyone).
 // The real phone shell (412 px) and desktop shell on a synthetic origin. The App Manager is a fake that behaves like
 // wam `updates`: GET answers from its ~10 minute cache (still "0.3.495, up to date"), POST {"action":"check"} reads the
 // channel pointer again and finds 0.3.499 (the #1110 case). With `old: true` it is an App Manager without the check
 // action (400), so the button falls back to a fresh GET.
-//  1. Switch off: no Check for updates button, nothing POSTs a check, the group reads as it always did.
-//  2. Switch on, phone: the button; a tap shows Checking…, POSTs {"action":"check"} once, then the head row says
-//     "Checked just now" and the card says Update available: 0.3.499 with Update now.
-//  3. Switch on, nothing newer: "Checked just now · Up to date" and an Up to date toast.
-//  4. Switch on, the App Manager can't be reached: a plain toast, the last status stays.
-//  5. Switch on, an App Manager without the check action: the button still finds 0.3.499 through a fresh read.
-//  6. Desktop shell: same button, same result.
+//  1. Phone: the button; a tap shows Checking…, POSTs {"action":"check"} once, then the head row says "Checked just
+//     now" and the card says Update available: 0.3.499 with Update now.
+//  2. Nothing newer: "Checked just now · Up to date" and an Up to date toast.
+//  3. The App Manager can't be reached: a plain toast, the last status stays.
+//  4. An App Manager without the check action: the button still finds 0.3.499 through a fresh read.
+//  5. Desktop shell: same button, same result.
 // QA_OUT=<dir> saves shots (412 px wide). QA_WEB=<checkout>/web points at another build. QA_EXPECT=broken: a build
-// without the feature (no button even with the switch on).
+// without the feature (no button at all).
 const {chromium}=require('../tools/qa-playwright.cjs');
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const root=path.resolve(process.env.QA_WEB||path.join(__dirname,'../web')),origin='https://os-check-updates.test',prefix='/wizard-os-home/';
 const broken=process.env.QA_EXPECT==='broken';
 const out=process.env.QA_OUT||'';if(out)fs.mkdirSync(out,{recursive:true});
-const SW='wizard/os-check-updates';
 // QA_WAM_URL=<url>: _updates goes to a server running the real wam `updates.status()` / `updates.check()` whose channel
 // already names a newer release than its cache; only the phone check runs then.
 const wamUrl=process.env.QA_WAM_URL||'';
 const type=f=>f.endsWith('.js')||f.endsWith('.mjs')?'text/javascript':f.endsWith('.css')?'text/css':f.endsWith('.html')?'text/html':f.endsWith('.json')?'application/json':f.endsWith('.svg')?'image/svg+xml':'application/octet-stream';
 const BASE={mode:'ask',chosen:true,channel:'latest',installed:'0.3.495',latest:'0.3.495',stable:'0.3.480',update_available:false,unpinned:false,checked:true,installing:false,interrupted:false};
 const NEWER={...BASE,latest:'0.3.499',update_available:true};
-async function boot(browser,{shell='phone',w=412,h=915,on=true,fresh=NEWER,old=false,down=false}={}){
+async function boot(browser,{shell='phone',w=412,h=915,fresh=NEWER,old=false,down=false}={}){
  const phone=shell==='phone';
  const ctx=await browser.newContext({viewport:{width:w,height:h},isMobile:phone,hasTouch:phone,serviceWorkers:'block'});
  await ctx.routeWebSocket('**/*',ws=>ws.close());
- const mix=on?{[SW]:true}:{};
- await ctx.addInitScript(({shell,mix})=>{
+ await ctx.addInitScript(({shell})=>{
   if(window!==window.top)return;
-  for(const[k,v]of Object.entries({'wos.shell':shell,'wux.shell':shell,'wos.coached':'true','wos.tour.v1':'true','wos.welcome.v1':'done','wos.desktop-view.v1':'classic','wos.channel.v1':'latest','wos.skin-tweaks.v1':JSON.stringify({version:1,preset:'none',off:{},mix})}))localStorage.setItem(k,v);
- },{shell,mix});
+  for(const[k,v]of Object.entries({'wos.shell':shell,'wux.shell':shell,'wos.coached':'true','wos.tour.v1':'true','wos.welcome.v1':'done','wos.desktop-view.v1':'classic','wos.channel.v1':'latest'}))localStorage.setItem(k,v);
+ },{shell});
  const box={gets:0,posts:[],cached:{...BASE}};
  const errors=[];
  await ctx.route('**/*',async r=>{
@@ -93,7 +90,7 @@ const tap=pg=>pg.locator('[data-osu-group] [data-osu="check"]:visible').first().
  const browser=await chromium.launch({headless:true});const results=[];
  try{
   if(wamUrl){
-   const {ctx,pg,errors,box}=await boot(browser,{on:true});await start(pg,true);
+   const {ctx,pg,errors,box}=await boot(browser,{});await start(pg,true);
    let g=await until(pg,x=>x.buttons.some(b=>b.k==='check'),'button shows');
    const before=g.text;await tap(pg);
    g=await until(pg,x=>/Update available: /.test(x.text),'the real App Manager found the newer release',15000);
@@ -102,7 +99,7 @@ const tap=pg=>pg.locator('[data-osu-group] [data-osu="check"]:visible').first().
    console.log(JSON.stringify([{check:'real App Manager',before,after:g.text}],null,1));await ctx.close();return;
   }
   if(broken){
-   const {ctx,pg,box}=await boot(browser,{on:true});await start(pg,true);
+   const {ctx,pg,box}=await boot(browser,{});await start(pg,true);
    const g=await group(pg);
    assert.ok(!g.buttons.some(b=>b.k==='check'),'a build without the feature has no Check for updates');
    assert.match(g.text,/WizardOS \(server\) 0\.3\.495 Up to date/,'and says Up to date on the stale cache');
@@ -110,25 +107,13 @@ const tap=pg=>pg.locator('[data-osu-group] [data-osu="check"]:visible').first().
    results.push({check:'broken: no button, stale Up to date',text:g.text,posts:box.posts});await ctx.close();
    console.log(JSON.stringify(results,null,1));return;
   }
-  // 1. Switch off.
+  // 1. Phone, a newer release on the channel.
   {
-   const {ctx,pg,errors,box}=await boot(browser,{on:false});await start(pg,true);
-   const g=await group(pg);
-   assert.ok(!g.tweaks.split(' ').includes(SW));
-   assert.deepEqual(g.buttons,[],'switch off: no Check for updates');
-   assert.match(g.text,/^WizardOS \(server\) 0\.3\.495 Up to date Updates/);
-   await pg.waitForTimeout(500);assert.deepEqual(box.posts,[],'switch off: nothing asks the App Manager to check');
-   await shot(pg,'os-check-updates-off.png');
-   assert.deepEqual(errors,[]);results.push({check:'switch off',text:g.text});await ctx.close();
-  }
-  // 2. Switch on, phone, a newer release on the channel.
-  {
-   const {ctx,pg,errors,box}=await boot(browser,{on:true});await start(pg,true);
+   const {ctx,pg,errors,box}=await boot(browser,{});await start(pg,true);
    let g=await until(pg,x=>x.buttons.some(b=>b.k==='check'),'button shows');
-   assert.ok(g.tweaks.split(' ').includes(SW));
    assert.match(g.text,/WizardOS \(server\) 0\.3\.495 Up to date/);
    assert.deepEqual(g.buttons,[{t:'Check for updates',dis:false,k:'check'}]);
-   await shot(pg,'os-check-updates-on-before-tap.png');
+   await shot(pg,'os-check-updates-before-tap.png');
    const t0=Date.now();await tap(pg);
    g=await until(pg,x=>x.buttons.some(b=>b.k==='check'&&b.t==='Checking…'),'Checking…',2000);
    assert.equal(g.buttons.find(b=>b.k==='check').dis,true);
@@ -141,9 +126,9 @@ const tap=pg=>pg.locator('[data-osu-group] [data-osu="check"]:visible').first().
    await shot(pg,'os-check-updates-on.png');
    assert.deepEqual(errors,[]);results.push({check:'phone: found 0.3.499',ms,text:g.text});await ctx.close();
   }
-  // 3. Nothing newer.
+  // 2. Nothing newer.
   {
-   const {ctx,pg,errors,box}=await boot(browser,{on:true,fresh:BASE});await start(pg,true);
+   const {ctx,pg,errors,box}=await boot(browser,{fresh:BASE});await start(pg,true);
    await until(pg,x=>x.buttons.some(b=>b.k==='check'),'button shows');
    await tap(pg);
    await toastSeen(pg,/Up to date · 0\.3\.495 is the newest/);
@@ -152,9 +137,9 @@ const tap=pg=>pg.locator('[data-osu-group] [data-osu="check"]:visible').first().
    await shot(pg,'os-check-updates-current.png');
    assert.deepEqual(errors,[]);results.push({check:'up to date',text:g.text});await ctx.close();
   }
-  // 4. App Manager unreachable during the check.
+  // 3. App Manager unreachable during the check.
   {
-   const {ctx,pg,errors}=await boot(browser,{on:true,down:true});await start(pg,true);
+   const {ctx,pg,errors}=await boot(browser,{down:true});await start(pg,true);
    await until(pg,x=>x.buttons.some(b=>b.k==='check'),'button shows');
    await tap(pg);
    await toastSeen(pg,/Couldn’t check for updates/);
@@ -162,9 +147,9 @@ const tap=pg=>pg.locator('[data-osu-group] [data-osu="check"]:visible').first().
    assert.match(g.text,/WizardOS \(server\) 0\.3\.495/);
    results.push({check:'unreachable',text:g.text,errors});await ctx.close();
   }
-  // 5. Older App Manager without the check action.
+  // 4. Older App Manager without the check action.
   {
-   const {ctx,pg,errors,box}=await boot(browser,{on:true,old:true});
+   const {ctx,pg,errors,box}=await boot(browser,{old:true});
    await start(pg,true);
    await until(pg,x=>x.buttons.some(b=>b.k==='check'),'button shows');
    const before=box.gets;box.cached={...NEWER};   // its cache ran out meanwhile: a fresh GET sees the new release
@@ -173,9 +158,9 @@ const tap=pg=>pg.locator('[data-osu-group] [data-osu="check"]:visible').first().
    assert.deepEqual(box.posts,[{action:'check'}]);assert.ok(box.gets>before,'fell back to a fresh read');
    assert.deepEqual(errors,[]);results.push({check:'old App Manager fallback',text:g.text});await ctx.close();
   }
-  // 6. Desktop shell.
+  // 5. Desktop shell.
   {
-   const {ctx,pg,errors,box}=await boot(browser,{shell:'desktop',w:1280,h:800,on:true});await start(pg,false);
+   const {ctx,pg,errors,box}=await boot(browser,{shell:'desktop',w:1280,h:800});await start(pg,false);
    await until(pg,x=>x.buttons.some(b=>b.k==='check'),'desktop button');
    await tap(pg);
    const g=await until(pg,x=>/Update available: 0\.3\.499/.test(x.text),'desktop found it');

@@ -41,8 +41,8 @@ test('pop-up shows Update with the same words and button as the Settings card, j
   const b = await boot({ status: ST() });
   b.U.popup();
   const p = b.pop(); assert.ok(p, 'pop-up on Home');
-  assert.match(p.innerHTML, /<b>WizardOS update<\/b><span>Takes 10–20 minutes<\/span><\/div><button type="button" class="osu-pop-go" data-osu="apply" >Install<\/button>/);
-  assert.match(b.U.cardHtml(), /<b data-osu-title>WizardOS update<\/b><span>Takes 10–20 minutes<\/span>[^]*>Install<\/button>/, 'same words in Settings');
+  assert.match(p.innerHTML, /<b>Update available: 0\.3\.33<\/b><span>Takes 10–20 minutes<\/span><\/div><button type="button" class="osu-pop-go" data-osu="apply" >Update now<\/button>/);
+  assert.match(b.U.cardHtml(), /<b data-osu-title>Update available: 0\.3\.33<\/b><span>Takes 10–20 minutes<\/span>[^]*>Update now<\/button>/, 'same words in Settings');
   assert.match(p.innerHTML, /data-osu-dismiss aria-label="Dismiss">×/);
   assert.equal(p.style.bottom, (874 - 790 + 12) + 'px', 'sits 12px above the dock top');
   tapGo(p); await tick();
@@ -110,7 +110,7 @@ test('Home hears about a new release without a reload: the status is re-read eve
   const tick = timers.find(t => t.ms === 60e3); assert.ok(tick, 'a one-minute tick');
   now.t += 5 * 60e3; tick.f(); await tick0(); b.U.popup(); assert.equal(b.pop(), undefined, 'not before 10 minutes');
   now.t += 5 * 60e3; tick.f(); await tick0(); await tick0(); b.U.popup();
-  assert.match(b.pop().innerHTML, /WizardOS update/);
+  assert.match(b.pop().innerHTML, /Update available:/);
 });
 const tick0 = () => new Promise(r => setTimeout(r, 0));
 test('the stock module reads no personal release file and has no release-layer states', () => {
@@ -132,8 +132,8 @@ test('words: the interface never says WizardOS; WizardOS says overnight (Automat
   const cardOf = async (status, web) => (await boot({ status, web })).U.card();
   const pick = c => c && { title: c.title, line: c.line, action: c.action, label: c.label };
   assert.deepEqual(pick(await cardOf(ST(), { pending: true })), { title: 'Wizard update ready', line: 'Takes a few seconds', action: 'reload', label: 'Update' }, 'the interface: plain words, never WizardOS');
-  assert.deepEqual(pick(await cardOf(ST())), { title: 'WizardOS update', line: 'Takes 10–20 minutes', action: 'apply', label: 'Install' }, 'Ask me says how long');
+  assert.deepEqual(pick(await cardOf(ST())), { title: 'Update available: 0.3.33', line: 'Takes 10–20 minutes', action: 'apply', label: 'Update now' }, 'Ask me says how long');
   assert.equal((await cardOf(ST({ quick: true }))).line, 'Takes about 2 minutes', 'about 2 minutes only when the App Manager says quick');
   assert.equal((await cardOf(ST({ quick: 'yes' }))).line, 'Takes 10–20 minutes');
-  assert.deepEqual(pick(await cardOf(ST({ mode: 'auto' }))), { title: 'WizardOS update', line: 'Installs tonight when it’s quiet', action: 'apply', label: 'Install now' }, 'Automatic says when');
+  assert.deepEqual(pick(await cardOf(ST({ mode: 'auto' }))), { title: 'Update available: 0.3.33', line: 'Installs tonight when it’s quiet', action: 'apply', label: 'Update now' }, 'Automatic says when');
 });

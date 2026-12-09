@@ -40,7 +40,7 @@ for (const tweaks of ['wizard/unified-inbox', `wizard/unified-inbox ${ID}`]) {
   test(`About & updates says WizardOS (tweaks: ${tweaks})`, async () => {
     const { U } = await load({ tweaks, reply: (m, b) => [200, b?.action ? { ...STATUS, started: true } : STATUS] });
     const h = U.html();
-    assert.equal(U.card().title, 'WizardOS update');
+    assert.equal(U.card().title, 'Update available: 0.3.16');
     assert.match(h, /<b data-osu-title>WizardOS \(server\) 0\.3\.15<\/b>/);
     assert.doesNotMatch(h, TWO);
     const t = []; U.act(btn('apply'), { toast: (...a) => t.push(a), render() {}, haptic() {} });

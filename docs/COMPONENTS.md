@@ -93,7 +93,7 @@ Back: `WizEscapeBack`,`WosBack`; `WizChatsHost.registerBack`/back.push share rec
 | Local commands | `WosCommands` |
 | Screen capture | `WosScreenCapture`(`screen-capture.js`),`WosCaptureTools`; `ScreenMode`/`screen.html` |
 | Screen | `ScreenMode`: picture caption placement (`screen.html`); independent picture-read executor (`ScreenMode.java`) |
-| Reload notices/keep | `WizWebUpdate`(resume,bar fit),`WizAppUpdates`(`web-update.js`),`WizAppVersions`,`WosUpdates`/`WosUpdateFlow`(`os-updates.js`,`wos:channel`,Hermes;APK `UpdatePolicy`);`WizAppCapture.rescueTake`/`pageAudioFree` |
+| Reload notices/keep | `WizWebUpdate`(resume,fit),`WizAppUpdates`(`web-update.js`),`WizAppVersions`,`WosUpdates`/`WosUpdateFlow`(`os-updates.js`,chk,`wos:channel`,Hermes;APK `UpdatePolicy`);`WizAppCapture.rescueTake`/`pageAudioFree` |
 | Provider login (Claude, ChatGPT) for agents/apps | installed login apps (`wizard-claude`, `wizard-chatgpt`; skill `app-owned-codex-connections`) |
 | Now playing | `WosMediaWatch`(`media-watch.js`),`WosSkinHost` `api.media`:same-origin media only, inert until watched |
 | Native mic/meeting | `NoteRecorder`,`MicRoute` (`audio/*.java`): `NOTE_SOURCES` notes,`SOURCES` STT,`CommRouteGuard`; `MeetingRecorderService`: update/death pause/resume/undo; orb loan `WosOrbHandoff`; `ProcessExits`/`HangWatch`+rebuilds |

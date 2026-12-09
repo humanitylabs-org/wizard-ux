@@ -30,7 +30,7 @@ async function boot(browser,{shell='phone',w=412,h=915,status=UNPINNED}={}){
  await ctx.routeWebSocket('**/*',ws=>ws.close());
  await ctx.addInitScript(({shell})=>{
   if(window!==window.top)return;
-  for(const[k,v]of Object.entries({'wos.shell':shell,'wux.shell':shell,'wos.coached':'true','wos.tour.v1':'true','wos.welcome.v1':'done','wos.desktop-view.v1':'classic','wos.skin-tweaks.v1':JSON.stringify({version:1,preset:'none',off:{},mix:{'wizard/os-check-updates':true}})}))localStorage.setItem(k,v);
+  for(const[k,v]of Object.entries({'wos.shell':shell,'wux.shell':shell,'wos.coached':'true','wos.tour.v1':'true','wos.welcome.v1':'done','wos.desktop-view.v1':'classic'}))localStorage.setItem(k,v);
  },{shell});
  const box={posts:[],status:{...status}};
  const errors=[];
