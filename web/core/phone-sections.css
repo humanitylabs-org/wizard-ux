@@ -201,6 +201,15 @@ html:root:not([data-shell="desktop"]) .ap-panel[data-ptr]::after {
   background-color: var(--bg); background-image: linear-gradient(var(--wz-panel, var(--wz-base, var(--bg))), var(--wz-panel, var(--wz-base, var(--bg))));
 }
 
+/* Hold cards within thumb reach (wizard-ux issue 2630, on for everyone): the AI chats card's Inbox · Sent · Archived
+ * block sits under its scrolling Folders list (app-chatsswitch.js draws .cs-foot only when there are Folders or
+ * Agents to put above it), divided like the card's own section headers. The phone only. */
+html:root:not([data-shell="desktop"]) #chatsSwitch > .cs-foot {
+  flex: none; padding: 2px 6px 6px; border-top: 1px solid color-mix(in srgb, var(--ap-line) 60%, transparent);
+}
+html:root:not([data-shell="desktop"]) #chatsSwitch > .ap-body:not(:last-child) { padding-bottom: 2px; }
+html:root:not([data-shell="desktop"]) #chatsSwitch[data-ptr] > .ap-body:first-child:not(:last-child) { border-radius: 17px 17px 0 0; }
+
 /* AI chats pill bar (wizard-ux issue 2235, James, 1 Dec 2026). The phone.
  * 1. Inbox · Sent · Archived float at the bottom on the new-chat button's row (vertically centred on it: the button is
  *    54 px at 16 px from the edges, the bar 36 px, so 9 px higher than its bottom), centred between the screen's left

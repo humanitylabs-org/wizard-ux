@@ -195,7 +195,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Double-tap Home for Settings**: Double-tap Home opens Settings.
 - **Full collapsed Apps sidebar**: Wide.
 - **Hide the bottom bar in an open chat**: Chat fills the phone.
-- **Hold cards within thumb reach**: Main rows lowest.
 - **Inbox as catch-up cards**: Cards, summaries open.
 - **Inbox: the 3 things that matter now**: Hourly ping, urgent only between.
 - **Machines on Home**: Status strip on Home.
@@ -238,6 +237,7 @@ No longer switches (owners and old chats may still name them):
 - **Tags tab once you add one**: on for all.
 - **Repair the agent's Wizard connection**: on for all: `wizard link` restores a stale token; `wizard doctor` checks it.
 - **Bar: short names**: on for all.
+- **Hold cards within thumb reach**: on for all: Folders on top, Inbox/Sent at the bottom; a held card stays open.
 - **Agent does Google setup**: on for all.
 - **Filled phone bar**: on for all.
 - **Send some answers**: on for all.

@@ -2,7 +2,7 @@
 // the one app menu of both right-hand slots of the phone bar. Run in node:vm with the panel's own fixture
 // (tests/fixtures/apps-panel.mjs). The menu knows which slot opened it, a pick in the Messenger slot's menu pins that app
 // to the slot (never opens it in Apps), the app each slot holds is marked, and a long press opens this menu (letting go
-// on a row picks it, on nothing closes it); the nine bubbles are gone.
+// on a row picks it, on nothing it stays open, waiting for a tap, wizard-ux issue 2630); the nine bubbles are gone.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -49,7 +49,7 @@ test('the Apps slot\'s menu opens the app in Apps, as before; its own app is mar
   assert.deepEqual(h.opened, ['tap:music']); assert.deepEqual(pins, []);
 });
 
-test('a long press opens the same menu; letting go on a row picks it, on nothing closes it; no nine bubbles', async () => {
+test('a long press opens the same menu; letting go on a row picks it, on nothing it stays open; no nine bubbles', async () => {
   const h = harness(), { pins } = on(h);
   const api = h.api;
   let f = finger(h, row(h, 'calendar'));
@@ -63,7 +63,7 @@ test('a long press opens the same menu; letting go on a row picks it, on nothing
   api.appsPanelHold(f.ev('pointerdown'), 'apps'); await nap(400);
   assert.ok(h.A.isOpen() && h.A.target() === 'apps');
   assert.equal(api.appsPanelHoldEnd(f.ev('pointerup')), true);
-  assert.ok(!h.A.isOpen(), 'let go on nothing: closed'); assert.deepEqual(h.opened, [], 'nothing opened');
+  assert.ok(h.A.isOpen(), 'let go on nothing: stays open, waiting for a tap (wizard-ux issue 2630)'); assert.deepEqual(h.opened, [], 'nothing opened');
 });
 
 test('a tap that lifts before the hold leaves the finger to the tile (the menu stays as it was)', async () => {
@@ -84,7 +84,7 @@ test('no switch: the catalog no longer lists wizard/slot-menus; a hold on the Ap
   h.api.appsPanelHold(f.ev('pointerdown')); await nap(400);
   assert.ok(h.A.isOpen() && h.A.target() === 'apps', 'held: the Apps menu');
   assert.equal(h.A.nine, undefined, 'no nine bubbles');
-  assert.equal(h.api.appsPanelHoldEnd(f.ev('pointerup')), true); assert.ok(!h.A.isOpen());
+  assert.equal(h.api.appsPanelHoldEnd(f.ev('pointerup')), true); assert.ok(h.A.isOpen(), 'stays open, waiting for a tap (wizard-ux issue 2630)');
 });
 
 test('the Messenger slot\'s menu lists only apps the slot can hold (no Chats, no agent chats); Apps lists them as before', () => {
