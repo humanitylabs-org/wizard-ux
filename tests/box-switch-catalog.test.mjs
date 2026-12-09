@@ -3,6 +3,9 @@
 // default, with a manifest whose id matches. wizard-ux#974: wizard/link-token-repair was once missing, so the
 // agent's gateway-token repair (wizard-app-manager#497) could never be turned on; wizard-ux#2052 later dropped that
 // switch for good (wizard-app-manager#1433 made the repair run for everyone, with no switch left to list here).
+// wizard-os#1485: wizard/hermes-behind-pin dropped the same way (wizard-app-manager#1506, merged, made
+// wam/hermes_behind.py and the _updates hermes_update action run unconditionally, with no read of this switch
+// left anywhere), so it is removed from this list, the catalog and GONE-listed, never re-added here.
 // Runs the real Settings › Look switch list (web/core/experience.js on a fresh device, tests/fixtures/w1-experience.mjs):
 // the switch is one of this release's tweak ids, installed with its own manifest, offered as an off, non-built-in,
 // non-view row, not running, and turning it on runs it.
@@ -12,7 +15,7 @@ import { freshDevice } from './fixtures/w1-experience.mjs';
 
 // wizard/agent-build-previews left this list: on for everyone (ux#2410); the App Manager's gate was removed in
 // humanitylabs-org/wizard-app-manager#1504 (merged), so there is no box switch left for set_switch to accept.
-const BOX_SWITCHES = ['wizard/update-bug-reports', 'wizard/private-first-setup', 'wizard/try-feature-counts', 'wizard/attention-triage', 'wizard/hermes-behind-pin'];
+const BOX_SWITCHES = ['wizard/update-bug-reports', 'wizard/private-first-setup', 'wizard/try-feature-counts', 'wizard/attention-triage'];
 
 for (const id of BOX_SWITCHES) {
   test(`${id} is a switch the App Manager accepts, off by default`, async () => {

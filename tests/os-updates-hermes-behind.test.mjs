@@ -1,16 +1,15 @@
-// Hermes behind the tested version (humanitylabs-org/wizard-os#1485, switch wizard/hermes-behind-pin, off by default):
-// with the switch on, Settings › About & updates gets a second card and Home the same pop-up when the App Manager's
-// `hermes` block says the box's Hermes is older than its release pin; Update sends {"action":"hermes_update"}. A Hermes
-// installed outside WizardOS gets the exact version to move to, no button. Switch off: nothing shows, nothing is sent.
+// Hermes behind the tested version (humanitylabs-org/wizard-os#1485, on for everyone: James said yes, 9 Dec 2026):
+// Settings › About & updates gets a second card and Home the same pop-up when the App Manager's `hermes` block says
+// the box's Hermes is older than its release pin; Update sends {"action":"hermes_update"}. A Hermes installed outside
+// WizardOS gets the exact version to move to, no button.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const src = readFileSync(new URL('../web/core/os-updates.js', import.meta.url), 'utf8');
 const tick = () => new Promise(r => setTimeout(r, 0));
-const SW = 'wizard/hermes-behind-pin';
 
-async function load(reply, { tweaks = SW, answer = { started: true } } = {}) {
+async function load(reply, { answer = { started: true } } = {}) {
   let body = reply;
   const sent = [];
   const fetch = async (url, opts = {}) => {
@@ -18,7 +17,7 @@ async function load(reply, { tweaks = SW, answer = { started: true } } = {}) {
     return { ok: true, status: 200, json: async () => body };
   };
   const window = { WosSettings: { register() {}, refresh() {} } };
-  const document = { currentScript: { src: 'https://box.ts.net/wizard-os-home/core/os-updates.js' }, documentElement: { dataset: { tweaks } } };
+  const document = { currentScript: { src: 'https://box.ts.net/wizard-os-home/core/os-updates.js' }, documentElement: { dataset: {} } };
   new Function('window', 'document', 'fetch', 'location', src)(window, document, fetch, { href: 'https://box.ts.net/wizard-os-home/' });
   await tick(); await tick();
   return { U: window.WosUpdates, sent, set: b => { body = b; } };
@@ -27,7 +26,7 @@ const STATUS = { mode: 'ask', chosen: true, installed: '0.3.726', latest: '0.3.7
 const PIN = { tag: 'v0.23.3', commit: 'caafe5389ae585ef77387a962aee05b1bcf17029' };
 const behind = (extra = {}) => ({ ...STATUS, hermes: { install_type: 'git', running_version: 'v0.22.2', behind: true, can_update: true, updating: false, move_to: PIN, receipt: null, ...extra } });
 
-test('switch on: a box behind the pin gets the card with Update, and the tap asks the App Manager for exactly that', async () => {
+test('a box behind the pin gets the card with Update, and the tap asks the App Manager for exactly that', async () => {
   const { U, sent } = await load(behind());
   assert.deepEqual(U.hermesCard(), { state: 'hermes', title: 'Hermes is behind the tested version', line: 'Running v0.22.2 · tested v0.23.3', action: 'hermes', label: 'Update', disabled: false });
   assert.match(U.cardHtml(), /<b data-osu-title>Hermes is behind the tested version<\/b><span>Running v0.22.2 · tested v0.23.3<\/span><\/div><button type="button" class="osu-go" data-osu="hermes" >Update<\/button>/);
@@ -39,16 +38,6 @@ test('switch on: a box behind the pin gets the card with Update, and the tap ask
   assert.deepEqual(sent, [{ action: 'hermes_update' }]);
   assert.equal(U.hermesCard().title, 'Updating Hermes…');
   assert.equal(U.hermesCard().disabled, true);
-});
-
-test('switch off: no card, no Home pop-up key and no request', async () => {
-  const { U, sent } = await load(behind(), { tweaks: 'wizard/two-sidebars' });
-  assert.equal(U.hermesCard(), null);
-  assert.equal(U.cardHtml(), '');
-  assert.doesNotMatch(U.html(), /Hermes/);
-  assert.equal(U.act({ closest: () => ({ dataset: { osu: 'hermes' } }) }, {}), true);
-  await tick();
-  assert.deepEqual(sent, []);
 });
 
 test('a Hermes installed outside WizardOS gets the exact version to move to, no button', async () => {
