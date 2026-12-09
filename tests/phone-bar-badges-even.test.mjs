@@ -37,7 +37,9 @@ test('the Messages badge sits as high as the Agents badge, selected and resting'
 
 test('each badge keeps its own sideways spot and the counts stay independent', () => {
   const b = bar();
-  assert.equal(b.st('slot', 'left'), 'calc(50% + 6px)', 'Messages: still 6 px right of its column centre');
+  // wizard-os issue 1223 (big phone bar icons, on for everyone since 9 Dec 2026): every tile's badge sits the same
+  // 8 px right of its column centre, on the icon's top right corner, Messages included (it used to sit at 6 px).
+  assert.equal(b.st('slot', 'left'), 'calc(50% + 8px)', 'Messages: 8 px right of its column centre, like every tile');
   assert.equal(b.st('slot', 'translate'), '', 'Messages: no slide (it is right of the orb)');
   assert.equal(b.st('chats', 'left'), 'calc(50% + 8px)', 'Agents: still 8 px right of its column centre');
   assert.match(b.st('chats', 'translate'), /^min\(0px, /, 'Agents: still slides left of the orb on a narrow phone');

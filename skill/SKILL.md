@@ -181,7 +181,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **App chats: own quick actions**: Each app's own actions in its new chats.
 - **App Store button in the Apps menu**: All apps + App Store row.
 - **Archive and Snooze at the top**: In an open chat's top right.
-- **Big phone bar icons**: Phone.
 - **Bottom app bar on desktop**: Any width.
 - **Bottom bar in apps on their own icon**: Places, orb, AI Chats.
 - **Calm offline card**: One next step, Check again.
@@ -227,6 +226,7 @@ Switches that are ordinary settings or views, not tester switches:
 - **Different shell view - AI apps**: Chats left, chat centre, apps right. Where: desktop: Settings › Appearance › Shell view › AI apps (Desks is the other choice). (desktop only).
 
 No longer switches (owners and old chats may still name them):
+- **Big phone bar icons**: on for all.
 - **Desktop keys refresh**: on for all.
 - **Zoom buttons**: on for all.
 - **Clear status marks in Chats**: on for all.
