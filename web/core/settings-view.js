@@ -71,7 +71,7 @@ window.WizCore.settingsParts.view = function ({ attention, cardHtml, chatsHost, 
       const fs = [...features.values()].filter(f => pageOf(f) === selected && (!ctx.skinDraft || f.id === 'look') && (!f.available || f.available(ctx)));
       // About & updates leads with the update card and its choices; the connection rows follow.
       // Wizard for Mac's own updates (wizard-ux issue 1624) sit right under the WizardOS group.
-      // Updates (Settings pages and Home cards, wizard-ux issue 2174) keeps that order and ends with Try new features.
+      // About & updates ends with Try new features; mac-app-updates sits right above it.
       const lead = f => f.id === 'updates' ? 2 : f.id === 'mac-app-updates' ? 1 : f.id === 'try-features' ? -1 : 0;
       if (selected === 'about' || selected === 'updates') fs.sort((x, y) => lead(y) - lead(x));
       // One feature that fails to build leaves its own place empty, never the whole of Settings (wizard-ux issue 2311).
