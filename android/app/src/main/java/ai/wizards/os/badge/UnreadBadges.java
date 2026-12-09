@@ -141,25 +141,6 @@ public final class UnreadBadges {
     }
 
     /**
-     * The push service gave the Unread id back (switch wizard/phone-quiet-push turned off, notifications issue 34):
-     * show the newest known count as its own notification again. No network; off the caller's thread.
-     */
-    public static void reshow(Context context) {
-        Context c = context.getApplicationContext();
-        new Thread(() -> {
-            try {
-                synchronized (POLL) {
-                    SharedPreferences p = prefs(c);
-                    p.edit().remove("applied.notify").apply();
-                    if (!p.contains("count")) return;
-                    boolean ok = BadgeSync.sync(new PrefsStore(p), new UnreadNotification(c), p.getInt("count", 0));
-                    Log.i(TAG, "reshow inSync=" + ok);
-                }
-            } catch (RuntimeException e) { Log.w(TAG, "reshow: " + e); }
-        }, "wizard-unread-reshow").start();
-    }
-
-    /**
      * The app is on screen or the Everywhere service lives: keep a light in-process poll going. While WizardOS itself is
      * on screen the poll rests (wizard-ux issue 2333: the shell shows the same count and the home-screen icon is hidden
      * behind it); the app leaving the screen reads once at once, so the icon is current, and the loop goes on while a
