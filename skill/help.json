@@ -411,10 +411,6 @@
       "help": "Dock edge, pins.",
       "where": "Settings › Appearance › Dock position"
     },
-    "wizard/centre-dock": {
-      "help": "Desktop: dock top centre.",
-      "where": "Settings › Try new features › Centred top dock"
-    },
     "wizard/chats-messenger-view": {
       "help": "Desktop: Chats left, Messenger right.",
       "where": "Settings › Appearance › Shell view › Chats + Messenger"
