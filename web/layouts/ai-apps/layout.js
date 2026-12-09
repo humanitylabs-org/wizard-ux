@@ -118,7 +118,9 @@ export default function setup(api) {
    * the same keys the desktop uses. */
   const installedIds = () => api.apps.list().filter(a => a && a.id && a.id !== CHATS).map(a => a.id);
   let pinsStored = api.storage.get('pins');
-  const pinsNow = () => pinsFrom(Array.isArray(pinsStored) ? pinsStored : null, installedIds());
+  // (an app the box lists without a page right now, reinstalling or updating, keeps its pin: parts.js pinsFrom)
+  const waitingIds = () => { try { return (globalThis.WizCore?.backendApps?.() || []).map(a => a && a.id).filter(id => typeof id === 'string' && id && id !== CHATS); } catch (_) { return []; } };
+  const pinsNow = () => pinsFrom(Array.isArray(pinsStored) ? pinsStored : null, installedIds(), waitingIds());
   const setPins = list => { pinsStored = list; api.storage.set('pins', list); home.paint(true); };
   const mainDesk = () => desks().find(d => d.id === CHATS)?.desk ?? null;
   // round 19 item 4: the grid's open apps in his own order once he has dragged them there (kept per device)

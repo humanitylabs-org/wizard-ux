@@ -131,7 +131,9 @@
   const RECONNECT_WORDS = () => `Your AI isn\u2019t connected. Reconnect it so ${agent()} can answer.`;
   let tweakObs = null;
   const macWindow = () => { try { return document.documentElement.dataset.nativeChrome === 'mac'; } catch (e) { return false; } };
-  const order = () => solo ? ['private'] : (asked ? ['name'] : []).concat(['ai'], offered ? ['private'] : [], ['look'], ['hello']);
+  // The Private AI step is in the first run only as the way to get an AI at all (Skip for now with nothing connected).
+  // Otherwise it waits for the owner's first private data (privateDataWatch below; James walkthrough, 9 Dec 2026).
+  const order = () => solo ? ['private'] : (asked ? ['name'] : []).concat(['ai'], offered && skipped ? ['private'] : [], ['look'], ['hello']);
   const signing = () => step === 'ai' || step === 'private'; // a provider's sign-in page can show in either step
   const nextStep = () => { const all = order(), i = all.indexOf(step); return all[Math.min(all.length - 1, i + 1)] || 'hello'; };
   const prevStep = () => { const all = order(), i = all.indexOf(step); return i > 0 ? all[i - 1] : step; };
@@ -530,7 +532,6 @@
     // was connected before the Welcome (a Mac's setup) starts at it instead of the skin.
     solo = at === 'private';
     offered = solo || offerDue(); skipped = false; offerBusy = ''; offerError = ''; linked.clear();
-    if (at === 'look' && offered) at = 'private';
     asked = !reconnect && !solo && unnamed(); after = at; saving = false; nameError = ''; prefill = agent();
     step = asked ? 'name' : at; provider = null; connected = false; sending = false; installing = ''; installError = ''; sendError = '';
     el = document.createElement('div');
@@ -639,8 +640,9 @@
     const [ok, setup] = await Promise.all([aiReady(), setupState()]);
     if (ok !== true || setup?.first_run !== true) { log('deeplink:none:' + ok + ':' + setup?.first_run); return; }
     await pfRead();
-    if (el || acted || h.busy?.() || !offerDue()) { log('deeplink:no-offer'); return; }
-    log('deeplink:offer'); open('private');
+    if (!offerDue()) { log('deeplink:no-offer'); return; }
+    // Never on the first chat (James walkthrough, 9 Dec 2026): it waits for the owner's first private data.
+    log('deeplink:watch'); privateDataWatch(h, true);
   }
   /* One onboarding on two devices (try-wizard issue 342): a Wizard on a Mac is set up by the Mac's own setup, whose
    * state lives on the Wizard. While it runs, that setup page is also on this Wizard's private address under
@@ -733,10 +735,10 @@
         log('boot:has-chats'); write('done');
         const sid = firstChat() || chatId;
         if (sid && !acted && !h.busy?.()) openFirstChat(sid);
-        if (!joining && !acted && !h.busy?.() && offerDue()) open('private');
+        if (!joining && offerDue()) privateDataWatch(h, true);
         return;
       }
-      if (ok === true && state !== 'done' && !existing && (state === 'ai' || setup?.first_run === true)) return open('look');
+      if (ok === true && state !== 'done' && !existing && (state === 'ai' || setup?.first_run === true)) { privateDataWatch(h, true); return open('look'); }
     }, 0);
   }
 
@@ -761,6 +763,62 @@
       await new Promise(r => setTimeout(r, 1000));
     }
     log('thread:timeout');
+  }
+
+  /* The private AI offer waits for private data (James walkthrough, 9 Dec 2026: it showed with the very first message,
+   * before the owner had anything private here). It opens once, on its own, when the owner first connects private
+   * data: a chat network in Messenger, or a Google or Microsoft account (mail, calendar). Each app answers with the
+   * names of the accounts it holds, on the same owner routes Connected accounts' Agent access screen reads
+   * (wizard-messenger#342 /api/agent-levels, wizard-google#30 and wizard-microsoft#10 /api/panel/agent-access); no
+   * tokens, nothing kept here. A Wizard that already held such data when this first looked, and is past its first
+   * run, is never interrupted. Stops for good once the box has an answer (Set up, Later, No thanks). */
+  const DATA_APPS = [
+    { id: 'messenger', path: 'api/agent-levels', headers: {} },
+    { id: 'wizard-google', path: 'api/panel/agent-access', headers: { 'X-Wizard-Agent-Access': '1' } },
+    { id: 'wizard-microsoft', path: 'api/panel/agent-access', headers: { 'X-Wizard-Agent-Access': '1' } },
+  ];
+  const DATA_POLL_MS = 15000, DATA_TICKS = 480;   // up to two hours a go; an app installed or the window focused starts it again
+  let dataT = 0, dataLooked = false, dataWatching = false, dataArmed = false, dataDone = false;
+  async function privateData(h) {
+    for (const a of DATA_APPS) {
+      const url = h?.app?.(a.id)?.url; if (!url) continue;
+      try {
+        const r = await fetch(String(url).replace(/\/?$/, '/') + a.path, { credentials: 'same-origin', cache: 'no-store', redirect: 'error',
+          headers: { Accept: 'application/json', ...a.headers }, signal: tsig(5000) });
+        if (!r.ok) continue;
+        const j = await r.json();
+        if (Array.isArray(j?.accounts) && j.accounts.length) return a.id;
+      } catch (e) {}
+    }
+    return '';
+  }
+  function privateDataWatch(h, firstRun) {
+    if (dataWatching) return;
+    dataWatching = true;
+    let ticks = 0;
+    const stop = why => { dataWatching = false; log('data:' + why); };
+    const again = () => { if (++ticks >= DATA_TICKS) return stop('rest'); dataT = setTimeout(tick, DATA_POLL_MS); };
+    if (!dataArmed) {
+      dataArmed = true;
+      const wake = () => { if (!dataWatching && !dataDone) privateDataWatch(h, firstRun); };
+      try { addEventListener('wizard:apps', wake); addEventListener('focus', wake); } catch (e) {}
+    }
+    const tick = async () => {
+      dataT = 0;
+      if (!offerDue()) { dataDone = true; return stop('answered'); }
+      if (!DATA_APPS.some(a => h?.app?.(a.id)?.url)) return stop('no-apps');   // until one is installed
+      if (document.hidden) return again();
+      const found = await privateData(h);
+      const first = !dataLooked; dataLooked = true;
+      if (!found) return again();
+      if (first && !firstRun) { dataDone = true; return stop('had:' + found); }   // not new here: never interrupt an existing Wizard
+      if (el || h.busy?.()) return again();                             // after the Welcome or a reply, not over it
+      await pfRead();
+      dataDone = true; dataWatching = false;
+      if (!pf || !offerDue() || el) { log('data:no-offer'); return; }
+      log('data:offer:' + found); open('private');
+    };
+    tick();
   }
 
   /* Settings › Privacy (standard first, issue 1800): after Later, one row, "Finish setting up private AI", which opens

@@ -632,6 +632,10 @@ html[data-shell="desktop"][data-layout="ai-apps"] .aad-vtx-i { width: 14px; heig
 html[data-shell="desktop"][data-layout="ai-apps"] .aad-vtx:hover { color: var(--aad-ink); background: color-mix(in srgb, var(--aad-ink) 12%, transparent); }
 html[data-shell="desktop"][data-layout="ai-apps"] :is(.aad-vtab:hover, .aad-vtab:focus-within) .aad-vtx { display: grid; }
 html[data-shell="desktop"][data-layout="ai-apps"] :is(.aad-vtab:hover, .aad-vtab:focus-within) .aad-vtb { display: none; }
+/* a pin whose app is reinstalling or updating: kept in place, dimmed, its icon breathing (James walkthrough, 9 Dec 2026) */
+html[data-shell="desktop"][data-layout="ai-apps"] .aad-vtab.is-waiting .aad-vti { opacity: .55; animation: aad-vtwait 1.6s ease-in-out infinite; }
+@keyframes aad-vtwait { 50% { opacity: .3; } }
+@media (prefers-reduced-motion: reduce) { html[data-shell="desktop"][data-layout="ai-apps"] .aad-vtab.is-waiting .aad-vti { animation: none; } }
 html[data-shell="desktop"][data-layout="ai-apps"] .aad-vtsep { flex: none; width: calc(100% - 16px); height: 1px; margin: 6px 8px; border: 0; background: var(--aad-line); }
 html[data-shell="desktop"][data-layout="ai-apps"] .aad-vtnone { margin: 8px; color: var(--aad-ink-2); font: 400 0.8125rem / 1.4 var(--wz-font-ui); }
 html[data-shell="desktop"][data-layout="ai-apps"] .aad-vtf { flex: none; padding: 8px; box-shadow: inset 0 1px 0 var(--aad-line); }

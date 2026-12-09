@@ -399,12 +399,12 @@ export default function desktop(api) {
    * presses for it (App keys, at the key handler). */
   let focusWant = '', focusing = false, focusGeneration = 0, focusHosted = null;
   /* Focusing an app, All apps and the pinned apps; layouts/ai-apps/desktop-focus.js. */
-  const { allOpenNow, canPin, closeAll, focusFrame, home, installedIds, openAll, paneFrame, pinApps, wantAppFocus, bindLate: focusLate } = focusPart({ aadVars, api, badgeText, chrome, closeMenu, closeWs, desks, doc, frameReady, goApp, host, lit, panelWindow, setSearch, unpeek, vtAll });
+  const { allOpenNow, canPin, closeAll, focusFrame, home, installedIds, waitingIds, openAll, paneFrame, pinApps, wantAppFocus, bindLate: focusLate } = focusPart({ aadVars, api, badgeText, chrome, closeMenu, closeWs, desks, doc, frameReady, goApp, host, lit, panelWindow, setSearch, unpeek, vtAll });
   homeLate({ closeAll, wantAppFocus });
   // (until he pins or unpins, the defaults follow the installed list: it can still be empty on the first paint)
-  let pinsStored = api.storage.get('pins'), pins = pinsFrom(pinsStored, installedIds());
+  let pinsStored = api.storage.get('pins'), pins = pinsFrom(pinsStored, installedIds(), waitingIds());
   /* An app's quick actions, the apps grid and a chat row; layouts/ai-apps/desktop-appmenu.js. */
-  const { chatRow, openAppMenu, paintHome, placeHome, refreshPins, setPins, bindLate: appmenuLate } = appmenuPart({ aadVars, api, canPin, chanTitle, closeAll, closeMenu, closeWs, desks, el, goApp, home, homeComposer, icon, installedIds, khMarks, openMenu, root, scene, setSearch, ttAgent, ttDots, unpeek });
+  const { chatRow, openAppMenu, paintHome, placeHome, refreshPins, setPins, bindLate: appmenuLate } = appmenuPart({ aadVars, api, canPin, chanTitle, closeAll, closeMenu, closeWs, desks, el, goApp, home, homeComposer, icon, installedIds, waitingIds, khMarks, openMenu, root, scene, setSearch, ttAgent, ttDots, unpeek });
   focusLate({ openAppMenu });
   let menu = null, offMenuBack = null;
   function openMenu(wrap, s, at = null) {

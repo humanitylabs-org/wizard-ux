@@ -22,6 +22,8 @@ export function tabsPart({ aadVars, api, applySizes, appName, appTile, badgeText
     let t0; if (d.id === CHATS) { t0 = el('span', 'aad-tile is-vt', { 'aria-hidden': 'true' }); t0.style.setProperty('--c', 'var(--wz-accent)'); t0.append(el('i', 'sgi sg-chats', { 'aria-hidden': 'true' })); } else t0 = appTile(d.id, 'aad-tile is-vt');
     ic.append(t0);
     b.append(ic, el('span', 'aad-vtn', { text: name }));
+    // A pin whose app is reinstalling or updating (no page right now): kept, and says so; a click waits for it.
+    if (pinned && !open && d.id !== CHATS && !api.apps.list().some(a => a && a.id === d.id)) { b.classList.add('is-waiting'); b.title = name + ' · getting ready'; b.setAttribute('aria-busy', 'true'); }
     // An app the agent built that isn't saved yet (core/apps.js appPreviews, switch wizard/agent-build-previews): it runs
     // beside its chat as a preview.
     if (Object.prototype.hasOwnProperty.call(globalThis.WizCore?.appPreviews?.() || {}, d.id)) { b.classList.add('is-preview'); b.append(el('span', 'aad-vtpv', { text: 'Preview' })); }
@@ -183,7 +185,7 @@ export function tabsPart({ aadVars, api, applySizes, appName, appTile, badgeText
     if (typeof paintPhoneBar === 'function') paintPhoneBar(); // (the phone's bar instead, wizard-ux issue 2238: desktop-phonebar.js)
     const { pinned, others } = vtTabs();
     const inst = bar ? [] : installsShown(pinned, others);
-    const sig = JSON.stringify([mode, Object.keys(globalThis.WizCore?.appPreviews?.() || {}).join(), frontDesk() ?? '', pinned.map(d => d.desk + d.id + d.name + badgeText(d.id)), others.map(d => d.desk + d.id + d.name + badgeText(d.id)), inst.map(r => r.id + r.state + r.name)]);
+    const sig = JSON.stringify([mode, Object.keys(globalThis.WizCore?.appPreviews?.() || {}).join(), frontDesk() ?? '', pinned.map(d => d.desk + d.id + d.name + badgeText(d.id) + (api.apps.list().some(a => a && a.id === d.id) ? '' : '~')), others.map(d => d.desk + d.id + d.name + badgeText(d.id)), inst.map(r => r.id + r.state + r.name)]);
     if (!force && sig === aadVars.vtDrawn && vtList.childElementCount) return; aadVars.vtDrawn = sig;
     const out = pinned.map(d => vtTab(d, true));
     if (pinned.length && others.length) out.push(el('hr', 'aad-vtsep', { 'aria-hidden': 'true' }));
@@ -257,6 +259,9 @@ export function tabsPart({ aadVars, api, applySizes, appName, appTile, badgeText
     if (aadVars.pane) { aadVars.oneList = !behindThread(); hidePanel(); return; }
     if (oneSplit()) { if (aadVars.docked) closeChat(); } else { aadVars.oneList = true; paintTop(); }
   }
+  // The box's app list changed (an app installed, reinstalling or back): the column follows at once, so a pin never
+  // shows a stale state (James walkthrough, 9 Dec 2026).
+  api.listen(globalThis, 'wizard:apps', () => api.after(0, () => paintVt()));
   api.listen(vChats, 'click', oneChats);
   api.listen(vChats, 'keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault?.(); oneChats(); } });
   // (the Apps column on the left, wizard-ux issue 2297: AI chats' own right-click menu, Open and the split view's entries)

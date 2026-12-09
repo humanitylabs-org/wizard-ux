@@ -1696,6 +1696,14 @@ test('round 15: pins (defaults if installed, the owner\'s order, pin / unpin), a
   assert.deepEqual(pinsFrom(null, ['money', 'wizard-mail', 'wizard-music', 'notes']), ['wizard-music', 'wizard-mail', 'money'], 'defaults: Music, Mail, Messenger, Calendar, Money when installed (wizard- ids too)');
   assert.deepEqual(pinsFrom(['notes', 'gone', 'notes', 'money'], ['money', 'notes']), ['notes', 'money'], 'the owner\'s order; unknown and repeated dropped');
   assert.deepEqual(pinsFrom([], ['money']), [], 'an emptied row stays empty');
+  // James walkthrough, 9 Dec 2026: an app the box lists without a page (reinstalling, updating) keeps its pin.
+  assert.deepEqual(pinsFrom(['messenger', 'wizard-calendar'], ['wizard-calendar'], ['messenger']), ['messenger', 'wizard-calendar'], 'Messenger reinstalling stays pinned');
+  assert.deepEqual(pinsFrom(null, ['wizard-calendar'], ['messenger']), ['messenger', 'wizard-calendar'], 'the defaults too');
+  const { seedPins } = parts;
+  assert.equal(seedPins(null, [], ['files']), null, 'nothing to seed');
+  assert.deepEqual(seedPins(null, [], ['messenger', 'wizard-calendar']), { pins: null, seeded: ['messenger', 'wizard-calendar'] }, 'no row of his own yet: the defaults show them');
+  assert.deepEqual(seedPins(['files'], ['wizard-calendar'], ['files', 'messenger', 'wizard-calendar']), { pins: ['files', 'messenger'], seeded: ['wizard-calendar', 'messenger'] }, 'Messenger arriving later joins his row once');
+  assert.equal(seedPins(['files'], ['messenger', 'wizard-calendar'], ['files', 'messenger', 'wizard-calendar']), null, 'unpinned after that: it stays unpinned');
   assert.deepEqual(togglePin(['a', 'b'], 'c'), ['a', 'b', 'c'], 'pin appends'); assert.deepEqual(togglePin(['a', 'b'], 'a'), ['b'], 'unpin');
   const H = 3600e3, now = 100 * H;
   const desks = [{ desk: 1, id: 'wizard' }, { desk: 2, id: 'maps' }, { desk: 3, id: 'money' }, { desk: 4, id: 'notes' }, { desk: 5, id: 'movies' }];

@@ -45,7 +45,8 @@ export function columnPart({ api, desks, doc, el, feedBox, icon, shade, side, to
   const vChats = el('div', 'aad-vchats', { role: 'button', tabindex: '0', 'data-app': CHATS, title: 'Chats', 'aria-label': 'Chats' });
   const vChatsN = el('b', 'aad-vtb', { 'aria-hidden': 'true' }); vChatsN.hidden = true;
   { const ic = el('span', 'aad-vti'), t0 = el('span', 'aad-tile is-vt', { 'aria-hidden': 'true' }); t0.style.setProperty('--c', 'var(--wz-accent)'); t0.append(el('i', 'sgi sg-chats', { 'aria-hidden': 'true' })); ic.append(t0); vChats.append(ic, el('span', 'aad-vtn', { text: 'Chats' }), vChatsN); }
-  vOne.append(vChats, el('hr', 'aad-vtsep', { 'aria-hidden': 'true' }));
+  // (no line under it: James walkthrough, 9 Dec 2026, the pinned apps follow AI chats directly)
+  vOne.append(vChats);
   // the app bar's gap for the orb (between its two halves; the orb moves into it, as into the composer's slot)
   const vtOrb = el('i', 'aad-vtorb', { 'aria-hidden': 'true' });
   vt.id = 'aad-vt'; vt.append(vtHead, vtList, vtFoot, vtOrb);
