@@ -205,7 +205,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Machines on Home**: Status strip on Home.
 - **Message menu on long-press**: Hold a message: Copy, Share, Reply.
 - **Messenger on every new Wizard**: New Wizards get Messenger.
-- **No agent name on chats when you have one agent**: One agent: no name.
 - **Notifications like a Mac**: macOS cards top right; iOS banners.
 - **Now playing**: Playing app's icon: bars; tap pauses.
 - **One app frame**: Every app's header.
@@ -239,6 +238,7 @@ Switches that are ordinary settings or views, not tester switches:
 
 No longer switches (owners and old chats may still name them):
 - **Archive and Snooze at the top**: on for all.
+- **No agent name, one agent**: on for all.
 - **Reply buttons under a folded reply**: on for all.
 - **Bar tab reads AI chats**: on for all.
 - **Archive stays archived**: on for all.
