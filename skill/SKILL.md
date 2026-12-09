@@ -196,6 +196,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Clear status marks in Chats**: One clear mark per chat row.
 - **Desktop keys refresh**: ⌥ keys on chat columns.
 - **Dock position and pinned chats**: Dock edge, pins. Where: Settings › Appearance › Dock position.
+- **Double-tap Home for Settings**: Double-tap Home opens Settings.
 - **Full collapsed Apps sidebar**: Wide.
 - **Hide the bottom bar in an open chat**: Chat fills the phone.
 - **Hold cards within thumb reach**: Main rows lowest.
@@ -295,7 +296,7 @@ No longer switches (owners and old chats may still name them):
 - **Install sheet recommends private AI**: on for all: installing a personal-data app with no private agent recommends private AI.
 - **Agent access under the browser boundary**: on for all: Connected accounts' Agent access shows and changes which agents use each account app.
 - **Channels in Chats**: on for all: Chats has Inbox, Tags (your channels) and Sent; a tag shows its chats as posts.
-- **Why a reply failed**: on for all: Chats › Errors and the thread name why a reply failed, with Choose another model first when Retry can't work.
+- **Why a reply failed**: on for all: Chats › Errors and the thread say why a reply failed.
 - **Thread tracker**: retired: Needs you now shows on the reply that needs the owner (Mark done) and in Inbox.
 - **Stop write loops**: on for all: an identical save within 10 s is not resent, and over 20 saves a minute to one place pauses.
 - **Apps in Updates**: on for all: Settings › About & updates › Apps.

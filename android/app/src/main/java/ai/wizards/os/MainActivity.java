@@ -887,6 +887,10 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
             // and otherwise names the file after the URL, e.g. Messenger's long random media id (issue 1342).
             String given = ai.wizards.os.downloads.DownloadsPolicy.dispositionName(disposition);
             String name = ai.wizards.os.downloads.DownloadsPolicy.saveName(given != null ? given : android.webkit.URLUtil.guessFileName(url, disposition, mime));
+            if (ai.wizards.os.downloads.GallerySavePolicy.toGallery(android.os.Build.VERSION.SDK_INT, u.getScheme(), mime, name)) {
+                saveToGallery(url, userAgent, name, ai.wizards.os.downloads.GallerySavePolicy.mediaType(mime, name));
+                return;
+            }
             final java.io.File dir = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS);
             name = ai.wizards.os.downloads.DownloadsPolicy.uniqueName(name, n -> new java.io.File(dir, n).exists()
                     || ai.wizards.os.downloads.Downloads.inFlightName(this, n)); // DownloadManager never overwrites: the same file twice would fail
@@ -909,6 +913,14 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
         } catch (RuntimeException e) {
             openOutside(u); // no download manager / storage refused: let the browser fetch it
         }
+    }
+
+    /** A photo (wizard-ux issue 2651): straight into Gallery, and the toast says how it ended (GallerySave). */
+    private void saveToGallery(String url, String userAgent, String name, String mime) {
+        final android.content.Context app = getApplicationContext();
+        Toast.makeText(app, ai.wizards.os.downloads.GallerySavePolicy.savingText(name), Toast.LENGTH_SHORT).show();
+        ai.wizards.os.downloads.GallerySave.start(app, url, android.webkit.CookieManager.getInstance().getCookie(url), userAgent, name, mime,
+                text -> main.post(() -> Toast.makeText(app, text, Toast.LENGTH_SHORT).show()));
     }
 
     private void openInOwnBrowser(Uri u) {
