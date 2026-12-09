@@ -135,8 +135,15 @@ const look = () => {
         // 7. Settings already open on a page, scrolled down: a double tap keeps that page and scroll.
         await taps('#dock .sec-tile[data-sec="home"]', [0]); await nap(300);
         await page.evaluate(() => document.querySelector('.home-tools [data-act="settings"]')?.click()); await nap(700);
-        await page.evaluate(() => document.querySelector('#settingsBody [data-st-page="appearance"]')?.click() || document.querySelector('#settingsBody [data-st-page]')?.click()); await nap(600);
-        await page.evaluate(() => { const b = document.getElementById('settingsBody'), pane = b.querySelector('.st-page:not([hidden])'); (pane && pane.scrollHeight > pane.clientHeight + 50 ? pane : b).scrollTop = 120; }); await nap(300);
+        // (a page long enough to scroll: Appearance first, else the next page that is)
+        for (const id of await page.evaluate(() => { const ids = [...document.querySelectorAll('#settingsBody [data-st-page]')].map(b => b.dataset.stPage); return ['appearance', ...ids.filter(x => x !== 'appearance')]; })) {
+          if (!(await page.evaluate(id => { const b = document.querySelector(`#settingsBody [data-st-page="${id}"]`); if (!b) return false; b.click(); return true; }, id))) continue;
+          await nap(500);
+          const s = await page.evaluate(() => { const b = document.getElementById('settingsBody'), pane = b.querySelector('.st-page:not([hidden])'); const el = pane && pane.scrollHeight > pane.clientHeight + 50 ? pane : b; el.scrollTop = 120; return el.scrollTop; });
+          if (s > 0) break;
+          await page.evaluate(() => document.querySelector('#settingsBody [data-st-back]')?.click()); await nap(400);
+        }
+        await nap(300);
         const before = await page.evaluate(look);
         await dbl('home');
         const after = await record('already-open-keeps-page', ON ? { lit: 'home', settings: true, page: before.page, scroll: before.scroll } : { lit: 'home', settings: false });
