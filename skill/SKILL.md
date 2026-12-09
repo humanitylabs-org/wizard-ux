@@ -209,7 +209,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Settings pages and Home cards**: Plain Settings pages, pinned cards.
 - **Share feature counts**: Shares tried switches, thumbs, an id.
 - **Short answer first**: One-line answer first; tap for all.
-- **Short app names in app lists**: Apps' own short names.
 - **Smaller chat bubbles in the phone bar**: Bar bubbles.
 - **Smart inbox: only what needs you**: Inbox: only what blocks you.
 - **Summary or full reply**: Summary card or full reply.
@@ -263,6 +262,7 @@ No longer switches (owners and old chats may still name them):
 - **Reply shortcuts**: on for all.
 - **Didn't need me tap**: on for all: a vote chip under the last reply.
 - **Inbox and Sent tabs**: on for all.
+- **Short app names in app lists**: on for all.
 - **One menu on the bar**: on for all: Messenger, Apps and AI Chats share one menu.
 - **Menu points at its slot**: on for all.
 - **Load apps when their desk is shown**: on for all.

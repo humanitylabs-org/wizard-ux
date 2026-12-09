@@ -1,14 +1,13 @@
 'use strict';
-// Short app names in app lists (wizard-ux issue 2621, switch wizard/app-list-short-names, off by default), in a real
-// browser on a disposable synthetic box (every write is refused or answered by the fixture). The box's app list gives
-// Morning Report `short_name: Morning` and WizardOS Tracker `short_name: Tracker` (wizard.md, passed on by the App
-// Manager and the Agent Service); Messenger and YouTube Music Library have none. For each case, switch off and on:
-// 1. desktop (AI apps view): at 1440 px the Apps column names the open apps Morning and Tracker; at 900 px (the phone's
-//    bar) its app menu's View all apps does; off, their names;
-// 2. phone at 412 px: Apps > View all apps lists Morning and Tracker; off, their names;
+// Short app names in app lists (wizard-ux issue 2621, on for everyone), in a real browser on a disposable synthetic
+// box (every write is refused or answered by the fixture). The box's app list gives Morning Report `short_name:
+// Morning` and WizardOS Tracker `short_name: Tracker` (wizard.md, passed on by the App Manager and the Agent
+// Service); Messenger and YouTube Music Library have none. For each case:
+// 1. desktop (AI apps view): at 1440 px the Apps column names the open apps Morning and Tracker; at 900 px (the
+//    phone's bar) its app menu's View all apps does;
+// 2. phone at 412 px: Apps > View all apps lists Morning and Tracker;
 // 3. apps without a short name keep their name in every case;
-// 4. only labels change: window titles keep the full name, each app still opens at its own address;
-// 5. turning the switch on after the shell painted renames the lists without a reload; no page errors.
+// 4. only labels change: window titles keep the full name, each app still opens at its own address.
 // Usage: QA_PLAYWRIGHT=<module> [QA_WEB=<web dir>] [QA_OUT=dir] node tests/qa-app-list-short-names.cjs
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
@@ -16,7 +15,6 @@ const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const repo = path.resolve(__dirname, '..'), origin = 'https://app-list-short-names-2621.test', prefix = '/wizard-os-home/';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'app-list-short-names-evidence');
-const ID = 'wizard/app-list-short-names';
 fs.mkdirSync(out, { recursive: true });
 const nap = ms => new Promise(r => setTimeout(r, ms));
 // [id, name, short_name]
@@ -25,19 +23,19 @@ const row = ([id, name, short]) => ({ id, name, ...(short ? { short_name: short 
 const stub = name => `<!doctype html><body style="margin:0;font:16px system-ui;background:#111;color:#eee"><p style="padding:16px">${name}</p></body>`;
 const report = { origin, web, cases: [] };
 
-async function run(browser, { shell, width, on, late = false }) {
-  const entry = { shell, width, on, late, errors: [], requests: [] };
+async function run(browser, { shell, width }) {
+  const entry = { shell, width, errors: [], requests: [] };
   const desk = shell === 'desktop';
   const context = await browser.newContext({ viewport: { width, height: desk ? 900 : 844 }, deviceScaleFactor: desk ? 1 : 2, ...(desk ? {} : { isMobile: true, hasTouch: true }), serviceWorkers: 'block' });
   try {
     await context.routeWebSocket('**/*', w => w.close());
-    await context.addInitScript(({ apps, shell, mix }) => {
+    await context.addInitScript(({ apps, shell }) => {
       if (window !== top) return;
       if (sessionStorage.getItem('qaBoot')) return; sessionStorage.setItem('qaBoot', '1');
       for (const [k, v] of Object.entries({ 'wos.shell': shell, 'wux.shell': shell, 'wos.channel.v1': 'latest', 'wos.desktop-view.v1': 'ai-apps', 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.tour.done': '1',
-        'wos.welcome.v1': 'done', 'wos.voiceTipSeen': 'true', 'wos.skin': 'nebula', 'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix, views: { desktop: 'miguel/ai-apps' } }),
+        'wos.welcome.v1': 'done', 'wos.voiceTipSeen': 'true', 'wos.skin': 'nebula', 'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix: { 'wizard/desktop-chats': true }, views: { desktop: 'miguel/ai-apps' } }),
         'wux.apps.v1': JSON.stringify(apps.map(a => ({ ...a, kind: 'wizard' }))) })) localStorage.setItem(k, v);
-    }, { apps: APPS.map(row), shell, mix: { 'wizard/desktop-chats': true, ...(on && !late ? { [ID]: true } : {}) } });
+    }, { apps: APPS.map(row), shell });
     await context.route('**/*', async r => {
       const q = r.request(), u = new URL(q.url()), method = q.method(), p = u.pathname;
       if (u.origin !== origin) return r.abort();
@@ -75,9 +73,7 @@ async function run(browser, { shell, width, on, late = false }) {
     await page.waitForFunction(() => (window.WizCore?.apps?.('desktop')?.APP || window.WizCore?.apps?.('mobile')?.APP)?.['morning-report'], null, { timeout: 15000 });
     await page.addStyleTag({ content: '#wosWelcome{display:none!important}' });
     await nap(1500);
-    if (late) { await page.evaluate(id => window.WosExperience.toggle(id), ID); await nap(800); }
-    entry.tweakOn = await page.evaluate(id => (document.documentElement.dataset.tweaks || '').split(' ').includes(id), ID);
-    const tag = `${shell}-${width}-${on ? 'on' : 'off'}${late ? '-late' : ''}`;
+    const tag = `${shell}-${width}`;
     if (desk) {
       for (const id of ['morning-report', 'wizardos-tracker']) { await page.evaluate(id => __wux.openApp(WizCore.apps('desktop').APP[id]), id); await nap(1200); }
       entry.phoneBar = await page.evaluate(() => document.documentElement.dataset.aadPhoneBar !== undefined);
@@ -109,32 +105,24 @@ async function run(browser, { shell, width, on, late = false }) {
 (async () => {
   const browser = await chromium.launch();
   try {
-    const want = on => on ? ['Morning', 'Tracker'] : ['Morning Report', 'WizardOS Tracker'];
+    const want = ['Morning', 'Tracker'];
     for (const [shell, width] of [['desktop', 1440], ['desktop', 900], ['phone', 412]]) {
-      for (const on of [false, true]) {
-        const e = await run(browser, { shell, width, on });
-        const where = `${shell} ${width} switch ${on ? 'on' : 'off'}`;
-        assert.deepEqual(e.errors, [], `${where}: no page errors`);
-        assert.equal(e.tweakOn, on, `${where}: the switch is ${on ? 'on' : 'off'}`);
-        for (const w of want(on)) assert.ok(e.labels.includes(w), `1/2. ${where}: the list reads ${w} ${JSON.stringify(e.labels)}`);
-        for (const w of want(!on)) assert.ok(!e.labels.includes(w), `1/2. ${where}: the list never reads ${w} ${JSON.stringify(e.labels)}`);
-        if (shell === 'phone' || width < 1000) for (const w of ['Messenger', 'YouTube Music Library']) assert.ok(e.labels.includes(w), `3. ${where}: ${w} keeps its name ${JSON.stringify(e.labels)}`);
-        else assert.ok(e.labels.includes('Messenger'), `3. ${where}: Messenger keeps its name ${JSON.stringify(e.labels)}`);
-        if (shell === 'desktop') for (const w of ['Morning Report', 'WizardOS Tracker']) assert.ok(e.titles.includes(w), `4. ${where}: the window title stays ${w} ${JSON.stringify(e.titles)}`);
-        assert.ok(e.frames.some(s => s.includes('/morning-report/')), `4. ${where}: Morning Report opens at /morning-report/ ${JSON.stringify(e.frames)}`);
-      }
-    }
-    for (const [shell, width] of [['desktop', 1440], ['phone', 412]]) {
-      const e = await run(browser, { shell, width, on: true, late: true });
-      assert.deepEqual(e.errors, [], `5. ${shell}: no page errors`); assert.equal(e.tweakOn, true, `5. ${shell}: switched on live`);
-      for (const w of want(true)) assert.ok(e.labels.includes(w), `5. ${shell}: on without a reload, the list reads ${w} ${JSON.stringify(e.labels)}`);
+      const e = await run(browser, { shell, width });
+      const where = `${shell} ${width}`;
+      assert.deepEqual(e.errors, [], `${where}: no page errors`);
+      for (const w of want) assert.ok(e.labels.includes(w), `1/2. ${where}: the list reads ${w} ${JSON.stringify(e.labels)}`);
+      for (const w of ['Morning Report', 'WizardOS Tracker']) assert.ok(!e.labels.includes(w), `1/2. ${where}: the list never reads ${w} ${JSON.stringify(e.labels)}`);
+      if (shell === 'phone' || width < 1000) for (const w of ['Messenger', 'YouTube Music Library']) assert.ok(e.labels.includes(w), `3. ${where}: ${w} keeps its name ${JSON.stringify(e.labels)}`);
+      else assert.ok(e.labels.includes('Messenger'), `3. ${where}: Messenger keeps its name ${JSON.stringify(e.labels)}`);
+      if (shell === 'desktop') for (const w of ['Morning Report', 'WizardOS Tracker']) assert.ok(e.titles.includes(w), `4. ${where}: the window title stays ${w} ${JSON.stringify(e.titles)}`);
+      assert.ok(e.frames.some(s => s.includes('/morning-report/')), `4. ${where}: Morning Report opens at /morning-report/ ${JSON.stringify(e.frames)}`);
     }
     report.ok = true;
   } catch (e) { report.ok = false; report.error = String(e.stack || e); }
   finally {
     fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 2));
     await browser.close();
-    console.log(JSON.stringify({ ok: report.ok, error: report.error, cases: report.cases.map(c => ({ shell: c.shell, width: c.width, on: c.on, late: c.late, labels: c.labels })), out }, null, 1));
+    console.log(JSON.stringify({ ok: report.ok, error: report.error, cases: report.cases.map(c => ({ shell: c.shell, width: c.width, labels: c.labels })), out }, null, 1));
     process.exit(report.ok ? 0 : 1);
   }
 })();
