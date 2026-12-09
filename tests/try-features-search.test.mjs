@@ -1,10 +1,10 @@
-// Search within Try new features (wizard-ux issue 2565, switch wizard/try-features-search, off by default). James,
+// Search within Try new features (wizard-ux issue 2565, on for everyone since 9 Dec 2026). James,
 // 8 Dec 2026: "search at the top of that section to search within try new features", not the main Settings search.
 // Runs the real Settings renderer, its paint hooks and its input dispatch (core/settings.js) on a small DOM: the field
 // sits on top of the page; typing narrows the rows by name, description, switch id, area or group name; empty groups,
 // their jump chips and counts follow; nothing matching shows "No features match"; a flip keeps the text and the list;
 // leaving the page clears it; the text never flips a switch. Try new features is always grouped (wizard-ux#2073, on
-// for everyone since 9 Dec 2026). Off: no field and the page's markup as before.
+// for everyone since 9 Dec 2026).
 // Browser run on the real phone and desktop shells: tests/qa-try-features-search.cjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -15,16 +15,14 @@ import { withSettingsParts } from './fixtures/settings-parts.mjs';
 
 const read = p => fs.readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const settings = withSettingsParts(read('web/core/settings.js'));
-const ID = 'wizard/try-features-search';
 
-function harness({ on }) {
+function harness() {
   const tweaks = [
     { id: 'wizard/skins-look-only', name: 'Skins are look only', author: 'wizard', area: 'settings', on: true },
     { id: 'wizard/chats-double-tap', name: 'Double-tap Chats for Inbox', description: 'Tap the Chats tab twice to go back to the top.', author: 'wizard', area: 'chats', on: false },
     { id: 'wizard/smart-inbox', name: 'Smart inbox', description: 'Only what needs you, in one list.', author: 'wizard', area: 'chats', on: false },
     { id: 'miguel/send-and-go', name: 'Send and go', author: 'miguel', area: 'desktop', on: true },
     { id: 'miguel/calm-offline', name: 'Calm offline card', description: 'A quiet card while the box is away.', author: 'miguel', area: 'phone', on: false },
-    { id: ID, name: 'Search Try new features', author: 'wizard', area: 'settings', on },
   ];
   const toggled = [];
   const E = { lookOnly: true, installedReady: true, installed: async () => [], defaults: async () => ({}),
@@ -52,21 +50,12 @@ function harness({ on }) {
 const tick = async () => { for (let i = 0; i < 10; i++) await new Promise(r => setTimeout(r, 0)); };
 const none = h => { const p = h.box().querySelector('[data-try-none]'); return p && !p.hidden ? p.textContent : null; };
 
-test('switch off: no search field, the grouped page as without this change', async () => {
-  const h = harness({ on: false });
-  h.view.focus('try-features'); await tick();
-  assert.ok(h.box(), 'Try new features is open');
-  assert.equal(h.box().querySelector('[data-try-search]'), null);
-  assert.equal(h.box().querySelector('[data-try-none]'), null);
-  assert.equal(h.shown().length, 6, 'every row shows');
-});
-
-test('switch on: the field is first on the page; a word from a name keeps only matching rows, on this page', async () => {
-  const h = harness({ on: true });
+test('the field is first on the page; a word from a name keeps only matching rows, on this page', async () => {
+  const h = harness();
   h.view.focus('try-features'); await tick();
   const first = h.box().firstElementChild;
   assert.ok(first.matches('.st-search') && first.querySelector('[data-try-search]'), 'the field is the first thing on the page, in the Settings search style');
-  assert.equal(h.shown().length, 6);
+  assert.equal(h.shown().length, 5);
   h.type('DOUBLE');
   assert.deepEqual(h.shown(), ['wizard/chats-double-tap'], 'any case');
   assert.equal(h.view.page, 'try-features', 'still on Try new features');
@@ -77,13 +66,13 @@ test('switch on: the field is first on the page; a word from a name keeps only m
   h.type('desktop');
   assert.deepEqual(h.shown(), ['miguel/send-and-go'], 'an area name (one list)');
   h.type('');
-  assert.equal(h.shown().length, 6, 'empty text shows the whole page');
+  assert.equal(h.shown().length, 5, 'empty text shows the whole page');
   assert.equal(none(h), null);
   assert.deepEqual(h.toggled, [], 'searching never flips a switch');
 });
 
-test('switch on: no match shows one line and no rows; a flip keeps the text and the list; leaving clears it', async () => {
-  const h = harness({ on: true });
+test('no match shows one line and no rows; a flip keeps the text and the list; leaving clears it', async () => {
+  const h = harness();
   h.view.focus('try-features'); await tick();
   h.type('zqxj');
   assert.deepEqual(h.shown(), []);
@@ -99,16 +88,16 @@ test('switch on: no match shows one line and no rows; a flip keeps the text and 
   assert.equal(h.box().querySelector('[data-tweak-toggle="wizard/smart-inbox"]').getAttribute('aria-checked'), 'true');
   h.view.back(); h.view.focus('try-features'); await tick();
   assert.equal(h.box().querySelector('[data-try-search]').value, '', 'a new visit starts empty');
-  assert.equal(h.shown().length, 6);
+  assert.equal(h.shown().length, 5);
 });
 
-test('switch on: empty groups and their chips hide; headings count the rows left', async () => {
-  const h = harness({ on: true });
+test('empty groups and their chips hide; headings count the rows left', async () => {
+  const h = harness();
   h.view.focus('try-features'); await tick();
   const areas = () => [...h.box().querySelectorAll('[data-try-area]')].filter(g => !g.hidden).map(g => `${g.dataset.tryArea}${g.querySelector('.tw-ix-h small')?.textContent || ''}`);
   const chips = () => [...h.box().querySelectorAll('[data-try-jump]')].filter(c => !c.hidden).map(c => c.dataset.tryJump);
   assert.ok(h.box().querySelector('.st-search').nextElementSibling.matches('h4'), 'the field is above the heading and the jump chips');
-  assert.deepEqual(areas(), ['chats · 2 · 2 off', 'phone · 1 · 1 off', 'desktop · 1', 'settings · 2']);
+  assert.deepEqual(areas(), ['chats · 2 · 2 off', 'phone · 1 · 1 off', 'desktop · 1', 'settings · 1']);
   h.type('double');
   assert.deepEqual(areas(), ['chats · 1 · 1 off']);
   assert.deepEqual(chips(), ['chats']);
@@ -119,5 +108,5 @@ test('switch on: empty groups and their chips hide; headings count the rows left
   assert.ok(h.box().querySelector('[data-try-jump-bar]').hidden);
   assert.equal(none(h), 'No features match “zqxj”');
   h.type('');
-  assert.deepEqual(areas(), ['chats · 2 · 2 off', 'phone · 1 · 1 off', 'desktop · 1', 'settings · 2']);
+  assert.deepEqual(areas(), ['chats · 2 · 2 off', 'phone · 1 · 1 off', 'desktop · 1', 'settings · 1']);
 });

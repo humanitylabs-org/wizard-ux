@@ -451,10 +451,6 @@
       "help": "Phone: no titles.",
       "where": "Settings › Try new features › AI and Humans bar"
     },
-    "wizard/try-features-search": {
-      "help": "Search field on this page.",
-      "where": "Settings › Try new features › Search Try new features"
-    },
     "wizard/app-list-short-names": {
       "help": "Apps' own short names.",
       "where": "Settings › Try new features › Short app names in app lists"
@@ -718,6 +714,7 @@
   },
   "retired": {
     "One app frame": "on for all.",
+    "Search Try new features": "on for all: a search field at the top of that page.",
     "Alerts as equal cards": "on for all.",
     "Big phone bar icons": "on for all.",
     "Desktop keys refresh": "on for all.",
