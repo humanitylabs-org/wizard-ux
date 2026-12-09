@@ -5,7 +5,7 @@
 // 1. every slot shows its app's name under its icon (Home, Chats, Calendar, Notes), inside the bar;
 // 2. the tile in front: icon lit (full strength, a glow, no greying) and its label in the skin's text colour, bold;
 //    the others greyed and dimmed; no capsule (::before), no underline (::after, text-decoration, border), no pill
-//    behind the icon, also with wizard/phone-chat-bar and wizard/phone-bar-capsule on (QA_BAR=on); the Chats badge is
+//    behind the icon, also with wizard/phone-bar-capsule on (QA_BAR=on); the Chats badge is
 //    drawn at full strength inside the bar without covering the label; tapping another tile moves the lit state;
 // 3. the orb draws no ring and nothing of it shows over the list: the 40 px of list above the bar are pixel-identical
 //    with and without the orb;
@@ -35,7 +35,7 @@ const sessions = Array.from({ length: 14 }, (_, i) => ({ id: 'qa-s' + i, title: 
   let page;
   try {
     await context.routeWebSocket('**/*', w => w.close());
-    const mix = { ...(BAR ? { 'wizard/phone-chat-bar': true, 'wizard/phone-bar-capsule': true } : {}) };
+    const mix = { ...(BAR ? { 'wizard/phone-bar-capsule': true } : {}) };
     await context.addInitScript(({ mix, skin, apps }) => {
       if (window !== top) return;
       if (sessionStorage.getItem('qaBoot')) return; sessionStorage.setItem('qaBoot', '1');

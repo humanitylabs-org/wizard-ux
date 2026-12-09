@@ -174,7 +174,6 @@ Phone: things only the Android app can do: Wizard Everywhere (floating orb), sid
 
 Settings › Try new features lists unfinished features A to Z, each 'by <author>'. Only on the For testers channel; on For everyone they stay hidden, off. The same switches are in the WizardOS Tracker app (Try it). Choices follow the owner to every device.
 
-- **AI and Humans bar**: Phone: no titles.
 - **AI Chats**: A one-row Chats header.
 - **App cards and widgets on Home**: Pin app cards or widgets to Home.
 - **Archive and Snooze at the top**: In an open chat's top right.

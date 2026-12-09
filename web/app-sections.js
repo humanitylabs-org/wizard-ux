@@ -163,25 +163,6 @@ window.WizCore.appParts.sections = function ({ $, APP, APPS, appVars, appsPanelH
   }
 
   /* ---- the bar ---- */
-  /* AI and Humans (wizard-ux issue 2163, switch wizard/phone-chat-bar, off by default; Miguel: "a mobile menu at the
-   * bottom, where it's somehow clear which one is selected... AI and then on the right it would say humans"). The bar
-   * names the list you are on, so Chats reads AI and the Messenger slot (unless the owner pinned another app there)
-   * Humans, with "AI chats" / "Human chats" where the bar is wide (core/phone-sections.css); the tile in front gets
-   * a filled accent pill behind its icon and a bold label (the switch's tweak.css). Those two lists draw no window title
-   * bar and no X (secMarkWins): the bar already says where you are. Off: nothing here changes. */
-  const SEC_BAR = 'wizard/phone-chat-bar';
-  var secMarked = false;
-  function secBarOn() { try { return secOn() && (document.documentElement.dataset.tweaks || '').split(' ').includes(SEC_BAR); } catch (_) { return false; } }
-  // The section windows that lose their title bar: the main Chats window, and the Humans slot's app (a pinned app keeps
-  // its bar). Windows opened from a thread or bound to one (secReal) keep theirs.
-  function secMarkWins(s = secAll()) {
-    const on = secBarOn(), mark = new Set();
-    if (on && s.chats) s.chats.wins.forEach(id => { if (mainChats(secW()[id]) && secReal(secW()[id])) mark.add(id); });
-    if (on && s.slot && !secPinned()) s.slot.wins.forEach(id => { const w = secW()[id]; if (secReal(w) && w.app === 'frame' && w.appId === secSlotId()) mark.add(id); });
-    if (!on && !secMarked) return; // (off and nothing marked: nothing to do, nothing read)
-    secMarked = on;
-    document.querySelectorAll('.win[data-win]').forEach(el => { const m = mark.has(el.dataset.win); if (m !== el.hasAttribute('data-sec-win')) el.toggleAttribute('data-sec-win', m); });
-  }
   /* One menu on the bar (wizard-ux issue 2232, on for everyone; the switch wizard/slot-menus is gone; James, 1 Dec 2026: "Both
    * Messenger and the apps slot will be able to be used in the same way to switch apps... long pressing either of those
    * will open the same menu, but on a release to select, whereas tap opens it and waits for you to tap again to close
@@ -199,7 +180,7 @@ window.WizCore.appParts.sections = function ({ $, APP, APPS, appVars, appsPanelH
   function secTiles() {
     const s = secAll(), N = window.WizCore.workspaceNav, sid = secSlotId(), slotApp = sid ? APP[sid] : null;
     const appsWin = s.apps ? secW()[s.apps.focus] || secW()[s.apps.wins[0]] : null, appsApp = appsWin ? winApp(appsWin) : null;
-    return secBar().tiles({ CHATS_APP, slotApp, isPinned: !!secPinned(), appsApp, badge: id => N?.label(id) || '', named: secBarOn() });
+    return secBar().tiles({ CHATS_APP, slotApp, isPinned: !!secPinned(), appsApp, badge: id => N?.label(id) || '' });
   }
   var secPainted = '';
   function sectionsPaint() {
@@ -212,7 +193,6 @@ window.WizCore.appParts.sections = function ({ $, APP, APPS, appVars, appsPanelH
     dock.dataset.sections = '';
     const t = secTiles(), here = secCurrent(), menu = secMenuFor;
     if (menu) dock.dataset.secMenu = menu; else delete dock.dataset.secMenu;
-    secMarkWins();
     const { left: l, right: r } = secBar().html(t, { here, menu, esc });
     if (l + r === secPainted) return;
     secPainted = l + r; secPut(L, l); secPut(R, r);

@@ -435,10 +435,6 @@
       "help": "Phone.",
       "where": "Settings › Try new features › Chat tabs at the bottom"
     },
-    "wizard/phone-chat-bar": {
-      "help": "Phone: no titles.",
-      "where": "Settings › Try new features › AI and Humans bar"
-    },
     "wizard/standalone-app-bottom-navigation": {
       "help": "Places, orb, AI Chats.",
       "where": "Settings › Try new features › Bottom bar in apps on their own icon"

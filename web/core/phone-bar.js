@@ -64,9 +64,8 @@
   }
   const tight = a => (typeof window.WizCore.tightName === 'function' ? window.WizCore.tightName(a) : '') || a.name;
   /* What each tile shows. `slotApp` the Messenger slot's app (or null), `isPinned` the owner put it there, `appsApp` the
-   * app in the Apps slot (or null), `badge(id)` an app's waiting count, `named` AI / Humans (wizard-ux issue 2163,
-   * switch wizard/phone-chat-bar: the bar names the list you are on). */
-  function tiles({ CHATS_APP, slotApp = null, isPinned = false, appsApp = null, badge = () => '', named = false }) {
+   * app in the Apps slot (or null), `badge(id)` an app's waiting count. */
+  function tiles({ CHATS_APP, slotApp = null, isPinned = false, appsApp = null, badge = () => '' }) {
     // An app the owner pinned into the Messenger slot, or has open in Apps, keeps its own icon and name.
     const own = slotApp && isPinned;
     return {
@@ -76,16 +75,13 @@
       slot: !own ? { label: 'Messages', full: 'Messages', icon: filled('slot'), badge: slotApp ? badge(slotApp.id) || '' : '' }
         : { label: tight(slotApp), full: slotApp.name, icon: sigil(slotApp), badge: '' },
       apps: { label: appsApp ? tight(appsApp) : 'Apps', full: appsApp ? appsApp.name : 'Apps', icon: appsApp ? sigil(appsApp) : filled('apps'), badge: '' },
-      ...(named ? { bar: { chats: ['AI', 'AI Chats'], ...(isPinned ? {} : { slot: ['Humans', 'Human Chats'] }) } } : {}),
     };
   }
   /* The tiles' markup: `here` the section in front, `menu` the tile whose menu is open (it is the lit one then).
    * Returns the two sides, Home and Chats left of the orb, the Messenger slot and Apps right of it. */
   function html(t, { here = '', menu = '', esc = escHtml } = {}) {
-    const named = t.bar || {}, lit = menu || here;
-    // (AI / Humans: the long words shown instead where the bar is wide; aria names the long one)
-    const nm = n => named[n] ? `<span class="sec-nm sec-two"><span class="sec-short">${esc(named[n][0])}</span><span class="sec-long">${esc(named[n][1])}</span></span>` : `<span class="sec-nm">${esc(t[n].label)}</span>`;
-    const tile = n => `<button class="sec-tile${n === lit ? ' on' : ''}${n === menu ? ' sec-menu' : ''}" type="button" data-sec="${n}" aria-label="${esc(named[n] ? named[n][1] : t[n].full || t[n].label)}${t[n].badge ? `, ${esc(t[n].badge)} waiting` : ''}"${menu && n !== 'home' ? ` aria-expanded="${n === menu}"` : ''}${n === here ? ' aria-current="page"' : ''}>${t[n].icon}${nm(n)}${t[n].badge ? `<b class="sec-bg">${esc(t[n].badge)}</b>` : ''}</button>`;
+    const lit = menu || here;
+    const tile = n => `<button class="sec-tile${n === lit ? ' on' : ''}${n === menu ? ' sec-menu' : ''}" type="button" data-sec="${n}" aria-label="${esc(t[n].full || t[n].label)}${t[n].badge ? `, ${esc(t[n].badge)} waiting` : ''}"${menu && n !== 'home' ? ` aria-expanded="${n === menu}"` : ''}${n === here ? ' aria-current="page"' : ''}>${t[n].icon}<span class="sec-nm">${esc(t[n].label)}</span>${t[n].badge ? `<b class="sec-bg">${esc(t[n].badge)}</b>` : ''}</button>`;
     const [a, b, c, d] = order();
     return { left: tile(a) + tile(b), right: tile(c) + tile(d) };
   }
@@ -104,7 +100,6 @@
       if (b.innerHTML !== n.innerHTML) b.innerHTML = n.innerHTML;
     });
   }
-  const chatBarOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/phone-chat-bar'); } catch (_) { return false; } };
   // The tiles in bar order, left to right, the orb between the second and third: also the phone's section order (sideways
   // swipes, the bar scrub's stops, the desks' order: app-sections.js), so a swipe lands on the tile next to this one.
   const BAR_ORDER = ['home', 'chats', 'slot', 'apps'];
@@ -208,7 +203,7 @@
       if (!drawn || L.parentNode !== o.bar) { o.gap.before(L); o.gap.after(R); drawn = true; painted = ''; }
       noteFront();
       const s = sid(), slotApp = s ? APP[s] : null, a = appsId();
-      const t = tiles({ CHATS_APP, slotApp, isPinned: !!pinned(APP), appsApp: a ? APP[a] : null, badge: id => window.WizCore.workspaceNav?.label?.(id) || o.badge?.(id) || '', named: chatBarOn() }); // (the phone's counts first)
+      const t = tiles({ CHATS_APP, slotApp, isPinned: !!pinned(APP), appsApp: a ? APP[a] : null, badge: id => window.WizCore.workspaceNav?.label?.(id) || o.badge?.(id) || '' }); // (the phone's counts first)
       const m = html(t, { here: current(), menu: menuFor });
       if (m.left + m.right !== painted) { painted = m.left + m.right; put(L, m.left, true); put(R, m.right, true); }
       // the app menu right-aligned with the Apps tile (the phone's sits at the screen's right edge, over the same tile)

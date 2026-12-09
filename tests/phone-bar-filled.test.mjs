@@ -48,20 +48,15 @@ test('AI chats in the bar (wizard-ux issue 2586, on for everyone since 8 Dec 202
   assert.match(bare.left, /aria-label="AI Chats, 12 waiting"/);
   assert.equal(on.left, bare.left);
   assert.equal(on.right, bare.right);
-  // with AI and Humans on as well, that switch's own AI / AI chats words show as before
-  const PB = core();
-  assert.match(PB.html(PB.tiles({ CHATS_APP, named: true }), {}).left, /sec-short">AI<.*sec-long">AI Chats</);
 });
 
 // owner-correction: humanitylabs-org/wizard-ux#2605 · 2026-12-08 · "Capitalize C in Chats"
-test('AI Chats with a capital C (wizard-ux issue 2605): the tile, its spoken name and the wide AI / Humans words', () => {
+test('AI Chats with a capital C (wizard-ux issue 2605): the tile and its spoken name', () => {
   const PB = core();
   const m = PB.html(PB.tiles({ CHATS_APP, slotApp: app('messenger', 'Messenger'), badge: id => (id === 'wizard' ? '3' : '') }), {});
   assert.equal(names(m)[1], 'AI Chats');
   assert.match(m.left, /aria-label="AI Chats, 3 waiting"/);
-  const wide = PB.html(PB.tiles({ CHATS_APP, slotApp: app('messenger', 'Messenger'), named: true }), {});
-  assert.deepEqual([...(wide.left + wide.right).matchAll(/sec-long">([^<]+)</g)].map(x => x[1]), ['AI Chats', 'Human Chats']);
-  assert.doesNotMatch(m.left + m.right + wide.left + wide.right, /AI chats|Human chats/);
+  assert.doesNotMatch(m.left + m.right, /AI chats|Human chats/);
 });
 
 test('an app pinned into the third slot, or open in Apps, keeps its own icon and name', () => {
@@ -70,14 +65,6 @@ test('an app pinned into the third slot, or open in Apps, keeps its own icon and
   assert.deepEqual(names(m), ['Home', 'AI Chats', 'Notes', 'Calendar']);
   assert.deepEqual(shapes(m), ['home', 'chats']);
   assert.doesNotMatch(m.right, /waiting/, 'a pinned app carries no Messages count');
-});
-
-test('with AI and Humans (wizard/phone-chat-bar): its names win, the icons are still the filled ones', () => {
-  const PB = core();
-  const m = PB.html(PB.tiles({ CHATS_APP, slotApp: app('messenger', 'Messenger'), named: true }), {});
-  assert.match(m.left, /sec-short">AI<.*sec-long">AI Chats</);
-  assert.match(m.right, /sec-short">Humans<.*sec-long">Human Chats</);
-  assert.deepEqual(shapes(m), ['home', 'chats', 'slot', 'apps']);
 });
 
 test('no page at all, as in a worker: still filled', () => {

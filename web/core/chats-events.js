@@ -37,12 +37,6 @@ window.WizCore.chatsParts.events = function ({ attOf, ch, CH, deferredOf, H, hol
     let wasSp = spOn();
     new MutationObserver(() => { const on = spOn(); if (on === wasSp) return; wasSp = on; for (const id of Object.keys(CH)) if (W[id] && !W[id].thread) renderChats(W[id]); })
       .observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] });
-    // AI and Humans in the phone bar (wizard-ux issue 2163, switch wizard/phone-chat-bar): every list takes or drops the
-    // one fitted row the moment the switch flips (or the shell changes).
-    const pbOn = () => !!window.WizCore?.rowFit?.on?.();
-    let wasPb = pbOn();
-    new MutationObserver(() => { const on = pbOn(); if (on === wasPb) return; wasPb = on; window.WizCore?.rowFit?.close?.(); for (const id of Object.keys(CH)) if (W[id] && !W[id].thread) renderChats(W[id]); })
-      .observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks', 'data-shell'] });
     // Twin chats (wizard-ux issue 2160, switch wizard/twin-chats): a list repaints its one-row header and the window's
     // AI chats name the moment the switch flips, and an open chat its window's name (AI chats, or the agent's).
     const twinOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/twin-chats'); } catch (_) { return false; } };

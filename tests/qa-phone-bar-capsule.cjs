@@ -1,16 +1,15 @@
 'use strict';
 // The selected tab in the phone bar as one capsule (wizard-ux issue 2184, switch wizard/phone-bar-capsule, off by
 // default), in a real browser on a disposable synthetic box (every write is refused or answered by the fixture).
-// Phone 412x915, then 360, 320 and 280 px wide, with the AI and Humans bar (wizard/phone-chat-bar) on and off.
+// Phone 412x915, then 360, 320 and 280 px wide.
 // QA_SWITCH=on: 1. the tile in front draws one capsule (its ::before) that holds BOTH its icon and its label;
 // 2. the capsule is the same size on every tile and centred on it, so the four capsule spots mirror around the orb;
 // 3. the orb's language: a faint accent fill, a glow rising from below (a radial gradient) and a thin accent ring;
 // 4. icon and label in the accent colour, the label bold; the other tiles show no capsule and stay muted; there is no
-// second pill behind the icon only (the old wizard/phone-chat-bar one); tapping another tile moves the capsule.
+// second pill behind the icon only; tapping another tile moves the capsule.
 // Then the switch flipped off live: no capsule, today's bar back.
-// QA_SWITCH=off: no tile draws a capsule; the bar is exactly today's (with wizard/phone-chat-bar: the pill behind the
-// icon only).
-// Usage: QA_PLAYWRIGHT=<module> [QA_SWITCH=on|off] [QA_BAR=on|off] [QA_SKIN=nebula] [QA_WEB=<web dir>] [QA_OUT=dir]
+// QA_SWITCH=off: no tile draws a capsule; the bar is exactly today's.
+// Usage: QA_PLAYWRIGHT=<module> [QA_SWITCH=on|off] [QA_SKIN=nebula] [QA_WEB=<web dir>] [QA_OUT=dir]
 //        node tests/qa-phone-bar-capsule.cjs
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
@@ -18,12 +17,12 @@ const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const repo = path.resolve(__dirname, '..'), origin = 'https://phone-bar-capsule-2184.test', prefix = '/wizard-os-home/';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'phone-bar-capsule-evidence');
-const SWITCH = process.env.QA_SWITCH !== 'off', BAR = process.env.QA_BAR !== 'off', SKIN = process.env.QA_SKIN || 'nebula';
+const SWITCH = process.env.QA_SWITCH !== 'off', SKIN = process.env.QA_SKIN || 'nebula';
 const ID = 'wizard/phone-bar-capsule';
 fs.mkdirSync(out, { recursive: true });
 const nap = ms => new Promise(r => setTimeout(r, ms));
-const tag = `${SWITCH ? 'on' : 'off'}-${BAR ? 'aibar' : 'bar'}-${SKIN}`;
-const report = { origin, web, switch: SWITCH, bar: BAR, skin: SKIN, steps: {} };
+const tag = `${SWITCH ? 'on' : 'off'}-${SKIN}`;
+const report = { origin, web, switch: SWITCH, skin: SKIN, steps: {} };
 const STUB = '<!doctype html><meta name="viewport" content="width=device-width"><body style="margin:0;font:16px system-ui;background:#111;color:#eee"><p style="padding:16px">Messenger</p></body>';
 (async () => {
   const browser = await chromium.launch();
@@ -32,7 +31,7 @@ const STUB = '<!doctype html><meta name="viewport" content="width=device-width">
   let page;
   try {
     await context.routeWebSocket('**/*', w => w.close());
-    const mix = { ...(SWITCH ? { [ID]: true } : {}), ...(BAR ? { 'wizard/phone-chat-bar': true } : {}) };
+    const mix = { ...(SWITCH ? { [ID]: true } : {}) };
     await context.addInitScript(({ mix, skin }) => {
       if (window !== top) return;
       if (sessionStorage.getItem('qaBoot')) return; sessionStorage.setItem('qaBoot', '1');
@@ -123,7 +122,6 @@ const STUB = '<!doctype html><meta name="viewport" content="width=device-width">
     await tap('chats');
     const B1 = report.steps.chats = await bar(); await shot('1-chats'); await shot('1-chats-full', true);
     check(B1, 'chats', '412 chats');
-    if (BAR) assert.deepEqual(B1.tiles.map(t => t.label), ['Home', 'AI', 'Humans', 'Apps'], 'the AI and Humans bar ' + JSON.stringify(B1.tiles));
     await tap('slot');
     const B2 = report.steps.slot = await bar(); await shot('2-slot');
     check(B2, 'slot', '412 slot');
@@ -152,7 +150,7 @@ const STUB = '<!doctype html><meta name="viewport" content="width=device-width">
     report.entry = entry;
     fs.writeFileSync(path.join(out, `${tag}-report.json`), JSON.stringify(report, null, 2));
     await browser.close();
-    console.log(JSON.stringify({ ok: report.ok, switch: SWITCH, bar: BAR, skin: SKIN, error: report.error, out }, null, 0));
+    console.log(JSON.stringify({ ok: report.ok, switch: SWITCH, skin: SKIN, error: report.error, out }, null, 0));
     process.exit(report.ok ? 0 : 1);
   }
 })();
