@@ -1,9 +1,9 @@
-// Working chats wait in Sent (wizard-ux issue 2123, switch wizard/working-in-sent, off by default; Miguel: "while the
+// Working chats wait in Sent (wizard-ux issue 2123, on for everyone since James's yes, 9 Dec 2026; Miguel: "while the
 // agent is working, the chat lives in Sent (with its spinner), and it comes back to Inbox when the reply is done. No
 // Working section in Inbox."). Runs the real list model, the real Inbox rows part (core/chats-inboxrows.js) and the real
-// Sent part (core/chats-sent.js) over one fake box: off, Inbox keeps its Working section; on, Inbox has none and Sent ›
-// Working lists every running chat (his and one the agent started), and a finished chat is back in Inbox. A routed
-// agent's list (host-profile, container, restricted: no Sent tab) and a box with no Sent log keep Working.
+// Sent part (core/chats-sent.js) over one fake box: Inbox has no Working section and Sent › Working lists every running
+// chat (his and one the agent started), and a finished chat is back in Inbox. A routed agent's list (host-profile,
+// container, restricted: no Sent tab) and a box with no Sent log keep Working.
 // Browser proof: tests/qa-chats-working-in-sent.cjs.
 // Run: node --test tests/working-in-sent.test.mjs
 import test from 'node:test';
@@ -13,7 +13,7 @@ import { readFileSync } from 'node:fs';
 import { modelContext } from './fixtures/chats-list-model.mjs';
 
 const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
-const ID = 'wizard/working-in-sent', SMART = 'wizard/smart-inbox';
+const SMART = 'wizard/smart-inbox';
 const M = modelContext({}).WizChatsListModel;
 const H = 3600e3, NOW = Date.now(), iso = t => new Date(t).toISOString();
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -33,8 +33,6 @@ const working = s => s.status === 'running';
 const needs = () => false, unread = s => !!s.fresh && !working(s);
 const groups = rows => ({ working: rows.filter(working), ready: rows.filter(s => !working(s) && !s.archived && !s.deferred), deferred: [], archive: rows.filter(s => s.archived) });
 
-// (shell: the Classic desktop by default: on the phone and in AI apps the AI chats pill bar, on for everyone since wizard-ux
-// issue 2235, always keeps Working in Sent; see the last test)
 function box({ tweaks = '', gone = false, ok = true, shell = 'desktop', layout = '' } = {}) {
   const rows = sessions(), st = { ok, gone, rows: sentRows(), next: null };
   const LIVE = { workGroups: groups, cardAt: s => iso(s.at), quietReply: () => false, sentLog: { state: () => st, fresh() {}, read: async () => st },
@@ -78,17 +76,8 @@ function box({ tweaks = '', gone = false, ok = true, shell = 'desktop', layout =
   return { rows, inbox, sentList, W, st };
 }
 
-test('switch off: Inbox keeps its Working section on top and Sent lists only the threads he sent into (as today)', () => {
+test('desktop classic, no switch needed: no Working section in Inbox; every running chat is in Sent › Working with its spinner', () => {
   const f = box({ tweaks: 'wizard/desktop-chats' });
-  const i = f.inbox();
-  assert.deepEqual(i.out, { mine: 'working', agent: 'working', done1: 'ready', read1: 'ready' });
-  assert.match(i.html, /^<section class="ch-sec ch-act open" data-sec="working">/, 'Working is the first section');
-  assert.deepEqual(f.sentList().out, { mine: 'sentWorking', done1: 'sentProcessed' }, 'no agent-started thread in Sent');
-  assert.equal(box({ tweaks: ID + 'x' }).inbox().out.mine, 'working', 'only the exact id turns it on');
-});
-
-test('switch on: no Working section in Inbox; every running chat is in Sent › Working with its spinner', () => {
-  const f = box({ tweaks: 'wizard/desktop-chats ' + ID });
   const i = f.inbox();
   assert.deepEqual(i.out, { done1: 'ready', read1: 'ready' }, 'Inbox holds only what is done');
   assert.doesNotMatch(i.html, /data-sec="working"|<span>Working<\/span>/, 'no Working section');
@@ -97,8 +86,8 @@ test('switch on: no Working section in Inbox; every running chat is in Sent › 
   for (const id of ['mine', 'agent']) assert.match(s.html, new RegExp(`data-chopen="${id}"[\\s\\S]*?ch-spin`), id + ' carries the spinner');
 });
 
-test('switch on: when the reply is done the chat leaves Sent › Working and is back in Inbox', () => {
-  const f = box({ tweaks: ID });
+test('when the reply is done the chat leaves Sent › Working and is back in Inbox', () => {
+  const f = box({ tweaks: '' });
   assert.equal(f.inbox().out.agent, undefined);
   const a = f.rows.find(s => s.id === 'agent'), m = f.rows.find(s => s.id === 'mine');
   Object.assign(a, { status: 'completed', fresh: true, at: NOW, lastAssistantAt: iso(NOW) });
@@ -113,15 +102,15 @@ test('switch on: when the reply is done the chat leaves Sent › Working and is 
   assert.doesNotMatch(f.sentList().html, /data-sec="sentWorking"/, 'nothing is Working');
 });
 
-test('switch on: a routed agent\'s list (no Sent tab) and a box with no Sent log keep the Working section', () => {
-  const f = box({ tweaks: ID });
+test('a routed agent\'s list (no Sent tab) and a box with no Sent log keep the Working section', () => {
+  const f = box({ tweaks: '' });
   for (const id of ['host-ops', 'box', 'locked']) assert.equal(f.inbox(f.W[id]).out.mine, 'working', id + ' keeps Working');
-  assert.equal(box({ tweaks: ID, gone: true }).inbox().out.mine, 'working', 'no Sent log: Working stays');
-  assert.equal(box({ tweaks: ID, ok: false }).inbox().out.mine, 'working', 'Sent log not read yet: Working stays');
+  assert.equal(box({ tweaks: '', gone: true }).inbox().out.mine, 'working', 'no Sent log: Working stays');
+  assert.equal(box({ tweaks: '', ok: false }).inbox().out.mine, 'working', 'Sent log not read yet: Working stays');
 });
 
-test('switch on with Smart inbox on: Sent is as Smart inbox draws it (running chats already there)', () => {
-  const on = box({ tweaks: `${SMART} ${ID}` }), smart = box({ tweaks: SMART });
+test('with Smart inbox on: Sent is as Smart inbox draws it (running chats already there)', () => {
+  const on = box({ tweaks: SMART }), smart = box({ tweaks: SMART });
   assert.deepEqual(on.sentList().out, smart.sentList().out);
   assert.equal(on.inbox().out.mine, undefined);
   assert.equal(on.inbox().out.agent, undefined);
@@ -129,8 +118,9 @@ test('switch on with Smart inbox on: Sent is as Smart inbox draws it (running ch
 
 // The AI chats pill bar (wizard-ux issue 2235, on for everyone) on the phone and the desktop's AI apps view: the main
 // list keeps Working in Sent (its second section is Done); the routed agents' lists (host-profile, container,
-// restricted) keep Working in their own Inbox and have no Sent; the Desks view is unchanged.
-test('pill bar on the desktop AI apps view: main list moves Working to Sent (Working, Done); routed lists and Desks keep it', () => {
+// restricted) keep Working in their own Inbox and have no Sent. The desktop's other layouts (Desks) now also move
+// Working to Sent (on for everyone since James's yes, 9 Dec 2026: no layout is excluded any more).
+test('pill bar on the desktop AI apps view: main list moves Working to Sent (Working, Done); routed lists keep it; Desks matches', () => {
   const f = box({ shell: 'desktop', layout: 'ai-apps' });
   assert.deepEqual(f.inbox().out, { done1: 'ready', read1: 'ready' }, 'main: Inbox holds only what is done');
   const s = f.sentList();
@@ -142,7 +132,7 @@ test('pill bar on the desktop AI apps view: main list moves Working to Sent (Wor
     assert.equal(i.out.agent, 'working', id);
   }
   const desks = box({ shell: 'desktop', layout: 'desks' });
-  assert.equal(desks.inbox().out.mine, 'working', 'the Desks view: as today');
+  assert.deepEqual(desks.inbox().out, { done1: 'ready', read1: 'ready' }, 'Desks: Inbox holds only what is done too');
   assert.match(desks.sentList().html, /<span>Processed<\/span>/, 'the Desks view: Sent as today');
 });
 
