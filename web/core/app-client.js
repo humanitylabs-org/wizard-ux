@@ -1273,7 +1273,7 @@
   // A picture's quick stand-in (`placeholder`, the copy the app already shows) goes the same way, so the viewer shows
   // it at once while the original loads (ux#1509); one that can't be sent is simply left out.
   function stand(it) {
-    if (it?.kind === 'video' || typeof it?.placeholder !== 'string' || !it.placeholder) return Promise.resolve({});
+    if (viewKind(it) !== 'image' || typeof it?.placeholder !== 'string' || !it.placeholder) return Promise.resolve({});
     let u; try { u = new URL(it.placeholder, location.href); } catch (_) { return Promise.resolve({}); }
     if (u.protocol === 'blob:') return fetch(u.href).then(r => r.blob()).then(placeholderBlob => ({ placeholderBlob }), () => ({}));
     return Promise.resolve(/^https?:$/.test(u.protocol) && u.origin === location.origin ? { placeholder: u.href } : {});
@@ -1284,12 +1284,14 @@
     let u; try { u = new URL(it.download, location.href); } catch (_) { return {}; }
     return /^https?:$/.test(u.protocol) && u.origin === location.origin ? { download: u.href } : {};
   }
+  // A file or a sound keeps its kind (ux#2662), so the viewer opens it as one; anything else is a picture.
+  const viewKind = it => ['video', 'audio', 'file'].includes(it?.kind) ? it.kind : 'image';
   function shellMedia(items, index) {
     if (!Array.isArray(items)) return false;
     let any = false;
     const list = items.slice(0, 500).map(it => {
       let u; try { u = new URL(String(it?.url || ''), location.href); } catch (_) { return {}; }
-      const o = { kind: it?.kind === 'video' ? 'video' : 'image', name: String(it?.name || '').slice(0, 200), ...(it?.mime ? { mime: String(it.mime).slice(0, 100) } : {}), ...ownDownload(it) };
+      const o = { kind: viewKind(it), name: String(it?.name || '').slice(0, 200), ...(it?.mime ? { mime: String(it.mime).slice(0, 100) } : {}), ...(Number.isFinite(it?.bytes) ? { bytes: it.bytes } : {}), ...ownDownload(it) };
       if (u.protocol === 'blob:') { any = true; return Promise.all([fetch(u.href).then(r => r.blob()), stand(it)]).then(([blob, ph]) => ({ ...o, ...ph, blob }), () => ({})); }
       if (!/^https?:$/.test(u.protocol) || u.origin !== location.origin) return {};
       any = true; return stand(it).then(ph => ({ ...o, ...ph, url: u.href }));
@@ -1945,7 +1947,10 @@
     theme: Object.freeze({ get: () => currentTheme || window.WizardTheme?.current || null, onChange: fn => listen(themes, fn, currentTheme || window.WizardTheme?.current) }),
     // Wizard's media viewer for the app's photos/videos ([{url, kind: 'image'|'video', name}], start index). Opened on
     // its own (no Wizard around it) the photo opens in a browser tab, which zooms natively.
-    media: Object.freeze({ view: (items, index = 0) => {
+    // Files too (ux#2662): {url, kind: 'file', name, mime, bytes, download} opens the viewer's file branch (Markdown
+    // rendered, text, PDF inline, else the file card with Download). `files` is true on shells that do this, so an app
+    // never hands a file to an older shell that would show it as a broken photo.
+    media: Object.freeze({ files: true, view: (items, index = 0) => {
       try { if (service?.media?.view) return service.media.view(items, index) === true; } catch (_) {}
       if (shellNav()) return shellMedia(items, index);
       if (framed) return false;
