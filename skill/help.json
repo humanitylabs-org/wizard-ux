@@ -266,9 +266,10 @@
       }
     },
     "updates": {
-      "help": "WizardOS (server): version and status. Updates: Automatic installs at night; Ask me waits. Channel: For everyone (tested 3 days) or For testers (every release). A ready update shows Install. Wizard for Mac: version, Check for updates, Update and restart.",
+      "help": "WizardOS (server): version and status, and Check for updates (looks now, not the ~10 min cache). Updates: Automatic installs at night; Ask me waits. Channel: For everyone (tested 3 days) or For testers (every release). A ready update shows Install. Wizard for Mac: version, Check for updates, Update and restart.",
       "controls": {
         "WizardOS (server) {version}": "the installed server version",
+        "Check for updates": "looks right now instead of waiting for the ~10 min cache",
         "Updates": null,
         "Automatic": "updates install overnight, never during a chat",
         "Ask me": "nothing installs until you tap Install",
@@ -489,10 +490,6 @@
     "wizard/phone-chat-bar": {
       "help": "Phone: no titles.",
       "where": "Settings › Try new features › AI and Humans bar"
-    },
-    "wizard/os-check-updates": {
-      "help": "Looks for a WizardOS update now.",
-      "where": "Settings › Try new features › Check for updates"
     },
     "wizard/try-features-search": {
       "help": "Search field on this page.",
@@ -827,6 +824,7 @@
     "Channels in Chats": "on for all: Chats has Inbox, Tags (your channels) and Sent; a tag shows its chats as posts.",
     "Why a reply failed": "on for all: Chats › Errors and the thread say why a reply failed.",
     "Thread tracker": "retired: Needs you now shows on the reply that needs the owner (Mark done) and in Inbox.",
+    "Check for updates": "on for all.",
     "Stop write loops": "on for all: an identical save within 10 s is not resent, and over 20 saves a minute to one place pauses.",
     "Apps in Updates": "on for all: Settings › About & updates › Apps.",
     "Shorter app updates": "on for all: an app update stops the app once, for seconds.",
