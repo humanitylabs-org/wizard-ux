@@ -1158,13 +1158,10 @@
   const TEXTY = /^(text\/|application\/(json|xml|x-yaml|yaml|javascript|x-sh))/;
   const TEXT_EXT = /\.(md|markdown|txt|log|json|csv|tsv|ya?ml|xml|py|js|ts|tsx|jsx|sh|css|html?|toml|ini|cfg)$/i;
   const V = { el: null, items: [], i: 0, s: 1, x: 0, y: 0, ptr: new Map(), g: null, lastTap: 0, eatClick: null, long: false, fl: 0 };
-  /* Zoom in and out on a picture (wizard-os issue 1222, switch wizard/image-zoom, off by default): − / % / + buttons,
+  /* Zoom in and out on a picture (wizard-os issue 1222, on for everyone 9 Dec 2026): − / % / + buttons,
    * Ctrl/⌘+wheel and trackpad pinch (WebKit's gesture events too) at the pointer, + − 0 keys, pinch and double-tap
-   * into the spot under the fingers, up to 8×, and a zoomed picture pans only as far as its own edges. Switch off:
-   * the viewer behaves exactly as before. */
-  const ZOOM_SWITCH = 'wizard/image-zoom';
-  const zoomOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(ZOOM_SWITCH); } catch (_) { return false; } };
-  const maxZoom = () => zoomOn() ? 8 : 6;
+   * into the spot under the fingers, up to 8×, and a zoomed picture pans only as far as its own edges. */
+  const maxZoom = () => 8;
   // Capture belongs to the stable stage, not the image replaced by gallery navigation.
   // A captured click can target the stage even when the press hit photo ink.
   function photoContains(x, y) {
@@ -1254,8 +1251,8 @@
       if (V.g.pinch && V.ptr.size >= 2) {
         const [a, b] = [...V.ptr.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y);
         V.s = Math.max(1, Math.min(maxZoom(), V.g.s0 * d / V.g.d0));
-        // Switch on: the spot between the fingers stays under them (and two fingers also pan); off: about the centre.
-        const c = !V.long && zoomOn() ? stageCentre() : null;
+        // The spot between the fingers stays under them (and two fingers also pan).
+        const c = !V.long ? stageCentre() : null;
         if (c) { const k = V.s / V.g.s0, mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2; V.x = mx - c.x - (V.g.mx - c.x - V.g.x0) * k; V.y = my - c.y - (V.g.my - c.y - V.g.y0) * k; }
         else { V.x = V.g.x0 * V.s / V.g.s0; V.y = V.g.y0 * V.s / V.g.s0; }
         clampPan(); paint(); return;
@@ -1310,8 +1307,8 @@
     stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', cancel); stage.addEventListener('lostpointercapture', cancel);
     // Wheel / trackpad scrolls a long screenshot (or pans a zoomed photo); arrows and Page keys too.
     stage.addEventListener('wheel', e => {
-      // Switch on: Ctrl/⌘+wheel and a trackpad pinch (which browsers send as Ctrl+wheel) zoom at the pointer.
-      if (V.items[V.i]?.kind === 'image' && (e.ctrlKey || e.metaKey) && zoomOn()) {
+      // Ctrl/⌘+wheel and a trackpad pinch (which browsers send as Ctrl+wheel) zoom at the pointer.
+      if (V.items[V.i]?.kind === 'image' && (e.ctrlKey || e.metaKey)) {
         e.preventDefault(); stopFling(); if (V.gz) return; // WebKit's own pinch gesture is handling it
         const px = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1, dy = Math.max(-50, Math.min(50, e.deltaY * px));
         zoomAt(e.clientX, e.clientY, Math.max(1, Math.min(maxZoom(), V.s * Math.exp(-dy * .01))), true); return;
@@ -1320,7 +1317,7 @@
       e.preventDefault(); stopFling(); V.y -= e.deltaY; if (V.s > 1.02) V.x -= e.deltaX; clampPan(); paint(true);
     }, { passive: false });
     // Safari and the Mac app send a trackpad pinch as gesture events (no pointers down); a touch pinch has pointers.
-    stage.addEventListener('gesturestart', e => { if (V.ptr.size || V.items[V.i]?.kind !== 'image' || !zoomOn()) return; e.preventDefault(); stopFling(); V.gz = V.s; });
+    stage.addEventListener('gesturestart', e => { if (V.ptr.size || V.items[V.i]?.kind !== 'image') return; e.preventDefault(); stopFling(); V.gz = V.s; });
     stage.addEventListener('gesturechange', e => { if (!V.gz || V.ptr.size) return; e.preventDefault(); zoomAt(e.clientX, e.clientY, Math.max(1, Math.min(maxZoom(), V.gz * (+e.scale || 1))), true); });
     stage.addEventListener('gestureend', e => { if (!V.gz) return; e.preventDefault(); V.gz = 0; if (V.s < 1.05) reset(); });
     addEventListener('resize', () => { if (viewer.isOpen() && V.items[V.i]?.kind === 'image') fit(); });
@@ -1332,7 +1329,7 @@
   // iframe on open; gallery arrows must not also navigate the app underneath.
   window.addEventListener?.('keydown', e => {
     if (!viewer.isOpen() || e.isComposing || e.altKey || e.ctrlKey || e.metaKey) return;
-    if (/^[-+=_0]$/.test(e.key) && V.items[V.i]?.kind === 'image' && zoomOn()) {
+    if (/^[-+=_0]$/.test(e.key) && V.items[V.i]?.kind === 'image') {
       e.preventDefault(); e.stopImmediatePropagation();
       if (!V.el.classList.contains('menu-open')) zoomStep(e.key === '0' ? 0 : e.key === '-' || e.key === '_' ? -1 : 1);
       return;
@@ -1434,7 +1431,7 @@
   function reset() { const s = V.s; V.s = 1; V.x = 0; V.y = V.long ? V.y / s : 0; clampPan(); paint(); }
   function zoomAt(px, py, s, instant) {
     const st = V.el?.querySelector('.mv-stage'); if (!st) return;
-    const free = !V.long && zoomOn(); // switch on: a photo zooms into the spot under the finger or pointer
+    const free = !V.long; // a photo zooms into the spot under the finger or pointer
     if (!V.long && !free) { V.s = s; V.x = 0; V.y = 0; paint(); return; }
     const r = st.getBoundingClientRect(), ox = px - r.left - r.width / 2, oy = py - r.top - (free ? r.height / 2 : 0);
     V.x = ox - (ox - V.x) * s / V.s; V.y = oy - (oy - V.y) * s / V.s; V.s = s; clampPan(); paint(instant);
@@ -1457,11 +1454,11 @@
     return { W: st.clientWidth, H: st.clientHeight, r: img.naturalHeight / img.naturalWidth };
   }
   function clampPan() {
-    if (!V.long) { if (zoomOn()) clampPhoto(); return; } const d = dims(); if (!d) return;
+    if (!V.long) { clampPhoto(); return; } const d = dims(); if (!d) return;
     const h = d.W * d.r * V.s, mx = (d.W * V.s - d.W) / 2;
     V.y = Math.max(Math.min(0, d.H - h), Math.min(0, V.y)); V.x = Math.max(-mx, Math.min(mx, V.x));
   }
-  // Switch on: a zoomed photo pans only until its own edge meets the screen's edge; at 1× it is centred.
+  // A zoomed photo pans only until its own edge meets the screen's edge; at 1× it is centred.
   function clampPhoto() {
     const d = dims(); if (!d) return;
     const w = Math.min(d.W, d.H / d.r), h = w * d.r, mx = Math.max(0, (w * V.s - d.W) / 2), my = Math.max(0, (h * V.s - d.H) / 2);
@@ -1492,10 +1489,10 @@
     V.el.classList.toggle('zoomed', V.s > 1.02);
     zoomBar();
   }
-  // The − / % / + buttons show only for a picture with the switch on, and say how far in you are.
+  // The − / % / + buttons show for any picture, and say how far in you are.
   function zoomBar() {
     const z = V.el?.querySelector('.mv-zoom'); if (!z) return;
-    const on = V.items[V.i]?.kind === 'image' && zoomOn(); z.hidden = !on; V.el.classList.toggle('zoomable', on);
+    const on = V.items[V.i]?.kind === 'image'; z.hidden = !on; V.el.classList.toggle('zoomable', on);
     if (!on) return;
     z.querySelector('[data-mv="zfit"]').textContent = Math.round(V.s * 100) + '%';
     z.querySelector('[data-mv="zout"]').disabled = V.s <= 1.02; z.querySelector('[data-mv="zin"]').disabled = V.s >= maxZoom() - .01;
