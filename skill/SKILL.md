@@ -187,7 +187,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Chats left, Apps right**: Wide.
 - **Chats sized like TG style**: TG sizes and bubbles.
 - **Dock position and pinned chats**: Dock edge, pins. Where: Settings › Appearance › Dock position.
-- **Double-tap Home for Settings**: Double-tap Home opens Settings.
 - **Hide the bottom bar in an open chat**: Chat fills the phone.
 - **Inbox as catch-up cards**: Cards, summaries open.
 - **Inbox: the 3 things that matter now**: Hourly ping, urgent only between.
@@ -201,7 +200,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Settings pages and Home cards**: Plain Settings pages, pinned cards.
 - **Share feature counts**: Shares tried switches, thumbs, an id.
 - **Short answer first**: One-line answer first; tap for all.
-- **Smaller chat bubbles in the phone bar**: Bar bubbles.
 - **Smart inbox: only what needs you**: Inbox: only what blocks you.
 - **Summary or full reply**: Summary card or full reply.
 - **Tell the team about failed updates**: A failed update files a bug.

@@ -427,10 +427,6 @@
       "help": "Twin chat headers, no X.",
       "where": "Settings › Try new features › Twin chats"
     },
-    "wizard/phone-bar-bubbles-small": {
-      "help": "Bar bubbles.",
-      "where": "Settings › Try new features › Smaller chat bubbles in the phone bar"
-    },
     "miguel/machines-home": {
       "help": "Status strip on Home.",
       "where": "Settings › Try new features › Machines on Home"
@@ -446,10 +442,6 @@
     "wizard/standalone-app-bottom-navigation": {
       "help": "Places, orb, AI Chats.",
       "where": "Settings › Try new features › Bottom bar in apps on their own icon"
-    },
-    "wizard/home-double-tap-settings": {
-      "help": "Double-tap Home opens Settings.",
-      "where": "Settings › Try new features › Double-tap Home for Settings"
     },
     "wizard/reply-card-swap": {
       "help": "Summary card or full reply.",
