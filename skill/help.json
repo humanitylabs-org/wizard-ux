@@ -145,6 +145,12 @@
         "Newest first": null
       }
     },
+    "owner-settings-chats": {
+      "help": "Inbox: the 3 things that matter now: your box ranks what waits for you, pings at most once an hour (urgent things up to twice an hour between) and never 03:00-08:30. Off by default.",
+      "controls": {
+        "Inbox": "the 3 things that matter now, off by default"
+      }
+    },
     "notifications-in-chats": {
       "help": "Notifications in Chats: alerts from Notifications and apps with an inbox show as yellow threads in Chats (Open, Done, Snooze, Resolve this). Off keeps them out.",
       "controls": {}
@@ -469,7 +475,7 @@
     },
     "wizard/attention-triage": {
       "help": "Hourly ping, urgent only between.",
-      "where": "Settings › Try new features › Inbox: the 3 things that matter now"
+      "where": "Settings › Chats & app screens › Inbox: the 3 things that matter now"
     },
     "wizard/thread-no-bar": {
       "help": "Chat fills the phone.",

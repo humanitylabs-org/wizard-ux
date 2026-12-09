@@ -425,7 +425,7 @@
       // Keep the last canonical desktop choice if an older sync writer later omits views.
       if (desktop && chosenView('desktop') !== undefined && desktopView !== effectiveDesktopView()) rememberDesktopView(effectiveDesktopView());
       if (desktop) window.WosSkinHost.setStandardLayout?.(effectiveDesktopView());
-      const allowed = id => safe ? globalIds().includes(id) && !viewOf(id) : !(locked() && !globalIds().includes(id) && !viewOf(id));   // views are not feature switches
+      const allowed = id => safe ? globalIds().includes(id) && !viewOf(id) : !(locked() && !globalIds().includes(id) && !viewOf(id) && !settingOf(id));   // views and owner settings are not feature switches
       await window.WosSkinHost.loadTweaks(wearing(all.filter(id => desktop && layoutForView(id) ? false : viewOf(id) ? id === worn : enabled(id))).filter(allowed), slots, { teamAuthors: catalog.teamAuthors });
       if (desktop) { window.WosSkinHost.setStandardLayout?.(effectiveDesktopView()); markDeskView(); }
     } catch (e) { if (seq === generation) { error = e.message; if (!retried) { retried = true; setTimeout(() => { if (seq === generation) apply(); }, 5000); } } } finally { if (seq === generation) { busy = false; changed(); } }
@@ -511,6 +511,10 @@
     if (desktop && shell === 'desktop') return viewIds(shell).find(id => layoutForView(id) === effectiveDesktopView()) || '';
     return viewIds(shell).find(id => enabled(id)) || '';
   };
+  /* Owner settings (wizard-agent-service issue 771, James 9 Dec 2026): a switch whose manifest names `setting: "<page>"`
+   * is a lasting owner choice, not an experiment. It keeps its id and its look.json choice (what the box reads), but
+   * Try new features leaves it out, For everyone never locks it, and Settings › <page> shows it (core/settings.js). */
+  const settingOf = id => { const p = manifests.get(id)?.setting; return typeof p === 'string' && /^[a-z][a-z0-9-]{0,31}$/.test(p) ? p : ''; };
   const cleanViews = v => Object.fromEntries(SHELLS.filter(s => typeof v?.[s] === 'string' && (v[s] === '' || ID.test(v[s]))).map(s => [s, v[s]]));
   const experience = {
     get state() {
@@ -518,7 +522,7 @@
       const picked = choicesOn() ? wearing([...manifests.keys()].filter(x => !viewOf(x) && enabled(x))) : null;
       return copy({ owner, busy, error, active: window.WosSkinHost?.tweakState || [],
         shell: shellHere(),
-        tweaks: [...manifests].filter(([id]) => shownInGroup(id)).map(([id, m]) => ({ id, name: m.name, description: m.description || '', area: typeof m.area === 'string' ? m.area : '', author: id.split('/')[0], filedBy: filedBy(m), builtin: globalIds().includes(id), layout: layoutForView(id), view: viewOf(id), on: groupOf(id) ? groupOn(id) : enabled(id) })).map(t => picked && choiceOf(t.id) ? { ...t, choice: choiceOf(t.id), on: picked.includes(t.id) } : t).map(t => t.view ? { ...t, shells: shellsOf(t.id), on: t.id === wornView() } : Array.isArray(manifests.get(t.id)?.shells) ? { ...t, shells: shellsOf(t.id) } : t).map(t => locked() && !t.builtin && !t.view ? { ...t, on: false, locked: true } : t), locked: locked(), channel });
+        tweaks: [...manifests].filter(([id]) => shownInGroup(id)).map(([id, m]) => ({ id, name: m.name, description: m.description || '', area: typeof m.area === 'string' ? m.area : '', author: id.split('/')[0], filedBy: filedBy(m), builtin: globalIds().includes(id), layout: layoutForView(id), view: viewOf(id), setting: settingOf(id), on: groupOf(id) ? groupOn(id) : enabled(id) })).map(t => picked && choiceOf(t.id) ? { ...t, choice: choiceOf(t.id), on: picked.includes(t.id) } : t).map(t => t.view ? { ...t, shells: shellsOf(t.id), on: t.id === wornView() } : Array.isArray(manifests.get(t.id)?.shells) ? { ...t, shells: shellsOf(t.id) } : t).map(t => locked() && !t.builtin && !t.view && !t.setting ? { ...t, on: false, locked: true } : t), locked: locked(), channel });
     },
     installed, defaults, authors,
     // Initial shell routes must see the selected view, including overlapping refreshes.
