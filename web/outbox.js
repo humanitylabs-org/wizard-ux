@@ -1164,6 +1164,10 @@
       await put(it); // own the entire submission even if route discovery fails
       // A new thread is announced once it is saved (Chats files it into the Space in front).
       if (it.kind === 'new' && it.sessionId && it.dump !== true) for (const fn of newHooks) try { fn(it, o); } catch (e) { console.error(e); }
+      // The owner's own message, wherever it was typed or said (desktop/desktop-importer.js: the Importer once beside the
+      // first chat). Not an orb take only being routed, nor a recording made elsewhere (a phone take, a meeting).
+      if ((it.kind === 'new' || it.kind === 'reply') && it.sessionId && it.dump !== true && !o.routeOnly && !o.nativeId && !o.meetingEventId)
+        try { document.dispatchEvent(new CustomEvent('wizard:owner-send', { detail: { kind: it.kind, sessionId: it.sessionId, agent: it.agent || '', source: String(o.source || '') } })); } catch (_) {}
       try {
         if (routeError) throw routeError;
         if (!M) throw new Error('Model selector unavailable · reload Wizard before sending');
