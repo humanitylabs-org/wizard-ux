@@ -15,7 +15,9 @@ const wizardIds = readdirSync(new URL('../web/tweaks/wizard/', import.meta.url))
 const manifest = id => JSON.parse(read(`web/tweaks/${id}/manifest.json`));
 
 test('every wizard/* switch names who filed it (filed_by), from the team list or "Wizard team"', () => {
-  assert.ok(wizardIds.length > 20);
+  // (a defensive floor, not a target: ongoing switch-remove cleanups shrink this list over time; wizard-ux#2674 dropped
+  // it from 21 to 20, so the floor moved down to keep catching an accidentally emptied catalog, not a healthy cleanup)
+  assert.ok(wizardIds.length > 10);
   for (const id of wizardIds) {
     const m = manifest(id);
     assert.equal(typeof m.filed_by, 'string', `${id}: manifest has filed_by (run node tools/switch-filed-by.mjs --write)`);
