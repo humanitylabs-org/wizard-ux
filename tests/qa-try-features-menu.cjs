@@ -12,7 +12,7 @@ const root=path.resolve(process.env.QA_WEB||path.join(__dirname,'../web')),origi
 const out=process.env.QA_OUT||'';if(out)fs.mkdirSync(out,{recursive:true});
 const type=f=>f.endsWith('.js')||f.endsWith('.mjs')?'text/javascript':f.endsWith('.css')?'text/css':f.endsWith('.html')?'text/html':f.endsWith('.json')?'application/json':f.endsWith('.png')?'image/png':f.endsWith('.svg')?'image/svg+xml':'application/octet-stream';
 const MODE=process.env.QA_SWITCH||'on';
-const mix=MODE==='off'?{'wizard/settings-home':true}:{'wizard/settings-home':true};
+const mix={'wizard/settings-home':true};
 (async()=>{
  const browser=await chromium.launch({headless:true});
  for(const shell of (process.env.QA_CASES||'phone,desktop').split(',')){const phone=shell==='phone';

@@ -25,6 +25,8 @@
   const ID = Object.freeze({ test: x => typeof x === 'string' && PAGE_ID.test(x) });
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const on = () => { try { return (document.documentElement?.dataset?.tweaks || '').split(' ').includes(SWITCH); } catch (_) { return false; } };
+  // wizard/home-widgets was dropped (wizard-ux issue 2219, umbrella #2665): drop its device cache too.
+  try { window.localStorage?.removeItem('wos.home-widgets.v1'); } catch (_) {}
 
   /* ---------- the pins: one owner file, changed by item operation ---------- */
   const clean = list => [...new Set((Array.isArray(list) ? list : []).filter(x => typeof x === 'string' && ID.test(x)))].slice(0, 48);
@@ -233,11 +235,7 @@
     const next = gridHtml();
     for (const host of hosts) {
       const grid = host.querySelector('.hc-grid'); if (!grid) continue;
-      if (grid.__hc !== next) {
-        // A widget frame stays loaded through a repaint (only what changed around it is patched).
-        if (!(grid.querySelector('iframe[data-hc-wframe]') && window.WosMorph?.morph(grid, `<div class="hc-grid" role="group" aria-label="Home cards">${next}</div>`))) grid.innerHTML = next;
-        grid.__hc = next;
-      }
+      if (grid.__hc !== next) { grid.innerHTML = next; grid.__hc = next; }
       // Keeps the readings fresh while a Home shows them. Only a Home not registered yet, or no poll under way, starts
       // the readings poll: every poll ends in wos:resources, which repaints here, so starting it on each repaint kept
       // an idle Home repainting about 16 times a second (and asking a failing reading as often; wizard-ux issue 2347).
