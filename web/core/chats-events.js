@@ -31,12 +31,6 @@ window.WizCore.chatsParts.events = function ({ attOf, ch, CH, deferredOf, H, hol
     let wasOnce = onceOn();
     new MutationObserver(() => { const on = onceOn(); if (on === wasOnce) return; wasOnce = on; for (const id of Object.keys(CH)) if (W[id] && !W[id].thread) renderChats(W[id]); })
       .observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] });
-    // Tags only once you add one (wizard-os issue 1145, switch wizard/tags-when-added): every list hides or shows its Tags
-    // tab the moment the switch flips.
-    const taOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/tags-when-added'); } catch (_) { return false; } };
-    let wasTa = taOn();
-    new MutationObserver(() => { const on = taOn(); if (on === wasTa) return; wasTa = on; for (const id of Object.keys(CH)) if (W[id] && !W[id].thread) renderChats(W[id]); })
-      .observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] });
     // Search behind a small icon (wizard-os issue 1113, switch wizard/search-icon): every list hides or shows its search
     // row at once.
     const spOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/search-icon'); } catch (_) { return false; } };

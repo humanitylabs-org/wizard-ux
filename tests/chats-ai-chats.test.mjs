@@ -50,13 +50,13 @@ test('the switch: only the exact id; listed in the catalog, off by default, in n
 test('one row on Inbox: the three tabs with counts, Catch me up, search, filter; no title, no switcher, no search field', () => {
   const f = part({ tweaks: ID, ready: 4 });
   const html = f.p.topTabs.aiRow(f.W.main, { n: 9, catchup: true });
-  assert.deepEqual(controls(html), ['tab:inbox', 'tab:sent', 'tab:tags', 'data-chtgcatchup', 'data-chtbsearch', 'data-chfbtn']);
+  assert.deepEqual(controls(html), ['tab:inbox', 'tab:sent', 'data-chtgcatchup', 'data-chtbsearch', 'data-chfbtn'], 'no Tags tab: this fixture has no tag besides General (wizard-os issue 1145, on for everyone)');
   assert.match(html, /^<div class="ch-top ch-aic" data-morph-key="tbar">/, 'one row element in the title bar\'s place');
   assert.match(html, /data-chtab="inbox" aria-selected="true" aria-label="Inbox, 9"><span>Inbox<\/span><i aria-hidden="true">9<\/i>/, 'Inbox open, with its count');
   assert.doesNotMatch(html, /data-chswitch|ch-tbar-t|<h2|data-chsearch/, 'no title, no Inbox ▾, no search field');
   assert.match(html, /data-chtbsearch aria-label="Search chats" aria-pressed="false"/);
   const on = f.p.topTabs.aiRow(f.W.main, { n: 9, searching: true, filtered: true, sheet: true, catchup: false });
-  assert.deepEqual(controls(on), ['tab:inbox', 'tab:sent', 'tab:tags', 'data-chtbsearch', 'data-chfbtn'], 'Catch me up waits while searching');
+  assert.deepEqual(controls(on), ['tab:inbox', 'tab:sent', 'data-chtbsearch', 'data-chfbtn'], 'Catch me up waits while searching');
   assert.match(on, /ch-aic-b on" data-morph-key="aic-find" data-chtbsearch aria-label="Search chats" aria-pressed="true"/);
   assert.match(on, /ch-fbtn on" data-morph-key="aic-filt" data-chfbtn aria-label="Filter and sort" aria-expanded="true"/);
 });
@@ -65,14 +65,16 @@ test('Sent and Tags keep the same row (Sent without search or filter, as today);
   const f = part({ tweaks: ID });
   f.click(f.W.main, 'sent');
   const sent = f.p.topTabs.aiRow(f.W.main, { n: 2 });
-  assert.deepEqual(controls(sent), ['tab:inbox', 'tab:sent', 'tab:tags']);
+  assert.deepEqual(controls(sent), ['tab:inbox', 'tab:sent']);
   assert.match(sent, /data-chtab="sent" aria-selected="true"/);
+  // No tag besides General exists in this fixture, so the Tags tab is hidden everywhere but the Tags view itself
+  // (wizard-os issue 1145, on for everyone); clicking tags still opens it and keeps its tab visible while open.
   f.click(f.W.main, 'tags');
   const tags = f.p.topTabs.aiRow(f.W.main, { n: 2 });
   assert.match(tags, /data-chtab="tags" aria-selected="true"/);
   assert.deepEqual(controls(tags), ['tab:inbox', 'tab:sent', 'tab:tags', 'data-chtbsearch', 'data-chfbtn']);
   const all = ['tab:inbox', 'tab:sent', 'tab:tags', 'data-chtgcatchup', 'data-chtbsearch', 'data-chfbtn'];
-  assert.deepEqual([shape(sent), shape(tags)], [all, all], 'one shape on every tab (the morph keeps the order)');
+  assert.deepEqual(shape(tags), all, 'one shape on every tab (the morph keeps the order)');
 });
 
 test('main versus routed agents (host-profile, container, restricted): only the main agent\'s list gets the row', () => {

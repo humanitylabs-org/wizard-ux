@@ -221,11 +221,9 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Smaller chat bubbles in the phone bar**: Bar bubbles.
 - **Smart inbox: only what needs you**: Inbox: only what blocks you.
 - **Summary or full reply**: Summary card or full reply.
-- **Tags only once you add one**: Tags tab once you add a tag.
 - **Tell me when Hermes is behind**: Notice, Update to the tested Hermes.
 - **Tell the team about failed updates**: A failed update files a bug.
 - **Twin chats**: Twin chat headers, no X.
-- **Working chats wait in Sent**: Working chats wait in Sent.
 - **Zoom in on pictures**: Zoom buttons.
 
 Switches that are ordinary settings or views, not tester switches:
@@ -240,6 +238,7 @@ No longer switches (owners and old chats may still name them):
 - **Bar tab reads AI chats**: on for all.
 - **Tidier Try new features**: on for all.
 - **Archive stays archived**: on for all.
+- **Tags tab once you add one**: on for all.
 - **Repair the agent's Wizard connection**: on for all: `wizard link` restores a stale token; `wizard doctor` checks it.
 - **Bar: short names**: on for all.
 - **Agent does Google setup**: on for all.
@@ -296,6 +295,7 @@ No longer switches (owners and old chats may still name them):
 - **Channels in Chats**: on for all: Chats has Inbox, Tags (your channels) and Sent; a tag shows its chats as posts.
 - **Why a reply failed**: on for all: Chats › Errors and the thread say why a reply failed.
 - **Thread tracker**: retired: Needs you now shows on the reply that needs the owner (Mark done) and in Inbox.
+- **Working chats wait in Sent**: on for all: it waits in Sent › Working with its spinner; Inbox has no Working section.
 - **Check for updates**: on for all.
 - **Stop write loops**: on for all: an identical save within 10 s is not resent, and over 20 saves a minute to one place pauses.
 - **Apps in Updates**: on for all: Settings › About & updates › Apps.
