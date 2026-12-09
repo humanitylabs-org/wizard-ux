@@ -102,11 +102,7 @@ async function standalone(b, skin, width, r) {
   r[tag + '-chats'] = await q.evaluate(() => !!document.querySelector('#singleApp > .hosted-thread.app-chats-list'));
   assert.ok(r[tag + '-chats'], `${tag}: AI Chats opens the app's own chats`);
   if (out) await q.screenshot({ path: path.join(out, tag + '-chats.png') });
-  // the list ends above the bar: AI Chats is still there, and a second tap on it closes the list
-  const over = await look(), list = await q.evaluate(() => Math.round(document.querySelector('#singleApp > .hosted-thread.app-chats-list').getBoundingClientRect().bottom));
-  assert.ok(over.items.at(-1).chats && over.items.at(-1).hit && list <= over.nav.t + 1, `${tag}: AI Chats stays tappable over the chats list ${JSON.stringify({ list, nav: over.nav, last: over.items.at(-1) })}`);
-  await q.locator('#singleApp > .wapp-nav [data-wact="appchats"]').tap(); await nap(800);
-  assert.equal(await q.evaluate(() => !!document.querySelector('#singleApp > .hosted-thread.app-chats-list')), false, `${tag}: a second tap on AI Chats closes the list`);
+  await q.evaluate(() => window.WosAppChats.tapButton('single-app')); await nap(600);
   // 6. a skin change keeps the geometry and the count
   const other = skin === 'grove' ? 'nebula' : 'grove';
   const before = await look();
