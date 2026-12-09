@@ -51,8 +51,7 @@
     "wizard/phone-bar-order",
     "wizard/agent-build-previews",
     "wizard/inbox-cards",
-    "wizard/phone-bar-bubbles-small",
-    "wizard/hermes-behind-pin"
+    "wizard/phone-bar-bubbles-small"
   ],
   "defaults": [],
   "promotedDefaults": [],
