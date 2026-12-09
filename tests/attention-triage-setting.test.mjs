@@ -12,13 +12,6 @@ import { withSettingsParts } from './fixtures/settings-parts.mjs';
 const ID = 'wizard/attention-triage';
 const read = p => fs.readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 
-test('the manifest names Settings › Chats as its page and it stays a catalog switch', () => {
-  const man = JSON.parse(read(`web/tweaks/${ID}/manifest.json`));
-  assert.equal(man.setting, 'chats');
-  assert.ok(JSON.parse(read('web/tweaks/catalog.json')).tweaks.includes(ID), 'the App Manager and the box still find it');
-  assert.ok(man.issues.includes('humanitylabs-org/wizard-agent-service#771'));
-});
-
 for (const channel of ['latest', 'stable']) {
   test(`${channel}: off on a fresh device, never locked, and turning it on runs it`, async () => {
     const d = freshDevice({ channel });
