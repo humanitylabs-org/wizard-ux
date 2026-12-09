@@ -189,6 +189,9 @@ html:root[data-app-session] #singleApp > .wapp-nav .wapp-chats:active:not(#_) { 
 html:root[data-app-session] #singleApp > .wapp-nav .wapp-nav-t { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 html:root[data-app-session] #singleApp > .wapp-nav .wapp-nav-n { position:absolute; top:6px; right:calc(50% - 26px); min-width:16px; height:16px; padding:0 4px; box-sizing:border-box; border-radius:8px; background:var(--wz-accent, var(--wz-text, var(--ink))); color:var(--wz-on-accent, var(--wz-base, black)); display:grid; place-items:center; font:700 0.625rem/1 var(--wz-font-ui, inherit); font-style:normal; }
 html:root[data-app-session] #singleApp.has-app-nav:not(:has(> .wapp-head)) > iframe:not(#_) { height:calc(100% - var(--single-cut, 0px) - var(--wapp-nav-h)); }
+/* Three to a side (four or five places): a narrower middle and smaller words, so every label fits at 360 px. */
+html:root[data-app-session] #singleApp > .wapp-nav.dense > .wapp-nav-mid { flex-basis:60px; }
+html:root[data-app-session] #singleApp > .wapp-nav.dense :is(.wapp-nav-b, .wapp-chats):not(#_) { padding-left:1px; padding-right:1px; font-size:0.6875rem; letter-spacing:-0.01em; }
 /* AI Chats: the app's chats button (core/app-chats.js), its icon over a label, its new-reply badge on the icon. */
 html:root[data-app-session] #singleApp > .wapp-nav .wapp-chats > svg:not(#_) { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
 html:root[data-app-session] #singleApp > .wapp-nav .wapp-chats::after { content:"AI Chats"; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }

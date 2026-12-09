@@ -46,13 +46,18 @@
    * orb, which sits in the bar's middle (the exact middle of the safe width), and AI Chats at the far right: the app's
    * chats button (core/app-chats.js paints it, badge and all, into this bar's right side instead of the header). The
    * app's frame ends above the bar, so nothing of the app is under it. Look: core/home-screen-apps.css (.wapp-nav), skin
-   * tokens only. Off: nothing is drawn and the orb floats bottom right as before. Not on Chats' own icon. */
+   * tokens only. An app that declares no places (or none right now) keeps the floating orb. Off: nothing is drawn and
+   * the orb floats bottom right as before. Not on Chats' own icon. */
   const NAV_SWITCH = 'wizard/standalone-app-bottom-navigation';
   const navSwitch = () => { try { return (document.documentElement.dataset.tweaks || '').split(/\s+/).includes(NAV_SWITCH); } catch (_) { return false; } };
   let nav = null, navKey = '';
   const navRight = () => (nav?.isConnected ? nav.querySelector(':scope > [data-side="r"]') : null);
+  const navTabs = () => { try { return (frame && window.WizAppServices?.tabs?.of(frame)) || []; } catch (_) { return []; } };
   function syncNav() {
-    const want = navSwitch() && !chatsMode && !!frame?.isConnected && frame.parentNode === win;
+    // Only an app that declares places gets the bar (inside a Messenger thread, say, it declares none): otherwise the
+    // orb floats bottom right as before, never a bar holding only the orb.
+    const tabs = navTabs();
+    const want = navSwitch() && !chatsMode && !!frame?.isConnected && frame.parentNode === win && tabs.length > 0;
     if (!want) {
       if (nav) { nav.remove(); nav = null; navKey = ''; win.classList.remove('has-app-nav'); window.WosAppChats?.refresh?.(); syncAppOrb(); }
       return;
@@ -71,10 +76,10 @@
       window.WosAppChats?.refresh?.(); syncAppOrb();
     }
     nav.setAttribute('aria-label', `${policy.displayName(app || { id, name: '' })} places`);
-    const tabs = (() => { try { return window.WizAppServices?.tabs?.of(frame) || []; } catch (_) { return []; } })();
     const key = JSON.stringify(tabs); if (key === navKey) return; navKey = key;
     // The app's places plus AI Chats, half on each side of the orb (AI Chats always last on the right).
     const left = Math.floor((tabs.length + 1) / 2);
+    nav.classList.toggle('dense', tabs.length + 1 - left >= 3); // three to a side: a narrower middle and smaller words
     const btn = t => {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'wapp-nav-b' + (t.on ? ' on' : ''); b.dataset.tab = t.id;
       if (t.on) b.setAttribute('aria-current', 'page');

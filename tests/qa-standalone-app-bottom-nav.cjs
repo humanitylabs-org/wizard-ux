@@ -7,13 +7,16 @@
 // each place opens that place in the app; the orb is the only orb and its centre is within 1 px of the safe-width
 // middle; a tap on it talks to the open app; AI Chats is the far right and opens the app's own chats; Settings stays in
 // the header; nothing is clipped or under the bar (the composer is fully visible); a skin change keeps the geometry.
-// QA_SWITCH=0: no bar, tabs.set answers false, the orb floats bottom right as before.
+// An app that takes its places away keeps the floating orb. QA_SWITCH=0: no bar, tabs.set answers false, the orb floats
+// at the right as before.
 // Also: the same app in the main Wizard shell shows no such bar. QA_OUT=<dir> saves screenshots.
 const { chromium } = require('../tools/qa-playwright.cjs');
 const { context, CAL, ORIGIN, PREFIX, BASE, nap, shellPage, openApp } = require('./qa-app-orb-chats.cjs');
 const assert = require('assert/strict'), fs = require('fs'), path = require('path');
 const SWITCH = 'wizard/standalone-app-bottom-navigation', ON = process.env.QA_SWITCH !== '0';
 const out = process.env.QA_OUT || '';
+// QA_PLACES=4: a fourth place (Agenda), so five items share the bar (two left of the orb, three right).
+const FOUR = process.env.QA_PLACES === '4';
 const calPage = `<!doctype html><html><head><meta name=viewport content="width=device-width,initial-scale=1"><title>Calendar</title>
 <link rel=stylesheet href="/wizard-os-home/kit/wizard-tokens.css"><link rel=stylesheet href="/wizard-os-home/kit/wizard-ui.css">
 <script src="/wizard-os-home/core/app-client.js"></script><style>html,body{height:100%;margin:0}body{display:flex;flex-direction:column}
@@ -21,7 +24,7 @@ const calPage = `<!doctype html><html><head><meta name=viewport content="width=d
 <nav id="own"><button data-v="today">Today</button><button data-v="week">Week</button><button data-v="month">Month</button></nav>
 <div id="view">today</div><form id="composer" onsubmit="return false"><input id="say" placeholder="New event"><button id="add">Add</button></form>
 <script>
-const places = [['today', 'Today'], ['week', 'Week'], ['month', 'Month']]; let cur = 'today'; window.tabsShown = null; window.settingsTaps = 0;
+const places = [['today', 'Today'], ['week', 'Week'], ['month', 'Month']${FOUR ? ", ['agenda', 'Agenda']" : ''}]; let cur = 'today'; window.tabsShown = null; window.settingsTaps = 0;
 const show = v => { cur = v; document.getElementById('view').textContent = v; send(); };
 for (const b of document.querySelectorAll('#own button')) b.onclick = () => show(b.dataset.v);
 function send() { WizardApp.tabs.set(places.map(([id, label]) => ({ id, label, on: id === cur, count: id === 'today' ? 3 : undefined })), ({ id }) => show(id))
@@ -50,7 +53,7 @@ async function standalone(b, skin, width, r) {
     const o = W.querySelector(':scope > .wapp-orb').getBoundingClientRect();
     const rect = e => { const b = e.getBoundingClientRect(); return { l: Math.round(b.left * 10) / 10, r: Math.round(b.right * 10) / 10, t: Math.round(b.top), b: Math.round(b.bottom), w: Math.round(b.width), h: Math.round(b.height) }; };
     const items = nav ? [...nav.querySelectorAll('button')].map(x => ({ tab: x.dataset.tab || '', chats: x.dataset.wact === 'appchats', text: x.dataset.tab ? x.textContent : getComputedStyle(x, '::after').content, on: x.classList.contains('on'), ...rect(x),
-      clipped: [...x.querySelectorAll('.wapp-nav-t')].some(t => t.scrollWidth > t.clientWidth + 1), hit: (() => { const b = x.getBoundingClientRect(), e = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return !!e && x.contains(e); })() })) : [];
+      clipped: [...x.querySelectorAll('.wapp-nav-t')].some(t => t.scrollWidth > t.clientWidth + 1) || (x.dataset.wact === 'appchats' && (() => { const cs = getComputedStyle(x, '::after'), c = document.createElement('canvas').getContext('2d'); c.font = cs.font; return c.measureText('AI Chats').width > x.clientWidth - parseFloat(getComputedStyle(x).paddingLeft) - parseFloat(getComputedStyle(x).paddingRight) + 0.5; })()), hit: (() => { const b = x.getBoundingClientRect(), e = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return !!e && x.contains(e); })() })) : [];
     const cd = f.contentDocument, comp = cd?.getElementById('composer')?.getBoundingClientRect();
     return { bg: nav ? getComputedStyle(nav).backgroundColor : '', nav: nav ? rect(nav) : null, items, orbs: orbs.length, orb: { cx: Math.round((o.left + o.width / 2) * 10) / 10, cy: Math.round(o.top + o.height / 2), w: o.width, right: Math.round(innerWidth - o.right), bottom: Math.round(innerHeight - o.bottom) },
       vw: innerWidth, vh: innerHeight, frameBottom: Math.round(fr.bottom), composerBottom: comp ? Math.round(fr.top + comp.bottom) : null,
@@ -68,7 +71,7 @@ async function standalone(b, skin, width, r) {
   }
   // 1. only the app's places plus AI Chats
   assert.ok(s.nav, `${tag}: the bar is drawn`);
-  assert.deepEqual(s.items.map(i => i.tab || (i.chats ? 'ai-chats' : '?')), ['today', 'week', 'month', 'ai-chats'], `${tag}: the app's three places, then AI Chats ${JSON.stringify(s.items)}`);
+  assert.deepEqual(s.items.map(i => i.tab || (i.chats ? 'ai-chats' : '?')), ['today', 'week', 'month', ...(FOUR ? ['agenda'] : []), 'ai-chats'], `${tag}: the app's places, then AI Chats ${JSON.stringify(s.items)}`);
   assert.equal(s.tabsShown, true, `${tag}: tabs.set answers true while Wizard draws them`);
   assert.ok(s.ownNavHidden, `${tag}: the app hides its own copy`);
   // 2. one orb, centred on the safe width (no side insets here)
@@ -109,6 +112,10 @@ async function standalone(b, skin, width, r) {
   assert.equal(after.orbs, 1); assert.equal(after.orb.cx, before.orb.cx);
   assert.equal(r[tag + '-skin'].skin, other, `${tag}: the skin changed`);
   assert.notEqual(r[tag + '-skin'].bg, before.bg, `${tag}: the bar took the new skin's colours`);
+  // an app that declares no places (here: takes them away) keeps the floating orb, never a bar holding only the orb
+  await q.evaluate(() => document.querySelector('#singleApp > iframe').contentWindow.WizardApp.tabs.set(null)); await nap(800);
+  const none = await look(); r[tag + '-none'] = { nav: none.nav, orb: none.orb };
+  assert.ok(!none.nav && none.orb.right <= 24, `${tag}: no places, no bar: the orb floats at the right ${JSON.stringify(r[tag + '-none'])}`);
   assert.deepEqual(errs, [], `${tag}: no page errors`);
   await ctx.close();
 }
