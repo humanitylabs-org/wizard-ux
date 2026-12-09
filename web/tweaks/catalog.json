@@ -35,7 +35,6 @@
     "wizard/phone-chat-bar",
     "wizard/settings-home",
     "wizard/attention-triage",
-    "wizard/home-widgets",
     "wizard/phone-bottom-tabs",
     "wizard/inbox-cards",
     "wizard/phone-bar-bubbles-small"
@@ -57,9 +56,6 @@
     "wizard/matched-chats": [
       "wizard/tg-sizing",
       "wizard/header-actions"
-    ],
-    "wizard/home-widgets": [
-      "wizard/settings-home"
     ]
   },
   "choices": {}

@@ -17,31 +17,14 @@
  *   WosHomeCards.toggle(id)      pin or unpin a page;  .move(id, before) reorder
  *   WosHomeCards.html(kind)      the cards for a Home ('phone' | 'desks' | 'desktop'); empty string while the switch is off
  *   WosHomeCards.deskHtml()      the desktop's cards under the message box (AI apps' new chat)
- *   WosHomeCards.store(opts)     the pin store on its own (tests: two devices, one box)
- *
- * App cards and widgets (wizard-ux issue 2219, switch wizard/home-widgets, off by default; it wears
- * wizard/settings-home with it). A pin may also name an app card: `app:<app id>/<widget id>[:<size>][?<options>]`.
- *   - `app:<id>/card` is the default card every installed app has with no app work: its mark, name, badge and the
- *     newest item of its inbox feed (GET /<app>/api/inbox, WizardOS inbox feed v1); a tap opens the app.
- *   - any other widget id is the app's own widget (GET /<app>/api/widgets, wizard.app-widgets/1, docs/app-widgets.md):
- *     its page, inside the app's own address, drawn in a card-sized app frame attached like a desk window
- *     (WizAppServices.attach: the app kit, the skin's tokens, the browser boundary's sandbox).
- *   Sizes: small (one cell), wide (two cells), tall (two rows). Options chosen on pinning ride in the pin's query.
- * The pins file stays version 1: app pins sit in the same ordered list (hold and drag moves every card), and they are
- * kept in the file while this switch is off (only drawn while it is on), so turning it off and on loses nothing.
- *   WosHomeCards.appsOn()        both switches on;  .appRows(appId) the Pin rows for one app (Settings, the app sheet)
- *   WosHomeCards.rowAct(el)      a tap in those rows;  .repaint(el, html) a Home repaint that keeps widget frames */
+ *   WosHomeCards.store(opts)     the pin store on its own (tests: two devices, one box) */
 (() => {
   'use strict';
   const SWITCH = 'wizard/settings-home', PATH = '/wizard/v1/pages/wizard-home/cards.json', LOCAL = 'wos.home-cards.v1';
   const DEFAULT = Object.freeze(['ai', 'storage']), PAGE_ID = /^[a-z][a-z0-9-]{0,31}$/;
-  // An app pin (wizard-ux issue 2219): app:<installed app id>/<widget id>[:small|wide|tall][?<the options chosen>].
-  const APP_PIN = /^app:([a-z0-9][a-z0-9-]{0,63})\/([a-z0-9][a-z0-9-]{0,31})(?::(small|wide|tall))?(?:\?([A-Za-z0-9._~%=&+-]{1,200}))?$/;
-  const ID = Object.freeze({ test: x => typeof x === 'string' && (PAGE_ID.test(x) || (x.length <= 300 && APP_PIN.test(x))) });
-  const WIDGETS = 'wizard/home-widgets';
+  const ID = Object.freeze({ test: x => typeof x === 'string' && PAGE_ID.test(x) });
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const on = () => { try { return (document.documentElement?.dataset?.tweaks || '').split(' ').includes(SWITCH); } catch (_) { return false; } };
-  const appsOn = () => { try { const t = (document.documentElement?.dataset?.tweaks || '').split(' '); return t.includes(SWITCH) && t.includes(WIDGETS); } catch (_) { return false; } };
 
   /* ---------- the pins: one owner file, changed by item operation ---------- */
   const clean = list => [...new Set((Array.isArray(list) ? list : []).filter(x => typeof x === 'string' && ID.test(x)))].slice(0, 48);
@@ -228,140 +211,12 @@
     const sub = c.sub || subOf(page.id) || page.title, viz = c.viz || ICON[page.id] || '';
     return `<div class="hc-card is-${esc(page.id)}${c.tone || ''}" data-hc-card="${esc(page.id)}"><button type="button" class="hc-hit" data-hc-open="${esc(page.id)}" aria-label="${esc(`${page.title}: ${sub}. Open ${page.title} settings`)}" title="${esc(sub)}"></button><span class="hc-viz">${viz}</span><b class="hc-val">${esc(c.val || '')}</b><small class="hc-lab">${esc(page.title)}</small></div>`;
   }
-  /* ---------- app cards and widgets (wizard-ux issue 2219, switch wizard/home-widgets) ---------- */
-  const SIZES = ['small', 'wide', 'tall'], APP_ID = /^[a-z0-9][a-z0-9-]{0,63}$/, W_ID = /^[a-z0-9][a-z0-9-]{0,31}$/, OPT_ID = /^[a-z][a-z0-9_-]{0,23}$/;
-  const WKEY = 'wos.home-widgets.v1', NO_AGAIN = 30 * 60e3, AGAIN = 10 * 60e3, FEED_EVERY = 60e3;
-  const str = (v, n) => String(v == null ? '' : v).slice(0, n);
-  const parsePin = id => { const m = typeof id === 'string' && id.length <= 300 ? APP_PIN.exec(id) : null; return m ? { id, app: m[1], widget: m[2], size: m[3] || '', query: m[4] || '' } : null; };
-  const pinFor = (app, widget, size, query) => `app:${app}/${widget}${size ? ':' + size : ''}${query ? '?' + query : ''}`;
-  const lsGet = k => { try { return JSON.parse(window.localStorage?.getItem(k) || 'null'); } catch (_) { return null; } };
-  const lsSet = (k, v) => { try { window.localStorage?.setItem(k, JSON.stringify(v)); } catch (_) {} };
-  const shellKind = () => { try { return document.documentElement?.dataset?.shell === 'desktop' ? 'desktop' : 'mobile'; } catch (_) { return 'mobile'; } };
-  // Every installed app with a page of its own (what the box's list installed, the owner's links too), by name.
-  function apps() {
-    let list = [];
-    try { list = window.WizCore?.apps?.(shellKind())?.APPS || []; } catch (_) {}
-    return list.filter(a => a && a.kind === 'wizard' && a.url && a.source && APP_ID.test(String(a.id)))
-      .sort((x, y) => String(x.name).localeCompare(String(y.name), undefined, { sensitivity: 'base' }));
-  }
-  const appOf = id => apps().find(a => a.id === id) || null;
-  // The app's own address: a widget page and an options list must stay under it.
-  const appBase = a => { try { const u = new URL(a.url, location.origin); return u.origin === location.origin ? u.pathname.replace(/[^/]*$/, '') : ''; } catch (_) { return ''; } };
-  function inApp(a, page) {
-    const base = appBase(a); if (!base || base.length < 2 || typeof page !== 'string' || !page || page.length > 500) return '';
-    try { const u = new URL(page, location.origin + base); return u.origin === location.origin && u.pathname.startsWith(base) && !/\/\.\.?(\/|$)/.test(u.pathname) ? u.pathname + u.search : ''; } catch (_) { return ''; }
-  }
-  // wizard.app-widgets/1: { schema, widgets: [{ id, name, sizes, page, options? }] } (a bare list is read the same way).
-  function cleanWidgets(a, body) {
-    const list = Array.isArray(body) ? body : body && Array.isArray(body.widgets) ? body.widgets : null;
-    if (!list) return null;
-    const out = [];
-    for (const w of list.slice(0, 12)) {
-      if (!w || !W_ID.test(String(w.id)) || w.id === 'card' || out.some(x => x.id === w.id)) continue;
-      const page = inApp(a, w.page); if (!page) continue;
-      const sizes = [...new Set((Array.isArray(w.sizes) ? w.sizes : []).filter(x => SIZES.includes(x)))];
-      const options = (Array.isArray(w.options) ? w.options : []).filter(o => o && OPT_ID.test(String(o.id)) && o.id !== 'size').slice(0, 4).map(o => ({
-        id: o.id, name: str(o.name || o.id, 40),
-        choices: (Array.isArray(o.choices) ? o.choices : []).filter(c => c && (typeof c.id === 'string' || typeof c.id === 'number') && String(c.id).length <= 80).slice(0, 100).map(c => ({ id: String(c.id), name: str(c.name || c.id, 60) })),
-        from: inApp(a, o.from) }));
-      out.push({ id: w.id, name: str(w.name || w.id, 40), sizes: sizes.length ? sizes : ['small'], page, options });
-    }
-    return out;
-  }
-  // What each app offers, kept on the device so Home draws its widgets at once: { [app]: { at, list } | { at, none } }.
-  const W = { known: lsGet(WKEY) || {}, asking: new Map(), feeds: {}, feedAsking: new Set(), choices: {} };
-  const timed = (p, ms = 5000) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('timeout')), ms))]);
-  const getJson = async url => { const r = await timed(window.fetch(url, { cache: 'no-store', credentials: 'same-origin', redirect: 'error', headers: { Accept: 'application/json' } })); return { status: r.status, ok: r.ok, json: /json/.test(r.headers?.get?.('content-type') || '') ? await r.json().catch(() => null) : null }; };
-  function widgetsOf(appId, { ask = true } = {}) {
-    const k = W.known[appId], a = appOf(appId);
-    if (ask && a && (!k || Date.now() - k.at > (k.none ? NO_AGAIN : AGAIN)) && !W.asking.has(appId)) {
-      W.asking.set(appId, (async () => {
-        try {
-          const r = await getJson(`/${appId}/api/widgets`);
-          const list = r.ok ? cleanWidgets(a, r.json) : null;
-          if (list) W.known[appId] = { at: Date.now(), list };
-          else if ([404, 405, 410].includes(r.status) || r.ok) W.known[appId] = { at: Date.now(), none: true };
-          else return;   // restarting: asked again on the next paint
-          lsSet(WKEY, W.known); soon(); try { window.WosSettings?.refresh?.(); } catch (_) {} window.dispatchEvent?.(new Event('wos:home-widgets'));
-        } catch (_) { /* offline: the device's copy stays */ } finally { W.asking.delete(appId); }
-      })());
-    }
-    return k && Array.isArray(k.list) ? k.list : [];
-  }
-  // A default card's live line: the newest item of the app's inbox feed and how many there are.
-  function feedOf(appId) {
-    const f = W.feeds[appId];
-    if ((!f || Date.now() - f.at > (f.none ? NO_AGAIN : FEED_EVERY)) && !W.feedAsking.has(appId)) {
-      W.feedAsking.add(appId);
-      getJson(`/${appId}/api/inbox`).then(r => {
-        const d = r.json, ok = r.ok && d && d.inbox === 1 && Array.isArray(d.items);
-        if (!ok && !(r.ok || [404, 405, 410].includes(r.status))) return;
-        const items = ok ? d.items.filter(i => i && typeof i === 'object') : [];
-        const top = items.slice().sort((x, y) => (Number(y.time) || 0) - (Number(x.time) || 0))[0];
-        const next = ok ? { at: Date.now(), n: items.length, more: d.more === true, top: top ? str(top.title || top.text, 160) : '' } : { at: Date.now(), none: true };
-        const was = JSON.stringify({ ...W.feeds[appId], at: 0 }); W.feeds[appId] = next;
-        if (was !== JSON.stringify({ ...next, at: 0 })) soon();
-      }, () => {}).finally(() => W.feedAsking.delete(appId));
-    }
-    return f && !f.none ? f : null;
-  }
-  const badgeOf = (appId, feed) => { let t = ''; try { t = String(window.WizCore?.workspaceNav?.label?.(appId) || ''); } catch (_) {} return t || (feed?.n ? (feed.more || feed.n > 50 ? '50+' : String(feed.n)) : ''); };
-  const markOf = a => { try { return window.WizSigil ? window.WizSigil.box('span', 'hc-mark', a) : ''; } catch (_) { return ''; } };
-  const optLabel = (p, w) => { const q = new URLSearchParams(p.query); return (w?.options || []).map(o => { const v = q.get(o.id); if (v == null) return ''; const c = [...o.choices, ...(W.choices[`${p.app}/${w.id}/${o.id}`] || [])].find(x => x.id === v); return c ? c.name : v; }).filter(Boolean).join(' · '); };
-  // The name a pin goes by in Settings (Cards on Home, Apps on Home): the app, and the widget with what it shows.
-  function pinName(id) {
-    const p = parsePin(id); if (!p) return id;
-    const a = appOf(p.app), app = a ? a.name : p.app;
-    if (p.widget === 'card') return app;
-    const w = widgetsOf(p.app, { ask: false }).find(x => x.id === p.widget), more = optLabel(p, w);
-    return `${app} · ${w ? w.name : p.widget}${more ? ` · ${more}` : ''}`;
-  }
-  function appCardHtml(p, a) {
-    const feed = feedOf(a.id), badge = badgeOf(a.id, feed), line = feed?.top || '';
-    const sub = [badge ? `${badge} new` : '', line].filter(Boolean).join(' · ') || a.desc || a.name;
-    return `<div class="hc-card hc-app" data-hc-card="${esc(p.id)}" data-morph-key="${esc(p.id)}"><button type="button" class="hc-hit" data-hc-app="${esc(a.id)}" aria-label="${esc(`${a.name}${sub ? ': ' + sub : ''}. Open ${a.name}`)}" title="${esc(sub)}"></button><span class="hc-viz">${markOf(a)}${badge ? `<i class="hc-badge">${esc(badge)}</i>` : ''}</span><b class="hc-val hc-line">${esc(line)}</b><small class="hc-lab">${esc(a.name)}</small></div>`;
-  }
-  // The widget's page with what Home adds: the size it is drawn at and the options chosen when it was pinned.
-  function widgetUrl(p, w, size) {
-    const u = new URL(w.page, location.origin), q = new URLSearchParams(p.query);
-    for (const o of w.options) { const v = q.get(o.id); if (v != null) u.searchParams.set(o.id, v); }
-    u.searchParams.set('size', size);
-    return u.pathname + u.search;
-  }
-  function widgetHtml(p, a) {
-    const w = widgetsOf(a.id).find(x => x.id === p.widget);
-    const size = w ? (w.sizes.includes(p.size) ? p.size : w.sizes[0]) : (p.size || 'small');
-    const head = `<span class="hc-whead"><button type="button" class="hc-hit" data-hc-app="${esc(a.id)}" aria-label="Open ${esc(a.name)}"></button>${markOf(a)}<small class="hc-lab">${esc(w ? (optLabel(p, w) || w.name) : a.name)}</small></span>`;
-    if (!w) return `<div class="hc-card hc-w is-${size}" data-hc-card="${esc(p.id)}" data-morph-key="${esc(p.id)}">${head}<span class="hc-wwait">${esc(a.name)}</span></div>`;
-    const url = widgetUrl(p, w, size), B = window.WizBrowserBoundary;
-    return `<div class="hc-card hc-w is-${size}" data-hc-card="${esc(p.id)}" data-morph-key="${esc(p.id)}">${head}<iframe class="hc-wframe" allow="${esc(window.WizCore?.frameAllow?.('clipboard-write', { id: a.id }) || "clipboard-write; geolocation 'none'")}" data-hc-wframe="${esc(p.id)}" data-own-app="${esc(a.id)}"${B?.enabled ? ' ' + B.frameAttributes(url, a.id) : ''} src="${esc(url)}" title="${esc(`${a.name}: ${w.name}`)}" referrerpolicy="same-origin" loading="lazy"></iframe></div>`;
-  }
-  // A widget frame is a window of its app: the app kit connects, the skin's tokens and the boundary apply, and it goes
-  // away with its card.
-  const FRAMES = new Set();
-  function bindFrames() {
-    for (const f of FRAMES) if (!f.isConnected) { FRAMES.delete(f); try { f.__hcOff?.(); } catch (_) {} f.__hcOff = null; }
-    if (!appsOn()) return;
-    for (const f of document.querySelectorAll?.('iframe[data-hc-wframe]') || []) {
-      if (f.__hcOff !== undefined && f.__hcOff !== null) continue;
-      // Attached as its installed app (the app's registered address, as desk windows are); the widget page itself was
-      // already checked to sit inside that address (inApp).
-      const a = appOf(f.dataset.ownApp);
-      f.__hcOff = (a && window.WizAppServices?.attach?.(f, { appId: a.id, path: a.url, isFront: () => false, isVisible: () => !!f.getClientRects().length, back: () => false })) || (() => {});
-      FRAMES.add(f);
-    }
-  }
-  // The pinned cards that can be drawn here (a pin for a page this device doesn't show, like Phone on a desktop, or
-  // for an app that is not installed, waits). App pins only while wizard/home-widgets is on.
+  // The pinned cards that can be drawn here (a pin for a page this device doesn't show, like Phone on a desktop, waits).
   function shown() {
-    const pages = window.WosSettings?.homePages?.() || [], withApps = appsOn();
-    return api.pins().map(id => {
-      const page = pages.find(x => x.id === id); if (page) return { page };
-      const p = withApps ? parsePin(id) : null, a = p && appOf(p.app);
-      return a ? { pin: p, app: a } : null;
-    }).filter(Boolean);
+    const pages = window.WosSettings?.homePages?.() || [];
+    return api.pins().map(id => { const page = pages.find(x => x.id === id); return page ? { page } : null; }).filter(Boolean);
   }
-  function gridHtml() { return shown().map(c => c.page ? cardHtml(c.page) : c.pin.widget === 'card' ? appCardHtml(c.pin, c.app) : widgetHtml(c.pin, c.app)).join(''); }
+  function gridHtml() { return shown().map(c => cardHtml(c.page)).join(''); }
   function html(kind = 'phone') {
     if (!on()) return '';
     return `<div class="hc-wrap" data-hc-host="${esc(kind)}"><div class="hc-grid" role="group" aria-label="Home cards">${gridHtml()}</div></div>`;
@@ -391,73 +246,10 @@
         if (!WATCHED.has(host) || !(st?.timer || st?.busy)) { WATCHED.add(host); R()?.watch?.(host); }
       }
     }
-    bindFrames();
-  }
-  /* A shell repainting a whole Home (app-cards.js, desktop-home.js, WosSkinHost.paintHome): while a widget frame is
-   * up, the new markup is patched in (WosMorph) so the frame is not reloaded; true = done, false = the shell paints. */
-  function repaint(el, html) {
-    if (!appsOn() || !el?.querySelector?.('[data-hc-host] iframe[data-hc-wframe]') || !window.WosMorph || el.childElementCount !== 1) return false;
-    const done = window.WosMorph.morph(el.firstElementChild, String(html).trim(), { keep: n => n.matches?.('[data-slot="home-main"]') && n.childNodes.length > 0 });
-    if (done) bindFrames();
-    return done;
   }
   const soon = () => { if (painting) return; painting = setTimeout(() => { painting = 0; paint(); }, 60); };
   const pinStore = store({ changed: () => { soon(); try { window.WosSettings?.refresh?.(); } catch (_) {} } });
-  /* ---------- pinning apps: Settings › Appearance › Apps on Home, and the app's long-press sheet ---------- */
-  function optionSelect(a, w, o) {
-    const key = `${a.id}/${w.id}/${o.id}`, list = [...o.choices, ...(W.choices[key] || [])];
-    if (o.from && !W.choices[key] && !W.asking.has(key)) {
-      W.asking.set(key, getJson(o.from).then(r => { const l = Array.isArray(r.json) ? r.json : Array.isArray(r.json?.choices) ? r.json.choices : []; W.choices[key] = l.filter(c => c && (typeof c.id === 'string' || typeof c.id === 'number') && String(c.id).length <= 80).slice(0, 200).map(c => ({ id: String(c.id), name: str(c.name || c.id, 60) })); try { window.WosSettings?.refresh?.(); } catch (_) {} window.dispatchEvent?.(new Event('wos:home-widgets')); }, () => { W.choices[key] = []; }).finally(() => W.asking.delete(key)));
-    }
-    return `<label class="hc-opt"><span>${esc(o.name)}</span><select data-hc-opt="${esc(o.id)}">${list.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('') || '<option value="">Loading…</option>'}</select></label>`;
-  }
-  // One app's rows: its card, then each widget (with its options) and each copy of it already on Home.
-  function appRows(appId) {
-    const a = appOf(appId); if (!a || !appsOn()) return '';
-    const pins = api.pins(), card = pinFor(a.id, 'card');
-    const btn = (id, pinned) => `<button type="button" class="st-pin" data-st-pin="${esc(id)}" data-hc-pin="${esc(id)}" aria-pressed="${pinned}">${pinned ? 'Unpin' : 'Pin to Home'}</button>`;
-    let out = `<div class="st-row st-hc-row st-hc-app" data-hc-row="${esc(card)}">${markOf(a)}<span class="st-tx"><b>${esc(a.name)}</b><small>Its card: badge and newest item</small></span>${btn(card, pins.includes(card))}</div>`;
-    for (const w of widgetsOf(a.id)) {
-      const mine = pins.map(parsePin).filter(p => p && p.app === a.id && p.widget === w.id);
-      for (const p of mine) {
-        const size = w.sizes.includes(p.size) ? p.size : w.sizes[0];
-        out += `<div class="st-row st-hc-row st-hc-w" data-hc-row="${esc(p.id)}"><span class="st-tx"><b>${esc(w.name)}${optLabel(p, w) ? ` · ${esc(optLabel(p, w))}` : ''}</b><small>On Home · ${esc(size)}</small></span>${w.sizes.length > 1 ? `<button type="button" class="st-pin" data-hc-size="${esc(p.id)}">Size: ${esc(size)}</button>` : ''}${btn(p.id, true)}</div>`;
-      }
-      const can = w.options.length || !mine.length;   // a widget with options can be pinned again with other choices
-      if (can) out += `<div class="st-row st-hc-row st-hc-w" data-hc-widget="${esc(a.id + '/' + w.id)}"><span class="st-tx"><b>${esc(w.name)}</b><small>Widget · ${esc(w.sizes.join(', '))}</small></span>${w.options.map(o => optionSelect(a, w, o)).join('')}<button type="button" class="st-pin" data-hc-add="${esc(a.id + '/' + w.id)}" aria-pressed="false">Pin to Home</button></div>`;
-    }
-    return out;
-  }
-  function appsHtml() {
-    if (!appsOn()) return '';
-    const list = apps();
-    return `<div class="st-group" data-hc-apps><h4>Apps on Home</h4>${list.map(a => appRows(a.id)).join('') || '<div class="st-empty">No apps installed yet.</div>'}<p class="st-hint">Every app has a card; some apps also offer widgets of their own.</p></div>`;
-  }
-  // A tap in those rows (Pin to Home / Unpin go through data-st-pin in Settings; here for the app sheet too).
-  function rowAct(el) {
-    if (!appsOn() || !el?.closest) return false;
-    const pin = el.closest('[data-hc-pin]');
-    if (pin) { api.toggle(pin.dataset.hcPin); return true; }
-    const add = el.closest('[data-hc-add]');
-    if (add) {
-      const [appId, wid] = add.dataset.hcAdd.split('/'), w = widgetsOf(appId, { ask: false }).find(x => x.id === wid); if (!w) return true;
-      const q = new URLSearchParams();
-      for (const s of add.closest('[data-hc-widget]')?.querySelectorAll('select[data-hc-opt]') || []) if (s.value) q.set(s.dataset.hcOpt, s.value);
-      const id = pinFor(appId, wid, '', q.toString());
-      if (ID.test(id)) pinStore.pin(id);
-      return true;
-    }
-    const sz = el.closest('[data-hc-size]');
-    if (sz) {
-      const p = parsePin(sz.dataset.hcSize), w = p && widgetsOf(p.app, { ask: false }).find(x => x.id === p.widget); if (!w) return true;
-      const cur = w.sizes.includes(p.size) ? p.size : w.sizes[0], size = w.sizes[(w.sizes.indexOf(cur) + 1) % w.sizes.length];
-      const next = pinFor(p.app, p.widget, size === w.sizes[0] ? '' : size, p.query);
-      if (next !== p.id && !api.pins().includes(next)) { pinStore.pin(next, p.id); pinStore.unpin(p.id); }
-      return true;
-    }
-    return false;
-  }
-  const api = { on, appsOn, pins: () => pinStore.pins(), toggle: id => pinStore.toggle(id), move: (id, before) => pinStore.move(id, before), html, deskHtml, store, paint, apply, repaint, appRows, appsHtml, rowAct, pinName, isAppPin: id => !!parsePin(id), cleanWidgets };
+  const api = { on, pins: () => pinStore.pins(), toggle: id => pinStore.toggle(id), move: (id, before) => pinStore.move(id, before), html, deskHtml, store, paint, apply };
   window.WosHomeCards = api;
 
   if (typeof document === 'undefined' || !document.addEventListener) return;
@@ -476,8 +268,6 @@
       if (S?.set && id !== S.current) { S.set(id); void window.WosExperience?.chooseSkin?.(); try { window.WosSettings?.refresh?.(); } catch (_) {} soon(); }
       return;
     }
-    const app = e.target.closest?.('[data-hc-app]');
-    if (app && app.closest('[data-hc-host]')) { e.preventDefault(); e.stopPropagation(); if (appsOn()) window.WizOpenApp?.(app.dataset.hcApp); return; }
     const b = e.target.closest?.('[data-hc-open]');
     if (!b || !b.closest('[data-hc-host]')) return;
     e.preventDefault(); e.stopPropagation(); openPage(b.dataset.hcOpen);
@@ -545,27 +335,17 @@
   // A feature switch flipped: the Try new features card counts the ones on (wizard-os#1202).
   window.addEventListener?.('wos:experience', () => { if (on()) soon(); });
   window.addEventListener?.('wizard:notify-attention', soon);
-  // App cards: an app's badge changed, the box's app list changed, a widget frame (re)loaded.
-  window.addEventListener?.('wizard:app-counts', () => { if (appsOn()) soon(); });
-  window.addEventListener?.('wizard:apps', () => { if (appsOn()) soon(); });
-  document.addEventListener('load', e => {
-    if (!e.target?.matches?.('iframe[data-hc-wframe]')) return;
-    bindFrames();
-    // A press that ends over the widget's own page ends there (wizard-ux issue 2347): its release never reaches Home.
-    try { for (const t of ['pointerup', 'pointercancel']) e.target.contentWindow.addEventListener(t, endStale, true); } catch (_) {}
-  }, true);
   window.addEventListener?.('focus', () => { if (on()) void pinStore.read(true); });
   document.addEventListener('visibilitychange', () => { if (on() && document.visibilityState !== 'hidden') { void pinStore.read(true); soon(); } });
   try { window.WizLive?.onChange?.(soon); } catch (_) {}
   setInterval(() => { if (on() && document.visibilityState !== 'hidden' && document.querySelector('[data-hc-host]')?.getClientRects().length) { soon(); void pinStore.read(); } }, 15000);
-  let was = on() + ':' + appsOn();
+  let was = on();
   // Switched while a Home is showing: off takes the cards away at once; on, each Home paints them (app-home.js and
   // desktop-pickany.js listen for wos:home-cards), and the AI apps' empty Home gets them under its message box now
   // (its next repaint draws the same markup from chats-threadpaint.js).
   const follow = () => {
-    const state = on() + ':' + appsOn(); if (state === was) return; was = state;
-    const now = on();
-    if (!now) { document.querySelectorAll('[data-hc-host]').forEach(n => n.remove()); bindFrames(); }
+    const state = on(); if (state === was) return; was = state;
+    if (!state) { document.querySelectorAll('[data-hc-host]').forEach(n => n.remove()); }
     else {
       void pinStore.read(true);
       for (const form of document.querySelectorAll('.ch-thread .ch-compose')) if (form.closest('.ch-thread').querySelector('.ch-newchat') && !form.parentElement.querySelector(':scope > [data-hc-host]')) form.insertAdjacentHTML('afterend', deskHtml());

@@ -2,8 +2,8 @@
 // Try new features as its own item in the new Settings menu (humanitylabs-org/wizard-os#1202, its switch
 // wizard/try-features-menu was folded into wizard/feature-groups 2 Dec 2026, then on for everyone with it, 9 Dec 2026,
 // wizard-ux#2073). Real phone (412 px) and desktop shells on a synthetic origin, For testers
-// channel, every box write refused. Every mix of the new menu (wizard-ux issue 2308): QA_SWITCH=on (settings-home),
-// off (wizard/settings-home alone, same today) or widgets (wizard/home-widgets, which brings settings-home): the menu
+// channel, every box write refused. Every mix of the new menu (wizard-ux issue 2308): QA_SWITCH=on (settings-home) or
+// off (wizard/settings-home alone, same today): the menu
 // reads Appearance, Try new features (with how many are on), ...; its page holds the switches; Updates does not. QA_OUT saves screenshots;
 // QA_WEB=<checkout>/web runs another build (the baseline).
 const {chromium}=require('../tools/qa-playwright.cjs');const assert=require('node:assert/strict');
@@ -12,7 +12,7 @@ const root=path.resolve(process.env.QA_WEB||path.join(__dirname,'../web')),origi
 const out=process.env.QA_OUT||'';if(out)fs.mkdirSync(out,{recursive:true});
 const type=f=>f.endsWith('.js')||f.endsWith('.mjs')?'text/javascript':f.endsWith('.css')?'text/css':f.endsWith('.html')?'text/html':f.endsWith('.json')?'application/json':f.endsWith('.png')?'image/png':f.endsWith('.svg')?'image/svg+xml':'application/octet-stream';
 const MODE=process.env.QA_SWITCH||'on';
-const mix=MODE==='off'?{'wizard/settings-home':true}:MODE==='widgets'?{'wizard/home-widgets':true,'wizard/settings-home':true}:{'wizard/settings-home':true};
+const mix=MODE==='off'?{'wizard/settings-home':true}:{'wizard/settings-home':true};
 (async()=>{
  const browser=await chromium.launch({headless:true});
  for(const shell of (process.env.QA_CASES||'phone,desktop').split(',')){const phone=shell==='phone';

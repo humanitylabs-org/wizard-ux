@@ -23,8 +23,7 @@
   const homeOn = () => { try { return (document.documentElement?.dataset?.tweaks || '').split(' ').includes(HOME_SWITCH); } catch (_) { return false; } };
   /* Try new features is always its own item in the new menu, second under Appearance (humanitylabs-org/wizard-os#1202;
    * wizard-ux issue 2308, on for everyone): its list and its settings live on it, never at the end of Updates, whatever
-   * other switches are on. wizard/home-widgets brings the new menu with it, so gating this on another switch hid the
-   * only place to turn Home cards back off. */
+   * other switches are on. */
   const HOME_PAGES = [
     { id: 'appearance', title: 'Appearance' },
     { id: 'try-features', title: 'Try new features', available: () => !!tweakRows(window.WosSkin, 'try') },
@@ -1032,14 +1031,11 @@
   register({ id: 'home-cards', homePage: 'appearance', aliases: ['home-cards'], available: () => homeOn() && !!window.WosHomeCards,
     html() {
       const H = window.WosHomeCards, pins = H.pins(), shown = PAGES.filter(p => !p.available || p.available());
-      // App cards and widgets (wizard-ux issue 2219, switch wizard/home-widgets): listed in the same order as on Home.
-      const apps = !!H.appsOn?.(), app = id => apps && !!H.isAppPin?.(id);
-      const name = id => app(id) ? H.pinName(id) : shown.find(p => p.id === id)?.title || PAGES.find(p => p.id === id)?.title || id;
-      const on = pins.filter(id => shown.some(p => p.id === id) || app(id)), off = shown.filter(p => !pins.includes(p.id));
+      const name = id => shown.find(p => p.id === id)?.title || PAGES.find(p => p.id === id)?.title || id;
+      const on = pins.filter(id => shown.some(p => p.id === id)), off = shown.filter(p => !pins.includes(p.id));
       const r = (id, pinned) => `<div class="st-row st-hc-row"><span class="st-tx"><b>${esc(name(id))}</b></span><button type="button" class="st-pin" data-st-pin="${esc(id)}" aria-pressed="${pinned}">${pinned ? 'Unpin' : 'Pin to Home'}</button></div>`;
-      return `<div class="st-group" data-st-homecards><h4>Cards on Home</h4>${on.length ? on.map(id => r(id, true)).join('') : '<div class="st-empty">No cards: Home is blank.</div>'}<p class="st-hint">Hold a card on Home and drag it to change the order.</p>${off.map(p => r(p.id, false)).join('')}</div>${apps ? H.appsHtml() : ''}`;
-    },
-    act(ctx, el) { return !!window.WosHomeCards?.rowAct?.(el); } });
+      return `<div class="st-group" data-st-homecards><h4>Cards on Home</h4>${on.length ? on.map(id => r(id, true)).join('') : '<div class="st-empty">No cards: Home is blank.</div>'}<p class="st-hint">Hold a card on Home and drag it to change the order.</p>${off.map(p => r(p.id, false)).join('')}</div>`;
+    } });
   // The Pin to Home / Unpin button at the top of every page (core/settings-view.js puts it in the page head).
   function pinHtml(id) {
     const H = window.WosHomeCards; if (!homeOn() || !H || !PAGES.some(p => p.id === id)) return '';
