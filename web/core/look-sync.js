@@ -149,8 +149,8 @@
     // Experience modules from before per-shell views have no `views`: they keep the old one-view-everywhere meaning.
     const perShell = () => { try { return isObj(exp.views); } catch (_) { return false; } };
     const views = () => { try { return (exp.state?.tweaks || []).filter(t => t.view).map(t => t.id); } catch (_) { return []; } };
-    // Pick-one rows (wizard-ux issue 2269, switch wizard/switch-choices): each choice group is one at a time like the
-    // views (the newest one on wins, a tie keeps the first). [] while the switch is off: nothing changes.
+    // Pick-one rows (wizard-ux issue 2269): each choice group is one at a time like the
+    // views (the newest one on wins, a tie keeps the first).
     const choiceGroups = () => { try { return (Array.isArray(exp.choices) ? exp.choices : []).map(c => c.members.map(m => m.id)).filter(g => g.length > 1); } catch (_) { return []; } };
     const groupFor = id => views().includes(id) ? views() : choiceGroups().find(g => g.includes(id)) || [];
     const oneEach = doc => [views(), ...choiceGroups()].reduce((d, g) => exclusive(d, g), doc);

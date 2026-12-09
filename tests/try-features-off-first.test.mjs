@@ -1,8 +1,8 @@
-// Try new features: switches that are off sort to the top (wizard-ux issue 2287; its switch wizard/off-first was folded
-// into wizard/feature-groups, 2 Dec 2026). Miguel, 2 Dec 2026: "anything that's unselected gets moved up to the top, just
-// because I actually have almost all things selected." On: off switches first, then on ones, A to Z inside each part,
-// inside each group. The order is the state at the page's open: a flip moves no row until the page opens again.
-// Off: today's one A-to-Z list. Runs the real Settings renderer and dispatch (core/settings.js).
+// Try new features: switches that are off sort to the top (wizard-ux issue 2287, on for everyone since 9 Dec 2026;
+// was switch wizard/off-first, folded into wizard/feature-groups 2 Dec 2026). Miguel, 2 Dec 2026: "anything that's
+// unselected gets moved up to the top, just because I actually have almost all things selected." Off switches first,
+// then on ones, A to Z inside each part, inside each group. The order is the state at the page's open: a flip moves
+// no row until the page opens again. Runs the real Settings renderer and dispatch (core/settings.js).
 // Browser run on the real shells: tests/qa-try-features-off-first.cjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -12,9 +12,8 @@ import { withSettingsParts } from './fixtures/settings-parts.mjs';
 
 const read = p => fs.readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const settings = withSettingsParts(read('web/core/settings.js'));
-const ID = 'wizard/feature-groups';
 
-function harness({ on, channel = 'latest', appFails = false }) {
+function harness({ channel = 'latest', appFails = false } = {}) {
   const tweaks = [
     { id: 'wizard/skins-look-only', name: 'Skins are look only', author: 'wizard', area: 'settings', on: true },
     { id: 'miguel/archive-top', name: 'Archive on top', author: 'miguel', area: 'chats', on: true },
@@ -25,7 +24,6 @@ function harness({ on, channel = 'latest', appFails = false }) {
     { id: 'wizard/update-bug-reports', name: 'Tell the team about failed updates', author: 'wizard', area: 'behind-the-scenes', on: false },
     { id: 'wizard/sample-chat-tags', name: 'Automatic chat tags', author: 'wizard', area: 'chats', on: true },
     { id: 'wizard/reply-card', name: 'Zed reply card', author: 'wizard', area: 'chats', on: false },
-    { id: ID, name: 'Tidier Try new features', author: 'wizard', area: 'settings', on },
   ].map(t => channel === 'stable' ? { ...t, on: false, locked: true } : t);
   const cat = { switches: [
     { kind: 'app', id: 'wizard-calendar:week-numbers', name: 'Week numbers', app_name: 'Calendar', on: true },
@@ -78,33 +76,21 @@ const offThenOn = (list, label) => {
   assert.deepEqual(on.map(x => x.name), az(on.map(x => x.name)), `${label}: on part A to Z`);
 };
 
-test('switch off: today\'s one A-to-Z list, off and on mixed, no groups', () => {
-  const h = harness({ on: false });
-  const html = h.page(), n = rows(html).map(x => x.name);
-  assert.equal(n.length, 9, 'the behind-the-scenes switch is no row');
-  assert.deepEqual(n, az(n));
-  assert.equal(n[0], 'Archive on top');
-  assert.doesNotMatch(html, /data-try-area/);
-});
-
-test('switch on: off first inside each group, app switches too; shell rows look the same', async () => {
-  const h = harness({ on: true });
+test('off first inside each group, app switches too', async () => {
+  const h = harness();
   h.page(); await tick();
   const g = groups(h.page());
   assert.deepEqual(g.map(x => x.title), ['Chats', 'Phone', 'Desktop', 'Settings', 'Calendar', 'Messenger']);
   for (const x of g) offThenOn(x.rows, x.title);
   assert.deepEqual(g[0].rows.map(x => x.name), ['Smart inbox', 'Zed reply card', 'Archive on top', 'Automatic chat tags', 'Zoom in on pictures']);
   assert.deepEqual(g[4].rows.map(x => x.name), ['Drag events', 'Week numbers'], 'Calendar: Drag events is off, Week numbers on');
-  // Same row markup as with the switch off: only the order and the grouping differ.
-  const off = harness({ on: false }), cut = html => html.match(/<button[^]*?<\/button>/g).filter(b => !b.includes(ID) && !b.includes('data-chat-tweak') && !b.includes('data-try-jump')).sort();
-  assert.deepEqual(cut(h.page()), cut(off.page()));
   // An app switch flipped from the page stays put until the page opens again.
   assert.equal(h.tap({ 'chat-tweak': 'wizard-calendar:drag-events', checked: false }), true); await tick();
   assert.deepEqual(groups(h.again())[4].rows.map(x => `${x.name}:${x.on}`), ['Drag events:true', 'Week numbers:true']);
 });
 
-test('switch on: a flip on the open page moves no row; leaving and opening the page again re-sorts', async () => {
-  const h = harness({ on: true });
+test('a flip on the open page moves no row; leaving and opening the page again re-sorts', async () => {
+  const h = harness();
   h.page(); await tick();
   const first = rows(h.page());
   assert.equal(first[0].name, 'Smart inbox');

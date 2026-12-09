@@ -63,7 +63,7 @@ function cardKit({ tweaks, shell = 'phone', busy = false, toggle }) {
   const setState = patch => { E.state = { shell, busy, error: '', tweaks, ...patch }; };
   setState({});
   const doc = { activeElement: null, querySelectorAll: q => q === '[data-chat-tweak-card]' ? cards : [] };
-  const ctx = { window: { WosExperience: E }, document: doc, esc: KIT.esc, authorList: [{ id: 'wizard', name: 'Wizard' }] };
+  const ctx = { window: { WosExperience: E }, document: doc, esc: KIT.esc, authorList: [{ id: 'wizard', name: 'Wizard' }], mounts: [] };
   vm.runInNewContext(`${between(settings, '  const tweakSwitches = ', '\n')}\n${between(settings, '  const cardPending = ', '  const newTile')}\nglobalThis.api = { tweakCard, tweakCardTap, paintTweakCards, tweakSwitches };`, ctx);
   return { ...ctx.api, E, calls, cards, setState, ctx };
 }
@@ -215,7 +215,7 @@ function appKit({ listing = listingOf([calRow(false)]), post, timers = null } = 
   };
   const E = { state: { shell: 'phone', busy: false, error: '', tweaks: [{ ...desktopChats, on: false }] }, toggle: async () => {}, authors: async () => [{ id: 'wizard', name: 'Wizard' }] };
   const doc = { activeElement: null, baseURI: 'https://box.example/wizard-os-home/', documentElement: { dataset: { tweaks: '' } }, querySelectorAll: q => q === '[data-chat-tweak-card]' ? cards : [] };
-  const ctx = { window: { WosExperience: E, fetch, WizOpenApp: (id, path) => { opened.push([id, path]); return true; }, ...(timers ? { setTimeout: (fn, ms) => { timers.push([fn, ms]); return timers.length; } } : {}) }, document: doc, esc: KIT.esc, URL, Date, Promise, authorList: [{ id: 'wizard', name: 'Wizard' }] };
+  const ctx = { window: { WosExperience: E, fetch, WizOpenApp: (id, path) => { opened.push([id, path]); return true; }, ...(timers ? { setTimeout: (fn, ms) => { timers.push([fn, ms]); return timers.length; } } : {}) }, document: doc, esc: KIT.esc, URL, Date, Promise, authorList: [{ id: 'wizard', name: 'Wizard' }], mounts: [] };
   vm.runInNewContext(`${between(settings, '  const tweakSwitches = ', '\n')}\n${between(settings, '  const cardPending = ', '  const newTile')}\nglobalThis.api = { tweakCard, tweakCardTap, paintTweakCards, tweakSwitches, forceRead: () => appSwRead(true) };`, ctx);
   return { ...ctx.api, calls, cards, opened, doc, res };
 }
