@@ -36,8 +36,7 @@ window.WizCore.chatsParts.focus = function ({ agentRec, AGS, androidDocument, ch
     root.style.setProperty('--wos-doc-switch', (sw?.getBoundingClientRect().height || 0) + 'px');
     root.style.setProperty('--wos-doc-keyboard', keyboard + 'px');
     const dock = document.getElementById('dock'), ds = dock && getComputedStyle(dock);
-    // A bar lifted above the message box while a take records (thread-no-bar, wizard-ux issue 2175) covers no bottom strip.
-    const dockInset = dock && !document.getElementById('device')?.classList.contains('nobar-lift') && ds.display !== 'none' && ds.visibility !== 'hidden' && Number(ds.opacity) > 0
+    const dockInset = dock && ds.display !== 'none' && ds.visibility !== 'hidden' && Number(ds.opacity) > 0
       ? Math.max(0, innerHeight - dock.getBoundingClientRect().top) : 0;
     // Preserve the shell's orb / navigation pill; it must not cover the composer.
     root.style.setProperty('--wos-doc-bottom', Math.max(keyboard, dockInset) + 'px');
@@ -95,7 +94,7 @@ window.WizCore.chatsParts.focus = function ({ agentRec, AGS, androidDocument, ch
     // finishes its corner animation (it measured as 0 mid-fade) and while the app is away, so measure again when the
     // animation ends and on resume (James, 8 Nov 2026: the composer kept a stale gap after the Android app resumed).
     for (const ev of ['visibilitychange', 'pageshow', 'focus']) (ev === 'visibilitychange' ? document : window).addEventListener(ev, queueDocumentThread);
-    // A transition too: switch wizard/thread-no-bar (wizard-ux issue 2120) slides the bar away once a thread opens.
+    // A transition too: the dock's own show/hide animation (e.g. entering full screen) also needs a re-measure.
     for (const ev of ['animationend', 'transitionend']) document.addEventListener(ev, e => { if (e.target?.id === 'dock') queueDocumentThread(); }, true);
     // Desk changes / Back / closing a hosted thread must relinquish document scrolling too.
     new MutationObserver(queueDocumentThread).observe(document.body, { childList: true, subtree: true });
