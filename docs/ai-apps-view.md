@@ -105,9 +105,9 @@ button Tab reaches, in order, from ⌥K's search; the right column's rows are �
 
 Ready is one flat list in priority order by default (a tiny muted tag on Needs you / Your call rows); Settings › Chats
 & app screens › AI apps view › "Group Ready by status" brings the per-status sub-headers back. Notification rows wear a
-small amber bell and amber unread dot (folded per app, e.g. "Money (48) · …"); an opened notification reads as a quiet
-thread (`--wos-note-quiet`): its source line, a thin amber edge, and one muted "From X · shows in Chats ▾" line whose
-menu is the shared `WosBell.picker`.
+small amber bell and amber unread dot (folded per app, e.g. "Money (48) · …"); an opened notification is the shared alert
+cards deck (core/alert-cards.css): its source line, one card per alert, and one muted "From X · shows in Chats ▾" line
+whose menu is the shared `WosBell.picker`.
 
 ## App keys
 

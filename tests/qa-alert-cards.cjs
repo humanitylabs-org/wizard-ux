@@ -127,7 +127,7 @@ const report = { origin, web, cases: [] };
           return { title: head?.querySelector('.ti b')?.textContent.trim() || '', sub: head?.querySelector('.ch-acards-hsub, .ch-notif-hsrc')?.textContent.trim() || '', headBtns: [...(head?.querySelectorAll('[data-chact]') || [])].map(b => b.dataset.chact),
             cards: [...t.querySelectorAll('.ch-acard')].map(c => ({ id: c.dataset.acard, n: c.querySelector('.ch-acard-n')?.textContent.trim(), open: c.classList.contains('is-open'), title: c.querySelector('.ch-acard-h b')?.textContent.trim(), body: c.querySelector('.ch-acard-body')?.innerText.trim() || '',
               rows: [...c.querySelectorAll('.ch-acard-row')].map(r => [...r.querySelectorAll('button')].map(b => b.textContent.trim())), h: Math.round(c.getBoundingClientRect().height) })),
-            bulk: [...t.querySelectorAll('.ch-acards-bulk button')].map(b => b.textContent.trim()), route: t.querySelector('.ch-acards + .ch-notif-route')?.textContent.trim() || '', more: !!t.querySelector('.ch-notif-more'), routeTop: !!t.querySelector('.ch-notif-route:not(.is-quiet)'),
+            bulk: [...t.querySelectorAll('.ch-acards-bulk button')].map(b => b.textContent.trim()), route: t.querySelector('.ch-acards + .ch-notif-route')?.textContent.trim() || '',
             hint: t.querySelector('.ch-compose textarea')?.getAttribute('placeholder') || '', text: t.innerText.slice(0, 1200) };
         });
         const ids = d => d.cards.map(c => c.id).join(',');
@@ -157,7 +157,7 @@ const report = { origin, web, cases: [] };
         assert.equal(oc.rows.length, 2, 'two rows of buttons'); assert.match(oc.rows[0][0], /^Have .+ handle it$/); assert.deepEqual(oc.rows[1], ['Later', 'Done']);
         assert.deepEqual(d.headBtns, [], 'no alert buttons in the header');
         // 6. 7.
-        assert.ok(!d.routeTop && /From .+ shows in Chats/.test(d.route), 'routing as the quiet footer: ' + d.route);
+        assert.ok(/From .+ shows in Chats/.test(d.route), 'routing as the quiet footer: ' + d.route);
         assert.match(d.hint, /^Message .+ about the open alert…$/, 'composer hint ' + d.hint);
         // 2. open card 3: order unchanged, card 3 open
         await tapCard('qa-o3'); d = await deck(); entry.open3 = d; await shot('3-card3');

@@ -11,13 +11,13 @@ function fixture(phone, after, siblings = []) {
  const context = {window:{WosSkinHost:{inboxAct:(...args)=>calls.push(args)},WosBell:{mark:async ids=>{calls.push(['mark',ids]);return true;},route:()=> 'chats',setRoute:()=>true,movedToast(){}}},
   WizCore:{alertCards:{flip:(root,change)=>change()}},noteDeck:cur=>cur?[cur,...siblings.filter(i=>!!i.read===!!cur.read)].sort((a,b)=>context.noteAt(b)-context.noteAt(a)):[],
   W:{chat:w},CH:{chat:state},H:{changed(){}},PHONE:()=>phone,keepThreadOpen:()=>!phone||after==='stay',owner:x=>x,notifOf:()=>n,ch:()=>state,vib(){},renderChats(){},toast(...x){toasts.push(x);},elOf:()=>null,
-  noteQuiet:()=>true,noteSiblings:()=>siblings,noteAt:i=>i.id==='synthetic'?2:1,noteRoute:()=> 'notes',
+  noteSiblings:()=>siblings,noteAt:i=>i.id==='synthetic'?2:1,noteRoute:()=> 'notes',
   KIT:{drafts:{get:()=>draft,clear:()=>{draft.reply=null;},setReply:(_k,r)=>{draft.reply=r;}}},
   chatsBack:()=>{w.thread=null;},
  };
  vm.createContext(context);
  vm.runInContext(cut('  function notifAct(', '  /* Where this notification'),context);
- vm.runInContext(cut('  async function notifDoneAll(', '  // Quiet thread'),context);
+ vm.runInContext(cut('  async function notifDoneAll(', '  // One muted line under the alert cards'),context);
  vm.runInContext(cut('  function notifRoute(', '  /* Thread tracker:'),context);
  return {context,w,calls,draft,state,toasts};
 }

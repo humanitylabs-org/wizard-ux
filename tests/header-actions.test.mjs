@@ -25,9 +25,9 @@ const paint = read('web/core/chats-threadpaint.js');
 const line = marker => { const i = paint.indexOf(marker); assert.ok(i >= 0, marker); return paint.slice(i, paint.indexOf('\n', i)); };
 // the thread paint's own statements, in order: which acts go up, the row under the reply, the header buttons
 const stmts = [line('    const headActs = '), paint.slice(paint.indexOf('    const tacts = NV ?'), paint.indexOf('    clearReading(w.id);'))].join('\n');
-function thread(on, acts, { needs = false, s = { id: 's1' }, pend = [] } = {}) {
+function thread(on, acts, { needs = false, s = { id: 's1' }, pend = [], NV = null } = {}) {
   const ctx = core(on);
-  Object.assign(ctx, { NV: null, NQ: false, acts, turns: [{}], pend, s, c: {}, ACT, actionLabel, esc, MARK_DONE_SVG: '', needsAsk: () => needs, canMarkDone: () => true, noteTactsHtml: () => { throw new Error('not an alert'); } });
+  Object.assign(ctx, { NV, acts, turns: [{}], pend, s, c: {}, ACT, actionLabel, esc, MARK_DONE_SVG: '', needsAsk: () => needs, canMarkDone: () => true });
   vm.runInContext(`${stmts}\nthis.out = { headActs, tacts, hacts };`, ctx);
   return ctx.out;
 }
@@ -64,19 +64,17 @@ test('switch off: today\'s row under the reply, nothing in the header', () => {
 
 test('an alert opened as a chat: no header buttons, ever; header-actions never moves alert buttons (wizard-ux issue 2214, alert cards on for everyone)', () => {
   const drafts = read('web/core/chats-drafts.js');
-  const fn = on => {
-    const ctx = core(on);
-    Object.assign(ctx, { esc, ACT, NACT: {}, noteActBtn: (NV, a) => a === 'app' ? { label: 'Open', icon: '', hint: 'Open in Notes' } : ACT[a] && { ...ACT[a], label: actionLabel({}, a) }, noteQuietBtn: (NV, a) => ({ label: a, icon: '', hint: a }) });
-    vm.runInContext(`${block(drafts, '  function noteTactsHtml(NV, part) {')}\nthis.fn = noteTactsHtml;`, ctx);
-    return ctx.fn;
-  };
   const NV = { acts: ['app', 'resolve', 'snooze', 'done'] };
   for (const on of [true, false]) {
-    const f = fn(on);
-    assert.equal(f(NV, 'head'), '', `no alert buttons in the header (header-actions ${on ? 'on' : 'off'})`);
-    assert.deepEqual([...f(NV, 'row').matchAll(/data-chact="(\w+)"/g)].map(m => m[1]), ['resolve', 'app', 'snooze', 'done'], 'every button is in the card, two rows');
-    assert.doesNotMatch(f(NV, 'row'), /ch-tacts-gap/, 'cards use two rows, not a spacer');
-    assert.doesNotMatch(f({ acts: [] }, 'row'), /data-chact/, 'nothing to show: no buttons');
+    const t = thread(on, ['snooze', 'done'], { NV });
+    assert.equal(t.hacts, '', `no alert buttons in the header (header-actions ${on ? 'on' : 'off'})`);
+    assert.equal(t.tacts, '', 'no thread row under the alert: its buttons are in the card');
+    const ctx = core(on);
+    Object.assign(ctx, { esc, noteQuietBtn: (NV, a) => ({ label: a, icon: '', hint: a }) });
+    vm.runInContext(`${block(drafts, '  function noteTactsHtml(NV) {')}\nthis.fn = noteTactsHtml;`, ctx);
+    assert.deepEqual([...ctx.fn(NV).matchAll(/data-chact="(\w+)"/g)].map(m => m[1]), ['resolve', 'app', 'snooze', 'done'], 'every button is in the card, two rows');
+    assert.equal((ctx.fn(NV).match(/class="ch-acard-row"/g) || []).length, 2, 'two rows');
+    assert.doesNotMatch(ctx.fn({ acts: [] }), /data-chact/, 'nothing to show: no buttons');
   }
 });
 

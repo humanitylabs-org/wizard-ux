@@ -919,11 +919,6 @@ test('round 5: notifications in the list: Chats\' own items as plain rows with a
     { live: () => true, SESSION_ACTS: ['done'], noteAct: (...a) => { sess.calls.push(['noteAct', ...a]); return true; }, calls: [] });
   sess.s.open('notif:n7'); sess.s.open('t3'); sess.s.open(''); assert.equal(sess.s.act('notif:n7', 'done'), true); assert.equal(sess.s.act('notif:n7', 'rename'), false);
   assert.deepEqual(JSON.parse(JSON.stringify(sess.calls)), [['inboxAct', 'open', 'n7'], ['shell.openThread', 't3'], ['noteAct', 'notif:n7', 'done']], 'open: the inbox\'s own open; act: only the inbox\'s actions');
-  // the picked place stays readable in the phone action row (the real layout.css on a skeleton of Chats' notification thread)
-  const route = ['div win app-chats', 'div ch-notif-thread', 'div ch-tacts', 'div ch-notif-route', 'div wos-route', 'button'].reduce((p, t) => node(t.split(' ')[0], t.split(' ').slice(1).join(' '), p), w.device);
-  route.setAttribute('aria-checked', 'true');
-  const picked = cascade(route, phoneCss);
-  assert.deepEqual(['background', 'color'].map(k => [picked[k]?.value, picked[k]?.important]), [['var(--wz-accent)', true], ['var(--wz-base)', true]], 'the picked place stays readable in the phone action row');
   ctx.inboxThreads.get('wizard/unified-inbox').list = false;
   assert.deepEqual(JSON.parse(JSON.stringify(ctx.withNoteRows([]))), [], 'none while no package lists the inbox in Chats');
 });
@@ -1219,7 +1214,7 @@ test('round 7 + 15 desktop: a chat docks beside the sidebar (✕, Esc and ⌥W b
   w.q('.aad-tog').dispatchEvent(new FakePointerEvent('click')); assert.equal(w.html.dataset.aadSide, 'open', 'the toggle is the only thing that expands');
   // (the section headers' look is the shared list's own since wizard-ux issue 1966)
 });
-test('round 7: a notification opens as a chat (never Home), its route choice in the action row, a bell on its message', async () => {
+test('round 7: a notification opens as a chat (never Home)', async () => {
   const { w } = deskWorld();
   const stage = new El('div'); stage.id = 'stage'; const chatDesk = new El('div'); chatDesk.className = 'wsp';
   const win = new El('div'); win.className = 'win'; const dchats = new El('div'); dchats.className = 'dchats'; const pm = new El('div'); pm.className = 'pane-main';
@@ -1235,23 +1230,6 @@ test('round 7: a notification opens as a chat (never Home), its route choice in 
   (await layout()).default(p.api);
   assert.equal(p.html.dataset.aiNew, undefined, 'phone: a notification is not the see-through Home');
   assert.equal(p.q('.ah').hidden, true, 'no Home apps over it');
-  // its Badge | Chats choice moves into the thread's own sticky action row, first
-  const route = new El('div'); route.className = 'ch-notif-route'; const msgs = new El('div'); msgs.className = 'ch-msgs'; const tacts = new El('div'); tacts.className = 'ch-tacts'; const btn = new El('button');
-  tacts.append(btn); msgs.append(route, tacts); th.append(msgs);
-  tacts.insertBefore = (n, ref) => { n.remove(); n.parentNode = tacts; tacts.children.splice(tacts.children.indexOf(ref), 0, n); };
-  w.emit('render');
-  assert.equal(route.parentNode, tacts); assert.equal(tacts.children[0], route, 'first in the action row');
-  // each shell's real stylesheet on that thread: Badge | Chats on the action row's first line, a bell on its message only
-  w.html.setAttribute('data-shell', 'desktop'); w.html.setAttribute('data-layout', 'ai-apps');
-  p.html.setAttribute('data-shell', 'phone'); p.html.setAttribute('data-layout', 'ai-apps');
-  const pmsgs = node('div', 'ch-msgs', pt), proute = node('div', 'ch-notif-route', node('div', 'ch-tacts', pmsgs));
-  for (const [file, thread, row] of [['web/layouts/ai-apps/desktop.css', th, route], ['web/layouts/ai-apps/layout.css', pt, proute]]) {
-    const css = read(file), msgs2 = thread.querySelector('.ch-msgs'), note = node('div', 'msg a ch-notif', msgs2), plain = node('div', 'msg a', msgs2);
-    assert.equal(cascade(row, css).flex?.value, '1 0 100%', `${file}: Badge | Chats on the action row's first line`);
-    const bell = cascade(note, css, { pseudo: '::before' });
-    assert.equal(bell.content?.value, '""', `${file}: a bell on that message`); assert.match(bell.mask?.value || '', /^url\("data:image\/svg\+xml/, `${file}: the bell's mark`);
-    assert.equal(cascade(plain, css, { pseudo: '::before' }).content, undefined, `${file}: on that message only`);
-  }
 });
 test('round 7 phone: the drawer header is the switcher, cog · gauge · +, tallies; parts: statuses, the gauge copy; core: stiKind on rows', async () => {
   const w = world();
@@ -2548,20 +2526,13 @@ test('round 20 item 9 / round 22 (Activity since issue 1258): Ready is one list 
   assert.equal(w.q('[data-aad-group]'), null, 'no By status choice in Settings');
 });
 
-test('notification stack is now the alert-cards deck (wizard-ux issue 2214, on for everyone): see tests/alert-cards.test.mjs for the stable newest-first order, the open card expanded in place with its own buttons, and the far-side Later/Done spacing', () => {});
-
-test('round 20 items 7 + 8: a quiet notification thread (source in the header, a thin amber edge, one muted routing line with a menu, Resolve); the open item\'s keys', async () => {
+test('round 20 items 7 + 8: a notification thread (source in the header, one muted routing line with a menu, Have <agent> handle it); the open item\'s keys', async () => {
   const c = withParts(read('web/core/chats.js')), esc = v => String(v ?? '').replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
-  // always quiet now that alert cards are on for everyone (wizard-ux issue 2214, noteQuiet removed); the AI apps
-  // view's own `--wos-note-quiet: on` css var predates this and is harmless but moot.
+  // the routing line under the alert cards sizes to its words in both AI apps shells
   for (const [f, shell] of [['desktop.css', 'desktop'], ['layout.css', 'phone']]) {
     const d = createDocument(), css = read('web/layouts/ai-apps/' + f);
     d.documentElement.setAttribute('data-shell', shell); d.documentElement.setAttribute('data-layout', 'ai-apps');
-    assert.equal(cascade(d.documentElement, css)['--wos-note-quiet']?.value, 'on', f + ': the view asks for the quiet thread');
-    d.body.innerHTML = '<div class="win app-chats"><div class="dchats"><div class="pane-main"><div class="ch-thread ch-notif-thread"><div class="ch-msgs"><div class="msg a ch-notif is-quiet"><div class="bub">x</div></div><div class="ch-notif-route is-quiet"></div></div></div></div></div></div>';
-    const bub = cascade(d.querySelector('.bub'), css);
-    assert.equal(bub.background?.value, 'none', f + ': no amber bubble'); assert.ok(bub.background.important);
-    assert.match(bub['border-left']?.value || '', /^2px solid var\(--amber/, f + ': a thin amber edge');
+    d.body.innerHTML = '<div class="win app-chats"><div class="dchats"><div class="pane-main"><div class="ch-thread ch-notif-thread"><div class="ch-msgs"><section class="ch-acards"></section><div class="ch-notif-route is-quiet"></div></div></div></div></div></div>';
     assert.equal(cascade(d.querySelector('.ch-notif-route'), css)['container-type']?.value, 'normal', f + ': the quiet line sizes to its words');
   }
   // one muted routing line: "From Messenger · shows in Chats ▾", its menu = the one shared picker
@@ -2576,7 +2547,7 @@ test('round 20 items 7 + 8: a quiet notification thread (source in the header, a
   d.body.innerHTML = route({ nameOf: () => 'Notifications', route: () => 'elsewhere', routeLabel: () => 'Mail' })({ id: 'y', item: { from: 'x' } });
   assert.equal(d.querySelector('.ch-nr-b').textContent, 'From Oscar · goes to Mail', 'Wizard\'s own alerts read as the agent\'s; the shared label says where');
   // the buttons say what they do: the agent's name on the ask, the app's on Open
-  const btn = runRecording(`${block(c, '  function noteQuietBtn(NV, a) {')}\nthis.b = noteQuietBtn;`, { window: { WizConfig: { agent: () => 'Oscar' } }, noteActBtn: () => ({ label: 'Snooze' }), NOTE_ASK: '', NOTE_OPEN: '' }).b;
+  const btn = runRecording(`${block(c, '  function noteQuietBtn(NV, a) {')}\nthis.b = noteQuietBtn;`, { window: { WizConfig: { agent: () => 'Oscar' } }, NACT: {}, ACT: { snooze: { label: 'Snooze' } }, NOTE_ASK: '', NOTE_OPEN: '' }).b;
   assert.equal(btn({ item: { appName: 'Money' } }, 'resolve').label, 'Have Oscar handle it', 'the ask names the agent (was the unclear "Resolve")');
   assert.equal(btn({ item: { appName: 'Money' } }, 'app').label, 'Open Money', 'Open names the app');
   assert.equal(btn({ item: {} }, 'snooze').label, 'Later', 'alert cards relabel Snooze as Later (wizard-ux issue 2214, on for everyone)');

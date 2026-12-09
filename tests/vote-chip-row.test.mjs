@@ -20,7 +20,7 @@ const ACT = Object.fromEntries(['snooze', 'done', 'restore', 'stop_watch'].map(a
 function row({ acts = ['snooze', 'done'], ask = true, can = true, cardDone = false, avote = '', head = [], pend = [], turns = [{}], NV = null } = {}) {
   const ctx = vm.createContext({
     globalThis: { WizCore: {} },
-    NV, NQ: false, noteTactsHtml: () => 'NOTE', acts, turns, pend, s: { id: 's1' }, c: { cardDone }, avote, headActs: head,
+    NV, acts, turns, pend, s: { id: 's1' }, c: { cardDone }, avote, headActs: head,
     needsAsk: () => (ask ? { state: 'needs_you', ask: 'A or B?' } : null), canMarkDone: () => can, MARK_DONE_SVG: '', ACT,
     actionLabel: (s, a) => ({ snooze: 'Snooze', done: 'Archive', restore: 'Restore', stop_watch: 'Stop watching' })[a],
   });

@@ -89,10 +89,10 @@ const report = { origin, web, expect: BROKEN ? 'broken' : 'fixed', cases: [] };
         await shot('list');
         // 1. Open the notification: the picture in place, no raw path.
         await vis('.ch-list [data-chnotif="qa-pic"]').click();
-        await vis('.ch-notif .bub, .ch-acard.is-open .bub').waitFor({ timeout: 15000 });
+        await vis('.ch-acard.is-open .bub').waitFor({ timeout: 15000 });
         await nap(800);
         const bubble = () => page.evaluate(() => {
-          const b = [...document.querySelectorAll('.ch-acard.is-open .bub, .ch-notif.is-open .bub, .ch-notif .bub')].find(n => n.getClientRects().length);
+          const b = [...document.querySelectorAll('.ch-acard.is-open .bub')].find(n => n.getClientRects().length);
           if (!b) return null;
           const img = b.querySelector('img');
           return { text: b.innerText, img: img ? { src: img.getAttribute('src'), w: img.naturalWidth, shownW: Math.round(img.getBoundingClientRect().width), shownH: Math.round(img.getBoundingClientRect().height) } : null, unavailable: [...b.querySelectorAll('.nmedia-x')].map(n => n.textContent.trim()) };
@@ -100,7 +100,7 @@ const report = { origin, web, expect: BROKEN ? 'broken' : 'fixed', cases: [] };
         entry.open = await bubble();
         await shot('open');
         if (!BROKEN && entry.open?.img) {
-          await vis('.ch-acard.is-open .bub [data-nmedia], .ch-notif .bub [data-nmedia]').click();
+          await vis('.ch-acard.is-open .bub [data-nmedia]').click();
           await nap(600);
           entry.viewer = await page.evaluate(() => { const v = document.querySelector('.mv:not([hidden]), .mviewer:not([hidden]), [class*="mv-"][role="dialog"]:not([hidden])'); const i = document.querySelector('.mv-stage img'); return { open: !!(i && i.getClientRects().length), src: i?.getAttribute('src') || '' }; });
           await shot('viewer');

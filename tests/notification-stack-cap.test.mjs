@@ -1,7 +1,7 @@
 // wizard-ux issue 2059: a notification stack in Chats lists every waiting item from one source (newest first, up to
 // 50), so the owner can bulk-process them in one pass. It used to show 6 in the quiet stack and 5 in "More from".
 // Owner's words (Miguel, 28 Nov 2026): "if the goal is to bulk process it then let me bulk process it".
-// Runs the real noteStackHtml from web/core/chats-drafts.js and counts the cards in its markup.
+// Runs the real noteCardsHtml from web/core/chats-drafts.js and counts the cards in its markup.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -13,16 +13,16 @@ const js = withWebParts(fs.readFileSync(new URL('../web/core/chats-drafts.js', i
 const esc = v => String(v ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 // n items from one source; item k is k minutes old (n0 is the newest)
 const items = n => Array.from({ length: n }, (_, k) => ({ id: 'n' + k, title: 'Wingman feedback ' + k, message: 'Note ' + k, at: 1e6 - k }));
-const env = (all, cur, quiet) => ({ esc, clip: (t, n) => String(t).slice(0, n), noteSiblings: it => all.filter(i => i.id !== it.id),
+const env = (all, cur) => ({ esc, clip: (t, n) => String(t).slice(0, n), noteSiblings: it => all.filter(i => i.id !== it.id),
   noteAt: i => i.at * 1000, noteSrcName: () => 'Wingman', ago: () => '1m', noteTitle: i => i.title, notePlain: String,
-  ACT: { done: { icon: '', label: 'Archive' } }, noteRouteQuiet: () => '', noteQuiet: () => quiet });
+  ACT: { done: { icon: '', label: 'Archive' } }, noteRouteQuiet: () => '' });
 const stack = (n, open = 0) => {
   const all = items(n), cur = all[open];
-  const html = runRecording(`${block(js, '  function noteDeck(cur) {')}\n${block(js, '  function noteCardsHtml(NV, body, acts) {')}\n${block(js, '  function noteStackHtml(NV, body, acts) {')}\nthis.html = noteStackHtml;`, { ...env(all, cur, true), window: { WizConfig: { agent: () => 'Wingman' } } })
+  const html = runRecording(`${block(js, '  function noteDeck(cur) {')}\n${block(js, '  function noteCardsHtml(NV, body, acts) {')}\nthis.html = noteCardsHtml;`, { ...env(all, cur), window: { WizConfig: { agent: () => 'Wingman' } } })
     .html({ id: cur.id, item: cur }, '<div class="bub">' + cur.message + '</div>', '');
   const doc = createDocument(); doc.body.innerHTML = html; return doc;
 };
-const notes = doc => [...doc.querySelectorAll('.ch-acards-x, .ch-notif-more-x')].map(p => p.textContent);
+const notes = doc => [...doc.querySelectorAll('.ch-acards-x')].map(p => p.textContent);
 
 test('issue 2059: the deck lists all 20 waiting items from one source, newest first, with no "older" line', () => {
   const doc = stack(20);
