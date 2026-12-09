@@ -35,7 +35,7 @@ const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 // (Since the AI chats pill bar went on for everyone, wizard-ux issue 2235, the phone's AI chats tabs are in that bar, so the
 // menu row keeps Catch me up, search and filter, and this switch moves no AI chats menu; Human chats still follows it.)
 test('on: the AI chats menu is the very same markup as with the switch off: Catch me up, search, filter (the tabs are in the pill bar)', () => {
-  for (const also of ['wizard/ai-chats', 'wizard/phone-chat-bar']) {
+  for (const also of ['wizard/ai-chats']) {
     const on = part({ tweaks: 'wizard/phone-bottom-tabs ' + also }), off = part({ tweaks: also });
     assert.equal(on.p.topTabs.bottomOn(), true, also);
     for (const o of [{ n: 4, catchup: true }, { n: 4, searching: true, filtered: true, sheet: true }, { n: 0 }]) {

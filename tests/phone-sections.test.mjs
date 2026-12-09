@@ -135,40 +135,11 @@ test('drawing the bar never touches the orb: the tiles go beside it, the orb ele
   assert.equal(h.placed().length, 2, 'two tile groups, one each side');
 });
 
-// wizard-ux issue 2163 (switch wizard/phone-chat-bar, off by default): the bar names the list you are on, AI and Humans,
-// and those two lists (the main Chats window, the Messenger slot's window) are marked to draw no window bar or X.
-// A window opened from a thread keeps its bar; an app the owner pinned in the slot keeps its own name and bar.
-const winEl = id => ({ dataset: { win: id }, attrs: new Set(), hasAttribute(k) { return this.attrs.has(k); }, toggleAttribute(k, on) { if (on) this.attrs.add(k); else this.attrs.delete(k); } });
-const tiles = h => h.placed().map(n => n.innerHTML).join('');
-const names = html => [...html.matchAll(/data-sec="(\w+)" aria-label="([^",]+)/g)].map(m => [m[1], m[2]]);
-const shown = html => [...html.matchAll(/<span class="sec-nm(?: sec-two)?">(?:<span class="sec-short">([^<]+)<\/span><span class="sec-long">[^<]+<\/span>|([^<]+))<\/span>/g)].map(m => m[1] || m[2]);
-test('phone-chat-bar on: the bar reads Home · AI · Humans · Apps, screen readers hear AI chats and Human chats, and only Chats and Messenger lose their window bar', () => {
-  const { W, desks } = strip(); W.l = { id: 'l', app: 'frame', appId: 'notes', from: { desk: 'dc', sid: 's1' } }; desks.push({ id: 'dl', wins: ['l'], focus: 'l' });
-  const wins = ['c', 'n', 'm', 'g', 'l'].map(winEl);
-  const h = harness({ tweaks: 'wizard/phone-chat-bar', W, desks, idx: 2, wins });
-  const html = tiles(h);
-  assert.deepEqual(shown(html), ['Home', 'AI', 'Humans', 'Apps']);
-  assert.deepEqual(names(html).map(([, n]) => n), ['Home', 'AI Chats', 'Human Chats', 'Apps']);
-  assert.match(html, /<span class="sec-long">AI Chats<\/span>/); assert.match(html, /<span class="sec-long">Human Chats<\/span>/);
-  assert.deepEqual(wins.filter(w => w.hasAttribute('data-sec-win')).map(w => w.dataset.win), ['c', 'g'], 'Chats and Messenger only; Notes and the link from a thread keep their bar');
-});
-test('phone-chat-bar off: Home, AI chats, Messages, Apps, no window touched; an app pinned in the slot keeps its name and bar with phone-chat-bar on', () => {
-  const { W, desks } = strip(), wins = ['c', 'n', 'm', 'g'].map(winEl);
-  const off = harness({ W, desks, idx: 2, wins });
-  assert.deepEqual(shown(tiles(off)), ['Home', 'AI Chats', 'Messages', 'Apps']);
-  assert.ok(!tiles(off).includes('sec-two'));
-  assert.equal(wins.filter(w => w.hasAttribute('data-sec-win')).length, 0);
-  const s2 = strip(); s2.W.k.appId = 'calendar'; s2.desks.push({ id: 'dk', wins: ['k'], focus: 'k' });
-  const wins2 = ['c', 'n', 'm', 'g', 'k'].map(winEl);
-  const pinned = harness({ tweaks: 'wizard/phone-chat-bar', W: s2.W, desks: s2.desks, idx: 2, pin: 'calendar', wins: wins2 });
-  assert.deepEqual(shown(tiles(pinned)), ['Home', 'AI', 'Calendar', 'Apps']);
-  assert.deepEqual(wins2.filter(w => w.hasAttribute('data-sec-win')).map(w => w.dataset.win), ['c']);
-});
-
 // wizard-ux issue 2232 (on for everyone; the switch wizard/slot-menus is gone): one menu on the bar. The tile whose menu
 // is open is the lit one; the Messenger slot tapped while in front opens the shared app menu for that slot; a pick there
 // pins the app (the one it replaced goes to Recent).
 const lit = html => [...html.matchAll(/<button class="sec-tile( on)?( sec-menu)?" type="button" data-sec="(\w+)"/g)].filter(m => m[1]).map(m => m[3] + (m[2] ? '+menu' : ''));
+const tiles = h => h.placed().map(n => n.innerHTML).join('');
 test('one menu on the bar: the tile whose menu is open is lit (not the section in front) until it closes', () => {
   const { W, desks } = strip(), h = harness({ W, desks, idx: 2 });
   assert.deepEqual(lit(tiles(h)), ['chats']);

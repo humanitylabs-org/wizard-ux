@@ -16,7 +16,7 @@ const manifest = id => JSON.parse(read(`web/tweaks/${id}/manifest.json`));
 
 test('every wizard/* switch names who filed it (filed_by), from the team list or "Wizard team"', () => {
   // The threshold only guards against a broken directory scan (not a fixed switch count): wizard-ux's
-  // switch-remove sweep is actively retiring switches (wizard-ux#2675 among them), so this stays a loose
+  // switch-remove sweep is actively retiring switches (wizard-ux#2674, #2675 among them), so this stays a loose
   // floor, not a target.
   assert.ok(wizardIds.length > 10);
   for (const id of wizardIds) {
