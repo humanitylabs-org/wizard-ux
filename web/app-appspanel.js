@@ -144,7 +144,7 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
    * Pin or Unpin. */
   // The App Store's own listing (the Store app's store-data route, as the Messenger slot's Get Messenger offer reads
   // it, apSlotOffer), apps with a screen that are not installed; one read per minute at most, again after an install.
-  var apStore = { list: null, at: 0, busy: false, err: false }, apGets = {}, apS = null;
+  var apStore = { list: null, at: 0, busy: false }, apGets = {}, apS = null;
   const AP_SID = /^[a-z0-9][a-z0-9-]{0,63}$/, apNap = ms => new Promise(ok => setTimeout(ok, ms));
   const apBase = () => new URL('./', document.baseURI || location.href);
   async function apStoreRead() {
@@ -170,7 +170,7 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
     // Throttled on the last try, not on having a list: an unreachable store is tried again after a minute, not on every paint.
     if (apStore.busy || (!force && apStore.at && Date.now() - apStore.at < 60000) || typeof fetch !== 'function') return;
     apStore.busy = true;
-    apStoreRead().then(l => { apStore = { list: l, at: Date.now(), busy: false, err: false }; }, () => { apStore = { ...apStore, busy: false, err: true, at: Date.now() }; }).then(apPaint);
+    apStoreRead().then(l => { apStore = { list: l, at: Date.now(), busy: false }; }, () => { apStore = { ...apStore, busy: false, at: Date.now() }; }).then(apPaint);
   }
   // A listing against what is installed here: 'installed', 'other' (the same id installed from another repository: a
   // source conflict, left to the App Store where the owner picks, as store-status.js sameInstalled decides) or ''.
