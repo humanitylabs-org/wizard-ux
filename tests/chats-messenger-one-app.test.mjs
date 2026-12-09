@@ -1,9 +1,8 @@
-// The Chats + Messenger view shows one app in the centre (wizard-ux issue 2551): the real desktop window part
-// (web/desktop/desktop-windows.js) run in a vm. In the view a new window never tiles beside another: it takes the current
+// Docked columns show one app in the centre (wizard-ux issue 2551): the real desktop window part
+// (web/desktop/desktop-windows.js) run in a vm. With a column pinned a new window never tiles beside another: it takes the current
 // desk when that shows nothing (pinned windows step aside into the columns), else the first desk that shows nothing,
 // else a new desk at the end, and goes there. A desk given (opts.ws), a fresh open and every other view tile as before.
-// Browser proof (Music open, Home, a link in a chat: the linked app alone on its own desk; Music again: its desk, no new
-// one): tests/qa-chats-messenger-view.cjs.
+// The columns themselves are gone now (wizard-ux#2680); this is a pure unit test of desktop-windows.js's cmView param.
 // Run: node --test tests/chats-messenger-one-app.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';

@@ -86,7 +86,7 @@ window.WizCore.desktopParts.windows = function ({ agentApp, agentWin, appOf, C, 
   function closeWin(id, internal = false) {
     if (!internal && !canLeave(id)) return;
     if (desktopVars.hud?.id === id) { hudClose(); return; }
-    if (twinHas(id)) { twinHide(id); return; }   // a twin panel's ✕ hides it; its window stays alive (wizard/chats-messenger-view)
+    if (twinHas(id)) { twinHide(id); return; }   // a twin panel's ✕ hides it; its window stays alive (the docked columns, now permanently off)
     if (globalThis.WosSkinHost?.panelMode && panelHas(id)) { panelClose({ id }); return; }
     if (globalThis.WosSkinHost?.panelMode && panelDeskApp(desktopVars.W[id])) { panelDeskClose(id); save(); render(); return; } // an app's desk out of sight
     const t = wsOf(id); if (t < 0) return;

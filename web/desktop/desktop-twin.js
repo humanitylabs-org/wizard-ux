@@ -1,22 +1,19 @@
-/* Wizard UX desktop shell › the Chats + Messenger view (switch wizard/chats-messenger-view, off by default; wizard-ux
- * issue 2119, Miguel 29 Nov 2026: "revert back AI apps view and desktops exactly how it was and now introduce a third
- * ... Chats and messenger view"). It replaced the floating twin panels of issue 2087 (switch wizard/twin-panels).
+/* Wizard UX desktop shell › docked chat columns (web/desktop/desktop-twin.js). The Chats + Messenger view that used
+ * to reach them (switch wizard/chats-messenger-view, wizard-ux issue 2119, Miguel 29 Nov 2026: "revert back AI apps
+ * view and desktops exactly how it was and now introduce a third ... Chats and messenger view") was dropped: James
+ * said no (9 Dec 2026). Its switch and code were removed (issue 2680), and the only other way in, the pinned-chats
+ * dial (switch wizard/desktop-dials, issue 2147), was dropped and removed too (issue 2676). desktop.js's twinOn()
+ * is now a hardcoded false, so every function below that checks it (twinOpen, twinMount, twinFull, twinFocus,
+ * twinOpenApp, twinThread, twinNew, twinBack, twinHide, twinBar) is permanently unreachable dead weight kept only
+ * because this module still exports one genuinely live piece: twinSlot(), the phone's Messenger slot app lookup,
+ * which the always-on ⌥M shortcut (desktop-pickany.js) calls directly regardless of any switch.
  *
- * A third desktop view, picked next to AI apps and Desks (Settings › Shell view; core/experience.js marks it as
- * html[data-desk-view="chats-messenger"]). It is Desks with two columns built into the layout: Chats fixed on the LEFT
- * and the phone's Messenger slot app (the app the owner pinned there, else Messenger, else the first chat app:
- * app-sections.js secSlotId) fixed on the RIGHT, both always open, each at phone width (412 px) to start. Each column is
- * one real window living outside the desks, like the heads-up chat (never tiled, never synced): the Chats window at
- * that width is the narrow Chats (the list, a chat opened in the same column, Back to the list) and the app frame shows
- * the app's own narrow layout. The desk (Home, one app or the desk's tiling) sits in the room between them and is never
- * covered; an app opened from anywhere (a link in a reply included) opens there. Opening a chat (any row, a link, New
- * chat) lands in the left column and opening the slot app in the right one. Each column widens by dragging its inner
- * edge (kept per device); its title bar's ⤢ makes it full width, and ⤢ again or Esc puts it back. No edge tabs, no
- * Hide: there is nothing to find or toggle.
+ * (Historical, while it ran: a third desktop view, picked next to AI apps and Desks. It was Desks with two columns
+ * built into the layout: Chats fixed on the LEFT and the phone's Messenger slot app fixed on the RIGHT, both always
+ * open, each at phone width (412 px) to start, widened by dragging its inner edge, each window living outside the
+ * desks like the heads-up chat. It replaced the floating twin panels of issue 2087, switch wizard/twin-panels.)
  *
- * Outside that view (AI apps, Desks) or with the switch off: nothing is shown or routed here, and leaving the view
- * closes both windows (drafts kept). desktop.js calls this once with the names it reads; desktop.js declares the
- * late-bound ones further down. */
+ * desktop.js calls this once with the names it reads; desktop.js declares the late-bound ones further down. */
 'use strict';
 window.WizCore = window.WizCore || {};
 window.WizCore.desktopParts = window.WizCore.desktopParts || {};

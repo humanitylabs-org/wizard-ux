@@ -28,7 +28,7 @@ window.WizCore.desktopParts.keys = function ({ $, $$, C, CHATS, closedWins, clos
     window.WosSettings?.cancelWait?.();
     return escapeBack.run({ event,
       recording: () => { if (VOICE.state === 'idle') return false; desktopVars.vMode === 'dictate' ? dictate('cancel') : talk('cancel'); return true; },
-      // A twin panel with the keyboard in it walks back first (wizard/chats-messenger-view): a layout's own Esc is for what is behind it.
+      // A twin panel with the keyboard in it walks back first (the docked columns, now permanently off): a layout's own Esc is for what is behind it.
       surface: () => !!twinBack() || window.WosSkinHost?.escapeSurface?.(), fallback: () => escStep(),
     });
   }

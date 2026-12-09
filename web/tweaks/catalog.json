@@ -24,7 +24,6 @@
     "wizard/standalone-app-bottom-navigation",
     "wizard/header-actions",
     "wizard/tg-sizing",
-    "wizard/chats-messenger-view",
     "wizard/matched-chats",
     "wizard/ai-chats",
     "wizard/attention-triage",

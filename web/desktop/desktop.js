@@ -113,20 +113,18 @@
   let hud = store.get('hud', null);
   if (!hud || typeof hud !== 'object' || typeof hud.id !== 'string' || W[hud.id]?.app !== 'chats' || ws.some(d => Array.isArray(d?.wins) && d.wins.includes(hud.id))) hud = null;
   else hud = { ...HUD_DEF, ...hud, open: true };
-  /* The Chats + Messenger view (switch wizard/chats-messenger-view, wizard-ux issue 2119; it replaced the twin panels of
-   * issue 2087): Desks with Chats docked as a column on the left and the Messenger slot app on the right, the desk in
-   * between. Only in that view (html[data-desk-view], core/experience.js), never over AI apps or Desks. Like the HUD,
-   * the two windows live outside the desks (never tiled, never synced); desktop/desktop-twin.js shows them. */
-  const TWIN = 'wizard/chats-messenger-view';
-  const twinOn = () => { try { const r = document.documentElement; return r.dataset.deskView === 'chats-messenger' && (r.dataset.tweaks || '').split(' ').includes(TWIN); } catch (_) { return false; } };
-  const twin = (() => {
-    const s = store.get('twin', null) || {}, free = (id, app) => typeof id === 'string' && id !== hud?.id && W[id]?.app === app && !ws.some(d => Array.isArray(d?.wins) && d.wins.includes(id));
-    return { left: free(s.left, 'chats') ? s.left : null, right: free(s.right, 'frame') ? s.right : null, open: { left: !!s.open?.left, right: !!s.open?.right }, full: s.full === 'left' || s.full === 'right' ? s.full : '' };
-  })();
-  // The Chats + Messenger view alone pins both sides.
+  /* Docked columns (web/desktop/desktop-twin.js): Chats fixed on the left and the phone's Messenger slot app on the
+   * right, the desk between them, outside the desks like the HUD (never tiled, never synced). They used to be
+   * reachable through a third desktop view, Chats + Messenger (wizard-ux issue 2119, switch
+   * wizard/chats-messenger-view); James said no to that view (9 Dec 2026) and its switch and code were removed
+   * (issue 2680), so twinOn() can never be true anymore and nothing shows or routes here. desktop-twin.js's
+   * twinSlot() stays live though: the always-on ⌥M shortcut (desktop-pickany.js) uses it to open the phone's
+   * Messenger slot app outside any column. */
+  const twinOn = () => false;
+  const twin = { left: null, right: null, open: { left: false, right: false }, full: '' };
   const twinSides = () => ['left', 'right'];
-  const twinHas = id => !!id && (twin.left === id || twin.right === id);
-  const twinShown = id => twinOn() && !!id && (twin.left === id && twin.open.left || twin.right === id && twin.open.right);
+  const twinHas = () => false;
+  const twinShown = () => false;
   const oldActive = ws[cur];
   ws = C.migrateChatsFocus(W, ws); cur = Math.max(0, ws.indexOf(oldActive));
   const placed = new Set(), deskIds = new Set();
@@ -153,7 +151,7 @@
   // The AI apps main column's open channel feed is saved too (wizard-ux issue 1339: a reload, an update's included,
   // brought the column back empty). feedBase is a var: this first runs before its line below (undefined = not yet read).
   const feedSaved = store.get('feed', null);
-  const save = () => { store.set('wins', W); store.set('ws', ws); store.set('cur', cur); store.set('hud', hud); store.set('twin', twin); if (feedBase !== undefined) store.set('feed', feedBase?.chan ? { id: feedBase.id, chan: feedBase.chan, focus: feedBase.focus || null } : null); window.WosWorkspaceSync?.current?.changed(); desktop?.changed(); };
+  const save = () => { store.set('wins', W); store.set('ws', ws); store.set('cur', cur); store.set('hud', hud); if (feedBase !== undefined) store.set('feed', feedBase?.chan ? { id: feedBase.id, chan: feedBase.chan, focus: feedBase.focus || null } : null); window.WosWorkspaceSync?.current?.changed(); desktop?.changed(); };
   const wsOf = id => ws.findIndex(d => d.wins.includes(id));
   /* No desks (a layout holds the panel, e.g. the Orb desktop): whatever opens shows in ONE panel on the right over
    * Home instead of on a desk. A chat panel's window lives outside the desks (never tiled, never synced); an app is a
@@ -195,7 +193,7 @@
   let homeOpen = store.get('homeOpen', false) === true;
   // The keyboard in the heads-up chat makes it the window in front for keys, voice and chat actions.
   function hudHasFocus() { return !!hud?.open && !!W[hud.id] && !!document.getElementById('hudLayer')?.contains(document.activeElement); }
-  // The keyboard in a twin panel (wizard/chats-messenger-view) makes its window the one in front; focusedDesk ignores them.
+  // The keyboard in a docked column (desktop-twin.js, now permanently off: see the comment above) makes its window the one in front; focusedDesk ignores them.
   const twinFocusW = () => { const ae = document.activeElement, el = ae?.closest?.('#twinLayer > .win'); return el && twinShown(el.dataset.win) ? W[el.dataset.win] || null : null; };
   const focusedDesk = () => hudHasFocus() ? W[hud.id] : (globalThis.WosSkinHost?.panelMode && panelWin()) || (homeOpen ? null : W[ws[cur].focus] || null);
   const focused = () => twinFocusW() || focusedDesk();
@@ -256,10 +254,9 @@
   /* Window titles, private agent names and opening a new window; desktop/desktop-windows.js. */
   const { canLeave, closedWins, closeWin, newWin, rememberClosed, removeWin, reopenClosed, viewContext, winTitle, bindLate: windowsLate } = window.WizCore.desktopParts.windows({ agentApp, agentWin, appOf, C, CHATS, desktopVars, freshDesk, LIVE, OUTBOX, panelDeskApp, panelHas, render, save, store, threadShown, toast, twinHas, uid, wsOf, cmView: twinOn });
   sideviewLate({ closeWin, newWin, viewContext, winTitle });
-  /* The Chats + Messenger view (wizard/chats-messenger-view, wizard-ux issue 2119): Chats left, Messenger right; desktop/desktop-twin.js. */
+  /* The docked columns module (desktop/desktop-twin.js): permanently off now (twinOn() above), but still exports twinSlot(), used by the always-on ⌥M shortcut. */
   const { twinBack, twinBar, twinFocus, twinFull, twinHide, twinMount, twinNew, twinOpen, twinOpenApp, twinSlot, twinThread, bindLate: twinLate } = window.WizCore.desktopParts.twin({ $$, APP, appOf, APPS, CHATS, desktopVars, esc, ico, mountWin, render, save, stage, toast, twin, twinOn, twinSides, uid, winTitle });
-  // In the Chats + Messenger view, the main Chats window and the Messenger slot app step aside into their own
-  // columns instead of opening in the centre.
+  // Columns step aside into their own area instead of opening in the centre; dead while twinOn() is always false, kept for desktop-twin.js's call shape.
   function twinAside(id) {
     const w = W[id]; if (!w || twinHas(id) || !twinOn()) return false;
     if (twinSides().includes('left') && mainChats(w)) return true;
