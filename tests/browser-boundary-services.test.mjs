@@ -73,7 +73,7 @@ test('a sandboxed app sets its own badge, keyed by the installed app id of its f
 test('a sandboxed app puts tools in its own window bar, and a tap goes back over the boundary channel only', () => {
   const f = fixture();
   assert.equal(f.call('titlebar.set', { tools }), true);
-  const b = box(f); assert.equal(b.children.length, 2); assert.equal(f.bar.classList.contains('has-tools'), true);
+  const b = box(f); assert.equal(b.children.length, 3, 'both tools sit under one shared More button in the frame'); assert.equal(f.bar.classList.contains('has-tools'), true);
   for (const fn of b.listeners.click) fn({ stopPropagation() {}, target: { closest: s => (s === 'button[data-tool]' ? { dataset: { tool: 'older' }, disabled: false } : null) } });
   for (const fn of b.listeners.change) fn({ target: { closest: s => (s === 'select[data-tool]' ? { dataset: { tool: 'date' }, value: 'b' } : null) } });
   assert.deepEqual(f.taps.map(t => [t.f === f.frame, t.tid, t.value]), [[true, 'older', undefined], [true, 'date', 'b']]);
@@ -1086,16 +1086,14 @@ test('media.view: stand-in bytes never use up the pictures\' own blob quota (Cod
   } finally { URL.createObjectURL = create; }
 });
 
-// One app frame (wizard-ux issue 2544, switch wizard/app-frame): a sandboxed app hands its tabs to Wizard over the
+// One app frame (wizard-ux issue 2544, on for everyone): a sandboxed app hands its tabs to Wizard over the
 // boundary channel, and a tap on one goes back over that channel only, as the reserved tool `--tab` with the tab's id.
-test('switch on: a sandboxed app\'s tabs go to Wizard\'s tab bar and a tap goes back over the boundary as --tab', () => {
-  const f = fixture({ root: { dataset: { shell: 'phone', tweaks: 'wizard/app-frame' } } });
+test('a sandboxed app\'s tabs go to Wizard\'s tab bar and a tap goes back over the boundary as --tab', () => {
+  const f = fixture({ root: { dataset: { shell: 'phone', tweaks: '' } } });
   assert.equal(f.call('tabs.set', { tabs: [{ id: 'all', label: 'All', on: true }, { id: 'unread', label: 'Unread', count: 2 }] }), true);
   const dock = f.win.children.find(c => c.className === 'ch-pdock wapp-tabs'), pills = dock.firstChild.children;
   assert.deepEqual(pills.map(p => p.dataset.tab), ['all', 'unread']);
   for (const fn of dock.firstChild.listeners.click) fn({ stopPropagation() {}, target: { closest: () => pills[1] } });
   assert.deepEqual(f.taps.map(t => [t.f === f.frame, t.tid, t.value]), [[true, '--tab', 'unread']]);
   assert.equal(f.legacy.length, 0, 'nothing is posted to an opaque window with the shell origin');
-  const off = fixture({ root: { dataset: { shell: 'phone', tweaks: '' } } }); // switch off: the app keeps its own tabs
-  assert.equal(off.call('tabs.set', { tabs: [{ id: 'all', label: 'All' }] }), false);
 });
