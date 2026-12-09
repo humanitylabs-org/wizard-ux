@@ -180,7 +180,7 @@ async function inShell(b, r) {
   r.inShell = await p.evaluate(() => ({ nav: document.querySelectorAll('.wapp-nav').length, tabsShown: [...document.querySelectorAll('iframe')].map(f => { try { return f.contentWindow.tabsShown; } catch (_) { return 'x'; } }).filter(v => v !== undefined) }));
   if (out) await p.screenshot({ path: path.join(out, 'in-shell.png') });
   assert.equal(r.inShell.nav, 0, 'in the main shell: no standalone bar');
-  assert.ok(!r.inShell.tabsShown.includes(true), 'in the main shell: tabs are not taken (app-frame off)');
+  assert.ok(!r.inShell.tabsShown.includes(true), 'in the main shell: tabs are not taken (not a standalone icon)');
   assert.deepEqual(errors, []); await ctx.close();
 }
 (async () => {
