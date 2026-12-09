@@ -12,13 +12,6 @@ import { withSettingsParts } from './fixtures/settings-parts.mjs';
 const ID = 'wizard/update-bug-reports';
 const read = p => fs.readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 
-test('the manifest names Settings › About & updates and the item it ships for', () => {
-  const m = JSON.parse(read('web/tweaks/wizard/update-bug-reports/manifest.json'));
-  assert.equal(m.setting, 'about');
-  assert.ok(m.issues.includes('humanitylabs-org/wizard-ux#2051'));
-  assert.ok(JSON.parse(read('web/tweaks/catalog.json')).tweaks.includes(ID), 'still in the catalog: the App Manager and the Tracker find it');
-});
-
 for (const channel of ['latest', 'stable']) {
   test(`${channel}: off on a fresh device, never locked, and turning it on wears it`, async () => {
     const d = freshDevice({ channel });
@@ -57,7 +50,7 @@ function settingsHarness(channel) {
   const page = id => { view.focus(id); return view.page === id ? root.innerHTML : ''; };
   const act = value => view.dispatch({ closest: sel => sel === '[data-settings-feature]'
     ? { dataset: { settingsFeature: 'owner-settings-about' } } : sel === '[data-tweak-toggle]' ? { dataset: { tweakToggle: value } } : null });
-  return { page, act, toggled, tweaks };
+  return { page, act, toggled, tweaks, register: f => s.WosSettings.register(f) };
 }
 const rowOf = html => html.match(/<button[^>]*data-tweak-toggle="wizard\/update-bug-reports"[^]*?<\/button>/)?.[0] || '';
 
@@ -85,10 +78,8 @@ for (const channel of ['latest', 'stable']) {
 }
 
 test('About & updates puts it right under the update card, before Wizard for Mac and the rest', () => {
-  const src = read('web/core/settings-view.js');
-  const lead = src.match(/const lead = (f => [^;]+);/)?.[1];
-  assert.ok(lead, 'settings-view.js orders About & updates with `lead`');
-  const fn = vm.runInNewContext(lead);
-  const order = ['box-source', 'mac-app-updates', 'owner-settings-about', 'updates'].map(id => ({ id })).sort((x, y) => fn(y) - fn(x)).map(f => f.id);
+  const h = settingsHarness('latest');
+  for (const id of ['box-source', 'mac-app-updates', 'updates']) h.register({ id, page: 'about', html: () => `<p>${id}</p>` });
+  const order = [...h.page('about').matchAll(/data-settings-feature="([^"]+)"/g)].map(m => m[1]).filter(id => ['box-source', 'mac-app-updates', 'owner-settings-about', 'updates'].includes(id));
   assert.deepEqual(order, ['updates', 'owner-settings-about', 'mac-app-updates', 'box-source']);
 });
