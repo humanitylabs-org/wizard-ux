@@ -20,11 +20,11 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
     const wk = PW?.workHtml?.(c, { u: { at }, notes: [], steps: 0, work: [], media: [] }, true, s?.helperStatus);
     return wk != null && wk !== '' ? wk : `<details class="steps live"><summary><i class="dots"><b></b><b></b><b></b></i> ${c.stopping ? 'Stopping…' : 'Working'}</summary></details>`;
   }
-  // Apps the agent built in this chat show beside it as previews (Jan, 26 Nov 2026; switch wizard/agent-build-previews,
-  // off: with it off none of this runs). The agent's reply carries a build link (`wam build-link`); Wizard asks the App Manager to run that exact build as
-  // a preview tied to this chat, opens it beside the chat, and shows one row per app at the end of the chat: Open ·
-  // Save to my apps while it is a preview, Open once saved. A preview stays with its chat until the owner saves it; a
-  // newer link for the same app updates it in place. Only chats with such a link get the rows.
+  // Apps the agent built in this chat show beside it as previews (Jan, 26 Nov 2026; on for everyone). The agent's
+  // reply carries a build link (`wam build-link`); Wizard asks the App Manager to run that exact build as a preview
+  // tied to this chat, opens it beside the chat, and shows one row per app at the end of the chat: Open · Save to my
+  // apps while it is a preview, Open once saved. A preview stays with its chat until the owner saves it; a newer link
+  // for the same app updates it in place. Only chats with such a link get the rows.
   const BUILD_LINK = /(?:https:\/\/[A-Za-z0-9.-]+(?::\d{1,5})?)?\/wizard-os-home\/\?view=install&build=([a-z0-9-]{1,64})&sha256=([a-f0-9]{64})/g;
   const PV = new Map();   // `${thread}\n${id}` -> { thread, id, sha, state: 'preparing'|'ready'|'saved'|'failed', error, saving }
   const pvKey = (thread, id) => thread + '\n' + id;
@@ -49,9 +49,7 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
     if (st.state === 'saved') return `<div class="ch-pvrow" data-pv-row="${k}"><span><b>${name}</b> · in your apps</span><button type="button" data-pv-open="${k}">Open</button></div>`;
     return `<div class="ch-pvrow" data-pv-row="${k}"><span><b>${name}</b> · preview${err}</span><button type="button" data-pv-open="${k}">Open</button><button type="button" class="pv-save" data-pv-save="${k}"${st.saving ? ' disabled' : ''}>${st.saving ? 'Saving…' : 'Save to my apps'}</button></div>`;
   }
-  const pvOn = () => typeof window !== 'undefined' && !!window.WizCore?.previewsOn?.();
   function pvBar(thread) {
-    if (!pvOn()) return '';
     const rows = [...PV.values()].filter(st => st.thread === thread);
     return rows.length ? `<div class="ch-preview" role="status" aria-label="Apps built in this chat" data-pv-bar="${esc(thread)}">${rows.map(pvRow).join('')}</div>` : '';
   }
@@ -101,7 +99,7 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
   // Thread ids are unique per agent only, so a host-profile, container or restricted agent's chat never takes over
   // the main agent's preview of a same-id thread (or the other way round). The App Manager stores this as `session`.
   function previewFor(w, turns, agent) {
-    if (!pvOn() || !w?.thread || !Array.isArray(turns)) return;
+    if (!w?.thread || !Array.isArray(turns)) return;
     const thread = pvThread(w.thread, agent);
     const builds = chatBuilds(turns), newest = builds.reduce((x, y) => (!x || y.at > x.at ? y : x), null);
     for (const b of builds) {
