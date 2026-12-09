@@ -44,9 +44,9 @@ test('the tiles: Home and Chats left of the orb, the Messenger slot and Apps rig
   // nothing in the slots yet: the phone's empty Messenger and Apps
   const e = PB.html(PB.tiles({ CHATS_APP }), {});
   assert.match(e.right, /data-pbf="slot"/); assert.match(e.right, /data-pbf="apps"/); assert.match(e.right, /aria-label="Apps"/);
-  // a pinned app keeps no Messenger badge; AI / Humans (wizard/phone-chat-bar) names the two lists
-  const p = PB.html(PB.tiles({ CHATS_APP, slotApp: app('notes', 'Notes'), isPinned: true, badge: () => '7', named: true }), {});
-  assert.doesNotMatch(p.right, /waiting/); assert.match(p.left, /sec-short">AI<.*sec-long">AI Chats</);
+  // a pinned app carries no Messenger badge
+  const p = PB.html(PB.tiles({ CHATS_APP, slotApp: app('notes', 'Notes'), isPinned: true, badge: () => '7' }), {});
+  assert.doesNotMatch(p.right, /waiting/);
 });
 
 // The layout part, as desktop.js calls it: when the desktop draws the phone bar and what its tiles do.

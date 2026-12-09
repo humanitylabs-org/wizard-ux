@@ -32,18 +32,17 @@ function part({ tweaks = 'wizard/phone-bottom-tabs', shell = 'phone' } = {}) {
 const tabs = html => [...html.matchAll(/data-chtab="(\w+)"/g)].map(m => m[1]);
 const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 
-// (Since the AI chats pill bar went on for everyone, wizard-ux issue 2235, the phone's AI chats tabs are in that bar, so the
-// menu row keeps Catch me up, search and filter, and this switch moves no AI chats menu; Human chats still follows it.)
+// (Nothing besides phone-bottom-tabs is relevant any more: wizard/ai-chats, the last switch that could put tabs in
+// this menu, was dropped as not needed, cleanup wizard-ux#2677, following wizard/twin-chats and wizard/phone-chat-bar,
+// both already dropped the same way. The pill bar, on for everyone since wizard-ux issue 2235, still holds the tabs.)
 test('on: the AI chats menu is the very same markup as with the switch off: Catch me up, search, filter (the tabs are in the pill bar)', () => {
-  for (const also of ['wizard/phone-chat-bar']) {
-    const on = part({ tweaks: 'wizard/phone-bottom-tabs ' + also }), off = part({ tweaks: also });
-    assert.equal(on.p.topTabs.bottomOn(), true, also);
-    for (const o of [{ n: 4, catchup: true }, { n: 4, searching: true, filtered: true, sheet: true }, { n: 0 }]) {
-      const html = on.p.topTabs.aiRow(on.W.main, o);
-      assert.equal(html, off.p.topTabs.aiRow(off.W.main, o), also + ' ' + JSON.stringify(o));
-      assert.deepEqual(tabs(html), [], 'the tabs are in the pill bar');
-      assert.doesNotMatch(html, /ch-btab/, 'no restyled menu');
-    }
+  const on = part(), off = part({ tweaks: '' });
+  assert.equal(on.p.topTabs.bottomOn(), true);
+  for (const o of [{ n: 4, catchup: true }, { n: 4, searching: true, filtered: true, sheet: true }, { n: 0 }]) {
+    const html = on.p.topTabs.aiRow(on.W.main, o);
+    assert.equal(html, off.p.topTabs.aiRow(off.W.main, o), JSON.stringify(o));
+    assert.deepEqual(tabs(html), [], 'the tabs are in the pill bar');
+    assert.doesNotMatch(html, /ch-btab/, 'no restyled menu');
   }
 });
 
@@ -56,23 +55,22 @@ test('no second, restyled tab row exists any more', () => {
 });
 
 test('main versus routed agents: host-profile, container and restricted lists have no menu to move', () => {
-  const f = part({ tweaks: 'wizard/phone-bottom-tabs wizard/phone-chat-bar' });
+  const f = part();
   for (const id of ['host-ops', 'box', 'locked']) {
     assert.equal(f.p.topTabs.aiRow(f.W[id], { n: 1 }), '', id + ': no AI chats row');
     assert.equal(f.p.titleBarTab(f.W[id]), '', id + ': no title bar either, so the list paints nothing at its foot');
   }
   // The main list has both, with the switch on and off alike: the same menu, only placed at the foot when on.
   assert.equal(f.p.titleBarTab(f.W.main), 'inbox');
-  const off = part({ tweaks: 'wizard/phone-chat-bar' });
+  const off = part({ tweaks: '' });
   assert.equal(f.p.topTabs.aiRow(f.W.main, { n: 1 }), off.p.topTabs.aiRow(off.W.main, { n: 1 }));
 });
 
 test('off, or the desktop shell: nothing changes', () => {
-  for (const o of [{ tweaks: '' }, { tweaks: 'wizard/phone-chat-bar wizard/top-tabs' }, { shell: 'desktop' }, { tweaks: 'wizard/phone-bottom-tabs wizard/phone-chat-bar', shell: 'desktop' }])
+  for (const o of [{ tweaks: '' }, { tweaks: 'wizard/top-tabs' }, { shell: 'desktop' }])
     assert.equal(part(o).p.topTabs.bottomOn(), false, JSON.stringify(o));
-  // On the Classic desktop nothing triggers the one-row header any more (both switches that could, wizard/ai-chats
-  // and wizard/twin-chats, were dropped as not needed; the phone bar is phone-only): topTabs.ai() stays false there.
-  assert.equal(part({ tweaks: 'wizard/phone-chat-bar', shell: 'desktop' }).p.topTabs.ai(), false, 'desktop: no trigger left');
+  const ai = part({ tweaks: '', shell: 'desktop' });
+  assert.deepEqual(tabs(ai.p.topTabs.aiRow(ai.W.main, { n: 4 })), ['inbox', 'sent', 'tags'], 'aiRow keeps its tabs on its own (the Classic desktop, no pill bar there)');
 });
 
 test('issue 2270: the switch no longer gives AI chats a row of tabs: the pill bar (on for everyone, issue 2235) keeps its own tabs', () => {

@@ -12,7 +12,7 @@
 //   4. no ring around the orb (the orb and halo stay); the bar keeps its five items.
 //   Then the switch flipped off live: the menu back at the top, pixel-equal to before, the ring back.
 // QA_SWITCH=off: the menu at the top, nothing at the bottom, the ring drawn.
-// QA_ALSO=a,b: other switches on beside it (e.g. wizard/phone-chat-bar, wizard/top-tabs).
+// QA_ALSO=a,b: other switches on beside it (e.g. wizard/top-tabs).
 // Usage: QA_PLAYWRIGHT=<module> QA_MESSENGER=<wizard-messenger checkout> [QA_SWITCH=on|off] [QA_ALSO=a,b] [QA_W=390]
 //        [QA_WEB=<web dir>] [QA_OUT=dir] node tests/qa-phone-bottom-tabs.cjs
 const assert = require('node:assert/strict');

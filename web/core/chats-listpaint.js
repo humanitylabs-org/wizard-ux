@@ -52,12 +52,13 @@ window.WizCore.chatsParts.listpaint = function ({ actAllAgents, activityBody, ar
     // Tabs across the top (wizard-ux issue 2081, switch wizard/top-tabs): the row replaces the bottom tabs, and Tags is a tab
     // on the phone again.
     const topOn = typeof topTabs === 'function' && !!topTabs.on?.();
-    // The one-row header (wizard-ux issue 2163, the phone bar, topTabs.phone, its only remaining trigger; the two
-    // switches that used to draw it on their own, wizard/ai-chats and wizard/twin-chats, were both dropped as not
-    // needed, cleanup wizard-ux#2677 and wizard-ux#2675): the main
-    // agent's list header is one row (tabs, Catch me up, search icon, filter), drawn in the title bar's place
-    // (core/chats-sent.js topTabs.aiRow); never in a side pane.
-    // aiOn only for the main agent's own list (topTabs.aiMain): a routed agent's list (host-profile, container, restricted)
+    // The shared one-row header (core/chats-sent.js topTabs.ai/aiRow/aiMain/aiTitle): all three switches that could
+    // once draw it (wizard/ai-chats, wizard/twin-chats, wizard/phone-chat-bar) were dropped as not needed (James said
+    // no; cleanups wizard-ux#2677, wizard-ux#2675 and wizard-ux#2674). topTabs.ai() always reads false now, so
+    // aiAny/aiOn below are always false and this whole branch draws nothing; kept (not stripped from this file)
+    // because the condition reads defensively (topTabs.ai?.()) and removing it here would mean also untangling every
+    // place aiOn/aiRow gate other logic below. aiOn was only for the main agent's own list (topTabs.aiMain): a routed
+    // agent's list (host-profile, container, restricted)
     // keeps today's list, its Archive fold too. aiAny: also the AI apps main column, which shows Archived.
     const aiAny = typeof topTabs === 'function' && !!topTabs.ai?.(), aiOn = !side && aiAny && !!topTabs.aiMain?.(w);
     const TOP_AT = '<!--wz-toptabs-->';
@@ -352,7 +353,6 @@ window.WizCore.chatsParts.listpaint = function ({ actAllAgents, activityBody, ar
     }
     PW?.paint(w.id, el);
     window.WizCore?.chatsUndo?.painted?.(w.id, el); // an archive's Undo stays docked above this window's tabs (wizard-ux issue 2625)
-    if (typeof topTabs === 'function') topTabs.fit?.(el); // the phone bar switch: the AI chats row fits one line (wizard-ux issue 2163)
     if (typeof topTabs === 'function') topTabs.bottomLift?.(el); // the menu at the bottom: New chat sits over it (wizard-ux issue 2247)
     window.WizCore?.pillBar?.place?.(el); // the AI chats pill bar centred between the left edge and the + (wizard-ux issue 2348)
     if (chanOn && typeof chanHold === 'function') chanHold(w.id); // a channel's feed holds its place (issue 1263)
