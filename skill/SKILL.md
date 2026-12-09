@@ -205,7 +205,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Message menu on long-press**: Hold a message: Copy, Share, Reply.
 - **Notifications like a Mac**: macOS cards top right; iOS banners.
 - **Now playing**: Playing app's icon: bars; tap pauses.
-- **One app frame**: Every app's header.
 - **One-tap Snooze · bottom of Ready**: Snooze parks it at Ready's bottom.
 - **Orb shows Home and AI chats icons**: Orb wears Home or AI chats' icon.
 - **Preview apps your agent builds**: Agent-built apps preview in chat.
@@ -228,6 +227,7 @@ Switches that are ordinary settings or views, not tester switches:
 - **Different shell view - AI apps**: Chats left, chat centre, apps right. Where: desktop: Settings › Appearance › Shell view › AI apps (Desks is the other choice). (desktop only).
 
 No longer switches (owners and old chats may still name them):
+- **One app frame**: on for all.
 - **Desktop keys refresh**: on for all.
 - **Zoom buttons**: on for all.
 - **Subject avatars in Chats**: on for all.

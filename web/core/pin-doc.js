@@ -26,6 +26,7 @@
   const FILES = [
     ['h', 'core/shell-token.js'], ['e', 'core/poll-clock.js'], ['e', 'core/browser-boundary.js'], ['e', 'core/home-screen-capabilities.js'],
     ['e', 'core/home-screen-policy.js'], ['e', 'core/offline-session.js'], ['c', 'core/home-screen-apps.css'],
+    ['c', 'core/app-title-frame.css'],
     ['e', 'core/shell.js'], ['e', 'core/idle-tick.js'], ['x', 'core/scenery.js'], ['e', 'core/skin-frame.js'], ['e', 'core/skins.js'],
     ['s', 'pwa-install.js'], ['c', 'core/base.css'], ['c', 'core/brand.css'], ['x', 'core/brand.js'],
     ['c', 'motion/wizard-motion.css'], ['c', 'core/attach-chip.css'], ['c', 'core/chats.css'],

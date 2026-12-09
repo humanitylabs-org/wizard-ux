@@ -218,7 +218,7 @@ html:root:not([data-shell="desktop"]) .ap-panel[data-ptr]::after {
  * 4. No agent title bar above the list (same day: "get rid of this ... extra title bar at the top. Saying inbox or sent
  *    at the top I think is clear enough"): the Chats window's bar goes while it shows a list with the pill bar; an open
  *    chat keeps it.
- * 5. An app's own tabs in the one app frame (wizard-ux issue 2544, switch wizard/app-frame; core/app-services.js
+ * 5. An app's own tabs in the one app frame (wizard-ux issue 2544, on for everyone; core/app-services.js
  *    paintTabs) are this same bar in the same place in the app's window (.wapp-tabs); its widths are the switch's CSS.
  * On for everyone since its switch wizard/ai-chats-pill-bar went (James, show-and-tell, 2 Dec 2026). The desktop's AI
  * apps half is in layouts/ai-apps/desktop.css.

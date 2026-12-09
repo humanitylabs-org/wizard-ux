@@ -1818,6 +1818,7 @@
     "core/app-services.js",
     "core/app-setup.css",
     "core/app-setup.js",
+    "core/app-title-frame.css",
     "core/app-versions.js",
     "core/app-voice.js",
     "core/appearance-host.css",

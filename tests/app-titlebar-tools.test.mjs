@@ -29,7 +29,7 @@ const tools=[{id:'older',kind:'button',icon:'prev',label:'Older report'},{id:'da
 const box=f=>f.bar.children.find(c=>c.className==='wtools');
 test('an app puts its own controls into its window bar',()=>{
  const f=fixture(); assert.equal(f.service.titlebar.set(tools),true);
- const b=box(f); assert.ok(b); assert.equal(b.children.length,4); assert.equal(f.bar.classList.contains('has-tools'),true);
+ const b=box(f); assert.ok(b); assert.equal(b.children.length,5,'four tools plus the shared More button (none has an icon-only action slot)'); assert.equal(f.bar.classList.contains('has-tools'),true);
  assert.equal(b.children[1].tagName,'SELECT'); assert.equal(b.children[1].children.length,2);
  assert.equal(b.children[2].disabled,true);
  assert.equal(b.children[3].href,'https://wizard.example/morning-report/api/reports/2026-10-21.pdf');
@@ -74,13 +74,15 @@ test('layout-owned slots share validated tools, preserve controls on no-op paint
 test('layout tools clear when a frame closes or the slot switches to no app',()=>{
  const f=fixture(),slot=new El('span'); f.service.titlebar.set(tools); f.titlebar.render(f.frame,slot);
  f.detach(); assert.equal(f.titlebar.render(f.frame,slot),false); assert.equal(slot.children.length,0);
- const g=fixture(); g.service.titlebar.set(tools); g.titlebar.render(g.frame,slot); assert.equal(slot.children.length,4);
+ const g=fixture(); g.service.titlebar.set(tools); g.titlebar.render(g.frame,slot); assert.equal(slot.children.length,5);
  assert.equal(g.titlebar.render(null,slot),false); assert.equal(slot.children.length,0);
 });
 test('search, QR and settings icons are shell-drawn, with an optional attention dot',()=>{
  const f=fixture(); f.service.titlebar.set([{id:'qr',kind:'button',icon:'qr',label:'My QR codes'},{id:'search',kind:'button',icon:'search',label:'Search'},{id:'settings',kind:'button',icon:'settings',label:'Settings',dot:true},{id:'odd',kind:'button',icon:'<svg>',label:'Odd'}]);
  const [qr,search,settings,odd]=box(f).children;
- for(const b of [qr,search,settings]){ assert.equal(b.classList.contains('wtool-ic'),true); assert.match(b._html,/^<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M[0-9a-zA-Z .-]+"\/><\/svg>$/); }
+ for(const b of [qr,search]){ assert.equal(b.classList.contains('wtool-ic'),true); assert.match(b._html,/^<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M[0-9a-zA-Z .-]+"\/><\/svg>$/); }
+ // settings is scaled into the frame's one ink box (issue 2544), so it carries a transform and a different stroke-width.
+ assert.equal(settings.classList.contains('wtool-ic'),true); assert.match(settings._html,/^<svg viewBox="0 0 24 24" aria-hidden="true"><path transform="[^"]+" stroke-width="[\d.]+" d="M[0-9a-zA-Z .-]+"\/><\/svg>$/);
  assert.equal(settings.classList.contains('wtool-dot'),true); assert.equal(search.classList.contains('wtool-dot'),false);
  assert.equal(odd._html,undefined); assert.equal(odd.textContent,'Odd');
  assert.equal(settings.attrs['aria-label'],'Settings');
@@ -105,13 +107,11 @@ test('phone icon tools keep a 44px tap target over the slim skin bars',()=>{
  const desk=page('desktop').querySelector('.wtools > *');
  assert.notEqual(cascade(desk,css)['min-width']?.value,'44px','the desktop bar keeps its compact tools');
 });
-test('an app may draw its own header: {own: true} asks the phone to hide its header over that window (wizard-messenger issue 640)',()=>{
+test('an app may not draw its own header: the shell keeps its one header over the window (wizard-messenger issue 640)',()=>{
  const f=fixture(); assert.equal(f.service.titlebar.set(tools),true); assert.equal(f.frame.own,false);
- assert.equal(f.service.titlebar.set({own:true}),true); assert.equal(f.frame.own,true,'the frame carries data-app-head');
- assert.equal(box(f),undefined,'no buttons are left in the hidden header');
- f.service.titlebar.set(tools); assert.equal(f.frame.own,false,'a list of buttons brings the header back'); assert.equal(box(f).children.length,4);
- f.service.titlebar.set({own:true}); f.service.titlebar.set(null); assert.equal(f.frame.own,false,'null brings it back');
- const g=fixture(); g.service.titlebar.set({own:true}); g.detach(); assert.equal(g.frame.own,false,'closing the window clears it');
+ assert.equal(f.service.titlebar.set({own:true}),false,'the frame refuses an own-header request'); assert.equal(f.frame.own,false);
+ assert.equal(box(f),undefined,'no buttons are left: the own-header request cleared the tools');
+ f.service.titlebar.set(tools); assert.equal(f.frame.own,false); assert.equal(box(f).children.length,5);
  for(const bad of [{own:false},{own:true,tools:[]},{own:'yes'},{}]) assert.throws(()=>fixture().service.titlebar.set(bad),'only exactly {own: true} is taken');
 });
 test('the phone hides its header only over a window that asked; the desktop keeps its title bar',()=>{

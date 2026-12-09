@@ -98,7 +98,7 @@ test('the appearance context carries opaque --wz-panel and --wz-panel-raised der
   assert.ok(asked.includes('color-mix(in srgb, #f3efff 10%, color(srgb 0.0196 0.0118 0.0471))'), 'mixed over the base with its alpha dropped');
 });
 
-// One app frame (wizard-ux issue 2544, switch wizard/app-frame): an app is told Wizard draws its header only in a window
+// One app frame (wizard-ux issue 2544, on for everyone): an app is told Wizard draws its header only in a window
 // that has one; edge to edge (immersive) the shell draws none, so the app keeps its own title and Search.
 test('frame: true reaches an app only with the switch on and only in a window, never edge to edge', () => {
   const run = ({ on, immersive }) => {

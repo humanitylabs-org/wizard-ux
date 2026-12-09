@@ -387,12 +387,11 @@
   // Both desktop renderers use the same validated model and verified-document
   // dispatch. A layout-owned slot is not a clone of Classic's titlebar.
   const toolSlots = new WeakMap();
-  /* One app frame (wizard-ux issue 2544, switch wizard/app-frame, off by default): the header's actions sit in two
+  /* One app frame (wizard-ux issue 2544, on for everyone): the header's actions sit in two
    * fixed places at its right, so switching apps never moves them. Search (the tool with the search icon) always takes
    * the left place, the app's one other action (with an icon) the right place; more than one other action, or one with
    * only a word, share one ⋯ More button there (core/context-menu.js lists them). An app with only Search leaves the right place empty. The places
-   * themselves are drawn by the switch's tweak.css (data-slot). Off: the row stays as the app gave it. */
-  const appFrame = () => { try { return (document.documentElement.dataset.tweaks || '').split(/\s+/).includes('wizard/app-frame'); } catch (_) { return false; } };
+   * themselves are drawn by core/app-title-frame.css (data-slot). */
   const isSearch = x => x.kind === 'button' && (x.icon === 'search' || x.id === 'search');
   /* The frame's icons are one set drawn to one ink box: Agents' header glyphs (core/chats-sent.js TB_FIND_SVG, TB_FILT_SVG,
    * TB_MORE_SVG) fill 4..20 of the 24 grid, about 15 px of ink at 20 px with a 1.5 px line, so every glyph the frame can
@@ -416,16 +415,6 @@
     const action = rest.length === 1 && rest[0].icon && rest[0].kind !== 'select' ? rest[0] : null;
     return { search, action, more: action ? [] : rest };
   }
-  // The switch flips live: every app's actions move into (or out of) the fixed places at once.
-  let framedNow = null;
-  try {
-    new MutationObserver(() => {
-      const on = appFrame(); if (on === framedNow) return; framedNow = on;
-      // An app that asked for its own header loses it while the frame is on and gets it back when it goes off.
-      for (const st of frames.values()) { if (st.ownHead) st.frame.toggleAttribute?.('data-app-head', !on); if (st.tools) paintTools(st); if (st.tabs) paintTabs(st); }
-      window.dispatchEvent(new CustomEvent('wizard:app-tools'));
-    }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] });
-  } catch (_) {}
   function moreMenu(box, anchor) {
     const held = toolSlots.get(box), tools = held?.owner?.tools || [];
     // A picker lists its choices (the current one marked); a link opens as its own row would; a button is its tap.
@@ -445,12 +434,12 @@
       box.addEventListener('click', e => { e.stopPropagation(); const b = e.target.closest('button[data-tool]'); if (b && !b.disabled) { if (b.dataset.tool === '__more') moreMenu(box, b); else dispatchTool(box, b.dataset.tool); } });
       box.addEventListener('change', e => { const s = e.target.closest('select[data-tool]'); if (s) dispatchTool(box, s.dataset.tool, s.value); });
     }
-    const framed = appFrame(), state = toolSlots.get(box), tools = owner?.tools || [], key = JSON.stringify(tools) + framed;
+    const state = toolSlots.get(box), tools = owner?.tools || [], key = JSON.stringify(tools);
     if (state.owner === owner && state.doc === owner?.doc && state.key === key) return !!tools.length;
     state.owner = owner; state.doc = owner?.doc; state.key = key; box.replaceChildren();
-    const slots = framed ? frameSlots(tools) : null;
-    box.classList[framed ? 'add' : 'remove']('wtools-frame');
-    box.classList[slots && (slots.action || slots.more.length) ? 'add' : 'remove']('has-action');
+    const slots = frameSlots(tools);
+    box.classList.add('wtools-frame');
+    box.classList[slots.action || slots.more.length ? 'add' : 'remove']('has-action');
     for (const x of tools) {
       let el;
       if (x.kind === 'select') {
@@ -460,20 +449,18 @@
       } else {
         el = document.createElement(x.kind === 'link' ? 'a' : 'button'); el.className = 'wtool';
         if (x.kind === 'link') { el.href = x.href; el.target = '_blank'; el.rel = 'noopener'; } else el.type = 'button';
-        if (x.icon) { el.classList.add('wtool-ic'); el.innerHTML = slots ? frameGlyph(x.icon) : `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${TOOL_ICONS[x.icon]}"/></svg>`; }
+        if (x.icon) { el.classList.add('wtool-ic'); el.innerHTML = frameGlyph(x.icon); }
         else el.textContent = x.text || x.label;
         if (x.dot) el.classList.add('wtool-dot');
         if (x.disabled) { if (x.kind === 'link') el.setAttribute('aria-disabled', 'true'); else el.disabled = true; }
       }
       el.dataset.tool = x.id; el.dataset.wact = 'tool'; el.setAttribute('aria-label', x.label); el.title = x.label;
-      if (slots) {
-        if (x === slots.search) el.dataset.slot = 'search';
-        else if (x === slots.action) el.dataset.slot = 'action';
-        else el.hidden = true; // under More (a link stays in the row, hidden, so More can follow it)
-      }
+      if (x === slots.search) el.dataset.slot = 'search';
+      else if (x === slots.action) el.dataset.slot = 'action';
+      else el.hidden = true; // under More (a link stays in the row, hidden, so More can follow it)
       box.append(el);
     }
-    if (slots?.more.length) {
+    if (slots.more.length) {
       const m = document.createElement('button'); m.type = 'button'; m.className = 'wtool wtool-ic wtool-more';
       m.innerHTML = frameGlyph('more');
       if (slots.more.some(x => x.dot)) m.classList.add('wtool-dot');
@@ -537,19 +524,19 @@
    * the app. The desktop keeps its title bar. No app asks unless its own switch is on, so nothing changes otherwise. */
   const ownHead = list => !!list && typeof list === 'object' && !Array.isArray(list) && list.own === true && Object.keys(list).length === 1;
   function setTools(st, list, base) {
-    // One app frame (wizard-ux issue 2544, switch wizard/app-frame, off by default): the shell's header is the only one,
+    // One app frame (wizard-ux issue 2544, on for everyone): the shell's header is the only one,
     // so an app's own header is refused (false) and the app keeps the shell's above it.
     const own = ownHead(list); st.ownHead = own;
-    if (own && appFrame()) { st.tools = []; st.frame.toggleAttribute?.('data-app-head', false); paintTools(st); window.dispatchEvent(new CustomEvent('wizard:app-tools')); return false; }
+    if (own) { st.tools = []; st.frame.toggleAttribute?.('data-app-head', false); paintTools(st); window.dispatchEvent(new CustomEvent('wizard:app-tools')); return false; }
     st.tools = own ? [] : cleanTools(st, list, base);
     st.frame.toggleAttribute?.('data-app-head', own);
     const shown = paintTools(st); window.dispatchEvent(new CustomEvent('wizard:app-tools')); return shown;
   }
-  /* An app's own tabs in the one app frame (wizard-ux issue 2544, switch wizard/app-frame): WizardApp.tabs.set([{ id,
+  /* An app's own tabs in the one app frame (wizard-ux issue 2544): WizardApp.tabs.set([{ id,
    * label, count?, on?, menu? }]) hands them to Wizard, which draws them in the one shared bar Agents' Inbox · Sent use
    * (core/phone-sections.css .ch-pdock/.ch-pbar: the same 36 px bar, the same place above the phone bar, worked out
    * once by the shell, never by the app). A tap comes back on the title-bar channel as the tool `--tab` with the tab's id
-   * as its value (app-client.js hands it to the tabs callback; cleanTools refuses `--tab` as an app's own tool id). Resolves true while Wizard shows them: only with the switch on, on the phone, in a
+   * as its value (app-client.js hands it to the tabs callback; cleanTools refuses `--tab` as an app's own tool id). Resolves true while Wizard shows them: on the phone, in a
    * window or on the app's own icon; otherwise false and the app keeps its own. null takes them away. */
   const TAB_TOOL = '--tab';
   function cleanTabs(list) {
@@ -562,7 +549,7 @@
       return { id: x.id, label: label || x.id, count: n, on: x.on === true, menu: x.menu === true };
     });
   }
-  const phoneFrame = () => appFrame() && document.documentElement.dataset.shell !== 'desktop';
+  const phoneFrame = () => document.documentElement.dataset.shell !== 'desktop';
   /* Bottom navigation on an app's own icon (wizard-ux issue 2648, switch wizard/standalone-app-bottom-navigation, off by
    * default): there the tabs are the app's local destinations in the one bottom bar core/single-app-session.js draws
    * around the orb (WizAppServices.tabs.of / .tap), never the shared tab bar above. */
@@ -1459,7 +1446,7 @@
       stale: frame => { const st = frames.get(frame); if (!st?.tabs?.length || !!st.navAnswered === (navShown(frame) === true)) return false; return st.holds.size ? 'held' : true; },
       presenter(fn) { navShown = typeof fn === 'function' ? fn : () => false; } }),
     chatActions, // an app's quick actions for its new chats (wizard-ux issue 2629, switch wizard/app-chat-actions)
-    frame: appFrame, // wizard/app-frame on (wizard-ux issue 2544); core/appearance-host.js tells apps through it
+    frame: () => true, // the one app frame, on for everyone (wizard-ux issue 2544); core/appearance-host.js tells apps through it
     orb: Object.freeze({ of: orbOf, tap: orbTap, presenter(fn) { orbShown = typeof fn === 'function' ? fn : () => false; } }),
     voiceInput: Object.freeze({ pin: pinConversation, deliver: deliverConversation }),
     conversation: Object.freeze({ pin: pinConversation, deliver: deliverConversation }),
