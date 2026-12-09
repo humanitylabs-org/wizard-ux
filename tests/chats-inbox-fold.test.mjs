@@ -47,9 +47,9 @@ test('a folded row: app mark, app name label, count, newest first; a single row 
   const html = noteRow(g);
   assert.match(html, /data-chnotif="m2"/);
   assert.match(html, /data-chnotif-group="money"/);
-  assert.match(html, /<span class="ch-chan-line ch-al-from"><span class="ch-al-mk"[^>]*><svg[^]*?<\/svg><\/span>Money<\/span>/, 'the source on the line a thread names its channel on, after the bell (issue 1941)');
-  assert.match(html, /<span class="ch-al-n">2<\/span>/);
-  assert.match(html, /<b>Tm2 · Tm1<\/b>/);
+  assert.match(html, /<b>2 alerts from Money<\/b>/, 'the title holds the count and the source (issue 2214/2221)');
+  assert.doesNotMatch(html, /ch-al-n/, 'no separate count badge once the title carries it');
+  assert.match(html, /<span class="ch-chan-line ch-al-from"><span class="ch-al-mk"[^>]*><svg[^]*?<\/svg><\/span>Tm2<\/span>/, 'the newest title on the line a thread names its channel on, after the bell (issue 2214)');
   assert.match(html, /aria-label="Alert from Money: 2 waiting · newest Tm2"/);
   const one = noteRow(it('x1', 'messenger', 40));
   assert.match(one, /<b>Tx1<\/b><time>/);
@@ -58,28 +58,19 @@ test('a folded row: app mark, app name label, count, newest first; a single row 
   assert.match(noteRow(it('n1', '', 20)), /<span class="ch-chan-line ch-al-from"><span class="ch-al-mk"[^>]*><svg[^]*?<\/svg><\/span>Oscar<\/span>/, 'Wizard\'s own alerts carry the agent\'s name');
 });
 
-test('the open item lists the rest from its app (Done all clears them together)', async () => {
+test('the open item\'s deck is Done all together (real chats-drafts.js noteDeck / notifDoneAll)', async () => {
   const items = [it('m1', 'money', 30), it('m2', 'money', 50), it('m3', 'money', 10, { archived: true }), it('x1', 'messenger', 40), it('m4', 'money', 60, { priority: 5 })];
   const { noteSiblings } = load(items);
   assert.deepEqual([...noteSiblings(items[1]).map(x => x.id)], ['m1'], 'same app, not archived, not needs-you, not itself');
   assert.equal(noteSiblings(items[4]).length, 0, 'a needs-you item stands alone');
-  // the open item's "More from Money" list and its Done all (real chats-drafts.js noteMoreHtml / notifDoneAll)
   const drafts = read('web/core/chats-drafts.js'), NV = { id: 'm2', item: items[1] };
-  const more = runRecording(`${block(drafts, '  function noteMoreHtml(NV) {')}\nthis.more = noteMoreHtml;`, { noteQuiet: () => false, noteSiblings, noteSrcName: () => 'Money', noteAt: x => (Number(x.time) || 0) * 1000, noteTitle: x => x.title, notePlain: String, esc: String, ACT: { done: { icon: '', label: 'Done all' } }, clip: x => x, ago: () => '' }).more(NV);
-  assert.match(more, /data-chnotif-doneall="m2"/, 'Done all sits under the open notification');
-  // the thread paint (real chats-threadpaint.js) puts that list under the open notification, and only there
-  const paint = read('web/core/chats-threadpaint.js');
-  const under = paint.slice(paint.indexOf('    // The rest waiting from the same app'), paint.indexOf('    // The same Badge | Chats picker'));
-  const painted = open => runRecording(`let msgs = '<note/>';\n${under}\nthis.out = msgs;`, { NV: open, noteMoreHtml: x => (x === NV ? more : 'wrong item') }).out;
-  assert.equal(painted(NV), '<note/>' + more, 'rendered under the open notification');
-  assert.equal(painted(null), '<note/>', 'no open notification: no list');
   const marked = [], toasts = [];
-  const doneAll = runRecording(`${block(drafts, '  async function notifDoneAll(wid, nid) {')}\nthis.doneAll = notifDoneAll;`, {
-    W: { w: { id: 'w' } }, owner: id => id, notifOf: () => NV, noteSiblings, vib() {}, PHONE: () => false, CH: {}, H: {}, ch: () => ({}),
+  const doneAll = runRecording(`${block(drafts, '  function noteDeck(cur) {')}\n${block(drafts, '  async function notifDoneAll(wid, nid) {')}\nthis.doneAll = notifDoneAll;`, {
+    W: { w: { id: 'w' } }, owner: id => id, notifOf: () => NV, noteSiblings, noteAt: x => (Number(x.time) || 0) * 1000, vib() {}, PHONE: () => false, CH: {}, H: {}, ch: () => ({}),
     KIT: { drafts: { get: () => ({ text: '', files: [] }), clear() {}, setReply() {} } }, chatsBack() {}, renderChats() {},
     window: { WosBell: { mark: async (ids, how) => { marked.push([[...ids], { ...how }]); return true; } } }, toast: (...a) => toasts.push(a[1]) }).doneAll;
   assert.equal(await doneAll('w', 'm2'), true);
-  assert.equal(JSON.stringify(marked), '[[["m2","m1"],{"read":true,"archived":true}]]', 'Done all = this one and the rest listed, read and archived');
+  assert.equal(JSON.stringify(marked), '[[["m2","m1"],{"read":true,"archived":true}]]', 'Done all = this one and the rest in the deck, read and archived');
   assert.deepEqual(toasts, ['2 done']);
   assert.equal(await doneAll('w', 'other'), false, 'a stale tap does nothing');
 });

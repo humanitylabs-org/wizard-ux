@@ -615,7 +615,6 @@ export default function setup(api) {
   }
   function paintTop(r = api.route()) {
     if (r.home || r.view !== 'thread' || r.thread !== '__new__' || (r.app && r.app !== 'chats')) draftWant = false;
-    globalThis.WizChatsHost.placeNotificationRoute(shownNote());
     const app = r.app && r.app !== 'chats' ? r.app : '';
     root.dataset.aiFront = r.home ? 'chat' : app ? 'app' : r.view === 'list' ? 'list' : 'chat';
     // Home = a New chat: nothing but the skin's background, the composer and the orb

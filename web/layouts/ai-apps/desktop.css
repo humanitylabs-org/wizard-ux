@@ -423,19 +423,7 @@ html[data-shell="desktop"][data-layout="ai-apps"] .aad-rk.is-sub:hover { backgro
 html[data-shell="desktop"][data-layout="ai-apps"] .aad-rk:not(.is-sub) + .aad-rk.is-sub { border-top-left-radius: 10px; border-top-right-radius: 10px; }
 html[data-shell="desktop"][data-layout="ai-apps"] .aad-rk.is-sub:not(:has(+ .aad-rk.is-sub)) { border-bottom-left-radius: 10px; border-bottom-right-radius: 10px; }
 
-/* a notification opens as a chat (round 7): the thread's solid surface, its header, the composer at the bottom; the note is
- * the agent's first message with a small bell; its Badge | Chats choice sits first in the sticky action row with its actions (parts.js noteRouteIntoActions) */
-html[data-shell="desktop"][data-layout="ai-apps"] .win .dchats .pane-main .ch-notif-thread .msg.a.ch-notif { position: relative; padding-left: 28px; }
-html[data-shell="desktop"][data-layout="ai-apps"] .win .dchats .pane-main .ch-notif-thread .msg.a.ch-notif::before {
-  content: ""; position: absolute; left: 0; top: 4px; width: 18px; height: 18px; background: var(--aad-ink-2);
-  -webkit-mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linejoin='round'><path d='M6 16.5V11a6 6 0 1 1 12 0v5.5l1.5 2h-15z'/><path d='M10 20.5a2 2 0 0 0 4 0'/></svg>") center / contain no-repeat;
-  mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linejoin='round'><path d='M6 16.5V11a6 6 0 1 1 12 0v5.5l1.5 2h-15z'/><path d='M10 20.5a2 2 0 0 0 4 0'/></svg>") center / contain no-repeat;
-}
 
-html[data-shell="desktop"][data-layout="ai-apps"] .win .dchats .pane-main .ch-notif-thread .ch-tacts { flex-wrap: wrap; row-gap: 8px; }
-html[data-shell="desktop"][data-layout="ai-apps"] .win .dchats .pane-main .ch-notif-thread .ch-tacts > .ch-notif-route { flex: 1 0 100%; display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 4px 10px; margin: 0; padding: 0; border: 0; background: none; color: var(--aad-ink-2); font: 500 0.75rem / 1.3 var(--wz-font-ui); }
-html[data-shell="desktop"][data-layout="ai-apps"] .win .dchats .pane-main .ch-notif-thread .ch-tacts > .ch-notif-route > span { flex: 1 1 auto; min-width: 0; text-align: right; }
-html[data-shell="desktop"][data-layout="ai-apps"] .win .dchats .pane-main .ch-notif-thread .ch-tacts > .ch-notif-route .wos-route { flex: none; }
 /* a Chats desk that also holds another window (stock tiling on a synced desk): as the chat column / the middle, only the
  * Chats window shows (the other stays on its desk, untouched) */
 html[data-shell="desktop"][data-layout="ai-apps"] #stage > .wsp[data-aad-role="chat"] > .win:not(.gone):not(:has(.dchats)) { visibility: hidden !important; pointer-events: none !important; }
@@ -826,20 +814,14 @@ html[data-shell="desktop"][data-layout="ai-apps"] .aad-tag { flex: none; margin-
 html[data-shell="desktop"][data-layout="ai-apps"] .aad-tag + .aad-st { margin-left: 6px; }
 
 /* round 20 item 7 (Miguel, 3 Nov 2026): a notification opened reads as a chat with a clear notification identity: the
- * source's icon, name and time under the title; the note as the agent's first message with a thin amber edge (no heavy
- * amber bubble, no second 'Notification' label); a muted 'From X · shows in Chats ▾' line whose menu holds the routing
- * choices; Resolve (primary), Snooze, Archive as one row of compact buttons (their ⌥ keys as keycaps while ⌥ is held).
- * core/chats.js draws this when the view asks (--wos-note-quiet). */
-html[data-shell="desktop"][data-layout="ai-apps"] { --wos-note-quiet: on; }
+ * source's icon, name and time under the title; a muted 'From X · shows in Chats ▾' line whose menu holds the routing
+ * choices. The alert itself and its buttons are the shared alert cards (core/alert-cards.css, wizard-ux issue 2214). */
 html[data-shell="desktop"][data-layout="ai-apps"] .ch-notif-thread .ch-head .ti { display: flex; flex-direction: column; justify-content: center; gap: 1px; min-width: 0; }
 html[data-shell="desktop"][data-layout="ai-apps"] .ch-notif-thread .ch-head .ti b { color: var(--aad-ink) !important; }
 html[data-shell="desktop"][data-layout="ai-apps"] .ch-notif-hsrc { display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--aad-ink-2); font: 400 0.75rem / 1.2 var(--wz-font-ui); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 html[data-shell="desktop"][data-layout="ai-apps"] .ch-notif-hic { display: inline-grid; place-items: center; width: 16px; height: 16px; flex: none; color: var(--amber, var(--wz-warning)); overflow: hidden; border-radius: 4px; }
 html[data-shell="desktop"][data-layout="ai-apps"] .ch-notif-hic > * { width: 16px !important; height: 16px !important; max-width: 16px; max-height: 16px; font-size: 0.625rem; }
 html[data-shell="desktop"][data-layout="ai-apps"] .ch-notif-hic svg { fill: none; stroke: currentColor; stroke-width: 1.8; }
-html[data-shell="desktop"][data-layout="ai-apps"] .ch-notif-thread .msg.a.ch-notif.is-quiet { padding-left: 0 !important; }
-html[data-shell="desktop"][data-layout="ai-apps"] .ch-notif-thread .msg.a.ch-notif.is-quiet::before { content: none !important; display: none !important; }
-html[data-shell="desktop"][data-layout="ai-apps"] .ch-notif-thread .msg.ch-notif.is-quiet .bub { background: none !important; box-shadow: none !important; border: 0 !important; border-left: 2px solid var(--amber, var(--wz-warning)) !important; border-radius: 0 !important; padding: 2px 0 2px 14px !important; }
 html[data-shell="desktop"][data-layout="ai-apps"] .ch-notif-route.is-quiet { display: block; position: relative; margin: 8px 0 0 16px; padding: 0; border: 0; background: none; container-type: normal; }   /* (core makes .ch-notif-route a size container for its picker: the one muted line must size to its words) */
 html[data-shell="desktop"][data-layout="ai-apps"] .ch-nr-b { display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px; margin-left: -4px; border: 0; border-radius: 6px; background: none; cursor: pointer; color: var(--aad-ink-2); font: 400 0.75rem / 1.3 var(--wz-font-ui); }
 html[data-shell="desktop"][data-layout="ai-apps"] .ch-nr-b b { font-weight: 500; color: var(--aad-ink-2); }
@@ -852,36 +834,12 @@ html[data-shell="desktop"][data-layout="ai-apps"] .ch-nr-menu .wos-route > butto
 html[data-shell="desktop"][data-layout="ai-apps"] .ch-nr-menu .wos-route > button:hover { background: color-mix(in srgb, var(--aad-ink) 7%, transparent) !important; }
 html[data-shell="desktop"][data-layout="ai-apps"] .ch-nr-menu .wos-route > button[aria-checked="true"] { font-weight: 600 !important; }
 html[data-shell="desktop"][data-layout="ai-apps"] .ch-nr-menu .wos-route > button[aria-checked="true"]::after { content: "✓"; margin-left: auto; }
-html[data-shell="desktop"][data-layout="ai-apps"] .ch-notif-thread .ch-tacts { gap: 8px; justify-content: flex-start; }
-html[data-shell="desktop"][data-layout="ai-apps"] .ch-notif-thread .ch-tacts > button { min-height: 32px !important; padding: 0 12px !important; border-radius: 99px !important; font: 500 0.8125rem / 1 var(--wz-font-ui) !important; }
-html[data-shell="desktop"][data-layout="ai-apps"] .ch-notif-thread .ch-tacts > [data-chact="resolve"] { color: var(--wz-base, var(--bg)) !important; background: var(--aad-ink) !important; border-color: var(--aad-ink) !important; }
-html[data-shell="desktop"][data-layout="ai-apps"] .ch-notif-thread .ch-tacts > [data-chact]:not([data-chact="resolve"]) { color: var(--aad-ink) !important; background: none !important; border: 1px solid color-mix(in srgb, var(--aad-ink) 18%, transparent) !important; }
 html[data-shell="desktop"][data-layout="ai-apps"] .aad-fly-i[data-note] .aad-bell { flex: none; margin-right: 6px; color: var(--aad-ink-2); }
 
-/* Notification stack + clearer buttons (Miguel, 4 Nov 2026: "Open" and "Resolve" weren't intuitive; clicking through a
- * fold didn't show which one was open). One stable newest-first list from the source; the open one is an amber card with
- * its words and its own buttons inside it; the rest are one-line cards that open in place. Buttons: the doing ones first
- * ("Open <App>" primary when there is an app, "Have <agent> handle it"), Snooze / Archive pushed to the far side. */
-html[data-shell="desktop"][data-layout="ai-apps"] .ch-nstack { margin: 0.25rem 0 0; gap: 0.375rem; }
-html[data-shell="desktop"][data-layout="ai-apps"] .ch-nstack .ch-notif-more-h { margin-bottom: 0.125rem; color: var(--aad-ink-2); font-weight: 600; }
-html[data-shell="desktop"][data-layout="ai-apps"] .ch-nstack .ch-ncard { border: 1px solid color-mix(in srgb, var(--aad-ink) 12%, transparent) !important; background: none !important; border-radius: 0.75rem !important; cursor: pointer; }
-html[data-shell="desktop"][data-layout="ai-apps"] .ch-nstack .ch-ncard:hover { background: color-mix(in srgb, var(--aad-ink) 6%, transparent) !important; border-color: color-mix(in srgb, var(--aad-ink) 22%, transparent) !important; }
-html[data-shell="desktop"][data-layout="ai-apps"] .ch-nstack .ch-ncard time { color: var(--aad-ink-2) !important; }
-html[data-shell="desktop"][data-layout="ai-apps"] .ch-notif-thread .ch-nstack .msg.a.ch-notif.is-quiet.is-open { width: 100%; max-width: none; box-sizing: border-box; margin: 0 !important; padding: 0.75rem 0.875rem 0.625rem !important; border: 1px solid color-mix(in srgb, var(--amber, var(--wz-warning)) 50%, transparent); border-left: 0.1875rem solid var(--amber, var(--wz-warning)); border-radius: 0.75rem; background: color-mix(in srgb, var(--amber, var(--wz-warning)) 8%, transparent); }
-html[data-shell="desktop"][data-layout="ai-apps"] .ch-notif-thread .ch-nstack .msg.ch-notif.is-quiet.is-open .bub { border-left: 0 !important; padding: 0 !important; }
+/* The open alert card's title line (core/chats-drafts.js noteCardsHtml): title in the view's ink, its time in amber. */
 html[data-shell="desktop"][data-layout="ai-apps"] .ch-ncard-h { display: flex; align-items: baseline; gap: 0.625rem; margin-bottom: 0.375rem; }
 html[data-shell="desktop"][data-layout="ai-apps"] .ch-ncard-h b { flex: 1; min-width: 0; color: var(--aad-ink); font-weight: 650; }
 html[data-shell="desktop"][data-layout="ai-apps"] .ch-ncard-h time { flex: none; color: var(--amber, var(--wz-warning)); font-size: 0.75rem; font-variant-numeric: tabular-nums; }
-html[data-shell="desktop"][data-layout="ai-apps"] .ch-notif-thread .ch-notif.is-quiet .ch-tacts { margin: 0.75rem 0 0; }
-html[data-shell="desktop"][data-layout="ai-apps"] .ch-nstack + .ch-notif-route.is-quiet { margin: 0.625rem 0 0 0.25rem; }
-html[data-shell="desktop"][data-layout="ai-apps"] .ch-notif-thread .ch-msgs > .msg.a.ch-notif.is-quiet { width: 100%; max-width: none; box-sizing: border-box; }   /* (a size container below needs a real width, not shrink-to-fit) */
-html[data-shell="desktop"][data-layout="ai-apps"] .ch-notif-thread .ch-notif.is-quiet .ch-tacts { container-type: inline-size; width: 100%; align-self: stretch; box-sizing: border-box; }
-html[data-shell="desktop"][data-layout="ai-apps"] .ch-notif-thread .ch-tacts > .ch-tacts-gap { flex: 1 0 0; height: 0; }
-@container (max-width: 38rem) { html[data-shell="desktop"][data-layout="ai-apps"] .ch-notif-thread .ch-tacts:has(> [data-chact="app"]) > .ch-tacts-gap { flex-basis: 100%; } }
-@container (max-width: 26rem) { html[data-shell="desktop"][data-layout="ai-apps"] .ch-notif-thread .ch-tacts > .ch-tacts-gap { flex-basis: 100%; } }
-html[data-shell="desktop"][data-layout="ai-apps"] .ch-notif-thread .ch-tacts > [data-chact="app"][data-chact] { color: var(--wz-base, var(--bg)) !important; background: var(--aad-ink) !important; border: 1px solid var(--aad-ink) !important; }
-html[data-shell="desktop"][data-layout="ai-apps"] .ch-notif-thread .ch-tacts > [data-chact="app"] ~ [data-chact="resolve"][data-chact] { color: var(--aad-ink) !important; background: none !important; border: 1px solid color-mix(in srgb, var(--aad-ink) 18%, transparent) !important; }
-html[data-shell="desktop"][data-layout="ai-apps"] .ch-notif-thread .ch-tacts > [data-chact="resolve"] svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
 
 /* round 23 (Miguel, 4 Nov 2026): the rail is a tally of marks, no numbers: a spinner per working chat (the expanded
  * list's tiny spinner), a solid dot per ready chat (amber in Ready, the ink in a status), a ring per snoozed one; rows of 4 */

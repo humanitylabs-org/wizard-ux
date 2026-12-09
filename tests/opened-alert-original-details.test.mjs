@@ -28,12 +28,12 @@ test('opened alert renders original details directly as escaped text, never mark
  assert.doesNotMatch(line,/<details|md\(NV\.item\.details|slice\(|clip\(/);
  const details='<img src=x onerror="alert(1)">\n\n<script>bad()</script>';
  const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
- const ctx={NV:{id:'test',item:{details,message:'summary'},reply:{}},esc,md:esc,timeTag:()=>'',msgs:''};ctx.noteMd=ctx.md;ctx.noteText=ctx.esc; // the body goes through noteMd (notification pictures, issue 2492)
+ const ctx={NV:{id:'test',item:{details,message:'summary'},reply:{}},esc,md:esc,timeTag:()=>'',msgs:'',noteCardsHtml:(nv,body,acts)=>body+acts,noteTactsHtml:()=>''};ctx.noteMd=ctx.md;ctx.noteText=ctx.esc; // the body goes through noteMd (notification pictures, issue 2492)
  vm.runInNewContext(line,ctx);assert.ok(ctx.msgs.includes(esc(details)));assert.doesNotMatch(ctx.msgs,/<img|<script/);
  assert.ok(ctx.msgs.indexOf('summary')<ctx.msgs.indexOf('Original alert'));
  // drawn: the original block holds the details, whole, as plain text (never through md)
  const long=details+'\n\n'+'more words '.repeat(2000)+'THE END';
- const drawn={NV:{id:'test',item:{details:long,message:'summary'},reply:{}},esc,md:s=>`[md]${esc(s)}`,timeTag:()=>'',msgs:''};drawn.noteMd=drawn.md;drawn.noteText=drawn.esc;
+ const drawn={NV:{id:'test',item:{details:long,message:'summary'},reply:{}},esc,md:s=>`[md]${esc(s)}`,timeTag:()=>'',msgs:'',noteCardsHtml:(nv,body,acts)=>body+acts,noteTactsHtml:()=>''};drawn.noteMd=drawn.md;drawn.noteText=drawn.esc;
  vm.runInNewContext(line,drawn);
  const doc=createDocument();doc.body.innerHTML=drawn.msgs;
  const orig=doc.querySelector('.ch-notif-original');
@@ -44,7 +44,7 @@ test('legacy short alerts render once but long original bodies remain complete',
  const line=read('web/core/chats.js').split('\n').find(l=>l.trim().startsWith('if (NV) msgs ='));
  for(const message of ['Legacy original message','long source\n'.repeat(1500)+'LEGACY END']){
   const item=await project({id:'legacy-render',message});
-  const ctx={NV:{id:'legacy-render',item,reply:{}},esc:String,md:String,timeTag:()=>'',msgs:''};ctx.noteMd=ctx.md;ctx.noteText=ctx.esc;
+  const ctx={NV:{id:'legacy-render',item,reply:{}},esc:String,md:String,timeTag:()=>'',msgs:'',noteCardsHtml:(nv,body,acts)=>body+acts,noteTactsHtml:()=>''};ctx.noteMd=ctx.md;ctx.noteText=ctx.esc;
   vm.runInNewContext(line,ctx);
   if(item.message===item.details){
    assert.doesNotMatch(ctx.msgs,/ch-notif-original/);
@@ -76,7 +76,7 @@ test('opened alert original uses the shared scroller without bottom sticking or 
  const keep=(id,nvId)=>runRecording(`globalThis.f=()=>{ ${lines}\n return notificationScroll; };`,{NV:{id:nvId},el:{dataset:{notificationId:id},querySelector:()=>({})},scrollBox:()=>({scrollTop:77})}).f();
  assert.equal(keep('n1','n1'),77); assert.equal(keep('n1','n2'),0);
  // the original body wraps and keeps its paragraphs
- const doc=createDocument(); doc.body.innerHTML='<div class="msg a ch-notif"><section class="ch-notif-details"><div class="ch-notif-original">Line one\n\nLine two</div></section></div>';
+ const doc=createDocument(); doc.body.innerHTML='<div class="msg ch-acard-body"><section class="ch-notif-details"><div class="ch-notif-original">Line one\n\nLine two</div></section></div>';
  const look=cascade(doc.querySelector('.ch-notif-original'),css);
  assert.equal(look['white-space']?.value,'pre-wrap'); assert.equal(look['overflow-wrap']?.value,'anywhere');
 });

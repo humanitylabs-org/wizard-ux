@@ -1,5 +1,5 @@
 // Issue 1650: every readable part of an alert thread selects like a chat message (the shell is user-select:none).
-// The surfaces come from chats.js (renderThread's NV branch, noteStackHtml, alertsHtml / sweepItemHtml); their
+// The surfaces come from chats.js (renderThread's NV branch, noteCardsHtml, alertsHtml / sweepItemHtml); their
 // selectors must sit in a `user-select: text` rule of chats.css, and buttons stay unselectable.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -14,18 +14,18 @@ const css = withWebParts(fs.readFileSync(new URL('../web/core/chats.css', import
 const js = ['chats.js', 'chats-running.js', 'chats-drafts.js'].map(f => withWebParts(fs.readFileSync(new URL('../web/core/' + f, import.meta.url), 'utf8'))).join('\n');
 
 test('alert thread surfaces are drawn by chats.js', () => {
-  // the real renderers: an open note card in its stack (noteStackHtml) and a Signal sweep item (sweepItemHtml);
+  // the real renderers: an open note card in its deck (noteCardsHtml) and a Signal sweep item (sweepItemHtml);
   // Original alert and Alerts now: opened-alert-original-details.test.mjs and agent-inbox-alert-feedback.test.mjs
   const esc = v => String(v ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const cur = { id: 'n1', title: 'Backup failed', message: 'Disk full', at: 2 }, other = { id: 'n2', title: 'Backup slow', message: 'It took long', at: 1 };
-  const stack = runRecording(`${block(js, '  function noteStackHtml(NV, body, acts) {')}\nthis.html = noteStackHtml;`,
+  const stack = runRecording(`${block(js, '  function noteDeck(cur) {')}\n${block(js, '  function noteCardsHtml(NV, body, acts) {')}\nthis.html = noteCardsHtml;`,
     { esc, clip: (t, n) => String(t).slice(0, n), noteSiblings: () => [other], noteAt: i => i.at * 1000, noteSrcName: () => 'Backup', ago: () => '1m', noteTitle: i => i.title, notePlain: String,
-      ACT: { done: { icon: '', label: 'Done' } }, noteRouteQuiet: () => '' }).html({ id: 'n1', item: cur }, '<div class="bub">Disk full</div>', '');
+      ACT: { done: { icon: '', label: 'Done' } }, noteRouteQuiet: () => '', window: { WizConfig: { agent: () => 'Backup' } } }).html({ id: 'n1', item: cur }, '<div class="bub">Disk full</div>', '');
   const sweep = runRecording(`${block(js, '  function sweepItemHtml(cardId, s, i) {')}\nthis.html = sweepItemHtml;`,
     { esc, sweepThread: (i, inner) => inner, sweepLabel: String, inboxListed: () => true, alertFbHtml: () => '' })
     .html('card1', { busy: {}, later: new Set(), all: false }, { id: 'i1', title: 'Renew passport', ask: 'Book the appointment?', recommendation: 'Yes, this week', options: ['yes'], agent: 'box', seen: 1 });
   const doc = createDocument(); doc.body.innerHTML = `<div class="ch-msgs">${stack}</div><section class="appr ch-sweep"><ul class="ch-sw-l">${sweep}</ul></section>`;
-  assert.equal(doc.querySelector('.msg.ch-notif.is-open .ch-ncard-h b')?.textContent, 'Backup failed', 'the open card\'s title');
+  assert.equal(doc.querySelector('.ch-acard.is-open .ch-ncard-h b')?.textContent, 'Backup failed', 'the open card\'s title');
   assert.equal(doc.querySelector('.ch-sweep .ch-sw-t b')?.textContent, 'Renew passport');
   assert.equal(doc.querySelector('.ch-sweep .ch-sw-ask')?.textContent, 'Book the appointment?');
   assert.equal(doc.querySelector('.ch-sweep .ch-sw-rec')?.textContent, 'Recommendation: Yes, this week');
@@ -39,9 +39,9 @@ test('alert thread surfaces are drawn by chats.js', () => {
 // chats.css cascade, with a child inside each surface (their `*` rules) and a button in each.
 function skeleton() {
   const doc = createDocument();
-  doc.body.innerHTML = `<div class="ch-msgs"><div class="msg ch-notif is-open"><div class="ch-ncard-h"><b>Backup <i>failed</i></b></div>
-    <div class="bub">Disk <em>full</em><button>Retry</button></div>
-    <details class="ch-notif-original"><summary>Original alert</summary><p>raw <code>text</code></p></details></div></div>
+  doc.body.innerHTML = `<div class="ch-msgs"><article class="ch-acard is-open"><div class="ch-acard-h ch-ncard-h"><b>Backup <i>failed</i></b></div>
+    <div class="msg ch-acard-body"><div class="bub">Disk <em>full</em><button>Retry</button></div>
+    <details class="ch-notif-original"><summary>Original alert</summary><p>raw <code>text</code></p></details></div></article></div>
     <section class="appr ch-sweep"><ul class="ch-sw-l"><li><div class="ch-sw-t"><b>Renew</b></div>
     <p class="ch-sw-ask">Book <strong>it</strong>?</p><p class="ch-sw-rec">Yes</p><button data-ch-act="yes">Yes</button></li></ul></section>`;
   return doc;
