@@ -240,7 +240,7 @@
     }); boundManager.shown(wid,el);
   }
   /* The Importer once beside the first chat (wizard-ux issue 2656); desktop/desktop-importer.js. */
-  window.WizCore.desktopParts.importer({ APP, C, desktopVars, focusWin: (...a) => focusWin(...a), LIVE, newWin: (...a) => newWin(...a), save, winEl: id => winEl(id), wsOf });
+  window.WizCore.desktopParts.importer({ APP, C, closeWin: (...a) => closeWin(...a), desktopVars, focusWin: (...a) => focusWin(...a), LIVE, newWin: (...a) => newWin(...a), save, winEl: id => winEl(id), wsOf });
 
   /* ---------------- windows ---------------- */
   // App icons are sigils (core/sigils.js): one silhouette, one bite, one colour per app.

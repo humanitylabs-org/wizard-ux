@@ -14,7 +14,12 @@
  *     Importer once its page answers.
  *   - Once = the box's ui-preferences migration marker 'importer-beside-once', read before it opens and claimed only
  *     after the pane is on screen (a failed open tries again on the next message; no other device or reload opens it
- *     again once it showed). After a close it comes back only from the Apps column.
+ *     again once it showed). The claim is atomic on the box: two devices sending at the same moment may both open it,
+ *     and the one whose claim loses closes its own pane again, so it stays open on one. After a close it comes back
+ *     only from the Apps column.
+ *   - The getting-ready page is watched from here, not from inside it (under the browser boundary an app window is an
+ *     opaque sandbox that can read neither the shell nor the box): once the box lists the Importer's page and that page
+ *     answers, the window goes to it and follows the registry again.
  *   - Placed like a reply's link view (core/bound-view.js): the AI apps view's split (WosAppRail.openSplit), else the
  *     beside route, else a window beside the chat. Links waiting for a tap (wizard-ux issue 2131, on for everyone) is
  *     about a reply's links; this one first-run open is Miguel's own call and opens with it on (it once skipped there,
@@ -23,7 +28,7 @@
 'use strict';
 window.WizCore = window.WizCore || {};
 window.WizCore.desktopParts = window.WizCore.desktopParts || {};
-window.WizCore.desktopParts.importer = function ({ APP, C, desktopVars, focusWin, LIVE, newWin, save, winEl, wsOf }) {
+window.WizCore.desktopParts.importer = function ({ APP, C, closeWin, desktopVars, focusWin, LIVE, newWin, save, winEl, wsOf }) {
   const ID = 'importer', MARKER = 'importer-beside-once', READY = 'core/app-getting-ready.html';
   const PREFS = '/wizard/v1/ui-preferences', SEED = PREFS + '/seed';
   // Chats the box makes by itself (agent-service: scheduler wizard_schedule_, onboarding wizard_tips_, app and agent
@@ -75,6 +80,26 @@ window.WizCore.desktopParts.importer = function ({ APP, C, desktopVars, focusWin
       }
     }
   }
+  // While its window shows the getting-ready page: the box's app list is read again now and then, and once it names the
+  // Importer's page and that page answers, the window goes there.
+  let watching = false;
+  async function watchReady() {
+    if (watching) return; watching = true;
+    try {
+      for (let i = 0, last = 0; i < 400; i++) {
+        const w = mine(); if (!w || !isReady(w.url)) return;
+        if (!APP[ID]?.url && Date.now() - last > 6000) { last = Date.now(); await Promise.resolve(C.refreshApps?.()).catch(() => {}); }
+        const page = APP[ID]?.url || new URL(w.url, location.href).searchParams.get('to') || '';
+        if (page && !isReady(page) && await answers(page)) {
+          const f = winEl(w.id)?.querySelector('iframe');
+          delete w.url; save();
+          if (f) f.src = page;
+          log('ready'); return;
+        }
+        await nap(i < 30 ? 2000 : 5000);
+      }
+    } finally { watching = false; }
+  }
   const onScreen = () => { const w = mine(), el = w && winEl(w.id); return !!el && el.getClientRects().length > 0 && el.getBoundingClientRect().width > 80; };
   async function once(d) {
     if (busy || done) return;
@@ -93,17 +118,15 @@ window.WizCore.desktopParts.importer = function ({ APP, C, desktopVars, focusWin
       log('open:' + (url === page ? 'page' : 'getting-ready'));
       await place(url);
       if (!await until(onScreen, 8000)) { log('not-shown'); return; }
+      if (isReady(mine()?.url)) watchReady();
       const j = await claim(); done = true; log('claimed:' + !!j?.seeded);
+      // another device claimed it a moment before: it stays open there, this one closes its own again
+      if (j && j.seeded === false) { const w = mine(); if (w) closeWin(w.id, true); log('lost-claim'); }
     } catch (e) { log('error:' + (e?.message || e)); }
     finally { busy = false; }
   }
   document.addEventListener('wizard:owner-send', e => { const d = e.detail || {}; if (d.agent) return; once(d); });
-  // The getting-ready page turned into the Importer: its window follows the registry again (a reload opens the app).
-  addEventListener('message', e => {
-    const m = e.data; if (e.origin !== location.origin || m?.type !== 'wizard:app-ready' || m.id !== ID) return;
-    const w = mine(), f = w && winEl(w.id)?.querySelector('iframe');
-    if (!f || f.contentWindow !== e.source || !isReady(w.url)) return;
-    delete w.url; save();
-  });
+  // a reload while it is still getting ready
+  setTimeout(() => { if (isReady(mine()?.url)) watchReady(); }, 3000);
   return { once };
 };

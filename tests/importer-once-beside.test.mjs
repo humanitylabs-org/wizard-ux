@@ -13,22 +13,23 @@ test('the Importer is a default pin in the Apps column (it left onboarding), whe
 
 // The wiring (desktop.html, desktop.js, outbox.js 'wizard:owner-send') runs end to end in tests/qa-importer-once-beside.cjs.
 // The real part in node:vm with a fake shell: a document event bus, the box's preferences and a window list.
-function harness({ sessions, apps = { importer: { id: 'importer', name: 'Importer', url: '/importer/' } }, back = [], migrations = {}, pageOk = true, shows = true }) {
+function harness({ sessions, apps = { importer: { id: 'importer', name: 'Importer', url: '/importer/' } }, back = [], migrations = {}, pageOk = true, shows = true, prefsDelay = 0 }) {
   const listeners = {}, calls = [], W = {}, ws = [{ wins: [], focus: null }];
   const doc = { addEventListener: (t, f) => { (listeners[t] ||= []).push(f); } };
   const fetch = async (url, o = {}) => {
     calls.push([o.method || 'GET', url]);
-    if (url === '/wizard/v1/ui-preferences') return { ok: true, json: async () => ({ migrations }) };
+    if (url === '/wizard/v1/ui-preferences') { const snap = { ...migrations }; await new Promise(r => setTimeout(r, prefsDelay)); return { ok: true, json: async () => ({ migrations: snap }) }; }
     if (url === '/wizard/v1/ui-preferences/seed') { const seeded = !('importer-beside-once' in migrations); migrations['importer-beside-once'] = true; return { ok: true, json: async () => ({ seeded }) }; }
     return { ok: pageOk };
   };
   const win = { WizCore: {}, location: { href: 'https://box.test/wizard-os-home/desktop.html', origin: 'https://box.test' },
     WosSkinHost: { routeOpen: () => false } };
-  const ctx = vm.createContext({ window: win, location: win.location, document: doc, fetch, URL, AbortSignal, setTimeout, clearTimeout, Promise, JSON, Object, Date, addEventListener: () => {}, console });
+  const unref = (f, ms) => { const t = setTimeout(f, ms); t.unref?.(); return t; };
+  const ctx = vm.createContext({ window: win, location: win.location, document: doc, fetch, URL, AbortSignal, setTimeout: unref, clearTimeout, Promise, JSON, Object, Date, addEventListener: () => {}, console });
   vm.runInContext(read('web/desktop/desktop-importer.js'), ctx);
   const C = { appsLoaded: async () => {}, backendApps: () => back, installs: { list: () => [] }, refreshApps: async () => {} };
   const el = { getClientRects: () => (shows ? [1] : []), getBoundingClientRect: () => ({ width: shows ? 500 : 0 }), querySelector: () => null };
-  const api = win.WizCore.desktopParts.importer({ APP: apps, C, desktopVars: { W, ws, cur: 0 }, focusWin: () => {}, LIVE: { ok: true, sessions },
+  const api = win.WizCore.desktopParts.importer({ APP: apps, C, closeWin: id => { delete W[id]; ws[0].wins = ws[0].wins.filter(x => x !== id); }, desktopVars: { W, ws, cur: 0 }, focusWin: () => {}, LIVE: { ok: true, sessions },
     newWin: o => { const id = 'w' + Object.keys(W).length; W[id] = { id, ...o }; ws[0].wins.push(id); return W[id]; }, save: () => {}, winEl: () => el, wsOf: id => (ws[0].wins.includes(id) ? 0 : -1) });
   return { api, W, calls, migrations, send: d => api.once(d) };
 }
@@ -59,7 +60,20 @@ test('still installing: it opens on its getting-ready page, named, never the she
   const w = Object.values(h.W).find(x => x.appId === 'importer');
   assert.ok(w, 'opened'); assert.match(w.url, /\/wizard-os-home\/core\/app-getting-ready\.html\?id=importer/); assert.equal(w.title, 'Importer');
   assert.equal(apps.importer, undefined, 'the registry loan ends');
+  // the shell (never the sandboxed page) watches: once the box lists its page and it answers, the window follows the app
+  apps.importer = { id: 'importer', name: 'Importer', url: '/importer/' };
+  await new Promise(r => setTimeout(r, 2600));
+  assert.equal(w.url, undefined, 'the window follows the registry again');
   const starting = harness({ sessions: [chat('a')], pageOk: false });
   await starting.send({ kind: 'reply', sessionId: 'a' });
   assert.match(Object.values(starting.W)[0].url, /app-getting-ready\.html\?id=importer&to=%2Fimporter%2F/);
+});
+
+test('two devices sending at the same moment: the one whose claim loses closes its pane, so it stays open on one', async () => {
+  const migrations = {};
+  const a = harness({ sessions: [chat('a')], migrations, prefsDelay: 30 }), b = harness({ sessions: [chat('a')], migrations, prefsDelay: 30 });
+  await Promise.all([a.send({ kind: 'reply', sessionId: 'a' }), b.send({ kind: 'reply', sessionId: 'a' })]);
+  const open = [a, b].map(h => Object.values(h.W).filter(w => w.appId === 'importer').length);
+  assert.deepEqual(open.sort(), [0, 1]);
+  assert.equal(migrations['importer-beside-once'], true);
 });
