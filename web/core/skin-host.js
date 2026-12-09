@@ -170,8 +170,12 @@
     let spot = null;
     // (the box asked about runs 8 px below the orb, so its glow stays off the app's row too)
     if (over && BB.orbSpot(f, { x: o.x - o.d / 2 - r.left, y: top, w: o.d, h: o.d + 8 })) {
-      const lift = Math.min(Math.max(0, top - 120), BB.orbLift?.(f) || 0);
-      if (lift > 0) spot = Object.freeze({ fx: o.x - r.left, fy: o.y - lift - r.top, d: o.d });
+      // (wizard-ux issue 2657) the orb rises over the app's bottom row only (at most 2.5 times its size: a message box
+      // with a reply quote); an app asking for more, or one whose frame can't give it all, has the orb step aside
+      // rather than float in the middle of the window
+      const want = BB.orbLift?.(f) || 0, lift = Math.min(Math.max(0, top - 120), want);
+      if (want > 0 && (lift < want || lift > 2.5 * o.d)) spot = Object.freeze({ fx: o.x - r.left, fy: o.y - r.top, d: o.d, aside: true });
+      else if (lift > 0) spot = Object.freeze({ fx: o.x - r.left, fy: o.y - lift - r.top, d: o.d });
       // a control at the end of a list the app can't scroll out from under it: the orb steps aside (as the phone's)
       else if (BB.orbAside?.(f) === true) spot = Object.freeze({ fx: o.x - r.left, fy: o.y - r.top, d: o.d, aside: true });
     } else if (!over) BB.orbSpot(f, null);
