@@ -10,7 +10,7 @@ import { builtinDefaults } from './fixtures/core-features.mjs';
 
 const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const tick = () => new Promise(r => setTimeout(r, 0));
-const MIX = { 'miguel/send-and-go': true, 'wizard/feature-groups': true };
+const MIX = { 'miguel/send-and-go': true, 'wizard/try-features-search': true };
 
 function box(channel) {
   const storage = new Map([['wos.skin', 'obsidian'], ['wos.skin-tweaks.v1', JSON.stringify({ version: 1, off: {}, preset: 'none', mix: MIX, machinesHomeMoved: true, miguelLayoutMoved: true })]]);
@@ -101,7 +101,7 @@ const switchRow = (list, attr, busy) => list.map(t => `<sw ${attr} id="${t.id}"$
 function settingsSlice(marker, state, extra = {}) {
   const window = { WosExperience: { state, authors: async () => [] } };
   const ctx = runRecording(block(SETTINGS, marker), { window, esc: v => String(v), shellTweaks: l => l, tweakSwitches: switchRow,
-    tweakOpts: new Set(), mounts: [], ONLY: {}, cardPending: new Map(), APP_SWITCH: /^\w[\w-]*:/, ...extra });
+    tweakOpts: new Set(), mounts: [], ONLY: {}, cardPending: new Map(), APP_SWITCH: /^\w[\w-]*:/, groupedHtml: list => list.map(t => t.html).join(''), ...extra });
   return ctx;
 }
 const TWEAKS = [{ id: 'miguel/send-and-go', name: 'Send and go', author: 'miguel', on: true }, { id: 'wizard/view-x', name: 'X view', view: true, on: false }];
@@ -109,7 +109,7 @@ const TWEAKS = [{ id: 'miguel/send-and-go', name: 'Send and go', author: 'miguel
 test('Settings and the Tracker share one switch: "Try new features" only on For testers, written through WosLookSync', async () => {
   const draw = state => { const c = settingsSlice('  function tweakRows(', state); return vm.runInContext("tweakRows({}, 'try') + tweakRows({}, 'look')", c); };
   const testers = draw({ tweaks: TWEAKS, channel: 'latest', shell: 'phone' });
-  assert.match(testers, /<div class="tw-group" data-try-features><h4>Try new features<\/h4><p class="st-hint">Unfinished features you can switch on to try\. The team can see which ones you use only if you allow it\.<\/p><div class="tw-list"><sw data-tweak-toggle id="miguel\/send-and-go" on><\/div><\/div>/);
+  assert.match(testers, /<div class="tw-group" data-try-features><h4>Try new features<\/h4><p class="st-hint">Unfinished features you can switch on to try\. The team can see which ones you use only if you allow it in Settings › Privacy\.<\/p><div class="tw-list"><sw data-tweak-toggle id="miguel\/send-and-go" on><\/div><\/div>/);
   assert.match(testers, /<h4>Views<\/h4><div class="tw-list"><sw data-tweak-toggle id="wizard\/view-x" where="Phone view"><\/div>/, 'views stay their own list');
   assert.doesNotMatch(testers, /Turn new features on or off|then turn them on in the|st-hint">[^<]*Tracker/, 'no pointer copy: Settings is self-contained for testers');
   assert.doesNotMatch(testers, /<h4>Tweaks<\/h4>|<h4>New features<\/h4>/);

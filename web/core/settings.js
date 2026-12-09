@@ -359,8 +359,8 @@
     if (!authorList) E.authors?.().then(list => { authorList = list; for (const m of mounts) m.render(); }, () => {});
     const name = who => (authorList || []).find(a => a.id === who)?.name || who;
     // Release-wide features are ordinary settings on their own pages (settingRow below), never tweaks.
-    // Share feature counts lives in Settings › Privacy while wizard/feature-counts-privacy is on (wizard-ux issue 2053).
-    const moved = typeof countsInPrivacy === 'function' && countsInPrivacy();
+    // Share feature counts lives in Settings › Privacy, on for everyone (wizard-ux issue 2053, was wizard/feature-counts-privacy).
+    const moved = true;
     const exp = s.tweaks.filter(t => !t.builtin && !(E.desktopViews?.length && t.layout) && !(moved && t.id === 'wizard/try-feature-counts'));
     const views = E.desktopViews || [];
     const viewPicker = E.dials ? dialsHtml(E.dials) : views.length ? `<div class="tw-group"><h4>Shell view</h4><p class="st-hint">On this desktop</p><div role="radiogroup" aria-label="Shell view">${views.map(v => `<button type="button" class="st-row wz-row" data-desktop-view="${esc(v.id)}" role="radio" aria-checked="${E.desktopView === v.id}"><span class="st-tx"><b>${esc(v.name)}</b></span><span aria-hidden="true">${E.desktopView === v.id ? '●' : '○'}</span></button>`).join('')}</div></div>` : '';
@@ -374,23 +374,20 @@
     // other. The section shows only when the box is on For testers (channel latest); on For everyone it is hidden and
     // experience.js keeps the switches off and locked. Views stay their own list (a way to see the shell, not a feature).
     // Each list is flat, A to Z, each switch labelled "by <author>".
-    // Pick-one rows (wizard-ux issue 2269, switch wizard/switch-choices): switches that take over the same spot are one radio
-    // row (its members leave the plain list), For testers only; [] while the switch is off.
+    // Pick-one rows (wizard-ux issue 2269): switches that take over the same spot are one radio
+    // row (its members leave the plain list), For testers only.
     const choices = s.channel === 'latest' && Array.isArray(E.choices) ? E.choices : [];
     const inChoice = new Set(choices.flatMap(c => c.members.map(m => m.id)));
     const list = [...shown].filter(t => !inChoice.has(t.id)).sort((a, b) => String(a.name || a.id).localeCompare(String(b.name || b.id)) || a.id.localeCompare(b.id));
     const cells = list.map(t => tweakSwitches([t], 'data-tweak-toggle', s.busy, name) + (t.on && tweakOpts.has(t.id) ? `<div class="tw-opts" data-tweak-opts="${esc(t.id)}"></div>` : ''));
     const viewRows = cells.filter((_, i) => list[i].view).join('');
     const testers = s.channel === 'latest';
-    // Grouped by where the owner notices each switch (wizard-ux issue 2073, switch wizard/feature-groups); off: A to Z.
-    const grouped = testers && featureGroupsOn();
+    // Grouped by where the owner notices each switch (wizard-ux issue 2073), on for everyone since 9 Dec 2026.
     const picks = choices.map(c => ({ id: 'choice:' + c.id, name: c.name, area: c.area, on: !!c.picked, html: choiceRow(c, s.busy, name) }));
     // Behind the scenes switches change nothing anyone can try on screen (Miguel, 2 Dec 2026): never rows here; the Tracker, the
     // App Manager and agents still flip them, and one that is on keeps running.
     const rows = list.map((t, i) => ({ ...t, html: cells[i] })).filter(t => !t.view && t.area !== 'behind-the-scenes');
-    // Off switches first (wizard-ux issue 2287, switch wizard/off-first): offFirst below; untouched while it is off.
-    const flat = picks.length ? [...rows, ...picks].sort(byName) : rows, ordered = typeof offFirst === 'function' && offFirst(flat) || flat;
-    const features = !testers ? '' : grouped ? groupedHtml([...rows, ...picks]) : ordered.map(t => t.html).join('');
+    const features = !testers ? '' : groupedHtml([...rows, ...picks]);
     // For everyone, or the channel not read yet: a switch that is on keeps its options, without the switch itself.
     const opts = testers ? '' : list.filter(t => !t.view && t.on && tweakOpts.has(t.id)).map(t => `<div class="st-row static tw-row"><span class="st-tx"><b>${esc(t.name)}</b></span></div><div class="tw-opts" data-tweak-opts="${esc(t.id)}"></div>`).join('');
     // Its own search field on top (wizard-ux issue 2565, switch wizard/try-features-search, off by default): tryFilter
@@ -411,13 +408,12 @@
     const members = [...c.members].sort(byName).map(m => radio(m.id, m.name, `by ${m.filedBy || by(m.author)}`, m.description)).join('');
     return `<div class="tw-choice" data-try-choice="${esc(c.id)}"><div class="st-row static tw-row"><span class="st-tx"><b>${esc(c.name)}</b>${c.hint ? `<small>${esc(c.hint)}</small>` : ''}</span></div><div role="radiogroup" aria-label="${esc(c.name)}">${members}${radio('', 'Neither (the standard look)', '', '')}</div></div>`;
   }
-  /* Try new features in groups (wizard-ux issue 2073, switch wizard/feature-groups, off by default; Miguel, 29 Nov 2026:
+  /* Try new features in groups (wizard-ux issue 2073, on for everyone since 9 Dec 2026; Miguel, 29 Nov 2026:
    * A to Z splits related switches apart). Deterministic: each shell switch names its `area` in its manifest (a test
    * fails when one has none); an app switch (`<app id>:<switch id>`, the App Manager's catalog) goes under its app's
    * display name. Order: Chats, Phone, Desktop, Settings, the apps A to Z, then Behind the scenes, where a missing or
-   * unknown area lands too. A to Z inside each group. Off: today's one A-to-Z list, and app switches stay off this page. */
+   * unknown area lands too. A to Z inside each group. */
   const AREAS = [['chats', 'Chats'], ['phone', 'Phone'], ['desktop', 'Desktop'], ['settings', 'Settings']], BEHIND = ['behind-the-scenes', 'Behind the scenes'];
-  function featureGroupsOn() { try { return String(document.documentElement?.dataset?.tweaks || '').split(' ').includes('wizard/feature-groups'); } catch (e) { return false; } }
   const byName = (a, b) => String(a.name || a.id).localeCompare(String(b.name || b.id)) || String(a.id).localeCompare(String(b.id));
   // shell: [{id, name, area}]; app: [{id, name, app, appName}]. Returns [{key, title, items}] without empty groups.
   function featureGroups(shell, app = []) {
@@ -438,12 +434,11 @@
       return { id: x.id, name: x.name || x.id, on, app, appName: x.app_name || L.apps.find(a => a.id === app)?.name || app,
         html: tweakSwitches([{ id: x.id, name: x.name || x.id, description: x.description || '', on }], 'data-chat-tweak', cardPending.has(x.id)) }; }).filter(Boolean);
   }
-  const groupedHtml = shell => { const groups = featureGroups(shell, appFeatureItems()).map(g => ({ ...g, items: offFirst(g.items) })); return featureIndexOn() ? indexedHtml(groups) : groups.map(g => `<div class="tw-area" data-try-area="${esc(g.key)}" role="group" aria-label="${esc(g.title)}"><h5>${esc(g.title)}</h5>${g.items.map(t => t.html).join('')}</div>`).join(''); };
-  /* Try new features sections you can see and jump to (wizard-ux issue 2288, switch wizard/try-features-index, off by
-   * default; Miguel, 2 Dec 2026: "make the sections more indexable"). Only with wizard/feature-groups on (no groups, no
-   * sections). Each group heading is a pinned bar with its count and how many are off ("Chats · 12 · 9 off"); one row of
-   * chips above the groups, pinned too, jumps to each group (tryJump). The rows themselves are untouched. */
-  function featureIndexOn() { try { return String(document.documentElement?.dataset?.tweaks || '').split(' ').includes('wizard/feature-groups'); } catch (e) { return false; } }
+  const groupedHtml = shell => { const groups = featureGroups(shell, appFeatureItems()).map(g => ({ ...g, items: offFirst(g.items) })); return indexedHtml(groups); };
+  /* Try new features sections you can see and jump to (wizard-ux issue 2288, on for everyone since 9 Dec 2026; Miguel, 2
+   * Dec 2026: "make the sections more indexable"). Each group heading is a pinned bar with its count and how many are
+   * off ("Chats · 12 · 9 off"); one row of chips above the groups, pinned too, jumps to each group (tryJump). The rows
+   * themselves are untouched. */
   function indexedHtml(groups) {
     const head = g => { const off = g.items.filter(t => !t.on).length;
       return `<h5 class="tw-ix-h" tabindex="-1"><span>${esc(g.title)}</span><small> · ${g.items.length}${off ? ` · ${off} off` : ''}</small></h5>`; };
@@ -467,17 +462,15 @@
     area.querySelector('h5')?.focus?.({ preventScroll: true });
     return true;
   }
-  /* Off switches first (wizard-ux issue 2287, switch wizard/off-first, off by default; Miguel, 2 Dec 2026: "anything
+  /* Off switches first (wizard-ux issue 2287, on for everyone since 9 Dec 2026; Miguel, 2 Dec 2026: "anything
    * that's unselected gets moved up to the top"): in the one list and inside each group, the switches that are off, then
    * the ones that are on, A to Z inside each part. The order uses the state each switch had when Try new features was
    * opened, held until the page is left (its enter/leave hooks clear `tryVisit`), so a flip never moves a row under the
-   * finger; the next open re-sorts. Off: the items come back untouched (today's order). */
-  const OFF_FIRST = 'wizard/feature-groups'; // was wizard/off-first, folded into the one Try new features page switch (2 Dec 2026)
-  let tryVisit = null; // { sort, on: Map id -> on } for this visit of the page; taken on the first list it orders
+   * finger; the next open re-sorts. */
+  let tryVisit = null; // { on: Map id -> on } for this visit of the page; taken on the first list it orders
   function offFirst(items) {
     if (!items.length) return items;
-    if (!tryVisit) { let sort = false; try { sort = String(document.documentElement?.dataset?.tweaks || '').split(' ').includes(OFF_FIRST); } catch (e) {} tryVisit = { sort, on: new Map() }; }
-    if (!tryVisit.sort) return items;
+    if (!tryVisit) tryVisit = { on: new Map() };
     const was = t => { if (!tryVisit.on.has(t.id)) tryVisit.on.set(t.id, !!t.on); return tryVisit.on.get(t.id); };
     return [...items.filter(t => !was(t)), ...items.filter(t => was(t))];
   }
@@ -1162,15 +1155,14 @@
    * anonymous counts. A few seconds after start, then at most every 10 minutes while the shell is visible. */
   const COUNTS_TWEAK = 'wizard/try-feature-counts', COUNTS_EVERY = 10 * 60 * 1000, COUNT_APP = /^[a-z0-9][a-z0-9-]{0,62}$/;
   const counts = { at: 0, busy: false, timer: 0 };
-  /* Share feature counts in Settings › Privacy (wizard-ux issue 2053, switch wizard/feature-counts-privacy, off by
-   * default): a lasting privacy choice, not an experiment, so while the switch is on Try new features leaves it out
-   * (tweakRows above) and Privacy shows it as "Share feature counts with the team". Same switch, same stored choice
-   * (look.json tweaks), so every device keeps what it had and what is sent does not change; on still goes through the
+  /* Share feature counts in Settings › Privacy (wizard-ux issue 2053, on for everyone since 9 Dec 2026, was switch
+   * wizard/feature-counts-privacy): a lasting privacy choice, not an experiment, so Try new features leaves it out
+   * (tweakRows above) and Privacy shows it as "Share feature counts with the team". Same stored choice (look.json
+   * tweaks), so every device keeps what it had and what is sent does not change; on still goes through the
    * Share prompt (settingAct, askIntercept), off is one tap. On For everyone the counts switch stays locked off, so the
    * row hides there. Registered by core/privacy.js, after Private AI. */
-  function countsInPrivacy() { try { return String(document.documentElement?.dataset?.tweaks || '').split(' ').includes('wizard/feature-groups'); } catch (e) { return false; } }
-  const countsItem = () => countsInPrivacy() ? window.WosExperience?.state?.tweaks?.find(t => t.id === COUNTS_TWEAK && !t.locked) || null : null;
-  // No `available`: that gate is for real capabilities; with the move off or the switch locked, html() is just empty.
+  const countsItem = () => window.WosExperience?.state?.tweaks?.find(t => t.id === COUNTS_TWEAK && !t.locked) || null;
+  // No `available`: that gate is for real capabilities; with the switch locked, html() is just empty.
   const countsPrivacy = {
     html() { const t = countsItem(); return t ? `<div class="st-group" data-fc-privacy><h4>Feature counts</h4>${tweakSwitches([{ ...t, name: 'Share feature counts with the team' }], 'data-tweak-toggle', window.WosExperience.state.busy)}</div>` : ''; },
     act: (ctx, el) => { const b = el.closest('[data-tweak-toggle]'); return b?.dataset.tweakToggle === COUNTS_TWEAK ? settingAct(ctx, el) : false; },
@@ -1229,7 +1221,7 @@
     + `<p>Your thumbs up and down stay on this Wizard. You can also share them with the WizardOS team, so they see which test features people try and like.</p>`
     + `<p>If you choose Share, this Wizard sends only this, for each test feature you tried or gave a thumb:</p>`
     + `<ul><li>the feature’s switch id${example ? ` (this one is <code>${esc(example)}</code>)` : ''}</li><li>whether you tried it</li><li>your thumbs up or down</li><li>a random box id, so your Wizard is counted once</li></ul>`
-    + `<p>No names, messages or other content, and nothing that says who you are. Nothing is sent unless you choose Share. You can turn it off again in Settings, ${countsInPrivacy() ? 'under Privacy (Share feature counts with the team)' : 'under Try new features (Share feature counts)'}.</p>`
+    + `<p>No names, messages or other content, and nothing that says who you are. Nothing is sent unless you choose Share. You can turn it off again in Settings, under Privacy (Share feature counts with the team).</p>`
     + `<div class="st-actions"><button type="button" class="ghost" data-fc-ask-no>Don’t share</button><button type="button" class="fc-ask-yes" data-fc-ask-yes>Share</button></div></section></div>`;
   function askOpen(example) {
     if (ask.el || !document.body) return false;

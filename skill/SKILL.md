@@ -229,7 +229,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Tags only once you add one**: Tags tab once you add a tag.
 - **Tell me when Hermes is behind**: Notice, Update to the tested Hermes.
 - **Tell the team about failed updates**: A failed update files a bug.
-- **Tidier Try new features**: Sections, jump bar, pick-one rows.
 - **Twin chats**: Twin chat headers, no X.
 - **Working chats wait in Sent**: Working chats wait in Sent.
 - **Zoom in on pictures**: Zoom buttons.
@@ -241,6 +240,7 @@ Switches that are ordinary settings or views, not tester switches:
 
 No longer switches (owners and old chats may still name them):
 - **Bar tab reads AI chats**: on for all.
+- **Tidier Try new features**: on for all.
 - **Archive stays archived**: on for all.
 - **Repair the agent's Wizard connection**: on for all: `wizard link` restores a stale token; `wizard doctor` checks it.
 - **Bar: short names**: on for all.

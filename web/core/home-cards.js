@@ -144,7 +144,7 @@
     schedules: SVG(['M4 6h16v14H4z', 'M4 10h16M8 3v5M16 3v5']),
     updates: SVG(['M12 4v11M7 10l5 5 5-5', 'M5 20h14']),
     phone: SVG(['M7 3h10v18H7z', 'M11 18h2']),
-    // Try new features (wizard-os#1202, switch wizard/try-features-menu): a flask
+    // Try new features (wizard-os#1202): a flask
     'try-features': SVG(['M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3', 'M7.5 15h9']),
   };
   const pct = v => v == null || !Number.isFinite(Number(v)) ? null : Math.max(0, Math.min(100, Math.round(Number(v))));

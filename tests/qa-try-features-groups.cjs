@@ -1,30 +1,30 @@
 'use strict';
-// Try new features grouped by where the owner notices them (wizard-ux issue 2073, switch wizard/feature-groups, off by
-// default). Real phone (412 px) and desktop shells on a synthetic origin, For testers channel, every box write refused
-// except the App Manager's switch flip (answered by the fake catalog below). Switch on: the page shows the groups
+// Try new features grouped by where the owner notices them (wizard-ux issue 2073, on for everyone since 9 Dec 2026).
+// Real phone (412 px) and desktop shells on a synthetic origin, For testers channel, every box write refused
+// except the App Manager's switch flip (answered by the fake catalog below). The page shows the groups
 // Chats, Phone, Desktop, Settings, one group per app by its display name (app switches from the App Manager's catalog,
 // store-install/_feature-switches), then Behind the scenes, each A to Z; every shell switch sits in the group its
-// manifest's `area` names. QA_SWITCH=off checks today's flat A-to-Z list (no groups, no app switches). QA_OUT saves
-// screenshots. QA_WEB=<checkout>/web runs another build (the baseline).
+// manifest's `area` names. QA_OUT saves screenshots. QA_WEB=<checkout>/web runs another build (the baseline).
 const {chromium}=require('../tools/qa-playwright.cjs');
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const root=path.resolve(process.env.QA_WEB||path.join(__dirname,'../web')),origin='https://feature-groups.test',prefix='/wizard-os-home/';
 const out=process.env.QA_OUT||'';if(out)fs.mkdirSync(out,{recursive:true});
-const ON=process.env.QA_SWITCH!=='off',ID='wizard/feature-groups',LOOK='wizard/skins-look-only';
+const LOOK='wizard/skins-look-only';
 const only=(process.env.QA_CASES||'phone,desktop').split(',');
 const ORDER=['Chats','Phone','Desktop','Settings'];
 const type=f=>f.endsWith('.js')||f.endsWith('.mjs')?'text/javascript':f.endsWith('.css')?'text/css':f.endsWith('.html')?'text/html':f.endsWith('.json')?'application/json':f.endsWith('.png')?'image/png':f.endsWith('.svg')?'image/svg+xml':'application/octet-stream';
 const catalog=JSON.parse(fs.readFileSync(path.join(root,'tweaks/catalog.json'),'utf8'));
-const areaOf=id=>{try{return JSON.parse(fs.readFileSync(path.join(root,'tweaks',id,'manifest.json'),'utf8')).area||'';}catch(e){return '';}};
+const coreFeatures=(()=>{try{return JSON.parse(fs.readFileSync(path.join(root,'core/core-features.json'),'utf8'));}catch(e){return {};}})();
+const areaOf=id=>{if(Object.hasOwn(coreFeatures,id))return coreFeatures[id].area||'';try{return JSON.parse(fs.readFileSync(path.join(root,'tweaks',id,'manifest.json'),'utf8')).area||'';}catch(e){return '';}};
 const AREA={chats:'Chats',phone:'Phone',desktop:'Desktop',settings:'Settings','behind-the-scenes':'Behind the scenes'};
 (async()=>{
  const browser=await chromium.launch({headless:true});const report=[];
  try{
   for(const v of [{shell:'phone',w:412,h:892},{shell:'desktop',w:1366,h:860}].filter(v=>only.includes(v.shell))){
-   const phone=v.shell==='phone',label=`${v.shell}${ON?'':' (switch off)'}`;
+   const phone=v.shell==='phone',label=v.shell;
    const ctx=await browser.newContext({viewport:{width:v.w,height:v.h},isMobile:phone,hasTouch:phone,deviceScaleFactor:phone?2:1,serviceWorkers:'block'});
    await ctx.routeWebSocket('**/*',ws=>ws.close());
-   const mix={[LOOK]:true,...(ON?{[ID]:true}:{})};
+   const mix={[LOOK]:true};
    await ctx.addInitScript(({shell,mix})=>{if(window!==window.top)return;if(sessionStorage.getItem('qa.boot'))return;sessionStorage.setItem('qa.boot','1');const ls={'wos.shell':shell,'wos.channel.v1':'latest','wos.coached':'true','wos.tour.v1':'true','wos.welcome.v1':'done','wos.desktop-view.v1':'classic','wos.skin':'nebula','wos.skin-tweaks.v1':JSON.stringify({version:1,preset:'none',off:{},mix})};for(const[k,val]of Object.entries(ls))localStorage.setItem(k,val);},{shell:v.shell,mix});
    // The App Manager's one switch catalog: two apps with switches (Calendar, Messenger), one switch already on.
    const appSw=[{kind:'app',id:'wizard-calendar:drag-events',name:'Drag events',description:'Move an event by dragging it',app_name:'Calendar',on:false},
@@ -55,24 +55,19 @@ const AREA={chats:'Chats',phone:'Phone',desktop:'Desktop',settings:'Settings','b
    await pg.waitForFunction(()=>window.WosSettings&&(window.__wos||window.__wux)&&window.WosExperience);
    await pg.addStyleTag({content:'#wosWelcome{display:none!important}'});
    await pg.evaluate(()=>{if(window.WosWelcome?.active)window.WosWelcome.close?.();});
-   await pg.waitForFunction(([id,on])=>(document.documentElement.dataset.tweaks||'').split(' ').includes(id)===on,[ID,ON],{timeout:15000});
    await pg.waitForFunction(()=>(window.WosExperience.state.tweaks||[]).length>0,null,{timeout:15000});
    await pg.waitForFunction(()=>{const o=window.__wos?.openSettings||window.__wux?.openSettings;o();return !!document.querySelector('.st-inner .st-index nav');},null,{timeout:15000});
    await pg.locator('.st-index [data-st-page="try-features"]:visible').first().click();
    await pg.waitForTimeout(1200);
    const read=()=>pg.evaluate(()=>{const box=[...document.querySelectorAll('[data-try-features]')].find(n=>n.getClientRects().length);if(!box)return null;
-    const groups=[...box.querySelectorAll('[data-try-area]')].map(g=>({area:g.dataset.tryArea,title:g.querySelector('h5')?.textContent.trim(),rows:[...g.querySelectorAll('[data-tweak-toggle],[data-chat-tweak]')].map(b=>({id:b.dataset.tweakToggle||b.dataset.chatTweak,name:b.querySelector('b')?.textContent.trim(),on:b.getAttribute('aria-checked')==='true'}))}));
+    const groups=[...box.querySelectorAll('[data-try-area]')].map(g=>({area:g.dataset.tryArea,title:(g.querySelector('h5 span')||g.querySelector('h5'))?.textContent.trim(),rows:[...g.querySelectorAll('[data-tweak-toggle],[data-chat-tweak]')].map(b=>({id:b.dataset.tweakToggle||b.dataset.chatTweak,name:b.querySelector('b')?.textContent.trim(),on:b.getAttribute('aria-checked')==='true'}))}));
     const flat=[...box.querySelectorAll('[data-tweak-toggle],[data-chat-tweak]')].map(b=>({id:b.dataset.tweakToggle||b.dataset.chatTweak,name:b.querySelector('b')?.textContent.trim()}));
     return {groups,flat};});
    const r={case:label};let seen=await read();
    assert.ok(seen&&seen.flat.length,`${label}: Try new features lists switches`);
    r.titles=seen.groups.map(g=>`${g.title} (${g.rows.length})`);r.flat=seen.flat.map(x=>x.name);
    const shellIds=seen.flat.filter(x=>!x.id.includes(':')).map(x=>x.id);
-   if(!ON){
-    assert.equal(seen.groups.length,0,`${label}: no groups with the switch off`);
-    assert.ok(!seen.flat.some(x=>x.id.includes(':')),`${label}: no app switches with the switch off`);
-    const names=seen.flat.map(x=>x.name);assert.deepEqual(names,[...names].sort((a,b)=>a.localeCompare(b)),`${label}: today's A to Z list`);
-   }else{
+   {
     const titles=seen.groups.map(g=>g.title);
     const want=[...ORDER.filter(t=>titles.includes(t)),...['Calendar','Messenger'],...(titles.includes('Behind the scenes')?['Behind the scenes']:[])];
     assert.deepEqual(titles,want,`${label}: groups in order Chats, Phone, Desktop, Settings, apps by name, Behind the scenes`);
@@ -98,13 +93,13 @@ const AREA={chats:'Chats',phone:'Phone',desktop:'Desktop',settings:'Settings','b
    const want=catalog.tweaks.filter(id=>{const s=JSON.parse(fs.readFileSync(path.join(root,'tweaks',id,'manifest.json'),'utf8')).shells;return !Array.isArray(s)||s.includes(v.shell);});
    r.shellSwitches=shellIds.length;
    r.catalogReads=catalogReads.length;
-   if(out){await pg.evaluate(()=>{const b=[...document.querySelectorAll('[data-try-features]')].find(n=>n.getClientRects().length);b?.scrollIntoView({block:'start'});});await pg.waitForTimeout(200);await pg.screenshot({path:path.join(out,`try-groups-${v.shell}-${ON?'on':'off'}.png`)});}
-   if(out&&ON){await pg.locator('[data-try-features] [data-try-area="app:wizard-calendar"]:visible').first().evaluate(n=>n.scrollIntoView({block:'center'}));await pg.waitForTimeout(200);await pg.screenshot({path:path.join(out,`try-groups-${v.shell}-on-apps.png`)});}
+   if(out){await pg.evaluate(()=>{const b=[...document.querySelectorAll('[data-try-features]')].find(n=>n.getClientRects().length);b?.scrollIntoView({block:'start'});});await pg.waitForTimeout(200);await pg.screenshot({path:path.join(out,`try-groups-${v.shell}.png`)});}
+   if(out){await pg.locator('[data-try-features] [data-try-area="app:wizard-calendar"]:visible').first().evaluate(n=>n.scrollIntoView({block:'center'}));await pg.waitForTimeout(200);await pg.screenshot({path:path.join(out,`try-groups-${v.shell}-apps.png`)});}
    assert.deepEqual(errors,[],`${label}: no page errors`);
    r.want=want.length;report.push(r);
    await ctx.close();
   }
  }finally{await browser.close();}
  console.log(JSON.stringify(report,null,1));
- console.log(`qa-try-features-groups: ${report.length} cases passed (switch ${ON?'on':'off'})`);
+ console.log(`qa-try-features-groups: ${report.length} cases passed`);
 })().catch(e=>{console.error(e);process.exit(1);});

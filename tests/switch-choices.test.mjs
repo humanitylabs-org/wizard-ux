@@ -1,10 +1,10 @@
-// Pick one where switches clash (wizard-ux issue 2269; its switch wizard/switch-choices was folded into
-// wizard/feature-groups, off by default, 2 Dec 2026). Miguel, 1 Dec 2026:
-// several switches claim the same spot and the loser silently does nothing, so the screen doesn't match what the list says
-// is on. A manifest `choice` names the spot (catalog `choices`); with the switch on, Try new features draws each group
-// as one radio row (Shell view's markup) with "Neither (the standard look)" last, a pick turns the other members off in
-// one look.json write, a look set with two on keeps the newest one (`at`) and writes the others off once, and a bundle
-// never brings a member whose group already has a pick. Off: nothing changes.
+// Pick one where switches clash (wizard-ux issue 2269, on for everyone since 9 Dec 2026; was switch
+// wizard/switch-choices, folded into wizard/feature-groups 2 Dec 2026, then on for everyone with it, wizard-ux#2073).
+// Several switches claim the same spot and the loser silently does nothing, so the screen doesn't match what the list
+// says is on. A manifest `choice` names the spot (catalog `choices`); Try new features draws each group as one radio
+// row (Shell view's markup) with "Neither (the standard look)" last, a pick turns the other members off in one
+// look.json write, a look set with two on keeps the newest one (`at`) and writes the others off once, and a bundle
+// never brings a member whose group already has a pick. On For everyone: no rows.
 // Runs the real experience.js, look-sync.js and settings.js. (Its phone browser run, tests/qa-switch-choices.cjs, went with
 // the last real group, wizard-ux issue 2235.)
 import test from 'node:test';
@@ -18,7 +18,7 @@ import { coreClashes, coreSources, cssClashes, tweakCss } from './fixtures/switc
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const read = p => fs.readFileSync(new URL('../' + p, import.meta.url), 'utf8');
-const ID = 'wizard/feature-groups', KEY = 'wos.skin-tweaks.v1';
+const KEY = 'wos.skin-tweaks.v1';
 const BOTTOM = 'wizard/phone-bottom-tabs', PILL = 'wizard/tabs-stand-in';
 // (The other two groups' losers, top tabs, the selected-tab capsule, the TG header and the search icon, were retired on
 // 2 Dec 2026, and the last group's other member, the AI chats pill bar, is on for everyone since 3 Dec 2026 (wizard-ux
@@ -26,17 +26,6 @@ const BOTTOM = 'wizard/phone-bottom-tabs', PILL = 'wizard/tabs-stand-in';
 // Chat tabs at the bottom and a stand-in named like the pill bar, whose own id is now cleared from every device.)
 const catalog = JSON.parse(read('web/tweaks/catalog.json'));
 const manifest = id => JSON.parse(read(`web/tweaks/${id}/manifest.json`));
-
-// ---- 1, 4: the groups, declared in the manifests and the catalog ----
-// static-rule: the switch is in the catalog, off by default, linked to its issue (an inventory, not a feature)
-test('the switch ships off, linked to its issue, in Settings; the old switch migrates to it', () => {
-  const m = manifest(ID);
-  assert.ok(catalog.tweaks.includes(ID));
-  assert.ok(!catalog.defaults.includes(ID) && !(catalog.promotedDefaults || []).includes(ID), 'off by default');
-  assert.ok(m.issues.includes('humanitylabs-org/wizard-ux#2269'));
-  assert.equal(m.area, 'settings');
-  assert.equal(catalog.aliases['wizard/switch-choices'], ID, 'a saved wizard/switch-choices on stays on');
-});
 
 // static-rule: a manifest `choice` names a catalog group with two shipped members (an inventory of the groups)
 test('the groups, each member naming its group in its manifest', () => {
@@ -57,7 +46,6 @@ test('the groups, each member naming its group in its manifest', () => {
 // ---- 5: a clash is declared, never found later ----
 // Existing overlaps that are one switch building on another (not two looks for one spot), reviewed for issue 2269.
 const LAYERED = {
-  'wizard/feature-groups + wizard/settings-home': 'the Try new features menu entry lives on the Settings home pages (was the wizard/try-features-menu bundle)',
   'wizard/chats-messenger-view + wizard/desktop-dials': 'both drag a column edge; the same grabbing cursor rule',
   'wizard/ai-chats + wizard/phone-chat-bar': 'the phone chat bar fits the AI chats header on one line',
   'wizard/phone-chat-bar + wizard/twin-chats': 'twin chats draws the AI chats header the phone bar fits',
@@ -85,7 +73,7 @@ test('every clash between two switches is declared as a choice (or reviewed as o
     'these switches take over the same spot: give both manifests the same "choice" (catalog choices), so Try new features shows them as one pick-one row');
 });
 
-// ---- 2, 3, 4: the real experience.js ----
+// ---- the real experience.js ----
 async function device(mix, { channel = 'latest' } = {}) {
   const f = fixture(), requested = [], events = [];
   f.host.loadTweaks = async ids => { requested.splice(0, requested.length, ...ids); };
@@ -114,15 +102,8 @@ async function device(mix, { channel = 'latest' } = {}) {
 }
 const has = (list, ...ids) => ids.every(id => list.includes(id));
 
-test('switch off: nothing changes (both clashing switches load, no groups, no choice on the switches)', async () => {
+test('one member per group loads; the rows show it; For everyone shows no rows', async () => {
   const { E, requested } = await device({ [BOTTOM]: true, [PILL]: true });
-  assert.ok(has(requested, BOTTOM, PILL));
-  assert.deepEqual(JSON.parse(JSON.stringify(E.choices)), []);
-  assert.ok(E.state.tweaks.filter(t => [BOTTOM, PILL].includes(t.id)).every(t => t.on && !t.choice));
-});
-
-test('switch on: one member per group loads; the rows show it; For everyone shows no rows', async () => {
-  const { E, requested } = await device({ [ID]: true, [BOTTOM]: true, [PILL]: true });
   assert.equal([BOTTOM, PILL].filter(id => requested.includes(id)).length, 1, 'one AI chats tabs switch');
   const rows = Object.fromEntries(E.choices.map(c => [c.id, c]));
   assert.deepEqual(Object.keys(rows), ['ai-chats-tabs']);
@@ -130,12 +111,12 @@ test('switch on: one member per group loads; the rows show it; For everyone show
   assert.deepEqual([...rows['ai-chats-tabs'].members.map(m => m.id)].sort(), [BOTTOM, PILL].sort());
   const st = E.state.tweaks.filter(t => t.choice === 'ai-chats-tabs');
   assert.deepEqual([...st.filter(t => t.on).map(t => t.id)], [rows['ai-chats-tabs'].picked]);
-  const stable = await device({ [ID]: true, [BOTTOM]: true, [PILL]: true }, { channel: 'stable' });
+  const stable = await device({ [BOTTOM]: true, [PILL]: true }, { channel: 'stable' });
   assert.equal(stable.E.choices.length, 0);
 });
 
 test('a pick turns it on and every other member off; Neither turns them all off', async () => {
-  const { E, requested, events } = await device({ [ID]: true, [PILL]: true });
+  const { E, requested, events } = await device({ [PILL]: true });
   await E.choose('ai-chats-tabs', BOTTOM);
   assert.ok(requested.includes(BOTTOM) && !requested.includes(PILL));
   assert.equal(E.choices.find(c => c.id === 'ai-chats-tabs').picked, BOTTOM);
@@ -158,7 +139,7 @@ test('bundles: no bundle brings a member of a pick-one group', () => {
   for (const [b, members] of Object.entries(catalog.bundles || {})) for (const m of members) assert.ok(!grouped.has(m), `${b} brings ${m}, a pick-one member`);
 });
 
-// ---- 2, 3: look sync keeps one member on in the shared set ----
+// ---- look sync keeps one member on in the shared set ----
 const L = (() => { const window = {}; vm.runInNewContext(read('web/core/look-sync.js'), { window, JSON, Object, Date, Math, Number, Error, setTimeout, clearTimeout }); return window.WosLookSync; })();
 function lookDevice(doc, groups) {
   const box = { text: JSON.stringify(doc), puts: 0 };
@@ -183,7 +164,7 @@ const TOP = 'wizard/top-tabs', CAPSULE = 'wizard/phone-bar-capsule', LIT = 'wiza
 const GROUPS = [['ai-chats-tabs', TOP, BOTTOM, PILL], ['phone-bar-selected', CAPSULE, LIT]];
 
 test('a look set with two members on (today\'s boxes): the newest stays, the others are written off once', async () => {
-  const doc = { version: 1, skin: null, tweaks: { [ID]: { on: true, at: 3 }, [BOTTOM]: { on: true, at: 5 }, [PILL]: { on: true, at: 9 }, [CAPSULE]: { on: true, at: 7 }, [LIT]: { on: true, at: 4 } } };
+  const doc = { version: 1, skin: null, tweaks: { [BOTTOM]: { on: true, at: 5 }, [PILL]: { on: true, at: 9 }, [CAPSULE]: { on: true, at: 7 }, [LIT]: { on: true, at: 4 } } };
   const a = lookDevice(doc, GROUPS);
   await a.sync.sync();
   assert.ok(a.mix[PILL] && !a.mix[BOTTOM], 'the pill bar was switched on last');
@@ -210,23 +191,22 @@ test('a pick is one look.json write that turns the other members off for every d
   assert.deepEqual(Object.keys(b.mix).filter(id => b.mix[id]), [BOTTOM], 'the other device follows');
 });
 
-test('switch off (no groups): look sync leaves two members on as they are', async () => {
+test('no groups: look sync leaves two members on as they are', async () => {
   const a = lookDevice({ version: 1, skin: null, tweaks: { [BOTTOM]: { on: true, at: 5 }, [PILL]: { on: true, at: 9 } } }, []);
   await a.sync.sync(); a.sync.settle(); await a.flush();
   assert.ok(a.mix[BOTTOM] && a.mix[PILL]); assert.equal(a.puts(), 0);
 });
 
-// ---- 2: the row in Try new features (real settings.js) ----
-function settingsPage({ on, channel = 'latest' }) {
+// ---- the row in Try new features (real settings.js) ----
+function settingsPage({ grouped, channel = 'latest' }) {
   const tweaks = [
     { id: 'wizard/smart-inbox', name: 'Smart inbox', author: 'wizard', area: 'chats', on: false },
-    { id: BOTTOM, name: 'Chat tabs at the bottom', author: 'wizard', area: 'phone', on: true, ...(on ? { choice: 'ai-chats-tabs' } : {}) },
-    { id: PILL, name: 'AI chats pill bar', author: 'wizard', area: 'chats', on: !on, filedBy: 'James', ...(on ? { choice: 'ai-chats-tabs' } : {}) },
+    { id: BOTTOM, name: 'Chat tabs at the bottom', author: 'wizard', area: 'phone', on: true, ...(grouped ? { choice: 'ai-chats-tabs' } : {}) },
+    { id: PILL, name: 'AI chats pill bar', author: 'wizard', area: 'chats', on: !grouped, filedBy: 'James', ...(grouped ? { choice: 'ai-chats-tabs' } : {}) },
     { id: 'miguel/calm-offline', name: 'Calm offline card', author: 'miguel', area: 'phone', on: false },
-    { id: ID, name: 'Tidier Try new features', author: 'wizard', area: 'settings', on },
   ];
   const chosen = [];
-  const choices = () => on && channel === 'latest' ? [{ id: 'ai-chats-tabs', name: 'AI chats tabs', hint: 'Where the tabs sit', area: 'chats', picked: tweaks.find(t => t.choice && t.on)?.id || '',
+  const choices = () => grouped && channel === 'latest' ? [{ id: 'ai-chats-tabs', name: 'AI chats tabs', hint: 'Where the tabs sit', area: 'chats', picked: tweaks.find(t => t.choice && t.on)?.id || '',
     members: tweaks.filter(t => t.choice).map(t => ({ id: t.id, name: t.name, description: '', author: t.author, filedBy: t.filedBy || '' })) }] : [];
   const E = { installedReady: true, installed: async () => [], defaults: async () => ({}),
     state: { owner: 'miguel', busy: false, error: '', channel, locked: channel === 'stable', tweaks, active: [], shell: 'phone' },
@@ -249,14 +229,14 @@ function settingsPage({ on, channel = 'latest' }) {
 }
 const radios = html => [...html.matchAll(/data-choice-pick="([^"]*)" role="radio" aria-checked="(true|false)"[^>]*><span class="st-tx"><b>([^<]*)<\/b>/g)].map(m => ({ id: m[1], on: m[2] === 'true', name: m[3] }));
 
-test('switch off: Try new features is today\'s list (no pick-one row, both switches as switches)', () => {
-  const html = settingsPage({ on: false }).page();
+test('no group declared: Try new features is the plain list (no pick-one row, both switches as switches)', () => {
+  const html = settingsPage({ grouped: false }).page();
   assert.doesNotMatch(html, /data-try-choice|data-choice-pick/);
   assert.match(html, new RegExp(`data-tweak-toggle="${BOTTOM}"`)); assert.match(html, new RegExp(`data-tweak-toggle="${PILL}"`));
 });
 
-test('switch on: one radio row (members A to Z, then Neither), the members leave the plain list; a tap picks', async () => {
-  const h = settingsPage({ on: true });
+test('a group declared: one radio row (members A to Z, then Neither), the members leave the plain list; a tap picks', async () => {
+  const h = settingsPage({ grouped: true });
   const html = h.page();
   assert.match(html, /<div class="tw-choice" data-try-choice="ai-chats-tabs"><div class="st-row static tw-row"><span class="st-tx"><b>AI chats tabs<\/b><small>Where the tabs sit<\/small>/);
   assert.match(html, /role="radiogroup" aria-label="AI chats tabs"/);
@@ -272,8 +252,8 @@ test('switch on: one radio row (members A to Z, then Neither), the members leave
   assert.deepEqual(radios(h.page()).filter(r => r.on).map(r => r.id), ['']);
 });
 
-test('switch on: the row sits in its area (Chats)', () => {
-  const html = settingsPage({ on: true }).page();
+test('the row sits in its area (Chats)', () => {
+  const html = settingsPage({ grouped: true }).page();
   const chats = /data-try-area="chats"[^>]*><h5[^>]*>(?:<span>)?Chats<([^]*?)(?=<div class="tw-area|$)/.exec(html)?.[1] || '';
   assert.match(chats, /data-try-choice="ai-chats-tabs"/);
   const phone = /data-try-area="phone"[^>]*><h5[^>]*>(?:<span>)?Phone<([^]*?)(?=<div class="tw-area|$)/.exec(html)?.[1] || '';
