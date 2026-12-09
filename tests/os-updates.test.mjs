@@ -33,7 +33,7 @@ test('reads the App Manager through the Store listener and registers one Setting
   assert.equal(registered[0].id, 'updates');
   assert.equal(registered[0].available(), true);
   const h = U.html();
-  assert.match(h, /<div class="osu-card" data-osu-card="behind" role="status"><div class="osu-tx"><b data-osu-title>WizardOS update<\/b><span>Installs tonight when it’s quiet<\/span><\/div><button type="button" class="osu-go" data-osu="apply" >Install now<\/button>/);
+  assert.match(h, /<div class="osu-card" data-osu-card="behind" role="status"><div class="osu-tx"><b data-osu-title>Update available: 0\.3\.16<\/b><span>Installs tonight when it’s quiet<\/span><\/div><button type="button" class="osu-go" data-osu="apply" >Update now<\/button>/);
   assert.equal(U.cardHtml(), U.card() && h.slice(h.indexOf('<div class="osu-card"'), h.indexOf('</button></div>') + 15), 'the page leads with the same card Settings puts on top');
   assert.doesNotMatch(h, /data-osu="(?:auto|ask)"|Ask me|role="radiogroup" aria-label="Updates"/, 'no Automatic / Ask me choice on an always_auto App Manager');
   assert.match(h, /<div class="osu-sec" data-osu-auto><span class="osu-lbl">Updates<\/span><p class="st-hint">Install by themselves overnight, never during a chat\.<\/p><\/div>/);
@@ -56,16 +56,16 @@ test('Automatic / Ask me is back (wizard-app-manager#483): Ask me never installs
     state = { ...state, mode: body.mode, chosen: true }; return [200, state];
   });
   const h = U.html();
-  assert.match(h, /<div class="osu-sec" data-osu-auto><span class="osu-lbl">Updates<\/span><div class="st-seg" role="radiogroup" aria-label="Updates"><button type="button" data-osu="auto" role="radio" aria-checked="false" >Automatic<\/button><button type="button" data-osu="ask" role="radio" aria-checked="true" >Ask me<\/button><\/div><p class="st-hint">Nothing installs until you tap Install\.<\/p><\/div>/);
+  assert.match(h, /<div class="osu-sec" data-osu-auto><span class="osu-lbl">Updates<\/span><div class="st-seg" role="radiogroup" aria-label="Updates"><button type="button" data-osu="auto" role="radio" aria-checked="false" >Automatic<\/button><button type="button" data-osu="ask" role="radio" aria-checked="true" >Ask me<\/button><\/div><p class="st-hint">Nothing installs until you tap Update now\.<\/p><\/div>/);
   assert.doesNotMatch(h, /Turn on automatic updates/);
-  assert.match(U.cardHtml(), /<b data-osu-title>WizardOS update<\/b><span>Takes 10–20 minutes<\/span>[^]*>Install<\/button>/, 'Ask me shows the new version and an Install button, never "tonight"');
+  assert.match(U.cardHtml(), /<b data-osu-title>Update available: 0\.3\.16<\/b><span>Takes 10–20 minutes<\/span>[^]*>Update now<\/button>/, 'Ask me shows the new version and an Update now button, never "tonight"');
   assert.doesNotMatch(U.cardHtml(), /tonight/);
   const c = ctx();
   assert.equal(U.act(btn('auto'), c), true); await tick(); await tick();
   assert.deepEqual(calls.filter(x => x.method === 'POST').at(-1).body, { mode: 'auto' });
   assert.deepEqual(c.t.at(-1), ['✓', 'Updates: Automatic', 1800]);
   assert.match(U.html(), /data-osu="auto" role="radio" aria-checked="true" >Automatic<[^]*Install by themselves overnight, never during a chat\./);
-  assert.match(U.cardHtml(), /Installs tonight when it’s quiet[^]*>Install now<\/button>/);
+  assert.match(U.cardHtml(), /Installs tonight when it’s quiet[^]*>Update now<\/button>/);
   assert.equal(U.act(btn('ask'), c), true); await tick(); await tick();
   assert.deepEqual(calls.filter(x => x.method === 'POST').at(-1).body, { mode: 'ask' }, 'Ask me is sent again');
   assert.deepEqual(c.t.at(-1), ['✓', 'Updates: Ask me', 1800]);
@@ -165,7 +165,7 @@ test('a refused write keeps the old state and tells the owner', async () => {
 test('For testers on Linux says soon, not tonight, when the App Manager installs within the hour (wizard-app-manager#1247)', async () => {
   const T = { ...STATUS, always_auto: undefined, chosen: true, channel: 'latest', stable: '0.3.15', auto_installs: 'soon' };
   const { U } = await load(() => [200, T]);
-  assert.match(U.cardHtml(), /<b data-osu-title>WizardOS update<\/b><span>Installs soon when it’s quiet<\/span>[^]*>Install now<\/button>/);
+  assert.match(U.cardHtml(), /<b data-osu-title>Update available: 0\.3\.16<\/b><span>Installs soon when it’s quiet<\/span>[^]*>Update now<\/button>/);
   assert.match(U.html(), /<p class="st-hint">Install by themselves soon after they come out, never during a chat\.<\/p>/);
   assert.doesNotMatch(U.html(), /tonight|overnight/);
   const failed = await load(() => [200, { ...T, interrupted: true }]);
@@ -186,7 +186,7 @@ test('an update cut short by a reboot says interrupted, retrying, and offers Upd
   const ask = await load(() => [200, { ...STATUS, always_auto: undefined, mode: 'ask', chosen: true, interrupted: true }]);
   assert.match(ask.U.html(), /<b data-osu-title>WizardOS update didn’t finish<\/b>[^]*>Try again</);
   const old = await load(() => [200, { ...STATUS }]);              // an App Manager without the field: unchanged
-  assert.match(old.U.html(), /<b data-osu-title>WizardOS update<\/b>/);
+  assert.match(old.U.html(), /<b data-osu-title>Update available: 0\.3\.16<\/b>/);
 });
 
 test('channel picker: hidden on an App Manager without channels; For testers / For everyone, ids unchanged', async () => {
@@ -228,7 +228,7 @@ test('choosing For testers POSTs only {channel: "latest"} and says For testers',
 
 test('a release that only swaps the interface image says it takes about 2 minutes (App Manager quick: true)', async () => {
   const { U } = await load((m, b) => m === 'POST' ? [200, { ...STATUS, started: true, quick: true }] : [200, { ...STATUS, always_auto: undefined, mode: 'ask', chosen: true, quick: true }]);
-  assert.match(U.cardHtml(), /<b data-osu-title>WizardOS update<\/b><span>Takes about 2 minutes<\/span>[^]*>Install<\/button>/);
+  assert.match(U.cardHtml(), /<b data-osu-title>Update available: 0\.3\.16<\/b><span>Takes about 2 minutes<\/span>[^]*>Update now<\/button>/);
   const c = ctx();
   U.act(btn('apply'), c);
   await tick(); await tick();
