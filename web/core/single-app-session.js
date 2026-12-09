@@ -40,6 +40,90 @@
     head.firstChild.textContent = policy.displayName(app || { id, name: '' });
     win.classList.add('has-app-head'); // the app is presented as in a window (core/appearance-host.js)
   }
+  /* Bottom navigation (wizard-ux issue 2648, switch wizard/standalone-app-bottom-navigation, off by default): an app on its
+   * own icon gets one bar along the bottom: the places the app itself declares (WizardApp.tabs.set, the contract of
+   * wizard-ux#2544; core/app-services.js hands them here instead of drawing its tab bar), split left and right of the
+   * orb, which sits in the bar's middle (the exact middle of the safe width), and AI Chats at the far right: the app's
+   * chats button (core/app-chats.js paints it, badge and all, into this bar's right side instead of the header). The
+   * app's frame ends above the bar, so nothing of the app is under it. Look: core/home-screen-apps.css (.wapp-nav), skin
+   * tokens only. An app that declares no places (or none right now) keeps the floating orb. Off: nothing is drawn and
+   * the orb floats bottom right as before. Not on Chats' own icon. */
+  const NAV_SWITCH = 'wizard/standalone-app-bottom-navigation';
+  const navSwitch = () => { try { return (document.documentElement.dataset.tweaks || '').split(/\s+/).includes(NAV_SWITCH); } catch (_) { return false; } };
+  let nav = null, navKey = '';
+  const navRight = () => (nav?.isConnected ? nav.querySelector(':scope > [data-side="r"]') : null);
+  const navTabs = () => { try { return (frame && window.WizAppServices?.tabs?.of(frame)) || []; } catch (_) { return []; } };
+  function syncNav() {
+    // Only an app that declares places gets the bar (inside a Messenger thread, say, it declares none): otherwise the
+    // orb floats bottom right as before, never a bar holding only the orb.
+    const tabs = navTabs();
+    // tabs.of holds only the places the app was told this bar draws (its own copy hidden on that answer), so the bar
+    // follows that answer, not the switch alone: a flip waits for the reload below (restale) and never leaves the app
+    // with its places shown twice or nowhere.
+    const want = !chatsMode && !!frame?.isConnected && frame.parentNode === win && tabs.length > 0;
+    if (!want) {
+      if (nav) { nav.remove(); nav = null; navKey = ''; win.classList.remove('has-app-nav'); window.WosAppChats?.refresh?.(); syncAppOrb(); }
+      return;
+    }
+    if (!nav || nav.parentNode !== win) {
+      nav = document.createElement('nav'); nav.className = 'wapp-nav'; navKey = '';
+      nav.innerHTML = '<div class="wapp-nav-side" data-side="l"></div><span class="wapp-nav-mid" aria-hidden="true"></span><div class="wapp-nav-side" data-side="r"></div>';
+      nav.addEventListener('click', e => {
+        const b = e.target.closest?.('button'); if (!b || !nav?.contains(b)) return;
+        if (b.dataset.wact === 'appchats') window.WosAppChats?.tapButton(wid);
+        else if (b.dataset.tab && frame) {
+          // With the app's chats list (or a chat from it) over the app, a place first closes it, then opens there.
+          if (chats?.isHosted(wid)) chats.closeHosted(wid);
+          window.WizAppServices?.tabs?.tap(frame, b.dataset.tab);
+        }
+      });
+      win.append(nav); win.classList.add('has-app-nav');
+      // AI Chats is this bar's, not the header's: the header's chats button goes, and app-chats.js paints it here.
+      head?.querySelector(':scope > [data-wact="appchats"]')?.remove();
+      window.WosAppChats?.refresh?.(); syncAppOrb();
+    }
+    nav.setAttribute('aria-label', `${policy.displayName(app || { id, name: '' })} places`);
+    const key = JSON.stringify(tabs); if (key === navKey) return; navKey = key;
+    // The app's places plus AI Chats, half on each side of the orb (AI Chats always last on the right).
+    const left = Math.floor((tabs.length + 1) / 2);
+    nav.classList.toggle('dense', tabs.length + 1 - left >= 3); // three to a side: a narrower middle and smaller words
+    const btn = t => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'wapp-nav-b' + (t.on ? ' on' : ''); b.dataset.tab = t.id;
+      if (t.on) b.setAttribute('aria-current', 'page');
+      const w = document.createElement('span'); w.className = 'wapp-nav-t'; w.textContent = t.label; b.append(w);
+      if (t.count) { const c = document.createElement('i'); c.className = 'wapp-nav-n'; c.textContent = t.count > 99 ? '99+' : String(t.count); b.append(c); }
+      b.setAttribute('aria-label', t.label + (t.count ? `, ${t.count}` : ''));
+      return b;
+    };
+    nav.querySelector(':scope > [data-side="l"]').replaceChildren(...tabs.slice(0, left).map(btn));
+    const right = navRight(), chatsBtn = right.querySelector(':scope > [data-wact="appchats"]');
+    for (const b of [...right.querySelectorAll(':scope > [data-tab]')]) b.remove();
+    for (const t of tabs.slice(left)) right.insertBefore(btn(t), chatsBtn);
+  }
+  // What app-services.js answers an app's WizardApp.tabs.set here: whether this bar draws its places now.
+  window.WizAppServices?.tabs?.presenter?.(f => navSwitch() && !chatsMode && !!f && f === frame && f.isConnected && f.parentNode === win);
+  // The switch flipped with the app open: the app hid (or kept) its own places on the old answer, so it is reloaded at
+  // the place it is on to ask again; while it holds unsaved work (WizardApp.update.hold) it waits until that is released.
+  function restale() {
+    if (!frame || window.WizAppServices?.tabs?.stale?.(frame) !== true) return;
+    window.WizAppServices.expectLoad?.(frame);
+    try { frame.contentWindow.location.reload(); } catch (_) { try { frame.src = frame.src; } catch (_) {} }
+  }
+  addEventListener('wizard:app-tabs', () => syncNav());
+  addEventListener('wizard:app-holds', () => restale());
+  // An app's window attaches no skin host (only Chats' does, below), so the experience never applied the owner's switch
+  // list here and the device's boot guess of it ran out after 20 s (core/skin-host-host.js BOOT_GUESS_MS): this bar's
+  // switch dropped off by itself. While it is on, the experience is asked for the real list once it has loaded (the slim
+  // page brings it with its extras, core/pin-doc.js) and again on every return to the page (the switch may have been
+  // turned off elsewhere meanwhile); with no shell that only paints data-tweaks, no tweak package runs in the app's
+  // window. Off: nothing is asked, as before.
+  if (!chatsMode) {
+    const switches = () => { if (!navSwitch() || !window.WosExperience?.refresh) return; try { void Promise.resolve(window.WosExperience.refresh()).catch(() => {}); } catch (_) {} };
+    addEventListener('wos:pin-extras', switches, { once: true });
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', switches, { once: true }); else switches();
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) switches(); });
+  }
+  try { new MutationObserver(() => { syncNav(); restale(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] }); } catch (_) {}
   /* Orb in every app (wizard-ux issue 2273, on for everyone; core/app-chats.js): an app opened
    * from its own home-screen icon has no bar, so it gets the orb at the bottom right, in the same spot for every app. A
    * tap talks to this app (tap again to send); the new chat opens over the app. The app's chats open from the header's
@@ -78,7 +162,7 @@
       if (el && chats?.isHosted(wid) && !threadWindow.thread && !el.contains(document.activeElement) && !chats.holdList?.(wid)) chats.renderChatList(threadWindow, el);
     });
   }
-  const orbFacts = () => !chatsMode && frame?.isConnected && frame.parentNode === win ? { wid, app: app?.id || id, name: policy.displayName(app || { id, name: '' }), el: win, bar: head, body: win } : null;
+  const orbFacts = () => !chatsMode && frame?.isConnected && frame.parentNode === win ? { wid, app: app?.id || id, name: policy.displayName(app || { id, name: '' }), el: win, bar: navRight() || head, body: win } : null;
   const orbCtx = () => ({ ...orbFacts(), toast, paint: syncAppOrb,
     openThread: (sid, opts) => chats?.openHosted(wid, frame, sid, opts) === true || slimThread(sid, opts),
     newChat: opts => chats?.openHosted(wid, frame, '__new__', opts) === true || slimThread('__new__', opts) });
@@ -181,6 +265,12 @@
     const o = { left: wr.left + appOrb.offsetLeft, top: wr.top + appOrb.offsetTop, width: appOrb.offsetWidth, height: appOrb.offsetHeight };
     const rest = { left: o.left, right: o.left + o.width, top: o.top, bottom: o.top + o.height };
     let lift = 0, aside = false;
+    if (nav?.isConnected) { // in the bottom bar (issue 2648): over no part of the app, so nothing to clear
+      if (orbAside) { orbAside = false; appOrb.classList.remove('aside'); }
+      if (orbLift) { orbLift = 0; win.style.setProperty('--wapp-orb-lift', '0px'); }
+      if (liftInset && liftInset !== '0px') { liftInset = '0px'; try { frame.contentDocument?.documentElement.style.setProperty('--wos-orb-inset', '0px'); liftOwnStyle = frame.contentDocument?.documentElement.getAttribute('style') ?? null; } catch (_) {} }
+      return;
+    }
     const BB = window.WizBrowserBoundary, box = { x: rest.left - fr.left, y: rest.top - fr.top, w: rest.right - rest.left, h: rest.bottom - rest.top };
     if (!doc?.documentElement && BB?.orbSpot && o.width) {
       // A sandboxed app (browser boundary): the app itself works it out and tells the shell (core/browser-boundary-client.js).
@@ -676,6 +766,7 @@
     frame.src = linked || (saved?.v === 1 && saved.base === next.url && policy.within(saved.href, next.url) ? saved.href : next.url);
     // Attach before frontend scripts run: shared capture/share/appearance/reading, not a nested shell.
     win.appendChild(frame); if (typeof syncHead === 'function') syncHead(); // (some tests run this mount on its own)
+    if (typeof syncNav === 'function') syncNav();
     if (typeof syncAppOrb === 'function') syncAppOrb();
     const mountedFrame = frame;
     detach = window.WizAppServices?.attach(frame, { appId:next.id || id, path:next.url,
