@@ -104,3 +104,17 @@ test('the empty slot\'s menu starts with Get Messenger; with Messenger in the sl
   a.A.close?.(); a.A.openFor('apps', 'tap'); await nap();
   assert.ok(!a.rows().includes('h:Get Messenger'), JSON.stringify(a.rows()));
 });
+
+// wizard-ux issue 2631 took the general All apps Available list away (apGetApp/apGetBtn now have only this one
+// caller): Get Messenger here still follows the shell's install tracker like a Get in the App Store, so a reload
+// keeps the ring, and a failed install says why and offers Get again.
+test('Get Messenger follows the shell\'s install tracker; a reload keeps the ring; a failed install offers Get again', async () => {
+  const h = await slotMenu({ installed: false, slot: '' });
+  const starts = []; h.ctx.window.WizCore.installs = { start: d => starts.push(d), list: () => [] };
+  h.click({ apgetApp: 'messenger' });
+  assert.match(h.panel.querySelector('[data-apbody]').innerHTML, /data-apget-app="messenger" data-state="busy"/);
+  assert.deepEqual(JSON.parse(JSON.stringify(starts)), [{ id: 'messenger', job: 'messenger', name: 'Messenger', view: true }], 'the tracker follows the Get');
+  for (let i = 0; i < 5; i++) await nap();
+  assert.match(h.panel.querySelector('[data-apbody]').innerHTML, /data-apget-app="messenger" data-state="get"/, 'the install module cannot load here, so it offers Get again');
+  assert.equal(h.toasts.length, 1, 'a failed Get says so');
+});

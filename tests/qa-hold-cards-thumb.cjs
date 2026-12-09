@@ -1,31 +1,33 @@
 'use strict';
-// Hold cards within thumb reach (wizard-ux issue 2630, switch wizard/hold-cards-thumb, off by default), in a real
-// browser on a disposable synthetic box (every write is refused or answered by the fixture). A phone with touch at
-// QA_WIDTH (320, 393, 412) x QA_HEIGHT (844; 640 a small phone), in QA_SKIN, with QA_SWITCH=on|off. Fourteen folders and eight apps (four pinned,
+// Hold cards within thumb reach (wizard-ux issue 2630, on for everyone since 9 Dec 2026), in a real browser on a
+// disposable synthetic box (every write is refused or answered by the fixture). A phone with touch at QA_WIDTH
+// (320, 393, 412) x QA_HEIGHT (844; 640 a small phone), in QA_SKIN. Fourteen folders and eight apps (four pinned,
 // four recent), so both cards are taller than the room above the bar. The issue's Done-when, measured:
 // 1. each hold card opens directly above the icon that opened it (its box spans the icon's centre, its bottom is above
 //    the icon) and stays clear of the orb (no overlap with #orbWrap), with a pointer at the icon;
-// 2. on: the AI chats card has Folders above and Inbox and Sent as its bottom rows, in view, right above the icon;
-//    off: Inbox, Sent first, as on main;
-// 3. Messages and Apps open the same card; on: its Recent rows are in view at the card's bottom; picking a Recent app by
+// 2. the AI chats card has Folders above and Inbox and Sent as its bottom rows, in view, right above the icon;
+// 3. Messages and Apps open the same card; its Recent rows are in view at the card's bottom; picking a Recent app by
 //    hold, slide and release changes only the held slot;
-// 4. a tap goes to the place; a hold opens the card and (on) it stays after the finger lifts on nothing (off: it
-//    closes, as on main); slide-and-release picks; a tap outside or on the origin icon closes it; one card at a time;
-// 5. a hold on Home or the orb opens no card; the desktop shell reads the switch as off (WizCore.phoneBar.thumb()).
-// Usage: QA_PLAYWRIGHT=<module> [QA_SKIN=nebula] [QA_WIDTH=393] [QA_HEIGHT=844] [QA_SWITCH=on] [QA_WEB=<web dir>] [QA_OUT=dir]
+// 4. a tap goes to the place; a hold opens the card and it stays after the finger lifts on nothing; slide-and-release
+//    picks; a tap outside or on the origin icon closes it; one card at a time;
+// 5. a hold on Home or the orb opens no card; the desktop shell reads no card either (WizCore.phoneBar.thumb()).
+// QA_STAGE=baseline only records what a build shows, with no assertions, so it also runs against a parent build
+// that still carries the switch (QA_WEB=<that build's web dir>; there the cards keep their old look and order).
+// Usage: QA_PLAYWRIGHT=<module> [QA_SKIN=nebula] [QA_WIDTH=393] [QA_HEIGHT=844] [QA_STAGE=baseline] [QA_WEB=<web dir>] [QA_OUT=dir]
 //        node tests/qa-hold-cards-thumb.cjs
-const assert = require('node:assert/strict');
+const strict = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
 const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const repo = path.resolve(__dirname, '..'), origin = 'https://hold-cards-2630.test', prefix = '/wizard-os-home/';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'hold-cards-thumb-evidence');
-const SKIN = process.env.QA_SKIN || 'nebula', WIDTH = +(process.env.QA_WIDTH || 393), HEIGHT = +(process.env.QA_HEIGHT || 844), ON = (process.env.QA_SWITCH || 'on') === 'on';
-const ID = 'wizard/hold-cards-thumb';
+const SKIN = process.env.QA_SKIN || 'nebula', WIDTH = +(process.env.QA_WIDTH || 393), HEIGHT = +(process.env.QA_HEIGHT || 844);
+const BASELINE = process.env.QA_STAGE === 'baseline';
+const assert = BASELINE ? new Proxy(() => {}, { get: () => () => {} }) : strict;
 fs.mkdirSync(out, { recursive: true });
 const nap = ms => new Promise(r => setTimeout(r, ms));
-const tag = `${SKIN}-${WIDTH}x${HEIGHT}-${ON ? 'on' : 'off'}`;
-const report = { origin, web, skin: SKIN, width: WIDTH, switch: ON, steps: {} };
+const tag = `${SKIN}-${WIDTH}x${HEIGHT}`;
+const report = { origin, web, skin: SKIN, width: WIDTH, baseline: BASELINE, steps: {} };
 const APPS = [['messenger', 'Messenger'], ['calendar', 'Calendar'], ['notes', 'Notes'], ['music', 'Music'], ['maps', 'Maps'], ['files', 'Files'], ['books', 'Books'], ['photos', 'Photos'], ['podcasts', 'Podcasts']];
 const stub = name => `<!doctype html><meta name="viewport" content="width=device-width"><body style="margin:0;font:16px system-ui;background:#111;color:#eee"><p style="padding:16px">${name}</p></body>`;
 const iso = t => new Date(t).toISOString(), now = Date.now();
@@ -38,14 +40,13 @@ const TAGS = FOLDERS.map((name, i) => ({ id: 'f' + i, agent: 'hermes', name, ord
   let page;
   try {
     await context.routeWebSocket('**/*', w => w.close());
-    await context.addInitScript(({ mix, skin, apps }) => {
+    await context.addInitScript(({ skin, apps }) => {
       if (window !== top) return;
       if (sessionStorage.getItem('qaBoot')) return; sessionStorage.setItem('qaBoot', '1');
       for (const [k, v] of Object.entries({ 'wos.shell': 'phone', 'wux.shell': 'phone', 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.tour.done': '1', 'wos.welcome.v1': 'done', 'wos.voiceTipSeen': 'true', 'wos.skin': skin,
         'wos.channel.v1': 'latest', 'wos.recent': JSON.stringify(['calendar', 'notes', 'music', 'maps']), 'wos.apps.favorites.v1': JSON.stringify(['files', 'books', 'photos', 'podcasts']),
-        'wux.apps.v1': JSON.stringify(apps.map(([id, name]) => ({ id, name, url: `/${id}/`, source: 'apps.json', kind: 'wizard' }))),
-        'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix }) })) localStorage.setItem(k, v);
-    }, { mix: { [ID]: ON }, skin: SKIN, apps: APPS });
+        'wux.apps.v1': JSON.stringify(apps.map(([id, name]) => ({ id, name, url: `/${id}/`, source: 'apps.json', kind: 'wizard' }))) })) localStorage.setItem(k, v);
+    }, { skin: SKIN, apps: APPS });
     const serve = async r => {
       const q = r.request(), u = new URL(q.url()), method = q.method(), p = u.pathname;
       if (u.origin !== origin) { entry.refused.push({ method, url: q.url(), reason: 'external' }); return r.abort(); }
@@ -81,9 +82,8 @@ const TAGS = FOLDERS.map((name, i) => ({ id: 'f' + i, agent: 'hermes', name, ord
     await page.goto(origin + prefix + 'index.html?phone');
     await page.waitForFunction(() => window.__wos && !window.WosWelcome?.active && window.WosExperience?.state.tweaks.length && !window.WosExperience.state.busy && window.WizCore?.phoneSections && window.WizCore?.appsPanel);
     await page.addStyleTag({ content: '#wosWelcome{display:none!important}' });
-    if (ON) await page.waitForFunction(id => (document.documentElement.dataset.tweaks || '').split(' ').includes(id), ID, { timeout: 15000 });
     report.thumb = await page.evaluate(() => (window.WizCore.phoneBar.thumb?.() ?? false));
-    assert.equal(report.thumb, ON, 'the switch reads ' + (ON ? 'on' : 'off'));
+    if (!BASELINE) assert.equal(report.thumb, true, 'the phone always draws the thumb-reach order');
     const cdp = await context.newCDPSession(page);
     const shot = async name => { await page.evaluate(() => document.fonts.ready); await nap(350); await page.screenshot({ path: path.join(out, `${tag}-${name}.png`) }); };
     const center = async sel => { const b = await page.locator(sel).first().boundingBox(); assert.ok(b, 'no box for ' + sel); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
@@ -136,27 +136,20 @@ const TAGS = FOLDERS.map((name, i) => ({ id: 'f' + i, agent: 'hermes', name, ord
     const [ib, sn] = rowsOf(s, ['Inbox', 'Sent']), folders = s.rows.filter(r => !r.head && FOLDERS.includes(r.name));
     assert.ok(ib && sn && folders.length, '2. Inbox, Sent and folders listed ' + JSON.stringify(s.rows));
     assert.ok(s.rows.some(r => r.head && r.name === 'Folders'), '2. the Folders heading stays');
-    if (ON) {
-      assert.ok(ib.inView && sn.inView, '2. Inbox and Sent are in view');
-      assert.ok(folders.every(f => f.top < ib.top) && ib.top < sn.top, '2. Folders above, Inbox then Sent at the bottom');
-      assert.ok(s.box.bottom - sn.bottom <= 24, '2. Sent is the card\'s last row ' + JSON.stringify({ sn, box: s.box }));
-      assert.ok(s.foot, '2. Inbox and Sent are a fixed block under the folder list');
-    } else {
-      assert.ok(ib.top < sn.top && folders.every(f => f.top > sn.top), 'off: Inbox, Sent first, then Folders (as on main)');
-      assert.ok(!s.foot, 'off: no bottom block');
-    }
+    assert.ok(ib.inView && sn.inView, '2. Inbox and Sent are in view');
+    assert.ok(folders.every(f => f.top < ib.top) && ib.top < sn.top, '2. Folders above, Inbox then Sent at the bottom');
+    assert.ok(s.box.bottom - sn.bottom <= 24, '2. Sent is the card\'s last row ' + JSON.stringify({ sn, box: s.box }));
+    assert.ok(s.foot, '2. Inbox and Sent are a fixed block under the folder list');
     await shot('1-chats-hold');
     // slide onto Sent and let go: Sent opens
     await slide(h, await rowAt('chatsSwitch', 'Sent')); await h.lift();
     s = await step('chats-slide-sent'); assert.equal(s.card, null, '4. letting go on a row closes it'); assert.equal(s.current, 'chats'); assert.equal(s.view, 'sent', '4. slide and release picks Sent');
-    // a hold, then the finger lifts on the tile itself: on, the card stays open (off: it closes, as on main); nothing
-    // changes; a tap on the origin icon then closes it
+    // a hold, then the finger lifts on the tile itself: the card stays open; nothing changes; a tap on the origin
+    // icon then closes it
     h = await hold('chats'); await h.lift(); s = await step('chats-hold-release');
     assert.equal(s.view, 'sent', 'let go on nothing: no change');
-    if (ON) {
-      assert.equal(s.card, 'chatsSwitch', '4. on: the card stays open after release'); await shot('1b-chats-released');
-      await tap(tile('chats')); s = await measure(); assert.equal(s.card, null, '4. a tap on the origin icon closes it'); assert.equal(s.view, 'sent');
-    } else assert.equal(s.card, null, 'off: closed on release, as on main');
+    assert.equal(s.card, 'chatsSwitch', '4. the card stays open after release'); await shot('1b-chats-released');
+    await tap(tile('chats')); s = await measure(); assert.equal(s.card, null, '4. a tap on the origin icon closes it'); assert.equal(s.view, 'sent');
     // a tap on Chats while on Chats opens the same card and it waits; a tap on the origin closes it
     await tap(tile('chats')); s = await step('chats-tap'); placed(s, 'chats', 'AI chats by tap');
     await nap(800); assert.ok((await measure()).card, '4. the card stays open');
@@ -168,16 +161,13 @@ const TAGS = FOLDERS.map((name, i) => ({ id: 'f' + i, agent: 'hermes', name, ord
     assert.ok(rec > pin && pin >= 0, '3. Pinned then Recent ' + JSON.stringify(s.rows.map(r => r.name)));
     const recRows = s.rows.slice(rec + 1).filter(r => !r.head);
     assert.ok(recRows.length >= 2, '3. Recent apps listed ' + JSON.stringify(recRows));
-    if (ON) {
-      assert.ok(recRows.every(r => r.inView), '3. on: every Recent row is in view ' + JSON.stringify(recRows));
-      assert.ok(s.box.bottom - recRows[recRows.length - 1].bottom <= 24, '3. on: Recent ends the card, right above the icon');
-    }
+    assert.ok(recRows.every(r => r.inView), '3. every Recent row is in view ' + JSON.stringify(recRows));
+    assert.ok(s.box.bottom - recRows[recRows.length - 1].bottom <= 24, '3. Recent ends the card, right above the icon');
     report.steps.slotRecentInView = recRows.filter(r => r.inView).length;
     await shot('2-slot-hold');
     // slide onto a Recent app (Calendar) and let go: only the Messenger slot changes
     const appsBefore = s.appsFront;
     const target = recRows.find(r => r.name === 'Calendar') ? 'Calendar' : recRows[0].name;
-    if (!ON) { await page.locator(`#appsPanel .ap-open:has(.ap-nm:text-is("${target}"))`).first().scrollIntoViewIfNeeded(); await nap(200); }
     await slide(h, await rowAt('appsPanel', target)); await h.lift();
     s = await step('slot-slide-pick'); assert.equal(s.card, null);
     assert.equal(s.current, 'slot', '3. the picked app shows in the Messages slot'); assert.equal(s.slotId, target.toLowerCase(), '3. the Messages slot holds it');
@@ -186,16 +176,14 @@ const TAGS = FOLDERS.map((name, i) => ({ id: 'f' + i, agent: 'hermes', name, ord
     h = await hold('apps'); s = await step('apps-hold'); placed(s, 'apps', 'Apps'); assert.equal(s.card, 'appsPanel', '3. the same card');
     await shot('3-apps-hold');
     await h.lift(); s = await step('apps-hold-release');
-    if (ON) {
-      // on: let go on nothing, the card stays; a tap outside closes it without changing anything
-      assert.equal(s.card, 'appsPanel', '4. on: the Apps card stays open after release');
-      await tap({ x: 20, y: 120 }); s = await measure(); assert.equal(s.card, null, '4. a tap outside closes it');
-      assert.equal(s.slotId, target.toLowerCase(), 'nothing changed'); assert.equal(s.current, 'slot', 'the place in front is unchanged');
-      // and the Messages card from Home: held, released on nothing, then its icon tapped: closed, still Home
-      await tap(tile('home')); h = await hold('slot'); await h.lift(); s = await measure(); assert.equal(s.card, 'appsPanel', '4. stays open');
-      await tap(tile('slot')); s = await step('slot-origin-tap'); assert.equal(s.card, null, '4. a tap on the origin icon closes it');
-      assert.equal(s.current, 'home', '4. the origin tap changes no place');
-    } else assert.equal(s.card, null, 'off: closed on release, as on main');
+    // let go on nothing, the card stays; a tap outside closes it without changing anything
+    assert.equal(s.card, 'appsPanel', '4. the Apps card stays open after release');
+    await tap({ x: 20, y: 120 }); s = await measure(); assert.equal(s.card, null, '4. a tap outside closes it');
+    assert.equal(s.slotId, target.toLowerCase(), 'nothing changed'); assert.equal(s.current, 'slot', 'the place in front is unchanged');
+    // and the Messages card from Home: held, released on nothing, then its icon tapped: closed, still Home
+    await tap(tile('home')); h = await hold('slot'); await h.lift(); s = await measure(); assert.equal(s.card, 'appsPanel', '4. stays open');
+    await tap(tile('slot')); s = await step('slot-origin-tap'); assert.equal(s.card, null, '4. a tap on the origin icon closes it');
+    assert.equal(s.current, 'home', '4. the origin tap changes no place');
     await tap(tile('apps')); if (!(await measure()).card) await tap(tile('apps'));
     s = await measure(); assert.equal(s.card, 'appsPanel', 'tap opens the Apps card');
     await tap({ x: 20, y: 120 }); s = await measure(); assert.equal(s.card, null, '4. a tap outside closes it'); assert.equal(s.slotId, target.toLowerCase(), 'nothing changed');
@@ -209,10 +197,9 @@ const TAGS = FOLDERS.map((name, i) => ({ id: 'f' + i, agent: 'hermes', name, ord
     const orb = await page.locator('#orbWrap').boundingBox();
     if (orb) { h = await holdAt({ x: orb.x + orb.width / 2, y: orb.y + orb.height / 2 }); s = await measure(); report.steps.orbHold = { card: s.card }; assert.equal(s.card, null, '5. the orb hold opens no card'); await touch('touchEnd', []); await nap(900); }
     assert.deepEqual(entry.errors, [], 'no page errors');
-    // 5. desktop: the same switch reads off there
+    // 5. desktop: no hold cards there either
     const deskCtx = await browser.newContext({ viewport: { width: 1280, height: 800 }, serviceWorkers: 'block' });
     await deskCtx.routeWebSocket('**/*', w => w.close()); await deskCtx.route('**/*', serve);
-    await deskCtx.addInitScript(mix => { if (window === top) localStorage.setItem('wos.skin-tweaks.v1', JSON.stringify({ version: 1, preset: 'none', off: {}, mix })); }, { [ID]: ON });
     const desk = await deskCtx.newPage();
     await desk.goto(origin + prefix + 'desktop.html');
     await desk.waitForFunction(() => window.WizCore?.phoneBar && window.WosExperience?.state.tweaks.length && !window.WosExperience.state.busy, null, { timeout: 30000 });
