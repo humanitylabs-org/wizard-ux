@@ -51,6 +51,7 @@ test('the Apps slot\'s menu opens the app in Apps, as before; its own app is mar
 
 test('a long press opens the same menu; letting go on a row picks it, on nothing it stays open; no nine bubbles', async () => {
   const h = harness(), { pins } = on(h);
+  h.ctx.window.WizCore.phoneBar = { thumb: () => true, point() {} }; // wizard-ux issue 2630: on for everyone on the phone
   const api = h.api;
   let f = finger(h, row(h, 'calendar'));
   api.appsPanelHold(f.ev('pointerdown'), 'slot'); await nap(400);
@@ -79,6 +80,7 @@ test('no switch: the catalog no longer lists wizard/slot-menus; a hold on the Ap
   assert.ok(!cat.tweaks.includes('wizard/slot-menus'));
   assert.ok(Object.entries(cat.bundles || {}).every(([k, m]) => k !== 'wizard/slot-menus' && !m.includes('wizard/slot-menus')));
   const h = harness(), f = finger(h, null);
+  h.ctx.window.WizCore.phoneBar = { thumb: () => true, point() {} }; // wizard-ux issue 2630: on for everyone on the phone
   h.A.openFor('slot', 'tap');
   assert.equal(h.A.target(), 'slot', 'with no bar of its own: still the Messenger slot\'s menu'); h.A.close();
   h.api.appsPanelHold(f.ev('pointerdown')); await nap(400);

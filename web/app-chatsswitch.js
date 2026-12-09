@@ -47,17 +47,17 @@ function csSheetHtml(S, w, esc, n, top = false) {
 /* The phone's Chats menu (wizard-ux issue 2232, one menu on the bar): the views in the Apps menu's panel (its rows,
  * header lines and look, core/phone-sections.css .ap-*): Inbox · Sent · Archived first, then the tags and the other
  * agents, each a row with its icon and name. Tap waits, hold and let go picks. */
-/* `thumb()` (wizard-ux issue 2630, WizCore.phoneBar.thumb, on for everyone): Folders and Agents on top and Inbox ·
- * Sent · Archived last, as a block under the scrolling list that never scrolls away, right above the AI chats icon
- * the thumb is on. No folders or agents: one plain list, same order as before the change. */
-function csPanelHtml(S, w, esc, n) {
+/* `thumb()` (wizard-ux issue 2630, WizCore.phoneBar.thumb, on for everyone on the phone): Folders and Agents on top and
+ * Inbox · Sent · Archived last, as a block under the scrolling list that never scrolls away, right above the AI chats
+ * icon the thumb is on. No folders or agents: one plain list, same order as before the change. */
+function csPanelHtml(S, w, esc, n, thumb = false) {
   const v = S.views(w);
   const row = (key, label, icon, tail = '') => `<div class="ap-row${key === v.cur ? ' ap-cur' : ''}"><button type="button" class="ap-open" role="menuitem" data-csview="${esc(key)}"${key === v.cur ? ' aria-current="true"' : ''} aria-label="${esc(label)}${key === 'inbox' && n ? `, ${esc(n)} waiting` : ''}">`
     + `<span class="ap-ic cs-api" aria-hidden="true">${icon}</span><span class="ap-nm">${esc(label)}</span>${tail}</button></div>`;
   const base = v.base.map(b => row(b.key, b.label, `<svg viewBox="0 0 24 24">${CS_SVG[b.key]}</svg>`, b.key === 'inbox' && n ? `<b class="cs-apn">${esc(n)}</b>` : ''));
   const list = (kind, head) => { const g = v.grid.filter(t => t.kind === kind); return g.length ? `<div class="ap-h"><span class="ap-ht">${head}</span></div><div class="ap-list" role="group" aria-label="${head}">${g.map(t => row(t.key, t.label, t.kind === 'agent' ? t.sigil : esc(t.emoji || '#'), t.unread ? '<i class="cs-apdot" aria-hidden="true"></i>' : '')).join('')}</div>` : ''; };
   const baseList = `<div class="ap-list" role="group" aria-label="Inbox, Sent and Archived">${base.join('')}</div>`, more = list('tag', 'Folders') + list('agent', 'Agents');
-  if (more) return `<div class="ap-body" data-csbody>${more}</div><div class="cs-foot" data-csfoot>${baseList}</div>`;
+  if (thumb && more) return `<div class="ap-body" data-csbody>${more}</div><div class="cs-foot" data-csfoot>${baseList}</div>`;
   return `<div class="ap-body" data-csbody>${baseList}${more}</div>`;
 }
 window.WizCore.appParts.chatsswitch = function ({ $, appVars, CHATS, CHATS_APP, device, esc, mainChats, phoneBack, vib }) {
@@ -90,7 +90,7 @@ window.WizCore.appParts.chatsswitch = function ({ $, appVars, CHATS, CHATS_APP, 
   csEl.className = 'ap-panel cs-ap'; csEl.id = 'chatsSwitch'; csEl.setAttribute('role', 'dialog'); csEl.setAttribute('aria-label', 'Chats views'); csEl.hidden = true;
   device.append(csScrim, csEl);
   var csState = { open: false, hold: null, hot: '', closedAt: 0 };
-  function csHtml() { return csPanelHtml(S(), csWin(), esc, window.WizCore.workspaceNav?.label?.(CHATS_APP.id) || ''); }
+  function csHtml() { return csPanelHtml(S(), csWin(), esc, window.WizCore.workspaceNav?.label?.(CHATS_APP.id) || '', !!window.WizCore.phoneBar?.thumb?.()); }
   // The menu sits right above the bar (and clears the orb's top), wherever the skin and the phone put them.
   function csPlace() {
     const bar = $('#dock'), dv = device.getBoundingClientRect(), r = bar?.getBoundingClientRect(); if (!r || !r.height) return;
@@ -181,9 +181,9 @@ window.WizCore.appParts.chatsswitch = function ({ $, appVars, CHATS, CHATS_APP, 
       csQuiet = Date.now() + 700; csState.hold = null;
       const lit = csState.hot, it = e.type === 'pointerup' ? csItemAt(e.clientX, e.clientY) : null;
       if (it) { csPick(it.dataset.csview); return; }
-      // Within thumb reach (wizard-ux issue 2630, on for everyone): let go on nothing, the card stays, waiting for a
-      // tap (a tap outside or on the tile closes it); a flick is still the flip.
-      if (!(flick && !lit) && f.opened) { csEl.dataset.how = 'tap'; return; }
+      // Within thumb reach (wizard-ux issue 2630, on for everyone on the phone): let go on nothing, the card stays,
+      // waiting for a tap (a tap outside or on the tile closes it); a flick is still the flip.
+      if (!(flick && !lit) && f.opened && window.WizCore.phoneBar?.thumb?.()) { csEl.dataset.how = 'tap'; return; }
       csClose(); // let go on nothing, or back on the tile: no change
       // A quick sideways flick that a busy phone saw as a hold (its moves came in after the hold timer): still the flip.
       if (flick && !lit && Math.abs(dy) < 30 && Date.now() - f.at < 700) csSwipe(dx);

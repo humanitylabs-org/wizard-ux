@@ -49,7 +49,7 @@ function shell({ on = true, current = 'chats', recent = null, views = ['inbox', 
     requestAnimationFrame: f => f(), MutationObserver: class { observe() {} }, addEventListener() {}, Date, Math, JSON, Object, Array, String, console,
   };
   ctx.window.window = ctx.window; vm.createContext(ctx);
-  ctx.window.WizCore.phoneBar = { doubleTap: barDoubleTap }; // (the bar's shared double-tap timer, core/phone-bar.js)
+  ctx.window.WizCore.phoneBar = { doubleTap: barDoubleTap, thumb: () => true }; // (the bar's shared double-tap timer, core/phone-bar.js; wizard-ux issue 2630: on for everyone on the phone)
   vm.runInContext(read('app-chatsswitch.js'), ctx);
   const back = [];
   const api = ctx.window.WizCore.appParts.chatsswitch({ $: s => ({ '#dock': dock, '#orbWrap': orb })[s] || null, appVars: { desks: [{ id: 'dc', wins: ['c'] }], W: { c: w }, sheet: null }, CHATS: { switcher: S, ch: id => (id === 'app' ? { appList: 'wizard-calendar' } : chatState), isHosted: id => id === 'app', chatsBack: win => { calls.back = (calls.back || 0) + 1; if (leave) win.thread = null; }, clearAll: () => { calls.clear++; chatState.q = ''; chatState.filter = ''; } }, CHATS_APP: { id: 'wizard' },
