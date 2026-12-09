@@ -156,8 +156,9 @@
     if (typeof v === 'boolean') return v;
     if (typeof v === 'string') return v.length <= 32 ? v : null;
     if (v && typeof v === 'object') {
-      if (v.unavailable === true) return { unavailable: true };
-      if (typeof v.text === 'string' && v.text.length <= 200000) return { text: v.text };
+      // A plain reason (Look up: what is missing) and the model that answered may come along, as short strings only.
+      if (v.unavailable === true) return typeof v.reason === 'string' ? { unavailable: true, reason: v.reason.slice(0, 240) } : { unavailable: true };
+      if (typeof v.text === 'string' && v.text.length <= 200000) return typeof v.model === 'string' && v.model.length <= 100 ? { text: v.text, model: v.model } : { text: v.text };
       // The fingerprint vault: the app's own secret (open), or whether one is saved (has, seal, forget).
       if (typeof v.secret === 'string' && v.secret.length <= 4096) return { secret: v.secret };
       if (typeof v.saved === 'boolean') return typeof v.available === 'boolean' ? { available: v.available, saved: v.saved } : { saved: v.saved };

@@ -85,10 +85,3 @@ test('postMessage transport admits lookup.explain and the app SDK sends only the
   assert.ok(app.delays.includes(60000));
   app.reply(req, { text: 'words', model: 'm' }); assert.equal((await asked).text, 'words');
 });
-
-test('the browser boundary serves lookup.explain on both sides of the channel', () => {
-  for (const file of ['browser-boundary.js', 'browser-boundary-client.js']) {
-    assert.match(readFileSync(new URL('../web/core/' + file, import.meta.url), 'utf8'), /'voice\.transcribe', 'lookup\.explain'/, file);
-  }
-  assert.match(services, /if \(method === 'lookup\.explain'\) return lookupExplain\(st\.appId, args\);/);
-});

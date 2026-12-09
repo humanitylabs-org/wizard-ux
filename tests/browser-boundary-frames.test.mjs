@@ -851,6 +851,19 @@ test('duck and vault: served methods, only a secret or saved flags cross back, v
   assert.deepEqual(calls, ['audio.duck', 'vault.has', 'vault.open', 'vault.seal', 'vault.forget', 'vault.open']);
 });
 
+// AI Look up (wizard-agent-service issue 885): a sandboxed app's WizardApp.lookup.explain crosses as protocol data.
+test('look up: served over the channel, the words go out and only the answer comes back', async () => {
+  const sh = shell(), f = frame(sh);
+  f.a.WizBoundaryClient.connect({ onBack: () => false });
+  sh.B.attach(f.el);
+  await tick(); await tick();
+  const asked = [];
+  sh.B.serve((el, method, args) => { asked.push([method, clone(args)]); return Promise.resolve(args.text === 'none' ? { unavailable: true, reason: 'Look up needs a connected Claude, ChatGPT or Tinfoil subscription.', key: 'never' } : { text: 'The divine word or reason.', model: 'claude-haiku-4-5', provider: 'claude' }); });
+  assert.deepEqual(clone(await f.a.WizBoundaryClient.request('lookup.explain', { text: 'logos', before: 'In the beginning was the', after: '.' }, 2000)), { text: 'The divine word or reason.', model: 'claude-haiku-4-5' });
+  assert.deepEqual(asked, [['lookup.explain', { text: 'logos', before: 'In the beginning was the', after: '.' }]]);
+  assert.deepEqual(clone(await f.a.WizBoundaryClient.request('lookup.explain', { text: 'none' }, 2000)), { unavailable: true, reason: 'Look up needs a connected Claude, ChatGPT or Tinfoil subscription.' }, 'the plain reason crosses, nothing else');
+});
+
 // Slice 22: Wizard ID crosses as protocol data only: the owner's public info, a well-formed signed event, a NIP-44
 // result, or denied / cancelled / none. Anything else the shell holds stays behind.
 test('identity: served methods, only public info, a signed event or a NIP-44 result cross back', async () => {
