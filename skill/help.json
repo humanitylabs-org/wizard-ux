@@ -559,14 +559,6 @@
       "help": "Shares tried switches, thumbs, an id.",
       "where": "Settings › Try new features › Share feature counts"
     },
-    "wizard/human-handoff": {
-      "where": "Settings › Try new features › Agent does Google setup",
-      "help": "You sign in on your phone."
-    },
-    "wizard/hermes-promotion-updates": {
-      "help": "Agent engine follows.",
-      "where": "Settings › Try new features › Approved Hermes on update"
-    },
     "wizard/attention-triage": {
       "help": "Hourly ping, urgent only between.",
       "where": "Settings › Try new features › Inbox: the 3 things that matter now"
