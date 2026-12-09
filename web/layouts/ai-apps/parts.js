@@ -210,6 +210,19 @@ export function seedUsed(used, desks, now) {
   for (const id of open) out[id] = typeof used?.[id] === 'number' ? used[id] : now;
   return out;
 }
+/** The tidy toast's timer and gesture (wizard-ux issue 2658): the shared swipe-away every pop-up has (core/swipe-away.js,
+ * issue 2596). A drag or swipe puts it away at once (sideways; down on the desktop, never down over the phone's dock),
+ * a press that stays pauses its timer, and its Undo still takes a tap. Returns the timer: set(fn, ms), clear(). */
+export function tidyToastAway(toast, after) {
+  const SWIPE = globalThis.WizCore?.swipeAway;
+  const t = SWIPE?.timer?.() || (() => { let off = null; return { set: (f, ms) => { off?.(); off = after(ms, f); }, clear: () => { off?.(); off = null; }, hold() {} }; })();
+  let fade = null;
+  const unfade = () => { fade?.(); fade = null; toast.style.pointerEvents = ''; };
+  // (it flies out for 160 ms, then hides; no click lands on it meanwhile)
+  SWIPE?.(toast, { y: 'edge', prop: 'transform', onHold: on => t.hold(on),
+    onDismiss: () => { t.clear(); unfade(); toast.style.pointerEvents = 'none'; fade = after(160, () => { fade = null; toast.hidden = true; toast.style.pointerEvents = ''; }); } });
+  return { set: (f, ms) => { unfade(); t.set(f, ms); }, clear: () => { unfade(); t.clear(); } };
+}
 /** The toast's words for a tidy (round 18, Miguel: the setting's own words): "Closed 3 apps you hadn't used in 24 hours". */
 export function tidyWords(n, key) {
   return `Closed ${n} app${n === 1 ? '' : 's'} you hadn't used in ${TIDY_WORDS[key] || TIDY_WORDS[TIDY_DEFAULT]}`;

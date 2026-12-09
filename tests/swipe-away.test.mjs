@@ -139,3 +139,32 @@ test('a press released outside the pop-up before it became a drag still ends the
   assert.equal(window.listening('pointerup'), 0, 'and stops listening once it ends');
   run(2100); assert.equal(hidden, 1, 'the timer resumed and ran out');
 });
+
+// wizard-ux issue 2658: the AI apps view's tidy toast (layouts/ai-apps/parts.js tidyToastAway, used by the desktop's
+// .aad-toast and the phone's .ah-toast) takes the same gesture: moved by `transform` (its CSS centres it with
+// `translate`), put away by a drag, its 8 s timer paused by a press that stays. The browser proof is
+// tests/qa-swipe-away.cjs (ai-desktop, ai-phone).
+test('the AI apps tidy toast: a drag puts it away at once, a press that stays pauses its 8 s timer', async () => {
+  const { tidyToastAway } = await import(new URL('../web/layouts/ai-apps/parts.js', import.meta.url).href);
+  const { S, run, tick } = load({ shell: 'desktop' });
+  const was = globalThis.WizCore; globalThis.WizCore = { ...(was || {}), swipeAway: S };
+  try {
+    const afters = [], after = (ms, f) => { const h = { ms, f, dead: false }; afters.push(h); return () => { h.dead = true; }; };
+    const runAfters = () => { for (const h of afters.splice(0)) if (!h.dead) h.f(); };
+    const e = el({ top: 760 }); e.hidden = false; let timedOut = 0;
+    const t = tidyToastAway(e, after);
+    t.set(() => { timedOut++; e.hidden = true; }, 8000);
+    e.fire('pointerdown', { clientX: 700, clientY: 780 }); run(9000);
+    assert.equal(e.hidden, false, 'a press that stays keeps it past its 8 s');
+    e.fire('pointerup', { clientX: 700, clientY: 780 }); run(7900);
+    assert.equal(e.hidden, false, 'the release resumes what was left of its 8 s'); run(200);
+    assert.equal(e.hidden, true, 'then it goes on its own'); assert.equal(timedOut, 1);
+    e.hidden = false; t.set(() => { timedOut++; e.hidden = true; }, 8000);
+    drag(e, tick, 700, 780, 120, 0);
+    assert.match(e.style.transform, /^translate\(\d+px, 0px\)$/, 'it flies out by transform'); assert.equal(e.style.translate, undefined, 'its own centring translate is left alone');
+    assert.equal(e.style.pointerEvents, 'none', 'no click lands on it while it flies out');
+    assert.deepEqual(afters.filter(h => !h.dead).map(h => h.ms), [160]); runAfters();
+    assert.equal(e.hidden, true, 'hidden 160 ms after the release'); assert.equal(e.style.pointerEvents, '');
+    run(9000); assert.equal(timedOut, 1, 'its own timer was stopped by the swipe');
+  } finally { globalThis.WizCore = was; }
+});

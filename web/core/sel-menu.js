@@ -58,6 +58,8 @@
   const OS = () => 'WizardOS';
   const svg = p => `<svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
   const EDIT = 'input, textarea, select, [contenteditable=""], [contenteditable="true"]';
+  // Pop-ups and toasts (wizard-ux issue 2658): their words are not for selecting; a drag on one puts it away.
+  const POPUP = '.ch-undo, #toast, .wz-nx, .aad-toast, .ah-toast';
 
   // A saved choice only decides the items it was choosing from: an item added later (Look up) starts on.
   function enabled() {
@@ -262,7 +264,7 @@
     const s = window.getSelection?.(); if (!s || s.isCollapsed || !s.rangeCount) return null;
     const text = String(s).replace(/\u00a0/g, ' ').trim(); if (!text) return null;
     const a = elOfNode(s.anchorNode), f = elOfNode(s.focusNode);
-    if (!a || !f || a.closest(EDIT) || f.closest(EDIT) || a.closest('.selmenu')) return null;
+    if (!a || !f || a.closest(EDIT) || f.closest(EDIT) || a.closest('.selmenu') || a.closest(POPUP) || f.closest(POPUP)) return null;
     const range = s.getRangeAt(0);
     const thread = a.closest('.ch-thread') && a.closest('[data-chats]');
     const mine = !!a.closest('.msg.u') && !!f.closest('.msg.u'); // James's own words carry no "From Archimedes"
@@ -273,7 +275,7 @@
   function show() {
     if (!own()) return hide();
     const c = current(); if (!c) return hide(true);
-    tell(3); cur = c;
+    tell(3); cur = c; watch();
     if (window.WosLookup?.isOpen && !c.lk) return hide(); // the Look up popover owns the words; its Back brings this menu back
     const ids = enabled().filter(id => id !== 'quote' || c.wid).filter(id => id !== 'search' || (host()?.openSearch && host()?.canSearch?.())).filter(id => id !== 'lookup' || lookupOk(c)).filter(id => id !== 'save' || saveOk(c));
     const tools = order(ids.filter(id => id !== 'quote'));
@@ -321,6 +323,11 @@
     const left = Math.max(8, Math.min(vw - mw - 8, (r.left + r.right) / 2 - mw / 2));
     el.style.transform = `translate(${Math.round(left)}px, ${Math.round(Math.max(st, top))}px)`;
   }
+  // Its words left the screen (removed, or hidden with display: none) while it was up (wizard-ux issue 2658): no
+  // selectionchange tells, and the browser keeps a selection of hidden words, so it is checked while it lives.
+  let watchT = 0;
+  const wordsGone = c => { try { const n = c.range.commonAncestorContainer; if (!n?.isConnected || c.range.collapsed) return true; const r = c.range.getBoundingClientRect(); return !r.width && !r.height; } catch (e) { return true; } };
+  function watch() { clearInterval(watchT); watchT = setInterval(() => { if (!cur) { clearInterval(watchT); watchT = 0; return; } if (wordsGone(cur)) clear(); }, 120); }
   function hide(selectionGone) {
     if (selectionGone) tell(0);
     if (el && !el.hidden) { el.hidden = true; el.classList.remove('on'); }
@@ -582,7 +589,9 @@
       try { e.clipboardData.setData('text/html', rich.html); e.clipboardData.setData('text/plain', rich.text); e.preventDefault(); } catch (err) {}
     });
     window.addEventListener('resize', () => place());
-    window.addEventListener('blur', () => { if (cur) tell(0); }); // focus went into a hosted app: its own menu applies
+    // Focus went into a hosted app (a click in its frame never reaches this document): its own menu applies, and this
+    // one closes (wizard-ux issue 2658). Leaving the window altogether keeps the words selected.
+    window.addEventListener('blur', () => { if (!cur) return; tell(0); setTimeout(() => { if (cur && document.activeElement?.tagName === 'IFRAME') clear(); }, 0); });
   }
 
   /* ---- Settings ---- */
