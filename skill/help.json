@@ -411,10 +411,6 @@
       "help": "A one-row Chats header.",
       "where": "Settings › Try new features › AI Chats"
     },
-    "wizard/twin-chats": {
-      "help": "Twin chat headers, no X.",
-      "where": "Settings › Try new features › Twin chats"
-    },
     "miguel/machines-home": {
       "help": "Status strip on Home.",
       "where": "Settings › Try new features › Machines on Home"
