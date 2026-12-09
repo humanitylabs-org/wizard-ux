@@ -1,5 +1,5 @@
-// The update banner's Open <app> way out of an app's unsaved-work hold (wizard-ux issue 2192, switch
-// wizard/update-hold-open, off by default): the real web/core/web-update.js in node:vm with a synthetic document.
+// The update banner's Open <app> way out of an app's unsaved-work hold (wizard-ux issue 2192, on for everyone; the
+// switch wizard/update-hold-open is removed): the real web/core/web-update.js in node:vm with a synthetic document.
 // Browser run of the same on both shells: tests/qa-update-hold-open.cjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -7,13 +7,13 @@ import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
 
 const ID = 'wizard/update-hold-open';
-function fixture({ on = true, canOpen = true } = {}) {
+function fixture({ tweaks = '', canOpen = true } = {}) {
   const els = new Map(), intervals = new Map(), timeouts = []; let id = 0;
   const f = { busy: false, revision: 'a'.repeat(40), plan: { ok: true, blocking: [], capture: { safe: true } }, reloads: 0, opened: [], toasts: [] };
   const element = () => ({ dataset: {}, classList: { toggle() {} }, setAttribute() {}, addEventListener() {},
     remove() { els.delete(this.id); }, set innerHTML(v) { this.html = v; }, get innerHTML() { return this.html || ''; } });
   const body = { appendChild(e) { if (e.id) els.set(e.id, e); }, prepend(e) { this.appendChild(e); } };
-  const document = { currentScript: { src: 'https://synthetic.invalid/wizard-os-home/core/web-update.js' }, body, documentElement: { dataset: { tweaks: on ? 'wizard/other ' + ID : 'wizard/other' } },
+  const document = { currentScript: { src: 'https://synthetic.invalid/wizard-os-home/core/web-update.js' }, body, documentElement: { dataset: { tweaks } },
     querySelector: () => null, querySelectorAll: () => [], getElementById: n => els.get(n), createElement: element, addEventListener() {} };
   const window = { WizAppServices: { update: { announce() {}, reloadPlan: () => f.plan } }, WizAppCapture: { staleTakes: () => f.takes || [] },
     WizCore: { apps: () => ({ APPS: [{ id: 'wisdom', name: 'Wisdom' }, { id: 'recorder', name: 'Recorder' }] }) },
@@ -31,16 +31,22 @@ function fixture({ on = true, canOpen = true } = {}) {
   return f;
 }
 
-test('switch off: today\'s banner, no Open button, the app\'s reason is not shown', async () => {
-  const f = fixture({ on: false }); await f.show();
-  f.hold('Wisdom discussion draft or reply');
-  assert.equal(f.web.reloadStatus().reason, 'Wisdom has unsaved work.');
-  assert.equal(f.web.reloadStatus().openApp, '');
-  assert.doesNotMatch(f.html(), /data-web-rescue="open"|Open Wisdom/);
-  assert.equal(f.web.rescueHtml('osu'), '');
+test('no switch: with no tweaks at all (and with the old switch id still worn) the Open button and the reason show', async () => {
+  for (const tweaks of ['', 'wizard/other ' + ID]) {
+    const f = fixture({ tweaks }); await f.show();
+    f.hold('Wisdom discussion draft or reply');
+    assert.equal(f.web.reloadStatus().reason, 'Wisdom has unsaved work: discussion draft or reply.', tweaks);
+    assert.equal(f.web.reloadStatus().openApp, 'wisdom', tweaks);
+    assert.match(f.html(), /data-web-rescue="open"[^>]*>Open Wisdom</, tweaks);
+  }
 });
 
-test('switch on: a background app\'s Draft hold gets Open <App>; tapping it opens that app; Reload stays held', async () => {
+test('the switch is gone from the catalog', () => {
+  const cat = JSON.parse(readFileSync(new URL('../web/tweaks/catalog.json', import.meta.url), 'utf8'));
+  for (const k of ['tweaks', 'defaults', 'promotedDefaults']) assert.ok(!(cat[k] || []).includes(ID), k);
+});
+
+test('a background app\'s Draft hold gets Open <App>; tapping it opens that app; Reload stays held', async () => {
   const f = fixture(); await f.show();
   f.hold('Draft');
   assert.equal(f.web.reloadStatus().reason, 'Wisdom has unsaved work.');
@@ -56,7 +62,7 @@ test('switch on: a background app\'s Draft hold gets Open <App>; tapping it open
   await new Promise(r => setTimeout(r, 0));
 });
 
-test('switch on: the hold\'s own plain words are said; generic and technical reasons keep the plain line', async () => {
+test('the hold\'s own plain words are said; generic and technical reasons keep the plain line', async () => {
   const f = fixture(); await f.show();
   const cases = [
     ['Wisdom discussion draft or reply', 'Wisdom has unsaved work: discussion draft or reply.'],
@@ -70,7 +76,7 @@ test('switch on: the hold\'s own plain words are said; generic and technical rea
   for (const [reason, line] of cases) { f.hold(reason); assert.equal(f.web.reloadStatus().reason, line, JSON.stringify(reason)); }
 });
 
-test('switch on: recordings, saves, sends, the host\'s own work and unopenable apps get no Open button', async () => {
+test('recordings, saves, sends, the host\'s own work and unopenable apps get no Open button', async () => {
   const f = fixture(); await f.show();
   const none = (plan, why) => { f.plan = plan; f.web.render(); assert.equal(f.web.reloadStatus().openApp, '', why); assert.doesNotMatch(f.html(), /Open Wisdom/, why); };
   none({ ok: false, blocking: [{ source: 'frame', appId: 'wisdom', kind: 'capture', reason: 'Recording' }], capture: { safe: true } }, 'a recording hold');
