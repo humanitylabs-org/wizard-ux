@@ -61,3 +61,28 @@ test('same-origin app: WizardApp.media.files is true and view hands the file to 
   assert.equal(app.api.media.view([NOTES], 0), true);
   assert.equal(seen[0][0][0].kind, 'file');
 });
+
+// What the owner sees: the Markdown file an app hands over reaches Wizard's viewer as a file, and the viewer's own
+// rules (chat-kit.js show(): TEXTY / TEXT_EXT, then isMd) render it as Markdown, not as a photo or a download.
+const kit = readFileSync(new URL('../web/core/chat-kit.js', import.meta.url), 'utf8');
+function viewerShows(it) {
+  const ctx = {it, window: null, URL, Intl, Date, navigator: {}, location: {origin: 'https://wizard.example', href: 'https://wizard.example/'}, document: {addEventListener() {}, querySelector() { return null; }}, addEventListener() {}};
+  ctx.window = ctx; vm.createContext(ctx); vm.runInContext(kit, ctx);
+  const rules = kit.slice(kit.indexOf('  const TEXTY = '), kit.indexOf('\n', kit.indexOf('  const TEXT_EXT = ')) + 1);
+  const isMd = kit.slice(kit.indexOf('const isMd = '), kit.indexOf(';', kit.indexOf('const isMd = ')) + 1);
+  vm.runInContext(`${rules}\n${isMd}\nthis.text = it.kind !== 'image' && it.kind !== 'video' && it.kind !== 'audio' && (TEXTY.test(it.mime || '') || TEXT_EXT.test(it.name || '')); this.markdown = isMd;`, ctx);
+  return {text: ctx.text, markdown: ctx.markdown, html: ctx.WosChat.md('# Trip notes\n\n- pack **boots**\n')};
+}
+// owner-correction: humanitylabs-org/wizard-messenger#713 · 2026-12-09 · "We have a viewer for MD files built into the app. When someone sends an MD file, it should use that and open it."
+test('a Markdown file an app opens is shown by Wizard\'s viewer as rendered Markdown', () => {
+  const f = shell();
+  assert.equal(f.service.media.view([NOTES], 0), true, 'the viewer opens');
+  const it = f.opened[0].items[0];
+  assert.equal(it.kind, 'file', 'a file, never forced into a photo');
+  assert.equal(it.name, 'notes.md', 'titled with its own name');
+  const shown = viewerShows(it);
+  assert.equal(shown.text, true, 'the viewer reads it as a document');
+  assert.equal(shown.markdown, true, 'and renders it as Markdown');
+  assert.match(shown.html, /<h1[^>]*>Trip notes<\/h1>/);
+  assert.match(shown.html, /<strong>boots<\/strong>/);
+});
