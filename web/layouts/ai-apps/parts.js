@@ -182,12 +182,26 @@ export function gridSlot(row, col) {
 // The Importer is pinned from the start (Miguel, 9 Dec 2026): it left onboarding, so the rail is its way in.
 export const DEFAULT_PINS = Object.freeze(['music', 'mail', 'messenger', 'calendar', 'importer', 'money']);
 /** The pins to show: the owner's stored list (kept order, unknown or uninstalled ids dropped, no repeats), else the
- * defaults that are installed. */
-export function pinsFrom(stored, installed) {
-  const have = new Set(installed || []), seen = new Set();
+ * defaults that are installed. `waiting`: apps the box still lists but that have no page right now (reinstalling,
+ * updating, or reported stopped for a moment: James walkthrough, 9 Dec 2026, Messenger dropped out of the rail and
+ * closed while it updated after setup). They keep their pin and show as getting ready, never vanish. */
+export function pinsFrom(stored, installed, waiting = []) {
+  const have = new Set([...(installed || []), ...(waiting || [])]), seen = new Set();
   // (a default names the app; its installed id may carry the stock "wizard-" prefix)
   const list = Array.isArray(stored) ? stored : DEFAULT_PINS.map(n => have.has(n) ? n : 'wizard-' + n);
   return list.filter(id => typeof id === 'string' && have.has(id) && !seen.has(id) && seen.add(id));
+}
+/** Apps every new Wizard pins as they arrive (James walkthrough, 9 Dec 2026: Messenger and Calendar pinned on a fresh
+ * Mac, also when they install after the owner already changed the row). Each is added once, the first time it is
+ * installed here; unpinned after that, it stays unpinned (`seeded` remembers it). Returns null when nothing changes. */
+export const SEED_PINS = Object.freeze(['messenger', 'calendar', 'importer']);
+export function seedPins(stored, seeded, installed) {
+  const have = new Set(installed || []), done = new Set(Array.isArray(seeded) ? seeded : []);
+  const fresh = SEED_PINS.map(n => have.has(n) ? n : have.has('wizard-' + n) ? 'wizard-' + n : '').filter(id => id && !done.has(id));
+  if (!fresh.length) return null;
+  const list = Array.isArray(stored) ? stored.slice() : null;
+  if (list) for (const id of fresh) if (!list.includes(id)) list.push(id);
+  return { pins: list, seeded: [...done, ...fresh] };
 }
 /** Pin or unpin one app (pinning appends: pin order = the owner's order). */
 export const togglePin = (pins, id) => pins.includes(id) ? pins.filter(x => x !== id) : [...pins, id];

@@ -99,10 +99,27 @@ test('a phone paired after Mac setup opens into its chats: no Pick a skin, no Sa
   assert.ok(!box.calls.some(c => c.startsWith('POST /wizard/v1/setup/seen')), 'the box keeps its first run (the Mac still gets its offer)')
 })
 
-test('a Wizard with a chat whose private AI offer is still open shows only that offer', async () => {
-  const d = phone(boxWithAChat({ pf: { ...PF, offer: null } }))
+// Messenger installed on the box, holding these chat accounts (its /api/agent-levels, wizard-messenger#342).
+const APPS_M = { 'wizard-claude': { url: '/wizard-claude/' }, 'wizard-chatgpt': { url: '/wizard-chatgpt/' }, messenger: { url: '/messenger/' } }
+function withMessenger(box, accounts = [{ network: 'whatsapp', name: 'Ana' }]) {
+  const inner = box.fetch
+  box.messenger = accounts
+  box.fetch = async (url, init = {}) => {
+    if (String(url) === '/messenger/api/agent-levels') return { ok: true, status: 200, json: async () => ({ app: 'messenger', accounts: box.messenger, agents: [], levels: [] }) }
+    return inner(url, init)
+  }
+  return box
+}
+const phoneM = box => phone(box, { apps: APPS_M })
+
+test('a Wizard with a chat: no private AI offer with the first chat; it shows on its own once private data is connected', async () => {
+  const box = withMessenger(boxWithAChat({ pf: { ...PF, offer: null } }), [])
+  const d = phoneM(box)
   await d.boot()
   await d.advance(1000)
+  assert.equal(d.doc.overlay ?? null, null, 'nothing over the first chat (James walkthrough, 9 Dec)')
+  box.messenger = [{ network: 'whatsapp', name: 'Ana' }]
+  await d.advance(16000)
   assert.match(d.html(), /Want a fully private AI\?/)
   assert.doesNotMatch(d.html(), /Name your|Pick a skin|Say hello/)
 })
@@ -180,8 +197,8 @@ function sharedBox(pf) {
 }
 
 test('the offer is answered once: the Mac answers Later, the phone (stale, same offer open) closes by itself', async () => {
-  const box = sharedBox({ ...PF, offer: null })
-  const mac = phone(box), ph = phone(box)
+  const box = withMessenger(sharedBox({ ...PF, offer: null }))
+  const mac = phoneM(box), ph = phoneM(box)
   await mac.boot(); await ph.boot()
   await mac.advance(1000); await ph.advance(1000)
   assert.match(mac.html(), /Want a fully private AI\?/)
@@ -195,8 +212,8 @@ test('the offer is answered once: the Mac answers Later, the phone (stale, same 
 })
 
 test('both devices answer at the same moment: each answer lands once, neither device is left with the offer', async () => {
-  const box = sharedBox({ ...PF, offer: null })
-  const mac = phone(box), ph = phone(box)
+  const box = withMessenger(sharedBox({ ...PF, offer: null }))
+  const mac = phoneM(box), ph = phoneM(box)
   await mac.boot(); await ph.boot()
   await mac.advance(1000); await ph.advance(1000)
   mac.press('offer', { offer: 'declined' }); ph.press('offer', { offer: 'later' })
@@ -220,7 +237,7 @@ test('a resumed Later offer (Settings › Finish setting up) stays open while th
 })
 
 test('the offer stays while nobody has answered it', async () => {
-  const d = phone(boxWithAChat({ pf: { ...PF, offer: null } }))
+  const d = phoneM(withMessenger(boxWithAChat({ pf: { ...PF, offer: null } })))
   await d.boot()
   await d.advance(10000)
   assert.match(d.html(), /Want a fully private AI\?/)

@@ -48,5 +48,15 @@ export function focusPart({ aadVars, api, badgeText, chrome, closeMenu, closeWs,
   // Validate pins against the installed catalog, never just that quick projection.
   const pinApps = () => { const K = api.apps.kinds?.() || {}; return [...api.apps.list(), ...(K.apps || []), ...(K.dev || [])]; };
   const installedIds = () => pinApps().filter(a => a && a.id && a.id !== CHATS).map(a => a.id);
-  return { allOpenNow, canPin, closeAll, focusFrame, home, installedIds, openAll, paneFrame, pinApps, wantAppFocus, bindLate: v => { if ('openAppMenu' in v) openAppMenu = v.openAppMenu; } };
+  // Apps the box lists without a page right now (reinstalling, updating) or that are installing: a pin keeps them.
+  // An app gone from the box's list altogether keeps its pin for a while too (a reinstall can take it off the list for a
+  // moment); an app really removed drops off after that.
+  const seenAt = new Map(), GONE_GRACE_MS = 10 * 60 * 1000;
+  const waitingIds = () => { try {
+    const W = globalThis.WizCore || {}, back = (W.backendApps?.() || []).map(a => a && a.id), inst = (W.installs?.list?.() || []).filter(r => r && r.state === 'installing').map(r => r.id);
+    const now = Date.now(); for (const id of installedIds()) seenAt.set(id, now);
+    const recent = [...seenAt].filter(([, t]) => now - t < GONE_GRACE_MS).map(([id]) => id);
+    return [...back, ...inst, ...recent].filter(id => typeof id === 'string' && id && id !== CHATS);
+  } catch (_) { return []; } };
+  return { allOpenNow, canPin, closeAll, focusFrame, home, installedIds, waitingIds, openAll, paneFrame, pinApps, wantAppFocus, bindLate: v => { if ('openAppMenu' in v) openAppMenu = v.openAppMenu; } };
 }

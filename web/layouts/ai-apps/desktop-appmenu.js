@@ -6,11 +6,16 @@
  * in front and the pins) stay in desktop.js; this code reads and writes them as aadVars.<name>, its get/set accessors
  * on the same variables, so every read and write is live. desktop.js's own imports are imported here again from the
  * same modules. The body below keeps desktop.js's indentation so `git log -L` and patches port over. */
-import { ACTS, pinsFrom, shortTime, titleInProject, togglePin } from './parts.js';
+import { ACTS, pinsFrom, seedPins, shortTime, titleInProject, togglePin } from './parts.js';
 import { CHATS } from '../apps/chrome.js';
-export function appmenuPart({ aadVars, api, canPin, chanTitle, closeAll, closeMenu, closeWs, desks, el, goApp, home, homeComposer, icon, installedIds, khMarks, openMenu, root, scene, setSearch, ttAgent, ttDots, unpeek }) {
+export function appmenuPart({ aadVars, api, canPin, chanTitle, closeAll, closeMenu, closeWs, desks, el, goApp, home, homeComposer, icon, installedIds, waitingIds = () => [], khMarks, openMenu, root, scene, setSearch, ttAgent, ttDots, unpeek }) {
   let dropTo, paintVt; // late-bound: desktop.js declares these after the call, see bindLate
-  const refreshPins = () => { aadVars.pins = pinsFrom(Array.isArray(aadVars.pinsStored) ? aadVars.pinsStored : null, installedIds()); return aadVars.pins; };
+  const refreshPins = () => {
+    // Messenger and Calendar join the row once when they arrive (parts.js seedPins).
+    const seed = seedPins(aadVars.pinsStored, api.storage.get('pinsSeeded'), installedIds());
+    if (seed) { api.storage.set('pinsSeeded', seed.seeded); if (seed.pins) { aadVars.pinsStored = seed.pins; api.storage.set('pins', seed.pins); } }
+    aadVars.pins = pinsFrom(Array.isArray(aadVars.pinsStored) ? aadVars.pinsStored : null, installedIds(), waitingIds()); return aadVars.pins;
+  };
   const setPins = list => { aadVars.pinsStored = list; aadVars.pins = list; api.storage.set('pins', list); paintVt(true); };
   const pinApp = id => setPins(togglePin(refreshPins(), id));
 

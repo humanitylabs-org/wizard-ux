@@ -14,8 +14,9 @@ const until = async (f, n = 400) => { for (let i = 0; i < n && !f(); i++) await 
 
 // pf: the Agent Service's private first state (null = 404, an older Agent Service). POST {offer} answers like
 // wizard-agent-service (setup turns it on for the box).
-function fakeBox({ pf = null, providers = [], firstRun = true } = {}) {
-  const box = { settings: { agent: { name: 'Ana', adapter: 'hermes-plugin' }, owner: { name: '' } }, pf, providers, firstRun, reads: [], offers: [] }
+function fakeBox({ pf = null, providers = [], firstRun = true, messenger = null } = {}) {
+  // messenger: null = not installed, else the chat accounts Messenger holds ([{ network, name }]).
+  const box = { settings: { agent: { name: 'Ana', adapter: 'hermes-plugin' }, owner: { name: '' } }, pf, providers, firstRun, messenger, reads: [], offers: [] }
   const ok = (body, status = 200) => ({ ok: status < 300, status, json: async () => JSON.parse(JSON.stringify(body)) })
   box.fetch = async (url, init = {}) => {
     const u = String(url); box.reads.push(u)
@@ -31,6 +32,7 @@ function fakeBox({ pf = null, providers = [], firstRun = true } = {}) {
       return ok(box.pf)
     }
     if (u.endsWith('/wizard/hermes/api/model/options')) return ok({ providers: box.providers })
+    if (u === '/messenger/api/agent-levels') return ok({ app: 'messenger', accounts: box.messenger || [], agents: [], levels: [] })
     return ok({})
   }
   return box
@@ -64,6 +66,7 @@ function device(box, { tweaks = '' } = {}) {
   const W = ctx.WosWelcome
   const press = (act, data = {}) => handlers.click({ target: { closest: s => (s === '[data-wl]' ? { dataset: { wl: act, ...data } } : null) } })
   const apps = { 'wizard-tinfoil': { url: '/tinfoil/' }, 'wizard-claude': { url: '/claude/' }, 'wizard-chatgpt': { url: '/chatgpt/' } }
+  if (box.messenger) apps.messenger = { url: '/messenger/' }
   const boot = async ({ deeplinked = false } = {}) => { W.boot({ app: id => apps[id] || null, deeplinked: () => deeplinked, busy: () => false, send: async () => ({ sessionId: 's1' }) }); await wait() }
   return { W, press, boot, html: () => card._html, features, shown: () => shown }
 }
@@ -101,13 +104,23 @@ test('a fresh Mac (private first on): Connect your AI asks for Claude or ChatGPT
   assert.doesNotMatch(h, /Tinfoil|second agent/)
 })
 
-test('Sign in with ChatGPT, then the private AI offer, then Later: the box remembers it and the Welcome goes on', async () => {
+test('Sign in with ChatGPT goes on to the skin: no private AI offer in the first run (James walkthrough, 9 Dec)', async () => {
   const box = fakeBox({ pf: OFF }), d = device(box)
   await d.boot()
   d.press('provider', { app: 'wizard-chatgpt' })
   assert.match(d.html(), /Sign in to ChatGPT/)
   assert.doesNotMatch(d.html(), /Adds a second agent/)
   box.providers = [{ slug: 'openai-codex', authenticated: true }]
+  assert.ok(await until(() => title(d.html()) === 'Pick a skin'))
+  assert.deepEqual(box.offers, [])
+})
+
+test('the first chat account connected in Messenger opens the private AI offer once; Later is remembered', async () => {
+  const box = fakeBox({ pf: OFF, messenger: [], providers: [{ slug: 'openai-codex', authenticated: true }] }), d = device(box)
+  await d.boot({ deeplinked: true })
+  await wait(60)
+  assert.equal(d.shown(), false, 'nothing over the first chat while no private data is connected')
+  box.messenger = [{ network: 'whatsapp', label: 'WhatsApp', name: 'Ana' }]
   assert.ok(await until(() => title(d.html()) === 'Want a fully private AI?'))
   const h = d.html()
   assert.match(h, /Private AI runs in sealed hardware\. No one except you, not us or any AI company, can see your messages, its answers or your data\. Use it alongside your Claude or ChatGPT, or on its own\./)
@@ -116,20 +129,49 @@ test('Sign in with ChatGPT, then the private AI offer, then Later: the box remem
   assert.match(h, /data-offer="declined"[^>]*>No thanks/)
   assert.doesNotMatch(h, /haven\u2019t connected an AI yet/)
   assert.doesNotMatch(h, /Why does this matter/, 'hidden until its page exists')
+  assert.doesNotMatch(h, /wl-dots/, 'one screen on its own')
   d.press('offer', { offer: 'later' })
-  assert.ok(await until(() => title(d.html()) === 'Pick a skin'))
+  assert.ok(await until(() => !d.shown()), 'Later closes it')
   assert.deepEqual(box.offers, ['later'])
-  // Back from the skin is the Welcome's usual close; the offer is never asked again in this Welcome.
+  assert.ok(d.W.log.some(l => /^data:offer:messenger$/.test(l)))
 })
 
-test('Claude the same way; No thanks is remembered and nothing prompts again', async () => {
-  const box = fakeBox({ pf: OFF }), d = device(box)
+test('Connect your AI first, then Messenger: the offer follows the first chat account (Codex P2)', async () => {
+  const box = fakeBox({ pf: OFF, messenger: [] }), d = device(box)
   await d.boot()
-  d.press('provider', { app: 'wizard-claude' })
-  box.providers = [{ slug: 'anthropic', authenticated: true }]
+  d.press('provider', { app: 'wizard-chatgpt' })
+  box.providers = [{ slug: 'openai-codex', authenticated: true }]
+  assert.ok(await until(() => title(d.html()) === 'Pick a skin'))
+  d.W.close()
+  box.messenger = [{ network: 'whatsapp', name: 'Ana' }]
+  assert.ok(await until(() => title(d.html()) === 'Want a fully private AI?'))
+  d.press('offer', { offer: 'later' }); assert.ok(await until(() => !d.shown()))
+})
+
+test('a failed read of the offer state keeps watching (Codex P2)', async () => {
+  const box = fakeBox({ pf: OFF, messenger: [{ network: 'whatsapp', name: 'Ana' }], providers: [{ slug: 'openai-codex', authenticated: true }] }), d = device(box)
+  const real = box.fetch.bind(box); let fails = 1
+  box.fetch = async (url, init) => { if (String(url).endsWith('/wizard/v1/private-first') && (init?.method || 'GET') === 'GET' && box.messengerRead && fails > 0) { fails--; throw new Error('offline') } if (String(url) === '/messenger/api/agent-levels') box.messengerRead = true; return real(url, init) }
+  await d.boot({ deeplinked: true })
+  assert.ok(await until(() => title(d.html()) === 'Want a fully private AI?', 5000))
+  d.press('offer', { offer: 'later' }); assert.ok(await until(() => !d.shown()))
+})
+
+test('a Wizard past its first run that already held private data is never interrupted', async () => {
+  const box = fakeBox({ pf: OFF, firstRun: false, messenger: [{ network: 'signal', name: 'Ana' }], providers: [{ slug: 'openai-codex', authenticated: true }] })
+  const d = device(box)
+  d.W.boot({ app: id => (id === 'messenger' ? { url: '/messenger/' } : null), deeplinked: () => false, busy: () => false, send: async () => ({}) })
+  await wait(80)
+  assert.equal(d.shown(), false)
+  assert.ok(!d.W.log.some(l => /^data:offer/.test(l)))
+})
+
+test('No thanks is remembered and nothing prompts again', async () => {
+  const box = fakeBox({ pf: OFF, messenger: [{ network: 'whatsapp', name: 'Ana' }], providers: [{ slug: 'anthropic', authenticated: true }] }), d = device(box)
+  await d.boot({ deeplinked: true })
   assert.ok(await until(() => title(d.html()) === 'Want a fully private AI?'))
   d.press('offer', { offer: 'declined' })
-  assert.ok(await until(() => title(d.html()) === 'Pick a skin'))
+  assert.ok(await until(() => !d.shown()))
   assert.deepEqual(box.offers, ['declined'])
   // A later Welcome on this box (another device) skips the offer.
   const other = device(box)
@@ -178,10 +220,10 @@ test('Set up private AI on an Agent Service without the offer route: it says so 
   assert.ok(await until(() => title(d.html()) === 'Pick a skin'), 'Later still goes on')
 })
 
-test('an AI connected before the Welcome (a Mac setup): it opens at the offer, not the skin', async () => {
+test('an AI connected before the Welcome (a Mac setup): it opens at the skin, the offer waits for private data', async () => {
   const d = device(fakeBox({ pf: OFF, providers: [{ slug: 'openai-codex', authenticated: true }] }))
   await d.boot()
-  assert.equal(title(d.html()), 'Want a fully private AI?')
+  assert.equal(title(d.html()), 'Pick a skin')
   const done = device(fakeBox({ pf: { ...OFF, offer: 'later' }, providers: [{ slug: 'openai-codex', authenticated: true }] }))
   await done.boot()
   assert.equal(title(done.html()), 'Pick a skin')
@@ -225,10 +267,13 @@ test('Later leaves Settings › Privacy\'s "Finish setting up private AI", which
   assert.equal(row.available(), false)
 })
 
-test('a Mac setup that opens the first chat by deep link: the offer opens once over that chat, Later closes it', async () => {
-  const box = fakeBox({ pf: OFF, providers: [{ slug: 'openai-codex', authenticated: true }] })
+test('a Mac setup that opens the first chat by deep link: never on the first chat; once Messenger has an account, once', async () => {
+  const box = fakeBox({ pf: OFF, messenger: [], providers: [{ slug: 'openai-codex', authenticated: true }] })
   const d = device(box)
   await d.boot({ deeplinked: true })
+  await wait(60)
+  assert.equal(d.shown(), false, 'not with the first message')
+  box.messenger = [{ network: 'telegram', name: 'Ana' }]
   assert.ok(await until(() => title(d.html()) === 'Want a fully private AI?'))
   assert.doesNotMatch(d.html(), /wl-dots/, 'one screen over the chat')
   d.press('offer', { offer: 'later' })
