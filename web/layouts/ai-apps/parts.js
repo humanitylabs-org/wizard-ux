@@ -194,7 +194,7 @@ export function pinsFrom(stored, installed, waiting = []) {
 /** Apps every new Wizard pins as they arrive (James walkthrough, 9 Dec 2026: Messenger and Calendar pinned on a fresh
  * Mac, also when they install after the owner already changed the row). Each is added once, the first time it is
  * installed here; unpinned after that, it stays unpinned (`seeded` remembers it). Returns null when nothing changes. */
-export const SEED_PINS = Object.freeze(['messenger', 'calendar']);
+export const SEED_PINS = Object.freeze(['messenger', 'calendar', 'importer']);
 export function seedPins(stored, seeded, installed) {
   const have = new Set(installed || []), done = new Set(Array.isArray(seeded) ? seeded : []);
   const fresh = SEED_PINS.map(n => have.has(n) ? n : have.has('wizard-' + n) ? 'wizard-' + n : '').filter(id => id && !done.has(id));
