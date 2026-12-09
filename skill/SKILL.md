@@ -198,7 +198,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **One-tap Snooze · bottom of Ready**: Snooze parks it at Ready's bottom.
 - **Private first setup**: New installs start private with Tinfoil.
 - **Send and go**: On desktop, sending opens a fresh chat.
-- **Settings pages and Home cards**: Plain Settings pages, pinned cards.
 - **Share feature counts**: Shares tried switches, thumbs, an id.
 - **Short answer first**: One-line answer first; tap for all.
 - **Smart inbox: only what needs you**: Inbox: only what blocks you.

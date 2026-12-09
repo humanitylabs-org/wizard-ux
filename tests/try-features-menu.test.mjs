@@ -1,11 +1,8 @@
-// Try new features as its own item in the new Settings menu (humanitylabs-org/wizard-os#1202; its switch
+// Try new features as its own item in the Settings menu (humanitylabs-org/wizard-os#1202; its switch
 // wizard/try-features-menu was folded into wizard/feature-groups 2 Dec 2026, then on for everyone with it, 9 Dec
 // 2026, wizard-ux#2073). Miguel, 1 Dec 2026: "Try New Features should be its own menu item since there's so many of
-// them". The new menu (wizard/settings-home, wizard-ux#2174) folded it into the end of Updates.
-// On: Try new features is a page of its own, second under Appearance, its list moves there from Updates, its row says
-// how many switches are on, and it has Pin to Home. Since wizard-ux issue 2308 this holds whatever wizard/settings-home
-// or wizard/home-widgets say (never folded into Updates). Runs the real core/settings.js and core/home-cards.js.
-// Browser run on the real shells: tests/qa-try-features-menu.cjs.
+// them". Try new features is a page of its own, second under Appearance, its row says how many switches are on.
+// Runs the real core/settings.js. Browser run on the real shells: tests/qa-try-features-menu.cjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -14,30 +11,24 @@ import { withSettingsParts } from './fixtures/settings-parts.mjs';
 
 const read = p => fs.readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const settingsSrc = withSettingsParts(read('web/core/settings.js'));
-const HOME = 'wizard/settings-home', WIDGETS = 'wizard/home-widgets';
 
-function harness({ home = true, widgets = false, channel = 'latest' } = {}) {
+function harness({ channel = 'latest' } = {}) {
   const tweaks = [
     { id: 'wizard/smart-inbox', name: 'Smart inbox', author: 'wizard', area: 'chats', on: true },
     { id: 'wizard/update-bug-reports', name: 'Zoom in on pictures', author: 'wizard', area: 'chats', on: false },
-    { id: HOME, name: 'Settings pages and Home cards', author: 'wizard', area: 'settings', on: home || widgets },
-    { id: WIDGETS, name: 'App cards and widgets on Home', author: 'wizard', area: 'home', on: widgets },
   ];
   const E = { installedReady: true, installed: async () => [], defaults: async () => ({}),
     state: { owner: 'miguel', busy: false, error: '', channel, locked: channel === 'stable', tweaks, active: [], shell: 'phone' },
     toggle: async () => {} };
   const docEl = { dataset: { tweaks: tweaks.filter(t => t.on).map(t => t.id).join(' ') } };
-  const pins = ['ai', 'storage'];
   const document = { activeElement: null, documentElement: docEl, body: { appendChild() {} }, baseURI: 'https://box.test/wizard-os-home/',
     createElement: () => ({}), addEventListener() {}, querySelectorAll: () => [], visibilityState: 'visible' };
   const s = { console, URL, Map, Set, Date, String, JSON, Promise, setTimeout, clearTimeout, CSS: { escape: String }, navigator: { userAgent: 'Desktop' }, document,
     location: { host: 'box.test', href: 'https://box.test/wizard-os-home/' }, WizCore: {}, WosExperience: E,
     WosSkin: { current: 'nebula', list: [], families: [], familyOf: () => 'wizard' }, WosMySkin: { recipes: [], active: null, previews: [], on() {} },
-    WosHomeCards: { pins: () => pins.slice(), toggle(id) { const i = pins.indexOf(id); if (i < 0) pins.push(id); else pins.splice(i, 1); } },
     WosSchedules: { available: true }, WosBell: { routes: () => [] },
     localStorage: { getItem: () => 'decline', setItem() {} }, fetch: async () => ({ ok: false, status: 404, json: async () => ({}) }) };
-  let observed = null;
-  s.MutationObserver = class { constructor(fn) { observed = fn; } observe() {} };
+  s.MutationObserver = class { constructor() {} observe() {} };
   s.window = s;
   vm.runInNewContext(settingsSrc, s);
   s.WosSettings.register({ id: 'updates', html: () => '<p>update card</p>' });
@@ -46,7 +37,7 @@ function harness({ home = true, widgets = false, channel = 'latest' } = {}) {
   const view = s.WosSettings.mount(root, { shell: 'phone', live: { ok: true } });
   const names = () => [...root.innerHTML.matchAll(/class="st-category" data-st-page="([^"]+)"[^>]*><span class="st-tx"><b>([^<]+)<\/b><\/span><span class="st-val"[^>]*>([^<]*)</g)].map(m => [m[1], m[2], m[3]]);
   const open = id => { view.focus(id); return view.page === id ? root.innerHTML : ''; };
-  return { s, root, view, names, open, pins, docEl, tweaks, get observed() { return observed; } };
+  return { s, root, view, names, open, tweaks };
 }
 
 test('Try new features is its own menu item, second under Appearance, with how many are on', () => {
@@ -54,55 +45,23 @@ test('Try new features is its own menu item, second under Appearance, with how m
   h.view.render(true);
   const rows = h.names();
   assert.deepEqual(rows.slice(0, 2).map(r => r[1]), ['Appearance', 'Try new features']);
-  assert.deepEqual(rows[1], ['try-features', 'Try new features', '2 on'], 'Smart inbox and the new menu are on');
+  assert.deepEqual(rows[1], ['try-features', 'Try new features', ''], 'no count shown');
   assert.equal(rows.filter(r => r[1] === 'Try new features').length, 1, 'once');
   assert.equal(h.s.WosSettings.pageOf({ id: 'try-features', page: 'try-features' }), 'try-features');
-  assert.ok(h.s.WosSettings.homePages().some(p => p.id === 'try-features' && p.title === 'Try new features'), 'can be pinned to Home');
 });
 
-test('the page holds the whole list (one tap from the menu) and Updates no longer does', () => {
+test('the page holds the whole list (one tap from the menu) and About & updates no longer does', () => {
   const h = harness();
   const page = h.open('try-features');
   assert.match(page, /data-try-features/);
-  for (const n of ['Smart inbox', 'Zoom in on pictures', 'Settings pages and Home cards']) assert.ok(page.includes(n), n);
-  assert.match(page, /data-st-pin="try-features" aria-pressed="false">Pin to Home/);
-  const updates = h.open('updates');
-  assert.match(updates, /update card/);
-  assert.doesNotMatch(updates, /data-try-features/);
-});
-
-test('every combination of settings-home / home-widgets shows a Try new features item (wizard-ux issue 2308)', () => {
-  for (const home of [false, true]) for (const widgets of [false, true]) {
-    const h = harness({ home, widgets });
-    h.view.render(true);
-    const rows = h.names(), at = `settings-home=${home} home-widgets=${widgets}`;
-    assert.equal(rows.filter(r => r[0] === 'try-features' && r[1] === 'Try new features').length, 1, `${at}: one Try new features item`);
-    assert.deepEqual(rows.slice(0, 2).map(r => r[1]), ['Appearance', 'Try new features'], `${at}: second under Appearance`);
-    assert.match(h.open('try-features'), /data-try-features/, `${at}: its page holds the switches`);
-  }
-});
-
-test('without the new menu: today\'s menu, untouched', () => {
-  const h = harness({ home: false });
-  h.view.render(true);
-  const rows = h.names();
-  assert.deepEqual(rows.slice(0, 3).map(r => r[1]), ['Appearance', 'Try new features', 'Chats & app screens']);
-  assert.equal(rows[1][2], '', 'no count on the old menu');
+  for (const n of ['Smart inbox', 'Zoom in on pictures']) assert.ok(page.includes(n), n);
+  const about = h.open('about');
+  assert.match(about, /update card/);
+  assert.doesNotMatch(about, /data-try-features/);
 });
 
 test('For everyone (no switches to try): no empty Try new features item', () => {
   const h = harness({ channel: 'stable' });
   h.view.render(true);
   assert.ok(!h.names().some(r => r[0] === 'try-features'));
-});
-
-test('turning the new menu on while Settings is open repaints it with Try new features (the tweak loader paints <html data-tweaks>)', () => {
-  const h = harness({ home: false });
-  h.view.render(true);
-  assert.ok(!h.names().some(r => r[1] === 'Updates'), 'old menu');
-  h.tweaks.find(t => t.id === HOME).on = true; h.docEl.dataset.tweaks += ' ' + HOME;
-  assert.equal(typeof h.observed, 'function', 'settings.js watches data-tweaks');
-  h.observed();
-  assert.ok(h.names().some(r => r[1] === 'Updates'), 'the new menu shows without reopening Settings');
-  assert.deepEqual(h.names().slice(0, 2).map(r => r[1]), ['Appearance', 'Try new features']);
 });

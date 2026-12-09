@@ -426,14 +426,6 @@
       "classification": "shared",
       "note": "Private routing: the orb opens the chosen agent's thread, a where-it-went chip and one-tap move (issue 1804; on for everyone, switch wizard/private-routing removed)"
     },
-    "core/home-cards.js": {
-      "loadedBy": [
-        "phone",
-        "desktop"
-      ],
-      "classification": "shared",
-      "note": "Home cards pinned from Settings: one summary card per Settings page, Pin to Home, the pinned cards on the phone and desktop Home (issue 2174; switch wizard/settings-home, off by default); app cards and app widgets (issue 2219; switch wizard/home-widgets, off by default)"
-    },
     "core/privacy.js": {
       "loadedBy": [
         "phone",
@@ -1923,7 +1915,6 @@
     "core/files.js",
     "core/focused-field.js",
     "core/graceful-restart.css",
-    "core/home-cards.js",
     "core/home-screen-apps.css",
     "core/home-screen-apps.js",
     "core/home-screen-policy.js",
