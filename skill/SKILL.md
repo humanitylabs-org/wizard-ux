@@ -177,7 +177,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **AI and Humans bar**: Phone: no titles.
 - **AI Chats**: A one-row Chats header.
 - **App cards and widgets on Home**: Pin app cards or widgets to Home.
-- **App chats: own quick actions**: Each app's own actions in its new chats.
 - **App Store button in the Apps menu**: All apps + App Store row.
 - **Archive and Snooze at the top**: In an open chat's top right.
 - **Bottom app bar on desktop**: Any width.
@@ -193,7 +192,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Chats sized like TG style**: TG sizes and bubbles.
 - **Dock position and pinned chats**: Dock edge, pins. Where: Settings › Appearance › Dock position.
 - **Double-tap Home for Settings**: Double-tap Home opens Settings.
-- **Full collapsed Apps sidebar**: Wide.
 - **Hide the bottom bar in an open chat**: Chat fills the phone.
 - **Inbox as catch-up cards**: Cards, summaries open.
 - **Inbox: the 3 things that matter now**: Hourly ping, urgent only between.

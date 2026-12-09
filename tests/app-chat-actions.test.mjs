@@ -1,4 +1,4 @@
-// App chats: the app's own quick actions (wizard-ux issue 2629, switch wizard/app-chat-actions, off by default). An app
+// App chats: the app's own quick actions (wizard-ux issue 2629, on for everyone). An app
 // hands Wizard up to 4 { label, prompt } (WizardApp.chat.setActions, core/app-services.js); a new chat over that app's
 // window draws only those, in order, or no row at all (core/chats-status.js quickLinksHtml); every other new chat keeps
 // the generic links. Runs the real files in a vm; the paint, tap and send run in a real browser in
@@ -9,57 +9,49 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import { withServicesParts } from './fixtures/app-services-parts.mjs';
 
-const ID = 'wizard/app-chat-actions';
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const chips = html => [...html.matchAll(/<button type="button" data-chquick="([^"]*)">([^<]*)<\/button>/g)].map(m => [m[2], m[1].replace(/&#39;/g, "'")]);
 const GENERIC = [['Catch me up', 'catch me up'], ['What’s waiting on me', "What's waiting on me?"], ['Plan my day', 'Plan my day']];
 
-// core/chats-status.js with a given switch state, hosted windows and declared actions per app.
-function status({ on = true, hosted = ['w-cal', 'w-notes'], acts = {} } = {}) {
+// core/chats-status.js with given hosted windows and declared actions per app.
+function status({ hosted = ['w-cal', 'w-notes'], acts = {} } = {}) {
   const window = { WizCore: { chatsParts: {} }, WizConfig: {}, WizAppServices: { chatActions: app => acts[app] || [] } };
-  const document = { documentElement: { dataset: { tweaks: on ? `wizard/other ${ID}` : 'wizard/other' } } };
+  const document = { documentElement: { dataset: { tweaks: 'wizard/other' } } };
   vm.runInNewContext(fs.readFileSync(new URL('../web/core/chats-status.js', import.meta.url), 'utf8'), { window, document, globalThis: window, Date });
   return window.WizCore.chatsParts.status({ agentName: () => 'Wizard', agentRec: () => null, AGS: () => null, esc, H: {}, handledNow: () => 0, isHosted: id => hosted.includes(id), isWorking: () => false });
 }
 const CAL = { id: 'w-cal', appId: 'qa-calendar' }, NOTES = { id: 'w-notes', appId: 'qa-notes' }, MAIN = { id: 'w-chats', appId: 'chats' };
 const TWO = [{ label: 'What’s next today', prompt: 'What is next on my calendar today?' }, { label: 'Find a free hour', prompt: 'Find me a free hour this week' }];
 
-test('switch on: a new chat over an app draws exactly its declared actions, in order, tagged Quick actions', () => {
+test('a new chat over an app draws exactly its declared actions, in order, tagged Quick actions', () => {
   const S = status({ acts: { 'qa-calendar': TWO } });
   const html = S.quickLinksHtml(CAL, '');
   assert.deepEqual(chips(html), TWO.map(a => [a.label, a.prompt]));
   assert.match(html, /^<div class="ch-quick" role="group" aria-label="Quick actions">/);
 });
 
-test('switch on: an app that declares none draws no row and no placeholder; another app\'s actions never cross', () => {
+test('an app that declares none draws no row and no placeholder; another app\'s actions never cross', () => {
   const S = status({ acts: { 'qa-calendar': TWO } });
   assert.equal(S.quickLinksHtml(NOTES, ''), '');
   assert.equal(status({ acts: {} }).quickLinksHtml(CAL, ''), '');
 });
 
 // Main versus routed threads: a routed agent's new chat (host-profile, container, restricted: its TAG) never had quick
-// links and gets no app actions either, over an app or not, switch on or off; only the main agent's new chat changes.
+// links and gets no app actions either, over an app or not; only the main agent's new chat changes.
 const ROUTED = ['philosopher-host-profile', 'coder-container', 'private-restricted'];
 test('main versus routed: the main agent\'s new chat over an app draws the app\'s actions; a routed agent\'s draws none', () => {
-  for (const on of [true, false]) {
-    const S = status({ on, acts: { 'qa-calendar': TWO } });
-    assert.deepEqual(chips(S.quickLinksHtml(CAL, '')), on ? TWO.map(a => [a.label, a.prompt]) : GENERIC);
-    assert.deepEqual(chips(S.quickLinksHtml(MAIN, '')), GENERIC);
-    for (const tag of ROUTED) for (const w of [CAL, NOTES, MAIN]) assert.equal(S.quickLinksHtml(w, tag), '', `${tag} over ${w.appId}, switch ${on}`);
-  }
+  const S = status({ acts: { 'qa-calendar': TWO } });
+  assert.deepEqual(chips(S.quickLinksHtml(CAL, '')), TWO.map(a => [a.label, a.prompt]));
+  assert.deepEqual(chips(S.quickLinksHtml(MAIN, '')), GENERIC);
+  for (const tag of ROUTED) for (const w of [CAL, NOTES, MAIN]) assert.equal(S.quickLinksHtml(w, tag), '', `${tag} over ${w.appId}`);
   assert.deepEqual(chips(status().quickLinksHtml(undefined)), GENERIC);
 });
 
-test('switch off: nothing changes, every new chat (also over an app) draws the generic links as before', () => {
-  const S = status({ on: false, acts: { 'qa-calendar': TWO } });
-  for (const w of [CAL, NOTES, MAIN, undefined]) assert.deepEqual(chips(S.quickLinksHtml(w, '')), GENERIC);
-});
-
-// core/app-services.js: what an app declares, per app id, with the switch on and off.
+// core/app-services.js: what an app declares, per app id.
 const services = withServicesParts(fs.readFileSync(new URL('../web/core/app-services.js', import.meta.url), 'utf8'));
-function host(on = true) {
+function host() {
   const location = new URL('https://wizard.example/wizard-os-home/');
-  const root = { dataset: { shell: 'phone', tweaks: on ? ID : '' } };
+  const root = { dataset: { shell: 'phone', tweaks: '' } };
   const apps = [{ id: 'qa-calendar', name: 'Calendar', kind: 'wizard', url: '/qa-calendar/' }, { id: 'qa-notes', name: 'Notes', kind: 'wizard', url: '/qa-notes/' }];
   const events = [];
   const window = { WizCore: { apps: () => ({ APPS: apps }), workspaceNav: { setCount() {} } }, dispatchEvent: e => { if (e.type === 'wizard:app-chat-actions') events.push(e.detail.appId); } };
@@ -91,9 +83,9 @@ test('an app declares up to 4 actions; Wizard keeps them under that app only, cl
   assert.deepEqual(events, ['qa-calendar', 'qa-calendar', 'qa-calendar', 'qa-calendar']);
 });
 
-test('switch off: the call resolves false (the app keeps its own), the page\'s actions go when its window goes', () => {
-  const { S, events, cal } = host(false);
-  assert.equal(cal.service.chat.setActions(TWO), false);
+test('the page\'s actions go when its window goes', () => {
+  const { S, events, cal } = host();
+  assert.equal(cal.service.chat.setActions(TWO), true);
   cal.detach(); assert.deepEqual([...S.chatActions('qa-calendar')], []);
   assert.deepEqual(events, ['qa-calendar', 'qa-calendar'], 'set, then gone with its window');
 });
