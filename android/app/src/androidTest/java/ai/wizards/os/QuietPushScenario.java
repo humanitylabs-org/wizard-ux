@@ -24,16 +24,14 @@ import java.util.List;
 import static org.junit.Assert.*;
 
 /**
- * humanitylabs-org/notifications issue 34: the always-there "Ready for app notifications" line goes away (switch
- * wizard/phone-quiet-push). What the shade holds, read from Android itself (NotificationManager.getActiveNotifications):
- *  1. Switch off (today): the push service's "Ready for app notifications" line (7404) and, with something unread,
- *     the separate Messenger Unread line (7490): two lines.
- *  2. Switch on, 3 unread: one line, the Messenger Unread one, and it is the push service's foreground notification
+ * humanitylabs-org/notifications issue 34: the always-there "Ready for app notifications" line is gone, on for
+ * everyone (switch wizard/phone-quiet-push removed). What the shade holds, read from Android itself
+ * (NotificationManager.getActiveNotifications):
+ *  1. Something unread: one line, the Messenger Unread one, and it is the push service's foreground notification
  *     (so the line to the box, and instant delivery on a locked phone, stays up).
- *  3. Switch on, nothing unread: still one line, with no title and no text, on the Ready line's silent channel; the
+ *  2. Nothing unread: still one line, with no title and no text, on the push service's silent channel; the
  *     service still runs (a zero never cancels it).
- *  4. Switch off again: back to exactly step 1's "Ready" line; no stale Unread line.
- * Logs a 412 px wide picture of the opened shade for steps 1 to 3 (tag QuietPushShot, base64 PNG in chunks).
+ * Logs a 412 px wide picture of the opened shade for each step (tag QuietPushShot, base64 PNG in chunks).
  * Run by {@link DeviceBridgeE2eTest}.
  */
 final class QuietPushScenario {
@@ -51,49 +49,33 @@ final class QuietPushScenario {
         shell(inst, "cmd deviceidle tempwhitelist -d 300000 " + c.getPackageName());
         NotificationManager nm = c.getSystemService(NotificationManager.class);
         try {
-            // 1. Switch off: today's two lines.
-            AppPush.setQuiet(c, false);
+            AppPush.ensure(c);
+
+            // 1. Something unread: one line, the Unread one, held by the service.
             UnreadBadges.applyCount(c, 0);
             UnreadBadges.applyCount(c, 3);
-            List<StatusBarNotification> off = waitFor(nm, "off: Ready line and Unread line", s -> ids(s).contains(QuietPushPolicy.PUSH_ID) && ids(s).contains(QuietPushPolicy.UNREAD_ID));
-            assertEquals("Ready for app notifications", title(find(off, QuietPushPolicy.PUSH_ID)));
-            assertEquals("Messenger", title(find(off, QuietPushPolicy.UNREAD_ID)));
-            assertTrue("the Ready line is the service's", fgs(find(off, QuietPushPolicy.PUSH_ID)));
-            Log.i(TAG, "off: " + describe(off));
-            shot(device, "off");
-
-            // 2. Switch on, 3 unread: one line, the Unread one, held by the service.
-            AppPush.setQuiet(c, true);
-            List<StatusBarNotification> on = waitFor(nm, "on: only the Unread line", s -> ids(s).equals(List.of(QuietPushPolicy.UNREAD_ID)) && fgs(s.get(0)));
+            List<StatusBarNotification> on = waitFor(nm, "3 unread: only the Unread line", s -> ids(s).equals(List.of(QuietPushPolicy.UNREAD_ID)) && fgs(s.get(0)));
             StatusBarNotification one = on.get(0);
             assertEquals("Messenger", title(one));
             assertEquals("3 unread", text(one));
             assertTrue("the service holds it", fgs(one));
-            Log.i(TAG, "on, 3 unread: " + describe(on));
+            Log.i(TAG, "3 unread: " + describe(on));
             shot(device, "on-unread");
 
-            // 3. Nothing unread: one bare line, no words, the service still holds it.
+            // 2. Nothing unread: one bare line, no words, the service still holds it.
             UnreadBadges.applyCount(c, 0);
-            List<StatusBarNotification> bare = waitFor(nm, "on, nothing unread: one bare line", s -> ids(s).equals(List.of(QuietPushPolicy.UNREAD_ID)) && title(s.get(0)) == null);
+            List<StatusBarNotification> bare = waitFor(nm, "nothing unread: one bare line", s -> ids(s).equals(List.of(QuietPushPolicy.UNREAD_ID)) && title(s.get(0)) == null);
             StatusBarNotification b = bare.get(0);
             assertNull("no title", title(b));
             assertNull("no text", text(b));
             assertTrue("the service still holds it", fgs(b));
-            // The Ready line's own silent channel (Android lifts a foreground service's MIN channel to LOW: it stays
-            // in Silent, with no sound and no status-bar icon).
-            assertEquals("the Ready line's silent channel", "wizard-push", b.getNotification().getChannelId());
+            // The push service's own silent channel (Android lifts a foreground service's MIN channel to LOW: it
+            // stays in Silent, with no sound and no status-bar icon).
+            assertEquals("the push service's silent channel", "wizard-push", b.getNotification().getChannelId());
             assertTrue("silent", nm.getNotificationChannel("wizard-push").getImportance() <= NotificationManager.IMPORTANCE_LOW);
-            Log.i(TAG, "on, 0 unread: " + describe(bare));
+            Log.i(TAG, "0 unread: " + describe(bare));
             shot(device, "on-bare");
-
-            // 4. Switch off again: exactly the Ready line, no Unread line left behind.
-            AppPush.setQuiet(c, false);
-            List<StatusBarNotification> back = waitFor(nm, "off again: only the Ready line", s -> ids(s).equals(List.of(QuietPushPolicy.PUSH_ID)));
-            assertEquals("Ready for app notifications", title(back.get(0)));
-            assertTrue(fgs(back.get(0)));
-            Log.i(TAG, "off again: " + describe(back));
         } finally {
-            AppPush.setQuiet(c, false);
             UnreadBadges.applyCount(c, 0);
             device.pressHome();
         }
@@ -113,7 +95,7 @@ final class QuietPushScenario {
     private static List<StatusBarNotification> ours(NotificationManager nm) {
         List<StatusBarNotification> out = new ArrayList<>();
         for (StatusBarNotification s : nm.getActiveNotifications()) {
-            if (s.getId() == QuietPushPolicy.PUSH_ID || s.getId() == QuietPushPolicy.UNREAD_ID) out.add(s);
+            if (s.getId() == QuietPushPolicy.UNREAD_ID) out.add(s);
         }
         return out;
     }
@@ -134,12 +116,6 @@ final class QuietPushScenario {
         List<Integer> out = new ArrayList<>();
         for (StatusBarNotification n : s) out.add(n.getId());
         return out;
-    }
-
-    private static StatusBarNotification find(List<StatusBarNotification> s, int id) {
-        for (StatusBarNotification n : s) if (n.getId() == id) return n;
-        fail("no notification " + id);
-        return null;
     }
 
     private static String title(StatusBarNotification s) {
