@@ -229,7 +229,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 Switches that are ordinary settings or views, not tester switches:
 - **Notifications in Chats**: Alerts, app feeds: yellow threads by app (Open, Done, Snooze, Resolve this), done in Archive. Where: Settings › Chats & app screens › Notifications › Notifications in Chats (on for everyone).
 - **Different shell view - AI apps**: Chats left, chat centre, apps right. Where: desktop: Settings › Appearance › Shell view › AI apps (Desks is the other choice). (desktop only).
-- **Open the holding app**: Update banner opens it. Where: Settings › Try new features › Open the holding app.
 
 No longer switches (owners and old chats may still name them):
 - **Alerts as equal cards**: on for all.
@@ -277,6 +276,7 @@ No longer switches (owners and old chats may still name them):
 - **Automatic chat tags**: on for all: chats tagged by topic; a channel's What goes here… edits it.
 - **Slim chat rows**: on for all.
 - **Catch me up clears Sent**: on for all, any age.
+- **Open the holding app**: on for everyone: the update banner opens an app holding unsaved work.
 - **Archive on top**: removed: Archive is always the last Chats section.
 - **Side button opens the Agent chat**: removed: the side button starts a new Wizard chat.
 - **Phone media player**: on for all: Music and Podcasts play through the phone's lock-screen player.
