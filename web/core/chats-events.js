@@ -37,12 +37,6 @@ window.WizCore.chatsParts.events = function ({ attOf, ch, CH, deferredOf, H, hol
     let wasSp = spOn();
     new MutationObserver(() => { const on = spOn(); if (on === wasSp) return; wasSp = on; for (const id of Object.keys(CH)) if (W[id] && !W[id].thread) renderChats(W[id]); })
       .observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] });
-    // Twin chats (wizard-ux issue 2160, switch wizard/twin-chats): a list repaints its one-row header and the window's
-    // AI chats name the moment the switch flips, and an open chat its window's name (AI chats, or the agent's).
-    const twinOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/twin-chats'); } catch (_) { return false; } };
-    let wasTwin = twinOn();
-    new MutationObserver(() => { const on = twinOn(); if (on === wasTwin) return; wasTwin = on; for (const id of Object.keys(CH)) if (W[id] && W[id].thread !== '__new__') renderChats(W[id]); })
-      .observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] });
     // Archive and Snooze in the header (wizard-ux issue 2080): an open chat or alert moves its buttons the moment the
     // switch turns on or off.
     let wasHead = !!window.WizCore?.headActsOn?.();

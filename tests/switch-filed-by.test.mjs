@@ -15,8 +15,9 @@ const wizardIds = readdirSync(new URL('../web/tweaks/wizard/', import.meta.url))
 const manifest = id => JSON.parse(read(`web/tweaks/${id}/manifest.json`));
 
 test('every wizard/* switch names who filed it (filed_by), from the team list or "Wizard team"', () => {
-  // (a defensive floor, not a target: ongoing switch-remove cleanups shrink this list over time; wizard-ux#2674 dropped
-  // it from 21 to 20, so the floor moved down to keep catching an accidentally emptied catalog, not a healthy cleanup)
+  // The threshold only guards against a broken directory scan (not a fixed switch count): wizard-ux's
+  // switch-remove sweep is actively retiring switches (wizard-ux#2674, #2675 among them), so this stays a loose
+  // floor, not a target.
   assert.ok(wizardIds.length > 10);
   for (const id of wizardIds) {
     const m = manifest(id);
