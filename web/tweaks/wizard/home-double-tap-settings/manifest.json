@@ -1,0 +1,19 @@
+{
+  "id": "wizard/home-double-tap-settings",
+  "name": "Double-tap Home for Settings",
+  "version": "1.0.0",
+  "author": "wizard",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "phone",
+  "shells": [
+    "phone"
+  ],
+  "issues": [
+    "humanitylabs-org/wizard-ux#2647"
+  ],
+  "filed_by": "Wizard team",
+  "description": "On the phone, a quick double tap on Home in the bottom bar opens the same Settings sheet as Home's gear, from any section. Settings already open stays on its page. One tap on Home is unchanged."
+}

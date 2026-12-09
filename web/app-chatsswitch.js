@@ -210,25 +210,16 @@ window.WizCore.appParts.chatsswitch = function ({ $, appVars, CHATS, CHATS_APP, 
 
   /* ---- double-tap Chats: back to Inbox (wizard-ux issue 2373; James, 3 Dec 2026: "if I'm on chats and I have
    * selected another filter, can we make it so double tapping the chats button returns to the inbox?") ----
-   * A second tap on the tile within CS_DBL_MS of the first: the menu the first tap opened closes and, in the same
+   * A second tap on the tile within the double-tap window: the menu the first tap opened closes and, in the same
    * handler, the list shows Inbox (a search or filter cleared) scrolled to the top; from another section the first tap
    * went to Chats as always and the second lands on Inbox. From an open chat it closes the chat as Back does and shows
    * Inbox (wizard-ux issue 2564: "wherever he is, a double tap on Chats should land on the Inbox list"). Single taps,
-   * the hold and the flip are as before.
-   * CS_DBL_MS, finger-down to finger-down: Android's double tap allows 300 ms from the first finger-up to the second
-   * finger-down, so a relaxed phone double tap is 400-450 ms down to down (350 ms missed them, wizard-ux issue 2564). */
-  const CS_DBL_MS = 450;
-  // The two taps are timed by their finger-down times (the event's own time stamp), so a phone busy painting the menu
-  // the first tap opened still sees a quick second tap as one.
-  var csDown = { at: -1e9, gap: 1e9, pair: false };
-  function csDownAt(e) {
-    const t = csTime(e);
-    csDown = csDown.pair ? { at: t, gap: 1e9, pair: false } : { at: t, gap: t - csDown.at, pair: false }; // (a third tap starts a new pair)
-  }
-  function csDouble() {
-    if (csDown.pair || !(csDown.gap >= 0 && csDown.gap < CS_DBL_MS)) return false;
-    csDown.pair = true; return true;
-  }
+   * the hold and the flip are as before. The pair's timing is the bar's shared one (WizCore.phoneBar.doubleTap,
+   * core/phone-bar.js: 450 ms finger-down to finger-down, by the events' own time stamps), as Home's is (issue 2647). */
+  var csTap = null;
+  const csTapper = () => csTap || (csTap = window.WizCore.phoneBar?.doubleTap?.() || null);
+  function csDownAt(e) { csTapper()?.down(e); }
+  function csDouble() { return !!csTapper()?.double(); }
   function csInbox() {
     csClose();
     if (P()?.current?.() !== 'chats') P()?.go?.('chats');

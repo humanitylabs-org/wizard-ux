@@ -329,5 +329,22 @@
   /* A tile's own bar shape for the orb (wizard-ux issue 2642, switch wizard/orb-home-chats-icon: Home's hat, AI chats'
    * bubble at rest): the same path the lit tile draws, in plain white (the orb's treatment, no gradient). */
   const orbShape = n => !SHAPES[n] ? '' : `<span class="dsg pbf-ic" data-pbf="${n}"><svg viewBox="0 0 24 24" aria-hidden="true" data-orb-glyph=""><g fill="white" stroke="none">${SHAPES[n]}</g></svg></span>`;
-  window.WizCore.phoneBar = Object.freeze({ SLOT_KEY, pinned, defaultSlot, slotId, sigil, orbShape, tiles, html, put, desktop, point, thumb, order });
+  /* ---- a tile's double tap (AI chats -> Inbox, wizard-ux issues 2373 and 2564; Home -> Settings, wizard-ux issue 2647) ----
+   * One timer per tile: `down(e)` on each finger-down, `double()` on its click is true for the second tap of a pair.
+   * Taps are timed by their finger-down times (the event's own time stamp), so a phone busy painting what the first tap
+   * opened still sees a quick second tap as one. DBL_MS, finger-down to finger-down: Android's double tap allows 300 ms
+   * from the first finger-up to the second finger-down, so a relaxed phone double tap is 400-450 ms down to down (350 ms
+   * missed them, wizard-ux issue 2564). A third tap starts a new pair. `down` says whether this finger-down may be the
+   * second of a pair. */
+  const DBL_MS = 450;
+  const tapTime = e => Number(e && e.timeStamp) || (typeof performance !== 'undefined' ? performance.now() : Date.now());
+  function doubleTap(ms = DBL_MS) {
+    let at = -1e9, gap = 1e9, pair = false;
+    const near = () => gap >= 0 && gap < ms;
+    return {
+      down(e) { const t = tapTime(e); gap = pair ? 1e9 : t - at; at = t; pair = false; return near(); },
+      double() { if (pair || !near()) return false; pair = true; return true; },
+    };
+  }
+  window.WizCore.phoneBar = Object.freeze({ SLOT_KEY, pinned, defaultSlot, slotId, sigil, orbShape, tiles, html, put, desktop, point, thumb, order, doubleTap, DBL_MS });
 })();
