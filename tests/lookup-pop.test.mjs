@@ -93,9 +93,9 @@ function wisdom() {
     const call = { url, o, body: JSON.parse(o.body), aborted: false };
     // an abort is recorded, but the answer may already be on its way: the popover's own fence must drop it
     o.signal?.addEventListener('abort', () => { call.aborted = true; });
-    call.answer = (events, { ok = true, status = 200 } = {}) => {
+    call.answer = (events, { ok = true, status = 200, json = {} } = {}) => {
       const chunks = events.map(e => new TextEncoder().encode(JSON.stringify(e) + '\n'));
-      resolve({ ok, status, json: async () => ({}), body: { getReader: () => ({ read: async () => (chunks.length ? { value: chunks.shift(), done: false } : { done: true }) }) } });
+      resolve({ ok, status, json: async () => json, body: { getReader: () => ({ read: async () => (chunks.length ? { value: chunks.shift(), done: false } : { done: true }) }) } });
     };
     calls.push(call);
   });
@@ -103,7 +103,7 @@ function wisdom() {
 }
 const settleAll = async () => { for (let i = 0; i < 10; i++) await new Promise(r => setImmediate(r)); };
 
-test('popover contract: Wisdom endpoint shape, exact fast model, abort fences, no storage, no tokens', async () => {
+test('popover contract: Wisdom endpoint shape, server-picked fast model, abort fences, no storage, no tokens', async () => {
   const g = wisdom(), touched = [];
   const p = popDom({ fetch: g.fetch });
   for (const k of ['localStorage', 'sessionStorage', 'indexedDB']) for (const o of [p.w, p.ctx]) Object.defineProperty(o, k, { get() { touched.push(k); return {}; } });
@@ -118,12 +118,23 @@ test('popover contract: Wisdom endpoint shape, exact fast model, abort fences, n
   c.answer([{ type: 'delta', text: 'A dialogue ' }, { type: 'done', model: 'claude-haiku-4-5', text: 'A dialogue by Plato.' }]); await settleAll();
   assert.equal(body(), 'A dialogue by Plato.', 'the fast model\'s answer is shown');
   assert.match(p.doc.querySelector('.wos-lookup').textContent, /AI explanation/);
-  // any other model, or an answer longer than 70 words, is refused
-  for (const done of [{ type: 'done', model: 'claude-opus-4', text: 'Plato.' }, { type: 'done', model: 'claude-haiku-4-5', text: Array(71).fill('w').join(' ') }]) {
+  // a done with no model or a malformed model id, or an answer longer than 70 words, is refused
+  for (const done of [{ type: 'done', text: 'Plato wrote it.' }, { type: 'done', model: 'bad model!', text: 'Plato wrote it.' }, { type: 'done', model: 'claude-haiku-4-5', text: Array(71).fill('w').join(' ') }]) {
     p.L.open({ text: 'Critias' }); g.calls.at(-1).answer([done]); await settleAll();
     assert.equal(body().replace(/\s*Retry$/, ''), 'AI explanation unavailable.', JSON.stringify(done).slice(0, 60));
     assert.ok(p.doc.querySelector('[data-lk-retry]'), 'with Retry');
   }
+  // issue 885: the server picks the fast model (the owner's primary subscription, or the next one): any model id is shown,
+  // and a `reset` after a failed route drops the partial text before the next route's answer
+  p.L.open({ text: 'Hermocrates' }); g.calls.at(-1).answer([{ type: 'delta', text: 'Half an ans' }, { type: 'reset' }, { type: 'done', model: 'gpt-5.4-mini', provider: 'chatgpt', text: 'A general in the dialogue.' }]); await settleAll();
+  assert.equal(body(), 'A general in the dialogue.', 'the server-picked model\'s answer is shown');
+  assert.equal(p.L.state.model, 'gpt-5.4-mini');
+  assert.match(p.doc.querySelector('.wos-lookup').textContent, /AI explanation · gpt-5\.4-mini/);
+  // no route left: the server's plain reason is shown (what is missing), with Retry, never the generic line
+  p.L.open({ text: 'Timaeus of Locri' });
+  g.calls.at(-1).answer([], { ok: false, status: 503, json: { error: 'lookup_no_provider', detail: 'Look up needs a connected Claude or ChatGPT subscription. Connect one in the Claude or ChatGPT app, then tap Retry.' } }); await settleAll();
+  assert.equal(body().replace(/\s*Retry$/, ''), 'Look up needs a connected Claude or ChatGPT subscription. Connect one in the Claude or ChatGPT app, then tap Retry.');
+  assert.ok(p.doc.querySelector('[data-lk-retry]'), 'with Retry');
   // a newer lookup aborts the older request, and the older answer never paints over it
   p.L.open({ text: 'Atlantis' }); const older = g.calls.at(-1);
   p.L.open({ text: 'Solon' }); const newer = g.calls.at(-1);

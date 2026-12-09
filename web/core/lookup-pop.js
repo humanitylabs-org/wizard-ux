@@ -11,13 +11,15 @@
  *   WosLookup.state         → QA probe { open, status, text, term, model }
  *
  * Rules kept from that port: a newer lookup, Back, an outside tap or close aborts the request and a superseded answer can
- * never paint; deltas are provisional ("…" trails them) and only the validated done text with the exact fast model is
- * shown as final; the answer is selectable and copyable; an error shows a compact Retry. No answer is stored.
+ * never paint; deltas are provisional ("…" trails them, a `reset` event drops them) and only the validated done text is
+ * shown as final, from whichever fast model the server picked (wizard-agent-service issue 885); the answer is selectable
+ * and copyable; an error shows the server's plain reason (what is missing) and a compact Retry. No answer is stored.
  */
 (() => {
   'use strict';
   const URL_ = '/wizard/v1/lookup/stream';
-  const MODEL = 'claude-haiku-4-5';
+  const MODEL = 'claude-haiku-4-5'; // the usual fast model: its name is not repeated under the answer
+  const MODEL_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
   const SIDE = 800, MAX_CHARS = 128, MAX_WORDS = 8, DEADLINE = 45000, CACHE_MAX = 60;
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const host = () => window.__wos || window.__wux;
@@ -82,9 +84,9 @@
   }
 
   /* ---- request ---- */
-  async function stream(payload, onDelta, signal) {
+  async function stream(payload, onDelta, signal, onReset = () => {}) {
     const res = await fetch(URL_, { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', cache: 'no-store', body: JSON.stringify(payload), signal });
-    if (!res.ok) { let d = {}; try { d = await res.json(); } catch (e) {} throw Object.assign(new Error(d.detail || d.error || 'Unable to connect'), { status: res.status }); }
+    if (!res.ok) { let d = {}; try { d = await res.json(); } catch (e) {} throw Object.assign(new Error(d.detail || d.error || 'Unable to connect'), { status: res.status, detail: d.detail }); }
     const rd = res.body.getReader(), dec = new TextDecoder(); let buf = '', bytes = 0;
     for (;;) {
       const { value, done } = await rd.read(); if (done) break;
@@ -94,14 +96,15 @@
         const ln = buf.slice(0, i); buf = buf.slice(i + 1); if (!ln.trim()) continue;
         const ev = JSON.parse(ln);
         if (ev.type === 'delta' && typeof ev.text === 'string') onDelta(ev.text);
+        else if (ev.type === 'reset') onReset();
         else if (ev.type === 'done') return ev;
-        else if (ev.type === 'error') throw Object.assign(new Error(ev.error || 'Unavailable'), { status: ev.status });
+        else if (ev.type === 'error') throw Object.assign(new Error(ev.error || 'Unavailable'), { status: ev.status, detail: ev.error });
         else throw new Error('Invalid explanation stream');
       }
     }
     throw new Error('Incomplete explanation');
   }
-  const valid = r => r && r.model === MODEL && typeof r.text === 'string' && r.text.trim() && r.text.length <= 700 && r.text.trim().split(/\s+/).length <= 70;
+  const valid = r => r && typeof r.model === 'string' && MODEL_ID.test(r.model) && typeof r.text === 'string' && r.text.trim() && r.text.length <= 700 && r.text.trim().split(/\s+/).length <= 70;
 
   function abort() { serial++; if (ctl) { ctl.abort(); ctl = null; } if (raf) { cancelAnimationFrame(raf); raf = 0; } }
   async function run() {
@@ -115,14 +118,18 @@
     let partial = '';
     const draw = () => { raf = 0; if (current() && partial.trim()) paint(partial.trim() + ' …', 'streaming'); };
     try {
-      const done = await stream(q, piece => { if (!current()) return; partial += piece; if (!raf) raf = requestAnimationFrame(draw); }, c.signal);
+      const done = await stream(q, piece => { if (!current()) return; partial += piece; if (!raf) raf = requestAnimationFrame(draw); }, c.signal,
+        () => { if (!current()) return; partial = ''; if (raf) { cancelAnimationFrame(raf); raf = 0; } paint('Explaining…', 'loading'); });
       if (raf) { cancelAnimationFrame(raf); raf = 0; }
       if (!valid(done)) throw new Error('Invalid explanation');
       cache.set(key, { text: done.text.trim(), model: done.model }); if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value);
       if (current()) { model = done.model; paint(done.text.trim(), 'done'); }
     } catch (err) {
       if (raf) { cancelAnimationFrame(raf); raf = 0; }
-      if (current()) paint(err.status === 400 ? 'Select a word or short phrase to explain.' : 'AI explanation unavailable.', 'error');
+      // The server says what is missing ("Look up needs a connected Claude or ChatGPT subscription…"); a plain network
+      // failure or a bad answer keeps the short generic line.
+      const said = typeof err.detail === 'string' ? err.detail.replace(/\s+/g, ' ').trim().slice(0, 240) : '';
+      if (current()) paint(err.status === 400 ? 'Select a word or short phrase to explain.' : said || 'AI explanation unavailable.', 'error');
     } finally { clearTimeout(timer); if (ctl === c) ctl = null; }
   }
   function retry() { if (status === 'error' && req) { void run(); } }

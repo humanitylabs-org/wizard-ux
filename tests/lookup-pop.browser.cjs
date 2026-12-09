@@ -13,6 +13,8 @@ const LONG = 'The demiurge appears in Plato\'s Timaeus as a craftsman who shapes
 const OTHER = 'SECOND-MESSAGE-MUST-NOT-LEAK about Gnostic emanations, and also Plato\'s Timaeus.';
 const ANSWER = 'Plato\'s Timaeus is a late dialogue in which a divine craftsman, the demiurge, shapes the ordered cosmos from pre-existing chaos.';
 const MODEL = 'claude-haiku-4-5';
+// The server's plain reason when no route answered (wizard-agent-service issue 885).
+const NO_ROUTE = 'Look up could not get an answer: Claude is signed out; ChatGPT is at its usage limit. Tap Retry to try again.';
 const PAGE = `<!doctype html><html data-skin="${process.env.QA_SKIN || 'nebula'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="/kit/wizard-tokens.css"><link rel="stylesheet" href="/core/skins.css"><link rel="stylesheet" href="/core/chats.css"><link rel="stylesheet" href="/core/sel-menu.css"><link rel="stylesheet" href="/core/lookup-pop.css">
 <style>html,body{margin:0;background:var(--wz-base);color:var(--wz-text);font:16px system-ui;user-select:none;-webkit-user-select:none}.msg{padding:12px}</style>
@@ -33,7 +35,8 @@ const server = http.createServer((req, res) => {
     req.on('end', () => {
       calls.push(JSON.parse(raw)); res.on('close', () => { if (!res.writableFinished) closed++; });
       const m = typeof mode === 'function' ? mode(calls.length) : mode;
-      if (m === 'error') { res.writeHead(503, { 'Content-Type': 'application/json' }); return res.end('{"error":"lookup_unavailable"}'); }
+      if (m === 'error') { res.writeHead(503, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ error: 'lookup_provider_failed', detail: NO_ROUTE })); }
+      if (m === 'fallback') { res.writeHead(200, { 'Content-Type': 'application/x-ndjson' }); res.write(JSON.stringify({ type: 'delta', text: 'Half an ans' }) + '\n'); return setTimeout(() => { res.write(JSON.stringify({ type: 'reset' }) + '\n'); res.end(JSON.stringify({ type: 'done', text: ANSWER, model: 'gpt-5.4-mini', provider: 'chatgpt' }) + '\n'); }, 300); }
       res.writeHead(200, { 'Content-Type': 'application/x-ndjson' });
       const done = () => { res.write(JSON.stringify({ type: 'done', text: ANSWER, model: MODEL }) + '\n'); res.end(); };
       if (m === 'slow5') return setTimeout(done, 5000);
@@ -141,9 +144,16 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     // 10. Error: compact retry, then it works
     mode = (n) => n === 1 ? 'error' : 'good'; calls = [];
     await select('m1', "Plato's Timaeus"); await menu(); await look(); await waitState('error');
-    const err = await pop(); assert.match(err.text, /AI explanation unavailable\.\s*Retry/); assert.ok(!/claude|token|503/i.test(err.text));
+    const err = await pop(); assert.ok(err.text.includes(NO_ROUTE), 'the server\'s reason is shown'); assert.match(err.text, /Retry/); assert.ok(!/AI explanation unavailable|token|503/i.test(err.text));
     if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `lookup-error-${W}.png`) });
     await page.evaluate(() => document.querySelector('[data-lk-retry]').click()); await waitState('done'); assert.equal((await pop()).text, ANSWER); assert.equal(calls.length, 2);
+    await cleanup();
+
+    // 10b. Issue 885: the first route fails mid-answer, the server resets and the next subscription answers
+    mode = 'fallback'; calls = [];
+    await select('m1', "Plato's Timaeus"); await menu(); await look(); await waitState('done');
+    const fb = await pop(); assert.equal(fb.text, ANSWER); assert.match(fb.label, /AI explanation · gpt-5\.4-mini/); assert.ok(!fb.text.includes('Half an ans'));
+    if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `lookup-fallback-${W}.png`) });
     await cleanup();
 
     // 11. Long selections are explained locally, no request; James's own messages work too
