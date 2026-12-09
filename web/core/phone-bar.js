@@ -64,8 +64,13 @@
   }
   const tight = a => (typeof window.WizCore.tightName === 'function' ? window.WizCore.tightName(a) : '') || a.name;
   /* What each tile shows. `slotApp` the Messenger slot's app (or null), `isPinned` the owner put it there, `appsApp` the
-   * app in the Apps slot (or null), `badge(id)` an app's waiting count, `named` AI / Humans (wizard-ux issue 2163,
-   * switch wizard/phone-chat-bar: the bar names the list you are on). */
+   * app in the Apps slot (or null), `badge(id)` an app's waiting count, `named` AI / Humans naming for the two main
+   * tiles. Nothing in the shell sets `named` any more: its only caller was the dropped wizard-ux#2163's switch
+   * wizard/phone-chat-bar (humanitylabs-org/wizard-ux#2674 removed that caller and the switch). `named` itself stays
+   * here, unreachable, ONLY because tests/phone-bar-filled.test.mjs:37 and :53 are owner-correction tests
+   * (tools/owner-corrections.mjs) that call it directly with `named: true`; dropping it would drop their assertions,
+   * which needs a `owner-approved-change` label linking @jdefleur's own approval (the guard's hard-coded APPROVERS),
+   * not obtained here. Removing it is a small, safe follow-up once that sign-off exists. */
   function tiles({ CHATS_APP, slotApp = null, isPinned = false, appsApp = null, badge = () => '', named = false }) {
     // An app the owner pinned into the Messenger slot, or has open in Apps, keeps its own icon and name.
     const own = slotApp && isPinned;
@@ -104,7 +109,6 @@
       if (b.innerHTML !== n.innerHTML) b.innerHTML = n.innerHTML;
     });
   }
-  const chatBarOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/phone-chat-bar'); } catch (_) { return false; } };
   // The tiles in bar order, left to right, the orb between the second and third: also the phone's section order (sideways
   // swipes, the bar scrub's stops, the desks' order: app-sections.js), so a swipe lands on the tile next to this one.
   const BAR_ORDER = ['home', 'chats', 'slot', 'apps'];
@@ -208,7 +212,7 @@
       if (!drawn || L.parentNode !== o.bar) { o.gap.before(L); o.gap.after(R); drawn = true; painted = ''; }
       noteFront();
       const s = sid(), slotApp = s ? APP[s] : null, a = appsId();
-      const t = tiles({ CHATS_APP, slotApp, isPinned: !!pinned(APP), appsApp: a ? APP[a] : null, badge: id => window.WizCore.workspaceNav?.label?.(id) || o.badge?.(id) || '', named: chatBarOn() }); // (the phone's counts first)
+      const t = tiles({ CHATS_APP, slotApp, isPinned: !!pinned(APP), appsApp: a ? APP[a] : null, badge: id => window.WizCore.workspaceNav?.label?.(id) || o.badge?.(id) || '' }); // (the phone's counts first)
       const m = html(t, { here: current(), menu: menuFor });
       if (m.left + m.right !== painted) { painted = m.left + m.right; put(L, m.left, true); put(R, m.right, true); }
       // the app menu right-aligned with the Apps tile (the phone's sits at the screen's right edge, over the same tile)
