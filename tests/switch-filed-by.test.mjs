@@ -39,7 +39,7 @@ test('team logins map to people: Oscar is Miguel\'s agent, Archimedes is James\'
 function rows(tweaks) {
   const s = readRaw('web/core/settings.js');
   const ctx = runRecording(`${between(s, '  const tweakSwitches =', '\n')}\n${block(s, '  function tweakRows(')}\nthis.tweakRows = tweakRows;`, { window: { WosExperience: { state: { tweaks, channel: 'latest', shell: 'phone' }, authors: async () => [] }, WosMySkin: { active: null } },
-    esc: v => String(v), shellTweaks: l => l, tweakOpts: new Map(), mounts: [], authorList: [{ id: 'miguel', name: 'Miguel' }, { id: 'wizard', name: 'James' }] });
+    esc: v => String(v), shellTweaks: l => l, tweakOpts: new Map(), mounts: [], authorList: [{ id: 'miguel', name: 'Miguel' }, { id: 'wizard', name: 'James' }], groupedHtml: list => list.map(t => t.html).join('') });
   const doc = createDocument(); doc.body.innerHTML = ctx.tweakRows({}, 'try');
   return Object.fromEntries(doc.body.querySelectorAll('[data-tweak-toggle]').map(b => [b.dataset.tweakToggle, b.querySelector('.tw-by').textContent]));
 }

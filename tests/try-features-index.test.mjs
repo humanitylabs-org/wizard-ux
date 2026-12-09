@@ -1,8 +1,8 @@
-// Try new features sections you can see and jump to (wizard-ux issue 2288; its switch wizard/try-features-index was folded
-// into wizard/feature-groups, 2 Dec 2026). Miguel, 2 Dec 2026: "make the sections more indexable ... see the headings
-// easily and navigate easily between the sections". With wizard/feature-groups on, each group heading is a pinned bar with
-// its count and how many are off, and one row of chips (same order) jumps to each section. Off: one list, no sections,
-// nothing new. Runs the real Settings renderer and dispatch (core/settings.js).
+// Try new features sections you can see and jump to (wizard-ux issue 2288, on for everyone since 9 Dec 2026; was
+// switch wizard/try-features-index, folded into wizard/feature-groups 2 Dec 2026). Miguel, 2 Dec 2026: "make the
+// sections more indexable ... see the headings easily and navigate easily between the sections". Each group heading
+// is a pinned bar with its count and how many are off, and one row of chips (same order) jumps to each section.
+// Runs the real Settings renderer and dispatch (core/settings.js).
 // Browser run on the real shells (sticky, one-line chips, jumps, 390 / 1280 px): tests/qa-try-features-index.cjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -12,9 +12,8 @@ import { withSettingsParts } from './fixtures/settings-parts.mjs';
 
 const read = p => fs.readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const settings = withSettingsParts(read('web/core/settings.js'));
-const GROUPS = 'wizard/feature-groups';
 
-function harness({ on }) {
+function harness() {
   const tweaks = [
     { id: 'wizard/skins-look-only', name: 'Skins are look only', author: 'wizard', area: 'settings', on: true },
     { id: 'miguel/archive-top', name: 'Archive on top', author: 'miguel', area: 'chats', on: false },
@@ -22,7 +21,6 @@ function harness({ on }) {
     { id: 'wizard/image-zoom', name: 'Zoom in on pictures', author: 'wizard', area: 'chats', on: false },
     { id: 'miguel/send-and-go', name: 'Send and go', author: 'miguel', area: 'desktop', on: true },
     { id: 'wizard/update-bug-reports', name: 'Tell the team about failed updates', author: 'wizard', area: 'behind-the-scenes', on: false },
-    { id: GROUPS, name: 'Tidier Try new features', author: 'wizard', area: 'settings', on },
   ];
   const cat = { switches: [
     { kind: 'app', id: 'wizard-calendar:week-numbers', name: 'Week numbers', app_name: 'Calendar', on: true },
@@ -50,38 +48,23 @@ function harness({ on }) {
   return { page, view, toggled, tweaks, ctx: s };
 }
 const tick = async () => { for (let i = 0; i < 10; i++) await new Promise(r => setTimeout(r, 0)); };
-// Each switch row exactly as drawn (the rows must look as they do today).
-const rows = html => [...html.matchAll(/<button type="button" class="st-row[^]*?<\/button>/g)].map(m => m[0]).sort();
 const heads = html => [...html.matchAll(/<div class="tw-area tw-ix" data-try-area="([^"]+)"[^>]*><h5 class="tw-ix-h" tabindex="-1"><span>([^<]*)<\/span><small>([^<]*)<\/small><\/h5>/g)]
   .map(m => ({ key: m[1], title: m[2], count: m[3] }));
 const chips = html => [...html.matchAll(/<button type="button" class="tw-chip" data-try-jump="([^"]+)"><span>([^<]*)<\/span><\/button>/g)].map(m => ({ key: m[1], title: m[2] }));
 async function settled(h) { h.page(); await tick(); return h.page(); }
 
-test('switch on: a pinned heading per group with its count and how many are off, chips in the same order', async () => {
-  const html = await settled(harness({ on: true }));
+test('a pinned heading per group with its count and how many are off, chips in the same order', async () => {
+  const html = await settled(harness());
   const hs = heads(html);
   assert.deepEqual(hs.map(x => x.title), ['Chats', 'Desktop', 'Settings', 'Calendar'], 'no Behind the scenes section: those switches are not rows here');
-  assert.deepEqual(hs.map(x => x.count), [' · 3 · 2 off', ' · 1', ' · 2', ' · 2 · 1 off'], 'count, and "N off" only when some are off');
+  assert.deepEqual(hs.map(x => x.count), [' · 3 · 2 off', ' · 1', ' · 1', ' · 2 · 1 off'], 'count, and "N off" only when some are off');
   assert.match(html, /<nav class="tw-jump" data-try-jump-bar aria-label="Jump to a section"><div class="tw-jump-in">/);
   assert.deepEqual(chips(html), hs.map(({ key, title }) => ({ key, title })), 'one chip per section, same order');
   assert.ok(html.indexOf('data-try-jump-bar') < html.indexOf('data-try-area'), 'the chip row comes before the sections');
 });
 
-test('switch on: the shell rows are exactly the rows drawn with it off (app switches are added)', async () => {
-  const on = await settled(harness({ on: true }));
-  const off = await settled(harness({ on: false }));
-  const strip = list => list.filter(r => !r.includes(`"${GROUPS}"`) && !r.includes('data-chat-tweak'));
-  assert.deepEqual(strip(rows(on)), strip(rows(off)));
-  assert.ok(rows(off).length >= 6);
-});
-
-test('switch off: no sections, no headings, no chips', async () => {
-  const html = await settled(harness({ on: false }));
-  assert.doesNotMatch(html, /tw-jump|tw-ix|data-try-jump|data-try-area/);
-});
-
 test('a chip tap scrolls the page so its section sits right under the pinned chips, and focuses its heading', async () => {
-  const h = harness({ on: true });
+  const h = harness();
   await settled(h);
   const calls = [];
   // The page scroller: 8 px top padding (the phone sheet), its top edge at 63; the chip row is 48 px tall.
