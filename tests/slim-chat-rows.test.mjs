@@ -57,11 +57,11 @@ test('Inbox rows are two lines, time and dot at the right of the sender, no prev
   for (const [id, from] of [['read1', 'Oscar'], ['host1', 'Host'], ['box1', 'Box'], ['locked1', 'Locked'], ['bg', 'Oscar'], ['new1', 'Trip']]) {
     assert.ok(r[id], id + ': drawn');
     assert.match(r[id].cls, / ch-ib-slim/, id + ': marked slim');
-    assert.match(r[id].body, new RegExp(`<span class="ch-ib-bd"><span class="ch-ib-l1"><span class="ch-ib-from">(<span class="ch-ib-pin"[^>]*>📌</span>)?${from}</span><span class="ch-ib-meta"><time>9:41</time>(<span class="ch-ib-mk">[\\s\\S]*?</span>)?</span></span><span class="ch-ib-l2"><b class="ch-ib-t">[^<]+</b></span></span></button>$`), id + ': sender + time/dot, then the title alone');
+    assert.match(r[id].body, new RegExp(`<span class="ch-ib-bd"><span class="ch-ib-l1"><span class="ch-ib-from">(<span class="ch-ib-pin"[^>]*>📌</span>)?${from}</span><span class="ch-ib-meta"><time>9:41</time>(<span class="ch-ib-mk[^"]*"[^>]*>[\\s\\S]*?</span>)?</span></span><span class="ch-ib-l2"><b class="ch-ib-t">[^<]+</b></span></span></button>$`), id + ': sender + time/dot, then the title alone');
   }
   // The dot sits after the time and still names the state for screen readers.
-  assert.match(r.new1.body, /<span class="ch-ib-meta"><time>9:41<\/time><span class="ch-ib-mk"><i class="ch-chan-dot new" role="img" aria-label="Unread"><\/i><\/span><\/span>/);
-  assert.match(r.needs1.body, /<time>9:41<\/time><span class="ch-ib-mk"><i class="ch-chan-dot" role="img" aria-label="Needs you"><\/i><\/span>/);
+  assert.match(r.new1.body, /<span class="ch-ib-meta"><time>9:41<\/time><span class="ch-ib-mk ch-sm" data-mark="new"><i class="ch-chan-dot ch-sm-dot new" role="img" aria-label="Unread"><\/i><\/span><\/span>/);
+  assert.match(r.needs1.body, /<time>9:41<\/time><span class="ch-ib-mk ch-sm" data-mark="needs"><i class="ch-chan-dot ch-sm-dot" role="img" aria-label="Needs you"><\/i><\/span>/);
   assert.match(r.bg.body, /aria-label="Needs you"/, 'a waiting task keeps its needs-you dot');
 });
 
@@ -87,7 +87,7 @@ test('one agent: a row with no sender line has the title, then time and dot on t
   const r = rowsOf(part({ agents: ['hermes'] }).inbox);
   assert.match(r.read1.cls, / ch-ib-solo/);
   assert.match(r.read1.body, /<span class="ch-ib-bd"><span class="ch-ib-l2"><span class="ch-ib-pin"[^>]*>📌<\/span><b class="ch-ib-t">T read1<\/b><span class="ch-ib-meta"><time>9:41<\/time><\/span><\/span><\/span><\/button>$/);
-  assert.match(r.needs1.body, /<b class="ch-ib-t">T needs1<\/b><span class="ch-ib-meta"><time>9:41<\/time><span class="ch-ib-mk"><i class="ch-chan-dot" role="img" aria-label="Needs you">/);
+  assert.match(r.needs1.body, /<b class="ch-ib-t">T needs1<\/b><span class="ch-ib-meta"><time>9:41<\/time><span class="ch-ib-mk ch-sm" data-mark="needs"><i class="ch-chan-dot ch-sm-dot" role="img" aria-label="Needs you">/);
   assert.match(r.new1.body, /<span class="ch-ib-l1"><span class="ch-ib-from">Trip<\/span>/, 'a tag still names itself on line 1');
 });
 

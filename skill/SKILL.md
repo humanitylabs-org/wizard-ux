@@ -193,7 +193,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Chats on its own home-screen icon**: Chats gets its own phone icon.
 - **Chats right of the orb**: Phone.
 - **Chats sized like TG style**: TG sizes and bubbles.
-- **Clear status marks in Chats**: One clear mark per chat row.
 - **Dock position and pinned chats**: Dock edge, pins. Where: Settings › Appearance › Dock position.
 - **Double-tap Home for Settings**: Double-tap Home opens Settings.
 - **Full collapsed Apps sidebar**: Wide.
@@ -230,6 +229,7 @@ Switches that are ordinary settings or views, not tester switches:
 No longer switches (owners and old chats may still name them):
 - **Desktop keys refresh**: on for all.
 - **Zoom buttons**: on for all.
+- **Clear status marks in Chats**: on for all.
 - **Subject avatars in Chats**: on for all.
 - **No agent name, one agent**: on for all.
 - **Reply buttons under a folded reply**: on for all.

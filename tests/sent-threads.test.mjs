@@ -106,7 +106,7 @@ test('Working while it runs, Processed when done, each under Inbox\'s section he
   assert.deepEqual(secs, [['Working', 2], ['Processed', 2]]);
   assert.doesNotMatch(html, /in Inbox/);
   const run = rowsOf(html).find(r => r.includes('data-chopen="run"'));
-  assert.match(run, /<i class="ch-spin"/, 'the spinner while it runs');
+  assert.match(run, /<i class="ch-sm-w"[^>]*><svg class="ch-sm-arc"/, 'the open arc while it runs (status marks, issue 2354)');
 });
 
 test('a thread moves: needs you takes it out of Sent into Inbox, done quietly brings it back, with no reload', () => {

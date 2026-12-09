@@ -2002,6 +2002,7 @@
     "core/skins.css",
     "core/skins.js",
     "core/slim-chat-rows.css",
+    "core/status-marks.css",
     "core/status.js",
     "core/swipe-away.css",
     "core/swipe-away.js",
