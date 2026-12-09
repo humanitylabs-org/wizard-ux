@@ -12,7 +12,7 @@
     "humanitylabs-org/wizard-ux#2195"
   ],
   "filed_by": "James",
-  "description": "Separate from Smart inbox. Your box keeps everything waiting for you in one list, re-ranked whenever something arrives, finishes, is answered, archived or snoozed (and every few minutes): the chat you are in now, failures, deadlines before the next hour, money, health, safety or a person waiting today, then decisions, results you asked for and checks. You get at most one \"N things need your attention\" notification an hour (08:30-03:00 your time, only when something new reached the top 3), and only urgent things interrupt before the hour, at most twice an hour. Nothing notifies 03:00-08:30. Finished results that don't need you go to a quiet feed.",
+  "description": "Your box ranks everything waiting for you and keeps the 3 that matter most on top. At most one \"N things need your attention\" notification an hour (08:30-03:00 your time), only urgent things in between (at most twice an hour), nothing 03:00-08:30. Finished results that don't need you go to a quiet feed. Separate from Smart inbox.",
   "area": "chats",
   "setting": "chats"
 }
