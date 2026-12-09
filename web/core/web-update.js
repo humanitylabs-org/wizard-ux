@@ -134,11 +134,9 @@
     }
     return appCatalog?.find(a => a.id === id)?.name || (id ? 'An app' : 'Recorder');
   }
-  /* Open <app> on an app's unsaved-work hold (wizard-ux#2192, switch wizard/update-hold-open, off by default): the banner
-   * names the app that holds Reload AND offers a way to it, and says the hold's own reason when the app wrote plain words.
+  /* Open <app> on an app's unsaved-work hold (wizard-ux#2192, on for everyone): the banner names the app that holds
+   * Reload AND offers a way to it, and says the hold's own reason when the app wrote plain words.
    * Nothing about the hold changes: only the app releases it; Open just brings its window to the front. */
-  const HOLD_OPEN = 'wizard/update-hold-open';
-  const holdOpenOn = () => { try { return (document.documentElement?.dataset?.tweaks || '').split(' ').includes(HOLD_OPEN); } catch (_) { return false; } };
   const GENERIC_HOLD = /^(unsaved( work| changes)?|draft|work|pending|busy|saving|lifecycle)$/i;
   // "Wisdom discussion draft or reply" → "discussion draft or reply"; '' for generic or technical text (ids, code, URLs).
   function holdWords(reason, name) {
@@ -177,13 +175,13 @@
       reason = p.capture?.waitForEnd ? appName(b?.appId || p.capture?.appId) + ' is recording.' :
         /sending/i.test(b?.reason || '') ? appName(b.appId) + ' is sending.' :
         /saving|task save/i.test(b?.reason || '') ? appName(b.appId) + ' is saving.' :
-        b?.kind === 'work' && !/voice|audio/i.test(b.reason || '') ? appName(b.appId) + ' has unsaved work' + (holdOpenOn() && holdWords(b.reason, appName(b.appId)) ? ': ' + holdWords(b.reason, appName(b.appId)) : '') + '.' :
+        b?.kind === 'work' && !/voice|audio/i.test(b.reason || '') ? appName(b.appId) + ' has unsaved work' + (holdWords(b.reason, appName(b.appId)) ? ': ' + holdWords(b.reason, appName(b.appId)) : '') + '.' :
         appName(b?.appId || p.capture?.appId) + ' has a voice note that isn’t sent yet.';
     }
     // The first app-window work hold (never a recording or a save in flight) gets its Open <app> way out.
     // Only when that hold is the one the line names: a recording or the host's own work first is not this app's to clear.
     const first = p.blocking?.[0];
-    const holder = !p.ok && !p.host && !take && !p.capture?.waitForEnd && holdOpenOn() && first?.source === 'frame' && first.kind === 'work' &&
+    const holder = !p.ok && !p.host && !take && !p.capture?.waitForEnd && first?.source === 'frame' && first.kind === 'work' &&
       !/voice|audio|sending|saving|task save/i.test(first.reason || '') && holdOpenable(first.appId) ? first : null;
     return { reason, take, hostWaiting: p.host && !take && !notice, rescuing, discardId, checking, going, armed: !!armed, openApp: holder?.appId || '' };
   }
