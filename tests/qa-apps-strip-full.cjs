@@ -111,18 +111,23 @@ async function start(browser, width = 1440) {
       const big = await mini(); report.big = big; await shot(page, 'collapsed-big-text');
       assert.ok(big.text.y >= big.icon.y + big.icon.h - 1 && big.text.x >= 0 && big.text.x + big.text.w <= 56, 'too narrow: time under the clock ' + JSON.stringify(big));
       await page.evaluate(() => document.querySelectorAll('style').forEach(s => { if (s.textContent.includes('font-size:28px')) s.remove(); })); await nap(300);
-      // 5. slid out: the column's own words, no mini clock
+      // 5. slid out: the column's own words, no mini clock, its own fixed width
       await page.evaluate(() => { const s = document.querySelector('.aad-tidy'); s.click(); }); await nap(300);
       await page.evaluate(() => { const s = document.querySelector('.aad-tidyx select'); s.value = '24h'; s.dispatchEvent(new Event('change', { bubbles: true })); }); await nap(200);
       await page.keyboard.press('Escape'); await nap(300);
       await hover(page); const h2 = await look(page);
+      assert.equal(h2.w, 200, 'slid out: its own 200 px width');
+      assert.deepEqual(order(h2), order(r), 'slid out: the same apps, in the same order, as collapsed');
       assert.ok(h2.parts.filter(p => /aad-tidy-m/.test(p.cls)).every(p => p.op === 0), 'slid out: no mini clock');
       assert.deepEqual(on.entry.errors, [], 'no page errors');
     } finally { await on.context.close(); }
 
-    // narrower window: the app bar, same shape as the column's own rendering (regression only)
+    // narrower window (900 px): the app bar still lists AI chats, the pinned apps and the other open app
     const bar = await start(browser, 900);
-    try { await rest(bar.page); await shot(bar.page, 'bar'); } finally { await bar.context.close(); }
+    try {
+      await rest(bar.page); const b = await look(bar.page); await shot(bar.page, 'bar');
+      assert.deepEqual(order(b), ['wizard', 'divider', 'messenger', 'divider', 'notes'], 'narrow window: the app bar lists the same apps, in order ' + JSON.stringify(order(b)));
+    } finally { await bar.context.close(); }
 
     console.log('ok', JSON.stringify({ order: rows(report.rest).map(p => p.app || 'divider'), tidy: report.tidy.map(m => m.word), big: [report.big.icon, report.big.text] }));
   } finally {
