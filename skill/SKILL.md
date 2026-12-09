@@ -222,7 +222,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Smaller chat bubbles in the phone bar**: Bar bubbles.
 - **Smart inbox: only what needs you**: Inbox: only what blocks you.
 - **Summary or full reply**: Summary card or full reply.
-- **Tags only once you add one**: Tags tab once you add a tag.
 - **Tell me when Hermes is behind**: Notice, Update to the tested Hermes.
 - **Tell the team about failed updates**: A failed update files a bug.
 - **Twin chats**: Twin chat headers, no X.
@@ -240,6 +239,7 @@ No longer switches (owners and old chats may still name them):
 - **Bar tab reads AI chats**: on for all.
 - **Tidier Try new features**: on for all.
 - **Archive stays archived**: on for all.
+- **Tags tab once you add one**: on for all.
 - **Repair the agent's Wizard connection**: on for all: `wizard link` restores a stale token; `wizard doctor` checks it.
 - **Bar: short names**: on for all.
 - **Agent does Google setup**: on for all.

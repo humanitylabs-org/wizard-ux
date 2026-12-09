@@ -12,6 +12,9 @@ html[data-tweaks~="wizard/ai-chats"] .ch-aic .ch-ttab span { overflow: visible; 
 html[data-tweaks~="wizard/ai-chats"] .ch-aic .ch-ttab i { font-style: normal; min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; border-radius: 10px; background: color-mix(in srgb, var(--wz-text-secondary, #888) 55%, transparent); color: #fff; font-size: 12px; font-weight: 600; line-height: 1; display: grid; place-items: center; font-variant-numeric: tabular-nums; }
 html[data-tweaks~="wizard/ai-chats"] .ch-aic .ch-ttab[aria-selected="true"] i { background: var(--wz-accent, var(--violet-2)); }
 html[data-tweaks~="wizard/ai-chats"] .ch-aic .ch-ttab:focus-visible { outline: 2px solid var(--wz-accent, var(--violet-2)); outline-offset: -2px; }
+/* Tags only once you add one (wizard-os issue 1145, on for everyone): wins over the ch-ttab flex rule above, which
+ * otherwise overrides the UA [hidden] default and would still show an empty "Tags 1" tab. */
+html[data-tweaks~="wizard/ai-chats"] .ch-aic .ch-ttab[hidden] { display: none !important; }
 html[data-tweaks~="wizard/ai-chats"] .ch-aic .ch-aic-cu { flex: none; display: inline-flex; align-items: center; gap: 4px; height: 32px; min-height: 0; margin: 0 2px 0 auto; padding: 0 9px; border: 0; border-radius: 16px; background: var(--wz-accent-soft, color-mix(in srgb, var(--wz-accent, var(--violet-2)) 16%, transparent)); color: var(--wz-accent, var(--violet-2)); font: 600 13px var(--wz-font-ui, inherit); white-space: nowrap; cursor: pointer; }
 html[data-tweaks~="wizard/ai-chats"] .ch-aic .ch-aic-cu svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
 html[data-tweaks~="wizard/ai-chats"] .ch-aic .ch-aic-b:not(#_) { flex: none; width: 38px; height: 44px; margin: 0; }
