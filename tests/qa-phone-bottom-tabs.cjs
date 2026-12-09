@@ -1,24 +1,16 @@
 'use strict';
-// Chat tabs at the bottom (wizard-ux issues 2220, 2247 and 2270, switch wizard/phone-bottom-tabs, off by default) in a
-// real browser on a disposable synthetic box (every write is refused or answered by the fixture) with the real Messenger
+// Chat tabs at the bottom (wizard-ux issues 2220 and 2247, switch wizard/phone-bottom-tabs, off by default) in a real
+// browser on a disposable synthetic box (every write is refused or answered by the fixture) with the real Messenger
 // framed in the shell (its static/ from a wizard-messenger checkout, QA_MESSENGER=<checkout>; its API is synthetic).
-// Phone QA_W x 915 (default 412). Miguel (2270): "the human chat looks good with the mobile menu but the AI chat looks
-// off ... The human one is correct." So AI chats' bottom row is measured against Human chats' own row in the same run.
-// QA_SWITCH=on: Human chats (Messenger) is measured first, the switch-off top menu is recorded (flipped off live), then
-// with the switch on:
-//   1. the AI chats row sits at the bottom, its bottom touching the top of the bottom bar, and looks like Messenger's
-//      row: same height, hairline on top, the tabs at the left (first tab within 4 px of Messenger's first filter), same
-//      word size and weight, the selected word in Messenger's selected colour, count pills like Messenger's;
-//   2. search and filter (and Catch me up) inside that row at its right end, icons the size of Messenger's, the last one
-//      ending where Messenger's ⋮ ends; nothing of it at the top (no .ch-aic-notabs row, the first row is a chat);
-//   3. the + is round, Messenger's size and colour, at Messenger's distance from the right edge and over the row;
-//   4. rows: no card (no rounded container), full width, dividers across the full width, Messenger's row height and
-//      circle size;
-//   5. one line: every control on the same line inside the 48 px row (also at QA_W=320);
-//   6. taps on Sent / Tags / Inbox switch views and the row stays at the bottom; search and filter work from it; an
-//      open chat and Human chats draw no shell menu at the bottom; Back returns to the list with it; no ring around the
-//      orb (the orb and halo stay); the bar keeps its five items.
-//   Then the switch flipped off live: the menu back at the top with the same items as before, the ring back.
+// Phone QA_W x 915 (default 412). Miguel (2247): "It's supposed to be literally the exact same thing just at the bottom".
+// QA_SWITCH=on: the switch-off top menu is recorded first (flipped off live), then with the switch on:
+//   1. the very same menu (same items in the same order, same classes, sizes, colours, counts; its pixels equal to the
+//      switch-off top menu) sits at the bottom, its bottom touching the top of the bottom bar; no restyled tab row;
+//   2. nothing of it at the top: the list's first row is a chat;
+//   3. taps on Sent / Tags / Inbox in the moved menu switch views and the menu stays at the bottom; an open chat and
+//      Human chats (another app) draw no shell menu at the bottom; Back returns to the list with it;
+//   4. no ring around the orb (the orb and halo stay); the bar keeps its five items.
+//   Then the switch flipped off live: the menu back at the top, pixel-equal to before, the ring back.
 // QA_SWITCH=off: the menu at the top, nothing at the bottom, the ring drawn.
 // QA_ALSO=a,b: other switches on beside it (e.g. wizard/ai-chats, wizard/phone-chat-bar, wizard/top-tabs).
 // Usage: QA_PLAYWRIGHT=<module> QA_MESSENGER=<wizard-messenger checkout> [QA_SWITCH=on|off] [QA_ALSO=a,b] [QA_W=390]
@@ -158,8 +150,19 @@ const report = { origin, web, messenger: msgRoot, switch: SWITCH, steps: {} };
       try { return await page.locator('.ch-list > [data-morph-key="tbar"]').filter({ visible: true }).first().screenshot({ animations: 'disabled' }); }
       finally { await tag.evaluate(n => n.remove()); }
     };
-    // (The Wizard switcher can join the top row after a visit to another app: core/workspaces.js, not this switch.)
-    const same = (a, b) => { const k = x => x.items.filter(i => !/^Wizard: /.test(i.k)).map(({ l, w, text, ...i }) => i); /* (counts change once a chat is read) */ return JSON.stringify(k(a)) === JSON.stringify(k(b)) && a.menu.w === b.menu.w && a.menu.cls === b.menu.cls && a.menu.bg === b.menu.bg && a.menu.border === b.menu.border; };
+    // Pixel compare in the page (canvas): the largest channel difference and how many pixels differ by more than 32
+    // (the see-through row shows the skin's starfield behind it, which twinkles by a few levels; any text, icon, count,
+    // colour or position change is far above that).
+    const pixDiff = (a, b) => page.evaluate(async ([a, b]) => {
+      const load = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = 'data:image/png;base64,' + src; });
+      const [x, y] = await Promise.all([load(a), load(b)]);
+      if (x.width !== y.width || x.height !== y.height) return { size: [x.width, x.height, y.width, y.height], max: 255, over: x.width * x.height };
+      const data = img => { const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const g = c.getContext('2d'); g.drawImage(img, 0, 0); return g.getImageData(0, 0, c.width, c.height).data; };
+      const p = data(x), q = data(y); let max = 0, over = 0;
+      for (let i = 0; i < p.length; i += 4) { const d = Math.max(Math.abs(p[i] - q[i]), Math.abs(p[i + 1] - q[i + 1]), Math.abs(p[i + 2] - q[i + 2])); if (d > max) max = d; if (d > 32) over++; }
+      return { max, over };
+    }, [a.toString('base64'), b.toString('base64')]);
+    const same = (a, b) => { const k = x => x.items.map(({ l, ...i }) => i); return JSON.stringify(k(a)) === JSON.stringify(k(b)) && a.menu.h === b.menu.h && a.menu.w === b.menu.w && a.menu.cls === b.menu.cls && a.menu.bg === b.menu.bg && a.menu.border === b.menu.border; };
     const tap = async sec => { await page.locator(`#dock .sec-tile[data-sec="${sec}"]`).click(); await nap(1200); };
     const flip = async () => { await page.evaluate(id => window.WosExperience.toggle(id), ID); await nap(1500); };
     await tap('chats');
@@ -170,29 +173,6 @@ const report = { origin, web, messenger: msgRoot, switch: SWITCH, steps: {} };
       assert.ok(A.menu && !A.menuAfterScroll && A.menu.t < A.scroll.t, 'off: the menu at the top as today ' + JSON.stringify(A.menu));
       assert.ok(A.ring, 'off: the ring around the orb is drawn as today');
     } else {
-      // Human chats' own row, + and rows (Messenger in its frame), measured first.
-      await tap('slot');
-      await page.frameLocator('.desk iframe').first().locator('.u-person', { hasText: 'Ana Silva' }).first().waitFor({ timeout: 20000 }); await nap(1200);
-      await shot('0-humans');
-      const HU = report.steps.messenger = await page.frames().find(f => f.url().includes('/messenger/')).evaluate(() => {
-        const box = n => { const r = n.getBoundingClientRect(); return { l: Math.round(r.left), r: Math.round(r.right), t: Math.round(r.top), b: Math.round(r.bottom), h: Math.round(r.height), w: Math.round(r.width) }; };
-        const shown = n => n && n.getClientRects().length && getComputedStyle(n).visibility !== 'hidden';
-        const row = document.querySelector('#unified-inbox .u-hc-row'), cs = getComputedStyle(row);
-        const tabs = [...row.querySelectorAll('.u-seg-btn')].filter(shown), sel = tabs.find(t => t.getAttribute('aria-checked') === 'true') || tabs[0], other = tabs.find(t => t !== sel);
-        const count = [...row.querySelectorAll('.u-seg-btn:not([aria-checked="true"]) .u-seg-count')].find(shown);
-        const acts = [...row.querySelectorAll('.u-hc-actions .icon-button')].filter(shown), fab = document.querySelector('#unified-inbox .u-fab');
-        const person = [...document.querySelectorAll('.u-list .u-person')].find(shown), av = person.querySelector('.u-av-wrap, .u-avatar'), list = document.querySelector('#unified-inbox .u-list');
-        // Messenger's row is drawn with underlined tabs (its phone bar / twin look, the one the issue describes) or, with
-        // neither of those switches on, as a segmented control; the AI chats row takes the underlined look either way.
-        const underline = getComputedStyle(sel, '::after').content !== 'none';
-        return { underline, row: { ...box(row), borderTop: cs.borderTopWidth, borderBottom: cs.borderBottomWidth, frameW: innerWidth },
-          tab: { l: box(tabs[0]).l, font: getComputedStyle(other).fontSize + ' ' + getComputedStyle(other).fontWeight, color: getComputedStyle(other).color, sel: getComputedStyle(sel).color, h: box(tabs[0]).h },
-          count: count ? { bg: getComputedStyle(count).backgroundColor, color: getComputedStyle(count).color, h: box(count).h } : null,
-          acts: acts.map(n => ({ ...box(n), svg: box(n.querySelector('svg')).w, color: getComputedStyle(n).color })),
-          fab: { ...box(fab), radius: getComputedStyle(fab).borderRadius, bg: getComputedStyle(fab).backgroundColor, color: getComputedStyle(fab).color },
-          person: box(person), av: box(av), list: box(list) };
-      });
-      await tap('chats');
       // The switch-off top menu, for the comparison (flipped off live, then on again).
       await flip();
       const O0 = report.steps.offTop = await look(); const offPng = await menuPng(); fs.writeFileSync(path.join(out, `menu-off${TAG}.png`), offPng);
@@ -200,66 +180,20 @@ const report = { origin, web, messenger: msgRoot, switch: SWITCH, steps: {} };
       await flip();
       const A = report.steps.ai = await look(); await shot('1-ai');
       const onPng = await menuPng(); fs.writeFileSync(path.join(out, `menu-on${TAG}.png`), onPng);
-      const M = report.steps.match = await page.evaluate(() => {
-        const box = n => { const r = n.getBoundingClientRect(); return { l: Math.round(r.left), r: Math.round(r.right), t: Math.round(r.top), b: Math.round(r.bottom), h: Math.round(r.height), w: Math.round(r.width) }; };
-        const shown = n => n && n.getClientRects().length && getComputedStyle(n).display !== 'none' && getComputedStyle(n).visibility !== 'hidden';
-        const list = [...document.querySelectorAll('.ch-list.ch-menu-bottom')].find(shown), row = list?.querySelector(':scope > .ch-top.ch-aic');
-        if (!row) return null;
-        const cs = getComputedStyle(row), tabs = [...row.querySelectorAll('.ch-ttab')].filter(shown), sel = tabs.find(t => t.getAttribute('aria-selected') === 'true'), other = tabs.find(t => t !== sel);
-        const count = [...row.querySelectorAll('.ch-ttab:not([aria-selected="true"]) i')].find(shown);
-        const ctrls = [...row.children].filter(n => !n.matches('nav') && shown(n)).sort((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left);
-        const all = [...tabs, ...ctrls].map(box), fab = list.querySelector(':scope > .ch-fab');
-        const wrap = list.querySelector('.ch-scroll .ch-ib-wrap'), rowEl = wrap?.querySelector(':scope > .ch-row'), av = wrap?.querySelector('.ch-ib-av'), card = wrap?.parentElement;
-        const second = list.querySelectorAll('.ch-scroll .ch-ib-wrap')[1], div = second ? getComputedStyle(second, '::before') : null;
-        return { vw: innerWidth, row: { ...box(row), borderTop: cs.borderTopWidth, borderBottom: cs.borderBottomWidth, wraps: cs.flexWrap },
-          tab: { l: box(tabs[0]).l, font: getComputedStyle(other).fontSize + ' ' + getComputedStyle(other).fontWeight, color: getComputedStyle(other).color, sel: getComputedStyle(sel).color, h: box(tabs[0]).h },
-          under: { content: getComputedStyle(sel, '::after').content, bg: getComputedStyle(sel, '::after').backgroundColor, h: getComputedStyle(sel, '::after').height },
-          count: count ? { bg: getComputedStyle(count).backgroundColor, color: getComputedStyle(count).color, h: box(count).h } : null,
-          ctrls: ctrls.map(n => ({ k: n.getAttribute('aria-label') || n.className, ...box(n), svg: n.querySelector('svg') ? box(n.querySelector('svg')).w : 0, color: getComputedStyle(n).color, bg: getComputedStyle(n).backgroundColor })),
-          oneLine: all.every(r => r.t >= box(row).t - 1 && r.b <= box(row).b + 1), overflow: row.scrollWidth > row.clientWidth + 1 && getComputedStyle(row).overflow !== 'hidden' ? row.scrollWidth : 0,
-          inRow: all.every(r => r.l >= -1 && r.r <= innerWidth + 1),
-          notabs: [...document.querySelectorAll('.ch-aic-notabs')].some(shown),
-          fab: fab ? { ...box(fab), radius: getComputedStyle(fab).borderRadius, bg: getComputedStyle(fab).backgroundColor, color: getComputedStyle(fab).color } : null,
-          card: card ? { bg: getComputedStyle(card).backgroundColor, radius: getComputedStyle(card).borderRadius, ...box(card) } : null,
-          person: rowEl ? box(rowEl) : null, av: av ? box(av) : null, list: box(list),
-          divider: div ? { content: div.content, left: div.left, right: div.right, w: Math.round(parseFloat(div.width) || 0) } : null };
-      });
-      const near = (a, b, d = 2) => Math.abs(a - b) <= d;
-      // 1. At the bottom, right above the bar, the row shaped like Messenger's.
-      assert.equal(A.rows, 0, '1. no second, restyled tab row ' + JSON.stringify(A));
-      assert.ok(A.menu && A.menuAfterScroll && M, '1. the AI chats row is drawn after the list rows ' + JSON.stringify(A.menu));
+      // 1. The same menu, at the bottom, right above the bar.
+      assert.equal(A.rows, 0, '1. no restyled tab row ' + JSON.stringify(A));
+      assert.ok(A.menu && A.menuAfterScroll, '1. the menu is drawn after the list rows ' + JSON.stringify(A.menu));
       assert.ok(Math.abs(A.last.b - A.dock.t) <= 2 && A.menu.t >= A.scroll.b - 1, '1. directly above the bottom bar ' + JSON.stringify({ menu: A.menu, last: A.last, dock: A.dock }));
-      assert.ok(near(M.row.h, 48, 1) && M.row.borderTop === '1px' && M.row.borderBottom === '0px' && M.row.borderTop === HU.row.borderTop && M.row.borderBottom === HU.row.borderBottom, '1. the row: 48 px, Messenger\'s hairline on top ' + JSON.stringify({ ai: M.row, messenger: HU.row }));
-      assert.ok(M.under.content !== 'none' && M.under.h === '3px' && M.tab.sel === M.under.bg && M.tab.sel !== M.tab.color, '1. the selected tab: accent word, underlined ' + JSON.stringify(M));
-      if (HU.underline) {
-        assert.ok(near(M.row.h, HU.row.h, 4), '1. the row: Messenger\'s height (its matched-pair look pads 3 px more) ' + JSON.stringify({ ai: M.row, messenger: HU.row }));
-        assert.ok(near(M.tab.l, HU.tab.l, 4), '1. first tab within 4 px of Messenger\'s first filter ' + JSON.stringify({ ai: M.tab.l, messenger: HU.tab.l }));
-        // (Messenger's matched-pair look draws its 13.5 px words in 38 px tabs)
-        assert.ok(M.tab.font === HU.tab.font && M.tab.color === HU.tab.color && M.tab.sel === HU.tab.sel && near(M.tab.h, HU.tab.h, 7), '1. the tabs: Messenger\'s word size, colour and selected colour ' + JSON.stringify({ ai: M.tab, messenger: HU.tab }));
-        if (M.count && HU.count) assert.ok(M.count.bg === HU.count.bg && M.count.color === HU.count.color && near(M.count.h, HU.count.h), '1. count pills like Messenger\'s ' + JSON.stringify({ ai: M.count, messenger: HU.count }));
-      } else assert.ok(M.tab.l <= 8, '1. the tabs start at the left ' + JSON.stringify(M.tab));
-      // 2. Search and filter inside the row at its right end, Messenger's icons; nothing at the top.
-      const ks = M.ctrls.map(c => c.k);
-      assert.ok(ks.includes('Search chats') && ks.includes('Filter and sort'), '2. search and filter in the bottom row ' + JSON.stringify(ks));
-      assert.ok(ks.indexOf('Search chats') < ks.indexOf('Filter and sort'), '2. search, then filter, as in Messenger ' + JSON.stringify(ks));
-      assert.ok(near(M.ctrls.at(-1).r, HU.acts.at(-1).r, 4) && M.ctrls.every(c => c.l > M.tab.l + 100), '2. the icons at the right end, ending where Messenger\'s end ' + JSON.stringify({ ai: M.ctrls, messenger: HU.acts }));
-      assert.ok(M.ctrls.every(c => c.svg === HU.acts[0].svg && c.color === HU.acts[0].color && /rgba\(0, 0, 0, 0\)|transparent/.test(c.bg)), '2. plain icons the size and colour of Messenger\'s ' + JSON.stringify({ ai: M.ctrls, messenger: HU.acts }));
-      assert.ok(!M.notabs, '2. no separate top row of search and filter');
-      assert.ok(A.scroll.t < O0.scroll.t && A.scroll.b <= A.menu.t + 1, '2. nothing at the top, the list ends at the row ' + JSON.stringify({ off: O0.scroll, on: A.scroll, menu: A.menu }));
-      // 3. The + : round, Messenger's size, colour and place.
-      assert.ok(M.fab && M.fab.radius === HU.fab.radius && near(M.fab.w, HU.fab.w) && near(M.fab.h, HU.fab.h) && M.fab.bg === HU.fab.bg && M.fab.color === HU.fab.color, '3. the + is Messenger\'s round button ' + JSON.stringify({ ai: M.fab, messenger: HU.fab }));
-      assert.ok(near(M.vw - M.fab.r, HU.row.frameW - HU.fab.r) && near(M.row.t - M.fab.b, HU.row.t - HU.fab.b), '3. the + sits where Messenger\'s does over the row ' + JSON.stringify({ ai: [M.vw - M.fab.r, M.row.t - M.fab.b], messenger: [HU.row.frameW - HU.fab.r, HU.row.t - HU.fab.b] }));
-      // 4. Plain rows: no card, full width, full-width dividers, Messenger's height and circle.
-      assert.ok(M.card && /rgba\(0, 0, 0, 0\)|transparent/.test(M.card.bg) && M.card.radius === '0px' && near(M.card.w, M.list.w), '4. no rounded card around the rows ' + JSON.stringify(M.card));
-      assert.ok(near(M.person.w, M.list.w) && near(M.person.h, HU.person.h) && near(M.av.w, HU.av.w) && near(M.av.l, HU.av.l + (HU.list.l || 0), 3), '4. full-width rows at Messenger\'s height and circle size ' + JSON.stringify({ ai: [M.person, M.av], messenger: [HU.person, HU.av] }));
-      assert.ok(M.divider && M.divider.left === '0px' && near(M.divider.w, M.list.w), '4. dividers across the full width ' + JSON.stringify(M.divider));
-      // 5. One line, never a second row.
-      assert.ok(M.oneLine && M.inRow && !M.overflow && M.row.wraps === 'nowrap', '5. every control on one line inside the row ' + JSON.stringify(M));
-      assert.ok(!A.fab || A.fab.b <= A.menu.t, '3. the New chat button sits over the row, not on it ' + JSON.stringify({ fab: A.fab, menu: A.menu }));
-      // 6. The bar stays five items; no ring around the orb.
-      assert.ok(!A.inDock && A.tiles.length === 5, '6. five items in the bar, no tab inside it ' + JSON.stringify(A.tiles));
-      assert.ok(!A.ring && A.orb && A.halo, '6. no ring, the orb and its halo stay ' + JSON.stringify({ ring: A.ring, orb: A.orb, halo: A.halo }));
-      // 6. Taps in the moved menu switch views; it stays at the bottom.
+      assert.ok(same(O0, A), '1. the same items, order, classes, sizes and colours as the switch-off top menu ' + JSON.stringify({ off: O0.items, on: A.items, offMenu: O0.menu, onMenu: A.menu }));
+      const D = report.steps.pixels = await pixDiff(offPng, onPng);
+      assert.equal(D.over, 0, '1. the bottom menu is pixel-identical to the switch-off top menu ' + JSON.stringify(D));
+      // 2. Nothing of it at the top: the first chat row starts where the list starts.
+      assert.ok(A.scroll.t < O0.scroll.t && A.scroll.b <= A.menu.t + 1, '2. nothing at the top, the list ends at the menu ' + JSON.stringify({ off: O0.scroll, on: A.scroll, menu: A.menu }));
+      assert.ok(!A.fab || A.fab.b <= A.menu.t, '2. the New chat button sits over the menu, not on it ' + JSON.stringify({ fab: A.fab, menu: A.menu }));
+      // 4. The bar stays five items; no ring around the orb.
+      assert.ok(!A.inDock && A.tiles.length === 5, '4. five items in the bar, no tab inside it ' + JSON.stringify(A.tiles));
+      assert.ok(!A.ring && A.orb && A.halo, '4. no ring, the orb and its halo stay ' + JSON.stringify({ ring: A.ring, orb: A.orb, halo: A.halo }));
+      // 3. Taps in the moved menu switch views; it stays at the bottom.
       const tabs = A.items.filter(i => /^(inbox|sent|tags)$/.test(i.k)).map(i => i.k);
       for (const k of ['sent', 'tags', 'inbox'].filter(k => tabs.includes(k))) {
         await page.locator(`.ch-list > [data-morph-key="tbar"] [data-chtab="${k}"]`).filter({ visible: true }).first().click(); await nap(900);
@@ -300,7 +234,8 @@ const report = { origin, web, messenger: msgRoot, switch: SWITCH, steps: {} };
       await flip();
       const O = report.steps.flippedOff = await look(); await shot('5-flipped-off');
       assert.ok(O.menu && !O.menuAfterScroll && O.ring && same(O0, O), 'flipped off live: the menu back at the top, the ring back ' + JSON.stringify(O));
-      // (No pixel compare here: after a visit to Messenger the top row can carry the Wizard switcher; the items above match.)
+      const D2 = await pixDiff(offPng, await menuPng());
+      assert.equal(D2.over, 0, 'flipped off live: the top menu pixel-identical to before ' + JSON.stringify(D2));
     }
     assert.equal(entry.errors.length, 0, 'browser errors: ' + entry.errors.join('; '));
     assert.equal(entry.refused.filter(x => x.reason === 'unexpected-write').length, 0, 'unexpected writes: ' + JSON.stringify(entry.refused));

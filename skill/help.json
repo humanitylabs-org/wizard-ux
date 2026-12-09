@@ -427,10 +427,6 @@
       "help": "Twin chat headers, no X.",
       "where": "Settings › Try new features › Twin chats"
     },
-    "wizard/phone-bar-bubbles-small": {
-      "help": "Bar bubbles.",
-      "where": "Settings › Try new features › Smaller chat bubbles in the phone bar"
-    },
     "miguel/machines-home": {
       "help": "Status strip on Home.",
       "where": "Settings › Try new features › Machines on Home"

@@ -1,7 +1,8 @@
 // Phone bar badges at one height (wizard-ux issue 2538, Robert, 7 Dec 2026: "the badge on the messages app sits too
 // high; it should be even with the other badge"). The real core/phone-bar.js markup, with a count on Agents and on
 // Messages, cascaded through the real web/core/phone-sections.css: both badges take the same top, each keeps its own
-// sideways spot (Agents slides left of the orb on a narrow phone, Messages stays where it was). The browser run that
+// sideways spot (Agents slides left of the orb on a narrow phone, Messages stays where it was; wizard-ux#2633's
+// always-on smaller bubble pulls the Agents slide in proportionally to the real icon box). The browser run that
 // measures both centres at 393 and 320 px with each place selected is tests/qa-phone-bar-badges.cjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -42,7 +43,7 @@ test('each badge keeps its own sideways spot and the counts stay independent', (
   assert.equal(b.st('slot', 'left'), 'calc(50% + 8px)', 'Messages: 8 px right of its column centre, like every tile');
   assert.equal(b.st('slot', 'translate'), '', 'Messages: no slide (it is right of the orb)');
   assert.equal(b.st('chats', 'left'), 'calc(50% + 8px)', 'Agents: still 8 px right of its column centre');
-  assert.match(b.st('chats', 'translate'), /^min\(0px, /, 'Agents: still slides left of the orb on a narrow phone');
+  assert.match(b.st('chats', 'translate'), /^min\(calc\(clamp\(24px, 45cqi, 36px\) \* -\.045833\), /, 'Agents: still slides left of the orb on a narrow phone');
   const only = bar({ counts: { messenger: '3' } });
   assert.equal(only.badge('chats'), null, 'no Agents count: no Agents badge');
   assert.equal(only.badge('slot').textContent, '3');
