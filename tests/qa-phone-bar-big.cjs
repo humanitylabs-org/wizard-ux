@@ -108,7 +108,7 @@ const sessions = Array.from({ length: 14 }, (_, i) => ({ id: 'qa-s' + i, title: 
     });
     const sizes = W >= 400 ? { ic: 32, nm: 13 } : { ic: 26, nm: 11 };
     const checkOn = (b, where) => {
-      assert.deepEqual(b.tiles.map(t => t.label), ['Home', EXTRA === 'capsule' ? 'AI' : 'Chats', NAMES.slot, NAMES.apps], `${where}: the four tiles`);
+      assert.deepEqual(b.tiles.map(t => t.label), ['Home', EXTRA === 'capsule' ? 'AI' : 'AI Chats', NAMES.slot, NAMES.apps], `${where}: the four tiles`);
       for (const t of b.tiles) {
         const min = t.lines > 1 ? 22 : sizes.ic;
         assert.ok(t.icon.w >= min && Math.abs(t.icon.w - t.icon.h) < 1, `${where} 1. ${t.sec} icon at least ${min} px, square ` + JSON.stringify(t.icon));
