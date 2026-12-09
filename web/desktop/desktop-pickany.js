@@ -105,7 +105,7 @@ window.WizCore.desktopParts.pickany = function ({ $, C, chanPost, CHATS, chatsUp
   watchEscape('settings', () => settingsFocused(), () => { if (settingsView.back()) return 'settings-page'; closeSettings(); return 'settings'; });
   window.WosBack = Object.freeze({ escape: e => onKey(e, true), names: escapeBack.names });
   /* The Chats + Messenger columns' own keys (wizard-ux issue 2227). */
-  const aiCol = (open = false) => twinOn() && twinShown(twin.left) && desktopVars.W[twin.left]?.app === 'chats' && !(open && winEl(twin.left)?.classList.contains('twin-fold')) ? desktopVars.W[twin.left] : null;
+  const aiCol = () => twinOn() && twinShown(twin.left) && desktopVars.W[twin.left]?.app === 'chats' ? desktopVars.W[twin.left] : null;
   const humanCol = () => twinOn() && twinShown(twin.right) ? desktopVars.W[twin.right] || null : null;
   const colSide = w => !w || !twinOn() ? '' : w.id === twin.left && twinShown(w.id) ? 'left' : w.id === twin.right && twinShown(w.id) ? 'right' : '';
   // ⌥I: the AI chats column's list (an open chat goes back to it); in the list already: its search.
@@ -175,9 +175,7 @@ window.WizCore.desktopParts.pickany = function ({ $, C, chanPost, CHATS, chatsUp
     if (alt && shift && code === 'KeyW') return hit(() => { if (!e.repeat) reopenClosed(); });
     if (alt && !shift && code === 'KeyZ') return hit(() => { if (!e.repeat) jumpBack(); });
     // ⌥L Dark ⇄ Light (Miguel: L for light; ⌥H J K L window moves retired, ⌥[ ] step windows): the same skin's light or dark twin (Dark ⇄ Light, Landscapes Dark ⇄ Landscapes Light).
-    // ⌥L is always Dark ⇄ Light and ⌥R always refresh; folding a column is ⌥⇧I (AI chats) / ⌥⇧M (human chats), the
-    // letters that focus each column.
-    if (alt && shift && (code === 'KeyI' || code === 'KeyM')) return hit(() => { if (!e.repeat && !desktopVars.twinFold?.(code === 'KeyI' ? 'left' : 'right')) toast('◫', 'Fold is for pinned chat columns', 1400); });
+    // ⌥L is always Dark ⇄ Light and ⌥R always refresh.
     if (alt && !shift && code === 'KeyL') return hit(() => { if (!e.repeat) flipLight(); });
     if (alt && (code === 'Minus' || code === 'Equal')) return hit(() => resizeFocused(code === 'Equal' ? 1 : -1));
     if ((menu || alt) && !shift && code === 'KeyT') return hit(() => { if (!e.repeat) { closePalette(); toggleKeys(false); closeSettings(); closeUsage(); newDesktop(); } });

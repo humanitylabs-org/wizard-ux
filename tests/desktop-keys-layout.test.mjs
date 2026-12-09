@@ -380,16 +380,17 @@ test('⌥L flips Dark / Light within the same skin, shown on the Settings gear; 
 const pickanySrc = readFileSync(new URL('../web/desktop/desktop-pickany.js', import.meta.url), 'utf8');
 const pinnedDoc = pinned => ({ activeElement: null, documentElement: { dataset: { pinned, tweaks: 'wizard/chats-messenger-view' } } });
 
-test('keys refresh: ⌥L is always Dark / Light and ⌥R always refresh; ⌥⇧I / ⌥⇧M have no fold left to do', () => {
+test('keys refresh: ⌥L is always Dark / Light and ⌥R always refresh; ⌥⇧I has no fold binding left', () => {
   for (const pinned of ['both', 'ai', 'messenger', '']) {
     const k = desktopKeys({ document: pinnedDoc(pinned) });
     k.key('KeyL'); assert.deepEqual(k.calls.at(-1), ['flipLight'], 'L ' + pinned);
     k.key('KeyR'); assert.deepEqual(k.calls.at(-1), ['reloadCurrent'], 'R ' + pinned);
   }
-  // The dials switch that drove folding is gone, so there is no pinned chat column to fold any more: always a toast.
+  // The dials switch that drove folding is gone and so is the ⌥⇧I/⌥⇧M fold binding: ⌥⇧I now falls through
+  // to plain ⌥I's own behavior (open the chat list), never a fold toast.
   const none = desktopKeys({ document: pinnedDoc('') });
   none.key('KeyI', { shiftKey: true });
-  assert.equal(none.names().at(-1), 'toast', 'no fold feature: a word, never another key');
+  assert.equal(none.names().at(-1), 'openChatsList', 'no fold feature: ⌥I behavior either way');
 });
 
 test('keys refresh: ⌥E archives and ⌥B snoozes the open chat; ⌥X still resolves', () => {

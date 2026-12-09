@@ -42,7 +42,7 @@ window.WizCore.desktopParts.steps = function ({ $, $$, ago, APP, appOf, APPS, C,
   }
   // The Chats + Messenger columns are stops too, by where they sit on screen: the AI chats column first, this desk's
   // windows, then the human chats column.
-  const colStop = side => { const id = twin[side], el = id && winEl(id); return el && twinShown(id) && !el.hidden && !el.classList.contains('twin-fold') && (!twin.full || twin.full === side) ? id : null; };
+  const colStop = side => { const id = twin[side], el = id && winEl(id); return el && twinShown(id) && !el.hidden && (!twin.full || twin.full === side) ? id : null; };
   function deskStops(cols = true) {
     if (cols) {
       const l = colStop('left'), r = colStop('right'), side = id => twoSides(desktopVars.W[id]) ? [[id, 'list'], [id, 'thread']] : [[id, '']];
