@@ -1,19 +1,20 @@
 'use strict';
-// Big phone bar icons (wizard-os issue 1223, switch wizard/phone-bar-big, off by default), in a real browser on a
-// disposable synthetic box (every write is refused or answered by the fixture). A phone with 14 chats, Messenger in the
-// slot (the longest name) and Notes open in Apps. Measured with the switch on and off in the same run:
-// 1. each tile's icon is much larger (at least 32 px on a 412 px phone, 26 px on 360; 22 px today);
-// 2. each name is much larger (at least 13 px on 412, 11 px on 360; 10.5 px today), shown whole (no ellipsis),
-//    under its icon and inside the bar, the Chats badge not covering it;
-// 3. the bar keeps its height and place, and the orb keeps its size and place;
-// 4. switch off: today's 22 px icons and 10.5 px names.
+// Big phone bar icons (wizard-os issue 1223, on for everyone since 9 Dec 2026), in a real browser on a disposable
+// synthetic box (every write is refused or answered by the fixture). A phone with 14 chats, Messenger in the slot
+// (the longest name) and Notes open in Apps:
+// 1. each tile's icon is much larger (at least 32 px on a 412 px phone, 26 px on 360; 22 px before this shipped);
+// 2. each name is much larger (at least 13 px on 412, 11 px on 360; 10.5 px before this shipped), shown whole (no
+//    ellipsis), under its icon and inside the bar, the Chats badge not covering it;
+// 3. the bar keeps its height and place, and the orb keeps its size and place.
 // QA_LONG=1 pins YouTube Music in the slot and opens Troubleshooter in Apps: long names wrap onto a second line, never
 // cut, the icon at least today's 22 px. QA_IOS=1 is an iPhone (its bar is 78 px with a 28 px bottom strip): the tiles
 // still reach the bar's bottom.
 // QA_EXTRA=capsule adds wizard/phone-chat-bar + wizard/phone-bar-capsule (the lit bar is on for everyone), to check the
 // selected-tab looks still work on the big bar.
-// Usage: QA_PLAYWRIGHT=<module> [QA_W=412] [QA_SKIN=nebula] [QA_EXTRA=] [QA_LONG=1] [QA_IOS=1] [QA_WEB=<web dir>] [QA_OUT=dir]
-//        node tests/qa-phone-bar-big.cjs
+// QA_WEB=<another web/ dir, e.g. main's before this merged> QA_EXPECT=broken: the size checks must fail there (a
+// build without the feature).
+// Usage: QA_PLAYWRIGHT=<module> [QA_W=412] [QA_SKIN=nebula] [QA_EXTRA=] [QA_LONG=1] [QA_IOS=1] [QA_WEB=<web dir>]
+//        [QA_EXPECT=broken] [QA_OUT=dir] node tests/qa-phone-bar-big.cjs
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
 const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
@@ -21,8 +22,8 @@ const fs = require('node:fs'), path = require('node:path');
 const repo = path.resolve(__dirname, '..'), origin = 'https://phone-bar-big-1223.test', prefix = '/wizard-os-home/';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'phone-bar-big-evidence');
 const SKIN = process.env.QA_SKIN || 'nebula', EXTRA = process.env.QA_EXTRA || '', LONG = process.env.QA_LONG === '1', IOS = process.env.QA_IOS === '1';
+const BROKEN = process.env.QA_EXPECT === 'broken';
 const W = +(process.env.QA_W || 412), H = 844;
-const ID = 'wizard/phone-bar-big';
 fs.mkdirSync(out, { recursive: true });
 const nap = ms => new Promise(r => setTimeout(r, ms));
 const tag = `${SKIN}-${W}${EXTRA ? '-' + EXTRA : ''}${LONG ? '-long' : ''}${IOS ? '-ios' : ''}`;
@@ -40,7 +41,7 @@ const sessions = Array.from({ length: 14 }, (_, i) => ({ id: 'qa-s' + i, title: 
   let page;
   try {
     await context.routeWebSocket('**/*', w => w.close());
-    const mix = { [ID]: true, ...(EXTRA === 'capsule' ? { 'wizard/phone-chat-bar': true, 'wizard/phone-bar-capsule': true } : {}) };
+    const mix = EXTRA === 'capsule' ? { 'wizard/phone-chat-bar': true, 'wizard/phone-bar-capsule': true } : {};
     await context.addInitScript(({ mix, skin, apps, slot }) => {
       if (window !== top) return;
       if (sessionStorage.getItem('qaBoot')) return; sessionStorage.setItem('qaBoot', '1');
@@ -84,7 +85,6 @@ const sessions = Array.from({ length: 14 }, (_, i) => ({ id: 'qa-s' + i, title: 
     await page.addStyleTag({ content: '#wosWelcome{display:none!important}' });
     await page.evaluate(id => __wos.openApp(WizCore.apps('mobile').APP[id]), IN_APPS); await nap(1200);
     await page.locator('#dock .sec-tile[data-sec="chats"]').click(); await nap(1000);
-    const isOn = () => page.evaluate(id => (document.documentElement.dataset.tweaks || '').split(' ').includes(id), ID);
     const shot = async name => {
       await page.evaluate(() => document.fonts.ready); await nap(400);
       await page.screenshot({ path: path.join(out, `${tag}-${name}.png`) });
@@ -122,30 +122,11 @@ const sessions = Array.from({ length: 14 }, (_, i) => ({ id: 'qa-s' + i, title: 
       const c = b.tiles.find(t => t.sec === 'chats');
       assert.ok(c.badge && c.badge.b <= c.name.t + 1 && c.badge.t >= b.dock.t - .5, `${where} 2. the Chats badge sits above the name, in the bar ` + JSON.stringify(c));
     };
-    const checkOff = (b, where) => {
-      for (const t of b.tiles) {
-        assert.ok(Math.abs(t.icon.w - 22) < .6, `${where} 4. ${t.sec} icon 22 px today ` + JSON.stringify(t.icon));
-        assert.ok(Math.abs(t.font - 10.5) < .1, `${where} 4. ${t.sec} name 10.5 px today ` + t.font);
-      }
-    };
-    assert.equal(await isOn(), true, 'the switch is on');
     const on = report.steps.on = await bar(); await shot('on');
     assert.equal(on.ios, IOS, 'the iPhone bar is ' + (IOS ? 'on' : 'off'));
     if (LONG) assert.ok(on.tiles.some(t => t.lines > 1), 'a long name wraps ' + JSON.stringify(on.tiles.map(t => [t.label, t.lines])));
     checkOn(on, 'on');
     for (const sec of ['slot', 'apps', 'home', 'chats']) { await page.locator(`#dock .sec-tile[data-sec="${sec}"]`).click(); await nap(900); checkOn(report.steps['on-' + sec] = await bar(), 'on, ' + sec + ' in front'); }
-    await page.evaluate(id => window.WosExperience.toggle(id), ID); await nap(1400);
-    assert.equal(await isOn(), false, 'flipped off live');
-    const off = report.steps.off = await bar(); await shot('off');
-    checkOff(off, 'off');
-    // 3. Same bar, same orb.
-    assert.deepEqual(on.dock, off.dock, '3. the bar keeps its height and place');
-    assert.deepEqual(on.orb, off.orb, '3. the orb keeps its size and place');
-    assert.equal(on.ring, off.ring, '3. the orb ring is as it was');
-    report.grow = on.tiles.map((t, i) => ({ sec: t.sec, icon: `${off.tiles[i].icon.w} -> ${t.icon.w}`, name: `${off.tiles[i].font} -> ${t.font}`, tile: `${off.tiles[i].tile.h} -> ${t.tile.h}` }));
-    await page.evaluate(id => window.WosExperience.toggle(id), ID); await nap(1400);
-    assert.equal(await isOn(), true, 'flipped back on live');
-    checkOn(await bar(), 'on again');
     assert.deepEqual(entry.errors, [], 'no page errors');
     report.ok = true;
   } catch (e) { report.ok = false; report.error = String(e.stack || e); }
@@ -153,7 +134,8 @@ const sessions = Array.from({ length: 14 }, (_, i) => ({ id: 'qa-s' + i, title: 
     report.entry = entry;
     fs.writeFileSync(path.join(out, `${tag}-report.json`), JSON.stringify(report, null, 2));
     await browser.close();
-    console.log(JSON.stringify({ ok: report.ok, skin: SKIN, width: W, extra: EXTRA, error: report.error, grow: report.grow, out }));
+    if (BROKEN) { console.log(JSON.stringify({ ok: !report.ok, expectBroken: true, skin: SKIN, width: W, error: report.error, out })); process.exit(report.ok ? 1 : 0); }
+    console.log(JSON.stringify({ ok: report.ok, skin: SKIN, width: W, extra: EXTRA, error: report.error, out }));
     process.exit(report.ok ? 0 : 1);
   }
 })();
