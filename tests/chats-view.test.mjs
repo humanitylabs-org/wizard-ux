@@ -101,18 +101,13 @@ test('Chats mounts create once, retain identity and focus/read/composer state in
   assert.equal(s.mount(h.outside), null, 'event-root escape refused'); assert.equal(s.mount(null), null);
   h.close(); assert.equal(s.root, null); assert.equal(s.mount(h.first), null); assert.equal(h.core.surface('a'), null);
 });
-test('Chats exposes live owned parts only; notification actions share one placement implementation', () => {
+test('Chats exposes live owned parts only', () => {
   const h = surfaceFixture(), s = h.core.surface('a'), root = s.mount(h.first);
-  const composer = h.node(), thread = h.node(), route = h.node(), acts = h.node(), title = { textContent: 'Review this' }, button = h.node();
+  const composer = h.node(), thread = h.node(), title = { textContent: 'Review this' }, button = h.node();
   root.parts.set('.ch-compose', composer); root.parts.set('.ch-thread.ch-notif-thread', thread);
   root.parts.set('.ch-thread.ch-notif-thread .ch-head .ti b', title); root.parts.set('[data-notify-menu]', button); root.parts.set('[data-chact="done"]', button);
-  thread.parts.set('.ch-notif-route', route); thread.parts.set('.ch-tacts', acts); route.parentNode = thread;
-  let quiet = true; route.classList = { contains: () => quiet };
-  acts.insertBefore = n => { n.parentNode = acts; };
   assert.equal(s.composer, composer); assert.equal(s.notification, thread); assert.equal(s.notificationTitle, 'Review this'); assert.equal(s.routeButton, button);
   assert.equal(s.action('done'), button); assert.equal(s.action('unknown'), null); assert.equal(s.action('done"] *'), null);
-  assert.equal(s.placeNotificationRoute(), false, 'quiet route stays under notification'); quiet = false;
-  assert.equal(s.placeNotificationRoute(), true); assert.equal(route.parentNode, acts); assert.equal(s.placeNotificationRoute(), false, 'no re-entrant mutation echo');
   root.parts.set('.ch-compose', button); assert.equal(s.composer, button, 'handles follow live repaints');
-  h.close(); assert.equal(s.composer, null); assert.equal(s.action('done'), null); assert.equal(s.placeNotificationRoute(), false);
+  h.close(); assert.equal(s.composer, null); assert.equal(s.action('done'), null);
 });

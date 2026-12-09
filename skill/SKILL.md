@@ -176,7 +176,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 
 - **AI and Humans bar**: Phone: no titles.
 - **AI Chats**: A one-row Chats header.
-- **Alerts as equal cards**: One at a time; Done opens the next.
 - **App cards and widgets on Home**: Pin app cards or widgets to Home.
 - **App chats: own quick actions**: Each app's own actions in its new chats.
 - **App Store button in the Apps menu**: All apps + App Store row.
@@ -226,6 +225,7 @@ Switches that are ordinary settings or views, not tester switches:
 
 No longer switches (owners and old chats may still name them):
 - **Search Try new features**: on for all: a search field at the top of that page.
+- **Alerts as equal cards**: on for all.
 - **Big phone bar icons**: on for all.
 - **Desktop keys refresh**: on for all.
 - **Zoom buttons**: on for all.

@@ -2,7 +2,7 @@
  *   node tests/qa-alert-thread-select.cjs   (QA_PLAYWRIGHT=<path> if Playwright is not installed locally)
  *   QA_WEB=<other checkout>/web QA_EXPECT=broken  -> baseline: asserts the Original alert does NOT select there.
  *   QA_SHOTS=<dir> saves phone screenshots of a drag-selection on both skins.
- * Fixture markup copies the templates in web/core/chats.js (renderThread's NV branch, noteStackHtml, alertsHtml), and
+ * Fixture markup copies the templates in web/core/chats.js (renderThread's NV branch, chats-drafts.js noteCardsHtml, alertsHtml), and
  * the page loads every stylesheet web/index.html loads, on the phone shell in the AI apps layout. */
 const { chromium } = require('../tools/qa-playwright.cjs');
 const fs = require('fs'), path = require('path'), http = require('http'), assert = require('assert/strict');
@@ -16,12 +16,12 @@ const page = (skin, route) => `<!doctype html><html data-shell="phone" data-layo
 ${links.map(h => `<link rel="stylesheet" href="/${h}">`).join('\n')}
 <link rel="stylesheet" href="/layouts/ai-apps/layout.css"><style>body{touch-action:auto;background:var(--wz-base,#111)}</style></head><body>
 <div data-chats="w1"><div data-part="thread" class="ch-thread${route ? ' agent' : ''} ch-notif-thread"${route ? ` data-route="${route}" style="--agc:#7aa2ff"` : ''}><div class="ch-msgs">
-<section class="ch-notif-more ch-nstack" aria-label="2 from Scheduled job"><div class="ch-notif-more-h"><span>2 from Scheduled job</span><button type="button" data-chnotif-doneall="n1"><span>Archive all 2</span></button></div>
-<div class="msg a ch-notif is-quiet is-open" data-morph-key="notif:n1" aria-current="true"><div class="ch-ncard-h"><b id="title">Nightly backup failed</b><time>2m</time></div>
-<div class="bub" id="msg"><p>The nightly backup did not finish.</p></div>
+<section class="ch-acards" data-part="alert-cards" aria-label="2 alerts from Scheduled job">
+<article class="ch-acard is-open" data-acard="n1" aria-current="true"><div class="ch-acard-in"><div class="ch-acard-h ch-ncard-h"><span class="ch-acard-n" aria-hidden="true">1</span><b id="title">Nightly backup failed</b><time>2m</time></div>
+<div class="msg ch-acard-body"><div class="bub" id="msg"><p>The nightly backup did not finish.</p></div>
 <section class="ch-notif-details" aria-label="Original alert"><h2>Original alert</h2><div class="ch-notif-original" id="orig">${ORIGINAL}</div></section>
-<div class="ch-tacts"><button type="button" id="btn">Archive</button></div></div>
-<button type="button" class="ch-notif-more-i ch-ncard" data-chnotif-go="n2"><b>Disk almost full</b><span>92% used</span><time>1h</time></button></section>
+<div class="ch-tacts ch-acard-acts" data-part="thread-actions"><div class="ch-acard-row"><button type="button" class="ch-acard-b" id="btn"><span>Done</span></button></div></div></div></div></article>
+<article class="ch-acard" data-acard="n2"><button type="button" class="ch-acard-in ch-acard-h" data-chnotif-go="n2"><span class="ch-acard-n" aria-hidden="true">2</span><span class="ch-acard-k"><b>Disk almost full</b><span>92% used</span></span><time>1h</time></button></article></section>
 <section class="appr ch-sweep ch-alerts" role="group" aria-label="Alerts now"><b>Alerts now</b><ul class="ch-sw-l"><li class="ch-sw-i ch-al-i"><div class="ch-sw-t"><b id="alt">Backup failed twice</b></div><p class="ch-sw-ask" id="ask">Should I retry the backup tonight?</p></li></ul></section>
 </div></div></div></body></html>`;
 

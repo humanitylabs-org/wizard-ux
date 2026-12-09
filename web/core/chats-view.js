@@ -3,13 +3,6 @@
   'use strict';
   const VERSION = 'wizard.chats-view/1', DEFAULT = 'wizard-chats';
   const providers = new Map(), installed = new Map(), loads = new Map();
-  // Shared notification placement; both layout adapters use the same retained
-  // route node. Quiet notifications deliberately keep their line under the note.
-  function placeNotificationRoute(thread) {
-    const route = thread?.querySelector('.ch-notif-route'), acts = thread?.querySelector('.ch-tacts');
-    if (!route || !acts || route.parentNode === acts || route.classList?.contains?.('is-quiet')) return false;
-    acts.insertBefore(route, acts.firstChild); return true;
-  }
   let selected = DEFAULT;
   const fixture = (() => { try { return new URLSearchParams(location.search).get('chatsview') === 'fixture' || localStorage.getItem('wos.chatsview.fixture') === '1'; } catch (_) { return false; } })();
   function register(p) {
@@ -169,7 +162,6 @@
         get notification() { return part('.ch-thread.ch-notif-thread'); },
         get notificationTitle() { return part('.ch-thread.ch-notif-thread .ch-head .ti b')?.textContent || 'Notification'; },
         get routeButton() { return part('[data-notify-menu]'); },
-        placeNotificationRoute: () => placeNotificationRoute(part('.ch-thread.ch-notif-thread')),
         action: action => ['snooze', 'done', 'resolve', 'restore'].includes(action) ? part(`[data-chact="${action}"]`) : null,
         mount(slot) {
           if (!H.win(id) || !slot?.appendChild || !H.root()?.contains(slot)) return null;
@@ -257,7 +249,7 @@
     }
     return {recordReply, recordingFor:() => take?.sid || pending?.meta?.sessionId || '', busy:() => !!(take || work), back};
   }
-  window.WizChatsHost = Object.freeze({ contract: VERSION, register, configure, create, moduleURL, lint, replyRecorder, placeNotificationRoute,
+  window.WizChatsHost = Object.freeze({ contract: VERSION, register, configure, create, moduleURL, lint, replyRecorder,
     defaultId: () => selected, installed: () => [...installed.values()].map(a => ({ ...a })),
     tiles: () => [...installed.values()].filter(a => a.id !== DEFAULT || installed.size > 1).map(a => ({ id: a.id, name: a.id === DEFAULT ? 'Chats (standard)' : a.name, kind: 'chats', chatsProvider: a.id, icon: '✦', g: ['var(--violet-2)', 'var(--violet-2)'], desc: 'Chats view · same conversations' })),
   });

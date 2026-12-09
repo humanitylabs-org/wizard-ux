@@ -399,10 +399,6 @@
       "help": "In an open chat's top right.",
       "where": "Settings › Try new features › Archive and Snooze at the top"
     },
-    "wizard/alert-cards": {
-      "help": "One at a time; Done opens the next.",
-      "where": "Settings › Try new features › Alerts as equal cards"
-    },
     "wizard/message-menu": {
       "help": "Hold a message: Copy, Share, Reply.",
       "where": "Settings › Try new features › Message menu on long-press"
@@ -726,6 +722,7 @@
   },
   "retired": {
     "Search Try new features": "on for all: a search field at the top of that page.",
+    "Alerts as equal cards": "on for all.",
     "Big phone bar icons": "on for all.",
     "Desktop keys refresh": "on for all.",
     "Zoom buttons": "on for all.",

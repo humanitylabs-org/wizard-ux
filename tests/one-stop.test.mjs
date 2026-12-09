@@ -50,7 +50,7 @@ test('a running chat has one Stop, the red square, also when only a watcher keep
 const ACT = Object.fromEntries(['snooze', 'done', 'restore', 'stop_watch'].map(a => [a, { icon: '', hint: a }]));
 function row(oneStop, acts) {
   const ctx = core();
-  Object.assign(ctx, { NV: null, NQ: false, acts, turns: [{}], pend: [], s: { id: 's1', followUp: watcher }, c: {}, ACT, oneStop,
+  Object.assign(ctx, { NV: null, acts, turns: [{}], pend: [], s: { id: 's1', followUp: watcher }, c: {}, ACT, oneStop,
     actionLabel: (s, a, compact) => a === 'stop_watch' && compact ? 'Stop' : a, esc: v => String(v), MARK_DONE_SVG: '', needsAsk: () => false, canMarkDone: () => true });
   vm.runInContext(`${line(paint, '    const headActs = ')}\n${paint.slice(paint.indexOf('    const tacts = NV ?'), paint.indexOf('    clearReading(w.id);'))}\nthis.out = tacts;`, ctx);
   return [...ctx.out.matchAll(/data-chact="(\w+)"[^>]*>(?:<[^>]*>)*([^<]*)<\/span>/g)].map(m => `${m[1]}:${m[2]}`);

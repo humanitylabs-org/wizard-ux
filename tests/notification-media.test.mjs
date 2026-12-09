@@ -43,7 +43,7 @@ test('a non-image or relative MEDIA line says Picture unavailable; a body withou
 
 test('the notification view and the quiet stack both render bodies through noteMedia; previews drop MEDIA lines', () => {
   const paint = read('web/core/chats-threadpaint.js');
-  assert.equal((paint.match(/noteMd\(NV\.item\?\.message \?\? NV\.reply\.message\)/g) || []).length, 2);
+  assert.equal((paint.match(/noteMd\(NV\.item\?\.message \?\? NV\.reply\.message\)/g) || []).length, 1);
   assert.doesNotMatch(paint, /[^e]md\(NV\.item\?\.message/);
   const bind = read('web/core/chats-bind.js');
   assert.match(bind, /closest\('\[data-nmedia\]'\)[^\n]*KIT\.noteMedia\?\.open/);
@@ -61,7 +61,7 @@ test('an alert\'s original body (plain text, never markdown) also shows its pict
   assert.match(h, /<img src="\/notifications\/media\/srv\/wizard\/a\.png"/);
   assert.match(h, /Picture unavailable/); assert.doesNotMatch(h, /MEDIA:/);
   const paint = read('web/core/chats-threadpaint.js');
-  assert.equal((paint.match(/noteText\(NV\.item\.details\)/g) || []).length, 2);
+  assert.equal((paint.match(/noteText\(NV\.item\.details\)/g) || []).length, 1);
   assert.doesNotMatch(paint, /esc\(NV\.item\.details\)/);
 });
 

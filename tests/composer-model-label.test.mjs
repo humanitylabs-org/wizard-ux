@@ -180,7 +180,7 @@ test('the thread header no longer carries the model; a draft keeps the label out
   assert.equal(drawn({ modelChip: () => 'CHIP' }).chip, 'CHIP', 'only a power part without the box label keeps the header chip');
   const field = between(chats, '<div class="ch-field"><textarea', '${mlabel}</div>', chats.indexOf('data-chform>')) + '${mlabel}</div>'; // the thread composer
   const doc = createDocument();
-  doc.body.innerHTML = vm.runInNewContext('`' + field + '`', { isNew: true, s: null, window: {}, working: false, held: false, TAG: '', esc: String, agentName: () => 'Wizard', draft: 'half a thought', mlabel: label });
+  doc.body.innerHTML = vm.runInNewContext('`' + field + '`', { isNew: true, s: null, AC: null, window: {}, working: false, held: false, TAG: '', esc: String, agentName: () => 'Wizard', draft: 'half a thought', mlabel: label });
   const box = doc.body.querySelector('.ch-field');
   assert.deepEqual(box.children.map(e => e.localName + (e.className ? '.' + e.className.split(' ')[0] : '')), ['textarea', 'button.ch-mlabel'], 'the label sits beside the textarea, never inside it');
   assert.equal(box.querySelector('textarea').textContent, 'half a thought');
