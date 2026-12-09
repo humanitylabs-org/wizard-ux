@@ -518,9 +518,12 @@
     const st = frames.get(frame); if (!st?.orb || !valid(st, st.doc)) return false;
     try { st.frame.contentWindow.postMessage({ type: 'wizard:app:orb', version: VERSION }, ORIGIN); return true; } catch (_) { return false; }
   }
-  /* An app that draws its own header (wizard-messenger issue 640: Messenger's list in AI chats' look, behind Messenger's
-   * own switch) passes {own: true} instead of a list; the one app frame (wizard-ux issue 2544, on for everyone) always
-   * refuses it (setTools below), so no app's own header ever shows. The desktop keeps its title bar either way. */
+  /* An app may pass {own: true} instead of a list to ask for its own header (wizard-messenger issue 640). The one app
+   * frame (wizard-ux issue 2544, on for everyone) always refuses it (setTools below): the shell's header is the only one.
+   * This breaks no caller: Messenger, the one app that asks, has had issue 640 on for everyone with no switch since
+   * its switch-default, and its static/unified.js wantOwnHead() never asks while html[data-wz-frame] is set (it hands
+   * Search and New message to the frame instead); in an edge-to-edge window (no frame, no shell header) a refusal
+   * leaves its own top bar as it is, the same as an older Wizard. The desktop keeps its title bar either way. */
   const ownHead = list => !!list && typeof list === 'object' && !Array.isArray(list) && list.own === true && Object.keys(list).length === 1;
   function setTools(st, list, base) {
     // One app frame (wizard-ux issue 2544, on for everyone): the shell's header is the only one, so an own-header
