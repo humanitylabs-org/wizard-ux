@@ -451,10 +451,6 @@
       "help": "Phone: no titles.",
       "where": "Settings › Try new features › AI and Humans bar"
     },
-    "wizard/app-list-short-names": {
-      "help": "Apps' own short names.",
-      "where": "Settings › Try new features › Short app names in app lists"
-    },
     "wizard/hold-cards-thumb": {
       "help": "Main rows lowest.",
       "where": "Settings › Try new features › Hold cards within thumb reach"
@@ -752,6 +748,7 @@
     "Reply shortcuts": "on for all.",
     "Didn't need me tap": "on for all: a vote chip under the last reply.",
     "Inbox and Sent tabs": "on for all.",
+    "Short app names in app lists": "on for all.",
     "One menu on the bar": "on for all: Messenger, Apps and AI Chats share one menu.",
     "Menu points at its slot": "on for all.",
     "Load apps when their desk is shown": "on for all.",
