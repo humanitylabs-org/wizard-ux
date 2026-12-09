@@ -107,7 +107,8 @@
   const chatBarOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/phone-chat-bar'); } catch (_) { return false; } };
   // The tiles in bar order, left to right, the orb between the second and third: also the phone's section order (sideways
   // swipes, the bar scrub's stops, the desks' order: app-sections.js), so a swipe lands on the tile next to this one.
-  const order = () => ['home', 'chats', 'slot', 'apps'];
+  const BAR_ORDER = ['home', 'chats', 'slot', 'apps'];
+  const order = () => BAR_ORDER;
 
   /* ---- the desktop: the same bar in the AI apps view's narrower window ----
    * `o` (layouts/ai-apps/desktop-phonebar.js): bar (the app bar's element), gap (the orb's spot in it), orb, on() (the
