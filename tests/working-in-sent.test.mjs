@@ -109,11 +109,13 @@ test('a routed agent\'s list (no Sent tab) and a box with no Sent log keep the W
   assert.equal(box({ tweaks: '', ok: false }).inbox().out.mine, 'working', 'Sent log not read yet: Working stays');
 });
 
-test('with Smart inbox on: Sent is as Smart inbox draws it (running chats already there)', () => {
-  const on = box({ tweaks: SMART }), smart = box({ tweaks: SMART });
-  assert.deepEqual(on.sentList().out, smart.sentList().out);
-  assert.equal(on.inbox().out.mine, undefined);
-  assert.equal(on.inbox().out.agent, undefined);
+test('with Smart inbox on: Sent is as Smart inbox draws it, and Inbox still has no Working section', () => {
+  const f = box({ tweaks: SMART });
+  const i = f.inbox();
+  assert.equal(i.out.mine, undefined, 'Smart inbox placed it, so it is not an Inbox row here');
+  assert.equal(i.out.agent, undefined);
+  assert.doesNotMatch(i.html, /data-sec="working"|<span>Working<\/span>/, 'no Working section even with Smart inbox on');
+  assert.equal(f.sentList().out.mine, 'sentWorking', 'his running chat: Sent › Working, as Smart inbox already drew it');
 });
 
 // The AI chats pill bar (wizard-ux issue 2235, on for everyone) on the phone and the desktop's AI apps view: the main

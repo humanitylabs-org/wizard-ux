@@ -93,8 +93,8 @@ const report = { origin, web, cases: [] };
         await page.addStyleTag({ content: '#wosWelcome{display:none!important}' });
         if (shell === 'aiapps') { await page.waitForFunction(() => document.documentElement.dataset.layout === 'ai-apps', null, { timeout: 15000 }); await nap(3000); await page.screenshot({ path: path.join(out, `${stem}-0-aiapps.png`) }); }
         else if (phone) await page.evaluate(() => __wos.openSheet('inbox')); else await page.evaluate(() => __wux.openChatsList());
-        entry.tweakOn = await page.evaluate(() => !(document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/working-in-sent'));
-        assert.ok(entry.tweakOn, 'the removed switch id never appears in data-tweaks');
+        entry.switchGone = await page.evaluate(() => !(document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/working-in-sent'));
+        assert.ok(entry.switchGone, 'the removed switch id never appears in data-tweaks');
         const vis = sel => page.locator(sel).filter({ visible: true }).first();
         const shot = async name => { await page.evaluate(() => document.fonts.ready); await nap(300); await page.screenshot({ path: path.join(out, `${stem}-${name}.png`) }); };
         // Each visible thread row and the section it sits in.
