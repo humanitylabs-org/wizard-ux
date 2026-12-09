@@ -511,10 +511,6 @@
       "help": "Wide.",
       "where": "Settings › Try new features › Chats left, Apps right"
     },
-    "wizard/apps-strip-full": {
-      "help": "Wide.",
-      "where": "Settings › Try new features › Full collapsed Apps sidebar"
-    },
     "wizard/hermes-behind-pin": {
       "help": "Notice, Update to the tested Hermes.",
       "where": "Settings \u203a Try new features \u203a Tell me when Hermes is behind"
