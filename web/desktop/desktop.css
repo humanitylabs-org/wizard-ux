@@ -461,6 +461,8 @@ html:is([data-skin^="obsidian"], [data-skin^="landscapes"]) .mine-home .home-uns
 
 /* Hold ⌥: the Speak keys' meaning as one line in the bar (desktop.js keyHints); the clock steps aside for it. */
 .kh-legend { position: fixed; display: flex; gap: 12px; align-items: center; white-space: nowrap; padding: 3px 8px; border-radius: 7px; font: 600 11.5px/1.2 Inter, system-ui, sans-serif; background: var(--ink); color: var(--bg); box-shadow: 0 2px 8px rgba(0,0,0,.35); animation: pop 120ms var(--ease); z-index: 2; }
+/* A side or bottom dock leaves the legend the bar to itself: keep it on one line (wizard-ux issue 2227). */
+#keyHints .kh-legend.in-bar { max-width: calc(100vw - 16px); overflow: hidden; }
 .kh-legend span { display: inline-flex; gap: 5px; align-items: center; }
 .kh-legend kbd { min-width: 15px; height: 15px; padding: 0 3px; border-radius: 4px; display: grid; place-items: center; font: inherit; font-weight: 700; background: var(--bg); color: var(--ink); }
 html.key-hints-on #clock { visibility: hidden; }

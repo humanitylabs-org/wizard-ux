@@ -63,7 +63,7 @@ test('remaining action labels say Archive; removed arrow hints stay absent and A
   // Desktop ⌥E (chatAct, in its part desktop/desktop-pickany.js) names the action Archive in what it tells the owner.
   const toasts = [], acted = [];
   const d = vm.createContext({ MOD: '⌥', toasts, desktopVars: { homeOpen: true, cur: 0, ws: [{ wins: [] }], W: {} }, focused: () => ({ id: 'w1', app: 'chats', thread: 's1' }),
-    mainChats: () => true, panelHas: () => false, panelWins: () => [], toast: (i, t) => toasts.push(t), winEl: () => ({ querySelector: () => null }), CHATS: { threadAct: (...x) => acted.push(x) }, globalThis: {} });
+    mainChats: () => true, panelHas: () => false, panelWins: () => [], toast: (i, t) => toasts.push(t), winEl: () => ({ querySelector: () => null }), CHATS: { threadAct: (...x) => acted.push(x) }, globalThis: {}, aiCol: () => null });
   vm.runInContext(cut('web/desktop/desktop-pickany.js', '    function chatAct(act, keyName) {', '\n    }\n') + '\nthis.chatAct = chatAct;', d);
   d.chatAct('done', 'E');
   assert.deepEqual(toasts, ['Open a chat first, then ⌥E = Archive']);

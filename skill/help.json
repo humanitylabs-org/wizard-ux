@@ -419,10 +419,6 @@
       "help": "Dock edge, pins.",
       "where": "Settings › Appearance › Dock position"
     },
-    "wizard/desktop-keys-refresh": {
-      "help": "⌥ keys on chat columns.",
-      "where": "Settings › Try new features › Desktop keys refresh"
-    },
     "wizard/centre-dock": {
       "help": "Desktop: dock top centre.",
       "where": "Settings › Try new features › Centred top dock"
@@ -738,6 +734,7 @@
   },
   "retired": {
     "Big phone bar icons": "on for all.",
+    "Desktop keys refresh": "on for all.",
     "Zoom buttons": "on for all.",
     "Subject avatars in Chats": "on for all.",
     "No agent name, one agent": "on for all.",
