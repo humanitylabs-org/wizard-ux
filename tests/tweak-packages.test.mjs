@@ -65,15 +65,15 @@ test('colors and tweaks are separate: a color pick never changes tweaks; a prese
   skin = 'grove'; await E.chooseSkin(); assert.deepEqual(Array.from(active), ['miguel/send-and-go'], 'a color pick keeps the tweaks');
   const cat = JSON.parse(read('web/tweaks/catalog.json'));
   assert.equal(E.state.tweaks.length, new Set([...cat.tweaks, ...cat.defaults, ...coreIds]).size, 'every installed tweak is offered, whoever wrote it (and the core features)');
-  await E.toggle('wizard/app-list-short-names'); assert.deepEqual(Array.from(active).sort(), ['miguel/send-and-go', 'wizard/app-list-short-names'], 'another author\'s tweak can be tried');
-  await E.toggle('miguel/send-and-go'); assert.deepEqual(Array.from(active), ['wizard/app-list-short-names']);
+  await E.toggle('wizard/two-sidebars'); assert.deepEqual(Array.from(active).sort(), ['miguel/send-and-go', 'wizard/two-sidebars'], 'another author\'s tweak can be tried');
+  await E.toggle('miguel/send-and-go'); assert.deepEqual(Array.from(active), ['wizard/two-sidebars']);
   profiles.miguel = { ...profiles.miguel, version: 2, tweaks: ['miguel/snooze-someday', 'miguel/send-and-go'] }; await E.refresh();
-  assert.deepEqual(Array.from(active), ['wizard/app-list-short-names'], 'new features start off for everyone');
+  assert.deepEqual(Array.from(active), ['wizard/two-sidebars'], 'new features start off for everyone');
   const mig = cat.tweaks.filter(id => id.startsWith('miguel/'));
   assert.equal(E.chooseAuthor, undefined, 'no per-author quick button: one switch per tweak (Miguel, 1 Nov 2026)');
   await E.toggle('miguel/send-and-go'); await E.toggle('wizard/update-bug-reports');
-  assert.deepEqual(Array.from(active).sort(), ['miguel/send-and-go', 'wizard/app-list-short-names', 'wizard/update-bug-reports'], 'each switch adds just itself, any author');
-  await E.toggle('miguel/send-and-go'); assert.deepEqual(Array.from(active).sort(), ['wizard/app-list-short-names', 'wizard/update-bug-reports'], 'and takes just itself off');
+  assert.deepEqual(Array.from(active).sort(), ['miguel/send-and-go', 'wizard/two-sidebars', 'wizard/update-bug-reports'], 'each switch adds just itself, any author');
+  await E.toggle('miguel/send-and-go'); assert.deepEqual(Array.from(active).sort(), ['wizard/two-sidebars', 'wizard/update-bug-reports'], 'and takes just itself off');
   assert.ok(mig.length > 1, 'Miguel has several tweaks, none switched on by another');
   const authors = await E.authors(); assert.deepEqual(Array.from(authors, a => a.name), ['Miguel', 'James']);
   assert.ok(!authors.some(a => a.ids.some(id => cat.defaults.includes(id))), 'built-in features have no quick button');
@@ -112,12 +112,12 @@ function wizardExperience(storage = new Map()) {
   return { window, E:window.WosExperience, storage, requests, skin:id=>{skin=id;}, active:()=>Array.from(active).filter(id => !builtinDefaults(JSON.parse(read('web/tweaks/catalog.json'))).includes(id)), all:()=>Array.from(active) };
 }
 test('profile default-off applies until the owner stores a deliberate choice, including an empty off list', async () => {
-  let f = wizardExperience(); await f.E.refresh(); assert.ok(!f.all().some(id => id.endsWith('/machines-home')), 'James, 31 Oct 2026: the Wizard skins keep the classic Home (no network map by default)'); assert.deepEqual(f.active(), []); assert.equal(f.E.state.tweaks.find(t => t.id === 'wizard/app-list-short-names').on, false);
-  await f.E.toggle('wizard/app-list-short-names'); assert.deepEqual(f.active(), ['wizard/app-list-short-names']);
-  assert.deepEqual(JSON.parse(f.storage.get('wos.skin-tweaks.v1')).mix, { 'wizard/app-list-short-names': true });
-  f = wizardExperience(f.storage); await f.E.refresh(); assert.deepEqual(f.active(), ['wizard/app-list-short-names']);
-  f.skin('novairecito'); await f.E.chooseSkin(); assert.deepEqual(f.active(), ['wizard/app-list-short-names'], 'another color keeps tweaks');
-  await f.E.toggle('wizard/app-list-short-names'); await f.E.refresh(); assert.deepEqual(f.active(), []);
+  let f = wizardExperience(); await f.E.refresh(); assert.ok(!f.all().some(id => id.endsWith('/machines-home')), 'James, 31 Oct 2026: the Wizard skins keep the classic Home (no network map by default)'); assert.deepEqual(f.active(), []); assert.equal(f.E.state.tweaks.find(t => t.id === 'wizard/two-sidebars').on, false);
+  await f.E.toggle('wizard/two-sidebars'); assert.deepEqual(f.active(), ['wizard/two-sidebars']);
+  assert.deepEqual(JSON.parse(f.storage.get('wos.skin-tweaks.v1')).mix, { 'wizard/two-sidebars': true });
+  f = wizardExperience(f.storage); await f.E.refresh(); assert.deepEqual(f.active(), ['wizard/two-sidebars']);
+  f.skin('novairecito'); await f.E.chooseSkin(); assert.deepEqual(f.active(), ['wizard/two-sidebars'], 'another color keeps tweaks');
+  await f.E.toggle('wizard/two-sidebars'); await f.E.refresh(); assert.deepEqual(f.active(), []);
 });
 // The two-orb and App borders migrations went with their switches (wizard-ux issue 1239): a device that still has the
 // old two-orb layout or a framed composition saved opts into nothing and falls back to the classic layout.
@@ -133,7 +133,7 @@ test('a saved legacy two-orb layout or framed composition turns nothing on now i
 test('overview mode is capability gated, revoked on teardown, and stale handles cannot reactivate it', async () => {
   const f=fixture({manifests:{'miguel/asks-nav':asking('miguel/asks-nav',['layout','nav'])}}); let api;
   f.host._test.setImporter(async()=>({default:a=>{api=a;return()=>{};}}));
-  await f.mount('wizard/app-list-short-names'); assert.equal(api.overview,undefined);
+  await f.mount('wizard/two-sidebars'); assert.equal(api.overview,undefined);
   await f.mount('miguel/asks-nav');
   assert.throws(()=>api.overview.use({hold:'exit',appHold:false}),/Invalid overview mode/);
   const release=api.overview.use({hold:'arrange',appAction:'home-screen',appHold:false});
@@ -143,7 +143,7 @@ test('overview mode is capability gated, revoked on teardown, and stale handles 
 test('window refresh is layout+nav gated, revoked on teardown, and stale handles cannot reactivate it', async () => {
   const f=fixture({manifests:{'miguel/asks-nav':asking('miguel/asks-nav',['layout','nav'])}}); let api;
   f.host._test.setImporter(async()=>({default:a=>{api=a;return()=>{};}}));
-  await f.mount('wizard/app-list-short-names'); assert.equal(api.windowRefresh,undefined);
+  await f.mount('wizard/two-sidebars'); assert.equal(api.windowRefresh,undefined);
   await f.mount('miguel/asks-nav'); assert.equal(f.windowRefresh,null);
   assert.throws(()=>api.windowRefresh.use({}),/Invalid window refresh mode/);
   const release=api.windowRefresh.use({pull:false,extra:1}); assert.deepEqual({...f.windowRefresh},{pull:false});
@@ -197,7 +197,7 @@ test('stock shell: no ↻ in window bars and pull-to-refresh stays unless a pack
 test('layout handles become inert on disposal and their cleanup is idempotent', async () => {
   const f = fixture(); let api;
   f.host._test.setImporter(async () => ({default:a=>{api=a;return()=>{};}}));
-  await f.mount('wizard/app-list-short-names'); await f.clear();
+  await f.mount('wizard/two-sidebars'); await f.clear();
   api.layout.use('two-orb')(); assert.equal(f.host.layout,'classic');
 });
 
@@ -207,7 +207,7 @@ test('own recipes expose all installed tweaks, use published defaults and isolat
   f.window.WosSkin.familyOf = id => id === 'obsidian-light' ? 'mizel' : 'wizard';
   f.window.WosSkin.families.push({id:'mizel',name:'Mizel',tweaks:'miguel'});
   await f.E.refresh(); const defaults = await f.E.defaults();
-  assert.equal(defaults['wizard/update-bug-reports'], false); assert.equal(defaults['wizard/app-list-short-names'], false);
+  assert.equal(defaults['wizard/update-bug-reports'], false); assert.equal(defaults['wizard/two-sidebars'], false);
   assert.equal(defaults['miguel/snooze-someday'], false, 'a new skin starts from what runs now');
   await f.E.toggle('miguel/snooze-someday'); assert.equal((await f.E.defaults())['miguel/snooze-someday'], true);
   await f.E.toggle('miguel/snooze-someday');
@@ -233,7 +233,7 @@ test('installed list warms base profiles so picking Mizel does not wait for anot
 test('disposed foundation capability cannot change windows', async () => {
   const f = fixture(); let api;
   f.host._test.setImporter(async () => ({default:a=>{api=a;return()=>{};}}));
-  await f.mount('wizard/app-list-short-names'); await f.clear(); api.layout.foundation('framed')();
+  await f.mount('wizard/two-sidebars'); await f.clear(); api.layout.foundation('framed')();
   assert.equal(f.ctx.window.WosSkin.frame.foundation, 'borderless');
 });
 
@@ -489,20 +489,20 @@ test('Settings › Look: one flat Tweaks list, a switch per tweak labelled by au
 });
 
 test('flat Tweaks list keeps a device mix exactly: whatever is on stays on, rendered as one switch each (Miguel, 1 Nov 2026)', async () => {
-  const mix = { 'miguel/send-and-go': true, 'wizard/app-list-short-names': true, 'miguel/snooze-someday': false };
+  const mix = { 'miguel/send-and-go': true, 'wizard/two-sidebars': true, 'miguel/snooze-someday': false };
   const storage = new Map([['wos.skin', 'obsidian'], ['wos.skin-tweaks.v1', JSON.stringify({ version: 1, off: {}, preset: 'none', mix, machinesHomeMoved: true, miguelLayoutMoved: true })]]); let active = [];
   const window = { WosSkin: { current: 'obsidian', families: [], familyOf: () => 'mizel' }, WosSkinHost: { personalState: { ready: false }, get tweakState() { return active; }, loadTweaks: async ids => { active = ids; } }, addEventListener() {}, dispatchEvent() {} };
   vm.runInNewContext(read('web/core/experience.js'), { window, setTimeout, document: { baseURI: 'https://wizard.test/wizard-os-home/', addEventListener() {} }, Event, URL, AbortSignal, localStorage: { getItem: k => storage.get(k), setItem: (k, v) => storage.set(k, v) }, fetch: async url => ({ ok: true, json: async () => JSON.parse(read('web/' + url.pathname.split('/wizard-os-home/')[1])) }) });
   const E = window.WosExperience; await E.refresh(); const defs = builtinDefaults(JSON.parse(read('web/tweaks/catalog.json')));
-  assert.deepEqual(Array.from(active).filter(id => !defs.includes(id)).sort(), ['miguel/send-and-go', 'wizard/app-list-short-names'], 'the stored mix loads as it was');
+  assert.deepEqual(Array.from(active).filter(id => !defs.includes(id)).sort(), ['miguel/send-and-go', 'wizard/two-sidebars'], 'the stored mix loads as it was');
   const saved = JSON.parse(storage.get('wos.skin-tweaks.v1')).mix;
   for (const [id, on] of Object.entries(mix)) assert.equal(saved[id], on, id + ' kept');
   const on = Array.from(E.state.tweaks.filter(t => t.on && !t.builtin), t => t.id).sort();
-  assert.deepEqual(on, ['miguel/send-and-go', 'wizard/app-list-short-names'], 'the switches agree');
+  assert.deepEqual(on, ['miguel/send-and-go', 'wizard/two-sidebars'], 'the switches agree');
   assert.equal(E.chooseAuthor, undefined);
 });
 
-const REMOVED = ['wizard/alert-cards', 'wizard/feature-groups', 'wizard/failure-reason', 'wizard/hermes-promotion-updates', 'wizard/tag-icon-fallback', 'wizard/thread-title-bar', 'wizard/messenger-recent', 'wizard/inbox-tinted-icons', 'wizard/orb-screen-context', 'wizard/app-header', 'wizard/full-screen-restyle', 'wizard/desktop-phone-bar', 'wizard/app-chats', 'wizard/apps-menu-list', 'wizard/app-rail', 'wizard/phone-bar-lit', 'wizard/skins-look-only', 'wizard/menu-pointer', 'wizard/get-set-up', 'wizard/install-agent-builds', 'wizard/reply-buttons', 'wizard/backup-health', 'wizard/feature-counts-ask', 'wizard/app-picker-store-search', 'wizard/private-ai-nudge', 'wizard/phone-badge-look', 'wizard/boundary-agent-access', 'wizard/shorter-app-updates', 'wizard/attach-menu-icons', 'wizard/share-people-box', 'wizard/mac-app-updates', 'wizard/channel-model-emoji', 'wizard/channel-auto-emoji', 'wizard/chats-switcher', 'wizard/agent-approvals', 'wizard/phone-tester-builds', 'wizard/sent-rows', 'wizard/orb-radial', 'wizard/new-send-list', 'wizard/wizardos-name', 'wizard/two-orbs', 'wizard/app-borders', 'wizard/pin-buttons', 'miguel/no-desk-close', 'miguel/group-by-day', 'miguel/switch-row-actions', 'miguel/orb-shell', 'miguel/apps-home', 'wizard/bar-scrub', 'wizard/chat-channels', 'wizard/thread-tracker', 'wizard/app-updates-list', 'wizard/pin-fast-open', 'wizard/draft-marks', 'wizard/pin-reach-answer', 'wizard/agent-inbox', 'wizard/chats-inbox', 'wizard/settings-search', 'wizard/standard-first-setup', 'wizard/background-continue', 'wizard/local-app-routes', 'wizard/app-wake', 'wizard/app-windows', 'wizard/assist-attach', 'wizard/install-in-sidebar', 'wizard/desktop-chats', 'wizard/capability-registry', 'wizard/capture-inbox', 'wizard/needs-you-reason', 'wizard/follow-main', 'wizard/app-tap-home', 'wizard/plain-chat-titles', 'wizard/download-swipe', 'wizard/interface-manual', 'wizard/write-guard', 'wizard/sidebar-chats-view', 'wizard/action-cards', 'wizard/phone-sections', 'wizard/inbox-rows', 'wizard/chat-tags', 'wizard/chats-title-bar', 'wizard/phone-nav', 'wizard/catch-me-up', 'wizard/inbox-until-archived', 'wizard/sent-threads', 'wizard/plain-alert-rows', 'wizard/private-mode', 'wizard/private-routing', 'wizard/result-reader', 'wizard/pin-instant-open', 'wizard/first-chat-goals', 'wizard/inbox-pin-top', 'wizard/apps-panel', 'wizard/new-chat-chips', 'wizard/phone-push', 'wizard/phone-recovery-mode', 'wizard/phone-chat-replies', 'wizard/lock-screen-player', 'miguel/archive-top', 'wizard/catch-up-sent', 'wizard/assist-agent-note', 'wizard/header-model', 'wizard/search-pull', 'wizard/slim-chat-rows', 'wizard/reply-actions', 'wizard/app-mic-loan', 'wizard/lazy-desk-frames', 'wizard/slot-menus', 'wizard/attention-votes', 'wizard/desktop-link-back', 'wizard/link-apps', 'wizard/store-panel', 'wizard/tag-lists', 'wizard/ai-chats-pill-bar', 'wizard/link-token-repair', 'wizard/messenger-default', 'wizard/archive-hold', 'wizard/ai-chats-label', 'wizard/app-chats-list', 'wizard/scan-to-add-wizard', 'wizard/swipe-away', 'wizard/link-peek', 'wizard/working-in-sent', 'wizard/update-hold-open', 'wizard/image-zoom', 'wizard/phone-quiet-push', 'wizard/desktop-keys-refresh', 'wizard/phone-bar-big', 'wizard/try-features-search', 'wizard/app-chat-actions'];
+const REMOVED = ['wizard/app-list-short-names', 'wizard/alert-cards', 'wizard/feature-groups', 'wizard/failure-reason', 'wizard/hermes-promotion-updates', 'wizard/tag-icon-fallback', 'wizard/thread-title-bar', 'wizard/messenger-recent', 'wizard/inbox-tinted-icons', 'wizard/orb-screen-context', 'wizard/app-header', 'wizard/full-screen-restyle', 'wizard/desktop-phone-bar', 'wizard/app-chats', 'wizard/apps-menu-list', 'wizard/app-rail', 'wizard/phone-bar-lit', 'wizard/skins-look-only', 'wizard/menu-pointer', 'wizard/get-set-up', 'wizard/install-agent-builds', 'wizard/reply-buttons', 'wizard/backup-health', 'wizard/feature-counts-ask', 'wizard/app-picker-store-search', 'wizard/private-ai-nudge', 'wizard/phone-badge-look', 'wizard/boundary-agent-access', 'wizard/shorter-app-updates', 'wizard/attach-menu-icons', 'wizard/share-people-box', 'wizard/mac-app-updates', 'wizard/channel-model-emoji', 'wizard/channel-auto-emoji', 'wizard/chats-switcher', 'wizard/agent-approvals', 'wizard/phone-tester-builds', 'wizard/sent-rows', 'wizard/orb-radial', 'wizard/new-send-list', 'wizard/wizardos-name', 'wizard/two-orbs', 'wizard/app-borders', 'wizard/pin-buttons', 'miguel/no-desk-close', 'miguel/group-by-day', 'miguel/switch-row-actions', 'miguel/orb-shell', 'miguel/apps-home', 'wizard/bar-scrub', 'wizard/chat-channels', 'wizard/thread-tracker', 'wizard/app-updates-list', 'wizard/pin-fast-open', 'wizard/draft-marks', 'wizard/pin-reach-answer', 'wizard/agent-inbox', 'wizard/chats-inbox', 'wizard/settings-search', 'wizard/standard-first-setup', 'wizard/background-continue', 'wizard/local-app-routes', 'wizard/app-wake', 'wizard/app-windows', 'wizard/assist-attach', 'wizard/install-in-sidebar', 'wizard/desktop-chats', 'wizard/capability-registry', 'wizard/capture-inbox', 'wizard/needs-you-reason', 'wizard/follow-main', 'wizard/app-tap-home', 'wizard/plain-chat-titles', 'wizard/download-swipe', 'wizard/interface-manual', 'wizard/write-guard', 'wizard/sidebar-chats-view', 'wizard/action-cards', 'wizard/phone-sections', 'wizard/inbox-rows', 'wizard/chat-tags', 'wizard/chats-title-bar', 'wizard/phone-nav', 'wizard/catch-me-up', 'wizard/inbox-until-archived', 'wizard/sent-threads', 'wizard/plain-alert-rows', 'wizard/private-mode', 'wizard/private-routing', 'wizard/result-reader', 'wizard/pin-instant-open', 'wizard/first-chat-goals', 'wizard/inbox-pin-top', 'wizard/apps-panel', 'wizard/new-chat-chips', 'wizard/phone-push', 'wizard/phone-recovery-mode', 'wizard/phone-chat-replies', 'wizard/lock-screen-player', 'miguel/archive-top', 'wizard/catch-up-sent', 'wizard/assist-agent-note', 'wizard/header-model', 'wizard/search-pull', 'wizard/slim-chat-rows', 'wizard/reply-actions', 'wizard/app-mic-loan', 'wizard/lazy-desk-frames', 'wizard/slot-menus', 'wizard/attention-votes', 'wizard/desktop-link-back', 'wizard/link-apps', 'wizard/store-panel', 'wizard/tag-lists', 'wizard/ai-chats-pill-bar', 'wizard/link-token-repair', 'wizard/messenger-default', 'wizard/archive-hold', 'wizard/ai-chats-label', 'wizard/app-chats-list', 'wizard/scan-to-add-wizard', 'wizard/swipe-away', 'wizard/link-peek', 'wizard/working-in-sent', 'wizard/update-hold-open', 'wizard/image-zoom', 'wizard/phone-quiet-push', 'wizard/desktop-keys-refresh', 'wizard/phone-bar-big', 'wizard/try-features-search', 'wizard/app-chat-actions'];
 
 test('retired Orb radial and the switches removed in wizard-ux issue 1239: saved mixes and recipes never request a removed package', async () => {
   const mixes = [
@@ -519,9 +519,9 @@ test('retired Orb radial and the switches removed in wizard-ux issue 1239: saved
     for (const id of REMOVED) assert.ok(!f.all().includes(id),'orphan recipe choice is ignored, other tweaks still load: '+id);
     f.window.WosMySkin.active=null; await f.E.refresh();
     for (const on of [true, false]) {
-      storage.set('wos.skin-tweaks.v1', JSON.stringify({version:1, off:{}, preset:'none', mix:{...Object.fromEntries(REMOVED.map(id=>[id,on])),'wizard/app-list-short-names':true}}));
+      storage.set('wos.skin-tweaks.v1', JSON.stringify({version:1, off:{}, preset:'none', mix:{...Object.fromEntries(REMOVED.map(id=>[id,on])),'wizard/two-sidebars':true}}));
       f=wizardExperience(storage); await f.E.refresh();
-      for (const id of REMOVED) assert.ok(!f.all().includes(id), id); assert.ok(f.all().includes('wizard/app-list-short-names'));
+      for (const id of REMOVED) assert.ok(!f.all().includes(id), id); assert.ok(f.all().includes('wizard/two-sidebars'));
       assert.equal(f.E.state.error, '');
     }
   }
