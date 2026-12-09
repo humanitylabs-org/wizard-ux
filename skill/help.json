@@ -547,10 +547,6 @@
       "help": "Shares tried switches, thumbs, an id.",
       "where": "Settings › Try new features › Share feature counts"
     },
-    "wizard/update-hold-open": {
-      "help": "Update banner opens it.",
-      "where": "Settings › Try new features › Open the holding app"
-    },
     "wizard/attention-triage": {
       "help": "Hourly ping, urgent only between.",
       "where": "Settings › Try new features › Inbox: the 3 things that matter now"
@@ -797,6 +793,7 @@
     "Automatic chat tags": "on for all: chats tagged by topic; a channel's What goes here… edits it.",
     "Slim chat rows": "on for all.",
     "Catch me up clears Sent": "on for all, any age.",
+    "Open the holding app": "on for everyone: the update banner opens an app holding unsaved work.",
     "Archive on top": "removed: Archive is always the last Chats section.",
     "Side button opens the Agent chat": "removed: the side button starts a new Wizard chat.",
     "Phone media player": "on for all: Music and Podcasts play through the phone's lock-screen player.",
