@@ -23,7 +23,7 @@
   function paint(status) {
     if (!overlay) return;
     const button = overlay.querySelector('button');
-    const text = { ready:'Add to home screen', pending:'Adding…', pinned:'Already on home screen', confirmed:'Added to home screen', unsupported:"Can't add on this device", error:"Couldn't add. Try again", update:'Update the Wizard app to add Chats' };
+    const text = { ready:'Add to home screen', pending:'Adding…', pinned:'Already on home screen', confirmed:'Added to home screen', unsupported:"Can't add on this device", error:"Couldn't add. Try again" };
     button.textContent = text[status] || text.error; button.disabled = !['ready','error'].includes(status);
   }
   async function iconPNG(a, header) {
@@ -113,8 +113,7 @@
     if (active !== a) return;
     const response = await request('status', a);
     if (active !== a) return;
-    // An Android app from before wizard-os#1103 can't pin Chats (its pin check knows only app pages): say so, never fail.
-    paint(isChats(a) && response.status === 'ready' && response.chats !== true ? 'update' : response.status);
+    paint(response.status);
     button.onclick = e => {
       if (!e.isTrusted || !navigator.userActivation?.isActive || pending || !png) return;
       pending = true; paint('pending');
@@ -125,16 +124,10 @@
       });
     };
   }
-  /* Chats on its own home-screen icon (humanitylabs-org/wizard-os#1103, switch wizard/chats-home-icon, off by default):
-   * Chats (id wizard, kind chats: the shell's own view, no page of its own) is pinnable inside the Android app only;
-   * its icon opens core/single-app-session.js as Chats full screen. A plain browser has nothing to save, so no offer. */
-  const CHATS_SWITCH = 'wizard/chats-home-icon';
-  const chatsSwitch = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(CHATS_SWITCH); } catch (_) { return false; } };
-  const isChats = a => !!a && a.id === 'wizard' && a.kind === 'chats';
-  // The Chats tile carries the main agent's name when there are several agents; its icon is always just "Chats".
-  const pinName = a => isChats(a) ? 'Chats' : window.WizHomeScreenPolicy.displayName(a);
-  const pinnable = a => !!a && (isChats(a) ? chatsSwitch() && !!port() && !window.WizHomeScreenPolicy.mode
-    : a.kind === 'wizard' && !!a.url && window.WizHomeScreenPolicy.validId(a.id) && !window.WizHomeScreenPolicy.isShell(a.url) && window.WizHomeScreenPolicy.within(a.url,a.url));
+  /* Chats is the shell's own view (kind chats), never pinnable: home-screen icons are for apps with their own page
+   * (humanitylabs-org/wizard-os#1103 was dropped, James said no, 9 Dec 2026; wizard-os#1491). */
+  const pinName = a => window.WizHomeScreenPolicy.displayName(a);
+  const pinnable = a => !!a && a.kind === 'wizard' && !!a.url && window.WizHomeScreenPolicy.validId(a.id) && !window.WizHomeScreenPolicy.isShell(a.url) && window.WizHomeScreenPolicy.within(a.url,a.url);
   let refreshing = false, rerun = false, resumePending = false, lastSig = '';
   // Registry echoes must not redraw shortcuts. Resume is different: Android may have
   // changed its pinned set, and an old/silent APK must be allowed to retry.
