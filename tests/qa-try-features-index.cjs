@@ -1,28 +1,27 @@
 'use strict';
-// Try new features sections you can see and jump to (wizard-ux issue 2288, switch wizard/try-features-index, folded into wizard/feature-groups 2 Dec 2026, off by
-// default). Real phone (390 px) and desktop (1280 px) shells on a synthetic origin, For testers channel, every box write
-// refused. With wizard/feature-groups on and the switch on: each group heading is stronger than the row text, says its
+// Try new features sections you can see and jump to (wizard-ux issue 2288, on for everyone since 9 Dec 2026).
+// Real phone (390 px) and desktop (1280 px) shells on a synthetic origin, For testers channel, every box write
+// refused. Each group heading is stronger than the row text, says its
 // count (and "N off" when some are off), and stays pinned at the top while you scroll its section; one row of chips at
 // the top, one per section in the same order, pinned too; a chip tap brings its section's heading to the top. Phone: the
-// chip row is one line that scrolls sideways; desktop: it fits the 680 px column. QA_SWITCH=off: page as today (small
-// headings, no chips). QA_GROUPS=off: no sections, nothing new. QA_OUT saves screenshots. QA_WEB=<checkout>/web runs
-// another build (the baseline). QA_PHONE_W sets the phone width (390 by default).
+// chip row is one line that scrolls sideways; desktop: it fits the 680 px column. QA_OUT saves screenshots.
+// QA_WEB=<checkout>/web runs another build (the baseline). QA_PHONE_W sets the phone width (390 by default).
 const {chromium}=require('../tools/qa-playwright.cjs');
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const root=path.resolve(process.env.QA_WEB||path.join(__dirname,'../web')),origin='https://try-features-index.test',prefix='/wizard-os-home/';
 const out=process.env.QA_OUT||'';if(out)fs.mkdirSync(out,{recursive:true});
-const ON=process.env.QA_SWITCH!=='off',GROUPS=ON,ID='wizard/feature-groups',GID='wizard/feature-groups',LOOK='wizard/skins-look-only';
+const LOOK='wizard/skins-look-only';
 const only=(process.env.QA_CASES||'phone,desktop').split(',');
 const type=f=>f.endsWith('.js')||f.endsWith('.mjs')?'text/javascript':f.endsWith('.css')?'text/css':f.endsWith('.html')?'text/html':f.endsWith('.json')?'application/json':f.endsWith('.png')?'image/png':f.endsWith('.svg')?'image/svg+xml':'application/octet-stream';
-const tag=`${ON?'on':'off'}${GROUPS?'':'-nogroups'}`;
+const tag='on';
 (async()=>{
  const browser=await chromium.launch({headless:true});const report=[];
  try{
   for(const v of [{shell:'phone',w:Number(process.env.QA_PHONE_W)||390,h:844},{shell:'desktop',w:1280,h:800}].filter(v=>only.includes(v.shell))){
-   const phone=v.shell==='phone',label=`${v.shell} (switch ${ON?'on':'off'}, groups ${GROUPS?'on':'off'})`;
+   const phone=v.shell==='phone',label=v.shell;
    const ctx=await browser.newContext({viewport:{width:v.w,height:v.h},isMobile:phone,hasTouch:phone,deviceScaleFactor:phone?2:1,serviceWorkers:'block'});
    await ctx.routeWebSocket('**/*',ws=>ws.close());
-   const mix={[LOOK]:true,...(GROUPS?{[GID]:true}:{}),...(ON?{[ID]:true}:{})};
+   const mix={[LOOK]:true};
    await ctx.addInitScript(({shell,mix})=>{if(window!==window.top)return;if(sessionStorage.getItem('qa.boot'))return;sessionStorage.setItem('qa.boot','1');const ls={'wos.shell':shell,'wos.channel.v1':'latest','wos.coached':'true','wos.tour.v1':'true','wos.welcome.v1':'done','wos.desktop-view.v1':'classic','wos.skin':'nebula','wos.skin-tweaks.v1':JSON.stringify({version:1,preset:'none',off:{},mix})};for(const[k,val]of Object.entries(ls))localStorage.setItem(k,val);},{shell:v.shell,mix});
    const appSw=[{kind:'app',id:'wizard-calendar:drag-events',name:'Drag events',app_name:'Calendar',on:false},{kind:'app',id:'wizard-calendar:week-numbers',name:'Week numbers',app_name:'Calendar',on:true}];
    const errors=[],writes=[];
@@ -46,7 +45,6 @@ const tag=`${ON?'on':'off'}${GROUPS?'':'-nogroups'}`;
    await pg.waitForFunction(()=>window.WosSettings&&(window.__wos||window.__wux)&&window.WosExperience);
    await pg.addStyleTag({content:'#wosWelcome{display:none!important}'});
    await pg.evaluate(()=>{if(window.WosWelcome?.active)window.WosWelcome.close?.();});
-   await pg.waitForFunction(([id,on])=>(document.documentElement.dataset.tweaks||'').split(' ').includes(id)===on,[ID,ON],{timeout:15000});
    await pg.waitForFunction(()=>(window.WosExperience.state.tweaks||[]).length>0,null,{timeout:15000});
    await pg.waitForFunction(()=>{const o=window.__wos?.openSettings||window.__wux?.openSettings;o();return !!document.querySelector('.st-inner .st-index nav');},null,{timeout:15000});
    await pg.locator('.st-index [data-st-page="try-features"]:visible').first().click();
@@ -67,13 +65,7 @@ const tag=`${ON?'on':'off'}${GROUPS?'':'-nogroups'}`;
    const r={case:label};let seen=await read();
    assert.ok(seen&&seen.sc,`${label}: Try new features shows in a scrolling page`);
    if(out){await pg.evaluate(()=>{const b=[...document.querySelectorAll('[data-try-features]')].find(n=>n.getClientRects().length);b?.scrollIntoView({block:'start'});});await pg.waitForTimeout(300);await pg.screenshot({path:path.join(out,`index-${v.shell}-${tag}.png`)});}
-   if(!GROUPS){
-    assert.equal(seen.groups.length,0,`${label}: no sections with groups off`);assert.equal(seen.nav,null,`${label}: no chips with groups off`);
-   }else if(!ON){
-    assert.ok(seen.groups.length>=4,`${label}: groups show`);assert.equal(seen.nav,null,`${label}: no chips with the switch off`);
-    for(const g of seen.groups){assert.equal(g.heading,g.title,`${label}: plain heading`);assert.equal(g.hPos,'static',`${label}: heading not pinned`);assert.ok(g.hSize<seen.rowSize,`${label}: today's heading is smaller than the row text`);}
-    r.headingPx=seen.groups[0].hSize;r.rowPx=seen.rowSize;
-   }else{
+   {
     // 1. Headings: stronger than the row text, with the count and how many are off.
     r.headings=seen.groups.map(g=>g.heading);r.headingPx=seen.groups[0].hSize;r.rowPx=seen.rowSize;
     for(const g of seen.groups){
@@ -125,5 +117,5 @@ const tag=`${ON?'on':'off'}${GROUPS?'':'-nogroups'}`;
   }
  }finally{await browser.close();}
  console.log(JSON.stringify(report,null,1));
- console.log(`qa-try-features-index: ${report.length} cases passed (switch ${ON?'on':'off'}, groups ${GROUPS?'on':'off'})`);
+ console.log(`qa-try-features-index: ${report.length} cases passed`);
 })().catch(e=>{console.error(e);process.exit(1);});

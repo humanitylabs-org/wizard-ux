@@ -186,7 +186,7 @@ test('Settings shows a "Try new features" page on For testers and hides it on Fo
       if (channel === 'latest') {
         assert.doesNotMatch(html, /data-try-features/, 'feature switches are not on Look (wizard-ux#1190)');
         v.focus('try-features'); assert.equal(v.page, 'try-features');
-        assert.match(root.innerHTML, /data-try-features><h4>Try new features<\/h4><p class="st-hint">Unfinished features you can switch on to try\. The team can see which ones you use only if you allow it\.<\/p>[^]*data-tweak-toggle="miguel\/snooze-someday"[^]*class="tw-by">by miguel</);
+        assert.match(root.innerHTML, /data-try-features><h4>Try new features<\/h4><p class="st-hint">Unfinished features you can switch on to try\. The team can see which ones you use only if you allow it in Settings › Privacy\.<\/p>[^]*data-tweak-toggle="miguel\/snooze-someday"[^]*class="tw-by">by miguel</);
       } else {
         assert.doesNotMatch(html, /Try new features|data-try-features|data-tweak-toggle="miguel\/snooze-someday"/, 'For everyone: hidden');
       }
