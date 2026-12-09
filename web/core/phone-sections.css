@@ -290,8 +290,8 @@ html:root:not([data-shell="desktop"]) .ch-list > .ch-aic-notabs:not(:has(> :not(
  *    name under its icon, so a swapped-in app is still named.
  * 2. The tile you are on is shown by two things only: its icon lit (full colour and a soft glow in its own colour, the
  *    accent for Home and Apps) and its name in the skin's strongest text colour, bold. The others are greyed (no colour)
- *    and dimmed. No underline, no pill (wizard/phone-chat-bar) and no capsule (wizard/phone-bar-capsule), also when those
- *    switches are on: Robert, "a line just makes it a fourth element". Badges stay at full strength.
+ *    and dimmed. No underline, no pill and no capsule (wizard/phone-bar-capsule), also when that
+ *    switch is on: Robert, "a line just makes it a fourth element". Badges stay at full strength.
  * 3. No ring around the orb: .orb-ring and its two spinning arcs are not drawn, and neither are the moons in the bar
  *    (James's own skins already hide them there). The orb never sits over the list: while it rests in the bar, the bar
  *    clips what of the orb's glow rises above its top edge (sideways nothing is cut); while it is held, dragged or

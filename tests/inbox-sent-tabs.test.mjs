@@ -19,12 +19,12 @@ function part({ rows = [], alerts = [], shell = 'phone', pd = '' } = {}) {
     LIVE: { searchRows: () => rows, sessionsFor: () => rows.filter(r => !r.old), agentInbox: { privateDefault: () => pd, alerts: a => alerts.filter(r => r.agent === a) } } };
   ctx.window.document = document;
   vm.createContext(ctx);
-  vm.runInContext(`${between(sent, 'window.WizCore.pillBar = window.WizCore.pillBar || (() => {', '/* One top row')}
+  vm.runInContext(`${between(sent, 'window.WizCore.pillBar = window.WizCore.pillBar || (() => {', 'window.WizCore.chatsParts.sent')}
     var WizCore = window.WizCore;
     function topTabs() {}
     ${between(sent, '  const PILLS = [', '\n')}
     topTabs.pillOn = () => true; topTabs.two = () => false;
-    ${between(sent, '  topTabs.pills = function', '  // After each paint of a list')}
+    ${between(sent, '  topTabs.pills = function', '  const SENT_BUSY')}
     ${between(sent, '  const ST_ARCH', '\n')}
     ${fnBlock(sent, '  function stBody(st) {')}
     this.topTabs = topTabs; this.stBody = stBody;`, ctx);

@@ -476,7 +476,6 @@ window.WizCore.chatsParts.bind = function ({ activityClick, actSetOrder, AGS, al
       ['filter-sheet', () => Object.values(CH).find(c => c.sheet), closeFilterSheet],
       ['thread-actions', () => chatVars.rowSheet, closeRowSheet],
       ['chat-sheet', () => PW?.sheetOpen(), () => PW.closeSheet()],
-      ['row-more', () => window.WizCore.rowFit?.isOpen(), () => window.WizCore.rowFit.close()], // the top row's ⋯ (wizard-ux issue 2163)
       ['archive-ask', () => window.WizCore.archiveAsk?.sheet?.(), () => window.WizCore.archiveAsk.close()], // "Archive anyway?" (issue 2179)
     ];
     return owners.map(([name, active, back]) => stack.watch(active, () => { back(); after?.(); }, name));

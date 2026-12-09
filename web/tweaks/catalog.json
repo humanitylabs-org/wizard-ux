@@ -30,7 +30,6 @@
     "wizard/message-menu",
     "wizard/ai-chats",
     "wizard/desktop-dials",
-    "wizard/phone-chat-bar",
     "wizard/attention-triage",
     "wizard/phone-bottom-tabs"
   ],

@@ -72,14 +72,6 @@ test('an app pinned into the third slot, or open in Apps, keeps its own icon and
   assert.doesNotMatch(m.right, /waiting/, 'a pinned app carries no Messages count');
 });
 
-test('with AI and Humans (wizard/phone-chat-bar): its names win, the icons are still the filled ones', () => {
-  const PB = core();
-  const m = PB.html(PB.tiles({ CHATS_APP, slotApp: app('messenger', 'Messenger'), named: true }), {});
-  assert.match(m.left, /sec-short">AI<.*sec-long">AI Chats</);
-  assert.match(m.right, /sec-short">Humans<.*sec-long">Human Chats</);
-  assert.deepEqual(shapes(m), ['home', 'chats', 'slot', 'apps']);
-});
-
 test('no page at all, as in a worker: still filled', () => {
   const ctx = { window: { WizCore: {} }, JSON, Object, String }; ctx.window.window = ctx.window; vm.createContext(ctx); vm.runInContext(barSrc, ctx);
   const W = ctx.window.WizCore.phoneBar;
