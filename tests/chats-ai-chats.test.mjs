@@ -38,7 +38,7 @@ const shape = html => [...html.matchAll(/<button type="button"[^>]*?(data-chtab=
 test('the switch: only the exact id; listed in the catalog, off by default, in no bundle, linked to its issue', () => {
   assert.equal(part().p.topTabs.ai(), false);
   assert.equal(part({ tweaks: ID + 'x wizard/top-tabs' }).p.topTabs.ai(), false, 'only the exact id');
-  assert.equal(part({ tweaks: 'wizard/matched-chats ' + ID }).p.topTabs.ai(), true);
+  assert.equal(part({ tweaks: 'wizard/tg-sizing ' + ID }).p.topTabs.ai(), true);
   assert.equal(part({ tweaks: ID }).p.topTabs.aiTitle, 'AI Chats');
   const cat = JSON.parse(readFileSync(new URL('../web/tweaks/catalog.json', import.meta.url), 'utf8'));
   assert.ok(cat.tweaks.includes(ID) && !cat.defaults.includes(ID), 'offered, off by default');

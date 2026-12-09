@@ -48,7 +48,7 @@ const SEEN = () => ({ state: { initializedAt: 1, threads: Object.fromEntries(Obj
 const SENT = () => ({ rows: [{ id: 'sent_' + 'c'.repeat(24), at: now - 5 * D, source: 'orb', text: 'Urgent: the kitchen tap is leaking', route: 'agent', decided_by: 'model', state: 'done', thread_id: 'qa-urgent', urgent: true, tags: [] },
   { id: 'sent_' + 'd'.repeat(24), at: now - 2 * M, source: 'orb', text: 'Compare flights to Porto on Friday', route: 'agent', decided_by: 'model', state: 'running', thread_id: 'qa-run', tags: [] }], next: null, check: null });
 const SWITCH = process.env.QA_SWITCH !== 'off', TGH = process.env.QA_TGH !== 'off';
-const BASE = TGH ? 'wizard/matched-chats' : 'wizard/top-tabs', MIN_GAIN = Number(process.env.QA_MIN_GAIN || 40), TWEAK = 'wizard/search-icon';
+const BASE = TGH ? 'wizard/tg-sizing' : 'wizard/top-tabs', MIN_GAIN = Number(process.env.QA_MIN_GAIN || 40), TWEAK = 'wizard/search-icon';
 const report = { origin, web, switch: SWITCH, tgh: TGH, base: BASE, cases: [] };
 (async () => {
   const browser = await chromium.launch();

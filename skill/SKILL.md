@@ -188,7 +188,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Centred top dock**: Desktop: dock top centre.
 - **Chat tabs at the bottom**: Phone.
 - **Chats + Messenger view**: Desktop: Chats left, Messenger right. Where: Settings › Appearance › Shell view › Chats + Messenger.
-- **Chats and Messenger as a matched pair**: Both chat apps share one look.
 - **Chats left, Apps right**: Wide.
 - **Chats on its own home-screen icon**: Chats gets its own phone icon.
 - **Chats right of the orb**: Phone.
@@ -230,6 +229,7 @@ Switches that are ordinary settings or views, not tester switches:
 - **Different shell view - AI apps**: Chats left, chat centre, apps right. Where: desktop: Settings › Appearance › Shell view › AI apps (Desks is the other choice). (desktop only).
 
 No longer switches (owners and old chats may still name them):
+- **Matched Chats**: on for all.
 - **Zoom buttons**: on for all.
 - **Subject avatars in Chats**: on for all.
 - **No agent name, one agent**: on for all.

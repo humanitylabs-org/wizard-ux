@@ -1309,3 +1309,17 @@ html:root .ch-quick:has(+ .ch-compose.has-text) { display: none; }
 .ch-pvrow .pv-err { display: block; font-style: normal; color: var(--ink-3); }
 .ch-pvrow button { border: 1px solid var(--line-2); background: transparent; color: var(--ink); border-radius: 99px; padding: 5px 12px; font: inherit; cursor: pointer; }
 .ch-pvrow .pv-save { background: var(--accent, var(--ink)); color: var(--bg); border-color: transparent; }
+
+/* Chats and Messenger as a matched pair (wizard-ux issue 2088, on for everyone since 9 Dec 2026; was the thread half of
+ * wizard/tg-sizing, issue 2084): Telegram-like bubbles for both sides, the size Messenger's thread uses too (15.5 px text,
+ * 15 px corners, a 4 px tail corner). */
+html:root:root .ch-msgs { gap: 6px; padding-left: 10px; padding-right: 10px; }
+html:root:root .ch-msgs .msg .bub { padding: 7px 11px 8px; border-radius: 15px; font-size: 0.96875rem; line-height: 1.38; }
+html:root:root .ch-msgs .msg.u .bub { max-width: min(86%, 560px); border-bottom-right-radius: 4px; }
+html:root:root .ch-msgs .msg.a .bub { max-width: min(92%, 640px); border-bottom-left-radius: 4px; background: var(--wz-surface-raised, color-mix(in srgb, var(--wz-text, var(--ink)) 8%, transparent)); color: var(--wz-text, var(--ink)); }
+html:root:root .ch-msgs .bub h1 { font-size: 1.1875rem; }
+html:root:root .ch-msgs .bub h2 { font-size: 1.09375rem; }
+html:root:root .ch-msgs .bub h3 { font-size: 1rem; }
+html:root:root .ch-msgs .bub :is(h4, h5, h6) { font-size: 0.96875rem; }
+html:root:root .ch-msgs .bub code { font-size: 0.84375rem; }
+html:root:root .ch-msgs .mmeta { font-size: 0.75rem; }

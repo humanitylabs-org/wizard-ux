@@ -704,20 +704,20 @@ for (const synced of [false, true]) {
 // wizard-ux issue 2117: an off the owner made (look.json `on: false` with a revision) reaches experience.js as his own
 // off, so a bundle switch (Matched Chats) never wears that member. Once worn, a later sync re-applies nothing.
 test('issue 2117: the owner\'s shared offs go along to the experience, once', async () => {
-  const box = pagesBox({ version: 1, tweaks: { 'wizard/matched-chats': { on: true, at: 5 }, 'wizard/header-model': { on: false, at: 9 }, 'wizard/top-tabs': { on: false, at: 0 } } });
+  const box = pagesBox({ version: 1, tweaks: { 'wizard/twin-chats': { on: true, at: 5 }, 'wizard/header-model': { on: false, at: 9 }, 'wizard/top-tabs': { on: false, at: 0 } } });
   let mix = {}, chosenOff = [], adopted = [];
   const exp = {
     get mix() { return clone(mix); }, get chosenOff() { return [...chosenOff]; },
     adopt(m) { adopted.push(clone(m)); mix = {}; for (const [id, on] of Object.entries(m)) { if (on) mix[id] = true; chosenOff = on ? chosenOff.filter(x => x !== id) : [...new Set([...chosenOff, id])].sort(); } },
-    get state() { return { busy: false, tweaks: ['wizard/matched-chats', 'wizard/header-model', 'wizard/top-tabs'].map(id => ({ id })) }; },
-    tweakIds: async () => ['wizard/matched-chats', 'wizard/header-model', 'wizard/top-tabs'],
+    get state() { return { busy: false, tweaks: ['wizard/twin-chats', 'wizard/header-model', 'wizard/top-tabs'].map(id => ({ id })) }; },
+    tweakIds: async () => ['wizard/twin-chats', 'wizard/header-model', 'wizard/top-tabs'],
   };
   const store = new Map();
   const sync = L.create({ req: box.req, store: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) }, exp, skin: { chosen: null, current: 'nebula', desktopBackdrop: { id: 'living' }, has: () => true, set() {} },
     now: () => Date.now(), later: () => ({}), cancel: () => {} });
   await sync.sync();
   assert.equal(adopted.length, 1);
-  assert.equal(adopted[0]['wizard/matched-chats'], true);
+  assert.equal(adopted[0]['wizard/twin-chats'], true);
   assert.equal(adopted[0]['wizard/header-model'], false, 'his own off goes along');
   assert.ok(!Object.hasOwn(adopted[0], 'wizard/top-tabs'), 'a seed is never an off he chose');
   await sync.sync();

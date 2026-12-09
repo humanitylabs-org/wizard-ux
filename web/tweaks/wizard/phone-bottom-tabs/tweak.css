@@ -37,13 +37,13 @@ html[data-tweaks~="wizard/phone-bottom-tabs"]:not([data-shell="desktop"]) .ch-li
 html[data-tweaks~="wizard/phone-bottom-tabs"]:not([data-shell="desktop"]) .ch-list.ch-menu-bottom > .ch-aic > .ch-aic-cu > span:not(#_):not(#_) { display: none; }
 /* Hidden controls (and those the phone bar switch's fit moved into ⋯) stay hidden. */
 html[data-tweaks~="wizard/phone-bottom-tabs"]:not([data-shell="desktop"]) .ch-list.ch-menu-bottom > .ch-aic > :is([hidden], [data-fit-out]):not(#_):not(#_):not(#_), html[data-tweaks~="wizard/phone-bottom-tabs"]:not([data-shell="desktop"]) .ch-list.ch-menu-bottom > .ch-aic .ch-ttab[data-fit-out]:not(#_):not(#_):not(#_) { display: none; }
-/* Narrow phones: Messenger shrinks its words under 380 px only in its plain look (none of the phone bar, twin or matched
+/* Narrow phones: Messenger shrinks its words under 380 px only in its plain look (none of the phone bar or twin
  * switches), so this row does the same there; the icons narrow, nothing wraps. With the phone bar switch its fit
  * (topTabs.fit) shrinks words to icons, then moves controls into ⋯; elsewhere the tabs give way (they scroll) before
  * the icons move. */
 @container (max-width: 379px) {
-  html[data-tweaks~="wizard/phone-bottom-tabs"]:not([data-tweaks~="wizard/phone-chat-bar"]):not([data-tweaks~="wizard/twin-chats"]):not([data-tweaks~="wizard/matched-chats"]):not([data-shell="desktop"]) .ch-list.ch-menu-bottom > .ch-aic .ch-ttab:not(#_):not(#_) { font-size: 12px; }
-  html[data-tweaks~="wizard/phone-bottom-tabs"]:not([data-tweaks~="wizard/phone-chat-bar"]):not([data-tweaks~="wizard/twin-chats"]):not([data-tweaks~="wizard/matched-chats"]):not([data-shell="desktop"]) .ch-list.ch-menu-bottom > .ch-aic > :is(.ch-aic-b, .ch-aic-cu):not(#_):not(#_) { width: 32px; }
+  html[data-tweaks~="wizard/phone-bottom-tabs"]:not([data-tweaks~="wizard/phone-chat-bar"]):not([data-tweaks~="wizard/twin-chats"]):not([data-shell="desktop"]) .ch-list.ch-menu-bottom > .ch-aic .ch-ttab:not(#_):not(#_) { font-size: 12px; }
+  html[data-tweaks~="wizard/phone-bottom-tabs"]:not([data-tweaks~="wizard/phone-chat-bar"]):not([data-tweaks~="wizard/twin-chats"]):not([data-shell="desktop"]) .ch-list.ch-menu-bottom > .ch-aic > :is(.ch-aic-b, .ch-aic-cu):not(#_):not(#_) { width: 32px; }
 }
 @container (max-width: 300px) {
   html[data-tweaks~="wizard/phone-bottom-tabs"]:not([data-shell="desktop"]) .ch-list.ch-menu-bottom > .ch-aic .ch-ttab:not(#_):not(#_) { padding: 0 4px; font-size: 12px; }
@@ -64,10 +64,3 @@ html[data-tweaks~="wizard/phone-bottom-tabs"]:not([data-shell="desktop"]) .ch-li
 html[data-tweaks~="wizard/phone-bottom-tabs"]:not([data-shell="desktop"]) .ch-list.ch-menu-bottom .ch-ib-wrap .ch-ib-av:not(#_):not(#_) { width: 48px; height: 48px; font-size: 1.5rem; }
 html[data-tweaks~="wizard/phone-bottom-tabs"]:not([data-shell="desktop"]) .ch-list.ch-menu-bottom .ch-ib-wrap .ch-ib-av > :is(svg, .ag-sig):not(#_):not(#_) { width: 30px; height: 30px; }
 html[data-tweaks~="wizard/phone-bottom-tabs"]:not([data-shell="desktop"]) .ch-list.ch-menu-bottom .ch-ib-wrap:not(#_):not(#_) + .ch-ib-wrap::before { left: 0; right: 0; }
-/* With Chats and Messenger as a matched pair (wizard/matched-chats) Messenger's rows are 70 px with a 54 px circle, and
- * its row starts 12 px in with 13.5 px words (unless its phone bar or twin look draws the row). */
-html[data-tweaks~="wizard/phone-bottom-tabs"][data-tweaks~="wizard/matched-chats"]:not([data-tweaks~="wizard/phone-chat-bar"]):not([data-tweaks~="wizard/twin-chats"]):not([data-shell="desktop"]) .ch-list.ch-menu-bottom > .ch-top.ch-aic:not(#_):not(#_):not(#_) { padding-left: 12px; }
-html[data-tweaks~="wizard/phone-bottom-tabs"][data-tweaks~="wizard/matched-chats"]:not([data-tweaks~="wizard/phone-chat-bar"]):not([data-tweaks~="wizard/twin-chats"]):not([data-shell="desktop"]) .ch-list.ch-menu-bottom > .ch-aic .ch-ttab:not(#_):not(#_):not(#_) { font-size: 13.5px; }
-html[data-tweaks~="wizard/phone-bottom-tabs"][data-tweaks~="wizard/matched-chats"]:not([data-shell="desktop"]) .ch-list.ch-menu-bottom .ch-ib-wrap > .ch-row.ch-ib-row:not(#_):not(#_) { min-height: 70px; gap: 10px; padding: 8px 18px; }
-html[data-tweaks~="wizard/phone-bottom-tabs"][data-tweaks~="wizard/matched-chats"]:not([data-shell="desktop"]) .ch-list.ch-menu-bottom .ch-ib-wrap .ch-ib-av:not(#_):not(#_) { width: 54px; height: 54px; font-size: 1.6875rem; }
-html[data-tweaks~="wizard/phone-bottom-tabs"][data-tweaks~="wizard/matched-chats"]:not([data-shell="desktop"]) .ch-list.ch-menu-bottom .ch-ib-wrap .ch-ib-av > :is(svg, .ag-sig):not(#_):not(#_) { width: 34px; height: 34px; }

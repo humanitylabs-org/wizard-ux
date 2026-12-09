@@ -85,7 +85,7 @@ async function run(browser, shell) {
     ...(phone ? { userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' } : {}) });
   try {
     await context.routeWebSocket('**/*', w => w.close());
-    const mix = { 'wizard/desktop-chats': true, ...(BASE === 'plain' ? {} : { 'wizard/matched-chats': true, 'wizard/ai-chats': true }), ...(SWITCH ? { [ID]: true } : {}) };
+    const mix = { 'wizard/desktop-chats': true, ...(BASE === 'plain' ? {} : { 'wizard/tg-sizing': true, 'wizard/ai-chats': true }), ...(SWITCH ? { [ID]: true } : {}) };
     await context.addInitScript(({ phone, aiapps, mix, apps }) => {
       if (window !== top) return;
       if (sessionStorage.getItem('qaBoot')) return; sessionStorage.setItem('qaBoot', '1');

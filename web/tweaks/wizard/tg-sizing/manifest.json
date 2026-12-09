@@ -12,5 +12,5 @@
     "humanitylabs-org/wizard-ux#2084"
   ],
   "filed_by": "Miguel",
-  "description": "Chats takes TG style's sizes: larger avatars in the chats list, and Telegram-like bubbles in the open chat (the agent's replies get their own bubble). Reply buttons, the reply card and every other chat control stay."
+  "description": "Chats takes TG style's sizes: larger avatars and TG style rows in the chats list (the open chat's Telegram-like bubbles are on for everyone). Reply buttons, the reply card and every other chat control stay."
 }
