@@ -153,6 +153,12 @@ test('a reply without a build link is unchanged', () => {
   assert.equal(reply('Plain words, no link.', 'wizard/desktop-chats').html, reply('Plain words, no link.', '').html);
 });
 
+test('blank lines inside an ordinary reply (no build link) are preserved, even with triple newlines', () => {
+  const { html } = reply('alpha\n\n\nbeta', '');
+  assert.ok(html.includes('alpha') && html.includes('beta'));
+  assert.ok(!html.includes('view=install'));
+});
+
 // ── apps.js: a preview is out of Apps, search and pickers ────────────────────────────────────────────────────────────
 function apps({ previews }) {
   const store = new Map([['wz.app-previews.v1', JSON.stringify(previews)]]);
