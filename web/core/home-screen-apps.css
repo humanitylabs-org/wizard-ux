@@ -197,6 +197,8 @@ html:root[data-app-session] #singleApp > .wapp-nav .wapp-chats > svg:not(#_) { w
 html:root[data-app-session] #singleApp > .wapp-nav .wapp-chats::after { content:"AI Chats"; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 html:root[data-app-session] #singleApp > .wapp-nav .wapp-chats > .wapp-chats-badge:not(#_) { position:absolute; top:4px; right:calc(50% - 22px); left:auto; }
 html:root[data-app-session] #singleApp:has(> .hosted-thread.app-chats-list) > .wapp-nav .wapp-chats { color:var(--wz-accent, var(--wz-text, var(--ink))); }
+/* The app's chats list ends above the bar, so AI Chats (lit) stays there to close it again and the places to go back. */
+html:root[data-app-session] #singleApp.has-app-nav > .hosted-thread.app-chats-list:not(#_):not(#_) { bottom:var(--wapp-nav-h) !important; }
 /* The orb sits in the bar's middle: the middle of the safe width, centred on the bar's row. */
 html:root[data-app-session] #singleApp.has-app-nav > .wapp-orb:not(#_) { right:auto; left:calc(var(--wapp-nav-l) + (100% - var(--wapp-nav-l) - var(--wapp-nav-r)) / 2 - 26px); bottom:calc(var(--wapp-nav-pb) + (var(--wapp-nav-row) - 52px) / 2); translate:none; z-index:5; }
 /* While the orb records, its bar sits just above the bottom bar, the orb still in its place. */
