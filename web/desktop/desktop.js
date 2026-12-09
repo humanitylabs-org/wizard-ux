@@ -235,7 +235,7 @@
       visible:id=>(globalThis.WosSkinHost?.panelMode&&panelHas(id))||(!homeOpen&&wsOf(id)===cur), close:id=>closeWin(id,true), sameDesk:(a,b)=>wsOf(a)>=0&&wsOf(a)===wsOf(b),   // the Orb's chat panel is in view too
       open:(obj,origin)=>{const focus=ws[cur].focus;newWin(obj,{ws:wsOf(origin)});if(W[focus])focusWin(focus,{scroll:false});},
       reload:id=>{save();const f=winEl(id)?.querySelector('iframe');if(f)f.src=f.src;},
-      // wizard-ux issue 2131 (switch wizard/link-peek): a link waits on a card at the right edge until it is tapped
+      // wizard-ux issue 2131 (on for everyone): a link waits on a card at the right edge until it is tapped
       peek:window.WosBoundView.peekCard?.({icon:id=>APP[id]?ico('span','lpk-sig',APP[id]):'',appName:id=>APP[id]?.name||''})
     }); boundManager.shown(wid,el);
   }
@@ -245,15 +245,15 @@
    * one chat (a box with history never gets it, an update is not a first message). Placed like a reply's link view
    * (core/bound-view.js): the AI apps view's split (WosAppRail.openSplit), else the beside route, else a window beside.
    * Once = the box's ui-preferences migration marker, claimed atomically by the seed endpoint (no other device or
-   * reload opens it again); after a close it comes back only from the rail. Not with links waiting for a tap
-   * (wizard/link-peek). */
+   * reload opens it again); after a close it comes back only from the rail. Links wait for a tap (wizard-ux issue
+   * 2131) is on for everyone now, so nothing opens beside the thread by itself here either. */
   const IMPORTER_ID='importer', IMPORTER_ONCE='importer-beside-once';
   let importerAsked=false;
   function importerOnce(wid) {
     if (importerAsked||!APP[IMPORTER_ID]?.url) return;
     const w=W[wid]; if (!w||w.app!=='chats'||w.agent) return;
     if (!LIVE?.ok||!Array.isArray(LIVE.sessions)||LIVE.sessions.length>1) return;
-    if (window.WosBoundView?.peekOn?.()) return;
+    return; // links wait for a tap (wizard-ux issue 2131) is on for everyone: nothing opens beside the thread by itself
     importerAsked=true;
     if (Object.values(W).some(x=>x.app==='frame'&&x.appId===IMPORTER_ID&&wsOf(x.id)>=0)) return;
     fetch('/wizard/v1/ui-preferences/seed',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},

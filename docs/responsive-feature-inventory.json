@@ -1344,6 +1344,11 @@
     }
   },
   "exceptions": {
+    "core/link-peek.css": {
+      "shell": "desktop",
+      "classification": "adapter",
+      "reason": "The card a reply's link waits on (wizard-ux#2131, on for everyone): desktop only, since the phone shell never passes bound-view.js its peek hook and keeps opening the view beside the thread as before."
+    },
     "core/update-pill-fit.js": {
       "shell": "desktop",
       "classification": "adapter",

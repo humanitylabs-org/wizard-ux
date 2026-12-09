@@ -34,11 +34,9 @@
     return null;
   }
 
- /* Links wait for a tap (wizard-ux issue 2131, switch wizard/link-peek, desktop only: the shell passes H.peek). While
-  * on, the view a reply links to is never opened beside the thread by itself: a small card pinned at the screen's right
-  * edge (over the margin, nothing reflows) names it, and its Open runs the same open as before. */
- const PEEK = 'wizard/link-peek';
- function peekOn() { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(PEEK); } catch (_) { return false; } }
+ /* Links wait for a tap (wizard-ux issue 2131, on for everyone, desktop only: the shell passes H.peek). The view a
+  * reply links to is never opened beside the thread by itself: a small card pinned at the screen's right edge (over
+  * the margin, nothing reflows) names it, and its Open runs the same open as before. */
  function create(H) {
    let busy = false; const off = new Map(), peekGone = new Set();
    const bound = id => H.windows().find(w => w.bound === id);
@@ -67,8 +65,8 @@
        const place = () => window.WosSkinHost?.routeOpen?.('beside', { url: t.win.url || '', app: t.win.appId || '' }, go);
        // the card's own × / Open: that reply's link waits no more, also after the thread is left and opened again
        const pk = sid + '|' + t.key + '|' + String(t.rk).split(':')[0];
-       if (H.peek && peekOn() && peekGone.has(pk)) return;
-       if (H.peek && peekOn()) {
+       if (H.peek && peekGone.has(pk)) return;
+       if (H.peek) {
          // Open: the view beside the thread as before; a layout with no view beside it (AI apps) opens it as a tap would
          const open = () => {
            peekGone.add(pk); H.peek.hide(wid);
@@ -78,7 +76,7 @@
          H.peek.show(wid, { key: sid + '|' + t.key, url: t.win.url || '', app: t.win.appId || '', appUrl: t.win.url ? '' : H.APP?.[t.win.appId]?.url || '', title: t.label || t.win.title || '', open, dismiss: () => { peekGone.add(pk); H.peek.hide(wid); } });
          peeked = true; return;
        }
-       // a layout placing the shell's opens (apps.routeOpens) may want no view beside the thread: links open when tapped
+       // the phone shell passes no peek hook: a link still opens the view beside the thread by itself there
        if (!place()) go();
      } finally { busy = false; if (!peeked) H.peek?.hide(wid); H.changed?.(); }
    }
@@ -121,11 +119,7 @@
      card.onpointerenter = preview; card.onfocusin = preview;
      doc.body.appendChild(card);
    }
-   // the switch turned off: the card goes once the root's tweaks list no longer names it (wos:tweak-choice fires before)
-   const offCheck = () => { if (card && !peekOn()) hide(); };
-   try { new MutationObserver(offCheck).observe(doc.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] }); }
-   catch (_) { doc?.defaultView?.addEventListener?.('wos:tweak-choice', () => setTimeout(offCheck, 0)); }
    return { show, hide, get current() { return cur ? { wid: cur.wid, key: cur.key } : null; } };
  }
- window.WosBoundView = { target, create, feedback, peekCard, peekOn, badge: w => w.from?.sid ? `<span class="rv-tag" title="Feedback goes to ${window.WizCore.esc(w.from.title || w.from.sid)}">Review</span>` : '' };
+ window.WosBoundView = { target, create, feedback, peekCard, badge: w => w.from?.sid ? `<span class="rv-tag" title="Feedback goes to ${window.WizCore.esc(w.from.title || w.from.sid)}">Review</span>` : '' };
 })();
