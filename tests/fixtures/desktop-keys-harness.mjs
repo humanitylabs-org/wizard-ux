@@ -18,7 +18,7 @@ export function desktopKeys(opts = {}) {
   const calls = [];
   const ctx = { calls, pick: { active: () => false }, window: {}, globalThis: {}, keyHints: { pinned: () => false, down() {}, up() {} }, NATIVE_MENU: false, IS_MAC: true, MOD: '⌥',
     homeOpen: false, focused: () => null, typing: () => false, textField: () => false, keyField: e => e.target, ws: [{ wins: [] }], cur: 0, W: {}, document: { activeElement: null },
-    log() {}, VOICE: { state: 'idle' }, keysV2: () => false, ...opts };
+    log() {}, VOICE: { state: 'idle' }, ...opts };
   ctx.globalThis = ctx.globalThis && Object.keys(ctx.globalThis).length ? ctx.globalThis : ctx;
   runRecording(`${between(desktopSource, '  function onKey(e, fromFrame = false) {', "  addEventListener('keydown', e => onKey(e), true);")}\nthis.onKey = onKey;`, ctx, calls);
   return { calls, ctx, key(code, extra = {}) { const e = keyEvent(code, extra); ctx.onKey(e); return e; }, names: () => calls.map(c => c[0]) };

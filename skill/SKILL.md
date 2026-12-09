@@ -193,7 +193,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Chats on its own home-screen icon**: Chats gets its own phone icon.
 - **Chats right of the orb**: Phone.
 - **Chats sized like TG style**: TG sizes and bubbles.
-- **Desktop keys refresh**: ⌥ keys on chat columns.
 - **Dock position and pinned chats**: Dock edge, pins. Where: Settings › Appearance › Dock position.
 - **Double-tap Home for Settings**: Double-tap Home opens Settings.
 - **Full collapsed Apps sidebar**: Wide.
@@ -206,7 +205,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Notifications like a Mac**: macOS cards top right; iOS banners.
 - **Now playing**: Playing app's icon: bars; tap pauses.
 - **One app frame**: Every app's header.
-- **One quiet phone notification**: Android: no Ready line.
 - **One-tap Snooze · bottom of Ready**: Snooze parks it at Ready's bottom.
 - **Orb shows Home and AI chats icons**: Orb wears Home or AI chats' icon.
 - **Preview apps your agent builds**: Agent-built apps preview in chat.
@@ -229,6 +227,7 @@ Switches that are ordinary settings or views, not tester switches:
 - **Different shell view - AI apps**: Chats left, chat centre, apps right. Where: desktop: Settings › Appearance › Shell view › AI apps (Desks is the other choice). (desktop only).
 
 No longer switches (owners and old chats may still name them):
+- **Desktop keys refresh**: on for all.
 - **Zoom buttons**: on for all.
 - **Clear status marks in Chats**: on for all.
 - **Subject avatars in Chats**: on for all.
@@ -297,6 +296,7 @@ No longer switches (owners and old chats may still name them):
 - **Thread tracker**: retired: Needs you now shows on the reply that needs the owner (Mark done) and in Inbox.
 - **Working chats wait in Sent**: on for all: it waits in Sent › Working with its spinner; Inbox has no Working section.
 - **Check for updates**: on for all.
+- **One quiet phone notification**: on for all: no Ready line, push is the Messenger Unread line.
 - **Stop write loops**: on for all: an identical save within 10 s is not resent, and over 20 saves a minute to one place pauses.
 - **Apps in Updates**: on for all: Settings › About & updates › Apps.
 - **Shorter app updates**: on for all: an app update stops the app once, for seconds.

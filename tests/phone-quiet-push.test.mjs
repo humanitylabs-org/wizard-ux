@@ -1,8 +1,8 @@
-// One quiet phone notification (humanitylabs-org/notifications issue 34, switch wizard/phone-quiet-push, off by
-// default). The real android-relay.js runs in a vm with a stand-in Android bridge: the main page copies the switch to
-// the Android app as it flips (on at once, off only once the page's switches have settled, never twice the same), an
-// app window never does, and an older Android app without the call is left alone. The native half (QuietPushPolicy)
-// has JVM tests, and the emulator test QuietPushScenario reads the phone's shade with the switch off and on.
+// One quiet phone notification (humanitylabs-org/notifications issue 34, on for everyone; switch
+// wizard/phone-quiet-push removed). The real android-relay.js runs in a vm with a stand-in Android bridge: the main
+// page tells the Android app it is on (older Android apps kept a copy of the switch), never off; an app window
+// never does, and an older Android app without the bridge is left alone. The native half (QuietPushPolicy) has JVM
+// tests, and the emulator test QuietPushScenario reads the phone's shade.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
@@ -35,52 +35,33 @@ function fixture({ on = [], native = true, session = '', method = true } = {}) {
   return { quiet, set, settle, experience };
 }
 
-test('switch off (the default): nothing is sent before the switches settle, then off once', () => {
+test('the main page tells the Android app the quiet notification is on, once, and never sends off', () => {
   const f = fixture();
-  assert.deepEqual(f.quiet, [], 'no early off: a start never flips the phone line off and on again');
-  f.experience();
-  assert.deepEqual(f.quiet, []);
-  f.settle();
-  assert.deepEqual(f.quiet, [false], 'off once settled, so a phone that had it on goes back to the Ready line');
-  f.experience(); f.set(['wizard/swap-sides']); f.settle();
-  assert.deepEqual(f.quiet, [false], 'never sent twice the same');
+  assert.deepEqual(f.quiet, [true], 'on at once, with no switch on this device');
+  f.experience(); f.settle(); f.set([]); f.experience();
+  assert.deepEqual(f.quiet, [true], 'switches settling or changing never send off');
 });
 
-test('switch on: on at once, and the phone follows each flip', () => {
-  const f = fixture({ on: [SWITCH] });
+test('changing other switches never turns the quiet notification off', () => {
+  const f = fixture({ on: [] });
+  f.set(['wizard/swap-sides']); f.settle();
+  assert.ok(!f.quiet.includes(false));
   assert.deepEqual(f.quiet, [true]);
+});
+
+test('a home-screen app window never calls it, and an older Android app without the bridge is left alone', () => {
+  const f = fixture({ session: 'wizard-health' });
   f.settle(); f.experience();
-  assert.deepEqual(f.quiet, [true]);
-  f.set([]);
-  assert.deepEqual(f.quiet, [true, false]);
-  f.set([SWITCH]);
-  assert.deepEqual(f.quiet, [true, false, true]);
-});
-
-test('turned on after load: the change reaches the phone without a reload', () => {
-  const f = fixture();
-  f.set([SWITCH]);
-  assert.deepEqual(f.quiet, [true]);
-});
-
-test('a home-screen app window never calls it, and older Android apps are left alone', () => {
-  const f = fixture({ session: 'wizard-health', on: [SWITCH] });
-  f.settle(); f.experience(); f.set([]);
   assert.deepEqual(f.quiet, []);
-  assert.doesNotThrow(() => { const g = fixture({ native: false, on: [SWITCH] }); g.settle(); g.experience(); });
-  assert.doesNotThrow(() => { const g = fixture({ method: false, on: [SWITCH] }); g.settle(); g.set([]); });
+  assert.doesNotThrow(() => { const g = fixture({ native: false }); g.settle(); g.experience(); });
+  assert.doesNotThrow(() => { const g = fixture({ method: false }); g.settle(); g.set([]); });
 });
 
-test('the switch is listed, off by default, linked to its issue, and in the phone area', async () => {
+test('the switch is gone: not in the catalog, no default, and a saved choice for it is cleared', async () => {
   const catalog = JSON.parse(read('web/tweaks/catalog.json'));
-  assert.ok(catalog.tweaks.includes(SWITCH));
-  assert.ok(!catalog.defaults.includes(SWITCH));
-  const m = JSON.parse(read('web/tweaks/wizard/phone-quiet-push/manifest.json'));
-  assert.equal(m.id, SWITCH);
-  assert.equal(m.area, 'phone');
-  assert.deepEqual(m.issues, ['humanitylabs-org/notifications#34']);
+  const ids = JSON.stringify(catalog);
+  assert.ok(!ids.includes(SWITCH), 'not in the catalog');
   const { E, active } = experienceRuntime(); await E.refresh();
-  assert.ok(E.state.tweaks.some(t => t.id === SWITCH), 'listed in Try new features');
-  assert.ok(!(await E.defaults())[SWITCH], 'off by default');
-  assert.ok(!active().includes(SWITCH), 'not on for anyone until turned on');
+  assert.ok(!E.state.tweaks.some(t => t.id === SWITCH), 'not listed in Try new features');
+  assert.equal((await E.defaults())[SWITCH], undefined); assert.ok(!active().includes(SWITCH), 'not loaded');
 });

@@ -1,5 +1,9 @@
 {
   "coreModules": {
+    "core/app-getting-ready.js": {
+      "loadedBy": [],
+      "note": "Script of core/app-getting-ready.html, an app window's getting-ready page (wizard-ux issue 2656); not mounted by either shell"
+    },
     "core/browser-boundary-client.js": {
       "loadedBy": [],
       "note": "Browser owner boundary (wizard-os#133), app side: loaded by app-client.js only inside a sandboxed app frame."
@@ -1613,6 +1617,11 @@
       "shell": "desktop",
       "classification": "adapter",
       "reason": "Desktop shell part moved verbatim out of desktop/desktop.js (issue 1665): the top bar's New voice chat button."
+    },
+    "desktop/desktop-importer.js": {
+      "shell": "desktop",
+      "classification": "adapter",
+      "reason": "Desktop shell part: the Importer opens once beside the first chat, in a split view on the right (wizard-ux issue 2656); the phone has no split view."
     },
     "desktop/desktop-home.js": {
       "shell": "desktop",

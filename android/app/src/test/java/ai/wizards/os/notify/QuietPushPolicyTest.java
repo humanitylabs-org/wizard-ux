@@ -4,15 +4,12 @@ import org.junit.Test;
 
 import static org.junit.Assert.*;
 
-/** humanitylabs-org/notifications issue 34: one quiet notification for the phone's line to the box. */
+/** humanitylabs-org/notifications issue 34: one quiet notification for the phone's line to the box, on for
+ *  everyone (switch wizard/phone-quiet-push removed). The push service always shows its notification under the
+ *  Unread id ({@link QuietPushPolicy#UNREAD_ID}). */
 public class QuietPushPolicyTest {
-    @Test public void switchOffKeepsTheServicesOwnLine() {
-        assertEquals(7404, QuietPushPolicy.foregroundId(false));
-        assertEquals(QuietPushPolicy.PUSH_ID, QuietPushPolicy.foregroundId(false));
-    }
-
-    @Test public void switchOnShowsItUnderTheUnreadId() {
-        assertEquals(7490, QuietPushPolicy.foregroundId(true));
+    @Test public void theServiceAlwaysSharesTheUnreadId() {
+        assertEquals(7490, QuietPushPolicy.UNREAD_ID);
     }
 
     @Test public void anUnreadCountAlwaysShowsTheCount() {
@@ -26,7 +23,7 @@ public class QuietPushPolicyTest {
         assertEquals(QuietPushPolicy.Shows.BARE, QuietPushPolicy.unread(true, -1));
     }
 
-    @Test public void zeroWithTheSwitchOffCancelsAsBefore() {
+    @Test public void zeroWithTheServiceNotRunningCancelsAsBefore() {
         assertEquals(QuietPushPolicy.Shows.NONE, QuietPushPolicy.unread(false, 0));
     }
 

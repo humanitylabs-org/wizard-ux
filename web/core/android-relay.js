@@ -130,26 +130,12 @@
    * the phone is locked. Android apps 0.10.67 to 0.10.86 still keep a copy of the old switch wizard/phone-push, so the
    * main page tells them it is on; newer ones have no switch and only drop that copy. */
   try { const n = window.WizardOSNative; if (n && typeof n.appPushSwitch === 'function' && !window.WizHomeScreenPolicy?.mode) n.appPushSwitch(true); } catch (_) {}
-  /* One quiet notification (humanitylabs-org/notifications issue 34, switch wizard/phone-quiet-push, off by default).
-   * Android shows a notification while that line is open. On, the Android app shows it as the Messenger Unread line
-   * (the count, or a bare line with no words when nothing is unread) instead of "Ready for app notifications". The
-   * main page copies the switch there as it flips; off is only sent once the page's switches have settled (5 s), so a
-   * start never flips the phone's line off and on again. */
-  const QUIET_SWITCH = 'wizard/phone-quiet-push';
-  let quietWas = null;
-  function quietSync() {
-    const n = window.WizardOSNative; if (!n || typeof n.appPushQuietSwitch !== 'function' || window.WizHomeScreenPolicy?.mode) return;
-    let on = false; try { on = (document.documentElement.dataset.tweaks || '').split(' ').includes(QUIET_SWITCH); } catch (_) {}
-    if (!on && !switchesSettled) return;
-    if (on === quietWas) return;
-    quietWas = on; try { n.appPushQuietSwitch(on); } catch (_) {}
-  }
-  if (typeof MutationObserver === 'function' && document.documentElement) {
-    try { new MutationObserver(() => quietSync()).observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] }); } catch (_) {}
-  }
-  window.addEventListener('wos:experience', () => { quietSync(); });
-  setTimeout(() => { switchesSettled = true; quietSync(); }, 5000);
-  quietSync();
+  /* One quiet notification (humanitylabs-org/notifications issue 34, on for everyone; switch wizard/phone-quiet-push
+   * removed). Android shows a notification while that line is open; it is the Android app's Messenger Unread line
+   * (the count, or a bare line with no words when nothing is unread) instead of a separate "Ready for app
+   * notifications" line. Android apps that still have the switch's code keep a copy of it, so the main page tells
+   * them it is on; newer ones have no switch and ignore the call. */
+  try { const n = window.WizardOSNative; if (n && typeof n.appPushQuietSwitch === 'function' && !window.WizHomeScreenPolicy?.mode) n.appPushQuietSwitch(true); } catch (_) {}
   /* The orb knows what you're watching (wizard-ux issue 2301, on for everyone). The Android app's floating orb captures
    * what is on screen and playing at the tap. Android app 0.10.104 still keeps a copy of the old switch
    * wizard/orb-screen-context, so the main page tells it it is on; newer ones have no switch and ignore the call. */

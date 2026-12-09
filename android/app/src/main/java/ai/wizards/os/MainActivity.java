@@ -2788,13 +2788,13 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
             if (MainActivity.this instanceof AppSessionActivity) return;
             ai.wizards.os.notify.AppPush.forgetSwitch(MainActivity.this);
         }
-        /** One quiet notification (humanitylabs-org/notifications issue 34, switch wizard/phone-quiet-push, off by
-         *  default): the main page's copy of the switch. On, the push service's line takes the Unread notification's
-         *  place (one line: the unread count, or a bare line with no words); off, "Ready for app notifications". */
+        /** One quiet notification (humanitylabs-org/notifications issue 34, on for everyone; switch
+         *  wizard/phone-quiet-push removed). The name and the on/off argument stay for pages from before the switch
+         *  went; the argument is ignored and the copy older versions kept is dropped. */
         @JavascriptInterface
         public void appPushQuietSwitch(boolean on) {
             if (MainActivity.this instanceof AppSessionActivity) return;
-            ai.wizards.os.notify.AppPush.setQuiet(MainActivity.this, on);
+            ai.wizards.os.notify.AppPush.forgetQuietSwitch(MainActivity.this);
         }
         /* ---- Location for the apps that ask for it (wizard-ux issue 1629, on for everyone). The name and the on/off
          * argument stay for pages from before the switch wizard/app-location went; the argument is ignored and the

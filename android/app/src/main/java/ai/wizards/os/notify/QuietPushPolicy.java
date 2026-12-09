@@ -1,24 +1,19 @@
 package ai.wizards.os.notify;
 
 /**
- * One quiet notification for the phone's line to the box (humanitylabs-org/notifications issue 34, switch
- * wizard/phone-quiet-push, off by default): the plain-Java rules, so the JVM tests run the exact choices the phone
- * makes ({@link AppPush} and badge/UnreadNotification do the Android part).
+ * One quiet notification for the phone's line to the box (humanitylabs-org/notifications issue 34, on for
+ * everyone; switch wizard/phone-quiet-push removed): the plain-Java rules, so the JVM tests run the exact choices
+ * the phone makes ({@link ai.wizards.os.notify.AppPush} and badge/UnreadNotification do the Android part).
  *
- * Android only keeps the no-Google push line ({@link AppPush}) open from a foreground service, and a foreground
- * service must show a notification. Off: it shows its own "Ready for app notifications" line (id {@link #PUSH_ID}),
- * next to the separate silent Messenger Unread notification (id {@link #UNREAD_ID}). On: the service shows the
- * Unread notification itself, under the Unread id, so the owner sees one line: the Messenger unread count when
- * something is unread, and a bare line with no words on the minimised silent channel when nothing is.
+ * Android only keeps the no-Google push line ({@link ai.wizards.os.notify.AppPush}) open from a foreground service,
+ * and a foreground service must show a notification. That notification is the Unread notification itself, under
+ * the Unread id, so the owner sees one line: the Messenger unread count when something is unread, and a bare line
+ * with no words on the minimised silent channel when nothing is.
  */
 public final class QuietPushPolicy {
     private QuietPushPolicy() {}
 
-    /** The shell switch the main page copies to the Android app. */
-    public static final String SWITCH = "wizard/phone-quiet-push";
-    /** The push service's own notification ("Ready for app notifications"), used with the switch off. */
-    public static final int PUSH_ID = 7404;
-    /** badge/UnreadNotification's id: with the switch on the service shows its notification under this id. */
+    /** badge/UnreadNotification's id: the push service always shows its notification under this id. */
     public static final int UNREAD_ID = 7490;
 
     /** What the one shared notification shows. */
@@ -30,9 +25,6 @@ public final class QuietPushPolicy {
         /** Nothing: remove the Unread notification (only possible while the service does not hold that id). */
         NONE
     }
-
-    /** The id the push service shows its notification under. */
-    public static int foregroundId(boolean quiet) { return quiet ? UNREAD_ID : PUSH_ID; }
 
     /**
      * What the Unread id should show for this count. shared: the running push service holds the Unread id as its
