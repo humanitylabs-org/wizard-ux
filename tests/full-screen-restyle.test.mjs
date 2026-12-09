@@ -1,5 +1,5 @@
 // Phone full screen with a visible way out (wizard-ux issue 2300; on for everyone, its switch wizard/full-screen-restyle
-// is gone). Runs the shell's real syncImmersive (sliced from web/app.js, as tests/thread-no-bar.test.mjs does) against a
+// is gone). Runs the shell's real syncImmersive (sliced from web/app.js) against a
 // fake #device: whatever switches are on, the first three entries mark #device imm-hint-on (the opaque "Swipe up to exit"
 // hint above the bottom handle) and never toast over the content.
 // The browser proof of the capsule, hint, handle, orb and every way out is tests/qa-full-screen-restyle.cjs.
@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 
 const app = fs.readFileSync(new URL('../web/app.js', import.meta.url), 'utf8');
-const from = app.indexOf('  function threadOpenSolo(d) {'), to = app.indexOf('  /* Full-screen Chats (James, 10 Oct)');
+const from = app.indexOf('  function syncImmersive() {'), to = app.indexOf('  /* Full-screen Chats (James, 10 Oct)');
 assert.ok(from > 0 && to > from, 'syncImmersive is in app.js');
 const code = app.slice(from, to);
 
