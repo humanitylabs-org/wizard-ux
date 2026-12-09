@@ -202,7 +202,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Hold cards within thumb reach**: Main rows lowest.
 - **Inbox as catch-up cards**: Cards, summaries open.
 - **Inbox: the 3 things that matter now**: Hourly ping, urgent only between.
-- **Links wait for a tap**: Desktop: links wait on a card.
 - **Machines on Home**: Status strip on Home.
 - **Message menu on long-press**: Hold a message: Copy, Share, Reply.
 - **Notifications like a Mac**: macOS cards top right; iOS banners.
@@ -297,7 +296,7 @@ No longer switches (owners and old chats may still name them):
 - **Thread tracker**: retired: Needs you now shows on the reply that needs the owner (Mark done) and in Inbox.
 - **Working chats wait in Sent**: on for all: it waits in Sent › Working with its spinner; Inbox has no Working section.
 - **Check for updates**: on for all.
-- **One quiet phone notification**: on for all: Android: no Ready line, the push line's notification is the Messenger Unread line.
+- **One quiet phone notification**: on for all: no Ready line, push is the Messenger Unread line.
 - **Stop write loops**: on for all: an identical save within 10 s is not resent, and over 20 saves a minute to one place pauses.
 - **Apps in Updates**: on for all: Settings › About & updates › Apps.
 - **Shorter app updates**: on for all: an app update stops the app once, for seconds.
@@ -310,6 +309,7 @@ No longer switches (owners and old chats may still name them):
 - **Phone recovery mode**: on for all: Android, after a frozen start.
 - **Plain plus on New chat**: on for all.
 - **Swipe pop-ups away**: on for all.
+- **Links wait for a tap**: on for all: desktop, a reply's link waits on a card at the right edge until you tap Open.
 
 ## How do I…
 

@@ -15,7 +15,7 @@ const ON=process.env.QA_SWITCH!=='off',ID='wizard/try-features-search',LOOK='wiz
 const only=(process.env.QA_CASES||'phone,desktop').split(',');
 const type=f=>f.endsWith('.js')||f.endsWith('.mjs')?'text/javascript':f.endsWith('.css')?'text/css':f.endsWith('.html')?'text/html':f.endsWith('.json')?'application/json':f.endsWith('.png')?'image/png':f.endsWith('.svg')?'image/svg+xml':'application/octet-stream';
 const catalog=JSON.parse(fs.readFileSync(path.join(root,'tweaks/catalog.json'),'utf8'));
-const LEFT_OFF=['wizard/settings-home','wizard/home-widgets','wizard/desktop-dials','miguel/calm-offline','wizard/link-peek'];
+const LEFT_OFF=['wizard/settings-home','wizard/home-widgets','wizard/desktop-dials','miguel/calm-offline'];
 (async()=>{
  const browser=await chromium.launch({headless:true});const report=[];
  try{
