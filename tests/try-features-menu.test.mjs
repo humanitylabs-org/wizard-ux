@@ -2,7 +2,7 @@
 // wizard/try-features-menu was folded into wizard/feature-groups 2 Dec 2026, then on for everyone with it, 9 Dec
 // 2026, wizard-ux#2073). Miguel, 1 Dec 2026: "Try New Features should be its own menu item since there's so many of
 // them". Try new features is a page of its own, second under Appearance, its row says how many switches are on.
-// Runs the real core/settings.js. Browser run on the real shells: tests/qa-try-features-menu.cjs.
+// Runs the real core/settings.js.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
