@@ -7,7 +7,7 @@
 'use strict';
 window.WizCore = window.WizCore || {};
 window.WizCore.settingsParts = window.WizCore.settingsParts || {};
-window.WizCore.settingsParts.view = function ({ attention, cardHtml, chatsHost, chatsName, esc, featurePages, features, filled, mounts, pageOf, PAGES, pinAct, pinHtml, subtitle }) {
+window.WizCore.settingsParts.view = function ({ attention, cardHtml, chatsHost, chatsName, esc, featurePages, features, filled, mounts, pageOf, PAGES, subtitle }) {
   function mount(root, adapter) {
     root.classList.add('st-root'); root.dataset.settingsRoot = '';
     const ctx = { ...adapter, root }, api = { render, focus, back, destroy, dispatch, context: ctx, get page() { return page; } };
@@ -71,15 +71,15 @@ window.WizCore.settingsParts.view = function ({ attention, cardHtml, chatsHost, 
       const fs = [...features.values()].filter(f => pageOf(f) === selected && (!ctx.skinDraft || f.id === 'look') && (!f.available || f.available(ctx)));
       // About & updates leads with the update card and its choices; the connection rows follow.
       // Wizard for Mac's own updates (wizard-ux issue 1624) sit right under the WizardOS group.
-      // Updates (Settings pages and Home cards, wizard-ux issue 2174) keeps that order and ends with Try new features.
+      // About & updates ends with Try new features; mac-app-updates sits right above it.
       const lead = f => f.id === 'updates' ? 2 : f.id === 'mac-app-updates' ? 1 : f.id === 'try-features' ? -1 : 0;
-      if (selected === 'about' || selected === 'updates') fs.sort((x, y) => lead(y) - lead(x));
+      if (selected === 'about') fs.sort((x, y) => lead(y) - lead(x));
       // One feature that fails to build leaves its own place empty, never the whole of Settings (wizard-ux issue 2311).
       const built = f => { try { return f.html(ctx); } catch (e) { console.error(e); return ''; } };
       const content = fs.map(f => `<section data-settings-feature="${esc(f.id)}">${built(f)}</section>`).join('');
       root.dataset.settingsPage = page;
       root.dataset.settingsNested = ctx.skinDraft ? 'true' : 'false';
-      const html = `<div class="st-inner ${desktop ? 'st-desktop' : 'st-phone'} ${page ? 'st-in-page' : ''}"><div class="st-index"><h3 class="st-title" tabindex="-1">Settings</h3>${searchBox()}${card}${hits ? '' : attentionHtml}<nav aria-label="Settings categories">${nav}${hits && !pages.length ? `<p class="st-search-none" role="status">No settings mention “${esc(q)}”</p>` : ''}</nav></div><div class="st-page" ${selected ? '' : 'hidden'}><header class="st-page-head"><button data-st-back aria-label="${ctx.skinDraft ? 'Back to Look' : 'Back to Settings'}">‹</button><h3 tabindex="-1">${ctx.skinDraft ? 'New skin' : heading}</h3>${ctx.skinDraft || !selected || typeof pinHtml !== 'function' ? '' : pinHtml(selected)}</header>${content}</div></div>${confirm ? `<div class="st-confirm-scrim"><section class="st-confirm" role="alertdialog" aria-modal="true" aria-labelledby="st-confirm-title"><h3 id="st-confirm-title">Use ${esc(chatsName(confirm.id))} for all your chats?</h3><p>You can switch back here any time.</p><div class="st-actions"><button data-chats-cancel ${ctx.chatsBusy ? 'disabled' : ''}>Cancel</button><button data-chats-confirm ${ctx.chatsBusy ? 'disabled' : ''}>${ctx.chatsBusy ? 'Switching…' : 'Use ' + esc(chatsName(confirm.id))}</button></div></section></div>` : ''}`;
+      const html = `<div class="st-inner ${desktop ? 'st-desktop' : 'st-phone'} ${page ? 'st-in-page' : ''}"><div class="st-index"><h3 class="st-title" tabindex="-1">Settings</h3>${searchBox()}${card}${hits ? '' : attentionHtml}<nav aria-label="Settings categories">${nav}${hits && !pages.length ? `<p class="st-search-none" role="status">No settings mention “${esc(q)}”</p>` : ''}</nav></div><div class="st-page" ${selected ? '' : 'hidden'}><header class="st-page-head"><button data-st-back aria-label="${ctx.skinDraft ? 'Back to Look' : 'Back to Settings'}">‹</button><h3 tabindex="-1">${ctx.skinDraft ? 'New skin' : heading}</h3></header>${content}</div></div>${confirm ? `<div class="st-confirm-scrim"><section class="st-confirm" role="alertdialog" aria-modal="true" aria-labelledby="st-confirm-title"><h3 id="st-confirm-title">Use ${esc(chatsName(confirm.id))} for all your chats?</h3><p>You can switch back here any time.</p><div class="st-actions"><button data-chats-cancel ${ctx.chatsBusy ? 'disabled' : ''}>Cancel</button><button data-chats-confirm ${ctx.chatsBusy ? 'disabled' : ''}>${ctx.chatsBusy ? 'Switching…' : 'Use ' + esc(chatsName(confirm.id))}</button></div></section></div>` : ''}`;
       // A background refresh that changes nothing leaves the page alone: rewriting identical markup made Settings blink
       // and sent the desktop's own-scrolling category list back to the top (several modules refresh on timers).
       // The skin-import status line lives outside the markup, so it is written on the skip path too.
@@ -306,8 +306,6 @@ window.WizCore.settingsParts.view = function ({ attention, cardHtml, chatsHost, 
       const nav = el.closest('[data-st-page]'), att = el.closest('[data-st-attention]');
       if (nav || att) { focus(nav ? nav.dataset.stPage : att.dataset.stAttention); return true; }
       if (el.closest('[data-st-back]')) return back();
-      // Pin to Home / Unpin (wizard-ux issue 2174): on the page head and in Appearance › Cards on Home.
-      const pin = el.closest('[data-st-pin]'); if (pin && typeof pinAct === 'function') { pinAct(pin.dataset.stPin); root.querySelector(`[data-st-pin="${CSS.escape(pin.dataset.stPin)}"]`)?.focus({ preventScroll: true }); return true; }
       const choose = el.closest('[data-chats-choice]'); if (choose) { askChats(choose.dataset.chatsChoice); return true; }
       if (el.closest('[data-chats-store]')) { openStore(); return true; }
       const id = el.closest('[data-settings-feature]')?.dataset.settingsFeature, f = features.get(id);

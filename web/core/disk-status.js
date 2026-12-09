@@ -44,8 +44,6 @@
     return `<div class="st-group" data-disk-encryption data-level="${old ? 'stale' : st.level}"><h4>Disk</h4><div class="st-row static"><span class="st-tx"><b>Disk encryption</b><small>${esc(st.line + old)}</small></span></div></div>`;
   }
   try {
-    S.register({ id: 'disk-encryption', page: 'network', aliases: ['disk', 'disk-encryption', 'security'], available: () => { load(); return !!st; }, html: () => html(),
-      // The Security card on Home (wizard-ux issue 2174): the same line, one mark for it.
-      card: () => st ? { val: st.level === 'ok' ? '✓' : '!', sub: st.line, tone: st.level === 'error' ? ' is-crit' : st.level === 'ok' ? '' : ' is-low' } : null });
+    S.register({ id: 'disk-encryption', page: 'network', aliases: ['disk', 'disk-encryption', 'security'], available: () => { load(); return !!st; }, html: () => html() });
   } catch (_) { /* already registered by an earlier copy of this script */ }
 })();
