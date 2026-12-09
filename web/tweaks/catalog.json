@@ -49,7 +49,7 @@
     "wizard/settings-home",
     "wizard/attention-triage",
     "wizard/tags-when-added",
-    "wizard/update-hold-open",
+    "wizard/link-apps",
     "wizard/home-widgets",
     "wizard/phone-bottom-tabs",
     "wizard/desktop-keys-refresh",
@@ -64,10 +64,10 @@
     "wizard/hermes-behind-pin"
   ],
   "defaults": [
-    "wizard/update-hold-open"
+    "wizard/desktop-link-back"
   ],
   "promotedDefaults": [
-    "wizard/update-hold-open"
+    "wizard/desktop-link-back"
   ],
   "aliases": {
     "wizard/machines-home": "miguel/machines-home",
