@@ -134,15 +134,6 @@ async function phone(b, skin) {
   assert.equal(await s.evaluate(() => !!document.querySelector('#singleApp .hosted-thread')), false, `${skin}: home-screen app: Back again is the app`);
   assert.deepEqual(errs, [], `${skin}: home-screen app, no page errors`);
   await ctx2.close();
-  // The measure there: AI chats opened from its own home-screen icon draws its list the same way.
-  const ctx3 = await context(b, { skin, entry: { ...entry, rows: ROWS() }, extra: ['wizard/chats-home-icon'] }); // (Chats' own icon is a switch)
-  const c = await ctx3.newPage();
-  await c.goto(`${ORIGIN}${PREFIX}index.html?app-session=wizard`, { waitUntil: 'commit' });
-  await c.waitForSelector('#singleApp [data-chopen]', { timeout: 30000 }); await nap(1500);
-  r.singleAi = await listFacts(c, '#singleApp');
-  await shot(c, `${skin}-7-home-screen-ai-chats`);
-  for (const k of ['listClass', 'head', 'headButtons', 'newChat', 'pills']) assert.deepEqual(r.single[k], r.singleAi[k], `${skin}: home-screen app: the same ${k} as AI chats there`);
-  await ctx3.close();
   return r;
 }
 (async () => {

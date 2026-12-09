@@ -494,10 +494,6 @@
     "wizard/thread-no-bar": {
       "help": "Chat fills the phone.",
       "where": "Settings › Try new features › Hide the bottom bar in an open chat"
-    },
-    "wizard/chats-home-icon": {
-      "help": "Chats gets its own phone icon.",
-      "where": "Settings › Try new features › Chats on its own home-screen icon"
     }
   },
   "screenOrder": [
