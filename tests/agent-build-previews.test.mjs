@@ -9,6 +9,7 @@ import vm from 'node:vm';
 import { modelContext } from './fixtures/chats-list-model.mjs';
 import { partBody, withParts } from './fixtures/chats-parts.mjs';
 import { jobSelection } from '../web/store/store-install.js';
+import { freshDevice } from './fixtures/w1-experience.mjs';
 
 const read = p => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 const SHA1 = 'a'.repeat(64), SHA2 = 'b'.repeat(64), SHA3 = 'c'.repeat(64);
@@ -185,10 +186,8 @@ test('a preview is a maintenance app (hidden from Apps, search and pickers) and 
 // humanitylabs-org/wizard-app-manager#1504 (merged, 839e42ab) deleted its previews_on/PREVIEWS_SWITCH gate, so
 // store-install/_previews always answers and every build link starts a preview with no box switch to set.
 // So the id leaves the shell catalog (and the box-switch list) and is cleared from stored state like any retired switch.
-test('wizard/agent-build-previews is no longer a switch anywhere in the shell: on for everyone', () => {
-  const catalog = JSON.parse(readFileSync(new URL('../web/tweaks/catalog.json', import.meta.url), 'utf8'));
-  assert.ok(!JSON.stringify(catalog).includes('wizard/agent-build-previews'));
-  const exp = readFileSync(new URL('../web/core/experience.js', import.meta.url), 'utf8');
-  const gone = exp.match(/const GONE = \[([^\]]*)\]/)[1];
-  assert.ok(gone.includes("'wizard/agent-build-previews'"), 'stored on/off values for the old switch are cleared');
+test('wizard/agent-build-previews is no longer a switch the shell offers or the box can set: on for everyone', async () => {
+  const d = freshDevice();
+  assert.ok(!(await d.E.tweakIds()).includes('wizard/agent-build-previews'), 'no Settings row and nothing for set_switch to accept');
+  assert.ok(!d.active().includes('wizard/agent-build-previews'), 'no tweak package runs for it');
 });
