@@ -186,7 +186,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Chats + Messenger view**: Desktop: Chats left, Messenger right. Where: Settings › Appearance › Shell view › Chats + Messenger.
 - **Chats and Messenger as a matched pair**: Both chat apps share one look.
 - **Chats left, Apps right**: Wide.
-- **Chats right of the orb**: Phone.
 - **Chats sized like TG style**: TG sizes and bubbles.
 - **Dock position and pinned chats**: Dock edge, pins. Where: Settings › Appearance › Dock position.
 - **Double-tap Home for Settings**: Double-tap Home opens Settings.
@@ -197,7 +196,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Notifications like a Mac**: macOS cards top right; iOS banners.
 - **Now playing**: Playing app's icon: bars; tap pauses.
 - **One-tap Snooze · bottom of Ready**: Snooze parks it at Ready's bottom.
-- **Orb shows Home and AI chats icons**: Orb wears Home or AI chats' icon.
 - **Private first setup**: New installs start private with Tinfoil.
 - **Send and go**: On desktop, sending opens a fresh chat.
 - **Settings pages and Home cards**: Plain Settings pages, pinned cards.

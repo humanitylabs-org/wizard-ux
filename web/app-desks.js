@@ -89,11 +89,10 @@ window.WizCore.appParts.desks = function ({ $, appVars, CHATS, deskName, esc, HO
     if (app) el.setAttribute('data-orb-app', app); else el.removeAttribute?.('data-orb-app');
     if (rest) el.setAttribute('data-orb-rest', rest); else el.removeAttribute?.('data-orb-rest');
   }
-  /* At rest on Home or in AI chats the orb is the mic (#2580). Switch wizard/orb-home-chats-icon (off by default,
-   * wizard-ux issue 2642): it wears the lit tile's own icon instead (Home's hat, AI chats' bubble: the bar's shape in
-   * white, core/phone-bar.js orbShape); a tap still talks to Wizard. 'home' / 'chats', or '' (the mic). */
+  /* At rest on Home or in AI chats the orb wears the lit tile's own icon (Home's hat, AI chats' bubble: the bar's
+   * shape in white, core/phone-bar.js orbShape), on for everyone since wizard-ux issue 2642 (James said yes, 9 Dec
+   * 2026, umbrella #2665); a tap still talks to Wizard. 'home' / 'chats', or '' (the mic, every other section). */
   function orbRest() {
-    if (!(document.documentElement?.dataset?.tweaks || '').split(/\s+/).includes('wizard/orb-home-chats-icon')) return '';
     const S = window.WizCore?.phoneSections; if (!S?.on?.()) return '';
     const here = S.current?.(); return here === 'home' || here === 'chats' ? here : '';
   }

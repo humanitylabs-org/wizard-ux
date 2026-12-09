@@ -21,7 +21,6 @@
     "wizard/try-feature-counts",
     "wizard/smart-inbox",
     "wizard/reply-card-swap",
-    "wizard/orb-home-chats-icon",
     "wizard/standalone-app-bottom-navigation",
     "wizard/home-double-tap-settings",
     "wizard/header-actions",
@@ -39,7 +38,6 @@
     "wizard/attention-triage",
     "wizard/home-widgets",
     "wizard/phone-bottom-tabs",
-    "wizard/phone-bar-order",
     "wizard/phone-bar-bubbles-small"
   ],
   "defaults": [],

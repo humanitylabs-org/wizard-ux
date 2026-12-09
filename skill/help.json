@@ -427,10 +427,6 @@
       "help": "Twin chat headers, no X.",
       "where": "Settings › Try new features › Twin chats"
     },
-    "wizard/phone-bar-order": {
-      "help": "Phone.",
-      "where": "Settings › Try new features › Chats right of the orb"
-    },
     "wizard/phone-bar-bubbles-small": {
       "help": "Bar bubbles.",
       "where": "Settings › Try new features › Smaller chat bubbles in the phone bar"
@@ -454,10 +450,6 @@
     "wizard/home-double-tap-settings": {
       "help": "Double-tap Home opens Settings.",
       "where": "Settings › Try new features › Double-tap Home for Settings"
-    },
-    "wizard/orb-home-chats-icon": {
-      "help": "Orb wears Home or AI chats' icon.",
-      "where": "Settings › Try new features › Orb shows Home and AI chats icons"
     },
     "wizard/reply-card-swap": {
       "help": "Summary card or full reply.",
