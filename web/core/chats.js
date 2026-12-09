@@ -215,7 +215,7 @@ window.WizCore.chats = function createChats(H) {
     if (opts.draft) requestAnimationFrame(() => { if (hosted.get(wid) === entry) layer.querySelector('.ch-compose textarea')?.focus({preventScroll:true}); });
     return true;
   }
-  // An app's quick actions changed (wizard-ux issue 2629, switch wizard/app-chat-actions): its new chats open over it
+  // An app's quick actions changed (wizard-ux issue 2629, on for everyone): its new chats open over it
   // draw the row again, so they always offer what the app declares now (none once it takes them away).
   globalThis.addEventListener?.('wizard:app-chat-actions', e => {
     for (const { w } of hosted.values()) if (w.appId === e.detail?.appId && w.thread === '__new__') renderChats(w);
