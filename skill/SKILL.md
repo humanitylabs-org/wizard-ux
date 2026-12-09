@@ -209,7 +209,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **One app frame**: Every app's header.
 - **One-tap Snooze · bottom of Ready**: Snooze parks it at Ready's bottom.
 - **Orb shows Home and AI chats icons**: Orb wears Home or AI chats' icon.
-- **Preview apps your agent builds**: Agent-built apps preview in chat.
 - **Private first setup**: New installs start private with Tinfoil.
 - **Search Try new features**: Search field on this page.
 - **Send and go**: On desktop, sending opens a fresh chat.
@@ -230,6 +229,7 @@ Switches that are ordinary settings or views, not tester switches:
 
 No longer switches (owners and old chats may still name them):
 - **Zoom buttons**: on for all.
+- **Preview apps your agent builds**: on for all.
 - **Subject avatars in Chats**: on for all.
 - **No agent name, one agent**: on for all.
 - **Reply buttons under a folded reply**: on for all.

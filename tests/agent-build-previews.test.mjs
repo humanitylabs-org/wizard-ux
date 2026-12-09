@@ -1,8 +1,7 @@
-// Apps the agent built open beside their chat as previews (Jan, 26 Nov 2026; switch wizard/agent-build-previews, off;
-// the App Manager runs them under store-install/_previews). Runs the real code: core/chats-threadpaint.js (one row per
-// app at the end of the chat, the newest link wins), core/chats-attach.js turnHtml (the reply drops its build link and
-// hand-over sentence, Copy keeps them) and core/apps.js (a preview is out of Apps, search and pickers). With the switch
-// off every one of them behaves as before: no rows, the full reply, nothing hidden.
+// Apps the agent built open beside their chat as previews (Jan, 26 Nov 2026; on for everyone, humanitylabs-org/
+// wizard-ux#2410; the App Manager runs them under store-install/_previews). Runs the real code: core/chats-threadpaint.js
+// (one row per app at the end of the chat, the newest link wins), core/chats-attach.js turnHtml (the reply drops its
+// build link and hand-over sentence, Copy keeps them) and core/apps.js (a preview is out of Apps, search and pickers).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -12,15 +11,14 @@ import { partBody, withParts } from './fixtures/chats-parts.mjs';
 import { jobSelection } from '../web/store/store-install.js';
 
 const read = p => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
-const SWITCH = 'wizard/agent-build-previews';
 const SHA1 = 'a'.repeat(64), SHA2 = 'b'.repeat(64), SHA3 = 'c'.repeat(64);
 const link64 = id => `https://w.example/wizard-os-home/?view=install&build=${id}&sha256=${'d'.repeat(64)}`;
 const link = (id, sha) => `https://wizard.example-tailnet.ts.net:8796/wizard-os-home/?view=install&build=${id}&sha256=${sha}`;
 
 // ── chats-threadpaint.js: the preview rows ───────────────────────────────────────────────────────────────────────────
-function paint({ on = true, previews = {}, installed = [] } = {}) {
+function paint({ previews = {}, installed = [] } = {}) {
   const opened = new Map();
-  const win = { WizCore: { previewsOn: () => on, appPreviews: () => (on ? previews : {}), appMetadata: id => (installed.includes(id) ? { name: id } : null) } };
+  const win = { WizCore: { appPreviews: () => previews, appMetadata: id => (installed.includes(id) ? { name: id } : null) } };
   const ctx = { window: win, document: { hidden: true, addEventListener() {}, querySelectorAll: () => [] }, CSS: { escape: s => s },
     localStorage: { getItem: k => opened.get(k) ?? null, setItem: (k, v) => opened.set(k, v) }, location: { href: 'https://wizard.example/', pathname: '/' },
     esc: s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'), setTimeout, URL, Map, Date, console };
@@ -41,7 +39,7 @@ test('one row per app built in the chat, in first-seen order, each at its newest
   assert.deepEqual(JSON.parse(JSON.stringify(b.map(x => [x.id, x.sha]))), [['iron-throne', SHA1], ['tally-counter', SHA3]]);
 });
 
-test('switch on: a running preview of this chat gets Open · Save to my apps; a saved app gets Open', () => {
+test('a running preview of this chat gets Open · Save to my apps; a saved app gets Open', () => {
   const P = paint({ previews: { 'tally-counter': { session: 't1', sha256: SHA3 } }, installed: ['iron-throne'] });
   P.previewFor({ thread: 't1' }, turns);
   const bar = P.pvBar('t1');
@@ -117,13 +115,6 @@ test('an app id as long as a build link allows (64) opens through the deep link'
   assert.equal(got[0].id, id);
 });
 
-test('switch off: no rows, nothing started', () => {
-  const P = paint({ on: false, previews: { 'tally-counter': { session: 't1', sha256: SHA3 } }, installed: ['iron-throne'] });
-  P.previewFor({ thread: 't1' }, turns);
-  assert.equal(P.PV.size, 0);
-  assert.equal(P.pvBar('t1'), '');
-});
-
 test('renderThread adds the rows right after the transcript', () => {
   const src = read('web/core/chats-threadpaint.js');
   assert.match(src, /msgs \+= syncStream\(w, c, turns, TAG\);\n {4}if \(turns\) \{ const pvAgent = winAgent\(w\) \|\| TAG \|\| ''; previewFor\(w, turns, pvAgent\); msgs \+= pvBar\(pvThread\(w\.thread, pvAgent\)\); \}\n/);
@@ -149,29 +140,26 @@ function reply(content, tweaks) {
 }
 const HANDOVER = `Tally Counter counts taps, big and green.\n\n${link('tally-counter', SHA3)}\nIt opens next to this chat as a preview; save it to your apps when you like it.`;
 
-test('switch on: the reply hides the build link and the hand-over sentence; Copy keeps the full text', () => {
-  const { html, texts } = reply(HANDOVER, `wizard/desktop-chats ${SWITCH}`);
+test('the reply hides the build link and the hand-over sentence; Copy keeps the full text', () => {
+  const { html, texts } = reply(HANDOVER, 'wizard/desktop-chats');
   assert.ok(html.includes('Tally Counter counts taps, big and green.'));
   assert.ok(!html.includes('view=install'), 'no build link on screen');
   assert.ok(!html.includes('opens next to this chat'), 'no hand-over sentence');
-  assert.ok(!reply(`Done.\n${link('x', SHA1)}\nTap Install to add it to your Apps.`, SWITCH).html.includes('Tap Install'), 'the older hand-over goes too');
+  assert.ok(!reply(`Done.\n${link('x', SHA1)}\nTap Install to add it to your Apps.`, '').html.includes('Tap Install'), 'the older hand-over goes too');
   assert.ok(texts.some(t => t.includes('view=install') && t.includes('opens next to this chat')), 'Copy and Share keep every word');
 });
 
-test('switch off: the reply renders byte for byte as on main', () => {
-  const off = reply(HANDOVER, 'wizard/desktop-chats').html;
-  assert.ok(off.includes('view=install&amp;build=tally-counter') || off.includes('view=install&build=tally-counter'), 'the link stays');
-  assert.ok(off.includes('opens next to this chat'));
-  assert.equal(reply('Plain words, no link.', `wizard/desktop-chats ${SWITCH}`).html, reply('Plain words, no link.', 'wizard/desktop-chats').html, 'a reply without a link is unchanged');
+test('a reply without a build link is unchanged', () => {
+  assert.equal(reply('Plain words, no link.', 'wizard/desktop-chats').html, reply('Plain words, no link.', '').html);
 });
 
 // ── apps.js: a preview is out of Apps, search and pickers ────────────────────────────────────────────────────────────
-function apps({ tweaks, previews }) {
+function apps({ previews }) {
   const store = new Map([['wz.app-previews.v1', JSON.stringify(previews)]]);
   const win = { WizCore: {}, location: { origin: 'http://x', pathname: '/' }, addEventListener() {}, removeEventListener() {}, dispatchEvent: () => true,
     localStorage: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) } };
   const fetches = [];
-  const ctx = { window: win, document: { addEventListener() {}, hidden: false, documentElement: { dataset: { tweaks } } }, CustomEvent: class { constructor(type) { this.type = type; } },
+  const ctx = { window: win, document: { addEventListener() {}, hidden: false, documentElement: { dataset: {} } }, CustomEvent: class { constructor(type) { this.type = type; } },
     localStorage: win.localStorage, location: win.location, addEventListener() {}, fetch: async u => { fetches.push(String(u)); return { ok: false, status: 404 }; }, setTimeout, clearTimeout, console };
   vm.createContext(ctx);
   win.WizCore.norm = s => String(s || '').toLowerCase();
@@ -179,17 +167,10 @@ function apps({ tweaks, previews }) {
   return { W: win.WizCore, fetches };
 }
 
-test('switch on: a preview is a maintenance app (hidden from Apps, search and pickers) and _previews is read', () => {
-  const { W, fetches } = apps({ tweaks: SWITCH, previews: { 'tally-counter': { session: 't1', sha256: SHA3 } } });
+test('a preview is a maintenance app (hidden from Apps, search and pickers) and _previews is read', () => {
+  const { W, fetches } = apps({ previews: { 'tally-counter': { session: 't1', sha256: SHA3 } } });
   assert.equal(W.isMaintenanceApp({ id: 'tally-counter' }), true);
   assert.equal(W.isMaintenanceApp({ id: 'iron-throne' }), false);
   assert.equal(W.isMaintenanceApp({ id: 'wizard-supervisor' }), true);
   assert.ok(fetches.includes('/wizard-os-home/store-install/_previews'));
-});
-
-test('switch off: nothing is hidden and nothing is read', () => {
-  const { W, fetches } = apps({ tweaks: 'wizard/desktop-chats', previews: { 'tally-counter': { session: 't1', sha256: SHA3 } } });
-  assert.equal(W.isMaintenanceApp({ id: 'tally-counter' }), false);
-  assert.deepEqual({ ...W.appPreviews() }, {});
-  assert.ok(!fetches.some(u => u.includes('_previews')));
 });

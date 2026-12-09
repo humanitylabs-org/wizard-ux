@@ -1367,6 +1367,6 @@ html[data-shell="desktop"][data-layout="ai-apps"] .pb-layer .ap-panel :is(button
 /* (the dimmed backdrop stops at the bar, as the phone's dock stays above it: the tiles still toggle their menus) */
 html[data-shell="desktop"][data-layout="ai-apps"] .pb-layer .ap-scrim { bottom: calc(var(--ap-above, 4px) - 4px); }
 
-/* An app the agent built, not saved yet (switch wizard/agent-build-previews): it runs beside its chat as a preview. */
+/* An app the agent built, not saved yet (on for everyone): it runs beside its chat as a preview. */
 html[data-shell="desktop"][data-layout="ai-apps"] .aad-vtpv { flex: none; margin-inline-start: auto; padding: 1px 7px; border: 1px dashed var(--line-2); border-radius: 99px; font-size: var(--wz-text-sm); color: var(--ink-3); }
 html[data-shell="desktop"][data-layout="ai-apps"][data-aad-tabs="rail"] .aad-vtpv { display: none; }
