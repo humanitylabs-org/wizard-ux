@@ -98,7 +98,7 @@ Back: `WizEscapeBack`,`WosBack`; `WizChatsHost.registerBack`/back.push share rec
 | Now playing | `WosMediaWatch`(`media-watch.js`),`WosSkinHost` `api.media`:same-origin media only, inert until watched |
 | Native mic/meeting | `NoteRecorder`,`MicRoute` (`audio/*.java`): `NOTE_SOURCES` notes,`SOURCES` STT,`CommRouteGuard`; `MeetingRecorderService`: update/death pause/resume/undo; orb loan `WosOrbHandoff`; `ProcessExits`/`HangWatch`+rebuilds |
 | Android shell capabilities | `WosDevicePort`, `WosDeviceRecording`, `WosDeviceOrb` (`device-{port,recording,orb}.js`); `wizardDevicePort` v1 (`device/DeviceMessageProtocol.java`); page Camera `PageCamera` |
-| Home-screen apps/safe top | `WizHomeScreenApps.attach/offer/canOffer/pinWidget` +Chats; host: cutout, inset 0 |
+| Home-screen apps / safe top | `WizHomeScreenApps.attach/offer/canOffer/pinWidget`; host: cutout, child inset 0 |
 | Home-screen declaration | `WizHomeScreenCapabilities` (`home-screen-capabilities.js`): sanitize/matcher/replicaPrefix |
 | Long screenshot, text selection | WebView document scroll, `SelectionWebView`, `ScrollCaptureCrashGuard` (`docs/android-document-scroll.md`). |
 
