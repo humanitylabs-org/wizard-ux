@@ -439,10 +439,6 @@
       "help": "One clear mark per chat row.",
       "where": "Settings › Try new features › Clear status marks in Chats"
     },
-    "wizard/working-in-sent": {
-      "help": "Working chats wait in Sent.",
-      "where": "Settings › Try new features › Working chats wait in Sent"
-    },
     "wizard/link-peek": {
       "help": "Desktop: links wait on a card.",
       "where": "Settings › Try new features › Links wait for a tap"
@@ -824,6 +820,7 @@
     "Channels in Chats": "on for all: Chats has Inbox, Tags (your channels) and Sent; a tag shows its chats as posts.",
     "Why a reply failed": "on for all: Chats › Errors and the thread say why a reply failed.",
     "Thread tracker": "retired: Needs you now shows on the reply that needs the owner (Mark done) and in Inbox.",
+    "Working chats wait in Sent": "on for all: it waits in Sent › Working with its spinner; Inbox has no Working section.",
     "Check for updates": "on for all.",
     "Stop write loops": "on for all: an identical save within 10 s is not resent, and over 20 saves a minute to one place pauses.",
     "Apps in Updates": "on for all: Settings › About & updates › Apps.",
