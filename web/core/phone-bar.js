@@ -318,12 +318,12 @@
     return true;
   }
 
-  /* ---- hold cards within thumb reach (wizard-ux issue 2630, switch wizard/hold-cards-thumb, off by default) ----
+  /* ---- hold cards within thumb reach (wizard-ux issue 2630, on for everyone since 9 Dec 2026) ----
    * The phone's hold cards put their most used rows last, right above the icon the thumb holds: the Chats menu draws
    * Inbox · Sent · Archived under Folders (app-chatsswitch.js), the Apps menu opens on Recent (app-appspanel.js). The
    * desktop's narrow-window bar keeps its menus as they are. */
   function thumb() {
-    try { const r = document.documentElement; return r.dataset.shell !== 'desktop' && (r.dataset.tweaks || '').split(' ').includes('wizard/hold-cards-thumb'); } catch (_) { return false; }
+    try { return document.documentElement.dataset.shell !== 'desktop'; } catch (_) { return false; }
   }
 
   /* A tile's own bar shape for the orb (wizard-ux issue 2642: Home's hat, AI chats' bubble at rest, on for

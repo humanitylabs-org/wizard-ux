@@ -45,11 +45,11 @@ function csSheetHtml(S, w, esc, n, top = false) {
   return top ? base + grid : grid + base;
 }
 /* The phone's Chats menu (wizard-ux issue 2232, one menu on the bar): the views in the Apps menu's panel (its rows,
- * header lines and look, core/phone-sections.css .ap-*): Inbox · Sent · Archived first, then the tags and the other
- * agents, each a row with its icon and name. Tap waits, hold and let go picks. */
-/* `thumb` (wizard-ux issue 2630, switch wizard/hold-cards-thumb, off; WizCore.phoneBar.thumb): Folders and Agents on
- * top and Inbox · Sent · Archived last, as a block under the scrolling list that never scrolls away, right above the AI
- * chats icon the thumb is on. Off: the order above, unchanged. */
+ * header lines and look, core/phone-sections.css .ap-*): Folders and Agents on top (thumb() below), then Inbox ·
+ * Sent · Archived as a fixed block, each a row with its icon and name. Tap waits, hold and let go picks. */
+/* `thumb()` (wizard-ux issue 2630, WizCore.phoneBar.thumb, on for everyone on the phone): Folders and Agents on top and
+ * Inbox · Sent · Archived last, as a block under the scrolling list that never scrolls away, right above the AI chats
+ * icon the thumb is on. No folders or agents: one plain list, same order as before the change. */
 function csPanelHtml(S, w, esc, n, thumb = false) {
   const v = S.views(w);
   const row = (key, label, icon, tail = '') => `<div class="ap-row${key === v.cur ? ' ap-cur' : ''}"><button type="button" class="ap-open" role="menuitem" data-csview="${esc(key)}"${key === v.cur ? ' aria-current="true"' : ''} aria-label="${esc(label)}${key === 'inbox' && n ? `, ${esc(n)} waiting` : ''}">`
@@ -181,7 +181,7 @@ window.WizCore.appParts.chatsswitch = function ({ $, appVars, CHATS, CHATS_APP, 
       csQuiet = Date.now() + 700; csState.hold = null;
       const lit = csState.hot, it = e.type === 'pointerup' ? csItemAt(e.clientX, e.clientY) : null;
       if (it) { csPick(it.dataset.csview); return; }
-      // Within thumb reach (wizard-ux issue 2630, switch wizard/hold-cards-thumb): let go on nothing, the card stays,
+      // Within thumb reach (wizard-ux issue 2630, on for everyone on the phone): let go on nothing, the card stays,
       // waiting for a tap (a tap outside or on the tile closes it); a flick is still the flip.
       if (!(flick && !lit) && f.opened && window.WizCore.phoneBar?.thumb?.()) { csEl.dataset.how = 'tap'; return; }
       csClose(); // let go on nothing, or back on the tile: no change

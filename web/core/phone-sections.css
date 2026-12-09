@@ -126,6 +126,20 @@ html:root .ap-panel .ap-starpin.on svg { fill: currentColor; }
 html:root .ap-panel .ap-viewall { display: flex; align-items: center; width: 100%; height: 44px; padding: 0 8px; margin: 0 0 2px; border: 0; border-radius: 10px; background: none;
   color: var(--ap-ink-2); font: 500 .875rem/1.2 var(--wz-font-ui, var(--font, system-ui, sans-serif)); text-align: left; -webkit-tap-highlight-color: transparent; }
 html:root .ap-panel .ap-viewall:active { background: var(--ap-hover); }
+/* View all apps and App Store in the Apps menu (wizard-ux issue 2631, on for everyone): the menu's fixed bottom row.
+ * View all apps on the left, App Store on the right, one line. */
+html:root .ap-panel > .ap-foot:not([hidden]) {
+  flex: none; display: flex; align-items: center; justify-content: space-between; gap: 4px;
+  padding: 2px 6px 6px; border-top: 1px solid color-mix(in srgb, var(--ap-line) 60%, transparent);
+}
+html:root .ap-panel > .ap-foot .ap-viewall { flex: 0 1 auto; width: auto; min-width: 0; margin: 0; white-space: nowrap; }
+html:root .ap-panel > .ap-foot .ap-viewall[aria-current] { color: var(--ap-ink); }
+html:root .ap-panel > .ap-foot .ap-storeb {
+  flex: none; display: flex; align-items: center; height: 44px; padding: 0 8px; margin: 0; border: 0; border-radius: 10px; background: none;
+  color: var(--wz-accent, var(--violet-2)); font: 600 .875rem/1.2 var(--wz-font-ui, var(--font, system-ui, sans-serif)); white-space: nowrap;
+  -webkit-tap-highlight-color: transparent;
+}
+html:root .ap-panel > .ap-foot :is(.ap-viewall, .ap-storeb):active { background: var(--ap-hover); }
 html:root .ap-panel .ap-avail { padding-right: 4px; }
 html:root .ap-panel .ap-getb { flex: none; min-width: 64px; height: 32px; display: grid; place-items: center; padding: 0 14px; margin: 0; box-sizing: border-box; border-radius: 99px;
   border: 1px solid transparent; background: color-mix(in srgb, var(--ap-ink) 12%, var(--wz-panel, var(--bg))); color: var(--wz-accent, var(--violet-2));
@@ -200,6 +214,15 @@ html:root:not([data-shell="desktop"]) .ap-panel[data-ptr]::after {
   left: calc(var(--menu-ptr-x, 50%) - 6px); width: 12px; height: 7px; margin-top: -1px;
   background-color: var(--bg); background-image: linear-gradient(var(--wz-panel, var(--wz-base, var(--bg))), var(--wz-panel, var(--wz-base, var(--bg))));
 }
+
+/* Hold cards within thumb reach (wizard-ux issue 2630, on for everyone): the AI chats card's Inbox · Sent · Archived
+ * block sits under its scrolling Folders list (app-chatsswitch.js draws .cs-foot only when there are Folders or
+ * Agents to put above it), divided like the card's own section headers. The phone only. */
+html:root:not([data-shell="desktop"]) #chatsSwitch > .cs-foot {
+  flex: none; padding: 2px 6px 6px; border-top: 1px solid color-mix(in srgb, var(--ap-line) 60%, transparent);
+}
+html:root:not([data-shell="desktop"]) #chatsSwitch > .ap-body:not(:last-child) { padding-bottom: 2px; }
+html:root:not([data-shell="desktop"]) #chatsSwitch[data-ptr] > .ap-body:first-child:not(:last-child) { border-radius: 17px 17px 0 0; }
 
 /* AI chats pill bar (wizard-ux issue 2235, James, 1 Dec 2026). The phone.
  * 1. Inbox · Sent · Archived float at the bottom on the new-chat button's row (vertically centred on it: the button is
