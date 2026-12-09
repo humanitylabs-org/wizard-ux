@@ -1,8 +1,8 @@
 'use strict';
-// wizard-ux issue 2185: on the desktop with AI chats pinned (dials pinned = ai / both, and the Chats + Messenger view),
-// tapping a notification row in the pinned AI chats panel opened nothing ("Couldn’t open that notification here"),
+// wizard-ux issue 2185: on the desktop with the Chats + Messenger view's AI chats column pinned,
+// tapping a notification row in the pinned AI chats panel opened nothing ("Couldn't open that notification here"),
 // most visibly with Home showing. It must open as the one-message notification thread in that same panel, and
-// "Resolve this" must work there too. Pinned = none keeps opening it in a Chats window on the desk, as before.
+// "Resolve this" must work there too. Outside that view it keeps opening it in a Chats window on the desk, as before.
 // Real desktop shell on a synthetic origin (synthetic notifications and chats, every write refused), 1440x900.
 // Run: QA_PLAYWRIGHT=<playwright> QA_OUT=<dir> node tests/qa-pinned-notification-open.cjs   (QA_WEB=<web> for another build)
 const assert = require('node:assert/strict');
@@ -18,17 +18,17 @@ const NOTES = ['a', 'b'].map((k, n) => ({ id: 'qa-note-' + k, title: 'Synthetic 
 const ROW = { id: 'qa-chat', title: 'A synthetic chat', runtime: 'direct', status: 'completed', updated_at: new Date((now - 3600) * 1000).toISOString(), updatedAt: new Date((now - 3600) * 1000).toISOString(), message_count: 2, messageCount: 2, archived: false, preview: 'Hi there.' };
 const L = '#twinLayer > .win.twin[data-twin="left"]';
 
-async function boot(browser, { view = 'classic', dials = null, cm = false }) {
+async function boot(browser, { view = 'classic', cm = false }) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block', reducedMotion: 'reduce' });
   const entry = { errors: [], writes: [], toasts: [] };
   await context.routeWebSocket('**/*', w => w.close());
-  const mix = { 'wizard/desktop-chats': true, ...(dials ? { 'wizard/desktop-dials': true } : {}), ...(cm ? { 'wizard/chats-messenger-view': true } : {}) };
-  await context.addInitScript(({ view, mix, dials, cm }) => {
+  const mix = { 'wizard/desktop-chats': true, ...(cm ? { 'wizard/chats-messenger-view': true } : {}) };
+  await context.addInitScript(({ view, mix, cm }) => {
     if (window !== top) return;
     if (sessionStorage.getItem('qaBoot')) return; sessionStorage.setItem('qaBoot', '1');
     for (const [k, v] of Object.entries({ 'wos.shell': 'desktop', 'wux.shell': 'desktop', 'wos.desktop-view.v1': view, 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.welcome.v1': 'done', 'wos.skin': 'nebula',
-      'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix, views: { desktop: view === 'ai-apps' ? 'miguel/ai-apps' : '' } }), ...(cm ? { 'wos.desktop-view.cm.v1': '1' } : {}), ...(dials ? { 'wos.desktop-dials.v1': JSON.stringify(dials) } : {}) })) localStorage.setItem(k, v);
-  }, { view, mix, dials, cm });
+      'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix, views: { desktop: view === 'ai-apps' ? 'miguel/ai-apps' : '' } }), ...(cm ? { 'wos.desktop-view.cm.v1': '1' } : {}) })) localStorage.setItem(k, v);
+  }, { view, mix, cm });
   await context.route('**/*', async r => {
     const q = r.request(), u = new URL(q.url()), p = u.pathname;
     if (u.origin !== origin) return r.abort();
@@ -102,11 +102,9 @@ async function tapCase(browser, name, opts, { scope, goHome = true }) {
   const report = [];
   try {
     const cases = [
-      ['pinned-ai-home', { view: 'classic', dials: { dock: 'bottom', pinned: 'ai' } }, { scope: L, goHome: true }],
-      ['pinned-ai-desk', { view: 'classic', dials: { dock: 'bottom', pinned: 'ai' } }, { scope: L, goHome: false }],
-      ['pinned-both-home', { view: 'classic', dials: { dock: 'bottom', pinned: 'both' } }, { scope: L, goHome: true }],
       ['chats-messenger-home', { view: 'classic', cm: true }, { scope: L, goHome: true }],
-      ['pinned-none', { view: 'classic', dials: { dock: 'bottom', pinned: 'none' } }, { scope: '', goHome: false }],
+      ['chats-messenger-desk', { view: 'classic', cm: true }, { scope: L, goHome: false }],
+      ['pinned-none', { view: 'classic', cm: false }, { scope: '', goHome: false }],
     ];
     for (const [name, opts, how] of cases) {
       if (process.env.QA_CASES && !process.env.QA_CASES.split(',').includes(name)) continue;
@@ -123,6 +121,6 @@ async function tapCase(browser, name, opts, { scope, goHome = true }) {
       assert.ok(!(r.resolveToasts || []).some(t => /Couldn.t/.test(t)), `${r.name}: Resolve this does not fail to open (${JSON.stringify(r.resolveToasts)})`);
       assert.ok((r.resolveWrites || []).some(w => /^POST /.test(w)), `${r.name}: Resolve this sends to the agent (${JSON.stringify(r.resolveWrites)})`);
     }
-    console.log(`PASS pinned AI chats: a notification opens in the pinned panel (Home and desk, pinned ai / both, Chats + Messenger) and Resolve this sends; pinned none unchanged`);
+    console.log(`PASS pinned AI chats: a notification opens in the pinned panel (Home and desk, the Chats + Messenger view) and Resolve this sends; pinned none unchanged`);
   } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exit(1); });

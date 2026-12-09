@@ -1,5 +1,5 @@
-// wizard-ux issue 2185: on the desktop with the AI chats pinned on the left (dials pinned = ai / both, or the Chats +
-// Messenger view), tapping a notification in that panel said "Couldn’t open that notification here", most visibly with
+// wizard-ux issue 2185: on the desktop with the AI chats pinned on the left (the Chats + Messenger view), tapping a
+// notification in that panel said "Couldn’t open that notification here", most visibly with
 // Home showing: the shell's contextDraft only looked for a Chats window on the desk and the pinned panel's window is
 // not one. The real web/desktop/desktop-boot.js adapter runs here in a vm (tests/fixtures/q1-desktop-boot.mjs) with the
 // shell's names faked: with the left panel pinned, a notification (and "Resolve this", and a text draft) opens in the

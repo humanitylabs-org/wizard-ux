@@ -1,7 +1,7 @@
 // owner-correction: humanitylabs-org/wizard-ux#2257 · 2026-12-01 · "Something has completely redesigned the entire app rail, the entire background, the entire top bar… change the background opacity and change how windows tile and everything else about the desktop UX? Where did these changes come from?"
 // The Apps column on the left (wizard-ux issues 2237 and 2257, on for everyone; the switch wizard/app-rail is removed):
 // runs the real web/core/experience.js in a vm. The desktop still wears the view it wore (AI apps stays AI apps, never
-// swapped for Desks: issue 2257), the dials stay as they are, a saved on/off for the old switch is cleared and its
+// swapped for Desks: issue 2257), a saved on/off for the old switch is cleared and its
 // first-paint hint is gone. Browser proof (rail, hover, split view, locks, Back, two skins): tests/qa-app-rail.cjs.
 // Run: node --test tests/app-rail.test.mjs
 import test from 'node:test';
@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { read } from './fixtures/tweaks.mjs';
 
-const KEY = 'wos.skin-tweaks.v1', RAIL = 'wizard/app-rail', HINT = 'wos.app-rail.v1', DIALS = 'wizard/desktop-dials';
+const KEY = 'wos.skin-tweaks.v1', RAIL = 'wizard/app-rail', HINT = 'wos.app-rail.v1';
 
 function box({ shell = 'desktop', storage = new Map(), mix = {} } = {}) {
   storage.set(KEY, JSON.stringify({ version: 1, preset: 'none', off: {}, mix }));
@@ -44,14 +44,13 @@ test('the AI apps view stays the AI apps view; no switch, no rail mark, no boot 
   assert.ok(!b.E.state.tweaks.some(t => t.id === RAIL), 'not offered as a switch');
 });
 
-test('a saved on for the removed switch is cleared, the old boot hint goes, the dials stay as they are', async () => {
+test('a saved on for the removed switch is cleared, the old boot hint goes', async () => {
   const storage = new Map([[HINT, '1']]);
-  const b = box({ storage, mix: { [RAIL]: true, [DIALS]: true } }); await b.E.refresh();
+  const b = box({ storage, mix: { [RAIL]: true } }); await b.E.refresh();
   assert.equal(Object.hasOwn(JSON.parse(storage.get(KEY)).mix, RAIL), false, 'the saved on is cleared');
   assert.doesNotMatch(b.html.dataset.tweaks || '', /wizard\/app-rail/, 'its package is never loaded');
   assert.equal(storage.has(HINT), false, 'the first-paint hint is gone');
   assert.equal('appRail' in b.html.dataset, false);
-  assert.ok(b.E.dials, 'the dials still drive the desktop');
 });
 
 test('the phone: nothing changes', async () => {
