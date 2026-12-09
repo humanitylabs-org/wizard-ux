@@ -147,37 +147,37 @@ const report = { origin, web, cases: [] };
         entry.inbox = await rows(); await shot('inbox');
         await go('sent'); await vis('[data-chopen="s-run"]').waitFor({ timeout: 8000 }).catch(() => {});
         await nap(600); entry.sent = await rows(); await shot('sent');
-                  for (const [list, want] of Object.entries(WANT)) for (const [id, m] of Object.entries(want)) {
-            const got = entry[list][id];
-            assert.ok(got, `${list}: ${id} is listed ${JSON.stringify(entry[list])}`);
-            assert.equal(got.mark, m, `${list}: ${id} shows ${m || 'no mark'} ${JSON.stringify(got)}`);
-            assert.ok(got.dots + got.spins <= (m.startsWith('working-') ? 2 : 1), `${list}: ${id} one mark only ${JSON.stringify(got)}`);
-            if (m.startsWith('working')) {
-              assert.ok(got.arc, `${list}: ${id} draws the arc`);
-              assert.equal(got.arc.cap, 'round', 'round caps');
-              assert.ok(Math.abs(parseFloat(got.arc.sw) - 1.67) < 0.02, 'a 1.67 px stroke ' + got.arc.sw);
-              assert.ok(Math.abs(got.arc.size - 12) < 0.6, 'a 12 px arc ' + got.arc.size);
-              const [on, offLen] = got.arc.dash.split(/[ ,]+/).map(parseFloat), circ = on + offLen, deg = on / circ * 360;
-              assert.ok(deg > 270 && deg < 305 && offLen > 1, `an open arc of about 288 degrees, not a closed ring: ${deg}`);
-              assert.notEqual(got.arc.anim, 'none', 'the arc turns');
-              assert.equal(!!got.inner, m !== 'working', `${id}: inner dot only for the two variants`);
-            }
-            if (m === 'new' || m === 'working-new') assert.ok(got.weight >= 600, `${id}: unread title is bold ${got.weight}`);
-            if (m === 'needs' || m === 'working-needs') assert.ok(got.weight >= 600, `${id}: a row that needs him has the bold title ${got.weight}`);
-            if (m === '') assert.ok(got.weight < 600, `${id}: a read row's title is not bold ${got.weight}`);
+        for (const [list, want] of Object.entries(WANT)) for (const [id, m] of Object.entries(want)) {
+          const got = entry[list][id];
+          assert.ok(got, `${list}: ${id} is listed ${JSON.stringify(entry[list])}`);
+          assert.equal(got.mark, m, `${list}: ${id} shows ${m || 'no mark'} ${JSON.stringify(got)}`);
+          assert.ok(got.dots + got.spins <= (m.startsWith('working-') ? 2 : 1), `${list}: ${id} one mark only ${JSON.stringify(got)}`);
+          if (m.startsWith('working')) {
+            assert.ok(got.arc, `${list}: ${id} draws the arc`);
+            assert.equal(got.arc.cap, 'round', 'round caps');
+            assert.ok(Math.abs(parseFloat(got.arc.sw) - 1.67) < 0.02, 'a 1.67 px stroke ' + got.arc.sw);
+            assert.ok(Math.abs(got.arc.size - 12) < 0.6, 'a 12 px arc ' + got.arc.size);
+            const [on, offLen] = got.arc.dash.split(/[ ,]+/).map(parseFloat), circ = on + offLen, deg = on / circ * 360;
+            assert.ok(deg > 270 && deg < 305 && offLen > 1, `an open arc of about 288 degrees, not a closed ring: ${deg}`);
+            assert.notEqual(got.arc.anim, 'none', 'the arc turns');
+            assert.equal(!!got.inner, m !== 'working', `${id}: inner dot only for the two variants`);
           }
-          // Agent parity: a routed agent's running chat that asks him wears the main agent's mark for the same state where
-          // it is listed (Sent › Working: the arc with amber inside; an Inbox: amber, never the arc), and is listed.
-          entry.routedRun = Object.keys(ROUTED).map(a => [a, entry.inbox[`r-${a}-run`]?.mark ?? null, entry.sent[`r-${a}-run`]?.mark ?? null]);
-          for (const a of Object.keys(ROUTED)) {
-            const i = entry.inbox[`r-${a}-run`], st = entry.sent[`r-${a}-run`];
-            assert.ok(i || st, `routed ${a}: its running chat is listed`);
-            if (st) assert.equal(st.mark, entry.sent['s-run-needs'].mark, `routed ${a} in Sent: the main agent's mark ${JSON.stringify(st)}`);
-            if (i) assert.equal(i.mark, 'needs', `routed ${a} in Inbox: amber, no arc ${JSON.stringify(i)}`);
-          }
-          for (const [id, r] of Object.entries(entry.inbox)) assert.ok(!r.mark.startsWith('working') && !r.spins, `Inbox shows no spinner (${id})`);
-          assert.deepEqual([...new Set(Object.values(entry.sent).map(r => r.sec))].sort(), ['sentProcessed', 'sentWorking'], 'Sent keeps Working and Done');
-          assert.ok(['s-run', 's-run-needs', 's-run-new', 's-run-both'].every(id => entry.sent[id].sec === 'sentWorking') && ['d-new', 'd-needs', 'd-read'].every(id => entry.sent[id].sec === 'sentProcessed'), 'Working / Done grouping ' + JSON.stringify(entry.sent));
+          if (m === 'new' || m === 'working-new') assert.ok(got.weight >= 600, `${id}: unread title is bold ${got.weight}`);
+          if (m === 'needs' || m === 'working-needs') assert.ok(got.weight >= 600, `${id}: a row that needs him has the bold title ${got.weight}`);
+          if (m === '') assert.ok(got.weight < 600, `${id}: a read row's title is not bold ${got.weight}`);
+        }
+        // Agent parity: a routed agent's running chat that asks him wears the main agent's mark for the same state where
+        // it is listed (Sent › Working: the arc with amber inside; an Inbox: amber, never the arc), and is listed.
+        entry.routedRun = Object.keys(ROUTED).map(a => [a, entry.inbox[`r-${a}-run`]?.mark ?? null, entry.sent[`r-${a}-run`]?.mark ?? null]);
+        for (const a of Object.keys(ROUTED)) {
+          const i = entry.inbox[`r-${a}-run`], st = entry.sent[`r-${a}-run`];
+          assert.ok(i || st, `routed ${a}: its running chat is listed`);
+          if (st) assert.equal(st.mark, entry.sent['s-run-needs'].mark, `routed ${a} in Sent: the main agent's mark ${JSON.stringify(st)}`);
+          if (i) assert.equal(i.mark, 'needs', `routed ${a} in Inbox: amber, no arc ${JSON.stringify(i)}`);
+        }
+        for (const [id, r] of Object.entries(entry.inbox)) assert.ok(!r.mark.startsWith('working') && !r.spins, `Inbox shows no spinner (${id})`);
+        assert.deepEqual([...new Set(Object.values(entry.sent).map(r => r.sec))].sort(), ['sentProcessed', 'sentWorking'], 'Sent keeps Working and Done');
+        assert.ok(['s-run', 's-run-needs', 's-run-new', 's-run-both'].every(id => entry.sent[id].sec === 'sentWorking') && ['d-new', 'd-needs', 'd-read'].every(id => entry.sent[id].sec === 'sentProcessed'), 'Working / Done grouping ' + JSON.stringify(entry.sent));
         assert.equal(entry.errors.length, 0, 'browser errors: ' + entry.errors.join('; '));
         entry.pass = true;
       } catch (e) { entry.failure = e.stack; const pages = context.pages(); if (pages[0]) await pages[0].screenshot({ path: path.join(out, stem + '-failure.png') }).catch(() => {}); }
