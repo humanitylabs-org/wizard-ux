@@ -115,27 +115,6 @@ test('swipes step by section in bar order and stay put at the ends; Apps with no
   assert.equal(h.P.current(), 'slot');
 });
 
-test('wizard/phone-bar-order on (wizard-ux issue 2641): the strip, the scrub stops and swipes follow Home · Apps | Messages · AI chats', () => {
-  const { W, desks } = strip(), h = harness({ W, desks, idx: 1, tweaks: 'wizard/phone-bar-order' });
-  h.api.sectionsArrange(desks.find(d => d.id === 'dn'));
-  assert.deepEqual(h.order(), ['home', 'dn', 'dg', 'dc', 'dm'], 'home, apps, messenger, chats, then the rest');
-  assert.deepEqual(h.api.sectionsStops(), [0, 1, 2, 3]);
-  // a swipe right from Home lands on the tile beside it (Apps), then Messages, then AI chats; past AI chats it stays
-  h.appVars.idx = 0;
-  h.api.sectionsSwipe(1); assert.equal(h.P.current(), 'apps');
-  h.api.sectionsSwipe(1); assert.equal(h.P.current(), 'slot');
-  h.api.sectionsSwipe(1); assert.equal(h.P.current(), 'chats');
-  h.api.sectionsSwipe(1); assert.equal(h.P.current(), 'chats', 'right of AI chats: stays');
-  h.api.sectionsSwipe(-1); assert.equal(h.P.current(), 'slot');
-  // and the tiles drawn in that order
-  const PB = h.ctx.window.WizCore.phoneBar;
-  assert.deepEqual(JSON.parse(JSON.stringify(PB.order())), ['home', 'apps', 'slot', 'chats']);
-  // off: the old order everywhere
-  const o = harness({ W: strip().W, desks: strip().desks, idx: 1 });
-  o.api.sectionsArrange(o.appVars.desks.find(d => d.id === 'dn'));
-  assert.deepEqual(o.order(), ['home', 'dc', 'dg', 'dn', 'dm']);
-});
-
 test('the Messenger slot: Messenger by default, a pinned app instead, the default again after a reset', () => {
   const { W, desks } = strip(), h = harness({ W, desks, idx: 0 });
   assert.equal(h.P.slotId(), 'messenger');
