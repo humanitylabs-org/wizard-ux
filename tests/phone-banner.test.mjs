@@ -192,6 +192,13 @@ test('the sheet follows the Wizard: Tailscale signed in ticks step 1 and moves p
   assert.match(sh.pc.innerHTML, /<details class="pc-more">[\s\S]*data-pc="copy"/, 'address + Copy under More')
   assert.equal(p.s.WizPhoneBanner.steps.current, 3)
 
+  // localStorage refusing the write (quota, policy) never hides the pairing: the click counts for this session.
+  const r = page({ step: 'serving' })
+  await r.wait(); r.bar.click('open'); await settle()
+  r.s.localStorage.setItem = () => { throw new Error('QuotaExceededError') }
+  r.sheet.click('have-app')
+  assert.deepEqual([1, 2, 3].map(sheetOf(r).stateOf), ['done', 'done', 'open'], 'step 3 revealed without storage')
+
   // A desktop that already knows the app is there opens straight at step 3 once Tailscale is on.
   const q = page({ step: 'serving', stored: { 'wizard.phone-sheet.have-app': '1' } })
   await q.wait(); q.bar.click('open'); await settle()

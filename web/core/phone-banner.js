@@ -26,6 +26,7 @@
   const store = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
   const dismissed = () => stored(KEY, '1');
   let pc = null, bar = null, sheet = null, timer = 0;
+  let haveApp = false;   // "I already have it" this session too, in case localStorage refuses the write
 
   // A phone has opened this Wizard: the Agent Service says phone_seen (the phone shell marks it, markPhoneSeen below).
   // Phones merely on the owner's Tailscale account don't count: the owner's phone is often there already.
@@ -150,13 +151,13 @@
       if (e.target === scrim || e.target.closest('[data-pb="close"]')) { closeSheet(); return; }
       const t = e.target.closest('[data-pb]');
       if (!t) return;
-      if (t.dataset.pb === 'have-app') { store(HAVE_APP, '1'); sync(); }
+      if (t.dataset.pb === 'have-app') { haveApp = true; store(HAVE_APP, '1'); sync(); }
       else if (t.dataset.pb === 'toggle') { const n = Number(t.dataset.step); if (ui.state.done[n]) { toggled[n] = !toggled[n]; sync(); } }
     });
     return { scrim, panel, steps, pcEl, qr, state: null };
   }
   function inputs() {
-    return { on: !!pc?.on, paired: phoneConnected(), haveApp: stored(HAVE_APP, '1'), toggled };
+    return { on: !!pc?.on, paired: phoneConnected(), haveApp: haveApp || stored(HAVE_APP, '1'), toggled };
   }
   // Reflects the state machine in the list: classes, the head's words, which body shows, where phone-connect sits.
   function sync() {
