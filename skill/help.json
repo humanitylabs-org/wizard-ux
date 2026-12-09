@@ -79,12 +79,6 @@
     }
   },
   "sections": {
-    "device-access-off": { "help": "Turn off device access." },
-    "ai-left": { "help": "AI accounts left; models." },
-    "compute": { "help": "Disk, CPU and memory bars." },
-    "network-load": { "help": "Network load and devices." },
-    "backup-status": { "help": "Backup status." },
-    "home-cards": { "help": "Which cards are on Home." },
     "disk-encryption": {
       "help": "Disk: one line saying whether this Wizard's disk is encrypted (e.g. by the box's security chip, or by FileVault on a Mac).",
       "controls": {
