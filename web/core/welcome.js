@@ -532,6 +532,8 @@
     // was connected before the Welcome (a Mac's setup) starts at it instead of the skin.
     solo = at === 'private';
     offered = solo || offerDue(); skipped = false; offerBusy = ''; offerError = ''; linked.clear();
+    // A first-run Welcome (Connect your AI first, too) arms the private-data watch: the offer follows the first private data.
+    if (!reconnect && !solo && H) privateDataWatch(H, true);
     asked = !reconnect && !solo && unnamed(); after = at; saving = false; nameError = ''; prefill = agent();
     step = asked ? 'name' : at; provider = null; connected = false; sending = false; installing = ''; installError = ''; sendError = '';
     el = document.createElement('div');
@@ -813,9 +815,12 @@
       if (!found) return again();
       if (first && !firstRun) { dataDone = true; return stop('had:' + found); }   // not new here: never interrupt an existing Wizard
       if (el || h.busy?.()) return again();                             // after the Welcome or a reply, not over it
-      await pfRead();
+      // (no answer from the box: keep watching; only its answer settles it)
+      const last = pf, fresh = await pfRead();
+      if (!fresh) { pf = last; return again(); }
+      if (el) return again();
       dataDone = true; dataWatching = false;
-      if (!pf || !offerDue() || el) { log('data:no-offer'); return; }
+      if (!offerDue()) { log('data:no-offer'); return; }
       log('data:offer:' + found); open('private');
     };
     tick();

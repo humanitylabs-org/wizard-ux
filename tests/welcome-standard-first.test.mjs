@@ -136,6 +136,27 @@ test('the first chat account connected in Messenger opens the private AI offer o
   assert.ok(d.W.log.some(l => /^data:offer:messenger$/.test(l)))
 })
 
+test('Connect your AI first, then Messenger: the offer follows the first chat account (Codex P2)', async () => {
+  const box = fakeBox({ pf: OFF, messenger: [] }), d = device(box)
+  await d.boot()
+  d.press('provider', { app: 'wizard-chatgpt' })
+  box.providers = [{ slug: 'openai-codex', authenticated: true }]
+  assert.ok(await until(() => title(d.html()) === 'Pick a skin'))
+  d.W.close()
+  box.messenger = [{ network: 'whatsapp', name: 'Ana' }]
+  assert.ok(await until(() => title(d.html()) === 'Want a fully private AI?'))
+  d.press('offer', { offer: 'later' }); assert.ok(await until(() => !d.shown()))
+})
+
+test('a failed read of the offer state keeps watching (Codex P2)', async () => {
+  const box = fakeBox({ pf: OFF, messenger: [{ network: 'whatsapp', name: 'Ana' }], providers: [{ slug: 'openai-codex', authenticated: true }] }), d = device(box)
+  const real = box.fetch.bind(box); let fails = 1
+  box.fetch = async (url, init) => { if (String(url).endsWith('/wizard/v1/private-first') && (init?.method || 'GET') === 'GET' && box.messengerRead && fails > 0) { fails--; throw new Error('offline') } if (String(url) === '/messenger/api/agent-levels') box.messengerRead = true; return real(url, init) }
+  await d.boot({ deeplinked: true })
+  assert.ok(await until(() => title(d.html()) === 'Want a fully private AI?', 5000))
+  d.press('offer', { offer: 'later' }); assert.ok(await until(() => !d.shown()))
+})
+
 test('a Wizard past its first run that already held private data is never interrupted', async () => {
   const box = fakeBox({ pf: OFF, firstRun: false, messenger: [{ network: 'signal', name: 'Ana' }], providers: [{ slug: 'openai-codex', authenticated: true }] })
   const d = device(box)
