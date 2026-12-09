@@ -1,11 +1,11 @@
 'use strict';
-// No agent name on Chats rows for a one-agent owner (wizard-ux issue 2079, switch wizard/single-agent-names), in a real
-// browser, disposable synthetic box only. Phone 412x915 (QA_SHELLS=phone,classic adds the Classic desktop).
-//   QA_AGENTS=1 (default): the box has one agent (Oscar). With the switch on, Inbox and Sent rows have no "Oscar" line:
-//     the title is the top line with the time beside it, the pin mark before the title; a tagged chat keeps its tag
-//     name; a waiting background task has no name either. With QA_SWITCH=off every row keeps "Oscar" as today.
-//   QA_AGENTS=2: the box has two agents (Oscar and Ada). With the switch on every row still names its agent.
-//   QA_WEB=<git archive main>/web with QA_SWITCH=off writes list-*.html to compare byte for byte with the branch.
+// No agent name on Chats rows for a one-agent owner (wizard-ux issue 2079, on for everyone since James's yes, 9 Dec
+// 2026; the wizard/single-agent-names switch is gone), in a real browser, disposable synthetic box only. Phone
+// 412x915 (QA_SHELLS=phone,classic adds the Classic desktop).
+//   QA_AGENTS=1 (default): the box has one agent (Oscar). Inbox and Sent rows have no "Oscar" line: the title is the
+//     top line with the time beside it, the pin mark before the title; a tagged chat keeps its tag name; a waiting
+//     background task has no name either.
+//   QA_AGENTS=2: the box has two agents (Oscar and Ada). Every row still names its agent.
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
 const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
@@ -13,7 +13,7 @@ const fs = require('node:fs'), path = require('node:path');
 const repo = path.resolve(__dirname, '..'), origin = process.env.QA_ORIGIN || 'https://chats-single-agent-names-2079.test', prefix = '/wizard-os-home/';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'chats-single-agent-names-evidence');
 const SHELLS = (process.env.QA_SHELLS || 'phone').split(','), SKINS = (process.env.QA_SKINS || 'nebula').split(',');
-const SW = process.env.QA_SWITCH !== 'off', NAGENTS = Number(process.env.QA_AGENTS || 1), ID = 'wizard/single-agent-names';
+const NAGENTS = Number(process.env.QA_AGENTS || 1);
 fs.mkdirSync(out, { recursive: true });
 const now = Date.now(), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms)), M = 60e3, D = 864e5;
 const REC = 'inbox_' + 'b'.repeat(24);
@@ -34,18 +34,18 @@ const raw = (sid, s) => ({ id: sid, title: s.title, runtime: 'direct', status: s
 const SEEN = () => ({ state: { initializedAt: 1, threads: Object.fromEntries(Object.entries(THREADS).filter(([k]) => k !== 'qa-new').map(([k, s]) => [`direct:${k}`, { updatedAt: iso(s.at), assistantActivityAt: iso(s.at), seenAt: s.at + 60e3 }])) } });
 const SENT = () => ({ rows: [{ id: 'sent_' + 'c'.repeat(24), at: now - 5 * D, source: 'orb', text: 'Urgent: the kitchen tap is leaking', route: 'agent', decided_by: 'model', state: 'done', thread_id: 'qa-urgent', urgent: true, tags: [] },
   { id: 'sent_' + 'd'.repeat(24), at: now - 3 * D, source: 'orb', text: 'Plan the garden beds', route: 'agent', decided_by: 'model', state: 'done', thread_id: 'qa-read', tags: [] }], next: null, check: null });
-const report = { origin, web, switch: SW ? 'on' : 'off', agents: NAGENTS, cases: [] };
+const report = { origin, web, agents: NAGENTS, cases: [] };
 (async () => {
   const browser = await chromium.launch();
   try {
     for (const shell of SHELLS) for (const skin of SKINS) {
-      const phone = shell === 'phone', stem = `${shell}-${skin}-${NAGENTS}agent${NAGENTS > 1 ? 's' : ''}-${SW ? 'on' : 'off'}`;
+      const phone = shell === 'phone', stem = `${shell}-${skin}-${NAGENTS}agent${NAGENTS > 1 ? 's' : ''}`;
       const entry = { stem, errors: [], refused: [] }; report.cases.push(entry);
       THREADS = fresh(); BOX = boxFresh();
       const context = await browser.newContext({ viewport: phone ? { width: 412, height: 915 } : { width: 1440, height: 960 }, isMobile: phone, hasTouch: phone, serviceWorkers: 'block', ...(phone ? { userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' } : {}) });
       try {
         await context.routeWebSocket('**/*', w => w.close());
-        const mix = { 'wizard/desktop-chats': true, ...(SW ? { [ID]: true } : {}) };
+        const mix = { 'wizard/desktop-chats': true };
         await context.addInitScript(({ shell, skin, mix }) => {
           if (window !== top) return;
           if (sessionStorage.getItem('qaBoot')) return; sessionStorage.setItem('qaBoot', '1');
@@ -116,14 +116,12 @@ const report = { origin, web, switch: SW ? 'on' : 'off', agents: NAGENTS, cases:
         await page.waitForFunction(() => !!document.querySelector('.ch-list [data-chrunopen="qa-bg"]') && !!document.querySelector('.ch-list .ch-ib-wrap.pinned [data-chopen="qa-urgent"]'), null, { timeout: 15000 }).catch(() => {});
         await page.waitForFunction(() => (window.WosAgents?.list || []).length > 0, null, { timeout: 10000 }).catch(() => {});
         await nap(800);
-        entry.on = await page.evaluate(id => (document.documentElement.dataset.tweaks || '').split(' ').includes(id), ID);
         entry.inbox = await lay();
         await shot('1-inbox');
         fs.writeFileSync(path.join(out, `list-${stem}.html`), await page.evaluate(() => [...document.querySelectorAll('.ch-list')].find(n => n.getClientRects().length).innerHTML.replace(/\b\d+(m|h|d)\b/g, 'T')));
         const by = Object.fromEntries(entry.inbox.map(r => [r.id, r]));
         for (const id of ['qa-new', 'qa-read', 'qa-needs', 'qa-urgent', 'qa-bg']) assert.ok(by[id], id + ' is in Inbox ' + JSON.stringify(entry.inbox.map(r => r.id)));
-        assert.equal(entry.on, SW, 'switch state on the page');
-        const hide = SW && NAGENTS === 1;
+        const hide = NAGENTS === 1;
         if (NAGENTS === 1) assert.equal(by['qa-new'].from, 'Trip', 'a tagged chat keeps its tag name');
         else assert.ok(['Trip', 'Oscar'].includes(by['qa-new'].from), 'two agents: the tag or the agent name ' + JSON.stringify(by['qa-new']));
         for (const id of ['qa-read', 'qa-needs', 'qa-urgent', 'qa-bg']) {
@@ -133,18 +131,6 @@ const report = { origin, web, switch: SW ? 'on' : 'off', agents: NAGENTS, cases:
           assert.ok(r.time && r.title, id + ': time and title ' + JSON.stringify(r));
         }
         assert.ok(by['qa-urgent'].pin, 'the pin mark shows'); if (hide) assert.ok(by['qa-urgent'].pinBeforeTitle, 'pin mark before the title');
-        // Sent: the same rows.
-        // Switch off, one agent: turning the switch on (as the Tracker's Try it does) repaints the open list, no reload.
-        if (!SW && NAGENTS === 1) {
-          await page.evaluate(id => window.WosExperience.toggle(id), ID);
-          await page.waitForFunction(() => !document.querySelector('.ch-list .ch-ib-wrap [data-chopen="qa-read"]')?.closest('.ch-ib-wrap')?.querySelector('.ch-ib-from'), null, { timeout: 10000 });
-          entry.flipped = await lay();
-          assert.equal(entry.flipped.find(r => r.id === 'qa-read').from, null, 'flipped on: no agent name');
-          await shot('1b-flipped-on');
-          await page.evaluate(id => window.WosExperience.toggle(id), ID);
-          await page.waitForFunction(() => !!document.querySelector('.ch-list .ch-ib-wrap [data-chopen="qa-read"]')?.closest('.ch-ib-wrap')?.querySelector('.ch-ib-from'), null, { timeout: 10000 });
-          assert.equal((await lay()).find(r => r.id === 'qa-read').from, 'Oscar', 'flipped back off: the name is back');
-        }
         // Sent: through the title's view switcher (Inbox ▾ › Sent), as a person does.
         // (the desktop list has Inbox / Sent tabs instead)
         if (await page.locator('.ch-list [data-chtab="sent"]').filter({ visible: true }).count()) await vis('.ch-list [data-chtab="sent"]').click();
@@ -162,10 +148,10 @@ const report = { origin, web, switch: SW ? 'on' : 'off', agents: NAGENTS, cases:
         assert.equal(entry.refused.filter(x => x.reason === 'unexpected-write').length, 0, 'unexpected writes: ' + JSON.stringify(entry.refused));
         entry.pass = true;
       } catch (e) { entry.failure = e.stack; const pages = context.pages(); if (pages[0]) await pages[0].screenshot({ path: path.join(out, stem + '-failure.png') }).catch(() => {}); }
-      finally { fs.writeFileSync(path.join(out, `report-${NAGENTS}-${SW ? 'on' : 'off'}.json`), JSON.stringify(report, null, 2)); await context.close(); }
+      finally { fs.writeFileSync(path.join(out, `report-${NAGENTS}.json`), JSON.stringify(report, null, 2)); await context.close(); }
     }
   } finally { await browser.close(); }
   const failed = report.cases.filter(c => !c.pass);
-  console.log(JSON.stringify({ switch: SW ? 'on' : 'off', agents: NAGENTS, cases: report.cases.length, passed: report.cases.length - failed.length, failed: failed.map(c => c.stem + ': ' + String(c.failure).split('\n')[0]) }));
+  console.log(JSON.stringify({ agents: NAGENTS, cases: report.cases.length, passed: report.cases.length - failed.length, failed: failed.map(c => c.stem + ': ' + String(c.failure).split('\n')[0]) }));
   if (failed.length || !report.cases.length) process.exitCode = 1;
 })().catch(e => { console.error(e); process.exitCode = 1; });
