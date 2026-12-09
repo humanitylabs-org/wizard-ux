@@ -134,6 +134,25 @@
   }
   function retry() { if (status === 'error' && req) { void run(); } }
 
+  /* An app's own Look up (WizardApp.lookup.explain through core/app-services.js): the same system route, one validated
+   * answer and no popover. Only the words and their passage cross; an app never names an agent or a thread. Resolves
+   * {text, model} or {unavailable:true, reason} (the server's plain reason: what is missing); bad input rejects. */
+  async function explain(o, signal) {
+    const n = normalise(String(o?.text ?? ''), typeof o?.before === 'string' ? flat(o.before).slice(-SIDE) : '', typeof o?.after === 'string' ? flat(o.after).slice(0, SIDE) : '');
+    if (!n.text || tooBig(n.text)) throw Object.assign(new Error('Select a word or short phrase to explain.'), { status: 400 });
+    const c = new AbortController(), timer = setTimeout(() => c.abort(), DEADLINE), stop = () => c.abort();
+    signal?.addEventListener?.('abort', stop, { once: true });
+    try {
+      const done = await stream({ text: n.text, before: n.before, after: n.after }, () => {}, c.signal);
+      if (!valid(done)) return { unavailable: true, reason: 'AI explanation unavailable. Tap Look up again to retry.' };
+      return { text: done.text.trim(), model: done.model };
+    } catch (err) {
+      if (err.status === 400) throw Object.assign(new Error('Select a word or short phrase to explain.'), { status: 400 });
+      const said = typeof err.detail === 'string' ? err.detail.replace(/\s+/g, ' ').trim().slice(0, 240) : '';
+      return { unavailable: true, reason: said || 'AI explanation unavailable. Tap Look up again to retry.' };
+    } finally { clearTimeout(timer); signal?.removeEventListener?.('abort', stop); }
+  }
+
   function open(o) {
     const text = String(o?.text || '').trim(); if (!text) return false;
     abort(); // a newer lookup supersedes the last one
@@ -177,7 +196,7 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bind); else bind();
 
-  window.WosLookup = { open, close, back, retry, contextOf, normalise, MODEL, clearCache: () => cache.clear(), holds: n => inside(n),
+  window.WosLookup = { open, close, back, retry, explain, contextOf, normalise, MODEL, clearCache: () => cache.clear(), holds: n => inside(n),
     get isOpen() { return status !== 'closed' && !!el && !el.hidden; },
     get state() { return { open: status !== 'closed' && !!el && !el.hidden, status, term, text: shown, model, request: req ? { ...req } : null, selectable: !!el && getComputedStyle(el).userSelect !== 'none' }; } };
 })();

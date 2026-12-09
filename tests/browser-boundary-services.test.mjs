@@ -147,6 +147,16 @@ test('share out: the shell\'s own sheet (never direct), only the app\'s text fie
   assert.throws(() => off.call('share.text', { text: 'x' }), /not verified/);
 });
 
+test('look up: the system Look up answers a verified sandboxed app with only the three strings', async () => {
+  const asked = [];
+  const f = fixture({ win: { WosLookup: { explain: async q => { asked.push(q); return { text: 'The divine word or reason.', model: 'gpt-5.4-mini' }; } } } });
+  assert.deepEqual({ ...(await f.call('lookup.explain', { text: 'logos', before: 'In the beginning was the', after: '.', agent: 'main', session: 's' })) }, { text: 'The divine word or reason.', model: 'gpt-5.4-mini' });
+  assert.deepEqual(Object.keys(asked[0]), ['text', 'before', 'after']);
+  await assert.rejects(f.call('lookup.explain', { text: 'x'.repeat(513) }), /Invalid Look up text/);
+  const off = fixture({ ready: false, win: { WosLookup: { explain: async () => ({}) } } });
+  assert.throws(() => off.call('lookup.explain', { text: 'logos' }), /not verified/);
+});
+
 test('transcription: the box\'s transcriber, within a per-app budget', async () => {
   const f = fixture();
   assert.deepEqual({ ...(await f.call('voice.transcribe', { file: new Blob(['abcd']), language: 'en' })) }, { text: 'hi' });

@@ -4,7 +4,7 @@
   'use strict';
   if (window.WizAppServices) return;
   const VERSION = 1, ORIGIN = location.origin, frames = new Map();
-  const OPS = new Set(['ready', 'share.text', 'share.file', 'share.wizard', 'voice.transcribe', 'share.receive', 'share.targets', 'share.pending', 'share.ack', 'capture.pending', 'capture.ack', 'update.hold', 'update.release', 'badge.set', 'titlebar.set', 'tabs.set', 'chat.actions', 'orb.set', 'audio.duck', 'identity.info', 'identity.sign', 'identity.nip44_encrypt', 'identity.nip44_decrypt', 'shell.openCompanion', 'shell.closeCompanion', 'shell.postCompanion', 'shell.focusApp']);
+  const OPS = new Set(['ready', 'share.text', 'share.file', 'share.wizard', 'voice.transcribe', 'lookup.explain', 'share.receive', 'share.targets', 'share.pending', 'share.ack', 'capture.pending', 'capture.ack', 'update.hold', 'update.release', 'badge.set', 'titlebar.set', 'tabs.set', 'chat.actions', 'orb.set', 'audio.duck', 'identity.info', 'identity.sign', 'identity.nip44_encrypt', 'identity.nip44_decrypt', 'shell.openCompanion', 'shell.closeCompanion', 'shell.postCompanion', 'shell.focusApp']);
   let registry, available = null, serial = 0, rootArm = null;
   // Share receiving (docs/SHARE-SHEET.md): the share sheet hands its per-app ops here once, at shell load, before
   // any app frame exists; they are never on a global, so a frame reaches only its own app id's items.
@@ -21,6 +21,20 @@
     if (!config?.transcribe) return { unavailable: true };
     try { const result = await config.transcribe(file, { language: opts.language || '', prompt: config.voicePrompt?.() || '' }); return { text: String(result.text || '').trim() }; }
     catch (e) { if (e.code === 'no_voice') return { unavailable: true }; throw e; }
+  }
+  // Apps use the system Look up (core/lookup-pop.js -> Agent Service /wizard/v1/lookup/stream, wizard-agent-service
+  // issue 885): only the words and their passage cross the frame; the owner's session and the model route stay here.
+  // Two at a time per app, so a page cannot spend the owner's subscription in a loop.
+  const lookupUse = new Map();
+  async function lookupExplain(appId, args) {
+    const q = args && typeof args === 'object' ? args : {};
+    for (const k of ['text', 'before', 'after']) if (q[k] != null && (typeof q[k] !== 'string' || q[k].length > (k === 'text' ? 512 : 4000))) throw fault('Invalid Look up text');
+    if (!window.WosLookup?.explain) return { unavailable: true, reason: 'Look up is not available in this Wizard yet.' };
+    const running = lookupUse.get(appId) || 0;
+    if (running >= 2) return { unavailable: true, reason: 'Look up is busy with other questions. Tap Look up again in a moment.' };
+    lookupUse.set(appId, running + 1);
+    try { return await window.WosLookup.explain({ text: q.text, before: q.before, after: q.after }); }
+    finally { const n = (lookupUse.get(appId) || 1) - 1; if (n) lookupUse.set(appId, n); else lookupUse.delete(appId); }
   }
   // Vault is an independent op group. Native uses the one device envelope, never an app-supplied appId.
   for (const op of ['vault.has', 'vault.seal', 'vault.open', 'vault.forget']) OPS.add(op);
@@ -893,6 +907,7 @@
         return window.WizBackgroundAudio.request(source, method, params);
       }}) }),
       voice: Object.freeze({ stripAddress(text) { check(); return window.WizConfig.stripAddress(String(text || '')); }, async transcribe(file, opts) { check(); const result = await transcribeFile(file, opts); check(); return result; } }),
+      lookup: Object.freeze({ async explain(q) { check(); const result = await lookupExplain(st.appId, q); check(); return result; } }),
       theme: Object.freeze({ get() { check(); return window.WizAppearance?.get(frameOf(st)) || null; } }),
       update: Object.freeze({ hold, available() { check(); return available; } }),
       capture: Object.freeze({ attach: () => { check(); if (st.frame.dataset?.voiceService) throw fault('Voice service has no capture authority'); return start({}, true); },
@@ -1079,6 +1094,7 @@
       if (d.op === 'share.wizard') value = await svc.share.wizard(d.args);
       if (d.op === 'share.file') value = await svc.share.file(d.args?.file, d.args?.options);
       if (d.op === 'voice.transcribe') value = await svc.voice.transcribe(d.args?.file, { language: d.args?.language });
+      if (d.op === 'lookup.explain') value = await svc.lookup.explain(d.args);
       if (d.op === 'share.receive') value = svc.share.receive(d.args);
       if (d.op === 'share.targets') value = svc.share.targets(d.args?.targets);
       if (d.op === 'share.pending') value = svc.share.pending();
@@ -1367,6 +1383,7 @@
         const take = transcribeBudget(st.appId, args?.file);
         return transcribeFile(args?.file, { language: args?.language }).finally(take);
       }
+      if (method === 'lookup.explain') return lookupExplain(st.appId, args);
       // Receiving shares (docs/SHARE-SHEET.md): the same per-app ops a same-origin frame uses, always for this window's
       // installed app id (never one the page names). An item stays pending, claimed by this window, until the app acks
       // that it placed it; browser-boundary.js lets only the item's own share fields cross.
