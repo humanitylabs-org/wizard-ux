@@ -147,7 +147,7 @@ window.WizCore.desktopParts.keys = function ({ $, $$, C, CHATS, closedWins, clos
       // (measured from where each was put, not its box mid-way through its pop-in animation, which is smaller)
       const at0 = o => { const l = parseFloat(o.style.left), t = parseFloat(o.style.top); return Number.isFinite(l) && Number.isFinite(t) ? { left: l, top: t, right: l + o.offsetWidth, bottom: t + o.offsetHeight } : o.getBoundingClientRect(); };
       const taken = [...el.querySelectorAll('.kh-chip, .kh-legend')].filter(o => o !== c).map(at0);
-      const [sx, sy] = edge === 'left' ? [w + 3, 0] : edge === 'right' ? [-(w + 3), 0] : edge === 'bottom' || y + h + 3 > innerHeight - 4 ? [0, -(h + 3)] : [0, h + 3];
+      const [sx, sy] = y + h + 3 > innerHeight - 4 ? [0, -(h + 3)] : [0, h + 3];
       for (let k = 0; k < 8 && taken.some(o => x < o.right + 2 && x + w > o.left - 2 && y < o.bottom + 2 && y + h > o.top - 2); k++) { x += sx; y += sy; }
       c.style.left = x + 'px'; c.style.top = y + 'px';
       return c;
