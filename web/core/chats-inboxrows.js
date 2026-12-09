@@ -532,8 +532,8 @@ window.WizCore.chatsParts.inboxrows = function ({ actMark, actNeeds, actUnread, 
     // so no count badge and no source name before the line; the line is the newest title (bell first), then, for 3+
     // alerts, the other titles as small chips on that same line (each once, ×N; never the newest one again).
     const pile = n > 0;
-    const title = pile ? `${n} alerts from ${from}` : n ? it.items.slice(0, 4).map(ibNoteTitle).join(' · ') : ibNoteTitle(it);
-    const line = pile ? ibNoteTitle(it) : (it.source === 'cron' && !n ? 'Scheduled job · ' : '') + clip(notePlain(it.message), ibCard ? 280 : 160);
+    const title = pile ? `${n} alerts from ${from}` : ibNoteTitle(it);
+    const line = pile ? ibNoteTitle(it) : (it.source === 'cron' ? 'Scheduled job · ' : '') + clip(notePlain(it.message), ibCard ? 280 : 160);
     const chips = pile && n > 2 ? (globalThis.WizCore.alertCards.chips?.(it.items.slice(1).map(ibNoteTitle)) || []).filter(c => c.t !== line).slice(0, 3) : [];
     const extra = chips.length ? `<span class="ch-acard-chips">${chips.map(c => `<span class="ch-acard-chip">${esc(clip(c.t, 40))}${c.n > 1 ? `<i> ×${c.n}</i>` : ''}</span>`).join('')}</span>` : '';
     const lbl = `Alert from ${n ? `${from}: ${n} waiting · newest ${ibNoteTitle(it)}` : `${from}: ${ibNoteTitle(it)}`}`;
@@ -545,7 +545,7 @@ window.WizCore.chatsParts.inboxrows = function ({ actMark, actNeeds, actUnread, 
     return ibRow({ key: n ? `notifg:${esc(it.group)}:${later ? 'l' : 'a'}` : `notif:${esc(it.id)}`, wrap: ` ch-al-wrap${later ? ' later' : ''}${pile ? ` ch-acard-pile${n > 2 ? ' is-deep' : ''}` : ''}`, cls: ` ch-notif-row${m === 'new' ? ' unread' : ''}${m === 'needs' ? ' needs' : ''}`,
       open: `data-chnotif="${esc(it.id)}"${it.app ? ` data-chnotif-app="${esc(it.app)}"` : ''}${n ? ` data-chnotif-group="${esc(it.group)}"` : ''} aria-label="${esc(clip(lbl, 200))}" aria-haspopup="dialog" aria-keyshortcuts="Shift+F10"`,
       tip: `${n ? 'Open the newest · the rest are listed under it' : 'Open'} · hold or open the context menu for actions`, av, from: pile ? '' : `${tiBell ? '' : IB_BELL}${esc(clip(from, 40))}`, ti: tiBell ? ibTiCls(from) : '', time: esc(ago(new Date(noteAt(it)).toISOString())),
-      title: esc(clip(title, 160)), mark: `${n && !pile ? `<span class="ch-al-n" aria-label="${n} alerts">${n > 99 ? '99+' : n}</span>` : ''}${ibMark(m)}`, line: pile ? `${IB_BELL}${esc(clip(line, 160))}${extra}` : esc(line),
+      title: esc(clip(title, 160)), mark: ibMark(m), line: pile ? `${IB_BELL}${esc(clip(line, 160))}${extra}` : esc(line),
       act: ibCard ? ibcOpen(`data-ibcnote="${esc(it.id)}"`, title) : '', card: ibCard ? `data-ibc="note" data-ibc-id="${esc(it.id)}" data-ibc-ids="${esc((n ? it.items.map(x => x.id) : [it.id]).join(' '))}"` : '' });
   }
   /* Working chats wait in Sent (wizard-ux issue 2123, on for everyone since James's yes, 9 Dec 2026; Miguel: "while the

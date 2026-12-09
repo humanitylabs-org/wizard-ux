@@ -1,7 +1,7 @@
 // wizard-ux issue 2059: a notification stack in Chats lists every waiting item from one source (newest first, up to
 // 50), so the owner can bulk-process them in one pass. It used to show 6 in the quiet stack and 5 in "More from".
 // Owner's words (Miguel, 28 Nov 2026): "if the goal is to bulk process it then let me bulk process it".
-// Runs the real noteStackHtml and noteMoreHtml from web/core/chats-drafts.js and counts the cards in their markup.
+// Runs the real noteStackHtml from web/core/chats-drafts.js and counts the cards in its markup.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -20,11 +20,6 @@ const stack = (n, open = 0) => {
   const all = items(n), cur = all[open];
   const html = runRecording(`${block(js, '  function noteDeck(cur) {')}\n${block(js, '  function noteCardsHtml(NV, body, acts) {')}\n${block(js, '  function noteStackHtml(NV, body, acts) {')}\nthis.html = noteStackHtml;`, { ...env(all, cur, true), window: { WizConfig: { agent: () => 'Wingman' } } })
     .html({ id: cur.id, item: cur }, '<div class="bub">' + cur.message + '</div>', '');
-  const doc = createDocument(); doc.body.innerHTML = html; return doc;
-};
-const more = (n, open = 0) => {
-  const all = items(n), cur = all[open];
-  const html = runRecording(`${block(js, '  function noteMoreHtml(NV) {')}\nthis.html = noteMoreHtml;`, env(all, cur, false)).html({ id: cur.id, item: cur });
   const doc = createDocument(); doc.body.innerHTML = html; return doc;
 };
 const notes = doc => [...doc.querySelectorAll('.ch-acards-x, .ch-notif-more-x')].map(p => p.textContent);
@@ -49,13 +44,4 @@ test('issue 2059: the deck caps at 50, then says how many older ones wait', () =
   const doc = stack(60);
   assert.equal(doc.querySelectorAll('.ch-acard').length, 50, '50 cards');
   assert.deepEqual(notes(doc), ['and 10 older · they move up as you finish these']);
-});
-
-test('issue 2059: "More from <source>" in a normal thread lists all 20 others, capped at 50', () => {
-  let doc = more(21);
-  assert.equal(doc.querySelectorAll('[data-chnotif-go]').length, 20, 'all 20 others show');
-  assert.deepEqual(notes(doc), []);
-  doc = more(61);
-  assert.equal(doc.querySelectorAll('[data-chnotif-go]').length, 50, 'capped at 50');
-  assert.deepEqual(notes(doc), ['and 10 more · the next ones move up as you finish these']);
 });

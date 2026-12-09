@@ -10,7 +10,7 @@
 'use strict';
 window.WizCore = window.WizCore || {};
 window.WizCore.chatsParts = window.WizCore.chatsParts || {};
-window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName, agentRec, AGS, approvalHtml, attachTray, BOOM, canMarkDone, ch, chanNeeds, chanTitle, clearReading, clip, CLIP_SVG, dailyHtml, dailyName, dailyWatch, draftKey, esc, growTa, H, hasContent, inboxHeadHtml, INC, jumpPillsHtml, keepLoadedImages, keptSheet, KIT, LIVE, loadDraft, MARK_DONE_SVG, md, needsAsk, needsMark, needsShown, newChatHtml, noteIcon, noteMoreHtml, noteQuiet, noteRouteHtml, noteCardsHead, noteStackHtml, noteTactsHtml, notifOf, OUTBOX, PAGE, quickLinksHtml, rebuildAround, replyBubble, replyStd, restoreSheet, rowOf, scrollBox, showBoomMessage, skelThread, STI, stiKind, syncDocumentThread, syncStream, threadActions, threadState, timeTag, turnAt, turnHtml, watchTracker, winAgent, winTitle }) {
+window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName, agentRec, AGS, approvalHtml, attachTray, BOOM, canMarkDone, ch, chanNeeds, chanTitle, clearReading, clip, CLIP_SVG, dailyHtml, dailyName, dailyWatch, draftKey, esc, growTa, H, hasContent, inboxHeadHtml, INC, jumpPillsHtml, keepLoadedImages, keptSheet, KIT, LIVE, loadDraft, MARK_DONE_SVG, md, needsAsk, needsMark, needsShown, newChatHtml, noteIcon, noteCardsHead, noteStackHtml, noteTactsHtml, notifOf, OUTBOX, PAGE, quickLinksHtml, rebuildAround, replyBubble, replyStd, restoreSheet, rowOf, scrollBox, showBoomMessage, skelThread, STI, stiKind, syncDocumentThread, syncStream, threadActions, threadState, timeTag, turnAt, turnHtml, watchTracker, winAgent, winTitle }) {
   let echoed, localSent, pendingFor, pendingHtml, PW, reconcileSent, retryShown, threadAlive, threadErrHtml, turnsCurrent; // late-bound: chats.js declares these after the call, see bindLate
   // The live work row for sends the transcript doesn't show yet: WosWork's own row (dots, Working, the timer from the send).
   // A send counts from the tap until the box lists its run (sent, no row yet); never a failed or held one.
@@ -165,18 +165,13 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
     const NV = isNew && !pend.length ? notifOf(w) : null;
     const noteBox = NV && el.dataset.notificationId === NV.id ? el.querySelector('.ch-msgs') : null;
     const notificationScroll = noteBox ? scrollBox(noteBox).scrollTop : 0;
-    const NQ = !!NV && noteQuiet();
+    const NQ = !!NV;
     // Alerts as equal cards (wizard-ux issue 2214): the header names the deck ("5 alerts from
     // Oscar" / "Newest first · tap one to read it", or "Mail" / "1 alert · 3h ago"); the composer is about the open card.
     const AC = NQ && typeof noteCardsHead === 'function' ? noteCardsHead(NV) : null;
     // A picture line (`MEDIA:/abs/path.png`) in the body shows as the picture itself (wizard-ux issue 2492, chat-kit noteMedia).
     const noteMd = t => KIT.noteMedia ? KIT.noteMedia.md(t) : md(t), noteText = t => KIT.noteMedia ? KIT.noteMedia.text(t) : esc(t);
-    if (NV) msgs = `<div class="msg a ch-notif" data-morph-key="notif:${esc(NV.id)}"><div class="bub">${noteMd(NV.item?.message ?? NV.reply.message)}</div>${NV.item?.details && NV.item.details !== NV.item.message ? `<section class="ch-notif-details" aria-label="Original alert"><h2>Original alert</h2><div class="ch-notif-original">${noteText(NV.item.details)}</div></section>` : ''}<div class="mmeta">${NV.item?.time ? timeTag(NV.item.time * 1000) : ''}<span class="ch-notif-src">${NV.item?.source === 'cron' ? 'Scheduled job' : NV.item?.app ? esc(NV.item.appName || NV.item.app) : 'Notification'}</span></div></div>`;
-    if (NQ) msgs = noteStackHtml(NV, `<div class="bub">${noteMd(NV.item?.message ?? NV.reply.message)}</div>${NV.item?.details && NV.item.details !== NV.item.message ? `<section class="ch-notif-details" aria-label="Original alert"><h2>Original alert</h2><div class="ch-notif-original">${noteText(NV.item.details)}</div></section>` : ''}`, noteTactsHtml(NV, true, 'row'));
-    // The rest waiting from the same app, under it (its row in the list was one fold), with Done all.
-    if (NV) msgs += noteMoreHtml(NV);
-    // The same Badge | Chats picker as Settings › Notifications, above the notification.
-    if (NV) msgs = noteRouteHtml(NV) + msgs;   // (quiet: its own line already sits under the note)
+    if (NV) msgs = noteStackHtml(NV, `<div class="bub">${noteMd(NV.item?.message ?? NV.reply.message)}</div>${NV.item?.details && NV.item.details !== NV.item.message ? `<section class="ch-notif-details" aria-label="Original alert"><h2>Original alert</h2><div class="ch-notif-original">${noteText(NV.item.details)}</div></section>` : ''}`, noteTactsHtml(NV, true, 'row'));
     else if (isNew && !pend.length) msgs = newChatHtml(TAG) + `<div class="ch-empty nc-classic"><b>${TAG && AGS()?.isPrivate(agentRec(TAG)) ? `New private chat` : 'New chat'}</b><br>${esc(H.newChatHint || 'Type below.')}</div>${carry}`;
     // A thread answered 404 in this open is gone: that verdict wins over cached turns and queued sends.
     else if (!isNew && c.goneFor === w.thread && c.goneNav === c.readNav && !threadAlive(w, w.thread)) msgs = threadErrHtml(c);

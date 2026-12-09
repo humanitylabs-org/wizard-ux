@@ -336,22 +336,13 @@ window.WizCore.chatsParts.drafts = function ({ ago, ch, CH, chatsBack, clip, elO
   const APP_NOTE = /^a-([a-z0-9][a-z0-9-]{0,63})-[0-9a-f]{16}$/;
   // A Notifications item routes as the source the routing part says (stock: Notifications).
   const noteRoute = NV => NV.item?.app || (!NV.item && APP_NOTE.exec(NV.id)?.[1]) || (NV.item && window.WosBell?.routeIdOf?.(NV.item)) || 'notifications';
-  function noteRouteHtml(NV) {
-    const B = window.WosBell; if (!B?.picker || !B.chatsAvailable || noteQuiet()) return '';
-    const id = noteRoute(NV), name = B.nameOf?.(id) || id, ask = B.ask?.(id, name) || `${name} notifications go to`;
-    return `<div class="ch-notif-route" data-part="notify-route"><span>${esc(ask)}</span>${B.picker(id, { name })}</div>`;
-  }
-  // "More from Money · 47": each a one-line button that opens it here; Done all clears this one and every one listed.
-  function noteMoreHtml(NV) {
-    if (noteQuiet()) return '';   // the quiet thread lists them in its own stack (noteStackHtml)
-    const sib = noteSiblings(NV.item); if (!sib.length) return '';
-    const from = noteSrcName(NV.item), shown = sib.slice(0, 50);   // all of them, up to 50, to bulk-process (issue 2059)
-    return `<section class="ch-notif-more" aria-label="More from ${esc(from)}"><div class="ch-notif-more-h"><span>More from ${esc(from)} · ${sib.length}</span><button type="button" data-chnotif-doneall="${esc(NV.id)}">${ACT.done.icon}<span>${esc(ACT.done.label)} all ${sib.length + 1}</span></button></div>${shown.map(i => `<button type="button" class="ch-notif-more-i${i.read ? ' later' : ''}" data-chnotif-go="${esc(i.id)}"><b>${esc(clip(noteTitle(i), 120))}</b><span>${esc(clip(notePlain(i.message), 120))}</span><time>${esc(ago(new Date(noteAt(i)).toISOString()))}</time></button>`).join('')}${sib.length > shown.length ? `<p class="ch-notif-more-x">and ${sib.length - shown.length} more · the next ones move up as you finish these</p>` : ''}</section>`;
-  }
   /* Quiet thread stack (Miguel, 4 Nov 2026: "as I click through each one it's unclear which one is expanded"): every
    * item waiting from this source in ONE stable newest-first list, like a Gmail conversation: the open one is expanded
    * in place (its words and its own buttons inside it, amber edge), the rest are one-line cards that open in place.
    * Clicking through never reorders the list; Archive all sits on its header, where-these-go at its foot. */
+  /* noteStackHtml: kept as the name callers use for the open alert's deck (web/core/chats-threadpaint.js,
+   * chats-readylist.js); it is only a pass-through to noteCardsHtml below (wizard-ux issue 2214, on for everyone:
+   * the deck IS the stack now, there is no separate Gmail-style list to build). */
   function noteStackHtml(NV, body, acts) { return noteCardsHtml(NV, body, acts); }
   /* Alerts as equal cards (wizard-ux issue 2214): the deck is the open alert and every other one
    * waiting from the same place in the same state (a Later one leaves the deck of waiting ones, like its row leaves
@@ -458,5 +449,5 @@ window.WizCore.chatsParts.drafts = function ({ ago, ch, CH, chatsBack, clip, elO
     for (const id of Object.keys(CH)) { const x = W[id]; if (x) renderChats(x); } H.changed?.();
     return true;
   }
-  return { draftRow, moveSubject, newDrafts, noteCardsHead, noteMoreHtml, noteRouteHtml, noteStackHtml, noteTactsHtml, notifAct, notifCardDone, notifCardGo, notifDoneAll, notifHandleAll, notifOf, notifRoute, openContextDraft, openNewDraft, openTextDraft, sendPill, subjOrder, workLabel, bindLate: v => { if ('ACT' in v) ACT = v.ACT; if ('CHECK_SVG' in v) CHECK_SVG = v.CHECK_SVG; if ('NACT' in v) NACT = v.NACT; } };
+  return { draftRow, moveSubject, newDrafts, noteCardsHead, noteStackHtml, noteTactsHtml, notifAct, notifCardDone, notifCardGo, notifDoneAll, notifHandleAll, notifOf, notifRoute, openContextDraft, openNewDraft, openTextDraft, sendPill, subjOrder, workLabel, bindLate: v => { if ('ACT' in v) ACT = v.ACT; if ('CHECK_SVG' in v) CHECK_SVG = v.CHECK_SVG; if ('NACT' in v) NACT = v.NACT; } };
 };
