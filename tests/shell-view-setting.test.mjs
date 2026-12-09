@@ -189,11 +189,11 @@ test('desktop: the Chats + Messenger view is a third Shell view only while its s
   assert.deepEqual([...again.E.desktopViews.map(v => v.id)], ['classic', 'ai-apps']);
 });
 
-test('the retired wizard/twin-panels switch carries its on/off to wizard/chats-messenger-view', async () => {
+test('the dropped wizard/twin-panels switch (issue 2087) is just cleared, never carried over', async () => {
   const storage = new Map();
   const b = cmBox(storage, { 'wizard/twin-panels': true }); await b.E.refresh();
-  assert.equal(JSON.parse(storage.get(KEY)).mix['wizard/chats-messenger-view'], true);
   assert.equal(JSON.parse(storage.get(KEY)).mix['wizard/twin-panels'], undefined);
+  assert.equal(JSON.parse(storage.get(KEY)).mix['wizard/chats-messenger-view'], undefined, 'no alias to carry it onto');
   assert.equal(b.E.desktopView, 'ai-apps', 'AI apps stays exactly as it was: no panels over it');
   assert.equal(b.html.dataset.deskView, undefined);
 });
