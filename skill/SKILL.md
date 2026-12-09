@@ -208,7 +208,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Orb shows Home and AI chats icons**: Orb wears Home or AI chats' icon.
 - **Preview apps your agent builds**: Agent-built apps preview in chat.
 - **Private first setup**: New installs start private with Tinfoil.
-- **Search Try new features**: Search field on this page.
 - **Send and go**: On desktop, sending opens a fresh chat.
 - **Settings pages and Home cards**: Plain Settings pages, pinned cards.
 - **Share feature counts**: Shares tried switches, thumbs, an id.
@@ -226,6 +225,7 @@ Switches that are ordinary settings or views, not tester switches:
 - **Different shell view - AI apps**: Chats left, chat centre, apps right. Where: desktop: Settings › Appearance › Shell view › AI apps (Desks is the other choice). (desktop only).
 
 No longer switches (owners and old chats may still name them):
+- **Search Try new features**: on for all: a search field at the top of that page.
 - **Big phone bar icons**: on for all.
 - **Desktop keys refresh**: on for all.
 - **Zoom buttons**: on for all.

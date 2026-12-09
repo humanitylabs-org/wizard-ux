@@ -177,7 +177,7 @@ html:root [data-settings-version="mac"] .st-val { white-space: normal; text-alig
 .tw-ix > .tw-ix-h { position: sticky; top: 48px; z-index: 1; margin: 0 0 6px; padding: 8px 4px; font-size: var(--wz-text-heading); font-weight: 700; letter-spacing: 0; color: var(--wz-text); background: linear-gradient(var(--wz-overlay), var(--wz-overlay)), var(--wz-base); border-bottom: 1px solid var(--wz-border); }
 .tw-ix > .tw-ix-h:focus { outline: none; }
 .tw-ix > .tw-ix-h small { font-size: var(--wz-text-md); font-weight: 600; color: var(--wz-text-secondary); }
-/* Search within Try new features (wizard-ux issue 2565, switch wizard/try-features-search): the field wears .st-search;
+/* Search within Try new features (wizard-ux issue 2565, on for everyone since 9 Dec 2026): the field wears .st-search;
  * rows, groups and chips it filters out carry [hidden]. */
 [data-try-features] [hidden] { display: none !important; }
 .skp-own { margin-top: 20px; }

@@ -93,7 +93,7 @@ for (const shell of ['phone', 'desktop']) test(`${shell}: feature switches have 
   h.view.focus('try-features');
   assert.equal(h.view.page, 'try-features');
   const html = h.root.innerHTML;
-  assert.match(html, /data-try-features><h4>Try new features<\/h4>[^]*data-tweak-toggle="miguel\/snooze-someday"/);
+  assert.match(html, /data-try-features><div class="st-search tw-search"[^]*data-try-search[^]*<h4>Try new features<\/h4>[^]*data-tweak-toggle="miguel\/snooze-someday"/);
   assert.doesNotMatch(html, /data-skinpick=/, 'no colours on this page');
   h.act('try-features', 'data-tweak-toggle', 'miguel/snooze-someday'); await tick();
   assert.deepEqual(h.toggled, ['miguel/snooze-someday']);
