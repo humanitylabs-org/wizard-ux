@@ -21,7 +21,6 @@
     "wizard/apps-strip-full",
     "wizard/try-feature-counts",
     "wizard/smart-inbox",
-    "wizard/reply-card-buttons",
     "wizard/reply-card-swap",
     "wizard/try-features-search",
     "wizard/app-list-short-names",
@@ -32,7 +31,6 @@
     "wizard/standalone-app-bottom-navigation",
     "wizard/home-double-tap-settings",
     "wizard/chat-avatars",
-    "wizard/single-agent-names",
     "wizard/header-actions",
     "wizard/app-frame",
     "wizard/alert-cards",
@@ -89,8 +87,7 @@
     "wizard/matched-chats": [
       "wizard/tg-sizing",
       "wizard/header-actions",
-      "wizard/chat-avatars",
-      "wizard/single-agent-names"
+      "wizard/chat-avatars"
     ],
     "wizard/home-widgets": [
       "wizard/settings-home"

@@ -206,7 +206,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Machines on Home**: Status strip on Home.
 - **Message menu on long-press**: Hold a message: Copy, Share, Reply.
 - **Messenger on every new Wizard**: New Wizards get Messenger.
-- **No agent name on chats when you have one agent**: One agent: no name.
 - **Notifications like a Mac**: macOS cards top right; iOS banners.
 - **Now playing**: Playing app's icon: bars; tap pauses.
 - **One app frame**: Every app's header.
@@ -215,7 +214,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Orb shows Home and AI chats icons**: Orb wears Home or AI chats' icon.
 - **Preview apps your agent builds**: Agent-built apps preview in chat.
 - **Private first setup**: New installs start private with Tinfoil.
-- **Reply buttons on the folded reply**: Quick replies under a folded reply.
 - **Search Try new features**: Search field on this page.
 - **Send and go**: On desktop, sending opens a fresh chat.
 - **Settings pages and Home cards**: Plain Settings pages, pinned cards.
@@ -239,6 +237,8 @@ Switches that are ordinary settings or views, not tester switches:
 - **Open the holding app**: Update banner opens it. Where: Settings › Try new features › Open the holding app.
 
 No longer switches (owners and old chats may still name them):
+- **No agent name, one agent**: on for all.
+- **Reply buttons under a folded reply**: on for all.
 - **Bar tab reads AI chats**: on for all.
 - **Tidier Try new features**: on for all.
 - **Archive stays archived**: on for all.
