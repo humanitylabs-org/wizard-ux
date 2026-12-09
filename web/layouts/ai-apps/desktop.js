@@ -491,9 +491,7 @@ export default function desktop(api) {
   let wsPop = null, offWsBack = null;
   function paintWs() {
     const list = api.workspaces?.list() || [], own = list[0] || { name: agentName() };
-    // Twin chats (wizard-ux issue 2160, switch wizard/twin-chats): the sidebar is headed AI chats, Human chats' twin; the
-    // button still opens the workspace switcher and says so.
-    wsName.textContent = (root.dataset?.tweaks || '').split(' ').includes('wizard/twin-chats') ? 'AI Chats' : own.name;
+    wsName.textContent = own.name;
     wsBtn.setAttribute('aria-label', `Workspace: ${own.name}. Switch workspace or open Settings`); wsBtn.title = `Workspace: ${own.name} · Settings (⌥S)`;
     if (wsPop) paintWsPop(list);
   }
@@ -736,8 +734,6 @@ export default function desktop(api) {
   const barCheck = () => { if (barOn() === barWas) return; barWas = barOn(); paintTop(); paintSwap(); };
   api.listen(globalThis, 'wos:experience', barCheck);
   api.listen(globalThis, 'wos:experience', swapCheck);
-  let twinWas = (root.dataset?.tweaks || '').split(' ').includes('wizard/twin-chats');
-  const twinCheck = () => { const on = (root.dataset?.tweaks || '').split(' ').includes('wizard/twin-chats'); if (on === twinWas) return; twinWas = on; paintWs(); paintTop(); }; // twin chats (wizard-ux issue 2160)
   // (the AI chats pill bar, wizard-ux issue 2235: the cog and the gauge stay in the header after a repaint)
   const pillCheck = () => placeFoot();
   api.listen(globalThis, 'wos:experience', pillCheck);
@@ -745,7 +741,7 @@ export default function desktop(api) {
   let twoWas = twoSides(root);
   const twoCheck = () => { if (twoSides(root) === twoWas) return; twoWas = twoSides(root); paintVt(true); paintTop(); paintSwap(); applySizes(); retileSoon(); };
   api.listen(globalThis, 'wos:experience', twoCheck);
-  const swapMo = globalThis.MutationObserver ? new MutationObserver(() => { barCheck(); swapCheck(); twinCheck(); twoCheck(); pillCheck(); }) : null; swapMo?.observe(root, { attributes: true, attributeFilter: ['data-tweaks'] });
+  const swapMo = globalThis.MutationObserver ? new MutationObserver(() => { barCheck(); swapCheck(); twoCheck(); pillCheck(); }) : null; swapMo?.observe(root, { attributes: true, attributeFilter: ['data-tweaks'] });
   api.listen(globalThis, 'resize', paintSwap);
   paintSwap();
   globalThis.dispatchEvent?.(new Event('resize'));

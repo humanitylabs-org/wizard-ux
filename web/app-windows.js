@@ -11,24 +11,8 @@ window.WizCore = window.WizCore || {};
 window.WizCore.appParts = window.WizCore.appParts || {};
 window.WizCore.appParts.windows = function ({ $, $$, agentApp, agentWin, APP, appVars, CHATS, esc, HOME, ico, LIVE, MAXW, OUTBOX, parkDesks, refreshModes, RELOAD_BTN, renderChats, store, syncImmersive, track, winApp }) {
   let closeWin, paintHome, renderApp, renderDots, renderEmpty, renderFrame, renderHome, renderMoons, rideSettings, syncReviewChip, watchFrames; // late-bound: app.js declares these after the call, see bindLate
-  /* Twin chats (wizard-ux issue 2160, switch wizard/twin-chats, off by default): Messenger's window is named Human chats,
-   * the twin of AI chats, and its bar is the list's one title (Messenger draws no second one under it). Both windows are
-   * marked data-twin so the switch's stylesheet gives the two bars one look and no X (tweaks/wizard/twin-chats). */
-  const twinOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/twin-chats'); } catch (_) { return false; } };
-  const twinApp = w => w?.app === 'frame' && /^(wizard-)?messenger$/.test(w.appId || '');
-  function twinMark() {
-    for (const el of $$('.win[data-win]', track)) {
-      const w = appVars.W[el.dataset.win]; if (!w) continue;
-      const kind = twinApp(w) ? 'human' : w.app === 'chats' && !w.agent ? 'ai' : '';
-      if (kind) el.dataset.twin = kind; else delete el.dataset.twin;
-      const t = kind === 'human' ? el.querySelector(':scope > .wbar .wt') : null, want = t && winTitle(w);
-      if (t && t.textContent !== want) t.textContent = want;
-    }
-  }
-  try { new MutationObserver(twinMark).observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] }); } catch (_) {}
   function winTitle(w) {
     if (!w) return '';
-    if (twinApp(w) && twinOn()) return 'Human Chats';
     if (w.app === 'chats' && !w.thread) { const title = CHATS.listTitle?.(w); if (title) return title; }
     if (agentWin(w) && !w.thread) return `${agentApp(w).name} · Chats`;
     if (w.app === 'chats') return w.thread === '__new__' ? 'New chat' : w.thread ? (LIVE?.session(w.thread)?.title || OUTBOX?.forThread(w.thread)[0]?.title || 'Thread') : 'Chats';
@@ -90,7 +74,6 @@ window.WizCore.appParts.windows = function ({ $, $$, agentApp, agentWin, APP, ap
     // A frame not yet wanted leaves the window before the window is placed, so it never starts loading.
     const f = w.app === 'frame' && w.appId !== 'troubleshooter' && !frameWanted(w) && el.querySelector('.wbody iframe.appframe');
     if (f) { f.remove(); $('.wbody', el).setAttribute('data-lazy-frame', ''); }
-    if (twinApp(w)) el.dataset.twin = 'human'; else if (w.app === 'chats' && !w.agent) el.dataset.twin = 'ai';
     if (w.app === 'frame') window.WosAppChats?.refresh(); // an app's chats button and right edge (issue 2273), once it is placed
     return el;
   }
