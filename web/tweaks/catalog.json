@@ -31,7 +31,6 @@
     "wizard/ai-chats",
     "wizard/twin-chats",
     "wizard/desktop-dials",
-    "wizard/centre-dock",
     "wizard/phone-chat-bar",
     "wizard/settings-home",
     "wizard/attention-triage",
@@ -45,10 +44,6 @@
     "wizard/twin-panels": "wizard/chats-messenger-view"
   },
   "bundles": {
-    "wizard/centre-dock": [
-      "wizard/desktop-dials",
-      "wizard/chats-messenger-view"
-    ],
     "wizard/desktop-dials": [
       "wizard/chats-messenger-view"
     ],

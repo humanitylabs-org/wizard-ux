@@ -180,7 +180,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Bottom app bar on desktop**: Any width.
 - **Bottom bar in apps on their own icon**: Places, orb, AI Chats.
 - **Calm offline card**: One next step, Check again.
-- **Centred top dock**: Desktop: dock top centre.
 - **Chat tabs at the bottom**: Phone.
 - **Chats + Messenger view**: Desktop: Chats left, Messenger right. Where: Settings › Appearance › Shell view › Chats + Messenger.
 - **Chats and Messenger as a matched pair**: Both chat apps share one look.
