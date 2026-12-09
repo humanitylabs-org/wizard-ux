@@ -203,7 +203,7 @@ test('issue 2515: Sent-style, Archived and a tag\'s list draw the same circle; s
   assert.equal(avOf(tag.axm.body).inner, avOf(inbox.axm.body).inner); assert.equal(tintOf(tag.axm.cls), tintOf(inbox.axm.cls));
   const arch = wraps(p.api.archivedRowsBody({ id: 'w' }, [row('hs', 'Old HS notes', { archived: true })]));
   assert.equal(avOf(arch.hs.body).inner, avOf(inbox.hs.body).inner);
-  const av = drawMore(part('wizard/chat-avatars'), [row('typed', '🐙 Octopus plans')]);
+  const av = drawMore(part(''), [row('typed', '🐙 Octopus plans')]);
   assert.match(avOf(av.typed.body).inner, /data-icon="folder"/, 'subject avatar: the 🐙 subject is the folder outline'); assert.match(avOf(av.typed.body).attrs, /data-tint="\d"/);
 });
 

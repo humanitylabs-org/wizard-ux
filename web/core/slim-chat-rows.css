@@ -52,7 +52,7 @@ html[data-shell="phone"]:root:root:root:root .ch-row .ch-chan-line.ch-tl-line .c
 html[data-layout="ai-apps"]:root:root:root:root :where(.aad-chan) .ch-row .ch-chan-line.ch-tl-line .ch-tl-st { font-size: 0.6875rem; }
 /* Tinted tag icons (wizard-ux issue 2324, on for everyone since James's yes, 3 Dec 2026; variant C of Jan's board): a
  * tagged row's circle holds the tag's line icon in the tag's colour on a faint (18%) wash of it, and the sender line is
- * that colour. The colour is one of the seven tints of wizard/chat-avatars (TG style's avatar colours, as srgb),
+ * that colour. The colour is one of the seven tints the subject avatars below also use (TG style's avatar colours, as srgb),
  * picked in web/core/chats-inboxrows.js by a hash of the tag's name (`ch-ti-<n>`), or the skin's danger colour for a
  * warning tag (`ch-ti-danger`). The ink (icon and sender line) stays readable on a light skin: there it is the tint
  * darkened toward the skin's text colour (light-dark follows the skin's color-scheme, so a live skin change repaints). */
