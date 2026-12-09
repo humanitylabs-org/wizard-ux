@@ -1,9 +1,9 @@
 'use strict';
-// Hermes behind the tested version (humanitylabs-org/wizard-os#1485, switch wizard/hermes-behind-pin).
+// Hermes behind the tested version (humanitylabs-org/wizard-os#1485, on for everyone: James said yes, 9 Dec 2026).
 // The real phone shell (412 px) on a synthetic origin; the App Manager is a fake answering like wam updates.status() on a
 // box whose Hermes (v0.22.2) is behind its release pin (v0.23.3), or, with QA_WAM_URL=<url>, a server running the real
-// wam code (GET and POST forwarded). Checks: switch off shows nothing and sends nothing; switch on shows the card with
-// Update and a tap sends exactly {"action":"hermes_update"}; Home shows the same pop-up. QA_OUT=<dir> saves shots.
+// wam code (GET and POST forwarded). Checks: the card shows with Update and a tap sends exactly {"action":"hermes_update"};
+// Home shows the same pop-up. QA_OUT=<dir> saves shots.
 const {chromium}=require('../tools/qa-playwright.cjs');
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const root=path.resolve(process.env.QA_WEB||path.join(__dirname,'../web')),origin='https://os-updates-hermes.test',prefix='/wizard-os-home/';
@@ -13,14 +13,14 @@ const type=f=>f.endsWith('.js')||f.endsWith('.mjs')?'text/javascript':f.endsWith
 const PIN={tag:'v0.23.3',commit:'caafe5389ae585ef77387a962aee05b1bcf17029'};
 const BEHIND={mode:'ask',chosen:true,channel:'latest',installed:'0.3.726',latest:'0.3.726',stable:'0.3.726',update_available:false,unpinned:false,checked:true,installing:false,interrupted:false,
  hermes:{state:'update_available',install_type:'git',running_version:'v0.22.2',target_tag:PIN.tag,target_commit:PIN.commit,behind:true,can_update:true,updating:false,move_to:PIN,receipt:null,why_not:null}};
-async function boot(browser,{shell='phone',w=412,h=915,status=BEHIND,on=true}={}){
+async function boot(browser,{shell='phone',w=412,h=915,status=BEHIND}={}){
  const phone=shell==='phone';
  const ctx=await browser.newContext({viewport:{width:w,height:h},isMobile:phone,hasTouch:phone,serviceWorkers:'block'});
  await ctx.routeWebSocket('**/*',ws=>ws.close());
- await ctx.addInitScript(({shell,on})=>{
+ await ctx.addInitScript(({shell})=>{
   if(window!==window.top)return;
-  for(const[k,v]of Object.entries({'wos.shell':shell,'wux.shell':shell,'wos.coached':'true','wos.tour.v1':'true','wos.welcome.v1':'done','wos.desktop-view.v1':'classic','wos.skin-tweaks.v1':JSON.stringify({version:1,preset:'none',off:{},mix:on?{'wizard/hermes-behind-pin':true}:{}})}))localStorage.setItem(k,v);
- },{shell,on});
+  for(const[k,v]of Object.entries({'wos.shell':shell,'wux.shell':shell,'wos.coached':'true','wos.tour.v1':'true','wos.welcome.v1':'done','wos.desktop-view.v1':'classic'}))localStorage.setItem(k,v);
+ },{shell});
  const box={posts:[],status:{...status}};
  const errors=[];
  await ctx.route('**/*',async r=>{
@@ -72,15 +72,7 @@ async function shot(pg,name){
 (async()=>{
  const browser=await chromium.launch({headless:true});const results=[];
  try{
-  // Switch off: nothing about Hermes, nothing sent (Before).
-  {
-   const {ctx,pg,errors,box}=await boot(browser,{on:false});await start(pg,true);
-   const g=await group(pg);
-   assert.equal(g.hermes,'');assert.ok(!/Hermes/.test(g.text),g.text);assert.ok(!g.controls.includes('hermes'));
-   await pg.waitForTimeout(400);assert.deepEqual(box.posts,[]);
-   await shot(pg,'hermes-behind-before.png');assert.deepEqual(errors,[]);results.push({check:'switch off: unchanged',text:g.text});await ctx.close();
-  }
-  // Switch on: the notice with Update; a tap sends exactly hermes_update (After).
+  // The notice with Update; a tap sends exactly hermes_update (After).
   {
    const {ctx,pg,errors,box}=await boot(browser);await start(pg,true);
    const g=await group(pg);
@@ -93,9 +85,9 @@ async function shot(pg,name){
     const g2=await group(pg);results.push({check:'tap Update',after:g2.hermes});
     await shot(pg,'hermes-behind-updating.png');
    }
-   assert.deepEqual(errors,[]);results.push({check:'switch on: notice',text:g.hermes,controls:g.controls});await ctx.close();
+   assert.deepEqual(errors,[]);results.push({check:'notice',text:g.hermes,controls:g.controls});await ctx.close();
   }
-  // Home pop-up (switch on).
+  // Home pop-up.
   {
    const {ctx,pg,errors}=await boot(browser);
    await pg.goto(origin+prefix);await pg.waitForFunction(()=>window.WosUpdates&&window.__wos);

@@ -603,20 +603,18 @@
     try { hm = window.WizConfig?.hm?.(t) || new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); } catch (_) {}
     return hm ? `${wait} · installs by ${hm} at the latest` : wait;
   }
-  /* ---- Hermes behind the tested version (wizard-os#1485, off by default behind wizard/hermes-behind-pin) ----
+  /* ---- Hermes behind the tested version (wizard-os#1485, on for everyone: James said yes, 9 Dec 2026) ----
    * The App Manager's `hermes` block (wizard-app-manager wam/hermes_behind.py): behind (the box's Hermes is older than
    * its WizardOS release's pin), move_to {tag, commit} (exactly the pin, never newer), can_update (Wizard can move it
    * here), updating, running_version, receipt (the last Hermes update). A second card under the WizardOS one, and the
    * same small pop-up on Home (with ×, once per pinned version): "Hermes is behind the tested version" · "Running
    * v0.22.2 · tested v0.23.3" · Update, which sends POST {"action":"hermes_update"} (the App Manager starts the existing
    * explicit update, to exactly the pin, with its rollback). A Hermes installed outside WizardOS gets no button, only
-   * the exact version to move to. Never automatic. Switch off: no card, no pop-up, no request. */
-  const HERMES_SW = 'wizard/hermes-behind-pin';
-  const hermesOn = () => { try { return String(document.documentElement?.dataset?.tweaks || '').split(' ').includes(HERMES_SW); } catch (_) { return false; } };
+   * the exact version to move to. Never automatic. */
   const HERMES_FAILED = ['rolled_back', 'rollback_failed', 'refused', 'interrupted', 'busy'];
   function hermesCard() {
     const h = st?.hermes;
-    if (!hermesOn() || !st || issue || !h || typeof h !== 'object') return null;
+    if (!st || issue || !h || typeof h !== 'object') return null;
     const to = String(h.move_to?.tag || '');
     if (h.updating === true || busy === 'hermes') return { state: 'hermes', title: 'Updating Hermes…', line: `Moving to the tested version${to ? ' ' + to : ''} · your agent reconnects by itself`, action: 'hermes', label: 'Updating…', disabled: true };
     if (h.behind !== true || !to) return null;
@@ -811,7 +809,7 @@
   function popup() {
     if (typeof document === 'undefined' || !document.body) return;
     if (mac()) { if (popEl) { popEl.remove(); popEl = null; } popShown = ''; clearInterval(popTimer); popTimer = 0; return; }   // core/os-update-flow.js
-    // The WizardOS card first; Hermes behind the tested version only when there is nothing else to say (switch on).
+    // The WizardOS card first; Hermes behind the tested version only when there is nothing else to say.
     const c = card() || hermesCard(), k = popKey(c), show = !!k && k !== store.get() && homeInView();
     const was = popShown; popShown = show ? k : '';
     if (!show) { if (popEl) { popEl.remove(); popEl = null; } }
