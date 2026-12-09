@@ -1,0 +1,35 @@
+/* Chats sized like TG style (wizard-ux issue 2084, on for everyone since James's yes, 9 Dec 2026): the sizes of the
+ * TG style app (humanitylabs-org/telegram web/tg-view.js .tg-row/.tg-av/.tg-l1/.tg-l2 and its thread bubbles), for the
+ * Chats list rows (web/core/chats-inboxrows.js marks every row `ch-ib-tg`) and the open thread, in both shells.
+ * Layout only: every control stays. */
+
+/* The list: a 54 px avatar, the title (16 px) with the time on its right, one 15 px preview line, tighter rows. */
+html:root .ch-list .ch-ib-tg > .ch-row.ch-ib-row { min-height: 70px; gap: 10px; padding-top: 8px; padding-bottom: 8px; padding-left: 10px; }
+html:root .ch-list .ch-ib-tg .ch-ib-av { width: 54px; height: 54px; }
+html:root .ch-list .ch-ib-tg .ch-ib-av.ch-ib-subj { font-size: 1.6875rem; }
+html:root .ch-list .ch-ib-tg .ch-ib-av svg, html:root .ch-list .ch-ib-tg .ch-ib-av .ag-sig { width: 34px; height: 34px; }
+html:root .ch-list .ch-ib-tg .ch-ib-bd { gap: 3px; }
+html:root .ch-list .ch-ib-tg .ch-ib-l2 { gap: 6px; }
+html:root .ch-list .ch-ib-tg .ch-ib-t { font: 600 1rem / 1.3 var(--wz-font-ui, inherit); }
+html:root .ch-list .ch-ib-tg .ch-ib-row.unread .ch-ib-t, html:root .ch-list .ch-ib-tg .ch-ib-row.needs .ch-ib-t { font-weight: 700; }
+html:root .ch-list .ch-ib-tg .ch-ib-l2 time { flex: none; margin-left: auto; font: 400 0.78125rem / 1.3 var(--wz-font-ui, inherit); color: var(--wz-text-muted); }
+html:root .ch-list .ch-ib-tg .ch-ib-row.unread .ch-ib-l2 time { color: var(--wz-accent); }
+html:root .ch-list .ch-ib-tg .ch-ib-l2 .ch-ib-pin { flex: none; margin-right: 0; }
+html:root .ch-list .ch-ib-tg .ch-ib-pv { font: 400 0.9375rem / 1.35 var(--wz-font-ui, inherit); }
+/* A sender name (several agents, a tag) starts the preview line, as a Telegram group names who wrote. */
+html:root .ch-list .ch-ib-tg .ch-ib-pv .ch-ib-from { display: inline; flex: none; font: inherit; font-weight: 500; color: var(--wz-accent); }
+
+/* The open thread: Telegram-like bubbles for both sides (TG style: 15.5 px text, 15 px corners, a 4 px tail corner).
+ * The agent's bubble fill is its own fixed ink wash anchored to --bg (not --wz-surface-raised, which washes too
+ * close to --wz-owner-message on several skins, under the owner-message-surface guard's 1.4:1 ratio): one 50% wash
+ * keeps that ratio on every skin (tests/owner-message-surface.test.mjs). */
+html:root .ch-msgs { gap: 6px; padding-left: 10px; padding-right: 10px; }
+html:root .ch-msgs .msg .bub { padding: 7px 11px 8px; border-radius: 15px; font-size: 0.96875rem; line-height: 1.38; }
+html:root .ch-msgs .msg.u .bub { max-width: min(86%, 560px); border-bottom-right-radius: 4px; }
+html:root .ch-msgs .msg.a .bub { max-width: min(92%, 640px); border-bottom-left-radius: 4px; background: color-mix(in srgb, var(--ink) 50%, var(--bg)); color: var(--wz-text, var(--ink)); }
+html:root .ch-msgs .bub h1 { font-size: 1.1875rem; }
+html:root .ch-msgs .bub h2 { font-size: 1.09375rem; }
+html:root .ch-msgs .bub h3 { font-size: 1rem; }
+html:root .ch-msgs .bub :is(h4, h5, h6) { font-size: 0.96875rem; }
+html:root .ch-msgs .bub code { font-size: 0.84375rem; }
+html:root .ch-msgs .mmeta { font-size: 0.75rem; }

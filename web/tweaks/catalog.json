@@ -35,7 +35,6 @@
     "wizard/header-actions",
     "wizard/app-frame",
     "wizard/alert-cards",
-    "wizard/tg-sizing",
     "wizard/chats-messenger-view",
     "wizard/matched-chats",
     "wizard/thread-no-bar",
@@ -90,7 +89,6 @@
       "wizard/chats-messenger-view"
     ],
     "wizard/matched-chats": [
-      "wizard/tg-sizing",
       "wizard/header-actions",
       "wizard/chat-avatars"
     ],

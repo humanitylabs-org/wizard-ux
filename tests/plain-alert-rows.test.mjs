@@ -62,7 +62,7 @@ test('Inbox rows, no switch: an alert is the thread row (avatar, bell + source, 
   const { api } = inbox('wizard/desktop-chats');
   const html = body(api, [ALERT, GROUP, APP], [SNOOZED]);
   const a = wrapOf(html, 'n1');
-  assert.match(a, /^<div class="ch-row-wrap ch-ib-wrap ch-ib-slim ch-al-wrap ch-ti ch-ti-\d"/, 'the thread row wrap in the source\'s tint (issue 2324), not the amber card');
+  assert.match(a, /^<div class="ch-row-wrap ch-ib-wrap ch-ib-slim ch-al-wrap ch-ti ch-ti-\d ch-ib-tg"/, 'the thread row wrap in the source\'s tint (issue 2324), not the amber card');
   assert.doesNotMatch(html, /ch-notif-wrap|ch-notif-from|ch-notif-ic/, 'no amber card, pill or tile anywhere');
   assert.match(a, /<button type="button" data-part="thread-row" class="ch-row ch-ib-row ch-notif-row needs" data-chnotif="n1"/, 'same row button, still an alert row (open, Alert actions)');
   assert.match(a, /aria-haspopup="dialog" aria-keyshortcuts="Shift\+F10"/);

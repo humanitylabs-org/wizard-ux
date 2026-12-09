@@ -191,7 +191,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Chats left, Apps right**: Wide.
 - **Chats on its own home-screen icon**: Chats gets its own phone icon.
 - **Chats right of the orb**: Phone.
-- **Chats sized like TG style**: TG sizes and bubbles.
 - **Check for updates**: Looks for a WizardOS update now.
 - **Clear status marks in Chats**: One clear mark per chat row.
 - **Desktop keys refresh**: ⌥ keys on chat columns.
@@ -237,6 +236,7 @@ Switches that are ordinary settings or views, not tester switches:
 - **Open the holding app**: Update banner opens it. Where: Settings › Try new features › Open the holding app.
 
 No longer switches (owners and old chats may still name them):
+- **Chats sized like TG style**: on for all.
 - **No agent name, one agent**: on for all.
 - **Reply buttons under a folded reply**: on for all.
 - **Bar tab reads AI chats**: on for all.

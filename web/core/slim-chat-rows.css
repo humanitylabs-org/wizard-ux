@@ -34,7 +34,7 @@ html:root .ch-list .ch-ib-wrap.ch-ib-slim .ch-ib-pin { flex: none; }
 /* A saved, unsent draft (issues 1445, 1604): "✎ Draft ·" before the title, never squeezed; the title ellipsises. */
 html:root .ch-list .ch-ib-wrap.ch-ib-slim .ch-ib-lead { flex: none; white-space: nowrap; font: 400 0.9375rem / 1.3 var(--wz-font-ui, inherit); color: var(--wz-text-secondary); }
 html:root .ch-list .ch-ib-wrap.ch-ib-slim .ch-ib-l2 .ch-ib-pin { margin-right: 0; }
-/* With Chats sized like TG style (wizard/tg-sizing) on too: its 54 px circle shrinks by the same fifth. */
+/* With Chats sized like TG style (on for everyone, ch-ib-tg): its 54 px circle shrinks by the same fifth. */
 html:root .ch-list .ch-ib-wrap.ch-ib-slim.ch-ib-tg > .ch-row.ch-ib-row { min-height: 60px; }
 html:root .ch-list .ch-ib-wrap.ch-ib-slim.ch-ib-tg .ch-ib-av { width: 43px; height: 43px; }
 html:root .ch-list .ch-ib-wrap.ch-ib-slim.ch-ib-tg .ch-ib-av svg, html:root .ch-list .ch-ib-wrap.ch-ib-slim.ch-ib-tg .ch-ib-av .ag-sig { width: 27px; height: 27px; }

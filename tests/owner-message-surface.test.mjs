@@ -22,13 +22,16 @@ const cases = () => ['phone', 'desktop'].flatMap(shell => [null, ...SKINS].map(s
     reply: bg(a), ownerPaint: paint(u), replyPaint: paint(a) };
 }));
 let memo; const all = () => (memo ||= cases());
+// ux#2084 (on for everyone since James's yes, 9 Dec 2026): the agent's reply now carries its own faint ink wash
+// (TG style bubble), the same fixed wash on every skin, never a skin package's own colour.
 test('the owner bubble is painted by the opaque --wz-owner-message token on every skin', () => {
   assert.ok(SKINS.length >= 11, 'every built-in skin');
   for (const c of all()) {
     assert.ok(c.token, `${c.name}: the token is set`);
     assert.equal(c.owner, c.token, `${c.name}: no skin package puts another wash on his bubbles`);
     assert.equal(colour(c.owner)[3], 1, `${c.name}: opaque`);
-    assert.ok(c.reply === 'none' || colour(c.reply)[3] === 0, `${c.name}: agent replies keep the window surface (${c.reply})`);
+    assert.ok(c.reply, `${c.name}: the agent's reply bubble carries the TG style wash (${c.reply})`);
+    assert.equal(colour(c.reply)[3], 1, `${c.name}: the wash is opaque, anchored to the window (${c.reply})`);
   }
 });
 

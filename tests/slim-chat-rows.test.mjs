@@ -50,13 +50,14 @@ function part({ tweaks = '', agents = ['hermes', 'host-ops', 'box', 'locked'] } 
 const rowsOf = html => Object.fromEntries([...html.matchAll(/<div class="ch-row-wrap ch-ib-wrap([^"]*)"[^>]*>([\s\S]*?)<\/div>(?=<div class="ch-row-wrap|<\/div>|<button class="ch-more|<\/section>|$)/g)].map(m => [(/data-ch(?:open|runopen)="([^"]+)"/.exec(m[2]) || [])[1], { cls: m[1], body: m[2] }]));
 const attr = (body, name) => (new RegExp(` ${name}="([^"]*)"`).exec(body) || [])[1];
 
-test('Inbox rows are two lines, time and dot at the right of the sender, no preview, no Archive button', () => {
+test('Inbox rows are two lines, time and dot at the right of the sender, no preview, no Archive button, marked for the TG sizes', () => {
   const { inbox } = part({ tweaks: 'wizard/desktop-chats' });
   assert.doesNotMatch(inbox, /ch-ib-pv|ch-ib-arch|data-chibarch|data-chibrec="/, 'no preview line and no row Archive button anywhere');
   const r = rowsOf(inbox);
   for (const [id, from] of [['read1', 'Oscar'], ['host1', 'Host'], ['box1', 'Box'], ['locked1', 'Locked'], ['bg', 'Oscar'], ['new1', 'Trip']]) {
     assert.ok(r[id], id + ': drawn');
     assert.match(r[id].cls, / ch-ib-slim/, id + ': marked slim');
+    assert.match(r[id].cls, / ch-ib-tg\b/, id + ': marked for the TG sizes (on for everyone)');
     assert.match(r[id].body, new RegExp(`<span class="ch-ib-bd"><span class="ch-ib-l1"><span class="ch-ib-from">(<span class="ch-ib-pin"[^>]*>📌</span>)?${from}</span><span class="ch-ib-meta"><time>9:41</time>(<span class="ch-ib-mk">[\\s\\S]*?</span>)?</span></span><span class="ch-ib-l2"><b class="ch-ib-t">[^<]+</b></span></span></button>$`), id + ': sender + time/dot, then the title alone');
   }
   // The dot sits after the time and still names the state for screen readers.
@@ -91,21 +92,16 @@ test('one agent: a row with no sender line has the title, then time and dot on t
   assert.match(r.new1.body, /<span class="ch-ib-l1"><span class="ch-ib-from">Trip<\/span>/, 'a tag still names itself on line 1');
 });
 
-test('with TG style sizing: the sender line stays (no preview to carry it) and the TG sizes class is kept', () => {
-  const r = rowsOf(part({ tweaks: 'wizard/tg-sizing' }).inbox);
-  assert.match(r.box1.cls, / ch-ib-slim/); assert.match(r.box1.cls, / ch-ib-tg/);
-  assert.match(r.box1.body, /<span class="ch-ib-l1"><span class="ch-ib-from">Box<\/span><span class="ch-ib-meta">/);
-  assert.doesNotMatch(r.box1.body, /ch-ib-pv|ch-ib-sep/);
-});
-
-test('no switch: rows are slim with or without the old switch id, and the old preview / Archive / Restore markup is gone', () => {
-  for (const tweaks of ['', 'wizard/desktop-chats', OLD_ID]) {
+test('no switch: rows are slim and marked for the TG sizes with or without the old switch ids, and the old preview / Archive / Restore markup is gone', () => {
+  for (const tweaks of ['', 'wizard/desktop-chats', OLD_ID, 'wizard/tg-sizing']) {
     const { inbox, archived } = part({ tweaks });
     assert.doesNotMatch(inbox + archived, /ch-ib-pv|ch-ib-arch[ "]|ch-ib-restore|data-chibarch|data-chibrestore|data-chibnote|data-chibrec="/, tweaks);
     const r = rowsOf(inbox);
     assert.match(r.read1.cls, / ch-ib-slim/, tweaks);
+    assert.match(r.read1.cls, / ch-ib-tg\b/, tweaks);
     assert.match(r.read1.body, /<span class="ch-ib-l1"><span class="ch-ib-from"><span class="ch-ib-pin"[^>]*>📌<\/span>Oscar<\/span><span class="ch-ib-meta"><time>9:41<\/time><\/span><\/span><span class="ch-ib-l2"><b class="ch-ib-t">T read1<\/b><\/span><\/span><\/button>$/, tweaks);
     assert.match(rowsOf(archived).arch1.cls, / ch-ib-slim/, tweaks);
+    assert.match(rowsOf(archived).arch1.cls, / ch-ib-tg\b/, tweaks);
   }
 });
 
