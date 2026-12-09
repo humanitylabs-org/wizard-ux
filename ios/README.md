@@ -69,8 +69,11 @@ and a saved address still takes precedence over the bundled default. Never commi
 
 ## TestFlight
 
-Needs `brew install fastlane`, an Apple Developer team, an App Store Connect app record for `APP_IDENTIFIER`, and an
-App Store Connect API key (Admin role, for automatic cloud signing).
+Needs `brew install fastlane`, an Apple Developer team, an App Store Connect app record for `APP_IDENTIFIER`, an
+**Apple Distribution** certificate with its private key in the login keychain (Xcode › Settings › Accounts › Manage
+Certificates), and an App Store Connect API key (App Manager role is enough). `beta` creates or reuses the
+`<APP_IDENTIFIER> AppStore` profile and signs the App target with it for that one build (no registered devices
+needed), then puts the project file back. Run it in a UTF-8 shell (`export LANG=en_US.UTF-8`); xcpretty crashes otherwise.
 
 ```sh
 cp fastlane/.env.example fastlane/.env   # fill it in; keep the .p8 outside the repo

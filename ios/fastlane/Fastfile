@@ -4,6 +4,7 @@ require 'shellwords'
 default_platform(:ios)
 
 PROJECT = "native/App/App.xcodeproj"
+IOS_ROOT = File.expand_path("..", File.expand_path(FastlaneCore::FastlaneFolder.path)) # ios/
 SCHEME = "App"
 
 platform :ios do
@@ -14,13 +15,6 @@ platform :ios do
       key_filepath: File.expand_path(ENV.fetch("ASC_KEY_PATH")),
       in_house: false
     )
-  end
-
-  def signing_args
-    "-allowProvisioningUpdates " \
-      "-authenticationKeyPath #{File.expand_path(ENV.fetch('ASC_KEY_PATH'))} " \
-      "-authenticationKeyID #{ENV.fetch('ASC_KEY_ID')} " \
-      "-authenticationKeyIssuerID #{ENV.fetch('ASC_ISSUER_ID')}"
   end
 
   def origin_arg
@@ -50,24 +44,52 @@ platform :ios do
   lane :beta do
     key = asc_key
     sync
-    build = latest_testflight_build_number(api_key: key, app_identifier: ENV.fetch("APP_IDENTIFIER"),
-                                           initial_build_number: 0) + 1
-    build_app(
-      project: PROJECT,
-      scheme: SCHEME,
-      configuration: "Release",
-      export_method: "app-store",
-      output_directory: "build",
-      xcargs: "#{signing_args} DEVELOPMENT_TEAM=#{ENV.fetch('DEVELOPMENT_TEAM')} " \
-              "PRODUCT_BUNDLE_IDENTIFIER=#{ENV.fetch('APP_IDENTIFIER')} CURRENT_PROJECT_VERSION=#{build}#{origin_arg}",
-      export_xcargs: signing_args,
-      export_options: { signingStyle: "automatic", teamID: ENV.fetch("DEVELOPMENT_TEAM") }
-    )
+    app_id = ENV.fetch("APP_IDENTIFIER")
+    team = ENV.fetch("DEVELOPMENT_TEAM")
+    build = latest_testflight_build_number(api_key: key, app_identifier: app_id, initial_build_number: 0) + 1
+    # App Store profile for the Apple Distribution certificate in this keychain (created once, then reused). Signing the
+    # archive with it directly needs no registered devices, unlike automatic signing (which archives with a development
+    # profile first), and it is what CI does with the distribution .p12.
+    get_provisioning_profile(api_key: key, app_identifier: app_id, team_id: team, output_path: "build")
+    profile = lane_context[SharedValues::SIGH_NAME]
+    with_app_store_signing(profile, team) do
+      build_app(
+        project: PROJECT,
+        scheme: SCHEME,
+        configuration: "Release",
+        export_method: "app-store",
+        output_directory: "build",
+        # No PRODUCT_BUNDLE_IDENTIFIER or DEVELOPMENT_TEAM here: on the command line they also reach every Swift package
+        # target (IONCameraLib, Capacitor…), so the IPA would hold duplicate bundle ids. The project already uses
+        # ai.wizards.os; APP_IDENTIFIER only picks the profile and the App Store Connect app.
+        xcargs: "CURRENT_PROJECT_VERSION=#{build}#{origin_arg}",
+        export_options: { signingStyle: "manual", teamID: team, provisioningProfiles: { app_id => profile } }
+      )
+    end
     upload_to_testflight(
       api_key: key,
       skip_waiting_for_build_processing: true,
       changelog: ENV["CHANGELOG"] || "Wizard for iPhone test build"
     )
     UI.success("Uploaded build #{build} to TestFlight")
+  end
+
+  # Manual App Store signing for the App target's Release build only, while the block runs; the project file and the
+  # entitlements in git are put back afterwards (also on failure). The build uses a copy of App.entitlements with
+  # aps-environment "production", which the App Store profile requires.
+  def with_app_store_signing(profile, team)
+    pbx = File.join(IOS_ROOT, PROJECT, "project.pbxproj")
+    ent = File.read(File.join(IOS_ROOT, "native/App/App/App.entitlements"))
+    prod = ent.sub(%r{(<key>aps-environment</key>\s*<string>)development(</string>)}, '\\1production\\2')
+    UI.user_error!("App.entitlements has no aps-environment development to switch") if prod == ent
+    FileUtils.mkdir_p(File.join(IOS_ROOT, "build"))
+    File.write(File.join(IOS_ROOT, "build/App.appstore.entitlements"), prod)
+    saved = File.read(pbx)
+    update_code_signing_settings(path: PROJECT, targets: ["App"], build_configurations: ["Release"],
+                                 use_automatic_signing: false, team_id: team, code_sign_identity: "Apple Distribution",
+                                 profile_name: profile, entitlements_file_path: "../../build/App.appstore.entitlements")
+    yield
+  ensure
+    File.write(pbx, saved) if saved
   end
 end
