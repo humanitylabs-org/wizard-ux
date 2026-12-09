@@ -99,12 +99,16 @@ async function caseAad(page, r, skin) {
     return c && c.getClientRects().length ? { name: c.querySelector('.aad-vtn')?.textContent, label: c.getAttribute('aria-label'), above: b.bottom <= t.getBoundingClientRect().top, tile: [Math.round(ti.x), Math.round(ti.width), Math.round(ti.height)], appTile: [Math.round(t0.x), Math.round(t0.width), Math.round(t0.height)] } : null; });
   assert.ok(r.chatsRow && r.chatsRow.name === 'AI Chats' && r.chatsRow.above, 'AI chats is the top rail item: ' + JSON.stringify(r.chatsRow));
   assert.deepEqual(r.chatsRow.tile, r.chatsRow.appTile, 'AI chats: the same icon size and place as the app rows');
-  // what the strip shows: AI chats and the favourites' icons only (no heading, names, open apps below the line, Add an app or Tidy)
+  // what the strip shows now (wizard-ux issue 2620, on for everyone): AI chats, the pinned icons, a divider, then
+  // the other open apps, + and the Tidy mini clock; no heading, names or the full Tidy words while collapsed
   r.strip = await page.evaluate(() => { const vt = document.querySelector('.aad-vt'), b = vt.getBoundingClientRect(), vis = n => { if (!n || !n.getClientRects().length || n.getBoundingClientRect().left >= b.right) return false; for (let e = n; e && e !== vt; e = e.parentElement) { const cs = getComputedStyle(e); if (cs.visibility !== 'visible' || cs.opacity === '0' || cs.display === 'none') return false; } return true; };
     return { icons: [...vt.querySelectorAll('.aad-vchats, .aad-vtab')].filter(t => vis(t.querySelector('.aad-tile'))).map(t => t.dataset.app), pinned: [...vt.querySelectorAll('.aad-vtab.is-pinned')].map(t => t.dataset.app),
-      words: [...vt.querySelectorAll('.aad-vtt, .aad-vtn, .aad-vtf button, .aad-vth button')].filter(vis).map(n => n.textContent.trim() || n.className) }; });
-  assert.deepEqual(r.strip.icons, ['wizard', ...r.strip.pinned], 'the strip shows AI chats and the favourites: ' + JSON.stringify(r.strip)); assert.ok(r.strip.pinned.length >= 3, 'favourites to show');
-  assert.deepEqual(r.strip.words, [], 'no heading, names, Add an app or Tidy while collapsed');
+      words: [...vt.querySelectorAll('.aad-vtt, .aad-vtn, .aad-tidy-w, .aad-tidy-i')].filter(vis).map(n => n.textContent.trim() || n.className),
+      mini: vis(vt.querySelector('.aad-tidy-s')) ? vt.querySelector('.aad-tidy-s').textContent.trim() : null, plus: vis(vt.querySelector('.aad-vall')) }; });
+  assert.deepEqual(r.strip.icons, ['wizard', ...r.strip.pinned, 'notes'], 'the strip shows AI chats, the pinned apps and the other open app: ' + JSON.stringify(r.strip)); assert.ok(r.strip.pinned.length >= 3, 'favourites to show');
+  assert.deepEqual(r.strip.words, [], 'no heading, names, Add an app\'s or the full Tidy\'s words while collapsed');
+  assert.ok(r.strip.mini, 'the mini Tidy clock\'s short time shows: ' + JSON.stringify(r.strip));
+  assert.ok(r.strip.plus, 'the + (Add an app) shows at the foot: ' + JSON.stringify(r.strip));
   await shot(page, `aad-${skin}-1-on-collapsed`);
   const iconsStrip = {};
   for (const id of r.strip.pinned) { iconsStrip[id] = await page.screenshot({ clip: await tileBox(id) }); fs.writeFileSync(path.join(out, `aad-${skin}-icon-${id}-strip.png`), iconsStrip[id]); }
