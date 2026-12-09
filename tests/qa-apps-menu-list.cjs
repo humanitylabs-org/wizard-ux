@@ -4,9 +4,11 @@
 // touch. The issue's numbered asks:
 // 1. the header is the search field only, full width (no + and no four-squares button);
 // 2. Pinned replaces Favorites (pin icon), Edit on the right;
-// 3. View all apps is the last row under Pinned, text only; it opens All apps inside the card with Back;
+// 3. View all apps opens All apps inside the card with Back (issue 2631 moved the row itself to the menu's fixed
+//    bottom, with App Store beside it: tests/qa-apps-menu-store.cjs);
 // 4. each Recent row has a pin beside its X: pin moves the app to Pinned, X takes it off Recent;
-// 5. All apps is one list: Installed (App Store is a row) then Available with Get (ring while installing, then Open);
+// 5. All apps lists Installed only (App Store is a row); the Available/Get list issue 2271 added there is gone
+//    (issue 2631, also on for everyone) — tests/phone-bar-messenger-slot.test.mjs keeps Get Messenger's own coverage;
 // 6. the menu is about three quarters of the screen wide, still at its slot;
 // 7. a long press on an app row lists Add to home screen first, then Pin / Unpin.
 // A phone that saved the old switch on loses that stale choice (core/experience.js GONE) and the menu is the same.
@@ -119,7 +121,7 @@ const stub = name => `<!doctype html><meta name="viewport" content="width=device
       const s = getComputedStyle(ap);
       return { open: vis(ap), width: Math.round(r.width), screen: Math.round(dv.width), right: Math.round(dv.right - r.right), qWidth: Math.round(q.width), topWidth: Math.round(top.width),
         headerButtons: [...ap.querySelectorAll('.ap-top button')].filter(vis).map(b => b.getAttribute('aria-label')), heads, names, bg: s.backgroundColor, opacity: +s.opacity,
-        lastFavRow: (() => { const all = ap.querySelector('.ap-viewall'); return all && vis(all) ? { text: all.textContent.trim(), svg: !!all.querySelector('svg, .ap-ic') } : null; })(),
+        lastFavRow: (() => { const all = ap.querySelector('.ap-body .ap-viewall'); return all && vis(all) ? { text: all.textContent.trim(), svg: !!all.querySelector('svg, .ap-ic') } : null; })(),
         recentPins: ap.querySelectorAll('[data-appin]').length, recentX: ap.querySelectorAll('[data-apx]').length,
         gets: [...ap.querySelectorAll('[data-apget-app]')].map(b => [b.dataset.apgetApp, b.dataset.state || '', b.textContent.trim()]),
         pinIcon: !!ap.querySelector('.ap-h .ap-pinmark'), view: window.WizCore.appsPanel.view().view, favorites: window.WizCore.appsPanel.favorites(), recent: window.WizCore.appsPanel.recent(),
@@ -136,10 +138,8 @@ const stub = name => `<!doctype html><meta name="viewport" content="width=device
     assert.equal(s.heads[0], 'Pinned', '2. the first heading is Pinned ' + JSON.stringify(s.heads));
     assert.ok(s.pinIcon, '2. a pin icon on the Pinned heading');
     assert.ok(await page.locator('#appsPanel [data-apedit]').count(), '2. Edit is there');
-    // 3. View all apps: the last row under Pinned, text only.
-    assert.ok(s.lastFavRow && s.lastFavRow.text === 'View all apps' && !s.lastFavRow.svg, '3. View all apps row, text only ' + JSON.stringify(s.lastFavRow));
-    const order = await page.evaluate(() => { const b = document.querySelector('#appsPanel .ap-viewall'), favs = document.querySelector('#appsPanel [data-apfavs]'); return !!(favs && b && (favs.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) && b.nextElementSibling?.classList.contains('ap-h')); });
-    assert.ok(order, '3. View all apps sits right after the Pinned rows, before Recent');
+    // 3. View all apps: now the menu's fixed bottom row (issue 2631), not under Pinned.
+    assert.ok(!s.lastFavRow, '3. View all apps is no longer a row under Pinned ' + JSON.stringify(s.lastFavRow));
     // 6. Wider: about three quarters of the screen, at the right (its slot).
     assert.ok(s.width >= s.screen * 0.7 && s.width <= s.screen * 0.8, `6. about 3/4 wide (${s.width} of ${s.screen})`);
     assert.ok(s.right <= 12, '6. still anchored at its side ' + s.right);
@@ -174,30 +174,15 @@ const stub = name => `<!doctype html><meta name="viewport" content="width=device
     assert.equal(s.view, 'all', '3. All apps inside the card');
     assert.ok(await page.locator('#appsPanel [data-apback]').count(), '3. with Back');
     const iI = s.heads.indexOf('Installed'), iA = s.heads.indexOf('Available');
-    assert.ok(iI >= 0 && iA > iI, '5. Installed, then Available ' + JSON.stringify(s.heads));
+    assert.ok(iI >= 0, '5. an Installed heading ' + JSON.stringify(s.heads));
+    assert.equal(iA, -1, '5. no Available section any more ' + JSON.stringify(s.heads));
     assert.ok(s.names.includes('App Store'), '5. App Store is a row ' + JSON.stringify(s.names));
-    assert.deepEqual(s.gets.map(g => g[0]).sort(), ['health', 'photos', 'podcasts'], '5. the apps not installed, each with Get ' + JSON.stringify(s.gets));
-    assert.ok(s.gets.every(g => g[2] === 'Get'), '5. each says Get');
+    assert.deepEqual(s.gets, [], '5. no Get here ' + JSON.stringify(s.gets));
+    assert.ok(!s.names.includes('Photos') && !s.names.includes('Podcasts') && !s.names.includes('Health'), '5. apps not installed are not listed ' + JSON.stringify(s.names));
     assert.deepEqual(s.overflowNames, [], '6. long names fit on one line');
     const toEnd = () => page.evaluate(() => { const b = document.querySelector('#appsPanel [data-apbody]'); b.scrollTop = b.scrollHeight; });
     await toEnd(); await shot('5-all-apps');
-    // Get: the ring while installing, then Open.
-    await page.locator('#appsPanel [data-apget-app="photos"]').click(); await nap(300);
-    s = await step('installing'); const ph = s.gets.find(g => g[0] === 'photos');
-    assert.equal(ph && ph[1], 'busy', '5. the ring while installing ' + JSON.stringify(s.gets));
-    s = await state(); assert.ok(!s.names.slice(0, s.names.indexOf('Photos')).includes('Photos'), '5. a Get in progress stays in Available');
-    await toEnd(); await shot('6-installing');
-    await page.waitForFunction(() => document.querySelector('#appsPanel [data-apget-app="photos"]')?.dataset.state === 'open', null, { timeout: 30000 });
-    s = await step('installed'); assert.equal(s.gets.find(g => g[0] === 'photos')[2], 'Open', '5. then Open');
-    assert.equal(s.names.filter(n => n === 'Photos').length, 1, '5. it does not jump or show twice while the card is open ' + JSON.stringify(s.names));
-    assert.equal(entry.installs.length, 1, 'one install job'); assert.equal(entry.installs[0].body.repo, 'humanitylabs-org/wizard-photos');
-    await toEnd(); await shot('7-installed');
-    await page.locator('#appsPanel [data-apget-app="photos"]').click(); await nap(1400);
-    const front = await page.evaluate(() => window.WizCore.appsPanel.front());
-    assert.equal(front, 'photos', '5. Open opens the new app ' + front);
     // App Store row opens the store.
-    await openMenu(); await page.locator('#appsPanel .ap-viewall').click(); await nap(600);
-    s = await step('all-again'); assert.ok(s.names.indexOf('Photos') >= 0 && !s.gets.some(g => g[0] === 'photos'), '5. next time, Photos is under Installed ' + JSON.stringify(s.gets));
     await page.locator('#appsPanel button[data-apopen="app-store"]').click(); await nap(1400);
     const storeUp = await page.evaluate(() => window.WizCore.appsPanel.front() === 'app-store' || !!window.WizCore.storePanel?.frame && !!document.querySelector('.ls-store'));
     assert.ok(storeUp, '5. App Store opens the store');

@@ -18,12 +18,9 @@ const fs = require('node:fs'), path = require('node:path'), assert = require('no
 const repo = path.resolve(__dirname, '..'), prefix = '/wizard-os-home/', origin = 'https://phone-bar-2238.test';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'desktop-phone-bar-evidence');
 const SKINS = (process.env.QA_SKINS || 'nebula,grove').split(',');
-// QA_ORDER=1: the switch wizard/phone-bar-order (wizard-ux issue 2641) on: Home · Apps · orb · Messages · AI chats, the
-// Apps menu left-aligned with the bar's first tile
-const ORDER = process.env.QA_ORDER === '1';
-const SECS = ORDER ? ['home', 'apps', 'slot', 'chats'] : ['home', 'chats', 'slot', 'apps'];
-const NAMES = ORDER ? ['Home', 'Apps', 'Messages', 'AI Chats'] : ['Home', 'AI Chats', 'Messages', 'Apps'];
 const APPS = [['messenger', 'Messenger'], ['notes', 'Notes'], ['wizard-music', 'Music']].map(([id, name]) => ({ id, name, url: `/${id}/`, source: 'apps.json', kind: 'wizard' }));
+const SECS = ['home', 'chats', 'slot', 'apps'];
+const NAMES = ['Home', 'AI Chats', 'Messages', 'Apps'];
 fs.mkdirSync(out, { recursive: true });
 const report = { web, cases: [] };
 const nap = ms => new Promise(r => setTimeout(r, ms));
@@ -36,7 +33,7 @@ async function boot(browser, skin) {
     if (window !== top) return;
     for (const [k, v] of Object.entries({ 'wux.apps.v1': apps, 'wos.shell': 'desktop', 'wux.shell': 'desktop', 'wos.desktop-view.v1': 'ai-apps', 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.welcome.v1': 'done', 'wos.skin': skin,
       'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix }) })) localStorage.setItem(k, v);
-  }, { skin, mix: ORDER ? { 'wizard/phone-bar-order': true } : {}, apps: JSON.stringify(APPS) });
+  }, { skin, mix: {}, apps: JSON.stringify(APPS) });
   await context.route('**/*', async r => {
     const q = r.request(), u = new URL(q.url());
     if (u.origin !== origin) return r.abort();
@@ -121,7 +118,6 @@ const opaque = c => { const m = /rgba?\(([^)]+)\)/.exec(c); if (!m) return false
           const p = await panel(page), b = await bar(page);
           assert.equal(p.open, true); assert.equal(p.target, 'apps'); assert.ok(p.box && p.box.bottom <= b.bar.top + 1, 'above the bar ' + JSON.stringify(p.box) + ' ' + b.bar.top);
           assert.ok(opaque(p.bg), 'opaque panel ' + p.bg); assert.equal(lit(b), 'apps', 'the tile whose menu is open is lit');
-          if (ORDER) assert.ok(Math.abs(p.box.left - b.tiles[0].x0) <= 2, 'the Apps menu left-aligned with Home ' + JSON.stringify({ box: p.box, home: b.tiles[0] }));
           await shot('4-apps-menu'); return p;
         });
         await step('a pick opens it in the Apps slot, named on the tile', async () => {

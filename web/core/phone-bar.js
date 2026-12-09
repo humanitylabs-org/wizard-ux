@@ -80,9 +80,7 @@
     };
   }
   /* The tiles' markup: `here` the section in front, `menu` the tile whose menu is open (it is the lit one then).
-   * Returns the two sides, Home and Chats left of the orb, the Messenger slot and Apps right of it. With the switch
-   * wizard/phone-bar-order (wizard-ux issue 2641; Robert and James, 7 Dec 2026: AI chats in the same bottom-right place
-   * everywhere, Messages beside it): Home and Apps left of the orb, Messages and AI chats right of it. */
+   * Returns the two sides, Home and Chats left of the orb, the Messenger slot and Apps right of it. */
   function html(t, { here = '', menu = '', esc = escHtml } = {}) {
     const named = t.bar || {}, lit = menu || here;
     // (AI / Humans: the long words shown instead where the bar is wide; aria names the long one)
@@ -109,8 +107,8 @@
   const chatBarOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/phone-chat-bar'); } catch (_) { return false; } };
   // The tiles in bar order, left to right, the orb between the second and third: also the phone's section order (sideways
   // swipes, the bar scrub's stops, the desks' order: app-sections.js), so a swipe lands on the tile next to this one.
-  const orderOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/phone-bar-order'); } catch (_) { return false; } };
-  const order = () => (orderOn() ? ['home', 'apps', 'slot', 'chats'] : ['home', 'chats', 'slot', 'apps']);
+  const BAR_ORDER = ['home', 'chats', 'slot', 'apps'];
+  const order = () => BAR_ORDER;
 
   /* ---- the desktop: the same bar in the AI apps view's narrower window ----
    * `o` (layouts/ai-apps/desktop-phonebar.js): bar (the app bar's element), gap (the orb's spot in it), orb, on() (the
@@ -215,8 +213,6 @@
       if (m.left + m.right !== painted) { painted = m.left + m.right; put(L, m.left, true); put(R, m.right, true); }
       // the app menu right-aligned with the Apps tile (the phone's sits at the screen's right edge, over the same tile)
       const r = R.lastElementChild?.getBoundingClientRect?.(); if (r?.width) layer.style.setProperty('--pb-right', Math.max(6, Math.round(innerWidth - r.right)) + 'px');
-      // (Apps left of the orb, wizard/phone-bar-order: its menu left-aligned with Home, the bar's first tile)
-      const l = orderOn() && L.firstElementChild?.getBoundingClientRect?.(); if (l?.width) layer.style.setProperty('--pb-left', Math.max(6, Math.round(l.left)) + 'px');
     }
 
     /* ---- taps and holds (the phone's: app-sections.js and app-chatsswitch.js) ---- */
@@ -318,16 +314,16 @@
     return true;
   }
 
-  /* ---- hold cards within thumb reach (wizard-ux issue 2630, switch wizard/hold-cards-thumb, off by default) ----
+  /* ---- hold cards within thumb reach (wizard-ux issue 2630, on for everyone since 9 Dec 2026) ----
    * The phone's hold cards put their most used rows last, right above the icon the thumb holds: the Chats menu draws
    * Inbox · Sent · Archived under Folders (app-chatsswitch.js), the Apps menu opens on Recent (app-appspanel.js). The
    * desktop's narrow-window bar keeps its menus as they are. */
   function thumb() {
-    try { const r = document.documentElement; return r.dataset.shell !== 'desktop' && (r.dataset.tweaks || '').split(' ').includes('wizard/hold-cards-thumb'); } catch (_) { return false; }
+    try { return document.documentElement.dataset.shell !== 'desktop'; } catch (_) { return false; }
   }
 
-  /* A tile's own bar shape for the orb (wizard-ux issue 2642, switch wizard/orb-home-chats-icon: Home's hat, AI chats'
-   * bubble at rest): the same path the lit tile draws, in plain white (the orb's treatment, no gradient). */
+  /* A tile's own bar shape for the orb (wizard-ux issue 2642: Home's hat, AI chats' bubble at rest, on for
+   * everyone): the same path the lit tile draws, in plain white (the orb's treatment, no gradient). */
   const orbShape = n => !SHAPES[n] ? '' : `<span class="dsg pbf-ic" data-pbf="${n}"><svg viewBox="0 0 24 24" aria-hidden="true" data-orb-glyph=""><g fill="white" stroke="none">${SHAPES[n]}</g></svg></span>`;
   /* ---- a tile's double tap (AI chats -> Inbox, wizard-ux issues 2373 and 2564; Home -> Settings, wizard-ux issue 2647) ----
    * One timer per tile: `down(e)` on each finger-down, `double()` on its click is true for the second tap of a pair.
