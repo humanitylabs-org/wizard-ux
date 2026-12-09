@@ -70,14 +70,13 @@ window.WizCore.chatsParts.status = function ({ agentName, agentRec, AGS, esc, H,
     { label: 'Plan my day', prompt: 'Plan my day' },
   ];
   const quickRow = (list, label) => list.length ? `<div class="ch-quick" role="group" aria-label="${label}">${list.map(q => `<button type="button" data-chquick="${esc(q.prompt)}">${esc(q.label)}</button>`).join('')}</div>` : '';
-  /* An app's own quick actions (wizard-ux issue 2629, switch wizard/app-chat-actions, off by default): a new chat opened
+  /* An app's own quick actions (wizard-ux issue 2629, on for everyone): a new chat opened
    * over an app's window (its chats list's New chat, its orb, its home-screen icon) draws only the actions that app
    * declared (WizardApp.chat.setActions, core/app-services.js chatActions), in its order, or no row at all; never the
    * links above. Every other main-agent new chat keeps them; a routed agent's new chat (TAG) has none, as before. */
-  const appActionsOn = () => (document.documentElement.dataset.tweaks || '').split(/\s+/).includes('wizard/app-chat-actions');
   function quickLinksHtml(w, TAG) {
     if (TAG) return '';
-    const app = w && appActionsOn() && isHosted?.(w.id) ? w.appId : '';
+    const app = w && isHosted?.(w.id) ? w.appId : '';
     return app ? quickRow(window.WizAppServices?.chatActions?.(app) || [], 'Quick actions') : quickRow(QUICK_LINKS, 'Quick links');
   }
   function skelThread() {

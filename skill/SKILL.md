@@ -177,7 +177,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **AI and Humans bar**: Phone: no titles.
 - **AI Chats**: A one-row Chats header.
 - **App cards and widgets on Home**: Pin app cards or widgets to Home.
-- **App chats: own quick actions**: Each app's own actions in its new chats.
 - **App Store button in the Apps menu**: All apps + App Store row.
 - **Archive and Snooze at the top**: In an open chat's top right.
 - **Bottom app bar on desktop**: Any width.
