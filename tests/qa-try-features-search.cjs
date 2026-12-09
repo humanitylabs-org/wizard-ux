@@ -1,17 +1,16 @@
 'use strict';
-// Search box at the top of Try new features (wizard-ux issue 2565, switch wizard/try-features-search, off by default).
+// Search box at the top of Try new features (wizard-ux issue 2565, on for everyone since 9 Dec 2026).
 // Real phone (412 px) and desktop shells on a synthetic origin, For testers channel, every box write refused. Most
-// switches are on, a few off. With the switch on (QA_SWITCH default): the page has its own search field above the
-// heading and the jump chips; typing a word from a switch's name keeps only matching rows
-// without leaving the page; a word only in a description shows that row; flipping a switch while filtered keeps the
-// text, the filtered list and the scroll position; clearing the field brings back the whole list in its order; a word
-// nothing has shows "No features match" and no groups; Back and open again starts with an empty field.
-// QA_SWITCH=off: no field, the page as today. QA_OUT saves screenshots. QA_WEB=<checkout>/web runs another build.
+// switches are on, a few off. The page has its own search field above the heading and the jump chips; typing a word
+// from a switch's name keeps only matching rows without leaving the page; a word only in a description shows that
+// row; flipping a switch while filtered keeps the text, the filtered list and the scroll position; clearing the field
+// brings back the whole list in its order; a word nothing has shows "No features match" and no groups; Back and open
+// again starts with an empty field. QA_OUT saves screenshots. QA_WEB=<checkout>/web runs another build.
 const {chromium}=require('../tools/qa-playwright.cjs');
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const root=path.resolve(process.env.QA_WEB||path.join(__dirname,'../web')),origin='https://try-search.test',prefix='/wizard-os-home/';
 const out=process.env.QA_OUT||'';if(out)fs.mkdirSync(out,{recursive:true});
-const ON=process.env.QA_SWITCH!=='off',ID='wizard/try-features-search',LOOK='wizard/skins-look-only';
+const LOOK='wizard/skins-look-only';
 const only=(process.env.QA_CASES||'phone,desktop').split(',');
 const type=f=>f.endsWith('.js')||f.endsWith('.mjs')?'text/javascript':f.endsWith('.css')?'text/css':f.endsWith('.html')?'text/html':f.endsWith('.json')?'application/json':f.endsWith('.png')?'image/png':f.endsWith('.svg')?'image/svg+xml':'application/octet-stream';
 const catalog=JSON.parse(fs.readFileSync(path.join(root,'tweaks/catalog.json'),'utf8'));
@@ -20,12 +19,11 @@ const LEFT_OFF=['wizard/settings-home','wizard/home-widgets','wizard/desktop-dia
  const browser=await chromium.launch({headless:true});const report=[];
  try{
   for(const v of [{shell:'phone',w:412,h:892},{shell:'desktop',w:1366,h:860}].filter(v=>only.includes(v.shell))){
-   const phone=v.shell==='phone',label=`${v.shell}${ON?'':' (switch off)'}`;
+   const phone=v.shell==='phone',label=v.shell;
    const ctx=await browser.newContext({viewport:{width:v.w,height:v.h},isMobile:phone,hasTouch:phone,deviceScaleFactor:phone?2:1,serviceWorkers:'block'});
    await ctx.routeWebSocket('**/*',ws=>ws.close());
    const mix={};for(const id of catalog.tweaks)if(!LEFT_OFF.includes(id))mix[id]=true;
    mix[LOOK]=true;
-   if(ON)mix[ID]=true;else delete mix[ID];
    await ctx.addInitScript(({shell,mix})=>{if(window!==window.top)return;if(sessionStorage.getItem('qa.boot'))return;sessionStorage.setItem('qa.boot','1');const ls={'wos.shell':shell,'wos.channel.v1':'latest','wos.coached':'true','wos.tour.v1':'true','wos.welcome.v1':'done','wos.desktop-view.v1':'classic','wos.skin':'nebula','wos.skin-tweaks.v1':JSON.stringify({version:1,preset:'none',off:{},mix})};for(const[k,val]of Object.entries(ls))localStorage.setItem(k,val);},{shell:v.shell,mix});
    const appSw=[{kind:'app',id:'wizard-calendar:drag-events',name:'Drag events',app_name:'Calendar',on:true},{kind:'app',id:'wizard-calendar:week-numbers',name:'Week numbers',app_name:'Calendar',on:false}];
    const errors=[],writes=[];
@@ -69,13 +67,19 @@ const LEFT_OFF=['wizard/settings-home','wizard/home-widgets','wizard/desktop-dia
    const r={case:label};const all=await read();
    assert.ok(all&&all.rows.length>10,`${label}: Try new features lists switches`);
    r.total=all.rows.length;
-   if(out)await pg.screenshot({path:path.join(out,`try-search-${v.shell}-open-${ON?'on':'off'}.png`)});
-   if(!ON){assert.equal(all.box,false,`${label}: no search field with the switch off`);assert.equal(all.none,null);
-    if(out)await pg.screenshot({path:path.join(out,`try-search-${v.shell}-off.png`)});
-    report.push(r);await ctx.close();continue;}
+   if(out)await pg.screenshot({path:path.join(out,`try-search-${v.shell}-open-on.png`)});
    assert.ok(all.box,`${label}: the page has its own search field`);
    assert.ok(all.boxAbove,`${label}: the field sits above the heading and the jump chips`);
    assert.equal(all.value,'',`${label}: it starts empty`);
+   // On the phone, the sheet's own close button floats over the top-right corner: the field must leave it clear,
+   // so its native clear (the browser's own × once there is text) never lands under the close ✕.
+   if(phone){
+    await typeIn('a');
+    const gap=await pg.evaluate(()=>{const close=document.querySelector('[data-stclose],.st-close'),input=document.querySelector('[data-try-search]');
+     if(!close||!input)return null;const c=close.getBoundingClientRect(),i=input.getBoundingClientRect();return c.left-i.right;});
+    assert.ok(gap===null||gap>=0,`${label}: the search field does not run under the close button (gap ${gap})`);
+    await typeIn('');
+   }
    // 1. A word from a switch's name: only matching rows, still on this page.
    const word=process.env.QA_WORD||(all.rows.some(x=>/double/i.test(x.name))?'double':all.rows.find(x=>x.name.split(/\s+/).some(w=>w.length>=6)).name.split(/\s+/).find(w=>w.length>=6).toLowerCase());
    await typeIn(word);let s=await read();
@@ -125,5 +129,5 @@ const LEFT_OFF=['wizard/settings-home','wizard/home-widgets','wizard/desktop-dia
   }
  }finally{await browser.close();}
  console.log(JSON.stringify(report,null,1));
- console.log(`qa-try-features-search: ${report.length} cases passed (switch ${ON?'on':'off'})`);
+ console.log(`qa-try-features-search: ${report.length} cases passed`);
 })().catch(e=>{console.error(e);process.exit(1);});
