@@ -28,10 +28,8 @@
     "wizard/matched-chats",
     "wizard/thread-no-bar",
     "wizard/message-menu",
-    "wizard/twin-chats",
     "wizard/desktop-dials",
     "wizard/phone-chat-bar",
-    "wizard/settings-home",
     "wizard/attention-triage",
     "wizard/phone-bottom-tabs"
   ],

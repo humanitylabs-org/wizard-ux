@@ -112,8 +112,8 @@ test('⋯ lists what moved in row order; an item is the control\'s own tap and c
   assert.equal(F.isOpen(), false); assert.equal(body.length, 0);
 });
 
-// Main versus routed agents (host-profile, container, restricted), the real Chats part (harness from
-// tests/chats-ai-chats.test.mjs) with only wizard/phone-chat-bar on in the phone shell: the main agent's list gets the
+// Main versus routed agents (host-profile, container, restricted), the real Chats part with only wizard/phone-chat-bar
+// on in the phone shell: the main agent's list gets the
 // fitted one row (each control with its fit order, ⋯ waiting hidden); a routed agent's list gets nothing (today's list).
 function part({ tweaks = 'wizard/phone-chat-bar', shell = 'phone' } = {}) {
   const CH = { main: {}, 'host-ops': {}, box: {}, locked: {} }, chatVars = { chanView: 'activity' };
@@ -149,5 +149,5 @@ test('main versus routed agents: only the main agent\'s list gets the fitted row
   assert.equal(desk.p.topTabs.ai(), false, 'the desktop shell: nothing changes');
   const off = part({ tweaks: '' });
   assert.equal(off.p.topTabs.ai(), false);
-  assert.doesNotMatch(part({ tweaks: 'wizard/twin-chats' }).p.topTabs.aiRow(off.W.main, { n: 4, catchup: true }), /data-fit|data-fit-more/, 'wizard/twin-chats alone: its row as before');
+  assert.doesNotMatch(part({ tweaks: 'wizard/matched-chats' }).p.topTabs.aiRow(off.W.main, { n: 4, catchup: true }), /data-fit|data-fit-more/, 'without the phone bar: no fit markup, plain tabs');
 });

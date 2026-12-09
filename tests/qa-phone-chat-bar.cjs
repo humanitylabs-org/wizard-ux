@@ -50,7 +50,7 @@ const report = { origin, web, messenger: msgRoot, switch: SWITCH, steps: {} };
   let page;
   try {
     await context.routeWebSocket('**/*', w => w.close());
-    const mix = { ...(SWITCH ? { 'wizard/phone-chat-bar': true } : {}), ...Object.fromEntries((process.env.QA_ALSO || '').split(',').filter(Boolean).map(k => [k, true])) }; // QA_ALSO: other switches on beside it (e.g. wizard/twin-chats)
+    const mix = { ...(SWITCH ? { 'wizard/phone-chat-bar': true } : {}), ...Object.fromEntries((process.env.QA_ALSO || '').split(',').filter(Boolean).map(k => [k, true])) }; // QA_ALSO: other switches on beside it (e.g. wizard/top-tabs)
     await context.addInitScript(({ mix }) => {
       if (window !== top) return;
       if (sessionStorage.getItem('qaBoot')) return; sessionStorage.setItem('qaBoot', '1');

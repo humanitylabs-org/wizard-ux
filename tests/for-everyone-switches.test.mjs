@@ -32,7 +32,9 @@ test('For everyone (stable): experimental switches load off, are marked locked a
   for (const id of defaults) assert.ok(b.active().includes(id), id + ' (built in) still runs');
   const s = b.E.state;
   assert.equal(s.locked, true);
-  for (const t of s.tweaks.filter(t => !t.builtin && !t.view)) { assert.equal(t.on, false, t.id); assert.equal(t.locked, true, t.id); }
+  for (const t of s.tweaks.filter(t => !t.builtin && !t.view && !t.setting)) { assert.equal(t.on, false, t.id); assert.equal(t.locked, true, t.id); }
+  // Owner settings (manifest `setting`, wizard-agent-service#771) are lasting choices, not experiments: never locked.
+  for (const t of s.tweaks.filter(t => t.setting)) assert.notEqual(t.locked, true, t.id + ': an owner setting works on For everyone');
   for (const t of s.tweaks.filter(t => t.view)) assert.notEqual(t.locked, true, t.id + ': views are not feature switches');
   await assert.rejects(() => b.E.toggle('miguel/send-and-go'), /for testers/i);
   assert.deepEqual(JSON.parse(b.storage.get('wos.skin-tweaks.v1')).mix, MIX, 'the owner\'s choices are kept for For testers');

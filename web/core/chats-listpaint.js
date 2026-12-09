@@ -52,8 +52,9 @@ window.WizCore.chatsParts.listpaint = function ({ actAllAgents, activityBody, ar
     // Tabs across the top (wizard-ux issue 2081, switch wizard/top-tabs): the row replaces the bottom tabs, and Tags is a tab
     // on the phone again.
     const topOn = typeof topTabs === 'function' && !!topTabs.on?.();
-    // The one-row header (wizard/twin-chats, wizard-ux issue 2160, or the phone bar, wizard-ux issue 2163; the
-    // wizard/ai-chats switch that first drew it alone was dropped as not needed, cleanup wizard-ux#2677): the main
+    // The one-row header (wizard-ux issue 2163, the phone bar, topTabs.phone, its only remaining trigger; the two
+    // switches that used to draw it on their own, wizard/ai-chats and wizard/twin-chats, were both dropped as not
+    // needed, cleanup wizard-ux#2677 and wizard-ux#2675): the main
     // agent's list header is one row (tabs, Catch me up, search icon, filter), drawn in the title bar's place
     // (core/chats-sent.js topTabs.aiRow); never in a side pane.
     // aiOn only for the main agent's own list (topTabs.aiMain): a routed agent's list (host-profile, container, restricted)

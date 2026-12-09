@@ -79,12 +79,6 @@
     }
   },
   "sections": {
-    "device-access-off": { "help": "Turn off device access." },
-    "ai-left": { "help": "AI accounts left; models." },
-    "compute": { "help": "Disk, CPU and memory bars." },
-    "network-load": { "help": "Network load and devices." },
-    "backup-status": { "help": "Backup status." },
-    "home-cards": { "help": "Which cards are on Home." },
     "disk-encryption": {
       "help": "Disk: one line saying whether this Wizard's disk is encrypted (e.g. by the box's security chip, or by FileVault on a Mac).",
       "controls": {
@@ -143,6 +137,12 @@
         "Sort Working": null,
         "A to Z": null,
         "Newest first": null
+      }
+    },
+    "owner-settings-chats": {
+      "help": "Inbox: the 3 things that matter now: your box ranks what waits for you, pings at most once an hour (urgent things up to twice an hour between) and never 03:00-08:30. Off by default.",
+      "controls": {
+        "Inbox": "the 3 things that matter now, off by default"
       }
     },
     "notifications-in-chats": {
@@ -344,10 +344,6 @@
     }
   },
   "switches": {
-    "wizard/settings-home": {
-      "help": "Plain Settings pages, pinned cards.",
-      "where": "Settings › Try new features › Settings pages and Home cards"
-    },
     "wizard/mac-style-notifications": {
       "help": "macOS cards top right; iOS banners.",
       "where": "Settings › Try new features › Notifications like a Mac"
@@ -411,10 +407,6 @@
       "help": "Desktop: Chats left, Messenger right.",
       "where": "Settings › Appearance › Shell view › Chats + Messenger"
     },
-    "wizard/twin-chats": {
-      "help": "Twin chat headers, no X.",
-      "where": "Settings › Try new features › Twin chats"
-    },
     "miguel/machines-home": {
       "help": "Status strip on Home.",
       "where": "Settings › Try new features › Machines on Home"
@@ -457,7 +449,7 @@
     },
     "wizard/attention-triage": {
       "help": "Hourly ping, urgent only between.",
-      "where": "Settings › Try new features › Inbox: the 3 things that matter now"
+      "where": "Settings › Chats & app screens › Inbox: the 3 things that matter now"
     },
     "wizard/thread-no-bar": {
       "help": "Chat fills the phone.",
