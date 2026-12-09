@@ -40,7 +40,7 @@ function hostWorld() {
     apps: () => [], openApp: () => true, panelMode() {},
     showAppPath: (id, path) => { calls.push(['path', id, path]); return true; }, openLinkDesk: (url, title) => { calls.push(['link', url, title]); return true; },
   };
-  return { host, adapter, calls, get api() { return api; } };
+  return { host, adapter, calls, ctx, get api() { return api; } };
 }
 
 test('off (no layout holds it): every open is stock; the hooks answer null / false', () => {
@@ -256,4 +256,40 @@ test('bound view: asks the layout first; told so, nothing opens beside the threa
   const asked = [];
   assert.deepEqual(run({ routeOpen: (k, d) => { asked.push([k, d.url, d.app]); return { value: undefined }; } }), [], 'held: no view beside the thread');
   assert.deepEqual(asked, [['beside', '/files/report', 'files']]);
+});
+
+// wizard-ux issue 2657: a reload painted the thread before the AI apps layout had loaded, so its linked view docked beside
+// the chat in the Chats desk (saved with the desk, back on every reload), squeezing the chat out of the orb's way.
+test('a chats-owning layout still loading holds the view beside a thread; every other open stays stock', async () => {
+  const H = hostWorld(); H.host.attach(H.adapter);
+  const root = H.ctx.document.documentElement;
+  let ran = 0; const go = () => { ran++; return true; };
+  delete root.dataset.layoutBooting;   // (attach starts AI apps loading on a desktop; this world never finishes it)
+  assert.equal(H.host.routeOpen('beside', { url: '/files/report', app: 'files' }, go), null, 'no layout loading: stock');
+  root.dataset.layoutBooting = '';
+  assert.deepEqual({ ...H.host.routeOpen('beside', { url: '/files/report', app: 'files' }, go) }, { value: undefined }, 'loading: held, nothing opened');
+  assert.equal(H.host.routeOpen('app', { id: 'files', path: '' }, go), null, 'an app the owner opens is never held');
+  assert.equal(ran, 0);
+  delete root.dataset.layoutBooting;
+  assert.equal(H.host.routeOpen('beside', { url: '/files/report', app: 'files' }, go), null, 'loaded, nobody holding it: stock again');
+});
+
+test('bound view: a layout that opens nothing beside a thread closes one an earlier load docked on its desk', () => {
+  const run = ({ holder, same = true, key = 'url:/files/report' }) => {
+    const closed = [], opened = [], ctx = { URL, location: { href: 'https://wizard.test/wizard-os-home/', origin: 'https://wizard.test' }, window: {} };
+    ctx.window.WizCore = { deeplink: null }; ctx.window.WosSkinHost = holder;
+    vm.runInNewContext(read('web/core/bound-view.js'), ctx);
+    const a = { getAttribute: () => '/files/report', hasAttribute: () => false, closest: () => null };
+    const msg = { textContent: 'see the report', querySelectorAll: () => [a] };
+    const el = { querySelectorAll: s => s === '.ch-msgs .msg.a' ? [msg] : [], querySelector: () => null };
+    const w = { id: 'c1', app: 'chats', thread: 's1' }, b = { id: 'v1', app: 'frame', bound: 'c1', bsid: 's1', bkey: key, brk: '1:14' };
+    const B = ctx.window.WosBoundView.create({ windows: () => [w, b], win: id => (id === 'c1' ? w : b), findApp: () => null, APP: {}, appAt: () => ({ id: 'files', name: 'Files' }),
+      linkTitle: () => 'Page', title: () => 'Chat', visible: () => true, close: id => closed.push(id), reload() {}, open: obj => opened.push(obj.url), sameDesk: () => same });
+    B.shown('c1', el); return { closed, opened };
+  };
+  const held = { routeOpen: () => ({ value: undefined }) };
+  assert.deepEqual(run({ holder: held }), { closed: ['v1'], opened: [] }, 'AI apps: the docked view goes, nothing new opens');
+  assert.deepEqual(run({ holder: held, same: false }), { closed: [], opened: [] }, 'a view on a desk of its own (opened by the owner) stays');
+  assert.deepEqual(run({ holder: undefined }), { closed: [], opened: [] }, 'stock (Desks): the view beside the thread stays');
+  assert.deepEqual(run({ holder: { routeOpen: (k, d, go) => (go(), { value: true }) } }), { closed: [], opened: [] }, 'a layout that places it itself keeps it');
 });

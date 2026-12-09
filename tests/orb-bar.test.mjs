@@ -188,8 +188,13 @@ test('a sealed app under the desktop orb: the app says how far up, the orb rests
   assert.equal(places.at(-1), null, 'nothing of the app under it yet: the orb keeps its own spot');
   lift = 61; hears[0](w.f);
   assert.deepEqual({ ...places.at(-1) }, { x: 748, y: 799, d: 60 }, 'the app\'s message box is under it: the orb moves up clear of it, same size');
+  // wizard-ux issue 2657: over the app's bottom row only (2.5 times the orb's size), never into the middle of the window
+  lift = 150; hears[0](w.f);
+  assert.deepEqual({ ...places.at(-1) }, { x: 748, y: 710, d: 60 }, 'up to 2.5 times its size: just above a taller bottom row');
+  lift = 151; hears[0](w.f);
+  assert.deepEqual({ ...places.at(-1) }, { x: 748, y: 860, d: 60, aside: true }, 'more than its bottom row to clear: it steps aside, never mid-window');
   lift = 5000; hears[0](w.f);
-  assert.deepEqual({ ...places.at(-1) }, { x: 748, y: 198, d: 60 }, 'never higher than 120 px from the frame\'s top');
+  assert.deepEqual({ ...places.at(-1) }, { x: 748, y: 860, d: 60, aside: true }, 'never rises into the middle of the window');
   lift = 0; let aside = true; boundary.orbAside = () => aside; hears[0](w.f);
   assert.deepEqual({ ...places.at(-1) }, { x: 748, y: 860, d: 60, aside: true }, 'a control at the end of a list it can\'t leave: the orb steps aside where it is');
   aside = false; hears[0](w.f);
