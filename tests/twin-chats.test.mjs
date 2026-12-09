@@ -49,14 +49,14 @@ test('on its own it draws AI chats\' one-row header; off (or another id) it does
   assert.equal(sent('').topTabs.ai(), false);
   assert.equal(sent(ID + 'x').topTabs.ai(), false, 'only the exact id');
   assert.equal(sent(ID).topTabs.ai(), true);
-  assert.equal(sent('wizard/ai-chats').topTabs.ai(), true, 'AI chats alone is unchanged');
+  assert.equal(sent('wizard/matched-chats').topTabs.ai(), false, 'another switch alone: unchanged');
   const cat = JSON.parse(read('web/tweaks/catalog.json')), man = JSON.parse(read('web/tweaks/wizard/twin-chats/manifest.json'));
   assert.ok(cat.tweaks.includes(ID) && !cat.defaults.includes(ID) && Object.values(cat.bundles || {}).every(m => !m.includes(ID)), 'offered, off by default, in no bundle');
   assert.equal(man.id, ID); assert.deepEqual(man.issues, ['humanitylabs-org/wizard-ux#2160']);
 });
 
 test('phone: Messenger\'s window is Human chats only while the switch is on; the two windows are marked, no other', () => {
-  const on = phone(ID), off = phone('wizard/ai-chats');
+  const on = phone(ID), off = phone('wizard/matched-chats');
   const m = { id: 'w1', app: 'frame', appId: 'messenger' }, n = { id: 'w2', app: 'frame', appId: 'notes' };
   assert.equal(on.winTitle(m), 'Human Chats');
   assert.equal(on.winTitle({ ...m, appId: 'wizard-messenger' }), 'Human Chats');

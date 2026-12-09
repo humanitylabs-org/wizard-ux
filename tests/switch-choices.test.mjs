@@ -47,9 +47,7 @@ test('the groups, each member naming its group in its manifest', () => {
 // Existing overlaps that are one switch building on another (not two looks for one spot), reviewed for issue 2269.
 const LAYERED = {
   'wizard/chats-messenger-view + wizard/desktop-dials': 'both drag a column edge; the same grabbing cursor rule',
-  'wizard/ai-chats + wizard/phone-chat-bar': 'the phone chat bar fits the AI chats header on one line',
   'wizard/phone-chat-bar + wizard/twin-chats': 'twin chats draws the AI chats header the phone bar fits',
-  'wizard/ai-chats + wizard/twin-chats': 'twin chats builds on the AI chats header',
 };
 const sameChoice = p => { const [a, b] = p.split(' + '); const g = manifest(a).choice; return !!g && g === manifest(b).choice; };
 

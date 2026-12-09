@@ -196,18 +196,17 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
    * tabs off: nothing changes. */
   const INBOX_ONCE = 'wizard/inbox-once';
   topTabs.once = () => { try { return topTabsOn() && (document.documentElement.dataset.tweaks || '').split(' ').includes(INBOX_ONCE); } catch (_) { return false; } };
-  /* AI chats (wizard-ux issue 2146, switch wizard/ai-chats, off by default; Miguel: "one line of buttons… then just the
-   * sessions right away"). The main agent's list is named "AI chats" (the window title, core/chats-listpaint.js) and its
-   * whole header is ONE row: Inbox · Sent · Tags (the same data-chtab taps and counts as the top tabs), Catch me up
-   * (Inbox), then the search icon (the field opens under the row only while searching) and the filter button, whose menu
-   * also holds the sort and Archived chats. No title bar, no Inbox ▾ switcher, no Inbox section row. Off: nothing here
-   * is drawn. */
-  const AI_CHATS = 'wizard/ai-chats';
+  /* The one-row header: Inbox · Sent · Tags (the same data-chtab taps and counts as the top tabs), Catch me up
+   * (Inbox), then the search icon (the field opens under the row only while searching) and the filter button, whose
+   * menu also holds the sort and Archived chats. No title bar, no Inbox ▾ switcher, no Inbox section row. Drawn by
+   * wizard/twin-chats (wizard-ux issue 2160, off by default) and the phone bar (wizard-ux issue 2163, topTabs.phone,
+   * below). wizard/ai-chats, the switch that first drew it on its own, was dropped as not needed (James said no,
+   * wizard-ux#2146; cleanup wizard-ux#2677). */
   // Twin chats (wizard-ux issue 2160, switch wizard/twin-chats, off by default) builds on this header, so it draws it too.
   // AI and Humans in the phone bar (wizard-ux issue 2163, switch wizard/phone-chat-bar, off): on the phone the list has
   // no title bar (app-sections.js), so its header is this one row too, made to fit one line (topTabs.fit).
   topTabs.phone = () => window.WizCore.rowFit.on();
-  topTabs.ai = () => { try { const t = (document.documentElement.dataset.tweaks || '').split(' '); return t.includes(AI_CHATS) || t.includes(TWIN_CHATS) || topTabs.phone(); } catch (_) { return false; } };
+  topTabs.ai = () => { try { const t = (document.documentElement.dataset.tweaks || '').split(' '); return t.includes(TWIN_CHATS) || topTabs.phone(); } catch (_) { return false; } };
   /* Twin chats (wizard-ux issue 2160; Miguel: "get rid of the X ... there should not be a thing that says messenger and
    * then under that human chats ... It should look like twins"). On, AI chats and Messenger's list read as twins: each
    * window's bar is its one title (AI chats, Human chats) in the same place and style, the phone's bar has no X, and one

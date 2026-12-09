@@ -134,7 +134,7 @@ function part({ tweaks = 'wizard/phone-chat-bar', shell = 'phone' } = {}) {
 }
 test('main versus routed agents: only the main agent\'s list gets the fitted row; host-profile, container and restricted keep today\'s list', () => {
   const f = part();
-  assert.equal(f.p.topTabs.ai(), true, 'the phone bar brings the one row with it (wizard/ai-chats itself off)');
+  assert.equal(f.p.topTabs.ai(), true, 'the phone bar brings the one row with it on its own');
   const html = f.p.topTabs.aiRow(f.W.main, { n: 4, catchup: true });
   // (Inbox, Sent and Archived are in the AI chats pill bar, on for everyone since wizard-ux issue 2235: no tabs in this row)
   assert.deepEqual([...html.matchAll(/data-fit="(\d)"/g)].map(m => +m[1]), [1], 'Catch me up 1');
@@ -149,5 +149,5 @@ test('main versus routed agents: only the main agent\'s list gets the fitted row
   assert.equal(desk.p.topTabs.ai(), false, 'the desktop shell: nothing changes');
   const off = part({ tweaks: '' });
   assert.equal(off.p.topTabs.ai(), false);
-  assert.doesNotMatch(part({ tweaks: 'wizard/ai-chats' }).p.topTabs.aiRow(off.W.main, { n: 4, catchup: true }), /data-fit|data-fit-more/, 'wizard/ai-chats alone: its row as before');
+  assert.doesNotMatch(part({ tweaks: 'wizard/twin-chats' }).p.topTabs.aiRow(off.W.main, { n: 4, catchup: true }), /data-fit|data-fit-more/, 'wizard/twin-chats alone: its row as before');
 });

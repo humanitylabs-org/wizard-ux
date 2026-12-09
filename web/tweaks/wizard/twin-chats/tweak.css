@@ -1,10 +1,11 @@
 /* Twin chats (wizard-ux issue 2160): AI chats and Human chats (Messenger) as twins. Each window's bar is the list's one
  * title (Messenger draws none under it), with no icon and the same size and place on both, in both shells, and no X:
- * on a phone no button at all (Back and Home leave), on the desktop only Full screen (⌥W and Esc still close). On the AI
- * apps desktop the sidebar is headed AI chats and Messenger's pane Human chats, in the same place and size, the pane
+ * on a phone no button at all (Back and Home leave), on the desktop only Full screen (⌥W and Esc still close). On the
+ * AI apps desktop the sidebar is headed AI chats and Messenger's pane Human chats, in the same place and size, the pane
  * without its Hide button (Esc hides it), and both lists start at the same height. The row of
- * controls under it is AI chats' (wizard/ai-chats, issue 2146), drawn by this switch on its own too, so its rules are
- * repeated here under this switch. Messenger draws its row the same way (wizard-messenger static/unified.css). */
+ * controls under it is the shared one-row header (core/chats-sent.js topTabs.ai/aiRow), drawn by this switch on its
+ * own too, so its rules are repeated here under this switch. Messenger draws its row the same way (wizard-messenger
+ * static/unified.css). */
 html[data-tweaks~="wizard/twin-chats"] .win[data-twin] > .wbar:not(#_) { height: 44px; min-height: 44px; gap: 4px; padding-left: 16px; }
 html[data-tweaks~="wizard/twin-chats"] .win[data-twin] > .wbar :is([data-wact="close"], [data-wact="full"], [data-wact="hud"], [data-wact="pop"], [data-wact="reload"]):not(#_) { display: none; }
 html[data-tweaks~="wizard/twin-chats"] .win[data-twin] > .wbar :is(.wic, .ic):not(#_) { display: none; }

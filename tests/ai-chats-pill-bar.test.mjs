@@ -81,7 +81,7 @@ test('main versus routed agents: host-profile, container and restricted lists ar
 });
 
 test('the AI chats row keeps no tabs (they are in the bar)', () => {
-  const f = part({ tweaks: 'wizard/ai-chats' });
+  const f = part({ tweaks: 'wizard/twin-chats' });
   const html = f.p.topTabs.aiRow(f.W.main, { n: 4, catchup: true });
   assert.doesNotMatch(html, /data-chtab=/); assert.match(html, /ch-aic-notabs/);
 });

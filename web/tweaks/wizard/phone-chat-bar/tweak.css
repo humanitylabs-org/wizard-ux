@@ -10,8 +10,8 @@ html[data-tweaks~="wizard/phone-chat-bar"] .sec-nm.sec-two > .sec-long { display
 @media (min-width: 600px) { html[data-tweaks~="wizard/phone-chat-bar"] .sec-nm.sec-two > .sec-short { display: none; } html[data-tweaks~="wizard/phone-chat-bar"] .sec-nm.sec-two > .sec-long { display: inline; } }
 /* 2./3. AI chats and the Humans app draw no window title bar and no X (app-sections.js marks them data-sec-win). */
 html[data-tweaks~="wizard/phone-chat-bar"]:not([data-shell="desktop"]) .win[data-sec-win] > .wbar { display: none; }
-/* 4. The AI chats row's look on the phone, the same as the switch wizard/ai-chats draws it (copied from its tweak.css, so
- * this switch works with that one off): tabs, Catch me up, search and filter on one row. */
+/* 4. The AI chats row's look on the phone, the shared one-row header rules (copied here so this switch works with
+ * wizard/twin-chats off): tabs, Catch me up, search and filter on one row. */
 html[data-tweaks~="wizard/phone-chat-bar"]:not([data-shell="desktop"]) .ch-list > .ch-top.ch-aic:not(#_) { flex: none; display: flex; align-items: center; gap: 0; min-height: 48px; margin: 0; padding: 2px 4px 0; container-type: inline-size; border-bottom: 1px solid var(--wz-border, rgba(127,127,127,.25)); }
 html[data-tweaks~="wizard/phone-chat-bar"]:not([data-shell="desktop"]) .ch-aic > [hidden]:not(#_) { display: none; }
 html[data-tweaks~="wizard/phone-chat-bar"]:not([data-shell="desktop"]) .ch-aic .ch-aic-tabs { flex: none; min-width: 0; max-width: 100%; display: flex; align-self: stretch; overflow-x: auto; scrollbar-width: none; }

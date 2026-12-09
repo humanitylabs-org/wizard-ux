@@ -1,15 +1,18 @@
-// AI chats (wizard-ux issue 2146, switch wizard/ai-chats, off by default): the real Chats part (core/chats-sent.js) with
-// the real list model on a stand-in Chats. On: the main agent's list header is ONE row (Inbox · Sent · Tags with their
-// counts, Catch me up on Inbox, the search icon and the filter button; Sent has no search or filter, as today), and it is
-// only ever drawn for the main agent's own list (never a host-profile, container or restricted agent's). Off: nothing.
-// Harness from tests/chats-top-tabs.test.mjs. Browser proof (phone, Classic desktop, AI apps; the window title, one row,
-// search, the filter menu with Archived, the list right under the row, the + button): tests/qa-ai-chats.cjs.
+// The shared one-row AI chats header (core/chats-sent.js topTabs.ai/aiRow): the real Chats part (core/chats-sent.js)
+// with the real list model on a stand-in Chats. On: the main agent's list header is ONE row (Inbox · Sent · Tags with
+// their counts, Catch me up on Inbox, the search icon and the filter button; Sent has no search or filter, as today),
+// and it is only ever drawn for the main agent's own list (never a host-profile, container or restricted agent's).
+// Off: nothing. Drawn today by wizard/twin-chats (wizard-ux issue 2160) and the phone bar (wizard-ux issue 2163,
+// topTabs.phone); the switch that first drew it alone, wizard/ai-chats, was dropped as not needed (James said no,
+// wizard-ux#2146; cleanup wizard-ux#2677).
+// Harness from tests/chats-top-tabs.test.mjs. Browser proof lives with each trigger's own switch (tests/qa-twin-chats.cjs,
+// tests/qa-phone-chat-bar.cjs).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
-const ID = 'wizard/ai-chats';
+const ID = 'wizard/twin-chats';
 function part({ tweaks = '', ready = 4, side = false } = {}) {
   const CH = { main: {}, 'host-ops': {}, box: {}, locked: {}, 'main::side': {} }, chatVars = { chanView: 'activity' };
   const W = { main: { id: 'main', thread: null }, 'host-ops': { id: 'host-ops', thread: null }, box: { id: 'box', thread: null }, locked: { id: 'locked', thread: null }, 'main::side': { id: 'main::side', thread: null } };
@@ -35,16 +38,11 @@ function part({ tweaks = '', ready = 4, side = false } = {}) {
 const controls = html => [...html.matchAll(/<button type="button"[^>]*?(data-chtab="(\w+)"|data-chtgcatchup|data-chtbsearch|data-chfbtn)[^>]*>/g)].filter(m => !/ hidden>$/.test(m[0])).map(m => m[2] ? 'tab:' + m[2] : m[1]);
 const shape = html => [...html.matchAll(/<button type="button"[^>]*?(data-chtab="(\w+)"|data-chtgcatchup|data-chtbsearch|data-chfbtn)/g)].map(m => m[2] ? 'tab:' + m[2] : m[1]);
 
-test('the switch: only the exact id; listed in the catalog, off by default, in no bundle, linked to its issue', () => {
+test('the row: off by default, only drawn by its triggers (not any id), and names the list AI Chats', () => {
   assert.equal(part().p.topTabs.ai(), false);
-  assert.equal(part({ tweaks: ID + 'x wizard/top-tabs' }).p.topTabs.ai(), false, 'only the exact id');
+  assert.equal(part({ tweaks: ID + 'x wizard/top-tabs' }).p.topTabs.ai(), false, 'only an exact trigger');
   assert.equal(part({ tweaks: 'wizard/matched-chats ' + ID }).p.topTabs.ai(), true);
   assert.equal(part({ tweaks: ID }).p.topTabs.aiTitle, 'AI Chats');
-  const cat = JSON.parse(readFileSync(new URL('../web/tweaks/catalog.json', import.meta.url), 'utf8'));
-  assert.ok(cat.tweaks.includes(ID) && !cat.defaults.includes(ID), 'offered, off by default');
-  assert.ok(Object.values(cat.bundles || {}).every(m => !m.includes(ID)), 'not a member of any bundle');
-  const man = JSON.parse(readFileSync(new URL('../web/tweaks/wizard/ai-chats/manifest.json', import.meta.url), 'utf8'));
-  assert.equal(man.id, ID); assert.deepEqual(man.issues, ['humanitylabs-org/wizard-ux#2146']);
 });
 
 test('one row on Inbox: the three tabs with counts, Catch me up, search, filter; no title, no switcher, no search field', () => {
@@ -81,7 +79,7 @@ test('main versus routed agents (host-profile, container, restricted): only the 
   const f = part({ tweaks: ID });
   assert.notEqual(f.p.topTabs.aiRow(f.W.main, { n: 1 }), '');
   assert.equal(f.p.topTabs.aiMain(f.W.main), true, 'the main list wears it (the list paint reads aiMain for every AI chats change)');
-  assert.equal(part().p.topTabs.aiMain(part().W.main), false, 'switch off: not even the main list');
+  assert.equal(part().p.topTabs.aiMain(part().W.main), false, 'off: not even the main list');
   for (const id of ['host-ops', 'box', 'locked']) {
     assert.equal(f.p.topTabs.aiRow(f.W[id], { n: 1 }), '', id + ': keeps today\'s list');
     assert.equal(f.p.titleBarTab(f.W[id]), '', id + ': no title bar, so the list paint never asks for the row');

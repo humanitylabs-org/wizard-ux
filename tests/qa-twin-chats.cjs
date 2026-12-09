@@ -2,12 +2,12 @@
 // AI chats and Human chats as twins (wizard-ux issue 2160, switch wizard/twin-chats, off by default), end to end: the REAL
 // phone shell from this tree (and the Classic and AI apps desktops: QA_SHELLS=classic,aiapps) with the REAL Messenger page
 // (QA_MESSENGER=<wizard-messenger checkout>/static) at /messenger/ on a synthetic API; nothing leaves this browser.
-// Miguel's set: AI chats (wizard/ai-chats), Matched Chats and Messenger's own Human chats header (human-chats-header) on.
+// Miguel's set: Matched Chats and Messenger's own Human chats header (human-chats-header) on.
 // QA_SWITCH=off: today (a window bar with an X over both, and "Messenger" over Messenger's own "Human chats").
 // QA_SWITCH=on: 1. no X on either (nor AI apps' Hide); 2. one title per screen (AI chats / Human chats), same place, size and style; 3. all
 // the controls on one row under it, the list right after; 4. both headers the same shape (title row and control row
 // heights, the tab look). Then the switch is flipped off live and today's headers come back.
-// QA_BASE=plain: nothing else on (no AI chats, Matched Chats or Human chats header): the switch alone gives the twins.
+// QA_BASE=plain: nothing else on (Matched Chats or Human chats header off): the switch alone gives the twins.
 // Usage: QA_PLAYWRIGHT=<module> QA_MESSENGER=<messenger>/static [QA_SWITCH=on|off] [QA_BASE=matched|plain]
 //   [QA_SHELLS=phone,classic,aiapps] [QA_W=412] [QA_OUT=dir] node tests/qa-twin-chats.cjs
 const assert = require('node:assert/strict');
@@ -85,7 +85,7 @@ async function run(browser, shell) {
     ...(phone ? { userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' } : {}) });
   try {
     await context.routeWebSocket('**/*', w => w.close());
-    const mix = { 'wizard/desktop-chats': true, ...(BASE === 'plain' ? {} : { 'wizard/matched-chats': true, 'wizard/ai-chats': true }), ...(SWITCH ? { [ID]: true } : {}) };
+    const mix = { 'wizard/desktop-chats': true, ...(BASE === 'plain' ? {} : { 'wizard/matched-chats': true }), ...(SWITCH ? { [ID]: true } : {}) };
     await context.addInitScript(({ phone, aiapps, mix, apps }) => {
       if (window !== top) return;
       if (sessionStorage.getItem('qaBoot')) return; sessionStorage.setItem('qaBoot', '1');
