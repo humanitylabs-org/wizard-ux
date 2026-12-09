@@ -249,9 +249,10 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
     if (!isNew && turns && c.savedFor === w.thread && c.savedNav === c.readNav)
       msgs += `<div class="ch-renamed ch-saved" role="status"><span>Saved copy${c.savedAt ? ' from ' + esc(new Date(c.savedAt).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })) : ''} · can’t reach Wizard right now</span></div>`;
     const acts = isNew ? [] : threadActions(s, turns);
-    // Snooze / Archive / Restore in the header (wizard-ux issue 2080, switch wizard/header-actions): those leave the row
-    // under the last reply for one fixed spot at the header's right; the row keeps Mark done and Stop watching.
-    const headActs = globalThis.WizCore?.headActsOn?.() && turns && !pend.length ? acts.filter(a => globalThis.WizCore.HEAD_ACTS.includes(a)) : [];
+    // Snooze / Archive / Restore in the header (wizard-ux issue 2080, on for everyone since James's yes, 9 Dec 2026):
+    // those leave the row under the last reply for one fixed spot at the header's right; the row keeps Mark done and
+    // Stop watching.
+    const headActs = turns && !pend.length ? acts.filter(a => globalThis.WizCore.HEAD_ACTS.includes(a)) : [];
     const box = el.querySelector('.ch-msgs');
     PW?.capture(box); // save the shared eye-line record before rows above it change
     const dkey = draftKey(w);

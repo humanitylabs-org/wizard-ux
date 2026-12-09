@@ -60,11 +60,6 @@ window.WizCore.chatsParts.events = function ({ attOf, ch, CH, deferredOf, H, hol
     let wasPv = !!window.WizCore?.previewsOn?.();
     new MutationObserver(() => { const on = !!window.WizCore?.previewsOn?.(); if (on === wasPv) return; wasPv = on; for (const id of Object.keys(CH)) if (W[id]?.thread && W[id].thread !== '__new__') renderThreadNow(W[id]); })
       .observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] });
-    // Archive and Snooze in the header (wizard-ux issue 2080): an open chat or alert moves its buttons the moment the
-    // switch turns on or off.
-    let wasHead = !!window.WizCore?.headActsOn?.();
-    new MutationObserver(() => { const on = !!window.WizCore?.headActsOn?.(); if (on === wasHead) return; wasHead = on; for (const id of Object.keys(CH)) if (W[id]?.thread) renderThreadNow(W[id]); })
-      .observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] });
   }
   // A pin changed here, on another tab, or on another device (pulled through the shared preferences).
   // The device refused to store drafts (storage full): say so, the words stay in the box on screen (issue 1444).

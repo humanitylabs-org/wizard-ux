@@ -23,7 +23,7 @@ html:root .ch-list .dc-head { display: none; }
 html:root .ch-sec.ch-tb-main { margin-top: 0; }
 /* Open chat header like the Chats title bar (wizard-ux issue 2330, on for everyone since James's yes, 4 Dec 2026; he picked
  * option A, 2 Dec 2026): the open chat's header wears the list's title bar above: 56px tall, the same title type, Back and
- * the header buttons (Archive / Snooze while wizard/header-actions is on) as the same round 40px icons, no rule under it and
+ * the header buttons (Archive / Snooze, on for everyone since issue 2080) as the same round 40px icons, no rule under it and
  * an opaque background, in the skin's tokens. The header draws no status tile (core/chats-threadpaint.js); the row's mark
  * (.ch-head-mk) sits at the right end of the title area, just left of the header buttons, and never shrinks (wizard-ux issue
  * 2441, James, 4 Dec 2026: "Can we right-align Needs you?"); the title ends in an ellipsis instead.
@@ -51,7 +51,7 @@ html:root .ch-thread > .ch-head .ti > :not(.ti-b, b):not(#_) { flex: 0 0 auto; }
  * title area's right end however long the title is, while the rename button keeps only the title's width */
 html:root .ch-thread > .ch-head .ch-head-mk:not(#_) { flex: 0 0 auto; margin-left: auto; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; font: 600 0.8125rem / 1 var(--wz-font-ui, inherit); }
 html:root .ch-thread > .ch-head .ch-head-mk .ch-spin:not(#_) { display: inline-block; width: 12px; height: 12px; box-sizing: border-box; }
-/* Archive / Snooze in the header (wizard/header-actions): the title bar's round buttons, at the right */
+/* Archive / Snooze in the header (on for everyone since issue 2080): the title bar's round buttons, at the right */
 html:root .ch-thread > .ch-head .ch-hacts:not(#_) { flex: 0 0 auto; display: flex; align-items: center; gap: 2px; margin-left: auto; }
 html:root .ch-thread > .ch-head .ch-hact:not(#_) {
   flex: 0 0 auto; width: 40px; height: 40px; margin: 0; padding: 0; display: grid; place-items: center; border: 0; border-radius: 50%; background: none; color: var(--wz-text-secondary, var(--ink-2)); cursor: pointer;

@@ -13,7 +13,7 @@ import { fixture } from './fixtures/tweaks.mjs';
 
 const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const ID = 'wizard/matched-chats', KEY = 'wos.skin-tweaks.v1';
-const MEMBERS = ['wizard/tg-sizing', 'wizard/header-actions', 'wizard/chat-avatars', 'wizard/single-agent-names'];
+const MEMBERS = ['wizard/tg-sizing', 'wizard/chat-avatars', 'wizard/single-agent-names'];
 
 async function device(mix, { drop = [], skin = null } = {}) {
   const f = fixture(), requested = [];
@@ -51,7 +51,7 @@ test('switch off: none of them load (nothing changes)', async () => {
   // A member switched on by itself still loads alone, as before.
   const alone = await device({ 'wizard/tg-sizing': true });
   assert.ok(alone.requested.includes('wizard/tg-sizing'));
-  assert.ok(!alone.requested.includes('wizard/header-actions') && !alone.requested.includes(ID));
+  assert.ok(!alone.requested.includes('wizard/chat-avatars') && !alone.requested.includes(ID));
 });
 
 test('a member the release no longer ships is skipped, the rest still load', async () => {
@@ -82,14 +82,14 @@ test('issue 2117: the header model pill never comes with Matched Chats', async (
 
 test('issue 2117: a member switched off here stays off with the bundle on, and comes back when switched on', async () => {
   const { E, requested } = await device({ [ID]: true });
-  await E.toggle('wizard/header-actions'); // shown off (only the bundle wears it): the first tap turns it on
-  assert.ok(requested.includes('wizard/header-actions'));
-  await E.toggle('wizard/header-actions'); // the owner's own off
-  assert.ok(!requested.includes('wizard/header-actions'), 'his off wins over the bundle');
-  for (const id of MEMBERS.filter(x => x !== 'wizard/header-actions')) assert.ok(requested.includes(id), id);
-  assert.ok(E.chosenOff.includes('wizard/header-actions'), 'kept as his own off');
-  await E.toggle('wizard/header-actions');
-  assert.ok(requested.includes('wizard/header-actions'), 'switching it on again brings it back');
+  await E.toggle('wizard/chat-avatars'); // shown off (only the bundle wears it): the first tap turns it on
+  assert.ok(requested.includes('wizard/chat-avatars'));
+  await E.toggle('wizard/chat-avatars'); // the owner's own off
+  assert.ok(!requested.includes('wizard/chat-avatars'), 'his off wins over the bundle');
+  for (const id of MEMBERS.filter(x => x !== 'wizard/chat-avatars')) assert.ok(requested.includes(id), id);
+  assert.ok(E.chosenOff.includes('wizard/chat-avatars'), 'kept as his own off');
+  await E.toggle('wizard/chat-avatars');
+  assert.ok(requested.includes('wizard/chat-avatars'), 'switching it on again brings it back');
 });
 
 test('issue 2117: an off from look.json (another device, the Tracker) stays off with the bundle on', async () => {
@@ -110,13 +110,13 @@ test('issue 2117, skins are a look only (#1190): an off made while an own skin i
   const writes = [];
   const skin = { active: { tweaks: {} }, async update(p) { writes.push(p); } };
   const { E, requested } = await device({ [ID]: true }, { skin });
-  assert.ok(requested.includes('wizard/header-actions'));
-  await E.toggle('wizard/header-actions'); await E.toggle('wizard/header-actions'); // on, then off: a shared choice
+  assert.ok(requested.includes('wizard/chat-avatars'));
+  await E.toggle('wizard/chat-avatars'); await E.toggle('wizard/chat-avatars'); // on, then off: a shared choice
   await E.refresh();
-  assert.ok(!requested.includes('wizard/header-actions'), 'the off holds while the pair is on');
-  assert.ok(E.chosenOff.includes('wizard/header-actions'), 'a shared off');
+  assert.ok(!requested.includes('wizard/chat-avatars'), 'the off holds while the pair is on');
+  assert.ok(E.chosenOff.includes('wizard/chat-avatars'), 'a shared off');
   assert.deepEqual(writes, [], 'nothing written into the skin');
   skin.active = null; // back to a built-in color: the same features run
   await E.refresh();
-  assert.ok(!requested.includes('wizard/header-actions') && requested.includes(ID));
+  assert.ok(!requested.includes('wizard/chat-avatars') && requested.includes(ID));
 });

@@ -3,7 +3,7 @@
 // removed) in a real browser, disposable synthetic box only. Phone 412x915 and Classic desktop 1440x960, Nebula and the
 // Light skin:
 //   the open chat's header has the list title bar's height, title type and round icon buttons (Back, and
-//   Archive/Snooze when wizard/header-actions is on), no rule under it, an opaque background; no coloured status tile;
+//   Archive/Snooze, on for everyone since issue 2080), no rule under it, an opaque background; no coloured status tile;
 //   status the way rows show it (nothing when done, an amber dot + "Needs you" when it waits on the owner, the spinner
 //   while it works); a long title ends in an ellipsis and the mark and buttons stay whole inside the header; tapping
 //   the title opens Rename and Back returns to the list.
@@ -17,7 +17,7 @@ const fs = require('node:fs'), path = require('node:path');
 const repo = path.resolve(__dirname, '..'), origin = process.env.QA_ORIGIN || 'https://thread-title-bar-2330.test', prefix = '/wizard-os-home/';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'thread-title-bar-evidence');
 const SHELLS = (process.env.QA_SHELLS || 'phone,classic').split(','), SKINS = (process.env.QA_SKINS || 'nebula,obsidian-light').split(',');
-const SW = process.env.QA_STAGE !== 'baseline', HA = process.env.QA_HEADER_ACTIONS === '1';
+const SW = process.env.QA_STAGE !== 'baseline';
 fs.mkdirSync(out, { recursive: true });
 const now = Date.now(), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms)), M = 60e3, D = 864e5;
 const LONG = 'Dentist slot for the whole family before the school holidays start next week, and the car service too';
@@ -34,7 +34,7 @@ const raw = (sid, s) => ({ id: sid, title: s.title, runtime: 'direct', status: s
   ...(s.msgs.some(m => m[0] === 'assistant') ? { last_assistant_at: iso(s.at) } : {}), ...(s.status === 'running' ? { wizard_run_id: 'run-' + sid, wizard_last_run_status: 'running' } : {}),
   ...(s.attention ? { wizard_attention: s.attention } : {}), ...(s.archived ? { archived: true } : {}) });
 const SEEN = () => ({ state: { initializedAt: 1, threads: Object.fromEntries(Object.entries(THREADS).map(([k, s]) => [`direct:${k}`, { updatedAt: iso(s.at), assistantActivityAt: iso(s.at), seenAt: s.at + 60e3 }])) } });
-const report = { origin, web, stage: SW ? 'candidate' : 'baseline', headerActions: HA, cases: [] };
+const report = { origin, web, stage: SW ? 'candidate' : 'baseline', cases: [] };
 // Opaque: the header's own background, or the first painted ancestor's, has alpha 1.
 const alphaOf = c => { const m = /rgba?\(([^)]+)\)/.exec(c) || /color\(srgb ([^)]+)\)/.exec(c); if (!m) return c === 'transparent' ? 0 : 1; const p = m[1].split(/[ ,/]+/).filter(Boolean); return p.length > 3 ? Number(p[3]) : 1; };
 (async () => {
@@ -47,7 +47,7 @@ const alphaOf = c => { const m = /rgba?\(([^)]+)\)/.exec(c) || /color\(srgb ([^)
       const context = await browser.newContext({ viewport: phone ? { width: 412, height: 915 } : { width: 1440, height: 960 }, isMobile: phone, hasTouch: phone, serviceWorkers: 'block', ...(phone ? { userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' } : {}) });
       try {
         await context.routeWebSocket('**/*', w => w.close());
-        const mix = HA ? { 'wizard/header-actions': true } : {};
+        const mix = {};
         await context.addInitScript(({ shell, skin, mix }) => {
           if (window !== top) return;
           if (sessionStorage.getItem('qaBoot')) return; sessionStorage.setItem('qaBoot', '1');
@@ -159,7 +159,7 @@ const alphaOf = c => { const m = /rgba?\(([^)]+)\)/.exec(c) || /color\(srgb ([^)
               if (h.rename) assert.ok(h.rename.r <= mb.l + 0.5, k + ': Rename\'s tap area stops before the mark ' + JSON.stringify([h.rename, mb]));
               entry.marks = { ...(entry.marks || {}), [k]: { markRight: Math.round(mb.r), areaRight: Math.round(h.area.r), next: h.next && Math.round(h.next.l), titleRight: h.rename && Math.round(h.rename.r) } };
             }
-            if (HA && k !== 'working') assert.ok(h.acts.length >= 1, k + ': header actions in the bar ' + JSON.stringify(h.acts));
+            if (k !== 'working') assert.ok(h.acts.length >= 1, k + ': header actions in the bar ' + JSON.stringify(h.acts));
           } else {
             assert.equal(h.mark, null, k + ': baseline: no new mark');
             if (k === 'needs' || k === 'done' || k === 'working') assert.equal(h.tile.length, 1, k + ': baseline: the old status tile');
@@ -185,6 +185,6 @@ const alphaOf = c => { const m = /rgba?\(([^)]+)\)/.exec(c) || /color\(srgb ([^)
   } finally { await browser.close(); }
   fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 2));
   const failed = report.cases.filter(c => !c.pass).map(c => `${c.stem}: ${c.failure}`);
-  console.log(JSON.stringify({ stage: report.stage, headerActions: HA, cases: report.cases.length, passed: report.cases.length - failed.length, failed }, null, 1));
+  console.log(JSON.stringify({ stage: report.stage, cases: report.cases.length, passed: report.cases.length - failed.length, failed }, null, 1));
   process.exitCode = failed.length ? 1 : 0;
 })();

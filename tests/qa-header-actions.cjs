@@ -1,18 +1,17 @@
 'use strict';
-// Archive and Snooze at the top (wizard-ux issue 2080, switch wizard/header-actions) in a real browser, disposable
-// synthetic box only. Phone 412x915, Classic desktop and AI apps desktop 1440x960:
-//   switch on: the open chat's Snooze and Archive sit in its header at the top right (AI apps: the column's top row),
-//   at the same spot on a short and a long chat, never under the last reply; the list rows have no Archive icon;
-//   header Snooze opens the Snooze sheet, header Archive archives (PATCH archived), ⌥E still archives on AI apps, and a
+// Archive and Snooze at the top (wizard-ux issue 2080, on for everyone since James's yes, 9 Dec 2026) in a real
+// browser, disposable synthetic box only. Phone 412x915, Classic desktop and AI apps desktop 1440x960:
+//   the open chat's Snooze and Archive sit in its header at the top right (AI apps: the column's top row), at the
+//   same spot on a short and a long chat, never under the last reply; the list rows have no Archive icon; header
+//   Snooze opens the Snooze sheet, header Archive archives (PATCH archived), ⌥E still archives on AI apps, and a
 //   phone row swipe still archives.
-//   QA_SWITCH=off: today's layout (row icons, buttons under the reply, no header buttons).
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
 const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const repo = path.resolve(__dirname, '..'), origin = process.env.QA_ORIGIN || 'https://header-actions-2080.test', prefix = '/wizard-os-home/';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'header-actions-evidence');
-const SHELLS = (process.env.QA_SHELLS || 'phone,classic,aiapps').split(','), SKINS = (process.env.QA_SKINS || 'nebula').split(','), SW = process.env.QA_SWITCH !== 'off', ID = 'wizard/header-actions';
+const SHELLS = (process.env.QA_SHELLS || 'phone,classic,aiapps').split(','), SKINS = (process.env.QA_SKINS || 'nebula').split(',');
 fs.mkdirSync(out, { recursive: true });
 const now = Date.now(), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms)), M = 60e3, D = 864e5;
 const REC = 'inbox_' + 'b'.repeat(24), TODAY = new Date(now).toISOString().slice(0, 10);
@@ -42,7 +41,7 @@ const raw = (sid, s) => ({ id: sid, title: s.title, runtime: 'direct', status: s
 // Seen: every thread but qa-new was read at its last reply (qa-new is the one new reply).
 const SEEN = () => ({ state: { initializedAt: 1, threads: Object.fromEntries(Object.entries(THREADS).filter(([k]) => k !== 'qa-new').map(([k, s]) => [`direct:${k}`, { updatedAt: iso(s.at), assistantActivityAt: iso(s.at), seenAt: s.at + 60e3 }])) } });
 const SENT = () => ({ rows: [{ id: 'sent_' + 'c'.repeat(24), at: now - 5 * D, source: 'orb', text: 'Urgent: the kitchen tap is leaking', route: 'agent', decided_by: 'model', state: 'done', thread_id: 'qa-urgent', urgent: true, tags: [] }], next: null, check: null });
-const report = { origin, web, switch: SW ? 'on' : 'off', cases: [] };
+const report = { origin, web, cases: [] };
 (async () => {
   const browser = await chromium.launch();
   try {
@@ -53,7 +52,7 @@ const report = { origin, web, switch: SW ? 'on' : 'off', cases: [] };
       const context = await browser.newContext({ viewport: phone ? { width: 412, height: 915 } : { width: 1440, height: 960 }, isMobile: phone, hasTouch: phone, serviceWorkers: 'block', ...(phone ? { userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' } : {}) });
       try {
         await context.routeWebSocket('**/*', w => w.close());
-        const mix = SW ? { [ID]: true } : {};
+        const mix = {};
         await context.addInitScript(({ shell, skin, mix }) => {
           if (window !== top) return;
           if (sessionStorage.getItem('qaBoot')) return; sessionStorage.setItem('qaBoot', '1');
@@ -133,63 +132,45 @@ const report = { origin, web, switch: SW ? 'on' : 'off', cases: [] };
         await vis('.ch-list [data-chopen="qa-new"]').waitFor({ timeout: 20000 });
         await nap(800);
         const ai = shell === 'aiapps';
-        entry.switchOn = await page.evaluate(id => (document.documentElement.dataset.tweaks || '').split(/\s+/).includes(id), ID);
-        assert.equal(entry.switchOn, SW, 'the switch is ' + (SW ? 'on' : 'off'));
         entry.rowArch = await page.evaluate(() => [...document.querySelectorAll('.ch-list .ch-ib-arch:not(.ch-ib-restore)')].filter(n => n.getClientRects().length && n.getBoundingClientRect().width).length);
         await shot('1-list');
         // Where the chat's Snooze / Archive are, as a person sees them.
         const acts = () => page.evaluate(() => [...document.querySelectorAll('[data-chact], [data-aadact]')].filter(n => n.getClientRects().length && n.getBoundingClientRect().width).map(n => { const r = n.getBoundingClientRect(); return { a: n.dataset.chact || n.dataset.aadact, x: Math.round(r.x), y: Math.round(r.y), right: Math.round((n.closest('.ch-head, .aad-ctop') || document.documentElement).getBoundingClientRect().right - r.right), head: !!n.closest('.ch-head, .aad-ctop'), underReply: !!n.closest('.ch-msgs') }; }));
         const open = async (sid, words) => { await vis(`.ch-list [data-chopen="${sid}"]`).click(); await page.locator('.ch-thread').filter({ visible: true }).first().getByText(words).first().waitFor({ timeout: 10000 }); await nap(900); };
         await open('qa-read', 'Tomatoes by the wall'); entry.short = await acts(); await shot('2-short-chat');
-        // QA_SWITCH=off with QA_WEB=<main>/web gives the same chat and list, byte for byte (cmp the off-*.html files).
-        if (!SW) fs.writeFileSync(path.join(out, `off-${stem}.html`), await page.evaluate(() => [...document.querySelectorAll('.ch-thread, .ch-list, .aad-ctop')].filter(n => n.getClientRects().length).map(n => n.outerHTML).join('\n').replace(/\b\d+(m|h)\b/g, 'T').replace(/\d\d:\d\d/g, 'T')));
-        if (SW) {
-          // Flipping the switch with the chat open moves the buttons at once, both ways (no reload).
-          const where = () => page.evaluate(() => [...document.querySelectorAll('[data-chact="done"], [data-aadact="done"]')].filter(n => n.getClientRects().length && n.getBoundingClientRect().width).map(n => n.closest('.ch-msgs') ? 'reply' : 'head'));
-          await page.evaluate(id => window.WosExperience.toggle(id), ID); await nap(1200); entry.flipOff = await where();
-          await page.evaluate(id => window.WosExperience.toggle(id), ID); await nap(1200); entry.flipOn = await where();
-          assert.deepEqual([entry.flipOff, entry.flipOn], [['reply'], ['head']], 'the open chat follows the switch');
-        }
         if (phone) { await back(); await nap(700); }
         await open('qa-long', 'part 11 of the long answer'); entry.long = await acts(); await shot('3-long-chat');
         const pick = (l, a) => l.find(b => b.a === a);
         for (const a of ['snooze', 'done']) {
           const s = pick(entry.short, a), l = pick(entry.long, a);
           assert.ok(s && l, a + ' on screen in both chats ' + JSON.stringify({ s, l }));
-          if (SW) {
-            assert.ok(s.head && l.head && !s.underReply && !l.underReply, a + ': in the header, not under the reply ' + JSON.stringify({ s, l }));
-            assert.equal(s.y, l.y, a + ': the same height on a short and a long chat'); assert.equal(s.x, l.x, a + ': the same place');
-            assert.ok(s.y < 140 && s.right < 100, a + ': top right of the chat header ' + JSON.stringify(s));
-          } else assert.ok(s.underReply && l.underReply && !s.head, a + ': switch off, under the reply as today ' + JSON.stringify({ s, l }));
+          assert.ok(s.head && l.head && !s.underReply && !l.underReply, a + ': in the header, not under the reply ' + JSON.stringify({ s, l }));
+          assert.equal(s.y, l.y, a + ': the same height on a short and a long chat'); assert.equal(s.x, l.x, a + ': the same place');
+          assert.ok(s.y < 140 && s.right < 100, a + ': top right of the chat header ' + JSON.stringify(s));
         }
-        if (SW) {
-          assert.equal(entry.rowArch, 0, 'no Archive icon on the list rows');
-          assert.ok(pick(entry.short, 'snooze').x < pick(entry.short, 'done').x, 'Snooze, then Archive at the far right');
-          // Snooze from the header opens the Snooze sheet.
-          await page.locator('[data-chact="snooze"], [data-aadact="snooze"]').filter({ visible: true }).first().click();
-          await page.locator('.boom-sheet').filter({ visible: true }).first().waitFor({ timeout: 8000 });
-          await shot('4-snooze-sheet'); entry.snoozeSheet = true;
-          await page.keyboard.press('Escape'); await nap(600);
-          if (await page.locator('.boom-sheet').filter({ visible: true }).count()) { await page.mouse.click(5, 5); await nap(400); }
-          // Archive from the header.
-          const before = entry.writes.length;
-          await page.locator('[data-chact="done"], [data-aadact="done"]').filter({ visible: true }).first().click();
-          await page.waitForFunction(() => true); await nap(1200);
-          entry.archived = entry.writes.slice(before).filter(x => x.method === 'PATCH').map(x => x.path);
-          assert.ok(entry.archived.some(p => p.endsWith('/qa-long')), 'header Archive archived the chat ' + JSON.stringify(entry.archived));
-          assert.ok(THREADS['qa-long'].archived, 'the box holds it archived');
-          await shot('5-after-archive');
-          if (ai) {
-            // ⌥E still archives the docked chat (the key finds the top row's Archive).
-            await open('qa-read', 'Tomatoes by the wall');
-            const b2 = entry.writes.length;
-            await page.keyboard.down('Alt'); await page.keyboard.press('KeyE'); await page.keyboard.up('Alt'); await nap(1200);
-            entry.altE = entry.writes.slice(b2).filter(x => x.method === 'PATCH').map(x => x.path);
-            assert.ok(entry.altE.some(p => p.endsWith('/qa-read')), '⌥E archived the docked chat ' + JSON.stringify(entry.altE));
-          }
-        } else {
-          assert.equal(entry.rowArch, 0, 'switch off: no row Archive icon either (slim rows, issue 2225)');
-          assert.equal(await page.locator('.ch-hacts, .aad-hacts').filter({ visible: true }).count(), 0, 'switch off: no header buttons');
+        assert.equal(entry.rowArch, 0, 'no Archive icon on the list rows');
+        assert.ok(pick(entry.short, 'snooze').x < pick(entry.short, 'done').x, 'Snooze, then Archive at the far right');
+        // Snooze from the header opens the Snooze sheet.
+        await page.locator('[data-chact="snooze"], [data-aadact="snooze"]').filter({ visible: true }).first().click();
+        await page.locator('.boom-sheet').filter({ visible: true }).first().waitFor({ timeout: 8000 });
+        await shot('4-snooze-sheet'); entry.snoozeSheet = true;
+        await page.keyboard.press('Escape'); await nap(600);
+        if (await page.locator('.boom-sheet').filter({ visible: true }).count()) { await page.mouse.click(5, 5); await nap(400); }
+        // Archive from the header.
+        const before = entry.writes.length;
+        await page.locator('[data-chact="done"], [data-aadact="done"]').filter({ visible: true }).first().click();
+        await page.waitForFunction(() => true); await nap(1200);
+        entry.archived = entry.writes.slice(before).filter(x => x.method === 'PATCH').map(x => x.path);
+        assert.ok(entry.archived.some(p => p.endsWith('/qa-long')), 'header Archive archived the chat ' + JSON.stringify(entry.archived));
+        assert.ok(THREADS['qa-long'].archived, 'the box holds it archived');
+        await shot('5-after-archive');
+        if (ai) {
+          // ⌥E still archives the docked chat (the key finds the top row's Archive).
+          await open('qa-read', 'Tomatoes by the wall');
+          const b2 = entry.writes.length;
+          await page.keyboard.down('Alt'); await page.keyboard.press('KeyE'); await page.keyboard.up('Alt'); await nap(1200);
+          entry.altE = entry.writes.slice(b2).filter(x => x.method === 'PATCH').map(x => x.path);
+          assert.ok(entry.altE.some(p => p.endsWith('/qa-read')), '⌥E archived the docked chat ' + JSON.stringify(entry.altE));
         }
         if (phone) {
           // Swipe a row to archive, as before.
@@ -214,6 +195,6 @@ const report = { origin, web, switch: SW ? 'on' : 'off', cases: [] };
     }
   } finally { await browser.close(); }
   const failed = report.cases.filter(c => !c.pass);
-  console.log(JSON.stringify({ switch: SW ? 'on' : 'off', cases: report.cases.length, passed: report.cases.length - failed.length, failed: failed.map(c => c.stem + ': ' + String(c.failure).split('\n')[0]), screenshots: fs.readdirSync(out).filter(f => f.endsWith('.png')).length }));
+  console.log(JSON.stringify({ cases: report.cases.length, passed: report.cases.length - failed.length, failed: failed.map(c => c.stem + ': ' + String(c.failure).split('\n')[0]), screenshots: fs.readdirSync(out).filter(f => f.endsWith('.png')).length }));
   if (failed.length || !report.cases.length) process.exitCode = 1;
 })().catch(e => { console.error(e); process.exitCode = 1; });

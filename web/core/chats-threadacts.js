@@ -7,15 +7,17 @@
  * body below keeps chats.js's indentation so `git log -L` and patches port over. */
 window.WizCore = window.WizCore || {};
 window.WizCore.chatsParts = window.WizCore.chatsParts || {};
-/* Archive and Snooze in the open chat's header (wizard-ux issue 2080, switch wizard/header-actions, off by default):
- * Snooze, Archive and Restore leave the row under the last reply (and the list rows lose their Archive icon, tweak.css)
- * for icon buttons at the right end of the chat's header, one fixed spot like TG style. The same data-chact buttons, so
- * every tap, key and skin API keeps working. The AI apps desktop shows them in its own top row (desktop-keys.js). */
+/* Archive and Snooze in the open chat's header (wizard-ux issue 2080, on for everyone since James's yes, 9 Dec 2026):
+ * Snooze, Archive and Restore leave the row under the last reply for icon buttons at the right end of the chat's
+ * header, one fixed spot like TG style (core/chats-title-bar.css styles .ch-head .ch-hacts/.ch-hact already, on for
+ * everyone since issue 2330). The same data-chact buttons, so every tap, key and skin API keeps working. The AI apps
+ * desktop shows them in its own top row (desktop-keys.js, core/chats.css .aad-hacts). */
 window.WizCore.HEAD_ACTS = ['snooze', 'done', 'restore'];
 /* One Stop (wizard-os issue 1381, on for everyone, switch wizard/one-stop removed): while an open chat runs (its run,
  * or a follow-up watcher keeping it Working), the row under the last reply drops its Stop (Stop watching) and the red
  * square in the message box is the one Stop. It stops the run and the watcher (chats-threadpaint.js, chats-bind.js). */
-window.WizCore.headActsOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(/\s+/).includes('wizard/header-actions'); } catch (_) { return false; } };
+// On for everyone (issue 2080's switch is gone); kept so callers that ask still get an answer.
+window.WizCore.headActsOn = () => true;
 /* Open chat header like the Chats title bar (wizard-ux issue 2330, on for everyone since James's yes, 4 Dec 2026; he
  * picked option A, 2 Dec 2026): the header has no coloured status tile and shows the chat's status the way its row
  * does, right after the title: the spinner while it works, the amber dot and Needs you (Your call for a check) while it

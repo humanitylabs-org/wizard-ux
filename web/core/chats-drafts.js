@@ -285,10 +285,11 @@ window.WizCore.chatsParts.drafts = function ({ ago, ch, CH, chatsBack, clip, elO
     return A;
   }
   function noteTactsHtml(NV, quiet, part) {
-    // Archive and Snooze in the header (wizard-ux issue 2080, switch wizard/header-actions): part 'head' draws Snooze /
-    // Archive / Restore as the header's icon buttons, part 'row' the rest under the alert ('' when nothing is left).
-    // Alerts as equal cards (issue 2214): no alert buttons in the header; the open card holds all of them in two rows,
-    // the doing ones (Have <agent> handle it, Open <App>) first, then Later and Done, the same order on every card.
+    // Archive and Snooze in the header (wizard-ux issue 2080, on for everyone since James's yes, 9 Dec 2026): part
+    // 'head' draws Snooze / Archive / Restore as the header's icon buttons, part 'row' the rest under the alert
+    // ('' when nothing is left). Alerts as equal cards (issue 2214): no alert buttons in the header; the open card
+    // holds all of them in two rows, the doing ones (Have <agent> handle it, Open <App>) first, then Later and Done,
+    // the same order on every card.
     const CARDS = !!globalThis.WizCore?.alertCards?.on?.();
     if (CARDS && part === 'head') return '';
     if (CARDS && quiet) {
@@ -296,7 +297,7 @@ window.WizCore.chatsParts.drafts = function ({ ago, ch, CH, chatsBack, clip, elO
       const r1 = ['resolve', 'app'].filter(a => NV.acts.includes(a)), r2 = ['snooze', 'done', 'restore'].filter(a => NV.acts.includes(a));
       return `<div class="ch-tacts ch-acard-acts" data-part="thread-actions">${[r1, r2].filter(r => r.length).map(r => `<div class="ch-acard-row">${r.map(btn).join('')}</div>`).join('')}</div>`;
     }
-    const HA = !!part && !!globalThis.WizCore?.headActsOn?.(), inHead = a => HA && globalThis.WizCore.HEAD_ACTS.includes(a);
+    const HA = !!part, inHead = a => HA && globalThis.WizCore.HEAD_ACTS.includes(a);
     if (part === 'head') return HA ? globalThis.WizCore.headActsHtml(NV.acts.filter(inHead).map(a => { const A = noteActBtn(NV, a); return { a, icon: A.icon, hint: A.label || A.hint }; }), esc) : '';
     if (HA) { NV = { ...NV, acts: NV.acts.filter(a => !inHead(a)) }; if (!NV.acts.length) return ''; }
     // (quiet: a spacer between the doing buttons and Snooze / Archive, so those two wrap together, never Archive alone)

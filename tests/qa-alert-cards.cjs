@@ -9,7 +9,7 @@
 //   list. A single alert is the same card alone ("1 alert"). Swipe right on the phone = Done. Have <agent> handle all
 //   sends one chat quoting every alert. Composer: "Message <agent> about the open alert…".
 //   QA_SWITCH=off: today's thread (joined titles, More from list) and no card markup. QA_MIX: other switches on (default
-//   wizard/header-actions, as on Miguel's box).
+//   wizard/tg-sizing, as on Miguel's box).
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
 const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
@@ -48,7 +48,7 @@ const report = { origin, web, switch: SW ? 'on' : 'off', cases: [] };
       const context = await browser.newContext({ viewport: phone ? { width: 412, height: 915 } : { width: 1440, height: 960 }, isMobile: phone, hasTouch: phone, serviceWorkers: 'block', ...(phone ? { userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' } : {}) });
       try {
         await context.routeWebSocket('**/*', w => w.close());
-        const mix = { 'wizard/desktop-chats': true, ...(SW ? { [ID]: true } : {}), ...Object.fromEntries((process.env.QA_MIX || 'wizard/header-actions').split(',').filter(Boolean).map(t => [t, true])) };
+        const mix = { 'wizard/desktop-chats': true, ...(SW ? { [ID]: true } : {}), ...Object.fromEntries((process.env.QA_MIX || 'wizard/tg-sizing').split(',').filter(Boolean).map(t => [t, true])) };
         await context.addInitScript(({ shell, skin, mix }) => {
           if (window !== top) return;
           if (sessionStorage.getItem('qaBoot')) return; sessionStorage.setItem('qaBoot', '1');

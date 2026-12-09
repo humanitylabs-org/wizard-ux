@@ -3,18 +3,19 @@
 // the attention vote is a chip at the left end of the thread's actions row, and (for everyone since wizard-ux issue
 // 2166 removed wizard/mark-done-archives) the row's Mark done takes Archive's place (and always archives). Phone 412x915, Classic and AI apps desktop 1280x900,
 // Nebula, Obsidian light and Signal, Smart inbox on. QA_MIX picks the switches:
-//   all (default): the vote chip (on for everyone since wizard-ux issue 2112 removed wizard/attention-votes). Inbox: [Didn't need me] ... [Snooze] [Archive]; needs you:
-//     [Didn't need me] ... [Snooze] [Mark done] (no Archive); Sent with a Your call: [Should've notified me] ... [Snooze]
-//     [Mark done]; one row, no wrap, no sideways scroll, Snooze icon-only on the phone; the chip turns into the accent
-//     Moved to Sent / Moved to Inbox and back; no line of its own; Mark done archives (also with a second ask waiting).
-//   header: wizard/header-actions on too: the row under the reply holds only the chip (and Mark done).
+//   on for everyone (wizard-ux issue 2112 removed wizard/attention-votes, issue 2080 removed wizard/header-actions):
+//   the vote chip; the row under the reply holds only the chip (and Mark done), since Snooze / Archive live in the
+//   chat's header. Inbox: [Didn't need me] ... (chip only, Snooze/Archive in the header); needs you: [Didn't need
+//     me] ... [Mark done] (no Archive); Sent with a Your call: [Should've notified me] ... [Mark done]; one row, no
+//     wrap, no sideways scroll; the chip turns into the accent Moved to Sent / Moved to Inbox and back; no line of
+//     its own; Mark done archives (also with a second ask waiting).
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
 const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const repo = path.resolve(__dirname, '..'), origin = process.env.QA_ORIGIN || 'https://vote-chip-2183.test', prefix = '/wizard-os-home/';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'vote-chip-evidence');
-const SHELLS = (process.env.QA_SHELLS || 'phone,classic,aiapps').split(','), SKINS = (process.env.QA_SKINS || 'nebula,obsidian-light,signal').split(','), MIX = process.env.QA_MIX || 'all', SW = true, HEAD = MIX === 'header', VOTES = new Map(); // thread -> Map(turn -> vote), shared by every device of a case
+const SHELLS = (process.env.QA_SHELLS || 'phone,classic,aiapps').split(','), SKINS = (process.env.QA_SKINS || 'nebula,obsidian-light,signal').split(','), MIX = 'all', SW = true, HEAD = true, VOTES = new Map(); // thread -> Map(turn -> vote), shared by every device of a case
 fs.mkdirSync(out, { recursive: true });
 const now = Date.now(), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms)), M = 60e3, D = 864e5;
 const REC = 'inbox_' + 'b'.repeat(24), TODAY = new Date(now).toISOString().slice(0, 10);
@@ -58,7 +59,7 @@ const report = { origin, web, mix: MIX, phoneWidth: PHONE_W, cases: [] }, EVENTS
       const context = await browser.newContext({ viewport: phone ? { width: PHONE_W, height: 915 } : { width: 1280, height: 900 }, isMobile: phone, hasTouch: phone, serviceWorkers: 'block', ...(phone ? { userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' } : {}) });
       try {
         await context.routeWebSocket('**/*', w => w.close());
-        const mix = { 'wizard/smart-inbox': true, ...(HEAD ? { 'wizard/header-actions': true } : {}) };
+        const mix = { 'wizard/smart-inbox': true };
         await context.addInitScript(({ shell, skin, mix }) => {
           if (window !== top) return;
           if (sessionStorage.getItem('qaBoot')) return; sessionStorage.setItem('qaBoot', '1');

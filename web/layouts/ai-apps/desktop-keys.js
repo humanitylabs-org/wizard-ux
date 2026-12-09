@@ -227,9 +227,10 @@ export function keysPart({ aadVars, allOpenNow, anim, api, appKeyOf, applySizes,
     else if (r.view === 'list' && onMainChats(r)) soon(() => { const n = api.route(); if (n.view === 'list' && onMainChats(n)) api.sessions.newChat(); });
     paintTop(r);
   }
-  /* Archive and Snooze at the top (wizard-ux issue 2080, switch wizard/header-actions): this view hides the chat's own
-   * header, so the docked chat's Snooze / Archive / Restore (its .ch-hacts) show in the column's top row, before ✕. A tap
-   * clicks the chat's own button (the same data-chact), so the toast, Undo and where the column lands stay Chats'. */
+  /* Archive and Snooze at the top (wizard-ux issue 2080, on for everyone since James's yes, 9 Dec 2026): this view
+   * hides the chat's own header, so the docked chat's Snooze / Archive / Restore (its .ch-hacts) show in the column's
+   * top row, before ✕. A tap clicks the chat's own button (the same data-chact), so the toast, Undo and where the
+   * column lands stay Chats'. */
   const hActs = el('span', 'aad-hacts'); hActs.hidden = true; cTop.insertBefore(hActs, cX);
   const headActsSrc = () => { for (const w of chatWindows()) { const r = host?.chats(w.id)?.root, t = r && [...r.querySelectorAll('.ch-thread')].find(onScreen), h = t?.querySelector('.ch-head .ch-hacts'); if (h) return h; } return null; };
   function paintHeadActs() {

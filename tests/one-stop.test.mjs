@@ -56,10 +56,10 @@ function row(oneStop, acts) {
   return [...ctx.out.matchAll(/data-chact="(\w+)"[^>]*>(?:<[^>]*>)*([^<]*)<\/span>/g)].map(m => `${m[1]}:${m[2]}`);
 }
 
-test('the row under the last reply: no Stop pill while the chat runs; Stop watching stays on a settled chat', () => {
-  assert.deepEqual(row(true, ['snooze', 'stop_watch', 'done']), ['snooze:snooze', 'done:done'], 'running: informational row, no Stop');
+test('the row under the last reply: no Stop pill while the chat runs; Snooze and Archive live in the header', () => {
+  assert.deepEqual(row(true, ['snooze', 'stop_watch', 'done']), [], 'running: Snooze/Archive in the header, no Stop pill');
   assert.deepEqual(row(true, ['stop_watch']), [], 'a watcher check running: the row has no buttons at all');
-  assert.deepEqual(row(false, ['snooze', 'stop_watch', 'done']), ['snooze:snooze', 'stop_watch:Stop', 'done:done'], 'settled chat: Stop watching stays (no red square there)');
+  assert.deepEqual(row(false, ['snooze', 'stop_watch', 'done']), ['stop_watch:Stop'], 'settled chat: Stop watching stays (no red square there), Snooze/Archive in the header');
 });
 
 // The red square's click line, with a stub LIVE.

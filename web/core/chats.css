@@ -1306,3 +1306,14 @@ html:root .ch-quick:has(+ .ch-compose.has-text) { display: none; }
 .ch-pvrow .pv-err { display: block; font-style: normal; color: var(--ink-3); }
 .ch-pvrow button { border: 1px solid var(--line-2); background: transparent; color: var(--ink); border-radius: 99px; padding: 5px 12px; font: inherit; cursor: pointer; }
 .ch-pvrow .pv-save { background: var(--accent, var(--ink)); color: var(--bg); border-color: transparent; }
+
+/* Archive and Snooze at the top (wizard-ux issue 2080, on for everyone since James's yes, 9 Dec 2026): the AI apps
+ * desktop hides the chat's own header, so its Snooze / Archive / Restore show in the column's top row instead
+ * (web/layouts/ai-apps/desktop-keys.js paintHeadActs). The open chat's own header buttons are styled unconditionally
+ * by core/chats-title-bar.css (.ch-head .ch-hacts / .ch-hact, on for everyone since issue 2330). */
+html:root .aad-hacts { flex: 0 0 auto; display: flex; align-items: center; gap: 2px; }
+html:root .aad-hacts[hidden] { display: none; }
+html:root .aad-hacts .ch-hact { flex: 0 0 auto; width: 36px; height: 36px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 11px; background: none; color: var(--ink-2, currentColor); cursor: pointer; }
+html:root .aad-hacts .ch-hact svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+html:root .aad-hacts .ch-hact:hover { background: color-mix(in srgb, var(--ink-2, currentColor) 8%, transparent); color: var(--ink, currentColor); }
+html:root .aad-hacts .ch-hact:active { background: color-mix(in srgb, var(--ink-2, currentColor) 14%, transparent); }
