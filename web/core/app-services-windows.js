@@ -13,6 +13,7 @@ window.WizCore.servicesParts.windows = function ({ apps, changed, fault, frames,
    * Photos and videos an app shows open in Wizard's one media viewer (pinch/double-tap zoom, pan, swipe between items,
    * Save/Share, Back/Esc closes) above the app, exactly as in Chats (James, 26 Oct 2026). `url(item)` gives an item's
    * safe address or null; the tapped item keeps its place after unsafe entries are dropped. */
+  const VIEW_KINDS = ['image', 'video', 'audio', 'file'];
   function mediaView(st, items, index, url) {
     if (st.isVisible?.() !== true || !window.WosChat?.viewer || !Array.isArray(items)) return false;
     const clean = [], list = items.slice(0, 500), want = Math.floor(+index) || 0;
@@ -20,7 +21,9 @@ window.WizCore.servicesParts.windows = function ({ apps, changed, fault, frames,
     for (const [n, it] of list.entries()) {
       if (n === want) i = clean.length;
       const href = url(it); if (!href) continue;
-      const kind = it?.kind === 'video' ? 'video' : 'image';
+      // A file (Markdown, text, PDF, anything else) or a sound keeps its kind, so the viewer opens its file branch
+      // (Markdown rendered, text, PDF inline, the file card) instead of a broken photo (ux#2662).
+      const kind = VIEW_KINDS.includes(it?.kind) ? it.kind : 'image';
       // A picture's quick stand-in (the copy the app already shows) passes the same address check as the picture,
       // so the viewer can show it at once while the original loads (ux#1509).
       const ph = kind === 'image' && (it?.placeholderBlob != null || (typeof it?.placeholder === 'string' && it.placeholder)) ? url(it.placeholderBlob != null ? { blob: it.placeholderBlob } : { url: it.placeholder }, true) : null;
@@ -29,7 +32,7 @@ window.WizCore.servicesParts.windows = function ({ apps, changed, fault, frames,
       // as the picture, and only an http(s) address: never bytes or a blob.
       const dl = typeof it?.download === 'string' && it.download && it.download.length <= 8192 ? url({ url: it.download }, true) : null;
       const down = dl && /^https?:/i.test(dl) ? { download: dl } : {};
-      clean.push({ url: href, kind, name: String(it?.name || '').slice(0, 200), mime: String(it?.mime || (kind === 'video' ? 'video/mp4' : 'image/jpeg')).slice(0, 100), ...(ph && ph !== href ? { placeholder: ph } : {}), ...down });
+      clean.push({ url: href, kind, name: String(it?.name || '').slice(0, 200), mime: String(it?.mime || { video: 'video/mp4', image: 'image/jpeg' }[kind] || '').slice(0, 100), ...(Number.isFinite(it?.bytes) && it.bytes >= 0 ? { bytes: Math.floor(it.bytes) } : {}), ...(ph && ph !== href ? { placeholder: ph } : {}), ...down });
     }
     return clean.length ? window.WosChat.viewer.open(clean, Math.max(0, Math.min(clean.length - 1, i))) === true : false;
   }
