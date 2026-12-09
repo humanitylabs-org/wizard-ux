@@ -114,23 +114,19 @@ test('an app may not draw its own header: the shell keeps its one header over th
  f.service.titlebar.set(tools); assert.equal(f.frame.own,false); assert.equal(box(f).children.length,5);
  for(const bad of [{own:false},{own:true,tools:[]},{own:'yes'},{}]) assert.throws(()=>fixture().service.titlebar.set(bad),'only exactly {own: true} is taken');
 });
-test('the phone hides its header only over a window that asked; the desktop keeps its title bar',()=>{
+test('the shell\'s header is never hidden any more: an app can no longer ask it to step aside (wizard-ux issue 2544)',()=>{
  const css=readFileSync(new URL('../web/core/home-screen-apps.css',import.meta.url),'utf8');
- const shown=(shell,asked)=>{
+ const shown=shell=>{
   const d=createDocument(); if(shell) d.documentElement.setAttribute('data-shell',shell);
   d.body.innerHTML='<div class="device"><article class="win app-frame"><header class="wbar"><span class="wt">Messenger</span></header><div class="wbody"><iframe></iframe></div></article></div>';
-  if(asked) d.querySelector('iframe').setAttribute('data-app-head','');
   return cascade(d.querySelector('.wbar'),css).display?.value;
  };
- assert.equal(shown('',true),'none','phone: the header steps aside for the app that asked');
- assert.notEqual(shown('',false),'none','phone: every other app keeps it');
- assert.notEqual(shown('desktop',true),'none','desktop: the title bar stays');
- const single=asked=>{
+ assert.notEqual(shown(''),'none','phone: the shell header always shows');
+ assert.notEqual(shown('desktop'),'none','desktop: the title bar always shows');
+ const single=()=>{
   const d=createDocument(); d.documentElement.setAttribute('data-app-session','');
   d.body.innerHTML='<div id="device"><div id="singleApp" class="win full"><header class="wbar wapp-head"><span class="wt">Messenger</span></header><iframe></iframe></div></div>';
-  if(asked) d.querySelector('iframe').setAttribute('data-app-head','');
   return {head:cascade(d.querySelector('.wapp-head'),css).display?.value,inset:cascade(d.querySelector('iframe'),css).inset?.value};
  };
- assert.equal(single(true).head,'none','home-screen icon: no header'); assert.equal(single(true).inset,'var(--single-cut, 0px) 0 0','the app starts under the status bar');
- assert.notEqual(single(false).head,'none'); assert.match(single(false).inset,/44px/);
+ assert.notEqual(single().head,'none','home-screen icon: the header always shows'); assert.match(single().inset,/44px/,'the app starts below the 44px header');
 });

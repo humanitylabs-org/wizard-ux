@@ -519,16 +519,14 @@
     try { st.frame.contentWindow.postMessage({ type: 'wizard:app:orb', version: VERSION }, ORIGIN); return true; } catch (_) { return false; }
   }
   /* An app that draws its own header (wizard-messenger issue 640: Messenger's list in AI chats' look, behind Messenger's
-   * own switch) passes {own: true} instead of a list; the one app frame (wizard-ux issue 2544, on for everyone) refuses
-   * it (setTools below), so no app's own header shows. The desktop keeps its title bar either way. */
+   * own switch) passes {own: true} instead of a list; the one app frame (wizard-ux issue 2544, on for everyone) always
+   * refuses it (setTools below), so no app's own header ever shows. The desktop keeps its title bar either way. */
   const ownHead = list => !!list && typeof list === 'object' && !Array.isArray(list) && list.own === true && Object.keys(list).length === 1;
   function setTools(st, list, base) {
-    // One app frame (wizard-ux issue 2544, on for everyone): the shell's header is the only one,
-    // so an app's own header is refused, and the app keeps the shell's header above it.
-    const own = ownHead(list); st.ownHead = own;
-    if (own) { st.tools = []; st.frame.toggleAttribute?.('data-app-head', false); paintTools(st); window.dispatchEvent(new CustomEvent('wizard:app-tools')); return false; }
+    // One app frame (wizard-ux issue 2544, on for everyone): the shell's header is the only one, so an own-header
+    // request clears the app's tools and resolves false; it never gets its own header.
+    if (ownHead(list)) { st.tools = []; paintTools(st); window.dispatchEvent(new CustomEvent('wizard:app-tools')); return false; }
     st.tools = cleanTools(st, list, base);
-    st.frame.toggleAttribute?.('data-app-head', false);
     const shown = paintTools(st); window.dispatchEvent(new CustomEvent('wizard:app-tools')); return shown;
   }
   /* An app's own tabs in the one app frame (wizard-ux issue 2544): WizardApp.tabs.set([{ id,
