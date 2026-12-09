@@ -102,7 +102,35 @@ async function standalone(b, skin, width, r) {
   r[tag + '-chats'] = await q.evaluate(() => !!document.querySelector('#singleApp > .hosted-thread.app-chats-list'));
   assert.ok(r[tag + '-chats'], `${tag}: AI Chats opens the app's own chats`);
   if (out) await q.screenshot({ path: path.join(out, tag + '-chats.png') });
-  await q.evaluate(() => window.WosAppChats.tapButton('single-app')); await nap(600);
+  // With the list open the whole bar stays: the list ends above it, the orb shows (centred, tappable) in its middle,
+  // AI Chats is lit and closes the list again, and a place closes the list and opens that place.
+  const listLook = () => q.evaluate(() => {
+    const W = document.getElementById('singleApp'), L = W.querySelector(':scope > .hosted-thread.app-chats-list'), nav = W.querySelector(':scope > .wapp-nav');
+    const o = W.querySelector(':scope > .wapp-orb'), ob = o?.getBoundingClientRect(), ai = nav?.querySelector('[data-wact="appchats"]');
+    const hit = x => { if (!x) return false; const b = x.getBoundingClientRect(), e = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return !!e && x.contains(e); };
+    return { list: !!L, listBottom: L ? Math.round(L.getBoundingClientRect().bottom) : null, navTop: nav ? Math.round(nav.getBoundingClientRect().top) : null,
+      orbShown: !!o && getComputedStyle(o).display !== 'none' && ob.width > 0, orbCx: ob ? Math.round((ob.left + ob.width / 2) * 10) / 10 : null, orbHit: hit(o),
+      aiHit: hit(ai), aiLit: !!ai && getComputedStyle(ai).color !== getComputedStyle(nav.querySelector('.wapp-nav-b:not(.on)') || nav).color,
+      placesHit: [...(nav?.querySelectorAll('[data-tab]') || [])].every(hit), vw: innerWidth, view: W.querySelector(':scope > iframe').contentDocument?.getElementById('view')?.textContent };
+  });
+  const lo = await listLook(); r[tag + '-list'] = lo;
+  assert.ok(lo.list && lo.listBottom <= lo.navTop + 1, `${tag}: the chats list ends above the bar ${JSON.stringify(lo)}`);
+  assert.ok(lo.orbShown && lo.orbHit && Math.abs(lo.orbCx - lo.vw / 2) <= 1, `${tag}: with the list open the orb is in the bar's middle and tappable ${JSON.stringify(lo)}`);
+  assert.ok(lo.aiHit && lo.aiLit && lo.placesHit, `${tag}: with the list open AI Chats (lit) and the places are tappable ${JSON.stringify(lo)}`);
+  await q.locator('#singleApp > .wapp-orb').tap(); await nap(1500);
+  const lr = await q.evaluate(() => { const o = document.querySelector('#singleApp > .wapp-orb'), rec = document.querySelector('#singleApp > .wapp-rec'), c = rec?.querySelector('.wapp-rec-cancel'), b = c?.getBoundingClientRect(), e = b && document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return { state: o.dataset.state, label: o.getAttribute('aria-label'), rec: !!rec && getComputedStyle(rec).display !== 'none', cancelHit: !!e && !!c?.contains(e) }; });
+  r[tag + '-list-orb'] = lr;
+  assert.ok(lr.state !== 'idle' && /Calendar/.test(lr.label) && lr.rec && lr.cancelHit, `${tag}: the orb with the list open talks to the app, its recording bar shows ${JSON.stringify(lr)}`);
+  if (out) await q.screenshot({ path: path.join(out, tag + '-chats-orb.png') });
+  await q.evaluate(() => document.querySelector('#singleApp > .wapp-rec .wapp-rec-cancel')?.click()); await nap(800);
+  await q.locator('#singleApp > .wapp-nav [data-wact="appchats"]').tap(); await nap(800);
+  assert.equal((await listLook()).list, false, `${tag}: AI Chats again closes the list`);
+  await q.locator('#singleApp > .wapp-nav [data-wact="appchats"]').tap(); await nap(1200);
+  assert.ok((await listLook()).list, `${tag}: AI Chats opens the list again`);
+  await q.locator('#singleApp > .wapp-nav button[data-tab="week"]').tap(); await nap(800);
+  const lp = await listLook(); r[tag + '-list-place'] = { list: lp.list, view: lp.view };
+  assert.ok(!lp.list && lp.view === 'week', `${tag}: a place with the list open closes it and opens that place ${JSON.stringify(lp)}`);
+  await q.locator('#singleApp > .wapp-nav button[data-tab="today"]').tap(); await nap(500);
   // 6. a skin change keeps the geometry and the count
   const other = skin === 'grove' ? 'nebula' : 'grove';
   const before = await look();

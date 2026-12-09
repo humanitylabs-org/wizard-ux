@@ -71,7 +71,11 @@
       nav.addEventListener('click', e => {
         const b = e.target.closest?.('button'); if (!b || !nav?.contains(b)) return;
         if (b.dataset.wact === 'appchats') window.WosAppChats?.tapButton(wid);
-        else if (b.dataset.tab && frame) window.WizAppServices?.tabs?.tap(frame, b.dataset.tab);
+        else if (b.dataset.tab && frame) {
+          // With the app's chats list (or a chat from it) over the app, a place first closes it, then opens there.
+          if (chats?.isHosted(wid)) chats.closeHosted(wid);
+          window.WizAppServices?.tabs?.tap(frame, b.dataset.tab);
+        }
       });
       win.append(nav); win.classList.add('has-app-nav');
       // AI Chats is this bar's, not the header's: the header's chats button goes, and app-chats.js paints it here.
