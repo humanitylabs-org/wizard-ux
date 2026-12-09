@@ -298,11 +298,9 @@
   function dialsHtml(d) {
     const radio = (attr, val, on, label) => `<button type="button" class="st-row wz-row" ${attr}="${esc(val)}" role="radio" aria-checked="${on}"><span class="st-tx"><b>${esc(label)}</b></span><span aria-hidden="true">${on ? '●' : '○'}</span></button>`;
     const preset = d.presets.find(p => p.dock === d.dock && p.pinned === d.pinned);
-    // One dock place (wizard-ux issue 2228, switch wizard/centre-dock): nothing to choose, so no Dock position group.
-    const oneDock = d.docks.length < 2;
-    return `<div data-desktop-dials>${oneDock ? '' : `<div class="tw-group"><h4>Dock position</h4><p class="st-hint">On this desktop. Or right-click the dock › Move to…, or drag it to an edge.</p><div role="radiogroup" aria-label="Dock position">${d.docks.map(v => radio('data-dial-dock', v, d.dock === v, DOCK_NAMES[v] || v)).join('')}</div></div>`}
+    return `<div data-desktop-dials><div class="tw-group"><h4>Dock position</h4><p class="st-hint">On this desktop. Or right-click the dock › Move to…, or drag it to an edge.</p><div role="radiogroup" aria-label="Dock position">${d.docks.map(v => radio('data-dial-dock', v, d.dock === v, DOCK_NAMES[v] || v)).join('')}</div></div>
       <div class="tw-group"><h4>Pinned chats</h4><p class="st-hint">A pinned chat is a column beside your apps, never in the dock. ⌥L / ⌥R fold a side.</p><div role="radiogroup" aria-label="Pinned chats">${d.pins.map(v => radio('data-dial-pinned', v, d.pinned === v, PIN_NAMES[v] || v)).join('')}</div></div>
-      <div class="tw-group"><h4>Start from</h4><div class="tw-list">${d.presets.map(p => `<button type="button" class="st-row wz-row" data-dial-preset="${esc(p.id)}" aria-pressed="${preset?.id === p.id}"><span class="st-tx"><b>${esc(p.name)}</b><small>${esc(`${oneDock ? '' : `Dock ${DOCK_NAMES[p.dock].toLowerCase()} · `}${p.pinned === 'none' ? 'nothing pinned' : p.pinned === 'both' ? 'both pinned' : PIN_NAMES[p.pinned]}`)}</small></span><span aria-hidden="true">${preset?.id === p.id ? '✓' : ''}</span></button>`).join('')}</div></div></div>`;
+      <div class="tw-group"><h4>Start from</h4><div class="tw-list">${d.presets.map(p => `<button type="button" class="st-row wz-row" data-dial-preset="${esc(p.id)}" aria-pressed="${preset?.id === p.id}"><span class="st-tx"><b>${esc(p.name)}</b><small>${esc(`Dock ${DOCK_NAMES[p.dock].toLowerCase()} · ${p.pinned === 'none' ? 'nothing pinned' : p.pinned === 'both' ? 'both pinned' : PIN_NAMES[p.pinned]}`)}</small></span><span aria-hidden="true">${preset?.id === p.id ? '✓' : ''}</span></button>`).join('')}</div></div></div>`;
   }
   // part: 'look' (views only, on Look) or 'try' (the Try new features page).
   function tweakRows(S, part) {

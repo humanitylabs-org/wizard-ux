@@ -31,11 +31,9 @@
     "wizard/ai-chats",
     "wizard/twin-chats",
     "wizard/desktop-dials",
-    "wizard/centre-dock",
     "wizard/phone-chat-bar",
     "wizard/attention-triage",
-    "wizard/phone-bottom-tabs",
-    "wizard/inbox-cards"
+    "wizard/phone-bottom-tabs"
   ],
   "defaults": [],
   "promotedDefaults": [],
@@ -44,10 +42,6 @@
     "wizard/twin-panels": "wizard/chats-messenger-view"
   },
   "bundles": {
-    "wizard/centre-dock": [
-      "wizard/desktop-dials",
-      "wizard/chats-messenger-view"
-    ],
     "wizard/desktop-dials": [
       "wizard/chats-messenger-view"
     ],

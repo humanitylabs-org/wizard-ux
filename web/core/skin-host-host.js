@@ -187,8 +187,7 @@ window.WizCore.skinHostParts.host = function ({ backClaims, BOOT_GUESS_MS, bootG
         let dials = null; try { dials = JSON.parse(localStorage.getItem('wos.desktop-dials.v1') || 'null'); } catch (_) {}
         if (dials?.on === true && !explicit) {
           chosen = 'classic';
-          // top: wizard/centre-dock (issue 2228) was on too, so the dock is only ever at the top, whatever is kept.
-          if (['top', 'bottom', 'left', 'right'].includes(dials.dock)) document.documentElement.dataset.dock = dials.top === true ? 'top' : dials.dock;
+          if (['top', 'bottom', 'left', 'right'].includes(dials.dock)) document.documentElement.dataset.dock = dials.dock;
         }
         else if (!explicit && (saved === 'classic' || layoutOf(saved))) chosen = saved;
         else if (!explicit && chosen === 'classic') chosen = 'ai-apps';
