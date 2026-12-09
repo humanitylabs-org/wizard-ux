@@ -50,7 +50,7 @@ Every screen, Settings page and feature switch of the Wizard interface (the phon
 
 ## Settings
 
-Open Settings: desktop, the cog at the bottom left under the chats list (Desks view: the top-bar gear, ⌥,); phone, the gear at the top right of Home, or hold the orb and say 'settings'. Settings is a list of pages (wide screen: list left, page right); empty pages hide. Phone and desktop show the same pages, except rows only one has.
+Open Settings: desktop, the cog at the bottom left under the chats list (Desks view: the top-bar gear, ⌥,); phone, the gear at the top right of Home, or hold the orb and say 'settings'. Settings is a list of pages; empty pages hide. Phone and desktop show the same pages.
 Search settings: the box at the top of the Settings list. Typing keeps only the pages that mention the words and marks them on the open page, scrolled to the first; Esc clears it, Enter opens the first page.
 
 ### System › Your network
@@ -227,6 +227,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Subject avatars in Chats**: Each chat shows a subject emoji.
 - **Summary or full reply**: Summary card or full reply.
 - **Tags only once you add one**: Tags tab once you add a tag.
+- **Tell me when Hermes is behind**: Notice, Update to the tested Hermes.
 - **Tell the team about failed updates**: A failed update files a bug.
 - **Tidier Try new features**: Sections, jump bar, pick-one rows.
 - **Twin chats**: Twin chat headers, no X.

@@ -605,6 +605,42 @@
     try { hm = window.WizConfig?.hm?.(t) || new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); } catch (_) {}
     return hm ? `${wait} · installs by ${hm} at the latest` : wait;
   }
+  /* ---- Hermes behind the tested version (wizard-os#1485, off by default behind wizard/hermes-behind-pin) ----
+   * The App Manager's `hermes` block (wizard-app-manager wam/hermes_behind.py): behind (the box's Hermes is older than
+   * its WizardOS release's pin), move_to {tag, commit} (exactly the pin, never newer), can_update (Wizard can move it
+   * here), updating, running_version, receipt (the last Hermes update). A second card under the WizardOS one, and the
+   * same small pop-up on Home (with ×, once per pinned version): "Hermes is behind the tested version" · "Running
+   * v0.22.2 · tested v0.23.3" · Update, which sends POST {"action":"hermes_update"} (the App Manager starts the existing
+   * explicit update, to exactly the pin, with its rollback). A Hermes installed outside WizardOS gets no button, only
+   * the exact version to move to. Never automatic. Switch off: no card, no pop-up, no request. */
+  const HERMES_SW = 'wizard/hermes-behind-pin';
+  const hermesOn = () => { try { return String(document.documentElement?.dataset?.tweaks || '').split(' ').includes(HERMES_SW); } catch (_) { return false; } };
+  const HERMES_FAILED = ['rolled_back', 'rollback_failed', 'refused', 'interrupted', 'busy'];
+  function hermesCard() {
+    const h = st?.hermes;
+    if (!hermesOn() || !st || issue || !h || typeof h !== 'object') return null;
+    const to = String(h.move_to?.tag || '');
+    if (h.updating === true || busy === 'hermes') return { state: 'hermes', title: 'Updating Hermes…', line: `Moving to the tested version${to ? ' ' + to : ''} · your agent reconnects by itself`, action: 'hermes', label: 'Update', disabled: true };
+    if (h.behind !== true || !to) return null;
+    const have = String(h.running_version || '');
+    const line = have ? `Running ${have} · tested ${to}` : `Tested version: ${to}`;
+    const title = 'Hermes is behind the tested version';
+    if (h.can_update === true) {
+      const failed = HERMES_FAILED.includes(h.receipt?.state);
+      return { state: 'hermes', title, line: failed ? `${line} · the last update didn’t finish` : line, action: 'hermes', label: failed ? 'Try again' : 'Update', disabled: !!busy };
+    }
+    const commit = String(h.move_to?.commit || '').slice(0, 12);
+    return { state: 'hermes', title, line: `${line} · move it to exactly ${to}${commit ? ` (${commit})` : ''}`, action: '', label: '' };
+  }
+  function hermesGo(ctx = shellCtx()) {
+    const c = hermesCard(); if (!c || c.disabled || c.action !== 'hermes') return;
+    busy = 'hermes'; ctx?.render?.(); ctx?.haptic?.(8);
+    post({ action: 'hermes_update' }).then(d => {
+      if (d?.started) { st = { ...st, hermes: { ...(st?.hermes || {}), updating: true, can_update: false } }; ctx?.toast?.('↻', 'Updating Hermes to the tested version', 3200); return; }
+      ctx?.toast?.('!', d?.error || d?.note || 'Hermes wasn’t updated', 2600);
+    }).catch(e => ctx?.toast?.('!', e.message || 'Couldn’t reach the App Manager', 2600))
+      .finally(() => { busy = ''; changed(); setTimeout(() => load(true), 1500); });
+  }
   // Automatic installs within the hour (For testers on a Linux App Manager with the hourly tester timer), not tonight.
   function soon() { return st?.auto_installs === 'soon' && st?.channel === 'latest'; }
   // The one card. Same shape for every state; null when there is nothing to do.
@@ -634,8 +670,9 @@
     if (checkOn() && st.latest) return { state: 'behind', title: `Update available: ${st.latest}`, line: auto ? `Installs ${when} when it’s quiet` : takes, action: 'apply', label: start || 'Update now', disabled: !!busy };
     return { state: 'behind', title: `${OS()} update`, line: auto ? `Installs ${when} when it’s quiet` : takes, action: 'apply', label: start || (auto ? 'Install now' : 'Install'), disabled: !!busy };
   }
-  function cardHtml() {
-    const c = card(); if (!c) return '';
+  function cardHtml() { return cardMarkup(card()) + cardMarkup(hermesCard()); }
+  function cardMarkup(c) {
+    if (!c) return '';
     return `<div class="osu-card" data-osu-card="${c.state}"${mac() ? ' data-osu-stack' : ''} role="status"><div class="osu-tx"><b data-osu-title>${esc(c.title)}</b><span>${esc(c.line)}</span></div>${c.action ? `<button type="button" class="osu-go" data-osu="${c.action}" ${c.disabled ? 'disabled' : ''}>${esc(c.label)}</button>` : ''}${c.state === 'reload' ? window.WizWebUpdate?.rescueHtml?.('osu') || '' : ''}</div>`;
   }
   const seg = (name, items) => `<div class="st-seg" role="radiogroup" aria-label="${esc(name)}">${items.map(([key, text, on]) => `<button type="button" data-osu="${key}" role="radio" aria-checked="${on}" ${busy ? 'disabled' : ''}>${esc(text)}</button>`).join('')}</div>`;
@@ -705,6 +742,7 @@
     if (what.startsWith('ch-')) return pick(what.slice(3), ctx);
     if (what === 'ask' && st.always_auto === true) return true;   // that App Manager would answer Automatic anyway
     if ((what === 'auto' || what === 'ask') && what === (isAuto() ? 'auto' : 'ask') && (st.chosen || st.always_auto === true)) return true;
+    if (what === 'hermes') { hermesGo(ctx); return true; }
     if (what === 'apply' && card()?.disabled) return true;
     if (what === 'apply' && mac() && window.WosUpdateFlow) { window.WosUpdateFlow.confirm(); return true; }
     if (what === 'waitopts') { window.WosUpdateFlow?.options?.(); return true; }
@@ -740,12 +778,13 @@
     ctx?.toast?.('!', d?.note || d?.error || 'Already up to date', 2600);
   }
   /* ---- Home pop-up ---- */
-  const POP_STATES = ['behind', 'reload', 'failed'], DISMISS = 'wos.osu.dismissed';
+  const POP_STATES = ['behind', 'reload', 'failed', 'hermes'], DISMISS = 'wos.osu.dismissed';
   const store = { get() { try { return window.localStorage.getItem(DISMISS) || ''; } catch (_) { return ''; } }, set(v) { try { window.localStorage.setItem(DISMISS, v); } catch (_) {} } };
   // One key per state worth telling: a new release or a new web build each count as new.
   function popKey(c) {
     if (!c || !POP_STATES.includes(c.state)) return '';
     if (c.state === 'reload') return 'reload:' + (window.WizWebUpdate?.version || 'web');
+    if (c.state === 'hermes') return c.disabled && st?.hermes?.updating === true ? '' : 'hermes:' + (st?.hermes?.move_to?.tag || '');
     return c.state + ':' + (st?.latest || '');
   }
   // Home in view, nothing over it: phone desk 0 with no windows and no sheet; desktop Home or an empty desk, no Settings.
@@ -772,7 +811,8 @@
   function popup() {
     if (typeof document === 'undefined' || !document.body) return;
     if (mac()) { if (popEl) { popEl.remove(); popEl = null; } popShown = ''; clearInterval(popTimer); popTimer = 0; return; }   // core/os-update-flow.js
-    const c = card(), k = popKey(c), show = !!k && k !== store.get() && homeInView();
+    // The WizardOS card first; Hermes behind the tested version only when there is nothing else to say (switch on).
+    const c = card() || hermesCard(), k = popKey(c), show = !!k && k !== store.get() && homeInView();
     const was = popShown; popShown = show ? k : '';
     if (!show) { if (popEl) { popEl.remove(); popEl = null; } }
     else {
@@ -790,7 +830,7 @@
         if (!window.WosNotify?.place?.(popEl, document.body, { moved: place })) document.body.appendChild(popEl);
       }
       const armed = c.state === 'reload' && window.WizWebUpdate?.armed;
-      const html = `<div class="osu-pop-tx"><b>${esc(c.title)}</b><span>${esc(c.line)}</span></div><button type="button" class="osu-pop-go" data-osu="${c.action}" ${c.disabled ? 'disabled' : ''}>${esc(c.label)}</button><button type="button" class="osu-pop-x" data-osu-dismiss aria-label="Dismiss">×</button>${c.state === 'reload' ? window.WizWebUpdate?.rescueHtml?.('osu') || '' : ''}`;
+      const html = `<div class="osu-pop-tx"><b>${esc(c.title)}</b><span>${esc(c.line)}</span></div>${c.action ? `<button type="button" class="osu-pop-go" data-osu="${c.action}" ${c.disabled ? 'disabled' : ''}>${esc(c.label)}</button>` : ''}<button type="button" class="osu-pop-x" data-osu-dismiss aria-label="Dismiss">×</button>${c.state === 'reload' ? window.WizWebUpdate?.rescueHtml?.('osu') || '' : ''}`;
       if (popEl.dataset.key !== k || popEl.dataset.html !== html) { popEl.innerHTML = html; popEl.dataset.key = k; popEl.dataset.html = html; popEl.dataset.state = c.state; }
       place();
     }
@@ -800,7 +840,7 @@
     clearInterval(popTimer); popTimer = 0;
     if (k && k !== store.get() && typeof setInterval === 'function') { popTimer = setInterval(popup, 1000); popTimer?.unref?.(); }
   }
-  window.WosUpdates = { html, act, load, card, cardHtml, popup, popKey, ownsReload, homeInView, appRows, loadApps, post, changed, apply, applied,
+  window.WosUpdates = { html, act, load, card, cardHtml, hermesCard, popup, popKey, ownsReload, homeInView, appRows, loadApps, post, changed, apply, applied,
     get state() { return st; }, get issue() { return issue; }, get updating() { return updating(); }, set state(d) { if (valid(d)) { st = d; at = okAt = Date.now(); } } };
   // Turning a switch on or off repaints Settings (wizard/os-update-waits and the other update switches).
   try { window.addEventListener?.('wos:tweak-choice', () => changed()); } catch (_) {}
@@ -820,7 +860,7 @@
   // A Mac's Wizard looks every minute (the heads-up is 5 minutes; core/os-update-flow.js polls faster while updating).
   // An update waiting for Wizard's work looks every minute too, so the card and the 6-hour ask follow it, and so does
   // a restart waiting for the agent (draining), so the card goes back to "Updating…" when that wait ends.
-  const tick = () => { if (!st || document.hidden) return; if (st.installing || st.draining === true || mac() || st.when_idle || Date.now() - at >= IDLE) load(true); };
+  const tick = () => { if (!st || document.hidden) return; if (st.installing || st.draining === true || mac() || st.when_idle || st.hermes?.updating === true || Date.now() - at >= IDLE) load(true); };
   const timer = typeof setInterval === 'function' ? setInterval(tick, FRESH) : 0;
   timer?.unref?.();
   document.addEventListener?.('visibilitychange', () => { if (!document.hidden && st && Date.now() - at >= FRESH) load(true); });
