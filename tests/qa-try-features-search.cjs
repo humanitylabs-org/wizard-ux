@@ -71,6 +71,15 @@ const LEFT_OFF=['wizard/settings-home','wizard/home-widgets','wizard/desktop-dia
    assert.ok(all.box,`${label}: the page has its own search field`);
    assert.ok(all.boxAbove,`${label}: the field sits above the heading and the jump chips`);
    assert.equal(all.value,'',`${label}: it starts empty`);
+   // On the phone, the sheet's own close button floats over the top-right corner: the field must leave it clear,
+   // so its native clear (the browser's own × once there is text) never lands under the close ✕.
+   if(phone){
+    await typeIn('a');
+    const gap=await pg.evaluate(()=>{const close=document.querySelector('[data-stclose],.st-close'),input=document.querySelector('[data-try-search]');
+     if(!close||!input)return null;const c=close.getBoundingClientRect(),i=input.getBoundingClientRect();return c.left-i.right;});
+    assert.ok(gap===null||gap>=0,`${label}: the search field does not run under the close button (gap ${gap})`);
+    await typeIn('');
+   }
    // 1. A word from a switch's name: only matching rows, still on this page.
    const word=process.env.QA_WORD||(all.rows.some(x=>/double/i.test(x.name))?'double':all.rows.find(x=>x.name.split(/\s+/).some(w=>w.length>=6)).name.split(/\s+/).find(w=>w.length>=6).toLowerCase());
    await typeIn(word);let s=await read();

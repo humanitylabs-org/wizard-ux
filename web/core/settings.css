@@ -178,8 +178,11 @@ html:root [data-settings-version="mac"] .st-val { white-space: normal; text-alig
 .tw-ix > .tw-ix-h:focus { outline: none; }
 .tw-ix > .tw-ix-h small { font-size: var(--wz-text-md); font-weight: 600; color: var(--wz-text-secondary); }
 /* Search within Try new features (wizard-ux issue 2565, on for everyone since 9 Dec 2026): the field wears .st-search;
- * rows, groups and chips it filters out carry [hidden]. */
+ * rows, groups and chips it filters out carry [hidden]. It is the first thing on the page, so on the phone sheet it
+ * would sit right under the sheet's own close button (its clear ×, same spot as the close ✕): narrow it like the
+ * jump chips above. */
 [data-try-features] [hidden] { display: none !important; }
+.st-phone [data-try-features] > .tw-search input { margin-right: 40px; width: calc(100% - 40px); }
 .skp-own { margin-top: 20px; }
 /* About & updates: flat on the page. One update card when there is something to do, then two segmented choices.
  * Nothing boxed inside a box; type large enough to read at arm's length; every target ≥ 48px. */
