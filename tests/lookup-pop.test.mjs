@@ -93,9 +93,9 @@ function wisdom() {
     const call = { url, o, body: JSON.parse(o.body), aborted: false };
     // an abort is recorded, but the answer may already be on its way: the popover's own fence must drop it
     o.signal?.addEventListener('abort', () => { call.aborted = true; });
-    call.answer = (events, { ok = true, status = 200 } = {}) => {
+    call.answer = (events, { ok = true, status = 200, json = {} } = {}) => {
       const chunks = events.map(e => new TextEncoder().encode(JSON.stringify(e) + '\n'));
-      resolve({ ok, status, json: async () => ({}), body: { getReader: () => ({ read: async () => (chunks.length ? { value: chunks.shift(), done: false } : { done: true }) }) } });
+      resolve({ ok, status, json: async () => json, body: { getReader: () => ({ read: async () => (chunks.length ? { value: chunks.shift(), done: false } : { done: true }) }) } });
     };
     calls.push(call);
   });
@@ -103,7 +103,7 @@ function wisdom() {
 }
 const settleAll = async () => { for (let i = 0; i < 10; i++) await new Promise(r => setImmediate(r)); };
 
-test('popover contract: Wisdom endpoint shape, exact fast model, abort fences, no storage, no tokens', async () => {
+test('popover contract: Wisdom endpoint shape, server-picked fast model, abort fences, no storage, no tokens', async () => {
   const g = wisdom(), touched = [];
   const p = popDom({ fetch: g.fetch });
   for (const k of ['localStorage', 'sessionStorage', 'indexedDB']) for (const o of [p.w, p.ctx]) Object.defineProperty(o, k, { get() { touched.push(k); return {}; } });
@@ -118,12 +118,23 @@ test('popover contract: Wisdom endpoint shape, exact fast model, abort fences, n
   c.answer([{ type: 'delta', text: 'A dialogue ' }, { type: 'done', model: 'claude-haiku-4-5', text: 'A dialogue by Plato.' }]); await settleAll();
   assert.equal(body(), 'A dialogue by Plato.', 'the fast model\'s answer is shown');
   assert.match(p.doc.querySelector('.wos-lookup').textContent, /AI explanation/);
-  // any other model, or an answer longer than 70 words, is refused
-  for (const done of [{ type: 'done', model: 'claude-opus-4', text: 'Plato.' }, { type: 'done', model: 'claude-haiku-4-5', text: Array(71).fill('w').join(' ') }]) {
+  // a done with no model or a malformed model id, or an answer longer than 70 words, is refused
+  for (const done of [{ type: 'done', text: 'Plato wrote it.' }, { type: 'done', model: 'bad model!', text: 'Plato wrote it.' }, { type: 'done', model: 'claude-haiku-4-5', text: Array(71).fill('w').join(' ') }]) {
     p.L.open({ text: 'Critias' }); g.calls.at(-1).answer([done]); await settleAll();
     assert.equal(body().replace(/\s*Retry$/, ''), 'AI explanation unavailable.', JSON.stringify(done).slice(0, 60));
     assert.ok(p.doc.querySelector('[data-lk-retry]'), 'with Retry');
   }
+  // issue 885: the server picks the fast model (the owner's primary subscription, or the next one): any model id is shown,
+  // and a `reset` after a failed route drops the partial text before the next route's answer
+  p.L.open({ text: 'Hermocrates' }); g.calls.at(-1).answer([{ type: 'delta', text: 'Half an ans' }, { type: 'reset' }, { type: 'done', model: 'gpt-5.4-mini', provider: 'chatgpt', text: 'A general in the dialogue.' }]); await settleAll();
+  assert.equal(body(), 'A general in the dialogue.', 'the server-picked model\'s answer is shown');
+  assert.equal(p.L.state.model, 'gpt-5.4-mini');
+  assert.match(p.doc.querySelector('.wos-lookup').textContent, /AI explanation · gpt-5\.4-mini/);
+  // no route left: the server's plain reason is shown (what is missing), with Retry, never the generic line
+  p.L.open({ text: 'Timaeus of Locri' });
+  g.calls.at(-1).answer([], { ok: false, status: 503, json: { error: 'lookup_no_provider', detail: 'Look up needs a connected Claude or ChatGPT subscription. Connect one in the Claude or ChatGPT app, then tap Retry.' } }); await settleAll();
+  assert.equal(body().replace(/\s*Retry$/, ''), 'Look up needs a connected Claude or ChatGPT subscription. Connect one in the Claude or ChatGPT app, then tap Retry.');
+  assert.ok(p.doc.querySelector('[data-lk-retry]'), 'with Retry');
   // a newer lookup aborts the older request, and the older answer never paints over it
   p.L.open({ text: 'Atlantis' }); const older = g.calls.at(-1);
   p.L.open({ text: 'Solon' }); const newer = g.calls.at(-1);
@@ -138,6 +149,29 @@ test('popover contract: Wisdom endpoint shape, exact fast model, abort fences, n
   assert.equal(g.calls.length, n, 'too long: nothing asked');
   assert.equal(body(), 'Select a word or short phrase to explain.');
   assert.deepEqual(touched, [], 'nothing stored in the browser');
+});
+
+// Issue 885, chat parity: a lookup from a main, host-profile, container or restricted thread carries that thread's agent and
+// session, and the server-picked fallback answer (after a reset), the server's no-route reason and Retry behave the same.
+test('per agent kind: server-picked fallback answer, reset, plain no-route reason and Retry are the same for every thread', async () => {
+  for (const kind of ['main', 'host-profile', 'container', 'restricted']) {
+    const g = wisdom(), p = popDom({ fetch: g.fetch });
+    const body = () => p.doc.querySelector('.wos-lookup .lk-body').textContent;
+    const agent = kind === 'main' ? '' : `qa-${kind}`, session = `s-${kind}`;
+    p.L.open({ text: 'Timaeus', before: 'read the ', after: ' dialogue', agent, session, frame: `QA ${kind} · Title` });
+    const first = g.calls.at(-1);
+    assert.equal(first.body.agent, agent || undefined, kind); assert.equal(first.body.session, session, kind);
+    first.answer([{ type: 'delta', text: 'Half an ans' }, { type: 'reset' }, { type: 'done', model: 'gpt-5.4-mini', provider: 'chatgpt', text: 'A dialogue by Plato.' }]); await settleAll();
+    assert.equal(body(), 'A dialogue by Plato.', `${kind}: fallback answer shown`);
+    assert.equal(p.L.state.model, 'gpt-5.4-mini', kind);
+    p.L.open({ text: 'Critias', agent, session });
+    g.calls.at(-1).answer([], { ok: false, status: 503, json: { error: 'lookup_provider_failed', detail: 'Look up could not get an answer: Claude is signed out. Tap Retry to try again.' } }); await settleAll();
+    assert.equal(body().replace(/\s*Retry$/, ''), 'Look up could not get an answer: Claude is signed out. Tap Retry to try again.', `${kind}: reason shown`);
+    p.L.retry(); const again = g.calls.at(-1);
+    assert.equal(again.body.session, session, `${kind}: Retry asks again for the same thread`);
+    again.answer([{ type: 'done', model: 'claude-haiku-4-5', provider: 'claude', text: 'A dialogue about Atlantis.' }]); await settleAll();
+    assert.equal(body(), 'A dialogue about Atlantis.', `${kind}: Retry answered`);
+  }
 });
 
 test('popover is opaque, skinned by --wz-* tokens, selectable, and owns one Back layer', () => {
