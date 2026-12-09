@@ -107,6 +107,18 @@
   }
   addEventListener('wizard:app-tabs', () => syncNav());
   addEventListener('wizard:app-holds', () => restale());
+  // An app's window attaches no skin host (only Chats' does, below), so the experience never applied the owner's switch
+  // list here and the device's boot guess of it ran out after 20 s (core/skin-host-host.js BOOT_GUESS_MS): this bar's
+  // switch dropped off by itself. While it is on, the experience is asked for the real list once it has loaded (the slim
+  // page brings it with its extras, core/pin-doc.js) and again on every return to the page (the switch may have been
+  // turned off elsewhere meanwhile); with no shell that only paints data-tweaks, no tweak package runs in the app's
+  // window. Off: nothing is asked, as before.
+  if (!chatsMode) {
+    const switches = () => { if (!navSwitch() || !window.WosExperience?.refresh) return; try { void Promise.resolve(window.WosExperience.refresh()).catch(() => {}); } catch (_) {} };
+    addEventListener('wos:pin-extras', switches, { once: true });
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', switches, { once: true }); else switches();
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) switches(); });
+  }
   try { new MutationObserver(() => { syncNav(); restale(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] }); } catch (_) {}
   /* Orb in every app (wizard-ux issue 2273, on for everyone; core/app-chats.js): an app opened
    * from its own home-screen icon has no bar, so it gets the orb at the bottom right, in the same spot for every app. A

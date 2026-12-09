@@ -40,9 +40,10 @@ async function ownIcon({ on = true } = {}) {
   const box = 'https://box.example', search = '?app-session=wisdom';
   const pw = {}, pctx = vm.createContext({ window: pw, document: { documentElement: { setAttribute() {} } }, location: { origin: box, search }, URL, URLSearchParams, Object, Proxy, Reflect });
   vm.runInContext(read('web/core/home-screen-policy.js'), pctx);
-  const device = el('div'), observers = [], evs = {}, timers = [], taps = [], reloads = [];
+  const device = el('div'), observers = [], evs = {}, timers = [], taps = [], reloads = [], applied = [];
   const html = el('html'); html.dataset.tweaks = on ? SWITCH : '';
-  const document = { documentElement: html, body: el('body'), head: el('head'), getElementById: k => (k === 'device' ? device : k === 'orb' ? {} : el('div')), addEventListener() {}, createElement: el, querySelector: () => null, title: '', baseURI: box + '/wizard-os-home/' };
+  const docEvs = {};
+  const document = { documentElement: html, hidden: false, readyState: 'interactive', body: el('body'), head: el('head'), getElementById: k => (k === 'device' ? device : k === 'orb' ? {} : el('div')), addEventListener: (type, fn) => (docEvs[type] ||= []).push(fn), createElement: el, querySelector: () => null, title: '', baseURI: box + '/wizard-os-home/' };
   const app = { id: 'wisdom', name: 'Wisdom', kind: 'wizard', url: '/wisdom/' };
   // core/app-services.js's side: the places answered into the bar, whether a flip left them stale, and who draws them.
   const svc = { tabs: [], answered: false, held: false, presenter: () => false };
@@ -51,6 +52,7 @@ async function ownIcon({ on = true } = {}) {
       tabs: { of: () => (svc.answered ? svc.tabs.map(t => ({ ...t })) : []), tap: (f, id) => taps.push(id) > 0, presenter: fn => { svc.presenter = fn; },
         stale: f => (!svc.tabs.length || svc.answered === (svc.presenter(f) === true) ? false : svc.held ? 'held' : true) } },
     WosAppChats: { attach() {}, orbState: () => 'idle', orbTap() {}, tapButton() {}, refresh() {} },
+    WosExperience: { refresh: () => { applied.push(html.dataset.tweaks); return Promise.resolve(); } },
     Orb: { create: () => ({ setMode() {}, setRestingMotion() {}, sleep() {} }) } };
   const store = new Map();
   const ctx = vm.createContext({ window, document, localStorage: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem() {} },
@@ -73,7 +75,7 @@ async function ownIcon({ on = true } = {}) {
   // core/app-chats.js paints the chats button into orbFacts().bar: the bar's right side once there is one.
   const paintChats = () => { const host = side('r') || head(); if (host && !host.querySelector(':scope > [data-wact="appchats"]')) { const b = el('button'); b.dataset.wact = 'appchats'; host.append(b); } };
   window.WosAppChats.refresh = paintChats;
-  return { single, frame, svc, setTabs, flip, nav, side, words, head, paintChats, fire, reloads, taps };
+  return { single, frame, svc, setTabs, flip, nav, side, words, head, paintChats, fire, reloads, taps, applied, back: () => { for (const fn of docEvs.visibilitychange || []) fn(); } };
 }
 const T = (...ids) => ids.map(id => ({ id, label: id[0].toUpperCase() + id.slice(1), on: id === ids[0] }));
 
@@ -130,4 +132,14 @@ test('switch flips with the app open: the bar keeps the app\'s answer and the ap
   assert.ok(a.nav());
   // a flip of another switch reloads nothing
   a.flip(true); assert.equal(a.reloads.length, 2);
+});
+
+test('the owner\'s real switch list is applied on this page while the switch is on (not only the 20 s boot guess); off: never asked', async () => {
+  const a = await ownIcon();
+  assert.equal(a.applied.length, 1, 'asked once at open');
+  a.fire('wos:pin-extras'); assert.equal(a.applied.length, 2, 'and once the slim page brought the experience');
+  a.back(); assert.equal(a.applied.length, 3, 'and on every return to the page');
+  const off = await ownIcon({ on: false });
+  off.fire('wos:pin-extras'); off.back();
+  assert.equal(off.applied.length, 0, 'switch off: the page asks nothing, as before');
 });

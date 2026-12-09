@@ -131,10 +131,12 @@ async function flipOpen(b, r) {
   await q.goto(`${ORIGIN}${PREFIX}index.html?app-session=${CAL.id}`, { waitUntil: 'commit' });
   await q.waitForFunction(() => document.querySelector('#singleApp > iframe')?.contentWindow?.tabsShown === true, null, { timeout: 30000 });
   const state = () => q.evaluate(() => { const f = document.querySelector('#singleApp > iframe'), w = f.contentWindow; return { bar: !!document.querySelector('#singleApp > .wapp-nav'), shown: w.tabsShown, own: !w.document.getElementById('own')?.hidden, on: (document.documentElement.dataset.tweaks || '').split(/\s+/).includes('wizard/standalone-app-bottom-navigation') }; });
-  // What experience.js does when it applies a new set (on reopen after the switch was flipped on the Tracker card or in
-  // Settings): WosSkinHost.loadTweaks with the new list, so the page's data-tweaks gains or loses the switch.
+  // What experience.js ends in when it applies a new list (WosSkinHost.loadTweaks), so the page's data-tweaks gains or
+  // loses the switch with the app open.
   const toggle = async want => { await q.evaluate(([id, on]) => { const ids = on ? [id] : []; localStorage.setItem('wos.tweaks.expect', JSON.stringify(ids)); window.WosSkinHost.loadTweaks(ids, null).catch(() => {}); }, [SWITCH, want]); await q.waitForFunction(w => (document.documentElement.dataset.tweaks || '').split(/\s+/).includes('wizard/standalone-app-bottom-navigation') === w, want, { timeout: 15000 }); await nap(2500); return state(); };
   await q.waitForFunction(() => !!window.WosSkinHost?.loadTweaks, null, { timeout: 30000 }); await nap(1500);
+  // The switch holds past the skin host's 20 s boot guess (the owner's real list is applied on this page too).
+  await nap(25000); r.after25s = await state(); assert.deepEqual(r.after25s, { bar: true, shown: true, own: false, on: true }, `still on after 25 s ${JSON.stringify(r.after25s)}`);
   r.flipStart = await state(); assert.deepEqual(r.flipStart, { bar: true, shown: true, own: false, on: true });
   r.flipOff = await toggle(false);
   assert.deepEqual(r.flipOff, { bar: false, shown: false, own: true, on: false }, `on -> off with the app open: no bar, the app's own places back ${JSON.stringify(r.flipOff)}`);
