@@ -146,15 +146,13 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
     tags: '<path d="M9 4 7 20M17 4l-2 16M4 9h16M3 15h16"/>',
     sent: '<path d="M4 12 20 4l-6 16-3-7z"/><path d="m11 13 9-9"/>',
   };
-  /* Tags only once you add one (wizard-os issue 1145, switch wizard/tags-when-added, off by default; Miguel: "every chat
-   * list shows Tags with a badge of 1 even when the only tag is the default General one"). On, the Tags tab of the bottom
-   * tabs, the top tabs and the AI chats row is drawn `hidden` (the phone bar's fit skips it) until the main list has a
-   * tag besides General; the box's own Daily and Alerts channels are not tags the owner added. While the Tags view is
-   * the one showing, its tab stays. Tags stay one tap away in a chat's menu (Add tag), and the tab comes with the first
-   * one (the tag list's change repaints the list). Off: today's tabs, the same HTML. */
-  const TAGS_ADDED = 'wizard/tags-when-added', BOX_TAG_KINDS = new Set(['daily', 'alerts']);
+  /* Tags only once you add one (wizard-os issue 1145; James said yes, on for everyone, 9 Dec 2026). The Tags tab of
+   * the bottom tabs, the top tabs and the AI chats row is drawn `hidden` (the phone bar's fit skips it) until the main
+   * list has a tag besides General; the box's own Daily and Alerts channels are not tags the owner added. While the
+   * Tags view is the one showing, its tab stays. Tags stay one tap away in a chat's menu (Add tag), and the tab comes
+   * with the first one (the tag list's change repaints the list). */
+  const BOX_TAG_KINDS = new Set(['daily', 'alerts']);
   function tagsHidden(w) {
-    try { if (!(document.documentElement.dataset.tweaks || '').split(' ').includes(TAGS_ADDED)) return false; } catch (_) { return false; }
     if (!w || sentTab(w) === 'tags' || typeof channelsFor !== 'function') return false;
     try {
       const o = W[owner(w.id)] || w, base = { id: '__tags-when-added__', focus: o.chan ? o.chan.prev || null : o.focus || null };
