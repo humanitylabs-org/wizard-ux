@@ -64,8 +64,10 @@
   }
   const tight = a => (typeof window.WizCore.tightName === 'function' ? window.WizCore.tightName(a) : '') || a.name;
   /* What each tile shows. `slotApp` the Messenger slot's app (or null), `isPinned` the owner put it there, `appsApp` the
-   * app in the Apps slot (or null), `badge(id)` an app's waiting count. */
-  function tiles({ CHATS_APP, slotApp = null, isPinned = false, appsApp = null, badge = () => '' }) {
+   * app in the Apps slot (or null), `badge(id)` an app's waiting count, `named` AI / Humans naming for the two main
+   * tiles (kept for the owner-correction tests below; nothing in the shell sets it any more since wizard-ux#2163 was
+   * dropped and its switch wizard/phone-chat-bar removed). */
+  function tiles({ CHATS_APP, slotApp = null, isPinned = false, appsApp = null, badge = () => '', named = false }) {
     // An app the owner pinned into the Messenger slot, or has open in Apps, keeps its own icon and name.
     const own = slotApp && isPinned;
     return {
@@ -75,13 +77,16 @@
       slot: !own ? { label: 'Messages', full: 'Messages', icon: filled('slot'), badge: slotApp ? badge(slotApp.id) || '' : '' }
         : { label: tight(slotApp), full: slotApp.name, icon: sigil(slotApp), badge: '' },
       apps: { label: appsApp ? tight(appsApp) : 'Apps', full: appsApp ? appsApp.name : 'Apps', icon: appsApp ? sigil(appsApp) : filled('apps'), badge: '' },
+      ...(named ? { bar: { chats: ['AI', 'AI Chats'], ...(isPinned ? {} : { slot: ['Humans', 'Human Chats'] }) } } : {}),
     };
   }
   /* The tiles' markup: `here` the section in front, `menu` the tile whose menu is open (it is the lit one then).
    * Returns the two sides, Home and Chats left of the orb, the Messenger slot and Apps right of it. */
   function html(t, { here = '', menu = '', esc = escHtml } = {}) {
-    const lit = menu || here;
-    const tile = n => `<button class="sec-tile${n === lit ? ' on' : ''}${n === menu ? ' sec-menu' : ''}" type="button" data-sec="${n}" aria-label="${esc(t[n].full || t[n].label)}${t[n].badge ? `, ${esc(t[n].badge)} waiting` : ''}"${menu && n !== 'home' ? ` aria-expanded="${n === menu}"` : ''}${n === here ? ' aria-current="page"' : ''}>${t[n].icon}<span class="sec-nm">${esc(t[n].label)}</span>${t[n].badge ? `<b class="sec-bg">${esc(t[n].badge)}</b>` : ''}</button>`;
+    const named = t.bar || {}, lit = menu || here;
+    // (AI / Humans: the long words shown instead where the bar is wide; aria names the long one)
+    const nm = n => named[n] ? `<span class="sec-nm sec-two"><span class="sec-short">${esc(named[n][0])}</span><span class="sec-long">${esc(named[n][1])}</span></span>` : `<span class="sec-nm">${esc(t[n].label)}</span>`;
+    const tile = n => `<button class="sec-tile${n === lit ? ' on' : ''}${n === menu ? ' sec-menu' : ''}" type="button" data-sec="${n}" aria-label="${esc(named[n] ? named[n][1] : t[n].full || t[n].label)}${t[n].badge ? `, ${esc(t[n].badge)} waiting` : ''}"${menu && n !== 'home' ? ` aria-expanded="${n === menu}"` : ''}${n === here ? ' aria-current="page"' : ''}>${t[n].icon}${nm(n)}${t[n].badge ? `<b class="sec-bg">${esc(t[n].badge)}</b>` : ''}</button>`;
     const [a, b, c, d] = order();
     return { left: tile(a) + tile(b), right: tile(c) + tile(d) };
   }
