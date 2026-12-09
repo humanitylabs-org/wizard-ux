@@ -37,7 +37,7 @@ test('filled shapes and the names Home, AI chats, Messages, Apps; the count stay
 // owner-correction: humanitylabs-org/wizard-ux#2586 · 2026-12-08 · "Rename it to \"AI chats\" in the main navigation"
 test('AI chats in the bar (wizard-ux issue 2586, on for everyone since 8 Dec 2026): the chats tile reads AI chats, badge unchanged', () => {
   const tiles = PB => PB.html(PB.tiles({ CHATS_APP, slotApp: app('messenger', 'Messenger'), badge: id => ({ wizard: '12', messenger: '2' })[id] || '' }), { here: 'chats' });
-  const on = tiles(core({ tweaks: 'wizard/phone-bar-bubbles-small' }));
+  const on = tiles(core({ tweaks: 'wizard/image-zoom' }));
   assert.deepEqual(names(on), ['Home', 'AI Chats', 'Messages', 'Apps']);
   assert.match(on.left, /aria-label="AI Chats, 12 waiting"[^>]*aria-current="page"/);
   assert.match(on.left, /<b class="sec-bg">12<\/b>/);
