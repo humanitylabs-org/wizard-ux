@@ -18,7 +18,6 @@
     "wizard/private-first-setup",
     "wizard/desktop-bottom-bar",
     "wizard/two-sidebars",
-    "wizard/apps-strip-full",
     "wizard/try-feature-counts",
     "wizard/smart-inbox",
     "wizard/reply-card-swap",
