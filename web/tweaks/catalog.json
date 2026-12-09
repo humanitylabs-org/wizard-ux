@@ -49,7 +49,6 @@
     "wizard/settings-home",
     "wizard/attention-triage",
     "wizard/tags-when-added",
-    "wizard/link-apps",
     "wizard/home-widgets",
     "wizard/phone-bottom-tabs",
     "wizard/desktop-keys-refresh",
@@ -63,12 +62,8 @@
     "wizard/phone-bar-bubbles-small",
     "wizard/hermes-behind-pin"
   ],
-  "defaults": [
-    "wizard/desktop-link-back"
-  ],
-  "promotedDefaults": [
-    "wizard/desktop-link-back"
-  ],
+  "defaults": [],
+  "promotedDefaults": [],
   "aliases": {
     "wizard/machines-home": "miguel/machines-home",
     "wizard/twin-panels": "wizard/chats-messenger-view"
