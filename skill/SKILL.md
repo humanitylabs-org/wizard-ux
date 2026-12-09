@@ -181,7 +181,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Chats left, Apps right**: Wide.
 - **Chats sized like TG style**: TG sizes and bubbles.
 - **Machines on Home**: Status strip on Home.
-- **Message menu on long-press**: Hold a message: Copy, Share, Reply.
 - **Notifications like a Mac**: macOS cards top right; iOS banners.
 - **Now playing**: Playing app's icon: bars; tap pauses.
 - **One-tap Snooze · bottom of Ready**: Snooze parks it at Ready's bottom.
