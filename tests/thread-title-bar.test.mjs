@@ -34,7 +34,7 @@ const isWorkingSrc = line(read('web/core/chats-setup.js'), '  const WORKING_ST =
 // One header, as the thread paint draws it, for the box row `raw`: the real normalizer, the real isWorking
 // (threadState's working), the real status marks (chats-status.js attOf / stiKind) and the real chanNeeds.
 function header(raw, { isNew = false, NV = null, privTag = '' } = {}) {
-  const ctx = vm.createContext({ document: { documentElement: { dataset: { tweaks: 'wizard/image-zoom' } } } });
+  const ctx = vm.createContext({ document: { documentElement: { dataset: { tweaks: 'wizard/update-bug-reports' } } } });
   ctx.window = ctx; ctx.globalThis = ctx;
   vm.runInContext(read('web/core/chats-threadacts.js') + '\n' + read('web/core/chats-status.js'), ctx);
   vm.runInContext(`${isWorkingSrc}\nthis.isWorking = isWorking;`, ctx);
@@ -111,7 +111,7 @@ test('no switch: gone from the catalog (tests/tweak-packages clears a saved choi
 
 test('the header wears the title bar look for everyone', () => {
   const sheet = read('web/core/chats.css') + '\n' + read('web/core/chats-title-bar.css');
-  const d = createDocument(); d.documentElement.setAttribute('data-tweaks', 'wizard/image-zoom');
+  const d = createDocument(); d.documentElement.setAttribute('data-tweaks', 'wizard/update-bug-reports');
   d.body.innerHTML = '<div class="ch-thread"><div class="ch-head"><button class="ch-back" data-chback></button><div class="ti"><button type="button" class="ti-b" data-chrename><b>T</b></button><span class="ch-head-mk ch-post-st needs"><i class="ch-chan-dot"></i>Needs you</span></div><span class="ch-hacts"><button class="ch-hact" data-chact="done"></button></span></div></div>';
   const head = cascade(d.querySelector('.ch-head'), sheet), back = cascade(d.querySelector('.ch-back'), sheet), hact = cascade(d.querySelector('.ch-hact'), sheet), mk = cascade(d.querySelector('.ch-head-mk'), sheet);
   assert.equal(head['min-height']?.value, '56px'); assert.equal(head['border-bottom']?.value, '0');
@@ -123,7 +123,7 @@ test('the header wears the title bar look for everyone', () => {
 // owner-correction: humanitylabs-org/wizard-ux#2441 · 2026-12-04 · "Can we right-align Needs you?"
 test('the mark sits at the right end of the title area, next to the header buttons, for any title', () => {
   const sheet = read('web/core/chats.css') + '\n' + read('web/core/chats-title-bar.css');
-  const d = createDocument(); d.documentElement.setAttribute('data-tweaks', 'wizard/image-zoom');
+  const d = createDocument(); d.documentElement.setAttribute('data-tweaks', 'wizard/update-bug-reports');
   d.body.innerHTML = '<div class="ch-thread"><div class="ch-head"><button class="ch-back" data-chback></button><div class="ti"><button type="button" class="ti-b" data-chrename><b>T</b></button><span class="ch-head-mk ch-post-st needs"><i class="ch-chan-dot"></i>Needs you</span></div><span class="ch-hacts"><button class="ch-hact" data-chact="done"></button></span></div></div>';
   const mk = cascade(d.querySelector('.ch-head-mk'), sheet), ti = cascade(d.querySelector('.ti'), sheet), tb = cascade(d.querySelector('.ti-b'), sheet);
   assert.equal(ti.flex?.value, '1 1 auto', 'the title area fills the header up to the buttons');

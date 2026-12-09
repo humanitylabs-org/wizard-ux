@@ -19,7 +19,7 @@ Back: `WizEscapeBack`,`WosBack`; `WizChatsHost.registerBack`/back.push share rec
 | App identity/root | `WizardAppIdentity` (`web/core/app-identity.js`), loaded by SDK |
 | Composer input | `WizardApp.composer.bind`; `WizComposerInput.appendText` (`web/core/composer-input.js`) |
 | File chip before send | `WizardApp.attachChip.node` (Chats' tray, `core/attach-chip.js`) |
-| Photo/video viewer | `WizardApp.media.view(items, i)`=`WosChat.viewer` (zoom); Mac: `.wz-clear-chrome` |
+| Photo/video viewer | `WizardApp.media.view(items, i)`=`WosChat.viewer` (zoom, on); Mac: `.wz-clear-chrome` |
 | Same-app companion | `WizardApp.shell.openCompanion`→`WizCompanionPane` (`web/core/companion-pane.js`); [API](shared-app-services-host.md) |
 | Back in app; leave on dismiss | `WizardApp.back.register/push`, `nav.back/onHome`; `WizOpenApp(id,path)` checks repair URL+origin |
 | Skin/tokens/mode | `WizardApp.theme.get/onChange`, `--wz-*` (`--wz-owner-message`); popup `--wz-panel`; fresh `view.onRefresh` |
