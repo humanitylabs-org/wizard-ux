@@ -102,7 +102,7 @@
   try { if (window.top !== window) return; } catch (_) { return; }
   const VERSION = 1, TYPE = 'wizard:boundary', ASK_MS = 1200, SANDBOX = 'allow-scripts allow-forms allow-downloads';
   const sessions = new Map(), pending = new Map(), fieldListeners = new Set(), inputListeners = new Set(), orbListeners = new Set();
-  const resetListeners = new Set(), SERVED = ['badge.set', 'titlebar.set', 'tabs.set', 'chat.actions', 'share.text', 'share.file', 'share.wizard', 'voice.transcribe', 'update.hold', 'update.release',
+  const resetListeners = new Set(), SERVED = ['badge.set', 'titlebar.set', 'tabs.set', 'chat.actions', 'share.text', 'share.file', 'share.wizard', 'voice.transcribe', 'lookup.explain', 'update.hold', 'update.release',
     'share.receive', 'share.targets', 'share.pending', 'share.ack', 'audio.duck', 'vault.has', 'vault.seal', 'vault.open', 'vault.forget',
     'identity.info', 'identity.sign', 'identity.nip44_encrypt', 'identity.nip44_decrypt',
     'capture.sync', 'capture.prepare', 'capture.release', 'capture.start', 'capture.call', 'capture.settle', 'capture.pending', 'capture.ack', 'capture.confirm',
@@ -156,8 +156,9 @@
     if (typeof v === 'boolean') return v;
     if (typeof v === 'string') return v.length <= 32 ? v : null;
     if (v && typeof v === 'object') {
-      if (v.unavailable === true) return { unavailable: true };
-      if (typeof v.text === 'string' && v.text.length <= 200000) return { text: v.text };
+      // A plain reason (Look up: what is missing) and the model that answered may come along, as short strings only.
+      if (v.unavailable === true) return typeof v.reason === 'string' ? { unavailable: true, reason: v.reason.slice(0, 240) } : { unavailable: true };
+      if (typeof v.text === 'string' && v.text.length <= 200000) return typeof v.model === 'string' && v.model.length <= 100 ? { text: v.text, model: v.model } : { text: v.text };
       // The fingerprint vault: the app's own secret (open), or whether one is saved (has, seal, forget).
       if (typeof v.secret === 'string' && v.secret.length <= 4096) return { secret: v.secret };
       if (typeof v.saved === 'boolean') return typeof v.available === 'boolean' ? { available: v.available, saved: v.saved } : { saved: v.saved };
