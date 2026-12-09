@@ -2548,53 +2548,14 @@ test('round 20 item 9 / round 22 (Activity since issue 1258): Ready is one list 
   assert.equal(w.q('[data-aad-group]'), null, 'no By status choice in Settings');
 });
 
-test('notification stack (Miguel, 4 Nov 2026): one stable newest-first list, the open one expanded in place with its own buttons', async () => {
-  const c = withParts(read('web/core/chats.js')), esc = v => String(v ?? '').replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
-  const items = [{ id: 'n1', title: 'Old', at: 1 }, { id: 'n2', title: 'Middle', at: 2 }, { id: 'n3', title: 'New', at: 3 }];
-  const scope = (extra = {}) => ({ esc, clip: (t, n) => String(t).slice(0, n), noteAt: i => i.at * 1000, noteSrcName: () => 'Money', ago: () => '1m', noteTitle: i => i.title, notePlain: String,
-    ACT: { done: { icon: '', label: 'Archive' } }, noteRouteQuiet: () => '<div class="route"></div>', noteQuiet: () => true, ...extra });
-  const stack = runRecording(`${block(c, '  function noteStackHtml(NV, body, acts) {')}\nthis.html = noteStackHtml;`, scope({ noteSiblings: cur => items.filter(i => i.id !== cur.id) })).html;
-  const drawn = open => { const d = createDocument(); d.body.innerHTML = stack({ id: open.id, item: open }, '<div class="bub">words</div>', '<div class="ch-tacts"><button data-chact="done">Archive</button></div>'); return d; };
-  for (const open of items) {
-    const d = drawn(open);
-    assert.deepEqual(d.querySelectorAll('.ch-nstack b').map(b => b.textContent), ['New', 'Middle', 'Old'], `open ${open.title}: the same newest-first list (clicking through never reshuffles)`);
-    const cur = d.querySelector('.msg.ch-notif.is-quiet.is-open');
-    assert.equal(cur.getAttribute('aria-current'), 'true', 'the open one is marked'); assert.equal(cur.querySelector('.ch-ncard-h b').textContent, open.title);
-    assert.ok(cur.querySelector('.bub') && cur.querySelector('[data-chact="done"]'), 'expanded in place with its own buttons');
-    assert.equal(d.querySelectorAll('button.ch-ncard').length, 2, 'the rest are one-line cards that open in place');
-  }
-  // the quiet thread has no second More-from list
-  const more = runRecording(`${block(c, '  function noteMoreHtml(NV) {')}\nthis.html = noteMoreHtml;`, scope({ noteSiblings: () => items.slice(1) })).html;
-  assert.equal(more({ id: 'n1', item: items[0] }), '', 'no second More-from list');
-  // Archive / Snooze in a stack stays and opens the next one (the older neighbour, else the newer)
-  const act = (openId, a) => {
-    const n = { id: openId, item: items.find(i => i.id === openId), acts: ['resolve', 'snooze', 'done'] };
-    const ctx = runRecording(`${block(c, '  function notifAct(wid, a) {')}\nthis.act = notifAct;`, scope({ W: { w1: { id: 'w1' } }, owner: x => x, notifOf: () => n, vib() {}, PHONE: () => false, keepThreadOpen: () => false,
-      noteSiblings: cur => items.filter(i => i.id !== cur.id), KIT: { drafts: { get: () => ({ text: '' }), clear() {}, setReply() {} } }, ch: () => ({}), CH: {}, renderChats() {}, H: {}, toast() {}, chatsBack() {},
-      window: { WosSkinHost: { inboxAct: (x, id) => ctx.calls.push(['inboxAct', x, id]) } } }));
-    assert.equal(ctx.act('w1', a), true);
-    return ctx.calls.filter(x => x[0] === 'inboxAct').map(x => x.slice(1).join(' '));
-  };
-  assert.deepEqual(act('n2', 'done'), ['done n2', 'open n1'], 'Archive on the middle one opens the older neighbour');
-  assert.deepEqual(act('n1', 'snooze'), ['snooze n1', 'open n2'], 'the oldest: the newer one');
-  // Snooze / Archive on the far side of the open card's buttons, wrapping together
-  for (const [f, attrs] of [['desktop.css', 'data-shell="desktop" data-layout="ai-apps"'], ['layout.css', 'data-shell="phone" data-layout="ai-apps"']]) {
-    const d = createDocument(); for (const [k, v] of attrs.split(' ').map(x => x.split('='))) d.documentElement.setAttribute(k, v.replace(/"/g, ''));
-    const tacts = runRecording(`${block(c, '  function noteTactsHtml(NV, quiet, part) {')}\nthis.html = noteTactsHtml;`, scope({ noteQuietBtn: (NV, a) => ({ label: a, icon: '', hint: a }), noteActBtn: (NV, a) => ({ label: a, icon: '', hint: a }) })).html;
-    d.body.innerHTML = `<div class="ch-thread ch-notif-thread">${tacts({ acts: ['app', 'resolve', 'snooze', 'done'] }, true)}</div>`;
-    assert.deepEqual(d.querySelector('.ch-tacts').children.map(n => n.dataset.chact || n.className), ['app', 'resolve', 'ch-tacts-gap', 'snooze', 'done'], 'one spacer before Snooze / Archive');
-    const gap = cascade(d.querySelector('.ch-tacts-gap'), read('web/layouts/ai-apps/' + f));
-    assert.deepEqual([gap.flex?.value, gap.height?.value], ['1 0 0', '0'], f + ': the spacer pushes them to the far side');
-  }
-  // no automatic next Ready navigation on the desktop: Archive in the open chat keeps it (tests/ai-apps-view.test.mjs
-  // 'desktop open chat stays on the same thread through Ready → Working → Ready and Archive' runs the view)
-});
+test('notification stack is now the alert-cards deck (wizard-ux issue 2214, on for everyone): see tests/alert-cards.test.mjs for the stable newest-first order, the open card expanded in place with its own buttons, and the far-side Later/Done spacing', () => {});
 
 test('round 20 items 7 + 8: a quiet notification thread (source in the header, a thin amber edge, one muted routing line with a menu, Resolve); the open item\'s keys', async () => {
   const c = withParts(read('web/core/chats.js')), esc = v => String(v ?? '').replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
-  // off unless a view asks (--wos-note-quiet: on in the view's css)
+  // always quiet now that alert cards are on for everyone (wizard-ux issue 2214); the AI apps view's own
+  // `--wos-note-quiet: on` css var predates this and is harmless but moot.
   const quiet = v => runRecording(`${between(c, '  const noteQuiet = ', '\n')}\nthis.q = noteQuiet();`, { getComputedStyle: () => ({ getPropertyValue: () => v }), document: { documentElement: {} } }).q;
-  assert.equal(quiet(' on'), true); assert.equal(quiet(''), false, 'off unless a view asks');
+  assert.equal(quiet(' on'), true); assert.equal(quiet(''), true, 'always on');
   for (const [f, shell] of [['desktop.css', 'desktop'], ['layout.css', 'phone']]) {
     const d = createDocument(), css = read('web/layouts/ai-apps/' + f);
     d.documentElement.setAttribute('data-shell', shell); d.documentElement.setAttribute('data-layout', 'ai-apps');
@@ -2620,7 +2581,7 @@ test('round 20 items 7 + 8: a quiet notification thread (source in the header, a
   const btn = runRecording(`${block(c, '  function noteQuietBtn(NV, a) {')}\nthis.b = noteQuietBtn;`, { window: { WizConfig: { agent: () => 'Oscar' } }, noteActBtn: () => ({ label: 'Snooze' }), NOTE_ASK: '', NOTE_OPEN: '' }).b;
   assert.equal(btn({ item: { appName: 'Money' } }, 'resolve').label, 'Have Oscar handle it', 'the ask names the agent (was the unclear "Resolve")');
   assert.equal(btn({ item: { appName: 'Money' } }, 'app').label, 'Open Money', 'Open names the app');
-  assert.equal(btn({ item: {} }, 'snooze').label, 'Snooze');
+  assert.equal(btn({ item: {} }, 'snooze').label, 'Later', 'alert cards relabel Snooze as Later (wizard-ux issue 2214, on for everyone)');
   // the open item's keys on the desktop: ⌥B where these go, ⌥E / ⌥Z / ⌥X its own buttons
   const p = await panelDesk({ before: d => { d.w.q('#stage .ch-thread').className = 'ch-thread ch-notif-thread'; } }), { w, keys } = p, pressed = [];
   const head = node('div', 'ch-head'), ti = node('div', 'ti', head); node('b', '', ti).textContent = 'Card payment due'; p.thread.insertBefore(head, p.msgs);

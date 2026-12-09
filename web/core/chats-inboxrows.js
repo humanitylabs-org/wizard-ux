@@ -527,11 +527,11 @@ window.WizCore.chatsParts.inboxrows = function ({ actMark, actNeeds, actUnread, 
   const ibNoteTitle = it => notePlain(it.title) || notePlain(String(it.message || '').split('\n').find(l => notePlain(l))) || 'Notification';
   function ibNoteRow(it) {
     const later = !!it.read, n = it.group ? it.items.length : 0, from = noteSrcName(it);
-    // Alerts as equal cards (wizard-ux issue 2214, switch wizard/alert-cards): a group reads "5 alerts from Oscar".
+    // Alerts as equal cards (wizard-ux issue 2214): a group reads "5 alerts from Oscar".
     // It looks like every other row and says each thing once (issue 2221): the title holds the count and the source,
     // so no count badge and no source name before the line; the line is the newest title (bell first), then, for 3+
     // alerts, the other titles as small chips on that same line (each once, ×N; never the newest one again).
-    const pile = n > 0 && !!globalThis.WizCore?.alertCards?.on?.();
+    const pile = n > 0;
     const title = pile ? `${n} alerts from ${from}` : n ? it.items.slice(0, 4).map(ibNoteTitle).join(' · ') : ibNoteTitle(it);
     const line = pile ? ibNoteTitle(it) : (it.source === 'cron' && !n ? 'Scheduled job · ' : '') + clip(notePlain(it.message), ibCard ? 280 : 160);
     const chips = pile && n > 2 ? (globalThis.WizCore.alertCards.chips?.(it.items.slice(1).map(ibNoteTitle)) || []).filter(c => c.t !== line).slice(0, 3) : [];

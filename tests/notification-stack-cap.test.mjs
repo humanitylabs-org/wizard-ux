@@ -18,7 +18,7 @@ const env = (all, cur, quiet) => ({ esc, clip: (t, n) => String(t).slice(0, n), 
   ACT: { done: { icon: '', label: 'Archive' } }, noteRouteQuiet: () => '', noteQuiet: () => quiet });
 const stack = (n, open = 0) => {
   const all = items(n), cur = all[open];
-  const html = runRecording(`${block(js, '  function noteStackHtml(NV, body, acts) {')}\nthis.html = noteStackHtml;`, env(all, cur, true))
+  const html = runRecording(`${block(js, '  function noteDeck(cur) {')}\n${block(js, '  function noteCardsHtml(NV, body, acts) {')}\n${block(js, '  function noteStackHtml(NV, body, acts) {')}\nthis.html = noteStackHtml;`, { ...env(all, cur, true), window: { WizConfig: { agent: () => 'Wingman' } } })
     .html({ id: cur.id, item: cur }, '<div class="bub">' + cur.message + '</div>', '');
   const doc = createDocument(); doc.body.innerHTML = html; return doc;
 };
@@ -27,27 +27,27 @@ const more = (n, open = 0) => {
   const html = runRecording(`${block(js, '  function noteMoreHtml(NV) {')}\nthis.html = noteMoreHtml;`, env(all, cur, false)).html({ id: cur.id, item: cur });
   const doc = createDocument(); doc.body.innerHTML = html; return doc;
 };
-const notes = doc => [...doc.querySelectorAll('.ch-notif-more-x')].map(p => p.textContent);
+const notes = doc => [...doc.querySelectorAll('.ch-acards-x, .ch-notif-more-x')].map(p => p.textContent);
 
-test('issue 2059: the quiet stack lists all 20 waiting items from one source, newest first, with no "older" line', () => {
+test('issue 2059: the deck lists all 20 waiting items from one source, newest first, with no "older" line', () => {
   const doc = stack(20);
-  const cards = [...doc.querySelectorAll('.ch-ncard, .ch-notif.is-open')];
+  const cards = [...doc.querySelectorAll('.ch-acard')];
   assert.equal(cards.length, 20, 'every one of the 20 shows');
-  assert.equal(doc.querySelector('.ch-notif.is-open .ch-ncard-h b')?.textContent, 'Wingman feedback 0', 'the newest is open, on top');
+  assert.equal(doc.querySelector('.ch-acard.is-open .ch-acard-h b')?.textContent, 'Wingman feedback 0', 'the newest is open, on top');
   assert.equal(cards.at(-1).querySelector('b')?.textContent, 'Wingman feedback 19', 'the oldest is last');
   assert.deepEqual(notes(doc), [], 'no "and N older" and no "newer above"');
-  assert.equal(doc.querySelector('[data-chnotif-doneall] span')?.textContent, 'Archive all 20');
+  assert.equal(doc.querySelector('[data-chnotif-doneall] span')?.textContent, 'Done with all');
 });
 
 test('issue 2059: opening one further down still shows all 20, in the same order', () => {
   const doc = stack(20, 12);
-  assert.equal(doc.querySelectorAll('.ch-ncard, .ch-notif.is-open').length, 20);
+  assert.equal(doc.querySelectorAll('.ch-acard').length, 20);
   assert.deepEqual(notes(doc), []);
 });
 
-test('issue 2059: the quiet stack caps at 50, then says how many older ones wait', () => {
+test('issue 2059: the deck caps at 50, then says how many older ones wait', () => {
   const doc = stack(60);
-  assert.equal(doc.querySelectorAll('.ch-ncard, .ch-notif.is-open').length, 50, '50 cards');
+  assert.equal(doc.querySelectorAll('.ch-acard').length, 50, '50 cards');
   assert.deepEqual(notes(doc), ['and 10 older · they move up as you finish these']);
 });
 

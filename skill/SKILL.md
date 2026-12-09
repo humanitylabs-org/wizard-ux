@@ -176,7 +176,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 
 - **AI and Humans bar**: Phone: no titles.
 - **AI Chats**: A one-row Chats header.
-- **Alerts as equal cards**: One at a time; Done opens the next.
 - **App cards and widgets on Home**: Pin app cards or widgets to Home.
 - **App chats: own quick actions**: Each app's own actions in its new chats.
 - **App Store button in the Apps menu**: All apps + App Store row.
@@ -235,6 +234,7 @@ Switches that are ordinary settings or views, not tester switches:
 - **Open the holding app**: Update banner opens it. Where: Settings › Try new features › Open the holding app.
 
 No longer switches (owners and old chats may still name them):
+- **Alerts as equal cards**: on for all.
 - **Subject avatars in Chats**: on for all.
 - **No agent name, one agent**: on for all.
 - **Reply buttons under a folded reply**: on for all.

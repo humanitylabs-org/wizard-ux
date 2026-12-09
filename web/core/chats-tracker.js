@@ -112,11 +112,11 @@ window.WizCore.chatsParts.tracker = function ({ agentName, agentRec, AGS, byStat
   const regenOn = () => { try { return getComputedStyle(document.documentElement).getPropertyValue('--wos-reply-regenerate').trim() === 'on'; } catch (_) { return false; } };
   // Reply summary (off by default): a skin, tweak or My skin that sets `--wos-reply-summary: on` gets every long reply
   // led by its own plain-words ask (the agent's status line) with the full text folded under Details.
-  // Quiet notification threads (off by default; the AI apps view asks with `--wos-note-quiet: on`): the source's icon,
-  // name and time in the header, the note as the agent's first message, a muted 'From X · shows in Chats ▾' line with
-  // the routing choices in a small menu (instead of the segmented control), 'Resolve' in place of 'Resolve this'.
-  // Alerts as equal cards (wizard-ux issue 2214, switch wizard/alert-cards) asks for it too, in every view.
-  const noteQuiet = () => { try { return !!globalThis.WizCore?.alertCards?.on?.() || getComputedStyle(document.documentElement).getPropertyValue('--wos-note-quiet').trim() === 'on'; } catch (_) { return false; } };
+  // Quiet notification threads (on for everyone since alert cards shipped as the only alert view, wizard-ux issue
+  // 2214): the source's icon, name and time in the header, the note as the agent's first message, a muted 'From X ·
+  // shows in Chats ▾' line with the routing choices in a small menu (instead of the segmented control), 'Resolve' in
+  // place of 'Resolve this'. The AI apps view's own `--wos-note-quiet: on` css var predates this and is now moot.
+  const noteQuiet = () => true;
   // One reply card (wizard-ux issue 2064, switch wizard/reply-card, off): the summary, its Needs you state, one Mark done
   // and Show more / Show less in one card at the top of the reply (chats-attach.js turnHtml). The card is the summary, so
   // with it on a long reply gets one even without Short answer first.

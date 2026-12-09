@@ -18,14 +18,14 @@ test('alert thread surfaces are drawn by chats.js', () => {
   // Original alert and Alerts now: opened-alert-original-details.test.mjs and agent-inbox-alert-feedback.test.mjs
   const esc = v => String(v ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const cur = { id: 'n1', title: 'Backup failed', message: 'Disk full', at: 2 }, other = { id: 'n2', title: 'Backup slow', message: 'It took long', at: 1 };
-  const stack = runRecording(`${block(js, '  function noteStackHtml(NV, body, acts) {')}\nthis.html = noteStackHtml;`,
+  const stack = runRecording(`${block(js, '  function noteDeck(cur) {')}\n${block(js, '  function noteCardsHtml(NV, body, acts) {')}\n${block(js, '  function noteStackHtml(NV, body, acts) {')}\nthis.html = noteStackHtml;`,
     { esc, clip: (t, n) => String(t).slice(0, n), noteSiblings: () => [other], noteAt: i => i.at * 1000, noteSrcName: () => 'Backup', ago: () => '1m', noteTitle: i => i.title, notePlain: String,
-      ACT: { done: { icon: '', label: 'Done' } }, noteRouteQuiet: () => '' }).html({ id: 'n1', item: cur }, '<div class="bub">Disk full</div>', '');
+      ACT: { done: { icon: '', label: 'Done' } }, noteRouteQuiet: () => '', window: { WizConfig: { agent: () => 'Backup' } } }).html({ id: 'n1', item: cur }, '<div class="bub">Disk full</div>', '');
   const sweep = runRecording(`${block(js, '  function sweepItemHtml(cardId, s, i) {')}\nthis.html = sweepItemHtml;`,
     { esc, sweepThread: (i, inner) => inner, sweepLabel: String, inboxListed: () => true, alertFbHtml: () => '' })
     .html('card1', { busy: {}, later: new Set(), all: false }, { id: 'i1', title: 'Renew passport', ask: 'Book the appointment?', recommendation: 'Yes, this week', options: ['yes'], agent: 'box', seen: 1 });
   const doc = createDocument(); doc.body.innerHTML = `<div class="ch-msgs">${stack}</div><section class="appr ch-sweep"><ul class="ch-sw-l">${sweep}</ul></section>`;
-  assert.equal(doc.querySelector('.msg.ch-notif.is-open .ch-ncard-h b')?.textContent, 'Backup failed', 'the open card\'s title');
+  assert.equal(doc.querySelector('.ch-acard.is-open .ch-ncard-h b')?.textContent, 'Backup failed', 'the open card\'s title');
   assert.equal(doc.querySelector('.ch-sweep .ch-sw-t b')?.textContent, 'Renew passport');
   assert.equal(doc.querySelector('.ch-sweep .ch-sw-ask')?.textContent, 'Book the appointment?');
   assert.equal(doc.querySelector('.ch-sweep .ch-sw-rec')?.textContent, 'Recommendation: Yes, this week');

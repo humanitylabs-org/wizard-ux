@@ -166,9 +166,9 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
     const noteBox = NV && el.dataset.notificationId === NV.id ? el.querySelector('.ch-msgs') : null;
     const notificationScroll = noteBox ? scrollBox(noteBox).scrollTop : 0;
     const NQ = !!NV && noteQuiet();
-    // Alerts as equal cards (wizard-ux issue 2214, switch wizard/alert-cards): the header names the deck ("5 alerts from
+    // Alerts as equal cards (wizard-ux issue 2214): the header names the deck ("5 alerts from
     // Oscar" / "Newest first · tap one to read it", or "Mail" / "1 alert · 3h ago"); the composer is about the open card.
-    const AC = NQ && !!globalThis.WizCore?.alertCards?.on?.() && typeof noteCardsHead === 'function' ? noteCardsHead(NV) : null;
+    const AC = NQ && typeof noteCardsHead === 'function' ? noteCardsHead(NV) : null;
     // A picture line (`MEDIA:/abs/path.png`) in the body shows as the picture itself (wizard-ux issue 2492, chat-kit noteMedia).
     const noteMd = t => KIT.noteMedia ? KIT.noteMedia.md(t) : md(t), noteText = t => KIT.noteMedia ? KIT.noteMedia.text(t) : esc(t);
     if (NV) msgs = `<div class="msg a ch-notif" data-morph-key="notif:${esc(NV.id)}"><div class="bub">${noteMd(NV.item?.message ?? NV.reply.message)}</div>${NV.item?.details && NV.item.details !== NV.item.message ? `<section class="ch-notif-details" aria-label="Original alert"><h2>Original alert</h2><div class="ch-notif-original">${noteText(NV.item.details)}</div></section>` : ''}<div class="mmeta">${NV.item?.time ? timeTag(NV.item.time * 1000) : ''}<span class="ch-notif-src">${NV.item?.source === 'cron' ? 'Scheduled job' : NV.item?.app ? esc(NV.item.appName || NV.item.app) : 'Notification'}</span></div></div>`;

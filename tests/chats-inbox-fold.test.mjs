@@ -47,9 +47,9 @@ test('a folded row: app mark, app name label, count, newest first; a single row 
   const html = noteRow(g);
   assert.match(html, /data-chnotif="m2"/);
   assert.match(html, /data-chnotif-group="money"/);
-  assert.match(html, /<span class="ch-chan-line ch-al-from"><span class="ch-al-mk"[^>]*><svg[^]*?<\/svg><\/span>Money<\/span>/, 'the source on the line a thread names its channel on, after the bell (issue 1941)');
-  assert.match(html, /<span class="ch-al-n">2<\/span>/);
-  assert.match(html, /<b>Tm2 · Tm1<\/b>/);
+  assert.match(html, /<b>2 alerts from Money<\/b>/, 'the title holds the count and the source (issue 2214/2221)');
+  assert.doesNotMatch(html, /ch-al-n/, 'no separate count badge once the title carries it');
+  assert.match(html, /<span class="ch-chan-line ch-al-from"><span class="ch-al-mk"[^>]*><svg[^]*?<\/svg><\/span>Tm2<\/span>/, 'the newest title on the line a thread names its channel on, after the bell (issue 2214)');
   assert.match(html, /aria-label="Alert from Money: 2 waiting · newest Tm2"/);
   const one = noteRow(it('x1', 'messenger', 40));
   assert.match(one, /<b>Tx1<\/b><time>/);
@@ -74,8 +74,8 @@ test('the open item lists the rest from its app (Done all clears them together)'
   assert.equal(painted(NV), '<note/>' + more, 'rendered under the open notification');
   assert.equal(painted(null), '<note/>', 'no open notification: no list');
   const marked = [], toasts = [];
-  const doneAll = runRecording(`${block(drafts, '  async function notifDoneAll(wid, nid) {')}\nthis.doneAll = notifDoneAll;`, {
-    W: { w: { id: 'w' } }, owner: id => id, notifOf: () => NV, noteSiblings, vib() {}, PHONE: () => false, CH: {}, H: {}, ch: () => ({}),
+  const doneAll = runRecording(`${block(drafts, '  function noteDeck(cur) {')}\n${block(drafts, '  async function notifDoneAll(wid, nid) {')}\nthis.doneAll = notifDoneAll;`, {
+    W: { w: { id: 'w' } }, owner: id => id, notifOf: () => NV, noteSiblings, noteAt: x => (Number(x.time) || 0) * 1000, vib() {}, PHONE: () => false, CH: {}, H: {}, ch: () => ({}),
     KIT: { drafts: { get: () => ({ text: '', files: [] }), clear() {}, setReply() {} } }, chatsBack() {}, renderChats() {},
     window: { WosBell: { mark: async (ids, how) => { marked.push([[...ids], { ...how }]); return true; } } }, toast: (...a) => toasts.push(a[1]) }).doneAll;
   assert.equal(await doneAll('w', 'm2'), true);

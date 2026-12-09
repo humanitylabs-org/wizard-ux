@@ -68,8 +68,8 @@ window.WizCore.chatsParts.notes = function ({ ago, clip, esc, LIVE, stiKind, wit
   }
   function noteRow(it) {
     const later = !!it.read, from = noteSrcName(it), n = it.group ? it.items.length : 0;
-    // Alerts as equal cards (wizard-ux issue 2214, switch wizard/alert-cards): a group is "5 alerts from Oscar", newest title as its line.
-    const pile = n > 0 && !!globalThis.WizCore?.alertCards?.on?.();
+    // Alerts as equal cards (wizard-ux issue 2214): a group is "5 alerts from Oscar", newest title as its line.
+    const pile = n > 0;
     const title = pile ? `${n} alerts from ${from}` : n ? it.items.slice(0, 4).map(noteTitle).join(' · ') : noteTitle(it);
     const pv = pile ? noteTitle(it) : (it.source === 'cron' && !n ? 'Scheduled job · ' : '') + clip(notePlain(it.message), 160);
     // Each thing once (issue 2221): no count badge, no source before the line, chips only for 3+ and never the line.

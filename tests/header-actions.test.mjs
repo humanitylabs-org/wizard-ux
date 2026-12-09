@@ -62,7 +62,7 @@ test('switch off: today\'s row under the reply, nothing in the header', () => {
   assert.deepEqual([...thread(false, ['snooze', 'done']).tacts.matchAll(/data-ch(markdone|act="(\w+)")/g)].map(m => m[2] || m[1]), ['snooze', 'done']);
 });
 
-test('an alert opened as a chat: Snooze / Archive in the header, its doing buttons stay under it', () => {
+test('an alert opened as a chat: no header buttons, ever; header-actions never moves alert buttons (wizard-ux issue 2214, alert cards on for everyone)', () => {
   const drafts = read('web/core/chats-drafts.js');
   const fn = on => {
     const ctx = core(on);
@@ -71,14 +71,13 @@ test('an alert opened as a chat: Snooze / Archive in the header, its doing butto
     return ctx.fn;
   };
   const NV = { acts: ['app', 'resolve', 'snooze', 'done'] };
-  const on = fn(true), off = fn(false);
-  assert.deepEqual([...on(NV, false, 'head').matchAll(/data-chact="(\w+)"/g)].map(m => m[1]), ['snooze', 'done']);
-  assert.deepEqual([...on(NV, true, 'row').matchAll(/data-chact="(\w+)"/g)].map(m => m[1]), ['app', 'resolve']);
-  assert.doesNotMatch(on(NV, true, 'row'), /ch-tacts-gap/, 'no spacer left for the buttons that moved');
-  assert.equal(on({ acts: ['restore'] }, false, 'row'), '', 'nothing left: no row');
-  assert.equal(off(NV, false, 'head'), '');
-  assert.equal(off(NV, true, 'row'), off(NV, true), 'switch off: the row as before');
-  assert.deepEqual([...off(NV, true, 'row').matchAll(/data-chact="(\w+)"/g)].map(m => m[1]), ['app', 'resolve', 'snooze', 'done']);
+  for (const on of [true, false]) {
+    const f = fn(on);
+    assert.equal(f(NV, true, 'head'), '', `no alert buttons in the header (header-actions ${on ? 'on' : 'off'})`);
+    assert.deepEqual([...f(NV, true, 'row').matchAll(/data-chact="(\w+)"/g)].map(m => m[1]), ['resolve', 'app', 'snooze', 'done'], 'every button is in the card, two rows');
+    assert.doesNotMatch(f(NV, true, 'row'), /ch-tacts-gap/, 'cards use two rows, not a spacer');
+    assert.doesNotMatch(f({ acts: [] }, true, 'row'), /data-chact/, 'nothing to show: no buttons');
+  }
 });
 
 test('the switch: a listed, linked tweak; list rows lose only their Archive icon while it is on', () => {
