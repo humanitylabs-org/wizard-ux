@@ -204,7 +204,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Links wait for a tap**: Desktop: links wait on a card.
 - **Machines on Home**: Status strip on Home.
 - **Message menu on long-press**: Hold a message: Copy, Share, Reply.
-- **Messenger on every new Wizard**: New Wizards get Messenger.
 - **Notifications like a Mac**: macOS cards top right; iOS banners.
 - **Now playing**: Playing app's icon: bars; tap pauses.
 - **One app frame**: Every app's header.

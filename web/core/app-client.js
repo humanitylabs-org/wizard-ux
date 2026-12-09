@@ -1962,6 +1962,9 @@
       },
     }) }),
     voice: Object.freeze({ commands, stripAddress: text => service ? service.voice.stripAddress(text) : String(text || ''), transcribe: (file, opts = {}) => service?.voice ? service.voice.transcribe(file, opts) : transportReady ? request('voice.transcribe', { file, language: opts.language }, 180000) : Promise.resolve({ unavailable: true }) }),
+    /* The system AI Look up (wizard-agent-service issue 885): explain({text, before, after}) → {text, model} or
+     * {unavailable:true, reason}. The fast model of the owner's own subscription answers; only these strings cross. */
+    lookup: Object.freeze({ explain: (q = {}) => { const args = { text: q.text, before: q.before, after: q.after }; return service?.lookup ? service.lookup.explain(args) : transportReady ? request('lookup.explain', args, 60000) : Promise.resolve({ unavailable: true, reason: 'Look up works when this app is open inside Wizard.' }); } }),
     share: Object.freeze({ get wizard() { return service?.share?.wizard ? data => service.share.wizard(data) : transportReady ? data => request('share.wizard', data, 600000) : undefined; }, text: data => service ? service.share.text(data) : transportReady ? sharedResult(request('share.text', data)) : fallbackText(data), file: (file, opts) => service ? service.share.file(file, opts) : transportReady ? sharedResult(request('share.file', { file, options: opts })) : fallbackFile(file, opts),
       receive: receiveShares, targets: shareTargets, check: () => pullShares() }),
     titlebar: Object.freeze({ set: (tools, onTool) => { toolHandler = typeof onTool === 'function' ? onTool : null; return service ? Promise.resolve(service.titlebar.set(tools)) : transportReady ? request('titlebar.set', { tools }).then(v => v === true, () => false) : Promise.resolve(false); },
