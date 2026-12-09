@@ -43,6 +43,7 @@ const PATHS = [
 ];
 const report = { expect: BROKEN ? 'broken' : 'fixed', cases: [] };
 
+// owner-correction: humanitylabs-org/wizard-ux#2657 · 2026-12-09 · "What is with this giant hideous floating orb in the center of desktop?"
 (async () => {
   const browser = await chromium.launch();
   const fails = [];
