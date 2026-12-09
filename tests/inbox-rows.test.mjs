@@ -169,7 +169,7 @@ test('renderer: Signal rows: round avatar, sender line with the time and dot, ti
   assert.match(by.new1, / aria-description="Reply of new1"/, 'the latest agent message is the row\'s description');
   assert.match(by.y1, / aria-description="A or B\?"/, 'needs you: the ask');
   assert.match(by.y1, /ch-chan-dot"/, 'needs you: amber');
-  assert.match(by.read1, /ch-ib-av ch-ib-ag[^>]*><span class="ag-sig">hermes/, 'no tag: the agent icon');
+  assert.match(by.read1, /ch-ib-av ch-ib-subj[^>]*data-tint="2"[^>]*><svg class="ch-ti-ic" data-icon="message-circle"/, 'no tag: its subject avatar, a chat bubble when nothing matches (issue 2078, on for everyone)');
   assert.match(by.bg9, / aria-description="Failed: Stalled: login"/);
   assert.doesNotMatch(html, /class="ch-ib-pv"|class="ch-ib-arch"/, 'no preview line, no row Archive button');
   const shared = ctx.WizCore.inboxRowsFacts(); // what the count and badges (chats-ready.js) read

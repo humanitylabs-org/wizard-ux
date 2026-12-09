@@ -1,16 +1,14 @@
 'use strict';
-// Subject avatars in Chats (wizard-ux issue 2078, switch wizard/chat-avatars, off by default): like TG style, every
+// Subject avatars in Chats (wizard-ux issue 2078, on for everyone since James's yes, 9 Dec 2026): like TG style, every
 // chat row shows a tinted disc with an emoji for its subject (heart for WHOOP, money bag for Amex, target for Sniper,
 // wizard for WizardOS, a chat bubble when nothing matches) instead of the same agent icon. Checks Chats › Inbox and
-// Sent on the phone (412 px) and the desktop AI apps sidebar, switch off and on, and flipping it live.
+// Sent on the phone (412 px) and the desktop AI apps sidebar.
 // Synthetic origin only: every owner endpoint is a fixture, nothing leaves this browser.
-// Usage: QA_PLAYWRIGHT=<module> [QA_TREE=<checkout>] [QA_SWITCH=on|off] [QA_OUT=dir] node tests/qa-chat-avatars.cjs
+// Usage: QA_PLAYWRIGHT=<module> [QA_TREE=<checkout>] [QA_OUT=dir] node tests/qa-chat-avatars.cjs
 const fs = require('node:fs'), path = require('node:path');
 const { chromium } = require(process.env.QA_PLAYWRIGHT || '../tools/qa-playwright.cjs');
 const TREE = path.resolve(process.env.QA_TREE || path.join(__dirname, '..'));
 const OUT = process.env.QA_OUT || path.join(process.env.TMPDIR || '/tmp', 'chat-avatars-2078');
-const SWITCH = (process.env.QA_SWITCH || 'on') === 'on';
-const ID = 'wizard/chat-avatars';
 const origin = 'https://chat-avatars-2078.test', prefix = '/wizard-os-home/';
 fs.mkdirSync(OUT, { recursive: true });
 const mime = f => /\.m?js$/.test(f) ? 'text/javascript' : f.endsWith('.css') ? 'text/css' : f.endsWith('.svg') ? 'image/svg+xml' : f.endsWith('.json') ? 'application/json' : f.endsWith('.png') ? 'image/png' : 'text/html';
@@ -54,14 +52,13 @@ async function open(browser, desktop) {
     if (u.pathname === '/wizard/v1/setup') return r.fulfill({ json: { first_run: false, seen: true } });
     return r.fulfill({ json: {} });
   });
-  const mix = SWITCH ? { [ID]: true } : {};
-  await ctx.addInitScript(({ desktop, mix }) => {
+  await ctx.addInitScript(({ desktop }) => {
     if (window !== top) return;
     if (sessionStorage.getItem('qaBoot')) return; sessionStorage.setItem('qaBoot', '1');
     for (const [k, v] of Object.entries({ 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.tour.done': '1', 'wos.welcome.v1': 'done', 'wos.voiceTipSeen': 'true', 'wos.skin': 'nebula', 'wos.shell': desktop ? 'desktop' : 'phone',
-      'wos.channel.v1': 'latest', 'wos.chats.topicEmoji.v1': JSON.stringify({ 'thread:qa-av-picked': '🐙' }), 'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix }) })) localStorage.setItem(k, v);
+      'wos.channel.v1': 'latest', 'wos.chats.topicEmoji.v1': JSON.stringify({ 'thread:qa-av-picked': '🐙' }) })) localStorage.setItem(k, v);
     if (desktop) localStorage.setItem('wos.desktop-view.v1', 'ai-apps');
-  }, { desktop, mix });
+  }, { desktop });
   const page = await ctx.newPage(); page.setDefaultTimeout(15000);
   page.on('pageerror', e => errors.push(e.message));
   await page.goto(origin + prefix + (desktop ? 'desktop.html' : 'index.html?phone'), { waitUntil: 'load' });
@@ -77,18 +74,14 @@ const avatars = page => page.evaluate(() => Object.fromEntries([...document.quer
   .map(n => { const b = n.closest('[data-chopen], [data-chsent]'); return [b.dataset.chopen || 'send:' + b.dataset.chsent, { subj: n.classList.contains('ch-ib-subj'), sig: !!n.querySelector('.ag-sig'), text: n.textContent.trim(), bg: getComputedStyle(n).backgroundColor, w: Math.round(n.getBoundingClientRect().width) }]; })));
 
 async function scenario(browser, desktop) {
-  const shell = desktop ? 'desktop' : 'phone', label = `${shell}/${SWITCH ? 'on' : 'off'}`;
+  const shell = desktop ? 'desktop' : 'phone', label = `${shell}`;
   const { ctx, page, errors } = await open(browser, desktop);
   try {
-    await page.screenshot({ path: path.join(OUT, `${shell}-${SWITCH ? 'on' : 'off'}-inbox.png`) });
+    await page.screenshot({ path: path.join(OUT, `${shell}-inbox.png`) });
     const av = await avatars(page);
-    if (SWITCH) {
-      for (const [id, title, emoji] of CHATS) check(av[id]?.subj && av[id].text === emoji && !av[id].sig, `${label}: "${title}" shows ${emoji} on a disc, not the agent icon`, av[id]);
-      check(new Set(CHATS.map(c => av[c[0]]?.bg)).size >= 4, `${label}: the discs are tinted in different colours`, CHATS.map(c => av[c[0]]?.bg));
-      check(CHATS.every(c => av[c[0]]?.w >= 40), `${label}: avatars keep their round 48 px size`, CHATS.map(c => av[c[0]]?.w));
-    } else {
-      check(CHATS.every(c => av[c[0]]?.sig && !av[c[0]].subj), `${label}: every row keeps the agent icon (nothing changes with the switch off)`, av);
-    }
+    for (const [id, title, emoji] of CHATS) check(av[id]?.subj && av[id].text === emoji && !av[id].sig, `${label}: "${title}" shows ${emoji} on a disc, not the agent icon`, av[id]);
+    check(new Set(CHATS.map(c => av[c[0]]?.bg)).size >= 4, `${label}: the discs are tinted in different colours`, CHATS.map(c => av[c[0]]?.bg));
+    check(CHATS.every(c => av[c[0]]?.w >= 40), `${label}: avatars keep their round 48 px size`, CHATS.map(c => av[c[0]]?.w));
     // Sent: the same row, the same avatars (desktop: the Sent tab; phone: the title's ▾ switcher, wizard-ux#1957).
     const go = async view => {
       const tab = page.locator(`[data-chtab="${view}"]`).filter({ visible: true }).first();
@@ -104,17 +97,12 @@ async function scenario(browser, desktop) {
       await page.waitForFunction(() => document.querySelector('[data-chsent] .ch-ib-av, .ch-st-row .ch-ib-av'), null, { timeout: 15000 }).catch(() => {});
       await sleep(1000);
       const sv = await avatars(page), ids = Object.keys(sv);
-      check(ids.length >= 2 && ids.every(id => SWITCH ? sv[id].subj && !sv[id].sig : sv[id].sig && !sv[id].subj), `${label}: Sent rows ${SWITCH ? 'show subject avatars' : 'keep the agent icon'}`, sv);
+      check(ids.length >= 2 && ids.every(id => sv[id].subj && !sv[id].sig), `${label}: Sent rows show subject avatars`, sv);
       const own = sv['send:sent_' + 'a'.repeat(24)];
-      check(own && (SWITCH ? own.text === '💰' : own.sig), `${label}: a send whose thread isn't loaded ${SWITCH ? 'shows 💰 for "Check my Amex card limit"' : 'keeps the agent icon'}`, own);
-      await page.screenshot({ path: path.join(OUT, `${shell}-${SWITCH ? 'on' : 'off'}-sent.png`) });
+      check(own && own.text === '💰', `${label}: a send whose thread isn't loaded shows 💰 for "Check my Amex card limit"`, own);
+      await page.screenshot({ path: path.join(OUT, `${shell}-sent.png`) });
       await go('inbox'); await sleep(1000);
     } else check(false, `${label}: Sent view reachable`);
-    // Flip the switch live (Try new features / the Tracker's Try it): the list repaints without a reload.
-    await page.evaluate(({ id, on }) => window.WosExperience?.toggle ? window.WosExperience.toggle(id) : null, { id: ID });
-    await sleep(1500);
-    const flipped = await avatars(page);
-    check(CHATS.every(c => SWITCH ? flipped[c[0]]?.sig : flipped[c[0]]?.subj), `${label}: flipping the switch ${SWITCH ? 'off brings the agent icons back' : 'on draws the subject avatars'} at once`, flipped);
     check(errors.length === 0, `${label}: no page errors`, errors);
   } catch (e) { check(false, `${label}: harness`, String(e.stack || e).split('\n').slice(0, 4).join(' | ')); try { await page.screenshot({ path: path.join(OUT, `${shell}-error.png`) }); } catch {} }
   finally { await ctx.close(); }
@@ -123,7 +111,7 @@ async function scenario(browser, desktop) {
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.QA_CHROME || undefined, args: ['--no-sandbox'] });
   try { await Promise.all([scenario(browser, false), scenario(browser, true)]); } finally { await browser.close(); }
-  fs.writeFileSync(path.join(OUT, `results-${SWITCH ? 'on' : 'off'}.json`), JSON.stringify({ tree: TREE, results }, null, 2));
+  fs.writeFileSync(path.join(OUT, 'results.json'), JSON.stringify({ tree: TREE, results }, null, 2));
   console.log(`${results.filter(r => r.ok).length} passed, ${failures.length} failed`);
   process.exitCode = failures.length ? 1 : 0;
 })().catch(e => { console.error(e); process.exitCode = 2; });
