@@ -22,6 +22,9 @@ html[data-tweaks~="wizard/phone-bottom-tabs"]:not([data-shell="desktop"]) .ch-li
 html[data-tweaks~="wizard/phone-bottom-tabs"]:not([data-shell="desktop"]) .ch-list.ch-menu-bottom > .ch-aic .ch-ttab[aria-selected="true"]::after { content: ""; position: absolute; left: 6px; right: 6px; bottom: -1px; height: 3px; border-radius: 3px 3px 0 0; background: var(--wz-accent, var(--violet-2)); }
 html[data-tweaks~="wizard/phone-bottom-tabs"]:not([data-shell="desktop"]) .ch-list.ch-menu-bottom > .ch-aic .ch-ttab i:not(#_):not(#_) { font-style: normal; min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; border-radius: 10px; display: grid; place-items: center; background: color-mix(in srgb, var(--wz-text-secondary, #888) 55%, transparent); color: var(--wz-on-accent, var(--wz-base, #000)); font-size: 12px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
 html[data-tweaks~="wizard/phone-bottom-tabs"]:not([data-shell="desktop"]) .ch-list.ch-menu-bottom > .ch-aic .ch-ttab[aria-selected="true"] i:not(#_):not(#_) { background: var(--wz-accent, var(--violet-2)); }
+/* Tags only once you add one (wizard-os issue 1145, on for everyone): wins over the ch-ttab flex rule above, which
+ * otherwise overrides the UA [hidden] default and would still show an empty "Tags 1" tab. */
+html[data-tweaks~="wizard/phone-bottom-tabs"]:not([data-shell="desktop"]) .ch-list.ch-menu-bottom > .ch-aic .ch-ttab[hidden]:not(#_):not(#_) { display: none !important; }
 /* Search, filter, then Catch me up (in ⋯'s place) and ⋯ itself, as Messenger's plain icons at the right end. */
 html[data-tweaks~="wizard/phone-bottom-tabs"]:not([data-shell="desktop"]) .ch-list.ch-menu-bottom > .ch-aic > [data-chtbsearch] { order: 1; }
 html[data-tweaks~="wizard/phone-bottom-tabs"]:not([data-shell="desktop"]) .ch-list.ch-menu-bottom > .ch-aic > [data-chfbtn] { order: 2; }

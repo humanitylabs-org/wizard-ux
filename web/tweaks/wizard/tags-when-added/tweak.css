@@ -1,3 +1,0 @@
-/* Tags only once you add one (wizard-os issue 1145): core/chats-sent.js draws the Tags tab `hidden` until the owner has
- * a tag besides General; every tab row's own display rule must not bring it back. */
-html[data-tweaks~="wizard/tags-when-added"] .ch-list [data-chtab="tags"][hidden]:not(#_):not(#_) { display: none !important; }
