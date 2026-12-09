@@ -19,7 +19,7 @@ const HOME = 'wizard/settings-home', WIDGETS = 'wizard/home-widgets';
 function harness({ home = true, widgets = false, channel = 'latest' } = {}) {
   const tweaks = [
     { id: 'wizard/smart-inbox', name: 'Smart inbox', author: 'wizard', area: 'chats', on: true },
-    { id: 'wizard/image-zoom', name: 'Zoom in on pictures', author: 'wizard', area: 'chats', on: false },
+    { id: 'wizard/update-bug-reports', name: 'Zoom in on pictures', author: 'wizard', area: 'chats', on: false },
     { id: HOME, name: 'Settings pages and Home cards', author: 'wizard', area: 'settings', on: home || widgets },
     { id: WIDGETS, name: 'App cards and widgets on Home', author: 'wizard', area: 'home', on: widgets },
   ];
