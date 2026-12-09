@@ -70,7 +70,7 @@ window.WizCore.appParts.cards = function ({ $, $$, APP, applyLayout, APPS, appTi
   const { renderHome, bindLate: homeLate } = window.WizCore.appParts.home({ $, DOWL, gearBtn, live, LIVE, MON, refreshHome: (...a) => refreshHome(...a), sideCard, unsentCard });
   const refreshHome = force => { if (!appVars.desks[HOME].wins.length) { const g = secOf(HOME)?.querySelector('.glance'); if (g) paintHome(g, renderHome()); } };
   // Home repaints go through the skin host so a tweak's home-main mount survives (plain innerHTML without one).
-  function paintHome(el, html) { if (window.WosSkinHost?.paintHome) window.WosSkinHost.paintHome(el, html); else if (!window.WosHomeCards?.repaint?.(el, html)) el.innerHTML = html; }
+  function paintHome(el, html) { if (window.WosSkinHost?.paintHome) window.WosSkinHost.paintHome(el, html); else el.innerHTML = html; }
 
   /* ---------------- empty desk, app cards, maps, frames ---------------- */
   /* ＋ after the last desk (James, 12 Oct 2026): jump straight to a new desk at the end of the strip. An empty desk

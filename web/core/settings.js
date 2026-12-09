@@ -14,38 +14,7 @@
   // Rows are plain lines split by hairlines: no boxes, no icon tiles; a second line only when it says something.
   const row = (id, title, sub) => `<button class="st-row wz-row" data-st="${esc(id)}"><span class="st-tx"><b>${esc(title)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span><span class="st-go">›</span></button>`;
   // System pages are filled by packages (WosSettings.register with page = one of these); a page with nothing on it hides.
-  const filled = id => () => [...features.values()].some(f => (homeOn() ? pageOf(f) : f.page) === id && (!f.available || f.available()));
-  /* Settings pages and Home cards (wizard-ux issue 2174, switch wizard/settings-home, off by default). On: one plainly
-   * named page per thing, in Miguel's order; every setting keeps its own code and moves to its page (pageOf below);
-   * Resources and Unsent & recovered stop being pages. Off: PAGES is the list below, exactly as before. The list is
-   * swapped in place (syncPages), so the Settings view (core/settings-view.js) always reads the current one. */
-  const HOME_SWITCH = 'wizard/settings-home';
-  const homeOn = () => { try { return (document.documentElement?.dataset?.tweaks || '').split(' ').includes(HOME_SWITCH); } catch (_) { return false; } };
-  /* Try new features is always its own item in the new menu, second under Appearance (humanitylabs-org/wizard-os#1202;
-   * wizard-ux issue 2308, on for everyone): its list and its settings live on it, never at the end of Updates, whatever
-   * other switches are on. */
-  const HOME_PAGES = [
-    { id: 'appearance', title: 'Appearance' },
-    { id: 'try-features', title: 'Try new features', available: () => !!tweakRows(window.WosSkin, 'try') },
-    { id: 'chats', title: 'Chats' },
-    { id: 'notifications', title: 'Notifications', available: filled('notifications') },
-    { id: 'voice', title: 'Voice' },
-    { id: 'ai', title: 'AI', group: 'System', available: filled('ai') },
-    { id: 'agents', title: 'Agents', available: filled('agents'), pending: () => conn.ok === null },
-    { id: 'devices', title: 'Devices', available: filled('devices') },
-    { id: 'network', title: 'Network', group: 'System', available: filled('network') },
-    { id: 'storage', title: 'Storage', group: 'System', available: filled('storage') },
-    { id: 'backups', title: 'Backups', group: 'System', available: filled('backups') },
-    { id: 'security', title: 'Security', available: filled('security') },
-    { id: 'schedules', title: 'Schedules', available: () => !!window.WosSchedules?.available },
-    { id: 'updates', title: 'Updates' },
-    { id: 'phone', title: 'Phone', available: () => (shell() ? !!shellOrb() : android()) && filled('phone')() },
-  ];
-  // Where each of today's pages goes (a setting without its own line below follows its page), and the settings that
-  // move on their own: disk encryption to Security, Notifications in Chats to Notifications, Add a Wizard and Wizard ID
-  // to Devices. Resources' AI bars and compute bars are drawn on AI and Storage by their own features (ai-left, compute).
-  const HOME_OF_PAGE = { overview: 'network', ai: 'ai', network: 'network', storage: 'backups', appearance: 'appearance', 'try-features': 'try-features', chats: 'chats', notifications: 'notifications', voice: 'voice', phones: 'devices', phone: 'phone', privacy: 'security', connections: 'agents', recovery: 'chats', usage: 'ai', schedules: 'schedules', about: 'updates' };
-  const HOME_OF_FEATURE = { 'disk-encryption': 'security', 'notifications-in-chats': 'notifications', 'saved-wizards': 'devices', 'wizard-id': 'devices', server: 'devices' };
+  const filled = id => () => [...features.values()].some(f => f.page === id && (!f.available || f.available()));
   const PAGES = [
     { id: 'overview', title: 'Your network', group: 'System', available: filled('overview') },
     { id: 'ai', title: 'AI', group: 'System', available: filled('ai') },
@@ -76,18 +45,7 @@
     { id: 'about', title: 'About & updates' },
   ];
   const featurePages = { look: 'appearance', 'window-glass': 'appearance', 'skin-frame': 'appearance', 'chats-default': 'chats', 'own-views': 'chats', voice: 'voice', microphone: 'voice', selection: 'voice', assistant: 'phone', unsent: 'recovery', cancelled: 'recovery', usage: 'usage' };
-  const OLD_PAGES = PAGES.slice();
-  const oldPageOf = f => f?.page != null ? OLD_PAGES.some(p => p.id === f.page) ? f.page : 'about' : featurePages[f?.id] || 'about';
-  // A feature made for the new pages names its page in `homePage` (it is only available while the switch is on).
-  const pageOf = f => !homeOn() ? oldPageOf(f) : f?.homePage || HOME_OF_FEATURE[f?.id] || HOME_OF_PAGE[oldPageOf(f)] || 'updates';
-  let pagesOn = false;
-  function syncPages() {
-    const on = homeOn(); if (on === pagesOn) return false;
-    pagesOn = on; PAGES.splice(0, PAGES.length, ...(on ? HOME_PAGES : OLD_PAGES)); return true;
-  }
-  syncPages();
-  // The switch is painted on <html data-tweaks> by the tweak loader (also after boot): follow it, then repaint.
-  try { if (typeof MutationObserver === 'function') new MutationObserver(() => { if (syncPages()) for (const m of mounts) m.render(true); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] }); } catch (_) {}
+  const pageOf = f => f?.page != null ? PAGES.some(p => p.id === f.page) ? f.page : 'about' : featurePages[f?.id] || 'about';
   /* Connections is served by the App Manager behind its owner channel, on this origin; the page hosts it as is, so
    * its owner-only actions (Disconnect, Reconnect, agent access, Restore defaults) stay the App Manager's own. The tab
    * shows only once that listener answers this device (a non-owner, or a box without it, never sees an empty tab). */
@@ -121,17 +79,14 @@
   }
   // A quiet value on the right of a row, only where it tells you something at a glance; '' otherwise.
   function subtitle(id, ctx) {
-    if (homeOn()) { if (id === 'devices') id = 'phones'; else if (id === 'chats') id = 'recovery'; }
     if (id === 'phones') { const pc = phones(), v = pc?.view; if (!v) return ''; if (pc.lost) return 'Can’t check'; const n = v.phones.length; return pc.on ? (n ? `${n} ${n === 1 ? 'device' : 'devices'}` : 'On') : pc.settingUp ? 'Setting up' : v.step === 'off' ? 'Off' : ''; }
     if (id === 'appearance') return window.WosSkin ? (mySkinWorn() ? window.WosMySkin.active.name + ' · ' : '') + lookName(window.WosSkin, window.WosSkin.current) : '';
     if (id === 'phone') { if (shell()) return shellOrb()?.state.on ? 'Everywhere on' : ''; try { return JSON.parse(native()?.everywhere?.() || '{}').enabled ? 'Everywhere on' : ''; } catch (_) { return ''; } }
     if (id === 'recovery') { const n = new Set([...unsentAll(ctx), ...recovered()].map(x => x.id)).size; return n ? String(n) : ''; }
-    // Try new features' own row (wizard-os#1202): how many switches are on, at a glance (the Home card shows it too).
-    if (id === 'try-features' && homeOn()) { const E = window.WosExperience, s = E?.state; if (!s || s.channel !== 'latest' || !Array.isArray(s.tweaks)) return ''; const n = shellTweaks(s.tweaks.filter(t => !t.builtin && !(E.desktopViews?.length && t.layout)), s.shell).filter(t => t.on && !t.view).length; return n ? `${n} on` : ''; }
     // Resources: quiet unless something is running low (under a quarter left), then the lowest one.
-    const own = [...features.values()].find(f => (homeOn() ? pageOf(f) : f.page) === id && typeof f.subtitle === 'function' && (!homeOn() || !f.available || f.available()));
+    const own = [...features.values()].find(f => f.page === id && typeof f.subtitle === 'function');
     if (own) { try { return String(own.subtitle() || '').slice(0, 40); } catch (_) { return ''; } }
-    if (id === 'usage' || (id === 'ai' && homeOn())) { const low = window.WosResources?.lowest?.(); return low && low.left < 25 ? `${low.label} ${low.value || (100 - low.left) + '% used'}` : ''; }
+    if (id === 'usage') { const low = window.WosResources?.lowest?.(); return low && low.left < 25 ? `${low.label} ${low.value || (100 - low.left) + '% used'}` : ''; }
     return '';
   }
   // The update card (os-updates.js) sits above the list, same look in every state; nothing to do = nothing shown.
@@ -215,8 +170,7 @@
       ctx.editUnsent(it);
     }
   }
-  // With Settings pages and Home cards on (wizard-ux issue 2174) this sits inside Chats, only while something waits.
-  register({ id: 'unsent', aliases: ['unsent'], available: ctx => !homeOn() || unsentAll(ctx || {}).length > 0, html(ctx) {
+  register({ id: 'unsent', aliases: ['unsent'], html(ctx) {
     const all = unsentAll(ctx);
     return `<div class="st-group"><h4>Unsent & retained <span>${all.length || ''}</span></h4>${all.length ? all.map(it => unsentRow(it, ctx)).join('') + (all.length > 1 && bulkRetryable(all, ctx) ? '<button class="st-wide wz-button secondary" data-ub-all="retry">Retry all</button>' : '') : '<div class="st-empty">No messages awaiting delivery on this device.</div>'}<details class="st-info"><summary><span class="st-info-i" aria-hidden="true">ⓘ</span>About retained messages</summary><p class="st-note">Held recordings are not queued. Retry all sends eligible failed/waiting messages only; held commands and unconfirmed delivery stay kept.</p></details></div>`;
   }, act(ctx, el) {
@@ -912,7 +866,6 @@
       h += '<a class="st-row" data-st="phones-manage" href="https://login.tailscale.com/admin/machines" target="_blank" rel="noopener noreferrer"><span class="st-tx"><b>Remove a device</b><small>Devices are listed on your Tailscale account. Remove one there and it can’t reach Wizard any more.</small></span><span class="st-go">↗</span></a>';
       h += '</div>';
     }
-    if (homeOn()) return h; // Turn off device access sits on Security (device-access-off below, wizard-ux issue 2174)
     h += phonesOffHtml(pc);
     return h;
   }, painted(ctx, section) {
@@ -922,10 +875,6 @@
   leave() { PH.wanted = false; if (!PH.pc?.busy) { PH.confirm = false; PH.error = ''; } },
   back(ctx) { if (PH.pc?.back()) return true; if (!PH.confirm) return false; if (!PH.pc?.busy) closePhonesSheet(ctx); return true; },
   act: phonesAct });
-  // Settings pages and Home cards: device access's Turn off, on Security (the same rows, sheet and reset as above).
-  register({ id: 'device-access-off', homePage: 'security', aliases: ['device-access-off'], available: () => homeOn() && phonesAvailable() && !!PH.pc && !PH.pc.connecting && !!(PH.pc.on || PH.pc.settingUp),
-    html: () => PH.pc ? phonesOffHtml(PH.pc) : '', deferRefresh: () => PH.confirm, back: ctx => features.get('phones').back(ctx), act: phonesAct,
-    leave() { if (!PH.pc?.busy) { PH.confirm = false; PH.error = ''; } } });
   function phonesOffHtml(pc) {
     let h = ''; const busy = pc.busy;
     if (!pc.connecting && (pc.on || pc.settingUp)) h += '<div class="st-group"><h4>Turn off</h4>' + row('phones-off', 'Turn off device access', 'Disconnects this Wizard from Tailscale. Your chats stay here.') + '</div>';
@@ -957,7 +906,7 @@
   } });
   register({ id: 'voice', html: () => window.WizCore.voiceStatus?.card() || '' });
   register({ id: 'microphone', aliases: ['mic'], available: () => !!window.WosMic?.available(), html: () => window.WosMic?.html() || '', act: (ctx, el) => window.WosMic?.act(el, ctx) });
-  register({ id: 'cancelled', available: () => !homeOn() || recovered().length > 0, html: () => window.WosCancelled?.html() || '', act: (ctx, el) => window.WosCancelled?.act(el) });
+  register({ id: 'cancelled', html: () => window.WosCancelled?.html() || '', act: (ctx, el) => window.WosCancelled?.act(el) });
   register({ id: 'selection', html: () => window.WosSelMenu?.html() || '', act: (ctx, el) => window.WosSelMenu?.act(el) });
   // Desktop bar: one mic by default; the other three voice buttons live in its menu and on their keys, and this puts
   // them back in the bar (James, 31 Oct 2026: fewer icons on the right, nothing new in their place).
@@ -986,71 +935,9 @@
   }, act(ctx, el) { const st = el.closest('[data-st]')?.dataset.st; if (!['files', 'help'].includes(st)) return false; ctx.openSub(st); return true; } });
   // Settings › Resources shows the Home bars themselves (core/resources.js draws them into this host and keeps them
   // live); tapping a bar opens the same detail sheet as on Home (devices, health, AI accounts with reset times).
-  register({ id: 'usage', aliases: ['usage', 'resources'], available: () => !homeOn(), html: () => window.WosResources?.bars ? '<div class="st-group st-res" data-st-resources></div>' : window.WosUsage?.html() || '',
+  register({ id: 'usage', aliases: ['usage', 'resources'], html: () => window.WosResources?.bars ? '<div class="st-group st-res" data-st-resources></div>' : window.WosUsage?.html() || '',
     painted(ctx, section) { const host = section?.querySelector?.('[data-st-resources]'); if (host) window.WosResources.bars(host); },
     act(ctx, el) { if (!el.closest('[data-usage-refresh]')) return false; window.WosUsage?.load(true).then(ctx.paintUsage); ctx.paintUsage(); return true; } });
-  /* Settings pages and Home cards (wizard-ux issue 2174): what Resources showed, on the page it belongs to, plus the
-   * models, the network load and the backups. Each is only there while the switch is on (homePage = its page). */
-  const res = () => window.WosResources;
-  // The AI bars and the compute bars are Resources' own (data-rs-groups picks the group), kept live while shown.
-  // A package that fills the AI page with its own fuel meter and Home card (Machines on Home) replaces this whole block:
-  // one meter on the page and the same reading on Home (wizard-ux issue 2216: the bars, usage list and Models above
-  // the meter were a second, disagreeing reading). Without such a package the page is as before.
-  const aiMeter = () => [...features.values()].some(f => f.id !== 'ai-left' && typeof f.card === 'function' && pageOf(f) === 'ai' && (!f.available || f.available()));
-  register({ id: 'ai-left', homePage: 'ai', aliases: ['ai-left'], available: () => homeOn() && !aiMeter(),
-    html: () => (res()?.bars ? '<div class="st-group st-res" data-st-resources data-rs-groups="ai"></div>' : '') + (window.WosUsage?.html() || '') + modelsHtml(),
-    painted(ctx, section) { const host = section?.querySelector?.('[data-st-resources]'); if (host) res().bars(host); },
-    act(ctx, el) { if (!el.closest('[data-usage-refresh]')) return false; window.WosUsage?.load(true).then(ctx.paintUsage); ctx.paintUsage(); return true; } });
-  const PROVIDER_NAMES = { claude: 'Claude', anthropic: 'Claude', codex: 'ChatGPT', 'openai-codex': 'ChatGPT', openai: 'ChatGPT', chatgpt: 'ChatGPT', tinfoil: 'Tinfoil' };
-  function modelsHtml() {
-    const M = window.WosModels; if (!M) return '';
-    if (M.stale?.() && !M.loading) { try { Promise.resolve(M.load?.()).then(() => { for (const m of mounts) m.render(); }, () => {}); } catch (_) {} }
-    const by = new Map();
-    for (const o of M.options || []) { const k = String(o?.provider || '').split(':')[0]; if (!k) continue; const n = PROVIDER_NAMES[k] || k.charAt(0).toUpperCase() + k.slice(1); by.set(n, (by.get(n) || 0) + 1); }
-    if (!by.size) return '';
-    return `<div class="st-group" data-st-models><h4>Models</h4>${[...by].map(([n, c]) => `<div class="st-row static"><span class="st-tx"><b>${esc(n)}</b><small>${c} ${c === 1 ? 'model' : 'models'} · pick one with the model button in any chat</small></span></div>`).join('')}</div>`;
-  }
-  register({ id: 'compute', homePage: 'storage', aliases: ['compute', 'disk-space'], available: () => homeOn() && !!res()?.bars,
-    html: () => '<div class="st-group st-res" data-st-resources data-rs-groups="hw"></div>',
-    painted(ctx, section) { const host = section?.querySelector?.('[data-st-resources]'); if (host) res().bars(host); } });
-  // Bytes per second, in plain units.
-  const rate = n => n == null ? '' : n < 1024 ? `${Math.round(n)} B/s` : n < 1048576 ? `${(n / 1024).toFixed(n < 10240 ? 1 : 0)} KB/s` : `${(n / 1048576).toFixed(n < 10485760 ? 1 : 0)} MB/s`;
-  const netLoad = () => { const s = res()?.state?.server; return s && s.netRx != null && s.netTx != null ? { down: s.netRx, up: s.netTx } : null; };
-  // Your network: the server's network load, then the machines and the devices on your network (Resources' Devices
-  // list; Machines on Home's map takes its place when that package is on).
-  register({ id: 'network-load', homePage: 'network', aliases: ['network-load', 'your-network'], available: () => homeOn() && !!res(),
-    html() {
-      const n = netLoad(), map = [...features.values()].some(f => f.page === 'overview' && (!f.available || f.available()));
-      const load = `<div class="st-group" data-st-netload><h4>Network load</h4><div class="st-row static"><span class="st-tx"><b>${n ? `↓ ${esc(rate(n.down))} · ↑ ${esc(rate(n.up))}` : 'Not read yet'}</b><small>${n ? 'What this server receives and sends right now' : 'This server’s App Manager doesn’t report its network load yet'}</small></span></div></div>`;
-      return load + (map || !res().devicesHtml ? '' : `<div class="st-group" data-st-devices><h4>Your network</h4>${res().devicesHtml()}</div>`);
-    },
-    painted(ctx, section) { if (section) res()?.watch?.(section); } });
-  // Backups: the App Manager's backup rows (status, last run, how many are kept), and the Backup app for its history.
-  register({ id: 'backup-status', homePage: 'backups', aliases: ['backups', 'backup-status'], available: () => homeOn() && (!!res()?.backupRows?.().length || !!window.WizCanOpen?.('backup')),
-    html() {
-      const rows = res()?.backupRows?.() || [], tone = { ok: 'OK', warn: 'Warning', error: 'Needs attention' };
-      const list = rows.map(c => `<div class="st-row static" data-st-backup="${esc(c.key)}" data-level="${esc(c.status)}"><span class="st-tx"><b>${esc(c.label)}${c.status && c.status !== 'ok' ? ` · ${esc(tone[c.status] || c.status)}` : ''}</b><small>${esc([c.value, c.detail].filter(Boolean).join(' · '))}</small></span></div>`).join('');
-      const app = window.WizCanOpen?.('backup') ? row('backup-app', 'Backup history', 'Every backup, in the Backup app') : '';
-      return `<div class="st-group"><h4>Backups</h4>${list || '<div class="st-empty">No backup rows from this server yet.</div>'}${app}</div>`;
-    },
-    painted(ctx, section) { if (section) res()?.watch?.(section); },
-    act(ctx, el) { if (el.closest('[data-st]')?.dataset.st !== 'backup-app') return false; window.WizOpenApp?.('backup'); return true; } });
-  // Appearance › Home: which cards are on Home, in their order; each one can be taken off or put back here too.
-  register({ id: 'home-cards', homePage: 'appearance', aliases: ['home-cards'], available: () => homeOn() && !!window.WosHomeCards,
-    html() {
-      const H = window.WosHomeCards, pins = H.pins(), shown = PAGES.filter(p => !p.available || p.available());
-      const name = id => shown.find(p => p.id === id)?.title || PAGES.find(p => p.id === id)?.title || id;
-      const on = pins.filter(id => shown.some(p => p.id === id)), off = shown.filter(p => !pins.includes(p.id));
-      const r = (id, pinned) => `<div class="st-row st-hc-row"><span class="st-tx"><b>${esc(name(id))}</b></span><button type="button" class="st-pin" data-st-pin="${esc(id)}" aria-pressed="${pinned}">${pinned ? 'Unpin' : 'Pin to Home'}</button></div>`;
-      return `<div class="st-group" data-st-homecards><h4>Cards on Home</h4>${on.length ? on.map(id => r(id, true)).join('') : '<div class="st-empty">No cards: Home is blank.</div>'}<p class="st-hint">Hold a card on Home and drag it to change the order.</p>${off.map(p => r(p.id, false)).join('')}</div>`;
-    } });
-  // The Pin to Home / Unpin button at the top of every page (core/settings-view.js puts it in the page head).
-  function pinHtml(id) {
-    const H = window.WosHomeCards; if (!homeOn() || !H || !PAGES.some(p => p.id === id)) return '';
-    const on = H.pins().includes(id);
-    return `<button type="button" class="st-pin" data-st-pin="${esc(id)}" aria-pressed="${on}">${on ? 'Unpin' : 'Pin to Home'}</button>`;
-  }
-  function pinAct(id) { const H = window.WosHomeCards; if (!H) return false; H.toggle(id); for (const m of mounts) m.render(true); return true; }
   // A shell chooses the composer; common code owns preservation before consuming an unsent record.
   // key: put the words into that draft (a channel's own box, wizard-ux issue 1294) instead of the window's composer.
   function moveDraft({ chats, wid, item, outbox, toast, key = '' }) {
@@ -1147,7 +1034,7 @@
     return `<div class="st-group"><h4>Default Chats</h4><div class="st-chats-options" role="radiogroup" aria-label="Default Chats">${apps.map(a => `<button class="st-row wz-row" role="radio" aria-checked="${a.id === current}" data-chats-choice="${esc(a.id)}" ${ctx.chatsBusy ? 'disabled' : ''}><span aria-hidden="true">${a.id === current ? '◉' : '○'}</span><span class="st-tx"><b>${esc(a.id === 'wizard-chats' ? 'Wizard Chats (built in)' : a.name)}</b></span></button>`).join('')}</div>${apps.length === 1 ? '<div class="st-store-hint">Install another Chats from the <button data-chats-store>Store</button> to switch</div>' : ''}</div>`;
   } });
   /* The Settings view (mount), deep links (route) and the focus trap live in core/settings-view.js (wizard-ux issue 1665). */
-  const { cancelWait, mount, route, trap } = window.WizCore.settingsParts.view({ attention, cardHtml, chatsHost, chatsName, esc, featurePages, features, filled, mounts, pageOf, PAGES, pinAct, pinHtml, subtitle });
+  const { cancelWait, mount, route, trap } = window.WizCore.settingsParts.view({ attention, cardHtml, chatsHost, chatsName, esc, featurePages, features, filled, mounts, pageOf, PAGES, subtitle });
   window.WosMySkin?.on(() => { for (const m of mounts) m.render(); });
   /* Share feature counts (wizard-app-manager issue 701, box switch wizard/try-feature-counts, off by default): while it
    * is on, read the Try new features state (tried, thumbs) of every app the App Manager can't call itself (no owner
@@ -1288,6 +1175,5 @@
   document.addEventListener?.('load', e => { if (e.target?.tagName === 'IFRAME') askHook(e.target); }, true);
   window.addEventListener?.('wos:experience', askArm);
   window.addEventListener?.('visibilitychange', () => { if (document.visibilityState !== 'hidden') askArm(); });
-  // A refresh also repaints Home's cards: a package's card (the AI fuel meter) changes with it (wizard-ux issue 2216).
-  window.WosSettings = { refresh: () => { for (const m of mounts) m.render(); try { window.WosHomeCards?.paint?.(); } catch (_) {} }, homePages: () => homeOn() ? PAGES.filter(p => !p.available || p.available()).map(p => ({ id: p.id, title: p.title })) : [], phonesOnline: () => { const v = PH.pc?.view; return v && Array.isArray(v.phones) ? { on: !!PH.pc.on, n: v.phones.length, online: v.phones.filter(p => p.online).length } : null; }, featureCard: id => { for (const f of features.values()) if (pageOf(f) === id && typeof f.card === 'function' && (!f.available || f.available())) { try { const c = f.card(); if (c) return c; } catch (_) {} } return null; }, pageSubtitle: id => { try { return subtitle(id, {}); } catch (_) { return ''; } }, countsCollect, countsPrivacy, countsAsk: { get isOpen() { return !!ask.el; }, back: () => { void askDone(''); return 'feature-counts-ask'; }, open: askOpen, intercept: askIntercept }, register, mount, route, cancelWait, tweakCard, tweakCardTap, hasSystem: () => PAGES.some(p => p.group === 'System' && p.available()), systemPages: Object.freeze(PAGES.filter(p => p.group === 'System').map(p => p.id)), trap, pageOf, attention, moveDraft, unsentAll, unsentRow, unsentAction, retryAll, bulkRetryable, focusUnsent, tweakOptions, get features() { return [...features.values()].map(f => ({ id: f.id, aliases: f.aliases || [], page: pageOf(f) })); } };
+  window.WosSettings = { refresh: () => { for (const m of mounts) m.render(); }, phonesOnline: () => { const v = PH.pc?.view; return v && Array.isArray(v.phones) ? { on: !!PH.pc.on, n: v.phones.length, online: v.phones.filter(p => p.online).length } : null; }, pageSubtitle: id => { try { return subtitle(id, {}); } catch (_) { return ''; } }, countsCollect, countsPrivacy, countsAsk: { get isOpen() { return !!ask.el; }, back: () => { void askDone(''); return 'feature-counts-ask'; }, open: askOpen, intercept: askIntercept }, register, mount, route, cancelWait, tweakCard, tweakCardTap, hasSystem: () => PAGES.some(p => p.group === 'System' && p.available()), systemPages: Object.freeze(PAGES.filter(p => p.group === 'System').map(p => p.id)), trap, pageOf, attention, moveDraft, unsentAll, unsentRow, unsentAction, retryAll, bulkRetryable, focusUnsent, tweakOptions, get features() { return [...features.values()].map(f => ({ id: f.id, aliases: f.aliases || [], page: pageOf(f) })); } };
 })();
