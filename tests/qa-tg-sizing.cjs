@@ -54,7 +54,7 @@ async function open(browser, desktop) {
     if (u.pathname === '/wizard/v1/setup') return r.fulfill({ json: { first_run: false, seen: true } });
     return r.fulfill({ json: {} });
   });
-  // QA_EXTRA: other Chats switches on at the same time (e.g. wizard/single-agent-names).
+  // QA_EXTRA: other Chats switches on at the same time.
   const mix = Object.fromEntries((SWITCH ? [ID] : []).concat((process.env.QA_EXTRA || '').split(',').filter(Boolean)).map(k => [k, true]));
   await ctx.addInitScript(({ desktop, mix }) => {
     if (window !== top) return;

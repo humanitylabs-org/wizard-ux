@@ -223,26 +223,23 @@ window.WizCore.chatsParts.inboxrows = function ({ actMark, actNeeds, actUnread, 
   // (Guarded: tests run slices of createChats in a bare vm without window.)
   try { window.WizCore.inboxRowsFacts = () => ({ ...ibFacts(), extra: rows => ibRecs({}, rows).length, recs: rows => ibRecs({}, rows), sentRecs: rows => ibRecs({}, rows, 'sent') }); } catch (_) {}
   const ibSig = ag => `<span class="ch-ib-av ch-ib-ag" aria-hidden="true">${AGS()?.sigil?.(agentRec(ag)) || ''}</span>`;
-  /* One agent, no name on every row (wizard-ux issue 2079, switch wizard/single-agent-names, off by default): when the
-   * owner has only one agent, a row's sender line would say that agent's name on every row, so it is left out and the
-   * title is the top line with the time beside it, like TG style. A tag name stays (it says something); with two or more
-   * agents every row names its agent as before. Until the agent list has loaded the names stay. */
-  const SOLO_NAMES = 'wizard/single-agent-names';
+  /* One agent, no name on every row (wizard-ux issue 2079, on for everyone): when the owner has only one agent, a
+   * row's sender line would say that agent's name on every row, so it is left out and the title is the top line with
+   * the time beside it, like TG style. A tag name stays (it says something); with two or more agents every row names
+   * its agent as before. Until the agent list has loaded the names stay. */
   let soloWatch = false;
   function ibSoloNames() {
     try {
       if (!soloWatch) {
         soloWatch = true;
-        // Repaint the rows when the switch flips or the agent list changes (a second agent added or removed).
-        try { new MutationObserver(() => ibRepaintAll()).observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] }); } catch (_) {}
-        try { AGS()?.onChange?.(() => { if ((document.documentElement.dataset.tweaks || '').split(' ').includes(SOLO_NAMES)) ibRepaintAll(); }); } catch (_) {}
+        // Repaint the rows when the agent list changes (a second agent added or removed).
+        try { AGS()?.onChange?.(() => ibRepaintAll()); } catch (_) {}
       }
-      if (!(document.documentElement.dataset.tweaks || '').split(' ').includes(SOLO_NAMES)) return false;
       const A = AGS();
       return !!A?.ready && !(A.others?.() || []).length;
     } catch (_) { return false; }
   }
-  // The sender line for an agent: its name, or '' (no line) for a one-agent owner with the switch on.
+  // The sender line for an agent: its name, or '' (no line) for a one-agent owner.
   const ibAgentFrom = ag => ibSoloNames() ? '' : agentName(ag === (AGS()?.defaultId?.() || 'hermes') ? '' : ag);
   /* Subject avatars (wizard-ux issue 2078, on for everyone since James's yes, 9 Dec 2026): like TG style, a chat with
    * no tag emoji of its own shows a tinted disc with an emoji for what it is about instead of the agent's icon, so the

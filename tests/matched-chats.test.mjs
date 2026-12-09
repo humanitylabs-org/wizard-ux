@@ -13,7 +13,7 @@ import { fixture } from './fixtures/tweaks.mjs';
 
 const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const ID = 'wizard/matched-chats', KEY = 'wos.skin-tweaks.v1';
-const MEMBERS = ['wizard/tg-sizing', 'wizard/header-actions', 'wizard/single-agent-names'];
+const MEMBERS = ['wizard/tg-sizing', 'wizard/header-actions'];
 
 async function device(mix, { drop = [], skin = null } = {}) {
   const f = fixture(), requested = [];
