@@ -14,7 +14,7 @@ import { El, FakePointerEvent, deskWorld, layout } from './fixtures/ai-apps-worl
 import { cascade, parseCss } from './fixtures/mini-css.mjs';
 
 const css = f => parseCss(readFileSync(new URL('../web/' + f, import.meta.url), 'utf8'));
-const SHEETS = [css('layouts/ai-apps/desktop.css'), css('tweaks/wizard/two-sidebars/tweak.css'), css('tweaks/wizard/apps-strip-full/tweak.css')];
+const SHEETS = [css('layouts/ai-apps/desktop.css'), css('tweaks/wizard/two-sidebars/tweak.css')];
 const WIDE = 'var(--aad-tabs-px, 200px)';
 
 // The real AI apps desktop view at 1440 px; `tweaks` is the root's data-tweaks.
@@ -45,21 +45,19 @@ function look(w, states = [], extra = () => ({})) {
   return { wide: c.width?.value === WIDE, ...Object.fromEntries(Object.entries(words).map(([k, n]) => [k, seen(n)])) };
 }
 
-for (const [label, tweaks, edge] of [['the Apps column on the left', '', 'start'], ['Chats left, Apps right (wizard/two-sidebars)', 'wizard/two-sidebars', 'end']]) {
-  test(`${label}: slid out, it shows every name, its heading, Add an app and Tidy; collapsed, only the icons`, async () => {
-    const w = await desk(tweaks);
-    assert.deepEqual([w.html.dataset.aadDockEdge, w.html.dataset.aadTabs], [edge, 'open']);
-    assert.deepEqual(look(w), { wide: false, name: 0, heading: 0, foot: 0 }, 'collapsed: the icon strip, no words');
-    const all = { wide: true, name: 1, heading: 1, foot: 1 };
-    assert.deepEqual(look(w, [':hover']), all, 'the pointer over it');
-    assert.deepEqual(look(w, [':focus-visible']), all, 'the keyboard in it');
-    const row = w.q('.aad-vt .aad-vtab'); row.classList.add('is-drag');
-    assert.deepEqual(look(w), all, 'a row being dragged'); row.classList.remove('is-drag');
-    const menu = new El('div'); menu.className = 'aad-appmenu'; w.html.children[0].append(menu);
-    assert.deepEqual(look(w), all, 'its right-click menu open'); menu.remove();
-    assert.deepEqual(look(w), { wide: false, name: 0, heading: 0, foot: 0 }, 'collapsed again');
-  });
-}
+test('Chats left, Apps right (wizard/two-sidebars): slid out, it shows every name, its heading, Add an app and Tidy; collapsed, only the pinned icons', async () => {
+  const w = await desk('wizard/two-sidebars');
+  assert.deepEqual([w.html.dataset.aadDockEdge, w.html.dataset.aadTabs], ['end', 'open']);
+  assert.deepEqual(look(w), { wide: false, name: 0, heading: 0, foot: 0 }, 'collapsed: the icon strip, no words');
+  const all = { wide: true, name: 1, heading: 1, foot: 1 };
+  assert.deepEqual(look(w, [':hover']), all, 'the pointer over it');
+  assert.deepEqual(look(w, [':focus-visible']), all, 'the keyboard in it');
+  const row = w.q('.aad-vt .aad-vtab'); row.classList.add('is-drag');
+  assert.deepEqual(look(w), all, 'a row being dragged'); row.classList.remove('is-drag');
+  const menu = new El('div'); menu.className = 'aad-appmenu'; w.html.children[0].append(menu);
+  assert.deepEqual(look(w), all, 'its right-click menu open'); menu.remove();
+  assert.deepEqual(look(w), { wide: false, name: 0, heading: 0, foot: 0 }, 'collapsed again');
+});
 
 test('Safari: no rule that hides the column\'s words depends on its hover next to :has()', () => {
   // (WebKit leaves such a rule matched after the pointer comes in, so the words stay hidden in a wide column)
@@ -68,11 +66,12 @@ test('Safari: no rule that hides the column\'s words depends on its hover next t
   assert.deepEqual(bad, []);
 });
 
-// Full collapsed Apps sidebar (wizard-ux issue 2620, switch wizard/apps-strip-full): collapsed, the strip keeps the
-// other open apps, the dividers, + and Tidy as a mini clock; slid out, the column's own words and no mini clock. Its
-// rules read --aad-vt-out too (the Safari test above covers its sheet). Browser proof: tests/qa-apps-strip-full.cjs.
-test('wizard/apps-strip-full: collapsed, the foot (+ and the mini clock) and the dividers show, no words; slid out, as before', async () => {
-  const w = await desk('wizard/apps-strip-full');
+// Full collapsed Apps sidebar on the left (wizard-ux issue 2620; James, 9 Dec 2026, "make it core": the switch is
+// gone, this is the only behaviour now): collapsed, the strip keeps the other open apps, the dividers, + and Tidy as
+// a mini clock; slid out, the column's own words and no mini clock. Its rules read --aad-vt-out too (the Safari test
+// above covers its sheet). Browser proof: tests/qa-apps-strip-full.cjs.
+test('the Apps column on the left: collapsed, the foot (+ and the mini clock) and the dividers show, no words; slid out, its own words and no mini clock', async () => {
+  const w = await desk();
   assert.deepEqual([w.html.dataset.aadDockEdge, w.html.dataset.aadTabs], ['start', 'open']);
   const parts = x => ({ divider: x.q('.aad-vt .aad-vtsep'), mini: x.q('.aad-vt .aad-tidy-m'), tidyWord: x.q('.aad-vt .aad-tidy-w') });
   assert.deepEqual(look(w, [], parts), { wide: false, name: 0, heading: 0, foot: 1, divider: 1, mini: 1, tidyWord: 0 }, 'collapsed');
@@ -82,8 +81,4 @@ test('wizard/apps-strip-full: collapsed, the foot (+ and the mini clock) and the
   w.q('.aad-tidy').dispatchEvent(new FakePointerEvent('click'));
   assert.ok(w.q('.aad-vtf .aad-tidyx'), 'the mini clock opens Tidy');
   assert.deepEqual(look(w, [], parts), all, 'Tidy\'s chooser open: slid out');
-  // (the switch off: the strip as before, no foot, no dividers, no mini clock)
-  const off = await desk();
-  assert.deepEqual(look(off, [], x => ({ divider: x.q('.aad-vt .aad-vtsep') })), { wide: false, name: 0, heading: 0, foot: 0, divider: 0 }, 'switch off');
-  assert.equal(cascade(off.q('.aad-vt .aad-tidy-m'), SHEETS).display?.value, 'none', 'switch off: no mini clock');
 });

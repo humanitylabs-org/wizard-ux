@@ -32,8 +32,8 @@ export function columnPart({ api, desks, doc, el, feedBox, icon, shade, side, to
   vtAll.append(vtAllI, el('span', 'aad-vtn', { text: 'Add an app' }), el('span', 'aad-vtn aad-vtn-bar', { text: 'All apps', 'aria-hidden': 'true' }));
   const tidyBtn = el('button', 'aad-tidy', { type: 'button', 'aria-expanded': 'false' });
   const tidyW = el('span', 'aad-tidy-w');
-  /* (wizard-ux issue 2620, switch wizard/apps-strip-full: the same button on the collapsed strip, a mini clock and the
-   * short time ('24h', '1wk'), beside the clock or under it; drawn only by that switch's tweak.css) */
+  /* The collapsed Apps strip shows this same button as a mini clock with the short time ('24h', '1wk'), beside the
+   * clock or under it (wizard-ux issue 2620, on for everyone: desktop.css draws the strip's version). */
   const tidyS = el('span', 'aad-tidy-s'), tidyM = el('span', 'aad-tidy-m', { 'aria-hidden': 'true' });
   tidyM.append(icon('snooze', 'aad-ico aad-tidy-mi'), tidyS);
   tidyBtn.append(icon('snooze', 'aad-ico aad-tidy-i'), tidyW, tidyM);
