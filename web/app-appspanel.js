@@ -2,12 +2,14 @@
  * issue 2232, both on for everyone; the phone's four-section bar, app-sections.js).
  *
  * Tap Apps: a slim panel above the tile instead of the full-screen Apps sheet. Top to bottom: \"Search apps\" alone,
- * Pinned (the owner's pinned apps, in order, with Edit) ending in a View all apps row, Recent (every app open on the
- * phone, pinned ones too, then the last apps used that are not pinned, up to four rows; each with a pin and an × that
- * closes an open app and takes it off Recent, issue 2350). Search shows matching installed apps, best
- * first; Enter opens the best. All apps is Installed (A–Z, the App Store among them), then Available with Get (issue
- * 2271). Edit: drag to reorder, minus to unpin, Pin apps (every app with its pin), Done. Long-press a row: Add to home
- * screen when the app can be pinned (ux#2001), then Pin or Unpin. Tap outside, swipe the panel right or down, or Back closes it.
+ * Pinned (the owner's pinned apps, in order, with Edit), Recent (every app open on the phone, pinned ones too, then
+ * the last apps used that are not pinned, up to four rows; each with a pin and an × that closes an open app and takes
+ * it off Recent, issue 2350), then a fixed bottom row: View all apps on the left, App Store on the right (issue 2631).
+ * Search shows matching installed apps, best first; Enter opens the best. View all apps lists installed apps only
+ * (A–Z, the App Store among them); App Store opens the full Store the normal way, in the slot whose menu this is (a
+ * window on the desktop), never a slide-up panel. Edit: drag to reorder, minus to unpin, Pin apps (every app with its
+ * pin), Done. Long-press a row: Add to home screen when the app can be pinned (ux#2001), then Pin or Unpin. Tap
+ * outside, swipe the panel right or down, or Back closes it.
  * Hold either slot (350 ms, from any tab): the same panel; slide onto a row and let go to pick it, let go on nothing to
  * close it. In the Messenger slot's menu a pick puts that app in the slot; the Apps slot is left alone.
  * While Apps is the section in front, a sideways swipe anywhere on the bar steps one app through Recent (left = older,
@@ -30,13 +32,10 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
   function apOn() {
     try { return !!apBar()?.on?.(); } catch (_) { return false; }
   }
-  /* View all apps and App Store (wizard-ux issue 2631, switch wizard/apps-menu-store, off by default): the menu ends in
-   * one fixed row, View all apps on the left (installed apps only, no Available or Get) and an App Store text button on
-   * the right that opens the Store the normal way, in the slot whose menu this is (a window on the desktop), never the
-   * panel (issue 2234); a pick of the App Store's own row here does the same. Off: View all apps ends Pinned as before. */
-  function apStoreRow() {
-    try { return (document.documentElement.getAttribute('data-tweaks') || '').split(' ').includes('wizard/apps-menu-store'); } catch (_) { return false; }
-  }
+  /* View all apps and App Store (wizard-ux issue 2631, on for everyone): the menu ends in one fixed row, View all apps
+   * on the left (installed apps only, no Available or Get) and an App Store text button on the right that opens the
+   * Store the normal way, in the slot whose menu this is (a window on the desktop), never the panel (issue 2234); a
+   * pick of the App Store's own row here does the same. */
   /* ---- the lists ---- */
   // An agent's chats are the tile `agent:<id>` (core/apps.js); the box's ui-preferences take app ids without a colon,
   // so the lists store it as `agent.<id>` and read it back (ux#1989: a starred agent never stuck).
@@ -137,13 +136,14 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
     pin: apSvg('<path d="M9 3.5h6l-1 6.5 3.5 3.5h-11L10 10z"/><path d="M12 13.5V21"/>'),
   };
   /* Apps menu contents (wizard-ux issue 2271, on for everyone since the switch wizard/apps-menu-list went; Robert's round
-   * 28 layout, James and Robert, 30 Nov): the header is the search field only (no All apps or Get apps button), Favorites
-   * is Pinned (a pin mark), a text-only View all apps row ends Pinned and opens All apps in this card (Back returns),
-   * each Recent row has a pin beside its X, All apps is one list (Installed, with the App Store as a row, then Available:
-   * the App Store's apps not installed here, each with Get, a ring while it installs, then Open), the panel is three
-   * quarters wide (core/phone-sections.css) and a long press offers Add to home screen first, then Pin or Unpin. */
-  // Available: the App Store's own listing (the Store app's store-data route, as the Apps views' Get more reads it),
-  // apps with a screen that are not installed; one read per minute at most, again after an install.
+   * 28 layout, James and Robert, 30 Nov; superseded for the end of the list by issue 2631, also on for everyone): the
+   * header is the search field only (no All apps or Get apps button), Favorites is Pinned (a pin mark), each Recent row
+   * has a pin beside its X, the menu ends in a fixed row (View all apps, App Store), View all apps opens All apps in
+   * this card (Back returns) with one list, Installed (the App Store a row among them, A–Z, no Available or Get here),
+   * the panel is three quarters wide (core/phone-sections.css) and a long press offers Add to home screen first, then
+   * Pin or Unpin. */
+  // The App Store's own listing (the Store app's store-data route, as the Messenger slot's Get Messenger offer reads
+  // it, apSlotOffer), apps with a screen that are not installed; one read per minute at most, again after an install.
   var apStore = { list: null, at: 0, busy: false, err: false }, apGets = {}, apS = null;
   const AP_SID = /^[a-z0-9][a-z0-9-]{0,63}$/, apNap = ms => new Promise(ok => setTimeout(ok, ms));
   const apBase = () => new URL('./', document.baseURI || location.href);
@@ -211,14 +211,6 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
     if (st === 'busy') return `<button class="ap-getb ap-ring" type="button" data-apget-app="${esc(x.id)}" data-state="busy" aria-label="Installing ${esc(x.name)}" disabled><span class="ap-spin" aria-hidden="true"></span></button>`;
     return st === 'open' ? `<button class="ap-getb ap-openb" type="button" data-apget-app="${esc(x.id)}" data-state="open" aria-label="Open ${esc(x.name)}">Open</button>`
       : `<button class="ap-getb" type="button" data-apget-app="${esc(x.id)}" data-state="get" aria-label="Get ${esc(x.name)}">Get</button>`;
-  }
-  function apAvailHtml() {
-    apStoreLoad(false);
-    const l = (apStore.list || []).filter(x => apGets[x.id] || !apMatch(x));
-    const body = !apStore.list ? `<p class="ap-none">${apStore.err ? 'The App Store could not be reached' : 'Loading\u2026'}</p>`
-      : l.length ? `<div class="ap-list" role="list">${l.map(x => `<div class="ap-row ap-avail" data-aprow="${esc(x.id)}"><span class="ap-open ap-still">${ico('span', 'ap-ic', { id: x.host, name: x.name })}<span class="ap-nm">${esc(x.name)}</span></span>${apGetBtn(x)}</div>`).join('')}</div>`
-      : '<p class="ap-none">You have every app</p>';
-    return apHead('Available') + body;
   }
   const apEl = document.createElement('section'), apScrim = document.createElement('div');
   apScrim.className = 'ap-scrim'; apScrim.id = 'apScrim';
@@ -290,7 +282,7 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
     }
     if (apState.view === 'all' && !apState.add) {
       return `${apHead(`<button class="ap-ib ap-back" type="button" data-apback aria-label="Back">${AP_I.back}</button>All apps`)}${apHead('Installed')}
-        <div class="ap-list" role="list">${apAll().filter(a => apFits(a) && !apGetting(a.id)).map(a => apRow(a)).join('')}</div>${apStoreRow() ? '' : apAvailHtml()}`;
+        <div class="ap-list" role="list">${apAll().filter(a => apFits(a) && !apGetting(a.id)).map(a => apRow(a)).join('')}</div>`;
     }
     if (apState.view === 'all') { // Pin apps: every app with its pin
       return `${apHead(`<button class="ap-ib ap-back" type="button" data-apback aria-label="Back">${AP_I.back}</button>Pin apps`, '<button class="ap-tb" type="button" data-apdone>Done</button>')}
@@ -304,10 +296,8 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
       ? `<div class="ap-row ap-editing" data-aprow="${esc(a.id)}"><button class="ap-ib ap-minus" type="button" data-apminus="${esc(a.id)}" aria-label="Unpin ${esc(a.name)}">${AP_I.minus}</button><span class="ap-open ap-still">${ico('span', 'ap-ic', a)}<span class="ap-nm">${esc((window.WizCore?.listName?.(a) || a.name))}</span></span><span class="ap-ib ap-drag" data-apdrag="${esc(a.id)}" role="button" aria-label="Drag ${esc(a.name)} to reorder">${AP_I.drag}</span></div>`
       : apRow(a)).join('');
     const add = `<button class="ap-add" type="button" data-apadd>${AP_I.pin}<span>Pin apps</span></button>`;
-    // A text-only View all apps row ends Pinned (not while editing).
-    const all = !apState.edit && !apStoreRow() ? '<button class="ap-viewall" type="button" data-apall>View all apps</button>' : '';
-    const favBody = favs.length ? `<div class="ap-list" role="list" data-apfavs>${favRows}</div>${apState.edit ? add : ''}${all}`
-      : `<p class="ap-empty">Pin apps to keep them here</p>${add}${all}`;
+    const favBody = favs.length ? `<div class="ap-list" role="list" data-apfavs>${favRows}</div>${apState.edit ? add : ''}`
+      : `<p class="ap-empty">Pin apps to keep them here</p>${add}`;
     const pinB = a => `<button class="ap-ib ap-pin" type="button" data-appin="${esc(a.id)}" aria-label="Pin ${esc(a.name)}">${AP_I.pin}</button>`;
     // An open app's × closes it (wizard-ux issue 2350); a pinned open app has no pin of its own here (Pinned shows it).
     const open = apOpenIds(), favSet = new Set(apFavs());
@@ -315,9 +305,9 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
     const recBody = rec.length || home ? apHead('Recent') + `<div class="ap-list" role="list">${rec.map(a => apRow(a, `${favSet.has(a.id) ? '' : pinB(a)}${xB(a)}`)).join('')}${home ? apRow(home, pinB(home), ' ap-home') : ''}</div>` : '';
     return apSlotOffer() + apHead(`<span class="ap-pinmark">${AP_I.pin}</span>Pinned`, favs.length || apState.edit ? editBtn : '') + favBody + recBody;
   }
-  // The fixed bottom row (issue 2631): not while editing Pinned or pinning apps, nor where there is no App Store.
+  // The fixed bottom row (issue 2631): not while editing Pinned or pinning apps.
   function apFootHtml() {
-    if (!apStoreRow() || apState.edit || apState.add) return '';
+    if (apState.edit || apState.add) return '';
     const st = APP['app-store'] && apFits(APP['app-store']) ? '<button class="ap-storeb" type="button" data-apstore>App Store</button>' : '';
     return `<button class="ap-viewall" type="button" data-apall${apState.view === 'all' ? ' aria-current="page"' : ''}>View all apps</button>${st}`;
   }
@@ -344,7 +334,7 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
     apState = { ...apState, open: true, view: 'home', edit: false, add: false, target, hold: how === 'hold', cur: apHolds(target) };
     apEl.dataset.target = target;
     apBar()?.menu?.(target, true);
-    apStoreLoad(false); // All apps' Available list, read ahead
+    apStoreLoad(false); // the Messenger slot's Get offer, read ahead
     // Hold cards within thumb reach (wizard-ux issue 2630, switch wizard/hold-cards-thumb, off): the phone's card opens
     // on its end, Recent, right above the slot the thumb is on, also when Pinned and Recent are taller than the card.
     apQ.value = ''; apEl.hidden = false; apScrim.hidden = false; apPaint(); apBody.scrollTop = window.WizCore.phoneBar?.thumb?.() ? apBody.scrollHeight : 0;
@@ -365,7 +355,7 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
     const target = apState.target; apClose(); apOpened(a.id);
     // The Messenger slot's menu: the app goes in that slot.
     if (target === 'slot' && apBar()?.pin) { apBar().pin(a.id); return; }
-    tapOpen(a, null, false, a.id === 'app-store' && apStoreRow()); // switch on (issue 2631): the App Store in this slot, not the panel
+    tapOpen(a, null, false, a.id === 'app-store'); // issue 2631: the App Store in this slot, not the panel
   }
   phoneBack?.watch?.(() => apState.open, () => { apClose(); return 'apps-panel'; }, 'apps-panel');
   apScrim.addEventListener('click', () => apClose());
