@@ -523,20 +523,16 @@
     if (m) return { query: m[1].trim(), tab: 'all', strong: false };
     return null;
   }
-  /* Apps the owner's agent built that run as a preview beside their chat until he saves them (switch
-   * wizard/agent-build-previews, off; App Manager store-install/_previews): out of Apps, search and pickers, still
-   * openable. With the switch off nothing is read and nothing is hidden, as before. */
-  const PREVIEW_SWITCH = 'wizard/agent-build-previews', PREVIEW_KEY = 'wz.app-previews.v1';
-  const previewsOn = () => { try { return String(document.documentElement.dataset.tweaks || '').split(/\s+/).includes(PREVIEW_SWITCH); } catch (_) { return false; } };
+  /* Apps the owner's agent built that run as a preview beside their chat until he saves them (on for everyone; App
+   * Manager store-install/_previews): out of Apps, search and pickers, still openable. */
+  const PREVIEW_KEY = 'wz.app-previews.v1';
   let PREVIEWS = (() => { try { const o = JSON.parse(localStorage.getItem(PREVIEW_KEY) || '{}'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch (_) { return {}; } })();
   const previewsChanged = () => { listeners.forEach(fn => fn()); document.dispatchEvent(new CustomEvent('wizard:previews-changed')); };
-  window.WizCore.previewsOn = previewsOn;
-  window.WizCore.appPreviews = () => (previewsOn() ? PREVIEWS : {});
+  window.WizCore.appPreviews = () => PREVIEWS;
   window.WizCore.refreshPreviews = async () => {
-    if (!previewsOn()) return {};
     try {
       const r = await fetch('/wizard-os-home/store-install/_previews', { credentials: 'same-origin', cache: 'no-store' });
-      // 404: an App Manager without previews (or with its switch off) runs none.
+      // 404: an App Manager without previews (an older build) runs none.
       const next = r.ok ? ((await r.json())?.previews || {}) : (r.status === 404 ? {} : null);
       if (!next || typeof next !== 'object' || JSON.stringify(next) === JSON.stringify(PREVIEWS)) return PREVIEWS;
       PREVIEWS = next;
@@ -546,15 +542,9 @@
     return PREVIEWS;
   };
   window.WizCore.refreshPreviews();
-  // The switch turning on reads the previews; turning off shows the apps it hid again.
-  try {
-    addEventListener('focus', () => window.WizCore.refreshPreviews());
-    let was = previewsOn();
-    new MutationObserver(() => { const on = previewsOn(); if (on === was) return; was = on; if (on) window.WizCore.refreshPreviews(); if (Object.keys(PREVIEWS).length) previewsChanged(); })
-      .observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] });
-  } catch (_) {}
+  try { addEventListener('focus', () => window.WizCore.refreshPreviews()); } catch (_) {}
   // Maintenance stays addressable by deep link/voice, but is not an ordinary Apps entry; so does a preview.
-  window.WizCore.isMaintenanceApp = a => a?.id === 'wizard-supervisor' || (previewsOn() && Object.prototype.hasOwnProperty.call(PREVIEWS, a?.id));
+  window.WizCore.isMaintenanceApp = a => a?.id === 'wizard-supervisor' || Object.prototype.hasOwnProperty.call(PREVIEWS, a?.id);
   window.WizCore.isInDevelopment = a => !!a && DEV.has(String(a.id));
   // One registry per shell, built once and shared. Building one dispatches 'wizard:apps' and subscribes it
   // forever, so a fresh registry per call looped (home-screen icon refresh → registry → event → refresh)
