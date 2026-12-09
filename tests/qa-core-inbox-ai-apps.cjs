@@ -72,7 +72,7 @@ async function run(browser, { shell, skin, name, storage = {}, look = null }) {
     await p.screenshot({ path: path.join(out, `${shell}-${skin}-${name}-chats.png`) });
     // A notification opened in the chat window: one yellow message with Done, Snooze and Resolve this.
     entry.opened = await p.evaluate(id => !!window.WosSkinHost.inboxAct?.('open', id), NOTES[0].id); await nap(1200);
-    entry.noteThread = await p.evaluate(() => [...document.querySelectorAll('.ch-notif-thread .msg.ch-notif')].filter(n => n.getClientRects().length).map(n => getComputedStyle(n.querySelector('.bub') || n).backgroundColor));
+    entry.noteThread = await p.evaluate(() => [...document.querySelectorAll('.ch-notif-thread .ch-acard.is-open .ch-acard-body')].filter(n => n.getClientRects().length).map(n => getComputedStyle(n.querySelector('.bub') || n).backgroundColor));
     entry.resolveButton = await p.evaluate(() => [...document.querySelectorAll('.ch-notif-thread [data-chact="resolve"]')].some(n => n.getClientRects().length));
     await p.screenshot({ path: path.join(out, `${shell}-${skin}-${name}-notification.png`) });
     await p.keyboard.press('Escape').catch(() => {}); await nap(300);

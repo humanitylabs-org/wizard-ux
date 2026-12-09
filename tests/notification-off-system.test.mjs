@@ -108,19 +108,18 @@ test('System row on Chats lists those notices in Chats', async () => {
   assert.equal(B.nameOf('system:app-updates'), 'App updates');
 });
 
-test('a notification asks "<row> go to", never "Notifications notifications go to"', () => {
+test('the quiet thread\'s "From <app>" line names the right app, never "Notifications"', () => {
   const B = boot().WosBell;
   assert.equal(B.ask('notifications', 'Notifications'), 'Notifications go to');
   assert.equal(B.ask('system:app-updates', 'App updates'), 'App updates go to');
   assert.equal(B.ask('messenger', 'Messenger'), 'Messenger notifications go to');
-  // the thread's real "where these go" line (core/chats-drafts.js noteRouteHtml) asks the bell for its words
+  // the quiet thread's own line (core/chats-drafts.js noteRouteQuiet) names the app directly, not through B.ask
   const drafts = read('web/core/chats-drafts.js');
-  const from = drafts.indexOf('  const APP_NOTE ='), code = drafts.slice(from, drafts.indexOf('  // "More from Money', from));
-  const words = (B2, NV) => { const c = { window: { WosBell: B2 }, esc: String, noteQuiet: () => false }; vm.createContext(c); vm.runInContext(code + '\nthis.f = noteRouteHtml;', c); return /<span>([^<]*)<\/span>/.exec(c.f(NV))?.[1]; };
+  const from = drafts.indexOf('  const APP_NOTE ='), code = drafts.slice(from, drafts.indexOf('  // Picked in the notification', from));
+  const names = (B2, NV) => { const c = { window: { WosBell: B2, WizConfig: { agent: () => 'Oscar' } }, esc: String }; vm.createContext(c); vm.runInContext(code + '\nthis.f = noteRouteQuiet;', c); return /<b>([^<]*)<\/b>/.exec(c.f(NV))?.[1]; };
   const bell = { ...B, picker: () => '<picker>', chatsAvailable: true, nameOf: id => ({ notifications: 'Notifications', messenger: 'Messenger' })[id] };
-  assert.equal(words(bell, { id: 'x', item: { app: 'messenger' } }), 'Messenger notifications go to');
-  assert.equal(words(bell, { id: 'y', item: null }), 'Notifications go to');
-  assert.equal(words({ ...bell, ask: undefined }, { id: 'y', item: null }), 'Notifications notifications go to', 'an older bell without ask() keeps the old words');
+  assert.equal(names(bell, { id: 'x', item: { app: 'messenger' } }), 'Messenger');
+  assert.equal(names(bell, { id: 'y', item: null }), 'Oscar', 'Wizard\'s own alerts carry the agent\'s name, never "Notifications"');
 });
 
 test('unknown routes and ids are refused', () => {
