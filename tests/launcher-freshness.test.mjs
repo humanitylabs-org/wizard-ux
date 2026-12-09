@@ -11,7 +11,7 @@ test('focus refresh coalesces reads and failed/malformed snapshots retain the li
   const ctx = {window,document,CustomEvent:class{},URL,location:new URL('https://wizard.test/'),
     localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)},
     addEventListener:(name,fn)=>events.set(name,fn),fetch:async(url)=>{
-      if (String(url).includes('/app-logos')) return {ok:false}; // app logos are read beside the list (core/apps.js)
+      if (String(url).includes('/app-logos') || String(url).includes('_previews')) return {ok:false}; // read beside the list (core/apps.js), not counted here
       calls++;
       if(mode==='throw') throw new Error('offline');
       if(mode==='hold') await new Promise(r=>{release=r;});
@@ -45,7 +45,7 @@ test('opening a picker during an older fetch queues one fresh snapshot after tha
   const ctx = {window,document:{hidden:false,addEventListener:(k,f)=>events.set(k,f)},CustomEvent:class{},URL,
     location:new URL('https://wizard.test/'),localStorage:{getItem:()=>null,setItem(){}},
     addEventListener:(k,f)=>events.set(k,f),fetch:async(url)=>{
-      if (String(url).includes('/app-logos')) return {ok:false}; // app logos are read beside the list (core/apps.js)
+      if (String(url).includes('/app-logos') || String(url).includes('_previews')) return {ok:false}; // read beside the list (core/apps.js), not counted here
       calls++; const captured = snapshot;
       if (hold) await new Promise(r=>releases.push(r));
       return {ok:true,json:async()=>captured};

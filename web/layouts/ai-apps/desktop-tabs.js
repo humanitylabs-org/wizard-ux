@@ -24,8 +24,7 @@ export function tabsPart({ aadVars, api, applySizes, appName, appTile, badgeText
     b.append(ic, el('span', 'aad-vtn', { text: name }));
     // A pin whose app is reinstalling or updating (no page right now): kept, and says so; a click waits for it.
     if (pinned && !open && d.id !== CHATS && !api.apps.list().some(a => a && a.id === d.id)) { b.classList.add('is-waiting'); b.title = name + ' · getting ready'; b.setAttribute('aria-busy', 'true'); }
-    // An app the agent built that isn't saved yet (core/apps.js appPreviews, switch wizard/agent-build-previews): it runs
-    // beside its chat as a preview.
+    // An app the agent built that isn't saved yet (core/apps.js appPreviews): it runs beside its chat as a preview.
     if (Object.prototype.hasOwnProperty.call(globalThis.WizCore?.appPreviews?.() || {}, d.id)) { b.classList.add('is-preview'); b.append(el('span', 'aad-vtpv', { text: 'Preview' })); }
     if (n) b.append(el('b', 'aad-vtb', { 'aria-hidden': 'true', text: n }));
     if (!pinned) {
