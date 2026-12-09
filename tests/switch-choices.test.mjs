@@ -45,9 +45,7 @@ test('the groups, each member naming its group in its manifest', () => {
 
 // ---- 5: a clash is declared, never found later ----
 // Existing overlaps that are one switch building on another (not two looks for one spot), reviewed for issue 2269.
-const LAYERED = {
-  'wizard/ai-chats + wizard/phone-chat-bar': 'the phone chat bar fits the AI chats header on one line',
-};
+const LAYERED = {};
 const sameChoice = p => { const [a, b] = p.split(' + '); const g = manifest(a).choice; return !!g && g === manifest(b).choice; };
 
 test('the scan finds the clashes the issue measured (it reads what really decides the screen)', () => {

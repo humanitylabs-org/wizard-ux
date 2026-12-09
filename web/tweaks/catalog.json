@@ -29,7 +29,6 @@
     "wizard/thread-no-bar",
     "wizard/message-menu",
     "wizard/ai-chats",
-    "wizard/phone-chat-bar",
     "wizard/attention-triage",
     "wizard/phone-bottom-tabs"
   ],
