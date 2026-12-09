@@ -21,7 +21,7 @@ const secs = s => [...s.matchAll(/data-sec="(\w+)"/g)].map(x => x[1]);
 const draw = (PB, o = {}) => PB.html(PB.tiles({ CHATS_APP, slotApp: app('messenger', 'Messenger'), appsApp: o.appsApp || null, badge: id => ({ wizard: '3', messenger: '2' })[id] || '' }), { here: o.here || 'chats', menu: o.menu || '' });
 
 test('switch on: Home, Apps | orb | Messages, AI chats; each tile keeps its badge, lit state and menu state', () => {
-  const { PB } = core('wizard/phone-bar-bubbles-small wizard/phone-bar-order');
+  const { PB } = core('wizard/image-zoom wizard/phone-bar-order');
   const m = draw(PB);
   assert.deepEqual(secs(m.left), ['home', 'apps']);
   assert.deepEqual(secs(m.right), ['slot', 'chats']);
@@ -35,7 +35,7 @@ test('switch on: Home, Apps | orb | Messages, AI chats; each tile keeps its badg
 });
 
 test('switch off: the order is unchanged, byte for byte the same tiles', () => {
-  const off = core('wizard/phone-bar-bubbles-small'), on = core('wizard/phone-bar-order');
+  const off = core('wizard/image-zoom'), on = core('wizard/phone-bar-order');
   const mOff = draw(off.PB), mOn = draw(on.PB);
   assert.deepEqual(secs(mOff.left), ['home', 'chats']);
   assert.deepEqual(secs(mOff.right), ['slot', 'apps']);

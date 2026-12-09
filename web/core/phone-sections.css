@@ -321,6 +321,21 @@ html:root .sec-tile > .dsg.pbf-ic > svg { display: block; width: 24px; height: 2
 html:root .sec-tile > .dsg.pbf-ic[data-pbf="chats"] { translate: 2px 0; }
 html:root .sec-tile[data-sec="chats"]:has(> .pbf-ic) > .sec-bg { left: calc(50% + 8px); }
 
+/* Smaller chat bubbles (wizard-ux issue 2633, on for everyone since 9 Dec 2026). The chats and Messages bubbles are
+ * wide, dense shapes (wizard-ux#2514), so at their full ink they read heavier than the tall, narrow Home hat and an
+ * app's own icon. Both bubbles are scaled down about their own ink centre (chats .78, Messages .84), so their shape,
+ * column centre (chats keeps its 2 px nudge) and vertical middle stay put; only the drawn svg is scaled, so the 24 px
+ * icon box, its tile, tap area, label, the bar, the orb and the safe area keep their geometry. Home, Apps and every
+ * app-supplied icon are not touched. The AI chats badge moves in with the bubble's shrinking right edge, so it keeps
+ * covering the same share of the bubble's top right (wizard-ux#2538's even badge height still applies). Both shells:
+ * the desktop's narrow AI apps window draws the same bar. */
+html:root .sec-tile > .dsg.pbf-ic[data-pbf="chats"] > svg { scale: .78; transform-origin: 12px 12.8px; }
+html:root .sec-tile > .dsg.pbf-ic[data-pbf="slot"] > svg { scale: .84; transform-origin: 12px 12.3px; }
+html:root .sec-tile[data-sec="chats"]:has(> .pbf-ic) > .sec-bg { margin-left: -1.1px; }
+html:root:not([data-shell="desktop"]) #dock[data-sections] > .sec-side > .sec-tile[data-sec="chats"]:has(> .pbf-ic) > .sec-bg {
+  margin-left: 0; translate: min(-1.1px, calc(100cqi + 4px - var(--orb, 44px) / 2 - 9px - 100%)) 0;
+}
+
 /* Full screen with a visible Exit (wizard-ux issue 2300; James, AXM call 1 Dec 2026: "Oh, that's a full screen. I guess that
  * makes sense. It just needs to be restyled."). The phone only. Full screen itself (web/app.js syncImmersive, the
  * two-finger spread in web/app-pinch.js) is unchanged; this draws a way out you can see:

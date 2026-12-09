@@ -21,7 +21,7 @@ const repo = path.resolve(__dirname, '..'), origin = 'https://phone-bar-order-26
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'phone-bar-order-evidence');
 const SKIN = process.env.QA_SKIN || 'nebula', ON = process.env.QA_SWITCH !== 'off', ID = 'wizard/phone-bar-order';
 const W = +(process.env.QA_W || 412), H = +(process.env.QA_H || 915);
-// QA_EXTRA: other switches on as well, comma separated (e.g. wizard/hold-cards-thumb,wizard/phone-bar-bubbles-small)
+// QA_EXTRA: other switches on as well, comma separated (e.g. wizard/hold-cards-thumb,wizard/image-zoom)
 const EXTRA = (process.env.QA_EXTRA || '').split(',').filter(Boolean);
 fs.mkdirSync(out, { recursive: true });
 const nap = ms => new Promise(r => setTimeout(r, ms));
