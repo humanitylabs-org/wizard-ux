@@ -60,7 +60,12 @@ window.WizCore.skinHostParts.host = function ({ backClaims, BOOT_GUESS_MS, bootG
      * gives { value } (what its go() returned); null = nobody did: the caller opens it the stock way. Opens a holder
      * starts while it runs are never routed again. */
     routeOpen(kind, detail = {}, go = null) {
-      if (skinHostVars.routing || !openRoutes.size) return null;
+      if (skinHostVars.routing) return null;
+      // (wizard-ux issue 2657) a layout that owns the chats is still loading (html[data-layout-booting]): the view the
+      // shell would open beside a thread by itself waits for it (placed, nothing run), so a reload never docks a window
+      // in the Chats desk that the layout never draws; the thread's next paint asks again
+      if (!openRoutes.size && kind === 'beside' && booting()) return Object.freeze({ value: undefined });
+      if (!openRoutes.size) return null;
       for (const h of [...openRoutes]) {
         if (h.a.dead) continue;
         let out, ran = false;

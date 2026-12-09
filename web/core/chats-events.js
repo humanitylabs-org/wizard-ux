@@ -15,9 +15,8 @@ window.WizCore.chatsParts.events = function ({ attOf, ch, CH, deferredOf, H, hol
     new MutationObserver(() => { const on = topicOn(); if (on === wasTopic) return; wasTopic = on; for (const id of Object.keys(CH)) if (W[id] && !W[id].thread) renderChats(W[id]); })
       .observe(document.documentElement, { attributes: true, attributeFilter: ['data-skin'] });
     // One reply card (wizard-ux issue 2064): an open thread repaints when its switch turns on or off, also when the
-    // switch is applied after the thread first painted. Reply buttons on the folded reply (wizard-os issue 1071, switch
-    // wizard/reply-card-buttons) repaint the same way.
-    const cardOn = () => { try { const t = (document.documentElement.dataset.tweaks || '').split(' '); return `${t.includes('wizard/reply-card')}${t.includes('wizard/reply-card-buttons')}${t.includes('wizard/reply-card-swap')}`; } catch (_) { return ''; } };
+    // switch is applied after the thread first painted.
+    const cardOn = () => { try { const t = (document.documentElement.dataset.tweaks || '').split(' '); return `${t.includes('wizard/reply-card')}${t.includes('wizard/reply-card-swap')}`; } catch (_) { return ''; } };
     let wasCard = cardOn();
     new MutationObserver(() => { const on = cardOn(); if (on === wasCard) return; wasCard = on; for (const id of Object.keys(CH)) if (W[id]?.thread && W[id].thread !== '__new__') renderThreadNow(W[id]); })
       .observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] });

@@ -1,5 +1,6 @@
 /* Swipe pop-ups away (wizard-ux issue 2596; on for everyone): the pop-ups take the finger for themselves (no page pan,
  * no text selection under a mouse drag), and the desktop toast, which lets clicks through unless it has a button, can
- * be held. */
-html:root :is(.ch-undo, #toast.toast, .wz-nx) { touch-action: none; -webkit-user-select: none; user-select: none; }
+ * be held. The AI apps view's tidy toasts (.aad-toast desktop, .ah-toast phone) too (wizard-ux issue 2658). */
+html:root :is(.ch-undo, #toast.toast, .wz-nx, .aad-toast, .ah-toast) { touch-action: none; -webkit-user-select: none; user-select: none; }
 html:root #toast.toast:is(.on, .show) { pointer-events: auto; cursor: grab; }
+html:root .aad-toast:not([hidden]) { cursor: grab; }

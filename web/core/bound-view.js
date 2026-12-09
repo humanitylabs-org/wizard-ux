@@ -42,6 +42,8 @@
  function create(H) {
    let busy = false; const off = new Map(), peekGone = new Set();
    const bound = id => H.windows().find(w => w.bound === id);
+   // the layout placed a view beside the thread without opening one (apps.routeOpens answered and ran nothing)
+   const held = t => { let ran = false; const r = window.WosSkinHost?.routeOpen?.('beside', { url: t.win.url || '', app: t.win.appId || '' }, () => { ran = true; }); return !!r && !ran; };
    function shown(wid, el) {
      if (busy) return; const w = H.win(wid); if (!w || w.app !== 'chats') return;
      busy = true; let peeked = false;
@@ -51,6 +53,10 @@
        if (!sid || b && b.bsid !== sid) { if (b) H.close(b.id); off.delete(wid); b = null; if (!sid) return; }
        if (b && el.querySelector('.ch-msgs details.steps.live')) return;
        const t = target(el, H); if (!t) { if (b) H.close(b.id); return; }
+       // (wizard-ux issue 2657) a layout that opens nothing beside a thread (AI apps) keeps no view a load before it
+       // docked on the thread's own desk: it is saved with the desk and would squeeze the chat on every reload (an app
+       // the owner opened from the view's card has a desk of its own and stays)
+       if (b && H.sameDesk?.(b.id, wid) && held(t)) { H.close(b.id); return; }
        if (b && b.bkey === t.key) { if (b.brk !== t.rk && !H.visible(b.id)) { b.brk = t.rk; H.reload(b.id); } return; }
        if (off.get(wid) === sid + '|' + t.key || !H.visible(wid)) return;
        // A view James is looking at stays put for the reply it came from; a NEW reply that links somewhere else
