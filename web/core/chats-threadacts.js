@@ -7,15 +7,9 @@
  * body below keeps chats.js's indentation so `git log -L` and patches port over. */
 window.WizCore = window.WizCore || {};
 window.WizCore.chatsParts = window.WizCore.chatsParts || {};
-/* Archive and Snooze in the open chat's header (wizard-ux issue 2080, switch wizard/header-actions, off by default):
- * Snooze, Archive and Restore leave the row under the last reply (and the list rows lose their Archive icon, tweak.css)
- * for icon buttons at the right end of the chat's header, one fixed spot like TG style. The same data-chact buttons, so
- * every tap, key and skin API keeps working. The AI apps desktop shows them in its own top row (desktop-keys.js). */
-window.WizCore.HEAD_ACTS = ['snooze', 'done', 'restore'];
 /* One Stop (wizard-os issue 1381, on for everyone, switch wizard/one-stop removed): while an open chat runs (its run,
  * or a follow-up watcher keeping it Working), the row under the last reply drops its Stop (Stop watching) and the red
  * square in the message box is the one Stop. It stops the run and the watcher (chats-threadpaint.js, chats-bind.js). */
-window.WizCore.headActsOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(/\s+/).includes('wizard/header-actions'); } catch (_) { return false; } };
 /* Open chat header like the Chats title bar (wizard-ux issue 2330, on for everyone since James's yes, 4 Dec 2026; he
  * picked option A, 2 Dec 2026): the header has no coloured status tile and shows the chat's status the way its row
  * does, right after the title: the spinner while it works, the amber dot and Needs you (Your call for a check) while it
@@ -23,8 +17,6 @@ window.WizCore.headActsOn = () => { try { return (document.documentElement.datas
 // m: 'working' | 'needs' | 'check' | '' (the row's mark, chats-inboxrows.js ibMark, for an open chat)
 window.WizCore.headMarkHtml = m => m === 'working' ? '<span class="ch-head-mk"><i class="ch-spin" role="img" aria-label="Working"></i></span>'
   : m === 'needs' || m === 'check' ? `<span class="ch-head-mk ch-post-st needs"><i class="ch-chan-dot" aria-hidden="true"></i>${m === 'check' ? 'Your call' : 'Needs you'}</span>` : '';
-// list: [{ a, icon, hint }] in the order drawn; '' when there is nothing to draw
-window.WizCore.headActsHtml = (list, esc = String) => list.length ? `<span class="ch-hacts">${list.map(({ a, icon, hint }) => `<button type="button" class="ch-hact" data-chact="${esc(a)}" aria-label="${esc(hint)}" title="${esc(hint)}">${icon}</button>`).join('')}</span>` : '';
 /* Attention votes (wizard-ux issue 2112, on for everyone since James's yes, 1 Dec 2026; the Service half is
  * wizard-agent-service issue 746). James, 29 Nov 2026: "this didn't need my attention" in Inbox and "this did need my
  * attention" in Sent, "not an action like archive, its more of a thumbs up thumbs down", "no second tap". One quiet text

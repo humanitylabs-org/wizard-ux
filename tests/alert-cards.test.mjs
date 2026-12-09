@@ -48,7 +48,7 @@ test('issue 2214: a 5-item group opens as 5 equal numbered cards, newest first, 
   assert.deepEqual(d.head, { title: '5 alerts from Oscar', sub: 'Newest first · tap one to read it' });
   assert.deepEqual([...d.doc.querySelectorAll('.ch-acards-bulk button')].map(b => b.textContent), ['Have Oscar handle all 5', 'Done with all']);
   assert.ok(d.doc.querySelector('.ch-acards + .ch-notif-route.is-quiet'), 'routing is the quiet line under the deck');
-  // the open card holds its words and its buttons, in words, two rows, the same order everywhere (no header buttons: tests/header-actions.test.mjs)
+  // the open card holds its words and its buttons, in words, two rows, the same order everywhere
   assert.equal(d.doc.querySelector('.ch-acard.is-open .ch-acard-body .bub')?.textContent, 'The redesign is live.');
   assert.deepEqual(d.cards[0].rows, [['Have Oscar handle it'], ['Later', 'Done']]);
   assert.ok(d.cards.slice(1).every(c => !c.rows.length), 'the closed cards are one line each');

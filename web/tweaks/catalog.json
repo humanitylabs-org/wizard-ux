@@ -22,7 +22,6 @@
     "wizard/smart-inbox",
     "wizard/reply-card-swap",
     "wizard/standalone-app-bottom-navigation",
-    "wizard/header-actions",
     "wizard/tg-sizing",
     "wizard/chats-messenger-view",
     "wizard/matched-chats",
@@ -43,8 +42,7 @@
       "wizard/chats-messenger-view"
     ],
     "wizard/matched-chats": [
-      "wizard/tg-sizing",
-      "wizard/header-actions"
+      "wizard/tg-sizing"
     ]
   },
   "choices": {}

@@ -112,11 +112,11 @@ test('no switch: gone from the catalog (tests/tweak-packages clears a saved choi
 test('the header wears the title bar look for everyone', () => {
   const sheet = read('web/core/chats.css') + '\n' + read('web/core/chats-title-bar.css');
   const d = createDocument(); d.documentElement.setAttribute('data-tweaks', 'wizard/update-bug-reports');
-  d.body.innerHTML = '<div class="ch-thread"><div class="ch-head"><button class="ch-back" data-chback></button><div class="ti"><button type="button" class="ti-b" data-chrename><b>T</b></button><span class="ch-head-mk ch-post-st needs"><i class="ch-chan-dot"></i>Needs you</span></div><span class="ch-hacts"><button class="ch-hact" data-chact="done"></button></span></div></div>';
-  const head = cascade(d.querySelector('.ch-head'), sheet), back = cascade(d.querySelector('.ch-back'), sheet), hact = cascade(d.querySelector('.ch-hact'), sheet), mk = cascade(d.querySelector('.ch-head-mk'), sheet);
+  d.body.innerHTML = '<div class="ch-thread"><div class="ch-head"><button class="ch-back" data-chback></button><div class="ti"><button type="button" class="ti-b" data-chrename><b>T</b></button><span class="ch-head-mk ch-post-st needs"><i class="ch-chan-dot"></i>Needs you</span></div></div></div>';
+  const head = cascade(d.querySelector('.ch-head'), sheet), back = cascade(d.querySelector('.ch-back'), sheet), mk = cascade(d.querySelector('.ch-head-mk'), sheet);
   assert.equal(head['min-height']?.value, '56px'); assert.equal(head['border-bottom']?.value, '0');
   assert.match(head.background?.value || '', /var\(--wz-base/, 'an opaque skin background');
-  for (const b of [back, hact]) { assert.equal(b.width?.value, '40px'); assert.equal(b.height?.value, '40px'); assert.equal(b['border-radius']?.value, '50%'); }
+  assert.equal(back.width?.value, '40px'); assert.equal(back.height?.value, '40px'); assert.equal(back['border-radius']?.value, '50%');
   assert.equal(mk.flex?.value, '0 0 auto', 'the mark never shrinks');
 });
 
@@ -124,7 +124,7 @@ test('the header wears the title bar look for everyone', () => {
 test('the mark sits at the right end of the title area, next to the header buttons, for any title', () => {
   const sheet = read('web/core/chats.css') + '\n' + read('web/core/chats-title-bar.css');
   const d = createDocument(); d.documentElement.setAttribute('data-tweaks', 'wizard/update-bug-reports');
-  d.body.innerHTML = '<div class="ch-thread"><div class="ch-head"><button class="ch-back" data-chback></button><div class="ti"><button type="button" class="ti-b" data-chrename><b>T</b></button><span class="ch-head-mk ch-post-st needs"><i class="ch-chan-dot"></i>Needs you</span></div><span class="ch-hacts"><button class="ch-hact" data-chact="done"></button></span></div></div>';
+  d.body.innerHTML = '<div class="ch-thread"><div class="ch-head"><button class="ch-back" data-chback></button><div class="ti"><button type="button" class="ti-b" data-chrename><b>T</b></button><span class="ch-head-mk ch-post-st needs"><i class="ch-chan-dot"></i>Needs you</span></div></div></div>';
   const mk = cascade(d.querySelector('.ch-head-mk'), sheet), ti = cascade(d.querySelector('.ti'), sheet), tb = cascade(d.querySelector('.ti-b'), sheet);
   assert.equal(ti.flex?.value, '1 1 auto', 'the title area fills the header up to the buttons');
   assert.equal(mk['margin-left']?.value, 'auto', 'the mark is pushed to the title area\'s right end');
