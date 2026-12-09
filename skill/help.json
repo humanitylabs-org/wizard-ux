@@ -338,10 +338,6 @@
     }
   },
   "switches": {
-    "wizard/home-widgets": {
-      "help": "Pin app cards or widgets to Home.",
-      "where": "Settings › Try new features › App cards and widgets on Home"
-    },
     "wizard/mac-style-notifications": {
       "help": "macOS cards top right; iOS banners.",
       "where": "Settings › Try new features › Notifications like a Mac"
