@@ -42,7 +42,7 @@ window.WizCore.desktopParts.steps = function ({ $, $$, ago, APP, appOf, APPS, C,
   }
   // The Chats + Messenger columns are stops too, by where they sit on screen: the AI chats column first, this desk's
   // windows, then the human chats column.
-  const colStop = side => { const id = twin[side], el = id && winEl(id); return el && twinShown(id) && !el.hidden && !el.classList.contains('twin-fold') && (!twin.full || twin.full === side) ? id : null; };
+  const colStop = side => { const id = twin[side], el = id && winEl(id); return el && twinShown(id) && !el.hidden && (!twin.full || twin.full === side) ? id : null; };
   function deskStops(cols = true) {
     if (cols) {
       const l = colStop('left'), r = colStop('right'), side = id => twoSides(desktopVars.W[id]) ? [[id, 'list'], [id, 'thread']] : [[id, '']];
@@ -76,13 +76,10 @@ window.WizCore.desktopParts.steps = function ({ $, $$, ago, APP, appOf, APPS, C,
     // Arriving on a desk lands on its own windows (a column is the same on every desk).
     const stops = deskStops(false); if (stops.length) goStop(stops[dir > 0 ? 0 : stops.length - 1]);
   }
-  const pinnedDesk = d => !!d?.wins.length && !!document.documentElement.dataset.pinned && typeof desktopVars.twinAside === 'function' && d.wins.every(id => desktopVars.twinAside(id));
   function goWs(i, { from } = {}) {
     if (globalThis.WosSkinHost?.panelMode) return; // no desks while a layout holds the panel
     window.WosResources?.back();
     if (!Number.isInteger(i) || i < 0 || i >= desktopVars.ws.length) return;
-    // A desk holding only pinned things (wizard-ux issue 2147) is not in the dock: its shortcut focuses the side panel.
-    if (pinnedDesk(desktopVars.ws[i]) && desktopVars.twinFocusFor?.(desktopVars.ws[i].wins)) return;
     if (i !== desktopVars.cur && !CHATS.beforeNavigate(desktopVars.ws[i].wins)) return;
     if (i === desktopVars.cur) { if (desktopVars.homeOpen) { leaveHome(); if (focused()) focusInside(focused().id); CHATS.markVisibleThreadsSeen(); } return; }
     if (desktopVars.homeOpen && desktopVars.settingsModal && !settingsOver()) parkSettings(); // Home's Settings panel waits on Home (issue 2307)
@@ -170,7 +167,7 @@ window.WizCore.desktopParts.steps = function ({ $, $$, ago, APP, appOf, APPS, C,
     if (!$('#wsList').classList.contains('arranging')) $('#wsList').innerHTML = desktopVars.ws.map((d, i) => {
       const hot = d.wins.some(id => { const w = desktopVars.W[id]; if (w?.app !== 'chats' || !w.thread) return false; const s = LIVE?.session(w.thread); return s && LIVE.isNew(s); });
       const names = d.wins.map(id => winTitle(desktopVars.W[id])).join(', ');
-      return `<button${pinnedDesk(d) ? ' hidden data-pinned-desk' : ''} class="ws${!desktopVars.homeOpen && i === desktopVars.cur ? ' cur' : ''}${d.wins.length ? ' used' : ''}${hot ? ' hot' : ''}" data-ws="${i}" aria-label="${esc(names || 'Empty desktop')} · Desktop ${C.workspaceNav.slot(i)}" aria-current="${!desktopVars.homeOpen && i === desktopVars.cur ? 'page' : 'false'}"${C.workspaceNav.slot(i) <= 9 ? ` aria-keyshortcuts="Alt+${C.workspaceNav.slot(i)}"` : ''} title="${esc(names || 'Empty desktop')}${C.workspaceNav.slot(i) <= 9 ? ` (${MOD}${C.workspaceNav.slot(i)})` : ''}">${C.workspaceNav.icon(d, desktopVars.W, appOf)}${d.wins.length || desktopVars.ws.length > 1 ? `<span class="ws-close" role="button" data-wsclose="${i}" tabindex="-1" aria-label="Close desktop ${C.workspaceNav.slot(i)}" title="Close desktop">✕</span>` : ''}</button>`;
+      return `<button class="ws${!desktopVars.homeOpen && i === desktopVars.cur ? ' cur' : ''}${d.wins.length ? ' used' : ''}${hot ? ' hot' : ''}" data-ws="${i}" aria-label="${esc(names || 'Empty desktop')} · Desktop ${C.workspaceNav.slot(i)}" aria-current="${!desktopVars.homeOpen && i === desktopVars.cur ? 'page' : 'false'}"${C.workspaceNav.slot(i) <= 9 ? ` aria-keyshortcuts="Alt+${C.workspaceNav.slot(i)}"` : ''} title="${esc(names || 'Empty desktop')}${C.workspaceNav.slot(i) <= 9 ? ` (${MOD}${C.workspaceNav.slot(i)})` : ''}">${C.workspaceNav.icon(d, desktopVars.W, appOf)}${d.wins.length || desktopVars.ws.length > 1 ? `<span class="ws-close" role="button" data-wsclose="${i}" tabindex="-1" aria-label="Close desktop ${C.workspaceNav.slot(i)}" title="Close desktop">✕</span>` : ''}</button>`;
     }).join('') + `<button class="ws ws-add" data-newdesk aria-label="New desktop" title="New desktop (${MOD}T${C.workspaceNav.slot(desktopVars.ws.length) <= 9 ? ` / ${MOD}${C.workspaceNav.slot(desktopVars.ws.length)}` : ''})">+</button>`;
     const st = $('#status'), unread = C.workspaceNav.chatsCount(LIVE);
     if (!LIVE?.ok) st.innerHTML = `<span class="off">${LIVE?.error === 'access' ? 'Sign in to Wizard' : 'Connecting…'}</span>`;
@@ -199,39 +196,6 @@ window.WizCore.desktopParts.steps = function ({ $, $$, ago, APP, appOf, APPS, C,
     if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) { e.preventDefault(); desktopMenu(b); }
     else if (e.target.matches('[data-wsclose]') && ['Enter', ' '].includes(e.key)) { e.preventDefault(); e.stopPropagation(); closeDesktop(+e.target.dataset.wsclose); }
   });
-  /* The dock moves (wizard-ux issue 2147, switch wizard/desktop-dials; WosExperience.dials is null while it is off):
-   * right-click an empty part of it › Move to…, or drag it by an empty part to the edge you want (the nearest edge to
-   * where it is let go). A desk keeps its own menu and drag. */
-  {
-    const NAMES = { top: 'Top', bottom: 'Bottom', left: 'Left', right: 'Right' }, bar = $('#bar'), root = document.documentElement;
-    const dials = () => window.WosExperience?.dials || null;
-    // Away from the top only the app icons (.bar-l) are the dock; the top bar stays put (try-wizard issue 211).
-    const free = t => !t.closest?.('button, a, input, textarea, select, #voicePill, [data-slot] > *') && (dials()?.dock === 'top' || !!t.closest?.('.bar-l'));
-    const moveDock = dock => { void window.WosExperience.setDials({ dock }); };
-    bar.addEventListener('contextmenu', e => {
-      const d = dials(); if (!d || !free(e.target)) return;
-      e.preventDefault();
-      window.WosContextMenu.open({ anchor: bar, x: e.clientX, y: e.clientY, label: 'Move the dock to', items: d.docks.filter(v => v !== d.dock).map(v => ({ label: `Move to ${NAMES[v].toLowerCase()}`, action: () => moveDock(v) })) });
-    });
-    const edgeAt = (x, y) => { const w = innerWidth || 1, h = innerHeight || 1, dist = { top: y / h, bottom: (h - y) / h, left: x / w, right: (w - x) / w }; return Object.keys(dist).sort((a, b) => dist[a] - dist[b])[0]; };
-    let dd = null;
-    bar.addEventListener('pointerdown', e => {
-      if (e.button !== 0 || !dials() || !free(e.target)) return;
-      dd = { id: e.pointerId, x: e.clientX, y: e.clientY, on: false };
-    });
-    addEventListener('pointermove', e => {
-      if (!dd || e.pointerId !== dd.id) return;
-      if (!dd.on) { if (Math.hypot(e.clientX - dd.x, e.clientY - dd.y) < 24) return; dd.on = true; try { bar.setPointerCapture(dd.id); } catch (_) {} root.toggleAttribute('data-dock-dragging', true); }
-      root.dataset.dockDrop = edgeAt(e.clientX, e.clientY);
-    });
-    const end = e => {
-      if (!dd || e.pointerId !== dd.id) return;
-      const d = dd; dd = null; if (!d.on) return;
-      const to = root.dataset.dockDrop; root.removeAttribute('data-dock-dragging'); delete root.dataset.dockDrop;
-      if (to && to !== dials()?.dock && e.type === 'pointerup') moveDock(to);
-    };
-    addEventListener('pointerup', end); addEventListener('pointercancel', end);
-  }
   /* Arrange desktops: drag one along the top bar (touch: press and hold, then drag), or ⌥⇧[ / ⌥⇧] for the one in
    * front. Desks keep their stable IDs, so open apps never remount; the new order syncs like any desk change. */
   function moveDesk(from, to) {

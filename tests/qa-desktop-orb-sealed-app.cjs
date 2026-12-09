@@ -12,7 +12,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path');
 const { chromium } = require('../tools/qa-playwright.cjs');
-const { boot, nap } = require('./qa-desktop-dials.cjs');
+const { boot, nap } = require('./qa-desktop-boot.cjs');
 const web = process.env.QA_WEB || path.join(__dirname, '..', 'web');
 const out = process.env.QA_OUT || path.join(__dirname, '..', 'desktop-orb-sealed-evidence');
 const BROKEN = process.env.QA_EXPECT === 'broken';
@@ -39,7 +39,7 @@ const report = { web, expect: BROKEN ? 'broken' : 'fixed', cases: [] };
   try {
     for (const [mode, sealed, width, height, page = APP] of CASES) {
       const name = `${mode}-${width}`, entry = { name }; report.cases.push(entry);
-      const b = await boot(browser, { view: 'ai-apps', on: false, width, height });
+      const b = await boot(browser, { view: 'ai-apps', width, height });
       try {
         await b.context.route('**/messenger/**', r => r.fulfill({ body: page, contentType: 'text/html', headers: { 'access-control-allow-origin': '*' } }));
         if (sealed) {   // the box's nginx writes the shell-only token into the page when the boundary is on

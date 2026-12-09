@@ -378,19 +378,19 @@ test('⌥L flips Dark / Light within the same skin, shown on the Settings gear; 
 /* Desktop keys refresh (wizard-ux issue 2227): one hold-left-⌥ map around the Chats + Messenger view, on for everyone.
  * Browser proof (4 dock edges x Desks / Chats + Messenger x 1280 / 1440 / 1920, every key): tests/qa-desktop-keys-refresh.cjs. */
 const pickanySrc = readFileSync(new URL('../web/desktop/desktop-pickany.js', import.meta.url), 'utf8');
-const pinnedDoc = pinned => ({ activeElement: null, documentElement: { dataset: { pinned, tweaks: 'wizard/desktop-dials wizard/chats-messenger-view' } } });
+const pinnedDoc = pinned => ({ activeElement: null, documentElement: { dataset: { pinned, tweaks: 'wizard/chats-messenger-view' } } });
 
-test('keys refresh: ⌥L is always Dark / Light and ⌥R always refresh; ⌥⇧I / ⌥⇧M fold the columns', () => {
+test('keys refresh: ⌥L is always Dark / Light and ⌥R always refresh; ⌥⇧I has no fold binding left', () => {
   for (const pinned of ['both', 'ai', 'messenger', '']) {
     const k = desktopKeys({ document: pinnedDoc(pinned) });
     k.key('KeyL'); assert.deepEqual(k.calls.at(-1), ['flipLight'], 'L ' + pinned);
     k.key('KeyR'); assert.deepEqual(k.calls.at(-1), ['reloadCurrent'], 'R ' + pinned);
   }
-  const folds = [], k = desktopKeys({ document: pinnedDoc('both'), twinFold: side => { folds.push(side); return true; } });
-  k.key('KeyI', { shiftKey: true }); k.key('KeyM', { shiftKey: true });
-  assert.deepEqual(folds, ['left', 'right']);
-  const none = desktopKeys({ document: pinnedDoc(''), twinFold: () => false }); none.key('KeyI', { shiftKey: true });
-  assert.equal(none.names().at(-1), 'toast', 'no dials: a word, never another key');
+  // The dials switch that drove folding is gone and so is the ⌥⇧I/⌥⇧M fold binding: ⌥⇧I now falls through
+  // to plain ⌥I's own behavior (open the chat list), never a fold toast.
+  const none = desktopKeys({ document: pinnedDoc('') });
+  none.key('KeyI', { shiftKey: true });
+  assert.equal(none.names().at(-1), 'openChatsList', 'no fold feature: ⌥I behavior either way');
 });
 
 test('keys refresh: ⌥E archives and ⌥B snoozes the open chat; ⌥X still resolves', () => {
@@ -426,33 +426,18 @@ test('keys refresh: ⌥M is the human chats column; outside the view it opens th
   assert.deepEqual(run({ humanCol: () => ({ id: 'r1' }), winEl: () => ({ querySelector: () => null }), focused: () => null, log() {} }), ['twinFocus']);
 });
 
-test('keys refresh: the guide puts a dock chip on the side facing the screen and drops the words', () => {
-  const at = dock => {
-    const g = keysGuide({ rect: n => n.id === 'logo' ? { left: 700, right: 736, top: 400, bottom: 434, width: 36, height: 34, x: 700, y: 400 } : null });
-    g.document.documentElement.dataset.dock = dock;
-    g.show(false);
-    const c = g.document.querySelectorAll('#keyHints .kh-chip').find(n => n.target?.id === 'logo');
-    return { x: parseInt(c.style.left), y: parseInt(c.style.top), words: g.document.querySelectorAll('#keyHints .kh-lab').length };
-  };
-  // Home measures 700..736 x 400..434; a chip is 20 x 16
-  assert.deepEqual(at('top'), { x: 708, y: 437, words: 0 }, 'top dock: below');
-  assert.deepEqual(at('bottom'), { x: 708, y: 381, words: 0 }, 'bottom dock: above');
-  assert.deepEqual(at('left'), { x: 739, y: 409, words: 0 }, 'left dock: to its right');
-  assert.deepEqual(at('right'), { x: 677, y: 409, words: 0 }, 'right dock: to its left');
-});
-
-test('keys refresh: the column title bars name ⌥⇧I / ⌥⇧M and ⌥F', () => {
+test('keys refresh: the column title bars name ⌥F; folding is gone with the dials switch', () => {
   const twinCode = readFileSync(new URL('../web/desktop/desktop-twin.js', import.meta.url), 'utf8');
   const bar = () => {
-    const html = { dataset: { tweaks: 'wizard/desktop-dials wizard/chats-messenger-view', deskView: 'chats-messenger', pinned: 'both' }, toggleAttribute() {} };
+    const html = { dataset: { tweaks: 'wizard/chats-messenger-view', deskView: 'chats-messenger' }, toggleAttribute() {} };
     const stage = { clientWidth: 1388, style: { setProperty() {}, removeProperty() {} }, querySelector: () => null, appendChild: n => n, addEventListener() {} };
     const ctx = { window: { WizCore: {} }, document: { documentElement: html, activeElement: null, getElementById: () => null, createElement: () => ({}), querySelector: () => null }, MutationObserver: class { observe() {} }, localStorage: { getItem: () => null, setItem() {} }, setTimeout: () => 0, requestAnimationFrame: () => 0 };
     vm.createContext(ctx); vm.runInContext(twinCode, ctx);
-    const APP = { messenger: { id: 'messenger', kind: 'wizard', name: 'Messenger', url: '/messenger/' } }, twin = { left: null, right: 'r1', open: { left: false, right: true }, full: '', fold: { left: false, right: false } };
+    const APP = { messenger: { id: 'messenger', kind: 'wizard', name: 'Messenger', url: '/messenger/' } }, twin = { left: null, right: 'r1', open: { left: false, right: true }, full: '' };
     const part = ctx.window.WizCore.desktopParts.twin({ $$: () => [], APP, APPS: [APP.messenger], appOf: () => APP.messenger, CHATS: {}, desktopVars: { W: { r1: { id: 'r1', app: 'frame', appId: 'messenger' } } }, esc: String, ico: () => '', mountWin: () => ({}), render() {}, save() {}, stage, toast() {}, twin, twinOn: () => true, twinSides: () => ['left', 'right'], uid: () => 'x', winTitle: () => 'Messenger' });
     return part.twinBar({ id: 'r1', app: 'frame', appId: 'messenger' }, APP.messenger);
   };
-  assert.match(bar(), /aria-keyshortcuts="Alt\+Shift\+M"/); assert.match(bar(), /title="Fold \(⌥⇧M\)"/); assert.match(bar(), /aria-keyshortcuts="Alt\+F"/);
+  assert.doesNotMatch(bar(), /twin-fold/, 'no fold button left'); assert.match(bar(), /aria-keyshortcuts="Alt\+F"/);
 });
 
 test('keys refresh: ⌥[ ] step the AI chats column, this desk, then the human chats column, by screen position', () => {

@@ -395,10 +395,6 @@
       "help": "Both chat apps share one look.",
       "where": "Settings › Try new features › Chats and Messenger as a matched pair"
     },
-    "wizard/desktop-dials": {
-      "help": "Dock edge, pins.",
-      "where": "Settings › Appearance › Dock position"
-    },
     "wizard/chats-messenger-view": {
       "help": "Desktop: Chats left, Messenger right.",
       "where": "Settings › Appearance › Shell view › Chats + Messenger"
