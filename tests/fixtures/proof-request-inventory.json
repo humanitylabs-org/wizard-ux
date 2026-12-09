@@ -712,7 +712,7 @@
       "status": "not-exercised",
       "source": "web/core/apps.js",
       "kind": "read",
-      "note": "Only read while the switch wizard/agent-build-previews is on (apps the owner's agent built, running beside their chat until saved; off by default and in the QA harnesses, which send no data-tweaks for it). Its save (store-install/_previews/<id>/save, core/chats-threadpaint.js) is only posted from a preview row. Refused and collected, never answered, if a flow reaches it."
+      "note": "Read on every page load (apps the owner's agent built, running beside their chat until saved); the QA harnesses never build an app, so none answer. Its save (store-install/_previews/<id>/save, core/chats-threadpaint.js) is only posted from a preview row. Refused and collected, never answered, if a flow reaches it."
     },
     "/wizard-os-home/store-install/_feature-switches": {
       "status": "not-exercised",

@@ -447,10 +447,6 @@
       "help": "Status strip on Home.",
       "where": "Settings › Try new features › Machines on Home"
     },
-    "wizard/agent-build-previews": {
-      "help": "Agent-built apps preview in chat.",
-      "where": "Settings › Try new features › Preview apps your agent builds"
-    },
     "wizard/phone-bottom-tabs": {
       "help": "Phone.",
       "where": "Settings › Try new features › Chat tabs at the bottom"
@@ -726,6 +722,7 @@
     "Tell me when Hermes is behind": "on for all.",
     "Desktop keys refresh": "on for all.",
     "Zoom buttons": "on for all.",
+    "Preview apps your agent builds": "on for all.",
     "Clear status marks in Chats": "on for all.",
     "Subject avatars in Chats": "on for all.",
     "No agent name, one agent": "on for all.",
