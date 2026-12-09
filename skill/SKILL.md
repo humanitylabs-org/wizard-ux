@@ -187,7 +187,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Chats and Messenger as a matched pair**: Both chat apps share one look.
 - **Chats left, Apps right**: Wide.
 - **Chats on its own home-screen icon**: Chats gets its own phone icon.
-- **Chats right of the orb**: Phone.
 - **Chats sized like TG style**: TG sizes and bubbles.
 - **Dock position and pinned chats**: Dock edge, pins. Where: Settings › Appearance › Dock position.
 - **Double-tap Home for Settings**: Double-tap Home opens Settings.
