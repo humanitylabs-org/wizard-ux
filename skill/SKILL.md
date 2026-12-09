@@ -177,7 +177,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **AI and Humans bar**: Phone: no titles.
 - **AI Chats**: A one-row Chats header.
 - **App cards and widgets on Home**: Pin app cards or widgets to Home.
-- **App Store button in the Apps menu**: All apps + App Store row.
 - **Archive and Snooze at the top**: In an open chat's top right.
 - **Bottom app bar on desktop**: Any width.
 - **Bottom bar in apps on their own icon**: Places, orb, AI Chats.
@@ -218,6 +217,7 @@ Switches that are ordinary settings or views, not tester switches:
 
 No longer switches (owners and old chats may still name them):
 - **One app frame**: on for all.
+- **App Store in Apps menu**: on for all.
 - **Search Try new features**: on for all: a search field at the top of that page.
 - **Alerts as equal cards**: on for all.
 - **Big phone bar icons**: on for all.
