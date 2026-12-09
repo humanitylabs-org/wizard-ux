@@ -42,7 +42,7 @@ test('each badge keeps its own sideways spot and the counts stay independent', (
   assert.equal(b.st('slot', 'left'), 'calc(50% + 8px)', 'Messages: 8 px right of its column centre, like every tile');
   assert.equal(b.st('slot', 'translate'), '', 'Messages: no slide (it is right of the orb)');
   assert.equal(b.st('chats', 'left'), 'calc(50% + 8px)', 'Agents: still 8 px right of its column centre');
-  assert.match(b.st('chats', 'translate'), /^min\(-1\.1px, /, 'Agents: still slides left of the orb on a narrow phone');
+  assert.match(b.st('chats', 'translate'), /^min\(calc\(clamp\(24px, 45cqi, 36px\) \* -\.045833\), /, 'Agents: still slides left of the orb on a narrow phone');
   const only = bar({ counts: { messenger: '3' } });
   assert.equal(only.badge('chats'), null, 'no Agents count: no Agents badge');
   assert.equal(only.badge('slot').textContent, '3');

@@ -143,11 +143,26 @@ const sessions = Array.from({ length: 14 }, (_, i) => ({ id: 'qa-s' + i, title: 
       }
       // 2. the ink sizes and tops (the hat, the two bubbles, the grid)
       const ink = Object.fromEntries(b.tiles.filter(t => t.ink && !(PIN && t.sec === 'slot')).map(t => [t.sec, t]));
-      const want = { home: [17.3, 22.3, 16], chats: [15.37, 15.37, 19.47], slot: [15.71, 15.71, 18.80], apps: [20, 21.7, 15] };
+      const want = { home: [17.3, 22.3, 16], apps: [20, 21.7, 15] };
       for (const [k, [w, h, dy]] of Object.entries(want)) {
         if (!ink[k]) continue;
         assert.ok(near(ink[k].ink.w, w) && near(ink[k].ink.h, h), `${where} 2. ${k} ink ${w} x ${h}: ` + JSON.stringify(ink[k].ink));
         assert.ok(near(ink[k].ink.t - top, dy), `${where} 2. ${k} ink top ${dy} px under the bar's top: ${ink[k].ink.t - top}`);
+        const cx = (ink[k].tile.l + ink[k].tile.r) / 2 + (k === 'chats' ? 2 : 0);
+        assert.ok(near(ink[k].ink.cx, cx, .8), `${where} 2. ${k} centred in its column${k === 'chats' ? ' + 2 px' : ''}: ${ink[k].ink.cx} vs ${cx}`);
+      }
+      // the two bubbles (wizard-ux#2633, on for everyone): a straight scale of the icon's own box about its own ink
+      // centre, so expect them relative to the real measured icon box (the fixed 24 px one here; on the phone, up to
+      // the 36 px one wizard-os#1223 draws), never a fixed px size.
+      const BUBBLE = { chats: { ink: 19.7, cy: 12.8, scale: .78 }, slot: { ink: 18.7, cy: 12.3, scale: .84 } };
+      for (const [k, g] of Object.entries(BUBBLE)) {
+        if (!ink[k]) continue;
+        const box = ink[k].icon.w;
+        const wantW = box * g.ink / 24 * g.scale;
+        const topFrac = (g.cy - (g.ink / 2) * g.scale) / 24;
+        const wantTop = ink[k].icon.t + topFrac * box;
+        assert.ok(near(ink[k].ink.w, wantW, .6) && near(ink[k].ink.h, wantW, .6), `${where} 2. ${k} ink ${wantW.toFixed(2)} px (icon box ${box}, scaled ${g.scale}x): ` + JSON.stringify(ink[k].ink));
+        assert.ok(near(ink[k].ink.t, wantTop, .6), `${where} 2. ${k} ink top ${wantTop.toFixed(2)} px (icon box ${box}): ${ink[k].ink.t}`);
         const cx = (ink[k].tile.l + ink[k].tile.r) / 2 + (k === 'chats' ? 2 : 0);
         assert.ok(near(ink[k].ink.cx, cx, .8), `${where} 2. ${k} centred in its column${k === 'chats' ? ' + 2 px' : ''}: ${ink[k].ink.cx} vs ${cx}`);
       }
