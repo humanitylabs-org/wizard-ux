@@ -100,20 +100,19 @@ test('the appearance context carries opaque --wz-panel and --wz-panel-raised der
 
 // One app frame (wizard-ux issue 2544, on for everyone): an app is told Wizard draws its header only in a window
 // that has one; edge to edge (immersive) the shell draws none, so the app keeps its own title and Search.
-test('frame: true reaches an app only with the switch on and only in a window, never edge to edge', () => {
-  const run = ({ on, immersive }) => {
+test('frame: true reaches an app only in a window, never edge to edge', () => {
+  const run = ({ immersive }) => {
     const events = new Map(), messages = [], root = { dataset:{ skin:'nebula' } };
     const f = { src:'https://box.test/messenger/', isConnected:true, contentDocument:{}, classList:{ add() {}, remove() {} },
       closest:s => s === '.win' ? { classList:{ add() {}, remove() {} } } : s.includes('.device.immersive') ? (immersive ? {} : null) : null,
       contentWindow:{ location:{ origin:'https://box.test', pathname:'/messenger/' }, postMessage:m => messages.push(m) } };
     const document = { documentElement:root, readyState:'loading', querySelectorAll:() => [f], addEventListener:(name, fn) => events.set('doc:' + name, fn) };
-    const window = { WizCore:{ apps:() => ({ APPS:[{ url:f.src, source:'apps.json' }] }) }, WizAppServices:{ frame:() => on } };
+    const window = { WizCore:{ apps:() => ({ APPS:[{ url:f.src, source:'apps.json' }] }) }, WizAppServices:{ frame:() => true } };
     vm.runInNewContext(source, { window, WizCore:window.WizCore, document, URL, location:{ origin:'https://box.test' },
       getComputedStyle:() => ({ colorScheme:'dark', getPropertyValue:() => '' }), addEventListener:(name, fn) => events.set(name, fn), queueMicrotask });
     events.get('message')({ origin:'https://box.test', source:f.contentWindow, data:{ type:'wizard:appearance:ready', version:1 } });
     const a = messages.at(-1).appearance; return [a.presentation, a.frame === true];
   };
-  assert.deepEqual(run({ on:true, immersive:false }), ['window', true]);
-  assert.deepEqual(run({ on:true, immersive:true }), ['immersive', false]);
-  assert.deepEqual(run({ on:false, immersive:false }), ['window', false]);
+  assert.deepEqual(run({ immersive:false }), ['window', true]);
+  assert.deepEqual(run({ immersive:true }), ['immersive', false]);
 });
