@@ -25,8 +25,8 @@
   const ASK = 'Why would I want private AI?';
   const VIDEO = ''; // aiwizards.com video: drawn once the content exists
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  // The page that holds updates: Updates with Settings pages and Home cards on (wizard-ux issue 2174), else About & updates.
-  const updatesPage = () => window.WosSettings?.homePages?.().length ? 'Updates' : 'About & updates';
+  // The page that holds updates: About & updates.
+  const updatesPage = () => 'About & updates';
   const tsig = ms => { try { if (AbortSignal.timeout) return AbortSignal.timeout(ms); } catch (e) {} return undefined; };
   const P = { st: null, chk: null, pf: null, tin: null, at: 0, reading: null };
   // No switch: available unless this box's Agent Service has said it has no private mode (an older one answers on: false),

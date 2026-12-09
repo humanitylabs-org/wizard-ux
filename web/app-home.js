@@ -18,15 +18,13 @@ window.WizCore.appParts.home = function ({ $, DOWL, gearBtn, live, LIVE, MON, re
     // Working counts what the Chats Working list (and the Working card's filter) shows, sending messages included.
     const W0 = LIVE && LIVE.ok ? (LIVE.workGroups().working || []) : [], working = W0.length;
     const now = new Date();
-    // Settings pages and Home cards (wizard-ux issue 2174, switch wizard/settings-home): Home is the pinned cards only.
-    const HC = window.WosHomeCards?.on?.() ? window.WosHomeCards : null;
-    return `<div class="home${HC ? ' hc-home' : ''}"><div data-slot="home-main" hidden></div><nav class="home-tools" aria-label="System and settings"><button class="home-system home-agents" data-act="agents" aria-label="Agents" title="Agents"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19.5c.6-3.3 2.8-5.2 5.5-5.2s4.9 1.9 5.5 5.2"/><circle cx="17" cy="9.5" r="2.4"/><path d="M15.6 14.6c2.6-.3 4.4 1.4 4.9 4.4"/></svg></button>${gearBtn()}</nav>
+    return `<div class="home"><div data-slot="home-main" hidden></div><nav class="home-tools" aria-label="System and settings"><button class="home-system home-agents" data-act="agents" aria-label="Agents" title="Agents"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19.5c.6-3.3 2.8-5.2 5.5-5.2s4.9 1.9 5.5 5.2"/><circle cx="17" cy="9.5" r="2.4"/><path d="M15.6 14.6c2.6-.3 4.4 1.4 4.9 4.4"/></svg></button>${gearBtn()}</nav>
       <div class="home-top">
         <div class="home-date" id="homeDate">${(() => { const p = window.WizConfig.dayParts(now.getTime()); return `${DOWL[p.dow]} · ${p.d} ${MON[p.m - 1]}`; })()}</div>
         <div class="home-time" id="homeTime">${window.WizConfig.hm()}</div>
         <div class="home-line">${LIVE.ok ? '' : LIVE.error === 'access' ? 'Sign in to Wizard to see your threads.' : 'Connecting to Wizard…'}</div>
       </div>
-      ${HC ? HC.html('phone') : `<div class="home-gap home-gap-a"></div>
+      <div class="home-gap home-gap-a"></div>
       <div class="home-attn">
       <div class="constellation">
         <button class="now-card wz-home-widget" style="--c:${needs ? 'var(--amber)' : 'var(--green)'}" data-act="ready" aria-label="Ready${ready ? `, ${ready} ${window.WizCore.workspaceNav.readyWord(LIVE)}` : ''}"><span class="pip"></span><span class="meta"><span class="k">Ready</span></span>${ready ? `<span class="n">${ready}</span>` : ''}</button>
@@ -36,7 +34,7 @@ window.WizCore.appParts.home = function ({ $, DOWL, gearBtn, live, LIVE, MON, re
       ${sideCard()}
       </div>
       <div class="home-gap home-gap-b"></div>
-      ${window.WosResources?.home() || ''}`}
+      ${window.WosResources?.home() || ''}
     </div>`;
   }
   // The clock on the shell's shared 1 s tick, visible only (wizard-ux issue 2331): coming back shows the time at once.
@@ -47,6 +45,5 @@ window.WizCore.appParts.home = function ({ $, DOWL, gearBtn, live, LIVE, MON, re
     if (t && t.textContent !== hm) t.textContent = hm; if (c && c.textContent !== hm) c.textContent = hm;
   });
   window.addEventListener('wizard:notifications', () => { renderMoons(); refreshHome(); });
-  window.addEventListener('wos:home-cards', () => refreshHome(true));
   return { renderHome, bindLate: v => { if ('renderMoons' in v) renderMoons = v.renderMoons; } };
 };

@@ -157,12 +157,6 @@ About & updates: update WizardOS (Automatic or Ask me), the release channel (For
   - Phone app (Android) {version}: Android: the app's version; tap to update it
 - Which build of WizardOS this is, for test builds: the commit it was built from and how far it is behind main. (test builds).
 - Connection › Change Wizard: connect the phone app to another Wizard (scan its QR code or type its address). (Android app).
-- Turn off device access.
-- AI accounts left; models.
-- Disk, CPU and memory bars.
-- Network load and devices.
-- Backup status.
-- Which cards are on Home.
 
 ### Phone
 Phone: things only the Android app can do: Wizard Everywhere (floating orb), side button, voice typing, Wizard ID, Downloads, the orb switcher. (Android app only).
@@ -195,7 +189,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **One-tap Snooze · bottom of Ready**: Snooze parks it at Ready's bottom.
 - **Private first setup**: New installs start private with Tinfoil.
 - **Send and go**: On desktop, sending opens a fresh chat.
-- **Settings pages and Home cards**: Plain Settings pages, pinned cards.
 - **Share feature counts**: Shares tried switches, thumbs, an id.
 - **Short answer first**: One-line answer first; tap for all.
 - **Smart inbox: only what needs you**: Inbox: only what blocks you.
