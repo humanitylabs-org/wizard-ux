@@ -1,0 +1,30 @@
+/* Links wait for a tap (wizard-ux issue 2131; on for everyone): the card a reply's link waits on, fixed at the screen's
+ * right edge so the chat never reflows; hover shows a small still preview to its left. */
+html:root .wos-link-peek {
+  position: fixed; right: 16px; top: 42%; z-index: 60; width: 248px; box-sizing: border-box; padding: 12px;
+  display: grid; gap: 10px; border-radius: 14px; color: var(--wz-text, var(--ink, white));
+  background: color-mix(in srgb, var(--wz-panel, var(--wz-base, var(--bg, black))) 92%, transparent);
+  border: 1px solid var(--wz-border, var(--line, color-mix(in srgb, white 14%, transparent)));
+  box-shadow: 0 10px 30px color-mix(in srgb, black 35%, transparent); backdrop-filter: blur(10px); font-size: 0.8125rem;
+}
+html:root .wos-link-peek .lpk-row { display: flex; align-items: center; gap: 10px; min-width: 0; }
+html:root .wos-link-peek .lpk-ic { flex: none; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 9px; overflow: hidden; }
+html:root .wos-link-peek .lpk-ic > * { width: 32px; height: 32px; }
+html:root .wos-link-peek .lpk-glyph { display: grid; place-items: center; font-size: 1rem; background: var(--wz-surface, var(--chip, color-mix(in srgb, white 8%, transparent))); border-radius: 9px; }
+html:root .wos-link-peek .lpk-t { flex: 1; min-width: 0; display: grid; gap: 2px; }
+html:root .wos-link-peek .lpk-t b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+html:root .wos-link-peek .lpk-t small { opacity: .65; font-size: 0.75rem; }
+html:root .wos-link-peek button { font: inherit; color: inherit; cursor: pointer; }
+html:root .wos-link-peek .lpk-x { flex: none; width: 26px; height: 26px; border: 0; border-radius: 8px; background: transparent; opacity: .7; font-size: 1rem; line-height: 1; }
+html:root .wos-link-peek .lpk-x:hover { opacity: 1; background: var(--wz-surface, var(--chip, color-mix(in srgb, white 8%, transparent))); }
+html:root .wos-link-peek .lpk-open { padding: 7px 12px; border-radius: 10px; border: 1px solid var(--wz-border, var(--line, color-mix(in srgb, white 18%, transparent))); background: var(--wz-surface, var(--chip, color-mix(in srgb, white 8%, transparent))); font-weight: 600; }
+html:root .wos-link-peek .lpk-open:hover { background: var(--wz-accent, var(--violet-2, mediumpurple)); border-color: transparent; color: white; }
+html:root .wos-link-peek .lpk-pv {
+  position: absolute; right: calc(100% + 12px); top: 50%; transform: translateY(-50%); width: 360px; height: 240px; overflow: hidden;
+  border-radius: 12px; border: 1px solid var(--wz-border, var(--line, color-mix(in srgb, white 14%, transparent))); background: white;
+  box-shadow: 0 10px 30px color-mix(in srgb, black 35%, transparent);
+  opacity: 0; visibility: hidden; transition: opacity .15s; pointer-events: none;
+}
+html:root .wos-link-peek .lpk-pv:empty { display: none; }
+html:root .wos-link-peek:hover .lpk-pv, html:root .wos-link-peek:focus-within .lpk-pv { opacity: 1; visibility: visible; }
+html:root .wos-link-peek .lpk-pv iframe { width: 1080px; height: 720px; border: 0; transform: scale(.3333); transform-origin: 0 0; pointer-events: none; }
