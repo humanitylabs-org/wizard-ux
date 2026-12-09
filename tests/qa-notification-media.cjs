@@ -2,8 +2,8 @@
 // wizard-ux issue 2492 in a real browser, disposable synthetic box only: a scheduled-job notification whose body has a
 // `MEDIA:/abs/path.png` line (the cron job's picture) showed that line as raw text in Chats. It must show the picture
 // as a tappable thumbnail (served by the Notifications app's /notifications/media/<absolute path> route) that opens in
-// the shell's picture viewer, in the plain notification view and in the quiet stack / alert cards; a missing picture
-// or a non-image MEDIA line shows "Picture unavailable"; the list row's one-line preview never shows a MEDIA line.
+// the shell's picture viewer, in the alert cards deck; a missing picture or a non-image MEDIA line shows "Picture
+// unavailable"; the list row's one-line preview never shows a MEDIA line.
 // Phone 412x915 and Classic desktop 1440x960.
 // Run: QA_PLAYWRIGHT=<playwright> QA_OUT=<dir> node tests/qa-notification-media.cjs   (QA_WEB=<web> for another build;
 // QA_EXPECT=broken asserts the bug instead, for the baseline on main)
@@ -14,27 +14,27 @@ const fs = require('node:fs'), path = require('node:path');
 const repo = path.resolve(__dirname, '..'), origin = 'https://notification-media-2492.test', prefix = '/wizard-os-home/';
 const web = path.resolve(process.env.QA_WEB || path.join(repo, 'web')), out = process.env.QA_OUT || path.join(repo, 'notification-media-evidence');
 const SHELLS = (process.env.QA_SHELLS || 'phone,classic').split(','), BROKEN = process.env.QA_EXPECT === 'broken';
-const QUIET = process.env.QA_QUIET === '1'; // the quiet stack (alert cards on) instead of the plain view
 fs.mkdirSync(out, { recursive: true });
 const PNG = fs.readFileSync(path.join(repo, 'icon.png'));
 const sec = Math.floor(Date.now() / 1000), nap = ms => new Promise(r => setTimeout(r, ms));
 const PIC = '/srv/wizard/.hermes/cache/images/ai-events-week-2026-12-07.png';
 const notesFresh = () => [
   { id: 'qa-pic', title: 'Thailand AI events — Sunday weekly', message: `**Thailand AI events this week**\n\nThree meetups in Bangkok, one in Chiang Mai.\n\nMEDIA:${PIC}\n\nFull list in the calendar.`, time: sec - 5 * 60, source: 'cron', priority: 3, read: false, archived: false },
-  { id: 'qa-gone', title: 'Old chart', message: 'Last week\'s chart:\nMEDIA:/srv/wizard/.hermes/cache/images/deleted.png\nMEDIA:/srv/wizard/report.pdf', time: sec - 50 * 60, source: 'cron', priority: 3, read: !QUIET, archived: false },
+  // same read state as qa-pic (unread), so both sit in the same alert-cards deck (noteDeck groups by read state)
+  { id: 'qa-gone', title: 'Old chart', message: 'Last week\'s chart:\nMEDIA:/srv/wizard/.hermes/cache/images/deleted.png\nMEDIA:/srv/wizard/report.pdf', time: sec - 50 * 60, source: 'cron', priority: 3, read: false, archived: false },
 ];
-const report = { origin, web, expect: BROKEN ? 'broken' : 'fixed', quiet: QUIET, cases: [] };
+const report = { origin, web, expect: BROKEN ? 'broken' : 'fixed', cases: [] };
 (async () => {
   const browser = await chromium.launch();
   try {
     for (const shell of SHELLS) {
-      const phone = shell === 'phone', stem = `${shell}${QUIET ? '-quiet' : ''}`;
+      const phone = shell === 'phone', stem = shell;
       const entry = { stem, errors: [], refused: [], media: [] }; report.cases.push(entry);
       const NOTES = notesFresh();
       const context = await browser.newContext({ viewport: phone ? { width: 412, height: 915 } : { width: 1440, height: 960 }, isMobile: phone, hasTouch: phone, serviceWorkers: 'block', ...(phone ? { userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' } : {}) });
       try {
         await context.routeWebSocket('**/*', w => w.close());
-        const mix = { 'wizard/desktop-chats': true, ...(QUIET ? { 'wizard/alert-cards': true } : {}) };
+        const mix = { 'wizard/desktop-chats': true };
         await context.addInitScript(({ shell, mix }) => {
           if (window !== top) return;
           if (sessionStorage.getItem('qaBoot')) return; sessionStorage.setItem('qaBoot', '1');
@@ -89,10 +89,10 @@ const report = { origin, web, expect: BROKEN ? 'broken' : 'fixed', quiet: QUIET,
         await shot('list');
         // 1. Open the notification: the picture in place, no raw path.
         await vis('.ch-list [data-chnotif="qa-pic"]').click();
-        await vis('.ch-notif .bub, .ch-acard.is-open .bub').waitFor({ timeout: 15000 });
+        await vis('.ch-acard.is-open .bub').waitFor({ timeout: 15000 });
         await nap(800);
         const bubble = () => page.evaluate(() => {
-          const b = [...document.querySelectorAll('.ch-acard.is-open .bub, .ch-notif.is-open .bub, .ch-notif .bub')].find(n => n.getClientRects().length);
+          const b = [...document.querySelectorAll('.ch-acard.is-open .bub')].find(n => n.getClientRects().length);
           if (!b) return null;
           const img = b.querySelector('img');
           return { text: b.innerText, img: img ? { src: img.getAttribute('src'), w: img.naturalWidth, shownW: Math.round(img.getBoundingClientRect().width), shownH: Math.round(img.getBoundingClientRect().height) } : null, unavailable: [...b.querySelectorAll('.nmedia-x')].map(n => n.textContent.trim()) };
@@ -100,7 +100,7 @@ const report = { origin, web, expect: BROKEN ? 'broken' : 'fixed', quiet: QUIET,
         entry.open = await bubble();
         await shot('open');
         if (!BROKEN && entry.open?.img) {
-          await vis('.ch-acard.is-open .bub [data-nmedia], .ch-notif .bub [data-nmedia]').click();
+          await vis('.ch-acard.is-open .bub [data-nmedia]').click();
           await nap(600);
           entry.viewer = await page.evaluate(() => { const v = document.querySelector('.mv:not([hidden]), .mviewer:not([hidden]), [class*="mv-"][role="dialog"]:not([hidden])'); const i = document.querySelector('.mv-stage img'); return { open: !!(i && i.getClientRects().length), src: i?.getAttribute('src') || '' }; });
           await shot('viewer');

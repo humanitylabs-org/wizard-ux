@@ -197,14 +197,13 @@ test('one picker (Chats · Badge · Morning report · Off): Settings and every n
   const tos = r => [...page.querySelectorAll(`[data-notify-app="${r}"] [role="radiogroup"] [data-notify-to]`)].map(b => b.dataset.notifyTo);
   assert.deepEqual(tos('notifications'), ['chats', 'badge', 'daily', 'off'], 'Settings renders the shared picker');
   assert.equal(page.querySelector('[data-notify-app="notifications"] [role="radiogroup"]').outerHTML, createFrag(B.picker('notifications', { name: 'Notifications', off: !B.chatsAvailable })).outerHTML, 'exactly WosBell.picker');
-  // a notification opened in Chats: the thread paint puts the same picker above it (chats-threadpaint.js, chats-drafts.js)
-  const paint = runRecording(`${block(c, '  function noteRouteHtml(NV) {')}\n${between(c, '  const noteRoute = ', '\n')}\nthis.f = (NV, msgs) => {\n${between(c, '    if (NV) msgs += noteMoreHtml(NV);', '\n    else if (isNew && !pend.length)')};\nreturn msgs; };`,
-    { window: { WosBell: B }, esc: String, noteQuiet: () => false, noteMoreHtml: () => '', APP_NOTE: /^a-([a-z0-9-]+)-[0-9a-f]{16}$/ });
-  const thread = createDocument(); thread.body.innerHTML = paint.f({ id: 'n1', item: { id: 'n1', app: 'messenger' } }, '<div class="msg a ch-notif"></div>');
+  // a notification opened in Chats: alert cards put the same picker under the deck (chats-drafts.js noteRouteQuiet)
+  const quiet = runRecording(`${block(c, '  function noteRouteQuiet(NV) {')}\n${between(c, '  const noteRoute = ', '\n')}\nthis.f = noteRouteQuiet;`,
+    { window: { WosBell: B, WizConfig: { agent: () => 'Oscar' } }, esc: String, APP_NOTE: /^a-([a-z0-9-]+)-[0-9a-f]{16}$/ });
+  const thread = createDocument(); thread.body.innerHTML = quiet.f({ id: 'n1', item: { id: 'n1', app: 'messenger' } });
   const route = thread.body.firstElementChild;
-  assert.equal(route.className, 'ch-notif-route', 'on every notification opened in Chats, above it');
+  assert.equal(route.className, 'ch-notif-route is-quiet', 'under every alert card deck');
   assert.equal(route.querySelector('[role="radiogroup"]').outerHTML, createFrag(B.picker('messenger', { name: 'Messenger' })).outerHTML, 'Chats renders the same shared picker');
-  assert.equal(paint.f(null, '<p>x</p>'), '<p>x</p>', 'no notification: no picker');
   assert.doesNotMatch(s + c, /data-notify-to="\$\{to\}"/, 'nobody builds a second copy of the picker');
   // styled once, for both places
   const css = read('web/core/settings.css');

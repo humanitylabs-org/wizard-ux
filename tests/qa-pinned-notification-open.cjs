@@ -67,7 +67,7 @@ async function boot(browser, { view = 'classic', dials = null, cm = false }) {
 
 const notifRows = (page, scope) => page.evaluate(s => [...document.querySelectorAll((s ? s + ' ' : '') + '[data-chnotif]')].filter(n => n.getClientRects().length).map(n => n.dataset.chnotif), scope);
 const thread = (page, scope) => page.evaluate(s => ({
-  msgs: [...document.querySelectorAll((s ? s + ' ' : '') + '.ch-notif-thread .msg.ch-notif')].filter(n => n.getClientRects().length).map(n => n.textContent.replace(/\s+/g, ' ').trim().slice(0, 120)),
+  msgs: [...document.querySelectorAll((s ? s + ' ' : '') + '.ch-notif-thread .ch-acard.is-open .ch-acard-body')].filter(n => n.getClientRects().length).map(n => n.textContent.replace(/\s+/g, ' ').trim().slice(0, 120)),
   resolve: [...document.querySelectorAll((s ? s + ' ' : '') + '.ch-notif-thread [data-chact="resolve"]')].some(n => n.getClientRects().length),
 }), scope);
 

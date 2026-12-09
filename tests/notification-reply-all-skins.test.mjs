@@ -77,7 +77,7 @@ test('the Reply bridge and bubble are not gated on a skin', () => {
   const paintSrc = read('web/core/chats-threadpaint.js');
   const tplAt = paintSrc.indexOf('    const threadHTML = `'), tpl = paintSrc.slice(tplAt, paintSrc.indexOf('</div>`;\n', tplAt) + 8);
   const thread = item => runRecording(tpl.replace('const threadHTML', 'globalThis.out'), { rpl: item, esc: String, TAG: '', NV: null, s: null,
-    isNew: true, msw: '', c: { files: [] }, draft: '', NQ: false, DL: null, privTag: '', chip: '', incognitoAction: '', tacts: '', fail: '', msgs: '',
+    isNew: true, msw: '', c: { files: [] }, draft: '', DL: null, AC: null, privTag: '', chip: '', incognitoAction: '', tacts: '', fail: '', msgs: '',
     replyBubble: x => x ? `<div data-chreply="${x.key}"></div>` : '' }).out;
   const drawn = createDocument(); drawn.body.innerHTML = thread({ key: 'k' });
   assert.ok(drawn.querySelector('form[data-part="composer"] [data-chreply="k"]'), 'the bubble sits in the composer');

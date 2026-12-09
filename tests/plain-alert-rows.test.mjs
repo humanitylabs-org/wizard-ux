@@ -75,7 +75,7 @@ test('Inbox rows, no switch: an alert is the thread row (avatar, bell + source, 
   assert.doesNotMatch(html, /class="ch-ib-arch"|data-chibnote=|class="ch-ib-pv"/, 'no row Archive button or preview line: Archive is in the Alert actions sheet');
   const g = wrapOf(html, 'fa');
   assert.match(g, /data-chnotif-group="notifications"/);
-  assert.match(g, /<time>[^<]*<\/time><span class="ch-al-n"[^>]*>2<\/span><span class="ch-ib-mk ch-sm" data-mark="new"><i class="ch-chan-dot ch-sm-dot new"/, 'folded: its count, then the unread dot');
+  assert.match(g, /<b class="ch-ib-t">2 alerts from Wizard<\/b><span class="ch-ib-meta"><time>[^<]*<\/time><span class="ch-ib-mk ch-sm" data-mark="new"><i class="ch-chan-dot ch-sm-dot new"/, 'folded: the title holds the count and the source (issue 2214), then the unread dot');
   assert.match(wrapOf(html, 'p1'), /<span class="ch-ib-av ch-al-av"[^>]*><span class="sgi">wizard-calendar<\/span>/, 'an app\'s alert: the app\'s mark as the avatar');
   const s = wrapOf(html, 's1');
   assert.match(s, /ch-al-wrap later/, 'snoozed');
@@ -98,7 +98,7 @@ test('classic list, no switch: a chat row with the bell + source in its line', (
   assert.doesNotMatch(a, /ch-notif-wrap|ch-notif-from|ch-notif-ic/);
   assert.match(a, /<span class="emo sti ch-al-ic" aria-hidden="true"><svg class="bell"><\/svg><\/span>/, 'the bell in the status tile every chat row has');
   assert.match(a, /<span class="tp"><b>System alert<\/b><time>5m<\/time><\/span><span class="ch-chan-line ch-al-from"><span class="ch-al-mk"[^]*?<\/span>Wizard<\/span><span class="pv"><span class="ch-chan-tag ch-al-from"><span class="ch-al-mk"[^]*?<\/span>Wizard<\/span> · The nightly backup did not finish\.<\/span>/, 'the source where a thread names its channel (phone line, desktop preview)');
-  assert.match(on.noteRow(GROUP), /<span class="ch-al-n">2<\/span>/, 'folded count kept');
+  assert.match(on.noteRow(GROUP), /<b>2 alerts from Wizard<\/b>/, 'folded: the title holds the count and the source (issue 2214)');
   assert.match(a, /<span class="ch-act-ind"><i class="ch-chan-dot" role="img" aria-label="Needs you"><\/i><\/span><\/button><\/div>$/, 'needs-you dot where a thread has its dot');
   assert.match(on.noteRow(GROUP), /<i class="ch-chan-dot new" role="img" aria-label="Unread">/, 'unread dot');
   assert.match(on.noteRow(SNOOZED), /<span class="ch-act-ind" aria-hidden="true"><\/span><\/button>/, 'snoozed: the empty dot slot, like a read thread');
