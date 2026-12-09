@@ -383,10 +383,6 @@
       "where": "desktop: Settings › Appearance › Shell view › AI apps (Desks is the other choice)",
       "when": "desktop only"
     },
-    "wizard/message-menu": {
-      "help": "Hold a message: Copy, Share, Reply.",
-      "where": "Settings › Try new features › Message menu on long-press"
-    },
     "wizard/tg-sizing": {
       "help": "TG sizes and bubbles.",
       "where": "Settings › Try new features › Chats sized like TG style"
