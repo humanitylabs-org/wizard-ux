@@ -57,7 +57,10 @@
     // Only an app that declares places gets the bar (inside a Messenger thread, say, it declares none): otherwise the
     // orb floats bottom right as before, never a bar holding only the orb.
     const tabs = navTabs();
-    const want = navSwitch() && !chatsMode && !!frame?.isConnected && frame.parentNode === win && tabs.length > 0;
+    // tabs.of holds only the places the app was told this bar draws (its own copy hidden on that answer), so the bar
+    // follows that answer, not the switch alone: a flip waits for the reload below (restale) and never leaves the app
+    // with its places shown twice or nowhere.
+    const want = !chatsMode && !!frame?.isConnected && frame.parentNode === win && tabs.length > 0;
     if (!want) {
       if (nav) { nav.remove(); nav = null; navKey = ''; win.classList.remove('has-app-nav'); window.WosAppChats?.refresh?.(); syncAppOrb(); }
       return;
@@ -93,8 +96,18 @@
     for (const b of [...right.querySelectorAll(':scope > [data-tab]')]) b.remove();
     for (const t of tabs.slice(left)) right.insertBefore(btn(t), chatsBtn);
   }
+  // What app-services.js answers an app's WizardApp.tabs.set here: whether this bar draws its places now.
+  window.WizAppServices?.tabs?.presenter?.(f => navSwitch() && !chatsMode && !!f && f === frame && f.isConnected && f.parentNode === win);
+  // The switch flipped with the app open: the app hid (or kept) its own places on the old answer, so it is reloaded at
+  // the place it is on to ask again; while it holds unsaved work (WizardApp.update.hold) it waits until that is released.
+  function restale() {
+    if (!frame || window.WizAppServices?.tabs?.stale?.(frame) !== true) return;
+    window.WizAppServices.expectLoad?.(frame);
+    try { frame.contentWindow.location.reload(); } catch (_) { try { frame.src = frame.src; } catch (_) {} }
+  }
   addEventListener('wizard:app-tabs', () => syncNav());
-  try { new MutationObserver(() => syncNav()).observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] }); } catch (_) {}
+  addEventListener('wizard:app-holds', () => restale());
+  try { new MutationObserver(() => { syncNav(); restale(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] }); } catch (_) {}
   /* Orb in every app (wizard-ux issue 2273, on for everyone; core/app-chats.js): an app opened
    * from its own home-screen icon has no bar, so it gets the orb at the bottom right, in the same spot for every app. A
    * tap talks to this app (tap again to send); the new chat opens over the app. The app's chats open from the header's

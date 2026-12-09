@@ -554,10 +554,13 @@
    * around the orb (WizAppServices.tabs.of / .tap), never the shared tab bar above. */
   const NAV_SWITCH = 'wizard/standalone-app-bottom-navigation';
   const standaloneNav = win => win.id === 'singleApp' && document.documentElement.hasAttribute('data-app-session') && (document.documentElement.dataset.tweaks || '').split(/\s+/).includes(NAV_SWITCH);
+  // Whether that bar draws this frame's places now (core/single-app-session.js says: switch on, the app's own window).
+  let navShown = () => false;
+  const inNav = st => { const win = st.frame.closest('.win'); return !!win && standaloneNav(win) && navShown(st.frame) === true; };
   function paintTabs(st) {
     const win = st.frame.closest('.win'); if (!win) return false;
     let dock = win.querySelector(':scope > .wapp-tabs');
-    if (standaloneNav(win)) { dock?.remove(); win.classList.remove('has-app-tabs'); window.dispatchEvent(new CustomEvent('wizard:app-tabs')); return !!st.tabs?.length; }
+    if (inNav(st)) { dock?.remove(); win.classList.remove('has-app-tabs'); window.dispatchEvent(new CustomEvent('wizard:app-tabs')); return !!st.tabs?.length; }
     if (!st.tabs?.length || !phoneFrame()) { dock?.remove(); win.classList.remove('has-app-tabs'); return false; }
     if (!dock) {
       dock = document.createElement('div'); dock.className = 'ch-pdock wapp-tabs';
@@ -589,7 +592,12 @@
   }
   function setTabs(st, list) {
     st.tabs = cleanTabs(list);
-    return paintTabs(st);
+    // The app hides its own places only on this answer, so the bottom bar shows exactly the places answered into it
+    // (WizAppServices.tabs.of), and a switch flip with the app open reloads it to ask again (tabs.stale).
+    st.navAnswered = !!st.tabs?.length && inNav(st); // before paintTabs, which tells the bar to repaint
+    const shown = paintTabs(st);
+    if (!st.navAnswered) window.dispatchEvent(new CustomEvent('wizard:app-tabs'));
+    return shown;
   }
   // What the phone's approval sheet gets: the catalog's name for the app (never the page's) and only the needed fields.
   function identityParams(app, method, args) {
@@ -1428,7 +1436,11 @@
   window.WizAppServices = Object.freeze({ expectLoad, fresh: Object.freeze({ tick: freshTick, tool: freshTool, look: lookTick }), voiceCommand, runVoiceCommand, authorized: frame => { const st = frames.get(frame); return valid(st, st?.doc); }, version: VERSION, claimShare, attach, connect, back, home, guardBack, ownsThreadLink, appsClosed, trackOpenApps,
     titlebar: Object.freeze({ render: renderTools }),
     // An app's local destinations for the bottom bar on its own icon (wizard-ux issue 2648): a copy, and a tap on one.
-    tabs: Object.freeze({ of: frame => (frames.get(frame)?.tabs || []).map(t => ({ ...t })), tap: (frame, id) => { const st = frames.get(frame); return !!st && tabTap(st, id) !== false; } }),
+    // stale: the answer the app got no longer matches the bar (switch flipped while it is open): 'held' while it holds
+    // unsaved work, else true (the own-icon page then reloads it, so it asks again and gets the new answer).
+    tabs: Object.freeze({ of: frame => { const st = frames.get(frame); return st?.navAnswered ? (st.tabs || []).map(t => ({ ...t })) : []; }, tap: (frame, id) => { const st = frames.get(frame); return !!st?.navAnswered && tabTap(st, id) !== false; },
+      stale: frame => { const st = frames.get(frame); if (!st?.tabs?.length || !!st.navAnswered === (navShown(frame) === true)) return false; return st.holds.size ? 'held' : true; },
+      presenter(fn) { navShown = typeof fn === 'function' ? fn : () => false; } }),
     chatActions, // an app's quick actions for its new chats (wizard-ux issue 2629, switch wizard/app-chat-actions)
     frame: appFrame, // wizard/app-frame on (wizard-ux issue 2544); core/appearance-host.js tells apps through it
     orb: Object.freeze({ of: orbOf, tap: orbTap, presenter(fn) { orbShown = typeof fn === 'function' ? fn : () => false; } }),

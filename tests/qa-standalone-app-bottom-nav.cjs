@@ -119,6 +119,29 @@ async function standalone(b, skin, width, r) {
   assert.deepEqual(errs, [], `${tag}: no page errors`);
   await ctx.close();
 }
+// The switch flipped with the app open: the app is reloaded
+// at its place and asks again, so its places are never shown twice (off -> on) or nowhere (on -> off).
+async function flipOpen(b, r) {
+  const entry = { writes: [], routes: [], created: [], runs: [], rows: BASE.slice(), routed: {} };
+  const ctx = await context(b, { skin: 'nebula', entry, extra: [SWITCH] });
+  await ctx.addInitScript(ids => { if (window === top) localStorage.setItem('wos.tweaks.expect', JSON.stringify(ids)); }, [SWITCH]);
+  await ctx.route(`${ORIGIN}${CAL.url}**`, rt => new URL(rt.request().url()).pathname.includes('/api/') ? rt.fulfill({ status: 200, contentType: 'application/json', body: '{}' }) : rt.fulfill({ status: 200, contentType: 'text/html', body: calPage }));
+  const q = await ctx.newPage(), errs = []; q.on('pageerror', e => errs.push(String(e)));
+  await q.setViewportSize({ width: 412, height: 800 });
+  await q.goto(`${ORIGIN}${PREFIX}index.html?app-session=${CAL.id}`, { waitUntil: 'commit' });
+  await q.waitForFunction(() => document.querySelector('#singleApp > iframe')?.contentWindow?.tabsShown === true, null, { timeout: 30000 });
+  const state = () => q.evaluate(() => { const f = document.querySelector('#singleApp > iframe'), w = f.contentWindow; return { bar: !!document.querySelector('#singleApp > .wapp-nav'), shown: w.tabsShown, own: !w.document.getElementById('own')?.hidden, on: (document.documentElement.dataset.tweaks || '').split(/\s+/).includes('wizard/standalone-app-bottom-navigation') }; });
+  // What experience.js does when it applies a new set (on reopen after the switch was flipped on the Tracker card or in
+  // Settings): WosSkinHost.loadTweaks with the new list, so the page's data-tweaks gains or loses the switch.
+  const toggle = async want => { await q.evaluate(([id, on]) => { const ids = on ? [id] : []; localStorage.setItem('wos.tweaks.expect', JSON.stringify(ids)); window.WosSkinHost.loadTweaks(ids, null).catch(() => {}); }, [SWITCH, want]); await q.waitForFunction(w => (document.documentElement.dataset.tweaks || '').split(/\s+/).includes('wizard/standalone-app-bottom-navigation') === w, want, { timeout: 15000 }); await nap(2500); return state(); };
+  await q.waitForFunction(() => !!window.WosSkinHost?.loadTweaks, null, { timeout: 30000 }); await nap(1500);
+  r.flipStart = await state(); assert.deepEqual(r.flipStart, { bar: true, shown: true, own: false, on: true });
+  r.flipOff = await toggle(false);
+  assert.deepEqual(r.flipOff, { bar: false, shown: false, own: true, on: false }, `on -> off with the app open: no bar, the app's own places back ${JSON.stringify(r.flipOff)}`);
+  r.flipOn = await toggle(true);
+  assert.deepEqual(r.flipOn, { bar: true, shown: true, own: false, on: true }, `off -> on with the app open: the bar, the app's own copy hidden (never twice) ${JSON.stringify(r.flipOn)}`);
+  assert.deepEqual(errs, [], 'flip: no page errors'); await ctx.close();
+}
 async function inShell(b, r) {
   const entry = { writes: [], routes: [], created: [], runs: [], rows: BASE.slice(), routed: {} };
   const ctx = await context(b, { skin: 'nebula', entry, extra: ON ? [SWITCH] : [] });
@@ -135,6 +158,7 @@ async function inShell(b, r) {
   const b = await chromium.launch({ headless: true, args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] }), r = {};
   try {
     for (const width of (process.env.QA_WIDTHS || '360,412').split(',').map(Number)) for (const skin of (process.env.QA_SKINS || 'nebula,grove').split(',')) await standalone(b, skin, width, r);
+    if (ON) await flipOpen(b, r);
     if (process.env.QA_SHELL !== '0') await inShell(b, r);
   } finally { console.log(JSON.stringify(r, null, 1).slice(0, 6000)); await b.close(); }
   console.log(`ok: standalone bottom bar (issue 2648), switch ${ON ? 'on' : 'off'}`);

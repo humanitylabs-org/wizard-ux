@@ -39,7 +39,10 @@ function fixture({ on = true, shell = 'phone', standalone = false, nav = false }
   window.WizAppServices.attach(frame, { appId: app.id, path: app.url, isVisible: () => true });
   const service = window.WizAppServices.connect(child, {});
   const flip = on => { root.dataset.tweaks = on ? 'wizard/app-frame' : ''; for (const fn of watchers) fn([]); };
-  return { win, bar, posted, menus, service, frame, flip, events, window };
+  // core/single-app-session.js's say on whether its bottom bar draws this frame's places (switch on, its own window).
+  let drawn = nav; window.WizAppServices.tabs.presenter(f => f === frame && drawn && root.dataset.tweaks.split(' ').includes('wizard/standalone-app-bottom-navigation'));
+  const flipNav = on => { drawn = on; root.dataset.tweaks = on ? 'wizard/standalone-app-bottom-navigation' : ''; };
+  return { win, bar, posted, menus, service, frame, flip, flipNav, events, window, child };
 }
 const box = f => f.bar.children.find(c => c.className === 'wtools');
 const slotOf = b => Object.fromEntries(b.children.filter(c => !c.hidden).map(c => [c.dataset.tool, c.dataset.slot || '']));
@@ -152,4 +155,21 @@ test('standalone bottom bar off, or a window in the shell: tabs behave exactly a
   assert.equal(fixture({ on: false, nav: true }).service.tabs.set(TABS), false); // not on an app's own icon
   const f = fixture({ standalone: true }); assert.equal(f.service.tabs.set(TABS), true); // app-frame alone: Agents' tab bar, as before
   assert.ok(f.win.children.some(c => c.className === 'ch-pdock wapp-tabs'));
+});
+test('standalone bottom bar: only places answered into the bar are drawn, and a switch flip with the app open is stale until it asks again', () => {
+  const f = fixture({ on: false, standalone: true, nav: true }), T = f.window.WizAppServices.tabs;
+  assert.equal(f.service.tabs.set(TABS), true); assert.equal(T.stale(f.frame), false);
+  f.flipNav(false); assert.equal(T.stale(f.frame), true); // the app hid its places on true
+  assert.equal(T.of(f.frame).length, 3, 'the bar keeps them until the app asks again');
+  const hold = f.service.update.hold('Draft'); assert.equal(T.stale(f.frame), 'held'); hold.release(); assert.equal(T.stale(f.frame), true);
+  assert.equal(f.service.tabs.set(TABS), false); assert.equal(T.stale(f.frame), false); assert.equal(T.of(f.frame).length, 0);
+  assert.equal(T.tap(f.frame, 'unread'), false, 'no taps through a bar that is not drawn');
+  f.flipNav(true); assert.equal(T.stale(f.frame), true); // the app kept its own places on false
+  assert.equal(T.of(f.frame).length, 0, 'never drawn twice before it asks again');
+  assert.equal(f.service.tabs.set(TABS), true); assert.equal(T.stale(f.frame), false);
+  assert.equal(f.service.tabs.set(null), false); f.flipNav(false); assert.equal(T.stale(f.frame), false, 'no places: nothing to ask');
+});
+test('standalone bottom bar on but not drawing this window (Chats on its own icon, another frame): told no, no tab bar', () => {
+  const f = fixture({ on: false, standalone: true, nav: true }); f.window.WizAppServices.tabs.presenter(() => false);
+  assert.equal(f.service.tabs.set(TABS), false); assert.equal(f.window.WizAppServices.tabs.of(f.frame).length, 0);
 });
