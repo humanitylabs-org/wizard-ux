@@ -34,7 +34,6 @@
     "wizard/phone-chat-bar",
     "wizard/settings-home",
     "wizard/attention-triage",
-    "wizard/home-widgets",
     "wizard/phone-bottom-tabs"
   ],
   "defaults": [],
@@ -50,9 +49,6 @@
     "wizard/matched-chats": [
       "wizard/tg-sizing",
       "wizard/header-actions"
-    ],
-    "wizard/home-widgets": [
-      "wizard/settings-home"
     ]
   },
   "choices": {}
