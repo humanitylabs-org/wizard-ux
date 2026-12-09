@@ -118,12 +118,7 @@ public final class HomeScreenShortcuts {
                         return;
                     }
                     if (!manager.isRequestPinShortcutSupported()) { send.accept("unsupported"); return; }
-                    if ("status".equals(op)) {
-                        // chats: this app can pin Chats too (wizard-os#1103); the page tells an older app's owner to update.
-                        String status = pinned(activity,app) ? "pinned" : "ready";
-                        try { if (trusted(view,origin)) reply.postMessage(new JSONObject().put("requestId",request).put("status",status).put("chats",true).toString()); } catch (Exception ignored) { /* navigation closed port */ }
-                        return;
-                    }
+                    if ("status".equals(op)) { send.accept(pinned(activity,app) ? "pinned" : "ready"); return; }
                     if ("pin-widget".equals(op)) {
                         // Fallback widget (off the default path): same activation rules as a pin, Messenger only.
                         if (!ai.wizards.os.badge.UnreadBadges.APP_ID.equals(app)) { send.accept("error"); return; }
@@ -145,9 +140,8 @@ public final class HomeScreenShortcuts {
                         + " && WizHomeScreenApps.state.appId === " + JSONObject.quote(app)
                         + " && window.WizCore && window.WizHomeScreenPolicy && (function(){"
                         + "var a=WizCore.apps('mobile').APP[" + JSONObject.quote(app) + "];"
-                        + "if (a && a.kind==='chats') return a.id==='wizard' && WizHomeScreenApps.canOffer(a)===true;"
-                        + "return !!(a && a.kind==='wizard' && a.url && !WizHomeScreenPolicy.isShell(a.url)"
-                        + " && WizHomeScreenPolicy.within(a.url,a.url));})())";
+                        + "return a && a.kind==='wizard' && a.url && !WizHomeScreenPolicy.isShell(a.url)"
+                        + " && WizHomeScreenPolicy.within(a.url,a.url);})())";
                     view.evaluateJavascript(activation, result -> {
                         if (!"true".equals(result) || !touch.current(gesture) || !activity.hasWindowFocus()
                                 || SystemClock.elapsedRealtime() - requestedAt > 1500
