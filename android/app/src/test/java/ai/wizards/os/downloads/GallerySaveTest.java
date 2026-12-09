@@ -28,7 +28,7 @@ import org.junit.Test;
 /**
  * wizard-ux issue 2651: Save on a Messenger photo goes straight into Gallery. The fetch runs here against a real HTTP
  * server standing in for the box's Messenger media address (?save=<name>, ticketed), with the WebView's cookie and
- * user agent, and only a real photo/video answer is ever written.
+ * user agent, and only a real photo answer is ever written.
  */
 public class GallerySaveTest {
     private static final byte[] JPEG = {(byte) 0xff, (byte) 0xd8, (byte) 0xff, (byte) 0xe0, 1, 2, 3, 4, (byte) 0xff, (byte) 0xd9};
@@ -95,7 +95,6 @@ public class GallerySaveTest {
         assertArrayEquals(JPEG, file.toByteArray());
         assertEquals("wizard_messenger_session=abc", cookie.get());
         assertEquals("Mozilla/5.0 WizardOS-Android/0.10.121", agent.get());
-        assertEquals(GallerySavePolicy.PICTURES, GallerySavePolicy.folder(mime));
     }
 
     @Test public void aGenericAnswerKeepsThePhotoType() throws IOException {
@@ -125,9 +124,10 @@ public class GallerySaveTest {
         } catch (IOException expected) { /* the toast then says Couldn't save */ }
     }
 
-    @Test public void onlyPhotosAndVideosGoToGallery() {
+    @Test public void onlyPhotosGoToGallery() {
         assertTrue(GallerySavePolicy.toGallery(35, "https", "image/jpeg", "Messenger photo.jpg"));
-        assertTrue(GallerySavePolicy.toGallery(35, "https", "video/mp4; codecs=avc1", "clip.mp4"));
+        assertTrue(GallerySavePolicy.toGallery(35, "https", "image/jpeg; q=1", "IMG_1.jpg"));
+        assertFalse(GallerySavePolicy.toGallery(35, "https", "video/mp4", "clip.mp4"));      // a long transfer: DownloadManager
         assertTrue(GallerySavePolicy.toGallery(29, "https", null, "photo.png"));           // the bridge's download(url): no type
         assertTrue(GallerySavePolicy.toGallery(35, "https", "application/octet-stream", "photo.webp"));
         assertFalse(GallerySavePolicy.toGallery(35, "https", "application/pdf", "report.pdf"));
@@ -135,8 +135,8 @@ public class GallerySaveTest {
         assertFalse(GallerySavePolicy.toGallery(35, "https", "audio/mpeg", "voice.mp3"));
         assertFalse(GallerySavePolicy.toGallery(28, "https", "image/jpeg", "photo.jpg"));  // Android 9: DownloadManager as before
         assertFalse(GallerySavePolicy.toGallery(35, "blob", "image/jpeg", "photo.jpg"));
-        assertEquals(GallerySavePolicy.MOVIES, GallerySavePolicy.folder("video/mp4"));
-        assertEquals("video/mp4", GallerySavePolicy.mediaType("video/mp4; codecs=avc1", "clip"));
+        assertEquals("image/png", GallerySavePolicy.mediaType("image/png; x=1", "photo"));
+        assertNull(GallerySavePolicy.mediaType(null, "clip.mov"));
     }
 
     @Test public void answerTypes() {

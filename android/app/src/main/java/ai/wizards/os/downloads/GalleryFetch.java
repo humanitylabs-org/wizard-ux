@@ -7,9 +7,9 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 
 /**
- * The network half of a Gallery save (wizard-ux issue 2651): fetch the photo or video from the box with the WebView's
+ * The network half of a Gallery save (wizard-ux issue 2651): fetch the photo from the box with the WebView's
  * own cookies and user agent, from this app's own process (the network route the page itself just used), and stream
- * it into the place {@link Sink} opens once the box's answer is known to be a photo or video. Plain JDK, so a JVM test
+ * it into the place {@link Sink} opens once the box's answer is known to be a photo. Plain JDK, so a JVM test
  * runs it against a real local HTTP server.
  */
 public final class GalleryFetch {
@@ -20,7 +20,7 @@ public final class GalleryFetch {
 
     private GalleryFetch() {}
 
-    /** The stored type on success; IOException when the box refused, the answer was not a photo/video, or a write failed. */
+    /** The stored type on success; IOException when the box refused, the answer was not a photo, or a write failed. */
     public static String fetch(String url, String cookie, String userAgent, String expected, Sink sink) throws IOException {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         try {

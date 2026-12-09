@@ -915,7 +915,7 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
         }
     }
 
-    /** A photo or video (wizard-ux issue 2651): straight into Gallery, and the toast says how it ended (GallerySave). */
+    /** A photo (wizard-ux issue 2651): straight into Gallery, and the toast says how it ended (GallerySave). */
     private void saveToGallery(String url, String userAgent, String name, String mime) {
         final android.content.Context app = getApplicationContext();
         Toast.makeText(app, ai.wizards.os.downloads.GallerySavePolicy.savingText(name), Toast.LENGTH_SHORT).show();
