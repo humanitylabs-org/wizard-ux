@@ -36,8 +36,7 @@
     "wizard/settings-home",
     "wizard/attention-triage",
     "wizard/home-widgets",
-    "wizard/phone-bottom-tabs",
-    "wizard/phone-bar-bubbles-small"
+    "wizard/phone-bottom-tabs"
   ],
   "defaults": [],
   "promotedDefaults": [],

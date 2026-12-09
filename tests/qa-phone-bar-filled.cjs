@@ -1,7 +1,9 @@
 'use strict';
 // Filled phone bar (wizard-ux issue 2484, on for everyone since 6 Dec 2026), in a real browser on a disposable
 // synthetic box (every write is refused or answered by the fixture). A phone (393 x 852 by default) with 14 chats, 3
-// waiting on the main agent, Messenger installed (the third slot's default), the AI chats list in front. Measured:
+// waiting on the main agent, Messenger installed (the third slot's default), the AI chats list in front. The AI chats
+// and Messages bubbles are drawn at their smaller, matched-to-the-app-icons size (wizard-ux issue 2633, on for
+// everyone since 9 Dec 2026; core/phone-sections.css scales the svg about its own ink centre). Measured:
 // 1. the bar is a 60 px row plus max(10 px, the safe area) below it (70 px with no inset, 60 + 34 with a 34 px one;
 //    QA_IOS=1: an iPhone in James's skins, the same), labels at most 6 px above the safe area / 16 px above the edge;
 // 2. the four icons are filled (no outline), one colour: resting #8F8CA3, the selected one #C4B5FD, the only lit one;
@@ -141,11 +143,26 @@ const sessions = Array.from({ length: 14 }, (_, i) => ({ id: 'qa-s' + i, title: 
       }
       // 2. the ink sizes and tops (the hat, the two bubbles, the grid)
       const ink = Object.fromEntries(b.tiles.filter(t => t.ink && !(PIN && t.sec === 'slot')).map(t => [t.sec, t]));
-      const want = { home: [17.3, 22.3, 16], chats: [19.7, 19.7, 17.3], slot: [18.7, 18.7, 17.3], apps: [20, 21.7, 15] };
+      const want = { home: [17.3, 22.3, 16], apps: [20, 21.7, 15] };
       for (const [k, [w, h, dy]] of Object.entries(want)) {
         if (!ink[k]) continue;
         assert.ok(near(ink[k].ink.w, w) && near(ink[k].ink.h, h), `${where} 2. ${k} ink ${w} x ${h}: ` + JSON.stringify(ink[k].ink));
         assert.ok(near(ink[k].ink.t - top, dy), `${where} 2. ${k} ink top ${dy} px under the bar's top: ${ink[k].ink.t - top}`);
+        const cx = (ink[k].tile.l + ink[k].tile.r) / 2 + (k === 'chats' ? 2 : 0);
+        assert.ok(near(ink[k].ink.cx, cx, .8), `${where} 2. ${k} centred in its column${k === 'chats' ? ' + 2 px' : ''}: ${ink[k].ink.cx} vs ${cx}`);
+      }
+      // the two bubbles (wizard-ux#2633, on for everyone): a straight scale of the icon's own box about its own ink
+      // centre, so expect them relative to the real measured icon box (the fixed 24 px one here; on the phone, up to
+      // the 36 px one wizard-os#1223 draws), never a fixed px size.
+      const BUBBLE = { chats: { ink: 19.7, cy: 12.8, scale: .78 }, slot: { ink: 18.7, cy: 12.3, scale: .84 } };
+      for (const [k, g] of Object.entries(BUBBLE)) {
+        if (!ink[k]) continue;
+        const box = ink[k].icon.w;
+        const wantW = box * g.ink / 24 * g.scale;
+        const topFrac = (g.cy - (g.ink / 2) * g.scale) / 24;
+        const wantTop = ink[k].icon.t + topFrac * box;
+        assert.ok(near(ink[k].ink.w, wantW, .6) && near(ink[k].ink.h, wantW, .6), `${where} 2. ${k} ink ${wantW.toFixed(2)} px (icon box ${box}, scaled ${g.scale}x): ` + JSON.stringify(ink[k].ink));
+        assert.ok(near(ink[k].ink.t, wantTop, .6), `${where} 2. ${k} ink top ${wantTop.toFixed(2)} px (icon box ${box}): ${ink[k].ink.t}`);
         const cx = (ink[k].tile.l + ink[k].tile.r) / 2 + (k === 'chats' ? 2 : 0);
         assert.ok(near(ink[k].ink.cx, cx, .8), `${where} 2. ${k} centred in its column${k === 'chats' ? ' + 2 px' : ''}: ${ink[k].ink.cx} vs ${cx}`);
       }
