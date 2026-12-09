@@ -188,7 +188,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Chats sized like TG style**: TG sizes and bubbles.
 - **Dock position and pinned chats**: Dock edge, pins. Where: Settings › Appearance › Dock position.
 - **Hide the bottom bar in an open chat**: Chat fills the phone.
-- **Inbox as catch-up cards**: Cards, summaries open.
 - **Inbox: the 3 things that matter now**: Hourly ping, urgent only between.
 - **Machines on Home**: Status strip on Home.
 - **Message menu on long-press**: Hold a message: Copy, Share, Reply.
