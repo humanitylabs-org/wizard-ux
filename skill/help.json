@@ -431,10 +431,6 @@
       "help": "Cards, summaries open.",
       "where": "Settings › Try new features › Inbox as catch-up cards"
     },
-    "wizard/status-marks": {
-      "help": "One clear mark per chat row.",
-      "where": "Settings › Try new features › Clear status marks in Chats"
-    },
     "wizard/ai-chats": {
       "help": "A one-row Chats header.",
       "where": "Settings › Try new features › AI Chats"
@@ -736,6 +732,7 @@
     "Big phone bar icons": "on for all.",
     "Desktop keys refresh": "on for all.",
     "Zoom buttons": "on for all.",
+    "Clear status marks in Chats": "on for all.",
     "Subject avatars in Chats": "on for all.",
     "No agent name, one agent": "on for all.",
     "Reply buttons under a folded reply": "on for all.",
