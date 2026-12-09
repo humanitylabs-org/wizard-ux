@@ -5,10 +5,10 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { withParts } from './fixtures/chats-parts.mjs';
 
-// Reply buttons on the folded reply (wizard-os issue 1071, switch wizard/reply-card-buttons, off): while a long reply is
+// Reply buttons on the folded reply (wizard-os issue 1071, on for everyone): while a long reply is
 // folded to its summary (the One reply card, or the plain short answer), its quick reply buttons sit right under the
 // summary, so it can be answered without Show more. Same buttons and picks as the full reply; opened, the copy hides
-// (chats.css) and the buttons stay in place in the full reply. Off, the thread renders byte for byte as before.
+// (chats.css) and the buttons stay in place in the full reply.
 // Runs the real chat-kit.js, action-cards.js and chats-attach.js turnHtml.
 const read = p => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 const kitCtx = { window: null, URL, Intl, Date, navigator: {}, location: { origin: 'https://wizard.example', href: 'https://wizard.example/' },
@@ -35,12 +35,12 @@ const ASK = 'Should I send your liked videos to YouTube, or keep your likes priv
 const GROUP = `[WIZARD_BUTTONS_V1]${JSON.stringify({ group: 'Likes', buttons: [{ id: 'send', label: 'Send likes to YouTube' }, { id: 'keep', label: 'Keep likes private' }] })}[/WIZARD_BUTTONS_V1]`;
 const CHOICES = '[WIZARD_CHOICES_V1]{"choices":["Ask me later"]}[/WIZARD_CHOICES_V1]';
 const rows = (content = long + '\n\n' + GROUP + '\n\nThat is all.') => [{ role: 'user', timestamp: 1, content: 'Sync my likes?' }, { id: 7, role: 'assistant', timestamp: 2, content, wizard_ask: ASK, wizard_state: 'needs_you' }];
-const CARD = 'wizard/desktop-chats wizard/reply-card', BOTH = `${CARD} wizard/reply-card-buttons`;
+const CARD = 'wizard/desktop-chats wizard/reply-card';
 const needsCard = { state: 'needs_you', done: DONE };
 const count = (s, part) => s.split(part).length - 1;
 
-test('on with the card: the buttons sit on the collapsed card, under the Needs you summary, above Mark done and Show more', () => {
-  const html = render(rows(), { tweaks: BOTH, needsCard });
+test('with the card: the buttons sit on the collapsed card, under the Needs you summary, above Mark done and Show more', () => {
+  const html = render(rows(), { tweaks: CARD, needsCard });
   const card = html.indexOf('<div class="ch-rcard needs"'), sum = html.indexOf('class="ch-rcard-sum"'), quick = html.indexOf('<div class="ch-rquick" data-reply-quick>');
   const acts = html.indexOf('<div class="ch-rcard-acts">'), det = html.indexOf('<div class="rdet" data-reply-details="2000" hidden>');
   assert.ok(card >= 0 && card < sum && sum < quick && quick < acts && acts < det, `card, summary, buttons, Mark done / Show more, then the folded reply (${[card, sum, quick, acts, det]})`);
@@ -52,9 +52,9 @@ test('on with the card: the buttons sit on the collapsed card, under the Needs y
   assert.equal(count(html, 'data-chmarkdone'), 1, 'still one Mark done');
 });
 
-test('on: a pick shows on the card too, the same pick as in the full reply', () => {
+test('a pick shows on the card too, the same pick as in the full reply', () => {
   const tap = { role: 'user', timestamp: 3, content: AC.replyMessage([{ thread: 'qa-sid', message: '7', group: 'Likes', button: 'keep', label: 'Keep likes private' }]) };
-  const html = render([...rows(), tap], { tweaks: BOTH, needsCard: null });
+  const html = render([...rows(), tap], { tweaks: CARD, needsCard: null });
   const q = html.indexOf('data-reply-quick'), d = html.indexOf('data-reply-details');
   const quick = html.slice(q, d);
   assert.match(quick, /class="ch-rb-btn on" data-rb="keep" aria-pressed="true"[^>]*>✓ Keep likes private/);
@@ -62,14 +62,14 @@ test('on: a pick shows on the card too, the same pick as in the full reply', () 
   assert.match(html.slice(d), /class="ch-rb-btn on" data-rb="keep"/, 'and in the full reply');
 });
 
-test('on with the card: the newest answer\'s tap-to-pick replies come onto the card too', () => {
-  const html = render(rows(long + '\n\n' + GROUP + '\n\n' + CHOICES), { tweaks: BOTH, needsCard });
+test('with the card: the newest answer\'s tap-to-pick replies come onto the card too', () => {
+  const html = render(rows(long + '\n\n' + GROUP + '\n\n' + CHOICES), { tweaks: CARD, needsCard });
   const q = html.indexOf('data-reply-quick'), acts = html.indexOf('<div class="ch-rcard-acts">');
   assert.ok(html.slice(q, acts).includes('data-chchoice="Ask me later"'), 'the pick on the card');
 });
 
-test('on without the card: the buttons sit under the plain short answer, outside the folded reply', () => {
-  const html = render(rows(), { tweaks: 'wizard/desktop-chats wizard/reply-card-buttons', summary: true, needsCard });
+test('without the card: the buttons sit under the plain short answer, outside the folded reply', () => {
+  const html = render(rows(), { tweaks: 'wizard/desktop-chats', summary: true, needsCard });
   const rsum = html.indexOf('<button type="button" class="rsum"'), quick = html.indexOf('data-reply-quick'), det = html.indexOf('<div class="rdet"');
   assert.ok(rsum >= 0 && rsum < quick && quick < det, 'short answer, buttons, then the folded reply');
   assert.ok(html.slice(quick, det).includes('Send likes to YouTube'));
@@ -77,34 +77,26 @@ test('on without the card: the buttons sit under the plain short answer, outside
 });
 
 test('a reply without buttons, a short reply and a reply without a summary get no extra row', () => {
-  assert.doesNotMatch(render(rows(long), { tweaks: BOTH, needsCard }), /ch-rquick/);
-  assert.doesNotMatch(render(rows('Send or keep?\n\n' + GROUP), { tweaks: BOTH, needsCard }), /ch-rquick/);
-  assert.doesNotMatch(render(rows(), { tweaks: 'wizard/desktop-chats wizard/reply-card-buttons', needsCard }), /ch-rquick/, 'no summary shown: the buttons are in the reply already');
+  assert.doesNotMatch(render(rows(long), { tweaks: CARD, needsCard }), /ch-rquick/);
+  assert.doesNotMatch(render(rows('Send or keep?\n\n' + GROUP), { tweaks: CARD, needsCard }), /ch-rquick/);
+  assert.doesNotMatch(render(rows(), { tweaks: 'wizard/desktop-chats', needsCard }), /ch-rquick/, 'no summary shown: the buttons are in the reply already');
 });
 
-test('off: byte-identical to today, with the card, with the short answer and with neither', () => {
-  for (const [tweaks, summary] of [[CARD, false], ['wizard/desktop-chats', true], ['wizard/desktop-chats', false]]) {
-    const html = render(rows(), { tweaks, summary, needsCard });
-    assert.doesNotMatch(html, /ch-rquick|rbq:/);
-    assert.equal(count(html, 'data-rb="send"'), 1, 'the buttons only in the reply, as today');
-  }
-});
-
-test('opened, the copy under the summary hides (CSS) and an open thread repaints when the switch flips', () => {
+test('opened, the copy under the summary hides (CSS) and an open thread repaints when the reply card switch flips', () => {
   const css = read('web/core/chats.css');
   assert.ok(css.includes('.msg.a.rsum-open .ch-rquick { display: none; }'));
   const ev = read('web/core/chats-events.js');
-  assert.ok(ev.includes("t.includes('wizard/reply-card-buttons')"), 'the data-tweaks observer watches this switch too');
+  assert.ok(ev.includes("t.includes('wizard/reply-card')"), 'the data-tweaks observer watches the card switch');
 });
 
-test('the switch is a catalogued, linked, off-by-default no-op package', () => {
-  const m = JSON.parse(read('web/tweaks/wizard/reply-card-buttons/manifest.json')), cat = JSON.parse(read('web/tweaks/catalog.json'));
-  assert.equal(m.id, 'wizard/reply-card-buttons'); assert.deepEqual(m.issues, ['humanitylabs-org/wizard-os#1071']);
-  assert.ok(cat.tweaks.includes('wizard/reply-card-buttons')); assert.ok(!cat.defaults.includes('wizard/reply-card-buttons'));
+test('no switch left: the id is retired, not catalogued', () => {
+  const cat = JSON.parse(read('web/tweaks/catalog.json'));
+  assert.ok(!cat.tweaks.includes('wizard/reply-card-buttons'));
+  assert.ok(!cat.defaults.includes('wizard/reply-card-buttons'));
 });
 
 test('action buttons (issue 1973, no switch): a repaint keeps the folded copy\'s own key and puts focus back on the row that had it (Codex P2)', async () => {
-  const docEl = { dataset: { tweaks: 'wizard/reply-card-buttons' } }, focused = [];
+  const docEl = { dataset: { tweaks: '' } }, focused = [];
   const ctx = { URL, Intl, Date, JSON, Promise, Map, Set, navigator: {}, setTimeout, clearTimeout, CSS: { escape: s => String(s) },
     location: { origin: 'https://box.example', href: 'https://box.example/' }, addEventListener() {}, WizLive: { agentOf: () => '' },
     document: { documentElement: docEl, activeElement: null, addEventListener() {} },
