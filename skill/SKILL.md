@@ -224,7 +224,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Short app names in app lists**: Apps' own short names.
 - **Smaller chat bubbles in the phone bar**: Bar bubbles.
 - **Smart inbox: only what needs you**: Inbox: only what blocks you.
-- **Subject avatars in Chats**: Each chat shows a subject emoji.
 - **Summary or full reply**: Summary card or full reply.
 - **Tags only once you add one**: Tags tab once you add a tag.
 - **Tell me when Hermes is behind**: Notice, Update to the tested Hermes.
@@ -240,6 +239,7 @@ Switches that are ordinary settings or views, not tester switches:
 - **Open the holding app**: Update banner opens it. Where: Settings › Try new features › Open the holding app.
 
 No longer switches (owners and old chats may still name them):
+- **Subject avatars in Chats**: on for all.
 - **Bar tab reads AI chats**: on for all.
 - **Archive stays archived**: on for all.
 - **Repair the agent's Wizard connection**: on for all: `wizard link` restores a stale token; `wizard doctor` checks it.

@@ -118,11 +118,11 @@ test('no switch: the catalog no longer offers wizard/inbox-tinted-icons or wizar
   assert.ok(!window.WosExperience.state.tweaks.some(t => t.id === 'wizard/tag-icon-fallback'), 'not offered as a switch');
 });
 
-test('no switch: the rows show the tag icons with nothing turned on, and an unmapped emoji gets the folder outline', () => {
+test('no switch: the rows show the tag icons, subject avatars for untagged chats, and an unmapped emoji gets the folder outline', () => {
   const notes = [{ id: 'n1', title: 'App updates need a look', message: 'Two apps', time: NOW / 1000 - 60, priority: 3 }];
   const r = wraps(part('', { notes }).draw());
   assert.match(avOf(r.d1.body).inner, /data-icon="calendar"/); assert.match(avOf(r.launch.body).inner, /data-icon="rocket"/);
-  assert.match(avOf(r.idea.body).inner, /data-icon="folder"/); assert.match(avOf(r.plain.body).inner, /ag-sig/);
+  assert.match(avOf(r.idea.body).inner, /data-icon="folder"/); assert.match(avOf(r.plain.body).inner, /data-icon="heart"/, 'untagged WHOOP chat: the subject avatar (issue 2078, on for everyone)');
   assert.match(avOf(r.n1.body).inner, /data-icon="bell"/);
 });
 
@@ -140,7 +140,7 @@ test('a tag\'s line icon in its colour, the same colour for the same tag, danger
   assert.equal(tintOf(r.launch.cls), tintOf(r.old.cls), 'the archived row has its tag\'s colour too');
   assert.equal(tintOf(r.alerts.cls), 'danger'); assert.equal(tintOf(r.siren.cls), 'danger');
   assert.equal(ic('idea'), 'folder', 'an unmapped emoji gets the neutral folder outline, never the raw emoji'); assert.match(avOf(r.idea.body).attrs, /data-tag-icon="folder"/);
-  assert.match(avOf(r.plain.body).inner, /ag-sig">hermes/, 'an untagged chat keeps the agent sigil'); assert.doesNotMatch(r.plain.cls, /ch-ti/);
+  assert.match(avOf(r.plain.body).inner, /data-icon="heart"/, 'an untagged chat gets its subject avatar (issue 2078, on for everyone)'); assert.doesNotMatch(r.plain.cls, /ch-ti/);
 });
 
 test('the same rows in a tag\'s list and in Archived; a tag list takes the list\'s own tag', () => {
@@ -162,9 +162,9 @@ test('an alert from the agent shows a bell in a tinted circle and no second bell
   assert.match(avOf(r.n2.body).inner, /class="sigil">wizard-mail/); assert.match(fromOf(r.n2.body), /^<span class="ch-al-mk"/); assert.doesNotMatch(r.n2.cls, /ch-ti/);
 });
 
-test('with wizard/chat-avatars on: an untagged chat shows the icon for its subject emoji, keeping its tint', () => {
+test('an untagged chat shows the icon for its subject emoji, keeping its tint', () => {
   const rec = [{ id: 'inbox_' + 'a'.repeat(24), agent: 'hermes', thread: 'bgw', title: 'Renew WHOOP membership', ask: 'Card expired', updatedAt: NOW }];
-  const on = wraps(part('wizard/chat-avatars', { records: rec }).draw());
+  const on = wraps(part('', { records: rec }).draw());
   assert.match(avOf(on.plain.body).inner, /data-icon="heart"/); assert.match(avOf(on.plain.body).attrs, /data-tint="\d"/, 'its disc keeps its tint');
   assert.match(avOf(on.bgw.body).inner, /data-icon="heart"/, 'a waiting task too');
 });
@@ -179,9 +179,9 @@ test('agent parity: a routed agent\'s tagged rows (host-profile, container, rest
       assert.equal(tintOf(r[id].cls), tintOf(main[id].cls), `${agent} ${id}: the same colour`);
       assert.equal(fromOf(r[id].body), fromOf(main[id].body), `${agent} ${id}: the same sender line`);
     }
-    // An untagged routed chat keeps its own agent's sigil, as today.
+    // An untagged routed chat gets its own subject avatar too (agent-parity, issue 2078 on for everyone).
     const u = wraps(p.api.inboxRowsBody({ id: 'w' }, [row('plain', 'WHOOP recovery check', { agent })], { awake: [], later: [] }));
-    assert.match(avOf(u.plain.body).inner, new RegExp(`ag-sig">${agent}<`));
+    assert.match(avOf(u.plain.body).inner, /data-icon="heart"/);
   }
 });
 
@@ -194,7 +194,7 @@ test('issue 2515: HS globe, AXM skull, Mail envelope, a never-seen emoji the fol
   for (const id of Object.keys(on)) assert.ok(!EMOJI.test(avOf(on[id].body).inner), `${id}: no emoji in the circle`);
   assert.equal(tintOf(on.alerts.cls), 'danger');
   assert.match(on.typed.body, /<b class="ch-ib-t">🐙 Octopus plans 🦄<\/b>/, 'emoji typed in a title stay');
-  assert.match(avOf(on.typed.body).inner, /ag-sig/, 'an untagged chat keeps the agent sigil');
+  assert.match(avOf(on.typed.body).inner, /data-icon="folder"/, 'an untagged chat gets its subject avatar (the leading 🐙 is unmapped, so the folder outline)');
 });
 
 test('issue 2515: Sent-style, Archived and a tag\'s list draw the same circle; subject avatars use the outline too', () => {
@@ -215,14 +215,8 @@ test('issue 2515: routed rows (host-profile, container, restricted) get the same
   }
 });
 
-test('the chat-avatars switch still repaints the open list (live); wizard/tag-icon-fallback is no longer offered', () => {
-  const p = part('');
-  p.ctx.document.documentElement.dataset.tweaks = 'wizard/chat-avatars'; for (const fn of p.listeners['wos:experience'] || []) fn();
-  assert.equal(p.repaints.length, 1, 'chat-avatars on repaints once');
-  for (const fn of p.listeners['wos:experience'] || []) fn();
-  assert.equal(p.repaints.length, 1, 'no change, no repaint');
-  p.ctx.document.documentElement.dataset.tweaks = ''; for (const fn of p.listeners['wos:experience'] || []) fn();
-  assert.equal(p.repaints.length, 2, 'chat-avatars off repaints again');
+test('no switch offered for wizard/chat-avatars or wizard/tag-icon-fallback', () => {
   const cat = JSON.parse(read('web/tweaks/catalog.json'));
+  assert.ok(!cat.tweaks.includes('wizard/chat-avatars'));
   assert.ok(!cat.tweaks.includes('wizard/tag-icon-fallback'));
 });

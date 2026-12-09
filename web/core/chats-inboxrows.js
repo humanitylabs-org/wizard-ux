@@ -12,7 +12,7 @@
  * it, and the sender line takes that colour. The icons are Lucide outlines (ISC licence, lucide.dev): 24x24, stroke
  * currentColor, no fill. Every emoji of WizCore.CHANNEL_EMOJI and CHANNEL_AUTO_EMOJI (core/chats.js) has one, General's
  * #️⃣ is a hash, the alert bell a bell. An emoji with no icon here stays itself on the wash: an emoji the owner picked
- * is never swapped for a generic icon. The colour is one of the seven tints of wizard/chat-avatars (in
+ * is never swapped for a generic icon. The colour is one of the same seven tints the subject avatars below use (in
  * core/slim-chat-rows.css), picked by a hash of the tag's bare name, so a tag has the same colour in every row and on every device;
  * ⚠️ and 🚨 take the skin's danger colour instead. tagIcons.icon(emoji) → the svg or '', .name(emoji) → the icon's
  * name or '', .tint(name) → 0..6, .danger(emoji). Pure: the rows (below) read it.
@@ -244,14 +244,13 @@ window.WizCore.chatsParts.inboxrows = function ({ actMark, actNeeds, actUnread, 
   }
   // The sender line for an agent: its name, or '' (no line) for a one-agent owner with the switch on.
   const ibAgentFrom = ag => ibSoloNames() ? '' : agentName(ag === (AGS()?.defaultId?.() || 'hermes') ? '' : ag);
-  /* Subject avatars (wizard-ux issue 2078, switch wizard/chat-avatars, off): like TG style, a chat with no tag emoji of
-   * its own shows a tinted disc with an emoji for what it is about instead of the agent's icon, so the list is no
-   * longer a wall of identical circles. Same mapping as the TG style app (telegram web/tg-view.js avatar and web/app.js
-   * topicEmoji), except that an emoji the owner picked for the chat comes first: the title's own leading emoji, else the
-   * first topic that matches the title (then the subject), else the shell's WosTopicEmoji guess, else a chat bubble. The disc's colour
-   * (one of TG style's seven, in the switch's tweak.css) comes from a hash of the chat's id, so a chat keeps its colour. Every agent kind gets the same avatar. */
-  const IB_AV_ID = 'wizard/chat-avatars';
-  const ibAvOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(IB_AV_ID); } catch (_) { return false; } };
+  /* Subject avatars (wizard-ux issue 2078, on for everyone since James's yes, 9 Dec 2026): like TG style, a chat with
+   * no tag emoji of its own shows a tinted disc with an emoji for what it is about instead of the agent's icon, so the
+   * list is no longer a wall of identical circles. Same mapping as the TG style app (telegram web/tg-view.js avatar and
+   * web/app.js topicEmoji), except that an emoji the owner picked for the chat comes first: the title's own leading
+   * emoji, else the first topic that matches the title (then the subject), else the shell's WosTopicEmoji guess, else
+   * a chat bubble. The disc's colour (one of TG style's seven, in core/slim-chat-rows.css) comes from a hash of the
+   * chat's id, so a chat keeps its colour. Every agent kind gets the same avatar. */
   const IB_AV_TINTS = 7;
   const IB_TOPICS = [
     [/telegram/, '📨'], [/messenger|whatsapp|\bline\b|chat/, '💬'], [/mail|inbox|email/, '✉️'],
@@ -295,8 +294,6 @@ window.WizCore.chatsParts.inboxrows = function ({ actMark, actNeeds, actUnread, 
   /* Outline icons for every tag (wizard-ux issue 2515, on for everyone since James's yes, 8 Dec 2026): a row's circle
    * never shows a raw emoji; tagIcons (above) gives the missing globe, envelope and skull outlines and the tag
    * outline for the rest. */
-  // The list repaints when the chat-avatars switch flips (wos:experience fires once data-tweaks holds the new choice).
-  try { let was = ibAvOn(); window.addEventListener?.('wos:experience', () => { const on = ibAvOn(); if (on !== was) { was = on; ibRepaintAll(); } }); } catch (_) {}
   /* Tinted tag icons (wizard-ux issue 2324, on for everyone since James's yes, 3 Dec 2026): a tag's circle is its
    * line icon (WizCore.tagIcons above) in the tag's colour on a faint wash of it, and the sender line is that colour.
    * The colour rides on the row as `ch-ti ch-ti-<0..6>` (or `ch-ti-danger`), the tints are in core/slim-chat-rows.css. */
@@ -306,12 +303,12 @@ window.WizCore.chatsParts.inboxrows = function ({ actMark, actNeeds, actUnread, 
   // `esc(e)` only fires for a blank/no emoji (name('') === ''): tagIcons.name always gives one for any real emoji.
   const ibTiAv = e => { const n = window.WizCore.tagIcons?.name?.(e) || ''; return `<span class="ch-ib-av ch-ib-ti" aria-hidden="true" data-tag-icon="${n ? esc(n) : 'emoji'}">${n ? window.WizCore.tagIcons.icon(e) : esc(e)}</span>`; };
   // The avatar and sender line for a tag name, else the agent (Sent rows name their first tag the same way: issue 1814).
-  // `subj` (switch wizard/chat-avatars on): the chat's subject avatar replaces the agent's icon.
+  // `subj`: the chat's subject avatar replaces the agent's icon.
   // `ti`: the row's colour class for a tag ('' for the agent).
   function ibTagFace(name, ag = AGS()?.defaultId?.() || 'hermes', subj = null) {
     const f = name ? chanFace(name) : null;
     if (f && f.own) return { av: ibTiAv(f.emoji), from: f.label || name, ti: ibTiCls(f.label || name, f.emoji) };
-    return { av: subj && ibAvOn() ? ibSubjectAv(subj) : ibSig(ag), from: f ? (f.label || name) : ibAgentFrom(ag), ti: '' };
+    return { av: subj ? ibSubjectAv(subj) : ibSig(ag), from: f ? (f.label || name) : ibAgentFrom(ag), ti: '' };
   }
   function ibFace(s) { return ibTagFace(ibTags(s)[0]?.name, rowAgent(s), ibSubjOf(s)); }
   /* Status marks (wizard-ux issue 2354, switch wizard/status-marks, off by default; the Inbox and Sent screens James
@@ -517,7 +514,7 @@ window.WizCore.chatsParts.inboxrows = function ({ actMark, actNeeds, actUnread, 
   }
   // `sent`: the row as Sent draws it (wizard-ux issue 2200: a vote moved its thread there), not marked as waiting.
   function ibRecRow(r, sent = false) {
-    return ibRow({ key: sent ? `sent:${esc(r.thread)}` : `ibrec:${esc(r.id)}`, wrap: sent ? ' ch-st-wrap' : '', cls: sent ? ' ch-st-row' : ' needs', open: `data-chrunopen="${esc(r.thread)}"${!sent ? ` data-chibrecrow="${esc(r.id)}" aria-haspopup="dialog" aria-keyshortcuts="Shift+F10"` : ''}`, tip: !sent ? 'Open thread · hold or open the context menu to archive' : 'Open thread', av: ibAvOn() ? ibSubjectAv({ id: r.thread, title: r.title, preview: r.ask }) : ibSig(r.agent),
+    return ibRow({ key: sent ? `sent:${esc(r.thread)}` : `ibrec:${esc(r.id)}`, wrap: sent ? ' ch-st-wrap' : '', cls: sent ? ' ch-st-row' : ' needs', open: `data-chrunopen="${esc(r.thread)}"${!sent ? ` data-chibrecrow="${esc(r.id)}" aria-haspopup="dialog" aria-keyshortcuts="Shift+F10"` : ''}`, tip: !sent ? 'Open thread · hold or open the context menu to archive' : 'Open thread', av: ibSubjectAv({ id: r.thread, title: r.title, preview: r.ask }),
       from: esc(ibAgentFrom(r.agent)), time: esc(r.updatedAt ? ago(new Date(r.updatedAt).toISOString()) : ''),
       title: esc(r.title || 'Background task'), mark: sent ? '' : ibMark('needs'), line: `${r.failed ? '<em class="att failed">Failed:</em> ' : ''}${esc(clip(r.ask || '', ibCard ? 280 : 160))}`,
       act: ibCard && !sent ? ibcOpen(`data-chrunopen="${esc(r.thread)}"`, r.title || 'Background task') : '', card: ibCard && !sent ? `data-ibc="rec" data-ibc-id="${esc(r.id)}"` : '' });
