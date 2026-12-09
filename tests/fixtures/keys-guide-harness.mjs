@@ -31,7 +31,7 @@ export function keysGuide({ rect = () => null, ...opts } = {}) {
   const ctx = { document, window: { getComputedStyle: () => ({ visibility: 'visible' }) }, innerWidth: 1600, innerHeight: 1000, IS_MAC: true, MOD: '⌥', C,
     homeOpen: false, cur: 0, ws: [{ id: 'd1', wins: [] }], W: {}, focused: () => null, VOICE: { state: 'idle' }, hud: null, closedWins: [], spotPrev: null,
     spotLive: () => false, nextStop: () => null, resizable: () => false, winEl: () => null, readyRows: () => [], mainChats: w => w?.app === 'chats',
-    CHATS: {}, esc: s => String(s), setTimeout: () => 0, clearTimeout() {}, keysV2: () => false, ...opts };
+    CHATS: {}, esc: s => String(s), setTimeout: () => 0, clearTimeout() {}, ...opts };
   ctx.$ = (s, r = document) => r.querySelector(s); ctx.$$ = (s, r = document) => r.querySelectorAll(s);
   runRecording(`${between(desktopSource, 'const keyHints = (() => {', '\n  })();')}\n  })();\nthis.keyHints = keyHints;`, ctx);
   const chips = () => document.querySelectorAll('#keyHints .kh-chip').map(c => ({ key: c.querySelector('kbd')?.textContent ?? c.textContent, word: c.querySelector('kbd') ? c.textContent.slice(c.querySelector('kbd').textContent.length) : '',
