@@ -1678,7 +1678,7 @@
     root.style.colorScheme = a.colorScheme;
     root.dataset.skin = a.skin; root.dataset.presentation = a.presentation; root.dataset.colorScheme = a.colorScheme;
     root.setAttribute('data-wz-hosted', '');
-    // One app frame (wizard-ux issue 2544, Wizard's switch wizard/app-frame): Wizard draws this app's only header and its
+    // One app frame (wizard-ux issue 2544, on for everyone): Wizard draws this app's only header and its
     // tabs (WizardApp.titlebar, WizardApp.tabs), so the app hides its own (its CSS reads html[data-wz-frame]).
     if (a.frame === true) root.dataset.wzFrame = ''; else delete root.dataset.wzFrame;
     if (framed) { try { syncSkinLayer(layer); } catch (e) { console.warn('WizardApp skin layer', e); } }
@@ -1974,7 +1974,7 @@
       receive: receiveShares, targets: shareTargets, check: () => pullShares() }),
     titlebar: Object.freeze({ set: (tools, onTool) => { toolHandler = typeof onTool === 'function' ? onTool : null; return service ? Promise.resolve(service.titlebar.set(tools)) : transportReady ? request('titlebar.set', { tools }).then(v => v === true, () => false) : Promise.resolve(false); },
       shown: () => { try { return !!service?.titlebar.shown(); } catch (_) { return false; } } }),
-    /* The app's own tabs in Wizard's frame (wizard-ux issue 2544, Wizard's switch wizard/app-frame): set([{ id, label,
+    /* The app's own tabs in Wizard's frame (wizard-ux issue 2544, on for everyone): set([{ id, label,
      * count?, on?, menu? }], onTab) resolves true while Wizard draws them in its one tab bar above the phone bar (the app
      * then hides its own); onTab({ id }) on a tap. null takes them away. An older Wizard resolves false. */
     tabs: Object.freeze({ set: (tabs, onTab) => { tabHandler = typeof onTab === 'function' ? onTab : null; return service?.tabs ? Promise.resolve(service.tabs.set(tabs)).then(v => v === true, () => false) : transportReady ? request('tabs.set', { tabs }).then(v => v === true, () => false) : Promise.resolve(false); } }),

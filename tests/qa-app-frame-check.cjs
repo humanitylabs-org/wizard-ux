@@ -1,5 +1,5 @@
 /* wizard-ux#2544: the app frame check (tools/app-frame-check.cjs) on two small test apps, hosted by this checkout's
- * phone shell with wizard/app-frame on. Done when: it fails a fixture that tries to override the frame (asks for its own
+ * phone shell (the frame is on for everyone). Done when: it fails a fixture that tries to override the frame (asks for its own
  * header and draws its own title) and passes one that gives its header and tabs to Wizard. Needs Playwright
  * (tools/qa-playwright.cjs). */
 'use strict';

@@ -391,10 +391,6 @@
       "where": "desktop: Settings › Appearance › Shell view › AI apps (Desks is the other choice)",
       "when": "desktop only"
     },
-    "wizard/app-frame": {
-      "help": "Every app's header.",
-      "where": "Settings › Try new features › One app frame"
-    },
     "wizard/header-actions": {
       "help": "In an open chat's top right.",
       "where": "Settings › Try new features › Archive and Snooze at the top"
@@ -705,6 +701,7 @@
     "Why would I want private AI?": "Claude and ChatGPT keep what you send on their servers; private AI runs in sealed hardware (Tinfoil) that nobody else, not even us, can see into. Settings › Privacy › Why it matters."
   },
   "retired": {
+    "One app frame": "on for all.",
     "Search Try new features": "on for all: a search field at the top of that page.",
     "Alerts as equal cards": "on for all.",
     "Big phone bar icons": "on for all.",
