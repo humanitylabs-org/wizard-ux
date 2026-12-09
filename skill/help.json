@@ -538,10 +538,6 @@
       "help": "Each app's own actions in its new chats.",
       "where": "Settings › Try new features › App chats: own quick actions"
     },
-    "wizard/reply-card-buttons": {
-      "help": "Quick replies under a folded reply.",
-      "where": "Settings › Try new features › Reply buttons on the folded reply"
-    },
     "wizard/reply-card-swap": {
       "help": "Summary card or full reply.",
       "where": "Settings › Try new features › Summary or full reply"
@@ -785,6 +781,7 @@
   },
   "retired": {
     "Subject avatars in Chats": "on for all.",
+    "Reply buttons under a folded reply": "on for all.",
     "Bar tab reads AI chats": "on for all.",
     "Archive stays archived": "on for all.",
     "Repair the agent's Wizard connection": "on for all: `wizard link` restores a stale token; `wizard doctor` checks it.",

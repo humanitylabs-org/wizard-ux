@@ -235,7 +235,7 @@ html:root .msg.a .ch-tweak .ch-tweak-upd button { padding: 6px 14px; border: 1px
 .msg.a .ch-rcard[hidden] { display: none; }
 .msg.a .ch-rend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 10px 0 0; }
 .msg.a .ch-rend .rless { margin-left: auto; min-height: 30px; }
-/* Reply buttons on the folded summary (wizard-os issue 1071, switch wizard/reply-card-buttons): only while folded. */
+/* Reply buttons on the folded summary (wizard-os issue 1071, on for everyone): only while folded. */
 html:root .msg.a .ch-rquick > .ch-rb { margin: 0; }
 .msg.a .ch-rquick { display: grid; gap: 8px; }
 .msg.a > .bub > .ch-rquick { margin: 0 0 8px; }

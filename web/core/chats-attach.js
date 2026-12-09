@@ -301,8 +301,8 @@ window.WizCore.chatsParts.attach = function ({ ch, CHEV_SVG, clip, COG_SVG, draf
       const body = sweep || (typeof rbBody === 'string' && rbBody) || (tn.a ? md(shownText, (url, marker) => mediaHook(url, marker)) : '');
       const lead = summaryOf(tn.a), rk = esc(String(bAt));
       const open = !!lead && (c.rsum?.get(String(bAt)) ?? summaryStartsOpen());
-      // Reply buttons on the folded summary (wizard-os issue 1071, switch wizard/reply-card-buttons, off): quickHtml.
-      const quick = lead && quickOn() ? quickHtml(c, tn.a, RB, replyCardOn() && last && !working) : '';
+      // Reply buttons on the folded summary (wizard-os issue 1071, on for everyone): quickHtml.
+      const quick = lead ? quickHtml(c, tn.a, RB, replyCardOn() && last && !working) : '';
       // Summary or full reply (telegram issue 80, switch wizard/reply-card-swap): opened, the card hides and the full reply ends in Show less.
       const swap = !!lead && replyCardOn() && cardSwapOn();
       const card = !!lead && replyCardOn() ? replyCardHtml(c, tn.a, lead, rk, open, needs, quick, swap) : '';
@@ -352,13 +352,12 @@ window.WizCore.chatsParts.attach = function ({ ch, CHEV_SVG, clip, COG_SVG, draf
     return `<div class="ch-rend">${st ? `<span class="ch-post-st ch-rcard-st ${st[0]}"><i class="ch-chan-dot" aria-hidden="true"></i>${st[1]}</span>` : ''}${nc?.done || ''}`
       + `<button type="button" class="rless" data-reply-summary="${rk}" aria-expanded="true">Show less${CHEV_SVG}</button></div>`;
   }
-  // Reply buttons on the folded summary (wizard-os issue 1071, switch wizard/reply-card-buttons, off): while a reply is
+  // Reply buttons on the folded summary (wizard-os issue 1071, on for everyone): while a reply is
   // folded to its summary (the One reply card, or the plain short answer), its reply-button groups sit right under the
   // summary, so it can be answered without Show more; on the card the newest answer's tap-to-pick replies come too (off
   // the card they already show). Same buttons and picks as the full reply (core/action-cards.js replyHtml, the thread's
   // c.rbPicks), so a tap goes the same way and shows picked in both. Opened (.rsum-open), this copy hides (chats.css) and
   // the buttons stay in place in the full reply. Own morph keys, so a repaint never mixes the two copies up.
-  function quickOn() { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/reply-card-buttons'); } catch (_) { return false; } }
   function quickHtml(c, a, RB, withPicks) {
     const rb = RB && !a?.sweep && a?.buttons?.length ? RB.replyHtml('', a.buttons, () => '', c.rbPicks) : '';
     const pk = withPicks && a?.choices?.length ? `<div class="ch-choices" role="group" aria-label="Pick a reply">${a.choices.map(t => `<button type="button" data-chchoice="${esc(t)}">${esc(t)}</button>`).join('')}</div>` : '';
