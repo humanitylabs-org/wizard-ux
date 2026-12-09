@@ -46,7 +46,7 @@ test('one agent: no agent name line; title first with the time beside it; pin be
   for (const id of ['read1', 'bg']) {
     assert.doesNotMatch(r[id].body, /ch-ib-from|ch-ib-l1|Oscar/, id + ': no sender line');
     assert.match(r[id].cls, / ch-ib-solo/);
-    assert.match(r[id].body, /<span class="ch-ib-l2">(<span class="ch-ib-pin"[^>]*>📌<\/span>)?<b class="ch-ib-t">[^<]+<\/b><span class="ch-ib-meta"><time>ago<\/time>(<span class="ch-ib-mk">[\s\S]*?<\/span>)?<\/span><\/span>/, id + ': title then time (and dot, slim rows issue 2225)');
+    assert.match(r[id].body, /<span class="ch-ib-l2">(<span class="ch-ib-pin"[^>]*>📌<\/span>)?<b class="ch-ib-t">[^<]+<\/b><span class="ch-ib-meta"><time>ago<\/time>(<span class="ch-ib-mk[^"]*"[^>]*>[\s\S]*?<\/span>)?<\/span><\/span>/, id + ': title then time (and dot, slim rows issue 2225)');
   }
   assert.match(r.read1.body, /<span class="ch-ib-l2"><span class="ch-ib-pin"[^>]*>📌<\/span><b class="ch-ib-t">T read1/, 'pin before the title');
   assert.match(r.new1.body, /<span class="ch-ib-from">Trip<\/span><span class="ch-ib-meta"><time>ago<\/time>/, 'a tag name stays');

@@ -110,7 +110,7 @@ window.WizCore.tagIcons = (() => {
   return Object.freeze({ icon, name, tint, danger, TINTS, emoji: Object.freeze(Object.keys(TI_EMOJI)) });
 })();
 window.WizCore.chatsParts = window.WizCore.chatsParts || {};
-window.WizCore.chatsParts.inboxrows = function ({ actMark, actNeeds, actUnread, AGS, agentName, agentRec, ago, attOf, chanAt, chanFace, chanStore, chatVars, ch, clip, closeRowSheet, draftTag, elOf, esc, inChannel, isWorking, LIVE, noteAt, noteIcon, notePlain, noteRowAct, noteSrcName, PIN, renderChatList, rowAgent, sentTabsOn, spacesOf, threadAct, toast, W, winAgent }) {
+window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agentName, agentRec, ago, attOf, chanAt, chanFace, chanStore, chatVars, ch, clip, closeRowSheet, draftTag, elOf, esc, inChannel, isWorking, LIVE, noteAt, noteIcon, notePlain, noteRowAct, noteSrcName, PIN, renderChatList, rowAgent, sentTabsOn, spacesOf, threadAct, toast, W, winAgent }) {
   // Sent's thread rows (wizard-ux issues 1880, 1883) are the same rows (archive by swipe or hold, issue 2225).
   const ibModel = () => window.WizChatsListModel;
   const ibQuiet = s => !!LIVE.quietReply?.(s);
@@ -308,15 +308,12 @@ window.WizCore.chatsParts.inboxrows = function ({ actMark, actNeeds, actUnread, 
     return { av: subj ? ibSubjectAv(subj) : ibSig(ag), from: f ? (f.label || name) : ibAgentFrom(ag), ti: '' };
   }
   function ibFace(s) { return ibTagFace(ibTags(s)[0]?.name, rowAgent(s), ibSubjOf(s)); }
-  /* Status marks (wizard-ux issue 2354, switch wizard/status-marks, off by default; the Inbox and Sent screens James
-   * approved, supplied by Robert): one mark per row, right of the time. Inbox: an amber dot when it needs him, a green
-   * dot for a finished unread result, else none, never a spinner. Sent › Working: a lavender open arc that turns (12 px,
-   * 1.67 px stroke, round caps, about 288 degrees), with an amber dot centred inside when it also needs him, or a green
-   * one when a result is ready to read; Sent › Done: amber, green or none. Amber wins over green. Bold title = unread,
-   * never a second dot. Only the mark changes: which list a row is in is untouched. Look: the switch's tweak.css. */
-  const SM_ID = 'wizard/status-marks';
-  const smOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(SM_ID); } catch (_) { return false; } };
-  try { let was = smOn(); window.addEventListener?.('wos:experience', () => { const on = smOn(); if (on !== was) { was = on; ibRepaintAll(); } }); } catch (_) {}
+  /* Status marks (wizard-ux issue 2354, on for everyone since James's yes, 9 Dec 2026; the switch wizard/status-marks
+   * is gone): one mark per row, right of the time. Inbox: an amber dot when it needs him, a green dot for a finished
+   * unread result, else none, never a spinner. Sent › Working: a lavender open arc that turns (12 px, 1.67 px stroke,
+   * round caps, about 288 degrees), with an amber dot centred inside when it also needs him, or a green one when a
+   * result is ready to read; Sent › Done: amber, green or none. Amber wins over green. Bold title = unread, never a
+   * second dot. Which list a row is in is untouched. Look: web/core/status-marks.css. */
   // The row's one mark: `working` only for a row Sent draws under Working; amber (needs) wins over green (unread).
   const smMark = ({ working = false, needs = false, unread = false }) => working ? (needs ? 'working-needs' : unread ? 'working-new' : 'working') : needs ? 'needs' : unread ? 'new' : '';
   // A running chat's own facts (the list's needs / unread rules leave a running chat out): it asks him something he has
@@ -333,12 +330,7 @@ window.WizCore.chatsParts.inboxrows = function ({ actMark, actNeeds, actUnread, 
     const body = m.startsWith('working') ? `<i class="ch-sm-w" role="img" aria-label="${SM_LABEL[m]}">${smArc(inner)}</i>` : `<i class="ch-chan-dot ch-sm-dot${m === 'new' ? ' new' : ''}" role="img" aria-label="${SM_LABEL[m]}"></i>`;
     return `<span class="ch-ib-mk ch-sm" data-mark="${m}">${body}</span>`;
   }
-  function ibMark(m) {
-    if (smOn()) return smMarkHtml(m);
-    return m === 'working' ? '<span class="ch-ib-mk"><i class="ch-spin" role="img" aria-label="Working"></i></span>'
-      : m === 'needs' ? '<span class="ch-ib-mk"><i class="ch-chan-dot" role="img" aria-label="Needs you"></i></span>'
-      : m === 'new' ? '<span class="ch-ib-mk"><i class="ch-chan-dot new" role="img" aria-label="Unread"></i></span>' : '';
-  }
+  function ibMark(m) { return smMarkHtml(m); }
   // One line of the latest agent message: the ask while it waits on him, the failure, else the newest agent words.
   function ibLine(s) {
     const a = attOf(s);
@@ -485,14 +477,13 @@ window.WizCore.chatsParts.inboxrows = function ({ actMark, actNeeds, actUnread, 
   // title and the box's one-line why as its line.
   // `tag` (Tags open as chat lists, wizard-ux issue 2236): { from, word } of a row in a tag's list: the tag's name as its
   // sender line, then its place (Inbox, Sent or Archived).
-  function ibThreadRow(s, pin, sent = null, run = false, att = null, tag = null) {
+  function ibThreadRow(s, pin, sent = null, att = null, tag = null) {
     // An Inbox row has no working mark (wizard-ux issue 1829): a run he started is in Sent › Working, one the agent
-    // started is in Inbox › Working (`run`).
-    // Status marks (issue 2354, switch wizard/status-marks): the arc only in Sent › Working, with amber or green inside it;
+    // started is in Inbox › Working (isWorking(s)).
+    // Status marks (issue 2354, on for everyone): the arc only in Sent › Working, with amber or green inside it;
     // anywhere else a running chat (Inbox › Working, an Inbox ask whose helper runs) draws amber, green or none. A running
     // chat with a result to read has the bold title.
-    const sm = smOn(), m0 = actMark(s), m = sm ? (sent?.working ? smMark({ working: true, needs: smRunNeeds(s), unread: smRunUnread(s) }) : isWorking(s) ? smMark({ needs: smRunNeeds(s), unread: smRunUnread(s) }) : smMark({ needs: actNeeds(s), unread: actUnread(s) }))
-      : sent?.working || run ? 'working' : m0 === 'working' ? (actNeeds(s) ? 'needs' : actUnread(s) ? 'new' : '') : m0, f0 = ibFace(s), unread = m === 'new' || m === 'working-new';
+    const m = sent?.working ? smMark({ working: true, needs: smRunNeeds(s), unread: smRunUnread(s) }) : isWorking(s) ? smMark({ needs: smRunNeeds(s), unread: smRunUnread(s) }) : smMark({ needs: actNeeds(s), unread: actUnread(s) }), f0 = ibFace(s), unread = m === 'new' || m === 'working-new';
     const needsCls = m === 'needs' || m === 'working-needs';
     // Tinted tag icons (issue 2324): a tag's own list names that tag, so its circle and colour are that tag's too.
     const ft = tag?.name ? ibTagFace(tag.name, rowAgent(s)) : null;
@@ -581,7 +572,7 @@ window.WizCore.chatsParts.inboxrows = function ({ actMark, actNeeds, actUnread, 
   }
   function attBody(c, att, row) {
     const T = window.WizCore.attentionTriage, top = T.TOP || 3, list = att.list, rest = list.slice(top);
-    const drawn = (x, i) => x.s && !x.r && !x.n ? ibThreadRow(x.s, x.pin, null, false, { rank: i + 1, why: x.att?.why || '' }) : row(x);
+    const drawn = (x, i) => x.s && !x.r && !x.n ? ibThreadRow(x.s, x.pin, null, { rank: i + 1, why: x.att?.why || '' }) : row(x);
     const more = !!c.attMore, fopen = !!c.attFeed;
     return `<div class="ch-at-top" data-att-top>${list.slice(0, top).map(drawn).join('')}</div>`
       + (rest.length ? `<button type="button" class="ch-at-more" data-chattmore aria-expanded="${more}"><span>${rest.length} more waiting</span><i aria-hidden="true"></i></button>`
@@ -635,12 +626,12 @@ window.WizCore.chatsParts.inboxrows = function ({ actMark, actNeeds, actUnread, 
     if (cards) { try { ibcSwipe(elOf(w.id), w); } catch (_) {} }
     const readyInner = cards ? () => ibcBody(c, inbox, row, () => page('ready', inbox)) : () => page('ready', inbox);
     const none = () => (cards ? ibcBody(c, [], row) : '') + empty;
-    if (att) return (work.length ? sec('working', 'Working', work.length, () => work.map(s => ibThreadRow(s, 0, null, true)).join(''), chatVars.secOpen.working !== false, false) : '')
+    if (att) return (work.length ? sec('working', 'Working', work.length, () => work.map(s => ibThreadRow(s, 0)).join(''), chatVars.secOpen.working !== false, false) : '')
       + (att.list.length || att.feed.length ? sec('ready', 'Inbox', inboxN, () => cards ? (att.list.length ? ibcBody(c, att.list, row, () => attBody(c, att, row)) : none() + attBody(c, att, row)) : (att.list.length ? '' : empty) + attBody(c, att, row), chatVars.secOpen.ready !== false) : drafts ? '' : cards ? none() : empty)
       + (snoozed.length ? sec('snoozed', 'Snoozed', snoozed.length, () => page('snoozed', snoozed), !!chatVars.secOpen.snoozed) : '')
       + (archived.length ? sec('archived', 'Archived', archived.length, () => archived.slice(0, 200).map(s => ibThreadRow(s, 0)).join(''), !!chatVars.secOpen.archived) : '');
     if (!work.length && !inbox.length && !snoozed.length && !archived.length) return drafts ? '' : none();
-    return (work.length ? sec('working', 'Working', work.length, () => work.map(s => ibThreadRow(s, 0, null, true)).join(''), chatVars.secOpen.working !== false, false) : '')
+    return (work.length ? sec('working', 'Working', work.length, () => work.map(s => ibThreadRow(s, 0)).join(''), chatVars.secOpen.working !== false, false) : '')
       + (inbox.length ? sec('ready', 'Inbox', inboxN, readyInner, chatVars.secOpen.ready !== false) : drafts ? '' : none())
       + (snoozed.length ? sec('snoozed', 'Snoozed', snoozed.length, () => page('snoozed', snoozed), !!chatVars.secOpen.snoozed) : '')
       + (archived.length ? sec('archived', 'Archived', archived.length, () => archived.slice(0, 200).map(s => ibThreadRow(s, 0)).join(''), !!chatVars.secOpen.archived) : '');
@@ -677,7 +668,7 @@ window.WizCore.chatsParts.inboxrows = function ({ actMark, actNeeds, actUnread, 
     const list = ibModel().activitySort(mine, 'newest', { at: chanAt });
     const label = (feed?.general ? 'General' : (chanFace(feed?.name || '').label || feed?.name || '')), ids = ibInboxIds();
     if (!list.length) return `<div class="ch-empty ch-ib-empty"><b>No chats in ${esc(label)}</b><span>Chats you move to ${esc(label)} land here.</span></div>`;
-    return `<section class="ch-sec ch-act ch-ib ch-tb-main ch-ib-tag open" data-sec="tag-view"><div class="ch-sec-b">${list.map(s => ibThreadRow(s, 0, null, false, null, { from: label, word: ibPlaceWord(s, ids), name: feed?.general ? '' : feed?.name || '' })).join('')}</div></section>`;
+    return `<section class="ch-sec ch-act ch-ib ch-tb-main ch-ib-tag open" data-sec="tag-view"><div class="ch-sec-b">${list.map(s => ibThreadRow(s, 0, null, null, { from: label, word: ibPlaceWord(s, ids), name: feed?.general ? '' : feed?.name || '' })).join('')}</div></section>`;
   }
   function inboxRowsClick(e, w) {
     if (!w || w.thread) return false;

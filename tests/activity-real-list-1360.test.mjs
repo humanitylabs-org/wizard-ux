@@ -74,7 +74,7 @@ function activity({ c, L }) {
   for (const k of ['ready', 'snoozed', 'archived']) {
     const body = (html.split(`data-sec="${k}"`)[1] || '').split('</section>')[0];
     out[k] = [...body.matchAll(/<div class="ch-row-wrap[^"]*" data-morph-key="row:synthetic_1360_([a-z]+)">([^]*?)<\/button>/g)].map(([, id, row]) =>
-      id + (/class="ch-chan-dot new"/.test(row) ? ':new' : /class="ch-chan-dot"/.test(row) ? ':needs' : '') + (/tt-dot/.test(row) ? ':tracker' : ''));
+      id + (/class="ch-chan-dot ch-sm-dot new"/.test(row) ? ':new' : /class="ch-chan-dot ch-sm-dot"/.test(row) ? ':needs' : '') + (/tt-dot/.test(row) ? ':tracker' : ''));
   }
   assert.ok(!/data-sec="recent"|data-sec="working"/.test(html), 'no Recent and no Working beside Inbox');
   return out;
