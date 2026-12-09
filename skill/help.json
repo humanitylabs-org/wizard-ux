@@ -387,10 +387,6 @@
       "help": "In an open chat's top right.",
       "where": "Settings › Try new features › Archive and Snooze at the top"
     },
-    "wizard/message-menu": {
-      "help": "Hold a message: Copy, Share, Reply.",
-      "where": "Settings › Try new features › Message menu on long-press"
-    },
     "wizard/tg-sizing": {
       "help": "TG sizes and bubbles.",
       "where": "Settings › Try new features › Chats sized like TG style"
