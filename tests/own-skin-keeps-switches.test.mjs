@@ -9,7 +9,7 @@ import vm from 'node:vm';
 const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const catalog = JSON.parse(read('web/tweaks/catalog.json'));
 const builtins = catalog.defaults || [];
-const MIX = { 'wizard/try-features-search': true, 'miguel/now-playing': true, 'wizard/update-bug-reports': true };
+const MIX = { 'wizard/app-list-short-names': true, 'miguel/now-playing': true, 'wizard/update-bug-reports': true };
 
 function box({ recipe }) {
   const storage = new Map([['wos.skin', 'obsidian'], ['wos.channel.v1', 'latest'],
@@ -42,6 +42,6 @@ test('a worn Files skin with no saved choices keeps every feature the owner has 
 test('a choice the skin did save still decides that one switch', async () => {
   const b = box({ recipe: { 'miguel/now-playing': false } }); await b.E.refresh();
   assert.ok(!b.running().includes('miguel/now-playing'));
-  assert.ok(b.running().includes('wizard/try-features-search'));
+  assert.ok(b.running().includes('wizard/app-list-short-names'));
   assert.ok(b.running().includes('wizard/update-bug-reports'));
 });
