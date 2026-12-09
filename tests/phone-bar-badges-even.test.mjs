@@ -1,7 +1,8 @@
 // Phone bar badges at one height (wizard-ux issue 2538, Robert, 7 Dec 2026: "the badge on the messages app sits too
 // high; it should be even with the other badge"). The real core/phone-bar.js markup, with a count on Agents and on
 // Messages, cascaded through the real web/core/phone-sections.css: both badges take the same top, each keeps its own
-// sideways spot (Agents slides left of the orb on a narrow phone, Messages stays where it was). The browser run that
+// sideways spot (Agents slides left of the orb on a narrow phone, Messages stays where it was; wizard-ux#2633's
+// always-on smaller bubble pulls the Agents slide in proportionally to the real icon box). The browser run that
 // measures both centres at 393 and 320 px with each place selected is tests/qa-phone-bar-badges.cjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
