@@ -213,7 +213,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Smaller chat bubbles in the phone bar**: Bar bubbles.
 - **Smart inbox: only what needs you**: Inbox: only what blocks you.
 - **Summary or full reply**: Summary card or full reply.
-- **Tell me when Hermes is behind**: Notice, Update to the tested Hermes.
 - **Tell the team about failed updates**: A failed update files a bug.
 - **Twin chats**: Twin chat headers, no X.
 
@@ -225,6 +224,7 @@ No longer switches (owners and old chats may still name them):
 - **Search Try new features**: on for all: a search field at the top of that page.
 - **Alerts as equal cards**: on for all.
 - **Big phone bar icons**: on for all.
+- **Tell me when Hermes is behind**: on for all.
 - **Desktop keys refresh**: on for all.
 - **Zoom buttons**: on for all.
 - **Preview apps your agent builds**: on for all.
