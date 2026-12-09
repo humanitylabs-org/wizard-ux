@@ -202,7 +202,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Smart inbox: only what needs you**: Inbox: only what blocks you.
 - **Summary or full reply**: Summary card or full reply.
 - **Tell the team about failed updates**: A failed update files a bug.
-- **Twin chats**: Twin chat headers, no X.
 
 Switches that are ordinary settings or views, not tester switches:
 - **Notifications in Chats**: Alerts, app feeds: yellow threads by app (Open, Done, Snooze, Resolve this), done in Archive. Where: Settings › Chats & app screens › Notifications › Notifications in Chats (on for everyone).
