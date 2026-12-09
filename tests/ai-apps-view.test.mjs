@@ -2552,10 +2552,8 @@ test('notification stack is now the alert-cards deck (wizard-ux issue 2214, on f
 
 test('round 20 items 7 + 8: a quiet notification thread (source in the header, a thin amber edge, one muted routing line with a menu, Resolve); the open item\'s keys', async () => {
   const c = withParts(read('web/core/chats.js')), esc = v => String(v ?? '').replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
-  // always quiet now that alert cards are on for everyone (wizard-ux issue 2214); the AI apps view's own
-  // `--wos-note-quiet: on` css var predates this and is harmless but moot.
-  const quiet = v => runRecording(`${between(c, '  const noteQuiet = ', '\n')}\nthis.q = noteQuiet();`, { getComputedStyle: () => ({ getPropertyValue: () => v }), document: { documentElement: {} } }).q;
-  assert.equal(quiet(' on'), true); assert.equal(quiet(''), true, 'always on');
+  // always quiet now that alert cards are on for everyone (wizard-ux issue 2214, noteQuiet removed); the AI apps
+  // view's own `--wos-note-quiet: on` css var predates this and is harmless but moot.
   for (const [f, shell] of [['desktop.css', 'desktop'], ['layout.css', 'phone']]) {
     const d = createDocument(), css = read('web/layouts/ai-apps/' + f);
     d.documentElement.setAttribute('data-shell', shell); d.documentElement.setAttribute('data-layout', 'ai-apps');

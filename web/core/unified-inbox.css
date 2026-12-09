@@ -43,14 +43,3 @@ html:root .ch-list .ch-al-av .sgi { width: 62%; height: 62%; filter: none; }
 /* The classic list: the alert's mark in the status tile every chat row has (an app's sigil sized to it). */
 html:root .ch-list .ch-al-ic .sgi { width: 1.25rem; height: 1.25rem; filter: none; }
 .ch-notif-thread .ch-tacts { flex-wrap: wrap; }
-.ch-notif-more { margin: 0.875rem 0.125rem 0.25rem; display: flex; flex-direction: column; gap: 0.25rem; }
-.ch-notif-more-h { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.25rem; color: var(--ink-2); font-size: 0.8125rem; font-weight: 700; }
-.ch-notif-more-h > span { flex: 1; min-width: 0; }
-.ch-notif-more-h button { display: inline-flex; align-items: center; gap: 0.3125rem; min-height: 2rem; padding: 0 0.75rem; border-radius: var(--r-pill, 99rem); font: inherit; font-size: 0.8125rem; font-weight: 650; color: var(--ink) !important; background: color-mix(in srgb, var(--ui-y) 14%, transparent) !important; border: 1px solid color-mix(in srgb, var(--ui-y) 45%, transparent) !important; cursor: pointer; }
-.ch-notif-more-h button svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.ch-notif-more-i { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 0.625rem; align-items: baseline; width: 100%; padding: 0.5rem 0.75rem; text-align: left; font: inherit; border-radius: 0.75rem; color: var(--ink) !important; background: color-mix(in srgb, var(--ui-y) 7%, transparent) !important; border: 1px solid color-mix(in srgb, var(--ui-y) 24%, transparent) !important; cursor: pointer; }
-.ch-notif-more-i b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.875rem; font-weight: 650; }
-.ch-notif-more-i time { grid-row: 1 / span 2; grid-column: 2; font-size: 0.75rem; color: var(--ui-y); font-variant-numeric: tabular-nums; }
-.ch-notif-more-i span { grid-column: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.8125rem; color: var(--ink-2); }
-.ch-notif-more-i.later { opacity: .72; }
-.ch-notif-more-x { margin: 0.25rem 0.25rem 0; font-size: 0.75rem; color: var(--ink-3); }

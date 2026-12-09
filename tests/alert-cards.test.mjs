@@ -29,15 +29,15 @@ const scope = (items, extra = {}) => ({ ...base(), esc, clip: (t, n) => String(t
   noteSrcName: () => 'Oscar', noteSiblings: cur => items.filter(i => i.id !== cur.id), noteRouteQuiet: () => '<div class="ch-notif-route is-quiet">From Oscar · shows in Chats</div>',
   ACT, NACT: {}, window: { WizConfig: { agent: () => 'Oscar' } }, ...extra });
 const deckCode = [between(drafts, '  const NOTE_OPEN = ', '\n'), between(drafts, '  const NOTE_ASK = ', '\n'), between(drafts, '  const noteActBtn = ', '\n'),
-  block(drafts, '  function noteQuietBtn(NV, a) {'), block(drafts, '  function noteTactsHtml(NV, quiet, part) {'), block(drafts, '  function noteDeck(cur) {'),
+  block(drafts, '  function noteQuietBtn(NV, a) {'), block(drafts, '  function noteTactsHtml(NV, part) {'), block(drafts, '  function noteDeck(cur) {'),
   block(drafts, '  function noteCardsHead(NV) {'), block(drafts, '  function noteCardsHtml(NV, body, acts) {'), block(drafts, '  function noteStackHtml(NV, body, acts) {')].join('\n');
 const nv = (cur, acts = ['resolve', 'snooze', 'done']) => ({ id: cur.id, item: cur, acts, reply: { title: cur.title } });
 function open(items, cur) {
   const x = runRecording(`${deckCode}\nthis.f = { noteTactsHtml, noteCardsHead, noteStackHtml };`, scope(items)).f, NV = nv(cur);
-  const doc = createDocument(); doc.body.innerHTML = x.noteStackHtml(NV, `<div class="bub">${cur.message}</div>`, x.noteTactsHtml(NV, true, 'row'));
+  const doc = createDocument(); doc.body.innerHTML = x.noteStackHtml(NV, `<div class="bub">${cur.message}</div>`, x.noteTactsHtml(NV, 'row'));
   const cards = [...doc.querySelectorAll('.ch-acard')].map(c => ({ id: c.getAttribute('data-acard'), n: c.querySelector('.ch-acard-n')?.textContent, open: c.className.includes('is-open'),
     rows: [...c.querySelectorAll('.ch-acard-row')].map(r => [...r.querySelectorAll('button')].map(b => b.textContent)) }));
-  return { doc, cards, head: { ...x.noteCardsHead(NV) }, headBtns: x.noteTactsHtml(NV, true, 'head'), ids: cards.map(c => c.id).join(','), open: cards.filter(c => c.open).map(c => c.id).join(',') };
+  return { doc, cards, head: { ...x.noteCardsHead(NV) }, headBtns: x.noteTactsHtml(NV, 'head'), ids: cards.map(c => c.id).join(','), open: cards.filter(c => c.open).map(c => c.id).join(',') };
 }
 
 test('issue 2214: a 5-item group opens as 5 equal numbered cards, newest first, the newest open, with the bulk buttons', () => {
@@ -64,7 +64,7 @@ test('issue 2214: opening card 3 keeps the order and opens card 3 in place', () 
 test('issue 2214: a single alert is the same card alone, "1 alert · 3h ago", same buttons, no bulk row', () => {
   const mail = { id: 'm1', title: 'Mail keeps crashing', message: 'Restarting.', time: 5, app: 'wizard-mail', appName: 'Mail' };
   const x = runRecording(`${deckCode}\nthis.f = { noteTactsHtml, noteCardsHead, noteStackHtml };`, scope([mail], { noteSrcName: () => 'Mail' })).f, NV = nv(mail, ['app', 'resolve', 'snooze', 'done']);
-  const doc = createDocument(); doc.body.innerHTML = x.noteStackHtml(NV, '<div class="bub">Restarting.</div>', x.noteTactsHtml(NV, true, 'row'));
+  const doc = createDocument(); doc.body.innerHTML = x.noteStackHtml(NV, '<div class="bub">Restarting.</div>', x.noteTactsHtml(NV, 'row'));
   assert.equal(doc.querySelectorAll('.ch-acard').length, 1); assert.ok(doc.querySelector('.ch-acard.is-open'));
   assert.deepEqual({ ...x.noteCardsHead(NV) }, { title: 'Mail', sub: '1 alert · 3h ago' });
   assert.equal(doc.querySelector('.ch-acards-bulk'), null);

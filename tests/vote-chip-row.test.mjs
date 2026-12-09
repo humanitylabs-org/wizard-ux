@@ -46,7 +46,8 @@ test('the vote is a chip at the left end of the row, never a line of its own', (
   assert.deepEqual(row({ avote: CHIP, head: ['snooze', 'done'] }).order, ['chip', 'markdone']);
   // No row buttons at all: the row holds only the chip; an alert's row never gets one.
   assert.deepEqual(row({ avote: CHIP, acts: [] }).order, ['chip']);
-  assert.equal(row({ avote: CHIP, NV: {} }).html, 'NOTE');
+  // An alert's row never builds one at all now (its own buttons live in the card, chats-drafts.js noteTactsHtml).
+  assert.equal(row({ avote: CHIP, NV: {} }).html, '');
   assert.equal(row({ avote: '', acts: [] }).html, '');
 });
 

@@ -862,20 +862,9 @@ html[data-shell="desktop"][data-layout="ai-apps"] .aad-fly-i[data-note] .aad-bel
  * fold didn't show which one was open). One stable newest-first list from the source; the open one is an amber card with
  * its words and its own buttons inside it; the rest are one-line cards that open in place. Buttons: the doing ones first
  * ("Open <App>" primary when there is an app, "Have <agent> handle it"), Snooze / Archive pushed to the far side. */
-html[data-shell="desktop"][data-layout="ai-apps"] .ch-nstack { margin: 0.25rem 0 0; gap: 0.375rem; }
-html[data-shell="desktop"][data-layout="ai-apps"] .ch-nstack .ch-notif-more-h { margin-bottom: 0.125rem; color: var(--aad-ink-2); font-weight: 600; }
-html[data-shell="desktop"][data-layout="ai-apps"] .ch-nstack .ch-ncard { border: 1px solid color-mix(in srgb, var(--aad-ink) 12%, transparent) !important; background: none !important; border-radius: 0.75rem !important; cursor: pointer; }
-html[data-shell="desktop"][data-layout="ai-apps"] .ch-nstack .ch-ncard:hover { background: color-mix(in srgb, var(--aad-ink) 6%, transparent) !important; border-color: color-mix(in srgb, var(--aad-ink) 22%, transparent) !important; }
-html[data-shell="desktop"][data-layout="ai-apps"] .ch-nstack .ch-ncard time { color: var(--aad-ink-2) !important; }
-html[data-shell="desktop"][data-layout="ai-apps"] .ch-notif-thread .ch-nstack .msg.a.ch-notif.is-quiet.is-open { width: 100%; max-width: none; box-sizing: border-box; margin: 0 !important; padding: 0.75rem 0.875rem 0.625rem !important; border: 1px solid color-mix(in srgb, var(--amber, var(--wz-warning)) 50%, transparent); border-left: 0.1875rem solid var(--amber, var(--wz-warning)); border-radius: 0.75rem; background: color-mix(in srgb, var(--amber, var(--wz-warning)) 8%, transparent); }
-html[data-shell="desktop"][data-layout="ai-apps"] .ch-notif-thread .ch-nstack .msg.ch-notif.is-quiet.is-open .bub { border-left: 0 !important; padding: 0 !important; }
 html[data-shell="desktop"][data-layout="ai-apps"] .ch-ncard-h { display: flex; align-items: baseline; gap: 0.625rem; margin-bottom: 0.375rem; }
 html[data-shell="desktop"][data-layout="ai-apps"] .ch-ncard-h b { flex: 1; min-width: 0; color: var(--aad-ink); font-weight: 650; }
 html[data-shell="desktop"][data-layout="ai-apps"] .ch-ncard-h time { flex: none; color: var(--amber, var(--wz-warning)); font-size: 0.75rem; font-variant-numeric: tabular-nums; }
-html[data-shell="desktop"][data-layout="ai-apps"] .ch-notif-thread .ch-notif.is-quiet .ch-tacts { margin: 0.75rem 0 0; }
-html[data-shell="desktop"][data-layout="ai-apps"] .ch-nstack + .ch-notif-route.is-quiet { margin: 0.625rem 0 0 0.25rem; }
-html[data-shell="desktop"][data-layout="ai-apps"] .ch-notif-thread .ch-msgs > .msg.a.ch-notif.is-quiet { width: 100%; max-width: none; box-sizing: border-box; }   /* (a size container below needs a real width, not shrink-to-fit) */
-html[data-shell="desktop"][data-layout="ai-apps"] .ch-notif-thread .ch-notif.is-quiet .ch-tacts { container-type: inline-size; width: 100%; align-self: stretch; box-sizing: border-box; }
 html[data-shell="desktop"][data-layout="ai-apps"] .ch-notif-thread .ch-tacts > .ch-tacts-gap { flex: 1 0 0; height: 0; }
 @container (max-width: 38rem) { html[data-shell="desktop"][data-layout="ai-apps"] .ch-notif-thread .ch-tacts:has(> [data-chact="app"]) > .ch-tacts-gap { flex-basis: 100%; } }
 @container (max-width: 26rem) { html[data-shell="desktop"][data-layout="ai-apps"] .ch-notif-thread .ch-tacts > .ch-tacts-gap { flex-basis: 100%; } }

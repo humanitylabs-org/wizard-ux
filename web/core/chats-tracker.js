@@ -112,11 +112,6 @@ window.WizCore.chatsParts.tracker = function ({ agentName, agentRec, AGS, byStat
   const regenOn = () => { try { return getComputedStyle(document.documentElement).getPropertyValue('--wos-reply-regenerate').trim() === 'on'; } catch (_) { return false; } };
   // Reply summary (off by default): a skin, tweak or My skin that sets `--wos-reply-summary: on` gets every long reply
   // led by its own plain-words ask (the agent's status line) with the full text folded under Details.
-  // Quiet notification threads (on for everyone since alert cards shipped as the only alert view, wizard-ux issue
-  // 2214): the source's icon, name and time in the header, the note as the agent's first message, a muted 'From X ·
-  // shows in Chats ▾' line with the routing choices in a small menu (instead of the segmented control), 'Resolve' in
-  // place of 'Resolve this'. The AI apps view's own `--wos-note-quiet: on` css var predates this and is now moot.
-  const noteQuiet = () => true;
   // One reply card (wizard-ux issue 2064, switch wizard/reply-card, off): the summary, its Needs you state, one Mark done
   // and Show more / Show less in one card at the top of the reply (chats-attach.js turnHtml). The card is the summary, so
   // with it on a long reply gets one even without Short answer first.
@@ -185,5 +180,5 @@ window.WizCore.chatsParts.tracker = function ({ agentName, agentRec, AGS, byStat
     const opts = focusOptions();
     return `<h5>Focus</h5><div class="ch-fopts">${focusOption(w, opts[0])}</div>${opts.filter(o => o.kind === 'agent').map(a => `<div class="ch-focus-group"><div class="ch-fopts">${focusOption(w, a)}</div><div class="ch-fopts ch-space-nested">${opts.filter(o => o.kind === 'space' && spaceAgent(spaces().find(s => s.id === o.key)) === a.key).map(o => focusOption(w, o)).join('')}</div></div>`).join('')}`;
   }
-  return { CHEV_SVG, COG_SVG, COMPACT_KEY, compactOn, discardDraft, filterSheet, focusLabel, focusOption, focusOptions, jumpToMessage, leadText, listTitle, noteQuiet, quoteMessage, regenOn, replyBubble, replyCard, setSummaryOpen, snoozeLast, summaryOf, summaryStartsOpen, syncListTitle, bindLate: v => { if ('PAGE' in v) PAGE = v.PAGE; if ('PW' in v) PW = v.PW; } };
+  return { CHEV_SVG, COG_SVG, COMPACT_KEY, compactOn, discardDraft, filterSheet, focusLabel, focusOption, focusOptions, jumpToMessage, leadText, listTitle, quoteMessage, regenOn, replyBubble, replyCard, setSummaryOpen, snoozeLast, summaryOf, summaryStartsOpen, syncListTitle, bindLate: v => { if ('PAGE' in v) PAGE = v.PAGE; if ('PW' in v) PW = v.PW; } };
 };

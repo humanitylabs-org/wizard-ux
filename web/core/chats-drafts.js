@@ -69,7 +69,7 @@ window.WizCore.alertCards = window.WizCore.alertCards || (() => {
   }
   return { flip, bindSwipe, chips };
 })();
-window.WizCore.chatsParts.drafts = function ({ ago, ch, CH, chatsBack, clip, elOf, esc, H, holdList, keepThreadOpen, KIT, LIVE, noteAt, notePlain, noteQuiet, noteSiblings, noteSrcName, noteTitle, openChat, OUTBOX, owner, PHONE, reachLabel, renderChatList, renderChats, saveDraft, setFocus, toast, TOPIC, topicOn, troubleshoot, vib, W, winAgent }) {
+window.WizCore.chatsParts.drafts = function ({ ago, ch, CH, chatsBack, clip, elOf, esc, H, holdList, keepThreadOpen, KIT, LIVE, noteAt, notePlain, noteSiblings, noteSrcName, noteTitle, openChat, OUTBOX, owner, PHONE, reachLabel, renderChatList, renderChats, saveDraft, setFocus, toast, TOPIC, topicOn, troubleshoot, vib, W, winAgent }) {
   let ACT, CHECK_SVG, NACT; // late-bound: chats.js declares these after the call, see bindLate
   /* By subject order is James's (12 Oct 2026): ↑ / ↓ / move-to-top on each subject header, remembered on this
    * device. Subjects he has placed keep his order at the top; subjects he never placed follow in the default
@@ -285,7 +285,7 @@ window.WizCore.chatsParts.drafts = function ({ ago, ch, CH, chatsBack, clip, elO
   }
   // Alerts as equal cards (issue 2214): no alert buttons in the header; the open card holds all of them in two rows,
   // the doing ones (Have <agent> handle it, Open <App>) first, then Later and Done, the same order on every card.
-  function noteTactsHtml(NV, quiet, part) {
+  function noteTactsHtml(NV, part) {
     if (part === 'head') return '';
     const btn = a => { const A = noteQuietBtn(NV, a); return `<button type="button" class="ch-acard-b${a === 'resolve' ? ' is-pri' : ''}" data-chact="${a}" aria-label="${esc(A.hint)}" title="${esc(A.hint)}">${A.icon}<span>${esc(A.label)}</span></button>`; };
     const r1 = ['resolve', 'app'].filter(a => NV.acts.includes(a)), r2 = ['snooze', 'done', 'restore'].filter(a => NV.acts.includes(a));

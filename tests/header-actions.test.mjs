@@ -67,16 +67,16 @@ test('an alert opened as a chat: no header buttons, ever; header-actions never m
   const fn = on => {
     const ctx = core(on);
     Object.assign(ctx, { esc, ACT, NACT: {}, noteActBtn: (NV, a) => a === 'app' ? { label: 'Open', icon: '', hint: 'Open in Notes' } : ACT[a] && { ...ACT[a], label: actionLabel({}, a) }, noteQuietBtn: (NV, a) => ({ label: a, icon: '', hint: a }) });
-    vm.runInContext(`${block(drafts, '  function noteTactsHtml(NV, quiet, part) {')}\nthis.fn = noteTactsHtml;`, ctx);
+    vm.runInContext(`${block(drafts, '  function noteTactsHtml(NV, part) {')}\nthis.fn = noteTactsHtml;`, ctx);
     return ctx.fn;
   };
   const NV = { acts: ['app', 'resolve', 'snooze', 'done'] };
   for (const on of [true, false]) {
     const f = fn(on);
-    assert.equal(f(NV, true, 'head'), '', `no alert buttons in the header (header-actions ${on ? 'on' : 'off'})`);
-    assert.deepEqual([...f(NV, true, 'row').matchAll(/data-chact="(\w+)"/g)].map(m => m[1]), ['resolve', 'app', 'snooze', 'done'], 'every button is in the card, two rows');
-    assert.doesNotMatch(f(NV, true, 'row'), /ch-tacts-gap/, 'cards use two rows, not a spacer');
-    assert.doesNotMatch(f({ acts: [] }, true, 'row'), /data-chact/, 'nothing to show: no buttons');
+    assert.equal(f(NV, 'head'), '', `no alert buttons in the header (header-actions ${on ? 'on' : 'off'})`);
+    assert.deepEqual([...f(NV, 'row').matchAll(/data-chact="(\w+)"/g)].map(m => m[1]), ['resolve', 'app', 'snooze', 'done'], 'every button is in the card, two rows');
+    assert.doesNotMatch(f(NV, 'row'), /ch-tacts-gap/, 'cards use two rows, not a spacer');
+    assert.doesNotMatch(f({ acts: [] }, 'row'), /data-chact/, 'nothing to show: no buttons');
   }
 });
 

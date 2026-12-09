@@ -171,7 +171,7 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
     const AC = NQ && typeof noteCardsHead === 'function' ? noteCardsHead(NV) : null;
     // A picture line (`MEDIA:/abs/path.png`) in the body shows as the picture itself (wizard-ux issue 2492, chat-kit noteMedia).
     const noteMd = t => KIT.noteMedia ? KIT.noteMedia.md(t) : md(t), noteText = t => KIT.noteMedia ? KIT.noteMedia.text(t) : esc(t);
-    if (NV) msgs = noteStackHtml(NV, `<div class="bub">${noteMd(NV.item?.message ?? NV.reply.message)}</div>${NV.item?.details && NV.item.details !== NV.item.message ? `<section class="ch-notif-details" aria-label="Original alert"><h2>Original alert</h2><div class="ch-notif-original">${noteText(NV.item.details)}</div></section>` : ''}`, noteTactsHtml(NV, true, 'row'));
+    if (NV) msgs = noteStackHtml(NV, `<div class="bub">${noteMd(NV.item?.message ?? NV.reply.message)}</div>${NV.item?.details && NV.item.details !== NV.item.message ? `<section class="ch-notif-details" aria-label="Original alert"><h2>Original alert</h2><div class="ch-notif-original">${noteText(NV.item.details)}</div></section>` : ''}`, noteTactsHtml(NV, 'row'));
     else if (isNew && !pend.length) msgs = newChatHtml(TAG) + `<div class="ch-empty nc-classic"><b>${TAG && AGS()?.isPrivate(agentRec(TAG)) ? `New private chat` : 'New chat'}</b><br>${esc(H.newChatHint || 'Type below.')}</div>${carry}`;
     // A thread answered 404 in this open is gone: that verdict wins over cached turns and queued sends.
     else if (!isNew && c.goneFor === w.thread && c.goneNav === c.readNav && !threadAlive(w, w.thread)) msgs = threadErrHtml(c);
@@ -290,10 +290,10 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
     // Snooze · Archive row whose own Mark done shows, the row is Snooze · Mark done, and that Mark done always archives
     // (data-chmarkdone="archive", core/chats-done.js markDone). Restore, Stop watching and working rows keep their buttons.
     // The attention vote (issue 2183) is a chip at the row's left end; a row with no buttons holds only the chip.
-    const tacts = NV ? (NQ ? '' : noteTactsHtml(NV, false, 'row'))
+    const tacts = NV ? ''
       : ((vote, mdShow) => (mdFor => acts.length && turns && !pend.length ? ((mdb, rest) => mdb || rest.length || vote ? `<div class="ch-tacts${vote ? ' has-avote' : ''}" data-part="thread-actions">${vote}${mdFor ? '' : mdb}${rest.map(a => `<button type="button" data-chact="${a}" aria-label="${ACT[a].hint}" title="${ACT[a].hint}">${ACT[a].icon}<span>${actionLabel(s, a, true)}</span></button>`).join('')}${mdFor ? mdb : ''}</div>` : '')(mdShow ? `<button type="button" class="ch-tact-md" data-chmarkdone${mdFor ? '="archive"' : ''} aria-label="${mdFor ? 'Mark done: clear Needs you and archive' : 'Mark done: clear Needs you'}" title="Mark done">${MARK_DONE_SVG}<span>Mark done</span></button>` : '', (typeof headActs !== 'undefined' && headActs.length ? acts.filter(a => !headActs.includes(a)) : acts).filter(a => !(mdFor && a === 'done') && !(typeof oneStop !== 'undefined' && oneStop && a === 'stop_watch')))
         : vote ? `<div class="ch-tacts has-avote" data-part="thread-actions">${vote}</div>` : '')(mdShow && acts.length === 2 && acts[0] === 'snooze' && acts[1] === 'done'))(typeof avote === 'string' ? avote : '', (typeof needsShown === 'function' ? !!needsShown(s) : typeof needsAsk === 'function' && !!needsAsk(s)) && canMarkDone(s) && c.cardDone !== true ? true : false);
-    const hacts = NV ? noteTactsHtml(NV, NQ, 'head') : typeof headActs !== 'undefined' && headActs.length ? globalThis.WizCore.headActsHtml(headActs.map(a => ({ a, icon: ACT[a].icon, hint: actionLabel(s, a) })), esc) : '';
+    const hacts = NV ? noteTactsHtml(NV, 'head') : typeof headActs !== 'undefined' && headActs.length ? globalThis.WizCore.headActsHtml(headActs.map(a => ({ a, icon: ACT[a].icon, hint: actionLabel(s, a) })), esc) : '';
     clearReading(w.id);
     // Live repaints rebuild the thread. Keep each already-loaded photo node so it doesn't blank and reload (flicker).
     const keepImgs = keepLoadedImages(el);
