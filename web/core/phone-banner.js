@@ -1,20 +1,32 @@
-/* Get Wizard on your phone (Miguel, 8 Dec): Mac setup no longer has a phone step. While this Wizard has no phone
- * connected, a slim banner sits at the top of the desktop; tapping it opens the shared phone-connect component
- * (web/core/phone-connect.js, the same one Settings › Phones & devices shows) in a sheet: get the app, connect, scan.
+/* Talk to your Wizard from your phone (Miguel, 8-9 Dec): Mac setup no longer has a phone step. While this Wizard has no
+ * phone connected, a slim banner sits at the top of the desktop; tapping it opens a sheet with three steps, always
+ * listed, done ones collapsed to a checked line (reopenable):
+ *   1 · Sign in to Tailscale       the shared phone-connect (web/core/phone-connect.js) drives the Wizard's Tailscale
+ *                                  sign-in; ticks itself when the Service reports Tailscale signed in (serving).
+ *   2 · Get the companion app      like aiwizards.com/downloads: Android (QR + address), iPhone (coming soon; Safari +
+ *                                  Add to Home Screen for now); "I already have it" ticks it.
+ *   3 · Pair your phone            the same phone-connect: the one connect QR, "Waiting for your device…", address +
+ *                                  Copy under More (pairing mechanics unchanged); shown once 1 and 2 are done.
  * The phone then opens straight into the existing chat (welcome.js: no onboarding on a phone joining a set-up Wizard).
  * Dismissed (×) for good on this device. On the phone shell it only tells the Wizard a phone opened it. */
 (() => {
   'use strict';
   if (window.WizPhoneBanner || typeof document === 'undefined') return;
   const KEY = 'wizard.phone-banner.dismissed';
+  const HAVE_APP = 'wizard.phone-sheet.have-app';
   const ANDROID = 'https://aiwizards.com/android';
+  const TITLE = 'Talk to your Wizard from your phone';
+  const QR_SCRIPT = 'setup/vendor/qrcode.js';
   // A Mac Wizard's guest has no private-access helper, so before its Tailscale sign-in the Agent Service answers
   // Phone Setup 'unavailable' (it only answers 'serving' once `wam links` published the shell). The Mac's setup page
   // drives the guest's own Tailscale (off -> signin -> https -> serving, the same view) and the Mac window's door
   // relays it here (try-wizard local-proxy.conf). Fresh Mac, 8 Dec: no banner because of that 'unavailable'.
   const MAC_SETUP_PHONE = '/wizard/mac-setup/phone';
-  const dismissed = () => { try { return localStorage.getItem(KEY) === '1'; } catch (e) { return false; } };
+  const stored = (k, v) => { try { return localStorage.getItem(k) === v; } catch (e) { return false; } };
+  const store = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+  const dismissed = () => stored(KEY, '1');
   let pc = null, bar = null, sheet = null, timer = 0;
+  let haveApp = false;   // "I already have it" this session too, in case localStorage refuses the write
 
   // A phone has opened this Wizard: the Agent Service says phone_seen (the phone shell marks it, markPhoneSeen below).
   // Phones merely on the owner's Tailscale account don't count: the owner's phone is often there already.
@@ -22,6 +34,22 @@
   // Shown only on a definite answer: Phone Setup can be started here (also before the Tailscale sign-in: the sheet's
   // first step is that sign-in) and no phone has connected yet.
   const wanted = () => !dismissed() && !!pc && pc.status === 'ok' && pc.available && !phoneConnected();
+
+  /* ---------- the three steps: a pure state machine (tested on its own) ----------
+   * on: Tailscale signed in and the Wizard served on it (the Service's serving/phone_seen, not stale);
+   * paired: a phone opened this Wizard; haveApp: the owner said the app is on the phone;
+   * toggled: done steps the owner reopened (clicking a done line toggles it).
+   * Each step is done | open (expanded) | todo (a plain line). The first step not done is open; a done step is open
+   * only while toggled; step 3 is never reachable before 1 and 2 are done. */
+  function stepState({ on = false, paired = false, haveApp = false, toggled = {} } = {}) {
+    const done = { 1: !!(on || paired), 2: !!(haveApp || paired), 3: !!paired };
+    const current = !done[1] ? 1 : !done[2] ? 2 : 3;
+    const out = { current, done, steps: {} };
+    for (const n of [1, 2, 3]) {
+      out.steps[n] = done[n] ? (toggled[n] ? 'open' : 'done') : n === current ? 'open' : 'todo';
+    }
+    return out;
+  }
 
   // The Agent Service's Phone Setup, and the Mac setup page's when the Service can't start it on this box. Once the Mac
   // one answered with a real step it is used for status and start (it relays the Service's own answer once that has
@@ -66,40 +94,112 @@
     if (!show) { bar?.remove(); bar = null; return; }
     if (!bar) {
       bar = document.createElement('div');
-      bar.className = 'pb-banner'; bar.setAttribute('role', 'region'); bar.setAttribute('aria-label', 'Get Wizard on your phone');
-      bar.innerHTML = '<button type="button" class="pb-open" data-pb="open"><span class="pb-ico" aria-hidden="true">\u{1F4F1}</span><span>Get Wizard on your phone</span></button>'
+      bar.className = 'pb-banner'; bar.setAttribute('role', 'region'); bar.setAttribute('aria-label', TITLE);
+      bar.innerHTML = '<button type="button" class="pb-open" data-pb="open"><span class="pb-ico" aria-hidden="true">\u{1F4F1}</span><span>' + TITLE + '</span></button>'
         + '<button type="button" class="pb-x" data-pb="dismiss" aria-label="Dismiss">\u00d7</button>';
       bar.addEventListener('click', e => {
         const a = e.target.closest('[data-pb]')?.dataset.pb;
         if (a === 'open') openSheet();
-        else if (a === 'dismiss') { try { localStorage.setItem(KEY, '1'); } catch (err) {} render(); }
+        else if (a === 'dismiss') { store(KEY, '1'); render(); }
       });
       document.body.appendChild(bar);
     }
     place();
   }
 
+  /* ---------- the sheet ---------- */
+  const TITLES = { 1: 'Sign in to Tailscale', 2: 'Get the companion app', 3: 'Pair your phone' };
+  // Built once; `ui` keeps the parts sync() touches. The phone-connect node (ui.pc) moves between step 1 (while
+  // Tailscale is not signed in) and step 3 (once it is): its state, polling and QR survive the move.
+  let ui = null, toggled = {}, wasDone = {};
+  const mk = (tag, cls, html) => { const n = document.createElement(tag); if (cls) n.className = cls; if (html != null) n.innerHTML = html; return n; };
+  function buildSheet() {
+    const scrim = mk('div', 'pb-scrim');
+    const panel = mk('section', 'pb-sheet');
+    panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-modal', 'true'); panel.setAttribute('aria-labelledby', 'pb-title');
+    panel.appendChild(mk('div', 'pb-head', '<h3 id="pb-title">' + TITLE + '</h3><button type="button" class="pb-x" data-pb="close" aria-label="Close">\u00d7</button>'));
+    const list = mk('ol', 'pb-steps');
+    const steps = {};
+    for (const n of [1, 2, 3]) {
+      const li = mk('li', 'pb-step'); li.dataset.step = String(n);
+      const head = mk('button', 'pb-step-head'); head.type = 'button'; head.dataset.pb = 'toggle'; head.dataset.step = String(n);
+      const body = mk('div', 'pb-step-body');
+      li.appendChild(head); li.appendChild(body); list.appendChild(li);
+      steps[n] = { li, head, body };
+    }
+    // 1 · why Tailscale, in one line; the shared component shows the Sign in button and the sign-in itself.
+    steps[1].body.appendChild(mk('p', 'pb-note', 'This is how your phone reaches your Wizard, privately.'));
+    const pcEl = mk('div', 'pb-pc');
+    steps[1].body.appendChild(pcEl);
+    // 2 · like aiwizards.com/downloads: Android now, iPhone coming soon.
+    const apps = mk('div', 'pb-apps');
+    const android = mk('div', 'pb-app pb-app-android', '<div class="pb-app-head"><b>Android</b><span class="pb-tag">Available</span></div>');
+    const qr = mk('div', 'pb-qr'); qr.dataset.qr = ANDROID; qr.setAttribute('role', 'img'); qr.setAttribute('aria-label', 'QR code to get the companion app for Android');
+    qr.appendChild(document.createElement('canvas'));
+    android.appendChild(qr);
+    android.appendChild(mk('p', 'pb-muted', 'Scan with your phone\u2019s camera, or open <a href="' + ANDROID + '" target="_blank" rel="noopener noreferrer">aiwizards.com/android</a>.'));
+    const iphone = mk('div', 'pb-app pb-app-iphone', '<div class="pb-app-head"><b>iPhone</b><span class="pb-tag soon">Coming soon</span></div>'
+      + '<p class="pb-muted">For now, open your Wizard in Safari and tap <b>Add to Home Screen</b>.</p>');
+    apps.appendChild(android); apps.appendChild(iphone);
+    steps[2].body.appendChild(apps);
+    steps[2].body.appendChild(mk('p', 'pb-muted', 'Your phone needs the Tailscale app too, signed in to the same account.'));
+    steps[2].body.appendChild(mk('div', 'pb-act', '<button type="button" class="pb-link" data-pb="have-app">I already have it</button>'));
+    // 3 · the shared component's connect QR and "Waiting for your device…" (unchanged); the node moves here when on.
+    panel.appendChild(list);
+    scrim.appendChild(panel);
+    scrim.addEventListener('click', e => {
+      if (e.target === scrim || e.target.closest('[data-pb="close"]')) { closeSheet(); return; }
+      const t = e.target.closest('[data-pb]');
+      if (!t) return;
+      if (t.dataset.pb === 'have-app') { haveApp = true; store(HAVE_APP, '1'); sync(); }
+      else if (t.dataset.pb === 'toggle') { const n = Number(t.dataset.step); if (ui.state.done[n]) { toggled[n] = !toggled[n]; sync(); } }
+    });
+    return { scrim, panel, steps, pcEl, qr, state: null };
+  }
+  function inputs() {
+    return { on: !!pc?.on, paired: phoneConnected(), haveApp: haveApp || stored(HAVE_APP, '1'), toggled };
+  }
+  // Reflects the state machine in the list: classes, the head's words, which body shows, where phone-connect sits.
+  function sync() {
+    if (!ui) return;
+    const st = stepState(inputs()); ui.state = st;
+    for (const n of [1, 2, 3]) {
+      const { li, head, body } = ui.steps[n], done = st.done[n];
+      // A step that just got done collapses, even if the owner had it open.
+      if (done && !wasDone[n]) { toggled[n] = false; st.steps[n] = 'done'; }
+      wasDone[n] = done;
+      const m = st.steps[n];
+      li.dataset.state = m; li.classList.toggle('done', done);
+      head.innerHTML = '<span class="pb-step-n" aria-hidden="true">' + (done ? '\u2713' : String(n)) + '</span><span class="pb-step-t">' + TITLES[n] + '</span>';
+      head.disabled = !done;
+      head.setAttribute('aria-expanded', m === 'open' ? 'true' : 'false');
+      head.setAttribute('aria-label', TITLES[n] + (done ? ', done' : m === 'open' ? '' : ', later'));
+      body.hidden = m !== 'open';
+    }
+    const slot = st.done[1] ? ui.steps[3].body : ui.steps[1].body;
+    if (ui.pcEl.parentNode !== slot) slot.appendChild(ui.pcEl);
+    if (st.steps[2] === 'open') drawAndroidQr();
+  }
+  function drawAndroidQr() {
+    const WPC = window.WizPhoneConnect;
+    if (!ui || typeof WPC?.drawQr !== 'function') return;
+    if (WPC.drawQr(ui.qr, 120)) return;
+    WPC.loadQr(QR_SCRIPT).then(ok => { if (ok && ui) WPC.drawQr(ui.qr, 120); });
+  }
+
   function openSheet() {
     if (sheet) return;
     bar?.remove(); bar = null;
-    sheet = document.createElement('div');
-    sheet.className = 'pb-scrim';
-    // One QR only (Miguel, 8 Dec: two codes, "Get the app" and "Connect", confused him): the shared phone-connect draws
-    // the connect code; where the app comes from is one small line under it. The address + Copy sit under its "More".
-    sheet.innerHTML = '<section class="pb-sheet" role="dialog" aria-modal="true" aria-labelledby="pb-title">'
-      + '<div class="pb-head"><h3 id="pb-title">Get Wizard on your phone</h3><button type="button" class="pb-x" data-pb="close" aria-label="Close">\u00d7</button></div>'
-      + '<div class="pb-pc"></div>'
-      + '<p class="pb-get">Don\u2019t have the app yet? Get it at <a href="' + ANDROID + '" target="_blank" rel="noopener noreferrer">aiwizards.com/android</a> (Android; iPhone coming soon). It needs the Tailscale app too, signed in to the same account.</p>'
-      + '</section>';
-    sheet.addEventListener('click', e => {
-      if (e.target === sheet || e.target.closest('[data-pb="close"]')) closeSheet();
-    });
+    toggled = {}; wasDone = {};
+    ui = buildSheet();
+    sheet = ui.scrim;
     document.body.appendChild(sheet);
-    pc.attach(sheet.querySelector('.pb-pc'));
+    pc.attach(ui.pcEl);
+    sync();
     pc.refresh();
   }
   function closeSheet() {
-    sheet?.remove(); sheet = null; pc.attach(null);
+    sheet?.remove(); sheet = null; ui = null; pc.attach(null);
     render();
   }
 
@@ -128,9 +228,13 @@
     if (typeof window.WizPhoneConnect?.create !== 'function') return;
     pc = window.WizPhoneConnect.create({
       api: phoneApi(window.WizPhoneConnect),
-      layout: 'desktop', brief: true, qrScript: 'setup/vendor/qrcode.js',
+      layout: 'desktop', brief: true, qrScript: QR_SCRIPT, startLabel: 'Sign in to Tailscale',
       active: () => !!sheet && document.visibilityState === 'visible',
-      onChange: () => { if (sheet && phoneConnected()) setTimeout(() => { if (sheet && phoneConnected()) closeSheet(); }, 2500); render(); },
+      onChange: () => {
+        if (sheet) sync();
+        if (sheet && phoneConnected()) setTimeout(() => { if (sheet && phoneConnected()) closeSheet(); }, 2500);
+        render();
+      },
     });
     const tick = () => { if (!dismissed() && !sheet) pc.refresh(); };
     setTimeout(tick, 3000);
@@ -140,6 +244,10 @@
   }
   // Escape / Back (the shared owner list in escape-back.js): first the component's connect-another flow, then the sheet.
   window.WizPhoneBanner = { open: () => { if (pc) openSheet(); }, get shown() { return !!bar; }, get isOpen() { return !!sheet; },
-    back() { if (!sheet) return false; if (!pc.back()) closeSheet(); return true; } };
+    back() { if (!sheet) return false; if (!pc.back()) closeSheet(); return true; },
+    /** The three steps' state for the given facts (pure; tests). */
+    stepState,
+    /** The open sheet's current step state (null when closed). */
+    get steps() { return ui?.state || null; } };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();

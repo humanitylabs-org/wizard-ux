@@ -78,7 +78,7 @@ test('without brief the wording is unchanged', async () => {
   const PC = load();
   assert.match(await render(PC, STATES.off), /Your Wizard joins <b>Tailscale<\/b>[\s\S]*Connect a device/);
   assert.doesNotMatch(await render(PC, STATES.off), /pc-more/);
-  assert.match(await render(PC, STATES.serving), /Open the Wizard app on your device, tap <b>Scan QR code<\/b>/);
-  assert.match(await render(PC, STATES.phone_seen), /Open the Wizard app on your device any time\./);
+  assert.match(await render(PC, STATES.serving), /Open the companion app on your device, tap <b>Scan QR code<\/b>/);
+  assert.match(await render(PC, STATES.phone_seen), /Open the companion app on your device any time\./);
   assert.match(await render(PC, STATES.unavailable), /Device access isn’t available on this Wizard yet/);
 });
