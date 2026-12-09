@@ -52,15 +52,6 @@ window.WizCore.chatsParts.listpaint = function ({ actAllAgents, activityBody, ar
     // Tabs across the top (wizard-ux issue 2081, switch wizard/top-tabs): the row replaces the bottom tabs, and Tags is a tab
     // on the phone again.
     const topOn = typeof topTabs === 'function' && !!topTabs.on?.();
-    // The shared one-row header (core/chats-sent.js topTabs.ai/aiRow/aiMain/aiTitle): all three switches that could
-    // once draw it (wizard/ai-chats, wizard/twin-chats, wizard/phone-chat-bar) were dropped as not needed (James said
-    // no; cleanups wizard-ux#2677, wizard-ux#2675 and wizard-ux#2674). topTabs.ai() always reads false now, so
-    // aiAny/aiOn below are always false and this whole branch draws nothing; kept (not stripped from this file)
-    // because the condition reads defensively (topTabs.ai?.()) and removing it here would mean also untangling every
-    // place aiOn/aiRow gate other logic below. aiOn was only for the main agent's own list (topTabs.aiMain): a routed
-    // agent's list (host-profile, container, restricted)
-    // keeps today's list, its Archive fold too. aiAny: also the AI apps main column, which shows Archived.
-    const aiAny = typeof topTabs === 'function' && !!topTabs.ai?.(), aiOn = !side && aiAny && !!topTabs.aiMain?.(w);
     const TOP_AT = '<!--wz-toptabs-->';
     // Menu at the bottom (wizard-ux issues 2220 and 2247, switch wizard/phone-bottom-tabs, the phone only): botOn.
     // (the AI chats pill bar, wizard-ux issue 2235, on for everyone, takes its place; on the desktop only the AI apps
@@ -76,7 +67,7 @@ window.WizCore.chatsParts.listpaint = function ({ actAllAgents, activityBody, ar
     const ist0 = !side && !pane && !deskShell && csw && !!topTabs.ist?.(); // (also over a tag's list)
     const botOn = !side && !pane && !pillOn && typeof topTabs === 'function' && !!topTabs.bottomOn?.();
     // (the AI chats pill bar has no Tags tab either, whichever other tab switches are on: wizard-ux issue 2235)
-    if (csw && !pillTwo && (pillOn || (!topOn && !aiOn)) && !feed && chatVars.chanView === 'channels') chatVars.chanView = 'activity';
+    if (csw && !pillTwo && (pillOn || !topOn) && !feed && chatVars.chanView === 'channels') chatVars.chanView = 'activity';
     // Its Archived view is a list of archived chats (wizard-ux issue 1998), not the Archived tag's message feed.
     // TG style list header (wizard-ux issue 2082, switch wizard/tg-list-header, off by default): Catch me up and the
     // Archived chats button sit in the title bar, the search field is always there under it, full width, with the filter
@@ -89,12 +80,12 @@ window.WizCore.chatsParts.listpaint = function ({ actAllAgents, activityBody, ar
     // there), and Inbox's own row draws no sort (core/chats-inboxrows.js). Same tap as the old button (sentClick
     // [data-chtgarch]: the Archived view, Back returns to Inbox).
     let fmOn = false; try { fmOn = (document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/filter-menu'); } catch (_) {}
-    const fmArch = (fmOn || aiOn) && (tgArch || ((csw || aiOn) && typeof chanTags === 'function' && !!chanTags())); // (AI chats: the dropdown was Archived's way in)
+    const fmArch = fmOn && (tgArch || (csw && typeof chanTags === 'function' && !!chanTags()));
     // Search behind a small icon (wizard-os issue 1113, switch wizard/search-icon, off, in no bundle): the title bar's
     // magnifier opens the search field in place, inside the header (core/chats-sent.js titleBar `field`), never as a row
     // under it; leaving it empty puts it back (core/chats-bind.js focusout). No pull to search while it is on.
     let siOn = false; try { siOn = !side && (document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/search-icon'); } catch (_) {}
-    const arcList = (csw || tgArch || aiAny) && !!feed?.archivedFeed && typeof archivedRowsBody === 'function';
+    const arcList = (csw || tgArch) && !!feed?.archivedFeed && typeof archivedRowsBody === 'function';
     // Tags open as chat lists (wizard-ux issue 2236, on for everyone): a tag's feed is drawn as the list of its chats
     // (core/chats-inboxrows.js tagRowsBody), never an agent's feed or Archived; search and filters work as before.
     const tagList = !!feed && !feed.archivedFeed && !feed.agentFeed && typeof tagRowsBody === 'function';
@@ -112,10 +103,7 @@ window.WizCore.chatsParts.listpaint = function ({ actAllAgents, activityBody, ar
     c.tbar = tbTab; c.inboxN = 0;
     // Inbox once (wizard-ux issue 2121, switch wizard/inbox-once): with the top row drawn, the title says Chats and the
     // Inbox body draws no section row (c.tbOnce); the tab keeps Inbox and its count.
-    const tbOnce = !side && !!tbTab && topOn && sentTabs && !runView && !!topTabs.once?.(); c.tbOnce = tbOnce || (aiOn && !!tbTab);
-    const aiRow = aiOn && !!tbTab; // (AI chats: the row names the view, so no Inbox section row either)
-    // (also over the main list's own sub-views: Archived, a tag; an agent's list keeps that agent's name)
-    if ((aiRow || (aiOn && !!feed && !AGID)) && !pane) AGS()?.setTitlebarLabel(track?.querySelector?.(`[data-win="${(W[owner(w.id)] || w).id}"] [data-agent-titlebar]`), topTabs.aiTitle);
+    const tbOnce = !side && !!tbTab && topOn && sentTabs && !runView && !!topTabs.once?.(); c.tbOnce = tbOnce;
     if (!AGID) window.WizAppExtensions?.poll();
     const F = c.filter && STATUS[c.filter] ? STATUS[c.filter] : null, focus = focusOf(w);
     const fids = F?.ids ? F.ids(AGID) : null;
@@ -164,16 +152,16 @@ window.WizCore.chatsParts.listpaint = function ({ actAllAgents, activityBody, ar
     c.more = c.more || {};
     const chip = (k, label) => `<span class="ch-chip ${k}" data-chchip="${k}"><i class="ch-fdot ${k === 'status' ? c.filter : 'subject'}"></i>${esc(label)}<button type="button" data-chchipx="${k}" aria-label="Remove filter ${esc(label)}">✕</button></span>`;
     const chips = (F ? chip('status', F.label) : '');
-    const siTb = siOn && !!tbTab && tbTab !== 'sent' && tbTab !== 'working' && !aiRow; // (AI chats draws its own row: its search icon opens the field under it)
+    const siTb = siOn && !!tbTab && tbTab !== 'sent' && tbTab !== 'working';
     const ph = filtered ? 'Search within' : (tgh || siTb) && tbTab ? 'Search' : 'Search chats and messages'; // (TG style's own word, wizard-ux issue 2082)
     // With the title bar the search field opens under it only while searching or filtering, without its own filter button.
-    const tbFind = !!tbTab && (tbTab !== 'sent' || ist) && tbTab !== 'working' && (siTb ? !!(c.tsearch || c.q || c.focus || F || c.sheet) : ((tgh && !aiRow) || !!(c.tsearch || c.q || c.focus || F)));
+    const tbFind = !!tbTab && (tbTab !== 'sent' || ist) && tbTab !== 'working' && (siTb ? !!(c.tsearch || c.q || c.focus || F || c.sheet) : (tgh || !!(c.tsearch || c.q || c.focus || F)));
     const searchIn = `<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>${chips}<input data-chsearch placeholder="${ph}" aria-label="Search chats and messages" value="${esc(c.q)}" enterkeyhint="search" spellcheck="false">${c.q ? '<button type="button" class="ch-sclear" data-chsclear aria-label="Clear search">×</button>' : ''}`;
     const fbtn = `<button type="button" class="ch-fbtn${filtered ? ' on' : ''}" data-chfbtn aria-label="Filter chats" aria-expanded="${c.sheet ? 'true' : 'false'}"><svg viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/></svg></button>`;
     // headMenu: the part of the list's top menu under its title bar or AI chats row (the search field while it is open,
     // and the top tabs' spot); headRest: what the list shows over its rows (a tag's header, the filter count).
-    const headMenu = side ? (runView ? runningHead() : sentView ? '' : chanHead(w, feed)) : csw && feed ? '' : ((tbTab && (!tbFind || siTb)) || (arcList && !csw) ? '' : `<div class="ch-top${tbTab ? ' ch-tbar-find' : ''}${tgh && tbTab ? ' ch-tgh-find' : ''}"><label class="ch-search${filtered ? ' has-chips' : ''}">${searchIn}${tbTab ? '' : fbtn}</label>${tgh && tbTab && !aiRow ? fbtn : ''}${AGID ? '' : (window.WosBell?.html?.() || '')}</div>`)
-      + (topOn && sentTabs && !runView && !aiRow ? TOP_AT : ''); // the top tabs go under the search field, over the Tags sort (wizard-ux issue 2081)
+    const headMenu = side ? (runView ? runningHead() : sentView ? '' : chanHead(w, feed)) : csw && feed ? '' : ((tbTab && (!tbFind || siTb)) || (arcList && !csw) ? '' : `<div class="ch-top${tbTab ? ' ch-tbar-find' : ''}${tgh && tbTab ? ' ch-tgh-find' : ''}"><label class="ch-search${filtered ? ' has-chips' : ''}">${searchIn}${tbTab ? '' : fbtn}</label>${tgh && tbTab ? fbtn : ''}${AGID ? '' : (window.WosBell?.html?.() || '')}</div>`)
+      + (topOn && sentTabs && !runView ? TOP_AT : ''); // the top tabs go under the search field, over the Tags sort (wizard-ux issue 2081)
     // A tag's list names the tag once (wizard-ux issue 2349): its title row carries the back chevron, no "‹ Tag" row under it.
     const tagOne = tagList && !side && csw;
     const feedT = !side && csw && feed ? switcher.feedTitle(w, feed, tagOne) : ''; // (a tag's own title: not the menu, it stays put)
@@ -218,7 +206,7 @@ window.WizCore.chatsParts.listpaint = function ({ actAllAgents, activityBody, ar
     else if (feed && !n && !F) { const live = new Set((LIVE.sessionsFor ? LIVE.sessionsFor(AGID) : LIVE.sessions).map(s => s.id)), mine = all.filter(s => live.has(s.id)); body = channelFeed(w, feed, (typeof chanFeedRows === 'function' ? chanFeedRows(feed, mine) : mine).filter(ofApp)); }
     else if (chanOn && chatVars.chanView === 'channels' && !n && !F) body = channelsBody(w, all);
     // Activity as a short what-needs-me list (issue 1336): Working, Ready, Recent, then folded Snoozed and Archived.
-    else if (chanOn && !side && !feed && !n && !F && typeof activityBody === 'function') body = draftSec + activityBody(w, all, listNotes, drafts.length, { noArchive: aiOn ? fmArch : csw || (tgh && tgArch) });
+    else if (chanOn && !side && !feed && !n && !F && typeof activityBody === 'function') body = draftSec + activityBody(w, all, listNotes, drafts.length, { noArchive: csw || (tgh && tgArch) });
     else if (focus?.kind === 'space' && !hit.length && !n && !F) body = `<div class="ch-empty">${esc(agentRec(focusedAgent(focus)).label)} is filling this ${SPACE.ch ? 'channel' : 'Space'}…</div>`;
     else if (AGID && !all.length && !n && !F) body = `<div class="ch-empty"><b>No chats with ${esc(agentName(AGID))} yet</b><br><button type="button" class="ch-fclear" data-chnew data-chemptynew>Start a new chat</button><br> ${agentRec(AGID).privacy === 'private' ? 'They stay with this agent: the main agent can’t search or read them.' : 'They stay in this agent’s chats.'}</div>`;
     else if (filtered && !hit.length && !listNotesN) body = `<div class="ch-empty">${n ? 'No chats match' : F ? F.empty : `No chats in ${esc(focusLabel(w))}`}<br><button type="button" class="ch-fclear" ${n || F ? 'data-chfclear' : 'data-chfbtn'}>${n || F ? 'Clear filter' : 'Change focus'}</button></div>`;
@@ -307,10 +295,10 @@ window.WizCore.chatsParts.listpaint = function ({ actAllAgents, activityBody, ar
     const tbSort = () => { const L = window.WizChatsListModel, o = L.activitySortOf(chatVars.readyOrder);
       return `<h5>Sort</h5><div class="ch-fopts ch-fsort">${L.ACTIVITY_SORTS.map(([v, l]) => `<button type="button" class="ch-fopt${o === v ? ' on' : ''}" data-chfsort="${v}" aria-pressed="${o === v}">${esc(l)}${o === v ? '<b>✓</b>' : ''}</button>`).join('')}</div>`; };
     const fmArchive = () => fmArch ? '<h5>Archived</h5><div class="ch-fopts"><button type="button" class="ch-fopt ch-farch" data-chtgarch><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v3H4z"/><path d="M5 10v9h14v-9"/><path d="M10 14h4"/></svg>Archived chats</button></div>' : ''; // wizard-ux issue 2124
-    const topRow = topOn && sentTabs && !runView && !aiRow ? topTabs(w, c.inboxN) : ''; // wizard-ux issue 2081
-    // The list's top menu: the AI chats row (Inbox · Sent · Tags, Catch me up, search, filter) or the title bar, then the
+    const topRow = topOn && sentTabs && !runView ? topTabs(w, c.inboxN) : ''; // wizard-ux issue 2081
+    // The list's top menu: the title bar, then the
     // search field while it is open and the top tabs.
-    const menu = aiRow ? topTabs.aiRow(w, { n: c.inboxN, searching: tbFind, filtered: !!F, sheet: !!c.sheet, catchup: tbTab === 'inbox' && !n }) : tbTab ? titleBar(tbTab, { n: c.inboxN, tools: (tbTab !== 'sent' || ist) && tbTab !== 'working', searching: tbFind, filtered: !!F, sheet: !!c.sheet, pick: csw && (!pillView || deskShell), tg: tgh, catchup: tgh && tbTab === 'inbox' && !n, archive: tgh && tgArch && !fmOn, once: tbOnce, find: siTb && tgh, field: siTb && tbFind ? `<label class="ch-search ch-tbar-field${filtered ? ' has-chips' : ''}">${searchIn}</label>` : '' }) : '';
+    const menu = tbTab ? titleBar(tbTab, { n: c.inboxN, tools: (tbTab !== 'sent' || ist) && tbTab !== 'working', searching: tbFind, filtered: !!F, sheet: !!c.sheet, pick: csw && (!pillView || deskShell), tg: tgh, catchup: tgh && tbTab === 'inbox' && !n, archive: tgh && tgArch && !fmOn, once: tbOnce, find: siTb && tgh, field: siTb && tbFind ? `<label class="ch-search ch-tbar-field${filtered ? ' has-chips' : ''}">${searchIn}</label>` : '' }) : '';
     const menuUnder = sentView ? topRow : headMenu.replace(TOP_AT, () => topRow);
     /* Menu at the bottom (wizard-ux issue 2247, fixing issue 2220's switch wizard/phone-bottom-tabs, the phone only; Miguel:
      * "It's supposed to be literally the exact same thing just at the bottom"). On, the main agent's list draws that same
@@ -321,7 +309,7 @@ window.WizCore.chatsParts.listpaint = function ({ actAllAgents, activityBody, ar
     const istStrip = ist && (pillView === 'inbox' || pillView === 'sent') ? topTabs.alertStrip() : '';
     const menuBottom = botMenu ? menu + menuUnder : '';
     const html = side ? `<div data-part="list" class="ch-list ch-side${feed ? ' ch-side-feed' : runView ? ' ch-side-run' : chatVars.chanView === 'channels' ? ' ch-side-chan' : ''}">${topRow}${head}<div class="ch-scroll">${body}</div>${feed && !tagList && typeof jumpPillsHtml === 'function' ? jumpPillsHtml() : ''}${feed ? fab : ''}${sentTabs && !topRow ? sentBar(w) : ''}</div>`
-      : `<div data-part="list" class="ch-list${AGID ? ' agent' : ''}${botMenu ? ' ch-menu-bottom' : ''}${pillView ? ' ch-pills' : ''}${ist && pillView ? ' ch-ist' : ''}${compactOn() ? ' compact' : ''}${byStatus() ? ' by-status' : ''}"${focusedAgent(focus) ? ` style="--agc:${AGS()?.colour(agentRec(focusedAgent(focus))) || ''};--ch-agent-hue:${AGS()?.distinctHues().get(focusedAgent(focus)) ?? AGS()?.hue(agentRec(focusedAgent(focus)))}"` : ''}><div data-slot="list-top"></div>${botMenu ? '' : menu}${runView ? runningHead() : botMenu ? feedT + headRest : sentView ? (ist ? headMenu.replace(TOP_AT, () => topRow) : topRow) : head.replace(TOP_AT, () => topRow)}${istStrip}${sync}<div class="ch-ptr" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></svg><span>Pull to refresh</span></div><div class="ch-scroll">${runView || sentView ? '' : sugHtml + unsentRow}${runRow}${body}</div>${feed && !arcList && !tagList && typeof jumpPillsHtml === 'function' ? jumpPillsHtml() : ''}${pill}${runView || pane ? '' : tagFab + fabAt /* (the pane's New chat is the sidebar's own + under it) */}${pillView ? topTabs.pills(pillView) : ''}${sentTabs && !csw && !topRow && !aiRow ? sentBar(w) : ''}${feed || chanOn ? '' : focusStrip(w)}${menuBottom /* (the last rows, right above the bar: after the focus strip) */}${c.sheet ? filterSheet(w, c, (tbTab === 'inbox' ? tbSort() : '') + fmArchive()) : ''}</div>`;
+      : `<div data-part="list" class="ch-list${AGID ? ' agent' : ''}${botMenu ? ' ch-menu-bottom' : ''}${pillView ? ' ch-pills' : ''}${ist && pillView ? ' ch-ist' : ''}${compactOn() ? ' compact' : ''}${byStatus() ? ' by-status' : ''}"${focusedAgent(focus) ? ` style="--agc:${AGS()?.colour(agentRec(focusedAgent(focus))) || ''};--ch-agent-hue:${AGS()?.distinctHues().get(focusedAgent(focus)) ?? AGS()?.hue(agentRec(focusedAgent(focus)))}"` : ''}><div data-slot="list-top"></div>${botMenu ? '' : menu}${runView ? runningHead() : botMenu ? feedT + headRest : sentView ? (ist ? headMenu.replace(TOP_AT, () => topRow) : topRow) : head.replace(TOP_AT, () => topRow)}${istStrip}${sync}<div class="ch-ptr" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></svg><span>Pull to refresh</span></div><div class="ch-scroll">${runView || sentView ? '' : sugHtml + unsentRow}${runRow}${body}</div>${feed && !arcList && !tagList && typeof jumpPillsHtml === 'function' ? jumpPillsHtml() : ''}${pill}${runView || pane ? '' : tagFab + fabAt /* (the pane's New chat is the sidebar's own + under it) */}${pillView ? topTabs.pills(pillView) : ''}${sentTabs && !csw && !topRow ? sentBar(w) : ''}${feed || chanOn ? '' : focusStrip(w)}${menuBottom /* (the last rows, right above the bar: after the focus strip) */}${c.sheet ? filterSheet(w, c, (tbTab === 'inbox' ? tbSort() : '') + fmArchive()) : ''}</div>`;
     // Unchanged list reads keep the same nodes, caret, scroll and text selection.
     // A thread/list remount invalidates the identity guard even when its HTML matches.
     if (c.listHTML === html && c.listRoot === el.firstElementChild) { PW?.paint(w.id, el); return; }

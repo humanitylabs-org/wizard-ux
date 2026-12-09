@@ -281,13 +281,6 @@ html:root:not([data-shell="desktop"]) .ch-list.ch-pills > .ch-pill { bottom: 80p
 html:root:not([data-shell="desktop"]) .device.orb-corner .win.full .ch-list.ch-pills > .ch-pdock { height: calc(var(--safe-b, 0px) + var(--corner-b) + var(--corner-orb) + 94px); }
 html:root:not([data-shell="desktop"]) .device.orb-corner .win.full .ch-list.ch-pills > .ch-pdock > .ch-pbar { bottom: calc(var(--safe-b, 0px) + var(--corner-b) + var(--corner-orb) + 23px); right: var(--ch-pbar-right, calc(var(--corner-r) + 57px)); }
 html:root:not([data-shell="desktop"]) .device.orb-corner .win.full .ch-list.ch-pills > .ch-scroll { padding-bottom: calc(var(--corner-b) + var(--corner-orb) + 104px); }
-/* With the shared one-row header too, back when it had a trigger (wizard/ai-chats, wizard/twin-chats and
- * wizard/phone-chat-bar, all dropped as not needed): its top row kept Catch me up, search and filter (no tabs: they
- * were in the bar). No switch triggers it any more, so this rule is now dead (harmless; nothing matches .ch-aic-notabs
- * without it). */
-html:root:not([data-shell="desktop"]) .ch-list > .ch-aic-notabs .ch-aic-cu { margin-left: 4px; margin-right: auto; }
-html:root:not([data-shell="desktop"]) .ch-list > .ch-aic-notabs > [data-chtbsearch] { margin-left: auto; }
-html:root:not([data-shell="desktop"]) .ch-list > .ch-aic-notabs:not(:has(> :not([hidden]))) { display: none; }
 /* Lit phone bar (wizard-ux#2233, James and Robert, 1 Dec 2026; on for everyone since the switch wizard/phone-bar-lit went). The phone only (the desktop shell has its own bar).
  * 1. Every tile of the bar (app-sections.js: Home · Chats/AI · orb · Messenger/Humans or a pinned app · Apps) keeps its
  *    name under its icon, so a swapped-in app is still named.
