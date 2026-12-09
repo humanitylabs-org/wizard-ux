@@ -17,7 +17,7 @@ test('Try new features lists one Smart inbox switch (off by default) that says w
   assert.equal(smart.name, 'Smart inbox: only what needs you');
   assert.match(smart.description, /Didn't need me under a chat in Inbox takes it to Sent/);
   assert.match(smart.description, /off, the tap only records your vote and moves nothing/);
-  assert.equal(byId.get('wizard/attention-triage')?.kind, 'switch', 'attention triage stays its own switch, off');
+  assert.equal(byId.get('wizard/attention-triage')?.kind, 'setting', 'attention triage stays its own owner setting, off (Settings › Chats, wizard-agent-service#771)');
   assert.equal(all.filter(s => /smart inbox/i.test(s.name)).length, 1, 'one Smart inbox row');
 });
 
