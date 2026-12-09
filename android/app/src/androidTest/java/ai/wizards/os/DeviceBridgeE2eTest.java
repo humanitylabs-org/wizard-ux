@@ -69,7 +69,7 @@ public class DeviceBridgeE2eTest {
         ai.wizards.os.everywhere.OrbVisibleScenario.run();
     }
 
-    /** notifications#34 (switch wizard/phone-quiet-push): one quiet line instead of "Ready for app notifications". */
+    /** notifications#34 (on for everyone): one quiet line instead of "Ready for app notifications". */
     @Test public void quietPushShowsOneLineInsteadOfTheReadyLine() throws Exception {
         QuietPushScenario.run();
     }

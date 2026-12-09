@@ -22,11 +22,11 @@ import ai.wizards.os.notify.QuietPushPolicy;
  * so launchers that dot pinned shortcuts by shortcutId (Pixel/AOSP) and the Wizard app icon's own dot show it.
  * Cancelled at zero. Holds only a number: no sender or message text.
  *
- * With the switch wizard/phone-quiet-push on (humanitylabs-org/notifications issue 34), the push service
- * (notify/AppPush) shows its required notification under this same id, so the owner sees one line instead of two:
- * this count when something is unread, a bare line with no words when nothing is ({@link QuietPushPolicy}). While it
- * does, a zero turns the line bare instead of cancelling it (Android ignores a cancel of a foreground service's
- * notification, which would leave the old count showing).
+ * The push service (notify/AppPush) shows its required notification under this same id while it runs
+ * (humanitylabs-org/notifications issue 34, on for everyone; switch wizard/phone-quiet-push removed), so the owner
+ * sees one line instead of two: this count when something is unread, a bare line with no words when nothing is
+ * ({@link QuietPushPolicy}). While it does, a zero turns the line bare instead of cancelling it (Android ignores a
+ * cancel of a foreground service's notification, which would leave the old count showing).
  */
 public final class UnreadNotification implements BadgeSync.Mechanism {
     static final String CH = "unread";
