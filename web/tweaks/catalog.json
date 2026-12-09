@@ -33,8 +33,7 @@
   "defaults": [],
   "promotedDefaults": [],
   "aliases": {
-    "wizard/machines-home": "miguel/machines-home",
-    "wizard/twin-panels": "wizard/chats-messenger-view"
+    "wizard/machines-home": "miguel/machines-home"
   },
   "bundles": {
     "wizard/desktop-dials": [
