@@ -322,7 +322,7 @@ window.WizCore.appParts.sections = function ({ $, APP, APPS, appVars, appsPanelH
     const now = secOn(); secPainted = '';
     if (now && !secWas) { sectionsArrange(secD()[appVars.idx]); }
     secWas = now; renderDots(); sectionsPaint();
-  }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-shell', 'data-tweaks'] }); // (data-tweaks: AI / Humans, wizard-ux issue 2163)
+  }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-shell', 'data-tweaks'] }); // (data-tweaks: the bar's own look switches, e.g. wizard/phone-bar-capsule)
   secReady = true;
   if (secOn()) sectionsArrange(secD()[appVars.idx]);
   sectionsPaint();

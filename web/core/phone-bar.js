@@ -65,8 +65,12 @@
   const tight = a => (typeof window.WizCore.tightName === 'function' ? window.WizCore.tightName(a) : '') || a.name;
   /* What each tile shows. `slotApp` the Messenger slot's app (or null), `isPinned` the owner put it there, `appsApp` the
    * app in the Apps slot (or null), `badge(id)` an app's waiting count, `named` AI / Humans naming for the two main
-   * tiles (kept for the owner-correction tests below; nothing in the shell sets it any more since wizard-ux#2163 was
-   * dropped and its switch wizard/phone-chat-bar removed). */
+   * tiles. Nothing in the shell sets `named` any more: its only caller was the dropped wizard-ux#2163's switch
+   * wizard/phone-chat-bar (humanitylabs-org/wizard-ux#2674 removed that caller and the switch). `named` itself stays
+   * here, unreachable, ONLY because tests/phone-bar-filled.test.mjs:37 and :53 are owner-correction tests
+   * (tools/owner-corrections.mjs) that call it directly with `named: true`; dropping it would drop their assertions,
+   * which needs a `owner-approved-change` label linking @jdefleur's own approval (the guard's hard-coded APPROVERS),
+   * not obtained here. Removing it is a small, safe follow-up once that sign-off exists. */
   function tiles({ CHATS_APP, slotApp = null, isPinned = false, appsApp = null, badge = () => '', named = false }) {
     // An app the owner pinned into the Messenger slot, or has open in Apps, keeps its own icon and name.
     const own = slotApp && isPinned;
