@@ -389,9 +389,9 @@
     const features = !testers ? '' : groupedHtml([...rows, ...picks]);
     // For everyone, or the channel not read yet: a switch that is on keeps its options, without the switch itself.
     const opts = testers ? '' : list.filter(t => !t.view && t.on && tweakOpts.has(t.id)).map(t => `<div class="st-row static tw-row"><span class="st-tx"><b>${esc(t.name)}</b></span></div><div class="tw-opts" data-tweak-opts="${esc(t.id)}"></div>`).join('');
-    // Its own search field on top (wizard-ux issue 2565, switch wizard/try-features-search, off by default): tryFilter
-    // narrows the painted rows; off: no field and the markup as before.
-    const searching = !!(testers && features && typeof trySearchOn === 'function' && trySearchOn());
+    // Its own search field on top (wizard-ux issue 2565, on for everyone since 9 Dec 2026): tryFilter
+    // narrows the painted rows.
+    const searching = !!(testers && features);
     if (searching) tryAreas = new Map([...rows, ...picks].map(t => [t.id, areaTitle(t.area)]));
     const finder = searching ? `<div class="st-search tw-search" role="search"><input type="search" data-try-search="" placeholder="Search features" aria-label="Search Try new features" autocomplete="off" spellcheck="false" value="${esc(tryQuery)}"></div>` : '';
     const tryNew = testers && features ? `<div class="tw-group" data-try-features>${finder}<h4>Try new features</h4><p class="st-hint">Unfinished features you can switch on to try. The team can see which ones you use only if you allow it in Settings › Privacy.</p>${err}<div class="tw-list">${features}</div>${finder ? '<p class="st-search-none" role="status" data-try-none hidden></p>' : ''}</div>` : '';
@@ -473,15 +473,13 @@
     const was = t => { if (!tryVisit.on.has(t.id)) tryVisit.on.set(t.id, !!t.on); return tryVisit.on.get(t.id); };
     return [...items.filter(t => !was(t)), ...items.filter(t => was(t))];
   }
-  /* Search within Try new features (wizard-ux issue 2565, switch wizard/try-features-search, off by default; James, 8 Dec
+  /* Search within Try new features (wizard-ux issue 2565, on for everyone since 9 Dec 2026; James, 8 Dec
    * 2026: "search at the top of that section ... not having to go back to the main settings menu"). The field sits on top
    * of the page; the text lasts one visit (the page's enter/leave hooks clear it) and never changes a switch. tryFilter
    * narrows the rows already painted (each row's name, description, switch id and area or group name, every word, any
    * case), hides groups and jump chips with nothing left, recounts the group headings and shows "No features match" when
    * nothing does. It runs on each keystroke without a repaint, so the field keeps its focus, caret and IME word, and after
    * every repaint (a flip), so the text, the list and the scroll stay. */
-  const TRY_SEARCH = 'wizard/try-features-search';
-  function trySearchOn() { try { return String(document.documentElement?.dataset?.tweaks || '').split(' ').includes(TRY_SEARCH); } catch (e) { return false; } }
   let tryQuery = '', tryAreas = new Map(); // the text in the field this visit; switch id -> its area's name (one list too)
   const areaTitle = area => (AREAS.find(([key]) => key === area) || BEHIND)[1];
   function tryFilter(scope) {
