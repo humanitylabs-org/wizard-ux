@@ -201,7 +201,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Notifications like a Mac**: macOS cards top right; iOS banners.
 - **Now playing**: Playing app's icon: bars; tap pauses.
 - **One-tap Snooze · bottom of Ready**: Snooze parks it at Ready's bottom.
-- **Orb shows Home and AI chats icons**: Orb wears Home or AI chats' icon.
 - **Private first setup**: New installs start private with Tinfoil.
 - **Send and go**: On desktop, sending opens a fresh chat.
 - **Settings pages and Home cards**: Plain Settings pages, pinned cards.
