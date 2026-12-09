@@ -13,15 +13,15 @@
 // QA_SKINS=nebula,obsidian-light, QA_ONLY=aad|desks)
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
-const { boot, nap, out } = require('./qa-desktop-dials.cjs');
+const { boot, nap, out } = require('./qa-desktop-boot.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const SKINS = (process.env.QA_SKINS || 'nebula,obsidian-light').split(',').filter(Boolean);
 const shot = (page, name, clip) => page.screenshot({ path: path.join(out, name + '.png'), ...(clip ? { clip } : {}) });
 const APPS = [{ id: 'messenger', name: 'Messenger', url: '/messenger/', source: 'apps.json' }, { id: 'notes', name: 'Notes', url: '/notes/', source: 'apps.json' }, { id: 'calendar', name: 'Calendar', url: '/calendar/', source: 'apps.json' }, { id: 'money', name: 'Money', url: '/money/', source: 'apps.json' }, { id: 'music', name: 'Music', url: '/music/', source: 'apps.json' }];
 async function start(browser, { skin, view = 'ai-apps' }) {
   const init = `if (window === top && !sessionStorage.getItem('qaSkin')) { sessionStorage.setItem('qaSkin', '1'); localStorage.setItem('wos.skin', ${JSON.stringify(skin)}); }`;
-  const b = await boot(browser, { view, on: false, init });
-  // Calendar and Money next to the dials harness's Messenger and Notes
+  const b = await boot(browser, { view, init });
+  // Calendar and Money next to the boot harness's Messenger and Notes
   await b.context.route('**/wizard/v1/apps', r => r.fulfill({ json: { apps: APPS } }));
   await b.context.route('**/calendar/**', r => r.fulfill({ body: '<!doctype html><title>Calendar</title><body style="margin:0;font:15px system-ui;background:#e8f0ff"><h3>Calendar</h3></body>', contentType: 'text/html' }));
   await b.context.route('**/money/**', r => r.fulfill({ body: '<!doctype html><title>Money</title><body style="margin:0;font:15px system-ui;background:#e8ffe8"><h3>Money</h3></body>', contentType: 'text/html' }));

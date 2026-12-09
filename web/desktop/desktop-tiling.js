@@ -38,7 +38,7 @@ window.WizCore.desktopParts.tiling = function ({ $, $$, barHtml, C, canLeave, CH
   function tile(desk, W_, H_, full, maxWidth) {
     // The Chats + Messenger view (wizard-ux issue 2119): the main Chats lives in its left column, so a desk's own main
     // Chats window steps aside (kept on the desk, back as it was in Desks) and the apps share the room between.
-    // With the pinned-chats dial (wizard-ux issue 2147) only what is pinned steps aside, Messenger included.
+    // The Messenger slot app steps aside too, into the right column.
     const aside = typeof twinOn === 'function' && twinOn() ? desk.wins.filter(id => typeof desktopVars.twinAside === 'function' ? desktopVars.twinAside(id) : mainChats(desktopVars.W[id])) : [];
     for (const id of aside) winEl(id)?.classList.add('gone');
     const rest = desk.wins.filter(id => !aside.includes(id));
