@@ -84,7 +84,7 @@ async function runCase(browser, name) {
       const m = /^\/wizard\/hermes\/api\/sessions\/([^/]+)(\/messages)?$/.exec(p);
       if (m) {
         const s = C.sessions.find(x => x.id === decodeURIComponent(m[1])); if (!s) return r.fulfill({ status: 404, json: { error: 'missing' } });
-        return r.fulfill({ json: m[2] ? { messages: s.id === MEET ? [{ role: 'user', content: 'Install fastfetch, run it, and tell me what kind of machine you live on.', timestamp: now / 1000 - 110 }, { role: 'assistant', content: 'I live on a small Linux box with 4 cores.', timestamp: now / 1000 - 90 }] : [] } : { session: s } });
+        return r.fulfill({ json: m[2] ? { messages: s.id === MEET ? [{ role: 'user', content: 'Install fastfetch, run it, and tell me what kind of machine you live on.', timestamp: now / 1000 - 110 }, { role: 'assistant', content: 'I live on a small Linux box with 4 cores. Your week is in [Calendar](/calendar/).', timestamp: now / 1000 - 90 }] : [] } : { session: s } });
       }
       return r.fulfill({ json: {} });
     });
