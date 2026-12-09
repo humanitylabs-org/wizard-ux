@@ -1,8 +1,8 @@
 {
-  "note": "James's skins (Nebula, Grove, Tide, Ember, Signal) and the base shell look. Update only with James's explicit approval; name it in the commit. James approved the white app icon in the orb and removal of the centre dot, 27 Oct 2026. Miguel (owner) approved Robert's Signal Chats contrast fix (wizard-ux #747) on 30 Oct 2026: Robert's front-end design fixes ship immediately. James approved the phone bar (bigger orb, no orbit dots, wizard-ux #1533) on for everyone in his five skins, 27 Nov 2026 (https://github.com/humanitylabs-org/wizard-ux/issues/1533#issuecomment-7211569483). James approved the attention vote chip for everyone (wizard-ux issue 2112, 1 Dec 2026): its Signal monospace rule moved from the tweak into core/attention-votes.css.",
+  "note": "James's skins (Nebula, Grove, Tide, Ember, Signal) and the base shell look. Update only with James's explicit approval; name it in the commit. James approved the white app icon in the orb and removal of the centre dot, 27 Oct 2026. Miguel (owner) approved Robert's Signal Chats contrast fix (wizard-ux #747) on 30 Oct 2026: Robert's front-end design fixes ship immediately. James approved the phone bar (bigger orb, no orbit dots, wizard-ux #1533) on for everyone in his five skins, 27 Nov 2026 (https://github.com/humanitylabs-org/wizard-ux/issues/1533#issuecomment-7211569483). James approved the attention vote chip for everyone (wizard-ux issue 2112, 1 Dec 2026): its Signal monospace rule moved from the tweak into core/attention-votes.css. James approved TG style chat sizing on for everyone (wizard-ux issue 2084, 9 Dec 2026, https://github.com/humanitylabs-org/wizard-ux/issues/2084#issuecomment-7546943584): Nebula's owner-message-surface guard needed a stronger agent reply wash, same as the other dark-leaning skins.",
   "hashes": {
     "base": "6b08a59778a37980",
-    "nebula": "412f8e0805990375",
+    "nebula": "2739231357290a78",
     "grove": "b4648685fd2b9c54",
     "tide": "f3eef782666e64f2",
     "ember": "d4d6f63619f05fa3",

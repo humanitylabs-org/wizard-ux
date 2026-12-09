@@ -20,13 +20,17 @@ html:root .ch-list .ch-ib-tg .ch-ib-pv { font: 400 0.9375rem / 1.35 var(--wz-fon
 html:root .ch-list .ch-ib-tg .ch-ib-pv .ch-ib-from { display: inline; flex: none; font: inherit; font-weight: 500; color: var(--wz-accent); }
 
 /* The open thread: Telegram-like bubbles for both sides (TG style: 15.5 px text, 15 px corners, a 4 px tail corner).
- * The agent's bubble fill is its own fixed ink wash anchored to --bg (not --wz-surface-raised, which washes too
- * close to --wz-owner-message on several skins, under the owner-message-surface guard's 1.4:1 ratio): one 50% wash
- * keeps that ratio on every skin (tests/owner-message-surface.test.mjs). */
+ * The agent's bubble fill reuses --wz-surface-raised (the same faint card wash used across the app, already AA with
+ * --wz-text on it). On the two skins where that wash sits too close to --wz-owner-message (the dark fallback with
+ * no skin package, and desktop Landscapes Light; tests/owner-message-surface.test.mjs's 1.4:1 guard), a slightly
+ * stronger ink wash keeps the two bubbles apart while staying far lighter than the ink text itself (AA holds). */
 html:root .ch-msgs { gap: 6px; padding-left: 10px; padding-right: 10px; }
 html:root .ch-msgs .msg .bub { padding: 7px 11px 8px; border-radius: 15px; font-size: 0.96875rem; line-height: 1.38; }
 html:root .ch-msgs .msg.u .bub { max-width: min(86%, 560px); border-bottom-right-radius: 4px; }
-html:root .ch-msgs .msg.a .bub { max-width: min(92%, 640px); border-bottom-left-radius: 4px; background: color-mix(in srgb, var(--ink) 50%, var(--bg)); color: var(--wz-text, var(--ink)); }
+html:root .ch-msgs .msg.a .bub { max-width: min(92%, 640px); border-bottom-left-radius: 4px; background: var(--wz-surface-raised, color-mix(in srgb, blueviolet 8%, transparent)); color: var(--wz-text, var(--ink)); }
+/* On the few skins where that faint wash sits too close to --wz-owner-message (the owner-message-surface guard's
+ * 1.4:1), a stronger opaque ink wash keeps the two bubbles apart while staying far lighter than the text itself. */
+html:is(:not([data-skin]), [data-skin="nebula"], [data-skin="sepia"], [data-skin="obsidian-light"], [data-skin="landscapes"], [data-skin="landscapes-light"]) .ch-msgs .msg.a .bub { background: color-mix(in srgb, var(--ink) 44%, var(--bg)); }
 html:root .ch-msgs .bub h1 { font-size: 1.1875rem; }
 html:root .ch-msgs .bub h2 { font-size: 1.09375rem; }
 html:root .ch-msgs .bub h3 { font-size: 1rem; }
