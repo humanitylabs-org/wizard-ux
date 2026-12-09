@@ -33,9 +33,7 @@
     "wizard/desktop-dials",
     "wizard/settings-home",
     "wizard/attention-triage",
-    "wizard/home-widgets",
-    "wizard/phone-bottom-tabs",
-    "wizard/inbox-cards"
+    "wizard/phone-bottom-tabs"
   ],
   "defaults": [],
   "promotedDefaults": [],
@@ -50,9 +48,6 @@
     "wizard/matched-chats": [
       "wizard/tg-sizing",
       "wizard/header-actions"
-    ],
-    "wizard/home-widgets": [
-      "wizard/settings-home"
     ]
   },
   "choices": {}

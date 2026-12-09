@@ -108,7 +108,7 @@ async function renderSettings(root, { shell, android }) {
   s.WosMySkin = { active: null, recipes: [], previews: [], on() {} };
   const view = id => manifests.find(m => m.id === id)?.view || '';
   s.WosExperience = {
-    state: { shell, channel: 'latest', busy: false, error: '', locked: false, tweaks: manifests.map(m => ({ id: m.id, name: m.name, description: m.description || '', author: m.id.split('/')[0], builtin: (catalog.defaults || []).includes(m.id), view: view(m.id), layout: m.layout || '', on: false, ...(Array.isArray(m.shells) ? { shells: m.shells } : {}) })) },
+    state: { shell, channel: 'latest', busy: false, error: '', locked: false, tweaks: manifests.map(m => ({ id: m.id, name: m.name, description: m.description || '', author: m.id.split('/')[0], builtin: (catalog.defaults || []).includes(m.id), view: view(m.id), setting: typeof m.setting === 'string' ? m.setting : '', layout: m.layout || '', on: false, ...(Array.isArray(m.shells) ? { shells: m.shells } : {}) })) },
     installed: async () => [], defaults: async () => ({}), authors: async () => [], groups: () => [],
     // experience.js desktopViews: Desks (classic) and the built-in AI apps layout, desktop only.
     desktopViews: shell === 'desktop' ? [{ id: 'classic', name: 'Desks' }, { id: 'ai-apps', name: 'AI apps' }] : [], desktopView: 'ai-apps',
@@ -178,7 +178,7 @@ export function switches(root) {
   const builtin = new Set([...(catalog.defaults || []), ...core.filter(m => m.default === true).map(m => m.id)]);
   const ids = new Set(manifests.map(m => m.id));
   return [...core.filter(m => !ids.has(m.id)), ...manifests].map(m => ({ id: m.id, name: m.name, description: m.description || '', author: m.id.split('/')[0],
-    kind: builtin.has(m.id) ? 'setting' : (typeof m.view === 'string' && m.view.trim()) ? 'view' : 'switch', shells: m.shells || null }));
+    kind: builtin.has(m.id) || (typeof m.setting === 'string' && m.setting) ? 'setting' : (typeof m.view === 'string' && m.view.trim()) ? 'view' : 'switch', shells: m.shells || null }));
 }
 
 export function screens(root) {
