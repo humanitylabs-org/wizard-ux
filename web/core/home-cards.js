@@ -25,7 +25,7 @@
   const ID = Object.freeze({ test: x => typeof x === 'string' && PAGE_ID.test(x) });
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const on = () => { try { return (document.documentElement?.dataset?.tweaks || '').split(' ').includes(SWITCH); } catch (_) { return false; } };
-  // wizard/home-widgets was dropped (wizard-ux issue 2219, umbrella #2665): drop its device cache too.
+  // wizard/home-widgets was dropped (wizard-ux issue 2219, umbrella issue 2665): drop its device cache too.
   try { window.localStorage?.removeItem('wos.home-widgets.v1'); } catch (_) {}
 
   /* ---------- the pins: one owner file, changed by item operation ---------- */
