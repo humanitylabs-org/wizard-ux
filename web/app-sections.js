@@ -229,7 +229,7 @@ window.WizCore.appParts.sections = function ({ $, APP, APPS, appVars, appsPanelH
     const b = secTileOf(e); if (!b || !secOn()) return;
     e.stopPropagation();
     if (Date.now() < secQuiet || Date.now() - (appVars.dockSwiped || 0) < 400) return;
-    if (b.dataset.sec === 'home' && secHomeDblOn() && secHomeTap?.double()) { vib(6); secSnap(secHomeSettings); return; } // (issue 2647)
+    if (b.dataset.sec === 'home' && secHomeTap?.double()) { vib(6); secSnap(secHomeSettings); return; } // (issue 2647)
     // One menu on the bar: the Messenger slot tapped while it is in front opens its app menu (again: it closes).
     if (b.dataset.sec === 'slot') {
       const A = window.WizCore.appsPanel;
@@ -263,7 +263,7 @@ window.WizCore.appParts.sections = function ({ $, APP, APPS, appVars, appsPanelH
   $('#dock').addEventListener('contextmenu', e => { if (secTileOf(e)) e.preventDefault(); });
   $('#dock').addEventListener('pointerdown', e => {
     const b = secTileOf(e); if (!b || !secOn()) return;
-    if (b.dataset.sec === 'home' && e.isPrimary !== false && secHomeDblOn()) secHomeDown(e);
+    if (b.dataset.sec === 'home' && e.isPrimary !== false) secHomeDown(e);
     if (b.dataset.sec === 'slot' || b.dataset.sec === 'apps') {
       // Both right-hand slots are held the same way: their app menu (app-appspanel.js), a release picks. The tile's own
       // sideways swipe flips (Apps) or steps a section (Messenger): the bar scrub (app-scrub.js) never starts from it.
@@ -296,15 +296,12 @@ window.WizCore.appParts.sections = function ({ $, APP, APPS, appVars, appsPanelH
   };
   $('#dock').addEventListener('pointerup', secFlipEnd, true); $('#dock').addEventListener('pointercancel', secFlipEnd, true);
 
-  /* ---- double-tap Home: Settings (wizard-ux issue 2647, switch wizard/home-double-tap-settings, off by default) ----
+  /* ---- double-tap Home: Settings (wizard-ux issue 2647) ----
    * Settings within thumb reach: two taps on Home within the bar's double-tap window (WizCore.phoneBar.doubleTap, the
    * same timer as AI chats' double tap to Inbox) open the Settings sheet Home's gear opens. The first tap is today's
    * single tap (it goes Home, or on Home closes a sheet); the second lands on Home with every bar menu closed and
    * Settings open. Settings that was already open when the pair began (on Home, or parked on the desk it was opened on)
-   * comes back as it was, on the same page and scroll: a double tap never toggles it shut. Off: no timer is fed, the tile
-   * is today's. */
-  const SEC_HOME_DBL = 'wizard/home-double-tap-settings';
-  function secHomeDblOn() { try { return secOn() && (document.documentElement.dataset.tweaks || '').split(' ').includes(SEC_HOME_DBL); } catch (_) { return false; } }
+   * comes back as it was, on the same page and scroll: a double tap never toggles it shut. */
   var secHomeTap = null, secHomeKeep = false;
   function secHomeDown(e) {
     secHomeTap = secHomeTap || secBar()?.doubleTap?.() || null; if (!secHomeTap) return;

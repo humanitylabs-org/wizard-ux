@@ -1,17 +1,16 @@
 'use strict';
-// wizard-ux#2647, switch wizard/home-double-tap-settings (off by default): on the phone, two taps on Home within the
-// bar's double-tap window (450 ms, finger-down to finger-down) open the same Settings sheet as Home's gear. The unit
-// test is tests/home-double-tap-settings.test.mjs.
+// wizard-ux#2647: on the phone, two taps on Home within the bar's double-tap window (450 ms, finger-down to
+// finger-down) open the same Settings sheet as Home's gear. On for everyone (James said yes, 9 Dec 2026, umbrella
+// #2665); there is no switch any more. The unit test is tests/home-double-tap-settings.test.mjs.
 // Browser check (read-only synthetic origin), real touch events with their own time stamps, at 320 and 393 px in two
 // skins: a double tap on Home from Home, AI chats, an open AI chat, Messages, Apps (its menu open) and an app in the
 // app slot lands on Home with Settings open and no bar menu left; Settings already open on a page, scrolled: a double
 // tap keeps that page and scroll; one tap and two slow taps on Home do what they do today; a double tap on AI chats
-// still lands on Inbox; holding Home opens nothing. QA_SWITCH=0: the switch off, a double tap on Home opens nothing.
-// QA_PLAYWRIGHT=<dir>/node_modules/playwright QA_OUT=<dir> [QA_SKINS=nebula,obsidian] [QA_WIDTHS=320,393] [QA_SWITCH=0|1] [QA_WEB=<web dir>] node tests/qa-home-double-tap-settings.cjs
+// still lands on Inbox; holding Home opens nothing.
+// QA_PLAYWRIGHT=<dir>/node_modules/playwright QA_OUT=<dir> [QA_SKINS=nebula,obsidian] [QA_WIDTHS=320,393] [QA_WEB=<web dir>] node tests/qa-home-double-tap-settings.cjs
 const { chromium } = require('../tools/qa-playwright.cjs');
 const fs = require('node:fs'), path = require('node:path'), http = require('node:http');
 const ROOT = path.resolve(__dirname, '..'), OUT = process.env.QA_OUT || path.join(require('node:os').tmpdir(), 'qa-home-double-tap-settings'), WEB = process.env.QA_WEB || path.join(ROOT, 'web');
-const ON = process.env.QA_SWITCH !== '0', ID = 'wizard/home-double-tap-settings';
 const SKINS = (process.env.QA_SKINS || 'nebula,obsidian').split(','), WIDTHS = (process.env.QA_WIDTHS || '320,393').split(',').map(Number);
 const MIME = { '.js': 'application/javascript', '.mjs': 'application/javascript', '.css': 'text/css', '.html': 'text/html', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.woff2': 'font/woff2', '.json': 'application/json' };
 const apps = [{ id: 'messenger', name: 'Messenger', provides: ['messaging'] }, { id: 'notes', name: 'Notes' }].map(a => ({ ...a, type: 'service', url: '/fixture-app/' + a.id, colors: ['#4ccca3', '#62baf0'] }));
@@ -58,25 +57,23 @@ const look = () => {
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
   await new Promise(r => server.listen(0, '127.0.0.1', r)); const origin = `http://127.0.0.1:${server.address().port}`;
-  const browser = await chromium.launch({ headless: true, args: ['--no-sandbox'] }); const report = { on: ON, cases: [], errors: [], failures: [] };
+  const browser = await chromium.launch({ headless: true, args: ['--no-sandbox'] }); const report = { cases: [], errors: [], failures: [] };
   try {
     for (const skin of SKINS) for (const w of WIDTHS) {
-      const tag = `${ON ? 'on' : 'off'}-${skin}-${w}`;
+      const tag = `${skin}-${w}`;
       const ctx = await browser.newContext({ viewport: { width: w, height: 800 }, deviceScaleFactor: 1, hasTouch: true, isMobile: true, serviceWorkers: 'block', userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36' });
       try {
         await ctx.route('**/*', r => new URL(r.request().url()).origin === origin ? r.continue() : r.abort());
-        await ctx.addInitScript(({ skin, on, id }) => {
+        await ctx.addInitScript(({ skin }) => {
           if (window !== top) return;
-          for (const [k, v] of Object.entries({ 'wux.shell': 'phone', 'wos.skin': skin, 'wos.welcome.v1': 'done', 'wos.onboarded': '1', 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.tour.done': '1' })) localStorage.setItem(k, v);
-          if (on) for (const [k, v] of Object.entries({ 'wos.channel.v1': 'latest', 'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix: { [id]: true } }), 'wos.tweaks.expect': JSON.stringify([id]) })) localStorage.setItem(k, v);
+          for (const [k, v] of Object.entries({ 'wux.shell': 'phone', 'wos.skin': skin, 'wos.welcome.v1': 'done', 'wos.onboarded': '1', 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.tour.done': '1', 'wos.channel.v1': 'latest' })) localStorage.setItem(k, v);
           localStorage.setItem('wos.skin.composition.v1', JSON.stringify({ version: 1, extends: skin, layout: 'classic' }));
-        }, { skin, on: ON, id: ID });
+        }, { skin });
         const page = await ctx.newPage(); page.setDefaultTimeout(20000); page.on('pageerror', e => { if (!/serviceWorker|sandboxed/.test(e.message)) report.errors.push({ tag, error: e.message }); });
         await page.goto(origin + '/wizard-os-home/?shell=phone', { waitUntil: 'domcontentloaded' });
         await page.waitForFunction(() => window.WizConfig?.live && window.WizCore?.apps?.('mobile').APP?.notes && window.WosSkin && document.querySelector('#dock .sec-tile') && window.WizCore.phoneSections);
         await page.evaluate(() => window.WizCore.appsLoaded?.());
         await page.addStyleTag({ content: '#wosWelcome{display:none!important}' });
-        await page.waitForFunction(([on, id]) => (document.documentElement.dataset.tweaks || '').split(/\s+/).includes(id) === on, [ON, ID]);
         await nap(600);
         const cdp = await ctx.newCDPSession(page);
         const center = sel => page.evaluate(s => { const r = document.querySelector(s).getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }; }, sel);
@@ -100,36 +97,35 @@ const look = () => {
           return p;
         };
         const reset = async () => { await page.evaluate(() => { const C = window.WizCore; C.chatsSwitcher?.close?.(); if (C.appsPanel?.isOpen?.()) C.appsPanel.close(); }); await taps(tile('home'), [0]); await nap(300); if ((await page.evaluate(look)).settings) { await taps(tile('home'), [0]); await nap(300); } };
-        const S = ON; // what a double tap on Home must give
-        const home = { lit: 'home', section: 'home', settings: S, chatsMenu: false, appsMenu: false };
+        const home = { lit: 'home', section: 'home', settings: true, chatsMenu: false, appsMenu: false };
 
         // 1. From Home.
         await dbl('home'); await record('from-home', home); await reset();
         // 2. From AI chats (its menu opened by the first tap is gone after the second).
         await taps(tile('chats'), [0]); await nap(600);
-        await dbl('home'); await record('from-ai-chats', ON ? home : { lit: 'home', settings: false }); await reset();
+        await dbl('home'); await record('from-ai-chats', home); await reset();
         // 3. From an open AI chat.
         await taps(tile('chats'), [0]); await nap(600);
         await page.waitForSelector('[data-chopen="qa-chat"]', { timeout: 10000 }).catch(() => {});
         await page.evaluate(() => document.querySelector('[data-chopen="qa-chat"]')?.click()); await nap(900);
         const inChat = await page.evaluate(look);
-        await dbl('home'); await record('from-open-chat', ON ? home : { lit: 'home', settings: false });
+        await dbl('home'); await record('from-open-chat', home);
         report.cases.push({ tag, step: 'open-chat-was-open', ok: inChat.thread, thread: inChat.thread }); if (!inChat.thread) report.failures.push({ tag, step: 'open-chat-was-open', inChat });
         await reset();
         // 4. From Messages.
         await taps(tile('slot'), [0]); await nap(900);
-        await dbl('home'); await record('from-messages', ON ? home : { lit: 'home', settings: false }); await reset();
+        await dbl('home'); await record('from-messages', home); await reset();
         // 5. From an app in the app slot.
         await page.evaluate(() => window.__wos.openApp(window.WizCore.apps('mobile').APP.notes)); await nap(900);
         const inApp = await page.evaluate(look);
-        await dbl('home'); await record('from-app-slot', ON ? home : { lit: 'home', settings: false });
+        await dbl('home'); await record('from-app-slot', home);
         report.cases.push({ tag, step: 'app-slot-was-front', ok: inApp.lit === 'apps', lit: inApp.lit }); if (inApp.lit !== 'apps') report.failures.push({ tag, step: 'app-slot-was-front', inApp });
         await reset();
         // 6. From Apps with its menu open.
         await taps(tile('apps'), [0]); await nap(700);
         await taps(tile('apps'), [0]); await nap(700);
         const appsOpen = await page.evaluate(look);
-        await dbl('home'); await record('from-apps-menu', ON ? home : { lit: 'home', settings: false, appsMenu: false });
+        await dbl('home'); await record('from-apps-menu', home);
         report.cases.push({ tag, step: 'apps-menu-was-open', ok: appsOpen.appsMenu || appsOpen.sheet === 'launcher', appsOpen });
         await reset();
         // 7. Settings already open on a page, scrolled down: a double tap keeps that page and scroll.
@@ -146,14 +142,12 @@ const look = () => {
         await nap(300);
         const before = await page.evaluate(look);
         await dbl('home');
-        const after = await record('already-open-keeps-page', ON ? { lit: 'home', settings: true, page: before.page, scroll: before.scroll } : { lit: 'home', settings: false });
+        const after = await record('already-open-keeps-page', { lit: 'home', settings: true, page: before.page, scroll: before.scroll });
         report.cases.push({ tag, step: 'already-open-before', page: before.page, scroll: before.scroll, ok: before.settings && !!before.page && before.scroll > 0 });
         if (!(before.settings && before.page && before.scroll > 0)) report.failures.push({ tag, step: 'already-open-before', before });
         // 7b. Settings open on AI chats' desk, then a double tap on Home: the same Settings, its page kept, on Home.
-        if (ON) {
-          await taps(tile('chats'), [0]); await nap(600);
-          await dbl('home'); await record('parked-on-chats-comes-home', { lit: 'home', settings: true, page: after.page, chatsMenu: false });
-        }
+        await taps(tile('chats'), [0]); await nap(600);
+        await dbl('home'); await record('parked-on-chats-comes-home', { lit: 'home', settings: true, page: after.page, chatsMenu: false });
         await reset(); await reset();
         // 8. One tap on Home: today's (from AI chats: Home, no Settings; on Home with Settings open: it closes).
         await taps(tile('chats'), [0]); await nap(600); await taps(tile('home'), [0]); await nap(500);

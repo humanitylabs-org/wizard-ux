@@ -191,7 +191,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Chats right of the orb**: Phone.
 - **Chats sized like TG style**: TG sizes and bubbles.
 - **Dock position and pinned chats**: Dock edge, pins. Where: Settings › Appearance › Dock position.
-- **Double-tap Home for Settings**: Double-tap Home opens Settings.
 - **Hide the bottom bar in an open chat**: Chat fills the phone.
 - **Hold cards within thumb reach**: Main rows lowest.
 - **Inbox as catch-up cards**: Cards, summaries open.

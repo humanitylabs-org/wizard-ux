@@ -1,7 +1,8 @@
-// wizard-ux issue 2647, switch wizard/home-double-tap-settings (off by default): on the phone, two taps on Home within
-// the bar's double-tap window (core/phone-bar.js doubleTap, the timer AI chats' double tap to Inbox uses) open the same
-// Settings sheet as Home's gear (web/app-sections.js secHomeSettings). Settings already open comes back on its page and
-// scroll (openSheet's `keep`, web/app-deskset.js). The bar is run over a fake desk strip (as
+// wizard-ux issue 2647: on the phone, two taps on Home within the bar's double-tap window (core/phone-bar.js
+// doubleTap, the timer AI chats' double tap to Inbox uses) open the same Settings sheet as Home's gear
+// (web/app-sections.js secHomeSettings). Settings already open comes back on its page and scroll (openSheet's
+// `keep`, web/app-deskset.js). On for everyone (James said yes, 9 Dec 2026, umbrella #2665); the switch
+// wizard/home-double-tap-settings is gone. The bar is run over a fake desk strip (as
 // tests/settings-stays-on-home.test.mjs does). Browser proof: tests/qa-home-double-tap-settings.cjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -11,13 +12,12 @@ import vm from 'node:vm';
 const src = readFileSync(new URL('../web/app-sections.js', import.meta.url), 'utf8');
 const barSrc = readFileSync(new URL('../web/core/phone-bar.js', import.meta.url), 'utf8');
 const desksetSrc = readFileSync(new URL('../web/app-deskset.js', import.meta.url), 'utf8');
-const ID = 'wizard/home-double-tap-settings';
 
-function phone({ idx = 0, sheet = null, on = true, shell = 'phone', chatsMenu = false, appsMenu = false } = {}) {
+function phone({ idx = 0, sheet = null, shell = 'phone', chatsMenu = false, appsMenu = false } = {}) {
   const store = new Map([['sections.v1', { apps: ['dn'] }]]), local = new Map(), calls = { goDesk: [], closed: [], parked: [], sheets: [], menus: [] };
   const el = () => ({ listeners: {}, addEventListener(t, f) { (this.listeners[t] ||= []).push(f); }, classList: { add() {}, remove() {}, contains: () => false }, querySelectorAll: () => [], querySelector: () => null, dataset: {}, before() {}, after() {}, remove() {}, setAttribute() {}, removeAttribute() {}, toggleAttribute() {}, hasAttribute: () => false, append() {}, appendChild() {}, style: { setProperty() {} }, id: '', className: '', innerHTML: '', children: [] });
   const dock = el(), made = [];
-  const root = { attrs: {}, dataset: { shell, tweaks: on ? 'wizard/unified-inbox ' + ID : 'wizard/unified-inbox' }, getAttribute(k) { return this.attrs[k] ?? null; } };
+  const root = { attrs: {}, dataset: { shell, tweaks: 'wizard/unified-inbox' }, getAttribute(k) { return this.attrs[k] ?? null; } };
   const APP = Object.fromEntries(['messenger', 'notes'].map(id => [id, { id, name: id, url: `/${id}/`, kind: 'wizard' }]));
   APP.wizard = { id: 'wizard', name: 'Chats', kind: 'chats' };
   const W = { c: { id: 'c', app: 'chats' }, n: { id: 'n', app: 'frame', appId: 'notes' }, g: { id: 'g', app: 'frame', appId: 'messenger' } };
@@ -49,14 +49,6 @@ function phone({ idx = 0, sheet = null, on = true, shell = 'phone', chatsMenu = 
   const tap = (sec, at) => { const target = { closest: s => s.includes('.sec-tile') ? { dataset: { sec }, setPointerCapture() {} } : null }; fire('pointerdown', { target, timeStamp: at }); fire('pointerup', { target, timeStamp: at + 40 }); fire('click', { target, timeStamp: at + 45 }); };
   return { api, appVars, calls, tap, at: () => appVars.desks[appVars.idx].id, settings: () => appVars.sheet === 'settings', menus };
 }
-
-test('2647: switch off, a double tap on Home is two single taps (no Settings)', () => {
-  for (const idx of [0, 1]) {
-    const h = phone({ on: false, idx });
-    h.tap('home', 1000); h.tap('home', 1150);
-    assert.equal(h.at(), 'home'); assert.equal(h.settings(), false); assert.deepEqual(h.calls.sheets, []);
-  }
-});
 
 test('2647: a double tap on Home opens Settings (as the gear: top of the list) from Home, AI chats, Messages and an app', () => {
   for (const [idx, from] of [[0, 'home'], [1, 'chats'], [2, 'messages'], [3, 'app']]) {
