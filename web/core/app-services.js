@@ -490,16 +490,15 @@
     if (!valid(st, held.doc)) return window.WizBrowserBoundary.tool(st.frame, id, value);
     try { st.frame.contentWindow.postMessage({ type: 'wizard:app:tool', version: VERSION, id, value }, ORIGIN); return true; } catch (_) { return false; }
   }
-  /* An app's quick actions for a new chat over its window (wizard-ux issue 2629, switch wizard/app-chat-actions, off by
-   * default): WizardApp.chat.setActions([{ label, prompt }]) hands Wizard up to 4, in order; core/chats-status.js draws
-   * them (and nothing else) on a new, empty chat opened over that app, and a tap sends the prompt there. Kept per app id
-   * while the declaring page lives; null or [] takes them away. Resolves true while the switch is on. */
+  /* An app's quick actions for a new chat over its window (wizard-ux issue 2629, on for everyone): WizardApp.chat.
+   * setActions([{ label, prompt }]) hands Wizard up to 4, in order; core/chats-status.js draws them (and nothing
+   * else) on a new, empty chat opened over that app, and a tap sends the prompt there. Kept per app id while the
+   * declaring page lives; null or [] takes them away. Resolves true. */
   const chatActs = new Map(); // appId -> { st, list }
-  const chatActionsOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(/\s+/).includes('wizard/app-chat-actions'); } catch (_) { return false; } };
   // An open new chat over the app draws the row again (core/chats.js), so it always shows what the app declares now.
   const chatActsChanged = appId => { try { window.dispatchEvent(new CustomEvent('wizard:app-chat-actions', { detail: { appId } })); } catch (_) {} };
   function setChatActions(st, list) {
-    if (list == null || (Array.isArray(list) && !list.length)) { if (chatActs.delete(st.appId)) chatActsChanged(st.appId); return chatActionsOn(); }
+    if (list == null || (Array.isArray(list) && !list.length)) { if (chatActs.delete(st.appId)) chatActsChanged(st.appId); return true; }
     if (!Array.isArray(list) || list.length > 4) throw fault('Use up to 4 chat actions');
     const clean = list.map(x => {
       const label = typeof x?.label === 'string' ? x.label.replace(/[\x00-\x1f\x7f]/g, ' ').replace(/\s+/g, ' ').trim() : '';
@@ -508,7 +507,7 @@
       return Object.freeze({ label, prompt });
     });
     chatActs.set(st.appId, { st, list: Object.freeze(clean) }); chatActsChanged(st.appId);
-    return chatActionsOn();
+    return true;
   }
   const dropChatActions = st => { if (chatActs.get(st.appId)?.st === st) { chatActs.delete(st.appId); chatActsChanged(st.appId); } };
   const chatActions = appId => (typeof appId === 'string' && chatActs.get(appId)?.list) || [];
@@ -1458,7 +1457,7 @@
     tabs: Object.freeze({ of: frame => { const st = frames.get(frame); return st?.navAnswered ? (st.tabs || []).map(t => ({ ...t })) : []; }, tap: (frame, id) => { const st = frames.get(frame); return !!st?.navAnswered && tabTap(st, id) !== false; },
       stale: frame => { const st = frames.get(frame); if (!st?.tabs?.length || !!st.navAnswered === (navShown(frame) === true)) return false; return st.holds.size ? 'held' : true; },
       presenter(fn) { navShown = typeof fn === 'function' ? fn : () => false; } }),
-    chatActions, // an app's quick actions for its new chats (wizard-ux issue 2629, switch wizard/app-chat-actions)
+    chatActions, // an app's quick actions for its new chats (wizard-ux issue 2629, on for everyone)
     frame: appFrame, // wizard/app-frame on (wizard-ux issue 2544); core/appearance-host.js tells apps through it
     orb: Object.freeze({ of: orbOf, tap: orbTap, presenter(fn) { orbShown = typeof fn === 'function' ? fn : () => false; } }),
     voiceInput: Object.freeze({ pin: pinConversation, deliver: deliverConversation }),

@@ -479,10 +479,6 @@
       "help": "Orb wears Home or AI chats' icon.",
       "where": "Settings › Try new features › Orb shows Home and AI chats icons"
     },
-    "wizard/app-chat-actions": {
-      "help": "Each app's own actions in its new chats.",
-      "where": "Settings › Try new features › App chats: own quick actions"
-    },
     "wizard/reply-card-swap": {
       "help": "Summary card or full reply.",
       "where": "Settings › Try new features › Summary or full reply"

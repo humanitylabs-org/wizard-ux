@@ -1978,10 +1978,10 @@
      * count?, on?, menu? }], onTab) resolves true while Wizard draws them in its one tab bar above the phone bar (the app
      * then hides its own); onTab({ id }) on a tap. null takes them away. An older Wizard resolves false. */
     tabs: Object.freeze({ set: (tabs, onTab) => { tabHandler = typeof onTab === 'function' ? onTab : null; return service?.tabs ? Promise.resolve(service.tabs.set(tabs)).then(v => v === true, () => false) : transportReady ? request('tabs.set', { tabs }).then(v => v === true, () => false) : Promise.resolve(false); } }),
-    /* This app's quick actions on a new chat opened over it (wizard-ux issue 2629, Wizard's switch
-     * wizard/app-chat-actions): setActions([{ label, prompt }]), up to 4 in order; a tap sends the prompt as the owner's
+    /* This app's quick actions on a new chat opened over it (wizard-ux issue 2629, on for everyone):
+     * setActions([{ label, prompt }]), up to 4 in order; a tap sends the prompt as the owner's
      * first message in that chat. null or [] takes them away. Resolves true while Wizard draws them; an older Wizard
-     * or the switch off resolves false. */
+     * resolves false. */
     chat: Object.freeze({ setActions: actions => service?.chat ? Promise.resolve().then(() => service.chat.setActions(actions)).then(v => v === true, () => false) : transportReady ? request('chat.actions', { actions }).then(v => v === true, () => false) : Promise.resolve(false) }),
     /* The agent orb as this app's main button: claim({ icon, label }, onTap) puts the icon on a host agent orb in this
      * app's colour while the app is in front; tap runs onTap. Resolves true when the host shows it (the app then hides

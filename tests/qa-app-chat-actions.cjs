@@ -1,17 +1,16 @@
 'use strict';
-// App chats: the app's own quick actions (wizard-ux issue 2629, switch wizard/app-chat-actions, off by default). Real
+// App chats: the app's own quick actions (wizard-ux issue 2629, on for everyone). Real
 // phone shell in headless Chromium on the made-up box and apps of tests/qa-app-orb-chats.cjs (never a live API), in two
 // skins at phone size. Made-up Calendar declares two actions itself (WizardApp.chat.setActions); made-up Notes declares
-// none. With the switch on: Calendar's New chat shows exactly its two, in order; Notes' shows no row; going back to
+// none. Calendar's New chat shows exactly its two, in order; Notes' shows no row; going back to
 // Calendar carries nothing across; a tap sends the prompt in Calendar's chat (tagged Calendar's) and the row goes;
 // an existing chat has none; a new AI chat keeps Catch me up, What's waiting on me, Plan my day. The same over the
-// browser boundary and on Calendar opened from its own home-screen icon (phone and desktop width). Switch off: every
-// new chat, also Calendar's, shows the generic links as before.
+// browser boundary and on Calendar opened from its own home-screen icon (phone and desktop width).
 // QA_OUT=<dir> saves screenshots; QA_SKINS=nebula,grove picks skins; QA_WEB another build.
 const path = require('path'), fs = require('fs'), assert = require('assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
 const { context, shellPage, openApp, CAL, NOTES, ORIGIN, PREFIX, BASE, row, now, nap, waitFor, tags } = require('./qa-app-orb-chats.cjs');
-const out = process.env.QA_OUT || '', ID = 'wizard/app-chat-actions';
+const out = process.env.QA_OUT || '';
 const shot = async (p, name) => { if (out) await p.screenshot({ path: path.join(out, name + '.png') }); };
 const ACTS = [{ label: 'What’s next today', prompt: 'What is next on my calendar today?' }, { label: 'Find a free hour', prompt: 'Find me a free hour this week' }];
 const GENERIC = ['Catch me up', 'What’s waiting on me', 'Plan my day'];
@@ -21,9 +20,9 @@ const calPage = () => `<!doctype html><html><head><meta charset="utf-8"><meta na
 <script src="/wizard-os-home/core/app-client.js"></script></head><body><main class="wz-app"><div class="wz-scroll"><ul class="wz-list">
 <li><button class="wz-row"><span class="wz-main"><b>Dentist, Tuesday 9:00</b><small>Made-up data</small></span></button></li></ul></div></main>
 <script>WizardApp.ready().then(() => WizardApp.chat.setActions(${JSON.stringify(ACTS)})).then(v => { document.body.dataset.acts = String(v); });</script></body></html>`;
-async function ctxFor(b, skin, on, opts = {}) {
+async function ctxFor(b, skin, opts = {}) {
   const entry = { writes: [], routes: [], created: [], runs: [], rows: [...BASE, row('cal-old', 'Dentist on Tuesday', now - 5 * 6e4, 'Booked for 9:00.')], routed: {} };
-  const ctx = await context(b, { skin, entry, extra: on ? [ID] : [], boundary: !!opts.boundary });
+  const ctx = await context(b, { skin, entry, boundary: !!opts.boundary });
   // (registered last, so it wins over the shared made-up Calendar page)
   await ctx.route(u => new URL(u).pathname.startsWith(CAL.url) && !new URL(u).pathname.slice(CAL.url.length).startsWith('api/'), r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: calPage() }));
   return { ctx, entry };
@@ -44,19 +43,7 @@ async function closeApp(p) { for (let i = 0; i < 4 && await p.evaluate(s => !!do
 
 async function phone(b, skin, { boundary = false } = {}) {
   const r = {};
-  // Switch off first: nothing changes, Calendar's new chat has the generic links (the Before picture).
-  {
-    const { ctx } = await ctxFor(b, skin, false, { boundary });
-    const { p, errors } = await shellPage(ctx);
-    await p.evaluate(() => localStorage.setItem('wos.app-chats.tip.v1', '1'));
-    await newChatIn(p, CAL);
-    r.off = await quick(p, HOST);
-    await shot(p, `${skin}${boundary ? '-boundary' : ''}-before-off`);
-    assert.deepEqual(r.off, GENERIC, `${skin}: switch off, Calendar's new chat keeps the generic links ${JSON.stringify(r.off)}`);
-    assert.deepEqual(real(errors), [], `${skin}: switch off, no page errors`);
-    await ctx.close();
-  }
-  const { ctx, entry } = await ctxFor(b, skin, true, { boundary });
+  const { ctx, entry } = await ctxFor(b, skin, { boundary });
   const { p, errors } = await shellPage(ctx);
   await p.evaluate(() => localStorage.setItem('wos.app-chats.tip.v1', '1'));
   // 1. Calendar: exactly its two, in order.
@@ -117,7 +104,7 @@ async function phone(b, skin, { boundary = false } = {}) {
 }
 // Calendar opened from its own home-screen icon (the app's own page), at phone and desktop width.
 async function homeScreen(b, skin, width) {
-  const { ctx } = await ctxFor(b, skin, true);
+  const { ctx } = await ctxFor(b, skin);
   const s = await ctx.newPage(), errs = []; s.on('pageerror', e => errs.push(String(e)));
   await s.setViewportSize({ width, height: width > 600 ? 800 : 860 });
   await s.addInitScript(() => { if (window === top) localStorage.setItem('wos.app-chats.tip.v1', '1'); });
