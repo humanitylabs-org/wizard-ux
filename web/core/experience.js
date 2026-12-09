@@ -171,6 +171,8 @@
    * wizard-ux issue 2380: wizard/inbox-cards, the alternate card Inbox, dropped as not needed (James said no,
    * session with Miguel, 9 Dec 2026: https://github.com/humanitylabs-org/wizard-ux/issues/2380#issuecomment-7546961031,
    * cleanup humanitylabs-org/wizard-ux#2669);
+   * wizard-ux issue 2122: wizard/message-menu, Copy/Share/Reply in a message's long-press/right-click menu, dropped
+   * as not needed (James said no, session with Miguel, 9 Dec 2026; cleanup humanitylabs-org/wizard-ux#2678).
    * wizard-ux issue 2120: wizard/thread-no-bar, hiding the phone's bottom bar while a chat is open, dropped as not
    * needed (James said no, session with Miguel, 9 Dec 2026, umbrella #2665;
    * https://github.com/humanitylabs-org/wizard-ux/issues/2120#issuecomment-7546959150,
