@@ -2,7 +2,8 @@
 // James, 8 Dec 2026 (wizard-ux#2580): the focused app's icon in the orb's centre; the guarded unit test is in
 // tests/our-skins-pill-dock.test.mjs.
 // Browser regression (read-only synthetic origin): on the phone and the desktop, in two skins, open an app and the
-// orb's centre shows that app's white glyph; open another app and it changes; go Home and it is the mic again.
+// orb's centre shows that app's white glyph; open another app and it changes; go Home and it is the lit Home tile's
+// icon on phone (mic on desktop, wizard-ux issue 2642).
 // QA_PLAYWRIGHT=<dir>/node_modules/playwright QA_OUT=<dir> [QA_SKINS=nebula,obsidian] [QA_SHELLS=phone,desktop] node tests/qa-orb-focused-app-icon.cjs
 const { chromium } = require('../tools/qa-playwright.cjs');
 const fs = require('node:fs'), path = require('node:path'), http = require('node:http'), assert = require('node:assert/strict');
@@ -44,7 +45,8 @@ const server = http.createServer((req, res) => {
   } catch { return send({}, 'application/json', 404); }
 });
 
-// What the orb's centre shows to the eye: 'mic', 'app:<id>' (a white glyph naming that app), 'none' or 'both'.
+// What the orb's centre shows to the eye: 'mic', 'app:<id>' (a white glyph naming that app), 'rest:<home|chats>'
+// (the lit tile's own shape, wizard-ux issue 2642, on for everyone), 'none' or 'both'.
 const centre = shell => {
   const host = document.querySelector(shell === 'phone' ? '#orbApp' : shell === 'session' ? '#singleApp > .wapp-orb > .wapp-orb-app' : '.aad-mic');
   if (!host) return { shows: 'none', why: 'no host' };
@@ -54,10 +56,10 @@ const centre = shell => {
   const appOn = !!glyph && seen(glyph) && r.width > 8 && r.height > 8;
   const after = getComputedStyle(host, '::after');
   const micOn = seen(host) && ((after.content && after.content !== 'none' && after.display !== 'none' && !appOn) || !!host.querySelector(':scope > svg') && seen(host.querySelector(':scope > svg')));
-  const id = host.dataset.orbApp || '';
-  const shows = appOn && micOn ? 'both' : appOn ? 'app:' + id : micOn ? 'mic' : 'none';
+  const id = host.dataset.orbApp || '', rest = host.dataset.orbRest || '';
+  const shows = appOn && micOn ? 'both' : appOn && id ? 'app:' + id : appOn && rest ? 'rest:' + rest : micOn ? 'mic' : 'none';
   let white = null;
-  if (appOn) { const c = getComputedStyle(glyph); white = glyph.tagName === 'IMG' || glyph.classList.contains('sglogo') || c.backgroundColor === 'rgb(255, 255, 255)'; }
+  if (appOn) { const c = getComputedStyle(glyph); white = glyph.tagName === 'IMG' || glyph.classList.contains('sglogo') || c.backgroundColor === 'rgb(255, 255, 255)' || c.fill === 'rgb(255, 255, 255)' || glyph.querySelector('[fill="white"]'); }
   return { shows, white, size: r ? Math.round(r.width) : 0 };
 };
 
@@ -106,7 +108,7 @@ const centre = shell => {
         await page.waitForFunction(shell => document.documentElement.dataset.shell === shell && window.WizConfig?.live && window.WizCore?.apps?.(shell === 'phone' ? 'mobile' : 'desktop').APP?.airlock && window.WizSigil && window.WosSkin, shell);
         await page.evaluate(() => window.WizCore.appsLoaded());
         await page.waitForTimeout(600);
-        await look('home', 'mic');
+        await look('home', shell === 'phone' ? 'rest:home' : 'mic');
         for (const app of apps) {
           await page.evaluate(([shell, id]) => shell === 'phone' ? window.__wos.openApp(window.WizCore.apps('mobile').APP[id]) : window.__wux.openApp(window.WizCore.apps('desktop').APP[id]), [shell, app.id]);
           await page.waitForFunction(url => [...document.querySelectorAll('iframe')].some(f => f.src.includes(url) && f.getClientRects().length), app.url);
@@ -121,17 +123,17 @@ const centre = shell => {
           await look('hosted-chat', 'mic');
           await page.evaluate(() => { const d = window.__wos.desks[window.__wos.idx]; window.__wos.chats.closeHosted?.(d.focus); });
           await look('hosted-closed', 'app:' + apps[apps.length - 1].id);
-          // a chat in front (the main Chats): the mic
+          // a chat in front (the main Chats): its lit tile is AI chats, so the orb now wears that icon (issue 2642)
           await page.evaluate(() => window.__wos.openWizardThread('__new__'));
-          await look('chat', 'mic');
+          await look('chat', 'rest:chats');
           // the app's desk again: its icon
           await page.evaluate(id => window.__wos.goDesk(window.__wos.desks.findIndex(d => d.wins.some(w => window.__wos.wins[w]?.appId === id))), apps[0].id);
           await look('back-to-' + apps[0].id, 'app:' + apps[0].id);
         }
-        // back Home: the mic again
+        // back Home: the lit Home tile's icon on phone (issue 2642), the mic again on desktop
         if (shell === 'phone') await page.evaluate(() => window.__wos.goDesk(0));
         else { await page.evaluate(() => { document.activeElement?.blur?.(); }); await page.keyboard.press('Alt+h'); }
-        await look('home-again', 'mic');
+        await look('home-again', shell === 'phone' ? 'rest:home' : 'mic');
       } catch (e) { report.failures.push({ shell, tag, error: e.stack }); } finally { report.cases.push(...steps); await ctx.close(); }
     }
   } catch (e) { report.failures.push({ error: e.stack }); }

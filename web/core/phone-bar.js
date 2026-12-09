@@ -322,8 +322,8 @@
     try { return document.documentElement.dataset.shell !== 'desktop'; } catch (_) { return false; }
   }
 
-  /* A tile's own bar shape for the orb (wizard-ux issue 2642, switch wizard/orb-home-chats-icon: Home's hat, AI chats'
-   * bubble at rest): the same path the lit tile draws, in plain white (the orb's treatment, no gradient). */
+  /* A tile's own bar shape for the orb (wizard-ux issue 2642: Home's hat, AI chats' bubble at rest, on for
+   * everyone): the same path the lit tile draws, in plain white (the orb's treatment, no gradient). */
   const orbShape = n => !SHAPES[n] ? '' : `<span class="dsg pbf-ic" data-pbf="${n}"><svg viewBox="0 0 24 24" aria-hidden="true" data-orb-glyph=""><g fill="white" stroke="none">${SHAPES[n]}</g></svg></span>`;
   /* ---- a tile's double tap (AI chats -> Inbox, wizard-ux issues 2373 and 2564; Home -> Settings, wizard-ux issue 2647) ----
    * One timer per tile: `down(e)` on each finger-down, `double()` on its click is true for the second tap of a pair.

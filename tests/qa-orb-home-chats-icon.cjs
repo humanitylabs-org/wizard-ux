@@ -1,15 +1,14 @@
 'use strict';
-// wizard-ux#2642, switch wizard/orb-home-chats-icon (off by default): on the phone, at rest on Home or in AI chats, the
-// orb wears the lit tile's own icon (Home's hat, AI chats' bubble) in white instead of the mic. The unit test is
-// tests/orb-home-chats-icon.test.mjs.
+// wizard-ux#2642, on for everyone (James said yes, 9 Dec 2026, umbrella #2665): on the phone, at rest on Home or in
+// AI chats, the orb wears the lit tile's own icon (Home's hat, AI chats' bubble) in white instead of the mic. The
+// unit test is tests/orb-home-chats-icon.test.mjs.
 // Browser check (read-only synthetic origin): at 320, 393 and 412 px in two skins, tap Home -> AI chats -> Messages ->
-// an app -> Home; after each tap the orb shows the lit Home / AI chats tile's shape (switch on) or the mic (switch off),
-// and an app in front keeps its own icon. Every frame is watched, rapid taps and a tap during a recording included.
-// QA_PLAYWRIGHT=<dir>/node_modules/playwright QA_OUT=<dir> [QA_SKINS=nebula,obsidian] [QA_WIDTHS=320,393,412] [QA_SWITCH=0|1] node tests/qa-orb-home-chats-icon.cjs
+// an app -> Home; after each tap the orb shows the lit Home / AI chats tile's shape, and an app in front keeps its
+// own icon. Every frame is watched, rapid taps and a tap during a recording included.
+// QA_PLAYWRIGHT=<dir>/node_modules/playwright QA_OUT=<dir> [QA_SKINS=nebula,obsidian] [QA_WIDTHS=320,393,412] node tests/qa-orb-home-chats-icon.cjs
 const { chromium } = require('../tools/qa-playwright.cjs');
 const fs = require('node:fs'), path = require('node:path'), http = require('node:http'), assert = require('node:assert/strict');
 const ROOT = path.resolve(__dirname, '..'), OUT = process.env.QA_OUT || path.join(require('node:os').tmpdir(), 'qa-orb-home-chats-icon'), WEB = process.env.QA_WEB || path.join(ROOT, 'web');
-const REST = process.env.QA_SWITCH !== '0'; // wizard/orb-home-chats-icon on (QA_SWITCH=0: off, today's mic)
 const SKINS = (process.env.QA_SKINS || 'nebula,obsidian').split(','), WIDTHS = (process.env.QA_WIDTHS || '320,393,412').split(',').map(Number);
 const MIME = { '.js': 'application/javascript', '.mjs': 'application/javascript', '.css': 'text/css', '.html': 'text/html', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.woff2': 'font/woff2', '.json': 'application/json' };
 // Messenger (the Messages slot), Notes (a designed sigil), Plain (no custom icon: the fallback), Airlock (a store logo)
@@ -60,9 +59,8 @@ const pair = () => {
   let micShown = false; if (o && !o.innerHTML.trim()) { const a = getComputedStyle(o, '::after'); micShown = a.content !== 'none' && a.display !== 'none'; }
   return { lit: on?.dataset.sec || '', bar: id(on?.querySelector('.dsg')), orb: o && o.innerHTML.trim() ? id(o) : 'mic', orbApp: o?.dataset.orbApp || '', size: r ? Math.round(r.width) : 0, micShown };
 };
-// what the orb must show: Home and AI chats lit, the tile's own shape (switch on) or the mic (off); an app in front,
-// its own icon as before (not the mic)
-const want = p => (p.lit === 'home' || p.lit === 'chats' ? (REST ? p.bar : 'mic') : 'app');
+// what the orb must show: Home and AI chats lit, the tile's own shape; an app in front, its own icon as before
+const want = p => (p.lit === 'home' || p.lit === 'chats' ? p.bar : 'app');
 const ok = p => want(p) === 'mic' ? p.orb === 'mic' && p.micShown && !p.orbApp
   : want(p) === 'app' ? p.orb !== 'mic' && !!p.orbApp && p.size >= 12 : p.orb === want(p) && !p.orbApp && p.size >= 12;
 
@@ -76,14 +74,13 @@ const ok = p => want(p) === 'mic' ? p.orb === 'mic' && p.micShown && !p.orbApp
       const ctx = await browser.newContext({ viewport: { width: w, height: 860 }, deviceScaleFactor: 1, hasTouch: true, isMobile: true, serviceWorkers: 'block', userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36' });
       try {
         await ctx.route('**/*', r => new URL(r.request().url()).origin === origin ? r.continue() : r.abort());
-        await ctx.addInitScript(({ skin, logos, rest }) => {
+        await ctx.addInitScript(({ skin, logos }) => {
           if (window !== top) return;
           window.WizardOSNative = { usuals: () => JSON.stringify([]) };
           for (const [k, v] of Object.entries({ 'wux.shell': 'phone', 'wos.skin': skin, 'wos.welcome.v1': 'done', 'wos.onboarded': '1', 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.tour.done': '1' })) localStorage.setItem(k, v);
-          if (rest) for (const [k, v] of Object.entries({ 'wos.channel.v1': 'latest', 'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix: { 'wizard/orb-home-chats-icon': true } }), 'wos.tweaks.expect': JSON.stringify(['wizard/orb-home-chats-icon']) })) localStorage.setItem(k, v);
           localStorage.setItem('wos.skin.composition.v1', JSON.stringify({ version: 1, extends: skin, layout: 'classic' }));
           localStorage.setItem('wux.applogos.v1', JSON.stringify(Object.fromEntries(Object.entries(logos).map(([id, h]) => [id, '/wizard-os-home/store-data/app-logo/' + id + '?v=' + h]))));
-        }, { skin, logos, rest: REST });
+        }, { skin, logos });
         const page = await ctx.newPage(); page.setDefaultTimeout(20000); page.on('pageerror', e => { if (!/serviceWorker|sandboxed/.test(e.message)) report.errors.push({ tag, error: e.message }); });
         await page.goto(origin + '/wizard-os-home/?shell=phone', { waitUntil: 'domcontentloaded' });
         await page.waitForFunction(() => window.WizConfig?.live && window.WizCore?.apps?.('mobile').APP?.plainq && window.WizSigil && window.WosSkin && document.querySelector('#dock .sec-tile'));
@@ -96,7 +93,7 @@ const ok = p => want(p) === 'mic' ? p.orb === 'mic' && p.micShown && !p.orbApp
           window.wantF = wantF; window.__frames = 0; window.__stale = [];
           const watch = () => { requestAnimationFrame(watch); window.__frames++; if (!['listen', 'paused', 'command'].includes(document.querySelector('.device')?.dataset.voice)) { const p = pairF(); if (!okF(p)) window.__stale.push({ ...p, step: window.__step || '' }); } };
           requestAnimationFrame(watch);
-        }, [String(pair), String(ok).replaceAll('want(', 'window.wantF('), String(want).replaceAll('REST', String(REST))]);
+        }, [String(pair), String(ok).replaceAll('want(', 'window.wantF('), String(want)]);
         // `act` runs in the page; the step waits until the tile it picks is lit, then reads the orb beside it
         const step = async (name, act, expect) => {
           await page.evaluate(([act, name]) => { window.__step = name; (0, eval)('(' + act + ')')(); }, [String(act), name]);
@@ -109,7 +106,6 @@ const ok = p => want(p) === 'mic' ? p.orb === 'mic' && p.micShown && !p.orbApp
         };
         const tap = n => `() => document.querySelector('#dock .sec-tile[data-sec="${n}"]').click()`;
         const open = id => `() => window.__wos.openApp(window.WizCore.apps('mobile').APP['${id}'])`;
-        await page.waitForFunction(on => (document.documentElement.dataset.tweaks || '').split(/\s+/).includes('wizard/orb-home-chats-icon') === on, REST);
         await step('home', '() => {}', 'home');
         await step('ai-chats', tap('chats'), 'chats');
         await step('messages', tap('slot'), 'slot');
