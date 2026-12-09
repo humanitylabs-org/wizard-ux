@@ -180,3 +180,15 @@ test('a preview is a maintenance app (hidden from Apps, search and pickers) and 
   assert.equal(W.isMaintenanceApp({ id: 'wizard-supervisor' }), true);
   assert.ok(fetches.includes('/wizard-os-home/store-install/_previews'));
 });
+
+// The switch is gone on both sides (James's yes, ux#2410). The App Manager half went first:
+// humanitylabs-org/wizard-app-manager#1504 (merged, 839e42ab) deleted its previews_on/PREVIEWS_SWITCH gate, so
+// store-install/_previews always answers and every build link starts a preview with no box switch to set.
+// So the id leaves the shell catalog (and the box-switch list) and is cleared from stored state like any retired switch.
+test('wizard/agent-build-previews is no longer a switch anywhere in the shell: on for everyone', () => {
+  const catalog = JSON.parse(readFileSync(new URL('../web/tweaks/catalog.json', import.meta.url), 'utf8'));
+  assert.ok(!JSON.stringify(catalog).includes('wizard/agent-build-previews'));
+  const exp = readFileSync(new URL('../web/core/experience.js', import.meta.url), 'utf8');
+  const gone = exp.match(/const GONE = \[([^\]]*)\]/)[1];
+  assert.ok(gone.includes("'wizard/agent-build-previews'"), 'stored on/off values for the old switch are cleared');
+});
