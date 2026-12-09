@@ -620,10 +620,12 @@
     const h = st?.hermes;
     if (!hermesOn() || !st || issue || !h || typeof h !== 'object') return null;
     const to = String(h.move_to?.tag || '');
-    if (h.updating === true || busy === 'hermes') return { state: 'hermes', title: 'Updating Hermes…', line: `Moving to the tested version${to ? ' ' + to : ''} · your agent reconnects by itself`, action: 'hermes', label: 'Update', disabled: true };
+    if (h.updating === true || busy === 'hermes') return { state: 'hermes', title: 'Updating Hermes…', line: `Moving to the tested version${to ? ' ' + to : ''} · your agent reconnects by itself`, action: 'hermes', label: 'Updating…', disabled: true };
     if (h.behind !== true || !to) return null;
     const have = String(h.running_version || '');
-    const line = have ? `Running ${have} · tested ${to}` : `Tested version: ${to}`;
+    // The hermes-agent app (container) is named by its recipe version on both sides.
+    const tested = String(h.move_to?.recipe || to);
+    const line = have ? `Running ${have} · tested ${tested}` : `Tested version: ${tested}`;
     const title = 'Hermes is behind the tested version';
     if (h.can_update === true) {
       const failed = HERMES_FAILED.includes(h.receipt?.state);
@@ -844,6 +846,8 @@
     get state() { return st; }, get issue() { return issue; }, get updating() { return updating(); }, set state(d) { if (valid(d)) { st = d; at = okAt = Date.now(); } } };
   // Turning a switch on or off repaints Settings (wizard/os-update-waits and the other update switches).
   try { window.addEventListener?.('wos:tweak-choice', () => changed()); } catch (_) {}
+  // The switches are applied after the first status read: look at Home again then (Hermes behind, wizard-os#1485).
+  try { window.addEventListener?.('wos:experience', () => { if (st?.hermes?.behind === true) popup(); }); } catch (_) {}
   window.WosSettings?.register({ id: 'updates', aliases: ['updates'], available: () => true, html: () => html(), act: (ctx, el) => act(el, ctx) });
   // Wizard for Mac's own group, right under WizardOS (core/settings-view.js keeps it second). Never on a phone or in a
   // browser; inside the Mac app only once the app answered updates.status.

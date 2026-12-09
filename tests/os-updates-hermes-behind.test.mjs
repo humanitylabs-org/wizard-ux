@@ -79,3 +79,8 @@ test('the Home pop-up is keyed per pinned version (× hides it until a new pin)'
   const { U } = await load(behind());
   assert.equal(U.popKey(U.hermesCard()), 'hermes:v0.23.3');
 });
+
+test('the hermes-agent app is named by its recipe version on both sides', async () => {
+  const { U } = await load(behind({ install_type: 'container', running_version: '2026.9.24-wizard3', move_to: { ...PIN, recipe: '0.23.3-wizard3' } }));
+  assert.equal(U.hermesCard().line, 'Running 2026.9.24-wizard3 · tested 0.23.3-wizard3');
+});
