@@ -17,6 +17,8 @@
  *   layout             'desktop' shows QR codes; 'phone' shows the address to open instead.
  *   brief              true: one short line per state, the longer words under a small "More" (Mac setup's phone
  *                      step, try-wizard#327). Default false: the full wording Settings and the Setup app show.
+ *   startLabel         the first button's words while Tailscale is off (default 'Connect a device'; the desktop's
+ *                      three-step phone sheet says 'Sign in to Tailscale').
  *   active()           whether the component is on screen; it polls only then (and only while the page is visible).
  *   onChange(pc)       after every status change, for the host's own summary (a Continue button, a list).
  *   qrScript           URL of vendor/qrcode.js, loaded on first QR when window.qrcode isn't there yet.
@@ -97,6 +99,28 @@
         return data && typeof data === 'object' ? { kind: 'ok', data } : { kind: 'neterr' };
       } catch (e) { return { kind: 'neterr' }; } finally { clearTimeout(timer); }
     };
+  }
+  /** Draws `box`'s data-qr into its canvas, `size` CSS px wide, in whole device pixels per module (crisp edges). */
+  function drawQr(box, size = 136) {
+    const c = box.querySelector('canvas'); if (!c || typeof window.qrcode !== 'function' || !box.dataset.qr || box.dataset.drawn === box.dataset.qr) return false;
+    const dpr = Math.max(1, Math.min(4, window.devicePixelRatio || 1));
+    const q = window.qrcode(0, 'M'); q.addData(box.dataset.qr); q.make();
+    const n = q.getModuleCount(), quiet = 2, cells = n + quiet * 2;
+    const cell = Math.max(1, Math.floor((size * dpr) / cells));
+    const px = cell * cells; c.width = px; c.height = px; c.style.width = c.style.height = (px / dpr) + 'px';
+    const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, px, px); x.fillStyle = '#000';
+    for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (q.isDark(r, k)) x.fillRect((k + quiet) * cell, (r + quiet) * cell, cell, cell);
+    box.dataset.drawn = box.dataset.qr;
+    return true;
+  }
+  /** Loads vendor/qrcode.js from `src` once; resolves whether window.qrcode is there. */
+  let qrLoading = null;
+  function loadQr(src) {
+    if (typeof window.qrcode === 'function') return Promise.resolve(true);
+    if (!src) return Promise.resolve(false);
+    qrLoading ||= new Promise(done => { const s = document.createElement('script'); s.src = src; s.onload = s.onerror = done; document.head.appendChild(s); })
+      .then(() => { const ok = typeof window.qrcode === 'function'; if (!ok) qrLoading = null; return ok; });
+    return qrLoading;
   }
   function openAnchor(url) {
     const a = document.createElement('a'); a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer';
@@ -206,8 +230,8 @@
       // Only while waiting for the first phone: a phone online on Tailscale still has to open Wizard. A hint, not a state.
       const phone = waiting && v.phones.find(p => p.online && isPhone(p));
       const tell = phone
-        ? `<b>${esc(phone.name)}</b> is on your private network. One more step: open the Wizard app on it, tap <b>Scan QR code</b> and point it here.`
-        : 'Open the Wizard app on your device, tap <b>Scan QR code</b> and point it here. The iPhone Camera works too.';
+        ? `<b>${esc(phone.name)}</b> is on your private network. One more step: open the companion app on it, tap <b>Scan QR code</b> and point it here.`
+        : 'Open the companion app on your device, tap <b>Scan QR code</b> and point it here. The iPhone Camera works too.';
       const wait = waiting ? spin('Waiting for your device…') : '';
       const get = note(`Your device needs Tailscale too, signed in to the same account. <a href="${esc(v.install)}" target="_blank" rel="noopener noreferrer" data-pc="out">Get Tailscale</a>`, 'small');
       const payload = connectPayload(v.origin);
@@ -215,11 +239,11 @@
       if (o.brief && o.layout !== 'phone') {
         // One code and one line (Miguel, 8 Dec): the address + Copy sit under More, with the longer words.
         return `<div class="pc-pair"><div class="pc-qr" data-qr="${esc(payload)}" role="img" aria-label="QR code to connect your device to ${esc(shown(v.origin))}"><canvas></canvas></div>`
-          + `<div class="pc-side">${note(phone ? `Scan with the Wizard app on <b>${esc(phone.name)}</b>.` : 'Scan with the Wizard app.')}${wait}</div></div>`
+          + `<div class="pc-side">${note(phone ? `Scan with the companion app on <b>${esc(phone.name)}</b>.` : 'Scan with the companion app.')}${wait}</div></div>`
           + more(note(tell) + copyRow(v.origin, 'Copy your Wizard’s address', shown(v.origin)) + get);
       }
       if (o.layout === 'phone') {
-        return note('On the device you want to connect, open the Wizard app and enter this address, or open it in the browser.')
+        return note('On the device you want to connect, open the companion app and enter this address, or open it in the browser.')
           + copyRow(v.origin, 'Copy your Wizard’s address', shown(v.origin))
           + `<div class="pc-act"><a class="pc-btn wz-button primary" href="${esc(v.origin)}" target="_blank" rel="noopener noreferrer" data-pc="out">Open Wizard at this address</a></div>` + wait + get;
       }
@@ -239,7 +263,7 @@
           note('Install it and sign in with the same Tailscale account. Scan with your device’s camera.') + qr(install, 'QR code to get Tailscale') + copyRow(install, 'Copy the Tailscale download address') + `<div class="pc-act">${btn('step2-done', 'Done', 'secondary')}</div>`}</div>
         <div class="wz-card pc-flow-step" data-pc-step="3"><h5>3 · Connect your other device to Wizard</h5>
           <div class="pc-checklist"><b>Before you scan</b><ol><li>Tailscale is installed on the other device.</li><li>You’re signed in to the same account.</li><li>Tailscale is connected.</li></ol></div>
-          ${url ? note('In the Wizard app on the other device, tap Scan QR code and point it here.') + qr(connectPayload(url), 'QR code to connect your other device to Wizard') + copyRow(url, 'Copy your Wizard’s address', shown(url)) : note('Wizard’s address is not ready yet. Go back and finish connecting Wizard first.')}
+          ${url ? note('In the companion app on the other device, tap Scan QR code and point it here.') + qr(connectPayload(url), 'QR code to connect your other device to Wizard') + copyRow(url, 'Copy your Wizard’s address', shown(url)) : note('Wizard’s address is not ready yet. Go back and finish connecting Wizard first.')}
           ${note('In a browser, open the address above, then add Wizard to your home screen or bookmark it.', 'small')}</div>
         <div class="pc-act">${btn('flow-done', 'Done')}</div></div>`;
     }
@@ -264,12 +288,12 @@
       const errLine = err ? `<p class="pc-note err" role="alert">${esc(err)}</p>` : '';
       if (S.starting) return h + spin('Starting Tailscale…');
       if (v.step === 'off' && o.brief) {
-        return h + errLine + `<div class="pc-act">${btn('start', err ? 'Try again' : 'Connect a device')}</div>`
+        return h + errLine + `<div class="pc-act">${btn('start', err ? 'Try again' : (o.startLabel || 'Connect a device'))}</div>`
           + more(note('Your Wizard joins <b>Tailscale</b>, a free private network, as its own device. Sign in to the same Tailscale account on your device, and it can reach Wizard from anywhere. Nothing is opened to the internet.'));
       }
       if (v.step === 'off') {
         return h + note('Your Wizard joins <b>Tailscale</b>, a free private network, as its own device. Sign in to the same Tailscale account on your device, and it can reach Wizard from anywhere. Nothing is opened to the internet.')
-          + errLine + `<div class="pc-act">${btn('start', err ? 'Try again' : 'Connect a device')}</div>`;
+          + errLine + `<div class="pc-act">${btn('start', err ? 'Try again' : (o.startLabel || 'Connect a device'))}</div>`;
       }
       if (v.step === 'signin' && o.brief) {
         const again = S.opened[v.signin];
@@ -303,32 +327,18 @@
       // phone_seen
       const phone = v.phones.find(p => isPhone(p)) || v.phones[0];
       return h + `<div class="pc-ok"><span class="pc-check" aria-hidden="true">✓</span><span>${esc(phone ? phone.name : 'Your device')} is connected</span></div>`
-        + (o.brief ? '' : note('Open the Wizard app on your device any time.')) + errLine
+        + (o.brief ? '' : note('Open the companion app on your device any time.')) + errLine
         + `<div class="pc-act">${btn('again', 'Connect another device', 'secondary')}</div>`
 ;
     }
     // The QR library is loaded on first use when the host names it (the shells don't load it up front).
-    let qrLoading = null;
     function drawQrs() {
       if (!el) return;
       if (typeof window.qrcode !== 'function') {
-        if (o.qrScript && el.querySelector('.pc-qr') && !qrLoading) {
-          qrLoading = new Promise(done => { const s = document.createElement('script'); s.src = o.qrScript; s.onload = s.onerror = done; document.head.appendChild(s); });
-          qrLoading.then(() => { if (typeof window.qrcode === 'function') drawQrs(); else qrLoading = null; });
-        }
+        if (o.qrScript && el.querySelector('.pc-qr')) loadQr(o.qrScript).then(ok => { if (ok) drawQrs(); });
         return;
       }
-      const dpr = Math.max(1, Math.min(4, window.devicePixelRatio || 1));
-      el.querySelectorAll('.pc-qr[data-qr]').forEach(box => {
-        const c = box.querySelector('canvas'); if (!c || box.dataset.drawn === box.dataset.qr) return;
-        const q = window.qrcode(0, 'M'); q.addData(box.dataset.qr); q.make();
-        const n = q.getModuleCount(), quiet = 2, cells = n + quiet * 2;
-        const cell = Math.max(1, Math.floor(((box.closest('[data-pc-flow]') ? 200 : 136) * dpr) / cells)); // whole device pixels per module: crisp edges
-        const px = cell * cells; c.width = px; c.height = px; c.style.width = c.style.height = (px / dpr) + 'px';
-        const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, px, px); x.fillStyle = '#000';
-        for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (q.isDark(r, k)) x.fillRect((k + quiet) * cell, (r + quiet) * cell, cell, cell);
-        box.dataset.drawn = box.dataset.qr;
-      });
+      el.querySelectorAll('.pc-qr[data-qr]').forEach(box => drawQr(box, box.closest('[data-pc-flow]') ? 200 : 136));
     }
     function paint() {
       if (!el || !el.isConnected) return;
@@ -378,5 +388,5 @@
     return api;
   }
 
-  window.WizPhoneConnect = { create, serviceApi, norm, connectPayload, tailscaleLink, version: 1 };
+  window.WizPhoneConnect = { create, serviceApi, norm, connectPayload, tailscaleLink, drawQr, loadQr, version: 1 };
 })();
