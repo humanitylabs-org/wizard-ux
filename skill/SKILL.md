@@ -192,7 +192,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Dock position and pinned chats**: Dock edge, pins. Where: Settings › Appearance › Dock position.
 - **Double-tap Home for Settings**: Double-tap Home opens Settings.
 - **Hide the bottom bar in an open chat**: Chat fills the phone.
-- **Inbox as catch-up cards**: Cards, summaries open.
 - **Inbox: the 3 things that matter now**: Hourly ping, urgent only between.
 - **Machines on Home**: Status strip on Home.
 - **Message menu on long-press**: Hold a message: Copy, Share, Reply.
