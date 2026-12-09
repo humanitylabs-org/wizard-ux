@@ -69,13 +69,13 @@ test('Inbox rows, no switch: an alert is the thread row (avatar, bell + source, 
   // Tinted tag icons (wizard-ux issue 2324, on for everyone): an alert with no app mark shows the bell in its tinted
   // circle, so the label line has no second bell.
   assert.match(a, /<span class="ch-ib-av ch-ib-ti" aria-hidden="true" data-tag-icon="bell"><svg class="ch-ti-ic" data-icon="bell"/, 'avatar: the bell in a tinted circle');
-  assert.match(a, /<span class="ch-ib-from">Wizard<\/span><span class="ch-ib-meta"><time>5m<\/time><span class="ch-ib-mk"><i class="ch-chan-dot"/, 'label line: the source, then the time and the needs-you dot');
+  assert.match(a, /<span class="ch-ib-from">Wizard<\/span><span class="ch-ib-meta"><time>5m<\/time><span class="ch-ib-mk ch-sm" data-mark="needs"><i class="ch-chan-dot ch-sm-dot"/, 'label line: the source, then the time and the needs-you dot');
   assert.match(a, /<span class="ch-ib-l2"><b class="ch-ib-t">System alert<\/b><\/span>/, 'the title');
   assert.match(a, / aria-description="The nightly backup did not finish\."/, 'the message as the row\'s description (slim rows, issue 2225)');
   assert.doesNotMatch(html, /class="ch-ib-arch"|data-chibnote=|class="ch-ib-pv"/, 'no row Archive button or preview line: Archive is in the Alert actions sheet');
   const g = wrapOf(html, 'fa');
   assert.match(g, /data-chnotif-group="notifications"/);
-  assert.match(g, /<b class="ch-ib-t">2 alerts from Wizard<\/b><span class="ch-ib-meta"><time>[^<]*<\/time><span class="ch-ib-mk"><i class="ch-chan-dot new"/, 'folded: the title holds the count and the source (issue 2214), then the unread dot');
+  assert.match(g, /<b class="ch-ib-t">2 alerts from Wizard<\/b><span class="ch-ib-meta"><time>[^<]*<\/time><span class="ch-ib-mk ch-sm" data-mark="new"><i class="ch-chan-dot ch-sm-dot new"/, 'folded: the title holds the count and the source (issue 2214), then the unread dot');
   assert.match(wrapOf(html, 'p1'), /<span class="ch-ib-av ch-al-av"[^>]*><span class="sgi">wizard-calendar<\/span>/, 'an app\'s alert: the app\'s mark as the avatar');
   const s = wrapOf(html, 's1');
   assert.match(s, /ch-al-wrap later/, 'snoozed');

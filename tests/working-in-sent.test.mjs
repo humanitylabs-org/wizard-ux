@@ -83,7 +83,7 @@ test('desktop classic, no switch needed: no Working section in Inbox; every runn
   assert.doesNotMatch(i.html, /data-sec="working"|<span>Working<\/span>/, 'no Working section');
   const s = f.sentList();
   assert.deepEqual(s.out, { mine: 'sentWorking', agent: 'sentWorking', done1: 'sentProcessed' }, 'his running chat and the one the agent started are in Sent › Working');
-  for (const id of ['mine', 'agent']) assert.match(s.html, new RegExp(`data-chopen="${id}"[\\s\\S]*?ch-spin`), id + ' carries the spinner');
+  for (const id of ['mine', 'agent']) assert.match(s.html, new RegExp(`data-chopen="${id}"[\\s\\S]*?ch-sm-arc`), id + ' carries the open arc (status marks, issue 2354)');
 });
 
 test('when the reply is done the chat leaves Sent › Working and is back in Inbox', () => {
@@ -139,14 +139,14 @@ test('pill bar on the desktop AI apps view: main list moves Working to Sent (Wor
 });
 
 // The phone's Inbox and Sent tabs (wizard-ux issue 2483, on for everyone): Sent is one flat card, working chats first,
-// with no Working/Done headings at all (the running chat still carries the spinner).
+// with no Working/Done headings at all (the running chat still carries the open arc, status marks issue 2354).
 test('pill bar on the phone (issue 2483\'s flat Sent): main list moves Working to Sent, with no Working/Done headings', () => {
   const f = box({ shell: 'phone' });
   assert.deepEqual(f.inbox().out, { done1: 'ready', read1: 'ready' }, 'main: Inbox holds only what is done');
   const s = f.sentList();
   assert.deepEqual(s.out, { mine: 'sentAll', agent: 'sentAll' }, 'one flat card; done1 stays Inbox-only (one list per chat, issue 2483)');
   assert.doesNotMatch(s.html, /<span>Working<\/span>|<span>Done<\/span>|<span>Processed<\/span>/, 'no section headings');
-  for (const id of ['mine', 'agent']) assert.match(s.html, new RegExp(`data-chopen="${id}"[\\s\\S]*?ch-spin`), id + ' keeps the spinner');
+  for (const id of ['mine', 'agent']) assert.match(s.html, new RegExp(`data-chopen="${id}"[\\s\\S]*?ch-sm-arc`), id + ' keeps the open arc (status marks, issue 2354)');
   for (const id of ['host-ops', 'box', 'locked']) {
     const i = f.inbox(f.W[id]);
     assert.equal(i.out.mine, 'working', id + ' keeps Working in its own list');

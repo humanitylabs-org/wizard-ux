@@ -42,7 +42,7 @@ function part({ tweaks = '', agents = ['hermes', 'host-ops', 'box', 'locked'] } 
   return api.inboxRowsBody({ id: 'w' }, ROWS(), { awake: [], later: [] });
 }
 const rowsOf = html => Object.fromEntries([...html.matchAll(/<div class="ch-row-wrap ch-ib-wrap([^"]*)"[^>]*>([\s\S]*?)<\/button><\/div>/g)].map(m => [(/data-ch(?:open|runopen)="([^"]+)"/.exec(m[2]) || [])[1], { cls: m[1], body: m[2] }]));
-const SLIM = from => new RegExp(`<span class="ch-ib-bd"><span class="ch-ib-l1"><span class="ch-ib-from">(<span class="ch-ib-pin"[^>]*>📌</span>)?${from}</span><span class="ch-ib-meta"><time>ago</time>(<span class="ch-ib-mk">[\\s\\S]*?</span>)?</span></span><span class="ch-ib-l2"><b class="ch-ib-t">[^<]+</b></span></span>$`);
+const SLIM = from => new RegExp(`<span class="ch-ib-bd"><span class="ch-ib-l1"><span class="ch-ib-from">(<span class="ch-ib-pin"[^>]*>📌</span>)?${from}</span><span class="ch-ib-meta"><time>ago</time>(<span class="ch-ib-mk[^"]*"[^>]*>[\\s\\S]*?</span>)?</span></span><span class="ch-ib-l2"><b class="ch-ib-t">[^<]+</b></span></span>$`);
 
 test('switch on: every row is the slim two-line row, marked for the TG sizes', () => {
   const r = rowsOf(part({ tweaks: `wizard/desktop-chats ${ID}` }));
