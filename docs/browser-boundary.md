@@ -137,7 +137,7 @@ On:
   last badge and bar again on the new channel. Proof: `tests/qa-browser-boundary-services.cjs` (real Chromium) and
   `tests/browser-boundary-services.test.mjs`.
 - Share out and transcription: a sandboxed app's `WizardApp.share.text`, `WizardApp.share.file` and
-  `WizardApp.voice.transcribe` go over the channel to the same server, with the same window checks. Sharing out also
+  `WizardApp.voice.transcribe` and `WizardApp.lookup.explain` go over the channel to the same server, with the same window checks. Sharing out also
   needs the browser's transient user activation (a real tap or key in that app window) and a visible window, and it
   always opens the shell's own share sheet (never `direct`), so the owner picks where it goes; the app gets only the
   outcome (`shared`, `copied`, `cancelled`, `unsupported`). Only `text`, `title` and `url` cross; a relative link
