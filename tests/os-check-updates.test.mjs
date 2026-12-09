@@ -1,4 +1,4 @@
-// Check for updates in Settings › About & updates (humanitylabs-org/wizard-os#1111, switch wizard/os-check-updates).
+// Check for updates in Settings › About & updates (humanitylabs-org/wizard-os#1111, on for everyone).
 // The real core/os-updates.js against a fake App Manager: GET answers its cached status, POST {"action":"check"} the
 // channel read again. Run: node --test tests/os-check-updates.test.mjs
 import test from 'node:test';
@@ -7,11 +7,10 @@ import { readFileSync } from 'node:fs';
 
 const src = readFileSync(new URL('../web/core/os-updates.js', import.meta.url), 'utf8');
 const tick = () => new Promise(r => setTimeout(r, 0));
-const SW = 'wizard/os-check-updates';
 const CACHED = { mode: 'ask', chosen: true, channel: 'latest', installed: '0.3.495', latest: '0.3.495', stable: '0.3.480', update_available: false, unpinned: false, checked: true, installing: false };
 const NEWER = { ...CACHED, latest: '0.3.499', update_available: true };
 
-async function load({ on = true, reply }) {
+async function load({ reply }) {
   const calls = [];
   const fetch = async (url, opts = {}) => {
     const body = opts.body && JSON.parse(opts.body);
@@ -22,7 +21,7 @@ async function load({ on = true, reply }) {
     return { ok: status >= 200 && status < 300, status, json: async () => json };
   };
   const window = { WosSettings: { register() {}, refresh() {} }, dispatchEvent() {} };
-  const document = { currentScript: { src: 'https://box.ts.net/wizard-os-home/core/os-updates.js' }, documentElement: { dataset: { tweaks: on ? `wizard/desktop-chats ${SW}` : 'wizard/desktop-chats' } } };
+  const document = { currentScript: { src: 'https://box.ts.net/wizard-os-home/core/os-updates.js' }, documentElement: { dataset: { tweaks: 'wizard/desktop-chats' } } };
   const localStorage = { setItem() {}, getItem() { return null; } };
   new Function('window', 'document', 'fetch', 'location', 'localStorage', 'CustomEvent', src)(window, document, fetch, { href: 'https://box.ts.net/wizard-os-home/' }, localStorage, class { constructor(t, d) { Object.assign(this, d); } });
   await tick(); await tick();
@@ -33,17 +32,7 @@ const ctx = () => { const t = []; return { t, toast: (...a) => t.push(a), render
 const settle = async () => { for (let i = 0; i < 8; i++) await tick(); };
 const flush = async () => { for (let i = 0; i < 8; i++) await new Promise(r => setImmediate(r)); };   // with mocked timers
 
-test('switch off: no button, the same words as before, and a stray check tap asks nothing', async () => {
-  const { U, calls } = await load({ on: false, reply: () => [200, NEWER] });
-  const h = U.html();
-  assert.doesNotMatch(h, /data-osu="check"|Check for updates|Update available/);
-  assert.match(h, /<b data-osu-title>WizardOS update<\/b><span>Takes 10–20 minutes<\/span><\/div><button type="button" class="osu-go" data-osu="apply" >Install<\/button>/);
-  assert.match(h, /WizardOS \(server\) 0\.3\.495<\/b><\/span><span class="st-val">Installed on your Wizard<\/span>/);
-  assert.equal(U.act(btn('check'), ctx()), true); await settle();
-  assert.deepEqual(calls.filter(c => c.method === 'POST'), [], 'nothing posts a check with the switch off');
-});
-
-test('switch on: Check for updates finds the newer release on the channel and offers Update now', async () => {
+test('Check for updates finds the newer release on the channel and offers Update now', async () => {
   let state = CACHED;
   const { U, calls } = await load({ reply: (m, b) => {
     if (m === 'GET') return [200, state];
@@ -71,7 +60,7 @@ test('switch on: Check for updates finds the newer release on the channel and of
   assert.deepEqual(calls.filter(x => x.method === 'POST').map(x => x.body), [{ action: 'check' }, { action: 'apply' }]);
 });
 
-test('switch on: nothing newer says Up to date · checked just now', async () => {
+test('nothing newer says Up to date · checked just now', async () => {
   const { U } = await load({ reply: (m) => [200, m === 'GET' ? CACHED : { ...CACHED, checked_at: 1 }] });
   const c = ctx();
   U.act(btn('check'), c); await settle();
@@ -79,7 +68,7 @@ test('switch on: nothing newer says Up to date · checked just now', async () =>
   assert.deepEqual(c.t, [['✓', 'Up to date · 0.3.495 is the newest', 2600]]);
 });
 
-test('switch on: a check that fails says so and keeps the last status', async () => {
+test('a check that fails says so and keeps the last status', async () => {
   let down = false;
   const { U } = await load({ reply: (m) => (m === 'POST' && down ? 'down' : m === 'POST' ? [502, { error: 'bad gateway' }] : [200, CACHED]) });
   for (const d of [false, true]) {
@@ -90,7 +79,7 @@ test('switch on: a check that fails says so and keeps the last status', async ()
   }
 });
 
-test('switch on: an older App Manager without the check action gets a fresh read instead', async () => {
+test('an older App Manager without the check action gets a fresh read instead', async () => {
   let state = CACHED;
   const { U, calls } = await load({ reply: (m) => (m === 'POST' ? [400, { error: 'send {"mode": ...}' }] : [200, state]) });
   state = NEWER;   // its own cache ran out meanwhile
@@ -101,7 +90,7 @@ test('switch on: an older App Manager without the check action gets a fresh read
 });
 
 
-test('switch on: an older App Manager that has nothing newer is never reported as a fresh Up to date', async () => {
+test('an older App Manager that has nothing newer is never reported as a fresh Up to date', async () => {
   const { U } = await load({ reply: (m) => (m === 'POST' ? [400, { error: 'send {"mode": ...}' }] : [200, CACHED]) });
   const c = ctx();
   U.act(btn('check'), c); await settle();
@@ -109,10 +98,10 @@ test('switch on: an older App Manager that has nothing newer is never reported a
   assert.doesNotMatch(U.html(), /Checked just now/);
 });
 
-test('switch on: a status read asked before the check cannot put the stale answer back', async () => {
+test('a status read asked before the check cannot put the stale answer back', async () => {
   const slow = [];
   const window = { WosSettings: { register() {}, refresh() {} }, dispatchEvent() {} };
-  const document = { currentScript: { src: 'https://box.ts.net/wizard-os-home/core/os-updates.js' }, documentElement: { dataset: { tweaks: SW } } };
+  const document = { currentScript: { src: 'https://box.ts.net/wizard-os-home/core/os-updates.js' }, documentElement: { dataset: { tweaks: 'wizard/desktop-chats' } } };
   let first = true;
   const fetch = async (url, opts = {}) => {
     if ((opts.method || 'GET') === 'POST') return { ok: true, status: 200, json: async () => ({ ...NEWER, checked_at: 1 }) };
@@ -130,11 +119,11 @@ test('switch on: a status read asked before the check cannot put the stale answe
   assert.match(U.html(), /Update available: 0\.3\.499/, 'the older read does not undo the check');
 });
 
-test('switch on: a check that never answers gives up and frees the button', async (t) => {
+test('a check that never answers gives up and frees the button', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const pending = [];
   const window = { WosSettings: { register() {}, refresh() {} }, dispatchEvent() {} };
-  const document = { currentScript: { src: 'https://box.ts.net/wizard-os-home/core/os-updates.js' }, documentElement: { dataset: { tweaks: SW } } };
+  const document = { currentScript: { src: 'https://box.ts.net/wizard-os-home/core/os-updates.js' }, documentElement: { dataset: { tweaks: 'wizard/desktop-chats' } } };
   const fetch = async (url, opts = {}) => {
     if ((opts.method || 'GET') === 'GET') return { ok: true, status: 200, json: async () => CACHED };
     return new Promise((ok, no) => { pending.push(opts.signal); opts.signal?.addEventListener('abort', () => no(new Error('aborted'))); });

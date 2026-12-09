@@ -551,17 +551,15 @@
     return d;
   }
 
-  /* ---- Check for updates (wizard-os#1111, off by default behind the wizard/os-check-updates switch) ----
+  /* ---- Check for updates (wizard-os#1111, on for everyone) ----
    * A button under the WizardOS (server) row. A tap sends POST {"action":"check"}: the App Manager reads the box's
    * channel again now instead of its ~10 minute cache and answers the usual status (plus checked_at). A newer release
    * then shows as "Update available: <version>" with Update now (the same install path as always); nothing newer says
    * "Up to date · checked just now". An App Manager without the action (400) gets a fresh GET instead. A failed check
-   * says so and keeps the last status. Switch off: no button, no check, every word as before. */
-  const CHECK_SW = 'wizard/os-check-updates';
-  const checkOn = () => { try { return String(document.documentElement?.dataset?.tweaks || '').split(' ').includes(CHECK_SW); } catch (_) { return false; } };
+   * says so and keeps the last status. */
   let checking = false, checkedAt = 0;
   async function checkNow(ctx) {
-    if (checking || busy || !checkOn()) return;
+    if (checking || busy) return;
     checking = true; changed(); ctx?.haptic?.(8);
     let ok = false, old = false;
     // Bounded like load(): a connection that never answers must not leave the button on Checking… (Codex P2).
@@ -589,7 +587,7 @@
     changed();
   }
   function checkHtml() {
-    if (!checkOn() || !st || issue || unpinned()) return '';
+    if (!st || issue || unpinned()) return '';
     const c = card(); if (c && c.state !== 'reload') return '';   // the card already has what to do
     return `<button type="button" class="st-wide wz-button secondary" data-osu="check"${checking ? ' disabled aria-busy="true"' : ''}>${checking ? 'Checking…' : 'Check for updates'}</button>`;
   }
@@ -669,7 +667,7 @@
     // For testers on an App Manager with the hourly tester timer (auto_installs "soon", wizard-app-manager#1247).
     const when = soon() ? 'soon' : 'tonight';
     if (st.interrupted) return { state: 'failed', title: `${OS()} update didn’t finish`, line: auto ? `Tries again ${when}` : takes, action: 'apply', label: start || 'Try again', disabled: !!busy };
-    if (checkOn() && st.latest) return { state: 'behind', title: `Update available: ${st.latest}`, line: auto ? `Installs ${when} when it’s quiet` : takes, action: 'apply', label: start || 'Update now', disabled: !!busy };
+    if (st.latest) return { state: 'behind', title: `Update available: ${st.latest}`, line: auto ? `Installs ${when} when it’s quiet` : takes, action: 'apply', label: start || 'Update now', disabled: !!busy };
     return { state: 'behind', title: `${OS()} update`, line: auto ? `Installs ${when} when it’s quiet` : takes, action: 'apply', label: start || (auto ? 'Install now' : 'Install'), disabled: !!busy };
   }
   function cardHtml() { return cardMarkup(card()) + cardMarkup(hermesCard()); }
@@ -683,8 +681,8 @@
     if (!st) return '';
     const have = st.installed ? `${OS()} (server) ${st.installed}` : `${OS()} (server) · version unavailable`;
     const sub = issue ? 'Last checked · previously verified' : followsMain() ? 'Follows main automatically' : unpinned() ? 'Updated by hand' : card() ? 'Installed on your Wizard' : !st.checked ? 'Couldn’t check for updates' : 'Up to date';
-    // Check for updates (switch on): when the last tap asked, under the version.
-    const when = checkOn() && checkedAt && !issue && st.checked ? `<small data-osu-checked>Checked ${esc(mauAgo(checkedAt))}</small>` : '';
+    // Check for updates: when the last tap asked, under the version.
+    const when = checkedAt && !issue && st.checked ? `<small data-osu-checked>Checked ${esc(mauAgo(checkedAt))}</small>` : '';
     return `<div class="st-row static osu-head" data-settings-version="server"><span class="st-tx"><b data-osu-title>${esc(have)}</b>${when}</span><span class="st-val">${esc(sub)}</span></div>`;
   }
   function html() {
@@ -707,7 +705,7 @@
     // Automatic / Ask me (wizard-app-manager#483). The 0.3.107 App Manager (always_auto) would not keep Ask me: no choice there.
     const choice = st.always_auto === true ? '' : seg('Updates', [['auto', 'Automatic', auto], ['ask', 'Ask me', !auto]]);
     // Mac + Automatic: For testers installs at any hour once Wizard is free (try-wizard OSUpdates.swift), For everyone at night.
-    const install = `<div class="osu-sec" data-osu-auto><span class="osu-lbl">Updates</span>${choice}<p class="st-hint">${mac() ? (auto ? `Install by themselves ${st.channel === 'latest' ? 'as soon as Wizard is free' : 'at night (1–5 am)'}, after a 5-minute heads-up you can stop. Never during a chat.` : 'Nothing installs until you tap Update now. You’ll see when an update is ready.') : auto ? (soon() ? 'Install by themselves soon after they come out, never during a chat.' : 'Install by themselves overnight, never during a chat.') : `Nothing installs until you tap ${checkOn() ? 'Update now' : 'Install'}.`}</p></div>`;
+    const install = `<div class="osu-sec" data-osu-auto><span class="osu-lbl">Updates</span>${choice}<p class="st-hint">${mac() ? (auto ? `Install by themselves ${st.channel === 'latest' ? 'as soon as Wizard is free' : 'at night (1–5 am)'}, after a 5-minute heads-up you can stop. Never during a chat.` : 'Nothing installs until you tap Update now. You’ll see when an update is ready.') : auto ? (soon() ? 'Install by themselves soon after they come out, never during a chat.' : 'Install by themselves overnight, never during a chat.') : `Nothing installs until you tap Update now.`}</p></div>`;
     return `<div class="st-group" data-osu-group>${cardHtml()}${quietHead()}${checkHtml()}${install}${channel}${appsHtml()}</div>`;
   }
   function pick(chan, ctx) {

@@ -42,7 +42,7 @@ test('switch on: a box behind the pin gets the card with Update, and the tap ask
 });
 
 test('switch off: no card, no Home pop-up key and no request', async () => {
-  const { U, sent } = await load(behind(), { tweaks: 'wizard/os-check-updates' });
+  const { U, sent } = await load(behind(), { tweaks: 'wizard/two-sidebars' });
   assert.equal(U.hermesCard(), null);
   assert.equal(U.cardHtml(), '');
   assert.doesNotMatch(U.html(), /Hermes/);
