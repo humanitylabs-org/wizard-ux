@@ -15,7 +15,7 @@ const APPS = {
 
 function shell() {
   const sent = [], frames = [], listeners = {};
-  const root = { dataset: { tweaks: 'wizard/try-features-search' } };
+  const root = { dataset: { tweaks: 'wizard/app-list-short-names' } };
   const c = { location: { origin, href: origin + '/wizard-os-home/' }, URL, console,
     document: { documentElement: root, querySelectorAll: () => frames },
     setTimeout: () => 1, clearTimeout: () => {}, addEventListener: (name, fn) => { listeners[name] = fn; },
