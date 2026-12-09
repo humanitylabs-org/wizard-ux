@@ -77,6 +77,8 @@ Appearance: the skin (look), colors, mode, background, desktop view, window opac
   - Desks: the classic desktop: a top bar, desks of windows
   - AI apps: chats in a sidebar on the left, the chat in the middle, apps on the right (like the ChatGPT and Claude apps); the standard desktop view
 - Windows › Window opacity: a slider for how see-through every window and app is, on this device; Use skin default puts it back.
+- Desktop: Bottom app bar on desktop keeps the narrow window's layout at any width (one app or Chats in front, your apps in a bar along the bottom). Off by default.
+  - Desktop: Bottom app bar on desktop, off by default
 - Home: a switch for Machines on Home, shown here only when it is on for everyone.
 - Advanced › Import skin JSON: apply a skin file (up to 8 KB) on this device.
 
@@ -172,7 +174,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 
 - **AI Chats**: A one-row Chats header.
 - **Archive and Snooze at the top**: In an open chat's top right.
-- **Bottom app bar on desktop**: Any width.
 - **Bottom bar in apps on their own icon**: Places, orb, AI Chats.
 - **Calm offline card**: One next step, Check again.
 - **Chat tabs at the bottom**: Phone.
@@ -196,6 +197,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 Switches that are ordinary settings or views, not tester switches:
 - **Notifications in Chats**: Alerts, app feeds: yellow threads by app (Open, Done, Snooze, Resolve this), done in Archive. Where: Settings › Chats & app screens › Notifications › Notifications in Chats (on for everyone).
 - **Different shell view - AI apps**: Chats left, chat centre, apps right. Where: desktop: Settings › Appearance › Shell view › AI apps (Desks is the other choice). (desktop only).
+- **Bottom app bar on desktop**: Any width. Where: Settings › Appearance › Bottom app bar on desktop.
 - **Inbox: the 3 things that matter now**: Hourly ping, urgent only between. Where: Settings › Chats & app screens › Inbox: the 3 things that matter now.
 
 No longer switches (owners and old chats may still name them):

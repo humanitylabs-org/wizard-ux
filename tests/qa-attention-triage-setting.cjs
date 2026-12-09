@@ -3,13 +3,15 @@
 // James, 9 Dec 2026, umbrella wizard-ux issue 2665). Real phone (412 px) and desktop shells on a synthetic origin, on
 // For testers and For everyone, every box write refused. Try new features no longer lists it; Settings › Chats & app
 // screens shows it under Inbox, off by default, and one tap turns it on (the shell wears wizard/attention-triage) and
-// off again, on both channels. QA_WEB=<main>/web QA_EXPECT=broken checks the baseline (no Chats row, locked on For
-// everyone). QA_OUT saves shots.
+// off again, on both channels. Bottom app bar on desktop (wizard-ux issue 1692, same decision) goes the same way to
+// Settings › Appearance under Desktop. QA_WEB=<main>/web QA_EXPECT=broken checks the baseline (no row on its page,
+// locked on For everyone); QA_SETTINGS=<id,...> picks the settings. QA_OUT saves shots.
 const {chromium}=require('../tools/qa-playwright.cjs');
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const root=path.resolve(process.env.QA_WEB||path.join(__dirname,'../web')),origin='https://attention-setting.test',prefix='/wizard-os-home/';
 const out=process.env.QA_OUT||'';if(out)fs.mkdirSync(out,{recursive:true});
-const ID='wizard/attention-triage',BROKEN=process.env.QA_EXPECT==='broken';
+const SETTINGS=[{id:'wizard/attention-triage',page:'chats',name:'Inbox: the 3 things that matter now',group:'Inbox'},{id:'wizard/desktop-bottom-bar',page:'appearance',name:'Bottom app bar on desktop',group:'Desktop'}].filter(x=>!process.env.QA_SETTINGS||process.env.QA_SETTINGS.split(',').includes(x.id));
+const BROKEN=process.env.QA_EXPECT==='broken';
 const only=(process.env.QA_CASES||'phone,desktop').split(',');
 const type=f=>f.endsWith('.js')||f.endsWith('.mjs')?'text/javascript':f.endsWith('.css')?'text/css':f.endsWith('.html')?'text/html':f.endsWith('.json')?'application/json':f.endsWith('.png')?'image/png':f.endsWith('.svg')?'image/svg+xml':'application/octet-stream';
 (async()=>{
@@ -53,35 +55,38 @@ const type=f=>f.endsWith('.js')||f.endsWith('.mjs')?'text/javascript':f.endsWith
     };
     const pages=await pg.evaluate(()=>[...document.querySelectorAll('.st-index [data-st-page]')].map(b=>b.dataset.stPage));
     const rows=()=>pg.evaluate(()=>[...document.querySelectorAll('[data-tweak-toggle]')].filter(b=>b.getClientRects().length).map(b=>({id:b.dataset.tweakToggle,name:b.querySelector('b')?.textContent.trim(),on:b.getAttribute('aria-checked'),disabled:b.disabled,try:!!b.closest('[data-try-features]'),group:b.closest('[data-owner-settings]')?.querySelector('h4')?.textContent||''})));
+    for(const {id:ID,page,name,group} of SETTINGS){
     const wearing=()=>pg.evaluate(c=>(document.documentElement.dataset.tweaks||'').split(' ').includes(c),ID);
-    const r={case:label};
+    const r={case:label+' '+ID};
     if(pages.includes('try-features')){await openPage('try-features');r.inTryNewFeatures=(await rows()).some(x=>x.try&&x.id===ID);}else r.inTryNewFeatures=false;
-    await openPage('chats');
+    await openPage(page);
     const row=(await rows()).filter(x=>x.id===ID);
-    r.chatsRow=row.map(x=>`${x.group} › ${x.name} (${x.on==='true'?'on':'off'})`);
+    r.settingsRow=row.map(x=>`${x.group} › ${x.name} (${x.on==='true'?'on':'off'})`);
     r.wornAtStart=await wearing();
     if(BROKEN){
-     assert.equal(row.length,0,`${label}: main has no Chats row`);
+     assert.equal(row.length,0,`${label}: main has no ${page} row for ${ID}`);
      if(channel==='stable')assert.equal(await pg.evaluate(c=>window.WosExperience.state.tweaks.find(t=>t.id===c)?.locked,ID),true,`${label}: main locks it on For everyone`);
     }else{
      assert.equal(r.inTryNewFeatures,false,`${label}: Try new features no longer lists it`);
-     assert.equal(row.length,1,`${label}: Chats has one row`);
-     assert.equal(row[0].name,'Inbox: the 3 things that matter now');assert.equal(row[0].group,'Inbox');
+     assert.equal(row.length,1,`${label}: ${page} has one row for ${ID}`);
+     assert.equal(row[0].name,name);assert.equal(row[0].group,group);
      assert.equal(row[0].on,'false',`${label}: off by default`);assert.equal(r.wornAtStart,false);
      const el=pg.locator(`[data-owner-settings] [data-tweak-toggle="${ID}"]:visible`).first();
      await el.scrollIntoViewIfNeeded();
-     if(out)await pg.screenshot({path:path.join(out,`chats-${v.shell}-${channel}-off.png`)});
+     if(out)await pg.screenshot({path:path.join(out,`${page}-${v.shell}-${channel}-off.png`)});
      await el.click();
      await pg.waitForFunction(c=>(document.documentElement.dataset.tweaks||'').split(' ').includes(c),ID,{timeout:8000});
      await pg.waitForTimeout(400);
      assert.equal((await rows()).find(x=>x.id===ID)?.on,'true',`${label}: one tap turns it on`);
-     if(out){await pg.locator(`[data-owner-settings] [data-tweak-toggle="${ID}"]:visible`).first().scrollIntoViewIfNeeded();await pg.screenshot({path:path.join(out,`chats-${v.shell}-${channel}-on.png`)});}
+     if(out){await pg.locator(`[data-owner-settings] [data-tweak-toggle="${ID}"]:visible`).first().scrollIntoViewIfNeeded();await pg.screenshot({path:path.join(out,`${page}-${v.shell}-${channel}-on.png`)});}
      await pg.locator(`[data-owner-settings] [data-tweak-toggle="${ID}"]:visible`).first().click();
      await pg.waitForFunction(c=>!(document.documentElement.dataset.tweaks||'').split(' ').includes(c),ID,{timeout:8000});
      r.flow='off → on (worn) → off';
     }
+    report.push(r);
+    }
     assert.deepEqual(errors,[],`${label}: page errors`);
-    report.push(r);await ctx.close();
+    await ctx.close();
    }
   }
   console.log(JSON.stringify({ok:true,expect:BROKEN?'broken':'fixed',report},null,1));
