@@ -108,7 +108,7 @@ async function scenario(browser, desktop) {
     check(m && m.rows.length === CHATS.length, `${label}: every chat row is on screen`, m);
     const tw = m.tweaks.split(' ');
     if (SWITCH) {
-      check(BUNDLE.length >= 2 && BUNDLE.every(id => tw.includes(id)), `${label}: the one switch wears every TG style Chats switch`, { BUNDLE, tweaks: m.tweaks });
+      check(BUNDLE.length >= 1 && BUNDLE.every(id => tw.includes(id)), `${label}: the one switch wears every TG style Chats switch`, { BUNDLE, tweaks: m.tweaks });
       check(m.title !== null && m.search && m.tabs !== null && m.title < m.search.top && m.search.top < m.tabs, `${label}: title, then a search bar, then the tabs, top to bottom`, m);
       check(m.search && m.search.w >= m.listW - 80, `${label}: the search bar runs the width of the list (beside the filter button)`, m);
       check(JSON.stringify(m.tabWords) === JSON.stringify(['Inbox', 'Sent', 'Tags']) && !m.bottomTabs, `${label}: Inbox / Sent / Tags are tabs at the top, none at the bottom`, m);

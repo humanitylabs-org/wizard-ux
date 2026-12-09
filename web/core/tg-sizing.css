@@ -13,7 +13,8 @@ html:root .ch-msgs .msg .bub { padding: 7px 11px 8px; border-radius: 15px; font-
 html:root .ch-msgs .msg.u .bub { max-width: min(86%, 560px); border-bottom-right-radius: 4px; }
 html:root .ch-msgs .msg.a .bub { max-width: min(92%, 640px); border-bottom-left-radius: 4px; background: var(--wz-surface-raised, color-mix(in srgb, blueviolet 8%, transparent)); color: var(--wz-text, var(--ink)); }
 /* On the few skins where that faint wash sits too close to --wz-owner-message (the owner-message-surface guard's
- * 1.4:1), a stronger opaque ink wash keeps the two bubbles apart while staying far lighter than the text itself. */
+ * 1.4:1) — the dark fallback with no skin package, Nebula, Sepia, Obsidian Light, Landscapes and Landscapes
+ * Light — a stronger opaque ink wash keeps the two bubbles apart while staying far lighter than the text itself. */
 html:is(:not([data-skin]), [data-skin="nebula"], [data-skin="sepia"], [data-skin="obsidian-light"], [data-skin="landscapes"], [data-skin="landscapes-light"]) .ch-msgs .msg.a .bub { background: color-mix(in srgb, var(--ink) 44%, var(--bg)); }
 html:root .ch-msgs .bub h1 { font-size: 1.1875rem; }
 html:root .ch-msgs .bub h2 { font-size: 1.09375rem; }
