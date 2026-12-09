@@ -1,23 +1,7 @@
-/* Chats sized like TG style (wizard-ux issue 2084, on for everyone since James's yes, 9 Dec 2026): the sizes of the
- * TG style app (humanitylabs-org/telegram web/tg-view.js .tg-row/.tg-av/.tg-l1/.tg-l2 and its thread bubbles), for the
- * Chats list rows (web/core/chats-inboxrows.js marks every row `ch-ib-tg`) and the open thread, in both shells.
+/* Chats sized like TG style (wizard-ux issue 2084, on for everyone since James's yes, 9 Dec 2026): Telegram-like
+ * thread bubbles in the open chat, in both shells (the Chats list row sizing lives with the slim rows it always
+ * draws with, web/core/slim-chat-rows.css: a 54 px avatar, no preview line since issue 2225 made rows two-line).
  * Layout only: every control stays. */
-
-/* The list: a 54 px avatar, the title (16 px) with the time on its right, one 15 px preview line, tighter rows. */
-html:root .ch-list .ch-ib-tg > .ch-row.ch-ib-row { min-height: 70px; gap: 10px; padding-top: 8px; padding-bottom: 8px; padding-left: 10px; }
-html:root .ch-list .ch-ib-tg .ch-ib-av { width: 54px; height: 54px; }
-html:root .ch-list .ch-ib-tg .ch-ib-av.ch-ib-subj { font-size: 1.6875rem; }
-html:root .ch-list .ch-ib-tg .ch-ib-av svg, html:root .ch-list .ch-ib-tg .ch-ib-av .ag-sig { width: 34px; height: 34px; }
-html:root .ch-list .ch-ib-tg .ch-ib-bd { gap: 3px; }
-html:root .ch-list .ch-ib-tg .ch-ib-l2 { gap: 6px; }
-html:root .ch-list .ch-ib-tg .ch-ib-t { font: 600 1rem / 1.3 var(--wz-font-ui, inherit); }
-html:root .ch-list .ch-ib-tg .ch-ib-row.unread .ch-ib-t, html:root .ch-list .ch-ib-tg .ch-ib-row.needs .ch-ib-t { font-weight: 700; }
-html:root .ch-list .ch-ib-tg .ch-ib-l2 time { flex: none; margin-left: auto; font: 400 0.78125rem / 1.3 var(--wz-font-ui, inherit); color: var(--wz-text-muted); }
-html:root .ch-list .ch-ib-tg .ch-ib-row.unread .ch-ib-l2 time { color: var(--wz-accent); }
-html:root .ch-list .ch-ib-tg .ch-ib-l2 .ch-ib-pin { flex: none; margin-right: 0; }
-html:root .ch-list .ch-ib-tg .ch-ib-pv { font: 400 0.9375rem / 1.35 var(--wz-font-ui, inherit); }
-/* A sender name (several agents, a tag) starts the preview line, as a Telegram group names who wrote. */
-html:root .ch-list .ch-ib-tg .ch-ib-pv .ch-ib-from { display: inline; flex: none; font: inherit; font-weight: 500; color: var(--wz-accent); }
 
 /* The open thread: Telegram-like bubbles for both sides (TG style: 15.5 px text, 15 px corners, a 4 px tail corner).
  * The agent's bubble fill reuses --wz-surface-raised (the same faint card wash used across the app, already AA with
