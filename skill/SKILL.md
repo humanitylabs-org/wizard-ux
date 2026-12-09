@@ -186,7 +186,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Chats and Messenger as a matched pair**: Both chat apps share one look.
 - **Chats left, Apps right**: Wide.
 - **Chats sized like TG style**: TG sizes and bubbles.
-- **Dock position and pinned chats**: Dock edge, pins. Where: Settings › Appearance › Dock position.
 - **Hide the bottom bar in an open chat**: Chat fills the phone.
 - **Inbox: the 3 things that matter now**: Hourly ping, urgent only between.
 - **Machines on Home**: Status strip on Home.

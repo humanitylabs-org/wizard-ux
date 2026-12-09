@@ -338,17 +338,6 @@
   // One support predicate for both Look and New skin. Filter rows only: the
   // draft map must retain hidden other-shell defaults when it is saved.
   const shellTweaks = (items, shell) => items.filter(t => !t.view || !Array.isArray(t.shells) || t.shells.includes(shell));
-  /* Two dials instead of the Shell views (wizard-ux issue 2147, switch wizard/desktop-dials): Dock position and Pinned
-   * chats, each one tap, and the old views as one-tap starting points. Desktop only (WosExperience.dials is null elsewhere). */
-  const DOCK_NAMES = { top: 'Top', bottom: 'Bottom', left: 'Left', right: 'Right' };
-  const PIN_NAMES = { none: 'None', ai: 'AI Chats on the left', messenger: 'Messenger on the right', both: 'Both' };
-  function dialsHtml(d) {
-    const radio = (attr, val, on, label) => `<button type="button" class="st-row wz-row" ${attr}="${esc(val)}" role="radio" aria-checked="${on}"><span class="st-tx"><b>${esc(label)}</b></span><span aria-hidden="true">${on ? '●' : '○'}</span></button>`;
-    const preset = d.presets.find(p => p.dock === d.dock && p.pinned === d.pinned);
-    return `<div data-desktop-dials><div class="tw-group"><h4>Dock position</h4><p class="st-hint">On this desktop. Or right-click the dock › Move to…, or drag it to an edge.</p><div role="radiogroup" aria-label="Dock position">${d.docks.map(v => radio('data-dial-dock', v, d.dock === v, DOCK_NAMES[v] || v)).join('')}</div></div>
-      <div class="tw-group"><h4>Pinned chats</h4><p class="st-hint">A pinned chat is a column beside your apps, never in the dock. ⌥L / ⌥R fold a side.</p><div role="radiogroup" aria-label="Pinned chats">${d.pins.map(v => radio('data-dial-pinned', v, d.pinned === v, PIN_NAMES[v] || v)).join('')}</div></div>
-      <div class="tw-group"><h4>Start from</h4><div class="tw-list">${d.presets.map(p => `<button type="button" class="st-row wz-row" data-dial-preset="${esc(p.id)}" aria-pressed="${preset?.id === p.id}"><span class="st-tx"><b>${esc(p.name)}</b><small>${esc(`Dock ${DOCK_NAMES[p.dock].toLowerCase()} · ${p.pinned === 'none' ? 'nothing pinned' : p.pinned === 'both' ? 'both pinned' : PIN_NAMES[p.pinned]}`)}</small></span><span aria-hidden="true">${preset?.id === p.id ? '✓' : ''}</span></button>`).join('')}</div></div></div>`;
-  }
   // part: 'look' (views only, on Look) or 'try' (the Try new features page).
   function tweakRows(S, part) {
     const E = window.WosExperience; if (!E) return '';
@@ -360,7 +349,7 @@
     // Share feature counts lives in Settings › Privacy, on for everyone (wizard-ux issue 2053, was wizard/feature-counts-privacy).
     const exp = s.tweaks.filter(t => !t.builtin && !(E.desktopViews?.length && t.layout) && t.id !== 'wizard/try-feature-counts');
     const views = E.desktopViews || [];
-    const viewPicker = E.dials ? dialsHtml(E.dials) : views.length ? `<div class="tw-group"><h4>Shell view</h4><p class="st-hint">On this desktop</p><div role="radiogroup" aria-label="Shell view">${views.map(v => `<button type="button" class="st-row wz-row" data-desktop-view="${esc(v.id)}" role="radio" aria-checked="${E.desktopView === v.id}"><span class="st-tx"><b>${esc(v.name)}</b></span><span aria-hidden="true">${E.desktopView === v.id ? '●' : '○'}</span></button>`).join('')}</div></div>` : '';
+    const viewPicker = views.length ? `<div class="tw-group"><h4>Shell view</h4><p class="st-hint">On this desktop</p><div role="radiogroup" aria-label="Shell view">${views.map(v => `<button type="button" class="st-row wz-row" data-desktop-view="${esc(v.id)}" role="radio" aria-checked="${E.desktopView === v.id}"><span class="st-tx"><b>${esc(v.name)}</b></span><span aria-hidden="true">${E.desktopView === v.id ? '●' : '○'}</span></button>`).join('')}</div></div>` : '';
     // Views are chosen per type of device (desktop / phone): only the ones this one can wear, marked as such.
     const whereView = s.shell === 'desktop' ? 'Desktop view' : 'Phone view';
     const shown = shellTweaks(exp, s.shell).map(t => t.view && s.shell ? { ...t, where: whereView } : t);
@@ -777,8 +766,6 @@
     const own = el.closest('[data-ownskin]');
     // Tapping the skin you wear takes it off (back to plain color + tweaks); any other one puts it on.
     if (own) { skinAction(() => M.active?.id === own.dataset.ownskin ? M.leave() : M.wear(own.dataset.ownskin), () => ctx.render(), e => ctx.toast?.('!', e.message, 3000)); return true; }
-    const dial = el.closest('[data-dial-dock], [data-dial-pinned], [data-dial-preset]');
-    if (dial) { void window.WosExperience.setDials({ dock: dial.dataset.dialDock, pinned: dial.dataset.dialPinned, preset: dial.dataset.dialPreset }).then(() => { for (const m of mounts) m.render(); }); return true; }
     const view = el.closest('[data-desktop-view]');
     if (view) { void window.WosExperience.chooseDesktopView(view.dataset.desktopView).catch(e => ctx.toast?.('!', e.message, 2400)); return true; }
     const appRow = el.closest('[data-chat-tweak]');

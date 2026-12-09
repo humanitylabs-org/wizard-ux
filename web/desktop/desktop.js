@@ -37,8 +37,6 @@
     get homeOpen() { return homeOpen; }, set homeOpen(v) { homeOpen = v; },
     get hud() { return hud; }, set hud(v) { hud = v; },
     get twinAside() { return twinAside; },
-    get twinFocusFor() { return twinFocusFor; },
-    get twinFold() { return twinFold; },
     get lastWs() { return lastWs; }, set lastWs(v) { lastWs = v; },
     get ownsChatList() { return ownsChatList; }, set ownsChatList(v) { ownsChatList = v; },
     get palDesk() { return palDesk; }, set palDesk(v) { palDesk = v; },
@@ -123,11 +121,10 @@
   const twinOn = () => { try { const r = document.documentElement; return r.dataset.deskView === 'chats-messenger' && (r.dataset.tweaks || '').split(' ').includes(TWIN); } catch (_) { return false; } };
   const twin = (() => {
     const s = store.get('twin', null) || {}, free = (id, app) => typeof id === 'string' && id !== hud?.id && W[id]?.app === app && !ws.some(d => Array.isArray(d?.wins) && d.wins.includes(id));
-    return { left: free(s.left, 'chats') ? s.left : null, right: free(s.right, 'frame') ? s.right : null, open: { left: !!s.open?.left, right: !!s.open?.right }, full: s.full === 'left' || s.full === 'right' ? s.full : '', fold: { left: s.fold?.left === true, right: s.fold?.right === true } };
+    return { left: free(s.left, 'chats') ? s.left : null, right: free(s.right, 'frame') ? s.right : null, open: { left: !!s.open?.left, right: !!s.open?.right }, full: s.full === 'left' || s.full === 'right' ? s.full : '' };
   })();
-  // The pinned-chats dial (wizard-ux issue 2147, switch wizard/desktop-dials) pins one side or both (html[data-pinned]);
-  // the Chats + Messenger view alone pins both.
-  const twinSides = () => { const p = document.documentElement.dataset.pinned; return p === 'ai' ? ['left'] : p === 'messenger' ? ['right'] : p === 'none' ? [] : ['left', 'right']; };
+  // The Chats + Messenger view alone pins both sides.
+  const twinSides = () => ['left', 'right'];
   const twinHas = id => !!id && (twin.left === id || twin.right === id);
   const twinShown = id => twinOn() && !!id && (twin.left === id && twin.open.left || twin.right === id && twin.open.right);
   const oldActive = ws[cur];
@@ -260,12 +257,9 @@
   const { canLeave, closedWins, closeWin, newWin, rememberClosed, removeWin, reopenClosed, viewContext, winTitle, bindLate: windowsLate } = window.WizCore.desktopParts.windows({ agentApp, agentWin, appOf, C, CHATS, desktopVars, freshDesk, LIVE, OUTBOX, panelDeskApp, panelHas, render, save, store, threadShown, toast, twinHas, uid, wsOf, cmView: twinOn });
   sideviewLate({ closeWin, newWin, viewContext, winTitle });
   /* The Chats + Messenger view (wizard/chats-messenger-view, wizard-ux issue 2119): Chats left, Messenger right; desktop/desktop-twin.js. */
-  const { twinBack, twinBar, twinFocus, twinFold, twinFull, twinHide, twinMount, twinNew, twinOpen, twinOpenApp, twinSlot, twinThread, bindLate: twinLate } = window.WizCore.desktopParts.twin({ $$, APP, appOf, APPS, CHATS, desktopVars, esc, ico, mountWin, render, save, stage, toast, twin, twinOn, twinSides, uid, winTitle });
-  /* Pinned, never docked (wizard-ux issue 2147): a desk window that is a pinned thing (the main Chats while AI chats is
-   * pinned, the Messenger slot app while Messenger is) steps aside in the centre; its desk leaves the dock. */
-  const dialsOn = () => !!document.documentElement.dataset.pinned;   // the two dials drive this desktop (core/experience.js)
-  // A desk's shortcut whose windows are all pinned: focus that side's column instead (true when it did).
-  const twinFocusFor = ids => { const side = ids.some(id => mainChats(W[id])) ? 'left' : 'right'; return dialsOn() && twinSides().includes(side) && !!twinOpen(side); };
+  const { twinBack, twinBar, twinFocus, twinFull, twinHide, twinMount, twinNew, twinOpen, twinOpenApp, twinSlot, twinThread, bindLate: twinLate } = window.WizCore.desktopParts.twin({ $$, APP, appOf, APPS, CHATS, desktopVars, esc, ico, mountWin, render, save, stage, toast, twin, twinOn, twinSides, uid, winTitle });
+  // In the Chats + Messenger view, the main Chats window and the Messenger slot app step aside into their own
+  // columns instead of opening in the centre.
   function twinAside(id) {
     const w = W[id]; if (!w || twinHas(id) || !twinOn()) return false;
     if (twinSides().includes('left') && mainChats(w)) return true;
@@ -339,7 +333,7 @@
       for (const id of d.wins) { const to = rep?.id === id ? lay : host, ex = stage.querySelector(`.win[data-win="${id}"]`); if (!ex) mountWin(W[id], to); else if (ex.parentNode !== to) to.appendChild(ex); }
       host.hidden = homeOpen || i !== cur;
       let home = host.querySelector('.home');
-      if (dialsOn() ? !d.wins.some(id => !twinAside(id)) : !d.wins.length) { if (!home) { home = document.createElement('div'); home.className = 'home'; home.tabIndex = -1; home.setAttribute('role', 'region'); host.appendChild(home); } home.setAttribute('aria-label', `Empty desktop ${C.workspaceNav.slot(i)}`); paintHome(home, homeHtml(i)); }
+      if (!d.wins.length) { if (!home) { home = document.createElement('div'); home.className = 'home'; home.tabIndex = -1; home.setAttribute('role', 'region'); host.appendChild(home); } home.setAttribute('aria-label', `Empty desktop ${C.workspaceNav.slot(i)}`); paintHome(home, homeHtml(i)); }
       else if (home) home.remove();
     }
     $$('.wsp', stage).forEach(el => { if (!ws.some(d => d.id === el.dataset.desk)) el.remove(); });

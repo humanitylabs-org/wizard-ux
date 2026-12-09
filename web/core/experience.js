@@ -467,41 +467,13 @@
   const cmSwitch = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(CM_SWITCH); } catch (_) { return false; } };
   const cmChosen = () => { try { return localStorage.getItem(CM_KEY) === '1'; } catch (_) { return false; } };
   const cmActive = () => desktop && cmSwitch() && cmChosen();
-  /* Two dials instead of three views (wizard-ux issue 2147, switch wizard/desktop-dials, off by default): while it is
-   * on, the desktop always runs Desks and two choices kept on this device drive it: where the dock sits (top, bottom,
-   * left, right: html[data-dock]) and which chats are pinned as columns (none, AI chats left, Messenger right, both:
-   * html[data-pinned], drawn by desktop/desktop-twin.js). The first read starts from the view this desktop wears, so
-   * turning the switch on changes nothing until a dial moves; off, every view is exactly as before. */
-  const DIALS_SWITCH = 'wizard/desktop-dials', DIALS_KEY = 'wos.desktop-dials.v1';
-  const DOCKS = ['top', 'bottom', 'left', 'right'], PINS = ['none', 'ai', 'messenger', 'both'];
-  const DIAL_PRESETS = [{ id: 'ai-apps', name: 'AI apps', dock: 'right', pinned: 'ai' }, { id: 'classic', name: 'Desks', dock: 'top', pinned: 'none' }, { id: 'chats-messenger', name: 'Chats + Messenger', dock: 'top', pinned: 'both' }];
-  const dialsSwitch = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(DIALS_SWITCH); } catch (_) { return false; } };
-  const dialsActive = () => desktop && dialsSwitch();
-  // What this device chose (kept as stored); dialsRead() is what the desktop wears.
-  function dialsKept() {
-    let v = null; try { v = JSON.parse(localStorage.getItem(DIALS_KEY) || 'null'); } catch (_) {}
-    if (v && DOCKS.includes(v.dock) && PINS.includes(v.pinned)) return { dock: v.dock, pinned: v.pinned };
-    // No dial moved yet: the view this desktop wears now, as its preset.
-    const from = cmSwitch() && cmChosen() ? 'chats-messenger' : sharedDesktopView() === 'ai-apps' ? 'ai-apps' : 'classic';
-    const p = DIAL_PRESETS.find(x => x.id === from);
-    return { dock: p.dock, pinned: p.pinned };
-  }
-  function dialsRead() { return dialsKept(); }
-  function dialsWrite(v) { try { localStorage.setItem(DIALS_KEY, JSON.stringify({ dock: v.dock, pinned: v.pinned, on: dialsActive() })); } catch (_) {} }
   const markDeskView = () => {
     try {
       const r = document.documentElement;
-      if (dialsActive()) {
-        const d = dialsRead(); dialsWrite(dialsKept());
-        r.dataset.dock = d.dock; r.dataset.pinned = d.pinned;
-        if (d.pinned !== 'none') r.dataset.deskView = CM_VIEW; else delete r.dataset.deskView;
-        return;
-      }
-      if (r.dataset.dock || r.dataset.pinned) { delete r.dataset.dock; delete r.dataset.pinned; try { const v = JSON.parse(localStorage.getItem(DIALS_KEY) || 'null'); if (v?.on || v?.top) dialsWrite(v); } catch (_) {} }
       if (cmActive()) r.dataset.deskView = CM_VIEW; else delete r.dataset.deskView;
     } catch (_) {}
   };
-  function effectiveDesktopView() { return dialsActive() || cmActive() ? 'classic' : sharedDesktopView(); }
+  function effectiveDesktopView() { return cmActive() ? 'classic' : sharedDesktopView(); }
   function sharedDesktopView() {
     const chosen = chosenView('desktop');
     if (chosen !== undefined) return viewIds('desktop').includes(chosen) ? layoutForView(chosen) || 'classic' : 'classic';
@@ -526,18 +498,7 @@
     installed, defaults, authors,
     // Initial shell routes must see the selected view, including overlapping refreshes.
     async whenReady() { let p; do { p = applying; await p; } while (p !== applying); },
-    get desktopView() { return desktop ? cmActive() && !dialsActive() ? CM_VIEW : effectiveDesktopView() : null; },
-    // The two dials (switch wizard/desktop-dials): null while it is off or on a phone.
-    get dials() { return dialsActive() ? { ...dialsRead(), docks: [...DOCKS], pins: [...PINS], presets: DIAL_PRESETS.map(p => ({ ...p })) } : null; },
-    setDials(next = {}) {
-      if (!dialsActive()) return Promise.resolve();
-      const p = DIAL_PRESETS.find(x => x.id === next.preset), cur = dialsKept();
-      const v = { dock: DOCKS.includes(p?.dock || next.dock) ? p?.dock || next.dock : cur.dock, pinned: PINS.includes(p?.pinned || next.pinned) ? p?.pinned || next.pinned : cur.pinned };
-      dialsWrite(v); markDeskView(); changed();
-      const worn = dialsRead();
-      try { window.dispatchEvent(new CustomEvent('wos:dials', { detail: { dock: worn.dock, pinned: worn.pinned } })); } catch (_) {}
-      return Promise.resolve();
-    },
+    get desktopView() { return desktop ? cmActive() ? CM_VIEW : effectiveDesktopView() : null; },
     get desktopViews() { return desktop ? [...desktopViews.map(id => { const l = window.WosSkinHost.layouts?.find(l => l.id === id); return { id, name: id === 'classic' ? 'Desks' : l?.name || id }; }), ...(cmSwitch() ? [{ id: CM_VIEW, name: 'Chats + Messenger' }] : [])] : []; },
     chooseDesktopView(id) {
       if (desktop && id === CM_VIEW) {

@@ -1,6 +1,6 @@
 'use strict';
-// A menu inside an app in a Chats + Messenger column keeps its taps (wizard-messenger issue 645). Desktop, dials pinned
-// both: Messenger sits in the right column. Its paperclip opens Wizard's own menu (core/context-menu.js), which closes
+// A menu inside an app in a Chats + Messenger column keeps its taps (wizard-messenger issue 645). Desktop, both columns
+// pinned by the Chats + Messenger view: Messenger sits in the right column. Its paperclip opens Wizard's own menu (core/context-menu.js), which closes
 // when its frame's window loses focus. Pressing an item used to make the shell focus the column (twinFocus ignored
 // { scroll: false }), which blurred the frame, closed the menu and dropped the tap: the file picker never opened.
 // A synthetic box (no owner reads or writes reach a real one) with a synthetic Messenger, 1600x950.
@@ -34,9 +34,9 @@ async function boot(browser, { width = 1600, height = 950 } = {}) {
   await context.addInitScript(() => {
     if (window !== top) return;
     if (sessionStorage.getItem('qaBoot')) return; sessionStorage.setItem('qaBoot', '1');
-    const mix = { 'wizard/desktop-chats': true, 'wizard/desktop-dials': true };
+    const mix = { 'wizard/desktop-chats': true, 'wizard/chats-messenger-view': true };
     for (const [k, v] of Object.entries({ 'wos.shell': 'desktop', 'wux.shell': 'desktop', 'wos.desktop-view.v1': 'classic', 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.welcome.v1': 'done', 'wos.skin': 'nebula',
-      'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix, views: { desktop: '' } }), 'wos.desktop-dials.v1': JSON.stringify({ dock: 'top', pinned: 'both' }) })) localStorage.setItem(k, v);
+      'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix, views: { desktop: '' } }), 'wos.desktop-view.cm.v1': '1' })) localStorage.setItem(k, v);
   });
   await context.route('**/*', async r => {
     const q = r.request(), u = new URL(q.url()), method = q.method(), p = u.pathname;
@@ -88,7 +88,6 @@ async function tryPick(page, r, label) {
     await page.waitForSelector(R + ' iframe', { timeout: 15000 });
     await page.frameLocator(R + ' iframe').locator('#clip').waitFor({ timeout: 15000 });
     await page.waitForFunction(s => !!document.querySelector(s + ' iframe')?.contentWindow?.WosContextMenu, R, { timeout: 15000 });
-    r.pinned = await page.evaluate(() => document.documentElement.dataset.pinned || '');
     await tryPick(page, r, 'File');
     await tryPick(page, r, 'Photo or video');
     await page.frameLocator(R + ' iframe').locator('#clip').click(); await nap(300);

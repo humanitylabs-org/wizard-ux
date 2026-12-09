@@ -1,10 +1,9 @@
 'use strict';
 // Desktop keys refresh (wizard-ux issue 2227) in a real browser, on for everyone, on a synthetic box (no
 // owner reads or writes reach a real one) with a synthetic Messenger (buttons and a search marked data-wz-key) and Notes.
-// 1. The hold-left-⌥ guide: dock top / bottom / left / right x Desks / Chats + Messenger x 1280 / 1440 / 1920: no card,
-//    no two chips overlap, every chip and the legend on screen, the legend never over a window, dock chips on the side of
-//    the dock control that faces the screen, both columns' chips (I N ↓ on the left, M on the right, ⇧I ⇧M with the dials).
-// 2. The keys: ⌥I / ⌥M (and again), ⌥[ ] across the columns and the desk, ⌥F, ⌥⇧I / ⌥⇧M, ⌥L / ⌥R, ⌥E / ⌥B, ⌥↓, ⌥D, ⌥G.
+// 1. The hold-left-⌥ guide: Desks / Chats + Messenger x 1280 / 1440 / 1920: no card, no two chips overlap, every chip
+//    and the legend on screen, the legend never over a window, both columns' chips (I N ↓ on the left, M on the right).
+// 2. The keys: ⌥I / ⌥M (and again), ⌥[ ] across the columns and the desk, ⌥F, ⌥L / ⌥R, ⌥E / ⌥B, ⌥↓, ⌥D, ⌥G.
 // Run: QA_PLAYWRIGHT=<playwright> QA_OUT=<dir> node tests/qa-desktop-keys-refresh.cjs   (QA_WEB=<web> another build;
 // QA_ONLY=guide|keys; QA_SHOTS=0 no screenshots)
 const assert = require('node:assert/strict');
@@ -28,18 +27,18 @@ body{margin:0;font:15px system-ui;background:#101018;color:#eee}header{display:f
 <button class="row">Anna</button><button class="row">Ben</button></body></html>`;
 const NOTES = '<!doctype html><html><head><title>Notes</title></head><body style="margin:0;font:15px system-ui;background:#fdf6e3"><h3>Notes</h3><button>Add</button></body></html>';
 
-async function boot(browser, { dials = { dock: 'top', pinned: 'both' }, width = 1440, height = 900, voice = true }) {
+async function boot(browser, { cm = true, width = 1440, height = 900, voice = true }) {
   const context = await browser.newContext({ viewport: { width, height }, serviceWorkers: 'block' });
   const entry = { errors: [], refused: [], posts: [] };
   await context.routeWebSocket('**/*', w => w.close());
-  const mix = { 'wizard/desktop-chats': true, 'wizard/desktop-dials': true, 'wizard/chats-messenger-view': true,
-    ...Object.fromEntries((process.env.QA_EXTRA || '').split(',').filter(Boolean).map(id => [id, true])) }; // QA_EXTRA: other switches on too (e.g. wizard/desktop-dials)
-  await context.addInitScript(({ mix, dials }) => {
+  const mix = { 'wizard/desktop-chats': true, 'wizard/chats-messenger-view': true,
+    ...Object.fromEntries((process.env.QA_EXTRA || '').split(',').filter(Boolean).map(id => [id, true])) }; // QA_EXTRA: other switches on too
+  await context.addInitScript(({ mix, cm }) => {
     if (window !== top) return;
     if (sessionStorage.getItem('qaBoot')) return; sessionStorage.setItem('qaBoot', '1');
     for (const [k, v] of Object.entries({ 'wos.shell': 'desktop', 'wux.shell': 'desktop', 'wos.desktop-view.v1': 'classic', 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.welcome.v1': 'done', 'wos.skin': 'nebula',
-      'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix, views: { desktop: '' } }), 'wos.desktop-view.cm.v1': '1', 'wos.desktop-dials.v1': JSON.stringify(dials) })) localStorage.setItem(k, v);
-  }, { mix, dials });
+      'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix, views: { desktop: '' } }), ...(cm ? { 'wos.desktop-view.cm.v1': '1' } : {}) })) localStorage.setItem(k, v);
+  }, { mix, cm });
   await context.route('**/*', async r => {
     const q = r.request(), u = new URL(q.url()), method = q.method(), p = u.pathname;
     if (u.origin !== origin) { entry.refused.push(q.url()); return r.abort(); }
@@ -70,7 +69,7 @@ async function boot(browser, { dials = { dock: 'top', pinned: 'both' }, width = 
   const page = await context.newPage(); page.on('pageerror', e => entry.errors.push(e.message));
   await page.goto(origin + prefix + 'desktop.html');
   await page.waitForFunction(() => window.__wux && !window.WosWelcome?.active && window.WosExperience?.state.tweaks.length && !window.WosExperience.state.busy);
-  await page.waitForFunction(() => document.querySelector('#twinLayer > .win[data-twin="right"] iframe') || document.documentElement.dataset.pinned === 'none', null, { timeout: 15000 }).catch(() => {});
+  await page.waitForFunction(() => document.querySelector('#twinLayer > .win[data-twin="right"] iframe') || !document.documentElement.dataset.deskView, null, { timeout: 15000 }).catch(() => {});
   await nap(1800);
   return { context, page, entry };
 }
@@ -91,9 +90,7 @@ async function holdGuide(page, shot) {
     return { chips, cards: document.querySelectorAll('.kh-card').length, foot: !!document.querySelector('#keyHints .kh-foot'),
       legend: legend && { ...R(legend), text: legend.textContent, inBar: legend.classList.contains('in-bar') }, bar: { y: Math.round(bar.top), b: Math.round(bar.bottom) }, stageTop: Math.round(stage.top),
       inLeft: L ? chips.filter(c => within(c, L)).map(c => c.k) : null, inRight: Rt ? chips.filter(c => within(c, Rt)).map(c => c.k) : null,
-      logo: dockOf('#logo'), add: dockOf('#wsList [data-newdesk]'), vw: innerWidth, vh: innerHeight,
-      dock: document.documentElement.dataset.dock || '', pinned: document.documentElement.dataset.pinned || '',
-      folds: [...document.querySelectorAll('#twinLayer .wbar [data-wact="twin-fold"]')].map(b => { const r = b.getBoundingClientRect(), h = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return Math.round(r.left) + ',' + Math.round(r.top) + ' ' + (h === b || b.contains(h) ? 'self' : (h?.tagName || '') + '.' + String(h?.className || '').slice(0, 30) + '#' + (h?.id || '')); }) };
+      logo: dockOf('#logo'), add: dockOf('#wsList [data-newdesk]'), vw: innerWidth, vh: innerHeight };
   });
   if (shot && SHOTS) await page.screenshot({ path: path.join(out, shot) });
   await page.keyboard.up('Alt'); await nap(150);
@@ -110,36 +107,30 @@ function checkGuide(g, name, { cols }) {
   }
   assert.equal(g.foot, false, name + ': no box under the bar');
   assert.deepEqual(g.chips.filter(c => c.words).map(c => c.k + c.words), [], name + ': chips are bare keycaps');
-  // the dock's chips on the side facing the screen
-  const home = g.chips.find(c => c.k === '`');
-  assert.ok(home && g.logo, name + ': ` on Home');
-  const side = { top: home.y >= g.logo.b - 2, bottom: home.b <= g.logo.y + 2, left: home.x >= g.logo.r - 2, right: home.r <= g.logo.x + 2 }[g.dock || 'top'];
-  assert.ok(side, name + ': ` faces the screen from the ' + (g.dock || 'top') + ' dock: ' + JSON.stringify({ home, logo: g.logo }));
   if (cols) {
     assert.ok(g.inLeft && g.inLeft.includes('I') && g.inLeft.includes('N') && g.inLeft.includes('↓'), name + ': AI chats column chips I N ↓: ' + g.inLeft);
     assert.ok(g.inRight && g.inRight.includes('M'), name + ': human chats column chip M: ' + g.inRight);
-    assert.ok(g.inLeft.includes('⇧I') && g.inRight.includes('⇧M'), name + ': fold chips ⇧I ⇧M: ' + JSON.stringify({ L: g.inLeft, R: g.inRight, folds: g.folds }));
   }
 }
 async function caseGuide(browser, report) {
-  for (const dock of (process.env.QA_DOCKS || 'top,bottom,left,right').split(',')) for (const pinned of ['none', 'both']) for (const width of (process.env.QA_WIDTHS || '1280,1440,1920').split(',').map(Number)) {
-    const name = `${dock}/${pinned === 'both' ? 'chats-messenger' : 'desks'}/${width}`;
-    const { context, page, entry } = await boot(browser, { dials: { dock, pinned }, width, height: width === 1920 ? 1080 : 900 });
+  for (const cm of [false, true]) for (const width of (process.env.QA_WIDTHS || '1280,1440,1920').split(',').map(Number)) {
+    const name = `${cm ? 'chats-messenger' : 'desks'}/${width}`;
+    const { context, page, entry } = await boot(browser, { cm, width, height: width === 1920 ? 1080 : 900 });
     const r = { case: 'guide', name }; report.push(r);
     try {
       // the desk shows Notes in the centre (a window in front, title-bar keys too)
       await page.evaluate(() => window.__wux.openApp(window.WizCore.apps('desktop').APP.notes)); await nap(1200);
-      let g = await holdGuide(page, width === 1440 || process.env.QA_SHOT_ALL ? `guide-${dock}-${pinned}-notes.png` : '');
+      let g = await holdGuide(page, width === 1440 || process.env.QA_SHOT_ALL ? `guide-${cm ? 'cm' : 'desks'}-notes.png` : '');
       r.chips = g.chips.map(c => c.k); r.legend = g.legend?.text; r.inLeft = g.inLeft; r.inRight = g.inRight;
-      checkGuide(g, name + ' (Notes in front)', { cols: pinned === 'both' });
+      checkGuide(g, name + ' (Notes in front)', { cols: cm });
       // Home in the centre, nothing focused
       await page.keyboard.press('Alt+Backquote'); await nap(700); await page.mouse.click(Math.round(width / 2), 300); await nap(200);
-      g = await holdGuide(page, width === 1440 || process.env.QA_SHOT_ALL ? `guide-${dock}-${pinned}-home.png` : '');
-      checkGuide(g, name + ' (Home)', { cols: pinned === 'both' });
-      if (pinned === 'both') {
+      g = await holdGuide(page, width === 1440 || process.env.QA_SHOT_ALL ? `guide-${cm ? 'cm' : 'desks'}-home.png` : '');
+      checkGuide(g, name + ' (Home)', { cols: cm });
+      if (cm) {
         // a chat open in the AI chats column, the keyboard in it: X/E/B-side keys and F on its ⤢
         await page.evaluate(() => window.__wux.openThread('qa-2')); await nap(1200);
-        g = await holdGuide(page, width === 1440 || process.env.QA_SHOT_ALL ? `guide-${dock}-${pinned}-thread.png` : '');
+        g = await holdGuide(page, width === 1440 || process.env.QA_SHOT_ALL ? `guide-cm-thread.png` : '');
         r.thread = g.inLeft;
         checkGuide({ ...g, inLeft: [...g.inLeft, 'N', '↓'] }, name + ' (chat open)', { cols: true });
         for (const k of ['E', 'B', 'F', 'I']) assert.ok(g.inLeft.includes(k), name + ': open chat has ' + k + ': ' + g.inLeft);
@@ -150,9 +141,9 @@ async function caseGuide(browser, report) {
 }
 const where = page => page.evaluate(() => { const a = document.activeElement, tw = a?.closest?.('#twinLayer > .win'), w = a?.closest?.('#stage .win');
   return { col: tw?.dataset.twin || '', win: !tw && w ? w.querySelector('.wbar .t')?.textContent || '?' : '', tag: a?.tagName || '', search: a?.matches?.('[data-chsearch]') || false, row: !!a?.closest?.('.pane-list'), ta: a?.tagName === 'TEXTAREA', inner: a?.tagName === 'IFRAME' ? (() => { try { const d = a.contentDocument.activeElement; return d?.id || d?.tagName; } catch (_) { return 'x'; } })() : '' }; });
-const colState = page => page.evaluate(() => Object.fromEntries([...document.querySelectorAll('#twinLayer > .win.twin')].map(e => [e.dataset.twin, { full: e.classList.contains('twin-full'), fold: e.classList.contains('twin-fold'), thread: e.querySelector('.dchats')?.dataset.thread ?? null, w: Math.round(e.getBoundingClientRect().width) }])));
+const colState = page => page.evaluate(() => Object.fromEntries([...document.querySelectorAll('#twinLayer > .win.twin')].map(e => [e.dataset.twin, { full: e.classList.contains('twin-full'), thread: e.querySelector('.dchats')?.dataset.thread ?? null, w: Math.round(e.getBoundingClientRect().width) }])));
 async function caseKeys(browser, report) {
-  const { context, page, entry } = await boot(browser, { dials: { dock: process.env.QA_KEYS_DOCK || 'left', pinned: 'both' } });
+  const { context, page, entry } = await boot(browser, { cm: true });
   const r = { case: 'keys' }; report.push(r);
   const press = async (k, ms = 600) => { await page.keyboard.press(k); await nap(ms); return where(page); };
   try {
@@ -171,22 +162,16 @@ async function caseKeys(browser, report) {
     // 4. ⌥F on a column: full width; again back
     await press('Alt+KeyM'); await press('Alt+KeyF', 700); r.full = await colState(page); assert.ok(r.full.right.full, '⌥F: the focused column full width');
     await press('Alt+KeyF', 700); assert.ok(!(await colState(page)).right.full, '⌥F again: back');
-    // 5. ⌥⇧I / ⌥⇧M fold; ⌥L Dark/Light; ⌥R no fold
-    await press('Alt+Shift+KeyI', 700); await press('Alt+Shift+KeyM', 700); r.fold = await colState(page);
-    assert.ok(r.fold.left.fold && r.fold.right.fold, '⌥⇧I / ⌥⇧M fold both: ' + JSON.stringify(r.fold));
-    if (SHOTS) await page.screenshot({ path: path.join(out, 'keys-folded.png') });
-    await press('Alt+Shift+KeyI', 700); await press('Alt+Shift+KeyM', 700); assert.ok(!(await colState(page)).left.fold && !(await colState(page)).right.fold, 'unfold both');
+    // 5. ⌥L Dark/Light (⌥⇧I / ⌥⇧M have no fold left to do: the dials switch that drove it is removed)
     await page.evaluate(() => window.WosSkin.set('obsidian')); await nap(600);
     await press('Alt+KeyL', 900); r.skin = await page.evaluate(() => window.WosSkin.current);
-    assert.equal(r.skin, 'obsidian-light', '⌥L flips Dark / Light'); assert.ok(!(await colState(page)).left.fold, '⌥L does not fold');
+    assert.equal(r.skin, 'obsidian-light', '⌥L flips Dark / Light');
     await press('Alt+KeyL', 900);
-    await press('Alt+KeyR', 900); assert.ok(!(await colState(page)).right.fold, '⌥R does not fold');
+    await press('Alt+KeyR', 900);
     // 7. ⌥↓ from Home: the first Ready chat opens in the AI chats column, composer focused; no Chats window on the desk
     await press('Alt+Backquote', 700); await page.mouse.click(720, 300); await nap(200);
     r.deskChats0 = await page.evaluate(() => [...document.querySelectorAll('#stage .win')].filter(w => w.querySelector('.dchats') && !w.closest('#twinLayer')).map(w => (w.parentElement.className || w.parentElement.id) + ':' + w.parentElement.hidden + ':' + (w.querySelector('.wbar .t')?.textContent || '')));
-    await press('Alt+Shift+KeyI', 700); assert.ok((await colState(page)).left.fold, 'folded before ⌥↓');
     r.down = await press('Alt+ArrowDown', 900); r.downCols = await colState(page);
-    assert.ok(!r.downCols.left.fold, '⌥↓ unfolds the AI chats column it opens Ready in');
     r.deskChats = await page.evaluate(() => [...document.querySelectorAll('#stage .win')].filter(w => w.querySelector('.dchats') && !w.closest('#twinLayer')).map(w => (w.parentElement.className || w.parentElement.id) + ':' + w.parentElement.hidden + ':' + (w.querySelector('.wbar .t')?.textContent || ''))).then(a => a.filter(x => !r.deskChats0.includes(x)));
     assert.ok(r.down.col === 'left' && r.down.ta && r.downCols.left.thread, '⌥↓: Ready opens in the AI chats column: ' + JSON.stringify(r.down));
     assert.deepEqual(r.deskChats, [], '⌥↓: no Chats window on the desk');
@@ -215,7 +200,8 @@ async function caseKeys(browser, report) {
     assert.ok(r.pick.inApp >= 3, '⌥G letters the app in the right column: ' + JSON.stringify(r.pick));
     // bar words follow the keys
     r.titles = await page.evaluate(() => [...document.querySelectorAll('#twinLayer .wbar [data-wact]')].map(b => b.getAttribute('aria-keyshortcuts') || ''));
-    assert.ok(r.titles.includes('Alt+Shift+I') && r.titles.includes('Alt+Shift+M') && r.titles.includes('Alt+F'), 'title bars name the new keys: ' + r.titles);
+    assert.ok(r.titles.includes('Alt+F'), 'title bars name ⌥F: ' + r.titles);
+    assert.ok(!r.titles.includes('Alt+Shift+I') && !r.titles.includes('Alt+Shift+M'), 'no fold button left to name: ' + r.titles);
   } finally { r.errors = entry.errors; await context.close(); }
   assert.deepEqual(r.errors, [], 'keys: page errors');
 }

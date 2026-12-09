@@ -102,14 +102,10 @@ window.WizCore.desktopParts.keys = function ({ $, $$, C, CHATS, closedWins, clos
     // The guide also covers the two Chats + Messenger columns.
     const COLS = [['M', 'Human Chats', 'The Messenger column; again: its search'], ['E', 'Archive', 'The open chat'], ['B', 'Snooze', 'The open chat'], ['⇧I', 'Fold AI Chats', ''], ['⇧M', 'Fold Human Chats', '']];
     const NAMES = Object.fromEntries([...SPEAK, ...TYPE, ...READY, ...GO, ...WIN, ...COLS].map(([k, n]) => [k, n]));
-    // Where the dock sits (html[data-dock], switch wizard/desktop-dials): a dock control's chip goes
-    // on the side of it that faces the screen (top dock: below, bottom: above, left: right, right: left).
-    const dockEdge = n => { try { if (!n?.closest?.('#bar .bar-l')) return ''; const d = document.documentElement.dataset.dock || 'top'; return ['bottom', 'left', 'right'].includes(d) ? d : ''; } catch (_) { return ''; } };
     // opt.frame: n sits inside that same-origin app frame (its box is moved by the frame's offset and hit-tested in the
     // frame's own page); opt.app: an app's own ⌥ key (data-wz-key, named by the app); opt.free: a spot the layout knows is
     // empty (no hit test).
     function chip(n, label, at = 'below', word = '', opt = null) {
-      const edge = at === 'below' ? dockEdge(n) : ''; if (edge) at = { bottom: 'above', left: 'right', right: 'left' }[edge];
       // Chips are bare keycaps; the only words left are the legend's (its names stay for screen readers).
       if (word && !opt?.app && !(at && typeof at === 'object')) { if (!NAMES[label]) NAMES[label] = word; word = ''; }
       const f = opt?.frame || null, fr = f ? f.getBoundingClientRect() : null, r0 = n.getBoundingClientRect();

@@ -4,7 +4,7 @@
 // in the thread's message box. One way there: a reload painted the thread before the layout had loaded, so the view the
 // thread's last reply links to docked beside the chat inside the Chats window (saved with the desk, back on every
 // reload); the chat was squeezed until its message box had no room for the orb. Real browser, the synthetic box of
-// tests/qa-desktop-dials.cjs (no owner reads or writes reach a real one), Apps column on the left, 1440x900 and 1180x800.
+// tests/qa-desktop-boot.cjs (no owner reads or writes reach a real one), Apps column on the left, 1440x900 and 1180x800.
 // Each path ends with Chats in front and a thread open; there the orb must be in the thread's message box
 // (html[data-vc-orb="composer"], its box 40 px within 2), inside a window, and the Chats desk holds no other window.
 // QA_EXPECT=broken (with QA_WEB=<main>/web) asserts some path breaks, for the baseline. Screenshots in QA_OUT.
@@ -12,7 +12,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path');
 const { chromium } = require('../tools/qa-playwright.cjs');
-const { boot, nap } = require('./qa-desktop-dials.cjs');
+const { boot, nap } = require('./qa-desktop-boot.cjs');
 const out = process.env.QA_OUT || path.join(__dirname, '..', 'desktop-orb-chats-front-evidence');
 const BROKEN = process.env.QA_EXPECT === 'broken';
 const SIZES = (process.env.QA_SIZES || '1440x900,1180x800').split(',').map(s => s.split('x').map(Number));
@@ -50,7 +50,7 @@ const report = { expect: BROKEN ? 'broken' : 'fixed', cases: [] };
   try {
     for (const [W, H] of SIZES) for (const [name, steps] of PATHS) {
       const stem = `${W}-${name}`, entry = { stem }; report.cases.push(entry);
-      const b = await boot(browser, { view: 'ai-apps', on: false, width: W, height: H });
+      const b = await boot(browser, { view: 'ai-apps', width: W, height: H });
       try {
         for (const step of steps) { await step(b.page); await nap(1500); }
         await nap(800);
