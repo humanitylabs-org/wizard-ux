@@ -335,8 +335,8 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
     apEl.dataset.target = target;
     apBar()?.menu?.(target, true);
     apStoreLoad(false); // the Messenger slot's Get offer, read ahead
-    // Hold cards within thumb reach (wizard-ux issue 2630, switch wizard/hold-cards-thumb, off): the phone's card opens
-    // on its end, Recent, right above the slot the thumb is on, also when Pinned and Recent are taller than the card.
+    // Hold cards within thumb reach (wizard-ux issue 2630, on for everyone on the phone): the phone's card opens on
+    // its end, Recent, right above the slot the thumb is on, also when Pinned and Recent are taller than the card.
     apQ.value = ''; apEl.hidden = false; apScrim.hidden = false; apPaint(); apBody.scrollTop = window.WizCore.phoneBar?.thumb?.() ? apBody.scrollHeight : 0;
     device.classList.add('ap-panel-up'); apPoint();
     requestAnimationFrame(() => { apEl.classList.add('open'); apScrim.classList.add('open'); });
@@ -475,8 +475,8 @@ window.WizCore.appParts.appspanel = function ({ $, APP, APPS, appVars, CHATS_APP
     clearTimeout(apHoldT); apHoldT = 0; apHoldFrom = null;
     if (!apState.open || !apState.hold) return false;
     // Let go on a control: it acts as a tap (a row picks; All apps and the like leave the menu open, now waiting for a
-    // tap); on the search field: it takes the typing; anywhere else: the menu closes, nothing changes. Within thumb
-    // reach (wizard-ux issue 2630, switch wizard/hold-cards-thumb): anywhere else the card stays, waiting for a tap.
+    // tap); on the search field: it takes the typing; anywhere else: the menu stays, waiting for a tap. Within thumb
+    // reach (wizard-ux issue 2630, on for everyone on the phone).
     apState.hold = false; apMark(null);
     const h = e.type === 'pointerup' ? apHot(e.clientX, e.clientY) : null;
     if (h?.tagName === 'INPUT') h.focus(); else if (h) h.click(); else if (!window.WizCore.phoneBar?.thumb?.()) apClose();
