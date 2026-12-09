@@ -73,7 +73,7 @@ window.WizCore.settingsParts.view = function ({ attention, cardHtml, chatsHost, 
       // Wizard for Mac's own updates (wizard-ux issue 1624) sit right under the WizardOS group.
       // About & updates ends with Try new features; mac-app-updates sits right above it.
       const lead = f => f.id === 'updates' ? 2 : f.id === 'mac-app-updates' ? 1 : f.id === 'try-features' ? -1 : 0;
-      if (selected === 'about' || selected === 'updates') fs.sort((x, y) => lead(y) - lead(x));
+      if (selected === 'about') fs.sort((x, y) => lead(y) - lead(x));
       // One feature that fails to build leaves its own place empty, never the whole of Settings (wizard-ux issue 2311).
       const built = f => { try { return f.html(ctx); } catch (e) { console.error(e); return ''; } };
       const content = fs.map(f => `<section data-settings-feature="${esc(f.id)}">${built(f)}</section>`).join('');

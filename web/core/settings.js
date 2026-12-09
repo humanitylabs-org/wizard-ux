@@ -14,7 +14,8 @@
   // Rows are plain lines split by hairlines: no boxes, no icon tiles; a second line only when it says something.
   const row = (id, title, sub) => `<button class="st-row wz-row" data-st="${esc(id)}"><span class="st-tx"><b>${esc(title)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span><span class="st-go">›</span></button>`;
   // System pages are filled by packages (WosSettings.register with page = one of these); a page with nothing on it hides.
-  const filled = id => () => [...features.values()].some(f => f.page === id && (!f.available || f.available()));  const PAGES = [
+  const filled = id => () => [...features.values()].some(f => f.page === id && (!f.available || f.available()));
+  const PAGES = [
     { id: 'overview', title: 'Your network', group: 'System', available: filled('overview') },
     { id: 'ai', title: 'AI', group: 'System', available: filled('ai') },
     { id: 'network', title: 'Network & security', group: 'System', available: filled('network') },

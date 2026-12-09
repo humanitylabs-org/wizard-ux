@@ -226,15 +226,7 @@ window.WizCore.skinHostParts.tweaks = function ({ fault, guard, inboxThreads, in
         if (page === 'look') { if (!W.tweakOptions) return () => {}; const off = W.tweakOptions(a.id, node); let done = false; const release = () => { if (!done) { done = true; off(); } }; a.offs.add(release); return release; }
         const fid = ('tweak-' + a.id + '-' + id).replace(/[^A-Za-z0-9_-]/g, '-').slice(0, 80);
         const subtitle = typeof opts.subtitle === 'function' ? guard(a, 'settings.subtitle', opts.subtitle) : null;
-        // A package's own card reading: plain words and one 0-100 meter only (wizard-ux issue 2216: Home's AI card
-        // shows Machines on Home's fuel meter); no markup crosses this line.
-        const cardOf = typeof opts.card === 'function' ? guard(a, 'settings.card', opts.card) : null;
-        const card = cardOf ? () => {
-          const c = cardOf(); if (!c || typeof c !== 'object') return null;
-          const n = Number(c.meter), meter = c.meter != null && Number.isFinite(n) ? Math.max(0, Math.min(100, Math.round(n))) : null;
-          return { val: String(c.val ?? '').slice(0, 24), sub: String(c.sub ?? '').slice(0, 200), meter, stale: c.stale === true };
-        } : null;
-        const off = W.register({ id: fid, page, ...(subtitle ? { subtitle } : {}), ...(card ? { card } : {}), html: () => '<div class="st-tweak" data-st-tweak></div>',
+        const off = W.register({ id: fid, page, ...(subtitle ? { subtitle } : {}), html: () => '<div class="st-tweak" data-st-tweak></div>',
           painted: (ctx, el) => { const slot = el?.firstElementChild; if (slot && node.parentNode !== slot) slot.append(node); window.WosResources?.watch?.(node); },
           deferRefresh: () => node.contains?.(document.activeElement) });
         let done = false; const release = () => { if (!done) { done = true; off(); node.remove?.(); } };
