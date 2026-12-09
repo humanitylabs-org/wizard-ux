@@ -226,8 +226,8 @@ window.WizCore.skinHostParts.tweaks = function ({ fault, guard, inboxThreads, in
         if (page === 'look') { if (!W.tweakOptions) return () => {}; const off = W.tweakOptions(a.id, node); let done = false; const release = () => { if (!done) { done = true; off(); } }; a.offs.add(release); return release; }
         const fid = ('tweak-' + a.id + '-' + id).replace(/[^A-Za-z0-9_-]/g, '-').slice(0, 80);
         const subtitle = typeof opts.subtitle === 'function' ? guard(a, 'settings.subtitle', opts.subtitle) : null;
-        // The page's Home card (core/home-cards.js), from the package's own reading: plain words and one 0-100 meter
-        // only (wizard-ux issue 2216: Home's AI card shows Machines on Home's fuel meter); no markup crosses this line.
+        // A package's own card reading: plain words and one 0-100 meter only (wizard-ux issue 2216: Home's AI card
+        // shows Machines on Home's fuel meter); no markup crosses this line.
         const cardOf = typeof opts.card === 'function' ? guard(a, 'settings.card', opts.card) : null;
         const card = cardOf ? () => {
           const c = cardOf(); if (!c || typeof c !== 'object') return null;
