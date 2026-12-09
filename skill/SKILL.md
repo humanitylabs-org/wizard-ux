@@ -173,7 +173,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **AI Chats**: A one-row Chats header.
 - **Archive and Snooze at the top**: In an open chat's top right.
 - **Bottom app bar on desktop**: Any width.
-- **Bottom bar in apps on their own icon**: Places, orb, AI Chats.
 - **Calm offline card**: One next step, Check again.
 - **Chat tabs at the bottom**: Phone.
 - **Chats + Messenger view**: Desktop: Chats left, Messenger right. Where: Settings › Appearance › Shell view › Chats + Messenger.
