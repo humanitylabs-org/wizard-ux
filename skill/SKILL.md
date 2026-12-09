@@ -186,7 +186,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Chats + Messenger view**: Desktop: Chats left, Messenger right. Where: Settings › Appearance › Shell view › Chats + Messenger.
 - **Chats and Messenger as a matched pair**: Both chat apps share one look.
 - **Chats left, Apps right**: Wide.
-- **Chats right of the orb**: Phone.
 - **Chats sized like TG style**: TG sizes and bubbles.
 - **Dock position and pinned chats**: Dock edge, pins. Where: Settings › Appearance › Dock position.
 - **Double-tap Home for Settings**: Double-tap Home opens Settings.

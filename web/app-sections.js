@@ -19,7 +19,7 @@
 window.WizCore = window.WizCore || {};
 window.WizCore.appParts = window.WizCore.appParts || {};
 window.WizCore.appParts.sections = function ({ $, APP, APPS, appVars, appsPanelHold, appsPanelHoldEnd, appsPanelHoldMove, appsPanelOn, appsPanelOpen, appsPanelToggled, appsStep, appsStepping, CHATS_APP, closeSheets, closeWin, esc, goDesk, HOME, launcher, LIVE, mainChats, openApp, openSheet, renderDots, renderLauncher, save, store, syncDesks, toast, vib, winApp }) {
-  // The sections in bar order (core/phone-bar.js order(): Home · Apps | Messages · AI chats with wizard/phone-bar-order)
+  // The sections in bar order (core/phone-bar.js order(): Home · Chats | Messages · Apps)
   const SEC_ORDER = ['home', 'chats', 'slot', 'apps'];
   const secOrder = () => window.WizCore.phoneBar?.order?.() || SEC_ORDER;
   // Always on in the phone shell; the desktop shell has its own bar.
