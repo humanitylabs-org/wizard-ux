@@ -4,7 +4,7 @@
 // them". The new menu (wizard/settings-home, wizard-ux#2174) folded it into the end of Updates.
 // On: Try new features is a page of its own, second under Appearance, its list moves there from Updates, its row says
 // how many switches are on, and it has Pin to Home. Since wizard-ux issue 2308 this holds whatever wizard/settings-home
-// or wizard/home-widgets say (never folded into Updates). Runs the real core/settings.js and core/home-cards.js.
+// says (never folded into Updates). Runs the real core/settings.js and core/home-cards.js.
 // Browser run on the real shells: tests/qa-try-features-menu.cjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -14,14 +14,13 @@ import { withSettingsParts } from './fixtures/settings-parts.mjs';
 
 const read = p => fs.readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const settingsSrc = withSettingsParts(read('web/core/settings.js'));
-const HOME = 'wizard/settings-home', WIDGETS = 'wizard/home-widgets';
+const HOME = 'wizard/settings-home';
 
-function harness({ home = true, widgets = false, channel = 'latest' } = {}) {
+function harness({ home = true, channel = 'latest' } = {}) {
   const tweaks = [
     { id: 'wizard/smart-inbox', name: 'Smart inbox', author: 'wizard', area: 'chats', on: true },
     { id: 'wizard/update-bug-reports', name: 'Zoom in on pictures', author: 'wizard', area: 'chats', on: false },
-    { id: HOME, name: 'Settings pages and Home cards', author: 'wizard', area: 'settings', on: home || widgets },
-    { id: WIDGETS, name: 'App cards and widgets on Home', author: 'wizard', area: 'home', on: widgets },
+    { id: HOME, name: 'Settings pages and Home cards', author: 'wizard', area: 'settings', on: home },
   ];
   const E = { installedReady: true, installed: async () => [], defaults: async () => ({}),
     state: { owner: 'miguel', busy: false, error: '', channel, locked: channel === 'stable', tweaks, active: [], shell: 'phone' },
@@ -71,11 +70,11 @@ test('the page holds the whole list (one tap from the menu) and Updates no longe
   assert.doesNotMatch(updates, /data-try-features/);
 });
 
-test('every combination of settings-home / home-widgets shows a Try new features item (wizard-ux issue 2308)', () => {
-  for (const home of [false, true]) for (const widgets of [false, true]) {
-    const h = harness({ home, widgets });
+test('every settings-home state shows a Try new features item (wizard-ux issue 2308)', () => {
+  for (const home of [false, true]) {
+    const h = harness({ home });
     h.view.render(true);
-    const rows = h.names(), at = `settings-home=${home} home-widgets=${widgets}`;
+    const rows = h.names(), at = `settings-home=${home}`;
     assert.equal(rows.filter(r => r[0] === 'try-features' && r[1] === 'Try new features').length, 1, `${at}: one Try new features item`);
     assert.deepEqual(rows.slice(0, 2).map(r => r[1]), ['Appearance', 'Try new features'], `${at}: second under Appearance`);
     assert.match(h.open('try-features'), /data-try-features/, `${at}: its page holds the switches`);
