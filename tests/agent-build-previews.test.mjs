@@ -153,9 +153,9 @@ test('a reply without a build link is unchanged', () => {
   assert.equal(reply('Plain words, no link.', 'wizard/desktop-chats').html, reply('Plain words, no link.', '').html);
 });
 
-test('blank lines inside an ordinary reply (no build link) are preserved, even with triple newlines', () => {
-  const { html } = reply('alpha\n\n\nbeta', '');
-  assert.ok(html.includes('alpha') && html.includes('beta'));
+test('blank lines inside a code block (no build link) are preserved, even with triple newlines', () => {
+  const { html } = reply('```\nalpha\n\n\nbeta\n```', '');
+  assert.match(html, /<pre><code[^>]*>alpha\n\n\nbeta/, `expected the fence's blank lines kept, got: ${html}`);
   assert.ok(!html.includes('view=install'));
 });
 
