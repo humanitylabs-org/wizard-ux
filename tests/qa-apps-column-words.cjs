@@ -10,7 +10,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path');
 const pw = require('../tools/qa-playwright.cjs');
-const { boot, nap } = require('./qa-desktop-dials.cjs');
+const { boot, nap } = require('./qa-desktop-boot.cjs');
 const out = process.env.QA_OUT || path.join(__dirname, '..', 'apps-column-words-evidence');
 const BROKEN = process.env.QA_EXPECT === 'broken';
 const ENGINES = (process.env.QA_ENGINES || 'chromium,webkit').split(',').filter(Boolean);
@@ -37,7 +37,7 @@ const look = page => page.evaluate(() => {
       try {
         for (const [layout, more] of [['left', {}], ['two-sidebars', { 'wizard/two-sidebars': true }]]) {
           const name = `${engine}-${layout}`, entry = { name }; report.cases.push(entry);
-          const b = await boot(browser, { view: 'ai-apps', on: false, width: 1440, height: 900, more });
+          const b = await boot(browser, { view: 'ai-apps', width: 1440, height: 900, more });
           try {
             await b.page.mouse.move(720, 450); await nap(700);
             entry.rest = await look(b.page);

@@ -100,16 +100,12 @@ window.WizCore.desktopParts.keys = function ({ $, $$, C, CHATS, closedWins, clos
     // Speak keys carry a word, since their buttons don't say what they do. The lists above name each chip for
     // screen readers.
     // The guide also covers the two Chats + Messenger columns.
-    const COLS = [['M', 'Human Chats', 'The Messenger column; again: its search'], ['E', 'Archive', 'The open chat'], ['B', 'Snooze', 'The open chat'], ['⇧I', 'Fold AI Chats', ''], ['⇧M', 'Fold Human Chats', '']];
+    const COLS = [['M', 'Human Chats', 'The Messenger column; again: its search'], ['E', 'Archive', 'The open chat'], ['B', 'Snooze', 'The open chat']];
     const NAMES = Object.fromEntries([...SPEAK, ...TYPE, ...READY, ...GO, ...WIN, ...COLS].map(([k, n]) => [k, n]));
-    // Where the dock sits (html[data-dock], switch wizard/desktop-dials): a dock control's chip goes
-    // on the side of it that faces the screen (top dock: below, bottom: above, left: right, right: left).
-    const dockEdge = n => { try { if (!n?.closest?.('#bar .bar-l')) return ''; const d = document.documentElement.dataset.dock || 'top'; return ['bottom', 'left', 'right'].includes(d) ? d : ''; } catch (_) { return ''; } };
     // opt.frame: n sits inside that same-origin app frame (its box is moved by the frame's offset and hit-tested in the
     // frame's own page); opt.app: an app's own ⌥ key (data-wz-key, named by the app); opt.free: a spot the layout knows is
     // empty (no hit test).
     function chip(n, label, at = 'below', word = '', opt = null) {
-      const edge = at === 'below' ? dockEdge(n) : ''; if (edge) at = { bottom: 'above', left: 'right', right: 'left' }[edge];
       // Chips are bare keycaps; the only words left are the legend's (its names stay for screen readers).
       if (word && !opt?.app && !(at && typeof at === 'object')) { if (!NAMES[label]) NAMES[label] = word; word = ''; }
       const f = opt?.frame || null, fr = f ? f.getBoundingClientRect() : null, r0 = n.getBoundingClientRect();
@@ -151,7 +147,7 @@ window.WizCore.desktopParts.keys = function ({ $, $$, C, CHATS, closedWins, clos
       // (measured from where each was put, not its box mid-way through its pop-in animation, which is smaller)
       const at0 = o => { const l = parseFloat(o.style.left), t = parseFloat(o.style.top); return Number.isFinite(l) && Number.isFinite(t) ? { left: l, top: t, right: l + o.offsetWidth, bottom: t + o.offsetHeight } : o.getBoundingClientRect(); };
       const taken = [...el.querySelectorAll('.kh-chip, .kh-legend')].filter(o => o !== c).map(at0);
-      const [sx, sy] = edge === 'left' ? [w + 3, 0] : edge === 'right' ? [-(w + 3), 0] : edge === 'bottom' || y + h + 3 > innerHeight - 4 ? [0, -(h + 3)] : [0, h + 3];
+      const [sx, sy] = y + h + 3 > innerHeight - 4 ? [0, -(h + 3)] : [0, h + 3];
       for (let k = 0; k < 8 && taken.some(o => x < o.right + 2 && x + w > o.left - 2 && y < o.bottom + 2 && y + h > o.top - 2); k++) { x += sx; y += sy; }
       c.style.left = x + 'px'; c.style.top = y + 'px';
       return c;
@@ -185,7 +181,7 @@ window.WizCore.desktopParts.keys = function ({ $, $$, C, CHATS, closedWins, clos
       // The Chats + Messenger columns are on screen over Home too.
       const colOf = w => !w || !twinOn() || !twinShown(w.id) ? '' : w.id === twin.left ? 'left' : w.id === twin.right ? 'right' : '';
       const f0 = focused(), f = (!desktopVars.homeOpen || colOf(f0)) && f0, d = desktopVars.ws[desktopVars.cur];
-      const col = twinOn() && twinShown(twin.left) && desktopVars.W[twin.left]?.app === 'chats' && !winEl(twin.left)?.classList.contains('twin-fold') ? desktopVars.W[twin.left] : null;
+      const col = twinOn() && twinShown(twin.left) && desktopVars.W[twin.left]?.app === 'chats' ? desktopVars.W[twin.left] : null;
       // Chats: ↓ sits on the Ready chat it opens next; X on Resolve; ↵ on Send; / on search; N on New chat.
       // (in the Chats + Messenger view that is always the AI chats column, where ⌥↓ ⌥N ⌥X ⌥E ⌥B act)
       const cw = col || !desktopVars.homeOpen && (f?.app === 'chats' ? f : d.wins.map(x => desktopVars.W[x]).find(mainChats));
@@ -206,7 +202,7 @@ window.WizCore.desktopParts.keys = function ({ $, $$, C, CHATS, closedWins, clos
         if (cw === f || cw === col) {
           // Resolve's key follows its button; Archive (⌥E) and Snooze (⌥B) have no standard-desktop key.
           // (they act on the Chats window the keyboard is in, else the AI chats column unless folded: chips there)
-          const aw = col && f?.app === 'chats' && f !== col ? f : cw === col && winEl(col.id)?.classList.contains('twin-fold') ? null : cw, ael = aw && winEl(aw.id);
+          const aw = col && f?.app === 'chats' && f !== col ? f : cw, ael = aw && winEl(aw.id);
           const acts = [['[data-chact="resolve"]', 'X', 'Resolve'], ['[data-chact="done"]', 'E', 'Archive'], ['[data-chact="snooze"]', 'B', 'Snooze']];
           if (ael && aw.thread && (aw.thread !== '__new__' || CHATS.notifOpen?.(aw.id))) for (const [q, l, word] of acts) {
             const on = [...ael.querySelectorAll(q)].filter(vis).map(n => chip(n, l, 'above')).some(Boolean);
@@ -228,12 +224,11 @@ window.WizCore.desktopParts.keys = function ({ $, $$, C, CHATS, closedWins, clos
       // (not when the view puts N on its own New chat button: the AI apps view's sidebar)
       else if (f && f.app !== 'chats' && !(window.WosSkinHost?.keyChips?.() || []).some(c => c.key === 'N')) { const b = winEl(f.id)?.querySelector('.wbody'); if (vis(b)) chip(b, 'N', 'inside', 'New chat'); }
       // Each column's own keys, focused or not: ⌥I / ⌥M on its title (above), F on ⤢ (it acts on the column
-      // the keyboard is in), ⇧I / ⇧M on its fold. A folded column is a rail: its key on the rail.
+      // the keyboard is in).
       if (twinOn()) for (const side of ['left', 'right']) {
         const id = twin[side], wel = id && twinShown(id) && winEl(id); if (!wel || wel.hidden) continue;
-        const key = side === 'left' ? 'I' : 'M', folded = wel.classList.contains('twin-fold');
-        if (side === 'right' || folded) { const t = wel.querySelector('.wbar .t') || wel.querySelector('.wbar'); if (vis(t)) chip(t, key, folded ? 'right' : 'tl'); }
-        const fold = wel.querySelector('.wbar [data-wact="twin-fold"]'); if (vis(fold)) chip(fold, '⇧' + key, 'tl');
+        const key = side === 'left' ? 'I' : 'M';
+        if (side === 'right') { const t = wel.querySelector('.wbar .t') || wel.querySelector('.wbar'); if (vis(t)) chip(t, key, 'tl'); }
         const full = wel.querySelector('.wbar [data-wact="twin-full"]'); if (f?.id === id && vis(full)) chip(full, 'F', 'tl');
       }
       // Heads-up chat: P on the float button, or (floating) on Back to desktop 1.
