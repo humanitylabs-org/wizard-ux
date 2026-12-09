@@ -31,6 +31,7 @@
     "wizard/apps-menu-store",
     "wizard/app-chat-actions",
     "wizard/orb-home-chats-icon",
+    "wizard/standalone-app-bottom-navigation",
     "wizard/chat-avatars",
     "wizard/single-agent-names",
     "wizard/header-actions",

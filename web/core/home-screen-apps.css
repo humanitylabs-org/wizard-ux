@@ -74,10 +74,10 @@ html:root[data-app-session] #singleApp > .wbar.wapp-head > .wt:not(#_) { flex:0 
 html:root[data-app-session] #singleApp > .wbar.wapp-head > .wtools:not(#_) { display:flex; flex:0 0 auto; align-items:center; gap:0; margin-left:auto; }
 html:root[data-app-session] #singleApp > .wbar.wapp-head > .wtools > .wtool:not(#_) { min-width:44px; height:44px; border-radius:22px; color:var(--ink-2, var(--wz-text-secondary)); background:transparent; }
 html:root[data-app-session] #singleApp > .wbar.wapp-head > .wtools > .wtool svg:not(#_) { width:20px; height:20px; stroke-width:2; }
-html:root[data-app-session] #singleApp:has(> .wapp-head) > iframe:not(#_) { inset:calc(var(--single-cut, 0px) + 44px) 0 0; height:calc(100% - var(--single-cut, 0px) - 44px); }
+html:root[data-app-session] #singleApp:has(> .wapp-head) > iframe:not(#_) { inset:calc(var(--single-cut, 0px) + 44px) 0 0; height:calc(100% - var(--single-cut, 0px) - 44px - var(--wapp-nav-h, 0px)); }
 /* The same from its own home-screen icon (1b): no header, the app from right under the status bar. */
 html:root[data-app-session] #singleApp:has(> iframe[data-app-head]) > .wbar.wapp-head:not(#_) { display:none; }
-html:root[data-app-session] #singleApp:has(> .wapp-head) > iframe[data-app-head]:not(#_) { inset:var(--single-cut, 0px) 0 0; height:calc(100% - var(--single-cut, 0px)); }
+html:root[data-app-session] #singleApp:has(> .wapp-head) > iframe[data-app-head]:not(#_) { inset:var(--single-cut, 0px) 0 0; height:calc(100% - var(--single-cut, 0px) - var(--wapp-nav-h, 0px)); }
 /* Orb in every app (wizard-ux issue 2273, on for everyone; core/app-chats.js, drawn by single-app-session.js): an app
  * opened from its own home-screen icon gets its orb at the bottom right, in the same spot in every app. It floats over
  * the app (wizard-ux issue 2372: no strip under the app, which keeps the whole screen) and lifts clear of the app's own
@@ -171,3 +171,32 @@ html:root .wapp-route-t:not(#_) {
   color: var(--wz-text, var(--ink)); font: 600 var(--wz-text-md, 0.9375rem)/1 var(--wz-font-ui, inherit);
 }
 html:root .wapp-route-t.on:not(#_) { background: var(--wz-accent, blueviolet); border-color: var(--wz-accent, blueviolet); color: var(--wz-on-accent, white); }
+/* Bottom navigation on an app's own icon (wizard-ux issue 2648, switch wizard/standalone-app-bottom-navigation, off by
+ * default; core/single-app-session.js draws .wapp-nav only with it on): the app's own places, the orb in the exact middle
+ * of the safe width and AI Chats at the far right. The app's frame ends above the bar (--wapp-nav-h, read by the frame
+ * rules above), so the bar covers nothing of the app; the bar keeps clear of the system's gesture area. Skin tokens only,
+ * so a new skin restyles it in place. */
+html:root[data-app-session] #singleApp.has-app-nav { --wapp-nav-row:64px; --wapp-nav-pb:max(6px, env(safe-area-inset-bottom, 0px), var(--safe-b, 0px)); --wapp-nav-h:calc(var(--wapp-nav-row) + var(--wapp-nav-pb)); --wapp-nav-l:env(safe-area-inset-left, 0px); --wapp-nav-r:env(safe-area-inset-right, 0px); }
+html:root[data-app-session] #singleApp > .wapp-nav { position:absolute; left:0; right:0; bottom:0; z-index:4; display:flex; align-items:stretch; box-sizing:border-box; height:var(--wapp-nav-h); padding:0 var(--wapp-nav-r) var(--wapp-nav-pb) var(--wapp-nav-l); margin:0; border-top:1px solid var(--wz-border, var(--line, transparent)); background:linear-gradient(var(--wz-surface-raised, transparent), var(--wz-surface-raised, transparent)), var(--wz-base, var(--bg, black)); color:var(--wz-text-secondary, var(--ink-2)); font:500 var(--wz-text-xs, 0.75rem)/1.2 var(--wz-font-ui, inherit); }
+html:root[data-app-session] #singleApp > .wapp-nav > .wapp-nav-side { flex:1 1 0; min-width:0; display:flex; align-items:stretch; }
+html:root[data-app-session] #singleApp > .wapp-nav > .wapp-nav-mid { flex:0 0 72px; }
+html:root[data-app-session] #singleApp > .wapp-nav .wapp-nav-b:not(#_),
+html:root[data-app-session] #singleApp > .wapp-nav > .wapp-nav-side > .wapp-chats:not(#_) { position:relative; flex:1 1 0; min-width:0; height:auto; min-height:48px; margin:0; padding:0 4px 12px; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; gap:4px; border:0; border-radius:0; background:transparent; color:inherit; font:inherit; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+html:root[data-app-session] #singleApp > .wapp-nav .wapp-nav-b.on:not(#_) { color:var(--wz-accent, var(--wz-text, var(--ink))); font-weight:700; }
+html:root[data-app-session] #singleApp > .wapp-nav .wapp-nav-b.on::before { content:""; width:20px; height:3px; border-radius:2px; background:currentColor; order:-1; }
+html:root[data-app-session] #singleApp > .wapp-nav .wapp-nav-b:active:not(#_),
+html:root[data-app-session] #singleApp > .wapp-nav .wapp-chats:active:not(#_) { background:color-mix(in srgb, var(--wz-text, var(--ink)) 9%, transparent); }
+html:root[data-app-session] #singleApp > .wapp-nav .wapp-nav-t { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+html:root[data-app-session] #singleApp > .wapp-nav .wapp-nav-n { position:absolute; top:6px; right:calc(50% - 26px); min-width:16px; height:16px; padding:0 4px; box-sizing:border-box; border-radius:8px; background:var(--wz-accent, var(--wz-text, var(--ink))); color:var(--wz-on-accent, var(--wz-base, black)); display:grid; place-items:center; font:700 0.625rem/1 var(--wz-font-ui, inherit); font-style:normal; }
+html:root[data-app-session] #singleApp.has-app-nav:not(:has(> .wapp-head)) > iframe:not(#_) { height:calc(100% - var(--single-cut, 0px) - var(--wapp-nav-h)); }
+/* AI Chats: the app's chats button (core/app-chats.js), its icon over a label, its new-reply badge on the icon. */
+html:root[data-app-session] #singleApp > .wapp-nav .wapp-chats > svg:not(#_) { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+html:root[data-app-session] #singleApp > .wapp-nav .wapp-chats::after { content:"AI Chats"; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+html:root[data-app-session] #singleApp > .wapp-nav .wapp-chats > .wapp-chats-badge:not(#_) { position:absolute; top:4px; right:calc(50% - 22px); left:auto; }
+html:root[data-app-session] #singleApp:has(> .hosted-thread.app-chats-list) > .wapp-nav .wapp-chats { color:var(--wz-accent, var(--wz-text, var(--ink))); }
+/* The orb sits in the bar's middle: the middle of the safe width, centred on the bar's row. */
+html:root[data-app-session] #singleApp.has-app-nav > .wapp-orb:not(#_) { right:auto; left:calc(var(--wapp-nav-l) + (100% - var(--wapp-nav-l) - var(--wapp-nav-r)) / 2 - 26px); bottom:calc(var(--wapp-nav-pb) + (var(--wapp-nav-row) - 52px) / 2); translate:none; z-index:5; }
+/* While the orb records, its bar sits just above the bottom bar, the orb still in its place. */
+html:root[data-app-session] #singleApp.has-app-nav > .wapp-rec:not(#_) { left:12px; right:12px; bottom:calc(var(--wapp-nav-h) + 8px); translate:none; }
+/* The right-edge swipe stays over the app, never over AI Chats. */
+html:root[data-app-session] #singleApp.has-app-nav > .wapp-chats-edge:not(#_) { bottom:var(--wapp-nav-h); }

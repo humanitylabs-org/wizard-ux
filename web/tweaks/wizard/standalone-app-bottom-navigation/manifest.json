@@ -1,0 +1,16 @@
+{
+  "id": "wizard/standalone-app-bottom-navigation",
+  "name": "Bottom bar in apps on their own icon",
+  "version": "1.0.0",
+  "author": "wizard",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "phone",
+  "issues": [
+    "humanitylabs-org/wizard-ux#2648"
+  ],
+  "filed_by": "Wizard team",
+  "description": "An app opened from its own home-screen icon gets one bar along the bottom: the app's own places (the ones it declares, like Mail's folders or Calendar's views), the orb in the middle, and AI Chats at the far right for that app's chats. The app ends above the bar, so nothing is covered. Off: the orb floats bottom right as before."
+}

@@ -25,21 +25,21 @@ class El {
   querySelector(sel) { const m = /^:scope > \.([\w-]+)$/.exec(sel); return m ? this.children.find(c => c.className.split(' ').includes(m[1])) || null : null; }
   matches() { return false; } closest(sel) { return sel === '.win' ? this.win : null; } getClientRects() { return [1]; } get offsetHeight() { return 30; }
 }
-function fixture({ on = true, shell = 'phone' } = {}) {
-  const location = new URL('https://wizard.example/wizard-os-home/'), posted = [], menus = [];
-  const win = new El('article'), bar = new El('header'); bar.className = 'wbar'; win.append(bar);
+function fixture({ on = true, shell = 'phone', standalone = false, nav = false } = {}) {
+  const location = new URL('https://wizard.example/wizard-os-home/'), posted = [], menus = [], events = [];
+  const win = new El('article'), bar = new El('header'); bar.className = 'wbar'; win.append(bar); if (standalone) win.id = 'singleApp';
   const child = { location: new URL('/messenger/', location), document: {}, addEventListener() {}, postMessage: m => posted.push(m) };
   const frame = { tagName: 'IFRAME', src: child.location.href, isConnected: true, contentWindow: child, hasAttribute: () => false, own: false, toggleAttribute(k, v) { if (k === 'data-app-head') this.own = !!v; }, addEventListener() {}, removeEventListener() {}, closest: s => s === '.win' ? win : null };
   const app = { id: 'messenger', name: 'Messenger', kind: 'wizard', url: '/messenger/' };
-  const root = { dataset: { shell, ...(on ? { tweaks: 'wizard/other wizard/app-frame' } : { tweaks: 'wizard/other' }) } };
-  const window = { WizCore: { apps: () => ({ APPS: [app] }), workspaceNav: { setCount() {} } }, dispatchEvent() {}, WosContextMenu: { open: o => menus.push(o) } };
+  const root = { dataset: { shell, tweaks: ['wizard/other', on && 'wizard/app-frame', nav && 'wizard/standalone-app-bottom-navigation'].filter(Boolean).join(' ') }, hasAttribute: k => standalone && k === 'data-app-session' };
+  const window = { WizCore: { apps: () => ({ APPS: [app] }), workspaceNav: { setCount() {} } }, dispatchEvent(e) { events.push(e); }, WosContextMenu: { open: o => menus.push(o) } };
   const watchers = [];
   class MutationObserver { constructor(fn) { this.fn = fn; } observe(el) { if (el === root) watchers.push(this.fn); } disconnect() {} }
-  vm.runInNewContext(source, { window, location, URL, MutationObserver, CSS: { escape: s => s }, addEventListener() {}, setInterval() {}, setTimeout, clearTimeout, document: { hidden: false, readyState: 'loading', documentElement: root, addEventListener() {}, querySelector: () => null, querySelectorAll: () => [], createElement: t => new El(t) }, CustomEvent: class {}, navigator: {}, JSON });
+  vm.runInNewContext(source, { window, location, URL, MutationObserver, CSS: { escape: s => s }, addEventListener() {}, setInterval() {}, setTimeout, clearTimeout, document: { hidden: false, readyState: 'loading', documentElement: root, addEventListener() {}, querySelector: () => null, querySelectorAll: () => [], createElement: t => new El(t) }, CustomEvent: class { constructor(type) { this.type = type; } }, navigator: {}, JSON });
   window.WizAppServices.attach(frame, { appId: app.id, path: app.url, isVisible: () => true });
   const service = window.WizAppServices.connect(child, {});
   const flip = on => { root.dataset.tweaks = on ? 'wizard/app-frame' : ''; for (const fn of watchers) fn([]); };
-  return { win, bar, posted, menus, service, frame, flip };
+  return { win, bar, posted, menus, service, frame, flip, events, window };
 }
 const box = f => f.bar.children.find(c => c.className === 'wtools');
 const slotOf = b => Object.fromEntries(b.children.filter(c => !c.hidden).map(c => [c.dataset.tool, c.dataset.slot || '']));
@@ -132,4 +132,24 @@ test('the switch flipping while an app shows its own header: on takes that heade
   f.flip(true); assert.equal(f.frame.own, false); // the shell's one header shows over the window
   f.flip(false); assert.equal(f.frame.own, true); // the app's own header, as it asked
   f.service.titlebar.set([SEARCH]); f.flip(true); f.flip(false); assert.equal(f.frame.own, false); // a later list ends the request
+});
+// Bottom bar in apps on their own icon (wizard-ux issue 2648, switch wizard/standalone-app-bottom-navigation): there
+// the tabs are the app's places in core/single-app-session.js's bottom bar, not Agents' tab bar; off, nothing changes.
+test('standalone bottom bar on: the tabs go to the bar (no tab bar drawn), answered true, and a tap goes back as --tab', () => {
+  for (const on of [false, true]) {
+    const f = fixture({ on, standalone: true, nav: true }); assert.equal(f.service.tabs.set(TABS), true);
+    assert.equal(f.win.children.some(c => c.className === 'ch-pdock wapp-tabs'), false);
+    assert.ok(f.events.some(e => e.type === 'wizard:app-tabs'));
+    assert.deepEqual(f.window.WizAppServices.tabs.of(f.frame).map(t => [t.id, t.label, t.count, t.on]), [['all', 'All', null, true], ['unread', 'Unread', 3, false], ['filter', 'Filter', null, false]]);
+    assert.equal(f.window.WizAppServices.tabs.tap(f.frame, 'unread'), true);
+    assert.deepEqual({ ...f.posted.at(-1) }, { type: 'wizard:app:tool', version: 1, id: '--tab', value: 'unread' });
+    assert.equal(f.window.WizAppServices.tabs.tap(f.frame, 'nope'), false);
+    assert.equal(f.service.tabs.set(null), false); assert.equal(f.window.WizAppServices.tabs.of(f.frame).length, 0);
+  }
+});
+test('standalone bottom bar off, or a window in the shell: tabs behave exactly as before', () => {
+  assert.equal(fixture({ on: false, standalone: true }).service.tabs.set(TABS), false);
+  assert.equal(fixture({ on: false, nav: true }).service.tabs.set(TABS), false); // not on an app's own icon
+  const f = fixture({ standalone: true }); assert.equal(f.service.tabs.set(TABS), true); // app-frame alone: Agents' tab bar, as before
+  assert.ok(f.win.children.some(c => c.className === 'ch-pdock wapp-tabs'));
 });

@@ -549,9 +549,15 @@
     });
   }
   const phoneFrame = () => appFrame() && document.documentElement.dataset.shell !== 'desktop';
+  /* Bottom navigation on an app's own icon (wizard-ux issue 2648, switch wizard/standalone-app-bottom-navigation, off by
+   * default): there the tabs are the app's local destinations in the one bottom bar core/single-app-session.js draws
+   * around the orb (WizAppServices.tabs.of / .tap), never the shared tab bar above. */
+  const NAV_SWITCH = 'wizard/standalone-app-bottom-navigation';
+  const standaloneNav = win => win.id === 'singleApp' && document.documentElement.hasAttribute('data-app-session') && (document.documentElement.dataset.tweaks || '').split(/\s+/).includes(NAV_SWITCH);
   function paintTabs(st) {
     const win = st.frame.closest('.win'); if (!win) return false;
     let dock = win.querySelector(':scope > .wapp-tabs');
+    if (standaloneNav(win)) { dock?.remove(); win.classList.remove('has-app-tabs'); window.dispatchEvent(new CustomEvent('wizard:app-tabs')); return !!st.tabs?.length; }
     if (!st.tabs?.length || !phoneFrame()) { dock?.remove(); win.classList.remove('has-app-tabs'); return false; }
     if (!dock) {
       dock = document.createElement('div'); dock.className = 'ch-pdock wapp-tabs';
@@ -1421,6 +1427,8 @@
   const expectLoad = frame => { const st = frames.get(frame); if (st) st.navExpect = true; };
   window.WizAppServices = Object.freeze({ expectLoad, fresh: Object.freeze({ tick: freshTick, tool: freshTool, look: lookTick }), voiceCommand, runVoiceCommand, authorized: frame => { const st = frames.get(frame); return valid(st, st?.doc); }, version: VERSION, claimShare, attach, connect, back, home, guardBack, ownsThreadLink, appsClosed, trackOpenApps,
     titlebar: Object.freeze({ render: renderTools }),
+    // An app's local destinations for the bottom bar on its own icon (wizard-ux issue 2648): a copy, and a tap on one.
+    tabs: Object.freeze({ of: frame => (frames.get(frame)?.tabs || []).map(t => ({ ...t })), tap: (frame, id) => { const st = frames.get(frame); return !!st && tabTap(st, id) !== false; } }),
     chatActions, // an app's quick actions for its new chats (wizard-ux issue 2629, switch wizard/app-chat-actions)
     frame: appFrame, // wizard/app-frame on (wizard-ux issue 2544); core/appearance-host.js tells apps through it
     orb: Object.freeze({ of: orbOf, tap: orbTap, presenter(fn) { orbShown = typeof fn === 'function' ? fn : () => false; } }),

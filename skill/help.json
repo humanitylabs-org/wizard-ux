@@ -526,6 +526,10 @@
       "help": "All apps + App Store row.",
       "where": "Settings › Try new features › App Store button in the Apps menu"
     },
+    "wizard/standalone-app-bottom-navigation": {
+      "help": "Places, orb, AI Chats.",
+      "where": "Settings › Try new features › Bottom bar in apps on their own icon"
+    },
     "wizard/orb-home-chats-icon": {
       "help": "Orb wears Home or AI chats' icon.",
       "where": "Settings › Try new features › Orb shows Home and AI chats icons"
@@ -830,7 +834,7 @@
     "Reply buttons": "on for all: a tap answers.",
     "Five-choice first chat": "on for all: a first chat opens with five choices to tap.",
     "Backup health in Resources": "on for all: Home › Resources › Health.",
-    "Ask before sharing feature counts": "on for all: Share feature counts stays off until you tap Share on a prompt naming what is sent; it opens on your first thumb.",
+    "Ask before sharing feature counts": "on for all: Share feature counts stays off until you tap Share on a prompt naming what is sent.",
     "Add an app: search the App Store too": "on for all: typing in Add an app on the AI apps desktop also lists App Store apps you lack.",
     "Result reader": "on for all: a private model files how each finished background task ended in the inbox.",
     "Install sheet recommends private AI": "on for all: installing a personal-data app with no private agent recommends private AI.",
@@ -842,7 +846,7 @@
     "Apps in Updates": "on for all: Settings › About & updates › Apps.",
     "Shorter app updates": "on for all: an app update stops the app once, for seconds.",
     "Wizard for Mac in About & updates": "on for all: in Wizard for Mac, About & updates has a Wizard for Mac group.",
-    "Reply to Telegram and Slack chats": "on for all: reply in Chats to a chat started on Telegram or Slack; it goes through that app's own connection and shows there too.",
+    "Reply to Telegram and Slack chats": "on for all: reply in Chats to a Telegram or Slack chat; it goes through that app's connection.",
     "Models from your connectors": "removed: the model menu in Chats lists the models of every AI connection you connected.",
     "One UI icon count": "on for all: the Android Messenger icon, widget and Unread notification show the exact unread count (999+ max).",
     "Instant home-screen apps": "on for all: Android home-screen app icons open at once on their last screen, without Connecting.",
