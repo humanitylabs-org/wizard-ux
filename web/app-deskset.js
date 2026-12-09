@@ -42,7 +42,9 @@ window.WizCore.appParts.deskset = function ({ $, appVars, closeMenu, closeSheets
       window.WosResources?.sync(); window.WosScenery?.update();
     }
   }
-  function openSheet(which, q) {
+  // `opts.keep` (Settings only; double-tap Home, wizard-ux issue 2647): Settings that was open comes back on the page and
+  // scroll it had, instead of the top of the list as the gear opens it.
+  function openSheet(which, q, opts) {
     // The pull-down notifications panel is retired (James, 18 Oct 2026): every way in (the Inbox tile, "open
     // inbox"/"notifications", the critical banner, the arrow key) opens Chats, whose Working and Ready
     // sections hold the same threads and which can stay open on a desk.
@@ -52,7 +54,7 @@ window.WizCore.appParts.deskset = function ({ $, appVars, closeMenu, closeSheets
     appVars.sheet = which; device.classList.add('sheet-open'); device.dataset.sheet = which; tourEv('sheet', { which });
     window.WosResources?.back(); window.WosResources?.sync();
     if (which === 'launcher') { foldOpen.agents = foldOpen.dev = false; renderLauncher(q || ''); launcher.classList.add('open'); const s = $('#search'); s.value = q || ''; window.WizCore.refreshApps?.({afterPending:true}); }
-    else if (which === 'settings') { appVars.settingsFocus = document.activeElement; renderSettings(); settingsEl.classList.add('open'); $('#settingsBody').scrollTop = 0; appVars.settingsView?.focus(); }
+    else if (which === 'settings') { appVars.settingsFocus = document.activeElement; renderSettings(); settingsEl.classList.add('open'); if (!opts?.keep) { $('#settingsBody').scrollTop = 0; appVars.settingsView?.focus(); } }
     else { renderInbox(); inboxEl.classList.add('open'); }
     [launcher, inboxEl, settingsEl].forEach(el => { if (el === settingsEl && appVars.stDesk) return; el.style.transform = ''; el.style.opacity = ''; });
     window.WosScenery?.update(); // scenery hook: a sheet over Home freezes the background
