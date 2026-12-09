@@ -179,7 +179,8 @@ export function gridSlot(row, col) {
 
 /* ---------- round 15 (Miguel, 3 Nov 2026: Arc-style desktop): pinned apps and auto-tidy ---------- */
 /** The pinned row's first pins (only the ones installed), in this order; afterwards the owner's own order. */
-export const DEFAULT_PINS = Object.freeze(['music', 'mail', 'messenger', 'calendar', 'money']);
+// The Importer is pinned from the start (Miguel, 9 Dec 2026): it left onboarding, so the rail is its way in.
+export const DEFAULT_PINS = Object.freeze(['music', 'mail', 'messenger', 'calendar', 'importer', 'money']);
 /** The pins to show: the owner's stored list (kept order, unknown or uninstalled ids dropped, no repeats), else the
  * defaults that are installed. */
 export function pinsFrom(stored, installed) {

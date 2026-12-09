@@ -208,7 +208,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **No agent name on chats when you have one agent**: One agent: no name.
 - **Notifications like a Mac**: macOS cards top right; iOS banners.
 - **Now playing**: Playing app's icon: bars; tap pauses.
-- **Old AI in Welcome**: Importer step: Welcome, Mac setup.
 - **One app frame**: Every app's header.
 - **One quiet phone notification**: Android: no Ready line.
 - **One-tap Snooze · bottom of Ready**: Snooze parks it at Ready's bottom.
