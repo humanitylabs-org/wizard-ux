@@ -341,43 +341,12 @@
     if (bg) we.style.setProperty('--frame-bg', bg); else we.style.removeProperty('--frame-bg');
     if (top) we.style.setProperty('--frame-top', top); else we.style.removeProperty('--frame-top');
   }
-  /* Hide the bottom bar while a chat is open (wizard-ux issue 2120, switch wizard/thread-no-bar): #device gets
-   * thread-nobar while the visible desk shows one Chats window (any agent kind) with a thread open; the switch's
-   * tweak.css slides the dock away only while the switch is on. Back (chatsBack) clears w.thread, so the bar returns. */
-  function threadOpenSolo(d) {
-    const w = d && d.wins.length === 1 ? W[d.wins[0]] : null;
-    return !!w && w.app === 'chats' && !!w.thread && !CHATS.isHosted(w.id);
-  }
-  /* Switch wizard/thread-no-bar, a take recording in the open chat (wizard-ux issue 2175): the chat keeps its full height
-   * and the bar rises above the message box, by the distance from the message box's top to the bottom edge. Measured
-   * whenever the take's state or the bar's mode changes, before the frame paints, so the message box never moves. */
-  function syncNobarLift() {
-    const on = device.classList.contains('thread-nobar') && !device.classList.contains('immersive') && ['listen', 'paused', 'command'].includes(device.dataset.voice)
-      && document.documentElement.matches('[data-tweaks~="wizard/thread-no-bar"][data-shell="phone"]');
-    let lift = 0;
-    if (on) {
-      device.classList.add('nobar-lift'); // measure the message box where the full-height chat puts it
-      const box = [...device.querySelectorAll('.ch-thread .ch-compose')].find(n => n.getClientRects().length);
-      const edge = document.documentElement.classList.contains('wos-doc-scroll') ? innerHeight : device.getBoundingClientRect().bottom;
-      if (box) lift = Math.max(0, Math.round(edge - box.getBoundingClientRect().top));
-      if (box && box !== nobarBox) { nobarBox = box; nobarSize?.disconnect(); nobarSize?.observe(box); } // typing grows the box
-    }
-    if (lift) device.style.setProperty('--wos-nobar-lift', lift + 'px');
-    device.classList.toggle('nobar-lift', lift > 0);
-    nobarWatch?.takeRecords(); // its own class changes are not a new state
-  }
-  const nobarWatch = typeof MutationObserver === 'function' ? new MutationObserver(syncNobarLift) : null;
-  nobarWatch?.observe(device, { attributes: true, attributeFilter: ['class', 'data-voice'] });
-  let nobarBox = null;
-  const nobarSize = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { if (device.classList.contains('nobar-lift')) syncNobarLift(); }) : null;
-  globalThis.visualViewport?.addEventListener('resize', () => { if (device.classList.contains('nobar-lift')) syncNobarLift(); }); // the keyboard moves it
   function syncImmersive() {
     const d = desks[idx], w = d && d.full && d.focus ? W[d.focus] : null, on = !!w;
     FIELDS?.refresh();
     const corner = on && (w.app === 'chats' || !!FIELDS?.current || (FIELDS && V.kind === 'dictation' && V.state !== 'idle'));
     device.classList.toggle('immersive', on);
     device.classList.toggle('orb-corner', corner);
-    device.classList.toggle('thread-nobar', !on && threadOpenSolo(d));
     window.WosScenery?.update(); // scenery hook: full screen freezes the background
     trackCornerLift(corner);
     shareCutout();

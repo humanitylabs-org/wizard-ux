@@ -29,7 +29,7 @@ for (const channel of ['latest', 'stable']) {
 
 test('stable still locks the ordinary Try new features switches', async () => {
   const d = freshDevice({ channel: 'stable' });
-  const { row } = await d.listing('wizard/thread-no-bar');
+  const { row } = await d.listing('wizard/message-menu');
   assert.equal(row.locked, true);
 });
 

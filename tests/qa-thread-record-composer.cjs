@@ -1,25 +1,21 @@
 'use strict';
-// wizard-os issue 1114 in a real browser: on the phone, recording a voice reply from an open chat's own mic puts the
-// recording buttons (Cancel, Pause, Screenshot, Attach) on top of the chat's message box. Phone 412x915, disposable
-// synthetic box (fixture from tests/qa-thread-no-bar.cjs), a fake microphone. With the bottom bar hidden in the open chat
-// (switch wizard/thread-no-bar, QA_SWITCH=on, the default) and with the bar (QA_SWITCH=off); phone = browser shell,
-// phone-doc = the Android app's document-scrolled thread (`WizardOS-DocScroll`). While recording no voice button may
-// overlap the message box or its buttons, also paused and with a held command on the paused reply; Cancel ends the take
-// and the composer is whole again.
+// wizard-os issue 1114 in a real browser: on the phone, recording a voice reply from an open chat's own mic must
+// never put the recording buttons (Cancel, Pause, Screenshot, Attach) on top of the chat's message box. Phone
+// 412x915, disposable synthetic box, a fake microphone. phone = browser shell, phone-doc = the Android app's
+// document-scrolled thread (`WizardOS-DocScroll`). While recording no voice button may overlap the message box or
+// its buttons, also paused and with a held command on the paused reply; Cancel ends the take and the composer is
+// whole again.
 // wizard-ux issue 2175 (the chat's mic stops early on the Android app): the chat's mic, which turns into the send
-// arrow, moves no more than 4 px over the first 600 ms after the tap (with the bar hidden the whole message box jumped up
-// by the bar's height); a second tap right after the start doesn't send; then, through a stand-in for the Android
-// recorder bridge (WizardOSDevice, same method names and JSON shapes), a native `stopped` event for the live take
-// (Android took the mic away) leaves it paused and kept with a message, the send arrow sends it, and its voice file
-// name carries how the take ended (via) and how long it ran.
-// QA_EXPECT=broken (with QA_WEB=<main>/web) checks the baseline still shows the overlap.
+// arrow, moves no more than 4 px over the first 600 ms after the tap; a second tap right after the start doesn't
+// send; then, through a stand-in for the Android recorder bridge (WizardOSDevice, same method names and JSON
+// shapes), a native `stopped` event for the live take (Android took the mic away) leaves it paused and kept with a
+// message, the send arrow sends it, and its voice file name carries how the take ended (via) and how long it ran.
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
 const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const repo = path.resolve(__dirname, '..'), origin = process.env.QA_ORIGIN || 'https://rec-compose-1114.test', prefix = '/wizard-os-home/';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'thread-record-composer-evidence');
-const SWITCH = process.env.QA_SWITCH !== 'off', BROKEN = process.env.QA_EXPECT === 'broken';
 const SHELLS = (process.env.QA_SHELLS || 'phone,phone-doc').split(','), SKINS = (process.env.QA_SKINS || 'nebula,obsidian-light').split(','), ROWS = true; // Inbox rows are on for everyone (wizard-ux issue 1779)
 fs.mkdirSync(out, { recursive: true });
 const now = Date.now(), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms)), M = 60e3, D = 864e5;
@@ -55,13 +51,13 @@ const report = { origin, web, cases: [] };
   const browser = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
   try {
     for (const shell of SHELLS) for (const skin of SKINS) {
-      const phone = shell.startsWith('phone'), doc = shell === 'phone-doc', stem = `${SWITCH ? 'on' : 'off'}-${shell}-${skin}`;
+      const phone = shell.startsWith('phone'), doc = shell === 'phone-doc', stem = `${shell}-${skin}`;
       const entry = { stem, errors: [], refused: [], writes: [] }; report.cases.push(entry);
       THREADS = fresh(); BOX = boxFresh();
       const context = await browser.newContext({ permissions: ['microphone'], viewport: phone ? { width: 412, height: 915 } : { width: 1440, height: 960 }, isMobile: phone, hasTouch: phone, serviceWorkers: 'block', ...(phone ? { userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' + (doc ? ' WizardOS-DocScroll' : '') } : {}) });
       try {
         await context.routeWebSocket('**/*', w => w.close());
-        const mix = { 'wizard/desktop-chats': true, ...(SWITCH ? { 'wizard/thread-no-bar': true } : {}), ...Object.fromEntries((process.env.QA_ALSO || '').split(',').filter(Boolean).map(k => [k, true])) }; // QA_ALSO: other switches on beside it (e.g. wizard/top-tabs)
+        const mix = { 'wizard/desktop-chats': true, ...Object.fromEntries((process.env.QA_ALSO || '').split(',').filter(Boolean).map(k => [k, true])) }; // QA_ALSO: other switches on beside it (e.g. wizard/top-tabs)
         await context.addInitScript(({ shell, skin, mix }) => {
           if (window !== top) return;
           if (sessionStorage.getItem('qaBoot')) return; sessionStorage.setItem('qaBoot', '1');
@@ -150,45 +146,37 @@ const report = { origin, web, cases: [] };
         const mb = await vis('.ch-thread .ch-compose [data-chmic]').boundingBox(), mx = mb.x + mb.width / 2, my = mb.y + mb.height / 2;
         await watchMic();
         await page.mouse.click(mx, my);
-        if (!BROKEN) { await nap(150); await page.mouse.click(mx, my); } // a ghost second tap on the same spot right after the start
+        await nap(150); await page.mouse.click(mx, my); // a ghost second tap on the same spot right after the start
         await page.waitForFunction(() => document.getElementById('voice').classList.contains('on'), null, { timeout: 8000 }); await nap(900);
         entry.micMove = await micMoved();
         entry.recording = await measure(); await shot('2-recording');
-        if (!BROKEN) {
-          // Every painted frame counts (a loaded test machine may paint only a few): some must show the take recording.
-          assert.ok(entry.micMove.recordingFrames >= 1 && entry.micMove.last >= 600, 'the send arrow was watched for 600 ms while recording ' + JSON.stringify(entry.micMove));
-          assert.ok(entry.micMove.moved <= 4, 'the chat mic / send arrow stays under the thumb (moved ' + entry.micMove.moved + ' px over 900 ms) ' + JSON.stringify(entry.micMove));
-          assert.equal(entry.recording.voice, 'listen', 'a second tap right after the start does not send the take ' + JSON.stringify(entry.recording.voice));
-        }
-        if (BROKEN) {
-          assert.ok(entry.recording.over.length, 'baseline: the voice buttons overlap the message box ' + JSON.stringify(entry.recording));
-        } else {
-          assert.equal(entry.recording.arcs.length >= 2, true, 'recording: the voice buttons show ' + JSON.stringify(entry.recording));
-          assert.deepEqual(entry.recording.over, [], 'recording: no voice button sits on the message box or its buttons ' + JSON.stringify(entry.recording));
-          for (const a of entry.recording.arcs) assert.ok(a.t >= 0 && a.b <= 915 && a.l >= 0 && a.r <= 412, 'recording: ' + a.n + ' stays on screen ' + JSON.stringify(a));
-        }
+        // Every painted frame counts (a loaded test machine may paint only a few): some must show the take recording.
+        assert.ok(entry.micMove.recordingFrames >= 1 && entry.micMove.last >= 600, 'the send arrow was watched for 600 ms while recording ' + JSON.stringify(entry.micMove));
+        assert.ok(entry.micMove.moved <= 4, 'the chat mic / send arrow stays under the thumb (moved ' + entry.micMove.moved + ' px over 900 ms) ' + JSON.stringify(entry.micMove));
+        assert.equal(entry.recording.voice, 'listen', 'a second tap right after the start does not send the take ' + JSON.stringify(entry.recording.voice));
+        assert.equal(entry.recording.arcs.length >= 2, true, 'recording: the voice buttons show ' + JSON.stringify(entry.recording));
+        assert.deepEqual(entry.recording.over, [], 'recording: no voice button sits on the message box or its buttons ' + JSON.stringify(entry.recording));
+        for (const a of entry.recording.arcs) assert.ok(a.t >= 0 && a.b <= 915 && a.l >= 0 && a.r <= 412, 'recording: ' + a.n + ' stays on screen ' + JSON.stringify(a));
         // Paused, then a held orb starts a command on top of the paused reply (app-orbswipe.js): still nothing on the box.
-        if (!BROKEN) {
-          await page.locator('#arcPause').click(); await page.waitForFunction(() => document.getElementById('device').dataset.voice === 'paused', null, { timeout: 5000 }); await nap(700);
-          entry.paused = await measure(); await shot('2b-paused');
-          assert.deepEqual(entry.paused.over, [], 'paused: no voice button on the message box ' + JSON.stringify(entry.paused));
-          const o = await page.locator('#orb').boundingBox(); await page.mouse.move(o.x + o.width / 2, o.y + o.height / 2); await page.mouse.down();
-          try {
-            await page.waitForFunction(() => document.getElementById('device').dataset.voice === 'command', null, { timeout: 4000 }); await nap(700);
-            entry.command = await measure(); await shot('2c-command');
-          } finally { await page.mouse.up(); }
-          assert.deepEqual(entry.command.over, [], 'held command on a paused reply: no voice button on the message box ' + JSON.stringify(entry.command));
-          assert.ok(entry.command.compose && entry.command.compose.b <= entry.paused.compose.b + 1, 'held command: the message box stays above the bar ' + JSON.stringify([entry.paused.compose, entry.command.compose]));
-          await page.waitForFunction(() => document.getElementById('device').dataset.voice !== 'command', null, { timeout: 8000 }).catch(() => {}); await nap(900);
-          if (!(await page.locator('#arcCancel').isVisible())) { entry.afterCommand = await measure(); }
-        }
+        await page.locator('#arcPause').click(); await page.waitForFunction(() => document.getElementById('device').dataset.voice === 'paused', null, { timeout: 5000 }); await nap(700);
+        entry.paused = await measure(); await shot('2b-paused');
+        assert.deepEqual(entry.paused.over, [], 'paused: no voice button on the message box ' + JSON.stringify(entry.paused));
+        const o = await page.locator('#orb').boundingBox(); await page.mouse.move(o.x + o.width / 2, o.y + o.height / 2); await page.mouse.down();
+        try {
+          await page.waitForFunction(() => document.getElementById('device').dataset.voice === 'command', null, { timeout: 4000 }); await nap(700);
+          entry.command = await measure(); await shot('2c-command');
+        } finally { await page.mouse.up(); }
+        assert.deepEqual(entry.command.over, [], 'held command on a paused reply: no voice button on the message box ' + JSON.stringify(entry.command));
+        assert.ok(entry.command.compose && entry.command.compose.b <= entry.paused.compose.b + 1, 'held command: the message box stays above the bar ' + JSON.stringify([entry.paused.compose, entry.command.compose]));
+        await page.waitForFunction(() => document.getElementById('device').dataset.voice !== 'command', null, { timeout: 8000 }).catch(() => {}); await nap(900);
+        if (!(await page.locator('#arcCancel').isVisible())) { entry.afterCommand = await measure(); }
         // Cancel ends the take; the normal message box is back and no voice button remains.
         if (await page.locator('#arcCancel').isVisible()) await page.locator('#arcCancel').click(); await nap(1200);
         entry.after = await measure(); await shot('3-cancelled');
         assert.ok(!entry.after.on && entry.after.arcs.length === 0, 'after Cancel no voice button remains ' + JSON.stringify(entry.after));
         assert.ok(entry.after.compose && Math.abs(entry.after.compose.b - entry.before.compose.b) <= 2, 'after Cancel the message box is where it was ' + JSON.stringify([entry.before.compose, entry.after.compose]));
         // The Android app records in its own recorder: a stand-in bridge, then Android ends the live take (mic lost).
-        if (!BROKEN && phone) {
+        if (phone) {
           await page.evaluate(() => {
             const S = window.__qaDev = { takes: {}, active: null, calls: [] }, bytes = n => Array.from({ length: n }, (_, i) => (i * 7) & 255);
             const b64 = a => btoa(String.fromCharCode(...a)), chunk = (arr, off) => { if (!arr) return 'null'; const end = Math.min(off + 3000, arr.length); return JSON.stringify({ b64: b64(arr.slice(off, end)), next: end >= arr.length ? -1 : end, size: arr.length }); };

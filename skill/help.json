@@ -446,10 +446,6 @@
     "wizard/attention-triage": {
       "help": "Hourly ping, urgent only between.",
       "where": "Settings › Chats & app screens › Inbox: the 3 things that matter now"
-    },
-    "wizard/thread-no-bar": {
-      "help": "Chat fills the phone.",
-      "where": "Settings › Try new features › Hide the bottom bar in an open chat"
     }
   },
   "screenOrder": [
