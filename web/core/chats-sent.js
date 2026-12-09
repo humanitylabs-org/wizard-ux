@@ -389,10 +389,7 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
   /* Smart inbox (wizard-ux issue 1883, switch wizard/smart-inbox, off by default): Inbox holds only what blocks him, so
    * every other thread is here, also one with no Sent row (a watch, a schedule, a helper result, a thread older than
    * the log): WizChatsListModel.sentRest adds those, under Working while they run and Processed when done. */
-  const SMART_SWITCH = 'wizard/smart-inbox', WORK_IN_SENT = 'wizard/working-in-sent';
-  // (the AI chats pill bar, wizard-ux issue 2235, has Working as a section of Sent too: "within Sent, either the agent
-  // is working on it or it's processed")
-  function workInSentOn() { try { return topTabs.pillOn() || (document.documentElement.dataset.tweaks || '').split(' ').includes(WORK_IN_SENT); } catch (_) { return false; } }
+  const SMART_SWITCH = 'wizard/smart-inbox';
   function smartOn() { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(SMART_SWITCH); } catch (_) { return false; } }
   // The send's state in plain words, without "in Inbox": a row here is not in Inbox.
   const ST_STATE = { routing: 'Working', running: 'Working', done: 'Done', needs_you: 'Needs you', failed: 'Failed' };
@@ -411,12 +408,12 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
     if (ids && !smartOn()) ids = new Set([...ids].filter(id => { const s = LIVE.session?.(id); return !(s && M.isListWorking?.(s)); }));
     const facts = { session: (id, agent) => (agent ? LIVE.sessionFor?.(id, agent) : LIVE.session?.(id)) || null, working: s => !!M.isListWorking?.(s), at: s => Date.parse(LIVE.cardAt?.(s) || '') || 0, main: s => !LIVE.ownerOf?.(s), owner: s => LIVE.ownerOf?.(s) || '' };
     const groups = M.sentThreads(st.rows, ids, facts);
-    // Working chats wait in Sent (wizard-ux issue 2123, switch wizard/working-in-sent): Inbox draws no Working section
+    // Working chats wait in Sent (wizard-ux issue 2123, on for everyone): Inbox draws no Working section
     // (core/chats-inboxrows.js workInSent), so a running chat he didn't send into (no Sent row: one the agent started)
     // is under Sent › Working too, until its run ends and it is back in Inbox.
     const restOf = ids => { const rows = (LIVE.sessionsFor ? LIVE.sessionsFor('') : LIVE.unified?.() || []).filter(x => x && !x.hidden); return M.sentRest(rows, ids, new Set(groups.map(g => g.thread).filter(Boolean)), { ...facts, held: x => !!globalThis.WizReach?.restartHeld?.(x) }); };
     const sort = list => list.sort((a, b) => b.at - a.at || (a.key < b.key ? -1 : 1));
-    if (!smartOn() || !M.sentRest || !ids) return workInSentOn() && M.sentRest ? sort([...groups, ...restOf(ids).filter(g => g.working)]) : groups;
+    if (!smartOn() || !M.sentRest || !ids) return M.sentRest ? sort([...groups, ...restOf(ids).filter(g => g.working)]) : groups;
     // Wizard-ux issue 2200: a waiting task whose thread (a hidden worker, no row of its own) the owner voted Didn't need
     // me is here instead of Inbox, drawn as its task row, until the vote is taken back or the agent replies again.
     const taken = new Set(groups.map(g => g.thread).filter(Boolean)), voted = [];
