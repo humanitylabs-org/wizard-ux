@@ -6,7 +6,8 @@ import { withShellParts } from './fixtures/shell-parts.mjs';
 // wizard-ux issue 2175: on the Android app the chat's own mic stopped early. Two shell halves, run from their real source
 // for a thread of every agent kind (main, host-profile, container, restricted): a ghost second tap right after the start
 // is not a Send, and a take Android ends on its own (RecorderService `stopped`: mic lost, the notification's Stop) stays
-// on the orb, paused and kept, still pinned to the thread it was recorded in.
+// on the orb, paused and kept, still pinned to the thread it was recorded in. tests/qa-thread-record-composer.cjs runs
+// both in a real browser with a stand-in recorder bridge, through to the reply it sends and its upload's name.
 const src = f => readFileSync(new URL('../web/' + f, import.meta.url), 'utf8');
 const section = (s, a, b) => { const i = s.indexOf(a); assert.ok(i >= 0, a); return s.slice(i, s.indexOf(b, i)); };
 const KINDS = [['main', 'hermes', 'thread-main'], ['host-profile', 'host-ops', 'thread-host'], ['container', 'box', 'thread-box'], ['restricted', 'locked', 'thread-locked']];

@@ -25,7 +25,7 @@ test('every wizard/* switch names who filed it (filed_by), from the team list or
     assert.ok(NAMES.includes(m.filed_by), `${id}: filed_by "${m.filed_by}" is one of ${NAMES.join(', ')}`);
     assert.equal(m.author, 'wizard', `${id}: the package author (trust namespace) stays wizard`);
   }
-  // Known filers from the issue (wizard-ux#2088 by Oscar, #2120 by Miguel, #2195 by James, no issue = Wizard team).
+  // Known filers from the issue (wizard-ux#2088 by Oscar, #2195 by James, no issue = Wizard team).
   assert.equal(manifest('wizard/matched-chats').filed_by, 'Miguel');
   assert.equal(manifest('wizard/attention-triage').filed_by, 'James');
   assert.equal(manifest('wizard/update-bug-reports').filed_by, 'Wizard team');
