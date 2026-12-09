@@ -357,7 +357,8 @@
     const name = who => (authorList || []).find(a => a.id === who)?.name || who;
     // Release-wide features are ordinary settings on their own pages (settingRow below), never tweaks.
     // Share feature counts lives in Settings › Privacy, on for everyone (wizard-ux issue 2053, was wizard/feature-counts-privacy).
-    const exp = s.tweaks.filter(t => !t.builtin && !(E.desktopViews?.length && t.layout) && t.id !== 'wizard/try-feature-counts');
+    // Owner settings (manifest `setting`, wizard-agent-service issue 771) live on their own page (ownerSettingRows below).
+    const exp = s.tweaks.filter(t => !t.builtin && !t.setting && !(E.desktopViews?.length && t.layout) && t.id !== 'wizard/try-feature-counts');
     const views = E.desktopViews || [];
     const viewPicker = E.dials ? dialsHtml(E.dials) : views.length ? `<div class="tw-group"><h4>Shell view</h4><p class="st-hint">On this desktop</p><div role="radiogroup" aria-label="Shell view">${views.map(v => `<button type="button" class="st-row wz-row" data-desktop-view="${esc(v.id)}" role="radio" aria-checked="${E.desktopView === v.id}"><span class="st-tx"><b>${esc(v.name)}</b></span><span aria-hidden="true">${E.desktopView === v.id ? '●' : '○'}</span></button>`).join('')}</div></div>` : '';
     // Views are chosen per type of device (desktop / phone): only the ones this one can wear, marked as such.
@@ -825,6 +826,15 @@
   /* Features on for everyone (catalog `defaults`) are plain settings where they act: one switch each, no author. */
   const settingRow = id => { const t = window.WosExperience?.state.tweaks.find(x => x.id === id && x.builtin); return t ? tweakSwitches([t], 'data-tweak-toggle', window.WosExperience.state.busy) : ''; };
   const settingAct = (ctx, el) => { const pick = el.closest('[data-choice-pick]'); if (pick) { void window.WosExperience?.choose?.(pick.dataset.choiceGroup, pick.dataset.choicePick)?.catch?.(e => ctx.toast?.('!', e.message, 2400)); return true; } const a = el.closest('[data-chat-tweak]'); if (a) return tweakCardTap(a, ctx.toast); const b = el.closest('[data-tweak-toggle]'); if (!b) return false; if (typeof askIntercept === 'function' && askIntercept(b.dataset.tweakToggle)) return true; void window.WosExperience.toggle(b.dataset.tweakToggle).catch(e => ctx.toast?.('!', e.message, 2400)); return true; };
+  /* Owner settings (wizard-agent-service issue 771, James 9 Dec 2026): a switch whose manifest names `setting: "<page>"`
+   * is a lasting choice, not an experiment. One plain switch row each on that page (no author, on both channels:
+   * experience.js never locks it), same toggle and look.json choice as before, so what the box reads is unchanged. */
+  const ownerSettings = page => (window.WosExperience?.state.tweaks || []).filter(t => t.setting === page && !t.builtin && !t.view && !t.locked).sort(byName);
+  // Pages that hold one today; a switch on another page adds its page here (and a help line for its section).
+  for (const page of ['chats']) register({ id: 'owner-settings-' + page, page, aliases: page === 'chats' ? ['attention-triage', 'inbox-settings'] : [],
+    available: () => ownerSettings(page).length > 0,
+    html: () => { const rows = ownerSettings(page); return rows.length ? `<div class="st-group" data-owner-settings="${esc(page)}">${page === 'chats' ? '<h4>Inbox</h4>' : ''}${tweakSwitches(rows, 'data-tweak-toggle', window.WosExperience.state.busy)}</div>` : ''; },
+    act: settingAct });
   register({ id: 'home-network', page: 'appearance', html: () => { const r = settingRow('wizard/machines-home'); return r ? `<div class="st-group"><h4>Home</h4>${r}</div>` : ''; }, act: settingAct });
   register({ id: 'skin-frame', available: () => !!window.WosSkin, html() {
     return '<div class="st-group sf-section"><details class="st-advanced"><summary>Advanced</summary><button class="sf-import" data-skinimport>Import skin JSON</button><input type="file" data-skinfile accept="application/json,.json" hidden><p data-skinimport-status role="status"></p></details></div>';

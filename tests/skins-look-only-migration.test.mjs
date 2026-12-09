@@ -140,7 +140,7 @@ test('wearing an old own skin later changes no feature: only the skin worn at th
 test('For everyone: nothing experimental runs, whatever the skin chose', async () => {
   const s = device(null, { mix: OLD_MIX, recipe: OLD_RECIPE, channel: 'stable' }); await s.E.refresh();
   assert.deepEqual(s.running(), []);
-  assert.ok(s.E.state.tweaks.filter(t => !t.builtin && !t.view).every(t => t.on === false && t.locked));
+  assert.ok(s.E.state.tweaks.filter(t => !t.builtin && !t.view && !t.setting).every(t => t.on === false && t.locked));
 });
 
 test('look sync: a shared look.json still carrying the old switch adopts the rest and ignores it', async () => {
