@@ -1,8 +1,8 @@
 // Browser QA for wizard-os issue 1222: zoom in and out on a picture in Wizard's media viewer (web/core/chat-kit.js),
-// switch wizard/image-zoom. Real Chromium, the real chat-kit.js + chats.css, a detailed 2400×1600 picture.
+// on for everyone (9 Dec 2026). Real Chromium, the real chat-kit.js + chats.css, a detailed 2400×1600 picture.
 //   QA_PLAYWRIGHT=<path to playwright> node tests/qa-image-zoom.cjs
-//   QA_WEB=<another web/ dir, e.g. main's> QA_EXPECT=broken: the switch-on checks must fail there.
-//   QA_SHOTS=<dir>: phone screenshots with the switch off (before.png) and on, zoomed in (after.png).
+//   QA_WEB=<another web/ dir, e.g. main's> QA_EXPECT=broken: the checks must fail there (a build without the feature).
+//   QA_SHOTS=<dir>: phone screenshot, zoomed in (after.png).
 const http = require('http'), fs = require('fs'), path = require('path');
 const { chromium } = require('../tools/qa-playwright.cjs');
 const WEB = process.env.QA_WEB ? path.resolve(process.env.QA_WEB) : path.join(__dirname, '..', 'web');
@@ -10,20 +10,20 @@ const SHOTS = process.env.QA_SHOTS || '';
 const cells = Array.from({ length: 48 }, (_, i) => { const x = (i % 8) * 300, y = Math.floor(i / 6.0001 / 1.3333) * 200;
   return `<rect x="${x + 20}" y="${(Math.floor(i / 8)) * 266 + 30}" width="260" height="210" rx="18" fill="hsl(${i * 37 % 360} 55% 42%)"/><text x="${x + 40}" y="${(Math.floor(i / 8)) * 266 + 140}" font-size="13" font-family="sans-serif" fill="white">detail ${i}: tiny print you zoom to read</text>`; }).join('');
 const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="2400" height="1600"><rect width="2400" height="1600" fill="#1d3557"/>${cells}</svg>`;
-const page = tw => `<!doctype html><html${tw ? ' data-tweaks="wizard/image-zoom"' : ''}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+const page = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <link rel="stylesheet" href="/core/chats.css"><style>body{margin:0;background:#111}#device{position:fixed;inset:0}</style></head><body><div id="device"></div>
 <script src="/core/chat-kit.js"></script></body></html>`;
 const server = http.createServer((req, res) => {
   const u = new URL(req.url, 'http://x');
-  if (u.pathname === '/' || u.pathname === '/on') { res.writeHead(200, { 'content-type': 'text/html' }); return res.end(page(u.pathname === '/on')); }
+  if (u.pathname === '/') { res.writeHead(200, { 'content-type': 'text/html' }); return res.end(page); }
   if (u.pathname === '/plan.svg') { res.writeHead(200, { 'content-type': 'image/svg+xml' }); return res.end(svg); }
   const file = path.join(WEB, u.pathname);
   if (!file.startsWith(WEB) || !fs.existsSync(file)) { res.writeHead(404); return res.end(); }
   res.writeHead(200, { 'content-type': file.endsWith('.css') ? 'text/css' : 'text/javascript' }); fs.createReadStream(file).pipe(res);
 });
 const fails = [], ok = (c, m) => { if (!c) fails.push(m); console.log((c ? 'ok   ' : 'FAIL ') + m); };
-async function open(p, base, on) {
-  await p.goto(base + (on ? 'on' : '')); await p.waitForFunction(() => !!window.WosChat?.viewer);
+async function open(p, base) {
+  await p.goto(base); await p.waitForFunction(() => !!window.WosChat?.viewer);
   await p.evaluate(() => WosChat.viewer.open([{ url: '/plan.svg', kind: 'image', name: 'Floor plan' }, { url: '/plan.svg?2', kind: 'image', name: 'Second' }], 0));
   await p.waitForFunction(() => document.querySelector('.mv-stage img')?.naturalWidth > 0); await p.waitForTimeout(350);
 }
@@ -44,9 +44,9 @@ const near = (a, b, eps = .01) => Math.abs(a - b) <= eps;
   const base = `http://127.0.0.1:${server.address().port}/`;
   const browser = await chromium.launch();
   try {
-    // ---- Desktop, switch on ----
+    // ---- Desktop ----
     const d = await browser.newPage({ viewport: { width: 1280, height: 800 } });
-    await open(d, base, true);
+    await open(d, base);
     let s = await state(d);
     ok(s.buttons && s.label === '100%', `desktop: − / 100% / + buttons show for a picture (label ${s.label})`);
     await d.click('.mv-zoom [data-mv="zin"]'); await d.waitForTimeout(300); s = await state(d);
@@ -80,9 +80,9 @@ const near = (a, b, eps = .01) => Math.abs(a - b) <= eps;
     s = await state(d); ok(near(s.s, 3, .001), `desktop: a Mac trackpad pinch (gesture events) zooms (scale ${s.s})`);
     await d.close();
 
-    // ---- Phone (touch), switch on ----
+    // ---- Phone (touch) ----
     const ctx = await browser.newContext({ viewport: { width: 412, height: 860 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
-    const p = await ctx.newPage(); await open(p, base, true);
+    const p = await ctx.newPage(); await open(p, base);
     s = await state(p);
     ok(s.buttons && s.zoom && s.zoom.r <= 412 && s.zoom.l >= s.title, `phone: zoom buttons fit the top bar at 412 px (${JSON.stringify(s.zoom)})`);
     const cdp = await ctx.newCDPSession(p), tp = pts => pts.map((q, i) => ({ x: q[0], y: q[1], id: i }));
@@ -102,21 +102,6 @@ const near = (a, b, eps = .01) => Math.abs(a - b) <= eps;
     s = await state(p); const gotT = picAt(s, tx, ty);
     ok(near(s.s, 2.5, .001) && near(gotT[0], wantT[0]), `phone: double-tap zooms into the tapped spot (scale ${s.s}; ${wantT[0].toFixed(3)} -> ${gotT[0].toFixed(3)})`);
     await ctx.close();
-
-    // ---- Switch off: as before ----
-    const c0 = await browser.newContext({ viewport: { width: 412, height: 860 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
-    const o = await c0.newPage(); await open(o, base, false);
-    s = await state(o);
-    ok(!s.buttons && !s.zoom, 'switch off: no zoom buttons');
-    if (SHOTS) await o.screenshot({ path: path.join(SHOTS, 'before.png') });
-    await c0.close();
-    const od = await browser.newPage({ viewport: { width: 1280, height: 800 } }); await open(od, base, false);
-    await od.mouse.move(900, 520); await od.keyboard.down('Control'); await od.mouse.wheel(0, -200); await od.keyboard.up('Control'); await od.keyboard.press('+'); await od.waitForTimeout(250);
-    s = await state(od); ok(s.s === 1, `switch off: Ctrl+wheel and + do nothing, as before (scale ${s.s})`);
-    await od.mouse.dblclick(900, 520); await od.waitForTimeout(350); s = await state(od);
-    const mid = await od.evaluate(() => WosChat.viewer.state);
-    ok(mid.scale === 2.5 && mid.x === 0 && mid.y === 0, `switch off: double-click is still the fixed centred 2.5× (scale ${mid.scale}, x ${mid.x}, y ${mid.y})`);
-    await od.close();
   } finally { await browser.close(); server.close(); }
   const broken = process.env.QA_EXPECT === 'broken';
   if (broken) { console.log(fails.length ? `expected failures on this build: ${fails.length}` : 'UNEXPECTED: all checks passed'); process.exit(fails.length ? 0 : 1); }

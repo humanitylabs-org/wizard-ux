@@ -27,7 +27,7 @@ function shell(tweaks) {
 }
 
 test('no switch: the first three entries show the hint above the handle, never a toast; the fourth shows neither', () => {
-  for (const tweaks of [undefined, '', 'wizard/image-zoom', 'wizard/full-screen-restyle']) {
+  for (const tweaks of [undefined, '', 'wizard/update-bug-reports', 'wizard/full-screen-restyle']) {
     const s = shell(tweaks);
     const seen = [1, 2, 3, 4].map(() => s.enter());
     assert.deepEqual(seen.map(x => x.immersive), [true, true, true, true]);
