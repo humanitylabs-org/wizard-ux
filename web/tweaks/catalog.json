@@ -66,7 +66,8 @@
     "wizard/messenger-default",
     "wizard/status-marks",
     "wizard/inbox-cards",
-    "wizard/phone-bar-bubbles-small"
+    "wizard/phone-bar-bubbles-small",
+    "wizard/hermes-behind-pin"
   ],
   "defaults": [
     "wizard/update-hold-open"
