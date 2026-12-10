@@ -435,7 +435,8 @@ window.WizCore.chats = function createChats(H) {
   // Notification-thread only: hand it to the agent to stop or fix (the package sends the ask).
   const NACT = { resolve: { label: 'Resolve this', icon: '<svg viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0 5 5L12 19l-3 1 1-3 7.7-7.7M5 5l3 3"/></svg>', hint: 'Ask Wizard to stop these or fix the cause' }, restore: { ...ACT.restore, label: 'Restore', hint: 'Move back to your inbox' } };
   draftsLate({ NACT });
-  const actionLabel = (s, a, compact = false) => a === 'done' && followUpActive(s) ? 'Archive for now'
+  // Issue 2719 (switch wizard/context-chat-actions): work still underway archives "for now" too.
+  const actionLabel = (s, a, compact = false) => a === 'done' && (followUpActive(s) || !!globalThis.WizCore?.contextActions?.underway?.(s)) ? 'Archive for now'
     : a === 'stop_watch' && compact ? 'Stop' : ACT[a].label;
   const owner = id => (H.owner ? H.owner(id) : id);
   /* ---- Agents MVP: per-agent Chats. A window pinned to a non-default agent (w.agent) lists only that agent's
