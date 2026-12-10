@@ -40,11 +40,11 @@ class El extends EventTarget {
   querySelectorAll(s) { const all = this.children.flatMap(n => [n, ...n.querySelectorAll('*')]); return all.filter(n => s === '*' || s === n.tagName.toLowerCase() || (s.startsWith('.') && n.className.split(' ').includes(s.slice(1))) || (s.startsWith('[data-workspace-id=') && n.dataset.workspaceId === s.match(/="([^"]+)"/)[1])); }
   querySelector(s) { return this.querySelectorAll(s)[0] || null; }
 }
-function boot({ native = false, items = [], devices = { this: { wizard: 'Local Wizard' }, devices: [], managed: [] }, local = [], shell = 'desktop', call, hash = '', timers = null, reach = null } = {}) {
+function boot({ native = false, items = [], devices = { this: { wizard: 'Local Wizard' }, devices: [], managed: [] }, local = [], shell = 'desktop', call, hash = '', timers = null, reach = null, tweaks = '' } = {}) {
   const win = new EventTarget(), body = new El('body'), html = new El('html'), slot = new El('div'), data = new Map([['wos.workspaces.v1', JSON.stringify(local)], ...(reach ? [['wos.workspaces.reach.v1', JSON.stringify(reach)]] : [])]), stack = [], toasts = [], calls = [], nav = [], replaced = [], hooks = {};
   const document = { body, documentElement: html, createElement: tag => new El(tag), createElementNS: (_ns, tag) => new El(tag), querySelector: () => slot, querySelectorAll: () => [], getElementById: () => body };
   const host = { env: { shell }, route: () => ({ view: 'desk', desk: 0 }), on: (k, fn) => { hooks[k] = fn; }, listen: (el, k, fn) => el.addEventListener(k, fn), mount: n => body.append(n), toast: x => toasts.push(x), back: { push(fn) { stack.push(fn); return () => { const at = stack.indexOf(fn); if (at >= 0) stack.splice(at, 1); }; } } };
-  let setup;
+  let setup; html.dataset.tweaks = tweaks;
   win.wizardUX = { native: { workspaces: native } };
   win.WizCore = { bridge: { call: async (method, params) => { calls.push({ method, params }); return call ? call(method, params) : method === 'workspaces.list' ? { active: items[0]?.id, items } : { ok: true }; } } };
   win.WosResources = { state: { devices } };
@@ -383,4 +383,52 @@ test('wizard-ux#1670: arriving from another Wizard marks it reached; managed and
   assert.ok(nh.includes('data-wizard-rename="two"') && nh.includes('data-wizard-remove="two"'));
   assert.ok(!nh.includes('data-wizard-address='), 'the native app owns addresses in its own list');
   await assert.rejects(n.w.move('two', 'https://x.test'), /app that owns/);
+});
+
+// wizard-ux#2690 (switch wizard/always-wizard-switcher): the phone switcher shows with one Wizard as its name, opens a
+// bottom sheet, and a QR scanned from that sheet saves the Wizard and switches to it at once. Off: unchanged; desktop:
+// unchanged with the switch on.
+const ALWAYS = 'wizard/always-wizard-switcher';
+const words = n => n.querySelectorAll('b')[0]?.textContent ?? n.textContent;
+test('always switcher: phone shows the current Wizard with one, as a name; off and desktop stay hidden', async () => {
+  for (const [shell, tweaks, shown] of [['phone', ALWAYS, true], ['phone', '', false], ['desktop', ALWAYS, false]]) {
+    const b = boot({ shell, tweaks }); b.start(); await b.w.list();
+    const control = (shell === 'desktop' ? b.slot : b.body).querySelector('button');
+    assert.equal(control.hidden, !shown, `${shell} ${tweaks || 'off'}`);
+    assert.equal(control.querySelector('.wz-workspaces-name')?.textContent ?? '', shown ? 'Local Wizard' : '');
+    assert.equal(control.querySelector('.wz-workspaces-avatar')?.textContent ?? '', shown ? 'L' : '');
+    assert.equal(control.getAttribute('aria-haspopup'), shown ? 'dialog' : 'menu');
+  }
+});
+test('always switcher: one Wizard opens the bottom sheet; Add a Wizard scans and switches at once', async () => {
+  const b = boot({ shell: 'phone', tweaks: ALWAYS }); b.start(); await b.w.list();
+  const scans = [], switched = [];
+  b.win.WizardOSNative = { scanWizardQr: () => { scans.push(1); return 'started'; }, switchWizard: o => { switched.push(o); return 'started'; }, knownWizards: () => '[]' };
+  b.body.querySelector('button').dispatchEvent(new Event('click'));
+  const panel = b.body.querySelector('.wz-workspaces-panel');
+  assert.ok(panel?.className.includes('is-picker'), 'the switcher sheet is open'); assert.equal(panel.getAttribute('role'), 'dialog');
+  const rows = panel.querySelectorAll('button');
+  assert.deepEqual(rows.map(words), ['Local Wizard', 'Add a Wizard', 'Enter an address instead'], 'no Manage Wizards with one');
+  assert.equal(rows[0].getAttribute('aria-checked'), 'true');
+  rows[1].dispatchEvent(new Event('click')); assert.equal(scans.length, 1, 'one tap opens the camera');
+  b.win.dispatchEvent(Object.assign(new Event('wos-wizard-scan'), { detail: { ok: true, origin: 'https://mac.test' } }));
+  await new Promise(r => setImmediate(r));
+  assert.deepEqual(plain(b.w.snapshot().items.map(v => v.url)), ['https://here.test/', 'https://mac.test/'], 'saved');
+  assert.deepEqual(switched, ['https://mac.test'], 'switched to it, no Wizard added step');
+  assert.equal(b.body.querySelector('.wz-workspaces-panel'), null, 'sheet closed');
+});
+test('always switcher: two Wizards list both with Manage; a tap switches; no camera keeps the typed Add sheet', async () => {
+  const b = boot({ shell: 'phone', tweaks: ALWAYS, local: [remote()] }); b.start(); await b.w.list();
+  b.body.querySelector('button').dispatchEvent(new Event('click'));
+  const rows = b.body.querySelector('.wz-workspaces-panel').querySelectorAll('button');
+  assert.deepEqual(rows.map(words), ['Local Wizard', 'Other Wizard', 'Add a Wizard', 'Manage Wizards']);
+  assert.deepEqual(rows.slice(0, 2).map(r => r.getAttribute('aria-checked')), ['true', 'false']);
+  rows[2].dispatchEvent(new Event('click'));
+  const sheet = b.body.querySelector('.is-sheet');
+  assert.ok(sheet && !sheet.className.includes('is-picker'), 'typed Add a Wizard sheet');
+  assert.equal(sheet.querySelectorAll('input').length, 2);
+  b.stack.at(-1)(); b.body.querySelector('button').dispatchEvent(new Event('click'));
+  b.body.querySelector('.wz-workspaces-panel').querySelectorAll('button')[1].dispatchEvent(new Event('click'));
+  await new Promise(r => setImmediate(r));
+  assert.equal(b.nav.length, 1, 'a browser opens the other Wizard'); assert.match(b.nav[0], /^https:\/\/other\.test\//);
 });

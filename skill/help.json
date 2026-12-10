@@ -404,6 +404,10 @@
       "help": "Both chat apps share one look.",
       "where": "Settings › Try new features › Chats and Messenger as a matched pair"
     },
+    "wizard/always-wizard-switcher": {
+      "help": "Phone.",
+      "where": "Settings › Try new features › Wizard switcher always at top left"
+    },
     "wizard/reply-card-swap": {
       "help": "Summary card or full reply.",
       "where": "Settings › Try new features › Summary or full reply"

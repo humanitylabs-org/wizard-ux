@@ -23,7 +23,8 @@
     "wizard/tg-sizing",
     "wizard/text-size",
     "wizard/matched-chats",
-    "wizard/attention-triage"
+    "wizard/attention-triage",
+    "wizard/always-wizard-switcher"
   ],
   "defaults": [],
   "promotedDefaults": [],
