@@ -33,6 +33,13 @@ const THREADS = {
     { role: 'assistant', content: `Two fields:\n\n${link(H, 'two-fields')}&from=me` },
   ],
 };
+// Agent chat parity (AGENTS.md): a host-profile, a container and a restricted agent each hand over the same app in a
+// chat of their own, loaded through their own route (?agent=<id>); each gets the same single Install.
+const AGENTS = [{ id: 'hermes', label: 'Wizard QA', harness: 'hermes', privacy: 'standard', is_default: true, status: 'running', appearance: { glyph: 'w', hue: 260 }, model: { provider: 'anthropic', model: 'claude-opus-4' } }];
+const KINDS = [['qa-host', 'host-profile'], ['qa-container', 'container'], ['qa-restricted', 'restricted']];
+for (const [id, kind] of KINDS) AGENTS.push({ id, label: kind, kind, harness: 'hermes', privacy: kind === 'restricted' ? 'private' : 'standard', status: 'running', appearance: { glyph: id[3], hue: 120 }, model: { provider: 'anthropic', model: 'claude-opus-4' } });
+const AGENT_OF = { 'qa-build': '', 'qa-forged': '' };
+for (const [id, kind] of KINDS) { THREADS['qa-build-' + id] = [{ role: 'user', content: `Build me a calculator (${kind})` }, { role: 'assistant', content: `From the ${kind} agent: Galaxy Calc is ready.\n\n${link(H)}\nTap Install to add it to your Apps.` }]; AGENT_OF['qa-build-' + id] = id; }
 const row = (id, n) => ({ id, title: id === 'qa-build' ? 'Galaxy Calc' : 'Not install links', runtime: 'direct', status: 'completed', updated_at: new Date(now).toISOString(), updatedAt: new Date(now).toISOString(), message_count: n, messageCount: n, archived: false, preview: 'ok' });
 const report = { switch: ON ? 'on' : 'off', cases: [] };
 (async () => {
@@ -71,9 +78,12 @@ const report = { switch: ON ? 'on' : 'off', cases: [] };
             return r.fulfill({ status: 404, body: 'No synthetic static asset' });
           }
           if (p === '/wizard/v1/ui-preferences') return r.fulfill({ json: { migrations: { 'launcher-seed-v1': true } } });
-          if (p === '/wizard/hermes/api/sessions') return r.fulfill({ json: { data: Object.keys(THREADS).map(t => row(t, THREADS[t].length)), has_more: false } });
+          if (p === '/wizard/v1/bootstrap') return r.fulfill({ json: { bootstrap: 1, settings: { agent: { name: 'Wizard QA' } }, capabilities: {}, endpoints: {} } });
+          if (p === '/wizard/v1/agents') return r.fulfill({ json: { agents: AGENTS } });
+          if (p === '/wizard/hermes/api/sessions') { const ag = u.searchParams.get('agent') || ''; entry.lists = (entry.lists || 0) + (ag ? 1 : 0); return r.fulfill({ json: { data: Object.keys(THREADS).filter(t => AGENT_OF[t] === ag).map(t => row(t, THREADS[t].length)), has_more: false } }); }
           const m = p.match(/^\/wizard\/hermes\/api\/sessions\/([a-z-]+)(\/messages)?$/);
-          if (m && THREADS[m[1]]) return r.fulfill({ json: m[2] ? { messages: THREADS[m[1]].map((x, i) => ({ ...x, timestamp: now / 1000 - 600 + i * 60 })) } : { session: row(m[1], THREADS[m[1]].length) } });
+          if (m && THREADS[m[1]] && (u.searchParams.get('agent') || '') !== AGENT_OF[m[1]]) { (entry.wrongRoute ||= []).push(p + u.search); return r.fulfill({ status: 404, json: { error: 'not this agent' } }); }
+          if (m && THREADS[m[1]]) { if (AGENT_OF[m[1]]) (entry.routedReads ||= []).push(p + u.search); return r.fulfill({ json: m[2] ? { messages: THREADS[m[1]].map((x, i) => ({ ...x, timestamp: now / 1000 - 600 + i * 60 })) } : { session: row(m[1], THREADS[m[1]].length) } }); }
           return r.fulfill({ json: ownerRead(p) });
         });
         const page = await context.newPage(); page.on('pageerror', e => entry.errors.push(e.message));
@@ -83,7 +93,8 @@ const report = { switch: ON ? 'on' : 'off', cases: [] };
         const openThread = async id => {
           await page.evaluate(phone => phone ? __wos.openSheet('inbox') : __wux.openChatsList(), phone);
           const r = page.locator(`.ch-list [data-chopen="${id}"]`).filter({ visible: true }).first();
-          await r.waitFor(); await r.click();
+          for (let i = 0; i < 20 && !(await r.isVisible().catch(() => false)); i++) { const back = page.locator('.ch-back').filter({ visible: true }).first(); if (await back.isVisible().catch(() => false)) await back.click().catch(() => {}); await page.waitForTimeout(300); }
+          await r.waitFor({ timeout: 15000 }); await r.click();
           await page.locator('.ch-thread .msg.a').filter({ visible: true }).first().waitFor();
           await page.waitForTimeout(800);
         };
@@ -126,6 +137,22 @@ const report = { switch: ON ? 'on' : 'off', cases: [] };
           await openThread('qa-forged');
           entry.forged = await page.locator('.ch-thread .msg').filter({ visible: true }).evaluateAll(ms => ms.map(m => [...m.querySelectorAll('.mmeta button')].map(b => b.textContent.trim())));
           assert.equal(await inst().count(), 0, 'no Install for forged links: ' + JSON.stringify(entry.forged));
+          // 4. Routed chats: each agent's own handoff, read through its own route, gets the same single Install.
+          entry.routed = {};
+          for (const [id, kind] of KINDS) {
+            await openThread('qa-build-' + id);
+            assert.match(await page.locator('.ch-thread').filter({ visible: true }).first().innerText(), new RegExp(`From the ${kind} agent`), kind + ': its own chat');
+            assert.equal(await inst().count(), 1, kind + ': one Install');
+            const n = entry.posts.length;
+            await inst().first().click();
+            await page.waitForFunction(() => [...document.querySelectorAll('iframe')].some(f => { try { return f.src.includes('/store/index.html') && f.contentWindow.document.querySelector('#sheet [data-build-sheet]'); } catch { return false; } }), null, { timeout: 15000 });
+            const sf = page.frames().find(x => x.url().includes('/store/index.html'));
+            await sf.locator(`#sheet [data-build-sheet="${want}"]`).waitFor({ timeout: 15000 });
+            entry.routed[kind] = { sheet: (await sf.locator('#sheet h2').first().innerText()), installs: entry.posts.length - n };
+            assert.equal(entry.posts.length, n, kind + ': no install request from the tap');
+            await sf.locator('#sheet [data-back]').first().click().catch(() => {});
+          }
+          assert.ok((entry.routedReads || []).length >= 3 && KINDS.every(([id]) => entry.routedReads.some(x => x.includes('qa-build-' + id) && x.includes('agent=' + id))), 'each routed chat was read through its own route: ' + JSON.stringify(entry.routedReads));
         }
         assert.ok(entry.posts.every(x => x.body?.operation === 'preview'), 'only the preview flow may post: ' + JSON.stringify(entry.posts));
         assert.deepEqual(entry.errors, [], 'browser errors');

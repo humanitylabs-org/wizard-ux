@@ -87,11 +87,14 @@ test('two apps in one chat: each newest handoff gets its own Install', () => {
   assert.deepEqual(out.map(h => acts(h).map(a => a[0])), [['Install'], ['Install']]);
 });
 
-// Agent chat parity (AGENTS.md): the main agent's chat and a host-profile, container and restricted agent's chat with the
-// same thread id render through the same turnHtml; the action depends only on the reply's own text and this chat's turns.
-for (const kind of ['main', 'host-profile', 'container', 'restricted']) test(`main versus routed: a ${kind} chat gets the same single Install`, () => {
-  const rows = BUILD_CHAT.map(r => (kind === 'main' ? r : { ...r, agent: `qa-${kind}` }));
-  assert.deepEqual(thread(rows).map(h => acts(h).map(a => a[0])), [['Out of date'], ['Install']]);
+// Agent chat parity (AGENTS.md): the main agent's chat and a host-profile, container and restricted agent's chat load
+// through their own routes in tests/qa-build-install-action.cjs (the production shell, each read with ?agent=<id>; each
+// gets one Install, the Store's sheet and no install request). Here: the action reads only the reply's own text and
+// this chat's turns, so a routed agent's rows (which carry their agent) render the same single Install.
+test('main versus routed rows: the same single Install and Out of date', () => {
+  const main = thread(BUILD_CHAT).map(h => acts(h).map(a => a[0]));
+  assert.deepEqual(main, [['Out of date'], ['Install']]);
+  for (const kind of ['host-profile', 'container', 'restricted']) assert.deepEqual(thread(BUILD_CHAT.map(r => ({ ...r, agent: `qa-${kind}` }))).map(h => acts(h).map(a => a[0])), main, kind);
 });
 
 test('the tap opens the Store\'s Install sheet through the deep link and sends nothing', () => {
