@@ -6,8 +6,10 @@
 // 2. each name is much larger (at least 13 px on 412, 11 px on 360; 10.5 px before this shipped), shown whole (no
 //    ellipsis), under its icon and inside the bar, the Chats badge not covering it;
 // 3. the bar keeps its height and place, and the orb keeps its size and place.
-// QA_LONG=1 pins YouTube Music in the slot and opens Troubleshooter in Apps: long names wrap onto a second line, never
-// cut, the icon at least today's 22 px. QA_IOS=1 is an iPhone (its bar is 78 px with a 28 px bottom strip): the tiles
+// 4. a link page opened from a chat (no installed app, wizard-ux issue 2723) leaves the Apps tile named Apps, never the
+//    page's title.
+// QA_LONG=1 pins YouTube Music in the slot and opens Troubleshooter in Apps: long names stay on one line (wizard-ux issue
+// 2723: never a second line), shown whole in a smaller type, never cut. QA_IOS=1 is an iPhone (its bar is 78 px with a 28 px bottom strip): the tiles
 // still reach the bar's bottom.
 // QA_EXTRA=capsule adds wizard/phone-bar-capsule (the lit bar is on for everyone), to check the
 // selected-tab looks still work on the big bar.
@@ -31,6 +33,7 @@ const report = { origin, web, skin: SKIN, width: W, extra: EXTRA, long: LONG, io
 const APPS = [['messenger', 'Messenger'], ['wizard-calendar', 'Calendar'], ['notes', 'Notes'], ['youtube-music', 'YouTube Music'], ['wizard-troubleshooter', 'Troubleshooter']];
 const SLOT = LONG ? 'youtube-music' : 'messenger', IN_APPS = LONG ? 'wizard-troubleshooter' : 'notes';
 const NAMES = { slot: LONG ? 'YouTube Music' : 'Messenger', apps: LONG ? 'Troubleshooter' : 'Notes' };
+const LINK = '/morning-previews/bring-exports-later/', LINK_TITLE = 'WizardOS · Importer: bring your AI · mockup';
 const stub = name => `<!doctype html><meta name="viewport" content="width=device-width"><body style="margin:0;font:16px system-ui;background:#111;color:#eee"><p style="padding:16px">${name}</p></body>`;
 const now = Math.floor(Date.now() / 1000);
 const sessions = Array.from({ length: 14 }, (_, i) => ({ id: 'qa-s' + i, title: `Chat number ${i + 1} about the plan`, source: 'webui', started_at: now - i * 3600, last_active: now - i * 3600, message_count: 4, preview: `Last words of chat ${i + 1}` }));
@@ -57,6 +60,7 @@ const sessions = Array.from({ length: 14 }, (_, i) => ({ id: 'qa-s' + i, title: 
         if (p.includes('/api/')) return r.fulfill({ json: p.endsWith('switches') ? { contract: 'wizard.app-switches/1', switches: [] } : { ok: true, result: {} } });
         return r.fulfill({ status: 200, contentType: 'text/html', body: stub(app[1]) });
       }
+      if (p === LINK) return r.fulfill({ status: 200, contentType: 'text/html', body: stub(LINK_TITLE).replace('<body', `<title>${LINK_TITLE}</title><body`) });
       if (!['GET', 'HEAD'].includes(method)) {
         if (method === 'PUT' && p === '/wizard/thread-seen') return r.fulfill({ json: { ok: true, state: q.postDataJSON() } });
         if (['PATCH', 'PUT'].includes(method) && p === '/wizard/v1/ui-preferences') return r.fulfill({ json: {} });
@@ -107,14 +111,14 @@ const sessions = Array.from({ length: 14 }, (_, i) => ({ id: 'qa-s' + i, title: 
       return { dock, pad, safe, ios: document.documentElement.hasAttribute('data-phone-nav-ios'), tiles, orb: q(wrap), ring: getComputedStyle(document.querySelector('#orbWrap .orb-ring')).display };
     });
     const sizes = W >= 400 ? { ic: 32, nm: 13 } : { ic: 26, nm: 11 };
-    const checkOn = (b, where) => {
-      assert.deepEqual(b.tiles.map(t => t.label), ['Home', EXTRA === 'capsule' ? 'AI' : 'AI Chats', NAMES.slot, NAMES.apps], `${where}: the four tiles`);
+    const checkOn = (b, where, apps = NAMES.apps) => {
+      assert.deepEqual(b.tiles.map(t => t.label), ['Home', EXTRA === 'capsule' ? 'AI' : 'AI Chats', NAMES.slot, apps], `${where}: the four tiles`);
       for (const t of b.tiles) {
-        const min = t.lines > 1 ? 22 : sizes.ic;
-        assert.ok(t.icon.w >= min && Math.abs(t.icon.w - t.icon.h) < 1, `${where} 1. ${t.sec} icon at least ${min} px, square ` + JSON.stringify(t.icon));
-        if (!LONG || !['slot', 'apps'].includes(t.sec)) assert.equal(t.lines, 1, `${where} 2. ${t.sec} name on one line`);
+        assert.ok(t.icon.w >= sizes.ic && Math.abs(t.icon.w - t.icon.h) < 1, `${where} 1. ${t.sec} icon at least ${sizes.ic} px, square ` + JSON.stringify(t.icon));
+        assert.equal(t.lines, 1, `${where} 2. ${t.sec} name on one line ` + JSON.stringify([t.label, t.name]));
+        const long = t.label.length > 9; // (a name longer than Messenger's gets a smaller type to stay whole on its one line)
         assert.ok(t.tile.b >= b.dock.b - b.safe - 3, `${where} 1. ${t.sec} tile reaches the bar's bottom ` + JSON.stringify({ tile: t.tile, dock: b.dock }));
-        assert.ok(t.font >= sizes.nm, `${where} 2. ${t.sec} name at least ${sizes.nm} px ` + t.font);
+        assert.ok(t.font >= (long ? 8 : sizes.nm), `${where} 2. ${t.sec} name at least ${long ? 8 : sizes.nm} px ` + t.font);
         assert.ok(t.whole, `${where} 2. ${t.sec} name shown whole ` + JSON.stringify(t));
         assert.ok(t.name.t >= t.icon.b - 1 && t.name.b <= t.tile.b + .5 && t.icon.t >= b.dock.t, `${where} 2. ${t.sec} name under its icon, inside the bar ` + JSON.stringify({ t, dock: b.dock }));
         assert.ok(t.icon.l >= t.tile.l - .5 && t.icon.r <= t.tile.r + .5 && t.name.l >= t.tile.l - .5 && t.name.r <= t.tile.r + .5, `${where} 2. ${t.sec} fits its tile ` + JSON.stringify(t));
@@ -124,9 +128,13 @@ const sessions = Array.from({ length: 14 }, (_, i) => ({ id: 'qa-s' + i, title: 
     };
     const on = report.steps.on = await bar(); await shot('on');
     assert.equal(on.ios, IOS, 'the iPhone bar is ' + (IOS ? 'on' : 'off'));
-    if (LONG) assert.ok(on.tiles.some(t => t.lines > 1), 'a long name wraps ' + JSON.stringify(on.tiles.map(t => [t.label, t.lines])));
     checkOn(on, 'on');
     for (const sec of ['slot', 'apps', 'home', 'chats']) { await page.locator(`#dock .sec-tile[data-sec="${sec}"]`).click(); await nap(900); checkOn(report.steps['on-' + sec] = await bar(), 'on, ' + sec + ' in front'); }
+    // 4. a link page from a chat comes to the front in Apps: the tile stays Apps (wizard-ux issue 2723)
+    await page.evaluate(u => __wos.openLinkDesk(u, null), LINK); await nap(1500);
+    const link = report.steps['on-link'] = await bar(); await shot('link');
+    checkOn(link, 'on, a link page in front', 'Apps');
+    assert.ok(!link.tiles.some(t => /Importer|mockup/.test(t.label)), '4. no tile wears the page title ' + JSON.stringify(link.tiles.map(t => t.label)));
     assert.deepEqual(entry.errors, [], 'no page errors');
     report.ok = true;
   } catch (e) { report.ok = false; report.error = String(e.stack || e); }
