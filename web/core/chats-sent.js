@@ -66,8 +66,24 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
    * corrections (POST /wizard/v1/sent/<id>/correct). Back from Sent returns to Inbox (channelBack). */
   // The tabs: the main agent's own Chats list (phone, Classic desktop and the AI apps sidebar pane, its id::side window
   // whose channels open elsewhere: wizard-ux issue 1807), never a routed agent's list or the main column's feed window.
-  function sentTabsOn(w) { return !!w && !winAgent(w) && !!LIVE.sentLog && !(typeof chanSide === 'function' && chanSide(w) && !(typeof chanElsewhere === 'function' && chanElsewhere(w))); }
+  // (an agent's list, humanitylabs-org/wizard-ux#2786: the main list with that agent's Focus, so its Inbox and Sent too)
+  function sentTabsOn(w) { return !!w && (!winAgent(w) || !!agentFeedOf(w)) && !!LIVE.sentLog && !(typeof chanSide === 'function' && chanSide(w) && !(typeof chanElsewhere === 'function' && chanElsewhere(w))); }
   function sentOpen(w) { return !!w && !!ch(w.id).sent && sentTabsOn(w); }
+  /* An agent's list (humanitylabs-org/wizard-ux#2786; James, 10 Dec 2026: "keep it the same as the inbox view, it's just a
+   * filter"): an agent opened from the AI chats menu, the Folders page's Agents row or search is this list's Inbox and
+   * Sent over that agent's chats (core/chats-listpaint.js agL). agentOpen: the open agent ({ id, agent }) or null.
+   * ch().agentArch: the agent's id ('@agent:<id>') while its Archived, opened from its Sent, shows. */
+  function agentFeedOf(w) { if (!w || typeof chanOpen !== 'function' || typeof owner !== 'function') return null; const o = W?.[owner(w.id)] || w, f = !o.agent ? chanOpen(w) : null; return f && f.agentFeed && !f.archivedFeed ? f : null; }
+  function agentOpen(w) { const f = agentFeedOf(w); return f && sentTabsOn(w) ? f : null; }
+  function agentArchOf(w) { const id = w ? ch(w.id).agentArch : ''; return id && chanOpen?.(w)?.archivedFeed ? id : ''; }
+  // Its Inbox or Sent pill (and Back from its Archived): stays on the agent. False when no agent's list is open.
+  function agentTab(w, k) {
+    if (!w || (k !== 'inbox' && k !== 'sent')) return false;
+    const arch = agentArchOf(w);
+    if (arch) { ch(w.id).agentArch = ''; if (!openChannel(w, arch)) return false; }
+    else if (!agentOpen(w)) return false;
+    return sentGo(w, k);
+  }
   function sentTab(w) { return sentOpen(w) ? 'sent' : chatVars.chanView === 'channels' ? 'tags' : 'inbox'; }
   const TAB_SVG = {
     inbox: '<path d="M4 13h4l2 3h4l2-3h4M5 13l2-8h10l2 8v6H5z"/>',
@@ -166,11 +182,12 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
   // (Chats left, Apps right keeps its own four-pill bar while it is switched on: topTabs.two)
   topTabs.ist = () => topTabs.pillOn() && !topTabs.two();
   // How many of the main list's chats are archived: the box's title index (every row, its archived mark) under the live rows.
+  // (an agent's Sent, humanitylabs-org/wizard-ux#2786: that agent's archived chats only)
   function istArchivedN() {
-    const m = new Map();
+    const m = new Map(), ag = typeof stAgent !== 'undefined' && stAgent, mine = s => !ag || rowAgent(s) === ag;
     try {
-      for (const s of (LIVE.searchRows ? LIVE.searchRows('') : []) || []) if (s && !s.hidden && s.archived) m.set(s.id, 1);
-      for (const s of (LIVE.sessionsFor ? LIVE.sessionsFor('') : LIVE.sessions) || []) if (s && !s.hidden) { if (s.archived) m.set(s.id, 1); else m.delete(s.id); }
+      for (const s of (LIVE.searchRows ? LIVE.searchRows('') : []) || []) if (s && !s.hidden && s.archived && mine(s)) m.set(s.id, 1);
+      for (const s of (LIVE.sessionsFor ? LIVE.sessionsFor('') : LIVE.sessions) || []) if (s && !s.hidden && mine(s)) { if (s.archived) m.set(s.id, 1); else m.delete(s.id); }
     } catch (_) {}
     return m.size;
   }
@@ -311,8 +328,12 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
   const ST_ARCH = '<p class="ch-st-arch" data-part="sent-archived">Archived chats aren’t listed here. <button type="button" class="ch-st-arch-b" data-chtgarch>Open Archived</button></p>';
   let stWorkOnly = false; // (the Working pill, wizard-os issue 1341: sentBody sets it while Working is the view)
   let stApp = ''; // (an app's chats list, wizard-ux issue 2584: sentBody sets it, Sent shows only that app's chats)
+  let stAgent = ''; // (an agent's list, humanitylabs-org/wizard-ux#2786: sentBody sets it, Sent shows only that agent's chats)
+  // A Sent group's agent: its loaded row's own agent, else the agent its sends went to ('' = the main agent).
+  const stAgentOf = g => g.session ? rowAgent(g.session) : (g.agent || AGS?.()?.defaultId?.() || 'hermes');
   function stBody(st) {
-    const app = typeof stApp !== 'undefined' && stApp, groups = stGroups(st).filter(g => !app || (!!g.thread && window.WosAppChats?.appOf(g.thread) === app));
+    const app = typeof stApp !== 'undefined' && stApp, ag = typeof stAgent !== 'undefined' && stAgent;
+    const groups = stGroups(st).filter(g => (!app || (!!g.thread && window.WosAppChats?.appOf(g.thread) === app)) && (!ag || stAgentOf(g) === ag));
     // (the Working pill, wizard-os issue 1341: only what is still being worked on)
     if (typeof stWorkOnly !== 'undefined' && stWorkOnly) { const wk = groups.filter(g => g.working); return wk.length ? `<section class="ch-sec ch-act ch-ib ch-sr ch-st open" data-sec="sentWorking"><div class="ch-sec-b">${wk.map(stRow).join('')}</div></section>` : '<div class="ch-empty">Nothing is being worked on right now. What you sent that is done is in Sent.</div>'; }
     const more = '<button type="button" class="ch-more" data-chsentmore>Show older</button>';
@@ -376,8 +397,8 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
     const st = LIVE.sentLog?.state();
     if (!st?.ok) return '<div class="ch-empty">Checking what you sent…</div>';
     if (st.gone) return '<div class="ch-empty">Your Wizard keeps no Sent log yet.</div>';
-    stWorkOnly = topTabs.working(w); stApp = ch(w.id).appList || '';
-    try { return stBody(st); } finally { stWorkOnly = false; stApp = ''; }
+    stWorkOnly = topTabs.working(w); stApp = ch(w.id).appList || ''; stAgent = agentOpen(w)?.agent || '';
+    try { return stBody(st); } finally { stWorkOnly = false; stApp = ''; stAgent = ''; }
   }
   function sentGo(w, tab) {
     if (!w) return false;
@@ -392,6 +413,7 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
   // Back from Sent: Inbox (channelBack calls this first, so phone Back and desktop Esc both land there).
   function sentBack(w) {
     // (Inbox and Sent, wizard-ux issue 2483: the Archived list is opened from Sent's last row, so Back returns to Sent)
+    if (w && !w.thread && !ch(w.id).sent && agentArchOf(w)) return agentTab(w, 'sent'); // (an agent's Archived → its Sent, humanitylabs-org/wizard-ux#2786)
     if (w && !w.thread && !ch(w.id).sent && topTabs.ist?.() && csView(w) === 'archived') return csGo(w, 'sent');
     if (!w || w.thread || !ch(w.id).sent) return false;
     const was = sentOpen(w); ch(w.id).sent = false;
@@ -432,7 +454,8 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
     if (!w || w.thread) return false;
     // The AI chats pill bar (wizard-ux issue 2235): Inbox, Sent or Archived, the switcher's own step (a tag or Archived
     // left open closes first).
-    const pl = e.target.closest('[data-chpill]'); if (pl) { if (pl.getAttribute('aria-selected') !== 'true') csGo(w, pl.dataset.chpill); return true; }
+    // (an agent's list, humanitylabs-org/wizard-ux#2786: its Inbox and Sent pills switch inside that agent)
+    const pl = e.target.closest('[data-chpill]'); if (pl) { if (pl.getAttribute('aria-selected') !== 'true' && !agentTab(w, pl.dataset.chpill)) csGo(w, pl.dataset.chpill); return true; }
     // The urgent alert strip (wizard-ux issue 2483): the alerts, as the Alerts tag shows them today.
     if (e.target.closest('[data-chalstrip]')) { const a = istAlertsChan(); if (a) csGo(w, '#' + a.id); else toast('!', 'Your Wizard has no Alerts folder to open', 2400); return true; }
     const t = e.target.closest('[data-chtab]'); if (t) { sentGo(w, t.dataset.chtab); return true; }
@@ -440,7 +463,8 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
     // window: wizard-ux#2097).
     const pk = e.target.closest('[data-chswitch]'); if (pk) { window.WizCore?.chatsSwitcher?.open?.('title', { w, sw: switcher, anchor: pk }); return true; }
     // TG style list header (wizard-ux issue 2082): the Archived chats button opens the Archived view (Back: Inbox).
-    if (e.target.closest('[data-chtgarch]')) { csGo(w, 'archived'); return true; }
+    // (from an agent's Sent: that agent's archived chats, Back returns to its Sent, humanitylabs-org/wizard-ux#2786)
+    if (e.target.closest('[data-chtgarch]')) { const a = agentOpen(w); csGo(w, 'archived'); if (a && agentOpen(w) === null) ch(w.id).agentArch = a.id; return true; }
     if (e.target.closest('[data-chsentmore]')) { LIVE.sentLog?.more?.().then(sentRepaint, () => toast('!', 'Couldn’t read older ones', 2400)); return true; }
     // A Sent row whose thread isn't loaded yet opens its chat; its actions sheet's Open and corrections.
     const so = e.target.closest('[data-chsent]'); if (so) { sentOpenRow(id, so.dataset.chsent); return true; }
@@ -511,6 +535,7 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
   // A view's key: 'inbox', 'sent', 'archived', or '#' + the channel id of a tag or an agent's list (CHAN_AGENT + id).
   function csView(w) {
     if (!w) return 'inbox';
+    const ag = agentOpen(w); if (ag) return '#' + ag.id; // (an agent's list, its Sent too: humanitylabs-org/wizard-ux#2786)
     if (sentOpen(w)) return 'sent';
     const f = typeof chanOpen === 'function' ? chanOpen(w) : null;
     return f ? (f.archivedFeed ? 'archived' : '#' + f.id) : 'inbox';
@@ -562,7 +587,7 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
   // Show a view in the main list; false when it is gone (a tag deleted on another device).
   function csGo(w, key) {
     if (!w || typeof key !== 'string') return false;
-    const o = W[owner(w.id)] || w;
+    const o = W[owner(w.id)] || w; ch(w.id).agentArch = '';
     if (w.thread && typeof chatsBack === 'function') chatsBack(w);
     // (Tags and Working: the pills of Chats left, Apps right, wizard-os issue 1341)
     const two = (key === 'tags' || key === 'working') && topTabs.two();
