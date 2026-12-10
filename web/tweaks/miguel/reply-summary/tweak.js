@@ -1,5 +1,5 @@
 // The view itself is CSS (--wos-reply-summary: on); the host removes it on teardown and Chats repaints without it.
-// Its two options sit under its switch in Settings › Look, box-wide (api.replies; the reply's ⚙ sets the same length):
+// Its two options sit under its switch (Settings › Chats & app screens › Replies), box-wide (api.replies; the reply's ⚙ sets the same length):
 // "Short answers start collapsed" (on by default) and "Short answer length" (Two sentences by default).
 export default function setup(api) {
   const R = api.replies; R.use();

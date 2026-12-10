@@ -1,0 +1,2 @@
+/* Ignored offers stop asking (wizard-agent-service#898): a box-side switch read by the Agent Service
+ * (server/offers-lapse.mjs). The shell changes nothing while it is on. */
