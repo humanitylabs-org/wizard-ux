@@ -12,7 +12,7 @@ const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const tick = () => new Promise(r => setTimeout(r, 0));
 // Send and go and Chats left, Apps right are owner settings now (umbrella wizard-ux issue 2665): they keep running on
 // For everyone; Text size is an ordinary Try new features switch.
-const MIX = { 'miguel/send-and-go': true, 'wizard/two-sidebars': true, 'wizard/text-size': true };
+const MIX = { 'miguel/send-and-go': true, 'wizard/two-sidebars': true, 'wizard/offers-lapse': true };
 const SETTINGS_ON = ['miguel/send-and-go', 'wizard/two-sidebars'];
 
 function box(channel) {
@@ -39,7 +39,7 @@ test('For everyone (stable): experimental switches load off, are marked locked a
   // Owner settings (manifest `setting`, wizard-agent-service#771) are lasting choices, not experiments: never locked.
   for (const t of s.tweaks.filter(t => t.setting)) assert.notEqual(t.locked, true, t.id + ': an owner setting works on For everyone');
   for (const t of s.tweaks.filter(t => t.view)) assert.notEqual(t.locked, true, t.id + ': views are not feature switches');
-  await assert.rejects(() => b.E.toggle('wizard/text-size'), /for testers/i);
+  await assert.rejects(() => b.E.toggle('wizard/offers-lapse'), /for testers/i);
   assert.deepEqual(JSON.parse(b.storage.get('wos.skin-tweaks.v1')).mix, MIX, 'the owner\'s choices are kept for For testers');
 });
 

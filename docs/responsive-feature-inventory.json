@@ -1994,6 +1994,7 @@
     "core/status.js",
     "core/swipe-away.css",
     "core/swipe-away.js",
+    "core/text-size.css",
     "core/thread-swipe-back.js",
     "core/thread-tracker.css",
     "core/thread-tracker.js",
