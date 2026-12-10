@@ -32,7 +32,7 @@ test('one explicit frozen host; immutable snapshots never expose mutable shell s
 test('open/focus/close delegate to original lifecycle, preserve refusal and stay synchronous', () => {
   const f = fixture(); assert.equal(f.host.openApp('recorder'), true); assert.equal(f.host.openApp('missing'), false); assert.equal(f.host.openApp(''), false);
   assert.equal(f.host.focus('app', {scroll:false}), true); assert.equal(f.state[0].focused, true);
-  assert.deepEqual(JSON.parse(JSON.stringify(f.calls[2])), ['focus','app',{scroll:false,frame:false}]);
+  assert.deepEqual(JSON.parse(JSON.stringify(f.calls[2])), ['focus','app',{scroll:false}]);
   assert.equal(f.host.focus('missing'), false); assert.equal(f.host.close('missing'), false); assert.equal(f.host.focus('__proto__'), false);
   f.refuse(); assert.equal(f.host.close('app'), false); assert.equal(f.host.focus('app'), false); assert.equal(f.state.length, 2);
 });
@@ -146,7 +146,7 @@ test('desktop loads the adapter before boot; Classic controls and skin adapter r
   let load; watchFrame({ addEventListener: (t, fn) => { if (t === 'load') load = fn; }, getAttribute: () => '/recorder/', hasAttribute: () => false, contentDocument: doc, contentWindow: { location: {} } }, { dataset: { win: 'app' }, querySelector: () => null });
   load(); f.calls.length = 0;
   for (const fn of listeners.pointerdown) fn({});
-  assert.deepEqual(JSON.parse(JSON.stringify(f.calls)), [['focus', 'app', { scroll: false, frame: true }]]);
+  assert.deepEqual(JSON.parse(JSON.stringify(f.calls)), [['focus', 'app', { scroll: false }]]);
   assert.equal(f.state[0].focused, true);
   // The window's close button closes through the host (which keeps the adapter's refusal).
   let click;

@@ -22,7 +22,7 @@ window.WizCore.desktopParts.boundarykeys = function ({ desktopBack, desktopHost,
       'BracketLeft', 'BracketRight', 'ArrowLeft', 'ArrowRight', 'KeyF', 'KeyT', 'Minus', 'Equal', 'Slash']);
     window.WizBrowserBoundary.onInput((f, ev) => {
       const el = f.closest?.('[data-win]'); if (!el) return;
-      if (ev.kind === 'pointer') return desktopHost.focus(el.dataset.win, { scroll: false, frame: true });
+      if (ev.kind === 'pointer') return desktopHost.focus(el.dataset.win, { scroll: false });
       if (ev.kind === 'blur') return keyHints.hide();
       // The field stand-in carries only what onKey's pass-throughs read (a text field, read-only or not).
       const t = ev.field ? { tagName: 'INPUT', type: 'text', readOnly: ev.readOnly, isContentEditable: false } : f;

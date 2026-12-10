@@ -182,8 +182,10 @@
    * wizard-ux issue 2080: wizard/header-actions, Archive and Snooze at a fixed spot in the open chat's header,
    * dropped as not needed (Miguel, 9 Dec 2026, reversing James's earlier yes as a bulk-decision mix-up:
    * https://github.com/humanitylabs-org/wizard-ux/issues/2080#issuecomment-7568370394, cleanup
-   * humanitylabs-org/wizard-ux#2693). */
-  const GONE = ['wizard/alert-cards', 'wizard/single-agent-names', 'wizard/reply-card-buttons', 'wizard/bring-old-ai-onboarding', 'wizard/failure-reason', 'wizard/desktop-chats', 'wizard/app-panel-left', 'wizard/needs-you-reason', 'wizard/follow-main', 'wizard/app-tap-home', 'wizard/plain-chat-titles', 'wizard/graceful-restart', 'wizard/interface-manual', 'wizard/write-guard', 'wizard/sidebar-chats-view', 'wizard/action-cards', 'wizard/swap-sides', 'wizard/phone-app-notifications', 'wizard/chat-app-switches', 'wizard/clear-chat-notifications', 'wizard/phone-sections', 'wizard/inbox-rows', 'wizard/chat-tags', 'wizard/chats-title-bar', 'wizard/phone-nav', 'wizard/catch-me-up', 'wizard/sent-rows', 'wizard/inbox-until-archived', 'wizard/sent-threads', 'wizard/chats-switcher', 'wizard/phone-tester-builds', 'wizard/plain-alert-rows', 'wizard/agent-approvals', 'wizard/channel-auto-emoji', 'wizard/private-mode', 'wizard/ai-apps-running', 'wizard/channel-model-emoji', 'wizard/mac-app-updates', 'wizard/share-people-box', 'wizard/attach-menu-icons', 'wizard/private-routing', 'wizard/shorter-app-updates', 'wizard/boundary-agent-access', 'wizard/app-location', 'wizard/phone-badge-look', 'wizard/private-ai-nudge', 'wizard/result-reader', 'wizard/app-picker-store-search', 'wizard/feature-counts-ask', 'wizard/pin-instant-open', 'wizard/backup-health', 'wizard/first-chat-goals', 'wizard/reply-buttons', 'wizard/get-set-up', 'wizard/inbox-pin-top', 'wizard/apps-panel', 'wizard/new-chat-chips', 'wizard/phone-push', 'wizard/phone-recovery-mode', 'wizard/phone-chat-replies', 'wizard/lock-screen-player', 'miguel/archive-top', 'wizard/catch-up-sent', 'wizard/assist-agent-note', 'wizard/header-model', 'wizard/install-agent-builds', 'wizard/search-pull', 'wizard/slim-chat-rows', 'wizard/auto-tags', 'wizard/reply-actions', 'wizard/mark-done-archives', 'wizard/app-mic-loan', 'wizard/lazy-desk-frames', 'wizard/menu-pointer', 'wizard/slot-menus', 'wizard/attention-votes', 'wizard/desktop-link-back', 'wizard/reply-shortcuts', 'wizard/link-apps', 'wizard/store-panel', 'wizard/phone-bar-lit', 'wizard/tag-lists', 'wizard/ai-chats-pill-bar', 'wizard/app-rail', 'wizard/apps-menu-list', 'wizard/app-chats', 'wizard/desktop-phone-bar', 'wizard/full-screen-restyle', 'wizard/phone-notify-choice', 'wizard/app-header', 'wizard/orb-screen-context', 'wizard/inbox-tinted-icons', 'wizard/messenger-recent', 'wizard/thread-title-bar', 'wizard/phone-bar-filled', 'wizard/inbox-sent-tabs', 'wizard/new-chat-plus', 'wizard/tag-pictures-48', 'wizard/hermes-promotion-updates', 'wizard/human-handoff', 'wizard/tag-icon-fallback', 'wizard/link-token-repair', 'wizard/app-short-names', 'wizard/one-stop', 'wizard/archive-hold', 'wizard/ai-chats-label', 'wizard/app-chats-list', 'wizard/chat-folders', 'wizard/scan-to-add-wizard', 'wizard/swipe-away', 'wizard/messenger-default', 'wizard/chat-avatars', 'wizard/feature-groups', 'wizard/try-features-index', 'wizard/off-first', 'wizard/switch-choices', 'wizard/try-features-menu', 'wizard/feature-counts-privacy', 'wizard/os-check-updates', 'wizard/working-in-sent', 'wizard/tags-when-added', 'wizard/link-peek', 'wizard/update-hold-open', 'wizard/image-zoom', 'wizard/status-marks', 'wizard/phone-quiet-push', 'wizard/desktop-keys-refresh', 'wizard/phone-bar-big', 'wizard/apps-strip-full', 'wizard/agent-build-previews', 'wizard/try-features-search', 'wizard/hermes-behind-pin', 'wizard/app-list-short-names', 'wizard/app-frame', 'wizard/app-chat-actions', 'wizard/home-double-tap-settings', 'wizard/orb-home-chats-icon', 'wizard/apps-menu-store', 'wizard/hold-cards-thumb', 'wizard/chats-home-icon', 'wizard/phone-bar-order', 'wizard/home-widgets', 'wizard/phone-bar-bubbles-small', 'wizard/centre-dock', 'wizard/inbox-cards', 'wizard/twin-chats', 'wizard/thread-no-bar', 'wizard/settings-home', 'wizard/phone-chat-bar', 'wizard/header-actions', 'wizard/message-menu', 'wizard/twin-panels', 'wizard/desktop-dials', 'wizard/standalone-app-bottom-navigation', 'wizard/ai-chats'];
+   * humanitylabs-org/wizard-ux#2693).
+   * wizard-ux issue 2119: wizard/chats-messenger-view, the Chats + Messenger desktop view, dropped as not needed
+   * (James said no, session with Miguel, 9 Dec 2026; cleanup humanitylabs-org/wizard-ux#2680). */
+  const GONE = ['wizard/alert-cards', 'wizard/single-agent-names', 'wizard/reply-card-buttons', 'wizard/bring-old-ai-onboarding', 'wizard/failure-reason', 'wizard/desktop-chats', 'wizard/app-panel-left', 'wizard/needs-you-reason', 'wizard/follow-main', 'wizard/app-tap-home', 'wizard/plain-chat-titles', 'wizard/graceful-restart', 'wizard/interface-manual', 'wizard/write-guard', 'wizard/sidebar-chats-view', 'wizard/action-cards', 'wizard/swap-sides', 'wizard/phone-app-notifications', 'wizard/chat-app-switches', 'wizard/clear-chat-notifications', 'wizard/phone-sections', 'wizard/inbox-rows', 'wizard/chat-tags', 'wizard/chats-title-bar', 'wizard/phone-nav', 'wizard/catch-me-up', 'wizard/sent-rows', 'wizard/inbox-until-archived', 'wizard/sent-threads', 'wizard/chats-switcher', 'wizard/phone-tester-builds', 'wizard/plain-alert-rows', 'wizard/agent-approvals', 'wizard/channel-auto-emoji', 'wizard/private-mode', 'wizard/ai-apps-running', 'wizard/channel-model-emoji', 'wizard/mac-app-updates', 'wizard/share-people-box', 'wizard/attach-menu-icons', 'wizard/private-routing', 'wizard/shorter-app-updates', 'wizard/boundary-agent-access', 'wizard/app-location', 'wizard/phone-badge-look', 'wizard/private-ai-nudge', 'wizard/result-reader', 'wizard/app-picker-store-search', 'wizard/feature-counts-ask', 'wizard/pin-instant-open', 'wizard/backup-health', 'wizard/first-chat-goals', 'wizard/reply-buttons', 'wizard/get-set-up', 'wizard/inbox-pin-top', 'wizard/apps-panel', 'wizard/new-chat-chips', 'wizard/phone-push', 'wizard/phone-recovery-mode', 'wizard/phone-chat-replies', 'wizard/lock-screen-player', 'miguel/archive-top', 'wizard/catch-up-sent', 'wizard/assist-agent-note', 'wizard/header-model', 'wizard/install-agent-builds', 'wizard/search-pull', 'wizard/slim-chat-rows', 'wizard/auto-tags', 'wizard/reply-actions', 'wizard/mark-done-archives', 'wizard/app-mic-loan', 'wizard/lazy-desk-frames', 'wizard/menu-pointer', 'wizard/slot-menus', 'wizard/attention-votes', 'wizard/desktop-link-back', 'wizard/reply-shortcuts', 'wizard/link-apps', 'wizard/store-panel', 'wizard/phone-bar-lit', 'wizard/tag-lists', 'wizard/ai-chats-pill-bar', 'wizard/app-rail', 'wizard/apps-menu-list', 'wizard/app-chats', 'wizard/desktop-phone-bar', 'wizard/full-screen-restyle', 'wizard/phone-notify-choice', 'wizard/app-header', 'wizard/orb-screen-context', 'wizard/inbox-tinted-icons', 'wizard/messenger-recent', 'wizard/thread-title-bar', 'wizard/phone-bar-filled', 'wizard/inbox-sent-tabs', 'wizard/new-chat-plus', 'wizard/tag-pictures-48', 'wizard/hermes-promotion-updates', 'wizard/human-handoff', 'wizard/tag-icon-fallback', 'wizard/link-token-repair', 'wizard/app-short-names', 'wizard/one-stop', 'wizard/archive-hold', 'wizard/ai-chats-label', 'wizard/app-chats-list', 'wizard/chat-folders', 'wizard/scan-to-add-wizard', 'wizard/swipe-away', 'wizard/messenger-default', 'wizard/chat-avatars', 'wizard/feature-groups', 'wizard/try-features-index', 'wizard/off-first', 'wizard/switch-choices', 'wizard/try-features-menu', 'wizard/feature-counts-privacy', 'wizard/os-check-updates', 'wizard/working-in-sent', 'wizard/tags-when-added', 'wizard/link-peek', 'wizard/update-hold-open', 'wizard/image-zoom', 'wizard/status-marks', 'wizard/phone-quiet-push', 'wizard/desktop-keys-refresh', 'wizard/phone-bar-big', 'wizard/apps-strip-full', 'wizard/agent-build-previews', 'wizard/try-features-search', 'wizard/hermes-behind-pin', 'wizard/app-list-short-names', 'wizard/app-frame', 'wizard/app-chat-actions', 'wizard/home-double-tap-settings', 'wizard/orb-home-chats-icon', 'wizard/apps-menu-store', 'wizard/hold-cards-thumb', 'wizard/chats-home-icon', 'wizard/phone-bar-order', 'wizard/home-widgets', 'wizard/phone-bar-bubbles-small', 'wizard/centre-dock', 'wizard/inbox-cards', 'wizard/twin-chats', 'wizard/thread-no-bar', 'wizard/settings-home', 'wizard/phone-chat-bar', 'wizard/header-actions', 'wizard/message-menu', 'wizard/twin-panels', 'wizard/desktop-dials', 'wizard/standalone-app-bottom-navigation', 'wizard/ai-chats', 'wizard/chats-messenger-view'];
   if (Store.read()) {
     let dirty = false;
     for (const k of ['defaultsOff', 'promotedMigrated']) if (Array.isArray(state[k]) && state[k].some(id => GONE.includes(id))) { state[k] = state[k].filter(id => !GONE.includes(id)); dirty = true; }
@@ -194,6 +196,9 @@
   try { localStorage.removeItem('wos.app-rail.v1'); } catch (_) {}
   // (wizard/desktop-dials's per-device choice, wizard-ux issue 2147: the switch is gone, so is its stored dock/pinned choice)
   try { localStorage.removeItem('wos.desktop-dials.v1'); } catch (_) {}
+  // (wizard/chats-messenger-view, wizard-ux issue 2119: the switch is gone, so are its stored view choice, its column
+  // widths and the desktop's saved column windows)
+  for (const k of ['wos.desktop-view.cm.v1', 'wos.desktop.cm-widths.v1', 'wux.desk.twin']) try { localStorage.removeItem(k); } catch (_) {}
   // (wizard/settings-home's pinned Home cards, wizard-ux issue 2174: dropped, cleanup wizard-ux#2673)
   try { localStorage.removeItem('wos.home-cards.v1'); } catch (_) {}
   if (desktop && !desktopView) try { const seed = JSON.parse(localStorage.getItem(DESKTOP_SEED)); if (seed?.version === 1 && seed.off && typeof seed.off === 'object') desktopMigration = seed; } catch (_) {}
@@ -449,11 +454,11 @@
       if (desktop && !desktopView) migrateDesktopView(desktopMigration);
       const worn = wornView();
       // Keep the last canonical desktop choice if an older sync writer later omits views.
-      if (desktop && chosenView('desktop') !== undefined && desktopView !== effectiveDesktopView()) rememberDesktopView(effectiveDesktopView());
-      if (desktop) window.WosSkinHost.setStandardLayout?.(effectiveDesktopView());
+      if (desktop && chosenView('desktop') !== undefined && desktopView !== sharedDesktopView()) rememberDesktopView(sharedDesktopView());
+      if (desktop) window.WosSkinHost.setStandardLayout?.(sharedDesktopView());
       const allowed = id => safe ? globalIds().includes(id) && !viewOf(id) : !(locked() && !globalIds().includes(id) && !viewOf(id) && !settingOf(id));   // views and owner settings are not feature switches
       await window.WosSkinHost.loadTweaks(wearing(all.filter(id => desktop && layoutForView(id) ? false : viewOf(id) ? id === worn : enabled(id))).filter(allowed), slots, { teamAuthors: catalog.teamAuthors });
-      if (desktop) { window.WosSkinHost.setStandardLayout?.(effectiveDesktopView()); markDeskView(); }
+      if (desktop) window.WosSkinHost.setStandardLayout?.(sharedDesktopView());
     } catch (e) { if (seq === generation) { error = e.message; if (!retried) { retried = true; setTimeout(() => { if (seq === generation) apply(); }, 5000); } } } finally { if (seq === generation) { busy = false; changed(); } }
   }
   /* Shell views: a tweak whose manifest names a `view` wears a whole shell (e.g. AI apps). One view per shell
@@ -481,22 +486,6 @@
   }
   // Canonical shared per-shell intent wins, including explicit Desks ('').
   // A supported old shared single-view choice still wins over the local default.
-  /* Chats + Messenger (wizard-ux issue 2119, switch wizard/chats-messenger-view, off by default): a third desktop view
-   * next to AI apps and Desks. It is Desks with Chats docked as a column on the left and Messenger on the right
-   * (desktop/desktop-twin.js), so it wears the Classic layout. Chosen on this device only (never written to the shared
-   * views), so another device and AI apps / Desks stay exactly as they are; with the switch off it is never offered or
-   * worn, whatever this device chose before. html[data-desk-view] tells the desktop shell. */
-  const CM_VIEW = 'chats-messenger', CM_SWITCH = 'wizard/chats-messenger-view', CM_KEY = 'wos.desktop-view.cm.v1';
-  const cmSwitch = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(CM_SWITCH); } catch (_) { return false; } };
-  const cmChosen = () => { try { return localStorage.getItem(CM_KEY) === '1'; } catch (_) { return false; } };
-  const cmActive = () => desktop && cmSwitch() && cmChosen();
-  const markDeskView = () => {
-    try {
-      const r = document.documentElement;
-      if (cmActive()) r.dataset.deskView = CM_VIEW; else delete r.dataset.deskView;
-    } catch (_) {}
-  };
-  function effectiveDesktopView() { return cmActive() ? 'classic' : sharedDesktopView(); }
   function sharedDesktopView() {
     const chosen = chosenView('desktop');
     if (chosen !== undefined) return viewIds('desktop').includes(chosen) ? layoutForView(chosen) || 'classic' : 'classic';
@@ -506,7 +495,7 @@
   const wornView = (shell = shellHere()) => {
     const chosen = chosenView(shell);
     if (chosen !== undefined) return viewIds(shell).includes(chosen) ? chosen : '';
-    if (desktop && shell === 'desktop') return viewIds(shell).find(id => layoutForView(id) === effectiveDesktopView()) || '';
+    if (desktop && shell === 'desktop') return viewIds(shell).find(id => layoutForView(id) === sharedDesktopView()) || '';
     return viewIds(shell).find(id => enabled(id)) || '';
   };
   /* Owner settings (wizard-agent-service issue 771, James 9 Dec 2026): a switch whose manifest names `setting: "<page>"`
@@ -525,19 +514,10 @@
     installed, defaults, authors,
     // Initial shell routes must see the selected view, including overlapping refreshes.
     async whenReady() { let p; do { p = applying; await p; } while (p !== applying); },
-    get desktopView() { return desktop ? cmActive() ? CM_VIEW : effectiveDesktopView() : null; },
-    get desktopViews() { return desktop ? [...desktopViews.map(id => { const l = window.WosSkinHost.layouts?.find(l => l.id === id); return { id, name: id === 'classic' ? 'Desks' : l?.name || id }; }), ...(cmSwitch() ? [{ id: CM_VIEW, name: 'Chats + Messenger' }] : [])] : []; },
+    get desktopView() { return desktop ? sharedDesktopView() : null; },
+    get desktopViews() { return desktop ? desktopViews.map(id => { const l = window.WosSkinHost.layouts?.find(l => l.id === id); return { id, name: id === 'classic' ? 'Desks' : l?.name || id }; }) : []; },
     chooseDesktopView(id) {
-      if (desktop && id === CM_VIEW) {
-        if (!cmSwitch()) return Promise.resolve();
-        try { localStorage.setItem(CM_KEY, '1'); localStorage.setItem(DESKTOP_VIEW, 'classic'); } catch (_) {}   // boot paints Desks under it
-        window.WosSkinHost.setStandardLayout?.('classic'); markDeskView(); changed();
-        try { window.dispatchEvent(new CustomEvent('wos:view-choice', { detail: { shell: 'desktop', id: CM_VIEW } })); } catch (_) {}
-        return apply();
-      }
       if (!desktop || !desktopViews.includes(id)) return Promise.resolve();
-      try { if (localStorage.removeItem) localStorage.removeItem(CM_KEY); else localStorage.setItem(CM_KEY, ''); } catch (_) {}
-      markDeskView();
       const pick = id === 'classic' ? '' : viewIds('desktop').find(v => layoutForView(v) === id);
       if (pick === undefined) return Promise.resolve();
       state.views = { ...cleanViews(state.views), desktop: pick }; Store.write(state);

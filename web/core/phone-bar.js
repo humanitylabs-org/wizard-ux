@@ -56,6 +56,8 @@
     return a ? a.id : '';
   }
   const slotId = (APP, APPS, chatsId) => pinned(APP) || defaultSlot(APP, APPS, chatsId);
+  // The slot's app itself, or null: the desktop's ⌥M opens it (desktop/desktop-pickany.js).
+  const slotApp = (APP, APPS, chatsId) => { const id = slotId(APP, APPS, chatsId); return id ? APP[id] || null : null; };
 
   /* ---- the tiles ---- */
   function sigil(a) {
@@ -346,5 +348,5 @@
       double() { if (pair || !near()) return false; pair = true; return true; },
     };
   }
-  window.WizCore.phoneBar = Object.freeze({ SLOT_KEY, pinned, defaultSlot, slotId, sigil, orbShape, tiles, html, put, desktop, point, thumb, order, doubleTap, DBL_MS });
+  window.WizCore.phoneBar = Object.freeze({ SLOT_KEY, pinned, defaultSlot, slotId, slotApp, sigil, orbShape, tiles, html, put, desktop, point, thumb, order, doubleTap, DBL_MS });
 })();

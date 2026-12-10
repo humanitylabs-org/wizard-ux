@@ -16,7 +16,7 @@ for (const [shell, file, head, stop] of SHELLS) {
   test(`${shell}: a launcher tile pointing at /pages/<slug>/ opens the Pages window`, () => {
     const made = [], placed = [], ctx = { made, placed,
       window: { WosPages: { match: url => (/^\/pages\/([^/]+)\//.exec(url) || [])[1] || null } },
-      findWin: () => null, focusWin() {}, twinOpenApp: () => false, newWin: (w, o) => made.push(w), closeSheets() {}, openingEnd() {},
+      findWin: () => null, focusWin() {}, newWin: (w, o) => made.push(w), closeSheets() {}, openingEnd() {},
       placeApp: (find, w) => placed.push({ w, mine: find({ app: 'pages', pageSlug: w.pageSlug }), other: find({ app: 'pages', pageSlug: 'x' }) }) };
     vm.createContext(ctx);
     vm.runInContext(`${between(read(file), head, stop)}    return 'not a page'; }\nthis.openApp = openApp;`, ctx);
