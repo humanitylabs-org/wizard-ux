@@ -566,8 +566,12 @@ function sentRest(sessions, inboxIds, taken, { working = () => false, at = () =>
   }
   return out;
 }
-function activityGroups(groups, { needs, unread, at }, { order = 'newest', inbox = null, place = null } = {}) {
+function activityGroups(groups, { needs, unread, at }, { order = 'newest', inbox = null, place = null, snoozeLast = globalThis.WosSkinHost?.snoozeOrder === 'last' } = {}) {
   if (!groups) return null;
+  // One-tap Snooze (on for everyone, humanitylabs-org/wizard-ux#2665; docs/snooze-last.md): with the host's snoozeOrder
+  // 'last' a snoozed chat stays in the list it lives in, at its bottom (after every awake row, newest first), and is
+  // never counted; no separate Snoozed group. A page without the skin host keeps the Snoozed group.
+  const tail = (r, snz) => { if (!snoozeLast || !snz.length) return {}; const asleep = activitySort(snz, 'newest', { at }); return { ready: [...r.ready, ...asleep], counted: r.counted || r.ready.slice(), asleep, snoozed: [] }; };
   const snoozed = s => deferred(s) && !['waiting_for_approval', 'unknown'].includes(s.status);
   // Inbox or Sent (issue 1829): a thread placeOf puts in Sent is not in Inbox (a run he started is in Sent › Working).
   // place = { sent: sentIndex(Sent rows), quiet(s), held(s) }, from the shell; without it no thread has a Sent row.
@@ -611,13 +615,15 @@ function activityGroups(groups, { needs, unread, at }, { order = 'newest', inbox
     const sorted = activitySort(ready, order, { at, needs });
     const pinned = sorted.filter(s => pin(s) > 0).sort((a, b) => pin(a) - pin(b));
     const readyAll = [...pinned, ...sorted.filter(s => !(pin(s) > 0))];
-    return { working, ready: readyAll,
+    const r = { working, ready: readyAll,
       ...(inbox.top ? { counted: readyAll.filter(s => !top(s) || own(s) || needs(s) || unread(s)) } : {}), pinned: pinned.length, recent: [], older: 0, snoozed: activitySort(snz, 'newest', { at }), archive };
+    return { ...r, ...tail(r, snz) };
   }
   const ready = [];
   for (const s of [...asks, ...live]) { if (snoozed(s)) snz.push(s); else if (inInbox(s)) ready.push(s); }
   // recent / older stay in the shape (always empty) for layouts and skins that read them.
-  return { working, ready: activitySort(ready, order, { at, needs }), recent: [], older: 0, snoozed: activitySort(snz, 'newest', { at }), archive };
+  const r = { working, ready: activitySort(ready, order, { at, needs }), recent: [], older: 0, snoozed: activitySort(snz, 'newest', { at }), archive };
+  return { ...r, ...tail(r, snz) };
 }
 /** The same sections as rows for a layout that draws its own list (sessionRow, plus each row's marker). */
 function activityList(groups, facts, opts = {}) {

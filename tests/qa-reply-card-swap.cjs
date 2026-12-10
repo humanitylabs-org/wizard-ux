@@ -97,6 +97,7 @@ const cases = (process.env.QA_CASES || 'phone,classic').split(','), skins = (pro
         // whether the full reply and its buttons are on screen, and whether the card's summary is cut or overflows.
         const look = () => page.evaluate(({ ask, done }) => {
           const th = [...document.querySelectorAll('.ch-thread')].find(n => n.getClientRects().length && n.querySelector('.ch-msgs'));
+          if (!th) return { closed: true };
           const shown = n => !!n && n.getClientRects().length > 0 && !n.closest('[hidden]');
           const head = (done ? 'The press notes are finished' : 'The launch plan is ready');
           const texts = [...th.querySelectorAll('.ch-msgs *')].filter(n => shown(n) && [...n.childNodes].some(c => c.nodeType === 3 && c.textContent.includes(head)));
@@ -160,7 +161,8 @@ const cases = (process.env.QA_CASES || 'phone,classic').split(','), skins = (pro
             await vis('.ch-rcard [data-reply-summary]').click(); await nap(400);
             await vis('.ch-rend [data-chmarkdone]').click(); await nap(500);
             const after = await look(); entry.got.markedDone = after;
-            assert.equal(after.markDone, 0, `${stem}: Mark done clears it`); assert.equal(after.endState, '', `${stem}: no Needs you once done`);
+            // Mark done finishes it (wizard/mark-done-archives, on for everyone): the thread archives and closes, or stays with nothing left to mark.
+            assert.ok(after.closed || (after.markDone === 0 && after.endState === ''), `${stem}: Mark done clears it (${JSON.stringify(after)})`);
             await page.screenshot({ path: path.join(out, `${stem}-marked-done.png`), fullPage: false });
           }
         }

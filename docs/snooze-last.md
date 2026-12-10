@@ -12,7 +12,8 @@ With `'last'`:
 - Row and open header read Snoozed, even for an approval, recovery or error; they do not count as waiting or match
   Needs you until restored or replied. The underlying status/attention is untouched, so Restore recovers it.
 - A snoozed pin stays saved but renders in Ready until restored. Working, hidden and archived threads keep their place.
-- Toast: `Snoozed · bottom of Ready`.
+- Toast: `Snoozed · bottom of your list`. The Inbox (core/chats-inboxrows.js) and the AI apps lists (activityGroups) draw
+  snoozed chats at the bottom of the list, uncounted, with no Snoozed fold (`activityGroups` `asleep`).
 
 Snooze is one tap, no picker, from every Snooze button (the open chat's header, a row's menu or swipe, ⌥Z):
 `core/chats-rowacts.js` threadAct → `WosBoomerang.someday({ restore: true })` → the routed Defer disposition. An

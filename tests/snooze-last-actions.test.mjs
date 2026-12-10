@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
 import { fixture } from './fixtures/tweaks.mjs';
+import { modelContext } from './fixtures/chats-list-model.mjs';
 const boom = readFileSync(new URL('../web/core/scheduled-reminders.js', import.meta.url), 'utf8');
 function someday({ archived = false, restoreOK = true, deferOK = true } = {}) {
   const calls = [], events = [], s = { id: 's', archived };
@@ -58,4 +59,17 @@ test('one-tap Snooze for everyone: Snooze in an open chat (threadAct) defers in 
   const intercepted = []; await run({ action: (n, c) => { intercepted.push([n, c.sessionId]); return true; } }, B)('w1', 's4', 'snooze');
   assert.deepEqual(intercepted, [['snooze', 's4']], 'a package that intercepts Snooze still gets it'); assert.equal(seen.length, 2);
   assert.equal(opened.length, 0);
+});
+test('one-tap Snooze: a snoozed chat stays at the bottom of the list it lives in, uncounted, with no Snoozed group', () => {
+  const ctx = {}; modelContext(ctx); const L = ctx.WizChatsListModel, ids = l => Array.from(l, x => x.id);
+  const s = (id, at, extra = {}) => ({ id, title: id, status: 'completed', updatedAt: new Date(at).toISOString(), ...extra });
+  const groups = { working: [], ready: [s('a', 3000), s('z', 9000, { deferred: true, deferredAt: new Date(9000).toISOString() }), s('b', 2000)], archive: [] };
+  const facts = { needs: () => false, unread: () => true, at: x => Date.parse(x.updatedAt) };
+  const last = L.activityGroups(groups, facts, { order: 'newest', snoozeLast: true });
+  assert.deepEqual(ids(last.ready), ['a', 'b', 'z'], 'the newest chat, snoozed, waits at the bottom');
+  assert.deepEqual(ids(last.counted), ['a', 'b'], 'never counted'); assert.deepEqual(ids(last.asleep), ['z']); assert.equal(last.snoozed.length, 0, 'no Snoozed group');
+  const inbox = L.activityGroups(groups, facts, { order: 'newest', snoozeLast: true, inbox: { quiet: () => false, pin: () => 0 } });
+  assert.deepEqual(ids(inbox.ready).at(-1), 'z', 'the Inbox too');
+  const fold = L.activityGroups(groups, facts, { order: 'newest', snoozeLast: false });
+  assert.deepEqual(ids(fold.snoozed), ['z'], 'a page without the skin host keeps the Snoozed group');
 });

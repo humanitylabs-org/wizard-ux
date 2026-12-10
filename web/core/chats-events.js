@@ -45,7 +45,7 @@ window.WizCore.chatsParts.events = function ({ attOf, ch, CH, deferredOf, H, hol
   });
   window.addEventListener('wos:snooze-someday', e => {
     if (!e.detail.quiet) leaveSnoozed(e.detail.session); // a timed Snooze already left the thread on wos:boomerang-set
-    if (!e.detail.quiet) toast('◷', snoozeLast() ? 'Snoozed · bottom of Ready' : 'Snoozed · out of your list', 2400); H.changed?.();
+    if (!e.detail.quiet) toast('◷', snoozeLast() ? 'Snoozed · bottom of your list' : 'Snoozed · out of your list', 2400); H.changed?.();
   });
   // Snooze of an open thread lands exactly where Archive does (James, 8 Nov 2026): same leaveFinishedThread, any setting, either shell.
   const leaveSnoozed = sid => { if (sid) for (const id of Object.keys(CH)) leaveFinishedThread(W[id], sid); };
