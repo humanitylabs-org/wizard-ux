@@ -1,3 +1,4 @@
+// owner-correction: humanitylabs-org/wizard-ux#2786 · 2026-12-10 · "So keep it the same as the inbox view, it's just a filter."
 // An agent's section is the Inbox list filtered to that agent (humanitylabs-org/wizard-ux#2786): an agent opened in the
 // main AI chats list (its channel '@agent:<id>', core/chats-channels.js) gets that list's own Inbox and Sent tabs, its
 // Sent lists only that agent's threads, its pills switch inside the agent, and Back from its Archived is its Sent.

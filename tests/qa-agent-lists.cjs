@@ -9,13 +9,11 @@
 //   - no channel posts (".ch-post"), the same thread rows as Inbox ([data-chopen]) and the pill bar Inbox · Sent;
 //   - its Inbox lists exactly the main Inbox's chats that are that agent's, its Sent exactly the main Sent's;
 //   - the title names the agent; Back from its Sent is its Inbox, Back from its Inbox is the main Inbox.
-// Env: QA_PLAYWRIGHT or NODE_PATH (playwright), QA_WEB (another web/ dir), MODE=phone|desk, OUT (screenshots dir),
+// Env: QA_PLAYWRIGHT (or any override tools/qa-playwright.cjs reads), QA_WEB (another web/ dir), MODE=phone|desk, OUT (screenshots dir),
 // QA_EXPECT=broken (exit 0 only when the agent's list still fails, for a before run).
-const { createRequire } = require('node:module');
 const path = require('node:path'), fs = require('node:fs');
 const SRC = path.resolve(__dirname, '..');
-const pw = process.env.QA_PLAYWRIGHT || path.join(path.resolve(process.env.NODE_PATH || 'node_modules'), 'playwright');
-const { chromium } = createRequire(__filename)(pw);
+const { chromium } = require('../tools/qa-playwright.cjs');
 const { ownerRead } = require(path.join(SRC, 'tools/qa-desktop-frame-fixture.cjs'));
 const MODE = process.env.MODE || 'phone', desk = MODE === 'desk', SKIN = process.env.SKIN || 'nebula';
 const OUT = process.env.OUT || ''; if (OUT) fs.mkdirSync(OUT, { recursive: true });
