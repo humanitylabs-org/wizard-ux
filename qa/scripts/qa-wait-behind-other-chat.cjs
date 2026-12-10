@@ -16,8 +16,8 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://l');c
  await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;
  const browser=await chromium.launch({headless:true});
  const ctx=await browser.newContext({viewport:{width:412,height:892},isMobile:true,hasTouch:true,deviceScaleFactor:2,serviceWorkers:'block'});
- const failed=MODE==='before';
- const row=()=>({id:sid,title:'R2 storage projects and next',source:'wizard-mobile',status:failed?'failed':'running',queue_reason:failed?'':'other_chat',
+ const failed=MODE==='before';let reason=failed?'':'',listVersion=1;
+ const row=()=>({id:sid,title:'R2 storage projects and next',source:'wizard-mobile',status:failed?'failed':'running',queue_reason:reason,
   wizard_run_id:failed?undefined:'wizardq_wait',wizard_last_run_id:'wizardq_wait',wizard_last_run_status:failed?'failed':'running',
   wizard_retry_run_id:failed?'wizardq_wait':undefined,wizard_retry_input:failed?'??':undefined,
   wizard_safe_error:failed?'Your agent took this message but never started on it, even after Wizard sent it again. Your message is saved. Tap Retry, or open Troubleshooter if it keeps happening.':undefined,
@@ -28,13 +28,13 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://l');c
   if(!['GET','HEAD'].includes(q.method())){if(/thread-seen|ui-preferences|thread-dispositions/.test(p))return json({state:{initializedAt:Date.now(),threads:{}},ok:true});return json({error:'blocked'},403);}
   if(p==='/wizard/v1/bootstrap')return json({bootstrap:1,settings:{owner:{name:'Owner'},agent:{name:'Wizard'},clock:{timezone:'UTC'},voice:{}},endpoints:{apps:'/wizard/v1/apps',sessions:'/wizard/hermes/api/sessions',runs:'/wizard/hermes/v1/runs'}});
   if(p==='/wizard/v1/apps')return json({apps:[]});
-  if(p==='/wizard/hermes/api/sessions')return json({data:[row()],has_more:false,total:1,list_version:1});
+  if(p==='/wizard/hermes/api/sessions')return json({data:[row()],has_more:false,total:1,list_version:listVersion});
   if(p===`/wizard/hermes/api/sessions/${sid}`)return json({session:row()});
   if(p===`/wizard/hermes/api/sessions/${sid}/messages`)return json({data:[
    {id:1,role:'user',content:'Where are we with the R2 storage projects?',timestamp:at-900},
    {id:2,role:'assistant',content:'Two buckets are live; the migration script is next.',timestamp:at-880},
    {id:3,role:'user',content:[{type:'text',text:'??'},{type:'image_url',image_url:{url:'data:image/png;base64,'+png}}],timestamp:at-120}],pagination:{returned:3,total:3},has_more:false});
-  if(p.startsWith('/wizard/hermes/v1/runs/'))return json({id:'wizardq_wait',status:failed?'failed':'running',queue_reason:failed?'':'other_chat'});
+  if(p.startsWith('/wizard/hermes/v1/runs/'))return json({id:'wizardq_wait',status:failed?'failed':'running',queue_reason:reason});
   if(p==='/wizard/hermes/api/model/options')return json({model:'gpt-6.1-terra',provider:'openai-codex',providers:[{slug:'openai-codex',name:'ChatGPT',authenticated:true}],options:[{value:'gpt-6.1-terra',provider:'openai-codex',name:'GPT 6.1 Terra',default:true}]});
   if(p==='/wizard/thread-seen')return json({state:{initializedAt:Date.now(),threads:{}}});
   if(p==='/wizard/thread-dispositions')return json({state:{}});
@@ -50,6 +50,13 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://l');c
  await page.waitForTimeout(800);
  await page.evaluate(id=>window.__wos?__wos.openWizardThread(id):__wux.openThread(id),sid);
  await page.waitForTimeout(2500);
+ // The owner stays on the open chat: the box only now reports that another chat holds the agent (the list's next read).
+ if(!failed){
+  const early=await page.evaluate(()=>document.body.innerText);
+  if(/Waiting for another chat/.test(early))throw new Error('fixture: waiting line before the box said so');
+  reason='other_chat';listVersion++;await page.evaluate(()=>WizLive.refresh());
+  await page.waitForFunction(()=>/Waiting for another chat to finish/.test(document.body.innerText),null,{timeout:10000}).catch(()=>{});
+ }
  const text=await page.evaluate(()=>document.body.innerText);
  console.log(MODE,'| waiting line:',/Waiting for another chat to finish/.test(text),'| Not sent:',/Not sent/.test(text),'| Needs retry:',/Needs retry/i.test(text),'| errors',errors.length);
  if(OUT)await page.screenshot({path:OUT});

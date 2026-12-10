@@ -46,3 +46,21 @@ test('the live work line in the open thread says it waits for another chat (what
  // The open thread wires it from the box's row (chats-threadpaint.js -> chat-power.js workHtml): browser proof in
  // qa/scripts/qa-wait-behind-other-chat.cjs.
 });
+test('an open chat repaints when the box starts or stops holding its message behind another chat (no reopen needed)',async()=>{
+ // The real thread reader (core/chats-outbox.js loadThread) against a fake LIVE, as tests/background-continue.test.mjs does.
+ const window={WizCore:{}},renders=[],el={};
+ vm.runInNewContext(read('web/core/chats-outbox.js'),{window,globalThis:{},Date,JSON,Number,Object,Promise,setTimeout,clearTimeout});
+ const session={id:'s1',status:'running',messageCount:2,queueReason:''};
+ const w={id:'w1',thread:'s1'},c={readNav:1};
+ const LIVE={session:()=>session,busy:()=>false,messages:async()=>[{role:'user',content:'??'}],cachedMessages:null,sessionInfo:async()=>{}};
+ const part=window.WizCore.chatsParts.outbox({ch:()=>c,CH:{w1:c},elOf:()=>el,H:{},INC:null,isWorking:()=>false,KIT:{},LIVE,loadApproval:async()=>false,
+  needsLand:null,OUTBOX:{unsent:()=>[],items:()=>[],forThread:()=>[]},PEND:{},renderLive:(x,e)=>renders.push(e),renderChatList(){},renderThread(){},toTurns:rows=>rows,syncListTitle(){},
+  track:{querySelector:()=>el},W:{w1:w},rowOf:()=>null,reach:null});
+ const tick=()=>new Promise(r=>setTimeout(r,0));
+ await part.loadThread(w);await tick();const first=renders.length;
+ await part.loadThread(w);await tick();assert.equal(renders.length,first,'nothing changed: no repaint');
+ session.queueReason='other_chat';await part.loadThread(w);await tick();
+ assert.equal(renders.length,first+1,'the box now holds it behind another chat: the open chat repaints');
+ session.queueReason='';await part.loadThread(w);await tick();
+ assert.equal(renders.length,first+2,'and repaints again once it starts');
+});
