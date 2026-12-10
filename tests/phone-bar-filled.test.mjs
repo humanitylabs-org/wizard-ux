@@ -42,13 +42,13 @@ test('the active phone-bar icon is plain white, matching the icon inside the orb
   const standard = PB.html(PB.tiles({ CHATS_APP }), { here: 'chats' });
   doc.body.innerHTML = `<div id="dock">${standard.left}${standard.right}</div>`;
   const active = cascade(doc.querySelector('[data-sec="chats"] > .dsg'), barCss);
-  assert.equal(active.color?.value, '#fff', 'the active filled shape renders white');
+  assert.equal(active.color?.value, 'var(--wz-text, var(--ink))', 'the active filled shape uses the skin white');
   assert.equal(active.filter?.value, 'none', 'no accent-coloured glow remains');
 
   const custom = PB.html(PB.tiles({ CHATS_APP, appsApp: app('notes', 'Notes') }), { here: 'apps' });
   doc.body.innerHTML = `<div id="dock">${custom.left}${custom.right}</div>`;
   const sigil = cascade(doc.querySelector('[data-sec="apps"] > .dsg .sgi'), barCss);
-  assert.equal(sigil.background?.value, '#fff', 'an app sigil renders white too');
+  assert.equal(sigil.background?.value, 'var(--wz-text, var(--ink))', 'an app sigil uses the skin white too');
   assert.equal(sigil.filter?.value, 'none', 'an app sigil has no coloured glow');
 });
 

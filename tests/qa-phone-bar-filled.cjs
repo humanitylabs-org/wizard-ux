@@ -6,7 +6,7 @@
 // everyone since 9 Dec 2026; core/phone-sections.css scales the svg about its own ink centre). Measured:
 // 1. the bar is a 60 px row plus max(10 px, the safe area) below it (70 px with no inset, 60 + 34 with a 34 px one;
 //    QA_IOS=1: an iPhone in James's skins, the same), labels at most 6 px above the safe area / 16 px above the edge;
-// 2. the four icons are filled (no outline), one colour: resting #8F8CA3, the selected one white, the only lit one;
+// 2. the four icons are filled (no outline), one colour: resting #8F8CA3, the selected one the label's white, the only lit one;
 // 3. the labels read Home, AI chats, Messages, Apps, none cut; the selected one is the only white label;
 // 4. the badge sits at the AI chats bubble's top right, a two-digit count touches neither the orb nor the label, 0 hides it;
 // 5. the pill bar and the + float above the bar, nothing overlaps it, keyboard open and closed;
@@ -138,7 +138,8 @@ const sessions = Array.from({ length: 14 }, (_, i) => ({ id: 'qa-s' + i, title: 
         if (PIN && t.sec === 'slot') { assert.ok(t.sigil || !t.ink, `${where} 6. the pinned app keeps its own icon`); continue; }
         // 2. filled, one colour
         assert.ok(t.shapes.length && t.shapes.every(x => x.stroke === 'none' && /url\(/.test(x.fill)), `${where} 2. ${t.label} filled, no outline ` + JSON.stringify(t.shapes));
-        assert.equal(rgb(t.colour), t.on ? 'rgb(255, 255, 255)' : 'rgb(143, 140, 163)', `${where} 2. ${t.label} colour`);
+        if (t.on) assert.equal(rgb(t.colour), rgb(t.nameColour), `${where} 2. ${t.label} uses the label's white`);
+        else assert.equal(rgb(t.colour), 'rgb(143, 140, 163)', `${where} 2. ${t.label} colour`);
         assert.equal(t.iconOpacity, '1', `${where} 2. ${t.label} at full strength`);
       }
       // 2. the ink sizes and tops (the hat, the two bubbles, the grid)
