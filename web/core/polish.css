@@ -48,6 +48,8 @@ html[data-shell="desktop"] .wx-banners { top: 3px; left: 25%; right: 25%; z-inde
 .wx-crit .wx-i { color: #fff; background: var(--red); }
 .wx-crit .wx-m small { display: none; }
 .wx-crit .wx-go { color: var(--violet-2); font-weight: 700; }
+.wx-banner.res { border-color: rgba(255, 190, 85, .55); }
+.wx-banner.res .wx-i { color: #241400; background: var(--amber); }
 .wx-banner .wx-x { flex: 0 0 auto; width: 24px; height: 24px; border-radius: 50%; color: var(--ink-3); font-size: 16px; line-height: 1; }
 .wx-banner .wx-x:hover { background: rgba(205, 190, 255, .08); }
 
