@@ -453,6 +453,8 @@
   }
   let authorList = null;
   const tweakOpts = new Map(); // tweak id -> its options node (skin-host api.settings.section(.., 'look', node))
+  // Each switch's options node goes into its slot under the switch (Look, Try new features, owner settings).
+  const paintOpts = section => { for (const slot of section?.querySelectorAll?.('[data-tweak-opts]') || []) { const n = tweakOpts.get(slot.dataset.tweakOpts); if (n && n.parentNode !== slot) slot.append(n); } };
   function tweakOptions(id, node) {
     tweakOpts.set(id, node); for (const m of mounts) m.render();
     return () => { if (tweakOpts.get(id) === node) { tweakOpts.delete(id); node.remove?.(); for (const m of mounts) m.render(); } };
@@ -664,7 +666,7 @@
     const S = window.WosSkin; if (!S) return '';
     return lookHtml(S, ctx);
   }, deferRefresh: ctx => !!(ctx.skinDraft || ctx.skinRemove) || [...tweakOpts.values()].some(n => n.contains?.(document.activeElement) && document.activeElement?.matches?.('input, textarea')),
-  painted(ctx, section) { for (const slot of section?.querySelectorAll?.('[data-tweak-opts]') || []) { const n = tweakOpts.get(slot.dataset.tweakOpts); if (n && n.parentNode !== slot) slot.append(n); } },
+  painted: (ctx, section) => paintOpts(section),
   leave(ctx) { ctx.skinDraft = null; ctx.skinRemove = null; },
   back(ctx) {
     if (ctx.skinRemove) { ctx.skinRemove = null; ctx.render(); return true; }
@@ -743,7 +745,7 @@
   register({ id: 'try-features', page: 'try-features', aliases: ['try-new-features', 'feature-switches'],
     html: () => tweakRows(window.WosSkin, 'try'),
     enter() { tryVisit = null; tryQuery = ''; }, leave() { tryVisit = null; tryQuery = ''; }, // off-first order and the search text are per visit (issues 2287, 2565)
-    painted(ctx, section) { for (const slot of section?.querySelectorAll?.('[data-tweak-opts]') || []) { const n = tweakOpts.get(slot.dataset.tweakOpts); if (n && n.parentNode !== slot) slot.append(n); } tryFilter(section); },
+    painted(ctx, section) { paintOpts(section); tryFilter(section); },
     input: trySearchInput,
     deferRefresh: () => [...tweakOpts.values()].some(n => n.contains?.(document.activeElement) && document.activeElement?.matches?.('input, textarea')),
     act: (ctx, el) => tryJump(el) || settingAct(ctx, el) });
@@ -793,7 +795,9 @@
   const ownerGroups = (page, heading) => { const by = new Map(); for (const t of ownerSettings(page)) { const h = t.settingGroup || heading; by.set(h, [...(by.get(h) || []), t]); } return [...by]; };
   for (const [page, { heading, aliases }] of Object.entries(ownerPages)) register({ id: 'owner-settings-' + page, page, aliases,
     available: () => ownerSettings(page).length > 0,
-    html: () => ownerGroups(page, heading).map(([h, rows]) => `<div class="st-group" data-owner-settings="${esc(page)}"><h4>${esc(h)}</h4>${tweakSwitches(rows, 'data-tweak-toggle', window.WosExperience.state.busy)}</div>`).join(''),
+    // A switch's own options (e.g. Short answer first's start and length, skin-host settings.section 'look') sit under it.
+    html: () => ownerGroups(page, heading).map(([h, rows]) => `<div class="st-group" data-owner-settings="${esc(page)}"><h4>${esc(h)}</h4>${rows.map(t => tweakSwitches([t], 'data-tweak-toggle', window.WosExperience.state.busy) + (t.on && tweakOpts.has(t.id) ? `<div class="tw-opts" data-tweak-opts="${esc(t.id)}"></div>` : '')).join('')}</div>`).join(''),
+    painted: (ctx, section) => paintOpts(section),
     act: settingAct });
   register({ id: 'skin-frame', available: () => !!window.WosSkin, html() {
     return '<div class="st-group sf-section"><details class="st-advanced"><summary>Advanced</summary><button class="sf-import" data-skinimport>Import skin JSON</button><input type="file" data-skinfile accept="application/json,.json" hidden><p data-skinimport-status role="status"></p></details></div>';

@@ -65,7 +65,7 @@ function settingsHarness(channel) {
   const page = id => { view.focus(id); return view.page === id ? root.innerHTML : ''; };
   const act = (value, page = 'chats') => view.dispatch({ closest: sel => sel === '[data-settings-feature]'
     ? { dataset: { settingsFeature: 'owner-settings-' + page } } : sel === '[data-tweak-toggle]' ? { dataset: { tweakToggle: value } } : null });
-  return { page, act, toggled, tweaks };
+  return { page, act, toggled, tweaks, W: s.WosSettings };
 }
 const rowOf = (html, id) => html.match(new RegExp(`<button[^>]*data-tweak-toggle="${id}"[^]*?</button>`))?.[0] || '';
 
@@ -99,4 +99,15 @@ test('wizard/try-feature-counts: an owner setting (Settings › Privacy › Feat
     assert.equal(row.on, false, 'off by default');
     assert.ok(!row.locked, `${channel}: the Privacy row works on For everyone too`);
   }
+});
+
+test('miguel/reply-summary: its own options (start, length) sit under its row in Chats › Replies while it is on', () => {
+  const h = settingsHarness('latest');
+  const node = { parentNode: null, append() {} };
+  h.W.tweakOptions('miguel/reply-summary', node);
+  assert.doesNotMatch(h.page('chats'), /data-tweak-opts="miguel\/reply-summary"/, 'off: no options');
+  h.tweaks.find(t => t.id === 'miguel/reply-summary').on = true;
+  const html = h.page('chats');
+  const group = html.match(/data-owner-settings="chats"><h4>Replies<\/h4>[^]*?<\/div><\/div>/)?.[0] || '';
+  assert.match(group, /data-tweak-toggle="miguel\/reply-summary"[^]*<div class="tw-opts" data-tweak-opts="miguel\/reply-summary"><\/div>/, 'on: the options slot right under the switch');
 });
