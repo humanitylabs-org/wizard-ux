@@ -230,11 +230,11 @@ test('1489: on the phone, + on the Channels list with no channel open starts a n
 
 // --- 1489: main and routed agents alike, the Channels list's round + is the list's own New chat ---
 test('1489: the Channels list + starts a new chat in the list\'s own agent window, for main and routed agents', () => {
-  const fabLine = between(chats, '    const fab = feed ?', '\n');
+  const fabLine = between(chats, '    const fab = ', '\n');
   const click = cut(chats, "    if (e.target.closest('[data-chnew]')) {", "    const dx = e.target.closest('[data-chdraftx]');");
   for (const [kind, agent, name] of [['main', '', ''], ['host-ops', 'host-ops', 'Host'], ['box', 'box', 'Box'], ['locked', 'locked', 'Locked']]) {
     const names = { 'host-ops': 'Host', box: 'Box', locked: 'Locked' };
-    const ctx = { feed: null, AGID: agent, esc, agentName: a => names[a], chanComposer: () => '' };
+    const ctx = { feed: null, agL: null, AGID: agent, esc, agentName: a => names[a], chanComposer: () => '' };
     vm.createContext(ctx); vm.runInContext(fabLine.replace('const fab', 'this.fab'), ctx);
     assert.doesNotMatch(ctx.fab, /data-chchannew|New channel/, `${kind}: never the name form`);
     assert.match(ctx.fab, new RegExp(`class="ch-fab" data-chnew data-chfab aria-label="${agent ? `New chat with ${name}` : 'New chat'}"`), kind);
