@@ -34,7 +34,7 @@ function fixture({ session = 'wizard-music', worn = [], tweaks = '', native = nu
   }
   vm.createContext(c);
   for (const f of ['web/core/home-screen-policy.js', 'web/core/deeplink.js', 'web/core/android-relay.js']) vm.runInContext(read(f), c);
-  return { P: c.WizHomeScreenPolicy, R: c.WizAndroidRelay, root, replaced, handed, opened, stopped: () => stopped };
+  return { ctx: c, P: c.WizHomeScreenPolicy, R: c.WizAndroidRelay, root, replaced, handed, opened, stopped: () => stopped };
 }
 
 test('switch off: an app icon still opens its own one-app page, and Android links still open app windows', () => {
@@ -81,4 +81,15 @@ test('switch on: the shell opened with ?open= never asks the Android app for an 
   assert.equal(f.R.openAppWindow('wizard-music', '', { outside: true }), false);
   assert.equal(f.R.appLink(ORIGIN + '/wizard-music/x'), false);
   assert.deepEqual(f.opened, []);
+});
+
+test('the Android app routes an icon\'s link into an open Wizard only once the shell has registered its link handlers', () => {
+  const D = fixture({ session: null, worn: [ID] }).ctx.WizCore.deeplink, apps = [];
+  assert.equal(D.ready, false, 'still loading: the Android app loads the link instead');
+  D.handle({ app: (id, src, outside) => apps.push([id, outside]) });
+  assert.equal(D.ready, true);
+  assert.equal(D.route(ORIGIN + '/wizard-os-home/?open=wizard-music'), true);
+  assert.deepEqual(apps, [['wizard-music', false]], 'opened inside Wizard by its own handler');
+  const java = read('android/app/src/main/java/ai/wizards/os/MainActivity.java');
+  assert.match(java, /WizCore\.deeplink\.ready&&WizCore\.deeplink\.route\(/, 'MainActivity asks ready before route');
 });
