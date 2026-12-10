@@ -410,6 +410,10 @@
       "help": "Inbox: only what blocks you.",
       "where": "Settings › Chats & app screens › Smart inbox: only what needs you"
     },
+    "wizard/context-chat-actions": {
+      "help": "Archive for now while work runs.",
+      "where": "Settings › Try new features › Chat actions that fit the moment"
+    },
     "wizard/offers-lapse": {
       "help": "Ignored offers lapse.",
       "where": "Settings › Try new features › Ignored offers stop asking"

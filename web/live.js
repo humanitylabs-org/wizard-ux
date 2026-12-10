@@ -283,10 +283,11 @@
   const holdWrite = (k, v) => { try { const keys = Object.keys(v); for (const x of keys.slice(0, Math.max(0, keys.length - 300))) delete v[x]; localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} };
   const HOLD = holdRead(HOLD_KEY), BACK = holdRead(BACK_KEY), REARCHIVED = new Map();
   const holdMs = v => { const t = typeof v === 'number' ? v : Date.parse(v ?? ''); return isFinite(t) ? t : 0; };
-  function holdStart(s) {
+  // forNow (wizard-ux issue 2719, Archive for now): remember no run, so the result of the work still going brings it back.
+  function holdStart(s, forNow = false) {
     if (!s) return;
     const k = titleScope(s); delete BACK[k];
-    HOLD[k] = { at: Date.now(), run: WORKING.has(s.status) || inWorking(s) ? s.runId || '*' : '' };
+    HOLD[k] = { at: Date.now(), run: !forNow && (WORKING.has(s.status) || inWorking(s)) ? s.runId || '*' : '' };
     holdWrite(HOLD_KEY, HOLD); holdWrite(BACK_KEY, BACK);
   }
   function holdEnd(k, back = false) {
@@ -1362,7 +1363,7 @@
       if (!file && (saved?.synthetic || this._pendingNew?.(id))) this._archivedNew?.(id, true);
       // Issue 2063 (on for everyone): hold it archived here, and retry a refused write once after 1.2 s.
       const hold = !file && !!saved, was = saved?.archived; // (tests slice archive without it)
-      if (hold) holdStart(saved);
+      if (hold) holdStart(saved, arguments[1]?.forNow === true);
       const act = () => this._act(id, { archived: true, deferred: false }, async s => {
         const all = readRestored(); if (all[id]) { delete all[id]; writeRestored(all); }
         if (!file) { await req(`/wizard/hermes/api/sessions/${encodeURIComponent(id)}${aq(id)}`, { method: 'PATCH', headers: source ? { ...J, 'X-Wizard-Archive-Source': source } : J, body: JSON.stringify({ archived: true }) }); return; }

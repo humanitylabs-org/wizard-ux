@@ -1,0 +1,16 @@
+{
+  "id": "wizard/context-chat-actions",
+  "name": "Chat actions that fit the moment",
+  "version": "1.0.0",
+  "author": "wizard",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "chats",
+  "issues": [
+    "humanitylabs-org/wizard-ux#2719"
+  ],
+  "filed_by": "Wizard team",
+  "description": "While a chat's work is still going and a result is coming, it offers Archive for now instead of Mark done: the work and its follow-up keep going and the result brings the chat back. Didn't need me is not offered on an answer to a question you asked."
+}
