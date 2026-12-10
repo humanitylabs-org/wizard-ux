@@ -25,23 +25,20 @@ class El {
   querySelector(sel) { const m = /^:scope > \.([\w-]+)$/.exec(sel); return m ? this.children.find(c => c.className.split(' ').includes(m[1])) || null : null; }
   matches() { return false; } closest(sel) { return sel === '.win' ? this.win : null; } getClientRects() { return [1]; } get offsetHeight() { return 30; }
 }
-function fixture({ shell = 'phone', standalone = false, nav = false } = {}) {
+function fixture({ shell = 'phone', standalone = false } = {}) {
   const location = new URL('https://wizard.example/wizard-os-home/'), posted = [], menus = [], events = [];
   const win = new El('article'), bar = new El('header'); bar.className = 'wbar'; win.append(bar); if (standalone) win.id = 'singleApp';
   const child = { location: new URL('/messenger/', location), document: {}, addEventListener() {}, postMessage: m => posted.push(m) };
   const frame = { tagName: 'IFRAME', src: child.location.href, isConnected: true, contentWindow: child, hasAttribute: () => false, own: false, toggleAttribute(k, v) { if (k === 'data-app-head') this.own = !!v; }, addEventListener() {}, removeEventListener() {}, closest: s => s === '.win' ? win : null };
   const app = { id: 'messenger', name: 'Messenger', kind: 'wizard', url: '/messenger/' };
-  const root = { dataset: { shell, tweaks: ['wizard/other', nav && 'wizard/standalone-app-bottom-navigation'].filter(Boolean).join(' ') }, hasAttribute: k => standalone && k === 'data-app-session' };
+  const root = { dataset: { shell, tweaks: ['wizard/other'].filter(Boolean).join(' ') }, hasAttribute: k => standalone && k === 'data-app-session' };
   const window = { WizCore: { apps: () => ({ APPS: [app] }), workspaceNav: { setCount() {} } }, dispatchEvent(e) { events.push(e); }, WosContextMenu: { open: o => menus.push(o) } };
   const watchers = [];
   class MutationObserver { constructor(fn) { this.fn = fn; } observe(el) { if (el === root) watchers.push(this.fn); } disconnect() {} }
   vm.runInNewContext(source, { window, location, URL, MutationObserver, CSS: { escape: s => s }, addEventListener() {}, setInterval() {}, setTimeout, clearTimeout, document: { hidden: false, readyState: 'loading', documentElement: root, addEventListener() {}, querySelector: () => null, querySelectorAll: () => [], createElement: t => new El(t) }, CustomEvent: class { constructor(type) { this.type = type; } }, navigator: {}, JSON });
   window.WizAppServices.attach(frame, { appId: app.id, path: app.url, isVisible: () => true });
   const service = window.WizAppServices.connect(child, {});
-  // core/single-app-session.js's say on whether its bottom bar draws this frame's places (switch on, its own window).
-  let drawn = nav; window.WizAppServices.tabs.presenter(f => f === frame && drawn && root.dataset.tweaks.split(' ').includes('wizard/standalone-app-bottom-navigation'));
-  const flipNav = on => { drawn = on; root.dataset.tweaks = on ? 'wizard/standalone-app-bottom-navigation' : ''; };
-  return { win, bar, posted, menus, service, frame, flipNav, events, window, child };
+  return { win, bar, posted, menus, service, frame, events, window, child };
 }
 const box = f => f.bar.children.find(c => c.className === 'wtools');
 const slotOf = b => Object.fromEntries(b.children.filter(c => !c.hidden).map(c => [c.dataset.tool, c.dataset.slot || '']));
@@ -121,37 +118,7 @@ test('every glyph the frame draws has Agents\' ink box and line, and New message
   }
   assert.ok(Math.abs(glyphs.compose.length / ref.length - 1) < 0.15, `New message draws ${(glyphs.compose.length / ref.length).toFixed(2)}x the magnifier's line`);
 });
-// Bottom bar in apps on their own icon (wizard-ux issue 2648, switch wizard/standalone-app-bottom-navigation): there
-// the tabs are the app's places in core/single-app-session.js's bottom bar, not Agents' tab bar; off, nothing changes.
-test('standalone bottom bar on: the tabs go to the bar (no tab bar drawn), answered true, and a tap goes back as --tab', () => {
-  const f = fixture({ standalone: true, nav: true }); assert.equal(f.service.tabs.set(TABS), true);
-  assert.equal(f.win.children.some(c => c.className === 'ch-pdock wapp-tabs'), false);
-  assert.ok(f.events.some(e => e.type === 'wizard:app-tabs'));
-  assert.deepEqual(f.window.WizAppServices.tabs.of(f.frame).map(t => [t.id, t.label, t.count, t.on]), [['all', 'All', null, true], ['unread', 'Unread', 3, false], ['filter', 'Filter', null, false]]);
-  assert.equal(f.window.WizAppServices.tabs.tap(f.frame, 'unread'), true);
-  assert.deepEqual({ ...f.posted.at(-1) }, { type: 'wizard:app:tool', version: 1, id: '--tab', value: 'unread' });
-  assert.equal(f.window.WizAppServices.tabs.tap(f.frame, 'nope'), false);
-  assert.equal(f.service.tabs.set(null), false); assert.equal(f.window.WizAppServices.tabs.of(f.frame).length, 0);
-});
-test('standalone, no local nav: tabs go to Agents\' tab bar, as before', () => {
+test('standalone: tabs go to Agents\' tab bar, as in a window', () => {
   const f = fixture({ standalone: true }); assert.equal(f.service.tabs.set(TABS), true);
-  assert.ok(f.win.children.some(c => c.className === 'ch-pdock wapp-tabs'));
-});
-test('standalone bottom bar: only places answered into the bar are drawn, and a local-nav flip with the app open is stale until it asks again', () => {
-  const f = fixture({ standalone: true, nav: true }), T = f.window.WizAppServices.tabs;
-  assert.equal(f.service.tabs.set(TABS), true); assert.equal(T.stale(f.frame), false);
-  f.flipNav(false); assert.equal(T.stale(f.frame), true); // the app hid its places on true
-  assert.equal(T.of(f.frame).length, 3, 'the bar keeps them until the app asks again');
-  const hold = f.service.update.hold('Draft'); assert.equal(T.stale(f.frame), 'held'); hold.release(); assert.equal(T.stale(f.frame), true);
-  assert.equal(f.service.tabs.set(TABS), true, 'the shared tab bar takes over once the local nav is off'); assert.equal(T.stale(f.frame), false); assert.equal(T.of(f.frame).length, 0);
-  assert.equal(T.tap(f.frame, 'unread'), false, 'no taps through the local nav while it is not drawn');
-  f.flipNav(true); assert.equal(T.stale(f.frame), true); // the app kept its own places on false
-  assert.equal(T.of(f.frame).length, 0, 'never drawn twice before it asks again');
-  assert.equal(f.service.tabs.set(TABS), true); assert.equal(T.stale(f.frame), false);
-  assert.equal(f.service.tabs.set(null), false); f.flipNav(false); assert.equal(T.stale(f.frame), false, 'no places: nothing to ask');
-});
-test('standalone bottom bar on but not drawing this window (Chats on its own icon, another frame): the shared tab bar takes it instead', () => {
-  const f = fixture({ standalone: true, nav: true }); f.window.WizAppServices.tabs.presenter(() => false);
-  assert.equal(f.service.tabs.set(TABS), true);
   assert.ok(f.win.children.some(c => c.className === 'ch-pdock wapp-tabs'));
 });

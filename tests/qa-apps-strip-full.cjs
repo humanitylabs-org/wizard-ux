@@ -1,6 +1,6 @@
 'use strict';
 // Full collapsed Apps sidebar on the left (wizard-ux issue 2620; James, 9 Dec 2026, "make it core": on for everyone,
-// the switch is gone). Real desktop shell in Chromium, AI apps view, a synthetic box (tests/qa-desktop-dials.cjs:
+// the switch is gone). Real desktop shell in Chromium, AI apps view, a synthetic box (tests/qa-desktop-boot.cjs:
 // every write refused): Messenger pinned, Notes open (not pinned). Checks, each the issue's acceptance line:
 //  1. collapsed (56 px): every app the open column shows (AI chats, pinned, then the other open apps) is
 //     drawn on the strip, fully opaque, on top, in the open column's order;
@@ -15,7 +15,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path');
 const pw = require('../tools/qa-playwright.cjs');
-const { boot, nap } = require('./qa-desktop-dials.cjs');
+const { boot, nap } = require('./qa-desktop-boot.cjs');
 const out = process.env.QA_OUT || '';
 if (out) fs.mkdirSync(out, { recursive: true });
 
@@ -38,7 +38,7 @@ const rest = async page => { await page.mouse.move(720, 450); await nap(700); };
 const hover = async page => { await page.mouse.move(28, 450); await nap(900); };
 
 async function start(browser, width = 1440) {
-  const b = await boot(browser, { view: 'ai-apps', on: false, width, height: 900 });
+  const b = await boot(browser, { view: 'ai-apps', width, height: 900 });
   await b.page.evaluate(() => __wux.openApp(WizCore.apps('desktop').APP.notes));
   await nap(1500);
   return b;

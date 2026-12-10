@@ -401,17 +401,9 @@
       "help": "Both chat apps share one look.",
       "where": "Settings › Try new features › Chats and Messenger as a matched pair"
     },
-    "wizard/desktop-dials": {
-      "help": "Dock edge, pins.",
-      "where": "Settings › Appearance › Dock position"
-    },
     "wizard/chats-messenger-view": {
       "help": "Desktop: Chats left, Messenger right.",
       "where": "Settings › Appearance › Shell view › Chats + Messenger"
-    },
-    "wizard/ai-chats": {
-      "help": "A one-row Chats header.",
-      "where": "Settings › Try new features › AI Chats"
     },
     "miguel/machines-home": {
       "help": "Status strip on Home.",
@@ -420,10 +412,6 @@
     "wizard/phone-bottom-tabs": {
       "help": "Phone.",
       "where": "Settings › Try new features › Chat tabs at the bottom"
-    },
-    "wizard/standalone-app-bottom-navigation": {
-      "help": "Places, orb, AI Chats.",
-      "where": "Settings › Try new features › Bottom bar in apps on their own icon"
     },
     "wizard/reply-card-swap": {
       "help": "Summary card or full reply.",
@@ -701,6 +689,7 @@
     "Catch me up clears Sent": "on for all, any age.",
     "Open the holding app": "on for everyone: the update banner opens an app holding unsaved work.",
     "Archive on top": "removed: Archive is always the last Chats section.",
+    "AI Chats": "removed: Chats keeps today's header, title and Inbox dropdown.",
     "Side button opens the Agent chat": "removed: the side button starts a new Wizard chat.",
     "Phone media player": "on for all: Music and Podcasts play through the phone's lock-screen player.",
     "Chat replies as Chats notifications": "on for all: Android chat replies come under Chats.",

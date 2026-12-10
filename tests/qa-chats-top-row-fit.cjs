@@ -13,14 +13,14 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path');
 const { chromium } = require('../tools/qa-playwright.cjs');
-const { boot, nap, out } = require('./qa-desktop-dials.cjs');
+const { boot, nap, out } = require('./qa-desktop-boot.cjs');
 const SKINS = (process.env.QA_SKINS || 'nebula,obsidian-light').split(',').filter(Boolean), BROKEN = process.env.QA_EXPECT === 'broken';
 const at = new Date().toISOString();
 const usage = left => ({ fetchedAt: at, providers: [{ id: 'openai-codex', name: 'ChatGPT', status: 'ok', fetchedAt: at, limits: [{ id: 'w', label: 'Weekly', usedPercent: 100 - left, remainingPercent: left }] }] });
 async function start(browser, { skin, side, name, left = 60, wizards = null }) {
   const seed = { 'wos.skin': skin, 'wos.skin.layout:ai-apps.widths': JSON.stringify({ side }), ...(wizards ? { 'wos.workspaces.v1': JSON.stringify(wizards) } : {}) };
   const init = `if (window === top && !sessionStorage.getItem('qaTop')) { sessionStorage.setItem('qaTop', '1'); for (const [k, v] of Object.entries(${JSON.stringify(seed)})) localStorage.setItem(k, v); }`;
-  const b = await boot(browser, { view: 'ai-apps', on: false, init });
+  const b = await boot(browser, { view: 'ai-apps', init });
   await b.context.route('**/api/system/devices', r => r.fulfill({ json: { devices: [], this: { wizard: name }, managed: [] } }));
   await b.context.route('**/wizard/ai-usage', r => r.fulfill({ json: usage(left) }));
   await b.page.reload(); await b.page.waitForFunction(() => window.__wux && window.WosExperience?.state.tweaks.length && !window.WosExperience.state.busy);

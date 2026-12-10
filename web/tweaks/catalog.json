@@ -21,13 +21,10 @@
     "wizard/try-feature-counts",
     "wizard/smart-inbox",
     "wizard/reply-card-swap",
-    "wizard/standalone-app-bottom-navigation",
     "wizard/header-actions",
     "wizard/tg-sizing",
     "wizard/chats-messenger-view",
     "wizard/matched-chats",
-    "wizard/ai-chats",
-    "wizard/desktop-dials",
     "wizard/attention-triage",
     "wizard/phone-bottom-tabs"
   ],
@@ -37,9 +34,6 @@
     "wizard/machines-home": "miguel/machines-home"
   },
   "bundles": {
-    "wizard/desktop-dials": [
-      "wizard/chats-messenger-view"
-    ],
     "wizard/matched-chats": [
       "wizard/tg-sizing",
       "wizard/header-actions"
