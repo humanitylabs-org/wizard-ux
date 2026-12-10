@@ -51,10 +51,11 @@ test('ordinary launcher/logo icons retain their exact colour markup',()=>{
 test('orb normalizer is available and scoped to phone orb plus desktop app identity',()=>{
   assert.equal(typeof load().WizSigil.orb,'function');
   const phone=withShellParts(withWebParts(fs.readFileSync(new URL('../web/app.js',import.meta.url),'utf8')));
-  // the phone's paintOrbApp (app-desks.js, run): the desk's sigil goes in, then the normalizer runs on it
+  // the phone's paintOrbApp (app-desks.js, run): the bar's icon for the app goes in (core/phone-bar.js orbIcon,
+  // wizard-ux#2635), then the normalizer runs on it
   const made=[],orbed=[],wrap={appendChild(){}};
-  const pc=runRecording(block(phone,'  function paintOrbApp() {')+'\npaintOrbApp();',{$:()=>wrap,appVars:{desks:[{}],idx:0},orbAppHtml:null,orbTarget:()=>'notes',deskSigil:()=>'<svg class="sg"></svg>',
-    document:{getElementById:()=>null,createElement:()=>{const e={setAttribute(){}};made.push(e);return e;}},window:{WizSigil:{orb:e=>orbed.push(e.innerHTML)}}});
+  const pc=runRecording(block(phone,'  function paintOrbApp() {')+'\npaintOrbApp();',{$:()=>wrap,desks:[{focus:'w'}],idx:0,W:{w:{appId:'notes'}},orbAppHtml:null,orbTarget:()=>'notes',winApp:w=>({id:w.appId}),
+    document:{getElementById:()=>null,createElement:()=>{const e={setAttribute(){}};made.push(e);return e;}},window:{WizSigil:{orb:e=>orbed.push(e.innerHTML)},WizCore:{phoneBar:{orbIcon:a=>a.id==='notes'?'<svg class="sg"></svg>':''}}}});
   assert.deepEqual(orbed,['<svg class="sg"></svg>'],'the orb app icon is normalized');assert.equal(pc.orbAppHtml,'<svg class="sg"></svg>');
   // the desktop AI apps view: paintTop paints the app in front into the orb, and paintOrbIdentity normalizes it
   const desktop=withShellParts(withWebParts(fs.readFileSync(new URL('../web/layouts/ai-apps/desktop.js',import.meta.url),'utf8')));

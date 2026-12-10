@@ -36,9 +36,16 @@ test('the orb draws the lit Home or AI chats tile\'s own shape, in white, and a 
   }
 });
 
-test('the Messages or Apps tile lit with nothing in front keeps the mic; an app in front keeps its icon', () => {
-  for (const sec of ['slot', 'apps', '']) assert.equal(rest(sec).els.orbApp.innerHTML, '', sec || 'no tile');
-  const d = phoneDock({ idx: 1, count: 2, apps: [1], phoneBar: bar(), section: 'apps' }); d.render();
+test('the Messages or Apps tile lit with nothing in front wears its own shape too (wizard-ux issue 2635); an app in front keeps its icon', () => {
+  const PB = bar(), t = PB.tiles({ CHATS_APP });
+  for (const sec of ['slot', 'apps']) {
+    const d = rest(sec, { PB }), h = d.els.orbApp.innerHTML;
+    assert.deepEqual(paths(h), paths(t[sec].icon), sec + ': the same path as the lit tile');
+    assert.match(h, /<g fill="white"/, sec + ': white in the orb');
+    assert.equal(d.els.orbApp.attrs['data-orb-rest'], sec);
+  }
+  assert.equal(rest('').els.orbApp.innerHTML, '', 'no bar: the mic');
+  const d = phoneDock({ idx: 1, count: 2, apps: [1], section: 'apps' }); d.render();
   assert.equal(d.els.orbApp.innerHTML, '<span class="dsg">1</span>', 'the desk\'s app icon, as before');
   assert.equal(d.els.orbApp.attrs['data-orb-app'], 'app1');
 });
