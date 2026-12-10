@@ -7,7 +7,8 @@
 //  1. warm, Chats in front, Mail last in Apps: frames go from Chats straight to Music (no slide, Mail never shown);
 //  2. warm, the Apps desk already showing Mail: straight from Mail to Music, no swipe;
 //  3. warm, Music already in front: nothing moves at all;
-//  4. cold boot at ?open=music&iw=1 with Chats and Mail saved from before: every shell frame shows Music (or, on the
+//  4. cold boot at ?open=music&iw=1 with Chats in front and Mail in Apps saved from before, and with Mail the app in
+//     front when Wizard closed: every shown frame is Music (or, on the
 //     desktop's ai-apps layout, its own "Opening Music…" card), never Mail, Home, or on the phone Chats first;
 //  5. phone: a normal open from Chats still slides as before (the track animates).
 // QA_OUT=<dir> saves before/after screenshots at 412 px.
@@ -73,6 +74,8 @@ async function context(b, { skin, shell, width }) {
         else if (opening) seen.add('opening@0'); // ai-apps' "Opening <app>…" card while the app's page loads
         else if (chats) seen.add('chats@' + Math.round(chats.getBoundingClientRect().left));
       }
+      // A cold boot at the icon link keeps the whole page transparent until the app is in front (core/base.css).
+      if (document.documentElement.dataset.iconJump === 'cold' && document.body && getComputedStyle(document.body).opacity === '0') seen.clear();
       seen.delete(undefined); const list = [...seen];
       window.__frames.push({ t: Math.round(performance.now()), seen: list.sort().join(' ') });
       if (window.__frames.length > 4000) window.__frames.splice(0, 2000);
@@ -92,7 +95,11 @@ const shows = (p, url) => p.waitForFunction(url => [...document.querySelectorAll
 const goChats = p => p.evaluate(() => window.WizCore.deeplink.route(location.origin + location.pathname + '?view=chats'));
 // Frames sampled during fn(), reduced to the distinct screens in order.
 const fronts = (p, id, timeout = 15000) => p.waitForFunction(id => (window.__frames[window.__frames.length - 1]?.seen || '').split(' ').some(t => t.startsWith(id + '@')), id, { timeout }).catch(() => {});
+// The screen before a hand-off has settled: the last 20 frames (about 1/3 s) show the same thing (10 s at most).
+const steady = p => p.waitForFunction(() => { const f = window.__frames.slice(-20); return f.length === 20 && f.every(x => x.seen === f[0].seen); }, null, { timeout: 10000, polling: 100 }).catch(() => {});
 async function film(p, fn, id = MUSIC.id, ms = 1200) {
+  await steady(p);
+  await p.evaluate(() => { window.__frames = []; });
   await fn(); if (id) await fronts(p, id); await sleep(ms);
   const frames = await p.evaluate(() => window.__frames);
   const seq = []; for (const f of frames) if (!seq.length || seq[seq.length - 1] !== f.seen) seq.push(f.seen);
@@ -128,6 +135,21 @@ function assertJump(seq, tag) {
         r.chatsShown = await now(p);
         return { ctx, p };
       };
+      // Close the page and start Wizard at the icon's link: every frame the owner sees is Music (or its loading card),
+      // never Mail or Home; on the phone never Chats (the desktop's Chats column stays beside the app).
+      const coldBoot = async (ctx, p, label) => {
+        const p2 = await ctx.newPage(); p2.on('pageerror', e => errors.push(String(e))); await p.close();
+        await p2.goto(`${shellPage}?open=${MUSIC.id}&iw=1`);
+        await shows(p2, MUSIC.url); await fronts(p2, MUSIC.id); await sleep(1200);
+        const frames = await p2.evaluate(() => window.__frames);
+        const seq = []; for (const f of frames) if (f.seen && (!seq.length || seq[seq.length - 1] !== f.seen)) seq.push(f.seen);
+        for (const s of seq) {
+          assert.ok(ids(s).includes(MUSIC.id) || ids(s).includes('opening'), `${label}: every shown frame is Music or its loading card (${seq.join(' | ')})`);
+          assert.ok(!ids(s).includes(MAIL.id) && !ids(s).includes('home') && (shell === 'desktop' || !ids(s).includes('chats')), `${label}: never Mail, Home or Chats first (${seq.join(' | ')})`);
+        }
+        if (out && tag === 'nebula-412' && label.endsWith('cold')) await p2.screenshot({ path: path.join(out, 'cold-412.png') });
+        return seq;
+      };
       { // 1. Chats in front, Mail last in Apps. 3. Then Music already in front: nothing moves. 5.
         const { ctx, p } = await start();
         assert.ok(ids(r.chatsShown).includes('chats') && !ids(r.chatsShown).includes(MUSIC.id), `${tag}: Chats in front before the hand-off (${r.chatsShown})`);
@@ -157,20 +179,19 @@ function assertJump(seq, tag) {
         assertJump(r.fromMail, `${tag} from Mail`);
         await ctx.close();
       }
+      { // 4b. Cold with Mail the app in front when Wizard was closed (the tester's case, wizard-ux#2791).
+        const ctx = await context(b, { skin, shell, width }), p = await ctx.newPage(); p.on('pageerror', e => errors.push(String(e)));
+        await p.goto(shellPage); await ready(p); await goChats(p); await sleep(1200);
+        await p.evaluate(id => window.WizCore.deeplink.route(location.origin + '/wizard-os-home/?open=' + id), MAIL.id);
+        await fronts(p, MAIL.id); await sleep(1500);
+        r.coldMailBefore = await now(p);
+        assert.ok(ids(r.coldMailBefore).includes(MAIL.id), `${tag}: Mail in front when Wizard closes (${r.coldMailBefore})`);
+        r.coldFromMail = await coldBoot(ctx, p, `${tag} cold from Mail`);
+        await ctx.close();
+      }
       { // 4. Cold: Wizard closed with Chats in front and Mail in Apps, then started at the icon's link.
         const { ctx, p } = await start();
-        const p2 = await ctx.newPage(); p2.on('pageerror', e => errors.push(String(e))); await p.close();
-        await p2.goto(`${shellPage}?open=${MUSIC.id}&iw=1`);
-        await shows(p2, MUSIC.url); await fronts(p2, MUSIC.id); await sleep(1200);
-        const frames = await p2.evaluate(() => window.__frames);
-        const seq = []; for (const f of frames) if (f.seen && (!seq.length || seq[seq.length - 1] !== f.seen)) seq.push(f.seen);
-        r.cold = seq;
-        // The desktop's Chats column stays beside the app; the phone shows one screen: never Chats there.
-        for (const s of seq) {
-          assert.ok(ids(s).includes(MUSIC.id) || ids(s).includes('opening'), `${tag} cold: every shell frame is Music or its loading card (${seq.join(' | ')})`);
-          assert.ok(!ids(s).includes(MAIL.id) && !ids(s).includes('home') && (shell === 'desktop' || !ids(s).includes('chats')), `${tag} cold: never Mail, Home or Chats first (${seq.join(' | ')})`);
-        }
-        if (out && tag === 'nebula-412') await p2.screenshot({ path: path.join(out, 'cold-412.png') });
+        r.cold = await coldBoot(ctx, p, `${tag} cold`);
         await ctx.close();
       }
       assert.deepEqual(errors, [], `${tag}: no page errors`);

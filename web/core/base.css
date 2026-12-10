@@ -60,6 +60,7 @@ html[data-native-chrome="mac"] {
   --wz-chrome-top: var(--wz-titlebar-top, calc(var(--wz-titlebar-left, 80px) * 0.35));
 }
 html[data-native-chrome="mac"] .wz-clear-chrome { padding-left: max(var(--wz-own-left, 0px), var(--wz-chrome-left)); }
-/* A cold start at an app icon's link (wizard-ux issue 2791, core/deeplink.js): the screen Wizard was last on stays hidden
- * until the app is in front, so the first screen after the splash is the app (phone #track, desktop #stage). */
-html[data-icon-jump="cold"] :is(#track, #stage) { visibility: hidden; }
+/* A cold start at an app icon's link (wizard-ux issue 2791, core/deeplink.js): the page stays transparent (the plain page
+ * background, like the launch splash) until the app is in front, so the first screen shown is the app, never the screen
+ * or app Wizard was last on. Opacity, not visibility: no part of the shell (a layout's own panel bars) can opt back in. */
+html[data-icon-jump="cold"] body { opacity: 0; }
