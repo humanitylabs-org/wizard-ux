@@ -14,6 +14,35 @@
   // Registry names stay unchanged in desks; launcher/task names are app names.
   const displayName = app => window.WizLauncher?.displayName(app) || app.name;
   const requested = new URLSearchParams(location.search).get('app-session');
+  /* App icons open the main Wizard (wizard-ux issue 2713, switch wizard/app-icons-open-wizard, off by default): an
+   * app's own icon (an old one too: index.html?app-session=<id>) lands in the full shell with that app open, through
+   * the shell's own ?open=<id> link (core/deeplink.js; core/shell.js picks phone or desktop). The Android app hands it
+   * to its one Wizard task (openAppInWizard: the open Wizard is reused, its page not reloaded); an Android app without
+   * that call keeps the app's own window. Read from this device's worn switches: <html data-tweaks>, or the list the
+   * full shell last wore (wos.tweaks.expect), since a pinned page loads before any switch is fetched. */
+  const IN_WIZARD = 'wizard/app-icons-open-wizard';
+  function appsInWizard() {
+    try {
+      if (String(document.documentElement.dataset.tweaks || '').split(' ').includes(IN_WIZARD)) return true;
+      const worn = JSON.parse(localStorage.getItem('wos.tweaks.expect') || '[]');
+      return Array.isArray(worn) && worn.includes(IN_WIZARD);
+    } catch (_) { return false; }
+  }
+  function openInWizard(appId) {
+    const n = window.WizardOSNative;
+    if (n) {
+      try { return typeof n.openAppInWizard === 'function' && n.openAppInWizard(appId) === true; } catch (_) { return false; }
+    }
+    try {
+      const u = new URL('./', location.href); u.searchParams.set('open', appId);
+      try { window.stop(); } catch (_) {}
+      location.replace(u.href);
+      return true;
+    } catch (_) { return false; }
+  }
+  const handedOff = requested !== null && validId(requested) && /^[a-z0-9-]{1,64}$/i.test(requested) && appsInWizard() && openInWizard(requested);
+  // Handed off: this page stays a one-app page (it never shows the workspace) but mounts nothing while it goes.
+  if (handedOff) document.documentElement.dataset.leaving = '1';
   // Even malformed session links must not reveal the workspace.
   const mode = requested !== null;
   const id = validId(requested) ? requested : '';
@@ -100,5 +129,5 @@
     frame.__wosPresentationStorage = true;
     frame.__wosPresentationStorageDocument = frame.document;
   }
-  window.WizHomeScreenPolicy = Object.freeze({ validId, isShell, within, key, displayName, mode, id, configure, get capabilities() { return caps; }, installPresentationStorage, preparePresentation, presentationRoute, savePresentationRoute, get presentationFailed() { return presentationFailed; } });
+  window.WizHomeScreenPolicy = Object.freeze({ handedOff, appsInWizard, validId, isShell, within, key, displayName, mode, id, configure, get capabilities() { return caps; }, installPresentationStorage, preparePresentation, presentationRoute, savePresentationRoute, get presentationFailed() { return presentationFailed; } });
 })();

@@ -62,4 +62,17 @@ public class AppWindowsPolicyTest {
         for (int i = 0; i < 100; i++) n.append('x');
         assertEquals(80, AppWindowsPolicy.name(n.toString()).length());
     }
+
+    // wizard-ux issue 2713: an app's icon hands its app to the main Wizard at the shell's own ?open= link.
+    @Test public void appIconOpensTheMainWizardAtTheShellLink() {
+        assertEquals("/wizard-os-home/?open=wizard-music", AppWindowsPolicy.inWizardPath("wizard-music"));
+        assertNull(AppWindowsPolicy.inWizardPath(null));
+        assertNull(AppWindowsPolicy.inWizardPath(""));
+        assertNull(AppWindowsPolicy.inWizardPath("a_b"));
+        assertNull(AppWindowsPolicy.inWizardPath("../x"));
+        assertNull(AppWindowsPolicy.inWizardPath("a&view=settings"));
+        StringBuilder long_ = new StringBuilder();
+        while (long_.length() <= 64) long_.append('a');
+        assertNull(AppWindowsPolicy.inWizardPath(long_.toString()));
+    }
 }

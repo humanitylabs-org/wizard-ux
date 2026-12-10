@@ -804,7 +804,14 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
         Uri data = intent.getData();
         linkIntent(data);
         if (data != null && Origin.isInApp(MainActivity.this, data)) {
-            go(inAppUrl(data.toString()));
+            // An app's icon handed its app to this Wizard (wizard-ux issue 2713): a Wizard page already showing opens it
+            // through its own link router, without a reload (an app holding unsaved work keeps it); otherwise load it.
+            if (intent.getBooleanExtra(AppWindows.EXTRA_IN_WIZARD, false) && web != null && pageUrl != null
+                    && Origin.isShell(MainActivity.this, Uri.parse(pageUrl))) {
+                final String url = inAppUrl(data.toString());
+                web.evaluateJavascript("(function(){try{return !!(window.WizCore&&WizCore.deeplink&&WizCore.deeplink.route("
+                    + org.json.JSONObject.quote(url) + "));}catch(e){return false;}})()", r -> { if (!"true".equals(r)) go(url); });
+            } else go(inAppUrl(data.toString()));
         }
         if (ACTION_ACCESSIBILITY.equals(intent.getAction())) { intent.setAction(Intent.ACTION_MAIN); main.post(() -> offerAccessibility(true)); return; }
         queueHandoff(intent);
@@ -2833,6 +2840,22 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
         @JavascriptInterface
         public boolean openAppWindow(String appId, String path, String name) {
             return MainActivity.this.openAppWindow(appId, path, name);
+        }
+        /* ---- App icons open the main Wizard (wizard-ux issue 2713, switch wizard/app-icons-open-wizard, off by default):
+         * an app's own window (its home-screen icon) hands its app to the main Wizard and closes; false keeps it. ---- */
+        @JavascriptInterface
+        public boolean openAppInWizard(String appId) {
+            if (!(MainActivity.this instanceof AppSessionActivity)) return false;
+            final String id = String.valueOf(appId);
+            if (!id.equals(HomeScreenShortcuts.appId(MainActivity.this, getIntent()))) return false;
+            final Intent launch;
+            try { launch = AppWindows.inWizard(MainActivity.this, id); } catch (RuntimeException noOrigin) { return false; }
+            if (launch == null) return false;
+            runOnUiThread(() -> {
+                try { startActivity(launch); } catch (RuntimeException failed) { return; }
+                finishAndRemoveTask();
+            });
+            return true;
         }
     }
 }

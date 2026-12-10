@@ -176,6 +176,7 @@ Phone: things only the Android app can do: Wizard Everywhere (floating orb), sid
 
 Settings › Try new features lists unfinished features A to Z, each 'by <author>'. Only on the For testers channel; on For everyone they stay hidden, off. The same switches are in the WizardOS Tracker app (Try it). Choices follow the owner to every device.
 
+- **App icons open in Wizard**: Icons open Wizard.
 - **Bigger text and Text size**: Desktop 17 px text.
 - **Chats and Messenger as a matched pair**: Both chat apps share one look.
 - **Chats sized like TG style**: TG sizes and bubbles.

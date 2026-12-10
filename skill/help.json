@@ -398,6 +398,10 @@
       "help": "Both chat apps share one look.",
       "where": "Settings › Try new features › Chats and Messenger as a matched pair"
     },
+    "wizard/app-icons-open-wizard": {
+      "help": "Icons open Wizard.",
+      "where": "Settings › Try new features › App icons open in Wizard"
+    },
     "wizard/always-wizard-switcher": {
       "help": "Phone.",
       "where": "Settings › Try new features › Wizard switcher always at top left"
