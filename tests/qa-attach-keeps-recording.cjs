@@ -18,7 +18,7 @@ const WEB = process.env.QA_WEB_DIR || QA_ROOT;
 const SHOTS = process.env.QA_SHOTS || path.join(process.env.TMPDIR || require('os').tmpdir(), 'qa-attach-keeps-recording-2785');
 const HOLD_MS = Number(process.env.QA_HOLD_MS || 10500); // the issue: speaking for 10+ s while the picker is open
 let pass = 0, fail = 0;
-const ok = (c, name, extra = '') => { if (c) { pass++; console.log('PASS', name); } else { fail++; console.log('FAIL', name, extra); } };
+const assertOk = (c, name, extra = '') => { if (c) { pass++; console.log('PASS', name); } else { fail++; console.log('FAIL', name, extra); } };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
 const ANDROID_UA = 'Mozilla/5.0 (Linux; Android 17; SM-S938B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Mobile Safari/537.36';
@@ -92,6 +92,7 @@ const take = p => p.evaluate(() => {
 const recording = t => t.voice === 'listen' && !t.pauses.length && (t.native ? t.phonePaused === false : t.rec === 'recording');
 const menuItems = p => p.$$eval('.wos-context-menu [role=menuitem]', b => b.map(x => x.textContent.trim()));
 
+// owner-correction: humanitylabs-org/wizard-ux#2785 · 2026-12-10 · "when I enter the attachment menu when this is recording, apparently the voice recording pauses in the background. So I'm speaking over it and it's not capturing what I'm saying."
 (async () => {
   const b = await chromium.launch({ executablePath: process.env.QA_CHROME || undefined, args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
   fs.mkdirSync(SHOTS, { recursive: true });
@@ -116,9 +117,9 @@ const menuItems = p => p.$$eval('.wos-context-menu [role=menuitem]', b => b.map(
       const back = await take(p);
       const held = await p.evaluate(t0 => performance.now() - t0, t0);
       await p.screenshot({ path: path.join(SHOTS, 'phone-after-pick.png') });
-      ok(items.includes('Photo or video') && recording(inMenu), 'phone: still recording with the Attach menu open', JSON.stringify({ items, inMenu }));
-      ok(held >= 10000 && recording(inPicker) && inPicker.timerMs >= held, `phone: still recording after ${Math.round(held / 1000)} s in the photo picker`, JSON.stringify({ inPicker }));
-      ok(recording(back) && back.files.includes('screenshot.png') && back.pauseLabel === 'Pause', 'phone: back from the picker the image joined the same take, still recording', JSON.stringify({ back, errs: errs.slice(0, 3) }));
+      assertOk(items.includes('Photo or video') && recording(inMenu), 'phone: still recording with the Attach menu open', JSON.stringify({ items, inMenu }));
+      assertOk(held >= 10000 && recording(inPicker) && inPicker.timerMs >= held, `phone: still recording after ${Math.round(held / 1000)} s in the photo picker`, JSON.stringify({ inPicker }));
+      assertOk(recording(back) && back.files.includes('screenshot.png') && back.pauseLabel === 'Pause', 'phone: back from the picker the image joined the same take, still recording', JSON.stringify({ back, errs: errs.slice(0, 3) }));
       await ctx.close();
     }
     /* ---- phone: menu dismissed without a choice; picker opened and cancelled ---- */
@@ -132,7 +133,7 @@ const menuItems = p => p.$$eval('.wos-context-menu [role=menuitem]', b => b.map(
       await p.waitForSelector('.wos-context-menu', { state: 'detached', timeout: 5000 }).catch(() => {});
       await sleep(400);
       const dismissed = await take(p);
-      ok(recording(dismissed), 'phone: Attach menu dismissed without a choice, still recording', JSON.stringify({ dismissed }));
+      assertOk(recording(dismissed), 'phone: Attach menu dismissed without a choice, still recording', JSON.stringify({ dismissed }));
       await p.click('#arcAttach');
       await p.waitForSelector('.wos-context-menu', { timeout: 5000 });
       await Promise.all([p.waitForEvent('filechooser', { timeout: 5000 }), p.click('.wos-context-menu [role=menuitem]:has-text("File")')]);
@@ -140,7 +141,7 @@ const menuItems = p => p.$$eval('.wos-context-menu [role=menuitem]', b => b.map(
       await p.evaluate(() => document.querySelector('input[data-voice-files]').dispatchEvent(new Event('cancel'))); // the picker's Back
       await sleep(400);
       const cancelled = await take(p);
-      ok(recording(cancelled) && !cancelled.files.length, 'phone: picker cancelled, still recording, nothing attached', JSON.stringify({ cancelled, errs: errs.slice(0, 3) }));
+      assertOk(recording(cancelled) && !cancelled.files.length, 'phone: picker cancelled, still recording, nothing attached', JSON.stringify({ cancelled, errs: errs.slice(0, 3) }));
       await ctx.close();
     }
     /* ---- browser: Attach opens the file dialog; the page recorder keeps recording ---- */
@@ -155,7 +156,7 @@ const menuItems = p => p.$$eval('.wos-context-menu [role=menuitem]', b => b.map(
       await p.waitForFunction(() => (window.__wos.V.files || []).length > 0, null, { timeout: 5000 }).catch(() => {});
       await sleep(400);
       const back = await take(p);
-      ok(recording(inDialog) && recording(back) && back.files.includes('photo.png'), 'browser: still recording through the file dialog, file joined the take', JSON.stringify({ inDialog, back, errs: errs.slice(0, 3) }));
+      assertOk(recording(inDialog) && recording(back) && back.files.includes('photo.png'), 'browser: still recording through the file dialog, file joined the take', JSON.stringify({ inDialog, back, errs: errs.slice(0, 3) }));
       await ctx.close();
     }
   } finally { await b.close(); }
