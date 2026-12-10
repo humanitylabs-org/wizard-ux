@@ -41,6 +41,7 @@ window.WizCore.pillBar = window.WizCore.pillBar || (() => {
   function place(el) {
     const list = el?.matches?.('.ch-list') ? el : el?.querySelector?.('.ch-list.ch-pills');
     const dock = list?.querySelector?.(':scope > .ch-pdock'), bar = dock?.querySelector?.(':scope > .ch-pbar'), fab = list?.querySelector?.(':scope > .ch-fab');
+    // (data-shell: the desktop pane's bar sits at a fixed 16 px beside the sidebar's own +, not the list's: desktop.css)
     if (!dock || !bar || document.documentElement.dataset.shell === 'desktop') return null;
     if (!fab || !fab.offsetWidth || !dock.offsetWidth || fab.offsetParent !== dock.offsetParent) { if (dock.style.getPropertyValue('--ch-pbar-right')) dock.style.removeProperty('--ch-pbar-right'); return null; }
     lastEnd = dock.offsetLeft + dock.offsetWidth - fab.offsetLeft;
@@ -52,6 +53,7 @@ window.WizCore.pillBar = window.WizCore.pillBar || (() => {
   const PHONE_FAB_END = 16 + 52;
   function placeLike(dock) {
     const bar = dock?.querySelector?.(':scope > .ch-pbar');
+    // (data-shell: as in place, the desktop places its bars in CSS)
     if (!bar || !dock.isConnected || document.documentElement.dataset.shell === 'desktop') return null;
     return fit(dock, bar, lastEnd ?? PHONE_FAB_END, [dock, bar], () => { if (dock.isConnected) placeLike(dock); });
   }
@@ -133,6 +135,8 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
    * should just be prominently displayed"): the AI apps view's chats pane draws the same bar at its foot, beside the
    * sidebar's own + (core/chats-listpaint.js `pane`, layouts/ai-apps/desktop.js). The Desks view keeps today's list. */
   const PILLS = [['inbox', 'Inbox'], ['sent', 'Sent'], ['archived', 'Archived']];
+  // (data-shell: the desktop's Classic Desks view is a window manager with no list foot to hold the bar; it keeps its
+  // bottom tabs. Every desktop view that draws the AI chats pane, AI apps, draws the bar like the phone.)
   topTabs.pillOn = () => { try { const r = document.documentElement; return r.dataset.shell !== 'desktop' || r.dataset.layout === 'ai-apps'; } catch (_) { return false; } };
   /* Chats left, Apps right (wizard-os issue 1341, switch wizard/two-sidebars, off by default; the desktop's AI apps view
    * only): the chats pane's bar at its foot reads Inbox · Folders · Working · Sent. Folders is the folders list (chanView
@@ -152,13 +156,15 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
       return view === 'archived' ? h.replace('aria-selected="true"', 'aria-selected="false"') : h; }
     return window.WizCore.pillBar.html({ items: topTabs.two() ? PILLS_TWO.map(([k, l]) => [k, k === 'tags' ? tagsWord() : l]) : PILLS, cur: view, label: 'AI Chats lists' });
   };
-  /* Inbox and Sent (wizard-ux issue 2483, on for everyone since its switch wizard/inbox-sent-tabs went; the phone's
-   * main AI chats list only, never the desktop): the pill bar holds two equal tabs, Inbox and Sent; a chat Inbox holds
+  /* Inbox and Sent (wizard-ux issue 2483, on for everyone since its switch wizard/inbox-sent-tabs went; the main AI
+   * chats list wherever it draws the pill bar, the phone and the desktop alike, wizard-ux issue 2725, James: "Desktop and
+   * mobile UXes should update together"): the pill bar holds two equal tabs, Inbox and Sent; a chat Inbox holds
    * is not in Sent too; Sent is one flat list (working chats first) ending in a folded "Archived N" row, the only way
    * to the Archived list; the title bar has search and filter on both tabs; an urgent alert waiting shows as one thin
    * strip under it (alertStrip). The look is core/inbox-sent-tabs.css. */
   const PILLS_IST = [['inbox', 'Inbox'], ['sent', 'Sent']];
-  topTabs.ist = () => { try { return document.documentElement.dataset.shell !== 'desktop'; } catch (_) { return false; } };
+  // (Chats left, Apps right keeps its own four-pill bar while it is switched on: topTabs.two)
+  topTabs.ist = () => topTabs.pillOn() && !topTabs.two();
   // How many of the main list's chats are archived: the box's title index (every row, its archived mark) under the live rows.
   function istArchivedN() {
     const m = new Map();

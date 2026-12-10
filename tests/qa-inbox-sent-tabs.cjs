@@ -13,6 +13,10 @@
 //   a sent-only command (no thread)                       Sent, finished, no mark
 //   one urgent alert record (agent inbox, kind alert)     the thin strip under the top bar on both tabs
 // Asserts the issue's "Done when". Shots and report.json in QA_OUT.
+// One list on desktop and phone (wizard-ux issue 2725, James, 9 Dec 2026: "Desktop and mobile UXes should update
+// together"): then the desktop shell (desktop.html, the AI apps view's chats pane, windows QA_DESK_SIZES, default
+// 420x800 and 1200x800) must draw the same tabs, the same Inbox and Sent rows and folds, the strip, and the same
+// picture and row sizes as the phone at 393 px; any difference fails. QA_DESK_SIZES= skips it.
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
 const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
@@ -22,6 +26,7 @@ const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_O
 const SKINS = (process.env.QA_SKINS || 'nebula,obsidian-light').split(',').filter(Boolean);
 const SIZES = (process.env.QA_SIZES || '393x852,320x700').split(',').map(s => s.split('x').map(Number));
 const ALERT = process.env.QA_ALERT !== '0';
+const DESK_SIZES = (process.env.QA_DESK_SIZES ?? '420x800,1200x800').split(',').filter(Boolean).map(s => s.split('x').map(Number));
 fs.mkdirSync(out, { recursive: true });
 const now = Date.now(), sec = Math.floor(now / 1000), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms)), M = 60e3, D = 864e5;
 const CHANNELS = [
@@ -85,17 +90,42 @@ const VIEW_JS = () => {
   };
 };
 
-async function boot(browser, skin, [vw, vh], entry) {
+// What must be the same in both shells (wizard-ux issue 2725): the AI chats list that holds the pill bar.
+const SAME_JS = () => {
+  const seen = n => !!n && n.getClientRects().length > 0 && getComputedStyle(n).display !== 'none' && getComputedStyle(n).visibility !== 'hidden';
+  const lists = [...document.querySelectorAll('.ch-list')].filter(seen), list = lists.find(l => l.querySelector(':scope > .ch-pdock .ch-pbar')) || lists[0];
+  if (!list) return null;
+  const px = n => Math.round(n.getBoundingClientRect().height), uniq = a => [...new Set(a)].sort((x, y) => x - y);
+  const pills = [...list.querySelectorAll('.ch-pbar [data-chpill]')].filter(seen);
+  const rows = [...list.querySelectorAll('.ch-ib-wrap.ch-ib-slim > .ch-row')].filter(seen), avs = [...list.querySelectorAll('.ch-ib-wrap.ch-ib-slim .ch-ib-av')].filter(seen);
+  const from = [...list.querySelectorAll('.ch-ib-from')].filter(seen).map(n => n.textContent.trim() + ':' + getComputedStyle(n).color);
+  return {
+    ist: list.classList.contains('ch-ist'), view: list.querySelector('.ch-pbar')?.dataset.pbarView || '',
+    tabs: pills.map(p => p.dataset.chpill + (p.getAttribute('aria-selected') === 'true' ? '*' : '')),
+    equalTabs: pills.length === 2 && Math.abs(pills[0].getBoundingClientRect().width - pills[1].getBoundingClientRect().width) <= 0.5,
+    clipped: pills.filter(p => p.scrollWidth > p.clientWidth + 1).map(p => p.dataset.chpill),
+    title: (t => { if (!t) return ''; const c = t.cloneNode(true); c.querySelectorAll('.ch-tbar-n').forEach(n => n.remove()); return c.textContent.replace(/\s+/g, ' ').trim(); })(list.querySelector(':scope > .ch-tbar .ch-tbar-t')),
+    count: (n => n && seen(n) ? n.textContent.trim() + ':' + getComputedStyle(n).backgroundColor : '')(list.querySelector(':scope > .ch-tbar .ch-tbar-n')),
+    tools: [...list.querySelectorAll(':scope > .ch-tbar button')].filter(seen).map(b => b.getAttribute('aria-label') || '').filter(l => /^(Search chats|Filter and sort)$/.test(l)),
+    strip: (n => n && seen(n) ? n.textContent.trim() + ':' + px(n) : '')(list.querySelector(':scope > .ch-alstrip')),
+    rows: [...list.querySelectorAll('[data-chopen], [data-chsent]')].filter(seen).map(b => (b.closest('section.ch-sec[data-sec]')?.dataset.sec || '') + ':' + (b.dataset.chopen || 'sent')),
+    folds: [...list.querySelectorAll('.ch-sec-h[data-chfold], .ch-sec-h[data-sectoggle]')].filter(seen).map(f => (f.dataset.chfold || f.dataset.sectoggle) + ' ' + f.textContent.trim().replace(/\s+/g, ' ')),
+    lastIsArchived: !!list.querySelector(':scope > .ch-scroll > :last-child [data-chfold="archived"]'),
+    pictures: uniq(avs.map(px)), pictureW: uniq(avs.map(n => Math.round(n.getBoundingClientRect().width))), rowH: uniq(rows.map(px)), tints: from,
+  };
+};
+
+async function boot(browser, skin, [vw, vh], entry, desk = false) {
   const threads = JSON.parse(JSON.stringify(T)), writes = [];
-  const context = await browser.newContext({ viewport: { width: vw, height: vh }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, serviceWorkers: 'block', colorScheme: skin.includes('light') ? 'light' : 'dark', userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' });
+  const context = await browser.newContext({ viewport: { width: vw, height: vh }, deviceScaleFactor: 2, isMobile: !desk, hasTouch: !desk, serviceWorkers: 'block', colorScheme: skin.includes('light') ? 'light' : 'dark', userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' });
   await context.routeWebSocket('**/*', w => w.close());
   // Smart inbox off in Nebula (a finished chat he sent into is Inbox's), on in Light (Inbox holds only what blocks him).
   const mix = { ...(entry.smart ? { 'wizard/smart-inbox': true } : {}) };
-  await context.addInitScript(({ skin, mix }) => {
+  await context.addInitScript(({ skin, mix, shell }) => {
     if (window !== top || sessionStorage.getItem('qaBoot')) return; sessionStorage.setItem('qaBoot', '1');
-    for (const [k, v] of Object.entries({ 'wos.shell': 'phone', 'wux.shell': 'phone', 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.tour.done': '1', 'wos.welcome.v1': 'done', 'wos.voiceTipSeen': 'true', 'wos.skin': skin,
+    for (const [k, v] of Object.entries({ 'wos.shell': shell, 'wux.shell': shell, 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.tour.done': '1', 'wos.welcome.v1': 'done', 'wos.voiceTipSeen': 'true', 'wos.skin': skin,
       'wos.channel.v1': 'latest', 'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix }) })) localStorage.setItem(k, v);
-  }, { skin, mix });
+  }, { skin, mix, shell: desk ? 'desktop' : 'phone' });
   await context.route('**/*', async r => {
     const q = r.request(), u = new URL(q.url()), method = q.method(), p = u.pathname;
     if (u.origin !== origin) return r.abort();
@@ -149,6 +179,11 @@ async function boot(browser, skin, [vw, vh], entry) {
     return r.fulfill({ json: ownerRead(p) });
   });
   const page = await context.newPage(); page.setDefaultTimeout(15000); page.on('pageerror', e => entry.errors.push(e.message));
+  if (desk) {
+    await page.goto(origin + prefix + 'desktop.html');
+    await page.waitForFunction(() => window.__wux && window.WosExperience?.state.tweaks.length && !window.WosExperience.state.busy, null, { timeout: 30000 });
+    return { context, page, writes };
+  }
   await page.goto(origin + prefix + 'index.html?phone');
   await page.waitForFunction(() => window.__wos && !window.WosWelcome?.active && window.WosExperience?.state.tweaks.length && !window.WosExperience.state.busy);
   await page.addStyleTag({ content: '#wosWelcome{display:none!important}' });
@@ -156,7 +191,7 @@ async function boot(browser, skin, [vw, vh], entry) {
 }
 
 (async () => {
-  const browser = await chromium.launch();
+  const browser = await chromium.launch(), PHONE = {};
   try {
     for (const size of SIZES) for (const skin of SKINS) {
       const stem = `${size.join('x')}-${skin}`, entry = { stem, smart: skin.includes('light'), errors: [], steps: {} }; report.cases.push(entry);
@@ -250,6 +285,54 @@ async function boot(browser, skin, [vw, vh], entry) {
         A.equal(entry.errors.length, 0, 'browser errors: ' + entry.errors.join('; '));
         entry.writes = writes.filter(w => !/ui-preferences|thread-seen|channels\/read/.test(w.path));
         A.deepEqual(entry.writes, [], 'looking around wrote nothing');
+        entry.pass = true;
+      } catch (e) { entry.failure = e.stack; await page.screenshot({ path: path.join(out, stem + '-failure.png') }).catch(() => {}); }
+      finally { await context.close(); }
+    }
+    // The desktop shell draws the very same list (wizard-ux issue 2725). Only where the bar and its + sit may differ.
+    // The phone's list at 393 px, read once per skin: Inbox, Sent, then Sent's Archived row.
+    if (DESK_SIZES.length) for (const skin of SKINS) {
+      const { context, page } = await boot(browser, skin, [393, 852], { smart: skin.includes('light'), errors: [] });
+      try {
+        const tap = async sel => { const l = page.locator(sel).filter({ visible: true }).first(); await l.tap(); await nap(1200); };
+        await page.evaluate(() => __wos.openSheet('inbox'));
+        await page.locator('[data-chopen="i-needs"]').filter({ visible: true }).first().waitFor({ timeout: 20000 });
+        await page.waitForFunction(() => window.WizLive?.sentLog?.state?.().ok && window.WizLive?.agentInbox?.alerts, null, { timeout: 15000 }); await nap(1500);
+        const same = { inbox: await page.evaluate(SAME_JS) };
+        await tap('[data-chpill="sent"]'); same.sent = await page.evaluate(SAME_JS);
+        await tap('[data-chfold="archived"]'); same.archived = await page.evaluate(SAME_JS);
+        PHONE[skin] = same;
+      } finally { await context.close(); }
+    }
+    for (const size of DESK_SIZES) for (const skin of SKINS) {
+      const stem = `desktop-${size.join('x')}-${skin}`, entry = { stem, smart: skin.includes('light'), errors: [], steps: {} }; report.cases.push(entry);
+      const { context, page, writes } = await boot(browser, skin, size, entry, true);
+      entry.phone = PHONE[skin];
+      const shot = async name => { await page.evaluate(() => document.fonts.ready); await nap(350); await page.screenshot({ path: path.join(out, `${stem}-${name}.png`) }); };
+      try {
+        const S = entry.steps, look = () => page.evaluate(SAME_JS), click = async sel => { await page.locator(sel).filter({ visible: true }).first().click(); await nap(1200); };
+        await page.evaluate(() => window.__wux.openChatsList()); await page.mouse.move(size[0] - 20, size[1] / 2); // (no Apps strip hover over the pane)
+        await page.locator('.aad-chan [data-chopen="i-needs"]').filter({ visible: true }).first().waitFor({ timeout: 20000 });
+        await page.waitForFunction(() => window.WizLive?.sentLog?.state?.().ok && window.WizLive?.agentInbox?.alerts, null, { timeout: 15000 }); await nap(1500);
+        S.inbox = await look(); await shot('1-inbox');
+        // The strip opens the Alerts tag (in the main column here) with the waiting alerts on top, as on the phone.
+        if (ALERT) {
+          await click('.aad-chan .ch-alstrip'); await shot('1b-alerts');
+          assert.ok(await page.evaluate(() => [...document.querySelectorAll('.ch-list .ch-alerts')].some(n => n.getClientRects().length && /Front door left unlocked/.test(n.textContent))), 'a click on the strip opens the waiting alerts');
+          await page.keyboard.press('Escape'); await nap(800);
+        }
+        await click('.aad-chan .ch-pbar [data-chpill="sent"]'); S.sent = await look(); await shot('2-sent');
+        await click('.aad-chan [data-chfold="archived"]'); S.archived = await look(); await shot('3-archived');
+        for (const k of ['inbox', 'sent', 'archived']) {
+          const d = S[k], ph = PHONE[skin][k];
+          assert.ok(d && ph, `${k}: a list in both shells`);
+          for (const f of ['ist', 'view', 'tabs', 'equalTabs', 'clipped', 'title', 'count', 'tools', 'strip', 'rows', 'folds', 'lastIsArchived', 'pictures', 'pictureW', 'rowH', 'tints'])
+            assert.deepEqual(d[f], ph[f], `${k}: the desktop's ${f} differs from the phone's: ${JSON.stringify(d[f])} vs ${JSON.stringify(ph[f])}`);
+        }
+        assert.deepEqual(S.inbox.tabs, ['inbox*', 'sent'], 'Inbox and Sent tabs'); assert.equal(S.sent.lastIsArchived, true, 'Sent ends in Archived N');
+        assert.deepEqual(S.inbox.pictures, [48], '48 px pictures'); assert.deepEqual(S.inbox.rowH, [60], '60 px rows');
+        assert.equal(entry.errors.length, 0, 'browser errors: ' + entry.errors.join('; '));
+        assert.deepEqual(writes.filter(w => !/ui-preferences|thread-seen|channels\/read/.test(w.path)), [], 'looking around wrote nothing');
         entry.pass = true;
       } catch (e) { entry.failure = e.stack; await page.screenshot({ path: path.join(out, stem + '-failure.png') }).catch(() => {}); }
       finally { await context.close(); }

@@ -54,16 +54,18 @@ window.WizCore.chatsParts.listpaint = function ({ actAllAgents, activityBody, ar
     const topOn = typeof topTabs === 'function' && !!topTabs.on?.();
     const TOP_AT = '<!--wz-toptabs-->';
     // The AI chats pill bar (wizard-ux issue 2235, on for everyone): on the desktop only the AI apps view's chats pane
-    // draws it, at its foot beside the sidebar's own +.
+    // draws it, at its foot beside the sidebar's own +. (data-shell: where the bar is drawn, the phone's list or the
+    // desktop's pane, is the one device difference; what it holds is the same, wizard-ux issue 2725.)
     let deskShell = false; try { deskShell = document.documentElement.dataset.shell === 'desktop'; } catch (_) {}
     const pillOn = !side && (deskShell ? pane : !pane) && csw && typeof topTabs === 'function' && !!topTabs.pillOn?.();
     // Chats left, Apps right (wizard-os issue 1341, switch wizard/two-sidebars): the desktop pane's bar is Inbox · Tags ·
     // Working · Sent, so the Tags page is a destination there again.
     const pillTwo = pillOn && deskShell && !!topTabs.two?.();
-    // Inbox and Sent (wizard-ux issue 2483, on for everyone; the phone's main list, never the desktop): two tabs, search
-    // and filter on Sent too, the urgent alert strip and the new-chat bubble (core/chats-sent.js topTabs.ist).
-    const ist = pillOn && !deskShell && !!topTabs.ist?.();
-    const ist0 = !side && !pane && !deskShell && csw && !!topTabs.ist?.(); // (also over a tag's list)
+    // Inbox and Sent (wizard-ux issue 2483, on for everyone; the main list on the phone and the desktop alike, wizard-ux
+    // issue 2725): two tabs, search and filter on Sent too, the urgent alert strip (core/chats-sent.js topTabs.ist).
+    const ist = pillOn && !!topTabs.ist?.();
+    // (also over a tag's list: the phone's own list, or the desktop's main column where the AI apps pane opens a tag)
+    const ist0 = !pane && (side ? !!feed : csw) && !!topTabs.ist?.();
     // (the AI chats pill bar has no Tags tab either, whichever other tab switches are on: wizard-ux issue 2235)
     if (csw && !pillTwo && (pillOn || !topOn) && !feed && chatVars.chanView === 'channels') chatVars.chanView = 'activity';
     // Its Archived view is a list of archived chats (wizard-ux issue 1998), not the Archived tag's message feed.

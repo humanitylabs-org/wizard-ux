@@ -1,7 +1,7 @@
 // Chats left, Apps right (wizard-os issue 1341, switch wizard/two-sidebars, off by default): on the desktop's AI apps
 // view the chats pane's bar at its foot reads Inbox · Tags · Working · Sent (core/chats-sent.js topTabs.pills). Tags is
 // the tags list, Working the Sent list's Working section alone (its own title), Sent all of Sent. Off, the phone and
-// the Desks view keep Inbox · Sent · Archived. Main versus routed agents (host-profile, container, restricted): only
+// the AI apps view show Inbox · Sent (wizard-ux issues 2483 and 2725), and the Desks view draws no bar. Main versus routed agents (host-profile, container, restricted): only
 // the main agent's own list is the switcher's, so only it gets the bar. The real code runs in node:vm; the painted
 // pane in Chromium: tests/qa-two-sidebars.cjs.
 import test from 'node:test';
@@ -41,13 +41,13 @@ const rows = [{ id: 'sent_' + 'a'.repeat(24), at: 2, text: 'Book the train', rou
   { id: 'sent_' + 'b'.repeat(24), at: 1, text: 'Plan the garden', route: 'agent', state: 'done', thread: 't-done', tags: [], rules: [] }];
 const secs = html => [...html.matchAll(/data-sec="(\w+)"/g)].map(m => m[1]);
 
-test('off, the Desks view: Inbox · Sent · Archived as before; the phone: Inbox · Sent (issue 2483)', () => {
+test('off: Inbox · Sent on the desktop like the phone (issues 2483, 2725); the Desks view: no bar', () => {
   for (const o of [{ shell: 'desktop', layout: 'ai-apps' }, { tweaks: ID, shell: 'desktop', layout: 'desks' }]) {
     const f = part(o);
     assert.equal(f.p.topTabs.two(), false, JSON.stringify(o));
     const html = f.p.topTabs.pills('inbox');
     if (o.layout === 'desks') { assert.equal(html, '', 'Desks: no bar'); continue; }
-    assert.deepEqual(pills(html).map(p => p[2]), ['Inbox', 'Sent', 'Archived'], JSON.stringify(o));
+    assert.deepEqual(pills(html).map(p => p[2]), ['Inbox', 'Sent'], JSON.stringify(o));
   }
   // The phone's Inbox and Sent tabs (wizard-ux issue 2483, on for everyone): Archived is a fold under Sent, not a pill,
   // whatever the two-sidebars tweak says.
@@ -56,7 +56,8 @@ test('off, the Desks view: Inbox · Sent · Archived as before; the phone: Inbox
   assert.deepEqual(pills(phone.p.topTabs.pills('inbox')).map(p => p[2]), ['Inbox', 'Sent']);
   const f = part({ shell: 'desktop', layout: 'ai-apps', rows });
   assert.equal(tap(f, 'tags'), true); assert.equal(f.chatVars.chanView, 'activity', 'off: no Tags step');
-  tap(f, 'sent'); assert.equal(f.p.titleBarTab(f.W.main), 'sent'); assert.deepEqual(secs(f.p.sentBody(f.W.main)), ['sentWorking', 'sentProcessed']);
+  // (Sent is the phone's one flat list, wizard-ux issue 2483)
+  tap(f, 'sent'); assert.equal(f.p.titleBarTab(f.W.main), 'sent'); assert.deepEqual(secs(f.p.sentBody(f.W.main)), ['sentAll']);
 });
 
 test('on, the AI apps desktop: Inbox · Tags · Working · Sent, the view in front selected', () => {
@@ -92,11 +93,11 @@ test('main versus routed agents (host-profile, container, restricted): only the 
   }
 });
 
-test('on, below 1100 px (the app bar layout, html[data-aad-tabs="bar"]): Inbox · Sent · Archived as with the switch off', () => {
+test('on, below 1100 px (the app bar layout, html[data-aad-tabs="bar"]): Inbox · Sent as with the switch off', () => {
   const f = part({ tweaks: ID, shell: 'desktop', layout: 'ai-apps' });
   f.ctx.document.documentElement.dataset.aadTabs = 'bar';
   assert.equal(f.p.topTabs.two(), false);
-  assert.deepEqual(pills(f.p.topTabs.pills('inbox')).map(p => p[2]), ['Inbox', 'Sent', 'Archived']);
+  assert.deepEqual(pills(f.p.topTabs.pills('inbox')).map(p => p[2]), ['Inbox', 'Sent']);
   f.ctx.document.documentElement.dataset.aadTabs = 'open';
   assert.equal(f.p.topTabs.two(), true, 'wide again: the four');
 });

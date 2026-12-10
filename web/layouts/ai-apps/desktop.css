@@ -1263,6 +1263,9 @@ html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-pbar > .ch-
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wz-accent, color-mix(in srgb, white 60%, blueviolet)) 40%, transparent);
 }
 html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-pbar > .ch-ppill:focus-visible { outline: 2px solid var(--wz-accent, color-mix(in srgb, white 60%, blueviolet)); outline-offset: -2px; }
+/* Inbox and Sent (wizard-ux issues 2483 and 2725): the phone's two equal tabs in its 224 px bar (core/inbox-sent-tabs.css),
+ * at this bar's 48 px height. */
+html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list.ch-ist .ch-pbar > .ch-ppill { flex: 1 1 0; width: 0; padding: 0 8px; text-align: center; }
 /* A narrower pane (a window under 1200 px, or one the owner dragged narrower): tighter pills, so no word clips. */
 html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list.ch-pills > .ch-pdock { container-type: inline-size; }
 @container (max-width: 359px) { html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-pbar > .ch-ppill { padding: 0 11px; font-size: .875rem; } }
