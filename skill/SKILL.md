@@ -92,7 +92,7 @@ Chats & app screens: how Chats behaves and looks, which Chats app is the default
 - After actions on your phone: after sending, archiving, snoozing or marking unread on the phone, Stay on this chat or go Back to chats list. Desktop chats stay open.
 - Reply style: a note that each agent keeps its own reply style; tell the agent how you like replies and it remembers.
 - Working threads › Sort Working: the order of the Working section in Chats, the same on phone and desktop.
-- Inbox: the 3 things that matter now: your box ranks what waits for you, pings at most once an hour (urgent things up to twice an hour between) and never 03:00-08:30. Off by default.
+- Inbox: the 3 things that matter now: your box ranks what waits for you, pings at most once an hour (urgent things up to twice an hour between) and never 03:00-08:30. Smart inbox: only what needs you: Chats › Inbox keeps only what needs you (a question, an approval, a failed run, an answer to what you asked); the rest waits in Sent. Both off by default.
   - Inbox: the 3 things that matter now, off by default
 - Notifications in Chats: alerts from Notifications and apps with an inbox show as yellow threads in Chats (Open, Done, Snooze, Resolve this). Off keeps them out.
 - Default Chats: which Chats app shows your chats: Wizard Chats (built in) or another Chats app installed from the Store; you confirm before it switches.
@@ -188,7 +188,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Send and go**: On desktop, sending opens a fresh chat.
 - **Share feature counts**: Shares tried switches, thumbs, an id.
 - **Short answer first**: One-line answer first; tap for all.
-- **Smart inbox: only what needs you**: Inbox: only what blocks you.
 - **Summary or full reply**: Summary card or full reply.
 
 Switches that are ordinary settings or views, not tester switches:
@@ -196,6 +195,7 @@ Switches that are ordinary settings or views, not tester switches:
 - **Different shell view - AI apps**: Chats left, chat centre, apps right. Where: desktop: Settings › Appearance › Shell view › AI apps (Desks is the other choice). (desktop only).
 - **Tell the team about failed updates**: A failed update files a bug. Where: Settings › About & updates › Updates › Tell the team about failed updates.
 - **Bottom app bar on desktop**: Any width. Where: Settings › Appearance › Bottom app bar on desktop.
+- **Smart inbox: only what needs you**: Inbox: only what blocks you. Where: Settings › Chats & app screens › Smart inbox: only what needs you.
 - **Inbox: the 3 things that matter now**: Hourly ping, urgent only between. Where: Settings › Chats & app screens › Inbox: the 3 things that matter now.
 
 No longer switches (owners and old chats may still name them):

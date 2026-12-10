@@ -6,12 +6,13 @@
 // off again, on both channels. Tell the team about failed updates (wizard-ux issue 2051, same decision) goes the same
 // way to Settings › About & updates under Updates. Bottom app bar on desktop (wizard-ux issue 1692, same decision) goes
 // to Settings › Appearance under Desktop. QA_WEB=<main>/web QA_EXPECT=broken checks the baseline (no row on its page,
-// locked on For everyone); QA_SETTINGS=<id,...> picks the settings. QA_OUT saves shots.
+// locked on For everyone); QA_SETTINGS=<id,...> picks the settings. QA_OUT saves shots. Smart inbox: only what
+// needs you (wizard-ux issue 2409, same decision) sits next to Inbox: the 3 things under Inbox.
 const {chromium}=require('../tools/qa-playwright.cjs');
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const root=path.resolve(process.env.QA_WEB||path.join(__dirname,'../web')),origin='https://attention-setting.test',prefix='/wizard-os-home/';
 const out=process.env.QA_OUT||'';if(out)fs.mkdirSync(out,{recursive:true});
-const SETTINGS=[{id:'wizard/attention-triage',page:'chats',name:'Inbox: the 3 things that matter now',group:'Inbox'},{id:'wizard/update-bug-reports',page:'about',name:'Tell the team about failed updates',group:'Updates'},{id:'wizard/desktop-bottom-bar',page:'appearance',name:'Bottom app bar on desktop',group:'Desktop'}].filter(x=>!process.env.QA_SETTINGS||process.env.QA_SETTINGS.split(',').includes(x.id));
+const SETTINGS=[{id:'wizard/attention-triage',page:'chats',name:'Inbox: the 3 things that matter now',group:'Inbox'},{id:'wizard/smart-inbox',page:'chats',name:'Smart inbox: only what needs you',group:'Inbox'},{id:'wizard/update-bug-reports',page:'about',name:'Tell the team about failed updates',group:'Updates'},{id:'wizard/desktop-bottom-bar',page:'appearance',name:'Bottom app bar on desktop',group:'Desktop'}].filter(x=>!process.env.QA_SETTINGS||process.env.QA_SETTINGS.split(',').includes(x.id));
 const BROKEN=process.env.QA_EXPECT==='broken';
 const only=(process.env.QA_CASES||'phone,desktop').split(',');
 const type=f=>f.endsWith('.js')||f.endsWith('.mjs')?'text/javascript':f.endsWith('.css')?'text/css':f.endsWith('.html')?'text/html':f.endsWith('.json')?'application/json':f.endsWith('.png')?'image/png':f.endsWith('.svg')?'image/svg+xml':'application/octet-stream';
@@ -74,12 +75,12 @@ const type=f=>f.endsWith('.js')||f.endsWith('.mjs')?'text/javascript':f.endsWith
      assert.equal(row[0].on,'false',`${label}: off by default`);assert.equal(r.wornAtStart,false);
      const el=pg.locator(`[data-owner-settings] [data-tweak-toggle="${ID}"]:visible`).first();
      await el.scrollIntoViewIfNeeded();
-     if(out)await pg.screenshot({path:path.join(out,`${page}-${v.shell}-${channel}-off.png`)});
+     if(out)await pg.screenshot({path:path.join(out,`${page}-${ID.split("/")[1]}-${v.shell}-${channel}-off.png`)});
      await el.click();
      await pg.waitForFunction(c=>(document.documentElement.dataset.tweaks||'').split(' ').includes(c),ID,{timeout:8000});
      await pg.waitForTimeout(400);
      assert.equal((await rows()).find(x=>x.id===ID)?.on,'true',`${label}: one tap turns it on`);
-     if(out){await pg.locator(`[data-owner-settings] [data-tweak-toggle="${ID}"]:visible`).first().scrollIntoViewIfNeeded();await pg.screenshot({path:path.join(out,`${page}-${v.shell}-${channel}-on.png`)});}
+     if(out){await pg.locator(`[data-owner-settings] [data-tweak-toggle="${ID}"]:visible`).first().scrollIntoViewIfNeeded();await pg.screenshot({path:path.join(out,`${page}-${ID.split("/")[1]}-${v.shell}-${channel}-on.png`)});}
      await pg.locator(`[data-owner-settings] [data-tweak-toggle="${ID}"]:visible`).first().click();
      await pg.waitForFunction(c=>!(document.documentElement.dataset.tweaks||'').split(' ').includes(c),ID,{timeout:8000});
      r.flow='off → on (worn) → off';
