@@ -93,6 +93,7 @@ window.WizCore.chatsParts.drafts = function ({ ago, ch, CH, chatsBack, clip, elO
     if (globalThis.WizReach?.restartHeld?.(s)) return 'Saved · sends after Wizard restarts'; // wizard-ux issue 1362
     if (s.pend === 'waiting' && s.pendVoice) return 'Waiting for voice'; // issue 2592: the box's voice is down, not the connection
     if (s.pend && PEND_LABEL[s.pend]) return PEND_LABEL[s.pend];
+    if (s.queueReason === 'other_chat' && s.status !== 'stopping') return 'Waiting for another chat'; // wizard-os issue 1514
     return s.status === 'stopping' ? 'Stopping…' : window.WosWork?.helperLabel(s.helperStatus) || (s.waitingOn === 'helper' ? 'Waiting on a helper' : 'Working');
   }
   /* ---- Drafts: unsent new chats (legacy newThreadDrafts.ts). The new-chat composer owns the 'new' slot;

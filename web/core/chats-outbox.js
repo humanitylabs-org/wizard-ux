@@ -183,7 +183,10 @@ window.WizCore.chatsParts.outbox = function ({ ch, CH, CHECK_SVG, elOf, esc, H, 
     const aged = Date.now() - c.at >= age && (!quiet || !P || P.beat());
     const fresh = c.loadedFor === w.thread && !aged && c.readRevision === revision && turnsCurrent(c, s);
     // Status changes (Stopping…, Deferred, Archived) re-render the header even between message reads.
-    const hk = s ? [s.status, !!s.archived, !!s.deferred, s.runId, s.backgroundResult?.id || '', s.backgroundResult?.reason || ''].join('|') : '';
+    // What the header and live work line show from the list row (hk2 below compares the same); queueReason: a message
+    // the box holds behind another chat says so at once (wizard-os issue 1514).
+    const headKey = r => r ? [r.status, !!r.archived, !!r.deferred, r.runId, r.backgroundResult?.id || '', r.backgroundResult?.reason || '', r.queueReason || ''].join('|') : '';
+    const hk = headKey(s);
     // Speed: a thread not yet read this page paints its last on-device copy at once (no skeleton);
     // the read below still runs and replaces it.
     // A stored copy also replaces turns from an earlier open that the list says are out of date (preload often has the newer one).
@@ -259,7 +262,7 @@ window.WizCore.chatsParts.outbox = function ({ ch, CH, CHECK_SVG, elOf, esc, H, 
       if (await loadApproval(w, LIVE.session(sid))) changed = true;
       await detail;
       if (!current()) return;
-      const s2 = LIVE.session(w.thread), hk2 = s2 ? [s2.status, !!s2.archived, !!s2.deferred, s2.runId, s2.backgroundResult?.id || '', s2.backgroundResult?.reason || ''].join('|') : '';
+      const s2 = LIVE.session(w.thread), hk2 = headKey(s2);
       if (hk2 !== c.hk) { c.hk = hk2; changed = true; }
       if (changed) { const el = track.querySelector(`[data-chats="${w.id}"]`); if (el && current()) renderLive(w, el); }
     } catch (e) {
