@@ -18,11 +18,11 @@
     "wizard/smart-inbox",
     "wizard/offers-lapse",
     "wizard/tg-sizing",
-    "wizard/text-size",
     "wizard/matched-chats",
     "wizard/attention-triage",
     "wizard/always-wizard-switcher",
-    "wizard/app-icons-open-wizard"
+    "wizard/app-icons-open-wizard",
+    "wizard/build-install-action"
   ],
   "defaults": [],
   "promotedDefaults": [],

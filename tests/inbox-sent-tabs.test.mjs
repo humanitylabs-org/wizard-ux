@@ -12,9 +12,9 @@ const sent = readFileSync(new URL('../web/core/chats-sent.js', import.meta.url),
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 // The real pill bar, Sent body, Archived row and alert strip in one context.
-function part({ rows = [], alerts = [], shell = 'phone', pd = '' } = {}) {
+function part({ rows = [], alerts = [], shell = 'phone', pd = '', two = false } = {}) {
   const document = { documentElement: { dataset: { shell } } };
-  const ctx = { document, window: { WizCore: {} }, esc, clip: (s, n) => String(s).slice(0, n), chatVars: { secOpen: {} },
+  const ctx = { document, two, window: { WizCore: {} }, esc, clip: (s, n) => String(s).slice(0, n), chatVars: { secOpen: {} },
     olderShows: () => false, stGroups: st => st.groups, stRow: g => `<a data-k="${g.key}"${g.working ? ' data-w' : ''}></a>`,
     LIVE: { searchRows: () => rows, sessionsFor: () => rows.filter(r => !r.old), agentInbox: { privateDefault: () => pd, alerts: a => alerts.filter(r => r.agent === a) } } };
   ctx.window.document = document;
@@ -23,7 +23,9 @@ function part({ rows = [], alerts = [], shell = 'phone', pd = '' } = {}) {
     var WizCore = window.WizCore;
     function topTabs() {}
     ${between(sent, '  const PILLS = [', '\n')}
-    topTabs.pillOn = () => true; topTabs.two = () => false;
+    topTabs.pillOn = () => true; topTabs.two = () => two;
+    ${between(sent, '  const TWO_SIDES = ', '\n')}
+    const tagsWord = () => 'Folders';
     ${between(sent, '  topTabs.pills = function', '  const SENT_BUSY')}
     ${between(sent, '  const ST_ARCH', '\n')}
     ${fnBlock(sent, '  function stBody(st) {')}
@@ -33,15 +35,17 @@ function part({ rows = [], alerts = [], shell = 'phone', pd = '' } = {}) {
 const GROUPS = [{ key: 'done1', working: false }, { key: 'run1', working: true }, { key: 'done2', working: false }, { key: 'run2', working: true }];
 const ROWS = [{ id: 'a1', archived: true }, { id: 'a2', archived: true }, { id: 'live', archived: false }, { id: 'h', archived: true, hidden: true }, { id: 'old', archived: true, old: true }];
 
-test('the bar is Inbox and Sent only, Sent stays lit on the Archived list; the desktop keeps the three pills', () => {
+test('the bar is Inbox and Sent only, Sent stays lit on the Archived list, on the phone and the desktop alike', () => {
   const on = part({});
   const pills = html => [...html.matchAll(/class="ch-ppill( on)?" data-chpill="([a-z]+)" aria-selected="(true|false)"/g)].map(m => m[2] + (m[3] === 'true' ? '*' : m[1] ? '+' : ''));
   assert.deepEqual(pills(on.topTabs.pills('inbox')), ['inbox*', 'sent']);
   assert.deepEqual(pills(on.topTabs.pills('sent')), ['inbox', 'sent*']);
   // Archived is under Sent: Sent is lit (+) but not the selected tab, so its tap and a swipe back both go to Sent.
   assert.deepEqual(pills(on.topTabs.pills('archived')), ['inbox', 'sent+'], 'Archived is under Sent');
-  // The desktop's AI apps pane never takes it.
-  assert.deepEqual(pills(part({ shell: 'desktop' }).topTabs.pills('inbox')), ['inbox*', 'sent', 'archived']);
+  // The desktop's AI apps pane draws the same two tabs (wizard-ux issue 2725: one list on desktop and phone).
+  for (const v of ['inbox', 'sent', 'archived']) assert.deepEqual(pills(part({ shell: 'desktop' }).topTabs.pills(v)), pills(on.topTabs.pills(v)), v);
+  // Chats left, Apps right (its own switch, wizard/two-sidebars) keeps its own four tabs.
+  assert.deepEqual(pills(part({ shell: 'desktop', two: true }).topTabs.pills('inbox')), ['inbox*', 'tags', 'working', 'sent']);
 });
 
 test('Sent is one flat list, working chats first, then one folded Archived row with the archived count', () => {
