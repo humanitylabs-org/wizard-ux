@@ -54,7 +54,7 @@ Open Settings: desktop, the cog at the bottom left under the chats list (Desks v
 Search settings: the box at the top of the Settings list. Typing keeps only the pages that mention the words and marks them on the open page, scrolled to the first; Esc clears it, Enter opens the first page.
 
 ### System › Your network
-Your network: the computers and devices this Wizard runs on, from the apps that report them. (only when an installed app adds something here; with Machines on Home on, Settings › System holds network, AI, security and storage).
+Your network: the computers and devices this Wizard runs on, from the apps that report them. (only when an installed app adds something here).
 
 ### System › AI
 AI: the AI accounts and models this Wizard uses, from the installed AI connectors. (only when an installed app adds something here).
@@ -81,7 +81,6 @@ Appearance: the skin (look), colors, mode, background, desktop view, window opac
 - Windows › Window opacity: a slider for how see-through every window and app is, on this device; Use skin default puts it back.
 - Desktop: Bottom app bar on desktop (the narrow layout at any width), Chats left, Apps right, and Send and go. All off.
   - Desktop: three switches, off by default
-- Home: a switch for Machines on Home, shown here only when it is on for everyone.
 - Advanced › Import skin JSON: apply a skin file (up to 8 KB) on this device.
 - Text size: Small to Larger, this device.
 
@@ -179,10 +178,8 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 
 - **Bigger text and Text size**: Desktop 17 px text.
 - **Calm offline card**: One next step, Check again.
-- **Chat tabs at the bottom**: Phone.
 - **Chats and Messenger as a matched pair**: Both chat apps share one look.
 - **Chats sized like TG style**: TG sizes and bubbles.
-- **Machines on Home**: Status strip on Home.
 - **Notifications like a Mac**: macOS cards top right; iOS banners.
 - **Now playing**: Playing app's icon: bars; tap pauses.
 - **One-tap Snooze · bottom of Ready**: Snooze parks it at Ready's bottom.
