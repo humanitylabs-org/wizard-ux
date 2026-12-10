@@ -41,6 +41,7 @@ const ALL = [
   // Control: the gateway really is down; reads keep failing. Still an outage, still pops up.
   { name: 'gateway', healthy: false },
 ];
+const W = Number(process.env.QA_WIDTH) || 412; // QA_WIDTH=360/390 for narrow phones
 const want = (process.env.QA_CASES || '').split(',').filter(Boolean);
 const CASES = want.length ? ALL.filter(c => want.includes(c.name)) : ALL;
 (async () => {
@@ -48,7 +49,7 @@ const CASES = want.length ? ALL.filter(c => want.includes(c.name)) : ALL;
   const tsFrames = page => page.evaluate(() => [...document.querySelectorAll('[data-recovery]')].filter(el => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden'; }).length);
   try {
     for (const c of CASES) {
-      const context = await browser.newContext({ viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true, serviceWorkers: 'block', userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' });
+      const context = await browser.newContext({ viewport: { width: W, height: 915 }, isMobile: true, hasTouch: true, serviceWorkers: 'block', userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' });
       const errors = [];
       let down = false;
       try {
@@ -99,15 +100,17 @@ const CASES = want.length ? ALL.filter(c => want.includes(c.name)) : ALL;
           if (c.healthy && !c.stuck) down = false;
         }
         // Watch past the grace (8 s) and the one-minute auto-open.
-        const seen = { pill: false, popup: 0, unreachable: false, storage: '' };
+        const seen = { pill: false, popup: 0, unreachable: false, storage: '', clipped: false };
         while (Date.now() - t0 < 80000) {
           await nap(2000);
           const s = await page.evaluate(() => ({
             pill: !!document.querySelector('#wxBanners .wx-banner.net:not(.restored)'),
             storage: document.querySelector('#wxBanners [data-wxres]')?.textContent || '',
+            // The warning's words must fit, not end in an ellipsis.
+            clipped: (m => !!m && m.scrollWidth > m.clientWidth + 1)(document.querySelector('#wxBanners [data-wxres] .wx-m')),
             unreachable: /Can.t reach your Wizard/.test([...document.querySelectorAll('[data-recovery]')].map(e => e.getBoundingClientRect().width ? e.textContent : '').join(' ')),
           }));
-          seen.pill = seen.pill || s.pill; seen.unreachable = seen.unreachable || s.unreachable; seen.storage = s.storage || seen.storage;
+          seen.pill = seen.pill || s.pill; seen.unreachable = seen.unreachable || s.unreachable; seen.storage = s.storage || seen.storage; seen.clipped = seen.clipped || s.clipped;
           seen.popup = Math.max(seen.popup, await tsFrames(page));
           if (seen.popup && !c.healthy) break;
         }
@@ -120,6 +123,7 @@ const CASES = want.length ? ALL.filter(c => want.includes(c.name)) : ALL;
           assert.equal(row.unreachable, false, `${c.name}: never "Can't reach your Wizard?"`);
           if (!c.stuck) assert.ok(['online', 'restored'].includes(row.net), `${c.name}: back online (${row.net})`);
           assert.match(row.storage, /storage is almost full/i, `${c.name}: its own storage warning`);
+          assert.equal(row.clipped, false, `${c.name}: the warning's words fit at ${W} px`);
         } else {
           assert.ok(row.pill, `${c.name}: a real outage still shows the pill`);
           assert.ok(row.popup >= 1, `${c.name}: a real outage still pops up the Troubleshooter`);
