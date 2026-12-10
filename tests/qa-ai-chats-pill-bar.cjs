@@ -116,8 +116,9 @@ const fail = [], ok = (c, m, d) => { if (!c) fail.push(m); console.log((c ? 'ok 
       const A = await look(); await shot('desk'); console.log('desk', JSON.stringify(A));
       {
         ok(A.paneW === PANE, `the chats pane opens at ${PANE} px`, A.paneW);
-        ok(A.bar && A.pills.map(p => p.text).join('|') === 'Inbox|Sent|Archived' && A.pills.find(p => p.sel)?.k === 'inbox', 'one bar of Inbox, Sent, Archived, Inbox selected', A.pills);
-        ok(A.pills.length === 3 && A.pills.every(p => !p.clipped && p.box.r <= A.bar.r + 1), 'no pill text clipped', A.pills);
+        // (the phone's two tabs, wizard-ux issue 2725: one list on desktop and phone)
+        ok(A.bar && A.pills.map(p => p.text).join('|') === 'Inbox|Sent' && A.pills.find(p => p.sel)?.k === 'inbox', 'one bar of Inbox, Sent, Inbox selected', A.pills);
+        ok(A.pills.length === 2 && A.pills.every(p => !p.clipped && p.box.r <= A.bar.r + 1), 'no pill text clipped', A.pills);
         ok(A.bar && A.plus && A.bar.h === 48 && A.plus.h === 48 && Math.abs((A.bar.t + A.bar.b) / 2 - (A.plus.t + A.plus.b) / 2) <= 1 && A.bar.r < A.plus.l, 'the bar and the round + on one row at the foot (both 48 px)', { bar: A.bar, plus: A.plus });
         ok(A.bar && (DW < 1100 || A.bar.b >= DH - 20), 'at the bottom of the pane', A.bar);
         const m = /^rgba?\(([^)]+)\)$/.exec(A.bg), alpha = m ? (m[1].split(',')[3] === undefined ? 1 : +m[1].split(',')[3]) : 0;
@@ -137,16 +138,16 @@ const fail = [], ok = (c, m, d) => { if (!c) fail.push(m); console.log((c ? 'ok 
         }
         await click('.aad-chan .ch-pbar [data-chpill="sent"]'); const S = await look(); await shot('desk-2-sent'); console.log('sent', JSON.stringify(S));
         ok(S.pills.find(p => p.sel)?.k === 'sent' && /^Sent/.test(S.title) && S.pick, 'click Sent: the Sent pill, title Sent (its ▾ too)', { pills: S.pills.map(p => p.k + ':' + p.sel), title: S.title });
-        ok(S.secs[0] === 'Working' && S.secs.includes('Done') && S.ids.includes('t-run') && S.ids.includes('t-done'), 'Sent shows Working and Done', { secs: S.secs, ids: S.ids });
-        await click('.aad-chan .ch-pbar [data-chpill="archived"]'); const R = await look(); await shot('desk-3-archived'); console.log('archived', JSON.stringify(R));
-        ok(R.pills.find(p => p.sel)?.k === 'archived' && R.ids.includes('t-arch') && !R.ids.includes('t-needs') && R.pick && /^Archived/.test(R.title), 'click Archived: archived chats, Archived pill, its ▾ like Inbox and Sent', { pills: R.pills.map(p => p.k + ':' + p.sel), ids: R.ids, title: R.title });
+        ok(!S.secs.includes('Working') && !S.secs.includes('Done') && S.ids.includes('t-run'), 'Sent is one flat list (no Working or Done heading), the running chat in it', { secs: S.secs, ids: S.ids });
+        await click('.aad-chan [data-chfold="archived"]'); const R = await look(); await shot('desk-3-archived'); console.log('archived', JSON.stringify(R));
+        ok(!R.pills.some(p => p.sel) && R.ids.includes('t-arch') && !R.ids.includes('t-needs') && R.pick && /^Archived/.test(R.title), 'Sent\'s Archived row: archived chats (Sent lit, no tab selected), its ▾ like Inbox and Sent', { pills: R.pills.map(p => p.k + ':' + p.sel), ids: R.ids, title: R.title });
         ok(R.plus && R.bar && Math.abs((R.bar.t + R.bar.b) / 2 - (R.plus.t + R.plus.b) / 2) <= 1, 'Archived: the + still beside the bar', { bar: R.bar, plus: R.plus });
         ok(!R.backRow, 'Archived: no ‹ Archived back row under its title (a sibling of Inbox and Sent)', R.backRow);
         await click('.aad-chan .ch-pbar [data-chpill="inbox"]'); const I = await look();
         ok(I.pills.find(p => p.sel)?.k === 'inbox' && I.ids.includes('t-needs'), 'click Inbox: back to Inbox', I.ids.slice(0, 4));
         // A tag from the title ▾ (the desktop has no Chats slot menu: the ▾ is its way to a tag), then back to Inbox.
         await click('.aad-chan [data-chswitch]'); await click('#chatsSwitch [data-csview="#trip"]');
-        const tagOpen = await page.waitForFunction(() => [...document.querySelectorAll('.aad-feed')].some(f => f.getClientRects().length && f.innerText.includes('Trip notes')), null, { timeout: 8000 }).then(() => true, () => false);
+        const tagOpen = await page.waitForFunction(() => [...document.querySelectorAll('.aad-feed')].some(f => f.getClientRects().length && /trip notes/i.test(f.innerText)), null, { timeout: 8000 }).then(() => true, () => false);
         await shot('desk-3b-tag'); ok(tagOpen, 'the title ▾ opens a tag (Trip) beside the list', tagOpen);
         await page.keyboard.press('Escape'); await nap(800);
         await click('.aad-sh .aad-set'); const st = await page.evaluate(() => [...document.querySelectorAll('h1, h2, h3')].some(h => h.textContent.trim() === 'Settings' && h.getClientRects().length > 0));

@@ -175,6 +175,7 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
     else if (!turns && !isNew && !pend.length) msgs = c.err && (c.failN > 1 || c.err !== 'Couldn’t load this thread') ? threadErrHtml(c) : skelThread();
     else {
       const all = turns || [];
+      c.binTurns = all; // Install beside a build handoff (chats-attach.js buildInstallHtml): which link is the newest
       // Reply buttons (wizard-ux issue 1889): what each group has picked, read from this thread's turns (turnHtml).
       c.rbPicks = window.WosActionCards?.replyPicks ? window.WosActionCards.replyPicks(all, w.thread) : null;
       if (c.showFor !== w.thread) {

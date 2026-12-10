@@ -18,10 +18,10 @@
     "wizard/smart-inbox",
     "wizard/offers-lapse",
     "wizard/tg-sizing",
-    "wizard/text-size",
     "wizard/matched-chats",
     "wizard/attention-triage",
     "wizard/always-wizard-switcher",
+    "wizard/build-install-action",
     "wizard/context-chat-actions"
   ],
   "defaults": [],

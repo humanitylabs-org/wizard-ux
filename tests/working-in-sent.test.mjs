@@ -119,15 +119,17 @@ test('with Smart inbox on: Sent is as Smart inbox draws it, and Inbox still has 
 });
 
 // The AI chats pill bar (wizard-ux issue 2235, on for everyone) on the phone and the desktop's AI apps view: the main
-// list keeps Working in Sent (its second section is Done); the routed agents' lists (host-profile, container,
-// restricted) keep Working in their own Inbox and have no Sent. The desktop's other layouts (Desks) now also move
-// Working to Sent (on for everyone since James's yes, 9 Dec 2026: no layout is excluded any more).
-test('pill bar on the desktop AI apps view: main list moves Working to Sent (Working, Done); routed lists keep it; Desks matches', () => {
+// list keeps Working in Sent; the routed agents' lists (host-profile, container, restricted) keep Working in their own
+// Inbox and have no Sent. The AI apps view's Sent is the phone's flat list (wizard-ux issue 2725: one list on desktop and
+// phone). The desktop's other layouts (Desks) also move Working to Sent (on for everyone since James's yes, 9 Dec 2026)
+// and keep their Working / Processed sections (no pill bar there).
+test('pill bar on the desktop AI apps view: main list moves Working to Sent, the phone\'s flat Sent; routed lists keep it; Desks matches', () => {
   const f = box({ shell: 'desktop', layout: 'ai-apps' });
   assert.deepEqual(f.inbox().out, { done1: 'ready', read1: 'ready' }, 'main: Inbox holds only what is done');
   const s = f.sentList();
-  assert.deepEqual(s.out, { mine: 'sentWorking', agent: 'sentWorking', done1: 'sentProcessed' });
-  assert.match(s.html, /<span>Done<\/span>/); assert.doesNotMatch(s.html, /<span>Processed<\/span>/);
+  assert.deepEqual(s.out, box({ shell: 'phone' }).sentList().out, 'the phone\'s Sent');
+  assert.deepEqual(s.out, { mine: 'sentAll', agent: 'sentAll' });
+  assert.doesNotMatch(s.html, /<span>Working<\/span>|<span>Done<\/span>|<span>Processed<\/span>/, 'no section headings');
   for (const id of ['host-ops', 'box', 'locked']) {
     const i = f.inbox(f.W[id]);
     assert.equal(i.out.mine, 'working', id + ' keeps Working in its own list');

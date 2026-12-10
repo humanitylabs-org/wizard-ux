@@ -1,13 +1,12 @@
 'use strict';
-// wizard-ux issue 2660 in a real browser: the switch wizard/text-size. The real shell on a synthetic origin (every
-// write answered locally, no box reached). Cases:
+// wizard-ux issue 2660 in a real browser, on for everyone (switch wizard/text-size removed, 9 Dec 2026). The real
+// shell on a synthetic origin (every write answered locally, no box reached). Cases:
 //   desktop  1440x900 (and 1280x800 at Larger), AI apps layout, Nebula + Light: message text 17px / line height
 //            >= 1.5 at Default, a long reply wraps at <= ~70 characters, the chat list title >= 16px, preview >= 14px,
 //            time >= 13px; Text size in Settings › Look rescales messages, the list and Settings at once; at Larger
 //            nothing scrolls sideways and no Settings button is clipped.
 //   phone    412x915, Nebula + Light: message text at Default stays what it was (17px; Light keeps its own 15px);
 //            Larger rescales the thread, the chat list and Settings without sideways scroll.
-//   off      the switch off: every measured size equals origin/main's (QA_SWITCH=off; compare with QA_WEB=<main web>).
 // QA_OUT=<dir> keeps the screenshots and report.json. QA_PROBE=1 prints every visible text size instead.
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
@@ -15,7 +14,7 @@ const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const repo = path.resolve(__dirname, '..'), origin = 'https://text-size.test', prefix = '/wizard-os-home/';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'text-size-evidence');
-const switchOn = process.env.QA_SWITCH !== 'off', probe = !!process.env.QA_PROBE;
+const probe = !!process.env.QA_PROBE;
 fs.mkdirSync(out, { recursive: true });
 const now = Date.now(), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms));
 const LONG = 'Here is the plan for the weekend, written out in full so that the reply runs long enough to fill a wide desktop pane from one edge to the other. ' +
@@ -42,7 +41,7 @@ async function boot(browser, { shell, skin, size, vp }) {
   const context = await browser.newContext({ viewport: vp, serviceWorkers: 'block', reducedMotion: 'reduce', ...(shell === 'phone' ? { isMobile: true, hasTouch: true, deviceScaleFactor: 1 } : {}) });
   const errors = [];
   await context.routeWebSocket('**/*', w => w.close());
-  const mix = switchOn ? { 'wizard/text-size': true } : {};
+  const mix = {};
   await context.addInitScript(({ shell, skin, mix, size }) => {
     if (window !== top || sessionStorage.getItem('qa.seeded')) return; sessionStorage.setItem('qa.seeded', '1');
     const seed = { 'wos.shell': shell, 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.welcome.v1': 'done', 'wos.skin': skin, 'wos.channel.v1': 'latest',
@@ -141,7 +140,7 @@ async function openLook(page, shell) {
   const browser = await chromium.launch(), report = [];
   try {
     for (const shell of CASES) for (const skin of SKINS) {
-      const stem = `${shell}-${skin}-${switchOn ? 'on' : 'off'}`, entry = { stem }; report.push(entry);
+      const stem = `${shell}-${skin}`, entry = { stem }; report.push(entry);
       const vp = shell === 'desktop' ? { width: 1440, height: 900 } : { width: 412, height: 915 };
       const { context, page, errors } = await boot(browser, { shell, skin, vp });
       try {
@@ -149,14 +148,6 @@ async function openLook(page, shell) {
         if (probe) { console.log(stem, JSON.stringify(await probeAll(page), null, 0)); }
         entry.def = await measure(page); await page.screenshot({ path: path.join(out, `${stem}-default.png`) });
         console.log(stem, 'default', JSON.stringify(entry.def));
-        if (!switchOn) {
-          // Look with the switch off: no Text size row (the screenshot shows the Windows part of the page)
-          await openLook(page, shell);
-          await page.evaluate(() => [...document.querySelectorAll('[data-settings-feature="window-glass"]')].find(n => n.getClientRects().length)?.scrollIntoView({ block: 'center' })); await nap(300);
-          await page.screenshot({ path: path.join(out, `${stem}-look.png`) });
-          assert.equal(await page.locator('[data-text-size-group]').count(), 0, 'no Text size with the switch off');
-          entry.pass = true; continue;
-        }
         if (shell === 'desktop') {
           assert.equal(entry.def.bub, 17, 'desktop message text is 17px at Default');
           assert.ok(entry.def.lh >= 1.5 - 1e-6, 'line height >= 1.5: ' + entry.def.lh);
@@ -238,6 +229,6 @@ async function openLook(page, shell) {
       } finally { await context.close(); }
     }
     fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 2));
-    console.log(`PASS text size (${switchOn ? 'switch on' : 'switch off'}): ${CASES.join(', ')}`);
+    console.log(`PASS text size: ${CASES.join(', ')}`);
   } catch (e) { fs.writeFileSync(path.join(out, 'partial-report.json'), JSON.stringify(report, null, 2)); throw e; } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exit(1); });
