@@ -105,26 +105,21 @@ export function stateIcon(doc, state, cls) {
   for (const [tag, attrs] of STATE_ICON[state] || STATE_ICON.none) { const p = doc.createElementNS(SVG, tag); for (const [k, v] of Object.entries(attrs)) p.setAttribute(k, v); s.append(p); }
   return s;
 }
-/** The AI fuel gauge (the network Home's E ▮▮▮ F, miguel/machines-home) copied into a box of the view (the sidebar's or
- * the drawer's foot, round 7): the live one stays where it is painted; this copy follows it (call again on renders)
- * and opens Settings › AI. Returns the copy's signature so callers repaint only on change. */
+/** The AI fuel gauge (E ▮▮▮ F) drawn into a box of the view (the sidebar's or the drawer's foot, round 7) from the AI
+ * usage feed (`own`, call again on renders); a click opens Settings › Resources, the AI usage page. Returns the
+ * gauge's signature so callers repaint only on change. */
 export function gaugeInto(doc, box, last, open, own) {
-  const src = [...doc.querySelectorAll('.mh-gauge')].find(n => !n.classList.contains('is-still') && !n.closest('[data-fuel-copy]'));
-  // (4 Nov 2026: with the network Home off there is no live gauge to copy, so the view draws its own from the AI usage feed)
-  const g = !src && typeof own === 'function' ? own() : null;
-  const sig = src && typeof src.cloneNode === 'function' ? `${src.getAttribute('data-s')}|${src.getAttribute('aria-label')}|${src.querySelectorAll('.on').length}`
-    : g ? `own|${g.left}|${g.names.join(',')}|${g.old ? 1 : 0}` : '';
+  const g = typeof own === 'function' ? own() : null;
+  const sig = g ? `own|${g.left}|${g.names.join(',')}|${g.old ? 1 : 0}` : '';
   if (sig === last) return last;
   if (!sig) { box.replaceChildren(); box.hidden = true; return sig; }
-  const c = src ? src.cloneNode(true) : fuelEl(doc, g);
-  for (const n of [c, ...c.querySelectorAll('[id]')]) n.removeAttribute('id');
-  c.removeAttribute('data-go'); c.classList.add('vw-gauge');
+  const c = fuelEl(doc, g);
+  c.classList.add('vw-gauge');
   box.replaceChildren(c); box.hidden = false;
-  // (the own gauge opens Settings › Resources, the AI usage page; Settings › AI exists only with the network Home)
-  c.addEventListener('click', () => src ? open() : open('usage'));
+  c.addEventListener('click', () => open('usage'));
   return sig;
 }
-/** The AI fuel left, read straight from the AI usage feed (resources state) when the network Home is off: the default
+/** The AI fuel left, read straight from the AI usage feed (resources state): the default
  * model's own accounts (plan limits over credit), else every plan account, else every credit balance; each account
  * counts its tightest weekly limit left. null while nothing is readable. Pure. */
 export function fuelOf(state, provider) {
@@ -150,7 +145,7 @@ export function fuelOf(state, provider) {
   const left = Math.round(use.reduce((n, s) => n + s.left, 0) / use.length);
   return { left, names: [...new Set(use.map(s => s.group))], old: !!state?.aiError || use.some(s => s.old) };
 }
-/** The fuel tag drawn by the view itself: E, ten cells, F (the network Home's look, classes and words). */
+/** The fuel tag drawn by the view itself: E, ten cells, F. */
 export function fuelEl(doc, g) {
   const s = g.left <= 10 ? 'no' : g.left <= 25 ? 'tight' : 'ok', on = Math.round(g.left / 10), old = g.old ? ' (last reading)' : '';
   const b = doc.createElement('button'); b.type = 'button'; b.className = 'mh-gauge'; b.setAttribute('data-s', s);

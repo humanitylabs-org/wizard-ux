@@ -13,7 +13,7 @@ const tick = () => new Promise(r => setTimeout(r, 0));
 const MIX = { 'miguel/send-and-go': true, 'wizard/two-sidebars': true };
 
 function box(channel) {
-  const storage = new Map([['wos.skin', 'obsidian'], ['wos.skin-tweaks.v1', JSON.stringify({ version: 1, off: {}, preset: 'none', mix: MIX, machinesHomeMoved: true, miguelLayoutMoved: true })]]);
+  const storage = new Map([['wos.skin', 'obsidian'], ['wos.skin-tweaks.v1', JSON.stringify({ version: 1, off: {}, preset: 'none', mix: MIX, miguelLayoutMoved: true })]]);
   if (channel) storage.set('wos.channel.v1', channel);
   const listeners = {}; let active = [];
   const window = { WosSkin: { current: 'obsidian', families: [], familyOf: () => 'mizel' }, WosSkinHost: { personalState: { ready: false }, get tweakState() { return active; }, loadTweaks: async ids => { active = ids; } },

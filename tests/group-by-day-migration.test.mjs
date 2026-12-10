@@ -48,7 +48,7 @@ for (const [label, saved] of [
   ['missing legacy record', undefined],
   ['explicitly saved empty off list', { version: 1, off: { miguel: [] } }],
   ['legacy Miguel preset', { version: 1, off: {}, preset: 'miguel' }],
-  ['flattened mix with both on', { version: 1, off: {}, preset: 'none', mix: { [id]: true, 'miguel/no-desk-close': true, 'miguel/send-and-go': true }, machinesHomeMoved: true }],
+  ['flattened mix with both on', { version: 1, off: {}, preset: 'none', mix: { [id]: true, 'miguel/no-desk-close': true, 'miguel/send-and-go': true } }],
 ]) {
   test('removed Miguel switches never load: ' + label, async () => {
     const f = await device(saved);
