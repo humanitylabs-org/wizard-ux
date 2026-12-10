@@ -145,3 +145,22 @@ test('Archive for now: the result of the work that was going brings the chat bac
   assert.deepEqual(run(true), { archived: false, back: true, writes: [] }, 'Archive for now: back with the result, tagged');
   assert.deepEqual(run(false), { archived: true, back: false, writes: [{ archived: true }] }, 'plain Archive (switch off): held');
 });
+
+test('any archive of work still underway is "for now" with the switch on (every surface, every device), as before with it off', async () => {
+  const live = read('web/live.js');
+  const run = async (on, opt) => {
+    const store = {}, sh = shell(on), s = { id: 's1', archived: false, status: 'running', runId: 'run-w1', lastRunStatus: 'running' };
+    const ctx = vm.createContext({ Date, localStorage: { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = String(v); } },
+      PEND: new Map(), WORKING: new Set(['submitting', 'queued', 'running', 'stopping']), inWorking: () => false, needsApproval: () => false,
+      titleScope: x => `${x.agent || 'hermes'}:${x.id}`, DAY: 864e5, J: {}, aq: () => '', isFinite, JSON, Math, Object, Map, Promise, Error, encodeURIComponent,
+      OVER: new Map(), hasNew: () => false, S: s, readRestored: () => ({}), writeRestored() {}, req: async () => ({ ok: true }), setTimeout: () => 1, clearTimeout() {} });
+    ctx.globalThis = { WizCore: sh.WizCore };
+    vm.runInContext(cut(live, '  const HOLD_KEY =', '  const STOPPING = new Map();') + '\nthis.H = { HOLD };', ctx);
+    const L = vm.runInContext(`({ session: () => S, emit() {}, refresh() {}, seenOf() {}, agentOf: () => '',\n${cut(live, '    busy(id) {', '    // Stop exactly the watcher')} })`, ctx);
+    assert.equal(await L.archive('s1', opt), true);
+    return ctx.H.HOLD['hermes:s1'].run;
+  };
+  assert.equal(await run(true), '', 'switch on, a swipe or key with no option: for now');
+  assert.equal(await run(true, { source: 'row', forNow: true }), '');
+  assert.equal(await run(false), 'run-w1', 'switch off: the run is remembered, as before');
+});
