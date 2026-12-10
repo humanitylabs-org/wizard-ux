@@ -413,7 +413,7 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
   // Back from Sent: Inbox (channelBack calls this first, so phone Back and desktop Esc both land there).
   function sentBack(w) {
     // (Inbox and Sent, wizard-ux issue 2483: the Archived list is opened from Sent's last row, so Back returns to Sent)
-    if (w && !w.thread && !ch(w.id).sent && agentArchOf(w)) return agentTab(w, 'sent'); // (an agent's Archived → its Sent, #2786)
+    if (w && !w.thread && !ch(w.id).sent && agentArchOf(w)) return agentTab(w, 'sent'); // (an agent's Archived → its Sent, humanitylabs-org/wizard-ux#2786)
     if (w && !w.thread && !ch(w.id).sent && topTabs.ist?.() && csView(w) === 'archived') return csGo(w, 'sent');
     if (!w || w.thread || !ch(w.id).sent) return false;
     const was = sentOpen(w); ch(w.id).sent = false;

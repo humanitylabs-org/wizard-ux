@@ -123,7 +123,7 @@ window.WizCore.chatsParts.listpaint = function ({ actAllAgents, rowAgent, activi
     const filtered = !!(F || focus);
     // The default main-agent Focus is still the owner's inbox. Spaces and other agents are not.
     // Subscribe before the empty-list branch: notifications can be the only Ready rows.
-    const listNotes = !n && !F && !AGID && !agL && !(typeof appL !== 'undefined' && appL) && focus?.kind !== 'space' ? notes() : null; // (tests slice this line alone)
+    const listNotes = !n && !F && !AGID && !(typeof appL !== 'undefined' && appL) && focus?.kind !== 'space' ? notes() : null; // (tests slice this line alone)
     const listNotesN = listNotes ? listNotes.awake.length + listNotes.later.length : 0;
     const titleHit = n ? all.filter(s => window.WizCore.chatSearch.relevance(s, n).coverage) : all;
     // Message bodies: searched lazily in the background (core/chat-search.js); hits stream in with a snippet.
@@ -214,7 +214,7 @@ window.WizCore.chatsParts.listpaint = function ({ actAllAgents, rowAgent, activi
     else if (feed && !agL && !n && !F) { const live = new Set((LIVE.sessionsFor ? LIVE.sessionsFor(AGID) : LIVE.sessions).map(s => s.id)), mine = all.filter(s => live.has(s.id)); body = channelFeed(w, feed, (typeof chanFeedRows === 'function' ? chanFeedRows(feed, mine) : mine).filter(ofApp)); }
     else if (chanOn && chatVars.chanView === 'channels' && !n && !F) body = channelsBody(w, all);
     // Activity as a short what-needs-me list (issue 1336): Working, Ready, Recent, then folded Snoozed and Archived.
-    else if (chanOn && !side && (!feed || agL) && !n && !F && typeof activityBody === 'function') body = (agL ? '' : draftSec) + activityBody(w, agL ? all.filter(ofAgent) : all, listNotes, agL ? 0 : drafts.length, { noArchive: csw || (tgh && tgArch) });
+    else if (chanOn && !side && (!feed || agL) && !n && !F && typeof activityBody === 'function') body = (agL ? '' : draftSec) + activityBody(w, agL ? all.filter(ofAgent) : all, agL ? null : listNotes, agL ? 0 : drafts.length, { noArchive: csw || (tgh && tgArch) });
     else if (focus?.kind === 'space' && !hit.length && !n && !F) body = `<div class="ch-empty">${esc(agentRec(focusedAgent(focus)).label)} is filling this ${SPACE.ch ? 'channel' : 'Space'}…</div>`;
     else if (AGID && !all.length && !n && !F) body = `<div class="ch-empty"><b>No chats with ${esc(agentName(AGID))} yet</b><br><button type="button" class="ch-fclear" data-chnew data-chemptynew>Start a new chat</button><br> ${agentRec(AGID).privacy === 'private' ? 'They stay with this agent: the main agent can’t search or read them.' : 'They stay in this agent’s chats.'}</div>`;
     else if (filtered && !hit.length && !listNotesN) body = `<div class="ch-empty">${n ? 'No chats match' : F ? F.empty : `No chats in ${esc(focusLabel(w))}`}<br><button type="button" class="ch-fclear" ${n || F ? 'data-chfclear' : 'data-chfbtn'}>${n || F ? 'Clear filter' : 'Change focus'}</button></div>`;
